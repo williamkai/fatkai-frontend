@@ -1,0 +1,111 @@
+import { createRouter, createWebHistory } from 'vue-router'
+import { useAuthStore } from '@/stores/auth'
+import { ElMessage } from 'element-plus'
+import { UserRole } from '@/utils/types'
+
+// Layouts (Layout 通常建議預先載入，因為它是骨架)
+import MainLayout from '@/layouts/MainLayout.vue'
+import AdminLayout from '@/layouts/AdminLayout.vue'
+
+// ★★★ 注意：這裡把原本一大串 View 的 import 刪掉了 ★★★
+
+const router = createRouter({
+  history: createWebHistory(import.meta.env.BASE_URL),
+  routes: [
+    // === 前台路由 ===
+    {
+      path: '/',
+      component: MainLayout,
+      children: [
+        {
+          path: '',
+          name: 'home',
+          // ★★★ 改成這樣 (Lazy Loading) ★★★
+          component: () => import('@/views/HomeView.vue'),
+        },
+        {
+          path: 'about',
+          name: 'about',
+          component: () => import('@/views/AboutView.vue'),
+        },
+        {
+          path: 'login',
+          name: 'login',
+          component: () => import('@/views/LoginView.vue'),
+          meta: { requiresGuest: true },
+        },
+        {
+          path: 'diet-logs',
+          name: 'diet-logs',
+          component: () => import('@/views/DietLogView.vue'),
+          meta: { requiresAuth: true },
+        },
+        {
+          path: 'food-items',
+          name: 'food-items',
+          component: () => import('@/views/FoodItemsView.vue'), // 這裡用上了你改的新名字
+          meta: { requiresAuth: true },
+        },
+        {
+          path: 'dashboard',
+          name: 'dashboard',
+          redirect: '/admin',
+          meta: { requiresAuth: true },
+        },
+      ],
+    },
+
+    // === 後台路由 ===
+    {
+      path: '/admin',
+      component: AdminLayout,
+      meta: {
+        requiresAuth: true,
+        allowedRoles: [UserRole.ADMIN],
+      },
+      children: [
+        // 未來如果有後台首頁，也可以用 lazy loading
+        // { path: '', component: () => import('@/views/AdminDashboard.vue') }
+      ],
+    },
+
+    // 404 處理
+    {
+      path: '/:pathMatch(.*)*',
+      redirect: '/',
+    },
+  ],
+})
+
+// ... 下面的 router.beforeEach 保持原樣，不需要改 ...
+// 因為你的邏輯是通用的「權限管理」，放在這裡是最棒的
+
+router.beforeEach((to, from, next) => {
+  const authStore = useAuthStore()
+  const isLoggedIn = !!authStore.token
+  const userRole = authStore.user?.role ?? -1
+
+  if (to.meta.requiresAuth && !isLoggedIn) {
+    ElMessage.warning('請先登入')
+    return next('/login')
+  }
+
+  if (to.meta.requiresGuest && isLoggedIn) {
+    if (userRole === UserRole.ADMIN) {
+      return next('/home') // 或是 /admin，看你首頁想定哪
+    }
+    return next('/home')
+  }
+
+  const allowedRoles = to.meta.allowedRoles as number[] | undefined
+  if (allowedRoles) {
+    if (!allowedRoles.includes(userRole)) {
+      ElMessage.error('權限不足')
+      return next('/')
+    }
+  }
+
+  next()
+})
+
+export default router

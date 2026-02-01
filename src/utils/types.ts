@@ -1,0 +1,45 @@
+// src/utils/types.ts
+
+// ==========================================
+//  1. 核心回應結構 (Core Response Schema)
+// ==========================================
+
+/**
+ * 後端 API 的標準外殼
+ * @template T - 泛型，代表 data 裡面的具體資料型別，預設為 unknown
+ */
+export interface ApiResponse<T = unknown> {
+  result: boolean      // 業務邏輯是否成功
+  code?: string        // 錯誤代碼 (如: AUTH_TOKEN_EXPIRED)
+  message?: string     // 給使用者看的訊息
+  detail?: string      // 給工程師看的除錯訊息
+  data: T              // 真正的資料 payload
+  status_code?: number // HTTP 狀態碼備份
+}
+
+/**
+ * 分頁回應結構 (列表頁專用)
+ * 用法: ApiResponse<PaginatedData<FoodItem>>
+ */
+export interface PaginatedData<T> {
+  items: T[]
+  total: number
+  page: number
+  per_page: number
+  total_pages: number
+}
+
+// ==========================================
+//  2. 全域列舉 (Global Enums)
+// ==========================================
+
+export type FoodScope = 'all' | 'mine' | 'smart'
+
+/**
+ * 使用者角色
+ */
+export enum UserRole {
+  APPLICANT = 0, // 申請中
+  USER = 1,      // 正式會員
+  ADMIN = 9,     // 管理員
+}
