@@ -47,6 +47,21 @@ const router = createRouter({
           meta: { requiresAuth: true },
         },
         {
+          path: 'exercises', // 動作資料庫
+          name: 'exercises',
+          // 我們等一下會建立這個檔案
+          component: () => import('@/views/ExerciseLibraryView.vue'),
+          meta: { requiresAuth: true },
+        },
+        {
+          path: 'workout-logs', // 健身紀錄
+          name: 'workout-logs',
+          // 這個之後再建，現在先指向 Home 或做一個暫時的 Placeholder
+          // 或者先註解掉，不過為了導航欄測試，我們先讓它指向 Home 沒關係
+          component: () => import('@/views/HomeView.vue'),
+          meta: { requiresAuth: true },
+        },
+        {
           path: 'dashboard',
           name: 'dashboard',
           redirect: '/admin',

@@ -9,11 +9,11 @@
  * @template T - 泛型，代表 data 裡面的具體資料型別，預設為 unknown
  */
 export interface ApiResponse<T = unknown> {
-  result: boolean      // 業務邏輯是否成功
-  code?: string        // 錯誤代碼 (如: AUTH_TOKEN_EXPIRED)
-  message?: string     // 給使用者看的訊息
-  detail?: string      // 給工程師看的除錯訊息
-  data: T              // 真正的資料 payload
+  result: boolean // 業務邏輯是否成功
+  code?: string // 錯誤代碼 (如: AUTH_TOKEN_EXPIRED)
+  message?: string // 給使用者看的訊息
+  detail?: string // 給工程師看的除錯訊息
+  data: T // 真正的資料 payload
   status_code?: number // HTTP 狀態碼備份
 }
 
@@ -34,12 +34,13 @@ export interface PaginatedData<T> {
 // ==========================================
 
 export type FoodScope = 'all' | 'mine' | 'smart'
+export type ExerciseScope = 'all' | 'mine' | 'smart'
 
 /**
  * 使用者角色
  */
 export enum UserRole {
   APPLICANT = 0, // 申請中
-  USER = 1,      // 正式會員
-  ADMIN = 9,     // 管理員
+  USER = 1, // 正式會員
+  ADMIN = 9, // 管理員
 }

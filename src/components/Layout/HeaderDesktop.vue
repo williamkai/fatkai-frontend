@@ -1,36 +1,47 @@
 <script setup lang="ts">
 import { RouterLink, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-import { authAPI } from '@/api/auth' // ★ 引入 API
+import { authAPI } from '@/api/auth'
 import { ElMessage } from 'element-plus'
+import { ArrowDown } from '@element-plus/icons-vue'
+import { computed } from 'vue'
+// 引入剛剛定義的型別 (或者直接在這裡定義也可以)
+interface MenuItem {
+  name: string
+  path?: string
+  children?: MenuItem[]
+}
 
 defineProps<{
-  links: { name: string; path: string }[]
+  links: MenuItem[]
 }>()
 
 const authStore = useAuthStore()
 const router = useRouter()
 
-// ★★★ 修正後的登出邏輯 ★★★
 const handleLogout = async () => {
+  // ... (保持原本的登出邏輯) ...
   try {
-    // 1. 先通知後端登出 (這會刪除後端的 Token)
     await authAPI.logout()
     ElMessage.success('已安全登出')
   } catch (error) {
-    // 就算後端報錯 (例如 Token 早就過期)，前端也要繼續執行登出
-    console.error('後端登出異常，強制清除前端狀態', error)
+    console.error('後端登出異常', error)
   } finally {
-    // 2. 清除前端 Store 狀態
     authStore.logout()
-    // 3. 跳轉回首頁或登入頁
     router.replace('/login')
   }
 }
 
-const navLinkClass =
-  'text-sm font-bold px-4 py-2 rounded-xl transition-colors opacity-80 hover:opacity-100 hover:bg-blue-500/10'
+const dropdownTrigger = computed(() => {
+  // 為了避免 SSR 或環境問題，加個簡單的判斷
+  if (typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches) {
+    return 'click'
+  }
+  return 'hover'
+})
 
+const navLinkClass =
+  'text-sm font-bold px-4 py-2 rounded-xl transition-colors opacity-80 hover:opacity-100 hover:bg-blue-500/10 cursor-pointer flex items-center gap-1'
 const primaryBtnClass =
   'text-sm font-bold px-4 py-2 rounded-xl bg-blue-600 text-white shadow-lg hover:bg-blue-700 transition-all'
 </script>
@@ -47,15 +58,32 @@ const primaryBtnClass =
       </RouterLink>
 
       <nav class="flex items-center">
-        <RouterLink
-          v-for="link in links"
-          :key="link.path"
-          :to="link.path"
-          :class="navLinkClass"
-          active-class="!opacity-100 bg-blue-500/10 text-blue-600"
-        >
-          {{ link.name }}
-        </RouterLink>
+        <template v-for="link in links" :key="link.name">
+          <el-dropdown v-if="link.children" :trigger="dropdownTrigger" placement="bottom">
+            <span :class="navLinkClass">
+              {{ link.name }}
+              <el-icon class="text-xs"><ArrowDown /></el-icon>
+            </span>
+            <template #dropdown>
+              <el-dropdown-menu class="!rounded-xl !p-2 !min-w-[150px]">
+                <el-dropdown-item v-for="child in link.children" :key="child.path">
+                  <RouterLink :to="child.path!" class="block w-full py-1 font-bold">
+                    {{ child.name }}
+                  </RouterLink>
+                </el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
+
+          <RouterLink
+            v-else
+            :to="link.path!"
+            :class="navLinkClass"
+            active-class="!opacity-100 bg-blue-500/10 text-blue-600"
+          >
+            {{ link.name }}
+          </RouterLink>
+        </template>
       </nav>
 
       <div class="flex items-center gap-3 ml-2 pl-4 border-l border-gray-300 dark:border-zinc-700">
@@ -75,11 +103,10 @@ const primaryBtnClass =
 
     <template v-else>
       <nav class="flex items-center">
-        <RouterLink v-for="link in links" :key="link.path" :to="link.path" :class="navLinkClass">
+        <RouterLink v-for="link in links" :key="link.path" :to="link.path!" :class="navLinkClass">
           {{ link.name }}
         </RouterLink>
       </nav>
-
       <div class="flex items-center gap-2 ml-2 pl-4 border-l border-gray-300 dark:border-zinc-700">
         <RouterLink to="/login" :class="primaryBtnClass"> 登入 </RouterLink>
       </div>

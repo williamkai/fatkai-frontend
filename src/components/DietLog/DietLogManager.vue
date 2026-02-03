@@ -21,7 +21,15 @@ const emit = defineEmits<{
 }>()
 
 // --- 狀態 ---
-const { foodList, queryParams, handleSearch, isLoading, fetchFoods } = useFoodList()
+const {
+  foodList,
+  queryParams,
+  handleSearch,
+  isLoading,
+  fetchFoods,
+  totalItems, // 新增
+  changePage, // 新增
+} = useFoodList()
 const basket = ref<BasketItem[]>([])
 const showCreateDialog = ref(false)
 const isBasketExpanded = ref(true)
@@ -37,9 +45,11 @@ watch(
       isBasketExpanded.value = true
       await fetchFoods()
     } else {
-      setTimeout(() => { foodList.value = [] }, 300)
+      setTimeout(() => {
+        foodList.value = []
+      }, 300)
     }
-  }
+  },
 )
 
 // --- 搜尋優化 ---
@@ -51,7 +61,7 @@ watch(
     searchTimeout = setTimeout(() => {
       handleSearch()
     }, 500)
-  }
+  },
 )
 
 // --- 籃子邏輯 ---
@@ -116,7 +126,9 @@ const handleBatchSave = async () => {
 }
 
 // --- 其他 ---
-const openCreateDialog = () => { showCreateDialog.value = true }
+const openCreateDialog = () => {
+  showCreateDialog.value = true
+}
 const handleCreateSuccess = async () => {
   await fetchFoods()
   ElMessage.success('新食物已建立，請點擊加入')
@@ -130,13 +142,14 @@ const closeDrawer = () => emit('update:visible', false)
     @update:model-value="(val: boolean) => emit('update:visible', val)"
     title="記錄飲食"
     size="100%"
-    class="md:!w-[500px] !rounded-l-2xl no-header-drawer"
+    class="md:!w-[500px] !rounded-l-2xl no-header-drawer !bg-gray-50 dark:!bg-zinc-950"
     :with-header="false"
     destroy-on-close
   >
     <div class="flex flex-col h-full bg-gray-50 dark:bg-zinc-950 relative">
-
-      <div class="flex-none bg-white dark:bg-zinc-900 border-b border-gray-100 dark:border-zinc-800 z-20">
+      <div
+        class="flex-none bg-white dark:bg-zinc-900 border-b border-gray-100 dark:border-zinc-800 z-20"
+      >
         <div class="flex items-center justify-between px-4 h-14">
           <button
             @click="closeDrawer"
@@ -158,7 +171,9 @@ const closeDrawer = () => emit('update:visible', false)
         <div class="px-4 pb-3">
           <div class="relative group">
             <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-              <el-icon class="text-gray-400 group-focus-within:text-indigo-500 transition-colors"><Search /></el-icon>
+              <el-icon class="text-gray-400 group-focus-within:text-indigo-500 transition-colors"
+                ><Search
+              /></el-icon>
             </div>
             <input
               v-model="queryParams.keyword"
@@ -171,9 +186,10 @@ const closeDrawer = () => emit('update:visible', false)
       </div>
 
       <div class="flex-1 overflow-y-auto px-4 py-4 custom-scrollbar">
-
         <div v-if="isLoading" class="flex flex-col items-center justify-center py-12 space-y-4">
-          <div class="animate-spin w-8 h-8 border-4 border-indigo-200 border-t-indigo-600 rounded-full"></div>
+          <div
+            class="animate-spin w-8 h-8 border-4 border-indigo-200 border-t-indigo-600 rounded-full"
+          ></div>
           <p class="text-xs text-gray-400 animate-pulse">搜尋美味中...</p>
         </div>
 
@@ -187,7 +203,10 @@ const closeDrawer = () => emit('update:visible', false)
             <div class="flex-1 min-w-0 pr-2">
               <div class="flex items-center gap-2 mb-1">
                 <h3 class="font-bold text-gray-800 dark:text-gray-100 truncate">{{ food.name }}</h3>
-                <span v-if="!food.is_public" class="shrink-0 px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400">
+                <span
+                  v-if="!food.is_public"
+                  class="shrink-0 px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400"
+                >
                   我的
                 </span>
               </div>
@@ -207,9 +226,24 @@ const closeDrawer = () => emit('update:visible', false)
             </div>
           </div>
         </div>
-
+        <div
+          v-if="foodList.length > 0 && totalItems > (queryParams.per_page || 12)"
+          class="flex justify-center pt-4 pb-2"
+        >
+          <el-pagination
+            layout="prev, pager, next"
+            small
+            background
+            :total="totalItems"
+            :page-size="queryParams.per_page"
+            :current-page="queryParams.page"
+            @current-change="changePage"
+          />
+        </div>
         <div v-else class="text-center py-12">
-          <div class="w-16 h-16 bg-gray-100 dark:bg-zinc-800 rounded-full flex items-center justify-center text-3xl mx-auto mb-4 grayscale opacity-50">
+          <div
+            class="w-16 h-16 bg-gray-100 dark:bg-zinc-800 rounded-full flex items-center justify-center text-3xl mx-auto mb-4 grayscale opacity-50"
+          >
             🥬
           </div>
           <h3 class="text-gray-900 dark:text-white font-bold mb-1">找不到相關食物</h3>
@@ -233,7 +267,9 @@ const closeDrawer = () => emit('update:visible', false)
             class="px-6 py-3 flex justify-between items-center cursor-pointer bg-gray-50/50 dark:bg-zinc-800/50 hover:bg-gray-100 dark:hover:bg-zinc-800 transition-colors"
           >
             <div class="flex items-center gap-2">
-              <div class="w-6 h-6 rounded-full bg-indigo-600 text-white flex items-center justify-center text-xs font-bold shadow-sm">
+              <div
+                class="w-6 h-6 rounded-full bg-indigo-600 text-white flex items-center justify-center text-xs font-bold shadow-sm"
+              >
                 {{ basket.length }}
               </div>
               <span class="text-sm font-bold text-gray-600 dark:text-gray-300">已選清單</span>
@@ -249,16 +285,9 @@ const closeDrawer = () => emit('update:visible', false)
             </span>
           </div>
 
-          <div
-            v-show="isBasketExpanded"
-            class="transition-all duration-300 ease-in-out"
-          >
+          <div v-show="isBasketExpanded" class="transition-all duration-300 ease-in-out">
             <div class="overflow-y-auto p-4 space-y-3 custom-scrollbar max-h-[30vh]">
-              <div
-                v-for="(item, idx) in basket"
-                :key="idx"
-                class="flex items-center gap-3"
-              >
+              <div v-for="(item, idx) in basket" :key="idx" class="flex items-center gap-3">
                 <button
                   @click="removeFromBasket(idx)"
                   class="shrink-0 w-8 h-8 flex items-center justify-center rounded-full text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
@@ -268,7 +297,9 @@ const closeDrawer = () => emit('update:visible', false)
 
                 <div class="flex-1 min-w-0">
                   <p class="text-sm font-bold truncate dark:text-white">{{ item.name }}</p>
-                  <p class="text-[10px] text-gray-400">{{ Math.round(item.calories * item.serving_count) }} kcal</p>
+                  <p class="text-[10px] text-gray-400">
+                    {{ Math.round(item.calories * item.serving_count) }} kcal
+                  </p>
                 </div>
 
                 <div class="flex items-center bg-gray-100 dark:bg-zinc-800 rounded-lg p-1">
@@ -291,7 +322,10 @@ const closeDrawer = () => emit('update:visible', false)
                 :disabled="isSubmitting"
                 class="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-3.5 rounded-xl font-bold shadow-lg shadow-indigo-500/30 transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
               >
-                <span v-if="isSubmitting" class="animate-spin w-4 h-4 border-2 border-white/30 border-t-white rounded-full"></span>
+                <span
+                  v-if="isSubmitting"
+                  class="animate-spin w-4 h-4 border-2 border-white/30 border-t-white rounded-full"
+                ></span>
                 {{ isSubmitting ? '紀錄中...' : '確認紀錄' }}
               </button>
             </div>
@@ -299,12 +333,7 @@ const closeDrawer = () => emit('update:visible', false)
         </div>
       </transition>
 
-      <FoodFormDialog
-        v-model="showCreateDialog"
-        :edit-data="null"
-        @success="handleCreateSuccess"
-      />
-
+      <FoodFormDialog v-model="showCreateDialog" :edit-data="null" @success="handleCreateSuccess" />
     </div>
   </el-drawer>
 </template>
@@ -327,7 +356,9 @@ const closeDrawer = () => emit('update:visible', false)
 
 .slide-up-enter-active,
 .slide-up-leave-active {
-  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s ease;
+  transition:
+    transform 0.3s cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 0.3s ease;
 }
 .slide-up-enter-from,
 .slide-up-leave-to {

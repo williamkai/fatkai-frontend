@@ -40,3 +40,4 @@ __screenshots__/
 .env*
 .env.development
 repomix-output.xml
+frontend-context.json

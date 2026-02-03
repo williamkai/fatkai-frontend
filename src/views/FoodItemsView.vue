@@ -23,15 +23,15 @@ import type { FoodItem } from '@/api/food-item'
 // --- 1. 初始化邏輯 (使用 Composable) ---
 // 這裡展示了 Vue 3 Composition API 的精髓：將邏輯拆分後再組裝
 const {
-  isLoading,       // 讀取狀態
-  foodList,        // 資料列表
-  totalItems,      // 總筆數
-  queryParams,     // 搜尋條件
-  fetchFoods,      // 抓資料函式
-  handleSearch,    // 搜尋函式
-  handleSortChange,// 排序函式
-  handleDelete,    // 刪除函式
-  changePage,      // 換頁函式
+  isLoading, // 讀取狀態
+  foodList, // 資料列表
+  totalItems, // 總筆數
+  queryParams, // 搜尋條件
+  fetchFoods, // 抓資料函式
+  handleSearch, // 搜尋函式
+  handleSortChange, // 排序函式
+  handleDelete, // 刪除函式
+  changePage, // 換頁函式
 } = useFoodList()
 
 // --- 2. 頁面專屬狀態 (UI State) ---
@@ -50,13 +50,13 @@ const editingFood = ref<FoodItem | null>(null)
 // 開啟新增視窗
 const openCreate = () => {
   editingFood.value = null // 清空編輯對象，標記為「新增模式」
-  showDialog.value = true  // 打開 Dialog
+  showDialog.value = true // 打開 Dialog
 }
 
 // 開啟編輯視窗
 const openEdit = (food: FoodItem) => {
   editingFood.value = food // 注入要編輯的資料
-  showDialog.value = true  // 打開 Dialog
+  showDialog.value = true // 打開 Dialog
 }
 
 // Dialog 成功儲存後的回調
@@ -68,9 +68,12 @@ const handleSuccess = () => {
 </script>
 
 <template>
-  <div class="space-y-6 pb-20"> <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+  <div class="space-y-6 pb-20">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
       <div class="flex items-center gap-3">
-        <div class="p-3 bg-indigo-100 dark:bg-indigo-900/30 rounded-2xl text-indigo-600 dark:text-indigo-400">
+        <div
+          class="p-3 bg-indigo-100 dark:bg-indigo-900/30 rounded-2xl text-indigo-600 dark:text-indigo-400"
+        >
           <span class="text-2xl">🍱</span>
         </div>
         <div>
@@ -102,7 +105,9 @@ const handleSuccess = () => {
     />
 
     <div v-if="isLoading" class="py-20 text-center">
-      <div class="animate-spin inline-block w-8 h-8 border-4 border-current border-t-transparent text-indigo-600 rounded-full"></div>
+      <div
+        class="animate-spin inline-block w-8 h-8 border-4 border-current border-t-transparent text-indigo-600 rounded-full"
+      ></div>
       <p class="mt-2 text-sm text-gray-400">載入美味中...</p>
     </div>
 
@@ -154,11 +159,7 @@ const handleSuccess = () => {
       />
     </div>
 
-    <FoodFormDialog
-      v-model="showDialog"
-      :edit-data="editingFood"
-      @success="handleSuccess"
-    />
+    <FoodFormDialog v-model="showDialog" :edit-data="editingFood" @success="handleSuccess" />
   </div>
 </template>
 
