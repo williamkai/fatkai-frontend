@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { WorkoutLogItem } from '@/api/workout-log'
-import { Plus, Delete } from '@element-plus/icons-vue'
-import { formatDateLocal } from '@/composables/useWorkoutLog' // ★ 引入剛剛寫好的工具
+import { Delete } from '@element-plus/icons-vue' // 假設 VideoPlay 代表開始訓練
 
 const props = defineProps<{
   logs: WorkoutLogItem[]
@@ -14,110 +13,83 @@ const emit = defineEmits<{
   (e: 'delete', id: number): void
 }>()
 
-const weekDays = computed(() => {
-  const d = new Date(props.anchorDate)
-  const day = d.getDay()
-  const diffToMon = day === 0 ? -6 : 1 - day
+// 輔助函式：取得該日期的 YYYY-MM-DD
+const formatDateKey = (date: Date) => {
+  return date.toISOString().split('T')[0] ?? '' // 強制告訴 TS：如果是 undefined 就給空字串
+}
+
+// 核心邏輯：產生本週 7 天的資料結構
+const weeklyData = computed(() => {
+  const startOfWeek = new Date(props.anchorDate)
+  const day = startOfWeek.getDay()
+  const diff = startOfWeek.getDate() - day + (day === 0 ? -6 : 1) // 調整到週一
+  startOfWeek.setDate(diff)
 
   const days = []
-
-  // 取得「今天」的本地日期字串，用來判斷 isToday
-  const todayStr = formatDateLocal(new Date())
-
   for (let i = 0; i < 7; i++) {
-    // 依序產生 週一 ~ 週日 的 Date 物件
-    const current = new Date(d.getFullYear(), d.getMonth(), d.getDate() + diffToMon + i)
+    const current = new Date(startOfWeek)
+    current.setDate(startOfWeek.getDate() + i)
+    const dateStr = formatDateKey(current)
 
-    // ★★★ 修正 1：使用本地時間字串 (解決 UTC-8 導致變成昨天的問題) ★★★
-    const dateStr = formatDateLocal(current)
-
-    // ★★★ 修正 2：資料比對邏輯 ★★★
-    // 後端回傳的是 start_time (ISO String)，我們要把它轉回 Date 物件，
-    // 再轉成本地 YYYY-MM-DD，才能跟 dateStr 正確比對
-    const dayLogs = props.logs.filter((log) => {
-      if (!log.start_time) return false
-      const logDate = new Date(log.start_time) // 轉成 JS Date
-      return formatDateLocal(logDate) === dateStr // 比對本地日期字串
-    })
+    // 找出這天的所有訓練
+    const dayLogs = props.logs.filter(log => (log.start_time ?? '').startsWith(dateStr))
+ // 判斷是否為今天
+    const isToday = dateStr === formatDateKey(new Date())
 
     days.push({
-      dateObj: current,
-      dateStr: dateStr,
-      // 使用 current.getDay() 直接取得正確的星期幾
-      dayName: ['週日', '週一', '週二', '週三', '週四', '週五', '週六'][current.getDay()],
+      date: current,
+      dateStr,
+      dayName: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][i],
       logs: dayLogs,
-      isToday: dateStr === todayStr,
+      isToday
     })
   }
   return days
 })
-
-const getVolume = (log: WorkoutLogItem) => {
-  return log.sets.reduce((sum, s) => sum + s.weight * s.reps, 0)
-}
 </script>
 
 <template>
-  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+  <div class="grid grid-cols-1 md:grid-cols-7 gap-4">
     <div
-      v-for="day in weekDays"
+      v-for="day in weeklyData"
       :key="day.dateStr"
-      class="min-h-[140px] rounded-2xl p-4 flex flex-col border transition-all"
-      :class="[
-        day.isToday
-          ? 'bg-indigo-50/50 dark:bg-indigo-900/10 border-indigo-200 dark:border-indigo-800 ring-1 ring-indigo-500/20'
-          : 'bg-white dark:bg-zinc-900 border-gray-100 dark:border-zinc-800',
-      ]"
+      class="flex flex-col gap-2 group min-h-[150px]"
     >
-      <div class="flex justify-between items-center mb-3">
-        <div class="flex flex-col">
-          <span class="text-xs font-bold text-gray-400 uppercase tracking-wider">{{
-            day.dayName
-          }}</span>
-          <span class="text-sm font-black text-gray-800 dark:text-gray-200">{{
-            day.dateStr.slice(5)
-          }}</span>
-        </div>
-        <div v-if="day.isToday" class="w-2 h-2 rounded-full bg-indigo-500"></div>
+      <div
+        class="text-center p-2 rounded-xl border transition-colors"
+        :class="day.isToday ? 'bg-indigo-600 text-white border-indigo-600 shadow-md' : 'bg-white dark:bg-zinc-800 border-transparent text-gray-500 dark:text-gray-400'"
+      >
+        <div class="text-xs font-bold uppercase tracking-widest opacity-80">{{ day.dayName }}</div>
+        <div class="text-lg font-black font-mono">{{ day.date.getDate() }}</div>
       </div>
 
       <div class="flex-1 space-y-2">
-        <template v-if="day.logs.length > 0">
-          <div
-            v-for="log in day.logs"
-            :key="log.id"
-            class="group relative bg-white dark:bg-zinc-800 border border-gray-100 dark:border-zinc-700 rounded-xl p-2.5 shadow-sm hover:shadow-md transition-all cursor-pointer"
-          >
-            <div class="flex justify-between items-start">
-              <div>
-                <h4 class="font-bold text-gray-900 dark:text-white text-sm line-clamp-1">
-                  {{ log.title }}
-                </h4>
-                <p class="text-[10px] text-gray-400 mt-0.5">
-                  {{ log.sets.length }} 組動作 · {{ getVolume(log) }} kg
-                </p>
-              </div>
+        <div
+          v-for="log in day.logs"
+          :key="log.id"
+          class="bg-white dark:bg-zinc-800 p-3 rounded-2xl border border-gray-100 dark:border-zinc-700 shadow-sm hover:shadow-md hover:border-indigo-200 dark:hover:border-indigo-900 transition-all cursor-pointer group/card relative overflow-hidden"
+        >
+          <div class="absolute left-0 top-0 bottom-0 w-1.5 bg-indigo-500"></div>
+
+          <div class="pl-2">
+            <h4 class="font-bold text-gray-800 dark:text-white truncate text-sm">{{ log.title }}</h4>
+            <div class="text-xs text-gray-400 mt-1 flex justify-between items-center">
+              <span>{{ log.sets.length }} Sets</span>
               <button
                 @click.stop="emit('delete', log.id)"
-                class="text-gray-300 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"
+                class="text-red-400 opacity-0 group-hover/card:opacity-100 transition-opacity p-1 hover:bg-red-50 rounded"
               >
                 <el-icon><Delete /></el-icon>
               </button>
             </div>
           </div>
-        </template>
+        </div>
 
-        <div v-else class="h-full flex items-center justify-center">
-          <div class="text-center group cursor-pointer" @click="emit('create')">
-            <div
-              class="w-8 h-8 rounded-full bg-gray-50 dark:bg-zinc-800 flex items-center justify-center mx-auto text-gray-300 group-hover:bg-indigo-50 group-hover:text-indigo-500 transition-colors"
-            >
-              <el-icon><Plus /></el-icon>
-            </div>
-            <span class="text-[10px] text-gray-300 mt-1 block group-hover:text-indigo-400"
-              >休息日</span
-            >
-          </div>
+        <div
+          v-if="day.logs.length === 0"
+          class="h-full min-h-[100px] border-2 border-dashed border-gray-100 dark:border-zinc-800 rounded-2xl flex items-center justify-center text-gray-300 dark:text-zinc-700 text-sm font-bold select-none group-hover:border-indigo-100 transition-colors"
+        >
+          Rest
         </div>
       </div>
     </div>

@@ -1,12 +1,12 @@
-import { ref, computed, watch } from 'vue'
+import { ref, watch } from 'vue'
 import { workoutLogAPI } from '@/api/workout-log'
 import type { WorkoutLogItem, WorkoutLogQueryParams, CreateWorkoutLogData } from '@/api/workout-log'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
-// 定義檢視模式
-export type ViewMode = 'week' | 'month' | 'search'
+// export ViewMode 讓外部可以使用
+export type ViewMode = 'week' | 'month' | 'custom'
 
-// ★★★ 新增：將日期格式化工具 export 出來，讓 Component 共用 ★★★
+// 工具函式
 export const formatDateLocal = (date: Date) => {
   const y = date.getFullYear()
   const m = String(date.getMonth() + 1).padStart(2, '0')
@@ -18,49 +18,52 @@ export function useWorkoutLog() {
   const loading = ref(false)
   const logs = ref<WorkoutLogItem[]>([])
 
-  // 1. 狀態管理
+  // 狀態管理
   const viewMode = ref<ViewMode>('week')
-  const anchorDate = ref(new Date()) // 預設為當下本地時間
+  const anchorDate = ref(new Date())
   const keyword = ref('')
 
-  // 2. 計算查詢區間 (Start/End Date)
-  const dateRange = computed(() => {
-    const d = new Date(anchorDate.value)
+  // dateRange 為 ref，允許自訂修改
+  const dateRange = ref({ start: '', end: '' })
+
+  // 計算週/月的範圍
+  const calculateRange = (mode: ViewMode, dateObj: Date) => {
+    const d = new Date(dateObj)
     const year = d.getFullYear()
     const month = d.getMonth()
     const date = d.getDate()
-    const day = d.getDay() // 0 (週日) - 6 (週六)
+    const day = d.getDay()
 
-    if (viewMode.value === 'week') {
-      // 計算本週一 ~ 本週日 (固定週一為每週第一天)
-      // 如果今天是週日(0)，週一就是 6 天前；否則就是 (day - 1) 天前
+    if (mode === 'week') {
       const diffToMon = day === 0 ? -6 : 1 - day
-
       const monday = new Date(year, month, date + diffToMon)
       const sunday = new Date(year, month, date + diffToMon + 6)
-
       return { start: formatDateLocal(monday), end: formatDateLocal(sunday) }
-    } else if (viewMode.value === 'month') {
+    } else if (mode === 'month') {
       const firstDay = new Date(year, month, 1)
       const lastDay = new Date(year, month + 1, 0)
       return { start: formatDateLocal(firstDay), end: formatDateLocal(lastDay) }
     }
+    return { start: dateRange.value.start, end: dateRange.value.end }
+  }
 
-    return { start: '', end: '' }
-  })
-
-  // 3. 核心動作：抓取資料
+  // ★★★ 修正重點 1：先定義 fetchWorkoutLogs ★★★
   const fetchWorkoutLogs = async () => {
     loading.value = true
     try {
-      const params = (
-        viewMode.value === 'search'
-          ? { keyword: keyword.value }
-          : { start_date: dateRange.value.start, end_date: dateRange.value.end }
-      ) as WorkoutLogQueryParams
+      const params: WorkoutLogQueryParams = {
+        start_date: dateRange.value.start,
+        end_date: dateRange.value.end,
+        keyword: keyword.value,
+      }
+
+      // 如果是 custom 模式但沒選日期，就不要送出請求
+      if (viewMode.value === 'custom' && (!params.start_date || !params.end_date)) {
+        loading.value = false
+        return
+      }
 
       const res = await workoutLogAPI.list(params)
-
       if (res.result) {
         logs.value = res.data.items
       }
@@ -72,8 +75,22 @@ export function useWorkoutLog() {
     }
   }
 
-  // 4. 切換日期
+  // ★★★ 修正重點 2：再定義 Watch，這樣它執行時 fetchWorkoutLogs 已經存在了 ★★★
+  watch(
+    [viewMode, anchorDate],
+    ([newMode, newAnchor]) => {
+      if (newMode !== 'custom') {
+        dateRange.value = calculateRange(newMode, newAnchor)
+        fetchWorkoutLogs()
+      }
+    },
+    { immediate: true }
+  )
+
+  // 其他函式保持不變...
   const navigateDate = (direction: -1 | 1) => {
+    if (viewMode.value === 'custom') return
+
     const d = new Date(anchorDate.value)
     if (viewMode.value === 'week') {
       d.setDate(d.getDate() + direction * 7)
@@ -83,7 +100,6 @@ export function useWorkoutLog() {
     anchorDate.value = d
   }
 
-  // 5. 建立/刪除
   const createLog = async (data: CreateWorkoutLogData) => {
     try {
       await workoutLogAPI.create(data)
@@ -103,19 +119,8 @@ export function useWorkoutLog() {
       await workoutLogAPI.delete(id)
       ElMessage.success('已刪除')
       fetchWorkoutLogs()
-    } catch {
-      /* ignore */
-    }
+    } catch { /* ignore */ }
   }
-
-  // 監聽變化
-  watch(
-    [anchorDate, viewMode],
-    () => {
-      if (viewMode.value !== 'search') fetchWorkoutLogs()
-    },
-    { immediate: true },
-  )
 
   return {
     loading,

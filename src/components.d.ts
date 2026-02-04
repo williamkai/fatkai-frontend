@@ -58,6 +58,7 @@ declare module 'vue' {
     TheHeader: typeof import('./components/Layout/TheHeader.vue')['default']
     ThemeToggle: typeof import('./components/ThemeToggle/ThemeToggle.vue')['default']
     WorkoutLogHeader: typeof import('./components/Workout/WorkoutLogHeader.vue')['default']
+    WorkoutLogMonthly: typeof import('./components/Workout/WorkoutLogMonthly.vue')['default']
     WorkoutLogWeekly: typeof import('./components/Workout/WorkoutLogWeekly.vue')['default']
     WorkoutSessionManager: typeof import('./components/Workout/WorkoutSessionManager.vue')['default']
   }
