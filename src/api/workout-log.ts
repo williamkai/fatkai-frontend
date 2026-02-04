@@ -83,8 +83,13 @@ export interface UpdateWorkoutLogData {
 
 // 搜尋參數 (對應 WorkoutLogSearchQuery)
 export interface WorkoutLogQueryParams {
-  start_date: string // YYYY-MM-DD
-  end_date: string // YYYY-MM-DD
+  // 1. 改成選填 (因為搜尋模式下可能不傳日期)
+  start_date?: string // YYYY-MM-DD
+  end_date?: string // YYYY-MM-DD
+
+  // 2. 新增關鍵字 (對應後端 keyword)
+  keyword?: string
+
   page?: number
   per_page?: number
 }

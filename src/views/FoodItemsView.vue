@@ -2,10 +2,6 @@
 /**
  * 檔案：src/views/FoodItemsView.vue
  * 職責：食物資料庫的「頁面層 (View)」。
- * 說明：這裡不寫複雜邏輯，只負責：
- * 1. 呼叫 Composable 拿資料
- * 2. 決定要顯示哪個 Component (卡片或列表)
- * 3. 處理彈窗開關
  */
 
 import { ref } from 'vue'
@@ -20,50 +16,37 @@ import FoodFormDialog from '@/components/Food/FoodFormDialog.vue'
 import FoodListToolbar from '@/components/Food/FoodListToolbar.vue'
 import type { FoodItem } from '@/api/food-item'
 
-// --- 1. 初始化邏輯 (使用 Composable) ---
-// 這裡展示了 Vue 3 Composition API 的精髓：將邏輯拆分後再組裝
+// --- 1. 初始化邏輯 ---
 const {
-  isLoading, // 讀取狀態
-  foodList, // 資料列表
-  totalItems, // 總筆數
-  queryParams, // 搜尋條件
-  fetchFoods, // 抓資料函式
-  handleSearch, // 搜尋函式
-  handleSortChange, // 排序函式
-  handleDelete, // 刪除函式
-  changePage, // 換頁函式
+  isLoading,
+  foodList,
+  totalItems,
+  queryParams,
+  fetchFoods,
+  handleSearch,
+  handleSortChange,
+  handleDelete,
+  changePage,
 } = useFoodList()
 
-// --- 2. 頁面專屬狀態 (UI State) ---
-// 這些狀態只跟「顯示方式」有關，跟資料邏輯無關，所以寫在 View 這裡
-
-// 檢視模式：預設為網格 (grid)
+// --- 2. 頁面專屬狀態 ---
 const viewMode = ref<'grid' | 'list'>('grid')
-
-// 彈窗控制
 const showDialog = ref(false)
-// 暫存正在編輯的食物 (null 代表新增，有值代表編輯)
 const editingFood = ref<FoodItem | null>(null)
 
 // --- 3. 互動處理函式 ---
-
-// 開啟新增視窗
 const openCreate = () => {
-  editingFood.value = null // 清空編輯對象，標記為「新增模式」
-  showDialog.value = true // 打開 Dialog
+  editingFood.value = null
+  showDialog.value = true
 }
 
-// 開啟編輯視窗
 const openEdit = (food: FoodItem) => {
-  editingFood.value = food // 注入要編輯的資料
-  showDialog.value = true // 打開 Dialog
+  editingFood.value = food
+  showDialog.value = true
 }
 
-// Dialog 成功儲存後的回調
 const handleSuccess = () => {
-  // 重新抓取資料，確保列表是最新的
   fetchFoods()
-  // 可以在這裡做一些額外的 UI 反饋，例如關閉某些提示
 }
 </script>
 
@@ -104,46 +87,71 @@ const handleSuccess = () => {
       @sort-change="handleSortChange"
     />
 
-    <div v-if="isLoading" class="py-20 text-center">
+    <div class="relative min-h-[300px]">
+      <transition
+        enter-active-class="transition-opacity duration-200"
+        enter-from-class="opacity-0"
+        enter-to-class="opacity-100"
+        leave-active-class="transition-opacity duration-200"
+        leave-from-class="opacity-100"
+        leave-to-class="opacity-0"
+      >
+        <div
+          v-if="isLoading"
+          class="absolute inset-0 z-10 bg-white/60 dark:bg-zinc-900/60 backdrop-blur-[1px] rounded-xl flex items-start justify-center pt-20"
+        >
+          <div class="flex flex-col items-center gap-3">
+            <div
+              class="animate-spin inline-block w-8 h-8 border-4 border-current border-t-transparent text-indigo-600 rounded-full"
+            ></div>
+            <p class="text-xs font-bold text-indigo-600 dark:text-indigo-400 animate-pulse">
+              載入美味中...
+            </p>
+          </div>
+        </div>
+      </transition>
+
       <div
-        class="animate-spin inline-block w-8 h-8 border-4 border-current border-t-transparent text-indigo-600 rounded-full"
-      ></div>
-      <p class="mt-2 text-sm text-gray-400">載入美味中...</p>
-    </div>
-
-    <div
-      v-else-if="foodList.length === 0"
-      class="py-20 text-center text-gray-400 bg-white dark:bg-zinc-800 rounded-xl border border-gray-100 dark:border-zinc-700 dashed-border"
-    >
-      <p class="text-4xl mb-4 grayscale opacity-50">🥗</p>
-      <p>找不到相關食物</p>
-      <button @click="openCreate" class="mt-4 text-indigo-600 font-bold hover:underline">
-        試著新增一個？
-      </button>
-    </div>
-
-    <div v-else class="min-h-[300px]">
-      <div v-if="viewMode === 'grid'" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-        <FoodCard
-          v-for="food in foodList"
-          :key="food.id"
-          :food="food"
-          @edit="openEdit"
-          @delete="handleDelete"
-        />
+        v-if="!isLoading && foodList.length === 0"
+        class="py-20 text-center text-gray-400 bg-white dark:bg-zinc-800 rounded-xl border border-gray-100 dark:border-zinc-700 dashed-border"
+      >
+        <p class="text-4xl mb-4 grayscale opacity-50">🥗</p>
+        <p>找不到相關食物</p>
+        <button @click="openCreate" class="mt-4 text-indigo-600 font-bold hover:underline">
+          試著新增一個？
+        </button>
       </div>
 
       <div
         v-else
-        class="bg-white dark:bg-zinc-800 rounded-xl shadow-sm border border-gray-100 dark:border-zinc-700 overflow-hidden"
+        :class="{ 'opacity-40 pointer-events-none': isLoading }"
+        class="transition-opacity duration-200"
       >
-        <FoodListItem
-          v-for="food in foodList"
-          :key="food.id"
-          :food="food"
-          @edit="openEdit"
-          @delete="handleDelete"
-        />
+        <div
+          v-if="viewMode === 'grid'"
+          class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"
+        >
+          <FoodCard
+            v-for="food in foodList"
+            :key="food.id"
+            :food="food"
+            @edit="openEdit"
+            @delete="handleDelete"
+          />
+        </div>
+
+        <div
+          v-else
+          class="bg-white dark:bg-zinc-800 rounded-xl shadow-sm border border-gray-100 dark:border-zinc-700 overflow-hidden"
+        >
+          <FoodListItem
+            v-for="food in foodList"
+            :key="food.id"
+            :food="food"
+            @edit="openEdit"
+            @delete="handleDelete"
+          />
+        </div>
       </div>
     </div>
 
@@ -164,9 +172,14 @@ const handleSuccess = () => {
 </template>
 
 <style scoped>
-/* 自定義 CSS，處理一些 Element Plus 無法直接用 Tailwind 覆蓋的樣式 */
+/* 自定義 CSS */
 .dashed-border {
   background-image: url("data:image/svg+xml,%3csvg width='100%25' height='100%25' xmlns='http://www.w3.org/2000/svg'%3e%3crect width='100%25' height='100%25' fill='none' rx='12' ry='12' stroke='%239CA3AF40' stroke-width='2' stroke-dasharray='8%2c 8' stroke-dashoffset='0' stroke-linecap='square'/%3e%3c/svg%3e");
   border: none;
+}
+
+/* 覆蓋 Element Plus 分頁按鈕的顏色 (讓它跟食物主題色 indigo 一致) */
+:deep(.el-pagination.is-background .el-pager li.is-active) {
+  background-color: #4f46e5 !important; /* indigo-600 */
 }
 </style>

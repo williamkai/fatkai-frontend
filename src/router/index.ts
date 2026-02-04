@@ -58,7 +58,7 @@ const router = createRouter({
           name: 'workout-logs',
           // 這個之後再建，現在先指向 Home 或做一個暫時的 Placeholder
           // 或者先註解掉，不過為了導航欄測試，我們先讓它指向 Home 沒關係
-          component: () => import('@/views/HomeView.vue'),
+          component: () => import('@/views/WorkoutLogView.vue'),
           meta: { requiresAuth: true },
         },
         {

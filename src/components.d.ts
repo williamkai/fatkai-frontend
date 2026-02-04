@@ -13,6 +13,7 @@ declare module 'vue' {
   export interface GlobalComponents {
     AppInput: typeof import('./components/Base/AppInput.vue')['default']
     AppLogo: typeof import('./components/Base/AppLogo.vue')['default']
+    CardActions: typeof import('./components/Base/CardActions.vue')['default']
     DietLogFormDialog: typeof import('./components/DietLog/DietLogManager.vue')['default']
     DietLogManager: typeof import('./components/DietLog/DietLogManager.vue')['default']
     DietLogMealGroup: typeof import('./components/DietLog/DietLogMealGroup.vue')['default']
@@ -35,6 +36,10 @@ declare module 'vue' {
     ElSelect: typeof import('element-plus/es')['ElSelect']
     ElTag: typeof import('element-plus/es')['ElTag']
     ElTooltip: typeof import('element-plus/es')['ElTooltip']
+    ExerciseCard: typeof import('./components/Exercise/ExerciseCard.vue')['default']
+    ExerciseFormDialog: typeof import('./components/Exercise/ExerciseFormDialog.vue')['default']
+    ExerciseListItem: typeof import('./components/Exercise/ExerciseListItem.vue')['default']
+    ExerciseListToolbar: typeof import('./components/Exercise/ExerciseListToolbar.vue')['default']
     FoodCard: typeof import('./components/Food/FoodCard.vue')['default']
     FoodFormDialog: typeof import('./components/Food/FoodFormDialog.vue')['default']
     FoodListItem: typeof import('./components/Food/FoodListItem.vue')['default']
@@ -47,9 +52,13 @@ declare module 'vue' {
     IconEcosystem: typeof import('./components/icons/IconEcosystem.vue')['default']
     IconSupport: typeof import('./components/icons/IconSupport.vue')['default']
     IconTooling: typeof import('./components/icons/IconTooling.vue')['default']
+    ListActions: typeof import('./components/Base/ListActions.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
     TheHeader: typeof import('./components/Layout/TheHeader.vue')['default']
     ThemeToggle: typeof import('./components/ThemeToggle/ThemeToggle.vue')['default']
+    WorkoutLogHeader: typeof import('./components/Workout/WorkoutLogHeader.vue')['default']
+    WorkoutLogWeekly: typeof import('./components/Workout/WorkoutLogWeekly.vue')['default']
+    WorkoutSessionManager: typeof import('./components/Workout/WorkoutSessionManager.vue')['default']
   }
 }
