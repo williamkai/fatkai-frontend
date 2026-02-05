@@ -40,6 +40,7 @@ declare module 'vue' {
     ExerciseFormDialog: typeof import('./components/Exercise/ExerciseFormDialog.vue')['default']
     ExerciseListItem: typeof import('./components/Exercise/ExerciseListItem.vue')['default']
     ExerciseListToolbar: typeof import('./components/Exercise/ExerciseListToolbar.vue')['default']
+    ExerciseSelectorDrawer: typeof import('./components/Workout/ExerciseSelectorDrawer.vue')['default']
     FoodCard: typeof import('./components/Food/FoodCard.vue')['default']
     FoodFormDialog: typeof import('./components/Food/FoodFormDialog.vue')['default']
     FoodListItem: typeof import('./components/Food/FoodListItem.vue')['default']
@@ -57,9 +58,11 @@ declare module 'vue' {
     RouterView: typeof import('vue-router')['RouterView']
     TheHeader: typeof import('./components/Layout/TheHeader.vue')['default']
     ThemeToggle: typeof import('./components/ThemeToggle/ThemeToggle.vue')['default']
+    WorkoutLogCard: typeof import('./components/Workout/WorkoutLogCard.vue')['default']
     WorkoutLogHeader: typeof import('./components/Workout/WorkoutLogHeader.vue')['default']
     WorkoutLogMonthly: typeof import('./components/Workout/WorkoutLogMonthly.vue')['default']
     WorkoutLogWeekly: typeof import('./components/Workout/WorkoutLogWeekly.vue')['default']
+    WorkoutSessionExercise: typeof import('./components/Workout/WorkoutSessionExercise.vue')['default']
     WorkoutSessionManager: typeof import('./components/Workout/WorkoutSessionManager.vue')['default']
   }
 }
