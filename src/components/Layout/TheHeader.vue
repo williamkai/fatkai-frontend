@@ -8,23 +8,47 @@ import AppLogo from '@/components/Base/AppLogo.vue'
 import HeaderDesktop from './HeaderDesktop.vue'
 import HeaderMobile from './HeaderMobile.vue'
 
+export interface MenuItem {
+  name: string
+  path?: string // 如果有子選單，path 可以是 undefined
+  children?: MenuItem[]
+}
+
 const authStore = useAuthStore()
 const isMenuOpen = ref(false)
 
 // 導航資料邏輯 (唯一保留的業務邏輯)
-const links = computed(() => {
-  return authStore.user
-    ? [
-        { name: '首頁', path: '/' },
-        { name: '關於我', path: '/about' },
+const links = computed<MenuItem[]>(() => {
+  if (!authStore.user) {
+    return [
+      { name: '首頁', path: '/' },
+      { name: '關於我', path: '/about' },
+    ]
+  }
+
+  return [
+    { name: '首頁', path: '/' },
+
+    // 分組一：我的紀錄
+    {
+      name: '我的紀錄',
+      children: [
         { name: '飲食紀錄', path: '/diet-logs' },
-        // 這是你的資料庫 (後勤支援)
+        { name: '健身紀錄', path: '/workout-logs' },
+      ],
+    },
+
+    // 分組二：資料庫
+    {
+      name: '資料庫',
+      children: [
         { name: '食物資料庫', path: '/food-items' },
-      ]
-    : [
-        { name: '首頁', path: '/' },
-        { name: '關於我', path: '/about' },
-      ]
+        { name: '動作資料庫', path: '/exercises' },
+      ],
+    },
+
+    { name: '關於我', path: '/about' },
+  ]
 })
 
 const headerClass =

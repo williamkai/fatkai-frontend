@@ -9,7 +9,7 @@ onMounted(() => {
     -------------------------
     Environment: ${import.meta.env.MODE}
     API Base: ${import.meta.env.VITE_API_BASE_URL}
-    Version: 1.0.0
+    Version: 0.2.0
   `
   console.log(`%c${banner}`, 'color: #42b883; font-weight: bold;')
 })

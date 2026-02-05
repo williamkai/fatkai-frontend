@@ -1,13 +1,19 @@
 <script setup lang="ts">
 import { RouterLink, useRouter } from 'vue-router'
-import { useAuthStore } from '@/stores/auth' // ★ 引入 Store
-import { authAPI } from '@/api/auth' // ★ 引入 API
+import { useAuthStore } from '@/stores/auth'
+import { authAPI } from '@/api/auth'
 import { ElMessage } from 'element-plus'
 
-// 定義 Props 與 Emits
+// 重新定義型別以符合新的結構
+interface MenuItem {
+  name: string
+  path?: string
+  children?: MenuItem[]
+}
+
 defineProps<{
   isOpen: boolean
-  links: { name: string; path: string }[]
+  links: MenuItem[]
 }>()
 
 const emit = defineEmits<{
@@ -18,11 +24,8 @@ const emit = defineEmits<{
 const authStore = useAuthStore()
 const router = useRouter()
 
-// ★★★ 手機版的登出邏輯 (跟桌面版一樣) ★★★
 const handleLogout = async () => {
-  // 先關閉選單，體驗比較好
   emit('close')
-
   try {
     await authAPI.logout()
     ElMessage.success('已安全登出')
@@ -35,7 +38,8 @@ const handleLogout = async () => {
 }
 
 const mobileLinkClass =
-  'block text-base font-bold p-4 rounded-xl hover:bg-blue-500/10 transition-all text-gray-700 dark:text-gray-200'
+  'block text-base font-bold p-3 rounded-xl hover:bg-blue-500/10 transition-all text-gray-700 dark:text-gray-200 ml-2'
+const groupTitleClass = 'text-xs font-bold text-gray-400 uppercase tracking-widest mt-4 mb-1 px-2'
 </script>
 
 <template>
@@ -49,16 +53,30 @@ const mobileLinkClass =
         : 'max-h-0 opacity-0 -translate-y-4 pointer-events-none'
     "
   >
-    <div class="flex flex-col p-3 space-y-1">
-      <RouterLink
-        v-for="link in links"
-        :key="link.path"
-        :to="link.path"
-        @click="emit('close')"
-        :class="mobileLinkClass"
-      >
-        {{ link.name }}
-      </RouterLink>
+    <div class="flex flex-col p-4 space-y-1 overflow-y-auto max-h-[70vh]">
+      <template v-for="link in links" :key="link.name">
+        <template v-if="link.children">
+          <div :class="groupTitleClass">{{ link.name }}</div>
+          <RouterLink
+            v-for="child in link.children"
+            :key="child.path"
+            :to="child.path!"
+            @click="emit('close')"
+            :class="mobileLinkClass"
+          >
+            {{ child.name }}
+          </RouterLink>
+        </template>
+
+        <RouterLink
+          v-else
+          :to="link.path!"
+          @click="emit('close')"
+          :class="mobileLinkClass.replace('ml-2', '')"
+        >
+          {{ link.name }}
+        </RouterLink>
+      </template>
 
       <div class="h-px bg-gray-100 dark:bg-zinc-800 my-2"></div>
 
@@ -67,16 +85,16 @@ const mobileLinkClass =
           v-if="authStore.isAdmin"
           to="/admin"
           @click="emit('close')"
-          :class="[mobileLinkClass, '!text-orange-500']"
+          :class="[mobileLinkClass, '!text-orange-500', '!ml-0']"
         >
           後台管理
         </RouterLink>
 
         <button
           @click="handleLogout"
-          class="w-full text-left block text-base font-bold p-4 rounded-xl hover:bg-red-50 text-red-500 transition-all dark:hover:bg-red-900/20"
+          class="w-full text-left block text-base font-bold p-3 rounded-xl hover:bg-red-50 text-red-500 transition-all dark:hover:bg-red-900/20"
         >
-          登出 ({{ authStore.user.username }})
+          登出
         </button>
       </template>
 

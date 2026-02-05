@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { FoodItem } from '@/api/food-item'
-import { Edit, Delete, Lock } from '@element-plus/icons-vue'
+import { Lock } from '@element-plus/icons-vue'
+import ListActions from '@/components/Base/ListActions.vue' // 引入
 
 const props = defineProps<{ food: FoodItem }>()
 const emit = defineEmits<{
@@ -65,21 +66,8 @@ const isPrivate = computed(() => !props.food.is_public)
         </div>
       </div>
 
-      <div
-        class="col-span-6 sm:col-span-2 flex justify-end gap-1 opacity-100 lg:opacity-0 group-hover:opacity-100 transition-opacity"
-      >
-        <button
-          @click="emit('edit', food)"
-          class="p-2 text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-zinc-700 rounded-lg transition"
-        >
-          <el-icon :size="16"><Edit /></el-icon>
-        </button>
-        <button
-          @click="emit('delete', food.id)"
-          class="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-zinc-700 rounded-lg transition"
-        >
-          <el-icon :size="16"><Delete /></el-icon>
-        </button>
+      <div class="col-span-6 sm:col-span-2">
+        <ListActions @edit="emit('edit', food)" @delete="emit('delete', food.id)" />
       </div>
     </div>
   </div>

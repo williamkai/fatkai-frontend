@@ -16,7 +16,7 @@ export function useFoodList() {
 
   const isLoading = ref(false)
   const foodList = ref<FoodItem[]>([]) // 存放 API 回傳的食物陣列
-  const totalItems = ref(0)            // 存放 API 回傳的總筆數
+  const totalItems = ref(0) // 存放 API 回傳的總筆數
 
   // 搜尋參數：使用 reactive 因為它是物件，且我們希望裡面的屬性變動時觸發更新
   const queryParams = reactive<FoodQueryParams>({
@@ -78,18 +78,14 @@ export function useFoodList() {
   const handleDelete = async (id: number) => {
     try {
       // 1. 先跳出確認視窗 (防呆)
-      await ElMessageBox.confirm(
-        '刪除後無法復原，確定要繼續嗎？',
-        '刪除確認',
-        {
-          confirmButtonText: '刪除',
-          cancelButtonText: '取消',
-          type: 'warning',
-          center: true,
-          // 自定義 class 來調整 element-plus 樣式以符合我們的主題
-          customClass: '!rounded-2xl !w-[90%] md:!w-[420px]',
-        }
-      )
+      await ElMessageBox.confirm('刪除後無法復原，確定要繼續嗎？', '刪除確認', {
+        confirmButtonText: '刪除',
+        cancelButtonText: '取消',
+        type: 'warning',
+        center: true,
+        // 自定義 class 來調整 element-plus 樣式以符合我們的主題
+        customClass: '!rounded-2xl !w-[90%] md:!w-[420px]',
+      })
 
       // 2. 使用者按了確定，呼叫 API
       await foodItemAPI.delete(id)
