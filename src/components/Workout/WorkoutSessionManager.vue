@@ -1,18 +1,22 @@
 <script setup lang="ts">
 import { ref, computed, watch, onUnmounted } from 'vue'
-import { Close, Plus, Timer, Calendar, EditPen } from '@element-plus/icons-vue'
+import { Close, Plus, Timer, Calendar, EditPen, Setting } from '@element-plus/icons-vue'
 import { useRestTimer } from '@/composables/useRestTimer'
 import type { WorkoutLogItem, CreateWorkoutLogData } from '@/api/workout-log'
 import type { ExerciseItem } from '@/api/exercise'
 
 // 引入元件
-import WorkoutSessionExercise, { type SessionExerciseItem } from './WorkoutSessionExercise.vue'
+import WorkoutSessionExercise, {
+  type SessionExerciseItem,
+  type SessionSet,
+} from './WorkoutSessionExercise.vue'
 import ExerciseSelectorDrawer from './ExerciseSelectorDrawer.vue'
 
 const props = defineProps<{
   visible: boolean
-  recordDate: string // 父層傳入的預設日期 (例如今天)
+  recordDate: string
   editData?: WorkoutLogItem | null
+  defaultTitle?: string
 }>()
 
 const emit = defineEmits<{
@@ -20,16 +24,36 @@ const emit = defineEmits<{
   (e: 'submit', data: CreateWorkoutLogData): void
 }>()
 
+// --- 工具函式：取得本地日期的 YYYY-MM-DD 字串 (解決時區問題) ---
+// 這樣不管你在世界哪裡，都會拿到你手錶上的日期，而不是 UTC 時間
+const getLocalDateStr = (date: Date = new Date()) => {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+// ★★★ 新增這個：把 Date 轉成 "YYYY-MM-DDTHH:mm:ss" (不含 Z，也不轉 UTC) ★★★
+const toLocalISOString = (date: Date) => {
+  const y = date.getFullYear()
+  const m = String(date.getMonth() + 1).padStart(2, '0')
+  const d = String(date.getDate()).padStart(2, '0')
+  const hh = String(date.getHours()).padStart(2, '0')
+  const mm = String(date.getMinutes()).padStart(2, '0')
+  const ss = String(date.getSeconds()).padStart(2, '0')
+  return `${y}-${m}-${d}T${hh}:${mm}:${ss}`
+}
 // --- 狀態定義 ---
-// 模式：'live' (計時中), 'manual' (手動補登), 'edit' (編輯舊資料)
 const mode = ref<'live' | 'manual' | 'edit'>('live')
+const manualDate = ref('')
+const manualStartTime = ref('')
+const manualEndTime = ref('')
 
-// 手動模式/編輯模式用的時間欄位
-const manualDate = ref('') // YYYY-MM-DD
-const manualStartTime = ref('') // HH:mm
-const manualEndTime = ref('') // HH:mm
+// 全域預設休息時間 (秒)
+const defaultRestSeconds = ref(90)
+// 追蹤當前正在休息的那一組 (SessionSet 型別已在 import 處定義)
+const currentRestingSet = ref<SessionSet | null>(null)
 
-// --- 1. Session Timer (Live Mode 專用) ---
+// --- 1. Session Timer (Live Mode) ---
 const liveDuration = ref(0)
 let timerInterval: number | null = null
 const liveStartTime = ref<Date | null>(null)
@@ -47,9 +71,7 @@ const formattedLiveDuration = computed(() => {
 
 const startTimer = () => {
   if (timerInterval) return
-  // 如果還沒開始過，記錄現在時間
   if (!liveStartTime.value) liveStartTime.value = new Date()
-
   timerInterval = window.setInterval(() => {
     liveDuration.value++
   }, 1000)
@@ -62,15 +84,37 @@ const stopTimer = () => {
   }
 }
 
-// --- 2. Rest Timer (組間休息) ---
+// --- 2. Rest Timer ---
 const {
   isRunning: isResting,
   formattedTime: restTimeStr,
   startRest,
   stopRest,
-  addTime: addRestTime,
+  addTime,
   progress: restProgress,
+  totalTime, // ★ 現在這裡不會報錯了，因為 useRestTimer 已經匯出了
 } = useRestTimer()
+
+// 子元件觸發開始休息
+const handleStartRest = (set: SessionSet) => {
+  // 1. 綁定當前組
+  currentRestingSet.value = set
+  // 2. 讀取全域設定
+  const duration = defaultRestSeconds.value
+  // 3. 啟動計時
+  startRest(duration)
+  // 4. 同步寫入
+  set.rest_seconds = duration
+}
+
+// 調整休息時間 (+30s / -10s)
+const handleAdjustRestTime = (seconds: number) => {
+  addTime(seconds)
+  // 雙向綁定：如果現在有正在休息的組，它的數字也要跟著變
+  if (currentRestingSet.value) {
+    currentRestingSet.value.rest_seconds = totalTime.value
+  }
+}
 
 // --- 3. 資料與邏輯 ---
 const sessionTitle = ref('日常訓練')
@@ -78,7 +122,6 @@ const sessionNote = ref('')
 const activeExercises = ref<SessionExerciseItem[]>([])
 const showExerciseSelector = ref(false)
 
-// 輔助：把後端 Log 轉成前端編輯格式
 const transformLogToSession = (log: WorkoutLogItem): SessionExerciseItem[] => {
   const groups = new Map<number, SessionExerciseItem>()
   log.sets.forEach((set) => {
@@ -87,13 +130,13 @@ const transformLogToSession = (log: WorkoutLogItem): SessionExerciseItem[] => {
       groups.set(exId, {
         exercise_id: exId,
         name: set.exercise_info.name,
-        part: set.exercise_info.part || '',
+        part: set.exercise_info?.part ?? '',
         sets: [],
       })
     }
     groups.get(exId)?.sets.push({
       ...set,
-      _tempId: set.id, // 用後端 ID 當 key，方便 Vue 追蹤
+      _tempId: set.id,
       exercise_id: exId,
       rest_seconds: set.rest_seconds || 0,
     })
@@ -106,69 +149,62 @@ watch(
   () => props.visible,
   (isOpen) => {
     if (isOpen) {
+      currentRestingSet.value = null
+
       if (props.editData) {
         // === 編輯模式 ===
         mode.value = 'edit'
         stopTimer()
 
-        // 回填基本資料
         sessionTitle.value = props.editData.title || '日常訓練'
         sessionNote.value = props.editData.note || ''
         activeExercises.value = transformLogToSession(props.editData)
 
-        // 回填時間
         const start = new Date(props.editData.start_time)
         const end = props.editData.end_time ? new Date(props.editData.end_time) : new Date()
 
-        manualDate.value = props.recordDate ?? new Date().toISOString().split('T')[0]
-        manualStartTime.value = start.toTimeString().slice(0, 5) // HH:mm
-        manualEndTime.value = end.toTimeString().slice(0, 5) // HH:mm
+        // ★ 使用 getLocalDateStr 修正時區
+        manualDate.value = getLocalDateStr(start)
+        manualStartTime.value = start.toTimeString().slice(0, 5)
+        manualEndTime.value = end.toTimeString().slice(0, 5)
       } else {
         // === 新增模式 ===
-        sessionTitle.value = '日常訓練'
+        sessionTitle.value = props.defaultTitle || '日常訓練'
         sessionNote.value = ''
         activeExercises.value = []
 
-        // 預設進入 Live 模式
         mode.value = 'live'
         liveDuration.value = 0
-        liveStartTime.value = null // 重置
+        liveStartTime.value = null
         startTimer()
 
-        // 預填手動欄位（以防使用者想切換）
-        manualDate.value = props.recordDate || (new Date().toISOString().split('T')[0] ?? '')
+        // ★ 使用 getLocalDateStr，若 props.recordDate 為空則取當下本地日期
+        manualDate.value = props.recordDate || getLocalDateStr(new Date())
         manualStartTime.value = new Date().toTimeString().slice(0, 5)
         manualEndTime.value = new Date().toTimeString().slice(0, 5)
       }
     } else {
-      // 關閉時清理
       stopTimer()
       stopRest()
     }
   },
 )
 
-// 切換 Live / Manual 模式
 const toggleMode = () => {
   if (mode.value === 'live') {
     stopTimer()
     mode.value = 'manual'
-
-    // 切換時，把目前的計時器時間填入
-    // 如果已經在計時，用實際開始時間；如果還沒，用現在
     const now = new Date()
-    manualDate.value = now.toISOString().split('T')[0] ?? ''
 
-    // 開始時間：如果有 liveStartTime 就用它，否則用現在
+    // ★ 使用 getLocalDateStr
+    manualDate.value = getLocalDateStr(now)
+
     const start = liveStartTime.value || now
     manualStartTime.value = start.toTimeString().slice(0, 5)
-
-    // 結束時間：現在
     manualEndTime.value = now.toTimeString().slice(0, 5)
   } else if (mode.value === 'manual') {
-    // 切回 Live (通常少用，但以防萬一)
     mode.value = 'live'
-    liveStartTime.value = new Date() // 重新開始計時
+    liveStartTime.value = new Date()
     liveDuration.value = 0
     startTimer()
   }
@@ -179,12 +215,12 @@ const addExerciseToSession = (ex: ExerciseItem) => {
   activeExercises.value.push({
     exercise_id: ex.id,
     name: ex.name,
-    part: ex.part || '',
+    part: ex.part ?? '',
     sets: [
       { _tempId: Date.now(), exercise_id: ex.id, weight: 0, reps: 0, rpe: 8, rest_seconds: 0 },
     ],
   })
-  showExerciseSelector.value = false // 關閉選擇器
+  showExerciseSelector.value = false
 }
 
 const handleAddSet = (exerciseIndex: number) => {
@@ -217,30 +253,30 @@ const handleSubmit = () => {
   stopTimer()
   stopRest()
 
-  // 1. 計算時間
   let finalStartStr = ''
   let finalEndStr = ''
 
   if (mode.value === 'live') {
-    // Live: 開始=計時開始時間, 結束=現在
-    finalStartStr = liveStartTime.value?.toISOString() || new Date().toISOString()
-    finalEndStr = new Date().toISOString()
+    // Live 模式：使用工具函式，保留「你現在看到的本地時間」
+    const start = liveStartTime.value || new Date()
+    const end = new Date()
+
+    finalStartStr = toLocalISOString(start)
+    finalEndStr = toLocalISOString(end)
   } else {
-    // Manual/Edit: 拼湊 日期 + 時間
+    // Manual/Edit 模式：直接拼接字串，完全不經過 Date 物件的時區轉換
     if (!manualDate.value || !manualStartTime.value) {
-      // 簡單防呆
-      manualDate.value = new Date().toISOString().split('T')[0] ?? ''
+      manualDate.value = getLocalDateStr(new Date())
       manualStartTime.value = '00:00'
     }
-    // 這裡簡單拼湊字串，實際專案建議用 dayjs 處理時區
-    finalStartStr = new Date(`${manualDate.value}T${manualStartTime.value}:00`).toISOString()
 
-    // 如果沒填結束時間，預設跟開始時間一樣 (或加一小時，視需求)
+    // ★ 直接拼字串，這就是最單純的「所見即所得」
+    finalStartStr = `${manualDate.value}T${manualStartTime.value}:00`
+
     const endTimeStr = manualEndTime.value || manualStartTime.value
-    finalEndStr = new Date(`${manualDate.value}T${endTimeStr}:00`).toISOString()
+    finalEndStr = `${manualDate.value}T${endTimeStr}:00`
   }
 
-  // 2. 攤平 Sets
   const allSets: CreateWorkoutLogData['sets'] = []
   activeExercises.value.forEach((ex) => {
     ex.sets.forEach((s) => {
@@ -254,10 +290,7 @@ const handleSubmit = () => {
     })
   })
 
-  if (allSets.length === 0) {
-    // 防呆：沒有動作不給送出，或者可以給個提示
-    return
-  }
+  if (allSets.length === 0) return
 
   const payload: CreateWorkoutLogData = {
     title: sessionTitle.value,
@@ -284,12 +317,12 @@ onUnmounted(() => {
 <template>
   <el-drawer
     :model-value="visible"
-    direction="btt"
+    direction="rtl"
     size="100%"
     :with-header="false"
     :show-close="false"
     destroy-on-close
-    class="!rounded-t-3xl"
+    class="!w-full md:!w-[500px] !rounded-l-2xl no-header-drawer !bg-gray-50 dark:!bg-zinc-950"
     @close="handleClose"
   >
     <div class="h-full flex flex-col bg-gray-50 dark:bg-zinc-950 relative">
@@ -352,6 +385,30 @@ onUnmounted(() => {
             />
           </div>
 
+          <div class="flex items-center justify-between bg-gray-50 dark:bg-zinc-800 p-3 rounded-xl">
+            <div class="flex items-center gap-2 text-gray-500 dark:text-gray-400">
+              <el-icon><Setting /></el-icon>
+              <span class="text-xs font-bold">預設組休時間</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <button
+                @click="defaultRestSeconds = Math.max(30, defaultRestSeconds - 10)"
+                class="w-6 h-6 bg-white dark:bg-zinc-700 rounded-full shadow flex items-center justify-center text-xs hover:text-indigo-500"
+              >
+                -
+              </button>
+              <span class="text-sm font-black font-mono w-8 text-center dark:text-white"
+                >{{ defaultRestSeconds }}s</span
+              >
+              <button
+                @click="defaultRestSeconds += 10"
+                class="w-6 h-6 bg-white dark:bg-zinc-700 rounded-full shadow flex items-center justify-center text-xs hover:text-indigo-500"
+              >
+                +
+              </button>
+            </div>
+          </div>
+
           <div
             v-if="mode !== 'live'"
             class="grid grid-cols-2 gap-3 pt-2 border-t border-gray-50 dark:border-zinc-800 animate-fade-in"
@@ -401,7 +458,7 @@ onUnmounted(() => {
           :exercise="exercise"
           :index="index"
           @remove-exercise="removeExercise(index)"
-          @start-rest="startRest"
+          @start-rest="handleStartRest"
           @add-set="handleAddSet(index)"
           @remove-set="(setIdx) => handleRemoveSet(index, setIdx)"
         />
@@ -442,13 +499,13 @@ onUnmounted(() => {
 
           <div class="relative z-10 flex items-center gap-2">
             <button
-              @click="addRestTime(30)"
+              @click="handleAdjustRestTime(30)"
               class="px-3 py-1 bg-gray-700 rounded-lg text-xs font-bold hover:bg-gray-600 transition"
             >
               +30s
             </button>
             <button
-              @click="addRestTime(-10)"
+              @click="handleAdjustRestTime(-10)"
               class="px-3 py-1 bg-gray-700 rounded-lg text-xs font-bold hover:bg-gray-600 transition"
             >
               -10s

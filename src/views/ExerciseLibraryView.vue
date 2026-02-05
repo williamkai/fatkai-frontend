@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
 import type { ExerciseItem } from '@/api/exercise'
 
 // 1. 引入剛剛做好的大腦 (Composable)
@@ -43,6 +43,10 @@ const openEdit = (item: ExerciseItem) => {
 const handleSuccess = () => {
   fetchExercises()
 }
+
+onMounted(() => {
+  fetchExercises()
+})
 </script>
 
 <template>

@@ -62,6 +62,7 @@ export function useRestTimer() {
     timeLeft,
     formattedTime,
     progress,
+    totalTime,
     startRest,
     stopRest,
     addTime,

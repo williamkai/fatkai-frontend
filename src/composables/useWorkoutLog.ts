@@ -1,6 +1,11 @@
 import { ref, watch } from 'vue'
 import { workoutLogAPI } from '@/api/workout-log'
-import type { WorkoutLogItem, WorkoutLogQueryParams, CreateWorkoutLogData } from '@/api/workout-log'
+import type {
+  WorkoutLogItem,
+  WorkoutLogQueryParams,
+  CreateWorkoutLogData,
+  UpdateWorkoutLogData,
+} from '@/api/workout-log'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
 // export ViewMode 讓外部可以使用
@@ -84,7 +89,7 @@ export function useWorkoutLog() {
         fetchWorkoutLogs()
       }
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   // 其他函式保持不變...
@@ -113,13 +118,28 @@ export function useWorkoutLog() {
     }
   }
 
+  const updateLog = async (id: number, data: UpdateWorkoutLogData) => {
+    try {
+      await workoutLogAPI.update(id, data)
+      ElMessage.success('更新成功！🎉')
+      fetchWorkoutLogs() // 更新列表
+      return true
+    } catch (error) {
+      console.error(error)
+      ElMessage.error('更新失敗')
+      return false
+    }
+  }
+
   const deleteLog = async (id: number) => {
     try {
       await ElMessageBox.confirm('確定要刪除嗎？', '刪除確認', { type: 'warning' })
       await workoutLogAPI.delete(id)
       ElMessage.success('已刪除')
       fetchWorkoutLogs()
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
   }
 
   return {
@@ -132,6 +152,7 @@ export function useWorkoutLog() {
     fetchWorkoutLogs,
     navigateDate,
     createLog,
+    updateLog,
     deleteLog,
   }
 }

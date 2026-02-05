@@ -7,8 +7,6 @@ const props = defineProps<{
   anchorDate: Date
 }>()
 
-
-
 // 取得當月天數與第一天是星期幾
 const calendarData = computed(() => {
   const year = props.anchorDate.getFullYear()
@@ -34,24 +32,26 @@ const calendarData = computed(() => {
     const isToday = dateStr === new Date().toISOString().split('T')[0]
 
     // 找出這天的 logs
-    const dayLogs = props.logs.filter(log => log.start_time.startsWith(dateStr))
+    const dayLogs = props.logs.filter((log) => log.start_time.startsWith(dateStr))
 
     days.push({
       day: i,
       fullDate: dateStr,
       logs: dayLogs,
-      isToday
+      isToday,
     })
   }
 
   return days
 })
 
-const weekDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+const weekDays = ['一', '二', '三', '四', '五', '六', '日']
 </script>
 
 <template>
-  <div class="bg-white dark:bg-zinc-800 rounded-3xl p-6 border border-gray-100 dark:border-zinc-700/50 shadow-sm">
+  <div
+    class="bg-white dark:bg-zinc-800 rounded-3xl p-6 border border-gray-100 dark:border-zinc-700/50 shadow-sm"
+  >
     <div class="grid grid-cols-7 mb-4">
       <div
         v-for="wd in weekDays"
@@ -68,14 +68,20 @@ const weekDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
         :key="index"
         class="relative aspect-square rounded-xl border flex flex-col items-center justify-start pt-2 transition-all"
         :class="[
-          !cell.day ? 'border-transparent' : 'border-gray-50 dark:border-zinc-700/50 bg-gray-50/50 dark:bg-zinc-900/30 hover:border-indigo-300 dark:hover:border-indigo-500',
-          cell.isToday ? 'ring-2 ring-indigo-500 ring-offset-2 dark:ring-offset-zinc-800' : ''
+          !cell.day
+            ? 'border-transparent'
+            : 'border-gray-50 dark:border-zinc-700/50 bg-gray-50/50 dark:bg-zinc-900/30 hover:border-indigo-300 dark:hover:border-indigo-500',
+          cell.isToday ? 'ring-2 ring-indigo-500 ring-offset-2 dark:ring-offset-zinc-800' : '',
         ]"
       >
         <span
           v-if="cell.day"
           class="text-sm font-mono font-bold"
-          :class="cell.isToday ? 'text-indigo-600 dark:text-indigo-400' : 'text-gray-700 dark:text-gray-300'"
+          :class="
+            cell.isToday
+              ? 'text-indigo-600 dark:text-indigo-400'
+              : 'text-gray-700 dark:text-gray-300'
+          "
         >
           {{ cell.day }}
         </span>
@@ -93,11 +99,8 @@ const weekDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
           v-if="cell.logs?.length"
           class="absolute z-20 bottom-full mb-2 left-1/2 -translate-x-1/2 w-32 bg-gray-900 text-white text-xs p-2 rounded-lg opacity-0 hover:opacity-100 pointer-events-none transition-opacity hidden md:block shadow-xl"
         >
-          <div v-for="log in cell.logs" :key="log.id" class="truncate">
-            • {{ log.title }}
-          </div>
+          <div v-for="log in cell.logs" :key="log.id" class="truncate">• {{ log.title }}</div>
         </div>
-
       </div>
     </div>
   </div>

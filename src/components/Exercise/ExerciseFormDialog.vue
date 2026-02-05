@@ -92,7 +92,7 @@ const handleClose = () => {
     width="90%"
     align-center
     destroy-on-close
-    class="!w-full !h-full md:!w-[500px] md:!h-auto md:!rounded-2xl !bg-white dark:!bg-zinc-900 custom-exercise-dialog"
+    class="custom-exercise-dialog !bg-white dark:!bg-zinc-900"
     @close="handleClose"
   >
     <el-form ref="formRef" :model="formData" :rules="rules" label-position="top" class="mt-2">
@@ -141,65 +141,76 @@ const handleClose = () => {
     </template>
   </el-dialog>
 </template>
-
 <style>
 /* ==================================================
-   本地化樣式修正 (只針對 custom-food-dialog 生效)
+   ExerciseFormDialog 專屬樣式修正
    ================================================== */
 
-/* 1. 修正 Label 顏色 (暗色模式) */
+/* --- 1. Dialog 外框基礎設定 --- */
+.custom-exercise-dialog {
+  border-radius: 1rem !important; /* rounded-2xl */
+  overflow: hidden;
+  max-width: 500px !important; /* 電腦版最大寬度限制 */
+  /* 手機版會自動吃 el-dialog 的 width="90%" 設定，這裡不需額外干涉 */
+}
+
+/* --- 2. 標題與 Header 樣式 --- */
+.custom-exercise-dialog .el-dialog__title {
+  font-size: 1.25rem;
+  font-weight: 900;
+  color: #111827; /* gray-900 */
+}
+
+.custom-exercise-dialog .el-dialog__headerbtn .el-dialog__close {
+  color: #9ca3af; /* gray-400 */
+  transition: color 0.2s;
+}
+
+.custom-exercise-dialog .el-dialog__headerbtn .el-dialog__close:hover {
+  color: #6366f1; /* indigo-500 */
+}
+
+/* ==================================================
+   Dark Mode (暗色模式) 深度修正
+   ================================================== */
+
+/* 標題文字轉白 */
+.dark .custom-exercise-dialog .el-dialog__title {
+  color: #f3f4f6; /* gray-100 */
+}
+
+/* 表單 Label 顏色 */
 .dark .custom-exercise-dialog .el-form-item__label {
   color: #e4e4e7 !important; /* zinc-200 */
 }
 
-/* 2. 修正所有 Input 與 Textarea 的背景與邊框 */
+/* 輸入框 (Input / Textarea) 背景與邊框 */
 .dark .custom-exercise-dialog .el-input__wrapper,
 .dark .custom-exercise-dialog .el-textarea__inner {
   background-color: #27272a !important; /* zinc-800 */
   box-shadow: 0 0 0 1px #3f3f46 inset !important; /* zinc-700 */
 }
 
-/* 3. 修正 Input 聚焦時的顏色 */
-.dark .custom-exercise-dialog .el-input__wrapper.is-focus {
-  box-shadow: 0 0 0 1px #6366f1 inset !important; /* indigo-500 */
-}
-
-/* 4. 修正 Input 內部的文字顏色 */
+/* 輸入框文字顏色 */
 .dark .custom-exercise-dialog .el-input__inner {
   color: white !important;
 }
 
-/* 5. 修正數字輸入框的左右加減按鈕 */
+/* 輸入框聚焦時的高亮色 */
+.dark .custom-exercise-dialog .el-input__wrapper.is-focus {
+  box-shadow: 0 0 0 1px #6366f1 inset !important; /* indigo-500 */
+}
+
+/* 數字輸入框 (Input Number) 的左右加減按鈕 */
 .dark .custom-exercise-dialog .el-input-number__decrease,
 .dark .custom-exercise-dialog .el-input-number__increase {
   background-color: #18181b !important; /* zinc-950 */
   color: #a1a1aa !important; /* zinc-400 */
   border-color: #3f3f46 !important; /* zinc-700 */
 }
+
 .dark .custom-exercise-dialog .el-input-number__decrease:hover,
 .dark .custom-exercise-dialog .el-input-number__increase:hover {
   color: #6366f1 !important; /* indigo-500 */
 }
-
-/* 6. 修正標題與 Header */
-.custom-exercise-dialog .el-dialog__title {
-  font-size: 1.25rem;
-  font-weight: 900;
-  color: #111827;
-}
-.dark .custom-exercise-dialog .el-dialog__title {
-  color: #f3f4f6;
-}
-.custom-exercise-dialog .el-dialog__headerbtn .el-dialog__close {
-  color: #9ca3af;
-}
-.custom-exercise-dialog .el-dialog__headerbtn .el-dialog__close:hover {
-  color: #6366f1;
-}
-
-/* 7. 修正下拉選單 (Select) 的字體顏色 */
-/* 注意：Select 下拉選單因為是另外生成的 Popper，通常不受 dialog class 控制，
-   但如果只是要改輸入框本身的顯示，上面的 Input 規則已經涵蓋了。
-   如果要改「彈出來的選單」，那個真的必須寫在全域，
-   但目前這樣改應該已經解決 90% 的「白底黑字」衝突了。 */
 </style>
