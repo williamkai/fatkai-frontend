@@ -1,34 +1,7 @@
 <script setup lang="ts">
-import { ref, onMounted, watch } from 'vue'
+import { useThemeStore } from '@/stores/theme'
 
-// 1. 定義狀態 (對應 React 的 useState)
-const theme = ref<string>('light')
-
-// 2. 初始化邏輯 (對應 React 的 useEffect [] 部分)
-onMounted(() => {
-  // 從 LocalStorage 讀取，沒有的話預設 light
-  const savedTheme = localStorage.getItem('app-theme') || 'light'
-  theme.value = savedTheme
-  applyTheme(savedTheme)
-})
-
-// 3. 套用主題的函式
-const applyTheme = (newTheme: string) => {
-  const html = document.documentElement
-  html.classList.remove('light', 'dark')
-  html.classList.add(newTheme)
-  localStorage.setItem('app-theme', newTheme)
-}
-
-// 4. 切換邏輯
-const toggleTheme = () => {
-  theme.value = theme.value === 'light' ? 'dark' : 'light'
-}
-
-// 5. 監聽變化 (對應 React 的 useEffect [theme])
-watch(theme, (newVal) => {
-  applyTheme(newVal)
-})
+const themeStore = useThemeStore()
 </script>
 
 <template>
@@ -36,8 +9,8 @@ watch(theme, (newVal) => {
     <input
       type="checkbox"
       class="theme-switch__checkbox"
-      :checked="theme === 'dark'"
-      @change="toggleTheme"
+      :checked="themeStore.theme === 'dark'"
+      @change="themeStore.toggleTheme"
     />
     <div class="theme-switch__container">
       <div class="theme-switch__clouds"></div>

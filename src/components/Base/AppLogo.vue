@@ -11,7 +11,7 @@ const brandColor = 'text-blue-600 dark:text-blue-400'
     <img
       :src="logoImg"
       alt="Logo"
-      class="w-10 h-10 object-contain rounded-full transition-transform group-hover:scale-110"
+      class="w-10 h-10 object-contain rounded-full transition-transform group-hover:scale-130"
     />
     <span :class="['text-lg font-black tracking-tighter hidden sm:block', brandColor]">
       KAI<span class="text-slate-400 font-light">.</span>STUDIO

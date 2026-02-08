@@ -3,21 +3,15 @@ import { ref, computed } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import ThemeToggle from '@/components/ThemeToggle/ThemeToggle.vue'
 import AppLogo from '@/components/Base/AppLogo.vue'
-
-// 引入拆分後的元件
+import type { MenuItem } from '@/utils/types'
 import HeaderDesktop from './HeaderDesktop.vue'
 import HeaderMobile from './HeaderMobile.vue'
 
-export interface MenuItem {
-  name: string
-  path?: string // 如果有子選單，path 可以是 undefined
-  children?: MenuItem[]
-}
+
 
 const authStore = useAuthStore()
 const isMenuOpen = ref(false)
 
-// 導航資料邏輯 (唯一保留的業務邏輯)
 const links = computed<MenuItem[]>(() => {
   if (!authStore.user) {
     return [
@@ -28,26 +22,15 @@ const links = computed<MenuItem[]>(() => {
 
   return [
     { name: '首頁', path: '/' },
-
-    // 分組一：我的紀錄
-    {
-      name: '我的紀錄',
-      children: [
-        { name: '飲食紀錄', path: '/diet-logs' },
-        { name: '健身紀錄', path: '/workout-logs' },
-      ],
-    },
-
-    // 分組二：資料庫
-    {
-      name: '資料庫',
-      children: [
-        { name: '食物資料庫', path: '/food-items' },
-        { name: '動作資料庫', path: '/exercises' },
-      ],
-    },
-
     { name: '關於我', path: '/about' },
+    { name: '我的紀錄',
+          children: [
+            { name: '飲食紀錄', path: '/diet-logs' },
+            { name: '健身紀錄', path: '/workout-logs' },],},
+    { name: '資料庫',
+          children: [
+            { name: '食物資料庫', path: '/food-items' },
+            { name: '動作資料庫', path: '/exercises' },],},
   ]
 })
 

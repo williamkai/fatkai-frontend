@@ -5,12 +5,11 @@ import { authAPI } from '@/api/auth'
 import { ElMessage } from 'element-plus'
 import { ArrowDown } from '@element-plus/icons-vue'
 import { computed } from 'vue'
+
+import type { MenuItem } from '@/utils/types'
+
 // 引入剛剛定義的型別 (或者直接在這裡定義也可以)
-interface MenuItem {
-  name: string
-  path?: string
-  children?: MenuItem[]
-}
+
 
 defineProps<{
   links: MenuItem[]

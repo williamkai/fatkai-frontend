@@ -3,13 +3,8 @@ import { RouterLink, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { authAPI } from '@/api/auth'
 import { ElMessage } from 'element-plus'
+import type { MenuItem } from '@/utils/types'
 
-// 重新定義型別以符合新的結構
-interface MenuItem {
-  name: string
-  path?: string
-  children?: MenuItem[]
-}
 
 defineProps<{
   isOpen: boolean
