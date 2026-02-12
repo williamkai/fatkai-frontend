@@ -8,6 +8,7 @@ import tailwindcss from '@tailwindcss/vite'
 import AutoImport from 'unplugin-auto-import/vite'
 import Components from 'unplugin-vue-components/vite'
 import { ElementPlusResolver } from 'unplugin-vue-components/resolvers'
+import packageJson from './package.json'
 
 export default defineConfig(({ mode }) => {
   // 載入環境變數
@@ -48,6 +49,9 @@ export default defineConfig(({ mode }) => {
         dts: 'src/components.d.ts', // 自動生成型別定義檔
       }),
     ],
+    define: {
+      'import.meta.env.VITE_APP_VERSION': JSON.stringify(packageJson.version)
+    },
 
     resolve: {
       alias: {
