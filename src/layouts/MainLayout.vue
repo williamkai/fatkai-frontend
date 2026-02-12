@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { RouterView } from 'vue-router'
-import TheHeader from '@/components/Layout/TheHeader.vue' // 引入剛剛拆好的 Header
+import TheHeader from '@/components/Layout/TheHeader.vue'
 </script>
 
 <template>

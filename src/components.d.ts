@@ -58,6 +58,7 @@ declare module 'vue' {
     RouterView: typeof import('vue-router')['RouterView']
     TheHeader: typeof import('./components/Layout/TheHeader.vue')['default']
     ThemeToggle: typeof import('./components/ThemeToggle/ThemeToggle.vue')['default']
+    WorkoutHistorySelector: typeof import('./components/Workout/WorkoutHistorySelector.vue')['default']
     WorkoutLogCard: typeof import('./components/Workout/WorkoutLogCard.vue')['default']
     WorkoutLogHeader: typeof import('./components/Workout/WorkoutLogHeader.vue')['default']
     WorkoutLogMonthly: typeof import('./components/Workout/WorkoutLogMonthly.vue')['default']

@@ -29,6 +29,13 @@ export interface PaginatedData<T> {
   total_pages: number
 }
 
+
+export interface MenuItem {
+  name: string
+  path?: string // 如果有子選單，path 可以是 undefined
+  children?: MenuItem[]
+}
+
 // ==========================================
 //  2. 全域列舉 (Global Enums)
 // ==========================================

@@ -100,6 +100,7 @@ const triggerRest = (set: SessionSet) => {
           <input
             v-model.number="set.weight"
             type="number"
+            min="0"
             class="w-full text-center bg-gray-50 dark:bg-zinc-800 rounded-lg py-1.5 font-bold text-gray-800 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white dark:focus:bg-zinc-900 transition-all placeholder-gray-300"
             placeholder="0"
           />
@@ -109,6 +110,7 @@ const triggerRest = (set: SessionSet) => {
           <input
             v-model.number="set.reps"
             type="number"
+            min="0"
             class="w-full text-center bg-gray-50 dark:bg-zinc-800 rounded-lg py-1.5 font-bold text-gray-800 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white dark:focus:bg-zinc-900 transition-all placeholder-gray-300"
             placeholder="0"
           />
@@ -118,6 +120,7 @@ const triggerRest = (set: SessionSet) => {
           <input
             v-model.number="set.rpe"
             type="number"
+            min="0"
             max="10"
             class="w-full text-center bg-gray-50 dark:bg-zinc-800 rounded-lg py-1.5 font-bold text-gray-500 dark:text-gray-400 outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white dark:focus:bg-zinc-900 transition-all placeholder-gray-300"
             placeholder="-"
