@@ -5,7 +5,7 @@ import type {
   AxiosRequestConfig,
   InternalAxiosRequestConfig,
   AxiosResponse,
-  AxiosError
+  AxiosError,
 } from 'axios'
 import { useAuthStore } from '@/stores/auth'
 import { handleError } from './handlingErrors'
@@ -43,13 +43,13 @@ class RequestHttp {
         }
         return config
       },
-      (error) => Promise.reject(error)
+      (error) => Promise.reject(error),
     )
 
     // 回應攔截：處理錯誤與換證
     this.service.interceptors.response.use(
       (response: AxiosResponse) => response,
-      (error: AxiosError<ApiResponse>) => this.handleResponseError(error)
+      (error: AxiosError<ApiResponse>) => this.handleResponseError(error),
     )
   }
 
@@ -83,7 +83,7 @@ class RequestHttp {
           // 使用原生 axios 進行換證，避免循環呼叫
           const { data: res } = await axios.post<ApiResponse<RefreshResponse>>(
             `${this.getBaseURL()}/v1/auth/refresh`,
-            { refresh_token: authStore.refreshToken }
+            { refresh_token: authStore.refreshToken },
           )
 
           const newData = res.data // 拿到新的 token pair
@@ -98,7 +98,6 @@ class RequestHttp {
           // 重試原請求
           config.headers.Authorization = `Bearer ${newData.access_token}`
           return this.service(config)
-
         } catch (refreshErr) {
           // 換證失敗 -> 登出
           this.requestsQueue = []
@@ -156,5 +155,5 @@ const initialBaseURL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:77
 export default new RequestHttp({
   baseURL: initialBaseURL,
   timeout: 10000,
-  headers: { 'Content-Type': 'application/json' }
+  headers: { 'Content-Type': 'application/json' },
 })

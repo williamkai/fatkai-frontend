@@ -30,9 +30,18 @@ const editingLog = ref<WorkoutLogItem | null>(null)
 const targetDate = ref('')
 const defaultTitle = ref('日常訓練')
 
+const getLocalDateString = () => {
+  const now = new Date()
+  const year = now.getFullYear()
+  // 月份從 0 開始，所以要 +1；padStart 補 0
+  const month = String(now.getMonth() + 1).padStart(2, '0')
+  const day = String(now.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
 const startWorkout = () => {
   editingLog.value = null
-  targetDate.value = new Date().toISOString().split('T')[0] ?? ''
+  targetDate.value = getLocalDateString() //new Date().toISOString().split('T')[0] ?? ''
   defaultTitle.value = '日常訓練'
   isSessionManagerOpen.value = true
 }

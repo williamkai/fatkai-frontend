@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, watch, onUnmounted } from 'vue'
-import { Close, Plus, Timer, Calendar, EditPen, Setting } from '@element-plus/icons-vue'
+import { Close, Plus, Timer, Calendar, EditPen, Setting, Download } from '@element-plus/icons-vue' // 新增 Download icon
 import { useRestTimer } from '@/composables/useRestTimer'
 import type { WorkoutLogItem, CreateWorkoutLogData } from '@/api/workout-log'
 import type { ExerciseItem } from '@/api/exercise'
@@ -11,6 +11,7 @@ import WorkoutSessionExercise, {
   type SessionSet,
 } from './WorkoutSessionExercise.vue'
 import ExerciseSelectorDrawer from './ExerciseSelectorDrawer.vue'
+import WorkoutHistorySelector from './WorkoutHistorySelector.vue' // ★★★ 1. 引入新組件
 
 const props = defineProps<{
   visible: boolean
@@ -24,15 +25,13 @@ const emit = defineEmits<{
   (e: 'submit', data: CreateWorkoutLogData): void
 }>()
 
-// --- 工具函式：取得本地日期的 YYYY-MM-DD 字串 (解決時區問題) ---
-// 這樣不管你在世界哪裡，都會拿到你手錶上的日期，而不是 UTC 時間
+// --- 工具函式 ---
 const getLocalDateStr = (date: Date = new Date()) => {
   const year = date.getFullYear()
   const month = String(date.getMonth() + 1).padStart(2, '0')
   const day = String(date.getDate()).padStart(2, '0')
   return `${year}-${month}-${day}`
 }
-// ★★★ 新增這個：把 Date 轉成 "YYYY-MM-DDTHH:mm:ss" (不含 Z，也不轉 UTC) ★★★
 const toLocalISOString = (date: Date) => {
   const y = date.getFullYear()
   const m = String(date.getMonth() + 1).padStart(2, '0')
@@ -42,18 +41,17 @@ const toLocalISOString = (date: Date) => {
   const ss = String(date.getSeconds()).padStart(2, '0')
   return `${y}-${m}-${d}T${hh}:${mm}:${ss}`
 }
+
 // --- 狀態定義 ---
 const mode = ref<'live' | 'manual' | 'edit'>('live')
 const manualDate = ref('')
 const manualStartTime = ref('')
 const manualEndTime = ref('')
 
-// 全域預設休息時間 (秒)
 const defaultRestSeconds = ref(90)
-// 追蹤當前正在休息的那一組 (SessionSet 型別已在 import 處定義)
 const currentRestingSet = ref<SessionSet | null>(null)
 
-// --- 1. Session Timer (Live Mode) ---
+// --- Timer 邏輯 (略，保持不變) ---
 const liveDuration = ref(0)
 let timerInterval: number | null = null
 const liveStartTime = ref<Date | null>(null)
@@ -76,7 +74,6 @@ const startTimer = () => {
     liveDuration.value++
   }, 1000)
 }
-
 const stopTimer = () => {
   if (timerInterval) {
     clearInterval(timerInterval)
@@ -84,7 +81,7 @@ const stopTimer = () => {
   }
 }
 
-// --- 2. Rest Timer ---
+// --- Rest Timer (略，保持不變) ---
 const {
   isRunning: isResting,
   formattedTime: restTimeStr,
@@ -92,39 +89,33 @@ const {
   stopRest,
   addTime,
   progress: restProgress,
-  totalTime, // ★ 現在這裡不會報錯了，因為 useRestTimer 已經匯出了
+  totalTime,
 } = useRestTimer()
 
-// 子元件觸發開始休息
 const handleStartRest = (set: SessionSet) => {
-  // 1. 綁定當前組
   currentRestingSet.value = set
-  // 2. 讀取全域設定
   const duration = defaultRestSeconds.value
-  // 3. 啟動計時
   startRest(duration)
-  // 4. 同步寫入
   set.rest_seconds = duration
 }
-
-// 調整休息時間 (+30s / -10s)
 const handleAdjustRestTime = (seconds: number) => {
   addTime(seconds)
-  // 雙向綁定：如果現在有正在休息的組，它的數字也要跟著變
   if (currentRestingSet.value) {
     currentRestingSet.value.rest_seconds = totalTime.value
   }
 }
 
-// --- 3. 資料與邏輯 ---
+// --- 主要資料與邏輯 ---
 const sessionTitle = ref('日常訓練')
 const sessionNote = ref('')
 const activeExercises = ref<SessionExerciseItem[]>([])
 const showExerciseSelector = ref(false)
+const showHistorySelector = ref(false) // ★★★ 2. 新增控制歷史視窗的變數
 
+// 將後端回傳的 Log 轉為前端 Session 格式
 const transformLogToSession = (log: WorkoutLogItem): SessionExerciseItem[] => {
   const groups = new Map<number, SessionExerciseItem>()
-  log.sets.forEach((set) => {
+  log.sets.forEach((set, idx) => {
     const exId = set.exercise_info.id
     if (!groups.has(exId)) {
       groups.set(exId, {
@@ -136,7 +127,8 @@ const transformLogToSession = (log: WorkoutLogItem): SessionExerciseItem[] => {
     }
     groups.get(exId)?.sets.push({
       ...set,
-      _tempId: set.id,
+      // ★★★ 關鍵：如果是匯入歷史紀錄，這裡的 _tempId 必須重新產生，避免 Vue 渲染錯誤
+      _tempId: Date.now() + idx,
       exercise_id: exId,
       rest_seconds: set.rest_seconds || 0,
     })
@@ -144,44 +136,78 @@ const transformLogToSession = (log: WorkoutLogItem): SessionExerciseItem[] => {
   return Array.from(groups.values())
 }
 
-// --- 4. 初始化 ---
+// ★★★ 3. 匯入歷史紀錄的處理函式
+const importFromHistory = (log: WorkoutLogItem) => {
+  // 詢問使用者是否要覆蓋標題 (選擇性，這裡先簡單做：若標題是預設的才覆蓋)
+  if (sessionTitle.value === '日常訓練' || sessionTitle.value === '') {
+    sessionTitle.value = log.title
+  }
+
+  if (log.note) {
+    if (!sessionNote.value) {
+      sessionNote.value = log.note
+    } else {
+      // 選項：如果你希望是「附加」在後面，可以用這行：
+      // sessionNote.value += `\n${log.note}`
+    }
+  }
+
+  // 3. 轉換資料
+  // 先用原本的邏輯轉出結構 (包含動作、組數、重量、次數)
+  const importedExercises = transformLogToSession(log)
+
+  // 4. ★ 新增：將組間休息時間歸零
+  // 我們跑迴圈把每一組的 rest_seconds 強制設為 0
+  importedExercises.forEach((ex) => {
+    ex.sets.forEach((set) => {
+      set.rest_seconds = 0
+    })
+  })
+
+  // 5. 附加到目前列表後面
+  activeExercises.value.push(...importedExercises)
+}
+
+// --- 初始化 (Watch) ---
 watch(
   () => props.visible,
   (isOpen) => {
     if (isOpen) {
       currentRestingSet.value = null
+      const todayStr = getLocalDateStr(new Date())
+      const targetDate = props.recordDate || todayStr
+      const isPastOrFuture = targetDate !== todayStr
 
       if (props.editData) {
-        // === 編輯模式 ===
         mode.value = 'edit'
         stopTimer()
-
         sessionTitle.value = props.editData.title || '日常訓練'
         sessionNote.value = props.editData.note || ''
         activeExercises.value = transformLogToSession(props.editData)
 
         const start = new Date(props.editData.start_time)
         const end = props.editData.end_time ? new Date(props.editData.end_time) : new Date()
-
-        // ★ 使用 getLocalDateStr 修正時區
         manualDate.value = getLocalDateStr(start)
         manualStartTime.value = start.toTimeString().slice(0, 5)
         manualEndTime.value = end.toTimeString().slice(0, 5)
       } else {
-        // === 新增模式 ===
         sessionTitle.value = props.defaultTitle || '日常訓練'
         sessionNote.value = ''
         activeExercises.value = []
 
-        mode.value = 'live'
-        liveDuration.value = 0
-        liveStartTime.value = null
-        startTimer()
-
-        // ★ 使用 getLocalDateStr，若 props.recordDate 為空則取當下本地日期
-        manualDate.value = props.recordDate || getLocalDateStr(new Date())
-        manualStartTime.value = new Date().toTimeString().slice(0, 5)
-        manualEndTime.value = new Date().toTimeString().slice(0, 5)
+        if (isPastOrFuture) {
+          mode.value = 'manual'
+          stopTimer()
+          manualDate.value = targetDate
+          manualStartTime.value = '12:00'
+          manualEndTime.value = '13:00'
+        } else {
+          mode.value = 'live'
+          liveDuration.value = 0
+          liveStartTime.value = null
+          startTimer()
+          manualDate.value = todayStr
+        }
       }
     } else {
       stopTimer()
@@ -195,10 +221,7 @@ const toggleMode = () => {
     stopTimer()
     mode.value = 'manual'
     const now = new Date()
-
-    // ★ 使用 getLocalDateStr
     manualDate.value = getLocalDateStr(now)
-
     const start = liveStartTime.value || now
     manualStartTime.value = start.toTimeString().slice(0, 5)
     manualEndTime.value = now.toTimeString().slice(0, 5)
@@ -210,7 +233,7 @@ const toggleMode = () => {
   }
 }
 
-// --- 5. 動作操作 ---
+// --- 動作操作 ---
 const addExerciseToSession = (ex: ExerciseItem) => {
   activeExercises.value.push({
     exercise_id: ex.id,
@@ -222,12 +245,10 @@ const addExerciseToSession = (ex: ExerciseItem) => {
   })
   showExerciseSelector.value = false
 }
-
 const handleAddSet = (exerciseIndex: number) => {
   const ex = activeExercises.value[exerciseIndex]
   if (!ex) return
   const lastSet = ex.sets[ex.sets.length - 1]
-
   ex.sets.push({
     _tempId: Date.now(),
     exercise_id: ex.exercise_id,
@@ -237,18 +258,16 @@ const handleAddSet = (exerciseIndex: number) => {
     rest_seconds: 0,
   })
 }
-
 const handleRemoveSet = (exerciseIndex: number, setIndex: number) => {
   const ex = activeExercises.value[exerciseIndex]
   if (!ex) return
   ex.sets.splice(setIndex, 1)
 }
-
 const removeExercise = (index: number) => {
   activeExercises.value.splice(index, 1)
 }
 
-// --- 6. 送出邏輯 ---
+// --- 送出邏輯 ---
 const handleSubmit = () => {
   stopTimer()
   stopRest()
@@ -257,22 +276,16 @@ const handleSubmit = () => {
   let finalEndStr = ''
 
   if (mode.value === 'live') {
-    // Live 模式：使用工具函式，保留「你現在看到的本地時間」
     const start = liveStartTime.value || new Date()
     const end = new Date()
-
     finalStartStr = toLocalISOString(start)
     finalEndStr = toLocalISOString(end)
   } else {
-    // Manual/Edit 模式：直接拼接字串，完全不經過 Date 物件的時區轉換
     if (!manualDate.value || !manualStartTime.value) {
       manualDate.value = getLocalDateStr(new Date())
       manualStartTime.value = '00:00'
     }
-
-    // ★ 直接拼字串，這就是最單純的「所見即所得」
     finalStartStr = `${manualDate.value}T${manualStartTime.value}:00`
-
     const endTimeStr = manualEndTime.value || manualStartTime.value
     finalEndStr = `${manualDate.value}T${endTimeStr}:00`
   }
@@ -304,9 +317,7 @@ const handleSubmit = () => {
   emit('update:visible', false)
 }
 
-const handleClose = () => {
-  emit('update:visible', false)
-}
+const handleClose = () => emit('update:visible', false)
 
 onUnmounted(() => {
   stopTimer()
@@ -337,7 +348,6 @@ onUnmounted(() => {
           <div class="text-[10px] text-gray-400 font-bold tracking-widest uppercase mb-0.5">
             {{ mode === 'edit' ? 'Editing' : mode === 'manual' ? 'Manual Log' : 'Live Workout' }}
           </div>
-
           <div
             v-if="mode === 'live'"
             class="text-xl font-black font-mono text-indigo-600 dark:text-indigo-400 flex items-center gap-1"
@@ -374,7 +384,6 @@ onUnmounted(() => {
               <el-icon><EditPen /></el-icon> 補登/調整
             </button>
           </div>
-
           <div>
             <label class="text-xs text-gray-400 font-bold ml-1">標題</label>
             <input
@@ -384,7 +393,6 @@ onUnmounted(() => {
               placeholder="輸入訓練標題..."
             />
           </div>
-
           <div class="flex items-center justify-between bg-gray-50 dark:bg-zinc-800 p-3 rounded-xl">
             <div class="flex items-center gap-2 text-gray-500 dark:text-gray-400">
               <el-icon><Setting /></el-icon>
@@ -408,20 +416,17 @@ onUnmounted(() => {
               </button>
             </div>
           </div>
-
           <div
             v-if="mode !== 'live'"
             class="grid grid-cols-2 gap-3 pt-2 border-t border-gray-50 dark:border-zinc-800 animate-fade-in"
           >
             <div class="col-span-2">
               <label class="text-xs text-gray-400 font-bold ml-1">日期</label>
-              <div class="relative">
-                <input
-                  type="date"
-                  v-model="manualDate"
-                  class="w-full bg-gray-50 dark:bg-zinc-800 rounded-xl p-2.5 text-sm font-bold outline-none focus:ring-2 focus:ring-indigo-500/50 dark:text-white"
-                />
-              </div>
+              <input
+                type="date"
+                v-model="manualDate"
+                class="w-full bg-gray-50 dark:bg-zinc-800 rounded-xl p-2.5 text-sm font-bold outline-none focus:ring-2 focus:ring-indigo-500/50 dark:text-white"
+              />
             </div>
             <div>
               <label class="text-xs text-gray-400 font-bold ml-1">開始時間</label>
@@ -440,7 +445,6 @@ onUnmounted(() => {
               />
             </div>
           </div>
-
           <div>
             <label class="text-xs text-gray-400 font-bold ml-1">筆記</label>
             <textarea
@@ -468,18 +472,24 @@ onUnmounted(() => {
           <p>尚未加入任何動作</p>
           <p v-if="mode === 'live'" class="text-xs mt-2 opacity-60">計時中...</p>
         </div>
-      </div>
 
-      <div
-        class="absolute bottom-6 left-0 right-0 px-6 flex justify-center pointer-events-none z-10 transition-all duration-300"
-        :class="{ 'translate-y-[-80px]': isResting }"
-      >
-        <button
-          @click="showExerciseSelector = true"
-          class="pointer-events-auto shadow-xl shadow-indigo-600/30 bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-3.5 rounded-full font-bold flex items-center gap-2 transition-all active:scale-95 hover:-translate-y-1"
-        >
-          <el-icon><Plus /></el-icon> 新增動作
-        </button>
+        <div class="grid grid-cols-2 gap-3">
+          <button
+            @click="showHistorySelector = true"
+            class="py-4 rounded-2xl bg-indigo-50 dark:bg-indigo-900/20 border-2 border-indigo-100 dark:border-indigo-900/50 text-indigo-600 dark:text-indigo-400 font-bold hover:bg-indigo-100 dark:hover:bg-indigo-900/40 transition-all flex items-center justify-center gap-2 active:scale-[0.98]"
+          >
+            <el-icon><Download /></el-icon>
+            <span>匯入紀錄</span>
+          </button>
+
+          <button
+            @click="showExerciseSelector = true"
+            class="py-4 rounded-2xl bg-gray-100 dark:bg-zinc-800 border-2 border-gray-200 dark:border-zinc-700 text-gray-600 dark:text-gray-300 font-bold hover:bg-gray-200 dark:hover:bg-zinc-700/80 transition-all flex items-center justify-center gap-2 active:scale-[0.98]"
+          >
+            <el-icon><Plus /></el-icon>
+            <span>新增動作</span>
+          </button>
+        </div>
       </div>
 
       <transition name="slide-up">
@@ -491,12 +501,10 @@ onUnmounted(() => {
             class="absolute inset-0 bg-indigo-600/20 z-0 pointer-events-none origin-left transition-transform duration-1000 ease-linear"
             :style="{ transform: `scaleX(${restProgress / 100})` }"
           ></div>
-
           <div class="relative z-10 flex items-center gap-4">
             <div class="text-xs font-bold text-gray-400 uppercase tracking-widest">Resting</div>
             <div class="text-3xl font-black font-mono">{{ restTimeStr }}</div>
           </div>
-
           <div class="relative z-10 flex items-center gap-2">
             <button
               @click="handleAdjustRestTime(30)"
@@ -524,6 +532,8 @@ onUnmounted(() => {
         v-model:visible="showExerciseSelector"
         @select="addExerciseToSession"
       />
+
+      <WorkoutHistorySelector v-model:visible="showHistorySelector" @select="importFromHistory" />
     </div>
   </el-drawer>
 </template>
@@ -537,7 +547,6 @@ onUnmounted(() => {
 .slide-up-leave-to {
   transform: translateY(100%);
 }
-
 .animate-fade-in {
   animation: fadeIn 0.3s ease-out;
 }
