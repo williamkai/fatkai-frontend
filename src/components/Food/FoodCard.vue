@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import type { FoodItem } from '@/api/food-item'
 import { Lock } from '@element-plus/icons-vue'
 import CardActions from '@/components/Base/CardActions.vue'
+import BaseCard from '@/components/Base/BaseCard.vue' // 引入外殼
 
 const props = defineProps<{ food: FoodItem }>()
 const emit = defineEmits<{
@@ -24,9 +25,7 @@ const gradientClass = computed(() => {
 </script>
 
 <template>
-  <div
-    class="group relative bg-white dark:bg-zinc-800 rounded-2xl border border-gray-100 dark:border-zinc-700 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col overflow-hidden"
-  >
+  <BaseCard no-padding class="flex flex-col h-full group relative">
     <div :class="`h-20 bg-gradient-to-r ${gradientClass} relative p-4 flex items-start gap-2`">
       <span
         v-if="food.brand"
@@ -112,5 +111,5 @@ const gradientClass = computed(() => {
       @edit="emit('edit', food)"
       @delete="emit('delete', food.id)"
     />
-  </div>
+  </BaseCard>
 </template>

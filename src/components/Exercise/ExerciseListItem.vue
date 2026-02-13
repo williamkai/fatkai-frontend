@@ -2,7 +2,8 @@
 import { computed } from 'vue'
 import type { ExerciseItem } from '@/api/exercise'
 import { Lock } from '@element-plus/icons-vue'
-import ListActions from '@/components/Base/ListActions.vue' // 引入新元件
+import BaseListItem from '@/components/Base/BaseListItem.vue' // 1. 引入 Base
+import ListActions from '@/components/Base/ListActions.vue'
 
 const props = defineProps<{ exercise: ExerciseItem }>()
 const emit = defineEmits<{
@@ -21,44 +22,46 @@ const partColorClass = computed(() => {
 </script>
 
 <template>
-  <div
-    class="group relative bg-white dark:bg-zinc-800 border-b border-gray-100 dark:border-zinc-700 hover:bg-gray-50 dark:hover:bg-zinc-700/50 transition-colors duration-200"
-  >
-    <div class="flex items-center p-4 gap-4">
-      <div class="shrink-0 relative">
+  <BaseListItem>
+    <template #prefix>
+      <div
+        class="w-10 h-10 rounded-full bg-orange-50 dark:bg-orange-900/20 flex items-center justify-center text-lg relative"
+      >
+        💪
         <div
-          class="w-10 h-10 rounded-full bg-orange-50 dark:bg-orange-900/20 flex items-center justify-center text-lg"
-        >
-          💪
-        </div>
-        <div
-          :class="`absolute -bottom-1 -right-1 w-4 h-4 rounded-full border-2 border-white dark:border-zinc-800 ${partColorClass}`"
+          :class="`absolute -bottom-1 -right-1 w-3 h-3 rounded-full border-2 border-white dark:border-zinc-800 ${partColorClass}`"
         ></div>
       </div>
+    </template>
 
-      <div class="flex-1 min-w-0 grid grid-cols-12 gap-4 items-center">
-        <div class="col-span-12 sm:col-span-5">
-          <div class="flex items-center gap-2">
-            <h3 class="font-bold text-gray-900 dark:text-gray-100 truncate">{{ exercise.name }}</h3>
-            <el-icon v-if="!exercise.is_public" class="text-amber-500 text-xs"><Lock /></el-icon>
-          </div>
-          <p class="text-xs text-gray-400">{{ exercise.type || '未分類器材' }}</p>
+    <div class="grid grid-cols-12 gap-4 items-center">
+      <div class="col-span-12 sm:col-span-5">
+        <div class="flex items-center gap-2">
+          <h3 class="font-bold text-gray-900 dark:text-gray-100 truncate">
+            {{ exercise.name }}
+          </h3>
+          <el-icon v-if="!exercise.is_public" class="text-amber-500 text-xs">
+            <Lock />
+          </el-icon>
         </div>
-
-        <div class="col-span-6 sm:col-span-3">
-          <span
-            class="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-gray-100 dark:bg-zinc-700 text-gray-500 dark:text-gray-300"
-          >
-            {{ exercise.part || '全身' }}
-          </span>
-        </div>
-
-        <div class="col-span-6 sm:col-span-4 text-xs text-gray-400 truncate">
-          {{ exercise.description || '無描述' }}
-        </div>
+        <p class="text-xs text-gray-400">{{ exercise.type || '未分類器材' }}</p>
       </div>
 
-      <ListActions @edit="emit('edit', exercise)" @delete="emit('delete', exercise.id)" />
+      <div class="col-span-6 sm:col-span-3">
+        <span
+          class="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-gray-100 dark:bg-zinc-700 text-gray-500 dark:text-gray-300"
+        >
+          {{ exercise.part || '全身' }}
+        </span>
+      </div>
+
+      <div class="col-span-6 sm:col-span-4 text-xs text-gray-400 truncate">
+        {{ exercise.description || '無描述' }}
+      </div>
     </div>
-  </div>
+
+    <template #suffix>
+      <ListActions @edit="emit('edit', exercise)" @delete="emit('delete', exercise.id)" />
+    </template>
+  </BaseListItem>
 </template>

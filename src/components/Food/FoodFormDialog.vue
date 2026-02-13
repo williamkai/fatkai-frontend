@@ -3,24 +3,27 @@ import { ref, reactive, watch, computed } from 'vue'
 import { type FormInstance, type FormRules, ElMessage } from 'element-plus'
 import { foodItemAPI, type FoodItem, type CreateFoodData } from '@/api/food-item'
 import { ArrowDown } from '@element-plus/icons-vue'
-// 1. 【接收指令】: 這裡接收父層傳來的 "true" (要開) 和 "null" (是新增)
+import BaseFormDialog from '@/components/Base/BaseFormDialog.vue' // 引入共用底座
+
+// 接收父層傳來的 Props
 const props = defineProps<{
   modelValue: boolean
   editData?: FoodItem | null
 }>()
-// 2. 【準備工具】: 定義我們要用來發送訊號的工具 (成功信號、關閉信號)
+
+// 定義 Emits
 const emit = defineEmits<{
   (e: 'update:modelValue', val: boolean): void
   (e: 'success'): void
 }>()
 
+// 狀態變數
 const formRef = ref<FormInstance>()
 const isSubmitting = ref(false)
 const showAdvanced = ref(false) // 控制進階選項展開
-// 3. 【計算狀態】: 判斷現在是不是編輯模式 (有 editData 就是 true，沒有就是 false)
-// 新增模式下，這裡是 false
 const isEditMode = computed(() => !!props.editData)
-// 4. 【建立表格】: 這是這一頁最重要的變數，所有的輸入框都綁定在這裡
+
+// 表單資料初始值
 const formData = reactive<CreateFoodData>({
   name: '',
   brand: '',
@@ -38,7 +41,8 @@ const formData = reactive<CreateFoodData>({
   saturated_fat: 0,
   trans_fat: 0,
 })
-// 5. 【定義驗證規則】: 規定哪些欄位沒填不能送出
+
+// 驗證規則
 const rules = reactive<FormRules>({
   name: [{ required: true, message: '請輸入名稱', trigger: 'blur' }],
   calories: [{ required: true, message: '必填', trigger: 'blur' }],
@@ -46,7 +50,7 @@ const rules = reactive<FormRules>({
   serving_unit: [{ required: true, message: '必填', trigger: 'blur' }],
 })
 
-// 6. 【重置函式】: 負責把表格洗白，變回預設值
+// 重置表單
 const resetForm = () => {
   formData.name = ''
   formData.brand = ''
@@ -66,7 +70,7 @@ const resetForm = () => {
   showAdvanced.value = false
 }
 
-// 7. 【大腦監聽器】: 當父層傳入的 editData 改變時 (例如點了新增或編輯)
+// 監聽 editData 變化，將資料填入表單
 watch(
   () => props.editData,
   (newVal) => {
@@ -93,24 +97,20 @@ watch(
       if (formData.sodium || formData.sugar || formData.fiber || formData.saturated_fat) {
         showAdvanced.value = true
       }
-    }
-    // 如果 newVal 是 null (代表是新增)，就執行洗白動作
-    else {
+    } else {
       resetForm()
     }
   },
-  { immediate: true }, // 重要：一載入元件就先檢查一次
+  { immediate: true },
 )
 
-// 8. 【送出函式】: 當使用者按下「確認新增」時執行
+// 送出表單
 const handleSubmit = async () => {
   if (!formRef.value) return
-  // 先檢查有沒有必填沒填
   await formRef.value.validate(async (valid) => {
     if (valid) {
-      isSubmitting.value = true // 開啟按鈕轉圈圈
+      isSubmitting.value = true
       try {
-        // 判斷是「更新」還是「新增」，呼叫不同的 API
         if (isEditMode.value && props.editData?.id) {
           await foodItemAPI.update(props.editData.id, formData)
           ElMessage.success('更新成功！')
@@ -118,41 +118,35 @@ const handleSubmit = async () => {
           await foodItemAPI.create(formData)
           ElMessage.success('新增成功！')
         }
-        // API 成功後，發送訊號通知父層
-        emit('success') // 父層聽到這個，就會去刷新列表
-        emit('update:modelValue', false) // 通知父層把 showDialog 設為 false (關閉視窗)
+        emit('success')
+        emit('update:modelValue', false)
       } catch (error) {
         console.error(error)
       } finally {
-        isSubmitting.value = false // 關閉按鈕轉圈圈
+        isSubmitting.value = false
       }
     }
   })
 }
-// 9. 【關閉函式】: 當使用者按「取消」或右上角叉叉時執行
-const handleClose = () => {
-  emit('update:modelValue', false)
+
+// 當彈窗完全關閉後，如果是新增模式則重置
+const handleDialogClose = () => {
   if (!props.editData) resetForm()
 }
 </script>
 
 <template>
-  <el-dialog
+  <BaseFormDialog
     :model-value="modelValue"
     :title="isEditMode ? '編輯食物' : '新增食物'"
-    width="90%"
-    align-center
-    destroy-on-close
-    class="!w-full !h-full md:!w-[600px] md:!h-auto md:!rounded-2xl !bg-white dark:!bg-zinc-900 dark:!border dark:!border-zinc-700 custom-food-dialog"
-    @close="handleClose"
+    :loading="isSubmitting"
+    :confirm-text="isEditMode ? '儲存變更' : '確認新增'"
+    width="600px"
+    @update:model-value="emit('update:modelValue', $event)"
+    @confirm="handleSubmit"
+    @close="handleDialogClose"
   >
-    <el-form
-      ref="formRef"
-      :model="formData"
-      :rules="rules"
-      label-position="top"
-      class="max-h-[70vh] overflow-y-auto pr-2 custom-scrollbar"
-    >
+    <el-form ref="formRef" :model="formData" :rules="rules" label-position="top" class="pr-2">
       <div class="grid grid-cols-2 gap-4">
         <el-form-item label="食物名稱" prop="name" class="col-span-2">
           <el-input v-model="formData.name" placeholder="例如：香煎雞胸肉" size="large" />
@@ -166,7 +160,7 @@ const handleClose = () => {
       </div>
 
       <div
-        class="p-4 bg-gray-50 dark:bg-zinc-700/30 rounded-xl mb-6 border border-gray-100 dark:border-zinc-700"
+        class="p-4 bg-gray-50 dark:bg-zinc-700/30 rounded-xl mb-6 border border-gray-100 dark:border-zinc-700 mt-4"
       >
         <h4 class="text-xs font-bold text-gray-400 uppercase mb-3 tracking-wider">Serving Size</h4>
         <div class="grid grid-cols-3 gap-3">
@@ -242,9 +236,9 @@ const handleClose = () => {
           @click="showAdvanced = !showAdvanced"
           class="flex items-center gap-1 text-sm text-gray-500 font-bold hover:text-indigo-600 transition mb-3"
         >
-          <el-icon :class="{ 'rotate-180': showAdvanced }" class="transition-transform"
-            ><ArrowDown
-          /></el-icon>
+          <el-icon :class="{ 'rotate-180': showAdvanced }" class="transition-transform">
+            <ArrowDown />
+          </el-icon>
           {{ showAdvanced ? '收起詳細資訊' : '展開詳細資訊 (糖、纖維、鈉...)' }}
         </button>
 
@@ -302,81 +296,9 @@ const handleClose = () => {
       </div>
     </el-form>
 
-    <template #footer>
-      <div class="flex justify-between items-center">
-        <div class="text-xs text-gray-400">
-          <span v-if="isEditMode">編輯模式</span>
-          <span v-else>新增模式</span>
-        </div>
-        <div class="flex gap-3">
-          <el-button @click="handleClose">取消</el-button>
-          <el-button type="primary" :loading="isSubmitting" @click="handleSubmit">
-            {{ isEditMode ? '儲存變更' : '確認新增' }}
-          </el-button>
-        </div>
-      </div>
+    <template #footer-left>
+      <span v-if="isEditMode">編輯模式</span>
+      <span v-else>新增模式</span>
     </template>
-  </el-dialog>
+  </BaseFormDialog>
 </template>
-
-<style>
-/* ==================================================
-   本地化樣式修正 (只針對 custom-food-dialog 生效)
-   ================================================== */
-
-/* 1. 修正 Label 顏色 (暗色模式) */
-.dark .custom-food-dialog .el-form-item__label {
-  color: #e4e4e7 !important; /* zinc-200 */
-}
-
-/* 2. 修正所有 Input 與 Textarea 的背景與邊框 */
-.dark .custom-food-dialog .el-input__wrapper,
-.dark .custom-food-dialog .el-textarea__inner {
-  background-color: #27272a !important; /* zinc-800 */
-  box-shadow: 0 0 0 1px #3f3f46 inset !important; /* zinc-700 */
-}
-
-/* 3. 修正 Input 聚焦時的顏色 */
-.dark .custom-food-dialog .el-input__wrapper.is-focus {
-  box-shadow: 0 0 0 1px #6366f1 inset !important; /* indigo-500 */
-}
-
-/* 4. 修正 Input 內部的文字顏色 */
-.dark .custom-food-dialog .el-input__inner {
-  color: white !important;
-}
-
-/* 5. 修正數字輸入框的左右加減按鈕 */
-.dark .custom-food-dialog .el-input-number__decrease,
-.dark .custom-food-dialog .el-input-number__increase {
-  background-color: #18181b !important; /* zinc-950 */
-  color: #a1a1aa !important; /* zinc-400 */
-  border-color: #3f3f46 !important; /* zinc-700 */
-}
-.dark .custom-food-dialog .el-input-number__decrease:hover,
-.dark .custom-food-dialog .el-input-number__increase:hover {
-  color: #6366f1 !important; /* indigo-500 */
-}
-
-/* 6. 修正標題與 Header */
-.custom-food-dialog .el-dialog__title {
-  font-size: 1.25rem;
-  font-weight: 900;
-  color: #111827;
-}
-.dark .custom-food-dialog .el-dialog__title {
-  color: #f3f4f6;
-}
-.custom-food-dialog .el-dialog__headerbtn .el-dialog__close {
-  color: #9ca3af;
-}
-.custom-food-dialog .el-dialog__headerbtn .el-dialog__close:hover {
-  color: #6366f1;
-}
-
-/* 7. 修正下拉選單 (Select) 的字體顏色 */
-/* 注意：Select 下拉選單因為是另外生成的 Popper，通常不受 dialog class 控制，
-   但如果只是要改輸入框本身的顯示，上面的 Input 規則已經涵蓋了。
-   如果要改「彈出來的選單」，那個真的必須寫在全域，
-   但目前這樣改應該已經解決 90% 的「白底黑字」衝突了。 */
-</style>

@@ -1,21 +1,16 @@
 <script setup lang="ts">
-/**
- * src/views/DietLogView.vue
- * 職責：飲食紀錄的主頁面 (Container)
- * 說明：
- * 1. 負責呼叫 useDietLog 取得資料
- * 2. 負責組裝 DietLogSummary (頂部) 和 DietLogMealGroup (列表)
- * 3. 處理「刪除」與「新增」的業務邏輯
- */
 import { ref, computed } from 'vue'
 import { useDietLog } from '@/composables/useDietLog'
 import { dietLogAPI, type DietLogItem } from '@/api/diet-log'
 import { ElMessageBox, ElMessage } from 'element-plus'
 
-// 引入拆分後的元件
+// Components
 import DietLogSummary from '@/components/DietLog/DietLogSummary.vue'
 import DietLogMealGroup from '@/components/DietLog/DietLogMealGroup.vue'
 import DietLogManager from '@/components/DietLog/DietLogManager.vue'
+// Base Components
+import PageHeader from '@/components/Base/PageHeader.vue'
+import BaseLoading from '@/components/Base/BaseLoading.vue'
 
 // 1. 資料邏輯層
 const { loading, logs, summary, selectedDate, fetchDietData, updateLog } = useDietLog()
@@ -24,8 +19,7 @@ const { loading, logs, summary, selectedDate, fetchDietData, updateLog } = useDi
 const isManagerVisible = ref(false)
 const activeMealType = ref(1)
 
-// 3. 分組邏輯 (ViewModel)
-// 將扁平的 logs 陣列轉換為按餐別分組的物件
+// 3. 分組邏輯
 interface GroupedLogs {
   [key: number]: { name: string; items: DietLogItem[]; icon: string; color: string }
 }
@@ -47,7 +41,7 @@ const groupedLogs = computed<GroupedLogs>(() => {
   return groups
 })
 
-// 4. 互動邏輯 (Handler)
+// 4. 互動邏輯
 const openAddDialog = (mealType: number) => {
   activeMealType.value = mealType
   isManagerVisible.value = true
@@ -60,17 +54,16 @@ const handleDelete = async (id: number) => {
       cancelButtonText: '取消',
       type: 'warning',
       center: true,
-      customClass: '!rounded-2xl !w-[90%] md:!w-[400px]'
     })
 
     await dietLogAPI.delete(id)
     ElMessage.success('已刪除紀錄')
-    await fetchDietData() // 重新抓資料
+    await fetchDietData()
   } catch (error) {
     if (error !== 'cancel') console.error(error)
   }
 }
-// 新增 handleUpdate
+
 const handleUpdate = async (id: number, servingCount: number) => {
   await updateLog(id, { serving_count: servingCount })
 }
@@ -78,14 +71,19 @@ const handleUpdate = async (id: number, servingCount: number) => {
 
 <template>
   <div class="max-w-4xl mx-auto space-y-6 pb-24">
-
-    <DietLogSummary
-      v-model="selectedDate"
-      :summary="summary"
-      :loading="loading"
+    <PageHeader
+      title="飲食紀錄"
+      subtitle="WE ARE WHAT WE EAT"
+      icon="🥑"
+      theme="indigo"
+      layout="center"
     />
 
-    <div :class="{ 'opacity-60 pointer-events-none': loading }" class="space-y-6 transition-opacity duration-300">
+    <DietLogSummary v-model="selectedDate" :summary="summary" :loading="loading" />
+
+    <div class="relative min-h-[200px] space-y-6">
+      <BaseLoading :active="loading" text="計算卡路里中..." theme="indigo" />
+
       <DietLogMealGroup
         v-for="(group, type) in groupedLogs"
         :key="type"

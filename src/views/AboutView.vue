@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BaseCard from '@/components/Base/BaseCard.vue'
 // 1. 技術棧資料 (這邊維持不變，因為這是你的工具)
 const techStack = [
   {
@@ -70,10 +71,10 @@ const roadmap = [
 </script>
 
 <template>
-  <div class="max-w-4xl mx-auto py-10 space-y-12">
+  <div class="max-w-4xl mx-auto py-10 space-y-12 pb-20">
     <section class="text-center space-y-4">
       <h1 class="text-3xl md:text-4xl font-black text-gray-900 dark:text-white tracking-tight">
-        Kai Studio <span class="text-blue-600 dark:text-blue-400">Project</span>
+        Kai Studio <span class="text-indigo-600 dark:text-indigo-400">Project</span>
       </h1>
       <p class="text-lg text-gray-500 dark:text-gray-400 max-w-2xl mx-auto leading-relaxed">
         這是一個全端技術的實戰修煉場。<br />
@@ -81,60 +82,57 @@ const roadmap = [
       </p>
     </section>
 
-    <section
-      class="bg-white dark:bg-zinc-800 rounded-3xl p-8 shadow-sm border border-gray-100 dark:border-zinc-700"
-    >
+    <BaseCard class="p-8!">
       <h2 class="text-xl font-bold mb-4 flex items-center gap-2 text-gray-900 dark:text-white">
         🎯 專案初衷
       </h2>
       <div class="space-y-4 text-gray-600 dark:text-gray-300 leading-relaxed">
         <p>
-          目前此專案處於
-          <strong>MVP (最小可行性產品)</strong>
-          開發階段。我不急著把它做成完美的筆記軟體，而是專注於解決我當下的需求：<strong>「量化飲食與訓練」</strong>。
+          目前此專案處於 <strong>MVP (最小可行性產品)</strong> 開發階段。
+          我不急著把它做成完美的筆記軟體，而是專注於解決我當下的需求：<strong>「量化飲食與訓練」</strong>。
         </p>
         <p>
-          同時，這也是我練習 <strong>APIFlask</strong> 與
-          <strong>Vue 3</strong> 的實驗室。我希望在這裡將公司學到的 Repository Pattern、Service
-          Layer 等架構邏輯融會貫通，寫出乾淨且好維護的代碼。
+          同時，這也是我練習 <strong>APIFlask</strong> 與 <strong>Vue 3</strong> 的實驗室。
+          我希望在這裡將公司學到的 Repository Pattern、Service Layer 等架構邏輯融會貫通。
         </p>
       </div>
-    </section>
+    </BaseCard>
 
     <section class="space-y-6">
       <h2 class="text-xl font-bold text-center text-gray-900 dark:text-white">
         🚀 開發路線圖 (Roadmap)
       </h2>
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div
+        <BaseCard
           v-for="item in roadmap"
           :key="item.title"
-          class="p-5 rounded-2xl border border-gray-100 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800/50"
+          class="bg-gray-50 dark:bg-zinc-800/50 border-transparent!"
         >
           <div class="flex justify-between items-center mb-2">
-            <span class="text-xs font-bold uppercase tracking-wider text-gray-400">{{
-              item.phase
-            }}</span>
+            <span class="text-xs font-bold uppercase tracking-wider text-gray-400">
+              {{ item.phase }}
+            </span>
             <span
-              :class="`text-xs font-bold px-2 py-1 rounded-full bg-white dark:bg-zinc-700 ${item.color}`"
+              class="text-xs font-bold px-2 py-1 rounded-full bg-white dark:bg-zinc-700 shadow-sm"
+              :class="item.color"
             >
               {{ item.status }}
             </span>
           </div>
-          <h3 class="font-bold text-lg text-gray-900 dark:text-white mb-1">{{ item.title }}</h3>
-          <p class="text-sm text-gray-500 dark:text-gray-400">{{ item.desc }}</p>
-        </div>
+          <h3 class="font-bold text-lg text-gray-900 dark:text-white mb-1">
+            {{ item.title }}
+          </h3>
+          <p class="text-sm text-gray-500 dark:text-gray-400">
+            {{ item.desc }}
+          </p>
+        </BaseCard>
       </div>
     </section>
 
     <section class="space-y-6">
       <h2 class="text-xl font-bold text-center text-gray-900 dark:text-white">🛠️ 目前技術架構</h2>
       <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div
-          v-for="category in techStack"
-          :key="category.category"
-          class="bg-white dark:bg-zinc-800 p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-zinc-700"
-        >
+        <BaseCard v-for="category in techStack" :key="category.category">
           <h3
             class="font-bold text-gray-900 dark:text-white mb-4 border-b border-gray-100 dark:border-zinc-700 pb-2"
           >
@@ -149,7 +147,7 @@ const roadmap = [
               {{ item.name }}
             </span>
           </div>
-        </div>
+        </BaseCard>
       </div>
     </section>
   </div>

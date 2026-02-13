@@ -21,14 +21,20 @@ export interface ApiResponse<T = unknown> {
  * 分頁回應結構 (列表頁專用)
  * 用法: ApiResponse<PaginatedData<FoodItem>>
  */
-export interface PaginatedData<T> {
-  items: T[]
+// 定義分頁資訊的細節 (Pagination Meta)
+export interface PaginationMeta {
   total: number
   page: number
   per_page: number
   total_pages: number
 }
 
+// ★★★ 修正後的分頁回應結構 ★★★
+// 對應後端回傳的: { items: [...], pagination: { ... } }
+export interface PaginatedData<T> {
+  items: T[]
+  pagination: PaginationMeta
+}
 
 export interface MenuItem {
   name: string

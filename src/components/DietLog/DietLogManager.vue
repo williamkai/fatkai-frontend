@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
+import { ref, watch } from 'vue'
 import { useFoodList } from '@/composables/useFoodList'
+import { useDietBasket } from '@/composables/useDietBasket' // 1. 引入新邏輯
 import { dietLogAPI } from '@/api/diet-log'
-import type { BasketItem } from '@/api/diet-log'
 import type { FoodItem } from '@/api/food-item'
 import { ElMessage } from 'element-plus'
 import { Search, Close, Delete, ArrowDown } from '@element-plus/icons-vue'
@@ -20,26 +20,23 @@ const emit = defineEmits<{
   (e: 'success'): void
 }>()
 
-// --- 狀態 ---
-const {
-  foodList,
-  queryParams,
-  handleSearch,
-  isLoading,
-  fetchFoods,
-  totalItems, // 新增
-  changePage, // 新增
-} = useFoodList()
-const basket = ref<BasketItem[]>([])
+// --- 1. 食物列表邏輯 (保持原樣) ---
+const { foodList, queryParams, handleSearch, isLoading, fetchFoods, totalItems, changePage } =
+  useFoodList()
+
+// --- 2. 購物籃邏輯 (改用 Composable) ---
+const { basket, addToBasket, removeFromBasket, clearBasket, basketTotalCalories } = useDietBasket()
+
+// UI 狀態 (這些屬於 UI 行為，保留在元件內)
 const showCreateDialog = ref(false)
 const isBasketExpanded = ref(true)
 
-// --- 初始化 ---
+// --- 3. 初始化與監聽 ---
 watch(
   () => props.visible,
   async (isOpen) => {
     if (isOpen) {
-      basket.value = []
+      clearBasket() // 使用 Composable 的方法清空
       queryParams.keyword = ''
       queryParams.scope = 'smart'
       isBasketExpanded.value = true
@@ -52,7 +49,7 @@ watch(
   },
 )
 
-// --- 搜尋優化 ---
+// 搜尋防抖 (保持原樣)
 let searchTimeout: ReturnType<typeof setTimeout>
 watch(
   () => queryParams.keyword,
@@ -64,52 +61,28 @@ watch(
   },
 )
 
-// --- 籃子邏輯 ---
-const addToBasket = (food: FoodItem) => {
-  const exists = basket.value.find((item) => item.food_item_id === food.id)
+// --- 4. 互動處理 ---
 
+// 包裝一下 addToBasket，因為需要傳入 props 的資料，並處理 UI 展開
+const handleAddToBasket = (food: FoodItem) => {
+  addToBasket(food, props.defaultMealType, props.recordDate)
+  // UI 行為：加入時自動展開籃子
   if (!isBasketExpanded.value) isBasketExpanded.value = true
-
-  if (exists) {
-    exists.serving_count += 1
-    ElMessage.success({ message: '份數 +1', grouping: true, duration: 1000 })
-    return
-  }
-
-  const timeStr = new Date().toTimeString().split(' ')[0]
-
-  basket.value.push({
-    food_item_id: food.id,
-    name: food.name,
-    calories: food.nutrition.calories,
-    unit: food.serving.unit,
-    serving_count: 1,
-    meal_type: props.defaultMealType,
-    record_at: `${props.recordDate}T${timeStr}`,
-  })
-
-  if (navigator.vibrate) navigator.vibrate(50)
 }
 
-const removeFromBasket = (index: number) => {
-  basket.value.splice(index, 1)
-}
-
-const basketTotalCalories = computed(() => {
-  return basket.value.reduce((sum, item) => sum + item.calories * item.serving_count, 0)
-})
-
-// --- 送出 ---
+// --- 5. 送出資料 (Batch Save) ---
 const isSubmitting = ref(false)
+
 const handleBatchSave = async () => {
   if (basket.value.length === 0) return
 
   isSubmitting.value = true
   try {
+    // 準備 API 格式
     const submitItems = basket.value.map((item) => ({
       food_item_id: item.food_item_id,
       serving_count: item.serving_count,
-      meal_type: props.defaultMealType,
+      meal_type: props.defaultMealType, // 確保使用當前選擇的餐次
       record_at: item.record_at,
     }))
 
@@ -118,14 +91,16 @@ const handleBatchSave = async () => {
 
     emit('success')
     emit('update:visible', false)
+    clearBasket() // 成功後清空
   } catch (err) {
     console.error('Batch save failed', err)
+    // 錯誤處理通常由 request.ts 攔截，這裡可以選擇是否要額外提示
   } finally {
     isSubmitting.value = false
   }
 }
 
-// --- 其他 ---
+// --- 6. 其他 UI 操作 ---
 const openCreateDialog = () => {
   showCreateDialog.value = true
 }
@@ -197,7 +172,7 @@ const closeDrawer = () => emit('update:visible', false)
           <div
             v-for="food in foodList"
             :key="food.id"
-            @click="addToBasket(food)"
+            @click="handleAddToBasket(food)"
             class="group bg-white dark:bg-zinc-900 p-4 rounded-2xl border border-gray-100 dark:border-zinc-800 shadow-sm flex justify-between items-center cursor-pointer active:scale-[0.98] transition-all hover:border-indigo-300 dark:hover:border-indigo-700"
           >
             <div class="flex-1 min-w-0 pr-2">
@@ -226,6 +201,7 @@ const closeDrawer = () => emit('update:visible', false)
             </div>
           </div>
         </div>
+
         <div
           v-if="foodList.length > 0 && totalItems > (queryParams.per_page || 12)"
           class="flex justify-center pt-4 pb-2"
@@ -240,6 +216,7 @@ const closeDrawer = () => emit('update:visible', false)
             @current-change="changePage"
           />
         </div>
+
         <div v-else class="text-center py-12">
           <div
             class="w-16 h-16 bg-gray-100 dark:bg-zinc-800 rounded-full flex items-center justify-center text-3xl mx-auto mb-4 grayscale opacity-50"

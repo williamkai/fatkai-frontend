@@ -1,8 +1,11 @@
 <script setup lang="ts">
-import { Search, Grid, List, Sort } from '@element-plus/icons-vue'
+import { Sort } from '@element-plus/icons-vue'
 import type { ExerciseScope } from '@/utils/types'
+import BaseListToolbar from '@/components/Base/BaseListToolbar.vue'
 
-// 1. 定義介面
+// ==========================================
+//  1. 定義介面
+// ==========================================
 interface Props {
   keyword?: string
   scope?: ExerciseScope
@@ -30,6 +33,9 @@ const props = withDefaults(defineProps<Props>(), {
 
 const emit = defineEmits<Emits>()
 
+// ==========================================
+//  2. 設定檔 & 資料
+// ==========================================
 const BODY_PARTS = [
   { label: '全部', value: '' },
   { label: '胸部', value: '胸' },
@@ -41,7 +47,6 @@ const BODY_PARTS = [
   { label: '有氧', value: '有氧' },
 ]
 
-// 設定檔
 const SCOPE_CONFIG: Record<ExerciseScope, { label: string; desc: string; placeholder: string }> = {
   smart: {
     label: '✨ 智慧',
@@ -60,12 +65,9 @@ const SCOPE_CONFIG: Record<ExerciseScope, { label: string; desc: string; placeho
   },
 }
 
-// --- 邏輯處理 ---
-
-const handleKeywordInput = (event: Event) => {
-  const target = event.target as HTMLInputElement
-  emit('update:keyword', target.value)
-}
+// ==========================================
+//  3. 邏輯處理
+// ==========================================
 
 const handleChipClick = (part: string) => {
   emit('update:keyword', part)
@@ -91,134 +93,94 @@ const handleToggleOrder = () => {
   emit('update:order', newOrder)
   emit('sortChange')
 }
-
-const handleViewModeChange = (mode: 'grid' | 'list') => {
-  emit('update:viewMode', mode)
-}
 </script>
 
 <template>
-  <div class="space-y-3">
-    <div
-      class="flex flex-col md:flex-row gap-3 items-start md:items-center bg-white dark:bg-zinc-800 p-2 rounded-2xl shadow-sm border border-gray-100 dark:border-zinc-700"
-    >
-      <div class="flex-1 w-full md:w-auto">
-        <div
-          class="flex items-center bg-gray-50 dark:bg-zinc-900/50 rounded-xl px-3 py-1.5 border border-gray-200 dark:border-zinc-700 focus-within:ring-2 focus-within:ring-orange-500/20 focus-within:border-orange-500 transition-all"
-        >
-          <el-icon class="text-gray-400 mr-2"><Search /></el-icon>
-
-          <input
-            :value="keyword"
-            type="text"
-            :placeholder="SCOPE_CONFIG[scope || 'smart'].placeholder"
-            class="flex-1 bg-transparent border-none outline-none text-sm text-gray-700 dark:text-gray-200 placeholder-gray-400 min-w-[100px]"
-            @input="handleKeywordInput"
-            @keyup.enter="emit('search')"
-          />
-
-          <div class="w-px h-5 bg-gray-300 dark:bg-zinc-600 mx-2"></div>
-
-          <el-tooltip
-            :content="SCOPE_CONFIG[scope || 'smart'].desc"
-            placement="top"
-            :show-after="500"
-          >
-            <button
-              type="button"
-              class="text-xs font-bold px-2 py-1 rounded transition-colors whitespace-nowrap"
-              :class="
-                scope === 'mine'
-                  ? 'bg-orange-100 text-orange-700'
-                  : 'text-gray-500 hover:bg-gray-200 dark:hover:bg-zinc-700'
-              "
-              @click="handleToggleScope"
-            >
-              {{ SCOPE_CONFIG[scope || 'smart'].label }}
-            </button>
-          </el-tooltip>
-        </div>
-      </div>
-
-      <div class="flex items-center gap-3 w-full md:w-auto justify-end self-start md:self-center">
-        <div
-          class="flex items-center bg-white dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 rounded-lg p-0.5 shadow-sm"
-        >
-          <el-select
-            :model-value="sortBy"
-            placeholder="排序"
-            style="width: 130px"
-            class="custom-select"
-            size="default"
-            @update:model-value="handleSortChange"
-          >
-            <template #prefix>
-              <el-icon class="text-gray-400"><Sort /></el-icon>
-            </template>
-            <el-option label="最近更新" value="updated_at" />
-            <el-option label="名稱" value="name" />
-            <el-option label="部位" value="part" />
-          </el-select>
-
-          <div class="w-px h-4 bg-gray-200 dark:bg-zinc-700 mx-1"></div>
-
-          <button
-            @click="handleToggleOrder"
-            class="p-2 text-gray-500 hover:text-orange-600 transition-colors"
-          >
-            <el-icon :class="{ 'rotate-180': order === 'asc' }" class="transition-transform">
-              <Sort />
-            </el-icon>
-          </button>
-        </div>
-
-        <div class="flex bg-gray-100 dark:bg-zinc-900 p-1 rounded-lg">
-          <button
-            v-for="mode in ['grid', 'list'] as const"
-            :key="mode"
-            @click="handleViewModeChange(mode)"
-            class="p-1.5 rounded-md transition-all"
-            :class="
-              viewMode === mode
-                ? 'bg-white dark:bg-zinc-700 text-orange-600 shadow-sm'
-                : 'text-gray-400'
-            "
-          >
-            <el-icon><component :is="mode === 'grid' ? Grid : List" /></el-icon>
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <div
-      class="bg-white dark:bg-zinc-800 p-1.5 rounded-2xl shadow-sm border border-gray-100 dark:border-zinc-700 flex items-center gap-2 overflow-hidden"
-    >
-      <div class="flex-1 overflow-x-auto flex gap-1.5 custom-scrollbar pb-0.5 md:pb-0">
+  <BaseListToolbar
+    :keyword="keyword"
+    :view-mode="viewMode"
+    :placeholder="SCOPE_CONFIG[scope || 'smart'].placeholder"
+    @update:keyword="emit('update:keyword', $event)"
+    @update:view-mode="emit('update:viewMode', $event)"
+    @search="emit('search')"
+  >
+    <template #search-append>
+      <el-tooltip :content="SCOPE_CONFIG[scope || 'smart'].desc" placement="top" :show-after="500">
         <button
-          v-for="part in BODY_PARTS"
-          :key="part.label"
-          @click="handleChipClick(part.value)"
-          class="px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap border active:scale-95"
+          type="button"
+          class="text-xs font-bold px-2 py-1 rounded transition-colors whitespace-nowrap"
           :class="
-            keyword === part.value || (part.value === '' && keyword === '')
-              ? 'bg-orange-600 text-white border-orange-600 shadow-md shadow-orange-500/20'
-              : 'bg-gray-50 dark:bg-zinc-900/50 text-gray-600 dark:text-gray-300 border-transparent hover:bg-gray-100 dark:hover:bg-zinc-700'
+            scope === 'mine'
+              ? 'bg-orange-100 text-orange-700'
+              : 'text-gray-500 hover:bg-gray-200 dark:hover:bg-zinc-700'
           "
+          @click="handleToggleScope"
         >
-          {{ part.label }}
+          {{ SCOPE_CONFIG[scope || 'smart'].label }}
+        </button>
+      </el-tooltip>
+    </template>
+
+    <template #actions>
+      <div
+        class="flex items-center bg-white dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 rounded-lg p-0.5 shadow-sm"
+      >
+        <el-select
+          :model-value="sortBy"
+          placeholder="排序"
+          style="width: 130px"
+          class="custom-select"
+          size="default"
+          @update:model-value="handleSortChange"
+        >
+          <template #prefix>
+            <el-icon class="text-gray-400"><Sort /></el-icon>
+          </template>
+          <el-option label="最近更新" value="updated_at" />
+          <el-option label="名稱" value="name" />
+          <el-option label="部位" value="part" />
+        </el-select>
+
+        <div class="w-px h-4 bg-gray-200 dark:bg-zinc-700 mx-1"></div>
+
+        <button
+          @click="handleToggleOrder"
+          class="p-2 text-gray-500 hover:text-orange-600 transition-colors"
+        >
+          <el-icon :class="{ 'rotate-180': order === 'asc' }" class="transition-transform">
+            <Sort />
+          </el-icon>
         </button>
       </div>
-    </div>
-  </div>
+    </template>
+
+    <template #bottom>
+      <div
+        class="bg-white dark:bg-zinc-800 p-1.5 rounded-2xl shadow-sm border border-gray-100 dark:border-zinc-700 flex items-center gap-2 overflow-hidden"
+      >
+        <div class="flex-1 overflow-x-auto flex gap-1.5 custom-scrollbar pb-0.5 md:pb-0">
+          <button
+            v-for="part in BODY_PARTS"
+            :key="part.label"
+            @click="handleChipClick(part.value)"
+            class="px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap border active:scale-95"
+            :class="
+              keyword === part.value || (part.value === '' && keyword === '')
+                ? 'bg-orange-600 text-white border-orange-600 shadow-md shadow-orange-500/20'
+                : 'bg-gray-50 dark:bg-zinc-900/50 text-gray-600 dark:text-gray-300 border-transparent hover:bg-gray-100 dark:hover:bg-zinc-700'
+            "
+          >
+            {{ part.label }}
+          </button>
+        </div>
+      </div>
+    </template>
+  </BaseListToolbar>
 </template>
 
 <style scoped>
+/* 這裡保留一些特定的樣式修正，如果 BaseListToolbar 處理得夠好，這些也可以移除 */
 .custom-select :deep(.el-select__wrapper) {
-  box-shadow: none !important;
-  background-color: transparent !important;
-}
-
-:deep(.el-input__wrapper) {
   box-shadow: none !important;
   background-color: transparent !important;
 }

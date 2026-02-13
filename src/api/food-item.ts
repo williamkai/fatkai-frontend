@@ -1,6 +1,6 @@
 // src/api/food-item.ts
-import service from '@/utils/request'
-import type { FoodScope } from '@/utils/types'
+import request from '@/utils/request' // 建議統一命名為 request
+import type { PaginatedData, FoodScope } from '@/utils/types' // ★ 引入全域型別
 
 // ==========================================
 //  1. Response Interfaces (對應後端巢狀結構)
@@ -48,19 +48,8 @@ export interface FoodItem {
   updated_at: string
 }
 
-// 分頁資訊 (PaginationMetaSchema)
-export interface PaginationMeta {
-  total: number
-  pages: number
-  per_page: number
-  current_page: number
-}
-
-// 列表回傳結構 (FoodListData)
-export interface FoodListPayload {
-  items: FoodItem[]
-  pagination: PaginationMeta
-}
+// ★★★ 移除本地的 PaginationMeta 和 FoodListPayload ★★★
+// 我們改用全域的 PaginatedData<FoodItem>
 
 // ==========================================
 //  2. Input Interfaces (對應後端扁平結構)
@@ -88,8 +77,7 @@ export interface CreateFoodData {
   sodium?: number
 }
 
-// 更新食物 (FoodUpdateInput) - 扁平且全選填
-// 使用 Partial<CreateFoodData> 也可以，但為了明確定義，這裡手動列出比較清楚
+// 更新食物
 export interface UpdateFoodData {
   name?: string
   brand?: string
@@ -111,12 +99,12 @@ export interface UpdateFoodData {
   sodium?: number
 }
 
-// 搜尋參數 (FoodSearchQuery)
+// 搜尋參數
 export interface FoodQueryParams {
   keyword?: string
   page?: number
   per_page?: number
-  scope: FoodScope
+  scope?: FoodScope // 這裡加個 ? 比較保險，或是確保呼叫時一定有傳
   sort_by?: 'updated_at' | 'created_at' | 'calories' | 'protein' | 'fat' | 'carbohydrates'
   order?: 'asc' | 'desc'
 }
@@ -130,16 +118,16 @@ export const foodItemAPI = {
    * 建立新食物
    */
   create: (data: CreateFoodData) => {
-    // 泛型 T 直接填入最終資料型別 FoodItem
-    return service.post<FoodItem>('/v1/food-items/', data)
+    return request.post<FoodItem>('/v1/food-items/', data)
   },
 
   /**
    * 搜尋食物列表
+   * ★★★ 關鍵修正：回傳型別改為 PaginatedData<FoodItem> ★★★
+   * 這樣才能被 useBaseList 正確識別
    */
   list: (params?: FoodQueryParams) => {
-    // 泛型 T 直接填入 FoodListPayload
-    return service.get<FoodListPayload>('/v1/food-items/', {
+    return request.get<PaginatedData<FoodItem>>('/v1/food-items/', {
       params,
     })
   },
@@ -148,20 +136,20 @@ export const foodItemAPI = {
    * 獲取單一食物詳情
    */
   getById: (id: number) => {
-    return service.get<FoodItem>(`/v1/food-items/${id}`)
+    return request.get<FoodItem>(`/v1/food-items/${id}`)
   },
 
   /**
    * 更新食物
    */
   update: (id: number, data: UpdateFoodData) => {
-    return service.patch<FoodItem>(`/v1/food-items/${id}`, data)
+    return request.patch<FoodItem>(`/v1/food-items/${id}`, data)
   },
 
   /**
-   * 刪除食物 (假設回傳被刪除的項目，或是 void)
+   * 刪除食物
    */
   delete: (id: number) => {
-    return service.delete<FoodItem>(`/v1/food-items/${id}`)
+    return request.delete<void>(`/v1/food-items/${id}`)
   },
 }
