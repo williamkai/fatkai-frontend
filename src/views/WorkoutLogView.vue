@@ -1,13 +1,20 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useWorkoutLog } from '@/composables/useWorkoutLog'
-import { Plus, Delete } from '@element-plus/icons-vue'
-import WorkoutSessionManager from '@/components/Workout/WorkoutSessionManager.vue'
-import WorkoutLogHeader from '@/components/Workout/WorkoutLogHeader.vue'
-import WorkoutLogWeekly from '@/components/Workout/WorkoutLogWeekly.vue'
-// 1. 新增：引入月視圖組件 (等下會建立)
-import WorkoutLogMonthly from '@/components/Workout/WorkoutLogMonthly.vue'
+import { Plus, Delete, Calendar, EditPen } from '@element-plus/icons-vue'
 import type { CreateWorkoutLogData, WorkoutLogItem } from '@/api/workout-log'
+
+// Components
+import WorkoutSessionManager from '@/components/Workout/WorkoutSessionManager.vue'
+import WorkoutLogToolbar from '@/components/Workout/WorkoutLogToolbar.vue'
+import WorkoutLogWeekly from '@/components/Workout/WorkoutLogWeekly.vue'
+import WorkoutLogMonthly from '@/components/Workout/WorkoutLogMonthly.vue'
+
+// Base Components
+import PageHeader from '@/components/Base/PageHeader.vue'
+import BaseLoading from '@/components/Base/BaseLoading.vue'
+import BaseEmptyState from '@/components/Base/BaseEmptyState.vue'
+import BaseCard from '@/components/Base/BaseCard.vue'
 
 const {
   loading,
@@ -25,15 +32,12 @@ const {
 
 const isSessionManagerOpen = ref(false)
 const editingLog = ref<WorkoutLogItem | null>(null)
-
-// ★★★ 新增這兩個變數：用來預填日期和標題 ★★★
 const targetDate = ref('')
 const defaultTitle = ref('日常訓練')
 
 const getLocalDateString = () => {
   const now = new Date()
   const year = now.getFullYear()
-  // 月份從 0 開始，所以要 +1；padStart 補 0
   const month = String(now.getMonth() + 1).padStart(2, '0')
   const day = String(now.getDate()).padStart(2, '0')
   return `${year}-${month}-${day}`
@@ -41,33 +45,29 @@ const getLocalDateString = () => {
 
 const startWorkout = () => {
   editingLog.value = null
-  targetDate.value = getLocalDateString() //new Date().toISOString().split('T')[0] ?? ''
+  targetDate.value = getLocalDateString()
   defaultTitle.value = '日常訓練'
   isSessionManagerOpen.value = true
 }
 
-// ★★★ 新增：處理快速建立 ★★★
 const handleQuickCreate = (dateStr: string, title: string = '日常訓練') => {
   editingLog.value = null
-  targetDate.value = dateStr // 設定為點擊的那一天
-  defaultTitle.value = title // 設定為點擊的標籤 (例如：胸肌訓練日)
+  targetDate.value = dateStr
+  defaultTitle.value = title
   isSessionManagerOpen.value = true
 }
 
 const openEditSession = (log: WorkoutLogItem) => {
-  editingLog.value = log // 把點到的那筆資料存起來
-  isSessionManagerOpen.value = true // 打開視窗 (Manager 會自動讀取 editingLog 進入編輯模式)
+  editingLog.value = log
+  isSessionManagerOpen.value = true
 }
 
 const handleSessionSubmit = async (data: CreateWorkoutLogData) => {
   if (editingLog.value) {
-    // === 更新模式 ===
     await updateLog(editingLog.value.id, data)
   } else {
-    // === 新增模式 ===
     await createLog(data)
   }
-  // 關閉視窗 (Manager 內部其實也會 emit update:visible false，這裡雙保險)
   isSessionManagerOpen.value = false
   editingLog.value = null
 }
@@ -82,7 +82,15 @@ const handleDateRangeUpdate = (newRange: { start: string; end: string }) => {
 
 <template>
   <div class="max-w-6xl mx-auto space-y-6 pb-24">
-    <WorkoutLogHeader
+    <PageHeader
+      title="健身日記"
+      subtitle="NO PAIN, NO GAIN"
+      icon="🏋️‍♂️"
+      theme="orange"
+      layout="center"
+    />
+
+    <WorkoutLogToolbar
       v-model:view-mode="viewMode"
       v-model:keyword="keyword"
       :anchor-date="anchorDate"
@@ -92,69 +100,90 @@ const handleDateRangeUpdate = (newRange: { start: string; end: string }) => {
       @search="fetchWorkoutLogs"
     />
 
-    <div v-if="loading" class="py-20 flex justify-center">
-      <div
-        class="animate-spin w-8 h-8 border-4 border-indigo-500 border-t-transparent rounded-full"
-      ></div>
-    </div>
+    <div class="relative min-h-[400px]">
+      <BaseLoading :active="loading" text="讀取訓練紀錄..." theme="orange" />
 
-    <div v-else-if="viewMode === 'week'">
-      <WorkoutLogWeekly
-        :logs="logs"
-        :anchor-date="anchorDate"
-        @create="startWorkout"
-        @edit="openEditSession"
-        @delete="deleteLog"
-        @quick-create="handleQuickCreate"
-      />
-    </div>
-
-    <div v-else-if="viewMode === 'month'">
-      <WorkoutLogMonthly
-        :logs="logs"
-        :anchor-date="anchorDate"
-        @edit="openEditSession"
-        @delete="deleteLog"
-      />
-    </div>
-
-    <div v-else class="space-y-3">
-      <div v-if="logs.length === 0" class="flex flex-col items-center py-12 text-gray-400">
-        <span class="text-4xl mb-2">🤔</span>
-        <p>沒有找到這段時間的紀錄</p>
-      </div>
-
-      <div
-        v-for="log in logs"
-        :key="log.id"
-        @click="openEditSession(log)"
-        class="bg-white dark:bg-zinc-800 p-4 rounded-2xl border border-gray-100 dark:border-zinc-700 flex justify-between items-center shadow-sm hover:shadow-md transition-shadow cursor-pointer"
-      >
-        <div class="flex items-center gap-4">
-          <div
-            class="w-12 h-12 rounded-full bg-indigo-50 dark:bg-zinc-700 flex items-center justify-center text-xl"
-          >
-            📝
-          </div>
-          <div>
-            <h3 class="font-bold text-gray-900 dark:text-white text-lg">{{ log.title }}</h3>
-            <p class="text-xs text-gray-500 font-mono mt-1">
-              {{ log.start_time.split('T')[0] }} · {{ log.sets.length }} Sets
-            </p>
-          </div>
+      <div v-if="!loading">
+        <div v-if="viewMode === 'week'">
+          <WorkoutLogWeekly
+            :logs="logs"
+            :anchor-date="anchorDate"
+            @create="startWorkout"
+            @edit="openEditSession"
+            @delete="deleteLog"
+            @quick-create="handleQuickCreate"
+          />
         </div>
-        <button
-          @click.stop="deleteLog(log.id)"
-          class="text-gray-400 hover:text-red-500 p-2 hover:bg-red-50 rounded-lg transition-colors"
-        >
-          <el-icon><Delete /></el-icon>
-        </button>
+
+        <div v-else-if="viewMode === 'month'">
+          <WorkoutLogMonthly
+            :logs="logs"
+            :anchor-date="anchorDate"
+            @select-log="openEditSession"
+            @add-log="(date) => handleQuickCreate(date, '日常訓練')"
+            @delete="deleteLog"
+          />
+        </div>
+
+        <div v-else class="space-y-3">
+          <BaseEmptyState
+            v-if="logs.length === 0"
+            icon="📝"
+            title="沒有相關紀錄"
+            description="試著切換日期範圍，或是新增一筆訓練"
+            action-label="開始訓練"
+            theme="orange"
+            @action="startWorkout"
+          />
+
+          <BaseCard
+            v-for="log in logs"
+            :key="log.id"
+            hoverable
+            class="flex justify-between items-center group cursor-pointer"
+            @click="openEditSession(log)"
+          >
+            <div class="flex items-center gap-4">
+              <div
+                class="w-12 h-12 rounded-2xl bg-orange-100 dark:bg-orange-900/30 flex items-center justify-center text-2xl text-orange-600"
+              >
+                📝
+              </div>
+              <div>
+                <h3 class="font-bold text-gray-900 dark:text-white text-lg">
+                  {{ log.title }}
+                </h3>
+                <div class="flex items-center gap-2 text-xs text-gray-500 font-medium mt-1">
+                  <el-icon><Calendar /></el-icon>
+                  <span>{{ log.start_time.split('T')[0] }}</span>
+                  <span class="w-1 h-1 rounded-full bg-gray-300"></span>
+                  <span>{{ log.sets.length }} 組動作</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+              <button
+                @click.stop="openEditSession(log)"
+                class="p-2 text-gray-400 hover:text-orange-600 hover:bg-orange-50 rounded-lg transition"
+              >
+                <el-icon><EditPen /></el-icon>
+              </button>
+              <button
+                @click.stop="deleteLog(log.id)"
+                class="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition"
+              >
+                <el-icon><Delete /></el-icon>
+              </button>
+            </div>
+          </BaseCard>
+        </div>
       </div>
     </div>
 
     <button
       @click="startWorkout"
-      class="fixed bottom-8 right-8 w-16 h-16 bg-indigo-600 text-white rounded-full shadow-2xl flex items-center justify-center text-3xl hover:bg-indigo-700 hover:scale-110 active:scale-95 transition-all z-30"
+      class="fixed bottom-8 right-8 w-14 h-14 bg-orange-600 text-white rounded-full shadow-lg shadow-orange-600/30 flex items-center justify-center text-2xl hover:bg-orange-700 hover:scale-110 active:scale-95 transition-all z-30"
     >
       <el-icon><Plus /></el-icon>
     </button>

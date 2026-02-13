@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import type { ExerciseItem } from '@/api/exercise'
 import { Lock } from '@element-plus/icons-vue'
 import CardActions from '@/components/Base/CardActions.vue'
+import BaseCard from '@/components/Base/BaseCard.vue' // 1. 引入 BaseCard
 
 const props = defineProps<{ exercise: ExerciseItem }>()
 const emit = defineEmits<{
@@ -10,7 +11,7 @@ const emit = defineEmits<{
   (e: 'delete', id: number): void
 }>()
 
-// 部位顏色映射
+// 部位顏色映射 (邏輯保持不變)
 const getPartColor = (part: string | null) => {
   const map: Record<string, string> = {
     胸: 'from-rose-400 to-red-500',
@@ -32,9 +33,7 @@ const isPrivate = computed(() => !props.exercise.is_public)
 </script>
 
 <template>
-  <div
-    class="group relative bg-white dark:bg-zinc-800 rounded-2xl border border-gray-100 dark:border-zinc-700 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col overflow-hidden"
-  >
+  <BaseCard no-padding class="flex flex-col h-full group relative">
     <div :class="`h-20 bg-gradient-to-r ${gradientClass} relative p-4 flex items-start gap-2`">
       <span
         class="bg-white/20 backdrop-blur-md text-white px-2 py-0.5 rounded text-[10px] font-bold tracking-wider shadow-sm"
@@ -87,5 +86,5 @@ const isPrivate = computed(() => !props.exercise.is_public)
       @edit="emit('edit', exercise)"
       @delete="emit('delete', exercise.id)"
     />
-  </div>
+  </BaseCard>
 </template>

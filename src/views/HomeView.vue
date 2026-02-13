@@ -1,66 +1,78 @@
 <script setup lang="ts">
 import { RouterLink } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-// 引入剛剛拆出去的元件
-import HomeFeatureCard from '@/components/Home/HomeFeatureCard.vue'
+import BaseCard from '@/components/Base/BaseCard.vue' // 改用 BaseCard
 
 const authStore = useAuthStore()
 
-// 資料定義 (保持不變)
+// 資料定義
 const features = [
   {
     icon: '🥗',
     title: '飲食資料庫',
     desc: '建立專屬的食物營養圖鑑，精準計算每日熱量與蛋白質攝取，告別模糊估算。',
-    color: 'bg-green-500/10',
+    bgClass: 'bg-green-50 dark:bg-green-900/10',
+    textClass: 'text-green-600 dark:text-green-400',
+    link: '/food-items',
   },
   {
     icon: '💪',
-    title: '健身歷程 (開發中)',
+    title: '動作資料庫',
     desc: '紀錄每一次的訓練量、組數與感受度，透過數據視覺化見證力量的成長軌跡。',
-    color: 'bg-orange-500/10',
+    bgClass: 'bg-orange-50 dark:bg-orange-900/10',
+    textClass: 'text-orange-600 dark:text-orange-400',
+    link: '/exercises',
   },
   {
     icon: '🛠️',
     title: '技術實驗室',
     desc: '基於 APIFlask (Python) 與 Vue 3 建構的高效能全端架構，持續迭代的最佳實踐場域。',
-    color: 'bg-blue-500/10',
+    bgClass: 'bg-blue-50 dark:bg-blue-900/10',
+    textClass: 'text-blue-600 dark:text-blue-400',
+    link: '/about',
   },
 ]
 </script>
 
 <template>
-  <div class="space-y-12">
-    <section class="text-center py-16">
+  <div class="space-y-16 pb-20">
+    <section class="text-center py-16 relative">
       <div
-        class="inline-block px-3 py-1 mb-4 text-xs font-bold tracking-wider text-blue-600 uppercase bg-blue-50 rounded-full dark:bg-blue-900/30 dark:text-blue-300"
+        class="inline-block px-3 py-1 mb-6 text-xs font-bold tracking-wider text-indigo-600 uppercase bg-indigo-50 rounded-full dark:bg-indigo-900/30 dark:text-indigo-300"
       >
-        Private Beta v0.1.0
+        Private Beta v0.3.0
       </div>
-      <h1
-        class="text-4xl md:text-6xl font-extrabold tracking-tight mb-6 text-gray-900 dark:text-white"
-      >
-        掌握數據，<span class="text-blue-600 dark:text-blue-400">掌控生活</span>
+      <h1 class="text-4xl md:text-6xl font-black tracking-tight mb-6 text-gray-900 dark:text-white">
+        掌握數據，<span
+          class="text-transparent bg-clip-text bg-gradient-to-r from-indigo-600 to-blue-500"
+          >掌控生活</span
+        >
       </h1>
-      <p class="text-lg text-gray-500 max-w-2xl mx-auto dark:text-gray-400 leading-relaxed">
+      <p class="text-lg text-gray-500 max-w-2xl mx-auto dark:text-gray-400 leading-relaxed mb-10">
         Kai-Studio 是專為個人打造的數位化管理中樞。<br class="hidden md:block" />
         從飲食控制到體態追蹤，用數據驅動你的每一次進步。
       </p>
 
-      <div class="mt-8 flex justify-center gap-4">
+      <div class="flex justify-center gap-4">
         <template v-if="authStore.user">
           <RouterLink
             to="/food-items"
-            class="px-8 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-full font-bold shadow-lg shadow-blue-500/30 transition-all hover:-translate-y-1"
+            class="px-8 py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold shadow-lg shadow-indigo-500/30 transition-all hover:-translate-y-1"
           >
-            管理食物資料庫
+            食物庫
+          </RouterLink>
+          <RouterLink
+            to="/exercises"
+            class="px-8 py-3 bg-white hover:bg-gray-50 text-gray-700 border border-gray-200 rounded-xl font-bold shadow-sm transition-all hover:-translate-y-1 dark:bg-zinc-800 dark:text-gray-200 dark:border-zinc-700 dark:hover:bg-zinc-700"
+          >
+            動作庫
           </RouterLink>
         </template>
 
         <template v-else>
           <RouterLink
             to="/login"
-            class="px-8 py-3 bg-gray-900 hover:bg-black text-white rounded-full font-bold shadow-lg transition-all hover:-translate-y-1 dark:bg-white dark:text-gray-900 dark:hover:bg-gray-100"
+            class="px-8 py-3 bg-gray-900 hover:bg-black text-white rounded-xl font-bold shadow-lg transition-all hover:-translate-y-1 dark:bg-white dark:text-gray-900 dark:hover:bg-gray-100"
           >
             登入系統
           </RouterLink>
@@ -69,31 +81,35 @@ const features = [
     </section>
 
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-      <HomeFeatureCard
+      <BaseCard
         v-for="(item, index) in features"
         :key="index"
-        :icon="item.icon"
-        :title="item.title"
-        :desc="item.desc"
-        :color="item.color"
-      />
-    </div>
+        hoverable
+        class="h-full flex flex-col"
+      >
+        <div class="flex items-start gap-4">
+          <div :class="`p-3 rounded-2xl ${item.bgClass} text-2xl`">
+            {{ item.icon }}
+          </div>
+          <div>
+            <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-2">
+              {{ item.title }}
+            </h3>
+            <p class="text-sm text-gray-500 dark:text-gray-400 leading-relaxed">
+              {{ item.desc }}
+            </p>
+          </div>
+        </div>
 
-    <section
-      class="mt-20 p-10 rounded-3xl bg-gradient-to-br from-blue-600 to-indigo-700 text-white text-center shadow-2xl relative overflow-hidden"
-    >
-      <div
-        class="absolute top-0 left-0 w-64 h-64 bg-white/10 rounded-full -translate-x-1/2 -translate-y-1/2 blur-3xl"
-      ></div>
-      <div
-        class="absolute bottom-0 right-0 w-64 h-64 bg-blue-400/20 rounded-full translate-x-1/2 translate-y-1/2 blur-3xl"
-      ></div>
-      <div class="relative z-10">
-        <h2 class="text-2xl md:text-3xl font-bold mb-4 text-white">自律，即是自由</h2>
-        <p class="mb-8 opacity-90 text-blue-100 max-w-xl mx-auto">
-          這個系統不僅僅是代碼的堆疊，更是你對理想生活的一種實踐。
-        </p>
-      </div>
-    </section>
+        <div class="mt-auto pt-6 flex justify-end">
+          <RouterLink
+            :to="item.link"
+            :class="`text-sm font-bold flex items-center gap-1 hover:underline ${item.textClass}`"
+          >
+            前往功能 <span>&rarr;</span>
+          </RouterLink>
+        </div>
+      </BaseCard>
+    </div>
   </div>
 </template>

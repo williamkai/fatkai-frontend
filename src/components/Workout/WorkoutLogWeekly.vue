@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import type { WorkoutLogItem } from '@/api/workout-log'
 import WorkoutLogCard from './WorkoutLogCard.vue'
-import { Plus } from '@element-plus/icons-vue' // 引入 Plus icon
+import { Plus } from '@element-plus/icons-vue'
+import { formatDateLocal } from '@/utils/date'
 
 const props = defineProps<{
   logs: WorkoutLogItem[]
@@ -15,112 +16,169 @@ const emit = defineEmits<{
   (e: 'quick-create', dateStr: string, title?: string): void
 }>()
 
-// ★★★ 1. 新增本地時間工具函式 (解決時區問題) ★★★
-const getLocalDateStr = (date: Date = new Date()) => {
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
-}
+// 1. 狀態管理：記錄目前選中的日期 (預設為今天)
+const selectedDateStr = ref(formatDateLocal(new Date()))
 
-// 修正 formatDateKey：改用本地時間字串
-const formatDateKey = (date: Date) => {
-  return getLocalDateStr(date)
-}
-
+// 2. 週資料計算 (週一為起始)
 const weeklyData = computed(() => {
-  // --- 日期計算邏輯 ---
   const startOfWeek = new Date(props.anchorDate)
   const day = startOfWeek.getDay()
-  const diff = startOfWeek.getDate() - day + (day === 0 ? -6 : 1) // 調整為週一開始
+  const diff = startOfWeek.getDate() - day + (day === 0 ? -6 : 1)
   startOfWeek.setDate(diff)
 
   const days = []
   for (let i = 0; i < 7; i++) {
     const current = new Date(startOfWeek)
     current.setDate(startOfWeek.getDate() + i)
-
-    const dateStr = formatDateKey(current)
-
-    // 比對紀錄 (紀錄的 start_time 前端 ISO 也是本地時間組出來的，所以可以直接比對字串前綴)
+    const dateStr = formatDateLocal(current)
     const dayLogs = props.logs.filter((log) => (log.start_time ?? '').startsWith(dateStr))
+    const isToday = dateStr === formatDateLocal(new Date())
 
-    // ★★★ 修正 isToday 判斷 ★★★
-    // 拿當前格子日期 (dateStr) 跟 真正的今天 (getLocalDateStr()) 比對
-    const isToday = dateStr === getLocalDateStr(new Date())
-    const month = current.getMonth() + 1
-    const date = current.getDate()
     days.push({
-      date: current,
       dateStr,
-      // 建議改用 '週一' 或 'Mon'，'星期一' 在手機上可能太寬
       dayName: ['週一', '週二', '週三', '週四', '週五', '週六', '週日'][i],
-      dateLabel: `${month}/${date}`,
+      dateLabel: `${current.getMonth() + 1}/${current.getDate()}`,
       logs: dayLogs,
       isToday,
     })
   }
   return days
 })
-const quickTags = ['胸 (Chest)', '背 (Back)', '腿 (Legs)', '有氧 (Cardio)']
+
+// 3. 找出選中日期的 Logs (增加回退邏輯確保 TS 不會報錯)
+const selectedDayData = computed(() => {
+  const found = weeklyData.value.find((d) => d.dateStr === selectedDateStr.value)
+  // 如果找不到，先回傳 found，若 found 也沒，回傳陣列第一個，若陣列也是空的，回傳 null
+  return found || weeklyData.value[0] || null
+})
+
+const quickTags = ['胸部訓練', '背部訓練', '腿部訓練', '肩部訓練', '手臂訓練', '核心/有氧']
+
+const handleDayClick = (dateStr: string) => {
+  selectedDateStr.value = dateStr
+}
 </script>
 
 <template>
-  <div class="grid grid-cols-1 md:grid-cols-7 gap-4">
+  <div class="space-y-6">
     <div
-      v-for="day in weeklyData"
-      :key="day.dateStr"
-      class="flex flex-col gap-2 group min-h-[150px]"
+      class="bg-white/60 dark:bg-zinc-800/60 backdrop-blur-md p-2 rounded-3xl shadow-sm border border-white/20 dark:border-zinc-700/50"
     >
-      <div
-        class="text-center p-2 rounded-xl border transition-colors cursor-pointer hover:bg-gray-50 dark:hover:bg-zinc-700/50"
-        :class="
-          day.isToday
-            ? 'bg-indigo-600 text-white border-indigo-600 shadow-md hover:!bg-indigo-700'
-            : 'bg-white dark:bg-zinc-800 border-transparent text-gray-500 dark:text-gray-400'
-        "
-        @click="emit('quick-create', day.dateStr, '日常訓練')"
-      >
-        <div class="text-xs font-bold uppercase tracking-widest opacity-80">{{ day.dayName }}</div>
-        <div class="text-lg font-black font-mono">{{ day.dateLabel }}</div>
-      </div>
+      <div class="flex md:grid md:grid-cols-7 gap-2 overflow-x-auto no-scrollbar pb-1 md:pb-0">
+        <div
+          v-for="day in weeklyData"
+          :key="day.dateStr"
+          @click="handleDayClick(day.dateStr)"
+          class="flex-none w-20 md:w-auto p-3 rounded-2xl cursor-pointer transition-all duration-300 flex flex-col items-center gap-1 border-2"
+          :class="[
+            selectedDateStr === day.dateStr
+              ? 'bg-indigo-600 border-indigo-600 shadow-lg shadow-indigo-200 dark:shadow-none'
+              : 'bg-white dark:bg-zinc-900 border-transparent hover:bg-gray-50 dark:hover:bg-zinc-800',
+            day.isToday && selectedDateStr !== day.dateStr
+              ? 'ring-2 ring-indigo-100 dark:ring-indigo-900'
+              : '',
+          ]"
+        >
+          <span
+            class="text-[10px] font-bold uppercase tracking-widest"
+            :class="selectedDateStr === day.dateStr ? 'text-indigo-100' : 'text-gray-400'"
+          >
+            {{ day.dayName }}
+          </span>
+          <span
+            class="text-lg font-black font-mono"
+            :class="
+              selectedDateStr === day.dateStr ? 'text-white' : 'text-gray-700 dark:text-gray-200'
+            "
+          >
+            {{ day.dateLabel }}
+          </span>
 
-      <div class="flex-1 space-y-2">
+          <div class="flex gap-0.5 mt-1 h-1">
+            <div
+              v-for="n in Math.min(day.logs.length, 3)"
+              :key="n"
+              class="w-1 h-1 rounded-full"
+              :class="selectedDateStr === day.dateStr ? 'bg-white' : 'bg-indigo-400'"
+            ></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="hidden md:grid grid-cols-7 gap-4 items-start">
+      <div v-for="day in weeklyData" :key="day.dateStr" class="flex flex-col gap-3">
+        <div class="space-y-2">
+          <WorkoutLogCard
+            v-for="log in day.logs"
+            :key="log.id"
+            :log="log"
+            @click="emit('edit', log)"
+            @delete="emit('delete', log.id)"
+          />
+
+          <button
+            @click="emit('quick-create', day.dateStr, '日常訓練')"
+            class="w-full h-24 rounded-2xl border-2 border-dashed border-gray-100 dark:border-zinc-800 hover:border-indigo-200 dark:hover:border-indigo-700 bg-gray-50/30 dark:bg-zinc-900/30 transition-all flex flex-col items-center justify-center gap-1 group"
+          >
+            <el-icon class="text-gray-300 group-hover:text-indigo-400 transition-colors"
+              ><Plus
+            /></el-icon>
+            <span class="text-[10px] font-bold text-gray-300 group-hover:text-indigo-400">ADD</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="md:hidden space-y-4">
+      <div v-if="selectedDayData?.logs && selectedDayData.logs.length > 0" class="space-y-3">
+        <div class="flex items-center justify-between px-2">
+          <h3 class="font-bold text-gray-400 text-xs uppercase tracking-widest">當日紀錄</h3>
+          <button
+            @click="emit('quick-create', selectedDateStr, '日常訓練')"
+            class="text-indigo-600 text-xs font-bold"
+          >
+            + 新增
+          </button>
+        </div>
         <WorkoutLogCard
-          v-for="log in day.logs"
+          v-for="log in selectedDayData.logs"
           :key="log.id"
           :log="log"
           @click="emit('edit', log)"
           @delete="emit('delete', log.id)"
         />
+      </div>
 
+      <div
+        v-else
+        class="py-16 text-center bg-white dark:bg-zinc-800 rounded-3xl border border-dashed border-gray-100 dark:border-zinc-700 shadow-sm relative overflow-hidden group"
+      >
         <div
-          v-if="day.logs.length === 0"
-          class="h-full min-h-[100px] rounded-2xl border-2 border-dashed border-gray-100 dark:border-zinc-800 hover:border-indigo-200 dark:hover:border-indigo-900 bg-gray-50/30 dark:bg-zinc-900/30 transition-all flex flex-col items-center justify-center gap-2 p-2 group/empty relative overflow-hidden"
-        >
+          class="absolute -right-4 -top-4 w-24 h-24 bg-indigo-50 dark:bg-indigo-900/10 rounded-full blur-2xl opacity-0 group-hover:opacity-100 transition-opacity"
+        ></div>
+
+        <div class="relative z-10">
           <div
-            class="text-gray-300 dark:text-zinc-700 text-xs font-bold select-none transition-opacity absolute hidden md:block md:group-hover/empty:opacity-0"
+            class="text-6xl mb-4 transform group-hover:scale-110 transition-transform duration-500 cursor-default select-none"
           >
-            Rest
+            ☕
           </div>
+          <h3 class="text-gray-900 dark:text-white font-black text-lg mb-1">
+            休息是為了走更長遠的路
+          </h3>
+          <p class="text-[10px] text-gray-400 uppercase tracking-[0.2em] font-bold">
+            RECHARGE & RECOVERY
+          </p>
 
-          <div
-            class="transition-all duration-300 transform flex flex-wrap justify-center gap-1.5 z-10 w-full opacity-100 translate-y-0 md:opacity-0 md:translate-y-2 md:group-hover/empty:opacity-100 md:group-hover/empty:translate-y-0"
-          >
-            <button
-              @click="emit('quick-create', day.dateStr, '日常訓練')"
-              class="w-full mb-1 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 text-xs font-bold hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-colors flex items-center justify-center gap-1"
-            >
-              <el-icon><Plus /></el-icon> 新增紀錄
-            </button>
-
+          <div class="mt-8 flex flex-wrap justify-center gap-2 px-6">
             <button
               v-for="tag in quickTags"
               :key="tag"
-              @click="emit('quick-create', day.dateStr, tag)"
-              class="px-2 py-1 rounded-md bg-white dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-[10px] text-gray-500 hover:text-indigo-500 hover:border-indigo-300 transition-colors shadow-sm"
+              @click="emit('quick-create', selectedDateStr, tag)"
+              class="px-4 py-2 rounded-xl bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 text-xs font-bold active:scale-95 transition-all border border-indigo-100 dark:border-transparent hover:bg-indigo-100"
             >
-              {{ tag }}
+              + {{ tag.split(' ')[0] }}
             </button>
           </div>
         </div>
@@ -128,3 +186,13 @@ const quickTags = ['胸 (Chest)', '背 (Back)', '腿 (Legs)', '有氧 (Cardio)']
     </div>
   </div>
 </template>
+
+<style scoped>
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+</style>

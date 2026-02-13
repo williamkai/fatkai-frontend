@@ -7,17 +7,9 @@ import type {
   UpdateWorkoutLogData,
 } from '@/api/workout-log'
 import { ElMessage, ElMessageBox } from 'element-plus'
-
+import { formatDateLocal } from '@/utils/date' // 1. 改從這裡引入
 // export ViewMode 讓外部可以使用
 export type ViewMode = 'week' | 'month' | 'custom'
-
-// 工具函式
-export const formatDateLocal = (date: Date) => {
-  const y = date.getFullYear()
-  const m = String(date.getMonth() + 1).padStart(2, '0')
-  const d = String(date.getDate()).padStart(2, '0')
-  return `${y}-${m}-${d}`
-}
 
 export function useWorkoutLog() {
   const loading = ref(false)
