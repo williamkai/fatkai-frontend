@@ -62,6 +62,11 @@ class RequestHttp {
 
     if (error.response) {
       const { code } = error.response.data || {}
+      const status = error.response.status
+      const message = error.response.data.message
+
+      // 💡 打印 1：確認收到的錯誤資訊
+      console.log(`[Axios Error Interceptor] Status: ${status}, Code: ${code}, Msg: ${message}`)
 
       // ★★★ 處理 Token 過期 ★★★
       if (code === 'AUTH_TOKEN_EXPIRED' && !config._retry) {
@@ -118,7 +123,7 @@ class RequestHttp {
   private getBaseURL(): string {
     const url = import.meta.env.VITE_API_BASE_URL
     if (import.meta.env.DEV) {
-      return `http://${window.location.hostname}:7700`
+      return `http://${window.location.hostname}:8000`
     }
     return url || 'http://localhost:8000'
   }

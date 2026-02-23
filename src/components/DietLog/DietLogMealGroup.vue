@@ -50,7 +50,7 @@ const confirmEdit = () => {
       <div class="flex items-center gap-3">
         <div v-if="items.length > 0" class="text-xs font-bold text-gray-400 hidden sm:block">
           共
-          {{ Math.round(items.reduce((sum, i) => sum + i.record_info.nutrients.calories, 0)) }} kcal
+          {{ Math.round(items.reduce((sum, i) => sum + i.logged_calories, 0)) }} kcal
         </div>
 
         <button
@@ -78,7 +78,7 @@ const confirmEdit = () => {
 
         <div class="flex-1 min-w-0 pr-2">
           <p class="font-bold text-gray-800 dark:text-gray-100 text-base truncate">
-            {{ item.record_info.food_name }}
+            {{ item.snapshot_food_name }}
           </p>
 
           <div v-if="editingId === item.id" class="flex items-center gap-2 mt-1" @click.stop>
@@ -106,7 +106,7 @@ const confirmEdit = () => {
             <span
               class="bg-gray-100 dark:bg-zinc-700 px-1.5 py-0.5 rounded text-[10px] tracking-wide uppercase"
             >
-              {{ item.record_info.brand || 'GENERIC' }}
+              {{ item.snapshot_brand || 'GENERIC' }}
             </span>
             <span>× {{ item.serving_count }}</span>
           </div>
@@ -116,7 +116,7 @@ const confirmEdit = () => {
           <div class="flex items-center gap-4">
             <div class="text-right">
               <span class="block font-black text-gray-700 dark:text-gray-200 text-lg leading-none">
-                {{ Math.round(item.record_info.nutrients.calories) }}
+                {{ Math.round(item.logged_calories) }}
               </span>
               <span class="text-[10px] text-gray-400 uppercase font-bold tracking-wider">kcal</span>
             </div>

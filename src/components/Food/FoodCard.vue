@@ -54,13 +54,13 @@ const gradientClass = computed(() => {
           {{ food.name }}
         </h3>
         <p class="text-xs text-gray-400 font-medium mt-1 truncate">
-          一份：{{ food.serving.amount }}{{ food.serving.unit }}
+          一份：{{ food.serving_amount }}{{ food.serving_unit }}
         </p>
       </div>
 
       <div class="flex items-end gap-1 mb-4">
         <span class="text-3xl font-black text-gray-800 dark:text-white">
-          {{ food.nutrition.calories }}
+          {{ food.calories }}
         </span>
         <span class="text-xs text-gray-400 font-bold mb-1.5">kcal</span>
         <div class="flex-1 h-px bg-gray-100 dark:bg-zinc-700 mb-2 ml-2"></div>
@@ -70,9 +70,7 @@ const gradientClass = computed(() => {
         <div>
           <div class="flex justify-between text-[10px] text-gray-500 mb-0.5">
             <span class="font-bold">Protein</span>
-            <span class="font-bold text-gray-700 dark:text-gray-300"
-              >{{ food.nutrition.protein }}g</span
-            >
+            <span class="font-bold text-gray-700 dark:text-gray-300">{{ food.protein }}g</span>
           </div>
           <div class="h-1.5 w-full bg-gray-100 dark:bg-zinc-700 rounded-full overflow-hidden">
             <div class="h-full bg-red-400 rounded-full w-3/4"></div>
@@ -84,7 +82,7 @@ const gradientClass = computed(() => {
             <div class="flex justify-between text-[10px] text-gray-500 mb-0.5">
               <span>Carbs</span>
               <span class="font-bold text-gray-700 dark:text-gray-300"
-                >{{ food.nutrition.carb_info.total }}g</span
+                >{{ food.carbohydrates }}g</span
               >
             </div>
             <div class="h-1.5 w-full bg-gray-100 dark:bg-zinc-700 rounded-full overflow-hidden">
@@ -94,9 +92,7 @@ const gradientClass = computed(() => {
           <div>
             <div class="flex justify-between text-[10px] text-gray-500 mb-0.5">
               <span>Fat</span>
-              <span class="font-bold text-gray-700 dark:text-gray-300"
-                >{{ food.nutrition.fat_info.total }}g</span
-              >
+              <span class="font-bold text-gray-700 dark:text-gray-300">{{ food.fat }}g</span>
             </div>
             <div class="h-1.5 w-full bg-gray-100 dark:bg-zinc-700 rounded-full overflow-hidden">
               <div class="h-full bg-yellow-400 rounded-full w-1/3"></div>

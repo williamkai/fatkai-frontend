@@ -89,12 +89,13 @@ export function useWorkoutSession() {
     // 轉換 Sets 結構
     const groups = new Map<number, SessionExerciseItem>()
     log.sets.forEach((set, idx) => {
-      const exId = set.exercise_info.id
+      const exId = set.exercise_id
       if (!groups.has(exId)) {
         groups.set(exId, {
           exercise_id: exId,
-          name: set.exercise_info.name,
-          part: set.exercise_info?.part ?? '',
+          // 💡 修正 2：直接讀取第一層的 name 與 part
+          name: set.exercise_name,
+          part: set.exercise_part ?? '',
           sets: [],
         })
       }

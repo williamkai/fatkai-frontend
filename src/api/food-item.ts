@@ -12,26 +12,6 @@ export interface ServingInfo {
   total_servings: number
 }
 
-export interface FatInfo {
-  total: number
-  saturated: number | null
-  trans: number | null
-}
-
-export interface CarbInfo {
-  total: number
-  sugar: number | null
-  fiber: number | null
-}
-
-export interface NutritionInfo {
-  calories: number
-  protein: number
-  sodium: number | null
-  fat_info: FatInfo
-  carb_info: CarbInfo
-}
-
 // 對應後端 FoodItemSchema (巢狀)
 export interface FoodItem {
   id: number
@@ -40,8 +20,19 @@ export interface FoodItem {
   brand: string | null
   description: string | null
 
-  serving: ServingInfo
-  nutrition: NutritionInfo
+  serving_amount: number
+  serving_unit: string
+  total_servings: number
+
+  calories: number
+  protein: number
+  fat: number
+  carbohydrates: number
+  saturated_fat: number | null
+  trans_fat: number | null
+  sugar: number | null
+  fiber: number | null
+  sodium: number | null
 
   is_public: boolean
   created_at: string

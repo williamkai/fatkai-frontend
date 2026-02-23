@@ -189,13 +189,13 @@ const closeDrawer = () => emit('update:visible', false)
                 <span class="bg-gray-100 dark:bg-zinc-800 px-1.5 py-0.5 rounded text-[10px]">
                   {{ food.brand || 'Generic' }}
                 </span>
-                <span>{{ food.serving.amount }}{{ food.serving.unit }}</span>
+                <span>{{ food.serving_amount }}{{ food.serving_unit }}</span>
               </div>
             </div>
 
             <div class="text-right shrink-0">
               <span class="block font-black text-lg text-indigo-600 dark:text-indigo-400">
-                {{ food.nutrition.calories }}
+                {{ food.calories }}
               </span>
               <span class="text-[10px] text-gray-400 font-bold">kcal</span>
             </div>

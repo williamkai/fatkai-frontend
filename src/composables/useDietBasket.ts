@@ -18,8 +18,8 @@ export function useDietBasket() {
     basket.value.push({
       food_item_id: food.id,
       name: food.name,
-      calories: food.nutrition.calories,
-      unit: food.serving.unit,
+      calories: food.calories,
+      unit: food.serving_unit,
       serving_count: 1,
       meal_type: mealType,
       record_at: `${date}T${timeStr}:00`,

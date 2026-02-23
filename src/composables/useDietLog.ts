@@ -1,7 +1,12 @@
 // src/composables/useDietLog.ts
 import { ref, watch } from 'vue'
 import { dietLogAPI } from '@/api/diet-log'
-import type { DietLogItem, DailySummary, DietLogQueryParams, UpdateDietLogData } from '@/api/diet-log'
+import type {
+  DietLogItem,
+  DailySummary,
+  DietLogQueryParams,
+  UpdateDietLogData,
+} from '@/api/diet-log'
 import { formatDateLocal } from '@/utils/date' // 引入工具
 
 export function useDietLog() {
@@ -28,14 +33,13 @@ export function useDietLog() {
       // ★★★ 修正重點：加上 .data ★★★
       // logRes 是 ApiResponse<DietLogItem[]>
       if (logRes.result) {
-        logs.value = logRes.data
+        logs.value = logRes.data.items
       }
 
       // summaryRes 是 ApiResponse<DailySummary>
       if (summaryRes.result) {
         summary.value = summaryRes.data
       }
-
     } catch (error) {
       console.error('Fetch diet data failed:', error)
       logs.value = []

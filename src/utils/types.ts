@@ -12,7 +12,7 @@ export interface ApiResponse<T = unknown> {
   result: boolean // 業務邏輯是否成功
   code?: string // 錯誤代碼 (如: AUTH_TOKEN_EXPIRED)
   message?: string // 給使用者看的訊息
-  detail?: string // 給工程師看的除錯訊息
+  //detail?: string // 給工程師看的除錯訊息
   data: T // 真正的資料 payload
   status_code?: number // HTTP 狀態碼備份
 }
@@ -33,7 +33,10 @@ export interface PaginationMeta {
 // 對應後端回傳的: { items: [...], pagination: { ... } }
 export interface PaginatedData<T> {
   items: T[]
-  pagination: PaginationMeta
+  total: number // 總筆數
+  page: number // 當前頁碼
+  size: number // 每頁筆數 (後端 Schema 叫 size)
+  pages: number // 總頁數 (後端 Schema 叫 pages)
 }
 
 export interface MenuItem {

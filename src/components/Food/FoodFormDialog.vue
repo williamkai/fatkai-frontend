@@ -78,20 +78,20 @@ watch(
       formData.name = newVal.name
       formData.brand = newVal.brand || ''
       formData.description = newVal.description || ''
-      formData.serving_amount = newVal.serving.amount
-      formData.serving_unit = newVal.serving.unit
-      formData.total_servings = newVal.serving.total_servings
-      formData.calories = newVal.nutrition.calories
-      formData.protein = newVal.nutrition.protein
-      formData.sodium = newVal.nutrition.sodium || 0
+      formData.serving_amount = newVal.serving_amount
+      formData.serving_unit = newVal.serving_unit
+      formData.total_servings = newVal.total_servings
+      formData.calories = newVal.calories
+      formData.protein = newVal.protein
+      formData.sodium = newVal.sodium || 0
 
-      formData.fat = newVal.nutrition.fat_info.total
-      formData.saturated_fat = newVal.nutrition.fat_info.saturated || 0
-      formData.trans_fat = newVal.nutrition.fat_info.trans || 0
+      formData.fat = newVal.fat
+      formData.saturated_fat = newVal.saturated_fat || 0
+      formData.trans_fat = newVal.trans_fat || 0
 
-      formData.carbohydrates = newVal.nutrition.carb_info.total
-      formData.sugar = newVal.nutrition.carb_info.sugar || 0
-      formData.fiber = newVal.nutrition.carb_info.fiber || 0
+      formData.carbohydrates = newVal.carbohydrates
+      formData.sugar = newVal.sugar || 0
+      formData.fiber = newVal.fiber || 0
 
       // 如果有進階數據，自動展開方便查看
       if (formData.sodium || formData.sugar || formData.fiber || formData.saturated_fat) {

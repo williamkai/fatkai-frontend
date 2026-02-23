@@ -44,20 +44,20 @@ const caloriesColor = (cal: number) => {
           </span>
         </div>
         <p class="text-xs text-gray-400 mt-0.5">
-          {{ food.serving.amount }}{{ food.serving.unit }} / 份
+          {{ food.serving_amount }}{{ food.serving_unit }} / 份
         </p>
       </div>
 
       <div class="col-span-6 sm:col-span-3">
-        <span class="font-bold text-sm" :class="caloriesColor(food.nutrition.calories)">
-          {{ food.nutrition.calories }}
+        <span class="font-bold text-sm" :class="caloriesColor(food.calories)">
+          {{ food.calories }}
         </span>
         <span class="text-xs text-gray-400 ml-1">kcal</span>
       </div>
 
       <div class="col-span-6 sm:col-span-4 text-xs text-gray-500 dark:text-gray-400">
-        <span class="mr-2">P: {{ food.nutrition.protein }}g</span>
-        <span>F: {{ food.nutrition.fat_info.total }}g</span>
+        <span class="mr-2">P: {{ food.protein }}g</span>
+        <span>F: {{ food.fat }}g</span>
       </div>
     </div>
 

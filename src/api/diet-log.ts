@@ -1,5 +1,5 @@
 import service from '@/utils/request'
-
+import type { PaginatedData } from '@/utils/types'
 // ==========================================
 //  1. Response Interfaces (對應後端巢狀結構)
 // ==========================================
@@ -22,20 +22,34 @@ export interface DietRecordInfo {
 // 對應後端 DietLogItemData
 export interface DietLogItem {
   id: number
+  food_item_id: number
   record_at: string
   meal_type: number
   meal_type_name: string
   serving_count: number
-  record_info: DietRecordInfo // 這裡對應後端的封裝資訊
+  // 快照資訊：直接從後端第一層讀取
+  snapshot_food_name: string
+  snapshot_brand: string | null
+  snapshot_unit: string | null
+  // 紀錄當下的營養素 (已計算完畢)
+  logged_calories: number
+  logged_protein: number
+  logged_fat: number
+  logged_carbs: number
+  logged_sodium: number
+  display_title: string
 }
 
 // 對應後端 DailySummaryData
 export interface DailySummary {
-  calories: number
-  protein: number
-  fat: number
-  carbohydrates: number
-  sodium: number
+  start_date: string
+  end_date: string
+  total_calories: number
+  total_protein: number
+  total_fat: number
+  total_carbohydrates: number
+  total_sodium: number
+  record_count: number
 }
 
 // 暫存籃中單項紀錄的介面 (包含顯示用的欄位)
@@ -73,6 +87,8 @@ export interface UpdateDietLogData {
 export interface DietLogQueryParams {
   start_date: string // YYYY-MM-DD
   end_date: string // YYYY-MM-DD
+  page?: number // 預設 1
+  size?: number // 預設 20
 }
 
 // ==========================================
@@ -98,7 +114,7 @@ export const dietLogAPI = {
    * 查詢區間飲食紀錄
    */
   list: (params: DietLogQueryParams) => {
-    return service.get<DietLogItem[]>('/v1/diet-logs/', { params })
+    return service.get<PaginatedData<DietLogItem>>('/v1/diet-logs/', { params })
   },
 
   /**
