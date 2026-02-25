@@ -16,11 +16,11 @@ export const useAuthStore = defineStore(
 
     // Getters
     const isLoggedIn = computed(() => !!token.value)
-    const isAdmin = computed(() => user.value?.role === UserRole.ADMIN)
+    const isAdmin = computed(() => user.value?.role_id === UserRole.ADMIN)
 
     const roleName = computed(() => {
-      if (!user.value || user.value.role === undefined) return '遊客'
-      const role = user.value.role as UserRole
+      if (!user.value || user.value.role_id === undefined) return '遊客'
+      const role = user.value.role_id as UserRole
       return ROLE_NAME_MAP[role] ?? '未知身份'
     })
 

@@ -98,7 +98,7 @@ const router = createRouter({
 router.beforeEach((to, from, next) => {
   const authStore = useAuthStore()
   const isLoggedIn = !!authStore.token
-  const userRole = authStore.user?.role ?? -1
+  const userRole = authStore.user?.role_id ?? -1
 
   if (to.meta.requiresAuth && !isLoggedIn) {
     ElMessage.warning('請先登入')

@@ -10,7 +10,6 @@ import type { MenuItem } from '@/utils/types'
 
 // 引入剛剛定義的型別 (或者直接在這裡定義也可以)
 
-
 defineProps<{
   links: MenuItem[]
 }>()
@@ -18,17 +17,28 @@ defineProps<{
 const authStore = useAuthStore()
 const router = useRouter()
 
-const handleLogout = async () => {
-  // ... (保持原本的登出邏輯) ...
-  try {
-    await authAPI.logout()
-    ElMessage.success('已安全登出')
-  } catch (error) {
-    console.error('後端登出異常', error)
-  } finally {
-    authStore.logout()
-    router.replace('/login')
-  }
+// const handleLogout = async () => {
+//   // ... (保持原本的登出邏輯) ...
+//   try {
+//     await authAPI.logout()
+//     ElMessage.success('已安全登出')
+//   } catch (error) {
+//     console.error('後端登出異常', error)
+//   } finally {
+//     authStore.logout()
+//     router.replace('/login')
+//   }
+// }
+const handleLogout = () => {
+  // 1. 既然後端沒有登出接口，我們不需要 await authAPI.logout()
+  // 直接執行前端登出邏輯即可
+
+  // 2. 清除 Pinia 狀態 (因為有持久化，這也會同步清除 localStorage)
+  authStore.logout()
+
+  // 3. 提示並跳轉
+  ElMessage.success('已安全登出')
+  router.replace('/login')
 }
 
 const dropdownTrigger = computed(() => {

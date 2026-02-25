@@ -21,17 +21,20 @@ export interface WorkoutSetItem {
   rpe: number | null
   rest_seconds: number | null
   volume: number
-  exercise_info: WorkoutExerciseInfo // 這裡巢狀包了一層動作資訊
+  exercise_id: number
+  exercise_name: string
+  exercise_part: string
 }
 
 // [Main] 健身訓練紀錄 (對應 WorkoutLogData)
 export interface WorkoutLogItem {
   id: number
+  user_id: number
   title: string
   note: string | null
   start_time: string
   end_time: string | null
-  summary: Record<string, number | string | null>
+  summary?: Record<string, number | string | null>
   sets: WorkoutSetItem[] // 訓練組列表
 }
 

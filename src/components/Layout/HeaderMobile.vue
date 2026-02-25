@@ -5,7 +5,6 @@ import { authAPI } from '@/api/auth'
 import { ElMessage } from 'element-plus'
 import type { MenuItem } from '@/utils/types'
 
-
 defineProps<{
   isOpen: boolean
   links: MenuItem[]
@@ -19,18 +18,28 @@ const emit = defineEmits<{
 const authStore = useAuthStore()
 const router = useRouter()
 
-const handleLogout = async () => {
+const handleLogout = () => {
+  // 關閉手機版選單
   emit('close')
-  try {
-    await authAPI.logout()
-    ElMessage.success('已安全登出')
-  } catch (error) {
-    console.error('後端登出異常', error)
-  } finally {
-    authStore.logout()
-    router.replace('/login')
-  }
+
+  // 直接清除前端狀態
+  authStore.logout()
+
+  ElMessage.success('已安全登出')
+  router.replace('/login')
 }
+// const handleLogout = async () => {
+//   emit('close')
+//   try {
+//     await authAPI.logout()
+//     ElMessage.success('已安全登出')
+//   } catch (error) {
+//     console.error('後端登出異常', error)
+//   } finally {
+//     authStore.logout()
+//     router.replace('/login')
+//   }
+// }
 
 const mobileLinkClass =
   'block text-base font-bold p-3 rounded-xl hover:bg-blue-500/10 transition-all text-gray-700 dark:text-gray-200 ml-2'

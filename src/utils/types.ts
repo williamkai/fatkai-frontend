@@ -56,7 +56,7 @@ export type ExerciseScope = 'all' | 'mine' | 'smart'
  * 使用者角色
  */
 export enum UserRole {
-  APPLICANT = 0, // 申請中
-  USER = 1, // 正式會員
-  ADMIN = 9, // 管理員
+  APPLICANT = 3, // 申請中
+  USER = 2, // 正式會員
+  ADMIN = 1, // 管理員
 }

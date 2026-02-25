@@ -9,7 +9,7 @@ export interface UserInfo {
   user_uuid: string
   username: string
   nickname: string
-  role: number
+  role_id: number
 }
 
 export interface LoginPayload {
