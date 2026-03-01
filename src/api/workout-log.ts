@@ -1,41 +1,35 @@
 // src/api/workout-log.ts
 import service from '@/utils/request'
+import type { PaginatedData } from '@/utils/types'
 
 // ==========================================
-//  1. Response Interfaces (對應後端輸出結構)
+//  1. Response Interfaces
 // ==========================================
 
-// [Inner] 動作快照資訊 (對應 WorkoutExerciseInfoSchema)
-export interface WorkoutExerciseInfo {
-  id: number
-  name: string
-  part: string
-}
-
-// [Inner] 單一訓練組 (對應 WorkoutSetData)
 export interface WorkoutSetItem {
   id: number
-  set_order: number
+  session_id: number
+  exercise_id: number
+  set_order: number | null
   weight: number
   reps: number
   rpe: number | null
   rest_seconds: number | null
-  volume: number
-  exercise_id: number
-  exercise_name: string
-  exercise_part: string
+  // volume: number            // ★ 後端 Schema 未定義單組 volume，若為前端自行計算可保留，否則建議移除
+  exercise_name: string | null
+  exercise_part: string | null
 }
 
-// [Main] 健身訓練紀錄 (對應 WorkoutLogData)
 export interface WorkoutLogItem {
   id: number
   user_id: number
-  title: string
+  title: string | null
   note: string | null
   start_time: string
   end_time: string | null
-  summary?: Record<string, number | string | null>
-  sets: WorkoutSetItem[] // 訓練組列表
+  total_volume: number | null
+  duration_minutes: number | null
+  sets: WorkoutSetItem[]
 }
 
 // 分頁資訊 (通用結構)
@@ -53,46 +47,42 @@ export interface WorkoutLogListPayload {
 }
 
 // ==========================================
-//  2. Input Interfaces (對應後端輸入結構)
+//  2. Input Interfaces
 // ==========================================
 
-// [Inner Input] 建立單一訓練組 (對應 WorkoutSetInput)
+// 對應後端 WorkoutSetCreate
 export interface CreateWorkoutSetData {
   exercise_id: number
-  weight?: number // 預設 0
-  reps?: number // 預設 0
-  rpe?: number | null // 0-10
+  set_order?: number | null    // ★ 補上基礎欄位
+  weight?: number              // 預設 0.0
+  reps: number                 // ★ 對齊後端: 必填
+  rpe?: number | null
   rest_seconds?: number | null
 }
 
-// [Main Input] 建立紀錄 (對應 WorkoutLogCreateInput)
+// 對應後端 WorkoutSessionCreate
 export interface CreateWorkoutLogData {
-  title?: string // 預設 'Workout'
-  note?: string
-  start_time?: string // ISO String
-  end_time?: string // ISO String
-  sets: CreateWorkoutSetData[] // 必填，且至少一筆
+  title?: string | null
+  note?: string | null
+  start_time: string           // ★ 對齊後端: 必填
+  end_time?: string | null
+  sets?: CreateWorkoutSetData[]// ★ 對齊後端預設為空陣列
 }
 
-// [Update Input] 更新紀錄 (對應 WorkoutLogUpdateInput)
+// 對應後端 WorkoutSessionUpdate
 export interface UpdateWorkoutLogData {
-  title?: string
-  note?: string
-  start_time?: string
-  end_time?: string
-  // 若傳入 sets，代表要「整批替換」該次訓練的所有組數
-  sets?: CreateWorkoutSetData[]
+  title?: string | null
+  note?: string | null
+  start_time?: string | null
+  end_time?: string | null
+  sets?: CreateWorkoutSetData[] | null
 }
 
-// 搜尋參數 (對應 WorkoutLogSearchQuery)
+// 對應後端 WorkoutSearchParams
 export interface WorkoutLogQueryParams {
-  // 1. 改成選填 (因為搜尋模式下可能不傳日期)
-  start_date?: string // YYYY-MM-DD
-  end_date?: string // YYYY-MM-DD
-
-  // 2. 新增關鍵字 (對應後端 keyword)
-  keyword?: string
-
+  keyword?: string | null
+  start_date?: string | null
+  end_date?: string | null
   page?: number
   per_page?: number
 }
@@ -102,37 +92,21 @@ export interface WorkoutLogQueryParams {
 // ==========================================
 
 export const workoutLogAPI = {
-  /**
-   * 建立健身紀錄
-   * POST /v1/workout-logs/
-   */
   create: (data: CreateWorkoutLogData) => {
     return service.post<WorkoutLogItem>('/v1/workout-logs/', data)
   },
 
-  /**
-   * 查詢區間健身紀錄
-   * GET /v1/workout-logs/
-   */
   list: (params: WorkoutLogQueryParams) => {
-    return service.get<WorkoutLogListPayload>('/v1/workout-logs/', {
+    return service.get<PaginatedData<WorkoutLogItem>>('/v1/workout-logs/', {
       params,
     })
   },
 
-  /**
-   * 更新健身紀錄 (包含修改標題或重設組數)
-   * PATCH /v1/workout-logs/:id
-   */
   update: (id: number, data: UpdateWorkoutLogData) => {
     return service.patch<WorkoutLogItem>(`/v1/workout-logs/${id}`, data)
   },
 
-  /**
-   * 刪除健身紀錄
-   * DELETE /v1/workout-logs/:id
-   */
   delete: (id: number) => {
-    return service.delete<WorkoutLogItem>(`/v1/workout-logs/${id}`)
+    return service.delete<boolean>(`/v1/workout-logs/${id}`)
   },
 }

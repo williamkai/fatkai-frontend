@@ -3,16 +3,9 @@ import request from '@/utils/request' // 建議統一命名為 request
 import type { PaginatedData, FoodScope } from '@/utils/types' // ★ 引入全域型別
 
 // ==========================================
-//  1. Response Interfaces (對應後端巢狀結構)
+//  1. Response Interfaces
 // ==========================================
 
-export interface ServingInfo {
-  amount: number
-  unit: string
-  total_servings: number
-}
-
-// 對應後端 FoodItemSchema (巢狀)
 export interface FoodItem {
   id: number
   display_title: string
@@ -35,18 +28,18 @@ export interface FoodItem {
   sodium: number | null
 
   is_public: boolean
+  creator_id: number | null // ★ 對齊後端新增
+  parent_id: number | null  // ★ 對齊後端新增
+
   created_at: string
   updated_at: string
 }
 
-// ★★★ 移除本地的 PaginationMeta 和 FoodListPayload ★★★
-// 我們改用全域的 PaginatedData<FoodItem>
 
 // ==========================================
-//  2. Input Interfaces (對應後端扁平結構)
+//  2. Input Interfaces
 // ==========================================
 
-// 建立食物 (FoodCreateInput) - 扁平
 export interface CreateFoodData {
   name: string
   brand?: string
@@ -57,9 +50,9 @@ export interface CreateFoodData {
   total_servings?: number
 
   calories: number
-  protein?: number
-  fat?: number
-  carbohydrates?: number
+  protein: number
+  fat: number
+  carbohydrates: number
 
   saturated_fat?: number
   trans_fat?: number
@@ -68,7 +61,6 @@ export interface CreateFoodData {
   sodium?: number
 }
 
-// 更新食物
 export interface UpdateFoodData {
   name?: string
   brand?: string
@@ -90,12 +82,11 @@ export interface UpdateFoodData {
   sodium?: number
 }
 
-// 搜尋參數
 export interface FoodQueryParams {
   keyword?: string
   page?: number
   per_page?: number
-  scope?: FoodScope // 這裡加個 ? 比較保險，或是確保呼叫時一定有傳
+  scope?: FoodScope
   sort_by?: 'updated_at' | 'created_at' | 'calories' | 'protein' | 'fat' | 'carbohydrates'
   order?: 'asc' | 'desc'
 }
@@ -105,41 +96,24 @@ export interface FoodQueryParams {
 // ==========================================
 
 export const foodItemAPI = {
-  /**
-   * 建立新食物
-   */
   create: (data: CreateFoodData) => {
     return request.post<FoodItem>('/v1/food-items/', data)
   },
 
-  /**
-   * 搜尋食物列表
-   * ★★★ 關鍵修正：回傳型別改為 PaginatedData<FoodItem> ★★★
-   * 這樣才能被 useBaseList 正確識別
-   */
   list: (params?: FoodQueryParams) => {
     return request.get<PaginatedData<FoodItem>>('/v1/food-items/', {
       params,
     })
   },
 
-  /**
-   * 獲取單一食物詳情
-   */
   getById: (id: number) => {
     return request.get<FoodItem>(`/v1/food-items/${id}`)
   },
 
-  /**
-   * 更新食物
-   */
   update: (id: number, data: UpdateFoodData) => {
     return request.patch<FoodItem>(`/v1/food-items/${id}`, data)
   },
 
-  /**
-   * 刪除食物
-   */
   delete: (id: number) => {
     return request.delete<void>(`/v1/food-items/${id}`)
   },
