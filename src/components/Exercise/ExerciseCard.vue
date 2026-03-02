@@ -64,7 +64,7 @@ const isPrivate = computed(() => !props.exercise.is_public)
           {{ exercise.name }}
         </h3>
         <p class="text-xs text-gray-400 font-medium mt-1">
-          {{ exercise.type || '自由重量' }}
+          {{ exercise.exercise_type || '自由重量' }}
         </p>
       </div>
 

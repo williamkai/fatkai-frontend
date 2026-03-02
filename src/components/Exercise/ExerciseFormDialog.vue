@@ -25,7 +25,7 @@ const isEditMode = computed(() => !!props.editData)
 const formData = reactive<CreateExerciseData>({
   name: '',
   part: '',
-  type: '',
+  exercise_type: '',
   description: '',
 })
 
@@ -43,7 +43,7 @@ const rules = reactive<FormRules>({
 const resetForm = () => {
   formData.name = ''
   formData.part = ''
-  formData.type = ''
+  formData.exercise_type = ''
   formData.description = ''
 }
 
@@ -54,7 +54,7 @@ watch(
     if (newVal) {
       formData.name = newVal.name
       formData.part = newVal.part || ''
-      formData.type = newVal.type || ''
+      formData.exercise_type = newVal.exercise_type || ''
       formData.description = newVal.description || ''
     } else {
       resetForm()
@@ -119,7 +119,7 @@ const handleDialogClose = () => {
 
         <el-form-item label="器材類型" prop="type">
           <el-select
-            v-model="formData.type"
+            v-model="formData.exercise_type"
             placeholder="選填"
             class="!w-full"
             allow-create

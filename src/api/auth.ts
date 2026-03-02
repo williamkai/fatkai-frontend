@@ -8,7 +8,8 @@ export interface UserInfo {
   user_uuid: string
   username: string
   nickname?: string | null
-  role_id: number
+  role_name: string
+  active_modules: string[]
 }
 
 export interface TokenPayload {
@@ -43,5 +44,4 @@ export const authAPI = {
   refreshToken: (data: RefreshData) => {
     return service.post<TokenPayload>('/v1/auth/refresh', data)
   },
-
 }

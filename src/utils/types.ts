@@ -23,9 +23,9 @@ export interface ApiResponse<T = unknown> {
  */
 export interface PaginatedData<T> {
   items: T[]
-  total: number       // 總筆數
-  page: number        // 當前頁碼
-  per_page: number    // 每頁顯示筆數 (對齊後端 per_page)
+  total: number // 總筆數
+  page: number // 當前頁碼
+  per_page: number // 每頁顯示筆數 (對齊後端 per_page)
   total_pages: number // 總頁數 (對齊後端 total_pages)
 }
 
@@ -46,7 +46,27 @@ export type ExerciseScope = 'all' | 'mine' | 'smart'
  * 使用者角色
  */
 export enum UserRole {
-  APPLICANT = 3, // 申請中
-  USER = 2, // 正式會員
-  ADMIN = 1, // 管理員
+  USER = 'user',
+  ADMIN = 'admin',
+}
+
+/**
+ * 系統模組代碼 (對應後端資料庫的 module code)
+ */
+export enum SystemModuleCode {
+  DIET_LOG = 'diet', // 飲食紀錄
+  FOOD_LIB = 'FOOD_LIB', // 食物資料庫
+  WORKOUT_LOG = 'WORKOUT_LOG', // 健身紀錄
+  EXERCISE_LIB = 'EXERCISE_LIB', // 動作資料庫
+}
+
+// ==========================================
+//  3. UI 介面相關 (UI Interfaces)
+// ==========================================
+
+export interface MenuItem {
+  name: string
+  path?: string
+  children?: MenuItem[]
+  requiredModule?: SystemModuleCode // 👈 新增：控制該選單需要什麼模組權限
 }

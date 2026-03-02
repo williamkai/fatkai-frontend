@@ -21,7 +21,6 @@ export interface ExerciseItem {
   updated_at: string
 }
 
-
 // ==========================================
 //  2. Input Interfaces
 // ==========================================
@@ -36,7 +35,7 @@ export interface CreateExerciseData {
 export interface UpdateExerciseData {
   name?: string
   part?: string
-  type?: string
+  exercise_type?: string
   description?: string
 }
 

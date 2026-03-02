@@ -3,35 +3,60 @@ import { ref, computed } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import ThemeToggle from '@/components/ThemeToggle/ThemeToggle.vue'
 import AppLogo from '@/components/Base/AppLogo.vue'
-import type { MenuItem } from '@/utils/types'
+import { SystemModuleCode, type MenuItem } from '@/utils/types'
+// import type { MenuItem } from '@/utils/types'
 import HeaderDesktop from './HeaderDesktop.vue'
 import HeaderMobile from './HeaderMobile.vue'
-
-
 
 const authStore = useAuthStore()
 const isMenuOpen = ref(false)
 
 const links = computed<MenuItem[]>(() => {
-  if (!authStore.user) {
-    return [
-      { name: '首頁', path: '/' },
-      { name: '關於我', path: '/about' },
-    ]
-  }
-
-  return [
+  // 1. 任何狀態都顯示的基礎選單
+  const baseLinks: MenuItem[] = [
     { name: '首頁', path: '/' },
     { name: '關於我', path: '/about' },
-    { name: '我的紀錄',
-          children: [
-            { name: '飲食紀錄', path: '/diet-logs' },
-            { name: '健身紀錄', path: '/workout-logs' },],},
-    { name: '資料庫',
-          children: [
-            { name: '食物資料庫', path: '/food-items' },
-            { name: '動作資料庫', path: '/exercises' },],},
   ]
+
+  if (!authStore.isLoggedIn) {
+    return baseLinks
+  }
+
+  // 2. 登入後才顯示的進階選單 (標註所需模組)
+  const authMenuGroups: MenuItem[] = [
+    {
+      name: '我的紀錄',
+      children: [
+        { name: '飲食紀錄', path: '/diet-logs', requiredModule: SystemModuleCode.DIET_LOG },
+        { name: '健身紀錄', path: '/workout-logs', requiredModule: SystemModuleCode.WORKOUT_LOG },
+      ],
+    },
+    {
+      name: '資料庫',
+      children: [
+        { name: '食物資料庫', path: '/food-items', requiredModule: SystemModuleCode.FOOD_LIB },
+        { name: '動作資料庫', path: '/exercises', requiredModule: SystemModuleCode.EXERCISE_LIB },
+      ],
+    },
+  ]
+
+  // 3. 過濾無權限的模組
+  const filteredAuthGroups = authMenuGroups
+    .map((group) => {
+      if (!group.children) return group
+
+      // 檢查子項目的模組權限
+      const validChildren = group.children.filter((child) => {
+        if (!child.requiredModule) return true // 若沒設定 requiredModule，預設放行
+        return authStore.hasModule(child.requiredModule)
+      })
+
+      return { ...group, children: validChildren }
+    })
+    // 4. 剔除底下已經沒有子項目的空分類 (例如完全沒有健身與飲食權限，就不顯示「我的紀錄」)
+    .filter((group) => group.children && group.children.length > 0)
+
+  return [...baseLinks, ...filteredAuthGroups]
 })
 
 const headerClass =

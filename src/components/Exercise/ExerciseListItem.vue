@@ -44,7 +44,7 @@ const partColorClass = computed(() => {
             <Lock />
           </el-icon>
         </div>
-        <p class="text-xs text-gray-400">{{ exercise.type || '未分類器材' }}</p>
+        <p class="text-xs text-gray-400">{{ exercise.exercise_type || '未分類器材' }}</p>
       </div>
 
       <div class="col-span-6 sm:col-span-3">
