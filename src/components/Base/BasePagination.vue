@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
+type ThemeColor = 'indigo' | 'orange' | 'blue' | 'green'
+
 const props = withDefaults(
   defineProps<{
     total: number
     pageSize: number
     currentPage: number
-    theme?: 'indigo' | 'orange' // 支援換色
+    theme?: ThemeColor
   }>(),
   {
     theme: 'indigo',
@@ -28,7 +30,13 @@ const handleCurrentChange = (val: number) => {
 
 // 根據主題色決定 class
 const activeColorClass = computed(() => {
-  return props.theme === 'orange' ? 'pagination-orange' : 'pagination-indigo'
+  const map: Record<ThemeColor, string> = {
+    indigo: 'pagination-indigo',
+    orange: 'pagination-orange',
+    blue: 'pagination-blue',
+    green: 'pagination-green',
+  }
+  return map[props.theme] || map['indigo']
 })
 </script>
 
@@ -48,19 +56,21 @@ const activeColorClass = computed(() => {
 </template>
 
 <style scoped>
-/* 這裡我們利用 CSS 變數或特定的 Class 來控制顏色
-  因為 Element Plus 的 active color 是寫死的，我們還是得用 deep
-  但至少是寫在 Base 元件裡，外面不用管
-*/
-
-/* Indigo 主題 (預設) */
+/* 各種主題的 Active 顏色 */
 :deep(.pagination-indigo.el-pagination.is-background .el-pager li.is-active) {
   background-color: #4f46e5 !important; /* indigo-600 */
 }
 
-/* Orange 主題 */
 :deep(.pagination-orange.el-pagination.is-background .el-pager li.is-active) {
   background-color: #ea580c !important; /* orange-600 */
+}
+
+:deep(.pagination-blue.el-pagination.is-background .el-pager li.is-active) {
+  background-color: #2563eb !important; /* blue-600 */
+}
+
+:deep(.pagination-green.el-pagination.is-background .el-pager li.is-active) {
+  background-color: #16a34a !important; /* green-600 */
 }
 
 /* 共用優化：讓分頁在暗黑模式下好看一點 */

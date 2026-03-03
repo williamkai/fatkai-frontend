@@ -62,6 +62,19 @@ const router = createRouter({
           meta: { requiresAuth: true, requiredModule: SystemModuleCode.WORKOUT_LOG },
         },
         {
+          path: 'note', // 動作資料庫
+          name: 'note',
+          // 我們等一下會建立這個檔案
+          component: () => import('@/views/NoteView.vue'),
+          meta: { requiresAuth: true, requiredModule: SystemModuleCode.NOTE },
+        },
+        {
+          path: 'profile',
+          name: 'user-profile',
+          component: () => import('@/views/UserProfileView.vue'),
+          meta: { requiresAuth: true }, // 僅需登入即可訪問
+        },
+        {
           path: 'dashboard',
           name: 'dashboard',
           redirect: '/admin',
@@ -74,11 +87,27 @@ const router = createRouter({
     {
       path: '/admin',
       component: AdminLayout,
+      redirect: '/admin/users',
       meta: {
         requiresAuth: true,
         allowedRoles: [UserRole.ADMIN],
       },
       children: [
+        {
+          path: 'users',
+          name: 'admin-users',
+          component: () => import('@/views/AdminUserView.vue'),
+        },
+        {
+          path: 'modules',
+          name: 'admin-modules',
+          component: () => import('@/views/AdminModuleView.vue'),
+        },
+        {
+          path: 'roles',
+          name: 'admin-roles',
+          component: () => import('@/views/AdminRoleView.vue'),
+        },
         // 未來如果有後台首頁，也可以用 lazy loading
         // { path: '', component: () => import('@/views/AdminDashboard.vue') }
       ],

@@ -13,10 +13,11 @@
     "format": "prettier --write --experimental-cli src/"
   },
   "dependencies": {
-    "axios": "^1.13.4",
+    "axios": "^1.13.6",
     "element-plus": "^2.13.1",
     "pinia": "^3.0.4",
     "pinia-plugin-persistedstate": "^4.7.1",
+    "vditor": "^3.11.2",
     "vue": "^3.5.26",
     "vue-router": "^4.6.4"
   },

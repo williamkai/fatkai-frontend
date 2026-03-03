@@ -54,10 +54,12 @@ export enum UserRole {
  * 系統模組代碼 (對應後端資料庫的 module code)
  */
 export enum SystemModuleCode {
-  DIET_LOG = 'diet', // 飲食紀錄
+  DIET_LOG = 'DIET_LOG', // 飲食紀錄
   FOOD_LIB = 'FOOD_LIB', // 食物資料庫
   WORKOUT_LOG = 'WORKOUT_LOG', // 健身紀錄
   EXERCISE_LIB = 'EXERCISE_LIB', // 動作資料庫
+  NOTE = 'NOTE',
+  FILE = 'FILE',
 }
 
 // ==========================================

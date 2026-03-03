@@ -27,10 +27,10 @@ const techStack = [
     category: 'Backend 後端',
     items: [
       { name: 'Python', color: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300' },
-      { name: 'APIFlask', color: 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300' },
+      { name: 'Fastapi', color: 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300' },
       { name: 'SQLAlchemy', color: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300' },
       {
-        name: 'MariaDB',
+        name: 'PostgreSQL',
         color: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300',
       },
     ],
@@ -49,15 +49,15 @@ const roadmap = [
   {
     phase: 'Phase 2',
     title: '健身紀錄',
-    status: '規劃中',
-    color: 'text-gray-400',
+    status: '進行中',
+    color: 'text-blue-600',
     desc: '設計訓練課表與紀錄邏輯，追蹤組數與重量。',
   },
   {
     phase: 'Phase 3',
     title: '體態追蹤',
-    status: '規劃中',
-    color: 'text-gray-400',
+    status: '進行中',
+    color: 'text-blue-600',
     desc: '紀錄體重、體脂數據，並整合飲食與訓練數據。',
   },
   {

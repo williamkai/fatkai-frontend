@@ -29,12 +29,11 @@ export interface FoodItem {
 
   is_public: boolean
   creator_id: number | null // ★ 對齊後端新增
-  parent_id: number | null  // ★ 對齊後端新增
+  parent_id: number | null // ★ 對齊後端新增
 
   created_at: string
   updated_at: string
 }
-
 
 // ==========================================
 //  2. Input Interfaces

@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
+type ThemeColor = 'indigo' | 'orange' | 'blue' | 'green'
+
 const props = withDefaults(
   defineProps<{
     active: boolean // 控制顯示/隱藏
     text?: string // 載入文字
-    theme?: 'indigo' | 'orange' // 主題色
+    theme?: ThemeColor
   }>(),
   {
     text: '載入中...',
@@ -15,16 +17,27 @@ const props = withDefaults(
 
 // 計算顏色樣式
 const themeClasses = computed(() => {
-  if (props.theme === 'orange') {
-    return {
+  const map: Record<ThemeColor, { spinner: string; text: string }> = {
+    indigo: {
+      spinner: 'border-indigo-600',
+      text: 'text-indigo-600 dark:text-indigo-400',
+    },
+    orange: {
       spinner: 'border-orange-500',
       text: 'text-orange-600 dark:text-orange-400',
-    }
+    },
+    blue: {
+      spinner: 'border-blue-600',
+      text: 'text-blue-600 dark:text-blue-400',
+    },
+    green: {
+      spinner: 'border-green-600',
+      text: 'text-green-600 dark:text-green-400',
+    },
   }
-  return {
-    spinner: 'border-indigo-600',
-    text: 'text-indigo-600 dark:text-indigo-400',
-  }
+
+  // 加上防呆機制，如果傳入不認識的顏色，就給預設的 indigo
+  return map[props.theme] || map['indigo']
 })
 </script>
 

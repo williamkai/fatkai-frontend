@@ -11,6 +11,8 @@ export {}
 /* prettier-ignore */
 declare module 'vue' {
   export interface GlobalComponents {
+    AdminModuleAudit: typeof import('./components/Admin/AdminModuleAudit.vue')['default']
+    AdminModuleSetting: typeof import('./components/Admin/AdminModuleSetting.vue')['default']
     AppInput: typeof import('./components/Base/AppInput.vue')['default']
     AppLogo: typeof import('./components/Base/AppLogo.vue')['default']
     BaseCard: typeof import('./components/Base/BaseCard.vue')['default']
@@ -40,7 +42,14 @@ declare module 'vue' {
     ElInputNumber: typeof import('element-plus/es')['ElInputNumber']
     ElOption: typeof import('element-plus/es')['ElOption']
     ElPagination: typeof import('element-plus/es')['ElPagination']
+    ElRadioButton: typeof import('element-plus/es')['ElRadioButton']
+    ElRadioGroup: typeof import('element-plus/es')['ElRadioGroup']
     ElSelect: typeof import('element-plus/es')['ElSelect']
+    ElSwitch: typeof import('element-plus/es')['ElSwitch']
+    ElTable: typeof import('element-plus/es')['ElTable']
+    ElTableColumn: typeof import('element-plus/es')['ElTableColumn']
+    ElTabPane: typeof import('element-plus/es')['ElTabPane']
+    ElTabs: typeof import('element-plus/es')['ElTabs']
     ElTag: typeof import('element-plus/es')['ElTag']
     ElTooltip: typeof import('element-plus/es')['ElTooltip']
     ExerciseCard: typeof import('./components/Exercise/ExerciseCard.vue')['default']
@@ -68,6 +77,9 @@ declare module 'vue' {
     SessionHeader: typeof import('./components/Workout/Session/SessionHeader.vue')['default']
     TheHeader: typeof import('./components/Layout/TheHeader.vue')['default']
     ThemeToggle: typeof import('./components/ThemeToggle/ThemeToggle.vue')['default']
+    UserModuleSquare: typeof import('./components/User/UserModuleSquare.vue')['default']
+    UserProfileForm: typeof import('./components/User/UserProfileForm.vue')['default']
+    VditorEditor: typeof import('./components/Note/VditorEditor.vue')['default']
     WorkoutHistorySelector: typeof import('./components/Workout/WorkoutHistorySelector.vue')['default']
     WorkoutLogCard: typeof import('./components/Workout/WorkoutLogCard.vue')['default']
     WorkoutLogHeader: typeof import('./components/Workout/WorkoutLogToolbar.vue')['default']

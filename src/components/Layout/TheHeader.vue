@@ -22,6 +22,8 @@ const links = computed<MenuItem[]>(() => {
     return baseLinks
   }
 
+  const publicAuthLinks: MenuItem[] = [{ name: '帳戶設定', path: '/profile' }]
+
   // 2. 登入後才顯示的進階選單 (標註所需模組)
   const authMenuGroups: MenuItem[] = [
     {
@@ -37,6 +39,10 @@ const links = computed<MenuItem[]>(() => {
         { name: '食物資料庫', path: '/food-items', requiredModule: SystemModuleCode.FOOD_LIB },
         { name: '動作資料庫', path: '/exercises', requiredModule: SystemModuleCode.EXERCISE_LIB },
       ],
+    },
+    {
+      name: '筆記功能',
+      children: [{ name: '筆記功能', path: '/note', requiredModule: SystemModuleCode.NOTE }],
     },
   ]
 
@@ -56,7 +62,9 @@ const links = computed<MenuItem[]>(() => {
     // 4. 剔除底下已經沒有子項目的空分類 (例如完全沒有健身與飲食權限，就不顯示「我的紀錄」)
     .filter((group) => group.children && group.children.length > 0)
 
-  return [...baseLinks, ...filteredAuthGroups]
+  const finalLinks = [...baseLinks, ...publicAuthLinks, ...filteredAuthGroups]
+
+  return finalLinks
 })
 
 const headerClass =
