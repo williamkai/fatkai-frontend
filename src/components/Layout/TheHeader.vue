@@ -36,7 +36,7 @@ const links = computed<MenuItem[]>(() => {
     {
       name: '資料庫',
       children: [
-        { name: '食物資料庫', path: '/food-items', requiredModule: SystemModuleCode.FOOD_LIB },
+        { name: '食物資料庫', path: '/food-library', requiredModule: SystemModuleCode.FOOD_LIB },
         { name: '動作資料庫', path: '/exercises', requiredModule: SystemModuleCode.EXERCISE_LIB },
       ],
     },

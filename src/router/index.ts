@@ -41,9 +41,9 @@ const router = createRouter({
           meta: { requiresAuth: true, requiredModule: SystemModuleCode.DIET_LOG },
         },
         {
-          path: 'food-items',
-          name: 'food-items',
-          component: () => import('@/views/FoodItemsView.vue'), // 這裡用上了你改的新名字
+          path: 'food-library',
+          name: 'food-library',
+          component: () => import('@/features/food-library/views/FoodLibraryView.vue'), // 這裡用上了你改的新名字
           meta: { requiresAuth: true, requiredModule: SystemModuleCode.FOOD_LIB },
         },
         {
