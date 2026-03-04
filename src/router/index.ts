@@ -1,11 +1,11 @@
-import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { SystemModuleCode, UserRole } from '@/utils/types'
 import { ElMessage } from 'element-plus'
-import { UserRole, SystemModuleCode } from '@/utils/types'
+import { createRouter, createWebHistory } from 'vue-router'
 
 // Layouts (Layout 通常建議預先載入，因為它是骨架)
-import MainLayout from '@/layouts/MainLayout.vue'
 import AdminLayout from '@/layouts/AdminLayout.vue'
+import MainLayout from '@/layouts/MainLayout.vue'
 
 // ★★★ 注意：這裡把原本一大串 View 的 import 刪掉了 ★★★
 
@@ -35,23 +35,22 @@ const router = createRouter({
           meta: { requiresGuest: true },
         },
         {
-          path: 'diet-logs',
-          name: 'diet-logs',
-          component: () => import('@/views/DietLogView.vue'),
-          meta: { requiresAuth: true, requiredModule: SystemModuleCode.DIET_LOG },
-        },
-        {
           path: 'food-library',
           name: 'food-library',
-          component: () => import('@/features/food-library/views/FoodLibraryView.vue'), // 這裡用上了你改的新名字
+          component: () => import('@/features/food-library/views/FoodLibraryView.vue'),
           meta: { requiresAuth: true, requiredModule: SystemModuleCode.FOOD_LIB },
         },
         {
-          path: 'exercises', // 動作資料庫
-          name: 'exercises',
-          // 我們等一下會建立這個檔案
-          component: () => import('@/views/ExerciseLibraryView.vue'),
+          path: 'exercise-library',
+          name: 'exercise-library',
+          component: () => import('@/features/exercise-library/views/ExerciseLibraryView.vue'),
           meta: { requiresAuth: true, requiredModule: SystemModuleCode.EXERCISE_LIB },
+        },
+        {
+          path: 'diet-logs',
+          name: 'diet-logs',
+          component: () => import('@/features/diet-log/views/DietLogView.vue'),
+          meta: { requiresAuth: true, requiredModule: SystemModuleCode.DIET_LOG },
         },
         {
           path: 'workout-logs', // 健身紀錄

@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { ref, reactive, watch, computed } from 'vue'
-import { type FormInstance, type FormRules, ElMessage } from 'element-plus'
-import { foodItemAPI, type FoodItem, type CreateFoodData } from '@/api/food-item'
-import { ArrowDown } from '@element-plus/icons-vue'
 import BaseFormDialog from '@/components/Base/BaseFormDialog.vue' // 引入共用底座
+import { ArrowDown } from '@element-plus/icons-vue'
+import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
+import { computed, reactive, ref, watch } from 'vue'
+import { foodItemAPI } from '../api'
+import type { CreateFoodData, FoodItem } from '../types'
 
 // 接收父層傳來的 Props
 const props = defineProps<{

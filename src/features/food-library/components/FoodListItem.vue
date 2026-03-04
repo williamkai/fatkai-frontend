@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import type { FoodItem } from '@/api/food-item'
 import BaseListItem from '@/components/Base/BaseListItem.vue'
 import ListActions from '@/components/Base/ListActions.vue'
+import type { FoodItem } from '../types'
 
 // 修正：移除 "const props ="，直接呼叫 defineProps 即可
 // 因為我們只在 template 使用 food，不需要在 script 裡操作 props 變數

@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import type { FoodItem } from '@/api/food-item'
-import { Lock } from '@element-plus/icons-vue'
-import CardActions from '@/components/Base/CardActions.vue'
 import BaseCard from '@/components/Base/BaseCard.vue' // 引入外殼
+import CardActions from '@/components/Base/CardActions.vue'
+import { Lock } from '@element-plus/icons-vue'
+import { computed } from 'vue'
+import type { FoodItem } from '../types'
 
 const props = defineProps<{ food: FoodItem }>()
 const emit = defineEmits<{

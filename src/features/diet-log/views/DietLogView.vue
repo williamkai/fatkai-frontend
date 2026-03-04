@@ -1,16 +1,17 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
-import { useDietLog } from '@/composables/useDietLog'
-import { dietLogAPI, type DietLogItem } from '@/api/diet-log'
-import { ElMessageBox, ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { computed, ref } from 'vue'
+import { dietLogAPI } from '../api'
+import { useDietLog } from '../composables/useDietLog'
+import { type DietLogItem } from '../types'
 
 // Components
-import DietLogSummary from '@/components/DietLog/DietLogSummary.vue'
-import DietLogMealGroup from '@/components/DietLog/DietLogMealGroup.vue'
-import DietLogManager from '@/components/DietLog/DietLogManager.vue'
+import DietLogManager from '../components/DietLogManager.vue'
+import DietLogMealGroup from '../components/DietLogMealGroup.vue'
+import DietLogSummary from '../components/DietLogSummary.vue'
 // Base Components
-import PageHeader from '@/components/Base/PageHeader.vue'
 import BaseLoading from '@/components/Base/BaseLoading.vue'
+import PageHeader from '@/components/Base/PageHeader.vue'
 
 // 1. 資料邏輯層
 const { loading, logs, summary, selectedDate, fetchDietData, updateLog } = useDietLog()

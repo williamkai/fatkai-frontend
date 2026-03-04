@@ -1,19 +1,19 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { useFoodList } from '../composables/useFoodLibrary'
-import type { FoodItem } from '@/api/food-item'
+import { useFoodList } from '../composables/useFoodList'
+import type { FoodItem } from '../types'
 
 // UI Components
 import FoodCard from '../components/FoodCard.vue'
-import FoodListItem from '../components/FoodListItem.vue'
 import FoodFormDialog from '../components/FoodFormDialog.vue'
+import FoodListItem from '../components/FoodListItem.vue'
 import FoodListToolbar from '../components/FoodListToolbar.vue'
 
 // Base Components
-import PageHeader from '@/components/Base/PageHeader.vue'
 import BaseEmptyState from '@/components/Base/BaseEmptyState.vue'
 import BaseLoading from '@/components/Base/BaseLoading.vue'
 import BasePagination from '@/components/Base/BasePagination.vue'
+import PageHeader from '@/components/Base/PageHeader.vue'
 
 // --- 1. 初始化邏輯 ---
 const {

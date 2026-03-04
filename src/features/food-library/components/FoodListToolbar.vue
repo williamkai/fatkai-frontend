@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { Sort } from '@element-plus/icons-vue'
-import type { FoodScope } from '@/core/types'
 import BaseListToolbar from '@/components/Base/BaseListToolbar.vue'
+import { Sort } from '@element-plus/icons-vue'
+import type { FoodScope } from '../types'
 
 interface Props {
   keyword?: string

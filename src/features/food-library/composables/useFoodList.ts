@@ -1,7 +1,8 @@
 // src/composables/useFoodList.ts
-import { onMounted } from 'vue'
-import { foodItemAPI, type FoodItem, type FoodQueryParams } from '@/api/food-item'
 import { useBaseList } from '@/composables/useBaseList'
+import { onMounted } from 'vue'
+import { foodItemAPI } from '../api'
+import type { FoodItem, FoodQueryParams } from '../types'
 
 export function useFoodList() {
   // 1. 使用通用列表邏輯

@@ -1,16 +1,28 @@
-import request from '@/core/request'
-import type { FoodItem, TemplateQuery, ApiResponse } from '../types'
+// src/api/food-item.ts
+import request from '@/core/request' // 建議統一命名為 request
+import type { PaginatedData } from '@/core/types' // ★ 引入全域型別
+import type { CreateFoodData, FoodItem, FoodQueryParams, UpdateFoodData } from '../types'
 
-/**
- * 取得列表資料
- */
-export const getFoodLibraryList = (params?: TemplateQuery) => {
-  return request.get<ApiResponse<FoodItem[]>>('/api/v1/template', { params })
-}
+export const foodItemAPI = {
+  create: (data: CreateFoodData) => {
+    return request.post<FoodItem>('/v1/food-items/', data)
+  },
 
-/**
- * 取得單一詳細資料
- */
-export const getFoodLibraryDetail = (id: string | number) => {
-  return request.get<ApiResponse<FoodItem>>(`/api/v1/template/${id}`)
+  list: (params?: FoodQueryParams) => {
+    return request.get<PaginatedData<FoodItem>>('/v1/food-items/', {
+      params,
+    })
+  },
+
+  getById: (id: number) => {
+    return request.get<FoodItem>(`/v1/food-items/${id}`)
+  },
+
+  update: (id: number, data: UpdateFoodData) => {
+    return request.patch<FoodItem>(`/v1/food-items/${id}`, data)
+  },
+
+  delete: (id: number) => {
+    return request.delete<void>(`/v1/food-items/${id}`)
+  },
 }
