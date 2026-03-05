@@ -1,7 +1,3 @@
-// src/api/admin/user.ts
-import request from '@/utils/request'
-import type { PaginatedData } from '@/utils/types'
-
 // ==========================================
 //  1. Response Interfaces
 // ==========================================
@@ -50,26 +46,4 @@ export interface AdminUserQueryParams {
 export interface UpdateAdminUserStatusData {
   is_active?: boolean | null
   role_id?: number | null
-}
-
-// ==========================================
-//  3. API Functions
-// ==========================================
-
-export const adminUserAPI = {
-  /**
-   * 取得使用者列表
-   * GET /v1/admin/users/
-   */
-  list: (params?: AdminUserQueryParams) => {
-    return request.get<PaginatedData<AdminUserItem>>('/v1/admin/users/', { params })
-  },
-
-  /**
-   * 更新使用者狀態 (如: 停權、變更角色)
-   * PATCH /v1/admin/users/:id/status
-   */
-  updateStatus: (id: number, data: UpdateAdminUserStatusData) => {
-    return request.patch<AdminUserItem>(`/v1/admin/users/${id}/status`, data)
-  },
 }

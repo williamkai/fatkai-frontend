@@ -1,17 +1,30 @@
-// features/_template/api/index.ts
-import request from '@/utils/request'
-import type { TemplateItem, TemplateQuery, ApiResponse } from '../types'
+// src/api/workout-log.ts
+import service from '@/core/request'
+import type { PaginatedData } from '@/core/types'
 
-/**
- * 取得列表資料
- */
-export const getTemplateList = (params?: TemplateQuery) => {
-  return request.get<ApiResponse<TemplateItem[]>>('/api/v1/template', { params })
-}
+import type {
+  CreateWorkoutLogData,
+  UpdateWorkoutLogData,
+  WorkoutLogItem,
+  WorkoutLogQueryParams,
+} from '../types'
 
-/**
- * 取得單一詳細資料
- */
-export const getTemplateDetail = (id: string | number) => {
-  return request.get<ApiResponse<TemplateItem>>(`/api/v1/template/${id}`)
+export const workoutLogAPI = {
+  create: (data: CreateWorkoutLogData) => {
+    return service.post<WorkoutLogItem>('/v1/workout-logs/', data)
+  },
+
+  list: (params: WorkoutLogQueryParams) => {
+    return service.get<PaginatedData<WorkoutLogItem>>('/v1/workout-logs/', {
+      params,
+    })
+  },
+
+  update: (id: number, data: UpdateWorkoutLogData) => {
+    return service.patch<WorkoutLogItem>(`/v1/workout-logs/${id}`, data)
+  },
+
+  delete: (id: number) => {
+    return service.delete<boolean>(`/v1/workout-logs/${id}`)
+  },
 }

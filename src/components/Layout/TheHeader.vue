@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
-import { useAuthStore } from '@/stores/auth'
-import ThemeToggle from '@/components/ThemeToggle/ThemeToggle.vue'
 import AppLogo from '@/components/Base/AppLogo.vue'
+import ThemeToggle from '@/components/ThemeToggle/ThemeToggle.vue'
+import { useAuthStore } from '@/stores/auth'
 import { SystemModuleCode, type MenuItem } from '@/utils/types'
+import { computed, ref } from 'vue'
 // import type { MenuItem } from '@/utils/types'
 import HeaderDesktop from './HeaderDesktop.vue'
 import HeaderMobile from './HeaderMobile.vue'
@@ -29,15 +29,19 @@ const links = computed<MenuItem[]>(() => {
     {
       name: '我的紀錄',
       children: [
-        { name: '飲食紀錄', path: '/diet-logs', requiredModule: SystemModuleCode.DIET_LOG },
-        { name: '健身紀錄', path: '/workout-logs', requiredModule: SystemModuleCode.WORKOUT_LOG },
+        { name: '飲食紀錄', path: '/diet-log', requiredModule: SystemModuleCode.DIET_LOG },
+        { name: '健身紀錄', path: '/workout-log', requiredModule: SystemModuleCode.WORKOUT_LOG },
       ],
     },
     {
       name: '資料庫',
       children: [
         { name: '食物資料庫', path: '/food-library', requiredModule: SystemModuleCode.FOOD_LIB },
-        { name: '動作資料庫', path: '/exercises', requiredModule: SystemModuleCode.EXERCISE_LIB },
+        {
+          name: '動作資料庫',
+          path: '/exercise-library',
+          requiredModule: SystemModuleCode.EXERCISE_LIB,
+        },
       ],
     },
     {

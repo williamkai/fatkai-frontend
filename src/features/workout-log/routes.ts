@@ -1,12 +1,16 @@
-// features/_template/routes.ts
+import { SystemModuleCode } from '@/core/types'
 import type { RouteRecordRaw } from 'vue-router'
 
 const routes: RouteRecordRaw[] = [
   {
-    path: '/template',
-    name: 'Template',
-    component: () => import('./views/TemplateView.vue'),
-    meta: { title: '模板頁面', requiresAuth: true },
+    path: 'workout-log',
+    name: 'WorkoutLog',
+    component: () => import('./views/WorkoutLogView.vue'),
+    meta: {
+      title: '訓練日誌',
+      requiresAuth: true,
+      requiredModule: SystemModuleCode.WORKOUT_LOG,
+    },
   },
 ]
 

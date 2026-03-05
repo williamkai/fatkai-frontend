@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { RouterLink } from 'vue-router'
-import { useAuthStore } from '@/stores/auth'
 import BaseCard from '@/components/Base/BaseCard.vue' // 改用 BaseCard
+import { useAuthStore } from '@/stores/auth'
+import { RouterLink } from 'vue-router'
 
 const authStore = useAuthStore()
 

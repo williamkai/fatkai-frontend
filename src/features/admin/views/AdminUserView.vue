@@ -1,18 +1,19 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
 import { Edit, Lock, Unlock } from '@element-plus/icons-vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { onMounted, ref } from 'vue'
 
-import { adminUserAPI, type AdminUserItem, type AdminUserQueryParams } from '@/api/admin/user'
 import { useBaseList } from '@/composables/useBaseList'
-import { UserRole } from '@/utils/types'
+import { UserRole } from '@/core/types'
+import { adminUserAPI } from '../api'
+import type { AdminUserItem, AdminUserQueryParams } from '../types'
 
 // 共用元件
-import PageHeader from '@/components/Base/PageHeader.vue'
-import BaseListToolbar from '@/components/Base/BaseListToolbar.vue'
-import BasePagination from '@/components/Base/BasePagination.vue'
-import BaseLoading from '@/components/Base/BaseLoading.vue'
 import BaseFormDialog from '@/components/Base/BaseFormDialog.vue'
+import BaseListToolbar from '@/components/Base/BaseListToolbar.vue'
+import BaseLoading from '@/components/Base/BaseLoading.vue'
+import BasePagination from '@/components/Base/BasePagination.vue'
+import PageHeader from '@/components/Base/PageHeader.vue'
 
 // 1. 列表與分頁邏輯
 const {

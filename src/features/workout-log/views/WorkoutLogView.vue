@@ -1,20 +1,20 @@
 <script setup lang="ts">
+import { Calendar, Delete, EditPen, Plus } from '@element-plus/icons-vue'
 import { ref } from 'vue'
-import { useWorkoutLog } from '@/composables/useWorkoutLog'
-import { Plus, Delete, Calendar, EditPen } from '@element-plus/icons-vue'
-import type { CreateWorkoutLogData, WorkoutLogItem } from '@/api/workout-log'
+import { useWorkoutLog } from '../composables/useWorkoutLog'
+import type { CreateWorkoutLogData, WorkoutLogItem } from '../types'
 
 // Components
-import WorkoutSessionManager from '@/components/Workout/WorkoutSessionManager.vue'
-import WorkoutLogToolbar from '@/components/Workout/WorkoutLogToolbar.vue'
-import WorkoutLogWeekly from '@/components/Workout/WorkoutLogWeekly.vue'
-import WorkoutLogMonthly from '@/components/Workout/WorkoutLogMonthly.vue'
+import WorkoutLogMonthly from '../components/WorkoutLogMonthly.vue'
+import WorkoutLogToolbar from '../components/WorkoutLogToolbar.vue'
+import WorkoutLogWeekly from '../components/WorkoutLogWeekly.vue'
+import WorkoutSessionManager from '../components/WorkoutSessionManager.vue'
 
 // Base Components
-import PageHeader from '@/components/Base/PageHeader.vue'
-import BaseLoading from '@/components/Base/BaseLoading.vue'
-import BaseEmptyState from '@/components/Base/BaseEmptyState.vue'
 import BaseCard from '@/components/Base/BaseCard.vue'
+import BaseEmptyState from '@/components/Base/BaseEmptyState.vue'
+import BaseLoading from '@/components/Base/BaseLoading.vue'
+import PageHeader from '@/components/Base/PageHeader.vue'
 
 const {
   loading,

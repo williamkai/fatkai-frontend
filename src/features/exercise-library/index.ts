@@ -1,5 +1,3 @@
-// features/_template/index.ts
-
 // 1. 導出 View 供路由使用
 export { default as ExerciseLibraryView } from './views/ExerciseLibraryView.vue'
 
@@ -8,3 +6,6 @@ export * from './composables/useExerciseList'
 
 // 3. 導出型別
 export * from './types'
+
+// 4. 導出組件
+export * from './components'

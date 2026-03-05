@@ -1,14 +1,15 @@
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue'
+import { Delete, Edit } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Edit, Delete } from '@element-plus/icons-vue'
+import { onMounted, reactive, ref } from 'vue'
 
 // 假設你的 API 封裝在此路徑，若有差異請微調
-import { adminRoleAPI, type RoleItem } from '@/api/admin/role'
+import { adminRoleAPI } from '../api'
+import type { RoleItem } from '../types'
 
-import PageHeader from '@/components/Base/PageHeader.vue'
-import BaseLoading from '@/components/Base/BaseLoading.vue'
 import BaseFormDialog from '@/components/Base/BaseFormDialog.vue'
+import BaseLoading from '@/components/Base/BaseLoading.vue'
+import PageHeader from '@/components/Base/PageHeader.vue'
 
 // --- 狀態管理 ---
 const roles = ref<RoleItem[]>([])
