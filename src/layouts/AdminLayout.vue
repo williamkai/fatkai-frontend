@@ -1,8 +1,8 @@
 <script setup lang="ts">
+import ThemeToggle from '@/components/ThemeToggle/ThemeToggle.vue'
+import { useAuthStore } from '@/stores/auth'
 import { ref } from 'vue'
 import { RouterLink, RouterView, useRouter } from 'vue-router'
-import { useAuthStore } from '@/stores/auth'
-import ThemeToggle from '@/components/ThemeToggle/ThemeToggle.vue'
 
 const authStore = useAuthStore()
 const router = useRouter()

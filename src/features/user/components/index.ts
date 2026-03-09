@@ -1,1 +1,2 @@
-export { default as TemplateView } from './FeatureTemplate.vue'
+export { default as UserModuleSquare } from './UserModuleSquare.vue'
+export { default as UserProfileForm } from './UserProfileForm.vue'

@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import AppLogo from '@/components/Base/AppLogo.vue'
 import ThemeToggle from '@/components/ThemeToggle/ThemeToggle.vue'
+import { SystemModuleCode, type MenuItem } from '@/core/types'
 import { useAuthStore } from '@/stores/auth'
-import { SystemModuleCode, type MenuItem } from '@/utils/types'
 import { computed, ref } from 'vue'
 // import type { MenuItem } from '@/utils/types'
 import HeaderDesktop from './HeaderDesktop.vue'
@@ -22,7 +22,7 @@ const links = computed<MenuItem[]>(() => {
     return baseLinks
   }
 
-  const publicAuthLinks: MenuItem[] = [{ name: '帳戶設定', path: '/profile' }]
+  const publicAuthLinks: MenuItem[] = [{ name: '帳戶設定', path: '/user/profile' }]
 
   // 2. 登入後才顯示的進階選單 (標註所需模組)
   const authMenuGroups: MenuItem[] = [

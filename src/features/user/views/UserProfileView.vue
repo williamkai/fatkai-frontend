@@ -2,8 +2,8 @@
 import { ref } from 'vue'
 
 import PageHeader from '@/components/Base/PageHeader.vue'
-import UserProfileForm from '@/components/User/UserProfileForm.vue'
-import UserModuleSquare from '@/components/User/UserModuleSquare.vue'
+import UserModuleSquare from '../components/UserModuleSquare.vue'
+import UserProfileForm from '../components/UserProfileForm.vue'
 
 const activeTab = ref('profile')
 </script>

@@ -1,14 +1,14 @@
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
-import { Plus, Search, Delete } from '@element-plus/icons-vue'
-
-import { noteAPI, type NoteRead, type NoteQueryParams } from '@/api/note'
-import PageHeader from '@/components/Base/PageHeader.vue'
 import BaseCard from '@/components/Base/BaseCard.vue'
 import BaseLoading from '@/components/Base/BaseLoading.vue'
 import BasePagination from '@/components/Base/BasePagination.vue'
-import VditorEditor from '@/components/Note/VditorEditor.vue'
+import PageHeader from '@/components/Base/PageHeader.vue'
+import { Delete, Plus, Search } from '@element-plus/icons-vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { onMounted, reactive, ref } from 'vue'
+import { noteAPI } from '../api'
+import VditorEditor from '../components/VditorEditor.vue'
+import type { NoteQueryParams, NoteRead } from '../types'
 
 // --- 狀態管理 ---
 const notes = ref<NoteRead[]>([])

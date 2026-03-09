@@ -5,10 +5,10 @@ import { ElMessage } from 'element-plus'
 import { onUnmounted, ref, watch } from 'vue'
 
 // Composables
-import type { ExerciseItem } from '@/api/exercise' // 用於函式參數型別定義
-import type { CreateWorkoutLogData, WorkoutLogItem } from '@/api/workout-log'
-import { useRestTimer } from '@/composables/useRestTimer'
-import { useWorkoutSession, type SessionSet } from '@/composables/useWorkoutSession'
+import type { ExerciseItem } from '@/features/exercise-library' // 用於函式參數型別定義
+import { useRestTimer } from '../composables/useRestTimer'
+import { useWorkoutSession, type SessionSet } from '../composables/useWorkoutSession'
+import type { CreateWorkoutLogData, WorkoutLogItem } from '../types'
 
 const props = defineProps<{
   visible: boolean
@@ -228,7 +228,7 @@ onUnmounted(() => {
           @remove-exercise="removeExercise(index)"
           @start-rest="handleStartRest"
           @add-set="addSet(index)"
-          @remove-set="(setIdx) => removeSet(index, setIdx)"
+          @remove-set="(setIdx: number) => removeSet(index, setIdx)"
         />
 
         <div v-if="activeExercises.length === 0" class="py-12 text-center text-gray-400">

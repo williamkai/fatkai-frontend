@@ -3,10 +3,10 @@ import type { RouteRecordRaw } from 'vue-router'
 
 const routes: RouteRecordRaw[] = [
   {
-    path: '/template',
-    name: 'Template',
-    component: () => import('./views/TemplateView.vue'),
-    meta: { title: '模板頁面', requiresAuth: true },
+    path: '/user/profile',
+    name: 'UserProfile',
+    component: () => import('./views/UserProfileView.vue'),
+    meta: { title: '用戶資料', requiresAuth: true },
   },
 ]
 

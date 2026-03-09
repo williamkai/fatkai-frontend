@@ -1,11 +1,12 @@
 <script setup lang="ts">
+import BaseCard from '@/components/Base/BaseCard.vue' // 使用 BaseCard
+import { useAuthStore } from '@/stores/auth'
+import { Lock, User } from '@element-plus/icons-vue' // 引入 Icon
+import { ElMessage } from 'element-plus'
 import { reactive, ref, watchEffect } from 'vue'
 import { useRouter } from 'vue-router'
-import { useAuthStore } from '@/stores/auth'
-import { authAPI, type LoginData } from '@/api/auth'
-import { User, Lock } from '@element-plus/icons-vue' // 引入 Icon
-import { ElMessage } from 'element-plus'
-import BaseCard from '@/components/Base/BaseCard.vue' // 使用 BaseCard
+import { authAPI } from '../api'
+import type { LoginData } from '../types'
 
 const router = useRouter()
 const authStore = useAuthStore()

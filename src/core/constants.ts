@@ -1,5 +1,5 @@
 // src/utils/constants.ts
-import { UserRole, SystemModuleCode } from '@/core/types'
+import { SystemModuleCode, UserRole } from '@/core/types'
 
 /**
  * 角色顯示名稱對應表

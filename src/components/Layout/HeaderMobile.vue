@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { RouterLink, useRouter } from 'vue-router'
+import type { MenuItem } from '@/core/types'
 import { useAuthStore } from '@/stores/auth'
 import { ElMessage } from 'element-plus'
-import type { MenuItem } from '@/utils/types'
+import { RouterLink, useRouter } from 'vue-router'
 
 defineProps<{
   isOpen: boolean

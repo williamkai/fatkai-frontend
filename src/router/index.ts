@@ -3,12 +3,14 @@ import { useAuthStore } from '@/stores/auth'
 import { ElMessage } from 'element-plus'
 import { createRouter, createWebHistory } from 'vue-router'
 
-// Layouts (Layout 通常建議預先載入，因為它是骨架)
 import adminRoutes from '@/features/admin/routes'
+import loginRoutes from '@/features/auth/routes'
 import dietLogRoutes from '@/features/diet-log/routes'
 import exerciseLibraryRoutes from '@/features/exercise-library/routes'
 import foodLibraryRoutes from '@/features/food-library/routes'
 import homeRoutes from '@/features/home/routes'
+import noteRoutes from '@/features/note/routes'
+import userprofileRoutes from '@/features/user/routes'
 import workoutLogRoutes from '@/features/workout-log/routes'
 
 import AdminLayout from '@/layouts/AdminLayout.vue'
@@ -29,24 +31,9 @@ const router = createRouter({
         ...exerciseLibraryRoutes,
         ...dietLogRoutes,
         ...workoutLogRoutes,
-        {
-          path: '/login',
-          name: 'login',
-          component: () => import('@/views/LoginView.vue'),
-          meta: { requiresGuest: true },
-        },
-        {
-          path: 'note',
-          name: 'note',
-          component: () => import('@/views/NoteView.vue'),
-          meta: { requiresAuth: true, requiredModule: SystemModuleCode.NOTE },
-        },
-        {
-          path: 'profile',
-          name: 'user-profile',
-          component: () => import('@/views/UserProfileView.vue'),
-          meta: { requiresAuth: true },
-        },
+        ...loginRoutes,
+        ...userprofileRoutes,
+        ...noteRoutes,
         {
           path: 'dashboard',
           name: 'dashboard',

@@ -1,12 +1,16 @@
-// features/_template/routes.ts
+import { SystemModuleCode } from '@/core/types'
 import type { RouteRecordRaw } from 'vue-router'
 
 const routes: RouteRecordRaw[] = [
   {
-    path: '/template',
-    name: 'Template',
-    component: () => import('./views/TemplateView.vue'),
-    meta: { title: '模板頁面', requiresAuth: true },
+    path: '/note',
+    name: 'Note',
+    component: () => import('./views/NoteView.vue'),
+    meta: {
+      title: '個人筆記',
+      requiresAuth: true,
+      requiredModule: SystemModuleCode.NOTE,
+    },
   },
 ]
 

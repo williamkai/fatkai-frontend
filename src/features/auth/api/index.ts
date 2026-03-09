@@ -1,17 +1,12 @@
-// features/_template/api/index.ts
-import request from '@/utils/request'
-import type { TemplateItem, TemplateQuery, ApiResponse } from '../types'
+import service from '@/core/request'
+import type { LoginData, RefreshData, TokenPayload } from '../types'
 
-/**
- * 取得列表資料
- */
-export const getTemplateList = (params?: TemplateQuery) => {
-  return request.get<ApiResponse<TemplateItem[]>>('/api/v1/template', { params })
-}
+export const authAPI = {
+  login: (data: LoginData) => {
+    return service.post<TokenPayload>('/v1/auth/login', data)
+  },
 
-/**
- * 取得單一詳細資料
- */
-export const getTemplateDetail = (id: string | number) => {
-  return request.get<ApiResponse<TemplateItem>>(`/api/v1/template/${id}`)
+  refreshToken: (data: RefreshData) => {
+    return service.post<TokenPayload>('/v1/auth/refresh', data)
+  },
 }

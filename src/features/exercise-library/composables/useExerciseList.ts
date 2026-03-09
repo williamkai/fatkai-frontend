@@ -1,9 +1,10 @@
 // src/composables/useExerciseList.ts
-import { exerciseAPI, type ExerciseItem, type ExerciseQueryParams } from '@/api/exercise'
 import { useBaseList } from '@/composables/useBaseList.ts'
-import type { ApiResponse } from '@/utils/types'
+import type { ApiResponse } from '@/core/types'
 import type { AxiosError } from 'axios'
 import { ElMessage } from 'element-plus'
+import { exerciseAPI } from '../api'
+import type { ExerciseItem, ExerciseQueryParams } from '../types'
 
 export function useExerciseList() {
   // 1. 繼承通用邏輯

@@ -1,7 +1,7 @@
 // src/utils/handlingErrors.ts
+import type { ApiResponse } from '@/core/types'
 import type { AxiosError } from 'axios'
 import { ElMessage } from 'element-plus'
-import type { ApiResponse } from '@/utils/types'
 
 /**
  * 全域錯誤處理器
@@ -30,14 +30,29 @@ export const handleError = (error: AxiosError<ApiResponse>) => {
 
   // 根據狀態碼給予不同提示
   switch (status) {
-    case 400: ElMessage.error(backendMessage); break;
-    case 401: ElMessage.error(backendMessage || '驗證失敗，請重新登入'); break;
-    case 403: ElMessage.warning('權限不足，無法執行此操作'); break;
-    case 404: ElMessage.error(backendMessage || '找不到請求的資源'); break;
-    case 409: ElMessage.warning(backendMessage); break; // 例如名稱重複
-    case 422: ElMessage.warning('資料格式錯誤，請檢查輸入'); break;
-    case 500: ElMessage.error('伺服器忙碌中，請稍後再試'); break;
-    default: ElMessage.error(backendMessage);
+    case 400:
+      ElMessage.error(backendMessage)
+      break
+    case 401:
+      ElMessage.error(backendMessage || '驗證失敗，請重新登入')
+      break
+    case 403:
+      ElMessage.warning('權限不足，無法執行此操作')
+      break
+    case 404:
+      ElMessage.error(backendMessage || '找不到請求的資源')
+      break
+    case 409:
+      ElMessage.warning(backendMessage)
+      break // 例如名稱重複
+    case 422:
+      ElMessage.warning('資料格式錯誤，請檢查輸入')
+      break
+    case 500:
+      ElMessage.error('伺服器忙碌中，請稍後再試')
+      break
+    default:
+      ElMessage.error(backendMessage)
   }
 
   return Promise.reject(error)

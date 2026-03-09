@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { RouterLink, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-import { ElMessage } from 'element-plus'
 import { ArrowDown } from '@element-plus/icons-vue'
+import { ElMessage } from 'element-plus'
 import { computed } from 'vue'
+import { RouterLink, useRouter } from 'vue-router'
 
-import type { MenuItem } from '@/utils/types'
+import type { MenuItem } from '@/core/types'
 
 // 引入剛剛定義的型別 (或者直接在這裡定義也可以)
 

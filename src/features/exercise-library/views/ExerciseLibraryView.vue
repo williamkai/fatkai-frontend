@@ -1,13 +1,12 @@
 <script setup lang="ts">
-import type { ExerciseItem } from '@/api/exercise'
-import { useExerciseList } from '@/composables/useExerciseList'
 import { onMounted, ref } from 'vue'
+import { useExerciseList } from '../composables/useExerciseList'
+import type { ExerciseItem } from '../types'
 
-// UI Components
-import ExerciseCard from '@/components/Exercise/ExerciseCard.vue'
-import ExerciseFormDialog from '@/components/Exercise/ExerciseFormDialog.vue'
-import ExerciseListItem from '@/components/Exercise/ExerciseListItem.vue'
-import ExerciseListToolbar from '@/components/Exercise/ExerciseListToolbar.vue'
+import ExerciseCard from '../components/ExerciseCard.vue'
+import ExerciseFormDialog from '../components/ExerciseFormDialog.vue'
+import ExerciseListItem from '../components/ExerciseListItem.vue'
+import ExerciseListToolbar from '../components/ExerciseListToolbar.vue'
 
 // Base Components
 import BaseEmptyState from '@/components/Base/BaseEmptyState.vue'

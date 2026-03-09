@@ -1,5 +1,5 @@
 // src/api/file.ts
-import request from '@/utils/request'
+import request from '@/core/request'
 
 // ==========================================
 //  1. Response Interfaces

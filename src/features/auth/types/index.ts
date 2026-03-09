@@ -1,20 +1,32 @@
-// features/_template/types/index.ts
+// --- 資料介面定義 ---
 
-export interface TemplateItem {
-  id: number | string
-  name: string
-  createdAt: string
+export interface UserInfo {
+  id: number
+  user_uuid: string
+  username: string
+  nickname?: string | null
+  role_name: string
+  active_modules: string[]
 }
 
-export interface TemplateQuery {
-  keyword?: string
-  page?: number
-  pageSize?: number
+export interface TokenPayload {
+  access_token: string
+  refresh_token: string
+  token_type: string
+  user: UserInfo
 }
 
-// 如果你有統一的後端回傳格式，可以先定義在這裡或引用全域的
-export interface ApiResponse<T = unknown> {
-  data: T
-  message: string
-  status: number
+export interface RefreshPayload {
+  access_token: string
+  refresh_token: string
+  token_type: string
+}
+
+export interface LoginData {
+  username: string
+  password: string
+}
+
+export interface RefreshData {
+  refresh_token: string
 }

@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { ref, onMounted, onBeforeUnmount, watch } from 'vue'
-import Vditor from 'vditor'
-import 'vditor/dist/index.css'
 import { fileAPI } from '@/api/file'
 import { ElMessage } from 'element-plus'
+import Vditor from 'vditor'
+import 'vditor/dist/index.css'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 const props = defineProps<{
   modelValue: string

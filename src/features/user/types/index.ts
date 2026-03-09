@@ -1,20 +1,50 @@
-// features/_template/types/index.ts
+// ==========================================
+//  1. Response Interfaces
+// ==========================================
 
-export interface TemplateItem {
-  id: number | string
+export interface UserProfile {
+  nickname: string | null
+  purpose: string | null
+  gender: 'M' | 'F' | 'O' | null
+  birthday: string | null // YYYY-MM-DD
+  avatar_url: string | null
+}
+
+// 對應後端 UserRead
+export interface UserDetail {
+  id: number
+  user_uuid: string
+  username: string
+  email: string
+  is_active: boolean
+  role_name: string
+  profile: UserProfile | null
+}
+
+// 對應後端 AvailableModuleRead
+export interface AvailableModule {
+  code: string
   name: string
-  createdAt: string
+  description: string | null
+  current_status: 'none' | 'pending' | 'active' | 'rejected'
 }
 
-export interface TemplateQuery {
-  keyword?: string
-  page?: number
-  pageSize?: number
+// ==========================================
+//  2. Input Interfaces
+// ==========================================
+
+// 對應後端 UserCreate
+export interface RegisterData {
+  username: string
+  email: string
+  password: string
 }
 
-// 如果你有統一的後端回傳格式，可以先定義在這裡或引用全域的
-export interface ApiResponse<T = unknown> {
-  data: T
-  message: string
-  status: number
+// 對應後端 UserProfileUpdate
+export interface UpdateProfileData {
+  nickname?: string | null
+  purpose?: string | null
+  gender?: 'M' | 'F' | 'O' | null
+  birthday?: string | null // YYYY-MM-DD
+  avatar_url?: string | null
 }

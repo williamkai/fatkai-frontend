@@ -1,1 +1,2 @@
-export { default as TemplateView } from './FeatureTemplate.vue'
+export { default as AdminModuleAudit } from './AdminModuleAudit.vue'
+export { default as AdminModuleSetting } from './AdminModuleSetting.vue'

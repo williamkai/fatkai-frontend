@@ -1,15 +1,15 @@
 // src/utils/request.ts
-import axios from 'axios'
+import type { ApiResponse } from '@/core/types'
+import { useAuthStore } from '@/stores/auth'
 import type {
+  AxiosError,
   AxiosInstance,
   AxiosRequestConfig,
-  InternalAxiosRequestConfig,
   AxiosResponse,
-  AxiosError,
+  InternalAxiosRequestConfig,
 } from 'axios'
-import { useAuthStore } from '@/stores/auth'
+import axios from 'axios'
 import { handleError } from './handlingErrors'
-import type { ApiResponse } from '@/utils/types'
 
 // 定義換證 API 的回傳結構 (為了在這裡使用)
 interface RefreshResponse {

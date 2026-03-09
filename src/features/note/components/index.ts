@@ -1,1 +1,1 @@
-export { default as TemplateView } from './FeatureTemplate.vue'
+export { default as VditorEditor } from './VditorEditor.vue'

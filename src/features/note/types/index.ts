@@ -1,20 +1,33 @@
-// features/_template/types/index.ts
-
-export interface TemplateItem {
-  id: number | string
-  name: string
-  createdAt: string
+export interface NoteFileRead {
+  url: string
+  filename: string | null
+  file_type: string | null
 }
 
-export interface TemplateQuery {
+export interface NoteRead {
+  id: number
+  title: string
+  content: string
+  tags: string | null
+  created_at: string
+  updated_at: string
+  images: NoteFileRead[] // 後端自動帶出的關聯圖片
+}
+
+export interface NoteCreate {
+  title: string
+  content: string
+  tags?: string | null
+}
+
+export interface NoteUpdate {
+  title?: string | null
+  content?: string | null
+  tags?: string | null
+}
+
+export interface NoteQueryParams {
   keyword?: string
   page?: number
-  pageSize?: number
-}
-
-// 如果你有統一的後端回傳格式，可以先定義在這裡或引用全域的
-export interface ApiResponse<T = unknown> {
-  data: T
-  message: string
-  status: number
+  per_page?: number
 }

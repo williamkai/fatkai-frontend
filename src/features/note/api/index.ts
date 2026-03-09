@@ -1,17 +1,25 @@
-// features/_template/api/index.ts
-import request from '@/utils/request'
-import type { TemplateItem, TemplateQuery, ApiResponse } from '../types'
+import request from '@/core/request'
+import type { PaginatedData } from '@/core/types'
+import type { NoteCreate, NoteQueryParams, NoteRead, NoteUpdate } from '../types'
 
-/**
- * 取得列表資料
- */
-export const getTemplateList = (params?: TemplateQuery) => {
-  return request.get<ApiResponse<TemplateItem[]>>('/api/v1/template', { params })
-}
+export const noteAPI = {
+  create: (data: NoteCreate) => {
+    return request.post<NoteRead>('/v1/notes/', data)
+  },
 
-/**
- * 取得單一詳細資料
- */
-export const getTemplateDetail = (id: string | number) => {
-  return request.get<ApiResponse<TemplateItem>>(`/api/v1/template/${id}`)
+  list: (params?: NoteQueryParams) => {
+    return request.get<PaginatedData<NoteRead>>('/v1/notes/', { params })
+  },
+
+  getById: (id: number) => {
+    return request.get<NoteRead>(`/v1/notes/${id}`)
+  },
+
+  update: (id: number, data: NoteUpdate) => {
+    return request.patch<NoteRead>(`/v1/notes/${id}`, data)
+  },
+
+  delete: (id: number) => {
+    return request.delete<boolean>(`/v1/notes/${id}`)
+  },
 }
