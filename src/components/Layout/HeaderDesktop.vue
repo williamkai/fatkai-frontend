@@ -62,7 +62,7 @@ const primaryBtnClass =
           <el-dropdown v-if="link.children" :trigger="dropdownTrigger" placement="bottom">
             <span :class="navLinkClass">
               {{ link.name }}
-              <el-icon class="text-xs"><ArrowDown /></el-icon>
+              <el-icon class="text-xs"><i-ep-arrow-down /></el-icon>
             </span>
             <template #dropdown>
               <el-dropdown-menu class="!rounded-xl !p-2 !min-w-[150px]">

@@ -3,7 +3,7 @@ export const useThemeStore = defineStore(
   () => {
     // 1. State: 只需要一個變數
     const theme = ref<string>('light')
-
+    const isDark = computed(() => theme.value === 'dark')
     // 2. Action: 切換邏輯
     const toggleTheme = () => {
       theme.value = theme.value === 'light' ? 'dark' : 'light'
@@ -28,6 +28,7 @@ export const useThemeStore = defineStore(
 
     return {
       theme,
+      isDark,
       toggleTheme,
     }
   },
