@@ -1,12 +1,5 @@
 <script setup lang="ts">
-import AppLogo from '@/components/Base/AppLogo.vue'
-import ThemeToggle from '@/components/ThemeToggle/ThemeToggle.vue'
 import { SystemModuleCode, type MenuItem } from '@/core/types'
-import { useAuthStore } from '@/stores/auth'
-import { computed, ref } from 'vue'
-// import type { MenuItem } from '@/utils/types'
-import HeaderDesktop from './HeaderDesktop.vue'
-import HeaderMobile from './HeaderMobile.vue'
 
 const authStore = useAuthStore()
 const isMenuOpen = ref(false)

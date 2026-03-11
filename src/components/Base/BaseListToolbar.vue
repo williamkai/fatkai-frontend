@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import { Search, Grid, List, Close } from '@element-plus/icons-vue'
-
 interface Props {
   keyword: string
   placeholder?: string
@@ -42,7 +40,7 @@ defineOptions({ inheritAttrs: false })
             @click="emit('search')"
             class="w-8 h-8 flex items-center justify-center rounded-lg text-gray-400 hover:text-indigo-600 hover:bg-white dark:hover:bg-zinc-800 transition-all active:scale-90 flex-none"
           >
-            <el-icon class="text-lg"><Search /></el-icon>
+            <el-icon class="text-lg"><i-ep-search /></el-icon>
           </button>
 
           <input
@@ -60,7 +58,7 @@ defineOptions({ inheritAttrs: false })
             @click="handleClear"
             class="flex-none p-1 rounded-full text-gray-400 hover:text-red-500 hover:bg-gray-200 dark:hover:bg-zinc-700 transition-all active:scale-90"
           >
-            <el-icon class="text-xs"><Close /></el-icon>
+            <el-icon class="text-xs"><i-ep-close /></el-icon>
           </button>
 
           <div
@@ -91,7 +89,7 @@ defineOptions({ inheritAttrs: false })
             "
             class="p-1.5 rounded-md transition-all"
           >
-            <el-icon><Grid /></el-icon>
+            <el-icon><i-ep-grid /></el-icon>
           </button>
           <button
             type="button"
@@ -103,7 +101,7 @@ defineOptions({ inheritAttrs: false })
             "
             class="p-1.5 rounded-md transition-all"
           >
-            <el-icon><List /></el-icon>
+            <el-icon><i-ep-list /></el-icon>
           </button>
         </div>
       </div>

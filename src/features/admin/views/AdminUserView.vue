@@ -1,14 +1,5 @@
 <script setup lang="ts">
-import BaseFormDialog from '@/components/Base/BaseFormDialog.vue'
-import BaseListToolbar from '@/components/Base/BaseListToolbar.vue'
-import BaseLoading from '@/components/Base/BaseLoading.vue'
-import BasePagination from '@/components/Base/BasePagination.vue'
-import PageHeader from '@/components/Base/PageHeader.vue'
-import { useBaseList } from '@/composables/useBaseList'
 import { UserRole } from '@/core/types'
-import { Edit, Lock, Unlock } from '@element-plus/icons-vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
-import { onMounted, ref } from 'vue'
 import { adminUserAPI } from '../api'
 import type { AdminUserItem, AdminUserQueryParams } from '../types'
 
@@ -32,10 +23,9 @@ const showDialog = ref(false)
 const isSubmitting = ref(false)
 const editForm = ref<{ id: number; role_id: number; is_active: boolean } | null>(null)
 
-// 角色選項 (對應系統定義)
 const roleOptions = [
-  { label: '系統管理員', value: UserRole.ADMIN },
-  { label: '正式會員', value: UserRole.USER },
+  { label: '系統管理員', value: 1 },
+  { label: '正式會員', value: 2 },
 ]
 
 // 3. 互動操作
@@ -175,14 +165,14 @@ onMounted(() => {
                 class="p-1.5 rounded-lg text-gray-400 hover:text-orange-500 transition-colors"
                 :title="row.is_active ? '停權' : '啟用'"
               >
-                <el-icon><component :is="row.is_active ? Lock : Unlock" /></el-icon>
+                <el-icon><component :is="row.is_active ? 'i-ep-lock' : 'i-ep-unlock'" /></el-icon>
               </button>
               <button
                 @click="openEdit(row)"
                 class="p-1.5 rounded-lg text-gray-400 hover:text-blue-600 transition-colors"
                 title="編輯角色"
               >
-                <el-icon><Edit /></el-icon>
+                <el-icon><i-ep-edit /></el-icon>
               </button>
             </div>
           </template>

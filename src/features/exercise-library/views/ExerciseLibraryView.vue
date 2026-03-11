@@ -1,18 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
-import { useExerciseList } from '../composables/useExerciseList'
 import type { ExerciseItem } from '../types'
-
-import ExerciseCard from '../components/ExerciseCard.vue'
-import ExerciseFormDialog from '../components/ExerciseFormDialog.vue'
-import ExerciseListItem from '../components/ExerciseListItem.vue'
-import ExerciseListToolbar from '../components/ExerciseListToolbar.vue'
-
-// Base Components
-import BaseEmptyState from '@/components/Base/BaseEmptyState.vue'
-import BaseLoading from '@/components/Base/BaseLoading.vue'
-import BasePagination from '@/components/Base/BasePagination.vue' // 新增引入
-import PageHeader from '@/components/Base/PageHeader.vue'
 
 // Logic
 const {

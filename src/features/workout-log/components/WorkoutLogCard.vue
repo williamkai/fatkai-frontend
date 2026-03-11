@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import { Delete } from '@element-plus/icons-vue' // 假設我們想多一個編輯 icon
-
 import type { WorkoutLogItem } from '../types'
 
 defineProps<{
@@ -35,7 +33,7 @@ const emit = defineEmits<{
           @click.stop="emit('delete')"
           class="text-gray-300 hover:text-red-500 p-1.5 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-all opacity-100 translate-y-0 md:opacity-0 md:group-hover/card:opacity-100 md:translate-y-2 md:group-hover/card:translate-y-0"
         >
-          <el-icon><Delete /></el-icon>
+          <el-icon><i-ep-delete /></el-icon>
         </button>
       </div>
     </div>

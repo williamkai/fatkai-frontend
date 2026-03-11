@@ -1,8 +1,4 @@
 <script setup lang="ts">
-import BaseListItem from '@/components/Base/BaseListItem.vue' // 引入 Base
-import ListActions from '@/components/Base/ListActions.vue' // 引入 Actions
-import { Check, Plus } from '@element-plus/icons-vue'
-import { ref } from 'vue'
 import type { DietLogItem } from '../types'
 
 defineProps<{

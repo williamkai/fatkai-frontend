@@ -1,7 +1,4 @@
 <script setup lang="ts">
-import { Calendar, Close, Timer } from '@element-plus/icons-vue'
-import { computed } from 'vue'
-
 // 定義 Props，讓父層傳入狀態
 const props = defineProps<{
   mode: 'live' | 'manual' | 'edit'
@@ -33,7 +30,7 @@ const formattedLiveDuration = computed(() => {
     class="flex-none bg-white dark:bg-zinc-900 border-b border-gray-100 dark:border-zinc-800 p-4 flex justify-between items-center z-20 shadow-sm"
   >
     <button @click="emit('close')" class="p-2 -ml-2 text-gray-400 hover:text-gray-600">
-      <el-icon class="text-2xl"><Close /></el-icon>
+      <el-icon class="text-2xl"><i-ep-close /></el-icon>
     </button>
 
     <div class="flex flex-col items-center">
@@ -45,7 +42,7 @@ const formattedLiveDuration = computed(() => {
         v-if="mode === 'live'"
         class="text-xl font-black font-mono text-indigo-600 dark:text-indigo-400 flex items-center gap-1"
       >
-        <el-icon><Timer /></el-icon>
+        <el-icon><i-ep-timer /></el-icon>
         {{ formattedLiveDuration }}
       </div>
 
@@ -53,7 +50,7 @@ const formattedLiveDuration = computed(() => {
         v-else
         class="text-lg font-bold text-gray-700 dark:text-gray-200 flex items-center gap-1"
       >
-        <el-icon><Calendar /></el-icon>
+        <el-icon><i-ep-calendar /></el-icon>
         {{ manualDate }}
       </div>
     </div>

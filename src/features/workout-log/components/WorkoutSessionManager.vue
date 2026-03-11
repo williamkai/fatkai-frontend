@@ -1,14 +1,9 @@
 <script setup lang="ts">
 import { formatDateLocal } from '@/core/date'
-import { Close, Download, Plus } from '@element-plus/icons-vue'
-import { ElMessage } from 'element-plus'
-import { onUnmounted, ref, watch } from 'vue'
 
 // Composables
-import type { ExerciseItem } from '@/features/exercise-library' // 用於函式參數型別定義
-import { useRestTimer } from '../composables/useRestTimer'
-import { useWorkoutSession, type SessionSet } from '../composables/useWorkoutSession'
-import type { CreateWorkoutLogData, WorkoutLogItem } from '../types'
+import type { ExerciseItem } from '@/features/exercise-library/types' // 用於函式參數型別定義
+import type { CreateWorkoutLogData, WorkoutLogItem, SessionSet } from '../types'
 
 const props = defineProps<{
   visible: boolean
@@ -242,7 +237,7 @@ onUnmounted(() => {
             @click="showHistorySelector = true"
             class="py-4 rounded-2xl bg-indigo-50 dark:bg-indigo-900/20 border-2 border-indigo-100 dark:border-indigo-900/50 text-indigo-600 dark:text-indigo-400 font-bold hover:bg-indigo-100 dark:hover:bg-indigo-900/40 transition-all flex items-center justify-center gap-2 active:scale-[0.98]"
           >
-            <el-icon><Download /></el-icon>
+            <el-icon><i-ep-download /></el-icon>
             <span>匯入紀錄</span>
           </button>
 
@@ -250,7 +245,7 @@ onUnmounted(() => {
             @click="showExerciseSelector = true"
             class="py-4 rounded-2xl bg-gray-100 dark:bg-zinc-800 border-2 border-gray-200 dark:border-zinc-700 text-gray-600 dark:text-gray-300 font-bold hover:bg-gray-200 dark:hover:bg-zinc-700/80 transition-all flex items-center justify-center gap-2 active:scale-[0.98]"
           >
-            <el-icon><Plus /></el-icon>
+            <el-icon><i-ep-plus /></el-icon>
             <span>新增動作</span>
           </button>
         </div>
@@ -286,7 +281,7 @@ onUnmounted(() => {
               @click="stopRest"
               class="w-10 h-10 bg-red-500 rounded-full flex items-center justify-center hover:bg-red-600 transition shadow-lg ml-2"
             >
-              <el-icon><Close /></el-icon>
+              <el-icon><i-ep-close /></el-icon>
             </button>
           </div>
         </div>

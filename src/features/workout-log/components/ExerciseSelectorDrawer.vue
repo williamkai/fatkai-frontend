@@ -1,13 +1,5 @@
 <script setup lang="ts">
-import BaseListItem from '@/components/Base/BaseListItem.vue'
-import BaseListToolbar from '@/components/Base/BaseListToolbar.vue'
-
-import type { ExerciseItem, ExerciseScope } from '@/features/exercise-library'
-import { ExerciseFormDialog, useExerciseList } from '@/features/exercise-library'
-
-import { Close, Plus } from '@element-plus/icons-vue'
-import { ElMessage } from 'element-plus'
-import { ref, watch } from 'vue'
+import type { ExerciseItem, ExerciseScope } from '@/features/exercise-library/types'
 
 const props = defineProps<{
   visible: boolean
@@ -148,7 +140,7 @@ const close = () => {
             @click="close"
             class="p-2 -ml-2 rounded-full bg-gray-100 dark:bg-zinc-800 text-gray-500 hover:bg-gray-200 transition-colors"
           >
-            <el-icon class="text-xl"><Close /></el-icon>
+            <el-icon class="text-xl"><i-ep-close /></el-icon>
           </button>
           <h2 class="font-bold text-lg text-gray-800 dark:text-white">選擇訓練動作</h2>
           <button
@@ -237,7 +229,7 @@ const close = () => {
                 </div>
               </div>
               <template #suffix>
-                <el-icon class="text-gray-300"><Plus /></el-icon>
+                <el-icon class="text-gray-300"><i-ep-plus /></el-icon>
               </template>
             </BaseListItem>
           </div>

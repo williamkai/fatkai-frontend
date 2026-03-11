@@ -1,14 +1,6 @@
 <script setup lang="ts">
-import { Check, Close } from '@element-plus/icons-vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
-import { onMounted, reactive, ref } from 'vue'
-
 import { adminModuleAPI } from '../api'
 import type { AccessLogQueryParams, UserModuleAccessItem } from '../types'
-
-import BaseCard from '@/components/Base/BaseCard.vue'
-import BaseLoading from '@/components/Base/BaseLoading.vue'
-import BasePagination from '@/components/Base/BasePagination.vue'
 
 const accessLogs = ref<UserModuleAccessItem[]>([])
 const isLoadingLogs = ref(false)
@@ -137,7 +129,7 @@ onMounted(() => {
               class="p-1.5 rounded-lg text-gray-400 hover:text-green-500 transition-colors"
               title="核准開通"
             >
-              <el-icon><Check /></el-icon>
+              <el-icon><i-ep-check /></el-icon>
             </button>
             <button
               v-if="row.status !== 'rejected'"
@@ -145,7 +137,7 @@ onMounted(() => {
               class="p-1.5 rounded-lg text-gray-400 hover:text-red-500 transition-colors"
               title="拒絕/撤銷"
             >
-              <el-icon><Close /></el-icon>
+              <el-icon><i-ep-close /></el-icon>
             </button>
           </div>
         </template>

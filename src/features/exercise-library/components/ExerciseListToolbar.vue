@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import BaseListToolbar from '@/components/Base/BaseListToolbar.vue'
-import { Sort } from '@element-plus/icons-vue'
 import type { ExerciseScope } from '../types'
 
 // ==========================================
@@ -134,7 +132,7 @@ const handleToggleOrder = () => {
           @update:model-value="handleSortChange"
         >
           <template #prefix>
-            <el-icon class="text-gray-400"><Sort /></el-icon>
+            <el-icon class="text-gray-400"><i-ep-sort /></el-icon>
           </template>
           <el-option label="最近更新" value="updated_at" />
           <el-option label="名稱" value="name" />
@@ -148,7 +146,7 @@ const handleToggleOrder = () => {
           class="p-2 text-gray-500 hover:text-orange-600 transition-colors"
         >
           <el-icon :class="{ 'rotate-180': order === 'asc' }" class="transition-transform">
-            <Sort />
+            <i-ep-sort />
           </el-icon>
         </button>
       </div>

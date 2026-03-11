@@ -1,8 +1,4 @@
 <script setup lang="ts">
-import BaseListItem from '@/components/Base/BaseListItem.vue' // 1. 引入 Base
-import ListActions from '@/components/Base/ListActions.vue'
-import { Lock } from '@element-plus/icons-vue'
-import { computed } from 'vue'
 import type { ExerciseItem } from '../types'
 
 const props = defineProps<{ exercise: ExerciseItem }>()
@@ -41,7 +37,7 @@ const partColorClass = computed(() => {
             {{ exercise.name }}
           </h3>
           <el-icon v-if="!exercise.is_public" class="text-amber-500 text-xs">
-            <Lock />
+            <i-ep-lock />
           </el-icon>
         </div>
         <p class="text-xs text-gray-400">{{ exercise.exercise_type || '未分類器材' }}</p>

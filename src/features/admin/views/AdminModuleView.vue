@@ -1,10 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 
-import PageHeader from '@/components/Base/PageHeader.vue'
-import AdminModuleAudit from '../components/AdminModuleAudit.vue'
-import AdminModuleSetting from '../components/AdminModuleSetting.vue'
-
 const activeTab = ref('audit')
 </script>
 

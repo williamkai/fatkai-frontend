@@ -1,9 +1,5 @@
 <script setup lang="ts">
-import { Close, CopyDocument, Search } from '@element-plus/icons-vue'
-import { ElMessage } from 'element-plus'
-import { reactive, ref, watch } from 'vue'
 import { workoutLogAPI } from '../api'
-import WorkoutLogCard from '../components/WorkoutLogCard.vue'
 import type { WorkoutLogItem, WorkoutLogQueryParams } from '../types'
 
 const props = defineProps<{
@@ -101,11 +97,11 @@ const close = () => emit('update:visible', false)
             @click="close"
             class="p-2 -ml-2 rounded-full hover:bg-gray-100 dark:hover:bg-zinc-800 transition-colors"
           >
-            <el-icon class="text-xl text-gray-500"><Close /></el-icon>
+            <el-icon class="text-xl text-gray-500"><i-ep-close /></el-icon>
           </button>
 
           <h2 class="font-bold text-lg dark:text-white flex items-center gap-2">
-            <el-icon><CopyDocument /></el-icon> 選擇歷史課表
+            <el-icon><i-ep-copy-document /></el-icon> 選擇歷史課表
           </h2>
 
           <div class="w-8"></div>
@@ -115,7 +111,7 @@ const close = () => emit('update:visible', false)
           <div class="relative group">
             <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
               <el-icon class="text-gray-400 group-focus-within:text-indigo-500 transition-colors"
-                ><Search
+                ><i-ep-search
               /></el-icon>
             </div>
             <input

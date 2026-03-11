@@ -1,9 +1,4 @@
 <script setup lang="ts">
-import ThemeToggle from '@/components/ThemeToggle/ThemeToggle.vue'
-import { useAuthStore } from '@/stores/auth'
-import { ref } from 'vue'
-import { RouterLink, RouterView, useRouter } from 'vue-router'
-
 const authStore = useAuthStore()
 const router = useRouter()
 const isSidebarOpen = ref(false)

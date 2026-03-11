@@ -1,18 +1,5 @@
 <script setup lang="ts">
-import { Delete, Plus, Timer } from '@element-plus/icons-vue'
-import type { CreateWorkoutSetData } from '../types'
-
-// 定義資料介面
-export interface SessionSet extends CreateWorkoutSetData {
-  _tempId: number
-}
-
-export interface SessionExerciseItem {
-  exercise_id: number
-  name: string
-  part: string
-  sets: SessionSet[]
-}
+import type { SessionExerciseItem, SessionSet } from '../types'
 
 defineProps<{
   exercise: SessionExerciseItem
@@ -67,7 +54,7 @@ const triggerRest = (set: SessionSet) => {
         @click="emit('remove-exercise')"
         class="text-gray-400 hover:text-red-500 p-1.5 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors"
       >
-        <el-icon><Delete /></el-icon>
+        <el-icon><i-ep-delete /></el-icon>
       </button>
     </div>
 
@@ -132,7 +119,7 @@ const triggerRest = (set: SessionSet) => {
             @click="triggerRest(set)"
             class="text-indigo-500 hover:text-indigo-600 bg-indigo-50 dark:bg-indigo-900/20 p-1.5 rounded-lg transition-colors active:scale-95 flex items-center gap-1 w-full justify-center"
           >
-            <el-icon><Timer /></el-icon>
+            <el-icon><i-ep-timer /></el-icon>
             <span v-if="set.rest_seconds" class="text-[10px] font-bold"
               >{{ set.rest_seconds }}s</span
             >
@@ -144,7 +131,7 @@ const triggerRest = (set: SessionSet) => {
             @click="handleRemoveSet(idx)"
             class="text-gray-300 hover:text-red-400 transition-colors p-1"
           >
-            <el-icon><Delete /></el-icon>
+            <el-icon><i-ep-delete /></el-icon>
           </button>
         </div>
       </div>
@@ -153,7 +140,7 @@ const triggerRest = (set: SessionSet) => {
         @click="handleAddSet"
         class="w-full py-2.5 mt-2 rounded-xl border border-dashed border-gray-200 dark:border-zinc-700 text-xs font-bold text-gray-400 hover:text-indigo-500 hover:border-indigo-300 hover:bg-indigo-50/50 dark:hover:bg-zinc-800 transition-all flex items-center justify-center gap-1 active:scale-[0.99]"
       >
-        <el-icon><Plus /></el-icon> 新增一組 (Add Set)
+        <el-icon><i-ep-plus /></el-icon> 新增一組 (Add Set)
       </button>
     </div>
   </div>

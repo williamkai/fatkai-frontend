@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import BaseCard from '@/components/Base/BaseCard.vue'
-// 1. 技術棧資料 (這邊維持不變，因為這是你的工具)
 const techStack = [
   {
     category: 'Frontend 前端',

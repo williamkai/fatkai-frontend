@@ -1,6 +1,3 @@
-// src/composables/useFoodList.ts
-import { useBaseList } from '@/composables/useBaseList'
-import { onMounted } from 'vue'
 import { foodItemAPI } from '../api'
 import type { FoodItem, FoodQueryParams } from '../types'
 

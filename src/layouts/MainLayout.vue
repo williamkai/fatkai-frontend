@@ -1,7 +1,4 @@
-<script setup lang="ts">
-import TheHeader from '@/components/Layout/TheHeader.vue'
-import { RouterView } from 'vue-router'
-</script>
+<script setup lang="ts"></script>
 
 <template>
   <div

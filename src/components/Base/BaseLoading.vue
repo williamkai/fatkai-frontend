@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-
 type ThemeColor = 'indigo' | 'orange' | 'blue' | 'green'
 
 const props = withDefaults(

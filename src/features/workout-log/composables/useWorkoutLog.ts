@@ -1,6 +1,4 @@
 import { formatDateLocal } from '@/core/date' // 1. 改從這裡引入
-import { ElMessage, ElMessageBox } from 'element-plus'
-import { ref, watch } from 'vue'
 import { workoutLogAPI } from '../api'
 import type {
   CreateWorkoutLogData,

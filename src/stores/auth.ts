@@ -1,10 +1,9 @@
 // src/stores/auth.ts
 import { ROLE_NAME_MAP } from '@/core/constants'
 import { SystemModuleCode, UserRole } from '@/core/types'
-import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
+
 // 這裡引用等一下要建立的 API 型別
-import type { RefreshPayload, TokenPayload, UserInfo } from '@/features/auth'
+import type { RefreshPayload, TokenPayload, UserInfo } from '@/features/auth/types'
 
 export const useAuthStore = defineStore(
   'auth',

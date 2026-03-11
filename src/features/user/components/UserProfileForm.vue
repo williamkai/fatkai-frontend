@@ -1,9 +1,4 @@
 <script setup lang="ts">
-import BaseCard from '@/components/Base/BaseCard.vue'
-import BaseLoading from '@/components/Base/BaseLoading.vue'
-import { useAuthStore } from '@/stores/auth'
-import { ElMessage } from 'element-plus'
-import { onMounted, reactive, ref } from 'vue'
 import { userAPI } from '../api'
 import type { UpdateProfileData } from '../types'
 

@@ -1,8 +1,4 @@
 <script setup lang="ts">
-import BaseCard from '@/components/Base/BaseCard.vue' // 引入外殼
-import CardActions from '@/components/Base/CardActions.vue'
-import { Lock } from '@element-plus/icons-vue'
-import { computed } from 'vue'
 import type { FoodItem } from '../types'
 
 const props = defineProps<{ food: FoodItem }>()
@@ -38,7 +34,7 @@ const gradientClass = computed(() => {
         v-if="isPrivate"
         class="bg-black/20 backdrop-blur-md text-white px-2 py-0.5 rounded text-[10px] font-bold flex items-center gap-1 shadow-sm"
       >
-        <el-icon><Lock /></el-icon>
+        <el-icon><i-ep-lock /></el-icon>
       </span>
     </div>
 

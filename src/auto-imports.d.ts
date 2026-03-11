@@ -7,7 +7,8 @@
 export {}
 declare global {
   const EffectScope: typeof import('vue').EffectScope
-  const ElMessage: typeof import('element-plus/es').ElMessage
+  const ElMessage: typeof import('element-plus').ElMessage
+  const ElMessageBox: typeof import('element-plus').ElMessageBox
   const acceptHMRUpdate: typeof import('pinia').acceptHMRUpdate
   const computed: typeof import('vue').computed
   const createApp: typeof import('vue').createApp
@@ -69,15 +70,27 @@ declare global {
   const triggerRef: typeof import('vue').triggerRef
   const unref: typeof import('vue').unref
   const useAttrs: typeof import('vue').useAttrs
+  const useAuthStore: typeof import('./stores/auth').useAuthStore
+  const useBaseList: typeof import('./composables/useBaseList').useBaseList
+  const useCounterStore: typeof import('./stores/counter').useCounterStore
   const useCssModule: typeof import('vue').useCssModule
   const useCssVars: typeof import('vue').useCssVars
+  const useDietBasket: typeof import('./features/diet-log/composables/useDietBasket').useDietBasket
+  const useDietLog: typeof import('./features/diet-log/composables/useDietLog').useDietLog
+  const useExerciseList: typeof import('./features/exercise-library/composables/useExerciseList').useExerciseList
+  const useFoodList: typeof import('./features/food-library/composables/useFoodList').useFoodList
   const useId: typeof import('vue').useId
   const useLink: typeof import('vue-router').useLink
   const useModel: typeof import('vue').useModel
+  const useRestTimer: typeof import('./features/workout-log/composables/useRestTimer').useRestTimer
   const useRoute: typeof import('vue-router').useRoute
   const useRouter: typeof import('vue-router').useRouter
   const useSlots: typeof import('vue').useSlots
+  const useTemplate: typeof import('./features/_template/composables/useTemplate').useTemplate
   const useTemplateRef: typeof import('vue').useTemplateRef
+  const useThemeStore: typeof import('./stores/theme').useThemeStore
+  const useWorkoutLog: typeof import('./features/workout-log/composables/useWorkoutLog').useWorkoutLog
+  const useWorkoutSession: typeof import('./features/workout-log/composables/useWorkoutSession').useWorkoutSession
   const watch: typeof import('vue').watch
   const watchEffect: typeof import('vue').watchEffect
   const watchPostEffect: typeof import('vue').watchPostEffect
@@ -88,4 +101,10 @@ declare global {
   // @ts-ignore
   export type { Component, Slot, Slots, ComponentPublicInstance, ComputedRef, DirectiveBinding, ExtractDefaultPropTypes, ExtractPropTypes, ExtractPublicPropTypes, InjectionKey, PropType, Ref, ShallowRef, MaybeRef, MaybeRefOrGetter, VNode, WritableComputedRef } from 'vue'
   import('vue')
+  // @ts-ignore
+  export type { BaseApi } from './composables/useBaseList'
+  import('./composables/useBaseList')
+  // @ts-ignore
+  export type { ViewMode } from './features/workout-log/composables/useWorkoutLog'
+  import('./features/workout-log/composables/useWorkoutLog')
 }

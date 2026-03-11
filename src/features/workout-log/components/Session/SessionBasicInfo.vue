@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import { EditPen, Setting } from '@element-plus/icons-vue'
-
 // 這裡使用 v-model 的多重綁定功能
 const title = defineModel<string>('title', { required: true })
 const note = defineModel<string>('note')
@@ -31,7 +29,7 @@ const TITLE_PRESETS = ['胸部訓練', '背部訓練', '腿部訓練', '肩部�
         @click="emit('toggleMode')"
         class="text-xs text-indigo-500 bg-indigo-50 dark:bg-indigo-900/30 px-2 py-1 rounded-lg font-bold flex items-center gap-1 hover:bg-indigo-100 transition-colors"
       >
-        <el-icon><EditPen /></el-icon> 補登/調整
+        <el-icon><i-ep-edit-pen /></el-icon> 補登/調整
       </button>
     </div>
 
@@ -63,7 +61,7 @@ const TITLE_PRESETS = ['胸部訓練', '背部訓練', '腿部訓練', '肩部�
 
     <div class="flex items-center justify-between bg-gray-50 dark:bg-zinc-800 p-3 rounded-xl">
       <div class="flex items-center gap-2 text-gray-500 dark:text-gray-400">
-        <el-icon><Setting /></el-icon>
+        <el-icon><i-ep-setting /></el-icon>
         <span class="text-xs font-bold">預設組休時間</span>
       </div>
       <div class="flex items-center gap-2">

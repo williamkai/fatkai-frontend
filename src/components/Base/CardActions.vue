@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import { Edit, Delete } from '@element-plus/icons-vue'
-
 const emit = defineEmits<{
   (e: 'edit'): void
   (e: 'delete'): void
@@ -16,14 +14,14 @@ const emit = defineEmits<{
       class="p-2 bg-white/90 dark:bg-zinc-800/90 text-indigo-600 dark:text-indigo-400 rounded-xl shadow-sm hover:shadow-md border border-gray-100 dark:border-zinc-700 hover:bg-indigo-50 dark:hover:bg-zinc-700 transition-all active:scale-95"
       title="編輯"
     >
-      <el-icon><Edit /></el-icon>
+      <el-icon><i-ep-edit /></el-icon>
     </button>
     <button
       @click.stop="emit('delete')"
       class="p-2 bg-white/90 dark:bg-zinc-800/90 text-red-500 dark:text-red-400 rounded-xl shadow-sm hover:shadow-md border border-gray-100 dark:border-zinc-700 hover:bg-red-50 dark:hover:bg-red-900/20 transition-all active:scale-95"
       title="刪除"
     >
-      <el-icon><Delete /></el-icon>
+      <el-icon><i-ep-delete /></el-icon>
     </button>
   </div>
 </template>

@@ -78,3 +78,14 @@ export interface WorkoutLogQueryParams {
   page?: number
   per_page?: number
 }
+
+export interface SessionExerciseItem {
+  exercise_id: number
+  name: string | null
+  part: string
+  sets: SessionSet[]
+}
+
+export interface SessionSet extends CreateWorkoutSetData {
+  _tempId: number
+}

@@ -1,7 +1,6 @@
 // src/utils/handlingErrors.ts
 import type { ApiResponse } from '@/core/types'
 import type { AxiosError } from 'axios'
-import { ElMessage } from 'element-plus'
 
 /**
  * 全域錯誤處理器

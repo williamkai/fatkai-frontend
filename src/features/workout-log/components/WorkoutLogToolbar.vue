@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import { ArrowLeft, ArrowRight, Calendar, Close, Search } from '@element-plus/icons-vue'
-import { computed, watch } from 'vue'
 import type { ViewMode } from '../composables/useWorkoutLog'
 
 interface Props {
@@ -76,7 +74,7 @@ const clearKeyword = () => {
           <div
             class="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-indigo-500 transition-colors"
           >
-            <el-icon class="text-lg"><Search /></el-icon>
+            <el-icon class="text-lg"><i-ep-search /></el-icon>
           </div>
 
           <input
@@ -93,7 +91,7 @@ const clearKeyword = () => {
             @click="clearKeyword"
             class="absolute right-3 top-1/2 -translate-y-1/2 w-6 h-6 flex items-center justify-center rounded-full bg-gray-200 dark:bg-zinc-700 text-gray-500 hover:text-red-500 transition-colors"
           >
-            <el-icon><Close /></el-icon>
+            <el-icon><i-ep-close /></el-icon>
           </button>
         </div>
 
@@ -122,7 +120,7 @@ const clearKeyword = () => {
             @click="emit('navigate', -1)"
             class="w-10 h-10 flex items-center justify-center rounded-xl bg-white dark:bg-zinc-800 text-gray-400 hover:text-indigo-600 shadow-sm active:scale-95 transition-all"
           >
-            <el-icon><ArrowLeft /></el-icon>
+            <el-icon><i-ep-arrow-left /></el-icon>
           </button>
 
           <div class="flex flex-col items-center">
@@ -138,7 +136,7 @@ const clearKeyword = () => {
             @click="emit('navigate', 1)"
             class="w-10 h-10 flex items-center justify-center rounded-xl bg-white dark:bg-zinc-800 text-gray-400 hover:text-indigo-600 shadow-sm active:scale-95 transition-all"
           >
-            <el-icon><ArrowRight /></el-icon>
+            <el-icon><i-ep-arrow-right /></el-icon>
           </button>
         </div>
 
@@ -147,7 +145,7 @@ const clearKeyword = () => {
             <div
               class="absolute inset-0 bg-white dark:bg-zinc-800 rounded-xl ring-1 ring-gray-200 dark:ring-zinc-700 flex items-center justify-center px-3 gap-2"
             >
-              <el-icon class="text-gray-400"><Calendar /></el-icon>
+              <el-icon class="text-gray-400"><i-ep-calendar /></el-icon>
               <span class="text-xs font-bold text-gray-700 dark:text-gray-200 font-mono">{{
                 dateRange.start || '開始日期'
               }}</span>
@@ -166,7 +164,7 @@ const clearKeyword = () => {
             <div
               class="absolute inset-0 bg-white dark:bg-zinc-800 rounded-xl ring-1 ring-gray-200 dark:ring-zinc-700 flex items-center justify-center px-3 gap-2"
             >
-              <el-icon class="text-gray-400"><Calendar /></el-icon>
+              <el-icon class="text-gray-400"><i-ep-calendar /></el-icon>
               <span class="text-xs font-bold text-gray-700 dark:text-gray-200 font-mono">{{
                 dateRange.end || '結束日期'
               }}</span>

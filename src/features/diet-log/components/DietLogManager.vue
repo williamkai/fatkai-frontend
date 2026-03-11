@@ -1,11 +1,6 @@
 <script setup lang="ts">
-import { ArrowDown, Close, Delete, Search } from '@element-plus/icons-vue'
-import { ElMessage } from 'element-plus'
-import { ref, watch } from 'vue'
 import { dietLogAPI } from '../api'
-import { useDietBasket } from '../composables/useDietBasket' // 1. 引入新邏輯
-
-import { type FoodItem, FoodFormDialog, useFoodList } from '@/features/food-library'
+import type { FoodItem } from '@/features/food-library/types'
 
 const props = defineProps<{
   visible: boolean
@@ -128,7 +123,7 @@ const closeDrawer = () => emit('update:visible', false)
             @click="closeDrawer"
             class="p-2 -ml-2 rounded-full hover:bg-gray-100 dark:hover:bg-zinc-800 transition-colors"
           >
-            <el-icon class="text-xl text-gray-500"><Close /></el-icon>
+            <el-icon class="text-xl text-gray-500"><i-ep-close /></el-icon>
           </button>
 
           <h2 class="font-bold text-lg dark:text-white">選擇食物</h2>
@@ -145,7 +140,7 @@ const closeDrawer = () => emit('update:visible', false)
           <div class="relative group">
             <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
               <el-icon class="text-gray-400 group-focus-within:text-indigo-500 transition-colors"
-                ><Search
+                ><i-ep-search
               /></el-icon>
             </div>
             <input
@@ -252,7 +247,7 @@ const closeDrawer = () => emit('update:visible', false)
                 class="transition-transform duration-300 text-gray-400"
                 :class="{ 'rotate-180': !isBasketExpanded }"
               >
-                <ArrowDown />
+                <i-ep-arrow-down />
               </el-icon>
             </div>
             <span class="text-sm font-black text-indigo-600 dark:text-indigo-400">
@@ -267,7 +262,7 @@ const closeDrawer = () => emit('update:visible', false)
                   @click="removeFromBasket(idx)"
                   class="shrink-0 w-8 h-8 flex items-center justify-center rounded-full text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
                 >
-                  <el-icon><Delete /></el-icon>
+                  <el-icon><i-ep-delete /></el-icon>
                 </button>
 
                 <div class="flex-1 min-w-0">

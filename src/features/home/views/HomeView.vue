@@ -1,8 +1,4 @@
 <script setup lang="ts">
-import BaseCard from '@/components/Base/BaseCard.vue' // 改用 BaseCard
-import { useAuthStore } from '@/stores/auth'
-import { RouterLink } from 'vue-router'
-
 const authStore = useAuthStore()
 
 // 資料定義
@@ -13,7 +9,7 @@ const features = [
     desc: '建立專屬的食物營養圖鑑，精準計算每日熱量與蛋白質攝取，告別模糊估算。',
     bgClass: 'bg-green-50 dark:bg-green-900/10',
     textClass: 'text-green-600 dark:text-green-400',
-    link: '/food-items',
+    link: '/food-library',
   },
   {
     icon: '💪',
@@ -21,7 +17,7 @@ const features = [
     desc: '紀錄每一次的訓練量、組數與感受度，透過數據視覺化見證力量的成長軌跡。',
     bgClass: 'bg-orange-50 dark:bg-orange-900/10',
     textClass: 'text-orange-600 dark:text-orange-400',
-    link: '/exercises',
+    link: '/exercise-library',
   },
   {
     icon: '🛠️',
@@ -56,13 +52,13 @@ const features = [
       <div class="flex justify-center gap-4">
         <template v-if="authStore.user">
           <RouterLink
-            to="/food-items"
+            to="/food-library"
             class="px-8 py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold shadow-lg shadow-indigo-500/30 transition-all hover:-translate-y-1"
           >
             食物庫
           </RouterLink>
           <RouterLink
-            to="/exercises"
+            to="/exercise-library"
             class="px-8 py-3 bg-white hover:bg-gray-50 text-gray-700 border border-gray-200 rounded-xl font-bold shadow-sm transition-all hover:-translate-y-1 dark:bg-zinc-800 dark:text-gray-200 dark:border-zinc-700 dark:hover:bg-zinc-700"
           >
             動作庫

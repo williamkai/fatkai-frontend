@@ -1,5 +1,4 @@
 // src/composables/useRestTimer.ts
-import { computed, ref } from 'vue'
 
 // 預設休息時間 (秒)
 const DEFAULT_REST_SECONDS = 90

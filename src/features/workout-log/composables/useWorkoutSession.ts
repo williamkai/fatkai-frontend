@@ -1,19 +1,7 @@
 // src/composables/useWorkoutSession.ts
 import { combineDateTime, formatDateTimeLocal } from '@/core/date' // 引入工具
-import type { ExerciseItem } from '@/features/exercise-library'
-import { ref } from 'vue'
-import type { CreateWorkoutLogData, CreateWorkoutSetData, WorkoutLogItem } from '../types'
-
-export interface SessionSet extends CreateWorkoutSetData {
-  _tempId: number
-}
-
-export interface SessionExerciseItem {
-  exercise_id: number
-  name: string | null
-  part: string
-  sets: SessionSet[]
-}
+import type { ExerciseItem } from '@/features/exercise-library/types'
+import type { CreateWorkoutLogData, WorkoutLogItem, SessionExerciseItem } from '../types'
 
 export function useWorkoutSession() {
   // --- 狀態 ---

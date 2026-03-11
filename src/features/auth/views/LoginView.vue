@@ -1,10 +1,4 @@
 <script setup lang="ts">
-import BaseCard from '@/components/Base/BaseCard.vue' // 使用 BaseCard
-import { useAuthStore } from '@/stores/auth'
-import { Lock, User } from '@element-plus/icons-vue' // 引入 Icon
-import { ElMessage } from 'element-plus'
-import { reactive, ref, watchEffect } from 'vue'
-import { useRouter } from 'vue-router'
 import { authAPI } from '../api'
 import type { LoginData } from '../types'
 
@@ -67,9 +61,12 @@ const handleSubmit = async () => {
             v-model="loginForm.username"
             size="large"
             placeholder="請輸入帳號"
-            :prefix-icon="User"
             class="custom-input"
-          />
+          >
+            <template #prefix>
+              <el-icon><i-ep-user /></el-icon>
+            </template>
+          </el-input>
         </div>
 
         <div class="space-y-2">
@@ -80,10 +77,13 @@ const handleSubmit = async () => {
             size="large"
             placeholder="••••••••"
             show-password
-            :prefix-icon="Lock"
             class="custom-input"
             @keyup.enter="handleSubmit"
-          />
+          >
+            <template #prefix>
+              <el-icon><i-ep-lock /></el-icon>
+            </template>
+          </el-input>
         </div>
 
         <el-button

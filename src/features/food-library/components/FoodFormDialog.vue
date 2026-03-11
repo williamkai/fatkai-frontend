@@ -1,8 +1,5 @@
 <script setup lang="ts">
-import BaseFormDialog from '@/components/Base/BaseFormDialog.vue' // 引入共用底座
-import { ArrowDown } from '@element-plus/icons-vue'
-import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
-import { computed, reactive, ref, watch } from 'vue'
+import type { FormInstance, FormRules } from 'element-plus'
 import { foodItemAPI } from '../api'
 import type { CreateFoodData, FoodItem } from '../types'
 
@@ -238,7 +235,7 @@ const handleDialogClose = () => {
           class="flex items-center gap-1 text-sm text-gray-500 font-bold hover:text-indigo-600 transition mb-3"
         >
           <el-icon :class="{ 'rotate-180': showAdvanced }" class="transition-transform">
-            <ArrowDown />
+            <i-ep-arrow-down />
           </el-icon>
           {{ showAdvanced ? '收起詳細資訊' : '展開詳細資訊 (糖、纖維、鈉...)' }}
         </button>

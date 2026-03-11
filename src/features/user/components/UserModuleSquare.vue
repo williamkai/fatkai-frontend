@@ -1,8 +1,4 @@
 <script setup lang="ts">
-import BaseCard from '@/components/Base/BaseCard.vue'
-import BaseLoading from '@/components/Base/BaseLoading.vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
-import { onMounted, ref } from 'vue'
 import { userAPI } from '../api'
 import type { AvailableModule } from '../types'
 

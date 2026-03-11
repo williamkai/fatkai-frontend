@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import { ArrowLeft, ArrowRight, Calendar } from '@element-plus/icons-vue'
-import { computed, ref } from 'vue'
 import type { DailySummary } from '../types'
 
 // 1. Props 與 Emits
@@ -114,7 +112,7 @@ const MACROS_CONFIG = [
               @click="changeDate(-1)"
               class="p-3 hover:bg-white dark:hover:bg-zinc-700 rounded-xl transition-all shadow-sm hover:shadow text-gray-500 dark:text-gray-400 active:scale-95"
             >
-              <el-icon><ArrowLeft /></el-icon>
+              <el-icon><i-ep-arrow-left /></el-icon>
             </button>
 
             <div
@@ -128,7 +126,7 @@ const MACROS_CONFIG = [
                 class="text-lg font-black text-gray-800 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors flex items-center justify-center gap-2"
               >
                 {{ displayDate }}
-                <el-icon class="text-xs opacity-50"><Calendar /></el-icon>
+                <el-icon class="text-xs opacity-50"><i-ep-calendar /></el-icon>
               </h3>
             </div>
 
@@ -136,7 +134,7 @@ const MACROS_CONFIG = [
               @click="changeDate(1)"
               class="p-3 hover:bg-white dark:hover:bg-zinc-700 rounded-xl transition-all shadow-sm hover:shadow text-gray-500 dark:text-gray-400 active:scale-95"
             >
-              <el-icon><ArrowRight /></el-icon>
+              <el-icon><i-ep-arrow-right /></el-icon>
             </button>
           </div>
 

@@ -1,15 +1,6 @@
 <script setup lang="ts">
-import { Delete, Edit } from '@element-plus/icons-vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
-import { onMounted, reactive, ref } from 'vue'
-
-// 假設你的 API 封裝在此路徑，若有差異請微調
 import { adminRoleAPI } from '../api'
 import type { RoleItem } from '../types'
-
-import BaseFormDialog from '@/components/Base/BaseFormDialog.vue'
-import BaseLoading from '@/components/Base/BaseLoading.vue'
-import PageHeader from '@/components/Base/PageHeader.vue'
 
 // --- 狀態管理 ---
 const roles = ref<RoleItem[]>([])
@@ -193,13 +184,13 @@ onMounted(() => {
                 @click="openDialog(row)"
                 class="p-1.5 rounded-lg text-gray-400 hover:text-orange-600 transition-colors"
               >
-                <el-icon><Edit /></el-icon>
+                <el-icon><i-ep-edit /></el-icon>
               </button>
               <button
                 @click="handleDelete(row.id, row.display_name)"
                 class="p-1.5 rounded-lg text-gray-400 hover:text-red-500 transition-colors"
               >
-                <el-icon><Delete /></el-icon>
+                <el-icon><i-ep-delete /></el-icon>
               </button>
             </div>
           </template>

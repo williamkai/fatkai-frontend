@@ -1,15 +1,6 @@
 <script setup lang="ts">
-import { Delete, Edit } from '@element-plus/icons-vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
-import { onMounted, reactive, ref } from 'vue'
-
 import { adminModuleAPI } from '../api'
-
 import type { SystemModuleItem } from '../types'
-
-import BaseCard from '@/components/Base/BaseCard.vue'
-import BaseFormDialog from '@/components/Base/BaseFormDialog.vue'
-import BaseLoading from '@/components/Base/BaseLoading.vue'
 
 const modules = ref<SystemModuleItem[]>([])
 const isLoadingModules = ref(false)
@@ -148,13 +139,13 @@ onMounted(() => {
               @click="openModuleDialog(row)"
               class="p-1.5 rounded-lg text-gray-400 hover:text-indigo-600 transition-colors"
             >
-              <el-icon><Edit /></el-icon>
+              <el-icon><i-ep-edit /></el-icon>
             </button>
             <button
               @click="deleteModule(row.id, row.name)"
               class="p-1.5 rounded-lg text-gray-400 hover:text-red-500 transition-colors"
             >
-              <el-icon><Delete /></el-icon>
+              <el-icon><i-ep-delete /></el-icon>
             </button>
           </div>
         </template>

@@ -1,7 +1,5 @@
-import { ref, reactive } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
 // 1. 引入全域定義的型別
-import type { ApiResponse, PaginatedData } from '@/utils/types'
+import type { ApiResponse, PaginatedData } from '@/core/types'
 
 // 2. 定義 API 介面
 // T: 資料實體 (如 FoodItem)

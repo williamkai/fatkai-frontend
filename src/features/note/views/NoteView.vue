@@ -1,13 +1,5 @@
 <script setup lang="ts">
-import BaseCard from '@/components/Base/BaseCard.vue'
-import BaseLoading from '@/components/Base/BaseLoading.vue'
-import BasePagination from '@/components/Base/BasePagination.vue'
-import PageHeader from '@/components/Base/PageHeader.vue'
-import { Delete, Plus, Search } from '@element-plus/icons-vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
-import { onMounted, reactive, ref } from 'vue'
 import { noteAPI } from '../api'
-import VditorEditor from '../components/VditorEditor.vue'
 import type { NoteQueryParams, NoteRead } from '../types'
 
 // --- 狀態管理 ---
@@ -164,7 +156,7 @@ onMounted(() => {
                 @click="handleCreate"
                 class="p-2 text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 rounded-lg transition-colors"
               >
-                <el-icon><Plus /></el-icon>
+                <el-icon><i-ep-plus /></el-icon>
               </button>
             </div>
 
@@ -174,7 +166,7 @@ onMounted(() => {
               @keyup.enter="fetchNotes"
             >
               <template #prefix
-                ><el-icon><Search /></el-icon
+                ><el-icon><i-ep-search /></el-icon
               ></template>
             </el-input>
 
@@ -208,7 +200,7 @@ onMounted(() => {
                       @click.stop="handleDelete(note)"
                       class="opacity-0 group-hover:opacity-100 p-1.5 text-gray-400 hover:text-red-500 transition-all"
                     >
-                      <el-icon><Delete /></el-icon>
+                      <el-icon><i-ep-delete /></el-icon>
                     </button>
                   </div>
                 </div>

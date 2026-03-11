@@ -1,6 +1,4 @@
 import { SystemModuleCode, UserRole } from '@/core/types'
-import { useAuthStore } from '@/stores/auth'
-import { ElMessage } from 'element-plus'
 import { createRouter, createWebHistory } from 'vue-router'
 
 import adminRoutes from '@/features/admin/routes'

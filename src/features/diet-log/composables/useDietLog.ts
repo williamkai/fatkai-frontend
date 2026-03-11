@@ -1,6 +1,5 @@
 // src/composables/useDietLog.ts
 import { formatDateLocal } from '@/core/date' // 引入工具
-import { ref, watch } from 'vue'
 import { dietLogAPI } from '../api'
 import type { DailySummary, DietLogItem, DietLogQueryParams, UpdateDietLogData } from '../types'
 

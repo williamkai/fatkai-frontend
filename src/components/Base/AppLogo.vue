@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { RouterLink } from 'vue-router'
 import logoImg from '@/assets/logo.png' // 確認你的路徑
 
 // 樣式變數直接寫這，因為只有這裡用

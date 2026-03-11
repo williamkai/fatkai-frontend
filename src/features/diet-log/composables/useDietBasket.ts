@@ -1,7 +1,5 @@
 import { formatTimeLocal } from '@/core/date' // 引入工具
-import type { FoodItem } from '@/features/food-library'
-import { ElMessage } from 'element-plus'
-import { computed, ref } from 'vue'
+import type { FoodItem } from '@/features/food-library/types'
 import type { BasketItem } from '../types'
 
 export function useDietBasket() {

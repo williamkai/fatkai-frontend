@@ -1,6 +1,5 @@
 // src/utils/request.ts
 import type { ApiResponse } from '@/core/types'
-import { useAuthStore } from '@/stores/auth'
 import type {
   AxiosError,
   AxiosInstance,

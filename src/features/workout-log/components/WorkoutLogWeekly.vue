@@ -1,9 +1,6 @@
 <script setup lang="ts">
 import { formatDateLocal } from '@/core/date'
-import { Plus } from '@element-plus/icons-vue'
-import { computed, ref } from 'vue'
 import type { WorkoutLogItem } from '../types'
-import WorkoutLogCard from './WorkoutLogCard.vue'
 
 const props = defineProps<{
   logs: WorkoutLogItem[]
@@ -122,7 +119,7 @@ const handleDayClick = (dateStr: string) => {
             class="w-full h-24 rounded-2xl border-2 border-dashed border-gray-100 dark:border-zinc-800 hover:border-indigo-200 dark:hover:border-indigo-700 bg-gray-50/30 dark:bg-zinc-900/30 transition-all flex flex-col items-center justify-center gap-1 group"
           >
             <el-icon class="text-gray-300 group-hover:text-indigo-400 transition-colors"
-              ><Plus
+              ><i-ep-plus
             /></el-icon>
             <span class="text-[10px] font-bold text-gray-300 group-hover:text-indigo-400">ADD</span>
           </button>

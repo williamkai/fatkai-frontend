@@ -1,7 +1,5 @@
 <script setup lang="ts">
 import { formatDateLocal } from '@/core/date'
-import { ArrowRight, Calendar } from '@element-plus/icons-vue'
-import { computed, ref } from 'vue'
 import type { WorkoutLogItem } from '../types'
 
 const props = defineProps<{
@@ -126,7 +124,7 @@ const weekDays = ['一', '二', '三', '四', '五', '六', '日']
           <div
             class="w-8 h-8 rounded-lg bg-indigo-100 dark:bg-indigo-900/30 flex items-center justify-center text-indigo-600"
           >
-            <el-icon><Calendar /></el-icon>
+            <el-icon><i-ep-calendar /></el-icon>
           </div>
           <h3 class="font-bold text-gray-800 dark:text-white">{{ selectedDate }} 訓練詳情</h3>
         </div>
@@ -157,7 +155,7 @@ const weekDays = ['一', '二', '三', '四', '五', '六', '日']
             </span>
           </div>
           <el-icon class="text-gray-300 group-hover:text-indigo-400 transition-colors"
-            ><ArrowRight
+            ><i-ep-arrow-right
           /></el-icon>
         </div>
       </div>

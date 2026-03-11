@@ -1,21 +1,19 @@
 // src/composables/useExerciseList.ts
-import { useBaseList } from '@/composables/useBaseList.ts'
 import type { ApiResponse } from '@/core/types'
 import type { AxiosError } from 'axios'
-import { ElMessage } from 'element-plus'
 import { exerciseAPI } from '../api'
 import type { ExerciseItem, ExerciseQueryParams } from '../types'
 
 export function useExerciseList() {
   // 1. 繼承通用邏輯
   const {
-    list: exerciseList, // 改名
-    total: totalItems, // 改名
+    list: exerciseList,
+    total: totalItems,
     queryParams,
-    fetchData: fetchExercises, // 改名
+    fetchData: fetchExercises,
     handleSearch,
     changePage,
-    handleDelete: baseDelete, // 重新命名，因為我們要包裝它
+    handleDelete: baseDelete,
     isLoading,
   } = useBaseList<ExerciseItem, ExerciseQueryParams>(exerciseAPI, {
     page: 1,

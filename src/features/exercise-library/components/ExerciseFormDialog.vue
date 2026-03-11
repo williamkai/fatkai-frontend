@@ -1,7 +1,5 @@
 <script setup lang="ts">
-import BaseFormDialog from '@/components/Base/BaseFormDialog.vue' // 引入共用底座
-import { type FormInstance, type FormRules, ElMessage } from 'element-plus'
-import { computed, reactive, ref, watch } from 'vue'
+import type { FormInstance, FormRules } from 'element-plus'
 import { exerciseAPI } from '../api'
 import type { CreateExerciseData, ExerciseItem } from '../types'
 
