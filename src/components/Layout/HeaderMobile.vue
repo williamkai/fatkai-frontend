@@ -49,11 +49,11 @@ const groupTitleClass = 'text-xs font-bold text-gray-400 uppercase tracking-wide
     class="absolute top-[calc(100%+0.75rem)] left-0 right-0 bg-white/95 border border-gray-200 rounded-2xl shadow-2xl overflow-hidden md:hidden z-[110] transition-all duration-300 ease-in-out dark:bg-zinc-900/95 dark:border-zinc-800"
     :class="
       isOpen
-        ? 'max-h-[600px] opacity-100 translate-y-0'
+        ? 'max-h-[1000px] opacity-100 translate-y-0'
         : 'max-h-0 opacity-0 -translate-y-4 pointer-events-none'
     "
   >
-    <div class="flex flex-col p-4 space-y-1 overflow-y-auto max-h-[70vh]">
+    <div class="flex flex-col p-4 space-y-1 overflow-y-auto max-h-[40vh]">
       <template v-for="link in links" :key="link.name">
         <template v-if="link.children">
           <div :class="groupTitleClass">{{ link.name }}</div>

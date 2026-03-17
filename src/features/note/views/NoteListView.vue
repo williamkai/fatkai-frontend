@@ -21,7 +21,6 @@ const fetchNotes = async () => {
   try {
     const res = await noteAPI.list(queryParams)
     if (res.result) {
-      // 對齊 PaginatedData 結構
       notes.value = res.data.items
       total.value = res.data.total
     }
@@ -56,23 +55,6 @@ const confirmDelete = async (note: NoteRead) => {
     // 使用者取消或 API 報錯
   }
 }
-const getCoverImage = (content: string): string | null => {
-  const imgRegex = /!\[.*?\]\((.*?)\)/
-  const match = content.match(imgRegex)
-  return match?.[1] ?? null
-}
-
-/**
- * 清理 Markdown 內容，只保留預覽純文字
- */
-const getCleanPreview = (content: string): string => {
-  return content
-    .replace(/!\[.*?\]\(.*?\)/g, '') // 移除圖片標籤
-    .replace(/\[.*?\]\(.*?\)/g, '') // 移除連結標籤
-    .replace(/[#*`>_\-]/g, '') // 移除剩餘符號
-    .trim()
-    .substring(0, 80) // 限制字數
-}
 
 onMounted(fetchNotes)
 </script>
@@ -91,6 +73,7 @@ onMounted(fetchNotes)
     <BaseListToolbar
       v-model:keyword="queryParams.keyword"
       placeholder="關鍵字搜尋..."
+      :show-view-mode="false"
       @search="fetchNotes"
     />
 
@@ -105,68 +88,13 @@ onMounted(fetchNotes)
         @action="handleAction"
       />
       <div v-else class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-6">
-        <BaseCard
+        <NoteCard
           v-for="note in notes"
           :key="note.id"
-          class="group hover:ring-2 hover:ring-indigo-500/50 transition-all cursor-pointer flex flex-col h-[320px] overflow-hidden p-0!"
+          :note="note"
           @click="goToDetail(note.id)"
-        >
-          <div
-            v-if="getCoverImage(note.content)"
-            class="h-32 w-full overflow-hidden border-b border-gray-100 dark:border-zinc-800"
-          >
-            <img
-              :src="getCoverImage(note.content)!"
-              class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
-              alt="cover"
-            />
-          </div>
-          <div v-else class="h-2 bg-indigo-500 w-full"></div>
-
-          <div class="p-5 flex-1 flex flex-col min-w-0">
-            <div class="flex justify-between items-start mb-2">
-              <h3 class="font-bold text-lg text-gray-900 dark:text-white truncate flex-1">
-                {{ note.title }}
-              </h3>
-              <button
-                @click.stop="confirmDelete(note)"
-                class="ml-2 p-1 text-gray-400 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"
-              >
-                <el-icon><i-ep-delete /></el-icon>
-              </button>
-            </div>
-
-            <p class="text-sm text-gray-500 dark:text-gray-400 line-clamp-3 leading-relaxed mb-4">
-              {{ getCleanPreview(note.content) }}
-            </p>
-
-            <div
-              class="mt-auto pt-3 border-t border-gray-50 dark:border-zinc-800 flex items-center justify-between"
-            >
-              <div class="flex gap-1 overflow-hidden">
-                <span
-                  v-for="tag in note.tags
-                    ?.split(',')
-                    .slice(0, 2)
-                    .filter((t) => t.trim())"
-                  :key="tag"
-                  class="text-[10px] bg-gray-100 dark:bg-zinc-800 text-gray-500 px-2 py-0.5 rounded-md font-bold whitespace-nowrap"
-                >
-                  #{{ tag.trim() }}
-                </span>
-                <span
-                  v-if="note.tags && note.tags.split(',').length > 2"
-                  class="text-[10px] text-gray-400"
-                >
-                  ...
-                </span>
-              </div>
-              <span class="text-[10px] text-gray-400 shrink-0">
-                {{ note.updated_at.split('T')[0] }}
-              </span>
-            </div>
-          </div>
-        </BaseCard>
+          @delete="confirmDelete"
+        />
       </div>
 
       <div class="mt-10 flex justify-center">

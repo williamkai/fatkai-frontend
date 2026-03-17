@@ -1,137 +1,203 @@
 <script setup lang="ts">
 import { noteAPI } from '../api'
 import type { NoteRead } from '../types'
-import Vditor from 'vditor'
 
 const route = useRoute()
 const router = useRouter()
-const noteId = Number(route.params.id)
-const themeStore = useThemeStore()
-// --- 狀態 ---
+
 const note = ref<NoteRead | null>(null)
-const isLoading = ref(true)
-const previewRef = ref<HTMLDivElement | null>(null)
-// --- 邏輯 ---
-const renderMarkdown = (content: string) => {
-  if (!previewRef.value) return
+const isLoading = ref(false)
 
-  Vditor.preview(previewRef.value, content, {
-    // 2. 根據目前主題決定 Vditor 模式
-    mode: themeStore.isDark ? 'dark' : 'light',
-    anchor: 1,
-    hljs: { style: themeStore.isDark ? 'dracula' : 'github' },
-    markdown: { toc: true },
-  })
+// --- 目錄 (TOC) 狀態與解析 ---
+interface TOCItem {
+  level: number
+  text: string
 }
+const toc = ref<TOCItem[]>([])
 
-const fetchNoteDetail = async () => {
-  isLoading.value = true
-  try {
-    const res = await noteAPI.getById(noteId)
-    if (res.result) {
-      note.value = res.data
-      nextTick(() => {
-        renderMarkdown(res.data.content)
+const extractTOC = (content: string) => {
+  // 1. 先過濾掉程式碼區塊，避免誤判註解為標題
+  const contentWithoutCode = content.replace(/```[\s\S]*?```/g, '')
+  // 2. 匹配 Markdown 標題 (#)
+  const regex = /^(#{1,6})\s+(.+)$/gm
+  const headings: TOCItem[] = []
+  let match: RegExpExecArray | null
+
+  while ((match = regex.exec(contentWithoutCode)) !== null) {
+    // 加入型別收窄判斷，確保 match[1] 與 match[2] 都有值
+    if (match[1] && match[2]) {
+      headings.push({
+        level: match[1].length,
+        text: match[2].trim(),
       })
     }
+  }
+  toc.value = headings
+}
+
+// --- 捲動至特定標題 ---
+const scrollToHeading = (text: string) => {
+  // 由於 Vditor 渲染後會是原生的 h1~h6，我們直接用 DOM 尋找對應文字並捲動
+  const headers = document.querySelectorAll(
+    '.vditor-reset h1, .vditor-reset h2, .vditor-reset h3, .vditor-reset h4, .vditor-reset h5, .vditor-reset h6',
+  )
+  for (const header of Array.from(headers)) {
+    if (header.textContent?.trim() === text) {
+      header.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      break
+    }
+  }
+}
+
+// --- API 邏輯 ---
+const fetchNote = async () => {
+  isLoading.value = true
+  try {
+    const id = Number(route.params.id)
+    const res = await noteAPI.getById(id)
+    if (res.result) {
+      note.value = res.data
+      extractTOC(res.data.content)
+    }
   } catch (error) {
-    console.error('Load note error:', error)
-    router.push({ name: 'NoteList' })
+    console.error('Fetch note error:', error)
+    ElMessage.error('無法載入筆記')
+    router.back()
   } finally {
     isLoading.value = false
   }
 }
 
-// 3. 監聽主題切換：當切換深淺色時，自動重新渲染 Markdown 樣式
-watch(
-  () => themeStore.isDark,
-  () => {
-    if (note.value) {
-      renderMarkdown(note.value.content)
-    }
-  },
-)
+const goBack = () => router.push({ name: 'NoteList' })
 
-onMounted(fetchNoteDetail)
+const goToEdit = () => {
+  if (note.value) {
+    router.push({ name: 'NoteEdit', params: { id: note.value.id } })
+  }
+}
+
+const confirmDelete = async () => {
+  if (!note.value) return
+  try {
+    await ElMessageBox.confirm('確定要永久刪除這則筆記嗎？', '刪除確認', {
+      type: 'warning',
+      confirmButtonClass: 'el-button--danger',
+    })
+
+    const res = await noteAPI.delete(note.value.id)
+    if (res) {
+      ElMessage.success('筆記已刪除')
+      router.push({ name: 'NoteList' })
+    }
+  } catch {
+    // 使用者取消
+  }
+}
+
+onMounted(fetchNote)
 </script>
 
 <template>
-  <div class="max-w-4xl mx-auto pb-20">
-    <nav
-      class="flex items-center justify-between py-6 sticky top-0 bg-gray-50/90 dark:bg-zinc-950/90 backdrop-blur-md z-40 px-2"
+  <div class="max-w-7xl mx-auto pb-12">
+    <button
+      @click="goBack"
+      class="mb-6 flex items-center text-sm text-gray-500 hover:text-indigo-600 dark:text-gray-400 dark:hover:text-indigo-400 transition-colors"
     >
-      <button
-        @click="router.push({ name: 'NoteList' })"
-        class="group flex items-center gap-2 text-gray-500 font-bold transition-colors hover:text-indigo-600"
+      <el-icon class="mr-1"><i-ep-back /></el-icon>
+      返回筆記列表
+    </button>
+
+    <BaseLoading :active="isLoading" />
+
+    <div v-if="note && !isLoading" class="flex flex-col lg:flex-row gap-8">
+      <div
+        class="flex-1 min-w-0 bg-white dark:bg-zinc-900 rounded-2xl shadow-sm border border-gray-100 dark:border-zinc-800 p-6 lg:p-10"
       >
-        <div
-          class="p-2 rounded-xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 group-hover:border-indigo-100 transition-all"
-        >
-          <el-icon><i-ep-arrow-left /></el-icon>
-        </div>
-        <span>返回清單</span>
-      </button>
+        <header class="mb-8 border-b border-gray-100 dark:border-zinc-800 pb-8">
+          <h1
+            class="text-3xl lg:text-4xl font-extrabold text-gray-900 dark:text-white mb-4 leading-tight"
+          >
+            {{ note.title }}
+          </h1>
 
-      <div class="flex gap-2">
-        <button
-          @click="router.push({ name: 'NoteEdit', params: { id: noteId } })"
-          class="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-black rounded-xl shadow-lg shadow-indigo-500/20 transition-all active:scale-95 flex items-center gap-2"
-        >
-          <el-icon><i-ep-edit-pen /></el-icon> 編輯
-        </button>
-      </div>
-    </nav>
-
-    <BaseLoading :active="isLoading" text="正在解密靈感..." />
-
-    <article v-if="note" class="animate-fade-in px-2">
-      <header class="mb-10 space-y-4">
-        <h1 class="text-5xl font-black text-gray-900 dark:text-white leading-tight">
-          {{ note.title }}
-        </h1>
-
-        <div
-          class="flex flex-wrap items-center gap-4 text-xs text-gray-400 font-bold border-b border-gray-100 dark:border-zinc-800 pb-8"
-        >
-          <div class="flex items-center gap-1.5">
-            <el-icon><i-ep-calendar /></el-icon>
-            {{ note.created_at.split('T')[0] }}
-          </div>
-          <div class="flex items-center gap-1.5">
-            <el-icon><i-ep-timer /></el-icon>
-            {{ note.updated_at.split('T')[0] }} 更新
-          </div>
-          <div class="flex gap-1.5 ml-auto">
-            <span
-              v-for="tag in note.tags?.split(',').filter((t) => t.trim())"
-              :key="tag"
-              class="bg-indigo-50 dark:bg-indigo-900/20 text-indigo-500 px-2 py-1 rounded-lg"
-            >
-              #{{ tag.trim() }}
+          <div class="flex flex-wrap items-center gap-4 text-sm text-gray-500 dark:text-gray-400">
+            <span class="flex items-center">
+              <el-icon class="mr-1"><i-ep-calendar /></el-icon>
+              更新於 {{ new Date(note.updated_at).toLocaleString() }}
             </span>
+
+            <div v-if="note.tags" class="flex flex-wrap gap-2">
+              <span
+                v-for="tag in note.tags.split(',').filter((t) => t.trim())"
+                :key="tag"
+                class="bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 px-2.5 py-0.5 rounded-md font-medium"
+              >
+                #{{ tag.trim() }}
+              </span>
+            </div>
+          </div>
+        </header>
+
+        <VditorPreview :content="note.content" />
+      </div>
+
+      <aside class="w-full lg:w-72 shrink-0">
+        <div class="sticky top-24 space-y-6">
+          <div
+            class="bg-white dark:bg-zinc-900 rounded-2xl shadow-sm border border-gray-100 dark:border-zinc-800 p-5 flex gap-3"
+          >
+            <el-button type="primary" class="flex-1" @click="goToEdit">
+              <el-icon class="mr-1"><i-ep-edit /></el-icon> 編輯
+            </el-button>
+            <el-button type="danger" plain class="flex-1" @click="confirmDelete">
+              <el-icon class="mr-1"><i-ep-delete /></el-icon> 刪除
+            </el-button>
+          </div>
+
+          <div
+            v-if="toc.length > 0"
+            class="bg-white dark:bg-zinc-900 rounded-2xl shadow-sm border border-gray-100 dark:border-zinc-800 p-5"
+          >
+            <h3 class="font-bold text-gray-900 dark:text-white mb-4 flex items-center">
+              <el-icon class="mr-2"><i-ep-reading /></el-icon> 目錄導覽
+            </h3>
+
+            <ul class="space-y-2.5 text-sm max-h-[60vh] overflow-y-auto pr-2 custom-scrollbar">
+              <li
+                v-for="(item, i) in toc"
+                :key="i"
+                :style="{ paddingLeft: `${(item.level - 1) * 12}px` }"
+                class="border-l-2 border-transparent hover:border-indigo-500 transition-colors"
+              >
+                <a
+                  @click="scrollToHeading(item.text)"
+                  class="block cursor-pointer text-gray-600 hover:text-indigo-600 dark:text-gray-400 dark:hover:text-indigo-400 truncate pl-2"
+                  :title="item.text"
+                >
+                  {{ item.text }}
+                </a>
+              </li>
+            </ul>
           </div>
         </div>
-      </header>
-
-      <div ref="previewRef" class="markdown-body custom-viewer"></div>
-    </article>
+      </aside>
+    </div>
   </div>
 </template>
 
 <style scoped>
-:deep(.markdown-body) {
-  background: transparent !important;
-  color: inherit !important;
-  font-size: 1.15rem;
-  line-height: 1.85;
+/* 自訂側邊欄滾動條，保持視覺乾淨 */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 4px;
 }
-
-/* 自定義 Vditor 預覽樣式 */
-.custom-viewer :deep(h1),
-.custom-viewer :deep(h2) {
-  border-bottom: 2px solid var(--el-color-indigo-light-9);
-  padding-bottom: 0.5rem;
-  margin-top: 2.5rem;
-  font-weight: 800;
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background-color: #cbd5e1;
+  border-radius: 4px;
+}
+.dark .custom-scrollbar::-webkit-scrollbar-thumb {
+  background-color: #475569;
 }
 </style>
