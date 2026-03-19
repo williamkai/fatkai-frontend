@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { NoteRead } from '../types'
 
-const props = defineProps<{
+defineProps<{
   note: NoteRead
 }>()
 

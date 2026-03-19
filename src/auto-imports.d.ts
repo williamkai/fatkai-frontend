@@ -82,6 +82,7 @@ declare global {
   const useId: typeof import('vue').useId
   const useLink: typeof import('vue-router').useLink
   const useModel: typeof import('vue').useModel
+  const useNoteToc: typeof import('./features/note/composables/useNoteToc').useNoteToc
   const useRestTimer: typeof import('./features/workout-log/composables/useRestTimer').useRestTimer
   const useRoute: typeof import('vue-router').useRoute
   const useRouter: typeof import('vue-router').useRouter
@@ -104,6 +105,9 @@ declare global {
   // @ts-ignore
   export type { BaseApi } from './composables/useBaseList'
   import('./composables/useBaseList')
+  // @ts-ignore
+  export type { TocNode } from './features/note/composables/useNoteToc'
+  import('./features/note/composables/useNoteToc')
   // @ts-ignore
   export type { ViewMode } from './features/workout-log/composables/useWorkoutLog'
   import('./features/workout-log/composables/useWorkoutLog')

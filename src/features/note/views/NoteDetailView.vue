@@ -16,15 +16,12 @@ interface TOCItem {
 const toc = ref<TOCItem[]>([])
 
 const extractTOC = (content: string) => {
-  // 1. 先過濾掉程式碼區塊，避免誤判註解為標題
   const contentWithoutCode = content.replace(/```[\s\S]*?```/g, '')
-  // 2. 匹配 Markdown 標題 (#)
   const regex = /^(#{1,6})\s+(.+)$/gm
   const headings: TOCItem[] = []
   let match: RegExpExecArray | null
 
   while ((match = regex.exec(contentWithoutCode)) !== null) {
-    // 加入型別收窄判斷，確保 match[1] 與 match[2] 都有值
     if (match[1] && match[2]) {
       headings.push({
         level: match[1].length,
@@ -36,16 +33,23 @@ const extractTOC = (content: string) => {
 }
 
 // --- 捲動至特定標題 ---
-const scrollToHeading = (text: string) => {
-  // 由於 Vditor 渲染後會是原生的 h1~h6，我們直接用 DOM 尋找對應文字並捲動
+const scrollToHeading = (index: number) => {
   const headers = document.querySelectorAll(
     '.vditor-reset h1, .vditor-reset h2, .vditor-reset h3, .vditor-reset h4, .vditor-reset h5, .vditor-reset h6',
   )
-  for (const header of Array.from(headers)) {
-    if (header.textContent?.trim() === text) {
-      header.scrollIntoView({ behavior: 'smooth', block: 'start' })
-      break
-    }
+  const targetHeader = headers[index]
+  if (targetHeader) {
+    // 設定上方要留白的距離 (根據你的導覽列高度調整，例如 100px)
+    const offset = 100
+
+    // 計算目標元素距離網頁最頂端的絕對座標，再扣除 offset
+    const elementPosition = targetHeader.getBoundingClientRect().top
+    const offsetPosition = elementPosition + window.scrollY - offset
+
+    window.scrollTo({
+      top: offsetPosition,
+      behavior: 'smooth',
+    })
   }
 }
 
@@ -98,7 +102,7 @@ onMounted(fetchNote)
 </script>
 
 <template>
-  <div class="max-w-7xl mx-auto pb-12">
+  <div class="max-w-7xl mx-auto pb-24 lg:pb-12">
     <button
       @click="goBack"
       class="mb-6 flex items-center text-sm text-gray-500 hover:text-indigo-600 dark:text-gray-400 dark:hover:text-indigo-400 transition-colors"
@@ -141,63 +145,16 @@ onMounted(fetchNote)
         <VditorPreview :content="note.content" />
       </div>
 
-      <aside class="w-full lg:w-72 shrink-0">
+      <aside class="w-full lg:w-48 shrink-0">
         <div class="sticky top-24 space-y-6">
-          <div
-            class="bg-white dark:bg-zinc-900 rounded-2xl shadow-sm border border-gray-100 dark:border-zinc-800 p-5 flex gap-3"
-          >
-            <el-button type="primary" class="flex-1" @click="goToEdit">
-              <el-icon class="mr-1"><i-ep-edit /></el-icon> 編輯
-            </el-button>
-            <el-button type="danger" plain class="flex-1" @click="confirmDelete">
-              <el-icon class="mr-1"><i-ep-delete /></el-icon> 刪除
-            </el-button>
-          </div>
-
-          <div
-            v-if="toc.length > 0"
-            class="bg-white dark:bg-zinc-900 rounded-2xl shadow-sm border border-gray-100 dark:border-zinc-800 p-5"
-          >
-            <h3 class="font-bold text-gray-900 dark:text-white mb-4 flex items-center">
-              <el-icon class="mr-2"><i-ep-reading /></el-icon> 目錄導覽
-            </h3>
-
-            <ul class="space-y-2.5 text-sm max-h-[60vh] overflow-y-auto pr-2 custom-scrollbar">
-              <li
-                v-for="(item, i) in toc"
-                :key="i"
-                :style="{ paddingLeft: `${(item.level - 1) * 12}px` }"
-                class="border-l-2 border-transparent hover:border-indigo-500 transition-colors"
-              >
-                <a
-                  @click="scrollToHeading(item.text)"
-                  class="block cursor-pointer text-gray-600 hover:text-indigo-600 dark:text-gray-400 dark:hover:text-indigo-400 truncate pl-2"
-                  :title="item.text"
-                >
-                  {{ item.text }}
-                </a>
-              </li>
-            </ul>
-          </div>
+          <NoteDetailSidebar
+            :toc="toc"
+            @jump="scrollToHeading"
+            @edit="goToEdit"
+            @delete="confirmDelete"
+          />
         </div>
       </aside>
     </div>
   </div>
 </template>
-
-<style scoped>
-/* 自訂側邊欄滾動條，保持視覺乾淨 */
-.custom-scrollbar::-webkit-scrollbar {
-  width: 4px;
-}
-.custom-scrollbar::-webkit-scrollbar-track {
-  background: transparent;
-}
-.custom-scrollbar::-webkit-scrollbar-thumb {
-  background-color: #cbd5e1;
-  border-radius: 4px;
-}
-.dark .custom-scrollbar::-webkit-scrollbar-thumb {
-  background-color: #475569;
-}
-</style>

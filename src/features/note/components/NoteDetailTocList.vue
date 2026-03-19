@@ -1,0 +1,64 @@
+<script setup lang="ts">
+withDefaults(
+  defineProps<{
+    processedToc: TocNode[]
+    collapsedNodes: Set<number>
+    activeIndex: number
+    isVisible: (id: number) => boolean
+    isMobile?: boolean
+  }>(),
+  { isMobile: false },
+)
+
+const emit = defineEmits<{
+  (e: 'jump', id: number): void
+  (e: 'toggle', id: number): void
+}>()
+</script>
+
+<template>
+  <div v-if="processedToc.length > 0">
+    <ul :class="[isMobile ? 'space-y-2' : 'space-y-1.5', 'text-sm']">
+      <template v-for="item in processedToc" :key="item.id">
+        <li
+          v-show="isVisible(item.id)"
+          :style="{ paddingLeft: `${(item.level - 1) * 12}px` }"
+          class="flex items-center gap-1 py-1 group"
+          :class="{ 'active-toc-item': activeIndex === item.id }"
+        >
+          <div class="w-4 h-4 flex items-center justify-center shrink-0">
+            <button
+              v-if="item.hasChildren"
+              @click="emit('toggle', item.id)"
+              class="text-gray-400 hover:text-indigo-500 transition-transform"
+              :class="{ '-rotate-90': collapsedNodes.has(item.id) }"
+            >
+              <el-icon :size="12"><i-ep-arrow-down /></el-icon>
+            </button>
+            <div v-else class="w-1 h-1 rounded-full bg-gray-300 dark:bg-zinc-700 ml-1"></div>
+          </div>
+
+          <a
+            @click="emit('jump', item.id)"
+            class="block cursor-pointer truncate transition-all"
+            :class="[
+              isMobile ? 'max-w-[130px]' : 'max-w-[150px]',
+              activeIndex === item.id
+                ? 'text-indigo-600 dark:text-indigo-400 font-bold scale-105 origin-left'
+                : 'text-gray-600 dark:text-gray-400 hover:text-indigo-500 dark:hover:text-indigo-400',
+            ]"
+            :title="item.text"
+          >
+            {{ item.text }}
+          </a>
+        </li>
+      </template>
+    </ul>
+  </div>
+  <div
+    v-else
+    class="text-xs text-gray-400 text-center py-6 border border-dashed border-gray-200 dark:border-zinc-700 rounded-xl"
+  >
+    尚無目錄結構
+  </div>
+</template>
