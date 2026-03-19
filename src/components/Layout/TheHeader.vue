@@ -8,7 +8,7 @@ const links = computed<MenuItem[]>(() => {
   // 1. 任何狀態都顯示的基礎選單
   const baseLinks: MenuItem[] = [
     { name: '首頁', path: '/' },
-    { name: '關於我', path: '/about' },
+    { name: '關於', path: '/about' },
   ]
 
   if (!authStore.isLoggedIn) {
@@ -20,7 +20,7 @@ const links = computed<MenuItem[]>(() => {
   // 2. 登入後才顯示的進階選單 (標註所需模組)
   const authMenuGroups: MenuItem[] = [
     {
-      name: '我的紀錄',
+      name: '紀錄',
       children: [
         { name: '飲食紀錄', path: '/diet-log', requiredModule: SystemModuleCode.DIET_LOG },
         { name: '健身紀錄', path: '/workout-log', requiredModule: SystemModuleCode.WORKOUT_LOG },
@@ -38,7 +38,7 @@ const links = computed<MenuItem[]>(() => {
       ],
     },
     {
-      name: '筆記功能',
+      name: '筆記',
       children: [{ name: '筆記功能', path: '/note', requiredModule: SystemModuleCode.NOTE }],
     },
   ]

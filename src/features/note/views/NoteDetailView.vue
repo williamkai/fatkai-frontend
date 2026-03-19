@@ -145,7 +145,7 @@ onMounted(fetchNote)
         <VditorPreview :content="note.content" />
       </div>
 
-      <aside class="w-full lg:w-48 shrink-0">
+      <aside class="w-full lg:w-62 shrink-0">
         <div class="sticky top-24 space-y-6">
           <NoteDetailSidebar
             :toc="toc"

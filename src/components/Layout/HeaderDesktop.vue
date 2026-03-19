@@ -41,9 +41,9 @@ const dropdownTrigger = computed(() => {
 })
 
 const navLinkClass =
-  'text-sm font-bold px-4 py-2 rounded-xl transition-colors opacity-80 hover:opacity-100 hover:bg-blue-500/10 cursor-pointer flex items-center gap-1'
+  'text-sm font-bold px-2 lg:px-4 py-2 rounded-xl transition-colors opacity-80 hover:opacity-100 hover:bg-blue-500/10 cursor-pointer flex items-center gap-1 whitespace-nowrap'
 const primaryBtnClass =
-  'text-sm font-bold px-4 py-2 rounded-xl bg-blue-600 text-white shadow-lg hover:bg-blue-700 transition-all'
+  'text-sm font-bold px-3 lg:px-4 py-2 rounded-xl bg-blue-600 text-white shadow-lg hover:bg-blue-700 transition-all whitespace-nowrap'
 </script>
 
 <template>
@@ -59,15 +59,30 @@ const primaryBtnClass =
 
       <nav class="flex items-center">
         <template v-for="link in links" :key="link.name">
-          <el-dropdown v-if="link.children" :trigger="dropdownTrigger" placement="bottom">
+          <el-dropdown
+            v-if="link.children"
+            :trigger="dropdownTrigger"
+            placement="bottom"
+            popper-class="theme-nav-dropdown"
+          >
             <span :class="navLinkClass">
               {{ link.name }}
               <el-icon class="text-xs"><i-ep-arrow-down /></el-icon>
             </span>
+
             <template #dropdown>
-              <el-dropdown-menu class="!rounded-xl !p-2 !min-w-[150px]">
-                <el-dropdown-item v-for="child in link.children" :key="child.path">
-                  <RouterLink :to="child.path!" class="block w-full py-1 font-bold">
+              <el-dropdown-menu
+                class="!rounded-xl !p-2 !min-w-[150px] !border-none dark:!bg-zinc-800 bg-white shadow-xl"
+              >
+                <el-dropdown-item
+                  v-for="child in link.children"
+                  :key="child.path"
+                  class="!rounded-lg hover:!bg-blue-500/10 dark:hover:!bg-zinc-700 transition-colors"
+                >
+                  <RouterLink
+                    :to="child.path!"
+                    class="block w-full py-1 font-bold text-gray-700 dark:text-gray-200"
+                  >
                     {{ child.name }}
                   </RouterLink>
                 </el-dropdown-item>
@@ -113,3 +128,20 @@ const primaryBtnClass =
     </template>
   </div>
 </template>
+
+<style>
+/* 針對我們自訂的 theme-nav-dropdown，直接覆寫 Element Plus 的底層變數 */
+
+/* 🌙 暗色模式：替換為 Tailwind 的 zinc-800 與 zinc-700 色票 */
+html.dark .theme-nav-dropdown.el-popper {
+  --el-bg-color-overlay: #27272a !important; /* 背景色：zinc-800 */
+  --el-border-color-light: #3f3f46 !important; /* 邊框色：zinc-700 */
+  --el-dropdown-menu-box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.3) !important;
+}
+
+/* ☀️ 亮色模式：將邊框設為透明，並給予柔和的高級陰影 */
+html:not(.dark) .theme-nav-dropdown.el-popper {
+  --el-border-color-light: transparent !important; /* 隱藏邊框 */
+  --el-dropdown-menu-box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1) !important;
+}
+</style>

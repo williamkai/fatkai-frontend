@@ -183,7 +183,7 @@ const handleDateRangeUpdate = (newRange: { start: string; end: string }) => {
 
     <button
       @click="startWorkout"
-      class="fixed bottom-8 right-8 w-14 h-14 bg-orange-600 text-white rounded-full shadow-lg shadow-orange-600/30 flex items-center justify-center text-2xl hover:bg-orange-700 hover:scale-110 active:scale-95 transition-all z-30"
+      class="fixed bottom-6 right-4 z-50 w-14 h-14 flex items-center justify-center rounded-full active:scale-95 transition-all duration-300 bg-white dark:bg-zinc-900 border-2 border-gray-400 dark:border-zinc-500 shadow-md text-gray-700 dark:text-gray-200 hover:border-gray-500 dark:hover:border-zinc-400 hover:shadow-lg"
     >
       <el-icon><Plus /></el-icon>
     </button>
