@@ -90,7 +90,7 @@ const confirmEdit = () => {
               @click="confirmEdit"
               class="p-1 bg-green-100 text-green-600 rounded-md hover:bg-green-200"
             >
-              <el-icon><Check /></el-icon>
+              <el-icon><i-ep-check /></el-icon>
             </button>
           </div>
 

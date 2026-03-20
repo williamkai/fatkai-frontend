@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { dietLogAPI } from '../api'
+import { type MealType } from '../types'
 import type { FoodItem } from '@/features/food-library/types'
 
 const props = defineProps<{
   visible: boolean
-  defaultMealType: number
+  defaultMealType: MealType // 從 number 改成 MealType 字串
   recordDate: string
 }>()
 
@@ -13,14 +14,13 @@ const emit = defineEmits<{
   (e: 'success'): void
 }>()
 
-// --- 1. 食物列表邏輯 (保持原樣) ---
+// --- 1. 食物列表邏輯 ---
 const { foodList, queryParams, handleSearch, isLoading, fetchFoods, totalItems, changePage } =
   useFoodList()
 
-// --- 2. 購物籃邏輯 (改用 Composable) ---
+// --- 2. 購物籃邏輯 ---
 const { basket, addToBasket, removeFromBasket, clearBasket, basketTotalCalories } = useDietBasket()
 
-// UI 狀態 (這些屬於 UI 行為，保留在元件內)
 const showCreateDialog = ref(false)
 const isBasketExpanded = ref(true)
 
@@ -29,7 +29,7 @@ watch(
   () => props.visible,
   async (isOpen) => {
     if (isOpen) {
-      clearBasket() // 使用 Composable 的方法清空
+      clearBasket()
       queryParams.keyword = ''
       queryParams.scope = 'smart'
       isBasketExpanded.value = true
@@ -42,7 +42,6 @@ watch(
   },
 )
 
-// 搜尋防抖 (保持原樣)
 let searchTimeout: ReturnType<typeof setTimeout>
 watch(
   () => queryParams.keyword,
@@ -55,15 +54,13 @@ watch(
 )
 
 // --- 4. 互動處理 ---
-
-// 包裝一下 addToBasket，因為需要傳入 props 的資料，並處理 UI 展開
 const handleAddToBasket = (food: FoodItem) => {
+  // defaultMealType 現在是 MealType 字串，直接傳入
   addToBasket(food, props.defaultMealType, props.recordDate)
-  // UI 行為：加入時自動展開籃子
   if (!isBasketExpanded.value) isBasketExpanded.value = true
 }
 
-// --- 5. 送出資料 (Batch Save) ---
+// --- 5. 送出資料 ---
 const isSubmitting = ref(false)
 
 const handleBatchSave = async () => {
@@ -71,11 +68,10 @@ const handleBatchSave = async () => {
 
   isSubmitting.value = true
   try {
-    // 準備 API 格式
     const submitItems = basket.value.map((item) => ({
       food_item_id: item.food_item_id,
       serving_count: item.serving_count,
-      meal_type: props.defaultMealType, // 確保使用當前選擇的餐次
+      meal_type: props.defaultMealType, // MealType 字串，直接送出
       record_at: item.record_at,
     }))
 
@@ -84,10 +80,9 @@ const handleBatchSave = async () => {
 
     emit('success')
     emit('update:visible', false)
-    clearBasket() // 成功後清空
+    clearBasket()
   } catch (err) {
     console.error('Batch save failed', err)
-    // 錯誤處理通常由 request.ts 攔截，這裡可以選擇是否要額外提示
   } finally {
     isSubmitting.value = false
   }

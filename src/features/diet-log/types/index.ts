@@ -1,19 +1,40 @@
+// src/features/diet-log/types/index.ts
+
 // ==========================================
-//  1. Response Interfaces (對應後端巢狀結構)
+//  0. Enum 常數（與後端 MealType 對齊）
+// ==========================================
+
+export const MEAL_TYPE = {
+  BREAKFAST: 'breakfast',
+  LUNCH: 'lunch',
+  DINNER: 'dinner',
+  SNACK: 'snack',
+} as const
+
+export type MealType = (typeof MEAL_TYPE)[keyof typeof MEAL_TYPE]
+
+// 中文顯示名稱對照（取代原本後端回傳的 meal_type_name）
+export const MEAL_TYPE_LABEL: Record<MealType, string> = {
+  breakfast: '早餐',
+  lunch: '午餐',
+  dinner: '晚餐',
+  snack: '點心',
+}
+
+// ==========================================
+//  1. Response Interfaces（對應後端回傳）
 // ==========================================
 
 export interface DietLogItem {
   id: number
   food_item_id: number | null
   record_at: string
-  meal_type: number
-  meal_type_name: string
+  meal_type: MealType // 字串：'breakfast' | 'lunch' | 'dinner' | 'snack'
+  meal_type_label: string // 後端 computed_field 回傳的中文名稱（可選用）
   serving_count: number
-  // 快照資訊
   snapshot_food_name: string
   snapshot_brand: string | null
   snapshot_unit: string | null
-  // 紀錄當下的營養素
   logged_calories: number
   logged_protein: number
   logged_fat: number
@@ -22,7 +43,6 @@ export interface DietLogItem {
   display_title: string
 }
 
-// 對應後端 DailySummary
 export interface DailySummary {
   start_date: string
   end_date: string
@@ -34,7 +54,6 @@ export interface DailySummary {
   record_count: number
 }
 
-// 暫存籃中單項紀錄的介面 (包含顯示用的欄位)
 export interface BasketItem extends CreateDietLogData {
   name: string
   calories: number
@@ -48,7 +67,7 @@ export interface BasketItem extends CreateDietLogData {
 export interface CreateDietLogData {
   food_item_id: number
   serving_count: number
-  meal_type?: number
+  meal_type?: MealType // 傳字串給後端
   record_at?: string
 }
 
@@ -58,14 +77,14 @@ export interface BatchCreateDietLogData {
 
 export interface UpdateDietLogData {
   serving_count?: number
-  meal_type?: number
+  meal_type?: MealType // 傳字串給後端
   record_at?: string
 }
 
 export interface DietLogQueryParams {
-  start_date?: string // ★ list 可為空，summary 必填
-  end_date?: string // ★ list 可為空，summary 必填
-  meal_type?: number // ★ 對齊後端: 新增餐別篩選
+  start_date?: string
+  end_date?: string
+  meal_type?: MealType // 篩選也用字串
   page?: number
   per_page?: number
 }

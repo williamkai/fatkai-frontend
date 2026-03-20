@@ -1,28 +1,49 @@
 <script setup lang="ts">
 import { dietLogAPI } from '../api'
-import { type DietLogItem } from '../types'
+import { MEAL_TYPE, MEAL_TYPE_LABEL, type DietLogItem, type MealType } from '../types'
 
 // 1. 資料邏輯層
 const { loading, logs, summary, selectedDate, fetchDietData, updateLog } = useDietLog()
 
 // 2. UI 狀態控制
 const isManagerVisible = ref(false)
-const activeMealType = ref(1)
+// activeMealType 從數字改成 MealType 字串
+const activeMealType = ref<MealType>(MEAL_TYPE.BREAKFAST)
 
 // 3. 分組邏輯
-interface GroupedLogs {
-  [key: number]: { name: string; items: DietLogItem[]; icon: string; color: string }
+// key 從數字改成 MealType 字串，結構更清楚
+interface MealGroup {
+  name: string
+  items: DietLogItem[]
+  icon: string
+  color: string
 }
 
-const groupedLogs = computed<GroupedLogs>(() => {
-  const groups: GroupedLogs = {
-    1: { name: '早餐', items: [], icon: '☕', color: 'bg-orange-400' },
-    2: { name: '午餐', items: [], icon: '🍱', color: 'bg-green-500' },
-    3: { name: '晚餐', items: [], icon: '🍽️', color: 'bg-indigo-500' },
-    4: { name: '點心', items: [], icon: '🍪', color: 'bg-pink-400' },
+const groupedLogs = computed<Record<MealType, MealGroup>>(() => {
+  const groups: Record<MealType, MealGroup> = {
+    [MEAL_TYPE.BREAKFAST]: {
+      name: MEAL_TYPE_LABEL.breakfast,
+      items: [],
+      icon: '☕',
+      color: 'bg-orange-400',
+    },
+    [MEAL_TYPE.LUNCH]: {
+      name: MEAL_TYPE_LABEL.lunch,
+      items: [],
+      icon: '🍱',
+      color: 'bg-green-500',
+    },
+    [MEAL_TYPE.DINNER]: {
+      name: MEAL_TYPE_LABEL.dinner,
+      items: [],
+      icon: '🍽️',
+      color: 'bg-indigo-500',
+    },
+    [MEAL_TYPE.SNACK]: { name: MEAL_TYPE_LABEL.snack, items: [], icon: '🍪', color: 'bg-pink-400' },
   }
 
   logs.value.forEach((log) => {
+    // log.meal_type 現在是字串，直接當 key 使用
     const group = groups[log.meal_type]
     if (group) {
       group.items.push(log)
@@ -32,7 +53,8 @@ const groupedLogs = computed<GroupedLogs>(() => {
 })
 
 // 4. 互動邏輯
-const openAddDialog = (mealType: number) => {
+// mealType 參數從 number 改成 MealType
+const openAddDialog = (mealType: MealType) => {
   activeMealType.value = mealType
   isManagerVisible.value = true
 }
@@ -82,7 +104,7 @@ const handleUpdate = async (id: number, servingCount: number) => {
         :icon="group.icon"
         :color="group.color"
         :loading="loading"
-        @add="openAddDialog(Number(type))"
+        @add="openAddDialog(type as MealType)"
         @delete="handleDelete"
         @update="handleUpdate"
       />
