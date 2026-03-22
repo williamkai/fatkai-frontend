@@ -1,7 +1,5 @@
-import { ref, reactive } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
 // 1. 引入全域定義的型別
-import type { ApiResponse, PaginatedData } from '@/utils/types'
+import type { ApiResponse, PaginatedData } from '@/core/types'
 
 // 2. 定義 API 介面
 // T: 資料實體 (如 FoodItem)
@@ -25,11 +23,12 @@ export function useBaseList<T, P extends object>(api: BaseApi<T, P>, initialPara
     try {
       // 呼叫 API
       const res = await api.list(queryParams)
+      console.log('API Response:', res)
 
       if (res.result) {
         // 因為我們用了 PaginatedData<T>，TypeScript 這裡會自動提示有 items 和 pagination
         list.value = res.data.items
-        total.value = res.data.pagination.total
+        total.value = res.data.total
       }
     } catch (error) {
       console.error(error)

@@ -1,10 +1,5 @@
 <script setup lang="ts">
-import { RouterLink, useRouter } from 'vue-router'
-import { useAuthStore } from '@/stores/auth'
-import { authAPI } from '@/api/auth'
-import { ElMessage } from 'element-plus'
-import type { MenuItem } from '@/utils/types'
-
+import type { MenuItem } from '@/core/types'
 
 defineProps<{
   isOpen: boolean
@@ -19,18 +14,28 @@ const emit = defineEmits<{
 const authStore = useAuthStore()
 const router = useRouter()
 
-const handleLogout = async () => {
+const handleLogout = () => {
+  // 關閉手機版選單
   emit('close')
-  try {
-    await authAPI.logout()
-    ElMessage.success('已安全登出')
-  } catch (error) {
-    console.error('後端登出異常', error)
-  } finally {
-    authStore.logout()
-    router.replace('/login')
-  }
+
+  // 直接清除前端狀態
+  authStore.logout()
+
+  ElMessage.success('已安全登出')
+  router.replace('/login')
 }
+// const handleLogout = async () => {
+//   emit('close')
+//   try {
+//     await authAPI.logout()
+//     ElMessage.success('已安全登出')
+//   } catch (error) {
+//     console.error('後端登出異常', error)
+//   } finally {
+//     authStore.logout()
+//     router.replace('/login')
+//   }
+// }
 
 const mobileLinkClass =
   'block text-base font-bold p-3 rounded-xl hover:bg-blue-500/10 transition-all text-gray-700 dark:text-gray-200 ml-2'
@@ -44,11 +49,11 @@ const groupTitleClass = 'text-xs font-bold text-gray-400 uppercase tracking-wide
     class="absolute top-[calc(100%+0.75rem)] left-0 right-0 bg-white/95 border border-gray-200 rounded-2xl shadow-2xl overflow-hidden md:hidden z-[110] transition-all duration-300 ease-in-out dark:bg-zinc-900/95 dark:border-zinc-800"
     :class="
       isOpen
-        ? 'max-h-[600px] opacity-100 translate-y-0'
+        ? 'max-h-[1000px] opacity-100 translate-y-0'
         : 'max-h-0 opacity-0 -translate-y-4 pointer-events-none'
     "
   >
-    <div class="flex flex-col p-4 space-y-1 overflow-y-auto max-h-[70vh]">
+    <div class="flex flex-col p-4 space-y-1 overflow-y-auto max-h-[40vh]">
       <template v-for="link in links" :key="link.name">
         <template v-if="link.children">
           <div :class="groupTitleClass">{{ link.name }}</div>

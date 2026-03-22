@@ -1,9 +1,4 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { RouterLink, RouterView, useRouter } from 'vue-router'
-import { useAuthStore } from '@/stores/auth'
-import ThemeToggle from '@/components/ThemeToggle/ThemeToggle.vue'
-
 const authStore = useAuthStore()
 const router = useRouter()
 const isSidebarOpen = ref(false)
@@ -50,6 +45,32 @@ const navItemStyles =
         <p class="px-3 py-2 text-[10px] font-bold text-zinc-500 uppercase tracking-widest">
           主要功能
         </p>
+        <RouterLink
+          to="/admin/users"
+          :class="navItemStyles"
+          active-class="bg-zinc-800 text-white"
+          @click="isSidebarOpen = false"
+        >
+          <span class="text-lg">👥</span> 使用者管理
+        </RouterLink>
+
+        <RouterLink
+          to="/admin/modules"
+          :class="navItemStyles"
+          active-class="bg-zinc-800 text-white"
+          @click="isSidebarOpen = false"
+        >
+          <span class="text-lg">📦</span> 模組與審核
+        </RouterLink>
+
+        <RouterLink
+          to="/admin/roles"
+          :class="navItemStyles"
+          active-class="bg-zinc-800 text-white"
+          @click="isSidebarOpen = false"
+        >
+          <span class="text-lg">🛡️</span> 角色與權限
+        </RouterLink>
 
         <RouterLink
           to="/admin"

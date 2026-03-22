@@ -1,66 +1,37 @@
+import { SystemModuleCode, UserRole } from '@/core/types'
 import { createRouter, createWebHistory } from 'vue-router'
-import { useAuthStore } from '@/stores/auth'
-import { ElMessage } from 'element-plus'
-import { UserRole } from '@/utils/types'
 
-// Layouts (Layout 通常建議預先載入，因為它是骨架)
-import MainLayout from '@/layouts/MainLayout.vue'
+import adminRoutes from '@/features/admin/routes'
+import loginRoutes from '@/features/auth/routes'
+import dietLogRoutes from '@/features/diet-log/routes'
+import exerciseLibraryRoutes from '@/features/exercise-library/routes'
+import foodLibraryRoutes from '@/features/food-library/routes'
+import homeRoutes from '@/features/home/routes'
+import noteRoutes from '@/features/note/routes'
+import userprofileRoutes from '@/features/user/routes'
+import workoutLogRoutes from '@/features/workout-log/routes'
+
 import AdminLayout from '@/layouts/AdminLayout.vue'
-
+import MainLayout from '@/layouts/MainLayout.vue'
 // ★★★ 注意：這裡把原本一大串 View 的 import 刪掉了 ★★★
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
-    // === 前台路由 ===
+    // === 前台 ===
     {
       path: '/',
       component: MainLayout,
       children: [
-        {
-          path: '',
-          name: 'home',
-          // ★★★ 改成這樣 (Lazy Loading) ★★★
-          component: () => import('@/views/HomeView.vue'),
-        },
-        {
-          path: 'about',
-          name: 'about',
-          component: () => import('@/views/AboutView.vue'),
-        },
-        {
-          path: 'login',
-          name: 'login',
-          component: () => import('@/views/LoginView.vue'),
-          meta: { requiresGuest: true },
-        },
-        {
-          path: 'diet-logs',
-          name: 'diet-logs',
-          component: () => import('@/views/DietLogView.vue'),
-          meta: { requiresAuth: true },
-        },
-        {
-          path: 'food-items',
-          name: 'food-items',
-          component: () => import('@/views/FoodItemsView.vue'), // 這裡用上了你改的新名字
-          meta: { requiresAuth: true },
-        },
-        {
-          path: 'exercises', // 動作資料庫
-          name: 'exercises',
-          // 我們等一下會建立這個檔案
-          component: () => import('@/views/ExerciseLibraryView.vue'),
-          meta: { requiresAuth: true },
-        },
-        {
-          path: 'workout-logs', // 健身紀錄
-          name: 'workout-logs',
-          // 這個之後再建，現在先指向 Home 或做一個暫時的 Placeholder
-          // 或者先註解掉，不過為了導航欄測試，我們先讓它指向 Home 沒關係
-          component: () => import('@/views/WorkoutLogView.vue'),
-          meta: { requiresAuth: true },
-        },
+        // Home + About
+        ...homeRoutes,
+        ...foodLibraryRoutes,
+        ...exerciseLibraryRoutes,
+        ...dietLogRoutes,
+        ...workoutLogRoutes,
+        ...loginRoutes,
+        ...userprofileRoutes,
+        ...noteRoutes,
         {
           path: 'dashboard',
           name: 'dashboard',
@@ -69,22 +40,18 @@ const router = createRouter({
         },
       ],
     },
-
     // === 後台路由 ===
     {
       path: '/admin',
       component: AdminLayout,
+      redirect: '/admin/users',
       meta: {
         requiresAuth: true,
         allowedRoles: [UserRole.ADMIN],
       },
-      children: [
-        // 未來如果有後台首頁，也可以用 lazy loading
-        // { path: '', component: () => import('@/views/AdminDashboard.vue') }
-      ],
+      children: [...adminRoutes],
     },
-
-    // 404 處理
+    // === 404 路由 ===
     {
       path: '/:pathMatch(.*)*',
       redirect: '/',
@@ -98,7 +65,7 @@ const router = createRouter({
 router.beforeEach((to, from, next) => {
   const authStore = useAuthStore()
   const isLoggedIn = !!authStore.token
-  const userRole = authStore.user?.role ?? -1
+  const userRole = authStore.user?.role_name ?? ''
 
   if (to.meta.requiresAuth && !isLoggedIn) {
     ElMessage.warning('請先登入')
@@ -112,10 +79,19 @@ router.beforeEach((to, from, next) => {
     return next('/home')
   }
 
-  const allowedRoles = to.meta.allowedRoles as number[] | undefined
+  const allowedRoles = to.meta.allowedRoles as string[] | undefined
   if (allowedRoles) {
     if (!allowedRoles.includes(userRole)) {
       ElMessage.error('權限不足')
+      return next('/')
+    }
+  }
+
+  const requiredModule = to.meta.requiredModule as SystemModuleCode | undefined
+  if (requiredModule) {
+    if (!authStore.hasModule(requiredModule)) {
+      ElMessage.warning('您尚未開通此模組權限')
+      // 若無權限，導回首頁 (之後可以導向「申請模組頁面」)
       return next('/')
     }
   }

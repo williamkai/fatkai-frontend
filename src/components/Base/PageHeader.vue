@@ -1,7 +1,4 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { Plus } from '@element-plus/icons-vue'
-
 // 1. 定義主題樣式的結構
 type ThemeStyle = {
   iconBg: string
@@ -125,7 +122,7 @@ const themeClasses = computed((): ThemeStyle => {
             themeClasses.btn,
           ]"
         >
-          <el-icon><Plus /></el-icon>
+          <el-icon><i-ep-plus /></el-icon>
           <span class="relative font-bold text-sm tracking-wide">{{ btnLabel }}</span>
         </button>
       </slot>

@@ -150,3 +150,89 @@ body {
 .el-message-box__message {
   @apply !pl-0 !ml-0;
 }
+
+/* =========================================
+   美化 Element Plus Radio Button (支援暗黑與全域變數)
+   ========================================= */
+.el-radio-button__inner {
+  background-color: var(--bg-card) !important;
+  border-color: var(--border-color) !important;
+  color: var(--text-secondary) !important;
+  transition: all 0.3s;
+}
+
+.el-radio-button__inner:hover {
+  color: #4f46e5 !important;
+}
+
+/* 選中狀態 (統一用 Indigo 色系) */
+.el-radio-button__original:checked + .el-radio-button__inner {
+  background-color: #4f46e5 !important;
+  border-color: #4f46e5 !important;
+  color: #ffffff !important;
+  box-shadow: -1px 0 0 0 #4f46e5 !important;
+}
+
+.dark .el-radio-button__original:checked + .el-radio-button__inner {
+  background-color: #6366f1 !important;
+  border-color: #6366f1 !important;
+  box-shadow: -1px 0 0 0 #6366f1 !important;
+}
+
+/* =========================================
+   美化 Element Plus Table (終極透明化 + 支援暗黑)
+   ========================================= */
+/* 1. 把所有表格元素的背景強制透明，讓外層 BaseCard 顏色透出 */
+.el-table,
+.el-table__expanded-cell,
+.el-table th,
+.el-table tr,
+.el-table td,
+.el-table th.el-table__cell,
+.el-table td.el-table__cell {
+  background-color: transparent !important;
+  border-bottom: 1px solid var(--border-color) !important;
+}
+
+/* 2. 標題與內容文字顏色綁定全域變數 */
+.el-table th.el-table__cell {
+  color: var(--text-secondary) !important;
+  font-weight: bold;
+}
+.el-table td.el-table__cell {
+  color: var(--text-primary) !important;
+}
+
+/* 3. 隱藏預設的修飾線與多餘的邊框 */
+.el-table__inner-wrapper::before,
+.el-table__border-left-patch {
+  display: none !important;
+}
+
+/* 4. Hover 效果改用半透明，這樣不管明暗模式都能自動適應 */
+.el-table--enable-row-hover .el-table__body tr:hover > td.el-table__cell {
+  background-color: rgba(156, 163, 175, 0.1) !important;
+}
+
+/* =========================================
+   美化 Element Plus Tabs (自訂 custom-tabs)
+   ========================================= */
+.custom-tabs .el-tabs__item {
+  font-weight: bold;
+  color: var(--text-secondary);
+}
+.custom-tabs .el-tabs__item.is-active {
+  color: #4f46e5; /* indigo-600 */
+}
+.dark .custom-tabs .el-tabs__item.is-active {
+  color: #818cf8; /* indigo-400 */
+}
+.custom-tabs .el-tabs__active-bar {
+  background-color: #4f46e5;
+}
+.dark .custom-tabs .el-tabs__active-bar {
+  background-color: #818cf8;
+}
+.custom-tabs .el-tabs__nav-wrap::after {
+  background-color: var(--border-color);
+}

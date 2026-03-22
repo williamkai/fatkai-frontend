@@ -1,10 +1,9 @@
 // src/stores/auth.ts
-import { defineStore } from 'pinia'
-import { ref, computed } from 'vue'
-import { ROLE_NAME_MAP } from '@/utils/constants'
-import { UserRole } from '@/utils/types'
+import { ROLE_NAME_MAP } from '@/core/constants'
+import { SystemModuleCode, UserRole } from '@/core/types'
+
 // 這裡引用等一下要建立的 API 型別
-import type { UserInfo, LoginPayload, RefreshPayload } from '@/api/auth'
+import type { RefreshPayload, TokenPayload, UserInfo } from '@/features/auth/types'
 
 export const useAuthStore = defineStore(
   'auth',
@@ -16,16 +15,29 @@ export const useAuthStore = defineStore(
 
     // Getters
     const isLoggedIn = computed(() => !!token.value)
-    const isAdmin = computed(() => user.value?.role === UserRole.ADMIN)
+    const isAdmin = computed(() => user.value?.role_name === UserRole.ADMIN)
 
     const roleName = computed(() => {
-      if (!user.value || user.value.role === undefined) return '遊客'
-      const role = user.value.role as UserRole
+      if (!user.value || user.value.role_name === undefined) return '遊客'
+      const role = user.value.role_name as UserRole
       return ROLE_NAME_MAP[role] ?? '未知身份'
     })
 
+    const hasModule = computed(() => {
+      return (moduleCode: SystemModuleCode): boolean => {
+        // 如果沒登入，絕對沒權限
+        if (!user.value) return false
+
+        // 如果是管理員，無條件擁有所有模組權限
+        if (isAdmin.value) return true
+
+        // 否則檢查 active_modules 陣列裡是否包含該代碼
+        return user.value.active_modules?.includes(moduleCode) ?? false
+      }
+    })
+
     // Actions
-    const loginSuccess = (payload: LoginPayload) => {
+    const loginSuccess = (payload: TokenPayload) => {
       token.value = payload.access_token
       refreshToken.value = payload.refresh_token
       user.value = payload.user
@@ -49,6 +61,7 @@ export const useAuthStore = defineStore(
       isLoggedIn,
       isAdmin,
       roleName,
+      hasModule,
       loginSuccess,
       refreshSuccess,
       logout,

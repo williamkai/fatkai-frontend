@@ -1,0 +1,90 @@
+// src/features/diet-log/types/index.ts
+
+// ==========================================
+//  0. Enum 常數（與後端 MealType 對齊）
+// ==========================================
+
+export const MEAL_TYPE = {
+  BREAKFAST: 'breakfast',
+  LUNCH: 'lunch',
+  DINNER: 'dinner',
+  SNACK: 'snack',
+} as const
+
+export type MealType = (typeof MEAL_TYPE)[keyof typeof MEAL_TYPE]
+
+// 中文顯示名稱對照（取代原本後端回傳的 meal_type_name）
+export const MEAL_TYPE_LABEL: Record<MealType, string> = {
+  breakfast: '早餐',
+  lunch: '午餐',
+  dinner: '晚餐',
+  snack: '點心',
+}
+
+// ==========================================
+//  1. Response Interfaces（對應後端回傳）
+// ==========================================
+
+export interface DietLogItem {
+  id: number
+  food_item_id: number | null
+  record_at: string
+  meal_type: MealType // 字串：'breakfast' | 'lunch' | 'dinner' | 'snack'
+  meal_type_label: string // 後端 computed_field 回傳的中文名稱（可選用）
+  serving_count: number
+  snapshot_food_name: string
+  snapshot_brand: string | null
+  snapshot_unit: string | null
+  logged_calories: number
+  logged_protein: number
+  logged_fat: number
+  logged_carbs: number
+  logged_sodium: number
+  display_title: string
+}
+
+export interface DailySummary {
+  start_date: string
+  end_date: string
+  total_calories: number
+  total_protein: number
+  total_fat: number
+  total_carbohydrates: number
+  total_sodium: number
+  record_count: number
+}
+
+export interface BasketItem extends CreateDietLogData {
+  name: string
+  calories: number
+  unit: string
+}
+
+// ==========================================
+//  2. Input Interfaces
+// ==========================================
+
+export interface CreateDietLogData {
+  food_item_id: number
+  serving_count: number
+  meal_type?: MealType // 傳字串給後端
+  record_at?: string
+}
+
+export interface BatchCreateDietLogData {
+  items: CreateDietLogData[]
+}
+
+export interface UpdateDietLogData {
+  serving_count?: number
+  meal_type?: MealType // 傳字串給後端
+  record_at?: string
+}
+
+export interface DietLogQueryParams {
+  start_date?: string
+  end_date?: string
+  meal_type?: MealType // 篩選也用字串
+  page?: number
+  per_page?: number
+}
