@@ -101,7 +101,6 @@
     "useRoute": true,
     "useRouter": true,
     "useSlots": true,
-    "useTemplate": true,
     "useTemplateRef": true,
     "useThemeStore": true,
     "useWorkoutLog": true,
