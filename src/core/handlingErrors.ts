@@ -5,10 +5,10 @@ import type { AxiosError } from 'axios'
  * 全域錯誤處理器
  * 負責將 API 錯誤轉換為 UI 提示 (ElMessage)
  */
-export const handleError = (error: AxiosError<ApiResponse>) => {
+export const handleError = (error: AxiosError<ApiResponse>): void => {
   if (!error.response) {
     ElMessage.error('無法連線到伺服器，請檢查網路或稍後再試')
-    return Promise.reject(error)
+    return
   }
 
   const { status, data } = error.response
@@ -17,7 +17,7 @@ export const handleError = (error: AxiosError<ApiResponse>) => {
   const backendCode = data?.code
 
   if (backendCode === 'AUTH_TOKEN_EXPIRED') {
-    return Promise.reject(error)
+    return
   }
 
   console.warn(`[API Error] ${status} | ${backendCode}`, data)
@@ -47,6 +47,4 @@ export const handleError = (error: AxiosError<ApiResponse>) => {
     default:
       ElMessage.error(backendMessage)
   }
-
-  return Promise.reject(error)
 }

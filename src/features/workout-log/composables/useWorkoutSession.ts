@@ -1,8 +1,10 @@
 import { combineDateTime, formatDateTimeLocal } from '@/core/date'
 import type { ExerciseItem } from '@/features/exercise-library/types'
-import type { CreateWorkoutLogData, WorkoutLogItem, SessionExerciseItem } from '../types'
+import type { CreateWorkoutLogData, SessionExerciseItem, WorkoutLogItem } from '../types'
 
 export function useWorkoutSession() {
+  let tempIdCounter = 0
+  const nextTempId = () => ++tempIdCounter
   const title = ref('日常訓練')
   const note = ref('')
   const activeExercises = ref<SessionExerciseItem[]>([])
@@ -22,7 +24,7 @@ export function useWorkoutSession() {
       name: ex.name,
       part: ex.part ?? '',
       sets: [
-        { _tempId: Date.now(), exercise_id: ex.id, weight: 0, reps: 0, rpe: 8, rest_seconds: 0 },
+        { _tempId: nextTempId(), exercise_id: ex.id, weight: 0, reps: 0, rpe: 8, rest_seconds: 0 },
       ],
     })
   }
@@ -33,7 +35,7 @@ export function useWorkoutSession() {
     const lastSet = ex.sets[ex.sets.length - 1]
 
     ex.sets.push({
-      _tempId: Date.now(),
+      _tempId: nextTempId(),
       exercise_id: ex.exercise_id,
       weight: lastSet ? lastSet.weight : 0,
       reps: lastSet ? lastSet.reps : 0,
@@ -66,7 +68,7 @@ export function useWorkoutSession() {
     })
 
     const groups = new Map<number, SessionExerciseItem>()
-    sortedSets.forEach((set, idx) => {
+    sortedSets.forEach((set) => {
       const exId = set.exercise_id
       if (!groups.has(exId)) {
         groups.set(exId, {
@@ -78,7 +80,7 @@ export function useWorkoutSession() {
       }
       groups.get(exId)?.sets.push({
         ...set,
-        _tempId: Date.now() + idx,
+        _tempId: nextTempId(),
         exercise_id: exId,
         rest_seconds: isImport ? 0 : set.rest_seconds || 0,
       })
