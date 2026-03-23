@@ -60,8 +60,8 @@ export function useWorkoutSession() {
       note.value = log.note
     }
     const sortedSets = [...log.sets].sort((a, b) => {
-      const orderA = a.id
-      const orderB = b.id
+      const orderA = a.set_order ?? a.id
+      const orderB = b.set_order ?? b.id
       return orderA - orderB
     })
 

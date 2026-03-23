@@ -14,6 +14,15 @@ import workoutLogRoutes from '@/features/workout-log/routes'
 import AdminLayout from '@/layouts/AdminLayout.vue'
 import MainLayout from '@/layouts/MainLayout.vue'
 
+declare module 'vue-router' {
+  interface RouteMeta {
+    requiresAuth?: boolean
+    requiresGuest?: boolean
+    allowedRoles?: UserRole[] | string[]
+    requiredModule?: SystemModuleCode
+  }
+}
+
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
@@ -57,7 +66,7 @@ const router = createRouter({
 router.beforeEach((to, from, next) => {
   const authStore = useAuthStore()
   const isLoggedIn = !!authStore.token
-  const userRole = authStore.user?.role_name ?? ''
+  const userRole = authStore.user?.role_name
 
   if (to.meta.requiresAuth && !isLoggedIn) {
     ElMessage.warning('請先登入')
@@ -68,15 +77,15 @@ router.beforeEach((to, from, next) => {
     return next('/home')
   }
 
-  const allowedRoles = to.meta.allowedRoles as string[] | undefined
+  const allowedRoles = to.meta.allowedRoles
   if (allowedRoles) {
-    if (!allowedRoles.includes(userRole)) {
+    if (!userRole || !allowedRoles.includes(userRole as UserRole)) {
       ElMessage.error('權限不足')
       return next('/')
     }
   }
 
-  const requiredModule = to.meta.requiredModule as SystemModuleCode | undefined
+  const requiredModule = to.meta.requiredModule
   if (requiredModule) {
     if (!authStore.hasModule(requiredModule)) {
       ElMessage.warning('您尚未開通此模組權限')

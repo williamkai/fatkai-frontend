@@ -33,14 +33,14 @@ export function useBaseList<T, P extends object>(api: BaseApi<T, P>, initialPara
 
   const handleSearch = () => {
     if ('page' in queryParams) {
-      ;(queryParams as unknown as { page: number }).page = 1
+      ;(queryParams as P & { page: number }).page = 1
     }
     fetchData()
   }
 
   const changePage = (p: number) => {
     if ('page' in queryParams) {
-      ;(queryParams as unknown as { page: number }).page = p
+      ;(queryParams as P & { page: number }).page = p
     }
     fetchData()
     window.scrollTo({ top: 0, behavior: 'smooth' })
