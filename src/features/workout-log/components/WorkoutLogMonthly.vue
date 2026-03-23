@@ -12,10 +12,8 @@ const emit = defineEmits<{
   (e: 'add-log', date: string): void
 }>()
 
-// 1. 記錄目前選取的日期 (預設為今天)
 const selectedDate = ref(formatDateLocal(new Date()))
 
-// 取得月曆格子資料
 const calendarData = computed(() => {
   const year = props.anchorDate.getFullYear()
   const month = props.anchorDate.getMonth()
@@ -26,12 +24,10 @@ const calendarData = computed(() => {
   startDay = startDay === 0 ? 6 : startDay - 1
 
   const days = []
-  // 補上個月空白
   for (let i = 0; i < startDay; i++) {
     days.push({ day: '', fullDate: '', logs: [] })
   }
 
-  // 當月日期
   for (let i = 1; i <= daysInMonth; i++) {
     const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(i).padStart(2, '0')}`
     const isToday = dateStr === formatDateLocal(new Date())
@@ -48,7 +44,6 @@ const calendarData = computed(() => {
   return days
 })
 
-// 找出目前選定日期的所有紀錄
 const selectedDayLogs = computed(() => {
   return props.logs.filter((log) => log.start_time.startsWith(selectedDate.value))
 })

@@ -2,16 +2,11 @@
 import { dietLogAPI } from '../api'
 import { MEAL_TYPE, MEAL_TYPE_LABEL, type DietLogItem, type MealType } from '../types'
 
-// 1. 資料邏輯層
 const { loading, logs, summary, selectedDate, fetchDietData, updateLog } = useDietLog()
 
-// 2. UI 狀態控制
 const isManagerVisible = ref(false)
-// activeMealType 從數字改成 MealType 字串
 const activeMealType = ref<MealType>(MEAL_TYPE.BREAKFAST)
 
-// 3. 分組邏輯
-// key 從數字改成 MealType 字串，結構更清楚
 interface MealGroup {
   name: string
   items: DietLogItem[]
@@ -43,7 +38,6 @@ const groupedLogs = computed<Record<MealType, MealGroup>>(() => {
   }
 
   logs.value.forEach((log) => {
-    // log.meal_type 現在是字串，直接當 key 使用
     const group = groups[log.meal_type]
     if (group) {
       group.items.push(log)
@@ -52,8 +46,6 @@ const groupedLogs = computed<Record<MealType, MealGroup>>(() => {
   return groups
 })
 
-// 4. 互動邏輯
-// mealType 參數從 number 改成 MealType
 const openAddDialog = (mealType: MealType) => {
   activeMealType.value = mealType
   isManagerVisible.value = true

@@ -1,9 +1,6 @@
 <script setup lang="ts">
 import type { ExerciseScope } from '../types'
 
-// ==========================================
-//  1. 定義介面
-// ==========================================
 interface Props {
   keyword?: string
   scope?: ExerciseScope
@@ -31,9 +28,6 @@ const props = withDefaults(defineProps<Props>(), {
 
 const emit = defineEmits<Emits>()
 
-// ==========================================
-//  2. 設定檔 & 資料
-// ==========================================
 const BODY_PARTS = [
   { label: '全部', value: '' },
   { label: '胸部', value: '胸' },
@@ -62,10 +56,6 @@ const SCOPE_CONFIG: Record<ExerciseScope, { label: string; desc: string; placeho
     placeholder: '搜尋完整資料庫...',
   },
 }
-
-// ==========================================
-//  3. 邏輯處理
-// ==========================================
 
 const handleChipClick = (part: string) => {
   emit('update:keyword', part)
@@ -177,7 +167,6 @@ const handleToggleOrder = () => {
 </template>
 
 <style scoped>
-/* 這裡保留一些特定的樣式修正，如果 BaseListToolbar 處理得夠好，這些也可以移除 */
 .custom-select :deep(.el-select__wrapper) {
   box-shadow: none !important;
   background-color: transparent !important;

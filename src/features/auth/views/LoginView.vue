@@ -12,13 +12,6 @@ const loginForm = reactive<LoginData>({
 
 const isLoading = ref(false)
 
-// 監聽登入狀態
-watchEffect(() => {
-  if (authStore.user) {
-    router.replace('/food-items')
-  }
-})
-
 const handleSubmit = async () => {
   if (!loginForm.username || !loginForm.password) {
     ElMessage.warning('請輸入完整的帳號與密碼')
@@ -32,6 +25,7 @@ const handleSubmit = async () => {
     if (apiResponse.result) {
       authStore.loginSuccess(apiResponse.data)
       ElMessage.success('登入成功！')
+      router.push('/home')
     } else {
       ElMessage.error(apiResponse.message || '登入失敗')
     }
@@ -101,12 +95,11 @@ const handleSubmit = async () => {
 </template>
 
 <style scoped>
-/* 稍微調整 Element Plus Input 的樣式以符合設計 */
 :deep(.el-input__wrapper) {
-  border-radius: 0.75rem; /* rounded-xl */
+  border-radius: 0.75rem;
   padding-left: 1rem;
 }
 :deep(.el-input__wrapper.is-focus) {
-  box-shadow: 0 0 0 1px #4f46e5 inset !important; /* indigo-600 */
+  box-shadow: 0 0 0 1px #4f46e5 inset !important;
 }
 </style>

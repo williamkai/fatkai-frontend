@@ -8,7 +8,6 @@ const props = defineProps<{
   content: string
 }>()
 
-// 修正 TS 型別報錯
 const previewRef = ref<HTMLDivElement | null>(null)
 const themeStore = useThemeStore()
 
@@ -16,7 +15,6 @@ const renderPreview = async () => {
   if (!previewRef.value || !props.content) return
 
   await Vditor.preview(previewRef.value, props.content, {
-    // 補上必填的 mode
     mode: themeStore.isDark ? 'dark' : 'light',
     theme: {
       current: themeStore.isDark ? 'dark' : 'light',
@@ -42,7 +40,6 @@ watch(
 </template>
 
 <style scoped>
-/* 補回你原本的自訂樣式 */
 .markdown-body {
   background: transparent !important;
   color: inherit !important;

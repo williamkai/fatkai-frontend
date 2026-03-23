@@ -18,7 +18,6 @@ const emit = defineEmits<{
   (e: 'search'): void
 }>()
 
-// 修正：清除時「只改資料」，讓父元件的 watch 統一處理搜尋
 const handleClear = () => {
   emit('update:keyword', '')
 }

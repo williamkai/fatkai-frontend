@@ -1,4 +1,4 @@
-import { SystemModuleCode } from '@/core/types' // 記得引用你的常數
+import { SystemModuleCode } from '@/core/types'
 import type { RouteRecordRaw } from 'vue-router'
 
 const routes: RouteRecordRaw[] = [

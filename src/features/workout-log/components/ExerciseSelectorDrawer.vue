@@ -39,18 +39,10 @@ const SCOPE_CONFIG: Record<ExerciseScope, { label: string; desc: string; placeho
   all: { label: '🌐 全部', desc: '搜尋完整資料庫', placeholder: '搜尋完整資料庫...' },
 }
 
-// ==========================================
-//  ✨ 核心搜尋邏輯 (與 FoodToolbar 統一)
-// ==========================================
-
 let searchTimeout: ReturnType<typeof setTimeout>
 
-/**
- * 統一搜尋觸發器
- * @param immediate 是否立即執行 (點擊標籤、清除關鍵字、切換 Scope 時用)
- */
 const triggerSearch = (immediate = false) => {
-  clearTimeout(searchTimeout) // 殺掉計時器，防止「兩次查詢」
+  clearTimeout(searchTimeout)
 
   if (immediate) {
     handleSearch()
@@ -61,36 +53,24 @@ const triggerSearch = (immediate = false) => {
   }
 }
 
-/**
- * 處理關鍵字輸入
- * 當點擊 X 清除時，val 會是空字串，觸發立即搜尋
- */
 const onKeywordInput = (val: string) => {
   queryParams.keyword = val
-  // 如果 val 為空 (點了 X)，立即搜尋；否則進入 500ms 防抖
   triggerSearch(val === '')
 }
 
-/**
- * 處理標籤點擊
- */
 const handleChipClick = (part: string) => {
   if (queryParams.keyword === part) return
   queryParams.keyword = part
-  triggerSearch(true) // 點擊標籤立即查詢
+  triggerSearch(true)
 }
 
-/**
- * 處理範圍切換
- */
 const handleToggleScope = () => {
   const scopes: ExerciseScope[] = ['smart', 'mine', 'all']
   const currentIdx = scopes.indexOf(queryParams.scope || 'smart')
   queryParams.scope = scopes[(currentIdx + 1) % 3] as ExerciseScope
-  triggerSearch(true) // 切換範圍立即查詢
+  triggerSearch(true)
 }
 
-// 監聽開啟：重置狀態並初始抓取
 watch(
   () => props.visible,
   (val) => {
@@ -283,7 +263,6 @@ const close = () => {
   scrollbar-width: none;
 }
 
-/* 自定義捲軸 */
 .custom-scrollbar::-webkit-scrollbar {
   width: 4px;
 }

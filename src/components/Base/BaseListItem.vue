@@ -1,6 +1,4 @@
-<script setup lang="ts">
-// 這個元件不需要任何 props，純粹做佈局容器
-</script>
+<script setup lang="ts"></script>
 
 <template>
   <div

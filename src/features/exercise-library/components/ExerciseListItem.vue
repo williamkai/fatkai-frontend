@@ -7,7 +7,6 @@ const emit = defineEmits<{
   (e: 'delete', id: number): void
 }>()
 
-// 根據部位給一個簡單的顏色點
 const partColorClass = computed(() => {
   const p = props.exercise.part || ''
   if (p.includes('胸')) return 'bg-red-400'

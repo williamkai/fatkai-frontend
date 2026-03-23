@@ -5,7 +5,6 @@ const authStore = useAuthStore()
 const isMenuOpen = ref(false)
 
 const links = computed<MenuItem[]>(() => {
-  // 1. 任何狀態都顯示的基礎選單
   const baseLinks: MenuItem[] = [
     { name: '首頁', path: '/' },
     { name: '關於', path: '/about' },
@@ -17,7 +16,6 @@ const links = computed<MenuItem[]>(() => {
 
   const publicAuthLinks: MenuItem[] = [{ name: '帳戶設定', path: '/user/profile' }]
 
-  // 2. 登入後才顯示的進階選單 (標註所需模組)
   const authMenuGroups: MenuItem[] = [
     {
       name: '紀錄',
@@ -43,20 +41,17 @@ const links = computed<MenuItem[]>(() => {
     },
   ]
 
-  // 3. 過濾無權限的模組
   const filteredAuthGroups = authMenuGroups
     .map((group) => {
       if (!group.children) return group
 
-      // 檢查子項目的模組權限
       const validChildren = group.children.filter((child) => {
-        if (!child.requiredModule) return true // 若沒設定 requiredModule，預設放行
+        if (!child.requiredModule) return true
         return authStore.hasModule(child.requiredModule)
       })
 
       return { ...group, children: validChildren }
     })
-    // 4. 剔除底下已經沒有子項目的空分類 (例如完全沒有健身與飲食權限，就不顯示「我的紀錄」)
     .filter((group) => group.children && group.children.length > 0)
 
   const finalLinks = [...baseLinks, ...publicAuthLinks, ...filteredAuthGroups]

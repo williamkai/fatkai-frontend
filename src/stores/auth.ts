@@ -1,19 +1,15 @@
-// src/stores/auth.ts
 import { ROLE_NAME_MAP } from '@/core/constants'
 import { SystemModuleCode, UserRole } from '@/core/types'
 
-// 這裡引用等一下要建立的 API 型別
 import type { RefreshPayload, TokenPayload, UserInfo } from '@/features/auth/types'
 
 export const useAuthStore = defineStore(
   'auth',
   () => {
-    // State
     const token = ref<string>('')
     const refreshToken = ref<string>('')
     const user = ref<UserInfo | null>(null)
 
-    // Getters
     const isLoggedIn = computed(() => !!token.value)
     const isAdmin = computed(() => user.value?.role_name === UserRole.ADMIN)
 
@@ -25,18 +21,14 @@ export const useAuthStore = defineStore(
 
     const hasModule = computed(() => {
       return (moduleCode: SystemModuleCode): boolean => {
-        // 如果沒登入，絕對沒權限
         if (!user.value) return false
 
-        // 如果是管理員，無條件擁有所有模組權限
         if (isAdmin.value) return true
 
-        // 否則檢查 active_modules 陣列裡是否包含該代碼
         return user.value.active_modules?.includes(moduleCode) ?? false
       }
     })
 
-    // Actions
     const loginSuccess = (payload: TokenPayload) => {
       token.value = payload.access_token
       refreshToken.value = payload.refresh_token
@@ -68,7 +60,6 @@ export const useAuthStore = defineStore(
     }
   },
   {
-    // 使用 pick 語法持久化
     persist: {
       key: 'william-auth-store',
       storage: localStorage,

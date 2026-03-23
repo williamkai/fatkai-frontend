@@ -1,4 +1,3 @@
-// src/api/admin/role.ts
 import request from '@/core/request'
 import type { CreateRoleData, RoleItem, UpdateRoleData } from '../types'
 

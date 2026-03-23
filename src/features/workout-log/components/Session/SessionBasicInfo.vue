@@ -1,10 +1,8 @@
 <script setup lang="ts">
-// 這裡使用 v-model 的多重綁定功能
 const title = defineModel<string>('title', { required: true })
 const note = defineModel<string>('note')
 const defaultRest = defineModel<number>('defaultRest', { default: 90 })
 
-// 手動模式的時間資料
 const date = defineModel<string>('date')
 const startTime = defineModel<string>('startTime')
 const endTime = defineModel<string>('endTime')

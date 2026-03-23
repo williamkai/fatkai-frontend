@@ -1,10 +1,4 @@
-// features/_template/types/index.ts
-
 export type ExerciseScope = 'all' | 'mine' | 'smart'
-
-// ==========================================
-//  1. Response Interfaces
-// ==========================================
 
 export interface ExerciseItem {
   id: number
@@ -20,10 +14,6 @@ export interface ExerciseItem {
   created_at: string
   updated_at: string
 }
-
-// ==========================================
-//  2. Input Interfaces
-// ==========================================
 
 export interface CreateExerciseData {
   name: string

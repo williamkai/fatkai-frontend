@@ -3,7 +3,6 @@ import { UserRole } from '@/core/types'
 import { adminUserAPI } from '../api'
 import type { AdminUserItem, AdminUserQueryParams } from '../types'
 
-// 1. 列表與分頁邏輯
 const {
   isLoading,
   list: userList,
@@ -18,7 +17,6 @@ const {
   keyword: '',
 })
 
-// 2. 編輯對話框狀態
 const showDialog = ref(false)
 const isSubmitting = ref(false)
 const editForm = ref<{ id: number; role_id: number; is_active: boolean } | null>(null)
@@ -28,7 +26,6 @@ const roleOptions = [
   { label: '正式會員', value: 2 },
 ]
 
-// 3. 互動操作
 const openEdit = (user: AdminUserItem) => {
   editForm.value = {
     id: user.id,
@@ -131,9 +128,9 @@ onMounted(() => {
             <span
               class="px-2.5 py-1 rounded-md text-xs font-bold"
               :class="
-                row.role_id === UserRole.ADMIN
+                row.role_name === UserRole.ADMIN
                   ? 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400'
-                  : row.role_id === UserRole.USER
+                  : row.role_name === UserRole.USER
                     ? 'bg-gray-100 text-gray-600 dark:bg-zinc-800 dark:text-gray-400'
                     : 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400'
               "

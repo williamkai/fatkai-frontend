@@ -26,7 +26,3 @@ export interface LoginData {
   username: string
   password: string
 }
-
-export interface RefreshData {
-  refresh_token: string
-}

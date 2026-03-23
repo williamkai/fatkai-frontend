@@ -1,5 +1,4 @@
-// src/composables/useDietLog.ts
-import { formatDateLocal } from '@/core/date' // 引入工具
+import { formatDateLocal } from '@/core/date'
 import { dietLogAPI } from '../api'
 import type { DailySummary, DietLogItem, DietLogQueryParams, UpdateDietLogData } from '../types'
 
@@ -24,18 +23,16 @@ export function useDietLog() {
         dietLogAPI.getSummary(params),
       ])
 
-      // ★★★ 修正重點：加上 .data ★★★
-      // logRes 是 ApiResponse<DietLogItem[]>
       if (logRes.result) {
         logs.value = logRes.data.items
       }
 
-      // summaryRes 是 ApiResponse<DailySummary>
       if (summaryRes.result) {
         summary.value = summaryRes.data
       }
     } catch (error) {
-      console.error('Fetch diet data failed:', error)
+      console.error(error)
+      ElMessage.error('載入資料失敗，請稍後再試')
       logs.value = []
       summary.value = null
     } finally {
@@ -43,19 +40,17 @@ export function useDietLog() {
     }
   }
 
-  // ★ 新增：更新紀錄 (份數/時間)
   const updateLog = async (id: number, data: UpdateDietLogData) => {
     try {
       await dietLogAPI.update(id, data)
       ElMessage.success('更新成功')
-      await fetchDietData() // 更新後重新抓取數據
+      await fetchDietData()
     } catch (error) {
       console.error('Update failed', error)
       ElMessage.error('更新失敗')
     }
   }
 
-  // 監聽日期變化，自動重抓資料
   watch(selectedDate, () => fetchDietData(), { immediate: true })
 
   return {

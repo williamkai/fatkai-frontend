@@ -9,10 +9,6 @@ import type {
   UpdateDietLogData,
 } from '../types'
 
-// ==========================================
-//  3. API Functions
-// ==========================================
-
 export const dietLogAPI = {
   create: (data: CreateDietLogData) => {
     return service.post<DietLogItem>('/v1/diet-logs/', data)

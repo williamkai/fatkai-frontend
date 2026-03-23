@@ -1,7 +1,3 @@
-// ==========================================
-//  1. Response Interfaces
-// ==========================================
-
 export interface UserProfileSimple {
   nickname: string | null
   purpose: string | null
@@ -12,10 +8,9 @@ export interface UserProfileSimple {
 export interface UserModuleAccessSimple {
   module_code: string
   module_name: string
-  status: 'active' | 'pending' | 'rejected' // 依據後端 Literal 定義限制
+  status: 'active' | 'pending' | 'rejected'
 }
 
-// 對應後端 UserReadAdmin
 export interface AdminUserItem {
   id: number
   user_uuid: string
@@ -29,11 +24,6 @@ export interface AdminUserItem {
   module_access: UserModuleAccessSimple[]
 }
 
-// ==========================================
-//  2. Input Interfaces
-// ==========================================
-
-// 對應後端 AdminUserSearchParams
 export interface AdminUserQueryParams {
   keyword?: string | null
   is_active?: boolean | null
@@ -42,7 +32,6 @@ export interface AdminUserQueryParams {
   per_page?: number
 }
 
-// 對應後端 UserUpdateAdmin
 export interface UpdateAdminUserStatusData {
   is_active?: boolean | null
   role_id?: number | null

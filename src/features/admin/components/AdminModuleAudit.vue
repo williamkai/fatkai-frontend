@@ -8,7 +8,7 @@ const totalLogs = ref(0)
 const logParams = reactive<AccessLogQueryParams>({
   page: 1,
   per_page: 10,
-  status: '', // 空字串代表全部
+  status: '',
 })
 
 const fetchAccessLogs = async () => {

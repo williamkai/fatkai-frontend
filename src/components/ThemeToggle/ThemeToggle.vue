@@ -51,12 +51,8 @@ const themeStore = useThemeStore()
 </template>
 
 <style scoped>
-/* 這裡貼上你那一大串 CSS */
-/* 注意：Vue 的 <style scoped> 會自動隔離樣式，所以這些樣式不會影響到其他元件 */
-
-/* From Uiverse.io by 00Kubi */
 .theme-switch {
-  --toggle-size: 10px; /* ★ 這裡我幫你把 15px 改小一點，不然可能會太大，你可以自己調回 15px */
+  --toggle-size: 10px;
   --container-width: 5.625em;
   --container-height: 2.5em;
   --container-radius: 6.25em;

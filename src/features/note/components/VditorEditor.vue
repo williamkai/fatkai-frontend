@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { fileAPI } from '@/api/file'
+import { fileAPI } from '@/features/file/api'
 import Vditor from 'vditor'
 import 'vditor/dist/index.css'
 
@@ -15,7 +15,6 @@ const vditorRef = ref<HTMLDivElement | null>(null)
 const vditorInstance = ref<Vditor | null>(null)
 const baseURL = import.meta.env.VITE_API_BASE_URL || ''
 
-// 初始化編輯器
 const initVditor = () => {
   if (!vditorRef.value) return
 
@@ -41,7 +40,6 @@ const initVditor = () => {
             const fullUrl = rawUrl.startsWith('http') ? rawUrl : `${baseURL}${rawUrl}`
             const imageMarkdown = `![${file.name}](${fullUrl})\n`
 
-            // 確保實例還在才插入
             vditorInstance.value?.insertValue(imageMarkdown)
             ElMessage.success('圖片上傳成功')
             return null
@@ -57,11 +55,8 @@ const initVditor = () => {
         }
       }) as (files: File[]) => string | Promise<string> | Promise<null> | null,
     },
-    // 這裡建議加上主題連動，避免編輯器顏色不對
     theme: document.documentElement.classList.contains('dark') ? 'dark' : 'classic',
-    // 延遲初始化完成後的處理
     after: () => {
-      // 確保初始值正確載入
       if (props.modelValue && vditorInstance.value) {
         vditorInstance.value.setValue(props.modelValue)
       }
@@ -70,15 +65,12 @@ const initVditor = () => {
 }
 
 onMounted(() => {
-  // 💡 關鍵 1：稍微延遲初始化，避開 Vue 的初次渲染繁忙期
   nextTick(() => {
     initVditor()
   })
 })
 
 onBeforeUnmount(() => {
-  // 💡 關鍵 2：防禦性銷毀。先檢查實例是否存在，且包在 try-catch 裡
-  // 避免 Vditor 內部的 destroy() 報錯導致 Vue 組件崩潰
   if (vditorInstance.value) {
     try {
       vditorInstance.value.destroy()
@@ -89,11 +81,9 @@ onBeforeUnmount(() => {
   }
 })
 
-// 外部資料同步
 watch(
   () => props.modelValue,
   (newVal) => {
-    // 💡 關鍵 3：只有當實例已就緒且內容真的不同時才更新
     if (vditorInstance.value && newVal !== vditorInstance.value.getValue()) {
       vditorInstance.value.setValue(newVal)
     }
@@ -115,7 +105,6 @@ watch(
   background-color: transparent;
 }
 
-/* 讓編輯器更適應深色模式 */
 .dark :deep(.vditor) {
   --panel-background-color: #18181b;
   --toolbar-background-color: #18181b;

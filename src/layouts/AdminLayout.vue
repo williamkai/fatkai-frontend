@@ -8,7 +8,6 @@ const handleLogout = () => {
   router.push('/login')
 }
 
-// 樣式
 const navItemStyles =
   'flex items-center gap-3 p-3 rounded-xl transition-all hover:bg-zinc-800 text-zinc-400 hover:text-white'
 </script>

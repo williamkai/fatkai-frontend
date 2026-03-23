@@ -1,20 +1,7 @@
 <script setup lang="ts">
-import { Calendar, Delete, EditPen, Plus } from '@element-plus/icons-vue'
-import { ref } from 'vue'
 import { useWorkoutLog } from '../composables/useWorkoutLog'
 import type { CreateWorkoutLogData, WorkoutLogItem } from '../types'
-
-// Components
-import WorkoutLogMonthly from '../components/WorkoutLogMonthly.vue'
-import WorkoutLogToolbar from '../components/WorkoutLogToolbar.vue'
-import WorkoutLogWeekly from '../components/WorkoutLogWeekly.vue'
-import WorkoutSessionManager from '../components/WorkoutSessionManager.vue'
-
-// Base Components
-import BaseCard from '@/components/Base/BaseCard.vue'
-import BaseEmptyState from '@/components/Base/BaseEmptyState.vue'
-import BaseLoading from '@/components/Base/BaseLoading.vue'
-import PageHeader from '@/components/Base/PageHeader.vue'
+import { formatDateLocal } from '@/core/date'
 
 const {
   loading,
@@ -35,17 +22,9 @@ const editingLog = ref<WorkoutLogItem | null>(null)
 const targetDate = ref('')
 const defaultTitle = ref('日常訓練')
 
-const getLocalDateString = () => {
-  const now = new Date()
-  const year = now.getFullYear()
-  const month = String(now.getMonth() + 1).padStart(2, '0')
-  const day = String(now.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
-}
-
 const startWorkout = () => {
   editingLog.value = null
-  targetDate.value = getLocalDateString()
+  targetDate.value = formatDateLocal()
   defaultTitle.value = '日常訓練'
   isSessionManagerOpen.value = true
 }
@@ -154,7 +133,7 @@ const handleDateRangeUpdate = (newRange: { start: string; end: string }) => {
                   {{ log.title }}
                 </h3>
                 <div class="flex items-center gap-2 text-xs text-gray-500 font-medium mt-1">
-                  <el-icon><Calendar /></el-icon>
+                  <el-icon><i-ep-calendar /></el-icon>
                   <span>{{ log.start_time.split('T')[0] }}</span>
                   <span class="w-1 h-1 rounded-full bg-gray-300"></span>
                   <span>{{ log.sets.length }} 組動作</span>
@@ -167,13 +146,13 @@ const handleDateRangeUpdate = (newRange: { start: string; end: string }) => {
                 @click.stop="openEditSession(log)"
                 class="p-2 text-gray-400 hover:text-orange-600 hover:bg-orange-50 rounded-lg transition"
               >
-                <el-icon><EditPen /></el-icon>
+                <el-icon><i-ep-edit-pen /></el-icon>
               </button>
               <button
                 @click.stop="deleteLog(log.id)"
                 class="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition"
               >
-                <el-icon><Delete /></el-icon>
+                <el-icon><i-ep-delete /></el-icon>
               </button>
             </div>
           </BaseCard>
@@ -185,7 +164,7 @@ const handleDateRangeUpdate = (newRange: { start: string; end: string }) => {
       @click="startWorkout"
       class="fixed bottom-6 right-4 z-50 w-14 h-14 flex items-center justify-center rounded-full active:scale-95 transition-all duration-300 bg-white dark:bg-zinc-900 border-2 border-gray-400 dark:border-zinc-500 shadow-md text-gray-700 dark:text-gray-200 hover:border-gray-500 dark:hover:border-zinc-400 hover:shadow-lg"
     >
-      <el-icon><Plus /></el-icon>
+      <el-icon><i-ep-plus /></el-icon>
     </button>
 
     <WorkoutSessionManager

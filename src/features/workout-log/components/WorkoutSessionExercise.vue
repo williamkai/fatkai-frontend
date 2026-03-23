@@ -13,7 +13,6 @@ const emit = defineEmits<{
   (e: 'remove-set', idx: number): void
 }>()
 
-// --- 邏輯操作 ---
 const handleAddSet = () => {
   emit('add-set')
 }
@@ -23,10 +22,7 @@ const handleRemoveSet = (setIndex: number) => {
 }
 
 const triggerRest = (set: SessionSet) => {
-  // 目前先預設 90 秒，之後我們可以做一個設定功能
-  // 這裡的邏輯是：點擊時開始倒數
   emit('start-rest', set)
-  // 同時預填這組休息了 90 秒 (如果使用者沒改的話)
   if (!set.rest_seconds) {
     set.rest_seconds = 90
   }

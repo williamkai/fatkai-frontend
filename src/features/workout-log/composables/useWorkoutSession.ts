@@ -1,28 +1,21 @@
-// src/composables/useWorkoutSession.ts
-import { combineDateTime, formatDateTimeLocal } from '@/core/date' // 引入工具
+import { combineDateTime, formatDateTimeLocal } from '@/core/date'
 import type { ExerciseItem } from '@/features/exercise-library/types'
 import type { CreateWorkoutLogData, WorkoutLogItem, SessionExerciseItem } from '../types'
 
 export function useWorkoutSession() {
-  // --- 狀態 ---
   const title = ref('日常訓練')
   const note = ref('')
   const activeExercises = ref<SessionExerciseItem[]>([])
 
-  // 時間狀態
   const mode = ref<'live' | 'manual' | 'edit'>('live')
   const manualDate = ref('')
   const manualStartTime = ref('')
   const manualEndTime = ref('')
 
-  // 計時器相關
   const liveDuration = ref(0)
   const liveStartTime = ref<Date | null>(null)
   let timerInterval: number | null = null
 
-  // --- 核心邏輯: 動作操作 ---
-
-  // 1. 加入動作 (從動作庫選)
   const addExercise = (ex: ExerciseItem) => {
     activeExercises.value.push({
       exercise_id: ex.id,
@@ -34,7 +27,6 @@ export function useWorkoutSession() {
     })
   }
 
-  // 2. 加入組數
   const addSet = (exerciseIndex: number) => {
     const ex = activeExercises.value[exerciseIndex]
     if (!ex) return
@@ -50,38 +42,35 @@ export function useWorkoutSession() {
     })
   }
 
-  // 3. 移除組數
   const removeSet = (exerciseIndex: number, setIndex: number) => {
     const ex = activeExercises.value[exerciseIndex]
     if (!ex) return
     ex.sets.splice(setIndex, 1)
   }
 
-  // 4. 移除動作
   const removeExercise = (index: number) => {
     activeExercises.value.splice(index, 1)
   }
 
-  // --- 核心邏輯: 資料轉換 ---
-
-  // 將後端 Log 轉為前端 Session (用於編輯或匯入歷史)
   const loadFromLog = (log: WorkoutLogItem, isImport: boolean = false) => {
-    // 如果是匯入，標題為空才覆寫；如果是編輯，直接覆寫
     if (!isImport || title.value === '日常訓練' || title.value === '') {
       title.value = log.title ?? ''
     }
     if ((!isImport || !note.value) && log.note) {
       note.value = log.note
     }
+    const sortedSets = [...log.sets].sort((a, b) => {
+      const orderA = a.id
+      const orderB = b.id
+      return orderA - orderB
+    })
 
-    // 轉換 Sets 結構
     const groups = new Map<number, SessionExerciseItem>()
-    log.sets.forEach((set, idx) => {
+    sortedSets.forEach((set, idx) => {
       const exId = set.exercise_id
       if (!groups.has(exId)) {
         groups.set(exId, {
           exercise_id: exId,
-          // 💡 修正 2：直接讀取第一層的 name 與 part
           name: set.exercise_name,
           part: set.exercise_part ?? '',
           sets: [],
@@ -89,9 +78,9 @@ export function useWorkoutSession() {
       }
       groups.get(exId)?.sets.push({
         ...set,
-        _tempId: Date.now() + idx, // 產生唯一 key
+        _tempId: Date.now() + idx,
         exercise_id: exId,
-        rest_seconds: isImport ? 0 : set.rest_seconds || 0, // 匯入時歸零休息時間
+        rest_seconds: isImport ? 0 : set.rest_seconds || 0,
       })
     })
 
@@ -104,7 +93,6 @@ export function useWorkoutSession() {
     }
   }
 
-  // --- 核心邏輯: 計時器 ---
   const startTimer = () => {
     if (timerInterval) return
     if (!liveStartTime.value) liveStartTime.value = new Date()
@@ -130,30 +118,25 @@ export function useWorkoutSession() {
     mode.value = 'live'
   }
 
-  // --- 準備送出資料 (Payload) ---
   const preparePayload = (): CreateWorkoutLogData | null => {
-    // 處理時間
     let finalStartStr = ''
     let finalEndStr = ''
 
     if (mode.value === 'live') {
-      // Live 模式：直接用 Date 物件轉字串
       const start = liveStartTime.value || new Date()
       const end = new Date()
 
-      finalStartStr = formatDateTimeLocal(start) // 使用工具
-      finalEndStr = formatDateTimeLocal(end) // 使用工具
+      finalStartStr = formatDateTimeLocal(start)
+      finalEndStr = formatDateTimeLocal(end)
     } else {
-      // Manual 模式：合併字串
       if (!manualDate.value || !manualStartTime.value) return null
 
-      finalStartStr = combineDateTime(manualDate.value, manualStartTime.value) // 使用工具
+      finalStartStr = combineDateTime(manualDate.value, manualStartTime.value)
 
       const endTimeStr = manualEndTime.value || manualStartTime.value
-      finalEndStr = combineDateTime(manualDate.value, endTimeStr) // 使用工具
+      finalEndStr = combineDateTime(manualDate.value, endTimeStr)
     }
 
-    // 扁平化 Sets
     const allSets: CreateWorkoutLogData['sets'] = []
     activeExercises.value.forEach((ex) => {
       ex.sets.forEach((s) => {
@@ -177,9 +160,11 @@ export function useWorkoutSession() {
       sets: allSets,
     }
   }
+  onBeforeUnmount(() => {
+    stopTimer()
+  })
 
   return {
-    // State
     title,
     note,
     activeExercises,
@@ -189,7 +174,6 @@ export function useWorkoutSession() {
     manualEndTime,
     liveDuration,
     liveStartTime,
-    // Actions
     addExercise,
     addSet,
     removeSet,

@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { formatDateLocal } from '@/core/date'
 
-// Composables
-import type { ExerciseItem } from '@/features/exercise-library/types' // 用於函式參數型別定義
+import type { ExerciseItem } from '@/features/exercise-library/types'
 import type { CreateWorkoutLogData, WorkoutLogItem, SessionSet } from '../types'
 
 const props = defineProps<{
@@ -17,7 +16,6 @@ const emit = defineEmits<{
   (e: 'submit', data: CreateWorkoutLogData): void
 }>()
 
-// --- 1. 使用新的 Session Composable ---
 const {
   title,
   note,
@@ -39,7 +37,6 @@ const {
   preparePayload,
 } = useWorkoutSession()
 
-// --- 2. Rest Timer 邏輯 ---
 const {
   isRunning: isResting,
   formattedTime: restTimeStr,
@@ -66,11 +63,9 @@ const handleAdjustRestTime = (seconds: number) => {
   }
 }
 
-// --- 3. UI 狀態 ---
 const showExerciseSelector = ref(false)
 const showHistorySelector = ref(false)
 
-// --- 4. 初始化邏輯 (Watch) ---
 watch(
   () => props.visible,
   (isOpen) => {
@@ -114,7 +109,6 @@ watch(
   },
 )
 
-// 切換 Live / Manual 模式
 const toggleMode = () => {
   if (mode.value === 'live') {
     stopTimer()
@@ -132,28 +126,17 @@ const toggleMode = () => {
   }
 }
 
-// --- 5. 事件處理函式 (修正 TypeScript 報錯之處) ---
-
-/**
- * 處理動作選擇 (修正 handleAddExercise)
- */
 const handleAddExercise = (ex: ExerciseItem) => {
   addExercise(ex)
   showExerciseSelector.value = false
 }
 
-/**
- * 處理歷史紀錄匯入 (修正 handleImportHistory)
- */
 const handleImportHistory = (log: WorkoutLogItem) => {
-  loadFromLog(log, true) // true 代表是匯入
+  loadFromLog(log, true)
   ElMessage.success('歷史課表匯入成功')
   showHistorySelector.value = false
 }
 
-/**
- * 送出表單
- */
 const handleSubmit = () => {
   stopTimer()
   stopRest()
@@ -176,11 +159,6 @@ const handleSubmit = () => {
 }
 
 const handleClose = () => emit('update:visible', false)
-
-onUnmounted(() => {
-  stopTimer()
-  stopRest()
-})
 </script>
 
 <template>
@@ -294,7 +272,6 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-/* 保持原樣 */
 .slide-up-enter-active,
 .slide-up-leave-active {
   transition: transform 0.3s ease;

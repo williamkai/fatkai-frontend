@@ -1,10 +1,9 @@
 <script setup lang="ts">
-// 定義 Props，讓父層傳入狀態
 const props = defineProps<{
   mode: 'live' | 'manual' | 'edit'
   liveDuration: number
   manualDate: string
-  isSubmitting?: boolean // 新增：送出中的狀態
+  isSubmitting?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -12,7 +11,6 @@ const emit = defineEmits<{
   (e: 'submit'): void
 }>()
 
-// 格式化時間的邏輯放這裡，或者用 utils
 const formattedLiveDuration = computed(() => {
   const h = Math.floor(props.liveDuration / 3600)
     .toString()

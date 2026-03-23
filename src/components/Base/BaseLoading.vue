@@ -3,8 +3,8 @@ type ThemeColor = 'indigo' | 'orange' | 'blue' | 'green'
 
 const props = withDefaults(
   defineProps<{
-    active: boolean // 控制顯示/隱藏
-    text?: string // 載入文字
+    active: boolean
+    text?: string
     theme?: ThemeColor
   }>(),
   {
@@ -13,7 +13,6 @@ const props = withDefaults(
   },
 )
 
-// 計算顏色樣式
 const themeClasses = computed(() => {
   const map: Record<ThemeColor, { spinner: string; text: string }> = {
     indigo: {
@@ -34,7 +33,6 @@ const themeClasses = computed(() => {
     },
   }
 
-  // 加上防呆機制，如果傳入不認識的顏色，就給預設的 indigo
   return map[props.theme] || map['indigo']
 })
 </script>

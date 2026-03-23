@@ -31,19 +31,12 @@ const SCOPE_CONFIG: Record<FoodScope, { label: string; desc: string; placeholder
   all: { label: '🌐 全部', desc: '搜尋完整資料庫', placeholder: '搜尋全部...' },
 }
 
-// ==========================================
-//  ✨ 核心防抖搜尋邏輯 (避免二次查詢)
-// ==========================================
-
 let searchTimeout: ReturnType<typeof setTimeout>
 
-/**
- * 統一的搜尋進入點
- * @param immediate 是否立即執行 (點擊 X、切換模式、按 Enter)
- */
-const triggerSearch = (immediate = false) => {
-  // 關鍵：先清除目前排隊中的計時器，防止「打字防抖」與「立即查詢」同時發生
+const triggerSearch = async (immediate = false) => {
   clearTimeout(searchTimeout)
+
+  await nextTick()
 
   if (immediate) {
     emit('search')
@@ -54,28 +47,22 @@ const triggerSearch = (immediate = false) => {
   }
 }
 
-/**
- * 處理關鍵字輸入
- */
+onBeforeUnmount(() => {
+  clearTimeout(searchTimeout)
+})
+
 const handleKeywordInput = (val: string) => {
   emit('update:keyword', val)
-  // 如果是清空 (點了 X)，立即搜尋；否則等待 500ms
   triggerSearch(val === '')
 }
 
-/**
- * 處理 Scope 切換
- */
 const handleToggleScope = () => {
   const scopes: FoodScope[] = ['smart', 'mine', 'all']
-  const idx = scopes.indexOf(props.scope ?? 'smart')
+  const idx = scopes.indexOf(props.scope)
   emit('update:scope', scopes[(idx + 1) % 3] as FoodScope)
-  triggerSearch(true) // 切換後立即搜尋
+  triggerSearch(true)
 }
 
-/**
- * 處理排序切換
- */
 const handleSortChange = (val: string) => {
   emit('update:sortBy', val)
   triggerSearch(true)
@@ -91,7 +78,7 @@ const handleToggleOrder = () => {
   <BaseListToolbar
     :keyword="keyword"
     :view-mode="viewMode"
-    :placeholder="SCOPE_CONFIG[scope || 'smart'].placeholder"
+    :placeholder="SCOPE_CONFIG[scope].placeholder"
     @update:keyword="handleKeywordInput"
     @update:view-mode="emit('update:viewMode', $event)"
     @search="triggerSearch(true)"
@@ -107,7 +94,7 @@ const handleToggleOrder = () => {
         "
         @click="handleToggleScope"
       >
-        {{ SCOPE_CONFIG[scope || 'smart'].label }}
+        {{ SCOPE_CONFIG[scope].label }}
       </button>
     </template>
 
@@ -122,9 +109,9 @@ const handleToggleOrder = () => {
           class="custom-select"
           @update:model-value="handleSortChange"
         >
-          <template #prefix
-            ><el-icon class="text-gray-400"><i-ep-sort /> /></el-icon></template
-          >
+          <template #prefix>
+            <el-icon class="text-gray-400"><i-ep-sort /></el-icon>
+          </template>
           <el-option label="最近更新" value="updated_at" />
           <el-option label="熱量" value="calories" />
           <el-option label="蛋白質" value="protein" />
@@ -140,8 +127,9 @@ const handleToggleOrder = () => {
           <el-icon
             :class="{ 'rotate-180': order === 'asc' }"
             class="transition-transform duration-300"
-            ><i-ep-sort
-          /></el-icon>
+          >
+            <i-ep-sort />
+          </el-icon>
         </button>
       </div>
     </template>
