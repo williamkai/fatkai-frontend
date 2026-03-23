@@ -1,4 +1,3 @@
-// 對應後端 SystemModuleRead
 export interface SystemModuleItem {
   id: number
   code: string
@@ -7,7 +6,6 @@ export interface SystemModuleItem {
   is_active: boolean
 }
 
-// 對應後端 UserModuleAccessRead
 export interface UserModuleAccessItem {
   id: number
   user_id: number
@@ -21,10 +19,6 @@ export interface UserModuleAccessItem {
   username: string | null
   email: string
 }
-
-// ==========================================
-//  2. Input Interfaces
-// ==========================================
 
 export interface CreateSystemModuleData {
   code: string

@@ -1,5 +1,3 @@
-// features/_template/types/index.ts
-
 export type FoodScope = 'all' | 'mine' | 'smart'
 
 export interface FoodItem {
@@ -24,16 +22,12 @@ export interface FoodItem {
   sodium: number | null
 
   is_public: boolean
-  creator_id: number | null // ★ 對齊後端新增
-  parent_id: number | null // ★ 對齊後端新增
+  creator_id: number | null
+  parent_id: number | null
 
   created_at: string
   updated_at: string
 }
-
-// ==========================================
-//  2. Input Interfaces
-// ==========================================
 
 export interface CreateFoodData {
   name: string

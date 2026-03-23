@@ -3,25 +3,21 @@ import type { FormInstance, FormRules } from 'element-plus'
 import { foodItemAPI } from '../api'
 import type { CreateFoodData, FoodItem } from '../types'
 
-// 接收父層傳來的 Props
 const props = defineProps<{
   modelValue: boolean
   editData?: FoodItem | null
 }>()
 
-// 定義 Emits
 const emit = defineEmits<{
   (e: 'update:modelValue', val: boolean): void
   (e: 'success'): void
 }>()
 
-// 狀態變數
 const formRef = ref<FormInstance>()
 const isSubmitting = ref(false)
-const showAdvanced = ref(false) // 控制進階選項展開
+const showAdvanced = ref(false)
 const isEditMode = computed(() => !!props.editData)
 
-// 表單資料初始值
 const formData = reactive<CreateFoodData>({
   name: '',
   brand: '',
@@ -40,7 +36,6 @@ const formData = reactive<CreateFoodData>({
   trans_fat: 0,
 })
 
-// 驗證規則
 const rules = reactive<FormRules>({
   name: [{ required: true, message: '請輸入名稱', trigger: 'blur' }],
   calories: [{ required: true, message: '必填', trigger: 'blur' }],
@@ -48,7 +43,6 @@ const rules = reactive<FormRules>({
   serving_unit: [{ required: true, message: '必填', trigger: 'blur' }],
 })
 
-// 重置表單
 const resetForm = () => {
   formData.name = ''
   formData.brand = ''
@@ -68,7 +62,6 @@ const resetForm = () => {
   showAdvanced.value = false
 }
 
-// 監聽 editData 變化，將資料填入表單
 watch(
   () => props.editData,
   (newVal) => {
@@ -91,7 +84,6 @@ watch(
       formData.sugar = newVal.sugar || 0
       formData.fiber = newVal.fiber || 0
 
-      // 如果有進階數據，自動展開方便查看
       if (formData.sodium || formData.sugar || formData.fiber || formData.saturated_fat) {
         showAdvanced.value = true
       }
@@ -102,7 +94,6 @@ watch(
   { immediate: true },
 )
 
-// 送出表單
 const handleSubmit = async () => {
   if (!formRef.value) return
   await formRef.value.validate(async (valid) => {
@@ -127,7 +118,6 @@ const handleSubmit = async () => {
   })
 }
 
-// 當彈窗完全關閉後，如果是新增模式則重置
 const handleDialogClose = () => {
   if (!props.editData) resetForm()
 }

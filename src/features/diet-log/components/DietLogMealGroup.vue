@@ -5,7 +5,7 @@ defineProps<{
   title: string
   items: DietLogItem[]
   icon: string
-  color: string // e.g. "bg-orange-400"
+  color: string
   loading: boolean
 }>()
 
@@ -53,7 +53,7 @@ const confirmEdit = () => {
           @click="emit('add')"
           class="text-xs font-bold text-indigo-600 bg-indigo-50 dark:bg-indigo-900/30 dark:text-indigo-400 px-2 py-1.5 rounded-lg hover:bg-indigo-100 transition-colors flex items-center gap-1"
         >
-          <el-icon><Plus /></el-icon>
+          <el-icon><i-ep-plus /></el-icon>
           <span class="hidden sm:inline">紀錄</span>
         </button>
       </div>

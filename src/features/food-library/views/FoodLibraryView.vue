@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import type { FoodItem } from '../types'
 
-// --- 1. 初始化邏輯 ---
 const {
   isLoading,
   foodList,
@@ -11,15 +10,12 @@ const {
   handleSearch,
   handleSortChange,
   handleDelete,
-  // changePage,  <-- 1. 移除這個未使用的變數
 } = useFoodList()
 
-// --- 2. 狀態 ---
 const viewMode = ref<'grid' | 'list'>('grid')
 const showDialog = ref(false)
 const editingFood = ref<FoodItem | null>(null)
 
-// --- 3. 互動 ---
 const openCreate = () => {
   editingFood.value = null
   showDialog.value = true

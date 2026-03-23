@@ -1,4 +1,4 @@
-import { formatDateLocal } from '@/core/date' // 1. 改從這裡引入
+import { formatDateLocal } from '@/core/date'
 import { workoutLogAPI } from '../api'
 import type {
   CreateWorkoutLogData,
@@ -6,22 +6,18 @@ import type {
   WorkoutLogItem,
   WorkoutLogQueryParams,
 } from '../types'
-// export ViewMode 讓外部可以使用
 export type ViewMode = 'week' | 'month' | 'custom'
 
 export function useWorkoutLog() {
   const loading = ref(false)
   const logs = ref<WorkoutLogItem[]>([])
 
-  // 狀態管理
   const viewMode = ref<ViewMode>('week')
   const anchorDate = ref(new Date())
   const keyword = ref('')
 
-  // dateRange 為 ref，允許自訂修改
   const dateRange = ref({ start: '', end: '' })
 
-  // 計算週/月的範圍
   const calculateRange = (mode: ViewMode, dateObj: Date) => {
     const d = new Date(dateObj)
     const year = d.getFullYear()
@@ -42,7 +38,6 @@ export function useWorkoutLog() {
     return { start: dateRange.value.start, end: dateRange.value.end }
   }
 
-  // ★★★ 修正重點 1：先定義 fetchWorkoutLogs ★★★
   const fetchWorkoutLogs = async () => {
     loading.value = true
     try {
@@ -52,7 +47,6 @@ export function useWorkoutLog() {
         keyword: keyword.value,
       }
 
-      // 如果是 custom 模式但沒選日期，就不要送出請求
       if (viewMode.value === 'custom' && (!params.start_date || !params.end_date)) {
         loading.value = false
         return
@@ -64,13 +58,13 @@ export function useWorkoutLog() {
       }
     } catch (error) {
       console.error(error)
+      ElMessage.error('載入資料失敗，請稍後再試')
       logs.value = []
     } finally {
       loading.value = false
     }
   }
 
-  // ★★★ 修正重點 2：再定義 Watch，這樣它執行時 fetchWorkoutLogs 已經存在了 ★★★
   watch(
     [viewMode, anchorDate],
     ([newMode, newAnchor]) => {
@@ -82,7 +76,6 @@ export function useWorkoutLog() {
     { immediate: true },
   )
 
-  // 其他函式保持不變...
   const navigateDate = (direction: -1 | 1) => {
     if (viewMode.value === 'custom') return
 
@@ -112,7 +105,7 @@ export function useWorkoutLog() {
     try {
       await workoutLogAPI.update(id, data)
       ElMessage.success('更新成功！🎉')
-      fetchWorkoutLogs() // 更新列表
+      fetchWorkoutLogs()
       return true
     } catch (error) {
       console.error(error)
@@ -127,9 +120,7 @@ export function useWorkoutLog() {
       await workoutLogAPI.delete(id)
       ElMessage.success('已刪除')
       fetchWorkoutLogs()
-    } catch {
-      /* ignore */
-    }
+    } catch {}
   }
 
   return {

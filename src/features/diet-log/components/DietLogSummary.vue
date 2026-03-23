@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import type { DailySummary } from '../types'
 
-// 1. Props 與 Emits
 const props = defineProps<{
-  modelValue: string // YYYY-MM-DD
+  modelValue: string
   summary: DailySummary | null
   loading: boolean
 }>()
@@ -12,27 +11,22 @@ const emit = defineEmits<{
   (e: 'update:modelValue', val: string): void
 }>()
 
-// 2. 日期操作邏輯
 const datePickerRef = ref()
 
-// 輔助：日期加減
 const changeDate = (days: number) => {
   const current = new Date(props.modelValue)
   current.setDate(current.getDate() + days)
 
-  // 轉回 YYYY-MM-DD 格式 (注意時區問題，這裡使用簡單字串處理保險)
   const y = current.getFullYear()
   const m = String(current.getMonth() + 1).padStart(2, '0')
   const d = String(current.getDate()).padStart(2, '0')
   emit('update:modelValue', `${y}-${m}-${d}`)
 }
 
-// 輔助：顯示更人性化的日期文字
 const displayDate = computed(() => {
   const today = new Date()
   const current = new Date(props.modelValue)
 
-  // 消除時間差異，只比對日期
   const isSameDay = (d1: Date, d2: Date) =>
     d1.getFullYear() === d2.getFullYear() &&
     d1.getMonth() === d2.getMonth() &&
@@ -44,17 +38,14 @@ const displayDate = computed(() => {
   yesterday.setDate(today.getDate() - 1)
   if (isSameDay(current, yesterday)) return '昨天'
 
-  // 其他日期顯示格式：1月31日 (週六)
   const weekDay = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'][current.getDay()]
   return `${current.getMonth() + 1}月${current.getDate()}日 (${weekDay})`
 })
 
-// 3. 觸發隱藏的 DatePicker
 const openDatePicker = () => {
-  datePickerRef.value?.handleOpen() // Element Plus 內部方法
+  datePickerRef.value?.handleOpen()
 }
 
-// 4. 營養素設定 (將熱量獨立出來，其他放一起)
 const MACROS_CONFIG = [
   {
     key: 'total_protein',
@@ -204,6 +195,4 @@ const MACROS_CONFIG = [
   </div>
 </template>
 
-<style scoped>
-/* 移除原本複雜的 DatePicker 樣式，因為現在它是隱藏的 */
-</style>
+<style scoped></style>

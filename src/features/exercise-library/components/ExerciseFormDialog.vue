@@ -3,24 +3,20 @@ import type { FormInstance, FormRules } from 'element-plus'
 import { exerciseAPI } from '../api'
 import type { CreateExerciseData, ExerciseItem } from '../types'
 
-// 接收父層參數
 const props = defineProps<{
   modelValue: boolean
   editData?: ExerciseItem | null
 }>()
 
-// 定義 Emits
 const emit = defineEmits<{
   (e: 'update:modelValue', val: boolean): void
   (e: 'success'): void
 }>()
 
-// 狀態管理
 const formRef = ref<FormInstance>()
 const isSubmitting = ref(false)
 const isEditMode = computed(() => !!props.editData)
 
-// 表單資料初始值
 const formData = reactive<CreateExerciseData>({
   name: '',
   part: '',
@@ -28,17 +24,14 @@ const formData = reactive<CreateExerciseData>({
   description: '',
 })
 
-// 選項資料
 const PART_OPTIONS = ['胸', '背', '腿', '肩', '手', '核心', '全身', '有氧']
 const TYPE_OPTIONS = ['槓鈴', '啞鈴', '機械', '自重', '繩索', '其他']
 
-// 驗證規則
 const rules = reactive<FormRules>({
   name: [{ required: true, message: '請輸入動作名稱', trigger: 'blur' }],
   part: [{ required: true, message: '請選擇訓練部位', trigger: 'change' }],
 })
 
-// 重置表單
 const resetForm = () => {
   formData.name = ''
   formData.part = ''
@@ -46,7 +39,6 @@ const resetForm = () => {
   formData.description = ''
 }
 
-// 監聽編輯資料變更
 watch(
   () => props.editData,
   (newVal) => {
@@ -62,7 +54,6 @@ watch(
   { immediate: true },
 )
 
-// 送出表單
 const handleSubmit = async () => {
   if (!formRef.value) return
   await formRef.value.validate(async (valid) => {
@@ -87,7 +78,6 @@ const handleSubmit = async () => {
   })
 }
 
-// 關閉時的處理
 const handleDialogClose = () => {
   if (!props.editData) resetForm()
 }

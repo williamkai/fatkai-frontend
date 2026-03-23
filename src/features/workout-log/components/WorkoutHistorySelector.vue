@@ -11,7 +11,6 @@ const emit = defineEmits<{
   (e: 'select', log: WorkoutLogItem): void
 }>()
 
-// --- 資料狀態 ---
 const isLoading = ref(false)
 const historyLogs = ref<WorkoutLogItem[]>([])
 const queryParams = reactive<WorkoutLogQueryParams>({
@@ -21,7 +20,6 @@ const queryParams = reactive<WorkoutLogQueryParams>({
 })
 const totalItems = ref(0)
 
-// --- 抓取資料 ---
 const fetchHistory = async () => {
   isLoading.value = true
   try {
@@ -37,12 +35,10 @@ const fetchHistory = async () => {
   }
 }
 
-// --- 監聽開啟 ---
 watch(
   () => props.visible,
   (val) => {
     if (val) {
-      // 每次打開重置搜尋並抓取
       queryParams.keyword = ''
       queryParams.page = 1
       fetchHistory()
@@ -50,7 +46,6 @@ watch(
   },
 )
 
-// --- 搜尋防抖 ---
 let searchTimeout: ReturnType<typeof setTimeout>
 watch(
   () => queryParams.keyword,
@@ -71,7 +66,7 @@ const changePage = (p: number) => {
 const handleSelect = (log: WorkoutLogItem) => {
   emit('select', log)
   ElMessage.success(`已匯入課表：${log.title}`)
-  emit('update:visible', false) // 選完自動關閉
+  emit('update:visible', false)
 }
 
 const close = () => emit('update:visible', false)

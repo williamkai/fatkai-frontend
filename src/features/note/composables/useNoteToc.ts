@@ -1,5 +1,3 @@
-import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
-
 export interface TocNode {
   id: number
   level: number

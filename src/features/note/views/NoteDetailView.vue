@@ -8,7 +8,6 @@ const router = useRouter()
 const note = ref<NoteRead | null>(null)
 const isLoading = ref(false)
 
-// --- 目錄 (TOC) 狀態與解析 ---
 interface TOCItem {
   level: number
   text: string
@@ -32,17 +31,14 @@ const extractTOC = (content: string) => {
   toc.value = headings
 }
 
-// --- 捲動至特定標題 ---
 const scrollToHeading = (index: number) => {
   const headers = document.querySelectorAll(
     '.vditor-reset h1, .vditor-reset h2, .vditor-reset h3, .vditor-reset h4, .vditor-reset h5, .vditor-reset h6',
   )
   const targetHeader = headers[index]
   if (targetHeader) {
-    // 設定上方要留白的距離 (根據你的導覽列高度調整，例如 100px)
     const offset = 100
 
-    // 計算目標元素距離網頁最頂端的絕對座標，再扣除 offset
     const elementPosition = targetHeader.getBoundingClientRect().top
     const offsetPosition = elementPosition + window.scrollY - offset
 
@@ -53,7 +49,6 @@ const scrollToHeading = (index: number) => {
   }
 }
 
-// --- API 邏輯 ---
 const fetchNote = async () => {
   isLoading.value = true
   try {

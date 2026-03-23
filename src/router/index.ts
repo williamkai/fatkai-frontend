@@ -13,17 +13,14 @@ import workoutLogRoutes from '@/features/workout-log/routes'
 
 import AdminLayout from '@/layouts/AdminLayout.vue'
 import MainLayout from '@/layouts/MainLayout.vue'
-// ★★★ 注意：這裡把原本一大串 View 的 import 刪掉了 ★★★
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
-    // === 前台 ===
     {
       path: '/',
       component: MainLayout,
       children: [
-        // Home + About
         ...homeRoutes,
         ...foodLibraryRoutes,
         ...exerciseLibraryRoutes,
@@ -40,7 +37,6 @@ const router = createRouter({
         },
       ],
     },
-    // === 後台路由 ===
     {
       path: '/admin',
       component: AdminLayout,
@@ -51,16 +47,12 @@ const router = createRouter({
       },
       children: [...adminRoutes],
     },
-    // === 404 路由 ===
     {
       path: '/:pathMatch(.*)*',
       redirect: '/',
     },
   ],
 })
-
-// ... 下面的 router.beforeEach 保持原樣，不需要改 ...
-// 因為你的邏輯是通用的「權限管理」，放在這裡是最棒的
 
 router.beforeEach((to, from, next) => {
   const authStore = useAuthStore()
@@ -73,9 +65,6 @@ router.beforeEach((to, from, next) => {
   }
 
   if (to.meta.requiresGuest && isLoggedIn) {
-    if (userRole === UserRole.ADMIN) {
-      return next('/home') // 或是 /admin，看你首頁想定哪
-    }
     return next('/home')
   }
 
@@ -91,7 +80,6 @@ router.beforeEach((to, from, next) => {
   if (requiredModule) {
     if (!authStore.hasModule(requiredModule)) {
       ElMessage.warning('您尚未開通此模組權限')
-      // 若無權限，導回首頁 (之後可以導向「申請模組頁面」)
       return next('/')
     }
   }

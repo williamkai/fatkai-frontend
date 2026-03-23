@@ -1,6 +1,5 @@
-// src/api/food-item.ts
-import request from '@/core/request' // 建議統一命名為 request
-import type { PaginatedData } from '@/core/types' // ★ 引入全域型別
+import request from '@/core/request'
+import type { PaginatedData } from '@/core/types'
 import type { CreateFoodData, FoodItem, FoodQueryParams, UpdateFoodData } from '../types'
 
 export const foodItemAPI = {

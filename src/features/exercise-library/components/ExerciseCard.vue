@@ -7,7 +7,6 @@ const emit = defineEmits<{
   (e: 'delete', id: number): void
 }>()
 
-// 部位顏色映射 (邏輯保持不變)
 const getPartColor = (part: string | null) => {
   const map: Record<string, string> = {
     胸: 'from-rose-400 to-red-500',

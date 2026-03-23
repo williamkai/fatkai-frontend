@@ -35,7 +35,6 @@ const techStack = [
   },
 ]
 
-// 2. ★ 開發路線圖 (這是這次新增的，以後改這裡就好)
 const roadmap = [
   {
     phase: 'Phase 1',

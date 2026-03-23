@@ -1,4 +1,3 @@
-// src/api/workout-log.ts
 import service from '@/core/request'
 import type { PaginatedData } from '@/core/types'
 

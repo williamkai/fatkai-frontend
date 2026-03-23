@@ -1,5 +1,4 @@
 <script setup lang="ts">
-// 1. 定義主題樣式的結構
 type ThemeStyle = {
   iconBg: string
   btn: string
@@ -26,9 +25,7 @@ const emit = defineEmits<{
   (e: 'action'): void
 }>()
 
-// 2. 修正 computed 型別安全問題
 const themeClasses = computed((): ThemeStyle => {
-  // 先定義預設樣式 (Indigo)，確保它是一個存在的物件
   const defaultStyle: ThemeStyle = {
     iconBg: 'bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400',
     btn: 'bg-indigo-600 hover:bg-indigo-700 shadow-indigo-500/20',
@@ -58,8 +55,6 @@ const themeClasses = computed((): ThemeStyle => {
     },
   }
 
-  // 使用 || defaultStyle 確保就算查不到 key，也一定會回傳預設物件
-  // 這樣回傳型別就會鎖定為 ThemeStyle，不會有 undefined
   return map[props.theme] || defaultStyle
 })
 </script>

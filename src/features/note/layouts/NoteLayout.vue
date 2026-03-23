@@ -1,9 +1,4 @@
-<script setup lang="ts">
-/**
- * Note 模組子佈局
- * 負責渲染 /note 下的所有子路由，並提供過渡動畫
- */
-</script>
+<script setup lang="ts"></script>
 
 <template>
   <div class="note-module-root">

@@ -15,7 +15,6 @@
       "@/*": ["./src/*"]
     },
 
-    // ★★★ 關鍵修改：加入 types 設定 ★★★
     "types": ["pinia-plugin-persistedstate"]
   }
 }

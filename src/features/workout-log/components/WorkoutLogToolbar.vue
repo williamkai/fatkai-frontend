@@ -18,10 +18,8 @@ const emit = defineEmits<{
   (e: 'search'): void
 }>()
 
-// --- 1. 自動搜尋邏輯 (Debounce) ---
 let searchTimeout: ReturnType<typeof setTimeout>
 
-// 監聽關鍵字變動
 watch(
   () => props.keyword,
   () => {
@@ -32,7 +30,6 @@ watch(
   },
 )
 
-// 監聽模式切換，切換後通常需要立即更新
 watch(
   () => props.viewMode,
   () => {
@@ -49,7 +46,6 @@ const handleDateChange = (type: 'start' | 'end', value: string) => {
   if (type === 'start') start = value
   if (type === 'end') end = value
 
-  // 自動修正：如果開始日期大於結束日期，則同步
   if (start && end && start > end) {
     if (type === 'start') end = start
     else start = end
@@ -191,7 +187,6 @@ const clearKeyword = () => {
   scrollbar-width: none;
 }
 
-/* 讓原生日期選取器覆蓋在自訂標籤上 */
 .date-input-overlay::-webkit-calendar-picker-indicator {
   position: absolute;
   top: 0;

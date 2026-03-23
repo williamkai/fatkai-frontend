@@ -2,13 +2,12 @@ import { foodItemAPI } from '../api'
 import type { FoodItem, FoodQueryParams } from '../types'
 
 export function useFoodList() {
-  // 1. 使用通用列表邏輯
   const {
     list: foodList,
     total: totalItems,
     queryParams,
     fetchData: fetchFoods,
-    handleSearch, // 這裡沒有 handleSortChange
+    handleSearch,
     changePage,
     handleDelete,
     isLoading,
@@ -21,7 +20,6 @@ export function useFoodList() {
     order: 'desc',
   })
 
-  // 2. 初始化
   onMounted(() => {
     fetchFoods()
   })
@@ -33,7 +31,7 @@ export function useFoodList() {
     queryParams,
     fetchFoods,
     handleSearch,
-    handleSortChange: handleSearch, // ★★★ 修正：這裡直接別名即可 ★★★
+    handleSortChange: handleSearch,
     changePage,
     handleDelete,
   }

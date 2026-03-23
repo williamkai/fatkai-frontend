@@ -7,7 +7,6 @@ const router = useRouter()
 const noteId = route.params.id ? Number(route.params.id) : null
 const isEditMode = computed(() => !!noteId)
 
-// --- 狀態 ---
 const isLoading = ref(false)
 const isSaving = ref(false)
 const form = reactive({
@@ -16,26 +15,22 @@ const form = reactive({
   tags: '',
 })
 
-// --- 邏輯 ---
 const loadInitialData = async () => {
   if (!noteId) return
-  isLoading.value = true // 先顯示 Loading
+  isLoading.value = true
   try {
     const res = await noteAPI.getById(noteId)
     if (res.result) {
-      // 💡 先把資料填入 form
       form.title = res.data.title
       form.content = res.data.content
       form.tags = res.data.tags || ''
 
-      // 💡 關鍵：等待一個 tick，確認 form 資料已經穩定
       await nextTick()
     }
   } catch {
     ElMessage.error('讀取筆記失敗')
     router.back()
   } finally {
-    // 💡 最後才關閉 Loading，這時 Vditor 組件才會被 v-if 渲染出來
     isLoading.value = false
   }
 }
@@ -48,13 +43,11 @@ const handleSave = async () => {
   isSaving.value = true
   try {
     if (isEditMode.value && noteId) {
-      // Patch 更新
       const updateData: NoteUpdate = { ...form }
       await noteAPI.update(noteId, updateData)
       ElMessage.success('變更已儲存')
       router.push({ name: 'NoteDetail', params: { id: noteId } })
     } else {
-      // 新增
       const createData: NoteCreate = { ...form }
       const res = await noteAPI.create(createData)
       ElMessage.success('筆記建立成功')

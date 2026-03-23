@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import type { FoodItem } from '../types'
 
-// 修正：移除 "const props ="，直接呼叫 defineProps 即可
-// 因為我們只在 template 使用 food，不需要在 script 裡操作 props 變數
 defineProps<{ food: FoodItem }>()
 
 const emit = defineEmits<{
@@ -10,7 +8,6 @@ const emit = defineEmits<{
   (e: 'delete', id: number): void
 }>()
 
-// 計算熱量顯示顏色
 const caloriesColor = (cal: number) => {
   if (cal > 500) return 'text-red-500'
   if (cal > 300) return 'text-orange-500'

@@ -1,4 +1,3 @@
-// src/api/exercise.ts
 import request from '@/core/request'
 import type { PaginatedData } from '@/core/types'
 import type {
@@ -28,7 +27,6 @@ export const exerciseAPI = {
   },
 
   delete: (id: number) => {
-    // ★ 對齊後端回傳 ResponseSchema[bool]
     return request.delete<boolean>(`/v1/exercises/${id}`)
   },
 }

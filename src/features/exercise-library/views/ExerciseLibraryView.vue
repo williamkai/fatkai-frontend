@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import type { ExerciseItem } from '../types'
 
-// Logic
 const {
   isLoading,
   exerciseList,
@@ -13,12 +12,10 @@ const {
   handleDelete,
 } = useExerciseList()
 
-// Local State
 const viewMode = ref<'grid' | 'list'>('grid')
 const showDialog = ref(false)
 const editingItem = ref<ExerciseItem | null>(null)
 
-// Handlers
 const openCreate = () => {
   editingItem.value = null
   showDialog.value = true
@@ -28,7 +25,6 @@ const openEdit = (item: ExerciseItem) => {
   showDialog.value = true
 }
 const handleSuccess = () => fetchExercises()
-
 onMounted(() => {
   fetchExercises()
 })

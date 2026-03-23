@@ -1,4 +1,3 @@
-// src/features/diet-log/composables/useDietBasket.ts
 import { formatTimeLocal } from '@/core/date'
 import type { FoodItem } from '@/features/food-library/types'
 import type { BasketItem, MealType } from '../types'
@@ -6,7 +5,6 @@ import type { BasketItem, MealType } from '../types'
 export function useDietBasket() {
   const basket = ref<BasketItem[]>([])
 
-  // mealType 改成 MealType 字串型別
   const addToBasket = (food: FoodItem, mealType: MealType, date: string) => {
     const exists = basket.value.find((item) => item.food_item_id === food.id)
     if (exists) {

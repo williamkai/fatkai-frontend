@@ -1,4 +1,3 @@
-// src/utils/handlingErrors.ts
 import type { ApiResponse } from '@/core/types'
 import type { AxiosError } from 'axios'
 
@@ -7,7 +6,6 @@ import type { AxiosError } from 'axios'
  * 負責將 API 錯誤轉換為 UI 提示 (ElMessage)
  */
 export const handleError = (error: AxiosError<ApiResponse>) => {
-  // 1. 網路層級錯誤 (斷網、伺服器掛掉)
   if (!error.response) {
     ElMessage.error('無法連線到伺服器，請檢查網路或稍後再試')
     return Promise.reject(error)
@@ -15,19 +13,15 @@ export const handleError = (error: AxiosError<ApiResponse>) => {
 
   const { status, data } = error.response
 
-  // 使用 ?. 確保安全存取
   const backendMessage = data?.message || '發生未預期的錯誤'
   const backendCode = data?.code
 
-  // ★ Token 過期會在 request.ts 處理，這裡直接忽略，不彈窗
   if (backendCode === 'AUTH_TOKEN_EXPIRED') {
     return Promise.reject(error)
   }
 
-  // 除錯用
   console.warn(`[API Error] ${status} | ${backendCode}`, data)
 
-  // 根據狀態碼給予不同提示
   switch (status) {
     case 400:
       ElMessage.error(backendMessage)
@@ -43,7 +37,7 @@ export const handleError = (error: AxiosError<ApiResponse>) => {
       break
     case 409:
       ElMessage.warning(backendMessage)
-      break // 例如名稱重複
+      break
     case 422:
       ElMessage.warning('資料格式錯誤，請檢查輸入')
       break

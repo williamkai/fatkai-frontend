@@ -1,7 +1,6 @@
 <script setup lang="ts">
 const authStore = useAuthStore()
 
-// 資料定義
 const features = [
   {
     icon: '🥗',

@@ -4,7 +4,6 @@ import type { NoteRead } from '../types'
 
 const router = useRouter()
 
-// --- 狀態 ---
 const notes = ref<NoteRead[]>([])
 const total = ref(0)
 const isLoading = ref(false)
@@ -15,7 +14,6 @@ const queryParams = reactive({
   keyword: '',
 })
 
-// --- 邏輯 ---
 const fetchNotes = async () => {
   isLoading.value = true
   try {
@@ -26,6 +24,7 @@ const fetchNotes = async () => {
     }
   } catch (error) {
     console.error('Fetch notes error:', error)
+    ElMessage.error('載入筆記失敗，請稍後再試')
   } finally {
     isLoading.value = false
   }
@@ -51,9 +50,7 @@ const confirmDelete = async (note: NoteRead) => {
       ElMessage.success('筆記已刪除')
       fetchNotes()
     }
-  } catch {
-    // 使用者取消或 API 報錯
-  }
+  } catch {}
 }
 
 onMounted(fetchNotes)

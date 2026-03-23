@@ -2,7 +2,6 @@
 import { adminRoleAPI } from '../api'
 import type { RoleItem } from '../types'
 
-// --- 狀態管理 ---
 const roles = ref<RoleItem[]>([])
 const isLoading = ref(false)
 const showDialog = ref(false)
@@ -17,7 +16,6 @@ const form = reactive({
   permissions: [] as string[],
 })
 
-// --- API 邏輯 ---
 const fetchRoles = async () => {
   isLoading.value = true
   try {
@@ -37,7 +35,6 @@ const openDialog = (item?: RoleItem) => {
     form.name = item.name
     form.display_name = item.display_name
     form.is_default = item.is_default
-    // 確保深拷貝陣列，避免直接改動到表格資料
     form.permissions = [...(item.permissions || [])]
   } else {
     isEditing.value = false

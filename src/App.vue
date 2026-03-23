@@ -1,8 +1,6 @@
 <script setup lang="ts">
-// 1. 引入繁體中文語系包 (這個因為是純資料物件，通常還是習慣手動引入)
 import zhTw from 'element-plus/es/locale/lang/zh-tw'
 
-// 2. onMounted 直接用，不用 import (AutoImport 插件幫你做掉了)
 onMounted(() => {
   const version = import.meta.env.VITE_APP_VERSION
   const banner = `

@@ -13,10 +13,8 @@ const emit = defineEmits<{
   (e: 'quick-create', dateStr: string, title?: string): void
 }>()
 
-// 1. 狀態管理：記錄目前選中的日期 (預設為今天)
 const selectedDateStr = ref(formatDateLocal(new Date()))
 
-// 2. 週資料計算 (週一為起始)
 const weeklyData = computed(() => {
   const startOfWeek = new Date(props.anchorDate)
   const day = startOfWeek.getDay()
@@ -42,10 +40,8 @@ const weeklyData = computed(() => {
   return days
 })
 
-// 3. 找出選中日期的 Logs (增加回退邏輯確保 TS 不會報錯)
 const selectedDayData = computed(() => {
   const found = weeklyData.value.find((d) => d.dateStr === selectedDateStr.value)
-  // 如果找不到，先回傳 found，若 found 也沒，回傳陣列第一個，若陣列也是空的，回傳 null
   return found || weeklyData.value[0] || null
 })
 

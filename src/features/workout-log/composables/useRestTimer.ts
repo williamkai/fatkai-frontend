@@ -1,6 +1,3 @@
-// src/composables/useRestTimer.ts
-
-// 預設休息時間 (秒)
 const DEFAULT_REST_SECONDS = 90
 
 export function useRestTimer() {
@@ -8,9 +5,6 @@ export function useRestTimer() {
   const timeLeft = ref(0)
   const totalTime = ref(DEFAULT_REST_SECONDS)
   let intervalId: number | null = null
-
-  // 簡單的提示音 (可換成自己的音效檔)
-  // const audio = new Audio('/beep.mp3')
 
   const formattedTime = computed(() => {
     const m = Math.floor(timeLeft.value / 60)
@@ -26,7 +20,7 @@ export function useRestTimer() {
   })
 
   const startRest = (seconds: number = DEFAULT_REST_SECONDS) => {
-    stopRest() // 先清除舊的
+    stopRest()
     totalTime.value = seconds
     timeLeft.value = seconds
     isRunning.value = true
@@ -35,9 +29,6 @@ export function useRestTimer() {
       timeLeft.value--
       if (timeLeft.value <= 0) {
         stopRest()
-        // 可以在這裡播放聲音
-        // audio.play()
-        // 也可以震動手機
         if (navigator.vibrate) navigator.vibrate([200, 100, 200])
       }
     }, 1000)
@@ -53,9 +44,11 @@ export function useRestTimer() {
 
   const addTime = (seconds: number) => {
     timeLeft.value += seconds
-    totalTime.value += seconds // 讓進度條不要跳動太詭異
+    totalTime.value += seconds
   }
-
+  onBeforeUnmount(() => {
+    stopRest()
+  })
   return {
     isRunning,
     timeLeft,

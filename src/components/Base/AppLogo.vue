@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import logoImg from '@/assets/logo.png' // 確認你的路徑
+import logoImg from '@/assets/logo.png'
 
-// 樣式變數直接寫這，因為只有這裡用
 const brandColor = 'text-blue-600 dark:text-blue-400'
 </script>
 

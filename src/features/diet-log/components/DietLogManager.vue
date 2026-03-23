@@ -5,7 +5,7 @@ import type { FoodItem } from '@/features/food-library/types'
 
 const props = defineProps<{
   visible: boolean
-  defaultMealType: MealType // 從 number 改成 MealType 字串
+  defaultMealType: MealType
   recordDate: string
 }>()
 
@@ -14,17 +14,14 @@ const emit = defineEmits<{
   (e: 'success'): void
 }>()
 
-// --- 1. 食物列表邏輯 ---
 const { foodList, queryParams, handleSearch, isLoading, fetchFoods, totalItems, changePage } =
   useFoodList()
 
-// --- 2. 購物籃邏輯 ---
 const { basket, addToBasket, removeFromBasket, clearBasket, basketTotalCalories } = useDietBasket()
 
 const showCreateDialog = ref(false)
 const isBasketExpanded = ref(true)
 
-// --- 3. 初始化與監聽 ---
 watch(
   () => props.visible,
   async (isOpen) => {
@@ -53,14 +50,11 @@ watch(
   },
 )
 
-// --- 4. 互動處理 ---
 const handleAddToBasket = (food: FoodItem) => {
-  // defaultMealType 現在是 MealType 字串，直接傳入
   addToBasket(food, props.defaultMealType, props.recordDate)
   if (!isBasketExpanded.value) isBasketExpanded.value = true
 }
 
-// --- 5. 送出資料 ---
 const isSubmitting = ref(false)
 
 const handleBatchSave = async () => {
@@ -71,7 +65,7 @@ const handleBatchSave = async () => {
     const submitItems = basket.value.map((item) => ({
       food_item_id: item.food_item_id,
       serving_count: item.serving_count,
-      meal_type: props.defaultMealType, // MealType 字串，直接送出
+      meal_type: props.defaultMealType,
       record_at: item.record_at,
     }))
 
@@ -88,7 +82,6 @@ const handleBatchSave = async () => {
   }
 }
 
-// --- 6. 其他 UI 操作 ---
 const openCreateDialog = () => {
   showCreateDialog.value = true
 }

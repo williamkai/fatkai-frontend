@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// 繼承 Element Plus Input 的所有屬性
-// 這樣你在外層可以用 v-model, type, placeholder...
 defineOptions({ inheritAttrs: false })
 </script>
 
@@ -13,9 +11,8 @@ defineOptions({ inheritAttrs: false })
 </template>
 
 <style scoped>
-/* 把你原本在 LoginView 的 CSS 搬來這裡 */
 :deep(.el-input__wrapper) {
-  border-radius: 0.75rem; /* rounded-xl */
+  border-radius: 0.75rem;
   padding-left: 1rem;
 }
 

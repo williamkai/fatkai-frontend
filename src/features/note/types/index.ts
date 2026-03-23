@@ -11,7 +11,7 @@ export interface NoteRead {
   tags: string | null
   created_at: string
   updated_at: string
-  images: NoteFileRead[] // 後端自動帶出的關聯圖片
+  images: NoteFileRead[]
 }
 
 export interface NoteCreate {
