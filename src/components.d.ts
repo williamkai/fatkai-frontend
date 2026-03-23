@@ -120,7 +120,7 @@ declare module 'vue' {
     VditorPreview: typeof import('./features/note/components/VditorPreview.vue')['default']
     WorkoutHistorySelector: typeof import('./features/workout-log/components/WorkoutHistorySelector.vue')['default']
     WorkoutLogCard: typeof import('./features/workout-log/components/WorkoutLogCard.vue')['default']
-    WorkoutLogHeader: typeof import('./components/Workout/WorkoutLogToolbar.vue')['default']
+    WorkoutLogHeader: typeof import('./components/Workout/WorkoutLogHeader.vue')['default']
     WorkoutLogMonthly: typeof import('./features/workout-log/components/WorkoutLogMonthly.vue')['default']
     WorkoutLogToolbar: typeof import('./features/workout-log/components/WorkoutLogToolbar.vue')['default']
     WorkoutLogWeekly: typeof import('./features/workout-log/components/WorkoutLogWeekly.vue')['default']

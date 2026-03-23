@@ -99,7 +99,7 @@ const handleDateRangeUpdate = (newRange: { start: string; end: string }) => {
             :logs="logs"
             :anchor-date="anchorDate"
             @select-log="openEditSession"
-            @add-log="(date) => handleQuickCreate(date, '日常訓練')"
+            @add-log="(date: string) => handleQuickCreate(date, '日常訓練')"
             @delete="deleteLog"
           />
         </div>
