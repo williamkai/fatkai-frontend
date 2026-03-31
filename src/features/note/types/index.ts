@@ -8,7 +8,7 @@ export interface NoteRead {
   id: number
   title: string
   content: string
-  tags: string | null
+  tags: string[]
   created_at: string
   updated_at: string
   images: NoteFileRead[]
@@ -17,13 +17,13 @@ export interface NoteRead {
 export interface NoteCreate {
   title: string
   content: string
-  tags?: string | null
+  tags?: string[]
 }
 
 export interface NoteUpdate {
   title?: string | null
   content?: string | null
-  tags?: string | null
+  tags?: string[]
 }
 
 export interface NoteQueryParams {

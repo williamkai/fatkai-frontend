@@ -23,7 +23,7 @@ const loadInitialData = async () => {
     if (res.result) {
       form.title = res.data.title
       form.content = res.data.content
-      form.tags = res.data.tags || ''
+      form.tags = Array.isArray(res.data.tags) ? res.data.tags.join(', ') : ''
 
       await nextTick()
     }
@@ -42,13 +42,21 @@ const handleSave = async () => {
 
   isSaving.value = true
   try {
+    const formattedTags =
+      typeof form.tags === 'string'
+        ? form.tags
+            .split(/[,，]/) // 同時支援中英文逗號
+            .map((t) => t.trim())
+            .filter((t) => t !== '')
+        : []
+
     if (isEditMode.value && noteId) {
-      const updateData: NoteUpdate = { ...form }
+      const updateData: NoteUpdate = { ...form, tags: formattedTags }
       await noteAPI.update(noteId, updateData)
       ElMessage.success('變更已儲存')
       router.push({ name: 'NoteDetail', params: { id: noteId } })
     } else {
-      const createData: NoteCreate = { ...form }
+      const createData: NoteCreate = { ...form, tags: formattedTags }
       const res = await noteAPI.create(createData)
       ElMessage.success('筆記建立成功')
       router.push({ name: 'NoteDetail', params: { id: res.data.id } })

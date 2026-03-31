@@ -10,6 +10,7 @@ import homeRoutes from '@/features/home/routes'
 import noteRoutes from '@/features/note/routes'
 import userprofileRoutes from '@/features/user/routes'
 import workoutLogRoutes from '@/features/workout-log/routes'
+import bodymetricRoutes from '@/features/body-metric/routes'
 
 import AdminLayout from '@/layouts/AdminLayout.vue'
 import MainLayout from '@/layouts/MainLayout.vue'
@@ -35,6 +36,7 @@ const router = createRouter({
         ...exerciseLibraryRoutes,
         ...dietLogRoutes,
         ...workoutLogRoutes,
+        ...bodymetricRoutes,
         ...loginRoutes,
         ...userprofileRoutes,
         ...noteRoutes,

@@ -23,7 +23,7 @@ export const dietLogAPI = {
   },
 
   getSummary: (params: DietLogQueryParams) => {
-    return service.get<DailySummary>('/v1/diet-logs/summary', { params })
+    return service.get<PaginatedData<DailySummary>>('/v1/diet-logs/summary', { params })
   },
 
   update: (id: number, data: UpdateDietLogData) => {

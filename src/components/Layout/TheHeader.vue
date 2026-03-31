@@ -22,6 +22,7 @@ const links = computed<MenuItem[]>(() => {
       children: [
         { name: '飲食紀錄', path: '/diet-log', requiredModule: SystemModuleCode.DIET_LOG },
         { name: '健身紀錄', path: '/workout-log', requiredModule: SystemModuleCode.WORKOUT_LOG },
+        { name: '體態紀錄', path: '/body-metric', requiredModule: SystemModuleCode.BODY_METRIC },
       ],
     },
     {

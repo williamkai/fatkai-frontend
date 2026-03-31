@@ -1,0 +1,35 @@
+import type { ActivityLevel } from '@/core/types'
+
+export interface BodyMetricItem {
+  id: number
+  record_date: string
+  weight: number
+  height: number | null
+  body_fat: number | null
+  activity_level: ActivityLevel | null
+  bmr: number | null
+  tdee: number | null
+}
+
+export interface CreateBodyMetricData {
+  record_date?: string
+  weight: number
+  height?: number
+  body_fat?: number
+  activity_level?: ActivityLevel
+}
+
+export interface UpdateBodyMetricData {
+  record_date?: string
+  weight?: number
+  height?: number
+  body_fat?: number
+  activity_level?: ActivityLevel
+}
+
+export interface BodyMetricQueryParams {
+  start_date?: string
+  end_date?: string
+  page?: number
+  per_page?: number
+}

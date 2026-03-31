@@ -1,10 +1,8 @@
 // --- 資料介面定義 ---
 
 export interface UserInfo {
-  id: number
-  user_uuid: string
-  username: string
-  nickname?: string | null
+  username: string | null
+  nickname: string | null
   role_name: string
   active_modules: string[]
 }

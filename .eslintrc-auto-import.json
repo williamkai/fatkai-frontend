@@ -86,6 +86,7 @@
     "useAttrs": true,
     "useAuthStore": true,
     "useBaseList": true,
+    "useBodyMetric": true,
     "useCssModule": true,
     "useCssVars": true,
     "useDietBasket": true,

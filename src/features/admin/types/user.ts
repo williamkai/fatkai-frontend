@@ -1,3 +1,5 @@
+import { ModuleAccessStatus } from '@/core/types'
+
 export interface UserProfileSimple {
   nickname: string | null
   purpose: string | null
@@ -8,7 +10,7 @@ export interface UserProfileSimple {
 export interface UserModuleAccessSimple {
   module_code: string
   module_name: string
-  status: 'active' | 'pending' | 'rejected'
+  status: ModuleAccessStatus
 }
 
 export interface AdminUserItem {

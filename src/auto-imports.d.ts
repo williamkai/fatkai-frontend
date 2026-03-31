@@ -72,6 +72,7 @@ declare global {
   const useAttrs: typeof import('vue').useAttrs
   const useAuthStore: typeof import('./stores/auth').useAuthStore
   const useBaseList: typeof import('./composables/useBaseList').useBaseList
+  const useBodyMetric: typeof import('./features/body-metric/composables/useBodyMetric').useBodyMetric
   const useCssModule: typeof import('vue').useCssModule
   const useCssVars: typeof import('vue').useCssVars
   const useDietBasket: typeof import('./features/diet-log/composables/useDietBasket').useDietBasket

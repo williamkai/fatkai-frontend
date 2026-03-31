@@ -127,7 +127,7 @@ onMounted(fetchNote)
 
             <div v-if="note.tags" class="flex flex-wrap gap-2">
               <span
-                v-for="tag in note.tags.split(',').filter((t) => t.trim())"
+                v-for="tag in note.tags"
                 :key="tag"
                 class="bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 px-2.5 py-0.5 rounded-md font-medium"
               >

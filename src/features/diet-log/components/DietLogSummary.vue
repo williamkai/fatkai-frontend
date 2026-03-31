@@ -175,7 +175,7 @@ const MACROS_CONFIG = [
           </div>
         </div>
 
-        <div class="grid grid-cols-2 sm:grid-cols-2 gap-3 sm:col-span-2 md:col-span-1">
+        <div class="grid grid-cols-2 gap-3 sm:col-span-2 md:col-span-1">
           <div
             v-for="config in MACROS_CONFIG"
             :key="config.key"

@@ -7,6 +7,15 @@ export function useDietLog() {
   const logs = ref<DietLogItem[]>([])
   const summary = ref<DailySummary | null>(null)
   const selectedDate = ref<string>(formatDateLocal())
+  const defaultSummary = (date: string): DailySummary => ({
+    target_date: date,
+    total_calories: 0,
+    total_protein: 0,
+    total_fat: 0,
+    total_carbohydrates: 0,
+    total_sodium: 0,
+    record_count: 0,
+  })
 
   const fetchDietData = async () => {
     if (!selectedDate.value) return
@@ -28,7 +37,7 @@ export function useDietLog() {
       }
 
       if (summaryRes.result) {
-        summary.value = summaryRes.data
+        summary.value = summaryRes.data.items[0] || defaultSummary(selectedDate.value)
       }
     } catch (error) {
       console.error(error)

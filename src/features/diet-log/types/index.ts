@@ -33,8 +33,7 @@ export interface DietLogItem {
 }
 
 export interface DailySummary {
-  start_date: string
-  end_date: string
+  target_date: string
   total_calories: number
   total_protein: number
   total_fat: number
