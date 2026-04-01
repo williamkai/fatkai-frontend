@@ -5,6 +5,7 @@ import type {
   BodyMetricQueryParams,
   CreateBodyMetricData,
   UpdateBodyMetricData,
+  BodyMetricLatestParams,
 } from '../types'
 
 export function useBodyMetric() {
@@ -17,6 +18,10 @@ export function useBodyMetric() {
     end_date: formatDateLocal(),
     page: 1,
     per_page: 12,
+  })
+  const latestItem = ref<BodyMetricItem | null>(null)
+  const queryLatestParams = reactive<BodyMetricLatestParams>({
+    as_of_date: formatDateLocal(),
   })
 
   const fetchBodyMetrics = async () => {
@@ -32,6 +37,22 @@ export function useBodyMetric() {
       ElMessage.error('載入身體數據失敗，請稍後再試')
       items.value = []
       total.value = 0
+    } finally {
+      loading.value = false
+    }
+  }
+
+  const fetchLatestBodyMetric = async () => {
+    loading.value = true
+    try {
+      const res = await bodyMetricAPI.get_latest(queryLatestParams)
+      if (res.result) {
+        latestItem.value = res.data || null
+      }
+    } catch (error) {
+      console.error(error)
+      ElMessage.error('載入最新身體數據失敗')
+      latestItem.value = null
     } finally {
       loading.value = false
     }
@@ -92,7 +113,10 @@ export function useBodyMetric() {
     items,
     total,
     queryParams,
+    latestItem,
+    queryLatestParams,
     fetchBodyMetrics,
+    fetchLatestBodyMetric,
     createMetric,
     updateMetric,
     deleteMetric,

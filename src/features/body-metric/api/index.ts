@@ -6,6 +6,7 @@ import type {
   BodyMetricQueryParams,
   CreateBodyMetricData,
   UpdateBodyMetricData,
+  BodyMetricLatestParams,
 } from '../types'
 
 export const bodyMetricAPI = {
@@ -15,6 +16,12 @@ export const bodyMetricAPI = {
 
   list: (params?: BodyMetricQueryParams) => {
     return request.get<PaginatedData<BodyMetricItem>>('/v1/body-metrics/', {
+      params,
+    })
+  },
+
+  get_latest: (params?: BodyMetricLatestParams) => {
+    return request.get<BodyMetricItem>('/v1/body-metrics/latest', {
       params,
     })
   },

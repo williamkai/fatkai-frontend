@@ -13,9 +13,8 @@ const selectedDate = ref(formatDateLocal())
 watch(
   selectedDate,
   async (val) => {
-    summaryCtx.queryParams.start_date = val
-    summaryCtx.queryParams.end_date = val
-    await summaryCtx.fetchBodyMetrics()
+    summaryCtx.queryLatestParams.as_of_date = val
+    await summaryCtx.fetchLatestBodyMetric()
   },
   { immediate: true },
 )
@@ -83,7 +82,7 @@ const handleDelete = async (id: number) => {
 
     <BodyMetricSummary
       v-model="selectedDate"
-      :current="summaryCtx.items.value[0] || null"
+      :current="summaryCtx.latestItem.value"
       :loading="summaryCtx.loading.value"
     />
 

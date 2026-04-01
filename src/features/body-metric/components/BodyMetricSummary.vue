@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ref, computed } from 'vue'
 import type { BodyMetricItem } from '../types'
 
 const props = defineProps<{
@@ -40,6 +41,21 @@ const displayDate = computed(() => {
 
   const weekDay = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'][current.getDay()]
   return `${current.getMonth() + 1}月${current.getDate()}日 (${weekDay})`
+})
+
+// ─── 沿用數據 (LOCF) 判斷 ────────────────────────────────────
+// 判斷當前抓到的資料日期，是否與畫面上選擇的日期不同
+const isHistoricalData = computed(() => {
+  if (!props.current) return false
+  return props.current.record_date !== props.modelValue
+})
+
+// 格式化沿用資料的日期 (例如: 2026-03-28 -> "3/28")
+const pastDateLabel = computed(() => {
+  if (!props.current) return ''
+  // 加上預設值 ='0'，確保推斷型別為 string
+  const [, m = '0', d = '0'] = props.current.record_date.split('-')
+  return `${parseInt(m)}/${parseInt(d)}`
 })
 
 const openDatePicker = () => {
@@ -103,7 +119,6 @@ const formatNumber = (val: number | null | undefined, digits = 1) => {
     </div>
 
     <div class="flex flex-col lg:flex-row gap-6 lg:gap-8 relative z-10">
-      <!-- 左側：日期與說明 -->
       <div class="flex flex-col justify-between min-w-[200px]">
         <div>
           <h2 class="text-xs font-bold text-gray-400 uppercase tracking-widest mb-2 text-center">
@@ -153,7 +168,24 @@ const formatNumber = (val: number | null | undefined, digits = 1) => {
               value-format="YYYY-MM-DD"
               :clearable="false"
               placement="bottom"
+              popper-class="summary-date-picker-centered"
             />
+          </div>
+
+          <div class="mt-3 h-5 flex justify-center items-center">
+            <span
+              v-if="isHistoricalData"
+              class="inline-flex items-center gap-1 px-2 py-0.5 bg-amber-50 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400 text-[10px] font-bold rounded-lg border border-amber-200 dark:border-amber-800/50"
+            >
+              <el-icon><i-ep-info-filled /></el-icon>
+              沿用 {{ pastDateLabel }} 數據
+            </span>
+            <span
+              v-else-if="!current && !loading"
+              class="inline-flex items-center gap-1 px-2 py-0.5 bg-gray-100 dark:bg-zinc-800/80 text-gray-500 dark:text-gray-400 text-[10px] font-bold rounded-lg"
+            >
+              尚未有紀錄
+            </span>
           </div>
         </div>
 
@@ -164,7 +196,6 @@ const formatNumber = (val: number | null | undefined, digits = 1) => {
 
       <div class="hidden lg:block w-px bg-gray-100 dark:bg-zinc-700 my-2"></div>
 
-      <!-- 右側：TDEE + 四個數字卡 -->
       <div class="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div
           class="bg-emerald-50 dark:bg-emerald-900/20 rounded-2xl p-5 flex flex-col justify-between border border-emerald-100 dark:border-emerald-500/30 relative overflow-hidden sm:col-span-2 md:col-span-1"

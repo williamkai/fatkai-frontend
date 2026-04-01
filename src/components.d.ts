@@ -86,6 +86,7 @@ declare module 'vue' {
     IEpExpand: typeof import('~icons/ep/expand')['default']
     IEpFold: typeof import('~icons/ep/fold')['default']
     IEpGrid: typeof import('~icons/ep/grid')['default']
+    IEpInfoFilled: typeof import('~icons/ep/info-filled')['default']
     IEpList: typeof import('~icons/ep/list')['default']
     IEpLock: typeof import('~icons/ep/lock')['default']
     IEpMenu: typeof import('~icons/ep/menu')['default']

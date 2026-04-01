@@ -35,3 +35,7 @@ export interface BodyMetricQueryParams {
   page?: number
   per_page?: number
 }
+
+export interface BodyMetricLatestParams {
+  as_of_date?: string
+}
