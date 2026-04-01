@@ -103,6 +103,7 @@ const handleUpdate = async (id: number, servingCount: number) => {
     </div>
 
     <DietLogManager
+      v-if="isManagerVisible"
       v-model:visible="isManagerVisible"
       :default-meal-type="activeMealType"
       :record-date="selectedDate"

@@ -17,6 +17,7 @@ declare module 'vue' {
     AppInput: typeof import('./components/Base/AppInput.vue')['default']
     AppLogo: typeof import('./components/Base/AppLogo.vue')['default']
     BaseCard: typeof import('./components/Base/BaseCard.vue')['default']
+    BaseChart: typeof import('./components/Base/BaseChart.vue')['default']
     BaseEmptyState: typeof import('./components/Base/BaseEmptyState.vue')['default']
     BaseFormDialog: typeof import('./components/Base/BaseFormDialog.vue')['default']
     BaseListItem: typeof import('./components/Base/BaseListItem.vue')['default']

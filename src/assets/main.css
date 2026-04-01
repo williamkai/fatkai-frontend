@@ -236,3 +236,135 @@ body {
 .custom-tabs .el-tabs__nav-wrap::after {
   background-color: var(--border-color);
 }
+
+/* =========================================
+   美化 Element Plus 對話框與表單 (全域通用)
+   ========================================= */
+
+/* --- 1. 對話框專用樣式 (.app-custom-dialog) --- */
+.app-custom-dialog {
+  border-radius: 1rem !important;
+  overflow: hidden;
+  max-width: 95vw !important; /* 手機版防爆 */
+  background-color: white !important;
+}
+
+.dark .app-custom-dialog {
+  background-color: #18181b !important; /* zinc-900 */
+  border: 1px solid #3f3f46; /* zinc-700 */
+}
+
+.app-custom-dialog .el-dialog__title {
+  font-size: 1.25rem;
+  font-weight: 900;
+  color: #111827;
+}
+
+.dark .app-custom-dialog .el-dialog__title {
+  color: #f3f4f6;
+}
+
+.app-custom-dialog .el-dialog__headerbtn .el-dialog__close {
+  color: #9ca3af;
+  transition: color 0.2s;
+}
+
+.app-custom-dialog .el-dialog__headerbtn .el-dialog__close:hover {
+  color: #6366f1; /* indigo-500 */
+}
+
+/* --- 2. 表單元件通用樣式 (.app-custom-form) --- */
+/* 表單 Label */
+.dark .app-custom-form .el-form-item__label {
+  color: #e4e4e7 !important;
+}
+
+/* 輸入框 (Input/Textarea/Number) 背景 */
+.dark .app-custom-form .el-input__wrapper,
+.dark .app-custom-form .el-select__wrapper,
+.dark .app-custom-form .el-textarea__inner,
+.dark .app-custom-form .el-input-number__decrease,
+.dark .app-custom-form .el-input-number__increase {
+  background-color: #27272a !important;
+  box-shadow: 0 0 0 1px #3f3f46 inset !important;
+  color: white !important;
+}
+
+/* 輸入框文字 */
+.dark .app-custom-form .el-input__inner,
+.dark .app-custom-form .el-select__selected-item {
+  color: white !important;
+}
+
+/* 輸入框聚焦 */
+.dark .app-custom-form .el-input__wrapper.is-focus,
+.dark .app-custom-form .el-select__wrapper.is-focused {
+  box-shadow: 0 0 0 1px #6366f1 inset !important;
+}
+
+/* --- 3. 美化 Element Plus 彈出層 (Popper / DatePicker) --- */
+/* 統一修改彈出層的背景與邊框 (暗黑模式) */
+.dark .el-popper {
+  --el-bg-color-overlay: #18181b !important;
+  --el-border-color-light: #3f3f46 !important;
+  --el-text-color-primary: #f4f4f5 !important;
+  --el-text-color-regular: #d4d4d8 !important;
+
+  background-color: var(--el-bg-color-overlay) !important;
+  border: 1px solid var(--el-border-color-light) !important;
+}
+
+/* 針對 DatePicker 內部的面板，強制繼承暗黑背景 */
+.dark .el-picker-panel {
+  background-color: var(--el-bg-color-overlay) !important;
+  color: var(--el-text-color-primary) !important;
+}
+
+/* 修改彈出視窗的小箭頭顏色 */
+.dark .el-popper .el-popper__arrow::before {
+  background-color: #18181b !important;
+  border: 1px solid #3f3f46 !important;
+  border-top-color: transparent !important;
+  border-left-color: transparent !important;
+}
+
+/* Select 下拉選單項目 */
+.dark .el-select-dropdown__item {
+  color: #d4d4d8 !important;
+}
+.dark .el-select-dropdown__item.is-hovering,
+.dark .el-select-dropdown__item:hover {
+  background-color: #27272a !important;
+}
+.dark .el-select-dropdown__item.is-selected {
+  color: #818cf8 !important;
+  font-weight: bold;
+}
+
+/* DatePicker 日期選擇器相關 */
+.dark .el-date-picker__header-label,
+.dark .el-date-table th {
+  color: #a1a1aa !important;
+}
+.dark .el-picker-panel__footer {
+  background-color: transparent !important;
+  border-top-color: #3f3f46 !important;
+}
+.dark .el-date-table td .el-date-table-cell__text {
+  color: #d4d4d8 !important;
+}
+.dark .el-date-table td.available:hover {
+  color: #818cf8 !important;
+}
+.dark .el-date-table td.today .el-date-table-cell__text {
+  color: #818cf8 !important;
+  font-weight: bold;
+}
+.dark .el-date-table td.current:not(.disabled) .el-date-table-cell__text {
+  background-color: #6366f1 !important;
+  color: white !important;
+}
+.dark .el-date-table td.next-month .el-date-table-cell__text,
+.dark .el-date-table td.prev-month .el-date-table-cell__text {
+  color: #52525b !important;
+}
