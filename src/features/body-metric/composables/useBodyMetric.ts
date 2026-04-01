@@ -25,10 +25,7 @@ export function useBodyMetric() {
       const res = await bodyMetricAPI.list(queryParams)
       if (res.result) {
         items.value = res.data.items
-        // PaginatedData 介面在 core/types 定義，這裡直接依照慣例讀取 total
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const data: any = res.data
-        total.value = typeof data.total === 'number' ? data.total : items.value.length
+        total.value = res.data.total ?? res.data.items.length
       }
     } catch (error) {
       console.error(error)

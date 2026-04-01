@@ -70,7 +70,6 @@ const handleConfirm = () => {
     @confirm="handleConfirm"
   >
     <div class="space-y-5 py-1">
-      <!-- 日期 -->
       <div class="form-field">
         <label class="field-label">紀錄日期</label>
         <el-date-picker
@@ -79,11 +78,9 @@ const handleConfirm = () => {
           value-format="YYYY-MM-DD"
           placeholder="選擇日期"
           class="!w-full"
-          popper-class="body-metric-date-picker"
         />
       </div>
 
-      <!-- 體重 / 身高 -->
       <div class="grid grid-cols-2 gap-4">
         <div class="form-field">
           <label class="field-label">體重 <span class="field-unit">kg</span></label>
@@ -109,7 +106,6 @@ const handleConfirm = () => {
         </div>
       </div>
 
-      <!-- 體脂率 / 活動量 -->
       <div class="grid grid-cols-2 gap-4">
         <div class="form-field">
           <label class="field-label">體脂率 <span class="field-unit">%</span></label>
@@ -125,12 +121,7 @@ const handleConfirm = () => {
         </div>
         <div class="form-field">
           <label class="field-label">活動量</label>
-          <el-select
-            v-model="form.activity_level"
-            placeholder="選擇活動量"
-            class="!w-full"
-            popper-class="body-metric-select-dropdown"
-          >
+          <el-select v-model="form.activity_level" placeholder="選擇活動量" class="!w-full">
             <el-option
               v-for="item in activityLevelOptions"
               :key="item.value"
@@ -146,7 +137,6 @@ const handleConfirm = () => {
         </div>
       </div>
 
-      <!-- 提示說明 -->
       <p
         class="text-xs text-gray-400 dark:text-zinc-500 leading-relaxed bg-gray-50 dark:bg-zinc-800/60 rounded-xl p-3"
       >
@@ -154,58 +144,14 @@ const handleConfirm = () => {
       </p>
     </div>
 
-    <template #footer-left>
+    <template #footer-center>
       {{ editData ? '編輯模式' : '新增模式' }}
     </template>
   </BaseFormDialog>
 </template>
 
-<style>
-/*
-  只保留 popper teleport 到 body 外的元件（DatePicker / Select 下拉）
-  這些無法被 BaseFormDialog 的 .base-form-dialog 選到，所以留在這裡
-  輸入框、標題、背景等全部已由 BaseFormDialog 的 CSS 統一處理
-*/
-
-/* DatePicker 彈出視窗 */
-.dark .body-metric-date-picker.el-popper {
-  --el-bg-color-overlay: #18181b !important;
-  --el-border-color-light: #3f3f46 !important;
-  --el-text-color-regular: #d4d4d8 !important;
-  --el-datepicker-active-color: #10b981 !important;
-}
-.dark .body-metric-date-picker .el-date-picker__header-label,
-.dark .body-metric-date-picker .el-date-table th {
-  color: #a1a1aa !important;
-}
-.dark .body-metric-date-picker .el-date-table td .el-date-table-cell__text {
-  color: #d4d4d8;
-}
-.dark .body-metric-date-picker .el-date-table td.today .el-date-table-cell__text {
-  color: #10b981;
-}
-.dark .body-metric-date-picker .el-date-table td.current:not(.disabled) .el-date-table-cell {
-  background-color: #10b981 !important;
-}
-
-/* Select 下拉選單 */
-.dark .body-metric-select-dropdown.el-popper {
-  --el-bg-color-overlay: #18181b !important;
-  --el-border-color-light: #3f3f46 !important;
-}
-.dark .body-metric-select-dropdown .el-select-dropdown__item {
-  color: #d4d4d8 !important;
-}
-.dark .body-metric-select-dropdown .el-select-dropdown__item:hover,
-.dark .body-metric-select-dropdown .el-select-dropdown__item.is-hovering {
-  background-color: #3f3f46 !important;
-}
-.dark .body-metric-select-dropdown .el-select-dropdown__item.is-selected {
-  color: #10b981 !important;
-}
-</style>
-
 <style scoped>
+/* 這裡只保留元件專屬的佈局樣式，不再處理全域的 Popper */
 .form-field {
   display: flex;
   flex-direction: column;

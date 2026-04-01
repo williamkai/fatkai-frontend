@@ -1,5 +1,7 @@
 import type { ActivityLevel } from '@/core/types'
 
+export type ViewMode = 'week' | 'month' | 'custom'
+
 export interface BodyMetricItem {
   id: number
   record_date: string

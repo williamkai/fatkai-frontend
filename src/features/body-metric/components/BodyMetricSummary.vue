@@ -106,7 +106,7 @@ const formatNumber = (val: number | null | undefined, digits = 1) => {
       <!-- 左側：日期與說明 -->
       <div class="flex flex-col justify-between min-w-[200px]">
         <div>
-          <h2 class="text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">
+          <h2 class="text-xs font-bold text-gray-400 uppercase tracking-widest mb-2 text-center">
             BODY METRIC
           </h2>
 
@@ -152,11 +152,12 @@ const formatNumber = (val: number | null | undefined, digits = 1) => {
               format="YYYY-MM-DD"
               value-format="YYYY-MM-DD"
               :clearable="false"
+              placement="bottom"
             />
           </div>
         </div>
 
-        <p class="hidden lg:block text-xs text-gray-400 mt-4 leading-relaxed">
+        <p class="hidden lg:block text-xs text-gray-400 mt-4 leading-relaxed text-center">
           💡 提示：點擊日期可開啟日曆，<br />左右按鈕可快速切換前後天。
         </p>
       </div>
