@@ -11,7 +11,9 @@ const {
   handleSortChange,
   handleDelete,
 } = useFoodList()
-
+onMounted(() => {
+  fetchFoods()
+})
 const viewMode = ref<'grid' | 'list'>('grid')
 const showDialog = ref(false)
 const editingFood = ref<FoodItem | null>(null)

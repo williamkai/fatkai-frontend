@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import { formatDateLocal } from '@/core/date'
 import { useWorkoutLog } from '../composables/useWorkoutLog'
 import type { CreateWorkoutLogData, WorkoutLogItem } from '../types'
-import { formatDateLocal } from '@/core/date'
 
 const {
   loading,

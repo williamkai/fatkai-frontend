@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import type { FoodItem } from '@/features/food-library/types'
 import { dietLogAPI } from '../api'
 import { type MealType } from '../types'
-import type { FoodItem } from '@/features/food-library/types'
 
 const props = defineProps<{
   visible: boolean

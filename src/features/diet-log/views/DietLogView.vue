@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { dietLogAPI } from '../api'
-import { MEAL_TYPE, type MealType, MEAL_TYPE_LABEL } from '../types'
+import { MEAL_TYPE, MEAL_TYPE_LABEL, type MealType } from '../types'
 
 const { loading, dashboard, selectedDate, fetchDietData, updateLog } = useDietLog()
 
@@ -87,7 +87,7 @@ const handleUpdate = async (id: number, servingCount: number) => {
     </div>
 
     <DietLogManager
-      v-if="isManagerVisible"
+      v-show="isManagerVisible"
       v-model:visible="isManagerVisible"
       :default-meal-type="activeMealType"
       :record-date="selectedDate"

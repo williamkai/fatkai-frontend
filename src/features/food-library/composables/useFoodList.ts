@@ -20,10 +20,6 @@ export function useFoodList() {
     order: 'desc',
   })
 
-  onMounted(() => {
-    fetchFoods()
-  })
-
   return {
     isLoading,
     foodList,

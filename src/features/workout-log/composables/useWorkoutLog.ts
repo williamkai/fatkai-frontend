@@ -92,7 +92,7 @@ export function useWorkoutLog() {
     try {
       await workoutLogAPI.create(data)
       ElMessage.success('訓練紀錄已儲存！💪')
-      fetchWorkoutLogs()
+      await fetchWorkoutLogs()
       return true
     } catch (error) {
       console.error(error)
@@ -105,7 +105,7 @@ export function useWorkoutLog() {
     try {
       await workoutLogAPI.update(id, data)
       ElMessage.success('更新成功！🎉')
-      fetchWorkoutLogs()
+      await fetchWorkoutLogs()
       return true
     } catch (error) {
       console.error(error)
@@ -119,7 +119,7 @@ export function useWorkoutLog() {
       await ElMessageBox.confirm('確定要刪除嗎？', '刪除確認', { type: 'warning' })
       await workoutLogAPI.delete(id)
       ElMessage.success('已刪除')
-      fetchWorkoutLogs()
+      await fetchWorkoutLogs()
     } catch {}
   }
 
