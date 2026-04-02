@@ -128,7 +128,7 @@ const confirmEdit = () => {
       @click="emit('add')"
       class="h-16 border-2 border-dashed border-gray-100 dark:border-zinc-800 rounded-2xl flex items-center justify-center text-gray-400 text-sm cursor-pointer hover:border-indigo-200 hover:text-indigo-400 hover:bg-indigo-50/30 transition-all gap-2 group"
     >
-      <el-icon class="text-lg group-hover:scale-110 transition-transform"><Plus /></el-icon>
+      <el-icon class="text-lg group-hover:scale-110 transition-transform"><i-ep-plus /></el-icon>
       <span class="text-xs font-bold">紀錄{{ title }}</span>
     </div>
   </div>

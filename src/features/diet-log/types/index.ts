@@ -72,3 +72,45 @@ export interface DietLogQueryParams {
   page?: number
   per_page?: number
 }
+
+export interface MacroDetail {
+  target: number
+  consumed: number
+  remaining: number
+  is_excess: boolean
+}
+
+export interface TdeeComparison {
+  has_tdee: boolean
+  calories: MacroDetail
+  protein: MacroDetail
+  fat: MacroDetail
+  carbs: MacroDetail
+}
+
+export interface MacroRatio {
+  protein_calories: number
+  fat_calories: number
+  carbs_calories: number
+  protein_ratio: number
+  fat_ratio: number
+  carbs_ratio: number
+}
+
+export interface MealGroupSummary {
+  meal_type: MealType
+  meal_type_label: string
+  total_calories: number
+  logs: DietLogItem[]
+}
+
+export interface DailyDietDashboard {
+  target_date: string
+  meal_groups: MealGroupSummary[]
+  macro_ratio: MacroRatio
+  tdee_comparison: TdeeComparison | null
+}
+
+export interface DietLogDashboardParams {
+  target_date: string
+}

@@ -7,6 +7,8 @@ import type {
   DietLogItem,
   DietLogQueryParams,
   UpdateDietLogData,
+  DailyDietDashboard,
+  DietLogDashboardParams,
 } from '../types'
 
 export const dietLogAPI = {
@@ -32,5 +34,9 @@ export const dietLogAPI = {
 
   delete: (id: number) => {
     return service.delete<boolean>(`/v1/diet-logs/${id}`)
+  },
+
+  getDashboard: (params: DietLogDashboardParams) => {
+    return service.get<DailyDietDashboard>('/v1/diet-logs/dashboard', { params })
   },
 }
