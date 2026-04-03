@@ -1,4 +1,4 @@
-import service from '@/core/request'
+import request from '@/core/request'
 import type { PaginatedData } from '@/core/types'
 
 import type {
@@ -10,20 +10,20 @@ import type {
 
 export const workoutLogAPI = {
   create: (data: CreateWorkoutLogData) => {
-    return service.post<WorkoutLogItem>('/v1/workout-logs/', data)
+    return request.post<WorkoutLogItem>('/v1/workout-logs/', data)
   },
 
   list: (params: WorkoutLogQueryParams) => {
-    return service.get<PaginatedData<WorkoutLogItem>>('/v1/workout-logs/', {
+    return request.get<PaginatedData<WorkoutLogItem>>('/v1/workout-logs/', {
       params,
     })
   },
 
   update: (id: number, data: UpdateWorkoutLogData) => {
-    return service.patch<WorkoutLogItem>(`/v1/workout-logs/${id}`, data)
+    return request.patch<WorkoutLogItem>(`/v1/workout-logs/${id}`, data)
   },
 
   delete: (id: number) => {
-    return service.delete<boolean>(`/v1/workout-logs/${id}`)
+    return request.delete<boolean>(`/v1/workout-logs/${id}`)
   },
 }
