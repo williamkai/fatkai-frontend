@@ -90,7 +90,12 @@ router.beforeEach((to, from, next) => {
   const requiredModule = to.meta.requiredModule
   if (requiredModule) {
     if (!authStore.hasModule(requiredModule)) {
-      ElMessage.warning('您尚未開通此模組權限')
+      ElMessageBox.alert('您尚未開通此模組權限，請升級或聯絡管理員。', '權限不足', {
+        confirmButtonText: '我知道了',
+        type: 'warning', // 👉 改為 warning
+        center: true,
+        roundButton: true,
+      }).catch(() => {})
       return next('/')
     }
   }

@@ -145,6 +145,7 @@ onMounted(fetchNote)
           <NoteDetailSidebar
             :toc="toc"
             @jump="scrollToHeading"
+            @goback="goBack"
             @edit="goToEdit"
             @delete="confirmDelete"
           />

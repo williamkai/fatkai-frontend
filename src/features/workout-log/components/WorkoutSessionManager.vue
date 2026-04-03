@@ -9,6 +9,7 @@ const props = defineProps<{
   recordDate: string
   editData?: WorkoutLogItem | null
   defaultTitle?: string
+  isSubmitting?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -155,7 +156,7 @@ const handleSubmit = () => {
   }
 
   emit('submit', payload)
-  emit('update:visible', false)
+  // emit('update:visible', false)
 }
 
 const handleClose = () => emit('update:visible', false)
@@ -177,6 +178,7 @@ const handleClose = () => emit('update:visible', false)
         :mode="mode"
         :live-duration="liveDuration"
         :manual-date="manualDate"
+        :is-submitting="isSubmitting"
         @close="handleClose"
         @submit="handleSubmit"
       />

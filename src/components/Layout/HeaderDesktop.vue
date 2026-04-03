@@ -11,7 +11,7 @@ const router = useRouter()
 const handleLogout = () => {
   authStore.logout()
 
-  ElMessage.success('已安全登出')
+  ElMessage.success('已登出')
   router.replace('/login')
 }
 
@@ -87,7 +87,7 @@ const primaryBtnClass =
         <div
           class="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center text-white text-xs font-bold shadow-lg"
         >
-          {{ authStore.user.username.charAt(0).toUpperCase() }}
+          {{ authStore.avatarText }}
         </div>
         <button
           @click="handleLogout"
@@ -105,7 +105,7 @@ const primaryBtnClass =
         </RouterLink>
       </nav>
       <div class="flex items-center gap-2 ml-2 pl-4 border-l border-gray-300 dark:border-zinc-700">
-        <RouterLink to="/login" :class="primaryBtnClass"> 登入 </RouterLink>
+        <RouterLink to="/login" :class="primaryBtnClass"> 登入/註冊 </RouterLink>
       </div>
     </template>
   </div>

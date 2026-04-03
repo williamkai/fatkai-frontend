@@ -15,19 +15,12 @@ const authStore = useAuthStore()
 const router = useRouter()
 
 const handleLogout = () => {
-  try {
-    emit('close')
-    authStore.logout()
-    ElMessage.success('已登出')
-    router.replace('/login')
-  } catch (error) {
-    console.error(error)
-    ElMessage.error('登出失敗')
-  }
+  emit('close')
 
   authStore.logout()
 
   ElMessage.success('已登出')
+
   router.replace('/login')
 }
 
@@ -98,7 +91,7 @@ const groupTitleClass = 'text-xs font-bold text-gray-400 uppercase tracking-wide
           @click="emit('close')"
           class="block text-center text-base font-bold p-3 rounded-xl bg-blue-600 text-white shadow-lg active:scale-95 transition-all"
         >
-          立即登入
+          登入/註冊
         </RouterLink>
       </template>
     </div>

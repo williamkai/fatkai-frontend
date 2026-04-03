@@ -1,10 +1,13 @@
 <script setup lang="ts">
+import { formatDateLocal } from '@/core/date'
+
 import { ActivityLevel } from '@/core/types'
 import type { BodyMetricItem, CreateBodyMetricData } from '../types'
 
 const props = defineProps<{
   modelValue: boolean
   editData?: BodyMetricItem | null
+  defaultDate?: string
 }>()
 
 const emit = defineEmits<{
@@ -13,7 +16,23 @@ const emit = defineEmits<{
 }>()
 
 const isSubmitting = ref(false)
-
+const initForm = (data?: BodyMetricItem | null) => {
+  if (data) {
+    // 編輯模式
+    form.record_date = data.record_date
+    form.weight = data.weight
+    form.height = data.height ?? undefined
+    form.body_fat = data.body_fat ?? undefined
+    form.activity_level = data.activity_level ?? undefined
+  } else {
+    // 新增模式 → 用父層日期（沒有才 fallback 今天）
+    form.record_date = props.defaultDate || formatDateLocal()
+    form.weight = 0
+    form.height = undefined
+    form.body_fat = undefined
+    form.activity_level = undefined
+  }
+}
 const form = reactive<CreateBodyMetricData>({
   record_date: '',
   weight: 0,
@@ -31,20 +50,13 @@ const activityLevelOptions: { label: string; value: ActivityLevel; desc: string 
 ]
 
 watch(
-  () => props.editData,
-  (val) => {
-    if (val) {
-      form.record_date = val.record_date
-      form.weight = val.weight
-      form.height = val.height ?? undefined
-      form.body_fat = val.body_fat ?? undefined
-      form.activity_level = val.activity_level ?? undefined
-    } else {
-      form.record_date = ''
-      form.weight = 0
-      form.height = undefined
-      form.body_fat = undefined
-      form.activity_level = undefined
+  () => ({
+    editData: props.editData,
+    visible: props.modelValue,
+  }),
+  ({ editData, visible }) => {
+    if (visible) {
+      initForm(editData)
     }
   },
   { immediate: true },

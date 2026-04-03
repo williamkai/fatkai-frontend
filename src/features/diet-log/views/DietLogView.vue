@@ -63,7 +63,7 @@ const handleUpdate = async (id: number, servingCount: number) => {
       title="飲食紀錄"
       subtitle="WE ARE WHAT WE EAT"
       icon="🥑"
-      theme="indigo"
+      theme="blue"
       layout="center"
     />
 

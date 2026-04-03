@@ -7,7 +7,12 @@ import type { AxiosError } from 'axios'
  */
 export const handleError = (error: AxiosError<ApiResponse>): void => {
   if (!error.response) {
-    ElMessage.error('無法連線到伺服器，請檢查網路或稍後再試')
+    ElMessageBox.alert('無法連線到伺服器，請確認網路狀態或稍後再試。', '連線失敗', {
+      confirmButtonText: '我知道了',
+      type: 'error',
+      center: true,
+      roundButton: true,
+    }).catch(() => {}) // 避免 Console 報錯
     return
   }
 

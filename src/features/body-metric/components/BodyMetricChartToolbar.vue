@@ -4,7 +4,6 @@ import type { ViewMode } from '../types'
 
 const emit = defineEmits<{
   (e: 'range-change', range: { start: string; end: string }): void
-  (e: 'create'): void
 }>()
 
 // ─── 內部狀態管理 ──────────────────────────────────────────
@@ -57,6 +56,20 @@ const navigateChart = (dir: -1 | 1) => {
   chartAnchorDate.value = d
 }
 
+const handleCustomDateChange = (type: 'start' | 'end', value: string) => {
+  let { start, end } = customRange.value
+  if (type === 'start') start = value
+  if (type === 'end') end = value
+
+  if (start && end && start > end) {
+    if (type === 'start') end = start
+    else start = end
+  }
+
+  customRange.value = { start, end }
+  triggerSearch()
+}
+
 // ─── 觸發查詢事件 ──────────────────────────────────────────
 const triggerSearch = () => {
   const range = viewMode.value === 'custom' ? customRange.value : chartDateRange.value
@@ -74,76 +87,105 @@ watch(
 </script>
 
 <template>
-  <div
-    class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-4 md:p-5 border-b border-gray-100 dark:border-zinc-700"
-  >
-    <div class="flex items-center gap-2">
-      <div class="bg-gray-100 dark:bg-zinc-900/80 p-1 rounded-2xl flex shrink-0">
-        <button
-          v-for="mode in ['week', 'month', 'custom'] as ViewMode[]"
-          :key="mode"
-          @click="viewMode = mode"
-          class="px-3 py-1.5 rounded-xl text-xs font-bold transition-all"
-          :class="
-            viewMode === mode
-              ? 'bg-white dark:bg-zinc-700 text-emerald-600 dark:text-emerald-400 shadow-sm'
-              : 'text-gray-500 dark:text-gray-400 hover:text-gray-700'
-          "
-        >
-          {{ mode === 'week' ? '週' : mode === 'month' ? '月' : '自訂' }}
-        </button>
+  <div class="space-y-3">
+    <div
+      class="bg-white/80 dark:bg-zinc-800/80 backdrop-blur-md rounded-[32px] p-2 shadow-sm border border-gray-100 dark:border-zinc-700/50"
+    >
+      <div class="flex flex-col md:flex-row gap-2 justify-center md:justify-center">
+        <div class="bg-gray-100 dark:bg-zinc-900/80 p-1 rounded-2xl flex md:w-auto shrink-0 w-full">
+          <button
+            v-for="mode in ['week', 'month', 'custom'] as const"
+            :key="mode"
+            @click="viewMode = mode"
+            class="flex-1 md:flex-none px-5 py-2 rounded-xl text-xs md:text-sm font-bold transition-all duration-300"
+            :class="
+              viewMode === mode
+                ? 'text-emerald-600 dark:text-emerald-400 bg-white dark:bg-zinc-700 shadow-md scale-[1.02]'
+                : 'text-gray-400 hover:text-gray-500 dark:hover:text-gray-300'
+            "
+          >
+            {{ mode === 'week' ? '本週' : mode === 'month' ? '本月' : '自訂' }}
+          </button>
+        </div>
       </div>
 
       <div
-        v-if="viewMode !== 'custom'"
-        class="flex items-center gap-1 bg-gray-50 dark:bg-zinc-900/50 rounded-xl p-1 border border-gray-100 dark:border-zinc-700"
+        class="mt-2 mx-auto max-w-md bg-gray-50/50 dark:bg-zinc-900/30 rounded-[20px] p-1.5 border border-dashed border-gray-200 dark:border-zinc-700/50"
       >
-        <button
-          @click="navigateChart(-1)"
-          class="p-1.5 hover:bg-white dark:hover:bg-zinc-700 rounded-lg transition-colors text-gray-500"
-        >
-          <el-icon><i-ep-arrow-left /></el-icon>
-        </button>
-        <span
-          class="text-xs font-bold text-gray-700 dark:text-gray-300 px-2 min-w-[120px] text-center"
-        >
-          {{ chartRangeLabel }}
-        </span>
-        <button
-          @click="navigateChart(1)"
-          class="p-1.5 hover:bg-white dark:hover:bg-zinc-700 rounded-lg transition-colors text-gray-500"
-        >
-          <el-icon><i-ep-arrow-right /></el-icon>
-        </button>
-      </div>
+        <div v-if="viewMode !== 'custom'" class="flex items-center justify-between">
+          <button
+            @click="navigateChart(-1)"
+            class="w-10 h-10 flex items-center justify-center rounded-xl bg-white dark:bg-zinc-800 text-gray-400 hover:text-emerald-600 shadow-sm active:scale-95 transition-all"
+          >
+            <el-icon><i-ep-arrow-left /></el-icon>
+          </button>
 
-      <div v-else class="flex items-center gap-2">
-        <input
-          type="date"
-          v-model="customRange.start"
-          class="text-xs font-bold bg-gray-50 border border-gray-100 rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-emerald-500/30"
-        />
-        <span class="text-xs text-gray-400">~</span>
-        <input
-          type="date"
-          v-model="customRange.end"
-          class="text-xs font-bold bg-gray-50 border border-gray-100 rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-emerald-500/30"
-        />
-        <button
-          @click="triggerSearch"
-          class="px-3 py-2 text-xs font-bold bg-emerald-600 text-white rounded-xl hover:bg-emerald-700 transition-colors"
-        >
-          查詢
-        </button>
+          <div class="flex flex-col items-center">
+            <span class="text-[9px] text-gray-400 font-black uppercase tracking-[0.2em] mb-0.5"
+              >Time Range</span
+            >
+            <span class="font-mono font-black text-gray-700 dark:text-gray-300 text-xs md:text-sm">
+              {{ chartRangeLabel }}
+            </span>
+          </div>
+
+          <button
+            @click="navigateChart(1)"
+            class="w-10 h-10 flex items-center justify-center rounded-xl bg-white dark:bg-zinc-800 text-gray-400 hover:text-emerald-600 shadow-sm active:scale-95 transition-all"
+          >
+            <el-icon><i-ep-arrow-right /></el-icon>
+          </button>
+        </div>
+
+        <div v-else class="flex items-center gap-2 p-1">
+          <div class="relative flex-1 group h-[40px]">
+            <div
+              class="absolute inset-0 bg-white dark:bg-zinc-800 rounded-xl ring-1 ring-gray-200 dark:ring-zinc-700 flex items-center justify-center px-3 gap-2"
+            >
+              <el-icon class="text-gray-400"><i-ep-calendar /></el-icon>
+              <span class="text-xs font-bold text-gray-700 dark:text-gray-200 font-mono">{{
+                customRange.start || '開始日期'
+              }}</span>
+            </div>
+            <input
+              type="date"
+              :value="customRange.start"
+              @input="handleCustomDateChange('start', ($event.target as HTMLInputElement).value)"
+              class="date-input-overlay absolute inset-0 w-full h-full z-10 opacity-0 cursor-pointer"
+            />
+          </div>
+
+          <div class="text-gray-300 font-bold">~</div>
+
+          <div class="relative flex-1 group h-[40px]">
+            <div
+              class="absolute inset-0 bg-white dark:bg-zinc-800 rounded-xl ring-1 ring-gray-200 dark:ring-zinc-700 flex items-center justify-center px-3 gap-2"
+            >
+              <el-icon class="text-gray-400"><i-ep-calendar /></el-icon>
+              <span class="text-xs font-bold text-gray-700 dark:text-gray-200 font-mono">{{
+                customRange.end || '結束日期'
+              }}</span>
+            </div>
+            <input
+              type="date"
+              :value="customRange.end"
+              @input="handleCustomDateChange('end', ($event.target as HTMLInputElement).value)"
+              class="date-input-overlay absolute inset-0 w-full h-full z-10 opacity-0 cursor-pointer"
+            />
+          </div>
+        </div>
       </div>
     </div>
-
-    <button
-      @click="emit('create')"
-      class="flex items-center gap-1.5 px-4 py-2 bg-emerald-600 text-white text-sm font-bold rounded-xl hover:bg-emerald-700 shadow-lg shadow-emerald-500/20 active:scale-95 shrink-0"
-    >
-      <el-icon><i-ep-plus /></el-icon>
-      新增紀錄
-    </button>
   </div>
 </template>
+
+<style scoped>
+.date-input-overlay::-webkit-calendar-picker-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+</style>

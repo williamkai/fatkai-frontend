@@ -62,9 +62,8 @@ onMounted(fetchNotes)
       title="個人筆記"
       subtitle="捕捉靈感，整理思緒"
       icon="📝"
-      theme="indigo"
-      btn-label="新筆記"
-      @action="handleAction"
+      theme="purple"
+      layout="center"
     />
 
     <BaseListToolbar
@@ -103,5 +102,12 @@ onMounted(fetchNotes)
         />
       </div>
     </div>
+
+    <button
+      @click="handleAction()"
+      class="fixed bottom-6 right-4 z-50 w-14 h-14 flex items-center justify-center rounded-full active:scale-95 transition-all duration-300 bg-white/20 dark:bg-zinc-900/20 backdrop-blur-md border border-white/40 dark:border-white/10 shadow-[0_8px_30px_rgba(0,0,0,0.15)] text-gray-700 dark:text-gray-200 hover:bg-white/30 dark:hover:bg-zinc-900/30 hover:shadow-[0_10px_40px_rgba(0,0,0,0.2)]"
+    >
+      <el-icon><i-ep-plus /></el-icon>
+    </button>
   </div>
 </template>

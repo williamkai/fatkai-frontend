@@ -1,8 +1,6 @@
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
 import { formatDateLocal } from '@/core/date'
 import type { BodyMetricItem, CreateBodyMetricData } from '../types'
-
 // ─── 狀態與 API (實例隔離) ────────────────────────────────────
 const summaryCtx = useBodyMetric()
 const historyCtx = useBodyMetric()
@@ -40,7 +38,6 @@ const handleChartRangeChange = async (range: { start: string; end: string }) => 
 const sortedChartItems = computed(() =>
   [...historyCtx.items.value].sort((a, b) => a.record_date.localeCompare(b.record_date)),
 )
-
 // ─── Dialog 表單 & 共同操作 ──────────────────────────────────
 const isDialogVisible = ref(false)
 const editingItem = ref<BodyMetricItem | null>(null)
@@ -65,7 +62,6 @@ const handleSubmit = async (data: CreateBodyMetricData) => {
 // 封裝刪除邏輯以確保兩邊狀態同步
 const handleDelete = async (id: number) => {
   await historyCtx.deleteMetric(id)
-  // deleteMetric 內部已經重新 fetch 了 historyCtx，這裡我們補上 summaryCtx 的更新
   await summaryCtx.fetchBodyMetrics()
 }
 </script>
@@ -99,7 +95,14 @@ const handleDelete = async (id: number) => {
     <BodyMetricFormDialog
       v-model="isDialogVisible"
       :edit-data="editingItem"
+      :default-date="selectedDate"
       @submit="handleSubmit"
     />
+    <button
+      @click="openDialog()"
+      class="fixed bottom-6 right-4 z-50 w-14 h-14 flex items-center justify-center rounded-full active:scale-95 transition-all duration-300 bg-white/20 dark:bg-zinc-900/20 backdrop-blur-md border border-white/40 dark:border-white/10 shadow-[0_8px_30px_rgba(0,0,0,0.15)] text-gray-700 dark:text-gray-200 hover:bg-white/30 dark:hover:bg-zinc-900/30 hover:shadow-[0_10px_40px_rgba(0,0,0,0.2)]"
+    >
+      <el-icon><i-ep-plus /></el-icon>
+    </button>
   </div>
 </template>

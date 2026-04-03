@@ -11,9 +11,7 @@ const {
   handleSortChange,
   handleDelete,
 } = useFoodList()
-onMounted(() => {
-  fetchFoods()
-})
+
 const viewMode = ref<'grid' | 'list'>('grid')
 const showDialog = ref(false)
 const editingFood = ref<FoodItem | null>(null)
@@ -27,6 +25,10 @@ const openEdit = (food: FoodItem) => {
   showDialog.value = true
 }
 const handleSuccess = () => fetchFoods()
+
+onMounted(() => {
+  fetchFoods()
+})
 </script>
 
 <template>
@@ -35,8 +37,8 @@ const handleSuccess = () => fetchFoods()
       title="食物資料庫"
       subtitle="管理與查詢您的營養攝取來源"
       icon="🍱"
-      btn-label="新增食物"
-      @action="openCreate"
+      theme="indigo"
+      layout="center"
     />
 
     <FoodListToolbar
@@ -104,4 +106,10 @@ const handleSuccess = () => fetchFoods()
 
     <FoodFormDialog v-model="showDialog" :edit-data="editingFood" @success="handleSuccess" />
   </div>
+  <button
+    @click="openCreate()"
+    class="fixed bottom-6 right-4 z-50 w-14 h-14 flex items-center justify-center rounded-full active:scale-95 transition-all duration-300 bg-white/20 dark:bg-zinc-900/20 backdrop-blur-md border border-white/40 dark:border-white/10 shadow-[0_8px_30px_rgba(0,0,0,0.15)] text-gray-700 dark:text-gray-200 hover:bg-white/30 dark:hover:bg-zinc-900/30 hover:shadow-[0_10px_40px_rgba(0,0,0,0.2)]"
+  >
+    <el-icon><i-ep-plus /></el-icon>
+  </button>
 </template>

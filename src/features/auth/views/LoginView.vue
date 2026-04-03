@@ -106,6 +106,14 @@ const handleSubmit = async () => {
         >
           {{ isLoading ? '驗證中...' : '立即登入' }}
         </el-button>
+        <div class="text-center mt-4">
+          <router-link
+            to="/register"
+            class="text-sm font-bold text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 transition-colors"
+          >
+            還沒有賬號？點此註冊
+          </router-link>
+        </div>
       </el-form>
     </BaseCard>
   </div>

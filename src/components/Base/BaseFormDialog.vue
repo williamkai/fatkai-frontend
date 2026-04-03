@@ -14,12 +14,16 @@ withDefaults(
     confirmText?: string
     cancelText?: string
     width?: string | number
+    closeOnClickModal?: boolean
+    closeOnPressEscape?: boolean
   }>(),
   {
     loading: false,
     confirmText: '確認',
     cancelText: '取消',
     width: '500px',
+    closeOnClickModal: false,
+    closeOnPressEscape: false,
   },
 )
 
@@ -34,6 +38,8 @@ const handleClose = () => {
     :model-value="modelValue"
     :title="title"
     :width="width"
+    :close-on-click-modal="closeOnClickModal"
+    :close-on-press-escape="closeOnPressEscape"
     align-center
     center
     destroy-on-close

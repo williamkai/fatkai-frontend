@@ -2,7 +2,6 @@
 import type { BodyMetricItem } from '../types'
 import BodyMetricChartToolbar from './BodyMetricChartToolbar.vue'
 import BodyMetricTrendChart from './BodyMetricTrendChart.vue'
-import BodyMetricHistoryList from './BodyMetricHistoryList.vue'
 
 defineProps<{
   items: BodyMetricItem[]
@@ -47,7 +46,6 @@ const emit = defineEmits<{
 
       <div v-else class="space-y-4">
         <BodyMetricTrendChart :items="items" :date-range="currentChartRange" />
-
         <BodyMetricHistoryList
           :items="items"
           @edit="(item) => emit('edit', item)"
