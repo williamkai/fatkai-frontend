@@ -7,6 +7,7 @@ import type {
   InternalAxiosRequestConfig,
 } from 'axios'
 import axios from 'axios'
+import { AppError } from './errors'
 import { handleError } from './handlingErrors'
 
 interface RefreshResponse {
@@ -98,8 +99,14 @@ class RequestHttp {
       }
     }
 
-    handleError(error)
-    return Promise.reject(error)
+    const handled = handleError(error)
+    const appErr = new AppError({
+      message: error.response?.data?.message || error.message,
+      code: error.response?.data?.code || 'UNKNOWN',
+      status: error.response?.status || 0,
+      handled, // ← 關鍵：告訴 composable 是否已有全域提示
+    })
+    return Promise.reject(appErr)
   }
 
   get<T>(url: string, config?: AxiosRequestConfig): Promise<ApiResponse<T>> {

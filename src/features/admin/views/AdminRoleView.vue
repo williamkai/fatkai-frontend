@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { adminRoleAPI } from '../api'
 import type { RoleItem } from '../types'
 
-const roles = ref<RoleItem[]>([])
-const isLoading = ref(false)
+const { roles, isLoading, fetchRoles, createRole, updateRole, deleteRole } = useAdminRole()
+
+// UI 專屬狀態
 const showDialog = ref(false)
 const isSubmitting = ref(false)
 const isEditing = ref(false)
@@ -15,18 +15,6 @@ const form = reactive({
   is_default: false,
   permissions: [] as string[],
 })
-
-const fetchRoles = async () => {
-  isLoading.value = true
-  try {
-    const res = await adminRoleAPI.list()
-    if (res.result) roles.value = res.data
-  } catch (error) {
-    console.error(error)
-  } finally {
-    isLoading.value = false
-  }
-}
 
 const openDialog = (item?: RoleItem) => {
   if (item) {
@@ -52,49 +40,31 @@ const handleSubmit = async () => {
     ElMessage.warning('請填寫角色代碼與顯示名稱')
     return
   }
+
   isSubmitting.value = true
+  let isSuccess = false
+
   try {
     if (isEditing.value) {
-      await adminRoleAPI.update(form.id, {
+      isSuccess = await updateRole(form.id, {
         display_name: form.display_name,
         is_default: form.is_default,
         permissions: form.permissions,
       })
-      ElMessage.success('角色更新成功')
     } else {
-      await adminRoleAPI.create({
+      isSuccess = await createRole({
         name: form.name,
         display_name: form.display_name,
         is_default: form.is_default,
         permissions: form.permissions,
       })
-      ElMessage.success('角色建立成功')
     }
-    showDialog.value = false
-    fetchRoles()
-  } catch (error) {
-    console.error(error)
+
+    if (isSuccess) {
+      showDialog.value = false
+    }
   } finally {
     isSubmitting.value = false
-  }
-}
-
-const handleDelete = async (id: number, name: string) => {
-  try {
-    await ElMessageBox.confirm(
-      `確定要刪除角色「${name}」嗎？這可能影響該角色下的使用者。`,
-      '嚴重警告',
-      {
-        type: 'error',
-        confirmButtonText: '強制刪除',
-        cancelButtonText: '取消',
-      },
-    )
-    await adminRoleAPI.delete(id)
-    ElMessage.success('刪除成功')
-    fetchRoles()
-  } catch (e) {
-    if (e !== 'cancel') console.error(e)
   }
 }
 
@@ -184,7 +154,7 @@ onMounted(() => {
                 <el-icon><i-ep-edit /></el-icon>
               </button>
               <button
-                @click="handleDelete(row.id, row.display_name)"
+                @click="deleteRole(row.id, row.display_name)"
                 class="p-1.5 rounded-lg text-gray-400 hover:text-red-500 transition-colors"
               >
                 <el-icon><i-ep-delete /></el-icon>

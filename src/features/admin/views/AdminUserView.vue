@@ -1,21 +1,18 @@
 <script setup lang="ts">
 import { UserRole } from '@/core/types'
-import { adminUserAPI } from '../api'
-import type { AdminUserItem, AdminUserQueryParams } from '../types'
+import type { AdminUserItem } from '../types'
 
 const {
   isLoading,
-  list: userList,
-  total: totalItems,
+  userList,
+  totalItems,
   queryParams,
   fetchData,
   handleSearch,
   changePage,
-} = useBaseList<AdminUserItem, AdminUserQueryParams>(adminUserAPI, {
-  page: 1,
-  per_page: 10,
-  keyword: '',
-})
+  updateUserStatus,
+  toggleUserActive,
+} = useAdminUser()
 
 const showDialog = ref(false)
 const isSubmitting = ref(false)
@@ -35,36 +32,23 @@ const openEdit = (user: AdminUserItem) => {
   showDialog.value = true
 }
 
-const handleStatusToggle = async (user: AdminUserItem) => {
-  try {
-    const action = user.is_active ? '停權' : '啟用'
-    await ElMessageBox.confirm(`確定要${action}帳號「${user.username}」嗎？`, '狀態變更', {
-      type: 'warning',
-      confirmButtonText: '確認',
-      cancelButtonText: '取消',
-    })
-
-    await adminUserAPI.updateStatus(user.id, { is_active: !user.is_active })
-    ElMessage.success(`已${action}該帳號`)
-    fetchData()
-  } catch (e) {
-    if (e !== 'cancel') console.error(e)
-  }
-}
-
 const handleSubmit = async () => {
   if (!editForm.value) return
+
   isSubmitting.value = true
   try {
-    await adminUserAPI.updateStatus(editForm.value.id, {
+    // 透過 id 找出原本的使用者物件以符合 updateUserStatus 的參數型別
+    const targetUser = userList.value.find((u) => u.id === editForm.value!.id)
+    if (!targetUser) return
+
+    const isSuccess = await updateUserStatus(targetUser, {
       role_id: editForm.value.role_id,
       is_active: editForm.value.is_active,
     })
-    ElMessage.success('更新成功')
-    showDialog.value = false
-    fetchData()
-  } catch (error) {
-    console.error(error)
+
+    if (isSuccess) {
+      showDialog.value = false
+    }
   } finally {
     isSubmitting.value = false
   }
@@ -158,7 +142,7 @@ onMounted(() => {
           <template #default="{ row }">
             <div class="flex items-center justify-end gap-1">
               <button
-                @click="handleStatusToggle(row)"
+                @click="toggleUserActive(row)"
                 class="p-1.5 rounded-lg text-gray-400 hover:text-orange-500 transition-colors"
                 :title="row.is_active ? '停權' : '啟用'"
               >

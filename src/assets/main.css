@@ -2,21 +2,44 @@
 @import 'element-plus/theme-chalk/el-message.css';
 @import 'element-plus/theme-chalk/el-message-box.css';
 
-/* ★★★ Tailwind v4 重要設定：啟用 class 模式的 dark mode ★★★ */
+/* ★ Tailwind v4：class 模式 dark mode ★ */
 @variant dark (&:where(.dark, .dark *));
 
-/* 定義全站變數 */
+/* =============================================
+   1. CSS 變數 & 全站 z-index 層級系統
+   ============================================= */
 :root {
+  /* 主題色彩 */
   --bg-page: #f8fafc;
   --bg-card: #ffffff;
   --text-primary: #0f172a;
   --text-secondary: #475569;
   --border-color: #e2e8f0;
 
-  --el-index-normal: 3000 !important;
+  /* z-index 層級系統（由低到高）
+     App 內容層：0–99
+     Sticky / Dropdown：100–499
+     Dialog / Drawer：500–999
+     MessageBox / Modal overlay：1000–1999
+     Message Toast：2000–2999
+     Tooltip：3000–3999
+  */
+  --z-dropdown: 100;
+  --z-sticky: 200;
+  --z-drawer: 500;
+  --z-dialog: 600;
+  --z-dialog-overlay: 601;
+  --z-messagebox: 1000;
+  --z-messagebox-overlay: 1001;
+  --z-message: 2000;
+  --z-tooltip: 3000;
+
+  /* 讓 Element Plus 的 z-index 對齊上面定義 */
+  --el-index-normal: var(--z-dropdown);
+  --el-index-top: var(--z-dialog);
+  --el-index-popper: var(--z-tooltip);
 }
 
-/* 暗黑模式變數 */
 .dark {
   --bg-page: #020617;
   --bg-card: #0f172a;
@@ -25,18 +48,12 @@
   --border-color: #1e293b;
 }
 
-/* 基礎設定 */
+/* =============================================
+   2. 基礎設定
+   ============================================= */
 body {
   background-color: var(--bg-page);
   color: var(--text-primary);
-  transition:
-    background-color 0.3s,
-    color 0.3s;
-
-  /* @apply 引入 Tailwind 的平滑字體與全螢幕高度 */
-  @apply antialiased min-h-screen;
-
-  /* 從 base.css 搬過來的字體設定 (讓中文/英文都好看) */
   font-family:
     Inter,
     -apple-system,
@@ -50,14 +67,19 @@ body {
     'Droid Sans',
     'Helvetica Neue',
     sans-serif;
+  transition:
+    background-color 0.3s,
+    color 0.3s;
+  @apply antialiased min-h-screen;
 }
 
-/* 自定義 Utility Class */
+/* =============================================
+   3. 通用 Utility Class
+   ============================================= */
 .app-card {
   background-color: var(--bg-card);
   border-color: var(--border-color);
   color: var(--text-primary);
-  /* 建議加上 Tailwind 的 border class 讓 border-color 生效 */
   @apply border;
 }
 
@@ -67,33 +89,58 @@ body {
 
 .app-border {
   border-color: var(--border-color);
-  /* 建議加上 Tailwind 的 border class */
   @apply border;
 }
 
-/* =========================================
-   美化 Element Plus MessageBox (刪除確認框) - 終極修正版
-   ========================================= */
-
-/* 1. 針對最外層的遮罩層 (Overlay) 設定 */
-/* 確保它一定是滿版，並且是 Flex 佈局 */
-.el-overlay.is-message-box .el-overlay-message-box {
-  display: flex !important;
-  flex-direction: column !important;
-  align-items: center !important; /* 水平置中 */
-  justify-content: center !important; /* 垂直置中 */
-
-  /* 強制佔滿視窗 */
-  position: fixed !important;
-  top: 0 !important;
-  left: 0 !important;
-  width: 100vw !important;
-  height: 100vh !important;
-
-  padding: 0 !important;
+/* =============================================
+   4. Element Plus：Dialog (.app-custom-dialog)
+   ============================================= */
+/*
+  Dialog 的 z-index 交由 Element Plus 的 --el-index-top 控制（已在 :root 定義）
+  不在此硬寫 z-index，避免蓋過 MessageBox。
+*/
+.app-custom-dialog {
+  border-radius: 1rem !important;
+  overflow: hidden;
+  max-width: 95vw !important;
+  background-color: white !important;
 }
 
-/* 2. 移除 Element Plus 預設的垂直對齊幽靈元素 (這通常是導致歪掉的主因) */
+.dark .app-custom-dialog {
+  background-color: #18181b !important;
+  border: 1px solid #3f3f46;
+}
+
+.app-custom-dialog .el-dialog__title {
+  font-size: 1.25rem;
+  font-weight: 900;
+  color: #111827;
+}
+.dark .app-custom-dialog .el-dialog__title {
+  color: #f3f4f6;
+}
+
+.app-custom-dialog .el-dialog__headerbtn .el-dialog__close {
+  color: #9ca3af;
+  transition: color 0.2s;
+}
+.app-custom-dialog .el-dialog__headerbtn .el-dialog__close:hover {
+  color: #6366f1;
+}
+
+/* =============================================
+   5. Element Plus：MessageBox（刪除確認框）
+   ============================================= */
+
+/*
+  遮罩層：使用 z-index: var(--z-messagebox-overlay)，
+  確保一定蓋過 Dialog（--z-dialog: 600）。
+*/
+.el-overlay.is-message-box {
+  z-index: var(--z-messagebox-overlay) !important;
+}
+
+/* 外層容器置中 */
 .el-overlay.is-message-box .el-overlay-message-box {
   display: flex !important;
   align-items: center !important;
@@ -103,38 +150,24 @@ body {
   padding: 0 !important;
 }
 
+/* 移除影響垂直置中的幽靈元素 */
 .el-overlay.is-message-box .el-overlay-message-box::after {
   display: none !important;
 }
 
-/* 3. 彈窗本體美化 */
+/* 彈窗本體 */
 .el-message-box {
-  /* 重置定位，讓它乖乖聽父容器 Flex 的話 */
   position: relative !important;
   margin: 0 !important;
   top: auto !important;
   left: auto !important;
   transform: none !important;
-
-  /* 外觀樣式 (Tailwind 風格) */
-  @apply !rounded-3xl !border-0 !shadow-2xl !p-6 !bg-white dark:!bg-zinc-900 dark:!border dark:!border-zinc-700;
   width: 90% !important;
   max-width: 400px !important;
+  @apply !rounded-3xl !border-0 !shadow-2xl !p-6 !bg-white dark:!bg-zinc-900 dark:!border dark:!border-zinc-700;
 }
 
-/* --- 以下是內容美化 (保持不變) --- */
-/* =========================================
-   強制修正 ElMessage 位置 (避開導覽列)
-   ========================================= */
-.el-message {
-  /* 👉 假設你的導覽列高度是 64px，我們讓它從 80px 開始顯示 */
-  /* 使用 !important 是為了覆蓋元件內建的動態計算值 */
-  top: 80px !important;
-
-  /* 確保層級夠高，不被 MessageBox 或 Dialog 擋住 */
-  z-index: 5000 !important;
-}
-/* 標題區 */
+/* 標題 */
 .el-message-box__header {
   @apply !pb-2;
 }
@@ -142,9 +175,17 @@ body {
   @apply !text-xl !font-black !text-gray-800 dark:!text-white;
 }
 
-/* 內容區 */
+/* 內容 */
 .el-message-box__content {
   @apply !text-gray-500 dark:!text-gray-400 !text-sm !py-4;
+}
+.el-message-box__message {
+  @apply !pl-0 !ml-0;
+}
+
+/* 隱藏預設 icon */
+.el-message-box__status {
+  @apply !hidden;
 }
 
 /* 按鈕區 */
@@ -152,13 +193,13 @@ body {
   @apply !pt-2 !flex !gap-3 !flex-row-reverse;
 }
 
-/* 確認按鈕 (紅色) */
+/* 確認按鈕（紅色） */
 .el-message-box__btns .el-button--primary {
   @apply !bg-red-500 !border-red-500 !text-white !font-bold !rounded-xl !px-6 !py-2.5 !h-auto !ml-0;
   @apply hover:!bg-red-600 hover:!border-red-600 hover:!scale-105 transition-all;
 }
 
-/* 取消按鈕 (灰色) */
+/* 取消按鈕（灰色） */
 .el-message-box__btns .el-button--default {
   @apply !bg-gray-100 !border-gray-100 !text-gray-600 !font-bold !rounded-xl !px-6 !py-2.5 !h-auto;
   @apply dark:!bg-zinc-800 dark:!border-zinc-700 dark:!text-gray-300;
@@ -166,184 +207,34 @@ body {
   @apply dark:hover:!bg-zinc-700;
 }
 
-/* 隱藏預設 icon */
-.el-message-box__status {
-  @apply !hidden;
-}
-.el-message-box__message {
-  @apply !pl-0 !ml-0;
-}
-
-/* =========================================
-   美化 Element Plus Radio Button (支援暗黑與全域變數)
-   ========================================= */
-.el-radio-button__inner {
-  background-color: var(--bg-card) !important;
-  border-color: var(--border-color) !important;
-  color: var(--text-secondary) !important;
-  transition: all 0.3s;
+/* =============================================
+   6. Element Plus：Message Toast
+   ============================================= */
+/*
+  z-index 高於 MessageBox overlay，確保 Toast 永遠在最上層。
+  top 避開導覽列（假設 nav = 64px，留 16px 間距）。
+*/
+.el-message {
+  top: 80px !important;
+  z-index: var(--z-message) !important;
 }
 
-.el-radio-button__inner:hover {
-  color: #4f46e5 !important;
-}
-
-/* 選中狀態 (統一用 Indigo 色系) */
-.el-radio-button__original:checked + .el-radio-button__inner {
-  background-color: #4f46e5 !important;
-  border-color: #4f46e5 !important;
-  color: #ffffff !important;
-  box-shadow: -1px 0 0 0 #4f46e5 !important;
-}
-
-.dark .el-radio-button__original:checked + .el-radio-button__inner {
-  background-color: #6366f1 !important;
-  border-color: #6366f1 !important;
-  box-shadow: -1px 0 0 0 #6366f1 !important;
-}
-
-/* =========================================
-   美化 Element Plus Table (終極透明化 + 支援暗黑)
-   ========================================= */
-/* 1. 把所有表格元素的背景強制透明，讓外層 BaseCard 顏色透出 */
-.el-table,
-.el-table__expanded-cell,
-.el-table th,
-.el-table tr,
-.el-table td,
-.el-table th.el-table__cell,
-.el-table td.el-table__cell {
-  background-color: transparent !important;
-  border-bottom: 1px solid var(--border-color) !important;
-}
-
-/* 2. 標題與內容文字顏色綁定全域變數 */
-.el-table th.el-table__cell {
-  color: var(--text-secondary) !important;
-  font-weight: bold;
-}
-.el-table td.el-table__cell {
-  color: var(--text-primary) !important;
-}
-
-/* 3. 隱藏預設的修飾線與多餘的邊框 */
-.el-table__inner-wrapper::before,
-.el-table__border-left-patch {
-  display: none !important;
-}
-
-/* 4. Hover 效果改用半透明，這樣不管明暗模式都能自動適應 */
-.el-table--enable-row-hover .el-table__body tr:hover > td.el-table__cell {
-  background-color: rgba(156, 163, 175, 0.1) !important;
-}
-
-/* =========================================
-   美化 Element Plus Tabs (自訂 custom-tabs)
-   ========================================= */
-.custom-tabs .el-tabs__item {
-  font-weight: bold;
-  color: var(--text-secondary);
-}
-.custom-tabs .el-tabs__item.is-active {
-  color: #4f46e5; /* indigo-600 */
-}
-.dark .custom-tabs .el-tabs__item.is-active {
-  color: #818cf8; /* indigo-400 */
-}
-.custom-tabs .el-tabs__active-bar {
-  background-color: #4f46e5;
-}
-.dark .custom-tabs .el-tabs__active-bar {
-  background-color: #818cf8;
-}
-.custom-tabs .el-tabs__nav-wrap::after {
-  background-color: var(--border-color);
-}
-
-/* =========================================
-   美化 Element Plus 對話框與表單 (全域通用)
-   ========================================= */
-
-/* --- 1. 對話框專用樣式 (.app-custom-dialog) --- */
-.app-custom-dialog {
-  border-radius: 1rem !important;
-  overflow: hidden;
-  max-width: 95vw !important; /* 手機版防爆 */
-  background-color: white !important;
-}
-
-.dark .app-custom-dialog {
-  background-color: #18181b !important; /* zinc-900 */
-  border: 1px solid #3f3f46; /* zinc-700 */
-}
-
-.app-custom-dialog .el-dialog__title {
-  font-size: 1.25rem;
-  font-weight: 900;
-  color: #111827;
-}
-
-.dark .app-custom-dialog .el-dialog__title {
-  color: #f3f4f6;
-}
-
-.app-custom-dialog .el-dialog__headerbtn .el-dialog__close {
-  color: #9ca3af;
-  transition: color 0.2s;
-}
-
-.app-custom-dialog .el-dialog__headerbtn .el-dialog__close:hover {
-  color: #6366f1; /* indigo-500 */
-}
-
-/* --- 2. 表單元件通用樣式 (.app-custom-form) --- */
-/* 表單 Label */
-.dark .app-custom-form .el-form-item__label {
-  color: #e4e4e7 !important;
-}
-
-/* 輸入框 (Input/Textarea/Number) 背景 */
-.dark .app-custom-form .el-input__wrapper,
-.dark .app-custom-form .el-select__wrapper,
-.dark .app-custom-form .el-textarea__inner,
-.dark .app-custom-form .el-input-number__decrease,
-.dark .app-custom-form .el-input-number__increase {
-  background-color: #27272a !important;
-  box-shadow: 0 0 0 1px #3f3f46 inset !important;
-  color: white !important;
-}
-
-/* 輸入框文字 */
-.dark .app-custom-form .el-input__inner,
-.dark .app-custom-form .el-select__selected-item {
-  color: white !important;
-}
-
-/* 輸入框聚焦 */
-.dark .app-custom-form .el-input__wrapper.is-focus,
-.dark .app-custom-form .el-select__wrapper.is-focused {
-  box-shadow: 0 0 0 1px #6366f1 inset !important;
-}
-
-/* --- 3. 美化 Element Plus 彈出層 (Popper / DatePicker) --- */
-/* 統一修改彈出層的背景與邊框 (暗黑模式) */
+/* =============================================
+   7. Element Plus：Popper / DatePicker / Select（暗黑模式）
+   ============================================= */
+/*
+  Popper 的 z-index 交由 Element Plus 的 --el-index-popper 控制，
+  不在此硬寫，避免 Tooltip 蓋過 MessageBox。
+*/
 .dark .el-popper {
   --el-bg-color-overlay: #18181b !important;
   --el-border-color-light: #3f3f46 !important;
   --el-text-color-primary: #f4f4f5 !important;
   --el-text-color-regular: #d4d4d8 !important;
-
   background-color: var(--el-bg-color-overlay) !important;
   border: 1px solid var(--el-border-color-light) !important;
 }
 
-/* 針對 DatePicker 內部的面板，強制繼承暗黑背景 */
-.dark .el-picker-panel {
-  background-color: var(--el-bg-color-overlay) !important;
-  color: var(--el-text-color-primary) !important;
-}
-
-/* 修改彈出視窗的小箭頭顏色 */
 .dark .el-popper .el-popper__arrow::before {
   background-color: #18181b !important;
   border: 1px solid #3f3f46 !important;
@@ -351,20 +242,12 @@ body {
   border-left-color: transparent !important;
 }
 
-/* Select 下拉選單項目 */
-.dark .el-select-dropdown__item {
-  color: #d4d4d8 !important;
-}
-.dark .el-select-dropdown__item.is-hovering,
-.dark .el-select-dropdown__item:hover {
-  background-color: #27272a !important;
-}
-.dark .el-select-dropdown__item.is-selected {
-  color: #818cf8 !important;
-  font-weight: bold;
+/* DatePicker 面板 */
+.dark .el-picker-panel {
+  background-color: var(--el-bg-color-overlay) !important;
+  color: var(--el-text-color-primary) !important;
 }
 
-/* DatePicker 日期選擇器相關 */
 .dark .el-date-picker__header-label,
 .dark .el-date-table th {
   color: #a1a1aa !important;
@@ -390,4 +273,122 @@ body {
 .dark .el-date-table td.next-month .el-date-table-cell__text,
 .dark .el-date-table td.prev-month .el-date-table-cell__text {
   color: #52525b !important;
+}
+
+/* Select 下拉 */
+.dark .el-select-dropdown__item {
+  color: #d4d4d8 !important;
+}
+.dark .el-select-dropdown__item.is-hovering,
+.dark .el-select-dropdown__item:hover {
+  background-color: #27272a !important;
+}
+.dark .el-select-dropdown__item.is-selected {
+  color: #818cf8 !important;
+  font-weight: bold;
+}
+
+/* =============================================
+   8. Element Plus：Radio Button
+   ============================================= */
+.el-radio-button__inner {
+  background-color: var(--bg-card) !important;
+  border-color: var(--border-color) !important;
+  color: var(--text-secondary) !important;
+  transition: all 0.3s;
+}
+.el-radio-button__inner:hover {
+  color: #4f46e5 !important;
+}
+.el-radio-button__original:checked + .el-radio-button__inner {
+  background-color: #4f46e5 !important;
+  border-color: #4f46e5 !important;
+  color: #ffffff !important;
+  box-shadow: -1px 0 0 0 #4f46e5 !important;
+}
+.dark .el-radio-button__original:checked + .el-radio-button__inner {
+  background-color: #6366f1 !important;
+  border-color: #6366f1 !important;
+  box-shadow: -1px 0 0 0 #6366f1 !important;
+}
+
+/* =============================================
+   9. Element Plus：Table（透明化 + 暗黑模式）
+   ============================================= */
+.el-table,
+.el-table__expanded-cell,
+.el-table th,
+.el-table tr,
+.el-table td,
+.el-table th.el-table__cell,
+.el-table td.el-table__cell {
+  background-color: transparent !important;
+  border-bottom: 1px solid var(--border-color) !important;
+}
+
+.el-table th.el-table__cell {
+  color: var(--text-secondary) !important;
+  font-weight: bold;
+}
+.el-table td.el-table__cell {
+  color: var(--text-primary) !important;
+}
+
+.el-table__inner-wrapper::before,
+.el-table__border-left-patch {
+  display: none !important;
+}
+
+.el-table--enable-row-hover .el-table__body tr:hover > td.el-table__cell {
+  background-color: rgba(156, 163, 175, 0.1) !important;
+}
+
+/* =============================================
+   10. Element Plus：Tabs (.custom-tabs)
+   ============================================= */
+.custom-tabs .el-tabs__item {
+  font-weight: bold;
+  color: var(--text-secondary);
+}
+.custom-tabs .el-tabs__item.is-active {
+  color: #4f46e5;
+}
+.dark .custom-tabs .el-tabs__item.is-active {
+  color: #818cf8;
+}
+.custom-tabs .el-tabs__active-bar {
+  background-color: #4f46e5;
+}
+.dark .custom-tabs .el-tabs__active-bar {
+  background-color: #818cf8;
+}
+.custom-tabs .el-tabs__nav-wrap::after {
+  background-color: var(--border-color);
+}
+
+/* =============================================
+   11. Element Plus：表單 (.app-custom-form，暗黑模式)
+   ============================================= */
+.dark .app-custom-form .el-form-item__label {
+  color: #e4e4e7 !important;
+}
+
+.dark .app-custom-form .el-input__wrapper,
+.dark .app-custom-form .el-select__wrapper,
+.dark .app-custom-form .el-textarea__inner,
+.dark .app-custom-form .el-input-number__decrease,
+.dark .app-custom-form .el-input-number__increase {
+  background-color: #27272a !important;
+  box-shadow: 0 0 0 1px #3f3f46 inset !important;
+  color: white !important;
+}
+
+.dark .app-custom-form .el-input__inner,
+.dark .app-custom-form .el-select__selected-item {
+  color: white !important;
+}
+
+.dark .app-custom-form .el-input__wrapper.is-focus,
+.dark .app-custom-form .el-select__wrapper.is-focused {
+  box-shadow: 0 0 0 1px #6366f1 inset !important;
 }

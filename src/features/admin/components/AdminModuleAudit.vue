@@ -1,63 +1,20 @@
 <script setup lang="ts">
-import { adminModuleAPI } from '../api'
-import type { AccessLogQueryParams, UserModuleAccessItem } from '../types'
-
-const accessLogs = ref<UserModuleAccessItem[]>([])
-const isLoadingLogs = ref(false)
-const totalLogs = ref(0)
-const logParams = reactive<AccessLogQueryParams>({
-  page: 1,
-  per_page: 10,
-  status: '',
-})
-
-const fetchAccessLogs = async () => {
-  isLoadingLogs.value = true
-  try {
-    const params = { ...logParams }
-    if (!params.status) delete params.status
-
-    const res = await adminModuleAPI.listAccessLogs(params)
-    if (res.result) {
-      accessLogs.value = res.data.items
-      totalLogs.value = res.data.total
-    }
-  } catch (error) {
-    console.error(error)
-  } finally {
-    isLoadingLogs.value = false
-  }
-}
+const {
+  accessLogs,
+  isLoadingLogs,
+  totalLogs,
+  logParams,
+  fetchAccessLogs,
+  grantModule,
+  revokeModule,
+} = useAdminModule()
 
 const handleStatusChange = () => {
   logParams.page = 1
   fetchAccessLogs()
 }
 
-const handleGrant = async (userId: number, moduleCode: string) => {
-  try {
-    await adminModuleAPI.grantModule(userId, moduleCode)
-    ElMessage.success('已核准權限')
-    fetchAccessLogs()
-  } catch (error) {
-    console.error(error)
-  }
-}
-
-const handleRevoke = async (userId: number, moduleCode: string) => {
-  try {
-    await ElMessageBox.confirm('確定要撤銷/拒絕此使用者的模組權限嗎？', '確認操作')
-    await adminModuleAPI.revokeModule(userId, moduleCode)
-    ElMessage.success('已撤銷/拒絕權限')
-    fetchAccessLogs()
-  } catch (e) {
-    if (e !== 'cancel') console.error(e)
-  }
-}
-
-onMounted(() => {
-  fetchAccessLogs()
-})
+onMounted(fetchAccessLogs)
 </script>
 
 <template>
@@ -125,7 +82,7 @@ onMounted(() => {
           <div class="flex items-center justify-end gap-1">
             <button
               v-if="row.status !== 'active'"
-              @click="handleGrant(row.user_id, row.module_code)"
+              @click="grantModule(row.user_id, row.module_code)"
               class="p-1.5 rounded-lg text-gray-400 hover:text-green-500 transition-colors"
               title="核准開通"
             >
@@ -133,7 +90,7 @@ onMounted(() => {
             </button>
             <button
               v-if="row.status !== 'rejected'"
-              @click="handleRevoke(row.user_id, row.module_code)"
+              @click="revokeModule(row.user_id, row.module_code)"
               class="p-1.5 rounded-lg text-gray-400 hover:text-red-500 transition-colors"
               title="拒絕/撤銷"
             >

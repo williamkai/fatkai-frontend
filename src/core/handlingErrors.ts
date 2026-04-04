@@ -1,55 +1,67 @@
 import type { ApiResponse } from '@/core/types'
 import type { AxiosError } from 'axios'
 
+export const SILENT_CODES = ['RES_NOT_FOUND', 'AUTH_TOKEN_EXPIRED', 'AUTH_FAILED'] as const
+
+type SilentCode = (typeof SILENT_CODES)[number]
 /**
  * 全域錯誤處理器
  * 負責將 API 錯誤轉換為 UI 提示 (ElMessage)
  */
-export const handleError = (error: AxiosError<ApiResponse>): void => {
+export const handleError = (error: AxiosError<ApiResponse>): boolean => {
   if (!error.response) {
     ElMessageBox.alert('無法連線到伺服器，請確認網路狀態或稍後再試。', '連線失敗', {
       confirmButtonText: '我知道了',
       type: 'error',
       center: true,
       roundButton: true,
-    }).catch(() => {}) // 避免 Console 報錯
-    return
+    }).catch(() => {})
+    return true
   }
 
   const { status, data } = error.response
-
   const backendMessage = data?.message || '發生未預期的錯誤'
   const backendCode = data?.code
 
-  if (backendCode === 'AUTH_TOKEN_EXPIRED') {
-    return
+  if (backendCode && SILENT_CODES.includes(backendCode as SilentCode)) {
+    return false
   }
 
   console.warn(`[API Error] ${status} | ${backendCode}`, data)
 
-  switch (status) {
-    case 400:
-      ElMessage.error(backendMessage)
+  switch (backendCode) {
+    case 'AUTH_TOKEN_INVALID':
+      ElMessage.error('憑證無效，請重新登入')
+      useAuthStore().logout()
+      window.location.href = '/login'
       break
-    case 401:
-      ElMessage.error(backendMessage || '驗證失敗，請重新登入')
-      break
-    case 403:
+    case 'AUTH_ACCESS_DENIED':
       ElMessage.warning('權限不足，無法執行此操作')
       break
-    case 404:
-      ElMessage.error(backendMessage || '找不到請求的資源')
+    case 'AUTH_LOCKED':
+      ElMessage.warning('帳號已被鎖定，請聯絡管理員')
       break
-    case 409:
+    case 'RES_CONFLICT':
+    case 'USER_CONFLICT':
       ElMessage.warning(backendMessage)
       break
-    case 422:
+    case 'BIZ_RULE_VIOLATION':
+      ElMessage.error(backendMessage)
+      break
+    case 'VALIDATION_ERROR':
       ElMessage.warning('資料格式錯誤，請檢查輸入')
       break
-    case 500:
+    case 'SYS_EMAIL_SEND_FAILED':
+      ElMessage.error(backendMessage)
+      break
+    case 'DB_ERROR':
+    case 'SYS_ROLE_MISSING':
+    case 'SYS_EXTERNAL_SERVICE_ERROR':
       ElMessage.error('伺服器忙碌中，請稍後再試')
       break
     default:
       ElMessage.error(backendMessage)
   }
+
+  return true
 }
