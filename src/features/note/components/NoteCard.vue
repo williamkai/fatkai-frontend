@@ -28,7 +28,7 @@ const getCleanPreview = (content: string): string => {
 
 <template>
   <BaseCard
-    class="group hover:ring-2 hover:ring-indigo-500/50 transition-all cursor-pointer flex flex-col h-[320px] overflow-hidden p-0!"
+    class="group hover:ring-2 hover:ring-indigo-500/50 transition-all cursor-pointer flex flex-col h-80 overflow-hidden p-0!"
     @click="emit('click')"
   >
     <div

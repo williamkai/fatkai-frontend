@@ -22,10 +22,10 @@ const gradientClass = computed(() => {
 
 <template>
   <BaseCard no-padding class="flex flex-col h-full group relative">
-    <div :class="`h-20 bg-gradient-to-r ${gradientClass} relative p-4 flex items-start gap-2`">
+    <div :class="`h-20 bg-linear-to-r ${gradientClass} relative p-4 flex items-start gap-2`">
       <span
         v-if="food.brand"
-        class="bg-white/20 backdrop-blur-md text-white px-2 py-0.5 rounded text-[10px] font-bold tracking-wider shadow-sm truncate max-w-[120px]"
+        class="bg-white/20 backdrop-blur-md text-white px-2 py-0.5 rounded text-[10px] font-bold tracking-wider shadow-sm truncate max-w-30"
       >
         {{ food.brand }}
       </span>

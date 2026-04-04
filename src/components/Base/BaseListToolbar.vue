@@ -46,7 +46,7 @@ defineOptions({ inheritAttrs: false })
             :value="keyword"
             type="text"
             :placeholder="placeholder"
-            class="flex-1 bg-transparent border-none outline-none text-sm text-gray-700 dark:text-gray-200 placeholder-gray-400 min-w-[100px] px-2"
+            class="flex-1 bg-transparent border-none outline-none text-sm text-gray-700 dark:text-gray-200 placeholder-gray-400 min-w-25 px-2"
             @input="emit('update:keyword', ($event.target as HTMLInputElement).value)"
             @keyup.enter="emit('search')"
           />

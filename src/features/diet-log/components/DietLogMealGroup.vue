@@ -66,7 +66,7 @@ const confirmEdit = () => {
       <BaseListItem
         v-for="item in items"
         :key="item.id"
-        class="!border-b border-gray-50 dark:border-zinc-700/50 last:border-0"
+        class="border-b! border-gray-50 dark:border-zinc-700/50 last:border-0"
       >
         <template #prefix>
           <div :class="`w-1.5 h-8 rounded-full ${color.replace('bg-', 'bg-')}`"></div>
@@ -84,7 +84,7 @@ const confirmEdit = () => {
               :step="0.5"
               :precision="1"
               size="small"
-              class="!w-[100px]"
+              class="w-25!"
             />
             <button
               @click="confirmEdit"

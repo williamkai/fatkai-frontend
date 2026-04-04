@@ -81,7 +81,7 @@ const close = () => emit('update:visible', false)
     size="85%"
     :with-header="false"
     append-to-body
-    class="!w-full md:!w-[500px] !left-auto !right-0 !rounded-tl-3xl !rounded-l-2xl no-header-drawer !bg-gray-50 dark:!bg-zinc-950"
+    class="w-full! md:w-125! left-auto! right-0! rounded-tl-3xl! rounded-l-2xl! no-header-drawer bg-gray-50! dark:bg-zinc-950!"
   >
     <div class="flex flex-col h-full bg-gray-50 dark:bg-zinc-950">
       <div

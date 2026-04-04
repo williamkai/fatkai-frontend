@@ -77,7 +77,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <BaseCard class="relative min-h-[400px]">
+  <BaseCard class="relative min-h-100">
     <BaseLoading :active="isLoadingProfile" theme="indigo" />
 
     <div class="max-w-xl mx-auto mt-4">
@@ -107,7 +107,7 @@ onMounted(() => {
               placeholder="選擇生日"
               format="YYYY-MM-DD"
               value-format="YYYY-MM-DD"
-              class="!w-full"
+              class="w-full!"
             />
           </el-form-item>
         </div>
@@ -136,7 +136,7 @@ onMounted(() => {
                 :min="0"
                 :max="100"
                 controls-position="right"
-                class="!w-full"
+                class="w-full!"
               />
             </el-form-item>
             <el-form-item label="蛋白質 (%)">
@@ -145,7 +145,7 @@ onMounted(() => {
                 :min="0"
                 :max="100"
                 controls-position="right"
-                class="!w-full"
+                class="w-full!"
               />
             </el-form-item>
             <el-form-item label="脂肪 (%)">
@@ -154,7 +154,7 @@ onMounted(() => {
                 :min="0"
                 :max="100"
                 controls-position="right"
-                class="!w-full"
+                class="w-full!"
               />
             </el-form-item>
           </div>

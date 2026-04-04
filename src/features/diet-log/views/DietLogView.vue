@@ -69,7 +69,7 @@ const handleUpdate = async (id: number, servingCount: number) => {
 
     <DietLogSummary v-model="selectedDate" :dashboard="dashboard" :loading="loading" />
     <DietLogChart :dashboard="dashboard" />
-    <div class="relative min-h-[200px] space-y-6">
+    <div class="relative min-h-50 space-y-6">
       <BaseLoading :active="loading" text="計算卡路里中..." theme="indigo" />
 
       <DietLogMealGroup
@@ -87,7 +87,6 @@ const handleUpdate = async (id: number, servingCount: number) => {
     </div>
 
     <DietLogManager
-      v-show="isManagerVisible"
       v-model:visible="isManagerVisible"
       :default-meal-type="activeMealType"
       :record-date="selectedDate"

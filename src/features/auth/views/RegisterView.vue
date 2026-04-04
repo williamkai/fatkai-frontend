@@ -107,7 +107,7 @@ const handleSubmit = async () => {
       >
         <div class="space-y-2">
           <label class="text-sm font-bold text-gray-700 dark:text-gray-300 ml-1">帳號</label>
-          <el-form-item prop="username" class="!mb-0">
+          <el-form-item prop="username" class="mb-0!">
             <el-input
               v-model="registerForm.username"
               size="large"
@@ -123,7 +123,7 @@ const handleSubmit = async () => {
 
         <div class="space-y-2">
           <label class="text-sm font-bold text-gray-700 dark:text-gray-300 ml-1">電子信箱</label>
-          <el-form-item prop="email" class="!mb-0">
+          <el-form-item prop="email" class="mb-0!">
             <el-input
               v-model="registerForm.email"
               size="large"
@@ -139,7 +139,7 @@ const handleSubmit = async () => {
 
         <div class="space-y-2">
           <label class="text-sm font-bold text-gray-700 dark:text-gray-300 ml-1">密碼</label>
-          <el-form-item prop="password" class="!mb-0">
+          <el-form-item prop="password" class="mb-0!">
             <el-input
               v-model="registerForm.password"
               type="password"
@@ -157,7 +157,7 @@ const handleSubmit = async () => {
 
         <div class="space-y-2">
           <label class="text-sm font-bold text-gray-700 dark:text-gray-300 ml-1">確認密碼</label>
-          <el-form-item prop="confirmPassword" class="!mb-0">
+          <el-form-item prop="confirmPassword" class="mb-0!">
             <el-input
               v-model="registerForm.confirmPassword"
               type="password"
@@ -178,7 +178,7 @@ const handleSubmit = async () => {
           size="large"
           native-type="submit"
           :loading="isLoading"
-          class="w-full !rounded-xl !text-lg !font-bold !h-12 mt-6 !bg-emerald-500 !border-emerald-500 hover:!bg-emerald-600"
+          class="w-full rounded-xl! text-lg! font-bold! h-12! mt-6 bg-emerald-500! border-emerald-500! hover:bg-emerald-600!"
         >
           {{ isLoading ? '處理中...' : '註冊帳號' }}
         </el-button>

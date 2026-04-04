@@ -101,7 +101,7 @@ const handleDialogClose = () => {
 
       <div class="grid grid-cols-2 gap-4">
         <el-form-item label="訓練部位" prop="part">
-          <el-select v-model="formData.part" placeholder="請選擇" class="!w-full" filterable>
+          <el-select v-model="formData.part" placeholder="請選擇" class="w-full!" filterable>
             <el-option v-for="opt in PART_OPTIONS" :key="opt" :label="opt" :value="opt" />
           </el-select>
         </el-form-item>
@@ -110,7 +110,7 @@ const handleDialogClose = () => {
           <el-select
             v-model="formData.exercise_type"
             placeholder="選填"
-            class="!w-full"
+            class="w-full!"
             allow-create
             filterable
             default-first-option

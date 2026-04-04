@@ -73,7 +73,7 @@ onMounted(fetchNotes)
       @search="fetchNotes"
     />
 
-    <div class="relative min-h-[400px]">
+    <div class="relative min-h-100">
       <BaseLoading :active="isLoading" />
 
       <BaseEmptyState

@@ -91,7 +91,7 @@ const handleDateRangeUpdate = (newRange: { start: string; end: string }) => {
       @search="fetchWorkoutLogs"
     />
 
-    <div class="relative min-h-[400px]">
+    <div class="relative min-h-100">
       <BaseLoading :active="loading" text="讀取訓練紀錄..." theme="orange" />
 
       <div v-if="!loading">

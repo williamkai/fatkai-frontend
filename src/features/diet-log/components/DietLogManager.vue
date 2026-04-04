@@ -98,7 +98,7 @@ const closeDrawer = () => emit('update:visible', false)
     @update:model-value="(val: boolean) => emit('update:visible', val)"
     title="記錄飲食"
     size="100%"
-    class="md:!w-[500px] !rounded-l-2xl no-header-drawer !bg-gray-50 dark:!bg-zinc-950"
+    class="md:w-125! rounded-l-2xl! no-header-drawer bg-gray-50! dark:bg-zinc-950!"
     :with-header="false"
     destroy-on-close
   >
@@ -268,7 +268,7 @@ const closeDrawer = () => emit('update:visible', false)
                     :precision="1"
                     size="small"
                     controls-position="right"
-                    class="!w-[90px]"
+                    class="w-22.5!"
                   />
                 </div>
               </div>

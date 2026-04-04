@@ -50,7 +50,7 @@ onMounted(() => {
       @sort-change="handleSortChange"
     />
 
-    <div class="relative min-h-[300px]">
+    <div class="relative min-h-75">
       <BaseLoading :active="isLoading" text="搜尋動作中..." theme="orange" />
 
       <BaseEmptyState

@@ -89,7 +89,7 @@ watch(
 <template>
   <div class="space-y-3">
     <div
-      class="bg-white/80 dark:bg-zinc-800/80 backdrop-blur-md rounded-[32px] p-2 shadow-sm border border-gray-100 dark:border-zinc-700/50"
+      class="bg-white/80 dark:bg-zinc-800/80 backdrop-blur-md rounded-4xl p-2 shadow-sm border border-gray-100 dark:border-zinc-700/50"
     >
       <div class="flex flex-col md:flex-row gap-2 justify-center md:justify-center">
         <div class="bg-gray-100 dark:bg-zinc-900/80 p-1 rounded-2xl flex md:w-auto shrink-0 w-full">
@@ -138,7 +138,7 @@ watch(
         </div>
 
         <div v-else class="flex items-center gap-2 p-1">
-          <div class="relative flex-1 group h-[40px]">
+          <div class="relative flex-1 group h-10">
             <div
               class="absolute inset-0 bg-white dark:bg-zinc-800 rounded-xl ring-1 ring-gray-200 dark:ring-zinc-700 flex items-center justify-center px-3 gap-2"
             >
@@ -157,7 +157,7 @@ watch(
 
           <div class="text-gray-300 font-bold">~</div>
 
-          <div class="relative flex-1 group h-[40px]">
+          <div class="relative flex-1 group h-10">
             <div
               class="absolute inset-0 bg-white dark:bg-zinc-800 rounded-xl ring-1 ring-gray-200 dark:ring-zinc-700 flex items-center justify-center px-3 gap-2"
             >

@@ -18,7 +18,7 @@ onMounted(fetchAccessLogs)
 </script>
 
 <template>
-  <BaseCard class="relative min-h-[400px]">
+  <BaseCard class="relative min-h-100">
     <BaseLoading :active="isLoadingLogs" theme="indigo" />
 
     <div class="mb-4 flex justify-center">
@@ -28,10 +28,10 @@ onMounted(fetchAccessLogs)
         @change="handleStatusChange"
         size="small"
       >
-        <el-radio-button label="">全部</el-radio-button>
-        <el-radio-button label="pending">待審核</el-radio-button>
-        <el-radio-button label="active">已開通</el-radio-button>
-        <el-radio-button label="rejected">已拒絕</el-radio-button>
+        <el-radio-button value="">全部</el-radio-button>
+        <el-radio-button value="pending">待審核</el-radio-button>
+        <el-radio-button value="active">已開通</el-radio-button>
+        <el-radio-button value="rejected">已拒絕</el-radio-button>
       </el-radio-group>
     </div>
 

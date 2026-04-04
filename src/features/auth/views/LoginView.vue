@@ -65,7 +65,7 @@ const handleSubmit = async () => {
       >
         <div class="space-y-2">
           <label class="text-sm font-bold text-gray-700 dark:text-gray-300 ml-1">帳號</label>
-          <el-form-item prop="username" class="!mb-0">
+          <el-form-item prop="username" class="mb-0!">
             <el-input
               v-model="loginForm.username"
               size="large"
@@ -81,7 +81,7 @@ const handleSubmit = async () => {
 
         <div class="space-y-2">
           <label class="text-sm font-bold text-gray-700 dark:text-gray-300 ml-1">密碼</label>
-          <el-form-item prop="password" class="!mb-0">
+          <el-form-item prop="password" class="mb-0!">
             <el-input
               v-model="loginForm.password"
               type="password"
@@ -102,7 +102,7 @@ const handleSubmit = async () => {
           size="large"
           native-type="submit"
           :loading="isLoading"
-          class="w-full !rounded-xl !text-lg !font-bold !h-12 mt-4 !bg-indigo-600 !border-indigo-600 hover:!bg-indigo-700"
+          class="w-full rounded-xl! text-lg! font-bold! h-12! mt-4 bg-indigo-600! border-indigo-600! hover:bg-indigo-700!"
         >
           {{ isLoading ? '驗證中...' : '立即登入' }}
         </el-button>

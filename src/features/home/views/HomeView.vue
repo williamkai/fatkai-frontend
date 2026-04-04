@@ -39,7 +39,7 @@ const features = [
       </div>
       <h1 class="text-4xl md:text-6xl font-black tracking-tight mb-6 text-gray-900 dark:text-white">
         掌握數據，<span
-          class="text-transparent bg-clip-text bg-gradient-to-r from-indigo-600 to-blue-500"
+          class="text-transparent bg-clip-text bg-linear-to-r from-indigo-600 to-blue-500"
           >掌控生活</span
         >
       </h1>

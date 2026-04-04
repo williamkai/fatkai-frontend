@@ -54,12 +54,12 @@ const primaryBtnClass =
 
             <template #dropdown>
               <el-dropdown-menu
-                class="!rounded-xl !p-2 !min-w-[150px] !border-none dark:!bg-zinc-800 bg-white shadow-xl"
+                class="rounded-xl! p-2! min-w-37.5! border-none! dark:bg-zinc-800! bg-white shadow-xl"
               >
                 <el-dropdown-item
                   v-for="child in link.children"
                   :key="child.path"
-                  class="!rounded-lg hover:!bg-blue-500/10 dark:hover:!bg-zinc-700 transition-colors"
+                  class="rounded-lg! hover:bg-blue-500/10! dark:hover:bg-zinc-700! transition-colors"
                 >
                   <RouterLink
                     :to="child.path!"

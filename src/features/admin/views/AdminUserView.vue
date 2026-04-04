@@ -78,7 +78,7 @@ onMounted(() => {
     />
 
     <div
-      class="relative min-h-[400px] bg-white dark:bg-zinc-900 rounded-2xl shadow-sm border border-gray-100 dark:border-zinc-800 p-4"
+      class="relative min-h-100 bg-white dark:bg-zinc-900 rounded-2xl shadow-sm border border-gray-100 dark:border-zinc-800 p-4"
     >
       <BaseLoading :active="isLoading" text="載入資料中..." theme="blue" />
 

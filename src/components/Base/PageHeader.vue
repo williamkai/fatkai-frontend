@@ -91,7 +91,7 @@ const themeClasses = computed(() => THEME_MAP[props.theme])
           class="font-black tracking-tight text-gray-900 dark:text-white"
           :class="[
             layout === 'center'
-              ? `text-3xl md:text-4xl bg-clip-text text-transparent bg-gradient-to-br ${themeClasses.gradient}`
+              ? `text-3xl md:text-4xl bg-clip-text text-transparent bg-linear-to-br ${themeClasses.gradient}`
               : 'text-2xl',
           ]"
         >

@@ -164,47 +164,47 @@ body {
   transform: none !important;
   width: 90% !important;
   max-width: 400px !important;
-  @apply !rounded-3xl !border-0 !shadow-2xl !p-6 !bg-white dark:!bg-zinc-900 dark:!border dark:!border-zinc-700;
+  @apply rounded-3xl! border-0! shadow-2xl! p-6! bg-white! dark:bg-zinc-900! dark:border! dark:border-zinc-700!;
 }
 
 /* 標題 */
 .el-message-box__header {
-  @apply !pb-2;
+  @apply pb-2!;
 }
 .el-message-box__title {
-  @apply !text-xl !font-black !text-gray-800 dark:!text-white;
+  @apply text-xl! font-black! text-gray-800! dark:text-white!;
 }
 
 /* 內容 */
 .el-message-box__content {
-  @apply !text-gray-500 dark:!text-gray-400 !text-sm !py-4;
+  @apply text-gray-500! dark:text-gray-400! text-sm! py-4!;
 }
 .el-message-box__message {
-  @apply !pl-0 !ml-0;
+  @apply pl-0! ml-0!;
 }
 
 /* 隱藏預設 icon */
 .el-message-box__status {
-  @apply !hidden;
+  @apply hidden!;
 }
 
 /* 按鈕區 */
 .el-message-box__btns {
-  @apply !pt-2 !flex !gap-3 !flex-row-reverse;
+  @apply pt-2! flex! gap-3! flex-row-reverse!;
 }
 
 /* 確認按鈕（紅色） */
 .el-message-box__btns .el-button--primary {
-  @apply !bg-red-500 !border-red-500 !text-white !font-bold !rounded-xl !px-6 !py-2.5 !h-auto !ml-0;
-  @apply hover:!bg-red-600 hover:!border-red-600 hover:!scale-105 transition-all;
+  @apply bg-red-500! border-red-500! text-white! font-bold! rounded-xl! px-6! py-2.5! h-auto! ml-0!;
+  @apply hover:bg-red-600! hover:border-red-600! hover:scale-105! transition-all;
 }
 
 /* 取消按鈕（灰色） */
 .el-message-box__btns .el-button--default {
-  @apply !bg-gray-100 !border-gray-100 !text-gray-600 !font-bold !rounded-xl !px-6 !py-2.5 !h-auto;
-  @apply dark:!bg-zinc-800 dark:!border-zinc-700 dark:!text-gray-300;
-  @apply hover:!bg-gray-200 hover:!text-gray-800 hover:!scale-105 transition-all;
-  @apply dark:hover:!bg-zinc-700;
+  @apply bg-gray-100! border-gray-100! text-gray-600! font-bold! rounded-xl! px-6! py-2.5! h-auto!;
+  @apply dark:bg-zinc-800! dark:border-zinc-700! dark:text-gray-300!;
+  @apply hover:bg-gray-200! hover:text-gray-800! hover:scale-105! transition-all;
+  @apply dark:hover:bg-zinc-700!;
 }
 
 /* =============================================

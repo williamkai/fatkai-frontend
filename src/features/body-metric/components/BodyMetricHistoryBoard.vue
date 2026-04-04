@@ -19,7 +19,7 @@ const emit = defineEmits<{
 
 <template>
   <div
-    class="h-[600px] bg-white dark:bg-zinc-800 rounded-3xl border border-gray-100 dark:border-zinc-700 shadow-sm overflow-hidden flex flex-col"
+    class="h-150 bg-white dark:bg-zinc-800 rounded-3xl border border-gray-100 dark:border-zinc-700 shadow-sm overflow-hidden flex flex-col"
   >
     <BodyMetricChartToolbar
       @range-change="(r) => emit('range-change', r)"

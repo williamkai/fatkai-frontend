@@ -89,7 +89,7 @@ const handleConfirm = () => {
           type="date"
           value-format="YYYY-MM-DD"
           placeholder="選擇日期"
-          class="!w-full"
+          class="w-full!"
         />
       </div>
 
@@ -101,7 +101,7 @@ const handleConfirm = () => {
             :min="0"
             :step="0.1"
             :precision="1"
-            class="!w-full"
+            class="w-full!"
             controls-position="right"
           />
         </div>
@@ -112,7 +112,7 @@ const handleConfirm = () => {
             :min="0"
             :step="0.5"
             :precision="1"
-            class="!w-full"
+            class="w-full!"
             controls-position="right"
           />
         </div>
@@ -127,13 +127,13 @@ const handleConfirm = () => {
             :max="80"
             :step="0.1"
             :precision="1"
-            class="!w-full"
+            class="w-full!"
             controls-position="right"
           />
         </div>
         <div class="form-field">
           <label class="field-label">活動量</label>
-          <el-select v-model="form.activity_level" placeholder="選擇活動量" class="!w-full">
+          <el-select v-model="form.activity_level" placeholder="選擇活動量" class="w-full!">
             <el-option
               v-for="item in activityLevelOptions"
               :key="item.value"

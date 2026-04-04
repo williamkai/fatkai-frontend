@@ -128,4 +128,7 @@ declare module 'vue' {
     WorkoutSessionExercise: typeof import('./features/workout-log/components/WorkoutSessionExercise.vue')['default']
     WorkoutSessionManager: typeof import('./features/workout-log/components/WorkoutSessionManager.vue')['default']
   }
+  export interface GlobalDirectives {
+    vLoading: typeof import('element-plus/es')['ElLoadingDirective']
+  }
 }

@@ -42,7 +42,7 @@ const emit = defineEmits<{
             @click="emit('jump', item.id)"
             class="block cursor-pointer truncate transition-all"
             :class="[
-              isMobile ? 'max-w-[130px]' : 'max-w-[150px]',
+              isMobile ? 'max-w-32.5' : 'max-w-37.5',
               activeIndex === item.id
                 ? 'text-indigo-600 dark:text-indigo-400 font-bold scale-105 origin-left'
                 : 'text-gray-600 dark:text-gray-400 hover:text-indigo-500 dark:hover:text-indigo-400',

@@ -7,7 +7,7 @@ const emit = defineEmits<{
 
 <template>
   <div
-    class="absolute z-20 flex gap-2 transition-all duration-300 opacity-100 translate-y-0 md:opacity-0 md:group-hover:opacity-100 md:translate-y-[-10px] md:group-hover:translate-y-0"
+    class="absolute z-20 flex gap-2 transition-all duration-300 opacity-100 translate-y-0 md:opacity-0 md:group-hover:opacity-100 md:-translate-y-2.5 md:group-hover:translate-y-0"
   >
     <button
       @click.stop="emit('edit')"

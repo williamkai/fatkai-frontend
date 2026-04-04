@@ -29,7 +29,7 @@ const isPrivate = computed(() => !props.exercise.is_public)
 
 <template>
   <BaseCard no-padding class="flex flex-col h-full group relative">
-    <div :class="`h-20 bg-gradient-to-r ${gradientClass} relative p-4 flex items-start gap-2`">
+    <div :class="`h-20 bg-linear-to-r ${gradientClass} relative p-4 flex items-start gap-2`">
       <span
         class="bg-white/20 backdrop-blur-md text-white px-2 py-0.5 rounded text-[10px] font-bold tracking-wider shadow-sm"
       >
@@ -66,11 +66,11 @@ const isPrivate = computed(() => !props.exercise.is_public)
       <div class="mt-auto">
         <div
           v-if="exercise.description"
-          class="text-xs text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-zinc-900/50 p-2.5 rounded-xl line-clamp-2 min-h-[44px] leading-relaxed border border-gray-50 dark:border-zinc-800"
+          class="text-xs text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-zinc-900/50 p-2.5 rounded-xl line-clamp-2 min-h-11 leading-relaxed border border-gray-50 dark:border-zinc-800"
         >
           {{ exercise.description }}
         </div>
-        <div v-else class="text-xs text-gray-300 italic p-2.5 min-h-[44px] flex items-center">
+        <div v-else class="text-xs text-gray-300 italic p-2.5 min-h-11 flex items-center">
           暫無筆記...
         </div>
       </div>

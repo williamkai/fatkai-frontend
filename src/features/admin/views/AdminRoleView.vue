@@ -84,7 +84,7 @@ onMounted(() => {
     />
 
     <div
-      class="bg-white dark:bg-zinc-900 rounded-2xl shadow-sm border border-gray-100 dark:border-zinc-800 p-4 relative min-h-[400px]"
+      class="bg-white dark:bg-zinc-900 rounded-2xl shadow-sm border border-gray-100 dark:border-zinc-800 p-4 relative min-h-100"
     >
       <BaseLoading :active="isLoading" theme="orange" />
 
@@ -128,7 +128,7 @@ onMounted(() => {
                 size="small"
                 type="info"
                 effect="plain"
-                class="!border-gray-200 dark:!border-zinc-700"
+                class="border-gray-200! dark:border-zinc-700!"
               >
                 {{ perm }}
               </el-tag>

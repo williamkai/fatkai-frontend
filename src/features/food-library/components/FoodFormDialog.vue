@@ -170,7 +170,7 @@ const handleDialogClose = () => {
               :min="0.1"
               :precision="1"
               :controls="false"
-              class="!w-full"
+              class="w-full!"
             />
           </el-form-item>
           <el-form-item label="單位" prop="serving_unit" class="col-span-1">
@@ -182,7 +182,7 @@ const handleDialogClose = () => {
               :min="1"
               :precision="0"
               :controls="false"
-              class="!w-full"
+              class="w-full!"
             />
           </el-form-item>
         </div>
@@ -196,7 +196,7 @@ const handleDialogClose = () => {
         </h4>
 
         <el-form-item label="熱量 (Calories)" prop="calories">
-          <el-input-number v-model="formData.calories" :min="0" class="!w-full" size="large" />
+          <el-input-number v-model="formData.calories" :min="0" class="w-full!" size="large" />
         </el-form-item>
 
         <div class="grid grid-cols-3 gap-3">
@@ -206,7 +206,7 @@ const handleDialogClose = () => {
               :min="0"
               :precision="1"
               :controls="false"
-              class="!w-full"
+              class="w-full!"
             />
           </el-form-item>
           <el-form-item label="脂肪 (F)" prop="fat">
@@ -215,7 +215,7 @@ const handleDialogClose = () => {
               :min="0"
               :precision="1"
               :controls="false"
-              class="!w-full"
+              class="w-full!"
             />
           </el-form-item>
           <el-form-item label="碳水 (C)" prop="carbohydrates">
@@ -224,7 +224,7 @@ const handleDialogClose = () => {
               :min="0"
               :precision="1"
               :controls="false"
-              class="!w-full"
+              class="w-full!"
             />
           </el-form-item>
         </div>
@@ -252,7 +252,7 @@ const handleDialogClose = () => {
               :min="0"
               :precision="1"
               :controls="false"
-              class="!w-full"
+              class="w-full!"
             />
           </el-form-item>
           <el-form-item label="膳食纖維 (Fiber)">
@@ -261,7 +261,7 @@ const handleDialogClose = () => {
               :min="0"
               :precision="1"
               :controls="false"
-              class="!w-full"
+              class="w-full!"
             />
           </el-form-item>
           <el-form-item label="鈉 (Sodium - mg)">
@@ -270,7 +270,7 @@ const handleDialogClose = () => {
               :min="0"
               :precision="0"
               :controls="false"
-              class="!w-full"
+              class="w-full!"
             />
           </el-form-item>
           <div class="col-span-2 border-t my-1"></div>
@@ -280,7 +280,7 @@ const handleDialogClose = () => {
               :min="0"
               :precision="1"
               :controls="false"
-              class="!w-full"
+              class="w-full!"
             />
           </el-form-item>
           <el-form-item label="反式脂肪">
@@ -289,7 +289,7 @@ const handleDialogClose = () => {
               :min="0"
               :precision="1"
               :controls="false"
-              class="!w-full"
+              class="w-full!"
             />
           </el-form-item>
         </div>

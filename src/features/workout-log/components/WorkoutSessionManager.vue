@@ -170,7 +170,7 @@ const handleClose = () => emit('update:visible', false)
     :with-header="false"
     :show-close="false"
     destroy-on-close
-    class="!w-full md:!w-[500px] !rounded-l-2xl no-header-drawer !bg-gray-50 dark:!bg-zinc-950"
+    class="w-full! md:w-125! rounded-l-2xl! no-header-drawer bg-gray-50! dark:bg-zinc-950!"
     @close="handleClose"
   >
     <div class="h-full flex flex-col bg-gray-50 dark:bg-zinc-950 relative">

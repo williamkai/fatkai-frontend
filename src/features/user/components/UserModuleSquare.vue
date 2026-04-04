@@ -39,7 +39,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <BaseCard class="relative min-h-[400px]">
+  <BaseCard class="relative min-h-100">
     <BaseLoading :active="isLoadingModules" theme="indigo" />
 
     <div v-if="modules.length === 0 && !isLoadingModules" class="text-center py-20 text-gray-400">

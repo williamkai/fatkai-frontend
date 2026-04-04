@@ -74,7 +74,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <BaseCard class="relative min-h-[400px]">
+  <BaseCard class="relative min-h-100">
     <BaseLoading :active="isLoadingModules" theme="indigo" />
 
     <div class="mb-4 flex justify-center">

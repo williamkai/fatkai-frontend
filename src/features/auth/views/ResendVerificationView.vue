@@ -75,7 +75,7 @@ const handleSubmit = async () => {
       >
         <div class="space-y-2">
           <label class="text-sm font-bold text-gray-700 dark:text-gray-300 ml-1">電子信箱</label>
-          <el-form-item prop="email" class="!mb-0">
+          <el-form-item prop="email" class="mb-0!">
             <el-input
               v-model="form.email"
               size="large"
@@ -94,7 +94,7 @@ const handleSubmit = async () => {
           size="large"
           native-type="submit"
           :loading="isLoading"
-          class="w-full !rounded-xl !text-lg !font-bold !h-12 mt-4 !bg-amber-500 !border-amber-500 hover:!bg-amber-600"
+          class="w-full rounded-xl! text-lg! font-bold! h-12! mt-4 bg-amber-500! border-amber-500! hover:bg-amber-600!"
         >
           {{ isLoading ? '發送中...' : '送出' }}
         </el-button>

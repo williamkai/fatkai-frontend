@@ -119,7 +119,7 @@ const formatNumber = (val: number | null | undefined, digits = 1) => {
     </div>
 
     <div class="flex flex-col lg:flex-row gap-6 lg:gap-8 relative z-10">
-      <div class="flex flex-col justify-between min-w-[200px]">
+      <div class="flex flex-col justify-between min-w-50">
         <div>
           <h2 class="text-xs font-bold text-gray-400 uppercase tracking-widest mb-2 text-center">
             BODY METRIC

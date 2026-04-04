@@ -142,7 +142,7 @@ const isExcess = computed(() => props.dashboard?.tdee_comparison?.calories.is_ex
         class="flex overflow-x-auto snap-x snap-mandatory hide-scrollbar md:grid md:overflow-visible"
         :class="hasTdee ? 'md:grid-cols-3 md:gap-4' : 'md:grid-cols-2 md:gap-6'"
       >
-        <div v-if="hasTdee" class="w-full flex-shrink-0 snap-center flex flex-col items-center">
+        <div v-if="hasTdee" class="w-full shrink-0 snap-center flex flex-col items-center">
           <p class="text-xs text-gray-500 dark:text-gray-400 mb-2 text-center font-medium">
             熱量進度
             <span v-if="isExcess" class="text-red-500 ml-1">⚠️</span>
@@ -158,7 +158,7 @@ const isExcess = computed(() => props.dashboard?.tdee_comparison?.calories.is_ex
           />
         </div>
 
-        <div class="w-full flex-shrink-0 snap-center flex flex-col items-center">
+        <div class="w-full shrink-0 snap-center flex flex-col items-center">
           <p class="text-xs text-gray-500 dark:text-gray-400 mb-2 text-center font-medium">
             各餐分布
           </p>
@@ -173,7 +173,7 @@ const isExcess = computed(() => props.dashboard?.tdee_comparison?.calories.is_ex
           />
         </div>
 
-        <div class="w-full flex-shrink-0 snap-center flex flex-col items-center">
+        <div class="w-full shrink-0 snap-center flex flex-col items-center">
           <p class="text-xs text-gray-500 dark:text-gray-400 mb-2 text-center font-medium">
             營養素比例
           </p>
