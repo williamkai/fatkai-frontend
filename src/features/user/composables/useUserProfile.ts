@@ -54,6 +54,10 @@ export function useUserProfile() {
     }
   }
 
+  onMounted(() => {
+    void fetchProfile()
+  })
+
   return {
     isLoadingProfile,
     isSavingProfile,

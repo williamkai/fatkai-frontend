@@ -92,6 +92,46 @@ body {
   @apply border;
 }
 
+/* 右下角浮動按鈕：毛玻璃（多列表頁新增鈕共用） */
+.app-fab-glass {
+  @apply fixed bottom-6 right-4 z-50 flex h-14 w-14 items-center justify-center rounded-full border border-white/40 bg-white/20 text-gray-700 backdrop-blur-md transition-all duration-300 active:scale-95 dark:border-white/10 dark:bg-zinc-900/20 dark:text-gray-200;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.15);
+}
+.app-fab-glass:hover {
+  @apply bg-white/30 dark:bg-zinc-900/30;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+}
+
+/* 右下角浮動按鈕：實心邊框（例：健身日記主按鈕） */
+.app-fab-solid {
+  @apply fixed bottom-6 right-4 z-50 flex h-14 w-14 items-center justify-center rounded-full border-2 border-gray-400 bg-white text-gray-700 shadow-md transition-all active:scale-95 dark:border-zinc-500 dark:bg-zinc-900 dark:text-gray-200;
+}
+.app-fab-solid:hover {
+  @apply border-gray-500 shadow-lg dark:border-zinc-400;
+}
+
+/* Auth 頁：表單與輸入框 focus 色（Login / Register / Resend） */
+.app-auth-form .el-form-item {
+  margin-bottom: 0;
+}
+.app-auth-form .el-form-item__error {
+  padding-top: 4px;
+  position: static;
+}
+.el-input.app-form-input-auth .el-input__wrapper {
+  border-radius: 0.75rem;
+  padding-left: 1rem;
+}
+.el-input.app-form-input-focus-indigo .el-input__wrapper.is-focus {
+  box-shadow: 0 0 0 1px #4f46e5 inset !important;
+}
+.el-input.app-form-input-focus-emerald .el-input__wrapper.is-focus {
+  box-shadow: 0 0 0 1px #10b981 inset !important;
+}
+.el-input.app-form-input-focus-amber .el-input__wrapper.is-focus {
+  box-shadow: 0 0 0 1px #f59e0b inset !important;
+}
+
 /* =============================================
    4. Element Plus：Dialog (.app-custom-dialog)
    ============================================= */
@@ -348,7 +388,7 @@ body {
    ============================================= */
 .custom-tabs .el-tabs__item {
   font-weight: bold;
-  color: var(--text-secondary);
+  color: #9ca3af;
 }
 .custom-tabs .el-tabs__item.is-active {
   color: #4f46e5;
@@ -364,6 +404,9 @@ body {
 }
 .custom-tabs .el-tabs__nav-wrap::after {
   background-color: var(--border-color);
+}
+.dark .custom-tabs .el-tabs__nav-wrap::after {
+  background-color: #3f3f46;
 }
 
 /* =============================================

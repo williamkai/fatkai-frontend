@@ -10,7 +10,7 @@ const {
   handleSearch,
   handleSortChange,
   handleDelete,
-} = useExerciseList()
+} = useExerciseList({ fetchListOnMount: true })
 
 const viewMode = ref<'grid' | 'list'>('grid')
 const showDialog = ref(false)
@@ -25,9 +25,6 @@ const openEdit = (item: ExerciseItem) => {
   showDialog.value = true
 }
 const handleSuccess = () => fetchExercises()
-onMounted(() => {
-  fetchExercises()
-})
 </script>
 
 <template>
@@ -107,7 +104,7 @@ onMounted(() => {
     <ExerciseFormDialog v-model="showDialog" :edit-data="editingItem" @success="handleSuccess" />
     <button
       @click="openCreate()"
-      class="fixed bottom-6 right-4 z-50 w-14 h-14 flex items-center justify-center rounded-full active:scale-95 transition-all duration-300 bg-white/20 dark:bg-zinc-900/20 backdrop-blur-md border border-white/40 dark:border-white/10 shadow-[0_8px_30px_rgba(0,0,0,0.15)] text-gray-700 dark:text-gray-200 hover:bg-white/30 dark:hover:bg-zinc-900/30 hover:shadow-[0_10px_40px_rgba(0,0,0,0.2)]"
+      class="app-fab-glass"
     >
       <el-icon><i-ep-plus /></el-icon>
     </button>

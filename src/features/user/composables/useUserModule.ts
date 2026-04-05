@@ -41,6 +41,10 @@ export function useUserModule() {
     }
   }
 
+  onMounted(() => {
+    void fetchModules()
+  })
+
   return {
     modules,
     isLoadingModules,

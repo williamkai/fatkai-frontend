@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { ElMessageBox } from 'element-plus'
 import { useAuth } from '../composables/useAuth'
 import type { RegisterData } from '../types'
 import type { FormInstance, FormRules } from 'element-plus'
@@ -91,7 +90,7 @@ const handleSubmit = async () => {
         ref="formRef"
         :model="registerForm"
         :rules="rules"
-        class="space-y-5"
+        class="space-y-5 app-auth-form"
         @submit.prevent="handleSubmit"
       >
         <div class="space-y-2">
@@ -101,7 +100,7 @@ const handleSubmit = async () => {
               v-model="registerForm.username"
               size="large"
               placeholder="請輸入欲建立的帳號"
-              class="custom-input"
+              class="custom-input app-form-input-auth app-form-input-focus-emerald"
             >
               <template #prefix
                 ><el-icon><i-ep-user /></el-icon
@@ -117,7 +116,7 @@ const handleSubmit = async () => {
               v-model="registerForm.email"
               size="large"
               placeholder="example@email.com"
-              class="custom-input"
+              class="custom-input app-form-input-auth app-form-input-focus-emerald"
             >
               <template #prefix
                 ><el-icon><i-ep-message /></el-icon
@@ -135,7 +134,7 @@ const handleSubmit = async () => {
               size="large"
               placeholder="請設定至少 6 碼密碼"
               show-password
-              class="custom-input"
+              class="custom-input app-form-input-auth app-form-input-focus-emerald"
             >
               <template #prefix
                 ><el-icon><i-ep-lock /></el-icon
@@ -153,7 +152,7 @@ const handleSubmit = async () => {
               size="large"
               placeholder="請再次輸入密碼"
               show-password
-              class="custom-input"
+              class="custom-input app-form-input-auth app-form-input-focus-emerald"
             >
               <template #prefix
                 ><el-icon><i-ep-circle-check /></el-icon
@@ -192,20 +191,3 @@ const handleSubmit = async () => {
     </BaseCard>
   </div>
 </template>
-
-<style scoped>
-:deep(.el-input__wrapper) {
-  border-radius: 0.75rem;
-  padding-left: 1rem;
-}
-:deep(.el-input__wrapper.is-focus) {
-  box-shadow: 0 0 0 1px #10b981 inset !important; /* Tailwind emerald-500 */
-}
-:deep(.el-form-item) {
-  margin-bottom: 0;
-}
-:deep(.el-form-item__error) {
-  padding-top: 4px;
-  position: static;
-}
-</style>

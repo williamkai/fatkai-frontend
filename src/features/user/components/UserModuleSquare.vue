@@ -1,9 +1,5 @@
 <script setup lang="ts">
 const { modules, isLoadingModules, fetchModules, applyModule } = useUserModule()
-
-onMounted(() => {
-  fetchModules()
-})
 </script>
 
 <template>

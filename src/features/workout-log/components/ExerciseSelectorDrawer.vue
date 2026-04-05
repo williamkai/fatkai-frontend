@@ -89,8 +89,8 @@ const handleSelect = (ex: ExerciseItem) => {
 }
 
 const handleCreateSuccess = () => {
-  fetchExercises()
-  ElMessage.success('新動作建立成功')
+  // createExercise 已顯示「新增成功」，此處只刷新抽屜內列表
+  void fetchExercises()
 }
 
 const openCreateDialog = () => {

@@ -23,25 +23,3 @@ const activeTab = ref('profile')
     </el-tabs>
   </div>
 </template>
-
-<style scoped>
-:deep(.custom-tabs .el-tabs__item) {
-  font-weight: bold;
-  color: #9ca3af;
-}
-:deep(.custom-tabs .el-tabs__item.is-active) {
-  color: #4f46e5;
-}
-:deep(.custom-tabs .el-tabs__active-bar) {
-  background-color: #4f46e5;
-}
-:deep(.dark .custom-tabs .el-tabs__item.is-active) {
-  color: #818cf8;
-}
-:deep(.dark .custom-tabs .el-tabs__active-bar) {
-  background-color: #818cf8;
-}
-:deep(.dark .custom-tabs .el-tabs__nav-wrap::after) {
-  background-color: #3f3f46;
-}
-</style>

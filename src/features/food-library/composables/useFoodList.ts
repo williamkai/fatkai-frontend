@@ -2,7 +2,15 @@ import { AppError } from '@/core/errors'
 import { foodItemAPI } from '../api'
 import type { FoodItem, FoodQueryParams, CreateFoodData } from '../types'
 
-export function useFoodList() {
+export interface UseFoodListOptions {
+  /**
+   * 為 true 時於 onMounted 自動拉列表。
+   * 嵌入頁（如飲食紀錄抽屜、表單）應維持預設 false，避免掛載即打 API。
+   */
+  fetchListOnMount?: boolean
+}
+
+export function useFoodList(options?: UseFoodListOptions) {
   const {
     list: foodList,
     total: totalItems,
@@ -52,6 +60,12 @@ export function useFoodList() {
       if (err instanceof AppError && !err.handled) {
         ElMessage.error('刪除失敗，請稍後再試')
       }
+    })
+  }
+
+  if (options?.fetchListOnMount) {
+    onMounted(() => {
+      void fetchFoods()
     })
   }
 

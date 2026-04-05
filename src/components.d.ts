@@ -75,7 +75,6 @@ declare module 'vue' {
     HeaderMobile: typeof import('./components/Layout/HeaderMobile.vue')['default']
     IEpArrowDown: typeof import('~icons/ep/arrow-down')['default']
     IEpArrowLeft: typeof import('~icons/ep/arrow-left')['default']
-    IEpArrowLeftBold: typeof import('~icons/ep/arrow-left-bold')['default']
     IEpArrowRight: typeof import('~icons/ep/arrow-right')['default']
     IEpBack: typeof import('~icons/ep/back')['default']
     IEpBottom: typeof import('~icons/ep/bottom')['default']
@@ -127,8 +126,5 @@ declare module 'vue' {
     WorkoutLogWeekly: typeof import('./features/workout-log/components/WorkoutLogWeekly.vue')['default']
     WorkoutSessionExercise: typeof import('./features/workout-log/components/WorkoutSessionExercise.vue')['default']
     WorkoutSessionManager: typeof import('./features/workout-log/components/WorkoutSessionManager.vue')['default']
-  }
-  export interface GlobalDirectives {
-    vLoading: typeof import('element-plus/es')['ElLoadingDirective']
   }
 }

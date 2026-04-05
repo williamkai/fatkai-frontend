@@ -9,7 +9,13 @@ import type {
   UpdateBodyMetricData,
 } from '../types'
 
-export function useBodyMetric() {
+export interface UseBodyMetricOptions {
+  /** 為 false 時不在 onMounted 自動拉列表（適合僅使用 get_latest 的區塊） */
+  fetchListOnMount?: boolean
+}
+
+export function useBodyMetric(options?: UseBodyMetricOptions) {
+  const fetchListOnMount = options?.fetchListOnMount ?? true
   const loading = ref(false)
   const items = ref<BodyMetricItem[]>([])
   const total = ref(0)
@@ -38,9 +44,8 @@ export function useBodyMetric() {
       total.value = 0
       // AppError 且 handled=false 表示全域靜默了，composable 自行決定
       if (error instanceof AppError && !error.handled) {
-        // 404 = 還沒有資料，靜默就好，不跳錯誤
+        // 404 = 尚無列表資料，靜默
         if (error.code === 'RES_NOT_FOUND') return
-        // 其他靜默 code 才跳
         ElMessage.error('載入失敗，請稍後再試')
       }
       // handled=true 代表全域已跳過提示，這裡什麼都不做
@@ -119,7 +124,11 @@ export function useBodyMetric() {
     queryParams.end_date = end
   }
 
-  onMounted(fetchBodyMetrics)
+  if (fetchListOnMount) {
+    onMounted(() => {
+      void fetchBodyMetrics()
+    })
+  }
 
   return {
     loading,

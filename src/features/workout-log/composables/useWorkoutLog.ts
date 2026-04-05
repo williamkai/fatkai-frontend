@@ -1,5 +1,5 @@
 import { formatDateLocal } from '@/core/date'
-import { AppError } from '@/core/errors' // 1. 引入 AppError
+import { AppError } from '@/core/errors'
 import { workoutLogAPI } from '../api'
 import type {
   CreateWorkoutLogData,
@@ -60,7 +60,7 @@ export function useWorkoutLog() {
     } catch (error) {
       logs.value = []
       if (error instanceof AppError && !error.handled) {
-        if (error.code === 'RES_NOT_FOUND') return // 3. 處理 404 靜默
+        if (error.code === 'RES_NOT_FOUND') return
         ElMessage.error('載入資料失敗，請稍後再試')
       }
     } finally {
@@ -73,6 +73,9 @@ export function useWorkoutLog() {
     ([newMode, newAnchor]) => {
       if (newMode !== 'custom') {
         dateRange.value = calculateRange(newMode, newAnchor)
+        fetchWorkoutLogs()
+      } else if (dateRange.value.start && dateRange.value.end) {
+        // 自訂模式：沿用目前區間（由週/月帶入）拉資料；勿與 Toolbar 的 viewMode→search 重複觸發
         fetchWorkoutLogs()
       }
     },
@@ -126,10 +129,10 @@ export function useWorkoutLog() {
       ElMessage.success('已刪除')
       await fetchWorkoutLogs()
     } catch (error) {
+      if (error === 'cancel') return
       if (error instanceof AppError && !error.handled) {
         ElMessage.error('刪除失敗')
       }
-      // 取消彈窗的錯誤會由 ElMessageBox 拋出，並非 AppError，會直接在這裡被忽略
     }
   }
 

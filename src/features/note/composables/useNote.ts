@@ -61,8 +61,8 @@ export function useNote() {
         confirmButtonClass: 'el-button--danger',
       })
       const res = await noteAPI.delete(id)
-      if (res) ElMessage.success('筆記已刪除')
-      return true
+      if (res.result) ElMessage.success('筆記已刪除')
+      return res.result
     } catch (error) {
       if (error === 'cancel') return false
       if (error instanceof AppError && !error.handled) {

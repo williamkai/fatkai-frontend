@@ -113,6 +113,21 @@ declare global {
   export type { BaseApi } from './composables/useBaseList'
   import('./composables/useBaseList')
   // @ts-ignore
+  export type { UpdateUserStatusOptions } from './features/admin/composables/useAdminUser'
+  import('./features/admin/composables/useAdminUser')
+  // @ts-ignore
+  export type { UseBodyMetricOptions } from './features/body-metric/composables/useBodyMetric'
+  import('./features/body-metric/composables/useBodyMetric')
+  // @ts-ignore
+  export type { UseExerciseListOptions } from './features/exercise-library/composables/useExerciseList'
+  import('./features/exercise-library/composables/useExerciseList')
+  // @ts-ignore
+  export type { UseFoodListOptions } from './features/food-library/composables/useFoodList'
+  import('./features/food-library/composables/useFoodList')
+  // @ts-ignore
+  export type { UseNoteListOptions } from './features/note/composables/useNoteList'
+  import('./features/note/composables/useNoteList')
+  // @ts-ignore
   export type { TocNode } from './features/note/composables/useNoteToc'
   import('./features/note/composables/useNoteToc')
   // @ts-ignore

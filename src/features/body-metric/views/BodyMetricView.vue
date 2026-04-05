@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { formatDateLocal } from '@/core/date'
 import type { BodyMetricItem, CreateBodyMetricData } from '../types'
-// ─── 狀態與 API (實例隔離) ────────────────────────────────────
-const summaryCtx = useBodyMetric()
+// ─── 狀態與 API（實例隔離；上方 Summary 只需 latest，不預先打列表 API）──
+const summaryCtx = useBodyMetric({ fetchListOnMount: false })
 const historyCtx = useBodyMetric()
 
 // ─── 頂部 Summary ────────────────────────────────────────────
@@ -54,15 +54,15 @@ const handleSubmit = async (data: CreateBodyMetricData) => {
 
   if (ok) {
     isDialogVisible.value = false
-    // 送出成功後，雙邊同步刷新
-    await Promise.all([summaryCtx.fetchBodyMetrics(), historyCtx.fetchBodyMetrics()])
+    // create/update 已刷新列表；頂部摘要改拉最新（依選定日期）
+    await summaryCtx.fetchLatestBodyMetric()
   }
 }
 
 // 封裝刪除邏輯以確保兩邊狀態同步
 const handleDelete = async (id: number) => {
   await historyCtx.deleteMetric(id)
-  await summaryCtx.fetchBodyMetrics()
+  await summaryCtx.fetchLatestBodyMetric()
 }
 </script>
 
@@ -100,7 +100,7 @@ const handleDelete = async (id: number) => {
     />
     <button
       @click="openDialog()"
-      class="fixed bottom-6 right-4 z-50 w-14 h-14 flex items-center justify-center rounded-full active:scale-95 transition-all duration-300 bg-white/20 dark:bg-zinc-900/20 backdrop-blur-md border border-white/40 dark:border-white/10 shadow-[0_8px_30px_rgba(0,0,0,0.15)] text-gray-700 dark:text-gray-200 hover:bg-white/30 dark:hover:bg-zinc-900/30 hover:shadow-[0_10px_40px_rgba(0,0,0,0.2)]"
+      class="app-fab-glass"
     >
       <el-icon><i-ep-plus /></el-icon>
     </button>

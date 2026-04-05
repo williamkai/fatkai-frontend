@@ -21,10 +21,6 @@ const saveProfile = async () => {
     authStore.user.nickname = updatedData.profile?.nickname ?? null
   }
 }
-
-onMounted(() => {
-  fetchProfile()
-})
 </script>
 
 <template>

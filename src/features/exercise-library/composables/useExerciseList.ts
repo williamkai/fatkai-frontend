@@ -2,7 +2,15 @@ import { AppError } from '@/core/errors'
 import { exerciseAPI } from '../api'
 import type { ExerciseItem, ExerciseQueryParams, CreateExerciseData } from '../types'
 
-export function useExerciseList() {
+export interface UseExerciseListOptions {
+  /**
+   * 為 true 時於 onMounted 自動拉列表。
+   * 嵌入頁（訓練選擇抽屜、表單）應維持預設 false，避免掛載即打 API。
+   */
+  fetchListOnMount?: boolean
+}
+
+export function useExerciseList(options?: UseExerciseListOptions) {
   const {
     list: exerciseList,
     total: totalItems,
@@ -60,6 +68,12 @@ export function useExerciseList() {
           ElMessage.error('刪除失敗，請稍後再試')
         }
       }
+    })
+  }
+
+  if (options?.fetchListOnMount) {
+    onMounted(() => {
+      void fetchExercises()
     })
   }
 

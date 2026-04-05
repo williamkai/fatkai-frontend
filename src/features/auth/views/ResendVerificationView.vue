@@ -58,7 +58,7 @@ const handleSubmit = async () => {
         ref="formRef"
         :model="form"
         :rules="rules"
-        class="space-y-6"
+        class="space-y-6 app-auth-form"
         @submit.prevent="handleSubmit"
       >
         <div class="space-y-2">
@@ -68,7 +68,7 @@ const handleSubmit = async () => {
               v-model="form.email"
               size="large"
               placeholder="example@email.com"
-              class="custom-input"
+              class="custom-input app-form-input-auth app-form-input-focus-amber"
             >
               <template #prefix
                 ><el-icon><i-ep-message /></el-icon
@@ -108,20 +108,3 @@ const handleSubmit = async () => {
     </BaseCard>
   </div>
 </template>
-
-<style scoped>
-:deep(.el-input__wrapper) {
-  border-radius: 0.75rem;
-  padding-left: 1rem;
-}
-:deep(.el-input__wrapper.is-focus) {
-  box-shadow: 0 0 0 1px #f59e0b inset !important; /* Tailwind amber-500 */
-}
-:deep(.el-form-item) {
-  margin-bottom: 0;
-}
-:deep(.el-form-item__error) {
-  padding-top: 4px;
-  position: static;
-}
-</style>

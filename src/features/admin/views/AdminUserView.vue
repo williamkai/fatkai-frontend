@@ -7,21 +7,17 @@ const {
   userList,
   totalItems,
   queryParams,
-  fetchData,
   handleSearch,
   changePage,
   updateUserStatus,
   toggleUserActive,
+  roleOptions,
+  isLoadingRoles,
 } = useAdminUser()
 
 const showDialog = ref(false)
 const isSubmitting = ref(false)
 const editForm = ref<{ id: number; role_id: number; is_active: boolean } | null>(null)
-
-const roleOptions = [
-  { label: '系統管理員', value: 1 },
-  { label: '正式會員', value: 2 },
-]
 
 const openEdit = (user: AdminUserItem) => {
   editForm.value = {
@@ -53,10 +49,6 @@ const handleSubmit = async () => {
     isSubmitting.value = false
   }
 }
-
-onMounted(() => {
-  fetchData()
-})
 </script>
 
 <template>
@@ -188,7 +180,12 @@ onMounted(() => {
         </div>
         <div>
           <label class="block text-xs font-bold text-gray-500 mb-2">系統角色</label>
-          <el-select v-model="editForm.role_id" class="w-full" size="large">
+          <el-select
+            v-model="editForm.role_id"
+            class="w-full"
+            size="large"
+            :loading="isLoadingRoles"
+          >
             <el-option
               v-for="role in roleOptions"
               :key="role.value"

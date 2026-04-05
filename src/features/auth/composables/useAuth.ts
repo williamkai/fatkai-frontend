@@ -25,7 +25,7 @@ export function useAuth() {
     isLoading.value = true
     try {
       await authAPI.register(data)
-      ElMessage.success('註冊成功')
+      // 成功提示由 RegisterView 的 ElMessageBox 負責，避免與 composable 重複 toast
       return true
     } catch (error) {
       if (error instanceof AppError && !error.handled) {
@@ -41,12 +41,10 @@ export function useAuth() {
     isLoading.value = true
     try {
       await authAPI.verifyEmail(data)
-      ElMessage.success('信箱驗證成功')
+      // 成功／失敗畫面由 VerifyEmailView 呈現，避免與 ElMessage 重複
       return true
-    } catch (error) {
-      if (error instanceof AppError && !error.handled) {
-        ElMessage.error('驗證失敗')
-      }
+    } catch {
+      // 成功／失敗畫面由 VerifyEmailView 處理；未經 handleError 的錯誤可搭配頁面訊息
       return false
     } finally {
       isLoading.value = false
@@ -57,7 +55,7 @@ export function useAuth() {
     isLoading.value = true
     try {
       await authAPI.resendVerification(data)
-      ElMessage.success('驗證信已重新發送')
+      // 成功後由 ResendVerificationView 顯示說明區塊，不再額外 toast
       return true
     } catch (error) {
       if (error instanceof AppError && !error.handled) {

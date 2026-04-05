@@ -49,7 +49,7 @@ const handleSubmit = async () => {
         ref="formRef"
         :model="loginForm"
         :rules="rules"
-        class="space-y-6"
+        class="space-y-6 app-auth-form"
         @submit.prevent="handleSubmit"
       >
         <div class="space-y-2">
@@ -59,7 +59,7 @@ const handleSubmit = async () => {
               v-model="loginForm.username"
               size="large"
               placeholder="請輸入帳號"
-              class="custom-input"
+              class="custom-input app-form-input-auth app-form-input-focus-indigo"
             >
               <template #prefix>
                 <el-icon><i-ep-user /></el-icon>
@@ -77,7 +77,7 @@ const handleSubmit = async () => {
               size="large"
               placeholder="••••••••"
               show-password
-              class="custom-input"
+              class="custom-input app-form-input-auth app-form-input-focus-indigo"
             >
               <template #prefix>
                 <el-icon><i-ep-lock /></el-icon>
@@ -100,29 +100,10 @@ const handleSubmit = async () => {
             to="/register"
             class="text-sm font-bold text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 transition-colors"
           >
-            還沒有賬號？點此註冊
+            還沒有帳號？點此註冊
           </router-link>
         </div>
       </el-form>
     </BaseCard>
   </div>
 </template>
-
-<style scoped>
-:deep(.el-input__wrapper) {
-  border-radius: 0.75rem;
-  padding-left: 1rem;
-}
-:deep(.el-input__wrapper.is-focus) {
-  box-shadow: 0 0 0 1px #4f46e5 inset !important;
-}
-/* 隱藏 el-form-item 預設的 margin-bottom，讓 Tailwind 的 space-y-6 生效 */
-:deep(.el-form-item) {
-  margin-bottom: 0;
-}
-/* 讓驗證錯誤的紅字有適當的間距 */
-:deep(.el-form-item__error) {
-  padding-top: 4px;
-  position: static;
-}
-</style>

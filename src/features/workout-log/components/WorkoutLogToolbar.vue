@@ -30,12 +30,7 @@ watch(
   },
 )
 
-watch(
-  () => props.viewMode,
-  () => {
-    emit('search')
-  },
-)
+// 注意：勿在 viewMode 變更時 emit('search')，useWorkoutLog 已 watch viewMode/anchorDate 並 fetch，否則會重複打 list API
 
 const displayDateRange = computed(() => {
   return `${props.dateRange.start} ~ ${props.dateRange.end}`

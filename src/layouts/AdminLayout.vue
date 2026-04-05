@@ -71,14 +71,6 @@ const navItemStyles =
           <span class="text-lg">🛡️</span> 角色與權限
         </RouterLink>
 
-        <RouterLink
-          to="/admin"
-          :class="navItemStyles"
-          active-class="bg-zinc-800 text-white"
-          @click="isSidebarOpen = false"
-        >
-          <span class="text-lg">📊</span> 數據總覽
-        </RouterLink>
         <div class="pt-4 mt-6 border-t border-zinc-800">
           <RouterLink to="/" :class="`${navItemStyles} text-blue-400 hover:text-blue-300`">
             <span class="text-lg">🏠</span> 回到前台

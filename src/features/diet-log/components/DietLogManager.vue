@@ -83,8 +83,8 @@ const openCreateDialog = () => {
   showCreateDialog.value = true
 }
 const handleCreateSuccess = async () => {
+  // useFoodList.createFood 已顯示「新增成功！」，此處只刷新抽屜內列表
   await fetchFoods()
-  ElMessage.success('新食物已建立，請點擊加入')
 }
 const closeDrawer = () => emit('update:visible', false)
 </script>

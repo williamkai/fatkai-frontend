@@ -4,7 +4,7 @@ import zhTw from 'element-plus/es/locale/lang/zh-tw'
 onMounted(() => {
   const version = import.meta.env.VITE_APP_VERSION
   const banner = `
-    Kai Studio Backend System
+    Kai Studio Web
     -------------------------
     Environment: ${import.meta.env.MODE}
     API Base: ${import.meta.env.VITE_API_BASE_URL}
