@@ -1,4 +1,5 @@
 import { formatDateLocal } from '@/core/date'
+import { AppError } from '@/core/errors' // 1. 引入 AppError
 import { workoutLogAPI } from '../api'
 import type {
   CreateWorkoutLogData,
@@ -57,9 +58,11 @@ export function useWorkoutLog() {
         logs.value = res.data.items
       }
     } catch (error) {
-      console.error(error)
-      ElMessage.error('載入資料失敗，請稍後再試')
       logs.value = []
+      if (error instanceof AppError && !error.handled) {
+        if (error.code === 'RES_NOT_FOUND') return // 3. 處理 404 靜默
+        ElMessage.error('載入資料失敗，請稍後再試')
+      }
     } finally {
       loading.value = false
     }
@@ -95,8 +98,9 @@ export function useWorkoutLog() {
       await fetchWorkoutLogs()
       return true
     } catch (error) {
-      console.error(error)
-      ElMessage.error('儲存失敗')
+      if (error instanceof AppError && !error.handled) {
+        ElMessage.error('儲存失敗')
+      }
       return false
     }
   }
@@ -108,8 +112,9 @@ export function useWorkoutLog() {
       await fetchWorkoutLogs()
       return true
     } catch (error) {
-      console.error(error)
-      ElMessage.error('更新失敗')
+      if (error instanceof AppError && !error.handled) {
+        ElMessage.error('更新失敗')
+      }
       return false
     }
   }
@@ -120,7 +125,12 @@ export function useWorkoutLog() {
       await workoutLogAPI.delete(id)
       ElMessage.success('已刪除')
       await fetchWorkoutLogs()
-    } catch {}
+    } catch (error) {
+      if (error instanceof AppError && !error.handled) {
+        ElMessage.error('刪除失敗')
+      }
+      // 取消彈窗的錯誤會由 ElMessageBox 拋出，並非 AppError，會直接在這裡被忽略
+    }
   }
 
   return {

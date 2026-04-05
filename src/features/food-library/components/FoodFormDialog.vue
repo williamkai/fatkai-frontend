@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { FormInstance, FormRules } from 'element-plus'
-import { foodItemAPI } from '../api'
+import { useFoodList } from '../composables/useFoodList'
 import type { CreateFoodData, FoodItem } from '../types'
 
 const props = defineProps<{
@@ -12,6 +12,8 @@ const emit = defineEmits<{
   (e: 'update:modelValue', val: boolean): void
   (e: 'success'): void
 }>()
+
+const { createFood, updateFood } = useFoodList()
 
 const formRef = ref<FormInstance>()
 const isSubmitting = ref(false)
@@ -100,30 +102,20 @@ const handleSubmit = async () => {
     if (valid) {
       isSubmitting.value = true
       try {
-        let response
+        let success = false
+
         if (isEditMode.value && props.editData?.id) {
-          response = await foodItemAPI.update(props.editData.id, formData)
-          ElMessage.success('更新成功！')
+          success = await updateFood(props.editData.id, formData)
         } else {
-          response = await foodItemAPI.create(formData)
-          ElMessage.success('新增成功！')
+          success = await createFood(formData)
         }
-        if (response.result) {
-          ElMessage.success(isEditMode.value ? '更新成功！' : '新增成功！')
+
+        if (success) {
           emit('success')
-          emit('update:modelValue', false) // 成功才關閉視窗
-        } else {
-          // API 回傳失敗 (例如：名稱重複等商業邏輯錯誤)
-          ElMessage.error(response.message || '儲存失敗，請檢查資料')
-          // 注意：這裡不發送 'update:modelValue', false，讓視窗保持開啟
+          emit('update:modelValue', false)
         }
-      } catch (error) {
-        // 🔴 這裡什麼訊息都不用寫！
-        // 全域 handleError 已經幫你跳出 ElMessage 或 ElMessageBox 了
-        // 我們只要留下這個 catch，讓它能順利走到 finally 去關閉 loading 就好
-        console.error('Form Submit Error:', error)
       } finally {
-        isSubmitting.value = false // 解除 Loading 狀態，讓使用者可以再次點擊
+        isSubmitting.value = false
       }
     }
   })

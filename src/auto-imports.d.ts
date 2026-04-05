@@ -73,6 +73,7 @@ declare global {
   const useAdminRole: typeof import('./features/admin/composables/useAdminRole').useAdminRole
   const useAdminUser: typeof import('./features/admin/composables/useAdminUser').useAdminUser
   const useAttrs: typeof import('vue').useAttrs
+  const useAuth: typeof import('./features/auth/composables/useAuth').useAuth
   const useAuthStore: typeof import('./stores/auth').useAuthStore
   const useBaseList: typeof import('./composables/useBaseList').useBaseList
   const useBodyMetric: typeof import('./features/body-metric/composables/useBodyMetric').useBodyMetric
@@ -85,6 +86,8 @@ declare global {
   const useId: typeof import('vue').useId
   const useLink: typeof import('vue-router').useLink
   const useModel: typeof import('vue').useModel
+  const useNote: typeof import('./features/note/composables/useNote').useNote
+  const useNoteList: typeof import('./features/note/composables/useNoteList').useNoteList
   const useNoteToc: typeof import('./features/note/composables/useNoteToc').useNoteToc
   const useRestTimer: typeof import('./features/workout-log/composables/useRestTimer').useRestTimer
   const useRoute: typeof import('vue-router').useRoute
@@ -92,6 +95,8 @@ declare global {
   const useSlots: typeof import('vue').useSlots
   const useTemplateRef: typeof import('vue').useTemplateRef
   const useThemeStore: typeof import('./stores/theme').useThemeStore
+  const useUserModule: typeof import('./features/user/composables/useUserModule').useUserModule
+  const useUserProfile: typeof import('./features/user/composables/useUserProfile').useUserProfile
   const useWorkoutLog: typeof import('./features/workout-log/composables/useWorkoutLog').useWorkoutLog
   const useWorkoutSession: typeof import('./features/workout-log/composables/useWorkoutSession').useWorkoutSession
   const watch: typeof import('vue').watch

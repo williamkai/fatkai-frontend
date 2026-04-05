@@ -1,7 +1,6 @@
-import type { ApiResponse } from '@/core/types'
-import type { AxiosError } from 'axios'
+import { AppError } from '@/core/errors'
 import { exerciseAPI } from '../api'
-import type { ExerciseItem, ExerciseQueryParams } from '../types'
+import type { ExerciseItem, ExerciseQueryParams, CreateExerciseData } from '../types'
 
 export function useExerciseList() {
   const {
@@ -22,18 +21,44 @@ export function useExerciseList() {
     order: 'desc',
   })
 
+  const createExercise = async (data: CreateExerciseData) => {
+    try {
+      await exerciseAPI.create(data)
+      ElMessage.success('新增成功')
+      return true
+    } catch (error) {
+      if (error instanceof AppError && !error.handled) {
+        ElMessage.error('新增失敗')
+      }
+      return false
+    }
+  }
+
+  const updateExercise = async (id: number, data: Partial<CreateExerciseData>) => {
+    try {
+      await exerciseAPI.update(id, data)
+      ElMessage.success('更新成功')
+      return true
+    } catch (error) {
+      if (error instanceof AppError && !error.handled) {
+        ElMessage.error('更新失敗')
+      }
+      return false
+    }
+  }
+
   const handleDelete = (id: number) => {
     baseDelete(id, '刪除後無法復原，確定要繼續嗎？', (err: unknown) => {
-      const error = err as AxiosError<ApiResponse>
-
-      if (error.response && error.response.status === 400) {
-        ElMessage.warning({
-          message: '無法刪除：此動作已被包含在過往的訓練紀錄中。',
-          duration: 5000,
-          showClose: true,
-        })
-      } else {
-        console.error(error)
+      if (err instanceof AppError) {
+        if (err.status === 400) {
+          ElMessage.warning({
+            message: '無法刪除：此動作已被包含在過往的訓練紀錄中。',
+            duration: 5000,
+            showClose: true,
+          })
+        } else if (!err.handled) {
+          ElMessage.error('刪除失敗，請稍後再試')
+        }
       }
     })
   }
@@ -47,6 +72,8 @@ export function useExerciseList() {
     handleSearch,
     handleSortChange: handleSearch,
     changePage,
+    createExercise,
+    updateExercise,
     handleDelete,
   }
 }

@@ -1,9 +1,7 @@
 <script setup lang="ts">
-import { dietLogAPI } from '../api'
 import { MEAL_TYPE, MEAL_TYPE_LABEL, type MealType } from '../types'
 
-const { loading, dashboard, selectedDate, fetchDietData, updateLog } = useDietLog()
-
+const { loading, dashboard, selectedDate, fetchDietData, updateLog, deleteLog } = useDietLog()
 const isManagerVisible = ref(false)
 const activeMealType = ref<MealType>(MEAL_TYPE.BREAKFAST)
 const MEAL_ORDER: MealType[] = [
@@ -35,23 +33,6 @@ const openAddDialog = (mealType: MealType) => {
   isManagerVisible.value = true
 }
 
-const handleDelete = async (id: number) => {
-  try {
-    await ElMessageBox.confirm('確定要刪除這筆紀錄嗎？數值將被扣除。', '刪除確認', {
-      confirmButtonText: '刪除',
-      cancelButtonText: '取消',
-      type: 'warning',
-      center: true,
-    })
-
-    await dietLogAPI.delete(id)
-    ElMessage.success('已刪除紀錄')
-    await fetchDietData()
-  } catch (error) {
-    if (error !== 'cancel') console.error(error)
-  }
-}
-
 const handleUpdate = async (id: number, servingCount: number) => {
   await updateLog(id, { serving_count: servingCount })
 }
@@ -81,7 +62,7 @@ const handleUpdate = async (id: number, servingCount: number) => {
         :color="MEAL_UI[group.meal_type]?.color ?? 'bg-gray-400'"
         :loading="loading"
         @add="openAddDialog(group.meal_type as MealType)"
-        @delete="handleDelete"
+        @delete="deleteLog"
         @update="handleUpdate"
       />
     </div>

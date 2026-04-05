@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { FoodItem } from '@/features/food-library/types'
-import { dietLogAPI } from '../api'
 import { type MealType } from '../types'
 
 const props = defineProps<{
@@ -18,7 +17,7 @@ const { foodList, queryParams, handleSearch, isLoading, fetchFoods, totalItems, 
   useFoodList()
 
 const { basket, addToBasket, removeFromBasket, clearBasket, basketTotalCalories } = useDietBasket()
-
+const { createBatchLog } = useDietLog()
 const showCreateDialog = ref(false)
 const isBasketExpanded = ref(true)
 
@@ -69,14 +68,12 @@ const handleBatchSave = async () => {
       record_at: item.record_at,
     }))
 
-    await dietLogAPI.createBatch({ items: submitItems })
-    ElMessage.success('成功記錄飲食！')
-
-    emit('success')
-    emit('update:visible', false)
-    clearBasket()
-  } catch (err) {
-    console.error('Batch save failed', err)
+    const success = await createBatchLog({ items: submitItems })
+    if (success) {
+      emit('success')
+      emit('update:visible', false)
+      clearBasket()
+    }
   } finally {
     isSubmitting.value = false
   }

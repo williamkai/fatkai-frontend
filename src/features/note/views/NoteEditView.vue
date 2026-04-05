@@ -1,14 +1,13 @@
 <script setup lang="ts">
-import { noteAPI } from '../api'
-import type { NoteUpdate, NoteCreate } from '../types'
+import type { NoteCreate, NoteUpdate } from '../types'
 
 const route = useRoute()
 const router = useRouter()
 const noteId = route.params.id ? Number(route.params.id) : null
 const isEditMode = computed(() => !!noteId)
 
-const isLoading = ref(false)
-const isSaving = ref(false)
+const { isLoading, isSaving, getNote, createNote, updateNote } = useNote()
+
 const form = reactive({
   title: '',
   content: '',
@@ -17,21 +16,13 @@ const form = reactive({
 
 const loadInitialData = async () => {
   if (!noteId) return
-  isLoading.value = true
-  try {
-    const res = await noteAPI.getById(noteId)
-    if (res.result) {
-      form.title = res.data.title
-      form.content = res.data.content
-      form.tags = Array.isArray(res.data.tags) ? res.data.tags.join(', ') : ''
-
-      await nextTick()
-    }
-  } catch {
-    ElMessage.error('讀取筆記失敗')
+  const data = await getNote(noteId)
+  if (data) {
+    form.title = data.title
+    form.content = data.content
+    form.tags = Array.isArray(data.tags) ? data.tags.join(', ') : ''
+  } else {
     router.back()
-  } finally {
-    isLoading.value = false
   }
 }
 
@@ -40,31 +31,22 @@ const handleSave = async () => {
     return ElMessage.warning('標題與內容為必填')
   }
 
-  isSaving.value = true
-  try {
-    const formattedTags =
-      typeof form.tags === 'string'
-        ? form.tags
-            .split(/[,，]/) // 同時支援中英文逗號
-            .map((t) => t.trim())
-            .filter((t) => t !== '')
-        : []
+  const formattedTags =
+    typeof form.tags === 'string'
+      ? form.tags
+          .split(/[,，]/)
+          .map((t) => t.trim())
+          .filter((t) => t !== '')
+      : []
 
-    if (isEditMode.value && noteId) {
-      const updateData: NoteUpdate = { ...form, tags: formattedTags }
-      await noteAPI.update(noteId, updateData)
-      ElMessage.success('變更已儲存')
-      router.push({ name: 'NoteDetail', params: { id: noteId } })
-    } else {
-      const createData: NoteCreate = { ...form, tags: formattedTags }
-      const res = await noteAPI.create(createData)
-      ElMessage.success('筆記建立成功')
-      router.push({ name: 'NoteDetail', params: { id: res.data.id } })
-    }
-  } catch (error) {
-    console.error('Save error:', error)
-  } finally {
-    isSaving.value = false
+  if (isEditMode.value && noteId) {
+    const updateData: NoteUpdate = { ...form, tags: formattedTags }
+    const success = await updateNote(noteId, updateData)
+    if (success) router.push({ name: 'NoteDetail', params: { id: noteId } })
+  } else {
+    const createData: NoteCreate = { ...form, tags: formattedTags }
+    const res = await createNote(createData)
+    if (res) router.push({ name: 'NoteDetail', params: { id: res.id } })
   }
 }
 

@@ -1,20 +1,7 @@
 <script setup lang="ts">
-import { userAPI } from '../api'
-import type { UpdateProfileData } from '../types'
-
 const authStore = useAuthStore()
-
-const isLoadingProfile = ref(false)
-const isSavingProfile = ref(false)
-const profileForm = reactive<UpdateProfileData>({
-  nickname: null,
-  purpose: null,
-  gender: null,
-  birthday: null,
-  carbs_ratio: 50,
-  protein_ratio: 20,
-  fat_ratio: 30,
-})
+const { isLoadingProfile, isSavingProfile, profileForm, fetchProfile, updateProfile } =
+  useUserProfile()
 
 const macrosTotal = computed(() => {
   const c = profileForm.carbs_ratio || 0
@@ -23,51 +10,15 @@ const macrosTotal = computed(() => {
   return c + p + f
 })
 
-const fetchProfile = async () => {
-  isLoadingProfile.value = true
-  try {
-    const res = await userAPI.getMe()
-    if (res.result && res.data.profile) {
-      profileForm.nickname = res.data.profile.nickname
-      profileForm.purpose = res.data.profile.purpose
-      profileForm.gender = res.data.profile.gender
-      profileForm.birthday = res.data.profile.birthday
-      profileForm.carbs_ratio = res.data.profile.carbs_ratio ?? 50
-      profileForm.protein_ratio = res.data.profile.protein_ratio ?? 20
-      profileForm.fat_ratio = res.data.profile.fat_ratio ?? 30
-    }
-  } catch (error) {
-    console.error(error)
-  } finally {
-    isLoadingProfile.value = false
-  }
-}
-
 const saveProfile = async () => {
   if (macrosTotal.value !== 100) {
     ElMessage.warning(`三大營養素比例總和必須為 100% (當前: ${macrosTotal.value}%)`)
     return
   }
-  isSavingProfile.value = true
-  try {
-    const res = await userAPI.updateMe({
-      nickname: profileForm.nickname,
-      purpose: profileForm.purpose,
-      gender: profileForm.gender,
-      birthday: profileForm.birthday,
-      carbs_ratio: profileForm.carbs_ratio,
-      protein_ratio: profileForm.protein_ratio,
-      fat_ratio: profileForm.fat_ratio,
-    })
-    ElMessage.success('個人資料更新成功')
 
-    if (authStore.user && res.data) {
-      authStore.user.nickname = res.data.profile?.nickname ?? null
-    }
-  } catch (error) {
-    console.error(error)
-  } finally {
-    isSavingProfile.value = false
+  const updatedData = await updateProfile()
+  if (updatedData && authStore.user) {
+    authStore.user.nickname = updatedData.profile?.nickname ?? null
   }
 }
 

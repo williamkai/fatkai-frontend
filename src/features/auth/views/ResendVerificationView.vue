@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { ElMessage } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'
-import { authAPI } from '../api'
+import { useAuth } from '../composables/useAuth'
 
+const { resendVerification, isLoading } = useAuth()
 const formRef = ref<FormInstance>()
 
 const form = reactive({ email: '' })
@@ -13,8 +13,7 @@ const rules = reactive<FormRules>({
   ],
 })
 
-const isLoading = ref(false)
-const isSent = ref(false) // 追蹤是否已經成功送出
+const isSent = ref(false)
 
 const handleSubmit = async () => {
   if (isLoading.value || !formRef.value) return
@@ -22,20 +21,9 @@ const handleSubmit = async () => {
   await formRef.value.validate(async (valid) => {
     if (!valid) return
 
-    isLoading.value = true
-    try {
-      const res = await authAPI.resendVerification({ email: form.email })
-      if (res.result) {
-        ElMessage.success('驗證信已重新發送！')
-        isSent.value = true
-      } else {
-        ElMessage.error(res.message || '發送失敗')
-      }
-    } catch (error) {
-      const err = error as { response?: { data?: { message?: string } } }
-      ElMessage.error(err.response?.data?.message || '發送失敗，請確認信箱是否正確')
-    } finally {
-      isLoading.value = false
+    const success = await resendVerification({ email: form.email })
+    if (success) {
+      isSent.value = true
     }
   })
 }

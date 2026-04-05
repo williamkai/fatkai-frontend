@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { FormInstance, FormRules } from 'element-plus'
-import { exerciseAPI } from '../api'
+import { useExerciseList } from '../composables/useExerciseList'
 import type { CreateExerciseData, ExerciseItem } from '../types'
 
 const props = defineProps<{
@@ -12,6 +12,8 @@ const emit = defineEmits<{
   (e: 'update:modelValue', val: boolean): void
   (e: 'success'): void
 }>()
+
+const { createExercise, updateExercise } = useExerciseList()
 
 const formRef = ref<FormInstance>()
 const isSubmitting = ref(false)
@@ -56,21 +58,23 @@ watch(
 
 const handleSubmit = async () => {
   if (!formRef.value) return
+
   await formRef.value.validate(async (valid) => {
     if (valid) {
       isSubmitting.value = true
       try {
+        let success = false
+
         if (isEditMode.value && props.editData?.id) {
-          await exerciseAPI.update(props.editData.id, formData)
-          ElMessage.success('更新成功')
+          success = await updateExercise(props.editData.id, formData)
         } else {
-          await exerciseAPI.create(formData)
-          ElMessage.success('新增成功')
+          success = await createExercise(formData)
         }
-        emit('success')
-        emit('update:modelValue', false)
-      } catch (error) {
-        console.error(error)
+
+        if (success) {
+          emit('success')
+          emit('update:modelValue', false)
+        }
       } finally {
         isSubmitting.value = false
       }

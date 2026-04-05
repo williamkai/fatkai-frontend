@@ -12,7 +12,9 @@ export function useAdminRole() {
       const res = await adminRoleAPI.list()
       if (res.result) roles.value = res.data
     } catch (error) {
+      roles.value = [] // 發生錯誤時清空資料
       if (error instanceof AppError && !error.handled) {
+        if (error.code === 'RES_NOT_FOUND') return // 404 靜默處理
         ElMessage.error('載入角色失敗')
       }
     } finally {

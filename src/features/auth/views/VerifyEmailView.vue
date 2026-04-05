@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { authAPI } from '../api'
+import { useAuth } from '../composables/useAuth'
 
 const route = useRoute()
 const router = useRouter()
+const { verifyEmail } = useAuth()
 
 const status = ref<'loading' | 'success' | 'error'>('loading')
 const message = ref('正在驗證您的信箱，請稍候...')
@@ -30,21 +31,15 @@ const verifyToken = async () => {
     return
   }
 
-  try {
-    const res = await authAPI.verifyEmail({ token })
-    if (res.result) {
-      status.value = 'success'
-      message.value = res.data?.message || '驗證成功，請至登入頁面登入'
-      startCountdown()
-    } else {
-      status.value = 'error'
-      message.value = res.message || '驗證失敗，連結可能已過期'
-    }
-  } catch (error) {
+  const success = await verifyEmail({ token })
+
+  if (success) {
+    status.value = 'success'
+    message.value = '驗證成功，請至登入頁面登入'
+    startCountdown()
+  } else {
     status.value = 'error'
-    // 將 error 斷言為我們預期的 axios 錯誤結構
-    const err = error as { response?: { data?: { message?: string } } }
-    message.value = err.response?.data?.message || '伺服器發生錯誤，請稍後再試'
+    message.value = '驗證失敗，連結可能已過期或伺服器發生錯誤'
   }
 }
 

@@ -1,37 +1,5 @@
 <script setup lang="ts">
-import { userAPI } from '../api'
-import type { AvailableModule } from '../types'
-
-const modules = ref<AvailableModule[]>([])
-const isLoadingModules = ref(false)
-
-const fetchModules = async () => {
-  isLoadingModules.value = true
-  try {
-    const res = await userAPI.getModules()
-    if (res.result) modules.value = res.data
-  } catch (error) {
-    console.error(error)
-  } finally {
-    isLoadingModules.value = false
-  }
-}
-
-const handleApply = async (moduleCode: string, moduleName: string) => {
-  try {
-    await ElMessageBox.confirm(`確定要申請開通「${moduleName}」嗎？`, '申請確認', {
-      confirmButtonText: '確定申請',
-      cancelButtonText: '取消',
-      type: 'info',
-    })
-
-    await userAPI.applyModule(moduleCode)
-    ElMessage.success('申請已送出，請靜候管理員審核')
-    fetchModules()
-  } catch (e) {
-    if (e !== 'cancel') console.error(e)
-  }
-}
+const { modules, isLoadingModules, fetchModules, applyModule } = useUserModule()
 
 onMounted(() => {
   fetchModules()
@@ -81,7 +49,7 @@ onMounted(() => {
         <div class="mt-auto">
           <button
             v-if="mod.current_status === 'none' || mod.current_status === 'rejected'"
-            @click="handleApply(mod.code, mod.name)"
+            @click="applyModule(mod.code, mod.name)"
             class="w-full py-2.5 rounded-xl text-sm font-bold bg-indigo-600 hover:bg-indigo-700 text-white transition-colors active:scale-[0.98]"
           >
             {{ mod.current_status === 'rejected' ? '重新申請' : '立即申請' }}

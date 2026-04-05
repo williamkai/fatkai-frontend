@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import type { FormInstance, FormRules } from 'element-plus'
-import { authAPI } from '../api'
+import { useAuth } from '../composables/useAuth'
 import type { LoginData } from '../types'
 
 const router = useRouter()
 const authStore = useAuthStore()
+const { login, isLoading } = useAuth()
 
 const formRef = ref<FormInstance>()
 const loginForm = reactive<LoginData>({
@@ -17,30 +18,18 @@ const rules = reactive<FormRules<LoginData>>({
   password: [{ required: true, message: '請輸入密碼', trigger: 'blur' }],
 })
 
-const isLoading = ref(false)
-
 const handleSubmit = async () => {
   if (isLoading.value || !formRef.value) return
 
   await formRef.value.validate(async (valid) => {
     if (!valid) return
 
-    isLoading.value = true
-
-    try {
-      const apiResponse = await authAPI.login(loginForm)
-      if (apiResponse.result) {
-        authStore.loginSuccess(apiResponse.data)
-        ElMessage.success('登入成功！')
-        router.push('/home')
-      } else {
-        ElMessage.error(apiResponse.message || '登入失敗')
-      }
-    } catch (err) {
+    const data = await login(loginForm)
+    if (data) {
+      authStore.loginSuccess(data)
+      router.push('/home')
+    } else {
       loginForm.password = ''
-      console.error('Login error:', err)
-    } finally {
-      isLoading.value = false
     }
   })
 }

@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { ElMessage, ElMessageBox } from 'element-plus'
-import { authAPI } from '../api'
-// 假設你有定義 RegisterData，若無請在 ../types 中補上
+import { ElMessageBox } from 'element-plus'
+import { useAuth } from '../composables/useAuth'
 import type { RegisterData } from '../types'
 import type { FormInstance, FormRules } from 'element-plus'
+
 const router = useRouter()
+const { register, isLoading } = useAuth()
 
 const formRef = ref<FormInstance>()
 // 這裡多加一個 confirmPassword 用於前端驗證，送出 API 時再濾掉
@@ -26,7 +27,6 @@ const rules = reactive<FormRules>({
     { required: true, message: '請輸入密碼', trigger: 'blur' },
     { min: 6, message: '密碼長度至少需要 6 個字元', trigger: 'blur' },
   ],
-  // 👉 改變在這裡：直接使用 Inline 寫法，TS 會自動推導所有參數型別！
   confirmPassword: [
     {
       required: true,
@@ -43,7 +43,6 @@ const rules = reactive<FormRules>({
     },
   ],
 })
-const isLoading = ref(false)
 
 const handleSubmit = async () => {
   if (isLoading.value || !formRef.value) return
@@ -51,38 +50,28 @@ const handleSubmit = async () => {
   await formRef.value.validate(async (valid) => {
     if (!valid) return
 
-    isLoading.value = true
+    const submitData: RegisterData = {
+      username: registerForm.username,
+      email: registerForm.email,
+      password: registerForm.password,
+    }
 
-    try {
-      // 整理要送出的資料，去除 confirmPassword
-      const submitData: RegisterData = {
-        username: registerForm.username,
-        email: registerForm.email,
-        password: registerForm.password,
-      }
-
-      const apiResponse = await authAPI.register(submitData)
-      if (apiResponse.result) {
-        await ElMessageBox.alert(
-          '我們已經發送了一封驗證信到您的電子信箱，請點擊信中的連結來開通您的帳號。',
-          '🎉 註冊成功',
-          {
-            confirmButtonText: '我知道了，前往登入頁',
-            type: 'success',
-            center: true,
-            roundButton: true, // 讓按鈕圓角，配合你的 UI 風格
-          },
-        )
-        router.push('/login')
-      } else {
-        ElMessage.error(apiResponse.message || '註冊失敗')
-      }
-    } catch (err) {
+    const success = await register(submitData)
+    if (success) {
+      await ElMessageBox.alert(
+        '我們已經發送了一封驗證信到您的電子信箱，請點擊信中的連結來開通您的帳號。',
+        '🎉 註冊成功',
+        {
+          confirmButtonText: '我知道了，前往登入頁',
+          type: 'success',
+          center: true,
+          roundButton: true,
+        },
+      )
+      router.push('/login')
+    } else {
       registerForm.password = ''
       registerForm.confirmPassword = ''
-      console.error('Register error:', err)
-    } finally {
-      isLoading.value = false
     }
   })
 }

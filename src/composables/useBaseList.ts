@@ -1,5 +1,5 @@
+import { AppError } from '@/core/errors'
 import type { ApiResponse, PaginatedData } from '@/core/types'
-
 export interface BaseApi<T, P> {
   list: (params: P) => Promise<ApiResponse<PaginatedData<T>>>
   delete?: (id: number) => Promise<ApiResponse<unknown>>
@@ -22,10 +22,12 @@ export function useBaseList<T, P extends object>(api: BaseApi<T, P>, initialPara
         total.value = res.data.total
       }
     } catch (error) {
-      console.error(error)
-      ElMessage.error('載入失敗')
       list.value = []
       total.value = 0
+      if (error instanceof AppError && !error.handled) {
+        if (error.code === 'RES_NOT_FOUND') return
+        ElMessage.error('載入失敗')
+      }
     } finally {
       isLoading.value = false
     }
@@ -64,8 +66,12 @@ export function useBaseList<T, P extends object>(api: BaseApi<T, P>, initialPara
       fetchData()
     } catch (err: unknown) {
       if (err === 'cancel') return
-      if (onError) onError(err)
-      else console.error(err)
+
+      if (onError) {
+        onError(err)
+      } else if (err instanceof AppError && !err.handled) {
+        ElMessage.error('刪除失敗')
+      }
     }
   }
 

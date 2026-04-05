@@ -1,5 +1,6 @@
+import { AppError } from '@/core/errors'
 import { foodItemAPI } from '../api'
-import type { FoodItem, FoodQueryParams } from '../types'
+import type { FoodItem, FoodQueryParams, CreateFoodData } from '../types'
 
 export function useFoodList() {
   const {
@@ -9,7 +10,7 @@ export function useFoodList() {
     fetchData: fetchFoods,
     handleSearch,
     changePage,
-    handleDelete,
+    handleDelete: baseDelete,
     isLoading,
   } = useBaseList<FoodItem, FoodQueryParams>(foodItemAPI, {
     page: 1,
@@ -20,6 +21,40 @@ export function useFoodList() {
     order: 'desc',
   })
 
+  const createFood = async (data: CreateFoodData) => {
+    try {
+      await foodItemAPI.create(data)
+      ElMessage.success('新增成功！')
+      return true
+    } catch (error) {
+      if (error instanceof AppError && !error.handled) {
+        ElMessage.error(error.message || '新增失敗')
+      }
+      return false
+    }
+  }
+
+  const updateFood = async (id: number, data: Partial<CreateFoodData>) => {
+    try {
+      await foodItemAPI.update(id, data)
+      ElMessage.success('更新成功！')
+      return true
+    } catch (error) {
+      if (error instanceof AppError && !error.handled) {
+        ElMessage.error(error.message || '更新失敗')
+      }
+      return false
+    }
+  }
+
+  const handleDelete = (id: number) => {
+    baseDelete(id, '確定要刪除這個食物嗎？', (err: unknown) => {
+      if (err instanceof AppError && !err.handled) {
+        ElMessage.error('刪除失敗，請稍後再試')
+      }
+    })
+  }
+
   return {
     isLoading,
     foodList,
@@ -29,6 +64,8 @@ export function useFoodList() {
     handleSearch,
     handleSortChange: handleSearch,
     changePage,
+    createFood,
+    updateFood,
     handleDelete,
   }
 }

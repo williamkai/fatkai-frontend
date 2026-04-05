@@ -18,7 +18,9 @@ export function useAdminModule() {
       const res = await adminModuleAPI.listModules()
       if (res.result) modules.value = res.data
     } catch (error) {
+      modules.value = [] // 發生錯誤時清空資料
       if (error instanceof AppError && !error.handled) {
+        if (error.code === 'RES_NOT_FOUND') return // 404 靜默處理
         ElMessage.error('載入模組失敗')
       }
     } finally {
@@ -90,7 +92,10 @@ export function useAdminModule() {
         totalLogs.value = res.data.total
       }
     } catch (error) {
+      accessLogs.value = [] // 發生錯誤時清空資料
+      totalLogs.value = 0
       if (error instanceof AppError && !error.handled) {
+        if (error.code === 'RES_NOT_FOUND') return // 404 靜默處理
         ElMessage.error('載入審核清單失敗')
       }
     } finally {

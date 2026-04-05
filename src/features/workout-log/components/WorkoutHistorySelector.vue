@@ -11,29 +11,19 @@ const emit = defineEmits<{
   (e: 'select', log: WorkoutLogItem): void
 }>()
 
-const isLoading = ref(false)
-const historyLogs = ref<WorkoutLogItem[]>([])
-const queryParams = reactive<WorkoutLogQueryParams>({
+// 使用 useBaseList 取代手動宣告狀態與 fetchHistory 邏輯
+const {
+  isLoading,
+  list: historyLogs,
+  total: totalItems,
+  queryParams,
+  fetchData: fetchHistory,
+  changePage,
+} = useBaseList<WorkoutLogItem, WorkoutLogQueryParams>(workoutLogAPI, {
   page: 1,
   per_page: 10,
   keyword: '',
 })
-const totalItems = ref(0)
-
-const fetchHistory = async () => {
-  isLoading.value = true
-  try {
-    const res = await workoutLogAPI.list(queryParams)
-    if (res.result) {
-      historyLogs.value = res.data.items
-      totalItems.value = res.data.total
-    }
-  } catch (e) {
-    console.error(e)
-  } finally {
-    isLoading.value = false
-  }
-}
 
 watch(
   () => props.visible,
@@ -57,11 +47,6 @@ watch(
     }, 500)
   },
 )
-
-const changePage = (p: number) => {
-  queryParams.page = p
-  fetchHistory()
-}
 
 const handleSelect = (log: WorkoutLogItem) => {
   emit('select', log)

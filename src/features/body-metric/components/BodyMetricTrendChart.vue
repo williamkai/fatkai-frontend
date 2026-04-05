@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { computed } from 'vue'
 import type { BodyMetricItem } from '../types'
 import type { ApexOptions } from 'apexcharts'
 

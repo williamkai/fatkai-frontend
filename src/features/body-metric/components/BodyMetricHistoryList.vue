@@ -1,7 +1,5 @@
 <script setup lang="ts">
 import type { BodyMetricItem } from '../types'
-import ListActions from '@/components/Base/ListActions.vue'
-import BaseListItem from '@/components/Base/BaseListItem.vue'
 
 defineProps<{
   items: BodyMetricItem[]
