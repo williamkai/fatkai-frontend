@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const { modules, isLoadingModules, fetchModules, applyModule } = useUserModule()
+const { modules, isLoadingModules, applyModule } = useUserModule()
 </script>
 
 <template>

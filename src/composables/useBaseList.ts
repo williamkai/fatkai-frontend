@@ -1,4 +1,5 @@
-import { AppError } from '@/core/errors'
+import { showComposableApiErrorToast } from '@/core/appErrorFeedback'
+import { defaultMessageBoxConfirmDeleteOptions } from '@/core/messageBoxDefaults'
 import type { ApiResponse, PaginatedData } from '@/core/types'
 export interface BaseApi<T, P> {
   list: (params: P) => Promise<ApiResponse<PaginatedData<T>>>
@@ -21,13 +22,10 @@ export function useBaseList<T, P extends object>(api: BaseApi<T, P>, initialPara
         list.value = res.data.items
         total.value = res.data.total
       }
-    } catch (error) {
+    } catch (error: unknown) {
       list.value = []
       total.value = 0
-      if (error instanceof AppError && !error.handled) {
-        if (error.code === 'RES_NOT_FOUND') return
-        ElMessage.error('載入失敗')
-      }
+      showComposableApiErrorToast(error, '載入失敗', { silentCodes: ['RES_NOT_FOUND'] })
     } finally {
       isLoading.value = false
     }
@@ -56,10 +54,7 @@ export function useBaseList<T, P extends object>(api: BaseApi<T, P>, initialPara
     if (!api.delete) return
     try {
       await ElMessageBox.confirm(confirmMsg, '警告', {
-        type: 'warning',
-        confirmButtonText: '刪除',
-        cancelButtonText: '取消',
-        center: true,
+        ...defaultMessageBoxConfirmDeleteOptions(),
       })
       await api.delete(id)
       ElMessage.success('刪除成功')
@@ -69,8 +64,8 @@ export function useBaseList<T, P extends object>(api: BaseApi<T, P>, initialPara
 
       if (onError) {
         onError(err)
-      } else if (err instanceof AppError && !err.handled) {
-        ElMessage.error('刪除失敗')
+      } else {
+        showComposableApiErrorToast(err, '刪除失敗')
       }
     }
   }

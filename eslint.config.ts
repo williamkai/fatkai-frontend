@@ -20,4 +20,12 @@ export default defineConfigWithVueTs(
   vueTsConfigs.recommended,
 
   skipFormatting,
+
+  // 漸進加嚴：僅 warn，避免一次阻擋既有程式；後續可改為 error 並修復
+  {
+    name: 'app/gradual-warnings',
+    rules: {
+      'no-console': ['warn', { allow: ['warn', 'error', 'log'] }],
+    },
+  },
 )

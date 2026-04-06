@@ -1,4 +1,4 @@
-import { AppError } from '@/core/errors'
+import { showComposableApiErrorToast } from '@/core/appErrorFeedback'
 import { foodItemAPI } from '../api'
 import type { FoodItem, FoodQueryParams, CreateFoodData } from '../types'
 
@@ -34,10 +34,8 @@ export function useFoodList(options?: UseFoodListOptions) {
       await foodItemAPI.create(data)
       ElMessage.success('新增成功！')
       return true
-    } catch (error) {
-      if (error instanceof AppError && !error.handled) {
-        ElMessage.error(error.message || '新增失敗')
-      }
+    } catch (error: unknown) {
+      showComposableApiErrorToast(error, '新增失敗')
       return false
     }
   }
@@ -47,19 +45,15 @@ export function useFoodList(options?: UseFoodListOptions) {
       await foodItemAPI.update(id, data)
       ElMessage.success('更新成功！')
       return true
-    } catch (error) {
-      if (error instanceof AppError && !error.handled) {
-        ElMessage.error(error.message || '更新失敗')
-      }
+    } catch (error: unknown) {
+      showComposableApiErrorToast(error, '更新失敗')
       return false
     }
   }
 
   const handleDelete = (id: number) => {
     baseDelete(id, '確定要刪除這個食物嗎？', (err: unknown) => {
-      if (err instanceof AppError && !err.handled) {
-        ElMessage.error('刪除失敗，請稍後再試')
-      }
+      showComposableApiErrorToast(err, '刪除失敗，請稍後再試')
     })
   }
 

@@ -34,6 +34,14 @@
   --z-message: 2000;
   --z-tooltip: 3000;
 
+  /* App chrome（須低於 Dialog 500 / MessageBox 1000） */
+  --z-site-header: var(--z-sticky);
+  --z-nav-dropdown: 201;
+  --z-fab: 90;
+  --z-admin-backdrop: 210;
+  --z-admin-topbar: 215;
+  --z-admin-sidebar: 220;
+
   /* 讓 Element Plus 的 z-index 對齊上面定義 */
   --el-index-normal: var(--z-dropdown);
   --el-index-top: var(--z-dialog);
@@ -92,9 +100,27 @@ body {
   @apply border;
 }
 
+/* 全站導覽／後台 chrome 堆疊（對齊 :root 變數，避免魔術數字） */
+.app-z-site-header {
+  z-index: var(--z-site-header);
+}
+.app-z-nav-dropdown {
+  z-index: var(--z-nav-dropdown);
+}
+.app-z-admin-backdrop {
+  z-index: var(--z-admin-backdrop);
+}
+.app-z-admin-sidebar {
+  z-index: var(--z-admin-sidebar);
+}
+.app-z-admin-topbar {
+  z-index: var(--z-admin-topbar);
+}
+
 /* 右下角浮動按鈕：毛玻璃（多列表頁新增鈕共用） */
 .app-fab-glass {
-  @apply fixed bottom-6 right-4 z-50 flex h-14 w-14 items-center justify-center rounded-full border border-white/40 bg-white/20 text-gray-700 backdrop-blur-md transition-all duration-300 active:scale-95 dark:border-white/10 dark:bg-zinc-900/20 dark:text-gray-200;
+  z-index: var(--z-fab);
+  @apply fixed bottom-6 right-4 flex h-14 w-14 items-center justify-center rounded-full border border-white/40 bg-white/20 text-gray-700 backdrop-blur-md transition-all duration-300 active:scale-95 dark:border-white/10 dark:bg-zinc-900/20 dark:text-gray-200;
   box-shadow: 0 8px 30px rgba(0, 0, 0, 0.15);
 }
 .app-fab-glass:hover {
@@ -104,7 +130,8 @@ body {
 
 /* 右下角浮動按鈕：實心邊框（例：健身日記主按鈕） */
 .app-fab-solid {
-  @apply fixed bottom-6 right-4 z-50 flex h-14 w-14 items-center justify-center rounded-full border-2 border-gray-400 bg-white text-gray-700 shadow-md transition-all active:scale-95 dark:border-zinc-500 dark:bg-zinc-900 dark:text-gray-200;
+  z-index: var(--z-fab);
+  @apply fixed bottom-6 right-4 flex h-14 w-14 items-center justify-center rounded-full border-2 border-gray-400 bg-white text-gray-700 shadow-md transition-all active:scale-95 dark:border-zinc-500 dark:bg-zinc-900 dark:text-gray-200;
 }
 .app-fab-solid:hover {
   @apply border-gray-500 shadow-lg dark:border-zinc-400;

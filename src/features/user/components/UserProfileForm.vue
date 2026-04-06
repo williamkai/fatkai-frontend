@@ -1,7 +1,6 @@
 <script setup lang="ts">
 const authStore = useAuthStore()
-const { isLoadingProfile, isSavingProfile, profileForm, fetchProfile, updateProfile } =
-  useUserProfile()
+const { isLoadingProfile, isSavingProfile, profileForm, updateProfile } = useUserProfile()
 
 const macrosTotal = computed(() => {
   const c = profileForm.carbs_ratio || 0

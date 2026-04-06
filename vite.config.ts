@@ -10,10 +10,12 @@ import Components from 'unplugin-vue-components/vite'
 import { ElementPlusResolver } from 'unplugin-vue-components/resolvers'
 import packageJson from './package.json'
 
-export default defineConfig({
+// https://vitejs.dev/config/
+export default defineConfig(({ command }) => ({
   plugins: [
     vue(),
-    vueDevTools(),
+    // 僅開發伺服器載入，避免 production build 帶入 devtools
+    ...(command === 'serve' ? [vueDevTools()] : []),
     tailwindcss(),
 
     // ★★★ 2. 設定 AutoImport (自動引入函數) ★★★
@@ -35,7 +37,8 @@ export default defineConfig({
       },
     }),
     Icons({
-      autoInstall: true,
+      // 已於 package.json 安裝 @iconify-json/ep，關閉自動下載以利離線 CI
+      autoInstall: false,
     }),
 
     // ★★★ 3. 設定 Components (自動引入元件) ★★★
@@ -78,4 +81,4 @@ export default defineConfig({
     host: '0.0.0.0',
     port: 3000,
   },
-})
+}))

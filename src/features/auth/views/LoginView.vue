@@ -3,9 +3,18 @@ import type { FormInstance, FormRules } from 'element-plus'
 import { useAuth } from '../composables/useAuth'
 import type { LoginData } from '../types'
 
+const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
 const { login, isLoading } = useAuth()
+
+// 與 refresh 失敗、AUTH_TOKEN_INVALID 導向之 ?expired=1 對齊
+onMounted(() => {
+  if (route.query.expired === '1') {
+    ElMessage.warning('登入已過期，請重新登入')
+    void router.replace({ path: '/login', query: {} })
+  }
+})
 
 const formRef = ref<FormInstance>()
 const loginForm = reactive<LoginData>({

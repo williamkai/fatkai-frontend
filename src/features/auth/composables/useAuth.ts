@@ -43,8 +43,13 @@ export function useAuth() {
       await authAPI.verifyEmail(data)
       // 成功／失敗畫面由 VerifyEmailView 呈現，避免與 ElMessage 重複
       return true
-    } catch {
-      // 成功／失敗畫面由 VerifyEmailView 處理；未經 handleError 的錯誤可搭配頁面訊息
+    } catch (error: unknown) {
+      // 仍由頁面顯示統一錯誤文案；此處記錄供除錯，不吞例外資訊
+      if (error instanceof AppError) {
+        console.warn('[verifyEmail]', error.code, error.message, { handled: error.handled })
+      } else {
+        console.warn('[verifyEmail] 未預期錯誤', error)
+      }
       return false
     } finally {
       isLoading.value = false

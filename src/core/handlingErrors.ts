@@ -1,3 +1,4 @@
+import { defaultMessageBoxAlertOptions } from '@/core/messageBoxDefaults'
 import type { ApiResponse } from '@/core/types'
 import type { AxiosError } from 'axios'
 
@@ -11,10 +12,8 @@ type SilentCode = (typeof SILENT_CODES)[number]
 export const handleError = (error: AxiosError<ApiResponse>): boolean => {
   if (!error.response) {
     ElMessageBox.alert('無法連線到伺服器，請確認網路狀態或稍後再試。', '連線失敗', {
-      confirmButtonText: '我知道了',
       type: 'error',
-      center: true,
-      roundButton: true,
+      ...defaultMessageBoxAlertOptions(),
     }).catch(() => {})
     return true
   }
@@ -33,7 +32,8 @@ export const handleError = (error: AxiosError<ApiResponse>): boolean => {
     case 'AUTH_TOKEN_INVALID':
       ElMessage.error('憑證無效，請重新登入')
       useAuthStore().logout()
-      window.location.href = '/login'
+      // 與 request refresh 失敗時一致，利於登入頁辨識「需重新登入」情境
+      window.location.href = '/login?expired=1'
       break
     case 'AUTH_ACCESS_DENIED':
       ElMessage.warning('權限不足，無法執行此操作')

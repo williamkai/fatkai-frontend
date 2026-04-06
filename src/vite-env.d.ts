@@ -1,0 +1,16 @@
+/// <reference types="vite/client" />
+
+/**
+ * Vite 注入之環境變數（以 VITE_ 為前綴者會暴露至前端）
+ * @see https://vitejs.dev/guide/env-and-mode.html
+ */
+interface ImportMetaEnv {
+  /** 後端 API 基底 URL（例：https://api.example.com） */
+  readonly VITE_API_BASE_URL: string
+  /** 由 vite define 注入之應用程式版本 */
+  readonly VITE_APP_VERSION: string
+}
+
+interface ImportMeta {
+  readonly env: ImportMetaEnv
+}

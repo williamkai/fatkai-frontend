@@ -61,7 +61,7 @@ const links = computed<MenuItem[]>(() => {
 })
 
 const headerClass =
-  'fixed top-4 left-4 right-4 h-16 z-[100] px-4 flex items-center justify-between transition-all rounded-2xl border border-white/20 shadow-xl bg-white/60 backdrop-blur-sm dark:bg-zinc-800/60 dark:border-zinc-700'
+  'app-z-site-header fixed top-4 left-4 right-4 h-16 px-4 flex items-center justify-between transition-all rounded-2xl border border-white/20 shadow-xl bg-white/60 backdrop-blur-sm dark:bg-zinc-800/60 dark:border-zinc-700'
 </script>
 
 <template>
