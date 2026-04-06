@@ -1,4 +1,5 @@
 import { formatDateLocal } from '@/core/date'
+import { AppError } from '@/core/errors'
 import { workoutLogAPI } from '../api'
 import type {
   CreateWorkoutLogData,
@@ -57,9 +58,11 @@ export function useWorkoutLog() {
         logs.value = res.data.items
       }
     } catch (error) {
-      console.error(error)
-      ElMessage.error('載入資料失敗，請稍後再試')
       logs.value = []
+      if (error instanceof AppError && !error.handled) {
+        if (error.code === 'RES_NOT_FOUND') return
+        ElMessage.error('載入資料失敗，請稍後再試')
+      }
     } finally {
       loading.value = false
     }
@@ -70,6 +73,9 @@ export function useWorkoutLog() {
     ([newMode, newAnchor]) => {
       if (newMode !== 'custom') {
         dateRange.value = calculateRange(newMode, newAnchor)
+        fetchWorkoutLogs()
+      } else if (dateRange.value.start && dateRange.value.end) {
+        // 自訂模式：沿用目前區間（由週/月帶入）拉資料；勿與 Toolbar 的 viewMode→search 重複觸發
         fetchWorkoutLogs()
       }
     },
@@ -92,11 +98,12 @@ export function useWorkoutLog() {
     try {
       await workoutLogAPI.create(data)
       ElMessage.success('訓練紀錄已儲存！💪')
-      fetchWorkoutLogs()
+      await fetchWorkoutLogs()
       return true
     } catch (error) {
-      console.error(error)
-      ElMessage.error('儲存失敗')
+      if (error instanceof AppError && !error.handled) {
+        ElMessage.error('儲存失敗')
+      }
       return false
     }
   }
@@ -105,11 +112,12 @@ export function useWorkoutLog() {
     try {
       await workoutLogAPI.update(id, data)
       ElMessage.success('更新成功！🎉')
-      fetchWorkoutLogs()
+      await fetchWorkoutLogs()
       return true
     } catch (error) {
-      console.error(error)
-      ElMessage.error('更新失敗')
+      if (error instanceof AppError && !error.handled) {
+        ElMessage.error('更新失敗')
+      }
       return false
     }
   }
@@ -119,8 +127,13 @@ export function useWorkoutLog() {
       await ElMessageBox.confirm('確定要刪除嗎？', '刪除確認', { type: 'warning' })
       await workoutLogAPI.delete(id)
       ElMessage.success('已刪除')
-      fetchWorkoutLogs()
-    } catch {}
+      await fetchWorkoutLogs()
+    } catch (error) {
+      if (error === 'cancel') return
+      if (error instanceof AppError && !error.handled) {
+        ElMessage.error('刪除失敗')
+      }
+    }
   }
 
   return {

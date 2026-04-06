@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { adminModuleAPI } from '../api'
 import type { SystemModuleItem } from '../types'
 
-const modules = ref<SystemModuleItem[]>([])
-const isLoadingModules = ref(false)
+const { modules, isLoadingModules, fetchModules, createModule, updateModule, deleteModule } =
+  useAdminModule()
+
+// UI 專屬狀態保留於組件內
 const showModuleDialog = ref(false)
 const isSubmittingModule = ref(false)
 const isEditingModule = ref(false)
@@ -15,18 +16,6 @@ const moduleForm = reactive({
   description: '',
   is_active: true,
 })
-
-const fetchModules = async () => {
-  isLoadingModules.value = true
-  try {
-    const res = await adminModuleAPI.listModules()
-    if (res.result) modules.value = res.data
-  } catch (error) {
-    console.error(error)
-  } finally {
-    isLoadingModules.value = false
-  }
-}
 
 const openModuleDialog = (item?: SystemModuleItem) => {
   if (item) {
@@ -52,42 +41,30 @@ const submitModule = async () => {
     ElMessage.warning('請填寫代碼與名稱')
     return
   }
+
   isSubmittingModule.value = true
+  let isSuccess = false
+
   try {
     if (isEditingModule.value) {
-      await adminModuleAPI.updateModule(moduleForm.id, {
+      isSuccess = await updateModule(moduleForm.id, {
         name: moduleForm.name,
         description: moduleForm.description,
         is_active: moduleForm.is_active,
       })
-      ElMessage.success('模組更新成功')
     } else {
-      await adminModuleAPI.createModule({
+      isSuccess = await createModule({
         code: moduleForm.code,
         name: moduleForm.name,
         description: moduleForm.description,
       })
-      ElMessage.success('模組建立成功')
     }
-    showModuleDialog.value = false
-    fetchModules()
-  } catch (error) {
-    console.error(error)
+
+    if (isSuccess) {
+      showModuleDialog.value = false
+    }
   } finally {
     isSubmittingModule.value = false
-  }
-}
-
-const deleteModule = async (id: number, name: string) => {
-  try {
-    await ElMessageBox.confirm(`確定要刪除模組「${name}」嗎？相關權限將一併移除。`, '警告', {
-      type: 'warning',
-    })
-    await adminModuleAPI.deleteModule(id)
-    ElMessage.success('刪除成功')
-    fetchModules()
-  } catch (e) {
-    if (e !== 'cancel') console.error(e)
   }
 }
 
@@ -97,7 +74,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <BaseCard class="relative min-h-[400px]">
+  <BaseCard class="relative min-h-100">
     <BaseLoading :active="isLoadingModules" theme="indigo" />
 
     <div class="mb-4 flex justify-center">

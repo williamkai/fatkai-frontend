@@ -1,5 +1,6 @@
+import { showComposableApiErrorToast } from '@/core/appErrorFeedback'
+import { defaultMessageBoxConfirmDeleteOptions } from '@/core/messageBoxDefaults'
 import type { ApiResponse, PaginatedData } from '@/core/types'
-
 export interface BaseApi<T, P> {
   list: (params: P) => Promise<ApiResponse<PaginatedData<T>>>
   delete?: (id: number) => Promise<ApiResponse<unknown>>
@@ -21,11 +22,10 @@ export function useBaseList<T, P extends object>(api: BaseApi<T, P>, initialPara
         list.value = res.data.items
         total.value = res.data.total
       }
-    } catch (error) {
-      console.error(error)
-      ElMessage.error('載入失敗')
+    } catch (error: unknown) {
       list.value = []
       total.value = 0
+      showComposableApiErrorToast(error, '載入失敗', { silentCodes: ['RES_NOT_FOUND'] })
     } finally {
       isLoading.value = false
     }
@@ -33,14 +33,14 @@ export function useBaseList<T, P extends object>(api: BaseApi<T, P>, initialPara
 
   const handleSearch = () => {
     if ('page' in queryParams) {
-      ;(queryParams as unknown as { page: number }).page = 1
+      ;(queryParams as P & { page: number }).page = 1
     }
     fetchData()
   }
 
   const changePage = (p: number) => {
     if ('page' in queryParams) {
-      ;(queryParams as unknown as { page: number }).page = p
+      ;(queryParams as P & { page: number }).page = p
     }
     fetchData()
     window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -54,18 +54,19 @@ export function useBaseList<T, P extends object>(api: BaseApi<T, P>, initialPara
     if (!api.delete) return
     try {
       await ElMessageBox.confirm(confirmMsg, '警告', {
-        type: 'warning',
-        confirmButtonText: '刪除',
-        cancelButtonText: '取消',
-        center: true,
+        ...defaultMessageBoxConfirmDeleteOptions(),
       })
       await api.delete(id)
       ElMessage.success('刪除成功')
       fetchData()
     } catch (err: unknown) {
       if (err === 'cancel') return
-      if (onError) onError(err)
-      else console.error(err)
+
+      if (onError) {
+        onError(err)
+      } else {
+        showComposableApiErrorToast(err, '刪除失敗')
+      }
     }
   }
 

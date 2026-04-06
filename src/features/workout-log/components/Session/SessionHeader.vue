@@ -10,7 +10,6 @@ const emit = defineEmits<{
   (e: 'close'): void
   (e: 'submit'): void
 }>()
-
 const formattedLiveDuration = computed(() => {
   const h = Math.floor(props.liveDuration / 3600)
     .toString()

@@ -17,6 +17,14 @@ const routes: RouteRecordRaw[] = [
       title: '關於',
     },
   },
+  {
+    path: 'guide',
+    name: 'Guide',
+    component: () => import('./views/GuideView.vue'),
+    meta: {
+      title: '功能指南',
+    },
+  },
 ]
 
 export default routes

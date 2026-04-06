@@ -1,10 +1,8 @@
 // --- 資料介面定義 ---
 
 export interface UserInfo {
-  id: number
-  user_uuid: string
-  username: string
-  nickname?: string | null
+  username: string | null
+  nickname: string | null
   role_name: string
   active_modules: string[]
 }
@@ -25,4 +23,21 @@ export interface RefreshPayload {
 export interface LoginData {
   username: string
   password: string
+  turnstile_token: string
+}
+
+export interface RegisterData {
+  username: string
+  email: string
+  password: string
+  turnstile_token: string
+}
+
+export interface VerifyEmailData {
+  token: string
+}
+
+export interface ResendVerificationData {
+  email: string
+  turnstile_token: string
 }

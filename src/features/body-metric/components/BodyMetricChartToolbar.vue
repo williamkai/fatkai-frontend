@@ -1,0 +1,191 @@
+<script setup lang="ts">
+import { formatDateLocal } from '@/core/date'
+import type { ViewMode } from '../types'
+
+const emit = defineEmits<{
+  (e: 'range-change', range: { start: string; end: string }): void
+}>()
+
+// ─── 內部狀態管理 ──────────────────────────────────────────
+const viewMode = ref<ViewMode>('month')
+const chartAnchorDate = ref(new Date())
+
+const customRange = ref({
+  start: formatDateLocal(new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)),
+  end: formatDateLocal(),
+})
+
+// ─── 日期計算邏輯 ──────────────────────────────────────────
+const chartDateRange = computed(() => {
+  const anchor = chartAnchorDate.value
+  if (viewMode.value === 'week') {
+    const start = new Date(anchor)
+    const day = start.getDay()
+    const diff = start.getDate() - day + (day === 0 ? -6 : 1)
+    start.setDate(diff)
+    const end = new Date(start)
+    end.setDate(start.getDate() + 6)
+    return { start: formatDateLocal(start), end: formatDateLocal(end) }
+  }
+  if (viewMode.value === 'month') {
+    const year = anchor.getFullYear()
+    const month = anchor.getMonth()
+    const start = new Date(year, month, 1)
+    const end = new Date(year, month + 1, 0)
+    return { start: formatDateLocal(start), end: formatDateLocal(end) }
+  }
+  return customRange.value
+})
+
+const chartRangeLabel = computed(() => {
+  const anchor = chartAnchorDate.value
+  if (viewMode.value === 'week') {
+    const { start, end } = chartDateRange.value
+    return `${start} ~ ${end}`
+  }
+  if (viewMode.value === 'month') {
+    return `${anchor.getFullYear()} 年 ${anchor.getMonth() + 1} 月`
+  }
+  return `${customRange.value.start} ~ ${customRange.value.end}`
+})
+
+const navigateChart = (dir: -1 | 1) => {
+  const d = new Date(chartAnchorDate.value)
+  if (viewMode.value === 'week') d.setDate(d.getDate() + dir * 7)
+  else if (viewMode.value === 'month') d.setMonth(d.getMonth() + dir)
+  chartAnchorDate.value = d
+}
+
+const handleCustomDateChange = (type: 'start' | 'end', value: string) => {
+  let { start, end } = customRange.value
+  if (type === 'start') start = value
+  if (type === 'end') end = value
+
+  if (start && end && start > end) {
+    if (type === 'start') end = start
+    else start = end
+  }
+
+  customRange.value = { start, end }
+  triggerSearch()
+}
+
+// ─── 觸發查詢事件 ──────────────────────────────────────────
+const triggerSearch = () => {
+  const range = viewMode.value === 'custom' ? customRange.value : chartDateRange.value
+  emit('range-change', range)
+}
+
+// 當模式或基準日改變時，自動觸發查詢 (自訂模式除外)
+watch(
+  [viewMode, chartAnchorDate],
+  () => {
+    if (viewMode.value !== 'custom') triggerSearch()
+  },
+  { immediate: true },
+)
+</script>
+
+<template>
+  <div class="space-y-3">
+    <div
+      class="bg-white/80 dark:bg-zinc-800/80 backdrop-blur-md rounded-4xl p-2 shadow-sm border border-gray-100 dark:border-zinc-700/50"
+    >
+      <div class="flex flex-col md:flex-row gap-2 justify-center md:justify-center">
+        <div class="bg-gray-100 dark:bg-zinc-900/80 p-1 rounded-2xl flex md:w-auto shrink-0 w-full">
+          <button
+            v-for="mode in ['week', 'month', 'custom'] as const"
+            :key="mode"
+            @click="viewMode = mode"
+            class="flex-1 md:flex-none px-5 py-2 rounded-xl text-xs md:text-sm font-bold transition-all duration-300"
+            :class="
+              viewMode === mode
+                ? 'text-emerald-600 dark:text-emerald-400 bg-white dark:bg-zinc-700 shadow-md scale-[1.02]'
+                : 'text-gray-400 hover:text-gray-500 dark:hover:text-gray-300'
+            "
+          >
+            {{ mode === 'week' ? '本週' : mode === 'month' ? '本月' : '自訂' }}
+          </button>
+        </div>
+      </div>
+
+      <div
+        class="mt-2 mx-auto max-w-md bg-gray-50/50 dark:bg-zinc-900/30 rounded-[20px] p-1.5 border border-dashed border-gray-200 dark:border-zinc-700/50"
+      >
+        <div v-if="viewMode !== 'custom'" class="flex items-center justify-between">
+          <button
+            @click="navigateChart(-1)"
+            class="w-10 h-10 flex items-center justify-center rounded-xl bg-white dark:bg-zinc-800 text-gray-400 hover:text-emerald-600 shadow-sm active:scale-95 transition-all"
+          >
+            <el-icon><i-ep-arrow-left /></el-icon>
+          </button>
+
+          <div class="flex flex-col items-center">
+            <span class="text-[9px] text-gray-400 font-black uppercase tracking-[0.2em] mb-0.5"
+              >Time Range</span
+            >
+            <span class="font-mono font-black text-gray-700 dark:text-gray-300 text-xs md:text-sm">
+              {{ chartRangeLabel }}
+            </span>
+          </div>
+
+          <button
+            @click="navigateChart(1)"
+            class="w-10 h-10 flex items-center justify-center rounded-xl bg-white dark:bg-zinc-800 text-gray-400 hover:text-emerald-600 shadow-sm active:scale-95 transition-all"
+          >
+            <el-icon><i-ep-arrow-right /></el-icon>
+          </button>
+        </div>
+
+        <div v-else class="flex items-center gap-2 p-1">
+          <div class="relative flex-1 group h-10">
+            <div
+              class="absolute inset-0 bg-white dark:bg-zinc-800 rounded-xl ring-1 ring-gray-200 dark:ring-zinc-700 flex items-center justify-center px-3 gap-2"
+            >
+              <el-icon class="text-gray-400"><i-ep-calendar /></el-icon>
+              <span class="text-xs font-bold text-gray-700 dark:text-gray-200 font-mono">{{
+                customRange.start || '開始日期'
+              }}</span>
+            </div>
+            <input
+              type="date"
+              :value="customRange.start"
+              @input="handleCustomDateChange('start', ($event.target as HTMLInputElement).value)"
+              class="date-input-overlay absolute inset-0 w-full h-full z-10 opacity-0 cursor-pointer"
+            />
+          </div>
+
+          <div class="text-gray-300 font-bold">~</div>
+
+          <div class="relative flex-1 group h-10">
+            <div
+              class="absolute inset-0 bg-white dark:bg-zinc-800 rounded-xl ring-1 ring-gray-200 dark:ring-zinc-700 flex items-center justify-center px-3 gap-2"
+            >
+              <el-icon class="text-gray-400"><i-ep-calendar /></el-icon>
+              <span class="text-xs font-bold text-gray-700 dark:text-gray-200 font-mono">{{
+                customRange.end || '結束日期'
+              }}</span>
+            </div>
+            <input
+              type="date"
+              :value="customRange.end"
+              @input="handleCustomDateChange('end', ($event.target as HTMLInputElement).value)"
+              class="date-input-overlay absolute inset-0 w-full h-full z-10 opacity-0 cursor-pointer"
+            />
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.date-input-overlay::-webkit-calendar-picker-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+</style>

@@ -1,4 +1,4 @@
-import { SystemModuleCode, UserRole } from '@/core/types'
+import { ActivityLevel, SystemModuleCode, UserRole } from '@/core/types'
 
 /**
  * 角色顯示名稱對應表
@@ -12,10 +12,23 @@ export const ROLE_NAME_MAP: Record<UserRole, string> = {
  * 模組顯示名稱對應表
  */
 export const MODULE_NAME_MAP: Record<SystemModuleCode, string> = {
-  [SystemModuleCode.DIET_LOG]: '飲食紀錄模組',
   [SystemModuleCode.FOOD_LIB]: '食物資料庫模組',
-  [SystemModuleCode.WORKOUT_LOG]: '健身紀錄模組',
   [SystemModuleCode.EXERCISE_LIB]: '動作資料庫模組',
+  [SystemModuleCode.BODY_METRIC]: '身體數據模組',
+  [SystemModuleCode.DIET_LOG]: '飲食紀錄模組',
+  [SystemModuleCode.WORKOUT_LOG]: '健身紀錄模組',
   [SystemModuleCode.NOTE]: '筆記模組',
   [SystemModuleCode.FILE]: '檔案保存模組',
+}
+
+/**
+ * 活動量等級顯示名稱對應表
+ */
+export const ACTIVITY_LEVEL_LABEL: Record<ActivityLevel, string> = {
+  [ActivityLevel.SEDENTARY]: '久坐 (幾乎不運動)',
+  [ActivityLevel.LIGHT]: '輕度 (每週 1-3 天)',
+  [ActivityLevel.MODERATE]: '中度 (每週 3-5 天)',
+  [ActivityLevel.ACTIVE]: '高度 (每週 6-7 天)',
+  [ActivityLevel.VERY_ACTIVE]: '極高 (每天高強度)',
+  [ActivityLevel.EXTRA_ACTIVE]: '極端 (運動員/勞力密集)',
 }

@@ -11,7 +11,7 @@ const router = useRouter()
 const handleLogout = () => {
   authStore.logout()
 
-  ElMessage.success('已安全登出')
+  ElMessage.success('已登出')
   router.replace('/login')
 }
 
@@ -54,12 +54,12 @@ const primaryBtnClass =
 
             <template #dropdown>
               <el-dropdown-menu
-                class="!rounded-xl !p-2 !min-w-[150px] !border-none dark:!bg-zinc-800 bg-white shadow-xl"
+                class="rounded-xl! p-2! min-w-37.5! border-none! dark:bg-zinc-800! bg-white shadow-xl"
               >
                 <el-dropdown-item
                   v-for="child in link.children"
                   :key="child.path"
-                  class="!rounded-lg hover:!bg-blue-500/10 dark:hover:!bg-zinc-700 transition-colors"
+                  class="rounded-lg! hover:bg-blue-500/10! dark:hover:bg-zinc-700! transition-colors"
                 >
                   <RouterLink
                     :to="child.path!"
@@ -87,7 +87,7 @@ const primaryBtnClass =
         <div
           class="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center text-white text-xs font-bold shadow-lg"
         >
-          {{ authStore.user.username.charAt(0).toUpperCase() }}
+          {{ authStore.avatarText }}
         </div>
         <button
           @click="handleLogout"
@@ -105,7 +105,7 @@ const primaryBtnClass =
         </RouterLink>
       </nav>
       <div class="flex items-center gap-2 ml-2 pl-4 border-l border-gray-300 dark:border-zinc-700">
-        <RouterLink to="/login" :class="primaryBtnClass"> 登入 </RouterLink>
+        <RouterLink to="/login" :class="primaryBtnClass"> 登入/註冊 </RouterLink>
       </div>
     </template>
   </div>

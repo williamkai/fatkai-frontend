@@ -22,11 +22,19 @@ export enum UserRole {
   ADMIN = 'admin',
 }
 
+export enum ModuleAccessStatus {
+  PENDING = 'pending',
+  ACTIVE = 'active',
+  REJECTED = 'rejected',
+  REVOKED = 'revoked',
+}
+
 export enum SystemModuleCode {
-  DIET_LOG = 'DIET_LOG',
   FOOD_LIB = 'FOOD_LIB',
-  WORKOUT_LOG = 'WORKOUT_LOG',
   EXERCISE_LIB = 'EXERCISE_LIB',
+  BODY_METRIC = 'BODY_METRIC',
+  DIET_LOG = 'DIET_LOG',
+  WORKOUT_LOG = 'WORKOUT_LOG',
   NOTE = 'NOTE',
   FILE = 'FILE',
 }
@@ -36,4 +44,35 @@ export interface MenuItem {
   path?: string
   children?: MenuItem[]
   requiredModule?: SystemModuleCode
+}
+
+export enum ActivityLevel {
+  SEDENTARY = 'sedentary',
+  LIGHT = 'light',
+  MODERATE = 'moderate',
+  ACTIVE = 'active',
+  VERY_ACTIVE = 'very_active',
+  EXTRA_ACTIVE = 'extra_active',
+}
+
+// --- Cloudflare Turnstile：api.js 於執行期掛在 window.turnstile（精簡型別）---
+export interface TurnstileRenderOptions {
+  sitekey: string
+  callback?: (token: string) => void
+  'expired-callback'?: () => void
+  'error-callback'?: () => void
+  theme?: 'light' | 'dark' | 'auto'
+  size?: 'normal' | 'compact' | 'flexible'
+}
+
+export interface TurnstileInstance {
+  render: (container: HTMLElement | string, options: TurnstileRenderOptions) => string
+  remove: (widgetId: string) => void
+  reset: (widgetId: string) => void
+}
+
+declare global {
+  interface Window {
+    turnstile?: TurnstileInstance
+  }
 }

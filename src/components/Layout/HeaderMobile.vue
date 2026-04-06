@@ -15,19 +15,12 @@ const authStore = useAuthStore()
 const router = useRouter()
 
 const handleLogout = () => {
-  try {
-    emit('close')
-    authStore.logout()
-    ElMessage.success('已登出')
-    router.replace('/login')
-  } catch (error) {
-    console.error(error)
-    ElMessage.error('登出失敗')
-  }
+  emit('close')
 
   authStore.logout()
 
   ElMessage.success('已登出')
+
   router.replace('/login')
 }
 
@@ -40,10 +33,10 @@ const groupTitleClass = 'text-xs font-bold text-gray-400 uppercase tracking-wide
   <button class="md:hidden p-2 text-2xl" @click="emit('toggle')">☰</button>
 
   <div
-    class="absolute top-[calc(100%+0.75rem)] left-0 right-0 bg-white/95 border border-gray-200 rounded-2xl shadow-2xl overflow-hidden md:hidden z-[110] transition-all duration-300 ease-in-out dark:bg-zinc-900/95 dark:border-zinc-800"
+    class="app-z-nav-dropdown absolute top-[calc(100%+0.75rem)] left-0 right-0 bg-white/95 border border-gray-200 rounded-2xl shadow-2xl overflow-hidden md:hidden transition-all duration-300 ease-in-out dark:bg-zinc-900/95 dark:border-zinc-800"
     :class="
       isOpen
-        ? 'max-h-[1000px] opacity-100 translate-y-0'
+        ? 'max-h-250 opacity-100 translate-y-0'
         : 'max-h-0 opacity-0 -translate-y-4 pointer-events-none'
     "
   >
@@ -79,7 +72,7 @@ const groupTitleClass = 'text-xs font-bold text-gray-400 uppercase tracking-wide
           v-if="authStore.isAdmin"
           to="/admin"
           @click="emit('close')"
-          :class="[mobileLinkClass, '!text-orange-500', '!ml-0']"
+          :class="[mobileLinkClass, 'text-orange-500!', 'ml-0!']"
         >
           後台管理
         </RouterLink>
@@ -98,7 +91,7 @@ const groupTitleClass = 'text-xs font-bold text-gray-400 uppercase tracking-wide
           @click="emit('close')"
           class="block text-center text-base font-bold p-3 rounded-xl bg-blue-600 text-white shadow-lg active:scale-95 transition-all"
         >
-          立即登入
+          登入/註冊
         </RouterLink>
       </template>
     </div>

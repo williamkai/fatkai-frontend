@@ -14,17 +14,17 @@ const navItemStyles =
 
 <template>
   <div
-    class="flex min-h-screen bg-gray-100 text-gray-900 transition-colors duration-300 dark:bg-zinc-950 dark:text-zinc-100"
+    class="min-h-screen bg-gray-100 text-gray-900 transition-colors duration-300 dark:bg-zinc-950 dark:text-zinc-100"
   >
     <div
       v-if="isSidebarOpen"
-      class="fixed inset-0 bg-black/50 z-40 md:hidden backdrop-blur-sm"
+      class="app-z-admin-backdrop fixed inset-0 bg-black/50 md:hidden backdrop-blur-sm"
       @click="isSidebarOpen = false"
     ></div>
 
     <aside
-      class="fixed inset-y-0 left-0 z-50 w-64 flex flex-col bg-zinc-900 text-white transition-transform duration-300 ease-in-out md:relative md:translate-x-0"
-      :class="isSidebarOpen ? 'translate-x-0' : '-translate-x-full'"
+      class="app-z-admin-sidebar fixed inset-y-0 left-0 w-64 flex flex-col bg-zinc-900 text-white transition-transform duration-300 ease-in-out -translate-x-full md:translate-x-0"
+      :class="isSidebarOpen ? 'translate-x-0' : ''"
     >
       <div class="p-6 border-b border-zinc-800 flex items-center justify-between">
         <div class="flex items-center gap-2">
@@ -71,14 +71,6 @@ const navItemStyles =
           <span class="text-lg">🛡️</span> 角色與權限
         </RouterLink>
 
-        <RouterLink
-          to="/admin"
-          :class="navItemStyles"
-          active-class="bg-zinc-800 text-white"
-          @click="isSidebarOpen = false"
-        >
-          <span class="text-lg">📊</span> 數據總覽
-        </RouterLink>
         <div class="pt-4 mt-6 border-t border-zinc-800">
           <RouterLink to="/" :class="`${navItemStyles} text-blue-400 hover:text-blue-300`">
             <span class="text-lg">🏠</span> 回到前台
@@ -107,9 +99,9 @@ const navItemStyles =
       </div>
     </aside>
 
-    <main class="flex-1 flex flex-col min-w-0">
+    <main class="flex min-h-screen min-w-0 flex-col md:ml-64">
       <header
-        class="h-16 bg-white border-b border-gray-200 px-4 md:px-8 flex items-center justify-between sticky top-0 z-30 transition-colors shadow-sm dark:bg-zinc-900 dark:border-zinc-800"
+        class="app-z-admin-topbar h-16 bg-white border-b border-gray-200 px-4 md:px-8 flex items-center justify-between sticky top-0 transition-colors shadow-sm dark:bg-zinc-900 dark:border-zinc-800"
       >
         <div class="flex items-center gap-4">
           <button @click="isSidebarOpen = true" class="md:hidden p-2 -ml-2">☰</button>
@@ -126,7 +118,7 @@ const navItemStyles =
         </div>
       </header>
 
-      <section class="p-4 md:p-8 overflow-y-auto">
+      <section class="min-h-0 flex-1 overflow-y-auto p-4 md:p-8">
         <div class="max-w-7xl mx-auto">
           <RouterView />
         </div>

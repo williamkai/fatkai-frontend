@@ -1,0 +1,47 @@
+import type { SystemModuleCode, UserRole } from '@/core/types'
+import type { RouteMeta } from 'vue-router'
+
+/** 路由守衛純函式結果（不含 UI），供 beforeEach 對應 ElMessage / next */
+export type RouteAccessDecision =
+  | { kind: 'allow' }
+  | {
+      kind: 'redirect'
+      path: string
+      /** 對應 beforeEach 內要顯示的提示種類；none 表示不額外提示 */
+      notify: 'none' | 'login' | 'role' | 'module'
+    }
+
+/**
+ * 依 RouteMeta 與登入狀態決定是否導向；不觸發任何 UI。
+ * 行為須與 router/index.ts beforeEach 對照維護。
+ */
+export function evaluateRouteAccess(
+  meta: RouteMeta,
+  auth: {
+    isLoggedIn: boolean
+    userRole: string | undefined
+    hasModule: (code: SystemModuleCode) => boolean
+  },
+): RouteAccessDecision {
+  if (meta.requiresAuth && !auth.isLoggedIn) {
+    return { kind: 'redirect', path: '/login', notify: 'login' }
+  }
+
+  if (meta.requiresGuest && auth.isLoggedIn) {
+    return { kind: 'redirect', path: '/home', notify: 'none' }
+  }
+
+  const allowedRoles = meta.allowedRoles
+  if (allowedRoles && allowedRoles.length > 0) {
+    if (!auth.userRole || !allowedRoles.some((role: UserRole) => role === auth.userRole)) {
+      return { kind: 'redirect', path: '/', notify: 'role' }
+    }
+  }
+
+  const requiredModule = meta.requiredModule
+  if (requiredModule && !auth.hasModule(requiredModule)) {
+    return { kind: 'redirect', path: '/', notify: 'module' }
+  }
+
+  return { kind: 'allow' }
+}

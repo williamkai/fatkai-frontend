@@ -12,7 +12,13 @@ export const useAuthStore = defineStore(
 
     const isLoggedIn = computed(() => !!token.value)
     const isAdmin = computed(() => user.value?.role_name === UserRole.ADMIN)
-
+    const displayName = computed(() => {
+      if (!user.value) return '未登入'
+      return user.value.nickname || user.value.username || '使用者'
+    })
+    const avatarText = computed(() => {
+      return displayName.value.charAt(0).toUpperCase()
+    })
     const roleName = computed(() => {
       if (!user.value || user.value.role_name === undefined) return '遊客'
       const role = user.value.role_name as UserRole
@@ -54,6 +60,8 @@ export const useAuthStore = defineStore(
       isAdmin,
       roleName,
       hasModule,
+      displayName,
+      avatarText,
       loginSuccess,
       refreshSuccess,
       logout,

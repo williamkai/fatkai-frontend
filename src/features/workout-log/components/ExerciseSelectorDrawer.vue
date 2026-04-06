@@ -89,8 +89,8 @@ const handleSelect = (ex: ExerciseItem) => {
 }
 
 const handleCreateSuccess = () => {
-  fetchExercises()
-  ElMessage.success('新動作建立成功')
+  // createExercise 已顯示「新增成功」，此處只刷新抽屜內列表
+  void fetchExercises()
 }
 
 const openCreateDialog = () => {
@@ -109,12 +109,10 @@ const close = () => {
     size="85%"
     :with-header="false"
     append-to-body
-    class="!w-full md:!w-[500px] !left-auto !right-0 !rounded-t-[32px] no-header-drawer !bg-gray-50 dark:!bg-zinc-950"
+    class="w-full! md:w-125! left-auto! right-0! rounded-t-4xl! no-header-drawer bg-gray-50! dark:bg-zinc-950!"
   >
     <div class="flex flex-col h-full">
-      <div
-        class="flex-none bg-white dark:bg-zinc-900 rounded-t-[32px] rounded-b-[24px] shadow-sm z-20"
-      >
+      <div class="flex-none bg-white dark:bg-zinc-900 rounded-t-4xl rounded-b-3xl shadow-sm z-20">
         <div class="flex items-center justify-between px-6 pt-5 pb-2">
           <button
             @click="close"
@@ -136,7 +134,7 @@ const close = () => {
             :keyword="queryParams.keyword || ''"
             :placeholder="SCOPE_CONFIG[queryParams.scope || 'smart'].placeholder"
             :show-view-mode="false"
-            class="!bg-black/5 dark:!bg-white/5 !border-none !p-1 !rounded-2xl"
+            class="bg-black/5! dark:bg-white/5! border-none! p-1! rounded-2xl!"
             @update:keyword="onKeywordInput"
             @search="triggerSearch(true)"
           >
@@ -181,7 +179,7 @@ const close = () => {
 
         <div v-else-if="exerciseList.length > 0" class="space-y-4">
           <div
-            class="bg-white dark:bg-zinc-900 rounded-[24px] border border-gray-100 dark:border-zinc-800 overflow-hidden shadow-sm"
+            class="bg-white dark:bg-zinc-900 rounded-3xl border border-gray-100 dark:border-zinc-800 overflow-hidden shadow-sm"
           >
             <BaseListItem
               v-for="ex in exerciseList"

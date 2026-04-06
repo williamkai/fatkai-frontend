@@ -30,12 +30,7 @@ watch(
   },
 )
 
-watch(
-  () => props.viewMode,
-  () => {
-    emit('search')
-  },
-)
+// 注意：勿在 viewMode 變更時 emit('search')，useWorkoutLog 已 watch viewMode/anchorDate 並 fetch，否則會重複打 list API
 
 const displayDateRange = computed(() => {
   return `${props.dateRange.start} ~ ${props.dateRange.end}`
@@ -63,7 +58,7 @@ const clearKeyword = () => {
 <template>
   <div class="space-y-3">
     <div
-      class="bg-white/80 dark:bg-zinc-800/80 backdrop-blur-md rounded-[32px] p-2 shadow-sm border border-gray-100 dark:border-zinc-700/50"
+      class="bg-white/80 dark:bg-zinc-800/80 backdrop-blur-md rounded-4xl p-2 shadow-sm border border-gray-100 dark:border-zinc-700/50"
     >
       <div class="flex flex-col md:flex-row gap-2">
         <div class="flex-1 group relative">
@@ -137,7 +132,7 @@ const clearKeyword = () => {
         </div>
 
         <div v-else class="flex items-center gap-2 p-1">
-          <div class="relative flex-1 group h-[40px]">
+          <div class="relative flex-1 group h-10">
             <div
               class="absolute inset-0 bg-white dark:bg-zinc-800 rounded-xl ring-1 ring-gray-200 dark:ring-zinc-700 flex items-center justify-center px-3 gap-2"
             >
@@ -156,7 +151,7 @@ const clearKeyword = () => {
 
           <div class="text-gray-300 font-bold">~</div>
 
-          <div class="relative flex-1 group h-[40px]">
+          <div class="relative flex-1 group h-10">
             <div
               class="absolute inset-0 bg-white dark:bg-zinc-800 rounded-xl ring-1 ring-gray-200 dark:ring-zinc-700 flex items-center justify-center px-3 gap-2"
             >

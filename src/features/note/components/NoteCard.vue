@@ -28,7 +28,7 @@ const getCleanPreview = (content: string): string => {
 
 <template>
   <BaseCard
-    class="group hover:ring-2 hover:ring-indigo-500/50 transition-all cursor-pointer flex flex-col h-[320px] overflow-hidden p-0!"
+    class="group hover:ring-2 hover:ring-indigo-500/50 transition-all cursor-pointer flex flex-col h-80 overflow-hidden p-0!"
     @click="emit('click')"
   >
     <div
@@ -65,19 +65,13 @@ const getCleanPreview = (content: string): string => {
       >
         <div class="flex gap-1 overflow-hidden">
           <span
-            v-for="tag in note.tags
-              ?.split(',')
-              .slice(0, 2)
-              .filter((t) => t.trim())"
+            v-for="tag in note.tags"
             :key="tag"
             class="text-[10px] bg-gray-100 dark:bg-zinc-800 text-gray-500 px-2 py-0.5 rounded-md font-bold whitespace-nowrap"
           >
             #{{ tag.trim() }}
           </span>
-          <span
-            v-if="note.tags && note.tags.split(',').length > 2"
-            class="text-[10px] text-gray-400"
-          >
+          <span v-if="note.tags && note.tags.length > 2" class="text-[10px] text-gray-400">
             ...
           </span>
         </div>

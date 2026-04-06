@@ -1,3 +1,4 @@
+import { defaultMessageBoxAlertOptions } from '@/core/messageBoxDefaults'
 import { SystemModuleCode, UserRole } from '@/core/types'
 import { createRouter, createWebHistory } from 'vue-router'
 
@@ -10,9 +11,21 @@ import homeRoutes from '@/features/home/routes'
 import noteRoutes from '@/features/note/routes'
 import userprofileRoutes from '@/features/user/routes'
 import workoutLogRoutes from '@/features/workout-log/routes'
+import bodymetricRoutes from '@/features/body-metric/routes'
 
 import AdminLayout from '@/layouts/AdminLayout.vue'
 import MainLayout from '@/layouts/MainLayout.vue'
+
+import { evaluateRouteAccess } from '@/core/navigationGuard'
+
+declare module 'vue-router' {
+  interface RouteMeta {
+    requiresAuth?: boolean
+    requiresGuest?: boolean
+    allowedRoles?: UserRole[]
+    requiredModule?: SystemModuleCode
+  }
+}
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -26,6 +39,7 @@ const router = createRouter({
         ...exerciseLibraryRoutes,
         ...dietLogRoutes,
         ...workoutLogRoutes,
+        ...bodymetricRoutes,
         ...loginRoutes,
         ...userprofileRoutes,
         ...noteRoutes,
@@ -54,34 +68,26 @@ const router = createRouter({
   ],
 })
 
-router.beforeEach((to, from, next) => {
+router.beforeEach((to, _from, next) => {
   const authStore = useAuthStore()
-  const isLoggedIn = !!authStore.token
-  const userRole = authStore.user?.role_name ?? ''
+  const decision = evaluateRouteAccess(to.meta, {
+    isLoggedIn: !!authStore.token,
+    userRole: authStore.user?.role_name,
+    hasModule: authStore.hasModule,
+  })
 
-  if (to.meta.requiresAuth && !isLoggedIn) {
-    ElMessage.warning('請先登入')
-    return next('/login')
-  }
-
-  if (to.meta.requiresGuest && isLoggedIn) {
-    return next('/home')
-  }
-
-  const allowedRoles = to.meta.allowedRoles as string[] | undefined
-  if (allowedRoles) {
-    if (!allowedRoles.includes(userRole)) {
+  if (decision.kind === 'redirect') {
+    if (decision.notify === 'login') {
+      ElMessage.warning('請先登入')
+    } else if (decision.notify === 'role') {
       ElMessage.error('權限不足')
-      return next('/')
+    } else if (decision.notify === 'module') {
+      ElMessageBox.alert('您尚未開通此模組權限，請升級或聯絡管理員。', '權限不足', {
+        type: 'warning',
+        ...defaultMessageBoxAlertOptions(),
+      }).catch(() => {})
     }
-  }
-
-  const requiredModule = to.meta.requiredModule as SystemModuleCode | undefined
-  if (requiredModule) {
-    if (!authStore.hasModule(requiredModule)) {
-      ElMessage.warning('您尚未開通此模組權限')
-      return next('/')
-    }
+    return next(decision.path)
   }
 
   next()

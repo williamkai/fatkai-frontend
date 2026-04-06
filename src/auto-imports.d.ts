@@ -29,6 +29,7 @@ declare global {
   const isReadonly: typeof import('vue').isReadonly
   const isRef: typeof import('vue').isRef
   const isShallow: typeof import('vue').isShallow
+  const loadTurnstileScript: typeof import('./features/auth/composables/loadTurnstileScript').loadTurnstileScript
   const mapActions: typeof import('pinia').mapActions
   const mapGetters: typeof import('pinia').mapGetters
   const mapState: typeof import('pinia').mapState
@@ -69,10 +70,14 @@ declare global {
   const toValue: typeof import('vue').toValue
   const triggerRef: typeof import('vue').triggerRef
   const unref: typeof import('vue').unref
+  const useAdminModule: typeof import('./features/admin/composables/useAdminModule').useAdminModule
+  const useAdminRole: typeof import('./features/admin/composables/useAdminRole').useAdminRole
+  const useAdminUser: typeof import('./features/admin/composables/useAdminUser').useAdminUser
   const useAttrs: typeof import('vue').useAttrs
+  const useAuth: typeof import('./features/auth/composables/useAuth').useAuth
   const useAuthStore: typeof import('./stores/auth').useAuthStore
   const useBaseList: typeof import('./composables/useBaseList').useBaseList
-  const useCounterStore: typeof import('./stores/counter').useCounterStore
+  const useBodyMetric: typeof import('./features/body-metric/composables/useBodyMetric').useBodyMetric
   const useCssModule: typeof import('vue').useCssModule
   const useCssVars: typeof import('vue').useCssVars
   const useDietBasket: typeof import('./features/diet-log/composables/useDietBasket').useDietBasket
@@ -82,14 +87,18 @@ declare global {
   const useId: typeof import('vue').useId
   const useLink: typeof import('vue-router').useLink
   const useModel: typeof import('vue').useModel
+  const useNote: typeof import('./features/note/composables/useNote').useNote
+  const useNoteList: typeof import('./features/note/composables/useNoteList').useNoteList
   const useNoteToc: typeof import('./features/note/composables/useNoteToc').useNoteToc
   const useRestTimer: typeof import('./features/workout-log/composables/useRestTimer').useRestTimer
   const useRoute: typeof import('vue-router').useRoute
   const useRouter: typeof import('vue-router').useRouter
+  const useSiteGuideModuleCta: typeof import('./features/home/composables/useSiteGuide').useSiteGuideModuleCta
   const useSlots: typeof import('vue').useSlots
-  const useTemplate: typeof import('./features/_template/composables/useTemplate').useTemplate
   const useTemplateRef: typeof import('vue').useTemplateRef
   const useThemeStore: typeof import('./stores/theme').useThemeStore
+  const useUserModule: typeof import('./features/user/composables/useUserModule').useUserModule
+  const useUserProfile: typeof import('./features/user/composables/useUserProfile').useUserProfile
   const useWorkoutLog: typeof import('./features/workout-log/composables/useWorkoutLog').useWorkoutLog
   const useWorkoutSession: typeof import('./features/workout-log/composables/useWorkoutSession').useWorkoutSession
   const watch: typeof import('vue').watch
@@ -105,6 +114,24 @@ declare global {
   // @ts-ignore
   export type { BaseApi } from './composables/useBaseList'
   import('./composables/useBaseList')
+  // @ts-ignore
+  export type { UpdateUserStatusOptions } from './features/admin/composables/useAdminUser'
+  import('./features/admin/composables/useAdminUser')
+  // @ts-ignore
+  export type { UseBodyMetricOptions } from './features/body-metric/composables/useBodyMetric'
+  import('./features/body-metric/composables/useBodyMetric')
+  // @ts-ignore
+  export type { UseExerciseListOptions } from './features/exercise-library/composables/useExerciseList'
+  import('./features/exercise-library/composables/useExerciseList')
+  // @ts-ignore
+  export type { UseFoodListOptions } from './features/food-library/composables/useFoodList'
+  import('./features/food-library/composables/useFoodList')
+  // @ts-ignore
+  export type { GuideModuleCtaKind, GuideModuleCta } from './features/home/composables/useSiteGuide'
+  import('./features/home/composables/useSiteGuide')
+  // @ts-ignore
+  export type { UseNoteListOptions } from './features/note/composables/useNoteList'
+  import('./features/note/composables/useNoteList')
   // @ts-ignore
   export type { TocNode } from './features/note/composables/useNoteToc'
   import('./features/note/composables/useNoteToc')

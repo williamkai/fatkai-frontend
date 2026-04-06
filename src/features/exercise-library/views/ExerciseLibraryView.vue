@@ -10,7 +10,7 @@ const {
   handleSearch,
   handleSortChange,
   handleDelete,
-} = useExerciseList()
+} = useExerciseList({ fetchListOnMount: true })
 
 const viewMode = ref<'grid' | 'list'>('grid')
 const showDialog = ref(false)
@@ -25,9 +25,6 @@ const openEdit = (item: ExerciseItem) => {
   showDialog.value = true
 }
 const handleSuccess = () => fetchExercises()
-onMounted(() => {
-  fetchExercises()
-})
 </script>
 
 <template>
@@ -36,9 +33,8 @@ onMounted(() => {
       title="動作資料庫"
       subtitle="建立您的訓練動作與筆記"
       icon="💪"
-      btn-label="新增動作"
       theme="orange"
-      @action="openCreate"
+      layout="center"
     />
 
     <ExerciseListToolbar
@@ -51,7 +47,7 @@ onMounted(() => {
       @sort-change="handleSortChange"
     />
 
-    <div class="relative min-h-[300px]">
+    <div class="relative min-h-75">
       <BaseLoading :active="isLoading" text="搜尋動作中..." theme="orange" />
 
       <BaseEmptyState
@@ -106,5 +102,11 @@ onMounted(() => {
     />
 
     <ExerciseFormDialog v-model="showDialog" :edit-data="editingItem" @success="handleSuccess" />
+    <button
+      @click="openCreate()"
+      class="app-fab-glass"
+    >
+      <el-icon><i-ep-plus /></el-icon>
+    </button>
   </div>
 </template>

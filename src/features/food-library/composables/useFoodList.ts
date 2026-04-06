@@ -1,7 +1,16 @@
+import { showComposableApiErrorToast } from '@/core/appErrorFeedback'
 import { foodItemAPI } from '../api'
-import type { FoodItem, FoodQueryParams } from '../types'
+import type { FoodItem, FoodQueryParams, CreateFoodData } from '../types'
 
-export function useFoodList() {
+export interface UseFoodListOptions {
+  /**
+   * 為 true 時於 onMounted 自動拉列表。
+   * 嵌入頁（如飲食紀錄抽屜、表單）應維持預設 false，避免掛載即打 API。
+   */
+  fetchListOnMount?: boolean
+}
+
+export function useFoodList(options?: UseFoodListOptions) {
   const {
     list: foodList,
     total: totalItems,
@@ -9,7 +18,7 @@ export function useFoodList() {
     fetchData: fetchFoods,
     handleSearch,
     changePage,
-    handleDelete,
+    handleDelete: baseDelete,
     isLoading,
   } = useBaseList<FoodItem, FoodQueryParams>(foodItemAPI, {
     page: 1,
@@ -20,9 +29,39 @@ export function useFoodList() {
     order: 'desc',
   })
 
-  onMounted(() => {
-    fetchFoods()
-  })
+  const createFood = async (data: CreateFoodData) => {
+    try {
+      await foodItemAPI.create(data)
+      ElMessage.success('新增成功！')
+      return true
+    } catch (error: unknown) {
+      showComposableApiErrorToast(error, '新增失敗')
+      return false
+    }
+  }
+
+  const updateFood = async (id: number, data: Partial<CreateFoodData>) => {
+    try {
+      await foodItemAPI.update(id, data)
+      ElMessage.success('更新成功！')
+      return true
+    } catch (error: unknown) {
+      showComposableApiErrorToast(error, '更新失敗')
+      return false
+    }
+  }
+
+  const handleDelete = (id: number) => {
+    baseDelete(id, '確定要刪除這個食物嗎？', (err: unknown) => {
+      showComposableApiErrorToast(err, '刪除失敗，請稍後再試')
+    })
+  }
+
+  if (options?.fetchListOnMount) {
+    onMounted(() => {
+      void fetchFoods()
+    })
+  }
 
   return {
     isLoading,
@@ -33,6 +72,8 @@ export function useFoodList() {
     handleSearch,
     handleSortChange: handleSearch,
     changePage,
+    createFood,
+    updateFood,
     handleDelete,
   }
 }

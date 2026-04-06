@@ -10,11 +10,11 @@ import type {
 
 export const adminModuleAPI = {
   listModules: () => {
-    return request.get<SystemModuleItem[]>('/v1/admin/modules/modules') // 注意: 後端路由是 /admin/modules/modules
+    return request.get<SystemModuleItem[]>('/v1/admin/modules') // 注意: 後端路由是 /admin/modules/modules
   },
 
   createModule: (data: CreateSystemModuleData) => {
-    return request.post<SystemModuleItem>('/v1/admin/modules/modules', data)
+    return request.post<SystemModuleItem>('/v1/admin/modules', data)
   },
 
   updateModule: (id: number, data: UpdateSystemModuleData) => {

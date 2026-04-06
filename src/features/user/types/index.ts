@@ -4,6 +4,9 @@ export interface UserProfile {
   gender: 'M' | 'F' | 'O' | null
   birthday: string | null
   avatar_url: string | null
+  carbs_ratio: number
+  protein_ratio: number
+  fat_ratio: number
 }
 
 export interface UserDetail {
@@ -35,4 +38,7 @@ export interface UpdateProfileData {
   gender?: 'M' | 'F' | 'O' | null
   birthday?: string | null
   avatar_url?: string | null
+  carbs_ratio?: number | null
+  protein_ratio?: number | null
+  fat_ratio?: number | null
 }

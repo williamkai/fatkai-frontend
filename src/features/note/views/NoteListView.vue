@@ -1,34 +1,19 @@
 <script setup lang="ts">
-import { noteAPI } from '../api'
-import type { NoteRead } from '../types'
+import type { NoteQueryParams } from '../types'
 
 const router = useRouter()
+const {
+  isLoading,
+  notes,
+  total,
+  queryParams: _queryParams,
+  fetchNotes,
+  handleSearch,
+  handleDelete,
+} = useNoteList({ fetchListOnMount: true })
 
-const notes = ref<NoteRead[]>([])
-const total = ref(0)
-const isLoading = ref(false)
-
-const queryParams = reactive({
-  page: 1,
-  per_page: 12,
-  keyword: '',
-})
-
-const fetchNotes = async () => {
-  isLoading.value = true
-  try {
-    const res = await noteAPI.list(queryParams)
-    if (res.result) {
-      notes.value = res.data.items
-      total.value = res.data.total
-    }
-  } catch (error) {
-    console.error('Fetch notes error:', error)
-    ElMessage.error('載入筆記失敗，請稍後再試')
-  } finally {
-    isLoading.value = false
-  }
-}
+// 2. 強制轉型，消除可選屬性帶來的 undefined 型別報錯
+const queryParams = _queryParams as Required<NoteQueryParams>
 
 const goToDetail = (id: number) => {
   router.push({ name: 'NoteDetail', params: { id } })
@@ -37,23 +22,6 @@ const goToDetail = (id: number) => {
 const handleAction = () => {
   router.push({ name: 'NoteCreate' })
 }
-
-const confirmDelete = async (note: NoteRead) => {
-  try {
-    await ElMessageBox.confirm(`確定要永久刪除「${note.title}」嗎？`, '刪除確認', {
-      type: 'warning',
-      confirmButtonClass: 'el-button--danger',
-    })
-
-    const res = await noteAPI.delete(note.id)
-    if (res) {
-      ElMessage.success('筆記已刪除')
-      fetchNotes()
-    }
-  } catch {}
-}
-
-onMounted(fetchNotes)
 </script>
 
 <template>
@@ -62,19 +30,18 @@ onMounted(fetchNotes)
       title="個人筆記"
       subtitle="捕捉靈感，整理思緒"
       icon="📝"
-      theme="indigo"
-      btn-label="新筆記"
-      @action="handleAction"
+      theme="purple"
+      layout="center"
     />
 
     <BaseListToolbar
       v-model:keyword="queryParams.keyword"
       placeholder="關鍵字搜尋..."
       :show-view-mode="false"
-      @search="fetchNotes"
+      @search="handleSearch"
     />
 
-    <div class="relative min-h-[400px]">
+    <div class="relative min-h-100">
       <BaseLoading :active="isLoading" />
 
       <BaseEmptyState
@@ -90,7 +57,7 @@ onMounted(fetchNotes)
           :key="note.id"
           :note="note"
           @click="goToDetail(note.id)"
-          @delete="confirmDelete"
+          @delete="handleDelete"
         />
       </div>
 
@@ -103,5 +70,12 @@ onMounted(fetchNotes)
         />
       </div>
     </div>
+
+    <button
+      @click="handleAction()"
+      class="app-fab-glass"
+    >
+      <el-icon><i-ep-plus /></el-icon>
+    </button>
   </div>
 </template>

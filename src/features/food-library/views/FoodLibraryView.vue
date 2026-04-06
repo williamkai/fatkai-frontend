@@ -10,7 +10,7 @@ const {
   handleSearch,
   handleSortChange,
   handleDelete,
-} = useFoodList()
+} = useFoodList({ fetchListOnMount: true })
 
 const viewMode = ref<'grid' | 'list'>('grid')
 const showDialog = ref(false)
@@ -33,8 +33,8 @@ const handleSuccess = () => fetchFoods()
       title="食物資料庫"
       subtitle="管理與查詢您的營養攝取來源"
       icon="🍱"
-      btn-label="新增食物"
-      @action="openCreate"
+      theme="indigo"
+      layout="center"
     />
 
     <FoodListToolbar
@@ -47,7 +47,7 @@ const handleSuccess = () => fetchFoods()
       @sort-change="handleSortChange"
     />
 
-    <div class="relative min-h-[300px]">
+    <div class="relative min-h-75">
       <BaseLoading :active="isLoading" text="載入美味中..." theme="indigo" />
 
       <BaseEmptyState
@@ -102,4 +102,10 @@ const handleSuccess = () => fetchFoods()
 
     <FoodFormDialog v-model="showDialog" :edit-data="editingFood" @success="handleSuccess" />
   </div>
+  <button
+    @click="openCreate()"
+    class="app-fab-glass"
+  >
+    <el-icon><i-ep-plus /></el-icon>
+  </button>
 </template>

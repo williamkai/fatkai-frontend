@@ -1,71 +1,36 @@
 <script setup lang="ts">
-import { dietLogAPI } from '../api'
-import { MEAL_TYPE, MEAL_TYPE_LABEL, type DietLogItem, type MealType } from '../types'
+import { MEAL_TYPE, MEAL_TYPE_LABEL, type MealType } from '../types'
 
-const { loading, logs, summary, selectedDate, fetchDietData, updateLog } = useDietLog()
-
+const { loading, dashboard, selectedDate, fetchDietData, updateLog, deleteLog } = useDietLog()
 const isManagerVisible = ref(false)
 const activeMealType = ref<MealType>(MEAL_TYPE.BREAKFAST)
+const MEAL_ORDER: MealType[] = [
+  MEAL_TYPE.BREAKFAST,
+  MEAL_TYPE.LUNCH,
+  MEAL_TYPE.DINNER,
+  MEAL_TYPE.SNACK,
+]
 
-interface MealGroup {
-  name: string
-  items: DietLogItem[]
-  icon: string
-  color: string
-}
+const mealGroups = computed(() => {
+  const groupMap = new Map(dashboard.value?.meal_groups.map((g) => [g.meal_type, g]) ?? [])
 
-const groupedLogs = computed<Record<MealType, MealGroup>>(() => {
-  const groups: Record<MealType, MealGroup> = {
-    [MEAL_TYPE.BREAKFAST]: {
-      name: MEAL_TYPE_LABEL.breakfast,
-      items: [],
-      icon: '☕',
-      color: 'bg-orange-400',
-    },
-    [MEAL_TYPE.LUNCH]: {
-      name: MEAL_TYPE_LABEL.lunch,
-      items: [],
-      icon: '🍱',
-      color: 'bg-green-500',
-    },
-    [MEAL_TYPE.DINNER]: {
-      name: MEAL_TYPE_LABEL.dinner,
-      items: [],
-      icon: '🍽️',
-      color: 'bg-indigo-500',
-    },
-    [MEAL_TYPE.SNACK]: { name: MEAL_TYPE_LABEL.snack, items: [], icon: '🍪', color: 'bg-pink-400' },
-  }
-
-  logs.value.forEach((log) => {
-    const group = groups[log.meal_type]
-    if (group) {
-      group.items.push(log)
-    }
-  })
-  return groups
+  return MEAL_ORDER.map((mealType) => ({
+    meal_type: mealType,
+    meal_type_label: MEAL_TYPE_LABEL[mealType],
+    total_calories: groupMap.get(mealType)?.total_calories ?? 0,
+    logs: groupMap.get(mealType)?.logs ?? [],
+  }))
 })
+const MEAL_UI: Record<string, { icon: string; color: string }> = {
+  breakfast: { icon: '☕', color: 'bg-orange-400' },
+  lunch: { icon: '🍱', color: 'bg-green-500' },
+  dinner: { icon: '🍽️', color: 'bg-indigo-500' },
+  snack: { icon: '🍪', color: 'bg-pink-400' },
+}
 
 const openAddDialog = (mealType: MealType) => {
   activeMealType.value = mealType
   isManagerVisible.value = true
-}
-
-const handleDelete = async (id: number) => {
-  try {
-    await ElMessageBox.confirm('確定要刪除這筆紀錄嗎？數值將被扣除。', '刪除確認', {
-      confirmButtonText: '刪除',
-      cancelButtonText: '取消',
-      type: 'warning',
-      center: true,
-    })
-
-    await dietLogAPI.delete(id)
-    ElMessage.success('已刪除紀錄')
-    await fetchDietData()
-  } catch (error) {
-    if (error !== 'cancel') console.error(error)
-  }
 }
 
 const handleUpdate = async (id: number, servingCount: number) => {
@@ -79,25 +44,25 @@ const handleUpdate = async (id: number, servingCount: number) => {
       title="飲食紀錄"
       subtitle="WE ARE WHAT WE EAT"
       icon="🥑"
-      theme="indigo"
+      theme="blue"
       layout="center"
     />
 
-    <DietLogSummary v-model="selectedDate" :summary="summary" :loading="loading" />
-
-    <div class="relative min-h-[200px] space-y-6">
+    <DietLogSummary v-model="selectedDate" :dashboard="dashboard" :loading="loading" />
+    <DietLogChart :dashboard="dashboard" />
+    <div class="relative min-h-50 space-y-6">
       <BaseLoading :active="loading" text="計算卡路里中..." theme="indigo" />
 
       <DietLogMealGroup
-        v-for="(group, type) in groupedLogs"
-        :key="type"
-        :title="group.name"
-        :items="group.items"
-        :icon="group.icon"
-        :color="group.color"
+        v-for="group in mealGroups"
+        :key="group.meal_type"
+        :title="group.meal_type_label"
+        :items="group.logs"
+        :icon="MEAL_UI[group.meal_type]?.icon ?? '🍴'"
+        :color="MEAL_UI[group.meal_type]?.color ?? 'bg-gray-400'"
         :loading="loading"
-        @add="openAddDialog(type as MealType)"
-        @delete="handleDelete"
+        @add="openAddDialog(group.meal_type as MealType)"
+        @delete="deleteLog"
         @update="handleUpdate"
       />
     </div>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { FormInstance, FormRules } from 'element-plus'
-import { foodItemAPI } from '../api'
+import { useFoodList } from '../composables/useFoodList'
 import type { CreateFoodData, FoodItem } from '../types'
 
 const props = defineProps<{
@@ -12,6 +12,8 @@ const emit = defineEmits<{
   (e: 'update:modelValue', val: boolean): void
   (e: 'success'): void
 }>()
+
+const { createFood, updateFood } = useFoodList()
 
 const formRef = ref<FormInstance>()
 const isSubmitting = ref(false)
@@ -100,17 +102,18 @@ const handleSubmit = async () => {
     if (valid) {
       isSubmitting.value = true
       try {
+        let success = false
+
         if (isEditMode.value && props.editData?.id) {
-          await foodItemAPI.update(props.editData.id, formData)
-          ElMessage.success('更新成功！')
+          success = await updateFood(props.editData.id, formData)
         } else {
-          await foodItemAPI.create(formData)
-          ElMessage.success('新增成功！')
+          success = await createFood(formData)
         }
-        emit('success')
-        emit('update:modelValue', false)
-      } catch (error) {
-        console.error(error)
+
+        if (success) {
+          emit('success')
+          emit('update:modelValue', false)
+        }
       } finally {
         isSubmitting.value = false
       }
@@ -130,6 +133,7 @@ const handleDialogClose = () => {
     :loading="isSubmitting"
     :confirm-text="isEditMode ? '儲存變更' : '確認新增'"
     width="600px"
+    :close-on-press-escape="false"
     @update:model-value="emit('update:modelValue', $event)"
     @confirm="handleSubmit"
     @close="handleDialogClose"
@@ -158,7 +162,7 @@ const handleDialogClose = () => {
               :min="0.1"
               :precision="1"
               :controls="false"
-              class="!w-full"
+              class="w-full!"
             />
           </el-form-item>
           <el-form-item label="單位" prop="serving_unit" class="col-span-1">
@@ -170,7 +174,7 @@ const handleDialogClose = () => {
               :min="1"
               :precision="0"
               :controls="false"
-              class="!w-full"
+              class="w-full!"
             />
           </el-form-item>
         </div>
@@ -184,7 +188,7 @@ const handleDialogClose = () => {
         </h4>
 
         <el-form-item label="熱量 (Calories)" prop="calories">
-          <el-input-number v-model="formData.calories" :min="0" class="!w-full" size="large" />
+          <el-input-number v-model="formData.calories" :min="0" class="w-full!" size="large" />
         </el-form-item>
 
         <div class="grid grid-cols-3 gap-3">
@@ -194,7 +198,7 @@ const handleDialogClose = () => {
               :min="0"
               :precision="1"
               :controls="false"
-              class="!w-full"
+              class="w-full!"
             />
           </el-form-item>
           <el-form-item label="脂肪 (F)" prop="fat">
@@ -203,7 +207,7 @@ const handleDialogClose = () => {
               :min="0"
               :precision="1"
               :controls="false"
-              class="!w-full"
+              class="w-full!"
             />
           </el-form-item>
           <el-form-item label="碳水 (C)" prop="carbohydrates">
@@ -212,7 +216,7 @@ const handleDialogClose = () => {
               :min="0"
               :precision="1"
               :controls="false"
-              class="!w-full"
+              class="w-full!"
             />
           </el-form-item>
         </div>
@@ -240,7 +244,7 @@ const handleDialogClose = () => {
               :min="0"
               :precision="1"
               :controls="false"
-              class="!w-full"
+              class="w-full!"
             />
           </el-form-item>
           <el-form-item label="膳食纖維 (Fiber)">
@@ -249,7 +253,7 @@ const handleDialogClose = () => {
               :min="0"
               :precision="1"
               :controls="false"
-              class="!w-full"
+              class="w-full!"
             />
           </el-form-item>
           <el-form-item label="鈉 (Sodium - mg)">
@@ -258,7 +262,7 @@ const handleDialogClose = () => {
               :min="0"
               :precision="0"
               :controls="false"
-              class="!w-full"
+              class="w-full!"
             />
           </el-form-item>
           <div class="col-span-2 border-t my-1"></div>
@@ -268,7 +272,7 @@ const handleDialogClose = () => {
               :min="0"
               :precision="1"
               :controls="false"
-              class="!w-full"
+              class="w-full!"
             />
           </el-form-item>
           <el-form-item label="反式脂肪">
@@ -277,7 +281,7 @@ const handleDialogClose = () => {
               :min="0"
               :precision="1"
               :controls="false"
-              class="!w-full"
+              class="w-full!"
             />
           </el-form-item>
         </div>

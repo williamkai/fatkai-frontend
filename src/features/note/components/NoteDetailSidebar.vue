@@ -2,9 +2,9 @@
 const props = defineProps<{
   toc: { level: number; text: string }[]
 }>()
-
 const emit = defineEmits<{
   (e: 'jump', index: number): void
+  (e: 'goback'): void
   (e: 'edit'): void
   (e: 'delete'): void
 }>()
@@ -20,7 +20,6 @@ const {
   toggleAllCollapse,
   isVisible,
 } = useNoteToc(() => props.toc)
-
 const handleJump = (index: number) => {
   emit('jump', index)
 }
@@ -72,15 +71,23 @@ const scrollToBottom = () => {
       <div class="w-px h-4 bg-gray-200 dark:bg-zinc-700 mx-1"></div>
 
       <button
+        @click="emit('goback')"
+        class="p-1 text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-zinc-800 rounded-lg transition-all"
+        title="回上一頁"
+      >
+        <el-icon><i-ep-back /></el-icon>
+      </button>
+
+      <button
         @click="emit('edit')"
-        class="p-2 text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-zinc-800 rounded-lg transition-all"
+        class="p-1 text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-zinc-800 rounded-lg transition-all"
         title="編輯"
       >
         <el-icon><i-ep-edit /></el-icon>
       </button>
       <button
         @click="emit('delete')"
-        class="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-all"
+        class="p-1 text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-all"
         title="刪除"
       >
         <el-icon><i-ep-delete /></el-icon>
@@ -104,7 +111,7 @@ const scrollToBottom = () => {
     <transition name="pop-up">
       <div
         v-show="isMenuOpen"
-        class="fixed bottom-24 right-4 z-40 w-54 h-[320px] max-h-[60vh] flex flex-col bg-white/40 dark:bg-[#1c1c1e]/60 backdrop-blur-2xl rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.12)] border border-white/60 dark:border-white/10 overflow-hidden"
+        class="fixed bottom-24 right-4 z-40 w-54 h-80 max-h-[60vh] flex flex-col bg-white/20 dark:bg-[#1c1c1e]/20 backdrop-blur-sm rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.12)] border border-white/60 dark:border-white/10 overflow-hidden"
       >
         <div
           class="p-3 pb-0.5 mb-0.5 border-b border-gray-200/50 dark:border-zinc-700/50 shrink-0 bg-white/40 dark:bg-zinc-900/40"
@@ -146,11 +153,22 @@ const scrollToBottom = () => {
 
           <div class="flex items-center gap-0.5">
             <button
+              @click="emit('goback')"
+              class="group p-2 text-gray-500 hover:text-indigo-600 hover:bg-indigo-50 dark:text-gray-400 dark:hover:bg-zinc-700/50 rounded-xl transition-all duration-200 active:scale-90"
+              title="返回上一頁"
+            >
+              <el-icon class="transition-transform group-hover:-translate-x-0.5">
+                <i-ep-back />
+              </el-icon>
+            </button>
+            <button
               @click="emit('edit')"
               class="p-1.5 text-gray-500 hover:text-indigo-600 hover:bg-indigo-50 dark:text-gray-400 dark:hover:bg-zinc-700 rounded-lg transition-all"
               title="編輯"
             >
-              <el-icon><i-ep-edit /></el-icon>
+              <el-icon class="transition-transform group-hover:-translate-x-0.5"
+                ><i-ep-edit
+              /></el-icon>
             </button>
             <button
               @click="emit('delete')"
@@ -178,7 +196,7 @@ const scrollToBottom = () => {
 
     <button
       @click="isMenuOpen = !isMenuOpen"
-      class="fixed bottom-6 right-4 z-50 w-14 h-14 flex items-center justify-center rounded-full active:scale-95 transition-all duration-300 bg-white dark:bg-zinc-900 border-2 border-gray-400 dark:border-zinc-500 shadow-md text-gray-700 dark:text-gray-200 hover:border-gray-500 dark:hover:border-zinc-400 hover:shadow-lg"
+      class="app-fab-glass"
     >
       <el-icon
         :size="24"

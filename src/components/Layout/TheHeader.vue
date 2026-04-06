@@ -7,6 +7,7 @@ const isMenuOpen = ref(false)
 const links = computed<MenuItem[]>(() => {
   const baseLinks: MenuItem[] = [
     { name: '首頁', path: '/' },
+    { name: '功能指南', path: '/guide' },
     { name: '關於', path: '/about' },
   ]
 
@@ -22,6 +23,7 @@ const links = computed<MenuItem[]>(() => {
       children: [
         { name: '飲食紀錄', path: '/diet-log', requiredModule: SystemModuleCode.DIET_LOG },
         { name: '健身紀錄', path: '/workout-log', requiredModule: SystemModuleCode.WORKOUT_LOG },
+        { name: '體態紀錄', path: '/body-metric', requiredModule: SystemModuleCode.BODY_METRIC },
       ],
     },
     {
@@ -60,7 +62,7 @@ const links = computed<MenuItem[]>(() => {
 })
 
 const headerClass =
-  'fixed top-4 left-4 right-4 h-16 z-[100] px-4 flex items-center justify-between transition-all rounded-2xl border border-white/20 shadow-xl bg-white/60 backdrop-blur-sm dark:bg-zinc-800/60 dark:border-zinc-700'
+  'app-z-site-header fixed top-4 left-4 right-4 h-16 px-4 flex items-center justify-between transition-all rounded-2xl border border-white/20 shadow-xl bg-white/60 backdrop-blur-sm dark:bg-zinc-800/60 dark:border-zinc-700'
 </script>
 
 <template>

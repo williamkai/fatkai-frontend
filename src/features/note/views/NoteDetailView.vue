@@ -1,12 +1,11 @@
 <script setup lang="ts">
-import { noteAPI } from '../api'
 import type { NoteRead } from '../types'
 
 const route = useRoute()
 const router = useRouter()
 
 const note = ref<NoteRead | null>(null)
-const isLoading = ref(false)
+const { isLoading, getNote, deleteNote } = useNote()
 
 interface TOCItem {
   level: number
@@ -38,10 +37,8 @@ const scrollToHeading = (index: number) => {
   const targetHeader = headers[index]
   if (targetHeader) {
     const offset = 100
-
     const elementPosition = targetHeader.getBoundingClientRect().top
     const offsetPosition = elementPosition + window.scrollY - offset
-
     window.scrollTo({
       top: offsetPosition,
       behavior: 'smooth',
@@ -49,21 +46,14 @@ const scrollToHeading = (index: number) => {
   }
 }
 
-const fetchNote = async () => {
-  isLoading.value = true
-  try {
-    const id = Number(route.params.id)
-    const res = await noteAPI.getById(id)
-    if (res.result) {
-      note.value = res.data
-      extractTOC(res.data.content)
-    }
-  } catch (error) {
-    console.error('Fetch note error:', error)
-    ElMessage.error('無法載入筆記')
+const fetchNoteData = async () => {
+  const id = Number(route.params.id)
+  const data = await getNote(id)
+  if (data) {
+    note.value = data
+    extractTOC(data.content)
+  } else {
     router.back()
-  } finally {
-    isLoading.value = false
   }
 }
 
@@ -77,23 +67,11 @@ const goToEdit = () => {
 
 const confirmDelete = async () => {
   if (!note.value) return
-  try {
-    await ElMessageBox.confirm('確定要永久刪除這則筆記嗎？', '刪除確認', {
-      type: 'warning',
-      confirmButtonClass: 'el-button--danger',
-    })
-
-    const res = await noteAPI.delete(note.value.id)
-    if (res) {
-      ElMessage.success('筆記已刪除')
-      router.push({ name: 'NoteList' })
-    }
-  } catch {
-    // 使用者取消
-  }
+  const success = await deleteNote(note.value.id)
+  if (success) router.push({ name: 'NoteList' })
 }
 
-onMounted(fetchNote)
+onMounted(fetchNoteData)
 </script>
 
 <template>
@@ -127,7 +105,7 @@ onMounted(fetchNote)
 
             <div v-if="note.tags" class="flex flex-wrap gap-2">
               <span
-                v-for="tag in note.tags.split(',').filter((t) => t.trim())"
+                v-for="tag in note.tags"
                 :key="tag"
                 class="bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 px-2.5 py-0.5 rounded-md font-medium"
               >
@@ -145,6 +123,7 @@ onMounted(fetchNote)
           <NoteDetailSidebar
             :toc="toc"
             @jump="scrollToHeading"
+            @goback="goBack"
             @edit="goToEdit"
             @delete="confirmDelete"
           />

@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import { formatDateLocal } from '@/core/date'
 import { useWorkoutLog } from '../composables/useWorkoutLog'
 import type { CreateWorkoutLogData, WorkoutLogItem } from '../types'
-import { formatDateLocal } from '@/core/date'
 
 const {
   loading,
@@ -18,6 +18,7 @@ const {
 } = useWorkoutLog()
 
 const isSessionManagerOpen = ref(false)
+const isSubmitting = ref(false)
 const editingLog = ref<WorkoutLogItem | null>(null)
 const targetDate = ref('')
 const defaultTitle = ref('日常訓練')
@@ -42,13 +43,24 @@ const openEditSession = (log: WorkoutLogItem) => {
 }
 
 const handleSessionSubmit = async (data: CreateWorkoutLogData) => {
-  if (editingLog.value) {
-    await updateLog(editingLog.value.id, data)
-  } else {
-    await createLog(data)
+  isSubmitting.value = true // 開啟 Loading 防止連點
+  try {
+    let isSuccess = false
+    if (editingLog.value) {
+      isSuccess = await updateLog(editingLog.value.id, data)
+    } else {
+      isSuccess = await createLog(data)
+    }
+
+    if (!isSuccess) return // 失敗就中斷，不關閉視窗
+
+    isSessionManagerOpen.value = false
+    editingLog.value = null
+  } catch {
+    // create/update 錯誤已由 API／composable 處理；此處僅接住非預期例外
+  } finally {
+    isSubmitting.value = false // 無論成功失敗，都解除 Loading 狀態
   }
-  isSessionManagerOpen.value = false
-  editingLog.value = null
 }
 
 const handleDateRangeUpdate = (newRange: { start: string; end: string }) => {
@@ -60,7 +72,7 @@ const handleDateRangeUpdate = (newRange: { start: string; end: string }) => {
 </script>
 
 <template>
-  <div class="max-w-6xl mx-auto space-y-6 pb-24">
+  <div class="max-w-4xl mx-auto space-y-6 pb-24">
     <PageHeader
       title="健身日記"
       subtitle="NO PAIN, NO GAIN"
@@ -79,7 +91,7 @@ const handleDateRangeUpdate = (newRange: { start: string; end: string }) => {
       @search="fetchWorkoutLogs"
     />
 
-    <div class="relative min-h-[400px]">
+    <div class="relative min-h-100">
       <BaseLoading :active="loading" text="讀取訓練紀錄..." theme="orange" />
 
       <div v-if="!loading">
@@ -150,7 +162,8 @@ const handleDateRangeUpdate = (newRange: { start: string; end: string }) => {
               </button>
               <button
                 @click.stop="deleteLog(log.id)"
-                class="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition"
+                class="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 rounded-lg transition"
+                title="刪除"
               >
                 <el-icon><i-ep-delete /></el-icon>
               </button>
@@ -160,19 +173,21 @@ const handleDateRangeUpdate = (newRange: { start: string; end: string }) => {
       </div>
     </div>
 
-    <button
-      @click="startWorkout"
-      class="fixed bottom-6 right-4 z-50 w-14 h-14 flex items-center justify-center rounded-full active:scale-95 transition-all duration-300 bg-white dark:bg-zinc-900 border-2 border-gray-400 dark:border-zinc-500 shadow-md text-gray-700 dark:text-gray-200 hover:border-gray-500 dark:hover:border-zinc-400 hover:shadow-lg"
-    >
-      <el-icon><i-ep-plus /></el-icon>
-    </button>
-
     <WorkoutSessionManager
       v-model:visible="isSessionManagerOpen"
       :record-date="targetDate"
       :default-title="defaultTitle"
       :edit-data="editingLog"
+      :is-submitting="isSubmitting"
       @submit="handleSessionSubmit"
     />
+
+    <button
+      @click="startWorkout"
+      class="app-fab-solid"
+      type="button"
+    >
+      <el-icon><i-ep-plus /></el-icon>
+    </button>
   </div>
 </template>
