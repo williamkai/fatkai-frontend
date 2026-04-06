@@ -5,6 +5,13 @@
 /* ★ Tailwind v4：class 模式 dark mode ★ */
 @variant dark (&:where(.dark, .dark *));
 
+/* 錨點跳轉（首頁「如何開始」等）：尊重減少動態效果偏好 */
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
 /* =============================================
    1. CSS 變數 & 全站 z-index 層級系統
    ============================================= */

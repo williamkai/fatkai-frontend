@@ -32,6 +32,7 @@ onMounted(fetchAccessLogs)
         <el-radio-button value="pending">待審核</el-radio-button>
         <el-radio-button value="active">已開通</el-radio-button>
         <el-radio-button value="rejected">已拒絕</el-radio-button>
+        <el-radio-button value="revoked">已撤銷</el-radio-button>
       </el-radio-group>
     </div>
 

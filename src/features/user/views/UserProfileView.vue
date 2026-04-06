@@ -1,5 +1,18 @@
 <script setup lang="ts">
+const route = useRoute()
 const activeTab = ref('profile')
+
+watch(
+  () => route.query.tab,
+  (tab) => {
+    if (tab === 'modules') {
+      activeTab.value = 'modules'
+    } else if (tab === 'profile') {
+      activeTab.value = 'profile'
+    }
+  },
+  { immediate: true },
+)
 </script>
 
 <template>

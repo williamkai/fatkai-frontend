@@ -36,6 +36,7 @@ declare module 'vue' {
     DietLogManager: typeof import('./features/diet-log/components/DietLogManager.vue')['default']
     DietLogMealGroup: typeof import('./features/diet-log/components/DietLogMealGroup.vue')['default']
     DietLogSummary: typeof import('./features/diet-log/components/DietLogSummary.vue')['default']
+    ElAlert: typeof import('element-plus/es')['ElAlert']
     ElButton: typeof import('element-plus/es')['ElButton']
     ElConfigProvider: typeof import('element-plus/es')['ElConfigProvider']
     ElDatePicker: typeof import('element-plus/es')['ElDatePicker']

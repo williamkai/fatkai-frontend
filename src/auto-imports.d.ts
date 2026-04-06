@@ -93,6 +93,7 @@ declare global {
   const useRestTimer: typeof import('./features/workout-log/composables/useRestTimer').useRestTimer
   const useRoute: typeof import('vue-router').useRoute
   const useRouter: typeof import('vue-router').useRouter
+  const useSiteGuideModuleCta: typeof import('./features/home/composables/useSiteGuide').useSiteGuideModuleCta
   const useSlots: typeof import('vue').useSlots
   const useTemplateRef: typeof import('vue').useTemplateRef
   const useThemeStore: typeof import('./stores/theme').useThemeStore
@@ -125,6 +126,9 @@ declare global {
   // @ts-ignore
   export type { UseFoodListOptions } from './features/food-library/composables/useFoodList'
   import('./features/food-library/composables/useFoodList')
+  // @ts-ignore
+  export type { GuideModuleCtaKind, GuideModuleCta } from './features/home/composables/useSiteGuide'
+  import('./features/home/composables/useSiteGuide')
   // @ts-ignore
   export type { UseNoteListOptions } from './features/note/composables/useNoteList'
   import('./features/note/composables/useNoteList')

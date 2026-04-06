@@ -15,6 +15,14 @@ const emit = defineEmits<{
   (e: 'edit', item: BodyMetricItem): void
   (e: 'delete', id: number): void
 }>()
+
+function onEditItem(item: BodyMetricItem) {
+  emit('edit', item)
+}
+
+function onDeleteItem(item: BodyMetricItem) {
+  emit('delete', item.id)
+}
 </script>
 
 <template>
@@ -46,11 +54,7 @@ const emit = defineEmits<{
 
       <div v-else class="space-y-4">
         <BodyMetricTrendChart :items="items" :date-range="currentChartRange" />
-        <BodyMetricHistoryList
-          :items="items"
-          @edit="(item) => emit('edit', item)"
-          @delete="(item) => emit('delete', item.id)"
-        />
+        <BodyMetricHistoryList :items="items" @edit="onEditItem" @delete="onDeleteItem" />
       </div>
     </div>
   </div>
