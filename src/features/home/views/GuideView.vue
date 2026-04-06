@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { MODULE_NAME_MAP } from '@/core/constants'
+import { useSiteGuideModuleCta } from '../composables/useSiteGuide'
 import {
   GUIDE_MODULES,
   GUIDE_MODULE_CATEGORY_LABEL,
   type GuideModuleCategory,
   type GuideModuleEntry,
 } from '../data/guideModules'
-import { useSiteGuideModuleCta } from '../composables/useSiteGuide'
 
 const authStore = useAuthStore()
 const { getModuleCta, profileModulesHref } = useSiteGuideModuleCta()
@@ -174,30 +174,72 @@ const guideSections = computed(() => {
       </h2>
       <BaseCard class="p-5 sm:p-7!">
         <p
-          class="text-sm sm:text-base md:text-lg text-gray-600 dark:text-gray-300 leading-relaxed mb-4"
+          class="text-sm sm:text-base md:text-lg text-gray-600 dark:text-gray-300 leading-relaxed mb-6"
         >
-          登入後才能點模組；審核通過後，上面選單才會長出對應入口——沒開到的不是壞掉，是還沒放行。
+          登入後至模組廣場點選需要的功能；審核通過後，頂部選單才會長出對應入口。
         </p>
-        <ol
-          class="list-decimal list-inside space-y-3 text-sm sm:text-base text-gray-600 dark:text-gray-300 leading-relaxed"
+
+        <div
+          class="mb-6 p-4 sm:p-5 rounded-xl bg-indigo-50/80 dark:bg-indigo-900/20 border border-indigo-100 dark:border-indigo-800/50"
         >
-          <li>請先完成上方<strong>註冊與信箱驗證</strong>並成功登入。</li>
+          <h4
+            class="text-sm sm:text-base font-bold text-indigo-800 dark:text-indigo-300 mb-2 flex items-center gap-2"
+          >
+            💡 申請前強烈建議：先補全基本資料
+          </h4>
+          <p class="text-sm text-indigo-700 dark:text-indigo-400/90 leading-relaxed">
+            請先至「帳戶設定 >
+            基本資料」填妥<strong>性別、生日與營養素比例</strong>。「身體數據模組」依賴這些數值計算
+            TDEE，若空白將無法正常產出數據。
+          </p>
+        </div>
+
+        <ol
+          class="list-decimal list-inside space-y-4 text-sm sm:text-base text-gray-600 dark:text-gray-300 leading-relaxed"
+        >
+          <li>請先完成<strong>註冊與信箱驗證</strong>並成功登入。</li>
           <li>
-            開啟
+            前往
             <RouterLink
               :to="authStore.user ? profileModulesHref : '/login'"
               class="text-indigo-600 dark:text-indigo-400 font-bold hover:underline"
               >帳戶設定</RouterLink
             >
-            ，切換至<strong>「模組廣場」</strong>分頁。
+            ，切換至<strong>「模組廣場」</strong>。
           </li>
           <li>
-            送出欲使用模組之申請；審核通過後，頂部導覽列會出現對應功能入口（與本頁「進入功能」連結一致）。
+            建議依需求<strong>打包申請</strong>：
+            <ul
+              class="list-disc list-inside ml-6 sm:ml-7 mt-3 space-y-2 text-sm text-gray-500 dark:text-gray-400"
+            >
+              <li><strong>飲食套餐：</strong>食物資料庫 ＋ 飲食紀錄（高度連動）</li>
+              <li><strong>健身套餐：</strong>動作資料庫 ＋ 健身紀錄（高度連動）</li>
+              <li><strong>身體數據：</strong>記錄體重、體脂與計算 TDEE</li>
+              <li class="text-gray-400 dark:text-gray-500">
+                <strong>筆記模組：</strong>施工中，敬請期待
+              </li>
+            </ul>
           </li>
         </ol>
-        <p class="mt-4 text-xs sm:text-sm text-gray-500 dark:text-gray-400 leading-relaxed">
-          申請被拒或權限被收回，請依通知處理；別用同一理由狂送，審核的人也是會累的。
-        </p>
+
+        <div class="mt-8 pt-5 border-t border-gray-100 dark:border-zinc-800">
+          <h4 class="text-sm font-bold text-gray-900 dark:text-white mb-3">⚠️ 申請與使用須知</h4>
+          <ul
+            class="space-y-3 text-sm text-gray-500 dark:text-gray-400 leading-relaxed list-disc list-inside"
+          >
+            <li>
+              <strong class="text-gray-700 dark:text-gray-300">共用資源規範：</strong
+              >食物與動作資料庫為全站共用，請維持資料整潔。若有惡意破壞或亂建資料之行為，站方將收回模組權限。
+            </li>
+            <li>
+              <strong class="text-gray-700 dark:text-gray-300">硬體限制：</strong
+              >本站運行於個人自建之老舊伺服器，資源有限。若遇申請被拒，通常是為保護伺服器效能，詳情請見
+              <RouterLink to="/about" class="text-indigo-600 dark:text-indigo-400 hover:underline"
+                >關於本站</RouterLink
+              >。
+            </li>
+          </ul>
+        </div>
       </BaseCard>
     </section>
 

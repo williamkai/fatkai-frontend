@@ -469,3 +469,28 @@ body {
 .dark .app-custom-form .el-select__wrapper.is-focused {
   box-shadow: 0 0 0 1px #6366f1 inset !important;
 }
+
+/* =============================================
+   12. Element Plus：Alert (暗黑模式)
+   ============================================= */
+.dark .el-alert {
+  border: 1px solid transparent;
+}
+
+/* Warning 類型 (琥珀色系) */
+.dark .el-alert--warning {
+  --el-alert-bg-color: rgba(245, 158, 11, 0.15) !important; /* amber-500 @ 15% */
+  --el-alert-text-color: #fcd34d !important; /* amber-300 */
+  --el-alert-title-color: #fde68a !important; /* amber-200 */
+  --el-alert-icon-color: #f59e0b !important; /* amber-500 */
+  border-color: rgba(245, 158, 11, 0.3);
+}
+
+/* Info 類型 (靛藍/灰藍色系) */
+.dark .el-alert--info {
+  --el-alert-bg-color: rgba(99, 102, 241, 0.15) !important; /* indigo-500 @ 15% */
+  --el-alert-text-color: #a5b4fc !important; /* indigo-300 */
+  --el-alert-title-color: #c7d2fe !important; /* indigo-200 */
+  --el-alert-icon-color: #6366f1 !important; /* indigo-500 */
+  border-color: rgba(99, 102, 241, 0.3);
+}
