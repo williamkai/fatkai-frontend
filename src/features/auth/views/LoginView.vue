@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { FormInstance, FormRules } from 'element-plus'
-import { useAuth } from '../composables/useAuth'
+import TurnstileField from '../components/TurnstileField.vue'
 import type { LoginData } from '../types'
 
 const route = useRoute()
@@ -17,12 +17,16 @@ onMounted(() => {
 })
 
 const formRef = ref<FormInstance>()
-const loginForm = reactive<LoginData>({
+const loginForm = reactive({
   username: '',
   password: '',
 })
 
-const rules = reactive<FormRules<LoginData>>({
+const turnstileToken = ref('')
+const turnstileFieldRef = ref<InstanceType<typeof TurnstileField> | null>(null)
+
+type LoginFormFields = Pick<LoginData, 'username' | 'password'>
+const rules = reactive<FormRules<LoginFormFields>>({
   username: [{ required: true, message: '請輸入帳號', trigger: 'blur' }],
   password: [{ required: true, message: '請輸入密碼', trigger: 'blur' }],
 })
@@ -33,12 +37,24 @@ const handleSubmit = async () => {
   await formRef.value.validate(async (valid) => {
     if (!valid) return
 
-    const data = await login(loginForm)
+    if (!turnstileToken.value) {
+      ElMessage.warning('請先完成人機驗證')
+      return
+    }
+
+    const payload: LoginData = {
+      username: loginForm.username,
+      password: loginForm.password,
+      turnstile_token: turnstileToken.value,
+    }
+
+    const data = await login(payload)
     if (data) {
       authStore.loginSuccess(data)
       router.push('/home')
     } else {
       loginForm.password = ''
+      turnstileFieldRef.value?.reset()
     }
   })
 }
@@ -94,6 +110,13 @@ const handleSubmit = async () => {
             </el-input>
           </el-form-item>
         </div>
+
+        <TurnstileField
+          ref="turnstileFieldRef"
+          v-model="turnstileToken"
+          size="flexible"
+          class="mt-2"
+        />
 
         <el-button
           type="primary"

@@ -1,0 +1,34 @@
+/**
+ * 僅載入一次 Cloudflare Turnstile api.js，供多個頁面共用。
+ */
+const SCRIPT_SRC = 'https://challenges.cloudflare.com/turnstile/v0/api.js'
+
+let loadPromise: Promise<void> | null = null
+
+export function loadTurnstileScript(): Promise<void> {
+  if (typeof window === 'undefined') {
+    return Promise.resolve()
+  }
+  if (window.turnstile) {
+    return Promise.resolve()
+  }
+  if (loadPromise) {
+    return loadPromise
+  }
+  loadPromise = new Promise<void>((resolve, reject) => {
+    const existing = document.querySelector(`script[src="${SCRIPT_SRC}"]`)
+    if (existing) {
+      existing.addEventListener('load', () => resolve(), { once: true })
+      existing.addEventListener('error', () => reject(new Error('Turnstile 腳本載入失敗')), { once: true })
+      return
+    }
+    const script = document.createElement('script')
+    script.src = SCRIPT_SRC
+    script.async = true
+    script.defer = true
+    script.onload = () => resolve()
+    script.onerror = () => reject(new Error('Turnstile 腳本載入失敗'))
+    document.head.appendChild(script)
+  })
+  return loadPromise
+}

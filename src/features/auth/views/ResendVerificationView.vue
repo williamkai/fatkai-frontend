@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import type { FormInstance, FormRules } from 'element-plus'
-import { useAuth } from '../composables/useAuth'
+import TurnstileField from '../components/TurnstileField.vue'
 
 const { resendVerification, isLoading } = useAuth()
 const formRef = ref<FormInstance>()
+
+const turnstileToken = ref('')
+const turnstileFieldRef = ref<InstanceType<typeof TurnstileField> | null>(null)
 
 const form = reactive({ email: '' })
 const rules = reactive<FormRules>({
@@ -21,9 +24,19 @@ const handleSubmit = async () => {
   await formRef.value.validate(async (valid) => {
     if (!valid) return
 
-    const success = await resendVerification({ email: form.email })
+    if (!turnstileToken.value) {
+      ElMessage.warning('請先完成人機驗證')
+      return
+    }
+
+    const success = await resendVerification({
+      email: form.email,
+      turnstile_token: turnstileToken.value,
+    })
     if (success) {
       isSent.value = true
+    } else {
+      turnstileFieldRef.value?.reset()
     }
   })
 }
@@ -76,6 +89,13 @@ const handleSubmit = async () => {
             </el-input>
           </el-form-item>
         </div>
+
+        <TurnstileField
+          ref="turnstileFieldRef"
+          v-model="turnstileToken"
+          size="compact"
+          class="mt-2"
+        />
 
         <el-button
           type="primary"

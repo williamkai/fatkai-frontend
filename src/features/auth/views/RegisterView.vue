@@ -1,10 +1,13 @@
 <script setup lang="ts">
-import { useAuth } from '../composables/useAuth'
-import type { RegisterData } from '../types'
 import type { FormInstance, FormRules } from 'element-plus'
+import TurnstileField from '../components/TurnstileField.vue'
+import type { RegisterData } from '../types'
 
 const router = useRouter()
 const { register, isLoading } = useAuth()
+
+const turnstileToken = ref('')
+const turnstileFieldRef = ref<InstanceType<typeof TurnstileField> | null>(null)
 
 const formRef = ref<FormInstance>()
 // 這裡多加一個 confirmPassword 用於前端驗證，送出 API 時再濾掉
@@ -49,10 +52,16 @@ const handleSubmit = async () => {
   await formRef.value.validate(async (valid) => {
     if (!valid) return
 
+    if (!turnstileToken.value) {
+      ElMessage.warning('請先完成人機驗證')
+      return
+    }
+
     const submitData: RegisterData = {
       username: registerForm.username,
       email: registerForm.email,
       password: registerForm.password,
+      turnstile_token: turnstileToken.value,
     }
 
     const success = await register(submitData)
@@ -71,6 +80,7 @@ const handleSubmit = async () => {
     } else {
       registerForm.password = ''
       registerForm.confirmPassword = ''
+      turnstileFieldRef.value?.reset()
     }
   })
 }
@@ -160,6 +170,8 @@ const handleSubmit = async () => {
             </el-input>
           </el-form-item>
         </div>
+
+        <TurnstileField ref="turnstileFieldRef" v-model="turnstileToken" class="mt-2" />
 
         <el-button
           type="primary"

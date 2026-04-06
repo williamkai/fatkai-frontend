@@ -9,6 +9,8 @@ interface ImportMetaEnv {
   readonly VITE_API_BASE_URL: string
   /** 由 vite define 注入之應用程式版本 */
   readonly VITE_APP_VERSION: string
+  /** Cloudflare Turnstile 公開 Site Key（與後端 TURNSTILE_SECRET_KEY 成對） */
+  readonly VITE_TURNSTILE_SITE_KEY: string
 }
 
 interface ImportMeta {

@@ -115,6 +115,7 @@ declare module 'vue' {
     SessionHeader: typeof import('./features/workout-log/components/Session/SessionHeader.vue')['default']
     TheHeader: typeof import('./components/Layout/TheHeader.vue')['default']
     ThemeToggle: typeof import('./components/ThemeToggle/ThemeToggle.vue')['default']
+    TurnstileField: typeof import('./features/auth/components/TurnstileField.vue')['default']
     UserModuleSquare: typeof import('./features/user/components/UserModuleSquare.vue')['default']
     UserProfileForm: typeof import('./features/user/components/UserProfileForm.vue')['default']
     VditorEditor: typeof import('./features/note/components/VditorEditor.vue')['default']

@@ -48,6 +48,7 @@
     "isReadonly": true,
     "isRef": true,
     "isShallow": true,
+    "loadTurnstileScript": true,
     "mapActions": true,
     "mapGetters": true,
     "mapState": true,

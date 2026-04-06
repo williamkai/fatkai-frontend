@@ -23,12 +23,14 @@ export interface RefreshPayload {
 export interface LoginData {
   username: string
   password: string
+  turnstile_token: string
 }
 
 export interface RegisterData {
   username: string
   email: string
   password: string
+  turnstile_token: string
 }
 
 export interface VerifyEmailData {
@@ -37,4 +39,5 @@ export interface VerifyEmailData {
 
 export interface ResendVerificationData {
   email: string
+  turnstile_token: string
 }
