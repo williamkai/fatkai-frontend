@@ -1,3 +1,7 @@
+這份實作非常紮實，特別是採用 **Sliding Window (滑動窗口)** 演算法並堅持 **Fail-closed**
+原則，這在工程實務上是專業且嚴謹的表現。
+將這些細節整合進「技術棧」與「架構說明」中，能顯著提升專案的技術深度感。以下是優化後的程式碼：
+```vue
 <script setup lang="ts">
 const techStack = [
   {
@@ -25,12 +29,49 @@ const techStack = [
     category: 'Backend 後端',
     items: [
       { name: 'Python', color: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300' },
-      { name: 'Fastapi', color: 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300' },
+      { name: 'FastAPI', color: 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300' },
       { name: 'SQLAlchemy', color: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300' },
       {
         name: 'PostgreSQL',
         color: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300',
       },
+      { name: 'Redis', color: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300' },
+    ],
+  },
+  {
+    category: 'DevOps & Infra 部署與基礎設施',
+    items: [
+      {
+        name: 'Ubuntu Server (Home Lab)',
+        color: 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300',
+      },
+      { name: 'Docker', color: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300' },
+      {
+        name: 'GitHub Actions',
+        color: 'bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300',
+      },
+      {
+        name: 'Nginx',
+        color: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300',
+      },
+    ],
+  },
+  {
+    category: 'Security & Services 安全與服務',
+    items: [
+      {
+        name: 'Sliding Window Rate Limit',
+        color: 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300',
+      },
+      {
+        name: 'Cloudflare Turnstile',
+        color: 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300',
+      },
+      {
+        name: 'Cloudflared Tunnel',
+        color: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300',
+      },
+      { name: 'Resend', color: 'bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300' },
     ],
   },
 ]
@@ -41,28 +82,28 @@ const roadmap = [
     title: '飲食資料庫',
     status: '進行中',
     color: 'text-blue-600',
-    desc: '把食物資料塞進資料庫，順便練習 CRUD 手感。',
+    desc: '建立基礎食物數據，連接後端 API 進行 CRUD 操作。',
   },
   {
     phase: 'Phase 2',
     title: '健身紀錄',
     status: '進行中',
     color: 'text-blue-600',
-    desc: '組數重量寫下去，之後才能跟過去的自己吵架。',
+    desc: '設計訓練課表與紀錄邏輯，精確追蹤組數與重量。',
   },
   {
     phase: 'Phase 3',
     title: '體態追蹤',
-    status: '進行中',
+    status: '規劃中',
     color: 'text-blue-600',
-    desc: '體重體脂一併收斂，看看圖表會不會說實話。',
+    desc: '紀錄體重與體脂數據，並與飲食、訓練資料進行交叉比對。',
   },
   {
     phase: 'Future',
     title: '報表與筆記',
-    status: '排隊中',
+    status: '未來展望',
     color: 'text-gray-400',
-    desc: '儀表板畫漂亮一點，筆記順便寫。',
+    desc: '資料視覺化儀表板，並整合 Markdown 筆記系統。',
   },
 ]
 </script>
@@ -80,8 +121,8 @@ const roadmap = [
       <p
         class="text-base sm:text-lg md:text-xl xl:text-2xl text-gray-600 dark:text-gray-300 max-w-2xl xl:max-w-3xl mx-auto leading-relaxed"
       >
-        全端練功場，順便把自己吃練的資料整理一下。<br class="hidden sm:block" />
-        目標很單純：前後端分開、架構乾淨，然後真的用得下去。
+        全端技術實踐場，整合「飲食量化」與「訓練追蹤」。<br class="hidden sm:block" />
+        專注於前後端分離架構、乾淨的模組設計，以及自動化部署流程。
       </p>
     </section>
 
@@ -89,18 +130,19 @@ const roadmap = [
       <h2
         class="text-lg sm:text-xl md:text-2xl font-bold mb-4 sm:mb-5 text-gray-900 dark:text-white"
       >
-        為什麼要挖這個坑？
+        專案初衷
       </h2>
       <div
         class="space-y-4 text-sm sm:text-base md:text-lg text-gray-600 dark:text-gray-300 leading-relaxed"
       >
         <p>
-          現在是 <strong>MVP</strong> 階段：先能跑、能記、能查，再談「像不像商業產品」。
-          核心需求只有一句：<strong>把飲食跟訓練量化</strong>，不要只靠記憶力（它通常不可靠）。
+          目前此專案處於 <strong>MVP (最小可行性產品)</strong> 開發階段。
+          核心目標是解決當下的實際需求：<strong>「量化飲食與訓練資料」</strong>，透過數據而非記憶來管理個人健康。
         </p>
         <p>
-          後端用 <strong>FastAPI</strong>，前端用 <strong>Vue 3</strong>，順便把 Repository、Service
-          那套搬來練手——公司學的，回家也要寫得出來才算真的會。
+          這同時也是我的全端實驗室，後端採用 <strong>FastAPI</strong>，前端使用
+          <strong>Vue 3</strong>。 實踐業界常見的 <strong>Repository Pattern</strong> 與
+          <strong>Service Layer</strong> 架構，確保程式碼的可維護性與可測試性。
         </p>
       </div>
     </BaseCard>
@@ -109,7 +151,94 @@ const roadmap = [
       <h2
         class="text-lg sm:text-xl md:text-2xl xl:text-3xl font-black text-center text-gray-900 dark:text-white"
       >
-        開發路線圖（活著會改）
+        技術棧
+      </h2>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-8">
+        <BaseCard v-for="category in techStack" :key="category.category" class="p-5 sm:p-6!">
+          <h3
+            class="font-bold text-base sm:text-lg text-gray-900 dark:text-white mb-4 border-b border-gray-100 dark:border-zinc-700 pb-2"
+          >
+            {{ category.category }}
+          </h3>
+          <div class="flex flex-wrap gap-2">
+            <span
+              v-for="item in category.items"
+              :key="item.name"
+              :class="`px-3 py-1.5 rounded-full text-xs sm:text-sm font-bold ${item.color}`"
+            >
+              {{ item.name }}
+            </span>
+          </div>
+        </BaseCard>
+      </div>
+    </section>
+
+    <section class="space-y-6 sm:space-y-8">
+      <h2
+        class="text-lg sm:text-xl md:text-2xl xl:text-3xl font-black text-center text-gray-900 dark:text-white"
+      >
+        架構設計與安全防護
+      </h2>
+      <BaseCard class="p-6 sm:p-8!">
+        <div
+          class="space-y-8 text-sm sm:text-base md:text-lg text-gray-600 dark:text-gray-300 leading-relaxed"
+        >
+          <div class="flex flex-col gap-3">
+            <h3 class="font-bold text-gray-900 dark:text-white flex items-center gap-2">
+              🛡️ 安全防護與請求限流
+            </h3>
+            <p>
+              系統整合 <strong>Cloudflare Turnstile</strong> 進行伺服器端人機驗證。針對 API
+              存取，實作了基於 <strong>Redis Sorted Set</strong> 的
+              <strong>Sliding Window (滑動窗口) 限流演算法</strong>：
+            </p>
+            <ul class="list-disc list-inside space-y-1 ml-2 text-gray-500 dark:text-gray-400">
+              <li>動態追蹤時間窗口內的請求頻次，避免惡意爆破。</li>
+              <li>
+                採用 <strong>Fail-closed</strong> 機制：若 Redis
+                服務異常，系統將優先拒絕請求以確保服務安全。
+              </li>
+            </ul>
+          </div>
+
+          <div class="flex flex-col gap-3">
+            <h3 class="font-bold text-gray-900 dark:text-white flex items-center gap-2">
+              ⚡ 自動化部署 (CI/CD Pipeline)
+            </h3>
+            <p>
+              使用 <strong>GitHub Actions</strong> 達成自動化交付，當程式碼推送至
+              <code>main</code> 時觸發流程：
+            </p>
+            <ol class="list-decimal list-inside space-y-1 ml-2 text-gray-500 dark:text-gray-400">
+              <li>建置 Docker 映像檔並託管於 <strong>GHCR</strong>。</li>
+              <li>
+                透過 <strong>Cloudflared Tunnel</strong> 建立加密通道，以 SSH 安全連接
+                <strong>Ubuntu Server端</strong>。
+              </li>
+              <li>執行遠端部署腳本，自動完成映像檔拉取、容器滾動更新與 Nginx 日誌切割。</li>
+            </ol>
+          </div>
+
+          <div class="flex flex-col gap-3">
+            <h3 class="font-bold text-gray-900 dark:text-white flex items-center gap-2">
+              🏗️ 基礎設施管理
+            </h3>
+            <p>
+              Server端採用 <strong>Docker Compose</strong> 進行服務編排，由
+              <strong>Nginx</strong> 處理反向代理與存取控管。整合
+              <strong>Redis</strong> 作為快取與限流儲存層，並串接
+              <strong>Resend</strong> 處理自動化郵件通知。
+            </p>
+          </div>
+        </div>
+      </BaseCard>
+    </section>
+
+    <section class="space-y-6 sm:space-y-8">
+      <h2
+        class="text-lg sm:text-xl md:text-2xl xl:text-3xl font-black text-center text-gray-900 dark:text-white"
+      >
+        開發路線圖
       </h2>
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
         <BaseCard
@@ -138,39 +267,17 @@ const roadmap = [
       </div>
     </section>
 
-    <section class="space-y-6 sm:space-y-8">
-      <h2
-        class="text-lg sm:text-xl md:text-2xl xl:text-3xl font-black text-center text-gray-900 dark:text-white"
-      >
-        技術堆疊（面試講得出口版）
-      </h2>
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-8">
-        <BaseCard v-for="category in techStack" :key="category.category" class="p-5 sm:p-6!">
-          <h3
-            class="font-bold text-base sm:text-lg text-gray-900 dark:text-white mb-4 border-b border-gray-100 dark:border-zinc-700 pb-2"
-          >
-            {{ category.category }}
-          </h3>
-          <div class="flex flex-wrap gap-2">
-            <span
-              v-for="item in category.items"
-              :key="item.name"
-              :class="`px-3 py-1.5 rounded-full text-xs sm:text-sm font-bold ${item.color}`"
-            >
-              {{ item.name }}
-            </span>
-          </div>
-        </BaseCard>
-      </div>
-    </section>
-
     <p
       class="text-center text-sm sm:text-base md:text-lg text-gray-500 dark:text-gray-400 max-w-2xl mx-auto leading-relaxed"
     >
-      怎麼註冊、怎麼開模組、站規寫在哪——請移步
-      <RouterLink to="/guide" class="text-indigo-600 dark:text-indigo-400 font-bold hover:underline"
-        >功能指南</RouterLink
-      >，那邊比較嚴肅一點。
+      詳細操作說明與系統規範，請參閱
+      <RouterLink
+        to="/guide"
+        class="text-indigo-600 dark:text-indigo-400 font-bold hover:underline"
+      >
+        功能指南 </RouterLink
+      >。
     </p>
   </div>
 </template>
+```

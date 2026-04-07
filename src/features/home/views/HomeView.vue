@@ -326,7 +326,7 @@ const showMemberExploreHint = computed(
           <RouterLink
             :to="{ name: 'Guide' }"
             class="text-indigo-600 dark:text-indigo-400 font-bold hover:underline"
-            >功能指南</RouterLink
+            >使用指南</RouterLink
           >，它比較有耐心。
         </p>
       </div>
@@ -347,7 +347,7 @@ const showMemberExploreHint = computed(
             <RouterLink
               :to="{ name: 'Guide', hash: '#modules' }"
               class="text-xs sm:text-sm font-semibold text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 shrink-0"
-              >前往功能指南看詳細說明 →</RouterLink
+              >前往使用指南看詳細說明 →</RouterLink
             >
           </div>
 
@@ -427,7 +427,7 @@ const showMemberExploreHint = computed(
             :to="{ name: 'Guide' }"
             class="text-sm font-medium text-gray-500 dark:text-gray-500 hover:text-indigo-600 dark:hover:text-indigo-400 underline underline-offset-4"
           >
-            不急，我先去看看功能指南再說
+            不急，我先去看看使用指南再說
           </RouterLink>
         </div>
       </div>

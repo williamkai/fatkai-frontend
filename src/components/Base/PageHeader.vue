@@ -48,7 +48,7 @@ const props = withDefaults(
     icon?: string
     btnLabel?: string
     theme?: Theme
-    layout?: 'row' | 'center'
+    layout?: 'row' | 'center' | 'left'
   }>(),
   {
     theme: 'indigo',
