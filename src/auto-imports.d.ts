@@ -73,6 +73,7 @@ declare global {
   const useAdminModule: typeof import('./features/admin/composables/useAdminModule').useAdminModule
   const useAdminRole: typeof import('./features/admin/composables/useAdminRole').useAdminRole
   const useAdminUser: typeof import('./features/admin/composables/useAdminUser').useAdminUser
+  const useAppToc: typeof import('./composables/useAppToc').useAppToc
   const useAttrs: typeof import('vue').useAttrs
   const useAuth: typeof import('./features/auth/composables/useAuth').useAuth
   const useAuthStore: typeof import('./stores/auth').useAuthStore
@@ -111,6 +112,9 @@ declare global {
   // @ts-ignore
   export type { Component, Slot, Slots, ComponentPublicInstance, ComputedRef, DirectiveBinding, ExtractDefaultPropTypes, ExtractPropTypes, ExtractPublicPropTypes, InjectionKey, PropType, Ref, ShallowRef, MaybeRef, MaybeRefOrGetter, VNode, WritableComputedRef } from 'vue'
   import('vue')
+  // @ts-ignore
+  export type { BaseTocItem } from './composables/useAppToc'
+  import('./composables/useAppToc')
   // @ts-ignore
   export type { BaseApi } from './composables/useBaseList'
   import('./composables/useBaseList')

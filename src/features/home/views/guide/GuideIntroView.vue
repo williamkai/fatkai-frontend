@@ -12,33 +12,42 @@ const { profileModulesHref } = useSiteGuideModuleCta()
       subtitle="註冊、開通模組，以及你該知道的基礎權限聲明"
       icon="📘"
       theme="indigo"
-      layout="left"
+      layout="center"
     />
-
-    <el-alert type="warning" show-icon :closable="false">
-      <template #title>
-        <span class="text-base sm:text-lg font-bold">系統使用規範與權限聲明</span>
-      </template>
-      <div class="text-sm sm:text-base leading-relaxed text-gray-700 dark:text-gray-200 mt-2">
-        <p class="mb-2">
-          本專案採<strong>模組化權限管理</strong>。為確保伺服器資源分配公平與系統穩定性，請遵守以下原則：
-        </p>
-        <ul class="list-disc list-inside space-y-1 ml-1">
-          <li>嚴禁對 API 進行惡意請求（如暴力破解、未授權爬蟲或自動化攻擊）。</li>
-          <li>儲存內容須符合法律法規，禁止任何形式的版權侵犯或惡意破壞行為。</li>
-          <li>
-            若偵測到異常請求影響系統運行，站方將保留<strong>限制、暫停或收回</strong>模組權限之權利，以維護基礎設施穩定。
-          </li>
-        </ul>
-      </div>
-    </el-alert>
-
+    <section id="rules" class="space-y-4 sm:space-y-5 scroll-mt-28">
+      <el-alert type="warning" show-icon :closable="false">
+        <template #title>
+          <span class="text-base sm:text-lg font-bold w-full text-center block">
+            使用規範與聲明
+          </span>
+        </template>
+        <div class="text-sm sm:text-base leading-relaxed text-gray-700 dark:text-gray-200 mt-2">
+          <p class="mb-2 font-bold text-indigo-700 dark:text-indigo-400">
+            為確保資源分配公平與系統穩定，請使用者共同遵守以下原則：
+          </p>
+          <ul class="list-disc list-inside space-y-2 ml-1">
+            <li>
+              <strong>惡意請求限制</strong>：嚴禁對 API
+              進行暴力破解、未授權爬蟲或任何形式的自動化攻擊。
+            </li>
+            <li>
+              <strong>內容合法合規</strong
+              >：儲存資料須符合法律規範，禁止版權侵犯或惡意破壞系統資料。
+            </li>
+            <li><strong>模組專屬規範</strong>：使用各項功能時，請同步遵循該模組之特定使用說明。</li>
+            <li>
+              <strong>權限動態調整</strong
+              >：若偵測到異常行為影響基礎設施，站方保留<strong>限制或收回</strong>權限之權利。
+            </li>
+          </ul>
+        </div>
+      </el-alert>
+    </section>
     <section id="registration" class="space-y-4 sm:space-y-5 scroll-mt-28">
-      <h2 class="text-xl sm:text-2xl font-black text-gray-900 dark:text-white">註冊與信箱驗證</h2>
+      <h2 class="text-xl sm:text-2xl font-black text-gray-900 dark:text-white text-center">
+        註冊與信箱驗證
+      </h2>
       <BaseCard class="p-5 sm:p-7!">
-        <p class="text-sm sm:text-base text-gray-600 dark:text-gray-300 leading-relaxed mb-4">
-          要登入前，信箱得先<strong>驗證</strong>——請用收得到信的地址，垃圾郵件匣也掃一下，它們有時很愛躲。
-        </p>
         <ol
           class="list-decimal list-inside space-y-3 text-sm sm:text-base text-gray-600 dark:text-gray-300 leading-relaxed"
         >
@@ -66,8 +75,8 @@ const { profileModulesHref } = useSiteGuideModuleCta()
     </section>
 
     <section id="account" class="space-y-4 sm:space-y-5 scroll-mt-28">
-      <h2 class="text-xl sm:text-2xl font-black text-gray-900 dark:text-white">
-        申請模組（模組廣場）
+      <h2 class="text-xl sm:text-2xl font-black text-gray-900 dark:text-white text-center">
+        申請模組
       </h2>
       <BaseCard class="p-5 sm:p-7!">
         <p class="text-sm sm:text-base text-gray-600 dark:text-gray-300 leading-relaxed mb-6">
@@ -75,17 +84,21 @@ const { profileModulesHref } = useSiteGuideModuleCta()
         </p>
 
         <div
-          class="mb-6 p-4 sm:p-5 rounded-xl bg-indigo-50/80 dark:bg-indigo-900/20 border border-indigo-100 dark:border-indigo-800/50"
+          class="mb-6 p-4 sm:p-5 rounded-xl bg-indigo-50/80 dark:bg-indigo-900/20 border border-indigo-100 dark:border-indigo-800/50 text-center"
         >
           <h4
-            class="text-sm sm:text-base font-bold text-indigo-800 dark:text-indigo-300 mb-2 flex items-center gap-2"
+            class="text-sm sm:text-base font-bold text-indigo-800 dark:text-indigo-300 mb-2 flex items-center gap-2 justify-center"
           >
             💡 申請前強烈建議：先補全基本資料
           </h4>
           <p class="text-sm text-indigo-700 dark:text-indigo-400/90 leading-relaxed">
-            請先至「帳戶設定 >
-            基本資料」填妥<strong>性別、生日與營養素比例</strong>。「身體數據模組」依賴這些數值計算
-            TDEE，若空白將無法正常產出數據。
+            請先至「帳戶設定 > 基本資料」
+          </p>
+          <p class="text-sm text-indigo-700 dark:text-indigo-400/90 leading-relaxed">
+            填妥<strong>性別、生日與營養素比例</strong>。
+          </p>
+          <p class="text-sm text-indigo-700 dark:text-indigo-400/90 leading-relaxed">
+            「身體數據模組」依賴這些數值計算 TDEE，若空白將無法正常產出數據。
           </p>
         </div>
 

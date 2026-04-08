@@ -1,12 +1,25 @@
-export interface TocNode {
-  id: number
+export interface BaseTocItem {
   level: number
   text: string
+  path?: string
+  hash?: string
+}
+
+export interface TocNode extends BaseTocItem {
+  id: number
   hasChildren: boolean
   parentId: number | null
 }
 
-export function useNoteToc(getToc: () => { level: number; text: string }[]) {
+export function useAppToc(
+  getToc: () => BaseTocItem[],
+  options: { selector?: string; offsetTop?: number } = {},
+) {
+  const {
+    selector = '.vditor-reset h1, .vditor-reset h2, .vditor-reset h3, .vditor-reset h4, .vditor-reset h5, .vditor-reset h6',
+    offsetTop = 150,
+  } = options
+
   const collapsedNodes = ref<Set<number>>(new Set())
   const activeIndex = ref<number>(-1)
 
@@ -78,11 +91,7 @@ export function useNoteToc(getToc: () => { level: number; text: string }[]) {
   }
 
   const handleScroll = () => {
-    const headers = Array.from(
-      document.querySelectorAll(
-        '.vditor-reset h1, .vditor-reset h2, .vditor-reset h3, .vditor-reset h4, .vditor-reset h5, .vditor-reset h6',
-      ),
-    )
+    const headers = Array.from(document.querySelectorAll(selector))
     if (!headers.length) return
 
     let currentIndex = -1
@@ -91,7 +100,7 @@ export function useNoteToc(getToc: () => { level: number; text: string }[]) {
       if (!targetHeader) continue
 
       const rect = targetHeader.getBoundingClientRect()
-      if (rect.top <= 150) currentIndex = i
+      if (rect.top <= offsetTop) currentIndex = i
       else break
     }
 

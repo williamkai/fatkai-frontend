@@ -43,7 +43,7 @@ const handleUpdate = async (id: number, servingCount: number) => {
     <PageHeader
       title="飲食紀錄"
       subtitle="WE ARE WHAT WE EAT"
-      icon="🥑"
+      icon="🍱"
       theme="blue"
       layout="center"
     />

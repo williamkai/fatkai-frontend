@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { TocNode } from '@/composables/useAppToc'
+
 withDefaults(
   defineProps<{
     processedToc: TocNode[]
@@ -11,7 +13,7 @@ withDefaults(
 )
 
 const emit = defineEmits<{
-  (e: 'jump', id: number): void
+  (e: 'jump', item: TocNode): void
   (e: 'toggle', id: number): void
 }>()
 </script>
@@ -39,7 +41,7 @@ const emit = defineEmits<{
           </div>
 
           <a
-            @click="emit('jump', item.id)"
+            @click="emit('jump', item)"
             class="block cursor-pointer truncate transition-all"
             :class="[
               isMobile ? 'max-w-32.5' : 'max-w-37.5',

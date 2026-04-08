@@ -1,9 +1,21 @@
 <script setup lang="ts">
-const props = defineProps<{
-  toc: { level: number; text: string }[]
-}>()
+const props = withDefaults(
+  defineProps<{
+    toc: BaseTocItem[]
+    // 讓父元件可以自訂滾動監聽的目標，預設為筆記的 Vditor 標題
+    selector?: string
+    // 控制是否顯示特定按鈕 (例如筆記需要編輯/刪除，指南不需要)
+    showEditActions?: boolean
+  }>(),
+  {
+    selector:
+      '.vditor-reset h1, .vditor-reset h2, .vditor-reset h3, .vditor-reset h4, .vditor-reset h5, .vditor-reset h6',
+    showEditActions: true, // 預設相容舊筆記行為
+  },
+)
+
 const emit = defineEmits<{
-  (e: 'jump', index: number): void
+  (e: 'jump', item: TocNode): void // ★ 重要變更：改為拋出整個 item
   (e: 'goback'): void
   (e: 'edit'): void
   (e: 'delete'): void
@@ -11,6 +23,7 @@ const emit = defineEmits<{
 
 const isMenuOpen = ref(false)
 
+// 使用共用的 useAppToc，並將 props.selector 傳入
 const {
   processedToc,
   collapsedNodes,
@@ -19,10 +32,19 @@ const {
   toggleCollapse,
   toggleAllCollapse,
   isVisible,
-} = useNoteToc(() => props.toc)
-const handleJump = (index: number) => {
-  emit('jump', index)
+} = useAppToc(() => props.toc, {
+  selector: props.selector,
+  offsetTop: 150,
+})
+
+// ★ 重要變更：接收整個 item 並往上拋
+const handleJump = (item: TocNode) => {
+  emit('jump', item)
+  if (isMenuOpen.value) {
+    // isMenuOpen.value = false // 手機版點擊後自動收合
+  }
 }
+
 const scrollToTop = () => {
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }
@@ -78,24 +100,26 @@ const scrollToBottom = () => {
         <el-icon><i-ep-back /></el-icon>
       </button>
 
-      <button
-        @click="emit('edit')"
-        class="p-1 text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-zinc-800 rounded-lg transition-all"
-        title="編輯"
-      >
-        <el-icon><i-ep-edit /></el-icon>
-      </button>
-      <button
-        @click="emit('delete')"
-        class="p-1 text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-all"
-        title="刪除"
-      >
-        <el-icon><i-ep-delete /></el-icon>
-      </button>
+      <template v-if="showEditActions">
+        <button
+          @click="emit('edit')"
+          class="p-1 text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-zinc-800 rounded-lg transition-all"
+          title="編輯"
+        >
+          <el-icon><i-ep-edit /></el-icon>
+        </button>
+        <button
+          @click="emit('delete')"
+          class="p-1 text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-all"
+          title="刪除"
+        >
+          <el-icon><i-ep-delete /></el-icon>
+        </button>
+      </template>
     </div>
 
     <div class="overflow-y-auto custom-scrollbar pr-2 flex-1 relative">
-      <NoteDetailTocList
+      <AppTocList
         :processed-toc="processedToc"
         :collapsed-nodes="collapsedNodes"
         :active-index="activeIndex"
@@ -161,27 +185,30 @@ const scrollToBottom = () => {
                 <i-ep-back />
               </el-icon>
             </button>
-            <button
-              @click="emit('edit')"
-              class="p-1.5 text-gray-500 hover:text-indigo-600 hover:bg-indigo-50 dark:text-gray-400 dark:hover:bg-zinc-700 rounded-lg transition-all"
-              title="編輯"
-            >
-              <el-icon class="transition-transform group-hover:-translate-x-0.5"
-                ><i-ep-edit
-              /></el-icon>
-            </button>
-            <button
-              @click="emit('delete')"
-              class="p-1.5 text-gray-500 hover:text-red-500 hover:bg-red-50 dark:text-gray-400 dark:hover:bg-red-900/30 rounded-lg transition-all"
-              title="刪除"
-            >
-              <el-icon><i-ep-delete /></el-icon>
-            </button>
+
+            <template v-if="showEditActions">
+              <button
+                @click="emit('edit')"
+                class="p-1.5 text-gray-500 hover:text-indigo-600 hover:bg-indigo-50 dark:text-gray-400 dark:hover:bg-zinc-700 rounded-lg transition-all"
+                title="編輯"
+              >
+                <el-icon class="transition-transform group-hover:-translate-x-0.5"
+                  ><i-ep-edit
+                /></el-icon>
+              </button>
+              <button
+                @click="emit('delete')"
+                class="p-1.5 text-gray-500 hover:text-red-500 hover:bg-red-50 dark:text-gray-400 dark:hover:bg-red-900/30 rounded-lg transition-all"
+                title="刪除"
+              >
+                <el-icon><i-ep-delete /></el-icon>
+              </button>
+            </template>
           </div>
         </div>
 
         <div class="p-2 overflow-y-auto custom-scrollbar flex-1 relative">
-          <NoteDetailTocList
+          <AppTocList
             :processed-toc="processedToc"
             :collapsed-nodes="collapsedNodes"
             :active-index="activeIndex"
@@ -194,10 +221,7 @@ const scrollToBottom = () => {
       </div>
     </transition>
 
-    <button
-      @click="isMenuOpen = !isMenuOpen"
-      class="app-fab-glass"
-    >
+    <button @click="isMenuOpen = !isMenuOpen" class="app-fab-glass">
       <el-icon
         :size="24"
         class="transition-transform duration-300"
@@ -211,6 +235,7 @@ const scrollToBottom = () => {
 </template>
 
 <style scoped>
+/* 保持原樣式不變 */
 .custom-scrollbar::-webkit-scrollbar {
   width: 4px;
 }
