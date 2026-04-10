@@ -32,7 +32,7 @@ const handleSuccess = () => fetchExercises()
     <PageHeader
       title="動作資料庫"
       subtitle="建立您的訓練動作與筆記"
-      icon="💪"
+      icon="/images/library/ExerciseLib.png"
       theme="orange"
       layout="center"
     />
@@ -102,10 +102,7 @@ const handleSuccess = () => fetchExercises()
     />
 
     <ExerciseFormDialog v-model="showDialog" :edit-data="editingItem" @success="handleSuccess" />
-    <button
-      @click="openCreate()"
-      class="app-fab-glass"
-    >
+    <button @click="openCreate()" class="app-fab-glass">
       <el-icon><i-ep-plus /></el-icon>
     </button>
   </div>

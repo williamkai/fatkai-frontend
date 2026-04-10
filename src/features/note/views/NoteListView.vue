@@ -29,7 +29,7 @@ const handleAction = () => {
     <PageHeader
       title="個人筆記"
       subtitle="捕捉靈感，整理思緒"
-      icon="📝"
+      icon="/images/note/note.png"
       theme="purple"
       layout="center"
     />
@@ -71,10 +71,7 @@ const handleAction = () => {
       </div>
     </div>
 
-    <button
-      @click="handleAction()"
-      class="app-fab-glass"
-    >
+    <button @click="handleAction()" class="app-fab-glass">
       <el-icon><i-ep-plus /></el-icon>
     </button>
   </div>

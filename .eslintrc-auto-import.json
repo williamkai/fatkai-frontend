@@ -112,7 +112,6 @@
     "useModel": true,
     "useNote": true,
     "useNoteList": true,
-    "useNoteToc": true,
     "useRestTimer": true,
     "useRoute": true,
     "useRouter": true,

@@ -5,7 +5,7 @@
     <PageHeader
       title="健身紀錄教學"
       subtitle="如何編排課表與紀錄訓練容量"
-      icon="🏋️"
+      icon="/images/workout-log/WorkoutLog.png"
       theme="indigo"
       layout="center"
     />

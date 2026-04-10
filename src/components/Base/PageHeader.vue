@@ -85,9 +85,11 @@ const themeClasses = computed(() => THEME_MAP[props.theme])
     <div class="flex items-center gap-3" :class="{ 'flex-col gap-2': layout === 'center' }">
       <div
         v-if="icon || $slots.icon"
-        class="transition-transform duration-300 cursor-default flex items-center justify-center overflow-hidden"
+        class="transition-transform duration-300 cursor-default flex items-center justify-center"
         :class="[
-          layout === 'center' ? 'mb-2 bg-transparent' : `p-2.5 rounded-2xl ${themeClasses.iconBg}`,
+          layout === 'center'
+            ? 'mb-2 bg-transparent overflow-visible hover:scale-110 drop-shadow-sm'
+            : `p-2.5 rounded-2xl ${themeClasses.iconBg} overflow-hidden`,
           // 如果是圖片，在 row 佈局下限制容器大小
           !isImageUrl && layout !== 'center' ? 'w-12 h-12' : '',
         ]"

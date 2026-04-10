@@ -19,13 +19,23 @@ const emit = defineEmits<{
 const btnColorClass = computed(() =>
   props.theme === 'orange' ? 'text-orange-600' : 'text-indigo-600',
 )
+
+/** 與 PageHeader / DietLogMealGroup 一致：emoji 為字串；圖片為 http(s)、data:、/ 開頭或常見副檔名 */
+const isIconImageUrl = computed(() => {
+  const s = props.icon?.trim() ?? ''
+  if (!s) return false
+  return /^(https?:\/\/|data:image\/|\/)/.test(s) || /\.(png|jpg|jpeg|gif|svg|webp)$/i.test(s)
+})
 </script>
 
 <template>
   <div
     class="py-20 text-center text-gray-400 bg-white dark:bg-zinc-800 rounded-xl dashed-border flex flex-col items-center justify-center"
   >
-    <p v-if="icon" class="text-4xl mb-4 grayscale opacity-50">{{ icon }}</p>
+    <div v-if="icon" class="mb-4 flex items-center justify-center grayscale opacity-50">
+      <img v-if="isIconImageUrl" :src="icon" alt="" class="h-16 w-16 object-contain" />
+      <span v-else class="text-4xl">{{ icon }}</span>
+    </div>
     <p class="font-bold text-lg text-gray-600 dark:text-gray-300">{{ title }}</p>
     <p v-if="description" class="text-sm text-gray-400 mt-1">{{ description }}</p>
 

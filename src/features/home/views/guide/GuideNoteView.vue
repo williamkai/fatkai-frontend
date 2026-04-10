@@ -3,7 +3,7 @@
     <PageHeader
       title="筆記功能教學"
       subtitle="使用 Markdown 記錄想法與專案筆記"
-      icon="📝"
+      icon="/images/note/note.png"
       theme="indigo"
       layout="center"
     />

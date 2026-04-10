@@ -38,7 +38,7 @@
   --z-dialog-overlay: 601;
   --z-messagebox: 1000;
   --z-messagebox-overlay: 1001;
-  --z-message: 2000;
+  --z-message: 5000;
   --z-tooltip: 3000;
 
   /* App chrome（須低於 Dialog 500 / MessageBox 1000） */

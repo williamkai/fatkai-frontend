@@ -3,7 +3,7 @@
     <PageHeader
       title="食物庫教學"
       subtitle="搜尋系統資料與建立個人私有食物庫"
-      icon="🍖"
+      icon="/images/library/FoodLib.png"
       theme="indigo"
       layout="center"
     />

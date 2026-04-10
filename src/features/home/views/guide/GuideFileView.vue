@@ -3,7 +3,7 @@
     <PageHeader
       title="檔案保存教學"
       subtitle="上傳並管理專案相關的附件檔案"
-      icon="📁"
+      icon="/images/file/file.png"
       theme="indigo"
       layout="center"
     />

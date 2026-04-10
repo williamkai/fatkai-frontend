@@ -22,10 +22,10 @@ const mealGroups = computed(() => {
   }))
 })
 const MEAL_UI: Record<string, { icon: string; color: string }> = {
-  breakfast: { icon: '☕', color: 'bg-orange-400' },
-  lunch: { icon: '🍱', color: 'bg-green-500' },
-  dinner: { icon: '🍽️', color: 'bg-indigo-500' },
-  snack: { icon: '🍪', color: 'bg-pink-400' },
+  breakfast: { icon: '/images/diet/breakfast.png', color: 'bg-orange-400' },
+  lunch: { icon: '/images/diet/lunch-bento.png', color: 'bg-green-500' },
+  dinner: { icon: '/images/diet/steak.png', color: 'bg-indigo-500' },
+  snack: { icon: '/images/diet/nuts.png', color: 'bg-pink-400' },
 }
 
 const openAddDialog = (mealType: MealType) => {
@@ -43,7 +43,7 @@ const handleUpdate = async (id: number, servingCount: number) => {
     <PageHeader
       title="飲食紀錄"
       subtitle="WE ARE WHAT WE EAT"
-      icon="🍱"
+      icon="/images/diet/bento.png"
       theme="blue"
       layout="center"
     />

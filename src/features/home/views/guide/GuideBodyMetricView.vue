@@ -3,7 +3,7 @@
     <PageHeader
       title="身體數據教學"
       subtitle="追蹤體重、體脂與 TDEE 變化趨勢"
-      icon="📏"
+      icon="/images/body-metric/obesity.png"
       theme="indigo"
       layout="center"
     />

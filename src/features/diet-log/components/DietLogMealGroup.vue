@@ -1,13 +1,23 @@
 <script setup lang="ts">
 import type { DietLogItem } from '../types'
 
-defineProps<{
+const props = defineProps<{
   title: string
   items: DietLogItem[]
   icon: string
   color: string
   loading: boolean
 }>()
+
+/** 與 PageHeader 一致：emoji 為字串；圖片為 http(s)、data:、/ 開頭（public）或常見副檔名 */
+const isMealIconImageUrl = computed(() => {
+  const s = props.icon?.trim() ?? ''
+  if (!s) return false
+  return (
+    /^(https?:\/\/|data:image\/|\/)/.test(s) ||
+    /\.(png|jpg|jpeg|gif|svg|webp)$/i.test(s)
+  )
+})
 
 const emit = defineEmits<{
   (e: 'add'): void
@@ -36,9 +46,15 @@ const confirmEdit = () => {
     <div class="flex justify-between items-center px-1">
       <h3 class="font-bold text-gray-800 dark:text-gray-100 flex items-center gap-3 text-lg">
         <div
-          :class="`w-8 h-8 rounded-xl ${color} bg-opacity-20 flex items-center justify-center text-lg`"
+          :class="`w-8 h-8 rounded-xl ${color} bg-opacity-20 flex items-center justify-center text-lg overflow-hidden shrink-0`"
         >
-          {{ icon }}
+          <img
+            v-if="isMealIconImageUrl"
+            :src="icon"
+            alt=""
+            class="h-full w-full object-contain p-0.5"
+          />
+          <span v-else>{{ icon }}</span>
         </div>
         {{ title }}
       </h3>

@@ -32,7 +32,7 @@ const handleSuccess = () => fetchFoods()
     <PageHeader
       title="食物資料庫"
       subtitle="管理與查詢您的營養攝取來源"
-      icon="🍱"
+      icon="/images/library/FoodLib.png"
       theme="indigo"
       layout="center"
     />
@@ -52,7 +52,7 @@ const handleSuccess = () => fetchFoods()
 
       <BaseEmptyState
         v-if="!isLoading && foodList.length === 0"
-        icon="🥗"
+        icon="/images/library/healthy-food.png"
         title="找不到相關食物"
         description="您可以調整搜尋條件，或是建立新的食物資料"
         action-label="試著新增一個？"
@@ -102,10 +102,7 @@ const handleSuccess = () => fetchFoods()
 
     <FoodFormDialog v-model="showDialog" :edit-data="editingFood" @success="handleSuccess" />
   </div>
-  <button
-    @click="openCreate()"
-    class="app-fab-glass"
-  >
+  <button @click="openCreate()" class="app-fab-glass">
     <el-icon><i-ep-plus /></el-icon>
   </button>
 </template>

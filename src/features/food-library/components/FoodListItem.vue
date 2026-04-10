@@ -1,7 +1,19 @@
 <script setup lang="ts">
+import { isIconImageUrlString } from '@/core/iconDisplay'
 import type { FoodItem } from '../types'
 
-defineProps<{ food: FoodItem }>()
+const props = withDefaults(
+  defineProps<{
+    food: FoodItem
+    /** emoji 或圖片 URL（http(s)、/ 開頭 public、副檔名） */
+    icon?: string
+  }>(),
+  {
+    icon: '/images/library/healthy-food.png',
+  },
+)
+
+const isIconImageUrl = computed(() => isIconImageUrlString(props.icon))
 
 const emit = defineEmits<{
   (e: 'edit', item: FoodItem): void
@@ -19,9 +31,10 @@ const caloriesColor = (cal: number) => {
   <BaseListItem>
     <template #prefix>
       <div
-        class="w-10 h-10 rounded-full bg-indigo-50 dark:bg-indigo-900/20 flex items-center justify-center text-lg"
+        class="w-10 h-10 rounded-full bg-indigo-50 dark:bg-indigo-900/20 flex items-center justify-center text-lg overflow-hidden shrink-0"
       >
-        🍱
+        <img v-if="isIconImageUrl" :src="icon" alt="" class="h-full w-full object-contain p-0.5" />
+        <span v-else>{{ icon }}</span>
       </div>
     </template>
 
@@ -50,8 +63,11 @@ const caloriesColor = (cal: number) => {
         <span class="text-xs text-gray-400 ml-1">kcal</span>
       </div>
 
-      <div class="col-span-6 sm:col-span-4 text-xs text-gray-500 dark:text-gray-400">
-        <span class="mr-2">P: {{ food.protein }}g</span>
+      <div
+        class="col-span-6 sm:col-span-4 text-xs text-gray-500 dark:text-gray-400 flex flex-wrap gap-x-2 gap-y-0.5"
+      >
+        <span>P: {{ food.protein }}g</span>
+        <span>C: {{ food.carbohydrates }}g</span>
         <span>F: {{ food.fat }}g</span>
       </div>
     </div>

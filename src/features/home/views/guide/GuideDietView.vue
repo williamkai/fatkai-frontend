@@ -5,7 +5,7 @@
     <PageHeader
       title="飲食紀錄教學"
       subtitle="如何建立食物、配製套餐與紀錄日常飲食"
-      icon="🍎"
+      icon="/images/diet/bento.png"
       theme="indigo"
       layout="center"
     />
