@@ -22,10 +22,10 @@ const mealGroups = computed(() => {
   }))
 })
 const MEAL_UI: Record<string, { icon: string; color: string }> = {
-  breakfast: { icon: '/images/diet/breakfast.png', color: 'bg-orange-400' },
-  lunch: { icon: '/images/diet/lunch-bento.png', color: 'bg-green-500' },
-  dinner: { icon: '/images/diet/steak.png', color: 'bg-indigo-500' },
-  snack: { icon: '/images/diet/nuts.png', color: 'bg-pink-400' },
+  breakfast: { icon: '/images/diet/breakfast-1.png', color: 'bg-orange-300' },
+  lunch: { icon: '/images/diet/lunch-bento.png', color: 'bg-green-300' },
+  dinner: { icon: '/images/diet/steak.png', color: 'bg-indigo-300' },
+  snack: { icon: '/images/diet/snack-3.png', color: 'bg-pink-300' },
 }
 
 const openAddDialog = (mealType: MealType) => {
