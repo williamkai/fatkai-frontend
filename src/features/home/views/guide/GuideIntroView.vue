@@ -15,6 +15,10 @@ const { profileModulesHref } = useSiteGuideModuleCta()
       layout="center"
     />
     <section id="rules" class="space-y-4 sm:space-y-5 scroll-mt-28">
+      <!-- 與導覽目錄捲動偵測對齊：須為可被 main h2 選取到的標題 -->
+      <h2 class="text-xl sm:text-2xl font-black text-gray-900 dark:text-white text-center">
+        系統使用規範
+      </h2>
       <el-alert type="warning" show-icon :closable="false">
         <template #title>
           <span class="text-base sm:text-lg font-bold w-full text-center block">
@@ -43,6 +47,105 @@ const { profileModulesHref } = useSiteGuideModuleCta()
         </div>
       </el-alert>
     </section>
+
+    <!-- 各模組遵守事項（操作教學見各篇指南） -->
+    <section id="guide-module-database" class="space-y-4 sm:space-y-5 scroll-mt-28">
+      <h2 class="text-xl sm:text-2xl font-black text-gray-900 dark:text-white text-center">
+        資料庫類：食物／動作資料庫
+      </h2>
+      <BaseCard
+        class="border border-indigo-100/90 bg-gradient-to-b from-indigo-50/90 to-white p-5 sm:p-6! dark:border-indigo-900/45 dark:from-indigo-950/30 dark:to-zinc-900/85"
+      >
+        <div
+          class="space-y-4 text-sm leading-relaxed text-gray-700 sm:text-base dark:text-gray-200"
+        >
+          <p>
+            <strong>食物資料庫</strong
+            >與<strong>動作資料庫</strong>為<strong>站方與使用者共同維護的公開參考資料</strong>，供查詢、補完營養或訓練資訊。
+          </p>
+          <p>
+            站方會持續統一並公告<strong>資料庫類模組的使用規範</strong>，請務必配合，以維持品質與公平。
+          </p>
+          <ul
+            class="list-inside list-disc space-y-2 pl-0.5 marker:text-indigo-500 dark:marker:text-indigo-400"
+          >
+            <li>
+              公開資料可能由他人<strong>依規定更新或修正</strong>，並非建立後即永久僅屬單一使用者之私人資產。
+            </li>
+            <li>
+              若有<strong>惡意竄改、洗版、破壞資料或其他重大違規</strong>，站方得依情節<strong>限制或中止相關功能</strong>。
+            </li>
+            <li>
+              與<strong>飲食紀錄、健身紀錄</strong>連動時，寫入紀錄的內容為<strong>您帳戶下的分支／副本</strong>，不等於直接等同公開庫上之同一筆實體。
+            </li>
+            <li>
+              需<strong>客製化名稱、份量、營養或備註</strong>者，請於<strong>私人食物／私人動作</strong>維護，勿在公開條目堆疊個人化內容而影響他人。
+            </li>
+          </ul>
+        </div>
+      </BaseCard>
+    </section>
+
+    <section id="guide-module-records" class="space-y-4 sm:space-y-5 scroll-mt-28">
+      <h2 class="text-xl sm:text-2xl font-black text-gray-900 dark:text-white text-center">
+        紀錄類：飲食／健身／身體數據
+      </h2>
+      <BaseCard
+        class="border border-indigo-100/90 bg-gradient-to-b from-indigo-50/90 to-white p-5 sm:p-6! dark:border-indigo-900/45 dark:from-indigo-950/30 dark:to-zinc-900/85"
+      >
+        <div
+          class="space-y-4 text-sm leading-relaxed text-gray-700 sm:text-base dark:text-gray-200"
+        >
+          <p>
+            與食物／動作資料庫連動時，寫入您日記或紀錄檔之資料，原則為<strong>與公開庫關聯之分支／副本</strong>，利於個人調整並維持公開庫可共用、可維護。
+          </p>
+          <ul
+            class="list-inside list-disc space-y-2 pl-0.5 marker:text-indigo-500 dark:marker:text-indigo-400"
+          >
+            <li>
+              紀錄內項目通常<strong>非</strong>「即等於公開庫該筆」；長期個人化請在<strong>私人食物／私人動作</strong>處理。
+            </li>
+            <li>
+              請遵守站方對模組與 API 之公告；惡意或濫用行為可能導致<strong>功能受限</strong>。
+            </li>
+            <li>資料庫類規範更新時，與紀錄功能一併適用者，以<strong>最新說明</strong>為準。</li>
+          </ul>
+        </div>
+      </BaseCard>
+    </section>
+
+    <section id="guide-module-other" class="space-y-4 sm:space-y-5 scroll-mt-28">
+      <h2 class="text-xl sm:text-2xl font-black text-gray-900 dark:text-white text-center">
+        筆記與檔案（施工中／暫不開放）
+      </h2>
+      <BaseCard
+        class="border border-amber-200/90 bg-gradient-to-b from-amber-50/90 to-white p-5 sm:p-6! dark:border-amber-900/45 dark:from-amber-950/25 dark:to-zinc-900/85"
+      >
+        <div
+          class="space-y-3 text-sm leading-relaxed text-gray-700 sm:text-base dark:text-gray-200"
+        >
+          <p class="m-0">
+            <strong>筆記、檔案</strong
+            >模組目前為<strong>功能開發與站方自用</strong>（例如內部筆記），<strong>尚未對外公開申請或釋出完整規範</strong>；側欄若仍保留指南入口，僅供預覽框架，實際權限與開放時程以站方公告為準。
+          </p>
+          <p class="m-0 text-gray-600 dark:text-gray-400">
+            正式對外開放後，將於本頁補上與其他模組一致之<strong>使用說明與遵守事項</strong>；現階段無需套用公開資料庫類之共用規範條款。
+          </p>
+        </div>
+      </BaseCard>
+    </section>
+
+    <div
+      class="rounded-xl border border-indigo-200/80 bg-indigo-50/60 p-4 text-center text-sm text-indigo-900 dark:border-indigo-800/60 dark:bg-indigo-950/35 dark:text-indigo-100 sm:p-5 sm:text-base"
+    >
+      <p class="m-0 font-bold text-indigo-800 dark:text-indigo-200">操作教學在哪裡？</p>
+      <p class="mt-2 mb-0 leading-relaxed">
+        食物庫、動作庫、飲食紀錄等<strong>畫面與使用指南</strong>，請從側欄或右下目錄按鈕->「指南總攬」進入<strong
+          >各篇指南</strong
+        >
+      </p>
+    </div>
+
     <section id="registration" class="space-y-4 sm:space-y-5 scroll-mt-28">
       <h2 class="text-xl sm:text-2xl font-black text-gray-900 dark:text-white text-center">
         註冊與信箱驗證

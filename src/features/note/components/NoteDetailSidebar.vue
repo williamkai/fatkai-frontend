@@ -55,7 +55,7 @@ const scrollToBottom = () => {
 </script>
 
 <template>
-  <div class="hidden lg:flex flex-col bg-transparent p-2 max-h-[calc(100vh-8rem)]">
+  <div class="app-sticky-sidebar-viewport hidden lg:flex flex-col bg-transparent p-2">
     <div class="pb-0.5 mb-0.5 border-b border-gray-100 dark:border-zinc-800 shrink-0">
       <h3
         class="font-bold text-gray-900 dark:text-white flex items-center justify-center m-0 text-lg tracking-widest"

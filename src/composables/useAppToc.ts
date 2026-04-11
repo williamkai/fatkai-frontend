@@ -74,10 +74,12 @@ export function useAppToc(
     const activeNode = processedToc.value[currentIndex]
     if (!activeNode) return
 
+    // 須包含「目前節點本身」，否則捲到第一個 h1（parentId 為 null）時 activePath 為空，會誤收合整棵子樹
     const activePath = new Set<number>()
     let current: TocNode | undefined = activeNode
-    while (current && current.parentId !== null) {
-      activePath.add(current.parentId)
+    while (current) {
+      activePath.add(current.id)
+      if (current.parentId === null) break
       current = processedToc.value[current.parentId]
     }
 

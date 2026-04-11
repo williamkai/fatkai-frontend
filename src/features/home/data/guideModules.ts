@@ -1,3 +1,4 @@
+import type { BaseTocItem } from '@/composables/useAppToc'
 import { SystemModuleCode } from '@/core/types'
 
 /** 指南內模組分組（對應導覽「紀錄／資料庫／其他」概念） */
@@ -85,23 +86,93 @@ export const GUIDE_MODULES: readonly GuideModuleEntry[] = [
   },
 ]
 
-export const guideMenuToc: BaseTocItem[] = [
-  // 基礎篇
+/** 側欄「其他指南」：跨頁切換（不參與捲動索引，與本頁目錄分開） */
+export const guideHubLinks: readonly { text: string; path: string }[] = [
+  { text: '新手上路與規範', path: '/guide' },
+  { text: '食物庫指南', path: '/guide/food-lib' },
+  { text: '動作庫指南', path: '/guide/exercise-lib' },
+  { text: '飲食紀錄指南', path: '/guide/diet' },
+  { text: '健身紀錄指南', path: '/guide/workout' },
+  { text: '身體數據指南', path: '/guide/body-metric' },
+  { text: '筆記功能指南', path: '/guide/note' },
+  { text: '檔案保存指南', path: '/guide/file' },
+] as const
+
+/**
+ * 正規化指南路徑（供目錄與比對用）
+ */
+export function normalizeGuidePath(path: string): string {
+  const trimmed = path.replace(/\/+$/, '')
+  return trimmed === '' ? '/guide' : trimmed
+}
+
+/**
+ * 本頁捲動目錄：項目數與順序必須與畫面上 `main h1, main h2, main h3` 一致（見 GuideView + useAppToc）
+ */
+const GUIDE_INTRO_SCROLL_TOC: BaseTocItem[] = [
   { level: 1, text: '新手上路與規範', path: '/guide' },
   { level: 2, text: '系統使用規範', path: '/guide', hash: '#rules' },
+  { level: 2, text: '資料庫類：食物／動作', path: '/guide', hash: '#guide-module-database' },
+  { level: 2, text: '紀錄類：飲食／健身／身體數據', path: '/guide', hash: '#guide-module-records' },
+  { level: 2, text: '筆記與檔案（施工中）', path: '/guide', hash: '#guide-module-other' },
   { level: 2, text: '註冊與信箱驗證', path: '/guide', hash: '#registration' },
   { level: 2, text: '申請模組', path: '/guide', hash: '#account' },
-
-  // 資料庫類
-  { level: 1, text: '食物庫指南', path: '/guide/food-lib' },
-  { level: 1, text: '動作庫指南', path: '/guide/exercise-lib' },
-
-  // 紀錄類
-  { level: 1, text: '飲食紀錄指南', path: '/guide/diet' },
-  { level: 1, text: '健身紀錄指南', path: '/guide/workout' },
-  { level: 1, text: '身體數據指南', path: '/guide/body-metric' },
-
-  // 其他類
-  { level: 1, text: '筆記功能指南', path: '/guide/note' },
-  { level: 1, text: '檔案保存指南', path: '/guide/file' },
 ]
+
+const GUIDE_FOOD_LIB_SCROLL_TOC: BaseTocItem[] = [
+  { level: 1, text: '食物庫教學', path: '/guide/food-lib' },
+  { level: 2, text: '開始導覽', path: '/guide/food-lib', hash: '#food-lib-start' },
+  { level: 2, text: '新增私有食物', path: '/guide/food-lib', hash: '#food-lib-add' },
+]
+
+const GUIDE_EXERCISE_LIB_SCROLL_TOC: BaseTocItem[] = [
+  { level: 1, text: '動作庫教學', path: '/guide/exercise-lib' },
+  { level: 2, text: '開始導覽', path: '/guide/exercise-lib', hash: '#exercise-lib-start' },
+]
+
+const GUIDE_DIET_SCROLL_TOC: BaseTocItem[] = [
+  { level: 1, text: '飲食紀錄教學', path: '/guide/diet' },
+  { level: 2, text: '開始導覽', path: '/guide/diet', hash: '#diet-start' },
+  { level: 2, text: '採買／套餐（雛稿標題）', path: '/guide/diet', hash: '#diet-shopping' },
+]
+
+const GUIDE_WORKOUT_SCROLL_TOC: BaseTocItem[] = [
+  { level: 1, text: '健身紀錄教學', path: '/guide/workout' },
+  { level: 2, text: '開始導覽', path: '/guide/workout', hash: '#workout-start' },
+  { level: 2, text: '建立訓練流程（連環截圖）', path: '/guide/workout', hash: '#workout-add-flow' },
+  { level: 2, text: '檢視與更新紀錄', path: '/guide/workout', hash: '#workout-update' },
+]
+
+const GUIDE_BODY_METRIC_SCROLL_TOC: BaseTocItem[] = [
+  { level: 1, text: '身體數據教學', path: '/guide/body-metric' },
+  { level: 2, text: '開始導覽', path: '/guide/body-metric', hash: '#body-metric-start' },
+  { level: 2, text: '圖表與趨勢', path: '/guide/body-metric', hash: '#body-metric-chart' },
+]
+
+const GUIDE_NOTE_SCROLL_TOC: BaseTocItem[] = [
+  { level: 1, text: '筆記功能教學', path: '/guide/note' },
+  { level: 2, text: '開始導覽', path: '/guide/note', hash: '#note-start' },
+  { level: 2, text: '新增與編輯', path: '/guide/note', hash: '#note-edit' },
+  { level: 2, text: '目錄與長文瀏覽', path: '/guide/note', hash: '#note-toc' },
+]
+
+const GUIDE_FILE_SCROLL_TOC: BaseTocItem[] = [
+  { level: 1, text: '檔案保存教學', path: '/guide/file' },
+  { level: 2, text: '開始導覽（待補圖）', path: '/guide/file', hash: '#file-start' },
+]
+
+const GUIDE_SCROLL_TOC_BY_PATH: Record<string, BaseTocItem[]> = {
+  '/guide': GUIDE_INTRO_SCROLL_TOC,
+  '/guide/food-lib': GUIDE_FOOD_LIB_SCROLL_TOC,
+  '/guide/exercise-lib': GUIDE_EXERCISE_LIB_SCROLL_TOC,
+  '/guide/diet': GUIDE_DIET_SCROLL_TOC,
+  '/guide/workout': GUIDE_WORKOUT_SCROLL_TOC,
+  '/guide/body-metric': GUIDE_BODY_METRIC_SCROLL_TOC,
+  '/guide/note': GUIDE_NOTE_SCROLL_TOC,
+  '/guide/file': GUIDE_FILE_SCROLL_TOC,
+}
+
+export function getGuideScrollToc(path: string): BaseTocItem[] {
+  const key = normalizeGuidePath(path)
+  return GUIDE_SCROLL_TOC_BY_PATH[key] ?? GUIDE_INTRO_SCROLL_TOC
+}
