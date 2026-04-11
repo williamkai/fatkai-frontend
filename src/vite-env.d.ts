@@ -1,5 +1,12 @@
 /// <reference types="vite/client" />
 
+/** unplugin-icons：`import X from '~icons/collection/name'` */
+declare module '~icons/*' {
+  import type { FunctionalComponent, SVGAttributes } from 'vue'
+  const component: FunctionalComponent<SVGAttributes>
+  export default component
+}
+
 /**
  * Vite 注入之環境變數（以 VITE_ 為前綴者會暴露至前端）
  * @see https://vitejs.dev/guide/env-and-mode.html

@@ -12,7 +12,7 @@ const normalizedCurrent = computed(() => normalizeGuidePath(props.currentPath))
 <template>
   <div class="mt-3 border-t border-gray-100 pt-3 dark:border-zinc-800" aria-label="切換指南篇別">
     <p class="mb-2 text-center text-2xl font-bold tracking-wide text-gray-500 dark:text-gray-400">
-      指南總攬
+      各功能導覽
     </p>
     <ul class="space-y-1 text-sm">
       <li v-for="link in guideHubLinks" :key="link.path">

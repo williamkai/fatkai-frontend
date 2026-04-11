@@ -1,8 +1,6 @@
-這份實作非常紮實，特別是採用 **Sliding Window (滑動窗口)** 演算法並堅持 **Fail-closed**
-原則，這在工程實務上是專業且嚴謹的表現。
-將這些細節整合進「技術棧」與「架構說明」中，能顯著提升專案的技術深度感。以下是優化後的程式碼：
-```vue
 <script setup lang="ts">
+import { GITHUB_MARK_IMAGE_SRC, SITE_CONTACT } from '@/core/constants'
+
 const techStack = [
   {
     category: 'Frontend 前端',
@@ -267,6 +265,68 @@ const roadmap = [
       </div>
     </section>
 
+    <section class="space-y-4 sm:space-y-5">
+      <h2
+        class="text-lg sm:text-xl md:text-2xl xl:text-3xl font-black text-center text-gray-900 dark:text-white"
+      >
+        聯絡方式
+      </h2>
+      <BaseCard class="p-6 sm:p-8!">
+        <p
+          class="mx-auto mb-8 max-w-md text-center text-sm leading-relaxed text-gray-600 sm:text-base dark:text-gray-300"
+        >
+          專案相關問題、合作或回報，歡迎透過下列方式聯繫。GitHub 點圖示即可前往；寄信請複製信箱地址。
+        </p>
+        <div
+          class="mx-auto grid max-w-xl grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-6 sm:gap-y-8"
+        >
+          <a
+            :href="SITE_CONTACT.githubUrl"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="group flex flex-col items-center rounded-2xl border border-gray-200/90 bg-gradient-to-b from-white to-gray-50/90 px-6 py-8 text-center shadow-sm ring-1 ring-black/[0.03] transition-transform hover:-translate-y-0.5 hover:shadow-md dark:border-zinc-700 dark:from-zinc-900/80 dark:to-zinc-900/40 dark:ring-white/[0.06]"
+            aria-label="前往 GitHub（williamkai）"
+          >
+            <span
+              class="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-white p-2 ring-1 ring-black/[0.08] transition-transform group-hover:scale-[1.03] dark:bg-zinc-100 dark:ring-white/12"
+            >
+              <img
+                :src="GITHUB_MARK_IMAGE_SRC"
+                alt=""
+                class="h-full w-full object-contain"
+                width="64"
+                height="64"
+                decoding="async"
+              />
+            </span>
+            <span class="text-base font-bold text-gray-900 dark:text-white"> GitHub </span>
+            <span class="mt-1 text-xs text-gray-500 dark:text-gray-400"> 點擊圖示前往個人頁面 </span>
+          </a>
+          <div
+            class="flex flex-col justify-center rounded-2xl border border-gray-200/90 bg-gradient-to-b from-white to-gray-50/90 px-6 py-8 shadow-sm ring-1 ring-black/[0.03] dark:border-zinc-700 dark:from-zinc-900/80 dark:to-zinc-900/40 dark:ring-white/[0.06]"
+          >
+            <div class="mb-3 flex items-center gap-2">
+              <span
+                class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-sm dark:bg-indigo-500"
+                aria-hidden="true"
+              >
+                <el-icon class="text-xl"><i-ep-message /></el-icon>
+              </span>
+              <span class="text-sm font-bold text-gray-900 dark:text-white"> 電子郵件 </span>
+            </div>
+            <p class="mb-2 text-xs leading-relaxed text-gray-500 dark:text-gray-400">
+              不開啟郵件程式，請自行複製後寄信。
+            </p>
+            <p
+              class="break-all rounded-lg bg-gray-100/90 px-3 py-2.5 text-center text-sm font-medium tracking-wide text-gray-900 select-all dark:bg-zinc-800/80 dark:text-gray-100"
+            >
+              {{ SITE_CONTACT.email }}
+            </p>
+          </div>
+        </div>
+      </BaseCard>
+    </section>
+
     <p
       class="text-center text-sm sm:text-base md:text-lg text-gray-500 dark:text-gray-400 max-w-2xl mx-auto leading-relaxed"
     >
@@ -280,4 +340,3 @@ const roadmap = [
     </p>
   </div>
 </template>
-```

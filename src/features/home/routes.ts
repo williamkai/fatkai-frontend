@@ -49,7 +49,7 @@ const routes: RouteRecordRaw[] = [
         path: 'food-lib',
         name: 'guide-food-lib',
         component: () => import('./views/guide/GuideFoodLibView.vue'),
-        meta: { title: '食物庫指南' },
+        meta: { title: '食物庫導覽' },
       },
       {
         path: 'exercise-lib',

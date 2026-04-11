@@ -36,7 +36,6 @@ const {
   isVisible,
 } = useAppToc(() => getGuideScrollToc(route.path), {
   selector: 'main h1, main h2, main h3',
-  /** 與筆記詳情 NoteDetailSidebar 一致（sticky top-24 情境） */
   offsetTop: 150,
 })
 
@@ -81,8 +80,8 @@ const scrollToBottom = () =>
 </script>
 
 <template>
-  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 relative">
-    <!-- 桌面目錄與筆記詳情相同：sticky top-24 + app-sticky-sidebar-viewport（見 main.css --site-sticky-sidebar-top） -->
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <!-- lg 側欄與筆記詳情一致：sticky top-24 + app-sticky-sidebar-viewport（main.css --site-sticky-sidebar-top） -->
     <div class="flex flex-col gap-8 lg:flex-row">
       <main class="min-w-0 flex-1">
         <router-view v-slot="{ Component }">
@@ -92,8 +91,7 @@ const scrollToBottom = () =>
         </router-view>
       </main>
       <aside class="hidden w-72 shrink-0 lg:block">
-        <!-- 與 NoteDetailView 側欄成對：top-24 與 .app-sticky-sidebar-viewport／--site-sticky-sidebar-top 扣減一致 -->
-        <div class="sticky top-24 space-y-6">
+        <div class="sticky top-24">
           <div
             class="app-sticky-sidebar-viewport hidden min-h-0 flex-col bg-transparent p-2 lg:flex"
           >

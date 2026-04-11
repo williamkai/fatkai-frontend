@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { computed } from 'vue'
 import { MODULE_NAME_MAP } from '@/core/constants'
 import {
   GUIDE_MODULES,
@@ -95,7 +94,7 @@ const moduleSections = computed(() =>
                 :to="row.guideLink"
                 class="text-xs sm:text-sm font-semibold text-gray-500 dark:text-gray-500 hover:text-indigo-600 dark:hover:text-indigo-400 flex items-center gap-1"
               >
-                看指南怎麼講
+                前往導覽
               </RouterLink>
             </div>
           </BaseCard>

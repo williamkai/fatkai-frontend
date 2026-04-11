@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import GuideMediaFigure from '../../components/GuideMediaFigure.vue'
 import { useSiteGuideModuleCta } from '../../composables/useSiteGuide'
 
 const authStore = useAuthStore()
@@ -183,7 +184,7 @@ const { profileModulesHref } = useSiteGuideModuleCta()
       </h2>
       <BaseCard class="p-5 sm:p-7!">
         <p class="text-sm sm:text-base text-gray-600 dark:text-gray-300 leading-relaxed mb-6">
-          登入後至模組廣場點選需要的功能；審核通過後，頂部選單才會長出對應入口。
+          登入後請先完善<strong>帳戶基本資料</strong>，再到<strong>模組廣場</strong>申請需要的功能；審核通過後，頂部選單才會出現對應入口。以下截圖與編號協助對照畫面。
         </p>
 
         <div
@@ -194,19 +195,84 @@ const { profileModulesHref } = useSiteGuideModuleCta()
           >
             💡 申請前強烈建議：先補全基本資料
           </h4>
-          <p class="text-sm text-indigo-700 dark:text-indigo-400/90 leading-relaxed">
-            請先至「帳戶設定 > 基本資料」
-          </p>
-          <p class="text-sm text-indigo-700 dark:text-indigo-400/90 leading-relaxed">
-            填妥<strong>性別、生日與營養素比例</strong>。
-          </p>
-          <p class="text-sm text-indigo-700 dark:text-indigo-400/90 leading-relaxed">
-            「身體數據模組」依賴這些數值計算 TDEE，若空白將無法正常產出數據。
+          <p class="text-sm text-indigo-700 dark:text-indigo-400/90 leading-relaxed m-0">
+            性別、生日等欄位會影響身體數據與 TDEE 計算；若空白，相關功能可能無法正常顯示數值。
           </p>
         </div>
 
+        <h3
+          id="account-profile"
+          class="text-base sm:text-lg font-bold text-gray-900 dark:text-white text-center mb-3 scroll-mt-28"
+        >
+          帳戶設定：基本資料
+        </h3>
+        <p class="text-sm sm:text-base text-gray-600 dark:text-gray-300 leading-relaxed mb-4">
+          建議<strong>優先填寫基本資料區塊</strong>，之後使用<strong>身體數據</strong>、營養與熱量相關推算時才有依據。以下編號與截圖對應；實際欄位以站上為準。
+        </p>
+        <GuideMediaFigure
+          image-src="/images/guide/profile.png"
+          alt="帳戶設定：基本資料與模組廣場切換示意"
+        >
+          <template #caption>
+            <p class="mb-2 text-xs text-gray-500 dark:text-gray-400">
+              帳戶設定畫面（1～3）。
+            </p>
+            <div class="space-y-2">
+              <p class="mb-0">
+                <strong>1.</strong
+                ><strong>基本資料</strong>（或同義按鈕）：點擊後顯示<strong>個人資料填寫區</strong>，與下方區塊連動。
+              </p>
+              <p class="mb-0">
+                <strong>2.</strong
+                ><strong>模組廣場</strong>（或同義按鈕）：點擊後<strong>切換顯示</strong>為可申請模組之列表（見下方第二張圖），與基本資料為同一頁內的檢視切換。
+              </p>
+              <p class="mb-0">
+                <strong>3.</strong
+                ><strong>基本資料填寫區</strong>：請盡量填妥<strong>性別、生日、身高</strong>等計算所需欄位；若有<strong>營養素比例</strong>或<strong>飲食策略</strong>相關設定，可一併確認。
+              </p>
+            </div>
+          </template>
+        </GuideMediaFigure>
+
+        <div
+          class="mt-6 space-y-3 text-sm sm:text-base text-gray-600 dark:text-gray-300 leading-relaxed"
+        >
+          <p class="m-0">
+            <strong>使用目的</strong>類欄位若出現，現階段可視為<strong>選填</strong>：產品尚未完整設計對應流程，不影響先完成基本資料。
+          </p>
+          <p class="m-0">
+            當系統已能依您的資料<strong>計算 TDEE</strong> 後，介面可能會再引導<strong>更細的目標</strong>（例如減重、增肌或維持），並據此建議<strong>額外熱量與營養素調整</strong>；實際步驟以站上為準。
+          </p>
+          <p class="m-0">
+            若頁面提供<strong>飲食策略</strong>，通常可<strong>自行設定營養素比例</strong>（蛋白／脂肪／碳水等），與飲食紀錄、目標熱量搭配使用。
+          </p>
+        </div>
+
+        <h3
+          id="account-modules"
+          class="text-base sm:text-lg font-bold text-gray-900 dark:text-white text-center mb-3 mt-10 scroll-mt-28"
+        >
+          模組廣場：申請開通
+        </h3>
+        <p class="text-sm sm:text-base text-gray-600 dark:text-gray-300 leading-relaxed mb-4">
+          於帳戶設定中切換至<strong>模組廣場</strong>後，會列出可申請的模組；請對需要的項目點<strong>申請</strong>（或同義按鈕），<strong>審核通過</strong>後即可使用該功能。
+        </p>
+        <GuideMediaFigure
+          image-src="/images/guide/profile-1.png"
+          alt="模組廣場：申請模組示意"
+        >
+          <template #caption>
+            <p class="mb-2 text-xs text-gray-500 dark:text-gray-400">
+              模組列表：請對欲使用之模組點擊申請，通過後即可使用。
+            </p>
+            <p class="mb-0">
+              各模組卡片上會有<strong>申請／開通</strong>等操作；狀態顯示（待審核、已開通等）以站上為準。通過後，主選單或首頁會出現對應入口。
+            </p>
+          </template>
+        </GuideMediaFigure>
+
         <ol
-          class="list-decimal list-inside space-y-4 text-sm sm:text-base text-gray-600 dark:text-gray-300 leading-relaxed"
+          class="list-decimal list-inside space-y-4 text-sm sm:text-base text-gray-600 dark:text-gray-300 leading-relaxed mt-8 pt-6 border-t border-gray-200 dark:border-zinc-700"
         >
           <li>請先完成註冊驗證並登入。</li>
           <li>
@@ -215,9 +281,9 @@ const { profileModulesHref } = useSiteGuideModuleCta()
               :to="authStore.user ? profileModulesHref : '/login'"
               class="text-indigo-600 dark:text-indigo-400 font-bold hover:underline"
               >帳戶設定</RouterLink
-            >，切換至<strong>「模組廣場」</strong>。
+            >：建議先於<strong>基本資料</strong>填妥必要欄位，再切換至<strong>「模組廣場」</strong>。
           </li>
-          <li>點擊「申請開通」等待系統審核。</li>
+          <li>對欲使用之模組點擊<strong>申請開通</strong>，等待系統審核通過。</li>
         </ol>
       </BaseCard>
     </section>

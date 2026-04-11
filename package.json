@@ -25,7 +25,6 @@
   },
   "devDependencies": {
     "@iconify-json/ep": "^1.2.4",
-    "@iconify/json": "^2.2.452",
     "@tailwindcss/vite": "^4.1.18",
     "@tsconfig/node24": "^24.0.4",
     "@types/node": "^24.10.9",
