@@ -76,7 +76,7 @@ const handleDateRangeUpdate = (newRange: { start: string; end: string }) => {
     <PageHeader
       title="健身日記"
       subtitle="NO PAIN, NO GAIN"
-      icon="🏋️‍♂️"
+      icon="/images/workout-log/WorkoutLog.png"
       theme="orange"
       layout="center"
     />
@@ -182,11 +182,7 @@ const handleDateRangeUpdate = (newRange: { start: string; end: string }) => {
       @submit="handleSessionSubmit"
     />
 
-    <button
-      @click="startWorkout"
-      class="app-fab-solid"
-      type="button"
-    >
+    <button @click="startWorkout" class="app-fab-solid" type="button">
       <el-icon><i-ep-plus /></el-icon>
     </button>
   </div>

@@ -1,5 +1,17 @@
 import { ActivityLevel, SystemModuleCode, UserRole } from '@/core/types'
 
+/** 對外聯絡（關於頁、頁尾） */
+export const SITE_CONTACT = {
+  githubUrl: 'https://github.com/williamkai',
+  email: 'williamkai@fatkai.top',
+} as const
+
+/**
+ * GitHub 標誌圖檔（請放 public/images/github.png，網址為 /images/github.png）
+ * 換檔名或路徑時只改此常數即可。
+ */
+export const GITHUB_MARK_IMAGE_SRC = '/images/github.png' as const
+
 /**
  * 角色顯示名稱對應表
  */

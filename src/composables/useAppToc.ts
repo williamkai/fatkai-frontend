@@ -1,12 +1,25 @@
-export interface TocNode {
-  id: number
+export interface BaseTocItem {
   level: number
   text: string
+  path?: string
+  hash?: string
+}
+
+export interface TocNode extends BaseTocItem {
+  id: number
   hasChildren: boolean
   parentId: number | null
 }
 
-export function useNoteToc(getToc: () => { level: number; text: string }[]) {
+export function useAppToc(
+  getToc: () => BaseTocItem[],
+  options: { selector?: string; offsetTop?: number } = {},
+) {
+  const {
+    selector = '.vditor-reset h1, .vditor-reset h2, .vditor-reset h3, .vditor-reset h4, .vditor-reset h5, .vditor-reset h6',
+    offsetTop = 150,
+  } = options
+
   const collapsedNodes = ref<Set<number>>(new Set())
   const activeIndex = ref<number>(-1)
 
@@ -61,10 +74,12 @@ export function useNoteToc(getToc: () => { level: number; text: string }[]) {
     const activeNode = processedToc.value[currentIndex]
     if (!activeNode) return
 
+    // 須包含「目前節點本身」，否則捲到第一個 h1（parentId 為 null）時 activePath 為空，會誤收合整棵子樹
     const activePath = new Set<number>()
     let current: TocNode | undefined = activeNode
-    while (current && current.parentId !== null) {
-      activePath.add(current.parentId)
+    while (current) {
+      activePath.add(current.id)
+      if (current.parentId === null) break
       current = processedToc.value[current.parentId]
     }
 
@@ -78,11 +93,7 @@ export function useNoteToc(getToc: () => { level: number; text: string }[]) {
   }
 
   const handleScroll = () => {
-    const headers = Array.from(
-      document.querySelectorAll(
-        '.vditor-reset h1, .vditor-reset h2, .vditor-reset h3, .vditor-reset h4, .vditor-reset h5, .vditor-reset h6',
-      ),
-    )
+    const headers = Array.from(document.querySelectorAll(selector))
     if (!headers.length) return
 
     let currentIndex = -1
@@ -91,7 +102,7 @@ export function useNoteToc(getToc: () => { level: number; text: string }[]) {
       if (!targetHeader) continue
 
       const rect = targetHeader.getBoundingClientRect()
-      if (rect.top <= 150) currentIndex = i
+      if (rect.top <= offsetTop) currentIndex = i
       else break
     }
 

@@ -20,7 +20,7 @@ watch(
     <PageHeader
       title="帳戶設定"
       subtitle="管理您的個人資料與系統模組權限"
-      icon="⚙️"
+      icon="/images/setting/settings.png"
       theme="indigo"
       layout="center"
     />

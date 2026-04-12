@@ -1,7 +1,19 @@
 <script setup lang="ts">
+import { isIconImageUrlString } from '@/core/iconDisplay'
 import type { FoodItem } from '../types'
 
-const props = defineProps<{ food: FoodItem }>()
+const props = withDefaults(
+  defineProps<{
+    food: FoodItem
+    /** emoji 或圖片 URL（http(s)、/ 開頭 public、副檔名） */
+    icon?: string
+  }>(),
+  {
+    icon: '/images/library/healthy-food.png',
+  },
+)
+
+const isIconImageUrl = computed(() => isIconImageUrlString(props.icon))
 const emit = defineEmits<{
   (e: 'edit', food: FoodItem): void
   (e: 'delete', id: number): void
@@ -17,6 +29,25 @@ const gradientClass = computed(() => {
     'from-purple-400 to-fuchsia-500',
   ]
   return colors[props.food.id % colors.length]
+})
+
+/**
+ * 長條圖寬度：依「蛋白／碳水／脂肪貢獻的熱量」佔三者熱量總和的比例（P、C 各 4 kcal/g，F 9 kcal/g）。
+ * 僅供 UI 呈現，與後端儲存無關；若三者皆為 0 則不顯示填充。
+ */
+const macroCalorieBarWidth = computed(() => {
+  const p = Math.max(0, props.food.protein) * 4
+  const c = Math.max(0, props.food.carbohydrates) * 4
+  const f = Math.max(0, props.food.fat) * 9
+  const total = p + c + f
+  if (total <= 0) {
+    return { protein: 0, carbs: 0, fat: 0 }
+  }
+  return {
+    protein: (p / total) * 100,
+    carbs: (c / total) * 100,
+    fat: (f / total) * 100,
+  }
 })
 </script>
 
@@ -40,9 +71,10 @@ const gradientClass = computed(() => {
 
     <div class="p-5 pt-8 flex-1 flex flex-col relative">
       <div
-        class="absolute -top-6 left-5 w-12 h-12 bg-white dark:bg-zinc-800 rounded-xl shadow-md flex items-center justify-center text-2xl border-2 border-white dark:border-zinc-700 z-10"
+        class="absolute -top-6 left-5 w-12 h-12 bg-white dark:bg-zinc-800 rounded-xl shadow-md flex items-center justify-center text-2xl border-2 border-white dark:border-zinc-700 z-10 overflow-hidden"
       >
-        🥗
+        <img v-if="isIconImageUrl" :src="icon" alt="" class="h-full w-full object-contain p-1" />
+        <span v-else>{{ icon }}</span>
       </div>
 
       <div class="mb-3">
@@ -69,7 +101,10 @@ const gradientClass = computed(() => {
             <span class="font-bold text-gray-700 dark:text-gray-300">{{ food.protein }}g</span>
           </div>
           <div class="h-1.5 w-full bg-gray-100 dark:bg-zinc-700 rounded-full overflow-hidden">
-            <div class="h-full bg-red-400 rounded-full w-3/4"></div>
+            <div
+              class="h-full bg-red-400 rounded-full min-w-0 transition-[width] duration-300 ease-out"
+              :style="{ width: `${macroCalorieBarWidth.protein}%` }"
+            ></div>
           </div>
         </div>
 
@@ -82,7 +117,10 @@ const gradientClass = computed(() => {
               >
             </div>
             <div class="h-1.5 w-full bg-gray-100 dark:bg-zinc-700 rounded-full overflow-hidden">
-              <div class="h-full bg-blue-400 rounded-full w-1/2"></div>
+              <div
+                class="h-full bg-blue-400 rounded-full min-w-0 transition-[width] duration-300 ease-out"
+                :style="{ width: `${macroCalorieBarWidth.carbs}%` }"
+              ></div>
             </div>
           </div>
           <div>
@@ -91,7 +129,10 @@ const gradientClass = computed(() => {
               <span class="font-bold text-gray-700 dark:text-gray-300">{{ food.fat }}g</span>
             </div>
             <div class="h-1.5 w-full bg-gray-100 dark:bg-zinc-700 rounded-full overflow-hidden">
-              <div class="h-full bg-yellow-400 rounded-full w-1/3"></div>
+              <div
+                class="h-full bg-yellow-400 rounded-full min-w-0 transition-[width] duration-300 ease-out"
+                :style="{ width: `${macroCalorieBarWidth.fat}%` }"
+              ></div>
             </div>
           </div>
         </div>

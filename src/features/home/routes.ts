@@ -19,11 +19,57 @@ const routes: RouteRecordRaw[] = [
   },
   {
     path: 'guide',
-    name: 'Guide',
-    component: () => import('./views/GuideView.vue'),
-    meta: {
-      title: '功能指南',
-    },
+    component: () => import('./views/GuideView.vue'), // 轉為 Layout 容器
+    children: [
+      {
+        path: '', // 預設首頁
+        name: 'Guide',
+        component: () => import('./views/guide/GuideIntroView.vue'),
+        meta: { title: '新手上路與規範' },
+      },
+      {
+        path: 'diet',
+        name: 'guide-diet',
+        component: () => import('./views/guide/GuideDietView.vue'),
+        meta: { title: '飲食紀錄指南' },
+      },
+      {
+        path: 'workout',
+        name: 'guide-workout',
+        component: () => import('./views/guide/GuideWorkoutView.vue'),
+        meta: { title: '健身紀錄指南' },
+      },
+      {
+        path: 'body-metric',
+        name: 'guide-body-metric',
+        component: () => import('./views/guide/GuideBodyMetricView.vue'),
+        meta: { title: '身體數據指南' },
+      },
+      {
+        path: 'food-lib',
+        name: 'guide-food-lib',
+        component: () => import('./views/guide/GuideFoodLibView.vue'),
+        meta: { title: '食物庫導覽' },
+      },
+      {
+        path: 'exercise-lib',
+        name: 'guide-exercise-lib',
+        component: () => import('./views/guide/GuideExerciseLibView.vue'),
+        meta: { title: '動作庫指南' },
+      },
+      {
+        path: 'note',
+        name: 'guide-note',
+        component: () => import('./views/guide/GuideNoteView.vue'),
+        meta: { title: '筆記功能指南' },
+      },
+      {
+        path: 'file',
+        name: 'guide-file',
+        component: () => import('./views/guide/GuideFileView.vue'),
+        meta: { title: '檔案保存指南' },
+      },
+    ],
   },
 ]
 

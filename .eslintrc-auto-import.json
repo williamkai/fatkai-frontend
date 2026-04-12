@@ -1,6 +1,7 @@
 {
   "globals": {
     "BaseApi": true,
+    "BaseTocItem": true,
     "Component": true,
     "ComponentPublicInstance": true,
     "ComputedRef": true,
@@ -94,6 +95,7 @@
     "useAdminModule": true,
     "useAdminRole": true,
     "useAdminUser": true,
+    "useAppToc": true,
     "useAttrs": true,
     "useAuth": true,
     "useAuthStore": true,
@@ -110,7 +112,6 @@
     "useModel": true,
     "useNote": true,
     "useNoteList": true,
-    "useNoteToc": true,
     "useRestTimer": true,
     "useRoute": true,
     "useRouter": true,

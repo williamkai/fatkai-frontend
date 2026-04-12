@@ -1,7 +1,16 @@
 <script setup lang="ts">
+import { isIconImageUrlString } from '@/core/iconDisplay'
+import { resolveExercisePartIcon } from '../constants/exercisePartIcons'
 import type { ExerciseItem } from '../types'
 
-const props = defineProps<{ exercise: ExerciseItem }>()
+const props = defineProps<{
+  exercise: ExerciseItem
+  /** 未傳則依 exercise.part 自動對應圖示 */
+  icon?: string
+}>()
+
+const displayIcon = computed(() => props.icon ?? resolveExercisePartIcon(props.exercise.part))
+const isIconImageUrl = computed(() => isIconImageUrlString(displayIcon.value))
 const emit = defineEmits<{
   (e: 'edit', item: ExerciseItem): void
   (e: 'delete', id: number): void
@@ -46,9 +55,15 @@ const isPrivate = computed(() => !props.exercise.is_public)
 
     <div class="p-5 pt-8 flex-1 flex flex-col relative">
       <div
-        class="absolute -top-6 left-5 w-12 h-12 bg-white dark:bg-zinc-800 rounded-xl shadow-md flex items-center justify-center text-2xl border-2 border-white dark:border-zinc-700 z-10"
+        class="absolute -top-6 left-5 w-12 h-12 bg-white dark:bg-zinc-800 rounded-xl shadow-md flex items-center justify-center text-2xl border-2 border-white dark:border-zinc-700 z-10 overflow-hidden"
       >
-        💪
+        <img
+          v-if="isIconImageUrl"
+          :src="displayIcon"
+          alt=""
+          class="h-full w-full object-contain p-1"
+        />
+        <span v-else>{{ displayIcon }}</span>
       </div>
 
       <div class="mb-3">

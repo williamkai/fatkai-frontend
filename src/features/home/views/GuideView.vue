@@ -1,327 +1,279 @@
 <script setup lang="ts">
-import { MODULE_NAME_MAP } from '@/core/constants'
-import { useSiteGuideModuleCta } from '../composables/useSiteGuide'
-import {
-  GUIDE_MODULES,
-  GUIDE_MODULE_CATEGORY_LABEL,
-  type GuideModuleCategory,
-  type GuideModuleEntry,
-} from '../data/guideModules'
+import { useRoute, useRouter } from 'vue-router'
+import GuideHubPanel from '../components/GuideHubPanel.vue'
+import { getGuideScrollToc } from '../data/guideModules'
 
-const authStore = useAuthStore()
-const { getModuleCta, profileModulesHref } = useSiteGuideModuleCta()
+const router = useRouter()
+const route = useRoute()
+const isMenuOpen = ref(false)
 
-const CATEGORY_ORDER: GuideModuleCategory[] = ['records', 'libraries', 'other']
-
-const modulesByCategory = computed(() => {
-  const map: Record<GuideModuleCategory, GuideModuleEntry[]> = {
-    records: [],
-    libraries: [],
-    other: [],
+/** 進入指南版面時捲動位置（首次掛載或從站內他頁進入） */
+const scrollGuideEntry = async () => {
+  await nextTick()
+  if (route.hash) {
+    const el = document.querySelector(route.hash)
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth' })
+      history.replaceState(null, '', route.hash)
+      return
+    }
   }
-  for (const m of GUIDE_MODULES) {
-    map[m.category] = [...map[m.category], m]
-  }
-  return map
-})
-
-function statusTagFor(
-  item: GuideModuleEntry,
-): { label: string; type: 'success' | 'info' | 'warning' } | null {
-  if (!item.routePath) return { label: '規劃中', type: 'warning' }
-  if (!authStore.user) return null
-  if (authStore.isAdmin || authStore.hasModule(item.code)) {
-    return { label: '已開通', type: 'success' }
-  }
-  return { label: '尚未開通', type: 'info' }
+  window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
 }
 
-function ctaFor(item: GuideModuleEntry) {
-  return getModuleCta(item.code, item.routePath)
+onMounted(() => {
+  void scrollGuideEntry()
+})
+
+// 1. 本頁捲動目錄（與 main 內 h1/h2/h3 順序一致；篇別切換在側欄 GuideHubPanel）
+const {
+  processedToc,
+  collapsedNodes,
+  activeIndex,
+  isAllExpanded,
+  toggleCollapse,
+  toggleAllCollapse,
+  isVisible,
+} = useAppToc(() => getGuideScrollToc(route.path), {
+  selector: 'main h1, main h2, main h3',
+  offsetTop: 150,
+})
+
+// 換篇別（path 變更）：捲回頂端；若有 hash 則捲到錨點
+watch(
+  () => route.path,
+  async () => {
+    activeIndex.value = -1
+    await scrollGuideEntry()
+    requestAnimationFrame(() => {
+      window.dispatchEvent(new Event('scroll'))
+    })
+  },
+)
+
+// 2. 處理跨頁與同頁錨點跳轉的混合邏輯
+const handleJump = async (item: TocNode) => {
+  if (item.path) {
+    if (route.path !== item.path) {
+      // 跨頁跳轉
+      await router.push({ path: item.path, hash: item.hash })
+    } else if (item.hash) {
+      // 同頁錨點滾動
+      const target = document.querySelector(item.hash)
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth' })
+        // 更新網址但不觸發重新渲染
+        history.replaceState(null, '', item.hash)
+      }
+    } else {
+      // 點擊同頁父層標題，回到最上方
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    }
+  }
+  // 註解掉下方這行，手機版點擊目錄後視窗就會保持開啟
+  // if (isMenuOpen.value) isMenuOpen.value = false
 }
 
-/** 依登入／權限預先組好每張卡片的標籤與 CTA，避免 template 重複呼叫 */
-const guideSections = computed(() => {
-  return CATEGORY_ORDER.map((cat) => ({
-    category: cat,
-    title: GUIDE_MODULE_CATEGORY_LABEL[cat],
-    rows: modulesByCategory.value[cat].map((item) => ({
-      item,
-      statusTag: statusTagFor(item),
-      cta: ctaFor(item),
-    })),
-  }))
-})
+const scrollToTop = () => window.scrollTo({ top: 0, behavior: 'smooth' })
+const scrollToBottom = () =>
+  window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' })
 </script>
 
 <template>
-  <div class="max-w-4xl xl:max-w-5xl mx-auto space-y-8 sm:space-y-10 pb-20 px-3 sm:px-4 xl:px-6">
-    <PageHeader
-      title="功能指南"
-      subtitle="註冊、開模組、各功能怎麼用——還有站規（建議真的看一眼）"
-      icon="📘"
-      theme="indigo"
-      layout="center"
-    />
-
-    <el-alert type="warning" show-icon :closable="false">
-      <template #title>
-        <span class="text-base sm:text-lg font-bold">先講好，大家才好相處</span>
-      </template>
-      <p class="text-sm sm:text-base leading-relaxed text-gray-700 dark:text-gray-200">
-        這裡是<strong>模組制</strong>：請別對 API
-        當沙包打（爬蟲、暴力嘗試、自動化轟炸之類）。內容也請合法、別侵權、別惡搞。若影響系統或其他人，站方得<strong>暫停或收回</strong>模組權限；嚴重時不另行通知，這不是恐嚇，是伺服器真的會累。
-      </p>
-    </el-alert>
-    <br />
-
-    <BaseCard class="p-5 sm:p-7!">
-      <h2
-        id="quick"
-        class="text-base sm:text-lg md:text-xl font-bold text-gray-900 dark:text-white mb-3 sm:mb-4"
-      >
-        本頁導覽
-      </h2>
-      <ul
-        class="text-sm sm:text-base text-gray-600 dark:text-gray-300 space-y-2 list-disc list-inside leading-relaxed"
-      >
-        <li>
-          <a
-            href="#registration"
-            class="text-indigo-600 dark:text-indigo-400 font-bold hover:underline"
-            >註冊與信箱驗證</a
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <!-- lg 側欄與筆記詳情一致：sticky top-24 + app-sticky-sidebar-viewport（main.css --site-sticky-sidebar-top） -->
+    <div class="flex flex-col gap-8 lg:flex-row">
+      <main class="min-w-0 flex-1">
+        <router-view v-slot="{ Component }">
+          <transition name="fade" mode="out-in">
+            <component :is="Component" />
+          </transition>
+        </router-view>
+      </main>
+      <aside class="hidden w-72 shrink-0 lg:block">
+        <div class="sticky top-24">
+          <div
+            class="app-sticky-sidebar-viewport hidden min-h-0 flex-col bg-transparent p-2 lg:flex"
           >
-        </li>
-        <li>
-          <a href="#account" class="text-indigo-600 dark:text-indigo-400 font-bold hover:underline"
-            >申請模組（模組廣場）</a
-          >
-        </li>
-        <li>
-          <a href="#modules" class="text-indigo-600 dark:text-indigo-400 font-bold hover:underline"
-            >各模組說明</a
-          >
-        </li>
-        <li>
-          <a
-            href="#footer-links"
-            class="text-indigo-600 dark:text-indigo-400 font-bold hover:underline"
-            >相關連結</a
-          >
-        </li>
-      </ul>
-    </BaseCard>
-
-    <section id="registration" class="space-y-4 sm:space-y-5 scroll-mt-28">
-      <h2
-        class="text-xl sm:text-2xl md:text-3xl font-black text-gray-900 dark:text-white text-center px-2"
-      >
-        註冊與信箱驗證
-      </h2>
-      <BaseCard class="p-5 sm:p-7!">
-        <p
-          class="text-sm sm:text-base md:text-lg text-gray-600 dark:text-gray-300 leading-relaxed mb-4"
-        >
-          要登入前，信箱得先<strong>驗證</strong>——請用收得到信的地址，垃圾郵件匣也掃一下，它們有時很愛躲。
-        </p>
-        <ol
-          class="list-decimal list-inside space-y-3 text-sm sm:text-base text-gray-600 dark:text-gray-300 leading-relaxed"
-        >
-          <li>
-            前往
-            <RouterLink
-              to="/register"
-              class="text-indigo-600 dark:text-indigo-400 font-bold hover:underline"
-              >註冊頁面</RouterLink
-            >
-            ，填寫資料並送出。
-          </li>
-          <li>到您填寫的<strong>信箱</strong>收取系統寄出之驗證信。</li>
-          <li>
-            點擊信內連結，瀏覽器會開啟本站驗證頁面（網址為
-            <code class="text-xs bg-gray-100 dark:bg-zinc-800 px-1 rounded">/verify</code>
-            並帶入驗證參數）；畫面顯示<strong>驗證成功</strong>即完成。
-          </li>
-          <li>
-            驗證完成後，請至
-            <RouterLink
-              to="/login"
-              class="text-indigo-600 dark:text-indigo-400 font-bold hover:underline"
-              >登入頁面</RouterLink
-            >
-            使用帳號密碼登入。
-          </li>
-        </ol>
-        <el-alert class="mt-4!" type="info" :closable="false" show-icon title="信不見了？">
-          <p class="text-sm sm:text-base">
-            可至
-            <RouterLink
-              to="/resend-verification"
-              class="text-indigo-600 dark:text-indigo-400 font-bold hover:underline"
-              >重發驗證信</RouterLink
-            >
-            依指示重送；若信箱填錯，請重新註冊正確信箱。
-          </p>
-        </el-alert>
-      </BaseCard>
-    </section>
-
-    <section id="account" class="space-y-4 sm:space-y-5 scroll-mt-28">
-      <h2
-        class="text-xl sm:text-2xl md:text-3xl font-black text-gray-900 dark:text-white text-center px-2"
-      >
-        申請模組（模組廣場）
-      </h2>
-      <BaseCard class="p-5 sm:p-7!">
-        <p
-          class="text-sm sm:text-base md:text-lg text-gray-600 dark:text-gray-300 leading-relaxed mb-6"
-        >
-          登入後至模組廣場點選需要的功能；審核通過後，頂部選單才會長出對應入口。
-        </p>
-
-        <div
-          class="mb-6 p-4 sm:p-5 rounded-xl bg-indigo-50/80 dark:bg-indigo-900/20 border border-indigo-100 dark:border-indigo-800/50"
-        >
-          <h4
-            class="text-sm sm:text-base font-bold text-indigo-800 dark:text-indigo-300 mb-2 flex items-center gap-2"
-          >
-            💡 申請前強烈建議：先補全基本資料
-          </h4>
-          <p class="text-sm text-indigo-700 dark:text-indigo-400/90 leading-relaxed">
-            請先至「帳戶設定 >
-            基本資料」填妥<strong>性別、生日與營養素比例</strong>。「身體數據模組」依賴這些數值計算
-            TDEE，若空白將無法正常產出數據。
-          </p>
-        </div>
-
-        <ol
-          class="list-decimal list-inside space-y-4 text-sm sm:text-base text-gray-600 dark:text-gray-300 leading-relaxed"
-        >
-          <li>請先完成<strong>註冊與信箱驗證</strong>並成功登入。</li>
-          <li>
-            前往
-            <RouterLink
-              :to="authStore.user ? profileModulesHref : '/login'"
-              class="text-indigo-600 dark:text-indigo-400 font-bold hover:underline"
-              >帳戶設定</RouterLink
-            >
-            ，切換至<strong>「模組廣場」</strong>。
-          </li>
-          <li>
-            建議依需求<strong>打包申請</strong>：
-            <ul
-              class="list-disc list-inside ml-6 sm:ml-7 mt-3 space-y-2 text-sm text-gray-500 dark:text-gray-400"
-            >
-              <li><strong>飲食套餐：</strong>食物資料庫 ＋ 飲食紀錄（高度連動）</li>
-              <li><strong>健身套餐：</strong>動作資料庫 ＋ 健身紀錄（高度連動）</li>
-              <li><strong>身體數據：</strong>記錄體重、體脂與計算 TDEE</li>
-              <li class="text-gray-400 dark:text-gray-500">
-                <strong>筆記模組：</strong>施工中，敬請期待
-              </li>
-            </ul>
-          </li>
-        </ol>
-
-        <div class="mt-8 pt-5 border-t border-gray-100 dark:border-zinc-800">
-          <h4 class="text-sm font-bold text-gray-900 dark:text-white mb-3">⚠️ 申請與使用須知</h4>
-          <ul
-            class="space-y-3 text-sm text-gray-500 dark:text-gray-400 leading-relaxed list-disc list-inside"
-          >
-            <li>
-              <strong class="text-gray-700 dark:text-gray-300">共用資源規範：</strong
-              >食物與動作資料庫為全站共用，請維持資料整潔。若有惡意破壞或亂建資料之行為，站方將收回模組權限。
-            </li>
-            <li>
-              <strong class="text-gray-700 dark:text-gray-300">硬體限制：</strong
-              >本站運行於個人自建之老舊伺服器，資源有限。若遇申請被拒，通常是為保護伺服器效能，詳情請見
-              <RouterLink to="/about" class="text-indigo-600 dark:text-indigo-400 hover:underline"
-                >關於本站</RouterLink
-              >。
-            </li>
-          </ul>
-        </div>
-      </BaseCard>
-    </section>
-
-    <section id="modules" class="space-y-6 sm:space-y-8 scroll-mt-28">
-      <h2
-        class="text-xl sm:text-2xl md:text-3xl font-black text-gray-900 dark:text-white text-center px-2"
-      >
-        各模組說明
-      </h2>
-      <p
-        class="text-center text-sm sm:text-base md:text-lg text-gray-500 dark:text-gray-400 max-w-2xl xl:max-w-3xl mx-auto leading-relaxed px-2"
-      >
-        下面用文字快速掃過；真要操作請進功能頁。日後若加截圖教學，會塞在這一段附近，不影響你現在開始用。
-      </p>
-
-      <div v-for="section in guideSections" :key="section.category" class="space-y-4 sm:space-y-5">
-        <h3
-          class="text-base sm:text-lg md:text-xl font-bold text-gray-800 dark:text-gray-200 border-b border-gray-200 dark:border-zinc-700 pb-2 text-center"
-        >
-          {{ section.title }}
-        </h3>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
-          <BaseCard
-            v-for="{ item, statusTag, cta } in section.rows"
-            :id="`module-${item.code}`"
-            :key="item.code"
-            hoverable
-            class="h-full flex flex-col p-5 sm:p-6! gap-3 scroll-mt-28"
-          >
-            <div class="flex items-start justify-between gap-2">
-              <h4 class="text-sm sm:text-base font-bold text-gray-900 dark:text-white leading-snug">
-                {{ MODULE_NAME_MAP[item.code] }}
-              </h4>
-              <el-tag v-if="statusTag" size="small" :type="statusTag.type">
-                {{ statusTag.label }}
-              </el-tag>
-            </div>
-            <p class="text-sm sm:text-base text-gray-600 dark:text-gray-400 leading-relaxed">
-              {{ item.summary }}
-            </p>
-            <ul
-              class="text-xs sm:text-sm text-gray-500 dark:text-gray-500 space-y-1 list-disc list-inside flex-1 leading-relaxed"
-            >
-              <li v-for="(line, idx) in item.bullets" :key="idx">{{ line }}</li>
-            </ul>
-            <div class="pt-2 border-t border-gray-100 dark:border-zinc-700 flex justify-end">
-              <template v-if="cta.kind === 'planned'">
-                <span class="text-sm sm:text-base font-bold text-gray-400">{{ cta.label }}</span>
-              </template>
-              <RouterLink
-                v-else
-                :to="cta.href"
-                class="text-sm sm:text-base font-bold text-indigo-600 dark:text-indigo-400 hover:underline"
+            <div class="mb-0.5 shrink-0 border-b border-gray-100 pb-0.5 dark:border-zinc-800">
+              <h3
+                class="m-0 flex items-center justify-center text-lg font-bold tracking-widest text-gray-900 dark:text-white"
               >
-                {{ cta.label }} →
-              </RouterLink>
+                <el-icon class="mr-2"><i-ep-reading /></el-icon> 目錄
+              </h3>
             </div>
-          </BaseCard>
-        </div>
-      </div>
-    </section>
 
-    <BaseCard id="footer-links" class="p-5 sm:p-7! scroll-mt-28">
-      <h2 class="text-base sm:text-lg md:text-xl font-bold text-gray-900 dark:text-white mb-4">
-        相關連結
-      </h2>
-      <div class="flex flex-wrap gap-4 text-sm sm:text-base">
-        <RouterLink to="/" class="text-indigo-600 dark:text-indigo-400 font-bold hover:underline"
-          >返回首頁</RouterLink
+            <div
+              class="mb-0.5 flex shrink-0 items-center justify-center gap-2 border-b border-gray-100 pb-0.5 dark:border-zinc-800"
+            >
+              <button
+                @click="scrollToTop"
+                class="rounded-lg p-2 text-gray-400 transition-all hover:bg-indigo-50 hover:text-indigo-600 dark:hover:bg-zinc-800"
+                title="回到頂部"
+              >
+                <el-icon><i-ep-top /></el-icon>
+              </button>
+              <button
+                @click="scrollToBottom"
+                class="rounded-lg p-2 text-gray-400 transition-all hover:bg-indigo-50 hover:text-indigo-600 dark:hover:bg-zinc-800"
+                title="滾到底部"
+              >
+                <el-icon><i-ep-bottom /></el-icon>
+              </button>
+              <button
+                v-if="processedToc.length > 0"
+                @click="toggleAllCollapse"
+                class="rounded-lg p-2 text-gray-400 transition-all hover:bg-indigo-50 hover:text-indigo-600 dark:hover:bg-zinc-800"
+                :title="isAllExpanded ? '全部收合' : '全部展開'"
+              >
+                <el-icon><i-ep-fold v-if="isAllExpanded" /><i-ep-expand v-else /></el-icon>
+              </button>
+              <div class="mx-1 h-4 w-px bg-gray-200 dark:bg-zinc-700"></div>
+              <button
+                @click="router.push('/')"
+                class="rounded-lg p-1 text-gray-400 transition-all hover:bg-indigo-50 hover:text-indigo-600 dark:hover:bg-zinc-800"
+                title="回首頁"
+              >
+                <el-icon><i-ep-house /></el-icon>
+              </button>
+            </div>
+
+            <div class="custom-scrollbar relative min-h-0 flex-1 overflow-y-auto pr-2">
+              <AppTocList
+                :processed-toc="processedToc"
+                :collapsed-nodes="collapsedNodes"
+                :active-index="activeIndex"
+                :is-visible="isVisible"
+                :is-mobile="false"
+                @jump="handleJump"
+                @toggle="toggleCollapse"
+              />
+              <GuideHubPanel :current-path="route.path" />
+            </div>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <div class="lg:hidden">
+      <transition name="pop-up">
+        <div
+          v-show="isMenuOpen"
+          class="fixed bottom-24 right-4 z-40 w-54 h-80 max-h-[60vh] flex flex-col bg-white/60 dark:bg-[#1c1c1e]/60 backdrop-blur-md rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.12)] border border-white/60 dark:border-white/10 overflow-hidden"
         >
-        <RouterLink
-          to="/about"
-          class="text-indigo-600 dark:text-indigo-400 font-bold hover:underline"
-          >關於專案</RouterLink
+          <div
+            class="p-3 pb-0.5 mb-0.5 border-b border-gray-200/50 dark:border-zinc-700/50 shrink-0 bg-white/40 dark:bg-zinc-900/40"
+          >
+            <div class="flex items-center justify-center">
+              <span class="font-bold text-sm text-gray-900 dark:text-white flex items-center">
+                <el-icon class="mr-1.5"><i-ep-reading /></el-icon> 目錄
+              </span>
+            </div>
+          </div>
+
+          <div
+            class="px-3 pb-0.5 mb-0.5 border-b border-gray-200/50 dark:border-zinc-700/50 shrink-0 flex items-center justify-between"
+          >
+            <div class="flex items-center gap-0.5">
+              <button
+                @click="scrollToTop"
+                class="p-1.5 text-gray-500 hover:text-indigo-600 hover:bg-indigo-50 dark:text-gray-400 dark:hover:bg-zinc-700 rounded-lg transition-all"
+                title="回到頂部"
+              >
+                <el-icon><i-ep-top /></el-icon>
+              </button>
+              <button
+                @click="scrollToBottom"
+                class="p-1.5 text-gray-500 hover:text-indigo-600 hover:bg-indigo-50 dark:text-gray-400 dark:hover:bg-zinc-700 rounded-lg transition-all"
+                title="滾到底部"
+              >
+                <el-icon><i-ep-bottom /></el-icon>
+              </button>
+              <button
+                v-if="processedToc.length > 0"
+                @click="toggleAllCollapse"
+                class="p-1.5 text-gray-500 hover:text-indigo-600 hover:bg-indigo-50 dark:text-gray-400 dark:hover:bg-zinc-700 rounded-lg transition-all"
+                :title="isAllExpanded ? '全部收合' : '全部展開'"
+              >
+                <el-icon><i-ep-fold v-if="isAllExpanded" /><i-ep-expand v-else /></el-icon>
+              </button>
+            </div>
+            <div class="flex items-center gap-0.5">
+              <button
+                @click="router.push('/')"
+                class="group p-2 text-gray-500 hover:text-indigo-600 hover:bg-indigo-50 dark:text-gray-400 dark:hover:bg-zinc-700/50 rounded-xl transition-all duration-200 active:scale-90"
+                title="回首頁"
+              >
+                <el-icon class="transition-transform group-hover:-translate-x-0.5"
+                  ><i-ep-house
+                /></el-icon>
+              </button>
+            </div>
+          </div>
+
+          <div class="custom-scrollbar relative min-h-0 flex-1 overflow-y-auto p-2">
+            <AppTocList
+              :processed-toc="processedToc"
+              :collapsed-nodes="collapsedNodes"
+              :active-index="activeIndex"
+              :is-visible="isVisible"
+              :is-mobile="true"
+              @jump="handleJump"
+              @toggle="toggleCollapse"
+            />
+            <GuideHubPanel :current-path="route.path" />
+          </div>
+        </div>
+      </transition>
+
+      <button
+        @click="isMenuOpen = !isMenuOpen"
+        class="app-fab-glass z-50 fixed bottom-6 right-6 h-12 w-12 rounded-full flex items-center justify-center shadow-lg bg-indigo-600 text-white hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-600"
+      >
+        <el-icon
+          :size="24"
+          class="transition-transform duration-300"
+          :class="isMenuOpen ? 'rotate-180 scale-110' : 'rotate-0'"
         >
-        <RouterLink
-          :to="authStore.user ? profileModulesHref : '/login'"
-          class="text-indigo-600 dark:text-indigo-400 font-bold hover:underline"
-        >
-          {{ authStore.user ? '帳戶設定（模組廣場）' : '登入' }}
-        </RouterLink>
-      </div>
-    </BaseCard>
+          <i-ep-close v-if="isMenuOpen" />
+          <i-ep-menu v-else />
+        </el-icon>
+      </button>
+    </div>
   </div>
 </template>
+
+<style scoped>
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 0.2s ease;
+}
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
+}
+
+.custom-scrollbar::-webkit-scrollbar {
+  width: 4px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background-color: #cbd5e1;
+  border-radius: 4px;
+}
+.dark .custom-scrollbar::-webkit-scrollbar-thumb {
+  background-color: #475569;
+}
+.pop-up-enter-active,
+.pop-up-leave-active {
+  transition: all 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transform-origin: bottom right;
+}
+.pop-up-enter-from,
+.pop-up-leave-to {
+  opacity: 0;
+  transform: scale(0.8) translateY(20px);
+}
+</style>

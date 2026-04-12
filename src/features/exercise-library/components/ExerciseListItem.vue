@@ -1,7 +1,16 @@
 <script setup lang="ts">
+import { isIconImageUrlString } from '@/core/iconDisplay'
+import { resolveExercisePartIcon } from '../constants/exercisePartIcons'
 import type { ExerciseItem } from '../types'
 
-const props = defineProps<{ exercise: ExerciseItem }>()
+const props = defineProps<{
+  exercise: ExerciseItem
+  /** 未傳則依 exercise.part 自動對應圖示 */
+  icon?: string
+}>()
+
+const displayIcon = computed(() => props.icon ?? resolveExercisePartIcon(props.exercise.part))
+const isIconImageUrl = computed(() => isIconImageUrlString(displayIcon.value))
 const emit = defineEmits<{
   (e: 'edit', item: ExerciseItem): void
   (e: 'delete', id: number): void
@@ -12,6 +21,11 @@ const partColorClass = computed(() => {
   if (p.includes('胸')) return 'bg-red-400'
   if (p.includes('背')) return 'bg-blue-400'
   if (p.includes('腿')) return 'bg-green-400'
+  if (p.includes('肩')) return 'bg-amber-400'
+  if (p.includes('手')) return 'bg-purple-400'
+  if (p.includes('核心')) return 'bg-zinc-400'
+  if (p.includes('有氧')) return 'bg-cyan-400'
+  if (p.includes('全身')) return 'bg-emerald-400'
   return 'bg-orange-400'
 })
 </script>
@@ -20,9 +34,15 @@ const partColorClass = computed(() => {
   <BaseListItem>
     <template #prefix>
       <div
-        class="w-10 h-10 rounded-full bg-orange-50 dark:bg-orange-900/20 flex items-center justify-center text-lg relative"
+        class="w-10 h-10 rounded-full bg-orange-50 dark:bg-orange-900/20 flex items-center justify-center text-lg relative overflow-hidden shrink-0"
       >
-        💪
+        <img
+          v-if="isIconImageUrl"
+          :src="displayIcon"
+          alt=""
+          class="h-full w-full object-contain p-0.5"
+        />
+        <span v-else>{{ displayIcon }}</span>
         <div
           :class="`absolute -bottom-1 -right-1 w-3 h-3 rounded-full border-2 border-white dark:border-zinc-800 ${partColorClass}`"
         ></div>

@@ -12,6 +12,11 @@
   }
 }
 
+/* 捲動到錨點或頁底時，為固定式頁首／頁尾留出可視空間（變數定義於 :root） */
+html {
+  scroll-padding-bottom: var(--site-footer-safe);
+}
+
 /* =============================================
    1. CSS 變數 & 全站 z-index 層級系統
    ============================================= */
@@ -38,7 +43,7 @@
   --z-dialog-overlay: 601;
   --z-messagebox: 1000;
   --z-messagebox-overlay: 1001;
-  --z-message: 2000;
+  --z-message: 5000;
   --z-tooltip: 3000;
 
   /* App chrome（須低於 Dialog 500 / MessageBox 1000） */
@@ -49,6 +54,16 @@
   --z-admin-topbar: 215;
   --z-admin-sidebar: 220;
 
+  /**
+   * 主版面頁尾安全區（與 MainLayout footer 視覺高度對齊，約 py-6 + 文字 + border，略放大保險）
+   * 用於：main 底部 padding、sticky 側欄 max-height、錨點 scroll-padding，避免捲到底被擋住
+   */
+  --site-footer-safe: 7rem;
+  /**
+   * 與 `sticky top-24`（6rem）一致；側欄 max-height 必須用此值扣減，勿用 main 的 pt-32（8rem），
+   * 否則側欄會多算 2rem 高度，捲到頁底會壓進 footer 可視區。
+   */
+  --site-sticky-sidebar-top: 6rem;
   /* 讓 Element Plus 的 z-index 對齊上面定義 */
   --el-index-normal: var(--z-dropdown);
   --el-index-top: var(--z-dialog);
@@ -122,6 +137,31 @@ body {
 }
 .app-z-admin-topbar {
   z-index: var(--z-admin-topbar);
+}
+
+/**
+ * MainLayout `<main>`：頁尾預留，全站頁面捲到底時內容不與 footer 重疊
+ */
+.site-main-with-footer-safe {
+  padding-bottom: max(2.5rem, calc(var(--site-footer-safe) + 0.75rem));
+}
+
+/**
+ * 前台 sticky 側欄／目錄：max-height = 視窗高 − sticky 上緣 − 頁尾安全區 − 小緩衝
+ * （頂部請用 `sticky top-24` 與 --site-sticky-sidebar-top 對齊；筆記詳情與使用指南右欄共用）
+ */
+.app-sticky-sidebar-viewport {
+  max-height: calc(
+    100vh - var(--site-sticky-sidebar-top) - var(--site-footer-safe) - 0.75rem
+  );
+}
+
+@supports (height: 100dvh) {
+  .app-sticky-sidebar-viewport {
+    max-height: calc(
+      100dvh - var(--site-sticky-sidebar-top) - var(--site-footer-safe) - 0.75rem
+    );
+  }
 }
 
 /* 右下角浮動按鈕：毛玻璃（多列表頁新增鈕共用） */

@@ -48,7 +48,7 @@ const props = withDefaults(
     icon?: string
     btnLabel?: string
     theme?: Theme
-    layout?: 'row' | 'center'
+    layout?: 'row' | 'center' | 'left'
   }>(),
   {
     theme: 'indigo',
@@ -59,6 +59,15 @@ const props = withDefaults(
 const emit = defineEmits<{
   (e: 'action'): void
 }>()
+
+// ✅ 判斷 icon 是否為圖片路徑 (支援 http, https, base64 或本地路徑 /)
+const isImageUrl = computed(() => {
+  if (!props.icon) return false
+  return (
+    /^(https?:\/\/|data:image\/|\/)/.test(props.icon) ||
+    /\.(png|jpg|jpeg|gif|svg|webp)$/.test(props.icon)
+  )
+})
 
 // ✅ 無 fallback，型別已保證安全
 const themeClasses = computed(() => THEME_MAP[props.theme])
@@ -75,15 +84,28 @@ const themeClasses = computed(() => THEME_MAP[props.theme])
   >
     <div class="flex items-center gap-3" :class="{ 'flex-col gap-2': layout === 'center' }">
       <div
-        v-if="icon"
-        class="transition-transform duration-300 cursor-default"
+        v-if="icon || $slots.icon"
+        class="transition-transform duration-300 cursor-default flex items-center justify-center"
         :class="[
           layout === 'center'
-            ? 'text-4xl md:text-5xl filter drop-shadow-sm hover:scale-110 mb-2 bg-transparent'
-            : `p-3 rounded-2xl ${themeClasses.iconBg} text-2xl`,
+            ? 'mb-2 bg-transparent overflow-visible hover:scale-110 drop-shadow-sm'
+            : `p-2.5 rounded-2xl ${themeClasses.iconBg} overflow-hidden`,
+          // 如果是圖片，在 row 佈局下限制容器大小
+          !isImageUrl && layout !== 'center' ? 'w-12 h-12' : '',
         ]"
       >
-        <span>{{ icon }}</span>
+        <slot name="icon">
+          <img
+            v-if="isImageUrl"
+            :src="icon"
+            alt="header-icon"
+            class="object-contain"
+            :class="[layout === 'center' ? 'h-16 w-16 md:h-20 md:w-20' : 'h-8 w-8']"
+          />
+          <span v-else :class="layout === 'center' ? 'text-5xl md:text-6xl' : 'text-2xl'">
+            {{ icon }}
+          </span>
+        </slot>
       </div>
 
       <div>

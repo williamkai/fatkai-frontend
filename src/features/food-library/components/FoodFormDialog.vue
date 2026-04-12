@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { FormInstance, FormRules } from 'element-plus'
-import { useFoodList } from '../composables/useFoodList'
 import type { CreateFoodData, FoodItem } from '../types'
 
 const props = defineProps<{

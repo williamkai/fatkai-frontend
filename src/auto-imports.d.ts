@@ -73,6 +73,7 @@ declare global {
   const useAdminModule: typeof import('./features/admin/composables/useAdminModule').useAdminModule
   const useAdminRole: typeof import('./features/admin/composables/useAdminRole').useAdminRole
   const useAdminUser: typeof import('./features/admin/composables/useAdminUser').useAdminUser
+  const useAppToc: typeof import('./composables/useAppToc').useAppToc
   const useAttrs: typeof import('vue').useAttrs
   const useAuth: typeof import('./features/auth/composables/useAuth').useAuth
   const useAuthStore: typeof import('./stores/auth').useAuthStore
@@ -112,6 +113,9 @@ declare global {
   export type { Component, Slot, Slots, ComponentPublicInstance, ComputedRef, DirectiveBinding, ExtractDefaultPropTypes, ExtractPropTypes, ExtractPublicPropTypes, InjectionKey, PropType, Ref, ShallowRef, MaybeRef, MaybeRefOrGetter, VNode, WritableComputedRef } from 'vue'
   import('vue')
   // @ts-ignore
+  export type { BaseTocItem, TocNode } from './composables/useAppToc'
+  import('./composables/useAppToc')
+  // @ts-ignore
   export type { BaseApi } from './composables/useBaseList'
   import('./composables/useBaseList')
   // @ts-ignore
@@ -132,9 +136,6 @@ declare global {
   // @ts-ignore
   export type { UseNoteListOptions } from './features/note/composables/useNoteList'
   import('./features/note/composables/useNoteList')
-  // @ts-ignore
-  export type { TocNode } from './features/note/composables/useNoteToc'
-  import('./features/note/composables/useNoteToc')
   // @ts-ignore
   export type { ViewMode } from './features/workout-log/composables/useWorkoutLog'
   import('./features/workout-log/composables/useWorkoutLog')

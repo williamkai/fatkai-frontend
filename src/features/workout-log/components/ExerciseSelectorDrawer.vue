@@ -1,5 +1,10 @@
 <script setup lang="ts">
+import { isIconImageUrlString } from '@/core/iconDisplay'
+import { resolveExercisePartIcon } from '@/features/exercise-library/constants/exercisePartIcons'
 import type { ExerciseItem, ExerciseScope } from '@/features/exercise-library/types'
+
+const exerciseListIcon = (ex: ExerciseItem) => resolveExercisePartIcon(ex.part)
+const exerciseListIconIsImage = (ex: ExerciseItem) => isIconImageUrlString(exerciseListIcon(ex))
 
 const props = defineProps<{
   visible: boolean
@@ -189,9 +194,15 @@ const close = () => {
             >
               <template #prefix>
                 <div
-                  class="w-10 h-10 rounded-full bg-indigo-500/10 flex items-center justify-center text-lg"
+                  class="w-10 h-10 rounded-full bg-indigo-500/10 flex items-center justify-center text-lg overflow-hidden shrink-0"
                 >
-                  💪
+                  <img
+                    v-if="exerciseListIconIsImage(ex)"
+                    :src="exerciseListIcon(ex)"
+                    alt=""
+                    class="h-full w-full object-contain p-0.5"
+                  />
+                  <span v-else>{{ exerciseListIcon(ex) }}</span>
                 </div>
               </template>
               <div>

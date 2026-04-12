@@ -71,7 +71,7 @@ const handleDelete = async (id: number) => {
     <PageHeader
       title="身體數據"
       subtitle="用數據記錄自己的改變"
-      icon="📊"
+      icon="/images/body-metric/obesity.png"
       theme="green"
       layout="center"
     />
@@ -98,10 +98,7 @@ const handleDelete = async (id: number) => {
       :default-date="selectedDate"
       @submit="handleSubmit"
     />
-    <button
-      @click="openDialog()"
-      class="app-fab-glass"
-    >
+    <button @click="openDialog()" class="app-fab-glass">
       <el-icon><i-ep-plus /></el-icon>
     </button>
   </div>

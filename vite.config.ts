@@ -55,7 +55,8 @@ export default defineConfig(({ command }) => ({
         }),
         IconsResolver({
           prefix: 'i', // 這樣你在 template 用 <i-ep-plus /> 就代表 Plus 圖標
-          enabledCollections: ['ep'], // 只啟用 element-plus 圖標集
+          // ep：Element Plus（需 devDependency @iconify-json/ep；autoInstall 已關閉）
+          enabledCollections: ['ep'],
         }),
       ],
       types: [

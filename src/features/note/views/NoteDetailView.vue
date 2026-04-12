@@ -122,7 +122,7 @@ onMounted(fetchNoteData)
         <div class="sticky top-24 space-y-6">
           <NoteDetailSidebar
             :toc="toc"
-            @jump="scrollToHeading"
+            @jump="(item) => scrollToHeading(item.id)"
             @goback="goBack"
             @edit="goToEdit"
             @delete="confirmDelete"

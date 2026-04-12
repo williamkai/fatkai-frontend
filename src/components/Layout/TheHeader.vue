@@ -7,7 +7,7 @@ const isMenuOpen = ref(false)
 const links = computed<MenuItem[]>(() => {
   const baseLinks: MenuItem[] = [
     { name: '首頁', path: '/' },
-    { name: '功能指南', path: '/guide' },
+    { name: '使用指南', path: '/guide' },
     { name: '關於', path: '/about' },
   ]
 
