@@ -1,5 +1,10 @@
 import type { SystemModuleCode, UserRole } from '@/core/types'
-import type { RouteMeta } from 'vue-router'
+import type { RouteLocationNormalized, RouteMeta } from 'vue-router'
+
+/** 合併 matched 上每一層的 meta，與 route.meta 對齊，避免守衛讀到不完整的 meta */
+export function mergeRouteMetaFromMatched(to: RouteLocationNormalized): RouteMeta {
+  return to.matched.reduce<RouteMeta>((acc, record) => ({ ...acc, ...record.meta }), {})
+}
 
 /** 路由守衛純函式結果（不含 UI），供 beforeEach 對應 ElMessage / next */
 export type RouteAccessDecision =
