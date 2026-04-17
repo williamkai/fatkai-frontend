@@ -18,10 +18,13 @@ declare global {
   const defineComponent: typeof import('vue').defineComponent
   const defineStore: typeof import('pinia').defineStore
   const effectScope: typeof import('vue').effectScope
+  const formatDurationMinutesLabel: typeof import('./features/workout-log/composables/workoutDuration').formatDurationMinutesLabel
+  const formatWorkoutDurationLine: typeof import('./features/workout-log/composables/workoutDuration').formatWorkoutDurationLine
   const getActivePinia: typeof import('pinia').getActivePinia
   const getCurrentInstance: typeof import('vue').getCurrentInstance
   const getCurrentScope: typeof import('vue').getCurrentScope
   const getCurrentWatcher: typeof import('vue').getCurrentWatcher
+  const getWorkoutDurationMinutes: typeof import('./features/workout-log/composables/workoutDuration').getWorkoutDurationMinutes
   const h: typeof import('vue').h
   const inject: typeof import('vue').inject
   const isProxy: typeof import('vue').isProxy

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { formatDateLocal } from '@/core/date'
+import { formatWorkoutDurationLine } from '../composables/workoutDuration'
 import type { WorkoutLogItem } from '../types'
 
 const props = defineProps<{
@@ -145,7 +146,7 @@ const weekDays = ['一', '二', '三', '四', '五', '六', '日']
               {{ log.title }}
             </span>
             <span class="text-[10px] text-gray-400">
-              {{ log.start_time.split('T')[1]?.slice(0, 5) || '00:00' }}
+              {{ formatWorkoutDurationLine(log) }}
               <span v-if="log.sets?.length">· {{ log.sets.length }} 組動作</span>
             </span>
           </div>

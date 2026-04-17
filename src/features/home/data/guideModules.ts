@@ -22,13 +22,13 @@ export interface GuideModuleEntry {
 
 /** 首頁／指南卡片用圖示（與 MODULE_NAME_MAP 分開，僅供視覺區隔） */
 export const GUIDE_MODULE_ICONS: Record<SystemModuleCode, string> = {
-  [SystemModuleCode.DIET_LOG]: '🍽️',
-  [SystemModuleCode.WORKOUT_LOG]: '🏋️',
-  [SystemModuleCode.BODY_METRIC]: '📏',
-  [SystemModuleCode.FOOD_LIB]: '🍱',
-  [SystemModuleCode.EXERCISE_LIB]: '💪',
-  [SystemModuleCode.NOTE]: '📝',
-  [SystemModuleCode.FILE]: '📁',
+  [SystemModuleCode.DIET_LOG]: '/images/library/FoodLib.png',
+  [SystemModuleCode.WORKOUT_LOG]: '/images/library/ExerciseLib.png',
+  [SystemModuleCode.BODY_METRIC]: '/images/body-metric/obesity.png',
+  [SystemModuleCode.FOOD_LIB]: '/images/diet/bento.png',
+  [SystemModuleCode.EXERCISE_LIB]: '/images/library/ExerciseLib.png',
+  [SystemModuleCode.NOTE]: '/images/note/note.png',
+  [SystemModuleCode.FILE]: '/images/file/file.png',
 }
 
 /**
