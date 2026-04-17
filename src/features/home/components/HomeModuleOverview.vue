@@ -75,7 +75,14 @@ const moduleSections = computed(() =>
             class="h-full flex flex-col p-6! gap-3 bg-white dark:bg-zinc-900/80 rounded-3xl border border-gray-100 dark:border-zinc-800 shadow-sm transition-all duration-300"
           >
             <div class="flex items-start gap-4">
-              <span class="text-3xl sm:text-4xl shrink-0" aria-hidden="true">{{ row.icon }}</span>
+              <img
+                :src="row.icon"
+                alt=""
+                class="w-10 h-10 sm:w-11 sm:h-11 shrink-0 object-contain"
+                width="44"
+                height="44"
+                aria-hidden="true"
+              />
               <div class="min-w-0">
                 <h4 class="text-base font-bold text-gray-950 dark:text-white leading-snug">
                   {{ row.title }}

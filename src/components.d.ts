@@ -62,6 +62,7 @@ declare module 'vue' {
     ElTabPane: typeof import('element-plus/es')['ElTabPane']
     ElTabs: typeof import('element-plus/es')['ElTabs']
     ElTag: typeof import('element-plus/es')['ElTag']
+    ElTimePicker: typeof import('element-plus/es')['ElTimePicker']
     ElTooltip: typeof import('element-plus/es')['ElTooltip']
     ExerciseCard: typeof import('./features/exercise-library/components/ExerciseCard.vue')['default']
     ExerciseFormDialog: typeof import('./features/exercise-library/components/ExerciseFormDialog.vue')['default']
