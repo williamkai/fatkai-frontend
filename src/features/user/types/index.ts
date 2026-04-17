@@ -16,6 +16,8 @@ export interface UserDetail {
   email: string
   is_active: boolean
   role_name: string
+  /** 目前開通的模組代碼；GET /v1/users/me 會帶，部分 PATCH 回應可能省略 */
+  active_modules?: string[]
   profile: UserProfile | null
 }
 

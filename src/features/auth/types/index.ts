@@ -20,6 +20,10 @@ export interface RefreshPayload {
   token_type: string
 }
 
+export interface RefreshTokenInput {
+  refresh_token: string
+}
+
 export interface LoginData {
   username: string
   password: string

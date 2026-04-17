@@ -25,15 +25,23 @@ export const useAuthStore = defineStore(
       return ROLE_NAME_MAP[role] ?? '未知身份'
     })
 
-    const hasModule = computed(() => {
-      return (moduleCode: SystemModuleCode): boolean => {
-        if (!user.value) return false
+    /**
+     * 是否擁有模組（路由守衛與導覽列共用）。
+     * 使用一般函式而非 computed 回傳函式，避免在 router.beforeEach 傳遞時 unwrap 行為不一致。
+     * 比對時正規化大小寫，避免後端回傳與 SystemModuleCode 字面值不一致。
+     */
+    const normalizeModuleCode = (code: string): string => code.trim().toUpperCase()
 
-        if (isAdmin.value) return true
+    const hasModule = (moduleCode: SystemModuleCode): boolean => {
+      if (!user.value) return false
 
-        return user.value.active_modules?.includes(moduleCode) ?? false
-      }
-    })
+      if (user.value.role_name === UserRole.ADMIN) return true
+
+      const want = normalizeModuleCode(String(moduleCode))
+      return (user.value.active_modules ?? []).some(
+        (m) => normalizeModuleCode(String(m)) === want,
+      )
+    }
 
     const loginSuccess = (payload: TokenPayload) => {
       token.value = payload.access_token
@@ -52,6 +60,12 @@ export const useAuthStore = defineStore(
       user.value = null
     }
 
+    /** 將後端當下身分／模組併入 session（例如 GET /v1/users/me 成功後），不中斷登入狀態 */
+    const mergeSessionUser = (partial: Partial<UserInfo>) => {
+      if (!user.value) return
+      user.value = { ...user.value, ...partial }
+    }
+
     return {
       token,
       refreshToken,
@@ -64,6 +78,7 @@ export const useAuthStore = defineStore(
       avatarText,
       loginSuccess,
       refreshSuccess,
+      mergeSessionUser,
       logout,
     }
   },

@@ -16,7 +16,7 @@ import bodymetricRoutes from '@/features/body-metric/routes'
 import AdminLayout from '@/layouts/AdminLayout.vue'
 import MainLayout from '@/layouts/MainLayout.vue'
 
-import { evaluateRouteAccess } from '@/core/navigationGuard'
+import { evaluateRouteAccess, mergeRouteMetaFromMatched } from '@/core/navigationGuard'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -70,10 +70,10 @@ const router = createRouter({
 
 router.beforeEach((to, _from, next) => {
   const authStore = useAuthStore()
-  const decision = evaluateRouteAccess(to.meta, {
+  const decision = evaluateRouteAccess(mergeRouteMetaFromMatched(to), {
     isLoggedIn: !!authStore.token,
     userRole: authStore.user?.role_name,
-    hasModule: authStore.hasModule,
+    hasModule: (code) => authStore.hasModule(code),
   })
 
   if (decision.kind === 'redirect') {
