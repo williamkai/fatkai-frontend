@@ -10,8 +10,17 @@ export function getWorkoutDurationMinutes(log: WorkoutLogItem): number | null {
   if (!log.end_time) return null
 
   const startMs = new Date(log.start_time).getTime()
-  const endMs = new Date(log.end_time).getTime()
-  if (Number.isNaN(startMs) || Number.isNaN(endMs) || endMs < startMs) return null
+  let endMs = new Date(log.end_time).getTime()
+  if (Number.isNaN(startMs) || Number.isNaN(endMs)) return null
+
+  // 結束早於開始：常見為舊資料／錯誤補登將「跨午夜」存成同一曆日（例：同日 23:00→00:30）
+  // 顯示用將結束視為「結束時間的隔天」再算分鐘差；仍異常則放棄。
+  if (endMs < startMs) {
+    const adjusted = new Date(log.end_time)
+    adjusted.setDate(adjusted.getDate() + 1)
+    endMs = adjusted.getTime()
+    if (endMs < startMs) return null
+  }
 
   return Math.round((endMs - startMs) / 60000)
 }

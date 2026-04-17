@@ -1,4 +1,4 @@
-import { combineDateTime, formatDateTimeLocal } from '@/core/date'
+import { combineDateTime, formatDateTimeLocal, resolveManualEndDateYmd } from '@/core/date'
 import type { ExerciseItem } from '@/features/exercise-library/types'
 import type { CreateWorkoutLogData, SessionExerciseItem, WorkoutLogItem } from '../types'
 
@@ -136,7 +136,12 @@ export function useWorkoutSession() {
       finalStartStr = combineDateTime(manualDate.value, manualStartTime.value)
 
       const endTimeStr = manualEndTime.value || manualStartTime.value
-      finalEndStr = combineDateTime(manualDate.value, endTimeStr)
+      const endDateYmd = resolveManualEndDateYmd(
+        manualDate.value,
+        manualStartTime.value,
+        endTimeStr,
+      )
+      finalEndStr = combineDateTime(endDateYmd, endTimeStr)
     }
 
     const allSets: CreateWorkoutLogData['sets'] = []

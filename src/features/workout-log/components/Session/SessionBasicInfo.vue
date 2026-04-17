@@ -16,6 +16,26 @@ const emit = defineEmits<{
 }>()
 
 const TITLE_PRESETS = ['胸部訓練', '背部訓練', '腿部訓練', '肩部訓練', '手臂訓練', '核心/有氧']
+
+/** 與 Element Plus 日期／時間選擇器同步：元件清空時為 undefined，對外仍維持字串 */
+const datePickerModel = computed({
+  get: () => (date.value ? date.value : undefined),
+  set: (v: string | undefined) => {
+    date.value = v ?? ''
+  },
+})
+const startTimePickerModel = computed({
+  get: () => (startTime.value ? startTime.value : undefined),
+  set: (v: string | undefined) => {
+    startTime.value = v ?? ''
+  },
+})
+const endTimePickerModel = computed({
+  get: () => (endTime.value ? endTime.value : undefined),
+  set: (v: string | undefined) => {
+    endTime.value = v ?? ''
+  },
+})
 </script>
 
 <template>
@@ -73,32 +93,46 @@ const TITLE_PRESETS = ['胸部訓練', '背部訓練', '腿部訓練', '肩部�
 
     <div
       v-if="mode !== 'live'"
-      class="grid grid-cols-2 gap-3 pt-2 border-t border-gray-50 dark:border-zinc-800 animate-fade-in"
+      class="space-y-2 pt-2 border-t border-gray-50 dark:border-zinc-800 animate-fade-in"
     >
-      <div class="col-span-2">
-        <label class="text-xs text-gray-400 font-bold ml-1">日期</label>
-        <input
-          type="date"
-          v-model="date"
-          class="w-full bg-gray-50 dark:bg-zinc-800 rounded-xl p-2.5 text-sm font-bold outline-none focus:ring-2 focus:ring-indigo-500/50 dark:text-white"
-        />
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="sm:col-span-2">
+          <label class="text-xs text-gray-400 font-bold ml-1">日期</label>
+          <el-date-picker
+            v-model="datePickerModel"
+            type="date"
+            value-format="YYYY-MM-DD"
+            placeholder="選擇日期"
+            class="session-datetime-field w-full!"
+          />
+        </div>
+        <div class="min-w-0">
+          <label class="text-xs text-gray-400 font-bold ml-1">開始時間（24 小時制）</label>
+          <el-time-picker
+            v-model="startTimePickerModel"
+            format="HH:mm"
+            value-format="HH:mm"
+            placeholder="開始"
+            class="session-datetime-field w-full!"
+          />
+        </div>
+        <div class="min-w-0">
+          <label class="text-xs text-gray-400 font-bold ml-1">結束時間（24 小時制）</label>
+          <el-time-picker
+            v-model="endTimePickerModel"
+            format="HH:mm"
+            value-format="HH:mm"
+            placeholder="結束"
+            class="session-datetime-field w-full!"
+          />
+        </div>
       </div>
-      <div>
-        <label class="text-xs text-gray-400 font-bold ml-1">開始時間</label>
-        <input
-          type="time"
-          v-model="startTime"
-          class="w-full bg-gray-50 dark:bg-zinc-800 rounded-xl p-2.5 text-sm font-bold outline-none focus:ring-2 focus:ring-indigo-500/50 dark:text-white"
-        />
-      </div>
-      <div>
-        <label class="text-xs text-gray-400 font-bold ml-1">結束時間</label>
-        <input
-          type="time"
-          v-model="endTime"
-          class="w-full bg-gray-50 dark:bg-zinc-800 rounded-xl p-2.5 text-sm font-bold outline-none focus:ring-2 focus:ring-indigo-500/50 dark:text-white"
-        />
-      </div>
+      <p class="text-[11px] leading-relaxed text-gray-500 dark:text-gray-500 px-0.5">
+        若結束時間的鐘面早於開始時間（例如 23:00 → 00:30），結束時間會自動帶入<strong
+          class="font-bold text-gray-600 dark:text-gray-400"
+          >隔天</strong
+        >的日期。
+      </p>
     </div>
 
     <div>
@@ -114,6 +148,8 @@ const TITLE_PRESETS = ['胸部訓練', '背部訓練', '腿部訓練', '肩部�
 </template>
 
 <style scoped>
+@reference '../../../../assets/main.css';
+
 .animate-fade-in {
   animation: fadeIn 0.3s ease-out;
 }
@@ -126,5 +162,31 @@ const TITLE_PRESETS = ['胸部訓練', '背部訓練', '腿部訓練', '肩部�
     opacity: 1;
     transform: translateY(0);
   }
+}
+
+/* 與原本原生 input 區塊風格對齊（淺色） */
+.session-datetime-field :deep(.el-input__wrapper) {
+  @apply rounded-xl bg-gray-50 shadow-none;
+}
+.session-datetime-field :deep(.el-input__inner) {
+  @apply text-sm font-bold text-gray-900;
+}
+
+/*
+ * 深色：僅此元件內含 .session-datetime-field 的 el-date-editor／el-time-picker。
+ * EP 摺疊框用 --el-fill-color-blank，Tailwind dark:bg 常被變數蓋過，改在 .dark 下覆寫變數。
+ * （展開面板仍由 main.css 的 .dark .el-popper / .el-picker-panel 處理，此處不重複。）
+ */
+:global(.dark) .session-datetime-field {
+  --el-fill-color-blank: #27272a;
+  --el-input-bg-color: #27272a;
+  --el-border-color: #3f3f46;
+  --el-border-color-hover: #52525b;
+  --el-text-color-regular: #e4e4e7;
+  --el-text-color-placeholder: #71717a;
+  --el-input-icon-color: #a1a1aa;
+}
+:global(.dark) .session-datetime-field :deep(.el-input__inner) {
+  @apply text-white;
 }
 </style>
