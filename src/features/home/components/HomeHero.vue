@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed } from 'vue'
 import { SystemModuleCode } from '@/core/types'
+import { computed } from 'vue'
 
 const authStore = useAuthStore()
 
@@ -9,6 +9,9 @@ const hasExerciseLib = computed(() => authStore.hasModule(SystemModuleCode.EXERC
 const showApplyModuleCta = computed(
   () => !!authStore.user && !authStore.isAdmin && !hasFoodLib.value && !hasExerciseLib.value,
 )
+
+/** 與 package.json 同步，由 Vite define 注入 */
+const appVersion = import.meta.env.VITE_APP_VERSION
 </script>
 
 <template>
@@ -22,7 +25,7 @@ const showApplyModuleCta = computed(
     <div
       class="inline-block px-4 py-1.5 mb-8 text-xs sm:text-sm font-semibold tracking-wide text-indigo-700 dark:text-indigo-300 bg-indigo-100/50 dark:bg-indigo-900/35 rounded-full border border-indigo-100 dark:border-indigo-800/50 shadow-inner"
     >
-      Beta v0.3.0 · 手工打磨中
+      Beta v{{ appVersion }} · 手工打磨中
     </div>
     <h1
       class="text-4xl sm:text-5xl md:text-6xl xl:text-7xl font-black tracking-tighter mb-6 text-gray-950 dark:text-white leading-[1.05]"

@@ -51,7 +51,11 @@ export const timeHHmmToMinutes = (timeStr: string): number => {
  * YYYY-MM-DD 字串依本地曆加減天數（處理月底／跨年）。
  */
 export const addDaysToYmd = (dateStr: string, days: number): string => {
-  const [y, mo, d] = dateStr.split('-').map((x) => Number.parseInt(x, 10))
+  const [y, mo, d] = dateStr.split('-').map((x) => Number.parseInt(x, 10)) as [
+    number,
+    number,
+    number,
+  ]
   if (Number.isNaN(y) || Number.isNaN(mo) || Number.isNaN(d)) return dateStr
   const dt = new Date(y, mo - 1, d)
   dt.setDate(dt.getDate() + days)
