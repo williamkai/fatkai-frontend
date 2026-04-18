@@ -1,20 +1,91 @@
 # `src/` 目錄說明
 
-本資料夾為 **Vue 3 應用程式原始碼根目錄**：進入點、路由、跨頁基建與各功能模組。詳細開發規範見專案根目錄 `.cursorrules`；**擴充與連動檢查**見同檔 **0.1 維護與擴充索引**。
+本資料夾為 **Vue 3 + Vite + TypeScript** 應用程式原始碼根目錄：進入點、路由、跨頁基建與各功能模組。詳細開發規範見專案根目錄 **`.cursorrules`（v1.2）**；本檔補充**架構對照、自動載入、認證、Base 元件命名與變更連動**。
+
+---
+
+## 架構總覽（資料流）
+
+1. **`index.html`**：載入 `main.ts`、頁面 `<title>`／SEO meta（品牌文案與程式碼內命名可各自維護）。
+2. **`main.ts`**：建立 `app`、註冊 **Pinia**、**Vue Router**、全域樣式。
+3. **`App.vue`**：根層 **Element Plus 語系**、`RouterView`；開發模式下可於主控台輸出環境摘要（見檔內註解）。
+4. **`router/index.ts`**：合併各 feature 的 `routes.ts`，掛在 **MainLayout**（一般站）或 **AdminLayout**（後台）；`beforeEach` 呼叫 **`core/navigationGuard`** 純函式後再 `next()` 與提示。
+5. **Feature**：`views` 組裝畫面 → `composables` 狀態與流程 → `api` 僅 HTTP → 實際請求由 **`core/request`** 送出（`withCredentials`、Cookie 認證、換證攔截器）。
+6. **全域狀態**：`stores/auth` 保存 **`user`**（模組／角色供導覽與守衛）；JWT **不**存於可被 JS 讀取的持久層（Web 依 HttpOnly Cookie）。
+
+---
 
 ## 一層目錄對照
 
 | 路徑 | 用途 |
 |------|------|
-| `assets/` | 全域樣式等靜態資源（如 `main.css`） |
-| `components/` | **跨功能** 共用 UI（`Base/`、`Layout/`）；僅單一功能使用的元件放在 `features/<名稱>/components/` |
-| `composables/` | **跨功能** 共用邏輯（如列表 `useBaseList`、筆記目錄 `useAppToc`）；功能內邏輯放在各 `features/*/composables/` |
-| `core/` | 與畫面無關的基建：HTTP、錯誤型別與處理、路由守衛純函式、常數、日期工具等（**不放業務流程**） |
+| `assets/` | 全域樣式等靜態資源（如 `main.css`）、可供 `import` 的圖片（如 Logo） |
+| `components/` | **跨功能** 共用 UI：`Base/`（原子與區塊）、`Layout/`（頂欄等）；僅單一功能使用的元件放在 `features/<名稱>/components/` |
+| `composables/` | **跨功能** 共用邏輯（如 `useBaseList`、`useAppToc`）；功能內邏輯放在各 `features/*/composables/` |
+| `core/` | 與畫面無直接耦合的基建（HTTP、錯誤、守衛、常數、小工具）；**不放業務流程**；檔案職責見下表 |
 | `features/` | 依功能切分的模組；每包通常含 `api/`、`composables/`、`views/`、`routes.ts`、`types/` |
 | `features/_template/` | 新功能複製用骨架，非執行路徑 |
-| `layouts/` | 全站版面：`MainLayout`（一般站）、`AdminLayout`（後台） |
-| `router/` | 建立 router、合併各 feature 路由、`beforeEach`（權限提示與導向；決策邏輯在 `core/navigationGuard`） |
-| `stores/` | Pinia 全域狀態（如登入 `auth`） |
+| `layouts/` | 全站版面：`MainLayout`、`AdminLayout` |
+| `router/` | 建立 router、合併 feature 路由、`beforeEach`（決策邏輯在 `core/navigationGuard`） |
+| `stores/` | Pinia 全域狀態（登入 `auth`、主題 `theme` 等） |
+
+---
+
+## `core/` 檔案職責對照（精簡）
+
+| 檔案 | 職責 |
+|------|------|
+| `request.ts` | Axios 單例、`withCredentials`、回應攔截（`AUTH_TOKEN_EXPIRED` 換證佇列與重試）、委派 `handleError` |
+| `handlingErrors.ts` | 將 Axios 錯誤轉 UI（`ElMessage`／`ElMessageBox`）、`SILENT_CODES` 等 |
+| `errors.ts` | 前端 `AppError` 等型別，與攔截器拋錯格式銜接 composable |
+| `types.ts` | 跨模組型別：`UserRole`、`SystemModuleCode`、`PaginatedData`、`MenuItem`、Route 擴充等 |
+| `navigationGuard.ts` | 路由可否進入的**純函式**（auth、role、module）；供 `router/index.ts` 使用 |
+| `constants.ts` | 全站常數（如站內連結、GitHub 圖示 URL、角色顯示名對照） |
+| `date.ts` | 日期／時間格式化等純函式 |
+| `iconDisplay.ts` | 判斷字串是否以 `<img>` 呈現（與 `BasePageHeader` 等圖示慣例一致） |
+| `messageBoxDefaults.ts` | `ElMessageBox` 共用選項（如 `dangerouslyUseHTMLString` 政策） |
+| `appErrorFeedback.ts` | Composable `catch` 用：`showComposableApiErrorToast` 僅在錯誤未經 `handleError` 處理時補 toast |
+
+**維護備註**：`core/` 目前為**扁平**目錄，檔案會隨專案成長變多；若未來要拆分，可考慮子目錄例如 `core/http/`（request + errors + handling）、`core/router/`（navigationGuard）、`core/ui/`（messageBoxDefaults、appErrorFeedback）—**僅建議**，重構時需同步 `import` 路徑與本表。
+
+---
+
+## 認證與 HTTP（Web + Cookie）
+
+- 後端以 **HttpOnly Cookie** 下發 `access_token`／`refresh_token`；前端 **無法** 用 `document.cookie` 讀取 refresh 是否存在。
+- **`request.ts`**：`axios.create({ withCredentials: true })`；不在請求攔截器注入 `Authorization`（舊版記憶體 Bearer 已移除）。
+- **換證**：API 回 `code === 'AUTH_TOKEN_EXPIRED'` 時，攔截器以**獨立** `axios.post` 呼叫 `/v1/auth/refresh`（同樣 `withCredentials`），成功後依 **Set-Cookie** 重試原請求；並行請求進入**佇列**等單次 refresh 完成。
+- **登出**：須先呼叫 **`authAPI.logout()`** 清除伺服器 Cookie，再 `authStore.logout()` 與導頁（導覽列／後台側欄已對齊；`useAuth.logout` 亦同）。
+- **`stores/auth`**：`persist` 僅 `user`；`loginSuccess`／`refreshSuccess` 不保存 JWT 字串於記憶體。
+
+後端若調整換證 body 驗證（例如 `RefreshTokenInput` 之 `refresh_token` 可選以支援空 JSON `{}`），前端 types 需與 OpenAPI／實際回應一致。
+
+---
+
+## 共用 Base 元件與模板標籤
+
+`components/Base/` 內檔案由 **unplugin-vue-components** 依**檔名**註冊，模板標籤必須與之**完全一致**（PascalCase）。
+
+| 檔案 | 模板中請使用 |
+|------|----------------|
+| `BasePageHeader.vue` | `<BasePageHeader>` |
+| `BaseLogo.vue` | `<BaseLogo>` |
+| `BaseTocList.vue` | `<BaseTocList>` |
+| `BaseListActions.vue` | `<BaseListActions>` |
+| `BaseCardActions.vue` | `<BaseCardActions>` |
+| `BaseListToolbar.vue` | `<BaseListToolbar>` |
+| `BaseListItem.vue` | `<BaseListItem>` |
+| `BaseCard.vue` | `<BaseCard>` |
+| `BaseLoading.vue` | `<BaseLoading>` |
+| `BaseEmptyState.vue` | `<BaseEmptyState>` |
+| `BasePagination.vue` | `<BasePagination>` |
+| `BaseFormDialog.vue` | `<BaseFormDialog>` |
+| `BaseInput.vue` | `<BaseInput>` |
+| `BaseChart.vue` / `BaseDonutChart.vue` | `<BaseChart>` / `<BaseDonutChart>` |
+
+**常見錯誤**：使用 `PageHeader`、`AppLogo`、`ListActions`、`CardActions`、`AppTocList` 等舊簡寫會觸發 Vue `Failed to resolve component`。
+
+---
 
 ## `features/` 內常見結構
 
@@ -23,11 +94,27 @@
 - `views/`：頁面組裝
 - `routes.ts`：該模組路由表，由 `router/index.ts` 匯入
 
-## 相關檔案
+目前具 `routes.ts` 的模組包括：`home`、`auth`、`user`、`food-library`、`exercise-library`、`diet-log`、`workout-log`、`body-metric`、`note`、`admin`（及 `_template`）。
+
+---
+
+## 專案根與靜態入口
+
+| 路徑 | 說明 |
+|------|------|
+| `index.html` | SPA 掛載點、`lang="zh-TW"`、`<title>`／`meta`／`og:*`（品牌與 SEO） |
+| `vite.config.ts` | Vite 外掛、alias `@` → `src/`、`define` 注入 `VITE_APP_VERSION` 等 |
+| `package.json` | `version` 會注入 `import.meta.env.VITE_APP_VERSION`（供 `App.vue` 等使用） |
+
+---
+
+## 相關檔案（`src` 內）
 
 - `main.ts`：建立 app、註冊 Pinia / Router
-- `App.vue`：根元件（如 Element Plus 語系、`RouterView`）
+- `App.vue`：根元件（Element Plus 語系、`RouterView`）
 - `vite-env.d.ts`：Vite 環境變數與圖示模組的型別擴充
+
+---
 
 ## Vite 自動載入（不必重複 `import`）
 
@@ -35,28 +122,39 @@
 
 | 機制 | 效果 |
 |------|------|
-| **unplugin-auto-import** | `ref`、`computed`、`onMounted`、`useRouter`、`defineStore` 等 Vue／Vue Router／Pinia API 可直接使用；`ElMessage`、`ElMessageBox` 亦同。 |
-| **dirs 掃描** | `src/composables/**`、`src/features/**/composables`、`src/stores/**` 內**具名匯出**的 composable／store 會自動註冊（匯出名稱須穩定，與使用處一致）。 |
-| **unplugin-vue-components** | `src/components`、`src/features/**/components`、`src/layouts` 下的 `.vue` 可在模板直接用標籤名；Element Plus 元件按需解析樣式。 |
-| **圖示** | `i-ep-*`（Element Plus / Iconify `ep` 集合）；`vite-env.d.ts` 另支援腳本中 `~icons/*` 路徑。 |
+| **unplugin-auto-import** | `ref`、`computed`、`onMounted`、`useRouter`、`defineStore` 等 Vue／Vue Router／Pinia API；`ElMessage`、`ElMessageBox`。 |
+| **dirs 掃描** | `src/composables/**`、`src/features/**/composables`、`src/stores/**` 內**具名匯出**的 composable／store 會自動註冊。 |
+| **unplugin-vue-components** | `src/components`、`src/features/**/components`、`src/layouts` 下的 `.vue` 可在模板直接用標籤名；Element Plus 按需樣式；`Base*` 見上表。 |
+| **unplugin-icons** | 模板中 `i-ep-*`（`enabledCollections: ep`）；`autoInstall: false`，圖示集依 `package.json` 安裝。 |
 
-**建議仍手寫 import**：`import type { ... }`、 `@/core/*`、各 feature 的 `api`／`types`、以及未列入 `dirs` 的檔案。
+**建議仍手寫 import**：`import type { ... }`、`@/core/*`、各 feature 的 `api`／`types`、未列入 dirs 的檔案。
 
-開發或 build 後會生成 **`src/auto-imports.d.ts`**、**`src/components.d.ts`**（供 TypeScript；專案若列入 `.gitignore`／`.cursorignore` 則以本機生成為準）。
+開發或 build 後會生成 **`src/auto-imports.d.ts`**、**`src/components.d.ts`**（若列入 `.gitignore`／`.cursorignore` 則以本機生成為準）。
+
+---
 
 ## 變更對照表（降低「改一處壞另一處」）
 
-以下為常見**連動點**；修改左欄時請一併核對右欄（無需全改，但漏檢易造成執行期或型別問題）。
-
 | 你修改了… | 建議一併檢查 |
 |-----------|-------------|
-| `vite.config.ts` 的 `AutoImport.dirs` | 新 composable／store 路徑是否在掃描內；必要時更新本表與 `.cursorrules` 0.1 節 |
-| `vite.config.ts` 的 `Components.dirs` | 模板是否仍找得到元件；同上文件同步 |
+| `vite.config.ts` 的 `AutoImport.dirs` | 新 composable／store 路徑是否在掃描內；更新本表與 `.cursorrules` 0.1 |
+| `vite.config.ts` 的 `Components.dirs` | 模板元件是否仍解析得到；**Base 檔名與模板標籤**是否一致 |
 | `vite.config.ts` 的 `IconsResolver`／`enabledCollections` | 模板圖示前綴、是否已安裝對應 `@iconify-json/*` |
-| `core/types.ts` 的 `SystemModuleCode` | `router` 各路由 `meta.requiredModule`、`components/Layout/TheHeader.vue` 導覽、`stores/auth` 模組判斷；後端模組代碼是否一致 |
-| `core/navigationGuard.ts` 的規則 | `router/index.ts` 的 `beforeEach` 內 `notify` 與提示文案是否仍對應 |
-| `router/index.ts` 的 `children` **合併順序** | 僅在出現「多規則同時可匹配」時有意義；調整前確認無路徑衝突（檔內註解已提醒） |
-| 新增或改名某 feature 的 `routes.ts` | `router/index.ts` 是否已 `import` 並 spread 至正確 Layout（`MainLayout`／`AdminLayout`） |
-| `tsconfig.app.json` 的 `include`／`paths` | `@/*` 與 Vite `resolve.alias` 是否仍一致 |
+| `core/types.ts` 的 `SystemModuleCode` | `router` 各路由 `meta.requiredModule`、`TheHeader.vue` 導覽、`stores/auth`；後端模組代碼 |
+| `core/navigationGuard.ts` | `router/index.ts` 的 `beforeEach` 內 `notify` 與提示文案 |
+| `core/request.ts`（換證、Cookie、`withCredentials`） | 登入／登出／過期流程；後端 Cookie 名稱與 `AUTH_TOKEN_EXPIRED` 行為 |
+| `stores/auth.ts` | 導覽列 `isLoggedIn`／`hasModule`、路由守衛與登出是否仍呼叫 `authAPI.logout` |
+| `router/index.ts` 的 `children` **合併順序** | 多規則同時匹配時的優先權 |
+| 新增或改名某 feature 的 `routes.ts` | 是否已 `import` 並 spread 至正確 Layout |
+| `index.html` 的 title／meta | 與產品品牌、部署網域是否一致 |
+| `tsconfig.app.json` 的 `include`／`paths` | `@/*` 與 Vite `resolve.alias` 是否一致 |
 
-**建議指令**：`npx vue-tsc --noEmit`（快速確認型別；與 `.cursorrules` 0.1 節一致）。
+**建議指令**：`npx vue-tsc --noEmit`
+
+---
+
+## 附錄：架構評價與後續可調整方向（摘要）
+
+**優點**：Feature 邊界清楚（api／composables／views／routes）、列表重用 `useBaseList`、路由守衛與 HTTP 分層、Cookie 認證後前端狀態單純。
+
+**可改進**：`core/` 檔案隨功能增加易顯扁平、搜尋成本略高—可規劃子目錄分包（見上文「維護備註」）；`handlingErrors` 與 `request` 的職責邊界維持單向（攔截器 → `handleError` → `AppError`）即可長期維護。

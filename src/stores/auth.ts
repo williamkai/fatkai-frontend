@@ -5,7 +5,7 @@
 import { ROLE_NAME_MAP } from '@/core/constants'
 import { SystemModuleCode, UserRole } from '@/core/types'
 
-import type { RefreshPayload, TokenPayload, UserInfo } from '@/features/auth/types'
+import type { TokenPayload, UserInfo } from '@/features/auth/types'
 
 export const useAuthStore = defineStore(
   'auth',
@@ -52,7 +52,7 @@ export const useAuthStore = defineStore(
     }
 
     /** 換證後 Cookie 已由 Set-Cookie 更新；不寫入記憶體 token。 */
-    const refreshSuccess = (_payload: RefreshPayload) => {
+    const refreshSuccess = () => {
       token.value = ''
       refreshToken.value = ''
     }

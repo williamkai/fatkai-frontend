@@ -21,6 +21,11 @@ interface RefreshResponse {
   token_type: string
 }
 
+export interface AuthHandlers {
+  onRefreshSuccess: (data: RefreshResponse) => void
+  onAuthFail: () => void
+}
+
 /** 避免舊 Bearer 蓋過 Cookie（防禦性） */
 function clearAuthorizationHeader(config: InternalAxiosRequestConfig): void {
   const headers = config.headers
@@ -46,12 +51,17 @@ class RequestHttp {
   private readonly baseURL: string
   private isRefreshing = false
   private requestsQueue: QueuedRetry[] = []
+  private authHandlers: AuthHandlers | null = null
 
   constructor(config: AxiosRequestConfig) {
     this.baseURL = (config.baseURL as string) || ''
     this.service = axios.create({ ...config, withCredentials: true })
 
     this.setupInterceptors()
+  }
+
+  public setAuthHandlers(handlers: AuthHandlers) {
+    this.authHandlers = handlers
   }
 
   private setupInterceptors() {
@@ -67,7 +77,6 @@ class RequestHttp {
   }
 
   private async handleResponseError(error: AxiosError<ApiResponse>) {
-    const authStore = useAuthStore()
     const config = error.config as InternalAxiosRequestConfig & { _retry?: boolean }
 
     if (!config) return Promise.reject(error)
@@ -94,8 +103,9 @@ class RequestHttp {
           )
 
           const newData = res.data
-
-          authStore.refreshSuccess(newData)
+          if (this.authHandlers) {
+            this.authHandlers.onRefreshSuccess(newData)
+          }
 
           const pending = [...this.requestsQueue]
           this.requestsQueue = []
@@ -117,8 +127,15 @@ class RequestHttp {
           } catch {
             // 清除 Cookie 失敗仍繼續登出前端狀態
           }
-          authStore.logout()
-          window.location.href = '/login?expired=1'
+
+          // 修改：將登出與頁面跳轉的邏輯委派給外部 callback
+          if (this.authHandlers) {
+            this.authHandlers.onAuthFail()
+          } else {
+            // Fallback 保護
+            window.location.href = '/login?expired=1'
+          }
+
           return Promise.reject(refreshErr)
         } finally {
           this.isRefreshing = false

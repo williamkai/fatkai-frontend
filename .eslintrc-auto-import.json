@@ -1,6 +1,7 @@
 {
   "globals": {
     "BaseApi": true,
+    "BasePaginationParams": true,
     "BaseTocItem": true,
     "Component": true,
     "ComponentPublicInstance": true,

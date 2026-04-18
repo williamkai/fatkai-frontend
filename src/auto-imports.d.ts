@@ -118,7 +118,7 @@ declare global {
   export type { BaseTocItem, TocNode } from './composables/useAppToc'
   import('./composables/useAppToc')
   // @ts-ignore
-  export type { BaseApi } from './composables/useBaseList'
+  export type { BasePaginationParams, BaseApi } from './composables/useBaseList'
   import('./composables/useBaseList')
   // @ts-ignore
   export type { UpdateUserStatusOptions } from './features/admin/composables/useAdminUser'

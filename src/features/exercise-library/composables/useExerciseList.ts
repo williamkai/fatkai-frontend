@@ -1,6 +1,6 @@
-import { AppError } from '@/core/errors'
+import { showComposableApiErrorToast } from '@/core/appErrorFeedback'
 import { exerciseAPI } from '../api'
-import type { ExerciseItem, ExerciseQueryParams, CreateExerciseData } from '../types'
+import type { CreateExerciseData, ExerciseItem, ExerciseQueryParams } from '../types'
 
 export interface UseExerciseListOptions {
   /**
@@ -34,10 +34,8 @@ export function useExerciseList(options?: UseExerciseListOptions) {
       await exerciseAPI.create(data)
       ElMessage.success('新增成功')
       return true
-    } catch (error) {
-      if (error instanceof AppError && !error.handled) {
-        ElMessage.error('新增失敗')
-      }
+    } catch (error: unknown) {
+      showComposableApiErrorToast(error, '新增失敗')
       return false
     }
   }
@@ -47,27 +45,15 @@ export function useExerciseList(options?: UseExerciseListOptions) {
       await exerciseAPI.update(id, data)
       ElMessage.success('更新成功')
       return true
-    } catch (error) {
-      if (error instanceof AppError && !error.handled) {
-        ElMessage.error('更新失敗')
-      }
+    } catch (error: unknown) {
+      showComposableApiErrorToast(error, '更新失敗')
       return false
     }
   }
 
   const handleDelete = (id: number) => {
     baseDelete(id, '刪除後無法復原，確定要繼續嗎？', (err: unknown) => {
-      if (err instanceof AppError) {
-        if (err.status === 400) {
-          ElMessage.warning({
-            message: '無法刪除：此動作已被包含在過往的訓練紀錄中。',
-            duration: 5000,
-            showClose: true,
-          })
-        } else if (!err.handled) {
-          ElMessage.error('刪除失敗，請稍後再試')
-        }
-      }
+      showComposableApiErrorToast(err, '刪除失敗，請稍後再試')
     })
   }
 
