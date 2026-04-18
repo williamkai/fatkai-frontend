@@ -1,3 +1,6 @@
+/**
+ * 登入狀態 Pinia store：Token、使用者資訊、模組權限查詢；供導覽列與路由守衛讀取。
+ */
 import { ROLE_NAME_MAP } from '@/core/constants'
 import { SystemModuleCode, UserRole } from '@/core/types'
 

@@ -1,3 +1,7 @@
+/**
+ * HTTP 客戶端單例：基底 URL、攔截器、Access／Refresh Token 與錯誤委派至 `handleError`。
+ * 僅傳輸與認證層；業務邏輯請放在 composable 或 feature 內。
+ */
 import type { ApiResponse } from '@/core/types'
 import type {
   AxiosError,

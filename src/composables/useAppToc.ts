@@ -1,3 +1,6 @@
+/**
+ * 筆記／文件型頁面的目錄（TOC）：由標題 DOM 建立錨點、捲動與目前章節高亮。
+ */
 export interface BaseTocItem {
   level: number
   text: string

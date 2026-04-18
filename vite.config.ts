@@ -1,3 +1,22 @@
+/*
+ * Vite 建置設定（專案根目錄）。
+ *
+ * 與「可省略手寫 import」相關的外掛：
+ * - unplugin-auto-import：Vue、Vue Router、Pinia 的 API；ElMessage、ElMessageBox；以及
+ *   dirs 所掃之目錄內具名匯出（見下方 AutoImport.dirs）：根目錄 composables、各 feature 之 composables、stores。
+ * - unplugin-vue-components：掃描通用 components、各 feature 之 components、layouts；模板可直接寫標籤；
+ *   Element Plus 與圖示前綴 i-ep-（enabledCollections: ep）由 resolver 按需解析。
+ * - unplugin-icons：autoInstall 為 false，圖示集依 package.json 固定安裝，利離線 CI。
+ *
+ * 仍建議手寫 import：型別、@/core 下模組、各 feature 的 api 與 types、未列入 dirs 的檔案等。
+ *
+ * 開發或 build 後會生成型別輔助檔（見 tsconfig.app.json include）：src/auto-imports.d.ts、src/components.d.ts。
+ *
+ * 維護：若調整 AutoImport.dirs、Components.dirs 或 resolvers，請同步更新 src/README.md（含「變更對照表」）
+ * 與 .cursorrules「0.1 維護與擴充索引」；並執行 npx vue-tsc --noEmit 確認型別無迴歸。
+ *
+ * 官方文件：https://vitejs.dev/config/
+ */
 import { fileURLToPath, URL } from 'node:url'
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
@@ -10,52 +29,41 @@ import Components from 'unplugin-vue-components/vite'
 import { ElementPlusResolver } from 'unplugin-vue-components/resolvers'
 import packageJson from './package.json'
 
-// https://vitejs.dev/config/
 export default defineConfig(({ command }) => ({
   plugins: [
     vue(),
-    // 僅開發伺服器載入，避免 production build 帶入 devtools
+    // 僅開發伺服器載入，production build 不帶入 devtools
     ...(command === 'serve' ? [vueDevTools()] : []),
     tailwindcss(),
 
-    // ★★★ 2. 設定 AutoImport (自動引入函數) ★★★
-    // 讓你不用寫 import { ref, onMounted } from 'vue'
     AutoImport({
       imports: [
         'vue',
         'vue-router',
         'pinia',
         {
-          'element-plus': ['ElMessage', 'ElMessageBox'], // 強制讓這兩個全域可用
+          'element-plus': ['ElMessage', 'ElMessageBox'],
         },
-      ], // 自動引入這三個庫的函數
+      ],
       dirs: ['src/composables/**', 'src/features/**/composables', 'src/stores/**'],
-      resolvers: [ElementPlusResolver()], // 自動引入 Element Plus 的函數 (例如 ElMessage)
-      dts: 'src/auto-imports.d.ts', // 自動生成型別定義檔 (讓 TS 知道這些函數存在)
+      resolvers: [ElementPlusResolver()],
+      dts: 'src/auto-imports.d.ts',
       eslintrc: {
-        enabled: true, // 生成 .eslintrc-auto-import.json 讓你的 ESLint 不會報錯
+        enabled: true,
       },
     }),
     Icons({
-      // 已於 package.json 安裝 @iconify-json/ep，關閉自動下載以利離線 CI
       autoInstall: false,
     }),
 
-    // ★★★ 3. 設定 Components (自動引入元件) ★★★
-    // 讓你不用寫 import { ElButton } from 'element-plus'
     Components({
-      dirs: [
-        'src/components', // 原本的通用元件庫
-        'src/features/**/components', // 掃描所有 feature 下的 components 資料夾
-        'src/layouts', // 如果你有 Layout 元件也可以加進來
-      ],
+      dirs: ['src/components', 'src/features/**/components', 'src/layouts'],
       resolvers: [
         ElementPlusResolver({
           importStyle: 'css',
         }),
         IconsResolver({
-          prefix: 'i', // 這樣你在 template 用 <i-ep-plus /> 就代表 Plus 圖標
-          // ep：Element Plus（需 devDependency @iconify-json/ep；autoInstall 已關閉）
+          prefix: 'i',
           enabledCollections: ['ep'],
         }),
       ],
@@ -65,7 +73,7 @@ export default defineConfig(({ command }) => ({
           names: ['RouterLink', 'RouterView'],
         },
       ],
-      dts: 'src/components.d.ts', // 自動生成型別定義檔
+      dts: 'src/components.d.ts',
     }),
   ],
   define: {

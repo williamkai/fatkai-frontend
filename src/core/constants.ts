@@ -1,3 +1,6 @@
+/**
+ * 全站常數：聯絡資訊、靜態圖檔路徑、角色顯示名、活動量與模組文案等（無副作用）。
+ */
 import { ActivityLevel, SystemModuleCode, UserRole } from '@/core/types'
 
 /** 對外聯絡（關於頁、頁尾） */

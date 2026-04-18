@@ -1,3 +1,6 @@
+/**
+ * 跨功能列表頁共用：分頁查詢、刪除確認、錯誤 toast；各 feature 的 list API 需符合 `BaseApi` 形狀。
+ */
 import { showComposableApiErrorToast } from '@/core/appErrorFeedback'
 import { defaultMessageBoxConfirmDeleteOptions } from '@/core/messageBoxDefaults'
 import type { ApiResponse, PaginatedData } from '@/core/types'

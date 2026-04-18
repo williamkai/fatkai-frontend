@@ -1,4 +1,7 @@
 /**
+ * 日期／時間字串工具（本地時區），供紀錄表單、顯示格式等使用。
+ */
+/**
  * 取得本地日期的 YYYY-MM-DD 字串
  */
 export const formatDateLocal = (date: Date = new Date()): string => {

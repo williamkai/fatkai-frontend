@@ -1,4 +1,7 @@
 <script setup lang="ts">
+/**
+ * 全站頂部導覽：依登入狀態與模組開通過濾選單；桌面與手機版拆成子元件。
+ */
 import { SystemModuleCode, type MenuItem } from '@/core/types'
 
 const authStore = useAuthStore()

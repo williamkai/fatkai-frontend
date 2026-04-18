@@ -1,4 +1,7 @@
 <script setup lang="ts">
+/**
+ * 空狀態區塊：圖示、說明與可選操作按鈕（列表無資料等）。
+ */
 const props = withDefaults(
   defineProps<{
     icon?: string

@@ -1,3 +1,6 @@
+/**
+ * Element Plus MessageBox 預設選項：Alert／刪除確認等全站一致按鈕與版型。
+ */
 import type { ElMessageBoxOptions } from 'element-plus'
 
 /** 全站一致的 Alert 外觀（連線失敗、權限提示等） */

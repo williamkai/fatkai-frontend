@@ -1,5 +1,6 @@
-// src/core/errors.ts
-
+/**
+ * 應用程式錯誤型別與 `AppError` 類別：供 request 攔截器與 composable 判斷是否已由全域處理。
+ */
 export type ApiErrorCode =
   | 'RES_NOT_FOUND'
   | 'AUTH_FAILED'

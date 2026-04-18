@@ -1,3 +1,6 @@
+/**
+ * Axios 錯誤之全域處理：轉成 Element Plus 訊息／對話框；與 `request` 攔截器搭配使用。
+ */
 import { defaultMessageBoxAlertOptions } from '@/core/messageBoxDefaults'
 import type { ApiResponse } from '@/core/types'
 import type { AxiosError } from 'axios'

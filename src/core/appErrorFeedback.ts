@@ -1,3 +1,6 @@
+/**
+ * Composable 內 catch 用的輕量回饋：當錯誤未經全域標記為已處理時，補上一則 toast。
+ */
 import { AppError } from '@/core/errors'
 import type { ApiErrorCode } from '@/core/errors'
 

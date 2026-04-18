@@ -1,3 +1,6 @@
+/**
+ * 應用程式進入點：建立 Vue 實例、註冊 Pinia（含持久外掛）與 Vue Router，最後掛載至 `#app`。
+ */
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import piniaPluginPersistedstate from 'pinia-plugin-persistedstate'
