@@ -41,10 +41,11 @@ export function useUserProfile() {
    */
   const refreshTokenIfSessionDrifted = async (detail: UserDetail) => {
     const snapshot = authStore.user
-    if (!snapshot || !authStore.refreshToken) return
+    if (!snapshot) return
     if (!sessionPermissionDiffers(snapshot, detail)) return
     try {
-      const r = await authAPI.refresh({ refresh_token: authStore.refreshToken })
+      // 【重要改動】不再傳入 refresh_token
+      const r = await authAPI.refresh({})
       if (r.result && r.data) {
         authStore.refreshSuccess(r.data)
       }

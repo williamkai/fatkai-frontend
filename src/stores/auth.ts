@@ -10,7 +10,7 @@ export const useAuthStore = defineStore(
     const refreshToken = ref<string>('')
     const user = ref<UserInfo | null>(null)
 
-    const isLoggedIn = computed(() => !!token.value)
+    const isLoggedIn = computed(() => !!user.value)
     const isAdmin = computed(() => user.value?.role_name === UserRole.ADMIN)
     const displayName = computed(() => {
       if (!user.value) return '未登入'
@@ -38,9 +38,7 @@ export const useAuthStore = defineStore(
       if (user.value.role_name === UserRole.ADMIN) return true
 
       const want = normalizeModuleCode(String(moduleCode))
-      return (user.value.active_modules ?? []).some(
-        (m) => normalizeModuleCode(String(m)) === want,
-      )
+      return (user.value.active_modules ?? []).some((m) => normalizeModuleCode(String(m)) === want)
     }
 
     const loginSuccess = (payload: TokenPayload) => {
@@ -86,7 +84,7 @@ export const useAuthStore = defineStore(
     persist: {
       key: 'william-auth-store',
       storage: localStorage,
-      pick: ['token', 'refreshToken', 'user'],
+      pick: ['user'],
     },
   },
 )

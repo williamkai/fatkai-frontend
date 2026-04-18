@@ -1,12 +1,12 @@
 import request from '@/core/request'
 import type {
   LoginData,
-  TokenPayload,
-  RegisterData,
-  VerifyEmailData,
-  ResendVerificationData,
   RefreshPayload,
   RefreshTokenInput,
+  RegisterData,
+  ResendVerificationData,
+  TokenPayload,
+  VerifyEmailData,
 } from '../types'
 
 export const authAPI = {
@@ -15,7 +15,7 @@ export const authAPI = {
   },
 
   /** 換證：後端從 DB 重簽 token，與攔截器內 refresh 為同一路徑 */
-  refresh: (data: RefreshTokenInput) => {
+  refresh: (data: RefreshTokenInput = {}) => {
     return request.post<RefreshPayload>('/v1/auth/refresh', data)
   },
   register: (data: RegisterData) => {
@@ -27,4 +27,5 @@ export const authAPI = {
   resendVerification: (data: ResendVerificationData) => {
     return request.post<Record<string, string>>('/v1/auth/resend-verification', data)
   },
+  logout: () => request.post('/v1/auth/logout'),
 }

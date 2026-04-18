@@ -21,7 +21,7 @@ export interface RefreshPayload {
 }
 
 export interface RefreshTokenInput {
-  refresh_token: string
+  refresh_token?: string
 }
 
 export interface LoginData {

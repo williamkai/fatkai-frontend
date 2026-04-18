@@ -4,6 +4,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 
 import adminRoutes from '@/features/admin/routes'
 import loginRoutes from '@/features/auth/routes'
+import bodymetricRoutes from '@/features/body-metric/routes'
 import dietLogRoutes from '@/features/diet-log/routes'
 import exerciseLibraryRoutes from '@/features/exercise-library/routes'
 import foodLibraryRoutes from '@/features/food-library/routes'
@@ -11,7 +12,6 @@ import homeRoutes from '@/features/home/routes'
 import noteRoutes from '@/features/note/routes'
 import userprofileRoutes from '@/features/user/routes'
 import workoutLogRoutes from '@/features/workout-log/routes'
-import bodymetricRoutes from '@/features/body-metric/routes'
 
 import AdminLayout from '@/layouts/AdminLayout.vue'
 import MainLayout from '@/layouts/MainLayout.vue'
@@ -71,7 +71,7 @@ const router = createRouter({
 router.beforeEach((to, _from, next) => {
   const authStore = useAuthStore()
   const decision = evaluateRouteAccess(mergeRouteMetaFromMatched(to), {
-    isLoggedIn: !!authStore.token,
+    isLoggedIn: authStore.isLoggedIn, // ⬅️ 修改這裡
     userRole: authStore.user?.role_name,
     hasModule: (code) => authStore.hasModule(code),
   })

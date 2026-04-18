@@ -27,7 +27,7 @@ class RequestHttp {
 
   constructor(config: AxiosRequestConfig) {
     this.baseURL = (config.baseURL as string) || ''
-    this.service = axios.create(config)
+    this.service = axios.create({ ...config, withCredentials: true })
 
     this.setupInterceptors()
   }
@@ -36,6 +36,8 @@ class RequestHttp {
     this.service.interceptors.request.use(
       (config: InternalAxiosRequestConfig) => {
         const authStore = useAuthStore()
+        // 【向下相容】如果記憶體中有 token，還是可以帶 Header (給舊邏輯或除錯用)
+        // 但重整網頁後 token 會是空的，這時就完全依靠瀏覽器自動送 Cookie
         if (authStore.token) {
           config.headers.Authorization = `Bearer ${authStore.token}`
         }
@@ -76,7 +78,8 @@ class RequestHttp {
         try {
           const { data: res } = await axios.post<ApiResponse<RefreshResponse>>(
             `${this.baseURL}/v1/auth/refresh`,
-            { refresh_token: authStore.refreshToken },
+            {},
+            { withCredentials: true },
           )
 
           const newData = res.data

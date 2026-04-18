@@ -21,6 +21,22 @@ export function useAuth() {
     }
   }
 
+  const logout = async () => {
+    isLoading.value = true
+    try {
+      // 呼叫後端清除 Cookie (需確認你的 authAPI 有定義這個)
+      await authAPI.logout()
+    } catch (error) {
+      console.warn('後端登出失敗，仍清除前端狀態', error)
+    } finally {
+      const authStore = useAuthStore()
+      authStore.logout()
+      isLoading.value = false
+      // 導回登入頁，確保乾淨狀態
+      window.location.href = '/login'
+    }
+  }
+
   const register = async (data: RegisterData) => {
     isLoading.value = true
     try {
@@ -78,5 +94,6 @@ export function useAuth() {
     register,
     verifyEmail,
     resendVerification,
+    logout,
   }
 }
