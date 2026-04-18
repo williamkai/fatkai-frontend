@@ -71,7 +71,7 @@ const headerClass =
 <template>
   <header :class="headerClass">
     <div class="flex items-center gap-2 md:gap-4">
-      <AppLogo />
+      <BaseLogo />
       <div class="pl-2 md:pl-4 border-l border-gray-300 dark:border-zinc-700 h-6 flex items-center">
         <div class="scale-90 md:scale-100 origin-left">
           <ThemeToggle />

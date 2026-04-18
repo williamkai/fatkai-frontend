@@ -1,12 +1,20 @@
 <script setup lang="ts">
+import { authAPI } from '@/features/auth/api'
+
 /**
  * 後台管理版面：側欄導覽、登出；僅供 `allowedRoles: admin` 等路由使用。
  */
+
 const authStore = useAuthStore()
 const router = useRouter()
 const isSidebarOpen = ref(false)
 
-const handleLogout = () => {
+const handleLogout = async () => {
+  try {
+    await authAPI.logout()
+  } catch {
+    console.warn('後端登出失敗，仍清除前端狀態')
+  }
   authStore.logout()
   router.push('/login')
 }

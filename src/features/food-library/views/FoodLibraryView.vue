@@ -29,7 +29,7 @@ const handleSuccess = () => fetchFoods()
 
 <template>
   <div class="space-y-6 pb-20">
-    <PageHeader
+    <BasePageHeader
       title="食物資料庫"
       subtitle="管理與查詢您的營養攝取來源"
       icon="/images/library/FoodLib.png"

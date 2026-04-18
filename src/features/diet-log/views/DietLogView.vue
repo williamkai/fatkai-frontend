@@ -40,7 +40,7 @@ const handleUpdate = async (id: number, servingCount: number) => {
 
 <template>
   <div class="max-w-4xl mx-auto space-y-6 pb-24">
-    <PageHeader
+    <BasePageHeader
       title="飲食紀錄"
       subtitle="WE ARE WHAT WE EAT"
       icon="/images/diet/bento.png"

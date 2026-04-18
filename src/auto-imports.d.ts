@@ -93,7 +93,6 @@ declare global {
   const useModel: typeof import('vue').useModel
   const useNote: typeof import('./features/note/composables/useNote').useNote
   const useNoteList: typeof import('./features/note/composables/useNoteList').useNoteList
-  const useNoteToc: typeof import('./features/note/composables/useNoteToc').useNoteToc
   const useRestTimer: typeof import('./features/workout-log/composables/useRestTimer').useRestTimer
   const useRoute: typeof import('vue-router').useRoute
   const useRouter: typeof import('vue-router').useRouter

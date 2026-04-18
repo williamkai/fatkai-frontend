@@ -4,7 +4,7 @@ import GuideMediaFigure from '../../components/GuideMediaFigure.vue'
 
 <template>
   <div class="space-y-8 sm:space-y-10 pb-12">
-    <PageHeader
+    <BasePageHeader
       title="身體數據導覽"
       subtitle="紀錄體重與身體組成，檢視趨勢並連動 TDEE／BMR 估算"
       icon="/images/body-metric/obesity.png"

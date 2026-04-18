@@ -4,7 +4,7 @@ import GuideMediaFigure from '../../components/GuideMediaFigure.vue'
 
 <template>
   <div class="space-y-8 sm:space-y-10 pb-12">
-    <PageHeader
+    <BasePageHeader
       title="健身紀錄導覽"
       subtitle="搜尋與檢視訓練紀錄、新增動作與組數、碼表組休與匯入歷史課表"
       icon="/images/workout-log/WorkoutLog.png"

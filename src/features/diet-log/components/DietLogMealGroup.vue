@@ -9,7 +9,7 @@ const props = defineProps<{
   loading: boolean
 }>()
 
-/** 與 PageHeader 一致：emoji 為字串；圖片為 http(s)、data:、/ 開頭（public）或常見副檔名 */
+/** 與 BasePageHeader 一致：emoji 為字串；圖片為 http(s)、data:、/ 開頭（public）或常見副檔名 */
 const isMealIconImageUrl = computed(() => {
   const s = props.icon?.trim() ?? ''
   if (!s) return false
@@ -133,7 +133,7 @@ const confirmEdit = () => {
               <span class="text-[10px] text-gray-400 uppercase font-bold tracking-wider">kcal</span>
             </div>
 
-            <ListActions @edit="startEdit(item)" @delete="emit('delete', item.id)" />
+            <BaseListActions @edit="startEdit(item)" @delete="emit('delete', item.id)" />
           </div>
         </template>
       </BaseListItem>

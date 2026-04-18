@@ -23,7 +23,7 @@ const btnColorClass = computed(() =>
   props.theme === 'orange' ? 'text-orange-600' : 'text-indigo-600',
 )
 
-/** 與 PageHeader / DietLogMealGroup 一致：emoji 為字串；圖片為 http(s)、data:、/ 開頭或常見副檔名 */
+/** 與 BasePageHeader / DietLogMealGroup 一致：emoji 為字串；圖片為 http(s)、data:、/ 開頭或常見副檔名 */
 const isIconImageUrl = computed(() => {
   const s = props.icon?.trim() ?? ''
   if (!s) return false

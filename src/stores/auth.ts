@@ -1,5 +1,6 @@
 /**
- * 登入狀態 Pinia store：Token、使用者資訊、模組權限查詢；供導覽列與路由守衛讀取。
+ * 登入狀態 Pinia store：使用者資訊、模組權限查詢；供導覽列與路由守衛讀取。
+ * Web 憑證為 HttpOnly Cookie，不在此保存 access／refresh 字串（token／refreshToken 欄位保留空值以利型別相容）。
  */
 import { ROLE_NAME_MAP } from '@/core/constants'
 import { SystemModuleCode, UserRole } from '@/core/types'
@@ -45,14 +46,15 @@ export const useAuthStore = defineStore(
     }
 
     const loginSuccess = (payload: TokenPayload) => {
-      token.value = payload.access_token
-      refreshToken.value = payload.refresh_token
       user.value = payload.user
+      token.value = ''
+      refreshToken.value = ''
     }
 
-    const refreshSuccess = (payload: RefreshPayload) => {
-      token.value = payload.access_token
-      refreshToken.value = payload.refresh_token
+    /** 換證後 Cookie 已由 Set-Cookie 更新；不寫入記憶體 token。 */
+    const refreshSuccess = (_payload: RefreshPayload) => {
+      token.value = ''
+      refreshToken.value = ''
     }
 
     const logout = () => {

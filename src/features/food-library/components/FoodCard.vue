@@ -139,7 +139,7 @@ const macroCalorieBarWidth = computed(() => {
       </div>
     </div>
 
-    <CardActions
+    <BaseCardActions
       class="top-3 right-3"
       @edit="emit('edit', food)"
       @delete="emit('delete', food.id)"

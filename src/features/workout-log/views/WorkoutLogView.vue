@@ -73,7 +73,7 @@ const handleDateRangeUpdate = (newRange: { start: string; end: string }) => {
 
 <template>
   <div class="max-w-4xl mx-auto space-y-6 pb-24">
-    <PageHeader
+    <BasePageHeader
       title="健身日記"
       subtitle="NO PAIN, NO GAIN"
       icon="/images/workout-log/WorkoutLog.png"

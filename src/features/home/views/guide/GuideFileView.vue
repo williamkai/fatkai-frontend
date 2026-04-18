@@ -2,7 +2,7 @@
 
 <template>
   <div class="space-y-8 sm:space-y-10 pb-12">
-    <PageHeader
+    <BasePageHeader
       title="檔案保存導覽"
       subtitle="說明檔案模組與筆記、內嵌圖片之關係（獨立檔案管理尚未開放）"
       icon="/images/file/file.png"

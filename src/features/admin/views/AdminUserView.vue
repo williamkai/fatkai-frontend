@@ -53,7 +53,7 @@ const handleSubmit = async () => {
 
 <template>
   <div class="space-y-6">
-    <PageHeader
+    <BasePageHeader
       title="使用者管理"
       subtitle="管理系統帳號、權限與狀態"
       icon="👥"

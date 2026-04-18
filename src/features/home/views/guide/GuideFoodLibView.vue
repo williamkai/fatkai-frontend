@@ -4,7 +4,7 @@ import GuideMediaFigure from '../../components/GuideMediaFigure.vue'
 
 <template>
   <div class="space-y-8 sm:space-y-10 pb-12">
-    <PageHeader
+    <BasePageHeader
       title="食物庫導覽"
       subtitle="搜尋與擴充公開資料；私人項目由「使用過公開」自動產生"
       icon="/images/library/FoodLib.png"
