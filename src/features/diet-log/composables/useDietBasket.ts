@@ -1,4 +1,4 @@
-import { formatTimeLocal } from '@/core/date'
+import { encodeLocalYmdAndTimeToApiIsoUtc, formatTimeLocal } from '@/core/date'
 import type { FoodItem } from '@/features/food-library/types'
 import type { BasketItem, MealType } from '../types'
 
@@ -20,7 +20,7 @@ export function useDietBasket() {
       unit: food.serving_unit,
       serving_count: 1,
       meal_type: mealType,
-      record_at: `${date}T${timeStr}:00`,
+      record_at: encodeLocalYmdAndTimeToApiIsoUtc(date, timeStr),
     })
     if (navigator.vibrate) navigator.vibrate(50)
   }

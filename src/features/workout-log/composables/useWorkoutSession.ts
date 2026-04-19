@@ -1,4 +1,8 @@
-import { combineDateTime, formatDateTimeLocal, resolveManualEndDateYmd } from '@/core/date'
+import {
+  encodeDateToApiIsoUtc,
+  encodeLocalYmdAndTimeToApiIsoUtc,
+  resolveManualEndDateYmd,
+} from '@/core/date'
 import type { ExerciseItem } from '@/features/exercise-library/types'
 import type { CreateWorkoutLogData, SessionExerciseItem, WorkoutLogItem } from '../types'
 
@@ -128,12 +132,15 @@ export function useWorkoutSession() {
       const start = liveStartTime.value || new Date()
       const end = new Date()
 
-      finalStartStr = formatDateTimeLocal(start)
-      finalEndStr = formatDateTimeLocal(end)
+      finalStartStr = encodeDateToApiIsoUtc(start)
+      finalEndStr = encodeDateToApiIsoUtc(end)
     } else {
       if (!manualDate.value || !manualStartTime.value) return null
 
-      finalStartStr = combineDateTime(manualDate.value, manualStartTime.value)
+      finalStartStr = encodeLocalYmdAndTimeToApiIsoUtc(
+        manualDate.value,
+        manualStartTime.value,
+      )
 
       const endTimeStr = manualEndTime.value || manualStartTime.value
       const endDateYmd = resolveManualEndDateYmd(
@@ -141,7 +148,7 @@ export function useWorkoutSession() {
         manualStartTime.value,
         endTimeStr,
       )
-      finalEndStr = combineDateTime(endDateYmd, endTimeStr)
+      finalEndStr = encodeLocalYmdAndTimeToApiIsoUtc(endDateYmd, endTimeStr)
     }
 
     const allSets: CreateWorkoutLogData['sets'] = []

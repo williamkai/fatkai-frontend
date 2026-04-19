@@ -22,6 +22,7 @@ export const formatTimeLocal = (date: Date = new Date()): string => {
 
 /**
  * 取得完整的 ISO 格式字串 (本地時間) -> YYYY-MM-DDTHH:MM:SS
+ * 注意：無時區後綴，僅供畫面／除錯；**請勿**直接作為 API body 的 datetime（後端 timestamptz 需明確瞬時）。
  */
 export const formatDateTimeLocal = (date: Date = new Date()): string => {
   const dateStr = formatDateLocal(date)
@@ -32,10 +33,56 @@ export const formatDateTimeLocal = (date: Date = new Date()): string => {
 
 /**
  * 合併日期與時間字串 -> YYYY-MM-DDTHH:MM:SS
+ * 注意：無時區後綴，僅供畫面／除錯；**請勿**直接作為 API body 的 datetime。
  */
 export const combineDateTime = (dateStr: string, timeStr: string): string => {
   const fullTime = timeStr.length === 5 ? `${timeStr}:00` : timeStr
   return `${dateStr}T${fullTime}`
+}
+
+/**
+ * 將本地瞬時編為 RFC 3339 UTC（`...Z`），供 API body（如 `timestamptz`）使用。
+ */
+export const encodeDateToApiIsoUtc = (date: Date): string => {
+  return date.toISOString()
+}
+
+/**
+ * 以本地曆日 `YYYY-MM-DD` 與鐘面 `HH:mm` 或 `HH:mm:ss` 組成本地瞬時，再輸出為 UTC ISO 字串。
+ * 使用曆元建構子，避免無時區字串在各引擎 `Date.parse` 行為不一致。
+ */
+export const encodeLocalYmdAndTimeToApiIsoUtc = (
+  dateYmd: string,
+  timeHmOrHms: string,
+): string => {
+  const [yStr, moStr, dStr] = dateYmd.split('-')
+  const y = Number.parseInt(yStr ?? '', 10)
+  const mo = Number.parseInt(moStr ?? '', 10)
+  const d = Number.parseInt(dStr ?? '', 10)
+  const trimmed = timeHmOrHms.trim()
+  const fullTime = trimmed.length === 5 ? `${trimmed}:00` : trimmed
+  const parts = fullTime.split(':')
+  const hStr = parts[0]
+  const mStr = parts[1]
+  const sStr = parts[2] ?? '0'
+  const h = Number.parseInt(hStr ?? '', 10)
+  const mi = Number.parseInt(mStr ?? '', 10)
+  const s = Number.parseInt(String(sStr).slice(0, 2), 10)
+  if (
+    Number.isNaN(y) ||
+    Number.isNaN(mo) ||
+    Number.isNaN(d) ||
+    Number.isNaN(h) ||
+    Number.isNaN(mi) ||
+    Number.isNaN(s)
+  ) {
+    throw new Error('無效的本地日期或時間格式')
+  }
+  const local = new Date(y, mo - 1, d, h, mi, s)
+  if (Number.isNaN(local.getTime())) {
+    throw new Error('無效的本地日期時間組合')
+  }
+  return local.toISOString()
 }
 
 /**
