@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatDateLocal } from '@/core/date'
+import { formatDateLocal, formatUtcIsoToLocalYmd } from '@/core/date'
 import { useWorkoutLog } from '../composables/useWorkoutLog'
 import type { CreateWorkoutLogData, WorkoutLogItem } from '../types'
 
@@ -146,7 +146,7 @@ const handleDateRangeUpdate = (newRange: { start: string; end: string }) => {
                 </h3>
                 <div class="flex items-center gap-2 text-xs text-gray-500 font-medium mt-1">
                   <el-icon><i-ep-calendar /></el-icon>
-                  <span>{{ log.start_time.split('T')[0] }}</span>
+                  <span>{{ formatUtcIsoToLocalYmd(log.start_time) }}</span>
                   <span class="w-1 h-1 rounded-full bg-gray-300"></span>
                   <span>{{ log.sets.length }} 組動作</span>
                 </div>

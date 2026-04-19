@@ -1,3 +1,4 @@
+import { formatUtcIsoToLocalHm } from '@/core/date'
 import type { WorkoutLogItem } from '../types'
 
 /**
@@ -43,6 +44,6 @@ export function formatWorkoutDurationLine(log: WorkoutLogItem): string {
   if (minutes !== null) {
     return formatDurationMinutesLabel(minutes)
   }
-  const startClock = log.start_time.split('T')[1]?.slice(0, 5)
+  const startClock = formatUtcIsoToLocalHm(log.start_time)
   return startClock ? `${startClock} 開始` : '—'
 }

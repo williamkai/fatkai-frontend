@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatDateLocal } from '@/core/date'
+import { formatDateLocal, utcIsoIsLocalCalendarDay } from '@/core/date'
 import type { WorkoutLogItem } from '../types'
 
 const props = defineProps<{
@@ -26,7 +26,9 @@ const weeklyData = computed(() => {
     const current = new Date(startOfWeek)
     current.setDate(startOfWeek.getDate() + i)
     const dateStr = formatDateLocal(current)
-    const dayLogs = props.logs.filter((log) => (log.start_time ?? '').startsWith(dateStr))
+    const dayLogs = props.logs.filter((log) =>
+      utcIsoIsLocalCalendarDay(log.start_time ?? '', dateStr),
+    )
     const isToday = dateStr === formatDateLocal(new Date())
 
     days.push({

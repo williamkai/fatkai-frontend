@@ -47,7 +47,8 @@ export function useUserProfile() {
       // 【重要改動】不再傳入 refresh_token
       const r = await authAPI.refresh({})
       if (r.result && r.data) {
-        authStore.refreshSuccess(r.data)
+        // Cookie 換證：憑證由 Set-Cookie 更新，store 不接收 payload（與 refreshSuccess() 簽名一致）
+        authStore.refreshSuccess()
       }
     } catch (error) {
       if (error instanceof AppError && !error.handled) {

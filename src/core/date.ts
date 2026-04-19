@@ -48,13 +48,44 @@ export const encodeDateToApiIsoUtc = (date: Date): string => {
 }
 
 /**
+ * 解析 API 常見的 UTC ISO 字串（含 `Z` 或偏移）為 Date；無效或空字串則 null。
+ */
+export const parseUtcIsoToDate = (iso: string): Date | null => {
+  const trimmed = iso.trim()
+  if (!trimmed) return null
+  const d = new Date(trimmed)
+  return Number.isNaN(d.getTime()) ? null : d
+}
+
+/**
+ * 將 UTC ISO 瞬時格式化為使用者本地的 YYYY-MM-DD（列表／行事曆分組用）。
+ */
+export const formatUtcIsoToLocalYmd = (iso: string): string => {
+  const d = parseUtcIsoToDate(iso)
+  return d ? formatDateLocal(d) : ''
+}
+
+/**
+ * 將 UTC ISO 瞬時格式化為使用者本地的 HH:mm。
+ */
+export const formatUtcIsoToLocalHm = (iso: string): string => {
+  const d = parseUtcIsoToDate(iso)
+  return d ? formatTimeLocal(d) : ''
+}
+
+/**
+ * 判斷該 UTC ISO 瞬時是否落在本地曆的指定 YYYY-MM-DD（避免以字串前綴比對 UTC 日）。
+ */
+export const utcIsoIsLocalCalendarDay = (iso: string, localYmd: string): boolean => {
+  const ymd = formatUtcIsoToLocalYmd(iso)
+  return ymd !== '' && ymd === localYmd
+}
+
+/**
  * 以本地曆日 `YYYY-MM-DD` 與鐘面 `HH:mm` 或 `HH:mm:ss` 組成本地瞬時，再輸出為 UTC ISO 字串。
  * 使用曆元建構子，避免無時區字串在各引擎 `Date.parse` 行為不一致。
  */
-export const encodeLocalYmdAndTimeToApiIsoUtc = (
-  dateYmd: string,
-  timeHmOrHms: string,
-): string => {
+export const encodeLocalYmdAndTimeToApiIsoUtc = (dateYmd: string, timeHmOrHms: string): string => {
   const [yStr, moStr, dStr] = dateYmd.split('-')
   const y = Number.parseInt(yStr ?? '', 10)
   const mo = Number.parseInt(moStr ?? '', 10)
