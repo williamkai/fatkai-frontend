@@ -1,3 +1,8 @@
+/**
+ * HTTP 客戶端單例：基底 URL、攔截器、Cookie 憑證（withCredentials）與換證佇列。
+ * 認證僅依 HttpOnly Cookie，不重複寫 Authorization；錯誤委派至 `handleError`。
+ * 僅傳輸與認證層；業務邏輯請放在 composable 或 feature 內。
+ */
 import type { ApiResponse } from '@/core/types'
 import type {
   AxiosError,
@@ -16,6 +21,28 @@ interface RefreshResponse {
   token_type: string
 }
 
+export interface AuthHandlers {
+  onRefreshSuccess: (data: RefreshResponse) => void
+  onAuthFail: () => void
+}
+
+/** 避免舊 Bearer 蓋過 Cookie（防禦性） */
+function clearAuthorizationHeader(config: InternalAxiosRequestConfig): void {
+  const headers = config.headers
+  if (!headers) return
+  if (typeof headers.delete === 'function') {
+    headers.delete('Authorization')
+    return
+  }
+  delete (headers as Record<string, unknown>).Authorization
+}
+
+type QueuedRetry = {
+  resolve: (value: AxiosResponse) => void
+  reject: (reason?: unknown) => void
+  config: InternalAxiosRequestConfig & { _retry?: boolean }
+}
+
 /**
  * 封裝 HTTP 請求類別
  */
@@ -23,24 +50,23 @@ class RequestHttp {
   private service: AxiosInstance
   private readonly baseURL: string
   private isRefreshing = false
-  private requestsQueue: ((token: string) => void)[] = []
+  private requestsQueue: QueuedRetry[] = []
+  private authHandlers: AuthHandlers | null = null
 
   constructor(config: AxiosRequestConfig) {
     this.baseURL = (config.baseURL as string) || ''
-    this.service = axios.create(config)
+    this.service = axios.create({ ...config, withCredentials: true })
 
     this.setupInterceptors()
   }
 
+  public setAuthHandlers(handlers: AuthHandlers) {
+    this.authHandlers = handlers
+  }
+
   private setupInterceptors() {
     this.service.interceptors.request.use(
-      (config: InternalAxiosRequestConfig) => {
-        const authStore = useAuthStore()
-        if (authStore.token) {
-          config.headers.Authorization = `Bearer ${authStore.token}`
-        }
-        return config
-      },
+      (config: InternalAxiosRequestConfig) => config,
       (error) => Promise.reject(error),
     )
 
@@ -51,7 +77,6 @@ class RequestHttp {
   }
 
   private async handleResponseError(error: AxiosError<ApiResponse>) {
-    const authStore = useAuthStore()
     const config = error.config as InternalAxiosRequestConfig & { _retry?: boolean }
 
     if (!config) return Promise.reject(error)
@@ -63,11 +88,8 @@ class RequestHttp {
         config._retry = true
 
         if (this.isRefreshing) {
-          return new Promise((resolve) => {
-            this.requestsQueue.push((token) => {
-              config.headers.Authorization = `Bearer ${token}`
-              resolve(this.service(config))
-            })
+          return new Promise<AxiosResponse>((resolve, reject) => {
+            this.requestsQueue.push({ resolve, reject, config })
           })
         }
 
@@ -76,22 +98,44 @@ class RequestHttp {
         try {
           const { data: res } = await axios.post<ApiResponse<RefreshResponse>>(
             `${this.baseURL}/v1/auth/refresh`,
-            { refresh_token: authStore.refreshToken },
+            {},
+            { withCredentials: true },
           )
 
           const newData = res.data
+          if (this.authHandlers) {
+            this.authHandlers.onRefreshSuccess(newData)
+          }
 
-          authStore.refreshSuccess(newData)
-
-          this.requestsQueue.forEach((cb) => cb(newData.access_token))
+          const pending = [...this.requestsQueue]
           this.requestsQueue = []
+          pending.forEach(({ resolve, reject, config: queued }) => {
+            clearAuthorizationHeader(queued)
+            void this.service(queued).then(resolve).catch(reject)
+          })
 
-          config.headers.Authorization = `Bearer ${newData.access_token}`
+          clearAuthorizationHeader(config)
           return this.service(config)
         } catch (refreshErr) {
+          const pending = [...this.requestsQueue]
           this.requestsQueue = []
-          authStore.logout()
-          window.location.href = '/login?expired=1'
+          pending.forEach(({ reject }) => {
+            reject(refreshErr)
+          })
+          try {
+            await axios.post(`${this.baseURL}/v1/auth/logout`, {}, { withCredentials: true })
+          } catch {
+            // 清除 Cookie 失敗仍繼續登出前端狀態
+          }
+
+          // 修改：將登出與頁面跳轉的邏輯委派給外部 callback
+          if (this.authHandlers) {
+            this.authHandlers.onAuthFail()
+          } else {
+            // Fallback 保護
+            window.location.href = '/login?expired=1'
+          }
+
           return Promise.reject(refreshErr)
         } finally {
           this.isRefreshing = false

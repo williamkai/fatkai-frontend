@@ -73,7 +73,7 @@ const caloriesColor = (cal: number) => {
     </div>
 
     <template #suffix>
-      <ListActions @edit="emit('edit', food)" @delete="emit('delete', food.id)" />
+      <BaseListActions @edit="emit('edit', food)" @delete="emit('delete', food.id)" />
     </template>
   </BaseListItem>
 </template>

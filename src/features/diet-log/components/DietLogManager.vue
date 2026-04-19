@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/** 本元件依賴 food-library 的型別與 useFoodList（選餐／搜尋）；變更食物庫 API 時需一併確認此處 */
 import type { FoodItem } from '@/features/food-library/types'
 import { type MealType } from '../types'
 

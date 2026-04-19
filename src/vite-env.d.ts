@@ -1,6 +1,8 @@
 /// <reference types="vite/client" />
 
-/** unplugin-icons：`import X from '~icons/collection/name'` */
+/**
+ * Vite 編譯期環境變數（`ImportMetaEnv`）與 unplugin-icons（`~icons/*`）模組型別擴充。
+ */
 declare module '~icons/*' {
   import type { FunctionalComponent, SVGAttributes } from 'vue'
   const component: FunctionalComponent<SVGAttributes>

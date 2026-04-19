@@ -42,7 +42,7 @@ const emit = defineEmits<{
       </div>
 
       <template #suffix>
-        <ListActions @edit="emit('edit', item)" @delete="emit('delete', item)" />
+        <BaseListActions @edit="emit('edit', item)" @delete="emit('delete', item)" />
       </template>
     </BaseListItem>
   </div>

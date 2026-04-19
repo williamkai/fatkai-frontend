@@ -1,7 +1,11 @@
+/**
+ * 登入狀態 Pinia store：使用者資訊、模組權限查詢；供導覽列與路由守衛讀取。
+ * Web 憑證為 HttpOnly Cookie，不在此保存 access／refresh 字串（token／refreshToken 欄位保留空值以利型別相容）。
+ */
 import { ROLE_NAME_MAP } from '@/core/constants'
 import { SystemModuleCode, UserRole } from '@/core/types'
 
-import type { RefreshPayload, TokenPayload, UserInfo } from '@/features/auth/types'
+import type { TokenPayload, UserInfo } from '@/features/auth/types'
 
 export const useAuthStore = defineStore(
   'auth',
@@ -10,7 +14,7 @@ export const useAuthStore = defineStore(
     const refreshToken = ref<string>('')
     const user = ref<UserInfo | null>(null)
 
-    const isLoggedIn = computed(() => !!token.value)
+    const isLoggedIn = computed(() => !!user.value)
     const isAdmin = computed(() => user.value?.role_name === UserRole.ADMIN)
     const displayName = computed(() => {
       if (!user.value) return '未登入'
@@ -38,20 +42,19 @@ export const useAuthStore = defineStore(
       if (user.value.role_name === UserRole.ADMIN) return true
 
       const want = normalizeModuleCode(String(moduleCode))
-      return (user.value.active_modules ?? []).some(
-        (m) => normalizeModuleCode(String(m)) === want,
-      )
+      return (user.value.active_modules ?? []).some((m) => normalizeModuleCode(String(m)) === want)
     }
 
     const loginSuccess = (payload: TokenPayload) => {
-      token.value = payload.access_token
-      refreshToken.value = payload.refresh_token
       user.value = payload.user
+      token.value = ''
+      refreshToken.value = ''
     }
 
-    const refreshSuccess = (payload: RefreshPayload) => {
-      token.value = payload.access_token
-      refreshToken.value = payload.refresh_token
+    /** 換證後 Cookie 已由 Set-Cookie 更新；不寫入記憶體 token。 */
+    const refreshSuccess = () => {
+      token.value = ''
+      refreshToken.value = ''
     }
 
     const logout = () => {
@@ -86,7 +89,7 @@ export const useAuthStore = defineStore(
     persist: {
       key: 'william-auth-store',
       storage: localStorage,
-      pick: ['token', 'refreshToken', 'user'],
+      pick: ['user'],
     },
   },
 )

@@ -26,7 +26,7 @@ const handleAction = () => {
 
 <template>
   <div class="space-y-6 pb-10">
-    <PageHeader
+    <BasePageHeader
       title="個人筆記"
       subtitle="捕捉靈感，整理思緒"
       icon="/images/note/note.png"

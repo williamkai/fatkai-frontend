@@ -1,4 +1,7 @@
 <script setup lang="ts">
+/**
+ * 目錄樹狀 UI：與 `useAppToc` 搭配，顯示摺疊與目前章節高亮。
+ */
 import type { TocNode } from '@/composables/useAppToc'
 
 withDefaults(

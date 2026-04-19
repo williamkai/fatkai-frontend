@@ -1,12 +1,24 @@
+/**
+ * 跨功能列表頁共用：分頁查詢、刪除確認、錯誤 toast；各 feature 的 list API 需符合 `BaseApi` 形狀。
+ */
 import { showComposableApiErrorToast } from '@/core/appErrorFeedback'
 import { defaultMessageBoxConfirmDeleteOptions } from '@/core/messageBoxDefaults'
 import type { ApiResponse, PaginatedData } from '@/core/types'
+
+export interface BasePaginationParams {
+  page?: number
+  // 未來若有其他通用參數（例如 size, limit, sort_by）可在此擴充
+}
+
 export interface BaseApi<T, P> {
   list: (params: P) => Promise<ApiResponse<PaginatedData<T>>>
   delete?: (id: number) => Promise<ApiResponse<unknown>>
 }
 
-export function useBaseList<T, P extends object>(api: BaseApi<T, P>, initialParams: P) {
+export function useBaseList<T, P extends BasePaginationParams>(
+  api: BaseApi<T, P>,
+  initialParams: P,
+) {
   const isLoading = ref(false)
   const list = ref<T[]>([])
   const total = ref(0)
@@ -32,15 +44,15 @@ export function useBaseList<T, P extends object>(api: BaseApi<T, P>, initialPara
   }
 
   const handleSearch = () => {
-    if ('page' in queryParams) {
-      ;(queryParams as P & { page: number }).page = 1
+    if (queryParams.page !== undefined) {
+      queryParams.page = 1
     }
     fetchData()
   }
 
   const changePage = (p: number) => {
-    if ('page' in queryParams) {
-      ;(queryParams as P & { page: number }).page = p
+    if (queryParams.page !== undefined) {
+      queryParams.page = p
     }
     fetchData()
     window.scrollTo({ top: 0, behavior: 'smooth' })

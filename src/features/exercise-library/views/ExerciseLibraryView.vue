@@ -29,7 +29,7 @@ const handleSuccess = () => fetchExercises()
 
 <template>
   <div class="space-y-6 pb-20">
-    <PageHeader
+    <BasePageHeader
       title="動作資料庫"
       subtitle="建立您的訓練動作與筆記"
       icon="/images/library/ExerciseLib.png"

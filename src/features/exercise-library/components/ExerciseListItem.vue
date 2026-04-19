@@ -76,7 +76,7 @@ const partColorClass = computed(() => {
     </div>
 
     <template #suffix>
-      <ListActions @edit="emit('edit', exercise)" @delete="emit('delete', exercise.id)" />
+      <BaseListActions @edit="emit('edit', exercise)" @delete="emit('delete', exercise.id)" />
     </template>
   </BaseListItem>
 </template>

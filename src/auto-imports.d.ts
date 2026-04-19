@@ -93,7 +93,6 @@ declare global {
   const useModel: typeof import('vue').useModel
   const useNote: typeof import('./features/note/composables/useNote').useNote
   const useNoteList: typeof import('./features/note/composables/useNoteList').useNoteList
-  const useNoteToc: typeof import('./features/note/composables/useNoteToc').useNoteToc
   const useRestTimer: typeof import('./features/workout-log/composables/useRestTimer').useRestTimer
   const useRoute: typeof import('vue-router').useRoute
   const useRouter: typeof import('vue-router').useRouter
@@ -119,7 +118,7 @@ declare global {
   export type { BaseTocItem, TocNode } from './composables/useAppToc'
   import('./composables/useAppToc')
   // @ts-ignore
-  export type { BaseApi } from './composables/useBaseList'
+  export type { BasePaginationParams, BaseApi } from './composables/useBaseList'
   import('./composables/useBaseList')
   // @ts-ignore
   export type { UpdateUserStatusOptions } from './features/admin/composables/useAdminUser'

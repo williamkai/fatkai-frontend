@@ -75,7 +75,7 @@ onMounted(() => {
 
 <template>
   <div class="space-y-6">
-    <PageHeader
+    <BasePageHeader
       title="角色與權限管理"
       subtitle="定義系統角色 (RBAC) 與預設權限配置"
       icon="🛡️"

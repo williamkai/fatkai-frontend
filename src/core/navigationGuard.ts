@@ -1,3 +1,7 @@
+/**
+ * 路由權限純函式：合併 matched meta、依登入／角色／模組回傳允許或導向決策（不觸發 UI）。
+ * `router/index.ts` 的 `beforeEach` 應與此處行為對齊維護。
+ */
 import type { SystemModuleCode, UserRole } from '@/core/types'
 import type { RouteLocationNormalized, RouteMeta } from 'vue-router'
 

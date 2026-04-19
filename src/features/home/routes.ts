@@ -1,3 +1,6 @@
+/**
+ * 首頁、關於、新手指南巢狀路由，以及相容用 `/dashboard` 轉址至後台。
+ */
 import type { RouteRecordRaw } from 'vue-router'
 
 const routes: RouteRecordRaw[] = [
@@ -70,6 +73,13 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '檔案保存指南' },
       },
     ],
+  },
+  /** 相容舊書籤／連結：/dashboard；需登入，導向 /admin（與其他主站子路由同層，供路由守衛合併 meta） */
+  {
+    path: 'dashboard',
+    name: 'dashboard',
+    redirect: '/admin',
+    meta: { requiresAuth: true },
   },
 ]
 

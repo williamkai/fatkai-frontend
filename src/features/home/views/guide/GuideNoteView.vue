@@ -4,7 +4,7 @@ import GuideMediaFigure from '../../components/GuideMediaFigure.vue'
 
 <template>
   <div class="space-y-8 sm:space-y-10 pb-12">
-    <PageHeader
+    <BasePageHeader
       title="筆記功能導覽"
       subtitle="以 Markdown 撰寫長文、貼圖自動上傳，並搭配標題目錄瀏覽"
       icon="/images/note/note.png"

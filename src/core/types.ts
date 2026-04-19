@@ -1,3 +1,7 @@
+/**
+ * 全站共用型別：API 回應包、分頁、角色／模組列舉、導覽選單與 Turnstile 等精簡宣告。
+ * 單一功能的請求／回應 DTO 請放在該 feature 的 `types/`。
+ */
 export interface ApiResponse<T = unknown> {
   result: boolean
   code?: string

@@ -1,4 +1,7 @@
 <script setup lang="ts">
+/**
+ * 跨頁標題區：圖示／漸層標題、副標、右側 slot（常用於列表／設定頁頂部）。
+ */
 type ThemeStyle = {
   iconBg: string
   btn: string

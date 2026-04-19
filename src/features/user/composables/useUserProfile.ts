@@ -36,15 +36,16 @@ export function useUserProfile() {
   })
 
   /**
-   * 若伺服器上的身分／模組與目前 session 不同，先換證再 merge，讓 JWT claims 與導覽列一致。
-   * 換證失敗時仍會由呼叫端 merge（畫面與 getMe 一致），但 API 可能仍用舊 token，需重新登入。
+   * 若伺服器上的身分／模組與目前 session 不同，先換證再 merge，讓 Cookie 內新簽發的 claims 與導覽列一致。
+   * 換證失敗時仍會由呼叫端 merge（畫面與 getMe 一致），但後續請求可能仍帶舊憑證，需重新登入。
    */
   const refreshTokenIfSessionDrifted = async (detail: UserDetail) => {
     const snapshot = authStore.user
-    if (!snapshot || !authStore.refreshToken) return
+    if (!snapshot) return
     if (!sessionPermissionDiffers(snapshot, detail)) return
     try {
-      const r = await authAPI.refresh({ refresh_token: authStore.refreshToken })
+      // 【重要改動】不再傳入 refresh_token
+      const r = await authAPI.refresh({})
       if (r.result && r.data) {
         authStore.refreshSuccess(r.data)
       }

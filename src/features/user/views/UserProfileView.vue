@@ -17,7 +17,7 @@ watch(
 
 <template>
   <div class="space-y-6">
-    <PageHeader
+    <BasePageHeader
       title="帳戶設定"
       subtitle="管理您的個人資料與系統模組權限"
       icon="/images/setting/settings.png"

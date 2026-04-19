@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { MenuItem } from '@/core/types'
+import { authAPI } from '@/features/auth/api'
 
 defineProps<{
   isOpen: boolean
@@ -14,13 +15,15 @@ const emit = defineEmits<{
 const authStore = useAuthStore()
 const router = useRouter()
 
-const handleLogout = () => {
+const handleLogout = async () => {
   emit('close')
-
+  try {
+    await authAPI.logout()
+  } catch {
+    console.warn('後端登出失敗，仍清除前端狀態')
+  }
   authStore.logout()
-
   ElMessage.success('已登出')
-
   router.replace('/login')
 }
 

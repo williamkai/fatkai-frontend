@@ -8,7 +8,7 @@ const { profileModulesHref } = useSiteGuideModuleCta()
 
 <template>
   <div class="space-y-8 sm:space-y-10 pb-12">
-    <PageHeader
+    <BasePageHeader
       title="新手上路與規範"
       subtitle="註冊、開通模組，以及你該知道的基礎權限聲明"
       icon="/images/guide/guide.png"

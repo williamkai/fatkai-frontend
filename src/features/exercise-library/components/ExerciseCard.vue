@@ -91,7 +91,7 @@ const isPrivate = computed(() => !props.exercise.is_public)
       </div>
     </div>
 
-    <CardActions
+    <BaseCardActions
       class="top-3 right-3"
       @edit="emit('edit', exercise)"
       @delete="emit('delete', exercise.id)"

@@ -139,7 +139,7 @@ const scrollToBottom = () =>
             </div>
 
             <div class="custom-scrollbar relative min-h-0 flex-1 overflow-y-auto pr-2">
-              <AppTocList
+              <BaseTocList
                 :processed-toc="processedToc"
                 :collapsed-nodes="collapsedNodes"
                 :active-index="activeIndex"
@@ -212,7 +212,7 @@ const scrollToBottom = () =>
           </div>
 
           <div class="custom-scrollbar relative min-h-0 flex-1 overflow-y-auto p-2">
-            <AppTocList
+            <BaseTocList
               :processed-toc="processedToc"
               :collapsed-nodes="collapsedNodes"
               :active-index="activeIndex"

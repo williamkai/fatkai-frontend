@@ -4,7 +4,7 @@ import GuideMediaFigure from '../../components/GuideMediaFigure.vue'
 
 <template>
   <div class="space-y-8 sm:space-y-10 pb-12">
-    <PageHeader
+    <BasePageHeader
       title="飲食紀錄導覽"
       subtitle="檢視每日營養、依餐別紀錄，並以購物車式介面批次加入食物"
       icon="/images/diet/bento.png"

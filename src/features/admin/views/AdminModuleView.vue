@@ -4,7 +4,7 @@ const activeTab = ref('audit')
 
 <template>
   <div class="space-y-6">
-    <PageHeader
+    <BasePageHeader
       title="系統模組與審核"
       subtitle="管理功能模組開關與使用者權限申請"
       icon="📦"

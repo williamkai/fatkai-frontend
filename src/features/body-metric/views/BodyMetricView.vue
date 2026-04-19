@@ -68,7 +68,7 @@ const handleDelete = async (id: number) => {
 
 <template>
   <div class="max-w-4xl mx-auto space-y-6 pb-24">
-    <PageHeader
+    <BasePageHeader
       title="身體數據"
       subtitle="用數據記錄自己的改變"
       icon="/images/body-metric/obesity.png"
