@@ -1,4 +1,4 @@
-import { formatUtcIsoToLocalHm } from '@/core/date'
+import { formatUtcIsoToLocalHm } from '@/core/utils/date'
 import type { WorkoutLogItem } from '../types'
 
 /**

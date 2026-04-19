@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { isIconImageUrlString } from '@/core/iconDisplay'
+import { isIconImageUrlString } from '@/core/utils/iconDisplay'
 import type { FoodItem } from '../types'
 
 const props = withDefaults(

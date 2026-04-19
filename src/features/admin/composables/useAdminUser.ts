@@ -1,4 +1,4 @@
-import { AppError } from '@/core/errors'
+import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { adminRoleAPI, adminUserAPI } from '../api'
 import type {
   AdminUserItem,
@@ -43,10 +43,7 @@ export function useAdminUser() {
       }
     } catch (error) {
       roles.value = []
-      if (error instanceof AppError && !error.handled) {
-        if (error.code === 'RES_NOT_FOUND') return
-        ElMessage.error('載入角色清單失敗')
-      }
+      showComposableApiErrorToast(error, '載入角色清單失敗', { silentCodes: ['RES_NOT_FOUND'] })
     } finally {
       isLoadingRoles.value = false
     }
@@ -62,9 +59,7 @@ export function useAdminUser() {
       await fetchData()
       return true
     } catch (error) {
-      if (error instanceof AppError && !error.handled) {
-        ElMessage.error('更新失敗')
-      }
+      showComposableApiErrorToast(error, '更新失敗')
       return false
     }
   }
@@ -86,9 +81,7 @@ export function useAdminUser() {
       )
     } catch (error) {
       if (error === 'cancel') return
-      if (error instanceof AppError && !error.handled) {
-        ElMessage.error('操作失敗')
-      }
+      showComposableApiErrorToast(error, '操作失敗')
     }
   }
   onMounted(() => {

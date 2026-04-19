@@ -1,4 +1,4 @@
-import { showComposableApiErrorToast } from '@/core/appErrorFeedback'
+import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { foodItemAPI } from '../api'
 import type { FoodItem, FoodQueryParams, CreateFoodData } from '../types'
 

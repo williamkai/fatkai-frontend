@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatDateLocal } from '@/core/date'
+import { formatDateLocal } from '@/core/utils/date'
 import type { BodyMetricItem, CreateBodyMetricData } from '../types'
 // ─── 狀態與 API（實例隔離；上方 Summary 只需 latest，不預先打列表 API）──
 const summaryCtx = useBodyMetric({ fetchListOnMount: false })

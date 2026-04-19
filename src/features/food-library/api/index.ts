@@ -1,4 +1,4 @@
-import request from '@/core/request'
+import request from '@/core/http/request'
 import type { PaginatedData } from '@/core/types'
 import type { CreateFoodData, FoodItem, FoodQueryParams, UpdateFoodData } from '../types'
 

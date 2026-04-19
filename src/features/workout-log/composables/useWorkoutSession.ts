@@ -2,7 +2,7 @@ import {
   encodeDateToApiIsoUtc,
   encodeLocalYmdAndTimeToApiIsoUtc,
   resolveManualEndDateYmd,
-} from '@/core/date'
+} from '@/core/utils/date'
 import type { ExerciseItem } from '@/features/exercise-library/types'
 import type { CreateWorkoutLogData, SessionExerciseItem, WorkoutLogItem } from '../types'
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatDateLocal, utcIsoIsLocalCalendarDay } from '@/core/date'
+import { formatDateLocal, utcIsoIsLocalCalendarDay } from '@/core/utils/date'
 import { formatWorkoutDurationLine } from '../composables/workoutDuration'
 import type { WorkoutLogItem } from '../types'
 

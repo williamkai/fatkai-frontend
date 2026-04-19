@@ -12,6 +12,7 @@ import type {
   InternalAxiosRequestConfig,
 } from 'axios'
 import axios from 'axios'
+
 import { AppError } from './errors'
 import { handleError } from './handlingErrors'
 

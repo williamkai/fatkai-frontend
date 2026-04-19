@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatDateLocal } from '@/core/date'
+import { formatDateLocal } from '@/core/utils/date'
 
 import { ActivityLevel } from '@/core/types'
 import type { BodyMetricItem, CreateBodyMetricData } from '../types'

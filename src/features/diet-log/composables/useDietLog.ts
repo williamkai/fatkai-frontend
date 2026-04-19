@@ -1,5 +1,6 @@
-import { formatDateLocal } from '@/core/date'
-import { AppError } from '@/core/errors'
+import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
+import { confirmAndDelete } from '@/core/ui/confirmDelete'
+import { formatDateLocal } from '@/core/utils/date'
 import { dietLogAPI } from '../api'
 import type { DailyDietDashboard, UpdateDietLogData, BatchCreateDietLogData } from '../types'
 
@@ -18,10 +19,7 @@ export function useDietLog() {
       }
     } catch (error) {
       dashboard.value = null
-      if (error instanceof AppError && !error.handled) {
-        if (error.code === 'RES_NOT_FOUND') return
-        ElMessage.error('載入資料失敗，請稍後再試')
-      }
+      showComposableApiErrorToast(error, '載入資料失敗，請稍後再試', { silentCodes: ['RES_NOT_FOUND'] })
     } finally {
       loading.value = false
     }
@@ -33,9 +31,7 @@ export function useDietLog() {
       ElMessage.success('成功記錄飲食！')
       return true
     } catch (error) {
-      if (error instanceof AppError && !error.handled) {
-        ElMessage.error('新增紀錄失敗')
-      }
+      showComposableApiErrorToast(error, '新增紀錄失敗')
       return false
     }
   }
@@ -46,30 +42,21 @@ export function useDietLog() {
       ElMessage.success('更新成功')
       await fetchDietData()
     } catch (error) {
-      if (error instanceof AppError && !error.handled) {
-        ElMessage.error('更新失敗')
-      }
+      showComposableApiErrorToast(error, '更新失敗')
     }
   }
 
   const deleteLog = async (id: number) => {
-    try {
-      await ElMessageBox.confirm('確定要刪除這筆紀錄嗎？數值將被扣除。', '刪除確認', {
-        confirmButtonText: '刪除',
-        cancelButtonText: '取消',
-        type: 'warning',
-        center: true,
-      })
-
-      await dietLogAPI.delete(id)
-      ElMessage.success('已刪除紀錄')
-      await fetchDietData()
-    } catch (error) {
-      if (error === 'cancel') return
-      if (error instanceof AppError && !error.handled) {
-        ElMessage.error('刪除失敗')
-      }
-    }
+    return confirmAndDelete(
+      async () => {
+        await dietLogAPI.delete(id)
+      },
+      {
+        message: '確定要刪除這筆紀錄嗎？數值將被扣除。',
+        successMessage: '已刪除紀錄',
+        afterSuccess: () => fetchDietData(),
+      },
+    )
   }
 
   watch(selectedDate, () => fetchDietData(), { immediate: true })

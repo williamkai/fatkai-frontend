@@ -1,4 +1,4 @@
-import { AppError } from '@/core/errors'
+import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { authAPI } from '@/features/auth/api'
 import type { UserInfo } from '@/features/auth/types'
 import { userAPI } from '../api'
@@ -51,9 +51,7 @@ export function useUserProfile() {
         authStore.refreshSuccess()
       }
     } catch (error) {
-      if (error instanceof AppError && !error.handled) {
-        ElMessage.warning('權限已更新，請重新登入以同步憑證')
-      }
+      showComposableApiErrorToast(error, '權限已更新，請重新登入以同步憑證', { variant: 'warning' })
     }
   }
 
@@ -88,9 +86,7 @@ export function useUserProfile() {
         }
       }
     } catch (error) {
-      if (error instanceof AppError && !error.handled) {
-        ElMessage.error('載入個人資料失敗')
-      }
+      showComposableApiErrorToast(error, '載入個人資料失敗')
     } finally {
       isLoadingProfile.value = false
     }
@@ -107,9 +103,7 @@ export function useUserProfile() {
       ElMessage.success('個人資料更新成功')
       return res.data
     } catch (error) {
-      if (error instanceof AppError && !error.handled) {
-        ElMessage.error('更新個人資料失敗')
-      }
+      showComposableApiErrorToast(error, '更新個人資料失敗')
       return null
     } finally {
       isSavingProfile.value = false

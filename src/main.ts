@@ -8,7 +8,7 @@ import App from './App.vue'
 import './assets/main.css'
 import router from './router'
 
-import request from '@/core/request'
+import request from '@/core/http/request'
 import { useAuthStore } from '@/stores/auth'
 
 const app = createApp(App)

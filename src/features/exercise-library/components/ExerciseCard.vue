@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { isIconImageUrlString } from '@/core/iconDisplay'
+import { isIconImageUrlString } from '@/core/utils/iconDisplay'
 import { resolveExercisePartIcon } from '../constants/exercisePartIcons'
 import type { ExerciseItem } from '../types'
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatDateLocal } from '@/core/date'
+import { formatDateLocal } from '@/core/utils/date'
 
 import type { ExerciseItem } from '@/features/exercise-library/types'
 import type { CreateWorkoutLogData, WorkoutLogItem, SessionSet } from '../types'

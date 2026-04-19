@@ -1,12 +1,14 @@
 /**
  * Composable 內 catch 用的輕量回饋：當錯誤未經全域標記為已處理時，補上一則 toast。
+ * 選項：`silentCodes` 略過特定錯誤碼；`variant` 可改為 warning（預設 error）。
  */
-import { AppError } from '@/core/errors'
-import type { ApiErrorCode } from '@/core/errors'
+import { AppError, type ApiErrorCode } from '@/core/http/errors'
 
 export interface ShowComposableApiErrorOptions {
   /** 不顯示 toast 的後端錯誤碼（例：列表空資料） */
   silentCodes?: readonly ApiErrorCode[]
+  /** 預設 error；少數情境（如換證提示）用 warning */
+  variant?: 'error' | 'warning'
 }
 
 /**
@@ -28,6 +30,11 @@ export function showComposableApiErrorToast(
     return false
   }
   const msg = error.message?.trim() ? error.message : fallbackMessage
-  ElMessage.error(msg)
+  const variant = options?.variant ?? 'error'
+  if (variant === 'warning') {
+    ElMessage.warning(msg)
+  } else {
+    ElMessage.error(msg)
+  }
   return true
 }

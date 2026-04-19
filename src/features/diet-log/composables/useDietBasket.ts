@@ -1,4 +1,4 @@
-import { encodeLocalYmdAndTimeToApiIsoUtc, formatTimeLocal } from '@/core/date'
+import { encodeLocalYmdAndTimeToApiIsoUtc, formatTimeLocal } from '@/core/utils/date'
 import type { FoodItem } from '@/features/food-library/types'
 import type { BasketItem, MealType } from '../types'
 
