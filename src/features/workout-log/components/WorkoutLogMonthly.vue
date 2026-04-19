@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatDateLocal } from '@/core/date'
+import { formatDateLocal, utcIsoIsLocalCalendarDay } from '@/core/date'
 import { formatWorkoutDurationLine } from '../composables/workoutDuration'
 import type { WorkoutLogItem } from '../types'
 
@@ -32,7 +32,7 @@ const calendarData = computed(() => {
   for (let i = 1; i <= daysInMonth; i++) {
     const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(i).padStart(2, '0')}`
     const isToday = dateStr === formatDateLocal(new Date())
-    const dayLogs = props.logs.filter((log) => log.start_time.startsWith(dateStr))
+    const dayLogs = props.logs.filter((log) => utcIsoIsLocalCalendarDay(log.start_time, dateStr))
 
     days.push({
       day: i,
@@ -46,7 +46,9 @@ const calendarData = computed(() => {
 })
 
 const selectedDayLogs = computed(() => {
-  return props.logs.filter((log) => log.start_time.startsWith(selectedDate.value))
+  return props.logs.filter((log) =>
+    utcIsoIsLocalCalendarDay(log.start_time, selectedDate.value),
+  )
 })
 
 const handleDateClick = (dateStr: string) => {
