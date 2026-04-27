@@ -12,9 +12,9 @@ const canViewBodyMetricCard = computed(() => authStore.hasModule(SystemModuleCod
 <template>
   <div class="max-w-6xl mx-auto space-y-6 pb-24">
     <BasePageHeader
-      title="儀表板"
-      subtitle="你的健身與飲食總覽"
-      icon="/images/home/hero-illustration.png"
+      title="統計分析"
+      subtitle="健身與飲食總覽"
+      icon="/public/images/analytics/data-governance.png"
       theme="indigo"
       layout="center"
     />
@@ -49,7 +49,9 @@ const canViewBodyMetricCard = computed(() => authStore.hasModule(SystemModuleCod
 
         <div v-if="canViewWorkoutCard" class="space-y-2 text-sm text-zinc-600 dark:text-zinc-300">
           <p>可查看訓練頻率、總組數與近期訓練分布。</p>
-          <el-button type="warning" plain @click="router.push('/workout-log')">前往健身紀錄</el-button>
+          <el-button type="warning" plain @click="router.push('/workout-log')"
+            >前往健身紀錄</el-button
+          >
         </div>
         <div v-else class="space-y-2 text-sm text-zinc-500 dark:text-zinc-400">
           <p>尚未開通健身紀錄模組，暫時無法顯示統計資料。</p>
@@ -65,9 +67,14 @@ const canViewBodyMetricCard = computed(() => authStore.hasModule(SystemModuleCod
           </div>
         </template>
 
-        <div v-if="canViewBodyMetricCard" class="space-y-2 text-sm text-zinc-600 dark:text-zinc-300">
+        <div
+          v-if="canViewBodyMetricCard"
+          class="space-y-2 text-sm text-zinc-600 dark:text-zinc-300"
+        >
           <p>可查看體重、體脂率與關鍵身體數據趨勢。</p>
-          <el-button type="success" plain @click="router.push('/body-metric')">前往體態紀錄</el-button>
+          <el-button type="success" plain @click="router.push('/body-metric')"
+            >前往體態紀錄</el-button
+          >
         </div>
         <div v-else class="space-y-2 text-sm text-zinc-500 dark:text-zinc-400">
           <p>尚未開通體態紀錄模組，暫時無法顯示統計資料。</p>
