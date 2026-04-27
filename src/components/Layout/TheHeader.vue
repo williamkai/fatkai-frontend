@@ -19,8 +19,21 @@ const links = computed<MenuItem[]>(() => {
   }
 
   const publicAuthLinks: MenuItem[] = [{ name: '帳戶設定', path: '/user/profile' }]
+  const canViewDashboard = [
+    SystemModuleCode.DIET_LOG,
+    SystemModuleCode.WORKOUT_LOG,
+    SystemModuleCode.BODY_METRIC,
+  ].some((moduleCode) => authStore.hasModule(moduleCode))
 
   const authMenuGroups: MenuItem[] = [
+    ...(canViewDashboard
+      ? [
+          {
+            name: '分析儀表板',
+            children: [{ name: '分析儀表板總覽', path: '/analytics' }],
+          } satisfies MenuItem,
+        ]
+      : []),
     {
       name: '紀錄',
       children: [

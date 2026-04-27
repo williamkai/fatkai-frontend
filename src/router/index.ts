@@ -14,6 +14,7 @@ import MainLayout from '@/layouts/MainLayout.vue'
 import adminRoutes from '@/features/admin/routes'
 import loginRoutes from '@/features/auth/routes'
 import bodymetricRoutes from '@/features/body-metric/routes'
+import analyticsRoutes from '@/features/analytics/routes'
 import dietLogRoutes from '@/features/diet-log/routes'
 import exerciseLibraryRoutes from '@/features/exercise-library/routes'
 import foodLibraryRoutes from '@/features/food-library/routes'
@@ -28,6 +29,7 @@ declare module 'vue-router' {
     requiresGuest?: boolean
     allowedRoles?: UserRole[]
     requiredModule?: SystemModuleCode
+    requiredModulesAny?: SystemModuleCode[]
   }
 }
 
@@ -40,6 +42,7 @@ const router = createRouter({
       // 子路由順序若調整，可能影響多筆規則同時匹配時的優先權；無衝突需求請維持現狀。
       children: [
         ...homeRoutes,
+        ...analyticsRoutes,
         ...foodLibraryRoutes,
         ...exerciseLibraryRoutes,
         ...dietLogRoutes,

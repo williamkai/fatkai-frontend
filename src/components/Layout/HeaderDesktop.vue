@@ -28,13 +28,13 @@ const dropdownTrigger = computed(() => {
 })
 
 const navLinkClass =
-  'text-sm font-bold px-2 lg:px-4 py-2 rounded-xl transition-colors opacity-80 hover:opacity-100 hover:bg-blue-500/10 cursor-pointer flex items-center gap-1 whitespace-nowrap'
+  'text-xs lg:text-sm font-bold px-2 lg:px-4 py-2 rounded-xl transition-colors opacity-80 hover:opacity-100 hover:bg-blue-500/10 cursor-pointer flex items-center gap-1 whitespace-nowrap'
 const primaryBtnClass =
   'text-sm font-bold px-3 lg:px-4 py-2 rounded-xl bg-blue-600 text-white shadow-lg hover:bg-blue-700 transition-all whitespace-nowrap'
 </script>
 
 <template>
-  <div class="hidden md:flex items-center gap-2">
+  <div class="hidden lg:flex items-center gap-2">
     <template v-if="authStore.user">
       <RouterLink
         v-if="authStore.isAdmin"

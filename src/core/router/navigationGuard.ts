@@ -52,5 +52,13 @@ export function evaluateRouteAccess(
     return { kind: 'redirect', path: '/', notify: 'module' }
   }
 
+  const requiredModulesAny = meta.requiredModulesAny
+  if (requiredModulesAny && requiredModulesAny.length > 0) {
+    const hasAnyRequiredModule = requiredModulesAny.some((moduleCode) => auth.hasModule(moduleCode))
+    if (!hasAnyRequiredModule) {
+      return { kind: 'redirect', path: '/', notify: 'module' }
+    }
+  }
+
   return { kind: 'allow' }
 }
