@@ -1,0 +1,298 @@
+import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
+import { formatDateLocal } from '@/core/utils/date'
+import { analyticsAPI } from '../api'
+import type {
+  ExerciseTrendChartModel,
+  AnalyticsExerciseTrendGroup,
+  AnalyticsPartProgressSummary,
+  ExerciseThresholdMap,
+  SummaryPartGroup,
+  AnalyticsWorkoutAggregationParams,
+  AnalyticsWorkoutDashboardResponse,
+  AnalyticsWorkoutFilterMetadataResponse,
+} from '../types'
+
+interface WorkoutAnalyticsFiltersState {
+  startDate: string
+  endDate: string
+  sessionTitles: string[]
+  exerciseParts: string[]
+  exerciseIds: number[]
+}
+
+interface WorkoutAnalyticsTableRow {
+  partName: string
+  exerciseName: string
+  recordDate: string
+  maxWeight: number
+  totalVolume: number
+  avgWeight: number
+  totalSets: number
+}
+
+export function useAnalyticsWorkout() {
+  const loadingMetadata = ref(false)
+  const loadingDashboard = ref(false)
+  const metadata = ref<AnalyticsWorkoutFilterMetadataResponse | null>(null)
+  const dashboard = ref<AnalyticsWorkoutDashboardResponse | null>(null)
+  const filters = ref<WorkoutAnalyticsFiltersState>({
+    startDate: formatDateLocal(new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)),
+    endDate: formatDateLocal(),
+    sessionTitles: [],
+    exerciseParts: [],
+    exerciseIds: [],
+  })
+  const minWeightThresholds = ref<ExerciseThresholdMap>({})
+
+  const isLoading = computed(() => loadingMetadata.value || loadingDashboard.value)
+
+  const hasDashboardData = computed(() => {
+    return Boolean(dashboard.value && dashboard.value.parts_progress.length > 0)
+  })
+
+  const summary = computed(() => {
+    if (!dashboard.value) {
+      return { totalParts: 0, totalExercises: 0, totalRecords: 0 }
+    }
+
+    const totalParts = dashboard.value.parts_progress.length
+    let totalExercises = 0
+    let totalRecords = 0
+    for (const part of dashboard.value.parts_progress) {
+      totalExercises += part.exercises.length
+      for (const exercise of part.exercises) {
+        totalRecords += exercise.daily_records.length
+      }
+    }
+
+    return { totalParts, totalExercises, totalRecords }
+  })
+
+  const tableRows = computed<WorkoutAnalyticsTableRow[]>(() => {
+    if (!dashboard.value) return []
+
+    const rows: WorkoutAnalyticsTableRow[] = []
+    for (const part of dashboard.value.parts_progress) {
+      rows.push(...convertPartToRows(part))
+    }
+    return rows
+  })
+
+  const exerciseTrendGroups = computed<AnalyticsExerciseTrendGroup[]>(() => {
+    if (!dashboard.value) return []
+    const groups: AnalyticsExerciseTrendGroup[] = []
+    for (const part of dashboard.value.parts_progress) {
+      const partName = part.part_name ?? '未分類'
+      for (const exercise of part.exercises) {
+        groups.push({
+          partName,
+          exerciseId: exercise.exercise_id,
+          exerciseName: exercise.exercise_name,
+          records: [...exercise.daily_records].sort((a, b) => a.record_date.localeCompare(b.record_date)),
+        })
+      }
+    }
+    return groups
+  })
+
+  const exerciseTrendCharts = computed<ExerciseTrendChartModel[]>(() => {
+    return exerciseTrendGroups.value.map((group) => {
+      const categories = group.records.map((record) => record.record_date)
+      const maxWeightSeries = group.records.map((record) =>
+        Number.isFinite(record.max_weight) ? record.max_weight : null,
+      )
+      const totalVolumeSeries = group.records.map((record) =>
+        Number.isFinite(record.total_volume) ? record.total_volume : null,
+      )
+
+      return {
+        partName: group.partName,
+        exerciseId: group.exerciseId,
+        exerciseName: group.exerciseName,
+        categories,
+        series: [
+          { name: '最大重量 (kg)', data: maxWeightSeries },
+          { name: '總容量', data: totalVolumeSeries },
+        ],
+      }
+    })
+  })
+
+  const summaryPartGroups = computed<SummaryPartGroup[]>(() => {
+    if (!dashboard.value) return []
+
+    return dashboard.value.parts_progress.map((part) => {
+      const partName = part.part_name ?? '未分類'
+      const exercises = part.exercises.map((exercise) => {
+        const sortedRecords = [...exercise.daily_records].sort((a, b) =>
+          a.record_date.localeCompare(b.record_date),
+        )
+        const dates = sortedRecords.map((record) => record.record_date)
+
+        return {
+          exerciseId: exercise.exercise_id,
+          exerciseName: exercise.exercise_name,
+          dates,
+          rows: [
+            { metricLabel: '最大重量', values: sortedRecords.map((record) => record.max_weight) },
+            { metricLabel: '總容量', values: sortedRecords.map((record) => record.total_volume) },
+            { metricLabel: '平均重量', values: sortedRecords.map((record) => record.avg_weight) },
+            { metricLabel: '總組數', values: sortedRecords.map((record) => record.total_sets) },
+          ],
+        }
+      })
+
+      return { partName, exercises }
+    })
+  })
+
+  const updateFilters = (patch: Partial<WorkoutAnalyticsFiltersState>) => {
+    const nextFilters = { ...filters.value, ...patch }
+    filters.value = nextFilters
+    minWeightThresholds.value = filterThresholdsByExercises(
+      minWeightThresholds.value,
+      nextFilters.exerciseIds,
+    )
+  }
+
+  const updateMinWeightThreshold = (exerciseId: number, value: number | null) => {
+    if (!filters.value.exerciseIds.includes(exerciseId)) return
+    minWeightThresholds.value = {
+      ...minWeightThresholds.value,
+      [exerciseId]: value,
+    }
+  }
+
+  const resetFilters = async () => {
+    filters.value = {
+      startDate: formatDateLocal(new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)),
+      endDate: formatDateLocal(),
+      sessionTitles: [],
+      exerciseParts: [],
+      exerciseIds: [],
+    }
+    minWeightThresholds.value = {}
+    await fetchMetadata()
+    await fetchDashboard()
+  }
+
+  const fetchMetadata = async () => {
+    loadingMetadata.value = true
+    try {
+      const response = await analyticsAPI.getWorkoutFiltersMetadata({
+        start_date: filters.value.startDate,
+        end_date: filters.value.endDate,
+      })
+      if (response.result) {
+        metadata.value = response.data
+      }
+    } catch (error) {
+      metadata.value = null
+      showComposableApiErrorToast(error, '載入篩選資料失敗，請稍後再試')
+    } finally {
+      loadingMetadata.value = false
+    }
+  }
+
+  const fetchDashboard = async () => {
+    loadingDashboard.value = true
+    try {
+      const payload = buildDashboardParams(filters.value, minWeightThresholds.value)
+      const response = await analyticsAPI.getWorkoutDashboard(payload)
+      if (response.result) {
+        dashboard.value = response.data
+      }
+    } catch (error) {
+      dashboard.value = null
+      showComposableApiErrorToast(error, '載入健身分析資料失敗，請稍後再試')
+    } finally {
+      loadingDashboard.value = false
+    }
+  }
+
+  onMounted(async () => {
+    await fetchMetadata()
+    await fetchDashboard()
+  })
+
+  return {
+    filters,
+    metadata,
+    dashboard,
+    summary,
+    tableRows,
+    exerciseTrendGroups,
+    exerciseTrendCharts,
+    summaryPartGroups,
+    minWeightThresholds,
+    isLoading,
+    hasDashboardData,
+    updateFilters,
+    updateMinWeightThreshold,
+    resetFilters,
+    fetchMetadata,
+    fetchDashboard,
+  }
+}
+
+function buildDashboardParams(
+  filters: WorkoutAnalyticsFiltersState,
+  thresholdMap: ExerciseThresholdMap,
+): AnalyticsWorkoutAggregationParams {
+  const minWeightThresholds = buildThresholdPayload(filters.exerciseIds, thresholdMap)
+  return {
+    start_date: filters.startDate,
+    end_date: filters.endDate,
+    session_titles: filters.sessionTitles.length > 0 ? filters.sessionTitles : undefined,
+    exercise_parts: filters.exerciseParts.length > 0 ? filters.exerciseParts : undefined,
+    exercise_ids: filters.exerciseIds.length > 0 ? filters.exerciseIds : undefined,
+    min_weight_thresholds:
+      Object.keys(minWeightThresholds).length > 0 ? (minWeightThresholds as Record<number, number>) : undefined,
+  }
+}
+
+function buildThresholdPayload(exerciseIds: number[], source: ExerciseThresholdMap): Record<number, number> {
+  const result: Record<number, number> = {}
+  for (const exerciseId of exerciseIds) {
+    const raw = source[exerciseId]
+    if (raw === null || raw === undefined || Number.isNaN(raw)) continue
+    if (raw > 0) {
+      result[exerciseId] = raw
+    }
+  }
+  return result
+}
+
+function filterThresholdsByExercises(
+  source: ExerciseThresholdMap,
+  exerciseIds: number[],
+): ExerciseThresholdMap {
+  const selectedSet = new Set<number>(exerciseIds)
+  const next: ExerciseThresholdMap = {}
+  for (const [key, value] of Object.entries(source)) {
+    const exerciseId = Number(key)
+    if (selectedSet.has(exerciseId)) {
+      next[exerciseId] = value
+    }
+  }
+  return next
+}
+
+function convertPartToRows(part: AnalyticsPartProgressSummary): WorkoutAnalyticsTableRow[] {
+  const partName = part.part_name ?? '未分類'
+  const rows: WorkoutAnalyticsTableRow[] = []
+  for (const exercise of part.exercises) {
+    for (const record of exercise.daily_records) {
+      rows.push({
+        partName,
+        exerciseName: exercise.exercise_name,
+        recordDate: record.record_date,
+        maxWeight: record.max_weight,
+        totalVolume: record.total_volume,
+        avgWeight: record.avg_weight,
+        totalSets: record.total_sets,
+      })
+    }
+  }
+  return rows
+}

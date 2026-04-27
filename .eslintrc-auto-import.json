@@ -99,6 +99,7 @@
     "useAdminModule": true,
     "useAdminRole": true,
     "useAdminUser": true,
+    "useAnalyticsWorkout": true,
     "useAppToc": true,
     "useAttrs": true,
     "useAuth": true,
