@@ -60,8 +60,8 @@ const handleThresholdChange = (exerciseId: number, value: number | null) => {
 </script>
 
 <template>
-  <BaseCard class="space-y-4">
-    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-3">
+  <BaseCard class="space-y-4 app-custom-form">
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
       <div class="space-y-1">
         <p class="text-xs font-bold text-gray-500 dark:text-zinc-400">開始日期</p>
         <el-date-picker
@@ -85,7 +85,9 @@ const handleThresholdChange = (exerciseId: number, value: number | null) => {
           @update:model-value="handleDateChange('end', String($event ?? ''))"
         />
       </div>
+    </div>
 
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
       <div class="space-y-1">
         <p class="text-xs font-bold text-gray-500 dark:text-zinc-400">訓練標題</p>
         <el-select

@@ -402,6 +402,35 @@ body {
   font-weight: bold;
 }
 
+/* Collapse（與 BaseCard zinc-800 / 全站 Popper 暗色一致） */
+.dark .el-collapse {
+  border-color: #3f3f46 !important;
+}
+
+.dark .el-collapse-item__header {
+  background-color: #27272a !important;
+  border-bottom-color: #3f3f46 !important;
+  color: #e4e4e7 !important;
+}
+
+.dark .el-collapse-item__header:hover {
+  background-color: #3f3f46 !important;
+}
+
+.dark .el-collapse-item__wrap {
+  border-bottom-color: #3f3f46 !important;
+  background-color: transparent !important;
+}
+
+.dark .el-collapse-item__content {
+  background-color: #18181b !important;
+  color: #d4d4d8 !important;
+}
+
+.dark .el-collapse-item__arrow {
+  color: #a1a1aa !important;
+}
+
 /* =============================================
    8. Element Plus：Radio Button
    ============================================= */
