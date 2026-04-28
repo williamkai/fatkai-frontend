@@ -9,7 +9,7 @@ const METRIC_MODE_BUTTONS: ReadonlyArray<{ key: TrendMetricMode; label: string }
 ]
 
 defineProps<{
-  charts: ExerciseTrendChartModel[]
+  chart: ExerciseTrendChartModel | null
   yAxisTitle: string
 }>()
 
@@ -19,28 +19,25 @@ const trendMetricMode = defineModel<TrendMetricMode>({ required: true })
 <template>
   <div class="space-y-4">
     <BaseCard>
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <h3 class="font-bold text-lg">指標模式</h3>
-        <div class="flex flex-wrap gap-2">
-          <button
-            v-for="mode in METRIC_MODE_BUTTONS"
-            :key="mode.key"
-            type="button"
-            class="px-3 py-1.5 rounded-lg text-sm font-bold border transition-all"
-            :class="
-              trendMetricMode === mode.key
-                ? 'bg-indigo-600 text-white border-indigo-600'
-                : 'bg-white dark:bg-zinc-900 text-gray-600 dark:text-zinc-300 border-gray-200 dark:border-zinc-700'
-            "
-            @click="trendMetricMode = mode.key"
-          >
-            {{ mode.label }}
-          </button>
-        </div>
+      <div class="flex flex-wrap justify-center gap-2">
+        <button
+          v-for="mode in METRIC_MODE_BUTTONS"
+          :key="mode.key"
+          type="button"
+          class="px-3 py-1.5 rounded-lg text-sm font-bold border transition-all"
+          :class="
+            trendMetricMode === mode.key
+              ? 'bg-indigo-600 text-white border-indigo-600'
+              : 'bg-white dark:bg-zinc-900 text-gray-600 dark:text-zinc-300 border-gray-200 dark:border-zinc-700'
+          "
+          @click="trendMetricMode = mode.key"
+        >
+          {{ mode.label }}
+        </button>
       </div>
     </BaseCard>
 
-    <BaseCard v-for="chart in charts" :key="`${chart.partName}-${chart.exerciseId}`">
+    <BaseCard v-if="chart">
       <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
         <h3 class="font-bold text-base">{{ chart.exerciseName }}</h3>
         <span class="text-xs text-gray-500 dark:text-zinc-400">{{ chart.partName }}</span>
@@ -76,6 +73,13 @@ const trendMetricMode = defineModel<TrendMetricMode>({ required: true })
           {{ chart.categories.length }} 筆資料
         </div>
       </div>
+    </BaseCard>
+    <BaseCard v-else>
+      <BaseEmptyState
+        icon="📈"
+        title="尚無可呈現的圖表資料"
+        description="請先套用條件載入資料。"
+      />
     </BaseCard>
   </div>
 </template>

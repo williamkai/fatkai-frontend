@@ -18,7 +18,7 @@ const handleClick = (tab: { key: AnalyticsDataTab; enabled: boolean }) => {
 
 <template>
   <BaseCard>
-    <div class="flex flex-wrap gap-2">
+    <div class="flex flex-wrap justify-center gap-2">
       <button
         v-for="tab in props.tabs"
         :key="tab.key"

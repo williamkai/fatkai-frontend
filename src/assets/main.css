@@ -539,6 +539,42 @@ body {
   box-shadow: 0 0 0 1px #6366f1 inset !important;
 }
 
+.app-custom-form .el-select__tags .el-tag,
+.app-custom-form .el-select__selected-item .el-tag {
+  background-color: #eef2ff !important;
+  border-color: #c7d2fe !important;
+  color: #3730a3 !important;
+}
+
+.app-custom-form .el-select__tags .el-tag .el-tag__close,
+.app-custom-form .el-select__selected-item .el-tag .el-tag__close {
+  color: #4f46e5 !important;
+}
+
+.app-custom-form .el-select__tags .el-tag .el-tag__close:hover,
+.app-custom-form .el-select__selected-item .el-tag .el-tag__close:hover {
+  background-color: #4f46e5 !important;
+  color: #ffffff !important;
+}
+
+.dark .app-custom-form .el-select__tags .el-tag,
+.dark .app-custom-form .el-select__selected-item .el-tag {
+  background-color: rgba(99, 102, 241, 0.2) !important;
+  border-color: rgba(129, 140, 248, 0.6) !important;
+  color: #c7d2fe !important;
+}
+
+.dark .app-custom-form .el-select__tags .el-tag .el-tag__close,
+.dark .app-custom-form .el-select__selected-item .el-tag .el-tag__close {
+  color: #a5b4fc !important;
+}
+
+.dark .app-custom-form .el-select__tags .el-tag .el-tag__close:hover,
+.dark .app-custom-form .el-select__selected-item .el-tag .el-tag__close:hover {
+  background-color: #6366f1 !important;
+  color: #ffffff !important;
+}
+
 /* =============================================
    12. Element Plus：Alert (暗黑模式)
    ============================================= */

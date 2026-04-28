@@ -100,4 +100,11 @@ export interface SummaryPartGroup {
   exercises: SummaryPivotExercise[]
 }
 
+export interface SummaryExerciseButtonItem {
+  key: string
+  label: string
+  partName: string
+  exercise: SummaryPivotExercise
+}
+
 export type AnalyticsDataTab = 'workout' | 'diet' | 'body'

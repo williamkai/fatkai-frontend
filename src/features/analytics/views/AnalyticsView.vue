@@ -2,18 +2,15 @@
 import { SystemModuleCode } from '@/core/types'
 import AnalyticsModuleTabs from '../components/AnalyticsModuleTabs.vue'
 import WorkoutAnalyticsToolbar from '../components/WorkoutAnalyticsToolbar.vue'
-import WorkoutAnalyticsSubTabs from '../components/WorkoutAnalyticsSubTabs.vue'
 import WorkoutAnalyticsSummary from '../components/WorkoutAnalyticsSummary.vue'
 import WorkoutAnalyticsTrendCharts from '../components/WorkoutAnalyticsTrendCharts.vue'
 import { useAnalyticsWorkout } from '../composables/useAnalyticsWorkout'
-import type { AnalyticsDataTab } from '../types'
+import type { AnalyticsDataTab, SummaryExerciseButtonItem } from '../types'
 
 const authStore = useAuthStore()
 const activeTab = ref<AnalyticsDataTab>('workout')
-const activeWorkoutTab = ref<'summary' | 'trend'>('summary')
 const trendMetricMode = ref<'weight' | 'volume' | 'both'>('both')
-const selectedSummaryPart = ref<string>('all')
-const selectedSummaryExerciseId = ref<number | 'all'>('all')
+const selectedSummaryKey = ref('')
 
 const canViewDietCard = computed(() => authStore.hasModule(SystemModuleCode.DIET_LOG))
 const canViewWorkoutCard = computed(() => authStore.hasModule(SystemModuleCode.WORKOUT_LOG))
@@ -54,68 +51,58 @@ const applyThresholds = (thresholds: Record<number, number | null>) => {
   }
 }
 
-const visibleTrendCharts = computed(() => {
-  return exerciseTrendCharts.value.map((chart) => {
-    if (trendMetricMode.value === 'both') return chart
-    const modeSeriesName = trendMetricMode.value === 'weight' ? '最大重量 (kg)' : '總容量'
-    return {
-      ...chart,
-      series: chart.series.filter((series) => series.name === modeSeriesName),
-    }
-  })
-})
-
 const trendYAxisTitle = computed(() => {
   if (trendMetricMode.value === 'weight') return '重量 (kg)'
   if (trendMetricMode.value === 'volume') return '總容量'
   return '重量 / 容量'
 })
 
-const summaryPartOptions = computed(() => {
-  return [
-    { label: '全部部位', value: 'all' },
-    ...summaryPartGroups.value.map((group) => ({ label: group.partName, value: group.partName })),
-  ]
+const summaryExerciseButtons = computed<SummaryExerciseButtonItem[]>(() => {
+  return summaryPartGroups.value.flatMap((group) =>
+    group.exercises.map((exercise) => ({
+      key: `${group.partName}::${exercise.exerciseId}`,
+      label: `${group.partName}｜${exercise.exerciseName}`,
+      partName: group.partName,
+      exercise,
+    })),
+  )
 })
 
-const summaryExerciseOptions = computed(() => {
-  const groups =
-    selectedSummaryPart.value === 'all'
-      ? summaryPartGroups.value
-      : summaryPartGroups.value.filter((group) => group.partName === selectedSummaryPart.value)
+const activeSummaryExerciseItem = computed(() => {
+  return summaryExerciseButtons.value.find((item) => item.key === selectedSummaryKey.value) ?? null
+})
 
-  const unique = new Map<number, string>()
-  for (const group of groups) {
-    for (const exercise of group.exercises) {
-      unique.set(exercise.exerciseId, exercise.exerciseName)
-    }
+const activeSummaryTrendChart = computed(() => {
+  const activeItem = activeSummaryExerciseItem.value
+  if (!activeItem) return null
+
+  const targetChart = exerciseTrendCharts.value.find(
+    (chart) =>
+      chart.exerciseId === activeItem.exercise.exerciseId && chart.partName === activeItem.partName,
+  )
+  if (!targetChart) return null
+
+  if (trendMetricMode.value === 'both') return targetChart
+  const modeSeriesName = trendMetricMode.value === 'weight' ? '最大重量 (kg)' : '總容量'
+  return {
+    ...targetChart,
+    series: targetChart.series.filter((series) => series.name === modeSeriesName),
   }
-  return [
-    { label: '全部動作', value: 'all' as const },
-    ...Array.from(unique.entries()).map(([id, name]) => ({ label: name, value: id })),
-  ]
 })
 
-const filteredSummaryPartGroups = computed(() => {
-  const partFiltered =
-    selectedSummaryPart.value === 'all'
-      ? summaryPartGroups.value
-      : summaryPartGroups.value.filter((group) => group.partName === selectedSummaryPart.value)
-
-  if (selectedSummaryExerciseId.value === 'all') return partFiltered
-
-  return partFiltered
-    .map((group) => ({
-      ...group,
-      exercises: group.exercises.filter(
-        (exercise) => exercise.exerciseId === selectedSummaryExerciseId.value,
-      ),
-    }))
-    .filter((group) => group.exercises.length > 0)
-})
-
-watch(selectedSummaryPart, () => {
-  selectedSummaryExerciseId.value = 'all'
+watch(summaryExerciseButtons, (buttons) => {
+  if (buttons.length === 0) {
+    selectedSummaryKey.value = ''
+    return
+  }
+  const firstButton = buttons[0]
+  if (!firstButton) {
+    selectedSummaryKey.value = ''
+    return
+  }
+  if (!buttons.some((item) => item.key === selectedSummaryKey.value)) {
+    selectedSummaryKey.value = firstButton.key
+  }
 })
 </script>
 
@@ -166,33 +153,75 @@ watch(selectedSummaryPart, () => {
           <BaseLoading :active="isLoading" text="計算健身分析資料中..." theme="indigo" />
 
           <div v-if="!isLoading" class="space-y-4">
-            <WorkoutAnalyticsSubTabs v-model="activeWorkoutTab" />
-
             <WorkoutAnalyticsSummary
-              v-if="activeWorkoutTab === 'summary'"
-              v-model:selected-part="selectedSummaryPart"
-              v-model:selected-exercise-id="selectedSummaryExerciseId"
+              v-model:selected-summary-key="selectedSummaryKey"
               :summary="summary"
               :has-dashboard-data="hasDashboardData"
-              :filtered-summary-part-groups="filteredSummaryPartGroups"
-              :summary-part-options="summaryPartOptions"
-              :summary-exercise-options="summaryExerciseOptions"
+              :summary-exercise-buttons="summaryExerciseButtons"
             />
 
-            <BaseCard v-else-if="exerciseTrendCharts.length === 0">
+            <BaseCard v-if="!hasDashboardData || !activeSummaryExerciseItem">
               <BaseEmptyState
-                icon="📈"
-                title="尚無可呈現的圖表資料"
-                description="請先套用條件載入資料。"
+                icon="📊"
+                title="目前沒有符合條件的分析資料"
+                description="請調整日期範圍或篩選條件後再查詢。"
               />
             </BaseCard>
+            <BaseCard v-else class="space-y-4">
+              <div class="font-bold text-base text-center">
+                {{ activeSummaryExerciseItem.partName }}｜{{ activeSummaryExerciseItem.exercise.exerciseName }}
+              </div>
+              <div
+                v-if="activeSummaryExerciseItem.exercise.dates.length === 0"
+                class="text-sm text-gray-500 dark:text-zinc-400"
+              >
+                此動作目前沒有可顯示資料。
+              </div>
+              <div v-else class="overflow-x-auto">
+                <table class="min-w-max w-full text-sm">
+                  <thead>
+                    <tr class="border-b border-gray-200 dark:border-zinc-700">
+                      <th class="text-left font-bold py-2 pr-4 sticky left-0 bg-white dark:bg-zinc-800">
+                        日期
+                      </th>
+                      <th
+                        v-for="date in activeSummaryExerciseItem.exercise.dates"
+                        :key="date"
+                        class="text-left font-bold py-2 pr-4 whitespace-nowrap"
+                      >
+                        {{ date }}
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr
+                      v-for="row in activeSummaryExerciseItem.exercise.rows"
+                      :key="row.metricLabel"
+                      class="border-b border-gray-100 dark:border-zinc-700/60"
+                    >
+                      <td
+                        class="py-2 pr-4 font-bold text-gray-700 dark:text-zinc-300 sticky left-0 bg-white dark:bg-zinc-800"
+                      >
+                        {{ row.metricLabel }}
+                      </td>
+                      <td
+                        v-for="(value, index) in row.values"
+                        :key="`${row.metricLabel}-${activeSummaryExerciseItem.exercise.dates[index]}`"
+                        class="py-2 pr-4 whitespace-nowrap"
+                      >
+                        {{ value ?? '-' }}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
 
-            <WorkoutAnalyticsTrendCharts
-              v-else
-              v-model="trendMetricMode"
-              :charts="visibleTrendCharts"
-              :y-axis-title="trendYAxisTitle"
-            />
+              <WorkoutAnalyticsTrendCharts
+                v-model="trendMetricMode"
+                :chart="activeSummaryTrendChart"
+                :y-axis-title="trendYAxisTitle"
+              />
+            </BaseCard>
           </div>
         </div>
       </template>

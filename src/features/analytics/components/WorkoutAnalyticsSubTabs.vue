@@ -17,7 +17,7 @@ const emit = defineEmits<{
 
 <template>
   <BaseCard>
-    <div class="flex gap-2">
+    <div class="flex justify-center gap-2">
       <button
         v-for="subTab in SUB_TABS"
         :key="subTab.key"
