@@ -3,7 +3,7 @@ import { formatDateLocal } from '@/core/utils/date'
 import type { BodyMetricItem, CreateBodyMetricData } from '../types'
 // ─── 狀態與 API（實例隔離；上方 Summary 只需 latest，不預先打列表 API）──
 const summaryCtx = useBodyMetric({ fetchListOnMount: false })
-const historyCtx = useBodyMetric()
+const historyCtx = useBodyMetric({ fetchListOnMount: false })
 
 // ─── 頂部 Summary ────────────────────────────────────────────
 const selectedDate = ref(formatDateLocal())

@@ -1,12 +1,13 @@
 <script setup lang="ts">
 /** 本元件依賴 food-library 的型別與 useFoodList（選餐／搜尋）；變更食物庫 API 時需一併確認此處 */
 import type { FoodItem } from '@/features/food-library/types'
-import { type MealType } from '../types'
+import { type MealType, type BatchCreateDietLogData } from '../types'
 
 const props = defineProps<{
   visible: boolean
   defaultMealType: MealType
   recordDate: string
+  createBatchLog: (data: BatchCreateDietLogData) => Promise<boolean>
 }>()
 
 const emit = defineEmits<{
@@ -18,7 +19,6 @@ const { foodList, queryParams, handleSearch, isLoading, fetchFoods, totalItems, 
   useFoodList()
 
 const { basket, addToBasket, removeFromBasket, clearBasket, basketTotalCalories } = useDietBasket()
-const { createBatchLog } = useDietLog()
 const showCreateDialog = ref(false)
 const isBasketExpanded = ref(true)
 
@@ -69,7 +69,7 @@ const handleBatchSave = async () => {
       record_at: item.record_at,
     }))
 
-    const success = await createBatchLog({ items: submitItems })
+    const success = await props.createBatchLog({ items: submitItems })
     if (success) {
       emit('success')
       emit('update:visible', false)
