@@ -72,6 +72,34 @@ const saveProfile = async () => {
         </el-form-item>
         <div class="pt-4 border-t border-gray-100 dark:border-zinc-700">
           <h3 class="text-sm font-bold text-gray-700 dark:text-gray-200 mb-4 text-center">
+            飲食目標設定
+          </h3>
+
+          <div class="grid grid-cols-2 gap-4">
+            <el-form-item label="飲食目標 (Goal)">
+              <el-select v-model="profileForm.goal_type" class="w-full">
+                <el-option label="減脂 (Cut)" value="cut" />
+                <el-option label="維持 (Maintain)" value="maintain" />
+                <el-option label="增肌 (Bulk)" value="bulk" />
+              </el-select>
+            </el-form-item>
+
+            <el-form-item label="熱量缺口 (kcal)">
+              <el-input-number
+                v-model="profileForm.calorie_offset"
+                :step="50"
+                controls-position="right"
+                class="w-full!"
+              />
+              <p class="text-[10px] text-gray-400 mt-1">
+                負值=熱量赤字(減重) / 0=維持 / 正值=盈餘(增重)
+              </p>
+            </el-form-item>
+          </div>
+        </div>
+
+        <div class="pt-4 border-t border-gray-100 dark:border-zinc-700">
+          <h3 class="text-sm font-bold text-gray-700 dark:text-gray-200 mb-4 text-center">
             飲食策略 (營養素比例)
           </h3>
 

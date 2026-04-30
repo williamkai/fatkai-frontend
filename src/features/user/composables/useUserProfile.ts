@@ -33,6 +33,8 @@ export function useUserProfile() {
     carbs_ratio: 50,
     protein_ratio: 20,
     fat_ratio: 30,
+    goal_type: 'maintain',
+    calorie_offset: 0,
   })
 
   /**
@@ -83,6 +85,8 @@ export function useUserProfile() {
           profileForm.carbs_ratio = res.data.profile.carbs_ratio ?? 50
           profileForm.protein_ratio = res.data.profile.protein_ratio ?? 20
           profileForm.fat_ratio = res.data.profile.fat_ratio ?? 30
+          profileForm.goal_type = res.data.profile.goal_type ?? 'maintain'
+          profileForm.calorie_offset = res.data.profile.calorie_offset ?? 0
         }
       }
     } catch (error) {
