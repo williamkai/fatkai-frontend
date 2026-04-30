@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { MenuItem } from '@/core/types'
-import { authAPI } from '@/features/auth/api'
+import { useAuth } from '@/features/auth/composables/useAuth'
 
 defineProps<{
   links: MenuItem[]
@@ -8,6 +8,7 @@ defineProps<{
 
 const authStore = useAuthStore()
 const router = useRouter()
+const { logout } = useAuth()
 
 const handleAccountCommand = async (command: string | number | object) => {
   if (typeof command !== 'string') return
@@ -23,19 +24,8 @@ const handleAccountCommand = async (command: string | number | object) => {
   }
 
   if (command === 'logout') {
-    await handleLogout()
+    await logout()
   }
-}
-
-const handleLogout = async () => {
-  try {
-    await authAPI.logout()
-  } catch {
-    console.warn('後端登出失敗，仍清除前端狀態')
-  }
-  authStore.logout()
-  ElMessage.success('已登出')
-  router.replace('/login')
 }
 
 const dropdownTrigger = computed(() => {
@@ -99,7 +89,7 @@ const primaryBtnClass =
       </nav>
 
       <div class="ml-2 pl-4 border-l border-gray-300 dark:border-zinc-700">
-        <el-dropdown trigger="click" placement="bottom-end" @command="handleAccountCommand">
+        <el-dropdown :trigger="dropdownTrigger" placement="bottom-end" @command="handleAccountCommand">
           <button class="flex items-center gap-2 rounded-xl px-2 py-1 hover:bg-blue-500/10 transition-colors">
             <div
               class="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center text-white text-xs font-bold shadow-lg"

@@ -15,10 +15,7 @@ const saveProfile = async () => {
     return
   }
 
-  const updatedData = await updateProfile()
-  if (updatedData && authStore.user) {
-    authStore.user.nickname = updatedData.profile?.nickname ?? null
-  }
+  await updateProfile()
 }
 </script>
 

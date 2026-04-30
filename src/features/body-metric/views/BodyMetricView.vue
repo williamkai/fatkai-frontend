@@ -18,20 +18,12 @@ watch(
 )
 
 // ─── 下方 圖表區塊 ───────────────────────────────────────────
-const chartLoading = ref(false)
 const currentChartRange = ref({ start: '', end: '' })
 
-// 接收 Toolbar 傳來的日期範圍並更新資料
 const handleChartRangeChange = async (range: { start: string; end: string }) => {
-  chartLoading.value = true
   currentChartRange.value = range
-  try {
-    historyCtx.setDateRange(range.start, range.end)
-    await historyCtx.fetchBodyMetrics()
-    // 移除不必要的 chartItems.value = ...
-  } finally {
-    chartLoading.value = false
-  }
+  historyCtx.setDateRange(range.start, range.end)
+  await historyCtx.fetchBodyMetrics()
 }
 
 // 直接依賴 historyCtx.items，資料更新時自動重新計算
@@ -84,7 +76,7 @@ const handleDelete = async (id: number) => {
 
     <BodyMetricHistoryBoard
       :items="sortedChartItems.slice().reverse()"
-      :loading="chartLoading"
+      :loading="historyCtx.loading.value"
       :current-chart-range="currentChartRange"
       @range-change="handleChartRangeChange"
       @create="openDialog()"

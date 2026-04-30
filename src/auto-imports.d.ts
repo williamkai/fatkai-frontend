@@ -94,11 +94,13 @@ declare global {
   const useModel: typeof import('vue').useModel
   const useNote: typeof import('./features/note/composables/useNote').useNote
   const useNoteList: typeof import('./features/note/composables/useNoteList').useNoteList
+  const useNoteUpload: typeof import('./features/note/composables/useNoteUpload').useNoteUpload
   const useRestTimer: typeof import('./features/workout-log/composables/useRestTimer').useRestTimer
   const useRoute: typeof import('vue-router').useRoute
   const useRouter: typeof import('vue-router').useRouter
   const useSiteGuideModuleCta: typeof import('./features/home/composables/useSiteGuide').useSiteGuideModuleCta
   const useSlots: typeof import('vue').useSlots
+  const useTemplateList: typeof import('./features/_template/composables/useTemplate').useTemplateList
   const useTemplateRef: typeof import('vue').useTemplateRef
   const useThemeStore: typeof import('./stores/theme').useThemeStore
   const useUserModule: typeof import('./features/user/composables/useUserModule').useUserModule
@@ -121,6 +123,12 @@ declare global {
   // @ts-ignore
   export type { BasePaginationParams, BaseApi } from './composables/useBaseList'
   import('./composables/useBaseList')
+  // @ts-ignore
+  export type { UseTemplateListOptions, UseTemplateListReturn } from './features/_template/composables/useTemplate'
+  import('./features/_template/composables/useTemplate')
+  // @ts-ignore
+  export type { UseAdminModuleOptions } from './features/admin/composables/useAdminModule'
+  import('./features/admin/composables/useAdminModule')
   // @ts-ignore
   export type { UpdateUserStatusOptions } from './features/admin/composables/useAdminUser'
   import('./features/admin/composables/useAdminUser')

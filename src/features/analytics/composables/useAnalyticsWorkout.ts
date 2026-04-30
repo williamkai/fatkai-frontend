@@ -230,6 +230,10 @@ export function useAnalyticsWorkout() {
     updateFilters,
     updateMinWeightThreshold,
     resetFilters,
+    applyFilters: async () => {
+      await fetchMetadata()
+      await fetchDashboard()
+    },
     fetchMetadata,
     fetchDashboard,
   }

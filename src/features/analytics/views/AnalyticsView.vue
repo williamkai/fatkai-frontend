@@ -28,14 +28,10 @@ const {
   updateFilters,
   updateMinWeightThreshold,
   resetFilters,
+  applyFilters,
   fetchMetadata,
   fetchDashboard,
 } = useAnalyticsWorkout()
-
-const applyFilters = async () => {
-  await fetchMetadata()
-  await fetchDashboard()
-}
 
 const tabButtons = computed<Array<{ key: AnalyticsDataTab; label: string; enabled: boolean }>>(
   () => [

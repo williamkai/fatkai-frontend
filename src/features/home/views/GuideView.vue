@@ -159,7 +159,7 @@ const scrollToBottom = () =>
       <transition name="pop-up">
         <div
           v-show="isMenuOpen"
-          class="fixed bottom-24 right-4 z-40 w-54 h-80 max-h-[60vh] flex flex-col bg-white/60 dark:bg-[#1c1c1e]/60 backdrop-blur-md rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.12)] border border-white/60 dark:border-white/10 overflow-hidden"
+          class="fixed bottom-24 right-4 z-40 w-64 h-80 max-h-[60vh] flex flex-col bg-white/60 dark:bg-[#1c1c1e]/60 backdrop-blur-md rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.12)] border border-white/60 dark:border-white/10 overflow-hidden"
         >
           <div
             class="p-3 pb-0.5 mb-0.5 border-b border-gray-200/50 dark:border-zinc-700/50 shrink-0 bg-white/40 dark:bg-zinc-900/40"

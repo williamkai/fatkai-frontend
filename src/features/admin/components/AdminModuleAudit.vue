@@ -7,14 +7,12 @@ const {
   fetchAccessLogs,
   grantModule,
   revokeModule,
-} = useAdminModule()
+} = useAdminModule({ autoFetchLogs: true })
 
 const handleStatusChange = () => {
   logParams.page = 1
   fetchAccessLogs()
 }
-
-onMounted(fetchAccessLogs)
 </script>
 
 <template>

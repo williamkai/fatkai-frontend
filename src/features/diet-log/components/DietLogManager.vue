@@ -39,16 +39,17 @@ watch(
   },
 )
 
-let searchTimeout: ReturnType<typeof setTimeout>
+let searchTimeout: ReturnType<typeof setTimeout> | null = null
 watch(
   () => queryParams.keyword,
   () => {
-    clearTimeout(searchTimeout)
+    clearTimeout(searchTimeout ?? undefined)
     searchTimeout = setTimeout(() => {
       handleSearch()
     }, 500)
   },
 )
+onBeforeUnmount(() => { if (searchTimeout) clearTimeout(searchTimeout) })
 
 const handleAddToBasket = (food: FoodItem) => {
   addToBasket(food, props.defaultMealType, props.recordDate)
@@ -196,7 +197,7 @@ const closeDrawer = () => emit('update:visible', false)
           />
         </div>
 
-        <div v-else class="text-center py-12">
+        <div v-if="!isLoading && foodList.length === 0" class="text-center py-12">
           <div
             class="w-16 h-16 bg-gray-100 dark:bg-zinc-800 rounded-full flex items-center justify-center text-3xl mx-auto mb-4 grayscale opacity-50"
           >

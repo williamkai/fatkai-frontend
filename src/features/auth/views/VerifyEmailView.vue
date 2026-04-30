@@ -44,6 +44,10 @@ const verifyToken = async () => {
 onMounted(() => {
   verifyToken()
 })
+
+onUnmounted(() => {
+  if (timer) clearInterval(timer)
+})
 </script>
 
 <template>

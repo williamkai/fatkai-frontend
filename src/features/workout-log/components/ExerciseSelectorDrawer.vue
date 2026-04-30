@@ -90,7 +90,6 @@ watch(
 
 const handleSelect = (ex: ExerciseItem) => {
   emit('select', ex)
-  ElMessage.success({ message: `已加入：${ex.name}`, grouping: true })
 }
 
 const handleCreateSuccess = () => {

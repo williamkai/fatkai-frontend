@@ -143,11 +143,7 @@ const handleSubmit = () => {
   stopRest()
 
   const payload = preparePayload()
-
-  if (!payload) {
-    ElMessage.warning('請至少加入一組動作')
-    return
-  }
+  if (!payload) return
 
   if (mode.value !== 'live' && !payload.start_time) {
     manualDate.value = formatDateLocal(new Date())

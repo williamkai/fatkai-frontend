@@ -1,11 +1,10 @@
 <script setup lang="ts">
 import type { RoleItem } from '../types'
 
-const { roles, isLoading, fetchRoles, createRole, updateRole, deleteRole } = useAdminRole()
+const { roles, isLoading, isSaving, fetchRoles, createRole, updateRole, deleteRole } = useAdminRole()
 
 // UI 專屬狀態
 const showDialog = ref(false)
-const isSubmitting = ref(false)
 const isEditing = ref(false)
 
 const form = reactive({
@@ -41,36 +40,26 @@ const handleSubmit = async () => {
     return
   }
 
-  isSubmitting.value = true
   let isSuccess = false
+  if (isEditing.value) {
+    isSuccess = await updateRole(form.id, {
+      display_name: form.display_name,
+      is_default: form.is_default,
+      permissions: form.permissions,
+    })
+  } else {
+    isSuccess = await createRole({
+      name: form.name,
+      display_name: form.display_name,
+      is_default: form.is_default,
+      permissions: form.permissions,
+    })
+  }
 
-  try {
-    if (isEditing.value) {
-      isSuccess = await updateRole(form.id, {
-        display_name: form.display_name,
-        is_default: form.is_default,
-        permissions: form.permissions,
-      })
-    } else {
-      isSuccess = await createRole({
-        name: form.name,
-        display_name: form.display_name,
-        is_default: form.is_default,
-        permissions: form.permissions,
-      })
-    }
-
-    if (isSuccess) {
-      showDialog.value = false
-    }
-  } finally {
-    isSubmitting.value = false
+  if (isSuccess) {
+    showDialog.value = false
   }
 }
-
-onMounted(() => {
-  fetchRoles()
-})
 </script>
 
 <template>
@@ -168,7 +157,7 @@ onMounted(() => {
     <BaseFormDialog
       v-model="showDialog"
       :title="isEditing ? '編輯角色' : '新增角色'"
-      :loading="isSubmitting"
+      :loading="isSaving"
       width="500px"
       @confirm="handleSubmit"
     >

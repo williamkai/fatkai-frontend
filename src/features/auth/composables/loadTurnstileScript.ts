@@ -19,7 +19,10 @@ export function loadTurnstileScript(): Promise<void> {
     const existing = document.querySelector(`script[src="${SCRIPT_SRC}"]`)
     if (existing) {
       existing.addEventListener('load', () => resolve(), { once: true })
-      existing.addEventListener('error', () => reject(new Error('Turnstile 腳本載入失敗')), { once: true })
+      existing.addEventListener('error', () => {
+        loadPromise = null
+        reject(new Error('Turnstile 腳本載入失敗'))
+      }, { once: true })
       return
     }
     const script = document.createElement('script')
@@ -27,7 +30,10 @@ export function loadTurnstileScript(): Promise<void> {
     script.async = true
     script.defer = true
     script.onload = () => resolve()
-    script.onerror = () => reject(new Error('Turnstile 腳本載入失敗'))
+    script.onerror = () => {
+      loadPromise = null
+      reject(new Error('Turnstile 腳本載入失敗'))
+    }
     document.head.appendChild(script)
   })
   return loadPromise

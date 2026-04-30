@@ -7,7 +7,14 @@ import type {
   UpdateSystemModuleData,
 } from '../types'
 
-export function useAdminModule() {
+export interface UseAdminModuleOptions {
+  /** Auto-fetch module list on mount (for AdminModuleSetting). */
+  autoFetchModules?: boolean
+  /** Auto-fetch access logs on mount (for AdminModuleAudit). */
+  autoFetchLogs?: boolean
+}
+
+export function useAdminModule(options?: UseAdminModuleOptions) {
   // --- 模組設定 ---
   const modules = ref<SystemModuleItem[]>([])
   const isLoadingModules = ref(false)
@@ -110,6 +117,13 @@ export function useAdminModule() {
     } catch (error) {
       showComposableApiErrorToast(error, '操作失敗')
     }
+  }
+
+  if (options?.autoFetchModules) {
+    onMounted(() => { void fetchModules() })
+  }
+  if (options?.autoFetchLogs) {
+    onMounted(() => { void fetchAccessLogs() })
   }
 
   return {

@@ -31,6 +31,7 @@ export function useWorkoutSession() {
         { _tempId: nextTempId(), exercise_id: ex.id, weight: 0, reps: 0, rpe: 8, rest_seconds: 0 },
       ],
     })
+    ElMessage.success({ message: `已加入：${ex.name}`, grouping: true })
   }
 
   const addSet = (exerciseIndex: number) => {
@@ -164,7 +165,10 @@ export function useWorkoutSession() {
       })
     })
 
-    if (allSets.length === 0) return null
+    if (allSets.length === 0) {
+      ElMessage.warning('請至少加入一組動作')
+      return null
+    }
 
     return {
       title: title.value,

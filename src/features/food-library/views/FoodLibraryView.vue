@@ -8,7 +8,6 @@ const {
   queryParams,
   fetchFoods,
   handleSearch,
-  handleSortChange,
   handleDelete,
 } = useFoodList({ fetchListOnMount: true })
 
@@ -44,7 +43,6 @@ const handleSuccess = () => fetchFoods()
       v-model:order="queryParams.order"
       v-model:view-mode="viewMode"
       @search="handleSearch"
-      @sort-change="handleSortChange"
     />
 
     <div class="relative min-h-75">
@@ -101,8 +99,9 @@ const handleSuccess = () => fetchFoods()
     />
 
     <FoodFormDialog v-model="showDialog" :edit-data="editingFood" @success="handleSuccess" />
+
+    <button @click="openCreate()" class="app-fab-glass">
+      <el-icon><i-ep-plus /></el-icon>
+    </button>
   </div>
-  <button @click="openCreate()" class="app-fab-glass">
-    <el-icon><i-ep-plus /></el-icon>
-  </button>
 </template>

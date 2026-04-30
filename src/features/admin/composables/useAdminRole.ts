@@ -5,6 +5,7 @@ import type { CreateRoleData, RoleItem, UpdateRoleData } from '../types'
 export function useAdminRole() {
   const roles = ref<RoleItem[]>([])
   const isLoading = ref(false)
+  const isSaving = ref(false)
 
   const fetchRoles = async () => {
     isLoading.value = true
@@ -20,6 +21,7 @@ export function useAdminRole() {
   }
 
   const createRole = async (data: CreateRoleData) => {
+    isSaving.value = true
     try {
       await adminRoleAPI.create(data)
       ElMessage.success('角色建立成功')
@@ -28,10 +30,13 @@ export function useAdminRole() {
     } catch (error) {
       showComposableApiErrorToast(error, '建立失敗')
       return false
+    } finally {
+      isSaving.value = false
     }
   }
 
   const updateRole = async (id: number, data: UpdateRoleData) => {
+    isSaving.value = true
     try {
       await adminRoleAPI.update(id, data)
       ElMessage.success('角色更新成功')
@@ -40,6 +45,8 @@ export function useAdminRole() {
     } catch (error) {
       showComposableApiErrorToast(error, '更新失敗')
       return false
+    } finally {
+      isSaving.value = false
     }
   }
 
@@ -58,5 +65,7 @@ export function useAdminRole() {
     }
   }
 
-  return { roles, isLoading, fetchRoles, createRole, updateRole, deleteRole }
+  onMounted(() => { void fetchRoles() })
+
+  return { roles, isLoading, isSaving, fetchRoles, createRole, updateRole, deleteRole }
 }

@@ -70,7 +70,6 @@ export function useFoodList(options?: UseFoodListOptions) {
     queryParams,
     fetchFoods,
     handleSearch,
-    handleSortChange: handleSearch,
     changePage,
     createFood,
     updateFood,
