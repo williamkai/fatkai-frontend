@@ -402,6 +402,35 @@ body {
   font-weight: bold;
 }
 
+/* Collapse（與 BaseCard zinc-800 / 全站 Popper 暗色一致） */
+.dark .el-collapse {
+  border-color: #3f3f46 !important;
+}
+
+.dark .el-collapse-item__header {
+  background-color: #27272a !important;
+  border-bottom-color: #3f3f46 !important;
+  color: #e4e4e7 !important;
+}
+
+.dark .el-collapse-item__header:hover {
+  background-color: #3f3f46 !important;
+}
+
+.dark .el-collapse-item__wrap {
+  border-bottom-color: #3f3f46 !important;
+  background-color: transparent !important;
+}
+
+.dark .el-collapse-item__content {
+  background-color: #18181b !important;
+  color: #d4d4d8 !important;
+}
+
+.dark .el-collapse-item__arrow {
+  color: #a1a1aa !important;
+}
+
 /* =============================================
    8. Element Plus：Radio Button
    ============================================= */
@@ -508,6 +537,42 @@ body {
 .dark .app-custom-form .el-input__wrapper.is-focus,
 .dark .app-custom-form .el-select__wrapper.is-focused {
   box-shadow: 0 0 0 1px #6366f1 inset !important;
+}
+
+.app-custom-form .el-select__tags .el-tag,
+.app-custom-form .el-select__selected-item .el-tag {
+  background-color: #eef2ff !important;
+  border-color: #c7d2fe !important;
+  color: #3730a3 !important;
+}
+
+.app-custom-form .el-select__tags .el-tag .el-tag__close,
+.app-custom-form .el-select__selected-item .el-tag .el-tag__close {
+  color: #4f46e5 !important;
+}
+
+.app-custom-form .el-select__tags .el-tag .el-tag__close:hover,
+.app-custom-form .el-select__selected-item .el-tag .el-tag__close:hover {
+  background-color: #4f46e5 !important;
+  color: #ffffff !important;
+}
+
+.dark .app-custom-form .el-select__tags .el-tag,
+.dark .app-custom-form .el-select__selected-item .el-tag {
+  background-color: rgba(99, 102, 241, 0.2) !important;
+  border-color: rgba(129, 140, 248, 0.6) !important;
+  color: #c7d2fe !important;
+}
+
+.dark .app-custom-form .el-select__tags .el-tag .el-tag__close,
+.dark .app-custom-form .el-select__selected-item .el-tag .el-tag__close {
+  color: #a5b4fc !important;
+}
+
+.dark .app-custom-form .el-select__tags .el-tag .el-tag__close:hover,
+.dark .app-custom-form .el-select__selected-item .el-tag .el-tag__close:hover {
+  background-color: #6366f1 !important;
+  color: #ffffff !important;
 }
 
 /* =============================================

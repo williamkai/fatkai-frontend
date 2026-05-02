@@ -85,10 +85,7 @@ export const utcIsoIsLocalCalendarDay = (iso: string, localYmd: string): boolean
  * 以本地曆日 `YYYY-MM-DD` 與鐘面 `HH:mm` 或 `HH:mm:ss` 組成本地瞬時，再輸出為 UTC ISO 字串。
  * 使用曆元建構子，避免無時區字串在各引擎 `Date.parse` 行為不一致。
  */
-export const encodeLocalYmdAndTimeToApiIsoUtc = (
-  dateYmd: string,
-  timeHmOrHms: string,
-): string => {
+export const encodeLocalYmdAndTimeToApiIsoUtc = (dateYmd: string, timeHmOrHms: string): string => {
   const [yStr, moStr, dStr] = dateYmd.split('-')
   const y = Number.parseInt(yStr ?? '', 10)
   const mo = Number.parseInt(moStr ?? '', 10)

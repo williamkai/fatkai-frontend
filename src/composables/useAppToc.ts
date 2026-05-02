@@ -118,6 +118,8 @@ export function useAppToc(
   }
 
   let ticking = false
+  let initTimer: ReturnType<typeof setTimeout> | null = null
+
   const onScroll = () => {
     if (!ticking) {
       window.requestAnimationFrame(() => {
@@ -130,11 +132,12 @@ export function useAppToc(
 
   onMounted(() => {
     window.addEventListener('scroll', onScroll, { passive: true })
-    setTimeout(handleScroll, 500)
+    initTimer = setTimeout(handleScroll, 500)
   })
 
   onBeforeUnmount(() => {
     window.removeEventListener('scroll', onScroll)
+    if (initTimer) clearTimeout(initTimer)
   })
 
   watch(activeIndex, async (newIndex) => {

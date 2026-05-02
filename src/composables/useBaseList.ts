@@ -1,8 +1,8 @@
 /**
  * 跨功能列表頁共用：分頁查詢、刪除確認、錯誤 toast；各 feature 的 list API 需符合 `BaseApi` 形狀。
  */
-import { showComposableApiErrorToast } from '@/core/appErrorFeedback'
-import { defaultMessageBoxConfirmDeleteOptions } from '@/core/messageBoxDefaults'
+import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
+import { confirmAndDelete } from '@/core/ui/confirmDelete'
 import type { ApiResponse, PaginatedData } from '@/core/types'
 
 export interface BasePaginationParams {
@@ -64,22 +64,20 @@ export function useBaseList<T, P extends BasePaginationParams>(
     onError?: (err: unknown) => void,
   ) => {
     if (!api.delete) return
-    try {
-      await ElMessageBox.confirm(confirmMsg, '警告', {
-        ...defaultMessageBoxConfirmDeleteOptions(),
-      })
-      await api.delete(id)
-      ElMessage.success('刪除成功')
-      fetchData()
-    } catch (err: unknown) {
-      if (err === 'cancel') return
-
-      if (onError) {
-        onError(err)
-      } else {
-        showComposableApiErrorToast(err, '刪除失敗')
-      }
-    }
+    await confirmAndDelete(
+      async () => {
+        await api.delete!(id)
+      },
+      {
+        message: confirmMsg,
+        title: '警告',
+        successMessage: '刪除成功',
+        afterSuccess: () => {
+          void fetchData()
+        },
+        onError,
+      },
+    )
   }
 
   return {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { isIconImageUrlString } from '@/core/iconDisplay'
+import { isIconImageUrlString } from '@/core/utils/iconDisplay'
 import { resolveExercisePartIcon } from '@/features/exercise-library/constants/exercisePartIcons'
 import type { ExerciseItem, ExerciseScope } from '@/features/exercise-library/types'
 
@@ -90,7 +90,6 @@ watch(
 
 const handleSelect = (ex: ExerciseItem) => {
   emit('select', ex)
-  ElMessage.success({ message: `已加入：${ex.name}`, grouping: true })
 }
 
 const handleCreateSuccess = () => {

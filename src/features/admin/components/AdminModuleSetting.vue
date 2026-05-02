@@ -2,7 +2,7 @@
 import type { SystemModuleItem } from '../types'
 
 const { modules, isLoadingModules, fetchModules, createModule, updateModule, deleteModule } =
-  useAdminModule()
+  useAdminModule({ autoFetchModules: true })
 
 // UI 專屬狀態保留於組件內
 const showModuleDialog = ref(false)
@@ -67,10 +67,6 @@ const submitModule = async () => {
     isSubmittingModule.value = false
   }
 }
-
-onMounted(() => {
-  fetchModules()
-})
 </script>
 
 <template>

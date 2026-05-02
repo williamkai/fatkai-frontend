@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { MenuItem } from '@/core/types'
-import { authAPI } from '@/features/auth/api'
+import { useAuth } from '@/features/auth/composables/useAuth'
 
 defineProps<{
   isOpen: boolean
@@ -13,18 +13,11 @@ const emit = defineEmits<{
 }>()
 
 const authStore = useAuthStore()
-const router = useRouter()
+const { logout } = useAuth()
 
 const handleLogout = async () => {
   emit('close')
-  try {
-    await authAPI.logout()
-  } catch {
-    console.warn('後端登出失敗，仍清除前端狀態')
-  }
-  authStore.logout()
-  ElMessage.success('已登出')
-  router.replace('/login')
+  await logout()
 }
 
 const mobileLinkClass =
@@ -33,10 +26,10 @@ const groupTitleClass = 'text-xs font-bold text-gray-400 uppercase tracking-wide
 </script>
 
 <template>
-  <button class="md:hidden p-2 text-2xl" @click="emit('toggle')">☰</button>
+  <button class="lg:hidden p-2 text-2xl" @click="emit('toggle')">☰</button>
 
   <div
-    class="app-z-nav-dropdown absolute top-[calc(100%+0.75rem)] left-0 right-0 bg-white/95 border border-gray-200 rounded-2xl shadow-2xl overflow-hidden md:hidden transition-all duration-300 ease-in-out dark:bg-zinc-900/95 dark:border-zinc-800"
+    class="app-z-nav-dropdown absolute top-[calc(100%+0.75rem)] left-0 right-0 bg-white/95 border border-gray-200 rounded-2xl shadow-2xl overflow-hidden lg:hidden transition-all duration-300 ease-in-out dark:bg-zinc-900/95 dark:border-zinc-800"
     :class="
       isOpen
         ? 'max-h-250 opacity-100 translate-y-0'
@@ -71,6 +64,14 @@ const groupTitleClass = 'text-xs font-bold text-gray-400 uppercase tracking-wide
       <div class="h-px bg-gray-100 dark:bg-zinc-800 my-2"></div>
 
       <template v-if="authStore.user">
+        <RouterLink
+          to="/user/profile"
+          @click="emit('close')"
+          :class="[mobileLinkClass, 'ml-0!']"
+        >
+          帳戶設定
+        </RouterLink>
+
         <RouterLink
           v-if="authStore.isAdmin"
           to="/admin"

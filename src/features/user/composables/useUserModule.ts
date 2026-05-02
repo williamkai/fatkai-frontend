@@ -1,4 +1,4 @@
-import { AppError } from '@/core/errors'
+import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { userAPI } from '../api'
 import type { AvailableModule } from '../types'
 
@@ -13,10 +13,7 @@ export function useUserModule() {
       if (res.result) modules.value = res.data
     } catch (error) {
       modules.value = [] // 發生錯誤時清空列表
-      if (error instanceof AppError && !error.handled) {
-        if (error.code === 'RES_NOT_FOUND') return
-        ElMessage.error('載入模組列表失敗')
-      }
+      showComposableApiErrorToast(error, '載入模組列表失敗', { silentCodes: ['RES_NOT_FOUND'] })
     } finally {
       isLoadingModules.value = false
     }
@@ -35,9 +32,7 @@ export function useUserModule() {
       await fetchModules()
     } catch (error) {
       if (error === 'cancel') return
-      if (error instanceof AppError && !error.handled) {
-        ElMessage.error('申請失敗')
-      }
+      showComposableApiErrorToast(error, '申請失敗')
     }
   }
 

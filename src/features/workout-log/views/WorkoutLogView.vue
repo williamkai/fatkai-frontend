@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatDateLocal, formatUtcIsoToLocalYmd } from '@/core/date'
+import { formatDateLocal, formatUtcIsoToLocalYmd } from '@/core/utils/date'
 import { useWorkoutLog } from '../composables/useWorkoutLog'
 import type { CreateWorkoutLogData, WorkoutLogItem } from '../types'
 

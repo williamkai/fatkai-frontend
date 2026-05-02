@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatDateLocal, utcIsoIsLocalCalendarDay } from '@/core/date'
+import { formatDateLocal, utcIsoIsLocalCalendarDay } from '@/core/utils/date'
 import type { WorkoutLogItem } from '../types'
 
 const props = defineProps<{

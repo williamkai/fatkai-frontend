@@ -36,21 +36,21 @@ watch(
   },
 )
 
-let searchTimeout: ReturnType<typeof setTimeout>
+let searchTimeout: ReturnType<typeof setTimeout> | null = null
 watch(
   () => queryParams.keyword,
   () => {
-    clearTimeout(searchTimeout)
+    clearTimeout(searchTimeout ?? undefined)
     searchTimeout = setTimeout(() => {
       queryParams.page = 1
       fetchHistory()
     }, 500)
   },
 )
+onBeforeUnmount(() => { if (searchTimeout) clearTimeout(searchTimeout) })
 
 const handleSelect = (log: WorkoutLogItem) => {
   emit('select', log)
-  ElMessage.success(`已匯入課表：${log.title}`)
   emit('update:visible', false)
 }
 

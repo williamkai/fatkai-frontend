@@ -1,11 +1,11 @@
 /**
  * 應用程式路由：註冊 MainLayout／AdminLayout、合併各 feature 的 `routes.ts`，並掛載 `beforeEach`。
- * 是否允許進入某路徑的決策邏輯在 `@/core/navigationGuard`；此檔負責合併 meta、呼叫純函式後顯示提示與 `next()`。
+ * 是否允許進入某路徑的決策邏輯在 `@/core/router/navigationGuard`；此檔負責合併 meta、呼叫純函式後顯示提示與 `next()`。
  */
 import { createRouter, createWebHistory } from 'vue-router'
 
-import { defaultMessageBoxAlertOptions } from '@/core/messageBoxDefaults'
-import { evaluateRouteAccess, mergeRouteMetaFromMatched } from '@/core/navigationGuard'
+import { defaultMessageBoxAlertOptions } from '@/core/ui/messageBoxDefaults'
+import { evaluateRouteAccess, mergeRouteMetaFromMatched } from '@/core/router/navigationGuard'
 import { SystemModuleCode, UserRole } from '@/core/types'
 
 import AdminLayout from '@/layouts/AdminLayout.vue'
@@ -14,6 +14,7 @@ import MainLayout from '@/layouts/MainLayout.vue'
 import adminRoutes from '@/features/admin/routes'
 import loginRoutes from '@/features/auth/routes'
 import bodymetricRoutes from '@/features/body-metric/routes'
+import analyticsRoutes from '@/features/analytics/routes'
 import dietLogRoutes from '@/features/diet-log/routes'
 import exerciseLibraryRoutes from '@/features/exercise-library/routes'
 import foodLibraryRoutes from '@/features/food-library/routes'
@@ -28,6 +29,7 @@ declare module 'vue-router' {
     requiresGuest?: boolean
     allowedRoles?: UserRole[]
     requiredModule?: SystemModuleCode
+    requiredModulesAny?: SystemModuleCode[]
   }
 }
 
@@ -40,6 +42,7 @@ const router = createRouter({
       // 子路由順序若調整，可能影響多筆規則同時匹配時的優先權；無衝突需求請維持現狀。
       children: [
         ...homeRoutes,
+        ...analyticsRoutes,
         ...foodLibraryRoutes,
         ...exerciseLibraryRoutes,
         ...dietLogRoutes,

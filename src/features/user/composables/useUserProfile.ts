@@ -1,5 +1,5 @@
-import { AppError } from '@/core/errors'
-import { authAPI } from '@/features/auth/api'
+import axios from 'axios'
+import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import type { UserInfo } from '@/features/auth/types'
 import { userAPI } from '../api'
 import type { UpdateProfileData, UserDetail } from '../types'
@@ -33,6 +33,8 @@ export function useUserProfile() {
     carbs_ratio: 50,
     protein_ratio: 20,
     fat_ratio: 30,
+    goal_type: 'maintain',
+    calorie_offset: 0,
   })
 
   /**
@@ -44,16 +46,12 @@ export function useUserProfile() {
     if (!snapshot) return
     if (!sessionPermissionDiffers(snapshot, detail)) return
     try {
-      // 【重要改動】不再傳入 refresh_token
-      const r = await authAPI.refresh({})
-      if (r.result && r.data) {
-        // Cookie 換證：憑證由 Set-Cookie 更新，store 不接收 payload（與 refreshSuccess() 簽名一致）
-        authStore.refreshSuccess()
-      }
+      // 直接呼叫 axios 繞過攔截器，避免 AUTH_TOKEN_EXPIRED 被攔截器先行強制登出
+      const baseURL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'
+      await axios.post(`${baseURL}/v1/auth/refresh`, {}, { withCredentials: true })
+      authStore.refreshSuccess()
     } catch (error) {
-      if (error instanceof AppError && !error.handled) {
-        ElMessage.warning('權限已更新，請重新登入以同步憑證')
-      }
+      showComposableApiErrorToast(error, '權限已更新，請重新登入以同步憑證', { variant: 'warning' })
     }
   }
 
@@ -85,12 +83,12 @@ export function useUserProfile() {
           profileForm.carbs_ratio = res.data.profile.carbs_ratio ?? 50
           profileForm.protein_ratio = res.data.profile.protein_ratio ?? 20
           profileForm.fat_ratio = res.data.profile.fat_ratio ?? 30
+          profileForm.goal_type = res.data.profile.goal_type ?? 'maintain'
+          profileForm.calorie_offset = res.data.profile.calorie_offset ?? 0
         }
       }
     } catch (error) {
-      if (error instanceof AppError && !error.handled) {
-        ElMessage.error('載入個人資料失敗')
-      }
+      showComposableApiErrorToast(error, '載入個人資料失敗')
     } finally {
       isLoadingProfile.value = false
     }
@@ -107,9 +105,7 @@ export function useUserProfile() {
       ElMessage.success('個人資料更新成功')
       return res.data
     } catch (error) {
-      if (error instanceof AppError && !error.handled) {
-        ElMessage.error('更新個人資料失敗')
-      }
+      showComposableApiErrorToast(error, '更新個人資料失敗')
       return null
     } finally {
       isSavingProfile.value = false

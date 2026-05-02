@@ -4,6 +4,7 @@ import type { AdminUserItem } from '../types'
 
 const {
   isLoading,
+  isSaving,
   userList,
   totalItems,
   queryParams,
@@ -16,7 +17,6 @@ const {
 } = useAdminUser()
 
 const showDialog = ref(false)
-const isSubmitting = ref(false)
 const editForm = ref<{ id: number; role_id: number; is_active: boolean } | null>(null)
 
 const openEdit = (user: AdminUserItem) => {
@@ -31,22 +31,17 @@ const openEdit = (user: AdminUserItem) => {
 const handleSubmit = async () => {
   if (!editForm.value) return
 
-  isSubmitting.value = true
-  try {
-    // 透過 id 找出原本的使用者物件以符合 updateUserStatus 的參數型別
-    const targetUser = userList.value.find((u) => u.id === editForm.value!.id)
-    if (!targetUser) return
+  // 透過 id 找出原本的使用者物件以符合 updateUserStatus 的參數型別
+  const targetUser = userList.value.find((u) => u.id === editForm.value!.id)
+  if (!targetUser) return
 
-    const isSuccess = await updateUserStatus(targetUser, {
-      role_id: editForm.value.role_id,
-      is_active: editForm.value.is_active,
-    })
+  const isSuccess = await updateUserStatus(targetUser, {
+    role_id: editForm.value.role_id,
+    is_active: editForm.value.is_active,
+  })
 
-    if (isSuccess) {
-      showDialog.value = false
-    }
-  } finally {
-    isSubmitting.value = false
+  if (isSuccess) {
+    showDialog.value = false
   }
 }
 </script>
@@ -164,7 +159,7 @@ const handleSubmit = async () => {
     <BaseFormDialog
       v-model="showDialog"
       title="編輯使用者狀態"
-      :loading="isSubmitting"
+      :loading="isSaving"
       width="400px"
       @confirm="handleSubmit"
     >

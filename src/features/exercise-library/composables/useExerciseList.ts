@@ -1,4 +1,4 @@
-import { showComposableApiErrorToast } from '@/core/appErrorFeedback'
+import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { exerciseAPI } from '../api'
 import type { CreateExerciseData, ExerciseItem, ExerciseQueryParams } from '../types'
 

@@ -20,6 +20,7 @@ const emit = defineEmits<{
 
 const handleClear = () => {
   emit('update:keyword', '')
+  emit('search')
 }
 
 defineOptions({ inheritAttrs: false })

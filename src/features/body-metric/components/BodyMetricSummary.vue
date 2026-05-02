@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { BodyMetricItem } from '../types'
+import { GOAL_TYPE_LABEL } from '@/features/user/types'
 
 const props = defineProps<{
   modelValue: string
@@ -209,8 +210,29 @@ const formatNumber = (val: number | null | undefined, digits = 1) => {
               <span class="text-sm font-medium text-emerald-500/80">kcal</span>
             </h3>
           </div>
-          <p class="mt-3 text-xs text-emerald-700/80 dark:text-emerald-200/80">
-            TDEE 與建議熱量區間將在之後加入，目前先顯示原始數值。
+          <!-- 目標熱量 (target_calories = TDEE + calorie_offset) -->
+          <div v-if="current?.target_calories" class="mt-3 space-y-1">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-bold text-emerald-700 dark:text-emerald-300">
+                目標熱量：{{ formatNumber(current.target_calories, 0) }} kcal
+              </span>
+              <span
+                class="text-[10px] px-1.5 py-0.5 rounded-full font-bold"
+                :class="{
+                  'bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400': current.goal_type === 'cut',
+                  'bg-emerald-100 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-400': current.goal_type === 'maintain',
+                  'bg-blue-100 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400': current.goal_type === 'bulk',
+                }"
+              >
+                {{ GOAL_TYPE_LABEL[current.goal_type] }}
+              </span>
+            </div>
+            <p v-if="current.calorie_offset !== 0" class="text-[10px] text-emerald-600/70 dark:text-emerald-400/60">
+              熱量缺口：{{ current.calorie_offset > 0 ? '+' : '' }}{{ current.calorie_offset }} kcal
+            </p>
+          </div>
+          <p v-else-if="!current?.tdee" class="mt-3 text-xs text-emerald-700/80 dark:text-emerald-200/80">
+            請補充身高、活動量、性別與生日以計算 TDEE
           </p>
         </div>
 

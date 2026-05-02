@@ -64,7 +64,7 @@ const handleSubmit = async () => {
   <div class="min-h-[60vh] flex items-center justify-center">
     <BaseCard class="w-full max-w-md p-8! border-t-4 border-indigo-600">
       <div class="mb-8 text-center">
-        <h2 class="text-3xl font-black tracking-tight mb-2 text-gray-900 dark:text-white">
+        <h2 class="text-2xl sm:text-3xl font-black tracking-tight mb-2 text-gray-900 dark:text-white">
           歡迎回來
         </h2>
         <p class="text-sm text-gray-500 dark:text-gray-400">Kai Studio 個人管理系統</p>
@@ -84,6 +84,7 @@ const handleSubmit = async () => {
               v-model="loginForm.username"
               size="large"
               placeholder="請輸入帳號"
+              autocomplete="username"
               class="custom-input app-form-input-auth app-form-input-focus-indigo"
             >
               <template #prefix>
@@ -102,6 +103,7 @@ const handleSubmit = async () => {
               size="large"
               placeholder="••••••••"
               show-password
+              autocomplete="current-password"
               class="custom-input app-form-input-auth app-form-input-focus-indigo"
             >
               <template #prefix>

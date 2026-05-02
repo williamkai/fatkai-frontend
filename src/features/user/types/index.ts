@@ -1,3 +1,11 @@
+export type GoalType = 'cut' | 'maintain' | 'bulk'
+
+export const GOAL_TYPE_LABEL: Record<GoalType, string> = {
+  cut: '減脂',
+  maintain: '維持',
+  bulk: '增肌',
+}
+
 export interface UserProfile {
   nickname: string | null
   purpose: string | null
@@ -7,6 +15,8 @@ export interface UserProfile {
   carbs_ratio: number
   protein_ratio: number
   fat_ratio: number
+  goal_type: GoalType
+  calorie_offset: number
 }
 
 export interface UserDetail {
@@ -43,4 +53,6 @@ export interface UpdateProfileData {
   carbs_ratio?: number | null
   protein_ratio?: number | null
   fat_ratio?: number | null
+  goal_type?: GoalType | null
+  calorie_offset?: number | null
 }

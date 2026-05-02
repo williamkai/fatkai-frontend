@@ -1,5 +1,6 @@
-import { formatDateLocal } from '@/core/date'
-import { AppError } from '@/core/errors'
+import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
+import { confirmAndDelete } from '@/core/ui/confirmDelete'
+import { formatDateLocal } from '@/core/utils/date'
 import { workoutLogAPI } from '../api'
 import type {
   CreateWorkoutLogData,
@@ -18,6 +19,9 @@ export function useWorkoutLog() {
   const keyword = ref('')
 
   const dateRange = ref({ start: '', end: '' })
+
+  // 版本計數：確保只有最新一次請求的結果會寫入狀態
+  let fetchVersion = 0
 
   const calculateRange = (mode: ViewMode, dateObj: Date) => {
     const d = new Date(dateObj)
@@ -40,6 +44,7 @@ export function useWorkoutLog() {
   }
 
   const fetchWorkoutLogs = async () => {
+    const currentVersion = ++fetchVersion
     loading.value = true
     try {
       const params: WorkoutLogQueryParams = {
@@ -54,17 +59,18 @@ export function useWorkoutLog() {
       }
 
       const res = await workoutLogAPI.list(params)
+      if (currentVersion !== fetchVersion) return
       if (res.result) {
         logs.value = res.data.items
       }
     } catch (error) {
+      if (currentVersion !== fetchVersion) return
       logs.value = []
-      if (error instanceof AppError && !error.handled) {
-        if (error.code === 'RES_NOT_FOUND') return
-        ElMessage.error('載入資料失敗，請稍後再試')
-      }
+      showComposableApiErrorToast(error, '載入資料失敗，請稍後再試', { silentCodes: ['RES_NOT_FOUND'] })
     } finally {
-      loading.value = false
+      if (currentVersion === fetchVersion) {
+        loading.value = false
+      }
     }
   }
 
@@ -101,9 +107,7 @@ export function useWorkoutLog() {
       await fetchWorkoutLogs()
       return true
     } catch (error) {
-      if (error instanceof AppError && !error.handled) {
-        ElMessage.error('儲存失敗')
-      }
+      showComposableApiErrorToast(error, '儲存失敗')
       return false
     }
   }
@@ -115,25 +119,22 @@ export function useWorkoutLog() {
       await fetchWorkoutLogs()
       return true
     } catch (error) {
-      if (error instanceof AppError && !error.handled) {
-        ElMessage.error('更新失敗')
-      }
+      showComposableApiErrorToast(error, '更新失敗')
       return false
     }
   }
 
   const deleteLog = async (id: number) => {
-    try {
-      await ElMessageBox.confirm('確定要刪除嗎？', '刪除確認', { type: 'warning' })
-      await workoutLogAPI.delete(id)
-      ElMessage.success('已刪除')
-      await fetchWorkoutLogs()
-    } catch (error) {
-      if (error === 'cancel') return
-      if (error instanceof AppError && !error.handled) {
-        ElMessage.error('刪除失敗')
-      }
-    }
+    return confirmAndDelete(
+      async () => {
+        await workoutLogAPI.delete(id)
+      },
+      {
+        message: '確定要刪除嗎？',
+        successMessage: '已刪除',
+        afterSuccess: () => fetchWorkoutLogs(),
+      },
+    )
   }
 
   return {

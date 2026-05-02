@@ -1,4 +1,4 @@
-import request from '@/core/request'
+import request from '@/core/http/request'
 import type { AvailableModule, RegisterData, UpdateProfileData, UserDetail } from '../types'
 
 export const userAPI = {

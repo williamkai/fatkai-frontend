@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { fileAPI } from '@/features/file/api'
 import Vditor from 'vditor'
 import 'vditor/dist/index.css'
+import { useNoteUpload } from '../composables/useNoteUpload'
 
 const props = defineProps<{
   modelValue: string
@@ -13,10 +13,11 @@ const emit = defineEmits<{
 
 const vditorRef = ref<HTMLDivElement | null>(null)
 const vditorInstance = ref<Vditor | null>(null)
-const baseURL = import.meta.env.VITE_API_BASE_URL || ''
+const isMounted = ref(false)
+const { uploadImage } = useNoteUpload()
 
 const initVditor = () => {
-  if (!vditorRef.value) return
+  if (!isMounted.value || !vditorRef.value) return
 
   vditorInstance.value = new Vditor(vditorRef.value, {
     height: 500,
@@ -31,28 +32,12 @@ const initVditor = () => {
       handler: (async (files: File[]): Promise<string | null> => {
         const file = files[0]
         if (!file) return '沒有讀取到檔案'
-
-        try {
-          const res = await fileAPI.upload(file, 'note')
-
-          if (res.result && res.data) {
-            const rawUrl = res.data.url
-            const fullUrl = rawUrl.startsWith('http') ? rawUrl : `${baseURL}${rawUrl}`
-            const imageMarkdown = `![${file.name}](${fullUrl})\n`
-
-            vditorInstance.value?.insertValue(imageMarkdown)
-            ElMessage.success('圖片上傳成功')
-            return null
-          } else {
-            const msg = res.message || '上傳失敗'
-            ElMessage.error(msg)
-            return msg
-          }
-        } catch (error) {
-          console.error('上傳發生錯誤:', error)
-          ElMessage.error('圖片上傳發生未預期錯誤')
-          return '上傳發生未預期錯誤'
+        const { markdown, error } = await uploadImage(file)
+        if (markdown) {
+          vditorInstance.value?.insertValue(markdown)
+          return null
         }
+        return error
       }) as (files: File[]) => string | Promise<string> | Promise<null> | null,
     },
     theme: document.documentElement.classList.contains('dark') ? 'dark' : 'classic',
@@ -65,12 +50,14 @@ const initVditor = () => {
 }
 
 onMounted(() => {
+  isMounted.value = true
   nextTick(() => {
     initVditor()
   })
 })
 
 onBeforeUnmount(() => {
+  isMounted.value = false
   if (vditorInstance.value) {
     try {
       vditorInstance.value.destroy()

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { MenuItem } from '@/core/types'
-import { authAPI } from '@/features/auth/api'
+import { useAuth } from '@/features/auth/composables/useAuth'
 
 defineProps<{
   links: MenuItem[]
@@ -8,16 +8,24 @@ defineProps<{
 
 const authStore = useAuthStore()
 const router = useRouter()
+const { logout } = useAuth()
 
-const handleLogout = async () => {
-  try {
-    await authAPI.logout()
-  } catch {
-    console.warn('後端登出失敗，仍清除前端狀態')
+const handleAccountCommand = async (command: string | number | object) => {
+  if (typeof command !== 'string') return
+
+  if (command === 'profile') {
+    await router.push('/user/profile')
+    return
   }
-  authStore.logout()
-  ElMessage.success('已登出')
-  router.replace('/login')
+
+  if (command === 'admin' && authStore.isAdmin) {
+    await router.push('/admin')
+    return
+  }
+
+  if (command === 'logout') {
+    await logout()
+  }
 }
 
 const dropdownTrigger = computed(() => {
@@ -28,22 +36,14 @@ const dropdownTrigger = computed(() => {
 })
 
 const navLinkClass =
-  'text-sm font-bold px-2 lg:px-4 py-2 rounded-xl transition-colors opacity-80 hover:opacity-100 hover:bg-blue-500/10 cursor-pointer flex items-center gap-1 whitespace-nowrap'
+  'text-xs lg:text-sm font-bold px-2 lg:px-4 py-2 rounded-xl transition-colors opacity-80 hover:opacity-100 hover:bg-blue-500/10 cursor-pointer flex items-center gap-1 whitespace-nowrap'
 const primaryBtnClass =
   'text-sm font-bold px-3 lg:px-4 py-2 rounded-xl bg-blue-600 text-white shadow-lg hover:bg-blue-700 transition-all whitespace-nowrap'
 </script>
 
 <template>
-  <div class="hidden md:flex items-center gap-2">
+  <div class="hidden lg:flex items-center gap-2">
     <template v-if="authStore.user">
-      <RouterLink
-        v-if="authStore.isAdmin"
-        to="/admin"
-        class="font-bold text-orange-500 hover:text-orange-600 mr-2"
-      >
-        後台管理
-      </RouterLink>
-
       <nav class="flex items-center">
         <template v-for="link in links" :key="link.name">
           <el-dropdown
@@ -88,18 +88,31 @@ const primaryBtnClass =
         </template>
       </nav>
 
-      <div class="flex items-center gap-3 ml-2 pl-4 border-l border-gray-300 dark:border-zinc-700">
-        <div
-          class="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center text-white text-xs font-bold shadow-lg"
-        >
-          {{ authStore.avatarText }}
-        </div>
-        <button
-          @click="handleLogout"
-          class="text-sm font-bold text-gray-500 hover:text-red-500 transition-colors"
-        >
-          登出
-        </button>
+      <div class="ml-2 pl-4 border-l border-gray-300 dark:border-zinc-700">
+        <el-dropdown :trigger="dropdownTrigger" placement="bottom-end" @command="handleAccountCommand">
+          <button class="flex items-center gap-2 rounded-xl px-2 py-1 hover:bg-blue-500/10 transition-colors">
+            <div
+              class="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center text-white text-xs font-bold shadow-lg"
+            >
+              {{ authStore.avatarText }}
+            </div>
+            <el-icon class="text-xs text-gray-500 dark:text-zinc-300"><i-ep-arrow-down /></el-icon>
+          </button>
+
+          <template #dropdown>
+            <el-dropdown-menu class="rounded-xl! p-2! min-w-35!">
+              <el-dropdown-item command="profile">帳戶設定</el-dropdown-item>
+              <el-dropdown-item
+                v-if="authStore.isAdmin"
+                command="admin"
+                class="text-orange-500! font-bold!"
+              >
+                後台管理
+              </el-dropdown-item>
+              <el-dropdown-item command="logout" class="text-red-500!">登出</el-dropdown-item>
+            </el-dropdown-menu>
+          </template>
+        </el-dropdown>
       </div>
     </template>
 

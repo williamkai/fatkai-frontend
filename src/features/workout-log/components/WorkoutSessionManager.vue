@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatDateLocal } from '@/core/date'
+import { formatDateLocal } from '@/core/utils/date'
 
 import type { ExerciseItem } from '@/features/exercise-library/types'
 import type { CreateWorkoutLogData, WorkoutLogItem, SessionSet } from '../types'
@@ -143,11 +143,7 @@ const handleSubmit = () => {
   stopRest()
 
   const payload = preparePayload()
-
-  if (!payload) {
-    ElMessage.warning('請至少加入一組動作')
-    return
-  }
+  if (!payload) return
 
   if (mode.value !== 'live' && !payload.start_time) {
     manualDate.value = formatDateLocal(new Date())

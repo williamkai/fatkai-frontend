@@ -9,8 +9,8 @@
 1. **`index.html`**：載入 `main.ts`、頁面 `<title>`／SEO meta（品牌文案與程式碼內命名可各自維護）。
 2. **`main.ts`**：建立 `app`、註冊 **Pinia**、**Vue Router**、全域樣式。
 3. **`App.vue`**：根層 **Element Plus 語系**、`RouterView`；開發模式下可於主控台輸出環境摘要（見檔內註解）。
-4. **`router/index.ts`**：合併各 feature 的 `routes.ts`，掛在 **MainLayout**（一般站）或 **AdminLayout**（後台）；`beforeEach` 呼叫 **`core/navigationGuard`** 純函式後再 `next()` 與提示。
-5. **Feature**：`views` 組裝畫面 → `composables` 狀態與流程 → `api` 僅 HTTP → 實際請求由 **`core/request`** 送出（`withCredentials`、Cookie 認證、換證攔截器）。
+4. **`router/index.ts`**：合併各 feature 的 `routes.ts`，掛在 **MainLayout**（一般站）或 **AdminLayout**（後台）；`beforeEach` 呼叫 **`core/router/navigationGuard`** 純函式後再 `next()` 與提示。
+5. **Feature**：`views` 組裝畫面 → `composables` 狀態與流程 → `api` 僅 HTTP → 實際請求由 **`core/http/request`** 送出（`withCredentials`、Cookie 認證、換證攔截器）。
 6. **全域狀態**：`stores/auth` 保存 **`user`**（模組／角色供導覽與守衛）；JWT **不**存於可被 JS 讀取的持久層（Web 依 HttpOnly Cookie）。
 
 ---
@@ -22,38 +22,39 @@
 | `assets/` | 全域樣式等靜態資源（如 `main.css`）、可供 `import` 的圖片（如 Logo） |
 | `components/` | **跨功能** 共用 UI：`Base/`（原子與區塊）、`Layout/`（頂欄等）；僅單一功能使用的元件放在 `features/<名稱>/components/` |
 | `composables/` | **跨功能** 共用邏輯（如 `useBaseList`、`useAppToc`）；功能內邏輯放在各 `features/*/composables/` |
-| `core/` | 與畫面無直接耦合的基建（HTTP、錯誤、守衛、常數、小工具）；**不放業務流程**；檔案職責見下表 |
+| `core/` | 與畫面無直接耦合的基建（HTTP、錯誤、守衛、常數、小工具）；**不放業務流程**；子目錄見下表 |
 | `features/` | 依功能切分的模組；每包通常含 `api/`、`composables/`、`views/`、`routes.ts`、`types/` |
 | `features/_template/` | 新功能複製用骨架，非執行路徑 |
 | `layouts/` | 全站版面：`MainLayout`、`AdminLayout` |
-| `router/` | 建立 router、合併 feature 路由、`beforeEach`（決策邏輯在 `core/navigationGuard`） |
+| `router/` | 建立 router、合併 feature 路由、`beforeEach`（決策邏輯在 `core/router/navigationGuard`） |
 | `stores/` | Pinia 全域狀態（登入 `auth`、主題 `theme` 等） |
 
 ---
 
-## `core/` 檔案職責對照（精簡）
+## `core/` 子目錄與檔案職責（精簡）
 
-| 檔案 | 職責 |
+| 路徑 | 職責 |
 |------|------|
-| `request.ts` | Axios 單例、`withCredentials`、回應攔截（`AUTH_TOKEN_EXPIRED` 換證佇列與重試）、委派 `handleError` |
-| `handlingErrors.ts` | 將 Axios 錯誤轉 UI（`ElMessage`／`ElMessageBox`）、`SILENT_CODES` 等 |
-| `errors.ts` | 前端 `AppError` 等型別，與攔截器拋錯格式銜接 composable |
-| `types.ts` | 跨模組型別：`UserRole`、`SystemModuleCode`、`PaginatedData`、`MenuItem`、Route 擴充等 |
-| `navigationGuard.ts` | 路由可否進入的**純函式**（auth、role、module）；供 `router/index.ts` 使用 |
-| `constants.ts` | 全站常數（如站內連結、GitHub 圖示 URL、角色顯示名對照） |
-| `date.ts` | 日期／時間格式化等純函式 |
-| `iconDisplay.ts` | 判斷字串是否以 `<img>` 呈現（與 `BasePageHeader` 等圖示慣例一致） |
-| `messageBoxDefaults.ts` | `ElMessageBox` 共用選項（如 `dangerouslyUseHTMLString` 政策） |
-| `appErrorFeedback.ts` | Composable `catch` 用：`showComposableApiErrorToast` 僅在錯誤未經 `handleError` 處理時補 toast |
+| **`core/http/request.ts`** | Axios 單例、`withCredentials`、回應攔截（`AUTH_TOKEN_EXPIRED` 換證佇列與重試）、委派 `handleError` |
+| **`core/http/handlingErrors.ts`** | 將 Axios 錯誤轉 UI（`ElMessage`／`ElMessageBox`）、`SILENT_CODES` 等 |
+| **`core/http/errors.ts`** | 前端 `AppError` 等型別，與攔截器拋錯格式銜接 composable |
+| **`core/types.ts`**（根目錄） | 跨模組型別：`UserRole`、`SystemModuleCode`、`PaginatedData`、`MenuItem`、Route 擴充等 |
+| **`core/router/navigationGuard.ts`** | 路由可否進入的**純函式**（auth、role、module）；供 `router/index.ts` 使用 |
+| **`core/constants.ts`**（根目錄） | 全站常數（如站內連結、GitHub 圖示 URL、角色顯示名對照） |
+| **`core/utils/date.ts`** | 日期／時間格式化等純函式 |
+| **`core/utils/iconDisplay.ts`** | 判斷字串是否以 `<img>` 呈現（與 `BasePageHeader` 等圖示慣例一致） |
+| **`core/ui/messageBoxDefaults.ts`** | `ElMessageBox` 共用選項（Alert／刪除確認等） |
+| **`core/ui/appErrorFeedback.ts`** | Composable `catch` 用：`showComposableApiErrorToast` 僅在錯誤未經 `handleError` 處理時補 toast |
+| **`core/ui/confirmDelete.ts`** | 刪除確認 → API → 成功／失敗 toast（與 `useBaseList` 共用） |
 
-**維護備註**：`core/` 目前為**扁平**目錄，檔案會隨專案成長變多；若未來要拆分，可考慮子目錄例如 `core/http/`（request + errors + handling）、`core/router/`（navigationGuard）、`core/ui/`（messageBoxDefaults、appErrorFeedback）—**僅建議**，重構時需同步 `import` 路徑與本表。
+**Import 慣例**：`@/core/http/request`、`@/core/http/errors`、`@/core/router/navigationGuard`、`@/core/ui/appErrorFeedback`、`@/core/utils/date` 等；`types`／`constants` 仍為 `@/core/types`、`@/core/constants`。
 
 ---
 
 ## 認證與 HTTP（Web + Cookie）
 
 - 後端以 **HttpOnly Cookie** 下發 `access_token`／`refresh_token`；前端 **無法** 用 `document.cookie` 讀取 refresh 是否存在。
-- **`request.ts`**：`axios.create({ withCredentials: true })`；不在請求攔截器注入 `Authorization`（舊版記憶體 Bearer 已移除）。
+- **`core/http/request.ts`**：`axios.create({ withCredentials: true })`；不在請求攔截器注入 `Authorization`（舊版記憶體 Bearer 已移除）。
 - **換證**：API 回 `code === 'AUTH_TOKEN_EXPIRED'` 時，攔截器以**獨立** `axios.post` 呼叫 `/v1/auth/refresh`（同樣 `withCredentials`），成功後依 **Set-Cookie** 重試原請求；並行請求進入**佇列**等單次 refresh 完成。
 - **登出**：須先呼叫 **`authAPI.logout()`** 清除伺服器 Cookie，再 `authStore.logout()` 與導頁（導覽列／後台側欄已對齊；`useAuth.logout` 亦同）。
 - **`stores/auth`**：`persist` 僅 `user`；`loginSuccess`／`refreshSuccess` 不保存 JWT 字串於記憶體。
@@ -141,8 +142,8 @@
 | `vite.config.ts` 的 `Components.dirs` | 模板元件是否仍解析得到；**Base 檔名與模板標籤**是否一致 |
 | `vite.config.ts` 的 `IconsResolver`／`enabledCollections` | 模板圖示前綴、是否已安裝對應 `@iconify-json/*` |
 | `core/types.ts` 的 `SystemModuleCode` | `router` 各路由 `meta.requiredModule`、`TheHeader.vue` 導覽、`stores/auth`；後端模組代碼 |
-| `core/navigationGuard.ts` | `router/index.ts` 的 `beforeEach` 內 `notify` 與提示文案 |
-| `core/request.ts`（換證、Cookie、`withCredentials`） | 登入／登出／過期流程；後端 Cookie 名稱與 `AUTH_TOKEN_EXPIRED` 行為 |
+| `core/router/navigationGuard.ts` | `router/index.ts` 的 `beforeEach` 內 `notify` 與提示文案 |
+| `core/http/request.ts`（換證、Cookie、`withCredentials`） | 登入／登出／過期流程；後端 Cookie 名稱與 `AUTH_TOKEN_EXPIRED` 行為 |
 | `stores/auth.ts` | 導覽列 `isLoggedIn`／`hasModule`、路由守衛與登出是否仍呼叫 `authAPI.logout` |
 | `router/index.ts` 的 `children` **合併順序** | 多規則同時匹配時的優先權 |
 | 新增或改名某 feature 的 `routes.ts` | 是否已 `import` 並 spread 至正確 Layout |
@@ -157,4 +158,4 @@
 
 **優點**：Feature 邊界清楚（api／composables／views／routes）、列表重用 `useBaseList`、路由守衛與 HTTP 分層、Cookie 認證後前端狀態單純。
 
-**可改進**：`core/` 檔案隨功能增加易顯扁平、搜尋成本略高—可規劃子目錄分包（見上文「維護備註」）；`handlingErrors` 與 `request` 的職責邊界維持單向（攔截器 → `handleError` → `AppError`）即可長期維護。
+**可改進**：`handlingErrors` 與 `request` 的職責邊界維持單向（攔截器 → `handleError` → `AppError`）即可長期維護；新增基建時優先對應子目錄（`http`／`router`／`ui`／`utils`）再放入。

@@ -1,4 +1,4 @@
-import { AppError } from '@/core/errors'
+import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { adminModuleAPI } from '../api'
 import type {
   AccessLogQueryParams,
@@ -7,7 +7,14 @@ import type {
   UpdateSystemModuleData,
 } from '../types'
 
-export function useAdminModule() {
+export interface UseAdminModuleOptions {
+  /** Auto-fetch module list on mount (for AdminModuleSetting). */
+  autoFetchModules?: boolean
+  /** Auto-fetch access logs on mount (for AdminModuleAudit). */
+  autoFetchLogs?: boolean
+}
+
+export function useAdminModule(options?: UseAdminModuleOptions) {
   // --- 模組設定 ---
   const modules = ref<SystemModuleItem[]>([])
   const isLoadingModules = ref(false)
@@ -19,10 +26,7 @@ export function useAdminModule() {
       if (res.result) modules.value = res.data
     } catch (error) {
       modules.value = [] // 發生錯誤時清空資料
-      if (error instanceof AppError && !error.handled) {
-        if (error.code === 'RES_NOT_FOUND') return // 404 靜默處理
-        ElMessage.error('載入模組失敗')
-      }
+      showComposableApiErrorToast(error, '載入模組失敗', { silentCodes: ['RES_NOT_FOUND'] })
     } finally {
       isLoadingModules.value = false
     }
@@ -35,9 +39,7 @@ export function useAdminModule() {
       await fetchModules()
       return true
     } catch (error) {
-      if (error instanceof AppError && !error.handled) {
-        ElMessage.error('建立失敗')
-      }
+      showComposableApiErrorToast(error, '建立失敗')
       return false
     }
   }
@@ -49,9 +51,7 @@ export function useAdminModule() {
       await fetchModules()
       return true
     } catch (error) {
-      if (error instanceof AppError && !error.handled) {
-        ElMessage.error('更新失敗')
-      }
+      showComposableApiErrorToast(error, '更新失敗')
       return false
     }
   }
@@ -65,9 +65,7 @@ export function useAdminModule() {
       ElMessage.success('刪除成功')
       await fetchModules()
     } catch (error) {
-      if (error instanceof AppError && !error.handled) {
-        ElMessage.error('刪除失敗')
-      }
+      showComposableApiErrorToast(error, '刪除失敗')
     }
   }
 
@@ -94,10 +92,7 @@ export function useAdminModule() {
     } catch (error) {
       accessLogs.value = [] // 發生錯誤時清空資料
       totalLogs.value = 0
-      if (error instanceof AppError && !error.handled) {
-        if (error.code === 'RES_NOT_FOUND') return // 404 靜默處理
-        ElMessage.error('載入審核清單失敗')
-      }
+      showComposableApiErrorToast(error, '載入審核清單失敗', { silentCodes: ['RES_NOT_FOUND'] })
     } finally {
       isLoadingLogs.value = false
     }
@@ -109,9 +104,7 @@ export function useAdminModule() {
       ElMessage.success('已核准權限')
       await fetchAccessLogs()
     } catch (error) {
-      if (error instanceof AppError && !error.handled) {
-        ElMessage.error('核准失敗')
-      }
+      showComposableApiErrorToast(error, '核准失敗')
     }
   }
 
@@ -122,10 +115,15 @@ export function useAdminModule() {
       ElMessage.success('已撤銷/拒絕權限')
       await fetchAccessLogs()
     } catch (error) {
-      if (error instanceof AppError && !error.handled) {
-        ElMessage.error('操作失敗')
-      }
+      showComposableApiErrorToast(error, '操作失敗')
     }
+  }
+
+  if (options?.autoFetchModules) {
+    onMounted(() => { void fetchModules() })
+  }
+  if (options?.autoFetchLogs) {
+    onMounted(() => { void fetchAccessLogs() })
   }
 
   return {

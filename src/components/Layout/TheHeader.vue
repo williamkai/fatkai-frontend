@@ -8,19 +8,39 @@ const authStore = useAuthStore()
 const isMenuOpen = ref(false)
 
 const links = computed<MenuItem[]>(() => {
-  const baseLinks: MenuItem[] = [
+  const guestLinks: MenuItem[] = [
     { name: '首頁', path: '/' },
     { name: '使用指南', path: '/guide' },
     { name: '關於', path: '/about' },
   ]
 
   if (!authStore.isLoggedIn) {
-    return baseLinks
+    return guestLinks
   }
 
-  const publicAuthLinks: MenuItem[] = [{ name: '帳戶設定', path: '/user/profile' }]
+  const authBaseLinks: MenuItem[] = [{ name: '首頁', path: '/' }]
+  const canViewDashboard = [
+    SystemModuleCode.DIET_LOG,
+    SystemModuleCode.WORKOUT_LOG,
+    SystemModuleCode.BODY_METRIC,
+  ].some((moduleCode) => authStore.hasModule(moduleCode))
 
   const authMenuGroups: MenuItem[] = [
+    ...(canViewDashboard
+      ? [
+          {
+            name: '統計分析',
+            children: [{ name: '分析總覽', path: '/analytics' }],
+          } satisfies MenuItem,
+        ]
+      : []),
+    {
+      name: '更多',
+      children: [
+        { name: '使用指南', path: '/guide' },
+        { name: '關於', path: '/about' },
+      ],
+    },
     {
       name: '紀錄',
       children: [
@@ -59,7 +79,7 @@ const links = computed<MenuItem[]>(() => {
     })
     .filter((group) => group.children && group.children.length > 0)
 
-  const finalLinks = [...baseLinks, ...publicAuthLinks, ...filteredAuthGroups]
+  const finalLinks = [...authBaseLinks, ...filteredAuthGroups]
 
   return finalLinks
 })

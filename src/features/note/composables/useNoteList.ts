@@ -1,4 +1,4 @@
-import { AppError } from '@/core/errors'
+import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { noteAPI } from '../api'
 import type { NoteRead, NoteQueryParams } from '../types'
 
@@ -25,9 +25,7 @@ export function useNoteList(options?: UseNoteListOptions) {
 
   const handleDelete = (note: NoteRead) => {
     baseDelete(note.id, `確定要永久刪除「${note.title}」嗎？`, (err: unknown) => {
-      if (err instanceof AppError && !err.handled) {
-        ElMessage.error('刪除失敗，請稍後再試')
-      }
+      showComposableApiErrorToast(err, '刪除失敗，請稍後再試')
     })
   }
 

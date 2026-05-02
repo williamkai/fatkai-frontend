@@ -1,12 +1,13 @@
 <script setup lang="ts">
 /** 本元件依賴 food-library 的型別與 useFoodList（選餐／搜尋）；變更食物庫 API 時需一併確認此處 */
 import type { FoodItem } from '@/features/food-library/types'
-import { type MealType } from '../types'
+import { type MealType, type BatchCreateDietLogData } from '../types'
 
 const props = defineProps<{
   visible: boolean
   defaultMealType: MealType
   recordDate: string
+  createBatchLog: (data: BatchCreateDietLogData) => Promise<boolean>
 }>()
 
 const emit = defineEmits<{
@@ -18,7 +19,6 @@ const { foodList, queryParams, handleSearch, isLoading, fetchFoods, totalItems, 
   useFoodList()
 
 const { basket, addToBasket, removeFromBasket, clearBasket, basketTotalCalories } = useDietBasket()
-const { createBatchLog } = useDietLog()
 const showCreateDialog = ref(false)
 const isBasketExpanded = ref(true)
 
@@ -39,16 +39,17 @@ watch(
   },
 )
 
-let searchTimeout: ReturnType<typeof setTimeout>
+let searchTimeout: ReturnType<typeof setTimeout> | null = null
 watch(
   () => queryParams.keyword,
   () => {
-    clearTimeout(searchTimeout)
+    clearTimeout(searchTimeout ?? undefined)
     searchTimeout = setTimeout(() => {
       handleSearch()
     }, 500)
   },
 )
+onBeforeUnmount(() => { if (searchTimeout) clearTimeout(searchTimeout) })
 
 const handleAddToBasket = (food: FoodItem) => {
   addToBasket(food, props.defaultMealType, props.recordDate)
@@ -69,7 +70,7 @@ const handleBatchSave = async () => {
       record_at: item.record_at,
     }))
 
-    const success = await createBatchLog({ items: submitItems })
+    const success = await props.createBatchLog({ items: submitItems })
     if (success) {
       emit('success')
       emit('update:visible', false)
@@ -196,7 +197,7 @@ const closeDrawer = () => emit('update:visible', false)
           />
         </div>
 
-        <div v-else class="text-center py-12">
+        <div v-if="!isLoading && foodList.length === 0" class="text-center py-12">
           <div
             class="w-16 h-16 bg-gray-100 dark:bg-zinc-800 rounded-full flex items-center justify-center text-3xl mx-auto mb-4 grayscale opacity-50"
           >

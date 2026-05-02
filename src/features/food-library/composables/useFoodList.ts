@@ -1,4 +1,4 @@
-import { showComposableApiErrorToast } from '@/core/appErrorFeedback'
+import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { foodItemAPI } from '../api'
 import type { FoodItem, FoodQueryParams, CreateFoodData } from '../types'
 
@@ -70,7 +70,6 @@ export function useFoodList(options?: UseFoodListOptions) {
     queryParams,
     fetchFoods,
     handleSearch,
-    handleSortChange: handleSearch,
     changePage,
     createFood,
     updateFood,
