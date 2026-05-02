@@ -20,6 +20,9 @@ export function useWorkoutLog() {
 
   const dateRange = ref({ start: '', end: '' })
 
+  // 版本計數：確保只有最新一次請求的結果會寫入狀態
+  let fetchVersion = 0
+
   const calculateRange = (mode: ViewMode, dateObj: Date) => {
     const d = new Date(dateObj)
     const year = d.getFullYear()
@@ -41,6 +44,7 @@ export function useWorkoutLog() {
   }
 
   const fetchWorkoutLogs = async () => {
+    const currentVersion = ++fetchVersion
     loading.value = true
     try {
       const params: WorkoutLogQueryParams = {
@@ -55,14 +59,18 @@ export function useWorkoutLog() {
       }
 
       const res = await workoutLogAPI.list(params)
+      if (currentVersion !== fetchVersion) return
       if (res.result) {
         logs.value = res.data.items
       }
     } catch (error) {
+      if (currentVersion !== fetchVersion) return
       logs.value = []
       showComposableApiErrorToast(error, '載入資料失敗，請稍後再試', { silentCodes: ['RES_NOT_FOUND'] })
     } finally {
-      loading.value = false
+      if (currentVersion === fetchVersion) {
+        loading.value = false
+      }
     }
   }
 

@@ -13,10 +13,11 @@ const emit = defineEmits<{
 
 const vditorRef = ref<HTMLDivElement | null>(null)
 const vditorInstance = ref<Vditor | null>(null)
+const isMounted = ref(false)
 const { uploadImage } = useNoteUpload()
 
 const initVditor = () => {
-  if (!vditorRef.value) return
+  if (!isMounted.value || !vditorRef.value) return
 
   vditorInstance.value = new Vditor(vditorRef.value, {
     height: 500,
@@ -49,12 +50,14 @@ const initVditor = () => {
 }
 
 onMounted(() => {
+  isMounted.value = true
   nextTick(() => {
     initVditor()
   })
 })
 
 onBeforeUnmount(() => {
+  isMounted.value = false
   if (vditorInstance.value) {
     try {
       vditorInstance.value.destroy()

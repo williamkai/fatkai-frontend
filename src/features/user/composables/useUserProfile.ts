@@ -1,5 +1,5 @@
+import axios from 'axios'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
-import { authAPI } from '@/features/auth/api'
 import type { UserInfo } from '@/features/auth/types'
 import { userAPI } from '../api'
 import type { UpdateProfileData, UserDetail } from '../types'
@@ -46,12 +46,10 @@ export function useUserProfile() {
     if (!snapshot) return
     if (!sessionPermissionDiffers(snapshot, detail)) return
     try {
-      // 【重要改動】不再傳入 refresh_token
-      const r = await authAPI.refresh({})
-      if (r.result && r.data) {
-        // Cookie 換證：憑證由 Set-Cookie 更新，store 不接收 payload（與 refreshSuccess() 簽名一致）
-        authStore.refreshSuccess()
-      }
+      // 直接呼叫 axios 繞過攔截器，避免 AUTH_TOKEN_EXPIRED 被攔截器先行強制登出
+      const baseURL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'
+      await axios.post(`${baseURL}/v1/auth/refresh`, {}, { withCredentials: true })
+      authStore.refreshSuccess()
     } catch (error) {
       showComposableApiErrorToast(error, '權限已更新，請重新登入以同步憑證', { variant: 'warning' })
     }

@@ -2,6 +2,12 @@ import type { RouteRecordRaw } from 'vue-router'
 
 const routes: RouteRecordRaw[] = [
   {
+    path: 'files',
+    name: 'admin-files',
+    component: () => import('./views/AdminFileView.vue'),
+    meta: { title: '檔案管理' },
+  },
+  {
     path: 'users',
     name: 'admin-users',
     component: () => import('./views/AdminUserView.vue'),
