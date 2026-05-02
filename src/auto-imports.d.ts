@@ -73,6 +73,7 @@ declare global {
   const toValue: typeof import('vue').toValue
   const triggerRef: typeof import('vue').triggerRef
   const unref: typeof import('vue').unref
+  const useAdminFile: typeof import('./features/admin/composables/useAdminFile').useAdminFile
   const useAdminModule: typeof import('./features/admin/composables/useAdminModule').useAdminModule
   const useAdminRole: typeof import('./features/admin/composables/useAdminRole').useAdminRole
   const useAdminUser: typeof import('./features/admin/composables/useAdminUser').useAdminUser

@@ -2,6 +2,9 @@
 import { useAdminFile } from '../composables/useAdminFile'
 
 const { isLoading, files, orphanCount, deleteFile, purgeOrphans } = useAdminFile()
+
+const apiBase = import.meta.env.VITE_API_BASE_URL || ''
+const filePreviewUrl = (url: string) => `${apiBase}${url}`
 </script>
 
 <template>
@@ -74,7 +77,7 @@ const { isLoading, files, orphanCount, deleteFile, purgeOrphans } = useAdminFile
 
         <el-table-column label="預覽" width="80" align="center">
           <template #default="{ row }">
-            <a :href="row.url" target="_blank" class="text-blue-500 hover:text-blue-700">
+            <a :href="filePreviewUrl(row.url)" target="_blank" class="text-blue-500 hover:text-blue-700">
               <el-icon><i-ep-picture /></el-icon>
             </a>
           </template>

@@ -99,6 +99,7 @@
     "toValue": true,
     "triggerRef": true,
     "unref": true,
+    "useAdminFile": true,
     "useAdminModule": true,
     "useAdminRole": true,
     "useAdminUser": true,
