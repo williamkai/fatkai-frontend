@@ -7,6 +7,7 @@
  *   - Own all ElMessage feedback; components only emit.
  *   - Declare an explicit return type interface.
  */
+import type { Ref } from 'vue'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { templateAPI } from '../api'
 import type { CreateTemplateData, TemplateItem, TemplateQueryParams, UpdateTemplateData } from '../types'
@@ -17,9 +18,9 @@ export interface UseTemplateListOptions {
 }
 
 export interface UseTemplateListReturn {
-  isLoading: ReturnType<typeof ref<boolean>>
-  list: ReturnType<typeof ref<TemplateItem[]>>
-  totalItems: ReturnType<typeof ref<number>>
+  isLoading: Ref<boolean>
+  list: Ref<TemplateItem[]>
+  totalItems: Ref<number>
   queryParams: TemplateQueryParams
   fetchItems: () => Promise<void>
   handleSearch: () => void
