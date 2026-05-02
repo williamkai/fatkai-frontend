@@ -108,6 +108,7 @@ declare module 'vue' {
     IEpLock: typeof import('~icons/ep/lock')['default']
     IEpMenu: typeof import('~icons/ep/menu')['default']
     IEpMessage: typeof import('~icons/ep/message')['default']
+    IEpPicture: typeof import('~icons/ep/picture')['default']
     IEpPlus: typeof import('~icons/ep/plus')['default']
     IEpReading: typeof import('~icons/ep/reading')['default']
     IEpSearch: typeof import('~icons/ep/search')['default']

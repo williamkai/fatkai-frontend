@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { SystemModuleCode } from '@/core/types'
 import AnalyticsModuleTabs from '../components/AnalyticsModuleTabs.vue'
-import WorkoutAnalyticsToolbar from '../components/WorkoutAnalyticsToolbar.vue'
 import WorkoutAnalyticsSummary from '../components/WorkoutAnalyticsSummary.vue'
+import WorkoutAnalyticsToolbar from '../components/WorkoutAnalyticsToolbar.vue'
 import WorkoutAnalyticsTrendCharts from '../components/WorkoutAnalyticsTrendCharts.vue'
 import { useAnalyticsWorkout } from '../composables/useAnalyticsWorkout'
 import type { AnalyticsDataTab, SummaryExerciseButtonItem } from '../types'
@@ -29,8 +29,6 @@ const {
   updateMinWeightThreshold,
   resetFilters,
   applyFilters,
-  fetchMetadata,
-  fetchDashboard,
 } = useAnalyticsWorkout()
 
 const tabButtons = computed<Array<{ key: AnalyticsDataTab; label: string; enabled: boolean }>>(
@@ -107,7 +105,7 @@ watch(summaryExerciseButtons, (buttons) => {
     <BasePageHeader
       title="統計分析"
       subtitle="健身與飲食總覽"
-      icon="/public/images/analytics/data-governance.png"
+      icon="/images/analytics/datagovernance.png"
       theme="indigo"
       layout="center"
     />
@@ -165,7 +163,9 @@ watch(summaryExerciseButtons, (buttons) => {
             </BaseCard>
             <BaseCard v-else class="space-y-4">
               <div class="font-bold text-base text-center">
-                {{ activeSummaryExerciseItem.partName }}｜{{ activeSummaryExerciseItem.exercise.exerciseName }}
+                {{ activeSummaryExerciseItem.partName }}｜{{
+                  activeSummaryExerciseItem.exercise.exerciseName
+                }}
               </div>
               <div
                 v-if="activeSummaryExerciseItem.exercise.dates.length === 0"
@@ -177,7 +177,9 @@ watch(summaryExerciseButtons, (buttons) => {
                 <table class="min-w-max w-full text-sm">
                   <thead>
                     <tr class="border-b border-gray-200 dark:border-zinc-700">
-                      <th class="text-left font-bold py-2 pr-4 sticky left-0 bg-white dark:bg-zinc-800">
+                      <th
+                        class="text-left font-bold py-2 pr-4 sticky left-0 bg-white dark:bg-zinc-800"
+                      >
                         日期
                       </th>
                       <th
