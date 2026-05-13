@@ -1,7 +1,7 @@
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { AppError } from '@/core/http/errors'
 import { authAPI } from '../api'
-import type { LoginData, RegisterData, ResendVerificationData, VerifyEmailData } from '../types'
+import type { LoginData, RegisterData, ResendVerificationData, TokenPayload, VerifyEmailData } from '../types'
 
 export function useAuth() {
   const isLoading = ref(false)
@@ -82,6 +82,33 @@ export function useAuth() {
     }
   }
 
+  const googleLogin = async () => {
+    isLoading.value = true
+    try {
+      const res = await authAPI.googleLogin()
+      sessionStorage.setItem('google_oauth_state', res.data.state)
+      // 跳轉後頁面離開，isLoading 不需 finally 重設
+      window.location.href = res.data.authorization_url
+    } catch (error) {
+      showComposableApiErrorToast(error, 'Google 登入失敗')
+      isLoading.value = false
+    }
+  }
+
+  const googleCallback = async (code: string, state: string): Promise<TokenPayload | null> => {
+    isLoading.value = true
+    try {
+      const res = await authAPI.googleCallback({ code, state })
+      ElMessage.success('登入成功')
+      return res.data
+    } catch (error) {
+      showComposableApiErrorToast(error, 'Google 登入驗證失敗')
+      return null
+    } finally {
+      isLoading.value = false
+    }
+  }
+
   return {
     isLoading,
     login,
@@ -89,5 +116,7 @@ export function useAuth() {
     verifyEmail,
     resendVerification,
     logout,
+    googleLogin,
+    googleCallback,
   }
 }

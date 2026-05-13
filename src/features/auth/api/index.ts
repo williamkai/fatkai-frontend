@@ -7,6 +7,8 @@ import type {
   ResendVerificationData,
   TokenPayload,
   VerifyEmailData,
+  GoogleLoginUrlResponse,
+  GoogleCallbackData,
 } from '../types'
 
 export const authAPI = {
@@ -28,4 +30,10 @@ export const authAPI = {
     return request.post<Record<string, string>>('/v1/auth/resend-verification', data)
   },
   logout: () => request.post('/v1/auth/logout'),
+
+  googleLogin: () => request.get<GoogleLoginUrlResponse>('/v1/auth/google/login'),
+
+  googleCallback: (data: GoogleCallbackData) => {
+    return request.post<TokenPayload>('/v1/auth/google/callback', data)
+  },
 }

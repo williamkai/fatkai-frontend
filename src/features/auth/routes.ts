@@ -25,6 +25,13 @@ const routes: RouteRecordRaw[] = [
     component: () => import('./views/ResendVerificationView.vue'),
     meta: { title: '重發驗證信', requiresGuest: true },
   },
+  {
+    path: '/auth/google/callback',
+    name: 'GoogleCallback',
+    component: () => import('./views/GoogleCallbackView.vue'),
+    meta: { title: 'Google 登入中...' },
+    // 不加 requiresGuest：Google redirect 回來時不限登入狀態
+  },
 ]
 
 export default routes

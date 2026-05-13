@@ -151,16 +151,12 @@ body {
  * （頂部請用 `sticky top-24` 與 --site-sticky-sidebar-top 對齊；筆記詳情與使用指南右欄共用）
  */
 .app-sticky-sidebar-viewport {
-  max-height: calc(
-    100vh - var(--site-sticky-sidebar-top) - var(--site-footer-safe) - 0.75rem
-  );
+  max-height: calc(100vh - var(--site-sticky-sidebar-top) - var(--site-footer-safe) - 0.75rem);
 }
 
 @supports (height: 100dvh) {
   .app-sticky-sidebar-viewport {
-    max-height: calc(
-      100dvh - var(--site-sticky-sidebar-top) - var(--site-footer-safe) - 0.75rem
-    );
+    max-height: calc(100dvh - var(--site-sticky-sidebar-top) - var(--site-footer-safe) - 0.75rem);
   }
 }
 
@@ -204,6 +200,14 @@ body {
 }
 .el-input.app-form-input-focus-amber .el-input__wrapper.is-focus {
   box-shadow: 0 0 0 1px #f59e0b inset !important;
+}
+
+/* Auth 頁：次要按鈕（如 Google 登入）暗色背景，避免 EP 預設仍是白底 */
+.dark .app-auth-form .el-button:not(.el-button--primary) {
+  @apply bg-zinc-800! border-zinc-700! text-gray-200!;
+}
+.dark .app-auth-form .el-button:not(.el-button--primary):hover {
+  @apply bg-zinc-700! border-zinc-600!;
 }
 
 /* =============================================

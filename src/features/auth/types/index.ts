@@ -45,3 +45,13 @@ export interface ResendVerificationData {
   email: string
   turnstile_token: string
 }
+
+export interface GoogleLoginUrlResponse {
+  authorization_url: string
+  state: string
+}
+
+export interface GoogleCallbackData {
+  code: string
+  state: string
+}
