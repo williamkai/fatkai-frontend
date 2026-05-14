@@ -9,7 +9,9 @@ declare global {
   const EffectScope: typeof import('vue').EffectScope
   const ElMessage: typeof import('element-plus').ElMessage
   const ElMessageBox: typeof import('element-plus').ElMessageBox
+  const ONBOARDING_PROFILE_STEP_COUNT: typeof import('./features/onboarding/composables/useOnboardingWizard').ONBOARDING_PROFILE_STEP_COUNT
   const acceptHMRUpdate: typeof import('pinia').acceptHMRUpdate
+  const applyUserDetailToAuthStore: typeof import('./features/user/composables/userDetailSession').applyUserDetailToAuthStore
   const computed: typeof import('vue').computed
   const createApp: typeof import('vue').createApp
   const createPinia: typeof import('pinia').createPinia
@@ -60,6 +62,7 @@ declare global {
   const reactive: typeof import('vue').reactive
   const readonly: typeof import('vue').readonly
   const ref: typeof import('vue').ref
+  const refreshTokenIfSessionDriftedOnUserDetail: typeof import('./features/user/composables/userDetailSession').refreshTokenIfSessionDriftedOnUserDetail
   const resolveComponent: typeof import('vue').resolveComponent
   const setActivePinia: typeof import('pinia').setActivePinia
   const setMapStoreSuffix: typeof import('pinia').setMapStoreSuffix
@@ -96,6 +99,9 @@ declare global {
   const useNote: typeof import('./features/note/composables/useNote').useNote
   const useNoteList: typeof import('./features/note/composables/useNoteList').useNoteList
   const useNoteUpload: typeof import('./features/note/composables/useNoteUpload').useNoteUpload
+  const useOnboarding: typeof import('./features/onboarding/composables/useOnboarding').useOnboarding
+  const useOnboardingBodyStep: typeof import('./features/onboarding/composables/useOnboardingWizard').useOnboardingBodyStep
+  const useOnboardingProfileWizard: typeof import('./features/onboarding/composables/useOnboardingWizard').useOnboardingProfileWizard
   const useRestTimer: typeof import('./features/workout-log/composables/useRestTimer').useRestTimer
   const useRoute: typeof import('vue-router').useRoute
   const useRouter: typeof import('vue-router').useRouter
@@ -148,6 +154,12 @@ declare global {
   // @ts-ignore
   export type { UseNoteListOptions } from './features/note/composables/useNoteList'
   import('./features/note/composables/useNoteList')
+  // @ts-ignore
+  export type { UseOnboardingProfileWizardReturn, UseOnboardingBodyStepReturn } from './features/onboarding/composables/useOnboardingWizard'
+  import('./features/onboarding/composables/useOnboardingWizard')
+  // @ts-ignore
+  export type { UseUserProfileOptions } from './features/user/composables/useUserProfile'
+  import('./features/user/composables/useUserProfile')
   // @ts-ignore
   export type { ViewMode } from './features/workout-log/composables/useWorkoutLog'
   import('./features/workout-log/composables/useWorkoutLog')

@@ -1,0 +1,139 @@
+<script setup lang="ts">
+import { useOnboardingBodyStep } from '../composables/useOnboardingWizard'
+
+const router = useRouter()
+const { isSubmitting, bodyForm, activityOptions, submitBodyAndGoHome } = useOnboardingBodyStep()
+
+const goBackProfile = () => {
+  void router.push({ name: 'OnboardingProfile' })
+}
+</script>
+
+<template>
+  <div class="flex min-h-screen flex-col items-center justify-center px-4 py-8 sm:px-6 sm:py-10">
+    <BaseCard class="w-full max-w-xl border-t-4 border-indigo-600 p-5 sm:p-8">
+      <h1 class="text-lg font-black text-gray-900 sm:text-xl dark:text-white">體態初值</h1>
+      <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">
+        建立一筆今日身體數據，系統可計算 BMR／TDEE 等參考值（與個人設定頁相同邏輯）。
+      </p>
+
+      <div class="mt-6 space-y-5">
+        <div class="form-field">
+          <label class="field-label">紀錄日期</label>
+          <el-date-picker
+            v-model="bodyForm.record_date"
+            type="date"
+            value-format="YYYY-MM-DD"
+            placeholder="選擇日期"
+            class="w-full!"
+          />
+        </div>
+
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div class="form-field">
+            <label class="field-label">體重 <span class="field-unit">kg</span></label>
+            <el-input-number
+              v-model="bodyForm.weight"
+              :min="0"
+              :step="0.1"
+              :precision="1"
+              class="w-full!"
+              controls-position="right"
+            />
+          </div>
+          <div class="form-field">
+            <label class="field-label">身高 <span class="field-unit">cm</span></label>
+            <el-input-number
+              v-model="bodyForm.height"
+              :min="0"
+              :step="0.5"
+              :precision="1"
+              class="w-full!"
+              controls-position="right"
+            />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div class="form-field">
+            <label class="field-label">體脂率 <span class="field-unit">%</span></label>
+            <el-input-number
+              v-model="bodyForm.body_fat"
+              :min="0"
+              :max="80"
+              :step="0.1"
+              :precision="1"
+              class="w-full!"
+              controls-position="right"
+            />
+          </div>
+          <div class="form-field">
+            <label class="field-label">活動量</label>
+            <el-select v-model="bodyForm.activity_level" placeholder="選擇活動量" class="w-full!">
+              <el-option
+                v-for="item in activityOptions"
+                :key="item.value"
+                :label="item.label"
+                :value="item.value"
+              >
+                <div class="flex flex-col py-0.5">
+                  <span class="text-sm font-bold">{{ item.label }}</span>
+                  <span class="text-xs opacity-60">{{ item.desc }}</span>
+                </div>
+              </el-option>
+            </el-select>
+          </div>
+        </div>
+
+        <p
+          class="rounded-xl bg-gray-50 p-3 text-xs leading-relaxed text-gray-500 dark:bg-zinc-800/60 dark:text-zinc-400"
+        >
+          BMR 與 TDEE 將根據體重、身高、體脂率與活動量自動計算。
+        </p>
+      </div>
+
+      <div class="mt-8 flex flex-col-reverse gap-3 sm:flex-row sm:justify-between sm:gap-4">
+        <button
+          type="button"
+          class="rounded-xl border border-gray-200 px-5 py-2.5 text-sm font-bold text-gray-700 transition-colors hover:bg-gray-50 dark:border-zinc-600 dark:text-gray-200 dark:hover:bg-zinc-800"
+          @click="goBackProfile"
+        >
+          返回修改基本資料
+        </button>
+        <button
+          type="button"
+          :disabled="isSubmitting"
+          class="rounded-xl bg-indigo-600 px-6 py-2.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+          @click="submitBodyAndGoHome"
+        >
+          {{ isSubmitting ? '建立中…' : '完成並進入主畫面' }}
+        </button>
+      </div>
+    </BaseCard>
+  </div>
+</template>
+
+<style scoped>
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: #6b7280;
+  letter-spacing: 0.03em;
+}
+
+:global(.dark) .field-label {
+  color: #a1a1aa;
+}
+
+.field-unit {
+  margin-left: 2px;
+  font-weight: 400;
+  opacity: 0.6;
+}
+</style>
