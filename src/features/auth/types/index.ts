@@ -4,6 +4,7 @@ export interface UserInfo {
   username: string | null
   nickname: string | null
   role_name: string
+  gender: string | null
   active_modules: string[]
 }
 

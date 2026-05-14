@@ -30,6 +30,7 @@ declare module 'vue' {
     BasePageHeader: typeof import('./components/Base/BasePageHeader.vue')['default']
     BasePagination: typeof import('./components/Base/BasePagination.vue')['default']
     BaseTocList: typeof import('./components/Base/BaseTocList.vue')['default']
+    BlankLayout: typeof import('./layouts/BlankLayout.vue')['default']
     BodyMetricChartToolbar: typeof import('./features/body-metric/components/BodyMetricChartToolbar.vue')['default']
     BodyMetricFormDialog: typeof import('./features/body-metric/components/BodyMetricFormDialog.vue')['default']
     BodyMetricHistoryBoard: typeof import('./features/body-metric/components/BodyMetricHistoryBoard.vue')['default']

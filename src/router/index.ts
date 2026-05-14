@@ -19,6 +19,7 @@ import dietLogRoutes from '@/features/diet-log/routes'
 import exerciseLibraryRoutes from '@/features/exercise-library/routes'
 import foodLibraryRoutes from '@/features/food-library/routes'
 import homeRoutes from '@/features/home/routes'
+import onboardingRoutes from '@/features/onboarding/routes'
 import noteRoutes from '@/features/note/routes'
 import userprofileRoutes from '@/features/user/routes'
 import workoutLogRoutes from '@/features/workout-log/routes'
@@ -30,6 +31,8 @@ declare module 'vue-router' {
     allowedRoles?: UserRole[]
     requiredModule?: SystemModuleCode
     requiredModulesAny?: SystemModuleCode[]
+    /** 略過「需先填性別／基本資料」類守衛（例如初次設定頁自身） */
+    skipGenderGate?: boolean
   }
 }
 
@@ -63,6 +66,7 @@ const router = createRouter({
       },
       children: [...adminRoutes],
     },
+    ...onboardingRoutes,
     {
       path: '/:pathMatch(.*)*',
       redirect: '/',

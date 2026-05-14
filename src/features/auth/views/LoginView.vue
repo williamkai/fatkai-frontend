@@ -55,7 +55,8 @@ const handleSubmit = async () => {
     const data = await login(payload)
     if (data) {
       authStore.loginSuccess(data)
-      router.push('/home')
+      const hasGender = Boolean(data.user.gender?.trim())
+      void router.push(hasGender ? '/home' : { name: 'OnboardingIntro' })
     } else {
       loginForm.password = ''
       turnstileFieldRef.value?.reset()

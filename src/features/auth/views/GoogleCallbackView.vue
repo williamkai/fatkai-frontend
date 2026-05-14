@@ -32,7 +32,8 @@ onMounted(async () => {
   const data = await googleCallback(code, state)
   if (data) {
     authStore.loginSuccess(data)
-    router.replace('/home')
+    const hasGender = Boolean(data.user.gender?.trim())
+    void router.push(hasGender ? '/home' : { name: 'OnboardingIntro' })
   } else {
     isError.value = true
     statusMessage.value = 'Google 登入失敗，請重新嘗試'
