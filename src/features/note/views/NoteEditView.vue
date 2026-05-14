@@ -95,20 +95,19 @@ onMounted(loadInitialData)
         <VditorEditor v-model="form.content" />
       </BaseCard>
 
-      <div
-        class="bg-white dark:bg-zinc-900 p-6 rounded-3xl border border-gray-100 dark:border-zinc-800 flex items-center gap-4"
-      >
+      <div class="app-card rounded-3xl p-6 flex items-center gap-4">
         <div
           class="w-12 h-12 rounded-2xl bg-indigo-50 dark:bg-indigo-900/30 flex items-center justify-center text-indigo-500 shrink-0"
         >
           <el-icon :size="20"><i-ep-edit-pen /></el-icon>
         </div>
-        <div class="flex-1">
-          <label class="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1"
+        <div class="flex-1 min-w-0">
+          <label class="block text-[10px] font-black app-text-muted uppercase tracking-widest mb-1"
             >Tags (以逗號分隔)</label
           >
           <el-input
             v-model="form.tags"
+            class="note-tags-input"
             placeholder="例如: 想法, 專案開發, 讀書心得"
             variant="plain"
           />
@@ -138,5 +137,21 @@ onMounted(loadInitialData)
   .huge-title-input :deep(.el-input__inner) {
     font-size: 2.2rem;
   }
+}
+
+/* Tags：plain 輸入框跟隨 :root / .dark 的 --text-*（Element 預設未跟 html.dark） */
+.note-tags-input :deep(.el-input__wrapper) {
+  background-color: transparent !important;
+  box-shadow: none !important;
+  padding-left: 0;
+  padding-right: 0;
+}
+
+.note-tags-input :deep(.el-input__inner) {
+  color: var(--text-primary);
+}
+
+.note-tags-input :deep(.el-input__inner::placeholder) {
+  color: var(--text-secondary);
 }
 </style>

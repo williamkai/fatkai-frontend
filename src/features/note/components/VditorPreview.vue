@@ -2,6 +2,7 @@
 import Vditor from 'vditor'
 import 'vditor/dist/index.css'
 import { useThemeStore } from '@/stores/theme'
+import { getVditorCodeHighlightStyle } from '../constants/vditor-highlight-theme'
 
 const props = defineProps<{
   content: string
@@ -19,7 +20,7 @@ const renderPreview = async () => {
       current: themeStore.isDark ? 'dark' : 'light',
     },
     hljs: {
-      style: themeStore.isDark ? 'dracula' : 'github',
+      style: getVditorCodeHighlightStyle(themeStore.isDark),
       lineNumber: true,
     },
   })
