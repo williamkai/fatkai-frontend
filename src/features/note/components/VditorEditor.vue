@@ -52,6 +52,12 @@ const VDITOR_TOOLBAR: NonNullable<VditorCtorOptions['toolbar']> = [
   },
 ]
 
+/**
+ * Vditor 3.11.2+ 在切換編輯模式時仍會呼叫此回呼；未提供會拋「is not a function」。
+ * 空實作僅避免執行期錯誤，不自訂 WYSIWYG 浮動工具列。
+ */
+const noopCustomWysiwygToolbar: NonNullable<VditorCtorOptions['customWysiwygToolbar']> = () => {}
+
 const props = withDefaults(
   defineProps<{
     modelValue: string
@@ -108,6 +114,7 @@ const initVditor = () => {
     height: editorHeight.value,
     toolbar: VDITOR_TOOLBAR,
     mode: 'ir',
+    customWysiwygToolbar: noopCustomWysiwygToolbar,
     value: props.modelValue,
     cache: { enable: false },
     input: (val) => {

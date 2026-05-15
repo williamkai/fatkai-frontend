@@ -80,6 +80,7 @@ declare global {
   const useAdminModule: typeof import('./features/admin/composables/useAdminModule').useAdminModule
   const useAdminRole: typeof import('./features/admin/composables/useAdminRole').useAdminRole
   const useAdminUser: typeof import('./features/admin/composables/useAdminUser').useAdminUser
+  const useAnalyticsDiet: typeof import('./features/analytics/composables/useAnalyticsDiet').useAnalyticsDiet
   const useAnalyticsWorkout: typeof import('./features/analytics/composables/useAnalyticsWorkout').useAnalyticsWorkout
   const useAppToc: typeof import('./composables/useAppToc').useAppToc
   const useAttrs: typeof import('vue').useAttrs

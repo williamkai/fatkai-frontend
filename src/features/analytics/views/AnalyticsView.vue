@@ -1,9 +1,15 @@
 <script setup lang="ts">
 import { SystemModuleCode } from '@/core/types'
 import AnalyticsModuleTabs from '../components/AnalyticsModuleTabs.vue'
+import DietAnalyticsChart from '../components/DietAnalyticsChart.vue'
+import DietAnalyticsMonthCalendar from '../components/DietAnalyticsMonthCalendar.vue'
+import DietAnalyticsMonthStrip from '../components/DietAnalyticsMonthStrip.vue'
+import DietAnalyticsSummary from '../components/DietAnalyticsSummary.vue'
+import DietAnalyticsToolbar from '../components/DietAnalyticsToolbar.vue'
 import WorkoutAnalyticsSummary from '../components/WorkoutAnalyticsSummary.vue'
 import WorkoutAnalyticsToolbar from '../components/WorkoutAnalyticsToolbar.vue'
 import WorkoutAnalyticsTrendCharts from '../components/WorkoutAnalyticsTrendCharts.vue'
+import { useAnalyticsDiet } from '../composables/useAnalyticsDiet'
 import { useAnalyticsWorkout } from '../composables/useAnalyticsWorkout'
 import type { AnalyticsDataTab, SummaryExerciseButtonItem } from '../types'
 
@@ -14,7 +20,7 @@ const selectedSummaryKey = ref('')
 
 const canViewDietCard = computed(() => authStore.hasModule(SystemModuleCode.DIET_LOG))
 const canViewWorkoutCard = computed(() => authStore.hasModule(SystemModuleCode.WORKOUT_LOG))
-const canViewBodyMetricCard = computed(() => authStore.hasModule(SystemModuleCode.BODY_METRIC))
+const canViewBodyMetricCard = computed(() => authStore.hasModule(SystemModuleCode.BODY_METRIC)) // eslint-disable-line @typescript-eslint/no-unused-vars
 
 const {
   filters,
@@ -31,10 +37,26 @@ const {
   applyFilters,
 } = useAnalyticsWorkout()
 
+const {
+  filters: dietFilters,
+  data: dietData,
+  chartMode: dietChartMode,
+  selectedMonth: dietSelectedMonth,
+  queryYear: dietQueryYear,
+  isLoading: dietIsLoading,
+  hasData: dietHasData,
+  dailyForSelectedMonth: dietDailyForSelectedMonth,
+  fetchData: dietFetchData,
+  updateFilters: dietUpdateFilters,
+  resetFilters: dietResetFilters,
+  selectMonth: dietSelectMonth,
+  clearMonth: dietClearMonth,
+} = useAnalyticsDiet()
+
 const tabButtons = computed<Array<{ key: AnalyticsDataTab; label: string; enabled: boolean }>>(
   () => [
     { key: 'workout', label: '健身分析', enabled: canViewWorkoutCard.value },
-    { key: 'diet', label: '飲食分析', enabled: false },
+    { key: 'diet', label: '飲食分析', enabled: canViewDietCard.value },
     { key: 'body', label: '體態分析', enabled: false },
   ],
 )
@@ -225,21 +247,80 @@ watch(summaryExerciseButtons, (buttons) => {
       </template>
     </template>
 
+    <template v-else-if="activeTab === 'diet'">
+      <BaseCard v-if="!canViewDietCard">
+        <BaseEmptyState
+          icon="🔒"
+          title="尚未開通飲食分析"
+          description="需要開通飲食紀錄模組後，才能檢視飲食分析報表。"
+        />
+      </BaseCard>
+
+      <template v-else>
+        <DietAnalyticsToolbar
+          :start-date="dietFilters.startDate"
+          :end-date="dietFilters.endDate"
+          :loading="dietIsLoading"
+          @update:start-date="dietUpdateFilters({ startDate: $event })"
+          @update:end-date="dietUpdateFilters({ endDate: $event })"
+          @search="dietFetchData"
+          @reset="dietResetFilters"
+        />
+
+        <div class="relative min-h-50">
+          <BaseLoading :active="dietIsLoading" text="計算飲食分析資料中..." theme="indigo" />
+
+          <div v-if="!dietIsLoading" class="space-y-4">
+            <BaseCard v-if="!dietHasData">
+              <BaseEmptyState
+                icon="🍽️"
+                title="目前沒有符合條件的飲食紀錄"
+                description="請調整日期範圍後再查詢。"
+              />
+            </BaseCard>
+
+            <template v-else-if="dietData">
+              <DietAnalyticsSummary :meta="dietData.meta" :stats="dietData.stats" />
+
+              <DietAnalyticsMonthStrip
+                :by-month="dietData.by_month"
+                :selected-month="dietSelectedMonth"
+                :query-year="dietQueryYear"
+                :query-start-date="dietFilters.startDate"
+                :query-end-date="dietFilters.endDate"
+                @select="dietSelectMonth"
+                @clear="dietClearMonth"
+              />
+
+              <DietAnalyticsMonthCalendar
+                v-if="dietSelectedMonth"
+                :year="dietSelectedMonth.year"
+                :month="dietSelectedMonth.month"
+                :daily="dietDailyForSelectedMonth"
+              />
+
+              <DietAnalyticsChart
+                v-model:chart-mode="dietChartMode"
+                :by-month="dietData.by_month"
+                :daily="dietDailyForSelectedMonth"
+                :selected-month="dietSelectedMonth"
+                :query-year="dietQueryYear"
+              />
+            </template>
+          </div>
+        </div>
+      </template>
+    </template>
+
     <BaseCard v-else>
       <template #header>
-        <h3 class="font-bold text-lg">
-          {{ activeTab === 'diet' ? '飲食分析' : '體態分析' }}
-        </h3>
+        <h3 class="font-bold text-lg">體態分析</h3>
       </template>
       <BaseEmptyState
         icon="🛠️"
         title="功能開發中"
         description="此分析模組後端尚未完成，待 API 就緒後會在此頁面啟用。"
       />
-      <div class="mt-2 text-xs text-gray-500 dark:text-zinc-400">
-        開通狀態：飲食 {{ canViewDietCard ? '可用' : '未開通' }} / 體態
-        {{ canViewBodyMetricCard ? '可用' : '未開通' }}
-      </div>
     </BaseCard>
   </div>
 </template>

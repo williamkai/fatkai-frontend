@@ -108,3 +108,57 @@ export interface SummaryExerciseButtonItem {
 }
 
 export type AnalyticsDataTab = 'workout' | 'diet' | 'body'
+
+// ─── 飲食分析 ─────────────────────────────────────────────────────────────────
+
+export interface DietAnalyticsParams {
+  start_date: string
+  end_date: string
+}
+
+export interface DietAnalyticsDailyRow {
+  target_date: string
+  total_calories: number
+  total_protein: number
+  total_fat: number
+  total_carbohydrates: number
+  total_sodium: number
+}
+
+export interface DietAnalyticsRangeMeta {
+  start_date: string
+  end_date: string
+  calendar_day_count: number
+  logged_day_count: number
+  log_coverage_ratio: number | null
+}
+
+export interface DietAnalyticsStats {
+  avg_calories_per_logged_day: number | null
+  avg_protein_per_logged_day: number | null
+  avg_fat_per_logged_day: number | null
+  avg_carbohydrates_per_logged_day: number | null
+  avg_sodium_per_logged_day: number | null
+}
+
+export interface DietAnalyticsMonthBucket {
+  year: number
+  month: number
+  calendar_day_count: number
+  logged_day_count: number
+  log_coverage_ratio: number | null
+  avg_calories_per_logged_day: number | null
+  avg_protein_per_logged_day: number | null
+  avg_fat_per_logged_day: number | null
+  avg_carbohydrates_per_logged_day: number | null
+  avg_sodium_per_logged_day: number | null
+}
+
+export interface DietAnalyticsResponse {
+  meta: DietAnalyticsRangeMeta
+  daily: DietAnalyticsDailyRow[]
+  stats: DietAnalyticsStats
+  by_month: DietAnalyticsMonthBucket[]
+}
+
+export type DietChartMode = 'calories' | 'macros'
