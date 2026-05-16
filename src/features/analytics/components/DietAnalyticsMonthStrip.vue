@@ -1,15 +1,22 @@
 <script setup lang="ts">
 import type { DietAnalyticsMonthBucket } from '../types'
+import type { MonthInRange } from '../utils/dietAnalyticsRange'
 
 interface SelectedMonth {
   year: number
   month: number
 }
 
+const ALL_CHIP_LABEL = '全部'
+
+const CHIP_BASE_CLASS =
+  'min-h-11 shrink-0 snap-start px-4 rounded-xl border-2 text-sm sm:text-base font-bold transition-all duration-200'
+
 const props = defineProps<{
   byMonth: DietAnalyticsMonthBucket[]
   selectedMonth: SelectedMonth | null
-  queryYear: number
+  monthsInRange: MonthInRange[]
+  spansMultipleYears: boolean
   queryStartDate: string
   queryEndDate: string
 }>()
@@ -19,114 +26,114 @@ const emit = defineEmits<{
   (e: 'clear'): void
 }>()
 
-const MONTH_LABELS = ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月']
-
 const isAllSelected = computed(() => props.selectedMonth === null)
 
-// 判斷該月是否在查詢區間內
-const isMonthInRange = (month: number): boolean => {
-  const start = new Date(props.queryStartDate)
-  const end = new Date(props.queryEndDate)
-  const monthStart = new Date(props.queryYear, month - 1, 1)
-  const monthEnd = new Date(props.queryYear, month, 0)
-  return monthStart <= end && monthEnd >= start
+const monthBucketMap = computed(() => {
+  const map = new Map<string, DietAnalyticsMonthBucket>()
+  for (const bucket of props.byMonth) {
+    map.set(`${bucket.year}-${bucket.month}`, bucket)
+  }
+  return map
+})
+
+const getMonthBucket = (item: MonthInRange): DietAnalyticsMonthBucket | undefined => {
+  return monthBucketMap.value.get(item.key)
 }
 
-// 判斷該月是否有紀錄
-const hasRecord = (month: number): boolean => {
-  return props.byMonth.some((b) => b.year === props.queryYear && b.month === month)
+const hasRecord = (item: MonthInRange): boolean => {
+  const bucket = getMonthBucket(item)
+  return bucket !== undefined && bucket.logged_day_count > 0
 }
 
-const isMonthSelected = (month: number): boolean => {
-  return props.selectedMonth?.year === props.queryYear && props.selectedMonth?.month === month
+const isMonthSelected = (item: MonthInRange): boolean => {
+  return props.selectedMonth?.year === item.year && props.selectedMonth?.month === item.month
 }
 
-const handleMonthClick = (month: number) => {
-  if (!isMonthInRange(month)) return
-  if (isMonthSelected(month)) {
+const getMonthChipLabel = (item: MonthInRange): string => {
+  if (props.spansMultipleYears) {
+    const yy = String(item.year).slice(-2)
+    return `${yy}年${item.month}月`
+  }
+  return item.label
+}
+
+const getActiveChipClass = (): string =>
+  'bg-indigo-600 border-indigo-600 text-white shadow-md shadow-indigo-200 dark:shadow-none'
+
+const getInactiveChipClass = (): string =>
+  'bg-white dark:bg-zinc-900 border-transparent text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-zinc-800 cursor-pointer'
+
+const getDisabledChipClass = (): string[] => [
+  'opacity-40 cursor-not-allowed',
+  'bg-zinc-100 dark:bg-zinc-800/80 border-zinc-200 dark:border-zinc-600 text-gray-500 dark:text-zinc-500',
+]
+
+const getMonthChipClass = (item: MonthInRange): string[] => {
+  if (!hasRecord(item)) return getDisabledChipClass()
+  if (isMonthSelected(item)) return [getActiveChipClass()]
+  return [getInactiveChipClass()]
+}
+
+const handleMonthClick = (item: MonthInRange) => {
+  if (!hasRecord(item)) return
+  if (isMonthSelected(item)) {
     emit('clear')
   } else {
-    emit('select', props.queryYear, month)
+    emit('select', item.year, item.month)
   }
 }
 </script>
 
 <template>
   <div
-    class="bg-white/60 dark:bg-zinc-800/60 backdrop-blur-md p-2 rounded-3xl shadow-sm border border-white/20 dark:border-zinc-700/50"
+    class="min-w-0 w-full max-w-full bg-white/60 dark:bg-zinc-800/60 backdrop-blur-md p-3 rounded-3xl shadow-sm border border-white/20 dark:border-zinc-700/50"
   >
-    <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
-      <!-- 全部 pill -->
+    <div class="month-strip-track month-strip-scroll flex flex-nowrap gap-2 pb-1">
       <button
         type="button"
-        class="flex-none px-4 py-3 rounded-2xl cursor-pointer transition-all duration-300 flex flex-col items-center gap-1 border-2 min-w-14"
-        :class="
-          isAllSelected
-            ? 'bg-indigo-600 border-indigo-600 shadow-lg shadow-indigo-200 dark:shadow-none'
-            : 'bg-white dark:bg-zinc-900 border-transparent hover:bg-gray-50 dark:hover:bg-zinc-800'
-        "
+        :class="[
+          CHIP_BASE_CLASS,
+          isAllSelected ? getActiveChipClass() : getInactiveChipClass(),
+        ]"
         @click="emit('clear')"
       >
-        <span
-          class="text-[10px] font-bold uppercase tracking-widest"
-          :class="isAllSelected ? 'text-indigo-100' : 'text-gray-400'"
-        >
-          全部
-        </span>
-        <span
-          class="text-sm font-black"
-          :class="isAllSelected ? 'text-white' : 'text-gray-700 dark:text-gray-200'"
-        >
-          {{ queryYear }}
-        </span>
+        {{ ALL_CHIP_LABEL }}
       </button>
 
-      <!-- 1~12 月 pill -->
       <button
-        v-for="month in 12"
-        :key="month"
+        v-for="item in monthsInRange"
+        :key="item.key"
         type="button"
-        class="flex-none w-14 p-3 rounded-2xl transition-all duration-300 flex flex-col items-center gap-1 border-2"
-        :class="[
-          !isMonthInRange(month) ? 'opacity-30 cursor-not-allowed' : 'cursor-pointer',
-          isMonthSelected(month)
-            ? 'bg-indigo-600 border-indigo-600 shadow-lg shadow-indigo-200 dark:shadow-none'
-            : 'bg-white dark:bg-zinc-900 border-transparent hover:bg-gray-50 dark:hover:bg-zinc-800',
-        ]"
-        :disabled="!isMonthInRange(month)"
-        @click="handleMonthClick(month)"
+        :disabled="!hasRecord(item)"
+        :class="[CHIP_BASE_CLASS, ...getMonthChipClass(item)]"
+        @click="handleMonthClick(item)"
       >
-        <span
-          class="text-[10px] font-bold uppercase tracking-widest"
-          :class="isMonthSelected(month) ? 'text-indigo-100' : 'text-gray-400'"
-        >
-          {{ String(month).padStart(2, '0') }}
-        </span>
-        <span
-          class="text-sm font-black"
-          :class="isMonthSelected(month) ? 'text-white' : 'text-gray-700 dark:text-gray-200'"
-        >
-          {{ MONTH_LABELS[month - 1] }}
-        </span>
-        <!-- 有紀錄指示點 -->
-        <div class="h-1 flex gap-0.5 mt-0.5">
-          <div
-            v-if="hasRecord(month)"
-            class="w-1 h-1 rounded-full"
-            :class="isMonthSelected(month) ? 'bg-white' : 'bg-indigo-400'"
-          />
-        </div>
+        {{ getMonthChipLabel(item) }}
       </button>
     </div>
   </div>
 </template>
 
 <style scoped>
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
+.month-strip-scroll {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-behavior: smooth;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(129 140 248 / 0.5) transparent;
 }
-.no-scrollbar {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
+
+.month-strip-scroll::-webkit-scrollbar {
+  height: 6px;
+}
+
+.month-strip-scroll::-webkit-scrollbar-thumb {
+  border-radius: 9999px;
+  background-color: rgb(129 140 248 / 0.45);
+}
+
+.month-strip-scroll::-webkit-scrollbar-track {
+  background: transparent;
 }
 </style>

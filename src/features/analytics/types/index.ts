@@ -83,6 +83,8 @@ export interface ExerciseTrendChartModel {
 
 export type TrendMetricMode = 'weight' | 'volume' | 'both'
 
+export type WorkoutDetailViewMode = 'table' | 'chart'
+
 export interface SummaryPivotMetricRow {
   metricLabel: string
   values: Array<number | null>
@@ -98,13 +100,6 @@ export interface SummaryPivotExercise {
 export interface SummaryPartGroup {
   partName: string
   exercises: SummaryPivotExercise[]
-}
-
-export interface SummaryExerciseButtonItem {
-  key: string
-  label: string
-  partName: string
-  exercise: SummaryPivotExercise
 }
 
 export type AnalyticsDataTab = 'workout' | 'diet' | 'body'
@@ -162,3 +157,6 @@ export interface DietAnalyticsResponse {
 }
 
 export type DietChartMode = 'calories' | 'macros'
+
+/** 各月長條圖切換（與每日趨勢獨立） */
+export type DietMonthChartMode = DietChartMode

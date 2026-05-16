@@ -603,3 +603,35 @@ body {
   --el-alert-icon-color: #6366f1 !important; /* indigo-500 */
   border-color: rgba(99, 102, 241, 0.3);
 }
+
+/* ApexCharts tooltip：深色模式兜底（避免白底白字） */
+.dark .apexcharts-tooltip {
+  background: #27272a !important;
+  border-color: #3f3f46 !important;
+  color: #e4e4e7 !important;
+}
+
+.dark .apexcharts-tooltip .apexcharts-tooltip-title {
+  background: #3f3f46 !important;
+  border-bottom: 1px solid #52525b !important;
+  color: #f4f4f5 !important;
+}
+
+.dark .apexcharts-tooltip .apexcharts-tooltip-series-group,
+.dark .apexcharts-tooltip .apexcharts-tooltip-text,
+.dark .apexcharts-tooltip .apexcharts-tooltip-text-y-value,
+.dark .apexcharts-tooltip .apexcharts-tooltip-text-y-label {
+  color: #e4e4e7 !important;
+}
+
+.dark .apexcharts-tooltip.apexcharts-theme-light {
+  background: #27272a !important;
+  border-color: #3f3f46 !important;
+  color: #e4e4e7 !important;
+}
+
+.dark .apexcharts-tooltip.apexcharts-theme-light .apexcharts-tooltip-title {
+  background: #3f3f46 !important;
+  border-bottom: 1px solid #52525b !important;
+  color: #f4f4f5 !important;
+}

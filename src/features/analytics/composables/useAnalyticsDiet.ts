@@ -7,6 +7,11 @@ import type {
   DietAnalyticsResponse,
   DietChartMode,
 } from '../types'
+import {
+  getMonthsInDateRange,
+  isMonthInRangeList,
+  spansMultipleYears,
+} from '../utils/dietAnalyticsRange'
 
 interface DietAnalyticsFilters {
   startDate: string
@@ -16,6 +21,11 @@ interface DietAnalyticsFilters {
 interface SelectedMonth {
   year: number
   month: number
+}
+
+interface AppliedDietQuery {
+  startDate: string
+  endDate: string
 }
 
 const MAX_ANALYTICS_CALENDAR_DAYS = 365
@@ -43,8 +53,26 @@ export function useAnalyticsDiet() {
     endDate: formatDateLocal(),
   })
 
-  // 本年度查詢的年份（供月份條使用）
-  const queryYear = computed(() => new Date(filters.value.startDate).getFullYear())
+  /** 僅在 fetchData 成功後更新，與 API 回傳區間一致 */
+  const appliedQuery = ref<AppliedDietQuery | null>(null)
+
+  const monthsInRange = computed(() => {
+    if (!appliedQuery.value) return []
+    return getMonthsInDateRange(appliedQuery.value.startDate, appliedQuery.value.endDate)
+  })
+
+  const querySpansMultipleYears = computed(() => {
+    if (!appliedQuery.value) return false
+    return spansMultipleYears(appliedQuery.value.startDate, appliedQuery.value.endDate)
+  })
+
+  const hasPendingFilterChange = computed(() => {
+    if (!appliedQuery.value) return false
+    return (
+      filters.value.startDate !== appliedQuery.value.startDate ||
+      filters.value.endDate !== appliedQuery.value.endDate
+    )
+  })
 
   const hasData = computed(() => Boolean(data.value && data.value.daily.length > 0))
 
@@ -97,12 +125,26 @@ export function useAnalyticsDiet() {
       })
       if (response.result) {
         data.value = response.data
+        appliedQuery.value = {
+          startDate: response.data.meta.start_date,
+          endDate: response.data.meta.end_date,
+        }
+        clearInvalidSelectedMonth()
       }
     } catch (error) {
       data.value = null
+      appliedQuery.value = null
       showComposableApiErrorToast(error, '載入飲食分析資料失敗，請稍後再試')
     } finally {
       isLoading.value = false
+    }
+  }
+
+  const clearInvalidSelectedMonth = () => {
+    if (!selectedMonth.value) return
+    const { year, month } = selectedMonth.value
+    if (!isMonthInRangeList(monthsInRange.value, year, month)) {
+      selectedMonth.value = null
     }
   }
 
@@ -125,7 +167,10 @@ export function useAnalyticsDiet() {
     data,
     chartMode,
     selectedMonth,
-    queryYear,
+    appliedQuery,
+    monthsInRange,
+    querySpansMultipleYears,
+    hasPendingFilterChange,
     isLoading,
     hasData,
     monthBucketMap,

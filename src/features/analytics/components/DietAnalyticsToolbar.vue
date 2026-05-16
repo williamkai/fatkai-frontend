@@ -56,6 +56,9 @@ const handleDateChange = (type: 'start' | 'end', value: string) => {
           @update:model-value="handleDateChange('end', String($event ?? ''))"
         />
       </div>
+      <p class="text-xs text-center text-gray-400 dark:text-zinc-500">
+        查詢區間最多 365 天，可跨年
+      </p>
     </div>
 
     <div class="flex justify-center gap-2 pt-1">
