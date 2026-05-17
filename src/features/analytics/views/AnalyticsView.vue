@@ -1,20 +1,38 @@
 <script setup lang="ts">
 import { SystemModuleCode } from '@/core/types'
 import AnalyticsModuleTabs from '../components/AnalyticsModuleTabs.vue'
+import DietAnalyticsChart from '../components/DietAnalyticsChart.vue'
+import DietAnalyticsMonthCalendar from '../components/DietAnalyticsMonthCalendar.vue'
+import DietAnalyticsMonthStrip from '../components/DietAnalyticsMonthStrip.vue'
+import DietAnalyticsPeriodSummary from '../components/DietAnalyticsPeriodSummary.vue'
+import DietAnalyticsToolbar from '../components/DietAnalyticsToolbar.vue'
+import WorkoutAnalyticsExerciseTable from '../components/WorkoutAnalyticsExerciseTable.vue'
 import WorkoutAnalyticsSummary from '../components/WorkoutAnalyticsSummary.vue'
 import WorkoutAnalyticsToolbar from '../components/WorkoutAnalyticsToolbar.vue'
 import WorkoutAnalyticsTrendCharts from '../components/WorkoutAnalyticsTrendCharts.vue'
+import { useAnalyticsDiet } from '../composables/useAnalyticsDiet'
 import { useAnalyticsWorkout } from '../composables/useAnalyticsWorkout'
-import type { AnalyticsDataTab, SummaryExerciseButtonItem } from '../types'
+import type {
+  AnalyticsDataTab,
+  DietAnalyticsMonthBucket,
+  DietMonthChartMode,
+  WorkoutDetailViewMode,
+} from '../types'
+
+const DETAIL_VIEW_BUTTONS: ReadonlyArray<{ key: WorkoutDetailViewMode; label: string }> = [
+  { key: 'table', label: '表格' },
+  { key: 'chart', label: '趨勢圖' },
+]
 
 const authStore = useAuthStore()
 const activeTab = ref<AnalyticsDataTab>('workout')
 const trendMetricMode = ref<'weight' | 'volume' | 'both'>('both')
+const detailViewMode = ref<WorkoutDetailViewMode>('table')
 const selectedSummaryKey = ref('')
 
 const canViewDietCard = computed(() => authStore.hasModule(SystemModuleCode.DIET_LOG))
 const canViewWorkoutCard = computed(() => authStore.hasModule(SystemModuleCode.WORKOUT_LOG))
-const canViewBodyMetricCard = computed(() => authStore.hasModule(SystemModuleCode.BODY_METRIC))
+const canViewBodyMetricCard = computed(() => authStore.hasModule(SystemModuleCode.BODY_METRIC)) // eslint-disable-line @typescript-eslint/no-unused-vars
 
 const {
   filters,
@@ -31,10 +49,36 @@ const {
   applyFilters,
 } = useAnalyticsWorkout()
 
+const {
+  filters: dietFilters,
+  data: dietData,
+  chartMode: dietChartMode,
+  selectedMonth: dietSelectedMonth,
+  monthsInRange: dietMonthsInRange,
+  querySpansMultipleYears: dietQuerySpansMultipleYears,
+  isLoading: dietIsLoading,
+  hasPendingFilterChange: dietHasPendingFilterChange,
+  hasData: dietHasData,
+  dailyForSelectedMonth: dietDailyForSelectedMonth,
+  fetchData: dietFetchData,
+  updateFilters: dietUpdateFilters,
+  resetFilters: dietResetFilters,
+  selectMonth: dietSelectMonth,
+  clearMonth: dietClearMonth,
+} = useAnalyticsDiet()
+
+const dietMonthChartMode = ref<DietMonthChartMode>('calories')
+
+const dietSelectedMonthBucket = computed((): DietAnalyticsMonthBucket | null => {
+  if (!dietData.value || !dietSelectedMonth.value) return null
+  const { year, month } = dietSelectedMonth.value
+  return dietData.value.by_month.find((b) => b.year === year && b.month === month) ?? null
+})
+
 const tabButtons = computed<Array<{ key: AnalyticsDataTab; label: string; enabled: boolean }>>(
   () => [
     { key: 'workout', label: '健身分析', enabled: canViewWorkoutCard.value },
-    { key: 'diet', label: '飲食分析', enabled: false },
+    { key: 'diet', label: '飲食分析', enabled: canViewDietCard.value },
     { key: 'body', label: '體態分析', enabled: false },
   ],
 )
@@ -51,19 +95,43 @@ const trendYAxisTitle = computed(() => {
   return '重量 / 容量'
 })
 
-const summaryExerciseButtons = computed<SummaryExerciseButtonItem[]>(() => {
-  return summaryPartGroups.value.flatMap((group) =>
-    group.exercises.map((exercise) => ({
-      key: `${group.partName}::${exercise.exerciseId}`,
-      label: `${group.partName}｜${exercise.exerciseName}`,
-      partName: group.partName,
-      exercise,
-    })),
-  )
-})
+const parseSummaryKey = (key: string): { partName: string; exerciseId: number } | null => {
+  const separatorIndex = key.indexOf('::')
+  if (separatorIndex <= 0) return null
+  const partName = key.slice(0, separatorIndex)
+  const exerciseId = Number(key.slice(separatorIndex + 2))
+  if (!partName || !Number.isFinite(exerciseId)) return null
+  return { partName, exerciseId }
+}
+
+const getFirstSummaryKey = (): string => {
+  const firstGroup = summaryPartGroups.value[0]
+  const firstExercise = firstGroup?.exercises[0]
+  if (!firstGroup || !firstExercise) return ''
+  return `${firstGroup.partName}::${firstExercise.exerciseId}`
+}
+
+const isSummaryKeyValid = (key: string): boolean => {
+  const parsed = parseSummaryKey(key)
+  if (!parsed) return false
+  const group = summaryPartGroups.value.find((item) => item.partName === parsed.partName)
+  return group?.exercises.some((exercise) => exercise.exerciseId === parsed.exerciseId) ?? false
+}
 
 const activeSummaryExerciseItem = computed(() => {
-  return summaryExerciseButtons.value.find((item) => item.key === selectedSummaryKey.value) ?? null
+  const parsed = parseSummaryKey(selectedSummaryKey.value)
+  if (!parsed) return null
+
+  const group = summaryPartGroups.value.find((item) => item.partName === parsed.partName)
+  const exercise = group?.exercises.find((item) => item.exerciseId === parsed.exerciseId)
+  if (!group || !exercise) return null
+
+  return {
+    key: selectedSummaryKey.value,
+    label: `${group.partName}｜${exercise.exerciseName}`,
+    partName: group.partName,
+    exercise,
+  }
 })
 
 const activeSummaryTrendChart = computed(() => {
@@ -84,18 +152,13 @@ const activeSummaryTrendChart = computed(() => {
   }
 })
 
-watch(summaryExerciseButtons, (buttons) => {
-  if (buttons.length === 0) {
+watch(summaryPartGroups, (groups) => {
+  if (groups.length === 0) {
     selectedSummaryKey.value = ''
     return
   }
-  const firstButton = buttons[0]
-  if (!firstButton) {
-    selectedSummaryKey.value = ''
-    return
-  }
-  if (!buttons.some((item) => item.key === selectedSummaryKey.value)) {
-    selectedSummaryKey.value = firstButton.key
+  if (!isSummaryKeyValid(selectedSummaryKey.value)) {
+    selectedSummaryKey.value = getFirstSummaryKey()
   }
 })
 </script>
@@ -151,7 +214,7 @@ watch(summaryExerciseButtons, (buttons) => {
               v-model:selected-summary-key="selectedSummaryKey"
               :summary="summary"
               :has-dashboard-data="hasDashboardData"
-              :summary-exercise-buttons="summaryExerciseButtons"
+              :summary-part-groups="summaryPartGroups"
             />
 
             <BaseCard v-if="!hasDashboardData || !activeSummaryExerciseItem">
@@ -167,54 +230,29 @@ watch(summaryExerciseButtons, (buttons) => {
                   activeSummaryExerciseItem.exercise.exerciseName
                 }}
               </div>
-              <div
-                v-if="activeSummaryExerciseItem.exercise.dates.length === 0"
-                class="text-sm text-gray-500 dark:text-zinc-400"
-              >
-                此動作目前沒有可顯示資料。
-              </div>
-              <div v-else class="overflow-x-auto">
-                <table class="min-w-max w-full text-sm">
-                  <thead>
-                    <tr class="border-b border-gray-200 dark:border-zinc-700">
-                      <th
-                        class="text-left font-bold py-2 pr-4 sticky left-0 bg-white dark:bg-zinc-800"
-                      >
-                        日期
-                      </th>
-                      <th
-                        v-for="date in activeSummaryExerciseItem.exercise.dates"
-                        :key="date"
-                        class="text-left font-bold py-2 pr-4 whitespace-nowrap"
-                      >
-                        {{ date }}
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr
-                      v-for="row in activeSummaryExerciseItem.exercise.rows"
-                      :key="row.metricLabel"
-                      class="border-b border-gray-100 dark:border-zinc-700/60"
-                    >
-                      <td
-                        class="py-2 pr-4 font-bold text-gray-700 dark:text-zinc-300 sticky left-0 bg-white dark:bg-zinc-800"
-                      >
-                        {{ row.metricLabel }}
-                      </td>
-                      <td
-                        v-for="(value, index) in row.values"
-                        :key="`${row.metricLabel}-${activeSummaryExerciseItem.exercise.dates[index]}`"
-                        class="py-2 pr-4 whitespace-nowrap"
-                      >
-                        {{ value ?? '-' }}
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
+              <div class="flex flex-wrap justify-center gap-2">
+                <button
+                  v-for="mode in DETAIL_VIEW_BUTTONS"
+                  :key="mode.key"
+                  type="button"
+                  class="px-3 py-1.5 rounded-lg text-sm font-bold border transition-all"
+                  :class="
+                    detailViewMode === mode.key
+                      ? 'bg-indigo-600 text-white border-indigo-600'
+                      : 'bg-white dark:bg-zinc-900 text-gray-600 dark:text-zinc-300 border-gray-200 dark:border-zinc-700 hover:bg-indigo-50 dark:hover:bg-zinc-800'
+                  "
+                  @click="detailViewMode = mode.key"
+                >
+                  {{ mode.label }}
+                </button>
               </div>
 
+              <WorkoutAnalyticsExerciseTable
+                v-if="detailViewMode === 'table'"
+                :exercise="activeSummaryExerciseItem.exercise"
+              />
               <WorkoutAnalyticsTrendCharts
+                v-else
                 v-model="trendMetricMode"
                 :chart="activeSummaryTrendChart"
                 :y-axis-title="trendYAxisTitle"
@@ -225,21 +263,96 @@ watch(summaryExerciseButtons, (buttons) => {
       </template>
     </template>
 
+    <template v-else-if="activeTab === 'diet'">
+      <BaseCard v-if="!canViewDietCard">
+        <BaseEmptyState
+          icon="🔒"
+          title="尚未開通飲食分析"
+          description="需要開通飲食紀錄模組後，才能檢視飲食分析報表。"
+        />
+      </BaseCard>
+
+      <template v-else>
+        <DietAnalyticsToolbar
+          :start-date="dietFilters.startDate"
+          :end-date="dietFilters.endDate"
+          :loading="dietIsLoading"
+          @update:start-date="dietUpdateFilters({ startDate: $event })"
+          @update:end-date="dietUpdateFilters({ endDate: $event })"
+          @search="dietFetchData"
+          @reset="dietResetFilters"
+        />
+
+        <p
+          v-if="dietHasPendingFilterChange"
+          class="text-sm text-center text-amber-700 dark:text-amber-400"
+        >
+          日期已變更，請按「套用篩選」更新分析
+        </p>
+
+        <div class="relative min-h-50">
+          <BaseLoading :active="dietIsLoading" text="計算飲食分析資料中..." theme="indigo" />
+
+          <div v-if="!dietIsLoading" class="space-y-4">
+            <BaseCard v-if="!dietHasData">
+              <BaseEmptyState
+                icon="🍽️"
+                title="目前沒有符合條件的飲食紀錄"
+                description="請調整日期範圍後再查詢。"
+              />
+            </BaseCard>
+
+            <template v-else-if="dietData">
+              <DietAnalyticsMonthStrip
+                :by-month="dietData.by_month"
+                :selected-month="dietSelectedMonth"
+                :months-in-range="dietMonthsInRange"
+                :spans-multiple-years="dietQuerySpansMultipleYears"
+                :query-start-date="dietFilters.startDate"
+                :query-end-date="dietFilters.endDate"
+                @select="dietSelectMonth"
+                @clear="dietClearMonth"
+              />
+
+              <DietAnalyticsPeriodSummary
+                :meta="dietData.meta"
+                :stats="dietData.stats"
+                :selected-month="dietSelectedMonth"
+                :month-bucket="dietSelectedMonthBucket"
+              />
+
+              <DietAnalyticsMonthCalendar
+                v-if="dietSelectedMonth"
+                :year="dietSelectedMonth.year"
+                :month="dietSelectedMonth.month"
+                :daily="dietDailyForSelectedMonth"
+              />
+
+              <DietAnalyticsChart
+                v-model:month-chart-mode="dietMonthChartMode"
+                v-model:chart-mode="dietChartMode"
+                :by-month="dietData.by_month"
+                :daily="dietDailyForSelectedMonth"
+                :selected-month="dietSelectedMonth"
+                :months-in-range="dietMonthsInRange"
+                :query-start-date="dietFilters.startDate"
+                :query-end-date="dietFilters.endDate"
+              />
+            </template>
+          </div>
+        </div>
+      </template>
+    </template>
+
     <BaseCard v-else>
       <template #header>
-        <h3 class="font-bold text-lg">
-          {{ activeTab === 'diet' ? '飲食分析' : '體態分析' }}
-        </h3>
+        <h3 class="font-bold text-lg">體態分析</h3>
       </template>
       <BaseEmptyState
         icon="🛠️"
         title="功能開發中"
         description="此分析模組後端尚未完成，待 API 就緒後會在此頁面啟用。"
       />
-      <div class="mt-2 text-xs text-gray-500 dark:text-zinc-400">
-        開通狀態：飲食 {{ canViewDietCard ? '可用' : '未開通' }} / 體態
-        {{ canViewBodyMetricCard ? '可用' : '未開通' }}
-      </div>
     </BaseCard>
   </div>
 </template>

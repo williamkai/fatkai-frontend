@@ -109,6 +109,7 @@
     "useAdminModule": true,
     "useAdminRole": true,
     "useAdminUser": true,
+    "useAnalyticsDiet": true,
     "useAnalyticsWorkout": true,
     "useAppToc": true,
     "useAttrs": true,

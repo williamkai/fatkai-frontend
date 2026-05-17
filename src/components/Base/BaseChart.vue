@@ -170,6 +170,18 @@ const finalOptions = computed<ApexOptions>(() => {
     },
   }
 
+  const isDark = themeStore.isDark
+  const mergedTooltip = {
+    ...base.tooltip,
+    ...incoming?.tooltip,
+    theme: (isDark ? 'dark' : 'light') as 'dark' | 'light',
+    style: {
+      fontSize: '12px',
+      ...base.tooltip?.style,
+      ...incoming?.tooltip?.style,
+    },
+  }
+
   return {
     ...base,
     ...incoming,
@@ -179,8 +191,8 @@ const finalOptions = computed<ApexOptions>(() => {
     stroke: { ...base.stroke, ...incoming?.stroke },
     plotOptions: { ...base.plotOptions, ...incoming?.plotOptions },
     legend: mergedLegend,
-    tooltip: { ...base.tooltip, ...incoming?.tooltip },
-    theme: { ...base.theme, ...incoming?.theme },
+    tooltip: mergedTooltip,
+    theme: { ...base.theme, ...incoming?.theme, mode: isDark ? 'dark' : 'light' },
   }
 })
 </script>
