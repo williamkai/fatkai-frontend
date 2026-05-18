@@ -3,7 +3,7 @@ import type {
   DietAnalyticsMonthBucket,
   DietAnalyticsRangeMeta,
   DietAnalyticsStats,
-} from '../types'
+} from '../../types'
 
 interface SelectedMonth {
   year: number

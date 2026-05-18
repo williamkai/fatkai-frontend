@@ -1,14 +1,13 @@
 <script setup lang="ts">
-import BaseChart from '@/components/Base/BaseChart.vue'
 import type { ApexOptions } from 'apexcharts'
 import type {
   DietAnalyticsDailyRow,
   DietAnalyticsMonthBucket,
   DietChartMode,
   DietMonthChartMode,
-} from '../types'
-import type { MonthInRange } from '../utils/dietAnalyticsRange'
-import { buildPaddedYAxisBounds, collectFiniteValues } from '../utils/workoutTrendChartAxis'
+} from '../../types'
+import type { MonthInRange } from '../../utils/dietAnalyticsRange'
+import { buildPaddedYAxisBounds, collectFiniteValues } from '../../utils/workoutTrendChartAxis'
 
 interface SelectedMonth {
   year: number

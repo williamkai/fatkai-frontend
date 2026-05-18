@@ -1,17 +1,5 @@
 <script setup lang="ts">
 import { SystemModuleCode } from '@/core/types'
-import AnalyticsModuleTabs from '../components/AnalyticsModuleTabs.vue'
-import DietAnalyticsChart from '../components/DietAnalyticsChart.vue'
-import DietAnalyticsMonthCalendar from '../components/DietAnalyticsMonthCalendar.vue'
-import DietAnalyticsMonthStrip from '../components/DietAnalyticsMonthStrip.vue'
-import DietAnalyticsPeriodSummary from '../components/DietAnalyticsPeriodSummary.vue'
-import DietAnalyticsToolbar from '../components/DietAnalyticsToolbar.vue'
-import WorkoutAnalyticsExerciseTable from '../components/WorkoutAnalyticsExerciseTable.vue'
-import WorkoutAnalyticsSummary from '../components/WorkoutAnalyticsSummary.vue'
-import WorkoutAnalyticsToolbar from '../components/WorkoutAnalyticsToolbar.vue'
-import WorkoutAnalyticsTrendCharts from '../components/WorkoutAnalyticsTrendCharts.vue'
-import { useAnalyticsDiet } from '../composables/useAnalyticsDiet'
-import { useAnalyticsWorkout } from '../composables/useAnalyticsWorkout'
 import type {
   AnalyticsDataTab,
   DietAnalyticsMonthBucket,
@@ -224,7 +212,7 @@ watch(summaryPartGroups, (groups) => {
                 description="請調整日期範圍或篩選條件後再查詢。"
               />
             </BaseCard>
-            <BaseCard v-else class="space-y-4">
+            <BaseCard v-else no-padding class="p-4 md:p-6 space-y-4">
               <div class="font-bold text-base text-center">
                 {{ activeSummaryExerciseItem.partName }}｜{{
                   activeSummaryExerciseItem.exercise.exerciseName

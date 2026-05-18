@@ -7,6 +7,7 @@ import type {
   DietAnalyticsResponse,
   DietChartMode,
 } from '../types'
+import { getYearStart } from '../utils/analyticsDateRange'
 import {
   getMonthsInDateRange,
   isMonthInRangeList,
@@ -29,10 +30,6 @@ interface AppliedDietQuery {
 }
 
 const MAX_ANALYTICS_CALENDAR_DAYS = 365
-
-function getYearStart(): string {
-  return `${new Date().getFullYear()}-01-01`
-}
 
 /** 曆日數（含首尾），與後端 DietLogAnalyticsParams 一致 */
 function getInclusiveCalendarDaySpan(startDate: string, endDate: string): number {

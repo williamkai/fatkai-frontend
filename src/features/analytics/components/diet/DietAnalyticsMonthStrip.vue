@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import type { DietAnalyticsMonthBucket } from '../types'
-import type { MonthInRange } from '../utils/dietAnalyticsRange'
+import type { DietAnalyticsMonthBucket } from '../../types'
+import type { MonthInRange } from '../../utils/dietAnalyticsRange'
 
 interface SelectedMonth {
   year: number

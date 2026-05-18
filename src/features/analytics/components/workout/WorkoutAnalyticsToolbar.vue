@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { AnalyticsExerciseOption, ExerciseThresholdMap } from '../types'
+import type { AnalyticsExerciseOption, ExerciseThresholdMap } from '../../types'
 
 interface Props {
   startDate: string

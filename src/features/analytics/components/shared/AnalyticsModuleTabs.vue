@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { AnalyticsDataTab } from '../types'
+import type { AnalyticsDataTab } from '../../types'
 
 const props = defineProps<{
   modelValue: AnalyticsDataTab

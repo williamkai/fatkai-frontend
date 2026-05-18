@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import BaseChart from '@/components/Base/BaseChart.vue'
 import type { ApexOptions } from 'apexcharts'
-import type { ExerciseTrendChartModel, TrendMetricMode } from '../types'
-import { buildWorkoutTrendChartOptions } from '../utils/workoutTrendChartAxis'
+import type { ExerciseTrendChartModel, TrendMetricMode } from '../../types'
+import { buildWorkoutTrendChartOptions } from '../../utils/workoutTrendChartAxis'
 
 const METRIC_MODE_BUTTONS: ReadonlyArray<{ key: TrendMetricMode; label: string }> = [
   { key: 'weight', label: '重量' },

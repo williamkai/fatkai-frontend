@@ -95,6 +95,8 @@ export interface SummaryPivotExercise {
   exerciseName: string
   dates: string[]
   rows: SummaryPivotMetricRow[]
+  /** 與 dates 同序；與 API daily_records 同型，含各組 sets */
+  dailyRecords: AnalyticsDailyExerciseRecord[]
 }
 
 export interface SummaryPartGroup {
