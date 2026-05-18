@@ -9,6 +9,17 @@ const macrosTotal = computed(() => {
   return c + p + f
 })
 
+const targetWeightHint = computed(() => {
+  switch (profileForm.goal_type) {
+    case 'cut':
+      return '減脂目標：建議設定低於目前體重的目標值'
+    case 'bulk':
+      return '增肌目標：建議設定高於目前體重的目標值'
+    default:
+      return '維持目標：可選填欲維持的體重'
+  }
+})
+
 const saveProfile = async () => {
   if (macrosTotal.value !== 100) {
     ElMessage.warning(`三大營養素比例總和必須為 100% (當前: ${macrosTotal.value}%)`)
@@ -93,6 +104,22 @@ const saveProfile = async () => {
               </p>
             </el-form-item>
           </div>
+
+          <el-form-item label="目標體重 (kg)">
+            <el-input-number
+              v-model="profileForm.target_weight_kg"
+              :min="20"
+              :max="300"
+              :step="0.1"
+              :precision="1"
+              controls-position="right"
+              placeholder="選填"
+              class="w-full!"
+            />
+            <p class="text-[10px] text-gray-400 mt-1">
+              {{ targetWeightHint }}
+            </p>
+          </el-form-item>
         </div>
 
         <div class="pt-4 border-t border-gray-100 dark:border-zinc-700">

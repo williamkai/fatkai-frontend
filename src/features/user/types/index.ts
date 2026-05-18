@@ -17,6 +17,7 @@ export interface UserProfile {
   fat_ratio: number
   goal_type: GoalType
   calorie_offset: number
+  target_weight_kg: number | null
 }
 
 export interface UserDetail {
@@ -55,4 +56,5 @@ export interface UpdateProfileData {
   fat_ratio?: number | null
   goal_type?: GoalType | null
   calorie_offset?: number | null
+  target_weight_kg?: number | null
 }
