@@ -99,10 +99,13 @@ declare global {
   const useModel: typeof import('vue').useModel
   const useNote: typeof import('./features/note/composables/useNote').useNote
   const useNoteList: typeof import('./features/note/composables/useNoteList').useNoteList
+  const useNoteMarkdownToc: typeof import('./features/note/composables/useNoteMarkdownToc').useNoteMarkdownToc
   const useNoteUpload: typeof import('./features/note/composables/useNoteUpload').useNoteUpload
   const useOnboarding: typeof import('./features/onboarding/composables/useOnboarding').useOnboarding
   const useOnboardingBodyStep: typeof import('./features/onboarding/composables/useOnboardingWizard').useOnboardingBodyStep
   const useOnboardingProfileWizard: typeof import('./features/onboarding/composables/useOnboardingWizard').useOnboardingProfileWizard
+  const usePublicNote: typeof import('./features/note/composables/usePublicNote').usePublicNote
+  const usePublicNoteList: typeof import('./features/note/composables/usePublicNoteList').usePublicNoteList
   const useRestTimer: typeof import('./features/workout-log/composables/useRestTimer').useRestTimer
   const useRoute: typeof import('vue-router').useRoute
   const useRouter: typeof import('vue-router').useRouter
@@ -155,6 +158,15 @@ declare global {
   // @ts-ignore
   export type { UseNoteListOptions } from './features/note/composables/useNoteList'
   import('./features/note/composables/useNoteList')
+  // @ts-ignore
+  export type { UseNoteMarkdownTocReturn } from './features/note/composables/useNoteMarkdownToc'
+  import('./features/note/composables/useNoteMarkdownToc')
+  // @ts-ignore
+  export type { UsePublicNoteReturn } from './features/note/composables/usePublicNote'
+  import('./features/note/composables/usePublicNote')
+  // @ts-ignore
+  export type { UsePublicNoteListReturn } from './features/note/composables/usePublicNoteList'
+  import('./features/note/composables/usePublicNoteList')
   // @ts-ignore
   export type { UseOnboardingProfileWizardReturn, UseOnboardingBodyStepReturn } from './features/onboarding/composables/useOnboardingWizard'
   import('./features/onboarding/composables/useOnboardingWizard')

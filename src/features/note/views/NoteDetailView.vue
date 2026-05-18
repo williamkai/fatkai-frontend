@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { NOTE_VISIBILITY_OPTIONS } from '../constants/note-visibility'
 import type { NoteRead } from '../types'
 
 const route = useRoute()
@@ -6,52 +7,14 @@ const router = useRouter()
 
 const note = ref<NoteRead | null>(null)
 const { isLoading, getNote, deleteNote } = useNote()
-
-interface TOCItem {
-  level: number
-  text: string
-}
-const toc = ref<TOCItem[]>([])
-
-const extractTOC = (content: string) => {
-  const contentWithoutCode = content.replace(/```[\s\S]*?```/g, '')
-  const regex = /^(#{1,6})\s+(.+)$/gm
-  const headings: TOCItem[] = []
-  let match: RegExpExecArray | null
-
-  while ((match = regex.exec(contentWithoutCode)) !== null) {
-    if (match[1] && match[2]) {
-      headings.push({
-        level: match[1].length,
-        text: match[2].trim(),
-      })
-    }
-  }
-  toc.value = headings
-}
-
-const scrollToHeading = (index: number) => {
-  const headers = document.querySelectorAll(
-    '.vditor-reset h1, .vditor-reset h2, .vditor-reset h3, .vditor-reset h4, .vditor-reset h5, .vditor-reset h6',
-  )
-  const targetHeader = headers[index]
-  if (targetHeader) {
-    const offset = 100
-    const elementPosition = targetHeader.getBoundingClientRect().top
-    const offsetPosition = elementPosition + window.scrollY - offset
-    window.scrollTo({
-      top: offsetPosition,
-      behavior: 'smooth',
-    })
-  }
-}
+const { toc, extractFromMarkdown, scrollToHeading } = useNoteMarkdownToc()
 
 const fetchNoteData = async () => {
   const id = Number(route.params.id)
   const data = await getNote(id)
   if (data) {
     note.value = data
-    extractTOC(data.content)
+    extractFromMarkdown(data.content)
   } else {
     router.back()
   }
@@ -64,6 +27,13 @@ const goToEdit = () => {
     router.push({ name: 'NoteEdit', params: { id: note.value.id } })
   }
 }
+
+const visibilityLabel = computed(() => {
+  if (!note.value) return ''
+  return (
+    NOTE_VISIBILITY_OPTIONS.find((opt) => opt.value === note.value?.visibility)?.label ?? '私人'
+  )
+})
 
 const confirmDelete = async () => {
   if (!note.value) return
@@ -98,6 +68,16 @@ onMounted(fetchNoteData)
           </h1>
 
           <div class="flex flex-wrap items-center gap-4 text-sm text-gray-500 dark:text-gray-400">
+            <span
+              class="font-medium px-2.5 py-0.5 rounded-md"
+              :class="
+                note.visibility === 'public'
+                  ? 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300'
+                  : 'bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-gray-400'
+              "
+            >
+              {{ visibilityLabel }}
+            </span>
             <span class="flex items-center">
               <el-icon class="mr-1"><i-ep-calendar /></el-icon>
               更新於 {{ new Date(note.updated_at).toLocaleString() }}

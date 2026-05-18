@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import type { NoteCreate, NoteUpdate } from '../types'
+import { NOTE_VISIBILITY_OPTIONS } from '../constants/note-visibility'
+import type { NoteCreate, NoteUpdate, NoteVisibility } from '../types'
 
 const route = useRoute()
 const router = useRouter()
@@ -12,6 +13,7 @@ const form = reactive({
   title: '',
   content: '',
   tags: '',
+  visibility: 'private' as NoteVisibility,
 })
 
 const loadInitialData = async () => {
@@ -21,6 +23,7 @@ const loadInitialData = async () => {
     form.title = data.title
     form.content = data.content
     form.tags = Array.isArray(data.tags) ? data.tags.join(', ') : ''
+    form.visibility = data.visibility ?? 'private'
   } else {
     router.back()
   }
@@ -40,11 +43,21 @@ const handleSave = async () => {
       : []
 
   if (isEditMode.value && noteId) {
-    const updateData: NoteUpdate = { ...form, tags: formattedTags }
+    const updateData: NoteUpdate = {
+      title: form.title,
+      content: form.content,
+      tags: formattedTags,
+      visibility: form.visibility,
+    }
     const success = await updateNote(noteId, updateData)
     if (success) router.push({ name: 'NoteDetail', params: { id: noteId } })
   } else {
-    const createData: NoteCreate = { ...form, tags: formattedTags }
+    const createData: NoteCreate = {
+      title: form.title,
+      content: form.content,
+      tags: formattedTags,
+      visibility: form.visibility,
+    }
     const res = await createNote(createData)
     if (res) router.push({ name: 'NoteDetail', params: { id: res.id } })
   }
@@ -94,6 +107,30 @@ onMounted(loadInitialData)
       <BaseCard class="p-2! border-none! shadow-none!">
         <VditorEditor v-model="form.content" />
       </BaseCard>
+
+      <div class="app-card rounded-3xl p-6 flex items-center gap-4">
+        <div
+          class="w-12 h-12 rounded-2xl bg-emerald-50 dark:bg-emerald-900/30 flex items-center justify-center text-emerald-600 shrink-0"
+        >
+          <el-icon :size="20"><i-ep-view /></el-icon>
+        </div>
+        <div class="flex-1 min-w-0">
+          <label class="block text-[10px] font-black app-text-muted uppercase tracking-widest mb-1"
+            >可見性</label
+          >
+          <el-radio-group v-model="form.visibility" class="flex flex-wrap gap-3">
+            <el-radio
+              v-for="opt in NOTE_VISIBILITY_OPTIONS"
+              :key="opt.value"
+              :value="opt.value"
+              border
+            >
+              {{ opt.label }}
+            </el-radio>
+          </el-radio-group>
+          <p class="text-xs app-text-muted mt-2">公開筆記之後可出現在全站文章列表（功能開發中）</p>
+        </div>
+      </div>
 
       <div class="app-card rounded-3xl p-6 flex items-center gap-4">
         <div
