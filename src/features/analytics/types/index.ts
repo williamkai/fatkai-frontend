@@ -162,3 +162,113 @@ export type DietChartMode = 'calories' | 'macros'
 
 /** 各月長條圖切換（與每日趨勢獨立） */
 export type DietMonthChartMode = DietChartMode
+
+// ─── 綜合分析（熱量平衡 / 體重推估）────────────────────────────────────────────
+
+export type ConsumedSource = 'recorded' | 'imputed'
+
+export type InsightsGoalStatus = 'in_progress' | 'reached'
+
+export type InsightsVerdictStatus = 'on_track' | 'mixed' | 'off_track' | 'insufficient_data'
+
+export interface EnergyBalanceInsightsParams {
+  start_date: string
+  end_date: string
+}
+
+export interface InsightsMeta {
+  query_start_date: string
+  query_end_date: string
+  effective_start_date: string
+  effective_end_date: string
+  effective_calendar_days: number
+  diet_recorded_days: number
+  diet_imputed_days: number
+  diet_coverage_ratio: number | null
+  body_record_count: number
+  last_body_record_date: string | null
+  days_after_last_body: number
+  avg_consumed_kcal: number | null
+  can_compute_energy: boolean
+  can_compare_weight: boolean
+  goal_type: string
+}
+
+export interface InsightsWeightSummary {
+  first_body_date: string
+  last_body_date: string
+  start_weight_kg: number
+  last_measured_weight_kg: number
+  measured_change_kg: number
+  projected_weight_kg: number
+  projected_change_kg: number
+  measured_span_days: number
+  full_span_days: number
+}
+
+export interface InsightsEnergyTrack {
+  days_included: number
+  total_consumed_kcal: number
+  total_target_kcal: number
+  total_balance_kcal: number
+  avg_balance_per_day: number
+}
+
+export interface InsightsEnergySummary {
+  recorded: InsightsEnergyTrack | null
+  adjusted: InsightsEnergyTrack | null
+}
+
+export interface InsightsReferenceTrack {
+  kcal_per_kg: number
+  estimated_change_kg: number
+  delta_kg: number | null
+}
+
+export interface InsightsReference {
+  recorded: InsightsReferenceTrack | null
+  adjusted: InsightsReferenceTrack | null
+}
+
+export interface InsightsVerdict {
+  status: InsightsVerdictStatus
+  code: string
+}
+
+export interface InsightsDailyPoint {
+  target_date: string
+  consumed_kcal: number | null
+  consumed_source: ConsumedSource | null
+  target_kcal: number | null
+  target_body_record_date: string | null
+  is_after_last_body: boolean
+  balance_kcal: number | null
+  weight_kg: number | null
+  projected_weight_kg: number | null
+}
+
+export interface InsightsGoalProgress {
+  goal_status: InsightsGoalStatus
+  target_weight_kg: number
+  start_weight_kg: number
+  last_measured_weight_kg: number
+  projected_weight_kg: number
+  remaining_kg: number
+  progress_ratio: number | null
+  rate_from_weight_kg_per_week: number | null
+  rate_from_energy_kg_per_week: number | null
+  eta_weeks_from_weight: number | null
+  eta_weeks_from_energy: number | null
+  eta_date_from_weight: string | null
+  eta_date_from_energy: string | null
+}
+
+export interface EnergyBalanceInsightsResponse {
+  meta: InsightsMeta
+  weight: InsightsWeightSummary | null
+  energy: InsightsEnergySummary | null
+  reference: InsightsReference | null
+  goal_progress: InsightsGoalProgress | null
+  verdict: InsightsVerdict
+  daily: InsightsDailyPoint[]
+}
