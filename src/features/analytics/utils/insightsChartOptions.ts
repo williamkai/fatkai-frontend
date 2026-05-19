@@ -1,4 +1,8 @@
 import type { ApexAxisChartSeries, ApexOptions } from 'apexcharts'
+import {
+  INSIGHTS_CHART_SERIES_BMR_FLOOR,
+  INSIGHTS_CHART_SERIES_MAINTENANCE,
+} from '../constants/insights-display-labels'
 import { getInsightsEnergyChartColor } from '../constants/insights-energy-chart-colors'
 import type {
   InsightsDailyPoint,
@@ -336,17 +340,17 @@ export function buildEnergyChartModel(
   const colors: string[] = []
 
   if (showMaintenanceBand) {
-    series.push({ name: 'BMR 下限 (kcal)', type: 'line', data: bmrData })
+    series.push({ name: INSIGHTS_CHART_SERIES_BMR_FLOOR, type: 'line', data: bmrData })
     strokeWidth.push(2)
     strokeDashArray.push(5)
     colors.push(getInsightsEnergyChartColor('bmr', isDark))
 
-    series.push({ name: '維持熱量 (TDEE)', type: 'line', data: maintenanceData })
+    series.push({ name: INSIGHTS_CHART_SERIES_MAINTENANCE, type: 'line', data: maintenanceData })
     strokeWidth.push(2)
     strokeDashArray.push(6)
     colors.push(getInsightsEnergyChartColor('maintenance', isDark))
   } else {
-    series.push({ name: '維持熱量 (TDEE)', type: 'line', data: maintenanceData })
+    series.push({ name: INSIGHTS_CHART_SERIES_MAINTENANCE, type: 'line', data: maintenanceData })
     strokeWidth.push(2)
     strokeDashArray.push(6)
     colors.push(getInsightsEnergyChartColor('maintenance', isDark))
@@ -469,9 +473,19 @@ export function buildWeightChartModel(
     : undefined
   const annotations = mergeChartAnnotations(projectedAnnotation, goalAnnotation)
 
+  const measuredColor = isDark ? '#34d399' : '#10b981'
+  const projectedColor = isDark ? '#818cf8' : '#6366f1'
+
   const options: ApexOptions = {
+    colors: [measuredColor, projectedColor],
     stroke: { width: [3, 2], curve: 'smooth', dashArray: [0, 6] },
-    markers: { size: [4, 0], hover: { size: 5 } },
+    markers: {
+      size: [4, 0],
+      colors: [measuredColor],
+      strokeColors: [measuredColor],
+      strokeWidth: 2,
+      hover: { size: 5 },
+    },
     yaxis: {
       min: yBounds.min,
       max: yBounds.max,

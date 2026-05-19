@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import {
+  INSIGHTS_LABEL_BMR_FLOOR,
+  INSIGHTS_LABEL_MAINTENANCE_KCAL,
+} from '../../constants/insights-display-labels'
 import type { InsightsDailyPoint, InsightsGoalProgress, InsightsTdeeConfidence } from '../../types'
 import type { DietGapRange } from '../../utils/dietGapsFromDaily'
 import { buildEnergyChartModel, hasMaintenanceBand } from '../../utils/insightsChartOptions'
@@ -41,13 +45,19 @@ const showMaintenanceBand = computed(() => hasMaintenanceBand(props.daily))
       :closable="false"
       show-icon
       title="已達目標體重"
-      description="請以維持熱量（TDEE）為主追蹤；減脂計畫目標線已隱藏。"
+      description="請以維持熱量（不變重）為主追蹤；減脂計畫目標線已隱藏。"
     />
     <ul class="text-xs text-gray-400 dark:text-zinc-500 space-y-0.5 list-disc list-inside">
       <li>灰底區間為補值或缺飲食紀錄日</li>
-      <li v-if="goalReached">實線：攝取；虛線：維持 TDEE、BMR 下限</li>
-      <li v-else>實線：攝取；虛線：計畫目標、維持 TDEE、BMR 下限</li>
-      <li v-if="showMaintenanceBand">長期低於 BMR 不建議</li>
+      <li v-if="goalReached">
+        實線：攝取；虛線：{{ INSIGHTS_LABEL_MAINTENANCE_KCAL }}、{{ INSIGHTS_LABEL_BMR_FLOOR }}
+      </li>
+      <li v-else>
+        實線：攝取；虛線：計畫目標、{{ INSIGHTS_LABEL_MAINTENANCE_KCAL }}、{{
+          INSIGHTS_LABEL_BMR_FLOOR
+        }}
+      </li>
+      <li v-if="showMaintenanceBand">長期低於基礎代謝不建議</li>
     </ul>
 
     <BaseEmptyState

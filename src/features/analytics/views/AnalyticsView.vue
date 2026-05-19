@@ -410,7 +410,11 @@ watch(activeTab, (tab) => {
                 :energy="insightsData.energy"
                 :locf-bmr-kcal="insightsData.tdee_calibration?.locf_bmr_kcal ?? null"
               />
-              <InsightsWeightSummary v-if="insightsData.weight" :weight="insightsData.weight" />
+              <InsightsWeightSummary
+                v-if="insightsData.weight"
+                :weight="insightsData.weight"
+                :effective-end-date="insightsData.meta.effective_end_date"
+              />
               <InsightsReferenceSummary
                 v-if="insightsData.reference"
                 :reference="insightsData.reference"

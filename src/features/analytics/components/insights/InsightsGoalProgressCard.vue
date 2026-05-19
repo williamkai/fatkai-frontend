@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import {
+  INSIGHTS_LABEL_ETA_FROM_ENERGY,
+  INSIGHTS_LABEL_ETA_FROM_WEIGHT,
+} from '../../constants/insights-display-labels'
 import type { InsightsGoalProgress } from '../../types'
 
 const props = defineProps<{
@@ -48,7 +52,7 @@ const progressPercent = (ratio: number | null): string => {
         <p class="text-lg font-bold tabular-nums">{{ goalProgress.projected_weight_kg }} kg</p>
       </div>
       <div>
-        <p class="text-gray-500 dark:text-zinc-400">ETA（體重）</p>
+        <p class="text-gray-500 dark:text-zinc-400">{{ INSIGHTS_LABEL_ETA_FROM_WEIGHT }}</p>
         <p class="text-sm font-semibold">
           {{ fmtWeeks(goalProgress.eta_weeks_from_weight, isReached) }}
         </p>
@@ -60,7 +64,7 @@ const progressPercent = (ratio: number | null): string => {
         </p>
       </div>
       <div>
-        <p class="text-gray-500 dark:text-zinc-400">ETA（熱量）</p>
+        <p class="text-gray-500 dark:text-zinc-400">{{ INSIGHTS_LABEL_ETA_FROM_ENERGY }}</p>
         <p class="text-sm font-semibold">
           {{ fmtWeeks(goalProgress.eta_weeks_from_energy, isReached) }}
         </p>

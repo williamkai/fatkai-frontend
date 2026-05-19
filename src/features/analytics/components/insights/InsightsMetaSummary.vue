@@ -11,17 +11,13 @@ const coverageText = computed(() => {
   if (ratio === null) return '—'
   return `${(ratio * 100).toFixed(0)}%`
 })
-
-const effectiveRangeText = computed(
-  () => `${props.meta.effective_start_date} ~ ${props.meta.effective_end_date}`,
-)
 </script>
 
 <template>
   <BaseCard class="space-y-4">
     <div class="text-center space-y-0.5">
       <h3 class="font-bold text-base sm:text-lg">資料覆蓋與有效區間</h3>
-      <p class="text-xs sm:text-sm text-gray-500 dark:text-zinc-400">
+      <p class="text-xs sm:text-sm text-gray-500 dark:text-zinc-400 tabular-nums">
         查詢 {{ meta.query_start_date }} ~ {{ meta.query_end_date }} · 目標：{{
           GOAL_TYPE_LABEL[meta.goal_type]
         }}
@@ -29,12 +25,15 @@ const effectiveRangeText = computed(
     </div>
 
     <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
-      <div>
+      <div class="col-span-2 sm:col-span-1">
         <p class="text-xs text-gray-500 dark:text-zinc-400 mb-1">有效區間</p>
-        <p class="text-sm font-bold text-indigo-600 dark:text-indigo-400 tabular-nums">
-          {{ effectiveRangeText }}
-        </p>
-        <p class="text-xs text-gray-400">{{ meta.effective_calendar_days }} 曆日</p>
+        <div
+          class="text-base sm:text-lg font-bold text-indigo-600 dark:text-indigo-400 tabular-nums space-y-0.5"
+        >
+          <p class="whitespace-nowrap">起 {{ meta.effective_start_date }}</p>
+          <p class="whitespace-nowrap">迄 {{ meta.effective_end_date }}</p>
+        </div>
+        <p class="text-sm text-gray-400 mt-1">{{ meta.effective_calendar_days }} 曆日</p>
       </div>
       <div>
         <p class="text-xs text-gray-500 dark:text-zinc-400 mb-1">飲食覆蓋率</p>
