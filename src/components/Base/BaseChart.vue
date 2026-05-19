@@ -6,7 +6,7 @@ const themeStore = useThemeStore()
 
 const props = withDefaults(
   defineProps<{
-    type?: 'line' | 'area' | 'bar' | 'radar' | 'heatmap'
+    type?: 'line' | 'area' | 'bar' | 'radar' | 'heatmap' | 'rangeArea'
     height?: string | number
     series: ApexOptions['series']
     categories?: string[] | number[]

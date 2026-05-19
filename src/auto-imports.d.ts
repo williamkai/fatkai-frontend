@@ -81,6 +81,7 @@ declare global {
   const useAdminRole: typeof import('./features/admin/composables/useAdminRole').useAdminRole
   const useAdminUser: typeof import('./features/admin/composables/useAdminUser').useAdminUser
   const useAnalyticsDiet: typeof import('./features/analytics/composables/useAnalyticsDiet').useAnalyticsDiet
+  const useAnalyticsInsights: typeof import('./features/analytics/composables/useAnalyticsInsights').useAnalyticsInsights
   const useAnalyticsWorkout: typeof import('./features/analytics/composables/useAnalyticsWorkout').useAnalyticsWorkout
   const useAppToc: typeof import('./composables/useAppToc').useAppToc
   const useAttrs: typeof import('vue').useAttrs
@@ -144,6 +145,9 @@ declare global {
   // @ts-ignore
   export type { UpdateUserStatusOptions } from './features/admin/composables/useAdminUser'
   import('./features/admin/composables/useAdminUser')
+  // @ts-ignore
+  export type { UseAnalyticsInsightsReturn } from './features/analytics/composables/useAnalyticsInsights'
+  import('./features/analytics/composables/useAnalyticsInsights')
   // @ts-ignore
   export type { UseBodyMetricOptions } from './features/body-metric/composables/useBodyMetric'
   import('./features/body-metric/composables/useBodyMetric')

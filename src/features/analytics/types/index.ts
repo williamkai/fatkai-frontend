@@ -1,3 +1,5 @@
+import type { GoalType } from '@/features/user/types'
+
 export interface AnalyticsExerciseOption {
   id: number
   name: string
@@ -104,7 +106,7 @@ export interface SummaryPartGroup {
   exercises: SummaryPivotExercise[]
 }
 
-export type AnalyticsDataTab = 'workout' | 'diet' | 'body'
+export type AnalyticsDataTab = 'workout' | 'diet' | 'insights'
 
 // ─── 飲食分析 ─────────────────────────────────────────────────────────────────
 
@@ -195,7 +197,7 @@ export interface InsightsMeta {
   avg_consumed_kcal: number | null
   can_compute_energy: boolean
   can_compare_weight: boolean
-  goal_type: string
+  goal_type: GoalType
 }
 
 export interface InsightsWeightSummary {
@@ -216,6 +218,9 @@ export interface InsightsEnergyTrack {
   total_target_kcal: number
   total_balance_kcal: number
   avg_balance_per_day: number
+  total_maintenance_kcal: number
+  total_balance_vs_maintenance_kcal: number
+  avg_balance_vs_maintenance_per_day: number
 }
 
 export interface InsightsEnergySummary {
@@ -249,6 +254,9 @@ export interface InsightsDailyPoint {
   balance_kcal: number | null
   weight_kg: number | null
   projected_weight_kg: number | null
+  formula_tdee_kcal: number | null
+  bmr_kcal: number | null
+  calibrated_target_kcal: number | null
 }
 
 export type InsightsTdeeConfidence = 'high' | 'medium' | 'low'

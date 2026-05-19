@@ -1,0 +1,62 @@
+<script setup lang="ts">
+import type { InsightsDailyPoint, InsightsTdeeConfidence } from '../../types'
+import type { DietGapRange } from '../../utils/dietGapsFromDaily'
+import { buildEnergyChartModel, hasMaintenanceBand } from '../../utils/insightsChartOptions'
+
+const props = defineProps<{
+  daily: InsightsDailyPoint[]
+  dietGapRanges: DietGapRange[]
+  tdeeConfidence: InsightsTdeeConfidence | null
+  /** 後端 meta.can_compute_energy 且具 energy.adjusted */
+  canShow: boolean
+}>()
+
+const themeStore = useThemeStore()
+
+const chartModel = computed(() =>
+  buildEnergyChartModel(
+    props.daily,
+    props.dietGapRanges,
+    props.tdeeConfidence,
+    themeStore.isDark,
+  ),
+)
+
+const hasEnoughPoints = computed(() => chartModel.value.finitePointCount >= 2)
+const showMaintenanceBand = computed(() => hasMaintenanceBand(props.daily))
+</script>
+
+<template>
+  <BaseCard class="p-4 md:p-6 space-y-3">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <h3 class="font-bold text-base">熱量趨勢</h3>
+    </div>
+    <ul class="text-xs text-gray-400 dark:text-zinc-500 space-y-0.5 list-disc list-inside">
+      <li>灰底區間為補值或缺飲食紀錄日</li>
+      <li>實線：攝取；虛線：計畫目標、維持 TDEE、BMR 下限</li>
+      <li v-if="showMaintenanceBand">長期低於 BMR 不建議</li>
+    </ul>
+
+    <BaseEmptyState
+      v-if="!canShow"
+      icon="🔥"
+      title="無法繪製熱量趨勢"
+      description="區間內需每日皆有目標熱量（體態 LOCF）。請補齊體態紀錄後再查詢。"
+    />
+    <BaseEmptyState
+      v-else-if="!hasEnoughPoints"
+      icon="📉"
+      title="資料點不足，暫時無法顯示趨勢圖"
+      description="至少需要 2 個有效熱量資料點才能顯示走勢。"
+    />
+    <BaseChart
+      v-else
+      :key="`energy-${chartModel.categories.length}-${canShow}`"
+      type="line"
+      height="300"
+      :categories="chartModel.categories"
+      :series="chartModel.series"
+      :options="chartModel.options"
+    />
+  </BaseCard>
+</template>
