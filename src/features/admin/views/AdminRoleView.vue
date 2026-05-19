@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { RoleItem } from '../types'
 
-const { roles, isLoading, isSaving, fetchRoles, createRole, updateRole, deleteRole } = useAdminRole()
+const { roles, isLoading, isSaving, createRole, updateRole, deleteRole } = useAdminRole()
 
 // UI 專屬狀態
 const showDialog = ref(false)
