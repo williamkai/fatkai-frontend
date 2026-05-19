@@ -1,9 +1,13 @@
 <script setup lang="ts">
 import type { NoteRead } from '../types'
 
-defineProps<{
-  note: NoteRead
-}>()
+const props = withDefaults(
+  defineProps<{
+    note: NoteRead
+    showDelete?: boolean
+  }>(),
+  { showDelete: true },
+)
 
 const emit = defineEmits<{
   (e: 'click'): void
@@ -44,11 +48,18 @@ const getCleanPreview = (content: string): string => {
     <div v-else class="h-2 bg-indigo-500 w-full"></div>
 
     <div class="p-5 flex-1 flex flex-col min-w-0">
-      <div class="flex justify-between items-start mb-2">
+      <div class="flex justify-between items-start mb-2 gap-2">
         <h3 class="font-bold text-lg text-gray-900 dark:text-white truncate flex-1">
           {{ note.title }}
         </h3>
+        <span
+          v-if="note.visibility === 'public'"
+          class="shrink-0 text-[10px] font-bold uppercase tracking-wide bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 rounded-md"
+        >
+          公開
+        </span>
         <button
+          v-if="props.showDelete"
           @click.stop="emit('delete', note)"
           class="ml-2 p-1 text-gray-400 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"
         >

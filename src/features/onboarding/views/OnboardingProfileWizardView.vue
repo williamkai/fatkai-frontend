@@ -17,6 +17,8 @@ const {
   showAdvancedMacros,
   dietMacroPresets,
   applyMacroPreset,
+  targetWeightHint,
+  calorieOffsetHint,
   goNextProfileStep,
   goPrevProfileStep,
   submitProfileAndGoBody,
@@ -111,11 +113,33 @@ const presetButtonClass = (id: DietMacroPresetId) => {
                 controls-position="right"
                 class="w-full!"
               />
-              <p class="mt-1 text-[10px] text-gray-400">
-                負值＝赤字（減重）／0＝維持／正值＝盈餘（增重）
+              <p
+                class="mt-2 text-sm leading-relaxed"
+                :class="
+                  profileForm.goal_type === 'cut'
+                    ? 'rounded-lg bg-amber-50 p-2.5 font-semibold text-amber-700 dark:bg-amber-950/30 dark:text-amber-400'
+                    : 'text-gray-600 dark:text-gray-400'
+                "
+              >
+                {{ calorieOffsetHint }}
               </p>
             </el-form-item>
           </div>
+
+          <el-form-item label="目標體重 (kg)" required>
+            <el-input-number
+              v-model="profileForm.target_weight_kg"
+              :min="20"
+              :max="300"
+              :step="0.1"
+              :precision="1"
+              controls-position="right"
+              class="w-full!"
+            />
+            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+              {{ targetWeightHint }}
+            </p>
+          </el-form-item>
         </template>
 
         <template v-else-if="profileStep === 4">

@@ -2,7 +2,6 @@
   "extends": "@vue/tsconfig/tsconfig.dom.json",
   // auto-imports.d.ts、components.d.ts 由 Vite 外掛產生；請保留於 include。初次 clone 若缺檔，請執行 dev 或 build 以生成。
   "include": [
-    "env.d.ts",
     "src/vite-env.d.ts",
     "src/**/*",
     "src/**/*.vue",

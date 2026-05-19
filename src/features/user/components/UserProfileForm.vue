@@ -9,6 +9,8 @@ const macrosTotal = computed(() => {
   return c + p + f
 })
 
+const { calorieOffsetHint, targetWeightHint } = useDietGoalHints(() => profileForm.goal_type)
+
 const saveProfile = async () => {
   if (macrosTotal.value !== 100) {
     ElMessage.warning(`三大營養素比例總和必須為 100% (當前: ${macrosTotal.value}%)`)
@@ -88,11 +90,34 @@ const saveProfile = async () => {
                 controls-position="right"
                 class="w-full!"
               />
-              <p class="text-[10px] text-gray-400 mt-1">
-                負值=熱量赤字(減重) / 0=維持 / 正值=盈餘(增重)
+              <p
+                class="mt-2 text-sm leading-relaxed"
+                :class="
+                  profileForm.goal_type === 'cut'
+                    ? 'rounded-lg bg-amber-50 p-2.5 font-semibold text-amber-700 dark:bg-amber-950/30 dark:text-amber-400'
+                    : 'text-gray-600 dark:text-gray-400'
+                "
+              >
+                {{ calorieOffsetHint }}
               </p>
             </el-form-item>
           </div>
+
+          <el-form-item label="目標體重 (kg)">
+            <el-input-number
+              v-model="profileForm.target_weight_kg"
+              :min="20"
+              :max="300"
+              :step="0.1"
+              :precision="1"
+              controls-position="right"
+              placeholder="選填"
+              class="w-full!"
+            />
+            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+              {{ targetWeightHint }}
+            </p>
+          </el-form-item>
         </div>
 
         <div class="pt-4 border-t border-gray-100 dark:border-zinc-700">

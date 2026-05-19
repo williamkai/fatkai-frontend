@@ -1,17 +1,5 @@
 <script setup lang="ts">
 import { SystemModuleCode } from '@/core/types'
-import AnalyticsModuleTabs from '../components/AnalyticsModuleTabs.vue'
-import DietAnalyticsChart from '../components/DietAnalyticsChart.vue'
-import DietAnalyticsMonthCalendar from '../components/DietAnalyticsMonthCalendar.vue'
-import DietAnalyticsMonthStrip from '../components/DietAnalyticsMonthStrip.vue'
-import DietAnalyticsPeriodSummary from '../components/DietAnalyticsPeriodSummary.vue'
-import DietAnalyticsToolbar from '../components/DietAnalyticsToolbar.vue'
-import WorkoutAnalyticsExerciseTable from '../components/WorkoutAnalyticsExerciseTable.vue'
-import WorkoutAnalyticsSummary from '../components/WorkoutAnalyticsSummary.vue'
-import WorkoutAnalyticsToolbar from '../components/WorkoutAnalyticsToolbar.vue'
-import WorkoutAnalyticsTrendCharts from '../components/WorkoutAnalyticsTrendCharts.vue'
-import { useAnalyticsDiet } from '../composables/useAnalyticsDiet'
-import { useAnalyticsWorkout } from '../composables/useAnalyticsWorkout'
 import type {
   AnalyticsDataTab,
   DietAnalyticsMonthBucket,
@@ -32,7 +20,11 @@ const selectedSummaryKey = ref('')
 
 const canViewDietCard = computed(() => authStore.hasModule(SystemModuleCode.DIET_LOG))
 const canViewWorkoutCard = computed(() => authStore.hasModule(SystemModuleCode.WORKOUT_LOG))
-const canViewBodyMetricCard = computed(() => authStore.hasModule(SystemModuleCode.BODY_METRIC)) // eslint-disable-line @typescript-eslint/no-unused-vars
+const canViewInsights = computed(
+  () =>
+    authStore.hasModule(SystemModuleCode.BODY_METRIC) &&
+    authStore.hasModule(SystemModuleCode.DIET_LOG),
+)
 
 const {
   filters,
@@ -67,6 +59,22 @@ const {
   clearMonth: dietClearMonth,
 } = useAnalyticsDiet()
 
+const {
+  filters: insightsFilters,
+  data: insightsData,
+  isLoading: insightsIsLoading,
+  hasPendingFilterChange: insightsHasPendingFilterChange,
+  hasData: insightsHasData,
+  hasFetched: insightsHasFetched,
+  dietGapRanges: insightsDietGapRanges,
+  verdictMessage: insightsVerdictMessage,
+  canShowEnergyChart,
+  canShowWeightChart,
+  fetchData: insightsFetchData,
+  updateFilters: insightsUpdateFilters,
+  resetFilters: insightsResetFilters,
+} = useAnalyticsInsights()
+
 const dietMonthChartMode = ref<DietMonthChartMode>('calories')
 
 const dietSelectedMonthBucket = computed((): DietAnalyticsMonthBucket | null => {
@@ -79,9 +87,14 @@ const tabButtons = computed<Array<{ key: AnalyticsDataTab; label: string; enable
   () => [
     { key: 'workout', label: '健身分析', enabled: canViewWorkoutCard.value },
     { key: 'diet', label: '飲食分析', enabled: canViewDietCard.value },
-    { key: 'body', label: '體態分析', enabled: false },
+    { key: 'insights', label: '綜合分析', enabled: canViewInsights.value },
   ],
 )
+
+const insightsShowEmpty = computed(() => {
+  if (!insightsData.value) return true
+  return insightsData.value.verdict.status === 'insufficient_data'
+})
 
 const applyThresholds = (thresholds: Record<number, number | null>) => {
   for (const [key, value] of Object.entries(thresholds)) {
@@ -161,13 +174,19 @@ watch(summaryPartGroups, (groups) => {
     selectedSummaryKey.value = getFirstSummaryKey()
   }
 })
+
+watch(activeTab, (tab) => {
+  if (tab === 'insights' && canViewInsights.value && !insightsHasFetched.value) {
+    void insightsFetchData()
+  }
+})
 </script>
 
 <template>
   <div class="max-w-6xl mx-auto space-y-5 pb-24">
     <BasePageHeader
       title="統計分析"
-      subtitle="健身與飲食總覽"
+      subtitle="健身、飲食與綜合熱量平衡"
       icon="/images/analytics/datagovernance.png"
       theme="indigo"
       layout="center"
@@ -224,7 +243,7 @@ watch(summaryPartGroups, (groups) => {
                 description="請調整日期範圍或篩選條件後再查詢。"
               />
             </BaseCard>
-            <BaseCard v-else class="space-y-4">
+            <BaseCard v-else no-padding class="p-4 md:p-6 space-y-4">
               <div class="font-bold text-base text-center">
                 {{ activeSummaryExerciseItem.partName }}｜{{
                   activeSummaryExerciseItem.exercise.exerciseName
@@ -344,15 +363,102 @@ watch(summaryPartGroups, (groups) => {
       </template>
     </template>
 
-    <BaseCard v-else>
-      <template #header>
-        <h3 class="font-bold text-lg">體態分析</h3>
+    <template v-else-if="activeTab === 'insights'">
+      <BaseCard v-if="!canViewInsights">
+        <BaseEmptyState
+          icon="🔒"
+          title="尚未開通綜合分析"
+          description="需要同時開通身體數據與飲食紀錄模組，才能檢視熱量平衡與體重推估。"
+        />
+      </BaseCard>
+
+      <template v-else>
+        <InsightsAnalyticsToolbar
+          :start-date="insightsFilters.startDate"
+          :end-date="insightsFilters.endDate"
+          :loading="insightsIsLoading"
+          @update:start-date="insightsUpdateFilters({ startDate: $event })"
+          @update:end-date="insightsUpdateFilters({ endDate: $event })"
+          @search="insightsFetchData"
+          @reset="insightsResetFilters"
+        />
+
+        <p
+          v-if="insightsHasPendingFilterChange"
+          class="text-sm text-center text-amber-700 dark:text-amber-400"
+        >
+          日期已變更，請按「套用篩選」更新分析
+        </p>
+
+        <div class="relative min-h-50">
+          <BaseLoading :active="insightsIsLoading" text="計算綜合分析資料中..." theme="indigo" />
+
+          <div v-if="!insightsIsLoading && insightsData" class="space-y-4">
+            <InsightsVerdictBanner
+              :status="insightsData.verdict.status"
+              :message="insightsVerdictMessage"
+            />
+
+            <InsightsMetaSummary :meta="insightsData.meta" />
+
+            <div
+              v-if="insightsData.energy || insightsData.weight || insightsData.reference"
+              class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"
+            >
+              <InsightsEnergySummary
+                v-if="insightsData.energy"
+                :energy="insightsData.energy"
+                :locf-bmr-kcal="insightsData.tdee_calibration?.locf_bmr_kcal ?? null"
+              />
+              <InsightsWeightSummary
+                v-if="insightsData.weight"
+                :weight="insightsData.weight"
+                :effective-end-date="insightsData.meta.effective_end_date"
+              />
+              <InsightsReferenceSummary
+                v-if="insightsData.reference"
+                :reference="insightsData.reference"
+                :weight="insightsData.weight"
+              />
+            </div>
+
+            <BaseCard v-if="insightsShowEmpty">
+              <BaseEmptyState
+                icon="📋"
+                title="資料尚不足以完整分析"
+                :description="insightsVerdictMessage"
+              />
+            </BaseCard>
+
+            <template v-if="insightsHasData">
+              <InsightsEnergyChart
+                :daily="insightsData.daily"
+                :diet-gap-ranges="insightsDietGapRanges"
+                :tdee-confidence="insightsData.tdee_calibration?.confidence ?? null"
+                :goal-progress="insightsData.goal_progress"
+                :can-show="canShowEnergyChart"
+              />
+
+              <InsightsWeightChart
+                v-if="canShowWeightChart"
+                :daily="insightsData.daily"
+                :meta="insightsData.meta"
+                :goal-progress="insightsData.goal_progress"
+              />
+
+              <InsightsGoalProgressCard
+                v-if="insightsData.goal_progress"
+                :goal-progress="insightsData.goal_progress"
+              />
+
+              <InsightsTdeeCalibrationCard
+                v-if="insightsData.tdee_calibration"
+                :calibration="insightsData.tdee_calibration"
+              />
+            </template>
+          </div>
+        </div>
       </template>
-      <BaseEmptyState
-        icon="🛠️"
-        title="功能開發中"
-        description="此分析模組後端尚未完成，待 API 就緒後會在此頁面啟用。"
-      />
-    </BaseCard>
+    </template>
   </div>
 </template>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { SummaryPartGroup, SummaryPivotExercise } from '../types'
+import type { SummaryPartGroup, SummaryPivotExercise } from '../../types'
 
 const props = defineProps<{
   summary: { totalParts: number; totalExercises: number; totalRecords: number }

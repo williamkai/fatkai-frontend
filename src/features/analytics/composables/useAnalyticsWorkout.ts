@@ -1,6 +1,7 @@
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { formatDateLocal } from '@/core/utils/date'
 import { analyticsAPI } from '../api'
+import { getYearStart } from '../utils/analyticsDateRange'
 import type {
   ExerciseTrendChartModel,
   AnalyticsExerciseTrendGroup,
@@ -36,7 +37,7 @@ export function useAnalyticsWorkout() {
   const metadata = ref<AnalyticsWorkoutFilterMetadataResponse | null>(null)
   const dashboard = ref<AnalyticsWorkoutDashboardResponse | null>(null)
   const filters = ref<WorkoutAnalyticsFiltersState>({
-    startDate: formatDateLocal(new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)),
+    startDate: getYearStart(),
     endDate: formatDateLocal(),
     sessionTitles: [],
     exerciseParts: [],
@@ -139,6 +140,10 @@ export function useAnalyticsWorkout() {
             { metricLabel: '平均重量', values: sortedRecords.map((record) => record.avg_weight) },
             { metricLabel: '總組數', values: sortedRecords.map((record) => record.total_sets) },
           ],
+          dailyRecords: sortedRecords.map((record) => ({
+            ...record,
+            sets: [...record.sets].sort((a, b) => a.set_order - b.set_order),
+          })),
         }
       })
 
@@ -165,7 +170,7 @@ export function useAnalyticsWorkout() {
 
   const resetFilters = async () => {
     filters.value = {
-      startDate: formatDateLocal(new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)),
+      startDate: getYearStart(),
       endDate: formatDateLocal(),
       sessionTitles: [],
       exerciseParts: [],

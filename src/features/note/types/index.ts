@@ -1,3 +1,5 @@
+export type NoteVisibility = 'private' | 'public'
+
 export interface NoteFileRead {
   url: string
   filename: string | null
@@ -9,6 +11,7 @@ export interface NoteRead {
   title: string
   content: string
   tags: string[]
+  visibility: NoteVisibility
   created_at: string
   updated_at: string
   images: NoteFileRead[]
@@ -18,15 +21,34 @@ export interface NoteCreate {
   title: string
   content: string
   tags?: string[]
+  visibility?: NoteVisibility
 }
 
 export interface NoteUpdate {
   title?: string | null
   content?: string | null
   tags?: string[]
+  visibility?: NoteVisibility
 }
 
 export interface NoteQueryParams {
+  keyword?: string
+  page?: number
+  per_page?: number
+}
+
+export interface NotePublicRead {
+  id: number
+  title: string
+  content: string
+  tags: string[] | null
+  author_nickname: string | null
+  created_at: string
+  updated_at: string
+  images: NoteFileRead[]
+}
+
+export interface NotePublicQueryParams {
   keyword?: string
   page?: number
   per_page?: number

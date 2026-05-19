@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { formatDateLocal } from '@/core/utils/date'
-import type { DietAnalyticsDailyRow } from '../types'
+import type { DietAnalyticsDailyRow } from '../../types'
 
 const props = defineProps<{
   year: number

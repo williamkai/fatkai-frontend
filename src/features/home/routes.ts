@@ -21,6 +21,22 @@ const routes: RouteRecordRaw[] = [
     },
   },
   {
+    path: 'articles',
+    name: 'PublicNoteList',
+    component: () => import('@/features/note/views/PublicNoteListView.vue'),
+    meta: {
+      title: '公開文章',
+    },
+  },
+  {
+    path: 'articles/:id',
+    name: 'PublicNoteDetail',
+    component: () => import('@/features/note/views/PublicNoteDetailView.vue'),
+    meta: {
+      title: '公開文章',
+    },
+  },
+  {
     path: 'guide',
     component: () => import('./views/GuideView.vue'), // 轉為 Layout 容器
     children: [

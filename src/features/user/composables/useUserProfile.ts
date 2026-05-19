@@ -1,6 +1,6 @@
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { userAPI } from '../api'
-import type { UpdateProfileData, UserDetail } from '../types'
+import type { UpdateProfileData } from '../types'
 
 import {
   applyUserDetailToAuthStore,
@@ -14,7 +14,6 @@ export interface UseUserProfileOptions {
 
 export function useUserProfile(options: UseUserProfileOptions = {}) {
   const { autoFetchOnMount = true } = options
-  const authStore = useAuthStore()
   const isLoadingProfile = ref(false)
   const isSavingProfile = ref(false)
 
@@ -28,6 +27,7 @@ export function useUserProfile(options: UseUserProfileOptions = {}) {
     fat_ratio: 30,
     goal_type: 'maintain',
     calorie_offset: 0,
+    target_weight_kg: null,
   })
 
   const fetchProfile = async () => {
@@ -47,6 +47,7 @@ export function useUserProfile(options: UseUserProfileOptions = {}) {
           profileForm.fat_ratio = res.data.profile.fat_ratio ?? 30
           profileForm.goal_type = res.data.profile.goal_type ?? 'maintain'
           profileForm.calorie_offset = res.data.profile.calorie_offset ?? 0
+          profileForm.target_weight_kg = res.data.profile.target_weight_kg ?? null
         }
       }
     } catch (error) {

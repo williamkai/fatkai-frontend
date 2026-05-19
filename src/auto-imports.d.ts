@@ -81,6 +81,7 @@ declare global {
   const useAdminRole: typeof import('./features/admin/composables/useAdminRole').useAdminRole
   const useAdminUser: typeof import('./features/admin/composables/useAdminUser').useAdminUser
   const useAnalyticsDiet: typeof import('./features/analytics/composables/useAnalyticsDiet').useAnalyticsDiet
+  const useAnalyticsInsights: typeof import('./features/analytics/composables/useAnalyticsInsights').useAnalyticsInsights
   const useAnalyticsWorkout: typeof import('./features/analytics/composables/useAnalyticsWorkout').useAnalyticsWorkout
   const useAppToc: typeof import('./composables/useAppToc').useAppToc
   const useAttrs: typeof import('vue').useAttrs
@@ -91,6 +92,7 @@ declare global {
   const useCssModule: typeof import('vue').useCssModule
   const useCssVars: typeof import('vue').useCssVars
   const useDietBasket: typeof import('./features/diet-log/composables/useDietBasket').useDietBasket
+  const useDietGoalHints: typeof import('./features/user/composables/useDietGoalHints').useDietGoalHints
   const useDietLog: typeof import('./features/diet-log/composables/useDietLog').useDietLog
   const useExerciseList: typeof import('./features/exercise-library/composables/useExerciseList').useExerciseList
   const useFoodList: typeof import('./features/food-library/composables/useFoodList').useFoodList
@@ -99,10 +101,13 @@ declare global {
   const useModel: typeof import('vue').useModel
   const useNote: typeof import('./features/note/composables/useNote').useNote
   const useNoteList: typeof import('./features/note/composables/useNoteList').useNoteList
+  const useNoteMarkdownToc: typeof import('./features/note/composables/useNoteMarkdownToc').useNoteMarkdownToc
   const useNoteUpload: typeof import('./features/note/composables/useNoteUpload').useNoteUpload
   const useOnboarding: typeof import('./features/onboarding/composables/useOnboarding').useOnboarding
   const useOnboardingBodyStep: typeof import('./features/onboarding/composables/useOnboardingWizard').useOnboardingBodyStep
   const useOnboardingProfileWizard: typeof import('./features/onboarding/composables/useOnboardingWizard').useOnboardingProfileWizard
+  const usePublicNote: typeof import('./features/note/composables/usePublicNote').usePublicNote
+  const usePublicNoteList: typeof import('./features/note/composables/usePublicNoteList').usePublicNoteList
   const useRestTimer: typeof import('./features/workout-log/composables/useRestTimer').useRestTimer
   const useRoute: typeof import('vue-router').useRoute
   const useRouter: typeof import('vue-router').useRouter
@@ -141,6 +146,9 @@ declare global {
   export type { UpdateUserStatusOptions } from './features/admin/composables/useAdminUser'
   import('./features/admin/composables/useAdminUser')
   // @ts-ignore
+  export type { UseAnalyticsInsightsReturn } from './features/analytics/composables/useAnalyticsInsights'
+  import('./features/analytics/composables/useAnalyticsInsights')
+  // @ts-ignore
   export type { UseBodyMetricOptions } from './features/body-metric/composables/useBodyMetric'
   import('./features/body-metric/composables/useBodyMetric')
   // @ts-ignore
@@ -156,8 +164,20 @@ declare global {
   export type { UseNoteListOptions } from './features/note/composables/useNoteList'
   import('./features/note/composables/useNoteList')
   // @ts-ignore
+  export type { UseNoteMarkdownTocReturn } from './features/note/composables/useNoteMarkdownToc'
+  import('./features/note/composables/useNoteMarkdownToc')
+  // @ts-ignore
+  export type { UsePublicNoteReturn } from './features/note/composables/usePublicNote'
+  import('./features/note/composables/usePublicNote')
+  // @ts-ignore
+  export type { UsePublicNoteListReturn } from './features/note/composables/usePublicNoteList'
+  import('./features/note/composables/usePublicNoteList')
+  // @ts-ignore
   export type { UseOnboardingProfileWizardReturn, UseOnboardingBodyStepReturn } from './features/onboarding/composables/useOnboardingWizard'
   import('./features/onboarding/composables/useOnboardingWizard')
+  // @ts-ignore
+  export type { UseDietGoalHintsOptions, UseDietGoalHintsReturn } from './features/user/composables/useDietGoalHints'
+  import('./features/user/composables/useDietGoalHints')
   // @ts-ignore
   export type { UseUserProfileOptions } from './features/user/composables/useUserProfile'
   import('./features/user/composables/useUserProfile')

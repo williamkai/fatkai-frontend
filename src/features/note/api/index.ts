@@ -1,6 +1,13 @@
 import request from '@/core/http/request'
 import type { PaginatedData } from '@/core/types'
-import type { NoteCreate, NoteQueryParams, NoteRead, NoteUpdate } from '../types'
+import type {
+  NoteCreate,
+  NotePublicQueryParams,
+  NotePublicRead,
+  NoteQueryParams,
+  NoteRead,
+  NoteUpdate,
+} from '../types'
 
 export const noteAPI = {
   create: (data: NoteCreate) => {
@@ -21,5 +28,13 @@ export const noteAPI = {
 
   delete: (id: number) => {
     return request.delete<boolean>(`/v1/notes/${id}`)
+  },
+
+  publicList: (params?: NotePublicQueryParams) => {
+    return request.get<PaginatedData<NotePublicRead>>('/v1/notes/public/', { params })
+  },
+
+  publicGetById: (id: number) => {
+    return request.get<NotePublicRead>(`/v1/notes/public/${id}`)
   },
 }
