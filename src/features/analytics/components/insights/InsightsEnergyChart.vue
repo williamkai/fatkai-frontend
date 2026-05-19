@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { InsightsDailyPoint, InsightsTdeeConfidence } from '../../types'
+import type { InsightsDailyPoint, InsightsGoalProgress, InsightsTdeeConfidence } from '../../types'
 import type { DietGapRange } from '../../utils/dietGapsFromDaily'
 import { buildEnergyChartModel, hasMaintenanceBand } from '../../utils/insightsChartOptions'
 
@@ -7,11 +7,14 @@ const props = defineProps<{
   daily: InsightsDailyPoint[]
   dietGapRanges: DietGapRange[]
   tdeeConfidence: InsightsTdeeConfidence | null
+  goalProgress?: InsightsGoalProgress | null
   /** 後端 meta.can_compute_energy 且具 energy.adjusted */
   canShow: boolean
 }>()
 
 const themeStore = useThemeStore()
+
+const goalReached = computed(() => props.goalProgress?.goal_status === 'reached')
 
 const chartModel = computed(() =>
   buildEnergyChartModel(
@@ -19,6 +22,7 @@ const chartModel = computed(() =>
     props.dietGapRanges,
     props.tdeeConfidence,
     themeStore.isDark,
+    props.goalProgress,
   ),
 )
 
@@ -31,9 +35,18 @@ const showMaintenanceBand = computed(() => hasMaintenanceBand(props.daily))
     <div class="flex flex-wrap items-center justify-between gap-2">
       <h3 class="font-bold text-base">熱量趨勢</h3>
     </div>
+    <el-alert
+      v-if="goalReached"
+      type="success"
+      :closable="false"
+      show-icon
+      title="已達目標體重"
+      description="請以維持熱量（TDEE）為主追蹤；減脂計畫目標線已隱藏。"
+    />
     <ul class="text-xs text-gray-400 dark:text-zinc-500 space-y-0.5 list-disc list-inside">
       <li>灰底區間為補值或缺飲食紀錄日</li>
-      <li>實線：攝取；虛線：計畫目標、維持 TDEE、BMR 下限</li>
+      <li v-if="goalReached">實線：攝取；虛線：維持 TDEE、BMR 下限</li>
+      <li v-else>實線：攝取；虛線：計畫目標、維持 TDEE、BMR 下限</li>
       <li v-if="showMaintenanceBand">長期低於 BMR 不建議</li>
     </ul>
 
@@ -51,7 +64,7 @@ const showMaintenanceBand = computed(() => hasMaintenanceBand(props.daily))
     />
     <BaseChart
       v-else
-      :key="`energy-${chartModel.categories.length}-${canShow}`"
+      :key="`energy-${chartModel.categories.length}-${canShow}-${goalReached}`"
       type="line"
       height="300"
       :categories="chartModel.categories"

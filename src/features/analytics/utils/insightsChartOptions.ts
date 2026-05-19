@@ -1,6 +1,11 @@
 import type { ApexAxisChartSeries, ApexOptions } from 'apexcharts'
 import { getInsightsEnergyChartColor } from '../constants/insights-energy-chart-colors'
-import type { InsightsDailyPoint, InsightsMeta, InsightsTdeeConfidence } from '../types'
+import type {
+  InsightsDailyPoint,
+  InsightsGoalProgress,
+  InsightsMeta,
+  InsightsTdeeConfidence,
+} from '../types'
 import type { DietGapRange } from './dietGapsFromDaily'
 import { buildPaddedYAxisBounds, collectFiniteValues } from './workoutTrendChartAxis'
 
@@ -33,6 +38,150 @@ export function buildInsightsChartContext(daily: InsightsDailyPoint[]): Insights
   const dates = daily.map((p) => p.target_date)
   const categories = dates.map((d) => formatInsightsDateLabel(d, useYear))
   return { categories, dates }
+}
+
+function shouldUseYearInIsoDates(isoDates: string[]): boolean {
+  if (isoDates.length === 0) return false
+  if (isoDates.length > 90) return true
+  const years = new Set(isoDates.map((d) => d.slice(0, 4)))
+  return years.size > 1
+}
+
+/** 合併 daily、延伸推估與 ETA 日，供體重圖 X 軸 */
+export function collectWeightChartIsoDates(
+  daily: InsightsDailyPoint[],
+  goalProgress: InsightsGoalProgress | null | undefined,
+): string[] {
+  const dateSet = new Set(daily.map((p) => p.target_date))
+  if (goalProgress) {
+    for (const point of goalProgress.projection_extension ?? []) {
+      dateSet.add(point.target_date)
+    }
+    if (goalProgress.eta_date_from_weight) {
+      dateSet.add(goalProgress.eta_date_from_weight)
+    }
+    if (goalProgress.eta_date_from_energy) {
+      dateSet.add(goalProgress.eta_date_from_energy)
+    }
+  }
+  return [...dateSet].sort()
+}
+
+export function buildChartContextFromIsoDates(isoDates: string[]): InsightsChartContext {
+  const useYear = shouldUseYearInIsoDates(isoDates)
+  return {
+    dates: isoDates,
+    categories: isoDates.map((d) => formatInsightsDateLabel(d, useYear)),
+  }
+}
+
+export function hasGoalEtaEstimate(goalProgress: InsightsGoalProgress | null | undefined): boolean {
+  if (!goalProgress || goalProgress.goal_status === 'reached') return false
+  return Boolean(goalProgress.eta_date_from_weight ?? goalProgress.eta_date_from_energy)
+}
+
+function mergeChartAnnotations(
+  ...parts: Array<ApexOptions['annotations'] | undefined>
+): ApexOptions['annotations'] | undefined {
+  const xaxis: NonNullable<ApexOptions['annotations']>['xaxis'] = []
+  const yaxis: NonNullable<ApexOptions['annotations']>['yaxis'] = []
+  for (const part of parts) {
+    if (!part) continue
+    if (part.xaxis) xaxis.push(...part.xaxis)
+    if (part.yaxis) yaxis.push(...part.yaxis)
+  }
+  if (xaxis.length === 0 && yaxis.length === 0) return undefined
+  return {
+    xaxis: xaxis.length > 0 ? xaxis : undefined,
+    yaxis: yaxis.length > 0 ? yaxis : undefined,
+  }
+}
+
+function buildWeightGoalAnnotations(
+  ctx: InsightsChartContext,
+  goalProgress: InsightsGoalProgress,
+  isDark: boolean,
+): ApexOptions['annotations'] {
+  const targetLineColor = isDark ? '#a78bfa' : '#7c3aed'
+  const weightEtaColor = isDark ? '#34d399' : '#059669'
+  const energyEtaColor = isDark ? '#fbbf24' : '#d97706'
+
+  const yaxis: NonNullable<ApexOptions['annotations']>['yaxis'] = [
+    {
+      y: goalProgress.target_weight_kg,
+      borderColor: targetLineColor,
+      strokeDashArray: 4,
+      label: {
+        text: `目標 ${goalProgress.target_weight_kg.toFixed(1)} kg`,
+        style: {
+          fontSize: '10px',
+          color: isDark ? '#c4b5fd' : '#6d28d9',
+          background: 'transparent',
+        },
+      },
+    },
+  ]
+
+  const xaxis: NonNullable<ApexOptions['annotations']>['xaxis'] = []
+  if (goalProgress.goal_status === 'in_progress') {
+    if (goalProgress.eta_date_from_weight) {
+      const idx = findCategoryIndexByDate(ctx.dates, goalProgress.eta_date_from_weight)
+      if (idx >= 0) {
+        xaxis.push({
+          x: ctx.categories[idx],
+          borderColor: weightEtaColor,
+          strokeDashArray: 4,
+          label: {
+            text: '達標日（實測）',
+            orientation: 'vertical',
+            style: {
+              fontSize: '10px',
+              color: weightEtaColor,
+              background: 'transparent',
+            },
+          },
+        })
+      }
+    }
+    if (goalProgress.eta_date_from_energy) {
+      const idx = findCategoryIndexByDate(ctx.dates, goalProgress.eta_date_from_energy)
+      if (idx >= 0) {
+        xaxis.push({
+          x: ctx.categories[idx],
+          borderColor: energyEtaColor,
+          strokeDashArray: 6,
+          label: {
+            text: '達標日（熱量）',
+            orientation: 'vertical',
+            style: {
+              fontSize: '10px',
+              color: energyEtaColor,
+              background: 'transparent',
+            },
+          },
+        })
+      }
+    }
+  }
+
+  return { xaxis: xaxis.length > 0 ? xaxis : undefined, yaxis }
+}
+
+function buildWeightSeriesForDates(
+  ctx: InsightsChartContext,
+  daily: InsightsDailyPoint[],
+  goalProgress: InsightsGoalProgress | null | undefined,
+): { weightData: (number | null)[]; projectedData: (number | null)[] } {
+  const weightByDate = new Map(daily.map((p) => [p.target_date, p.weight_kg]))
+  const projectedByDate = new Map(daily.map((p) => [p.target_date, p.projected_weight_kg]))
+  if (goalProgress) {
+    for (const point of goalProgress.projection_extension ?? []) {
+      projectedByDate.set(point.target_date, point.projected_weight_kg)
+    }
+  }
+  const weightData = ctx.dates.map((iso) => weightByDate.get(iso) ?? null)
+  const projectedData = ctx.dates.map((iso) => projectedByDate.get(iso) ?? null)
+  return { weightData, projectedData }
 }
 
 function buildInsightsXAxisOptions(pointCount: number): ApexOptions['xaxis'] {
@@ -164,8 +313,10 @@ export function buildEnergyChartModel(
   dietGapRanges: DietGapRange[],
   tdeeConfidence: InsightsTdeeConfidence | null,
   isDark: boolean,
+  goalProgress?: InsightsGoalProgress | null,
 ): InsightsEnergyChartModel {
   const ctx = buildInsightsChartContext(daily)
+  const goalReached = goalProgress?.goal_status === 'reached'
 
   const consumedData = daily.map((p) => p.consumed_kcal)
   const targetData = daily.map((p) => p.target_kcal)
@@ -174,6 +325,7 @@ export function buildEnergyChartModel(
   const showMaintenanceBand = hasMaintenanceBand(daily)
 
   const hasCalibratedLine =
+    !goalReached &&
     tdeeConfidence !== null &&
     tdeeConfidence !== 'low' &&
     daily.some((p) => p.calibrated_target_kcal != null)
@@ -205,10 +357,12 @@ export function buildEnergyChartModel(
   strokeDashArray.push(0)
   colors.push(getInsightsEnergyChartColor('consumed', isDark))
 
-  series.push({ name: '計畫目標 (kcal)', type: 'line', data: targetData })
-  strokeWidth.push(2)
-  strokeDashArray.push(6)
-  colors.push(getInsightsEnergyChartColor('planTarget', isDark))
+  if (!goalReached) {
+    series.push({ name: '計畫目標 (kcal)', type: 'line', data: targetData })
+    strokeWidth.push(2)
+    strokeDashArray.push(6)
+    colors.push(getInsightsEnergyChartColor('planTarget', isDark))
+  }
 
   if (hasCalibratedLine) {
     series.push({
@@ -225,7 +379,7 @@ export function buildEnergyChartModel(
     ...collectFiniteValues(bmrData),
     ...collectFiniteValues(maintenanceData),
     ...collectFiniteValues(consumedData),
-    ...collectFiniteValues(targetData),
+    ...(!goalReached ? collectFiniteValues(targetData) : []),
     ...(hasCalibratedLine ? collectFiniteValues(daily.map((p) => p.calibrated_target_kcal)) : []),
   ]
   const yBounds = buildPaddedYAxisBounds(allValues, {
@@ -280,11 +434,11 @@ export function buildWeightChartModel(
   daily: InsightsDailyPoint[],
   _meta: InsightsMeta,
   isDark: boolean,
+  goalProgress?: InsightsGoalProgress | null,
 ): InsightsWeightChartModel {
-  const ctx = buildInsightsChartContext(daily)
-
-  const weightData = daily.map((p) => p.weight_kg)
-  const projectedData = daily.map((p) => p.projected_weight_kg)
+  const isoDates = collectWeightChartIsoDates(daily, goalProgress)
+  const ctx = buildChartContextFromIsoDates(isoDates)
+  const { weightData, projectedData } = buildWeightSeriesForDates(ctx, daily, goalProgress)
 
   const series: ApexAxisChartSeries = [
     {
@@ -299,13 +453,21 @@ export function buildWeightChartModel(
     },
   ]
 
-  const allValues = [...collectFiniteValues(weightData), ...collectFiniteValues(projectedData)]
+  const allValues = [
+    ...collectFiniteValues(weightData),
+    ...collectFiniteValues(projectedData),
+    ...(goalProgress ? [goalProgress.target_weight_kg] : []),
+  ]
   const yBounds = buildPaddedYAxisBounds(allValues, {
     emptyFallback: WEIGHT_Y_FALLBACK,
     floorAtZero: false,
   })
 
   const projectedAnnotation = buildProjectedSpanAnnotation(ctx, daily, isDark)
+  const goalAnnotation = goalProgress
+    ? buildWeightGoalAnnotations(ctx, goalProgress, isDark)
+    : undefined
+  const annotations = mergeChartAnnotations(projectedAnnotation, goalAnnotation)
 
   const options: ApexOptions = {
     stroke: { width: [3, 2], curve: 'smooth', dashArray: [0, 6] },
@@ -316,9 +478,9 @@ export function buildWeightChartModel(
       labels: { formatter: (val) => val.toFixed(1) },
       title: { text: '體重 (kg)' },
     },
-    annotations: projectedAnnotation,
+    annotations,
     legend: { position: 'top' },
-    xaxis: buildInsightsXAxisOptions(daily.length),
+    xaxis: buildInsightsXAxisOptions(isoDates.length),
     tooltip: {
       ...buildInsightsTooltipOptions(ctx.dates),
       y: {
@@ -334,6 +496,6 @@ export function buildWeightChartModel(
     categories: ctx.categories,
     series,
     options,
-    finitePointCount: countFiniteWeightPoints(daily),
+    finitePointCount: collectFiniteValues([...weightData, ...projectedData]).length,
   }
 }

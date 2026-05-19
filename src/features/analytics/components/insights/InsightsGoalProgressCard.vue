@@ -1,13 +1,16 @@
 <script setup lang="ts">
 import type { InsightsGoalProgress } from '../../types'
 
-defineProps<{
+const props = defineProps<{
   goalProgress: InsightsGoalProgress
 }>()
 
 const fmtKg = (val: number): string => `${val.toFixed(2)} kg`
 
-const fmtWeeks = (val: number | null): string => {
+const isReached = computed(() => props.goalProgress.goal_status === 'reached')
+
+const fmtWeeks = (val: number | null, reached: boolean): string => {
+  if (reached) return '已達成'
   if (val === null) return '—'
   return `${val.toFixed(1)} 週`
 }
@@ -46,15 +49,25 @@ const progressPercent = (ratio: number | null): string => {
       </div>
       <div>
         <p class="text-gray-500 dark:text-zinc-400">ETA（體重）</p>
-        <p class="text-sm font-semibold">{{ fmtWeeks(goalProgress.eta_weeks_from_weight) }}</p>
-        <p v-if="goalProgress.eta_date_from_weight" class="text-xs text-gray-400">
+        <p class="text-sm font-semibold">
+          {{ fmtWeeks(goalProgress.eta_weeks_from_weight, isReached) }}
+        </p>
+        <p
+          v-if="!isReached && goalProgress.eta_date_from_weight"
+          class="text-xs text-gray-400"
+        >
           {{ goalProgress.eta_date_from_weight }}
         </p>
       </div>
       <div>
         <p class="text-gray-500 dark:text-zinc-400">ETA（熱量）</p>
-        <p class="text-sm font-semibold">{{ fmtWeeks(goalProgress.eta_weeks_from_energy) }}</p>
-        <p v-if="goalProgress.eta_date_from_energy" class="text-xs text-gray-400">
+        <p class="text-sm font-semibold">
+          {{ fmtWeeks(goalProgress.eta_weeks_from_energy, isReached) }}
+        </p>
+        <p
+          v-if="!isReached && goalProgress.eta_date_from_energy"
+          class="text-xs text-gray-400"
+        >
           {{ goalProgress.eta_date_from_energy }}
         </p>
       </div>

@@ -93,10 +93,19 @@ export function useAnalyticsInsights(): UseAnalyticsInsightsReturn {
         end_date: endDate,
       })
       if (response.result && response.data) {
-        data.value = response.data
+        const payload = response.data
+        data.value = {
+          ...payload,
+          goal_progress: payload.goal_progress
+            ? {
+                ...payload.goal_progress,
+                projection_extension: payload.goal_progress.projection_extension ?? [],
+              }
+            : null,
+        }
         appliedQuery.value = {
-          startDate: response.data.meta.query_start_date,
-          endDate: response.data.meta.query_end_date,
+          startDate: payload.meta.query_start_date,
+          endDate: payload.meta.query_end_date,
         }
       }
     } catch (error) {

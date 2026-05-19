@@ -431,6 +431,7 @@ watch(activeTab, (tab) => {
                 :daily="insightsData.daily"
                 :diet-gap-ranges="insightsDietGapRanges"
                 :tdee-confidence="insightsData.tdee_calibration?.confidence ?? null"
+                :goal-progress="insightsData.goal_progress"
                 :can-show="canShowEnergyChart"
               />
 
@@ -438,6 +439,7 @@ watch(activeTab, (tab) => {
                 v-if="canShowWeightChart"
                 :daily="insightsData.daily"
                 :meta="insightsData.meta"
+                :goal-progress="insightsData.goal_progress"
               />
 
               <InsightsGoalProgressCard

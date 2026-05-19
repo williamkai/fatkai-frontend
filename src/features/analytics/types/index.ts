@@ -271,6 +271,11 @@ export interface InsightsTdeeCalibration {
   calibration_note_code: string
 }
 
+export interface InsightsGoalProjectionPoint {
+  target_date: string
+  projected_weight_kg: number
+}
+
 export interface InsightsGoalProgress {
   goal_status: InsightsGoalStatus
   target_weight_kg: number
@@ -285,6 +290,7 @@ export interface InsightsGoalProgress {
   eta_weeks_from_energy: number | null
   eta_date_from_weight: string | null
   eta_date_from_energy: string | null
+  projection_extension?: InsightsGoalProjectionPoint[]
 }
 
 export interface EnergyBalanceInsightsResponse {
