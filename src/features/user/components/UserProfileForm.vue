@@ -9,16 +9,7 @@ const macrosTotal = computed(() => {
   return c + p + f
 })
 
-const targetWeightHint = computed(() => {
-  switch (profileForm.goal_type) {
-    case 'cut':
-      return '減脂目標：建議設定低於目前體重的目標值'
-    case 'bulk':
-      return '增肌目標：建議設定高於目前體重的目標值'
-    default:
-      return '維持目標：可選填欲維持的體重'
-  }
-})
+const { calorieOffsetHint, targetWeightHint } = useDietGoalHints(() => profileForm.goal_type)
 
 const saveProfile = async () => {
   if (macrosTotal.value !== 100) {
@@ -99,8 +90,15 @@ const saveProfile = async () => {
                 controls-position="right"
                 class="w-full!"
               />
-              <p class="text-[10px] text-gray-400 mt-1">
-                負值=熱量赤字(減重) / 0=維持 / 正值=盈餘(增重)
+              <p
+                class="mt-2 text-sm leading-relaxed"
+                :class="
+                  profileForm.goal_type === 'cut'
+                    ? 'rounded-lg bg-amber-50 p-2.5 font-semibold text-amber-700 dark:bg-amber-950/30 dark:text-amber-400'
+                    : 'text-gray-600 dark:text-gray-400'
+                "
+              >
+                {{ calorieOffsetHint }}
               </p>
             </el-form-item>
           </div>
@@ -116,7 +114,7 @@ const saveProfile = async () => {
               placeholder="選填"
               class="w-full!"
             />
-            <p class="text-[10px] text-gray-400 mt-1">
+            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
               {{ targetWeightHint }}
             </p>
           </el-form-item>

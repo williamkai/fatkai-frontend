@@ -91,6 +91,7 @@ declare global {
   const useCssModule: typeof import('vue').useCssModule
   const useCssVars: typeof import('vue').useCssVars
   const useDietBasket: typeof import('./features/diet-log/composables/useDietBasket').useDietBasket
+  const useDietGoalHints: typeof import('./features/user/composables/useDietGoalHints').useDietGoalHints
   const useDietLog: typeof import('./features/diet-log/composables/useDietLog').useDietLog
   const useExerciseList: typeof import('./features/exercise-library/composables/useExerciseList').useExerciseList
   const useFoodList: typeof import('./features/food-library/composables/useFoodList').useFoodList
@@ -170,6 +171,9 @@ declare global {
   // @ts-ignore
   export type { UseOnboardingProfileWizardReturn, UseOnboardingBodyStepReturn } from './features/onboarding/composables/useOnboardingWizard'
   import('./features/onboarding/composables/useOnboardingWizard')
+  // @ts-ignore
+  export type { UseDietGoalHintsOptions, UseDietGoalHintsReturn } from './features/user/composables/useDietGoalHints'
+  import('./features/user/composables/useDietGoalHints')
   // @ts-ignore
   export type { UseUserProfileOptions } from './features/user/composables/useUserProfile'
   import('./features/user/composables/useUserProfile')

@@ -6,6 +6,7 @@ import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { bodyMetricAPI } from '@/features/body-metric/api'
 import type { CreateBodyMetricData } from '@/features/body-metric/types'
 import { userAPI } from '@/features/user/api'
+import { useDietGoalHints } from '@/features/user/composables/useDietGoalHints'
 import {
   applyUserDetailToAuthStore,
   refreshTokenIfSessionDriftedOnUserDetail,
@@ -35,6 +36,8 @@ export interface UseOnboardingProfileWizardReturn {
   selectedPresetId: Ref<DietMacroPresetId | 'custom' | null>
   showAdvancedMacros: Ref<boolean>
   activityOptions: typeof ACTIVITY_OPTIONS
+  targetWeightHint: ComputedRef<string>
+  calorieOffsetHint: ComputedRef<string>
   applyMacroPreset: (id: DietMacroPresetId) => void
   goNextProfileStep: () => Promise<boolean>
   goPrevProfileStep: () => void
@@ -58,6 +61,7 @@ export function useOnboardingProfileWizard(): UseOnboardingProfileWizardReturn {
     fat_ratio: 30,
     goal_type: 'maintain',
     calorie_offset: 0,
+    target_weight_kg: null,
   })
 
   const selectedPresetId = ref<DietMacroPresetId | 'custom' | null>('balanced')
@@ -68,6 +72,10 @@ export function useOnboardingProfileWizard(): UseOnboardingProfileWizardReturn {
     const p = profileForm.protein_ratio ?? 0
     const f = profileForm.fat_ratio ?? 0
     return c + p + f
+  })
+
+  const { targetWeightHint, calorieOffsetHint } = useDietGoalHints(() => profileForm.goal_type, {
+    targetWeightRequired: true,
   })
 
   const applyMacroPreset = (id: DietMacroPresetId) => {
@@ -110,6 +118,7 @@ export function useOnboardingProfileWizard(): UseOnboardingProfileWizardReturn {
           profileForm.fat_ratio = pr.fat_ratio ?? 30
           profileForm.goal_type = (pr.goal_type ?? 'maintain') as GoalType
           profileForm.calorie_offset = pr.calorie_offset ?? 0
+          profileForm.target_weight_kg = pr.target_weight_kg ?? null
         }
         const match = DIET_MACRO_PRESETS.find(
           (p) =>
@@ -126,6 +135,27 @@ export function useOnboardingProfileWizard(): UseOnboardingProfileWizardReturn {
     }
   }
 
+  const validateDietGoalStep = (): boolean => {
+    const tw = profileForm.target_weight_kg
+    if (tw == null) {
+      ElMessage.warning('請填寫目標體重')
+      return false
+    }
+    if (tw < 20 || tw > 300) {
+      ElMessage.warning('目標體重請介於 20–300 kg')
+      return false
+    }
+    return true
+  }
+
+  const validateMacrosStep = (): boolean => {
+    if (macrosTotal.value !== 100) {
+      ElMessage.warning(`三大營養素比例總和必須為 100% (當前: ${macrosTotal.value}%)`)
+      return false
+    }
+    return true
+  }
+
   const validateCurrentProfileStep = (): boolean => {
     const s = profileStep.value
     if (s === 1) {
@@ -140,11 +170,11 @@ export function useOnboardingProfileWizard(): UseOnboardingProfileWizardReturn {
         return false
       }
     }
+    if (s === 3) {
+      return validateDietGoalStep()
+    }
     if (s === 4) {
-      if (macrosTotal.value !== 100) {
-        ElMessage.warning(`三大營養素比例總和必須為 100% (當前: ${macrosTotal.value}%)`)
-        return false
-      }
+      return validateMacrosStep()
     }
     return true
   }
@@ -167,7 +197,11 @@ export function useOnboardingProfileWizard(): UseOnboardingProfileWizardReturn {
   }
 
   const submitProfileAndGoBody = async () => {
-    if (!validateCurrentProfileStep()) return
+    if (!validateDietGoalStep()) {
+      profileStep.value = 3
+      return
+    }
+    if (!validateMacrosStep()) return
     isSaving.value = true
     try {
       const res = await userAPI.updateMe({ ...profileForm })
@@ -199,6 +233,8 @@ export function useOnboardingProfileWizard(): UseOnboardingProfileWizardReturn {
     macrosTotal,
     selectedPresetId,
     showAdvancedMacros,
+    targetWeightHint,
+    calorieOffsetHint,
     activityOptions: ACTIVITY_OPTIONS,
     applyMacroPreset,
     goNextProfileStep,

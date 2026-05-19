@@ -165,6 +165,10 @@ export type DietMonthChartMode = DietChartMode
 
 // ─── 綜合分析（熱量平衡 / 體重推估）────────────────────────────────────────────
 
+export type {
+  InsightsVerdictCode,
+} from '../constants/insights-verdict'
+
 export type ConsumedSource = 'recorded' | 'imputed'
 
 export type InsightsGoalStatus = 'in_progress' | 'reached'
@@ -232,7 +236,7 @@ export interface InsightsReference {
 
 export interface InsightsVerdict {
   status: InsightsVerdictStatus
-  code: string
+  code: InsightsVerdictCode
 }
 
 export interface InsightsDailyPoint {
@@ -245,6 +249,18 @@ export interface InsightsDailyPoint {
   balance_kcal: number | null
   weight_kg: number | null
   projected_weight_kg: number | null
+}
+
+export type InsightsTdeeConfidence = 'high' | 'medium' | 'low'
+
+export interface InsightsTdeeCalibration {
+  formula_tdee_per_day: number
+  actual_tdee_per_day: number | null
+  tdee_delta_per_day: number | null
+  calibrated_target_kcal: number | null
+  locf_bmr_kcal: number | null
+  confidence: InsightsTdeeConfidence
+  calibration_note_code: string
 }
 
 export interface InsightsGoalProgress {
@@ -269,6 +285,7 @@ export interface EnergyBalanceInsightsResponse {
   energy: InsightsEnergySummary | null
   reference: InsightsReference | null
   goal_progress: InsightsGoalProgress | null
+  tdee_calibration: InsightsTdeeCalibration | null
   verdict: InsightsVerdict
   daily: InsightsDailyPoint[]
 }
