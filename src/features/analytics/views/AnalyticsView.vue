@@ -14,10 +14,6 @@ const DETAIL_VIEW_BUTTONS: ReadonlyArray<{ key: WorkoutDetailViewMode; label: st
 
 const authStore = useAuthStore()
 const activeTab = ref<AnalyticsDataTab>('workout')
-const trendMetricMode = ref<'weight' | 'volume' | 'both'>('both')
-const detailViewMode = ref<WorkoutDetailViewMode>('table')
-const selectedSummaryKey = ref('')
-
 const canViewDietCard = computed(() => authStore.hasModule(SystemModuleCode.DIET_LOG))
 const canViewWorkoutCard = computed(() => authStore.hasModule(SystemModuleCode.WORKOUT_LOG))
 const canViewInsights = computed(
@@ -31,12 +27,17 @@ const {
   metadata,
   summary,
   summaryPartGroups,
-  exerciseTrendCharts,
   minWeightThresholds,
   isLoading,
   hasDashboardData,
+  selectedSummaryKey,
+  detailViewMode,
+  trendMetricMode,
+  activeSummaryExerciseItem,
+  activeSummaryTrendChart,
+  trendYAxisTitle,
   updateFilters,
-  updateMinWeightThreshold,
+  applyMinWeightThresholds,
   resetFilters,
   applyFilters,
 } = useAnalyticsWorkout()
@@ -51,6 +52,7 @@ const {
   isLoading: dietIsLoading,
   hasPendingFilterChange: dietHasPendingFilterChange,
   hasData: dietHasData,
+  hasFetched: dietHasFetched,
   dailyForSelectedMonth: dietDailyForSelectedMonth,
   fetchData: dietFetchData,
   updateFilters: dietUpdateFilters,
@@ -96,86 +98,10 @@ const insightsShowEmpty = computed(() => {
   return insightsData.value.verdict.status === 'insufficient_data'
 })
 
-const applyThresholds = (thresholds: Record<number, number | null>) => {
-  for (const [key, value] of Object.entries(thresholds)) {
-    updateMinWeightThreshold(Number(key), value)
-  }
-}
-
-const trendYAxisTitle = computed(() => {
-  if (trendMetricMode.value === 'weight') return '重量 (kg)'
-  if (trendMetricMode.value === 'volume') return '總容量'
-  return '重量 / 容量'
-})
-
-const parseSummaryKey = (key: string): { partName: string; exerciseId: number } | null => {
-  const separatorIndex = key.indexOf('::')
-  if (separatorIndex <= 0) return null
-  const partName = key.slice(0, separatorIndex)
-  const exerciseId = Number(key.slice(separatorIndex + 2))
-  if (!partName || !Number.isFinite(exerciseId)) return null
-  return { partName, exerciseId }
-}
-
-const getFirstSummaryKey = (): string => {
-  const firstGroup = summaryPartGroups.value[0]
-  const firstExercise = firstGroup?.exercises[0]
-  if (!firstGroup || !firstExercise) return ''
-  return `${firstGroup.partName}::${firstExercise.exerciseId}`
-}
-
-const isSummaryKeyValid = (key: string): boolean => {
-  const parsed = parseSummaryKey(key)
-  if (!parsed) return false
-  const group = summaryPartGroups.value.find((item) => item.partName === parsed.partName)
-  return group?.exercises.some((exercise) => exercise.exerciseId === parsed.exerciseId) ?? false
-}
-
-const activeSummaryExerciseItem = computed(() => {
-  const parsed = parseSummaryKey(selectedSummaryKey.value)
-  if (!parsed) return null
-
-  const group = summaryPartGroups.value.find((item) => item.partName === parsed.partName)
-  const exercise = group?.exercises.find((item) => item.exerciseId === parsed.exerciseId)
-  if (!group || !exercise) return null
-
-  return {
-    key: selectedSummaryKey.value,
-    label: `${group.partName}｜${exercise.exerciseName}`,
-    partName: group.partName,
-    exercise,
-  }
-})
-
-const activeSummaryTrendChart = computed(() => {
-  const activeItem = activeSummaryExerciseItem.value
-  if (!activeItem) return null
-
-  const targetChart = exerciseTrendCharts.value.find(
-    (chart) =>
-      chart.exerciseId === activeItem.exercise.exerciseId && chart.partName === activeItem.partName,
-  )
-  if (!targetChart) return null
-
-  if (trendMetricMode.value === 'both') return targetChart
-  const modeSeriesName = trendMetricMode.value === 'weight' ? '最大重量 (kg)' : '總容量'
-  return {
-    ...targetChart,
-    series: targetChart.series.filter((series) => series.name === modeSeriesName),
-  }
-})
-
-watch(summaryPartGroups, (groups) => {
-  if (groups.length === 0) {
-    selectedSummaryKey.value = ''
-    return
-  }
-  if (!isSummaryKeyValid(selectedSummaryKey.value)) {
-    selectedSummaryKey.value = getFirstSummaryKey()
-  }
-})
-
 watch(activeTab, (tab) => {
+  if (tab === 'diet' && canViewDietCard.value && !dietHasFetched.value) {
+    void dietFetchData()
+  }
   if (tab === 'insights' && canViewInsights.value && !insightsHasFetched.value) {
     void insightsFetchData()
   }
@@ -220,7 +146,7 @@ watch(activeTab, (tab) => {
           @update:session-titles="updateFilters({ sessionTitles: $event })"
           @update:exercise-parts="updateFilters({ exerciseParts: $event })"
           @update:exercise-ids="updateFilters({ exerciseIds: $event })"
-          @update:min-weight-thresholds="applyThresholds"
+          @update:min-weight-thresholds="applyMinWeightThresholds"
           @search="applyFilters"
           @reset="resetFilters"
         />

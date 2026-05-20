@@ -1,5 +1,9 @@
 <script setup lang="ts">
 import type { SummaryPartGroup, SummaryPivotExercise } from '../../types'
+import {
+  buildWorkoutSummarySelectionKey,
+  parseWorkoutSummarySelectionKey,
+} from '../../utils/workout-summary-selection-key'
 
 const props = defineProps<{
   summary: { totalParts: number; totalExercises: number; totalRecords: number }
@@ -11,23 +15,12 @@ const selectedSummaryKey = defineModel<string>('selectedSummaryKey', { required:
 
 const selectedPartName = ref('')
 
-const buildKey = (partName: string, exerciseId: number): string => `${partName}::${exerciseId}`
-
-const parseSummaryKey = (key: string): { partName: string; exerciseId: number } | null => {
-  const separatorIndex = key.indexOf('::')
-  if (separatorIndex <= 0) return null
-  const partName = key.slice(0, separatorIndex)
-  const exerciseId = Number(key.slice(separatorIndex + 2))
-  if (!partName || !Number.isFinite(exerciseId)) return null
-  return { partName, exerciseId }
-}
-
 const activePartGroup = computed(() => {
   return props.summaryPartGroups.find((group) => group.partName === selectedPartName.value) ?? null
 })
 
 const syncPartFromKey = (key: string) => {
-  const parsed = parseSummaryKey(key)
+  const parsed = parseWorkoutSummarySelectionKey(key)
   if (!parsed) return
   const group = props.summaryPartGroups.find((item) => item.partName === parsed.partName)
   if (group) {
@@ -54,7 +47,7 @@ const selectPart = (partName: string) => {
 
   selectedPartName.value = partName
 
-  const parsed = parseSummaryKey(selectedSummaryKey.value)
+  const parsed = parseWorkoutSummarySelectionKey(selectedSummaryKey.value)
   const hasExerciseInPart =
     parsed?.partName === partName &&
     group.exercises.some((exercise) => exercise.exerciseId === parsed.exerciseId)
@@ -62,18 +55,18 @@ const selectPart = (partName: string) => {
   if (!hasExerciseInPart) {
     const firstExercise = group.exercises[0]
     if (firstExercise) {
-      selectedSummaryKey.value = buildKey(partName, firstExercise.exerciseId)
+      selectedSummaryKey.value = buildWorkoutSummarySelectionKey(partName, firstExercise.exerciseId)
     }
   }
 }
 
 const selectExercise = (partName: string, exercise: SummaryPivotExercise) => {
   selectedPartName.value = partName
-  selectedSummaryKey.value = buildKey(partName, exercise.exerciseId)
+  selectedSummaryKey.value = buildWorkoutSummarySelectionKey(partName, exercise.exerciseId)
 }
 
 const isExerciseSelected = (partName: string, exerciseId: number): boolean => {
-  return selectedSummaryKey.value === buildKey(partName, exerciseId)
+  return selectedSummaryKey.value === buildWorkoutSummarySelectionKey(partName, exerciseId)
 }
 
 watch(

@@ -167,8 +167,17 @@ declare global {
   export type { UpdateUserStatusOptions } from './features/admin/composables/useAdminUser'
   import('./features/admin/composables/useAdminUser')
   // @ts-ignore
+  export type { UseAnalyticsDietReturn } from './features/analytics/composables/useAnalyticsDiet'
+  import('./features/analytics/composables/useAnalyticsDiet')
+  // @ts-ignore
   export type { UseAnalyticsInsightsReturn } from './features/analytics/composables/useAnalyticsInsights'
   import('./features/analytics/composables/useAnalyticsInsights')
+  // @ts-ignore
+  export type {
+    WorkoutAnalyticsActiveSummaryItem,
+    UseAnalyticsWorkoutReturn,
+  } from './features/analytics/composables/useAnalyticsWorkout'
+  import('./features/analytics/composables/useAnalyticsWorkout')
   // @ts-ignore
   export type { UseBodyMetricOptions } from './features/body-metric/composables/useBodyMetric'
   import('./features/body-metric/composables/useBodyMetric')

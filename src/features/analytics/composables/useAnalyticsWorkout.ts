@@ -1,17 +1,28 @@
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { formatDateLocal } from '@/core/utils/date'
 import { analyticsAPI } from '../api'
-import { getYearStart } from '../utils/analyticsDateRange'
 import type {
   ExerciseTrendChartModel,
   AnalyticsExerciseTrendGroup,
   AnalyticsPartProgressSummary,
   ExerciseThresholdMap,
   SummaryPartGroup,
+  SummaryPivotExercise,
   AnalyticsWorkoutAggregationParams,
   AnalyticsWorkoutDashboardResponse,
   AnalyticsWorkoutFilterMetadataResponse,
+  TrendMetricMode,
+  WorkoutDetailViewMode,
 } from '../types'
+import {
+  getInclusiveCalendarDaySpan,
+  getYearStart,
+  MAX_ANALYTICS_CALENDAR_DAYS,
+} from '../utils/analyticsDateRange'
+import {
+  buildWorkoutSummarySelectionKey,
+  parseWorkoutSummarySelectionKey,
+} from '../utils/workout-summary-selection-key'
 
 interface WorkoutAnalyticsFiltersState {
   startDate: string
@@ -31,7 +42,50 @@ interface WorkoutAnalyticsTableRow {
   totalSets: number
 }
 
-export function useAnalyticsWorkout() {
+export interface WorkoutAnalyticsActiveSummaryItem {
+  key: string
+  label: string
+  partName: string
+  exercise: SummaryPivotExercise
+}
+
+export interface UseAnalyticsWorkoutReturn {
+  filters: Ref<WorkoutAnalyticsFiltersState>
+  metadata: Ref<AnalyticsWorkoutFilterMetadataResponse | null>
+  dashboard: Ref<AnalyticsWorkoutDashboardResponse | null>
+  summary: ComputedRef<{ totalParts: number; totalExercises: number; totalRecords: number }>
+  tableRows: ComputedRef<WorkoutAnalyticsTableRow[]>
+  exerciseTrendGroups: ComputedRef<AnalyticsExerciseTrendGroup[]>
+  exerciseTrendCharts: ComputedRef<ExerciseTrendChartModel[]>
+  summaryPartGroups: ComputedRef<SummaryPartGroup[]>
+  minWeightThresholds: Ref<ExerciseThresholdMap>
+  isLoading: ComputedRef<boolean>
+  hasDashboardData: ComputedRef<boolean>
+  selectedSummaryKey: Ref<string>
+  detailViewMode: Ref<WorkoutDetailViewMode>
+  trendMetricMode: Ref<TrendMetricMode>
+  activeSummaryExerciseItem: ComputedRef<WorkoutAnalyticsActiveSummaryItem | null>
+  activeSummaryTrendChart: ComputedRef<ExerciseTrendChartModel | null>
+  trendYAxisTitle: ComputedRef<string>
+  updateFilters: (patch: Partial<WorkoutAnalyticsFiltersState>) => void
+  updateMinWeightThreshold: (exerciseId: number, value: number | null) => void
+  applyMinWeightThresholds: (thresholds: Record<number, number | null>) => void
+  resetFilters: () => Promise<void>
+  applyFilters: () => Promise<void>
+  fetchMetadata: () => Promise<void>
+  fetchDashboard: () => Promise<void>
+}
+
+function assertAnalyticsDateSpanAllowed(startDate: string, endDate: string): boolean {
+  const spanDays = getInclusiveCalendarDaySpan(startDate, endDate)
+  if (spanDays > MAX_ANALYTICS_CALENDAR_DAYS) {
+    ElMessage.warning(`查詢區間不可超過 ${MAX_ANALYTICS_CALENDAR_DAYS} 個曆日，請縮小日期範圍`)
+    return false
+  }
+  return true
+}
+
+export function useAnalyticsWorkout(): UseAnalyticsWorkoutReturn {
   const loadingMetadata = ref(false)
   const loadingDashboard = ref(false)
   const metadata = ref<AnalyticsWorkoutFilterMetadataResponse | null>(null)
@@ -44,6 +98,10 @@ export function useAnalyticsWorkout() {
     exerciseIds: [],
   })
   const minWeightThresholds = ref<ExerciseThresholdMap>({})
+
+  const selectedSummaryKey = ref('')
+  const detailViewMode = ref<WorkoutDetailViewMode>('table')
+  const trendMetricMode = ref<TrendMetricMode>('both')
 
   const isLoading = computed(() => loadingMetadata.value || loadingDashboard.value)
 
@@ -153,6 +211,71 @@ export function useAnalyticsWorkout() {
     })
   })
 
+  const getFirstSummaryKey = (): string => {
+    const firstGroup = summaryPartGroups.value[0]
+    const firstExercise = firstGroup?.exercises[0]
+    if (!firstGroup || !firstExercise) return ''
+    return buildWorkoutSummarySelectionKey(firstGroup.partName, firstExercise.exerciseId)
+  }
+
+  const isSummaryKeyValid = (key: string): boolean => {
+    const parsed = parseWorkoutSummarySelectionKey(key)
+    if (!parsed) return false
+    const group = summaryPartGroups.value.find((item) => item.partName === parsed.partName)
+    return group?.exercises.some((exercise) => exercise.exerciseId === parsed.exerciseId) ?? false
+  }
+
+  const activeSummaryExerciseItem = computed((): WorkoutAnalyticsActiveSummaryItem | null => {
+    const parsed = parseWorkoutSummarySelectionKey(selectedSummaryKey.value)
+    if (!parsed) return null
+
+    const group = summaryPartGroups.value.find((item) => item.partName === parsed.partName)
+    const exercise = group?.exercises.find((item) => item.exerciseId === parsed.exerciseId)
+    if (!group || !exercise) return null
+
+    return {
+      key: selectedSummaryKey.value,
+      label: `${group.partName}｜${exercise.exerciseName}`,
+      partName: group.partName,
+      exercise,
+    }
+  })
+
+  const activeSummaryTrendChart = computed((): ExerciseTrendChartModel | null => {
+    const activeItem = activeSummaryExerciseItem.value
+    if (!activeItem) return null
+
+    const targetChart = exerciseTrendCharts.value.find(
+      (chart) =>
+        chart.exerciseId === activeItem.exercise.exerciseId &&
+        chart.partName === activeItem.partName,
+    )
+    if (!targetChart) return null
+
+    if (trendMetricMode.value === 'both') return targetChart
+    const modeSeriesName = trendMetricMode.value === 'weight' ? '最大重量 (kg)' : '總容量'
+    return {
+      ...targetChart,
+      series: targetChart.series.filter((series) => series.name === modeSeriesName),
+    }
+  })
+
+  const trendYAxisTitle = computed(() => {
+    if (trendMetricMode.value === 'weight') return '重量 (kg)'
+    if (trendMetricMode.value === 'volume') return '總容量'
+    return '重量 / 容量'
+  })
+
+  watch(summaryPartGroups, (groups) => {
+    if (groups.length === 0) {
+      selectedSummaryKey.value = ''
+      return
+    }
+    if (!isSummaryKeyValid(selectedSummaryKey.value)) {
+      selectedSummaryKey.value = getFirstSummaryKey()
+    }
+  })
+
   const updateFilters = (patch: Partial<WorkoutAnalyticsFiltersState>) => {
     const nextFilters = { ...filters.value, ...patch }
     filters.value = nextFilters
@@ -170,6 +293,12 @@ export function useAnalyticsWorkout() {
     }
   }
 
+  const applyMinWeightThresholds = (thresholds: Record<number, number | null>) => {
+    for (const [key, value] of Object.entries(thresholds)) {
+      updateMinWeightThreshold(Number(key), value)
+    }
+  }
+
   const resetFilters = async () => {
     filters.value = {
       startDate: getYearStart(),
@@ -184,6 +313,10 @@ export function useAnalyticsWorkout() {
   }
 
   const fetchMetadata = async () => {
+    const { startDate, endDate } = filters.value
+    if (!assertAnalyticsDateSpanAllowed(startDate, endDate)) {
+      return
+    }
     loadingMetadata.value = true
     try {
       const response = await analyticsAPI.getWorkoutFiltersMetadata({
@@ -202,6 +335,10 @@ export function useAnalyticsWorkout() {
   }
 
   const fetchDashboard = async () => {
+    const { startDate, endDate } = filters.value
+    if (!assertAnalyticsDateSpanAllowed(startDate, endDate)) {
+      return
+    }
     loadingDashboard.value = true
     try {
       const payload = buildDashboardParams(filters.value, minWeightThresholds.value)
@@ -234,8 +371,15 @@ export function useAnalyticsWorkout() {
     minWeightThresholds,
     isLoading,
     hasDashboardData,
+    selectedSummaryKey,
+    detailViewMode,
+    trendMetricMode,
+    activeSummaryExerciseItem,
+    activeSummaryTrendChart,
+    trendYAxisTitle,
     updateFilters,
     updateMinWeightThreshold,
+    applyMinWeightThresholds,
     resetFilters,
     applyFilters: async () => {
       await fetchMetadata()

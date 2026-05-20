@@ -1,3 +1,4 @@
+import type { ComputedRef, Ref } from 'vue'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { formatDateLocal } from '@/core/utils/date'
 import { analyticsAPI } from '../api'
@@ -7,7 +8,12 @@ import type {
   DietAnalyticsResponse,
   DietChartMode,
 } from '../types'
-import { getYearStart } from '../utils/analyticsDateRange'
+import {
+  getInclusiveCalendarDaySpan,
+  getYearStart,
+  MAX_ANALYTICS_CALENDAR_DAYS,
+} from '../utils/analyticsDateRange'
+import type { MonthInRange } from '../utils/dietAnalyticsRange'
 import {
   getMonthsInDateRange,
   isMonthInRangeList,
@@ -29,18 +35,30 @@ interface AppliedDietQuery {
   endDate: string
 }
 
-const MAX_ANALYTICS_CALENDAR_DAYS = 365
-
-/** 曆日數（含首尾），與後端 DietLogAnalyticsParams 一致 */
-function getInclusiveCalendarDaySpan(startDate: string, endDate: string): number {
-  const start = new Date(`${startDate}T00:00:00`)
-  const end = new Date(`${endDate}T00:00:00`)
-  const msPerDay = 24 * 60 * 60 * 1000
-  return Math.floor((end.getTime() - start.getTime()) / msPerDay) + 1
+export interface UseAnalyticsDietReturn {
+  filters: Ref<DietAnalyticsFilters>
+  data: Ref<DietAnalyticsResponse | null>
+  chartMode: Ref<DietChartMode>
+  selectedMonth: Ref<SelectedMonth | null>
+  appliedQuery: Ref<AppliedDietQuery | null>
+  monthsInRange: ComputedRef<MonthInRange[]>
+  querySpansMultipleYears: ComputedRef<boolean>
+  hasPendingFilterChange: ComputedRef<boolean>
+  isLoading: Ref<boolean>
+  hasData: ComputedRef<boolean>
+  hasFetched: Ref<boolean>
+  monthBucketMap: ComputedRef<Map<string, DietAnalyticsMonthBucket>>
+  dailyForSelectedMonth: ComputedRef<DietAnalyticsDailyRow[]>
+  fetchData: () => Promise<void>
+  updateFilters: (patch: Partial<DietAnalyticsFilters>) => void
+  resetFilters: () => Promise<void>
+  selectMonth: (year: number, month: number) => void
+  clearMonth: () => void
 }
 
-export function useAnalyticsDiet() {
+export function useAnalyticsDiet(): UseAnalyticsDietReturn {
   const isLoading = ref(false)
+  const hasFetched = ref(false)
   const data = ref<DietAnalyticsResponse | null>(null)
   const chartMode = ref<DietChartMode>('calories')
   const selectedMonth = ref<SelectedMonth | null>(null)
@@ -134,6 +152,7 @@ export function useAnalyticsDiet() {
       showComposableApiErrorToast(error, '載入飲食分析資料失敗，請稍後再試')
     } finally {
       isLoading.value = false
+      hasFetched.value = true
     }
   }
 
@@ -157,8 +176,6 @@ export function useAnalyticsDiet() {
     await fetchData()
   }
 
-  onMounted(() => fetchData())
-
   return {
     filters,
     data,
@@ -170,6 +187,7 @@ export function useAnalyticsDiet() {
     hasPendingFilterChange,
     isLoading,
     hasData,
+    hasFetched,
     monthBucketMap,
     dailyForSelectedMonth,
     fetchData,
