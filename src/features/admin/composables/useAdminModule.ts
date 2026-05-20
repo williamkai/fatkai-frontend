@@ -120,10 +120,14 @@ export function useAdminModule(options?: UseAdminModuleOptions) {
   }
 
   if (options?.autoFetchModules) {
-    onMounted(() => { void fetchModules() })
+    onMounted(() => {
+      void fetchModules()
+    })
   }
   if (options?.autoFetchLogs) {
-    onMounted(() => { void fetchAccessLogs() })
+    onMounted(() => {
+      void fetchAccessLogs()
+    })
   }
 
   return {

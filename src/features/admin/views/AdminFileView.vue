@@ -64,12 +64,7 @@ const filePreviewUrl = (url: string) => `${apiBase}${url}`
 
         <el-table-column label="狀態" width="90" align="center">
           <template #default="{ row }">
-            <el-tag
-              :type="row.is_bound ? 'success' : 'warning'"
-              size="small"
-              effect="light"
-              round
-            >
+            <el-tag :type="row.is_bound ? 'success' : 'warning'" size="small" effect="light" round>
               {{ row.is_bound ? '已綁定' : '孤兒' }}
             </el-tag>
           </template>
@@ -77,7 +72,11 @@ const filePreviewUrl = (url: string) => `${apiBase}${url}`
 
         <el-table-column label="預覽" width="80" align="center">
           <template #default="{ row }">
-            <a :href="filePreviewUrl(row.url)" target="_blank" class="text-blue-500 hover:text-blue-700">
+            <a
+              :href="filePreviewUrl(row.url)"
+              target="_blank"
+              class="text-blue-500 hover:text-blue-700"
+            >
               <el-icon><i-ep-picture /></el-icon>
             </a>
           </template>

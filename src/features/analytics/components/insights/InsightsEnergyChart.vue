@@ -1,8 +1,5 @@
 <script setup lang="ts">
-import {
-  INSIGHTS_LABEL_BMR_FLOOR,
-  INSIGHTS_LABEL_MAINTENANCE_KCAL,
-} from '../../constants/insights-display-labels'
+import { INSIGHTS_BODY_CLASS, INSIGHTS_TITLE_CLASS } from '../../constants/insights-typography'
 import type { InsightsDailyPoint, InsightsGoalProgress, InsightsTdeeConfidence } from '../../types'
 import type { DietGapRange } from '../../utils/dietGapsFromDaily'
 import { buildEnergyChartModel, hasMaintenanceBand } from '../../utils/insightsChartOptions'
@@ -36,9 +33,7 @@ const showMaintenanceBand = computed(() => hasMaintenanceBand(props.daily))
 
 <template>
   <BaseCard class="p-4 md:p-6 space-y-3">
-    <div class="flex flex-wrap items-center justify-between gap-2">
-      <h3 class="font-bold text-base">熱量趨勢</h3>
-    </div>
+    <h3 :class="INSIGHTS_TITLE_CLASS">熱量趨勢</h3>
     <el-alert
       v-if="goalReached"
       type="success"
@@ -47,18 +42,17 @@ const showMaintenanceBand = computed(() => hasMaintenanceBand(props.daily))
       title="已達目標體重"
       description="請以維持熱量（不變重）為主追蹤；減脂計畫目標線已隱藏。"
     />
-    <ul class="text-xs text-gray-400 dark:text-zinc-500 space-y-0.5 list-disc list-inside">
+    <ul
+      :class="[
+        'list-none space-y-0.5 text-center text-gray-400 dark:text-zinc-500',
+        INSIGHTS_BODY_CLASS,
+      ]"
+    >
       <li>灰底區間為補值或缺飲食紀錄日</li>
-      <li v-if="goalReached">
-        實線：攝取；虛線：{{ INSIGHTS_LABEL_MAINTENANCE_KCAL }}、{{ INSIGHTS_LABEL_BMR_FLOOR }}
-      </li>
-      <li v-else>
-        實線：攝取；虛線：計畫目標、{{ INSIGHTS_LABEL_MAINTENANCE_KCAL }}、{{
-          INSIGHTS_LABEL_BMR_FLOOR
-        }}
-      </li>
       <li v-if="showMaintenanceBand">長期低於基礎代謝不建議</li>
     </ul>
+
+    <InsightsEnergyChartLegend v-if="canShow && hasEnoughPoints" :items="chartModel.legendItems" />
 
     <BaseEmptyState
       v-if="!canShow"
@@ -74,9 +68,9 @@ const showMaintenanceBand = computed(() => hasMaintenanceBand(props.daily))
     />
     <BaseChart
       v-else
-      :key="`energy-${chartModel.categories.length}-${canShow}-${goalReached}`"
+      :key="`energy-${chartModel.categories.length}-${dietGapRanges.length}-${canShow}-${goalReached}-${themeStore.isDark}`"
       type="line"
-      height="300"
+      height="360"
       :categories="chartModel.categories"
       :series="chartModel.series"
       :options="chartModel.options"

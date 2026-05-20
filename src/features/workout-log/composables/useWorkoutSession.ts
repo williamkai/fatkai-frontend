@@ -138,10 +138,7 @@ export function useWorkoutSession() {
     } else {
       if (!manualDate.value || !manualStartTime.value) return null
 
-      finalStartStr = encodeLocalYmdAndTimeToApiIsoUtc(
-        manualDate.value,
-        manualStartTime.value,
-      )
+      finalStartStr = encodeLocalYmdAndTimeToApiIsoUtc(manualDate.value, manualStartTime.value)
 
       const endTimeStr = manualEndTime.value || manualStartTime.value
       const endDateYmd = resolveManualEndDateYmd(

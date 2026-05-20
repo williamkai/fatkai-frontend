@@ -44,7 +44,7 @@ const loggedDayCount = computed(() => {
 const coverageText = computed(() => {
   const ratio = isRangeMode.value
     ? props.meta.log_coverage_ratio
-    : props.monthBucket?.log_coverage_ratio ?? null
+    : (props.monthBucket?.log_coverage_ratio ?? null)
   if (ratio === null) return '—'
   return `${(ratio * 100).toFixed(0)}%`
 })
@@ -65,31 +65,31 @@ const loggedDayDisplay = computed(() => {
 const avgCalories = computed(() =>
   isRangeMode.value
     ? props.stats.avg_calories_per_logged_day
-    : props.monthBucket?.avg_calories_per_logged_day ?? null,
+    : (props.monthBucket?.avg_calories_per_logged_day ?? null),
 )
 
 const avgProtein = computed(() =>
   isRangeMode.value
     ? props.stats.avg_protein_per_logged_day
-    : props.monthBucket?.avg_protein_per_logged_day ?? null,
+    : (props.monthBucket?.avg_protein_per_logged_day ?? null),
 )
 
 const avgFat = computed(() =>
   isRangeMode.value
     ? props.stats.avg_fat_per_logged_day
-    : props.monthBucket?.avg_fat_per_logged_day ?? null,
+    : (props.monthBucket?.avg_fat_per_logged_day ?? null),
 )
 
 const avgCarbs = computed(() =>
   isRangeMode.value
     ? props.stats.avg_carbohydrates_per_logged_day
-    : props.monthBucket?.avg_carbohydrates_per_logged_day ?? null,
+    : (props.monthBucket?.avg_carbohydrates_per_logged_day ?? null),
 )
 
 const avgSodium = computed(() =>
   isRangeMode.value
     ? props.stats.avg_sodium_per_logged_day
-    : props.monthBucket?.avg_sodium_per_logged_day ?? null,
+    : (props.monthBucket?.avg_sodium_per_logged_day ?? null),
 )
 
 const fmt = (val: number | null): string => {
@@ -141,7 +141,9 @@ const fmt = (val: number | null): string => {
       <div class="grid grid-cols-5 gap-1 sm:gap-3 text-center">
         <div>
           <p class="text-xs sm:text-sm text-gray-500 dark:text-zinc-400 mb-1">熱量</p>
-          <p class="text-lg sm:text-2xl font-bold tabular-nums text-indigo-600 dark:text-indigo-400">
+          <p
+            class="text-lg sm:text-2xl font-bold tabular-nums text-indigo-600 dark:text-indigo-400"
+          >
             {{ fmt(avgCalories) }}
           </p>
           <p class="text-xs text-gray-400 dark:text-zinc-500">kcal</p>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { INSIGHTS_BODY_CLASS, INSIGHTS_TITLE_CLASS } from '../../constants/insights-typography'
 import type { InsightsDailyPoint, InsightsGoalProgress, InsightsMeta } from '../../types'
 import { buildWeightChartModel, hasGoalEtaEstimate } from '../../utils/insightsChartOptions'
 
@@ -26,15 +27,15 @@ const showEtaHint = computed(
 
 <template>
   <BaseCard class="p-4 md:p-6 space-y-3">
-    <div class="flex flex-wrap items-center justify-between gap-2">
-      <h3 class="font-bold text-base">體重趨勢</h3>
-      <span class="text-xs text-gray-400 dark:text-zinc-500">
+    <div class="space-y-1">
+      <h3 :class="INSIGHTS_TITLE_CLASS">體重趨勢</h3>
+      <p :class="[INSIGHTS_BODY_CLASS, 'text-center text-gray-400 dark:text-zinc-500']">
         虛線：熱量推估；紫線：目標體重；直線：預估達標日
-      </span>
+      </p>
     </div>
     <p
       v-if="showEtaHint"
-      class="text-xs text-center text-amber-700 dark:text-amber-400"
+      :class="[INSIGHTS_BODY_CLASS, 'text-center text-amber-700 dark:text-amber-400']"
     >
       目前趨勢無法估算達標日（速率為 0 或方向與目標不符）
     </p>
@@ -46,8 +47,9 @@ const showEtaHint = computed(
     />
     <BaseChart
       v-else
+      :key="`weight-${chartModel.categories.length}-${hasEnoughPoints}-${themeStore.isDark}`"
       type="line"
-      height="280"
+      height="340"
       :categories="chartModel.categories"
       :series="chartModel.series"
       :options="chartModel.options"

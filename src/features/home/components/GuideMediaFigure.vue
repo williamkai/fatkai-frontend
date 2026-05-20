@@ -49,10 +49,7 @@ const isExpanded = ref(false)
       </button>
 
       <!-- Content: toggleable on mobile, always visible on md+ -->
-      <div
-        class="px-4 py-3 caption-body"
-        :class="isExpanded ? 'block' : 'hidden md:block'"
-      >
+      <div class="px-4 py-3 caption-body" :class="isExpanded ? 'block' : 'hidden md:block'">
         <slot name="caption" />
       </div>
     </figcaption>

@@ -1,7 +1,10 @@
-import type { ApexAxisChartSeries, ApexOptions } from 'apexcharts'
+import type { ApexAxisChartSeries, ApexOptions, ApexYAxis } from 'apexcharts'
 import {
   INSIGHTS_CHART_SERIES_BMR_FLOOR,
+  INSIGHTS_CHART_SERIES_CALIBRATED,
+  INSIGHTS_CHART_SERIES_CONSUMED,
   INSIGHTS_CHART_SERIES_MAINTENANCE,
+  INSIGHTS_CHART_SERIES_PLAN_TARGET,
 } from '../constants/insights-display-labels'
 import { getInsightsEnergyChartColor } from '../constants/insights-energy-chart-colors'
 import type {
@@ -15,6 +18,38 @@ import { buildPaddedYAxisBounds, collectFiniteValues } from './workoutTrendChart
 
 const ENERGY_Y_FALLBACK = { min: 0, max: 3000 }
 const WEIGHT_Y_FALLBACK = { min: 50, max: 100 }
+
+/** 綜合分析趨勢圖字級（僅 insights 圖表使用，不影響 BaseChart 全站預設） */
+const INSIGHTS_CHART_FONT = {
+  axisTick: '13px',
+  annotation: '12px',
+  legend: '13px',
+  yAxisTick: '13px',
+  yAxisTitle: '13px',
+  tooltip: '14px',
+} as const
+
+function mergeInsightsYAxis(yaxis: ApexYAxis): ApexYAxis {
+  return {
+    ...yaxis,
+    labels: {
+      ...yaxis.labels,
+      style: {
+        ...yaxis.labels?.style,
+        fontSize: INSIGHTS_CHART_FONT.yAxisTick,
+      },
+    },
+    title: yaxis.title
+      ? {
+          ...yaxis.title,
+          style: {
+            ...yaxis.title.style,
+            fontSize: INSIGHTS_CHART_FONT.yAxisTitle,
+          },
+        }
+      : undefined,
+  }
+}
 
 export interface InsightsChartContext {
   categories: string[]
@@ -118,7 +153,7 @@ function buildWeightGoalAnnotations(
       label: {
         text: `目標 ${goalProgress.target_weight_kg.toFixed(1)} kg`,
         style: {
-          fontSize: '10px',
+          fontSize: INSIGHTS_CHART_FONT.annotation,
           color: isDark ? '#c4b5fd' : '#6d28d9',
           background: 'transparent',
         },
@@ -139,7 +174,7 @@ function buildWeightGoalAnnotations(
             text: '達標日（實測）',
             orientation: 'vertical',
             style: {
-              fontSize: '10px',
+              fontSize: INSIGHTS_CHART_FONT.annotation,
               color: weightEtaColor,
               background: 'transparent',
             },
@@ -158,7 +193,7 @@ function buildWeightGoalAnnotations(
             text: '達標日（熱量）',
             orientation: 'vertical',
             style: {
-              fontSize: '10px',
+              fontSize: INSIGHTS_CHART_FONT.annotation,
               color: energyEtaColor,
               background: 'transparent',
             },
@@ -188,22 +223,30 @@ function buildWeightSeriesForDates(
   return { weightData, projectedData }
 }
 
+/** 綜合分析圖表 X 軸（長區間隱藏刻度文字但保留 show 以支援 xaxis 註解） */
 function buildInsightsXAxisOptions(pointCount: number): ApexOptions['xaxis'] {
-  const hideLabels = pointCount > 60
+  const compactLabels = pointCount > 60
   return {
     tickAmount: Math.min(8, Math.max(pointCount - 1, 1)),
     labels: {
-      show: !hideLabels,
-      rotate: hideLabels ? 0 : -35,
+      // 須保持 show: true，否則 category 軸的 xaxis 區間註解不渲染（apexcharts#1225）
+      show: true,
+      rotate: compactLabels ? 0 : -35,
       hideOverlappingLabels: true,
       trim: true,
-      style: { fontSize: '11px' },
+      ...(compactLabels
+        ? {
+            formatter: () => '',
+            style: { fontSize: '0px', colors: 'transparent' },
+          }
+        : { style: { fontSize: INSIGHTS_CHART_FONT.axisTick } }),
     },
   }
 }
 
 function buildInsightsTooltipOptions(dates: string[]): ApexOptions['tooltip'] {
   return {
+    style: { fontSize: INSIGHTS_CHART_FONT.tooltip },
     x: {
       formatter: (_val: number, opts?: { dataPointIndex?: number }) => {
         const index = opts?.dataPointIndex ?? 0
@@ -235,10 +278,12 @@ function buildGapAnnotations(
       const xStart = findCategoryIndexByDate(ctx.dates, gap.start)
       const xEnd = findCategoryIndexByDate(ctx.dates, gap.end)
       if (xStart < 0 || xEnd < 0) return null
+      // 單日缺口：x 與 x2 相同時 category 軸寬度趨近 0，延伸至下一格（最後一日除外）
+      const xEndIdx = xStart === xEnd && xEnd < ctx.categories.length - 1 ? xEnd + 1 : xEnd
       return {
         x: ctx.categories[xStart],
-        x2: ctx.categories[xEnd],
-        fillColor: isDark ? 'rgba(113, 113, 122, 0.25)' : 'rgba(156, 163, 175, 0.2)',
+        x2: ctx.categories[xEndIdx],
+        fillColor: isDark ? 'rgba(113, 113, 122, 0.35)' : 'rgba(156, 163, 175, 0.32)',
         borderColor: 'transparent',
         opacity: 1,
       }
@@ -271,7 +316,7 @@ function buildProjectedSpanAnnotation(
         label: {
           text: '推估區間',
           style: {
-            fontSize: '10px',
+            fontSize: INSIGHTS_CHART_FONT.annotation,
             color: isDark ? '#a1a1aa' : '#6b7280',
             background: 'transparent',
           },
@@ -305,11 +350,19 @@ export function countFiniteWeightPoints(daily: InsightsDailyPoint[]): number {
   return daily.filter((p) => p.weight_kg != null || p.projected_weight_kg != null).length
 }
 
+export interface InsightsChartLegendItem {
+  name: string
+  color: string
+  dashed: boolean
+  strokeWidth: number
+}
+
 export interface InsightsEnergyChartModel {
   categories: string[]
   series: ApexAxisChartSeries
   options: ApexOptions
   finitePointCount: number
+  legendItems: InsightsChartLegendItem[]
 }
 
 export function buildEnergyChartModel(
@@ -338,45 +391,49 @@ export function buildEnergyChartModel(
   const strokeWidth: number[] = []
   const strokeDashArray: number[] = []
   const colors: string[] = []
+  const legendItems: InsightsChartLegendItem[] = []
 
-  if (showMaintenanceBand) {
-    series.push({ name: INSIGHTS_CHART_SERIES_BMR_FLOOR, type: 'line', data: bmrData })
-    strokeWidth.push(2)
-    strokeDashArray.push(5)
-    colors.push(getInsightsEnergyChartColor('bmr', isDark))
-
-    series.push({ name: INSIGHTS_CHART_SERIES_MAINTENANCE, type: 'line', data: maintenanceData })
-    strokeWidth.push(2)
-    strokeDashArray.push(6)
-    colors.push(getInsightsEnergyChartColor('maintenance', isDark))
-  } else {
-    series.push({ name: INSIGHTS_CHART_SERIES_MAINTENANCE, type: 'line', data: maintenanceData })
-    strokeWidth.push(2)
-    strokeDashArray.push(6)
-    colors.push(getInsightsEnergyChartColor('maintenance', isDark))
+  const pushEnergySeries = (
+    name: string,
+    data: (number | null)[],
+    width: number,
+    dash: number,
+    colorKey: Parameters<typeof getInsightsEnergyChartColor>[0],
+  ): void => {
+    const color = getInsightsEnergyChartColor(colorKey, isDark)
+    series.push({ name, type: 'line', data })
+    strokeWidth.push(width)
+    strokeDashArray.push(dash)
+    colors.push(color)
+    legendItems.push({
+      name,
+      color,
+      dashed: dash > 0,
+      strokeWidth: width,
+    })
   }
 
-  series.push({ name: '攝取 (kcal)', type: 'line', data: consumedData })
-  strokeWidth.push(3)
-  strokeDashArray.push(0)
-  colors.push(getInsightsEnergyChartColor('consumed', isDark))
+  if (showMaintenanceBand) {
+    pushEnergySeries(INSIGHTS_CHART_SERIES_BMR_FLOOR, bmrData, 2, 5, 'bmr')
+    pushEnergySeries(INSIGHTS_CHART_SERIES_MAINTENANCE, maintenanceData, 2, 6, 'maintenance')
+  } else {
+    pushEnergySeries(INSIGHTS_CHART_SERIES_MAINTENANCE, maintenanceData, 2, 6, 'maintenance')
+  }
+
+  pushEnergySeries(INSIGHTS_CHART_SERIES_CONSUMED, consumedData, 3, 0, 'consumed')
 
   if (!goalReached) {
-    series.push({ name: '計畫目標 (kcal)', type: 'line', data: targetData })
-    strokeWidth.push(2)
-    strokeDashArray.push(6)
-    colors.push(getInsightsEnergyChartColor('planTarget', isDark))
+    pushEnergySeries(INSIGHTS_CHART_SERIES_PLAN_TARGET, targetData, 2, 6, 'planTarget')
   }
 
   if (hasCalibratedLine) {
-    series.push({
-      name: '建議目標 (kcal)',
-      type: 'line',
-      data: daily.map((p) => p.calibrated_target_kcal),
-    })
-    strokeWidth.push(2)
-    strokeDashArray.push(8)
-    colors.push(getInsightsEnergyChartColor('calibrated', isDark))
+    pushEnergySeries(
+      INSIGHTS_CHART_SERIES_CALIBRATED,
+      daily.map((p) => p.calibrated_target_kcal),
+      2,
+      8,
+      'calibrated',
+    )
   }
 
   const allValues = [
@@ -396,7 +453,17 @@ export function buildEnergyChartModel(
   const gapAnnotations = buildGapAnnotations(ctx, dietGapRanges, isDark)
 
   const options: ApexOptions = {
-    chart: { type: 'line' },
+    chart: {
+      type: 'line',
+      animations: { enabled: false },
+      events: {
+        mounted: (chartContext) => {
+          if (gapAnnotations) {
+            chartContext.updateOptions({ annotations: gapAnnotations }, false, true)
+          }
+        },
+      },
+    },
     colors,
     stroke: {
       width: strokeWidth,
@@ -405,17 +472,13 @@ export function buildEnergyChartModel(
     },
     markers: { size: 0, hover: { size: 4 } },
     annotations: gapAnnotations,
-    legend: {
-      position: 'top',
-      markers: { size: 6, strokeWidth: 3, shape: 'line' },
-      itemMargin: { horizontal: 10, vertical: 4 },
-    },
+    legend: { show: false },
     xaxis: buildInsightsXAxisOptions(daily.length),
-    yaxis: {
+    yaxis: mergeInsightsYAxis({
       min: yBounds.min,
       max: yBounds.max,
       title: { text: '熱量 (kcal)' },
-    },
+    }),
     tooltip: buildInsightsTooltipOptions(ctx.dates),
   }
 
@@ -424,6 +487,7 @@ export function buildEnergyChartModel(
     series,
     options,
     finitePointCount: countFiniteEnergyPoints(daily),
+    legendItems,
   }
 }
 
@@ -477,6 +541,17 @@ export function buildWeightChartModel(
   const projectedColor = isDark ? '#818cf8' : '#6366f1'
 
   const options: ApexOptions = {
+    chart: {
+      type: 'line',
+      animations: { enabled: false },
+      events: {
+        mounted: (chartContext) => {
+          if (annotations) {
+            chartContext.updateOptions({ annotations }, false, true)
+          }
+        },
+      },
+    },
     colors: [measuredColor, projectedColor],
     stroke: { width: [3, 2], curve: 'smooth', dashArray: [0, 6] },
     markers: {
@@ -486,14 +561,14 @@ export function buildWeightChartModel(
       strokeWidth: 2,
       hover: { size: 5 },
     },
-    yaxis: {
+    yaxis: mergeInsightsYAxis({
       min: yBounds.min,
       max: yBounds.max,
       labels: { formatter: (val) => val.toFixed(1) },
       title: { text: '體重 (kg)' },
-    },
+    }),
     annotations,
-    legend: { position: 'top' },
+    legend: { position: 'top', fontSize: INSIGHTS_CHART_FONT.legend },
     xaxis: buildInsightsXAxisOptions(isoDates.length),
     tooltip: {
       ...buildInsightsTooltipOptions(ctx.dates),

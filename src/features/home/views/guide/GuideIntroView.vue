@@ -214,21 +214,22 @@ const { profileModulesHref } = useSiteGuideModuleCta()
           alt="帳戶設定：基本資料與模組廣場切換示意"
         >
           <template #caption>
-            <p class="mb-2 text-xs text-gray-500 dark:text-gray-400">
-              帳戶設定畫面（1～3）。
-            </p>
+            <p class="mb-2 text-xs text-gray-500 dark:text-gray-400">帳戶設定畫面（1～3）。</p>
             <div class="space-y-2">
               <p class="mb-0">
                 <strong>1.</strong
-                ><strong>基本資料</strong>（或同義按鈕）：點擊後顯示<strong>個人資料填寫區</strong>，與下方區塊連動。
+                ><strong>基本資料</strong
+                >（或同義按鈕）：點擊後顯示<strong>個人資料填寫區</strong>，與下方區塊連動。
               </p>
               <p class="mb-0">
                 <strong>2.</strong
-                ><strong>模組廣場</strong>（或同義按鈕）：點擊後<strong>切換顯示</strong>為可申請模組之列表（見下方第二張圖），與基本資料為同一頁內的檢視切換。
+                ><strong>模組廣場</strong
+                >（或同義按鈕）：點擊後<strong>切換顯示</strong>為可申請模組之列表（見下方第二張圖），與基本資料為同一頁內的檢視切換。
               </p>
               <p class="mb-0">
                 <strong>3.</strong
-                ><strong>基本資料填寫區</strong>：請盡量填妥<strong>性別、生日、身高</strong>等計算所需欄位；若有<strong>營養素比例</strong>或<strong>飲食策略</strong>相關設定，可一併確認。
+                ><strong>基本資料填寫區</strong
+                >：請盡量填妥<strong>性別、生日、身高</strong>等計算所需欄位；若有<strong>營養素比例</strong>或<strong>飲食策略</strong>相關設定，可一併確認。
               </p>
             </div>
           </template>
@@ -238,10 +239,12 @@ const { profileModulesHref } = useSiteGuideModuleCta()
           class="mt-6 space-y-3 text-sm sm:text-base text-gray-600 dark:text-gray-300 leading-relaxed"
         >
           <p class="m-0">
-            <strong>使用目的</strong>類欄位若出現，現階段可視為<strong>選填</strong>：產品尚未完整設計對應流程，不影響先完成基本資料。
+            <strong>使用目的</strong
+            >類欄位若出現，現階段可視為<strong>選填</strong>：產品尚未完整設計對應流程，不影響先完成基本資料。
           </p>
           <p class="m-0">
-            當系統已能依您的資料<strong>計算 TDEE</strong> 後，介面可能會再引導<strong>更細的目標</strong>（例如減重、增肌或維持），並據此建議<strong>額外熱量與營養素調整</strong>；實際步驟以站上為準。
+            當系統已能依您的資料<strong>計算 TDEE</strong>
+            後，介面可能會再引導<strong>更細的目標</strong>（例如減重、增肌或維持），並據此建議<strong>額外熱量與營養素調整</strong>；實際步驟以站上為準。
           </p>
           <p class="m-0">
             若頁面提供<strong>飲食策略</strong>，通常可<strong>自行設定營養素比例</strong>（蛋白／脂肪／碳水等），與飲食紀錄、目標熱量搭配使用。
@@ -257,10 +260,7 @@ const { profileModulesHref } = useSiteGuideModuleCta()
         <p class="text-sm sm:text-base text-gray-600 dark:text-gray-300 leading-relaxed mb-4">
           於帳戶設定中切換至<strong>模組廣場</strong>後，會列出可申請的模組；請對需要的項目點<strong>申請</strong>（或同義按鈕），<strong>審核通過</strong>後即可使用該功能。
         </p>
-        <GuideMediaFigure
-          image-src="/images/guide/profile-1.png"
-          alt="模組廣場：申請模組示意"
-        >
+        <GuideMediaFigure image-src="/images/guide/profile-1.png" alt="模組廣場：申請模組示意">
           <template #caption>
             <p class="mb-2 text-xs text-gray-500 dark:text-gray-400">
               模組列表：請對欲使用之模組點擊申請，通過後即可使用。

@@ -26,7 +26,11 @@ const AXIS_TICK_COLOR = '#9ca3af'
 const axisTitleColor = computed(() => (themeStore.isDark ? '#e4e4e7' : '#374151'))
 const legendLabelColor = computed(() => (themeStore.isDark ? '#e4e4e7' : '#374151'))
 
-function mergeSingleYAxis(baseY: ApexYAxis, patch: ApexYAxis | undefined, titleColor: string): ApexYAxis {
+function mergeSingleYAxis(
+  baseY: ApexYAxis,
+  patch: ApexYAxis | undefined,
+  titleColor: string,
+): ApexYAxis {
   if (!patch) {
     return {
       ...baseY,
@@ -192,6 +196,7 @@ const finalOptions = computed<ApexOptions>(() => {
     plotOptions: { ...base.plotOptions, ...incoming?.plotOptions },
     legend: mergedLegend,
     tooltip: mergedTooltip,
+    annotations: incoming?.annotations,
     theme: { ...base.theme, ...incoming?.theme, mode: isDark ? 'dark' : 'light' },
   }
 })

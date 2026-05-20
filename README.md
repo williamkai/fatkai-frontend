@@ -164,6 +164,8 @@ npm run preview       # 可選：本機 smoke test
 
 目前具 `routes.ts` 的模組包括：`home`、`auth`、`user`、`onboarding`、`food-library`、`exercise-library`、`diet-log`、`workout-log`、`body-metric`、`note`、`analytics`、`admin`（及 `_template`）。
 
+**例外：`analytics` 為多 Tab 聚合儀表板**（單一 `AnalyticsView`、單一路由），`components/` 依子域分子目錄（`workout/`、`diet/`、`insights/`、`shared/`），並對應多個 composable（`useAnalyticsWorkout`、`useAnalyticsDiet`、`useAnalyticsInsights`）。圖表與區間邏輯可放在 `utils/`、`constants/`，不必強制拆成多個 feature 資料夾。
+
 ---
 
 ## Vite 自動載入（不必重複 `import`）
@@ -196,6 +198,7 @@ npm run preview       # 可選：本機 smoke test
 | `stores/auth.ts` | 導覽列 `isLoggedIn`／`hasModule`、路由守衛與登出是否仍呼叫 `authAPI.logout` |
 | `router/index.ts` 的 `children` **合併順序** | 多規則同時匹配時的優先權 |
 | 新增或改名某 feature 的 `routes.ts` | 是否已 `import` 並 spread 至正確 Layout |
+| `features/analytics/` 子域元件或 composable | 是否掛在對應子目錄（`workout`／`diet`／`insights`）；`AnalyticsView` Tab 與模組權限是否一致 |
 | `index.html` 的 title／meta | 與產品品牌、部署網域是否一致 |
 | `tsconfig.app.json` 的 `include`／`paths` | `@/*` 與 Vite `resolve.alias` 是否一致 |
 

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { MEAL_TYPE, MEAL_TYPE_LABEL, type MealType } from '../types'
 
-const { loading, dashboard, selectedDate, fetchDietData, updateLog, deleteLog, createBatchLog } = useDietLog()
+const { loading, dashboard, selectedDate, fetchDietData, updateLog, deleteLog, createBatchLog } =
+  useDietLog()
 const isManagerVisible = ref(false)
 const activeMealType = ref<MealType>(MEAL_TYPE.BREAKFAST)
 const MEAL_ORDER: MealType[] = [

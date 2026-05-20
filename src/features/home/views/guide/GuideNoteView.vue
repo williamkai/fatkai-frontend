@@ -18,7 +18,8 @@ import GuideMediaFigure from '../../components/GuideMediaFigure.vue'
       </h2>
       <BaseCard class="p-5 sm:p-7!">
         <p class="text-sm sm:text-base text-gray-600 dark:text-gray-300 leading-relaxed mb-4">
-          筆記模組提供<strong>清單瀏覽</strong>與<strong>Markdown 編輯</strong>（編輯器實作以站上為準）。需開通筆記模組後，可自首頁或導覽進入；實際版面與欄位可能隨版本調整。
+          筆記模組提供<strong>清單瀏覽</strong>與<strong>Markdown 編輯</strong
+          >（編輯器實作以站上為準）。需開通筆記模組後，可自首頁或導覽進入；實際版面與欄位可能隨版本調整。
         </p>
         <GuideMediaFigure image-src="/images/guide/GuideNote/note.png" alt="筆記清單畫面示意">
           <template #caption>
@@ -41,7 +42,8 @@ import GuideMediaFigure from '../../components/GuideMediaFigure.vue'
       </h2>
       <BaseCard class="p-5 sm:p-7!">
         <p class="text-sm sm:text-base text-gray-600 dark:text-gray-300 leading-relaxed mb-4">
-          編輯區支援 Markdown 語法與工具列操作（快捷鍵與按鈕以站上為準）。撰寫時若需插入圖片，除手動選檔外，亦可於<strong>內文直接貼上圖片</strong>：系統會<strong>自動上傳並保存</strong>為筆記所用之附件，無須另開檔案管理頁。
+          編輯區支援 Markdown
+          語法與工具列操作（快捷鍵與按鈕以站上為準）。撰寫時若需插入圖片，除手動選檔外，亦可於<strong>內文直接貼上圖片</strong>：系統會<strong>自動上傳並保存</strong>為筆記所用之附件，無須另開檔案管理頁。
         </p>
         <GuideMediaFigure
           image-src="/images/guide/GuideNote/note-add.png"

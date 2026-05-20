@@ -49,7 +49,9 @@ watch(
     }, 500)
   },
 )
-onBeforeUnmount(() => { if (searchTimeout) clearTimeout(searchTimeout) })
+onBeforeUnmount(() => {
+  if (searchTimeout) clearTimeout(searchTimeout)
+})
 
 const handleAddToBasket = (food: FoodItem) => {
   addToBasket(food, props.defaultMealType, props.recordDate)

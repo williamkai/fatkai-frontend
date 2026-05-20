@@ -90,7 +90,9 @@ const handleSubmit = async () => {
   <div class="min-h-[60vh] flex items-center justify-center py-8">
     <BaseCard class="w-full max-w-md p-8! border-t-4 border-emerald-500">
       <div class="mb-8 text-center">
-        <h2 class="text-2xl sm:text-3xl font-black tracking-tight mb-2 text-gray-900 dark:text-white">
+        <h2
+          class="text-2xl sm:text-3xl font-black tracking-tight mb-2 text-gray-900 dark:text-white"
+        >
           建立新帳號
         </h2>
         <p class="text-sm text-gray-500 dark:text-gray-400">加入 Kai Studio，開始管理你的生活</p>

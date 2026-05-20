@@ -1,15 +1,8 @@
 <script setup lang="ts">
 import type { FoodItem } from '../types'
 
-const {
-  isLoading,
-  foodList,
-  totalItems,
-  queryParams,
-  fetchFoods,
-  handleSearch,
-  handleDelete,
-} = useFoodList({ fetchListOnMount: true })
+const { isLoading, foodList, totalItems, queryParams, fetchFoods, handleSearch, handleDelete } =
+  useFoodList({ fetchListOnMount: true })
 
 const viewMode = ref<'grid' | 'list'>('grid')
 const showDialog = ref(false)

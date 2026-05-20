@@ -14,6 +14,8 @@ const emit = defineEmits<{
   (e: 'reset'): void
 }>()
 
+import { INSIGHTS_BODY_CLASS, INSIGHTS_MUTED_CLASS } from '../../constants/insights-typography'
+
 const handleDateChange = (type: 'start' | 'end', value: string) => {
   if (type === 'start') {
     emit('update:startDate', value)
@@ -32,7 +34,12 @@ const handleDateChange = (type: 'start' | 'end', value: string) => {
 <template>
   <BaseCard class="space-y-4 app-custom-form">
     <div class="space-y-1 md:max-w-2xl md:mx-auto w-full">
-      <p class="text-sm md:text-base font-semibold text-gray-500 dark:text-zinc-400 text-center">
+      <p
+        :class="[
+          INSIGHTS_BODY_CLASS,
+          'md:text-lg font-semibold text-gray-500 dark:text-zinc-400 text-center',
+        ]"
+      >
         日期區間
       </p>
       <div class="flex items-center justify-center gap-2">
@@ -44,7 +51,11 @@ const handleDateChange = (type: 'start' | 'end', value: string) => {
           class="w-42 md:w-56"
           @update:model-value="handleDateChange('start', String($event ?? ''))"
         />
-        <span class="shrink-0 text-center text-sm font-bold text-gray-400 dark:text-zinc-500"
+        <span
+          :class="[
+            'shrink-0 text-center font-bold text-gray-400 dark:text-zinc-500',
+            INSIGHTS_BODY_CLASS,
+          ]"
           >~</span
         >
         <el-date-picker
@@ -56,7 +67,7 @@ const handleDateChange = (type: 'start' | 'end', value: string) => {
           @update:model-value="handleDateChange('end', String($event ?? ''))"
         />
       </div>
-      <p class="text-xs text-center text-gray-400 dark:text-zinc-500">
+      <p :class="[INSIGHTS_MUTED_CLASS, 'text-center']">
         查詢區間最多 365 天；有效分析自第一筆體態紀錄日起算
       </p>
     </div>

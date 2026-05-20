@@ -10,8 +10,7 @@ import type {
 
 export const adminModuleAPI = {
   // Module CRUD
-  listModules: () =>
-    request.get<SystemModuleItem[]>('/v1/admin/modules'),
+  listModules: () => request.get<SystemModuleItem[]>('/v1/admin/modules'),
 
   createModule: (data: CreateSystemModuleData) =>
     request.post<SystemModuleItem>('/v1/admin/modules', data),
@@ -19,8 +18,7 @@ export const adminModuleAPI = {
   updateModule: (id: number, data: UpdateSystemModuleData) =>
     request.patch<SystemModuleItem>(`/v1/admin/modules/${id}`, data),
 
-  deleteModule: (id: number) =>
-    request.delete<boolean>(`/v1/admin/modules/${id}`),
+  deleteModule: (id: number) => request.delete<boolean>(`/v1/admin/modules/${id}`),
 
   // User module permissions
   getUserModules: (userId: number) =>

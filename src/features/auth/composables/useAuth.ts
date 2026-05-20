@@ -1,7 +1,13 @@
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { AppError } from '@/core/http/errors'
 import { authAPI } from '../api'
-import type { LoginData, RegisterData, ResendVerificationData, TokenPayload, VerifyEmailData } from '../types'
+import type {
+  LoginData,
+  RegisterData,
+  ResendVerificationData,
+  TokenPayload,
+  VerifyEmailData,
+} from '../types'
 
 export function useAuth() {
   const isLoading = ref(false)

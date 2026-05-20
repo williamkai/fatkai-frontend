@@ -16,10 +16,7 @@ const PROFILE_MODULES_HREF = '/user/profile?tab=modules'
 export function useSiteGuideModuleCta() {
   const authStore = useAuthStore()
 
-  function getModuleCta(
-    moduleCode: SystemModuleCode,
-    routePath: string | null,
-  ): GuideModuleCta {
+  function getModuleCta(moduleCode: SystemModuleCode, routePath: string | null): GuideModuleCta {
     if (!routePath) {
       return { kind: 'planned', label: '規劃中', href: '' }
     }

@@ -66,7 +66,9 @@ export function useWorkoutLog() {
     } catch (error) {
       if (currentVersion !== fetchVersion) return
       logs.value = []
-      showComposableApiErrorToast(error, '載入資料失敗，請稍後再試', { silentCodes: ['RES_NOT_FOUND'] })
+      showComposableApiErrorToast(error, '載入資料失敗，請稍後再試', {
+        silentCodes: ['RES_NOT_FOUND'],
+      })
     } finally {
       if (currentVersion === fetchVersion) {
         loading.value = false

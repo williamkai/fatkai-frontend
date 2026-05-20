@@ -91,10 +91,7 @@ const handleMonthClick = (item: MonthInRange) => {
     <div class="month-strip-track month-strip-scroll flex flex-nowrap gap-2 pb-1">
       <button
         type="button"
-        :class="[
-          CHIP_BASE_CLASS,
-          isAllSelected ? getActiveChipClass() : getInactiveChipClass(),
-        ]"
+        :class="[CHIP_BASE_CLASS, isAllSelected ? getActiveChipClass() : getInactiveChipClass()]"
         @click="emit('clear')"
       >
         {{ ALL_CHIP_LABEL }}
