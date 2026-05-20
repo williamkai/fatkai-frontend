@@ -65,7 +65,9 @@ export function useAdminRole() {
     }
   }
 
-  onMounted(() => { void fetchRoles() })
+  onMounted(() => {
+    void fetchRoles()
+  })
 
   return { roles, isLoading, isSaving, fetchRoles, createRole, updateRole, deleteRole }
 }

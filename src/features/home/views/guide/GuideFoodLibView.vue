@@ -113,20 +113,27 @@ import GuideMediaFigure from '../../components/GuideMediaFigure.vue'
         >
           <template #caption>
             <p class="mb-2 text-xs text-gray-500 dark:text-gray-400">
-              以下四區對應表單區塊；欄位旁有 <strong>*</strong> 表示目前表單驗證為必填（以實際畫面為準）。
+              以下四區對應表單區塊；欄位旁有
+              <strong>*</strong> 表示目前表單驗證為必填（以實際畫面為準）。
             </p>
             <div class="space-y-2">
               <p class="mb-0">
-                <strong>1. 食物名稱、品牌、描述</strong>：<strong>名稱</strong>為必填，請填寫可與他筆區分的品項名稱。<strong>品牌</strong>與<strong>描述</strong>為選填；描述可補充口味、部位、料理方式等，方便自己與他人日後辨識。
+                <strong>1. 食物名稱、品牌、描述</strong
+                >：<strong>名稱</strong>為必填，請填寫可與他筆區分的品項名稱。<strong>品牌</strong>與<strong>描述</strong>為選填；描述可補充口味、部位、料理方式等，方便自己與他人日後辨識。
               </p>
               <p class="mb-0">
-                <strong>2. 份量（Serving Size）</strong>：<strong>數量</strong>與<strong>單位</strong>為必填，兩者合起來代表<strong>「一份」</strong>的定義（例如 100、g）。<strong>包裝含份數</strong>表示這份食物資料對應的<strong>整包／整份商品共有幾個「一份」</strong>，請盡量依包裝標示填寫，不同廠牌規格差異大，以<strong>好理解、可對照包裝</strong>為原則。
+                <strong>2. 份量（Serving Size）</strong
+                >：<strong>數量</strong>與<strong>單位</strong>為必填，兩者合起來代表<strong>「一份」</strong>的定義（例如
+                100、g）。<strong>包裝含份數</strong>表示這份食物資料對應的<strong>整包／整份商品共有幾個「一份」</strong>，請盡量依包裝標示填寫，不同廠牌規格差異大，以<strong>好理解、可對照包裝</strong>為原則。
               </p>
               <p class="mb-0">
-                <strong>3. 基本營養素（Macros，每一份）</strong>：<strong>熱量</strong>為必填；<strong>蛋白質、脂肪、碳水</strong>建議依營養標示或可信來源填寫（可為 0），單位與表單標籤一致（每一份的數值）。
+                <strong>3. 基本營養素（Macros，每一份）</strong
+                >：<strong>熱量</strong>為必填；<strong>蛋白質、脂肪、碳水</strong>建議依營養標示或可信來源填寫（可為
+                0），單位與表單標籤一致（每一份的數值）。
               </p>
               <p class="mb-0">
-                <strong>4. 詳細資訊（可展開）</strong>：點「展開詳細資訊」後可填<strong>糖、膳食纖維、鈉、飽和脂肪、反式脂肪</strong>等；未展開時可依基本營養先儲存，有需要再補齊。
+                <strong>4. 詳細資訊（可展開）</strong
+                >：點「展開詳細資訊」後可填<strong>糖、膳食纖維、鈉、飽和脂肪、反式脂肪</strong>等；未展開時可依基本營養先儲存，有需要再補齊。
               </p>
               <p class="mb-0 text-xs text-gray-500 dark:text-gray-400">
                 編輯模式會帶入既有資料；若曾填過詳細欄位，再次開啟時可能自動展開該區。建立／去重與錯誤提示之完整規則將依產品後續規範更新。

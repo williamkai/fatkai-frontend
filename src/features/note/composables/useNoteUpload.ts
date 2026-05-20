@@ -3,7 +3,9 @@ import { fileAPI } from '@/features/file/api'
 const baseURL = import.meta.env.VITE_API_BASE_URL || ''
 
 export function useNoteUpload() {
-  const uploadImage = async (file: File): Promise<{ markdown: string | null; error: string | null }> => {
+  const uploadImage = async (
+    file: File,
+  ): Promise<{ markdown: string | null; error: string | null }> => {
     try {
       const res = await fileAPI.upload(file, 'note')
       if (res.result && res.data) {

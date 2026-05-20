@@ -89,7 +89,9 @@ export function useAnalyticsWorkout() {
           partName,
           exerciseId: exercise.exercise_id,
           exerciseName: exercise.exercise_name,
-          records: [...exercise.daily_records].sort((a, b) => a.record_date.localeCompare(b.record_date)),
+          records: [...exercise.daily_records].sort((a, b) =>
+            a.record_date.localeCompare(b.record_date),
+          ),
         })
       }
     }
@@ -256,11 +258,16 @@ function buildDashboardParams(
     exercise_parts: filters.exerciseParts.length > 0 ? filters.exerciseParts : undefined,
     exercise_ids: filters.exerciseIds.length > 0 ? filters.exerciseIds : undefined,
     min_weight_thresholds:
-      Object.keys(minWeightThresholds).length > 0 ? (minWeightThresholds as Record<number, number>) : undefined,
+      Object.keys(minWeightThresholds).length > 0
+        ? (minWeightThresholds as Record<number, number>)
+        : undefined,
   }
 }
 
-function buildThresholdPayload(exerciseIds: number[], source: ExerciseThresholdMap): Record<number, number> {
+function buildThresholdPayload(
+  exerciseIds: number[],
+  source: ExerciseThresholdMap,
+): Record<number, number> {
   const result: Record<number, number> = {}
   for (const exerciseId of exerciseIds) {
     const raw = source[exerciseId]

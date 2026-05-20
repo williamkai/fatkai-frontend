@@ -219,19 +219,28 @@ const formatNumber = (val: number | null | undefined, digits = 1) => {
               <span
                 class="text-[10px] px-1.5 py-0.5 rounded-full font-bold"
                 :class="{
-                  'bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400': current.goal_type === 'cut',
-                  'bg-emerald-100 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-400': current.goal_type === 'maintain',
-                  'bg-blue-100 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400': current.goal_type === 'bulk',
+                  'bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400':
+                    current.goal_type === 'cut',
+                  'bg-emerald-100 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-400':
+                    current.goal_type === 'maintain',
+                  'bg-blue-100 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400':
+                    current.goal_type === 'bulk',
                 }"
               >
                 {{ GOAL_TYPE_LABEL[current.goal_type] }}
               </span>
             </div>
-            <p v-if="current.calorie_offset !== 0" class="text-[10px] text-emerald-600/70 dark:text-emerald-400/60">
+            <p
+              v-if="current.calorie_offset !== 0"
+              class="text-[10px] text-emerald-600/70 dark:text-emerald-400/60"
+            >
               熱量缺口：{{ current.calorie_offset > 0 ? '+' : '' }}{{ current.calorie_offset }} kcal
             </p>
           </div>
-          <p v-else-if="!current?.tdee" class="mt-3 text-xs text-emerald-700/80 dark:text-emerald-200/80">
+          <p
+            v-else-if="!current?.tdee"
+            class="mt-3 text-xs text-emerald-700/80 dark:text-emerald-200/80"
+          >
             請補充身高、活動量、性別與生日以計算 TDEE
           </p>
         </div>

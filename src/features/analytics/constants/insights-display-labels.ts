@@ -8,7 +8,6 @@ export const INSIGHTS_LABEL_MAINTENANCE_KCAL = '維持熱量'
 export const INSIGHTS_LABEL_MAINTENANCE_BODY_KCAL = '維持體重熱量'
 export const INSIGHTS_LABEL_ACTUAL_RECORDED_INTAKE = '實際紀錄攝取'
 export const INSIGHTS_LABEL_PLAN_INTAKE = '計畫攝取'
-export const INSIGHTS_LABEL_DAILY_AVERAGE = '日均'
 export const INSIGHTS_LABEL_CUMULATIVE = '累積'
 export const INSIGHTS_LABEL_CUMULATIVE_VS_MAINTENANCE = '累積差額（對維持）'
 export const INSIGHTS_LABEL_DAILY_VS_MAINTENANCE = '日差額'
@@ -20,6 +19,9 @@ export const INSIGHTS_LABEL_FORMULA_MAINTENANCE_DAILY = '公式維持熱量（�
 export const INSIGHTS_LABEL_ACTUAL_MAINTENANCE = '反推實際維持熱量'
 export const INSIGHTS_LABEL_BMR_FLOOR_REFERENCE = '基礎代謝下限參考'
 
-/** 圖表系列名稱 */
+/** 圖表系列名稱（圖例／tooltip） */
 export const INSIGHTS_CHART_SERIES_MAINTENANCE = '維持熱量'
-export const INSIGHTS_CHART_SERIES_BMR_FLOOR = '基礎代謝下限'
+export const INSIGHTS_CHART_SERIES_BMR_FLOOR = '基礎代謝'
+export const INSIGHTS_CHART_SERIES_CONSUMED = '攝取'
+export const INSIGHTS_CHART_SERIES_PLAN_TARGET = '計畫目標'
+export const INSIGHTS_CHART_SERIES_CALIBRATED = '建議目標'

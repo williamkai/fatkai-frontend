@@ -47,7 +47,9 @@ watch(
     }, 500)
   },
 )
-onBeforeUnmount(() => { if (searchTimeout) clearTimeout(searchTimeout) })
+onBeforeUnmount(() => {
+  if (searchTimeout) clearTimeout(searchTimeout)
+})
 
 const handleSelect = (log: WorkoutLogItem) => {
   emit('select', log)

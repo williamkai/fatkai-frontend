@@ -8,13 +8,19 @@
  */
 import request from '@/core/http/request'
 import type { PaginatedData } from '@/core/types'
-import type { CreateTemplateData, TemplateItem, TemplateQueryParams, UpdateTemplateData } from '../types'
+import type {
+  CreateTemplateData,
+  TemplateItem,
+  TemplateQueryParams,
+  UpdateTemplateData,
+} from '../types'
 
 export const templateAPI = {
-  list:    (params?: TemplateQueryParams)           => request.get<PaginatedData<TemplateItem>>('/v1/templates/', { params }),
-  getById: (id: number)                             => request.get<TemplateItem>(`/v1/templates/${id}`),
-  create:  (data: CreateTemplateData)               => request.post<TemplateItem>('/v1/templates/', data),
-  update:  (id: number, data: UpdateTemplateData)   => request.patch<TemplateItem>(`/v1/templates/${id}`, data),
-  delete:  (id: number)                             => request.delete<void>(`/v1/templates/${id}`),
+  list: (params?: TemplateQueryParams) =>
+    request.get<PaginatedData<TemplateItem>>('/v1/templates/', { params }),
+  getById: (id: number) => request.get<TemplateItem>(`/v1/templates/${id}`),
+  create: (data: CreateTemplateData) => request.post<TemplateItem>('/v1/templates/', data),
+  update: (id: number, data: UpdateTemplateData) =>
+    request.patch<TemplateItem>(`/v1/templates/${id}`, data),
+  delete: (id: number) => request.delete<void>(`/v1/templates/${id}`),
 }
-

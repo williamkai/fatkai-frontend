@@ -13,10 +13,7 @@ const props = defineProps<{
 const isMealIconImageUrl = computed(() => {
   const s = props.icon?.trim() ?? ''
   if (!s) return false
-  return (
-    /^(https?:\/\/|data:image\/|\/)/.test(s) ||
-    /\.(png|jpg|jpeg|gif|svg|webp)$/i.test(s)
-  )
+  return /^(https?:\/\/|data:image\/|\/)/.test(s) || /\.(png|jpg|jpeg|gif|svg|webp)$/i.test(s)
 })
 
 const emit = defineEmits<{

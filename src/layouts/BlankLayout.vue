@@ -5,7 +5,9 @@
 </script>
 
 <template>
-  <div class="min-h-screen bg-gray-50 text-gray-900 transition-colors dark:bg-zinc-900 dark:text-white">
+  <div
+    class="min-h-screen bg-gray-50 text-gray-900 transition-colors dark:bg-zinc-900 dark:text-white"
+  >
     <RouterView />
   </div>
 </template>

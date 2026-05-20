@@ -64,11 +64,7 @@ const groupTitleClass = 'text-xs font-bold text-gray-400 uppercase tracking-wide
       <div class="h-px bg-gray-100 dark:bg-zinc-800 my-2"></div>
 
       <template v-if="authStore.user">
-        <RouterLink
-          to="/user/profile"
-          @click="emit('close')"
-          :class="[mobileLinkClass, 'ml-0!']"
-        >
+        <RouterLink to="/user/profile" @click="emit('close')" :class="[mobileLinkClass, 'ml-0!']">
           帳戶設定
         </RouterLink>
 

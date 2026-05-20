@@ -21,10 +21,7 @@ const links = computed<MenuItem[]>(() => {
     return guestLinks
   }
 
-  const authBaseLinks: MenuItem[] = [
-    { name: '首頁', path: '/' },
-    publicArticlesLink,
-  ]
+  const authBaseLinks: MenuItem[] = [{ name: '首頁', path: '/' }, publicArticlesLink]
   const canViewDashboard = [
     SystemModuleCode.DIET_LOG,
     SystemModuleCode.WORKOUT_LOG,

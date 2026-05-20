@@ -385,7 +385,7 @@ watch(activeTab, (tab) => {
 
         <p
           v-if="insightsHasPendingFilterChange"
-          class="text-sm text-center text-amber-700 dark:text-amber-400"
+          class="text-base text-center text-amber-700 dark:text-amber-400"
         >
           日期已變更，請按「套用篩選」更新分析
         </p>

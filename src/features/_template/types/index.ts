@@ -9,7 +9,7 @@ export interface TemplateQueryParams {
   page?: number
   per_page?: number
   keyword?: string
-  scope?: FoodScope         // remove if feature has no scope filter
+  scope?: FoodScope // remove if feature has no scope filter
   sort_by?: string
   order?: 'asc' | 'desc'
 }
@@ -28,4 +28,3 @@ export interface CreateTemplateData {
 }
 
 export type UpdateTemplateData = Partial<CreateTemplateData>
-

@@ -3,6 +3,13 @@ import {
   INSIGHTS_LABEL_ETA_FROM_ENERGY,
   INSIGHTS_LABEL_ETA_FROM_WEIGHT,
 } from '../../constants/insights-display-labels'
+import {
+  INSIGHTS_BODY_CLASS,
+  INSIGHTS_LABEL_CLASS,
+  INSIGHTS_METRIC_CLASS,
+  INSIGHTS_MUTED_CLASS,
+  INSIGHTS_TITLE_CLASS,
+} from '../../constants/insights-typography'
 import type { InsightsGoalProgress } from '../../types'
 
 const props = defineProps<{
@@ -28,10 +35,10 @@ const progressPercent = (ratio: number | null): string => {
 <template>
   <BaseCard class="space-y-4">
     <template #header>
-      <h3 class="font-bold text-lg">目標體重進度</h3>
+      <h3 :class="INSIGHTS_TITLE_CLASS">目標體重進度</h3>
     </template>
 
-    <p class="text-sm text-center text-gray-500 dark:text-zinc-400">
+    <p :class="[INSIGHTS_LABEL_CLASS, 'text-center']">
       目標 {{ goalProgress.target_weight_kg }} kg ·
       {{
         goalProgress.goal_status === 'reached'
@@ -40,38 +47,32 @@ const progressPercent = (ratio: number | null): string => {
       }}
     </p>
 
-    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center text-sm">
+    <div :class="['grid grid-cols-2 sm:grid-cols-4 gap-3 text-center', INSIGHTS_BODY_CLASS]">
       <div>
-        <p class="text-gray-500 dark:text-zinc-400">進度</p>
-        <p class="text-xl font-black text-indigo-600 dark:text-indigo-400">
+        <p :class="INSIGHTS_LABEL_CLASS">進度</p>
+        <p :class="[INSIGHTS_METRIC_CLASS, 'text-indigo-600 dark:text-indigo-400']">
           {{ progressPercent(goalProgress.progress_ratio) }}
         </p>
       </div>
       <div>
-        <p class="text-gray-500 dark:text-zinc-400">推估體重</p>
-        <p class="text-lg font-bold tabular-nums">{{ goalProgress.projected_weight_kg }} kg</p>
+        <p :class="INSIGHTS_LABEL_CLASS">推估體重</p>
+        <p class="text-xl font-bold tabular-nums">{{ goalProgress.projected_weight_kg }} kg</p>
       </div>
       <div>
-        <p class="text-gray-500 dark:text-zinc-400">{{ INSIGHTS_LABEL_ETA_FROM_WEIGHT }}</p>
-        <p class="text-sm font-semibold">
+        <p :class="INSIGHTS_LABEL_CLASS">{{ INSIGHTS_LABEL_ETA_FROM_WEIGHT }}</p>
+        <p class="font-semibold">
           {{ fmtWeeks(goalProgress.eta_weeks_from_weight, isReached) }}
         </p>
-        <p
-          v-if="!isReached && goalProgress.eta_date_from_weight"
-          class="text-xs text-gray-400"
-        >
+        <p v-if="!isReached && goalProgress.eta_date_from_weight" :class="INSIGHTS_MUTED_CLASS">
           {{ goalProgress.eta_date_from_weight }}
         </p>
       </div>
       <div>
-        <p class="text-gray-500 dark:text-zinc-400">{{ INSIGHTS_LABEL_ETA_FROM_ENERGY }}</p>
-        <p class="text-sm font-semibold">
+        <p :class="INSIGHTS_LABEL_CLASS">{{ INSIGHTS_LABEL_ETA_FROM_ENERGY }}</p>
+        <p class="font-semibold">
           {{ fmtWeeks(goalProgress.eta_weeks_from_energy, isReached) }}
         </p>
-        <p
-          v-if="!isReached && goalProgress.eta_date_from_energy"
-          class="text-xs text-gray-400"
-        >
+        <p v-if="!isReached && goalProgress.eta_date_from_energy" :class="INSIGHTS_MUTED_CLASS">
           {{ goalProgress.eta_date_from_energy }}
         </p>
       </div>

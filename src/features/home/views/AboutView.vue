@@ -275,11 +275,10 @@ const roadmap = [
         <p
           class="mx-auto mb-8 max-w-md text-center text-sm leading-relaxed text-gray-600 sm:text-base dark:text-gray-300"
         >
-          專案相關問題、合作或回報，歡迎透過下列方式聯繫。GitHub 點圖示即可前往；寄信請複製信箱地址。
+          專案相關問題、合作或回報，歡迎透過下列方式聯繫。GitHub
+          點圖示即可前往；寄信請複製信箱地址。
         </p>
-        <div
-          class="mx-auto grid max-w-xl grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-6 sm:gap-y-8"
-        >
+        <div class="mx-auto grid max-w-xl grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-6 sm:gap-y-8">
           <a
             :href="SITE_CONTACT.githubUrl"
             target="_blank"
@@ -300,7 +299,9 @@ const roadmap = [
               />
             </span>
             <span class="text-base font-bold text-gray-900 dark:text-white"> GitHub </span>
-            <span class="mt-1 text-xs text-gray-500 dark:text-gray-400"> 點擊圖示前往個人頁面 </span>
+            <span class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+              點擊圖示前往個人頁面
+            </span>
           </a>
           <div
             class="flex flex-col justify-center rounded-2xl border border-gray-200/90 bg-gradient-to-b from-white to-gray-50/90 px-6 py-8 shadow-sm ring-1 ring-black/[0.03] dark:border-zinc-700 dark:from-zinc-900/80 dark:to-zinc-900/40 dark:ring-white/[0.06]"

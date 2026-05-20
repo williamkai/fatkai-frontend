@@ -10,7 +10,12 @@
 import type { Ref } from 'vue'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { templateAPI } from '../api'
-import type { CreateTemplateData, TemplateItem, TemplateQueryParams, UpdateTemplateData } from '../types'
+import type {
+  CreateTemplateData,
+  TemplateItem,
+  TemplateQueryParams,
+  UpdateTemplateData,
+} from '../types'
 
 export interface UseTemplateListOptions {
   /** Set true to fetch on mount (use for standalone pages, false for embedded drawers). */
@@ -77,7 +82,9 @@ export function useTemplateList(options?: UseTemplateListOptions): UseTemplateLi
   }
 
   if (options?.fetchListOnMount) {
-    onMounted(() => { void fetchItems() })
+    onMounted(() => {
+      void fetchItems()
+    })
   }
 
   return {
@@ -93,4 +100,3 @@ export function useTemplateList(options?: UseTemplateListOptions): UseTemplateLi
     handleDelete,
   }
 }
-

@@ -19,7 +19,9 @@ export function useDietLog() {
       }
     } catch (error) {
       dashboard.value = null
-      showComposableApiErrorToast(error, '載入資料失敗，請稍後再試', { silentCodes: ['RES_NOT_FOUND'] })
+      showComposableApiErrorToast(error, '載入資料失敗，請稍後再試', {
+        silentCodes: ['RES_NOT_FOUND'],
+      })
     } finally {
       loading.value = false
     }

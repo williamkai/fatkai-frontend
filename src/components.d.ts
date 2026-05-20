@@ -131,6 +131,7 @@ declare module 'vue' {
     IEpView: typeof import('~icons/ep/view')['default']
     InsightsAnalyticsToolbar: typeof import('./features/analytics/components/insights/InsightsAnalyticsToolbar.vue')['default']
     InsightsEnergyChart: typeof import('./features/analytics/components/insights/InsightsEnergyChart.vue')['default']
+    InsightsEnergyChartLegend: typeof import('./features/analytics/components/insights/InsightsEnergyChartLegend.vue')['default']
     InsightsEnergySummary: typeof import('./features/analytics/components/insights/InsightsEnergySummary.vue')['default']
     InsightsGoalProgressCard: typeof import('./features/analytics/components/insights/InsightsGoalProgressCard.vue')['default']
     InsightsMetaSummary: typeof import('./features/analytics/components/insights/InsightsMetaSummary.vue')['default']

@@ -88,7 +88,11 @@ const presetButtonClass = (id: DietMacroPresetId) => {
 
         <template v-else-if="profileStep === 2">
           <el-form-item label="使用目的">
-            <el-select v-model="profileForm.purpose" placeholder="您使用本系統的主要目標" class="w-full">
+            <el-select
+              v-model="profileForm.purpose"
+              placeholder="您使用本系統的主要目標"
+              class="w-full"
+            >
               <el-option label="減脂" value="lose_fat" />
               <el-option label="增肌" value="gain_muscle" />
               <el-option label="健康維持" value="maintain_health" />
@@ -143,7 +147,9 @@ const presetButtonClass = (id: DietMacroPresetId) => {
         </template>
 
         <template v-else-if="profileStep === 4">
-          <p class="mb-3 text-sm text-gray-600 dark:text-gray-400">選擇飲食方式（可套用預設三大營養素比例）</p>
+          <p class="mb-3 text-sm text-gray-600 dark:text-gray-400">
+            選擇飲食方式（可套用預設三大營養素比例）
+          </p>
           <div class="grid gap-3 sm:grid-cols-2">
             <button
               v-for="p in dietMacroPresets"
@@ -153,7 +159,9 @@ const presetButtonClass = (id: DietMacroPresetId) => {
               @click="applyMacroPreset(p.id)"
             >
               <div class="font-bold text-gray-900 dark:text-white">{{ p.label }}</div>
-              <p class="mt-1 text-xs leading-snug text-gray-600 dark:text-gray-400">{{ p.description }}</p>
+              <p class="mt-1 text-xs leading-snug text-gray-600 dark:text-gray-400">
+                {{ p.description }}
+              </p>
               <p class="mt-2 text-[10px] text-gray-500">
                 碳水 {{ p.carbs_ratio }}% ／ 蛋白 {{ p.protein_ratio }}% ／ 脂肪 {{ p.fat_ratio }}%
               </p>
@@ -201,10 +209,7 @@ const presetButtonClass = (id: DietMacroPresetId) => {
                 />
               </el-form-item>
             </div>
-            <div
-              v-if="showAdvancedMacros"
-              class="flex flex-col items-center gap-1 text-xs"
-            >
+            <div v-if="showAdvancedMacros" class="flex flex-col items-center gap-1 text-xs">
               <span
                 :class="
                   macrosTotal === 100 ? 'font-bold text-emerald-600' : 'font-bold text-red-600'

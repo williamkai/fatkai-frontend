@@ -85,8 +85,13 @@ watch(
       formData.sugar = newVal.sugar || 0
       formData.fiber = newVal.fiber || 0
 
-      if (newVal.sodium != null || newVal.sugar != null || newVal.fiber != null ||
-          newVal.saturated_fat != null || newVal.trans_fat != null) {
+      if (
+        newVal.sodium != null ||
+        newVal.sugar != null ||
+        newVal.fiber != null ||
+        newVal.saturated_fat != null ||
+        newVal.trans_fat != null
+      ) {
         showAdvanced.value = true
       }
     } else {

@@ -46,9 +46,7 @@ const calendarData = computed(() => {
 })
 
 const selectedDayLogs = computed(() => {
-  return props.logs.filter((log) =>
-    utcIsoIsLocalCalendarDay(log.start_time, selectedDate.value),
-  )
+  return props.logs.filter((log) => utcIsoIsLocalCalendarDay(log.start_time, selectedDate.value))
 })
 
 const handleDateClick = (dateStr: string) => {

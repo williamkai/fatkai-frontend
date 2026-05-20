@@ -72,8 +72,8 @@ export function useAnalyticsInsights(): UseAnalyticsInsightsReturn {
     return getInsightsVerdictMessage(data.value.verdict.code)
   })
 
-  const canShowEnergyChart = computed(
-    () => Boolean(data.value?.meta.can_compute_energy && data.value.energy?.adjusted),
+  const canShowEnergyChart = computed(() =>
+    Boolean(data.value?.meta.can_compute_energy && data.value.energy?.adjusted),
   )
 
   const canShowWeightChart = computed(() => Boolean(data.value?.weight))
