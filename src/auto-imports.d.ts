@@ -102,6 +102,7 @@ declare global {
   const useNote: typeof import('./features/note/composables/useNote').useNote
   const useNoteList: typeof import('./features/note/composables/useNoteList').useNoteList
   const useNoteMarkdownToc: typeof import('./features/note/composables/useNoteMarkdownToc').useNoteMarkdownToc
+  const useNoteReaderStore: typeof import('./stores/noteReader').useNoteReaderStore
   const useNoteUpload: typeof import('./features/note/composables/useNoteUpload').useNoteUpload
   const useOnboarding: typeof import('./features/onboarding/composables/useOnboarding').useOnboarding
   const useOnboardingBodyStep: typeof import('./features/onboarding/composables/useOnboardingWizard').useOnboardingBodyStep
@@ -128,25 +129,7 @@ declare global {
 // for type re-export
 declare global {
   // @ts-ignore
-  export type {
-    Component,
-    Slot,
-    Slots,
-    ComponentPublicInstance,
-    ComputedRef,
-    DirectiveBinding,
-    ExtractDefaultPropTypes,
-    ExtractPropTypes,
-    ExtractPublicPropTypes,
-    InjectionKey,
-    PropType,
-    Ref,
-    ShallowRef,
-    MaybeRef,
-    MaybeRefOrGetter,
-    VNode,
-    WritableComputedRef,
-  } from 'vue'
+  export type { Component, Slot, Slots, ComponentPublicInstance, ComputedRef, DirectiveBinding, ExtractDefaultPropTypes, ExtractPropTypes, ExtractPublicPropTypes, InjectionKey, PropType, Ref, ShallowRef, MaybeRef, MaybeRefOrGetter, VNode, WritableComputedRef } from 'vue'
   import('vue')
   // @ts-ignore
   export type { BaseTocItem, TocNode } from './composables/useAppToc'
@@ -155,10 +138,7 @@ declare global {
   export type { BasePaginationParams, BaseApi } from './composables/useBaseList'
   import('./composables/useBaseList')
   // @ts-ignore
-  export type {
-    UseTemplateListOptions,
-    UseTemplateListReturn,
-  } from './features/_template/composables/useTemplate'
+  export type { UseTemplateListOptions, UseTemplateListReturn } from './features/_template/composables/useTemplate'
   import('./features/_template/composables/useTemplate')
   // @ts-ignore
   export type { UseAdminModuleOptions } from './features/admin/composables/useAdminModule'
@@ -173,10 +153,7 @@ declare global {
   export type { UseAnalyticsInsightsReturn } from './features/analytics/composables/useAnalyticsInsights'
   import('./features/analytics/composables/useAnalyticsInsights')
   // @ts-ignore
-  export type {
-    WorkoutAnalyticsActiveSummaryItem,
-    UseAnalyticsWorkoutReturn,
-  } from './features/analytics/composables/useAnalyticsWorkout'
+  export type { WorkoutAnalyticsActiveSummaryItem, UseAnalyticsWorkoutReturn } from './features/analytics/composables/useAnalyticsWorkout'
   import('./features/analytics/composables/useAnalyticsWorkout')
   // @ts-ignore
   export type { UseBodyMetricOptions } from './features/body-metric/composables/useBodyMetric'
@@ -203,16 +180,10 @@ declare global {
   export type { UsePublicNoteListReturn } from './features/note/composables/usePublicNoteList'
   import('./features/note/composables/usePublicNoteList')
   // @ts-ignore
-  export type {
-    UseOnboardingProfileWizardReturn,
-    UseOnboardingBodyStepReturn,
-  } from './features/onboarding/composables/useOnboardingWizard'
+  export type { UseOnboardingProfileWizardReturn, UseOnboardingBodyStepReturn } from './features/onboarding/composables/useOnboardingWizard'
   import('./features/onboarding/composables/useOnboardingWizard')
   // @ts-ignore
-  export type {
-    UseDietGoalHintsOptions,
-    UseDietGoalHintsReturn,
-  } from './features/user/composables/useDietGoalHints'
+  export type { UseDietGoalHintsOptions, UseDietGoalHintsReturn } from './features/user/composables/useDietGoalHints'
   import('./features/user/composables/useDietGoalHints')
   // @ts-ignore
   export type { UseUserProfileOptions } from './features/user/composables/useUserProfile'

@@ -140,6 +140,7 @@
     "useNote": true,
     "useNoteList": true,
     "useNoteMarkdownToc": true,
+    "useNoteReaderStore": true,
     "useNoteUpload": true,
     "useOnboardingBodyStep": true,
     "useOnboardingProfileWizard": true,
