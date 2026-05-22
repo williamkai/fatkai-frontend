@@ -32,6 +32,7 @@ const {
   removeSet,
   removeExercise,
   loadFromLog,
+  importFromHistory,
   startTimer,
   stopTimer,
   resetSession,
@@ -133,8 +134,7 @@ const handleAddExercise = (ex: ExerciseItem) => {
 }
 
 const handleImportHistory = (log: WorkoutLogItem) => {
-  loadFromLog(log, true)
-  ElMessage.success('歷史課表匯入成功')
+  importFromHistory(log)
   showHistorySelector.value = false
 }
 

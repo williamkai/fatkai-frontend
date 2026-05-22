@@ -3,7 +3,11 @@ import { formatDateLocal } from '@/core/utils/date'
 import { getInsightsVerdictMessage } from '../constants/insights-verdict'
 import { analyticsAPI } from '../api'
 import type { EnergyBalanceInsightsResponse } from '../types'
-import { getYearStart } from '../utils/analyticsDateRange'
+import {
+  getInclusiveCalendarDaySpan,
+  getYearStart,
+  MAX_ANALYTICS_CALENDAR_DAYS,
+} from '../utils/analyticsDateRange'
 import { buildDietGapRanges } from '../utils/dietGapsFromDaily'
 import type { DietGapRange } from '../utils/dietGapsFromDaily'
 
@@ -15,15 +19,6 @@ interface InsightsAnalyticsFilters {
 interface AppliedInsightsQuery {
   startDate: string
   endDate: string
-}
-
-const MAX_ANALYTICS_CALENDAR_DAYS = 365
-
-function getInclusiveCalendarDaySpan(startDate: string, endDate: string): number {
-  const start = new Date(`${startDate}T00:00:00`)
-  const end = new Date(`${endDate}T00:00:00`)
-  const msPerDay = 24 * 60 * 60 * 1000
-  return Math.floor((end.getTime() - start.getTime()) / msPerDay) + 1
 }
 
 export interface UseAnalyticsInsightsReturn {

@@ -102,6 +102,7 @@ declare global {
   const useNote: typeof import('./features/note/composables/useNote').useNote
   const useNoteList: typeof import('./features/note/composables/useNoteList').useNoteList
   const useNoteMarkdownToc: typeof import('./features/note/composables/useNoteMarkdownToc').useNoteMarkdownToc
+  const useNoteReaderStore: typeof import('./stores/noteReader').useNoteReaderStore
   const useNoteUpload: typeof import('./features/note/composables/useNoteUpload').useNoteUpload
   const useOnboarding: typeof import('./features/onboarding/composables/useOnboarding').useOnboarding
   const useOnboardingBodyStep: typeof import('./features/onboarding/composables/useOnboardingWizard').useOnboardingBodyStep
@@ -118,6 +119,7 @@ declare global {
   const useThemeStore: typeof import('./stores/theme').useThemeStore
   const useUserModule: typeof import('./features/user/composables/useUserModule').useUserModule
   const useUserProfile: typeof import('./features/user/composables/useUserProfile').useUserProfile
+  const useWorkoutHistorySelector: typeof import('./features/workout-log/composables/useWorkoutHistorySelector').useWorkoutHistorySelector
   const useWorkoutLog: typeof import('./features/workout-log/composables/useWorkoutLog').useWorkoutLog
   const useWorkoutSession: typeof import('./features/workout-log/composables/useWorkoutSession').useWorkoutSession
   const watch: typeof import('vue').watch
@@ -146,8 +148,17 @@ declare global {
   export type { UpdateUserStatusOptions } from './features/admin/composables/useAdminUser'
   import('./features/admin/composables/useAdminUser')
   // @ts-ignore
+  export type { UseAnalyticsDietReturn } from './features/analytics/composables/useAnalyticsDiet'
+  import('./features/analytics/composables/useAnalyticsDiet')
+  // @ts-ignore
   export type { UseAnalyticsInsightsReturn } from './features/analytics/composables/useAnalyticsInsights'
   import('./features/analytics/composables/useAnalyticsInsights')
+  // @ts-ignore
+  export type { WorkoutAnalyticsActiveSummaryItem, UseAnalyticsWorkoutReturn } from './features/analytics/composables/useAnalyticsWorkout'
+  import('./features/analytics/composables/useAnalyticsWorkout')
+  // @ts-ignore
+  export type { UseAuthReturn } from './features/auth/composables/useAuth'
+  import('./features/auth/composables/useAuth')
   // @ts-ignore
   export type { UseBodyMetricOptions } from './features/body-metric/composables/useBodyMetric'
   import('./features/body-metric/composables/useBodyMetric')
@@ -181,6 +192,9 @@ declare global {
   // @ts-ignore
   export type { UseUserProfileOptions } from './features/user/composables/useUserProfile'
   import('./features/user/composables/useUserProfile')
+  // @ts-ignore
+  export type { UseWorkoutHistorySelectorReturn } from './features/workout-log/composables/useWorkoutHistorySelector'
+  import('./features/workout-log/composables/useWorkoutHistorySelector')
   // @ts-ignore
   export type { ViewMode } from './features/workout-log/composables/useWorkoutLog'
   import('./features/workout-log/composables/useWorkoutLog')

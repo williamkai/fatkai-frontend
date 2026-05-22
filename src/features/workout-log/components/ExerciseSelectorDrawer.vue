@@ -44,10 +44,10 @@ const SCOPE_CONFIG: Record<ExerciseScope, { label: string; desc: string; placeho
   all: { label: '🌐 全部', desc: '搜尋完整資料庫', placeholder: '搜尋完整資料庫...' },
 }
 
-let searchTimeout: ReturnType<typeof setTimeout>
+let searchTimeout: ReturnType<typeof setTimeout> | null = null
 
 const triggerSearch = (immediate = false) => {
-  clearTimeout(searchTimeout)
+  clearTimeout(searchTimeout ?? undefined)
 
   if (immediate) {
     handleSearch()
@@ -57,6 +57,10 @@ const triggerSearch = (immediate = false) => {
     }, 500)
   }
 }
+
+onBeforeUnmount(() => {
+  clearTimeout(searchTimeout ?? undefined)
+})
 
 const onKeywordInput = (val: string) => {
   queryParams.keyword = val

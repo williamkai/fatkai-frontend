@@ -79,6 +79,7 @@ router.beforeEach((to, _from, next) => {
   const decision = evaluateRouteAccess(mergeRouteMetaFromMatched(to), {
     isLoggedIn: authStore.isLoggedIn,
     userRole: authStore.user?.role_name,
+    userGender: authStore.user?.gender,
     hasModule: (code) => authStore.hasModule(code),
   })
 

@@ -29,6 +29,7 @@ export function evaluateRouteAccess(
   auth: {
     isLoggedIn: boolean
     userRole: string | undefined
+    userGender?: string | null
     hasModule: (code: SystemModuleCode) => boolean
   },
 ): RouteAccessDecision {
@@ -38,6 +39,10 @@ export function evaluateRouteAccess(
 
   if (meta.requiresGuest && auth.isLoggedIn) {
     return { kind: 'redirect', path: '/home', notify: 'none' }
+  }
+
+  if (auth.isLoggedIn && !meta.skipGenderGate && !auth.userGender?.trim()) {
+    return { kind: 'redirect', path: '/welcome-profile/intro', notify: 'none' }
   }
 
   const allowedRoles = meta.allowedRoles

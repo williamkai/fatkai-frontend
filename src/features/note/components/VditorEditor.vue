@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import { useNoteReaderStore } from '@/stores/noteReader'
+import { useThemeStore } from '@/stores/theme'
+import { NOTE_CONTENT_LINE_HEIGHT } from '../constants/note-reader-font'
 import Vditor from 'vditor'
 import 'vditor/dist/index.css'
-import { useThemeStore } from '@/stores/theme'
-import { getVditorCodeHighlightStyle } from '../constants/vditor-highlight-theme'
 import { useNoteUpload } from '../composables/useNoteUpload'
+import { getVditorCodeHighlightStyle } from '../constants/vditor-highlight-theme'
 
 /** 與 Vditor 預設工具列一致，但移除內建全螢幕（避免與版面／z-index 衝突） */
 type VditorCtorOptions = NonNullable<ConstructorParameters<typeof Vditor>[1]>
@@ -58,30 +60,38 @@ const VDITOR_TOOLBAR: NonNullable<VditorCtorOptions['toolbar']> = [
  */
 const noopCustomWysiwygToolbar: NonNullable<VditorCtorOptions['customWysiwygToolbar']> = () => {}
 
+const MIN_EDITOR_HEIGHT = 500
+const MAX_EDITOR_HEIGHT = 5000
+const DEFAULT_EDITOR_HEIGHT = 1000
+
 const props = withDefaults(
   defineProps<{
     modelValue: string
-    /** 初始編輯區高度（px） */
+    /** 初始編輯區高度（px），範圍 500～5000 */
     initialEditorHeight?: number
   }>(),
-  { initialEditorHeight: 500 },
+  { initialEditorHeight: DEFAULT_EDITOR_HEIGHT },
 )
 
 const emit = defineEmits<{
   (e: 'update:modelValue', value: string): void
 }>()
 
-const MIN_EDITOR_HEIGHT = 320
-/** 頂欄、標題等預留空間（約略），避免編輯區撐破視窗 */
-const VIEWPORT_HEIGHT_RESERVE = 220
+function clampEditorHeight(px: number): number {
+  return Math.max(MIN_EDITOR_HEIGHT, Math.min(px, MAX_EDITOR_HEIGHT))
+}
 
 const vditorRef = ref<HTMLDivElement | null>(null)
 const vditorInstance = ref<Vditor | null>(null)
 const isMounted = ref(false)
-const editorHeight = ref(Math.max(MIN_EDITOR_HEIGHT, Math.min(props.initialEditorHeight, 1200)))
-const sliderMax = ref(900)
+const editorHeight = ref(clampEditorHeight(props.initialEditorHeight))
 const themeStore = useThemeStore()
+const noteReaderStore = useNoteReaderStore()
 const { uploadImage } = useNoteUpload()
+
+const contentStyle = computed(() => ({
+  '--note-content-font-size': noteReaderStore.contentFontSize,
+}))
 
 /** 依全站明暗套用 Vditor 編輯器主題（程式碼區塊 hljs 見 constants/vditor-highlight-theme） */
 const applyVditorTheme = (): void => {
@@ -96,15 +106,6 @@ const applyEditorHeightToVditor = (): void => {
   const inst = vditorInstance.value
   if (!inst) return
   inst.vditor.element.style.height = `${editorHeight.value}px`
-}
-
-const updateSliderMaxFromViewport = (): void => {
-  if (typeof window === 'undefined') return
-  const cap = Math.max(MIN_EDITOR_HEIGHT, window.innerHeight - VIEWPORT_HEIGHT_RESERVE)
-  sliderMax.value = Math.min(900, cap)
-  if (editorHeight.value > sliderMax.value) {
-    editorHeight.value = sliderMax.value
-  }
 }
 
 const initVditor = () => {
@@ -152,15 +153,13 @@ const initVditor = () => {
 
 onMounted(() => {
   isMounted.value = true
-  updateSliderMaxFromViewport()
-  window.addEventListener('resize', updateSliderMaxFromViewport)
+  editorHeight.value = clampEditorHeight(editorHeight.value)
   nextTick(() => {
     initVditor()
   })
 })
 
 onBeforeUnmount(() => {
-  window.removeEventListener('resize', updateSliderMaxFromViewport)
   isMounted.value = false
   if (vditorInstance.value) {
     try {
@@ -195,29 +194,55 @@ watch(
 </script>
 
 <template>
-  <div class="vditor-wrapper">
-    <div class="editor-height-row">
-      <span class="editor-height-label">編輯區高度</span>
-      <el-slider
-        v-model="editorHeight"
-        :min="MIN_EDITOR_HEIGHT"
-        :max="sliderMax"
-        :step="20"
-        show-tooltip
-        :format-tooltip="(v: number) => `${v}px`"
-        class="editor-height-slider"
-      />
+  <div class="vditor-wrapper" :style="contentStyle">
+    <div class="editor-controls-row">
+      <NoteFontSizeControl />
+      <div class="editor-height-row">
+        <span class="editor-height-label">編輯區高度</span>
+        <el-slider
+          v-model="editorHeight"
+          :min="MIN_EDITOR_HEIGHT"
+          :max="MAX_EDITOR_HEIGHT"
+          :step="50"
+          show-tooltip
+          :format-tooltip="(v: number) => `${v}px`"
+          class="editor-height-slider"
+        />
+      </div>
     </div>
     <div ref="vditorRef" class="w-full"></div>
   </div>
 </template>
 
 <style scoped>
+.editor-controls-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+@media (min-width: 768px) {
+  .editor-controls-row {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .editor-controls-row > * {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.vditor-wrapper :deep(.vditor-ir pre.vditor-reset) {
+  font-size: var(--note-content-font-size, 1.15rem);
+  line-height: v-bind(NOTE_CONTENT_LINE_HEIGHT);
+}
+
 .editor-height-row {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  margin-bottom: 0.5rem;
   padding: 0 0.25rem;
 }
 
@@ -244,5 +269,18 @@ watch(
 .dark :deep(.vditor) {
   --panel-background-color: #18181b;
   --toolbar-background-color: #18181b;
+}
+
+/* 表格內圖片：與 VditorPreview 一致，尊重 HTML width 屬性 */
+.vditor-wrapper :deep(.vditor-reset table img) {
+  height: auto;
+  max-width: 100%;
+  display: block;
+  margin: 0 auto;
+}
+
+.vditor-wrapper :deep(.vditor-reset img[width]) {
+  height: auto;
+  max-width: 100%;
 }
 </style>

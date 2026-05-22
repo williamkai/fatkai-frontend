@@ -2,9 +2,8 @@
  * 將 GET/PATCH /v1/users/me 回傳併入 Pinia，並在角色／模組變更時嘗試換證。
  * 供 useUserProfile、onboarding 等共用。
  */
-import axios from 'axios'
-
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
+import { authAPI } from '@/features/auth/api'
 import type { UserInfo } from '@/features/auth/types'
 
 import type { UserDetail } from '../types'
@@ -35,8 +34,7 @@ export async function refreshTokenIfSessionDriftedOnUserDetail(detail: UserDetai
   if (!snapshot) return
   if (!sessionPermissionDiffers(snapshot, detail)) return
   try {
-    const baseURL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'
-    await axios.post(`${baseURL}/v1/auth/refresh`, {}, { withCredentials: true })
+    await authAPI.refresh()
     authStore.refreshSuccess()
   } catch (error) {
     showComposableApiErrorToast(error, '權限已更新，請重新登入以同步憑證', { variant: 'warning' })

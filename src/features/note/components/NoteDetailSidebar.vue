@@ -118,6 +118,10 @@ const scrollToBottom = () => {
       </template>
     </div>
 
+    <div class="px-2 py-2 border-b border-gray-100 dark:border-zinc-800 shrink-0">
+      <NoteFontSizeControl compact />
+    </div>
+
     <div class="overflow-y-auto custom-scrollbar pr-2 flex-1 relative">
       <BaseTocList
         :processed-toc="processedToc"
@@ -205,6 +209,10 @@ const scrollToBottom = () => {
               </button>
             </template>
           </div>
+        </div>
+
+        <div class="px-3 py-2 border-b border-gray-200/50 dark:border-zinc-700/50 shrink-0">
+          <NoteFontSizeControl compact />
         </div>
 
         <div class="p-2 overflow-y-auto custom-scrollbar flex-1 relative">

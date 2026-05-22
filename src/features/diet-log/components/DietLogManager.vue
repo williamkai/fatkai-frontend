@@ -21,18 +21,20 @@ const { foodList, queryParams, handleSearch, isLoading, fetchFoods, totalItems, 
 const { basket, addToBasket, removeFromBasket, clearBasket, basketTotalCalories } = useDietBasket()
 const showCreateDialog = ref(false)
 const isBasketExpanded = ref(true)
+let resetListTimeout: ReturnType<typeof setTimeout> | null = null
 
 watch(
   () => props.visible,
   async (isOpen) => {
     if (isOpen) {
+      clearTimeout(resetListTimeout ?? undefined)
       clearBasket()
       queryParams.keyword = ''
       queryParams.scope = 'smart'
       isBasketExpanded.value = true
       await fetchFoods()
     } else {
-      setTimeout(() => {
+      resetListTimeout = setTimeout(() => {
         foodList.value = []
       }, 300)
     }
@@ -51,6 +53,7 @@ watch(
 )
 onBeforeUnmount(() => {
   if (searchTimeout) clearTimeout(searchTimeout)
+  clearTimeout(resetListTimeout ?? undefined)
 })
 
 const handleAddToBasket = (food: FoodItem) => {

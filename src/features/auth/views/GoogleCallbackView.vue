@@ -6,6 +6,14 @@ const { googleCallback } = useAuth()
 
 const statusMessage = ref('正在完成 Google 登入…')
 const isError = ref(false)
+let redirectTimer: ReturnType<typeof setTimeout> | null = null
+
+const scheduleLoginRedirect = () => {
+  if (redirectTimer) clearTimeout(redirectTimer)
+  redirectTimer = setTimeout(() => {
+    void router.replace('/login')
+  }, 2000)
+}
 
 onMounted(async () => {
   const code = route.query.code as string | undefined
@@ -15,7 +23,7 @@ onMounted(async () => {
   if (!code || !state) {
     isError.value = true
     statusMessage.value = '缺少必要參數，請重新嘗試登入'
-    setTimeout(() => router.replace('/login'), 2000)
+    scheduleLoginRedirect()
     return
   }
 
@@ -23,7 +31,7 @@ onMounted(async () => {
     isError.value = true
     statusMessage.value = 'OAuth state 驗證失敗，請重新嘗試登入'
     sessionStorage.removeItem('google_oauth_state')
-    setTimeout(() => router.replace('/login'), 2000)
+    scheduleLoginRedirect()
     return
   }
 
@@ -37,8 +45,12 @@ onMounted(async () => {
   } else {
     isError.value = true
     statusMessage.value = 'Google 登入失敗，請重新嘗試'
-    setTimeout(() => router.replace('/login'), 2000)
+    scheduleLoginRedirect()
   }
+})
+
+onBeforeUnmount(() => {
+  if (redirectTimer) clearTimeout(redirectTimer)
 })
 </script>
 

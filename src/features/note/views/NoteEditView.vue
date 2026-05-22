@@ -67,7 +67,7 @@ onMounted(loadInitialData)
 </script>
 
 <template>
-  <div class="max-w-5xl mx-auto space-y-6">
+  <div class="max-w-7xl mx-auto pb-24 lg:pb-12 space-y-6">
     <div
       class="flex items-center justify-between sticky top-0 bg-gray-50/80 dark:bg-zinc-950/80 backdrop-blur-md z-40 py-4 px-2"
     >
