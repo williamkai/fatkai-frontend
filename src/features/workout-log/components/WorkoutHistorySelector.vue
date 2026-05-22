@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { workoutLogAPI } from '../api'
-import type { WorkoutLogItem, WorkoutLogQueryParams } from '../types'
+import type { WorkoutLogItem } from '../types'
 
 const props = defineProps<{
   visible: boolean
@@ -11,45 +10,13 @@ const emit = defineEmits<{
   (e: 'select', log: WorkoutLogItem): void
 }>()
 
-// 使用 useBaseList 取代手動宣告狀態與 fetchHistory 邏輯
 const {
   isLoading,
-  list: historyLogs,
-  total: totalItems,
+  historyLogs,
+  totalItems,
   queryParams,
-  fetchData: fetchHistory,
   changePage,
-} = useBaseList<WorkoutLogItem, WorkoutLogQueryParams>(workoutLogAPI, {
-  page: 1,
-  per_page: 10,
-  keyword: '',
-})
-
-watch(
-  () => props.visible,
-  (val) => {
-    if (val) {
-      queryParams.keyword = ''
-      queryParams.page = 1
-      fetchHistory()
-    }
-  },
-)
-
-let searchTimeout: ReturnType<typeof setTimeout> | null = null
-watch(
-  () => queryParams.keyword,
-  () => {
-    clearTimeout(searchTimeout ?? undefined)
-    searchTimeout = setTimeout(() => {
-      queryParams.page = 1
-      fetchHistory()
-    }, 500)
-  },
-)
-onBeforeUnmount(() => {
-  if (searchTimeout) clearTimeout(searchTimeout)
-})
+} = useWorkoutHistorySelector(toRef(props, 'visible'))
 
 const handleSelect = (log: WorkoutLogItem) => {
   emit('select', log)

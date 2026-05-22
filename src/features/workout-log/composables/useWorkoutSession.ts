@@ -100,6 +100,11 @@ export function useWorkoutSession() {
     }
   }
 
+  const importFromHistory = (log: WorkoutLogItem) => {
+    loadFromLog(log, true)
+    ElMessage.success('歷史課表匯入成功')
+  }
+
   const startTimer = () => {
     if (timerInterval) return
     if (!liveStartTime.value) liveStartTime.value = new Date()
@@ -194,6 +199,7 @@ export function useWorkoutSession() {
     removeSet,
     removeExercise,
     loadFromLog,
+    importFromHistory,
     startTimer,
     stopTimer,
     resetSession,

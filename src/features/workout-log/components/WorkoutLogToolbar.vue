@@ -18,17 +18,21 @@ const emit = defineEmits<{
   (e: 'search'): void
 }>()
 
-let searchTimeout: ReturnType<typeof setTimeout>
+let searchTimeout: ReturnType<typeof setTimeout> | null = null
 
 watch(
   () => props.keyword,
   () => {
-    clearTimeout(searchTimeout)
+    clearTimeout(searchTimeout ?? undefined)
     searchTimeout = setTimeout(() => {
       emit('search')
     }, 500)
   },
 )
+
+onBeforeUnmount(() => {
+  clearTimeout(searchTimeout ?? undefined)
+})
 
 // 注意：勿在 viewMode 變更時 emit('search')，useWorkoutLog 已 watch viewMode/anchorDate 並 fetch，否則會重複打 list API
 

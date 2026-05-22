@@ -1,3 +1,5 @@
+import type { Ref } from 'vue'
+
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { AppError } from '@/core/http/errors'
 import { authAPI } from '../api'
@@ -9,7 +11,18 @@ import type {
   VerifyEmailData,
 } from '../types'
 
-export function useAuth() {
+export interface UseAuthReturn {
+  isLoading: Ref<boolean>
+  login: (data: LoginData) => Promise<TokenPayload | null>
+  register: (data: RegisterData) => Promise<boolean>
+  verifyEmail: (data: VerifyEmailData) => Promise<boolean>
+  resendVerification: (data: ResendVerificationData) => Promise<boolean>
+  logout: () => Promise<void>
+  googleLogin: () => Promise<void>
+  googleCallback: (code: string, state: string) => Promise<TokenPayload | null>
+}
+
+export function useAuth(): UseAuthReturn {
   const isLoading = ref(false)
 
   const login = async (data: LoginData) => {

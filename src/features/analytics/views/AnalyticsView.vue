@@ -98,6 +98,16 @@ const insightsShowEmpty = computed(() => {
   return insightsData.value.verdict.status === 'insufficient_data'
 })
 
+watchEffect(() => {
+  const currentTab = tabButtons.value.find((tab) => tab.key === activeTab.value)
+  if (currentTab?.enabled) return
+
+  const firstEnabledTab = tabButtons.value.find((tab) => tab.enabled)
+  if (firstEnabledTab) {
+    activeTab.value = firstEnabledTab.key
+  }
+})
+
 watch(activeTab, (tab) => {
   if (tab === 'diet' && canViewDietCard.value && !dietHasFetched.value) {
     void dietFetchData()
