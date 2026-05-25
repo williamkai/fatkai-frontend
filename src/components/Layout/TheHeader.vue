@@ -8,11 +8,9 @@ const authStore = useAuthStore()
 const isMenuOpen = ref(false)
 
 const links = computed<MenuItem[]>(() => {
-  const publicArticlesLink: MenuItem = { name: '公開文章', path: '/articles' }
-
   const guestLinks: MenuItem[] = [
     { name: '首頁', path: '/' },
-    publicArticlesLink,
+    { name: '公開文章', path: '/articles' },
     { name: '使用指南', path: '/guide' },
     { name: '關於', path: '/about' },
   ]
@@ -21,7 +19,7 @@ const links = computed<MenuItem[]>(() => {
     return guestLinks
   }
 
-  const authBaseLinks: MenuItem[] = [{ name: '首頁', path: '/' }, publicArticlesLink]
+  const authBaseLinks: MenuItem[] = [{ name: '首頁', path: '/' }]
   const canViewDashboard = [
     SystemModuleCode.DIET_LOG,
     SystemModuleCode.WORKOUT_LOG,
@@ -41,6 +39,7 @@ const links = computed<MenuItem[]>(() => {
       name: '更多',
       children: [
         { name: '使用指南', path: '/guide' },
+        { name: '公開文章', path: '/articles' },
         { name: '關於', path: '/about' },
       ],
     },
@@ -69,9 +68,7 @@ const links = computed<MenuItem[]>(() => {
     },
     {
       name: '財務',
-      children: [
-        { name: '財務管理', path: '/finance', requiredModule: SystemModuleCode.FINANCE },
-      ],
+      children: [{ name: '財務管理', path: '/finance', requiredModule: SystemModuleCode.FINANCE }],
     },
   ]
 
