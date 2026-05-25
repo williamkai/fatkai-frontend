@@ -52,15 +52,7 @@ watch(selectedDateRange, (range) => {
 </script>
 
 <template>
-  <div class="space-y-6 pb-20">
-    <BasePageHeader
-      title="交易記錄"
-      subtitle="所有收支一目瞭然"
-      icon="📋"
-      theme="green"
-      layout="center"
-    />
-
+  <div class="space-y-6">
     <!-- 篩選工具列 -->
     <div class="bg-white dark:bg-zinc-800 rounded-2xl shadow-sm border border-gray-100 dark:border-zinc-700 p-4">
       <div class="flex flex-wrap gap-3 items-end">
@@ -118,9 +110,12 @@ watch(selectedDateRange, (range) => {
         </div>
 
         <!-- 重設 -->
-        <el-button @click="() => { queryParams.account_id = undefined; queryParams.transaction_type = undefined; selectedDateRange = null; handleSearch() }">
-          重設篩選
-        </el-button>
+        <div class="flex flex-col gap-1">
+          <span class="text-xs opacity-0 select-none">-</span>
+          <el-button @click="() => { queryParams.account_id = undefined; queryParams.transaction_type = undefined; selectedDateRange = null; handleSearch() }">
+            重設篩選
+          </el-button>
+        </div>
       </div>
     </div>
 

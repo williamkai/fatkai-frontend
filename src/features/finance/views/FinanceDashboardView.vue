@@ -3,10 +3,6 @@ import type { TransactionItem } from '../types'
 
 const { dashboard, isLoading, fetchDashboard } = useFinanceDashboard()
 
-const router = useRouter()
-
-const goTo = (path: string) => router.push(path)
-
 const TYPE_COLOR_MAP: Record<string, string> = {
   income: 'text-green-600 dark:text-green-400',
   expense: 'text-red-500 dark:text-red-400',
@@ -24,44 +20,7 @@ const formatDate = (dateStr: string) =>
 </script>
 
 <template>
-  <div class="space-y-6 pb-20">
-    <BasePageHeader
-      title="財務儀表板"
-      subtitle="掌握您的財務全局"
-      icon="💹"
-      theme="green"
-      layout="center"
-    >
-      <template #default>
-        <button
-          @click="fetchDashboard"
-          class="inline-flex items-center gap-2 px-5 py-2 rounded-xl text-sm font-bold text-white bg-green-600 hover:bg-green-700 shadow-md shadow-green-500/20 transition-all active:scale-95"
-        >
-          <el-icon><i-ep-refresh /></el-icon>
-          更新
-        </button>
-      </template>
-    </BasePageHeader>
-
-    <!-- 快速導覽列 -->
-    <div class="flex flex-wrap gap-2 justify-center">
-      <button
-        v-for="link in [
-          { label: '交易記錄', path: '/finance/transactions', icon: '📋' },
-          { label: '帳戶管理', path: '/finance/accounts', icon: '🏦' },
-          { label: '預算管理', path: '/finance/budgets', icon: '📊' },
-          { label: '儲蓄目標', path: '/finance/goals', icon: '🎯' },
-          { label: '財務報表', path: '/finance/reports', icon: '📈' },
-        ]"
-        :key="link.path"
-        @click="goTo(link.path)"
-        class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-medium text-gray-600 dark:text-zinc-300 bg-white dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 hover:border-green-400 dark:hover:border-green-500 hover:text-green-600 dark:hover:text-green-400 transition-all duration-150 shadow-sm"
-      >
-        <span>{{ link.icon }}</span>
-        {{ link.label }}
-      </button>
-    </div>
-
+  <div class="space-y-6">
     <div class="relative min-h-75">
       <BaseLoading :active="isLoading" text="載入財務資訊..." theme="green" />
 
@@ -74,12 +33,6 @@ const formatDate = (dateStr: string) =>
           <div class="lg:col-span-1 space-y-4">
             <div class="flex items-center justify-between">
               <h2 class="text-base font-bold text-gray-700 dark:text-zinc-200">帳戶總覽</h2>
-              <button
-                @click="goTo('/finance/accounts')"
-                class="text-xs text-green-600 dark:text-green-400 hover:underline font-medium"
-              >
-                管理帳戶 →
-              </button>
             </div>
             <BaseCard :hoverable="false" class="!p-3">
               <DashboardAccountRow :accounts="dashboard.accounts" />
@@ -90,12 +43,6 @@ const formatDate = (dateStr: string) =>
           <div class="lg:col-span-2 space-y-4">
             <div class="flex items-center justify-between">
               <h2 class="text-base font-bold text-gray-700 dark:text-zinc-200">近期交易</h2>
-              <button
-                @click="goTo('/finance/transactions')"
-                class="text-xs text-green-600 dark:text-green-400 hover:underline font-medium"
-              >
-                查看全部 →
-              </button>
             </div>
             <BaseCard :hoverable="false" class="!p-0 overflow-hidden">
               <div
@@ -136,12 +83,6 @@ const formatDate = (dateStr: string) =>
           <div class="space-y-4">
             <div class="flex items-center justify-between">
               <h2 class="text-base font-bold text-gray-700 dark:text-zinc-200">預算進度</h2>
-              <button
-                @click="goTo('/finance/budgets')"
-                class="text-xs text-green-600 dark:text-green-400 hover:underline font-medium"
-              >
-                管理預算 →
-              </button>
             </div>
             <BaseCard :hoverable="false">
               <DashboardBudgetRow :budgets="dashboard.active_budgets" />
@@ -152,12 +93,6 @@ const formatDate = (dateStr: string) =>
           <div class="space-y-4">
             <div class="flex items-center justify-between">
               <h2 class="text-base font-bold text-gray-700 dark:text-zinc-200">儲蓄目標</h2>
-              <button
-                @click="goTo('/finance/goals')"
-                class="text-xs text-green-600 dark:text-green-400 hover:underline font-medium"
-              >
-                查看全部 →
-              </button>
             </div>
             <BaseCard :hoverable="false" class="space-y-3">
               <div

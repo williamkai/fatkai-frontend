@@ -70,15 +70,7 @@ const links = computed<MenuItem[]>(() => {
     {
       name: '財務',
       children: [
-        { name: '財務儀表板', path: '/finance', requiredModule: SystemModuleCode.FINANCE },
-        {
-          name: '交易記錄',
-          path: '/finance/transactions',
-          requiredModule: SystemModuleCode.FINANCE,
-        },
-        { name: '帳戶管理', path: '/finance/accounts', requiredModule: SystemModuleCode.FINANCE },
-        { name: '財務報表', path: '/finance/reports', requiredModule: SystemModuleCode.FINANCE },
-        { name: '收支分類', path: '/finance/categories', requiredModule: SystemModuleCode.FINANCE },
+        { name: '財務管理', path: '/finance', requiredModule: SystemModuleCode.FINANCE },
       ],
     },
   ]

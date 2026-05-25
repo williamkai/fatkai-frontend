@@ -393,6 +393,33 @@ body {
   color: #52525b !important;
 }
 
+/* Time Panel（配合 el-date-picker type="datetime"） */
+.dark .el-time-panel {
+  background-color: #18181b !important;
+  border-color: #3f3f46 !important;
+  color: #f4f4f5 !important;
+}
+.dark .el-time-spinner__item {
+  color: #d4d4d8 !important;
+}
+.dark .el-time-spinner__item:hover:not(.disabled) {
+  background-color: #27272a !important;
+}
+.dark .el-time-spinner__item.active:not(.disabled) {
+  color: #f4f4f5 !important;
+  font-weight: bold;
+}
+.dark .el-time-panel__btn {
+  color: #a1a1aa !important;
+}
+.dark .el-time-panel__btn.confirm {
+  color: #818cf8 !important;
+}
+.dark .el-time-panel__footer {
+  border-top-color: #3f3f46 !important;
+  background-color: #18181b !important;
+}
+
 /* Select 下拉 */
 .dark .el-select-dropdown__item {
   color: #d4d4d8 !important;
@@ -580,7 +607,44 @@ body {
 }
 
 /* =============================================
-   12. Element Plus：Alert (暗黑模式)
+   12. Element Plus：全域 Input / Select 暗色模式
+   ============================================= */
+/* 背景與框線（不限 .app-custom-form，所有頁面通用） */
+.dark .el-input__wrapper,
+.dark .el-select__wrapper,
+.dark .el-textarea__inner {
+  background-color: #27272a !important;
+  box-shadow: 0 0 0 1px #3f3f46 inset !important;
+}
+
+/* 輸入文字與已選值 */
+.dark .el-input__inner,
+.dark .el-select__selected-item {
+  color: #f4f4f5 !important;
+}
+
+/* 佔位文字 */
+.dark .el-input__placeholder,
+.dark .el-select__placeholder {
+  color: #71717a !important;
+}
+
+/* Prefix / Suffix / 圖示 / Select 箭頭 */
+.dark .el-input__prefix-inner,
+.dark .el-input__suffix-inner,
+.dark .el-input__icon,
+.dark .el-select__caret,
+.dark .el-select__icon {
+  color: #a1a1aa !important;
+}
+
+/* InputNumber（按鈕也一起套用） */
+.dark .el-input-number .el-input__wrapper {
+  background-color: #27272a !important;
+}
+
+/* =============================================
+   13. Element Plus：Alert (暗黑模式)
    ============================================= */
 .dark .el-alert {
   border: 1px solid transparent;
@@ -634,4 +698,72 @@ body {
   background: #3f3f46 !important;
   border-bottom: 1px solid #52525b !important;
   color: #f4f4f5 !important;
+}
+
+/* =============================================
+   14. Element Plus：Button 全域暗色模式
+   ============================================= */
+.dark .el-button {
+  background-color: #27272a !important;
+  border-color: #3f3f46 !important;
+  color: #f4f4f5 !important;
+}
+.dark .el-button:hover {
+  background-color: #3f3f46 !important;
+  border-color: #52525b !important;
+}
+.dark .el-button.is-text {
+  background-color: transparent !important;
+  border-color: transparent !important;
+}
+.dark .el-button.is-text:hover {
+  background-color: rgba(63, 63, 70, 0.5) !important;
+}
+/* 帶顏色的 button（danger / primary 等）不覆蓋 */
+.dark .el-button--primary {
+  background-color: #4f46e5 !important;
+  border-color: #4f46e5 !important;
+  color: #fff !important;
+}
+.dark .el-button--primary:hover {
+  background-color: #6366f1 !important;
+  border-color: #6366f1 !important;
+}
+.dark .el-button--danger {
+  background-color: #ef4444 !important;
+  border-color: #ef4444 !important;
+  color: #fff !important;
+}
+.dark .el-button--danger:hover {
+  background-color: #f87171 !important;
+  border-color: #f87171 !important;
+}
+
+/* =============================================
+   15. Element Plus：Tag 全域暗色模式
+   ============================================= */
+.dark .el-tag {
+  --el-tag-bg-color: rgba(63, 63, 70, 0.5) !important;
+  --el-tag-border-color: #52525b !important;
+  --el-tag-text-color: #a1a1aa !important;
+}
+.dark .el-tag--success {
+  --el-tag-bg-color: rgba(34, 197, 94, 0.1) !important;
+  --el-tag-border-color: rgba(34, 197, 94, 0.5) !important;
+  --el-tag-text-color: #4ade80 !important;
+}
+.dark .el-tag--danger {
+  --el-tag-bg-color: rgba(239, 68, 68, 0.1) !important;
+  --el-tag-border-color: rgba(239, 68, 68, 0.5) !important;
+  --el-tag-text-color: #f87171 !important;
+}
+.dark .el-tag--warning {
+  --el-tag-bg-color: rgba(245, 158, 11, 0.1) !important;
+  --el-tag-border-color: rgba(245, 158, 11, 0.5) !important;
+  --el-tag-text-color: #fbbf24 !important;
+}
+.dark .el-tag--primary {
+  --el-tag-bg-color: rgba(99, 102, 241, 0.1) !important;
+  --el-tag-border-color: rgba(99, 102, 241, 0.5) !important;
+  --el-tag-text-color: #818cf8 !important;
 }

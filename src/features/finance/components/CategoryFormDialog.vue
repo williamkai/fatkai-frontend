@@ -180,7 +180,7 @@ const PRESET_COLORS = [
         <el-tag effect="plain" type="info">
           {{ editItem.parent.icon ? editItem.parent.icon + ' ' : '' }}{{ editItem.parent.name }}
         </el-tag>
-        <span class="text-xs text-gray-400 ml-2">父分類建立後不可變更</span>
+        <span class="text-xs text-gray-400 dark:text-zinc-500 ml-2">父分類建立後不可變更</span>
       </el-form-item>
 
       <!-- 圖示 -->
@@ -197,11 +197,10 @@ const PRESET_COLORS = [
             <button
               type="button"
               title="無顏色"
-              class="w-8 h-8 rounded-lg border-2 flex items-center justify-center transition-all duration-150"
+              class="w-8 h-8 rounded-lg border-2 flex items-center justify-center transition-all duration-150 bg-[repeating-linear-gradient(45deg,#d1d5db_0px,#d1d5db_3px,transparent_3px,transparent_8px)] dark:bg-[repeating-linear-gradient(45deg,#52525b_0px,#52525b_3px,transparent_3px,transparent_8px)]"
               :class="!formData.color
                 ? 'border-gray-400 dark:border-zinc-400'
                 : 'border-gray-200 dark:border-zinc-700 hover:border-gray-400 dark:hover:border-zinc-500'"
-              style="background: repeating-linear-gradient(45deg, #ddd 0px, #ddd 3px, transparent 3px, transparent 8px)"
               @click="formData.color = ''"
             >
               <el-icon v-if="!formData.color" class="text-gray-500 dark:text-zinc-400 text-xs">

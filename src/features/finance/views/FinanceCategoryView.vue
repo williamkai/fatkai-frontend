@@ -62,15 +62,7 @@ const totalCount = computed(() => allCategories.value.length)
 </script>
 
 <template>
-  <div class="space-y-6 pb-20">
-    <BasePageHeader
-      title="分類管理"
-      subtitle="管理您的收支分類，自訂分類可新增、編輯與刪除"
-      icon="🗂️"
-      theme="green"
-      layout="center"
-    />
-
+  <div class="space-y-6">
     <div class="relative min-h-75">
       <BaseLoading :active="isLoading" text="載入分類中..." theme="green" />
 

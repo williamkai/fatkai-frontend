@@ -54,7 +54,7 @@ const statusInfo = computed(() => STATUS_MAP[props.goal.status])
 <template>
   <BaseCard class="group relative flex flex-col items-center text-center">
     <BaseCardActions
-      class="top-3 right-3"
+      class="absolute top-3 right-3 opacity-0 group-hover:opacity-100 transition-opacity"
       @edit="emit('edit', goal)"
       @delete="emit('delete', goal.id)"
     />

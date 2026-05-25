@@ -143,9 +143,10 @@ const handleClose = () => {
             :key="opt.value"
             type="button"
             class="flex-1 min-w-20 px-3 py-2 rounded-xl border-2 text-sm font-semibold transition-all duration-200"
+            :class="formData.transaction_type !== opt.value && 'border-gray-200 dark:border-zinc-700 text-gray-400 dark:text-zinc-500'"
             :style="formData.transaction_type === opt.value
               ? `border-color: ${opt.color}; color: ${opt.color}; background: ${opt.color}18`
-              : 'border-color: #e5e7eb; color: #9ca3af'"
+              : undefined"
             @click="formData.transaction_type = opt.value"
           >
             {{ opt.label }}
@@ -193,9 +194,11 @@ const handleClose = () => {
 
         <!-- 日期時間 -->
         <el-form-item label="交易時間" prop="transaction_at">
-          <el-input
+          <el-date-picker
             v-model="formData.transaction_at"
-            type="datetime-local"
+            type="datetime"
+            value-format="YYYY-MM-DDTHH:mm"
+            placeholder="選擇日期與時間"
             class="w-full!"
           />
         </el-form-item>
@@ -240,7 +243,7 @@ const handleClose = () => {
     </el-form>
 
     <template #footer>
-      <span class="text-xs text-gray-400">{{ isEditMode ? '編輯模式' : '新增模式' }}</span>
+      <span class="text-xs text-gray-400 dark:text-zinc-500">{{ isEditMode ? '編輯模式' : '新增模式' }}</span>
     </template>
   </BaseFormDialog>
 </template>

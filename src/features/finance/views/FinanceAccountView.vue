@@ -34,15 +34,7 @@ const formatAmount = (val: number) =>
 </script>
 
 <template>
-  <div class="space-y-6 pb-20">
-    <BasePageHeader
-      title="帳戶管理"
-      subtitle="管理您的所有資金帳戶"
-      icon="🏦"
-      theme="green"
-      layout="center"
-    />
-
+  <div class="space-y-6">
     <!-- 淨資產摘要 -->
     <div v-if="list.length > 0 && !isLoading" class="grid grid-cols-3 gap-4">
       <BaseCard :hoverable="false" class="!p-4 text-center">

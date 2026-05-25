@@ -161,7 +161,7 @@ const handleClose = () => {
 
       <el-form-item v-if="isLiability" label="帳戶性質">
         <el-tag type="danger" effect="light">負債帳戶</el-tag>
-        <span class="text-xs text-gray-400 ml-2">信用卡/貸款歸類為負債</span>
+        <span class="text-xs text-gray-400 dark:text-zinc-500 ml-2">信用卡/貸款歸類為負債</span>
       </el-form-item>
 
       <!-- 信用卡設定 -->

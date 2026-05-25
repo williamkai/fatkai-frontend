@@ -92,6 +92,7 @@ declare module 'vue' {
     ExerciseListToolbar: typeof import('./features/exercise-library/components/ExerciseListToolbar.vue')['default']
     ExerciseSelectorDrawer: typeof import('./features/workout-log/components/ExerciseSelectorDrawer.vue')['default']
     FeatureTemplate: typeof import('./features/_template/components/FeatureTemplate.vue')['default']
+    FinancePageTabs: typeof import('./features/finance/components/FinancePageTabs.vue')['default']
     FoodCard: typeof import('./features/food-library/components/FoodCard.vue')['default']
     FoodFormDialog: typeof import('./features/food-library/components/FoodFormDialog.vue')['default']
     FoodListItem: typeof import('./features/food-library/components/FoodListItem.vue')['default']

@@ -37,7 +37,7 @@ const isLiability = computed(() => props.account.account_nature === 'liability')
 <template>
   <BaseCard class="group relative">
     <BaseCardActions
-      class="top-3 right-3"
+      class="absolute top-3 right-3 opacity-0 group-hover:opacity-100 transition-opacity"
       @edit="emit('edit', account)"
       @delete="emit('delete', account.id)"
     />

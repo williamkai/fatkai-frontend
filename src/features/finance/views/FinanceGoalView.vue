@@ -39,15 +39,7 @@ const totalProgress = computed(() => {
 </script>
 
 <template>
-  <div class="space-y-6 pb-20">
-    <BasePageHeader
-      title="儲蓄目標"
-      subtitle="為夢想一步步累積財富"
-      icon="🎯"
-      theme="green"
-      layout="center"
-    />
-
+  <div class="space-y-6">
     <!-- 狀態篩選 -->
     <div class="flex justify-center gap-2 flex-wrap">
       <button

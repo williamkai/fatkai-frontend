@@ -111,15 +111,7 @@ const balanceColor = computed(() => {
 </script>
 
 <template>
-  <div class="space-y-8 pb-20">
-    <BasePageHeader
-      title="財務報表"
-      subtitle="深入分析收支趨勢"
-      icon="📈"
-      theme="green"
-      layout="center"
-    />
-
+  <div class="space-y-8">
     <!-- === 月報表區塊 === -->
     <section class="space-y-4">
       <div class="flex items-center justify-between flex-wrap gap-3">

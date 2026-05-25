@@ -32,15 +32,7 @@ const totalBudgetLoading = computed(() => isLoading.value || isSummaryLoading.va
 </script>
 
 <template>
-  <div class="space-y-6 pb-20">
-    <BasePageHeader
-      title="預算管理"
-      subtitle="控制支出，掌握財務目標"
-      icon="📊"
-      theme="green"
-      layout="center"
-    />
-
+  <div class="space-y-6">
     <div class="relative min-h-75">
       <BaseLoading :active="totalBudgetLoading" text="載入預算中..." theme="green" />
 

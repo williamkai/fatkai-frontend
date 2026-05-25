@@ -115,7 +115,13 @@ const handleClose = () => {
         </el-form-item>
 
         <el-form-item label="目標日期（選填）">
-          <el-input v-model="formData.target_date" type="date" class="w-full!" />
+          <el-date-picker
+            v-model="formData.target_date"
+            type="date"
+            value-format="YYYY-MM-DD"
+            placeholder="選擇日期"
+            class="w-full!"
+          />
         </el-form-item>
       </div>
 

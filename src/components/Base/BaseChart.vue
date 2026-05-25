@@ -36,7 +36,7 @@ function mergeSingleYAxis(
       ...baseY,
       title: baseY.title
         ? { ...baseY.title, style: { ...baseY.title.style, color: titleColor } }
-        : undefined,
+        : { text: undefined },
     }
   }
   return {
@@ -66,7 +66,7 @@ function mergeSingleYAxis(
               ...baseY.title,
               style: { ...baseY.title.style, color: titleColor },
             }
-          : undefined,
+          : { text: undefined },
   }
 }
 
