@@ -78,6 +78,7 @@ const links = computed<MenuItem[]>(() => {
         },
         { name: '帳戶管理', path: '/finance/accounts', requiredModule: SystemModuleCode.FINANCE },
         { name: '財務報表', path: '/finance/reports', requiredModule: SystemModuleCode.FINANCE },
+        { name: '收支分類', path: '/finance/categories', requiredModule: SystemModuleCode.FINANCE },
       ],
     },
   ]

@@ -62,6 +62,16 @@ const routes: RouteRecordRaw[] = [
       requiredModule: SystemModuleCode.FINANCE,
     },
   },
+  {
+    path: 'finance/categories',
+    name: 'FinanceCategories',
+    component: () => import('./views/FinanceCategoryView.vue'),
+    meta: {
+      title: '分類管理',
+      requiresAuth: true,
+      requiredModule: SystemModuleCode.FINANCE,
+    },
+  },
 ]
 
 export default routes
