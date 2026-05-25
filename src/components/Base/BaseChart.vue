@@ -204,6 +204,12 @@ const finalOptions = computed<ApexOptions>(() => {
 
 <template>
   <div class="w-full">
-    <VueApexCharts :type="type" :height="height" :options="finalOptions" :series="series" />
+    <VueApexCharts
+      :key="String(themeStore.isDark)"
+      :type="type"
+      :height="height"
+      :options="finalOptions"
+      :series="series"
+    />
   </div>
 </template>

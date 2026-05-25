@@ -11,6 +11,8 @@ export {}
 /* prettier-ignore */
 declare module 'vue' {
   export interface GlobalComponents {
+    AccountCard: typeof import('./features/finance/components/AccountCard.vue')['default']
+    AccountFormDialog: typeof import('./features/finance/components/AccountFormDialog.vue')['default']
     AdminLayout: typeof import('./layouts/AdminLayout.vue')['default']
     AdminModuleAudit: typeof import('./features/admin/components/AdminModuleAudit.vue')['default']
     AdminModuleSetting: typeof import('./features/admin/components/AdminModuleSetting.vue')['default']
@@ -37,6 +39,11 @@ declare module 'vue' {
     BodyMetricHistoryList: typeof import('./features/body-metric/components/BodyMetricHistoryList.vue')['default']
     BodyMetricSummary: typeof import('./features/body-metric/components/BodyMetricSummary.vue')['default']
     BodyMetricTrendChart: typeof import('./features/body-metric/components/BodyMetricTrendChart.vue')['default']
+    BudgetCard: typeof import('./features/finance/components/BudgetCard.vue')['default']
+    BudgetFormDialog: typeof import('./features/finance/components/BudgetFormDialog.vue')['default']
+    DashboardAccountRow: typeof import('./features/finance/components/dashboard/DashboardAccountRow.vue')['default']
+    DashboardBudgetRow: typeof import('./features/finance/components/dashboard/DashboardBudgetRow.vue')['default']
+    DashboardSummaryBar: typeof import('./features/finance/components/dashboard/DashboardSummaryBar.vue')['default']
     DietAnalyticsChart: typeof import('./features/analytics/components/diet/DietAnalyticsChart.vue')['default']
     DietAnalyticsMonthCalendar: typeof import('./features/analytics/components/diet/DietAnalyticsMonthCalendar.vue')['default']
     DietAnalyticsMonthStrip: typeof import('./features/analytics/components/diet/DietAnalyticsMonthStrip.vue')['default']
@@ -86,6 +93,8 @@ declare module 'vue' {
     FoodFormDialog: typeof import('./features/food-library/components/FoodFormDialog.vue')['default']
     FoodListItem: typeof import('./features/food-library/components/FoodListItem.vue')['default']
     FoodListToolbar: typeof import('./features/food-library/components/FoodListToolbar.vue')['default']
+    GoalCard: typeof import('./features/finance/components/GoalCard.vue')['default']
+    GoalFormDialog: typeof import('./features/finance/components/GoalFormDialog.vue')['default']
     GuideHubPanel: typeof import('./features/home/components/GuideHubPanel.vue')['default']
     GuideMediaFigure: typeof import('./features/home/components/GuideMediaFigure.vue')['default']
     HeaderDesktop: typeof import('./components/Layout/HeaderDesktop.vue')['default']
@@ -150,6 +159,8 @@ declare module 'vue' {
     SessionHeader: typeof import('./features/workout-log/components/Session/SessionHeader.vue')['default']
     TheHeader: typeof import('./components/Layout/TheHeader.vue')['default']
     ThemeToggle: typeof import('./components/ThemeToggle/ThemeToggle.vue')['default']
+    TransactionFormDialog: typeof import('./features/finance/components/TransactionFormDialog.vue')['default']
+    TransactionListItem: typeof import('./features/finance/components/TransactionListItem.vue')['default']
     TurnstileField: typeof import('./features/auth/components/TurnstileField.vue')['default']
     UserModuleSquare: typeof import('./features/user/components/UserModuleSquare.vue')['default']
     UserProfileForm: typeof import('./features/user/components/UserProfileForm.vue')['default']

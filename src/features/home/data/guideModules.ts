@@ -29,6 +29,7 @@ export const GUIDE_MODULE_ICONS: Record<SystemModuleCode, string> = {
   [SystemModuleCode.EXERCISE_LIB]: '/images/library/ExerciseLib.png',
   [SystemModuleCode.NOTE]: '/images/note/note.png',
   [SystemModuleCode.FILE]: '/images/file/file.png',
+  [SystemModuleCode.FINANCE]: '/images/file/file.png',
 }
 
 /**

@@ -41,6 +41,7 @@ export enum SystemModuleCode {
   WORKOUT_LOG = 'WORKOUT_LOG',
   NOTE = 'NOTE',
   FILE = 'FILE',
+  FINANCE = 'FINANCE',
 }
 
 export interface MenuItem {

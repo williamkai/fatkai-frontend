@@ -95,6 +95,13 @@ declare global {
   const useDietGoalHints: typeof import('./features/user/composables/useDietGoalHints').useDietGoalHints
   const useDietLog: typeof import('./features/diet-log/composables/useDietLog').useDietLog
   const useExerciseList: typeof import('./features/exercise-library/composables/useExerciseList').useExerciseList
+  const useFinanceAccounts: typeof import('./features/finance/composables/useFinanceAccounts').useFinanceAccounts
+  const useFinanceBudgets: typeof import('./features/finance/composables/useFinanceBudgets').useFinanceBudgets
+  const useFinanceCategories: typeof import('./features/finance/composables/useFinanceCategories').useFinanceCategories
+  const useFinanceDashboard: typeof import('./features/finance/composables/useFinanceDashboard').useFinanceDashboard
+  const useFinanceGoals: typeof import('./features/finance/composables/useFinanceGoals').useFinanceGoals
+  const useFinanceReports: typeof import('./features/finance/composables/useFinanceReports').useFinanceReports
+  const useFinanceTransactions: typeof import('./features/finance/composables/useFinanceTransactions').useFinanceTransactions
   const useFoodList: typeof import('./features/food-library/composables/useFoodList').useFoodList
   const useId: typeof import('vue').useId
   const useLink: typeof import('vue-router').useLink
@@ -165,6 +172,27 @@ declare global {
   // @ts-ignore
   export type { UseExerciseListOptions } from './features/exercise-library/composables/useExerciseList'
   import('./features/exercise-library/composables/useExerciseList')
+  // @ts-ignore
+  export type { UseFinanceAccountsOptions, UseFinanceAccountsReturn } from './features/finance/composables/useFinanceAccounts'
+  import('./features/finance/composables/useFinanceAccounts')
+  // @ts-ignore
+  export type { UseFinanceBudgetsOptions, UseFinanceBudgetsReturn } from './features/finance/composables/useFinanceBudgets'
+  import('./features/finance/composables/useFinanceBudgets')
+  // @ts-ignore
+  export type { UseFinanceCategoriesReturn } from './features/finance/composables/useFinanceCategories'
+  import('./features/finance/composables/useFinanceCategories')
+  // @ts-ignore
+  export type { UseFinanceDashboardReturn } from './features/finance/composables/useFinanceDashboard'
+  import('./features/finance/composables/useFinanceDashboard')
+  // @ts-ignore
+  export type { UseFinanceGoalsOptions, UseFinanceGoalsReturn } from './features/finance/composables/useFinanceGoals'
+  import('./features/finance/composables/useFinanceGoals')
+  // @ts-ignore
+  export type { UseFinanceReportsReturn } from './features/finance/composables/useFinanceReports'
+  import('./features/finance/composables/useFinanceReports')
+  // @ts-ignore
+  export type { UseFinanceTransactionsOptions, UseFinanceTransactionsReturn } from './features/finance/composables/useFinanceTransactions'
+  import('./features/finance/composables/useFinanceTransactions')
   // @ts-ignore
   export type { UseFoodListOptions } from './features/food-library/composables/useFoodList'
   import('./features/food-library/composables/useFoodList')

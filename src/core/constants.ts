@@ -34,6 +34,7 @@ export const MODULE_NAME_MAP: Record<SystemModuleCode, string> = {
   [SystemModuleCode.WORKOUT_LOG]: '健身紀錄模組',
   [SystemModuleCode.NOTE]: '筆記模組',
   [SystemModuleCode.FILE]: '檔案保存模組',
+  [SystemModuleCode.FINANCE]: '財務記帳模組',
 }
 
 /**
