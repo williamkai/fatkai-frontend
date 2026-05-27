@@ -80,7 +80,7 @@ const totalCount = computed(() => allCategories.value.length)
         :class="{ 'opacity-40 pointer-events-none': isLoading }"
         class="transition-opacity duration-200"
       >
-        <el-tabs stretch v-model="activeTab" class="finance-category-tabs">
+        <el-tabs stretch v-model="activeTab" class="custom-tabs">
           <!-- 支出分類 -->
           <el-tab-pane label="支出分類" name="expense">
             <div v-if="topLevelExpense.length > 0" class="space-y-3 pt-2">

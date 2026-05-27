@@ -2,6 +2,8 @@
 
 **Vue 3 + Vite + TypeScript** 前端（Element Plus、Pinia、Tailwind、Cookie 認證）。應用程式原始碼位於 `src/`。詳細開發規範見 **`.cursorrules`（v1.3）**；本檔涵蓋**環境、常用指令、部署前檢查、架構對照、自動載入、認證、Base 元件命名與變更連動**。
 
+個人學習筆記（白話、JS 速查、本專案走讀）見 **[`docs/learning/README.md`](docs/learning/README.md)**。
+
 ---
 
 ## 環境需求
