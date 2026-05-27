@@ -100,6 +100,7 @@ declare global {
   const useFinanceCategories: typeof import('./features/finance/composables/useFinanceCategories').useFinanceCategories
   const useFinanceDashboard: typeof import('./features/finance/composables/useFinanceDashboard').useFinanceDashboard
   const useFinanceGoals: typeof import('./features/finance/composables/useFinanceGoals').useFinanceGoals
+  const useFinancePrivacy: typeof import('./composables/useFinancePrivacy').useFinancePrivacy
   const useFinanceReports: typeof import('./features/finance/composables/useFinanceReports').useFinanceReports
   const useFinanceTransactions: typeof import('./features/finance/composables/useFinanceTransactions').useFinanceTransactions
   const useFoodList: typeof import('./features/food-library/composables/useFoodList').useFoodList

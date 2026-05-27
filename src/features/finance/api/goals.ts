@@ -18,6 +18,10 @@ export const financeGoalAPI = {
     return request.patch<GoalItem>(`/v1/finance/goals/${id}`, data)
   },
 
+  updateProgress: (id: number, current_amount: number) => {
+    return request.patch<GoalItem>(`/v1/finance/goals/${id}/progress`, { current_amount })
+  },
+
   delete: (id: number) => {
     return request.delete<boolean>(`/v1/finance/goals/${id}`)
   },

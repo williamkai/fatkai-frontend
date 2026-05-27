@@ -5,6 +5,8 @@ const props = defineProps<{
   dashboard: FinanceDashboard
 }>()
 
+const { amountHidden, toggleAmountHidden, maskAmount } = useFinancePrivacy()
+
 const stats = computed(() => [
   {
     label: '淨資產',
@@ -49,30 +51,50 @@ const formatAmount = (val: number) =>
 </script>
 
 <template>
-  <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-    <BaseCard
-      v-for="stat in stats"
-      :key="stat.label"
-      :hoverable="false"
-      class="!p-4"
-    >
-      <div class="flex items-center gap-3">
-        <div
-          class="w-10 h-10 rounded-xl flex items-center justify-center text-lg font-bold shrink-0"
-          :class="stat.bg"
-        >
-          <span :class="stat.color">{{ stat.icon }}</span>
-        </div>
-        <div class="min-w-0">
-          <p class="text-xs text-gray-400 dark:text-zinc-500 font-medium">{{ stat.label }}</p>
-          <p
-            class="text-lg font-black tabular-nums leading-tight truncate"
-            :class="stat.isNetWorth ? 'text-gray-900 dark:text-zinc-50' : stat.color"
+  <div>
+    <!-- 標題列 + 眼睛按鈕 -->
+    <div class="flex items-center justify-between mb-3">
+      <h2 class="text-sm font-bold text-gray-500 dark:text-zinc-400 uppercase tracking-wider">財務概覽</h2>
+      <button
+        type="button"
+        class="flex items-center gap-1.5 text-xs text-gray-400 dark:text-zinc-500 hover:text-gray-600 dark:hover:text-zinc-300 transition-colors px-2 py-1 rounded-lg hover:bg-gray-100 dark:hover:bg-zinc-700"
+        @click="toggleAmountHidden"
+      >
+        <el-icon size="14">
+          <i-ep-view v-if="amountHidden" />
+          <i-ep-hide v-else />
+        </el-icon>
+        {{ amountHidden ? '顯示金額' : '隱藏金額' }}
+      </button>
+    </div>
+
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <BaseCard
+        v-for="stat in stats"
+        :key="stat.label"
+        :hoverable="false"
+        class="!p-4"
+      >
+        <div class="flex items-center gap-3">
+          <div
+            class="w-10 h-10 rounded-xl flex items-center justify-center text-lg font-bold shrink-0"
+            :class="stat.bg"
           >
-            ${{ formatAmount(stat.value) }}
-          </p>
+            <span :class="stat.color">{{ stat.icon }}</span>
+          </div>
+          <div class="min-w-0">
+            <p class="text-xs text-gray-400 dark:text-zinc-500 font-medium">{{ stat.label }}</p>
+            <p
+              class="text-lg font-black tabular-nums leading-tight truncate"
+              :class="amountHidden
+                ? 'text-gray-300 dark:text-zinc-600'
+                : stat.isNetWorth ? 'text-gray-900 dark:text-zinc-50' : stat.color"
+            >
+              {{ maskAmount(`$${formatAmount(stat.value)}`) }}
+            </p>
+          </div>
         </div>
-      </div>
-    </BaseCard>
+      </BaseCard>
+    </div>
   </div>
 </template>

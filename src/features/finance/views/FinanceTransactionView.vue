@@ -34,30 +34,37 @@ const transactionTypeFilterOptions: { label: string; value: TransactionType }[] 
   { label: '收入', value: 'income' },
   { label: '支出', value: 'expense' },
   { label: '轉帳', value: 'transfer' },
-  { label: '調整', value: 'adjustment' },
+  { label: '調整增加', value: 'adjustment_add' },
+  { label: '調整減少', value: 'adjustment_sub' },
 ]
 
-const selectedDateRange = ref<[string, string] | null>(null)
+const selectedStartDate = ref<string | null>(null)
+const selectedEndDate = ref<string | null>(null)
 
-watch(selectedDateRange, (range) => {
-  if (range) {
-    queryParams.start_date = range[0]
-    queryParams.end_date = range[1]
-  } else {
-    queryParams.start_date = undefined
-    queryParams.end_date = undefined
-  }
+const applyDateFilter = () => {
+  queryParams.start_date = selectedStartDate.value ?? undefined
+  queryParams.end_date = selectedEndDate.value ?? undefined
   handleSearch()
-})
+}
+
+const resetFilters = () => {
+  queryParams.account_id = undefined
+  queryParams.transaction_type = undefined
+  selectedStartDate.value = null
+  selectedEndDate.value = null
+  queryParams.start_date = undefined
+  queryParams.end_date = undefined
+  handleSearch()
+}
 </script>
 
 <template>
   <div class="space-y-6">
     <!-- 篩選工具列 -->
     <div class="bg-white dark:bg-zinc-800 rounded-2xl shadow-sm border border-gray-100 dark:border-zinc-700 p-4">
-      <div class="flex flex-wrap gap-3 items-end">
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <!-- 帳戶篩選 -->
-        <div class="flex flex-col gap-1 min-w-36">
+        <div class="flex flex-col gap-1">
           <label class="text-xs font-medium text-gray-500 dark:text-zinc-400">帳戶</label>
           <el-select
             v-model="queryParams.account_id"
@@ -76,7 +83,7 @@ watch(selectedDateRange, (range) => {
         </div>
 
         <!-- 類型篩選 -->
-        <div class="flex flex-col gap-1 min-w-28">
+        <div class="flex flex-col gap-1">
           <label class="text-xs font-medium text-gray-500 dark:text-zinc-400">類型</label>
           <el-select
             v-model="queryParams.transaction_type"
@@ -94,28 +101,39 @@ watch(selectedDateRange, (range) => {
           </el-select>
         </div>
 
-        <!-- 日期範圍 -->
-        <div class="flex flex-col gap-1 flex-1 min-w-52">
-          <label class="text-xs font-medium text-gray-500 dark:text-zinc-400">日期範圍</label>
+        <!-- 開始日期 -->
+        <div class="flex flex-col gap-1">
+          <label class="text-xs font-medium text-gray-500 dark:text-zinc-400">開始日期</label>
           <el-date-picker
-            v-model="selectedDateRange"
-            type="daterange"
-            range-separator="~"
-            start-placeholder="開始日期"
-            end-placeholder="結束日期"
+            v-model="selectedStartDate"
+            type="date"
+            placeholder="開始日期"
             value-format="YYYY-MM-DD"
             clearable
             class="w-full!"
+            @change="applyDateFilter"
           />
         </div>
 
-        <!-- 重設 -->
+        <!-- 結束日期 -->
         <div class="flex flex-col gap-1">
-          <span class="text-xs opacity-0 select-none">-</span>
-          <el-button @click="() => { queryParams.account_id = undefined; queryParams.transaction_type = undefined; selectedDateRange = null; handleSearch() }">
-            重設篩選
-          </el-button>
+          <label class="text-xs font-medium text-gray-500 dark:text-zinc-400">結束日期</label>
+          <el-date-picker
+            v-model="selectedEndDate"
+            type="date"
+            placeholder="結束日期"
+            value-format="YYYY-MM-DD"
+            :disabled-date="(d: Date) => selectedStartDate ? d < new Date(selectedStartDate) : false"
+            clearable
+            class="w-full!"
+            @change="applyDateFilter"
+          />
         </div>
+      </div>
+
+      <!-- 重設按鈕：手機置中，桌機靠右 -->
+      <div class="mt-3 flex justify-center sm:justify-end">
+        <el-button @click="resetFilters">重設篩選</el-button>
       </div>
     </div>
 

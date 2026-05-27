@@ -8,6 +8,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'edit', item: GoalItem): void
   (e: 'delete', id: number): void
+  (e: 'updateProgress', item: GoalItem): void
 }>()
 
 const progressColor = computed(() => {
@@ -62,9 +63,17 @@ const statusInfo = computed(() => STATUS_MAP[props.goal.status])
     <!-- 標題 -->
     <div class="w-full pr-8 mb-4 text-left">
       <p class="font-bold text-gray-800 dark:text-zinc-100 truncate">{{ goal.name }}</p>
-      <el-tag :type="statusInfo.type" size="small" effect="light" class="mt-1">
-        {{ statusInfo.label }}
-      </el-tag>
+      <div class="flex items-center gap-2 flex-wrap mt-1">
+        <el-tag :type="statusInfo.type" size="small" effect="light">
+          {{ statusInfo.label }}
+        </el-tag>
+        <el-tag v-if="goal.linked_account" size="small" type="success" effect="plain">
+          🔗 帳戶追蹤
+        </el-tag>
+        <el-tag v-else size="small" type="info" effect="plain">
+          📌 手動模式
+        </el-tag>
+      </div>
     </div>
 
     <!-- 圓形進度 -->
@@ -117,9 +126,34 @@ const statusInfo = computed(() => STATUS_MAP[props.goal.status])
       <span class="text-xs text-gray-400 dark:text-zinc-500">{{ targetDateLabel }}</span>
     </div>
 
+    <!-- 綁定帳戶 -->
+    <div
+      v-if="goal.linked_account"
+      class="w-full mt-2 flex items-center gap-1.5"
+    >
+      <el-icon class="text-green-500 text-xs"><i-ep-link /></el-icon>
+      <span class="text-xs text-green-600 dark:text-green-400 font-medium">{{ goal.linked_account.name }}</span>
+      <span class="text-xs text-gray-400 dark:text-zinc-500">（帳戶餘額自動追蹤）</span>
+    </div>
+
     <!-- 備註 -->
     <p v-if="goal.note" class="w-full text-xs text-gray-400 dark:text-zinc-500 mt-2 text-left truncate">
       {{ goal.note }}
     </p>
+
+    <!-- 手動更新進度按鈕（無綁定帳戶 + 進行中才顯示） -->
+    <div
+      v-if="!goal.linked_account && goal.status === 'active'"
+      class="w-full mt-3 pt-3 border-t border-gray-100 dark:border-zinc-700"
+    >
+      <el-button
+        size="small"
+        class="w-full!"
+        @click="emit('updateProgress', goal)"
+      >
+        <el-icon class="mr-1"><i-ep-edit /></el-icon>
+        更新進度金額
+      </el-button>
+    </div>
   </BaseCard>
 </template>

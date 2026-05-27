@@ -2,10 +2,22 @@
 // 通用 Enum / Union 型別
 // ============================================================
 
-export type AccountType = 'cash' | 'bank' | 'ewallet' | 'credit_card' | 'loan' | 'investment' | 'savings'
+export type AccountType =
+  | 'cash'
+  | 'bank'
+  | 'ewallet'
+  | 'credit_card'
+  | 'loan'
+  | 'investment'
+  | 'savings'
 export type AccountNature = 'asset' | 'liability'
 export type CategoryType = 'income' | 'expense'
-export type TransactionType = 'income' | 'expense' | 'transfer' | 'adjustment'
+export type TransactionType =
+  | 'income'
+  | 'expense'
+  | 'transfer'
+  | 'adjustment_add'
+  | 'adjustment_sub'
 export type GoalStatus = 'active' | 'completed' | 'archived'
 export type BudgetPeriodType = 'monthly' | 'yearly'
 
@@ -231,6 +243,7 @@ export interface UpdateBudgetData {
   billing_start_day?: number
   total_limit_amount?: string
   is_active?: boolean
+  items?: BudgetItemCreate[]
 }
 
 export interface BudgetQueryParams {
@@ -246,6 +259,8 @@ export interface GoalItem {
   name: string
   target_amount: string
   current_amount: string
+  linked_account_id: number | null
+  linked_account: AccountBriefRead | null
   target_date: string | null
   status: GoalStatus
   note: string | null
@@ -257,6 +272,7 @@ export interface GoalItem {
 export interface CreateGoalData {
   name: string
   target_amount: string
+  linked_account_id?: number | null
   target_date?: string
   note?: string
 }
@@ -264,6 +280,7 @@ export interface CreateGoalData {
 export interface UpdateGoalData {
   name?: string
   target_amount?: string
+  linked_account_id?: number | null
   target_date?: string | null
   note?: string
   status?: GoalStatus

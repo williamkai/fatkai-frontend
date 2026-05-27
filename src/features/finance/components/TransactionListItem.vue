@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatUtcIsoToLocalYmd } from '@/core/utils/date'
 import type { TransactionItem, TransactionType } from '../types'
 
 const props = defineProps<{
@@ -16,18 +17,24 @@ const TYPE_MAP: Record<TransactionType, TransactionTypeDisplay> = {
   income: { label: '收入', color: 'text-green-600 dark:text-green-400', icon: '↑' },
   expense: { label: '支出', color: 'text-red-500 dark:text-red-400', icon: '↓' },
   transfer: { label: '轉帳', color: 'text-blue-500 dark:text-blue-400', icon: '⇄' },
-  adjustment: { label: '調整', color: 'text-gray-500 dark:text-gray-400', icon: '≈' },
+  adjustment_add: { label: '調整增加', color: 'text-teal-600 dark:text-teal-400', icon: '▲' },
+  adjustment_sub: { label: '調整減少', color: 'text-orange-500 dark:text-orange-400', icon: '▼' },
 }
 
 const typeInfo = computed(() => TYPE_MAP[props.transaction.transaction_type])
 
 const formattedDate = computed(() => {
-  const d = new Date(props.transaction.transaction_at)
-  return d.toLocaleDateString('zh-TW', { month: 'numeric', day: 'numeric' })
+  const ymd = formatUtcIsoToLocalYmd(props.transaction.transaction_at)
+  if (!ymd) return ''
+  const [, month, day] = ymd.split('-')
+  return `${Number(month)}/${Number(day)}`
 })
 
 const formattedAmount = computed(() => {
-  const sign = props.transaction.transaction_type === 'income' ? '+' : props.transaction.transaction_type === 'expense' ? '-' : ''
+  const type = props.transaction.transaction_type
+  let sign = ''
+  if (type === 'income' || type === 'adjustment_add') sign = '+'
+  else if (type === 'expense' || type === 'adjustment_sub') sign = '-'
   return `${sign}$${Number(props.transaction.amount).toLocaleString()}`
 })
 </script>
@@ -43,7 +50,8 @@ const formattedAmount = computed(() => {
         'bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400': transaction.transaction_type === 'income',
         'bg-red-100 dark:bg-red-900/30 text-red-500 dark:text-red-400': transaction.transaction_type === 'expense',
         'bg-blue-100 dark:bg-blue-900/30 text-blue-500 dark:text-blue-400': transaction.transaction_type === 'transfer',
-        'bg-gray-100 dark:bg-zinc-700 text-gray-500 dark:text-gray-400': transaction.transaction_type === 'adjustment',
+        'bg-teal-100 dark:bg-teal-900/30 text-teal-600 dark:text-teal-400': transaction.transaction_type === 'adjustment_add',
+        'bg-orange-100 dark:bg-orange-900/30 text-orange-500 dark:text-orange-400': transaction.transaction_type === 'adjustment_sub',
       }"
     >
       <span class="text-base leading-none">{{ typeInfo.icon }}</span>

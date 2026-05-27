@@ -1,22 +1,40 @@
 <script setup lang="ts">
+import { formatUtcIsoToLocalYmd } from '@/core/utils/date'
 import type { TransactionItem } from '../types'
 
 const { dashboard, isLoading, fetchDashboard } = useFinanceDashboard()
+const { maskAmount } = useFinancePrivacy()
 
 const TYPE_COLOR_MAP: Record<string, string> = {
   income: 'text-green-600 dark:text-green-400',
   expense: 'text-red-500 dark:text-red-400',
   transfer: 'text-blue-500 dark:text-blue-400',
-  adjustment: 'text-gray-500 dark:text-gray-400',
+  adjustment_add: 'text-teal-600 dark:text-teal-400',
+  adjustment_sub: 'text-orange-500 dark:text-orange-400',
+}
+
+const TYPE_ICON_MAP: Record<string, string> = {
+  income: '↑',
+  expense: '↓',
+  transfer: '⇄',
+  adjustment_add: '▲',
+  adjustment_sub: '▼',
 }
 
 const formatTransactionAmount = (tx: TransactionItem) => {
-  const sign = tx.transaction_type === 'income' ? '+' : tx.transaction_type === 'expense' ? '-' : ''
-  return `${sign}$${Number(tx.amount).toLocaleString()}`
+  const type = tx.transaction_type
+  let sign = ''
+  if (type === 'income' || type === 'adjustment_add') sign = '+'
+  else if (type === 'expense' || type === 'adjustment_sub') sign = '-'
+  return maskAmount(`${sign}$${Number(tx.amount).toLocaleString()}`)
 }
 
-const formatDate = (dateStr: string) =>
-  new Date(dateStr).toLocaleDateString('zh-TW', { month: 'numeric', day: 'numeric' })
+const formatDate = (dateStr: string) => {
+  const ymd = formatUtcIsoToLocalYmd(dateStr)
+  if (!ymd) return ''
+  const [, month, day] = ymd.split('-')
+  return `${Number(month)}/${Number(day)}`
+}
 </script>
 
 <template>
@@ -57,8 +75,10 @@ const formatDate = (dateStr: string) =>
                   :key="tx.id"
                   class="flex items-center gap-3 px-4 py-3 border-b border-gray-100 dark:border-zinc-700 last:border-0 hover:bg-gray-50 dark:hover:bg-zinc-700/40 transition-colors"
                 >
-                  <div class="w-8 h-8 rounded-lg bg-gray-100 dark:bg-zinc-700 flex items-center justify-center text-sm shrink-0">
-                    {{ tx.transaction_type === 'income' ? '↑' : tx.transaction_type === 'expense' ? '↓' : '⇄' }}
+                  <div
+                    class="w-8 h-8 rounded-lg bg-gray-100 dark:bg-zinc-700 flex items-center justify-center text-sm shrink-0"
+                  >
+                    {{ TYPE_ICON_MAP[tx.transaction_type] ?? '·' }}
                   </div>
                   <div class="flex-1 min-w-0">
                     <p class="text-sm font-semibold text-gray-800 dark:text-zinc-100 truncate">
@@ -68,7 +88,10 @@ const formatDate = (dateStr: string) =>
                       {{ tx.account.name }} · {{ formatDate(tx.transaction_at) }}
                     </p>
                   </div>
-                  <span class="text-sm font-bold tabular-nums" :class="TYPE_COLOR_MAP[tx.transaction_type]">
+                  <span
+                    class="text-sm font-bold tabular-nums"
+                    :class="TYPE_COLOR_MAP[tx.transaction_type]"
+                  >
                     {{ formatTransactionAmount(tx) }}
                   </span>
                 </div>

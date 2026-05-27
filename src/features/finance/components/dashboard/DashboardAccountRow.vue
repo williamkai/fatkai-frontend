@@ -5,6 +5,8 @@ defineProps<{
   accounts: AccountItem[]
 }>()
 
+const { amountHidden, maskAmount } = useFinancePrivacy()
+
 const ACCOUNT_ICON_MAP: Record<string, string> = {
   cash:        '💵',
   bank:        '🏦',
@@ -33,11 +35,13 @@ const formatBalance = (balance: string) =>
       </div>
       <p
         class="text-sm font-bold tabular-nums shrink-0"
-        :class="acc.account_nature === 'liability'
-          ? 'text-red-500 dark:text-red-400'
-          : 'text-gray-800 dark:text-zinc-100'"
+        :class="amountHidden
+          ? 'text-gray-300 dark:text-zinc-600'
+          : acc.account_nature === 'liability'
+            ? 'text-red-500 dark:text-red-400'
+            : 'text-gray-800 dark:text-zinc-100'"
       >
-        ${{ formatBalance(acc.current_balance) }}
+        {{ maskAmount(`$${formatBalance(acc.current_balance)}`) }}
       </p>
     </div>
     <div v-if="accounts.length === 0" class="text-center py-6 text-sm text-gray-400 dark:text-zinc-500">

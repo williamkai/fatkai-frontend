@@ -1,0 +1,23 @@
+/**
+ * 財務金額隱私開關：全域共享，localStorage 持久化。
+ * 任何顯示金額的元件都引入此 composable 即可統一控制。
+ */
+const STORAGE_KEY = 'finance_amount_hidden'
+
+// 預設隱藏：只有明確設定為 'false' 才顯示
+const amountHidden = ref<boolean>(
+  localStorage.getItem(STORAGE_KEY) !== 'false',
+)
+
+export function useFinancePrivacy() {
+  const toggleAmountHidden = () => {
+    amountHidden.value = !amountHidden.value
+    localStorage.setItem(STORAGE_KEY, String(amountHidden.value))
+  }
+
+  /** 將金額格式化字串根據隱藏狀態回傳顯示值 */
+  const maskAmount = (formatted: string): string =>
+    amountHidden.value ? '****' : formatted
+
+  return { amountHidden, toggleAmountHidden, maskAmount }
+}

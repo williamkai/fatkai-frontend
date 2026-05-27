@@ -14,6 +14,7 @@ export interface UseFinanceGoalsReturn {
   fetchData: () => Promise<void>
   createGoal: (data: CreateGoalData) => Promise<boolean>
   updateGoal: (id: number, data: UpdateGoalData) => Promise<boolean>
+  updateGoalProgress: (id: number, currentAmount: number) => Promise<boolean>
   handleDelete: (id: number) => Promise<void>
 }
 
@@ -58,6 +59,18 @@ export function useFinanceGoals(options?: UseFinanceGoalsOptions): UseFinanceGoa
     }
   }
 
+  const updateGoalProgress = async (id: number, currentAmount: number): Promise<boolean> => {
+    try {
+      await financeGoalAPI.updateProgress(id, currentAmount)
+      ElMessage.success('進度已更新')
+      await fetchData()
+      return true
+    } catch (error: unknown) {
+      showComposableApiErrorToast(error, '進度更新失敗')
+      return false
+    }
+  }
+
   const handleDelete = async (id: number) => {
     await confirmAndDelete(
       async () => {
@@ -77,5 +90,5 @@ export function useFinanceGoals(options?: UseFinanceGoalsOptions): UseFinanceGoa
     onMounted(() => fetchData())
   }
 
-  return { list, isLoading, queryParams, fetchData, createGoal, updateGoal, handleDelete }
+  return { list, isLoading, queryParams, fetchData, createGoal, updateGoal, updateGoalProgress, handleDelete }
 }

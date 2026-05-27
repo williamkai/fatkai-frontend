@@ -2,6 +2,7 @@
 import type { AccountItem } from '../types'
 
 const { list, isLoading, fetchData, handleDelete } = useFinanceAccounts()
+const { amountHidden, toggleAmountHidden, maskAmount } = useFinancePrivacy()
 
 const showDialog = ref(false)
 const editingItem = ref<AccountItem | null>(null)
@@ -36,27 +37,55 @@ const formatAmount = (val: number) =>
 <template>
   <div class="space-y-6">
     <!-- 淨資產摘要 -->
-    <div v-if="list.length > 0 && !isLoading" class="grid grid-cols-3 gap-4">
-      <BaseCard :hoverable="false" class="!p-4 text-center">
-        <p class="text-xs text-gray-400 dark:text-zinc-500 mb-1">總資產</p>
-        <p class="text-xl font-black text-green-600 dark:text-green-400 tabular-nums">
-          ${{ formatAmount(totalAssets) }}
-        </p>
-      </BaseCard>
-      <BaseCard :hoverable="false" class="!p-4 text-center">
-        <p class="text-xs text-gray-400 dark:text-zinc-500 mb-1">總負債</p>
-        <p class="text-xl font-black text-red-500 dark:text-red-400 tabular-nums">
-          ${{ formatAmount(totalLiabilities) }}
-        </p>
-      </BaseCard>
-      <BaseCard :hoverable="false" class="!p-4 text-center">
-        <p class="text-xs text-gray-400 dark:text-zinc-500 mb-1">淨資產</p>
-        <p
-          class="text-xl font-black tabular-nums"
-          :class="netWorth >= 0 ? 'text-gray-800 dark:text-zinc-100' : 'text-red-500 dark:text-red-400'"
-        >
-          ${{ formatAmount(netWorth) }}
-        </p>
+    <div v-if="list.length > 0 && !isLoading">
+      <BaseCard :hoverable="false" class="!p-4">
+        <!-- 標題列 + 眼睛按鈕 -->
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-sm font-bold text-gray-500 dark:text-zinc-400 uppercase tracking-wider">資產概覽</h2>
+          <button
+            type="button"
+            class="flex items-center gap-1.5 text-xs text-gray-400 dark:text-zinc-500 hover:text-gray-600 dark:hover:text-zinc-300 transition-colors px-2 py-1 rounded-lg hover:bg-gray-100 dark:hover:bg-zinc-700"
+            @click="toggleAmountHidden"
+          >
+            <el-icon size="14">
+              <i-ep-view v-if="amountHidden" />
+              <i-ep-hide v-else />
+            </el-icon>
+            {{ amountHidden ? '顯示金額' : '隱藏金額' }}
+          </button>
+        </div>
+
+        <div class="grid grid-cols-3 gap-4">
+          <div class="text-center">
+            <p class="text-xs text-gray-400 dark:text-zinc-500 mb-1">總資產</p>
+            <p
+              class="text-xl font-black tabular-nums"
+              :class="amountHidden ? 'text-gray-300 dark:text-zinc-600' : 'text-green-600 dark:text-green-400'"
+            >
+              {{ maskAmount(`$${formatAmount(totalAssets)}`) }}
+            </p>
+          </div>
+          <div class="text-center border-x border-gray-100 dark:border-zinc-700">
+            <p class="text-xs text-gray-400 dark:text-zinc-500 mb-1">總負債</p>
+            <p
+              class="text-xl font-black tabular-nums"
+              :class="amountHidden ? 'text-gray-300 dark:text-zinc-600' : 'text-red-500 dark:text-red-400'"
+            >
+              {{ maskAmount(`$${formatAmount(totalLiabilities)}`) }}
+            </p>
+          </div>
+          <div class="text-center">
+            <p class="text-xs text-gray-400 dark:text-zinc-500 mb-1">淨資產</p>
+            <p
+              class="text-xl font-black tabular-nums"
+              :class="amountHidden
+                ? 'text-gray-300 dark:text-zinc-600'
+                : netWorth >= 0 ? 'text-gray-800 dark:text-zinc-100' : 'text-red-500 dark:text-red-400'"
+            >
+              {{ maskAmount(`$${formatAmount(netWorth)}`) }}
+            </p>
+          </div>
+        </div>
       </BaseCard>
     </div>
 

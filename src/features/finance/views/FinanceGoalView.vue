@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { GoalItem, GoalStatus } from '../types'
 
-const { list, isLoading, queryParams, fetchData, handleDelete } = useFinanceGoals()
+const { list, isLoading, queryParams, fetchData, handleDelete, updateGoalProgress } = useFinanceGoals()
 
 const showDialog = ref(false)
 const editingItem = ref<GoalItem | null>(null)
@@ -17,6 +17,23 @@ const openEdit = (item: GoalItem) => {
 }
 
 const handleSuccess = () => fetchData()
+
+// 手動更新進度
+const showProgressDialog = ref(false)
+const progressTarget = ref<GoalItem | null>(null)
+const progressInput = ref<number>(0)
+
+const openUpdateProgress = (item: GoalItem) => {
+  progressTarget.value = item
+  progressInput.value = Number(item.current_amount)
+  showProgressDialog.value = true
+}
+
+const handleProgressSubmit = async () => {
+  if (!progressTarget.value) return
+  const success = await updateGoalProgress(progressTarget.value.id, progressInput.value)
+  if (success) showProgressDialog.value = false
+}
 
 const statusFilterOptions: { label: string; value: GoalStatus | '' }[] = [
   { label: '進行中', value: 'active' },
@@ -45,11 +62,11 @@ const totalProgress = computed(() => {
       <button
         v-for="opt in statusFilterOptions"
         :key="opt.value"
-        @click="selectedStatus = opt.value"
         class="px-4 py-1.5 rounded-full text-sm font-semibold transition-all duration-200"
         :class="selectedStatus === opt.value
           ? 'bg-green-600 text-white shadow-md shadow-green-500/20'
           : 'bg-white dark:bg-zinc-800 text-gray-600 dark:text-zinc-300 border border-gray-200 dark:border-zinc-700 hover:border-green-400'"
+        @click="selectedStatus = opt.value"
       >
         {{ opt.label }}
       </button>
@@ -91,6 +108,7 @@ const totalProgress = computed(() => {
             :goal="goal"
             @edit="openEdit"
             @delete="handleDelete"
+            @update-progress="openUpdateProgress"
           />
         </div>
       </div>
@@ -102,7 +120,44 @@ const totalProgress = computed(() => {
       @success="handleSuccess"
     />
 
-    <button @click="openCreate" class="app-fab-glass">
+    <!-- 手動更新進度 dialog -->
+    <el-dialog
+      v-model="showProgressDialog"
+      title="更新儲蓄進度"
+      width="360px"
+      :close-on-click-modal="false"
+    >
+      <div v-if="progressTarget" class="space-y-4">
+        <p class="text-sm text-gray-600 dark:text-zinc-300">
+          目標：<strong>{{ progressTarget.name }}</strong>（${{ Number(progressTarget.target_amount).toLocaleString() }}）
+        </p>
+        <p class="text-xs text-gray-400 dark:text-zinc-500">
+          直接填入目前已累積的金額即可，不會影響帳戶餘額。
+        </p>
+        <el-input-number
+          v-model="progressInput"
+          :min="0"
+          :max="Number(progressTarget.target_amount) * 2"
+          :controls="false"
+          class="w-full!"
+          size="large"
+          placeholder="目前已存金額"
+        >
+          <template #prefix>$</template>
+        </el-input-number>
+        <el-progress
+          :percentage="Math.min(Math.round((progressInput / Number(progressTarget.target_amount)) * 100), 100)"
+          :stroke-width="8"
+          :show-text="true"
+        />
+      </div>
+      <template #footer>
+        <el-button @click="showProgressDialog = false">取消</el-button>
+        <el-button type="primary" @click="handleProgressSubmit">確認更新</el-button>
+      </template>
+    </el-dialog>
+
+    <button class="app-fab-glass" @click="openCreate">
       <el-icon><i-ep-plus /></el-icon>
     </button>
   </div>
