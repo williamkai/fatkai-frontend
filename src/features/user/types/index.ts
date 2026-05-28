@@ -1,6 +1,6 @@
-export type GoalType = 'cut' | 'maintain' | 'bulk'
+export type BodyGoalType = 'cut' | 'maintain' | 'bulk'
 
-export const GOAL_TYPE_LABEL: Record<GoalType, string> = {
+export const GOAL_TYPE_LABEL: Record<BodyGoalType, string> = {
   cut: '減脂',
   maintain: '維持',
   bulk: '增肌',
@@ -15,7 +15,7 @@ export interface UserProfile {
   carbs_ratio: number
   protein_ratio: number
   fat_ratio: number
-  goal_type: GoalType
+  goal_type: BodyGoalType
   calorie_offset: number
   target_weight_kg: number | null
 }
@@ -54,7 +54,7 @@ export interface UpdateProfileData {
   carbs_ratio?: number | null
   protein_ratio?: number | null
   fat_ratio?: number | null
-  goal_type?: GoalType | null
+  goal_type?: BodyGoalType | null
   calorie_offset?: number | null
   target_weight_kg?: number | null
 }

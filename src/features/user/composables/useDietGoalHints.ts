@@ -1,7 +1,6 @@
 import type { ComputedRef, MaybeRefOrGetter } from 'vue'
 import { computed, toValue } from 'vue'
-
-import type { GoalType } from '../types'
+import type { BodyGoalType } from '../types'
 
 export interface UseDietGoalHintsOptions {
   /** onboarding 必填；個人設定頁為選填 */
@@ -14,7 +13,7 @@ export interface UseDietGoalHintsReturn {
 }
 
 export function useDietGoalHints(
-  goalType: MaybeRefOrGetter<GoalType | null | undefined>,
+  goalType: MaybeRefOrGetter<BodyGoalType | null | undefined>,
   options: UseDietGoalHintsOptions = {},
 ): UseDietGoalHintsReturn {
   const { targetWeightRequired = false } = options
