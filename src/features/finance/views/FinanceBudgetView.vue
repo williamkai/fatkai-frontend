@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { BudgetItem } from '../types'
 
-const { list, summaries, isLoading, isSummaryLoading, fetchData, fetchSummaries, handleDelete } =
+const { list, summaries, isLoading, isSummaryLoading, fetchData, handleDelete } =
   useFinanceBudgets()
 
 const showDialog = ref(false)
@@ -20,10 +20,8 @@ const openEdit = (budgetId: number) => {
   }
 }
 
-const handleSuccess = async () => {
-  await fetchData()
-  await fetchSummaries()
-}
+// fetchData 更新 list 後 watch(list) 自動觸發 fetchSummaries，不需重複呼叫
+const handleSuccess = () => fetchData()
 
 const activeSummaries = computed(() => summaries.value.filter((s) => s.budget.is_active))
 const inactiveSummaries = computed(() => summaries.value.filter((s) => !s.budget.is_active))

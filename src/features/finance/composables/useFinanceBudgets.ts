@@ -24,12 +24,13 @@ export function useFinanceBudgets(options?: UseFinanceBudgetsOptions): UseFinanc
   const summaries = ref<BudgetSummaryRead[]>([])
   const isLoading = ref(false)
   const isSummaryLoading = ref(false)
+  let summaryVersion = 0
 
   const fetchData = async () => {
     isLoading.value = true
     try {
       const res = await financeBudgetAPI.list()
-      if (res.result) list.value = res.data
+      if (res.result) list.value = res.data.items
     } catch (error: unknown) {
       showComposableApiErrorToast(error, '預算載入失敗')
     } finally {
@@ -39,18 +40,23 @@ export function useFinanceBudgets(options?: UseFinanceBudgetsOptions): UseFinanc
 
   const fetchSummaries = async () => {
     if (list.value.length === 0) return
+    const currentVersion = ++summaryVersion
     isSummaryLoading.value = true
     try {
       const results = await Promise.all(
         list.value.map((b) => financeBudgetAPI.getSummary(b.id)),
       )
+      if (currentVersion !== summaryVersion) return
       summaries.value = results
         .filter((r) => r.result)
         .map((r) => r.data)
     } catch (error: unknown) {
+      if (currentVersion !== summaryVersion) return
       showComposableApiErrorToast(error, '預算摘要載入失敗')
     } finally {
-      isSummaryLoading.value = false
+      if (currentVersion === summaryVersion) {
+        isSummaryLoading.value = false
+      }
     }
   }
 
@@ -96,7 +102,7 @@ export function useFinanceBudgets(options?: UseFinanceBudgetsOptions): UseFinanc
   if (options?.fetchListOnMount !== false) {
     onMounted(async () => {
       await fetchData()
-      await fetchSummaries()
+      // fetchSummaries 由 watch(list) 統一觸發，避免掛載時呼叫兩次
     })
 
     watch(list, async (newList) => {
