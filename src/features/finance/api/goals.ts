@@ -1,9 +1,10 @@
 import request from '@/core/http/request'
+import type { PaginatedData } from '@/core/types'
 import type { CreateGoalData, GoalItem, GoalQueryParams, UpdateGoalData } from '../types'
 
 export const financeGoalAPI = {
   list: (params?: GoalQueryParams) => {
-    return request.get<GoalItem[]>('/v1/finance/goals/', { params })
+    return request.get<PaginatedData<GoalItem>>('/v1/finance/goals/', { params })
   },
 
   getById: (id: number) => {

@@ -1,9 +1,11 @@
 import request from '@/core/http/request'
+import type { PaginatedData } from '@/core/types'
 import type { AccountItem, CreateAccountData, UpdateAccountData } from '../types'
 
 export const financeAccountAPI = {
+  // per_page=100: accounts用於下拉選單，需取全部；個人使用帳戶數量不會超過100
   list: () => {
-    return request.get<AccountItem[]>('/v1/finance/accounts/')
+    return request.get<PaginatedData<AccountItem>>('/v1/finance/accounts/', { params: { per_page: 100 } })
   },
 
   getById: (id: number) => {

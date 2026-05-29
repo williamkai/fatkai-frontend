@@ -1,9 +1,10 @@
 import request from '@/core/http/request'
+import type { PaginatedData } from '@/core/types'
 import type { BudgetItem, BudgetQueryParams, BudgetSummaryRead, CreateBudgetData, UpdateBudgetData } from '../types'
 
 export const financeBudgetAPI = {
   list: (params?: BudgetQueryParams) => {
-    return request.get<BudgetItem[]>('/v1/finance/budgets/', { params })
+    return request.get<PaginatedData<BudgetItem>>('/v1/finance/budgets/', { params })
   },
 
   getById: (id: number) => {

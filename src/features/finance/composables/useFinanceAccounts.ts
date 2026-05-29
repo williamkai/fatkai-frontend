@@ -24,7 +24,7 @@ export function useFinanceAccounts(options?: UseFinanceAccountsOptions): UseFina
     isLoading.value = true
     try {
       const res = await financeAccountAPI.list()
-      if (res.result) list.value = res.data
+      if (res.result) list.value = res.data.items
     } catch (error: unknown) {
       showComposableApiErrorToast(error, '帳戶載入失敗')
     } finally {

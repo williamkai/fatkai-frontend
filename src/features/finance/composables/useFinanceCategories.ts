@@ -28,7 +28,7 @@ export function useFinanceCategories(): UseFinanceCategoriesReturn {
     isLoading.value = true
     try {
       const res = await financeCategoryAPI.list(type ? { category_type: type } : undefined)
-      if (res.result) allCategories.value = res.data
+      if (res.result) allCategories.value = res.data.items
     } catch (error: unknown) {
       showComposableApiErrorToast(error, '分類載入失敗')
     } finally {
