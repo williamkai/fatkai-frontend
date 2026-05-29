@@ -37,16 +37,21 @@ export function useAdminFile() {
   }
 
   const purgeOrphans = async () => {
-    return confirmAndDelete(
-      async () => {
-        await adminFileAPI.purgeOrphans()
-      },
-      {
-        message: '確定要清除所有孤兒檔案？這些檔案未綁定任何資源，清除後無法復原。',
-        successMessage: '孤兒檔案清除完成',
-        afterSuccess: () => fetchFiles(),
-      },
-    )
+    isPurging.value = true
+    try {
+      return await confirmAndDelete(
+        async () => {
+          await adminFileAPI.purgeOrphans()
+        },
+        {
+          message: '確定要清除所有孤兒檔案？這些檔案未綁定任何資源，清除後無法復原。',
+          successMessage: '孤兒檔案清除完成',
+          afterSuccess: () => fetchFiles(),
+        },
+      )
+    } finally {
+      isPurging.value = false
+    }
   }
 
   const orphanCount = computed(() => files.value.filter((f) => !f.is_bound).length)

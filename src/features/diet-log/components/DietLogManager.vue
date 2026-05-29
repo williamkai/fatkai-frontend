@@ -57,7 +57,7 @@ onBeforeUnmount(() => {
 })
 
 const handleAddToBasket = (food: FoodItem) => {
-  addToBasket(food, props.defaultMealType, props.recordDate)
+  addToBasket(food, props.recordDate)
   if (!isBasketExpanded.value) isBasketExpanded.value = true
 }
 

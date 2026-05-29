@@ -43,6 +43,7 @@ export function useRestTimer() {
   }
 
   const addTime = (seconds: number) => {
+    if (!isRunning.value) return
     timeLeft.value += seconds
     totalTime.value += seconds
   }
