@@ -85,7 +85,8 @@ export function useAdminUser() {
         },
       )
     } catch (error) {
-      if (error === 'cancel') return
+      // ElMessageBox cancel/close/dismiss 都是 string，非 AppError，直接略過
+      if (typeof error === 'string') return
       showComposableApiErrorToast(error, '操作失敗')
     }
   }

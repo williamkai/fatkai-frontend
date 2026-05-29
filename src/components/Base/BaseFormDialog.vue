@@ -29,7 +29,6 @@ withDefaults(
 
 const handleClose = () => {
   emit('update:modelValue', false)
-  emit('cancel')
 }
 </script>
 

@@ -33,12 +33,6 @@ export const handleError = (error: AxiosError<ApiResponse>): boolean => {
   console.warn(`[API Error] ${status} | ${backendCode}`, data)
 
   switch (backendCode) {
-    case 'AUTH_TOKEN_INVALID':
-      ElMessage.error('憑證無效，請重新登入')
-      useAuthStore().logout()
-      // 與 request refresh 失敗時一致，利於登入頁辨識「需重新登入」情境
-      window.location.href = '/login?expired=1'
-      break
     case 'AUTH_ACCESS_DENIED':
       ElMessage.warning('權限不足，無法執行此操作')
       break
