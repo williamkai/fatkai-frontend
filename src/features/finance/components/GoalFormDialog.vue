@@ -32,7 +32,17 @@ const editStatus = ref<'active' | 'completed' | 'archived'>('active')
 
 const rules: FormRules = {
   name: [{ required: true, message: '請輸入目標名稱', trigger: 'blur' }],
-  target_amount: [{ required: true, message: '請輸入目標金額', trigger: 'blur' }],
+  target_amount: [
+    { required: true, message: '請輸入目標金額', trigger: 'blur' },
+    {
+      validator: (_rule: unknown, value: string, callback: (e?: Error) => void) => {
+        const num = Number(value)
+        if (isNaN(num) || num <= 0) callback(new Error('目標金額須大於 0'))
+        else callback()
+      },
+      trigger: 'blur',
+    },
+  ],
 }
 
 const linkedAccount = computed(() =>

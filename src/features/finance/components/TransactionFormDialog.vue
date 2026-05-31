@@ -79,7 +79,17 @@ const rules: FormRules = {
   account_id: [
     { required: true, type: 'number', min: 1, message: '請選擇帳戶', trigger: 'change' },
   ],
-  amount: [{ required: true, message: '請輸入金額', trigger: 'blur' }],
+  amount: [
+    { required: true, message: '請輸入金額', trigger: 'blur' },
+    {
+      validator: (_rule: unknown, value: string, callback: (e?: Error) => void) => {
+        const num = Number(value)
+        if (isNaN(num) || num <= 0) callback(new Error('金額須大於 0'))
+        else callback()
+      },
+      trigger: 'blur',
+    },
+  ],
   transaction_at: [{ required: true, message: '請選擇日期', trigger: 'change' }],
   transaction_type: [{ required: true, message: '請選擇交易類型', trigger: 'change' }],
 }

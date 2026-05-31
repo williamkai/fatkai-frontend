@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { formatUtcIsoToLocalYmd } from '@/core/utils/date'
-import type { TransactionItem } from '../types'
+import type { TransactionItem, TransactionType } from '../types'
 
 const { dashboard, isLoading, fetchDashboard } = useFinanceDashboard()
 const { maskAmount } = useFinancePrivacy()
 
-const TYPE_COLOR_MAP: Record<string, string> = {
+const TYPE_COLOR_MAP: Record<TransactionType, string> = {
   income: 'text-green-600 dark:text-green-400',
   expense: 'text-red-500 dark:text-red-400',
   transfer: 'text-blue-500 dark:text-blue-400',
@@ -13,7 +13,7 @@ const TYPE_COLOR_MAP: Record<string, string> = {
   adjustment_sub: 'text-orange-500 dark:text-orange-400',
 }
 
-const TYPE_ICON_MAP: Record<string, string> = {
+const TYPE_ICON_MAP: Record<TransactionType, string> = {
   income: '↑',
   expense: '↓',
   transfer: '⇄',

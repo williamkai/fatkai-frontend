@@ -100,8 +100,8 @@ export function useFinanceBudgets(options?: UseFinanceBudgetsOptions): UseFinanc
       // fetchSummaries 由 watch(list) 統一觸發，避免掛載時呼叫兩次
     })
 
-    watch(list, async (newList) => {
-      if (newList.length > 0) await fetchSummaries()
+    watch(list, async () => {
+      await fetchSummaries()
     })
   }
 

@@ -60,6 +60,11 @@ const incomeDonutSeries = computed(() =>
 const incomeDonutLabels = computed(() =>
   (monthlyReport.value?.income_breakdown ?? []).map((item) => item.category_name),
 )
+const incomeDonutColors = computed((): string[] =>
+  (monthlyReport.value?.income_breakdown ?? []).map((item, i) =>
+    pickExpenseChartColor(item.category_color, i),
+  ),
+)
 const incomeCenterFormatter = computed(() => {
   const total = incomeDonutSeries.value.reduce((a, b) => a + b, 0)
   return () => `$${total.toLocaleString('zh-TW', { maximumFractionDigits: 0 })}`
@@ -201,7 +206,7 @@ const balanceColor = computed(() => {
                 <BaseDonutChart
                   :series="incomeDonutSeries"
                   :labels="incomeDonutLabels"
-                  :colors="['#10b981', '#3b82f6', '#f59e0b', '#8b5cf6', '#f43f5e']"
+                  :colors="incomeDonutColors"
                   :height="240"
                   center-label="收入"
                   :center-formatter="incomeCenterFormatter"
@@ -212,7 +217,10 @@ const balanceColor = computed(() => {
                     :key="item.category_id ?? item.category_name"
                     class="flex items-center gap-2"
                   >
-                    <div class="w-2.5 h-2.5 rounded-full bg-green-500 shrink-0" />
+                    <div
+                      class="w-2.5 h-2.5 rounded-full shrink-0"
+                      :style="item.category_color ? `background-color: ${item.category_color}` : 'background-color: #10b981'"
+                    />
                     <span class="text-xs text-gray-600 dark:text-zinc-400 flex-1 truncate">
                       {{ item.category_icon ? item.category_icon + ' ' : '' }}{{ item.category_name }}
                     </span>

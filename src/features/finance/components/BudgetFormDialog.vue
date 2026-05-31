@@ -47,6 +47,17 @@ const usedCategoryIds = computed(() => new Set(itemRows.value.map((r) => r.categ
 const rules: FormRules = {
   name: [{ required: true, message: '請輸入預算名稱', trigger: 'blur' }],
   period_type: [{ required: true, message: '請選擇週期類型', trigger: 'change' }],
+  total_limit_amount: [
+    {
+      validator: (_rule: unknown, value: string, callback: (e?: Error) => void) => {
+        if (value === '' || value === undefined) return callback()
+        const num = Number(value)
+        if (isNaN(num) || num <= 0) callback(new Error('總限額須大於 0'))
+        else callback()
+      },
+      trigger: 'blur',
+    },
+  ],
 }
 
 const resetForm = () => {
@@ -79,10 +90,12 @@ const handleSubmit = async () => {
   await formRef.value.validate(async (valid) => {
     if (!valid) return
 
-    // 驗證 items：有 category 則 limit_amount 必填
-    const hasInvalidRow = itemRows.value.some((r) => r.category_id && !r.limit_amount)
+    // 驗證 items：有 category 則 limit_amount 必填且須為正數
+    const hasInvalidRow = itemRows.value.some(
+      (r) => r.category_id && (!r.limit_amount || isNaN(Number(r.limit_amount)) || Number(r.limit_amount) <= 0),
+    )
     if (hasInvalidRow) {
-      ElMessage.warning('每個分類預算項目都必須填入金額')
+      ElMessage.warning('每個分類預算項目都必須填入有效的正數金額')
       return
     }
 

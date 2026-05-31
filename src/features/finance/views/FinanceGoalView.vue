@@ -146,7 +146,7 @@ const totalProgress = computed(() => {
           <template #prefix>$</template>
         </el-input-number>
         <el-progress
-          :percentage="Math.min(Math.round((progressInput / Number(progressTarget.target_amount)) * 100), 100)"
+          :percentage="Math.min(Math.round((progressInput / (Number(progressTarget.target_amount) || 1)) * 100), 100)"
           :stroke-width="8"
           :show-text="true"
         />

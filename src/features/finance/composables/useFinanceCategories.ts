@@ -7,7 +7,7 @@ export interface UseFinanceCategoriesReturn {
   incomeCategories: ComputedRef<CategoryItem[]>
   expenseCategories: ComputedRef<CategoryItem[]>
   isLoading: Ref<boolean>
-  fetchCategories: () => Promise<void>
+  fetchCategories: (type?: CategoryType) => Promise<void>
   createCategory: (data: CreateCategoryData) => Promise<boolean>
   updateCategory: (id: number, data: UpdateCategoryData) => Promise<boolean>
   deleteCategory: (id: number) => Promise<boolean>
