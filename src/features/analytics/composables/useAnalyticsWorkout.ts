@@ -1,5 +1,6 @@
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { formatDateLocal } from '@/core/utils/date'
+import { SystemModuleCode } from '@/core/types'
 import { analyticsAPI } from '../api'
 import type {
   ExerciseTrendChartModel,
@@ -354,7 +355,10 @@ export function useAnalyticsWorkout(): UseAnalyticsWorkoutReturn {
     }
   }
 
+  const authStore = useAuthStore()
+
   onMounted(async () => {
+    if (!authStore.hasModule(SystemModuleCode.WORKOUT_LOG)) return
     await fetchMetadata()
     await fetchDashboard()
   })
