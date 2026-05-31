@@ -45,6 +45,7 @@ export function useWorkoutLog() {
         start_date: dateRange.value.start,
         end_date: dateRange.value.end,
         keyword: keyword.value,
+        per_page: 999,
       }
 
       if (viewMode.value === 'custom' && (!params.start_date || !params.end_date)) {

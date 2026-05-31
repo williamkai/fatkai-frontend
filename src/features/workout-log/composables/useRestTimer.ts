@@ -44,8 +44,8 @@ export function useRestTimer() {
 
   const addTime = (seconds: number) => {
     if (!isRunning.value) return
-    timeLeft.value += seconds
-    totalTime.value += seconds
+    timeLeft.value = Math.max(0, timeLeft.value + seconds)
+    totalTime.value = Math.max(0, totalTime.value + seconds)
   }
   onBeforeUnmount(() => {
     stopRest()

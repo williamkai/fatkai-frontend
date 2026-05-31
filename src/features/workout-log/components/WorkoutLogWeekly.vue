@@ -15,6 +15,14 @@ const emit = defineEmits<{
 
 const selectedDateStr = ref(formatDateLocal(new Date()))
 
+watch(() => props.anchorDate, (newAnchor) => {
+  const startOfWeek = new Date(newAnchor)
+  const day = startOfWeek.getDay()
+  const diff = startOfWeek.getDate() - day + (day === 0 ? -6 : 1)
+  startOfWeek.setDate(diff)
+  selectedDateStr.value = formatDateLocal(startOfWeek)
+})
+
 const weeklyData = computed(() => {
   const startOfWeek = new Date(props.anchorDate)
   const day = startOfWeek.getDay()

@@ -23,9 +23,6 @@ const handleRemoveSet = (setIndex: number) => {
 
 const triggerRest = (set: SessionSet) => {
   emit('start-rest', set)
-  if (!set.rest_seconds) {
-    set.rest_seconds = 90
-  }
 }
 </script>
 

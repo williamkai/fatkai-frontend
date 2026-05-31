@@ -63,7 +63,7 @@ export function useWorkoutSession() {
     if (!isImport || title.value === '日常訓練' || title.value === '') {
       title.value = log.title ?? ''
     }
-    if ((!isImport || !note.value) && log.note) {
+    if ((!isImport || !note.value) && log.note != null) {
       note.value = log.note
     }
     const sortedSets = [...log.sets].sort((a, b) => {
