@@ -102,4 +102,13 @@ router.beforeEach((to, _from, next) => {
   next()
 })
 
+router.afterEach((to) => {
+  const title = to.meta?.title
+  if (title) {
+    document.title = `${title} | WilliamKai`
+  } else {
+    document.title = 'WilliamKai'
+  }
+})
+
 export default router

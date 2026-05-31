@@ -29,7 +29,7 @@ const routes: RouteRecordRaw[] = [
     path: '/auth/google/callback',
     name: 'GoogleCallback',
     component: () => import('./views/GoogleCallbackView.vue'),
-    meta: { title: 'Google 登入中...' },
+    meta: { title: 'Google 登入中...', skipGenderGate: true },
     // 不加 requiresGuest：Google redirect 回來時不限登入狀態
   },
 ]
