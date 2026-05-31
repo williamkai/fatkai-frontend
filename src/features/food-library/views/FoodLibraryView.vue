@@ -13,7 +13,7 @@ const openCreate = () => {
   showDialog.value = true
 }
 const openEdit = (food: FoodItem) => {
-  editingFood.value = food
+  editingFood.value = { ...food }
   showDialog.value = true
 }
 const handleSuccess = () => fetchFoods()
