@@ -47,6 +47,7 @@ const activityLevelOptions: { label: string; value: ActivityLevel; desc: string 
   { label: '中度活動', value: ActivityLevel.MODERATE, desc: '每週 3-5 天' },
   { label: '高度活動', value: ActivityLevel.ACTIVE, desc: '每週 6-7 天' },
   { label: '非常活躍', value: ActivityLevel.VERY_ACTIVE, desc: '每天高強度' },
+  { label: '超高活動量', value: ActivityLevel.EXTRA_ACTIVE, desc: '每天多次高強度訓練' },
 ]
 
 watch(
@@ -57,6 +58,8 @@ watch(
   ({ editData, visible }) => {
     if (visible) {
       initForm(editData)
+    } else {
+      isSubmitting.value = false
     }
   },
   { immediate: true },
@@ -67,6 +70,7 @@ const handleConfirm = () => {
     ElMessage.warning('請輸入體重')
     return
   }
+  isSubmitting.value = true
   emit('submit', { ...form })
 }
 </script>
