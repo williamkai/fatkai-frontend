@@ -57,14 +57,26 @@ const handleStatusChange = () => {
         <template #default="{ row }">
           <el-tag
             :type="
-              row.status === 'active' ? 'success' : row.status === 'pending' ? 'warning' : 'info'
+              row.status === 'active'
+                ? 'success'
+                : row.status === 'pending'
+                  ? 'warning'
+                  : row.status === 'revoked'
+                    ? 'danger'
+                    : 'info'
             "
             size="small"
             effect="light"
             round
           >
             {{
-              row.status === 'active' ? '已開通' : row.status === 'pending' ? '待審核' : '已拒絕'
+              row.status === 'active'
+                ? '已開通'
+                : row.status === 'pending'
+                  ? '待審核'
+                  : row.status === 'revoked'
+                    ? '已撤銷'
+                    : '已拒絕'
             }}
           </el-tag>
         </template>

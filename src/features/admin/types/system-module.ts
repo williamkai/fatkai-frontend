@@ -10,7 +10,7 @@ export interface UserModuleAccessItem {
   id: number
   user_id: number
   module_id: number
-  status: 'active' | 'pending' | 'rejected'
+  status: 'active' | 'pending' | 'rejected' | 'revoked'
   admin_note: string | null
   created_at: string
   updated_at: string
