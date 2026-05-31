@@ -39,17 +39,12 @@ export function useFinanceBudgets(options?: UseFinanceBudgetsOptions): UseFinanc
   }
 
   const fetchSummaries = async () => {
-    if (list.value.length === 0) return
     const currentVersion = ++summaryVersion
     isSummaryLoading.value = true
     try {
-      const results = await Promise.all(
-        list.value.map((b) => financeBudgetAPI.getSummary(b.id)),
-      )
+      const res = await financeBudgetAPI.listActiveSummaries()
       if (currentVersion !== summaryVersion) return
-      summaries.value = results
-        .filter((r) => r.result)
-        .map((r) => r.data)
+      if (res.result) summaries.value = res.data
     } catch (error: unknown) {
       if (currentVersion !== summaryVersion) return
       showComposableApiErrorToast(error, '預算摘要載入失敗')
@@ -99,7 +94,7 @@ export function useFinanceBudgets(options?: UseFinanceBudgetsOptions): UseFinanc
     )
   }
 
-  if (options?.fetchListOnMount !== false) {
+  if (options?.fetchListOnMount === true) {
     onMounted(async () => {
       await fetchData()
       // fetchSummaries 由 watch(list) 統一觸發，避免掛載時呼叫兩次

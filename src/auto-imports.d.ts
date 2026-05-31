@@ -224,7 +224,4 @@ declare global {
   // @ts-ignore
   export type { UseWorkoutHistorySelectorReturn } from './features/workout-log/composables/useWorkoutHistorySelector'
   import('./features/workout-log/composables/useWorkoutHistorySelector')
-  // @ts-ignore
-  export type { ViewMode } from './features/workout-log/composables/useWorkoutLog'
-  import('./features/workout-log/composables/useWorkoutLog')
 }

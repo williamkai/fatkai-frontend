@@ -58,7 +58,6 @@
     "UseUserProfileOptions": true,
     "UseWorkoutHistorySelectorReturn": true,
     "VNode": true,
-    "ViewMode": true,
     "WorkoutAnalyticsActiveSummaryItem": true,
     "WritableComputedRef": true,
     "acceptHMRUpdate": true,
