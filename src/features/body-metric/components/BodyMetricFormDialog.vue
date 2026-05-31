@@ -66,12 +66,17 @@ watch(
 )
 
 const handleConfirm = () => {
+  if (isSubmitting.value) return
   if (!form.weight) {
     ElMessage.warning('請輸入體重')
     return
   }
   isSubmitting.value = true
   emit('submit', { ...form })
+  // emit 是同步的，父元件非同步處理；nextTick 後重置防止 API 失敗時按鈕卡住
+  nextTick(() => {
+    isSubmitting.value = false
+  })
 }
 </script>
 
