@@ -64,8 +64,8 @@ export function useUserProfile(options: UseUserProfileOptions = {}) {
       if (res.result && res.data) {
         await refreshTokenIfSessionDriftedOnUserDetail(res.data)
         applyUserDetailToAuthStore(res.data)
+        ElMessage.success('個人資料更新成功')
       }
-      ElMessage.success('個人資料更新成功')
       return res.data
     } catch (error) {
       showComposableApiErrorToast(error, '更新個人資料失敗')
