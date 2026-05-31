@@ -2,7 +2,7 @@
 import type { BudgetItem } from '../types'
 
 const { list, summaries, isLoading, isSummaryLoading, fetchData, handleDelete } =
-  useFinanceBudgets()
+  useFinanceBudgets({ fetchListOnMount: true })
 
 const showDialog = ref(false)
 const editingItem = ref<BudgetItem | null>(null)

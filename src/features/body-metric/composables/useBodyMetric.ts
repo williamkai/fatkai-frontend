@@ -16,7 +16,7 @@ export interface UseBodyMetricOptions {
 }
 
 export function useBodyMetric(options?: UseBodyMetricOptions) {
-  const fetchListOnMount = options?.fetchListOnMount ?? true
+  const fetchListOnMount = options?.fetchListOnMount === true
   const loading = ref(false)
   const isLatestLoading = ref(false)
   const items = ref<BodyMetricItem[]>([])

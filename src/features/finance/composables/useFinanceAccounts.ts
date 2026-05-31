@@ -71,7 +71,7 @@ export function useFinanceAccounts(options?: UseFinanceAccountsOptions): UseFina
     )
   }
 
-  if (options?.fetchListOnMount !== false) {
+  if (options?.fetchListOnMount === true) {
     onMounted(() => fetchData())
   }
 

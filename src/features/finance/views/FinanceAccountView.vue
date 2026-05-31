@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { AccountItem } from '../types'
 
-const { list, isLoading, fetchData, handleDelete } = useFinanceAccounts()
+const { list, isLoading, fetchData, handleDelete } = useFinanceAccounts({ fetchListOnMount: true })
 const { amountHidden, toggleAmountHidden, maskAmount } = useFinancePrivacy()
 
 const showDialog = ref(false)

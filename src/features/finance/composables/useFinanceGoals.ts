@@ -86,7 +86,7 @@ export function useFinanceGoals(options?: UseFinanceGoalsOptions): UseFinanceGoa
     )
   }
 
-  if (options?.fetchListOnMount !== false) {
+  if (options?.fetchListOnMount === true) {
     onMounted(() => fetchData())
   }
 

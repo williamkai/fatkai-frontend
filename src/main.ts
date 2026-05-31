@@ -25,6 +25,9 @@ request.setAuthHandlers({
     // 依據下方 auth.ts 的修改，不需再傳遞 payload
     authStore.refreshSuccess()
   },
+  onTokenInvalid: () => {
+    ElMessage.error('憑證無效，請重新登入')
+  },
   onAuthFail: () => {
     authStore.logout()
     window.location.href = '/login?expired=1'

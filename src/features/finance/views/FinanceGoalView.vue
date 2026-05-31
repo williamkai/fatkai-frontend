@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { GoalItem, GoalStatus } from '../types'
 
-const { list, isLoading, queryParams, fetchData, handleDelete, updateGoalProgress } = useFinanceGoals()
+const { list, isLoading, queryParams, fetchData, handleDelete, updateGoalProgress } = useFinanceGoals({ fetchListOnMount: true })
 
 const showDialog = ref(false)
 const editingItem = ref<GoalItem | null>(null)
