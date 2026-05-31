@@ -9,15 +9,20 @@ export function useDietLog() {
   const dashboard = ref<DailyDietDashboard | null>(null)
   const selectedDate = ref<string>(formatDateLocal())
 
+  let fetchGen = 0
+
   const fetchDietData = async () => {
     if (!selectedDate.value) return
+    const gen = ++fetchGen
     loading.value = true
     try {
       const res = await dietLogAPI.getDashboard({ target_date: selectedDate.value })
+      if (gen !== fetchGen) return
       if (res.result) {
         dashboard.value = res.data
       }
     } catch (error) {
+      if (gen !== fetchGen) return
       dashboard.value = null
       showComposableApiErrorToast(error, '載入資料失敗，請稍後再試', {
         silentCodes: ['RES_NOT_FOUND'],
@@ -29,7 +34,11 @@ export function useDietLog() {
 
   const createBatchLog = async (data: BatchCreateDietLogData) => {
     try {
-      await dietLogAPI.createBatch(data)
+      const res = await dietLogAPI.createBatch(data)
+      if (!res.result) {
+        ElMessage.error(res.message || '新增紀錄失敗')
+        return false
+      }
       ElMessage.success('成功記錄飲食！')
       return true
     } catch (error) {
