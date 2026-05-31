@@ -84,6 +84,7 @@ function clampEditorHeight(px: number): number {
 const vditorRef = ref<HTMLDivElement | null>(null)
 const vditorInstance = ref<Vditor | null>(null)
 const isMounted = ref(false)
+const isVditorReady = ref(false)
 const editorHeight = ref(clampEditorHeight(props.initialEditorHeight))
 const themeStore = useThemeStore()
 const noteReaderStore = useNoteReaderStore()
@@ -142,9 +143,7 @@ const initVditor = () => {
     },
     theme: themeStore.isDark ? 'dark' : 'classic',
     after: () => {
-      if (props.modelValue && vditorInstance.value) {
-        vditorInstance.value.setValue(props.modelValue)
-      }
+      isVditorReady.value = true
       applyEditorHeightToVditor()
       applyVditorTheme()
     },
@@ -174,7 +173,8 @@ onBeforeUnmount(() => {
 watch(
   () => props.modelValue,
   (newVal) => {
-    if (vditorInstance.value && newVal !== vditorInstance.value.getValue()) {
+    if (!isVditorReady.value || !vditorInstance.value) return
+    if (newVal !== vditorInstance.value.getValue()) {
       vditorInstance.value.setValue(newVal)
     }
   },
