@@ -263,6 +263,7 @@ export function useOnboardingBodyStep(): UseOnboardingBodyStepReturn {
   })
 
   const submitBodyAndGoHome = async () => {
+    if (isSubmitting.value) return
     if (!bodyForm.weight || bodyForm.weight <= 0) {
       ElMessage.warning('請輸入有效體重')
       return
