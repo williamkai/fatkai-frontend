@@ -31,6 +31,7 @@ export interface UpdateExerciseData {
 
 export interface ExerciseQueryParams {
   keyword?: string
+  part?: string
   page?: number
   per_page?: number
   scope?: ExerciseScope

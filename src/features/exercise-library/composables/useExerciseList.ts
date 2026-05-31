@@ -24,6 +24,7 @@ export function useExerciseList(options?: UseExerciseListOptions) {
     page: 1,
     per_page: 12,
     keyword: '',
+    part: '',
     scope: 'smart',
     sort_by: 'updated_at',
     order: 'desc',

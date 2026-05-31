@@ -3,6 +3,7 @@ import type { ExerciseScope } from '../types'
 
 interface Props {
   keyword?: string
+  part?: string
   scope?: ExerciseScope
   sortBy?: string
   order?: string
@@ -11,6 +12,7 @@ interface Props {
 
 interface Emits {
   (e: 'update:keyword', val: string): void
+  (e: 'update:part', val: string): void
   (e: 'update:scope', val: ExerciseScope): void
   (e: 'update:sortBy', val: string): void
   (e: 'update:order', val: string): void
@@ -21,6 +23,7 @@ interface Emits {
 
 const props = withDefaults(defineProps<Props>(), {
   keyword: '',
+  part: '',
   scope: 'smart',
   sortBy: 'updated_at',
   order: 'desc',
@@ -57,8 +60,8 @@ const SCOPE_CONFIG: Record<ExerciseScope, { label: string; desc: string; placeho
   },
 }
 
-const handleChipClick = (part: string) => {
-  emit('update:keyword', part)
+const handleChipClick = (partValue: string) => {
+  emit('update:part', partValue)
   emit('search')
 }
 
@@ -148,17 +151,17 @@ const handleToggleOrder = () => {
       >
         <div class="flex-1 overflow-x-auto flex gap-1.5 custom-scrollbar pb-0.5 md:pb-0">
           <button
-            v-for="part in BODY_PARTS"
-            :key="part.label"
-            @click="handleChipClick(part.value)"
+            v-for="partItem in BODY_PARTS"
+            :key="partItem.label"
+            @click="handleChipClick(partItem.value)"
             class="px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap border active:scale-95"
             :class="
-              keyword === part.value || (part.value === '' && keyword === '')
+              part === partItem.value || (partItem.value === '' && !part)
                 ? 'bg-orange-600 text-white border-orange-600 shadow-md shadow-orange-500/20'
                 : 'bg-gray-50 dark:bg-zinc-900/50 text-gray-600 dark:text-gray-300 border-transparent hover:bg-gray-100 dark:hover:bg-zinc-700'
             "
           >
-            {{ part.label }}
+            {{ partItem.label }}
           </button>
         </div>
       </div>
