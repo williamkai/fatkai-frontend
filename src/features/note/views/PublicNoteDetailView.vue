@@ -21,6 +21,8 @@ const fetchNoteData = async () => {
 
 const goBack = () => router.push({ name: 'PublicNoteList' })
 
+watch(() => route.params.id, fetchNoteData)
+
 onMounted(fetchNoteData)
 </script>
 
