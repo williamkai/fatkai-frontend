@@ -18,8 +18,6 @@ export interface PaginatedData<T> {
   total_pages: number
 }
 
-export type FoodScope = 'all' | 'mine' | 'smart'
-export type ExerciseScope = 'all' | 'mine' | 'smart'
 
 export enum UserRole {
   USER = 'user',

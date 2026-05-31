@@ -2,13 +2,7 @@ import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { confirmAndDelete } from '@/core/ui/confirmDelete'
 import { formatDateLocal } from '@/core/utils/date'
 import { workoutLogAPI } from '../api'
-import type {
-  CreateWorkoutLogData,
-  UpdateWorkoutLogData,
-  WorkoutLogItem,
-  WorkoutLogQueryParams,
-} from '../types'
-export type ViewMode = 'week' | 'month' | 'custom'
+import type { CreateWorkoutLogData, UpdateWorkoutLogData, WorkoutLogItem, WorkoutLogQueryParams, ViewMode } from '../types'
 
 export function useWorkoutLog() {
   const loading = ref(false)

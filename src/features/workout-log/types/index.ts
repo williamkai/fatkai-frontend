@@ -1,3 +1,5 @@
+export type ViewMode = 'week' | 'month' | 'custom'
+
 export interface WorkoutSetItem {
   id: number
   session_id: number

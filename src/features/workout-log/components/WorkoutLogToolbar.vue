@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { ViewMode } from '../composables/useWorkoutLog'
+import type { ViewMode } from '../types'
 
 interface Props {
   viewMode: ViewMode | 'custom'

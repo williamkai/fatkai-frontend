@@ -2,14 +2,13 @@
  * _template — scaffold for feature types.
  * Replace all "Template" prefixes with your feature name.
  */
-import type { FoodScope } from '@/core/types'
 
 // ─── Query params ───────────────────────────────────────────────────────────
 export interface TemplateQueryParams {
   page?: number
   per_page?: number
   keyword?: string
-  scope?: FoodScope // remove if feature has no scope filter
+  scope?: 'all' | 'mine' | 'smart' // remove if feature has no scope filter
   sort_by?: string
   order?: 'asc' | 'desc'
 }
