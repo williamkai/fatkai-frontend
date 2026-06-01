@@ -19,59 +19,78 @@ const props = withDefaults(
   },
 )
 
-const isDark = computed(() => document.documentElement.classList.contains('dark'))
+const themeStore = useThemeStore()
 
-const finalOptions = computed<ApexOptions>(() => ({
-  chart: {
-    fontFamily: 'inherit',
-    background: 'transparent',
-    toolbar: { show: false },
-    animations: { enabled: true, easing: 'easeinout', speed: 800 },
-  },
-  theme: { mode: isDark.value ? 'dark' : 'light' },
-  labels: props.labels,
-  colors: props.colors,
-  dataLabels: { enabled: false },
-  legend: { position: 'bottom' },
-  plotOptions: {
-    pie: {
-      donut: {
-        size: '70%',
-        labels: {
-          show: true,
-          name: {
-            fontSize: props.fontSize ?? '11px',
-            offsetY: -4,
-          },
-          value: {
-            fontSize: props.fontSize ? `${parseInt(props.fontSize) + 3}px` : '14px',
-            fontWeight: 'bold',
-            offsetY: 4,
-          },
-          total: {
+const labelColor = computed(() => (themeStore.isDark ? '#e4e4e7' : '#374151'))
+
+const finalOptions = computed<ApexOptions>(() => {
+  const isDark = themeStore.isDark
+  const textColor = labelColor.value
+
+  return {
+    chart: {
+      fontFamily: 'inherit',
+      background: 'transparent',
+      toolbar: { show: false },
+      animations: { enabled: true, easing: 'easeinout', speed: 800 },
+    },
+    theme: { mode: isDark ? 'dark' : 'light' },
+    labels: props.labels,
+    colors: props.colors,
+    dataLabels: { enabled: false },
+    legend: {
+      position: 'bottom',
+      labels: { colors: textColor },
+    },
+    plotOptions: {
+      pie: {
+        donut: {
+          size: '70%',
+          labels: {
             show: true,
-            label: props.centerLabel,
-            fontSize: props.fontSize ?? '11px',
-            formatter:
-              props.centerFormatter ??
-              (() => {
-                const total = props.series.reduce((a, b) => a + b, 0)
-                return `${Math.round(total)}`
-              }),
+            name: {
+              fontSize: props.fontSize ?? '11px',
+              offsetY: -4,
+              color: textColor,
+            },
+            value: {
+              fontSize: props.fontSize ? `${parseInt(props.fontSize) + 3}px` : '14px',
+              fontWeight: 'bold',
+              offsetY: 4,
+              color: textColor,
+            },
+            total: {
+              show: true,
+              label: props.centerLabel,
+              fontSize: props.fontSize ?? '11px',
+              color: textColor,
+              formatter:
+                props.centerFormatter ??
+                (() => {
+                  const total = props.series.reduce((a, b) => a + b, 0)
+                  return `${Math.round(total)}`
+                }),
+            },
           },
         },
       },
     },
-  },
-  tooltip: {
-    theme: isDark.value ? 'dark' : 'light',
-    y: { formatter: (val: number) => `${Math.round(val)} kcal` },
-  },
-}))
+    tooltip: {
+      theme: isDark ? 'dark' : 'light',
+      y: { formatter: (val: number) => `${Math.round(val)} kcal` },
+    },
+  }
+})
 </script>
 
 <template>
   <div class="w-full">
-    <VueApexCharts type="donut" :height="height" :options="finalOptions" :series="series" />
+    <VueApexCharts
+      :key="String(themeStore.isDark)"
+      type="donut"
+      :height="height"
+      :options="finalOptions"
+      :series="series"
+    />
   </div>
 </template>

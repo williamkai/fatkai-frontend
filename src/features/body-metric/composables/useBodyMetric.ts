@@ -16,8 +16,9 @@ export interface UseBodyMetricOptions {
 }
 
 export function useBodyMetric(options?: UseBodyMetricOptions) {
-  const fetchListOnMount = options?.fetchListOnMount ?? true
+  const fetchListOnMount = options?.fetchListOnMount === true
   const loading = ref(false)
+  const isLatestLoading = ref(false)
   const items = ref<BodyMetricItem[]>([])
   const total = ref(0)
 
@@ -50,7 +51,7 @@ export function useBodyMetric(options?: UseBodyMetricOptions) {
   }
 
   const fetchLatestBodyMetric = async () => {
-    loading.value = true
+    isLatestLoading.value = true
     try {
       const res = await bodyMetricAPI.get_latest(queryLatestParams)
       if (res.result) {
@@ -60,7 +61,7 @@ export function useBodyMetric(options?: UseBodyMetricOptions) {
       latestItem.value = null
       showComposableApiErrorToast(error, '載入最新身體數據失敗', { silentCodes: ['RES_NOT_FOUND'] })
     } finally {
-      loading.value = false
+      isLatestLoading.value = false
     }
   }
 
@@ -114,6 +115,7 @@ export function useBodyMetric(options?: UseBodyMetricOptions) {
 
   return {
     loading,
+    isLatestLoading,
     items,
     total,
     queryParams,

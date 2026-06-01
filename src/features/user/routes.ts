@@ -5,7 +5,7 @@ const routes: RouteRecordRaw[] = [
     path: '/user/profile',
     name: 'UserProfile',
     component: () => import('./views/UserProfileView.vue'),
-    meta: { title: '用戶資料', requiresAuth: true },
+    meta: { title: '用戶資料', requiresAuth: true, skipGenderGate: true },
   },
 ]
 

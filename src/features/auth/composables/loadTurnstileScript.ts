@@ -18,6 +18,11 @@ export function loadTurnstileScript(): Promise<void> {
   loadPromise = new Promise<void>((resolve, reject) => {
     const existing = document.querySelector(`script[src="${SCRIPT_SRC}"]`)
     if (existing) {
+      // script tag 已存在但 load 事件可能已觸發（例如 HMR 後模組重置）
+      if (window.turnstile) {
+        resolve()
+        return
+      }
       existing.addEventListener('load', () => resolve(), { once: true })
       existing.addEventListener(
         'error',

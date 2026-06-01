@@ -109,6 +109,11 @@ export const encodeLocalYmdAndTimeToApiIsoUtc = (dateYmd: string, timeHmOrHms: s
   ) {
     throw new Error('無效的本地日期或時間格式')
   }
+  if (mo < 1 || mo > 12) throw new Error(`無效的月份：${mo}`)
+  if (d < 1 || d > 31) throw new Error(`無效的日期：${d}`)
+  if (h < 0 || h > 23) throw new Error(`無效的小時：${h}`)
+  if (mi < 0 || mi > 59) throw new Error(`無效的分鐘：${mi}`)
+  if (s < 0 || s > 59) throw new Error(`無效的秒數：${s}`)
   const local = new Date(y, mo - 1, d, h, mi, s)
   if (Number.isNaN(local.getTime())) {
     throw new Error('無效的本地日期時間組合')

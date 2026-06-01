@@ -11,7 +11,8 @@ export function useNoteUpload() {
       if (res.result && res.data) {
         const rawUrl = res.data.url
         const fullUrl = rawUrl.startsWith('http') ? rawUrl : `${baseURL}${rawUrl}`
-        const markdown = `![${file.name}](${fullUrl})\n`
+        const safeAltText = file.name.replace(/[[\]()]/g, '')
+        const markdown = `![${safeAltText}](${fullUrl})\n`
         ElMessage.success('圖片上傳成功')
         return { markdown, error: null }
       } else {

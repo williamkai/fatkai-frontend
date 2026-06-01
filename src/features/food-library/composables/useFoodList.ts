@@ -52,7 +52,7 @@ export function useFoodList(options?: UseFoodListOptions) {
   }
 
   const handleDelete = (id: number) => {
-    baseDelete(id, '確定要刪除這個食物嗎？', (err: unknown) => {
+    return baseDelete(id, '確定要刪除這個食物嗎？', (err: unknown) => {
       showComposableApiErrorToast(err, '刪除失敗，請稍後再試')
     })
   }

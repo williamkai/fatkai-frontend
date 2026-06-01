@@ -2,13 +2,7 @@ import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { confirmAndDelete } from '@/core/ui/confirmDelete'
 import { formatDateLocal } from '@/core/utils/date'
 import { workoutLogAPI } from '../api'
-import type {
-  CreateWorkoutLogData,
-  UpdateWorkoutLogData,
-  WorkoutLogItem,
-  WorkoutLogQueryParams,
-} from '../types'
-export type ViewMode = 'week' | 'month' | 'custom'
+import type { CreateWorkoutLogData, UpdateWorkoutLogData, WorkoutLogItem, WorkoutLogQueryParams, ViewMode } from '../types'
 
 export function useWorkoutLog() {
   const loading = ref(false)
@@ -51,6 +45,7 @@ export function useWorkoutLog() {
         start_date: dateRange.value.start,
         end_date: dateRange.value.end,
         keyword: keyword.value,
+        per_page: 100,
       }
 
       if (viewMode.value === 'custom' && (!params.start_date || !params.end_date)) {

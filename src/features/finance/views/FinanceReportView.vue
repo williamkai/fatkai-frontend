@@ -1,0 +1,296 @@
+<script setup lang="ts">
+import type { ApexOptions } from 'apexcharts'
+
+const {
+  monthlyReport,
+  trendReport,
+  isMonthlyLoading,
+  isTrendLoading,
+  selectedYear,
+  selectedMonth,
+  trendMonths,
+} = useFinanceReports()
+
+const currentYear = new Date().getFullYear()
+const yearOptions = Array.from({ length: 5 }, (_, i) => currentYear - i)
+const monthOptions = Array.from({ length: 12 }, (_, i) => ({ label: `${i + 1} 月`, value: i + 1 }))
+const trendMonthOptions = [
+  { label: '3 個月', value: 3 },
+  { label: '6 個月', value: 6 },
+  { label: '12 個月', value: 12 },
+]
+
+// 月報表：支出圓餅圖資料
+const expenseDonutSeries = computed(() =>
+  (monthlyReport.value?.expense_breakdown ?? []).map((item) => parseFloat(item.amount)),
+)
+const expenseDonutLabels = computed(() =>
+  (monthlyReport.value?.expense_breakdown ?? []).map((item) => item.category_name),
+)
+const EXPENSE_CHART_DEFAULT_COLORS = [
+  '#10b981',
+  '#6366f1',
+  '#f59e0b',
+  '#ef4444',
+  '#8b5cf6',
+  '#3b82f6',
+  '#f43f5e',
+] as const
+
+const pickExpenseChartColor = (color: string | null, index: number): string => {
+  if (color) return color
+  return EXPENSE_CHART_DEFAULT_COLORS[index % EXPENSE_CHART_DEFAULT_COLORS.length] ?? '#10b981'
+}
+
+const expenseDonutColors = computed((): string[] =>
+  (monthlyReport.value?.expense_breakdown ?? []).map((item, i) =>
+    pickExpenseChartColor(item.category_color, i),
+  ),
+)
+
+const expenseCenterFormatter = computed(() => {
+  const total = expenseDonutSeries.value.reduce((a, b) => a + b, 0)
+  return () => `$${total.toLocaleString('zh-TW', { maximumFractionDigits: 0 })}`
+})
+
+// 月報表：收入圓餅圖資料
+const incomeDonutSeries = computed(() =>
+  (monthlyReport.value?.income_breakdown ?? []).map((item) => parseFloat(item.amount)),
+)
+const incomeDonutLabels = computed(() =>
+  (monthlyReport.value?.income_breakdown ?? []).map((item) => item.category_name),
+)
+const incomeDonutColors = computed((): string[] =>
+  (monthlyReport.value?.income_breakdown ?? []).map((item, i) =>
+    pickExpenseChartColor(item.category_color, i),
+  ),
+)
+const incomeCenterFormatter = computed(() => {
+  const total = incomeDonutSeries.value.reduce((a, b) => a + b, 0)
+  return () => `$${total.toLocaleString('zh-TW', { maximumFractionDigits: 0 })}`
+})
+
+// 趨勢折線圖資料
+const trendCategories = computed(() =>
+  (trendReport.value?.months ?? []).map((m) => `${m.year}/${m.month}`),
+)
+const trendSeries = computed<ApexOptions['series']>(() => [
+  {
+    name: '收入',
+    data: (trendReport.value?.months ?? []).map((m) => parseFloat(m.income)),
+  },
+  {
+    name: '支出',
+    data: (trendReport.value?.months ?? []).map((m) => parseFloat(m.expense)),
+  },
+  {
+    name: '結餘',
+    data: (trendReport.value?.months ?? []).map((m) => parseFloat(m.balance)),
+  },
+])
+
+const hasTrendData = computed(() => (trendReport.value?.months?.length ?? 0) > 0)
+
+const trendChartOptions = computed<ApexOptions>(() => ({
+  colors: ['#10b981', '#ef4444', '#6366f1'],
+  yaxis: {
+    labels: {
+      formatter: (val: number) => `$${val.toLocaleString('zh-TW', { maximumFractionDigits: 0 })}`,
+    },
+  },
+  tooltip: {
+    y: {
+      formatter: (val: number) =>
+        `$${val.toLocaleString('zh-TW', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`,
+    },
+  },
+}))
+
+const formatAmount = (val: string) =>
+  `$${Number(val).toLocaleString('zh-TW', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`
+
+const balanceColor = computed(() => {
+  const balance = Number(monthlyReport.value?.balance ?? 0)
+  return balance >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-500 dark:text-red-400'
+})
+</script>
+
+<template>
+  <div class="space-y-8">
+    <!-- === 月報表區塊 === -->
+    <section class="space-y-4">
+      <div class="flex items-center justify-between flex-wrap gap-3">
+        <h2 class="text-lg font-bold text-gray-700 dark:text-zinc-200">月度報表</h2>
+        <div class="flex items-center gap-2">
+          <el-select v-model="selectedYear" class="w-24!" size="small">
+            <el-option v-for="y in yearOptions" :key="y" :label="`${y} 年`" :value="y" />
+          </el-select>
+          <el-select v-model="selectedMonth" class="w-20!" size="small">
+            <el-option v-for="m in monthOptions" :key="m.value" :label="m.label" :value="m.value" />
+          </el-select>
+        </div>
+      </div>
+
+      <div class="relative min-h-40">
+        <BaseLoading :active="isMonthlyLoading" text="載入月報表..." theme="green" />
+
+        <template v-if="!isMonthlyLoading && monthlyReport">
+          <!-- 月度摘要卡 -->
+          <div class="grid grid-cols-3 gap-4 mb-6">
+            <BaseCard :hoverable="false" class="!p-4 text-center">
+              <p class="text-xs text-gray-400 dark:text-zinc-500 mb-1">本月收入</p>
+              <p class="text-xl font-black text-green-600 dark:text-green-400 tabular-nums">
+                {{ formatAmount(monthlyReport.total_income) }}
+              </p>
+            </BaseCard>
+            <BaseCard :hoverable="false" class="!p-4 text-center">
+              <p class="text-xs text-gray-400 dark:text-zinc-500 mb-1">本月支出</p>
+              <p class="text-xl font-black text-red-500 dark:text-red-400 tabular-nums">
+                {{ formatAmount(monthlyReport.total_expense) }}
+              </p>
+            </BaseCard>
+            <BaseCard :hoverable="false" class="!p-4 text-center">
+              <p class="text-xs text-gray-400 dark:text-zinc-500 mb-1">本月結餘</p>
+              <p class="text-xl font-black tabular-nums" :class="balanceColor">
+                {{ formatAmount(monthlyReport.balance) }}
+              </p>
+            </BaseCard>
+          </div>
+
+          <!-- 圓餅圖 -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <!-- 支出分類 -->
+            <BaseCard :hoverable="false">
+              <h3 class="text-sm font-bold text-gray-600 dark:text-zinc-300 mb-4">支出分類</h3>
+              <div v-if="expenseDonutSeries.length > 0">
+                <BaseDonutChart
+                  :series="expenseDonutSeries"
+                  :labels="expenseDonutLabels"
+                  :colors="expenseDonutColors"
+                  :height="240"
+                  center-label="支出"
+                  :center-formatter="expenseCenterFormatter"
+                />
+                <!-- 明細列表 -->
+                <div class="mt-4 space-y-2">
+                  <div
+                    v-for="item in monthlyReport.expense_breakdown"
+                    :key="item.category_id ?? item.category_name"
+                    class="flex items-center gap-2"
+                  >
+                    <div
+                      class="w-2.5 h-2.5 rounded-full shrink-0"
+                      :style="item.category_color ? `background-color: ${item.category_color}` : 'background-color: #10b981'"
+                    />
+                    <span class="text-xs text-gray-600 dark:text-zinc-400 flex-1 truncate">
+                      {{ item.category_icon ? item.category_icon + ' ' : '' }}{{ item.category_name }}
+                    </span>
+                    <span class="text-xs font-semibold text-gray-700 dark:text-zinc-300 tabular-nums">
+                      {{ formatAmount(item.amount) }}
+                    </span>
+                    <span class="text-xs text-gray-400 dark:text-zinc-500 w-8 text-right">
+                      {{ item.percentage.toFixed(1) }}%
+                    </span>
+                  </div>
+                </div>
+              </div>
+              <div v-else class="text-center py-10 text-sm text-gray-400 dark:text-zinc-500">
+                本月無支出記錄
+              </div>
+            </BaseCard>
+
+            <!-- 收入分類 -->
+            <BaseCard :hoverable="false">
+              <h3 class="text-sm font-bold text-gray-600 dark:text-zinc-300 mb-4">收入分類</h3>
+              <div v-if="incomeDonutSeries.length > 0">
+                <BaseDonutChart
+                  :series="incomeDonutSeries"
+                  :labels="incomeDonutLabels"
+                  :colors="incomeDonutColors"
+                  :height="240"
+                  center-label="收入"
+                  :center-formatter="incomeCenterFormatter"
+                />
+                <div class="mt-4 space-y-2">
+                  <div
+                    v-for="item in monthlyReport.income_breakdown"
+                    :key="item.category_id ?? item.category_name"
+                    class="flex items-center gap-2"
+                  >
+                    <div
+                      class="w-2.5 h-2.5 rounded-full shrink-0"
+                      :style="item.category_color ? `background-color: ${item.category_color}` : 'background-color: #10b981'"
+                    />
+                    <span class="text-xs text-gray-600 dark:text-zinc-400 flex-1 truncate">
+                      {{ item.category_icon ? item.category_icon + ' ' : '' }}{{ item.category_name }}
+                    </span>
+                    <span class="text-xs font-semibold text-gray-700 dark:text-zinc-300 tabular-nums">
+                      {{ formatAmount(item.amount) }}
+                    </span>
+                    <span class="text-xs text-gray-400 dark:text-zinc-500 w-8 text-right">
+                      {{ item.percentage.toFixed(1) }}%
+                    </span>
+                  </div>
+                </div>
+              </div>
+              <div v-else class="text-center py-10 text-sm text-gray-400 dark:text-zinc-500">
+                本月無收入記錄
+              </div>
+            </BaseCard>
+          </div>
+        </template>
+
+        <div v-if="!isMonthlyLoading && !monthlyReport" class="text-center py-10 text-sm text-gray-400 dark:text-zinc-500">
+          無法載入月報表
+        </div>
+      </div>
+    </section>
+
+    <!-- === 趨勢圖區塊 === -->
+    <section class="space-y-4">
+      <div class="flex items-center justify-between flex-wrap gap-3">
+        <h2 class="text-lg font-bold text-gray-700 dark:text-zinc-200">收支趨勢</h2>
+        <div class="flex gap-2">
+          <button
+            v-for="opt in trendMonthOptions"
+            :key="opt.value"
+            @click="trendMonths = opt.value"
+            class="px-3 py-1 rounded-full text-xs font-semibold transition-all duration-200"
+            :class="trendMonths === opt.value
+              ? 'bg-green-600 text-white shadow-md shadow-green-500/20'
+              : 'bg-white dark:bg-zinc-800 text-gray-500 dark:text-zinc-400 border border-gray-200 dark:border-zinc-700 hover:border-green-400'"
+          >
+            {{ opt.label }}
+          </button>
+        </div>
+      </div>
+
+      <BaseCard :hoverable="false">
+        <div class="relative min-h-40">
+          <BaseLoading :active="isTrendLoading" text="載入趨勢中..." theme="green" />
+          <div v-if="!isTrendLoading && hasTrendData">
+            <BaseChart
+              type="area"
+              :height="300"
+              :series="trendSeries"
+              :categories="trendCategories"
+              :options="trendChartOptions"
+            />
+          </div>
+          <div
+            v-else-if="!isTrendLoading && trendReport"
+            class="text-center py-10 text-sm text-gray-400 dark:text-zinc-500"
+          >
+            尚無趨勢資料
+          </div>
+          <div
+            v-else-if="!isTrendLoading && !trendReport"
+            class="text-center py-10 text-sm text-gray-400 dark:text-zinc-500"
+          >
+            無法載入趨勢資料
+          </div>
+        </div>
+      </BaseCard>
+    </section>
+  </div>
+</template>

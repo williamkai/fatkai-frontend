@@ -1,5 +1,5 @@
-import type { GoalType } from '@/features/user/types'
 import type { ActivityLevel } from '@/core/types'
+import type { BodyGoalType } from '@/features/user/types'
 
 export type ViewMode = 'week' | 'month' | 'custom'
 
@@ -12,7 +12,7 @@ export interface BodyMetricItem {
   activity_level: ActivityLevel | null
   bmr: number | null
   tdee: number | null
-  goal_type: GoalType
+  goal_type: BodyGoalType
   calorie_offset: number
   target_calories: number | null
 }

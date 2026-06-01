@@ -21,13 +21,12 @@ const { foodList, queryParams, handleSearch, isLoading, fetchFoods, totalItems, 
 const { basket, addToBasket, removeFromBasket, clearBasket, basketTotalCalories } = useDietBasket()
 const showCreateDialog = ref(false)
 const isBasketExpanded = ref(true)
-let resetListTimeout: ReturnType<typeof setTimeout> | null = null
-
+let resetListTimeout: ReturnType<typeof setTimeout> | undefined
 watch(
   () => props.visible,
   async (isOpen) => {
     if (isOpen) {
-      clearTimeout(resetListTimeout ?? undefined)
+      clearTimeout(resetListTimeout)
       clearBasket()
       queryParams.keyword = ''
       queryParams.scope = 'smart'
@@ -41,23 +40,23 @@ watch(
   },
 )
 
-let searchTimeout: ReturnType<typeof setTimeout> | null = null
+let searchTimeout: ReturnType<typeof setTimeout> | undefined
 watch(
   () => queryParams.keyword,
   () => {
-    clearTimeout(searchTimeout ?? undefined)
+    clearTimeout(searchTimeout)
     searchTimeout = setTimeout(() => {
       handleSearch()
     }, 500)
   },
 )
 onBeforeUnmount(() => {
-  if (searchTimeout) clearTimeout(searchTimeout)
-  clearTimeout(resetListTimeout ?? undefined)
+  clearTimeout(searchTimeout)
+  clearTimeout(resetListTimeout)
 })
 
 const handleAddToBasket = (food: FoodItem) => {
-  addToBasket(food, props.defaultMealType, props.recordDate)
+  addToBasket(food, props.recordDate)
   if (!isBasketExpanded.value) isBasketExpanded.value = true
 }
 
@@ -249,7 +248,7 @@ const closeDrawer = () => emit('update:visible', false)
 
           <div v-show="isBasketExpanded" class="transition-all duration-300 ease-in-out">
             <div class="overflow-y-auto p-4 space-y-3 custom-scrollbar max-h-[30vh]">
-              <div v-for="(item, idx) in basket" :key="idx" class="flex items-center gap-3">
+              <div v-for="(item, idx) in basket" :key="item.food_item_id" class="flex items-center gap-3">
                 <button
                   @click="removeFromBasket(idx)"
                   class="shrink-0 w-8 h-8 flex items-center justify-center rounded-full text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"

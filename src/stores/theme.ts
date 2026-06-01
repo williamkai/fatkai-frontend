@@ -28,6 +28,8 @@ export const useThemeStore = defineStore(
     }
   },
   {
-    persist: true,
+    persist: {
+      pick: ['theme'],
+    },
   },
 )

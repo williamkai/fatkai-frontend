@@ -24,6 +24,7 @@ export function useExerciseList(options?: UseExerciseListOptions) {
     page: 1,
     per_page: 12,
     keyword: '',
+    part: '',
     scope: 'smart',
     sort_by: 'updated_at',
     order: 'desc',
@@ -52,7 +53,7 @@ export function useExerciseList(options?: UseExerciseListOptions) {
   }
 
   const handleDelete = (id: number) => {
-    baseDelete(id, '刪除後無法復原，確定要繼續嗎？', (err: unknown) => {
+    return baseDelete(id, '刪除後無法復原，確定要繼續嗎？', (err: unknown) => {
       showComposableApiErrorToast(err, '刪除失敗，請稍後再試')
     })
   }

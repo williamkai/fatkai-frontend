@@ -25,6 +25,8 @@ interface RefreshResponse {
 export interface AuthHandlers {
   onRefreshSuccess: (data: RefreshResponse) => void
   onAuthFail: () => void
+  /** AUTH_TOKEN_INVALID：憑證本身無效時的通知（UI 提示責任由外部承擔，不在 HTTP 層） */
+  onTokenInvalid?: () => void
 }
 
 /** 避免舊 Bearer 蓋過 Cookie（防禦性） */
@@ -66,11 +68,6 @@ class RequestHttp {
   }
 
   private setupInterceptors() {
-    this.service.interceptors.request.use(
-      (config: InternalAxiosRequestConfig) => config,
-      (error) => Promise.reject(error),
-    )
-
     this.service.interceptors.response.use(
       (response: AxiosResponse) => response,
       (error: AxiosError<ApiResponse>) => this.handleResponseError(error),
@@ -129,7 +126,7 @@ class RequestHttp {
             // 清除 Cookie 失敗仍繼續登出前端狀態
           }
 
-          // 修改：將登出與頁面跳轉的邏輯委派給外部 callback
+          // 將登出與頁面跳轉的邏輯委派給外部 callback
           if (this.authHandlers) {
             this.authHandlers.onAuthFail()
           } else {
@@ -141,6 +138,35 @@ class RequestHttp {
         } finally {
           this.isRefreshing = false
         }
+      }
+
+      // AUTH_TOKEN_INVALID：憑證本身無效（非過期），需先清除後端 session 再登出。
+      // 與 AUTH_TOKEN_EXPIRED refresh 失敗路徑對齊，await logout 確保 HttpOnly Cookie 被後端清除。
+      if (code === 'AUTH_TOKEN_INVALID') {
+        if (this.authHandlers?.onTokenInvalid) {
+          this.authHandlers.onTokenInvalid()
+        } else {
+          // Fallback：未注入 handler 時仍給使用者提示
+          ElMessage.error('憑證無效，請重新登入')
+        }
+        try {
+          await axios.post(`${this.baseURL}/v1/auth/logout`, {}, { withCredentials: true })
+        } catch {
+          // Cookie 清除失敗仍繼續登出前端狀態
+        }
+        if (this.authHandlers) {
+          this.authHandlers.onAuthFail()
+        } else {
+          window.location.href = '/login?expired=1'
+        }
+        return Promise.reject(
+          new AppError({
+            message: error.response?.data?.message || '憑證無效，請重新登入',
+            code: 'AUTH_TOKEN_INVALID',
+            status: error.response?.status || 401,
+            handled: true,
+          }),
+        )
       }
     }
 

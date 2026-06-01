@@ -1,8 +1,8 @@
 import type { ComputedRef, Ref } from 'vue'
 
-import { formatDateLocal } from '@/core/utils/date'
 import { ActivityLevel } from '@/core/types'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
+import { formatDateLocal } from '@/core/utils/date'
 import { bodyMetricAPI } from '@/features/body-metric/api'
 import type { CreateBodyMetricData } from '@/features/body-metric/types'
 import { userAPI } from '@/features/user/api'
@@ -11,7 +11,7 @@ import {
   applyUserDetailToAuthStore,
   refreshTokenIfSessionDriftedOnUserDetail,
 } from '@/features/user/composables/userDetailSession'
-import type { GoalType, UpdateProfileData } from '@/features/user/types'
+import type { BodyGoalType, UpdateProfileData } from '@/features/user/types'
 
 import { DIET_MACRO_PRESETS, type DietMacroPresetId } from '../constants/dietMacroPresets'
 
@@ -116,7 +116,7 @@ export function useOnboardingProfileWizard(): UseOnboardingProfileWizardReturn {
           profileForm.carbs_ratio = pr.carbs_ratio ?? 50
           profileForm.protein_ratio = pr.protein_ratio ?? 20
           profileForm.fat_ratio = pr.fat_ratio ?? 30
-          profileForm.goal_type = (pr.goal_type ?? 'maintain') as GoalType
+          profileForm.goal_type = (pr.goal_type ?? 'maintain') as BodyGoalType
           profileForm.calorie_offset = pr.calorie_offset ?? 0
           profileForm.target_weight_kg = pr.target_weight_kg ?? null
         }
@@ -263,6 +263,7 @@ export function useOnboardingBodyStep(): UseOnboardingBodyStepReturn {
   })
 
   const submitBodyAndGoHome = async () => {
+    if (isSubmitting.value) return
     if (!bodyForm.weight || bodyForm.weight <= 0) {
       ElMessage.warning('請輸入有效體重')
       return

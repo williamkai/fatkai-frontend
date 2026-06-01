@@ -27,7 +27,17 @@ const rules = reactive<FormRules>({
   ],
   password: [
     { required: true, message: '請輸入密碼', trigger: 'blur' },
-    { min: 6, message: '密碼長度至少需要 6 個字元', trigger: 'blur' },
+    { min: 8, message: '密碼長度至少需要 8 個字元', trigger: 'blur' },
+    {
+      validator: (_rule: unknown, value: string, callback: (e?: Error) => void) => {
+        if (!value) return callback()
+        if (!/[A-Z]/.test(value)) return callback(new Error('密碼需包含至少一個大寫字母'))
+        if (!/[a-z]/.test(value)) return callback(new Error('密碼需包含至少一個小寫字母'))
+        if (!/[0-9]/.test(value)) return callback(new Error('密碼需包含至少一個數字'))
+        callback()
+      },
+      trigger: 'blur',
+    },
   ],
   confirmPassword: [
     {
@@ -146,7 +156,7 @@ const handleSubmit = async () => {
               v-model="registerForm.password"
               type="password"
               size="large"
-              placeholder="請設定至少 6 碼密碼"
+              placeholder="至少 8 碼，需含大小寫字母與數字"
               show-password
               autocomplete="new-password"
               class="custom-input app-form-input-auth app-form-input-focus-emerald"

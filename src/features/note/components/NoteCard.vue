@@ -20,6 +20,8 @@ const getCoverImage = (content: string): string | null => {
   return match?.[1] ?? null
 }
 
+const coverImage = computed(() => getCoverImage(props.note.content))
+
 const getCleanPreview = (content: string): string => {
   return content
     .replace(/!\[.*?\]\(.*?\)/g, '')
@@ -36,11 +38,11 @@ const getCleanPreview = (content: string): string => {
     @click="emit('click')"
   >
     <div
-      v-if="getCoverImage(note.content)"
+      v-if="coverImage"
       class="h-32 w-full overflow-hidden border-b border-gray-100 dark:border-zinc-800"
     >
       <img
-        :src="getCoverImage(note.content)!"
+        :src="coverImage"
         class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
         alt="cover"
       />

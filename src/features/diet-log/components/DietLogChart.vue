@@ -47,10 +47,16 @@ const calorieSeries = computed(() => {
   return [Math.round(tdee.calories.consumed), Math.max(Math.round(tdee.calories.remaining), 0)]
 })
 
+const themeStore = useThemeStore()
+
 const calorieColors = computed(() => {
   const tdee = props.dashboard?.tdee_comparison
   if (!tdee?.has_tdee) return []
-  return tdee.calories.is_excess ? ['#ef4444', '#e5e7eb'] : ['#6366f1', '#e0e7ff']
+  const remainingColor = themeStore.isDark ? '#52525b' : '#e5e7eb'
+  const remainingColorNormal = themeStore.isDark ? '#3f3f46' : '#e0e7ff'
+  return tdee.calories.is_excess
+    ? ['#ef4444', remainingColor]
+    : ['#6366f1', remainingColorNormal]
 })
 
 const calorieCenterLabel = computed(() => {

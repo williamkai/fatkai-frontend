@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { addDaysToYmd } from '@/core/utils/date'
 import type { BodyMetricItem } from '../types'
 import { GOAL_TYPE_LABEL } from '@/features/user/types'
 
@@ -15,13 +16,7 @@ const emit = defineEmits<{
 const datePickerRef = ref()
 
 const changeDate = (days: number) => {
-  const current = new Date(props.modelValue)
-  current.setDate(current.getDate() + days)
-
-  const y = current.getFullYear()
-  const m = String(current.getMonth() + 1).padStart(2, '0')
-  const d = String(current.getDate()).padStart(2, '0')
-  emit('update:modelValue', `${y}-${m}-${d}`)
+  emit('update:modelValue', addDaysToYmd(props.modelValue, days))
 }
 
 const displayDate = computed(() => {

@@ -55,7 +55,6 @@ export function useBaseList<T, P extends BasePaginationParams>(
       queryParams.page = p
     }
     fetchData()
-    window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
   const handleDelete = async (

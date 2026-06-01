@@ -1,0 +1,207 @@
+<script setup lang="ts">
+import type { FormInstance, FormRules } from 'element-plus'
+import type { AccountItem, AccountType, CreateAccountData } from '../types'
+
+const props = defineProps<{
+  modelValue: boolean
+  editData?: AccountItem | null
+}>()
+
+const emit = defineEmits<{
+  (e: 'update:modelValue', val: boolean): void
+  (e: 'success'): void
+}>()
+
+const { createAccount, updateAccount } = useFinanceAccounts({ fetchListOnMount: false })
+
+const formRef = ref<FormInstance>()
+const isSubmitting = ref(false)
+const isEditMode = computed(() => !!props.editData)
+
+const defaultForm = (): CreateAccountData => ({
+  name: '',
+  account_type: 'bank',
+  account_nature: 'asset',
+  currency: 'TWD',
+  initial_balance: '0',
+  note: '',
+  credit_card_settings: {
+    credit_limit: null,
+    billing_day: null,
+    payment_due_day: null,
+    default_payment_account_id: null,
+  },
+})
+
+const formData = reactive<CreateAccountData>(defaultForm())
+
+const rules: FormRules = {
+  name: [{ required: true, message: '請輸入帳戶名稱', trigger: 'blur' }],
+  account_type: [{ required: true, message: '請選擇帳戶類型', trigger: 'change' }],
+  currency: [{ required: true, message: '請輸入幣別', trigger: 'blur' }],
+}
+
+const accountTypeOptions: { label: string; value: AccountType; icon: string }[] = [
+  { label: '現金', value: 'cash', icon: '💵' },
+  { label: '銀行', value: 'bank', icon: '🏦' },
+  { label: '電子錢包', value: 'ewallet', icon: '📱' },
+  { label: '信用卡', value: 'credit_card', icon: '💳' },
+  { label: '貸款', value: 'loan', icon: '📋' },
+  { label: '投資', value: 'investment', icon: '📈' },
+  { label: '儲蓄', value: 'savings', icon: '🐷' },
+]
+
+const isCreditCard = computed(() => formData.account_type === 'credit_card')
+const isLiability = computed(() =>
+  formData.account_type === 'credit_card' || formData.account_type === 'loan',
+)
+
+watch(() => formData.account_type, (type) => {
+  formData.account_nature = type === 'credit_card' || type === 'loan' ? 'liability' : 'asset'
+})
+
+const resetForm = () => {
+  Object.assign(formData, defaultForm())
+}
+
+watch(
+  () => props.editData,
+  (newVal) => {
+    if (newVal) {
+      formData.name = newVal.name
+      formData.account_type = newVal.account_type
+      formData.account_nature = newVal.account_nature
+      formData.currency = newVal.currency
+      formData.initial_balance = newVal.initial_balance
+      formData.note = newVal.note ?? ''
+    } else {
+      resetForm()
+    }
+  },
+  { immediate: true },
+)
+
+const handleSubmit = async () => {
+  if (!formRef.value) return
+  await formRef.value.validate(async (valid) => {
+    if (!valid) return
+    isSubmitting.value = true
+    try {
+      let success = false
+      if (isEditMode.value && props.editData?.id) {
+        success = await updateAccount(props.editData.id, {
+          name: formData.name,
+          note: formData.note,
+        })
+      } else {
+        success = await createAccount(formData)
+      }
+      if (success) {
+        emit('success')
+        emit('update:modelValue', false)
+      }
+    } finally {
+      isSubmitting.value = false
+    }
+  })
+}
+
+const handleClose = () => {
+  if (!props.editData) resetForm()
+}
+</script>
+
+<template>
+  <BaseFormDialog
+    :model-value="modelValue"
+    :title="isEditMode ? '編輯帳戶' : '新增帳戶'"
+    :loading="isSubmitting"
+    :confirm-text="isEditMode ? '儲存變更' : '確認新增'"
+    width="520px"
+    @update:model-value="emit('update:modelValue', $event)"
+    @confirm="handleSubmit"
+    @close="handleClose"
+  >
+    <el-form ref="formRef" :model="formData" :rules="rules" label-position="top">
+      <!-- 帳戶類型（新增時才能選） -->
+      <el-form-item label="帳戶類型" prop="account_type">
+        <div class="grid grid-cols-4 gap-2 w-full">
+          <button
+            v-for="opt in accountTypeOptions"
+            :key="opt.value"
+            type="button"
+            :disabled="isEditMode"
+            class="flex flex-col items-center gap-1 py-2 px-1 rounded-xl border-2 text-xs font-medium transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+            :class="formData.account_type === opt.value
+              ? 'border-green-500 bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400'
+              : 'border-gray-200 dark:border-zinc-700 text-gray-500 dark:text-gray-400 hover:border-green-300'"
+            @click="formData.account_type = opt.value"
+          >
+            <span class="text-lg">{{ opt.icon }}</span>
+            <span>{{ opt.label }}</span>
+          </button>
+        </div>
+      </el-form-item>
+
+      <div class="grid grid-cols-2 gap-4">
+        <el-form-item label="帳戶名稱" prop="name" class="col-span-2">
+          <el-input v-model="formData.name" placeholder="例如：玉山銀行" size="large" />
+        </el-form-item>
+
+        <el-form-item label="幣別" prop="currency">
+          <el-input v-model="formData.currency" placeholder="TWD" :disabled="isEditMode" />
+        </el-form-item>
+
+        <el-form-item label="初始餘額" prop="initial_balance">
+          <el-input v-model="formData.initial_balance" placeholder="0" :disabled="isEditMode">
+            <template #prefix>$</template>
+          </el-input>
+        </el-form-item>
+      </div>
+
+      <el-form-item v-if="isLiability" label="帳戶性質">
+        <el-tag type="danger" effect="light">負債帳戶</el-tag>
+        <span class="text-xs text-gray-400 dark:text-zinc-500 ml-2">信用卡/貸款歸類為負債</span>
+      </el-form-item>
+
+      <!-- 信用卡設定 -->
+      <div
+        v-if="isCreditCard && !isEditMode"
+        class="p-4 bg-orange-50/50 dark:bg-orange-900/10 rounded-xl border border-orange-100 dark:border-orange-900/30 mb-4"
+      >
+        <h4 class="text-xs font-bold text-orange-500 uppercase tracking-wider mb-3">信用卡設定（選填）</h4>
+        <div class="grid grid-cols-3 gap-3">
+          <el-form-item label="信用額度">
+            <el-input v-model="formData.credit_card_settings!.credit_limit" placeholder="0">
+              <template #prefix>$</template>
+            </el-input>
+          </el-form-item>
+          <el-form-item label="結帳日">
+            <el-input-number
+              v-model="formData.credit_card_settings!.billing_day"
+              :min="1"
+              :max="31"
+              :controls="false"
+              class="w-full!"
+              placeholder="1~31"
+            />
+          </el-form-item>
+          <el-form-item label="繳費截止日">
+            <el-input-number
+              v-model="formData.credit_card_settings!.payment_due_day"
+              :min="1"
+              :max="31"
+              :controls="false"
+              class="w-full!"
+              placeholder="1~31"
+            />
+          </el-form-item>
+        </div>
+      </div>
+
+      <el-form-item label="備註（選填）">
+        <el-input v-model="formData.note" placeholder="例如：日常消費用帳戶" />
+      </el-form-item>
+    </el-form>
+  </BaseFormDialog>
+</template>

@@ -1,4 +1,4 @@
-import type { GoalType } from '@/features/user/types'
+import type { BodyGoalType } from '@/features/user/types'
 
 export interface AnalyticsExerciseOption {
   id: number
@@ -197,7 +197,7 @@ export interface InsightsMeta {
   avg_consumed_kcal: number | null
   can_compute_energy: boolean
   can_compare_weight: boolean
-  goal_type: GoalType
+  goal_type: BodyGoalType
 }
 
 export interface InsightsWeightSummary {

@@ -71,7 +71,7 @@ const handleDelete = async (id: number) => {
     <BodyMetricSummary
       v-model="selectedDate"
       :current="summaryCtx.latestItem.value"
-      :loading="summaryCtx.loading.value"
+      :loading="summaryCtx.isLatestLoading.value"
     />
 
     <BodyMetricHistoryBoard

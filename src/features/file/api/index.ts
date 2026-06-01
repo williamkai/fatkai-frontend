@@ -13,6 +13,7 @@ export const fileAPI = {
     formData.append('resource_type', resourceType)
 
     return request.post<FileUploadResponse>('/v1/files/upload', formData, {
+      timeout: 0,
       headers: {
         'Content-Type': 'multipart/form-data',
       },
