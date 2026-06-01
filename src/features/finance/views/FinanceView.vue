@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import type { FinanceTab } from '../components/FinancePageTabs.vue'
-import FinanceDashboardView from './FinanceDashboardView.vue'
-import FinanceTransactionView from './FinanceTransactionView.vue'
 import FinanceAccountView from './FinanceAccountView.vue'
 import FinanceBudgetView from './FinanceBudgetView.vue'
+import FinanceCategoryView from './FinanceCategoryView.vue'
+import FinanceDashboardView from './FinanceDashboardView.vue'
 import FinanceGoalView from './FinanceGoalView.vue'
 import FinanceReportView from './FinanceReportView.vue'
-import FinanceCategoryView from './FinanceCategoryView.vue'
+import FinanceTransactionView from './FinanceTransactionView.vue'
 
 const activeTab = ref<FinanceTab>('dashboard')
 </script>
@@ -14,9 +14,9 @@ const activeTab = ref<FinanceTab>('dashboard')
 <template>
   <div class="space-y-6 pb-6">
     <BasePageHeader
-      title="財務管理"
+      title="記帳理財"
       subtitle="帳戶、收支、預算與目標一站掌握"
-      icon="💹"
+      icon="/images/finance/dashboard.png"
       theme="green"
       layout="center"
     />

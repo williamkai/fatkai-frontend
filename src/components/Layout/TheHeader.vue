@@ -67,8 +67,8 @@ const links = computed<MenuItem[]>(() => {
       children: [{ name: '我的筆記', path: '/note', requiredModule: SystemModuleCode.NOTE }],
     },
     {
-      name: '財務',
-      children: [{ name: '財務管理', path: '/finance', requiredModule: SystemModuleCode.FINANCE }],
+      name: '理財',
+      children: [{ name: '記帳理財', path: '/finance', requiredModule: SystemModuleCode.FINANCE }],
     },
   ]
 

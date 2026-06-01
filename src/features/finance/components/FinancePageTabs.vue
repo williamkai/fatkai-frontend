@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { isIconImageUrlString } from '@/core/utils/iconDisplay'
+
 export type FinanceTab =
   | 'dashboard'
   | 'transactions'
@@ -17,13 +19,13 @@ const emit = defineEmits<{
 }>()
 
 const tabs: Array<{ key: FinanceTab; label: string; icon: string }> = [
-  { key: 'dashboard',    label: '儀表板',   icon: '💹' },
-  { key: 'transactions', label: '交易記錄', icon: '📋' },
-  { key: 'accounts',     label: '帳戶管理', icon: '🏦' },
-  { key: 'budgets',      label: '預算管理', icon: '📊' },
-  { key: 'goals',        label: '儲蓄目標', icon: '🎯' },
-  { key: 'reports',      label: '財務報表', icon: '📈' },
-  { key: 'categories',   label: '分類管理', icon: '🗂️' },
+  { key: 'dashboard', label: '儀表板', icon: '/images/finance/dashboard.png' },
+  { key: 'transactions', label: '交易記錄', icon: '/images/finance/transactions.png' },
+  { key: 'accounts', label: '帳戶管理', icon: '/images/finance/accounts.png' },
+  { key: 'budgets', label: '預算管理', icon: '/images/finance/budgets.png' },
+  { key: 'goals', label: '儲蓄目標', icon: '/images/finance/goals.png' },
+  { key: 'reports', label: '財務報表', icon: '/images/finance/analytics.png' },
+  { key: 'categories', label: '收支分類', icon: '/images/finance/categories.png' },
 ]
 </script>
 
@@ -42,7 +44,13 @@ const tabs: Array<{ key: FinanceTab; label: string; icon: string }> = [
         "
         @click="emit('update:modelValue', tab.key)"
       >
-        <span>{{ tab.icon }}</span>
+        <img
+          v-if="isIconImageUrlString(tab.icon)"
+          :src="tab.icon"
+          alt=""
+          class="h-4 w-4 shrink-0 object-contain"
+        />
+        <span v-else>{{ tab.icon }}</span>
         {{ tab.label }}
       </button>
     </div>
