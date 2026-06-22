@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { BODY_METRIC_INPUT } from '@/core/constants'
 import { useOnboardingBodyStep } from '../composables/useOnboardingWizard'
 
 const router = useRouter()
@@ -35,8 +36,7 @@ const goBackProfile = () => {
             <el-input-number
               v-model="bodyForm.weight"
               :min="0"
-              :step="0.1"
-              :precision="1"
+              v-bind="BODY_METRIC_INPUT.measure"
               class="w-full!"
               controls-position="right"
             />
@@ -46,8 +46,7 @@ const goBackProfile = () => {
             <el-input-number
               v-model="bodyForm.height"
               :min="0"
-              :step="0.5"
-              :precision="1"
+              v-bind="BODY_METRIC_INPUT.measure"
               class="w-full!"
               controls-position="right"
             />
@@ -61,8 +60,7 @@ const goBackProfile = () => {
               v-model="bodyForm.body_fat"
               :min="0"
               :max="80"
-              :step="0.1"
-              :precision="1"
+              v-bind="BODY_METRIC_INPUT.measure"
               class="w-full!"
               controls-position="right"
             />

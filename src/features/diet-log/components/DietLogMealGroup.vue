@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { NUTRITION_INPUT } from '@/core/constants'
 import type { DietLogItem } from '../types'
 
 const props = defineProps<{
@@ -93,9 +94,8 @@ const confirmEdit = () => {
           <div v-if="editingId === item.id" class="flex items-center gap-2 mt-1" @click.stop>
             <el-input-number
               v-model="tempServing"
-              :min="0.1"
-              :step="0.5"
-              :precision="1"
+              :min="0.001"
+              v-bind="NUTRITION_INPUT.serving"
               size="small"
               class="w-25!"
             />

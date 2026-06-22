@@ -48,3 +48,20 @@ export const ACTIVITY_LEVEL_LABEL: Record<ActivityLevel, string> = {
   [ActivityLevel.VERY_ACTIVE]: '極高 (每天高強度)',
   [ActivityLevel.EXTRA_ACTIVE]: '極端 (運動員/勞力密集)',
 }
+
+/** 輸入 UI 精度（對齊 fatkai-api numeric.py；不做業務 round） */
+export const NUTRITION_INPUT = {
+  calories: { precision: 1, step: 0.1 },
+  macros: { precision: 2, step: 0.01 },
+  sodium: { precision: 0, step: 1 },
+  serving: { precision: 3, step: 0.001 },
+} as const
+
+export const BODY_METRIC_INPUT = {
+  measure: { precision: 2, step: 0.01 },
+} as const
+
+export const WORKOUT_INPUT = {
+  weight: { precision: 2, step: 0.01 },
+  rpe: { precision: 1, step: 0.1 },
+} as const

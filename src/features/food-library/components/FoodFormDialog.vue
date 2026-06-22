@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { NUTRITION_INPUT } from '@/core/constants'
 import type { FormInstance, FormRules } from 'element-plus'
 import type { CreateFoodData, FoodItem } from '../types'
 
@@ -164,8 +165,8 @@ const handleDialogClose = () => {
           <el-form-item label="數量" prop="serving_amount" class="col-span-1">
             <el-input-number
               v-model="formData.serving_amount"
-              :min="0.1"
-              :precision="1"
+              :min="0.001"
+              v-bind="NUTRITION_INPUT.serving"
               :controls="false"
               class="w-full!"
             />
@@ -176,8 +177,8 @@ const handleDialogClose = () => {
           <el-form-item label="包裝含份數" prop="total_servings" class="col-span-1">
             <el-input-number
               v-model="formData.total_servings"
-              :min="1"
-              :precision="0"
+              :min="0.001"
+              v-bind="NUTRITION_INPUT.serving"
               :controls="false"
               class="w-full!"
             />
@@ -193,7 +194,13 @@ const handleDialogClose = () => {
         </h4>
 
         <el-form-item label="熱量 (Calories)" prop="calories">
-          <el-input-number v-model="formData.calories" :min="0" class="w-full!" size="large" />
+          <el-input-number
+            v-model="formData.calories"
+            :min="0"
+            v-bind="NUTRITION_INPUT.calories"
+            class="w-full!"
+            size="large"
+          />
         </el-form-item>
 
         <div class="grid grid-cols-3 gap-3">
@@ -201,7 +208,7 @@ const handleDialogClose = () => {
             <el-input-number
               v-model="formData.protein"
               :min="0"
-              :precision="1"
+              v-bind="NUTRITION_INPUT.macros"
               :controls="false"
               class="w-full!"
             />
@@ -210,7 +217,7 @@ const handleDialogClose = () => {
             <el-input-number
               v-model="formData.fat"
               :min="0"
-              :precision="1"
+              v-bind="NUTRITION_INPUT.macros"
               :controls="false"
               class="w-full!"
             />
@@ -219,7 +226,7 @@ const handleDialogClose = () => {
             <el-input-number
               v-model="formData.carbohydrates"
               :min="0"
-              :precision="1"
+              v-bind="NUTRITION_INPUT.macros"
               :controls="false"
               class="w-full!"
             />
@@ -247,7 +254,7 @@ const handleDialogClose = () => {
             <el-input-number
               v-model="formData.sugar"
               :min="0"
-              :precision="1"
+              v-bind="NUTRITION_INPUT.macros"
               :controls="false"
               class="w-full!"
             />
@@ -256,7 +263,7 @@ const handleDialogClose = () => {
             <el-input-number
               v-model="formData.fiber"
               :min="0"
-              :precision="1"
+              v-bind="NUTRITION_INPUT.macros"
               :controls="false"
               class="w-full!"
             />
@@ -265,7 +272,7 @@ const handleDialogClose = () => {
             <el-input-number
               v-model="formData.sodium"
               :min="0"
-              :precision="0"
+              v-bind="NUTRITION_INPUT.sodium"
               :controls="false"
               class="w-full!"
             />
@@ -275,7 +282,7 @@ const handleDialogClose = () => {
             <el-input-number
               v-model="formData.saturated_fat"
               :min="0"
-              :precision="1"
+              v-bind="NUTRITION_INPUT.macros"
               :controls="false"
               class="w-full!"
             />
@@ -284,7 +291,7 @@ const handleDialogClose = () => {
             <el-input-number
               v-model="formData.trans_fat"
               :min="0"
-              :precision="1"
+              v-bind="NUTRITION_INPUT.macros"
               :controls="false"
               class="w-full!"
             />
