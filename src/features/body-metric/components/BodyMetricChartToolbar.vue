@@ -76,11 +76,11 @@ const triggerSearch = () => {
   emit('range-change', range)
 }
 
-// 當模式或基準日改變時，自動觸發查詢 (自訂模式除外)
+// 當模式或基準日改變時，自動觸發查詢（含切換至自訂模式）
 watch(
   [viewMode, chartAnchorDate],
   () => {
-    if (viewMode.value !== 'custom') triggerSearch()
+    triggerSearch()
   },
   { immediate: true },
 )
