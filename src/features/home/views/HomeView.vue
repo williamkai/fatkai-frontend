@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HomeDomainMigrationNotice from '../components/HomeDomainMigrationNotice.vue'
 import HomeHero from '../components/HomeHero.vue'
 import HomeJoinSteps from '../components/HomeJoinSteps.vue'
 import HomeModuleOverview from '../components/HomeModuleOverview.vue'
@@ -16,6 +17,7 @@ import HomeBottomActions from '../components/HomeBottomActions.vue'
   </div>
 
   <div class="pb-24 px-4 sm:px-6 xl:px-8">
+    <HomeDomainMigrationNotice />
     <HomeHero />
     <HomeJoinSteps />
     <HomeModuleOverview />

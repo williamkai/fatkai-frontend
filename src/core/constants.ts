@@ -6,7 +6,13 @@ import { ActivityLevel, SystemModuleCode, UserRole } from './types'
 /** 對外聯絡（關於頁、頁尾） */
 export const SITE_CONTACT = {
   githubUrl: 'https://github.com/williamkai',
-  email: 'williamkai@fatkai.top',
+  email: 'williamkai@fatkai.idv.tw',
+} as const
+
+/** 站點域名（舊域公告、canonical 連結） */
+export const SITE_DOMAIN = {
+  legacyHost: 'fatkai.top',
+  canonicalOrigin: 'https://fatkai.idv.tw',
 } as const
 
 /**

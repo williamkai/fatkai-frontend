@@ -104,6 +104,7 @@ declare module 'vue' {
     HeaderDesktop: typeof import('./components/Layout/HeaderDesktop.vue')['default']
     HeaderMobile: typeof import('./components/Layout/HeaderMobile.vue')['default']
     HomeBottomActions: typeof import('./features/home/components/HomeBottomActions.vue')['default']
+    HomeDomainMigrationNotice: typeof import('./features/home/components/HomeDomainMigrationNotice.vue')['default']
     HomeHero: typeof import('./features/home/components/HomeHero.vue')['default']
     HomeJoinSteps: typeof import('./features/home/components/HomeJoinSteps.vue')['default']
     HomeModuleOverview: typeof import('./features/home/components/HomeModuleOverview.vue')['default']
