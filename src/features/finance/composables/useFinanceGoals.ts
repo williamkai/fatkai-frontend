@@ -90,5 +90,14 @@ export function useFinanceGoals(options?: UseFinanceGoalsOptions): UseFinanceGoa
     onMounted(() => fetchData())
   }
 
-  return { list, isLoading, queryParams, fetchData, createGoal, updateGoal, updateGoalProgress, handleDelete }
+  return {
+    list,
+    isLoading,
+    queryParams,
+    fetchData,
+    createGoal,
+    updateGoal,
+    updateGoalProgress,
+    handleDelete,
+  }
 }

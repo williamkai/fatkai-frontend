@@ -11,9 +11,16 @@ import type { InsightsWeightSummary } from '../../types'
 const props = defineProps<{
   weight: InsightsWeightSummary
   effectiveEndDate: string
+  /** reference.adjusted 優先；區間熱量差 ÷ 7700 */
+  estimatedChangeKg: number | null
 }>()
 
 const fmtKg = (val: number): string => `${val > 0 ? '+' : ''}${val.toFixed(2)}`
+
+const fmtKgOptional = (val: number | null): string => {
+  if (val === null) return '—'
+  return `${fmtKg(val)} kg`
+}
 
 const showProjectedEnd = computed(() => props.weight.last_body_date < props.effectiveEndDate)
 </script>
@@ -46,7 +53,7 @@ const showProjectedEnd = computed(() => props.weight.last_body_date < props.effe
 
       <div
         :class="[
-          'grid grid-cols-2 gap-3 text-center border-t border-gray-100 dark:border-zinc-800 pt-4',
+          'grid grid-cols-1 sm:grid-cols-3 gap-3 text-center border-t border-gray-100 dark:border-zinc-800 pt-4',
           INSIGHTS_BODY_CLASS,
         ]"
       >
@@ -60,6 +67,12 @@ const showProjectedEnd = computed(() => props.weight.last_body_date < props.effe
           <p :class="INSIGHTS_LABEL_CLASS">推估變化</p>
           <p :class="[INSIGHTS_METRIC_CLASS, 'text-indigo-600 dark:text-indigo-400']">
             {{ fmtKg(weight.projected_change_kg) }} kg
+          </p>
+        </div>
+        <div>
+          <p :class="INSIGHTS_LABEL_CLASS">理論變化</p>
+          <p :class="[INSIGHTS_METRIC_CLASS, 'text-indigo-600 dark:text-indigo-400']">
+            {{ fmtKgOptional(estimatedChangeKg) }}
           </p>
         </div>
       </div>
@@ -79,7 +92,7 @@ const showProjectedEnd = computed(() => props.weight.last_body_date < props.effe
     </div>
 
     <p :class="[INSIGHTS_MUTED_CLASS, 'shrink-0 text-center pt-2']">
-      推估依維持熱量累積差換算（7700 kcal/kg）
+      理論：區間熱量差 ÷ 7700 · 推估：含最後實測後延續日
     </p>
   </BaseCard>
 </template>

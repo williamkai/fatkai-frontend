@@ -249,7 +249,11 @@ const closeDrawer = () => emit('update:visible', false)
 
           <div v-show="isBasketExpanded" class="transition-all duration-300 ease-in-out">
             <div class="overflow-y-auto p-4 space-y-3 custom-scrollbar max-h-[30vh]">
-              <div v-for="(item, idx) in basket" :key="item.food_item_id" class="flex items-center gap-3">
+              <div
+                v-for="(item, idx) in basket"
+                :key="item.food_item_id"
+                class="flex items-center gap-3"
+              >
                 <button
                   @click="removeFromBasket(idx)"
                   class="shrink-0 w-8 h-8 flex items-center justify-center rounded-full text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"

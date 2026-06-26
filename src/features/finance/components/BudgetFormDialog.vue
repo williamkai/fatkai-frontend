@@ -42,7 +42,9 @@ const removeItemRow = (index: number) => {
 }
 
 // 已被選過的 category_id（防重複）
-const usedCategoryIds = computed(() => new Set(itemRows.value.map((r) => r.category_id).filter(Boolean)))
+const usedCategoryIds = computed(
+  () => new Set(itemRows.value.map((r) => r.category_id).filter(Boolean)),
+)
 
 const rules: FormRules = {
   name: [{ required: true, message: '請輸入預算名稱', trigger: 'blur' }],
@@ -92,7 +94,9 @@ const handleSubmit = async () => {
 
     // 驗證 items：有 category 則 limit_amount 必填且須為正數
     const hasInvalidRow = itemRows.value.some(
-      (r) => r.category_id && (!r.limit_amount || isNaN(Number(r.limit_amount)) || Number(r.limit_amount) <= 0),
+      (r) =>
+        r.category_id &&
+        (!r.limit_amount || isNaN(Number(r.limit_amount)) || Number(r.limit_amount) <= 0),
     )
     if (hasInvalidRow) {
       ElMessage.warning('每個分類預算項目都必須填入有效的正數金額')
@@ -192,16 +196,15 @@ const handleClose = () => {
           </el-button>
         </div>
 
-        <div v-if="itemRows.length === 0" class="text-xs text-gray-400 dark:text-zinc-500 py-2 text-center bg-gray-50 dark:bg-zinc-700/40 rounded-lg">
+        <div
+          v-if="itemRows.length === 0"
+          class="text-xs text-gray-400 dark:text-zinc-500 py-2 text-center bg-gray-50 dark:bg-zinc-700/40 rounded-lg"
+        >
           尚未設定分類預算，點擊「新增分類」開始追蹤各類別支出
         </div>
 
         <div class="space-y-2">
-          <div
-            v-for="(row, idx) in itemRows"
-            :key="idx"
-            class="flex items-center gap-2"
-          >
+          <div v-for="(row, idx) in itemRows" :key="idx" class="flex items-center gap-2">
             <el-select
               v-model="row.category_id"
               placeholder="選擇支出分類"
@@ -225,13 +228,7 @@ const handleClose = () => {
             >
               <template #prefix>$</template>
             </el-input>
-            <el-button
-              size="small"
-              type="danger"
-              plain
-              circle
-              @click="removeItemRow(idx)"
-            >
+            <el-button size="small" type="danger" plain circle @click="removeItemRow(idx)">
               <el-icon><i-ep-delete /></el-icon>
             </el-button>
           </div>

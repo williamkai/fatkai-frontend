@@ -50,7 +50,9 @@ const progressColor = computed(() => {
 
     <!-- 標頭 -->
     <div class="flex items-start gap-3 mb-4 pr-8">
-      <div class="w-10 h-10 rounded-xl bg-green-100 dark:bg-green-900/30 flex items-center justify-center text-green-600 dark:text-green-400 shrink-0">
+      <div
+        class="w-10 h-10 rounded-xl bg-green-100 dark:bg-green-900/30 flex items-center justify-center text-green-600 dark:text-green-400 shrink-0"
+      >
         <el-icon size="20"><i-ep-wallet /></el-icon>
       </div>
       <div class="flex-1 min-w-0">
@@ -65,7 +67,8 @@ const progressColor = computed(() => {
             type="success"
             effect="light"
             class="!text-xs"
-          >啟用中</el-tag>
+            >啟用中</el-tag
+          >
           <el-tag v-else size="small" type="info" effect="light" class="!text-xs">未啟用</el-tag>
         </div>
       </div>
@@ -74,11 +77,19 @@ const progressColor = computed(() => {
     <!-- 主進度條 -->
     <div v-if="limitAmount > 0" class="mb-4">
       <div class="flex justify-between items-baseline mb-1.5">
-        <span class="text-sm font-semibold" :class="isOverBudget ? 'text-red-500' : 'text-gray-700 dark:text-zinc-200'">
+        <span
+          class="text-sm font-semibold"
+          :class="isOverBudget ? 'text-red-500' : 'text-gray-700 dark:text-zinc-200'"
+        >
           ${{ formattedSpent }}
-          <span class="text-xs text-gray-400 dark:text-zinc-500 font-normal"> / ${{ formattedLimit }}</span>
+          <span class="text-xs text-gray-400 dark:text-zinc-500 font-normal">
+            / ${{ formattedLimit }}</span
+          >
         </span>
-        <span class="text-sm font-bold" :class="isOverBudget ? 'text-red-500' : 'text-gray-600 dark:text-zinc-300'">
+        <span
+          class="text-sm font-bold"
+          :class="isOverBudget ? 'text-red-500' : 'text-gray-600 dark:text-zinc-300'"
+        >
           {{ percentage }}%
         </span>
       </div>
@@ -89,14 +100,23 @@ const progressColor = computed(() => {
         :color="progressColor"
         class="w-full"
       />
-      <p class="text-xs mt-1.5" :class="isOverBudget ? 'text-red-500 font-semibold' : 'text-gray-400 dark:text-zinc-500'">
-        {{ isOverBudget ? `超支 $${Math.abs(Number(summary.total_remaining ?? 0)).toLocaleString()}` : `剩餘 $${formattedRemaining}` }}
+      <p
+        class="text-xs mt-1.5"
+        :class="isOverBudget ? 'text-red-500 font-semibold' : 'text-gray-400 dark:text-zinc-500'"
+      >
+        {{
+          isOverBudget
+            ? `超支 $${Math.abs(Number(summary.total_remaining ?? 0)).toLocaleString()}`
+            : `剩餘 $${formattedRemaining}`
+        }}
       </p>
     </div>
 
     <!-- 分類細項 -->
     <div v-if="summary.items.length > 0" class="space-y-2">
-      <p class="text-xs font-bold text-gray-400 dark:text-zinc-500 uppercase tracking-wider">分類明細</p>
+      <p class="text-xs font-bold text-gray-400 dark:text-zinc-500 uppercase tracking-wider">
+        分類明細
+      </p>
       <div
         v-for="item in summary.items.slice(0, 3)"
         :key="item.category_id"
@@ -104,7 +124,11 @@ const progressColor = computed(() => {
       >
         <div
           class="w-2 h-2 rounded-full shrink-0"
-          :style="item.category.color ? `background-color: ${item.category.color}` : 'background-color: #10b981'"
+          :style="
+            item.category.color
+              ? `background-color: ${item.category.color}`
+              : 'background-color: #10b981'
+          "
         ></div>
         <span class="text-xs text-gray-600 dark:text-zinc-400 flex-1 truncate">
           {{ item.category.icon ? item.category.icon + ' ' : '' }}{{ item.category.name }}
@@ -116,13 +140,18 @@ const progressColor = computed(() => {
           ${{ Number(item.spent_amount).toLocaleString() }}
         </span>
       </div>
-      <p v-if="summary.items.length > 3" class="text-xs text-gray-400 dark:text-zinc-500 text-right">
+      <p
+        v-if="summary.items.length > 3"
+        class="text-xs text-gray-400 dark:text-zinc-500 text-right"
+      >
         +{{ summary.items.length - 3 }} 個分類
       </p>
     </div>
 
     <!-- 週期 -->
-    <div class="mt-3 pt-3 border-t border-gray-100 dark:border-zinc-700 flex items-center justify-between">
+    <div
+      class="mt-3 pt-3 border-t border-gray-100 dark:border-zinc-700 flex items-center justify-between"
+    >
       <span class="text-xs text-gray-400 dark:text-zinc-500">
         {{ summary.period_start }} ~ {{ summary.period_end }}
       </span>

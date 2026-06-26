@@ -47,11 +47,16 @@ const formattedAmount = computed(() => {
     <div
       class="w-10 h-10 rounded-xl flex items-center justify-center text-sm font-bold shrink-0"
       :class="{
-        'bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400': transaction.transaction_type === 'income',
-        'bg-red-100 dark:bg-red-900/30 text-red-500 dark:text-red-400': transaction.transaction_type === 'expense',
-        'bg-blue-100 dark:bg-blue-900/30 text-blue-500 dark:text-blue-400': transaction.transaction_type === 'transfer',
-        'bg-teal-100 dark:bg-teal-900/30 text-teal-600 dark:text-teal-400': transaction.transaction_type === 'adjustment_add',
-        'bg-orange-100 dark:bg-orange-900/30 text-orange-500 dark:text-orange-400': transaction.transaction_type === 'adjustment_sub',
+        'bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400':
+          transaction.transaction_type === 'income',
+        'bg-red-100 dark:bg-red-900/30 text-red-500 dark:text-red-400':
+          transaction.transaction_type === 'expense',
+        'bg-blue-100 dark:bg-blue-900/30 text-blue-500 dark:text-blue-400':
+          transaction.transaction_type === 'transfer',
+        'bg-teal-100 dark:bg-teal-900/30 text-teal-600 dark:text-teal-400':
+          transaction.transaction_type === 'adjustment_add',
+        'bg-orange-100 dark:bg-orange-900/30 text-orange-500 dark:text-orange-400':
+          transaction.transaction_type === 'adjustment_sub',
       }"
     >
       <span class="text-base leading-none">{{ typeInfo.icon }}</span>
@@ -67,10 +72,15 @@ const formattedAmount = computed(() => {
           v-if="transaction.category"
           size="small"
           effect="plain"
-          :style="transaction.category.color ? `border-color: ${transaction.category.color}; color: ${transaction.category.color}` : ''"
+          :style="
+            transaction.category.color
+              ? `border-color: ${transaction.category.color}; color: ${transaction.category.color}`
+              : ''
+          "
           class="shrink-0 !text-xs"
         >
-          {{ transaction.category.icon ? `${transaction.category.icon} ` : '' }}{{ transaction.category.name }}
+          {{ transaction.category.icon ? `${transaction.category.icon} ` : ''
+          }}{{ transaction.category.name }}
         </el-tag>
       </div>
       <div class="flex items-center gap-2 mt-0.5">
@@ -84,13 +94,12 @@ const formattedAmount = computed(() => {
 
     <!-- 金額 -->
     <div class="text-right shrink-0">
-      <span
-        class="text-base font-bold tabular-nums"
-        :class="typeInfo.color"
-      >
+      <span class="text-base font-bold tabular-nums" :class="typeInfo.color">
         {{ formattedAmount }}
       </span>
-      <div class="text-xs text-gray-400 dark:text-zinc-500 mt-0.5">{{ transaction.account.currency }}</div>
+      <div class="text-xs text-gray-400 dark:text-zinc-500 mt-0.5">
+        {{ transaction.account.currency }}
+      </div>
     </div>
 
     <!-- 操作 -->

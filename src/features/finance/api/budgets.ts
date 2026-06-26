@@ -1,11 +1,19 @@
 import request from '@/core/http/request'
 import type { PaginatedData } from '@/core/types'
-import type { BudgetItem, BudgetQueryParams, BudgetSummaryRead, CreateBudgetData, UpdateBudgetData } from '../types'
+import type {
+  BudgetItem,
+  BudgetQueryParams,
+  BudgetSummaryRead,
+  CreateBudgetData,
+  UpdateBudgetData,
+} from '../types'
 
 export const financeBudgetAPI = {
   // per_page=100: budgets 為 load-all 風格（無分頁 UI），對齊 accounts/categories 模式
   list: (params?: BudgetQueryParams) => {
-    return request.get<PaginatedData<BudgetItem>>('/v1/finance/budgets/', { params: { per_page: 100, ...params } })
+    return request.get<PaginatedData<BudgetItem>>('/v1/finance/budgets/', {
+      params: { per_page: 100, ...params },
+    })
   },
 
   getById: (id: number) => {

@@ -44,7 +44,8 @@ const rules: FormRules = {
 
 /** 同 category_type 的頂層分類（parent_id === null）供選擇父分類 */
 const parentOptions = computed(() => {
-  const pool = formData.category_type === 'income' ? props.incomeCategories : props.expenseCategories
+  const pool =
+    formData.category_type === 'income' ? props.incomeCategories : props.expenseCategories
   return pool.filter((c) => c.parent_id === null)
 })
 
@@ -115,10 +116,22 @@ const categoryTypeOptions: { label: string; value: CategoryType; icon: string }[
 ]
 
 const PRESET_COLORS = [
-  '#EF4444', '#F97316', '#EAB308', '#22C55E',
-  '#14B8A6', '#3B82F6', '#8B5CF6', '#EC4899',
-  '#6B7280', '#78716C', '#0EA5E9', '#A3E635',
-  '#F43F5E', '#FB923C', '#FBBF24', '#34D399',
+  '#EF4444',
+  '#F97316',
+  '#EAB308',
+  '#22C55E',
+  '#14B8A6',
+  '#3B82F6',
+  '#8B5CF6',
+  '#EC4899',
+  '#6B7280',
+  '#78716C',
+  '#0EA5E9',
+  '#A3E635',
+  '#F43F5E',
+  '#FB923C',
+  '#FBBF24',
+  '#34D399',
 ] as const
 </script>
 
@@ -142,11 +155,13 @@ const PRESET_COLORS = [
             type="button"
             :disabled="isEditMode"
             class="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl border-2 text-sm font-medium transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
-            :class="formData.category_type === opt.value
-              ? opt.value === 'expense'
-                ? 'border-red-400 bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400'
-                : 'border-green-500 bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400'
-              : 'border-gray-200 dark:border-zinc-700 text-gray-500 dark:text-gray-400 hover:border-gray-300 dark:hover:border-zinc-600'"
+            :class="
+              formData.category_type === opt.value
+                ? opt.value === 'expense'
+                  ? 'border-red-400 bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400'
+                  : 'border-green-500 bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400'
+                : 'border-gray-200 dark:border-zinc-700 text-gray-500 dark:text-gray-400 hover:border-gray-300 dark:hover:border-zinc-600'
+            "
             @click="formData.category_type = opt.value"
           >
             <span>{{ opt.icon }}</span>
@@ -198,9 +213,11 @@ const PRESET_COLORS = [
               type="button"
               title="無顏色"
               class="w-8 h-8 rounded-lg border-2 flex items-center justify-center transition-all duration-150 bg-[repeating-linear-gradient(45deg,#d1d5db_0px,#d1d5db_3px,transparent_3px,transparent_8px)] dark:bg-[repeating-linear-gradient(45deg,#52525b_0px,#52525b_3px,transparent_3px,transparent_8px)]"
-              :class="!formData.color
-                ? 'border-gray-400 dark:border-zinc-400'
-                : 'border-gray-200 dark:border-zinc-700 hover:border-gray-400 dark:hover:border-zinc-500'"
+              :class="
+                !formData.color
+                  ? 'border-gray-400 dark:border-zinc-400'
+                  : 'border-gray-200 dark:border-zinc-700 hover:border-gray-400 dark:hover:border-zinc-500'
+              "
               @click="formData.color = ''"
             >
               <el-icon v-if="!formData.color" class="text-gray-500 dark:text-zinc-400 text-xs">
@@ -216,9 +233,11 @@ const PRESET_COLORS = [
               :title="hex"
               class="w-8 h-8 rounded-lg border-2 flex items-center justify-center transition-all duration-150"
               :style="{ backgroundColor: hex }"
-              :class="formData.color === hex
-                ? 'border-white dark:border-zinc-200 scale-110 shadow-md'
-                : 'border-transparent hover:scale-105 hover:shadow-sm'"
+              :class="
+                formData.color === hex
+                  ? 'border-white dark:border-zinc-200 scale-110 shadow-md'
+                  : 'border-transparent hover:scale-105 hover:shadow-sm'
+              "
               @click="formData.color = hex"
             >
               <el-icon v-if="formData.color === hex" class="text-white text-xs drop-shadow">
@@ -228,7 +247,10 @@ const PRESET_COLORS = [
           </div>
 
           <!-- 目前選色預覽 -->
-          <div v-if="formData.color" class="flex items-center gap-2 text-xs text-gray-400 dark:text-zinc-500">
+          <div
+            v-if="formData.color"
+            class="flex items-center gap-2 text-xs text-gray-400 dark:text-zinc-500"
+          >
             <span
               class="inline-block w-4 h-4 rounded-full border border-white/30 shadow-sm"
               :style="{ backgroundColor: formData.color }"

@@ -44,9 +44,9 @@ const targetDateLabel = computed(() => {
 type GoalStatusDisplay = { label: string; type: 'success' | 'info' | 'warning' }
 
 const STATUS_MAP: Record<GoalStatus, GoalStatusDisplay> = {
-  active:    { label: '進行中', type: 'success' },
+  active: { label: '進行中', type: 'success' },
   completed: { label: '已完成', type: 'info' },
-  archived:  { label: '已封存', type: 'warning' },
+  archived: { label: '已封存', type: 'warning' },
 }
 
 const statusInfo = computed(() => STATUS_MAP[props.goal.status])
@@ -70,9 +70,7 @@ const statusInfo = computed(() => STATUS_MAP[props.goal.status])
         <el-tag v-if="goal.linked_account" size="small" type="success" effect="plain">
           🔗 帳戶追蹤
         </el-tag>
-        <el-tag v-else size="small" type="info" effect="plain">
-          📌 手動模式
-        </el-tag>
+        <el-tag v-else size="small" type="info" effect="plain"> 📌 手動模式 </el-tag>
       </div>
     </div>
 
@@ -113,7 +111,9 @@ const statusInfo = computed(() => STATUS_MAP[props.goal.status])
         class="flex justify-between items-center text-sm rounded-xl p-2.5 bg-indigo-50 dark:bg-indigo-900/20"
       >
         <span class="text-gray-500 dark:text-zinc-400">距目標</span>
-        <span class="font-bold text-indigo-600 dark:text-indigo-400">${{ formattedRemaining }}</span>
+        <span class="font-bold text-indigo-600 dark:text-indigo-400"
+          >${{ formattedRemaining }}</span
+        >
       </div>
     </div>
 
@@ -127,17 +127,19 @@ const statusInfo = computed(() => STATUS_MAP[props.goal.status])
     </div>
 
     <!-- 綁定帳戶 -->
-    <div
-      v-if="goal.linked_account"
-      class="w-full mt-2 flex items-center gap-1.5"
-    >
+    <div v-if="goal.linked_account" class="w-full mt-2 flex items-center gap-1.5">
       <el-icon class="text-green-500 text-xs"><i-ep-link /></el-icon>
-      <span class="text-xs text-green-600 dark:text-green-400 font-medium">{{ goal.linked_account.name }}</span>
+      <span class="text-xs text-green-600 dark:text-green-400 font-medium">{{
+        goal.linked_account.name
+      }}</span>
       <span class="text-xs text-gray-400 dark:text-zinc-500">（帳戶餘額自動追蹤）</span>
     </div>
 
     <!-- 備註 -->
-    <p v-if="goal.note" class="w-full text-xs text-gray-400 dark:text-zinc-500 mt-2 text-left truncate">
+    <p
+      v-if="goal.note"
+      class="w-full text-xs text-gray-400 dark:text-zinc-500 mt-2 text-left truncate"
+    >
       {{ goal.note }}
     </p>
 
@@ -146,11 +148,7 @@ const statusInfo = computed(() => STATUS_MAP[props.goal.status])
       v-if="!goal.linked_account && goal.status === 'active'"
       class="w-full mt-3 pt-3 border-t border-gray-100 dark:border-zinc-700"
     >
-      <el-button
-        size="small"
-        class="w-full!"
-        @click="emit('updateProgress', goal)"
-      >
+      <el-button size="small" class="w-full!" @click="emit('updateProgress', goal)">
         <el-icon class="mr-1"><i-ep-edit /></el-icon>
         更新進度金額
       </el-button>

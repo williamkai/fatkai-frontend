@@ -52,13 +52,16 @@ const accountTypeOptions: { label: string; value: AccountType; icon: string }[] 
 ]
 
 const isCreditCard = computed(() => formData.account_type === 'credit_card')
-const isLiability = computed(() =>
-  formData.account_type === 'credit_card' || formData.account_type === 'loan',
+const isLiability = computed(
+  () => formData.account_type === 'credit_card' || formData.account_type === 'loan',
 )
 
-watch(() => formData.account_type, (type) => {
-  formData.account_nature = type === 'credit_card' || type === 'loan' ? 'liability' : 'asset'
-})
+watch(
+  () => formData.account_type,
+  (type) => {
+    formData.account_nature = type === 'credit_card' || type === 'loan' ? 'liability' : 'asset'
+  },
+)
 
 const resetForm = () => {
   Object.assign(formData, defaultForm())
@@ -132,9 +135,11 @@ const handleClose = () => {
             type="button"
             :disabled="isEditMode"
             class="flex flex-col items-center gap-1 py-2 px-1 rounded-xl border-2 text-xs font-medium transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
-            :class="formData.account_type === opt.value
-              ? 'border-green-500 bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400'
-              : 'border-gray-200 dark:border-zinc-700 text-gray-500 dark:text-gray-400 hover:border-green-300'"
+            :class="
+              formData.account_type === opt.value
+                ? 'border-green-500 bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400'
+                : 'border-gray-200 dark:border-zinc-700 text-gray-500 dark:text-gray-400 hover:border-green-300'
+            "
             @click="formData.account_type = opt.value"
           >
             <span class="text-lg">{{ opt.icon }}</span>
@@ -169,7 +174,9 @@ const handleClose = () => {
         v-if="isCreditCard && !isEditMode"
         class="p-4 bg-orange-50/50 dark:bg-orange-900/10 rounded-xl border border-orange-100 dark:border-orange-900/30 mb-4"
       >
-        <h4 class="text-xs font-bold text-orange-500 uppercase tracking-wider mb-3">信用卡設定（選填）</h4>
+        <h4 class="text-xs font-bold text-orange-500 uppercase tracking-wider mb-3">
+          信用卡設定（選填）
+        </h4>
         <div class="grid grid-cols-3 gap-3">
           <el-form-item label="信用額度">
             <el-input v-model="formData.credit_card_settings!.credit_limit" placeholder="0">

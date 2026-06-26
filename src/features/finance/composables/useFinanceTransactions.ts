@@ -1,6 +1,11 @@
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { financeTransactionAPI } from '../api'
-import type { CreateTransactionData, TransactionItem, TransactionQueryParams, UpdateTransactionData } from '../types'
+import type {
+  CreateTransactionData,
+  TransactionItem,
+  TransactionQueryParams,
+  UpdateTransactionData,
+} from '../types'
 
 export interface UseFinanceTransactionsOptions {
   /** 為 true 時於 onMounted 自動拉列表；嵌入於 Dialog 時設 false */
@@ -23,11 +28,19 @@ export interface UseFinanceTransactionsReturn {
 export function useFinanceTransactions(
   options?: UseFinanceTransactionsOptions,
 ): UseFinanceTransactionsReturn {
-  const { list, total, queryParams, fetchData, handleSearch, changePage, handleDelete: baseDelete, isLoading } =
-    useBaseList<TransactionItem, TransactionQueryParams>(financeTransactionAPI, {
-      page: 1,
-      per_page: 20,
-    })
+  const {
+    list,
+    total,
+    queryParams,
+    fetchData,
+    handleSearch,
+    changePage,
+    handleDelete: baseDelete,
+    isLoading,
+  } = useBaseList<TransactionItem, TransactionQueryParams>(financeTransactionAPI, {
+    page: 1,
+    per_page: 20,
+  })
 
   const createTransaction = async (data: CreateTransactionData): Promise<boolean> => {
     try {

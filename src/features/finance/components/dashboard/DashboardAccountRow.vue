@@ -8,13 +8,13 @@ defineProps<{
 const { amountHidden, maskAmount } = useFinancePrivacy()
 
 const ACCOUNT_ICON_MAP: Record<string, string> = {
-  cash:        '💵',
-  bank:        '🏦',
-  ewallet:     '📱',
+  cash: '💵',
+  bank: '🏦',
+  ewallet: '📱',
   credit_card: '💳',
-  loan:        '📋',
-  investment:  '📈',
-  savings:     '🐷',
+  loan: '📋',
+  investment: '📈',
+  savings: '🐷',
 }
 
 const formatBalance = (balance: string) =>
@@ -30,21 +30,28 @@ const formatBalance = (balance: string) =>
     >
       <span class="text-xl shrink-0">{{ ACCOUNT_ICON_MAP[acc.account_type] ?? '🏦' }}</span>
       <div class="flex-1 min-w-0">
-        <p class="text-sm font-semibold text-gray-800 dark:text-zinc-100 truncate">{{ acc.name }}</p>
+        <p class="text-sm font-semibold text-gray-800 dark:text-zinc-100 truncate">
+          {{ acc.name }}
+        </p>
         <p class="text-xs text-gray-400 dark:text-zinc-500">{{ acc.currency }}</p>
       </div>
       <p
         class="text-sm font-bold tabular-nums shrink-0"
-        :class="amountHidden
-          ? 'text-gray-300 dark:text-zinc-600'
-          : acc.account_nature === 'liability'
-            ? 'text-red-500 dark:text-red-400'
-            : 'text-gray-800 dark:text-zinc-100'"
+        :class="
+          amountHidden
+            ? 'text-gray-300 dark:text-zinc-600'
+            : acc.account_nature === 'liability'
+              ? 'text-red-500 dark:text-red-400'
+              : 'text-gray-800 dark:text-zinc-100'
+        "
       >
         {{ maskAmount(`$${formatBalance(acc.current_balance)}`) }}
       </p>
     </div>
-    <div v-if="accounts.length === 0" class="text-center py-6 text-sm text-gray-400 dark:text-zinc-500">
+    <div
+      v-if="accounts.length === 0"
+      class="text-center py-6 text-sm text-gray-400 dark:text-zinc-500"
+    >
       尚未建立任何帳戶
     </div>
   </div>

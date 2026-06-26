@@ -34,8 +34,7 @@ const series = computed(() => [
 
 /** ApexCharts 不會可靠地隨 props 重繪，需用 key 強制 remount */
 const chartKey = computed(
-  () =>
-    `${props.dateRange.start}-${props.dateRange.end}-${props.items.map((i) => i.id).join(',')}`,
+  () => `${props.dateRange.start}-${props.dateRange.end}-${props.items.map((i) => i.id).join(',')}`,
 )
 
 const chartOptions = computed<ApexOptions>(() => {

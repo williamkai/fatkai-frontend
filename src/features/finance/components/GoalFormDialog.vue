@@ -161,14 +161,27 @@ const handleClose = () => {
         </el-select>
 
         <!-- 說明 -->
-        <div class="mt-2 text-xs rounded-xl p-3" :class="formData.linked_account_id ? 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400' : 'bg-gray-50 dark:bg-zinc-700/40 text-gray-500 dark:text-zinc-400'">
+        <div
+          class="mt-2 text-xs rounded-xl p-3"
+          :class="
+            formData.linked_account_id
+              ? 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400'
+              : 'bg-gray-50 dark:bg-zinc-700/40 text-gray-500 dark:text-zinc-400'
+          "
+        >
           <template v-if="formData.linked_account_id">
             <p class="font-semibold mb-0.5">🔗 綁定模式</p>
-            <p>目標進度 = <strong>{{ linkedAccount?.name }}</strong> 的帳戶餘額。只要對此帳戶做<strong>轉帳</strong>，進度就會自動更新。投資漲跌可用「調整」交易更新帳戶餘額。</p>
+            <p>
+              目標進度 =
+              <strong>{{ linkedAccount?.name }}</strong>
+              的帳戶餘額。只要對此帳戶做<strong>轉帳</strong>，進度就會自動更新。投資漲跌可用「調整」交易更新帳戶餘額。
+            </p>
           </template>
           <template v-else>
             <p class="font-semibold mb-0.5">📌 手動標記模式</p>
-            <p>新增交易時選擇「關聯儲蓄目標」，交易金額將累計計入目標進度。適合同一帳戶內的虛擬預留。</p>
+            <p>
+              新增交易時選擇「關聯儲蓄目標」，交易金額將累計計入目標進度。適合同一帳戶內的虛擬預留。
+            </p>
           </template>
         </div>
       </el-form-item>

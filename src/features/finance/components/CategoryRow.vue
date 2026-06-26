@@ -23,14 +23,16 @@ const childItems = computed(() =>
     <!-- 頂層分類列 -->
     <div
       class="flex items-center gap-3 px-4 py-3"
-      :class="category.is_system
-        ? 'bg-gray-50 dark:bg-zinc-800/60'
-        : 'bg-white dark:bg-zinc-900'"
+      :class="category.is_system ? 'bg-gray-50 dark:bg-zinc-800/60' : 'bg-white dark:bg-zinc-900'"
     >
       <!-- 圖示 + 顏色標示 -->
       <div
         class="w-9 h-9 rounded-lg flex items-center justify-center text-lg shrink-0"
-        :style="category.color ? { backgroundColor: category.color + '22', border: `1px solid ${category.color}44` } : {}"
+        :style="
+          category.color
+            ? { backgroundColor: category.color + '22', border: `1px solid ${category.color}44` }
+            : {}
+        "
         :class="!category.color ? 'bg-gray-100 dark:bg-zinc-800' : ''"
       >
         {{ category.icon || '📁' }}
@@ -75,9 +77,9 @@ const childItems = computed(() =>
         v-for="child in childItems"
         :key="child.id"
         class="flex items-center gap-3 px-4 py-2.5 pl-12 border-b border-gray-50 dark:border-zinc-800/50 last:border-b-0"
-        :class="child.is_system
-          ? 'bg-gray-50/60 dark:bg-zinc-800/40'
-          : 'bg-white dark:bg-zinc-900/80'"
+        :class="
+          child.is_system ? 'bg-gray-50/60 dark:bg-zinc-800/40' : 'bg-white dark:bg-zinc-900/80'
+        "
       >
         <!-- 子分類圖示 -->
         <div

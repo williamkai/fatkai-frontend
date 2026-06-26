@@ -151,7 +151,6 @@ declare module 'vue' {
     InsightsEnergySummary: typeof import('./features/analytics/components/insights/InsightsEnergySummary.vue')['default']
     InsightsGoalProgressCard: typeof import('./features/analytics/components/insights/InsightsGoalProgressCard.vue')['default']
     InsightsMetaSummary: typeof import('./features/analytics/components/insights/InsightsMetaSummary.vue')['default']
-    InsightsReferenceSummary: typeof import('./features/analytics/components/insights/InsightsReferenceSummary.vue')['default']
     InsightsTdeeCalibrationCard: typeof import('./features/analytics/components/insights/InsightsTdeeCalibrationCard.vue')['default']
     InsightsVerdictBanner: typeof import('./features/analytics/components/insights/InsightsVerdictBanner.vue')['default']
     InsightsWeightChart: typeof import('./features/analytics/components/insights/InsightsWeightChart.vue')['default']

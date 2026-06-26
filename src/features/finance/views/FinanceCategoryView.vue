@@ -39,16 +39,12 @@ const handleSubmit = async (data: CreateCategoryData | UpdateCategoryData, id?: 
 const handleDelete = async (item: CategoryItem) => {
   const childWarning = item.children.length > 0 ? '（此分類含子分類，子分類也將一併刪除）' : ''
   try {
-    await ElMessageBox.confirm(
-      `確定要刪除分類「${item.name}」嗎？${childWarning}`,
-      '刪除確認',
-      {
-        confirmButtonText: '確定刪除',
-        cancelButtonText: '取消',
-        type: 'warning',
-        confirmButtonClass: 'el-button--danger',
-      },
-    )
+    await ElMessageBox.confirm(`確定要刪除分類「${item.name}」嗎？${childWarning}`, '刪除確認', {
+      confirmButtonText: '確定刪除',
+      cancelButtonText: '取消',
+      type: 'warning',
+      confirmButtonClass: 'el-button--danger',
+    })
   } catch {
     return // 使用者取消
   }
