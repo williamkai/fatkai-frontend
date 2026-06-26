@@ -157,10 +157,16 @@ const handleClose = () => {
           <el-input v-model="formData.currency" placeholder="TWD" :disabled="isEditMode" />
         </el-form-item>
 
-        <el-form-item label="初始餘額" prop="initial_balance">
+        <el-form-item :label="isLiability ? '期初欠款' : '初始餘額'" prop="initial_balance">
           <el-input v-model="formData.initial_balance" placeholder="0" :disabled="isEditMode">
             <template #prefix>$</template>
           </el-input>
+          <p
+            v-if="isLiability && !isEditMode"
+            class="text-xs text-gray-400 dark:text-zinc-500 mt-1"
+          >
+            負債帳戶請填目前欠款金額（正數）；之後刷卡會增加、繳款會減少
+          </p>
         </el-form-item>
       </div>
 
@@ -177,6 +183,9 @@ const handleClose = () => {
         <h4 class="text-xs font-bold text-orange-500 uppercase tracking-wider mb-3">
           信用卡設定（選填）
         </h4>
+        <p class="text-xs text-gray-500 dark:text-zinc-400 mb-3">
+          信用額度僅供參考，可用額度 = 信用額度 − 欠款；欠款由交易自動累計
+        </p>
         <div class="grid grid-cols-3 gap-3">
           <el-form-item label="信用額度">
             <el-input v-model="formData.credit_card_settings!.credit_limit" placeholder="0">
