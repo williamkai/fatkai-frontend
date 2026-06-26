@@ -4,7 +4,7 @@
 
 **技術核心**：Vue 3 + Vite + TypeScript、Element Plus、Pinia、Tailwind CSS v4、HttpOnly Cookie 認證。
 
-應用程式原始碼位於 `src/`。詳細開發規範見 **`.cursorrules`（v1.3）**；領域詞彙定義見 **[`CONTEXT.md`](CONTEXT.md)**。個人學習筆記見 **[`docs/learning/README.md`](docs/learning/README.md)**。
+應用程式原始碼位於 `src/`。詳細開發規範見 **[`.cursor/rules/`](.cursor/rules/)**（入口：`general-instructions.mdc`）；領域詞彙定義見 **[`CONTEXT.md`](CONTEXT.md)**。個人學習筆記見 **[`docs/learning/00-如何使用這套筆記.md`](docs/learning/00-如何使用這套筆記.md)**。
 
 ---
 
@@ -394,7 +394,7 @@ npm run preview       # 可選：本機 smoke test
 
 | 修改了… | 建議一併檢查 |
 |---------|-------------|
-| `vite.config.ts` → `AutoImport.dirs` | 新 composable／store 路徑是否在掃描內；更新 `.cursorrules` |
+| `vite.config.ts` → `AutoImport.dirs` | 新 composable／store 路徑是否在掃描內；更新 `.cursor/rules/`（`general-instructions.mdc`、`architecture.mdc`） |
 | `vite.config.ts` → `Components.dirs` | 模板元件是否仍解析得到；Base 檔名與模板標籤是否一致 |
 | `vite.config.ts` → `IconsResolver.enabledCollections` | 模板圖示前綴、是否已安裝對應 `@iconify-json/*` |
 | `core/types.ts` → `SystemModuleCode` | `router` 各路由 `meta.requiredModule`、`TheHeader.vue` 導覽、`stores/auth` 的 `hasModule`；後端模組代碼 |

@@ -13,7 +13,7 @@
  * 開發或 build 後會生成型別輔助檔（見 tsconfig.app.json include）：src/auto-imports.d.ts、src/components.d.ts。
  *
  * 維護：若調整 AutoImport.dirs、Components.dirs 或 resolvers，請同步更新 README.md（含「變更對照表」）
- * 與 .cursorrules「0.1 維護與擴充索引」；並執行 npx vue-tsc --noEmit 確認型別無迴歸。
+ * 與 `.cursor/rules/general-instructions.mdc`「參考索引」；並執行 npx vue-tsc --noEmit 確認型別無迴歸。
  *
  * 官方文件：https://vitejs.dev/config/
  */
