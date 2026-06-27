@@ -28,11 +28,7 @@ const formatAmount = (val: string) =>
 
 <template>
   <div class="space-y-3">
-    <div
-      v-for="summary in budgets"
-      :key="summary.budget.id"
-      class="space-y-1.5"
-    >
+    <div v-for="summary in budgets" :key="summary.budget.id" class="space-y-1.5">
       <div class="flex items-center justify-between">
         <span class="text-sm font-semibold text-gray-700 dark:text-zinc-200 truncate">
           {{ summary.budget.name }}
@@ -41,7 +37,11 @@ const formatAmount = (val: string) =>
           class="text-xs font-bold shrink-0 ml-2"
           :class="summary.is_over_total ? 'text-red-500' : 'text-gray-500 dark:text-zinc-400'"
         >
-          {{ summary.total_limit ? `$${formatAmount(summary.total_spent)} / $${formatAmount(summary.total_limit)}` : `$${formatAmount(summary.total_spent)}` }}
+          {{
+            summary.total_limit
+              ? `$${formatAmount(summary.total_spent)} / $${formatAmount(summary.total_limit)}`
+              : `$${formatAmount(summary.total_spent)}`
+          }}
         </span>
       </div>
       <el-progress
@@ -52,7 +52,10 @@ const formatAmount = (val: string) =>
         :color="getProgressColor(summary)"
       />
     </div>
-    <div v-if="budgets.length === 0" class="text-center py-6 text-sm text-gray-400 dark:text-zinc-500">
+    <div
+      v-if="budgets.length === 0"
+      class="text-center py-6 text-sm text-gray-400 dark:text-zinc-500"
+    >
       尚未設定任何預算
     </div>
   </div>

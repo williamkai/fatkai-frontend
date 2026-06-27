@@ -69,6 +69,12 @@ const formattedBalance = computed(() =>
 )
 
 const isLiability = computed(() => props.account.account_nature === 'liability')
+
+const availableCredit = computed((): number | null => {
+  const limit = props.account.credit_card_settings?.credit_limit
+  if (limit == null) return null
+  return limit - Number(props.account.current_balance)
+})
 </script>
 
 <template>
@@ -97,7 +103,9 @@ const isLiability = computed(() => props.account.account_nature === 'liability')
 
     <!-- 餘額 -->
     <div class="rounded-xl p-3 mb-3" :class="typeInfo.bg">
-      <p class="text-xs text-gray-500 dark:text-gray-400 mb-1">當前餘額</p>
+      <p class="text-xs text-gray-500 dark:text-gray-400 mb-1">
+        {{ isLiability ? '當前欠款' : '當前餘額' }}
+      </p>
       <p
         class="text-2xl font-black tabular-nums leading-none"
         :class="
@@ -109,6 +117,13 @@ const isLiability = computed(() => props.account.account_nature === 'liability')
         "
       >
         {{ amountHidden ? '****' : `${account.currency} ${formattedBalance}` }}
+      </p>
+      <p
+        v-if="!amountHidden && availableCredit !== null"
+        class="text-xs text-gray-500 dark:text-zinc-400 mt-2"
+      >
+        可用額度 {{ account.currency }}
+        {{ availableCredit.toLocaleString('zh-TW', { maximumFractionDigits: 0 }) }}
       </p>
     </div>
 

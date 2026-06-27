@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { WORKOUT_INPUT } from '@/core/constants'
 import type { SessionExerciseItem, SessionSet } from '../types'
 
 defineProps<{
@@ -77,11 +78,12 @@ const triggerRest = (set: SessionSet) => {
         </div>
 
         <div class="col-span-3">
-          <input
-            v-model.number="set.weight"
-            type="number"
-            min="0"
-            class="w-full text-center bg-gray-50 dark:bg-zinc-800 rounded-lg py-1.5 font-bold text-gray-800 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white dark:focus:bg-zinc-900 transition-all placeholder-gray-300"
+          <el-input-number
+            v-model="set.weight"
+            :min="0"
+            v-bind="WORKOUT_INPUT.weight"
+            :controls="false"
+            class="w-full! workout-set-input"
             placeholder="0"
           />
         </div>
@@ -97,12 +99,13 @@ const triggerRest = (set: SessionSet) => {
         </div>
 
         <div class="col-span-2">
-          <input
-            v-model.number="set.rpe"
-            type="number"
-            min="0"
-            max="10"
-            class="w-full text-center bg-gray-50 dark:bg-zinc-800 rounded-lg py-1.5 font-bold text-gray-500 dark:text-gray-400 outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white dark:focus:bg-zinc-900 transition-all placeholder-gray-300"
+          <el-input-number
+            v-model="set.rpe"
+            :min="0"
+            :max="10"
+            v-bind="WORKOUT_INPUT.rpe"
+            :controls="false"
+            class="w-full! workout-set-input"
             placeholder="-"
           />
         </div>
@@ -138,3 +141,18 @@ const triggerRest = (set: SessionSet) => {
     </div>
   </div>
 </template>
+
+<style scoped>
+.workout-set-input :deep(.el-input__wrapper) {
+  padding: 0 8px;
+  background-color: var(--el-fill-color-light);
+  box-shadow: none;
+  border-radius: 0.5rem;
+}
+
+.workout-set-input :deep(.el-input__inner) {
+  text-align: center;
+  font-weight: 700;
+  height: 2.25rem;
+}
+</style>

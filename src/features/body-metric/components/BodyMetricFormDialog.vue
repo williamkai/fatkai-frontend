@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { BODY_METRIC_INPUT } from '@/core/constants'
 import { formatDateLocal } from '@/core/utils/date'
 
 import { ActivityLevel } from '@/core/types'
@@ -108,8 +109,7 @@ const handleConfirm = () => {
           <el-input-number
             v-model="form.weight"
             :min="0"
-            :step="0.1"
-            :precision="1"
+            v-bind="BODY_METRIC_INPUT.measure"
             class="w-full!"
             controls-position="right"
           />
@@ -119,8 +119,7 @@ const handleConfirm = () => {
           <el-input-number
             v-model="form.height"
             :min="0"
-            :step="0.5"
-            :precision="1"
+            v-bind="BODY_METRIC_INPUT.measure"
             class="w-full!"
             controls-position="right"
           />
@@ -134,8 +133,7 @@ const handleConfirm = () => {
             v-model="form.body_fat"
             :min="0"
             :max="80"
-            :step="0.1"
-            :precision="1"
+            v-bind="BODY_METRIC_INPUT.measure"
             class="w-full!"
             controls-position="right"
           />

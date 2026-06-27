@@ -41,7 +41,9 @@ const formatAmount = (val: number) =>
       <BaseCard :hoverable="false" class="!p-4">
         <!-- 標題列 + 眼睛按鈕 -->
         <div class="flex items-center justify-between mb-4">
-          <h2 class="text-sm font-bold text-gray-500 dark:text-zinc-400 uppercase tracking-wider">資產概覽</h2>
+          <h2 class="text-sm font-bold text-gray-500 dark:text-zinc-400 uppercase tracking-wider">
+            資產概覽
+          </h2>
           <button
             type="button"
             class="flex items-center gap-1.5 text-xs text-gray-400 dark:text-zinc-500 hover:text-gray-600 dark:hover:text-zinc-300 transition-colors px-2 py-1 rounded-lg hover:bg-gray-100 dark:hover:bg-zinc-700"
@@ -60,7 +62,11 @@ const formatAmount = (val: number) =>
             <p class="text-xs text-gray-400 dark:text-zinc-500 mb-1">總資產</p>
             <p
               class="text-xl font-black tabular-nums"
-              :class="amountHidden ? 'text-gray-300 dark:text-zinc-600' : 'text-green-600 dark:text-green-400'"
+              :class="
+                amountHidden
+                  ? 'text-gray-300 dark:text-zinc-600'
+                  : 'text-green-600 dark:text-green-400'
+              "
             >
               {{ maskAmount(`$${formatAmount(totalAssets)}`) }}
             </p>
@@ -69,7 +75,9 @@ const formatAmount = (val: number) =>
             <p class="text-xs text-gray-400 dark:text-zinc-500 mb-1">總負債</p>
             <p
               class="text-xl font-black tabular-nums"
-              :class="amountHidden ? 'text-gray-300 dark:text-zinc-600' : 'text-red-500 dark:text-red-400'"
+              :class="
+                amountHidden ? 'text-gray-300 dark:text-zinc-600' : 'text-red-500 dark:text-red-400'
+              "
             >
               {{ maskAmount(`$${formatAmount(totalLiabilities)}`) }}
             </p>
@@ -78,9 +86,13 @@ const formatAmount = (val: number) =>
             <p class="text-xs text-gray-400 dark:text-zinc-500 mb-1">淨資產</p>
             <p
               class="text-xl font-black tabular-nums"
-              :class="amountHidden
-                ? 'text-gray-300 dark:text-zinc-600'
-                : netWorth >= 0 ? 'text-gray-800 dark:text-zinc-100' : 'text-red-500 dark:text-red-400'"
+              :class="
+                amountHidden
+                  ? 'text-gray-300 dark:text-zinc-600'
+                  : netWorth >= 0
+                    ? 'text-gray-800 dark:text-zinc-100'
+                    : 'text-red-500 dark:text-red-400'
+              "
             >
               {{ maskAmount(`$${formatAmount(netWorth)}`) }}
             </p>
@@ -108,7 +120,9 @@ const formatAmount = (val: number) =>
       >
         <!-- 資產帳戶 -->
         <div v-if="assetAccounts.length > 0">
-          <h2 class="text-sm font-bold text-gray-400 dark:text-zinc-500 uppercase tracking-wider mb-3">
+          <h2
+            class="text-sm font-bold text-gray-400 dark:text-zinc-500 uppercase tracking-wider mb-3"
+          >
             資產帳戶（{{ assetAccounts.length }}）
           </h2>
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
@@ -124,7 +138,9 @@ const formatAmount = (val: number) =>
 
         <!-- 負債帳戶 -->
         <div v-if="liabilityAccounts.length > 0">
-          <h2 class="text-sm font-bold text-gray-400 dark:text-zinc-500 uppercase tracking-wider mb-3">
+          <h2
+            class="text-sm font-bold text-gray-400 dark:text-zinc-500 uppercase tracking-wider mb-3"
+          >
             負債帳戶（{{ liabilityAccounts.length }}）
           </h2>
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
@@ -140,11 +156,7 @@ const formatAmount = (val: number) =>
       </div>
     </div>
 
-    <AccountFormDialog
-      v-model="showDialog"
-      :edit-data="editingItem"
-      @success="handleSuccess"
-    />
+    <AccountFormDialog v-model="showDialog" :edit-data="editingItem" @success="handleSuccess" />
 
     <button @click="openCreate" class="app-fab-glass">
       <el-icon><i-ep-plus /></el-icon>

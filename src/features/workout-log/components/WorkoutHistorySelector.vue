@@ -10,13 +10,9 @@ const emit = defineEmits<{
   (e: 'select', log: WorkoutLogItem): void
 }>()
 
-const {
-  isLoading,
-  historyLogs,
-  totalItems,
-  queryParams,
-  changePage,
-} = useWorkoutHistorySelector(toRef(props, 'visible'))
+const { isLoading, historyLogs, totalItems, queryParams, changePage } = useWorkoutHistorySelector(
+  toRef(props, 'visible'),
+)
 
 const handleSelect = (log: WorkoutLogItem) => {
   emit('select', log)

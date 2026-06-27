@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { WORKOUT_INPUT } from '@/core/constants'
 import type { AnalyticsExerciseOption, ExerciseThresholdMap } from '../../types'
 
 interface Props {
@@ -168,8 +169,8 @@ const handleThresholdChange = (exerciseId: number, value: number | null) => {
           <el-input-number
             :model-value="minWeightThresholds[exercise.id]"
             :min="0"
+            v-bind="WORKOUT_INPUT.weight"
             :step="2.5"
-            :precision="1"
             controls-position="right"
             placeholder="不限"
             @update:model-value="handleThresholdChange(exercise.id, $event as number | null)"

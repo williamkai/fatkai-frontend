@@ -6,7 +6,13 @@ import { ActivityLevel, SystemModuleCode, UserRole } from './types'
 /** 對外聯絡（關於頁、頁尾） */
 export const SITE_CONTACT = {
   githubUrl: 'https://github.com/williamkai',
-  email: 'williamkai@fatkai.top',
+  email: 'williamkai@fatkai.idv.tw',
+} as const
+
+/** 站點域名（舊域公告、canonical 連結） */
+export const SITE_DOMAIN = {
+  legacyHost: 'fatkai.top',
+  canonicalOrigin: 'https://fatkai.idv.tw',
 } as const
 
 /**
@@ -48,3 +54,20 @@ export const ACTIVITY_LEVEL_LABEL: Record<ActivityLevel, string> = {
   [ActivityLevel.VERY_ACTIVE]: '極高 (每天高強度)',
   [ActivityLevel.EXTRA_ACTIVE]: '極端 (運動員/勞力密集)',
 }
+
+/** 輸入 UI 精度（對齊 fatkai-api numeric.py；不做業務 round） */
+export const NUTRITION_INPUT = {
+  calories: { precision: 1, step: 0.1 },
+  macros: { precision: 2, step: 0.01 },
+  sodium: { precision: 0, step: 1 },
+  serving: { precision: 3, step: 0.001 },
+} as const
+
+export const BODY_METRIC_INPUT = {
+  measure: { precision: 2, step: 0.01 },
+} as const
+
+export const WORKOUT_INPUT = {
+  weight: { precision: 2, step: 0.01 },
+  rpe: { precision: 1, step: 0.1 },
+} as const

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import type { GoalItem, GoalStatus } from '../types'
 
-const { list, isLoading, queryParams, fetchData, handleDelete, updateGoalProgress } = useFinanceGoals({ fetchListOnMount: true })
+const { list, isLoading, queryParams, fetchData, handleDelete, updateGoalProgress } =
+  useFinanceGoals({ fetchListOnMount: true })
 
 const showDialog = ref(false)
 const editingItem = ref<GoalItem | null>(null)
@@ -63,9 +64,11 @@ const totalProgress = computed(() => {
         v-for="opt in statusFilterOptions"
         :key="opt.value"
         class="px-4 py-1.5 rounded-full text-sm font-semibold transition-all duration-200"
-        :class="selectedStatus === opt.value
-          ? 'bg-green-600 text-white shadow-md shadow-green-500/20'
-          : 'bg-white dark:bg-zinc-800 text-gray-600 dark:text-zinc-300 border border-gray-200 dark:border-zinc-700 hover:border-green-400'"
+        :class="
+          selectedStatus === opt.value
+            ? 'bg-green-600 text-white shadow-md shadow-green-500/20'
+            : 'bg-white dark:bg-zinc-800 text-gray-600 dark:text-zinc-300 border border-gray-200 dark:border-zinc-700 hover:border-green-400'
+        "
         @click="selectedStatus = opt.value"
       >
         {{ opt.label }}
@@ -114,11 +117,7 @@ const totalProgress = computed(() => {
       </div>
     </div>
 
-    <GoalFormDialog
-      v-model="showDialog"
-      :edit-data="editingItem"
-      @success="handleSuccess"
-    />
+    <GoalFormDialog v-model="showDialog" :edit-data="editingItem" @success="handleSuccess" />
 
     <!-- 手動更新進度 dialog -->
     <el-dialog
@@ -129,7 +128,8 @@ const totalProgress = computed(() => {
     >
       <div v-if="progressTarget" class="space-y-4">
         <p class="text-sm text-gray-600 dark:text-zinc-300">
-          目標：<strong>{{ progressTarget.name }}</strong>（${{ Number(progressTarget.target_amount).toLocaleString() }}）
+          目標：<strong>{{ progressTarget.name }}</strong
+          >（${{ Number(progressTarget.target_amount).toLocaleString() }}）
         </p>
         <p class="text-xs text-gray-400 dark:text-zinc-500">
           直接填入目前已累積的金額即可，不會影響帳戶餘額。
@@ -146,7 +146,12 @@ const totalProgress = computed(() => {
           <template #prefix>$</template>
         </el-input-number>
         <el-progress
-          :percentage="Math.min(Math.round((progressInput / (Number(progressTarget.target_amount) || 1)) * 100), 100)"
+          :percentage="
+            Math.min(
+              Math.round((progressInput / (Number(progressTarget.target_amount) || 1)) * 100),
+              100,
+            )
+          "
           :stroke-width="8"
           :show-text="true"
         />

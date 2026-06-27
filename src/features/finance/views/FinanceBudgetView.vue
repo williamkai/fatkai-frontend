@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import type { BudgetItem } from '../types'
 
-const { list, summaries, isLoading, isSummaryLoading, fetchData, handleDelete } =
-  useFinanceBudgets({ fetchListOnMount: true })
+const { list, summaries, isLoading, isSummaryLoading, fetchData, handleDelete } = useFinanceBudgets(
+  { fetchListOnMount: true },
+)
 
 const showDialog = ref(false)
 const editingItem = ref<BudgetItem | null>(null)
@@ -50,7 +51,9 @@ const totalBudgetLoading = computed(() => isLoading.value || isSummaryLoading.va
       >
         <!-- 啟用中的預算 -->
         <div v-if="activeSummaries.length > 0">
-          <h2 class="text-sm font-bold text-gray-400 dark:text-zinc-500 uppercase tracking-wider mb-3">
+          <h2
+            class="text-sm font-bold text-gray-400 dark:text-zinc-500 uppercase tracking-wider mb-3"
+          >
             啟用中（{{ activeSummaries.length }}）
           </h2>
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -66,7 +69,9 @@ const totalBudgetLoading = computed(() => isLoading.value || isSummaryLoading.va
 
         <!-- 停用的預算 -->
         <div v-if="inactiveSummaries.length > 0">
-          <h2 class="text-sm font-bold text-gray-400 dark:text-zinc-500 uppercase tracking-wider mb-3">
+          <h2
+            class="text-sm font-bold text-gray-400 dark:text-zinc-500 uppercase tracking-wider mb-3"
+          >
             未啟用（{{ inactiveSummaries.length }}）
           </h2>
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -82,11 +87,7 @@ const totalBudgetLoading = computed(() => isLoading.value || isSummaryLoading.va
       </div>
     </div>
 
-    <BudgetFormDialog
-      v-model="showDialog"
-      :edit-data="editingItem"
-      @success="handleSuccess"
-    />
+    <BudgetFormDialog v-model="showDialog" :edit-data="editingItem" @success="handleSuccess" />
 
     <button @click="openCreate" class="app-fab-glass">
       <el-icon><i-ep-plus /></el-icon>

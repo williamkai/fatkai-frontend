@@ -1,16 +1,8 @@
 <script setup lang="ts">
 import type { TransactionItem, TransactionType } from '../types'
 
-const {
-  list,
-  total,
-  isLoading,
-  queryParams,
-  fetchData,
-  handleSearch,
-  changePage,
-  handleDelete,
-} = useFinanceTransactions({ fetchListOnMount: true })
+const { list, total, isLoading, queryParams, fetchData, handleSearch, changePage, handleDelete } =
+  useFinanceTransactions({ fetchListOnMount: true })
 
 const { list: accounts } = useFinanceAccounts({ fetchListOnMount: true })
 const { incomeCategories, expenseCategories } = useFinanceCategories()
@@ -61,7 +53,9 @@ const resetFilters = () => {
 <template>
   <div class="space-y-6">
     <!-- 篩選工具列 -->
-    <div class="bg-white dark:bg-zinc-800 rounded-2xl shadow-sm border border-gray-100 dark:border-zinc-700 p-4">
+    <div
+      class="bg-white dark:bg-zinc-800 rounded-2xl shadow-sm border border-gray-100 dark:border-zinc-700 p-4"
+    >
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <!-- 帳戶篩選 -->
         <div class="flex flex-col gap-1">
@@ -73,12 +67,7 @@ const resetFilters = () => {
             class="w-full!"
             @change="handleSearch"
           >
-            <el-option
-              v-for="acc in accounts"
-              :key="acc.id"
-              :label="acc.name"
-              :value="acc.id"
-            />
+            <el-option v-for="acc in accounts" :key="acc.id" :label="acc.name" :value="acc.id" />
           </el-select>
         </div>
 
@@ -123,7 +112,9 @@ const resetFilters = () => {
             type="date"
             placeholder="結束日期"
             value-format="YYYY-MM-DD"
-            :disabled-date="(d: Date) => selectedStartDate ? d < new Date(selectedStartDate) : false"
+            :disabled-date="
+              (d: Date) => (selectedStartDate ? d < new Date(selectedStartDate) : false)
+            "
             clearable
             class="w-full!"
             @change="applyDateFilter"
@@ -155,8 +146,12 @@ const resetFilters = () => {
         :class="{ 'opacity-40 pointer-events-none': isLoading }"
         class="transition-opacity duration-200"
       >
-        <div class="bg-white dark:bg-zinc-800 rounded-2xl shadow-sm border border-gray-100 dark:border-zinc-700 overflow-hidden">
-          <div class="px-4 py-3 border-b border-gray-100 dark:border-zinc-700 flex items-center justify-between">
+        <div
+          class="bg-white dark:bg-zinc-800 rounded-2xl shadow-sm border border-gray-100 dark:border-zinc-700 overflow-hidden"
+        >
+          <div
+            class="px-4 py-3 border-b border-gray-100 dark:border-zinc-700 flex items-center justify-between"
+          >
             <span class="text-sm font-semibold text-gray-700 dark:text-zinc-200">
               共 {{ total }} 筆
             </span>

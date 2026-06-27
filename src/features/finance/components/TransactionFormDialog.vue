@@ -62,8 +62,8 @@ watch(
 )
 
 // 選中帳戶的詳細資訊（顯示餘額用）
-const selectedAccount = computed(() =>
-  props.accounts.find((a) => a.id === formData.account_id) ?? null,
+const selectedAccount = computed(
+  () => props.accounts.find((a) => a.id === formData.account_id) ?? null,
 )
 
 const selectedAccountBalance = computed(() => {
@@ -95,8 +95,10 @@ const rules: FormRules = {
 }
 
 const isTransfer = computed(() => formData.transaction_type === 'transfer')
-const isAdjustment = computed(() =>
-  formData.transaction_type === 'adjustment_add' || formData.transaction_type === 'adjustment_sub',
+const isAdjustment = computed(
+  () =>
+    formData.transaction_type === 'adjustment_add' ||
+    formData.transaction_type === 'adjustment_sub',
 )
 const availableCategories = computed(() => {
   if (formData.transaction_type === 'income') return props.incomeCategories
@@ -248,7 +250,11 @@ const handleClose = () => {
             <span>當前餘額：</span>
             <span
               class="font-semibold"
-              :class="amountHidden ? 'text-gray-300 dark:text-zinc-600' : 'text-gray-600 dark:text-zinc-300'"
+              :class="
+                amountHidden
+                  ? 'text-gray-300 dark:text-zinc-600'
+                  : 'text-gray-600 dark:text-zinc-300'
+              "
             >
               {{ maskAmount(selectedAccountBalance) }}
             </span>
@@ -305,10 +311,7 @@ const handleClose = () => {
       </div>
 
       <!-- 分類（非轉帳/調整模式顯示） -->
-      <el-form-item
-        v-if="!isTransfer && !isAdjustment"
-        label="分類（選填）"
-      >
+      <el-form-item v-if="!isTransfer && !isAdjustment" label="分類（選填）">
         <el-select v-model="formData.category_id" placeholder="選擇分類" class="w-full!" clearable>
           <el-option
             v-for="cat in availableCategories"

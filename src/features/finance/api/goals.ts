@@ -5,7 +5,9 @@ import type { CreateGoalData, GoalItem, GoalQueryParams, UpdateGoalData } from '
 export const financeGoalAPI = {
   // per_page=100: goals 為 load-all 風格（無分頁 UI），對齊 accounts/categories 模式
   list: (params?: GoalQueryParams) => {
-    return request.get<PaginatedData<GoalItem>>('/v1/finance/goals/', { params: { per_page: 100, ...params } })
+    return request.get<PaginatedData<GoalItem>>('/v1/finance/goals/', {
+      params: { per_page: 100, ...params },
+    })
   },
 
   getById: (id: number) => {

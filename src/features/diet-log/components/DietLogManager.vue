@@ -1,5 +1,6 @@
 <script setup lang="ts">
 /** 本元件依賴 food-library 的型別與 useFoodList（選餐／搜尋）；變更食物庫 API 時需一併確認此處 */
+import { NUTRITION_INPUT } from '@/core/constants'
 import type { FoodItem } from '@/features/food-library/types'
 import { type MealType, type BatchCreateDietLogData } from '../types'
 
@@ -248,7 +249,11 @@ const closeDrawer = () => emit('update:visible', false)
 
           <div v-show="isBasketExpanded" class="transition-all duration-300 ease-in-out">
             <div class="overflow-y-auto p-4 space-y-3 custom-scrollbar max-h-[30vh]">
-              <div v-for="(item, idx) in basket" :key="item.food_item_id" class="flex items-center gap-3">
+              <div
+                v-for="(item, idx) in basket"
+                :key="item.food_item_id"
+                class="flex items-center gap-3"
+              >
                 <button
                   @click="removeFromBasket(idx)"
                   class="shrink-0 w-8 h-8 flex items-center justify-center rounded-full text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
@@ -266,9 +271,8 @@ const closeDrawer = () => emit('update:visible', false)
                 <div class="flex items-center bg-gray-100 dark:bg-zinc-800 rounded-lg p-1">
                   <el-input-number
                     v-model="item.serving_count"
-                    :min="0.1"
-                    :step="0.5"
-                    :precision="1"
+                    :min="0.001"
+                    v-bind="NUTRITION_INPUT.serving"
                     size="small"
                     controls-position="right"
                     class="w-22.5!"

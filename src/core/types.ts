@@ -18,7 +18,6 @@ export interface PaginatedData<T> {
   total_pages: number
 }
 
-
 export enum UserRole {
   USER = 'user',
   ADMIN = 'admin',

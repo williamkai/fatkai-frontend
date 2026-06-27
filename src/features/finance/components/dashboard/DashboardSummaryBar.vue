@@ -35,12 +35,14 @@ const stats = computed(() => [
   {
     label: '本月結餘',
     value: Number(props.dashboard.monthly_balance),
-    color: Number(props.dashboard.monthly_balance) >= 0
-      ? 'text-teal-600 dark:text-teal-400'
-      : 'text-red-500 dark:text-red-400',
-    bg: Number(props.dashboard.monthly_balance) >= 0
-      ? 'bg-teal-50 dark:bg-teal-900/20'
-      : 'bg-red-50 dark:bg-red-900/20',
+    color:
+      Number(props.dashboard.monthly_balance) >= 0
+        ? 'text-teal-600 dark:text-teal-400'
+        : 'text-red-500 dark:text-red-400',
+    bg:
+      Number(props.dashboard.monthly_balance) >= 0
+        ? 'bg-teal-50 dark:bg-teal-900/20'
+        : 'bg-red-50 dark:bg-red-900/20',
     icon: Number(props.dashboard.monthly_balance) >= 0 ? '✓' : '!',
     isNetWorth: false,
   },
@@ -54,7 +56,9 @@ const formatAmount = (val: number) =>
   <div>
     <!-- 標題列 + 眼睛按鈕 -->
     <div class="flex items-center justify-between mb-3">
-      <h2 class="text-sm font-bold text-gray-500 dark:text-zinc-400 uppercase tracking-wider">財務概覽</h2>
+      <h2 class="text-sm font-bold text-gray-500 dark:text-zinc-400 uppercase tracking-wider">
+        財務概覽
+      </h2>
       <button
         type="button"
         class="flex items-center gap-1.5 text-xs text-gray-400 dark:text-zinc-500 hover:text-gray-600 dark:hover:text-zinc-300 transition-colors px-2 py-1 rounded-lg hover:bg-gray-100 dark:hover:bg-zinc-700"
@@ -69,12 +73,7 @@ const formatAmount = (val: number) =>
     </div>
 
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-      <BaseCard
-        v-for="stat in stats"
-        :key="stat.label"
-        :hoverable="false"
-        class="!p-4"
-      >
+      <BaseCard v-for="stat in stats" :key="stat.label" :hoverable="false" class="!p-4">
         <div class="flex items-center gap-3">
           <div
             class="w-10 h-10 rounded-xl flex items-center justify-center text-lg font-bold shrink-0"
@@ -86,9 +85,13 @@ const formatAmount = (val: number) =>
             <p class="text-xs text-gray-400 dark:text-zinc-500 font-medium">{{ stat.label }}</p>
             <p
               class="text-lg font-black tabular-nums leading-tight truncate"
-              :class="amountHidden
-                ? 'text-gray-300 dark:text-zinc-600'
-                : stat.isNetWorth ? 'text-gray-900 dark:text-zinc-50' : stat.color"
+              :class="
+                amountHidden
+                  ? 'text-gray-300 dark:text-zinc-600'
+                  : stat.isNetWorth
+                    ? 'text-gray-900 dark:text-zinc-50'
+                    : stat.color
+              "
             >
               {{ maskAmount(`$${formatAmount(stat.value)}`) }}
             </p>

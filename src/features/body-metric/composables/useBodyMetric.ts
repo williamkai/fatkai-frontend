@@ -26,7 +26,7 @@ export function useBodyMetric(options?: UseBodyMetricOptions) {
     start_date: formatDateLocal(),
     end_date: formatDateLocal(),
     page: 1,
-    per_page: 12,
+    per_page: 100,
   })
   const latestItem = ref<BodyMetricItem | null>(null)
   const queryLatestParams = reactive<BodyMetricLatestParams>({
@@ -105,6 +105,7 @@ export function useBodyMetric(options?: UseBodyMetricOptions) {
   const setDateRange = (start: string, end: string) => {
     queryParams.start_date = start
     queryParams.end_date = end
+    queryParams.page = 1
   }
 
   if (fetchListOnMount) {

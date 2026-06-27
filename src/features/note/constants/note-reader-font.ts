@@ -20,10 +20,7 @@ const ROOT_FONT_SIZE_PX = 16
 
 export function clampNoteFontSizeRem(rem: number): number {
   const rounded = Math.round(rem / NOTE_FONT_SIZE_REM_STEP) * NOTE_FONT_SIZE_REM_STEP
-  return Math.max(
-    NOTE_FONT_SIZE_REM_MIN,
-    Math.min(rounded, NOTE_FONT_SIZE_REM_MAX),
-  )
+  return Math.max(NOTE_FONT_SIZE_REM_MIN, Math.min(rounded, NOTE_FONT_SIZE_REM_MAX))
 }
 
 export function formatNoteFontSizeRem(rem: number): string {

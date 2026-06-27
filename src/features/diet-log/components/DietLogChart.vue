@@ -54,9 +54,7 @@ const calorieColors = computed(() => {
   if (!tdee?.has_tdee) return []
   const remainingColor = themeStore.isDark ? '#52525b' : '#e5e7eb'
   const remainingColorNormal = themeStore.isDark ? '#3f3f46' : '#e0e7ff'
-  return tdee.calories.is_excess
-    ? ['#ef4444', remainingColor]
-    : ['#6366f1', remainingColorNormal]
+  return tdee.calories.is_excess ? ['#ef4444', remainingColor] : ['#6366f1', remainingColorNormal]
 })
 
 const calorieCenterLabel = computed(() => {

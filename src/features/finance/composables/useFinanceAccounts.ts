@@ -62,11 +62,11 @@ export function useFinanceAccounts(options?: UseFinanceAccountsOptions): UseFina
         await financeAccountAPI.delete(id)
       },
       {
-        message: '確定要刪除此帳戶嗎？刪除後相關交易記錄將無法再關聯此帳戶。',
-        title: '刪除帳戶',
-        successMessage: '帳戶已刪除',
+        message: '確定要封存此帳戶嗎？封存後將自列表隱藏，歷史交易仍會保留；之後可建立同名新帳戶。',
+        title: '封存帳戶',
+        successMessage: '帳戶已封存',
         afterSuccess: () => fetchData(),
-        onError: (err) => showComposableApiErrorToast(err, '刪除失敗'),
+        onError: (err) => showComposableApiErrorToast(err, '封存失敗'),
       },
     )
   }

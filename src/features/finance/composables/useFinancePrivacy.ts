@@ -5,9 +5,7 @@
 const STORAGE_KEY = 'finance_amount_hidden'
 
 // 預設隱藏：只有明確設定為 'false' 才顯示
-const amountHidden = ref<boolean>(
-  localStorage.getItem(STORAGE_KEY) !== 'false',
-)
+const amountHidden = ref<boolean>(localStorage.getItem(STORAGE_KEY) !== 'false')
 
 export function useFinancePrivacy() {
   const toggleAmountHidden = () => {
@@ -16,8 +14,7 @@ export function useFinancePrivacy() {
   }
 
   /** 將金額格式化字串根據隱藏狀態回傳顯示值 */
-  const maskAmount = (formatted: string): string =>
-    amountHidden.value ? '****' : formatted
+  const maskAmount = (formatted: string): string => (amountHidden.value ? '****' : formatted)
 
   return { amountHidden, toggleAmountHidden, maskAmount }
 }

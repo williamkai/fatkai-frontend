@@ -338,8 +338,8 @@ watch(activeTab, (tab) => {
             <InsightsMetaSummary :meta="insightsData.meta" />
 
             <div
-              v-if="insightsData.energy || insightsData.weight || insightsData.reference"
-              class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"
+              v-if="insightsData.energy || insightsData.weight"
+              class="grid grid-cols-1 md:grid-cols-2 gap-4"
             >
               <InsightsEnergySummary
                 v-if="insightsData.energy"
@@ -350,11 +350,11 @@ watch(activeTab, (tab) => {
                 v-if="insightsData.weight"
                 :weight="insightsData.weight"
                 :effective-end-date="insightsData.meta.effective_end_date"
-              />
-              <InsightsReferenceSummary
-                v-if="insightsData.reference"
-                :reference="insightsData.reference"
-                :weight="insightsData.weight"
+                :estimated-change-kg="
+                  insightsData.reference?.adjusted?.estimated_change_kg ??
+                  insightsData.reference?.recorded?.estimated_change_kg ??
+                  null
+                "
               />
             </div>
 

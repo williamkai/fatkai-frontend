@@ -180,12 +180,19 @@ const balanceColor = computed(() => {
                   >
                     <div
                       class="w-2.5 h-2.5 rounded-full shrink-0"
-                      :style="item.category_color ? `background-color: ${item.category_color}` : 'background-color: #10b981'"
+                      :style="
+                        item.category_color
+                          ? `background-color: ${item.category_color}`
+                          : 'background-color: #10b981'
+                      "
                     />
                     <span class="text-xs text-gray-600 dark:text-zinc-400 flex-1 truncate">
-                      {{ item.category_icon ? item.category_icon + ' ' : '' }}{{ item.category_name }}
+                      {{ item.category_icon ? item.category_icon + ' ' : ''
+                      }}{{ item.category_name }}
                     </span>
-                    <span class="text-xs font-semibold text-gray-700 dark:text-zinc-300 tabular-nums">
+                    <span
+                      class="text-xs font-semibold text-gray-700 dark:text-zinc-300 tabular-nums"
+                    >
                       {{ formatAmount(item.amount) }}
                     </span>
                     <span class="text-xs text-gray-400 dark:text-zinc-500 w-8 text-right">
@@ -219,12 +226,19 @@ const balanceColor = computed(() => {
                   >
                     <div
                       class="w-2.5 h-2.5 rounded-full shrink-0"
-                      :style="item.category_color ? `background-color: ${item.category_color}` : 'background-color: #10b981'"
+                      :style="
+                        item.category_color
+                          ? `background-color: ${item.category_color}`
+                          : 'background-color: #10b981'
+                      "
                     />
                     <span class="text-xs text-gray-600 dark:text-zinc-400 flex-1 truncate">
-                      {{ item.category_icon ? item.category_icon + ' ' : '' }}{{ item.category_name }}
+                      {{ item.category_icon ? item.category_icon + ' ' : ''
+                      }}{{ item.category_name }}
                     </span>
-                    <span class="text-xs font-semibold text-gray-700 dark:text-zinc-300 tabular-nums">
+                    <span
+                      class="text-xs font-semibold text-gray-700 dark:text-zinc-300 tabular-nums"
+                    >
                       {{ formatAmount(item.amount) }}
                     </span>
                     <span class="text-xs text-gray-400 dark:text-zinc-500 w-8 text-right">
@@ -240,7 +254,10 @@ const balanceColor = computed(() => {
           </div>
         </template>
 
-        <div v-if="!isMonthlyLoading && !monthlyReport" class="text-center py-10 text-sm text-gray-400 dark:text-zinc-500">
+        <div
+          v-if="!isMonthlyLoading && !monthlyReport"
+          class="text-center py-10 text-sm text-gray-400 dark:text-zinc-500"
+        >
           無法載入月報表
         </div>
       </div>
@@ -256,9 +273,11 @@ const balanceColor = computed(() => {
             :key="opt.value"
             @click="trendMonths = opt.value"
             class="px-3 py-1 rounded-full text-xs font-semibold transition-all duration-200"
-            :class="trendMonths === opt.value
-              ? 'bg-green-600 text-white shadow-md shadow-green-500/20'
-              : 'bg-white dark:bg-zinc-800 text-gray-500 dark:text-zinc-400 border border-gray-200 dark:border-zinc-700 hover:border-green-400'"
+            :class="
+              trendMonths === opt.value
+                ? 'bg-green-600 text-white shadow-md shadow-green-500/20'
+                : 'bg-white dark:bg-zinc-800 text-gray-500 dark:text-zinc-400 border border-gray-200 dark:border-zinc-700 hover:border-green-400'
+            "
           >
             {{ opt.label }}
           </button>
