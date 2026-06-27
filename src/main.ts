@@ -34,6 +34,19 @@ request.setAuthHandlers({
   },
 })
 // ---------------------------------------------
+
+/** Pinia 有 user 但 Cookie 可能已過期：啟動時探測一次，避免幽靈 session 擋住登入頁 */
+async function validatePersistedSession(): Promise<void> {
+  if (!authStore.isLoggedIn) return
+  try {
+    await request.get('/v1/users/me')
+  } catch {
+    // 攔截器已清 session 並導向登入
+  }
+}
+
+void validatePersistedSession()
+
 app.use(router)
 
 app.mount('#app')

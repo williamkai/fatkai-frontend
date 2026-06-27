@@ -46,6 +46,34 @@ type QueuedRetry = {
   config: InternalAxiosRequestConfig & { _retry?: boolean }
 }
 
+/** 帳密登入／註冊等 AUTH_FAILED 為預期業務錯誤，不應清 session */
+const AUTH_FAILED_SKIP_SESSION_RESET_SUFFIXES = [
+  '/v1/auth/login',
+  '/v1/users/register',
+  '/v1/auth/verify-email',
+  '/v1/auth/resend-verification',
+  '/v1/auth/google/callback',
+] as const
+
+function requestPath(config: InternalAxiosRequestConfig): string {
+  const raw = config.url ?? ''
+  if (raw.startsWith('http')) {
+    try {
+      return new URL(raw).pathname
+    } catch {
+      return raw
+    }
+  }
+  return raw
+}
+
+function shouldResetSessionOnAuthFailed(config: InternalAxiosRequestConfig): boolean {
+  const path = requestPath(config)
+  return !AUTH_FAILED_SKIP_SESSION_RESET_SUFFIXES.some(
+    (suffix) => path === suffix || path.endsWith(suffix),
+  )
+}
+
 /**
  * 封裝 HTTP 請求類別
  */
@@ -53,6 +81,7 @@ class RequestHttp {
   private service: AxiosInstance
   private readonly baseURL: string
   private isRefreshing = false
+  private isForcingReLogin = false
   private requestsQueue: QueuedRetry[] = []
   private authHandlers: AuthHandlers | null = null
 
@@ -72,6 +101,22 @@ class RequestHttp {
       (response: AxiosResponse) => response,
       (error: AxiosError<ApiResponse>) => this.handleResponseError(error),
     )
+  }
+
+  /** 清除 HttpOnly Cookie 並導向登入；並行 401 僅執行一次 */
+  private async clearServerSessionAndReLogin(): Promise<void> {
+    if (this.isForcingReLogin) return
+    this.isForcingReLogin = true
+    try {
+      await axios.post(`${this.baseURL}/v1/auth/logout`, {}, { withCredentials: true })
+    } catch {
+      // Cookie 清除失敗仍繼續登出前端狀態
+    }
+    if (this.authHandlers) {
+      this.authHandlers.onAuthFail()
+    } else {
+      window.location.href = '/login?expired=1'
+    }
   }
 
   private async handleResponseError(error: AxiosError<ApiResponse>) {
@@ -120,19 +165,7 @@ class RequestHttp {
           pending.forEach(({ reject }) => {
             reject(refreshErr)
           })
-          try {
-            await axios.post(`${this.baseURL}/v1/auth/logout`, {}, { withCredentials: true })
-          } catch {
-            // 清除 Cookie 失敗仍繼續登出前端狀態
-          }
-
-          // 將登出與頁面跳轉的邏輯委派給外部 callback
-          if (this.authHandlers) {
-            this.authHandlers.onAuthFail()
-          } else {
-            // Fallback 保護
-            window.location.href = '/login?expired=1'
-          }
+          await this.clearServerSessionAndReLogin()
 
           return Promise.reject(refreshErr)
         } finally {
@@ -146,24 +179,31 @@ class RequestHttp {
         if (this.authHandlers?.onTokenInvalid) {
           this.authHandlers.onTokenInvalid()
         } else {
-          // Fallback：未注入 handler 時仍給使用者提示
           ElMessage.error('憑證無效，請重新登入')
         }
-        try {
-          await axios.post(`${this.baseURL}/v1/auth/logout`, {}, { withCredentials: true })
-        } catch {
-          // Cookie 清除失敗仍繼續登出前端狀態
-        }
-        if (this.authHandlers) {
-          this.authHandlers.onAuthFail()
-        } else {
-          window.location.href = '/login?expired=1'
-        }
+        await this.clearServerSessionAndReLogin()
         return Promise.reject(
           new AppError({
             message: error.response?.data?.message || '憑證無效，請重新登入',
             code: 'AUTH_TOKEN_INVALID',
             status: error.response?.status || 401,
+            handled: true,
+          }),
+        )
+      }
+
+      // Cookie 皆失效（無 refresh）時後端回 AUTH_FAILED；清 persist 的 user 避免幽靈 session 擋住登入頁
+      if (
+        code === 'AUTH_FAILED' &&
+        error.response.status === 401 &&
+        shouldResetSessionOnAuthFailed(config)
+      ) {
+        await this.clearServerSessionAndReLogin()
+        return Promise.reject(
+          new AppError({
+            message: error.response?.data?.message || '登入已過期，請重新登入',
+            code: 'AUTH_FAILED',
+            status: 401,
             handled: true,
           }),
         )
