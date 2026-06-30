@@ -6,6 +6,11 @@ export interface NoteFileRead {
   file_type: string | null
 }
 
+export interface NotePublicFileRead {
+  url: string
+  file_type: string | null
+}
+
 export interface NoteListRead {
   id: number
   title: string
@@ -68,7 +73,7 @@ export interface NotePublicRead {
   author_nickname: string | null
   created_at: string
   updated_at: string
-  images: NoteFileRead[]
+  images: NotePublicFileRead[]
 }
 
 export interface NotePublicQueryParams {
