@@ -165,7 +165,7 @@ const handleDialogClose = () => {
           <el-form-item label="數量" prop="serving_amount" class="col-span-1">
             <el-input-number
               v-model="formData.serving_amount"
-              :min="0.001"
+              :min="0.01"
               v-bind="NUTRITION_INPUT.serving"
               :controls="false"
               class="w-full!"
@@ -177,7 +177,7 @@ const handleDialogClose = () => {
           <el-form-item label="包裝含份數" prop="total_servings" class="col-span-1">
             <el-input-number
               v-model="formData.total_servings"
-              :min="0.001"
+              :min="0.01"
               v-bind="NUTRITION_INPUT.serving"
               :controls="false"
               class="w-full!"

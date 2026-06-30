@@ -26,7 +26,6 @@ export interface CreateBodyMetricData {
 }
 
 export interface UpdateBodyMetricData {
-  record_date?: string
   weight?: number
   height?: number
   body_fat?: number

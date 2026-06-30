@@ -60,7 +60,10 @@ export const NUTRITION_INPUT = {
   calories: { precision: 1, step: 0.1 },
   macros: { precision: 2, step: 0.01 },
   sodium: { precision: 0, step: 1 },
-  serving: { precision: 3, step: 0.001 },
+  /** 食物定義：每份數量／包裝份數（手 key 為主） */
+  serving: { precision: 2, step: 0.01 },
+  /** 飲食紀錄：攝取份數（上下鈕 ±0.5；仍可手 key 至 2 位） */
+  servingCount: { precision: 2, step: 0.5 },
 } as const
 
 export const BODY_METRIC_INPUT = {

@@ -1,4 +1,5 @@
 import { encodeLocalYmdAndTimeToApiIsoUtc, formatTimeLocal } from '@/core/utils/date'
+import { previewLoggedCalories } from '@/features/diet-log/utils/nutrition'
 import type { FoodItem } from '@/features/food-library/types'
 import type { BasketItem } from '../types'
 
@@ -33,7 +34,10 @@ export function useDietBasket() {
   }
 
   const basketTotalCalories = computed(() => {
-    return basket.value.reduce((sum, item) => sum + item.calories * item.serving_count, 0)
+    return basket.value.reduce(
+      (sum, item) => sum + previewLoggedCalories(item.calories, item.serving_count),
+      0,
+    )
   })
 
   return { basket, addToBasket, removeFromBasket, clearBasket, basketTotalCalories }

@@ -3,7 +3,7 @@ import { BODY_METRIC_INPUT } from '@/core/constants'
 import { formatDateLocal } from '@/core/utils/date'
 
 import { ActivityLevel } from '@/core/types'
-import type { BodyMetricItem, CreateBodyMetricData } from '../types'
+import type { BodyMetricItem, CreateBodyMetricData, UpdateBodyMetricData } from '../types'
 
 const props = defineProps<{
   modelValue: boolean
@@ -13,7 +13,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   (e: 'update:modelValue', value: boolean): void
-  (e: 'submit', value: CreateBodyMetricData): void
+  (e: 'submit', value: CreateBodyMetricData | UpdateBodyMetricData): void
 }>()
 
 const isSubmitting = ref(false)
@@ -73,7 +73,12 @@ const handleConfirm = () => {
     return
   }
   isSubmitting.value = true
-  emit('submit', { ...form })
+  if (props.editData) {
+    const { weight, height, body_fat, activity_level } = form
+    emit('submit', { weight, height, body_fat, activity_level })
+  } else {
+    emit('submit', { ...form })
+  }
   // emit 是同步的，父元件非同步處理；nextTick 後重置防止 API 失敗時按鈕卡住
   nextTick(() => {
     isSubmitting.value = false
@@ -95,12 +100,17 @@ const handleConfirm = () => {
       <div class="form-field">
         <label class="field-label">紀錄日期</label>
         <el-date-picker
+          v-if="!editData"
           v-model="form.record_date"
           type="date"
           value-format="YYYY-MM-DD"
           placeholder="選擇日期"
           class="w-full!"
         />
+        <div v-else class="record-date-readonly">
+          <span class="record-date-readonly__value">{{ form.record_date }}</span>
+          <p class="record-date-readonly__hint">測量日建立後不可變更</p>
+        </div>
       </div>
 
       <div class="grid grid-cols-2 gap-4">
@@ -192,5 +202,39 @@ const handleConfirm = () => {
   font-weight: 400;
   opacity: 0.6;
   margin-left: 2px;
+}
+
+.record-date-readonly {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #f9fafb;
+}
+
+:global(.dark) .record-date-readonly {
+  background: rgb(39 39 42 / 0.6);
+}
+
+.record-date-readonly__value {
+  font-size: 14px;
+  font-weight: 600;
+  font-family: ui-monospace, monospace;
+  color: #374151;
+}
+
+:global(.dark) .record-date-readonly__value {
+  color: #e4e4e7;
+}
+
+.record-date-readonly__hint {
+  font-size: 11px;
+  color: #9ca3af;
+  margin: 0;
+}
+
+:global(.dark) .record-date-readonly__hint {
+  color: #71717a;
 }
 </style>

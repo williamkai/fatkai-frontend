@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { formatDateLocal } from '@/core/utils/date'
-import type { BodyMetricItem, CreateBodyMetricData } from '../types'
+import type { BodyMetricItem, CreateBodyMetricData, UpdateBodyMetricData } from '../types'
 // ─── 狀態與 API（實例隔離；上方 Summary 只需 latest，不預先打列表 API）──
 const summaryCtx = useBodyMetric({ fetchListOnMount: false })
 const historyCtx = useBodyMetric({ fetchListOnMount: false })
@@ -39,10 +39,10 @@ const openDialog = (row?: BodyMetricItem) => {
   isDialogVisible.value = true
 }
 
-const handleSubmit = async (data: CreateBodyMetricData) => {
+const handleSubmit = async (data: CreateBodyMetricData | UpdateBodyMetricData) => {
   const ok = editingItem.value
     ? await historyCtx.updateMetric(editingItem.value.id, data)
-    : await historyCtx.createMetric(data)
+    : await historyCtx.createMetric(data as CreateBodyMetricData)
 
   if (ok) {
     isDialogVisible.value = false
