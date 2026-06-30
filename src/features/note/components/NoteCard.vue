@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import type { NoteRead } from '../types'
+import type { NoteListRead, NotePublicListRead } from '../types'
 
 const props = withDefaults(
   defineProps<{
-    note: NoteRead
+    note: NoteListRead | NotePublicListRead
     showDelete?: boolean
   }>(),
   { showDelete: true },
@@ -11,25 +11,8 @@ const props = withDefaults(
 
 const emit = defineEmits<{
   (e: 'click'): void
-  (e: 'delete', note: NoteRead): void
+  (e: 'delete', note: NoteListRead | NotePublicListRead): void
 }>()
-
-const getCoverImage = (content: string): string | null => {
-  const imgRegex = /!\[.*?\]\((.*?)\)/
-  const match = content.match(imgRegex)
-  return match?.[1] ?? null
-}
-
-const coverImage = computed(() => getCoverImage(props.note.content))
-
-const getCleanPreview = (content: string): string => {
-  return content
-    .replace(/!\[.*?\]\(.*?\)/g, '')
-    .replace(/\[.*?\]\(.*?\)/g, '')
-    .replace(/[#*`>_\-]/g, '')
-    .trim()
-    .substring(0, 80)
-}
 </script>
 
 <template>
@@ -38,11 +21,11 @@ const getCleanPreview = (content: string): string => {
     @click="emit('click')"
   >
     <div
-      v-if="coverImage"
+      v-if="note.cover_image_url"
       class="h-32 w-full overflow-hidden border-b border-gray-100 dark:border-zinc-800"
     >
       <img
-        :src="coverImage"
+        :src="note.cover_image_url"
         class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
         alt="cover"
       />
@@ -70,7 +53,7 @@ const getCleanPreview = (content: string): string => {
       </div>
 
       <p class="text-sm text-gray-500 dark:text-gray-400 line-clamp-3 leading-relaxed mb-4">
-        {{ getCleanPreview(note.content) }}
+        {{ note.content_preview }}
       </p>
 
       <div

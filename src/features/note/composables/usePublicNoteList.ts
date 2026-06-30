@@ -1,10 +1,10 @@
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { noteAPI } from '../api'
-import type { NotePublicQueryParams, NotePublicRead } from '../types'
+import type { NotePublicListRead, NotePublicQueryParams } from '../types'
 
 export interface UsePublicNoteListReturn {
   isLoading: Ref<boolean>
-  notes: Ref<NotePublicRead[]>
+  notes: Ref<NotePublicListRead[]>
   total: Ref<number>
   queryParams: NotePublicQueryParams
   fetchNotes: () => Promise<void>
@@ -14,7 +14,7 @@ export interface UsePublicNoteListReturn {
 
 export function usePublicNoteList(): UsePublicNoteListReturn {
   const isLoading = ref(false)
-  const notes = ref<NotePublicRead[]>([])
+  const notes = ref<NotePublicListRead[]>([])
   const total = ref(0)
   const queryParams = reactive<NotePublicQueryParams>({
     page: 1,

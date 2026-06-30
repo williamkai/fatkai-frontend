@@ -325,11 +325,7 @@ const handleClose = () => {
       </div>
 
       <!-- 分類（收入/支出必填；轉帳/調整不顯示） -->
-      <el-form-item
-        v-if="!isTransfer && !isAdjustment"
-        label="分類"
-        prop="category_id"
-      >
+      <el-form-item v-if="!isTransfer && !isAdjustment" label="分類" prop="category_id">
         <el-select v-model="formData.category_id" placeholder="選擇分類" class="w-full!" clearable>
           <el-option
             v-for="cat in availableCategories"

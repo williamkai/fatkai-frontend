@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { NotePublicQueryParams, NotePublicRead, NoteRead } from '../types'
+import type { NotePublicQueryParams } from '../types'
 
 const router = useRouter()
 const {
@@ -12,12 +12,6 @@ const {
 } = usePublicNoteList()
 
 const queryParams = _queryParams as Required<NotePublicQueryParams>
-
-const toCardNote = (note: NotePublicRead): NoteRead => ({
-  ...note,
-  tags: note.tags ?? [],
-  visibility: 'public',
-})
 
 const goToDetail = (id: number) => {
   router.push({ name: 'PublicNoteDetail', params: { id } })
@@ -54,7 +48,7 @@ const goToDetail = (id: number) => {
         <NoteCard
           v-for="note in notes"
           :key="note.id"
-          :note="toCardNote(note)"
+          :note="note"
           :show-delete="false"
           @click="goToDetail(note.id)"
         />
