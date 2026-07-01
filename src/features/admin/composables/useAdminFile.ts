@@ -1,52 +1,73 @@
-import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { confirmAndDelete } from '@/core/ui/confirmDelete'
 import { adminFileAPI } from '../api'
-import type { AdminFileItem } from '../types'
+import type { AdminFileItem, AdminFileQueryParams, FileBoundStatus } from '../types'
 
-export function useAdminFile() {
-  const isLoading = ref(false)
+export interface UseAdminFileReturn {
+  isLoading: Ref<boolean>
+  isPurging: Ref<boolean>
+  list: Ref<AdminFileItem[]>
+  total: Ref<number>
+  queryParams: {
+    page?: number
+    per_page?: number
+    bound_status?: FileBoundStatus
+  }
+  currentPageOrphanCount: ComputedRef<number>
+  headerSummary: ComputedRef<string>
+  fetchData: () => Promise<void>
+  changePage: (page: number) => void
+  setBoundStatus: (status: FileBoundStatus) => void
+  deleteFile: (id: number) => Promise<void>
+  purgeOrphans: () => Promise<void>
+}
+
+export function useAdminFile(): UseAdminFileReturn {
   const isPurging = ref(false)
-  const files = ref<AdminFileItem[]>([])
 
-  const fetchFiles = async () => {
-    isLoading.value = true
-    try {
-      const res = await adminFileAPI.list()
-      if (res.result) {
-        files.value = res.data
-      }
-    } catch (error) {
-      files.value = []
-      showComposableApiErrorToast(error, '載入檔案清單失敗', { silentCodes: ['RES_NOT_FOUND'] })
-    } finally {
-      isLoading.value = false
+  const { isLoading, list, total, queryParams, fetchData, changePage, handleDelete } = useBaseList<
+    AdminFileItem,
+    AdminFileQueryParams
+  >(adminFileAPI, {
+    page: 1,
+    per_page: 20,
+    bound_status: 'all',
+  })
+
+  const currentPageOrphanCount = computed(() => list.value.filter((file) => !file.is_bound).length)
+
+  const headerSummary = computed(() => {
+    const count = total.value
+    switch (queryParams.bound_status) {
+      case 'orphan':
+        return `共 ${count} 個孤兒檔案`
+      case 'bound':
+        return `共 ${count} 個已綁定檔案`
+      default:
+        return `共 ${count} 個檔案`
     }
+  })
+
+  const setBoundStatus = (status: FileBoundStatus) => {
+    queryParams.bound_status = status
+    queryParams.page = 1
+    void fetchData()
   }
 
   const deleteFile = async (id: number) => {
-    return confirmAndDelete(
-      async () => {
-        await adminFileAPI.delete(id)
-      },
-      {
-        message: '確定要刪除此檔案？此操作無法復原。',
-        successMessage: '檔案已刪除',
-        afterSuccess: () => fetchFiles(),
-      },
-    )
+    await handleDelete(id, '確定要刪除此檔案？此操作無法復原。')
   }
 
   const purgeOrphans = async () => {
     isPurging.value = true
     try {
-      return await confirmAndDelete(
+      await confirmAndDelete(
         async () => {
           await adminFileAPI.purgeOrphans()
         },
         {
-          message: '確定要清除所有孤兒檔案？這些檔案未綁定任何資源，清除後無法復原。',
+          message: '確定要清除全系統所有孤兒檔案？此操作與目前列表篩選無關，清除後無法復原。',
           successMessage: '孤兒檔案清除完成',
-          afterSuccess: () => fetchFiles(),
+          afterSuccess: () => fetchData(),
         },
       )
     } finally {
@@ -54,18 +75,21 @@ export function useAdminFile() {
     }
   }
 
-  const orphanCount = computed(() => files.value.filter((f) => !f.is_bound).length)
-
   onMounted(() => {
-    void fetchFiles()
+    void fetchData()
   })
 
   return {
     isLoading,
     isPurging,
-    files,
-    orphanCount,
-    fetchFiles,
+    list,
+    total,
+    queryParams,
+    currentPageOrphanCount,
+    headerSummary,
+    fetchData,
+    changePage,
+    setBoundStatus,
     deleteFile,
     purgeOrphans,
   }

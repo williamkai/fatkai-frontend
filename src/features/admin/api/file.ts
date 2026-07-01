@@ -1,9 +1,10 @@
 import request from '@/core/http/request'
-import type { AdminFileItem, PurgeOrphansResult } from '../types'
+import type { PaginatedData } from '@/core/types'
+import type { AdminFileItem, AdminFileQueryParams, PurgeOrphansResult } from '../types'
 
 export const adminFileAPI = {
-  list: () => {
-    return request.get<AdminFileItem[]>('/v1/files/')
+  list: (params?: AdminFileQueryParams) => {
+    return request.get<PaginatedData<AdminFileItem>>('/v1/files/', { params })
   },
 
   delete: (id: number) => {

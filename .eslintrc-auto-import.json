@@ -26,6 +26,7 @@
     "Slots": true,
     "TocNode": true,
     "UpdateUserStatusOptions": true,
+    "UseAdminFileReturn": true,
     "UseAdminModuleOptions": true,
     "UseAnalyticsDietReturn": true,
     "UseAnalyticsInsightsReturn": true,

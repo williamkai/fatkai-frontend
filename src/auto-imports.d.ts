@@ -171,6 +171,9 @@ declare global {
   } from './features/_template/composables/useTemplate'
   import('./features/_template/composables/useTemplate')
   // @ts-ignore
+  export type { UseAdminFileReturn } from './features/admin/composables/useAdminFile'
+  import('./features/admin/composables/useAdminFile')
+  // @ts-ignore
   export type { UseAdminModuleOptions } from './features/admin/composables/useAdminModule'
   import('./features/admin/composables/useAdminModule')
   // @ts-ignore

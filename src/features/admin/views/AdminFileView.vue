@@ -1,7 +1,26 @@
 <script setup lang="ts">
+import type { FileBoundStatus } from '../types'
 import { useAdminFile } from '../composables/useAdminFile'
 
-const { isLoading, files, orphanCount, deleteFile, purgeOrphans } = useAdminFile()
+const {
+  isLoading,
+  isPurging,
+  list,
+  total,
+  queryParams,
+  currentPageOrphanCount,
+  headerSummary,
+  changePage,
+  setBoundStatus,
+  deleteFile,
+  purgeOrphans,
+} = useAdminFile()
+
+const boundStatusOptions: { label: string; value: FileBoundStatus }[] = [
+  { label: '全部', value: 'all' },
+  { label: '孤兒', value: 'orphan' },
+  { label: '已綁定', value: 'bound' },
+]
 
 const apiBase = import.meta.env.VITE_API_BASE_URL || ''
 const filePreviewUrl = (url: string) => `${apiBase}${url}`
@@ -17,21 +36,36 @@ const filePreviewUrl = (url: string) => `${apiBase}${url}`
       layout="center"
     />
 
-    <div class="flex items-center justify-between">
-      <span class="text-sm text-gray-500 dark:text-zinc-400">
-        共 {{ files.length }} 個檔案，其中
-        <span class="font-semibold text-orange-500">{{ orphanCount }}</span>
-        個為孤兒檔案
-      </span>
-      <el-button
-        v-if="orphanCount > 0"
-        type="warning"
-        size="small"
-        :icon="'i-ep-delete'"
-        @click="purgeOrphans"
-      >
-        清除孤兒檔案 ({{ orphanCount }})
-      </el-button>
+    <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div class="space-y-1">
+        <span class="text-sm text-gray-700 dark:text-zinc-300 font-medium">
+          {{ headerSummary }}
+        </span>
+        <p
+          v-if="queryParams.bound_status === 'all' && currentPageOrphanCount > 0"
+          class="text-xs text-gray-500 dark:text-zinc-400"
+        >
+          本頁有 {{ currentPageOrphanCount }} 個孤兒檔案
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-3">
+        <el-segmented
+          :model-value="queryParams.bound_status ?? 'all'"
+          :options="boundStatusOptions"
+          @change="(value: FileBoundStatus) => setBoundStatus(value)"
+        />
+        <el-button
+          v-if="queryParams.bound_status === 'orphan' && total > 0"
+          type="warning"
+          size="small"
+          :loading="isPurging"
+          :icon="'i-ep-delete'"
+          @click="purgeOrphans"
+        >
+          清除孤兒檔案 ({{ total }})
+        </el-button>
+      </div>
     </div>
 
     <div
@@ -40,8 +74,8 @@ const filePreviewUrl = (url: string) => `${apiBase}${url}`
       <BaseLoading :active="isLoading" text="載入資料中..." theme="orange" />
 
       <el-table
-        v-if="!isLoading || files.length > 0"
-        :data="files"
+        v-if="!isLoading || list.length > 0"
+        :data="list"
         style="width: 100%"
         class="custom-table"
         :header-cell-style="{ background: 'transparent', color: '#9CA3AF', fontWeight: 'bold' }"
@@ -102,10 +136,19 @@ const filePreviewUrl = (url: string) => `${apiBase}${url}`
       </el-table>
 
       <BaseEmptyState
-        v-if="!isLoading && files.length === 0"
+        v-if="!isLoading && list.length === 0"
         title="沒有任何檔案"
-        description="目前系統尚無上傳記錄"
+        description="目前沒有符合篩選條件的檔案"
       />
     </div>
+
+    <BasePagination
+      v-if="total > 0"
+      :total="total"
+      :page-size="queryParams.per_page ?? 20"
+      :current-page="queryParams.page ?? 1"
+      theme="orange"
+      @change="changePage"
+    />
   </div>
 </template>
