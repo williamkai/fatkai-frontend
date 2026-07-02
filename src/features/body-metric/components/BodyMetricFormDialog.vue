@@ -97,8 +97,8 @@ const handleConfirm = () => {
     @confirm="handleConfirm"
   >
     <div class="space-y-5 py-1">
-      <div class="form-field">
-        <label class="field-label">紀錄日期</label>
+      <div class="app-form-field">
+        <label class="app-form-field__label">紀錄日期</label>
         <el-date-picker
           v-if="!editData"
           v-model="form.record_date"
@@ -107,15 +107,17 @@ const handleConfirm = () => {
           placeholder="選擇日期"
           class="w-full!"
         />
-        <div v-else class="record-date-readonly">
-          <span class="record-date-readonly__value">{{ form.record_date }}</span>
-          <p class="record-date-readonly__hint">測量日建立後不可變更</p>
+        <div v-else class="app-form-readonly">
+          <span class="app-form-readonly__value">{{ form.record_date }}</span>
+          <p class="app-form-readonly__hint">測量日建立後不可變更</p>
         </div>
       </div>
 
       <div class="grid grid-cols-2 gap-4">
-        <div class="form-field">
-          <label class="field-label">體重 <span class="field-unit">kg</span></label>
+        <div class="app-form-field">
+          <label class="app-form-field__label"
+            >體重 <span class="app-form-field__unit">kg</span></label
+          >
           <el-input-number
             v-model="form.weight"
             :min="0"
@@ -124,8 +126,10 @@ const handleConfirm = () => {
             controls-position="right"
           />
         </div>
-        <div class="form-field">
-          <label class="field-label">身高 <span class="field-unit">cm</span></label>
+        <div class="app-form-field">
+          <label class="app-form-field__label"
+            >身高 <span class="app-form-field__unit">cm</span></label
+          >
           <el-input-number
             v-model="form.height"
             :min="0"
@@ -137,8 +141,10 @@ const handleConfirm = () => {
       </div>
 
       <div class="grid grid-cols-2 gap-4">
-        <div class="form-field">
-          <label class="field-label">體脂率 <span class="field-unit">%</span></label>
+        <div class="app-form-field">
+          <label class="app-form-field__label"
+            >體脂率 <span class="app-form-field__unit">%</span></label
+          >
           <el-input-number
             v-model="form.body_fat"
             :min="0"
@@ -148,8 +154,8 @@ const handleConfirm = () => {
             controls-position="right"
           />
         </div>
-        <div class="form-field">
-          <label class="field-label">活動量</label>
+        <div class="app-form-field">
+          <label class="app-form-field__label">活動量</label>
           <el-select v-model="form.activity_level" placeholder="選擇活動量" class="w-full!">
             <el-option
               v-for="item in activityLevelOptions"
@@ -178,63 +184,3 @@ const handleConfirm = () => {
     </template>
   </BaseFormDialog>
 </template>
-
-<style scoped>
-/* 這裡只保留元件專屬的佈局樣式，不再處理全域的 Popper */
-.form-field {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.field-label {
-  font-size: 12px;
-  font-weight: 700;
-  color: #6b7280;
-  letter-spacing: 0.03em;
-}
-
-:global(.dark) .field-label {
-  color: #a1a1aa;
-}
-
-.field-unit {
-  font-weight: 400;
-  opacity: 0.6;
-  margin-left: 2px;
-}
-
-.record-date-readonly {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 10px 12px;
-  border-radius: 8px;
-  background: #f9fafb;
-}
-
-:global(.dark) .record-date-readonly {
-  background: rgb(39 39 42 / 0.6);
-}
-
-.record-date-readonly__value {
-  font-size: 14px;
-  font-weight: 600;
-  font-family: ui-monospace, monospace;
-  color: #374151;
-}
-
-:global(.dark) .record-date-readonly__value {
-  color: #e4e4e7;
-}
-
-.record-date-readonly__hint {
-  font-size: 11px;
-  color: #9ca3af;
-  margin: 0;
-}
-
-:global(.dark) .record-date-readonly__hint {
-  color: #71717a;
-}
-</style>
