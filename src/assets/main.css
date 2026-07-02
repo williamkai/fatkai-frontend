@@ -26,7 +26,10 @@ html {
   --bg-card: #ffffff;
   --text-primary: #0f172a;
   --text-secondary: #475569;
+  --text-hint: #9ca3af;
   --border-color: #e2e8f0;
+  --bg-input: #ffffff;
+  --bg-input-muted: #f9fafb;
 
   /* z-index 層級系統（由低到高）
      App 內容層：0–99
@@ -75,7 +78,10 @@ html {
   --bg-card: #0f172a;
   --text-primary: #f1f5f9;
   --text-secondary: #94a3b8;
+  --text-hint: #71717a;
   --border-color: #1e293b;
+  --bg-input: #27272a;
+  --bg-input-muted: rgb(39 39 42 / 0.6);
 }
 
 /* =============================================
@@ -120,6 +126,49 @@ body {
 .app-border {
   border-color: var(--border-color);
   @apply border;
+}
+
+/* 表單欄位（Dialog / Onboarding 等共用） */
+.app-form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.app-form-field__label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  letter-spacing: 0.03em;
+}
+
+.app-form-field__unit {
+  margin-left: 2px;
+  font-weight: 400;
+  opacity: 0.6;
+}
+
+.app-form-readonly {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background-color: var(--bg-input-muted);
+  border: 1px solid var(--border-color);
+}
+
+.app-form-readonly__value {
+  font-size: 14px;
+  font-weight: 600;
+  font-family: ui-monospace, monospace;
+  color: var(--text-primary);
+}
+
+.app-form-readonly__hint {
+  font-size: 11px;
+  color: var(--text-hint);
+  margin: 0;
 }
 
 /* 全站導覽／後台 chrome 堆疊（對齊 :root 變數，避免魔術數字） */
@@ -641,6 +690,18 @@ body {
 /* InputNumber（按鈕也一起套用） */
 .dark .el-input-number .el-input__wrapper {
   background-color: #27272a !important;
+}
+
+/* DatePicker / TimePicker 摺疊框（EP 用 --el-fill-color-blank，須覆寫變數） */
+.dark .el-date-editor,
+.dark .el-time-picker {
+  --el-fill-color-blank: var(--bg-input);
+  --el-input-bg-color: var(--bg-input);
+  --el-border-color: #3f3f46;
+  --el-border-color-hover: #52525b;
+  --el-text-color-regular: var(--text-primary);
+  --el-text-color-placeholder: var(--text-hint);
+  --el-input-icon-color: #a1a1aa;
 }
 
 /* =============================================

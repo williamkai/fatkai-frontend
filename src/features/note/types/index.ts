@@ -6,6 +6,22 @@ export interface NoteFileRead {
   file_type: string | null
 }
 
+export interface NotePublicFileRead {
+  url: string
+  file_type: string | null
+}
+
+export interface NoteListRead {
+  id: number
+  title: string
+  tags: string[] | null
+  visibility: NoteVisibility
+  content_preview: string
+  cover_image_url: string | null
+  created_at: string
+  updated_at: string
+}
+
 export interface NoteRead {
   id: number
   title: string
@@ -37,6 +53,18 @@ export interface NoteQueryParams {
   per_page?: number
 }
 
+export interface NotePublicListRead {
+  id: number
+  title: string
+  tags: string[] | null
+  visibility: NoteVisibility
+  content_preview: string
+  cover_image_url: string | null
+  author_nickname: string | null
+  created_at: string
+  updated_at: string
+}
+
 export interface NotePublicRead {
   id: number
   title: string
@@ -45,7 +73,7 @@ export interface NotePublicRead {
   author_nickname: string | null
   created_at: string
   updated_at: string
-  images: NoteFileRead[]
+  images: NotePublicFileRead[]
 }
 
 export interface NotePublicQueryParams {

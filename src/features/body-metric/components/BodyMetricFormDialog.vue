@@ -3,7 +3,7 @@ import { BODY_METRIC_INPUT } from '@/core/constants'
 import { formatDateLocal } from '@/core/utils/date'
 
 import { ActivityLevel } from '@/core/types'
-import type { BodyMetricItem, CreateBodyMetricData } from '../types'
+import type { BodyMetricItem, CreateBodyMetricData, UpdateBodyMetricData } from '../types'
 
 const props = defineProps<{
   modelValue: boolean
@@ -13,7 +13,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   (e: 'update:modelValue', value: boolean): void
-  (e: 'submit', value: CreateBodyMetricData): void
+  (e: 'submit', value: CreateBodyMetricData | UpdateBodyMetricData): void
 }>()
 
 const isSubmitting = ref(false)
@@ -73,7 +73,12 @@ const handleConfirm = () => {
     return
   }
   isSubmitting.value = true
-  emit('submit', { ...form })
+  if (props.editData) {
+    const { weight, height, body_fat, activity_level } = form
+    emit('submit', { weight, height, body_fat, activity_level })
+  } else {
+    emit('submit', { ...form })
+  }
   // emit 是同步的，父元件非同步處理；nextTick 後重置防止 API 失敗時按鈕卡住
   nextTick(() => {
     isSubmitting.value = false
@@ -92,20 +97,27 @@ const handleConfirm = () => {
     @confirm="handleConfirm"
   >
     <div class="space-y-5 py-1">
-      <div class="form-field">
-        <label class="field-label">紀錄日期</label>
+      <div class="app-form-field">
+        <label class="app-form-field__label">紀錄日期</label>
         <el-date-picker
+          v-if="!editData"
           v-model="form.record_date"
           type="date"
           value-format="YYYY-MM-DD"
           placeholder="選擇日期"
           class="w-full!"
         />
+        <div v-else class="app-form-readonly">
+          <span class="app-form-readonly__value">{{ form.record_date }}</span>
+          <p class="app-form-readonly__hint">測量日建立後不可變更</p>
+        </div>
       </div>
 
       <div class="grid grid-cols-2 gap-4">
-        <div class="form-field">
-          <label class="field-label">體重 <span class="field-unit">kg</span></label>
+        <div class="app-form-field">
+          <label class="app-form-field__label"
+            >體重 <span class="app-form-field__unit">kg</span></label
+          >
           <el-input-number
             v-model="form.weight"
             :min="0"
@@ -114,8 +126,10 @@ const handleConfirm = () => {
             controls-position="right"
           />
         </div>
-        <div class="form-field">
-          <label class="field-label">身高 <span class="field-unit">cm</span></label>
+        <div class="app-form-field">
+          <label class="app-form-field__label"
+            >身高 <span class="app-form-field__unit">cm</span></label
+          >
           <el-input-number
             v-model="form.height"
             :min="0"
@@ -127,8 +141,10 @@ const handleConfirm = () => {
       </div>
 
       <div class="grid grid-cols-2 gap-4">
-        <div class="form-field">
-          <label class="field-label">體脂率 <span class="field-unit">%</span></label>
+        <div class="app-form-field">
+          <label class="app-form-field__label"
+            >體脂率 <span class="app-form-field__unit">%</span></label
+          >
           <el-input-number
             v-model="form.body_fat"
             :min="0"
@@ -138,8 +154,8 @@ const handleConfirm = () => {
             controls-position="right"
           />
         </div>
-        <div class="form-field">
-          <label class="field-label">活動量</label>
+        <div class="app-form-field">
+          <label class="app-form-field__label">活動量</label>
           <el-select v-model="form.activity_level" placeholder="選擇活動量" class="w-full!">
             <el-option
               v-for="item in activityLevelOptions"
@@ -168,29 +184,3 @@ const handleConfirm = () => {
     </template>
   </BaseFormDialog>
 </template>
-
-<style scoped>
-/* 這裡只保留元件專屬的佈局樣式，不再處理全域的 Popper */
-.form-field {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.field-label {
-  font-size: 12px;
-  font-weight: 700;
-  color: #6b7280;
-  letter-spacing: 0.03em;
-}
-
-:global(.dark) .field-label {
-  color: #a1a1aa;
-}
-
-.field-unit {
-  font-weight: 400;
-  opacity: 0.6;
-  margin-left: 2px;
-}
-</style>

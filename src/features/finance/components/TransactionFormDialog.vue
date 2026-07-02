@@ -92,6 +92,20 @@ const rules: FormRules = {
   ],
   transaction_at: [{ required: true, message: '請選擇日期', trigger: 'change' }],
   transaction_type: [{ required: true, message: '請選擇交易類型', trigger: 'change' }],
+  category_id: [
+    {
+      validator: (_rule: unknown, value: number | null, callback: (e?: Error) => void) => {
+        const type = formData.transaction_type
+        if (type !== 'income' && type !== 'expense') {
+          callback()
+          return
+        }
+        if (value == null) callback(new Error('請選擇分類'))
+        else callback()
+      },
+      trigger: 'change',
+    },
+  ],
 }
 
 const isTransfer = computed(() => formData.transaction_type === 'transfer')
@@ -310,8 +324,8 @@ const handleClose = () => {
         </el-form-item>
       </div>
 
-      <!-- 分類（非轉帳/調整模式顯示） -->
-      <el-form-item v-if="!isTransfer && !isAdjustment" label="分類（選填）">
+      <!-- 分類（收入/支出必填；轉帳/調整不顯示） -->
+      <el-form-item v-if="!isTransfer && !isAdjustment" label="分類" prop="category_id">
         <el-select v-model="formData.category_id" placeholder="選擇分類" class="w-full!" clearable>
           <el-option
             v-for="cat in availableCategories"

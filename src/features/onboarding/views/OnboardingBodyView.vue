@@ -19,8 +19,8 @@ const goBackProfile = () => {
       </p>
 
       <div class="mt-6 space-y-5">
-        <div class="form-field">
-          <label class="field-label">紀錄日期</label>
+        <div class="app-form-field">
+          <label class="app-form-field__label">紀錄日期</label>
           <el-date-picker
             v-model="bodyForm.record_date"
             type="date"
@@ -31,8 +31,10 @@ const goBackProfile = () => {
         </div>
 
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div class="form-field">
-            <label class="field-label">體重 <span class="field-unit">kg</span></label>
+          <div class="app-form-field">
+            <label class="app-form-field__label"
+              >體重 <span class="app-form-field__unit">kg</span></label
+            >
             <el-input-number
               v-model="bodyForm.weight"
               :min="0"
@@ -41,8 +43,10 @@ const goBackProfile = () => {
               controls-position="right"
             />
           </div>
-          <div class="form-field">
-            <label class="field-label">身高 <span class="field-unit">cm</span></label>
+          <div class="app-form-field">
+            <label class="app-form-field__label"
+              >身高 <span class="app-form-field__unit">cm</span></label
+            >
             <el-input-number
               v-model="bodyForm.height"
               :min="0"
@@ -54,8 +58,10 @@ const goBackProfile = () => {
         </div>
 
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div class="form-field">
-            <label class="field-label">體脂率 <span class="field-unit">%</span></label>
+          <div class="app-form-field">
+            <label class="app-form-field__label"
+              >體脂率 <span class="app-form-field__unit">%</span></label
+            >
             <el-input-number
               v-model="bodyForm.body_fat"
               :min="0"
@@ -65,8 +71,8 @@ const goBackProfile = () => {
               controls-position="right"
             />
           </div>
-          <div class="form-field">
-            <label class="field-label">活動量</label>
+          <div class="app-form-field">
+            <label class="app-form-field__label">活動量</label>
             <el-select v-model="bodyForm.activity_level" placeholder="選擇活動量" class="w-full!">
               <el-option
                 v-for="item in activityOptions"
@@ -110,28 +116,3 @@ const goBackProfile = () => {
     </BaseCard>
   </div>
 </template>
-
-<style scoped>
-.form-field {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.field-label {
-  font-size: 12px;
-  font-weight: 700;
-  color: #6b7280;
-  letter-spacing: 0.03em;
-}
-
-:global(.dark) .field-label {
-  color: #a1a1aa;
-}
-
-.field-unit {
-  margin-left: 2px;
-  font-weight: 400;
-  opacity: 0.6;
-}
-</style>

@@ -2,6 +2,8 @@ import request from '@/core/http/request'
 import type { PaginatedData } from '@/core/types'
 import type {
   NoteCreate,
+  NoteListRead,
+  NotePublicListRead,
   NotePublicQueryParams,
   NotePublicRead,
   NoteQueryParams,
@@ -15,7 +17,7 @@ export const noteAPI = {
   },
 
   list: (params?: NoteQueryParams) => {
-    return request.get<PaginatedData<NoteRead>>('/v1/notes/', { params })
+    return request.get<PaginatedData<NoteListRead>>('/v1/notes/', { params })
   },
 
   getById: (id: number) => {
@@ -31,7 +33,7 @@ export const noteAPI = {
   },
 
   publicList: (params?: NotePublicQueryParams) => {
-    return request.get<PaginatedData<NotePublicRead>>('/v1/notes/public/', { params })
+    return request.get<PaginatedData<NotePublicListRead>>('/v1/notes/public/', { params })
   },
 
   publicGetById: (id: number) => {

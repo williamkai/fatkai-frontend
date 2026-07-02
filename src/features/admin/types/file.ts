@@ -1,3 +1,11 @@
+export type FileBoundStatus = 'all' | 'bound' | 'orphan'
+
+export interface AdminFileQueryParams {
+  page?: number
+  per_page?: number
+  bound_status?: FileBoundStatus
+}
+
 export interface AdminFileItem {
   id: number
   url: string

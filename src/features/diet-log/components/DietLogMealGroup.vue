@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { NUTRITION_INPUT } from '@/core/constants'
+import { formatCalories, formatServingCount } from '@/features/diet-log/utils/nutrition'
 import type { DietLogItem } from '../types'
 
 const props = defineProps<{
@@ -60,7 +61,7 @@ const confirmEdit = () => {
       <div class="flex items-center gap-3">
         <div v-if="items.length > 0" class="text-xs font-bold text-gray-400 hidden sm:block">
           共
-          {{ Math.round(items.reduce((sum, i) => sum + i.logged_calories, 0)) }} kcal
+          {{ formatCalories(items.reduce((sum, i) => sum + i.logged_calories, 0)) }} kcal
         </div>
 
         <button
@@ -94,8 +95,8 @@ const confirmEdit = () => {
           <div v-if="editingId === item.id" class="flex items-center gap-2 mt-1" @click.stop>
             <el-input-number
               v-model="tempServing"
-              :min="0.001"
-              v-bind="NUTRITION_INPUT.serving"
+              :min="0.01"
+              v-bind="NUTRITION_INPUT.servingCount"
               size="small"
               class="w-25!"
             />
@@ -117,7 +118,7 @@ const confirmEdit = () => {
             >
               {{ item.snapshot_brand || 'GENERIC' }}
             </span>
-            <span>× {{ item.serving_count }}</span>
+            <span>× {{ formatServingCount(item.serving_count) }}</span>
           </div>
         </div>
 
@@ -125,7 +126,7 @@ const confirmEdit = () => {
           <div class="flex items-center gap-4">
             <div class="text-right">
               <span class="block font-black text-gray-700 dark:text-gray-200 text-lg leading-none">
-                {{ Math.round(item.logged_calories) }}
+                {{ formatCalories(item.logged_calories) }}
               </span>
               <span class="text-[10px] text-gray-400 uppercase font-bold tracking-wider">kcal</span>
             </div>

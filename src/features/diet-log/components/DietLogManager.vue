@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /** 本元件依賴 food-library 的型別與 useFoodList（選餐／搜尋）；變更食物庫 API 時需一併確認此處 */
 import { NUTRITION_INPUT } from '@/core/constants'
+import { formatCalories, previewLoggedCalories } from '@/features/diet-log/utils/nutrition'
 import type { FoodItem } from '@/features/food-library/types'
 import { type MealType, type BatchCreateDietLogData } from '../types'
 
@@ -243,7 +244,7 @@ const closeDrawer = () => emit('update:visible', false)
               </el-icon>
             </div>
             <span class="text-sm font-black text-indigo-600 dark:text-indigo-400">
-              Total: {{ Math.round(basketTotalCalories) }} kcal
+              Total: {{ formatCalories(basketTotalCalories) }} kcal
             </span>
           </div>
 
@@ -264,15 +265,16 @@ const closeDrawer = () => emit('update:visible', false)
                 <div class="flex-1 min-w-0">
                   <p class="text-sm font-bold truncate dark:text-white">{{ item.name }}</p>
                   <p class="text-[10px] text-gray-400">
-                    {{ Math.round(item.calories * item.serving_count) }} kcal
+                    {{ formatCalories(previewLoggedCalories(item.calories, item.serving_count)) }}
+                    kcal
                   </p>
                 </div>
 
                 <div class="flex items-center bg-gray-100 dark:bg-zinc-800 rounded-lg p-1">
                   <el-input-number
                     v-model="item.serving_count"
-                    :min="0.001"
-                    v-bind="NUTRITION_INPUT.serving"
+                    :min="0.01"
+                    v-bind="NUTRITION_INPUT.servingCount"
                     size="small"
                     controls-position="right"
                     class="w-22.5!"
