@@ -3,7 +3,6 @@ import type { ExerciseScope } from '../types'
 
 interface Props {
   keyword?: string
-  part?: string
   scope?: ExerciseScope
   sortBy?: string
   order?: string
@@ -12,7 +11,6 @@ interface Props {
 
 interface Emits {
   (e: 'update:keyword', val: string): void
-  (e: 'update:part', val: string): void
   (e: 'update:scope', val: ExerciseScope): void
   (e: 'update:sortBy', val: string): void
   (e: 'update:order', val: string): void
@@ -23,7 +21,6 @@ interface Emits {
 
 const props = withDefaults(defineProps<Props>(), {
   keyword: '',
-  part: '',
   scope: 'smart',
   sortBy: 'updated_at',
   order: 'desc',
@@ -33,11 +30,11 @@ const emit = defineEmits<Emits>()
 
 const BODY_PARTS = [
   { label: '全部', value: '' },
-  { label: '胸部', value: '胸' },
-  { label: '背部', value: '背' },
-  { label: '腿部', value: '腿' },
-  { label: '肩部', value: '肩' },
-  { label: '手臂', value: '手' },
+  { label: '胸', value: '胸' },
+  { label: '背', value: '背' },
+  { label: '腿', value: '腿' },
+  { label: '肩', value: '肩' },
+  { label: '手', value: '手' },
   { label: '核心', value: '核心' },
   { label: '有氧', value: '有氧' },
 ]
@@ -61,7 +58,8 @@ const SCOPE_CONFIG: Record<ExerciseScope, { label: string; desc: string; placeho
 }
 
 const handleChipClick = (partValue: string) => {
-  emit('update:part', partValue)
+  if (props.keyword === partValue) return
+  emit('update:keyword', partValue)
   emit('search')
 }
 
@@ -156,7 +154,7 @@ const handleToggleOrder = () => {
             @click="handleChipClick(partItem.value)"
             class="px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap border active:scale-95"
             :class="
-              part === partItem.value || (partItem.value === '' && !part)
+              keyword === partItem.value || (partItem.value === '' && !keyword)
                 ? 'bg-orange-600 text-white border-orange-600 shadow-md shadow-orange-500/20'
                 : 'bg-gray-50 dark:bg-zinc-900/50 text-gray-600 dark:text-gray-300 border-transparent hover:bg-gray-100 dark:hover:bg-zinc-700'
             "

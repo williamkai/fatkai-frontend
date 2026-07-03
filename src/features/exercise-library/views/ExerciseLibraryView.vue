@@ -39,7 +39,6 @@ const handleSuccess = () => fetchExercises()
 
     <ExerciseListToolbar
       v-model:keyword="queryParams.keyword"
-      v-model:part="queryParams.part"
       v-model:scope="queryParams.scope"
       v-model:sort-by="queryParams.sort_by"
       v-model:order="queryParams.order"
