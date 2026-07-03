@@ -124,6 +124,7 @@ const totalProgress = computed(() => {
       v-model="showProgressDialog"
       title="更新儲蓄進度"
       width="360px"
+      class="app-custom-dialog"
       :close-on-click-modal="false"
     >
       <div v-if="progressTarget" class="space-y-4">

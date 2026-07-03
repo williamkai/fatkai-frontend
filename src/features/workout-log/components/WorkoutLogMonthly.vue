@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { formatDateLocal, utcIsoIsLocalCalendarDay } from '@/core/utils/date'
-import { formatWorkoutDurationLine } from '../composables/workoutDuration'
 import type { WorkoutLogItem } from '../types'
 
 const props = defineProps<{
@@ -11,9 +10,30 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'select-log', log: WorkoutLogItem): void
   (e: 'add-log', date: string): void
+  (e: 'delete', id: number): void
 }>()
 
-const selectedDate = ref(formatDateLocal(new Date()))
+const today = formatDateLocal(new Date())
+
+/** 切換月份時：若 anchor 含今天則選今天，否則選該月 1 日 */
+function getDefaultSelectedDate(anchor: Date): string {
+  const year = anchor.getFullYear()
+  const month = anchor.getMonth() + 1
+  const [todayY, todayM] = today.split('-').map(Number)
+  if (todayY === year && todayM === month) {
+    return today
+  }
+  return `${year}-${String(month).padStart(2, '0')}-01`
+}
+
+const selectedDate = ref(getDefaultSelectedDate(props.anchorDate))
+
+watch(
+  () => props.anchorDate,
+  (anchor) => {
+    selectedDate.value = getDefaultSelectedDate(anchor)
+  },
+)
 
 const calendarData = computed(() => {
   const year = props.anchorDate.getFullYear()
@@ -26,19 +46,24 @@ const calendarData = computed(() => {
 
   const days = []
   for (let i = 0; i < startDay; i++) {
-    days.push({ day: '', fullDate: '', logs: [] })
+    days.push({
+      day: 0,
+      fullDate: '',
+      logs: [] as WorkoutLogItem[],
+      isToday: false,
+      isSelected: false,
+    })
   }
 
   for (let i = 1; i <= daysInMonth; i++) {
     const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(i).padStart(2, '0')}`
-    const isToday = dateStr === formatDateLocal(new Date())
     const dayLogs = props.logs.filter((log) => utcIsoIsLocalCalendarDay(log.start_time, dateStr))
 
     days.push({
       day: i,
       fullDate: dateStr,
       logs: dayLogs,
-      isToday,
+      isToday: dateStr === today,
       isSelected: selectedDate.value === dateStr,
     })
   }
@@ -49,120 +74,123 @@ const selectedDayLogs = computed(() => {
   return props.logs.filter((log) => utcIsoIsLocalCalendarDay(log.start_time, selectedDate.value))
 })
 
-const handleDateClick = (dateStr: string) => {
+const handleDateClick = (dateStr: string): void => {
   if (!dateStr) return
   selectedDate.value = dateStr
 }
+
+const getDayCellClass = (cell: (typeof calendarData.value)[number]): string[] => {
+  if (!cell.day) return ['border-transparent']
+  const classes: string[] = []
+  if (cell.logs.length > 0) {
+    classes.push(
+      'border border-indigo-300 dark:border-indigo-600',
+      'bg-indigo-50 dark:bg-indigo-950/50',
+      'h-11 sm:h-12',
+    )
+  } else {
+    classes.push(
+      'border border-dashed border-zinc-200 dark:border-zinc-600',
+      'bg-zinc-50/80 dark:bg-zinc-800/50',
+      'h-10 sm:h-11',
+    )
+  }
+  if (cell.isToday) {
+    classes.push('ring-2 ring-indigo-400 dark:ring-indigo-500')
+  }
+  if (cell.isSelected) {
+    classes.push('ring-2 ring-indigo-600 dark:ring-indigo-400 z-[1]')
+  }
+  classes.push('cursor-pointer hover:brightness-95 dark:hover:brightness-110')
+  return classes
+}
+
+const getDayNumberClass = (cell: (typeof calendarData.value)[number]): string => {
+  if (cell.isToday) return 'text-indigo-600 dark:text-indigo-400'
+  if (cell.logs.length > 0) return 'text-indigo-800 dark:text-indigo-300'
+  return 'text-zinc-400 dark:text-zinc-500'
+}
+
+const monthLabel = computed(() => {
+  const year = props.anchorDate.getFullYear()
+  const month = props.anchorDate.getMonth() + 1
+  return `${year} 年 ${month} 月`
+})
 
 const weekDays = ['一', '二', '三', '四', '五', '六', '日']
 </script>
 
 <template>
-  <div class="space-y-4">
-    <div
-      class="bg-white dark:bg-zinc-800 rounded-3xl p-4 md:p-6 border border-gray-100 dark:border-zinc-700/50 shadow-sm"
-    >
-      <div class="grid grid-cols-7 mb-4">
-        <div
-          v-for="wd in weekDays"
-          :key="wd"
-          class="text-center text-xs font-bold text-gray-400 uppercase"
-        >
-          {{ wd }}
-        </div>
-      </div>
+  <BaseCard>
+    <h3 class="font-bold text-base sm:text-lg text-center mb-3">{{ monthLabel }} 月曆</h3>
 
-      <div class="grid grid-cols-7 gap-1 md:gap-2">
+    <div class="grid grid-cols-7 mb-2 gap-1">
+      <div
+        v-for="wd in weekDays"
+        :key="wd"
+        class="text-center text-xs sm:text-sm font-bold text-gray-400 dark:text-zinc-500 uppercase"
+      >
+        {{ wd }}
+      </div>
+    </div>
+
+    <div class="grid grid-cols-7 gap-1">
+      <template v-for="(cell, index) in calendarData" :key="index">
         <div
-          v-for="(cell, index) in calendarData"
-          :key="index"
+          v-if="!cell.day"
+          class="relative min-w-0 rounded-lg border-transparent"
+          aria-hidden="true"
+        />
+        <button
+          v-else
+          type="button"
+          class="relative min-w-0 rounded-lg flex flex-col items-center justify-center transition-all px-0.5 py-0.5 w-full"
+          :class="getDayCellClass(cell)"
           @click="handleDateClick(cell.fullDate)"
-          class="relative aspect-square rounded-xl border flex flex-col items-center justify-start pt-1 md:pt-2 transition-all cursor-pointer"
-          :class="[
-            !cell.day ? 'border-transparent cursor-default' : '',
-            cell.day && !cell.isSelected
-              ? 'border-gray-50 dark:border-zinc-700/50 bg-gray-50/50 dark:bg-zinc-900/30'
-              : '',
-            cell.isSelected
-              ? 'border-indigo-500 bg-indigo-50/50 dark:bg-indigo-500/10 ring-1 ring-indigo-500'
-              : '',
-            cell.isToday && !cell.isSelected ? 'border-indigo-200 bg-white dark:bg-zinc-800' : '',
-          ]"
         >
           <span
-            v-if="cell.day"
-            class="text-xs md:text-sm font-mono font-bold"
-            :class="cell.isToday ? 'text-indigo-600' : 'text-gray-700 dark:text-gray-300'"
+            class="text-xs sm:text-sm font-mono font-bold leading-none"
+            :class="getDayNumberClass(cell)"
           >
             {{ cell.day }}
           </span>
 
-          <div
-            v-if="cell.logs?.length"
-            class="mt-auto mb-2 flex flex-wrap gap-0.5 justify-center px-0.5"
-          >
+          <div v-if="cell.logs.length" class="mt-0.5 flex flex-wrap gap-0.5 justify-center px-0.5">
             <div
               v-for="log in cell.logs.slice(0, 3)"
               :key="log.id"
-              class="w-1 h-1 md:w-1.5 md:h-1.5 rounded-full bg-indigo-500"
-            ></div>
-            <div v-if="cell.logs.length > 3" class="w-1 h-1 bg-gray-300 rounded-full"></div>
+              class="w-1 h-1 sm:w-1.5 sm:h-1.5 rounded-full bg-indigo-500"
+            />
+            <div v-if="cell.logs.length > 3" class="w-1 h-1 bg-gray-300 rounded-full" />
           </div>
-        </div>
-      </div>
+        </button>
+      </template>
     </div>
 
     <div
-      class="bg-white dark:bg-zinc-900 rounded-3xl p-5 border border-gray-100 dark:border-zinc-800 shadow-sm"
+      class="flex flex-wrap items-center gap-x-3 gap-y-1 mt-3 justify-end text-xs text-gray-400 dark:text-zinc-500"
     >
-      <div class="flex items-center justify-between mb-4">
-        <div class="flex items-center gap-2">
-          <div
-            class="w-8 h-8 rounded-lg bg-indigo-100 dark:bg-indigo-900/30 flex items-center justify-center text-indigo-600"
-          >
-            <el-icon><i-ep-calendar /></el-icon>
-          </div>
-          <h3 class="font-bold text-gray-800 dark:text-white">{{ selectedDate }} 訓練詳情</h3>
-        </div>
-        <button
-          @click="emit('add-log', selectedDate)"
-          class="text-xs font-bold text-indigo-600 hover:underline"
-        >
-          + 新增紀錄
-        </button>
-      </div>
-
-      <div v-if="selectedDayLogs.length > 0" class="space-y-2">
+      <div class="flex items-center gap-1.5">
         <div
-          v-for="log in selectedDayLogs"
-          :key="log.id"
-          @click="emit('select-log', log)"
-          class="group flex items-center justify-between p-3 rounded-2xl bg-gray-50 dark:bg-zinc-800/50 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 transition-all cursor-pointer border border-transparent hover:border-indigo-100 dark:hover:border-indigo-800"
-        >
-          <div class="flex flex-col">
-            <span
-              class="font-bold text-sm text-gray-800 dark:text-gray-200 group-hover:text-indigo-600 transition-colors"
-            >
-              {{ log.title }}
-            </span>
-            <span class="text-[10px] text-gray-400">
-              {{ formatWorkoutDurationLine(log) }}
-              <span v-if="log.sets?.length">· {{ log.sets.length }} 組動作</span>
-            </span>
-          </div>
-          <el-icon class="text-gray-300 group-hover:text-indigo-400 transition-colors"
-            ><i-ep-arrow-right
-          /></el-icon>
-        </div>
+          class="w-3 h-3 rounded border border-indigo-300 dark:border-indigo-600 bg-indigo-50 dark:bg-indigo-950/50"
+        />
+        <span>有紀錄</span>
       </div>
-
-      <div v-else class="py-8 text-center text-gray-400 italic text-sm">這天沒有訓練紀錄</div>
+      <div class="flex items-center gap-1.5">
+        <div
+          class="w-3 h-3 rounded border border-dashed border-zinc-200 dark:border-zinc-600 bg-zinc-50/80 dark:bg-zinc-800/50"
+        />
+        <span>無紀錄</span>
+      </div>
+      <span>點選日期於下方查看訓練詳情</span>
     </div>
-  </div>
-</template>
 
-<style scoped>
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
-}
-</style>
+    <WorkoutLogDayDetail
+      :date="selectedDate"
+      :logs="selectedDayLogs"
+      @edit="emit('select-log', $event)"
+      @delete="emit('delete', $event)"
+      @add="emit('add-log', $event)"
+    />
+  </BaseCard>
+</template>

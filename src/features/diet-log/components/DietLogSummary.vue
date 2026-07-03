@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { addDaysToYmd } from '@/core/utils/date'
+import { useResponsiveDatePickerPlacement } from '@/composables/useResponsiveDatePickerPlacement'
 import type { DailyDietDashboard } from '../types'
 
 const props = defineProps<{
@@ -12,11 +13,11 @@ const emit = defineEmits<{
   (e: 'update:modelValue', val: string): void
 }>()
 
-const datePickerRef = ref()
-
 const changeDate = (days: number) => {
   emit('update:modelValue', addDaysToYmd(props.modelValue, days))
 }
+
+const { pickerPlacement, pickerPopperOptions } = useResponsiveDatePickerPlacement()
 
 const displayDate = computed(() => {
   const today = new Date()
@@ -33,9 +34,6 @@ const displayDate = computed(() => {
   return `${current.getMonth() + 1}月${current.getDate()}日 (${weekDay})`
 })
 
-const openDatePicker = () => {
-  datePickerRef.value?.handleOpen()
-}
 // 熱量進度條：有 TDEE 才顯示真實比例，否則不顯示
 const calorieProgress = computed(() => {
   const tdee = props.dashboard?.tdee_comparison
@@ -139,19 +137,31 @@ const macrosConfig = computed(() => {
             >
               <el-icon><i-ep-arrow-left /></el-icon>
             </button>
-            <div
-              @click="openDatePicker"
-              class="flex-1 text-center cursor-pointer group select-none py-1"
-            >
-              <p class="text-xs text-gray-400 group-hover:text-indigo-500 transition-colors">
-                {{ modelValue }}
-              </p>
-              <h3
-                class="text-lg font-black text-gray-800 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors flex items-center justify-center gap-2"
-              >
-                {{ displayDate }}
-                <el-icon class="text-xs opacity-50"><i-ep-calendar /></el-icon>
-              </h3>
+            <div class="relative flex-1 text-center cursor-pointer group select-none py-1">
+              <div class="pointer-events-none">
+                <p class="text-xs text-gray-400 group-hover:text-indigo-500 transition-colors">
+                  {{ modelValue }}
+                </p>
+                <h3
+                  class="text-lg font-black text-gray-800 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors flex items-center justify-center gap-2"
+                >
+                  {{ displayDate }}
+                  <el-icon class="text-xs opacity-50"><i-ep-calendar /></el-icon>
+                </h3>
+              </div>
+              <el-date-picker
+                :model-value="modelValue"
+                type="date"
+                format="YYYY-MM-DD"
+                value-format="YYYY-MM-DD"
+                :clearable="false"
+                :editable="false"
+                :placement="pickerPlacement"
+                :teleported="true"
+                :popper-options="pickerPopperOptions"
+                class="summary-date-picker-trigger"
+                @update:model-value="(val: string) => emit('update:modelValue', val)"
+              />
             </div>
             <button
               @click="changeDate(1)"
@@ -159,17 +169,6 @@ const macrosConfig = computed(() => {
             >
               <el-icon><i-ep-arrow-right /></el-icon>
             </button>
-          </div>
-          <div class="w-0 h-0 overflow-hidden opacity-0">
-            <el-date-picker
-              ref="datePickerRef"
-              :model-value="modelValue"
-              @update:model-value="(val: string) => emit('update:modelValue', val)"
-              type="date"
-              format="YYYY-MM-DD"
-              value-format="YYYY-MM-DD"
-              :clearable="false"
-            />
           </div>
         </div>
         <p class="hidden lg:block text-xs text-gray-400 mt-4 leading-relaxed text-center">
@@ -247,5 +246,3 @@ const macrosConfig = computed(() => {
     </div>
   </div>
 </template>
-
-<style scoped></style>
