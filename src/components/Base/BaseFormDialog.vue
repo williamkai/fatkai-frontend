@@ -46,6 +46,16 @@ const handleClose = () => {
     @update:model-value="emit('update:modelValue', $event)"
     @close="emit('close')"
   >
+    <template #header="{ titleId, titleClass }">
+      <div class="grid grid-cols-[48px_1fr_48px] items-center w-full">
+        <div aria-hidden="true" />
+        <span :id="titleId" :class="[titleClass, 'text-center truncate']">
+          {{ title }}
+        </span>
+        <div aria-hidden="true" />
+      </div>
+    </template>
+
     <div class="dialog-body custom-scrollbar">
       <slot />
     </div>

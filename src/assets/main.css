@@ -266,6 +266,22 @@ body {
   Dialog 的 z-index 交由 Element Plus 的 --el-index-top 控制（已在 :root 定義）
   不在此硬寫 z-index，避免蓋過 MessageBox。
 */
+
+/* 1. 重置 EP 不對稱 header padding */
+.el-dialog .el-dialog__header.show-close {
+  padding-right: var(--el-dialog-padding-primary, 16px);
+}
+
+/* 2. 標題左右各留 48px（與 headerbtn 等寬） */
+.el-dialog .el-dialog__header.show-close .el-dialog__title {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  text-align: center;
+  padding-left: 48px;
+  padding-right: 48px;
+}
+
 .app-custom-dialog {
   border-radius: 1rem !important;
   overflow: hidden;

@@ -50,6 +50,29 @@ const defaultForm = (): CreateTransactionData => ({
 
 const formData = reactive<CreateTransactionData>(defaultForm())
 
+/** 與 Element Plus 日期／時間選擇器同步：元件清空時為 undefined，對外仍維持合併字串 */
+const transactionDateModel = computed({
+  get: () => {
+    const [datePart] = formData.transaction_at.split('T')
+    return datePart || undefined
+  },
+  set: (v: string | undefined) => {
+    const timePart = formData.transaction_at.split('T')[1] ?? formatTimeLocal()
+    formData.transaction_at = v ? `${v}T${timePart}` : ''
+  },
+})
+
+const transactionTimeModel = computed({
+  get: () => {
+    const timePart = formData.transaction_at.split('T')[1]
+    return timePart || undefined
+  },
+  set: (v: string | undefined) => {
+    const datePart = formData.transaction_at.split('T')[0] ?? formatDateLocal()
+    formData.transaction_at = v ? `${datePart}T${v}` : ''
+  },
+})
+
 // 帳戶只有一個時，新增模式自動預選
 watch(
   () => props.accounts,
@@ -90,7 +113,17 @@ const rules: FormRules = {
       trigger: 'blur',
     },
   ],
-  transaction_at: [{ required: true, message: '請選擇日期', trigger: 'change' }],
+  transaction_at: [
+    { required: true, message: '請選擇交易日與時間', trigger: 'change' },
+    {
+      validator: (_rule: unknown, value: string, callback: (e?: Error) => void) => {
+        const [datePart, timePart] = value.split('T')
+        if (!datePart || !timePart) callback(new Error('請選擇交易日與時間'))
+        else callback()
+      },
+      trigger: 'change',
+    },
+  ],
   transaction_type: [{ required: true, message: '請選擇交易類型', trigger: 'change' }],
   category_id: [
     {
@@ -304,21 +337,30 @@ const handleClose = () => {
         </el-form-item>
       </div>
 
-      <div class="grid grid-cols-2 gap-4">
-        <!-- 金額 -->
-        <el-form-item label="金額" prop="amount">
-          <el-input v-model="formData.amount" placeholder="0" size="large">
-            <template #prefix>$</template>
-          </el-input>
-        </el-form-item>
+      <!-- 金額：獨佔一列 -->
+      <el-form-item label="金額" prop="amount">
+        <el-input v-model="formData.amount" placeholder="0" size="large">
+          <template #prefix>$</template>
+        </el-input>
+      </el-form-item>
 
-        <!-- 日期時間 -->
-        <el-form-item label="交易時間" prop="transaction_at">
+      <!-- 交易日｜交易時間：並排一列 -->
+      <div class="grid grid-cols-2 gap-4">
+        <el-form-item label="交易日" prop="transaction_at">
           <el-date-picker
-            v-model="formData.transaction_at"
-            type="datetime"
-            value-format="YYYY-MM-DDTHH:mm"
-            placeholder="選擇日期與時間"
+            v-model="transactionDateModel"
+            type="date"
+            value-format="YYYY-MM-DD"
+            placeholder="選擇日期"
+            class="w-full!"
+          />
+        </el-form-item>
+        <el-form-item label="交易時間" prop="transaction_at">
+          <el-time-picker
+            v-model="transactionTimeModel"
+            format="HH:mm"
+            value-format="HH:mm"
+            placeholder="選擇時間"
             class="w-full!"
           />
         </el-form-item>
