@@ -409,6 +409,24 @@ body {
   border-left-color: transparent !important;
 }
 
+/* Summary 日期選擇器：可見區內隱形觸發器（DietLog / BodyMetric） */
+.summary-date-picker-trigger {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  opacity: 0 !important;
+  z-index: 10;
+  cursor: pointer;
+}
+.summary-date-picker-trigger .el-input__wrapper {
+  width: 100% !important;
+  height: 100% !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  padding: 0 !important;
+}
+
 /* DatePicker 面板 */
 .dark .el-picker-panel {
   background-color: var(--el-bg-color-overlay) !important;

@@ -180,6 +180,7 @@ declare module 'vue' {
     WorkoutAnalyticsTrendCharts: typeof import('./features/analytics/components/workout/WorkoutAnalyticsTrendCharts.vue')['default']
     WorkoutHistorySelector: typeof import('./features/workout-log/components/WorkoutHistorySelector.vue')['default']
     WorkoutLogCard: typeof import('./features/workout-log/components/WorkoutLogCard.vue')['default']
+    WorkoutLogDayDetail: typeof import('./features/workout-log/components/WorkoutLogDayDetail.vue')['default']
     WorkoutLogMonthly: typeof import('./features/workout-log/components/WorkoutLogMonthly.vue')['default']
     WorkoutLogToolbar: typeof import('./features/workout-log/components/WorkoutLogToolbar.vue')['default']
     WorkoutLogWeekly: typeof import('./features/workout-log/components/WorkoutLogWeekly.vue')['default']

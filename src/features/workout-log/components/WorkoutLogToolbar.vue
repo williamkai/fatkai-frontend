@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useResponsiveDatePickerPlacement } from '@/composables/useResponsiveDatePickerPlacement'
 import type { ViewMode } from '../types'
 
 interface Props {
@@ -39,6 +40,8 @@ onBeforeUnmount(() => {
 const displayDateRange = computed(() => {
   return `${props.dateRange.start} ~ ${props.dateRange.end}`
 })
+
+const { pickerPlacement, pickerPopperOptions } = useResponsiveDatePickerPlacement()
 
 const handleDateChange = (type: 'start' | 'end', value: string) => {
   let { start, end } = props.dateRange
@@ -138,18 +141,25 @@ const clearKeyword = () => {
         <div v-else class="flex items-center gap-2 p-1">
           <div class="relative flex-1 group h-10">
             <div
-              class="absolute inset-0 bg-white dark:bg-zinc-800 rounded-xl ring-1 ring-gray-200 dark:ring-zinc-700 flex items-center justify-center px-3 gap-2"
+              class="absolute inset-0 bg-white dark:bg-zinc-800 rounded-xl ring-1 ring-gray-200 dark:ring-zinc-700 flex items-center justify-center px-3 gap-2 pointer-events-none"
             >
               <el-icon class="text-gray-400"><i-ep-calendar /></el-icon>
               <span class="text-xs font-bold text-gray-700 dark:text-gray-200 font-mono">{{
                 dateRange.start || '開始日期'
               }}</span>
             </div>
-            <input
+            <el-date-picker
+              :model-value="dateRange.start"
               type="date"
-              :value="dateRange.start"
-              @input="handleDateChange('start', ($event.target as HTMLInputElement).value)"
-              class="date-input-overlay absolute inset-0 w-full h-full z-10 opacity-0 cursor-pointer"
+              format="YYYY-MM-DD"
+              value-format="YYYY-MM-DD"
+              :clearable="false"
+              :editable="false"
+              :placement="pickerPlacement"
+              :teleported="true"
+              :popper-options="pickerPopperOptions"
+              class="summary-date-picker-trigger"
+              @update:model-value="handleDateChange('start', String($event ?? ''))"
             />
           </div>
 
@@ -157,18 +167,25 @@ const clearKeyword = () => {
 
           <div class="relative flex-1 group h-10">
             <div
-              class="absolute inset-0 bg-white dark:bg-zinc-800 rounded-xl ring-1 ring-gray-200 dark:ring-zinc-700 flex items-center justify-center px-3 gap-2"
+              class="absolute inset-0 bg-white dark:bg-zinc-800 rounded-xl ring-1 ring-gray-200 dark:ring-zinc-700 flex items-center justify-center px-3 gap-2 pointer-events-none"
             >
               <el-icon class="text-gray-400"><i-ep-calendar /></el-icon>
               <span class="text-xs font-bold text-gray-700 dark:text-gray-200 font-mono">{{
                 dateRange.end || '結束日期'
               }}</span>
             </div>
-            <input
+            <el-date-picker
+              :model-value="dateRange.end"
               type="date"
-              :value="dateRange.end"
-              @input="handleDateChange('end', ($event.target as HTMLInputElement).value)"
-              class="date-input-overlay absolute inset-0 w-full h-full z-10 opacity-0 cursor-pointer"
+              format="YYYY-MM-DD"
+              value-format="YYYY-MM-DD"
+              :clearable="false"
+              :editable="false"
+              :placement="pickerPlacement"
+              :teleported="true"
+              :popper-options="pickerPopperOptions"
+              class="summary-date-picker-trigger"
+              @update:model-value="handleDateChange('end', String($event ?? ''))"
             />
           </div>
         </div>
@@ -184,14 +201,5 @@ const clearKeyword = () => {
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
-}
-
-.date-input-overlay::-webkit-calendar-picker-indicator {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  cursor: pointer;
 }
 </style>

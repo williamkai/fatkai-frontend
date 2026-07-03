@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { formatDateLocal } from '@/core/utils/date'
+import { useResponsiveDatePickerPlacement } from '@/composables/useResponsiveDatePickerPlacement'
 import type { ViewMode } from '../types'
 
 const emit = defineEmits<{
@@ -55,6 +56,8 @@ const navigateChart = (dir: -1 | 1) => {
   else if (viewMode.value === 'month') d.setMonth(d.getMonth() + dir)
   chartAnchorDate.value = d
 }
+
+const { pickerPlacement, pickerPopperOptions } = useResponsiveDatePickerPlacement()
 
 const handleCustomDateChange = (type: 'start' | 'end', value: string) => {
   let { start, end } = customRange.value
@@ -140,18 +143,25 @@ watch(
         <div v-else class="flex items-center gap-2 p-1">
           <div class="relative flex-1 group h-10">
             <div
-              class="absolute inset-0 bg-white dark:bg-zinc-800 rounded-xl ring-1 ring-gray-200 dark:ring-zinc-700 flex items-center justify-center px-3 gap-2"
+              class="absolute inset-0 bg-white dark:bg-zinc-800 rounded-xl ring-1 ring-gray-200 dark:ring-zinc-700 flex items-center justify-center px-3 gap-2 pointer-events-none"
             >
               <el-icon class="text-gray-400"><i-ep-calendar /></el-icon>
               <span class="text-xs font-bold text-gray-700 dark:text-gray-200 font-mono">{{
                 customRange.start || '開始日期'
               }}</span>
             </div>
-            <input
+            <el-date-picker
+              :model-value="customRange.start"
               type="date"
-              :value="customRange.start"
-              @input="handleCustomDateChange('start', ($event.target as HTMLInputElement).value)"
-              class="date-input-overlay absolute inset-0 w-full h-full z-10 opacity-0 cursor-pointer"
+              format="YYYY-MM-DD"
+              value-format="YYYY-MM-DD"
+              :clearable="false"
+              :editable="false"
+              :placement="pickerPlacement"
+              :teleported="true"
+              :popper-options="pickerPopperOptions"
+              class="summary-date-picker-trigger"
+              @update:model-value="handleCustomDateChange('start', String($event ?? ''))"
             />
           </div>
 
@@ -159,18 +169,25 @@ watch(
 
           <div class="relative flex-1 group h-10">
             <div
-              class="absolute inset-0 bg-white dark:bg-zinc-800 rounded-xl ring-1 ring-gray-200 dark:ring-zinc-700 flex items-center justify-center px-3 gap-2"
+              class="absolute inset-0 bg-white dark:bg-zinc-800 rounded-xl ring-1 ring-gray-200 dark:ring-zinc-700 flex items-center justify-center px-3 gap-2 pointer-events-none"
             >
               <el-icon class="text-gray-400"><i-ep-calendar /></el-icon>
               <span class="text-xs font-bold text-gray-700 dark:text-gray-200 font-mono">{{
                 customRange.end || '結束日期'
               }}</span>
             </div>
-            <input
+            <el-date-picker
+              :model-value="customRange.end"
               type="date"
-              :value="customRange.end"
-              @input="handleCustomDateChange('end', ($event.target as HTMLInputElement).value)"
-              class="date-input-overlay absolute inset-0 w-full h-full z-10 opacity-0 cursor-pointer"
+              format="YYYY-MM-DD"
+              value-format="YYYY-MM-DD"
+              :clearable="false"
+              :editable="false"
+              :placement="pickerPlacement"
+              :teleported="true"
+              :popper-options="pickerPopperOptions"
+              class="summary-date-picker-trigger"
+              @update:model-value="handleCustomDateChange('end', String($event ?? ''))"
             />
           </div>
         </div>
@@ -178,14 +195,3 @@ watch(
     </div>
   </div>
 </template>
-
-<style scoped>
-.date-input-overlay::-webkit-calendar-picker-indicator {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  cursor: pointer;
-}
-</style>

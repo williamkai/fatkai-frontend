@@ -22,11 +22,13 @@ declare global {
   const effectScope: typeof import('vue').effectScope
   const formatDurationMinutesLabel: typeof import('./features/workout-log/composables/workoutDuration').formatDurationMinutesLabel
   const formatWorkoutDurationLine: typeof import('./features/workout-log/composables/workoutDuration').formatWorkoutDurationLine
+  const formatWorkoutSetLine: typeof import('./features/workout-log/composables/workoutSetDisplay').formatWorkoutSetLine
   const getActivePinia: typeof import('pinia').getActivePinia
   const getCurrentInstance: typeof import('vue').getCurrentInstance
   const getCurrentScope: typeof import('vue').getCurrentScope
   const getCurrentWatcher: typeof import('vue').getCurrentWatcher
   const getWorkoutDurationMinutes: typeof import('./features/workout-log/composables/workoutDuration').getWorkoutDurationMinutes
+  const groupSetsByExercise: typeof import('./features/workout-log/composables/workoutSetDisplay').groupSetsByExercise
   const h: typeof import('vue').h
   const inject: typeof import('vue').inject
   const isProxy: typeof import('vue').isProxy
@@ -117,6 +119,7 @@ declare global {
   const useOnboardingProfileWizard: typeof import('./features/onboarding/composables/useOnboardingWizard').useOnboardingProfileWizard
   const usePublicNote: typeof import('./features/note/composables/usePublicNote').usePublicNote
   const usePublicNoteList: typeof import('./features/note/composables/usePublicNoteList').usePublicNoteList
+  const useResponsiveDatePickerPlacement: typeof import('./composables/useResponsiveDatePickerPlacement').useResponsiveDatePickerPlacement
   const useRestTimer: typeof import('./features/workout-log/composables/useRestTimer').useRestTimer
   const useRoute: typeof import('vue-router').useRoute
   const useRouter: typeof import('vue-router').useRouter
@@ -164,6 +167,12 @@ declare global {
   // @ts-ignore
   export type { BasePaginationParams, BaseApi } from './composables/useBaseList'
   import('./composables/useBaseList')
+  // @ts-ignore
+  export type {
+    DatePickerPopperOptions,
+    UseResponsiveDatePickerPlacementReturn,
+  } from './composables/useResponsiveDatePickerPlacement'
+  import('./composables/useResponsiveDatePickerPlacement')
   // @ts-ignore
   export type {
     UseTemplateListOptions,
@@ -269,4 +278,7 @@ declare global {
   // @ts-ignore
   export type { UseWorkoutHistorySelectorReturn } from './features/workout-log/composables/useWorkoutHistorySelector'
   import('./features/workout-log/composables/useWorkoutHistorySelector')
+  // @ts-ignore
+  export type { WorkoutExerciseGroup } from './features/workout-log/composables/workoutSetDisplay'
+  import('./features/workout-log/composables/workoutSetDisplay')
 }

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { addDaysToYmd } from '@/core/utils/date'
+import { useResponsiveDatePickerPlacement } from '@/composables/useResponsiveDatePickerPlacement'
 import type { BodyMetricItem } from '../types'
 import { GOAL_TYPE_LABEL } from '@/features/user/types'
 
@@ -13,11 +14,11 @@ const emit = defineEmits<{
   (e: 'update:modelValue', val: string): void
 }>()
 
-const datePickerRef = ref()
-
 const changeDate = (days: number) => {
   emit('update:modelValue', addDaysToYmd(props.modelValue, days))
 }
+
+const { pickerPlacement, pickerPopperOptions } = useResponsiveDatePickerPlacement()
 
 const displayDate = computed(() => {
   const today = new Date()
@@ -52,10 +53,6 @@ const pastDateLabel = computed(() => {
   const [, m = '0', d = '0'] = props.current.record_date.split('-')
   return `${parseInt(m)}/${parseInt(d)}`
 })
-
-const openDatePicker = () => {
-  datePickerRef.value?.handleOpen()
-}
 
 const CARD_CONFIG = [
   {
@@ -130,19 +127,31 @@ const formatNumber = (val: number | null | undefined, digits = 1) => {
               <el-icon><i-ep-arrow-left /></el-icon>
             </button>
 
-            <div
-              @click="openDatePicker"
-              class="flex-1 text-center cursor-pointer group select-none py-1"
-            >
-              <p class="text-xs text-gray-400 group-hover:text-emerald-500 transition-colors">
-                {{ modelValue }}
-              </p>
-              <h3
-                class="text-lg font-black text-gray-800 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors flex items-center justify-center gap-2"
-              >
-                {{ displayDate }}
-                <el-icon class="text-xs opacity-50"><i-ep-calendar /></el-icon>
-              </h3>
+            <div class="relative flex-1 text-center cursor-pointer group select-none py-1">
+              <div class="pointer-events-none">
+                <p class="text-xs text-gray-400 group-hover:text-emerald-500 transition-colors">
+                  {{ modelValue }}
+                </p>
+                <h3
+                  class="text-lg font-black text-gray-800 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors flex items-center justify-center gap-2"
+                >
+                  {{ displayDate }}
+                  <el-icon class="text-xs opacity-50"><i-ep-calendar /></el-icon>
+                </h3>
+              </div>
+              <el-date-picker
+                :model-value="modelValue"
+                type="date"
+                format="YYYY-MM-DD"
+                value-format="YYYY-MM-DD"
+                :clearable="false"
+                :editable="false"
+                :placement="pickerPlacement"
+                :teleported="true"
+                :popper-options="pickerPopperOptions"
+                class="summary-date-picker-trigger"
+                @update:model-value="(val: string) => emit('update:modelValue', val)"
+              />
             </div>
 
             <button
@@ -151,20 +160,6 @@ const formatNumber = (val: number | null | undefined, digits = 1) => {
             >
               <el-icon><i-ep-arrow-right /></el-icon>
             </button>
-          </div>
-
-          <div class="w-0 h-0 overflow-hidden opacity-0">
-            <el-date-picker
-              ref="datePickerRef"
-              :model-value="modelValue"
-              @update:model-value="(val: string) => emit('update:modelValue', val)"
-              type="date"
-              format="YYYY-MM-DD"
-              value-format="YYYY-MM-DD"
-              :clearable="false"
-              placement="bottom"
-              popper-class="summary-date-picker-centered"
-            />
           </div>
 
           <div class="mt-3 h-5 flex justify-center items-center">
