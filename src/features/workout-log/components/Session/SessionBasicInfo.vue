@@ -1,7 +1,10 @@
 <script setup lang="ts">
+import type { RestAlertMode } from '../../composables/useRestAlertPreference'
+
 const title = defineModel<string>('title', { required: true })
 const note = defineModel<string>('note')
 const defaultRest = defineModel<number>('defaultRest', { default: 90 })
+const restAlertMode = defineModel<RestAlertMode>('restAlertMode', { default: 'both' })
 
 const date = defineModel<string>('date')
 const startTime = defineModel<string>('startTime')
@@ -16,6 +19,13 @@ const emit = defineEmits<{
 }>()
 
 const TITLE_PRESETS = ['胸部訓練', '背部訓練', '腿部訓練', '肩部訓練', '手臂訓練', '核心/有氧']
+
+const REST_ALERT_OPTIONS: { value: RestAlertMode; label: string }[] = [
+  { value: 'vibrate', label: '振動' },
+  { value: 'sound', label: '嗶聲' },
+  { value: 'both', label: '兩者' },
+  { value: 'off', label: '關閉' },
+]
 
 /** 與 Element Plus 日期／時間選擇器同步：元件清空時為 undefined，對外仍維持字串 */
 const datePickerModel = computed({
@@ -89,6 +99,32 @@ const endTimePickerModel = computed({
         >
         <button @click="defaultRest += 10" class="btn-circle">+</button>
       </div>
+    </div>
+
+    <div class="bg-gray-50 dark:bg-zinc-800 p-3 rounded-xl space-y-2">
+      <div class="flex items-center gap-2 text-gray-500 dark:text-gray-400">
+        <el-icon><i-ep-bell /></el-icon>
+        <span class="text-xs font-bold">組休結束提醒</span>
+      </div>
+      <div class="grid grid-cols-4 gap-1.5">
+        <button
+          v-for="opt in REST_ALERT_OPTIONS"
+          :key="opt.value"
+          type="button"
+          @click="restAlertMode = opt.value"
+          class="py-1.5 rounded-lg text-[10px] font-bold border transition-all active:scale-95"
+          :class="
+            restAlertMode === opt.value
+              ? 'bg-indigo-600 text-white border-indigo-600'
+              : 'bg-white dark:bg-zinc-900 text-gray-400 border-gray-100 dark:border-zinc-700'
+          "
+        >
+          {{ opt.label }}
+        </button>
+      </div>
+      <p v-if="restAlertMode === 'off'" class="text-[10px] leading-relaxed text-gray-400 px-0.5">
+        關閉提醒時，組休結束僅會收起計時列，請留意畫面變化。
+      </p>
     </div>
 
     <div

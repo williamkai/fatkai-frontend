@@ -113,6 +113,7 @@ declare module 'vue' {
     IEpArrowLeft: typeof import('~icons/ep/arrow-left')['default']
     IEpArrowRight: typeof import('~icons/ep/arrow-right')['default']
     IEpBack: typeof import('~icons/ep/back')['default']
+    IEpBell: typeof import('~icons/ep/bell')['default']
     IEpBottom: typeof import('~icons/ep/bottom')['default']
     IEpCalendar: typeof import('~icons/ep/calendar')['default']
     IEpCheck: typeof import('~icons/ep/check')['default']

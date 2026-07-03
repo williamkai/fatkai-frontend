@@ -2,6 +2,7 @@
 import { formatDateLocal } from '@/core/utils/date'
 
 import type { ExerciseItem } from '@/features/exercise-library/types'
+import { unlockRestAlertAudio } from '../utils/restAlertSound'
 import type { CreateWorkoutLogData, WorkoutLogItem, SessionSet } from '../types'
 
 const props = defineProps<{
@@ -39,6 +40,13 @@ const {
   preparePayload,
 } = useWorkoutSession()
 
+const { restAlertMode, setRestAlertMode } = useRestAlertPreference()
+
+const restAlertModeModel = computed({
+  get: () => restAlertMode.value,
+  set: (mode) => setRestAlertMode(mode),
+})
+
 const {
   isRunning: isResting,
   formattedTime: restTimeStr,
@@ -47,12 +55,15 @@ const {
   addTime,
   progress: restProgress,
   totalTime,
-} = useRestTimer()
+} = useRestTimer({
+  getAlertMode: () => restAlertMode.value,
+})
 
 const defaultRestSeconds = ref(90)
 const currentRestingSet = ref<SessionSet | null>(null)
 
 const handleStartRest = (set: SessionSet) => {
+  void unlockRestAlertAudio()
   currentRestingSet.value = set
   const duration = defaultRestSeconds.value
   startRest(duration)
@@ -184,6 +195,7 @@ const handleClose = () => emit('update:visible', false)
           v-model:title="title"
           v-model:note="note"
           v-model:default-rest="defaultRestSeconds"
+          v-model:rest-alert-mode="restAlertModeModel"
           v-model:date="manualDate"
           v-model:start-time="manualStartTime"
           v-model:end-time="manualEndTime"
