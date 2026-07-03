@@ -141,25 +141,7 @@ declare global {
 // for type re-export
 declare global {
   // @ts-ignore
-  export type {
-    Component,
-    Slot,
-    Slots,
-    ComponentPublicInstance,
-    ComputedRef,
-    DirectiveBinding,
-    ExtractDefaultPropTypes,
-    ExtractPropTypes,
-    ExtractPublicPropTypes,
-    InjectionKey,
-    PropType,
-    Ref,
-    ShallowRef,
-    MaybeRef,
-    MaybeRefOrGetter,
-    VNode,
-    WritableComputedRef,
-  } from 'vue'
+  export type { Component, Slot, Slots, ComponentPublicInstance, ComputedRef, DirectiveBinding, ExtractDefaultPropTypes, ExtractPropTypes, ExtractPublicPropTypes, InjectionKey, PropType, Ref, ShallowRef, MaybeRef, MaybeRefOrGetter, VNode, WritableComputedRef } from 'vue'
   import('vue')
   // @ts-ignore
   export type { BaseTocItem, TocNode } from './composables/useAppToc'
@@ -168,16 +150,10 @@ declare global {
   export type { BasePaginationParams, BaseApi } from './composables/useBaseList'
   import('./composables/useBaseList')
   // @ts-ignore
-  export type {
-    DatePickerPopperOptions,
-    UseResponsiveDatePickerPlacementReturn,
-  } from './composables/useResponsiveDatePickerPlacement'
+  export type { DatePickerPopperOptions, UseResponsiveDatePickerPlacementReturn } from './composables/useResponsiveDatePickerPlacement'
   import('./composables/useResponsiveDatePickerPlacement')
   // @ts-ignore
-  export type {
-    UseTemplateListOptions,
-    UseTemplateListReturn,
-  } from './features/_template/composables/useTemplate'
+  export type { UseTemplateListOptions, UseTemplateListReturn } from './features/_template/composables/useTemplate'
   import('./features/_template/composables/useTemplate')
   // @ts-ignore
   export type { UseAdminFileReturn } from './features/admin/composables/useAdminFile'
@@ -195,10 +171,7 @@ declare global {
   export type { UseAnalyticsInsightsReturn } from './features/analytics/composables/useAnalyticsInsights'
   import('./features/analytics/composables/useAnalyticsInsights')
   // @ts-ignore
-  export type {
-    WorkoutAnalyticsActiveSummaryItem,
-    UseAnalyticsWorkoutReturn,
-  } from './features/analytics/composables/useAnalyticsWorkout'
+  export type { WorkoutAnalyticsActiveSummaryItem, UseAnalyticsWorkoutReturn } from './features/analytics/composables/useAnalyticsWorkout'
   import('./features/analytics/composables/useAnalyticsWorkout')
   // @ts-ignore
   export type { UseAuthReturn } from './features/auth/composables/useAuth'
@@ -210,16 +183,10 @@ declare global {
   export type { UseExerciseListOptions } from './features/exercise-library/composables/useExerciseList'
   import('./features/exercise-library/composables/useExerciseList')
   // @ts-ignore
-  export type {
-    UseFinanceAccountsOptions,
-    UseFinanceAccountsReturn,
-  } from './features/finance/composables/useFinanceAccounts'
+  export type { UseFinanceAccountsOptions, UseFinanceAccountsReturn } from './features/finance/composables/useFinanceAccounts'
   import('./features/finance/composables/useFinanceAccounts')
   // @ts-ignore
-  export type {
-    UseFinanceBudgetsOptions,
-    UseFinanceBudgetsReturn,
-  } from './features/finance/composables/useFinanceBudgets'
+  export type { UseFinanceBudgetsOptions, UseFinanceBudgetsReturn } from './features/finance/composables/useFinanceBudgets'
   import('./features/finance/composables/useFinanceBudgets')
   // @ts-ignore
   export type { UseFinanceCategoriesReturn } from './features/finance/composables/useFinanceCategories'
@@ -228,19 +195,13 @@ declare global {
   export type { UseFinanceDashboardReturn } from './features/finance/composables/useFinanceDashboard'
   import('./features/finance/composables/useFinanceDashboard')
   // @ts-ignore
-  export type {
-    UseFinanceGoalsOptions,
-    UseFinanceGoalsReturn,
-  } from './features/finance/composables/useFinanceGoals'
+  export type { UseFinanceGoalsOptions, UseFinanceGoalsReturn } from './features/finance/composables/useFinanceGoals'
   import('./features/finance/composables/useFinanceGoals')
   // @ts-ignore
   export type { UseFinanceReportsReturn } from './features/finance/composables/useFinanceReports'
   import('./features/finance/composables/useFinanceReports')
   // @ts-ignore
-  export type {
-    UseFinanceTransactionsOptions,
-    UseFinanceTransactionsReturn,
-  } from './features/finance/composables/useFinanceTransactions'
+  export type { UseFinanceTransactionsOptions, UseFinanceTransactionsReturn } from './features/finance/composables/useFinanceTransactions'
   import('./features/finance/composables/useFinanceTransactions')
   // @ts-ignore
   export type { UseFoodListOptions } from './features/food-library/composables/useFoodList'
@@ -261,16 +222,10 @@ declare global {
   export type { UsePublicNoteListReturn } from './features/note/composables/usePublicNoteList'
   import('./features/note/composables/usePublicNoteList')
   // @ts-ignore
-  export type {
-    UseOnboardingProfileWizardReturn,
-    UseOnboardingBodyStepReturn,
-  } from './features/onboarding/composables/useOnboardingWizard'
+  export type { UseOnboardingProfileWizardReturn, UseOnboardingBodyStepReturn } from './features/onboarding/composables/useOnboardingWizard'
   import('./features/onboarding/composables/useOnboardingWizard')
   // @ts-ignore
-  export type {
-    UseDietGoalHintsOptions,
-    UseDietGoalHintsReturn,
-  } from './features/user/composables/useDietGoalHints'
+  export type { UseDietGoalHintsOptions, UseDietGoalHintsReturn } from './features/user/composables/useDietGoalHints'
   import('./features/user/composables/useDietGoalHints')
   // @ts-ignore
   export type { UseUserProfileOptions } from './features/user/composables/useUserProfile'
