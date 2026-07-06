@@ -98,6 +98,8 @@ declare module 'vue' {
     FoodFormDialog: typeof import('./features/food-library/components/FoodFormDialog.vue')['default']
     FoodListItem: typeof import('./features/food-library/components/FoodListItem.vue')['default']
     FoodListToolbar: typeof import('./features/food-library/components/FoodListToolbar.vue')['default']
+    FoodNameBrandStack: typeof import('./features/food-library/components/FoodNameBrandStack.vue')['default']
+    FoodNameDisplay: typeof import('./features/food-library/components/FoodNameDisplay.vue')['default']
     GoalCard: typeof import('./features/finance/components/GoalCard.vue')['default']
     GoalFormDialog: typeof import('./features/finance/components/GoalFormDialog.vue')['default']
     GuideHubPanel: typeof import('./features/home/components/GuideHubPanel.vue')['default']

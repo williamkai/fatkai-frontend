@@ -40,23 +40,13 @@ const caloriesColor = (cal: number) => {
 
     <div class="grid grid-cols-12 gap-4 items-center">
       <div class="col-span-12 sm:col-span-5">
-        <div class="flex items-center gap-2">
-          <h3 class="font-bold text-gray-900 dark:text-gray-100 truncate">
-            {{ food.name }}
-          </h3>
-          <span
-            v-if="food.brand"
-            class="px-1.5 py-0.5 bg-gray-100 dark:bg-zinc-700 text-gray-500 text-[10px] rounded"
-          >
-            {{ food.brand }}
-          </span>
-        </div>
+        <FoodNameBrandStack :name="food.name" :brand="food.brand" />
         <p class="text-xs text-gray-400 mt-0.5">
           {{ food.serving_amount }}{{ food.serving_unit }} / 份
         </p>
       </div>
 
-      <div class="col-span-6 sm:col-span-3">
+      <div class="col-span-12 sm:col-span-3">
         <span class="font-bold text-sm" :class="caloriesColor(food.calories)">
           {{ food.calories }}
         </span>
@@ -64,7 +54,7 @@ const caloriesColor = (cal: number) => {
       </div>
 
       <div
-        class="col-span-6 sm:col-span-4 text-xs text-gray-500 dark:text-gray-400 flex flex-wrap gap-x-2 gap-y-0.5"
+        class="col-span-12 sm:col-span-4 text-xs text-gray-500 dark:text-gray-400 flex flex-wrap gap-x-2 gap-y-0.5"
       >
         <span>P: {{ food.protein }}g</span>
         <span>C: {{ food.carbohydrates }}g</span>

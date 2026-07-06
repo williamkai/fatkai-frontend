@@ -78,9 +78,10 @@ const macroCalorieBarWidth = computed(() => {
       </div>
 
       <div class="mb-3">
-        <h3 class="font-bold text-gray-900 dark:text-gray-100 text-lg leading-tight truncate">
-          {{ food.name }}
-        </h3>
+        <FoodNameDisplay
+          :name="food.name"
+          tag-class="font-bold text-gray-900 dark:text-gray-100 text-lg leading-tight"
+        />
         <p class="text-xs text-gray-400 font-medium mt-1 truncate">
           一份：{{ food.serving_amount }}{{ food.serving_unit }}
         </p>

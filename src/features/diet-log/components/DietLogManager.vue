@@ -159,31 +159,32 @@ const closeDrawer = () => emit('update:visible', false)
             v-for="food in foodList"
             :key="food.id"
             @click="handleAddToBasket(food)"
-            class="group bg-white dark:bg-zinc-900 p-4 rounded-2xl border border-gray-100 dark:border-zinc-800 shadow-sm flex justify-between items-center cursor-pointer active:scale-[0.98] transition-all hover:border-indigo-300 dark:hover:border-indigo-700"
+            class="group bg-white dark:bg-zinc-900 p-4 rounded-2xl border border-gray-100 dark:border-zinc-800 shadow-sm cursor-pointer active:scale-[0.98] transition-all hover:border-indigo-300 dark:hover:border-indigo-700"
           >
-            <div class="flex-1 min-w-0 pr-2">
-              <div class="flex items-center gap-2 mb-1">
-                <h3 class="font-bold text-gray-800 dark:text-gray-100 truncate">{{ food.name }}</h3>
-                <span
-                  v-if="!food.is_public"
-                  class="shrink-0 px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400"
-                >
-                  我的
-                </span>
-              </div>
-              <div class="flex items-center gap-2 text-xs text-gray-400">
-                <span class="bg-gray-100 dark:bg-zinc-800 px-1.5 py-0.5 rounded text-[10px]">
-                  {{ food.brand || 'Generic' }}
-                </span>
-                <span>{{ food.serving_amount }}{{ food.serving_unit }}</span>
-              </div>
-            </div>
-
-            <div class="text-right shrink-0">
-              <span class="block font-black text-lg text-indigo-600 dark:text-indigo-400">
-                {{ food.calories }}
+            <div class="flex items-start gap-2 mb-1 min-w-0">
+              <FoodNameBrandStack
+                :name="food.name"
+                :brand="food.brand"
+                class="flex-1 min-w-0"
+                tag-class="font-bold text-gray-800 dark:text-gray-100 leading-snug"
+              />
+              <span
+                v-if="!food.is_public"
+                class="shrink-0 px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400"
+              >
+                我的
               </span>
-              <span class="text-[10px] text-gray-400 font-bold">kcal</span>
+            </div>
+            <div class="flex items-center justify-between gap-2 text-xs text-gray-400">
+              <span class="truncate">{{ food.serving_amount }}{{ food.serving_unit }}</span>
+              <div class="text-right shrink-0">
+                <span
+                  class="block font-black text-lg text-indigo-600 dark:text-indigo-400 leading-none"
+                >
+                  {{ food.calories }}
+                </span>
+                <span class="text-[10px] text-gray-400 font-bold">kcal</span>
+              </div>
             </div>
           </div>
         </div>
@@ -263,7 +264,11 @@ const closeDrawer = () => emit('update:visible', false)
                 </button>
 
                 <div class="flex-1 min-w-0">
-                  <p class="text-sm font-bold truncate dark:text-white">{{ item.name }}</p>
+                  <FoodNameBrandStack
+                    :name="item.name"
+                    :brand="item.brand"
+                    tag-class="text-sm font-bold dark:text-white leading-snug"
+                  />
                   <p class="text-[10px] text-gray-400">
                     {{ formatCalories(previewLoggedCalories(item.calories, item.serving_count)) }}
                     kcal
