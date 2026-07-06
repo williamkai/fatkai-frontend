@@ -6,6 +6,7 @@ import {
   applyUserDetailToAuthStore,
   refreshTokenIfSessionDriftedOnUserDetail,
 } from './userDetailSession'
+import { syncFromUserDetail } from './userPreferencesSession'
 
 export interface UseUserProfileOptions {
   /** 為 false 時不在 onMounted 自動拉取（例如 onboarding 父層自行控制載入時機） */
@@ -37,6 +38,7 @@ export function useUserProfile(options: UseUserProfileOptions = {}) {
       if (res.result && res.data) {
         await refreshTokenIfSessionDriftedOnUserDetail(res.data)
         applyUserDetailToAuthStore(res.data)
+        syncFromUserDetail(res.data)
         if (res.data.profile) {
           profileForm.nickname = res.data.profile.nickname
           profileForm.purpose = res.data.profile.purpose
@@ -64,6 +66,7 @@ export function useUserProfile(options: UseUserProfileOptions = {}) {
       if (res.result && res.data) {
         await refreshTokenIfSessionDriftedOnUserDetail(res.data)
         applyUserDetailToAuthStore(res.data)
+        syncFromUserDetail(res.data)
         ElMessage.success('個人資料更新成功')
       }
       return res.data

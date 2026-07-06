@@ -18,6 +18,22 @@ export interface UserProfile {
   goal_type: BodyGoalType
   calorie_offset: number
   target_weight_kg: number | null
+  preferences?: UserPreferences
+}
+
+export interface DietLogPreferences {
+  search_keywords?: string[]
+}
+
+export interface UserPreferences {
+  version?: number
+  diet_log?: DietLogPreferences | null
+}
+
+export interface UserPreferencesPatch {
+  diet_log?: {
+    search_keywords?: string[]
+  }
 }
 
 export interface UserDetail {
@@ -57,4 +73,5 @@ export interface UpdateProfileData {
   goal_type?: BodyGoalType | null
   calorie_offset?: number | null
   target_weight_kg?: number | null
+  preferences?: UserPreferencesPatch
 }

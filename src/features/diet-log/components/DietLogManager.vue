@@ -21,6 +21,7 @@ const { foodList, queryParams, handleSearch, isLoading, fetchFoods, totalItems, 
   useFoodList()
 
 const { basket, addToBasket, removeFromBasket, clearBasket, basketTotalCalories } = useDietBasket()
+const { dietSearchKeywords, ensureLoaded } = useUserPreferences()
 const showCreateDialog = ref(false)
 const isBasketExpanded = ref(true)
 let resetListTimeout: ReturnType<typeof setTimeout> | undefined
@@ -33,6 +34,7 @@ watch(
       queryParams.keyword = ''
       queryParams.scope = 'smart'
       isBasketExpanded.value = true
+      await ensureLoaded()
       await fetchFoods()
     } else {
       resetListTimeout = setTimeout(() => {
@@ -43,15 +45,27 @@ watch(
 )
 
 let searchTimeout: ReturnType<typeof setTimeout> | undefined
-watch(
-  () => queryParams.keyword,
-  () => {
-    clearTimeout(searchTimeout)
+
+const triggerSearch = (immediate = false): void => {
+  clearTimeout(searchTimeout)
+  if (immediate) {
+    void handleSearch()
+  } else {
     searchTimeout = setTimeout(() => {
-      handleSearch()
+      void handleSearch()
     }, 500)
-  },
-)
+  }
+}
+
+const onKeywordInput = (val: string): void => {
+  queryParams.keyword = val
+  triggerSearch(val === '')
+}
+
+const handleClearKeyword = (): void => {
+  onKeywordInput('')
+}
+
 onBeforeUnmount(() => {
   clearTimeout(searchTimeout)
   clearTimeout(resetListTimeout)
@@ -95,6 +109,12 @@ const handleCreateSuccess = async () => {
   await fetchFoods()
 }
 const closeDrawer = () => emit('update:visible', false)
+
+const handleKeywordChipSelect = (keyword: string): void => {
+  if (queryParams.keyword === keyword) return
+  queryParams.keyword = keyword
+  triggerSearch(true)
+}
 </script>
 
 <template>
@@ -137,11 +157,39 @@ const closeDrawer = () => emit('update:visible', false)
               /></el-icon>
             </div>
             <input
-              v-model="queryParams.keyword"
+              :value="queryParams.keyword || ''"
               type="text"
-              class="block w-full pl-10 pr-3 py-2.5 border-none rounded-xl bg-gray-100 dark:bg-zinc-800 text-gray-900 dark:text-white placeholder-gray-400 focus:ring-2 focus:ring-indigo-500 focus:bg-white dark:focus:bg-zinc-900 transition-all text-sm font-medium"
+              class="block w-full pl-10 pr-10 py-2.5 border-none rounded-xl bg-gray-100 dark:bg-zinc-800 text-gray-900 dark:text-white placeholder-gray-400 focus:ring-2 focus:ring-indigo-500 focus:bg-white dark:focus:bg-zinc-900 transition-all text-sm font-medium"
               placeholder="搜尋食物名稱 (如: 雞胸肉)..."
+              @input="onKeywordInput(($event.target as HTMLInputElement).value)"
             />
+            <button
+              v-if="queryParams.keyword"
+              type="button"
+              @click="handleClearKeyword"
+              class="absolute right-3 top-1/2 -translate-y-1/2 w-6 h-6 flex items-center justify-center rounded-full bg-gray-200 dark:bg-zinc-700 text-gray-500 hover:text-red-500 transition-colors"
+            >
+              <el-icon class="text-xs"><i-ep-close /></el-icon>
+            </button>
+          </div>
+          <div
+            v-if="dietSearchKeywords.length > 0"
+            class="flex gap-2 overflow-x-auto pb-1 no-scrollbar mt-3"
+          >
+            <button
+              v-for="keyword in dietSearchKeywords"
+              :key="keyword"
+              type="button"
+              @click="handleKeywordChipSelect(keyword)"
+              class="px-4 py-1.5 rounded-full text-xs font-bold transition-all whitespace-nowrap border active:scale-95"
+              :class="
+                (queryParams.keyword || '') === keyword
+                  ? 'bg-indigo-600 text-white border-indigo-600 shadow-lg shadow-indigo-500/30'
+                  : 'bg-white/80 dark:bg-zinc-800 text-gray-500 border-gray-200 dark:border-zinc-700 hover:border-indigo-300'
+              "
+            >
+              {{ keyword }}
+            </button>
           </div>
         </div>
       </div>

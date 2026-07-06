@@ -4,6 +4,7 @@
  */
 import { ROLE_NAME_MAP } from '@/core/constants'
 import { SystemModuleCode, UserRole } from '@/core/types'
+import { clearPreferencesSession } from '@/features/user/composables/userPreferencesSession'
 
 import type { TokenPayload, UserInfo } from '@/features/auth/types'
 
@@ -54,6 +55,7 @@ export const useAuthStore = defineStore(
 
     const logout = () => {
       user.value = null
+      clearPreferencesSession()
     }
 
     /** 將後端當下身分／模組併入 session（例如 GET /v1/users/me 成功後），不中斷登入狀態 */
