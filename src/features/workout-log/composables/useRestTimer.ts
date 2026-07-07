@@ -1,6 +1,25 @@
+import type { RestAlertMode } from './useRestAlertPreference'
+import { notifyRestComplete } from '../utils/restAlertNotify'
+
 const DEFAULT_REST_SECONDS = 90
 
-export function useRestTimer() {
+export interface UseRestTimerOptions {
+  getAlertMode?: () => RestAlertMode
+}
+
+export interface UseRestTimerReturn {
+  isRunning: Ref<boolean>
+  timeLeft: Ref<number>
+  formattedTime: ComputedRef<string>
+  progress: ComputedRef<number>
+  totalTime: Ref<number>
+  startRest: (seconds?: number) => void
+  stopRest: () => void
+  addTime: (seconds: number) => void
+}
+
+export function useRestTimer(options: UseRestTimerOptions = {}): UseRestTimerReturn {
+  const { getAlertMode } = options
   const isRunning = ref(false)
   const timeLeft = ref(0)
   const totalTime = ref(DEFAULT_REST_SECONDS)
@@ -29,7 +48,8 @@ export function useRestTimer() {
       timeLeft.value--
       if (timeLeft.value <= 0) {
         stopRest()
-        if (navigator.vibrate) navigator.vibrate([200, 100, 200])
+        const mode = getAlertMode?.() ?? 'both'
+        notifyRestComplete(mode)
       }
     }, 1000)
   }
@@ -47,9 +67,11 @@ export function useRestTimer() {
     timeLeft.value = Math.max(0, timeLeft.value + seconds)
     totalTime.value = Math.max(0, totalTime.value + seconds)
   }
+
   onBeforeUnmount(() => {
     stopRest()
   })
+
   return {
     isRunning,
     timeLeft,

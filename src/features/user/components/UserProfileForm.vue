@@ -168,6 +168,8 @@ const saveProfile = async () => {
           </div>
         </div>
 
+        <UserDietSearchKeywordsForm />
+
         <div class="pt-4 flex justify-center">
           <button
             type="button"

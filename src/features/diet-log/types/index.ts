@@ -44,6 +44,7 @@ export interface DailySummary {
 
 export interface BasketItem extends CreateDietLogData {
   name: string
+  brand?: string | null
   calories: number
   unit: string
 }

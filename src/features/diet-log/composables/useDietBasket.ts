@@ -17,6 +17,7 @@ export function useDietBasket() {
     basket.value.push({
       food_item_id: food.id,
       name: food.name,
+      brand: food.brand ?? null,
       calories: food.calories,
       unit: food.serving_unit,
       serving_count: 1,

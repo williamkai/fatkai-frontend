@@ -12,6 +12,7 @@ declare global {
   const ONBOARDING_PROFILE_STEP_COUNT: typeof import('./features/onboarding/composables/useOnboardingWizard').ONBOARDING_PROFILE_STEP_COUNT
   const acceptHMRUpdate: typeof import('pinia').acceptHMRUpdate
   const applyUserDetailToAuthStore: typeof import('./features/user/composables/userDetailSession').applyUserDetailToAuthStore
+  const clearPreferencesSession: typeof import('./features/user/composables/userPreferencesSession').clearPreferencesSession
   const computed: typeof import('vue').computed
   const createApp: typeof import('vue').createApp
   const createPinia: typeof import('pinia').createPinia
@@ -27,9 +28,11 @@ declare global {
   const getCurrentInstance: typeof import('vue').getCurrentInstance
   const getCurrentScope: typeof import('vue').getCurrentScope
   const getCurrentWatcher: typeof import('vue').getCurrentWatcher
+  const getLoadedForUserUuid: typeof import('./features/user/composables/userPreferencesSession').getLoadedForUserUuid
   const getWorkoutDurationMinutes: typeof import('./features/workout-log/composables/workoutDuration').getWorkoutDurationMinutes
   const groupSetsByExercise: typeof import('./features/workout-log/composables/workoutSetDisplay').groupSetsByExercise
   const h: typeof import('vue').h
+  const hasPreferencesSession: typeof import('./features/user/composables/userPreferencesSession').hasPreferencesSession
   const inject: typeof import('vue').inject
   const isProxy: typeof import('vue').isProxy
   const isReactive: typeof import('vue').isReactive
@@ -44,6 +47,7 @@ declare global {
   const mapWritableState: typeof import('pinia').mapWritableState
   const markRaw: typeof import('vue').markRaw
   const nextTick: typeof import('vue').nextTick
+  const normalizeDietSearchKeywords: typeof import('./features/user/composables/userPreferencesSession').normalizeDietSearchKeywords
   const onActivated: typeof import('vue').onActivated
   const onBeforeMount: typeof import('vue').onBeforeMount
   const onBeforeRouteLeave: typeof import('vue-router').onBeforeRouteLeave
@@ -60,23 +64,28 @@ declare global {
   const onUnmounted: typeof import('vue').onUnmounted
   const onUpdated: typeof import('vue').onUpdated
   const onWatcherCleanup: typeof import('vue').onWatcherCleanup
+  const preferencesState: typeof import('./features/user/composables/userPreferencesSession').preferencesState
   const provide: typeof import('vue').provide
   const reactive: typeof import('vue').reactive
+  const readPreferencesCache: typeof import('./features/user/composables/userPreferencesSession').readPreferencesCache
   const readonly: typeof import('vue').readonly
   const ref: typeof import('vue').ref
   const refreshTokenIfSessionDriftedOnUserDetail: typeof import('./features/user/composables/userDetailSession').refreshTokenIfSessionDriftedOnUserDetail
   const resolveComponent: typeof import('vue').resolveComponent
+  const resolveDietSearchKeywords: typeof import('./features/user/composables/userPreferencesSession').resolveDietSearchKeywords
   const setActivePinia: typeof import('pinia').setActivePinia
   const setMapStoreSuffix: typeof import('pinia').setMapStoreSuffix
   const shallowReactive: typeof import('vue').shallowReactive
   const shallowReadonly: typeof import('vue').shallowReadonly
   const shallowRef: typeof import('vue').shallowRef
   const storeToRefs: typeof import('pinia').storeToRefs
+  const syncFromUserDetail: typeof import('./features/user/composables/userPreferencesSession').syncFromUserDetail
   const toRaw: typeof import('vue').toRaw
   const toRef: typeof import('vue').toRef
   const toRefs: typeof import('vue').toRefs
   const toValue: typeof import('vue').toValue
   const triggerRef: typeof import('vue').triggerRef
+  const tryLoadPreferencesFromCache: typeof import('./features/user/composables/userPreferencesSession').tryLoadPreferencesFromCache
   const unref: typeof import('vue').unref
   const useAdminFile: typeof import('./features/admin/composables/useAdminFile').useAdminFile
   const useAdminModule: typeof import('./features/admin/composables/useAdminModule').useAdminModule
@@ -96,6 +105,7 @@ declare global {
   const useDietBasket: typeof import('./features/diet-log/composables/useDietBasket').useDietBasket
   const useDietGoalHints: typeof import('./features/user/composables/useDietGoalHints').useDietGoalHints
   const useDietLog: typeof import('./features/diet-log/composables/useDietLog').useDietLog
+  const useDietSearchKeywordsEditor: typeof import('./features/user/composables/useDietSearchKeywordsEditor').useDietSearchKeywordsEditor
   const useExerciseList: typeof import('./features/exercise-library/composables/useExerciseList').useExerciseList
   const useFinanceAccounts: typeof import('./features/finance/composables/useFinanceAccounts').useFinanceAccounts
   const useFinanceBudgets: typeof import('./features/finance/composables/useFinanceBudgets').useFinanceBudgets
@@ -120,6 +130,7 @@ declare global {
   const usePublicNote: typeof import('./features/note/composables/usePublicNote').usePublicNote
   const usePublicNoteList: typeof import('./features/note/composables/usePublicNoteList').usePublicNoteList
   const useResponsiveDatePickerPlacement: typeof import('./composables/useResponsiveDatePickerPlacement').useResponsiveDatePickerPlacement
+  const useRestAlertPreference: typeof import('./features/workout-log/composables/useRestAlertPreference').useRestAlertPreference
   const useRestTimer: typeof import('./features/workout-log/composables/useRestTimer').useRestTimer
   const useRoute: typeof import('vue-router').useRoute
   const useRouter: typeof import('vue-router').useRouter
@@ -129,6 +140,7 @@ declare global {
   const useTemplateRef: typeof import('vue').useTemplateRef
   const useThemeStore: typeof import('./stores/theme').useThemeStore
   const useUserModule: typeof import('./features/user/composables/useUserModule').useUserModule
+  const useUserPreferences: typeof import('./features/user/composables/useUserPreferences').useUserPreferences
   const useUserProfile: typeof import('./features/user/composables/useUserProfile').useUserProfile
   const useWorkoutHistorySelector: typeof import('./features/workout-log/composables/useWorkoutHistorySelector').useWorkoutHistorySelector
   const useWorkoutLog: typeof import('./features/workout-log/composables/useWorkoutLog').useWorkoutLog
@@ -228,8 +240,20 @@ declare global {
   export type { UseDietGoalHintsOptions, UseDietGoalHintsReturn } from './features/user/composables/useDietGoalHints'
   import('./features/user/composables/useDietGoalHints')
   // @ts-ignore
+  export type { UseDietSearchKeywordsEditorReturn } from './features/user/composables/useDietSearchKeywordsEditor'
+  import('./features/user/composables/useDietSearchKeywordsEditor')
+  // @ts-ignore
+  export type { UseUserPreferencesReturn } from './features/user/composables/useUserPreferences'
+  import('./features/user/composables/useUserPreferences')
+  // @ts-ignore
   export type { UseUserProfileOptions } from './features/user/composables/useUserProfile'
   import('./features/user/composables/useUserProfile')
+  // @ts-ignore
+  export type { RestAlertMode, UseRestAlertPreferenceReturn } from './features/workout-log/composables/useRestAlertPreference'
+  import('./features/workout-log/composables/useRestAlertPreference')
+  // @ts-ignore
+  export type { UseRestTimerOptions, UseRestTimerReturn } from './features/workout-log/composables/useRestTimer'
+  import('./features/workout-log/composables/useRestTimer')
   // @ts-ignore
   export type { UseWorkoutHistorySelectorReturn } from './features/workout-log/composables/useWorkoutHistorySelector'
   import('./features/workout-log/composables/useWorkoutHistorySelector')

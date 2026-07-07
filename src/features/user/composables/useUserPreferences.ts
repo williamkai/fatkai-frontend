@@ -1,0 +1,57 @@
+import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
+
+import { userAPI } from '../api'
+import {
+  applyUserDetailToAuthStore,
+  refreshTokenIfSessionDriftedOnUserDetail,
+} from './userDetailSession'
+import {
+  clearPreferencesSession,
+  hasPreferencesSession,
+  preferencesState,
+  resolveDietSearchKeywords,
+  syncFromUserDetail,
+  tryLoadPreferencesFromCache,
+} from './userPreferencesSession'
+
+export interface UseUserPreferencesReturn {
+  dietSearchKeywords: ComputedRef<string[]>
+  isLoading: Ref<boolean>
+  ensureLoaded: () => Promise<void>
+}
+
+export function useUserPreferences(): UseUserPreferencesReturn {
+  const isLoading = ref(false)
+
+  const dietSearchKeywords = computed(() => resolveDietSearchKeywords(preferencesState.value))
+
+  const ensureLoaded = async (): Promise<void> => {
+    const authStore = useAuthStore()
+    if (!authStore.isLoggedIn) {
+      clearPreferencesSession()
+      return
+    }
+    if (hasPreferencesSession()) return
+    if (tryLoadPreferencesFromCache()) return
+
+    isLoading.value = true
+    try {
+      const res = await userAPI.getMe()
+      if (res.result && res.data) {
+        await refreshTokenIfSessionDriftedOnUserDetail(res.data)
+        applyUserDetailToAuthStore(res.data)
+        syncFromUserDetail(res.data)
+      }
+    } catch (error) {
+      showComposableApiErrorToast(error, '載入偏好設定失敗')
+    } finally {
+      isLoading.value = false
+    }
+  }
+
+  return {
+    dietSearchKeywords,
+    isLoading,
+    ensureLoaded,
+  }
+}

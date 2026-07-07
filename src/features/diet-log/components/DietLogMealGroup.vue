@@ -88,9 +88,11 @@ const confirmEdit = () => {
         </template>
 
         <div class="flex-1 min-w-0 pr-2">
-          <p class="font-bold text-gray-800 dark:text-gray-100 text-base truncate">
-            {{ item.snapshot_food_name }}
-          </p>
+          <FoodNameBrandStack
+            :name="item.snapshot_food_name"
+            :brand="item.snapshot_brand"
+            tag-class="font-bold text-gray-800 dark:text-gray-100 leading-snug"
+          />
 
           <div v-if="editingId === item.id" class="flex items-center gap-2 mt-1" @click.stop>
             <el-input-number
@@ -110,14 +112,9 @@ const confirmEdit = () => {
 
           <div
             v-else
-            class="flex items-center gap-2 text-xs text-gray-400 mt-1 cursor-pointer hover:text-indigo-500 transition-colors"
+            class="text-xs text-gray-400 mt-1 cursor-pointer hover:text-indigo-500 transition-colors"
             @click="startEdit(item)"
           >
-            <span
-              class="bg-gray-100 dark:bg-zinc-700 px-1.5 py-0.5 rounded text-[10px] tracking-wide uppercase"
-            >
-              {{ item.snapshot_brand || 'GENERIC' }}
-            </span>
             <span>× {{ formatServingCount(item.serving_count) }}</span>
           </div>
         </div>
