@@ -54,7 +54,6 @@ declare module 'vue' {
     DietLogChart: typeof import('./features/diet-log/components/DietLogChart.vue')['default']
     DietLogManager: typeof import('./features/diet-log/components/DietLogManager.vue')['default']
     DietLogMealGroup: typeof import('./features/diet-log/components/DietLogMealGroup.vue')['default']
-    DietLogSearchKeywordChips: typeof import('./features/diet-log/components/DietLogSearchKeywordChips.vue')['default']
     DietLogSummary: typeof import('./features/diet-log/components/DietLogSummary.vue')['default']
     ElAlert: typeof import('element-plus/es')['ElAlert']
     ElButton: typeof import('element-plus/es')['ElButton']

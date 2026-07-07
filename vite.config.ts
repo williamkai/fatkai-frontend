@@ -15,10 +15,13 @@
  * 維護：若調整 AutoImport.dirs、Components.dirs 或 resolvers，請同步更新 README.md（含「變更對照表」）
  * 與 `.cursor/rules/general-instructions.mdc`「參考索引」；並執行 npx vue-tsc --noEmit 確認型別無迴歸。
  *
+ * PWA：vite-plugin-pwa 於 production build 產生 manifest 與 Service Worker（快取前端靜態資源）。
+ *
  * 官方文件：https://vitejs.dev/config/
  */
 import { fileURLToPath, URL } from 'node:url'
 import { defineConfig } from 'vite'
+import { VitePWA } from 'vite-plugin-pwa'
 import vue from '@vitejs/plugin-vue'
 import vueDevTools from 'vite-plugin-vue-devtools'
 import Icons from 'unplugin-icons/vite'
@@ -74,6 +77,38 @@ export default defineConfig(({ command }) => ({
         },
       ],
       dts: 'src/components.d.ts',
+    }),
+
+    VitePWA({
+      registerType: 'autoUpdate',
+      includeAssets: ['logo_cat.png', 'apple-touch-icon-180x180.png'],
+      manifest: {
+        name: 'Kai Studio',
+        short_name: 'Kai Studio',
+        description: 'Kai Studio - 專屬於你的個人化數位整合平台，紀錄飲食、追蹤體態。',
+        theme_color: '#4f46e5',
+        background_color: '#f9fafb',
+        display: 'standalone',
+        start_url: '/',
+        scope: '/',
+        lang: 'zh-TW',
+        icons: [
+          { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png' },
+          {
+            src: 'maskable-icon-512x512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'maskable',
+          },
+        ],
+      },
+      workbox: {
+        navigateFallback: 'index.html',
+      },
+      devOptions: {
+        enabled: false,
+      },
     }),
   ],
   define: {
