@@ -1,9 +1,12 @@
 <script setup lang="ts">
+import { useResponsiveDatePickerPlacement } from '@/composables/useResponsiveDatePickerPlacement'
 import { BODY_METRIC_INPUT } from '@/core/constants'
 import { formatDateLocal } from '@/core/utils/date'
 
 import { ActivityLevel } from '@/core/types'
 import type { BodyMetricItem, CreateBodyMetricData, UpdateBodyMetricData } from '../types'
+
+const { pickerPlacement, pickerPopperOptions } = useResponsiveDatePickerPlacement()
 
 const props = defineProps<{
   modelValue: boolean
@@ -99,14 +102,32 @@ const handleConfirm = () => {
     <div class="space-y-5 py-1">
       <div class="app-form-field">
         <label class="app-form-field__label">紀錄日期</label>
-        <el-date-picker
+        <div
           v-if="!editData"
-          v-model="form.record_date"
-          type="date"
-          value-format="YYYY-MM-DD"
-          placeholder="選擇日期"
-          class="w-full!"
-        />
+          class="relative w-full h-10 bg-gray-50/50 dark:bg-zinc-900/30 rounded-xl border border-dashed border-gray-200 dark:border-zinc-700/50"
+        >
+          <div
+            class="absolute inset-0.5 bg-white dark:bg-zinc-800 rounded-[10px] ring-1 ring-gray-200 dark:ring-zinc-700 flex items-center justify-center px-2 gap-1.5 pointer-events-none"
+          >
+            <el-icon class="text-gray-400 shrink-0"><i-ep-calendar /></el-icon>
+            <span class="text-xs font-bold text-gray-700 dark:text-gray-200 font-mono summary-date-picker-label">{{
+              form.record_date || '選擇日期'
+            }}</span>
+          </div>
+          <el-date-picker
+            :model-value="form.record_date || undefined"
+            type="date"
+            format="YYYY-MM-DD"
+            value-format="YYYY-MM-DD"
+            :clearable="false"
+            :editable="false"
+            :placement="pickerPlacement"
+            :teleported="true"
+            :popper-options="pickerPopperOptions"
+            class="summary-date-picker-trigger"
+            @update:model-value="form.record_date = String($event ?? '')"
+          />
+        </div>
         <div v-else class="app-form-readonly">
           <span class="app-form-readonly__value">{{ form.record_date }}</span>
           <p class="app-form-readonly__hint">測量日建立後不可變更</p>

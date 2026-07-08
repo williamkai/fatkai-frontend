@@ -74,29 +74,27 @@ const formatAmount = (val: number) =>
 
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
       <BaseCard v-for="stat in stats" :key="stat.label" :hoverable="false" class="!p-4">
-        <div class="flex items-center gap-3">
+        <div class="flex items-center gap-3 mb-2">
           <div
             class="w-10 h-10 rounded-xl flex items-center justify-center text-lg font-bold shrink-0"
             :class="stat.bg"
           >
             <span :class="stat.color">{{ stat.icon }}</span>
           </div>
-          <div class="min-w-0">
-            <p class="text-xs text-gray-400 dark:text-zinc-500 font-medium">{{ stat.label }}</p>
-            <p
-              class="text-lg font-black tabular-nums leading-tight truncate"
-              :class="
-                amountHidden
-                  ? 'text-gray-300 dark:text-zinc-600'
-                  : stat.isNetWorth
-                    ? 'text-gray-900 dark:text-zinc-50'
-                    : stat.color
-              "
-            >
-              {{ maskAmount(`$${formatAmount(stat.value)}`) }}
-            </p>
-          </div>
+          <p class="text-xs text-gray-400 dark:text-zinc-500 font-medium">{{ stat.label }}</p>
         </div>
+        <p
+          class="text-base sm:text-lg font-black tabular-nums leading-tight break-all"
+          :class="
+            amountHidden
+              ? 'text-gray-300 dark:text-zinc-600'
+              : stat.isNetWorth
+                ? 'text-gray-900 dark:text-zinc-50'
+                : stat.color
+          "
+        >
+          {{ maskAmount(`$${formatAmount(stat.value)}`) }}
+        </p>
       </BaseCard>
     </div>
   </div>

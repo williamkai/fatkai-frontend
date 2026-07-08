@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useResponsiveDatePickerPlacement } from '@/composables/useResponsiveDatePickerPlacement'
+import { INSIGHTS_BODY_CLASS, INSIGHTS_MUTED_CLASS } from '../../constants/insights-typography'
+
 interface Props {
   startDate: string
   endDate: string
@@ -14,7 +17,7 @@ const emit = defineEmits<{
   (e: 'reset'): void
 }>()
 
-import { INSIGHTS_BODY_CLASS, INSIGHTS_MUTED_CLASS } from '../../constants/insights-typography'
+const { pickerPlacement, pickerPopperOptions } = useResponsiveDatePickerPlacement()
 
 const handleDateChange = (type: 'start' | 'end', value: string) => {
   if (type === 'start') {
@@ -42,30 +45,60 @@ const handleDateChange = (type: 'start' | 'end', value: string) => {
       >
         日期區間
       </p>
-      <div class="flex items-center justify-center gap-2">
-        <el-date-picker
-          :model-value="startDate"
-          type="date"
-          value-format="YYYY-MM-DD"
-          placeholder="開始日期"
-          class="w-42 md:w-56"
-          @update:model-value="handleDateChange('start', String($event ?? ''))"
-        />
-        <span
-          :class="[
-            'shrink-0 text-center font-bold text-gray-400 dark:text-zinc-500',
-            INSIGHTS_BODY_CLASS,
-          ]"
-          >~</span
-        >
-        <el-date-picker
-          :model-value="endDate"
-          type="date"
-          value-format="YYYY-MM-DD"
-          placeholder="結束日期"
-          class="w-42 md:w-56"
-          @update:model-value="handleDateChange('end', String($event ?? ''))"
-        />
+      <div
+        class="mx-auto max-w-md bg-gray-50/50 dark:bg-zinc-900/30 rounded-[20px] p-1.5 border border-dashed border-gray-200 dark:border-zinc-700/50"
+      >
+        <div class="flex items-center gap-2 p-1">
+          <div class="relative flex-1 group h-10">
+            <div
+              class="absolute inset-0 bg-white dark:bg-zinc-800 rounded-xl ring-1 ring-gray-200 dark:ring-zinc-700 flex items-center justify-center px-2 gap-1.5 pointer-events-none"
+            >
+              <el-icon class="text-gray-400 shrink-0"><i-ep-calendar /></el-icon>
+              <span class="text-[11px] sm:text-xs font-bold text-gray-700 dark:text-gray-200 font-mono summary-date-picker-label">{{
+                startDate || '開始日期'
+              }}</span>
+            </div>
+            <el-date-picker
+              :model-value="startDate || undefined"
+              type="date"
+              format="YYYY-MM-DD"
+              value-format="YYYY-MM-DD"
+              :clearable="false"
+              :editable="false"
+              :placement="pickerPlacement"
+              :teleported="true"
+              :popper-options="pickerPopperOptions"
+              class="summary-date-picker-trigger"
+              @update:model-value="handleDateChange('start', String($event ?? ''))"
+            />
+          </div>
+
+          <div class="text-gray-300 font-bold">~</div>
+
+          <div class="relative flex-1 group h-10">
+            <div
+              class="absolute inset-0 bg-white dark:bg-zinc-800 rounded-xl ring-1 ring-gray-200 dark:ring-zinc-700 flex items-center justify-center px-2 gap-1.5 pointer-events-none"
+            >
+              <el-icon class="text-gray-400 shrink-0"><i-ep-calendar /></el-icon>
+              <span class="text-[11px] sm:text-xs font-bold text-gray-700 dark:text-gray-200 font-mono summary-date-picker-label">{{
+                endDate || '結束日期'
+              }}</span>
+            </div>
+            <el-date-picker
+              :model-value="endDate || undefined"
+              type="date"
+              format="YYYY-MM-DD"
+              value-format="YYYY-MM-DD"
+              :clearable="false"
+              :editable="false"
+              :placement="pickerPlacement"
+              :teleported="true"
+              :popper-options="pickerPopperOptions"
+              class="summary-date-picker-trigger"
+              @update:model-value="handleDateChange('end', String($event ?? ''))"
+            />
+          </div>
+        </div>
       </div>
       <p :class="[INSIGHTS_MUTED_CLASS, 'text-center']">
         查詢區間最多 365 天；有效分析自第一筆體態紀錄日起算

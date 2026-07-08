@@ -442,6 +442,13 @@ body {
   background: transparent !important;
   padding: 0 !important;
 }
+/* 可見日期文字：YYYY-MM-DD 強制單行，窄螢幕以省略號兜底 */
+.summary-date-picker-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
 
 /* DatePicker 面板 */
 .dark .el-picker-panel {

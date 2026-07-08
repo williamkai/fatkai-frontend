@@ -1,10 +1,10 @@
 <script setup lang="ts">
+import { useResponsiveDatePickerPlacement } from '@/composables/useResponsiveDatePickerPlacement'
+import { buildBookableAccountOptions } from '../utils/account-hierarchy'
 import type { TransactionItem, TransactionType } from '../types'
 
 const { list, total, isLoading, queryParams, fetchData, handleSearch, changePage, handleDelete } =
   useFinanceTransactions({ fetchListOnMount: true })
-
-import { buildBookableAccountOptions } from '../utils/account-hierarchy'
 
 const { list: accounts } = useFinanceAccounts({ fetchListOnMount: true })
 const accountFilterOptions = computed(() => buildBookableAccountOptions(accounts.value))
@@ -33,20 +33,37 @@ const transactionTypeFilterOptions: { label: string; value: TransactionType }[] 
   { label: '調整減少', value: 'adjustment_sub' },
 ]
 
-const selectedStartDate = ref<string | null>(null)
-const selectedEndDate = ref<string | null>(null)
+const selectedStartDate = ref('')
+const selectedEndDate = ref('')
+const { pickerPlacement, pickerPopperOptions } = useResponsiveDatePickerPlacement()
 
-const applyDateFilter = () => {
-  queryParams.start_date = selectedStartDate.value ?? undefined
-  queryParams.end_date = selectedEndDate.value ?? undefined
+const applyDateFilter = (): void => {
+  queryParams.start_date = selectedStartDate.value || undefined
+  queryParams.end_date = selectedEndDate.value || undefined
   handleSearch()
 }
 
-const resetFilters = () => {
+const handleDateChange = (type: 'start' | 'end', value: string): void => {
+  let start = selectedStartDate.value
+  let end = selectedEndDate.value
+  if (type === 'start') start = value
+  if (type === 'end') end = value
+
+  if (start && end && start > end) {
+    if (type === 'start') end = start
+    else start = end
+  }
+
+  selectedStartDate.value = start
+  selectedEndDate.value = end
+  applyDateFilter()
+}
+
+const resetFilters = (): void => {
   queryParams.account_id = undefined
   queryParams.transaction_type = undefined
-  selectedStartDate.value = null
-  selectedEndDate.value = null
+  selectedStartDate.value = ''
+  selectedEndDate.value = ''
   queryParams.start_date = undefined
   queryParams.end_date = undefined
   handleSearch()
@@ -59,7 +76,7 @@ const resetFilters = () => {
     <div
       class="bg-white dark:bg-zinc-800 rounded-2xl shadow-sm border border-gray-100 dark:border-zinc-700 p-4"
     >
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div class="grid grid-cols-2 gap-3">
         <!-- 帳戶篩選 -->
         <div class="flex flex-col gap-1">
           <label class="text-xs font-medium text-gray-500 dark:text-zinc-400">帳戶</label>
@@ -97,36 +114,62 @@ const resetFilters = () => {
             />
           </el-select>
         </div>
+      </div>
 
-        <!-- 開始日期 -->
-        <div class="flex flex-col gap-1">
-          <label class="text-xs font-medium text-gray-500 dark:text-zinc-400">開始日期</label>
-          <el-date-picker
-            v-model="selectedStartDate"
-            type="date"
-            placeholder="開始日期"
-            value-format="YYYY-MM-DD"
-            clearable
-            class="w-full!"
-            @change="applyDateFilter"
-          />
-        </div>
+      <!-- 日期區間：對齊身體數據自訂區間 -->
+      <div
+        class="mt-3 mx-auto max-w-md bg-gray-50/50 dark:bg-zinc-900/30 rounded-[20px] p-1.5 border border-dashed border-gray-200 dark:border-zinc-700/50"
+      >
+        <div class="flex items-center gap-2 p-1">
+          <div class="relative flex-1 group h-10">
+            <div
+              class="absolute inset-0 bg-white dark:bg-zinc-800 rounded-xl ring-1 ring-gray-200 dark:ring-zinc-700 flex items-center justify-center px-2 gap-1.5 pointer-events-none"
+            >
+              <el-icon class="text-gray-400 shrink-0"><i-ep-calendar /></el-icon>
+              <span class="text-[11px] sm:text-xs font-bold text-gray-700 dark:text-gray-200 font-mono summary-date-picker-label">{{
+                selectedStartDate || '開始日期'
+              }}</span>
+            </div>
+            <el-date-picker
+              :model-value="selectedStartDate || undefined"
+              type="date"
+              format="YYYY-MM-DD"
+              value-format="YYYY-MM-DD"
+              :clearable="false"
+              :editable="false"
+              :placement="pickerPlacement"
+              :teleported="true"
+              :popper-options="pickerPopperOptions"
+              class="summary-date-picker-trigger"
+              @update:model-value="handleDateChange('start', String($event ?? ''))"
+            />
+          </div>
 
-        <!-- 結束日期 -->
-        <div class="flex flex-col gap-1">
-          <label class="text-xs font-medium text-gray-500 dark:text-zinc-400">結束日期</label>
-          <el-date-picker
-            v-model="selectedEndDate"
-            type="date"
-            placeholder="結束日期"
-            value-format="YYYY-MM-DD"
-            :disabled-date="
-              (d: Date) => (selectedStartDate ? d < new Date(selectedStartDate) : false)
-            "
-            clearable
-            class="w-full!"
-            @change="applyDateFilter"
-          />
+          <div class="text-gray-300 font-bold">~</div>
+
+          <div class="relative flex-1 group h-10">
+            <div
+              class="absolute inset-0 bg-white dark:bg-zinc-800 rounded-xl ring-1 ring-gray-200 dark:ring-zinc-700 flex items-center justify-center px-2 gap-1.5 pointer-events-none"
+            >
+              <el-icon class="text-gray-400 shrink-0"><i-ep-calendar /></el-icon>
+              <span class="text-[11px] sm:text-xs font-bold text-gray-700 dark:text-gray-200 font-mono summary-date-picker-label">{{
+                selectedEndDate || '結束日期'
+              }}</span>
+            </div>
+            <el-date-picker
+              :model-value="selectedEndDate || undefined"
+              type="date"
+              format="YYYY-MM-DD"
+              value-format="YYYY-MM-DD"
+              :clearable="false"
+              :editable="false"
+              :placement="pickerPlacement"
+              :teleported="true"
+              :popper-options="pickerPopperOptions"
+              class="summary-date-picker-trigger"
+              @update:model-value="handleDateChange('end', String($event ?? ''))"
+            />
+          </div>
         </div>
       </div>
 

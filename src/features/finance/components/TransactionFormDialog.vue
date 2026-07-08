@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { FormInstance, FormRules } from 'element-plus'
+import { useResponsiveDatePickerPlacement } from '@/composables/useResponsiveDatePickerPlacement'
 import {
   encodeLocalYmdAndTimeToApiIsoUtc,
   formatDateLocal,
@@ -72,6 +73,8 @@ const transactionTimeModel = computed({
     formData.transaction_at = v ? `${datePart}T${v}` : ''
   },
 })
+
+const { pickerPlacement, pickerPopperOptions } = useResponsiveDatePickerPlacement()
 
 // 帳戶只有一個葉子時，新增模式自動預選
 const bookableAccounts = computed(() => filterBookableAccounts(props.accounts))
@@ -167,8 +170,17 @@ const transactionTypeOptions: { label: string; value: TransactionType; color: st
   { label: '調整減少', value: 'adjustment_sub', color: '#f97316' },
 ]
 
+const showOptional = ref(false)
+
+const hasOptionalFields = (item: {
+  merchant?: string | null
+  description?: string | null
+  note?: string | null
+}): boolean => Boolean(item.merchant || item.description || item.note)
+
 const resetForm = () => {
   Object.assign(formData, defaultForm())
+  showOptional.value = false
 }
 
 watch(
@@ -184,6 +196,7 @@ watch(
       formData.note = newVal.note ?? ''
       formData.category_id = newVal.category_id
       formData.transfer_account_id = newVal.transfer_account_id
+      showOptional.value = hasOptionalFields(newVal)
     } else {
       resetForm()
     }
@@ -234,6 +247,7 @@ const handleSubmit = async () => {
 
 const handleClose = () => {
   if (!props.editData) resetForm()
+  else showOptional.value = hasOptionalFields(props.editData)
 }
 </script>
 
@@ -348,27 +362,63 @@ const handleClose = () => {
         </el-input>
       </el-form-item>
 
-      <!-- 交易日｜交易時間：並排一列 -->
-      <div class="grid grid-cols-2 gap-4">
-        <el-form-item label="交易日" prop="transaction_at">
-          <el-date-picker
-            v-model="transactionDateModel"
-            type="date"
-            value-format="YYYY-MM-DD"
-            placeholder="選擇日期"
-            class="w-full!"
-          />
-        </el-form-item>
-        <el-form-item label="交易時間" prop="transaction_at">
-          <el-time-picker
-            v-model="transactionTimeModel"
-            format="HH:mm"
-            value-format="HH:mm"
-            placeholder="選擇時間"
-            class="w-full!"
-          />
-        </el-form-item>
-      </div>
+      <!-- 交易日時：對齊篩選列隱形觸發器 -->
+      <el-form-item label="交易日時" prop="transaction_at">
+        <div
+          class="w-full max-w-md bg-gray-50/50 dark:bg-zinc-900/30 rounded-[20px] p-1.5 border border-dashed border-gray-200 dark:border-zinc-700/50"
+        >
+          <div class="flex items-center gap-2 p-1 min-w-0">
+            <div class="relative flex-1 min-w-0 group h-10">
+              <div
+                class="absolute inset-0 bg-white dark:bg-zinc-800 rounded-xl ring-1 ring-gray-200 dark:ring-zinc-700 flex items-center justify-center px-2 gap-1.5 pointer-events-none"
+              >
+                <el-icon class="text-gray-400 shrink-0"><i-ep-calendar /></el-icon>
+                <span class="text-xs font-bold text-gray-700 dark:text-gray-200 font-mono summary-date-picker-label">{{
+                  transactionDateModel || '選擇日期'
+                }}</span>
+              </div>
+              <el-date-picker
+                :model-value="transactionDateModel"
+                type="date"
+                format="YYYY-MM-DD"
+                value-format="YYYY-MM-DD"
+                :clearable="false"
+                :editable="false"
+                :placement="pickerPlacement"
+                :teleported="true"
+                :popper-options="pickerPopperOptions"
+                class="summary-date-picker-trigger"
+                @update:model-value="transactionDateModel = String($event ?? '') || undefined"
+              />
+            </div>
+
+            <div class="text-gray-300 dark:text-zinc-600 font-bold shrink-0">·</div>
+
+            <div class="relative flex-1 min-w-0 group h-10">
+              <div
+                class="absolute inset-0 bg-white dark:bg-zinc-800 rounded-xl ring-1 ring-gray-200 dark:ring-zinc-700 flex items-center justify-center px-2 gap-1.5 pointer-events-none"
+              >
+                <el-icon class="text-gray-400 shrink-0"><i-ep-clock /></el-icon>
+                <span class="text-xs font-bold text-gray-700 dark:text-gray-200 font-mono summary-date-picker-label">{{
+                  transactionTimeModel || '選擇時間'
+                }}</span>
+              </div>
+              <el-time-picker
+                :model-value="transactionTimeModel"
+                format="HH:mm"
+                value-format="HH:mm"
+                :clearable="false"
+                :editable="false"
+                :placement="pickerPlacement"
+                :teleported="true"
+                :popper-options="pickerPopperOptions"
+                class="summary-date-picker-trigger"
+                @update:model-value="transactionTimeModel = String($event ?? '') || undefined"
+              />
+            </div>
+          </div>
+        </div>
+      </el-form-item>
 
       <!-- 分類（收入/支出必填；轉帳/調整不顯示） -->
       <el-form-item v-if="!isTransfer && !isAdjustment" label="分類" prop="category_id">
@@ -382,20 +432,41 @@ const handleClose = () => {
         </el-select>
       </el-form-item>
 
-      <!-- 商家/描述 -->
-      <div class="grid grid-cols-2 gap-4">
-        <el-form-item label="商家/對象（選填）">
-          <el-input v-model="formData.merchant" placeholder="例如：全聯" />
-        </el-form-item>
-        <el-form-item label="描述（選填）">
-          <el-input v-model="formData.description" placeholder="例如：早餐" />
-        </el-form-item>
-      </div>
+      <!-- 選填資訊（對齊食物庫展開模式） -->
+      <div class="mt-1">
+        <button
+          type="button"
+          class="flex items-center gap-1 text-sm text-gray-500 font-bold hover:text-indigo-600 dark:hover:text-indigo-400 transition mb-3"
+          @click="showOptional = !showOptional"
+        >
+          <el-icon :class="{ 'rotate-180': showOptional }" class="transition-transform">
+            <i-ep-arrow-down />
+          </el-icon>
+          {{ showOptional ? '收起選填資訊' : '展開選填資訊（商家、描述、備註）' }}
+        </button>
 
-      <!-- 備註 -->
-      <el-form-item label="備註（選填）">
-        <el-input v-model="formData.note" type="textarea" :rows="2" placeholder="其他備註..." />
-      </el-form-item>
+        <div
+          v-show="showOptional"
+          class="p-4 rounded-xl border border-gray-100 dark:border-zinc-700 bg-white dark:bg-zinc-800 space-y-1"
+        >
+          <div class="grid grid-cols-2 gap-3 min-w-0">
+            <el-form-item label="商家/對象（選填）" class="min-w-0!">
+              <el-input v-model="formData.merchant" placeholder="例如：全聯" />
+            </el-form-item>
+            <el-form-item label="描述（選填）" class="min-w-0!">
+              <el-input v-model="formData.description" placeholder="例如：早餐" />
+            </el-form-item>
+          </div>
+          <el-form-item label="備註（選填）">
+            <el-input
+              v-model="formData.note"
+              type="textarea"
+              :rows="2"
+              placeholder="其他備註..."
+            />
+          </el-form-item>
+        </div>
+      </div>
     </el-form>
 
     <template #footer>

@@ -1,6 +1,9 @@
 <script setup lang="ts">
+import { useResponsiveDatePickerPlacement } from '@/composables/useResponsiveDatePickerPlacement'
+
 const authStore = useAuthStore()
 const { isLoadingProfile, isSavingProfile, profileForm, updateProfile } = useUserProfile()
+const { pickerPlacement, pickerPopperOptions } = useResponsiveDatePickerPlacement()
 
 const macrosTotal = computed(() => {
   const c = profileForm.carbs_ratio || 0
@@ -45,15 +48,33 @@ const saveProfile = async () => {
             </el-select>
           </el-form-item>
 
-          <el-form-item label="生日">
-            <el-date-picker
-              v-model="profileForm.birthday"
-              type="date"
-              placeholder="選擇生日"
-              format="YYYY-MM-DD"
-              value-format="YYYY-MM-DD"
-              class="w-full!"
-            />
+          <el-form-item label="生日" class="min-w-0">
+            <div
+              class="relative w-full h-10 bg-gray-50/50 dark:bg-zinc-900/30 rounded-xl border border-dashed border-gray-200 dark:border-zinc-700/50"
+            >
+              <div
+                class="absolute inset-0.5 bg-white dark:bg-zinc-800 rounded-[10px] ring-1 ring-gray-200 dark:ring-zinc-700 flex items-center justify-center px-2 gap-1.5 pointer-events-none"
+              >
+                <el-icon class="text-gray-400 shrink-0"><i-ep-calendar /></el-icon>
+                <span class="text-xs font-bold text-gray-700 dark:text-gray-200 font-mono summary-date-picker-label">{{
+                  profileForm.birthday || '選擇生日'
+                }}</span>
+              </div>
+              <el-date-picker
+                :model-value="profileForm.birthday || undefined"
+                type="date"
+                placeholder="選擇生日"
+                format="YYYY-MM-DD"
+                value-format="YYYY-MM-DD"
+                :clearable="false"
+                :editable="false"
+                :placement="pickerPlacement"
+                :teleported="true"
+                :popper-options="pickerPopperOptions"
+                class="summary-date-picker-trigger"
+                @update:model-value="profileForm.birthday = String($event ?? '')"
+              />
+            </div>
           </el-form-item>
         </div>
 

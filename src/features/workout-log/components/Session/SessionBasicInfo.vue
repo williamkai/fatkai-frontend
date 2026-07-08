@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useResponsiveDatePickerPlacement } from '@/composables/useResponsiveDatePickerPlacement'
 import type { RestAlertMode } from '../../composables/useRestAlertPreference'
 
 const title = defineModel<string>('title', { required: true })
@@ -17,6 +18,8 @@ defineProps<{
 const emit = defineEmits<{
   (e: 'toggleMode'): void
 }>()
+
+const { pickerPlacement, pickerPopperOptions } = useResponsiveDatePickerPlacement()
 
 const TITLE_PRESETS = ['胸部訓練', '背部訓練', '腿部訓練', '肩部訓練', '手臂訓練', '核心/有氧']
 
@@ -131,36 +134,82 @@ const endTimePickerModel = computed({
       v-if="mode !== 'live'"
       class="space-y-2 pt-2 border-t border-gray-50 dark:border-zinc-800 animate-fade-in"
     >
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <div class="sm:col-span-2">
-          <label class="text-xs text-gray-400 font-bold ml-1">日期</label>
+      <label class="text-xs text-gray-400 font-bold ml-1">訓練日時（24 小時制）</label>
+      <div
+        class="w-full bg-gray-50/50 dark:bg-zinc-900/30 rounded-[20px] p-1.5 border border-dashed border-gray-200 dark:border-zinc-700/50 space-y-2"
+      >
+        <div class="relative w-full h-10">
+          <div
+            class="absolute inset-0 bg-white dark:bg-zinc-800 rounded-xl ring-1 ring-gray-200 dark:ring-zinc-700 flex items-center justify-center px-2 gap-1.5 pointer-events-none"
+          >
+            <el-icon class="text-gray-400 shrink-0"><i-ep-calendar /></el-icon>
+            <span class="text-xs font-bold text-gray-700 dark:text-gray-200 font-mono summary-date-picker-label">{{
+              datePickerModel || '選擇日期'
+            }}</span>
+          </div>
           <el-date-picker
-            v-model="datePickerModel"
+            :model-value="datePickerModel"
             type="date"
+            format="YYYY-MM-DD"
             value-format="YYYY-MM-DD"
-            placeholder="選擇日期"
-            class="session-datetime-field w-full!"
+            :clearable="false"
+            :editable="false"
+            :placement="pickerPlacement"
+            :teleported="true"
+            :popper-options="pickerPopperOptions"
+            class="summary-date-picker-trigger"
+            @update:model-value="datePickerModel = String($event ?? '') || undefined"
           />
         </div>
-        <div class="min-w-0">
-          <label class="text-xs text-gray-400 font-bold ml-1">開始時間（24 小時制）</label>
-          <el-time-picker
-            v-model="startTimePickerModel"
-            format="HH:mm"
-            value-format="HH:mm"
-            placeholder="開始"
-            class="session-datetime-field w-full!"
-          />
-        </div>
-        <div class="min-w-0">
-          <label class="text-xs text-gray-400 font-bold ml-1">結束時間（24 小時制）</label>
-          <el-time-picker
-            v-model="endTimePickerModel"
-            format="HH:mm"
-            value-format="HH:mm"
-            placeholder="結束"
-            class="session-datetime-field w-full!"
-          />
+
+        <div class="flex items-center gap-2 p-0.5 min-w-0">
+          <div class="relative flex-1 min-w-0 h-10">
+            <div
+              class="absolute inset-0 bg-white dark:bg-zinc-800 rounded-xl ring-1 ring-gray-200 dark:ring-zinc-700 flex items-center justify-center px-2 gap-1.5 pointer-events-none"
+            >
+              <el-icon class="text-gray-400 shrink-0"><i-ep-clock /></el-icon>
+              <span class="text-xs font-bold text-gray-700 dark:text-gray-200 font-mono summary-date-picker-label">{{
+                startTimePickerModel || '開始'
+              }}</span>
+            </div>
+            <el-time-picker
+              :model-value="startTimePickerModel"
+              format="HH:mm"
+              value-format="HH:mm"
+              :clearable="false"
+              :editable="false"
+              :placement="pickerPlacement"
+              :teleported="true"
+              :popper-options="pickerPopperOptions"
+              class="summary-date-picker-trigger"
+              @update:model-value="startTimePickerModel = String($event ?? '') || undefined"
+            />
+          </div>
+
+          <div class="text-gray-300 dark:text-zinc-600 font-bold shrink-0">~</div>
+
+          <div class="relative flex-1 min-w-0 h-10">
+            <div
+              class="absolute inset-0 bg-white dark:bg-zinc-800 rounded-xl ring-1 ring-gray-200 dark:ring-zinc-700 flex items-center justify-center px-2 gap-1.5 pointer-events-none"
+            >
+              <el-icon class="text-gray-400 shrink-0"><i-ep-clock /></el-icon>
+              <span class="text-xs font-bold text-gray-700 dark:text-gray-200 font-mono summary-date-picker-label">{{
+                endTimePickerModel || '結束'
+              }}</span>
+            </div>
+            <el-time-picker
+              :model-value="endTimePickerModel"
+              format="HH:mm"
+              value-format="HH:mm"
+              :clearable="false"
+              :editable="false"
+              :placement="pickerPlacement"
+              :teleported="true"
+              :popper-options="pickerPopperOptions"
+              class="summary-date-picker-trigger"
+              @update:model-value="endTimePickerModel = String($event ?? '') || undefined"
+            />
+          </div>
         </div>
       </div>
       <p class="text-[11px] leading-relaxed text-gray-500 dark:text-gray-500 px-0.5">
@@ -184,8 +233,6 @@ const endTimePickerModel = computed({
 </template>
 
 <style scoped>
-@reference '../../../../assets/main.css';
-
 .animate-fade-in {
   animation: fadeIn 0.3s ease-out;
 }
@@ -198,31 +245,5 @@ const endTimePickerModel = computed({
     opacity: 1;
     transform: translateY(0);
   }
-}
-
-/* 與原本原生 input 區塊風格對齊（淺色） */
-.session-datetime-field :deep(.el-input__wrapper) {
-  @apply rounded-xl bg-gray-50 shadow-none;
-}
-.session-datetime-field :deep(.el-input__inner) {
-  @apply text-sm font-bold text-gray-900;
-}
-
-/*
- * 深色：僅此元件內含 .session-datetime-field 的 el-date-editor／el-time-picker。
- * EP 摺疊框用 --el-fill-color-blank，Tailwind dark:bg 常被變數蓋過，改在 .dark 下覆寫變數。
- * （展開面板仍由 main.css 的 .dark .el-popper / .el-picker-panel 處理，此處不重複。）
- */
-:global(.dark) .session-datetime-field {
-  --el-fill-color-blank: #27272a;
-  --el-input-bg-color: #27272a;
-  --el-border-color: #3f3f46;
-  --el-border-color-hover: #52525b;
-  --el-text-color-regular: #e4e4e7;
-  --el-text-color-placeholder: #71717a;
-  --el-input-icon-color: #a1a1aa;
-}
-:global(.dark) .session-datetime-field :deep(.el-input__inner) {
-  @apply text-white;
 }
 </style>

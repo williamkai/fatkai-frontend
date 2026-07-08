@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import type { FormInstance, FormRules } from 'element-plus'
+import { useResponsiveDatePickerPlacement } from '@/composables/useResponsiveDatePickerPlacement'
 import type { CreateGoalData, GoalItem, UpdateGoalData } from '../types'
 import { buildLeafAccountOptions, filterLeafAccounts } from '../utils/account-hierarchy'
+
+const { pickerPlacement, pickerPopperOptions } = useResponsiveDatePickerPlacement()
 
 const props = defineProps<{
   modelValue: boolean
@@ -142,23 +145,39 @@ const handleClose = () => {
         <el-input v-model="formData.name" placeholder="例如：緊急備用金" size="large" />
       </el-form-item>
 
-      <div class="grid grid-cols-2 gap-4">
-        <el-form-item label="目標金額" prop="target_amount">
-          <el-input v-model="formData.target_amount" placeholder="0">
-            <template #prefix>$</template>
-          </el-input>
-        </el-form-item>
+      <el-form-item label="目標金額" prop="target_amount">
+        <el-input v-model="formData.target_amount" placeholder="0">
+          <template #prefix>$</template>
+        </el-input>
+      </el-form-item>
 
-        <el-form-item label="目標日期（選填）">
+      <el-form-item label="目標日期（選填）">
+        <div
+          class="relative w-full h-10 bg-gray-50/50 dark:bg-zinc-900/30 rounded-xl border border-dashed border-gray-200 dark:border-zinc-700/50"
+        >
+          <div
+            class="absolute inset-0.5 bg-white dark:bg-zinc-800 rounded-[10px] ring-1 ring-gray-200 dark:ring-zinc-700 flex items-center justify-center px-2 gap-1.5 pointer-events-none"
+          >
+            <el-icon class="text-gray-400 shrink-0"><i-ep-calendar /></el-icon>
+            <span class="text-xs font-bold text-gray-700 dark:text-gray-200 font-mono summary-date-picker-label">{{
+              formData.target_date || '選擇日期'
+            }}</span>
+          </div>
           <el-date-picker
-            v-model="formData.target_date"
+            :model-value="formData.target_date || undefined"
             type="date"
+            format="YYYY-MM-DD"
             value-format="YYYY-MM-DD"
-            placeholder="選擇日期"
-            class="w-full!"
+            :clearable="false"
+            :editable="false"
+            :placement="pickerPlacement"
+            :teleported="true"
+            :popper-options="pickerPopperOptions"
+            class="summary-date-picker-trigger"
+            @update:model-value="formData.target_date = String($event ?? '')"
           />
-        </el-form-item>
-      </div>
+        </div>
+      </el-form-item>
 
       <el-form-item label="綁定帳戶" prop="linked_account_id">
         <el-select v-model="formData.linked_account_id" placeholder="選擇葉子帳戶" class="w-full!">

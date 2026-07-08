@@ -123,6 +123,7 @@ declare module 'vue' {
     IEpCheck: typeof import('~icons/ep/check')['default']
     IEpCircleCheck: typeof import('~icons/ep/circle-check')['default']
     IEpCircleClose: typeof import('~icons/ep/circle-close')['default']
+    IEpClock: typeof import('~icons/ep/clock')['default']
     IEpClose: typeof import('~icons/ep/close')['default']
     IEpCopyDocument: typeof import('~icons/ep/copy-document')['default']
     IEpDelete: typeof import('~icons/ep/delete')['default']
