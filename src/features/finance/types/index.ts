@@ -58,6 +58,12 @@ export interface AccountItem {
   current_balance: string
   note: string | null
   credit_card_settings: CreditCardSettingsRead | null
+  parent_id: number | null
+  is_leaf: boolean
+  is_bookable: boolean
+  children_balance_sum: string
+  family_balance: string
+  children: AccountBriefRead[]
   created_at: string
   updated_at: string
 }
@@ -69,6 +75,7 @@ export interface CreateAccountData {
   currency?: string
   initial_balance?: string
   note?: string
+  parent_id?: number | null
   credit_card_settings?: CreditCardSettingsCreate
 }
 
@@ -76,6 +83,10 @@ export interface UpdateAccountData {
   name?: string
   note?: string
   credit_card_settings?: CreditCardSettingsCreate | null
+}
+
+export interface CloseAccountData {
+  transfer_to_account_id?: number
 }
 
 // ============================================================
@@ -143,7 +154,6 @@ export interface TransactionItem {
   note: string | null
   transfer_account_id: number | null
   transfer_account: AccountBriefRead | null
-  goal_id: number | null
   created_at: string
   updated_at: string
 }
@@ -158,7 +168,6 @@ export interface CreateTransactionData {
   description?: string
   note?: string
   transfer_account_id?: number | null
-  goal_id?: number | null
 }
 
 export interface UpdateTransactionData {
@@ -168,7 +177,6 @@ export interface UpdateTransactionData {
   description?: string
   note?: string
   category_id?: number | null
-  goal_id?: number | null
 }
 
 export interface TransactionQueryParams {
@@ -259,8 +267,8 @@ export interface GoalItem {
   name: string
   target_amount: string
   current_amount: string
-  linked_account_id: number | null
-  linked_account: AccountBriefRead | null
+  linked_account_id: number
+  linked_account: AccountBriefRead
   target_date: string | null
   status: GoalStatus
   note: string | null
@@ -272,7 +280,7 @@ export interface GoalItem {
 export interface CreateGoalData {
   name: string
   target_amount: string
-  linked_account_id?: number | null
+  linked_account_id: number
   target_date?: string
   note?: string
 }
@@ -280,7 +288,7 @@ export interface CreateGoalData {
 export interface UpdateGoalData {
   name?: string
   target_amount?: string
-  linked_account_id?: number | null
+  linked_account_id?: number
   target_date?: string | null
   note?: string
   status?: GoalStatus

@@ -129,7 +129,9 @@ const formatNumber = (val: number | null | undefined, digits = 1) => {
 
             <div class="relative flex-1 text-center cursor-pointer group select-none py-1">
               <div class="pointer-events-none">
-                <p class="text-xs text-gray-400 group-hover:text-emerald-500 transition-colors">
+                <p
+                  class="text-xs text-gray-400 group-hover:text-emerald-500 transition-colors summary-date-picker-label"
+                >
                   {{ modelValue }}
                 </p>
                 <h3

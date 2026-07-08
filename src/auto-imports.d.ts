@@ -195,7 +195,7 @@ declare global {
   export type { UseExerciseListOptions } from './features/exercise-library/composables/useExerciseList'
   import('./features/exercise-library/composables/useExerciseList')
   // @ts-ignore
-  export type { UseFinanceAccountsOptions, UseFinanceAccountsReturn } from './features/finance/composables/useFinanceAccounts'
+  export type { UseFinanceAccountsOptions, CreateChildAccountWithTransferData, UseFinanceAccountsReturn } from './features/finance/composables/useFinanceAccounts'
   import('./features/finance/composables/useFinanceAccounts')
   // @ts-ignore
   export type { UseFinanceBudgetsOptions, UseFinanceBudgetsReturn } from './features/finance/composables/useFinanceBudgets'

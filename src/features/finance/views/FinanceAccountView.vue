@@ -1,11 +1,22 @@
 <script setup lang="ts">
 import type { AccountItem } from '../types'
+import {
+  buildBookableAccountOptions,
+  filterRootAccounts,
+  getChildAccounts,
+  sumFamilyBalancesByNature,
+} from '../utils/account-hierarchy'
 
-const { list, isLoading, fetchData, handleDelete } = useFinanceAccounts({ fetchListOnMount: true })
+const { list, isLoading, fetchData, closeAccount } = useFinanceAccounts({ fetchListOnMount: true })
 const { amountHidden, toggleAmountHidden, maskAmount } = useFinancePrivacy()
 
 const showDialog = ref(false)
+const showPartitionDialog = ref(false)
+const showCloseDialog = ref(false)
 const editingItem = ref<AccountItem | null>(null)
+const parentForPartition = ref<AccountItem | null>(null)
+const closingItem = ref<AccountItem | null>(null)
+const closeTransferTargetId = ref<number | null>(null)
 
 const openCreate = () => {
   editingItem.value = null
@@ -17,17 +28,56 @@ const openEdit = (item: AccountItem) => {
   showDialog.value = true
 }
 
+const openPartition = (parent: AccountItem) => {
+  parentForPartition.value = parent
+  showPartitionDialog.value = true
+}
+
 const handleSuccess = () => fetchData()
+const closeTargetOptions = computed(() => {
+  if (!closingItem.value) return []
+  return buildBookableAccountOptions(list.value).filter((opt) => opt.id !== closingItem.value?.id)
+})
+const closingBalance = computed(() => Number(closingItem.value?.current_balance ?? '0'))
+const isClosingChild = computed(() => closingItem.value?.parent_id != null)
+const closingParentName = computed(() => {
+  const parentId = closingItem.value?.parent_id
+  if (parentId == null) return null
+  return list.value.find((a) => a.id === parentId)?.name ?? null
+})
+const showOptionalTransfer = computed(() => !isClosingChild.value && closingBalance.value > 0)
 
-const assetAccounts = computed(() => list.value.filter((a) => a.account_nature === 'asset'))
-const liabilityAccounts = computed(() => list.value.filter((a) => a.account_nature === 'liability'))
+const openClose = (item: AccountItem) => {
+  closingItem.value = item
+  closeTransferTargetId.value = null
+  showCloseDialog.value = true
+}
 
-const totalAssets = computed(() =>
-  assetAccounts.value.reduce((sum, a) => sum + Number(a.current_balance), 0),
+const submitClose = async () => {
+  if (!closingItem.value) return
+  const target =
+    !isClosingChild.value && closeTransferTargetId.value != null
+      ? closeTransferTargetId.value
+      : undefined
+  const success = await closeAccount(closingItem.value.id, target)
+  if (success) {
+    showCloseDialog.value = false
+    closingItem.value = null
+    closeTransferTargetId.value = null
+  }
+}
+
+const rootAssetAccounts = computed(() =>
+  filterRootAccounts(list.value).filter((a) => a.account_nature === 'asset'),
 )
-const totalLiabilities = computed(() =>
-  liabilityAccounts.value.reduce((sum, a) => sum + Number(a.current_balance), 0),
+const rootLiabilityAccounts = computed(() =>
+  filterRootAccounts(list.value).filter((a) => a.account_nature === 'liability'),
 )
+
+const getChildren = (parentId: number) => getChildAccounts(list.value, parentId)
+
+const totalAssets = computed(() => sumFamilyBalancesByNature(list.value, 'asset'))
+const totalLiabilities = computed(() => sumFamilyBalancesByNature(list.value, 'liability'))
 const netWorth = computed(() => totalAssets.value - totalLiabilities.value)
 
 const formatAmount = (val: number) =>
@@ -119,37 +169,46 @@ const formatAmount = (val: number) =>
         class="transition-opacity duration-200 space-y-6"
       >
         <!-- 資產帳戶 -->
-        <div v-if="assetAccounts.length > 0">
+        <div v-if="rootAssetAccounts.length > 0">
           <h2
             class="text-sm font-bold text-gray-400 dark:text-zinc-500 uppercase tracking-wider mb-3"
           >
-            資產帳戶（{{ assetAccounts.length }}）
+            資產帳戶（{{ rootAssetAccounts.length }}）
           </h2>
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-            <AccountCard
-              v-for="acc in assetAccounts"
-              :key="acc.id"
-              :account="acc"
-              @edit="openEdit"
-              @delete="handleDelete"
-            />
+            <template v-for="acc in rootAssetAccounts" :key="acc.id">
+              <AccountCard
+                :account="acc"
+                @edit="openEdit"
+                @close="openClose"
+                @add-child="openPartition"
+              />
+              <AccountCard
+                v-for="child in getChildren(acc.id)"
+                :key="child.id"
+                :account="child"
+                is-child
+                @edit="openEdit"
+                @close="openClose"
+              />
+            </template>
           </div>
         </div>
 
         <!-- 負債帳戶 -->
-        <div v-if="liabilityAccounts.length > 0">
+        <div v-if="rootLiabilityAccounts.length > 0">
           <h2
             class="text-sm font-bold text-gray-400 dark:text-zinc-500 uppercase tracking-wider mb-3"
           >
-            負債帳戶（{{ liabilityAccounts.length }}）
+            負債帳戶（{{ rootLiabilityAccounts.length }}）
           </h2>
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
             <AccountCard
-              v-for="acc in liabilityAccounts"
+              v-for="acc in rootLiabilityAccounts"
               :key="acc.id"
               :account="acc"
               @edit="openEdit"
-              @delete="handleDelete"
+              @close="openClose"
             />
           </div>
         </div>
@@ -157,6 +216,70 @@ const formatAmount = (val: number) =>
     </div>
 
     <AccountFormDialog v-model="showDialog" :edit-data="editingItem" @success="handleSuccess" />
+
+    <AccountPartitionDialog
+      v-model="showPartitionDialog"
+      :parent-account="parentForPartition"
+      @success="handleSuccess"
+    />
+
+    <el-dialog
+      v-model="showCloseDialog"
+      title="結束並封存帳戶"
+      width="460px"
+      class="app-custom-dialog"
+      :close-on-click-modal="false"
+    >
+      <div v-if="closingItem" class="space-y-4">
+        <p class="text-sm text-gray-600 dark:text-zinc-300">
+          帳戶：<strong>{{ closingItem.name }}</strong>
+        </p>
+        <p class="text-xs text-gray-500 dark:text-zinc-400">
+          封存後帳戶會從列表隱藏，歷史交易仍保留。
+        </p>
+        <div class="rounded-xl p-3 bg-gray-50 dark:bg-zinc-700/40 text-sm">
+          目前餘額：
+          <strong
+            >{{ closingItem.currency }}
+            {{
+              Number(closingItem.current_balance).toLocaleString('zh-TW', {
+                minimumFractionDigits: 0,
+                maximumFractionDigits: 2,
+              })
+            }}</strong
+          >
+        </div>
+        <p
+          v-if="isClosingChild && closingBalance > 0"
+          class="text-xs text-green-700 dark:text-green-400"
+        >
+          剩餘餘額將自動轉回母帳
+          <strong v-if="closingParentName">「{{ closingParentName }}」</strong>。
+        </p>
+        <el-form-item v-if="showOptionalTransfer" label="轉入帳戶（選填）">
+          <el-select
+            v-model="closeTransferTargetId"
+            class="w-full!"
+            clearable
+            placeholder="可不轉，直接封存"
+          >
+            <el-option
+              v-for="opt in closeTargetOptions"
+              :key="opt.id"
+              :label="opt.label"
+              :value="opt.id"
+            />
+          </el-select>
+          <p class="mt-1 text-xs text-gray-400 dark:text-zinc-500">
+            可不轉入其他帳戶直接封存（例如建錯帳）；若要保留可用資金，可選轉入其他帳戶。
+          </p>
+        </el-form-item>
+      </div>
+      <template #footer>
+        <el-button @click="showCloseDialog = false">取消</el-button>
+        <el-button type="primary" @click="submitClose">確認封存</el-button>
+      </template>
+    </el-dialog>
 
     <button @click="openCreate" class="app-fab-glass">
       <el-icon><i-ep-plus /></el-icon>

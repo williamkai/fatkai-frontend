@@ -1,6 +1,10 @@
 <script setup lang="ts">
 import type { FormInstance, FormRules } from 'element-plus'
+import { useResponsiveDatePickerPlacement } from '@/composables/useResponsiveDatePickerPlacement'
 import type { CreateGoalData, GoalItem, UpdateGoalData } from '../types'
+import { buildLeafAccountOptions, filterLeafAccounts } from '../utils/account-hierarchy'
+
+const { pickerPlacement, pickerPopperOptions } = useResponsiveDatePickerPlacement()
 
 const props = defineProps<{
   modelValue: boolean
@@ -14,20 +18,29 @@ const emit = defineEmits<{
 
 const { createGoal, updateGoal } = useFinanceGoals({ fetchListOnMount: false })
 const { list: accounts } = useFinanceAccounts({ fetchListOnMount: true })
+const accountOptions = computed(() => buildLeafAccountOptions(accounts.value))
 
 const formRef = ref<FormInstance>()
 const isSubmitting = ref(false)
 const isEditMode = computed(() => !!props.editData)
 
-const defaultForm = (): CreateGoalData => ({
+interface GoalFormState {
+  name: string
+  target_amount: string
+  linked_account_id: number
+  target_date: string
+  note: string
+}
+
+const defaultForm = (): GoalFormState => ({
   name: '',
   target_amount: '0',
-  linked_account_id: null,
+  linked_account_id: 0,
   target_date: '',
   note: '',
 })
 
-const formData = reactive<CreateGoalData>(defaultForm())
+const formData = reactive<GoalFormState>(defaultForm())
 const editStatus = ref<'active' | 'completed' | 'archived'>('active')
 
 const rules: FormRules = {
@@ -43,10 +56,13 @@ const rules: FormRules = {
       trigger: 'blur',
     },
   ],
+  linked_account_id: [
+    { required: true, type: 'number', min: 1, message: '請選擇綁定帳戶', trigger: 'change' },
+  ],
 }
 
 const linkedAccount = computed(() =>
-  accounts.value.find((a) => a.id === formData.linked_account_id),
+  filterLeafAccounts(accounts.value).find((a) => a.id === formData.linked_account_id),
 )
 
 const resetForm = () => {
@@ -60,7 +76,7 @@ watch(
     if (newVal) {
       formData.name = newVal.name
       formData.target_amount = newVal.target_amount
-      formData.linked_account_id = newVal.linked_account_id ?? null
+      formData.linked_account_id = newVal.linked_account_id
       formData.target_date = newVal.target_date ?? ''
       formData.note = newVal.note ?? ''
       editStatus.value = newVal.status
@@ -82,18 +98,21 @@ const handleSubmit = async () => {
         const updateData: UpdateGoalData = {
           name: formData.name,
           target_amount: formData.target_amount,
-          linked_account_id: formData.linked_account_id ?? null,
+          linked_account_id: formData.linked_account_id,
           target_date: formData.target_date || null,
           note: formData.note,
           status: editStatus.value,
         }
         success = await updateGoal(props.editData.id, updateData)
       } else {
-        success = await createGoal({
-          ...formData,
-          linked_account_id: formData.linked_account_id ?? undefined,
+        const createData: CreateGoalData = {
+          name: formData.name,
+          target_amount: formData.target_amount,
+          linked_account_id: formData.linked_account_id,
           target_date: formData.target_date || undefined,
-        })
+          note: formData.note || undefined,
+        }
+        success = await createGoal(createData)
       }
       if (success) {
         emit('success')
@@ -126,67 +145,64 @@ const handleClose = () => {
         <el-input v-model="formData.name" placeholder="例如：緊急備用金" size="large" />
       </el-form-item>
 
-      <div class="grid grid-cols-2 gap-4">
-        <el-form-item label="目標金額" prop="target_amount">
-          <el-input v-model="formData.target_amount" placeholder="0">
-            <template #prefix>$</template>
-          </el-input>
-        </el-form-item>
+      <el-form-item label="目標金額" prop="target_amount">
+        <el-input v-model="formData.target_amount" placeholder="0">
+          <template #prefix>$</template>
+        </el-input>
+      </el-form-item>
 
-        <el-form-item label="目標日期（選填）">
-          <el-date-picker
-            v-model="formData.target_date"
-            type="date"
-            value-format="YYYY-MM-DD"
-            placeholder="選擇日期"
-            class="w-full!"
-          />
-        </el-form-item>
-      </div>
-
-      <!-- 綁定帳戶 -->
-      <el-form-item label="綁定帳戶（選填）">
-        <el-select
-          v-model="formData.linked_account_id"
-          placeholder="不綁定帳戶（手動標記模式）"
-          class="w-full!"
-          clearable
-        >
-          <el-option
-            v-for="acc in accounts"
-            :key="acc.id"
-            :label="`${acc.name} (${acc.currency})`"
-            :value="acc.id"
-          />
-        </el-select>
-
-        <!-- 說明 -->
+      <el-form-item label="目標日期（選填）">
         <div
-          class="mt-2 text-xs rounded-xl p-3"
-          :class="
-            formData.linked_account_id
-              ? 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400'
-              : 'bg-gray-50 dark:bg-zinc-700/40 text-gray-500 dark:text-zinc-400'
-          "
+          class="relative w-full h-10 bg-gray-50/50 dark:bg-zinc-900/30 rounded-xl border border-dashed border-gray-200 dark:border-zinc-700/50"
         >
-          <template v-if="formData.linked_account_id">
-            <p class="font-semibold mb-0.5">🔗 綁定模式</p>
-            <p>
-              目標進度 =
-              <strong>{{ linkedAccount?.name }}</strong>
-              的帳戶餘額。只要對此帳戶做<strong>轉帳</strong>，進度就會自動更新。投資漲跌可用「調整」交易更新帳戶餘額。
-            </p>
-          </template>
-          <template v-else>
-            <p class="font-semibold mb-0.5">📌 手動標記模式</p>
-            <p>
-              新增交易時選擇「關聯儲蓄目標」，交易金額將累計計入目標進度。適合同一帳戶內的虛擬預留。
-            </p>
-          </template>
+          <div
+            class="absolute inset-0.5 bg-white dark:bg-zinc-800 rounded-[10px] ring-1 ring-gray-200 dark:ring-zinc-700 flex items-center justify-center px-2 gap-1.5 pointer-events-none"
+          >
+            <el-icon class="text-gray-400 shrink-0"><i-ep-calendar /></el-icon>
+            <span
+              class="text-xs font-bold text-gray-700 dark:text-gray-200 font-mono summary-date-picker-label"
+              >{{ formData.target_date || '選擇日期' }}</span
+            >
+          </div>
+          <el-date-picker
+            :model-value="formData.target_date || undefined"
+            type="date"
+            format="YYYY-MM-DD"
+            value-format="YYYY-MM-DD"
+            :clearable="false"
+            :editable="false"
+            :placement="pickerPlacement"
+            :teleported="true"
+            :popper-options="pickerPopperOptions"
+            class="summary-date-picker-trigger"
+            @update:model-value="formData.target_date = String($event ?? '')"
+          />
         </div>
       </el-form-item>
 
-      <!-- 狀態（僅編輯模式） -->
+      <el-form-item label="綁定帳戶" prop="linked_account_id">
+        <el-select v-model="formData.linked_account_id" placeholder="選擇葉子帳戶" class="w-full!">
+          <el-option
+            v-for="opt in accountOptions"
+            :key="opt.id"
+            :label="opt.label"
+            :value="opt.id"
+          />
+        </el-select>
+
+        <div
+          v-if="formData.linked_account_id"
+          class="mt-2 text-xs rounded-xl p-3 bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400"
+        >
+          <p class="font-semibold mb-0.5">🔗 帳戶餘額追蹤</p>
+          <p>
+            目標進度 =
+            <strong>{{ linkedAccount?.name }}</strong>
+            的帳戶餘額。對此帳戶記帳或轉帳後，進度會自動更新。
+          </p>
+        </div>
+      </el-form-item>
+
       <el-form-item v-if="isEditMode" label="目標狀態">
         <el-select v-model="editStatus" class="w-full!">
           <el-option label="進行中" value="active" />

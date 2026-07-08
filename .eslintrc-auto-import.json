@@ -6,6 +6,7 @@
     "Component": true,
     "ComponentPublicInstance": true,
     "ComputedRef": true,
+    "CreateChildAccountWithTransferData": true,
     "DatePickerPopperOptions": true,
     "DirectiveBinding": true,
     "EffectScope": true,

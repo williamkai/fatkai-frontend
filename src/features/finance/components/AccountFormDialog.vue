@@ -25,6 +25,7 @@ const defaultForm = (): CreateAccountData => ({
   currency: 'TWD',
   initial_balance: '0',
   note: '',
+  parent_id: null,
   credit_card_settings: {
     credit_limit: null,
     billing_day: null,
@@ -69,14 +70,15 @@ const resetForm = () => {
 
 watch(
   () => props.editData,
-  (newVal) => {
-    if (newVal) {
-      formData.name = newVal.name
-      formData.account_type = newVal.account_type
-      formData.account_nature = newVal.account_nature
-      formData.currency = newVal.currency
-      formData.initial_balance = newVal.initial_balance
-      formData.note = newVal.note ?? ''
+  (editVal) => {
+    if (editVal) {
+      formData.name = editVal.name
+      formData.account_type = editVal.account_type
+      formData.account_nature = editVal.account_nature
+      formData.currency = editVal.currency
+      formData.initial_balance = editVal.initial_balance
+      formData.note = editVal.note ?? ''
+      formData.parent_id = editVal.parent_id
     } else {
       resetForm()
     }
@@ -112,12 +114,14 @@ const handleSubmit = async () => {
 const handleClose = () => {
   if (!props.editData) resetForm()
 }
+
+const dialogTitle = computed(() => (isEditMode.value ? '編輯帳戶' : '新增帳戶'))
 </script>
 
 <template>
   <BaseFormDialog
     :model-value="modelValue"
-    :title="isEditMode ? '編輯帳戶' : '新增帳戶'"
+    :title="dialogTitle"
     :loading="isSubmitting"
     :confirm-text="isEditMode ? '儲存變更' : '確認新增'"
     width="520px"
@@ -126,8 +130,8 @@ const handleClose = () => {
     @close="handleClose"
   >
     <el-form ref="formRef" :model="formData" :rules="rules" label-position="top">
-      <!-- 帳戶類型（新增時才能選） -->
-      <el-form-item label="帳戶類型" prop="account_type">
+      <!-- 帳戶類型（新增頂層帳戶時才能選） -->
+      <el-form-item v-if="!isEditMode" label="帳戶類型" prop="account_type">
         <div class="grid grid-cols-4 gap-2 w-full">
           <button
             v-for="opt in accountTypeOptions"

@@ -13,6 +13,7 @@ declare module 'vue' {
   export interface GlobalComponents {
     AccountCard: typeof import('./features/finance/components/AccountCard.vue')['default']
     AccountFormDialog: typeof import('./features/finance/components/AccountFormDialog.vue')['default']
+    AccountPartitionDialog: typeof import('./features/finance/components/AccountPartitionDialog.vue')['default']
     AdminLayout: typeof import('./layouts/AdminLayout.vue')['default']
     AdminModuleAudit: typeof import('./features/admin/components/AdminModuleAudit.vue')['default']
     AdminModuleSetting: typeof import('./features/admin/components/AdminModuleSetting.vue')['default']
@@ -122,6 +123,7 @@ declare module 'vue' {
     IEpCheck: typeof import('~icons/ep/check')['default']
     IEpCircleCheck: typeof import('~icons/ep/circle-check')['default']
     IEpCircleClose: typeof import('~icons/ep/circle-close')['default']
+    IEpClock: typeof import('~icons/ep/clock')['default']
     IEpClose: typeof import('~icons/ep/close')['default']
     IEpCopyDocument: typeof import('~icons/ep/copy-document')['default']
     IEpDelete: typeof import('~icons/ep/delete')['default']
