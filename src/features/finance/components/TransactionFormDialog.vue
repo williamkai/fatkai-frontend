@@ -14,6 +14,7 @@ import type {
   TransactionItem,
   TransactionType,
 } from '../types'
+import { buildBookableAccountOptions, filterBookableAccounts } from '../utils/account-hierarchy'
 
 const props = defineProps<{
   modelValue: boolean
@@ -73,9 +74,15 @@ const transactionTimeModel = computed({
   },
 })
 
-// 帳戶只有一個時，新增模式自動預選
+// 帳戶只有一個葉子時，新增模式自動預選
+const bookableAccounts = computed(() => filterBookableAccounts(props.accounts))
+const accountOptions = computed(() => buildBookableAccountOptions(props.accounts))
+const transferTargetOptions = computed(() =>
+  buildBookableAccountOptions(props.accounts).filter((opt) => opt.id !== formData.account_id),
+)
+
 watch(
-  () => props.accounts,
+  () => bookableAccounts.value,
   (accounts) => {
     if (!isEditMode.value && accounts.length === 1 && formData.account_id === 0) {
       formData.account_id = accounts[0]!.id
@@ -86,7 +93,7 @@ watch(
 
 // 選中帳戶的詳細資訊（顯示餘額用）
 const selectedAccount = computed(
-  () => props.accounts.find((a) => a.id === formData.account_id) ?? null,
+  () => bookableAccounts.value.find((a) => a.id === formData.account_id) ?? null,
 )
 
 const selectedAccountBalance = computed(() => {
@@ -283,10 +290,10 @@ const handleClose = () => {
             :disabled="isEditMode"
           >
             <el-option
-              v-for="acc in accounts"
-              :key="acc.id"
-              :label="`${acc.name} (${acc.currency})`"
-              :value="acc.id"
+              v-for="opt in accountOptions"
+              :key="opt.id"
+              :label="opt.label"
+              :value="opt.id"
             />
           </el-select>
           <!-- 選中帳戶的餘額提示 -->
@@ -328,10 +335,10 @@ const handleClose = () => {
             :disabled="isEditMode"
           >
             <el-option
-              v-for="acc in accounts.filter((a) => a.id !== formData.account_id)"
-              :key="acc.id"
-              :label="`${acc.name} (${acc.currency})`"
-              :value="acc.id"
+              v-for="opt in transferTargetOptions"
+              :key="opt.id"
+              :label="opt.label"
+              :value="opt.id"
             />
           </el-select>
         </el-form-item>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { FormInstance, FormRules } from 'element-plus'
 import type { CreateGoalData, GoalItem, UpdateGoalData } from '../types'
+import { buildBookableAccountOptions } from '../utils/account-hierarchy'
 
 const props = defineProps<{
   modelValue: boolean
@@ -13,7 +14,8 @@ const emit = defineEmits<{
 }>()
 
 const { createGoal, updateGoal } = useFinanceGoals({ fetchListOnMount: false })
-const { list: accounts } = useFinanceAccounts({ fetchListOnMount: true })
+const { list: accounts, bookableAccounts } = useFinanceAccounts({ fetchListOnMount: true })
+const accountOptions = computed(() => buildBookableAccountOptions(accounts.value))
 
 const formRef = ref<FormInstance>()
 const isSubmitting = ref(false)
@@ -46,7 +48,7 @@ const rules: FormRules = {
 }
 
 const linkedAccount = computed(() =>
-  accounts.value.find((a) => a.id === formData.linked_account_id),
+  bookableAccounts.value.find((a) => a.id === formData.linked_account_id),
 )
 
 const resetForm = () => {
@@ -153,10 +155,10 @@ const handleClose = () => {
           clearable
         >
           <el-option
-            v-for="acc in accounts"
-            :key="acc.id"
-            :label="`${acc.name} (${acc.currency})`"
-            :value="acc.id"
+            v-for="opt in accountOptions"
+            :key="opt.id"
+            :label="opt.label"
+            :value="opt.id"
           />
         </el-select>
 

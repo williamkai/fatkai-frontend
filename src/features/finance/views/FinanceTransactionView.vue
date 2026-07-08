@@ -4,7 +4,10 @@ import type { TransactionItem, TransactionType } from '../types'
 const { list, total, isLoading, queryParams, fetchData, handleSearch, changePage, handleDelete } =
   useFinanceTransactions({ fetchListOnMount: true })
 
+import { buildBookableAccountOptions } from '../utils/account-hierarchy'
+
 const { list: accounts } = useFinanceAccounts({ fetchListOnMount: true })
+const accountFilterOptions = computed(() => buildBookableAccountOptions(accounts.value))
 const { incomeCategories, expenseCategories } = useFinanceCategories()
 
 const showDialog = ref(false)
@@ -67,7 +70,12 @@ const resetFilters = () => {
             class="w-full!"
             @change="handleSearch"
           >
-            <el-option v-for="acc in accounts" :key="acc.id" :label="acc.name" :value="acc.id" />
+            <el-option
+              v-for="opt in accountFilterOptions"
+              :key="opt.id"
+              :label="opt.label"
+              :value="opt.id"
+            />
           </el-select>
         </div>
 

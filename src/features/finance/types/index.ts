@@ -58,6 +58,12 @@ export interface AccountItem {
   current_balance: string
   note: string | null
   credit_card_settings: CreditCardSettingsRead | null
+  parent_id: number | null
+  is_leaf: boolean
+  is_bookable: boolean
+  children_balance_sum: string
+  family_balance: string
+  children: AccountBriefRead[]
   created_at: string
   updated_at: string
 }
@@ -69,6 +75,7 @@ export interface CreateAccountData {
   currency?: string
   initial_balance?: string
   note?: string
+  parent_id?: number | null
   credit_card_settings?: CreditCardSettingsCreate
 }
 

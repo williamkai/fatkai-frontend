@@ -3,11 +3,13 @@ import type { AccountItem, AccountType } from '../types'
 
 const props = defineProps<{
   account: AccountItem
+  isChild?: boolean
 }>()
 
 const emit = defineEmits<{
   (e: 'edit', item: AccountItem): void
   (e: 'delete', id: number): void
+  (e: 'add-child', item: AccountItem): void
 }>()
 
 type AccountTypeDisplay = { icon: string; label: string; color: string; bg: string }
@@ -69,6 +71,21 @@ const formattedBalance = computed(() =>
 )
 
 const isLiability = computed(() => props.account.account_nature === 'liability')
+const isContainer = computed(() => !props.account.is_leaf)
+const isChildAccount = computed(() => props.isChild === true || props.account.parent_id != null)
+const canAddChild = computed(
+  () =>
+    props.account.parent_id == null &&
+    props.account.account_type !== 'credit_card' &&
+    props.account.account_type !== 'loan',
+)
+
+const formattedFamilyBalance = computed(() =>
+  Number(props.account.family_balance).toLocaleString('zh-TW', {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  }),
+)
 
 const availableCredit = computed((): number | null => {
   const limit = props.account.credit_card_settings?.credit_limit
@@ -78,7 +95,7 @@ const availableCredit = computed((): number | null => {
 </script>
 
 <template>
-  <BaseCard class="group relative">
+  <BaseCard class="group relative" :class="isChildAccount ? 'ml-4 sm:ml-6 border-l-4 border-l-blue-200 dark:border-l-blue-800' : ''">
     <BaseCardActions
       class="absolute top-3 right-3 opacity-0 group-hover:opacity-100 transition-opacity"
       @edit="emit('edit', account)"
@@ -97,7 +114,11 @@ const availableCredit = computed((): number | null => {
         <p class="font-bold text-gray-800 dark:text-zinc-100 truncate leading-tight">
           {{ account.name }}
         </p>
-        <p class="text-xs mt-0.5" :class="typeInfo.color">{{ typeInfo.label }}</p>
+        <div class="flex items-center gap-1.5 mt-0.5 flex-wrap">
+          <p class="text-xs" :class="typeInfo.color">{{ typeInfo.label }}</p>
+          <el-tag v-if="isContainer" size="small" type="info" effect="plain">父帳</el-tag>
+          <el-tag v-else-if="isChildAccount" size="small" type="primary" effect="plain">子帳</el-tag>
+        </div>
       </div>
     </div>
 
@@ -119,6 +140,12 @@ const availableCredit = computed((): number | null => {
         {{ amountHidden ? '****' : `${account.currency} ${formattedBalance}` }}
       </p>
       <p
+        v-if="!amountHidden && isContainer"
+        class="text-xs text-gray-500 dark:text-zinc-400 mt-2"
+      >
+        本戶含子帳 {{ account.currency }} {{ formattedFamilyBalance }}
+      </p>
+      <p
         v-if="!amountHidden && availableCredit !== null"
         class="text-xs text-gray-500 dark:text-zinc-400 mt-2"
       >
@@ -128,13 +155,26 @@ const availableCredit = computed((): number | null => {
     </div>
 
     <!-- 底部資訊 -->
-    <div class="flex items-center justify-between">
-      <el-tag :type="isLiability ? 'danger' : 'success'" size="small" effect="light">
-        {{ isLiability ? '負債' : '資產' }}
-      </el-tag>
-      <span v-if="account.note" class="text-xs text-gray-400 dark:text-zinc-500 truncate max-w-28">
-        {{ account.note }}
-      </span>
+    <div class="flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <el-tag :type="isLiability ? 'danger' : 'success'" size="small" effect="light">
+          {{ isLiability ? '負債' : '資產' }}
+        </el-tag>
+        <span
+          v-if="account.note"
+          class="text-xs text-gray-400 dark:text-zinc-500 truncate max-w-28"
+        >
+          {{ account.note }}
+        </span>
+      </div>
+      <button
+        v-if="canAddChild"
+        type="button"
+        class="shrink-0 text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline"
+        @click="emit('add-child', account)"
+      >
+        {{ isContainer ? '新增子帳' : '分割子帳' }}
+      </button>
     </div>
   </BaseCard>
 </template>
