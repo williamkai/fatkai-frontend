@@ -46,7 +46,6 @@ const defaultForm = (): CreateTransactionData => ({
   note: '',
   category_id: null,
   transfer_account_id: null,
-  goal_id: null,
 })
 
 const formData = reactive<CreateTransactionData>(defaultForm())
@@ -185,7 +184,6 @@ watch(
       formData.note = newVal.note ?? ''
       formData.category_id = newVal.category_id
       formData.transfer_account_id = newVal.transfer_account_id
-      formData.goal_id = newVal.goal_id
     } else {
       resetForm()
     }
@@ -220,7 +218,6 @@ const handleSubmit = async () => {
           description: formData.description,
           note: formData.note,
           category_id: formData.category_id,
-          goal_id: formData.goal_id,
         })
       } else {
         success = await createTransaction({ ...formData, transaction_at: transactionAtUtc })

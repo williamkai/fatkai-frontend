@@ -8,7 +8,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'edit', item: GoalItem): void
   (e: 'delete', id: number): void
-  (e: 'updateProgress', item: GoalItem): void
+  (e: 'archive', item: GoalItem): void
 }>()
 
 const progressColor = computed(() => {
@@ -67,10 +67,7 @@ const statusInfo = computed(() => STATUS_MAP[props.goal.status])
         <el-tag :type="statusInfo.type" size="small" effect="light">
           {{ statusInfo.label }}
         </el-tag>
-        <el-tag v-if="goal.linked_account" size="small" type="success" effect="plain">
-          🔗 帳戶追蹤
-        </el-tag>
-        <el-tag v-else size="small" type="info" effect="plain"> 📌 手動模式 </el-tag>
+        <el-tag size="small" type="success" effect="plain"> 🔗 帳戶追蹤 </el-tag>
       </div>
     </div>
 
@@ -127,7 +124,7 @@ const statusInfo = computed(() => STATUS_MAP[props.goal.status])
     </div>
 
     <!-- 綁定帳戶 -->
-    <div v-if="goal.linked_account" class="w-full mt-2 flex items-center gap-1.5">
+    <div class="w-full mt-2 flex items-center gap-1.5">
       <el-icon class="text-green-500 text-xs"><i-ep-link /></el-icon>
       <span class="text-xs text-green-600 dark:text-green-400 font-medium">{{
         goal.linked_account.name
@@ -143,15 +140,12 @@ const statusInfo = computed(() => STATUS_MAP[props.goal.status])
       {{ goal.note }}
     </p>
 
-    <!-- 手動更新進度按鈕（無綁定帳戶 + 進行中才顯示） -->
     <div
-      v-if="!goal.linked_account && goal.status === 'active'"
-      class="w-full mt-3 pt-3 border-t border-gray-100 dark:border-zinc-700"
+      v-if="goal.status === 'completed'"
+      class="w-full mt-3 pt-3 border-t border-gray-100 dark:border-zinc-700 grid grid-cols-2 gap-2"
     >
-      <el-button size="small" class="w-full!" @click="emit('updateProgress', goal)">
-        <el-icon class="mr-1"><i-ep-edit /></el-icon>
-        更新進度金額
-      </el-button>
+      <el-button size="small" plain @click="emit('edit', goal)">提高目標</el-button>
+      <el-button size="small" type="success" @click="emit('archive', goal)">結束封存</el-button>
     </div>
   </BaseCard>
 </template>

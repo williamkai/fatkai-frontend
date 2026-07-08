@@ -8,7 +8,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   (e: 'edit', item: AccountItem): void
-  (e: 'delete', id: number): void
+  (e: 'close', item: AccountItem): void
   (e: 'add-child', item: AccountItem): void
 }>()
 
@@ -95,11 +95,16 @@ const availableCredit = computed((): number | null => {
 </script>
 
 <template>
-  <BaseCard class="group relative" :class="isChildAccount ? 'ml-4 sm:ml-6 border-l-4 border-l-blue-200 dark:border-l-blue-800' : ''">
+  <BaseCard
+    class="group relative"
+    :class="
+      isChildAccount ? 'ml-4 sm:ml-6 border-l-4 border-l-blue-200 dark:border-l-blue-800' : ''
+    "
+  >
     <BaseCardActions
       class="absolute top-3 right-3 opacity-0 group-hover:opacity-100 transition-opacity"
       @edit="emit('edit', account)"
-      @delete="emit('delete', account.id)"
+      @delete="emit('close', account)"
     />
 
     <!-- 帳戶類型圖示 -->
@@ -117,7 +122,9 @@ const availableCredit = computed((): number | null => {
         <div class="flex items-center gap-1.5 mt-0.5 flex-wrap">
           <p class="text-xs" :class="typeInfo.color">{{ typeInfo.label }}</p>
           <el-tag v-if="isContainer" size="small" type="info" effect="plain">父帳</el-tag>
-          <el-tag v-else-if="isChildAccount" size="small" type="primary" effect="plain">子帳</el-tag>
+          <el-tag v-else-if="isChildAccount" size="small" type="primary" effect="plain"
+            >子帳</el-tag
+          >
         </div>
       </div>
     </div>
@@ -139,10 +146,7 @@ const availableCredit = computed((): number | null => {
       >
         {{ amountHidden ? '****' : `${account.currency} ${formattedBalance}` }}
       </p>
-      <p
-        v-if="!amountHidden && isContainer"
-        class="text-xs text-gray-500 dark:text-zinc-400 mt-2"
-      >
+      <p v-if="!amountHidden && isContainer" class="text-xs text-gray-500 dark:text-zinc-400 mt-2">
         本戶含子帳 {{ account.currency }} {{ formattedFamilyBalance }}
       </p>
       <p

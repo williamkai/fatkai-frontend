@@ -85,6 +85,10 @@ export interface UpdateAccountData {
   credit_card_settings?: CreditCardSettingsCreate | null
 }
 
+export interface CloseAccountData {
+  transfer_to_account_id?: number
+}
+
 // ============================================================
 // 分類（Category）
 // ============================================================
@@ -150,7 +154,6 @@ export interface TransactionItem {
   note: string | null
   transfer_account_id: number | null
   transfer_account: AccountBriefRead | null
-  goal_id: number | null
   created_at: string
   updated_at: string
 }
@@ -165,7 +168,6 @@ export interface CreateTransactionData {
   description?: string
   note?: string
   transfer_account_id?: number | null
-  goal_id?: number | null
 }
 
 export interface UpdateTransactionData {
@@ -175,7 +177,6 @@ export interface UpdateTransactionData {
   description?: string
   note?: string
   category_id?: number | null
-  goal_id?: number | null
 }
 
 export interface TransactionQueryParams {
@@ -266,8 +267,8 @@ export interface GoalItem {
   name: string
   target_amount: string
   current_amount: string
-  linked_account_id: number | null
-  linked_account: AccountBriefRead | null
+  linked_account_id: number
+  linked_account: AccountBriefRead
   target_date: string | null
   status: GoalStatus
   note: string | null
@@ -279,7 +280,7 @@ export interface GoalItem {
 export interface CreateGoalData {
   name: string
   target_amount: string
-  linked_account_id?: number | null
+  linked_account_id: number
   target_date?: string
   note?: string
 }
@@ -287,7 +288,7 @@ export interface CreateGoalData {
 export interface UpdateGoalData {
   name?: string
   target_amount?: string
-  linked_account_id?: number | null
+  linked_account_id?: number
   target_date?: string | null
   note?: string
   status?: GoalStatus

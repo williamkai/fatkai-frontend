@@ -101,9 +101,7 @@ const formatBalance = (balance: string) =>
           <p
             class="text-sm font-semibold tabular-nums shrink-0"
             :class="
-              amountHidden
-                ? 'text-gray-300 dark:text-zinc-600'
-                : 'text-gray-700 dark:text-zinc-200'
+              amountHidden ? 'text-gray-300 dark:text-zinc-600' : 'text-gray-700 dark:text-zinc-200'
             "
           >
             {{ maskAmount(`$${formatBalance(child.current_balance)}`) }}

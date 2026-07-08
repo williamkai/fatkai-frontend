@@ -1,5 +1,4 @@
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
-import { confirmAndDelete } from '@/core/ui/confirmDelete'
 import {
   encodeLocalYmdAndTimeToApiIsoUtc,
   formatDateLocal,
@@ -8,7 +7,7 @@ import {
 import { financeAccountAPI } from '../api'
 import { financeTransactionAPI } from '../api/transactions'
 import type { AccountItem, CreateAccountData, UpdateAccountData } from '../types'
-import { filterBookableAccounts } from '../utils/account-hierarchy'
+import { filterBookableAccounts, filterLeafAccounts } from '../utils/account-hierarchy'
 
 export interface UseFinanceAccountsOptions {
   fetchListOnMount?: boolean
@@ -31,14 +30,14 @@ export interface UseFinanceAccountsReturn {
   createAccount: (data: CreateAccountData) => Promise<boolean>
   createChildAccountWithTransfer: (data: CreateChildAccountWithTransferData) => Promise<boolean>
   updateAccount: (id: number, data: UpdateAccountData) => Promise<boolean>
-  handleDelete: (id: number) => Promise<void>
+  closeAccount: (id: number, transferToAccountId?: number) => Promise<boolean>
 }
 
 export function useFinanceAccounts(options?: UseFinanceAccountsOptions): UseFinanceAccountsReturn {
   const list = ref<AccountItem[]>([])
   const isLoading = ref(false)
-  const leafAccounts = computed(() => filterBookableAccounts(list.value))
-  const bookableAccounts = leafAccounts
+  const leafAccounts = computed(() => filterLeafAccounts(list.value))
+  const bookableAccounts = computed(() => filterBookableAccounts(list.value))
 
   const fetchData = async () => {
     isLoading.value = true
@@ -84,10 +83,7 @@ export function useFinanceAccounts(options?: UseFinanceAccountsOptions): UseFina
 
       const allocateNum = Number(data.allocateAmount ?? '0')
       if (!Number.isNaN(allocateNum) && allocateNum > 0) {
-        const transactionAt = encodeLocalYmdAndTimeToApiIsoUtc(
-          formatDateLocal(),
-          formatTimeLocal(),
-        )
+        const transactionAt = encodeLocalYmdAndTimeToApiIsoUtc(formatDateLocal(), formatTimeLocal())
         await financeTransactionAPI.create({
           account_id: data.parent.id,
           transfer_account_id: createRes.data.id,
@@ -118,19 +114,18 @@ export function useFinanceAccounts(options?: UseFinanceAccountsOptions): UseFina
     }
   }
 
-  const handleDelete = async (id: number) => {
-    await confirmAndDelete(
-      async () => {
-        await financeAccountAPI.delete(id)
-      },
-      {
-        message: '確定要封存此帳戶嗎？封存後將自列表隱藏，歷史交易仍會保留；之後可建立同名新帳戶。',
-        title: '封存帳戶',
-        successMessage: '帳戶已封存',
-        afterSuccess: () => fetchData(),
-        onError: (err) => showComposableApiErrorToast(err, '封存失敗'),
-      },
-    )
+  const closeAccount = async (id: number, transferToAccountId?: number): Promise<boolean> => {
+    try {
+      await financeAccountAPI.close(id, {
+        transfer_to_account_id: transferToAccountId,
+      })
+      ElMessage.success('帳戶已結束並封存')
+      await fetchData()
+      return true
+    } catch (error: unknown) {
+      showComposableApiErrorToast(error, '結束封存失敗')
+      return false
+    }
   }
 
   if (options?.fetchListOnMount === true) {
@@ -146,6 +141,6 @@ export function useFinanceAccounts(options?: UseFinanceAccountsOptions): UseFina
     createAccount,
     createChildAccountWithTransfer,
     updateAccount,
-    handleDelete,
+    closeAccount,
   }
 }

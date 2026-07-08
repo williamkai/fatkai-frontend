@@ -1,13 +1,13 @@
 import type { AccountItem } from '../types'
 
-/** 可記帳／綁定目標的帳戶（父帳與子帳皆可） */
+/** 可記帳／轉帳的帳戶（父帳與子帳皆可） */
 export function filterBookableAccounts(accounts: AccountItem[]): AccountItem[] {
   return accounts.filter((a) => a.is_bookable !== false)
 }
 
-/** @deprecated 請改用 filterBookableAccounts */
+/** 可綁定財務目標的葉子帳戶（平鋪帳或子帳，不含有子帳的父帳容器） */
 export function filterLeafAccounts(accounts: AccountItem[]): AccountItem[] {
-  return filterBookableAccounts(accounts)
+  return accounts.filter((a) => a.is_bookable !== false && a.is_leaf === true)
 }
 
 /** 頂層帳戶（無 parent_id） */
@@ -26,7 +26,7 @@ export interface AccountSelectOption {
   currency: string
 }
 
-/** 記帳／目標下拉：所有可記帳帳戶，子帳顯示「父帳 › 子帳」 */
+/** 記帳／轉帳下拉：所有可記帳帳戶，子帳顯示「父帳 › 子帳」 */
 export function buildBookableAccountOptions(accounts: AccountItem[]): AccountSelectOption[] {
   const accountById = new Map(accounts.map((a) => [a.id, a]))
   return filterBookableAccounts(accounts).map((acc) => {
@@ -41,9 +41,18 @@ export function buildBookableAccountOptions(accounts: AccountItem[]): AccountSel
   })
 }
 
-/** @deprecated 請改用 buildBookableAccountOptions */
+/** 目標綁定下拉：僅葉子帳戶 */
 export function buildLeafAccountOptions(accounts: AccountItem[]): AccountSelectOption[] {
-  return buildBookableAccountOptions(accounts)
+  const accountById = new Map(accounts.map((a) => [a.id, a]))
+  return filterLeafAccounts(accounts).map((acc) => {
+    const parent = acc.parent_id != null ? accountById.get(acc.parent_id) : undefined
+    const namePart = parent ? `${parent.name} › ${acc.name}` : acc.name
+    return {
+      id: acc.id,
+      label: `${namePart} (${acc.currency})`,
+      currency: acc.currency,
+    }
+  })
 }
 
 /** 淨資產加總：頂層 family_balance，子帳不重複計 */
