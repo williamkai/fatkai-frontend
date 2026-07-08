@@ -126,9 +126,10 @@ const resetFilters = (): void => {
               class="absolute inset-0 bg-white dark:bg-zinc-800 rounded-xl ring-1 ring-gray-200 dark:ring-zinc-700 flex items-center justify-center px-2 gap-1.5 pointer-events-none"
             >
               <el-icon class="text-gray-400 shrink-0"><i-ep-calendar /></el-icon>
-              <span class="text-[11px] sm:text-xs font-bold text-gray-700 dark:text-gray-200 font-mono summary-date-picker-label">{{
-                selectedStartDate || '開始日期'
-              }}</span>
+              <span
+                class="text-[11px] sm:text-xs font-bold text-gray-700 dark:text-gray-200 font-mono summary-date-picker-label"
+                >{{ selectedStartDate || '開始日期' }}</span
+              >
             </div>
             <el-date-picker
               :model-value="selectedStartDate || undefined"
@@ -152,9 +153,10 @@ const resetFilters = (): void => {
               class="absolute inset-0 bg-white dark:bg-zinc-800 rounded-xl ring-1 ring-gray-200 dark:ring-zinc-700 flex items-center justify-center px-2 gap-1.5 pointer-events-none"
             >
               <el-icon class="text-gray-400 shrink-0"><i-ep-calendar /></el-icon>
-              <span class="text-[11px] sm:text-xs font-bold text-gray-700 dark:text-gray-200 font-mono summary-date-picker-label">{{
-                selectedEndDate || '結束日期'
-              }}</span>
+              <span
+                class="text-[11px] sm:text-xs font-bold text-gray-700 dark:text-gray-200 font-mono summary-date-picker-label"
+                >{{ selectedEndDate || '結束日期' }}</span
+              >
             </div>
             <el-date-picker
               :model-value="selectedEndDate || undefined"

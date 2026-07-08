@@ -159,9 +159,10 @@ const handleClose = () => {
             class="absolute inset-0.5 bg-white dark:bg-zinc-800 rounded-[10px] ring-1 ring-gray-200 dark:ring-zinc-700 flex items-center justify-center px-2 gap-1.5 pointer-events-none"
           >
             <el-icon class="text-gray-400 shrink-0"><i-ep-calendar /></el-icon>
-            <span class="text-xs font-bold text-gray-700 dark:text-gray-200 font-mono summary-date-picker-label">{{
-              formData.target_date || '選擇日期'
-            }}</span>
+            <span
+              class="text-xs font-bold text-gray-700 dark:text-gray-200 font-mono summary-date-picker-label"
+              >{{ formData.target_date || '選擇日期' }}</span
+            >
           </div>
           <el-date-picker
             :model-value="formData.target_date || undefined"

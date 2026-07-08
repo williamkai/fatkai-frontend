@@ -26,8 +26,7 @@ const isExpanded = ref(false)
 const typeInfo = computed(() => TYPE_MAP[props.transaction.transaction_type])
 
 const title = computed(
-  () =>
-    props.transaction.merchant || props.transaction.description || typeInfo.value.label,
+  () => props.transaction.merchant || props.transaction.description || typeInfo.value.label,
 )
 
 const formattedDate = computed(() => {
@@ -166,7 +165,9 @@ const onSummaryKeydown = (event: KeyboardEvent): void => {
 
           <div class="flex items-start gap-2">
             <span class="text-gray-400 dark:text-zinc-500 shrink-0">時間</span>
-            <span class="text-gray-700 dark:text-zinc-200 tabular-nums">{{ formattedDateTime }}</span>
+            <span class="text-gray-700 dark:text-zinc-200 tabular-nums">{{
+              formattedDateTime
+            }}</span>
           </div>
 
           <div class="flex items-start gap-2">
@@ -213,8 +214,13 @@ const onSummaryKeydown = (event: KeyboardEvent): void => {
           </el-tag>
         </div>
         <div class="flex items-center gap-2 mt-0.5">
-          <span class="text-xs text-gray-400 dark:text-zinc-500">{{ transaction.account.name }}</span>
-          <span v-if="transaction.transfer_account" class="text-xs text-gray-400 dark:text-zinc-500">
+          <span class="text-xs text-gray-400 dark:text-zinc-500">{{
+            transaction.account.name
+          }}</span>
+          <span
+            v-if="transaction.transfer_account"
+            class="text-xs text-gray-400 dark:text-zinc-500"
+          >
             → {{ transaction.transfer_account.name }}
           </span>
           <span class="text-xs text-gray-300 dark:text-zinc-600">{{ formattedDate }}</span>

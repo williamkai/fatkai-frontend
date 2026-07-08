@@ -143,9 +143,10 @@ const endTimePickerModel = computed({
             class="absolute inset-0 bg-white dark:bg-zinc-800 rounded-xl ring-1 ring-gray-200 dark:ring-zinc-700 flex items-center justify-center px-2 gap-1.5 pointer-events-none"
           >
             <el-icon class="text-gray-400 shrink-0"><i-ep-calendar /></el-icon>
-            <span class="text-xs font-bold text-gray-700 dark:text-gray-200 font-mono summary-date-picker-label">{{
-              datePickerModel || '選擇日期'
-            }}</span>
+            <span
+              class="text-xs font-bold text-gray-700 dark:text-gray-200 font-mono summary-date-picker-label"
+              >{{ datePickerModel || '選擇日期' }}</span
+            >
           </div>
           <el-date-picker
             :model-value="datePickerModel"
@@ -168,9 +169,10 @@ const endTimePickerModel = computed({
               class="absolute inset-0 bg-white dark:bg-zinc-800 rounded-xl ring-1 ring-gray-200 dark:ring-zinc-700 flex items-center justify-center px-2 gap-1.5 pointer-events-none"
             >
               <el-icon class="text-gray-400 shrink-0"><i-ep-clock /></el-icon>
-              <span class="text-xs font-bold text-gray-700 dark:text-gray-200 font-mono summary-date-picker-label">{{
-                startTimePickerModel || '開始'
-              }}</span>
+              <span
+                class="text-xs font-bold text-gray-700 dark:text-gray-200 font-mono summary-date-picker-label"
+                >{{ startTimePickerModel || '開始' }}</span
+              >
             </div>
             <el-time-picker
               :model-value="startTimePickerModel"
@@ -193,9 +195,10 @@ const endTimePickerModel = computed({
               class="absolute inset-0 bg-white dark:bg-zinc-800 rounded-xl ring-1 ring-gray-200 dark:ring-zinc-700 flex items-center justify-center px-2 gap-1.5 pointer-events-none"
             >
               <el-icon class="text-gray-400 shrink-0"><i-ep-clock /></el-icon>
-              <span class="text-xs font-bold text-gray-700 dark:text-gray-200 font-mono summary-date-picker-label">{{
-                endTimePickerModel || '結束'
-              }}</span>
+              <span
+                class="text-xs font-bold text-gray-700 dark:text-gray-200 font-mono summary-date-picker-label"
+                >{{ endTimePickerModel || '結束' }}</span
+              >
             </div>
             <el-time-picker
               :model-value="endTimePickerModel"

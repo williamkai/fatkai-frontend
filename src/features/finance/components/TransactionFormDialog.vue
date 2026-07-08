@@ -373,9 +373,10 @@ const handleClose = () => {
                 class="absolute inset-0 bg-white dark:bg-zinc-800 rounded-xl ring-1 ring-gray-200 dark:ring-zinc-700 flex items-center justify-center px-2 gap-1.5 pointer-events-none"
               >
                 <el-icon class="text-gray-400 shrink-0"><i-ep-calendar /></el-icon>
-                <span class="text-xs font-bold text-gray-700 dark:text-gray-200 font-mono summary-date-picker-label">{{
-                  transactionDateModel || '選擇日期'
-                }}</span>
+                <span
+                  class="text-xs font-bold text-gray-700 dark:text-gray-200 font-mono summary-date-picker-label"
+                  >{{ transactionDateModel || '選擇日期' }}</span
+                >
               </div>
               <el-date-picker
                 :model-value="transactionDateModel"
@@ -399,9 +400,10 @@ const handleClose = () => {
                 class="absolute inset-0 bg-white dark:bg-zinc-800 rounded-xl ring-1 ring-gray-200 dark:ring-zinc-700 flex items-center justify-center px-2 gap-1.5 pointer-events-none"
               >
                 <el-icon class="text-gray-400 shrink-0"><i-ep-clock /></el-icon>
-                <span class="text-xs font-bold text-gray-700 dark:text-gray-200 font-mono summary-date-picker-label">{{
-                  transactionTimeModel || '選擇時間'
-                }}</span>
+                <span
+                  class="text-xs font-bold text-gray-700 dark:text-gray-200 font-mono summary-date-picker-label"
+                  >{{ transactionTimeModel || '選擇時間' }}</span
+                >
               </div>
               <el-time-picker
                 :model-value="transactionTimeModel"
@@ -458,12 +460,7 @@ const handleClose = () => {
             </el-form-item>
           </div>
           <el-form-item label="備註（選填）">
-            <el-input
-              v-model="formData.note"
-              type="textarea"
-              :rows="2"
-              placeholder="其他備註..."
-            />
+            <el-input v-model="formData.note" type="textarea" :rows="2" placeholder="其他備註..." />
           </el-form-item>
         </div>
       </div>
