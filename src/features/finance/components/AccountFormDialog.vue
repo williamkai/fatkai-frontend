@@ -158,7 +158,7 @@ const dialogTitle = computed(() => (isEditMode.value ? '編輯帳戶' : '新增�
         </el-form-item>
 
         <el-form-item label="幣別" prop="currency">
-          <el-input v-model="formData.currency" placeholder="TWD" :disabled="isEditMode" />
+          <el-input model-value="TWD" disabled />
         </el-form-item>
 
         <el-form-item :label="isLiability ? '期初欠款' : '初始餘額'" prop="initial_balance">

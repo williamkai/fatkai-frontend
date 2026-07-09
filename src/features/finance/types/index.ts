@@ -111,7 +111,6 @@ export interface CategoryItem {
   is_system: boolean
   parent_id: number | null
   parent: CategoryBriefRead | null
-  children: CategoryBriefRead[]
   created_at: string
   updated_at: string
 }

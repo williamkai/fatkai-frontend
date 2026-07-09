@@ -2,6 +2,7 @@
 import type { AccountItem } from '../types'
 import {
   buildBookableAccountOptions,
+  filterBookableAccounts,
   filterRootAccounts,
   getChildAccounts,
   sumFamilyBalancesByNature,
@@ -36,10 +37,22 @@ const openPartition = (parent: AccountItem) => {
 const handleSuccess = () => fetchData()
 const closeTargetOptions = computed(() => {
   if (!closingItem.value) return []
-  return buildBookableAccountOptions(list.value).filter((opt) => opt.id !== closingItem.value?.id)
+  const options = buildBookableAccountOptions(list.value).filter(
+    (opt) => opt.id !== closingItem.value?.id,
+  )
+  if (closingItem.value.account_nature === 'liability') {
+    const liabilityIds = new Set(
+      filterBookableAccounts(list.value)
+        .filter((a) => a.account_nature === 'liability')
+        .map((a) => a.id),
+    )
+    return options.filter((opt) => liabilityIds.has(opt.id))
+  }
+  return options
 })
 const closingBalance = computed(() => Number(closingItem.value?.current_balance ?? '0'))
 const isClosingChild = computed(() => closingItem.value?.parent_id != null)
+const isClosingLiability = computed(() => closingItem.value?.account_nature === 'liability')
 const closingParentName = computed(() => {
   const parentId = closingItem.value?.parent_id
   if (parentId == null) return null
@@ -256,12 +269,15 @@ const formatAmount = (val: number) =>
           剩餘餘額將自動轉回母帳
           <strong v-if="closingParentName">「{{ closingParentName }}」</strong>。
         </p>
-        <el-form-item v-if="showOptionalTransfer" label="轉入帳戶（選填）">
+        <el-form-item
+          v-if="showOptionalTransfer"
+          :label="isClosingLiability ? '合併至其他負債帳戶（選填）' : '轉入帳戶（選填）'"
+        >
           <el-select
             v-model="closeTransferTargetId"
             class="w-full!"
             clearable
-            placeholder="可不轉，直接封存"
+            :placeholder="isClosingLiability ? '可不合併，直接封存' : '可不轉，直接封存'"
           >
             <el-option
               v-for="opt in closeTargetOptions"
@@ -270,7 +286,11 @@ const formatAmount = (val: number) =>
               :value="opt.id"
             />
           </el-select>
-          <p class="mt-1 text-xs text-gray-400 dark:text-zinc-500">
+          <p v-if="isClosingLiability" class="mt-1 text-xs text-gray-400 dark:text-zinc-500">
+            可將欠款合併至其他貸款／信用卡後封存；若要繳清欠款，請先至交易頁建立轉帳（付款帳戶 →
+            此帳戶）。
+          </p>
+          <p v-else class="mt-1 text-xs text-gray-400 dark:text-zinc-500">
             可不轉入其他帳戶直接封存（例如建錯帳）；若要保留可用資金，可選轉入其他帳戶。
           </p>
         </el-form-item>
