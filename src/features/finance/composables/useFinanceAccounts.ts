@@ -1,11 +1,5 @@
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
-import {
-  encodeLocalYmdAndTimeToApiIsoUtc,
-  formatDateLocal,
-  formatTimeLocal,
-} from '@/core/utils/date'
 import { financeAccountAPI } from '../api'
-import { financeTransactionAPI } from '../api/transactions'
 import type { AccountItem, CreateAccountData, UpdateAccountData } from '../types'
 import { filterBookableAccounts, filterLeafAccounts } from '../utils/account-hierarchy'
 
@@ -17,7 +11,7 @@ export interface CreateChildAccountWithTransferData {
   parent: AccountItem
   name: string
   note?: string
-  /** 可選；> 0 時另呼叫 transfer API */
+  /** 可選；> 0 時於同一原子請求內撥款 */
   allocateAmount?: string
 }
 
@@ -51,11 +45,11 @@ export function useFinanceAccounts(options?: UseFinanceAccountsOptions): UseFina
     }
   }
 
+  // create／update／partition 由 Dialog 呼叫後 emit success，列表刷新交給 View 的 fetchData，避免雙實例雙打 API
   const createAccount = async (data: CreateAccountData): Promise<boolean> => {
     try {
       await financeAccountAPI.create(data)
       ElMessage.success('帳戶新增成功')
-      await fetchData()
       return true
     } catch (error: unknown) {
       showComposableApiErrorToast(error, '帳戶新增失敗')
@@ -67,34 +61,14 @@ export function useFinanceAccounts(options?: UseFinanceAccountsOptions): UseFina
     data: CreateChildAccountWithTransferData,
   ): Promise<boolean> => {
     try {
-      const createRes = await financeAccountAPI.create({
-        name: data.name,
-        account_type: data.parent.account_type,
-        account_nature: data.parent.account_nature,
-        currency: data.parent.currency,
-        initial_balance: '0',
-        parent_id: data.parent.id,
-        note: data.note,
-      })
-      if (!createRes.result || !createRes.data) {
-        ElMessage.error('子帳建立失敗')
-        return false
-      }
-
       const allocateNum = Number(data.allocateAmount ?? '0')
-      if (!Number.isNaN(allocateNum) && allocateNum > 0) {
-        const transactionAt = encodeLocalYmdAndTimeToApiIsoUtc(formatDateLocal(), formatTimeLocal())
-        await financeTransactionAPI.create({
-          account_id: data.parent.id,
-          transfer_account_id: createRes.data.id,
-          transaction_type: 'transfer',
-          amount: data.allocateAmount!,
-          transaction_at: transactionAt,
-        })
-      }
-
-      ElMessage.success(allocateNum > 0 ? '子帳建立並撥款成功' : '子帳建立成功')
-      await fetchData()
+      const hasAllocate = !Number.isNaN(allocateNum) && allocateNum > 0
+      await financeAccountAPI.partition(data.parent.id, {
+        name: data.name,
+        note: data.note,
+        allocate_amount: hasAllocate ? data.allocateAmount : undefined,
+      })
+      ElMessage.success(hasAllocate ? '子帳建立並撥款成功' : '子帳建立成功')
       return true
     } catch (error: unknown) {
       showComposableApiErrorToast(error, '子帳分割失敗')
@@ -106,7 +80,6 @@ export function useFinanceAccounts(options?: UseFinanceAccountsOptions): UseFina
     try {
       await financeAccountAPI.update(id, data)
       ElMessage.success('帳戶更新成功')
-      await fetchData()
       return true
     } catch (error: unknown) {
       showComposableApiErrorToast(error, '帳戶更新失敗')

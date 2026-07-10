@@ -1,6 +1,12 @@
 import request from '@/core/http/request'
 import type { PaginatedData } from '@/core/types'
-import type { AccountItem, CloseAccountData, CreateAccountData, UpdateAccountData } from '../types'
+import type {
+  AccountItem,
+  CloseAccountData,
+  CreateAccountData,
+  PartitionAccountData,
+  UpdateAccountData,
+} from '../types'
 
 export const financeAccountAPI = {
   // per_page=100: accounts用於下拉選單，需取全部；個人使用帳戶數量不會超過100
@@ -28,5 +34,9 @@ export const financeAccountAPI = {
 
   close: (id: number, data: CloseAccountData) => {
     return request.post<boolean>(`/v1/finance/accounts/${id}/close`, data)
+  },
+
+  partition: (parentId: number, data: PartitionAccountData) => {
+    return request.post<AccountItem>(`/v1/finance/accounts/${parentId}/partition`, data)
   },
 }

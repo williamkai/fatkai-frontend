@@ -24,8 +24,9 @@ const openEdit = (budgetId: number) => {
 // fetchData 更新 list 後 watch(list) 自動觸發 fetchSummaries，不需重複呼叫
 const handleSuccess = () => fetchData()
 
-const activeSummaries = computed(() => summaries.value.filter((s) => s.budget.is_active))
-const inactiveSummaries = computed(() => summaries.value.filter((s) => !s.budget.is_active))
+// summaries API 僅回 active；未啟用改由完整 list 渲染
+const activeSummaries = computed(() => summaries.value)
+const inactiveBudgets = computed(() => list.value.filter((b) => !b.is_active))
 
 const totalBudgetLoading = computed(() => isLoading.value || isSummaryLoading.value)
 </script>
@@ -36,7 +37,7 @@ const totalBudgetLoading = computed(() => isLoading.value || isSummaryLoading.va
       <BaseLoading :active="totalBudgetLoading" text="載入預算中..." theme="green" />
 
       <BaseEmptyState
-        v-if="!totalBudgetLoading && summaries.length === 0"
+        v-if="!totalBudgetLoading && list.length === 0"
         icon="📊"
         title="尚未建立任何預算"
         description="設定預算可以幫助您控管每月支出"
@@ -67,18 +68,18 @@ const totalBudgetLoading = computed(() => isLoading.value || isSummaryLoading.va
           </div>
         </div>
 
-        <!-- 停用的預算 -->
-        <div v-if="inactiveSummaries.length > 0">
+        <!-- 停用的預算（來自完整 list，非 summaries） -->
+        <div v-if="inactiveBudgets.length > 0">
           <h2
             class="text-sm font-bold text-gray-400 dark:text-zinc-500 uppercase tracking-wider mb-3"
           >
-            未啟用（{{ inactiveSummaries.length }}）
+            未啟用（{{ inactiveBudgets.length }}）
           </h2>
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             <BudgetCard
-              v-for="summary in inactiveSummaries"
-              :key="summary.budget.id"
-              :summary="summary"
+              v-for="budget in inactiveBudgets"
+              :key="budget.id"
+              :budget="budget"
               @edit="openEdit"
               @delete="handleDelete"
             />

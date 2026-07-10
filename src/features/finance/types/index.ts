@@ -89,6 +89,12 @@ export interface CloseAccountData {
   transfer_to_account_id?: number
 }
 
+export interface PartitionAccountData {
+  name: string
+  note?: string
+  allocate_amount?: string
+}
+
 // ============================================================
 // 分類（Category）
 // ============================================================
