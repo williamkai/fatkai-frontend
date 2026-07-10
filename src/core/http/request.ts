@@ -16,10 +16,19 @@ import axios from 'axios'
 import { AppError } from './errors'
 import { handleError } from './handlingErrors'
 
+interface RefreshSessionUser {
+  username: string | null
+  nickname: string | null
+  role_name: string
+  gender: string | null
+  active_modules: string[]
+}
+
 interface RefreshResponse {
   access_token: string
   refresh_token: string
   token_type: string
+  user: RefreshSessionUser
 }
 
 export interface AuthHandlers {
@@ -79,6 +88,8 @@ function shouldResetSessionOnAuthFailed(config: InternalAxiosRequestConfig): boo
  */
 class RequestHttp {
   private service: AxiosInstance
+  /** 攔截器側通道：無 response interceptor，避免 refresh 遞迴；沿用單例 timeout（M-R2-03） */
+  private readonly authTransport: AxiosInstance
   private readonly baseURL: string
   private isRefreshing = false
   private isForcingReLogin = false
@@ -88,6 +99,12 @@ class RequestHttp {
   constructor(config: AxiosRequestConfig) {
     this.baseURL = (config.baseURL as string) || ''
     this.service = axios.create({ ...config, withCredentials: true })
+    this.authTransport = axios.create({
+      baseURL: this.baseURL,
+      timeout: (config.timeout as number) ?? 10000,
+      withCredentials: true,
+      headers: config.headers,
+    })
 
     this.setupInterceptors()
   }
@@ -108,7 +125,7 @@ class RequestHttp {
     if (this.isForcingReLogin) return
     this.isForcingReLogin = true
     try {
-      await axios.post(`${this.baseURL}/v1/auth/logout`, {}, { withCredentials: true })
+      await this.authTransport.post('/v1/auth/logout', {})
     } catch {
       // 與使用者主動 logout（M-R3-08 fail-closed）刻意不同：401/過期路徑優先離開受保護頁面，Redis 短暫故障時仍清前端。
     }
@@ -139,10 +156,9 @@ class RequestHttp {
         this.isRefreshing = true
 
         try {
-          const { data: res } = await axios.post<ApiResponse<RefreshResponse>>(
-            `${this.baseURL}/v1/auth/refresh`,
+          const { data: res } = await this.authTransport.post<ApiResponse<RefreshResponse>>(
+            '/v1/auth/refresh',
             {},
-            { withCredentials: true },
           )
 
           const newData = res.data

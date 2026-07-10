@@ -228,9 +228,9 @@ features/<name>/
 |------|------|
 | **Cookie 認證** | 後端以 **HttpOnly Cookie** 下發 `access_token`／`refresh_token`；前端無法用 `document.cookie` 讀取，安全性更高 |
 | **withCredentials** | `axios.create({ withCredentials: true })`；每次請求自動帶 Cookie，不在 header 注入 `Authorization` |
-| **自動換證** | API 回 `code === 'AUTH_TOKEN_EXPIRED'` 時，攔截器以獨立 axios 呼叫 `/v1/auth/refresh`（同樣 `withCredentials`），成功後依 `Set-Cookie` 更新 Cookie 並**重試原請求**；並行請求進入佇列等單次 refresh 完成，避免多次觸發 |
+| **自動換證** | API 回 `code === 'AUTH_TOKEN_EXPIRED'` 時，攔截器以 `authTransport`（獨立 Axios 實例：`withCredentials`、與單例相同 timeout、**無** response interceptor）呼叫 `/v1/auth/refresh`；成功後依 `Set-Cookie` 更新 Cookie，並以回傳 `user` 呼叫 `refreshSuccess` **覆寫** Pinia session，再**重試原請求**；並行請求進入佇列等單次 refresh 完成，避免多次觸發 |
 | **登出** | 須先呼叫 `authAPI.logout()` 清除伺服器 Cookie，再 `authStore.logout()` 清除 store 並導頁 |
-| **Pinia 持久化** | `stores/auth` 的 `persist` 僅儲存 `user` 物件；`loginSuccess`／`refreshSuccess` 不保存 JWT 字串於記憶體 |
+| **Pinia 持久化** | `stores/auth` 的 `persist` 僅儲存 `user` 物件；`loginSuccess`／`refreshSuccess` 不保存 JWT 字串於記憶體；`refreshSuccess` 以後端完整 `UserInfo` **replace** session（非 merge） |
 | **Cloudflare Turnstile** | 登入頁整合 Turnstile 人機驗證；Widget 型別宣告在 `core/types.ts`（`window.turnstile`） |
 
 ---
