@@ -110,7 +110,7 @@ class RequestHttp {
     try {
       await axios.post(`${this.baseURL}/v1/auth/logout`, {}, { withCredentials: true })
     } catch {
-      // Cookie 清除失敗仍繼續登出前端狀態
+      // 與使用者主動 logout（M-R3-08 fail-closed）刻意不同：401/過期路徑優先離開受保護頁面，Redis 短暫故障時仍清前端。
     }
     if (this.authHandlers) {
       this.authHandlers.onAuthFail()

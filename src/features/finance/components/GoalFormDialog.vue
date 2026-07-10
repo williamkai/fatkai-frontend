@@ -1,8 +1,13 @@
 <script setup lang="ts">
 import type { FormInstance, FormRules } from 'element-plus'
 import { useResponsiveDatePickerPlacement } from '@/composables/useResponsiveDatePickerPlacement'
+import { financeGoalAPI } from '../api/goals'
 import type { CreateGoalData, GoalItem, UpdateGoalData } from '../types'
-import { buildLeafAccountOptions, filterLeafAccounts } from '../utils/account-hierarchy'
+import {
+  buildBindableGoalAccountOptions,
+  filterLeafAccounts,
+  getOccupiedGoalAccountIds,
+} from '../utils/account-hierarchy'
 
 const { pickerPlacement, pickerPopperOptions } = useResponsiveDatePickerPlacement()
 
@@ -18,7 +23,30 @@ const emit = defineEmits<{
 
 const { createGoal, updateGoal } = useFinanceGoals({ fetchListOnMount: false })
 const { list: accounts } = useFinanceAccounts({ fetchListOnMount: true })
-const accountOptions = computed(() => buildLeafAccountOptions(accounts.value))
+const goalsForBinding = ref<GoalItem[]>([])
+const isLoadingGoals = ref(false)
+
+const occupiedAccountIds = computed(() =>
+  getOccupiedGoalAccountIds(goalsForBinding.value, props.editData?.id),
+)
+const accountOptions = computed(() =>
+  buildBindableGoalAccountOptions(accounts.value, occupiedAccountIds.value),
+)
+const hasBindableAccounts = computed(() => accountOptions.value.length > 0)
+
+const loadGoalsForBinding = async (): Promise<void> => {
+  isLoadingGoals.value = true
+  try {
+    const res = await financeGoalAPI.list()
+    if (res.result) {
+      goalsForBinding.value = res.data.items
+    }
+  } catch {
+    goalsForBinding.value = []
+  } finally {
+    isLoadingGoals.value = false
+  }
+}
 
 const formRef = ref<FormInstance>()
 const isSubmitting = ref(false)
@@ -69,6 +97,15 @@ const resetForm = () => {
   Object.assign(formData, defaultForm())
   editStatus.value = 'active'
 }
+
+watch(
+  () => props.modelValue,
+  (open) => {
+    if (open) {
+      void loadGoalsForBinding()
+    }
+  },
+)
 
 watch(
   () => props.editData,
@@ -181,7 +218,13 @@ const handleClose = () => {
       </el-form-item>
 
       <el-form-item label="綁定帳戶" prop="linked_account_id">
-        <el-select v-model="formData.linked_account_id" placeholder="選擇葉子帳戶" class="w-full!">
+        <el-select
+          v-model="formData.linked_account_id"
+          placeholder="選擇葉子帳戶"
+          class="w-full!"
+          :loading="isLoadingGoals"
+          :disabled="!hasBindableAccounts && !isLoadingGoals"
+        >
           <el-option
             v-for="opt in accountOptions"
             :key="opt.id"
@@ -189,6 +232,13 @@ const handleClose = () => {
             :value="opt.id"
           />
         </el-select>
+
+        <p
+          v-if="!isLoadingGoals && !hasBindableAccounts"
+          class="mt-2 text-xs text-amber-600 dark:text-amber-400"
+        >
+          目前沒有可綁定的葉子帳戶；請先封存該帳戶上未封存的目標，或新增葉子帳戶。
+        </p>
 
         <div
           v-if="formData.linked_account_id"

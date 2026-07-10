@@ -35,6 +35,6 @@ export interface AdminUserQueryParams {
 }
 
 export interface UpdateAdminUserStatusData {
-  is_active?: boolean | null
-  role_id?: number | null
+  is_active?: boolean
+  role_id?: number
 }

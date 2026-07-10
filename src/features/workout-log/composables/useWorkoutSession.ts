@@ -1,3 +1,4 @@
+import { WORKOUT_SETS_MAX_PER_SESSION } from '@/core/constants'
 import {
   encodeDateToApiIsoUtc,
   encodeLocalYmdAndTimeToApiIsoUtc,
@@ -5,6 +6,10 @@ import {
 } from '@/core/utils/date'
 import type { ExerciseItem } from '@/features/exercise-library/types'
 import type { CreateWorkoutLogData, SessionExerciseItem, WorkoutLogItem } from '../types'
+
+function countSessionSets(exercises: SessionExerciseItem[]): number {
+  return exercises.reduce((sum, ex) => sum + ex.sets.length, 0)
+}
 
 export function useWorkoutSession() {
   let tempIdCounter = 0
@@ -22,7 +27,14 @@ export function useWorkoutSession() {
   const liveStartTime = ref<Date | null>(null)
   let timerInterval: number | null = null
 
+  const totalSetCount = computed(() => countSessionSets(activeExercises.value))
+  const isSetsFull = computed(() => totalSetCount.value >= WORKOUT_SETS_MAX_PER_SESSION)
+
   const addExercise = (ex: ExerciseItem) => {
+    if (totalSetCount.value + 1 > WORKOUT_SETS_MAX_PER_SESSION) {
+      ElMessage.warning(`單次訓練最多 ${WORKOUT_SETS_MAX_PER_SESSION} 組`)
+      return
+    }
     activeExercises.value.push({
       exercise_id: ex.id,
       name: ex.name,
@@ -35,6 +47,10 @@ export function useWorkoutSession() {
   }
 
   const addSet = (exerciseIndex: number) => {
+    if (isSetsFull.value) {
+      ElMessage.warning(`單次訓練最多 ${WORKOUT_SETS_MAX_PER_SESSION} 組`)
+      return
+    }
     const ex = activeExercises.value[exerciseIndex]
     if (!ex) return
     const lastSet = ex.sets[ex.sets.length - 1]
@@ -101,6 +117,10 @@ export function useWorkoutSession() {
   }
 
   const importFromHistory = (log: WorkoutLogItem) => {
+    if (totalSetCount.value + log.sets.length > WORKOUT_SETS_MAX_PER_SESSION) {
+      ElMessage.warning(`單次訓練最多 ${WORKOUT_SETS_MAX_PER_SESSION} 組，匯入後將超過上限`)
+      return
+    }
     loadFromLog(log, true)
     ElMessage.success('歷史課表匯入成功')
   }
@@ -171,6 +191,10 @@ export function useWorkoutSession() {
       ElMessage.warning('請至少加入一組動作')
       return null
     }
+    if (allSets.length > WORKOUT_SETS_MAX_PER_SESSION) {
+      ElMessage.warning(`單次訓練最多 ${WORKOUT_SETS_MAX_PER_SESSION} 組`)
+      return null
+    }
 
     return {
       title: title.value,
@@ -194,6 +218,8 @@ export function useWorkoutSession() {
     manualEndTime,
     liveDuration,
     liveStartTime,
+    totalSetCount,
+    isSetsFull,
     addExercise,
     addSet,
     removeSet,

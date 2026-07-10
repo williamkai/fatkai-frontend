@@ -1,3 +1,4 @@
+import { UserRole } from '@/core/types'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { adminRoleAPI, adminUserAPI } from '../api'
 import type {
@@ -29,10 +30,12 @@ export function useAdminUser() {
   const roles = ref<RoleItem[]>([])
   const isLoadingRoles = ref(false)
   const roleOptions = computed(() =>
-    roles.value.map((r) => ({
-      label: r.display_name || r.name,
-      value: r.id,
-    })),
+    roles.value
+      .filter((r) => r.name === UserRole.ADMIN || r.name === UserRole.USER)
+      .map((r) => ({
+        label: r.display_name || r.name,
+        value: r.id,
+      })),
   )
   const fetchRoles = async () => {
     isLoadingRoles.value = true

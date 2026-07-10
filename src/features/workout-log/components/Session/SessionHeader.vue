@@ -1,8 +1,11 @@
 <script setup lang="ts">
+import { WORKOUT_SETS_MAX_PER_SESSION } from '@/core/constants'
+
 const props = defineProps<{
   mode: 'live' | 'manual' | 'edit'
   liveDuration: number
   manualDate: string
+  totalSetCount: number
   isSubmitting?: boolean
 }>()
 
@@ -49,6 +52,10 @@ const formattedLiveDuration = computed(() => {
       >
         <el-icon><i-ep-calendar /></el-icon>
         {{ manualDate }}
+      </div>
+
+      <div class="text-[10px] font-bold text-gray-400 mt-0.5">
+        {{ totalSetCount }}/{{ WORKOUT_SETS_MAX_PER_SESSION }} 組
       </div>
     </div>
 

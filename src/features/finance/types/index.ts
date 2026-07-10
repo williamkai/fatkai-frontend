@@ -175,7 +175,7 @@ export interface UpdateTransactionData {
   merchant?: string
   description?: string
   note?: string
-  category_id?: number | null
+  category_id?: number
 }
 
 export interface TransactionQueryParams {

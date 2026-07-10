@@ -14,6 +14,7 @@ import type {
   CreateTransactionData,
   TransactionItem,
   TransactionType,
+  UpdateTransactionData,
 } from '../types'
 import { buildBookableAccountOptions, filterBookableAccounts } from '../utils/account-hierarchy'
 
@@ -224,14 +225,17 @@ const handleSubmit = async () => {
 
       let success = false
       if (isEditMode.value && props.editData?.id) {
-        success = await updateTransaction(props.editData.id, {
+        const updatePayload: UpdateTransactionData = {
           amount: formData.amount,
           transaction_at: transactionAtUtc,
           merchant: formData.merchant,
           description: formData.description,
           note: formData.note,
-          category_id: formData.category_id,
-        })
+        }
+        if (formData.category_id != null) {
+          updatePayload.category_id = formData.category_id
+        }
+        success = await updateTransaction(props.editData.id, updatePayload)
       } else {
         success = await createTransaction({ ...formData, transaction_at: transactionAtUtc })
       }

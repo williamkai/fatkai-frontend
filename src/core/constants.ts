@@ -74,3 +74,7 @@ export const WORKOUT_INPUT = {
   weight: { precision: 2, step: 0.01 },
   rpe: { precision: 1, step: 0.1 },
 } as const
+
+/** 對齊 fatkai-api：batch items / session sets 上限（M-R3-12） */
+export const DIET_LOG_BATCH_MAX_ITEMS = 100
+export const WORKOUT_SETS_MAX_PER_SESSION = 100

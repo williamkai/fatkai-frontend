@@ -51,6 +51,7 @@ export interface CreateWorkoutLogData {
   note?: string | null
   start_time: string
   end_time?: string | null
+  /** 訓練組數（最多 100 組，對齊後端 WORKOUT_SETS_MAX_PER_SESSION） */
   sets?: CreateWorkoutSetData[]
 }
 
@@ -59,6 +60,7 @@ export interface UpdateWorkoutLogData {
   note?: string | null
   start_time?: string | null
   end_time?: string | null
+  /** 全量替換組數時最多 100 組（對齊後端 WORKOUT_SETS_MAX_PER_SESSION） */
   sets?: CreateWorkoutSetData[] | null
 }
 

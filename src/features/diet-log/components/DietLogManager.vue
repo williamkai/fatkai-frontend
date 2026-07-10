@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** 本元件依賴 food-library 的型別與 useFoodList（選餐／搜尋）；變更食物庫 API 時需一併確認此處 */
-import { NUTRITION_INPUT } from '@/core/constants'
+import { DIET_LOG_BATCH_MAX_ITEMS, NUTRITION_INPUT } from '@/core/constants'
 import { formatCalories, previewLoggedCalories } from '@/features/diet-log/utils/nutrition'
 import type { FoodItem } from '@/features/food-library/types'
 import { type MealType, type BatchCreateDietLogData } from '../types'
@@ -20,7 +20,8 @@ const emit = defineEmits<{
 const { foodList, queryParams, handleSearch, isLoading, fetchFoods, totalItems, changePage } =
   useFoodList()
 
-const { basket, addToBasket, removeFromBasket, clearBasket, basketTotalCalories } = useDietBasket()
+const { basket, isBasketFull, addToBasket, removeFromBasket, clearBasket, basketTotalCalories } =
+  useDietBasket()
 const { dietSearchKeywords, ensureLoaded } = useUserPreferences()
 const showCreateDialog = ref(false)
 const isBasketExpanded = ref(true)
@@ -195,6 +196,10 @@ const handleKeywordChipSelect = (keyword: string): void => {
       </div>
 
       <div class="flex-1 overflow-y-auto px-4 py-4 custom-scrollbar">
+        <p v-if="isBasketFull" class="text-xs text-amber-600 dark:text-amber-400 text-center py-2">
+          已達單次上限（{{ DIET_LOG_BATCH_MAX_ITEMS }} 種食物）
+        </p>
+
         <div v-if="isLoading" class="flex flex-col items-center justify-center py-12 space-y-4">
           <div
             class="animate-spin w-8 h-8 border-4 border-indigo-200 border-t-indigo-600 rounded-full"
@@ -282,7 +287,7 @@ const handleKeywordChipSelect = (keyword: string): void => {
               <div
                 class="w-6 h-6 rounded-full bg-indigo-600 text-white flex items-center justify-center text-xs font-bold shadow-sm"
               >
-                {{ basket.length }}
+                {{ basket.length }}/{{ DIET_LOG_BATCH_MAX_ITEMS }}
               </div>
               <span class="text-sm font-bold text-gray-600 dark:text-gray-300">已選清單</span>
               <el-icon

@@ -38,6 +38,8 @@ const {
   stopTimer,
   resetSession,
   preparePayload,
+  totalSetCount,
+  isSetsFull,
 } = useWorkoutSession()
 
 const { restAlertMode, setRestAlertMode } = useRestAlertPreference()
@@ -185,6 +187,7 @@ const handleClose = () => emit('update:visible', false)
         :mode="mode"
         :live-duration="liveDuration"
         :manual-date="manualDate"
+        :total-set-count="totalSetCount"
         :is-submitting="isSubmitting"
         @close="handleClose"
         @submit="handleSubmit"
@@ -208,6 +211,7 @@ const handleClose = () => emit('update:visible', false)
           :key="index"
           :exercise="exercise"
           :index="index"
+          :disable-add-set="isSetsFull"
           @remove-exercise="removeExercise(index)"
           @start-rest="handleStartRest"
           @add-set="addSet(index)"

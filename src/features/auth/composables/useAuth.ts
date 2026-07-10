@@ -43,14 +43,14 @@ export function useAuth(): UseAuthReturn {
     isLoading.value = true
     try {
       await authAPI.logout()
-    } catch (error) {
-      console.warn('後端登出失敗，仍清除前端狀態', error)
-    } finally {
       const authStore = useAuthStore()
       authStore.logout()
       ElMessage.success('已登出')
-      isLoading.value = false
       window.location.href = '/login'
+    } catch (error) {
+      showComposableApiErrorToast(error, '登出尚未完成，請稍後再試')
+    } finally {
+      isLoading.value = false
     }
   }
 

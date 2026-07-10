@@ -1,3 +1,4 @@
+import { DIET_LOG_BATCH_MAX_ITEMS } from '@/core/constants'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { confirmAndDelete } from '@/core/ui/confirmDelete'
 import { formatDateLocal } from '@/core/utils/date'
@@ -33,6 +34,14 @@ export function useDietLog() {
   }
 
   const createBatchLog = async (data: BatchCreateDietLogData) => {
+    if (data.items.length === 0) {
+      ElMessage.warning('請至少加入一筆食物')
+      return false
+    }
+    if (data.items.length > DIET_LOG_BATCH_MAX_ITEMS) {
+      ElMessage.warning(`單次最多送出 ${DIET_LOG_BATCH_MAX_ITEMS} 筆紀錄`)
+      return false
+    }
     try {
       const res = await dietLogAPI.createBatch(data)
       if (!res.result) {

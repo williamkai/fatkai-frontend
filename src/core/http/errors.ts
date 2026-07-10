@@ -7,6 +7,9 @@ export type ApiErrorCode =
   | 'AUTH_ACCESS_DENIED'
   | 'AUTH_TOKEN_EXPIRED'
   | 'VALIDATION_ERROR'
+  | 'RATE_LIMIT_EXCEEDED'
+  | 'AUTH_LOGOUT_REVOCATION_FAILED'
+  | 'SYS_UNAVAILABLE'
   | string
 
 export class AppError extends Error {

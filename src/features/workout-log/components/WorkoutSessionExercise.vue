@@ -5,6 +5,7 @@ import type { SessionExerciseItem, SessionSet } from '../types'
 defineProps<{
   exercise: SessionExerciseItem
   index: number
+  disableAddSet?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -134,7 +135,8 @@ const triggerRest = (set: SessionSet) => {
 
       <button
         @click="handleAddSet"
-        class="w-full py-2.5 mt-2 rounded-xl border border-dashed border-gray-200 dark:border-zinc-700 text-xs font-bold text-gray-400 hover:text-indigo-500 hover:border-indigo-300 hover:bg-indigo-50/50 dark:hover:bg-zinc-800 transition-all flex items-center justify-center gap-1 active:scale-[0.99]"
+        :disabled="disableAddSet"
+        class="w-full py-2.5 mt-2 rounded-xl border border-dashed border-gray-200 dark:border-zinc-700 text-xs font-bold text-gray-400 hover:text-indigo-500 hover:border-indigo-300 hover:bg-indigo-50/50 dark:hover:bg-zinc-800 transition-all flex items-center justify-center gap-1 active:scale-[0.99] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:text-gray-400 disabled:hover:border-gray-200"
       >
         <el-icon><i-ep-plus /></el-icon> 新增一組 (Add Set)
       </button>
