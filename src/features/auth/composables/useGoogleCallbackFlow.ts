@@ -50,7 +50,13 @@ export function useGoogleCallbackFlow(): UseGoogleCallbackFlowReturn {
     const data = await googleCallback(code, state)
     if (data) {
       authStore.loginSuccess(data)
-      redirectAfterAuthLogin(data.user)
+      try {
+        redirectAfterAuthLogin(data.user)
+      } catch {
+        isError.value = true
+        statusMessage.value = '登入成功但導向失敗，請重新進入'
+        scheduleLoginRedirect()
+      }
     } else {
       isError.value = true
       statusMessage.value = 'Google 登入失敗，請重新嘗試'

@@ -327,7 +327,11 @@ declare global {
   } from './features/food-library/composables/useFoodList'
   import('./features/food-library/composables/useFoodList')
   // @ts-ignore
-  export type { GuideModuleCtaKind, GuideModuleCta } from './features/home/composables/useSiteGuide'
+  export type {
+    GuideModuleCtaKind,
+    GuideModuleCta,
+    UseSiteGuideModuleCtaReturn,
+  } from './features/home/composables/useSiteGuide'
   import('./features/home/composables/useSiteGuide')
   // @ts-ignore
   export type { UseNoteReturn } from './features/note/composables/useNote'
