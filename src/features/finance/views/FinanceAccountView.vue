@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import type { AccountItem } from '../types'
+import type { AccountPartitionSubmitPayload } from '../components/AccountPartitionDialog.vue'
+import type { AccountItem, CreateAccountData, UpdateAccountData } from '../types'
 import {
   buildBookableAccountOptions,
   filterBookableAccounts,
@@ -8,7 +9,15 @@ import {
   sumFamilyBalancesByNature,
 } from '../utils/account-hierarchy'
 
-const { list, isLoading, fetchData, closeAccount } = useFinanceAccounts({ fetchListOnMount: true })
+const {
+  list,
+  isLoading,
+  fetchData,
+  createAccount,
+  createChildAccountWithTransfer,
+  updateAccount,
+  closeAccount,
+} = useFinanceAccounts({ fetchListOnMount: true })
 const { amountHidden, toggleAmountHidden, maskAmount } = useFinancePrivacy()
 
 const showDialog = ref(false)
@@ -18,6 +27,8 @@ const editingItem = ref<AccountItem | null>(null)
 const parentForPartition = ref<AccountItem | null>(null)
 const closingItem = ref<AccountItem | null>(null)
 const closeTransferTargetId = ref<number | null>(null)
+const isSubmitting = ref(false)
+const isPartitionSubmitting = ref(false)
 
 const openCreate = () => {
   editingItem.value = null
@@ -34,7 +45,47 @@ const openPartition = (parent: AccountItem) => {
   showPartitionDialog.value = true
 }
 
-const handleSuccess = () => fetchData()
+const handleAccountSubmit = async (
+  data: CreateAccountData | UpdateAccountData,
+  id?: number,
+): Promise<void> => {
+  isSubmitting.value = true
+  try {
+    let success = false
+    if (id !== undefined) {
+      success = await updateAccount(id, data as UpdateAccountData)
+    } else {
+      success = await createAccount(data as CreateAccountData)
+    }
+    if (success) {
+      await fetchData()
+      showDialog.value = false
+      editingItem.value = null
+    }
+  } finally {
+    isSubmitting.value = false
+  }
+}
+
+const handlePartitionSubmit = async (data: AccountPartitionSubmitPayload): Promise<void> => {
+  if (!parentForPartition.value) return
+  isPartitionSubmitting.value = true
+  try {
+    const success = await createChildAccountWithTransfer({
+      parent: parentForPartition.value,
+      name: data.name,
+      note: data.note,
+      allocateAmount: data.allocateAmount,
+    })
+    if (success) {
+      await fetchData()
+      showPartitionDialog.value = false
+      parentForPartition.value = null
+    }
+  } finally {
+    isPartitionSubmitting.value = false
+  }
+}
 const closeTargetOptions = computed(() => {
   if (!closingItem.value) return []
   const options = buildBookableAccountOptions(list.value).filter(
@@ -228,12 +279,18 @@ const formatAmount = (val: number) =>
       </div>
     </div>
 
-    <AccountFormDialog v-model="showDialog" :edit-data="editingItem" @success="handleSuccess" />
+    <AccountFormDialog
+      v-model="showDialog"
+      :edit-data="editingItem"
+      :loading="isSubmitting"
+      @submit="handleAccountSubmit"
+    />
 
     <AccountPartitionDialog
       v-model="showPartitionDialog"
       :parent-account="parentForPartition"
-      @success="handleSuccess"
+      :loading="isPartitionSubmitting"
+      @submit="handlePartitionSubmit"
     />
 
     <el-dialog

@@ -24,30 +24,39 @@ export function useFinanceReports(): UseFinanceReportsReturn {
   const selectedMonth = ref(now.getMonth() + 1)
   const trendMonths = ref(6)
 
+  let monthlyFetchGen = 0
+  let trendFetchGen = 0
+
   const fetchMonthly = async () => {
+    const gen = ++monthlyFetchGen
     isMonthlyLoading.value = true
     try {
       const res = await financeReportAPI.getMonthly({
         year: selectedYear.value,
         month: selectedMonth.value,
       })
+      if (gen !== monthlyFetchGen) return
       if (res.result) monthlyReport.value = res.data
     } catch (error: unknown) {
+      if (gen !== monthlyFetchGen) return
       showComposableApiErrorToast(error, '月報表載入失敗')
     } finally {
-      isMonthlyLoading.value = false
+      if (gen === monthlyFetchGen) isMonthlyLoading.value = false
     }
   }
 
   const fetchTrend = async () => {
+    const gen = ++trendFetchGen
     isTrendLoading.value = true
     try {
       const res = await financeReportAPI.getTrend({ months: trendMonths.value })
+      if (gen !== trendFetchGen) return
       if (res.result) trendReport.value = res.data
     } catch (error: unknown) {
+      if (gen !== trendFetchGen) return
       showComposableApiErrorToast(error, '趨勢報表載入失敗')
     } finally {
-      isTrendLoading.value = false
+      if (gen === trendFetchGen) isTrendLoading.value = false
     }
   }
 

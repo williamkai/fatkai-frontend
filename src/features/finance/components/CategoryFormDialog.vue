@@ -7,6 +7,7 @@ const props = defineProps<{
   editItem?: CategoryItem | null
   incomeCategories: CategoryItem[]
   expenseCategories: CategoryItem[]
+  loading?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -102,7 +103,6 @@ const handleSubmit = async () => {
       }
       emit('submit', data)
     }
-    emit('update:modelValue', false)
   })
 }
 
@@ -140,6 +140,7 @@ const PRESET_COLORS = [
     :model-value="modelValue"
     :title="isEditMode ? '編輯分類' : '新增分類'"
     :confirm-text="isEditMode ? '儲存變更' : '確認新增'"
+    :loading="loading"
     width="480px"
     @update:model-value="emit('update:modelValue', $event)"
     @confirm="handleSubmit"

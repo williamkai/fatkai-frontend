@@ -1,12 +1,21 @@
+import type { Ref } from 'vue'
+
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { userAPI } from '../api'
 import type { AvailableModule } from '../types'
 
-export function useUserModule() {
+export interface UseUserModuleReturn {
+  modules: Ref<AvailableModule[]>
+  isLoadingModules: Ref<boolean>
+  fetchModules: () => Promise<void>
+  applyModule: (moduleCode: string, moduleName: string) => Promise<void>
+}
+
+export function useUserModule(): UseUserModuleReturn {
   const modules = ref<AvailableModule[]>([])
   const isLoadingModules = ref(false)
 
-  const fetchModules = async () => {
+  const fetchModules = async (): Promise<void> => {
     isLoadingModules.value = true
     try {
       const res = await userAPI.getModules()
@@ -19,7 +28,7 @@ export function useUserModule() {
     }
   }
 
-  const applyModule = async (moduleCode: string, moduleName: string) => {
+  const applyModule = async (moduleCode: string, moduleName: string): Promise<void> => {
     try {
       await ElMessageBox.confirm(`確定要申請開通「${moduleName}」嗎？`, '申請確認', {
         confirmButtonText: '確定申請',
@@ -27,9 +36,11 @@ export function useUserModule() {
         type: 'info',
       })
 
-      await userAPI.applyModule(moduleCode)
-      ElMessage.success('申請已送出，請靜候管理員審核')
-      await fetchModules()
+      const res = await userAPI.applyModule(moduleCode)
+      if (res.result) {
+        ElMessage.success(res.data?.detail || '申請已送出，請靜候管理員審核')
+        await fetchModules()
+      }
     } catch (error) {
       if (error === 'cancel') return
       showComposableApiErrorToast(error, '申請失敗')

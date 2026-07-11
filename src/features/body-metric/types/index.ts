@@ -20,14 +20,14 @@ export interface BodyMetricItem {
 export interface CreateBodyMetricData {
   record_date?: string
   weight: number
-  height?: number
+  height?: number | null
   body_fat?: number
   activity_level?: ActivityLevel
 }
 
 export interface UpdateBodyMetricData {
   weight?: number
-  height?: number
+  height?: number | null
   body_fat?: number
   activity_level?: ActivityLevel
 }

@@ -1,22 +1,21 @@
 <script setup lang="ts">
-import type { FoodItem } from '../types'
-
-const { isLoading, foodList, totalItems, queryParams, fetchFoods, handleSearch, handleDelete } =
-  useFoodList({ fetchListOnMount: true })
+const {
+  isLoading,
+  foodList,
+  totalItems,
+  queryParams,
+  fetchFoods,
+  handleSearch,
+  handleDelete,
+  showFormDialog,
+  editingFood,
+  isFormSubmitting,
+  openCreate,
+  openEdit,
+  submitForm,
+} = useFoodList({ fetchListOnMount: true })
 
 const viewMode = ref<'grid' | 'list'>('grid')
-const showDialog = ref(false)
-const editingFood = ref<FoodItem | null>(null)
-
-const openCreate = () => {
-  editingFood.value = null
-  showDialog.value = true
-}
-const openEdit = (food: FoodItem) => {
-  editingFood.value = { ...food }
-  showDialog.value = true
-}
-const handleSuccess = () => fetchFoods()
 </script>
 
 <template>
@@ -91,7 +90,12 @@ const handleSuccess = () => fetchFoods()
       @change="fetchFoods"
     />
 
-    <FoodFormDialog v-model="showDialog" :edit-data="editingFood" @success="handleSuccess" />
+    <FoodFormDialog
+      v-model="showFormDialog"
+      :edit-data="editingFood"
+      :loading="isFormSubmitting"
+      @submit="submitForm"
+    />
 
     <button @click="openCreate()" class="app-fab-glass">
       <el-icon><i-ep-plus /></el-icon>

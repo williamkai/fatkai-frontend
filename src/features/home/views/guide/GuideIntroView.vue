@@ -117,20 +117,20 @@ const { profileModulesHref } = useSiteGuideModuleCta()
 
     <section id="guide-module-other" class="space-y-4 sm:space-y-5 scroll-mt-28">
       <h2 class="text-xl sm:text-2xl font-black text-gray-900 dark:text-white text-center">
-        筆記與檔案（施工中／暫不開放）
+        筆記與檔案
       </h2>
       <BaseCard
-        class="border border-amber-200/90 bg-gradient-to-b from-amber-50/90 to-white p-5 sm:p-6! dark:border-amber-900/45 dark:from-amber-950/25 dark:to-zinc-900/85"
+        class="border border-indigo-200/90 bg-gradient-to-b from-indigo-50/90 to-white p-5 sm:p-6! dark:border-indigo-900/45 dark:from-indigo-950/25 dark:to-zinc-900/85"
       >
         <div
           class="space-y-3 text-sm leading-relaxed text-gray-700 sm:text-base dark:text-gray-200"
         >
           <p class="m-0">
-            <strong>筆記、檔案</strong
-            >模組目前為<strong>功能開發與站方自用</strong>（例如內部筆記），<strong>尚未對外公開申請或釋出完整規範</strong>；側欄若仍保留指南入口，僅供預覽框架，實際權限與開放時程以站方公告為準。
+            <strong>筆記</strong
+            >與<strong>檔案</strong>模組已開放申請：於模組廣場開通後即可使用。撰寫筆記需開通<strong>筆記（NOTE）</strong>；若要在內文<strong>貼圖／上傳圖片</strong>，另需開通<strong>檔案（FILES）</strong>。
           </p>
           <p class="m-0 text-gray-600 dark:text-gray-400">
-            正式對外開放後，將於本頁補上與其他模組一致之<strong>使用說明與遵守事項</strong>；現階段無需套用公開資料庫類之共用規範條款。
+            詳細操作見側欄「筆記功能導覽」「檔案模組說明」；獨立檔案管理介面可能仍以筆記貼圖為主使用情境，以站上實際入口為準。
           </p>
         </div>
       </BaseCard>

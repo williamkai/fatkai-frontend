@@ -25,21 +25,27 @@ export function useBaseList<T, P extends BasePaginationParams>(
 
   const queryParams = reactive<P>({ ...initialParams }) as P
 
+  /** latest-wins：快速換頁／搜尋時丟棄過期回應 */
+  let fetchGen = 0
+
   const fetchData = async () => {
+    const gen = ++fetchGen
     isLoading.value = true
     try {
       const res = await api.list(queryParams)
 
+      if (gen !== fetchGen) return
       if (res.result) {
         list.value = res.data.items
         total.value = res.data.total
       }
     } catch (error: unknown) {
+      if (gen !== fetchGen) return
       list.value = []
       total.value = 0
       showComposableApiErrorToast(error, '載入失敗', { silentCodes: ['RES_NOT_FOUND'] })
     } finally {
-      isLoading.value = false
+      if (gen === fetchGen) isLoading.value = false
     }
   }
 

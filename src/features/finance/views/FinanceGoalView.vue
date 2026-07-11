@@ -1,12 +1,24 @@
 <script setup lang="ts">
-import type { GoalItem, GoalStatus } from '../types'
+import type { CreateGoalData, GoalItem, GoalStatus, UpdateGoalData } from '../types'
 
-const { list, isLoading, queryParams, fetchData, handleDelete, archiveGoal } = useFinanceGoals({
+const {
+  list,
+  goalsForBinding,
+  isLoading,
+  queryParams,
+  fetchData,
+  createGoal,
+  updateGoal,
+  handleDelete,
+  archiveGoal,
+} = useFinanceGoals({
   fetchListOnMount: true,
 })
+const { list: accounts } = useFinanceAccounts({ fetchListOnMount: true })
 
 const showDialog = ref(false)
 const editingItem = ref<GoalItem | null>(null)
+const isSubmitting = ref(false)
 
 const openCreate = () => {
   editingItem.value = null
@@ -18,7 +30,25 @@ const openEdit = (item: GoalItem) => {
   showDialog.value = true
 }
 
-const handleSuccess = () => fetchData()
+const handleSubmit = async (data: CreateGoalData | UpdateGoalData, id?: number): Promise<void> => {
+  isSubmitting.value = true
+  try {
+    let success = false
+    if (id !== undefined) {
+      success = await updateGoal(id, data as UpdateGoalData)
+    } else {
+      success = await createGoal(data as CreateGoalData)
+    }
+    // create／update 已內建 fetchData + fetchGoalsForBinding
+    if (success) {
+      showDialog.value = false
+      editingItem.value = null
+    }
+  } finally {
+    isSubmitting.value = false
+  }
+}
+
 const handleArchive = async (item: GoalItem) => {
   await archiveGoal(item.id)
 }
@@ -112,7 +142,14 @@ const totalProgress = computed(() => {
       </div>
     </div>
 
-    <GoalFormDialog v-model="showDialog" :edit-data="editingItem" @success="handleSuccess" />
+    <GoalFormDialog
+      v-model="showDialog"
+      :edit-data="editingItem"
+      :accounts="accounts"
+      :goals="goalsForBinding"
+      :loading="isSubmitting"
+      @submit="handleSubmit"
+    />
 
     <button class="app-fab-glass" @click="openCreate">
       <el-icon><i-ep-plus /></el-icon>

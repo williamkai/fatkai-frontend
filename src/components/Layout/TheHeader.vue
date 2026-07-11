@@ -20,11 +20,9 @@ const links = computed<MenuItem[]>(() => {
   }
 
   const authBaseLinks: MenuItem[] = [{ name: '首頁', path: '/' }]
-  const canViewDashboard = [
-    SystemModuleCode.DIET_LOG,
-    SystemModuleCode.WORKOUT_LOG,
-    SystemModuleCode.BODY_METRIC,
-  ].some((moduleCode) => authStore.hasModule(moduleCode))
+  const canViewDashboard = [SystemModuleCode.DIET_LOG, SystemModuleCode.WORKOUT_LOG].some(
+    (moduleCode) => authStore.hasModule(moduleCode),
+  )
 
   const authMenuGroups: MenuItem[] = [
     ...(canViewDashboard
@@ -46,8 +44,20 @@ const links = computed<MenuItem[]>(() => {
     {
       name: '紀錄',
       children: [
-        { name: '飲食紀錄', path: '/diet-log', requiredModule: SystemModuleCode.DIET_LOG },
-        { name: '健身紀錄', path: '/workout-log', requiredModule: SystemModuleCode.WORKOUT_LOG },
+        {
+          name: '飲食紀錄',
+          path: '/diet-log',
+          requiredModulesAll: [
+            SystemModuleCode.DIET_LOG,
+            SystemModuleCode.BODY_METRIC,
+            SystemModuleCode.FOOD_LIB,
+          ],
+        },
+        {
+          name: '健身紀錄',
+          path: '/workout-log',
+          requiredModulesAll: [SystemModuleCode.WORKOUT_LOG, SystemModuleCode.EXERCISE_LIB],
+        },
         { name: '體態紀錄', path: '/body-metric', requiredModule: SystemModuleCode.BODY_METRIC },
       ],
     },
@@ -77,6 +87,9 @@ const links = computed<MenuItem[]>(() => {
       if (!group.children) return group
 
       const validChildren = group.children.filter((child) => {
+        if (child.requiredModulesAll && child.requiredModulesAll.length > 0) {
+          return child.requiredModulesAll.every((moduleCode) => authStore.hasModule(moduleCode))
+        }
         if (!child.requiredModule) return true
         return authStore.hasModule(child.requiredModule)
       })

@@ -48,11 +48,18 @@ export interface UserDetail {
   profile: UserProfile | null
 }
 
+export type ModuleAccessStatus = 'pending' | 'active' | 'rejected' | 'revoked'
+
 export interface AvailableModule {
   code: string
   name: string
   description: string | null
-  current_status: 'none' | 'pending' | 'active' | 'rejected'
+  current_status: 'none' | ModuleAccessStatus
+}
+
+export interface ModuleApplyResult {
+  status: ModuleAccessStatus
+  detail: string
 }
 
 export interface RegisterData {

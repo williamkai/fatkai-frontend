@@ -9,7 +9,7 @@ import { getVditorCodeHighlightStyle } from '../constants/vditor-highlight-theme
 
 /** 與 Vditor 預設工具列一致，但移除內建全螢幕（避免與版面／z-index 衝突） */
 type VditorCtorOptions = NonNullable<ConstructorParameters<typeof Vditor>[1]>
-const VDITOR_TOOLBAR: NonNullable<VditorCtorOptions['toolbar']> = [
+const VDITOR_TOOLBAR_BASE: NonNullable<VditorCtorOptions['toolbar']> = [
   'emoji',
   'headings',
   'bold',
@@ -88,7 +88,12 @@ const isVditorReady = ref(false)
 const editorHeight = ref(clampEditorHeight(props.initialEditorHeight))
 const themeStore = useThemeStore()
 const noteReaderStore = useNoteReaderStore()
-const { uploadImage } = useNoteUpload()
+const { uploadImage, canUploadImages } = useNoteUpload()
+
+const vditorToolbar = computed((): NonNullable<VditorCtorOptions['toolbar']> => {
+  if (canUploadImages.value) return VDITOR_TOOLBAR_BASE
+  return VDITOR_TOOLBAR_BASE.filter((item) => item !== 'upload')
+})
 
 const contentStyle = computed(() => ({
   '--note-content-font-size': noteReaderStore.contentFontSize,
@@ -114,7 +119,7 @@ const initVditor = () => {
 
   vditorInstance.value = new Vditor(vditorRef.value, {
     height: editorHeight.value,
-    toolbar: VDITOR_TOOLBAR,
+    toolbar: vditorToolbar.value,
     mode: 'ir',
     customWysiwygToolbar: noopCustomWysiwygToolbar,
     value: props.modelValue,
@@ -195,6 +200,18 @@ watch(
 
 <template>
   <div class="vditor-wrapper" :style="contentStyle">
+    <el-alert v-if="!canUploadImages" type="warning" show-icon :closable="false" class="mb-3!">
+      <template #title>貼圖需檔案模組</template>
+      <p class="text-sm leading-relaxed m-0">
+        目前可編輯文字筆記；內文上傳或貼上圖片需另開通
+        <strong>檔案模組（FILES）</strong>。說明見
+        <RouterLink
+          to="/guide/file"
+          class="text-indigo-600 dark:text-indigo-400 underline underline-offset-2"
+          >檔案保存導覽</RouterLink
+        >，或至帳戶設定的模組廣場申請。
+      </p>
+    </el-alert>
     <div class="editor-controls-row">
       <NoteFontSizeControl />
       <div class="editor-height-row">

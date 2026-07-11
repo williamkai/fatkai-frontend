@@ -4,6 +4,7 @@
  * 僅傳輸與認證層；業務邏輯請放在 composable 或 feature 內。
  */
 import type { ApiResponse } from '@/core/types'
+import type { RefreshPayload } from '@/features/auth/types'
 import type {
   AxiosError,
   AxiosInstance,
@@ -16,20 +17,8 @@ import axios from 'axios'
 import { AppError } from './errors'
 import { handleError } from './handlingErrors'
 
-interface RefreshSessionUser {
-  username: string | null
-  nickname: string | null
-  role_name: string
-  gender: string | null
-  active_modules: string[]
-}
-
-interface RefreshResponse {
-  access_token: string
-  refresh_token: string
-  token_type: string
-  user: RefreshSessionUser
-}
+/** 與後端 Token／auth RefreshPayload 同形（含完整 UserInfo） */
+type RefreshResponse = RefreshPayload
 
 export interface AuthHandlers {
   onRefreshSuccess: (data: RefreshResponse) => void
@@ -257,7 +246,9 @@ class RequestHttp {
   }
 }
 
-const initialBaseURL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'
+const initialBaseURL = import.meta.env.DEV
+  ? import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'
+  : (import.meta.env.VITE_API_BASE_URL ?? '')
 
 export default new RequestHttp({
   baseURL: initialBaseURL,

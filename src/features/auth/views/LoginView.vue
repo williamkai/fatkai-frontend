@@ -3,30 +3,9 @@ import type { FormInstance, FormRules } from 'element-plus'
 import TurnstileField from '../components/TurnstileField.vue'
 import type { LoginData } from '../types'
 
-const route = useRoute()
-const router = useRouter()
-const authStore = useAuthStore()
-const { login, googleLogin, isLoading } = useAuth()
-
-const handleGoogleLogin = () => {
-  googleLogin()
-}
-
-// 與 refresh 失敗、AUTH_TOKEN_INVALID 導向之 ?expired=1 對齊
-onMounted(() => {
-  if (route.query.expired === '1') {
-    ElMessage.warning('登入已過期，請重新登入')
-    void router.replace({ path: '/login', query: {} })
-  }
-})
+const { isLoading, loginForm, turnstileToken, submitLogin, startGoogleLogin } = useLoginFlow()
 
 const formRef = ref<FormInstance>()
-const loginForm = reactive({
-  username: '',
-  password: '',
-})
-
-const turnstileToken = ref('')
 const turnstileFieldRef = ref<InstanceType<typeof TurnstileField> | null>(null)
 
 type LoginFormFields = Pick<LoginData, 'username' | 'password'>
@@ -35,33 +14,8 @@ const rules = reactive<FormRules<LoginFormFields>>({
   password: [{ required: true, message: '請輸入密碼', trigger: 'blur' }],
 })
 
-const handleSubmit = async () => {
-  if (isLoading.value || !formRef.value) return
-
-  await formRef.value.validate(async (valid) => {
-    if (!valid) return
-
-    if (!turnstileToken.value) {
-      ElMessage.warning('請先完成人機驗證')
-      return
-    }
-
-    const payload: LoginData = {
-      username: loginForm.username,
-      password: loginForm.password,
-      turnstile_token: turnstileToken.value,
-    }
-
-    const data = await login(payload)
-    if (data) {
-      authStore.loginSuccess(data)
-      const hasGender = Boolean(data.user.gender?.trim())
-      void router.push(hasGender ? '/home' : { name: 'OnboardingIntro' })
-    } else {
-      loginForm.password = ''
-      turnstileFieldRef.value?.reset()
-    }
-  })
+const handleSubmit = () => {
+  void submitLogin(formRef.value, () => turnstileFieldRef.value?.reset())
 }
 </script>
 
@@ -151,7 +105,7 @@ const handleSubmit = async () => {
           size="large"
           :loading="isLoading"
           class="w-full rounded-xl! h-12! font-bold! border-gray-300! hover:border-gray-400! text-gray-700! dark:text-gray-200! dark:border-gray-600! dark:hover:border-gray-500!"
-          @click="handleGoogleLogin"
+          @click="startGoogleLogin"
         >
           <template #default>
             <svg

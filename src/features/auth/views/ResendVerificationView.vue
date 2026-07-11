@@ -2,13 +2,11 @@
 import type { FormInstance, FormRules } from 'element-plus'
 import TurnstileField from '../components/TurnstileField.vue'
 
-const { resendVerification, isLoading } = useAuth()
-const formRef = ref<FormInstance>()
+const { isLoading, isSent, form, turnstileToken, submitResend } = useResendVerificationFlow()
 
-const turnstileToken = ref('')
+const formRef = ref<FormInstance>()
 const turnstileFieldRef = ref<InstanceType<typeof TurnstileField> | null>(null)
 
-const form = reactive({ email: '' })
 const rules = reactive<FormRules>({
   email: [
     { required: true, message: '請輸入電子信箱', trigger: 'blur' },
@@ -16,29 +14,8 @@ const rules = reactive<FormRules>({
   ],
 })
 
-const isSent = ref(false)
-
-const handleSubmit = async () => {
-  if (isLoading.value || !formRef.value) return
-
-  await formRef.value.validate(async (valid) => {
-    if (!valid) return
-
-    if (!turnstileToken.value) {
-      ElMessage.warning('請先完成人機驗證')
-      return
-    }
-
-    const success = await resendVerification({
-      email: form.email,
-      turnstile_token: turnstileToken.value,
-    })
-    if (success) {
-      isSent.value = true
-    } else {
-      turnstileFieldRef.value?.reset()
-    }
-  })
+const handleSubmit = () => {
+  void submitResend(formRef.value, () => turnstileFieldRef.value?.reset())
 }
 </script>
 

@@ -24,18 +24,17 @@ const props = defineProps<{
   accounts: AccountItem[]
   incomeCategories: CategoryItem[]
   expenseCategories: CategoryItem[]
+  loading?: boolean
 }>()
 
 const emit = defineEmits<{
   (e: 'update:modelValue', val: boolean): void
-  (e: 'success'): void
+  (e: 'submit', data: CreateTransactionData | UpdateTransactionData, id?: number): void
 }>()
 
-const { createTransaction, updateTransaction } = useFinanceTransactions({ fetchListOnMount: false })
 const { amountHidden, toggleAmountHidden, maskAmount } = useFinancePrivacy()
 
 const formRef = ref<FormInstance>()
-const isSubmitting = ref(false)
 const isEditMode = computed(() => !!props.editData)
 
 const defaultForm = (): CreateTransactionData => ({
@@ -205,46 +204,35 @@ watch(
   { immediate: true },
 )
 
-watch(
-  () => formData.transaction_type,
-  () => {
-    formData.category_id = null
-    formData.transfer_account_id = null
-  },
-)
+const selectTransactionType = (type: TransactionType): void => {
+  if (formData.transaction_type === type) return
+  formData.transaction_type = type
+  formData.category_id = null
+  formData.transfer_account_id = null
+}
 
 const handleSubmit = async () => {
-  if (!formRef.value) return
-  await formRef.value.validate(async (valid) => {
+  if (props.loading || !formRef.value) return
+  await formRef.value.validate((valid) => {
     if (!valid) return
-    isSubmitting.value = true
-    try {
-      // el-date-picker 回傳本地時間字串（YYYY-MM-DDTHH:mm），提交前轉成 UTC ISO
-      const [datePart, timePart] = formData.transaction_at.split('T') as [string, string]
-      const transactionAtUtc = encodeLocalYmdAndTimeToApiIsoUtc(datePart, timePart)
+    // el-date-picker 回傳本地時間字串（YYYY-MM-DDTHH:mm），提交前轉成 UTC ISO
+    const [datePart, timePart] = formData.transaction_at.split('T') as [string, string]
+    const transactionAtUtc = encodeLocalYmdAndTimeToApiIsoUtc(datePart, timePart)
 
-      let success = false
-      if (isEditMode.value && props.editData?.id) {
-        const updatePayload: UpdateTransactionData = {
-          amount: formData.amount,
-          transaction_at: transactionAtUtc,
-          merchant: formData.merchant,
-          description: formData.description,
-          note: formData.note,
-        }
-        if (formData.category_id != null) {
-          updatePayload.category_id = formData.category_id
-        }
-        success = await updateTransaction(props.editData.id, updatePayload)
-      } else {
-        success = await createTransaction({ ...formData, transaction_at: transactionAtUtc })
+    if (isEditMode.value && props.editData?.id) {
+      const updatePayload: UpdateTransactionData = {
+        amount: formData.amount,
+        transaction_at: transactionAtUtc,
+        merchant: formData.merchant,
+        description: formData.description,
+        note: formData.note,
       }
-      if (success) {
-        emit('success')
-        emit('update:modelValue', false)
+      if (formData.category_id != null) {
+        updatePayload.category_id = formData.category_id
       }
-    } finally {
-      isSubmitting.value = false
+      emit('submit', updatePayload, props.editData.id)
+    } else {
+      emit('submit', { ...formData, transaction_at: transactionAtUtc })
     }
   })
 }
@@ -259,7 +247,7 @@ const handleClose = () => {
   <BaseFormDialog
     :model-value="modelValue"
     :title="isEditMode ? '編輯交易' : '新增交易'"
-    :loading="isSubmitting"
+    :loading="loading"
     :confirm-text="isEditMode ? '儲存變更' : '確認新增'"
     width="580px"
     @update:model-value="emit('update:modelValue', $event)"
@@ -284,7 +272,7 @@ const handleClose = () => {
                 ? `border-color: ${opt.color}; color: ${opt.color}; background: ${opt.color}18`
                 : undefined
             "
-            @click="formData.transaction_type = opt.value"
+            @click="selectTransactionType(opt.value)"
           >
             {{ opt.label }}
           </button>

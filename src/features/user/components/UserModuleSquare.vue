@@ -1,5 +1,13 @@
 <script setup lang="ts">
+import { SystemModuleCode } from '@/core/types'
+import { MODULE_PAGE_DEPENDENCY_HINTS } from '@/features/home/data/guideModules'
+
 const { modules, isLoadingModules, applyModule } = useUserModule()
+
+const dependencyHint = (code: string): string | undefined => {
+  if (!(Object.values(SystemModuleCode) as string[]).includes(code)) return undefined
+  return MODULE_PAGE_DEPENDENCY_HINTS[code as SystemModuleCode]
+}
 </script>
 
 <template>
@@ -35,20 +43,40 @@ const { modules, isLoadingModules, applyModule } = useUserModule()
           <el-tag v-else-if="mod.current_status === 'rejected'" type="danger" effect="light" round
             >已拒絕</el-tag
           >
+          <el-tag v-else-if="mod.current_status === 'revoked'" type="danger" effect="light" round
+            >已撤銷</el-tag
+          >
           <el-tag v-else type="info" effect="light" round>未開通</el-tag>
         </div>
 
-        <p class="text-sm text-gray-500 dark:text-gray-400 flex-1 mb-6 leading-relaxed">
+        <p
+          class="text-sm text-gray-500 dark:text-gray-400 flex-1 leading-relaxed"
+          :class="dependencyHint(mod.code) ? 'mb-2' : 'mb-6'"
+        >
           {{ mod.description || '暫無描述' }}
+        </p>
+        <p
+          v-if="dependencyHint(mod.code)"
+          class="text-xs text-amber-700 dark:text-amber-400/90 mb-6 leading-relaxed"
+        >
+          {{ dependencyHint(mod.code) }}
         </p>
 
         <div class="mt-auto">
           <button
-            v-if="mod.current_status === 'none' || mod.current_status === 'rejected'"
+            v-if="
+              mod.current_status === 'none' ||
+              mod.current_status === 'rejected' ||
+              mod.current_status === 'revoked'
+            "
             @click="applyModule(mod.code, mod.name)"
             class="w-full py-2.5 rounded-xl text-sm font-bold bg-indigo-600 hover:bg-indigo-700 text-white transition-colors active:scale-[0.98]"
           >
-            {{ mod.current_status === 'rejected' ? '重新申請' : '立即申請' }}
+            {{
+              mod.current_status === 'rejected' || mod.current_status === 'revoked'
+                ? '重新申請'
+                : '立即申請'
+            }}
           </button>
           <button
             v-else-if="mod.current_status === 'pending'"

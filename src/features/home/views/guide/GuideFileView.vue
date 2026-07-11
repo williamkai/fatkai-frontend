@@ -4,7 +4,7 @@
   <div class="space-y-8 sm:space-y-10 pb-12">
     <BasePageHeader
       title="檔案保存導覽"
-      subtitle="說明檔案模組與筆記、內嵌圖片之關係（獨立檔案管理尚未開放）"
+      subtitle="說明檔案模組：上傳與保存（筆記貼圖依賴此模組）"
       icon="/images/file/file.png"
       theme="indigo"
       layout="center"
@@ -16,15 +16,16 @@
       </h2>
       <BaseCard class="p-5 sm:p-7!">
         <p class="text-sm sm:text-base text-gray-600 dark:text-gray-300 leading-relaxed mb-4">
-          站上可能顯示<strong>檔案</strong>或<strong>儲存空間</strong>相關模組，主要目的是<strong>支援筆記等功能的上傳與保存</strong>：例如在筆記內文<strong>貼上圖片</strong>時，後端需有地方存放該圖檔並與筆記內容關聯。因此「檔案」模組與<strong>筆記模組</strong>在產品上常為<strong>綁定關係</strong>，而非先提供完整的獨立檔案總管或任意上傳入口。
+          <strong>檔案模組（FILES）</strong
+          >負責圖片上傳與保存。撰寫筆記需<strong>筆記模組</strong>；若要在筆記內文<strong>貼上或上傳圖片</strong>，還須另開通本模組，否則編輯器會隱藏上傳按鈕並拒絕貼圖上傳。
         </p>
         <p class="text-sm sm:text-base text-gray-600 dark:text-gray-300 leading-relaxed mb-4">
-          目前<strong>獨立的檔案管理／瀏覽介面並未全面開放</strong>，或仍在規劃中；一般使用者<strong>無需單獨進入檔案頁</strong>即可完成筆記撰寫與貼圖。若你主要需求是寫筆記與插入圖片，請優先參考
+          目前<strong>獨立的檔案管理／瀏覽介面並未全面開放</strong>，或仍在規劃中；一般使用者多半在筆記編輯時使用上傳能力，無需單獨進入檔案頁。貼圖與刪除連動說明見
           <RouterLink
             to="/guide/note"
             class="text-indigo-600 dark:text-indigo-400 underline underline-offset-2"
             >筆記功能導覽</RouterLink
-          >（內文貼圖、自動上傳與刪除連動說明）。
+          >。
         </p>
         <el-alert type="warning" show-icon :closable="false">
           <template #title>導覽頁面性質</template>

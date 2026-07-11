@@ -1,13 +1,24 @@
+import type { Ref } from 'vue'
+
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { confirmAndDelete } from '@/core/ui/confirmDelete'
 import { noteAPI } from '../api'
-import type { NoteCreate, NoteUpdate } from '../types'
+import type { NoteCreate, NoteRead, NoteUpdate } from '../types'
 
-export function useNote() {
+export interface UseNoteReturn {
+  isLoading: Ref<boolean>
+  isSaving: Ref<boolean>
+  getNote: (id: number) => Promise<NoteRead | null>
+  createNote: (data: NoteCreate) => Promise<NoteRead | null>
+  updateNote: (id: number, data: NoteUpdate) => Promise<NoteRead | null>
+  deleteNote: (id: number) => Promise<boolean>
+}
+
+export function useNote(): UseNoteReturn {
   const isLoading = ref(false)
   const isSaving = ref(false)
 
-  const getNote = async (id: number) => {
+  const getNote = async (id: number): Promise<NoteRead | null> => {
     isLoading.value = true
     try {
       const res = await noteAPI.getById(id)
@@ -20,7 +31,7 @@ export function useNote() {
     }
   }
 
-  const createNote = async (data: NoteCreate) => {
+  const createNote = async (data: NoteCreate): Promise<NoteRead | null> => {
     isSaving.value = true
     try {
       const res = await noteAPI.create(data)
@@ -34,7 +45,7 @@ export function useNote() {
     }
   }
 
-  const updateNote = async (id: number, data: NoteUpdate) => {
+  const updateNote = async (id: number, data: NoteUpdate): Promise<NoteRead | null> => {
     isSaving.value = true
     try {
       const res = await noteAPI.update(id, data)
@@ -48,7 +59,7 @@ export function useNote() {
     }
   }
 
-  const deleteNote = async (id: number) => {
+  const deleteNote = async (id: number): Promise<boolean> => {
     return confirmAndDelete(
       async () => {
         const res = await noteAPI.delete(id)

@@ -79,13 +79,13 @@ npm run dev
 | `auth` | 認證 | 無（公開） | 登入、登出、Cloudflare Turnstile 人機驗證 |
 | `onboarding` | 初次設定 | 無（需登入） | 新用戶性別與基本資料填寫，完成後才能使用各模組 |
 | `user` | 個人資料 | 無（需登入） | 查看／編輯個人資訊、頭像、更改密碼 |
-| `food-library` | 食物庫 | `FOOD_LIB` | 瀏覽公開食物項目、管理私人食物、營養素詳情 |
-| `exercise-library` | 動作庫 | `EXERCISE_LIB` | 瀏覽公開動作、管理私人動作、目標肌群篩選 |
-| `diet-log` | 飲食日誌 | `DIET_LOG` | 以日為單位記錄飲食攝取；Basket 批次選取 Food Item 後送出；每日總熱量與營養素匯總 |
-| `workout-log` | 訓練日誌 | `WORKOUT_LOG` | 記錄單次訓練使用的 Exercise；週／月／自訂區間查歷史 |
+| `food-library` | 食物庫 | `FOOD_LIB` | 瀏覽與協作公開食物（Wiki）；手動新增為公開 root；Diet 引用時自動 fork 私人副本 |
+| `exercise-library` | 動作庫 | `EXERCISE_LIB` | 瀏覽與協作公開動作（Wiki）；手動新增為公開 root；Workout 引用時自動 fork 私人副本 |
+| `diet-log` | 飲食日誌 | `DIET_LOG`（進頁另需 `BODY_METRIC`、`FOOD_LIB`） | 以日為單位記錄飲食攝取；Basket 批次選取 Food Item 後送出；每日總熱量與營養素匯總 |
+| `workout-log` | 訓練日誌 | `WORKOUT_LOG`（進頁另需 `EXERCISE_LIB`） | 記錄單次訓練使用的 Exercise；週／月／自訂區間查歷史 |
 | `body-metric` | 身體數據 | `BODY_METRIC` | 體重、身高、體脂率記錄；後端推算 BMR / TDEE / 目標卡路里 |
 | `note` | 筆記 | `NOTE` | Markdown 筆記（Vditor 編輯器）；標籤、`private`/`public` 可見性；公開文章可在首頁瀏覽 |
-| `file` | 檔案 | `FILE` | 個人檔案上傳與管理 |
+| `file` | 檔案 | `FILES` | 個人檔案上傳與管理 |
 | `finance` | 財務 | `FINANCE` | 收支記錄 |
 | `analytics` | 分析儀表板 | 任一（飲食／健身／身體數據） | 聚合多模組資料的圖表儀表板；依已開通模組顯示對應 Tab |
 | `admin` | 後台管理 | 無（限 `admin` 角色） | 用戶管理、角色管理、模組申請審核、檔案管理 |
@@ -121,7 +121,7 @@ View（模板） → composable（狀態 / 流程） → feature api（HTTP 呼�
 ```
 router.beforeEach
   └─ mergeRouteMetaFromMatched()   合併巢狀 meta
-  └─ evaluateRouteAccess()         純函式：requiresAuth / allowedRoles / requiredModule
+  └─ evaluateRouteAccess()         純函式：requiresAuth / allowedRoles / requiredModule(s)
         ├─ 未通過 → 導向登入或首頁、顯示 ElMessageBox 提示
         └─ 通過   → next()
 ```
@@ -240,12 +240,12 @@ features/<name>/
 ```
 router/index.ts
 ├── MainLayout（path: /）
-│   ├── home routes        /、/about、/articles、/guide/**
+│   ├── home routes        /（name: home）、/about、/articles、/guide/**
 │   ├── analytics          /analytics（需任一模組）
 │   ├── food-library       /food-library/**（需 FOOD_LIB）
 │   ├── exercise-library   /exercise-library/**（需 EXERCISE_LIB）
-│   ├── diet-log           /diet-log/**（需 DIET_LOG）
-│   ├── workout-log        /workout-log/**（需 WORKOUT_LOG）
+│   ├── diet-log           /diet-log/**（需 DIET_LOG + BODY_METRIC + FOOD_LIB）
+│   ├── workout-log        /workout-log/**（需 WORKOUT_LOG + EXERCISE_LIB）
 │   ├── body-metric        /body-metric/**（需 BODY_METRIC）
 │   ├── auth               /login、/logout
 │   ├── user               /profile/**（需登入）
@@ -268,6 +268,7 @@ router/index.ts
 | `allowedRoles` | `UserRole[]` | 限定角色（如 `[UserRole.ADMIN]`） |
 | `requiredModule` | `SystemModuleCode` | 需開通特定模組 |
 | `requiredModulesAny` | `SystemModuleCode[]` | 開通任一模組即可（analytics 使用） |
+| `requiredModulesAll` | `SystemModuleCode[]` | 須同時開通陣列內所有模組（diet-log／workout-log） |
 | `skipGenderGate` | `boolean` | 略過「需先填基本資料」守衛（onboarding 頁自身使用） |
 
 ---
@@ -364,7 +365,7 @@ Build 後自動生成：`src/auto-imports.d.ts`、`src/components.d.ts`（在 `.
 
 | 變數 | 說明 |
 |------|------|
-| `VITE_API_BASE_URL` | 後端 API 根路徑（如 `http://localhost:8000`） |
+| `VITE_API_BASE_URL` | 後端 API 根路徑。本機開發可省略（fallback `http://localhost:8000`）。**production build 必須提供**（CI／`.env.production`／環境變數）；同源反向代理請明確設空字串 `VITE_API_BASE_URL=` |
 | `VITE_TURNSTILE_SITE_KEY` | Cloudflare Turnstile Site Key（登入頁人機驗證） |
 | `VITE_APP_VERSION` | 應用版本，**由 Vite define 從 `package.json` 自動注入**，無需手動填寫 |
 
@@ -378,13 +379,15 @@ Build 後自動生成：`src/auto-imports.d.ts`、`src/components.d.ts`（在 `.
 
 ```sh
 npm ci
+# production build 前請注入 VITE_API_BASE_URL（同源可設空字串）
+export VITE_API_BASE_URL=https://api.example.com
 npm run type-check    # 可選：build 已內含，單獨跑較易定位型別錯誤
 npm run lint          # 或 npx eslint .
 npm run build
 npm run preview       # 可選：本機 smoke test
 ```
 
-**最小關卡**（時間緊）：`npm ci && npm run build`（已含型別檢查）。
+**最小關卡**（時間緊）：`npm ci && VITE_API_BASE_URL=… npm run build`（已含型別檢查；缺 API env 時 build 會 fail-fast）。
 
 ---
 

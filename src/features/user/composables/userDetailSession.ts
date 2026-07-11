@@ -50,6 +50,8 @@ export function applyUserDetailToAuthStore(data: UserDetail): void {
   const gender = genderRaw != null && String(genderRaw).trim() !== '' ? String(genderRaw) : null
 
   const patch: Partial<UserInfo> = {
+    id: data.id,
+    user_uuid: data.user_uuid,
     username: data.username,
     role_name: data.role_name,
     nickname: data.profile?.nickname ?? null,

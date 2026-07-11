@@ -123,6 +123,8 @@ export function useAnalyticsDiet(): UseAnalyticsDietReturn {
     selectedMonth.value = null
   }
 
+  let fetchGen = 0
+
   const fetchData = async () => {
     const { startDate, endDate } = filters.value
     const spanDays = getInclusiveCalendarDaySpan(startDate, endDate)
@@ -131,6 +133,7 @@ export function useAnalyticsDiet(): UseAnalyticsDietReturn {
       return
     }
 
+    const gen = ++fetchGen
     isLoading.value = true
     selectedMonth.value = null
     try {
@@ -138,6 +141,7 @@ export function useAnalyticsDiet(): UseAnalyticsDietReturn {
         start_date: filters.value.startDate,
         end_date: filters.value.endDate,
       })
+      if (gen !== fetchGen) return
       if (response.result) {
         data.value = response.data
         appliedQuery.value = {
@@ -147,12 +151,15 @@ export function useAnalyticsDiet(): UseAnalyticsDietReturn {
         clearInvalidSelectedMonth()
       }
     } catch (error) {
+      if (gen !== fetchGen) return
       data.value = null
       appliedQuery.value = null
       showComposableApiErrorToast(error, '載入飲食分析資料失敗，請稍後再試')
     } finally {
-      isLoading.value = false
-      hasFetched.value = true
+      if (gen === fetchGen) {
+        isLoading.value = false
+        hasFetched.value = true
+      }
     }
   }
 

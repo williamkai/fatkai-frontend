@@ -2,23 +2,16 @@ import request from '@/core/http/request'
 import type { PaginatedData } from '@/core/types'
 import type {
   AccessLogQueryParams,
-  CreateSystemModuleData,
   SystemModuleItem,
   UpdateSystemModuleData,
   UserModuleAccessItem,
 } from '../types'
 
 export const adminModuleAPI = {
-  // Module CRUD
   listModules: () => request.get<SystemModuleItem[]>('/v1/admin/modules'),
-
-  createModule: (data: CreateSystemModuleData) =>
-    request.post<SystemModuleItem>('/v1/admin/modules', data),
 
   updateModule: (id: number, data: UpdateSystemModuleData) =>
     request.patch<SystemModuleItem>(`/v1/admin/modules/${id}`, data),
-
-  deleteModule: (id: number) => request.delete<boolean>(`/v1/admin/modules/${id}`),
 
   // User module permissions
   getUserModules: (userId: number) =>

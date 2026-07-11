@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import type { ExerciseItem } from '../types'
-
 const {
   isLoading,
   exerciseList,
@@ -10,21 +8,15 @@ const {
   handleSearch,
   handleSortChange,
   handleDelete,
+  showFormDialog,
+  editingItem,
+  isFormSubmitting,
+  openCreate,
+  openEdit,
+  submitForm,
 } = useExerciseList({ fetchListOnMount: true })
 
 const viewMode = ref<'grid' | 'list'>('grid')
-const showDialog = ref(false)
-const editingItem = ref<ExerciseItem | null>(null)
-
-const openCreate = () => {
-  editingItem.value = null
-  showDialog.value = true
-}
-const openEdit = (item: ExerciseItem) => {
-  editingItem.value = item
-  showDialog.value = true
-}
-const handleSuccess = () => fetchExercises()
 </script>
 
 <template>
@@ -101,7 +93,12 @@ const handleSuccess = () => fetchExercises()
       @change="fetchExercises"
     />
 
-    <ExerciseFormDialog v-model="showDialog" :edit-data="editingItem" @success="handleSuccess" />
+    <ExerciseFormDialog
+      v-model="showFormDialog"
+      :edit-data="editingItem"
+      :loading="isFormSubmitting"
+      @submit="submitForm"
+    />
     <button @click="openCreate()" class="app-fab-glass">
       <el-icon><i-ep-plus /></el-icon>
     </button>

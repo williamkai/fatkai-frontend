@@ -2,7 +2,7 @@
 import { useResponsiveDatePickerPlacement } from '@/composables/useResponsiveDatePickerPlacement'
 
 const authStore = useAuthStore()
-const { isLoadingProfile, isSavingProfile, profileForm, updateProfile } = useUserProfile()
+const { isLoadingProfile, isSavingProfile, profileForm, saveProfile } = useUserProfile()
 const { pickerPlacement, pickerPopperOptions } = useResponsiveDatePickerPlacement()
 
 const macrosTotal = computed(() => {
@@ -13,15 +13,6 @@ const macrosTotal = computed(() => {
 })
 
 const { calorieOffsetHint, targetWeightHint } = useDietGoalHints(() => profileForm.goal_type)
-
-const saveProfile = async () => {
-  if (macrosTotal.value !== 100) {
-    ElMessage.warning(`三大營養素比例總和必須為 100% (當前: ${macrosTotal.value}%)`)
-    return
-  }
-
-  await updateProfile()
-}
 </script>
 
 <template>
@@ -67,13 +58,13 @@ const saveProfile = async () => {
                 placeholder="選擇生日"
                 format="YYYY-MM-DD"
                 value-format="YYYY-MM-DD"
-                :clearable="false"
+                :clearable="true"
                 :editable="false"
                 :placement="pickerPlacement"
                 :teleported="true"
                 :popper-options="pickerPopperOptions"
                 class="summary-date-picker-trigger"
-                @update:model-value="profileForm.birthday = String($event ?? '')"
+                @update:model-value="profileForm.birthday = $event ? String($event) : null"
               />
             </div>
           </el-form-item>

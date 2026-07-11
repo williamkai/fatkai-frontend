@@ -1,5 +1,8 @@
+import type { ComputedRef, Ref } from 'vue'
+
 import { UserRole } from '@/core/types'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
+import { useAuthStore } from '@/stores/auth'
 import { adminRoleAPI, adminUserAPI } from '../api'
 import type {
   AdminUserItem,
@@ -12,7 +15,41 @@ export interface UpdateUserStatusOptions {
   successMessage?: string
 }
 
-export function useAdminUser() {
+export interface AdminUserEditForm {
+  id: number
+  role_id: number
+  is_active: boolean
+}
+
+export interface UseAdminUserReturn {
+  isLoading: Ref<boolean>
+  isSaving: Ref<boolean>
+  userList: Ref<AdminUserItem[]>
+  totalItems: Ref<number>
+  queryParams: AdminUserQueryParams
+  fetchData: () => Promise<void>
+  handleSearch: () => void
+  changePage: (page: number) => void
+  updateUserStatus: (
+    user: AdminUserItem,
+    data: UpdateAdminUserStatusData,
+    options?: UpdateUserStatusOptions,
+  ) => Promise<boolean>
+  toggleUserActive: (user: AdminUserItem) => Promise<void>
+  roleOptions: ComputedRef<{ label: string; value: number }[]>
+  isLoadingRoles: Ref<boolean>
+  showDialog: Ref<boolean>
+  editForm: Ref<AdminUserEditForm | null>
+  selfActionDisabledTitle: string
+  isSelfUser: (user: AdminUserItem) => boolean
+  openEdit: (user: AdminUserItem) => void
+  handleToggleActive: (user: AdminUserItem) => Promise<void>
+  submitAndClose: () => Promise<void>
+}
+
+export function useAdminUser(): UseAdminUserReturn {
+  const authStore = useAuthStore()
+
   const {
     isLoading,
     list: userList,
@@ -37,7 +74,7 @@ export function useAdminUser() {
         value: r.id,
       })),
   )
-  const fetchRoles = async () => {
+  const fetchRoles = async (): Promise<void> => {
     isLoadingRoles.value = true
     try {
       const res = await adminRoleAPI.list()
@@ -52,12 +89,21 @@ export function useAdminUser() {
     }
   }
   const isSaving = ref(false)
+  const showDialog = ref(false)
+  const editForm = ref<AdminUserEditForm | null>(null)
+  const selfActionDisabledTitle = '不可對自己執行；請由其他管理員操作'
+
+  const isSelfUser = (user: AdminUserItem): boolean => {
+    const selfUuid = authStore.user?.user_uuid
+    if (!selfUuid) return false
+    return user.user_uuid === selfUuid
+  }
 
   const updateUserStatus = async (
     user: AdminUserItem,
     data: UpdateAdminUserStatusData,
     options?: UpdateUserStatusOptions,
-  ) => {
+  ): Promise<boolean> => {
     isSaving.value = true
     try {
       await adminUserAPI.updateStatus(user.id, data)
@@ -72,7 +118,7 @@ export function useAdminUser() {
     }
   }
 
-  const toggleUserActive = async (user: AdminUserItem) => {
+  const toggleUserActive = async (user: AdminUserItem): Promise<void> => {
     const action = user.is_active ? '停權' : '啟用'
     try {
       await ElMessageBox.confirm(`確定要${action}帳號「${user.username}」嗎？`, '狀態變更', {
@@ -93,6 +139,37 @@ export function useAdminUser() {
       showComposableApiErrorToast(error, '操作失敗')
     }
   }
+
+  const openEdit = (user: AdminUserItem): void => {
+    if (isSelfUser(user)) return
+    editForm.value = {
+      id: user.id,
+      role_id: user.role_id,
+      is_active: user.is_active,
+    }
+    showDialog.value = true
+  }
+
+  const handleToggleActive = async (user: AdminUserItem): Promise<void> => {
+    if (isSelfUser(user)) return
+    await toggleUserActive(user)
+  }
+
+  const submitAndClose = async (): Promise<void> => {
+    if (!editForm.value) return
+    const targetUser = userList.value.find((u) => u.id === editForm.value!.id)
+    if (!targetUser) return
+    if (isSelfUser(targetUser)) return
+
+    const isSuccess = await updateUserStatus(targetUser, {
+      role_id: editForm.value.role_id,
+      is_active: editForm.value.is_active,
+    })
+    if (isSuccess) {
+      showDialog.value = false
+    }
+  }
+
   onMounted(() => {
     void Promise.all([fetchData(), fetchRoles()])
   })
@@ -110,5 +187,12 @@ export function useAdminUser() {
     toggleUserActive,
     roleOptions,
     isLoadingRoles,
+    showDialog,
+    editForm,
+    selfActionDisabledTitle,
+    isSelfUser,
+    openEdit,
+    handleToggleActive,
+    submitAndClose,
   }
 }

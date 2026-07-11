@@ -273,7 +273,7 @@ export function useOnboardingBodyStep(): UseOnboardingBodyStepReturn {
       const res = await bodyMetricAPI.create({ ...bodyForm })
       if (res.result) {
         ElMessage.success('體態資料已建立')
-        await router.push('/home')
+        await router.push({ name: 'home' })
       } else {
         ElMessage.error(res.message || '建立體態資料失敗')
       }

@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { UserRole } from '@/core/types'
-import type { AdminUserItem } from '../types'
 
 const {
   isLoading,
@@ -10,40 +9,16 @@ const {
   queryParams,
   handleSearch,
   changePage,
-  updateUserStatus,
-  toggleUserActive,
   roleOptions,
   isLoadingRoles,
+  showDialog,
+  editForm,
+  selfActionDisabledTitle,
+  isSelfUser,
+  openEdit,
+  handleToggleActive,
+  submitAndClose,
 } = useAdminUser()
-
-const showDialog = ref(false)
-const editForm = ref<{ id: number; role_id: number; is_active: boolean } | null>(null)
-
-const openEdit = (user: AdminUserItem) => {
-  editForm.value = {
-    id: user.id,
-    role_id: user.role_id,
-    is_active: user.is_active,
-  }
-  showDialog.value = true
-}
-
-const handleSubmit = async () => {
-  if (!editForm.value) return
-
-  // 透過 id 找出原本的使用者物件以符合 updateUserStatus 的參數型別
-  const targetUser = userList.value.find((u) => u.id === editForm.value!.id)
-  if (!targetUser) return
-
-  const isSuccess = await updateUserStatus(targetUser, {
-    role_id: editForm.value.role_id,
-    is_active: editForm.value.is_active,
-  })
-
-  if (isSuccess) {
-    showDialog.value = false
-  }
-}
 </script>
 
 <template>
@@ -129,16 +104,20 @@ const handleSubmit = async () => {
           <template #default="{ row }">
             <div class="flex items-center justify-end gap-1">
               <button
-                @click="toggleUserActive(row)"
-                class="p-1.5 rounded-lg text-gray-400 hover:text-orange-500 transition-colors"
-                :title="row.is_active ? '停權' : '啟用'"
+                type="button"
+                :disabled="isSelfUser(row)"
+                class="p-1.5 rounded-lg text-gray-400 hover:text-orange-500 transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:text-gray-400"
+                :title="isSelfUser(row) ? selfActionDisabledTitle : row.is_active ? '停權' : '啟用'"
+                @click="handleToggleActive(row)"
               >
                 <el-icon><component :is="row.is_active ? 'i-ep-lock' : 'i-ep-unlock'" /></el-icon>
               </button>
               <button
+                type="button"
+                :disabled="isSelfUser(row)"
+                class="p-1.5 rounded-lg text-gray-400 hover:text-blue-600 transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:text-gray-400"
+                :title="isSelfUser(row) ? selfActionDisabledTitle : '編輯角色'"
                 @click="openEdit(row)"
-                class="p-1.5 rounded-lg text-gray-400 hover:text-blue-600 transition-colors"
-                title="編輯角色"
               >
                 <el-icon><i-ep-edit /></el-icon>
               </button>
@@ -161,7 +140,7 @@ const handleSubmit = async () => {
       title="編輯使用者狀態"
       :loading="isSaving"
       width="400px"
-      @confirm="handleSubmit"
+      @confirm="submitAndClose"
     >
       <div v-if="editForm" class="space-y-5 pt-2">
         <div>

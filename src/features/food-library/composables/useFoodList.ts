@@ -1,3 +1,5 @@
+import type { Ref } from 'vue'
+
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { foodItemAPI } from '../api'
 import type { FoodItem, FoodQueryParams, CreateFoodData } from '../types'
@@ -10,7 +12,26 @@ export interface UseFoodListOptions {
   fetchListOnMount?: boolean
 }
 
-export function useFoodList(options?: UseFoodListOptions) {
+export interface UseFoodListReturn {
+  isLoading: Ref<boolean>
+  foodList: Ref<FoodItem[]>
+  totalItems: Ref<number>
+  queryParams: FoodQueryParams
+  fetchFoods: () => Promise<void>
+  handleSearch: () => void
+  changePage: (page: number) => void
+  createFood: (data: CreateFoodData) => Promise<boolean>
+  updateFood: (id: number, data: Partial<CreateFoodData>) => Promise<boolean>
+  handleDelete: (id: number) => Promise<boolean | void>
+  showFormDialog: Ref<boolean>
+  editingFood: Ref<FoodItem | null>
+  isFormSubmitting: Ref<boolean>
+  openCreate: () => void
+  openEdit: (food: FoodItem) => void
+  submitForm: (data: CreateFoodData) => Promise<void>
+}
+
+export function useFoodList(options?: UseFoodListOptions): UseFoodListReturn {
   const {
     list: foodList,
     total: totalItems,
@@ -29,7 +50,11 @@ export function useFoodList(options?: UseFoodListOptions) {
     order: 'desc',
   })
 
-  const createFood = async (data: CreateFoodData) => {
+  const showFormDialog = ref(false)
+  const editingFood = ref<FoodItem | null>(null)
+  const isFormSubmitting = ref(false)
+
+  const createFood = async (data: CreateFoodData): Promise<boolean> => {
     try {
       await foodItemAPI.create(data)
       ElMessage.success('新增成功！')
@@ -40,7 +65,7 @@ export function useFoodList(options?: UseFoodListOptions) {
     }
   }
 
-  const updateFood = async (id: number, data: Partial<CreateFoodData>) => {
+  const updateFood = async (id: number, data: Partial<CreateFoodData>): Promise<boolean> => {
     try {
       await foodItemAPI.update(id, data)
       ElMessage.success('更新成功！')
@@ -51,10 +76,36 @@ export function useFoodList(options?: UseFoodListOptions) {
     }
   }
 
-  const handleDelete = (id: number) => {
+  const handleDelete = (id: number): Promise<boolean | void> => {
     return baseDelete(id, '確定要刪除這個食物嗎？', (err: unknown) => {
       showComposableApiErrorToast(err, '刪除失敗，請稍後再試')
     })
+  }
+
+  const openCreate = (): void => {
+    editingFood.value = null
+    showFormDialog.value = true
+  }
+
+  const openEdit = (food: FoodItem): void => {
+    editingFood.value = { ...food }
+    showFormDialog.value = true
+  }
+
+  const submitForm = async (data: CreateFoodData): Promise<void> => {
+    if (isFormSubmitting.value) return
+    isFormSubmitting.value = true
+    try {
+      const ok = editingFood.value?.id
+        ? await updateFood(editingFood.value.id, data)
+        : await createFood(data)
+      if (!ok) return
+      showFormDialog.value = false
+      editingFood.value = null
+      await fetchFoods()
+    } finally {
+      isFormSubmitting.value = false
+    }
   }
 
   if (options?.fetchListOnMount) {
@@ -74,5 +125,11 @@ export function useFoodList(options?: UseFoodListOptions) {
     createFood,
     updateFood,
     handleDelete,
+    showFormDialog,
+    editingFood,
+    isFormSubmitting,
+    openCreate,
+    openEdit,
+    submitForm,
   }
 }

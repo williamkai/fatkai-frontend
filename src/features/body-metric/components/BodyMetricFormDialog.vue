@@ -8,31 +8,34 @@ import type { BodyMetricItem, CreateBodyMetricData, UpdateBodyMetricData } from 
 
 const { pickerPlacement, pickerPopperOptions } = useResponsiveDatePickerPlacement()
 
-const props = defineProps<{
-  modelValue: boolean
-  editData?: BodyMetricItem | null
-  defaultDate?: string
-}>()
+const props = withDefaults(
+  defineProps<{
+    modelValue: boolean
+    editData?: BodyMetricItem | null
+    defaultDate?: string
+    loading?: boolean
+  }>(),
+  { loading: false },
+)
 
 const emit = defineEmits<{
   (e: 'update:modelValue', value: boolean): void
   (e: 'submit', value: CreateBodyMetricData | UpdateBodyMetricData): void
 }>()
 
-const isSubmitting = ref(false)
 const initForm = (data?: BodyMetricItem | null) => {
   if (data) {
     // 編輯模式
     form.record_date = data.record_date
     form.weight = data.weight
-    form.height = data.height ?? undefined
+    form.height = data.height ?? null
     form.body_fat = data.body_fat ?? undefined
     form.activity_level = data.activity_level ?? undefined
   } else {
     // 新增模式 → 用父層日期（沒有才 fallback 今天）
     form.record_date = props.defaultDate || formatDateLocal()
     form.weight = 0
-    form.height = undefined
+    form.height = null
     form.body_fat = undefined
     form.activity_level = undefined
   }
@@ -40,7 +43,7 @@ const initForm = (data?: BodyMetricItem | null) => {
 const form = reactive<CreateBodyMetricData>({
   record_date: '',
   weight: 0,
-  height: undefined,
+  height: null,
   body_fat: undefined,
   activity_level: undefined,
 })
@@ -62,30 +65,27 @@ watch(
   ({ editData, visible }) => {
     if (visible) {
       initForm(editData)
-    } else {
-      isSubmitting.value = false
     }
   },
   { immediate: true },
 )
 
 const handleConfirm = () => {
-  if (isSubmitting.value) return
+  if (props.loading) return
   if (!form.weight) {
     ElMessage.warning('請輸入體重')
     return
   }
-  isSubmitting.value = true
+  if (form.height != null && form.height <= 0) {
+    ElMessage.warning('身高須大於 0')
+    return
+  }
   if (props.editData) {
     const { weight, height, body_fat, activity_level } = form
     emit('submit', { weight, height, body_fat, activity_level })
   } else {
     emit('submit', { ...form })
   }
-  // emit 是同步的，父元件非同步處理；nextTick 後重置防止 API 失敗時按鈕卡住
-  nextTick(() => {
-    isSubmitting.value = false
-  })
 }
 </script>
 
@@ -93,7 +93,7 @@ const handleConfirm = () => {
   <BaseFormDialog
     :model-value="modelValue"
     :title="editData ? '編輯身體數據' : '新增身體數據'"
-    :loading="isSubmitting"
+    :loading="loading"
     :confirm-text="editData ? '更新' : '新增'"
     width="480px"
     @update:model-value="emit('update:modelValue', $event)"
@@ -154,7 +154,8 @@ const handleConfirm = () => {
           >
           <el-input-number
             v-model="form.height"
-            :min="0"
+            :min="0.01"
+            :value-on-clear="null"
             v-bind="BODY_METRIC_INPUT.measure"
             class="w-full!"
             controls-position="right"
@@ -197,7 +198,8 @@ const handleConfirm = () => {
       <p
         class="text-xs text-gray-400 dark:text-zinc-500 leading-relaxed bg-gray-50 dark:bg-zinc-800/60 rounded-xl p-3"
       >
-        💡 BMR 與 TDEE 將根據體重、身高、體脂率與活動量自動計算
+        💡 BMR／TDEE
+        依體重、身高、活動量，以及個人資料的性別與生日計算；體脂率僅供紀錄與趨勢，不影響代謝估算。
       </p>
     </div>
 

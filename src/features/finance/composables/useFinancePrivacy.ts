@@ -1,3 +1,5 @@
+import type { Ref } from 'vue'
+
 /**
  * 財務金額隱私開關：全域共享，localStorage 持久化。
  * 任何顯示金額的元件都引入此 composable 即可統一控制。
@@ -7,8 +9,14 @@ const STORAGE_KEY = 'finance_amount_hidden'
 // 預設隱藏：只有明確設定為 'false' 才顯示
 const amountHidden = ref<boolean>(localStorage.getItem(STORAGE_KEY) !== 'false')
 
-export function useFinancePrivacy() {
-  const toggleAmountHidden = () => {
+export interface UseFinancePrivacyReturn {
+  amountHidden: Ref<boolean>
+  toggleAmountHidden: () => void
+  maskAmount: (formatted: string) => string
+}
+
+export function useFinancePrivacy(): UseFinancePrivacyReturn {
+  const toggleAmountHidden = (): void => {
     amountHidden.value = !amountHidden.value
     localStorage.setItem(STORAGE_KEY, String(amountHidden.value))
   }

@@ -152,11 +152,11 @@ const handleImportHistory = (log: WorkoutLogItem) => {
 }
 
 const handleSubmit = () => {
-  stopTimer()
-  stopRest()
-
   const payload = preparePayload()
   if (!payload) return
+
+  stopTimer()
+  stopRest()
 
   if (mode.value !== 'live' && !payload.start_time) {
     manualDate.value = formatDateLocal(new Date())
@@ -165,8 +165,16 @@ const handleSubmit = () => {
   }
 
   emit('submit', payload)
-  // emit('update:visible', false)
 }
+
+watch(
+  () => props.isSubmitting,
+  (submitting, wasSubmitting) => {
+    if (wasSubmitting && !submitting && props.visible && mode.value === 'live') {
+      startTimer()
+    }
+  },
+)
 
 const handleClose = () => emit('update:visible', false)
 </script>

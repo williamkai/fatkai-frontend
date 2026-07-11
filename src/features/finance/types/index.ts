@@ -254,7 +254,8 @@ export interface CreateBudgetData {
 export interface UpdateBudgetData {
   name?: string
   billing_start_day?: number
-  total_limit_amount?: string
+  /** null = 清除總上限（不限制） */
+  total_limit_amount?: string | null
   is_active?: boolean
   items?: BudgetItemCreate[]
 }

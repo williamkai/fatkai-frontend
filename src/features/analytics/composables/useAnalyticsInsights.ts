@@ -73,6 +73,8 @@ export function useAnalyticsInsights(): UseAnalyticsInsightsReturn {
 
   const canShowWeightChart = computed(() => Boolean(data.value?.weight))
 
+  let fetchGen = 0
+
   const fetchData = async () => {
     const { startDate, endDate } = filters.value
     const spanDays = getInclusiveCalendarDaySpan(startDate, endDate)
@@ -81,12 +83,14 @@ export function useAnalyticsInsights(): UseAnalyticsInsightsReturn {
       return
     }
 
+    const gen = ++fetchGen
     isLoading.value = true
     try {
       const response = await analyticsAPI.getEnergyBalanceInsights({
         start_date: startDate,
         end_date: endDate,
       })
+      if (gen !== fetchGen) return
       if (response.result && response.data) {
         const payload = response.data
         data.value = {
@@ -104,12 +108,15 @@ export function useAnalyticsInsights(): UseAnalyticsInsightsReturn {
         }
       }
     } catch (error) {
+      if (gen !== fetchGen) return
       data.value = null
       appliedQuery.value = null
       showComposableApiErrorToast(error, '載入綜合分析資料失敗，請稍後再試')
     } finally {
-      isLoading.value = false
-      hasFetched.value = true
+      if (gen === fetchGen) {
+        isLoading.value = false
+        hasFetched.value = true
+      }
     }
   }
 

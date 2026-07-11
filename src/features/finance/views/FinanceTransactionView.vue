@@ -1,10 +1,25 @@
 <script setup lang="ts">
 import { useResponsiveDatePickerPlacement } from '@/composables/useResponsiveDatePickerPlacement'
 import { buildBookableAccountOptions } from '../utils/account-hierarchy'
-import type { TransactionItem, TransactionType } from '../types'
+import type {
+  CreateTransactionData,
+  TransactionItem,
+  TransactionType,
+  UpdateTransactionData,
+} from '../types'
 
-const { list, total, isLoading, queryParams, fetchData, handleSearch, changePage, handleDelete } =
-  useFinanceTransactions({ fetchListOnMount: true })
+const {
+  list,
+  total,
+  isLoading,
+  queryParams,
+  fetchData,
+  handleSearch,
+  changePage,
+  handleDelete,
+  createTransaction,
+  updateTransaction,
+} = useFinanceTransactions({ fetchListOnMount: true })
 
 const { list: accounts } = useFinanceAccounts({ fetchListOnMount: true })
 const accountFilterOptions = computed(() => buildBookableAccountOptions(accounts.value))
@@ -12,6 +27,7 @@ const { incomeCategories, expenseCategories } = useFinanceCategories()
 
 const showDialog = ref(false)
 const editingItem = ref<TransactionItem | null>(null)
+const isSubmitting = ref(false)
 
 const openCreate = () => {
   editingItem.value = null
@@ -23,7 +39,27 @@ const openEdit = (item: TransactionItem) => {
   showDialog.value = true
 }
 
-const handleSuccess = () => fetchData()
+const handleSubmit = async (
+  data: CreateTransactionData | UpdateTransactionData,
+  id?: number,
+): Promise<void> => {
+  isSubmitting.value = true
+  try {
+    let success = false
+    if (id !== undefined) {
+      success = await updateTransaction(id, data as UpdateTransactionData)
+    } else {
+      success = await createTransaction(data as CreateTransactionData)
+    }
+    if (success) {
+      await fetchData()
+      showDialog.value = false
+      editingItem.value = null
+    }
+  } finally {
+    isSubmitting.value = false
+  }
+}
 
 const transactionTypeFilterOptions: { label: string; value: TransactionType }[] = [
   { label: '收入', value: 'income' },
@@ -246,7 +282,8 @@ const resetFilters = (): void => {
       :accounts="accounts"
       :income-categories="incomeCategories"
       :expense-categories="expenseCategories"
-      @success="handleSuccess"
+      :loading="isSubmitting"
+      @submit="handleSubmit"
     />
 
     <button @click="openCreate" class="app-fab-glass">

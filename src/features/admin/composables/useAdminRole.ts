@@ -1,13 +1,39 @@
+import type { Ref } from 'vue'
+
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { adminRoleAPI } from '../api'
 import type { RoleItem, UpdateRoleData } from '../types'
 
-export function useAdminRole() {
+export interface AdminRoleEditForm {
+  id: number
+  name: string
+  display_name: string
+}
+
+export interface UseAdminRoleReturn {
+  roles: Ref<RoleItem[]>
+  isLoading: Ref<boolean>
+  isSaving: Ref<boolean>
+  showDialog: Ref<boolean>
+  form: AdminRoleEditForm
+  fetchRoles: () => Promise<void>
+  updateRole: (id: number, data: UpdateRoleData) => Promise<boolean>
+  openEdit: (item: RoleItem) => void
+  submitAndClose: () => Promise<void>
+}
+
+export function useAdminRole(): UseAdminRoleReturn {
   const roles = ref<RoleItem[]>([])
   const isLoading = ref(false)
   const isSaving = ref(false)
+  const showDialog = ref(false)
+  const form = reactive<AdminRoleEditForm>({
+    id: 0,
+    name: '',
+    display_name: '',
+  })
 
-  const fetchRoles = async () => {
+  const fetchRoles = async (): Promise<void> => {
     isLoading.value = true
     try {
       const res = await adminRoleAPI.list()
@@ -20,7 +46,7 @@ export function useAdminRole() {
     }
   }
 
-  const updateRole = async (id: number, data: UpdateRoleData) => {
+  const updateRole = async (id: number, data: UpdateRoleData): Promise<boolean> => {
     isSaving.value = true
     try {
       await adminRoleAPI.update(id, data)
@@ -35,9 +61,39 @@ export function useAdminRole() {
     }
   }
 
+  const openEdit = (item: RoleItem): void => {
+    form.id = item.id
+    form.name = item.name
+    form.display_name = item.display_name
+    showDialog.value = true
+  }
+
+  const submitAndClose = async (): Promise<void> => {
+    if (!form.display_name) {
+      ElMessage.warning('請填寫顯示名稱')
+      return
+    }
+    const isSuccess = await updateRole(form.id, {
+      display_name: form.display_name,
+    })
+    if (isSuccess) {
+      showDialog.value = false
+    }
+  }
+
   onMounted(() => {
     void fetchRoles()
   })
 
-  return { roles, isLoading, isSaving, fetchRoles, updateRole }
+  return {
+    roles,
+    isLoading,
+    isSaving,
+    showDialog,
+    form,
+    fetchRoles,
+    updateRole,
+    openEdit,
+    submitAndClose,
+  }
 }

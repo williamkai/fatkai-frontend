@@ -37,7 +37,7 @@ export enum SystemModuleCode {
   DIET_LOG = 'DIET_LOG',
   WORKOUT_LOG = 'WORKOUT_LOG',
   NOTE = 'NOTE',
-  FILE = 'FILE',
+  FILES = 'FILES',
   FINANCE = 'FINANCE',
 }
 
@@ -46,6 +46,8 @@ export interface MenuItem {
   path?: string
   children?: MenuItem[]
   requiredModule?: SystemModuleCode
+  /** 須同時開通陣列內所有模組才顯示此選單項 */
+  requiredModulesAll?: SystemModuleCode[]
 }
 
 export enum ActivityLevel {

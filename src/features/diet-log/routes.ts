@@ -9,7 +9,11 @@ const routes: RouteRecordRaw[] = [
     meta: {
       title: '飲食紀錄',
       requiresAuth: true,
-      requiredModule: SystemModuleCode.DIET_LOG,
+      requiredModulesAll: [
+        SystemModuleCode.DIET_LOG,
+        SystemModuleCode.BODY_METRIC,
+        SystemModuleCode.FOOD_LIB,
+      ],
     },
   },
 ]

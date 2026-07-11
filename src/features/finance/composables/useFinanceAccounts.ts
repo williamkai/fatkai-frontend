@@ -45,7 +45,7 @@ export function useFinanceAccounts(options?: UseFinanceAccountsOptions): UseFina
     }
   }
 
-  // create／update／partition 由 Dialog 呼叫後 emit success，列表刷新交給 View 的 fetchData，避免雙實例雙打 API
+  // create／update／partition 由 View 呼叫後自行 fetchData，composable 不內建 refresh
   const createAccount = async (data: CreateAccountData): Promise<boolean> => {
     try {
       await financeAccountAPI.create(data)

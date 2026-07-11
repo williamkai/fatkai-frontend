@@ -1,22 +1,26 @@
 <script setup lang="ts">
 import type { FormInstance, FormRules } from 'element-plus'
-import type { BudgetItem, BudgetItemCreate, CreateBudgetData, UpdateBudgetData } from '../types'
+import type {
+  BudgetItem,
+  BudgetItemCreate,
+  CategoryItem,
+  CreateBudgetData,
+  UpdateBudgetData,
+} from '../types'
 
 const props = defineProps<{
   modelValue: boolean
   editData?: BudgetItem | null
+  expenseCategories: CategoryItem[]
+  loading?: boolean
 }>()
 
 const emit = defineEmits<{
   (e: 'update:modelValue', val: boolean): void
-  (e: 'success'): void
+  (e: 'submit', data: CreateBudgetData | UpdateBudgetData, id?: number): void
 }>()
 
-const { createBudget, updateBudget } = useFinanceBudgets({ fetchListOnMount: false })
-const { expenseCategories } = useFinanceCategories()
-
 const formRef = ref<FormInstance>()
-const isSubmitting = ref(false)
 const isEditMode = computed(() => !!props.editData)
 
 const defaultForm = (): CreateBudgetData => ({
@@ -30,6 +34,13 @@ const defaultForm = (): CreateBudgetData => ({
 
 const formData = reactive<CreateBudgetData>(defaultForm())
 
+const isYearly = computed(() => formData.period_type === 'yearly')
+/** monthly: 每月起算日 1～31；yearly: 起算月份 1～12（對齊後端 BudgetCreate） */
+const billingStartMax = computed(() => (isYearly.value ? 12 : 31))
+const billingStartLabel = computed(() =>
+  isYearly.value ? '起算月份（1～12）' : '起算日（每月幾號）',
+)
+
 // 編輯分類明細的臨時清單（每行含 category_id + limit_amount）
 const itemRows = ref<{ category_id: number | null; limit_amount: string }[]>([])
 
@@ -41,10 +52,50 @@ const removeItemRow = (index: number) => {
   itemRows.value.splice(index, 1)
 }
 
-// 已被選過的 category_id（防重複）
-const usedCategoryIds = computed(
-  () => new Set(itemRows.value.map((r) => r.category_id).filter(Boolean)),
-)
+/** 支出分類 id → 項目（供階層 label／父子判斷） */
+const categoryById = computed(() => {
+  const map = new Map<number, CategoryItem>()
+  for (const cat of props.expenseCategories) {
+    map.set(cat.id, cat)
+  }
+  return map
+})
+
+/** 對齊後端：直接父子不可同時出現在同一預算 */
+const categoriesOverlap = (a: number, b: number): boolean => {
+  if (a === b) return true
+  const catA = categoryById.value.get(a)
+  const catB = categoryById.value.get(b)
+  if (!catA || !catB) return false
+  return catA.parent_id === b || catB.parent_id === a
+}
+
+const isCategoryOptionDisabled = (catId: number, currentRowCategoryId: number | null): boolean => {
+  if (currentRowCategoryId === catId) return false
+  for (const row of itemRows.value) {
+    if (row.category_id == null || row.category_id === currentRowCategoryId) continue
+    if (categoriesOverlap(catId, row.category_id)) return true
+  }
+  return false
+}
+
+const categoryOptionLabel = (cat: CategoryItem): string => {
+  const icon = cat.icon ? `${cat.icon} ` : ''
+  if (cat.parent_id != null) {
+    const parent = categoryById.value.get(cat.parent_id)
+    if (parent) return `${icon}${parent.name} / ${cat.name}`
+  }
+  return `${icon}${cat.name}`
+}
+
+const hasOverlappingBudgetCategories = (categoryIds: number[]): boolean => {
+  for (let i = 0; i < categoryIds.length; i++) {
+    for (let j = i + 1; j < categoryIds.length; j++) {
+      if (categoriesOverlap(categoryIds[i]!, categoryIds[j]!)) return true
+    }
+  }
+  return false
+}
 
 const rules: FormRules = {
   name: [{ required: true, message: '請輸入預算名稱', trigger: 'blur' }],
@@ -87,9 +138,23 @@ watch(
   { immediate: true },
 )
 
+// 切換週期時把超出範圍的起算值 clamp 到新上限（新增模式）
+watch(
+  () => formData.period_type,
+  () => {
+    const max = billingStartMax.value
+    const day = formData.billing_start_day ?? 1
+    if (day > max) {
+      formData.billing_start_day = max
+    } else if (day < 1) {
+      formData.billing_start_day = 1
+    }
+  },
+)
+
 const handleSubmit = async () => {
-  if (!formRef.value) return
-  await formRef.value.validate(async (valid) => {
+  if (props.loading || !formRef.value) return
+  await formRef.value.validate((valid) => {
     if (!valid) return
 
     // 驗證 items：有 category 則 limit_amount 必填且須為正數
@@ -107,31 +172,29 @@ const handleSubmit = async () => {
       .filter((r) => r.category_id && r.limit_amount)
       .map((r) => ({ category_id: r.category_id!, limit_amount: r.limit_amount }))
 
-    isSubmitting.value = true
-    try {
-      let success = false
-      if (isEditMode.value && props.editData?.id) {
-        const updateData: UpdateBudgetData = {
-          name: formData.name,
-          billing_start_day: formData.billing_start_day,
-          total_limit_amount: formData.total_limit_amount || undefined,
-          is_active: formData.is_active,
-          items: validItems,
-        }
-        success = await updateBudget(props.editData.id, updateData)
-      } else {
-        success = await createBudget({
-          ...formData,
-          total_limit_amount: formData.total_limit_amount || undefined,
-          items: validItems,
-        })
+    if (hasOverlappingBudgetCategories(validItems.map((it) => it.category_id))) {
+      ElMessage.warning('同一預算不可同時設定父分類與其子分類')
+      return
+    }
+
+    if (isEditMode.value && props.editData?.id) {
+      const limit = formData.total_limit_amount ?? ''
+      const updateData: UpdateBudgetData = {
+        name: formData.name,
+        billing_start_day: formData.billing_start_day,
+        // 空字串送 null，讓後端 exclude_unset 能清除既有上限
+        total_limit_amount: limit.trim() === '' ? null : limit,
+        is_active: formData.is_active,
+        items: validItems,
       }
-      if (success) {
-        emit('success')
-        emit('update:modelValue', false)
-      }
-    } finally {
-      isSubmitting.value = false
+      emit('submit', updateData, props.editData.id)
+    } else {
+      const limit = formData.total_limit_amount ?? ''
+      emit('submit', {
+        ...formData,
+        total_limit_amount: limit || undefined,
+        items: validItems,
+      })
     }
   })
 }
@@ -145,7 +208,7 @@ const handleClose = () => {
   <BaseFormDialog
     :model-value="modelValue"
     :title="isEditMode ? '編輯預算' : '新增預算'"
-    :loading="isSubmitting"
+    :loading="loading"
     :confirm-text="isEditMode ? '儲存變更' : '確認新增'"
     width="540px"
     @update:model-value="emit('update:modelValue', $event)"
@@ -165,11 +228,11 @@ const handleClose = () => {
           </el-select>
         </el-form-item>
 
-        <el-form-item label="起始日（每月幾號）">
+        <el-form-item :label="billingStartLabel">
           <el-input-number
             v-model="formData.billing_start_day"
             :min="1"
-            :max="28"
+            :max="billingStartMax"
             :controls="false"
             class="w-full!"
             placeholder="1"
@@ -214,9 +277,9 @@ const handleClose = () => {
               <el-option
                 v-for="cat in expenseCategories"
                 :key="cat.id"
-                :label="`${cat.icon ?? ''} ${cat.name}`"
+                :label="categoryOptionLabel(cat)"
                 :value="cat.id"
-                :disabled="usedCategoryIds.has(cat.id) && row.category_id !== cat.id"
+                :disabled="isCategoryOptionDisabled(cat.id, row.category_id)"
               />
             </el-select>
             <el-input

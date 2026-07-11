@@ -1,37 +1,5 @@
 <script setup lang="ts">
-import type { RoleItem } from '../types'
-
-const { roles, isLoading, isSaving, updateRole } = useAdminRole()
-
-const showDialog = ref(false)
-
-const form = reactive({
-  id: 0,
-  name: '',
-  display_name: '',
-})
-
-const openDialog = (item: RoleItem) => {
-  form.id = item.id
-  form.name = item.name
-  form.display_name = item.display_name
-  showDialog.value = true
-}
-
-const handleSubmit = async () => {
-  if (!form.display_name) {
-    ElMessage.warning('請填寫顯示名稱')
-    return
-  }
-
-  const isSuccess = await updateRole(form.id, {
-    display_name: form.display_name,
-  })
-
-  if (isSuccess) {
-    showDialog.value = false
-  }
-}
+const { roles, isLoading, isSaving, showDialog, form, openEdit, submitAndClose } = useAdminRole()
 </script>
 
 <template>
@@ -89,7 +57,7 @@ const handleSubmit = async () => {
         <el-table-column label="操作" width="80" :align="'right'">
           <template #default="{ row }">
             <button
-              @click="openDialog(row)"
+              @click="openEdit(row)"
               class="p-1.5 rounded-lg text-gray-400 hover:text-orange-600 transition-colors"
             >
               <el-icon><i-ep-edit /></el-icon>
@@ -104,7 +72,7 @@ const handleSubmit = async () => {
       title="編輯角色顯示名稱"
       :loading="isSaving"
       width="400px"
-      @confirm="handleSubmit"
+      @confirm="submitAndClose"
     >
       <el-form :model="form" label-position="top" class="pt-2">
         <el-form-item label="角色代碼">

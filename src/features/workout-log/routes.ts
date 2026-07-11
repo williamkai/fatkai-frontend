@@ -9,7 +9,7 @@ const routes: RouteRecordRaw[] = [
     meta: {
       title: '訓練日誌',
       requiresAuth: true,
-      requiredModule: SystemModuleCode.WORKOUT_LOG,
+      requiredModulesAll: [SystemModuleCode.WORKOUT_LOG, SystemModuleCode.EXERCISE_LIB],
     },
   },
 ]

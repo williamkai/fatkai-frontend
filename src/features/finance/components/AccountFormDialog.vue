@@ -1,21 +1,19 @@
 <script setup lang="ts">
 import type { FormInstance, FormRules } from 'element-plus'
-import type { AccountItem, AccountType, CreateAccountData } from '../types'
+import type { AccountItem, AccountType, CreateAccountData, UpdateAccountData } from '../types'
 
 const props = defineProps<{
   modelValue: boolean
   editData?: AccountItem | null
+  loading?: boolean
 }>()
 
 const emit = defineEmits<{
   (e: 'update:modelValue', val: boolean): void
-  (e: 'success'): void
+  (e: 'submit', data: CreateAccountData | UpdateAccountData, id?: number): void
 }>()
 
-const { createAccount, updateAccount } = useFinanceAccounts({ fetchListOnMount: false })
-
 const formRef = ref<FormInstance>()
-const isSubmitting = ref(false)
 const isEditMode = computed(() => !!props.editData)
 
 const defaultForm = (): CreateAccountData => ({
@@ -87,26 +85,17 @@ watch(
 )
 
 const handleSubmit = async () => {
-  if (!formRef.value) return
-  await formRef.value.validate(async (valid) => {
+  if (props.loading || !formRef.value) return
+  await formRef.value.validate((valid) => {
     if (!valid) return
-    isSubmitting.value = true
-    try {
-      let success = false
-      if (isEditMode.value && props.editData?.id) {
-        success = await updateAccount(props.editData.id, {
-          name: formData.name,
-          note: formData.note,
-        })
-      } else {
-        success = await createAccount(formData)
+    if (isEditMode.value && props.editData?.id) {
+      const data: UpdateAccountData = {
+        name: formData.name,
+        note: formData.note,
       }
-      if (success) {
-        emit('success')
-        emit('update:modelValue', false)
-      }
-    } finally {
-      isSubmitting.value = false
+      emit('submit', data, props.editData.id)
+    } else {
+      emit('submit', { ...formData })
     }
   })
 }
@@ -122,7 +111,7 @@ const dialogTitle = computed(() => (isEditMode.value ? '編輯帳戶' : '新增�
   <BaseFormDialog
     :model-value="modelValue"
     :title="dialogTitle"
-    :loading="isSubmitting"
+    :loading="loading"
     :confirm-text="isEditMode ? '儲存變更' : '確認新增'"
     width="520px"
     @update:model-value="emit('update:modelValue', $event)"

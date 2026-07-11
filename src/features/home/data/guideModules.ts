@@ -28,20 +28,32 @@ export const GUIDE_MODULE_ICONS: Record<SystemModuleCode, string> = {
   [SystemModuleCode.FOOD_LIB]: '/images/diet/bento.png',
   [SystemModuleCode.EXERCISE_LIB]: '/images/library/ExerciseLib.png',
   [SystemModuleCode.NOTE]: '/images/note/note.png',
-  [SystemModuleCode.FILE]: '/images/file/file.png',
+  [SystemModuleCode.FILES]: '/images/file/file.png',
   [SystemModuleCode.FINANCE]: '/images/file/file.png',
 }
 
 /**
- * 網站功能指南：各模組說明（顯示名稱請用 MODULE_NAME_MAP[code]）
+ * 模組廣場／指南共用：進頁所需的額外模組依賴提示（前端常數，非後端 Schema）
  */
+export const MODULE_PAGE_DEPENDENCY_HINTS: Partial<Record<SystemModuleCode, string>> = {
+  [SystemModuleCode.DIET_LOG]:
+    '使用飲食紀錄頁需另開通體態紀錄（BODY_METRIC）與食物資料庫（FOOD_LIB）',
+  [SystemModuleCode.WORKOUT_LOG]: '使用健身紀錄頁需另開通動作資料庫（EXERCISE_LIB）',
+  [SystemModuleCode.NOTE]: '貼圖／上傳圖片需另開通檔案模組（FILES）',
+}
+
+/** 網站功能指南：各模組說明（顯示名稱請用 MODULE_NAME_MAP[code]） */
 export const GUIDE_MODULES: readonly GuideModuleEntry[] = [
   {
     code: SystemModuleCode.DIET_LOG,
     routePath: '/diet-log',
     category: 'records',
-    summary: '每日飲食與營養攝取紀錄，協助量化飲食習慣。',
-    bullets: ['建立與管理飲食紀錄', '與食物資料庫搭配查詢營養資訊'],
+    summary: '每日飲食與營養攝取紀錄；進頁需同時開通體態紀錄與食物資料庫。',
+    bullets: [
+      '建立與管理飲食紀錄',
+      '與食物資料庫搭配查詢營養資訊',
+      '進頁需另開通 BODY_METRIC 與 FOOD_LIB',
+    ],
     guideLink: { name: 'guide-diet' },
   },
   {
@@ -64,8 +76,8 @@ export const GUIDE_MODULES: readonly GuideModuleEntry[] = [
     code: SystemModuleCode.WORKOUT_LOG,
     routePath: '/workout-log',
     category: 'records',
-    summary: '訓練課表與每次運動內容的紀錄與追蹤。',
-    bullets: ['紀錄組數、重量與訓練感受', '與動作資料庫搭配使用'],
+    summary: '訓練課表與每次運動內容的紀錄與追蹤；進頁需同時開通動作資料庫。',
+    bullets: ['紀錄組數、重量與訓練感受', '與動作資料庫搭配使用', '進頁需另開通 EXERCISE_LIB'],
     guideLink: { name: 'guide-workout' },
   },
   {
@@ -81,8 +93,12 @@ export const GUIDE_MODULES: readonly GuideModuleEntry[] = [
     code: SystemModuleCode.NOTE,
     routePath: '/note',
     category: 'other',
-    summary: '個人筆記：新增、編輯與管理文字、圖片內容。',
-    bullets: ['筆記清單與內容編輯', '需開通筆記模組後自導覽進入'],
+    summary: '個人筆記：新增、編輯與管理文字內容；內文貼圖需另開通檔案模組。',
+    bullets: [
+      '筆記清單與內容編輯',
+      '需開通筆記模組後自導覽進入',
+      '貼圖／上傳圖片需另開通檔案模組（FILES）',
+    ],
     guideLink: { name: 'guide-note' },
   },
 ]
@@ -115,7 +131,7 @@ const GUIDE_INTRO_SCROLL_TOC: BaseTocItem[] = [
   { level: 2, text: '系統使用規範', path: '/guide', hash: '#rules' },
   { level: 2, text: '資料庫類：食物／動作', path: '/guide', hash: '#guide-module-database' },
   { level: 2, text: '紀錄類：飲食／健身／身體數據', path: '/guide', hash: '#guide-module-records' },
-  { level: 2, text: '筆記與檔案（施工中）', path: '/guide', hash: '#guide-module-other' },
+  { level: 2, text: '筆記與檔案', path: '/guide', hash: '#guide-module-other' },
   { level: 2, text: '註冊與信箱驗證', path: '/guide', hash: '#registration' },
   { level: 2, text: '申請模組', path: '/guide', hash: '#account' },
   { level: 3, text: '帳戶設定：基本資料', path: '/guide', hash: '#account-profile' },

@@ -1,24 +1,12 @@
 <script setup lang="ts">
 import type { FormInstance, FormRules } from 'element-plus'
 import TurnstileField from '../components/TurnstileField.vue'
-import type { RegisterData } from '../types'
 
-const router = useRouter()
-const { register, isLoading } = useAuth()
-
-const turnstileToken = ref('')
-const turnstileFieldRef = ref<InstanceType<typeof TurnstileField> | null>(null)
+const { isLoading, registerForm, turnstileToken, submitRegister } = useRegistrationFlow()
 
 const formRef = ref<FormInstance>()
-// 這裡多加一個 confirmPassword 用於前端驗證，送出 API 時再濾掉
-const registerForm = reactive({
-  username: '',
-  email: '',
-  password: '',
-  confirmPassword: '',
-})
+const turnstileFieldRef = ref<InstanceType<typeof TurnstileField> | null>(null)
 
-// 自訂密碼二次確認驗證規則
 const rules = reactive<FormRules>({
   username: [{ required: true, message: '請輸入帳號', trigger: 'blur' }],
   email: [
@@ -43,7 +31,7 @@ const rules = reactive<FormRules>({
     {
       required: true,
       trigger: 'blur',
-      validator: (rule, value, callback) => {
+      validator: (_rule, value, callback) => {
         if (value === '') {
           callback(new Error('請再次輸入密碼'))
         } else if (value !== registerForm.password) {
@@ -56,43 +44,8 @@ const rules = reactive<FormRules>({
   ],
 })
 
-const handleSubmit = async () => {
-  if (isLoading.value || !formRef.value) return
-
-  await formRef.value.validate(async (valid) => {
-    if (!valid) return
-
-    if (!turnstileToken.value) {
-      ElMessage.warning('請先完成人機驗證')
-      return
-    }
-
-    const submitData: RegisterData = {
-      username: registerForm.username,
-      email: registerForm.email,
-      password: registerForm.password,
-      turnstile_token: turnstileToken.value,
-    }
-
-    const success = await register(submitData)
-    if (success) {
-      await ElMessageBox.alert(
-        '我們已經發送了一封驗證信到您的電子信箱，請點擊信中的連結來開通您的帳號。',
-        '🎉 註冊成功',
-        {
-          confirmButtonText: '我知道了，前往登入頁',
-          type: 'success',
-          center: true,
-          roundButton: true,
-        },
-      )
-      router.push('/login')
-    } else {
-      registerForm.password = ''
-      registerForm.confirmPassword = ''
-      turnstileFieldRef.value?.reset()
-    }
-  })
+const handleSubmit = () => {
+  void submitRegister(formRef.value, () => turnstileFieldRef.value?.reset())
 }
 </script>
 

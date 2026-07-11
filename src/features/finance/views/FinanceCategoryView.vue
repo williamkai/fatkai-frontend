@@ -15,6 +15,7 @@ const {
 const showDialog = ref(false)
 const editingItem = ref<CategoryItem | null>(null)
 const activeTab = ref<'expense' | 'income'>('expense')
+const isSubmitting = ref(false)
 
 const openCreate = () => {
   editingItem.value = null
@@ -27,18 +28,27 @@ const openEdit = (item: CategoryItem) => {
 }
 
 const handleSubmit = async (data: CreateCategoryData | UpdateCategoryData, id?: number) => {
-  let success = false
-  if (id !== undefined) {
-    success = await updateCategory(id, data as UpdateCategoryData)
-  } else {
-    success = await createCategory(data as CreateCategoryData)
+  isSubmitting.value = true
+  try {
+    let success = false
+    if (id !== undefined) {
+      success = await updateCategory(id, data as UpdateCategoryData)
+    } else {
+      success = await createCategory(data as CreateCategoryData)
+    }
+    if (success) {
+      await fetchCategories()
+      showDialog.value = false
+      editingItem.value = null
+    }
+  } finally {
+    isSubmitting.value = false
   }
-  if (success) await fetchCategories()
 }
 
 const handleDelete = async (item: CategoryItem) => {
   const hasChildren = allCategories.value.some((c) => c.parent_id === item.id)
-  const childWarning = hasChildren ? '（此分類含子分類，子分類也將一併刪除）' : ''
+  const childWarning = hasChildren ? '（此分類含子分類，刪除後子分類將提升為頂層分類）' : ''
   try {
     await ElMessageBox.confirm(`確定要刪除分類「${item.name}」嗎？${childWarning}`, '刪除確認', {
       confirmButtonText: '確定刪除',
@@ -121,6 +131,7 @@ const totalCount = computed(() => allCategories.value.length)
       :edit-item="editingItem"
       :income-categories="incomeCategories"
       :expense-categories="expenseCategories"
+      :loading="isSubmitting"
       @submit="handleSubmit"
     />
 

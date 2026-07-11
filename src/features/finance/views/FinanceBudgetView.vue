@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import type { BudgetItem } from '../types'
+import type { BudgetItem, CreateBudgetData, UpdateBudgetData } from '../types'
 
-const { list, summaries, isLoading, isSummaryLoading, fetchData, handleDelete } = useFinanceBudgets(
-  { fetchListOnMount: true },
-)
+const { list, summaries, isLoading, isSummaryLoading, createBudget, updateBudget, handleDelete } =
+  useFinanceBudgets({ fetchListOnMount: true })
+const { expenseCategories } = useFinanceCategories()
 
 const showDialog = ref(false)
 const editingItem = ref<BudgetItem | null>(null)
+const isSubmitting = ref(false)
 
 const openCreate = () => {
   editingItem.value = null
@@ -21,8 +22,27 @@ const openEdit = (budgetId: number) => {
   }
 }
 
-// fetchData 更新 list 後 watch(list) 自動觸發 fetchSummaries，不需重複呼叫
-const handleSuccess = () => fetchData()
+const handleSubmit = async (
+  data: CreateBudgetData | UpdateBudgetData,
+  id?: number,
+): Promise<void> => {
+  isSubmitting.value = true
+  try {
+    let success = false
+    if (id !== undefined) {
+      success = await updateBudget(id, data as UpdateBudgetData)
+    } else {
+      success = await createBudget(data as CreateBudgetData)
+    }
+    // create／update 已內建 fetchData，此處只關 dialog
+    if (success) {
+      showDialog.value = false
+      editingItem.value = null
+    }
+  } finally {
+    isSubmitting.value = false
+  }
+}
 
 // summaries API 僅回 active；未啟用改由完整 list 渲染
 const activeSummaries = computed(() => summaries.value)
@@ -88,7 +108,13 @@ const totalBudgetLoading = computed(() => isLoading.value || isSummaryLoading.va
       </div>
     </div>
 
-    <BudgetFormDialog v-model="showDialog" :edit-data="editingItem" @success="handleSuccess" />
+    <BudgetFormDialog
+      v-model="showDialog"
+      :edit-data="editingItem"
+      :expense-categories="expenseCategories"
+      :loading="isSubmitting"
+      @submit="handleSubmit"
+    />
 
     <button @click="openCreate" class="app-fab-glass">
       <el-icon><i-ep-plus /></el-icon>
