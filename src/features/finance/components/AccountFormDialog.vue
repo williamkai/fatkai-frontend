@@ -1,6 +1,12 @@
 <script setup lang="ts">
 import type { FormInstance, FormRules } from 'element-plus'
-import type { AccountItem, AccountType, CreateAccountData, UpdateAccountData } from '../types'
+import type {
+  AccountItem,
+  AccountType,
+  CreateAccountData,
+  CreditCardSettingsCreate,
+  UpdateAccountData,
+} from '../types'
 
 const props = defineProps<{
   modelValue: boolean
@@ -16,6 +22,14 @@ const emit = defineEmits<{
 const formRef = ref<FormInstance>()
 const isEditMode = computed(() => !!props.editData)
 
+const emptyCreditCardSettings = (): CreditCardSettingsCreate => ({
+  credit_limit: null,
+  billing_day: null,
+  payment_due_day: null,
+  default_payment_account_id: null,
+})
+
+/** 非信用卡不預建 settings，避免整包 spread 誤送後端 */
 const defaultForm = (): CreateAccountData => ({
   name: '',
   account_type: 'bank',
@@ -24,12 +38,6 @@ const defaultForm = (): CreateAccountData => ({
   initial_balance: '0',
   note: '',
   parent_id: null,
-  credit_card_settings: {
-    credit_limit: null,
-    billing_day: null,
-    payment_due_day: null,
-    default_payment_account_id: null,
-  },
 })
 
 const formData = reactive<CreateAccountData>(defaultForm())
@@ -59,11 +67,19 @@ watch(
   () => formData.account_type,
   (type) => {
     formData.account_nature = type === 'credit_card' || type === 'loan' ? 'liability' : 'asset'
+    if (type === 'credit_card') {
+      if (!formData.credit_card_settings) {
+        formData.credit_card_settings = emptyCreditCardSettings()
+      }
+    } else {
+      formData.credit_card_settings = undefined
+    }
   },
 )
 
 const resetForm = () => {
   Object.assign(formData, defaultForm())
+  formData.credit_card_settings = undefined
 }
 
 watch(
@@ -77,6 +93,7 @@ watch(
       formData.initial_balance = String(editVal.initial_balance)
       formData.note = editVal.note ?? ''
       formData.parent_id = editVal.parent_id
+      formData.credit_card_settings = undefined
     } else {
       resetForm()
     }
@@ -95,7 +112,19 @@ const handleSubmit = async () => {
       }
       emit('submit', data, props.editData.id)
     } else {
-      emit('submit', { ...formData })
+      const payload: CreateAccountData = {
+        name: formData.name,
+        account_type: formData.account_type,
+        account_nature: formData.account_nature,
+        currency: formData.currency,
+        initial_balance: formData.initial_balance,
+        note: formData.note,
+        parent_id: formData.parent_id,
+      }
+      if (formData.account_type === 'credit_card' && formData.credit_card_settings) {
+        payload.credit_card_settings = formData.credit_card_settings
+      }
+      emit('submit', payload)
     }
   })
 }
@@ -168,9 +197,9 @@ const dialogTitle = computed(() => (isEditMode.value ? '編輯帳戶' : '新增�
         <span class="text-xs text-gray-400 dark:text-zinc-500 ml-2">信用卡/貸款歸類為負債</span>
       </el-form-item>
 
-      <!-- 信用卡設定 -->
+      <!-- 信用卡設定：僅 credit_card 且已建立 settings 時顯示 -->
       <div
-        v-if="isCreditCard && !isEditMode"
+        v-if="isCreditCard && formData.credit_card_settings && !isEditMode"
         class="p-4 bg-orange-50/50 dark:bg-orange-900/10 rounded-xl border border-orange-100 dark:border-orange-900/30 mb-4"
       >
         <h4 class="text-xs font-bold text-orange-500 uppercase tracking-wider mb-3">
@@ -181,13 +210,13 @@ const dialogTitle = computed(() => (isEditMode.value ? '編輯帳戶' : '新增�
         </p>
         <div class="grid grid-cols-3 gap-3">
           <el-form-item label="信用額度">
-            <el-input v-model="formData.credit_card_settings!.credit_limit" placeholder="0">
+            <el-input v-model="formData.credit_card_settings.credit_limit" placeholder="0">
               <template #prefix>$</template>
             </el-input>
           </el-form-item>
           <el-form-item label="結帳日">
             <el-input-number
-              v-model="formData.credit_card_settings!.billing_day"
+              v-model="formData.credit_card_settings.billing_day"
               :min="1"
               :max="31"
               :controls="false"
@@ -197,7 +226,7 @@ const dialogTitle = computed(() => (isEditMode.value ? '編輯帳戶' : '新增�
           </el-form-item>
           <el-form-item label="繳費截止日">
             <el-input-number
-              v-model="formData.credit_card_settings!.payment_due_day"
+              v-model="formData.credit_card_settings.payment_due_day"
               :min="1"
               :max="31"
               :controls="false"

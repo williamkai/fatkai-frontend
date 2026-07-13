@@ -88,6 +88,7 @@ const formattedFamilyBalance = computed(() =>
 )
 
 const availableCredit = computed((): number | null => {
+  if (props.account.account_type !== 'credit_card') return null
   const limit = props.account.credit_card_settings?.credit_limit
   if (limit == null) return null
   return limit - Number(props.account.current_balance)
