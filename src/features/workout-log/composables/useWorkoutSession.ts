@@ -1,3 +1,6 @@
+import type { ComputedRef, Ref } from 'vue'
+
+import { WORKOUT_SETS_MAX_PER_SESSION } from '@/core/constants'
 import {
   encodeDateToApiIsoUtc,
   encodeLocalYmdAndTimeToApiIsoUtc,
@@ -6,7 +9,35 @@ import {
 import type { ExerciseItem } from '@/features/exercise-library/types'
 import type { CreateWorkoutLogData, SessionExerciseItem, WorkoutLogItem } from '../types'
 
-export function useWorkoutSession() {
+function countSessionSets(exercises: SessionExerciseItem[]): number {
+  return exercises.reduce((sum, ex) => sum + ex.sets.length, 0)
+}
+
+export interface UseWorkoutSessionReturn {
+  title: Ref<string>
+  note: Ref<string>
+  activeExercises: Ref<SessionExerciseItem[]>
+  mode: Ref<'live' | 'manual' | 'edit'>
+  manualDate: Ref<string>
+  manualStartTime: Ref<string>
+  manualEndTime: Ref<string>
+  liveDuration: Ref<number>
+  liveStartTime: Ref<Date | null>
+  totalSetCount: ComputedRef<number>
+  isSetsFull: ComputedRef<boolean>
+  addExercise: (ex: ExerciseItem) => void
+  addSet: (exerciseIndex: number) => void
+  removeSet: (exerciseIndex: number, setIndex: number) => void
+  removeExercise: (index: number) => void
+  loadFromLog: (log: WorkoutLogItem, isImport?: boolean) => void
+  importFromHistory: (log: WorkoutLogItem) => void
+  startTimer: () => void
+  stopTimer: () => void
+  resetSession: () => void
+  preparePayload: () => CreateWorkoutLogData | null
+}
+
+export function useWorkoutSession(): UseWorkoutSessionReturn {
   let tempIdCounter = 0
   const nextTempId = () => ++tempIdCounter
   const title = ref('日常訓練')
@@ -22,19 +53,30 @@ export function useWorkoutSession() {
   const liveStartTime = ref<Date | null>(null)
   let timerInterval: number | null = null
 
+  const totalSetCount = computed(() => countSessionSets(activeExercises.value))
+  const isSetsFull = computed(() => totalSetCount.value >= WORKOUT_SETS_MAX_PER_SESSION)
+
   const addExercise = (ex: ExerciseItem) => {
+    if (totalSetCount.value + 1 > WORKOUT_SETS_MAX_PER_SESSION) {
+      ElMessage.warning(`單次訓練最多 ${WORKOUT_SETS_MAX_PER_SESSION} 組`)
+      return
+    }
     activeExercises.value.push({
       exercise_id: ex.id,
       name: ex.name,
       part: ex.part ?? '',
       sets: [
-        { _tempId: nextTempId(), exercise_id: ex.id, weight: 0, reps: 0, rpe: 8, rest_seconds: 0 },
+        { _tempId: nextTempId(), exercise_id: ex.id, weight: 0, reps: 1, rpe: 8, rest_seconds: 0 },
       ],
     })
     ElMessage.success({ message: `已加入：${ex.name}`, grouping: true })
   }
 
   const addSet = (exerciseIndex: number) => {
+    if (isSetsFull.value) {
+      ElMessage.warning(`單次訓練最多 ${WORKOUT_SETS_MAX_PER_SESSION} 組`)
+      return
+    }
     const ex = activeExercises.value[exerciseIndex]
     if (!ex) return
     const lastSet = ex.sets[ex.sets.length - 1]
@@ -43,7 +85,7 @@ export function useWorkoutSession() {
       _tempId: nextTempId(),
       exercise_id: ex.exercise_id,
       weight: lastSet ? lastSet.weight : 0,
-      reps: lastSet ? lastSet.reps : 0,
+      reps: lastSet ? lastSet.reps : 1,
       rpe: lastSet ? lastSet.rpe : 8,
       rest_seconds: 0,
     })
@@ -101,16 +143,30 @@ export function useWorkoutSession() {
   }
 
   const importFromHistory = (log: WorkoutLogItem) => {
+    if (totalSetCount.value + log.sets.length > WORKOUT_SETS_MAX_PER_SESSION) {
+      ElMessage.warning(`單次訓練最多 ${WORKOUT_SETS_MAX_PER_SESSION} 組，匯入後將超過上限`)
+      return
+    }
     loadFromLog(log, true)
     ElMessage.success('歷史課表匯入成功')
+  }
+
+  const syncLiveDurationFromWallClock = (): void => {
+    if (!liveStartTime.value) {
+      liveDuration.value = 0
+      return
+    }
+    liveDuration.value = Math.max(
+      0,
+      Math.floor((Date.now() - liveStartTime.value.getTime()) / 1000),
+    )
   }
 
   const startTimer = () => {
     if (timerInterval) return
     if (!liveStartTime.value) liveStartTime.value = new Date()
-    timerInterval = window.setInterval(() => {
-      liveDuration.value++
-    }, 1000)
+    syncLiveDurationFromWallClock()
+    timerInterval = window.setInterval(syncLiveDurationFromWallClock, 1000)
   }
 
   const stopTimer = () => {
@@ -171,6 +227,14 @@ export function useWorkoutSession() {
       ElMessage.warning('請至少加入一組動作')
       return null
     }
+    if (allSets.some((s) => s.reps <= 0)) {
+      ElMessage.warning('每組次數須大於 0')
+      return null
+    }
+    if (allSets.length > WORKOUT_SETS_MAX_PER_SESSION) {
+      ElMessage.warning(`單次訓練最多 ${WORKOUT_SETS_MAX_PER_SESSION} 組`)
+      return null
+    }
 
     return {
       title: title.value,
@@ -194,6 +258,8 @@ export function useWorkoutSession() {
     manualEndTime,
     liveDuration,
     liveStartTime,
+    totalSetCount,
+    isSetsFull,
     addExercise,
     addSet,
     removeSet,

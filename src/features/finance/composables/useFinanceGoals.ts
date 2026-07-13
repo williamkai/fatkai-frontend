@@ -9,9 +9,11 @@ export interface UseFinanceGoalsOptions {
 
 export interface UseFinanceGoalsReturn {
   list: Ref<GoalItem[]>
+  goalsForBinding: Ref<GoalItem[]>
   isLoading: Ref<boolean>
   queryParams: GoalQueryParams
   fetchData: () => Promise<void>
+  fetchGoalsForBinding: () => Promise<void>
   createGoal: (data: CreateGoalData) => Promise<boolean>
   updateGoal: (id: number, data: UpdateGoalData) => Promise<boolean>
   archiveGoal: (id: number) => Promise<boolean>
@@ -19,19 +21,20 @@ export interface UseFinanceGoalsReturn {
 }
 
 export function useFinanceGoals(options?: UseFinanceGoalsOptions): UseFinanceGoalsReturn {
-  const list = ref<GoalItem[]>([])
-  const isLoading = ref(false)
-  const queryParams = reactive<GoalQueryParams>({ status: 'active' })
+  const { list, isLoading, queryParams, fetchData } = useBaseList<GoalItem, GoalQueryParams>(
+    financeGoalAPI,
+    { status: 'active', page: 1, per_page: 100 },
+  )
 
-  const fetchData = async () => {
-    isLoading.value = true
+  const goalsForBinding = ref<GoalItem[]>([])
+
+  /** 綁定帳戶用：不帶 status，取得全部目標以計算占用 */
+  const fetchGoalsForBinding = async (): Promise<void> => {
     try {
-      const res = await financeGoalAPI.list(queryParams)
-      if (res.result) list.value = res.data.items
+      const res = await financeGoalAPI.list()
+      if (res.result) goalsForBinding.value = res.data.items
     } catch (error: unknown) {
-      showComposableApiErrorToast(error, '目標載入失敗')
-    } finally {
-      isLoading.value = false
+      showComposableApiErrorToast(error, '目標綁定資料載入失敗')
     }
   }
 
@@ -40,6 +43,7 @@ export function useFinanceGoals(options?: UseFinanceGoalsOptions): UseFinanceGoa
       await financeGoalAPI.create(data)
       ElMessage.success('目標新增成功')
       await fetchData()
+      await fetchGoalsForBinding()
       return true
     } catch (error: unknown) {
       showComposableApiErrorToast(error, '目標新增失敗')
@@ -52,6 +56,7 @@ export function useFinanceGoals(options?: UseFinanceGoalsOptions): UseFinanceGoa
       await financeGoalAPI.update(id, data)
       ElMessage.success('目標更新成功')
       await fetchData()
+      await fetchGoalsForBinding()
       return true
     } catch (error: unknown) {
       showComposableApiErrorToast(error, '目標更新失敗')
@@ -64,6 +69,7 @@ export function useFinanceGoals(options?: UseFinanceGoalsOptions): UseFinanceGoa
       await financeGoalAPI.update(id, { status: 'archived' })
       ElMessage.success('目標已結束並封存')
       await fetchData()
+      await fetchGoalsForBinding()
       return true
     } catch (error: unknown) {
       showComposableApiErrorToast(error, '封存目標失敗')
@@ -71,7 +77,7 @@ export function useFinanceGoals(options?: UseFinanceGoalsOptions): UseFinanceGoa
     }
   }
 
-  const handleDelete = async (id: number) => {
+  const handleDelete = async (id: number): Promise<void> => {
     await confirmAndDelete(
       async () => {
         await financeGoalAPI.delete(id)
@@ -80,21 +86,29 @@ export function useFinanceGoals(options?: UseFinanceGoalsOptions): UseFinanceGoa
         message: '確定要刪除此儲蓄目標嗎？',
         title: '刪除目標',
         successMessage: '目標已刪除',
-        afterSuccess: () => fetchData(),
+        afterSuccess: async () => {
+          await fetchData()
+          await fetchGoalsForBinding()
+        },
         onError: (err) => showComposableApiErrorToast(err, '刪除失敗'),
       },
     )
   }
 
   if (options?.fetchListOnMount === true) {
-    onMounted(() => fetchData())
+    onMounted(() => {
+      void fetchData()
+      void fetchGoalsForBinding()
+    })
   }
 
   return {
     list,
+    goalsForBinding,
     isLoading,
     queryParams,
     fetchData,
+    fetchGoalsForBinding,
     createGoal,
     updateGoal,
     archiveGoal,

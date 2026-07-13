@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { ApexOptions } from 'apexcharts'
+import { formatFinanceCurrency } from '../utils/formatFinanceAmount'
 
 const {
   monthlyReport,
@@ -22,7 +23,7 @@ const trendMonthOptions = [
 
 // 月報表：支出圓餅圖資料
 const expenseDonutSeries = computed(() =>
-  (monthlyReport.value?.expense_breakdown ?? []).map((item) => parseFloat(item.amount)),
+  (monthlyReport.value?.expense_breakdown ?? []).map((item) => item.amount),
 )
 const expenseDonutLabels = computed(() =>
   (monthlyReport.value?.expense_breakdown ?? []).map((item) => item.category_name),
@@ -50,12 +51,12 @@ const expenseDonutColors = computed((): string[] =>
 
 const expenseCenterFormatter = computed(() => {
   const total = expenseDonutSeries.value.reduce((a, b) => a + b, 0)
-  return () => `$${total.toLocaleString('zh-TW', { maximumFractionDigits: 0 })}`
+  return () => formatFinanceCurrency('$', total)
 })
 
 // 月報表：收入圓餅圖資料
 const incomeDonutSeries = computed(() =>
-  (monthlyReport.value?.income_breakdown ?? []).map((item) => parseFloat(item.amount)),
+  (monthlyReport.value?.income_breakdown ?? []).map((item) => item.amount),
 )
 const incomeDonutLabels = computed(() =>
   (monthlyReport.value?.income_breakdown ?? []).map((item) => item.category_name),
@@ -67,7 +68,7 @@ const incomeDonutColors = computed((): string[] =>
 )
 const incomeCenterFormatter = computed(() => {
   const total = incomeDonutSeries.value.reduce((a, b) => a + b, 0)
-  return () => `$${total.toLocaleString('zh-TW', { maximumFractionDigits: 0 })}`
+  return () => formatFinanceCurrency('$', total)
 })
 
 // 趨勢折線圖資料
@@ -77,15 +78,15 @@ const trendCategories = computed(() =>
 const trendSeries = computed<ApexOptions['series']>(() => [
   {
     name: '收入',
-    data: (trendReport.value?.months ?? []).map((m) => parseFloat(m.income)),
+    data: (trendReport.value?.months ?? []).map((m) => m.income),
   },
   {
     name: '支出',
-    data: (trendReport.value?.months ?? []).map((m) => parseFloat(m.expense)),
+    data: (trendReport.value?.months ?? []).map((m) => m.expense),
   },
   {
     name: '結餘',
-    data: (trendReport.value?.months ?? []).map((m) => parseFloat(m.balance)),
+    data: (trendReport.value?.months ?? []).map((m) => m.balance),
   },
 ])
 
@@ -95,19 +96,17 @@ const trendChartOptions = computed<ApexOptions>(() => ({
   colors: ['#10b981', '#ef4444', '#6366f1'],
   yaxis: {
     labels: {
-      formatter: (val: number) => `$${val.toLocaleString('zh-TW', { maximumFractionDigits: 0 })}`,
+      formatter: (val: number) => formatFinanceCurrency('$', val),
     },
   },
   tooltip: {
     y: {
-      formatter: (val: number) =>
-        `$${val.toLocaleString('zh-TW', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`,
+      formatter: (val: number) => formatFinanceCurrency('$', val),
     },
   },
 }))
 
-const formatAmount = (val: string) =>
-  `$${Number(val).toLocaleString('zh-TW', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`
+const formatAmount = (val: number) => formatFinanceCurrency('$', val)
 
 const balanceColor = computed(() => {
   const balance = Number(monthlyReport.value?.balance ?? 0)

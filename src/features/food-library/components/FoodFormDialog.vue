@@ -3,20 +3,21 @@ import { NUTRITION_INPUT } from '@/core/constants'
 import type { FormInstance, FormRules } from 'element-plus'
 import type { CreateFoodData, FoodItem } from '../types'
 
-const props = defineProps<{
-  modelValue: boolean
-  editData?: FoodItem | null
-}>()
+const props = withDefaults(
+  defineProps<{
+    modelValue: boolean
+    editData?: FoodItem | null
+    loading?: boolean
+  }>(),
+  { loading: false },
+)
 
 const emit = defineEmits<{
   (e: 'update:modelValue', val: boolean): void
-  (e: 'success'): void
+  (e: 'submit', data: CreateFoodData): void
 }>()
 
-const { createFood, updateFood } = useFoodList()
-
 const formRef = ref<FormInstance>()
-const isSubmitting = ref(false)
 const showAdvanced = ref(false)
 const isEditMode = computed(() => !!props.editData)
 
@@ -31,11 +32,11 @@ const formData = reactive<CreateFoodData>({
   protein: 0,
   fat: 0,
   carbohydrates: 0,
-  sugar: 0,
-  fiber: 0,
-  sodium: 0,
-  saturated_fat: 0,
-  trans_fat: 0,
+  sugar: null,
+  fiber: null,
+  sodium: null,
+  saturated_fat: null,
+  trans_fat: null,
 })
 
 const rules = reactive<FormRules>({
@@ -56,11 +57,11 @@ const resetForm = () => {
   formData.protein = 0
   formData.fat = 0
   formData.carbohydrates = 0
-  formData.sugar = 0
-  formData.fiber = 0
-  formData.sodium = 0
-  formData.saturated_fat = 0
-  formData.trans_fat = 0
+  formData.sugar = null
+  formData.fiber = null
+  formData.sodium = null
+  formData.saturated_fat = null
+  formData.trans_fat = null
   showAdvanced.value = false
 }
 
@@ -76,15 +77,15 @@ watch(
       formData.total_servings = newVal.total_servings
       formData.calories = newVal.calories
       formData.protein = newVal.protein
-      formData.sodium = newVal.sodium || 0
+      formData.sodium = newVal.sodium
 
       formData.fat = newVal.fat
-      formData.saturated_fat = newVal.saturated_fat || 0
-      formData.trans_fat = newVal.trans_fat || 0
+      formData.saturated_fat = newVal.saturated_fat
+      formData.trans_fat = newVal.trans_fat
 
       formData.carbohydrates = newVal.carbohydrates
-      formData.sugar = newVal.sugar || 0
-      formData.fiber = newVal.fiber || 0
+      formData.sugar = newVal.sugar
+      formData.fiber = newVal.fiber
 
       if (
         newVal.sodium != null ||
@@ -102,28 +103,11 @@ watch(
   { immediate: true },
 )
 
-const handleSubmit = async () => {
-  if (!formRef.value) return
-  await formRef.value.validate(async (valid) => {
-    if (valid) {
-      isSubmitting.value = true
-      try {
-        let success = false
-
-        if (isEditMode.value && props.editData?.id) {
-          success = await updateFood(props.editData.id, formData)
-        } else {
-          success = await createFood(formData)
-        }
-
-        if (success) {
-          emit('success')
-          emit('update:modelValue', false)
-        }
-      } finally {
-        isSubmitting.value = false
-      }
-    }
+const handleSubmit = async (): Promise<void> => {
+  if (props.loading || !formRef.value) return
+  await formRef.value.validate((valid) => {
+    if (!valid) return
+    emit('submit', { ...formData })
   })
 }
 
@@ -136,7 +120,7 @@ const handleDialogClose = () => {
   <BaseFormDialog
     :model-value="modelValue"
     :title="isEditMode ? '編輯食物' : '新增食物'"
-    :loading="isSubmitting"
+    :loading="loading"
     :confirm-text="isEditMode ? '儲存變更' : '確認新增'"
     width="600px"
     :close-on-press-escape="false"
@@ -145,6 +129,12 @@ const handleDialogClose = () => {
     @close="handleDialogClose"
   >
     <el-form ref="formRef" :model="formData" :rules="rules" label-position="top" class="pr-2">
+      <p
+        v-if="!isEditMode"
+        class="mb-4 text-sm leading-relaxed text-amber-800 dark:text-amber-200/90 bg-amber-50 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/50 rounded-xl px-3 py-2.5"
+      >
+        新增後將進入<strong>公開資料庫</strong>（Wiki），其他登入使用者可檢視與編輯。私人副本僅在飲食紀錄引用公開來源時由系統自動產生。
+      </p>
       <div class="grid grid-cols-2 gap-4">
         <el-form-item label="食物名稱" prop="name" class="col-span-2">
           <el-input v-model="formData.name" placeholder="例如：香煎雞胸肉" size="large" />
@@ -254,6 +244,7 @@ const handleDialogClose = () => {
             <el-input-number
               v-model="formData.sugar"
               :min="0"
+              :value-on-clear="null"
               v-bind="NUTRITION_INPUT.macros"
               :controls="false"
               class="w-full!"
@@ -263,6 +254,7 @@ const handleDialogClose = () => {
             <el-input-number
               v-model="formData.fiber"
               :min="0"
+              :value-on-clear="null"
               v-bind="NUTRITION_INPUT.macros"
               :controls="false"
               class="w-full!"
@@ -272,6 +264,7 @@ const handleDialogClose = () => {
             <el-input-number
               v-model="formData.sodium"
               :min="0"
+              :value-on-clear="null"
               v-bind="NUTRITION_INPUT.sodium"
               :controls="false"
               class="w-full!"
@@ -282,6 +275,7 @@ const handleDialogClose = () => {
             <el-input-number
               v-model="formData.saturated_fat"
               :min="0"
+              :value-on-clear="null"
               v-bind="NUTRITION_INPUT.macros"
               :controls="false"
               class="w-full!"
@@ -291,6 +285,7 @@ const handleDialogClose = () => {
             <el-input-number
               v-model="formData.trans_fat"
               :min="0"
+              :value-on-clear="null"
               v-bind="NUTRITION_INPUT.macros"
               :controls="false"
               class="w-full!"

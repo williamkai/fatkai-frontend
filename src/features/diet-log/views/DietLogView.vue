@@ -3,8 +3,37 @@ import { MEAL_TYPE, MEAL_TYPE_LABEL, type MealType } from '../types'
 
 const { loading, dashboard, selectedDate, fetchDietData, updateLog, deleteLog, createBatchLog } =
   useDietLog()
-const isManagerVisible = ref(false)
-const activeMealType = ref<MealType>(MEAL_TYPE.BREAKFAST)
+
+const {
+  isManagerVisible,
+  openAddDialog,
+  foodList,
+  queryParams,
+  isLoading,
+  totalItems,
+  changePage,
+  dietSearchKeywords,
+  basket,
+  isBasketFull,
+  basketTotalCalories,
+  isBasketExpanded,
+  isSubmitting,
+  showFormDialog,
+  isFormSubmitting,
+  onKeywordInput,
+  handleClearKeyword,
+  handleKeywordChipSelect,
+  handleAddToBasket,
+  removeFromBasket,
+  handleBatchSave,
+  openCreateDialog,
+  submitFoodForm,
+} = useDietLogManagerFlow({
+  createBatchLog,
+  recordDate: selectedDate,
+  onSuccess: fetchDietData,
+})
+
 const MEAL_ORDER: MealType[] = [
   MEAL_TYPE.BREAKFAST,
   MEAL_TYPE.LUNCH,
@@ -27,11 +56,6 @@ const MEAL_UI: Record<string, { icon: string; color: string }> = {
   lunch: { icon: '/images/diet/lunch-bento.png', color: 'bg-green-300' },
   dinner: { icon: '/images/diet/steak.png', color: 'bg-indigo-300' },
   snack: { icon: '/images/diet/snack-3.png', color: 'bg-pink-300' },
-}
-
-const openAddDialog = (mealType: MealType) => {
-  activeMealType.value = mealType
-  isManagerVisible.value = true
 }
 
 const handleUpdate = async (id: number, servingCount: number) => {
@@ -70,10 +94,27 @@ const handleUpdate = async (id: number, servingCount: number) => {
 
     <DietLogManager
       v-model:visible="isManagerVisible"
-      :default-meal-type="activeMealType"
-      :record-date="selectedDate"
-      :create-batch-log="createBatchLog"
-      @success="fetchDietData"
+      v-model:is-basket-expanded="isBasketExpanded"
+      v-model:show-form-dialog="showFormDialog"
+      :food-list="foodList"
+      :query-params="queryParams"
+      :is-loading="isLoading"
+      :total-items="totalItems"
+      :diet-search-keywords="dietSearchKeywords"
+      :basket="basket"
+      :is-basket-full="isBasketFull"
+      :basket-total-calories="basketTotalCalories"
+      :is-submitting="isSubmitting"
+      :is-form-submitting="isFormSubmitting"
+      @keyword-input="onKeywordInput"
+      @clear-keyword="handleClearKeyword"
+      @keyword-chip-select="handleKeywordChipSelect"
+      @change-page="changePage"
+      @add-to-basket="handleAddToBasket"
+      @remove-from-basket="removeFromBasket"
+      @batch-save="handleBatchSave"
+      @open-create="openCreateDialog"
+      @submit-food="submitFoodForm"
     />
   </div>
 </template>

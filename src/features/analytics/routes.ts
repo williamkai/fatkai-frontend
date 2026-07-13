@@ -9,11 +9,7 @@ const routes: RouteRecordRaw[] = [
     meta: {
       title: '分析儀表板',
       requiresAuth: true,
-      requiredModulesAny: [
-        SystemModuleCode.DIET_LOG,
-        SystemModuleCode.WORKOUT_LOG,
-        SystemModuleCode.BODY_METRIC,
-      ],
+      requiredModulesAny: [SystemModuleCode.DIET_LOG, SystemModuleCode.WORKOUT_LOG],
     },
   },
 ]

@@ -12,6 +12,7 @@ import {
   refreshTokenIfSessionDriftedOnUserDetail,
 } from '@/features/user/composables/userDetailSession'
 import type { BodyGoalType, UpdateProfileData } from '@/features/user/types'
+import { isMacroRatioTotalValid, sumMacroRatios } from '@/features/user/utils/macroRatios'
 
 import { DIET_MACRO_PRESETS, type DietMacroPresetId } from '../constants/dietMacroPresets'
 
@@ -33,6 +34,7 @@ export interface UseOnboardingProfileWizardReturn {
   profileStepCount: typeof ONBOARDING_PROFILE_STEP_COUNT
   profileForm: UpdateProfileData
   macrosTotal: ComputedRef<number>
+  isMacrosValid: ComputedRef<boolean>
   selectedPresetId: Ref<DietMacroPresetId | 'custom' | null>
   showAdvancedMacros: Ref<boolean>
   activityOptions: typeof ACTIVITY_OPTIONS
@@ -67,12 +69,8 @@ export function useOnboardingProfileWizard(): UseOnboardingProfileWizardReturn {
   const selectedPresetId = ref<DietMacroPresetId | 'custom' | null>('balanced')
   const showAdvancedMacros = ref(false)
 
-  const macrosTotal = computed(() => {
-    const c = profileForm.carbs_ratio ?? 0
-    const p = profileForm.protein_ratio ?? 0
-    const f = profileForm.fat_ratio ?? 0
-    return c + p + f
-  })
+  const macrosTotal = computed(() => sumMacroRatios(profileForm))
+  const isMacrosValid = computed(() => isMacroRatioTotalValid(profileForm))
 
   const { targetWeightHint, calorieOffsetHint } = useDietGoalHints(() => profileForm.goal_type, {
     targetWeightRequired: true,
@@ -149,7 +147,7 @@ export function useOnboardingProfileWizard(): UseOnboardingProfileWizardReturn {
   }
 
   const validateMacrosStep = (): boolean => {
-    if (macrosTotal.value !== 100) {
+    if (!isMacrosValid.value) {
       ElMessage.warning(`三大營養素比例總和必須為 100% (當前: ${macrosTotal.value}%)`)
       return false
     }
@@ -231,6 +229,7 @@ export function useOnboardingProfileWizard(): UseOnboardingProfileWizardReturn {
     profileStepCount: ONBOARDING_PROFILE_STEP_COUNT,
     profileForm,
     macrosTotal,
+    isMacrosValid,
     selectedPresetId,
     showAdvancedMacros,
     targetWeightHint,
@@ -273,7 +272,7 @@ export function useOnboardingBodyStep(): UseOnboardingBodyStepReturn {
       const res = await bodyMetricAPI.create({ ...bodyForm })
       if (res.result) {
         ElMessage.success('體態資料已建立')
-        await router.push('/home')
+        await router.push({ name: 'home' })
       } else {
         ElMessage.error(res.message || '建立體態資料失敗')
       }

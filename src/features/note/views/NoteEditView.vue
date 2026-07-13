@@ -1,69 +1,7 @@
 <script setup lang="ts">
-import { NOTE_VISIBILITY_OPTIONS } from '../constants/note-visibility'
-import type { NoteCreate, NoteUpdate, NoteVisibility } from '../types'
+import { NOTE_VISIBILITY_OPTIONS } from '../constants/noteVisibility'
 
-const route = useRoute()
-const router = useRouter()
-const noteId = route.params.id ? Number(route.params.id) : null
-const isEditMode = computed(() => !!noteId)
-
-const { isLoading, isSaving, getNote, createNote, updateNote } = useNote()
-
-const form = reactive({
-  title: '',
-  content: '',
-  tags: '',
-  visibility: 'private' as NoteVisibility,
-})
-
-const loadInitialData = async () => {
-  if (!noteId) return
-  const data = await getNote(noteId)
-  if (data) {
-    form.title = data.title
-    form.content = data.content
-    form.tags = Array.isArray(data.tags) ? data.tags.join(', ') : ''
-    form.visibility = data.visibility ?? 'private'
-  } else {
-    router.back()
-  }
-}
-
-const handleSave = async () => {
-  if (!form.title.trim() || !form.content.trim()) {
-    return ElMessage.warning('標題與內容為必填')
-  }
-
-  const formattedTags =
-    typeof form.tags === 'string'
-      ? form.tags
-          .split(/[,，]/)
-          .map((t) => t.trim())
-          .filter((t) => t !== '')
-      : []
-
-  if (isEditMode.value && noteId) {
-    const updateData: NoteUpdate = {
-      title: form.title,
-      content: form.content,
-      tags: formattedTags,
-      visibility: form.visibility,
-    }
-    const success = await updateNote(noteId, updateData)
-    if (success) router.push({ name: 'NoteDetail', params: { id: noteId } })
-  } else {
-    const createData: NoteCreate = {
-      title: form.title,
-      content: form.content,
-      tags: formattedTags,
-      visibility: form.visibility,
-    }
-    const res = await createNote(createData)
-    if (res) router.push({ name: 'NoteDetail', params: { id: res.id } })
-  }
-}
-
-onMounted(loadInitialData)
+const { isEditMode, isLoading, isSaving, form, handleSave, goBack } = useNoteEditFlow()
 </script>
 
 <template>
@@ -72,7 +10,7 @@ onMounted(loadInitialData)
       class="flex items-center justify-between sticky top-0 bg-gray-50/80 dark:bg-zinc-950/80 backdrop-blur-md z-40 py-4 px-2"
     >
       <button
-        @click="router.back()"
+        @click="goBack"
         class="text-gray-400 hover:text-gray-600 font-bold flex items-center gap-1 transition-colors"
       >
         <el-icon><i-ep-close /></el-icon> 放棄更改

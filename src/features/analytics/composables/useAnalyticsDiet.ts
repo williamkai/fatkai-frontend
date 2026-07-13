@@ -8,11 +8,7 @@ import type {
   DietAnalyticsResponse,
   DietChartMode,
 } from '../types'
-import {
-  getInclusiveCalendarDaySpan,
-  getYearStart,
-  MAX_ANALYTICS_CALENDAR_DAYS,
-} from '../utils/analyticsDateRange'
+import { getYearStart, warnIfAnalyticsRangeTooLong } from '../utils/analyticsDateRange'
 import type { MonthInRange } from '../utils/dietAnalyticsRange'
 import {
   getMonthsInDateRange,
@@ -123,14 +119,15 @@ export function useAnalyticsDiet(): UseAnalyticsDietReturn {
     selectedMonth.value = null
   }
 
+  let fetchGen = 0
+
   const fetchData = async () => {
     const { startDate, endDate } = filters.value
-    const spanDays = getInclusiveCalendarDaySpan(startDate, endDate)
-    if (spanDays > MAX_ANALYTICS_CALENDAR_DAYS) {
-      ElMessage.warning(`查詢區間不可超過 ${MAX_ANALYTICS_CALENDAR_DAYS} 個曆日，請縮小日期範圍`)
+    if (!warnIfAnalyticsRangeTooLong(startDate, endDate)) {
       return
     }
 
+    const gen = ++fetchGen
     isLoading.value = true
     selectedMonth.value = null
     try {
@@ -138,6 +135,7 @@ export function useAnalyticsDiet(): UseAnalyticsDietReturn {
         start_date: filters.value.startDate,
         end_date: filters.value.endDate,
       })
+      if (gen !== fetchGen) return
       if (response.result) {
         data.value = response.data
         appliedQuery.value = {
@@ -147,12 +145,15 @@ export function useAnalyticsDiet(): UseAnalyticsDietReturn {
         clearInvalidSelectedMonth()
       }
     } catch (error) {
+      if (gen !== fetchGen) return
       data.value = null
       appliedQuery.value = null
       showComposableApiErrorToast(error, '載入飲食分析資料失敗，請稍後再試')
     } finally {
-      isLoading.value = false
-      hasFetched.value = true
+      if (gen === fetchGen) {
+        isLoading.value = false
+        hasFetched.value = true
+      }
     }
   }
 

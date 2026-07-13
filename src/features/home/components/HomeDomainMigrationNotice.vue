@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { SITE_DOMAIN } from '@/core/constants'
-import { computed, ref } from 'vue'
 
 const dismissed = ref(false)
 

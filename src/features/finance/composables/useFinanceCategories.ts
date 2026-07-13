@@ -1,6 +1,12 @@
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { financeCategoryAPI } from '../api'
-import type { CategoryItem, CategoryType, CreateCategoryData, UpdateCategoryData } from '../types'
+import type {
+  CategoryItem,
+  CategoryQueryParams,
+  CategoryType,
+  CreateCategoryData,
+  UpdateCategoryData,
+} from '../types'
 
 export interface UseFinanceCategoriesReturn {
   allCategories: Ref<CategoryItem[]>
@@ -14,8 +20,12 @@ export interface UseFinanceCategoriesReturn {
 }
 
 export function useFinanceCategories(): UseFinanceCategoriesReturn {
-  const allCategories = ref<CategoryItem[]>([])
-  const isLoading = ref(false)
+  const {
+    list: allCategories,
+    isLoading,
+    queryParams,
+    fetchData,
+  } = useBaseList<CategoryItem, CategoryQueryParams>(financeCategoryAPI, { page: 1, per_page: 100 })
 
   const incomeCategories = computed(() =>
     allCategories.value.filter((c) => c.category_type === 'income'),
@@ -24,16 +34,9 @@ export function useFinanceCategories(): UseFinanceCategoriesReturn {
     allCategories.value.filter((c) => c.category_type === 'expense'),
   )
 
-  const fetchCategories = async (type?: CategoryType) => {
-    isLoading.value = true
-    try {
-      const res = await financeCategoryAPI.list(type ? { category_type: type } : undefined)
-      if (res.result) allCategories.value = res.data.items
-    } catch (error: unknown) {
-      showComposableApiErrorToast(error, '分類載入失敗')
-    } finally {
-      isLoading.value = false
-    }
+  const fetchCategories = async (type?: CategoryType): Promise<void> => {
+    queryParams.category_type = type
+    await fetchData()
   }
 
   const createCategory = async (data: CreateCategoryData): Promise<boolean> => {

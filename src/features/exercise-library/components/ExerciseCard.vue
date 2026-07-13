@@ -34,6 +34,14 @@ const getPartColor = (part: string | null) => {
 
 const gradientClass = computed(() => getPartColor(props.exercise.part))
 const isPrivate = computed(() => !props.exercise.is_public)
+
+const authStore = useAuthStore()
+const canDelete = computed(() => {
+  if (authStore.isAdmin) return true
+  const myId = authStore.user?.id
+  const creatorId = props.exercise.creator_id
+  return myId != null && creatorId != null && creatorId === myId
+})
 </script>
 
 <template>
@@ -93,6 +101,7 @@ const isPrivate = computed(() => !props.exercise.is_public)
 
     <BaseCardActions
       class="top-3 right-3"
+      :show-delete="canDelete"
       @edit="emit('edit', exercise)"
       @delete="emit('delete', exercise.id)"
     />

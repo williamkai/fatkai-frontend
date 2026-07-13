@@ -20,6 +20,14 @@ const emit = defineEmits<{
   (e: 'delete', id: number): void
 }>()
 
+const authStore = useAuthStore()
+const canDelete = computed(() => {
+  if (authStore.isAdmin) return true
+  const myId = authStore.user?.id
+  const creatorId = props.food.creator_id
+  return myId != null && creatorId != null && creatorId === myId
+})
+
 const caloriesColor = (cal: number) => {
   if (cal > 500) return 'text-red-500'
   if (cal > 300) return 'text-orange-500'
@@ -63,7 +71,11 @@ const caloriesColor = (cal: number) => {
     </div>
 
     <template #suffix>
-      <BaseListActions @edit="emit('edit', food)" @delete="emit('delete', food.id)" />
+      <BaseListActions
+        :show-delete="canDelete"
+        @edit="emit('edit', food)"
+        @delete="emit('delete', food.id)"
+      />
     </template>
   </BaseListItem>
 </template>

@@ -19,7 +19,14 @@ const emit = defineEmits<{
   (e: 'delete', id: number): void
 }>()
 
+const authStore = useAuthStore()
 const isPrivate = computed(() => !props.food.is_public)
+const canDelete = computed(() => {
+  if (authStore.isAdmin) return true
+  const myId = authStore.user?.id
+  const creatorId = props.food.creator_id
+  return myId != null && creatorId != null && creatorId === myId
+})
 
 const gradientClass = computed(() => {
   const colors = [
@@ -142,6 +149,7 @@ const macroCalorieBarWidth = computed(() => {
 
     <BaseCardActions
       class="top-3 right-3"
+      :show-delete="canDelete"
       @edit="emit('edit', food)"
       @delete="emit('delete', food.id)"
     />

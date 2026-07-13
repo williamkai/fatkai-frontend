@@ -31,25 +31,19 @@ const SCOPE_CONFIG: Record<FoodScope, { label: string; desc: string; placeholder
   all: { label: '🌐 全部', desc: '搜尋完整資料庫', placeholder: '搜尋全部...' },
 }
 
-let searchTimeout: ReturnType<typeof setTimeout>
+const { schedule, flush } = useDebouncedCallback(() => {
+  emit('search')
+})
 
 const triggerSearch = async (immediate = false) => {
-  clearTimeout(searchTimeout)
-
   await nextTick()
 
   if (immediate) {
-    emit('search')
+    flush()
   } else {
-    searchTimeout = setTimeout(() => {
-      emit('search')
-    }, 500)
+    schedule()
   }
 }
-
-onBeforeUnmount(() => {
-  clearTimeout(searchTimeout)
-})
 
 const handleKeywordInput = (val: string) => {
   emit('update:keyword', val)

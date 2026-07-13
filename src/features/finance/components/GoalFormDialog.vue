@@ -1,27 +1,37 @@
 <script setup lang="ts">
 import type { FormInstance, FormRules } from 'element-plus'
 import { useResponsiveDatePickerPlacement } from '@/composables/useResponsiveDatePickerPlacement'
-import type { CreateGoalData, GoalItem, UpdateGoalData } from '../types'
-import { buildLeafAccountOptions, filterLeafAccounts } from '../utils/account-hierarchy'
+import type { AccountItem, CreateGoalData, GoalItem, UpdateGoalData } from '../types'
+import {
+  buildBindableGoalAccountOptions,
+  filterLeafAccounts,
+  getOccupiedGoalAccountIds,
+} from '../utils/accountHierarchy'
 
 const { pickerPlacement, pickerPopperOptions } = useResponsiveDatePickerPlacement()
 
 const props = defineProps<{
   modelValue: boolean
   editData?: GoalItem | null
+  accounts: AccountItem[]
+  goals: GoalItem[]
+  loading?: boolean
 }>()
 
 const emit = defineEmits<{
   (e: 'update:modelValue', val: boolean): void
-  (e: 'success'): void
+  (e: 'submit', data: CreateGoalData | UpdateGoalData, id?: number): void
 }>()
 
-const { createGoal, updateGoal } = useFinanceGoals({ fetchListOnMount: false })
-const { list: accounts } = useFinanceAccounts({ fetchListOnMount: true })
-const accountOptions = computed(() => buildLeafAccountOptions(accounts.value))
+const occupiedAccountIds = computed(() =>
+  getOccupiedGoalAccountIds(props.goals, props.editData?.id),
+)
+const accountOptions = computed(() =>
+  buildBindableGoalAccountOptions(props.accounts, occupiedAccountIds.value),
+)
+const hasBindableAccounts = computed(() => accountOptions.value.length > 0)
 
 const formRef = ref<FormInstance>()
-const isSubmitting = ref(false)
 const isEditMode = computed(() => !!props.editData)
 
 interface GoalFormState {
@@ -62,7 +72,7 @@ const rules: FormRules = {
 }
 
 const linkedAccount = computed(() =>
-  filterLeafAccounts(accounts.value).find((a) => a.id === formData.linked_account_id),
+  filterLeafAccounts(props.accounts).find((a) => a.id === formData.linked_account_id),
 )
 
 const resetForm = () => {
@@ -75,7 +85,7 @@ watch(
   (newVal) => {
     if (newVal) {
       formData.name = newVal.name
-      formData.target_amount = newVal.target_amount
+      formData.target_amount = String(newVal.target_amount)
       formData.linked_account_id = newVal.linked_account_id
       formData.target_date = newVal.target_date ?? ''
       formData.note = newVal.note ?? ''
@@ -88,38 +98,28 @@ watch(
 )
 
 const handleSubmit = async () => {
-  if (!formRef.value) return
-  await formRef.value.validate(async (valid) => {
+  if (props.loading || !formRef.value) return
+  await formRef.value.validate((valid) => {
     if (!valid) return
-    isSubmitting.value = true
-    try {
-      let success = false
-      if (isEditMode.value && props.editData?.id) {
-        const updateData: UpdateGoalData = {
-          name: formData.name,
-          target_amount: formData.target_amount,
-          linked_account_id: formData.linked_account_id,
-          target_date: formData.target_date || null,
-          note: formData.note,
-          status: editStatus.value,
-        }
-        success = await updateGoal(props.editData.id, updateData)
-      } else {
-        const createData: CreateGoalData = {
-          name: formData.name,
-          target_amount: formData.target_amount,
-          linked_account_id: formData.linked_account_id,
-          target_date: formData.target_date || undefined,
-          note: formData.note || undefined,
-        }
-        success = await createGoal(createData)
+    if (isEditMode.value && props.editData?.id) {
+      const updateData: UpdateGoalData = {
+        name: formData.name,
+        target_amount: String(formData.target_amount).trim(),
+        linked_account_id: formData.linked_account_id,
+        target_date: formData.target_date || null,
+        note: formData.note,
+        status: editStatus.value,
       }
-      if (success) {
-        emit('success')
-        emit('update:modelValue', false)
+      emit('submit', updateData, props.editData.id)
+    } else {
+      const createData: CreateGoalData = {
+        name: formData.name,
+        target_amount: String(formData.target_amount).trim(),
+        linked_account_id: formData.linked_account_id,
+        target_date: formData.target_date || undefined,
+        note: formData.note || undefined,
       }
-    } finally {
-      isSubmitting.value = false
+      emit('submit', createData)
     }
   })
 }
@@ -133,7 +133,7 @@ const handleClose = () => {
   <BaseFormDialog
     :model-value="modelValue"
     :title="isEditMode ? '編輯儲蓄目標' : '新增儲蓄目標'"
-    :loading="isSubmitting"
+    :loading="loading"
     :confirm-text="isEditMode ? '儲存變更' : '確認新增'"
     width="480px"
     @update:model-value="emit('update:modelValue', $event)"
@@ -181,7 +181,12 @@ const handleClose = () => {
       </el-form-item>
 
       <el-form-item label="綁定帳戶" prop="linked_account_id">
-        <el-select v-model="formData.linked_account_id" placeholder="選擇葉子帳戶" class="w-full!">
+        <el-select
+          v-model="formData.linked_account_id"
+          placeholder="選擇葉子帳戶"
+          class="w-full!"
+          :disabled="!hasBindableAccounts"
+        >
           <el-option
             v-for="opt in accountOptions"
             :key="opt.id"
@@ -189,6 +194,10 @@ const handleClose = () => {
             :value="opt.id"
           />
         </el-select>
+
+        <p v-if="!hasBindableAccounts" class="mt-2 text-xs text-amber-600 dark:text-amber-400">
+          目前沒有可綁定的葉子帳戶；請先封存該帳戶上未封存的目標，或新增葉子帳戶。
+        </p>
 
         <div
           v-if="formData.linked_account_id"

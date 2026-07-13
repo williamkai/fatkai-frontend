@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { INSIGHTS_BODY_CLASS, INSIGHTS_TITLE_CLASS } from '../../constants/insights-typography'
+import { INSIGHTS_BODY_CLASS, INSIGHTS_TITLE_CLASS } from '../../constants/insightsTypography'
 import type { InsightsDailyPoint, InsightsGoalProgress, InsightsTdeeConfidence } from '../../types'
 import type { DietGapRange } from '../../utils/dietGapsFromDaily'
 import { buildEnergyChartModel, hasMaintenanceBand } from '../../utils/insightsChartOptions'

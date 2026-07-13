@@ -7,6 +7,7 @@ defineProps<{
   items: BodyMetricItem[]
   loading: boolean
   currentChartRange: { start: string; end: string }
+  isRangeIncomplete?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -33,6 +34,13 @@ function onDeleteItem(item: BodyMetricItem) {
       @range-change="(r) => emit('range-change', r)"
       @create="emit('create')"
     />
+
+    <div
+      v-if="isRangeIncomplete"
+      class="mx-4 mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-800/50 dark:bg-amber-950/40 dark:text-amber-200 md:mx-5"
+    >
+      此區間超過可載入上限，僅顯示部分紀錄，圖表／列表可能不完整，請縮小日期範圍。
+    </div>
 
     <div class="p-4 md:p-5 flex-1 overflow-y-auto custom-scrollbar">
       <div v-if="loading" class="h-48 flex items-center justify-center">

@@ -1,18 +1,28 @@
 <script setup lang="ts">
+import type { UserModuleAccessItem } from '../types'
+
 const {
   accessLogs,
   isLoadingLogs,
   totalLogs,
   logParams,
   fetchAccessLogs,
+  changeLogStatus,
   grantModule,
   revokeModule,
 } = useAdminModule({ autoFetchLogs: true })
 
-const handleStatusChange = () => {
-  logParams.page = 1
-  fetchAccessLogs()
+const canRevoke = (status: UserModuleAccessItem['status']): boolean =>
+  status === 'pending' || status === 'active'
+
+const grantTitle = (status: UserModuleAccessItem['status']): string => {
+  if (status === 'rejected') return '重新核准'
+  if (status === 'revoked') return '重新開通'
+  return '核准開通'
 }
+
+const revokeTitle = (status: UserModuleAccessItem['status']): string =>
+  status === 'pending' ? '拒絕' : '撤銷'
 </script>
 
 <template>
@@ -22,9 +32,8 @@ const handleStatusChange = () => {
     <div class="mb-4 flex justify-center">
       <el-radio-group
         :model-value="logParams.status ?? ''"
-        @update:model-value="logParams.status = $event as string"
-        @change="handleStatusChange"
         size="small"
+        @update:model-value="changeLogStatus(String($event ?? ''))"
       >
         <el-radio-button value="">全部</el-radio-button>
         <el-radio-button value="pending">待審核</el-radio-button>
@@ -95,15 +104,15 @@ const handleStatusChange = () => {
               v-if="row.status !== 'active'"
               @click="grantModule(row.user_id, row.module_code)"
               class="p-1.5 rounded-lg text-gray-400 hover:text-green-500 transition-colors"
-              title="核准開通"
+              :title="grantTitle(row.status)"
             >
               <el-icon><i-ep-check /></el-icon>
             </button>
             <button
-              v-if="row.status !== 'rejected'"
-              @click="revokeModule(row.user_id, row.module_code)"
+              v-if="canRevoke(row.status)"
+              @click="revokeModule(row.user_id, row.module_code, row.status)"
               class="p-1.5 rounded-lg text-gray-400 hover:text-red-500 transition-colors"
-              title="拒絕/撤銷"
+              :title="revokeTitle(row.status)"
             >
               <el-icon><i-ep-close /></el-icon>
             </button>

@@ -1,21 +1,26 @@
 <script setup lang="ts">
 import type { FormInstance, FormRules } from 'element-plus'
 import type { AccountItem } from '../types'
+import { FINANCE_AMOUNT_WITH_CENTS, formatFinanceCurrency } from '../utils/formatFinanceAmount'
+
+export interface AccountPartitionSubmitPayload {
+  name: string
+  note?: string
+  allocateAmount?: string
+}
 
 const props = defineProps<{
   modelValue: boolean
   parentAccount: AccountItem | null
+  loading?: boolean
 }>()
 
 const emit = defineEmits<{
   (e: 'update:modelValue', val: boolean): void
-  (e: 'success'): void
+  (e: 'submit', data: AccountPartitionSubmitPayload): void
 }>()
 
-const { createChildAccountWithTransfer } = useFinanceAccounts({ fetchListOnMount: false })
-
 const formRef = ref<FormInstance>()
-const isSubmitting = ref(false)
 
 interface PartitionForm {
   name: string
@@ -68,26 +73,16 @@ watch(
 )
 
 const handleSubmit = async () => {
-  if (!formRef.value || !props.parentAccount) return
-  await formRef.value.validate(async (valid) => {
+  if (props.loading || !formRef.value || !props.parentAccount) return
+  await formRef.value.validate((valid) => {
     if (!valid) return
-    isSubmitting.value = true
-    try {
-      const allocateRaw = formData.allocateAmount.trim()
-      const allocateAmount = allocateRaw === '' ? undefined : allocateRaw
-      const success = await createChildAccountWithTransfer({
-        parent: props.parentAccount!,
-        name: formData.name,
-        note: formData.note || undefined,
-        allocateAmount,
-      })
-      if (success) {
-        emit('success')
-        emit('update:modelValue', false)
-      }
-    } finally {
-      isSubmitting.value = false
-    }
+    const allocateRaw = formData.allocateAmount.trim()
+    const allocateAmount = allocateRaw === '' ? undefined : allocateRaw
+    emit('submit', {
+      name: formData.name,
+      note: formData.note || undefined,
+      allocateAmount,
+    })
   })
 }
 
@@ -100,7 +95,7 @@ const dialogTitle = computed(() =>
   <BaseFormDialog
     :model-value="modelValue"
     :title="dialogTitle"
-    :loading="isSubmitting"
+    :loading="loading"
     confirm-text="確認分割"
     width="480px"
     @update:model-value="emit('update:modelValue', $event)"
@@ -111,8 +106,16 @@ const dialogTitle = computed(() =>
         v-if="parentAccount"
         class="mb-4 rounded-xl border border-blue-100 dark:border-blue-900/40 bg-blue-50/60 dark:bg-blue-900/10 px-4 py-3 text-xs text-blue-700 dark:text-blue-300"
       >
-        父帳目前餘額 {{ parentAccount.currency }}
-        {{ parentBalance.toLocaleString('zh-TW') }}。可選撥款（戶內轉帳），留空則只建空子帳。
+        父帳目前餘額
+        {{
+          parentAccount
+            ? formatFinanceCurrency(
+                parentAccount.currency,
+                parentBalance,
+                FINANCE_AMOUNT_WITH_CENTS,
+              )
+            : ''
+        }}。可選撥款（戶內轉帳），留空則只建空子帳。
       </div>
 
       <el-form-item label="子帳名稱" prop="name">

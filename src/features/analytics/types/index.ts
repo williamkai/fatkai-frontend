@@ -167,7 +167,7 @@ export type DietMonthChartMode = DietChartMode
 
 // ─── 綜合分析（熱量平衡 / 體重推估）────────────────────────────────────────────
 
-import type { InsightsVerdictCode } from '../constants/insights-verdict'
+import type { InsightsVerdictCode } from '../constants/insightsVerdict'
 
 export type { InsightsVerdictCode }
 

@@ -20,12 +20,6 @@ export interface UserModuleAccessItem {
   email: string
 }
 
-export interface CreateSystemModuleData {
-  code: string
-  name: string
-  description?: string | null
-}
-
 export interface UpdateSystemModuleData {
   name?: string | null
   description?: string | null

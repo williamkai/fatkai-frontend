@@ -79,13 +79,13 @@ npm run dev
 | `auth` | 認證 | 無（公開） | 登入、登出、Cloudflare Turnstile 人機驗證 |
 | `onboarding` | 初次設定 | 無（需登入） | 新用戶性別與基本資料填寫，完成後才能使用各模組 |
 | `user` | 個人資料 | 無（需登入） | 查看／編輯個人資訊、頭像、更改密碼 |
-| `food-library` | 食物庫 | `FOOD_LIB` | 瀏覽公開食物項目、管理私人食物、營養素詳情 |
-| `exercise-library` | 動作庫 | `EXERCISE_LIB` | 瀏覽公開動作、管理私人動作、目標肌群篩選 |
-| `diet-log` | 飲食日誌 | `DIET_LOG` | 以日為單位記錄飲食攝取；Basket 批次選取 Food Item 後送出；每日總熱量與營養素匯總 |
-| `workout-log` | 訓練日誌 | `WORKOUT_LOG` | 記錄單次訓練使用的 Exercise；週／月／自訂區間查歷史 |
+| `food-library` | 食物庫 | `FOOD_LIB` | 瀏覽與協作公開食物（Wiki）；手動新增為公開 root；Diet 引用時自動 fork 私人副本 |
+| `exercise-library` | 動作庫 | `EXERCISE_LIB` | 瀏覽與協作公開動作（Wiki）；手動新增為公開 root；Workout 引用時自動 fork 私人副本 |
+| `diet-log` | 飲食日誌 | `DIET_LOG`（進頁另需 `BODY_METRIC`、`FOOD_LIB`） | 以日為單位記錄飲食攝取；Basket 批次選取 Food Item 後送出；每日總熱量與營養素匯總 |
+| `workout-log` | 訓練日誌 | `WORKOUT_LOG`（進頁另需 `EXERCISE_LIB`） | 記錄單次訓練使用的 Exercise；週／月／自訂區間查歷史 |
 | `body-metric` | 身體數據 | `BODY_METRIC` | 體重、身高、體脂率記錄；後端推算 BMR / TDEE / 目標卡路里 |
 | `note` | 筆記 | `NOTE` | Markdown 筆記（Vditor 編輯器）；標籤、`private`/`public` 可見性；公開文章可在首頁瀏覽 |
-| `file` | 檔案 | `FILE` | 個人檔案上傳與管理 |
+| `file` | 檔案 | `FILES` | 個人檔案上傳與管理 |
 | `finance` | 財務 | `FINANCE` | 收支記錄 |
 | `analytics` | 分析儀表板 | 任一（飲食／健身／身體數據） | 聚合多模組資料的圖表儀表板；依已開通模組顯示對應 Tab |
 | `admin` | 後台管理 | 無（限 `admin` 角色） | 用戶管理、角色管理、模組申請審核、檔案管理 |
@@ -121,7 +121,7 @@ View（模板） → composable（狀態 / 流程） → feature api（HTTP 呼�
 ```
 router.beforeEach
   └─ mergeRouteMetaFromMatched()   合併巢狀 meta
-  └─ evaluateRouteAccess()         純函式：requiresAuth / allowedRoles / requiredModule
+  └─ evaluateRouteAccess()         純函式：requiresAuth / allowedRoles / requiredModule(s)
         ├─ 未通過 → 導向登入或首頁、顯示 ElMessageBox 提示
         └─ 通過   → next()
 ```
@@ -139,6 +139,7 @@ williamkai-vue-frontend/
 ├── .env.development        本機環境變數（VITE_API_BASE_URL 等）
 ├── CONTEXT.md              領域詞彙（Food Item / Exercise / Basket / Module / Role …）
 ├── docs/learning/          個人學習筆記
+├── docs/templates/feature/ 新功能複製用骨架（非 src，不進 Vite 掃描）
 └── src/
     ├── main.ts             app 進入點
     ├── App.vue             根元件
@@ -157,7 +158,6 @@ williamkai-vue-frontend/
     │   ├── types.ts        全站型別（UserRole / SystemModuleCode / PaginatedData …）
     │   └── constants.ts    全站常數（站內連結、角色顯示名對照）
     ├── features/           功能邊界目錄（每包結構見下方）
-    │   ├── _template/      新功能複製用骨架
     │   ├── home/           首頁 / 關於 / 新手指南
     │   ├── auth/           登入 / 登出
     │   ├── onboarding/     初次設定
@@ -197,6 +197,8 @@ features/<name>/
 ```
 
 > **例外**：`analytics` 為多 Tab 聚合儀表板（單一 `AnalyticsView`、單一路由），`components/` 依子域分子目錄（`workout/`、`diet/`、`insights/`、`shared/`），並對應多個 composable（`useAnalyticsWorkout`、`useAnalyticsDiet`、`useAnalyticsInsights`）。
+>
+> **新功能骨架**：複製 `docs/templates/feature/` 到 `src/features/<name>/`（不放在 `src/features/` 內，避免被 Vite auto-import／component 掃描）。
 
 ---
 
@@ -212,6 +214,7 @@ features/<name>/
 | `core/types.ts` | 跨模組型別：`UserRole`、`SystemModuleCode`、`ModuleAccessStatus`、`PaginatedData`、`ActivityLevel`、`MenuItem`、Route meta 擴充、Turnstile 型別 |
 | `core/constants.ts` | 全站常數（站內連結、GitHub 圖示 URL、角色顯示名對照 `ROLE_NAME_MAP`） |
 | `core/router/navigationGuard.ts` | 路由可否進入的**純函式**（`evaluateRouteAccess`、`mergeRouteMetaFromMatched`）；供 `router/index.ts` 使用 |
+| `core/router/modulePageDependencies.ts` | 模組進頁／進階功能額外套用依賴提示（`MODULE_PAGE_DEPENDENCY_HINTS`）；模組廣場與指南共用 |
 | `core/utils/date.ts` | 日期／時間格式化等純函式 |
 | `core/utils/iconDisplay.ts` | 判斷字串是否以 `<img>` 呈現（與 `BasePageHeader` 等圖示慣例一致） |
 | `core/ui/messageBoxDefaults.ts` | `ElMessageBox` 共用選項（Alert／刪除確認等） |
@@ -228,9 +231,9 @@ features/<name>/
 |------|------|
 | **Cookie 認證** | 後端以 **HttpOnly Cookie** 下發 `access_token`／`refresh_token`；前端無法用 `document.cookie` 讀取，安全性更高 |
 | **withCredentials** | `axios.create({ withCredentials: true })`；每次請求自動帶 Cookie，不在 header 注入 `Authorization` |
-| **自動換證** | API 回 `code === 'AUTH_TOKEN_EXPIRED'` 時，攔截器以獨立 axios 呼叫 `/v1/auth/refresh`（同樣 `withCredentials`），成功後依 `Set-Cookie` 更新 Cookie 並**重試原請求**；並行請求進入佇列等單次 refresh 完成，避免多次觸發 |
+| **自動換證** | API 回 `code === 'AUTH_TOKEN_EXPIRED'` 時，攔截器以 `authTransport`（獨立 Axios 實例：`withCredentials`、與單例相同 timeout、**無** response interceptor）呼叫 `/v1/auth/refresh`；成功後依 `Set-Cookie` 更新 Cookie，並以回傳 `user` 呼叫 `refreshSuccess` **覆寫** Pinia session，再**重試原請求**；並行請求進入佇列等單次 refresh 完成，避免多次觸發 |
 | **登出** | 須先呼叫 `authAPI.logout()` 清除伺服器 Cookie，再 `authStore.logout()` 清除 store 並導頁 |
-| **Pinia 持久化** | `stores/auth` 的 `persist` 僅儲存 `user` 物件；`loginSuccess`／`refreshSuccess` 不保存 JWT 字串於記憶體 |
+| **Pinia 持久化** | `stores/auth` 的 `persist` 僅儲存 `user` 物件；`loginSuccess`／`refreshSuccess` 不保存 JWT 字串於記憶體；`refreshSuccess` 以後端完整 `UserInfo` **replace** session（非 merge） |
 | **Cloudflare Turnstile** | 登入頁整合 Turnstile 人機驗證；Widget 型別宣告在 `core/types.ts`（`window.turnstile`） |
 
 ---
@@ -240,12 +243,12 @@ features/<name>/
 ```
 router/index.ts
 ├── MainLayout（path: /）
-│   ├── home routes        /、/about、/articles、/guide/**
+│   ├── home routes        /（name: home）、/about、/articles、/guide/**
 │   ├── analytics          /analytics（需任一模組）
 │   ├── food-library       /food-library/**（需 FOOD_LIB）
 │   ├── exercise-library   /exercise-library/**（需 EXERCISE_LIB）
-│   ├── diet-log           /diet-log/**（需 DIET_LOG）
-│   ├── workout-log        /workout-log/**（需 WORKOUT_LOG）
+│   ├── diet-log           /diet-log/**（需 DIET_LOG + BODY_METRIC + FOOD_LIB）
+│   ├── workout-log        /workout-log/**（需 WORKOUT_LOG + EXERCISE_LIB）
 │   ├── body-metric        /body-metric/**（需 BODY_METRIC）
 │   ├── auth               /login、/logout
 │   ├── user               /profile/**（需登入）
@@ -268,6 +271,7 @@ router/index.ts
 | `allowedRoles` | `UserRole[]` | 限定角色（如 `[UserRole.ADMIN]`） |
 | `requiredModule` | `SystemModuleCode` | 需開通特定模組 |
 | `requiredModulesAny` | `SystemModuleCode[]` | 開通任一模組即可（analytics 使用） |
+| `requiredModulesAll` | `SystemModuleCode[]` | 須同時開通陣列內所有模組（diet-log／workout-log） |
 | `skipGenderGate` | `boolean` | 略過「需先填基本資料」守衛（onboarding 頁自身使用） |
 
 ---
@@ -296,7 +300,6 @@ router/index.ts
 | `<BaseListActions>` | 列表行操作按鈕組 |
 | `<BaseListToolbar>` | 列表頁工具列（搜尋欄、新增按鈕） |
 | `<BaseFormDialog>` | 表單 Dialog 外殼（包含確認／取消） |
-| `<BaseInput>` | 統一樣式輸入框 |
 | `<BasePagination>` | 分頁元件（對接 `useBaseList`） |
 | `<BaseLoading>` | 載入中佔位 |
 | `<BaseEmptyState>` | 空狀態提示 |
@@ -364,7 +367,7 @@ Build 後自動生成：`src/auto-imports.d.ts`、`src/components.d.ts`（在 `.
 
 | 變數 | 說明 |
 |------|------|
-| `VITE_API_BASE_URL` | 後端 API 根路徑（如 `http://localhost:8000`） |
+| `VITE_API_BASE_URL` | 後端 API 根路徑。本機開發可省略（fallback `http://localhost:8000`）。**production build 必須提供**（CI／`.env.production`／環境變數）；同源反向代理請明確設空字串 `VITE_API_BASE_URL=` |
 | `VITE_TURNSTILE_SITE_KEY` | Cloudflare Turnstile Site Key（登入頁人機驗證） |
 | `VITE_APP_VERSION` | 應用版本，**由 Vite define 從 `package.json` 自動注入**，無需手動填寫 |
 
@@ -378,13 +381,15 @@ Build 後自動生成：`src/auto-imports.d.ts`、`src/components.d.ts`（在 `.
 
 ```sh
 npm ci
+# production build 前請注入 VITE_API_BASE_URL（同源可設空字串）
+export VITE_API_BASE_URL=https://api.example.com
 npm run type-check    # 可選：build 已內含，單獨跑較易定位型別錯誤
 npm run lint          # 或 npx eslint .
 npm run build
 npm run preview       # 可選：本機 smoke test
 ```
 
-**最小關卡**（時間緊）：`npm ci && npm run build`（已含型別檢查）。
+**最小關卡**（時間緊）：`npm ci && VITE_API_BASE_URL=… npm run build`（已含型別檢查；缺 API env 時 build 會 fail-fast）。
 
 ---
 
@@ -397,8 +402,9 @@ npm run preview       # 可選：本機 smoke test
 | `vite.config.ts` → `AutoImport.dirs` | 新 composable／store 路徑是否在掃描內；更新 `.cursor/rules/`（`general-instructions.mdc`、`architecture.mdc`） |
 | `vite.config.ts` → `Components.dirs` | 模板元件是否仍解析得到；Base 檔名與模板標籤是否一致 |
 | `vite.config.ts` → `IconsResolver.enabledCollections` | 模板圖示前綴、是否已安裝對應 `@iconify-json/*` |
-| `core/types.ts` → `SystemModuleCode` | `router` 各路由 `meta.requiredModule`、`TheHeader.vue` 導覽、`stores/auth` 的 `hasModule`；後端模組代碼 |
+| `core/types.ts` → `SystemModuleCode` | `router` 各路由 `meta.requiredModule`、`TheHeader.vue` 導覽、`stores/auth` 的 `hasModule`；後端模組代碼；`core/router/modulePageDependencies.ts` 依賴提示 |
 | `core/router/navigationGuard.ts` | `router/index.ts` 的 `beforeEach` 提示文案 |
+| `core/router/modulePageDependencies.ts` | User 模組廣場依賴提示；Home 指南文案是否仍對齊 |
 | `core/http/request.ts`（換證、Cookie） | 登入／登出／過期流程；後端 Cookie 名稱與 `AUTH_TOKEN_EXPIRED` 行為 |
 | `stores/auth.ts` | 導覽列 `isLoggedIn`／`hasModule`；路由守衛；登出是否仍呼叫 `authAPI.logout()` |
 | `router/index.ts` 的 `children` 合併順序 | 多規則同時匹配時的優先權 |

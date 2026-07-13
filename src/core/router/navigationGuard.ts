@@ -38,7 +38,7 @@ export function evaluateRouteAccess(
   }
 
   if (meta.requiresGuest && auth.isLoggedIn) {
-    return { kind: 'redirect', path: '/home', notify: 'none' }
+    return { kind: 'redirect', path: '/', notify: 'none' }
   }
 
   if (auth.isLoggedIn && !meta.skipGenderGate && !auth.userGender?.trim()) {
@@ -55,6 +55,16 @@ export function evaluateRouteAccess(
   const requiredModule = meta.requiredModule
   if (requiredModule && !auth.hasModule(requiredModule)) {
     return { kind: 'redirect', path: '/', notify: 'module' }
+  }
+
+  const requiredModulesAll = meta.requiredModulesAll
+  if (requiredModulesAll && requiredModulesAll.length > 0) {
+    const hasAllRequiredModules = requiredModulesAll.every((moduleCode) =>
+      auth.hasModule(moduleCode),
+    )
+    if (!hasAllRequiredModules) {
+      return { kind: 'redirect', path: '/', notify: 'module' }
+    }
   }
 
   const requiredModulesAny = meta.requiredModulesAny

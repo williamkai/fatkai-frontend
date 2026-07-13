@@ -20,7 +20,7 @@
  * 官方文件：https://vitejs.dev/config/
  */
 import { fileURLToPath, URL } from 'node:url'
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import vue from '@vitejs/plugin-vue'
 import vueDevTools from 'vite-plugin-vue-devtools'
@@ -32,7 +32,20 @@ import Components from 'unplugin-vue-components/vite'
 import { ElementPlusResolver } from 'unplugin-vue-components/resolvers'
 import packageJson from './package.json'
 
-export default defineConfig(({ command }) => ({
+export default defineConfig(({ command, mode }) => {
+  if (command === 'build' && mode === 'production') {
+    const env = loadEnv(mode, process.cwd())
+    const hasApiBase =
+      Object.prototype.hasOwnProperty.call(env, 'VITE_API_BASE_URL') ||
+      Object.prototype.hasOwnProperty.call(process.env, 'VITE_API_BASE_URL')
+    if (!hasApiBase) {
+      throw new Error(
+        '[vite] production build 需要設定 VITE_API_BASE_URL（同源 API 請設為空字串：VITE_API_BASE_URL=）',
+      )
+    }
+  }
+
+  return {
   plugins: [
     vue(),
     // 僅開發伺服器載入，production build 不帶入 devtools
@@ -96,7 +109,7 @@ export default defineConfig(({ command }) => ({
           { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },
           { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png' },
           {
-            src: 'pwa-512x512.png',
+            src: 'maskable-icon-512x512.png',
             sizes: '512x512',
             type: 'image/png',
             purpose: 'maskable',
@@ -125,4 +138,5 @@ export default defineConfig(({ command }) => ({
     host: '0.0.0.0',
     port: 3000,
   },
-}))
+  }
+})

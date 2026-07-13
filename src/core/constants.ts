@@ -39,7 +39,7 @@ export const MODULE_NAME_MAP: Record<SystemModuleCode, string> = {
   [SystemModuleCode.DIET_LOG]: '飲食紀錄模組',
   [SystemModuleCode.WORKOUT_LOG]: '健身紀錄模組',
   [SystemModuleCode.NOTE]: '筆記模組',
-  [SystemModuleCode.FILE]: '檔案保存模組',
+  [SystemModuleCode.FILES]: '檔案保存模組',
   [SystemModuleCode.FINANCE]: '財務記帳模組',
 }
 
@@ -74,3 +74,11 @@ export const WORKOUT_INPUT = {
   weight: { precision: 2, step: 0.01 },
   rpe: { precision: 1, step: 0.1 },
 } as const
+
+/** 對齊 fatkai-api：batch items / session sets 上限（M-R3-12） */
+export const DIET_LOG_BATCH_MAX_ITEMS = 100
+export const WORKOUT_SETS_MAX_PER_SESSION = 100
+
+/** 區間歷史（Workout／Body Metric）單次載入上限；後端 per_page 上限為 100（M-R2-20） */
+export const HISTORY_RANGE_PAGE_SIZE = 100
+export const HISTORY_RANGE_MAX_ITEMS = 500

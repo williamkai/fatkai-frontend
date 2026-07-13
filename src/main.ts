@@ -21,9 +21,8 @@ app.use(pinia)
 // --- 新增：注入 auth 處理邏輯到 HTTP Client ---
 const authStore = useAuthStore()
 request.setAuthHandlers({
-  onRefreshSuccess: () => {
-    // 依據下方 auth.ts 的修改，不需再傳遞 payload
-    authStore.refreshSuccess()
+  onRefreshSuccess: (data) => {
+    authStore.refreshSuccess(data.user)
   },
   onTokenInvalid: () => {
     ElMessage.error('憑證無效，請重新登入')

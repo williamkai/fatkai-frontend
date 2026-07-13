@@ -1,4 +1,12 @@
 <script setup lang="ts">
+withDefaults(
+  defineProps<{
+    /** 為 false 時不顯示刪除（非 owner／非 Admin） */
+    showDelete?: boolean
+  }>(),
+  { showDelete: true },
+)
+
 const emit = defineEmits<{
   (e: 'edit'): void
   (e: 'delete'): void
@@ -17,6 +25,7 @@ const emit = defineEmits<{
       <el-icon :size="16"><i-ep-edit /></el-icon>
     </button>
     <button
+      v-if="showDelete"
       @click.stop="emit('delete')"
       class="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-zinc-700 rounded-lg transition-colors"
       title="刪除"

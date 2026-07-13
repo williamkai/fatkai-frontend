@@ -57,6 +57,7 @@ export interface CreateDietLogData {
 }
 
 export interface BatchCreateDietLogData {
+  /** 批量新增項目（最多 100 筆，對齊後端 DIET_LOG_BATCH_MAX_ITEMS） */
   items: CreateDietLogData[]
 }
 

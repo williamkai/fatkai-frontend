@@ -1,4 +1,4 @@
 export * from './file'
 export * from './role'
-export * from './system-module'
+export * from './systemModule'
 export * from './user'

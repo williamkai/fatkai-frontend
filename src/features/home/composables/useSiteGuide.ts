@@ -10,10 +10,15 @@ export interface GuideModuleCta {
 
 const PROFILE_MODULES_HREF = '/user/profile?tab=modules'
 
+export interface UseSiteGuideModuleCtaReturn {
+  getModuleCta: (moduleCode: SystemModuleCode, routePath: string | null) => GuideModuleCta
+  profileModulesHref: string
+}
+
 /**
  * 指南頁：依登入與模組權限決定 CTA 文案與連結
  */
-export function useSiteGuideModuleCta() {
+export function useSiteGuideModuleCta(): UseSiteGuideModuleCtaReturn {
   const authStore = useAuthStore()
 
   function getModuleCta(moduleCode: SystemModuleCode, routePath: string | null): GuideModuleCta {

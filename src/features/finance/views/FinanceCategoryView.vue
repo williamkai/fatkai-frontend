@@ -1,61 +1,20 @@
 <script setup lang="ts">
-import type { CategoryItem, CreateCategoryData, UpdateCategoryData } from '../types'
-
 const {
-  allCategories,
   incomeCategories,
   expenseCategories,
   isLoading,
-  fetchCategories,
-  createCategory,
-  updateCategory,
-  deleteCategory,
-} = useFinanceCategories()
-
-const showDialog = ref(false)
-const editingItem = ref<CategoryItem | null>(null)
-const activeTab = ref<'expense' | 'income'>('expense')
-
-const openCreate = () => {
-  editingItem.value = null
-  showDialog.value = true
-}
-
-const openEdit = (item: CategoryItem) => {
-  editingItem.value = item
-  showDialog.value = true
-}
-
-const handleSubmit = async (data: CreateCategoryData | UpdateCategoryData, id?: number) => {
-  let success = false
-  if (id !== undefined) {
-    success = await updateCategory(id, data as UpdateCategoryData)
-  } else {
-    success = await createCategory(data as CreateCategoryData)
-  }
-  if (success) await fetchCategories()
-}
-
-const handleDelete = async (item: CategoryItem) => {
-  const childWarning = item.children.length > 0 ? '（此分類含子分類，子分類也將一併刪除）' : ''
-  try {
-    await ElMessageBox.confirm(`確定要刪除分類「${item.name}」嗎？${childWarning}`, '刪除確認', {
-      confirmButtonText: '確定刪除',
-      cancelButtonText: '取消',
-      type: 'warning',
-      confirmButtonClass: 'el-button--danger',
-    })
-  } catch {
-    return // 使用者取消
-  }
-  await deleteCategory(item.id)
-}
-
-/** 頂層分類（parent_id === null）含子分類列表 */
-const topLevelExpense = computed(() => expenseCategories.value.filter((c) => c.parent_id === null))
-const topLevelIncome = computed(() => incomeCategories.value.filter((c) => c.parent_id === null))
-
-const totalCount = computed(() => allCategories.value.length)
+  showDialog,
+  editingItem,
+  activeTab,
+  isSubmitting,
+  openCreate,
+  openEdit,
+  handleSubmit,
+  handleDelete,
+  topLevelExpense,
+  topLevelIncome,
+  totalCount,
+} = useFinanceCategoryPageFlow()
 </script>
 
 <template>
@@ -120,6 +79,7 @@ const totalCount = computed(() => allCategories.value.length)
       :edit-item="editingItem"
       :income-categories="incomeCategories"
       :expense-categories="expenseCategories"
+      :loading="isSubmitting"
       @submit="handleSubmit"
     />
 

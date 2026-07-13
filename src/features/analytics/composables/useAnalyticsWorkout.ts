@@ -15,15 +15,11 @@ import type {
   TrendMetricMode,
   WorkoutDetailViewMode,
 } from '../types'
-import {
-  getInclusiveCalendarDaySpan,
-  getYearStart,
-  MAX_ANALYTICS_CALENDAR_DAYS,
-} from '../utils/analyticsDateRange'
+import { getYearStart, warnIfAnalyticsRangeTooLong } from '../utils/analyticsDateRange'
 import {
   buildWorkoutSummarySelectionKey,
   parseWorkoutSummarySelectionKey,
-} from '../utils/workout-summary-selection-key'
+} from '../utils/workoutSummarySelectionKey'
 
 interface WorkoutAnalyticsFiltersState {
   startDate: string
@@ -77,19 +73,12 @@ export interface UseAnalyticsWorkoutReturn {
   fetchDashboard: () => Promise<void>
 }
 
-function assertAnalyticsDateSpanAllowed(startDate: string, endDate: string): boolean {
-  const spanDays = getInclusiveCalendarDaySpan(startDate, endDate)
-  if (spanDays > MAX_ANALYTICS_CALENDAR_DAYS) {
-    ElMessage.warning(`查詢區間不可超過 ${MAX_ANALYTICS_CALENDAR_DAYS} 個曆日，請縮小日期範圍`)
-    return false
-  }
-  return true
-}
-
 export function useAnalyticsWorkout(): UseAnalyticsWorkoutReturn {
   const loadingMetadata = ref(false)
   const loadingDashboard = ref(false)
   const metadata = ref<AnalyticsWorkoutFilterMetadataResponse | null>(null)
+  let metadataFetchGen = 0
+  let dashboardFetchGen = 0
   const dashboard = ref<AnalyticsWorkoutDashboardResponse | null>(null)
   const filters = ref<WorkoutAnalyticsFiltersState>({
     startDate: getYearStart(),
@@ -315,43 +304,49 @@ export function useAnalyticsWorkout(): UseAnalyticsWorkoutReturn {
 
   const fetchMetadata = async () => {
     const { startDate, endDate } = filters.value
-    if (!assertAnalyticsDateSpanAllowed(startDate, endDate)) {
+    if (!warnIfAnalyticsRangeTooLong(startDate, endDate)) {
       return
     }
+    const gen = ++metadataFetchGen
     loadingMetadata.value = true
     try {
       const response = await analyticsAPI.getWorkoutFiltersMetadata({
         start_date: filters.value.startDate,
         end_date: filters.value.endDate,
       })
+      if (gen !== metadataFetchGen) return
       if (response.result) {
         metadata.value = response.data
       }
     } catch (error) {
+      if (gen !== metadataFetchGen) return
       metadata.value = null
       showComposableApiErrorToast(error, '載入篩選資料失敗，請稍後再試')
     } finally {
-      loadingMetadata.value = false
+      if (gen === metadataFetchGen) loadingMetadata.value = false
     }
   }
 
   const fetchDashboard = async () => {
     const { startDate, endDate } = filters.value
-    if (!assertAnalyticsDateSpanAllowed(startDate, endDate)) {
+    if (!warnIfAnalyticsRangeTooLong(startDate, endDate)) {
       return
     }
+    const gen = ++dashboardFetchGen
     loadingDashboard.value = true
     try {
       const payload = buildDashboardParams(filters.value, minWeightThresholds.value)
       const response = await analyticsAPI.getWorkoutDashboard(payload)
+      if (gen !== dashboardFetchGen) return
       if (response.result) {
         dashboard.value = response.data
       }
     } catch (error) {
+      if (gen !== dashboardFetchGen) return
       dashboard.value = null
       showComposableApiErrorToast(error, '載入健身分析資料失敗，請稍後再試')
     } finally {
-      loadingDashboard.value = false
+      if (gen === dashboardFetchGen) loadingDashboard.value = false
     }
   }
 

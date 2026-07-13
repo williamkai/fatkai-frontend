@@ -1,3 +1,5 @@
+import type { Ref } from 'vue'
+
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { noteAPI } from '../api'
 import type { NoteListRead, NoteQueryParams } from '../types'
@@ -7,7 +9,18 @@ export interface UseNoteListOptions {
   fetchListOnMount?: boolean
 }
 
-export function useNoteList(options?: UseNoteListOptions) {
+export interface UseNoteListReturn {
+  isLoading: Ref<boolean>
+  notes: Ref<NoteListRead[]>
+  total: Ref<number>
+  queryParams: NoteQueryParams
+  fetchNotes: () => Promise<void>
+  handleSearch: () => void
+  changePage: (page: number) => void
+  handleDelete: (note: NoteListRead) => void
+}
+
+export function useNoteList(options?: UseNoteListOptions): UseNoteListReturn {
   const {
     list: notes,
     total,
@@ -23,7 +36,7 @@ export function useNoteList(options?: UseNoteListOptions) {
     keyword: '',
   })
 
-  const handleDelete = (note: NoteListRead) => {
+  const handleDelete = (note: NoteListRead): void => {
     baseDelete(note.id, `確定要永久刪除「${note.title}」嗎？`, (err: unknown) => {
       showComposableApiErrorToast(err, '刪除失敗，請稍後再試')
     })

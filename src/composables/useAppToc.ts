@@ -1,6 +1,8 @@
 /**
  * 筆記／文件型頁面的目錄（TOC）：由標題 DOM 建立錨點、捲動與目前章節高亮。
  */
+import type { ComputedRef, Ref } from 'vue'
+
 export interface BaseTocItem {
   level: number
   text: string
@@ -14,10 +16,20 @@ export interface TocNode extends BaseTocItem {
   parentId: number | null
 }
 
+export interface UseAppTocReturn {
+  processedToc: ComputedRef<TocNode[]>
+  collapsedNodes: Ref<Set<number>>
+  activeIndex: Ref<number>
+  isAllExpanded: ComputedRef<boolean>
+  toggleCollapse: (id: number) => void
+  toggleAllCollapse: () => void
+  isVisible: (nodeId: number) => boolean
+}
+
 export function useAppToc(
   getToc: () => BaseTocItem[],
   options: { selector?: string; offsetTop?: number } = {},
-) {
+): UseAppTocReturn {
   const {
     selector = '.vditor-reset h1, .vditor-reset h2, .vditor-reset h3, .vditor-reset h4, .vditor-reset h5, .vditor-reset h6',
     offsetTop = 150,

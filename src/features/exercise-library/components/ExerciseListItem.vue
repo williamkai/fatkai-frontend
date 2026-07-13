@@ -16,6 +16,14 @@ const emit = defineEmits<{
   (e: 'delete', id: number): void
 }>()
 
+const authStore = useAuthStore()
+const canDelete = computed(() => {
+  if (authStore.isAdmin) return true
+  const myId = authStore.user?.id
+  const creatorId = props.exercise.creator_id
+  return myId != null && creatorId != null && creatorId === myId
+})
+
 const partColorClass = computed(() => {
   const p = props.exercise.part || ''
   if (p.includes('胸')) return 'bg-red-400'
@@ -76,7 +84,11 @@ const partColorClass = computed(() => {
     </div>
 
     <template #suffix>
-      <BaseListActions @edit="emit('edit', exercise)" @delete="emit('delete', exercise.id)" />
+      <BaseListActions
+        :show-delete="canDelete"
+        @edit="emit('edit', exercise)"
+        @delete="emit('delete', exercise.id)"
+      />
     </template>
   </BaseListItem>
 </template>

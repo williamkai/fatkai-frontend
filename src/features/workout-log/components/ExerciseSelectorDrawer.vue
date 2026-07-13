@@ -23,9 +23,11 @@ const {
   totalItems,
   changePage,
   handleSearch,
+  showFormDialog,
+  isFormSubmitting,
+  openCreate,
+  submitForm,
 } = useExerciseList()
-
-const showCreateDialog = ref(false)
 
 const BODY_PARTS = [
   { label: '全部', value: '' },
@@ -44,23 +46,17 @@ const SCOPE_CONFIG: Record<ExerciseScope, { label: string; desc: string; placeho
   all: { label: '🌐 全部', desc: '搜尋完整資料庫', placeholder: '搜尋完整資料庫...' },
 }
 
-let searchTimeout: ReturnType<typeof setTimeout> | null = null
+const { schedule, flush } = useDebouncedCallback(() => {
+  handleSearch()
+})
 
 const triggerSearch = (immediate = false) => {
-  clearTimeout(searchTimeout ?? undefined)
-
   if (immediate) {
-    handleSearch()
+    flush()
   } else {
-    searchTimeout = setTimeout(() => {
-      handleSearch()
-    }, 500)
+    schedule()
   }
 }
-
-onBeforeUnmount(() => {
-  clearTimeout(searchTimeout ?? undefined)
-})
 
 const onKeywordInput = (val: string) => {
   queryParams.keyword = val
@@ -96,14 +92,6 @@ const handleSelect = (ex: ExerciseItem) => {
   emit('select', ex)
 }
 
-const handleCreateSuccess = () => {
-  // createExercise 已顯示「新增成功」，此處只刷新抽屜內列表
-  void fetchExercises()
-}
-
-const openCreateDialog = () => {
-  showCreateDialog.value = true
-}
 const close = () => {
   emit('update:visible', false)
 }
@@ -130,7 +118,7 @@ const close = () => {
           </button>
           <h2 class="font-bold text-lg text-gray-800 dark:text-white">選擇訓練動作</h2>
           <button
-            @click="openCreateDialog"
+            @click="openCreate"
             class="text-indigo-600 dark:text-indigo-400 font-bold text-sm px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-900/30 hover:bg-indigo-100 transition-all active:scale-95"
           >
             + 自定義
@@ -231,7 +219,7 @@ const close = () => {
           <div class="text-6xl mb-4">🏋️</div>
           <p class="text-gray-500 font-medium">找不到相關動作</p>
           <button
-            @click="openCreateDialog"
+            @click="openCreate"
             class="mt-2 text-indigo-600 text-sm font-bold hover:underline"
           >
             建立新動作？
@@ -256,9 +244,10 @@ const close = () => {
     </div>
 
     <ExerciseFormDialog
-      v-model="showCreateDialog"
+      v-model="showFormDialog"
       :edit-data="null"
-      @success="handleCreateSuccess"
+      :loading="isFormSubmitting"
+      @submit="submitForm"
     />
   </el-drawer>
 </template>

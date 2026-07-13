@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import type { BudgetSummaryRead } from '../types'
+import type { BudgetItem, BudgetSummaryRead } from '../types'
+import { formatFinanceAmount, formatFinanceCurrency } from '../utils/formatFinanceAmount'
 
 const props = defineProps<{
-  summary: BudgetSummaryRead
+  summary?: BudgetSummaryRead
+  budget?: BudgetItem
 }>()
 
 const emit = defineEmits<{
@@ -10,27 +12,24 @@ const emit = defineEmits<{
   (e: 'delete', budgetId: number): void
 }>()
 
-const spentAmount = computed(() => Number(props.summary.total_spent))
-const limitAmount = computed(() => Number(props.summary.total_limit ?? 0))
+const displayBudget = computed(() => props.summary?.budget ?? props.budget)
+
+const spentAmount = computed(() => Number(props.summary?.total_spent ?? 0))
+const limitAmount = computed(() => Number(props.summary?.total_limit ?? 0))
 const percentage = computed(() => {
   if (!limitAmount.value) return 0
   return Math.min(Math.round((spentAmount.value / limitAmount.value) * 100), 100)
 })
-const isOverBudget = computed(() => props.summary.is_over_total)
+const isOverBudget = computed(() => props.summary?.is_over_total ?? false)
 
-const formattedSpent = computed(() =>
-  spentAmount.value.toLocaleString('zh-TW', { minimumFractionDigits: 0, maximumFractionDigits: 0 }),
+const formattedSpent = computed(() => formatFinanceAmount(spentAmount.value))
+const formattedLimit = computed(() => formatFinanceAmount(limitAmount.value))
+const formattedRemaining = computed(() =>
+  formatFinanceAmount(Number(props.summary?.total_remaining ?? 0)),
 )
-const formattedLimit = computed(() =>
-  limitAmount.value.toLocaleString('zh-TW', { minimumFractionDigits: 0, maximumFractionDigits: 0 }),
-)
-const formattedRemaining = computed(() => {
-  const rem = Number(props.summary.total_remaining ?? 0)
-  return rem.toLocaleString('zh-TW', { minimumFractionDigits: 0, maximumFractionDigits: 0 })
-})
 
 const periodLabel = computed(() =>
-  props.summary.budget.period_type === 'monthly' ? '月預算' : '年預算',
+  displayBudget.value?.period_type === 'monthly' ? '月預算' : '年預算',
 )
 
 const progressColor = computed(() => {
@@ -38,14 +37,16 @@ const progressColor = computed(() => {
   if (percentage.value >= 80) return '#f59e0b'
   return '#10b981'
 })
+
+const summaryItems = computed(() => props.summary?.items ?? [])
 </script>
 
 <template>
-  <BaseCard class="group relative">
+  <BaseCard v-if="displayBudget" class="group relative">
     <BaseCardActions
       class="absolute top-3 right-3 opacity-0 group-hover:opacity-100 transition-opacity"
-      @edit="emit('edit', summary.budget.id)"
-      @delete="emit('delete', summary.budget.id)"
+      @edit="emit('edit', displayBudget.id)"
+      @delete="emit('delete', displayBudget.id)"
     />
 
     <!-- 標頭 -->
@@ -57,12 +58,12 @@ const progressColor = computed(() => {
       </div>
       <div class="flex-1 min-w-0">
         <p class="font-bold text-gray-800 dark:text-zinc-100 truncate leading-tight">
-          {{ summary.budget.name }}
+          {{ displayBudget.name }}
         </p>
         <div class="flex items-center gap-2 mt-0.5">
           <span class="text-xs text-gray-400 dark:text-zinc-500">{{ periodLabel }}</span>
           <el-tag
-            v-if="summary.budget.is_active"
+            v-if="displayBudget.is_active"
             size="small"
             type="success"
             effect="light"
@@ -74,8 +75,8 @@ const progressColor = computed(() => {
       </div>
     </div>
 
-    <!-- 主進度條 -->
-    <div v-if="limitAmount > 0" class="mb-4">
+    <!-- 主進度條（僅有 summary 時顯示） -->
+    <div v-if="summary && limitAmount > 0" class="mb-4">
       <div class="flex justify-between items-baseline mb-1.5">
         <span
           class="text-sm font-semibold"
@@ -106,19 +107,19 @@ const progressColor = computed(() => {
       >
         {{
           isOverBudget
-            ? `超支 $${Math.abs(Number(summary.total_remaining ?? 0)).toLocaleString()}`
+            ? `超支 ${formatFinanceCurrency('$', Math.abs(Number(summary.total_remaining ?? 0)))}`
             : `剩餘 $${formattedRemaining}`
         }}
       </p>
     </div>
 
-    <!-- 分類細項 -->
-    <div v-if="summary.items.length > 0" class="space-y-2">
+    <!-- 分類細項（僅有 summary 時顯示） -->
+    <div v-if="summary && summaryItems.length > 0" class="space-y-2">
       <p class="text-xs font-bold text-gray-400 dark:text-zinc-500 uppercase tracking-wider">
         分類明細
       </p>
       <div
-        v-for="item in summary.items.slice(0, 3)"
+        v-for="item in summaryItems.slice(0, 3)"
         :key="item.category_id"
         class="flex items-center gap-2"
       >
@@ -137,19 +138,17 @@ const progressColor = computed(() => {
           class="text-xs font-semibold"
           :class="item.is_over_budget ? 'text-red-500' : 'text-gray-600 dark:text-zinc-300'"
         >
-          ${{ Number(item.spent_amount).toLocaleString() }}
+          ${{ formatFinanceAmount(Number(item.spent_amount)) }}
         </span>
       </div>
-      <p
-        v-if="summary.items.length > 3"
-        class="text-xs text-gray-400 dark:text-zinc-500 text-right"
-      >
-        +{{ summary.items.length - 3 }} 個分類
+      <p v-if="summaryItems.length > 3" class="text-xs text-gray-400 dark:text-zinc-500 text-right">
+        +{{ summaryItems.length - 3 }} 個分類
       </p>
     </div>
 
-    <!-- 週期 -->
+    <!-- 週期（僅有 summary 時顯示） -->
     <div
+      v-if="summary"
       class="mt-3 pt-3 border-t border-gray-100 dark:border-zinc-700 flex items-center justify-between"
     >
       <span class="text-xs text-gray-400 dark:text-zinc-500">

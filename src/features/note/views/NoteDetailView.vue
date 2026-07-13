@@ -1,47 +1,6 @@
 <script setup lang="ts">
-import { NOTE_VISIBILITY_OPTIONS } from '../constants/note-visibility'
-import type { NoteRead } from '../types'
-
-const route = useRoute()
-const router = useRouter()
-
-const note = ref<NoteRead | null>(null)
-const { isLoading, getNote, deleteNote } = useNote()
-const { toc, extractFromMarkdown, scrollToHeading } = useNoteMarkdownToc()
-
-const fetchNoteData = async () => {
-  const id = Number(route.params.id)
-  const data = await getNote(id)
-  if (data) {
-    note.value = data
-    extractFromMarkdown(data.content)
-  } else {
-    router.back()
-  }
-}
-
-const goBack = () => router.push({ name: 'NoteList' })
-
-const goToEdit = () => {
-  if (note.value) {
-    router.push({ name: 'NoteEdit', params: { id: note.value.id } })
-  }
-}
-
-const visibilityLabel = computed(() => {
-  if (!note.value) return ''
-  return (
-    NOTE_VISIBILITY_OPTIONS.find((opt) => opt.value === note.value?.visibility)?.label ?? '私人'
-  )
-})
-
-const confirmDelete = async () => {
-  if (!note.value) return
-  const success = await deleteNote(note.value.id)
-  if (success) router.push({ name: 'NoteList' })
-}
-
-onMounted(fetchNoteData)
+const { note, isLoading, toc, visibilityLabel, goBack, goToEdit, confirmDelete, handleTocJump } =
+  useNoteDetailPageFlow()
 </script>
 
 <template>
@@ -102,7 +61,7 @@ onMounted(fetchNoteData)
         <div class="sticky top-24 space-y-6">
           <NoteDetailSidebar
             :toc="toc"
-            @jump="(item) => scrollToHeading(item.id)"
+            @jump="handleTocJump"
             @goback="goBack"
             @edit="goToEdit"
             @delete="confirmDelete"

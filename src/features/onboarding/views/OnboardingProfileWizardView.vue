@@ -14,6 +14,7 @@ const {
   profileStepCount,
   profileForm,
   macrosTotal,
+  isMacrosValid,
   selectedPresetId,
   showAdvancedMacros,
   dietMacroPresets,
@@ -233,13 +234,11 @@ const presetButtonClass = (id: DietMacroPresetId) => {
             </div>
             <div v-if="showAdvancedMacros" class="flex flex-col items-center gap-1 text-xs">
               <span
-                :class="
-                  macrosTotal === 100 ? 'font-bold text-emerald-600' : 'font-bold text-red-600'
-                "
+                :class="isMacrosValid ? 'font-bold text-emerald-600' : 'font-bold text-red-600'"
               >
                 當前總和: {{ macrosTotal }}%
               </span>
-              <span v-show="macrosTotal !== 100" class="text-center text-red-600">
+              <span v-show="!isMacrosValid" class="text-center text-red-600">
                 請調整至 100% 才可進入下一步
               </span>
             </div>

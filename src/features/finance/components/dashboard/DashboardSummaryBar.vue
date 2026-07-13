@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { FinanceDashboard } from '../../types'
+import { formatFinanceCurrency } from '../../utils/formatFinanceAmount'
 
 const props = defineProps<{
   dashboard: FinanceDashboard
@@ -47,9 +48,6 @@ const stats = computed(() => [
     isNetWorth: false,
   },
 ])
-
-const formatAmount = (val: number) =>
-  val.toLocaleString('zh-TW', { minimumFractionDigits: 0, maximumFractionDigits: 0 })
 </script>
 
 <template>
@@ -93,7 +91,7 @@ const formatAmount = (val: number) =>
                 : stat.color
           "
         >
-          {{ maskAmount(`$${formatAmount(stat.value)}`) }}
+          {{ maskAmount(formatFinanceCurrency('$', stat.value)) }}
         </p>
       </BaseCard>
     </div>

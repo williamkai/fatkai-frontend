@@ -48,9 +48,9 @@ export const useAuthStore = defineStore(
       user.value = payload.user
     }
 
-    /** 換證後 Cookie 已由 Set-Cookie 更新；保留此函式供攔截器／換證流程呼叫。 */
-    const refreshSuccess = () => {
-      /* no-op：JWT 不在 store */
+    /** 換證後 Cookie 已由 Set-Cookie 更新；以後端回傳的 user 覆寫 session，不保存 JWT。 */
+    const refreshSuccess = (sessionUser: UserInfo) => {
+      user.value = sessionUser
     }
 
     const logout = () => {

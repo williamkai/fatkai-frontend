@@ -1,7 +1,12 @@
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
-import { confirmAndDelete } from '@/core/ui/confirmDelete'
 import { financeBudgetAPI } from '../api'
-import type { BudgetItem, BudgetSummaryRead, CreateBudgetData, UpdateBudgetData } from '../types'
+import type {
+  BudgetItem,
+  BudgetQueryParams,
+  BudgetSummaryRead,
+  CreateBudgetData,
+  UpdateBudgetData,
+} from '../types'
 
 export interface UseFinanceBudgetsOptions {
   fetchListOnMount?: boolean
@@ -20,23 +25,16 @@ export interface UseFinanceBudgetsReturn {
 }
 
 export function useFinanceBudgets(options?: UseFinanceBudgetsOptions): UseFinanceBudgetsReturn {
-  const list = ref<BudgetItem[]>([])
+  const {
+    list,
+    isLoading,
+    fetchData,
+    handleDelete: baseDelete,
+  } = useBaseList<BudgetItem, BudgetQueryParams>(financeBudgetAPI, { page: 1, per_page: 100 })
+
   const summaries = ref<BudgetSummaryRead[]>([])
-  const isLoading = ref(false)
   const isSummaryLoading = ref(false)
   let summaryVersion = 0
-
-  const fetchData = async () => {
-    isLoading.value = true
-    try {
-      const res = await financeBudgetAPI.list()
-      if (res.result) list.value = res.data.items
-    } catch (error: unknown) {
-      showComposableApiErrorToast(error, '預算載入失敗')
-    } finally {
-      isLoading.value = false
-    }
-  }
 
   const fetchSummaries = async () => {
     const currentVersion = ++summaryVersion
@@ -79,18 +77,9 @@ export function useFinanceBudgets(options?: UseFinanceBudgetsOptions): UseFinanc
     }
   }
 
-  const handleDelete = async (id: number) => {
-    await confirmAndDelete(
-      async () => {
-        await financeBudgetAPI.delete(id)
-      },
-      {
-        message: '確定要刪除此預算嗎？',
-        title: '刪除預算',
-        successMessage: '預算已刪除',
-        afterSuccess: () => fetchData(),
-        onError: (err) => showComposableApiErrorToast(err, '刪除失敗'),
-      },
+  const handleDelete = async (id: number): Promise<void> => {
+    await baseDelete(id, '確定要刪除此預算嗎？', (err) =>
+      showComposableApiErrorToast(err, '刪除失敗'),
     )
   }
 

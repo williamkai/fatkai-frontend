@@ -1,73 +1,30 @@
 <script setup lang="ts">
-import { useResponsiveDatePickerPlacement } from '@/composables/useResponsiveDatePickerPlacement'
-import { buildBookableAccountOptions } from '../utils/account-hierarchy'
-import type { TransactionItem, TransactionType } from '../types'
-
-const { list, total, isLoading, queryParams, fetchData, handleSearch, changePage, handleDelete } =
-  useFinanceTransactions({ fetchListOnMount: true })
-
-const { list: accounts } = useFinanceAccounts({ fetchListOnMount: true })
-const accountFilterOptions = computed(() => buildBookableAccountOptions(accounts.value))
-const { incomeCategories, expenseCategories } = useFinanceCategories()
-
-const showDialog = ref(false)
-const editingItem = ref<TransactionItem | null>(null)
-
-const openCreate = () => {
-  editingItem.value = null
-  showDialog.value = true
-}
-
-const openEdit = (item: TransactionItem) => {
-  editingItem.value = item
-  showDialog.value = true
-}
-
-const handleSuccess = () => fetchData()
-
-const transactionTypeFilterOptions: { label: string; value: TransactionType }[] = [
-  { label: '收入', value: 'income' },
-  { label: '支出', value: 'expense' },
-  { label: '轉帳', value: 'transfer' },
-  { label: '調整增加', value: 'adjustment_add' },
-  { label: '調整減少', value: 'adjustment_sub' },
-]
-
-const selectedStartDate = ref('')
-const selectedEndDate = ref('')
-const { pickerPlacement, pickerPopperOptions } = useResponsiveDatePickerPlacement()
-
-const applyDateFilter = (): void => {
-  queryParams.start_date = selectedStartDate.value || undefined
-  queryParams.end_date = selectedEndDate.value || undefined
-  handleSearch()
-}
-
-const handleDateChange = (type: 'start' | 'end', value: string): void => {
-  let start = selectedStartDate.value
-  let end = selectedEndDate.value
-  if (type === 'start') start = value
-  if (type === 'end') end = value
-
-  if (start && end && start > end) {
-    if (type === 'start') end = start
-    else start = end
-  }
-
-  selectedStartDate.value = start
-  selectedEndDate.value = end
-  applyDateFilter()
-}
-
-const resetFilters = (): void => {
-  queryParams.account_id = undefined
-  queryParams.transaction_type = undefined
-  selectedStartDate.value = ''
-  selectedEndDate.value = ''
-  queryParams.start_date = undefined
-  queryParams.end_date = undefined
-  handleSearch()
-}
+const {
+  list,
+  total,
+  isLoading,
+  queryParams,
+  handleSearch,
+  changePage,
+  handleDelete,
+  accounts,
+  accountFilterOptions,
+  incomeCategories,
+  expenseCategories,
+  showDialog,
+  editingItem,
+  isSubmitting,
+  openCreate,
+  openEdit,
+  handleSubmit,
+  transactionTypeFilterOptions,
+  selectedStartDate,
+  selectedEndDate,
+  pickerPlacement,
+  pickerPopperOptions,
+  handleDateChange,
+  resetFilters,
+} = useFinanceTransactionPageFlow()
 </script>
 
 <template>
@@ -246,7 +203,8 @@ const resetFilters = (): void => {
       :accounts="accounts"
       :income-categories="incomeCategories"
       :expense-categories="expenseCategories"
-      @success="handleSuccess"
+      :loading="isSubmitting"
+      @submit="handleSubmit"
     />
 
     <button @click="openCreate" class="app-fab-glass">

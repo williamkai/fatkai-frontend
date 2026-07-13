@@ -5,6 +5,7 @@ import type { SessionExerciseItem, SessionSet } from '../types'
 defineProps<{
   exercise: SessionExerciseItem
   index: number
+  disableAddSet?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -92,9 +93,9 @@ const triggerRest = (set: SessionSet) => {
           <input
             v-model.number="set.reps"
             type="number"
-            min="0"
+            min="1"
             class="w-full text-center bg-gray-50 dark:bg-zinc-800 rounded-lg py-1.5 font-bold text-gray-800 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white dark:focus:bg-zinc-900 transition-all placeholder-gray-300"
-            placeholder="0"
+            placeholder="1"
           />
         </div>
 
@@ -134,7 +135,8 @@ const triggerRest = (set: SessionSet) => {
 
       <button
         @click="handleAddSet"
-        class="w-full py-2.5 mt-2 rounded-xl border border-dashed border-gray-200 dark:border-zinc-700 text-xs font-bold text-gray-400 hover:text-indigo-500 hover:border-indigo-300 hover:bg-indigo-50/50 dark:hover:bg-zinc-800 transition-all flex items-center justify-center gap-1 active:scale-[0.99]"
+        :disabled="disableAddSet"
+        class="w-full py-2.5 mt-2 rounded-xl border border-dashed border-gray-200 dark:border-zinc-700 text-xs font-bold text-gray-400 hover:text-indigo-500 hover:border-indigo-300 hover:bg-indigo-50/50 dark:hover:bg-zinc-800 transition-all flex items-center justify-center gap-1 active:scale-[0.99] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:text-gray-400 disabled:hover:border-gray-200"
       >
         <el-icon><i-ep-plus /></el-icon> 新增一組 (Add Set)
       </button>

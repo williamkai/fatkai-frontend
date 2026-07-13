@@ -1,46 +1,21 @@
 <script setup lang="ts">
-import type { GoalItem, GoalStatus } from '../types'
-
-const { list, isLoading, queryParams, fetchData, handleDelete, archiveGoal } = useFinanceGoals({
-  fetchListOnMount: true,
-})
-
-const showDialog = ref(false)
-const editingItem = ref<GoalItem | null>(null)
-
-const openCreate = () => {
-  editingItem.value = null
-  showDialog.value = true
-}
-
-const openEdit = (item: GoalItem) => {
-  editingItem.value = item
-  showDialog.value = true
-}
-
-const handleSuccess = () => fetchData()
-const handleArchive = async (item: GoalItem) => {
-  await archiveGoal(item.id)
-}
-
-const statusFilterOptions: { label: string; value: GoalStatus | '' }[] = [
-  { label: '進行中', value: 'active' },
-  { label: '已完成', value: 'completed' },
-  { label: '已封存', value: 'archived' },
-]
-
-const selectedStatus = ref<GoalStatus | ''>('active')
-
-watch(selectedStatus, (val) => {
-  queryParams.status = val || undefined
-  fetchData()
-})
-
-const totalProgress = computed(() => {
-  if (list.value.length === 0) return 0
-  const sum = list.value.reduce((acc, g) => acc + g.progress_percentage, 0)
-  return Math.round(sum / list.value.length)
-})
+const {
+  list,
+  goalsForBinding,
+  accounts,
+  isLoading,
+  showDialog,
+  editingItem,
+  isSubmitting,
+  openCreate,
+  openEdit,
+  handleSubmit,
+  handleDelete,
+  handleArchive,
+  statusFilterOptions,
+  selectedStatus,
+  totalProgress,
+} = useFinanceGoalPageFlow()
 </script>
 
 <template>
@@ -112,7 +87,14 @@ const totalProgress = computed(() => {
       </div>
     </div>
 
-    <GoalFormDialog v-model="showDialog" :edit-data="editingItem" @success="handleSuccess" />
+    <GoalFormDialog
+      v-model="showDialog"
+      :edit-data="editingItem"
+      :accounts="accounts"
+      :goals="goalsForBinding"
+      :loading="isSubmitting"
+      @submit="handleSubmit"
+    />
 
     <button class="app-fab-glass" @click="openCreate">
       <el-icon><i-ep-plus /></el-icon>

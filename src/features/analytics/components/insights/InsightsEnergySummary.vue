@@ -7,14 +7,14 @@ import {
   INSIGHTS_LABEL_DAILY_VS_MAINTENANCE,
   INSIGHTS_LABEL_MAINTENANCE_BODY_KCAL,
   INSIGHTS_LABEL_PLAN_INTAKE,
-} from '../../constants/insights-display-labels'
+} from '../../constants/insightsDisplayLabels'
 import {
   INSIGHTS_BODY_CLASS,
   INSIGHTS_LABEL_CLASS,
   INSIGHTS_METRIC_CLASS,
   INSIGHTS_MUTED_CLASS,
   INSIGHTS_TITLE_CLASS,
-} from '../../constants/insights-typography'
+} from '../../constants/insightsTypography'
 import type { InsightsEnergySummary, InsightsEnergyTrack } from '../../types'
 
 const props = defineProps<{

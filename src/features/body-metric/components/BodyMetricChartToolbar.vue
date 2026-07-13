@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatDateLocal } from '@/core/utils/date'
+import { clampYmdRangeOnChange, formatDateLocal } from '@/core/utils/date'
 import { useResponsiveDatePickerPlacement } from '@/composables/useResponsiveDatePickerPlacement'
 import type { ViewMode } from '../types'
 
@@ -60,16 +60,7 @@ const navigateChart = (dir: -1 | 1) => {
 const { pickerPlacement, pickerPopperOptions } = useResponsiveDatePickerPlacement()
 
 const handleCustomDateChange = (type: 'start' | 'end', value: string) => {
-  let { start, end } = customRange.value
-  if (type === 'start') start = value
-  if (type === 'end') end = value
-
-  if (start && end && start > end) {
-    if (type === 'start') end = start
-    else start = end
-  }
-
-  customRange.value = { start, end }
+  customRange.value = clampYmdRangeOnChange(customRange.value, type, value)
   triggerSearch()
 }
 

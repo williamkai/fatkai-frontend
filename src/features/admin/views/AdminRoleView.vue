@@ -1,72 +1,12 @@
 <script setup lang="ts">
-import type { RoleItem } from '../types'
-
-const { roles, isLoading, isSaving, createRole, updateRole, deleteRole } = useAdminRole()
-
-// UI 專屬狀態
-const showDialog = ref(false)
-const isEditing = ref(false)
-
-const form = reactive({
-  id: 0,
-  name: '',
-  display_name: '',
-  is_default: false,
-  permissions: [] as string[],
-})
-
-const openDialog = (item?: RoleItem) => {
-  if (item) {
-    isEditing.value = true
-    form.id = item.id
-    form.name = item.name
-    form.display_name = item.display_name
-    form.is_default = item.is_default
-    form.permissions = [...(item.permissions || [])]
-  } else {
-    isEditing.value = false
-    form.id = 0
-    form.name = ''
-    form.display_name = ''
-    form.is_default = false
-    form.permissions = []
-  }
-  showDialog.value = true
-}
-
-const handleSubmit = async () => {
-  if (!form.name || !form.display_name) {
-    ElMessage.warning('請填寫角色代碼與顯示名稱')
-    return
-  }
-
-  let isSuccess = false
-  if (isEditing.value) {
-    isSuccess = await updateRole(form.id, {
-      display_name: form.display_name,
-      is_default: form.is_default,
-      permissions: form.permissions,
-    })
-  } else {
-    isSuccess = await createRole({
-      name: form.name,
-      display_name: form.display_name,
-      is_default: form.is_default,
-      permissions: form.permissions,
-    })
-  }
-
-  if (isSuccess) {
-    showDialog.value = false
-  }
-}
+const { roles, isLoading, isSaving, showDialog, form, openEdit, submitAndClose } = useAdminRole()
 </script>
 
 <template>
   <div class="space-y-6">
     <BasePageHeader
-      title="角色與權限管理"
-      subtitle="定義系統角色 (RBAC) 與預設權限配置"
+      title="角色管理"
+      subtitle="v1 僅支援 admin／user 兩種系統角色；功能權限請至「模組審核」管理"
       icon="🛡️"
       theme="orange"
       layout="center"
@@ -76,15 +16,6 @@ const handleSubmit = async () => {
       class="bg-white dark:bg-zinc-900 rounded-2xl shadow-sm border border-gray-100 dark:border-zinc-800 p-4 relative min-h-100"
     >
       <BaseLoading :active="isLoading" theme="orange" />
-
-      <div class="mb-4 flex justify-center">
-        <button
-          @click="openDialog()"
-          class="px-4 py-2 bg-orange-600 text-white rounded-xl text-sm font-bold shadow-md hover:bg-orange-700 transition-all active:scale-95"
-        >
-          + 新增角色
-        </button>
-      </div>
 
       <el-table :data="roles" style="width: 100%" class="custom-table">
         <el-table-column label="角色代碼 (Name)" prop="name" width="160">
@@ -97,31 +28,21 @@ const handleSubmit = async () => {
           </template>
         </el-table-column>
 
-        <el-table-column label="顯示名稱" prop="display_name" width="160">
+        <el-table-column label="顯示名稱" prop="display_name" width="200">
           <template #default="{ row }">
             <span class="font-bold text-gray-900 dark:text-white">{{ row.display_name }}</span>
           </template>
         </el-table-column>
 
-        <el-table-column label="權限清單 (Permissions)" min-width="250">
+        <el-table-column label="說明" min-width="250">
           <template #default="{ row }">
-            <div class="flex flex-wrap gap-1">
-              <span
-                v-if="!row.permissions || row.permissions.length === 0"
-                class="text-xs text-gray-400"
-                >無特殊權限</span
-              >
-              <el-tag
-                v-for="perm in row.permissions"
-                :key="perm"
-                size="small"
-                type="info"
-                effect="plain"
-                class="border-gray-200! dark:border-zinc-700!"
-              >
-                {{ perm }}
-              </el-tag>
-            </div>
+            <span class="text-xs text-gray-500 dark:text-gray-400">
+              {{
+                row.name === 'admin'
+                  ? '管理員：可進入後台，擁有全部模組存取權'
+                  : '一般會員：模組權限由審核流程決定'
+              }}
+            </span>
           </template>
         </el-table-column>
 
@@ -133,22 +54,14 @@ const handleSubmit = async () => {
           </template>
         </el-table-column>
 
-        <el-table-column label="操作" width="100" :align="'right'">
+        <el-table-column label="操作" width="80" :align="'right'">
           <template #default="{ row }">
-            <div class="flex items-center justify-end gap-1">
-              <button
-                @click="openDialog(row)"
-                class="p-1.5 rounded-lg text-gray-400 hover:text-orange-600 transition-colors"
-              >
-                <el-icon><i-ep-edit /></el-icon>
-              </button>
-              <button
-                @click="deleteRole(row.id, row.display_name)"
-                class="p-1.5 rounded-lg text-gray-400 hover:text-red-500 transition-colors"
-              >
-                <el-icon><i-ep-delete /></el-icon>
-              </button>
-            </div>
+            <button
+              @click="openEdit(row)"
+              class="p-1.5 rounded-lg text-gray-400 hover:text-orange-600 transition-colors"
+            >
+              <el-icon><i-ep-edit /></el-icon>
+            </button>
           </template>
         </el-table-column>
       </el-table>
@@ -156,39 +69,17 @@ const handleSubmit = async () => {
 
     <BaseFormDialog
       v-model="showDialog"
-      :title="isEditing ? '編輯角色' : '新增角色'"
+      title="編輯角色顯示名稱"
       :loading="isSaving"
-      width="500px"
-      @confirm="handleSubmit"
+      width="400px"
+      @confirm="submitAndClose"
     >
       <el-form :model="form" label-position="top" class="pt-2">
-        <div class="grid grid-cols-2 gap-4">
-          <el-form-item label="角色代碼 (不可重複)">
-            <el-input v-model="form.name" :disabled="isEditing" placeholder="如: editor" />
-          </el-form-item>
-          <el-form-item label="顯示名稱">
-            <el-input v-model="form.display_name" placeholder="如: 編輯者" />
-          </el-form-item>
-        </div>
-
-        <el-form-item label="權限清單 (輸入後按 Enter)">
-          <el-select
-            v-model="form.permissions"
-            multiple
-            filterable
-            allow-create
-            default-first-option
-            :reserve-keyword="false"
-            placeholder="請輸入 API 權限字串..."
-            class="w-full"
-          />
+        <el-form-item label="角色代碼">
+          <el-input v-model="form.name" disabled />
         </el-form-item>
-
-        <el-form-item label="新註冊預設">
-          <el-switch v-model="form.is_default" active-text="設為預設角色" />
-          <p class="text-[10px] text-gray-400 w-full mt-1">
-            若開啟，新註冊使用者將自動分配至此角色 (系統僅允許一個預設角色)。
-          </p>
+        <el-form-item label="顯示名稱">
+          <el-input v-model="form.display_name" placeholder="如：一般會員" />
         </el-form-item>
       </el-form>
     </BaseFormDialog>

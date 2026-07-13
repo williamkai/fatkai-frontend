@@ -3,8 +3,8 @@ import Vditor from 'vditor'
 import 'vditor/dist/index.css'
 import { useNoteReaderStore } from '@/stores/noteReader'
 import { useThemeStore } from '@/stores/theme'
-import { NOTE_CONTENT_LINE_HEIGHT } from '../constants/note-reader-font'
-import { getVditorCodeHighlightStyle } from '../constants/vditor-highlight-theme'
+import { NOTE_CONTENT_LINE_HEIGHT } from '../constants/noteReaderFont'
+import { getVditorCodeHighlightStyle } from '../constants/vditorHighlightTheme'
 
 const props = defineProps<{
   content: string

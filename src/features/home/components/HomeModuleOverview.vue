@@ -9,6 +9,13 @@ import {
 
 const CATEGORY_ORDER: GuideModuleCategory[] = ['records', 'libraries', 'other']
 
+/** 首頁分類 → 指南模組說明錨點（須與 GuideIntroView section id 一致） */
+const GUIDE_MODULE_SECTION_HASH: Record<GuideModuleCategory, string> = {
+  libraries: '#guide-module-database',
+  records: '#guide-module-records',
+  other: '#guide-module-other',
+}
+
 const moduleSections = computed(() =>
   CATEGORY_ORDER.map((cat) => ({
     category: cat,
@@ -61,7 +68,7 @@ const moduleSections = computed(() =>
             {{ block.title }}
           </h3>
           <RouterLink
-            :to="{ name: 'Guide', hash: '#modules' }"
+            :to="{ name: 'Guide', hash: GUIDE_MODULE_SECTION_HASH[block.category] }"
             class="text-xs sm:text-sm font-semibold text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 shrink-0"
             >前往使用指南看詳細說明 →</RouterLink
           >

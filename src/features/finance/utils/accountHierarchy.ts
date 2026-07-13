@@ -1,4 +1,4 @@
-import type { AccountItem } from '../types'
+import type { AccountItem, GoalItem } from '../types'
 
 /** 可記帳／轉帳的帳戶（父帳與子帳皆可） */
 export function filterBookableAccounts(accounts: AccountItem[]): AccountItem[] {
@@ -39,6 +39,25 @@ export function buildBookableAccountOptions(accounts: AccountItem[]): AccountSel
       currency: acc.currency,
     }
   })
+}
+
+/** 已有 active/completed 目標的帳戶 ID（一帳一標；編輯時排除自身目標） */
+export function getOccupiedGoalAccountIds(goals: GoalItem[], excludeGoalId?: number): Set<number> {
+  const occupied = new Set<number>()
+  for (const goal of goals) {
+    if (goal.status !== 'active' && goal.status !== 'completed') continue
+    if (excludeGoalId !== undefined && goal.id === excludeGoalId) continue
+    occupied.add(goal.linked_account_id)
+  }
+  return occupied
+}
+
+/** 目標綁定下拉：葉子帳戶，排除已有未封存目標的帳戶 */
+export function buildBindableGoalAccountOptions(
+  accounts: AccountItem[],
+  occupiedAccountIds: Set<number>,
+): AccountSelectOption[] {
+  return buildLeafAccountOptions(accounts).filter((opt) => !occupiedAccountIds.has(opt.id))
 }
 
 /** 目標綁定下拉：僅葉子帳戶 */

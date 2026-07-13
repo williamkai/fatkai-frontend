@@ -49,6 +49,13 @@ export const handleError = (error: AxiosError<ApiResponse>): boolean => {
     case 'VALIDATION_ERROR':
       ElMessage.warning('資料格式錯誤，請檢查輸入')
       break
+    case 'RATE_LIMIT_EXCEEDED':
+      ElMessage.warning(backendMessage || '操作過於頻繁，請稍後再試')
+      break
+    case 'AUTH_LOGOUT_REVOCATION_FAILED':
+    case 'SYS_UNAVAILABLE':
+      ElMessage.error(backendMessage)
+      break
     case 'SYS_EMAIL_SEND_FAILED':
       ElMessage.error(backendMessage)
       break

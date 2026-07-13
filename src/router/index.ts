@@ -32,6 +32,8 @@ declare module 'vue-router' {
     allowedRoles?: UserRole[]
     requiredModule?: SystemModuleCode
     requiredModulesAny?: SystemModuleCode[]
+    /** 須同時開通陣列內所有模組（diet-log／workout-log 等） */
+    requiredModulesAll?: SystemModuleCode[]
     /** 略過「需先填性別／基本資料」類守衛（例如初次設定頁自身） */
     skipGenderGate?: boolean
   }

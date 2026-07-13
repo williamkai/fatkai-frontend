@@ -1,74 +1,28 @@
 <script setup lang="ts">
-import { formatDateLocal, formatUtcIsoToLocalYmd } from '@/core/utils/date'
-import { useWorkoutLog } from '../composables/useWorkoutLog'
-import type { CreateWorkoutLogData, WorkoutLogItem } from '../types'
+import { formatUtcIsoToLocalYmd } from '@/core/utils/date'
 
 const {
   loading,
   logs,
+  isRangeIncomplete,
   viewMode,
   anchorDate,
   dateRange,
   keyword,
   navigateDate,
   fetchWorkoutLogs,
-  createLog,
-  updateLog,
   deleteLog,
+  isSessionManagerOpen,
+  isSubmitting,
+  editingLog,
+  targetDate,
+  defaultTitle,
+  startWorkout,
+  handleQuickCreate,
+  openEditSession,
+  handleSessionSubmit,
+  handleDateRangeUpdate,
 } = useWorkoutLog()
-
-const isSessionManagerOpen = ref(false)
-const isSubmitting = ref(false)
-const editingLog = ref<WorkoutLogItem | null>(null)
-const targetDate = ref('')
-const defaultTitle = ref('日常訓練')
-
-const startWorkout = () => {
-  editingLog.value = null
-  targetDate.value = formatDateLocal()
-  defaultTitle.value = '日常訓練'
-  isSessionManagerOpen.value = true
-}
-
-const handleQuickCreate = (dateStr: string, title: string = '日常訓練') => {
-  editingLog.value = null
-  targetDate.value = dateStr
-  defaultTitle.value = title
-  isSessionManagerOpen.value = true
-}
-
-const openEditSession = (log: WorkoutLogItem) => {
-  editingLog.value = log
-  isSessionManagerOpen.value = true
-}
-
-const handleSessionSubmit = async (data: CreateWorkoutLogData) => {
-  isSubmitting.value = true // 開啟 Loading 防止連點
-  try {
-    let isSuccess = false
-    if (editingLog.value) {
-      isSuccess = await updateLog(editingLog.value.id, data)
-    } else {
-      isSuccess = await createLog(data)
-    }
-
-    if (!isSuccess) return // 失敗就中斷，不關閉視窗
-
-    isSessionManagerOpen.value = false
-    editingLog.value = null
-  } catch {
-    // create/update 錯誤已由 API／composable 處理；此處僅接住非預期例外
-  } finally {
-    isSubmitting.value = false // 無論成功失敗，都解除 Loading 狀態
-  }
-}
-
-const handleDateRangeUpdate = (newRange: { start: string; end: string }) => {
-  dateRange.value = newRange
-  if (newRange.start && newRange.end) {
-    fetchWorkoutLogs()
-  }
-}
 </script>
 
 <template>
@@ -90,6 +44,13 @@ const handleDateRangeUpdate = (newRange: { start: string; end: string }) => {
       @navigate="navigateDate"
       @search="fetchWorkoutLogs"
     />
+
+    <div
+      v-if="isRangeIncomplete"
+      class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-800/50 dark:bg-amber-950/40 dark:text-amber-200"
+    >
+      此區間超過可載入上限，僅顯示部分紀錄，圖表／列表可能不完整，請縮小日期範圍。
+    </div>
 
     <div class="relative min-h-100">
       <BaseLoading :active="loading" text="讀取訓練紀錄..." theme="orange" />

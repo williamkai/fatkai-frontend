@@ -1,33 +1,18 @@
 <script setup lang="ts">
-import type { BudgetItem } from '../types'
-
-const { list, summaries, isLoading, isSummaryLoading, fetchData, handleDelete } = useFinanceBudgets(
-  { fetchListOnMount: true },
-)
-
-const showDialog = ref(false)
-const editingItem = ref<BudgetItem | null>(null)
-
-const openCreate = () => {
-  editingItem.value = null
-  showDialog.value = true
-}
-
-const openEdit = (budgetId: number) => {
-  const found = list.value.find((b) => b.id === budgetId)
-  if (found) {
-    editingItem.value = found
-    showDialog.value = true
-  }
-}
-
-// fetchData 更新 list 後 watch(list) 自動觸發 fetchSummaries，不需重複呼叫
-const handleSuccess = () => fetchData()
-
-const activeSummaries = computed(() => summaries.value.filter((s) => s.budget.is_active))
-const inactiveSummaries = computed(() => summaries.value.filter((s) => !s.budget.is_active))
-
-const totalBudgetLoading = computed(() => isLoading.value || isSummaryLoading.value)
+const {
+  list,
+  expenseCategories,
+  showDialog,
+  editingItem,
+  isSubmitting,
+  openCreate,
+  openEdit,
+  handleSubmit,
+  handleDelete,
+  activeSummaries,
+  inactiveBudgets,
+  totalBudgetLoading,
+} = useFinanceBudgetPageFlow()
 </script>
 
 <template>
@@ -36,7 +21,7 @@ const totalBudgetLoading = computed(() => isLoading.value || isSummaryLoading.va
       <BaseLoading :active="totalBudgetLoading" text="載入預算中..." theme="green" />
 
       <BaseEmptyState
-        v-if="!totalBudgetLoading && summaries.length === 0"
+        v-if="!totalBudgetLoading && list.length === 0"
         icon="📊"
         title="尚未建立任何預算"
         description="設定預算可以幫助您控管每月支出"
@@ -67,18 +52,18 @@ const totalBudgetLoading = computed(() => isLoading.value || isSummaryLoading.va
           </div>
         </div>
 
-        <!-- 停用的預算 -->
-        <div v-if="inactiveSummaries.length > 0">
+        <!-- 停用的預算（來自完整 list，非 summaries） -->
+        <div v-if="inactiveBudgets.length > 0">
           <h2
             class="text-sm font-bold text-gray-400 dark:text-zinc-500 uppercase tracking-wider mb-3"
           >
-            未啟用（{{ inactiveSummaries.length }}）
+            未啟用（{{ inactiveBudgets.length }}）
           </h2>
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             <BudgetCard
-              v-for="summary in inactiveSummaries"
-              :key="summary.budget.id"
-              :summary="summary"
+              v-for="budget in inactiveBudgets"
+              :key="budget.id"
+              :budget="budget"
               @edit="openEdit"
               @delete="handleDelete"
             />
@@ -87,7 +72,13 @@ const totalBudgetLoading = computed(() => isLoading.value || isSummaryLoading.va
       </div>
     </div>
 
-    <BudgetFormDialog v-model="showDialog" :edit-data="editingItem" @success="handleSuccess" />
+    <BudgetFormDialog
+      v-model="showDialog"
+      :edit-data="editingItem"
+      :expense-categories="expenseCategories"
+      :loading="isSubmitting"
+      @submit="handleSubmit"
+    />
 
     <button @click="openCreate" class="app-fab-glass">
       <el-icon><i-ep-plus /></el-icon>

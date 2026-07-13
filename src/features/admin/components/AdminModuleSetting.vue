@@ -1,87 +1,24 @@
 <script setup lang="ts">
-import type { SystemModuleItem } from '../types'
-
-const { modules, isLoadingModules, createModule, updateModule, deleteModule } = useAdminModule({
+const {
+  modules,
+  isLoadingModules,
+  isSavingModule,
+  showModuleDialog,
+  moduleForm,
+  openModuleEdit,
+  submitModuleAndClose,
+} = useAdminModule({
   autoFetchModules: true,
 })
-
-// UI 專屬狀態保留於組件內
-const showModuleDialog = ref(false)
-const isSubmittingModule = ref(false)
-const isEditingModule = ref(false)
-
-const moduleForm = reactive({
-  id: 0,
-  code: '',
-  name: '',
-  description: '',
-  is_active: true,
-})
-
-const openModuleDialog = (item?: SystemModuleItem) => {
-  if (item) {
-    isEditingModule.value = true
-    moduleForm.id = item.id
-    moduleForm.code = item.code
-    moduleForm.name = item.name
-    moduleForm.description = item.description || ''
-    moduleForm.is_active = item.is_active
-  } else {
-    isEditingModule.value = false
-    moduleForm.id = 0
-    moduleForm.code = ''
-    moduleForm.name = ''
-    moduleForm.description = ''
-    moduleForm.is_active = true
-  }
-  showModuleDialog.value = true
-}
-
-const submitModule = async () => {
-  if (!moduleForm.code || !moduleForm.name) {
-    ElMessage.warning('請填寫代碼與名稱')
-    return
-  }
-
-  isSubmittingModule.value = true
-  let isSuccess = false
-
-  try {
-    if (isEditingModule.value) {
-      isSuccess = await updateModule(moduleForm.id, {
-        name: moduleForm.name,
-        description: moduleForm.description,
-        is_active: moduleForm.is_active,
-      })
-    } else {
-      isSuccess = await createModule({
-        code: moduleForm.code,
-        name: moduleForm.name,
-        description: moduleForm.description,
-      })
-    }
-
-    if (isSuccess) {
-      showModuleDialog.value = false
-    }
-  } finally {
-    isSubmittingModule.value = false
-  }
-}
 </script>
 
 <template>
   <BaseCard class="relative min-h-100">
     <BaseLoading :active="isLoadingModules" theme="indigo" />
 
-    <div class="mb-4 flex justify-center">
-      <button
-        @click="openModuleDialog()"
-        class="px-4 py-2 bg-indigo-600 text-white rounded-xl text-sm font-bold shadow-md hover:bg-indigo-700 transition-all active:scale-95"
-      >
-        + 新增模組
-      </button>
-    </div>
+    <p class="mb-4 text-center text-xs text-gray-500 dark:text-gray-400">
+      模組代碼由後端常數與啟動初始化維護；此處僅可編輯顯示名稱、描述與啟停。
+    </p>
 
     <el-table :data="modules" style="width: 100%">
       <el-table-column label="代碼 (Code)" prop="code" width="150">
@@ -106,20 +43,14 @@ const submitModule = async () => {
         </template>
       </el-table-column>
 
-      <el-table-column label="操作" width="100" :align="'right'">
+      <el-table-column label="操作" width="80" :align="'right'">
         <template #default="{ row }">
           <div class="flex items-center justify-end gap-1">
             <button
-              @click="openModuleDialog(row)"
+              @click="openModuleEdit(row)"
               class="p-1.5 rounded-lg text-gray-400 hover:text-indigo-600 transition-colors"
             >
               <el-icon><i-ep-edit /></el-icon>
-            </button>
-            <button
-              @click="deleteModule(row.id, row.name)"
-              class="p-1.5 rounded-lg text-gray-400 hover:text-red-500 transition-colors"
-            >
-              <el-icon><i-ep-delete /></el-icon>
             </button>
           </div>
         </template>
@@ -129,21 +60,15 @@ const submitModule = async () => {
 
   <BaseFormDialog
     v-model="showModuleDialog"
-    :title="isEditingModule ? '編輯模組' : '新增模組'"
-    :loading="isSubmittingModule"
+    title="編輯模組"
+    :loading="isSavingModule"
     width="450px"
-    @confirm="submitModule"
+    @confirm="submitModuleAndClose"
   >
     <el-form :model="moduleForm" label-position="top" class="pt-2">
       <el-form-item label="模組代碼 (Code)">
-        <el-input
-          v-model="moduleForm.code"
-          :disabled="isEditingModule"
-          placeholder="如: DIET_LOG"
-        />
-        <p v-if="!isEditingModule" class="text-[10px] text-gray-400 mt-1">
-          建立後不可修改，需與系統常數對齊。
-        </p>
+        <el-input v-model="moduleForm.code" disabled />
+        <p class="text-[10px] text-gray-400 mt-1">代碼由後端定義，不可在此新增或修改。</p>
       </el-form-item>
       <el-form-item label="模組名稱">
         <el-input v-model="moduleForm.name" placeholder="如: 飲食紀錄模組" />

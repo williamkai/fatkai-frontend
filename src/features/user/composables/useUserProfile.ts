@@ -1,6 +1,9 @@
+import type { Ref } from 'vue'
+
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { userAPI } from '../api'
-import type { UpdateProfileData } from '../types'
+import type { UpdateProfileData, UserDetail } from '../types'
+import { isMacroRatioTotalValid, sumMacroRatios } from '../utils/macroRatios'
 
 import {
   applyUserDetailToAuthStore,
@@ -13,7 +16,16 @@ export interface UseUserProfileOptions {
   autoFetchOnMount?: boolean
 }
 
-export function useUserProfile(options: UseUserProfileOptions = {}) {
+export interface UseUserProfileReturn {
+  isLoadingProfile: Ref<boolean>
+  isSavingProfile: Ref<boolean>
+  profileForm: UpdateProfileData
+  fetchProfile: () => Promise<void>
+  updateProfile: () => Promise<UserDetail | null>
+  saveProfile: () => Promise<void>
+}
+
+export function useUserProfile(options: UseUserProfileOptions = {}): UseUserProfileReturn {
   const { autoFetchOnMount = true } = options
   const isLoadingProfile = ref(false)
   const isSavingProfile = ref(false)
@@ -31,7 +43,7 @@ export function useUserProfile(options: UseUserProfileOptions = {}) {
     target_weight_kg: null,
   })
 
-  const fetchProfile = async () => {
+  const fetchProfile = async (): Promise<void> => {
     isLoadingProfile.value = true
     try {
       const res = await userAPI.getMe()
@@ -59,10 +71,17 @@ export function useUserProfile(options: UseUserProfileOptions = {}) {
     }
   }
 
-  const updateProfile = async () => {
+  const updateProfile = async (): Promise<UserDetail | null> => {
     isSavingProfile.value = true
     try {
-      const res = await userAPI.updateMe({ ...profileForm })
+      const payload: UpdateProfileData = {
+        ...profileForm,
+        birthday:
+          profileForm.birthday && String(profileForm.birthday).trim() !== ''
+            ? profileForm.birthday
+            : null,
+      }
+      const res = await userAPI.updateMe(payload)
       if (res.result && res.data) {
         await refreshTokenIfSessionDriftedOnUserDetail(res.data)
         applyUserDetailToAuthStore(res.data)
@@ -78,6 +97,16 @@ export function useUserProfile(options: UseUserProfileOptions = {}) {
     }
   }
 
+  /** 含 macros 同步驗證；通過後呼叫 updateProfile */
+  const saveProfile = async (): Promise<void> => {
+    const macrosTotal = sumMacroRatios(profileForm)
+    if (!isMacroRatioTotalValid(profileForm)) {
+      ElMessage.warning(`三大營養素比例總和必須為 100% (當前: ${macrosTotal}%)`)
+      return
+    }
+    await updateProfile()
+  }
+
   onMounted(() => {
     if (autoFetchOnMount) void fetchProfile()
   })
@@ -88,5 +117,6 @@ export function useUserProfile(options: UseUserProfileOptions = {}) {
     profileForm,
     fetchProfile,
     updateProfile,
+    saveProfile,
   }
 }

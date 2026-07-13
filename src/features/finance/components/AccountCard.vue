@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { AccountItem, AccountType } from '../types'
+import { FINANCE_AMOUNT_WITH_CENTS, formatFinanceCurrency } from '../utils/formatFinanceAmount'
 
 const props = defineProps<{
   account: AccountItem
@@ -63,13 +64,6 @@ const { amountHidden } = useFinancePrivacy()
 
 const typeInfo = computed(() => ACCOUNT_TYPE_MAP[props.account.account_type])
 
-const formattedBalance = computed(() =>
-  Number(props.account.current_balance).toLocaleString('zh-TW', {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 2,
-  }),
-)
-
 const isLiability = computed(() => props.account.account_nature === 'liability')
 const isContainer = computed(() => !props.account.is_leaf)
 const isChildAccount = computed(() => props.isChild === true || props.account.parent_id != null)
@@ -80,14 +74,8 @@ const canAddChild = computed(
     props.account.account_type !== 'loan',
 )
 
-const formattedFamilyBalance = computed(() =>
-  Number(props.account.family_balance).toLocaleString('zh-TW', {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 2,
-  }),
-)
-
 const availableCredit = computed((): number | null => {
+  if (props.account.account_type !== 'credit_card') return null
   const limit = props.account.credit_card_settings?.credit_limit
   if (limit == null) return null
   return limit - Number(props.account.current_balance)
@@ -144,17 +132,31 @@ const availableCredit = computed((): number | null => {
               : 'text-gray-900 dark:text-zinc-50'
         "
       >
-        {{ amountHidden ? '****' : `${account.currency} ${formattedBalance}` }}
+        {{
+          amountHidden
+            ? '****'
+            : formatFinanceCurrency(
+                account.currency,
+                Number(account.current_balance),
+                FINANCE_AMOUNT_WITH_CENTS,
+              )
+        }}
       </p>
       <p v-if="!amountHidden && isContainer" class="text-xs text-gray-500 dark:text-zinc-400 mt-2">
-        本戶含子帳 {{ account.currency }} {{ formattedFamilyBalance }}
+        本戶含子帳
+        {{
+          formatFinanceCurrency(
+            account.currency,
+            Number(account.family_balance),
+            FINANCE_AMOUNT_WITH_CENTS,
+          )
+        }}
       </p>
       <p
         v-if="!amountHidden && availableCredit !== null"
         class="text-xs text-gray-500 dark:text-zinc-400 mt-2"
       >
-        可用額度 {{ account.currency }}
-        {{ availableCredit.toLocaleString('zh-TW', { maximumFractionDigits: 0 }) }}
+        可用額度 {{ formatFinanceCurrency(account.currency, availableCredit) }}
       </p>
     </div>
 

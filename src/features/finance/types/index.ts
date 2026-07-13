@@ -54,15 +54,16 @@ export interface AccountItem {
   account_type: AccountType
   account_nature: AccountNature
   currency: string
-  initial_balance: string
-  current_balance: string
+  /** API `ApiDecimal` → JSON number */
+  initial_balance: number
+  current_balance: number
   note: string | null
   credit_card_settings: CreditCardSettingsRead | null
   parent_id: number | null
   is_leaf: boolean
   is_bookable: boolean
-  children_balance_sum: string
-  family_balance: string
+  children_balance_sum: number
+  family_balance: number
   children: AccountBriefRead[]
   created_at: string
   updated_at: string
@@ -89,6 +90,17 @@ export interface CloseAccountData {
   transfer_to_account_id?: number
 }
 
+export interface PartitionAccountData {
+  name: string
+  note?: string
+  allocate_amount?: string
+}
+
+export interface AccountQueryParams {
+  page?: number
+  per_page?: number
+}
+
 // ============================================================
 // 分類（Category）
 // ============================================================
@@ -111,7 +123,6 @@ export interface CategoryItem {
   is_system: boolean
   parent_id: number | null
   parent: CategoryBriefRead | null
-  children: CategoryBriefRead[]
   created_at: string
   updated_at: string
 }
@@ -134,6 +145,8 @@ export interface UpdateCategoryData {
 
 export interface CategoryQueryParams {
   category_type?: CategoryType
+  page?: number
+  per_page?: number
 }
 
 // ============================================================
@@ -147,7 +160,8 @@ export interface TransactionItem {
   category_id: number | null
   category: CategoryBriefRead | null
   transaction_type: TransactionType
-  amount: string
+  /** API `ApiDecimal` → JSON number */
+  amount: number
   transaction_at: string
   merchant: string | null
   description: string | null
@@ -176,7 +190,7 @@ export interface UpdateTransactionData {
   merchant?: string
   description?: string
   note?: string
-  category_id?: number | null
+  category_id?: number
 }
 
 export interface TransactionQueryParams {
@@ -202,7 +216,8 @@ export interface BudgetItemRead {
   id: number
   category_id: number
   category: CategoryBriefRead
-  limit_amount: string
+  /** API `ApiDecimal` → JSON number */
+  limit_amount: number
 }
 
 export interface BudgetItem {
@@ -210,7 +225,8 @@ export interface BudgetItem {
   name: string
   period_type: BudgetPeriodType
   billing_start_day: number
-  total_limit_amount: string | null
+  /** API `ApiDecimal` → JSON number；null = 不限制 */
+  total_limit_amount: number | null
   is_active: boolean
   items: BudgetItemRead[]
   created_at: string
@@ -220,9 +236,9 @@ export interface BudgetItem {
 export interface BudgetItemSummaryRead {
   category_id: number
   category: CategoryBriefRead
-  limit_amount: string
-  spent_amount: string
-  remaining_amount: string
+  limit_amount: number
+  spent_amount: number
+  remaining_amount: number
   is_over_budget: boolean
 }
 
@@ -230,9 +246,9 @@ export interface BudgetSummaryRead {
   budget: BudgetItem
   period_start: string
   period_end: string
-  total_limit: string | null
-  total_spent: string
-  total_remaining: string | null
+  total_limit: number | null
+  total_spent: number
+  total_remaining: number | null
   is_over_total: boolean
   items: BudgetItemSummaryRead[]
 }
@@ -249,13 +265,16 @@ export interface CreateBudgetData {
 export interface UpdateBudgetData {
   name?: string
   billing_start_day?: number
-  total_limit_amount?: string
+  /** null = 清除總上限（不限制） */
+  total_limit_amount?: string | null
   is_active?: boolean
   items?: BudgetItemCreate[]
 }
 
 export interface BudgetQueryParams {
   is_active?: boolean
+  page?: number
+  per_page?: number
 }
 
 // ============================================================
@@ -265,8 +284,9 @@ export interface BudgetQueryParams {
 export interface GoalItem {
   id: number
   name: string
-  target_amount: string
-  current_amount: string
+  /** API `ApiDecimal` → JSON number */
+  target_amount: number
+  current_amount: number
   linked_account_id: number
   linked_account: AccountBriefRead
   target_date: string | null
@@ -296,6 +316,8 @@ export interface UpdateGoalData {
 
 export interface GoalQueryParams {
   status?: GoalStatus
+  page?: number
+  per_page?: number
 }
 
 // ============================================================
@@ -307,16 +329,17 @@ export interface CategoryBreakdownItem {
   category_name: string
   category_icon: string | null
   category_color: string | null
-  amount: string
+  /** API `ApiDecimal` → JSON number */
+  amount: number
   percentage: number
 }
 
 export interface MonthlyReport {
   year: number
   month: number
-  total_income: string
-  total_expense: string
-  balance: string
+  total_income: number
+  total_expense: number
+  balance: number
   income_breakdown: CategoryBreakdownItem[]
   expense_breakdown: CategoryBreakdownItem[]
 }
@@ -324,9 +347,9 @@ export interface MonthlyReport {
 export interface MonthTrendItem {
   year: number
   month: number
-  income: string
-  expense: string
-  balance: string
+  income: number
+  expense: number
+  balance: number
 }
 
 export interface TrendReport {
@@ -347,10 +370,11 @@ export interface TrendReportParams {
 // ============================================================
 
 export interface FinanceDashboard {
-  net_worth: string
-  monthly_income: string
-  monthly_expense: string
-  monthly_balance: string
+  /** API `ApiDecimal` → JSON number */
+  net_worth: number
+  monthly_income: number
+  monthly_expense: number
+  monthly_balance: number
   accounts: AccountItem[]
   recent_transactions: TransactionItem[]
   active_budgets: BudgetSummaryRead[]

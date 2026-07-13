@@ -1,6 +1,10 @@
+import type { Ref } from 'vue'
+
+import { HISTORY_RANGE_MAX_ITEMS, HISTORY_RANGE_PAGE_SIZE } from '@/core/constants'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { confirmAndDelete } from '@/core/ui/confirmDelete'
 import { formatDateLocal } from '@/core/utils/date'
+import { fetchPaginatedRange } from '@/core/utils/paginatedFetch'
 import { bodyMetricAPI } from '../api'
 import type {
   BodyMetricItem,
@@ -15,53 +19,103 @@ export interface UseBodyMetricOptions {
   fetchListOnMount?: boolean
 }
 
-export function useBodyMetric(options?: UseBodyMetricOptions) {
+export interface UseBodyMetricReturn {
+  loading: Ref<boolean>
+  isLatestLoading: Ref<boolean>
+  items: Ref<BodyMetricItem[]>
+  total: Ref<number>
+  isRangeIncomplete: Ref<boolean>
+  queryParams: BodyMetricQueryParams & { per_page: number; page: number }
+  latestItem: Ref<BodyMetricItem | null>
+  queryLatestParams: BodyMetricLatestParams
+  fetchBodyMetrics: () => Promise<void>
+  fetchLatestBodyMetric: () => Promise<void>
+  createMetric: (data: CreateBodyMetricData) => Promise<boolean>
+  updateMetric: (id: number, data: UpdateBodyMetricData) => Promise<boolean>
+  deleteMetric: (id: number) => Promise<boolean>
+  setDateRange: (start: string, end: string) => void
+}
+
+const RANGE_INCOMPLETE_MESSAGE = `此區間超過可載入上限（${HISTORY_RANGE_MAX_ITEMS}），僅顯示部分紀錄，請縮小日期範圍`
+
+export function useBodyMetric(options?: UseBodyMetricOptions): UseBodyMetricReturn {
   const fetchListOnMount = options?.fetchListOnMount === true
   const loading = ref(false)
   const isLatestLoading = ref(false)
   const items = ref<BodyMetricItem[]>([])
   const total = ref(0)
+  const isRangeIncomplete = ref(false)
 
   const queryParams = reactive<BodyMetricQueryParams & { per_page: number; page: number }>({
     start_date: formatDateLocal(),
     end_date: formatDateLocal(),
     page: 1,
-    per_page: 100,
+    per_page: HISTORY_RANGE_PAGE_SIZE,
   })
   const latestItem = ref<BodyMetricItem | null>(null)
   const queryLatestParams = reactive<BodyMetricLatestParams>({
     as_of_date: formatDateLocal(),
   })
 
+  let listFetchGen = 0
+  let latestFetchGen = 0
+
   const fetchBodyMetrics = async () => {
+    const gen = ++listFetchGen
     loading.value = true
     try {
-      const res = await bodyMetricAPI.list(queryParams)
-      if (res.result) {
-        items.value = res.data.items
-        total.value = res.data.total ?? res.data.items.length
+      const result = await fetchPaginatedRange<BodyMetricItem>({
+        maxItems: HISTORY_RANGE_MAX_ITEMS,
+        perPage: HISTORY_RANGE_PAGE_SIZE,
+        isStale: () => gen !== listFetchGen,
+        fetchPage: async (page, perPage) => {
+          const res = await bodyMetricAPI.list({
+            start_date: queryParams.start_date,
+            end_date: queryParams.end_date,
+            page,
+            per_page: perPage,
+          })
+          if (!res.result || !res.data) {
+            throw new Error(res.message || '載入失敗')
+          }
+          return res.data
+        },
+      })
+
+      if (result === null || gen !== listFetchGen) return
+
+      items.value = result.items
+      total.value = result.total
+      isRangeIncomplete.value = result.incomplete
+      if (result.incomplete) {
+        ElMessage.warning(RANGE_INCOMPLETE_MESSAGE)
       }
     } catch (error) {
+      if (gen !== listFetchGen) return
       items.value = []
       total.value = 0
+      isRangeIncomplete.value = false
       showComposableApiErrorToast(error, '載入失敗，請稍後再試', { silentCodes: ['RES_NOT_FOUND'] })
     } finally {
-      loading.value = false
+      if (gen === listFetchGen) loading.value = false
     }
   }
 
   const fetchLatestBodyMetric = async () => {
+    const gen = ++latestFetchGen
     isLatestLoading.value = true
     try {
       const res = await bodyMetricAPI.get_latest(queryLatestParams)
+      if (gen !== latestFetchGen) return
       if (res.result) {
         latestItem.value = res.data || null
       }
     } catch (error) {
+      if (gen !== latestFetchGen) return
       latestItem.value = null
       showComposableApiErrorToast(error, '載入最新身體數據失敗', { silentCodes: ['RES_NOT_FOUND'] })
     } finally {
-      isLatestLoading.value = false
+      if (gen === latestFetchGen) isLatestLoading.value = false
     }
   }
 
@@ -119,6 +173,7 @@ export function useBodyMetric(options?: UseBodyMetricOptions) {
     isLatestLoading,
     items,
     total,
+    isRangeIncomplete,
     queryParams,
     latestItem,
     queryLatestParams,

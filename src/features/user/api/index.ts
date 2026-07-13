@@ -1,5 +1,11 @@
 import request from '@/core/http/request'
-import type { AvailableModule, RegisterData, UpdateProfileData, UserDetail } from '../types'
+import type {
+  AvailableModule,
+  ModuleApplyResult,
+  RegisterData,
+  UpdateProfileData,
+  UserDetail,
+} from '../types'
 
 export const userAPI = {
   register: (data: RegisterData) => {
@@ -19,6 +25,6 @@ export const userAPI = {
   },
 
   applyModule: (moduleCode: string) => {
-    return request.post<string>(`/v1/users/modules/${moduleCode}/apply`)
+    return request.post<ModuleApplyResult>(`/v1/users/modules/${moduleCode}/apply`)
   },
 }

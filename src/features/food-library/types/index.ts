@@ -43,11 +43,12 @@ export interface CreateFoodData {
   fat: number
   carbohydrates: number
 
-  saturated_fat?: number
-  trans_fat?: number
-  sugar?: number
-  fiber?: number
-  sodium?: number
+  /** null = 未知；0 = 確定為零 */
+  saturated_fat?: number | null
+  trans_fat?: number | null
+  sugar?: number | null
+  fiber?: number | null
+  sodium?: number | null
 }
 
 export interface UpdateFoodData {
@@ -64,11 +65,12 @@ export interface UpdateFoodData {
   fat?: number
   carbohydrates?: number
 
-  saturated_fat?: number
-  trans_fat?: number
-  sugar?: number
-  fiber?: number
-  sodium?: number
+  /** null = 未知；0 = 確定為零 */
+  saturated_fat?: number | null
+  trans_fat?: number | null
+  sugar?: number | null
+  fiber?: number | null
+  sodium?: number | null
 }
 
 export interface FoodQueryParams {

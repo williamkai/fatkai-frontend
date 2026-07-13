@@ -1,41 +1,52 @@
+import type { Ref } from 'vue'
+
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { adminRoleAPI } from '../api'
-import type { CreateRoleData, RoleItem, UpdateRoleData } from '../types'
+import type { RoleItem, UpdateRoleData } from '../types'
 
-export function useAdminRole() {
+export interface AdminRoleEditForm {
+  id: number
+  name: string
+  display_name: string
+}
+
+export interface UseAdminRoleReturn {
+  roles: Ref<RoleItem[]>
+  isLoading: Ref<boolean>
+  isSaving: Ref<boolean>
+  showDialog: Ref<boolean>
+  form: AdminRoleEditForm
+  fetchRoles: () => Promise<void>
+  updateRole: (id: number, data: UpdateRoleData) => Promise<boolean>
+  openEdit: (item: RoleItem) => void
+  submitAndClose: () => Promise<void>
+}
+
+export function useAdminRole(): UseAdminRoleReturn {
   const roles = ref<RoleItem[]>([])
   const isLoading = ref(false)
   const isSaving = ref(false)
+  const showDialog = ref(false)
+  const form = reactive<AdminRoleEditForm>({
+    id: 0,
+    name: '',
+    display_name: '',
+  })
 
-  const fetchRoles = async () => {
+  const fetchRoles = async (): Promise<void> => {
     isLoading.value = true
     try {
       const res = await adminRoleAPI.list()
       if (res.result) roles.value = res.data
     } catch (error) {
-      roles.value = [] // 發生錯誤時清空資料
+      roles.value = []
       showComposableApiErrorToast(error, '載入角色失敗', { silentCodes: ['RES_NOT_FOUND'] })
     } finally {
       isLoading.value = false
     }
   }
 
-  const createRole = async (data: CreateRoleData) => {
-    isSaving.value = true
-    try {
-      await adminRoleAPI.create(data)
-      ElMessage.success('角色建立成功')
-      await fetchRoles()
-      return true
-    } catch (error) {
-      showComposableApiErrorToast(error, '建立失敗')
-      return false
-    } finally {
-      isSaving.value = false
-    }
-  }
-
-  const updateRole = async (id: number, data: UpdateRoleData) => {
+  const updateRole = async (id: number, data: UpdateRoleData): Promise<boolean> => {
     isSaving.value = true
     try {
       await adminRoleAPI.update(id, data)
@@ -50,18 +61,23 @@ export function useAdminRole() {
     }
   }
 
-  const deleteRole = async (id: number, name: string) => {
-    try {
-      await ElMessageBox.confirm(
-        `確定要刪除角色「${name}」嗎？這可能影響該角色下的使用者。`,
-        '嚴重警告',
-        { type: 'error', confirmButtonText: '強制刪除', cancelButtonText: '取消' },
-      )
-      await adminRoleAPI.delete(id)
-      ElMessage.success('刪除成功')
-      await fetchRoles()
-    } catch (error) {
-      showComposableApiErrorToast(error, '刪除失敗')
+  const openEdit = (item: RoleItem): void => {
+    form.id = item.id
+    form.name = item.name
+    form.display_name = item.display_name
+    showDialog.value = true
+  }
+
+  const submitAndClose = async (): Promise<void> => {
+    if (!form.display_name) {
+      ElMessage.warning('請填寫顯示名稱')
+      return
+    }
+    const isSuccess = await updateRole(form.id, {
+      display_name: form.display_name,
+    })
+    if (isSuccess) {
+      showDialog.value = false
     }
   }
 
@@ -69,5 +85,15 @@ export function useAdminRole() {
     void fetchRoles()
   })
 
-  return { roles, isLoading, isSaving, fetchRoles, createRole, updateRole, deleteRole }
+  return {
+    roles,
+    isLoading,
+    isSaving,
+    showDialog,
+    form,
+    fetchRoles,
+    updateRole,
+    openEdit,
+    submitAndClose,
+  }
 }

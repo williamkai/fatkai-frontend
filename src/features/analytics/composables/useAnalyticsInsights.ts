@@ -1,13 +1,9 @@
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { formatDateLocal } from '@/core/utils/date'
-import { getInsightsVerdictMessage } from '../constants/insights-verdict'
+import { getInsightsVerdictMessage } from '../constants/insightsVerdict'
 import { analyticsAPI } from '../api'
 import type { EnergyBalanceInsightsResponse } from '../types'
-import {
-  getInclusiveCalendarDaySpan,
-  getYearStart,
-  MAX_ANALYTICS_CALENDAR_DAYS,
-} from '../utils/analyticsDateRange'
+import { getYearStart, warnIfAnalyticsRangeTooLong } from '../utils/analyticsDateRange'
 import { buildDietGapRanges } from '../utils/dietGapsFromDaily'
 import type { DietGapRange } from '../utils/dietGapsFromDaily'
 
@@ -73,20 +69,22 @@ export function useAnalyticsInsights(): UseAnalyticsInsightsReturn {
 
   const canShowWeightChart = computed(() => Boolean(data.value?.weight))
 
+  let fetchGen = 0
+
   const fetchData = async () => {
     const { startDate, endDate } = filters.value
-    const spanDays = getInclusiveCalendarDaySpan(startDate, endDate)
-    if (spanDays > MAX_ANALYTICS_CALENDAR_DAYS) {
-      ElMessage.warning(`查詢區間不可超過 ${MAX_ANALYTICS_CALENDAR_DAYS} 個曆日，請縮小日期範圍`)
+    if (!warnIfAnalyticsRangeTooLong(startDate, endDate)) {
       return
     }
 
+    const gen = ++fetchGen
     isLoading.value = true
     try {
       const response = await analyticsAPI.getEnergyBalanceInsights({
         start_date: startDate,
         end_date: endDate,
       })
+      if (gen !== fetchGen) return
       if (response.result && response.data) {
         const payload = response.data
         data.value = {
@@ -104,12 +102,15 @@ export function useAnalyticsInsights(): UseAnalyticsInsightsReturn {
         }
       }
     } catch (error) {
+      if (gen !== fetchGen) return
       data.value = null
       appliedQuery.value = null
       showComposableApiErrorToast(error, '載入綜合分析資料失敗，請稍後再試')
     } finally {
-      isLoading.value = false
-      hasFetched.value = true
+      if (gen === fetchGen) {
+        isLoading.value = false
+        hasFetched.value = true
+      }
     }
   }
 

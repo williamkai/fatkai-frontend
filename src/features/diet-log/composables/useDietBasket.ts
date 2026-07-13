@@ -1,16 +1,34 @@
+import type { ComputedRef, Ref } from 'vue'
+
+import { DIET_LOG_BATCH_MAX_ITEMS } from '@/core/constants'
 import { encodeLocalYmdAndTimeToApiIsoUtc, formatTimeLocal } from '@/core/utils/date'
 import { previewLoggedCalories } from '@/features/diet-log/utils/nutrition'
 import type { FoodItem } from '@/features/food-library/types'
 import type { BasketItem } from '../types'
 
-export function useDietBasket() {
+export interface UseDietBasketReturn {
+  basket: Ref<BasketItem[]>
+  isBasketFull: ComputedRef<boolean>
+  addToBasket: (food: FoodItem, date: string) => void
+  removeFromBasket: (index: number) => void
+  clearBasket: () => void
+  basketTotalCalories: ComputedRef<number>
+}
+
+export function useDietBasket(): UseDietBasketReturn {
   const basket = ref<BasketItem[]>([])
+
+  const isBasketFull = computed(() => basket.value.length >= DIET_LOG_BATCH_MAX_ITEMS)
 
   const addToBasket = (food: FoodItem, date: string) => {
     const exists = basket.value.find((item) => item.food_item_id === food.id)
     if (exists) {
       exists.serving_count += 1
       ElMessage.success({ message: '份數 +1', grouping: true, duration: 1000 })
+      return
+    }
+    if (isBasketFull.value) {
+      ElMessage.warning(`單次最多加入 ${DIET_LOG_BATCH_MAX_ITEMS} 種食物`)
       return
     }
     const timeStr = formatTimeLocal(new Date())
@@ -41,5 +59,12 @@ export function useDietBasket() {
     )
   })
 
-  return { basket, addToBasket, removeFromBasket, clearBasket, basketTotalCalories }
+  return {
+    basket,
+    isBasketFull,
+    addToBasket,
+    removeFromBasket,
+    clearBasket,
+    basketTotalCalories,
+  }
 }

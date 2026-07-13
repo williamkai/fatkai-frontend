@@ -72,7 +72,7 @@ import GuideMediaFigure from '../../components/GuideMediaFigure.vue'
           筆記內文<strong>複製圖片後貼上</strong>（例如從截圖工具、瀏覽器或其他文件複製），編輯器會觸發<strong>上傳流程</strong>，將圖檔保存至你的帳戶並在文中插入引用。之後同一張圖會由該篇內容引用，無需重複上傳。
         </p>
         <p class="text-sm sm:text-base text-gray-600 dark:text-gray-300 leading-relaxed mb-4">
-          若你<strong>刪除內文中的圖片</strong>或整段內容，系統會<strong>自動連動處理</strong>對應檔案資源，避免孤兒檔累積（細節依後端與版本為準）。此能力與站上的<strong>檔案／儲存模組</strong>連動；該模組目前主要<strong>服務筆記與內嵌附件</strong>，未必提供獨立的「檔案總管」體驗，詳見
+          若你<strong>刪除內文中的圖片</strong>或整段內容，系統會<strong>自動連動處理</strong>對應檔案資源，避免孤兒檔累積（細節依後端與版本為準）。寫筆記需<strong>筆記模組</strong>；<strong>內文貼圖／上傳圖片</strong>另需開通<strong>檔案模組（FILES）</strong>，詳見
           <RouterLink
             to="/guide/file"
             class="text-indigo-600 dark:text-indigo-400 underline underline-offset-2"
@@ -82,7 +82,7 @@ import GuideMediaFigure from '../../components/GuideMediaFigure.vue'
         <el-alert type="info" show-icon :closable="false">
           <template #title>功能開放狀態</template>
           <p class="text-sm leading-relaxed m-0">
-            筆記與圖片上傳相關能力可能依<strong>模組開通與權限</strong>逐步開放；若按鈕或選項尚未出現，表示該環境尚未啟用，請以站上實際狀態為準。
+            純文字筆記依<strong>筆記模組</strong>開通；貼圖上傳依<strong>檔案模組</strong>開通。若上傳按鈕未出現或貼圖被拒，請先至模組廣場申請檔案模組。
           </p>
         </el-alert>
       </BaseCard>

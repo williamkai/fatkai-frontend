@@ -1,22 +1,22 @@
 <script setup lang="ts">
 import type { FormInstance, FormRules } from 'element-plus'
-import { useExerciseList } from '../composables/useExerciseList'
 import type { CreateExerciseData, ExerciseItem } from '../types'
 
-const props = defineProps<{
-  modelValue: boolean
-  editData?: ExerciseItem | null
-}>()
+const props = withDefaults(
+  defineProps<{
+    modelValue: boolean
+    editData?: ExerciseItem | null
+    loading?: boolean
+  }>(),
+  { loading: false },
+)
 
 const emit = defineEmits<{
   (e: 'update:modelValue', val: boolean): void
-  (e: 'success'): void
+  (e: 'submit', data: CreateExerciseData): void
 }>()
 
-const { createExercise, updateExercise } = useExerciseList()
-
 const formRef = ref<FormInstance>()
-const isSubmitting = ref(false)
 const isEditMode = computed(() => !!props.editData)
 
 const formData = reactive<CreateExerciseData>({
@@ -56,29 +56,11 @@ watch(
   { immediate: true },
 )
 
-const handleSubmit = async () => {
-  if (!formRef.value) return
-
-  await formRef.value.validate(async (valid) => {
-    if (valid) {
-      isSubmitting.value = true
-      try {
-        let success = false
-
-        if (isEditMode.value && props.editData?.id) {
-          success = await updateExercise(props.editData.id, formData)
-        } else {
-          success = await createExercise(formData)
-        }
-
-        if (success) {
-          emit('success')
-          emit('update:modelValue', false)
-        }
-      } finally {
-        isSubmitting.value = false
-      }
-    }
+const handleSubmit = async (): Promise<void> => {
+  if (props.loading || !formRef.value) return
+  await formRef.value.validate((valid) => {
+    if (!valid) return
+    emit('submit', { ...formData })
   })
 }
 
@@ -91,7 +73,7 @@ const handleDialogClose = () => {
   <BaseFormDialog
     :model-value="modelValue"
     :title="isEditMode ? '編輯動作' : '新增動作'"
-    :loading="isSubmitting"
+    :loading="loading"
     :confirm-text="isEditMode ? '儲存變更' : '確認新增'"
     width="500px"
     @update:model-value="emit('update:modelValue', $event)"
@@ -99,6 +81,12 @@ const handleDialogClose = () => {
     @close="handleDialogClose"
   >
     <el-form ref="formRef" :model="formData" :rules="rules" label-position="top" class="mt-1">
+      <p
+        v-if="!isEditMode"
+        class="mb-4 text-sm leading-relaxed text-amber-800 dark:text-amber-200/90 bg-amber-50 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/50 rounded-xl px-3 py-2.5"
+      >
+        新增後將進入<strong>公開資料庫</strong>（Wiki），其他登入使用者可檢視與編輯。私人副本僅在健身紀錄引用公開來源時由系統自動產生。
+      </p>
       <el-form-item label="動作名稱" prop="name">
         <el-input v-model="formData.name" placeholder="例如：平板槓鈴臥推" size="large" />
       </el-form-item>
