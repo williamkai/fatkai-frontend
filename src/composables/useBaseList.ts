@@ -1,6 +1,8 @@
 /**
  * 跨功能列表頁共用：分頁查詢、刪除確認、錯誤 toast；各 feature 的 list API 需符合 `BaseApi` 形狀。
  */
+import type { Ref } from 'vue'
+
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { confirmAndDelete } from '@/core/ui/confirmDelete'
 import type { ApiResponse, PaginatedData } from '@/core/types'
@@ -15,12 +17,24 @@ export interface BaseApi<T, P> {
   delete?: (id: number) => Promise<ApiResponse<unknown>>
 }
 
+export interface UseBaseListReturn<T, P extends BasePaginationParams> {
+  isLoading: Ref<boolean>
+  list: Ref<T[]>
+  total: Ref<number>
+  queryParams: P
+  fetchData: () => Promise<void>
+  handleSearch: () => void
+  changePage: (p: number) => void
+  handleDelete: (id: number, confirmMsg?: string, onError?: (err: unknown) => void) => Promise<void>
+}
+
 export function useBaseList<T, P extends BasePaginationParams>(
   api: BaseApi<T, P>,
   initialParams: P,
-) {
+): UseBaseListReturn<T, P> {
   const isLoading = ref(false)
-  const list = ref<T[]>([])
+  // 泛型 T 經 ref 會被 UnwrapRef 放寬，需斷言才能對齊 UseBaseListReturn
+  const list = ref([]) as Ref<T[]>
   const total = ref(0)
 
   const queryParams = reactive<P>({ ...initialParams }) as P

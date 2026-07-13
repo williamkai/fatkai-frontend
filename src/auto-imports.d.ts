@@ -165,10 +165,10 @@ declare global {
   export type { Component, Slot, Slots, ComponentPublicInstance, ComputedRef, DirectiveBinding, ExtractDefaultPropTypes, ExtractPropTypes, ExtractPublicPropTypes, InjectionKey, PropType, Ref, ShallowRef, MaybeRef, MaybeRefOrGetter, VNode, WritableComputedRef } from 'vue'
   import('vue')
   // @ts-ignore
-  export type { BaseTocItem, TocNode } from './composables/useAppToc'
+  export type { BaseTocItem, TocNode, UseAppTocReturn } from './composables/useAppToc'
   import('./composables/useAppToc')
   // @ts-ignore
-  export type { BasePaginationParams, BaseApi } from './composables/useBaseList'
+  export type { BasePaginationParams, BaseApi, UseBaseListReturn } from './composables/useBaseList'
   import('./composables/useBaseList')
   // @ts-ignore
   export type { DatePickerPopperOptions, UseResponsiveDatePickerPlacementReturn } from './composables/useResponsiveDatePickerPlacement'
