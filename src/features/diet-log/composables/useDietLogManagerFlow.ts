@@ -68,7 +68,10 @@ export function useDietLogManagerFlow(
   const isSubmitting = ref(false)
 
   let resetListTimeout: ReturnType<typeof setTimeout> | undefined
-  let searchTimeout: ReturnType<typeof setTimeout> | undefined
+
+  const { schedule, flush } = useDebouncedCallback(() => {
+    void handleSearch()
+  })
 
   watch(isManagerVisible, async (isOpen) => {
     if (isOpen) {
@@ -87,13 +90,10 @@ export function useDietLogManagerFlow(
   })
 
   const triggerSearch = (immediate = false): void => {
-    clearTimeout(searchTimeout)
     if (immediate) {
-      void handleSearch()
+      flush()
     } else {
-      searchTimeout = setTimeout(() => {
-        void handleSearch()
-      }, 500)
+      schedule()
     }
   }
 
@@ -158,7 +158,6 @@ export function useDietLogManagerFlow(
   }
 
   onBeforeUnmount(() => {
-    clearTimeout(searchTimeout)
     clearTimeout(resetListTimeout)
   })
 

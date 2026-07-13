@@ -104,6 +104,7 @@ declare global {
   const useBodyMetricPage: typeof import('./features/body-metric/composables/useBodyMetricPage').useBodyMetricPage
   const useCssModule: typeof import('vue').useCssModule
   const useCssVars: typeof import('vue').useCssVars
+  const useDebouncedCallback: typeof import('./composables/useDebouncedCallback').useDebouncedCallback
   const useDietBasket: typeof import('./features/diet-log/composables/useDietBasket').useDietBasket
   const useDietGoalHints: typeof import('./features/user/composables/useDietGoalHints').useDietGoalHints
   const useDietLog: typeof import('./features/diet-log/composables/useDietLog').useDietLog
@@ -188,6 +189,12 @@ declare global {
   // @ts-ignore
   export type { BasePaginationParams, BaseApi, UseBaseListReturn } from './composables/useBaseList'
   import('./composables/useBaseList')
+  // @ts-ignore
+  export type {
+    UseDebouncedCallbackOptions,
+    UseDebouncedCallbackReturn,
+  } from './composables/useDebouncedCallback'
+  import('./composables/useDebouncedCallback')
   // @ts-ignore
   export type {
     DatePickerPopperOptions,

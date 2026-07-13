@@ -35,21 +35,17 @@ export function useWorkoutHistorySelector(
     void fetchHistory()
   })
 
-  let searchTimeout: ReturnType<typeof setTimeout> | null = null
+  const { schedule } = useDebouncedCallback(() => {
+    queryParams.page = 1
+    void fetchHistory()
+  })
+
   watch(
     () => queryParams.keyword,
     () => {
-      clearTimeout(searchTimeout ?? undefined)
-      searchTimeout = setTimeout(() => {
-        queryParams.page = 1
-        void fetchHistory()
-      }, 500)
+      schedule()
     },
   )
-
-  onBeforeUnmount(() => {
-    clearTimeout(searchTimeout ?? undefined)
-  })
 
   return {
     isLoading,

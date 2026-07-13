@@ -21,11 +21,7 @@ const emit = defineEmits<{
 const { pickerPlacement, pickerPopperOptions } = useResponsiveDatePickerPlacement()
 
 const handleDateChange = (type: 'start' | 'end', value: string) => {
-  const next = clampYmdRangeOnChange(
-    { start: props.startDate, end: props.endDate },
-    type,
-    value,
-  )
+  const next = clampYmdRangeOnChange({ start: props.startDate, end: props.endDate }, type, value)
   emit('update:startDate', next.start)
   emit('update:endDate', next.end)
 }

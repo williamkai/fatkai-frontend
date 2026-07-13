@@ -20,21 +20,22 @@ const emit = defineEmits<{
   (e: 'search'): void
 }>()
 
-let searchTimeout: ReturnType<typeof setTimeout> | null = null
+const { schedule, cancel } = useDebouncedCallback(() => {
+  emit('search')
+})
 
 watch(
   () => props.keyword,
   () => {
-    clearTimeout(searchTimeout ?? undefined)
-    searchTimeout = setTimeout(() => {
-      emit('search')
-    }, 500)
+    schedule()
   },
 )
 
-onBeforeUnmount(() => {
-  clearTimeout(searchTimeout ?? undefined)
-})
+/** Enter：取消 pending debounce，避免稍後再打一次 search */
+const handleSearchImmediate = () => {
+  cancel()
+  emit('search')
+}
 
 // 注意：勿在 viewMode 變更時 emit('search')，useWorkoutLog 已 watch viewMode/anchorDate 並 fetch，否則會重複打 list API
 
@@ -70,7 +71,7 @@ const clearKeyword = () => {
           <input
             :value="keyword"
             @input="emit('update:keyword', ($event.target as HTMLInputElement).value)"
-            @keyup.enter="emit('search')"
+            @keyup.enter="handleSearchImmediate"
             type="text"
             placeholder="關鍵字搜尋紀錄..."
             class="w-full bg-gray-50/50 dark:bg-zinc-900/50 border-none rounded-2xl py-3 pl-11 pr-10 text-sm font-bold text-gray-700 dark:text-gray-200 placeholder-gray-400 outline-none ring-1 ring-transparent focus:ring-indigo-500/20 focus:bg-white dark:focus:bg-zinc-900 transition-all"
