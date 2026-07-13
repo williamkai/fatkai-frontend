@@ -139,6 +139,7 @@ williamkai-vue-frontend/
 ├── .env.development        本機環境變數（VITE_API_BASE_URL 等）
 ├── CONTEXT.md              領域詞彙（Food Item / Exercise / Basket / Module / Role …）
 ├── docs/learning/          個人學習筆記
+├── docs/templates/feature/ 新功能複製用骨架（非 src，不進 Vite 掃描）
 └── src/
     ├── main.ts             app 進入點
     ├── App.vue             根元件
@@ -157,7 +158,6 @@ williamkai-vue-frontend/
     │   ├── types.ts        全站型別（UserRole / SystemModuleCode / PaginatedData …）
     │   └── constants.ts    全站常數（站內連結、角色顯示名對照）
     ├── features/           功能邊界目錄（每包結構見下方）
-    │   ├── _template/      新功能複製用骨架
     │   ├── home/           首頁 / 關於 / 新手指南
     │   ├── auth/           登入 / 登出
     │   ├── onboarding/     初次設定
@@ -197,6 +197,8 @@ features/<name>/
 ```
 
 > **例外**：`analytics` 為多 Tab 聚合儀表板（單一 `AnalyticsView`、單一路由），`components/` 依子域分子目錄（`workout/`、`diet/`、`insights/`、`shared/`），並對應多個 composable（`useAnalyticsWorkout`、`useAnalyticsDiet`、`useAnalyticsInsights`）。
+>
+> **新功能骨架**：複製 `docs/templates/feature/` 到 `src/features/<name>/`（不放在 `src/features/` 內，避免被 Vite auto-import／component 掃描）。
 
 ---
 
@@ -298,7 +300,6 @@ router/index.ts
 | `<BaseListActions>` | 列表行操作按鈕組 |
 | `<BaseListToolbar>` | 列表頁工具列（搜尋欄、新增按鈕） |
 | `<BaseFormDialog>` | 表單 Dialog 外殼（包含確認／取消） |
-| `<BaseInput>` | 統一樣式輸入框 |
 | `<BasePagination>` | 分頁元件（對接 `useBaseList`） |
 | `<BaseLoading>` | 載入中佔位 |
 | `<BaseEmptyState>` | 空狀態提示 |

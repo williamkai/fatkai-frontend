@@ -259,7 +259,6 @@
     "useRouter": true,
     "useSiteGuideModuleCta": true,
     "useSlots": true,
-    "useTemplateList": true,
     "useTemplateRef": true,
     "useThemeStore": true,
     "useUserModule": true,

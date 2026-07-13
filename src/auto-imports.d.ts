@@ -154,7 +154,6 @@ declare global {
   const useRouter: typeof import('vue-router').useRouter
   const useSiteGuideModuleCta: typeof import('./features/home/composables/useSiteGuide').useSiteGuideModuleCta
   const useSlots: typeof import('vue').useSlots
-  const useTemplateList: typeof import('./features/_template/composables/useTemplate').useTemplateList
   const useTemplateRef: typeof import('vue').useTemplateRef
   const useThemeStore: typeof import('./stores/theme').useThemeStore
   const useUserModule: typeof import('./features/user/composables/useUserModule').useUserModule
@@ -209,12 +208,6 @@ declare global {
     UseResponsiveDatePickerPlacementReturn,
   } from './composables/useResponsiveDatePickerPlacement'
   import('./composables/useResponsiveDatePickerPlacement')
-  // @ts-ignore
-  export type {
-    UseTemplateListOptions,
-    UseTemplateListReturn,
-  } from './features/_template/composables/useTemplate'
-  import('./features/_template/composables/useTemplate')
   // @ts-ignore
   export type { UseAdminFileReturn } from './features/admin/composables/useAdminFile'
   import('./features/admin/composables/useAdminFile')
