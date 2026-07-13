@@ -17,6 +17,7 @@ import type {
   UpdateTransactionData,
 } from '../types'
 import { buildBookableAccountOptions, filterBookableAccounts } from '../utils/account-hierarchy'
+import { FINANCE_AMOUNT_WITH_CENTS, formatFinanceCurrency } from '../utils/format-finance-amount'
 
 const props = defineProps<{
   modelValue: boolean
@@ -100,11 +101,11 @@ const selectedAccount = computed(
 
 const selectedAccountBalance = computed(() => {
   if (!selectedAccount.value) return null
-  const balance = Number(selectedAccount.value.current_balance).toLocaleString('zh-TW', {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 2,
-  })
-  return `${selectedAccount.value.currency} ${balance}`
+  return formatFinanceCurrency(
+    selectedAccount.value.currency,
+    Number(selectedAccount.value.current_balance),
+    FINANCE_AMOUNT_WITH_CENTS,
+  )
 })
 
 const rules: FormRules = {

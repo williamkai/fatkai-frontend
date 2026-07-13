@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { BudgetSummaryRead } from '../../types'
+import { formatFinanceCurrency } from '../../utils/format-finance-amount'
 
 defineProps<{
   budgets: BudgetSummaryRead[]
@@ -21,9 +22,6 @@ const getPercentage = (summary: BudgetSummaryRead) => {
     100,
   )
 }
-
-const formatAmount = (val: number) =>
-  val.toLocaleString('zh-TW', { minimumFractionDigits: 0, maximumFractionDigits: 0 })
 </script>
 
 <template>
@@ -39,8 +37,8 @@ const formatAmount = (val: number) =>
         >
           {{
             summary.total_limit
-              ? `$${formatAmount(summary.total_spent)} / $${formatAmount(summary.total_limit)}`
-              : `$${formatAmount(summary.total_spent)}`
+              ? `${formatFinanceCurrency('$', Number(summary.total_spent))} / ${formatFinanceCurrency('$', Number(summary.total_limit))}`
+              : formatFinanceCurrency('$', Number(summary.total_spent))
           }}
         </span>
       </div>

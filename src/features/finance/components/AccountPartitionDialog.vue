@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { FormInstance, FormRules } from 'element-plus'
 import type { AccountItem } from '../types'
+import { FINANCE_AMOUNT_WITH_CENTS, formatFinanceCurrency } from '../utils/format-finance-amount'
 
 export interface AccountPartitionSubmitPayload {
   name: string
@@ -105,8 +106,16 @@ const dialogTitle = computed(() =>
         v-if="parentAccount"
         class="mb-4 rounded-xl border border-blue-100 dark:border-blue-900/40 bg-blue-50/60 dark:bg-blue-900/10 px-4 py-3 text-xs text-blue-700 dark:text-blue-300"
       >
-        父帳目前餘額 {{ parentAccount.currency }}
-        {{ parentBalance.toLocaleString('zh-TW') }}。可選撥款（戶內轉帳），留空則只建空子帳。
+        父帳目前餘額
+        {{
+          parentAccount
+            ? formatFinanceCurrency(
+                parentAccount.currency,
+                parentBalance,
+                FINANCE_AMOUNT_WITH_CENTS,
+              )
+            : ''
+        }}。可選撥款（戶內轉帳），留空則只建空子帳。
       </div>
 
       <el-form-item label="子帳名稱" prop="name">

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { formatUtcIsoToLocalHm, formatUtcIsoToLocalYmd } from '@/core/utils/date'
 import type { TransactionItem, TransactionType } from '../types'
+import { formatFinanceCurrency } from '../utils/format-finance-amount'
 
 const props = defineProps<{
   transaction: TransactionItem
@@ -48,7 +49,7 @@ const formattedAmount = computed(() => {
   let sign = ''
   if (type === 'income' || type === 'adjustment_add') sign = '+'
   else if (type === 'expense' || type === 'adjustment_sub') sign = '-'
-  return `${sign}$${Number(props.transaction.amount).toLocaleString()}`
+  return `${sign}${formatFinanceCurrency('$', Number(props.transaction.amount))}`
 })
 
 const iconBgClass = computed(() => ({

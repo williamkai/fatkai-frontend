@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { formatUtcIsoToLocalYmd } from '@/core/utils/date'
 import type { TransactionItem, TransactionType } from '../types'
+import { formatFinanceCurrency } from '../utils/format-finance-amount'
 
 const { dashboard, isLoading, fetchDashboard } = useFinanceDashboard()
 const { maskAmount } = useFinancePrivacy()
@@ -26,7 +27,7 @@ const formatTransactionAmount = (tx: TransactionItem) => {
   let sign = ''
   if (type === 'income' || type === 'adjustment_add') sign = '+'
   else if (type === 'expense' || type === 'adjustment_sub') sign = '-'
-  return maskAmount(`${sign}$${Number(tx.amount).toLocaleString()}`)
+  return maskAmount(`${sign}${formatFinanceCurrency('$', Number(tx.amount))}`)
 }
 
 const formatDate = (dateStr: string) => {

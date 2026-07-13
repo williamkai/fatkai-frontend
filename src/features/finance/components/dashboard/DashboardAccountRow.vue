@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { AccountItem } from '../../types'
 import { filterRootAccounts, getChildAccounts } from '../../utils/account-hierarchy'
+import { formatFinanceCurrency } from '../../utils/format-finance-amount'
 
 const props = defineProps<{
   accounts: AccountItem[]
@@ -30,9 +31,6 @@ const ACCOUNT_ICON_MAP: Record<string, string> = {
   investment: '📈',
   savings: '🐷',
 }
-
-const formatBalance = (balance: number) =>
-  balance.toLocaleString('zh-TW', { minimumFractionDigits: 0, maximumFractionDigits: 0 })
 </script>
 
 <template>
@@ -65,7 +63,9 @@ const formatBalance = (balance: number) =>
           </p>
           <p class="text-xs text-gray-400 dark:text-zinc-500">
             {{ acc.currency }}
-            <span v-if="!acc.is_leaf"> · 本戶 ${{ formatBalance(acc.family_balance) }}</span>
+            <span v-if="!acc.is_leaf">
+              · 本戶 {{ formatFinanceCurrency('$', Number(acc.family_balance)) }}</span
+            >
           </p>
         </div>
         <p
@@ -78,7 +78,7 @@ const formatBalance = (balance: number) =>
                 : 'text-gray-800 dark:text-zinc-100'
           "
         >
-          {{ maskAmount(`$${formatBalance(acc.current_balance)}`) }}
+          {{ maskAmount(formatFinanceCurrency('$', Number(acc.current_balance))) }}
         </p>
       </div>
 
@@ -104,7 +104,7 @@ const formatBalance = (balance: number) =>
               amountHidden ? 'text-gray-300 dark:text-zinc-600' : 'text-gray-700 dark:text-zinc-200'
             "
           >
-            {{ maskAmount(`$${formatBalance(child.current_balance)}`) }}
+            {{ maskAmount(formatFinanceCurrency('$', Number(child.current_balance))) }}
           </p>
         </div>
       </div>

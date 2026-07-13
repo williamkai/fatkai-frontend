@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { GoalItem, GoalStatus } from '../types'
+import { formatFinanceAmount } from '../utils/format-finance-amount'
 
 const props = defineProps<{
   goal: GoalItem
@@ -19,18 +20,12 @@ const progressColor = computed(() => {
   return '#9ca3af'
 })
 
-const formattedCurrent = computed(() =>
-  Number(props.goal.current_amount).toLocaleString('zh-TW', { minimumFractionDigits: 0 }),
-)
-const formattedTarget = computed(() =>
-  Number(props.goal.target_amount).toLocaleString('zh-TW', { minimumFractionDigits: 0 }),
-)
+const formattedCurrent = computed(() => formatFinanceAmount(Number(props.goal.current_amount)))
+const formattedTarget = computed(() => formatFinanceAmount(Number(props.goal.target_amount)))
 const remaining = computed(() =>
   Math.max(0, Number(props.goal.target_amount) - Number(props.goal.current_amount)),
 )
-const formattedRemaining = computed(() =>
-  remaining.value.toLocaleString('zh-TW', { minimumFractionDigits: 0 }),
-)
+const formattedRemaining = computed(() => formatFinanceAmount(remaining.value))
 
 const targetDateLabel = computed(() => {
   if (!props.goal.target_date) return null

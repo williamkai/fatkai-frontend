@@ -8,6 +8,7 @@ import {
   getChildAccounts,
   sumFamilyBalancesByNature,
 } from '../utils/account-hierarchy'
+import { FINANCE_AMOUNT_WITH_CENTS, formatFinanceCurrency } from '../utils/format-finance-amount'
 
 const {
   list,
@@ -143,9 +144,6 @@ const getChildren = (parentId: number) => getChildAccounts(list.value, parentId)
 const totalAssets = computed(() => sumFamilyBalancesByNature(list.value, 'asset'))
 const totalLiabilities = computed(() => sumFamilyBalancesByNature(list.value, 'liability'))
 const netWorth = computed(() => totalAssets.value - totalLiabilities.value)
-
-const formatAmount = (val: number) =>
-  val.toLocaleString('zh-TW', { minimumFractionDigits: 0, maximumFractionDigits: 0 })
 </script>
 
 <template>
@@ -182,7 +180,7 @@ const formatAmount = (val: number) =>
                   : 'text-green-600 dark:text-green-400'
               "
             >
-              {{ maskAmount(`$${formatAmount(totalAssets)}`) }}
+              {{ maskAmount(formatFinanceCurrency('$', totalAssets)) }}
             </p>
           </div>
           <div class="text-center border-x border-gray-100 dark:border-zinc-700">
@@ -193,7 +191,7 @@ const formatAmount = (val: number) =>
                 amountHidden ? 'text-gray-300 dark:text-zinc-600' : 'text-red-500 dark:text-red-400'
               "
             >
-              {{ maskAmount(`$${formatAmount(totalLiabilities)}`) }}
+              {{ maskAmount(formatFinanceCurrency('$', totalLiabilities)) }}
             </p>
           </div>
           <div class="text-center">
@@ -208,7 +206,7 @@ const formatAmount = (val: number) =>
                     : 'text-red-500 dark:text-red-400'
               "
             >
-              {{ maskAmount(`$${formatAmount(netWorth)}`) }}
+              {{ maskAmount(formatFinanceCurrency('$', netWorth)) }}
             </p>
           </div>
         </div>
@@ -309,15 +307,13 @@ const formatAmount = (val: number) =>
         </p>
         <div class="rounded-xl p-3 bg-gray-50 dark:bg-zinc-700/40 text-sm">
           目前餘額：
-          <strong
-            >{{ closingItem.currency }}
-            {{
-              Number(closingItem.current_balance).toLocaleString('zh-TW', {
-                minimumFractionDigits: 0,
-                maximumFractionDigits: 2,
-              })
-            }}</strong
-          >
+          <strong>{{
+            formatFinanceCurrency(
+              closingItem.currency,
+              Number(closingItem.current_balance),
+              FINANCE_AMOUNT_WITH_CENTS,
+            )
+          }}</strong>
         </div>
         <p
           v-if="isClosingChild && closingBalance > 0"

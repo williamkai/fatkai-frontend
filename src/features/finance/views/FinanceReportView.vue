@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { ApexOptions } from 'apexcharts'
+import { formatFinanceCurrency } from '../utils/format-finance-amount'
 
 const {
   monthlyReport,
@@ -50,7 +51,7 @@ const expenseDonutColors = computed((): string[] =>
 
 const expenseCenterFormatter = computed(() => {
   const total = expenseDonutSeries.value.reduce((a, b) => a + b, 0)
-  return () => `$${total.toLocaleString('zh-TW', { maximumFractionDigits: 0 })}`
+  return () => formatFinanceCurrency('$', total)
 })
 
 // 月報表：收入圓餅圖資料
@@ -67,7 +68,7 @@ const incomeDonutColors = computed((): string[] =>
 )
 const incomeCenterFormatter = computed(() => {
   const total = incomeDonutSeries.value.reduce((a, b) => a + b, 0)
-  return () => `$${total.toLocaleString('zh-TW', { maximumFractionDigits: 0 })}`
+  return () => formatFinanceCurrency('$', total)
 })
 
 // 趨勢折線圖資料
@@ -95,19 +96,17 @@ const trendChartOptions = computed<ApexOptions>(() => ({
   colors: ['#10b981', '#ef4444', '#6366f1'],
   yaxis: {
     labels: {
-      formatter: (val: number) => `$${val.toLocaleString('zh-TW', { maximumFractionDigits: 0 })}`,
+      formatter: (val: number) => formatFinanceCurrency('$', val),
     },
   },
   tooltip: {
     y: {
-      formatter: (val: number) =>
-        `$${val.toLocaleString('zh-TW', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`,
+      formatter: (val: number) => formatFinanceCurrency('$', val),
     },
   },
 }))
 
-const formatAmount = (val: number) =>
-  `$${val.toLocaleString('zh-TW', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`
+const formatAmount = (val: number) => formatFinanceCurrency('$', val)
 
 const balanceColor = computed(() => {
   const balance = Number(monthlyReport.value?.balance ?? 0)

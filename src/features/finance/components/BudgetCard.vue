@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { BudgetItem, BudgetSummaryRead } from '../types'
+import { formatFinanceAmount, formatFinanceCurrency } from '../utils/format-finance-amount'
 
 const props = defineProps<{
   summary?: BudgetSummaryRead
@@ -21,16 +22,11 @@ const percentage = computed(() => {
 })
 const isOverBudget = computed(() => props.summary?.is_over_total ?? false)
 
-const formattedSpent = computed(() =>
-  spentAmount.value.toLocaleString('zh-TW', { minimumFractionDigits: 0, maximumFractionDigits: 0 }),
+const formattedSpent = computed(() => formatFinanceAmount(spentAmount.value))
+const formattedLimit = computed(() => formatFinanceAmount(limitAmount.value))
+const formattedRemaining = computed(() =>
+  formatFinanceAmount(Number(props.summary?.total_remaining ?? 0)),
 )
-const formattedLimit = computed(() =>
-  limitAmount.value.toLocaleString('zh-TW', { minimumFractionDigits: 0, maximumFractionDigits: 0 }),
-)
-const formattedRemaining = computed(() => {
-  const rem = Number(props.summary?.total_remaining ?? 0)
-  return rem.toLocaleString('zh-TW', { minimumFractionDigits: 0, maximumFractionDigits: 0 })
-})
 
 const periodLabel = computed(() =>
   displayBudget.value?.period_type === 'monthly' ? '月預算' : '年預算',
@@ -111,7 +107,7 @@ const summaryItems = computed(() => props.summary?.items ?? [])
       >
         {{
           isOverBudget
-            ? `超支 $${Math.abs(Number(summary.total_remaining ?? 0)).toLocaleString()}`
+            ? `超支 ${formatFinanceCurrency('$', Math.abs(Number(summary.total_remaining ?? 0)))}`
             : `剩餘 $${formattedRemaining}`
         }}
       </p>
@@ -142,7 +138,7 @@ const summaryItems = computed(() => props.summary?.items ?? [])
           class="text-xs font-semibold"
           :class="item.is_over_budget ? 'text-red-500' : 'text-gray-600 dark:text-zinc-300'"
         >
-          ${{ Number(item.spent_amount).toLocaleString() }}
+          ${{ formatFinanceAmount(Number(item.spent_amount)) }}
         </span>
       </div>
       <p v-if="summaryItems.length > 3" class="text-xs text-gray-400 dark:text-zinc-500 text-right">
