@@ -3,6 +3,7 @@ import type { Ref } from 'vue'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { userAPI } from '../api'
 import type { UpdateProfileData, UserDetail } from '../types'
+import { isMacroRatioTotalValid, sumMacroRatios } from '../utils/macro-ratios'
 
 import {
   applyUserDetailToAuthStore,
@@ -98,11 +99,8 @@ export function useUserProfile(options: UseUserProfileOptions = {}): UseUserProf
 
   /** 含 macros 同步驗證；通過後呼叫 updateProfile */
   const saveProfile = async (): Promise<void> => {
-    const macrosTotal =
-      (profileForm.carbs_ratio || 0) +
-      (profileForm.protein_ratio || 0) +
-      (profileForm.fat_ratio || 0)
-    if (macrosTotal !== 100) {
+    const macrosTotal = sumMacroRatios(profileForm)
+    if (!isMacroRatioTotalValid(profileForm)) {
       ElMessage.warning(`三大營養素比例總和必須為 100% (當前: ${macrosTotal}%)`)
       return
     }

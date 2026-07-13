@@ -1,16 +1,13 @@
 <script setup lang="ts">
 import { useResponsiveDatePickerPlacement } from '@/composables/useResponsiveDatePickerPlacement'
+import { isMacroRatioTotalValid, sumMacroRatios } from '../utils/macro-ratios'
 
 const authStore = useAuthStore()
 const { isLoadingProfile, isSavingProfile, profileForm, saveProfile } = useUserProfile()
 const { pickerPlacement, pickerPopperOptions } = useResponsiveDatePickerPlacement()
 
-const macrosTotal = computed(() => {
-  const c = profileForm.carbs_ratio || 0
-  const p = profileForm.protein_ratio || 0
-  const f = profileForm.fat_ratio || 0
-  return c + p + f
-})
+const macrosTotal = computed(() => sumMacroRatios(profileForm))
+const isMacrosValid = computed(() => isMacroRatioTotalValid(profileForm))
 
 const { calorieOffsetHint, targetWeightHint } = useDietGoalHints(() => profileForm.goal_type)
 </script>
@@ -170,12 +167,12 @@ const { calorieOffsetHint, targetWeightHint } = useDietGoalHints(() => profileFo
 
           <div class="flex flex-col items-center text-xs mt-1 px-1 gap-1">
             <span
-              :class="macrosTotal === 100 ? 'text-emerald-500 font-bold' : 'text-red-500 font-bold'"
+              :class="isMacrosValid ? 'text-emerald-500 font-bold' : 'text-red-500 font-bold'"
               class="text-center"
             >
               當前總和: {{ macrosTotal }}%
             </span>
-            <span v-show="macrosTotal !== 100" class="text-red-500 text-center">
+            <span v-show="!isMacrosValid" class="text-red-500 text-center">
               請調整至 100% 才可儲存
             </span>
           </div>
