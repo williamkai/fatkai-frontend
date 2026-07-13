@@ -9,7 +9,7 @@ import {
   getChildAccounts,
   sumFamilyBalancesByNature,
   type AccountSelectOption,
-} from '../utils/account-hierarchy'
+} from '../utils/accountHierarchy'
 import { useFinanceAccounts } from './useFinanceAccounts'
 import { useFinancePrivacy } from './useFinancePrivacy'
 

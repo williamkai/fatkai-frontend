@@ -2,14 +2,14 @@
 import {
   INSIGHTS_LABEL_ETA_FROM_ENERGY,
   INSIGHTS_LABEL_ETA_FROM_WEIGHT,
-} from '../../constants/insights-display-labels'
+} from '../../constants/insightsDisplayLabels'
 import {
   INSIGHTS_BODY_CLASS,
   INSIGHTS_LABEL_CLASS,
   INSIGHTS_METRIC_CLASS,
   INSIGHTS_MUTED_CLASS,
   INSIGHTS_TITLE_CLASS,
-} from '../../constants/insights-typography'
+} from '../../constants/insightsTypography'
 import type { InsightsGoalProgress } from '../../types'
 
 const props = defineProps<{

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { ApexOptions } from 'apexcharts'
-import { formatFinanceCurrency } from '../utils/format-finance-amount'
+import { formatFinanceCurrency } from '../utils/formatFinanceAmount'
 
 const {
   monthlyReport,

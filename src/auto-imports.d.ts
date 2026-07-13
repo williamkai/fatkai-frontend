@@ -139,7 +139,6 @@ declare global {
   const useNoteMarkdownToc: typeof import('./features/note/composables/useNoteMarkdownToc').useNoteMarkdownToc
   const useNoteReaderStore: typeof import('./stores/noteReader').useNoteReaderStore
   const useNoteUpload: typeof import('./features/note/composables/useNoteUpload').useNoteUpload
-  const useOnboarding: typeof import('./features/onboarding/composables/useOnboarding').useOnboarding
   const useOnboardingBodyStep: typeof import('./features/onboarding/composables/useOnboardingWizard').useOnboardingBodyStep
   const useOnboardingProfileWizard: typeof import('./features/onboarding/composables/useOnboardingWizard').useOnboardingProfileWizard
   const usePublicNote: typeof import('./features/note/composables/usePublicNote').usePublicNote

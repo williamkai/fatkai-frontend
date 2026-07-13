@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useResponsiveDatePickerPlacement } from '@/composables/useResponsiveDatePickerPlacement'
-import { isMacroRatioTotalValid, sumMacroRatios } from '../utils/macro-ratios'
+import { isMacroRatioTotalValid, sumMacroRatios } from '../utils/macroRatios'
 
 const authStore = useAuthStore()
 const { isLoadingProfile, isSavingProfile, profileForm, saveProfile } = useUserProfile()

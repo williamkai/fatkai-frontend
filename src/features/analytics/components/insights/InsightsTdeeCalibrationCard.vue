@@ -4,18 +4,18 @@ import {
   INSIGHTS_LABEL_BMR_FLOOR_REFERENCE,
   INSIGHTS_LABEL_FORMULA_MAINTENANCE_DAILY,
   INSIGHTS_LABEL_TDEE_CALIBRATION_TITLE,
-} from '../../constants/insights-display-labels'
+} from '../../constants/insightsDisplayLabels'
 import {
   getInsightsTdeeCalibrationMessage,
   INSIGHTS_TDEE_CONFIDENCE_LABEL,
-} from '../../constants/insights-tdee-calibration'
+} from '../../constants/insightsTdeeCalibration'
 import {
   INSIGHTS_BODY_CLASS,
   INSIGHTS_LABEL_CLASS,
   INSIGHTS_METRIC_CLASS,
   INSIGHTS_MUTED_CLASS,
   INSIGHTS_TITLE_CLASS,
-} from '../../constants/insights-typography'
+} from '../../constants/insightsTypography'
 import type { InsightsTdeeCalibration } from '../../types'
 
 const props = defineProps<{

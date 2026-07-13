@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { BudgetItem, BudgetSummaryRead } from '../types'
-import { formatFinanceAmount, formatFinanceCurrency } from '../utils/format-finance-amount'
+import { formatFinanceAmount, formatFinanceCurrency } from '../utils/formatFinanceAmount'
 
 const props = defineProps<{
   summary?: BudgetSummaryRead

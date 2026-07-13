@@ -5,8 +5,8 @@ import {
   INSIGHTS_CHART_SERIES_CONSUMED,
   INSIGHTS_CHART_SERIES_MAINTENANCE,
   INSIGHTS_CHART_SERIES_PLAN_TARGET,
-} from '../constants/insights-display-labels'
-import { getInsightsEnergyChartColor } from '../constants/insights-energy-chart-colors'
+} from '../constants/insightsDisplayLabels'
+import { getInsightsEnergyChartColor } from '../constants/insightsEnergyChartColors'
 import type {
   InsightsDailyPoint,
   InsightsGoalProgress,

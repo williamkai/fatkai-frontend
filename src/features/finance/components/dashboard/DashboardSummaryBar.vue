@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { FinanceDashboard } from '../../types'
-import { formatFinanceCurrency } from '../../utils/format-finance-amount'
+import { formatFinanceCurrency } from '../../utils/formatFinanceAmount'
 
 const props = defineProps<{
   dashboard: FinanceDashboard

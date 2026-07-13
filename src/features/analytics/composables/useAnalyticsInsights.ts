@@ -1,6 +1,6 @@
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { formatDateLocal } from '@/core/utils/date'
-import { getInsightsVerdictMessage } from '../constants/insights-verdict'
+import { getInsightsVerdictMessage } from '../constants/insightsVerdict'
 import { analyticsAPI } from '../api'
 import type { EnergyBalanceInsightsResponse } from '../types'
 import { getYearStart, warnIfAnalyticsRangeTooLong } from '../utils/analyticsDateRange'

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { AccountItem, AccountType } from '../types'
-import { FINANCE_AMOUNT_WITH_CENTS, formatFinanceCurrency } from '../utils/format-finance-amount'
+import { FINANCE_AMOUNT_WITH_CENTS, formatFinanceCurrency } from '../utils/formatFinanceAmount'
 
 const props = defineProps<{
   account: AccountItem

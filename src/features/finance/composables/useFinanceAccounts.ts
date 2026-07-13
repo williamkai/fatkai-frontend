@@ -6,7 +6,7 @@ import type {
   CreateAccountData,
   UpdateAccountData,
 } from '../types'
-import { filterBookableAccounts, filterLeafAccounts } from '../utils/account-hierarchy'
+import { filterBookableAccounts, filterLeafAccounts } from '../utils/accountHierarchy'
 
 export interface UseFinanceAccountsOptions {
   fetchListOnMount?: boolean

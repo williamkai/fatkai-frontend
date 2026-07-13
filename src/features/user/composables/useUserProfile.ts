@@ -3,7 +3,7 @@ import type { Ref } from 'vue'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { userAPI } from '../api'
 import type { UpdateProfileData, UserDetail } from '../types'
-import { isMacroRatioTotalValid, sumMacroRatios } from '../utils/macro-ratios'
+import { isMacroRatioTotalValid, sumMacroRatios } from '../utils/macroRatios'
 
 import {
   applyUserDetailToAuthStore,

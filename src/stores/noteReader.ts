@@ -3,7 +3,7 @@ import {
   formatNoteFontSizeRem,
   NOTE_FONT_SIZE_REM_DEFAULT,
   resolveNoteFontSizeRem,
-} from '@/features/note/constants/note-reader-font'
+} from '@/features/note/constants/noteReaderFont'
 import type { PiniaPluginContext } from 'pinia'
 
 export const useNoteReaderStore = defineStore(

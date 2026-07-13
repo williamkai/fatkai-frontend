@@ -1,7 +1,7 @@
 import type { ComputedRef, Ref } from 'vue'
 
 import type { BaseTocItem, TocNode } from '@/composables/useAppToc'
-import { NOTE_VISIBILITY_OPTIONS } from '../constants/note-visibility'
+import { NOTE_VISIBILITY_OPTIONS } from '../constants/noteVisibility'
 import type { NoteRead } from '../types'
 import { useNote } from './useNote'
 import { useNoteMarkdownToc } from './useNoteMarkdownToc'

@@ -103,8 +103,6 @@
     "UseRestTimerOptions": true,
     "UseRestTimerReturn": true,
     "UseSiteGuideModuleCtaReturn": true,
-    "UseTemplateListOptions": true,
-    "UseTemplateListReturn": true,
     "UseUserModuleReturn": true,
     "UseUserPreferencesReturn": true,
     "UseUserProfileOptions": true,

@@ -12,7 +12,7 @@ import {
   refreshTokenIfSessionDriftedOnUserDetail,
 } from '@/features/user/composables/userDetailSession'
 import type { BodyGoalType, UpdateProfileData } from '@/features/user/types'
-import { isMacroRatioTotalValid, sumMacroRatios } from '@/features/user/utils/macro-ratios'
+import { isMacroRatioTotalValid, sumMacroRatios } from '@/features/user/utils/macroRatios'
 
 import { DIET_MACRO_PRESETS, type DietMacroPresetId } from '../constants/dietMacroPresets'
 

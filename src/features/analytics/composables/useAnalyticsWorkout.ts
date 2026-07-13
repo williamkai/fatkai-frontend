@@ -19,7 +19,7 @@ import { getYearStart, warnIfAnalyticsRangeTooLong } from '../utils/analyticsDat
 import {
   buildWorkoutSummarySelectionKey,
   parseWorkoutSummarySelectionKey,
-} from '../utils/workout-summary-selection-key'
+} from '../utils/workoutSummarySelectionKey'
 
 interface WorkoutAnalyticsFiltersState {
   startDate: string

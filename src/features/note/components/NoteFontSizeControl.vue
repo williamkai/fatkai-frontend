@@ -4,7 +4,7 @@ import {
   NOTE_FONT_SIZE_REM_MAX,
   NOTE_FONT_SIZE_REM_MIN,
   NOTE_FONT_SIZE_REM_STEP,
-} from '../constants/note-reader-font'
+} from '../constants/noteReaderFont'
 
 withDefaults(
   defineProps<{

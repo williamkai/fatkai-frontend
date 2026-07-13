@@ -16,8 +16,8 @@ import type {
   TransactionType,
   UpdateTransactionData,
 } from '../types'
-import { buildBookableAccountOptions, filterBookableAccounts } from '../utils/account-hierarchy'
-import { FINANCE_AMOUNT_WITH_CENTS, formatFinanceCurrency } from '../utils/format-finance-amount'
+import { buildBookableAccountOptions, filterBookableAccounts } from '../utils/accountHierarchy'
+import { FINANCE_AMOUNT_WITH_CENTS, formatFinanceCurrency } from '../utils/formatFinanceAmount'
 
 const props = defineProps<{
   modelValue: boolean

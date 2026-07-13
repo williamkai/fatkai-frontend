@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { formatUtcIsoToLocalHm, formatUtcIsoToLocalYmd } from '@/core/utils/date'
 import type { TransactionItem, TransactionType } from '../types'
-import { formatFinanceCurrency } from '../utils/format-finance-amount'
+import { formatFinanceCurrency } from '../utils/formatFinanceAmount'
 
 const props = defineProps<{
   transaction: TransactionItem

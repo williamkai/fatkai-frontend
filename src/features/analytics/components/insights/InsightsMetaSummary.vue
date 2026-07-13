@@ -6,7 +6,7 @@ import {
   INSIGHTS_METRIC_CLASS,
   INSIGHTS_MUTED_CLASS,
   INSIGHTS_TITLE_CLASS,
-} from '../../constants/insights-typography'
+} from '../../constants/insightsTypography'
 import type { InsightsMeta } from '../../types'
 
 const props = defineProps<{

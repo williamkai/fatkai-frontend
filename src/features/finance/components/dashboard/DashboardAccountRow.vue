@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { AccountItem } from '../../types'
-import { filterRootAccounts, getChildAccounts } from '../../utils/account-hierarchy'
-import { formatFinanceCurrency } from '../../utils/format-finance-amount'
+import { filterRootAccounts, getChildAccounts } from '../../utils/accountHierarchy'
+import { formatFinanceCurrency } from '../../utils/formatFinanceAmount'
 
 const props = defineProps<{
   accounts: AccountItem[]

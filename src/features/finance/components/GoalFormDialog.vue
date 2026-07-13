@@ -6,7 +6,7 @@ import {
   buildBindableGoalAccountOptions,
   filterLeafAccounts,
   getOccupiedGoalAccountIds,
-} from '../utils/account-hierarchy'
+} from '../utils/accountHierarchy'
 
 const { pickerPlacement, pickerPopperOptions } = useResponsiveDatePickerPlacement()
 

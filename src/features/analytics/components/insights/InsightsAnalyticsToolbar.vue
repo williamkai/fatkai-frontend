@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useResponsiveDatePickerPlacement } from '@/composables/useResponsiveDatePickerPlacement'
 import { clampYmdRangeOnChange } from '@/core/utils/date'
-import { INSIGHTS_BODY_CLASS, INSIGHTS_MUTED_CLASS } from '../../constants/insights-typography'
+import { INSIGHTS_BODY_CLASS, INSIGHTS_MUTED_CLASS } from '../../constants/insightsTypography'
 
 interface Props {
   startDate: string

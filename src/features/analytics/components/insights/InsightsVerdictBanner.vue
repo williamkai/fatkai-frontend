@@ -2,8 +2,8 @@
 import {
   INSIGHTS_VERDICT_STATUS_LABEL,
   INSIGHTS_VERDICT_STATUS_THEME,
-} from '../../constants/insights-verdict-status'
-import { INSIGHTS_BODY_CLASS } from '../../constants/insights-typography'
+} from '../../constants/insightsVerdictStatus'
+import { INSIGHTS_BODY_CLASS } from '../../constants/insightsTypography'
 import type { InsightsVerdictStatus } from '../../types'
 
 const props = defineProps<{

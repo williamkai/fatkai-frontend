@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { useNoteReaderStore } from '@/stores/noteReader'
 import { useThemeStore } from '@/stores/theme'
-import { NOTE_CONTENT_LINE_HEIGHT } from '../constants/note-reader-font'
+import { NOTE_CONTENT_LINE_HEIGHT } from '../constants/noteReaderFont'
 import Vditor from 'vditor'
 import 'vditor/dist/index.css'
 import { useNoteUpload } from '../composables/useNoteUpload'
-import { getVditorCodeHighlightStyle } from '../constants/vditor-highlight-theme'
+import { getVditorCodeHighlightStyle } from '../constants/vditorHighlightTheme'
 
 /** 與 Vditor 預設工具列一致，但移除內建全螢幕（避免與版面／z-index 衝突） */
 type VditorCtorOptions = NonNullable<ConstructorParameters<typeof Vditor>[1]>
@@ -99,7 +99,7 @@ const contentStyle = computed(() => ({
   '--note-content-font-size': noteReaderStore.contentFontSize,
 }))
 
-/** 依全站明暗套用 Vditor 編輯器主題（程式碼區塊 hljs 見 constants/vditor-highlight-theme） */
+/** 依全站明暗套用 Vditor 編輯器主題（程式碼區塊 hljs 見 constants/vditorHighlightTheme） */
 const applyVditorTheme = (): void => {
   const inst = vditorInstance.value
   if (!inst) return

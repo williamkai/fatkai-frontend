@@ -3,7 +3,7 @@ import type { SummaryPartGroup, SummaryPivotExercise } from '../../types'
 import {
   buildWorkoutSummarySelectionKey,
   parseWorkoutSummarySelectionKey,
-} from '../../utils/workout-summary-selection-key'
+} from '../../utils/workoutSummarySelectionKey'
 
 const props = defineProps<{
   summary: { totalParts: number; totalExercises: number; totalRecords: number }

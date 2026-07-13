@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { GoalItem, GoalStatus } from '../types'
-import { formatFinanceAmount } from '../utils/format-finance-amount'
+import { formatFinanceAmount } from '../utils/formatFinanceAmount'
 
 const props = defineProps<{
   goal: GoalItem

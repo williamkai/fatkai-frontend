@@ -14,7 +14,7 @@ import type {
   TransactionType,
   UpdateTransactionData,
 } from '../types'
-import { buildBookableAccountOptions, type AccountSelectOption } from '../utils/account-hierarchy'
+import { buildBookableAccountOptions, type AccountSelectOption } from '../utils/accountHierarchy'
 import { useFinanceAccounts } from './useFinanceAccounts'
 import { useFinanceCategories } from './useFinanceCategories'
 import { useFinanceTransactions } from './useFinanceTransactions'
