@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useResponsiveDatePickerPlacement } from '@/composables/useResponsiveDatePickerPlacement'
+import { clampYmdRangeOnChange } from '@/core/utils/date'
 import { buildBookableAccountOptions } from '../utils/account-hierarchy'
 import type {
   CreateTransactionData,
@@ -80,18 +81,13 @@ const applyDateFilter = (): void => {
 }
 
 const handleDateChange = (type: 'start' | 'end', value: string): void => {
-  let start = selectedStartDate.value
-  let end = selectedEndDate.value
-  if (type === 'start') start = value
-  if (type === 'end') end = value
-
-  if (start && end && start > end) {
-    if (type === 'start') end = start
-    else start = end
-  }
-
-  selectedStartDate.value = start
-  selectedEndDate.value = end
+  const next = clampYmdRangeOnChange(
+    { start: selectedStartDate.value, end: selectedEndDate.value },
+    type,
+    value,
+  )
+  selectedStartDate.value = next.start
+  selectedEndDate.value = next.end
   applyDateFilter()
 }
 

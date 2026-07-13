@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useResponsiveDatePickerPlacement } from '@/composables/useResponsiveDatePickerPlacement'
+import { clampYmdRangeOnChange } from '@/core/utils/date'
 import type { ViewMode } from '../types'
 
 interface Props {
@@ -44,16 +45,7 @@ const displayDateRange = computed(() => {
 const { pickerPlacement, pickerPopperOptions } = useResponsiveDatePickerPlacement()
 
 const handleDateChange = (type: 'start' | 'end', value: string) => {
-  let { start, end } = props.dateRange
-  if (type === 'start') start = value
-  if (type === 'end') end = value
-
-  if (start && end && start > end) {
-    if (type === 'start') end = start
-    else start = end
-  }
-
-  emit('update:dateRange', { start, end })
+  emit('update:dateRange', clampYmdRangeOnChange(props.dateRange, type, value))
   emit('search')
 }
 

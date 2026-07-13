@@ -148,6 +148,30 @@ export const addDaysToYmd = (dateStr: string, days: number): string => {
   return formatDateLocal(dt)
 }
 
+/** YYYY-MM-DD 起迄區間 */
+export type YmdDateRange = { start: string; end: string }
+
+/**
+ * 變更起日或迄日後，若兩端皆非空且 start > end（字串 lexicographic），將另一端夾齊。
+ */
+export function clampYmdRangeOnChange(
+  range: YmdDateRange,
+  changed: 'start' | 'end',
+  value: string,
+): YmdDateRange {
+  let start = range.start
+  let end = range.end
+  if (changed === 'start') start = value
+  if (changed === 'end') end = value
+
+  if (start && end && start > end) {
+    if (changed === 'start') end = start
+    else start = end
+  }
+
+  return { start, end }
+}
+
 /**
  * 補登單一「訓練日」時：若結束鐘面早於開始鐘面，結束應落在隔天。
  */
