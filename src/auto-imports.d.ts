@@ -132,6 +132,7 @@ declare global {
   const useLoginFlow: typeof import('./features/auth/composables/useLoginFlow').useLoginFlow
   const useModel: typeof import('vue').useModel
   const useNote: typeof import('./features/note/composables/useNote').useNote
+  const useNoteDetailPageFlow: typeof import('./features/note/composables/useNoteDetailPageFlow').useNoteDetailPageFlow
   const useNoteEditFlow: typeof import('./features/note/composables/useNoteEditFlow').useNoteEditFlow
   const useNoteList: typeof import('./features/note/composables/useNoteList').useNoteList
   const useNoteMarkdownToc: typeof import('./features/note/composables/useNoteMarkdownToc').useNoteMarkdownToc
@@ -141,6 +142,7 @@ declare global {
   const useOnboardingBodyStep: typeof import('./features/onboarding/composables/useOnboardingWizard').useOnboardingBodyStep
   const useOnboardingProfileWizard: typeof import('./features/onboarding/composables/useOnboardingWizard').useOnboardingProfileWizard
   const usePublicNote: typeof import('./features/note/composables/usePublicNote').usePublicNote
+  const usePublicNoteDetailPageFlow: typeof import('./features/note/composables/usePublicNoteDetailPageFlow').usePublicNoteDetailPageFlow
   const usePublicNoteList: typeof import('./features/note/composables/usePublicNoteList').usePublicNoteList
   const useRegistrationFlow: typeof import('./features/auth/composables/useRegistrationFlow').useRegistrationFlow
   const useResendVerificationFlow: typeof import('./features/auth/composables/useResendVerificationFlow').useResendVerificationFlow
@@ -168,7 +170,25 @@ declare global {
 // for type re-export
 declare global {
   // @ts-ignore
-  export type { Component, Slot, Slots, ComponentPublicInstance, ComputedRef, DirectiveBinding, ExtractDefaultPropTypes, ExtractPropTypes, ExtractPublicPropTypes, InjectionKey, PropType, Ref, ShallowRef, MaybeRef, MaybeRefOrGetter, VNode, WritableComputedRef } from 'vue'
+  export type {
+    Component,
+    Slot,
+    Slots,
+    ComponentPublicInstance,
+    ComputedRef,
+    DirectiveBinding,
+    ExtractDefaultPropTypes,
+    ExtractPropTypes,
+    ExtractPublicPropTypes,
+    InjectionKey,
+    PropType,
+    Ref,
+    ShallowRef,
+    MaybeRef,
+    MaybeRefOrGetter,
+    VNode,
+    WritableComputedRef,
+  } from 'vue'
   import('vue')
   // @ts-ignore
   export type { BaseTocItem, TocNode, UseAppTocReturn } from './composables/useAppToc'
@@ -177,25 +197,45 @@ declare global {
   export type { BasePaginationParams, BaseApi, UseBaseListReturn } from './composables/useBaseList'
   import('./composables/useBaseList')
   // @ts-ignore
-  export type { UseDebouncedCallbackOptions, UseDebouncedCallbackReturn } from './composables/useDebouncedCallback'
+  export type {
+    UseDebouncedCallbackOptions,
+    UseDebouncedCallbackReturn,
+  } from './composables/useDebouncedCallback'
   import('./composables/useDebouncedCallback')
   // @ts-ignore
-  export type { DatePickerPopperOptions, UseResponsiveDatePickerPlacementReturn } from './composables/useResponsiveDatePickerPlacement'
+  export type {
+    DatePickerPopperOptions,
+    UseResponsiveDatePickerPlacementReturn,
+  } from './composables/useResponsiveDatePickerPlacement'
   import('./composables/useResponsiveDatePickerPlacement')
   // @ts-ignore
-  export type { UseTemplateListOptions, UseTemplateListReturn } from './features/_template/composables/useTemplate'
+  export type {
+    UseTemplateListOptions,
+    UseTemplateListReturn,
+  } from './features/_template/composables/useTemplate'
   import('./features/_template/composables/useTemplate')
   // @ts-ignore
   export type { UseAdminFileReturn } from './features/admin/composables/useAdminFile'
   import('./features/admin/composables/useAdminFile')
   // @ts-ignore
-  export type { UseAdminModuleOptions, AdminModuleEditForm, UseAdminModuleReturn } from './features/admin/composables/useAdminModule'
+  export type {
+    UseAdminModuleOptions,
+    AdminModuleEditForm,
+    UseAdminModuleReturn,
+  } from './features/admin/composables/useAdminModule'
   import('./features/admin/composables/useAdminModule')
   // @ts-ignore
-  export type { AdminRoleEditForm, UseAdminRoleReturn } from './features/admin/composables/useAdminRole'
+  export type {
+    AdminRoleEditForm,
+    UseAdminRoleReturn,
+  } from './features/admin/composables/useAdminRole'
   import('./features/admin/composables/useAdminRole')
   // @ts-ignore
-  export type { UpdateUserStatusOptions, AdminUserEditForm, UseAdminUserReturn } from './features/admin/composables/useAdminUser'
+  export type {
+    UpdateUserStatusOptions,
+    AdminUserEditForm,
+    UseAdminUserReturn,
+  } from './features/admin/composables/useAdminUser'
   import('./features/admin/composables/useAdminUser')
   // @ts-ignore
   export type { UseAnalyticsDietReturn } from './features/analytics/composables/useAnalyticsDiet'
@@ -204,13 +244,19 @@ declare global {
   export type { UseAnalyticsInsightsReturn } from './features/analytics/composables/useAnalyticsInsights'
   import('./features/analytics/composables/useAnalyticsInsights')
   // @ts-ignore
-  export type { WorkoutAnalyticsActiveSummaryItem, UseAnalyticsWorkoutReturn } from './features/analytics/composables/useAnalyticsWorkout'
+  export type {
+    WorkoutAnalyticsActiveSummaryItem,
+    UseAnalyticsWorkoutReturn,
+  } from './features/analytics/composables/useAnalyticsWorkout'
   import('./features/analytics/composables/useAnalyticsWorkout')
   // @ts-ignore
   export type { UseAuthReturn } from './features/auth/composables/useAuth'
   import('./features/auth/composables/useAuth')
   // @ts-ignore
-  export type { EmailVerificationStatus, UseEmailVerificationReturn } from './features/auth/composables/useEmailVerification'
+  export type {
+    EmailVerificationStatus,
+    UseEmailVerificationReturn,
+  } from './features/auth/composables/useEmailVerification'
   import('./features/auth/composables/useEmailVerification')
   // @ts-ignore
   export type { UseGoogleCallbackFlowReturn } from './features/auth/composables/useGoogleCallbackFlow'
@@ -225,7 +271,10 @@ declare global {
   export type { UseResendVerificationFlowReturn } from './features/auth/composables/useResendVerificationFlow'
   import('./features/auth/composables/useResendVerificationFlow')
   // @ts-ignore
-  export type { UseBodyMetricOptions, UseBodyMetricReturn } from './features/body-metric/composables/useBodyMetric'
+  export type {
+    UseBodyMetricOptions,
+    UseBodyMetricReturn,
+  } from './features/body-metric/composables/useBodyMetric'
   import('./features/body-metric/composables/useBodyMetric')
   // @ts-ignore
   export type { UseBodyMetricPageReturn } from './features/body-metric/composables/useBodyMetricPage'
@@ -237,22 +286,35 @@ declare global {
   export type { UseDietLogReturn } from './features/diet-log/composables/useDietLog'
   import('./features/diet-log/composables/useDietLog')
   // @ts-ignore
-  export type { UseDietLogManagerFlowOptions, UseDietLogManagerFlowReturn } from './features/diet-log/composables/useDietLogManagerFlow'
+  export type {
+    UseDietLogManagerFlowOptions,
+    UseDietLogManagerFlowReturn,
+  } from './features/diet-log/composables/useDietLogManagerFlow'
   import('./features/diet-log/composables/useDietLogManagerFlow')
   // @ts-ignore
-  export type { UseExerciseListOptions, UseExerciseListReturn } from './features/exercise-library/composables/useExerciseList'
+  export type {
+    UseExerciseListOptions,
+    UseExerciseListReturn,
+  } from './features/exercise-library/composables/useExerciseList'
   import('./features/exercise-library/composables/useExerciseList')
   // @ts-ignore
   export type { UseFinanceAccountPageFlowReturn } from './features/finance/composables/useFinanceAccountPageFlow'
   import('./features/finance/composables/useFinanceAccountPageFlow')
   // @ts-ignore
-  export type { UseFinanceAccountsOptions, CreateChildAccountWithTransferData, UseFinanceAccountsReturn } from './features/finance/composables/useFinanceAccounts'
+  export type {
+    UseFinanceAccountsOptions,
+    CreateChildAccountWithTransferData,
+    UseFinanceAccountsReturn,
+  } from './features/finance/composables/useFinanceAccounts'
   import('./features/finance/composables/useFinanceAccounts')
   // @ts-ignore
   export type { UseFinanceBudgetPageFlowReturn } from './features/finance/composables/useFinanceBudgetPageFlow'
   import('./features/finance/composables/useFinanceBudgetPageFlow')
   // @ts-ignore
-  export type { UseFinanceBudgetsOptions, UseFinanceBudgetsReturn } from './features/finance/composables/useFinanceBudgets'
+  export type {
+    UseFinanceBudgetsOptions,
+    UseFinanceBudgetsReturn,
+  } from './features/finance/composables/useFinanceBudgets'
   import('./features/finance/composables/useFinanceBudgets')
   // @ts-ignore
   export type { UseFinanceCategoriesReturn } from './features/finance/composables/useFinanceCategories'
@@ -264,10 +326,16 @@ declare global {
   export type { UseFinanceDashboardReturn } from './features/finance/composables/useFinanceDashboard'
   import('./features/finance/composables/useFinanceDashboard')
   // @ts-ignore
-  export type { GoalStatusFilterOption, UseFinanceGoalPageFlowReturn } from './features/finance/composables/useFinanceGoalPageFlow'
+  export type {
+    GoalStatusFilterOption,
+    UseFinanceGoalPageFlowReturn,
+  } from './features/finance/composables/useFinanceGoalPageFlow'
   import('./features/finance/composables/useFinanceGoalPageFlow')
   // @ts-ignore
-  export type { UseFinanceGoalsOptions, UseFinanceGoalsReturn } from './features/finance/composables/useFinanceGoals'
+  export type {
+    UseFinanceGoalsOptions,
+    UseFinanceGoalsReturn,
+  } from './features/finance/composables/useFinanceGoals'
   import('./features/finance/composables/useFinanceGoals')
   // @ts-ignore
   export type { UseFinancePrivacyReturn } from './features/finance/composables/useFinancePrivacy'
@@ -276,25 +344,47 @@ declare global {
   export type { UseFinanceReportsReturn } from './features/finance/composables/useFinanceReports'
   import('./features/finance/composables/useFinanceReports')
   // @ts-ignore
-  export type { TransactionTypeFilterOption, UseFinanceTransactionPageFlowReturn } from './features/finance/composables/useFinanceTransactionPageFlow'
+  export type {
+    TransactionTypeFilterOption,
+    UseFinanceTransactionPageFlowReturn,
+  } from './features/finance/composables/useFinanceTransactionPageFlow'
   import('./features/finance/composables/useFinanceTransactionPageFlow')
   // @ts-ignore
-  export type { UseFinanceTransactionsOptions, UseFinanceTransactionsReturn } from './features/finance/composables/useFinanceTransactions'
+  export type {
+    UseFinanceTransactionsOptions,
+    UseFinanceTransactionsReturn,
+  } from './features/finance/composables/useFinanceTransactions'
   import('./features/finance/composables/useFinanceTransactions')
   // @ts-ignore
-  export type { UseFoodListOptions, UseFoodListReturn } from './features/food-library/composables/useFoodList'
+  export type {
+    UseFoodListOptions,
+    UseFoodListReturn,
+  } from './features/food-library/composables/useFoodList'
   import('./features/food-library/composables/useFoodList')
   // @ts-ignore
-  export type { GuideModuleCtaKind, GuideModuleCta, UseSiteGuideModuleCtaReturn } from './features/home/composables/useSiteGuide'
+  export type {
+    GuideModuleCtaKind,
+    GuideModuleCta,
+    UseSiteGuideModuleCtaReturn,
+  } from './features/home/composables/useSiteGuide'
   import('./features/home/composables/useSiteGuide')
   // @ts-ignore
   export type { UseNoteReturn } from './features/note/composables/useNote'
   import('./features/note/composables/useNote')
   // @ts-ignore
-  export type { NoteEditFormState, UseNoteEditFlowReturn } from './features/note/composables/useNoteEditFlow'
+  export type { UseNoteDetailPageFlowReturn } from './features/note/composables/useNoteDetailPageFlow'
+  import('./features/note/composables/useNoteDetailPageFlow')
+  // @ts-ignore
+  export type {
+    NoteEditFormState,
+    UseNoteEditFlowReturn,
+  } from './features/note/composables/useNoteEditFlow'
   import('./features/note/composables/useNoteEditFlow')
   // @ts-ignore
-  export type { UseNoteListOptions, UseNoteListReturn } from './features/note/composables/useNoteList'
+  export type {
+    UseNoteListOptions,
+    UseNoteListReturn,
+  } from './features/note/composables/useNoteList'
   import('./features/note/composables/useNoteList')
   // @ts-ignore
   export type { UseNoteMarkdownTocReturn } from './features/note/composables/useNoteMarkdownToc'
@@ -306,13 +396,22 @@ declare global {
   export type { UsePublicNoteReturn } from './features/note/composables/usePublicNote'
   import('./features/note/composables/usePublicNote')
   // @ts-ignore
+  export type { UsePublicNoteDetailPageFlowReturn } from './features/note/composables/usePublicNoteDetailPageFlow'
+  import('./features/note/composables/usePublicNoteDetailPageFlow')
+  // @ts-ignore
   export type { UsePublicNoteListReturn } from './features/note/composables/usePublicNoteList'
   import('./features/note/composables/usePublicNoteList')
   // @ts-ignore
-  export type { UseOnboardingProfileWizardReturn, UseOnboardingBodyStepReturn } from './features/onboarding/composables/useOnboardingWizard'
+  export type {
+    UseOnboardingProfileWizardReturn,
+    UseOnboardingBodyStepReturn,
+  } from './features/onboarding/composables/useOnboardingWizard'
   import('./features/onboarding/composables/useOnboardingWizard')
   // @ts-ignore
-  export type { UseDietGoalHintsOptions, UseDietGoalHintsReturn } from './features/user/composables/useDietGoalHints'
+  export type {
+    UseDietGoalHintsOptions,
+    UseDietGoalHintsReturn,
+  } from './features/user/composables/useDietGoalHints'
   import('./features/user/composables/useDietGoalHints')
   // @ts-ignore
   export type { UseDietSearchKeywordsEditorReturn } from './features/user/composables/useDietSearchKeywordsEditor'
@@ -324,13 +423,22 @@ declare global {
   export type { UseUserPreferencesReturn } from './features/user/composables/useUserPreferences'
   import('./features/user/composables/useUserPreferences')
   // @ts-ignore
-  export type { UseUserProfileOptions, UseUserProfileReturn } from './features/user/composables/useUserProfile'
+  export type {
+    UseUserProfileOptions,
+    UseUserProfileReturn,
+  } from './features/user/composables/useUserProfile'
   import('./features/user/composables/useUserProfile')
   // @ts-ignore
-  export type { RestAlertMode, UseRestAlertPreferenceReturn } from './features/workout-log/composables/useRestAlertPreference'
+  export type {
+    RestAlertMode,
+    UseRestAlertPreferenceReturn,
+  } from './features/workout-log/composables/useRestAlertPreference'
   import('./features/workout-log/composables/useRestAlertPreference')
   // @ts-ignore
-  export type { UseRestTimerOptions, UseRestTimerReturn } from './features/workout-log/composables/useRestTimer'
+  export type {
+    UseRestTimerOptions,
+    UseRestTimerReturn,
+  } from './features/workout-log/composables/useRestTimer'
   import('./features/workout-log/composables/useRestTimer')
   // @ts-ignore
   export type { UseWorkoutHistorySelectorReturn } from './features/workout-log/composables/useWorkoutHistorySelector'

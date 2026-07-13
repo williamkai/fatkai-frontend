@@ -20,10 +20,12 @@ export interface UseFinanceCategoriesReturn {
 }
 
 export function useFinanceCategories(): UseFinanceCategoriesReturn {
-  const { list: allCategories, isLoading, queryParams, fetchData } = useBaseList<
-    CategoryItem,
-    CategoryQueryParams
-  >(financeCategoryAPI, { page: 1, per_page: 100 })
+  const {
+    list: allCategories,
+    isLoading,
+    queryParams,
+    fetchData,
+  } = useBaseList<CategoryItem, CategoryQueryParams>(financeCategoryAPI, { page: 1, per_page: 100 })
 
   const incomeCategories = computed(() =>
     allCategories.value.filter((c) => c.category_type === 'income'),

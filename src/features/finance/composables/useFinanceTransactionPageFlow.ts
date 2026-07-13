@@ -14,10 +14,7 @@ import type {
   TransactionType,
   UpdateTransactionData,
 } from '../types'
-import {
-  buildBookableAccountOptions,
-  type AccountSelectOption,
-} from '../utils/account-hierarchy'
+import { buildBookableAccountOptions, type AccountSelectOption } from '../utils/account-hierarchy'
 import { useFinanceAccounts } from './useFinanceAccounts'
 import { useFinanceCategories } from './useFinanceCategories'
 import { useFinanceTransactions } from './useFinanceTransactions'
@@ -44,10 +41,7 @@ export interface UseFinanceTransactionPageFlowReturn {
   isSubmitting: Ref<boolean>
   openCreate: () => void
   openEdit: (item: TransactionItem) => void
-  handleSubmit: (
-    data: CreateTransactionData | UpdateTransactionData,
-    id?: number,
-  ) => Promise<void>
+  handleSubmit: (data: CreateTransactionData | UpdateTransactionData, id?: number) => Promise<void>
   transactionTypeFilterOptions: TransactionTypeFilterOption[]
   selectedStartDate: Ref<string>
   selectedEndDate: Ref<string>

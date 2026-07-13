@@ -1,29 +1,5 @@
 <script setup lang="ts">
-import type { NotePublicRead } from '../types'
-
-const route = useRoute()
-const router = useRouter()
-
-const note = ref<NotePublicRead | null>(null)
-const { isLoading, getPublicNote } = usePublicNote()
-const { toc, extractFromMarkdown, scrollToHeading } = useNoteMarkdownToc()
-
-const fetchNoteData = async () => {
-  const id = Number(route.params.id)
-  const data = await getPublicNote(id)
-  if (data) {
-    note.value = data
-    extractFromMarkdown(data.content)
-  } else {
-    router.push({ name: 'PublicNoteList' })
-  }
-}
-
-const goBack = () => router.push({ name: 'PublicNoteList' })
-
-watch(() => route.params.id, fetchNoteData)
-
-onMounted(fetchNoteData)
+const { note, isLoading, toc, goBack, handleTocJump } = usePublicNoteDetailPageFlow()
 </script>
 
 <template>
@@ -81,7 +57,7 @@ onMounted(fetchNoteData)
           <NoteDetailSidebar
             :toc="toc"
             :show-edit-actions="false"
-            @jump="(item) => scrollToHeading(item.id)"
+            @jump="handleTocJump"
             @goback="goBack"
           />
         </div>

@@ -86,7 +86,9 @@ export function useFinanceCategoryPageFlow(): UseFinanceCategoryPageFlowReturn {
     await deleteCategory(item.id)
   }
 
-  const topLevelExpense = computed(() => expenseCategories.value.filter((c) => c.parent_id === null))
+  const topLevelExpense = computed(() =>
+    expenseCategories.value.filter((c) => c.parent_id === null),
+  )
   const topLevelIncome = computed(() => incomeCategories.value.filter((c) => c.parent_id === null))
   const totalCount = computed(() => allCategories.value.length)
 

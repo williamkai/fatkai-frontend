@@ -1,12 +1,6 @@
 import type { ComputedRef, Ref } from 'vue'
 
-import type {
-  AccountItem,
-  CreateGoalData,
-  GoalItem,
-  GoalStatus,
-  UpdateGoalData,
-} from '../types'
+import type { AccountItem, CreateGoalData, GoalItem, GoalStatus, UpdateGoalData } from '../types'
 import { useFinanceAccounts } from './useFinanceAccounts'
 import { useFinanceGoals } from './useFinanceGoals'
 

@@ -25,10 +25,12 @@ export interface UseFinanceBudgetsReturn {
 }
 
 export function useFinanceBudgets(options?: UseFinanceBudgetsOptions): UseFinanceBudgetsReturn {
-  const { list, isLoading, fetchData, handleDelete: baseDelete } = useBaseList<
-    BudgetItem,
-    BudgetQueryParams
-  >(financeBudgetAPI, { page: 1, per_page: 100 })
+  const {
+    list,
+    isLoading,
+    fetchData,
+    handleDelete: baseDelete,
+  } = useBaseList<BudgetItem, BudgetQueryParams>(financeBudgetAPI, { page: 1, per_page: 100 })
 
   const summaries = ref<BudgetSummaryRead[]>([])
   const isSummaryLoading = ref(false)
