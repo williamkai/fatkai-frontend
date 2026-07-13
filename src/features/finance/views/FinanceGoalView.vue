@@ -1,76 +1,21 @@
 <script setup lang="ts">
-import type { CreateGoalData, GoalItem, GoalStatus, UpdateGoalData } from '../types'
-
 const {
   list,
   goalsForBinding,
+  accounts,
   isLoading,
-  queryParams,
-  fetchData,
-  createGoal,
-  updateGoal,
+  showDialog,
+  editingItem,
+  isSubmitting,
+  openCreate,
+  openEdit,
+  handleSubmit,
   handleDelete,
-  archiveGoal,
-} = useFinanceGoals({
-  fetchListOnMount: true,
-})
-const { list: accounts } = useFinanceAccounts({ fetchListOnMount: true })
-
-const showDialog = ref(false)
-const editingItem = ref<GoalItem | null>(null)
-const isSubmitting = ref(false)
-
-const openCreate = () => {
-  editingItem.value = null
-  showDialog.value = true
-}
-
-const openEdit = (item: GoalItem) => {
-  editingItem.value = item
-  showDialog.value = true
-}
-
-const handleSubmit = async (data: CreateGoalData | UpdateGoalData, id?: number): Promise<void> => {
-  isSubmitting.value = true
-  try {
-    let success = false
-    if (id !== undefined) {
-      success = await updateGoal(id, data as UpdateGoalData)
-    } else {
-      success = await createGoal(data as CreateGoalData)
-    }
-    // create／update 已內建 fetchData + fetchGoalsForBinding
-    if (success) {
-      showDialog.value = false
-      editingItem.value = null
-    }
-  } finally {
-    isSubmitting.value = false
-  }
-}
-
-const handleArchive = async (item: GoalItem) => {
-  await archiveGoal(item.id)
-}
-
-const statusFilterOptions: { label: string; value: GoalStatus | '' }[] = [
-  { label: '進行中', value: 'active' },
-  { label: '已完成', value: 'completed' },
-  { label: '已封存', value: 'archived' },
-]
-
-const selectedStatus = ref<GoalStatus | ''>('active')
-
-watch(selectedStatus, (val) => {
-  queryParams.status = val || undefined
-  fetchData()
-})
-
-const totalProgress = computed(() => {
-  if (list.value.length === 0) return 0
-  const sum = list.value.reduce((acc, g) => acc + g.progress_percentage, 0)
-  return Math.round(sum / list.value.length)
-})
+  handleArchive,
+  statusFilterOptions,
+  selectedStatus,
+  totalProgress,
+} = useFinanceGoalPageFlow()
 </script>
 
 <template>

@@ -1,105 +1,30 @@
 <script setup lang="ts">
-import { useResponsiveDatePickerPlacement } from '@/composables/useResponsiveDatePickerPlacement'
-import { clampYmdRangeOnChange } from '@/core/utils/date'
-import { buildBookableAccountOptions } from '../utils/account-hierarchy'
-import type {
-  CreateTransactionData,
-  TransactionItem,
-  TransactionType,
-  UpdateTransactionData,
-} from '../types'
-
 const {
   list,
   total,
   isLoading,
   queryParams,
-  fetchData,
   handleSearch,
   changePage,
   handleDelete,
-  createTransaction,
-  updateTransaction,
-} = useFinanceTransactions({ fetchListOnMount: true })
-
-const { list: accounts } = useFinanceAccounts({ fetchListOnMount: true })
-const accountFilterOptions = computed(() => buildBookableAccountOptions(accounts.value))
-const { incomeCategories, expenseCategories } = useFinanceCategories()
-
-const showDialog = ref(false)
-const editingItem = ref<TransactionItem | null>(null)
-const isSubmitting = ref(false)
-
-const openCreate = () => {
-  editingItem.value = null
-  showDialog.value = true
-}
-
-const openEdit = (item: TransactionItem) => {
-  editingItem.value = item
-  showDialog.value = true
-}
-
-const handleSubmit = async (
-  data: CreateTransactionData | UpdateTransactionData,
-  id?: number,
-): Promise<void> => {
-  isSubmitting.value = true
-  try {
-    let success = false
-    if (id !== undefined) {
-      success = await updateTransaction(id, data as UpdateTransactionData)
-    } else {
-      success = await createTransaction(data as CreateTransactionData)
-    }
-    if (success) {
-      await fetchData()
-      showDialog.value = false
-      editingItem.value = null
-    }
-  } finally {
-    isSubmitting.value = false
-  }
-}
-
-const transactionTypeFilterOptions: { label: string; value: TransactionType }[] = [
-  { label: '收入', value: 'income' },
-  { label: '支出', value: 'expense' },
-  { label: '轉帳', value: 'transfer' },
-  { label: '調整增加', value: 'adjustment_add' },
-  { label: '調整減少', value: 'adjustment_sub' },
-]
-
-const selectedStartDate = ref('')
-const selectedEndDate = ref('')
-const { pickerPlacement, pickerPopperOptions } = useResponsiveDatePickerPlacement()
-
-const applyDateFilter = (): void => {
-  queryParams.start_date = selectedStartDate.value || undefined
-  queryParams.end_date = selectedEndDate.value || undefined
-  handleSearch()
-}
-
-const handleDateChange = (type: 'start' | 'end', value: string): void => {
-  const next = clampYmdRangeOnChange(
-    { start: selectedStartDate.value, end: selectedEndDate.value },
-    type,
-    value,
-  )
-  selectedStartDate.value = next.start
-  selectedEndDate.value = next.end
-  applyDateFilter()
-}
-
-const resetFilters = (): void => {
-  queryParams.account_id = undefined
-  queryParams.transaction_type = undefined
-  selectedStartDate.value = ''
-  selectedEndDate.value = ''
-  queryParams.start_date = undefined
-  queryParams.end_date = undefined
-  handleSearch()
-}
+  accounts,
+  accountFilterOptions,
+  incomeCategories,
+  expenseCategories,
+  showDialog,
+  editingItem,
+  isSubmitting,
+  openCreate,
+  openEdit,
+  handleSubmit,
+  transactionTypeFilterOptions,
+  selectedStartDate,
+  selectedEndDate,
+  pickerPlacement,
+  pickerPopperOptions,
+  handleDateChange,
+  resetFilters,
+} = useFinanceTransactionPageFlow()
 </script>
 
 <template>
