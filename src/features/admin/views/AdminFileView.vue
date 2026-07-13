@@ -90,12 +90,6 @@ const filePreviewUrl = (url: string) => `${apiBase}${url}`
           </template>
         </el-table-column>
 
-        <el-table-column label="類型" width="100">
-          <template #default="{ row }">
-            <el-tag size="small" effect="plain" type="info">{{ row.resource_type }}</el-tag>
-          </template>
-        </el-table-column>
-
         <el-table-column label="狀態" width="90" align="center">
           <template #default="{ row }">
             <el-tag :type="row.is_bound ? 'success' : 'warning'" size="small" effect="light" round>

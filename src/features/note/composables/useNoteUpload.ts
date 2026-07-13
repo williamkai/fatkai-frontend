@@ -27,7 +27,7 @@ export function useNoteUpload(): UseNoteUploadReturn {
     }
 
     try {
-      const res = await fileAPI.upload(file, 'note')
+      const res = await fileAPI.upload(file)
       if (res.result && res.data) {
         const rawUrl = res.data.url
         const fullUrl = rawUrl.startsWith('http') ? rawUrl : `${baseURL}${rawUrl}`
