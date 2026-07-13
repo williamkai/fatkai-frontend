@@ -3,11 +3,7 @@ import { formatDateLocal } from '@/core/utils/date'
 import { getInsightsVerdictMessage } from '../constants/insights-verdict'
 import { analyticsAPI } from '../api'
 import type { EnergyBalanceInsightsResponse } from '../types'
-import {
-  getInclusiveCalendarDaySpan,
-  getYearStart,
-  MAX_ANALYTICS_CALENDAR_DAYS,
-} from '../utils/analyticsDateRange'
+import { getYearStart, warnIfAnalyticsRangeTooLong } from '../utils/analyticsDateRange'
 import { buildDietGapRanges } from '../utils/dietGapsFromDaily'
 import type { DietGapRange } from '../utils/dietGapsFromDaily'
 
@@ -77,9 +73,7 @@ export function useAnalyticsInsights(): UseAnalyticsInsightsReturn {
 
   const fetchData = async () => {
     const { startDate, endDate } = filters.value
-    const spanDays = getInclusiveCalendarDaySpan(startDate, endDate)
-    if (spanDays > MAX_ANALYTICS_CALENDAR_DAYS) {
-      ElMessage.warning(`查詢區間不可超過 ${MAX_ANALYTICS_CALENDAR_DAYS} 個曆日，請縮小日期範圍`)
+    if (!warnIfAnalyticsRangeTooLong(startDate, endDate)) {
       return
     }
 

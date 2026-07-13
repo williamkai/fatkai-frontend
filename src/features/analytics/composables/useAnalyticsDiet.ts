@@ -8,11 +8,7 @@ import type {
   DietAnalyticsResponse,
   DietChartMode,
 } from '../types'
-import {
-  getInclusiveCalendarDaySpan,
-  getYearStart,
-  MAX_ANALYTICS_CALENDAR_DAYS,
-} from '../utils/analyticsDateRange'
+import { getYearStart, warnIfAnalyticsRangeTooLong } from '../utils/analyticsDateRange'
 import type { MonthInRange } from '../utils/dietAnalyticsRange'
 import {
   getMonthsInDateRange,
@@ -127,9 +123,7 @@ export function useAnalyticsDiet(): UseAnalyticsDietReturn {
 
   const fetchData = async () => {
     const { startDate, endDate } = filters.value
-    const spanDays = getInclusiveCalendarDaySpan(startDate, endDate)
-    if (spanDays > MAX_ANALYTICS_CALENDAR_DAYS) {
-      ElMessage.warning(`查詢區間不可超過 ${MAX_ANALYTICS_CALENDAR_DAYS} 個曆日，請縮小日期範圍`)
+    if (!warnIfAnalyticsRangeTooLong(startDate, endDate)) {
       return
     }
 

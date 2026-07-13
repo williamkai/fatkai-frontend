@@ -15,11 +15,7 @@ import type {
   TrendMetricMode,
   WorkoutDetailViewMode,
 } from '../types'
-import {
-  getInclusiveCalendarDaySpan,
-  getYearStart,
-  MAX_ANALYTICS_CALENDAR_DAYS,
-} from '../utils/analyticsDateRange'
+import { getYearStart, warnIfAnalyticsRangeTooLong } from '../utils/analyticsDateRange'
 import {
   buildWorkoutSummarySelectionKey,
   parseWorkoutSummarySelectionKey,
@@ -75,15 +71,6 @@ export interface UseAnalyticsWorkoutReturn {
   applyFilters: () => Promise<void>
   fetchMetadata: () => Promise<void>
   fetchDashboard: () => Promise<void>
-}
-
-function assertAnalyticsDateSpanAllowed(startDate: string, endDate: string): boolean {
-  const spanDays = getInclusiveCalendarDaySpan(startDate, endDate)
-  if (spanDays > MAX_ANALYTICS_CALENDAR_DAYS) {
-    ElMessage.warning(`查詢區間不可超過 ${MAX_ANALYTICS_CALENDAR_DAYS} 個曆日，請縮小日期範圍`)
-    return false
-  }
-  return true
 }
 
 export function useAnalyticsWorkout(): UseAnalyticsWorkoutReturn {
@@ -317,7 +304,7 @@ export function useAnalyticsWorkout(): UseAnalyticsWorkoutReturn {
 
   const fetchMetadata = async () => {
     const { startDate, endDate } = filters.value
-    if (!assertAnalyticsDateSpanAllowed(startDate, endDate)) {
+    if (!warnIfAnalyticsRangeTooLong(startDate, endDate)) {
       return
     }
     const gen = ++metadataFetchGen
@@ -342,7 +329,7 @@ export function useAnalyticsWorkout(): UseAnalyticsWorkoutReturn {
 
   const fetchDashboard = async () => {
     const { startDate, endDate } = filters.value
-    if (!assertAnalyticsDateSpanAllowed(startDate, endDate)) {
+    if (!warnIfAnalyticsRangeTooLong(startDate, endDate)) {
       return
     }
     const gen = ++dashboardFetchGen
