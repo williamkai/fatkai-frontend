@@ -189,7 +189,7 @@ watch(
     if (newVal) {
       formData.account_id = newVal.account_id
       formData.transaction_type = newVal.transaction_type
-      formData.amount = newVal.amount
+      formData.amount = String(newVal.amount)
       formData.transaction_at = `${formatUtcIsoToLocalYmd(newVal.transaction_at)}T${formatUtcIsoToLocalHm(newVal.transaction_at)}`
       formData.merchant = newVal.merchant ?? ''
       formData.description = newVal.description ?? ''
@@ -221,7 +221,7 @@ const handleSubmit = async () => {
 
     if (isEditMode.value && props.editData?.id) {
       const updatePayload: UpdateTransactionData = {
-        amount: formData.amount,
+        amount: String(formData.amount).trim(),
         transaction_at: transactionAtUtc,
         merchant: formData.merchant,
         description: formData.description,
@@ -232,7 +232,11 @@ const handleSubmit = async () => {
       }
       emit('submit', updatePayload, props.editData.id)
     } else {
-      emit('submit', { ...formData, transaction_at: transactionAtUtc })
+      emit('submit', {
+        ...formData,
+        amount: String(formData.amount).trim(),
+        transaction_at: transactionAtUtc,
+      })
     }
   })
 }

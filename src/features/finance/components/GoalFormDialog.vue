@@ -85,7 +85,7 @@ watch(
   (newVal) => {
     if (newVal) {
       formData.name = newVal.name
-      formData.target_amount = newVal.target_amount
+      formData.target_amount = String(newVal.target_amount)
       formData.linked_account_id = newVal.linked_account_id
       formData.target_date = newVal.target_date ?? ''
       formData.note = newVal.note ?? ''
@@ -104,7 +104,7 @@ const handleSubmit = async () => {
     if (isEditMode.value && props.editData?.id) {
       const updateData: UpdateGoalData = {
         name: formData.name,
-        target_amount: formData.target_amount,
+        target_amount: String(formData.target_amount).trim(),
         linked_account_id: formData.linked_account_id,
         target_date: formData.target_date || null,
         note: formData.note,
@@ -114,7 +114,7 @@ const handleSubmit = async () => {
     } else {
       const createData: CreateGoalData = {
         name: formData.name,
-        target_amount: formData.target_amount,
+        target_amount: String(formData.target_amount).trim(),
         linked_account_id: formData.linked_account_id,
         target_date: formData.target_date || undefined,
         note: formData.note || undefined,

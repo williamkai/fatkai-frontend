@@ -22,8 +22,8 @@ const getPercentage = (summary: BudgetSummaryRead) => {
   )
 }
 
-const formatAmount = (val: string) =>
-  Number(val).toLocaleString('zh-TW', { minimumFractionDigits: 0, maximumFractionDigits: 0 })
+const formatAmount = (val: number) =>
+  val.toLocaleString('zh-TW', { minimumFractionDigits: 0, maximumFractionDigits: 0 })
 </script>
 
 <template>

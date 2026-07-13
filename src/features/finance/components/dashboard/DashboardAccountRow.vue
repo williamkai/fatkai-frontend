@@ -31,8 +31,8 @@ const ACCOUNT_ICON_MAP: Record<string, string> = {
   savings: '🐷',
 }
 
-const formatBalance = (balance: string) =>
-  Number(balance).toLocaleString('zh-TW', { minimumFractionDigits: 0, maximumFractionDigits: 0 })
+const formatBalance = (balance: number) =>
+  balance.toLocaleString('zh-TW', { minimumFractionDigits: 0, maximumFractionDigits: 0 })
 </script>
 
 <template>

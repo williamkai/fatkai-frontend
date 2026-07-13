@@ -125,11 +125,12 @@ watch(
       formData.name = newVal.name
       formData.period_type = newVal.period_type
       formData.billing_start_day = newVal.billing_start_day
-      formData.total_limit_amount = newVal.total_limit_amount ?? ''
+      formData.total_limit_amount =
+        newVal.total_limit_amount != null ? String(newVal.total_limit_amount) : ''
       formData.is_active = newVal.is_active
       itemRows.value = (newVal.items ?? []).map((it) => ({
         category_id: it.category_id,
-        limit_amount: it.limit_amount ?? '',
+        limit_amount: String(it.limit_amount),
       }))
     } else {
       resetForm()
@@ -170,26 +171,30 @@ const handleSubmit = async () => {
 
     const validItems: BudgetItemCreate[] = itemRows.value
       .filter((r) => r.category_id && r.limit_amount)
-      .map((r) => ({ category_id: r.category_id!, limit_amount: r.limit_amount }))
+      .map((r) => ({
+        category_id: r.category_id!,
+        limit_amount: String(r.limit_amount).trim(),
+      }))
 
     if (hasOverlappingBudgetCategories(validItems.map((it) => it.category_id))) {
       ElMessage.warning('同一預算不可同時設定父分類與其子分類')
       return
     }
 
+    // 正規化：API 可能帶入 number，表單／寫入一律字串；空 → null／undefined
+    const limit = String(formData.total_limit_amount ?? '').trim()
+
     if (isEditMode.value && props.editData?.id) {
-      const limit = formData.total_limit_amount ?? ''
       const updateData: UpdateBudgetData = {
         name: formData.name,
         billing_start_day: formData.billing_start_day,
         // 空字串送 null，讓後端 exclude_unset 能清除既有上限
-        total_limit_amount: limit.trim() === '' ? null : limit,
+        total_limit_amount: limit === '' ? null : limit,
         is_active: formData.is_active,
         items: validItems,
       }
       emit('submit', updateData, props.editData.id)
     } else {
-      const limit = formData.total_limit_amount ?? ''
       emit('submit', {
         ...formData,
         total_limit_amount: limit || undefined,

@@ -101,7 +101,7 @@ const closeTargetOptions = computed(() => {
   }
   return options
 })
-const closingBalance = computed(() => Number(closingItem.value?.current_balance ?? '0'))
+const closingBalance = computed(() => Number(closingItem.value?.current_balance ?? 0))
 const isClosingChild = computed(() => closingItem.value?.parent_id != null)
 const isClosingLiability = computed(() => closingItem.value?.account_nature === 'liability')
 const closingParentName = computed(() => {

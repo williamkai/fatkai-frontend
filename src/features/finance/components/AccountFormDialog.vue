@@ -74,7 +74,7 @@ watch(
       formData.account_type = editVal.account_type
       formData.account_nature = editVal.account_nature
       formData.currency = editVal.currency
-      formData.initial_balance = editVal.initial_balance
+      formData.initial_balance = String(editVal.initial_balance)
       formData.note = editVal.note ?? ''
       formData.parent_id = editVal.parent_id
     } else {

@@ -22,7 +22,7 @@ const trendMonthOptions = [
 
 // 月報表：支出圓餅圖資料
 const expenseDonutSeries = computed(() =>
-  (monthlyReport.value?.expense_breakdown ?? []).map((item) => parseFloat(item.amount)),
+  (monthlyReport.value?.expense_breakdown ?? []).map((item) => item.amount),
 )
 const expenseDonutLabels = computed(() =>
   (monthlyReport.value?.expense_breakdown ?? []).map((item) => item.category_name),
@@ -55,7 +55,7 @@ const expenseCenterFormatter = computed(() => {
 
 // 月報表：收入圓餅圖資料
 const incomeDonutSeries = computed(() =>
-  (monthlyReport.value?.income_breakdown ?? []).map((item) => parseFloat(item.amount)),
+  (monthlyReport.value?.income_breakdown ?? []).map((item) => item.amount),
 )
 const incomeDonutLabels = computed(() =>
   (monthlyReport.value?.income_breakdown ?? []).map((item) => item.category_name),
@@ -77,15 +77,15 @@ const trendCategories = computed(() =>
 const trendSeries = computed<ApexOptions['series']>(() => [
   {
     name: '收入',
-    data: (trendReport.value?.months ?? []).map((m) => parseFloat(m.income)),
+    data: (trendReport.value?.months ?? []).map((m) => m.income),
   },
   {
     name: '支出',
-    data: (trendReport.value?.months ?? []).map((m) => parseFloat(m.expense)),
+    data: (trendReport.value?.months ?? []).map((m) => m.expense),
   },
   {
     name: '結餘',
-    data: (trendReport.value?.months ?? []).map((m) => parseFloat(m.balance)),
+    data: (trendReport.value?.months ?? []).map((m) => m.balance),
   },
 ])
 
@@ -106,8 +106,8 @@ const trendChartOptions = computed<ApexOptions>(() => ({
   },
 }))
 
-const formatAmount = (val: string) =>
-  `$${Number(val).toLocaleString('zh-TW', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`
+const formatAmount = (val: number) =>
+  `$${val.toLocaleString('zh-TW', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`
 
 const balanceColor = computed(() => {
   const balance = Number(monthlyReport.value?.balance ?? 0)
