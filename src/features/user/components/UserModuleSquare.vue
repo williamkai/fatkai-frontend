@@ -1,6 +1,6 @@
 <script setup lang="ts">
+import { MODULE_PAGE_DEPENDENCY_HINTS } from '@/core/router/modulePageDependencies'
 import { SystemModuleCode } from '@/core/types'
-import { MODULE_PAGE_DEPENDENCY_HINTS } from '@/features/home/data/guideModules'
 
 const { modules, isLoadingModules, applyModule } = useUserModule()
 

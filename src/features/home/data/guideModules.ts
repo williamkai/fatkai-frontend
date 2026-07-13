@@ -32,16 +32,6 @@ export const GUIDE_MODULE_ICONS: Record<SystemModuleCode, string> = {
   [SystemModuleCode.FINANCE]: '/images/file/file.png',
 }
 
-/**
- * 模組廣場／指南共用：進頁所需的額外模組依賴提示（前端常數，非後端 Schema）
- */
-export const MODULE_PAGE_DEPENDENCY_HINTS: Partial<Record<SystemModuleCode, string>> = {
-  [SystemModuleCode.DIET_LOG]:
-    '使用飲食紀錄頁需另開通體態紀錄（BODY_METRIC）與食物資料庫（FOOD_LIB）',
-  [SystemModuleCode.WORKOUT_LOG]: '使用健身紀錄頁需另開通動作資料庫（EXERCISE_LIB）',
-  [SystemModuleCode.NOTE]: '貼圖／上傳圖片需另開通檔案模組（FILES）',
-}
-
 /** 網站功能指南：各模組說明（顯示名稱請用 MODULE_NAME_MAP[code]） */
 export const GUIDE_MODULES: readonly GuideModuleEntry[] = [
   {

@@ -127,6 +127,7 @@ declare global {
   const useFinanceTransactions: typeof import('./features/finance/composables/useFinanceTransactions').useFinanceTransactions
   const useFoodList: typeof import('./features/food-library/composables/useFoodList').useFoodList
   const useGoogleCallbackFlow: typeof import('./features/auth/composables/useGoogleCallbackFlow').useGoogleCallbackFlow
+  const useGuidePageFlow: typeof import('./features/home/composables/useGuidePageFlow').useGuidePageFlow
   const useId: typeof import('vue').useId
   const useLink: typeof import('vue-router').useLink
   const useLoginFlow: typeof import('./features/auth/composables/useLoginFlow').useLoginFlow
@@ -361,6 +362,9 @@ declare global {
     UseFoodListReturn,
   } from './features/food-library/composables/useFoodList'
   import('./features/food-library/composables/useFoodList')
+  // @ts-ignore
+  export type { UseGuidePageFlowReturn } from './features/home/composables/useGuidePageFlow'
+  import('./features/home/composables/useGuidePageFlow')
   // @ts-ignore
   export type {
     GuideModuleCtaKind,

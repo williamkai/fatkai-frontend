@@ -1,31 +1,9 @@
 <script setup lang="ts">
 import GuideHubPanel from '../components/GuideHubPanel.vue'
-import { getGuideScrollToc } from '../data/guideModules'
 
-const router = useRouter()
-const route = useRoute()
-const isMenuOpen = ref(false)
-
-/** 進入指南版面時捲動位置（首次掛載或從站內他頁進入） */
-const scrollGuideEntry = async () => {
-  await nextTick()
-  if (route.hash) {
-    const el = document.querySelector(route.hash)
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth' })
-      history.replaceState(null, '', route.hash)
-      return
-    }
-  }
-  window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
-}
-
-onMounted(() => {
-  void scrollGuideEntry()
-})
-
-// 1. 本頁捲動目錄（與 main 內 h1/h2/h3 順序一致；篇別切換在側欄 GuideHubPanel）
 const {
+  route,
+  isMenuOpen,
   processedToc,
   collapsedNodes,
   activeIndex,
@@ -33,49 +11,11 @@ const {
   toggleCollapse,
   toggleAllCollapse,
   isVisible,
-} = useAppToc(() => getGuideScrollToc(route.path), {
-  selector: 'main h1, main h2, main h3',
-  offsetTop: 150,
-})
-
-// 換篇別（path 變更）：捲回頂端；若有 hash 則捲到錨點
-watch(
-  () => route.path,
-  async () => {
-    activeIndex.value = -1
-    await scrollGuideEntry()
-    requestAnimationFrame(() => {
-      window.dispatchEvent(new Event('scroll'))
-    })
-  },
-)
-
-// 2. 處理跨頁與同頁錨點跳轉的混合邏輯
-const handleJump = async (item: TocNode) => {
-  if (item.path) {
-    if (route.path !== item.path) {
-      // 跨頁跳轉
-      await router.push({ path: item.path, hash: item.hash })
-    } else if (item.hash) {
-      // 同頁錨點滾動
-      const target = document.querySelector(item.hash)
-      if (target) {
-        target.scrollIntoView({ behavior: 'smooth' })
-        // 更新網址但不觸發重新渲染
-        history.replaceState(null, '', item.hash)
-      }
-    } else {
-      // 點擊同頁父層標題，回到最上方
-      window.scrollTo({ top: 0, behavior: 'smooth' })
-    }
-  }
-  // 註解掉下方這行，手機版點擊目錄後視窗就會保持開啟
-  // if (isMenuOpen.value) isMenuOpen.value = false
-}
-
-const scrollToTop = () => window.scrollTo({ top: 0, behavior: 'smooth' })
-const scrollToBottom = () =>
-  window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' })
+  handleJump,
+  scrollToTop,
+  scrollToBottom,
+  goHome,
+} = useGuidePageFlow()
 </script>
 
 <template>
@@ -129,7 +69,7 @@ const scrollToBottom = () =>
               </button>
               <div class="mx-1 h-4 w-px bg-gray-200 dark:bg-zinc-700"></div>
               <button
-                @click="router.push('/')"
+                @click="goHome"
                 class="rounded-lg p-1 text-gray-400 transition-all hover:bg-indigo-50 hover:text-indigo-600 dark:hover:bg-zinc-800"
                 title="回首頁"
               >
@@ -199,7 +139,7 @@ const scrollToBottom = () =>
             </div>
             <div class="flex items-center gap-0.5">
               <button
-                @click="router.push('/')"
+                @click="goHome"
                 class="group p-2 text-gray-500 hover:text-indigo-600 hover:bg-indigo-50 dark:text-gray-400 dark:hover:bg-zinc-700/50 rounded-xl transition-all duration-200 active:scale-90"
                 title="回首頁"
               >

@@ -212,6 +212,7 @@ features/<name>/
 | `core/types.ts` | 跨模組型別：`UserRole`、`SystemModuleCode`、`ModuleAccessStatus`、`PaginatedData`、`ActivityLevel`、`MenuItem`、Route meta 擴充、Turnstile 型別 |
 | `core/constants.ts` | 全站常數（站內連結、GitHub 圖示 URL、角色顯示名對照 `ROLE_NAME_MAP`） |
 | `core/router/navigationGuard.ts` | 路由可否進入的**純函式**（`evaluateRouteAccess`、`mergeRouteMetaFromMatched`）；供 `router/index.ts` 使用 |
+| `core/router/modulePageDependencies.ts` | 模組進頁／進階功能額外套用依賴提示（`MODULE_PAGE_DEPENDENCY_HINTS`）；模組廣場與指南共用 |
 | `core/utils/date.ts` | 日期／時間格式化等純函式 |
 | `core/utils/iconDisplay.ts` | 判斷字串是否以 `<img>` 呈現（與 `BasePageHeader` 等圖示慣例一致） |
 | `core/ui/messageBoxDefaults.ts` | `ElMessageBox` 共用選項（Alert／刪除確認等） |
@@ -400,8 +401,9 @@ npm run preview       # 可選：本機 smoke test
 | `vite.config.ts` → `AutoImport.dirs` | 新 composable／store 路徑是否在掃描內；更新 `.cursor/rules/`（`general-instructions.mdc`、`architecture.mdc`） |
 | `vite.config.ts` → `Components.dirs` | 模板元件是否仍解析得到；Base 檔名與模板標籤是否一致 |
 | `vite.config.ts` → `IconsResolver.enabledCollections` | 模板圖示前綴、是否已安裝對應 `@iconify-json/*` |
-| `core/types.ts` → `SystemModuleCode` | `router` 各路由 `meta.requiredModule`、`TheHeader.vue` 導覽、`stores/auth` 的 `hasModule`；後端模組代碼 |
+| `core/types.ts` → `SystemModuleCode` | `router` 各路由 `meta.requiredModule`、`TheHeader.vue` 導覽、`stores/auth` 的 `hasModule`；後端模組代碼；`core/router/modulePageDependencies.ts` 依賴提示 |
 | `core/router/navigationGuard.ts` | `router/index.ts` 的 `beforeEach` 提示文案 |
+| `core/router/modulePageDependencies.ts` | User 模組廣場依賴提示；Home 指南文案是否仍對齊 |
 | `core/http/request.ts`（換證、Cookie） | 登入／登出／過期流程；後端 Cookie 名稱與 `AUTH_TOKEN_EXPIRED` 行為 |
 | `stores/auth.ts` | 導覽列 `isLoggedIn`／`hasModule`；路由守衛；登出是否仍呼叫 `authAPI.logout()` |
 | `router/index.ts` 的 `children` 合併順序 | 多規則同時匹配時的優先權 |
