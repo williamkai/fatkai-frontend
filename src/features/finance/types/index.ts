@@ -96,6 +96,11 @@ export interface PartitionAccountData {
   allocate_amount?: string
 }
 
+export interface AccountQueryParams {
+  page?: number
+  per_page?: number
+}
+
 // ============================================================
 // 分類（Category）
 // ============================================================
@@ -140,6 +145,8 @@ export interface UpdateCategoryData {
 
 export interface CategoryQueryParams {
   category_type?: CategoryType
+  page?: number
+  per_page?: number
 }
 
 // ============================================================
@@ -266,6 +273,8 @@ export interface UpdateBudgetData {
 
 export interface BudgetQueryParams {
   is_active?: boolean
+  page?: number
+  per_page?: number
 }
 
 // ============================================================
@@ -307,6 +316,8 @@ export interface UpdateGoalData {
 
 export interface GoalQueryParams {
   status?: GoalStatus
+  page?: number
+  per_page?: number
 }
 
 // ============================================================

@@ -21,27 +21,12 @@ export interface UseFinanceGoalsReturn {
 }
 
 export function useFinanceGoals(options?: UseFinanceGoalsOptions): UseFinanceGoalsReturn {
-  const list = ref<GoalItem[]>([])
+  const { list, isLoading, queryParams, fetchData } = useBaseList<GoalItem, GoalQueryParams>(
+    financeGoalAPI,
+    { status: 'active', page: 1, per_page: 100 },
+  )
+
   const goalsForBinding = ref<GoalItem[]>([])
-  const isLoading = ref(false)
-  const queryParams = reactive<GoalQueryParams>({ status: 'active' })
-
-  let fetchGen = 0
-
-  const fetchData = async () => {
-    const gen = ++fetchGen
-    isLoading.value = true
-    try {
-      const res = await financeGoalAPI.list(queryParams)
-      if (gen !== fetchGen) return
-      if (res.result) list.value = res.data.items
-    } catch (error: unknown) {
-      if (gen !== fetchGen) return
-      showComposableApiErrorToast(error, '目標載入失敗')
-    } finally {
-      if (gen === fetchGen) isLoading.value = false
-    }
-  }
 
   /** 綁定帳戶用：不帶 status，取得全部目標以計算占用 */
   const fetchGoalsForBinding = async (): Promise<void> => {
@@ -92,7 +77,7 @@ export function useFinanceGoals(options?: UseFinanceGoalsOptions): UseFinanceGoa
     }
   }
 
-  const handleDelete = async (id: number) => {
+  const handleDelete = async (id: number): Promise<void> => {
     await confirmAndDelete(
       async () => {
         await financeGoalAPI.delete(id)

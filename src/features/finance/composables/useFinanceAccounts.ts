@@ -1,6 +1,11 @@
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { financeAccountAPI } from '../api'
-import type { AccountItem, CreateAccountData, UpdateAccountData } from '../types'
+import type {
+  AccountItem,
+  AccountQueryParams,
+  CreateAccountData,
+  UpdateAccountData,
+} from '../types'
 import { filterBookableAccounts, filterLeafAccounts } from '../utils/account-hierarchy'
 
 export interface UseFinanceAccountsOptions {
@@ -28,22 +33,13 @@ export interface UseFinanceAccountsReturn {
 }
 
 export function useFinanceAccounts(options?: UseFinanceAccountsOptions): UseFinanceAccountsReturn {
-  const list = ref<AccountItem[]>([])
-  const isLoading = ref(false)
+  const { list, isLoading, fetchData } = useBaseList<AccountItem, AccountQueryParams>(
+    financeAccountAPI,
+    { page: 1, per_page: 100 },
+  )
+
   const leafAccounts = computed(() => filterLeafAccounts(list.value))
   const bookableAccounts = computed(() => filterBookableAccounts(list.value))
-
-  const fetchData = async () => {
-    isLoading.value = true
-    try {
-      const res = await financeAccountAPI.list()
-      if (res.result) list.value = res.data.items
-    } catch (error: unknown) {
-      showComposableApiErrorToast(error, '帳戶載入失敗')
-    } finally {
-      isLoading.value = false
-    }
-  }
 
   // create／update／partition 由 View 呼叫後自行 fetchData，composable 不內建 refresh
   const createAccount = async (data: CreateAccountData): Promise<boolean> => {
