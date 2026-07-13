@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { useRoute, useRouter } from 'vue-router'
 import GuideHubPanel from '../components/GuideHubPanel.vue'
 import { getGuideScrollToc } from '../data/guideModules'
 

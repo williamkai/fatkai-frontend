@@ -1,5 +1,4 @@
 import type { ComputedRef, MaybeRefOrGetter } from 'vue'
-import { computed, toValue } from 'vue'
 import type { BodyGoalType } from '../types'
 
 export interface UseDietGoalHintsOptions {

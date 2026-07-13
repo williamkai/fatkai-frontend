@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { SystemModuleCode } from '@/core/types'
-import { computed } from 'vue'
 
 const authStore = useAuthStore()
 
