@@ -12,10 +12,10 @@ Written in English to save tokens; keep Traditional Chinese only where the *outp
 
 | Tool | Entry point | Rule |
 |---|---|---|
-| Codex and other `AGENTS.md` agents | `AGENTS.md` | Read this file directly. |
-| Claude Code | `CLAUDE.md` | Imports this file; keep it as a thin adapter. |
-| Cursor | `AGENTS.md`, `.cursor/rules/`, `.cursor/commands/` | Shared rules stay here; Cursor files contain only activation metadata or slash-command registration. |
-| GitHub Copilot | `.github/copilot-instructions.md` | Thin repository adapter; shared rules remain in this file. |
+| Codex and other `AGENTS.md` agents | `AGENTS.md`, `.agents/skills/` | Read this file directly; load project skills on demand. |
+| Claude Code | `CLAUDE.md`, `.claude/commands/` | Imports this file; commands only activate shared workflows. |
+| Cursor | `AGENTS.md`, `.agents/skills/`, `.cursor/rules/`, `.cursor/commands/` | Shared skills plus activation metadata and thin commands. |
+| GitHub Copilot | `.github/copilot-instructions.md`, `.agents/skills/` | Thin repository adapter plus shared project skills. |
 
 Never duplicate shared rules in an adapter. Update `AGENTS.md` or the canonical playbook once.
 
@@ -29,7 +29,8 @@ Never duplicate shared rules in an adapter. Update `AGENTS.md` or the canonical 
 | Commit message SOP | `docs/agent-playbooks/commit-message.md` |
 | Release SOP | `docs/agent-playbooks/release.md` |
 | Code review SOP | `docs/agent-playbooks/review-process.md` |
-| Task modes (`/feature`, `/api`, `/debug`, `/doc`) | `docs/agent-playbooks/task-modes.md` |
+| Deep code review skill | `.agents/skills/deep-code-review/SKILL.md` |
+| Task modes (`/feature`, `/api`, `/debug`, `/doc`, `/deep-review`) | `docs/agent-playbooks/task-modes.md` |
 | Pre-merge check | `npm run type-check` (`vue-tsc --build`, same as production build) |
 
 ## Documentation Authority (for review / new features)
