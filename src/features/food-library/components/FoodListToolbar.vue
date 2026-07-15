@@ -6,7 +6,8 @@ interface Props {
   scope?: FoodScope
   sortBy?: string
   order?: string
-  viewMode: 'grid' | 'list'
+  viewMode?: 'grid' | 'list'
+  showViewMode?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -14,6 +15,8 @@ const props = withDefaults(defineProps<Props>(), {
   scope: 'smart',
   sortBy: 'updated_at',
   order: 'desc',
+  viewMode: 'list',
+  showViewMode: true,
 })
 
 const emit = defineEmits<{
@@ -72,6 +75,7 @@ const handleToggleOrder = () => {
   <BaseListToolbar
     :keyword="keyword"
     :view-mode="viewMode"
+    :show-view-mode="showViewMode"
     :placeholder="SCOPE_CONFIG[scope].placeholder"
     @update:keyword="handleKeywordInput"
     @update:view-mode="emit('update:viewMode', $event)"

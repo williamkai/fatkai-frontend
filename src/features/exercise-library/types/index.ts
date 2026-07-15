@@ -6,6 +6,7 @@ export interface ExerciseItem {
   part: string | null
   exercise_type: string | null
   description: string | null
+  image_url?: string | null
 
   is_public: boolean
   creator_id: number | null

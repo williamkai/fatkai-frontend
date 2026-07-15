@@ -13,7 +13,21 @@ const props = withDefaults(
   },
 )
 
-const isIconImageUrl = computed(() => isIconImageUrlString(props.icon))
+const apiBase = import.meta.env.VITE_API_BASE_URL || ''
+const displayIcon = computed(() => {
+  if (props.food.image_url) {
+    if (
+      props.food.image_url.startsWith('http://') ||
+      props.food.image_url.startsWith('https://') ||
+      props.food.image_url.startsWith('data:')
+    ) {
+      return props.food.image_url
+    }
+    return `${apiBase}${props.food.image_url}`
+  }
+  return props.icon
+})
+const isIconImageUrl = computed(() => isIconImageUrlString(displayIcon.value))
 
 const emit = defineEmits<{
   (e: 'edit', item: FoodItem): void
@@ -41,8 +55,8 @@ const caloriesColor = (cal: number) => {
       <div
         class="w-10 h-10 rounded-full bg-indigo-50 dark:bg-indigo-900/20 flex items-center justify-center text-lg overflow-hidden shrink-0"
       >
-        <img v-if="isIconImageUrl" :src="icon" alt="" class="h-full w-full object-contain p-0.5" />
-        <span v-else>{{ icon }}</span>
+        <img v-if="isIconImageUrl" :src="displayIcon" alt="" class="h-full w-full object-contain p-0.5" />
+        <span v-else>{{ displayIcon }}</span>
       </div>
     </template>
 

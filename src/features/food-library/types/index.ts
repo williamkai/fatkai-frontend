@@ -6,6 +6,7 @@ export interface FoodItem {
   name: string
   brand: string | null
   description: string | null
+  image_url?: string | null
 
   serving_amount: number
   serving_unit: string
