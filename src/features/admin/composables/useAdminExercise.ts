@@ -1,16 +1,15 @@
 import type { Ref } from 'vue'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
-import { exerciseAPI } from '@/features/exercise-library/api'
-import type { ExerciseItem, ExerciseQueryParams } from '@/features/exercise-library/types'
 import { adminExercisesAPI } from '../api/exercises'
+import type { AdminExerciseItem, AdminExerciseQueryParams } from '../types'
 
 export interface UseAdminExerciseReturn {
   isLoading: Ref<boolean>
   isUploading: Ref<boolean>
   isSyncing: Ref<boolean>
-  exerciseList: Ref<ExerciseItem[]>
+  exerciseList: Ref<AdminExerciseItem[]>
   totalItems: Ref<number>
-  queryParams: ExerciseQueryParams
+  queryParams: AdminExerciseQueryParams
   fetchData: () => Promise<void>
   handleSearch: () => void
   changePage: (page: number) => void
@@ -27,11 +26,12 @@ export function useAdminExercise(): UseAdminExerciseReturn {
     handleSearch,
     changePage,
     isLoading,
-  } = useBaseList<ExerciseItem, ExerciseQueryParams>(exerciseAPI, {
+  } = useBaseList<AdminExerciseItem, AdminExerciseQueryParams>(adminExercisesAPI, {
     page: 1,
     per_page: 10,
     keyword: '',
-    scope: 'all',
+    is_public: null,
+    creator_id: null,
     sort_by: 'updated_at',
     order: 'desc',
   })

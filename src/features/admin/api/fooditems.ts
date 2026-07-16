@@ -1,7 +1,17 @@
 import request from '@/core/http/request'
-import type { AdminFoodItemFileUploadItem, FoodImageSyncResult } from '../types'
+import type { PaginatedData } from '@/core/types'
+import type {
+  AdminFoodItem,
+  AdminFoodItemFileUploadItem,
+  AdminFoodItemQueryParams,
+  FoodImageSyncResult,
+} from '../types'
 
 export const adminFoodItemsAPI = {
+  list: (params?: AdminFoodItemQueryParams) => {
+    return request.get<PaginatedData<AdminFoodItem>>('/v1/admin/food-items/', { params })
+  },
+
   /**
    * 上傳食物項目圖片
    */

@@ -1,6 +1,15 @@
 <script setup lang="ts">
 import { resolveApiUrl } from '@/core/utils/url'
 import { useAdminFood } from '../composables/useAdminFood'
+import type { AdminFoodSortBy } from '../types'
+
+const foodSortOptions: { label: string; value: AdminFoodSortBy }[] = [
+  { label: '最近更新', value: 'updated_at' },
+  { label: '建立時間', value: 'created_at' },
+  { label: '名稱', value: 'name' },
+  { label: '熱量', value: 'calories' },
+  { label: '蛋白質', value: 'protein' },
+]
 
 const {
   isLoading,
@@ -50,12 +59,19 @@ const onFileChange = async (event: Event): Promise<void> => {
     <!-- 隱藏的檔案上傳 input -->
     <input ref="fileInputRef" type="file" accept="image/*" class="hidden" @change="onFileChange" />
 
-    <FoodListToolbar
-      v-model:keyword="queryParams.keyword"
-      v-model:scope="queryParams.scope"
-      v-model:sort-by="queryParams.sort_by"
-      v-model:order="queryParams.order"
-      :show-view-mode="false"
+    <AdminCatalogListToolbar
+      :keyword="queryParams.keyword ?? ''"
+      :is-public="queryParams.is_public ?? null"
+      :creator-id="queryParams.creator_id ?? null"
+      :sort-by="queryParams.sort_by ?? 'updated_at'"
+      :order="queryParams.order ?? 'desc'"
+      :sort-options="foodSortOptions"
+      placeholder="搜尋食物名稱與品牌..."
+      @update:keyword="queryParams.keyword = $event"
+      @update:is-public="queryParams.is_public = $event"
+      @update:creator-id="queryParams.creator_id = $event"
+      @update:sort-by="queryParams.sort_by = $event"
+      @update:order="queryParams.order = $event"
       @search="handleSearch"
     />
 
@@ -72,6 +88,11 @@ const onFileChange = async (event: Event): Promise<void> => {
         :header-cell-style="{ background: 'transparent', color: '#9CA3AF', fontWeight: 'bold' }"
       >
         <el-table-column label="ID" prop="id" width="70" />
+        <el-table-column label="建立者 ID" width="100" align="center">
+          <template #default="{ row }">
+            <span class="text-xs text-gray-500">{{ row.creator_id ?? '系統' }}</span>
+          </template>
+        </el-table-column>
 
         <el-table-column label="圖片" width="90" align="center">
           <template #default="{ row }">

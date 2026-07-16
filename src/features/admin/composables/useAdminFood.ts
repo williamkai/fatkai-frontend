@@ -1,16 +1,15 @@
 import type { Ref } from 'vue'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
-import { foodItemAPI } from '@/features/food-library/api'
-import type { FoodItem, FoodQueryParams } from '@/features/food-library/types'
 import { adminFoodItemsAPI } from '../api/fooditems'
+import type { AdminFoodItem, AdminFoodItemQueryParams } from '../types'
 
 export interface UseAdminFoodReturn {
   isLoading: Ref<boolean>
   isUploading: Ref<boolean>
   isSyncing: Ref<boolean>
-  foodList: Ref<FoodItem[]>
+  foodList: Ref<AdminFoodItem[]>
   totalItems: Ref<number>
-  queryParams: FoodQueryParams
+  queryParams: AdminFoodItemQueryParams
   fetchData: () => Promise<void>
   handleSearch: () => void
   changePage: (page: number) => void
@@ -27,11 +26,12 @@ export function useAdminFood(): UseAdminFoodReturn {
     handleSearch,
     changePage,
     isLoading,
-  } = useBaseList<FoodItem, FoodQueryParams>(foodItemAPI, {
+  } = useBaseList<AdminFoodItem, AdminFoodItemQueryParams>(adminFoodItemsAPI, {
     page: 1,
     per_page: 10,
     keyword: '',
-    scope: 'all',
+    is_public: null,
+    creator_id: null,
     sort_by: 'updated_at',
     order: 'desc',
   })
