@@ -1,11 +1,12 @@
 # williamkai-vue-frontend — Agent Rules
 
 Single source of truth for AI coding agents (Cursor, Claude Code, Codex CLI, Copilot CLI, …) working in this repo.
-Written in English to save tokens; keep Traditional Chinese only where the *output itself* must be Chinese (see below).
+Agent-facing rules stay in English to save tokens. User-facing responses and durable reports still follow the Traditional Chinese output rules below.
 
 ## Response Language
 
 - Reply to the user in **Traditional Chinese (繁體中文)**. Code and code comments may stay in English unless the surrounding code is already Chinese.
+- Write user-readable artifacts, including `docs/code-review/current.md`, in concise Traditional Chinese. Keep code, identifiers, file paths, commands, and fixed machine-readable tokens in English when clearer or required.
 - Exceptions requiring Chinese **output** are called out explicitly in the playbooks under `docs/agent-playbooks/`.
 
 ## Agent Tool Adapters
