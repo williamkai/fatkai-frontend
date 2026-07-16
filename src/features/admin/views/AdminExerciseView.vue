@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { resolveApiUrl } from '@/core/utils/url'
 import { useAdminExercise } from '../composables/useAdminExercise'
 
 const {
@@ -16,15 +17,6 @@ const {
 
 const fileInputRef = ref<HTMLInputElement | null>(null)
 const currentUploadId = ref<number | null>(null)
-
-const apiBase = import.meta.env.VITE_API_BASE_URL || ''
-const formatImageUrl = (url?: string | null): string => {
-  if (!url) return ''
-  if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('data:')) {
-    return url
-  }
-  return `${apiBase}${url}`
-}
 
 const triggerUpload = (id: number): void => {
   currentUploadId.value = id
@@ -87,8 +79,8 @@ const onFileChange = async (event: Event): Promise<void> => {
             <div class="flex items-center justify-center">
               <el-image
                 v-if="row.image_url"
-                :src="formatImageUrl(row.image_url)"
-                :preview-src-list="[formatImageUrl(row.image_url)]"
+                :src="resolveApiUrl(row.image_url)"
+                :preview-src-list="[resolveApiUrl(row.image_url)]"
                 preview-teleported
                 fit="cover"
                 class="w-10 h-10 rounded-lg shadow-sm border border-gray-100 dark:border-zinc-800"

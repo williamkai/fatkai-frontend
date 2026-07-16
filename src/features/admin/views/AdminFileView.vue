@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { FileBoundStatus } from '../types'
 import { useAdminFile } from '../composables/useAdminFile'
+import { resolveApiUrl } from '@/core/utils/url'
 
 const {
   isLoading,
@@ -21,9 +22,6 @@ const boundStatusOptions: { label: string; value: FileBoundStatus }[] = [
   { label: '孤兒', value: 'orphan' },
   { label: '已綁定', value: 'bound' },
 ]
-
-const apiBase = import.meta.env.VITE_API_BASE_URL || ''
-const filePreviewUrl = (url: string) => `${apiBase}${url}`
 </script>
 
 <template>
@@ -101,7 +99,7 @@ const filePreviewUrl = (url: string) => `${apiBase}${url}`
         <el-table-column label="預覽" width="80" align="center">
           <template #default="{ row }">
             <a
-              :href="filePreviewUrl(row.url)"
+              :href="resolveApiUrl(row.url)"
               target="_blank"
               class="text-blue-500 hover:text-blue-700"
             >

@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { isIconImageUrlString } from '@/core/utils/iconDisplay'
+import { resolveApiUrl } from '@/core/utils/url'
+
 import type { FoodItem } from '../types'
 
 const props = withDefaults(
@@ -13,19 +15,8 @@ const props = withDefaults(
   },
 )
 
-const apiBase = import.meta.env.VITE_API_BASE_URL || ''
 const displayIcon = computed(() => {
-  if (props.food.image_url) {
-    if (
-      props.food.image_url.startsWith('http://') ||
-      props.food.image_url.startsWith('https://') ||
-      props.food.image_url.startsWith('data:')
-    ) {
-      return props.food.image_url
-    }
-    return `${apiBase}${props.food.image_url}`
-  }
-  return props.icon
+  return props.food.image_url ? resolveApiUrl(props.food.image_url) : props.icon
 })
 const isIconImageUrl = computed(() => isIconImageUrlString(displayIcon.value))
 
@@ -55,7 +46,12 @@ const caloriesColor = (cal: number) => {
       <div
         class="w-10 h-10 rounded-full bg-indigo-50 dark:bg-indigo-900/20 flex items-center justify-center text-lg overflow-hidden shrink-0"
       >
-        <img v-if="isIconImageUrl" :src="displayIcon" alt="" class="h-full w-full object-contain p-0.5" />
+        <img
+          v-if="isIconImageUrl"
+          :src="displayIcon"
+          alt=""
+          class="h-full w-full object-contain p-0.5"
+        />
         <span v-else>{{ displayIcon }}</span>
       </div>
     </template>
