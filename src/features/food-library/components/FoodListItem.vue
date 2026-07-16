@@ -44,39 +44,33 @@ const caloriesColor = (cal: number) => {
   <BaseListItem>
     <template #prefix>
       <div
-        class="w-10 h-10 rounded-full bg-indigo-50 dark:bg-indigo-900/20 flex items-center justify-center text-lg overflow-hidden shrink-0"
+        class="w-12 h-12 rounded-lg bg-indigo-50 dark:bg-indigo-900/20 flex items-center justify-center text-lg overflow-hidden shrink-0"
       >
-        <img
-          v-if="isIconImageUrl"
-          :src="displayIcon"
-          alt=""
-          class="h-full w-full object-contain p-0.5"
-        />
+        <img v-if="isIconImageUrl" :src="displayIcon" alt="" class="h-full w-full object-cover" />
         <span v-else>{{ displayIcon }}</span>
       </div>
     </template>
 
-    <div class="grid grid-cols-12 gap-4 items-center">
-      <div class="col-span-12 sm:col-span-5">
-        <FoodNameBrandStack :name="food.name" :brand="food.brand" />
+    <div class="flex items-center gap-4">
+      <div class="flex-1 min-w-0">
+        <FoodNameBrandStack :name="food.name" :brand="food.brand" name-min-height-class="min-h-9" />
         <p class="text-xs text-gray-400 mt-0.5">
           {{ food.serving_amount }}{{ food.serving_unit }} / 份
         </p>
       </div>
 
-      <div class="col-span-12 sm:col-span-3">
-        <span class="font-bold text-sm" :class="caloriesColor(food.calories)">
+      <div class="shrink-0 text-right">
+        <p class="font-bold text-sm" :class="caloriesColor(food.calories)">
           {{ food.calories }}
-        </span>
-        <span class="text-xs text-gray-400 ml-1">kcal</span>
-      </div>
-
-      <div
-        class="col-span-12 sm:col-span-4 text-xs text-gray-500 dark:text-gray-400 flex flex-wrap gap-x-2 gap-y-0.5"
-      >
-        <span>P: {{ food.protein }}g</span>
-        <span>C: {{ food.carbohydrates }}g</span>
-        <span>F: {{ food.fat }}g</span>
+          <span class="text-xs text-gray-400 font-normal ml-0.5">kcal</span>
+        </p>
+        <p
+          class="text-xs text-gray-500 dark:text-gray-400 flex justify-end gap-2 tabular-nums mt-0.5"
+        >
+          <span>P {{ food.protein }}g</span>
+          <span>C {{ food.carbohydrates }}g</span>
+          <span>F {{ food.fat }}g</span>
+        </p>
       </div>
     </div>
 

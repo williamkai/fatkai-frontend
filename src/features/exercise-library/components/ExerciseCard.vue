@@ -55,34 +55,32 @@ const canDelete = computed(() => {
 
 <template>
   <BaseCard no-padding class="flex flex-col h-full group relative">
-    <div :class="`h-20 bg-linear-to-r ${gradientClass} relative p-4 flex items-start gap-2`">
-      <span
-        class="bg-white/20 backdrop-blur-md text-white px-2 py-0.5 rounded text-[10px] font-bold tracking-wider shadow-sm"
-      >
-        {{ exercise.part || '全身' }}
-      </span>
-
-      <span
-        v-if="isPrivate"
-        class="bg-black/20 backdrop-blur-md text-white px-2 py-0.5 rounded text-[10px] font-bold flex items-center gap-1 shadow-sm"
-      >
-        <el-icon><i-ep-lock /></el-icon>
-      </span>
-    </div>
-
-    <div class="p-5 pt-8 flex-1 flex flex-col relative">
+    <!-- 圖片區：中型置中圖（128px），部位漸層當底色延續識別風格 -->
+    <div :class="`bg-linear-to-br ${gradientClass} relative flex items-center justify-center py-6`">
       <div
-        class="absolute -top-6 left-5 w-12 h-12 bg-white dark:bg-zinc-800 rounded-xl shadow-md flex items-center justify-center text-2xl border-2 border-white dark:border-zinc-700 z-10 overflow-hidden"
+        class="w-32 h-32 bg-white dark:bg-zinc-800 rounded-2xl shadow-md flex items-center justify-center text-4xl overflow-hidden shrink-0"
       >
-        <img
-          v-if="isIconImageUrl"
-          :src="displayIcon"
-          alt=""
-          class="h-full w-full object-contain p-1"
-        />
+        <img v-if="isIconImageUrl" :src="displayIcon" alt="" class="h-full w-full object-cover" />
         <span v-else>{{ displayIcon }}</span>
       </div>
 
+      <div class="absolute top-3 left-3 right-3 flex items-start gap-2">
+        <span
+          class="bg-white/20 backdrop-blur-md text-white px-2 py-0.5 rounded text-[10px] font-bold tracking-wider shadow-sm"
+        >
+          {{ exercise.part || '全身' }}
+        </span>
+
+        <span
+          v-if="isPrivate"
+          class="bg-black/20 backdrop-blur-md text-white px-2 py-0.5 rounded text-[10px] font-bold flex items-center gap-1 shadow-sm ml-auto"
+        >
+          <el-icon><i-ep-lock /></el-icon>
+        </span>
+      </div>
+    </div>
+
+    <div class="p-5 flex-1 flex flex-col">
       <div class="mb-3">
         <h3
           class="font-bold text-gray-900 dark:text-gray-100 text-lg leading-tight line-clamp-1"

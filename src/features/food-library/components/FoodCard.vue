@@ -66,35 +66,38 @@ const macroCalorieBarWidth = computed(() => {
 
 <template>
   <BaseCard no-padding class="flex flex-col h-full group relative">
-    <div :class="`h-20 bg-linear-to-r ${gradientClass} relative p-4 flex items-start gap-2`">
-      <span
-        v-if="food.brand"
-        class="bg-white/20 backdrop-blur-md text-white px-2 py-0.5 rounded text-[10px] font-bold tracking-wider shadow-sm truncate max-w-30"
-      >
-        {{ food.brand }}
-      </span>
-
-      <span
-        v-if="isPrivate"
-        class="bg-black/20 backdrop-blur-md text-white px-2 py-0.5 rounded text-[10px] font-bold flex items-center gap-1 shadow-sm"
-      >
-        <el-icon><i-ep-lock /></el-icon>
-      </span>
-    </div>
-
-    <div class="p-5 pt-8 flex-1 flex flex-col relative">
-      <div
-        class="absolute -top-6 left-5 w-12 h-12 bg-white dark:bg-zinc-800 rounded-xl shadow-md flex items-center justify-center text-2xl border-2 border-white dark:border-zinc-700 z-10 overflow-hidden"
-      >
-        <img
-          v-if="isIconImageUrl"
-          :src="displayIcon"
-          alt=""
-          class="h-full w-full object-contain p-1"
-        />
-        <span v-else>{{ displayIcon }}</span>
+    <!-- 圖片區：底色襯底，圖片固定尺寸置中留白，不隨卡片寬度拉伸 -->
+    <div class="bg-gray-50 dark:bg-zinc-900/40 relative flex items-center justify-center py-5">
+      <div class="w-22 h-22 rounded-xl overflow-hidden shrink-0 shadow-sm">
+        <img v-if="isIconImageUrl" :src="displayIcon" alt="" class="w-full h-full object-cover" />
+        <div
+          v-else
+          :class="`w-full h-full bg-linear-to-r ${gradientClass} flex items-center justify-center text-4xl`"
+        >
+          {{ displayIcon }}
+        </div>
       </div>
 
+      <!-- brand / private 標籤放在區塊右上角 -->
+      <div class="absolute top-2 left-1 flex items-start gap-2">
+        <span
+          v-if="food.brand"
+          class="bg-white/80 dark:bg-black/40 backdrop-blur-md text-gray-600 dark:text-gray-200 px-2 py-0.5 rounded text-[10px] font-bold tracking-wider shadow-sm truncate max-w-30"
+        >
+          {{ food.brand }}
+        </span>
+
+        <span
+          v-if="isPrivate"
+          class="bg-white/80 dark:bg-black/40 backdrop-blur-md text-gray-600 dark:text-gray-200 px-2 py-0.5 rounded text-[10px] font-bold flex items-center gap-1 shadow-sm"
+        >
+          <el-icon><i-ep-lock /></el-icon>
+        </span>
+      </div>
+    </div>
+
+    <!-- 分隔：用底色差異自然形成分界，不額外畫線 -->
+    <div class="p-5 flex-1 flex flex-col">
       <div class="mb-3">
         <FoodNameDisplay
           :name="food.name"
