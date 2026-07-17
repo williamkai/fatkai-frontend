@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { formatDateLocal, utcIsoIsLocalCalendarDay } from '@/core/utils/date'
+import { formatDateLocal, formatUtcIsoToLocalYmd } from '@/core/utils/date'
+
 import type { WorkoutLogItem } from '../types'
 
 const props = defineProps<{
@@ -15,14 +16,42 @@ const emit = defineEmits<{
 
 const today = formatDateLocal(new Date())
 
+/**
+ * 依使用者本地曆日建立訓練紀錄索引。
+ *
+ * props.logs 每次變動時只掃描一次，月份日期格與已選日期
+ * 都直接透過 Map 取得紀錄。
+ */
+const logsByLocalDate = computed(() => {
+  const index = new Map<string, WorkoutLogItem[]>()
+
+  for (const log of props.logs) {
+    const dateKey = formatUtcIsoToLocalYmd(log.start_time)
+
+    if (!dateKey) continue
+
+    const dateLogs = index.get(dateKey)
+
+    if (dateLogs) {
+      dateLogs.push(log)
+    } else {
+      index.set(dateKey, [log])
+    }
+  }
+
+  return index
+})
+
 /** 切換月份時：若 anchor 含今天則選今天，否則選該月 1 日 */
 function getDefaultSelectedDate(anchor: Date): string {
   const year = anchor.getFullYear()
   const month = anchor.getMonth() + 1
-  const [todayY, todayM] = today.split('-').map(Number)
-  if (todayY === year && todayM === month) {
+  const [todayYear, todayMonth] = today.split('-').map(Number)
+
+  if (todayYear === year && todayMonth === month) {
     return today
   }
+
   return `${year}-${String(month).padStart(2, '0')}-01`
 }
 
@@ -42,9 +71,11 @@ const calendarData = computed(() => {
   const firstDayObj = new Date(year, month, 1)
 
   let startDay = firstDayObj.getDay()
+
   startDay = startDay === 0 ? 6 : startDay - 1
 
   const days = []
+
   for (let i = 0; i < startDay; i++) {
     days.push({
       day: 0,
@@ -55,33 +86,36 @@ const calendarData = computed(() => {
     })
   }
 
-  for (let i = 1; i <= daysInMonth; i++) {
-    const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(i).padStart(2, '0')}`
-    const dayLogs = props.logs.filter((log) => utcIsoIsLocalCalendarDay(log.start_time, dateStr))
+  for (let day = 1; day <= daysInMonth; day++) {
+    const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`
 
     days.push({
-      day: i,
+      day,
       fullDate: dateStr,
-      logs: dayLogs,
+      logs: logsByLocalDate.value.get(dateStr) ?? [],
       isToday: dateStr === today,
       isSelected: selectedDate.value === dateStr,
     })
   }
+
   return days
 })
 
 const selectedDayLogs = computed(() => {
-  return props.logs.filter((log) => utcIsoIsLocalCalendarDay(log.start_time, selectedDate.value))
+  return logsByLocalDate.value.get(selectedDate.value) ?? []
 })
 
 const handleDateClick = (dateStr: string): void => {
   if (!dateStr) return
+
   selectedDate.value = dateStr
 }
 
 const getDayCellClass = (cell: (typeof calendarData.value)[number]): string[] => {
   if (!cell.day) return ['border-transparent']
+
   const classes: string[] = []
+
   if (cell.logs.length > 0) {
     classes.push(
       'border border-indigo-300 dark:border-indigo-600',
@@ -95,25 +129,36 @@ const getDayCellClass = (cell: (typeof calendarData.value)[number]): string[] =>
       'h-10 sm:h-11',
     )
   }
+
   if (cell.isToday) {
     classes.push('ring-2 ring-indigo-400 dark:ring-indigo-500')
   }
+
   if (cell.isSelected) {
     classes.push('ring-2 ring-indigo-600 dark:ring-indigo-400 z-[1]')
   }
+
   classes.push('cursor-pointer hover:brightness-95 dark:hover:brightness-110')
+
   return classes
 }
 
 const getDayNumberClass = (cell: (typeof calendarData.value)[number]): string => {
-  if (cell.isToday) return 'text-indigo-600 dark:text-indigo-400'
-  if (cell.logs.length > 0) return 'text-indigo-800 dark:text-indigo-300'
+  if (cell.isToday) {
+    return 'text-indigo-600 dark:text-indigo-400'
+  }
+
+  if (cell.logs.length > 0) {
+    return 'text-indigo-800 dark:text-indigo-300'
+  }
+
   return 'text-zinc-400 dark:text-zinc-500'
 }
 
 const monthLabel = computed(() => {
   const year = props.anchorDate.getFullYear()
   const month = props.anchorDate.getMonth() + 1
+
   return `${year} 年 ${month} 月`
 })
 
@@ -126,11 +171,11 @@ const weekDays = ['一', '二', '三', '四', '五', '六', '日']
 
     <div class="grid grid-cols-7 mb-2 gap-1">
       <div
-        v-for="wd in weekDays"
-        :key="wd"
+        v-for="weekDay in weekDays"
+        :key="weekDay"
         class="text-center text-xs sm:text-sm font-bold text-gray-400 dark:text-zinc-500 uppercase"
       >
-        {{ wd }}
+        {{ weekDay }}
       </div>
     </div>
 
@@ -141,6 +186,7 @@ const weekDays = ['一', '二', '三', '四', '五', '六', '日']
           class="relative min-w-0 rounded-lg border-transparent"
           aria-hidden="true"
         />
+
         <button
           v-else
           type="button"
@@ -161,6 +207,7 @@ const weekDays = ['一', '二', '三', '四', '五', '六', '日']
               :key="log.id"
               class="w-1 h-1 sm:w-1.5 sm:h-1.5 rounded-full bg-indigo-500"
             />
+
             <div v-if="cell.logs.length > 3" class="w-1 h-1 bg-gray-300 rounded-full" />
           </div>
         </button>
@@ -176,12 +223,14 @@ const weekDays = ['一', '二', '三', '四', '五', '六', '日']
         />
         <span>有紀錄</span>
       </div>
+
       <div class="flex items-center gap-1.5">
         <div
           class="w-3 h-3 rounded border border-dashed border-zinc-200 dark:border-zinc-600 bg-zinc-50/80 dark:bg-zinc-800/50"
         />
         <span>無紀錄</span>
       </div>
+
       <span>點選日期於下方查看訓練詳情</span>
     </div>
 

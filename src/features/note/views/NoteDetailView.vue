@@ -1,44 +1,76 @@
 <script setup lang="ts">
-const { note, isLoading, toc, visibilityLabel, goBack, goToEdit, confirmDelete, handleTocJump } =
-  useNoteDetailPageFlow()
+const {
+  note,
+  isLoading,
+  loadError,
+  toc,
+  visibilityLabel,
+  goBack,
+  goToEdit,
+  confirmDelete,
+  handleTocJump,
+} = useNoteDetailPageFlow()
 </script>
 
 <template>
   <div class="max-w-7xl mx-auto pb-24 lg:pb-12">
     <button
+      type="button"
+      class="mb-6 flex items-center text-sm text-gray-500 transition-colors hover:text-indigo-600 dark:text-gray-400 dark:hover:text-indigo-400"
       @click="goBack"
-      class="mb-6 flex items-center text-sm text-gray-500 hover:text-indigo-600 dark:text-gray-400 dark:hover:text-indigo-400 transition-colors"
     >
-      <el-icon class="mr-1"><i-ep-back /></el-icon>
+      <el-icon class="mr-1">
+        <i-ep-back />
+      </el-icon>
       返回筆記列表
     </button>
 
     <BaseLoading :active="isLoading" />
 
-    <div v-if="note && !isLoading" class="flex flex-col lg:flex-row gap-8">
+    <div
+      v-if="loadError && !isLoading"
+      class="rounded-2xl border border-gray-100 bg-white px-6 py-12 shadow-sm dark:border-zinc-800 dark:bg-zinc-900"
+    >
+      <BaseEmptyState title="無法顯示筆記" :description="loadError" />
+
+      <div class="mt-6 flex justify-center">
+        <button
+          type="button"
+          class="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-indigo-700"
+          @click="goBack"
+        >
+          返回筆記列表
+        </button>
+      </div>
+    </div>
+
+    <div v-else-if="note && !isLoading" class="flex flex-col gap-8 lg:flex-row">
       <div
-        class="flex-1 min-w-0 bg-white dark:bg-zinc-900 rounded-2xl shadow-sm border border-gray-100 dark:border-zinc-800 p-6 lg:p-10"
+        class="min-w-0 flex-1 rounded-2xl border border-gray-100 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-900 lg:p-10"
       >
-        <header class="mb-8 border-b border-gray-100 dark:border-zinc-800 pb-8">
+        <header class="mb-8 border-b border-gray-100 pb-8 dark:border-zinc-800">
           <h1
-            class="text-3xl lg:text-4xl font-extrabold text-gray-900 dark:text-white mb-4 leading-tight"
+            class="mb-4 text-3xl leading-tight font-extrabold text-gray-900 dark:text-white lg:text-4xl"
           >
             {{ note.title }}
           </h1>
 
           <div class="flex flex-wrap items-center gap-4 text-sm text-gray-500 dark:text-gray-400">
             <span
-              class="font-medium px-2.5 py-0.5 rounded-md"
+              class="rounded-md px-2.5 py-0.5 font-medium"
               :class="
                 note.visibility === 'public'
-                  ? 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300'
-                  : 'bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-gray-400'
+                  ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
+                  : 'bg-gray-100 text-gray-600 dark:bg-zinc-800 dark:text-gray-400'
               "
             >
               {{ visibilityLabel }}
             </span>
+
             <span class="flex items-center">
-              <el-icon class="mr-1"><i-ep-calendar /></el-icon>
+              <el-icon class="mr-1">
+                <i-ep-calendar />
+              </el-icon>
               更新於 {{ new Date(note.updated_at).toLocaleString() }}
             </span>
 
@@ -46,7 +78,7 @@ const { note, isLoading, toc, visibilityLabel, goBack, goToEdit, confirmDelete, 
               <span
                 v-for="tag in note.tags"
                 :key="tag"
-                class="bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 px-2.5 py-0.5 rounded-md font-medium"
+                class="rounded-md bg-indigo-50 px-2.5 py-0.5 font-medium text-indigo-600 dark:bg-indigo-900/30 dark:text-indigo-400"
               >
                 #{{ tag.trim() }}
               </span>
@@ -57,7 +89,7 @@ const { note, isLoading, toc, visibilityLabel, goBack, goToEdit, confirmDelete, 
         <VditorPreview :content="note.content" />
       </div>
 
-      <aside class="w-full lg:w-62 shrink-0">
+      <aside class="w-full shrink-0 lg:w-62">
         <div class="sticky top-24 space-y-6">
           <NoteDetailSidebar
             :toc="toc"

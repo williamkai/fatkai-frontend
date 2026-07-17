@@ -17,6 +17,7 @@ interface Props<TValue extends string> {
 type Visibility = 'all' | 'public' | 'private'
 
 const props = defineProps<Props<TSortBy>>()
+
 const emit = defineEmits<{
   (e: 'update:keyword', value: string): void
   (e: 'update:isPublic', value: boolean | null): void
@@ -25,6 +26,7 @@ const emit = defineEmits<{
   (e: 'update:order', value: 'asc' | 'desc'): void
   (e: 'search'): void
 }>()
+
 const creatorIdError = ref('')
 
 const visibilityOptions: { label: string; value: Visibility }[] = [
@@ -35,7 +37,12 @@ const visibilityOptions: { label: string; value: Visibility }[] = [
 
 const currentVisibility = computed<Visibility>(() => {
   if (props.isPublic === null) return 'all'
+
   return props.isPublic ? 'public' : 'private'
+})
+
+const orderLabel = computed(() => {
+  return props.order === 'asc' ? '目前為升冪，切換為降冪' : '目前為降冪，切換為升冪'
 })
 
 const triggerSearch = async (): Promise<void> => {
@@ -45,13 +52,15 @@ const triggerSearch = async (): Promise<void> => {
 
 const handleVisibilityChange = (value: Visibility): void => {
   const isPublic = value === 'all' ? null : value === 'public'
+
   emit('update:isPublic', isPublic)
   void triggerSearch()
 }
 
 const handleCreatorIdInput = (event: Event): void => {
   const input = event.target as HTMLInputElement
-  const rawValue = input.value
+  const rawValue = input.value.trim()
+
   if (!rawValue) {
     creatorIdError.value = ''
     emit('update:creatorId', null)
@@ -59,6 +68,7 @@ const handleCreatorIdInput = (event: Event): void => {
   }
 
   const creatorId = Number(rawValue)
+
   if (!Number.isInteger(creatorId) || creatorId <= 0) {
     input.value = ''
     creatorIdError.value = '建立者 ID 必須是大於 0 的整數，已清除篩選'
@@ -96,18 +106,19 @@ const toggleOrder = (): void => {
     @search="emit('search')"
   >
     <template #actions>
-      <div
-        class="flex items-center bg-white dark:bg-zinc-800 border border-gray-100 dark:border-zinc-700 rounded-xl p-0.5 shadow-sm"
-      >
+      <div class="flex items-center gap-2">
         <el-select
           :model-value="sortBy"
-          style="width: 120px"
-          size="small"
+          aria-label="排序欄位"
+          style="width: 144px"
           @update:model-value="handleSortChange"
         >
           <template #prefix>
-            <el-icon class="text-gray-400"><i-ep-sort /></el-icon>
+            <el-icon class="text-gray-400">
+              <i-ep-sort />
+            </el-icon>
           </template>
+
           <el-option
             v-for="option in sortOptions"
             :key="option.value"
@@ -116,17 +127,16 @@ const toggleOrder = (): void => {
           />
         </el-select>
 
-        <div class="w-px h-4 bg-gray-100 dark:bg-zinc-700 mx-1"></div>
-
         <button
           type="button"
-          class="p-2 text-gray-400 hover:text-indigo-600 transition-colors active:scale-90"
-          title="切換排序方向"
+          class="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-gray-200 bg-white text-gray-500 shadow-sm transition-colors hover:border-indigo-300 hover:text-indigo-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400 dark:hover:border-indigo-700 dark:hover:text-indigo-400"
+          :title="orderLabel"
+          :aria-label="orderLabel"
           @click="toggleOrder"
         >
           <el-icon
-            :class="{ 'rotate-180': order === 'asc' }"
             class="transition-transform duration-300"
+            :class="{ 'rotate-180': order === 'asc' }"
           >
             <i-ep-sort />
           </el-icon>
@@ -136,67 +146,63 @@ const toggleOrder = (): void => {
 
     <template #bottom>
       <div
-        class="bg-white dark:bg-zinc-800 p-3 rounded-2xl shadow-sm border border-gray-100 dark:border-zinc-700 flex flex-wrap items-center gap-3"
+        class="flex flex-col gap-4 rounded-2xl border border-gray-100 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900 sm:flex-row sm:items-start sm:justify-between"
       >
-        <span class="text-xs font-bold text-gray-500 dark:text-zinc-400">公開狀態</span>
-        <div class="flex rounded-xl bg-gray-100 dark:bg-zinc-900 p-1">
-          <button
-            v-for="option in visibilityOptions"
-            :key="option.value"
-            type="button"
-            class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all"
-            :class="
-              currentVisibility === option.value
-                ? 'bg-white dark:bg-zinc-700 text-indigo-600 shadow-sm'
-                : 'text-gray-500 dark:text-zinc-400'
-            "
-            @click="handleVisibilityChange(option.value)"
-          >
-            {{ option.label }}
-          </button>
+        <div class="space-y-2">
+          <span class="block text-xs font-bold text-gray-500 dark:text-zinc-400"> 公開狀態 </span>
+
+          <el-segmented
+            :model-value="currentVisibility"
+            :options="visibilityOptions"
+            @change="(value: Visibility) => handleVisibilityChange(value)"
+          />
         </div>
 
-        <div class="flex flex-col items-end gap-1 sm:ml-auto">
-          <div class="flex items-center gap-2">
-            <label
-              for="admin-catalog-creator-id"
-              class="text-xs font-bold text-gray-500 dark:text-zinc-400"
+        <div class="space-y-2">
+          <label
+            for="admin-catalog-creator-id"
+            class="block text-xs font-bold text-gray-500 dark:text-zinc-400"
+          >
+            建立者 ID
+          </label>
+
+          <div class="relative w-full sm:w-44">
+            <input
+              id="admin-catalog-creator-id"
+              :value="creatorId ?? ''"
+              :aria-invalid="creatorIdError ? 'true' : 'false'"
+              :aria-describedby="creatorIdError ? 'admin-catalog-creator-id-error' : undefined"
+              type="number"
+              min="1"
+              step="1"
+              placeholder="全部建立者"
+              class="h-11 w-full rounded-xl border border-gray-200 bg-white px-3 pr-11 text-sm text-gray-700 outline-none transition-colors focus:border-indigo-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
+              @input="handleCreatorIdInput"
+              @change="triggerSearch"
+              @keyup.enter="triggerSearch"
+            />
+
+            <button
+              v-if="creatorId !== null"
+              type="button"
+              class="absolute right-0 top-0 inline-flex h-11 w-11 items-center justify-center rounded-r-xl text-gray-400 transition-colors hover:text-red-500"
+              title="清除建立者篩選"
+              aria-label="清除建立者篩選"
+              @click="clearCreatorId"
             >
-              建立者 ID
-            </label>
-            <div class="relative">
-              <input
-                id="admin-catalog-creator-id"
-                :value="creatorId ?? ''"
-                :aria-invalid="creatorIdError ? 'true' : 'false'"
-                aria-describedby="admin-catalog-creator-id-error"
-                type="number"
-                min="1"
-                step="1"
-                placeholder="全部"
-                class="w-28 h-8 rounded-lg border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 pr-8 text-sm text-gray-700 dark:text-zinc-200 outline-none focus:border-indigo-500"
-                @input="handleCreatorIdInput"
-                @change="triggerSearch"
-                @keyup.enter="triggerSearch"
-              />
-              <button
-                v-if="creatorId !== null"
-                type="button"
-                class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-red-500"
-                title="清除建立者篩選"
-                @click="clearCreatorId"
-              >
-                <el-icon><i-ep-close /></el-icon>
-              </button>
-            </div>
+              <el-icon>
+                <i-ep-close />
+              </el-icon>
+            </button>
           </div>
-          <span
+
+          <p
             v-if="creatorIdError"
             id="admin-catalog-creator-id-error"
-            class="text-xs text-red-500"
+            class="max-w-56 text-xs text-red-500"
           >
             {{ creatorIdError }}
-          </span>
+          </p>
         </div>
       </div>
     </template>
@@ -205,7 +211,6 @@ const toggleOrder = (): void => {
 
 <style scoped>
 :deep(.el-select__wrapper) {
-  box-shadow: none !important;
-  background-color: transparent !important;
+  min-height: 44px;
 }
 </style>

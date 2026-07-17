@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { FormInstance, FormRules } from 'element-plus'
+
 import TurnstileField from '../components/TurnstileField.vue'
 import type { LoginData } from '../types'
 
@@ -9,12 +10,13 @@ const formRef = ref<FormInstance>()
 const turnstileFieldRef = ref<InstanceType<typeof TurnstileField> | null>(null)
 
 type LoginFormFields = Pick<LoginData, 'username' | 'password'>
+
 const rules = reactive<FormRules<LoginFormFields>>({
   username: [{ required: true, message: '請輸入帳號', trigger: 'blur' }],
   password: [{ required: true, message: '請輸入密碼', trigger: 'blur' }],
 })
 
-const handleSubmit = () => {
+const handleSubmit = (): void => {
   void submitLogin(formRef.value, () => turnstileFieldRef.value?.reset())
 }
 </script>
@@ -28,6 +30,7 @@ const handleSubmit = () => {
         >
           歡迎回來
         </h2>
+
         <p class="text-sm text-gray-500 dark:text-gray-400">Kai Studio 個人管理系統</p>
       </div>
 
@@ -39,27 +42,45 @@ const handleSubmit = () => {
         @submit.prevent="handleSubmit"
       >
         <div class="space-y-2">
-          <label class="text-sm font-bold text-gray-700 dark:text-gray-300 ml-1">帳號</label>
+          <label
+            for="login-username"
+            class="text-sm font-bold text-gray-700 dark:text-gray-300 ml-1"
+          >
+            帳號
+          </label>
+
           <el-form-item prop="username" class="mb-0!">
             <el-input
+              id="login-username"
               v-model="loginForm.username"
+              name="username"
               size="large"
               placeholder="請輸入帳號"
               autocomplete="username"
               class="custom-input app-form-input-auth app-form-input-focus-indigo"
             >
               <template #prefix>
-                <el-icon><i-ep-user /></el-icon>
+                <el-icon>
+                  <i-ep-user />
+                </el-icon>
               </template>
             </el-input>
           </el-form-item>
         </div>
 
         <div class="space-y-2">
-          <label class="text-sm font-bold text-gray-700 dark:text-gray-300 ml-1">密碼</label>
+          <label
+            for="login-password"
+            class="text-sm font-bold text-gray-700 dark:text-gray-300 ml-1"
+          >
+            密碼
+          </label>
+
           <el-form-item prop="password" class="mb-0!">
             <el-input
+              id="login-password"
               v-model="loginForm.password"
+              name="password"
               type="password"
               size="large"
               placeholder="••••••••"
@@ -68,7 +89,9 @@ const handleSubmit = () => {
               class="custom-input app-form-input-auth app-form-input-focus-indigo"
             >
               <template #prefix>
-                <el-icon><i-ep-lock /></el-icon>
+                <el-icon>
+                  <i-ep-lock />
+                </el-icon>
               </template>
             </el-input>
           </el-form-item>
@@ -90,6 +113,7 @@ const handleSubmit = () => {
         >
           {{ isLoading ? '驗證中...' : '立即登入' }}
         </el-button>
+
         <div class="text-center mt-4">
           <router-link
             to="/register"
@@ -99,10 +123,11 @@ const handleSubmit = () => {
           </router-link>
         </div>
 
-        <el-divider class="my-4!"> </el-divider>
+        <el-divider class="my-4!" />
 
         <el-button
           size="large"
+          native-type="button"
           :loading="isLoading"
           class="w-full rounded-xl! h-12! font-bold! border-gray-300! hover:border-gray-400! text-gray-700! dark:text-gray-200! dark:border-gray-600! dark:hover:border-gray-500!"
           @click="startGoogleLogin"
@@ -113,6 +138,7 @@ const handleSubmit = () => {
               class="w-5 h-5 mr-2 flex-shrink-0"
               viewBox="0 0 24 24"
               xmlns="http://www.w3.org/2000/svg"
+              aria-hidden="true"
             >
               <path
                 d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
@@ -131,6 +157,7 @@ const handleSubmit = () => {
                 fill="#EA4335"
               />
             </svg>
+
             使用 Google 登入
           </template>
         </el-button>

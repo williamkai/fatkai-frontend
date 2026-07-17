@@ -1,7 +1,11 @@
 import type { Ref } from 'vue'
+
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
+
 import { adminFoodItemsAPI } from '../api/fooditems'
 import type { AdminFoodItem, AdminFoodItemQueryParams } from '../types'
+
+const IMAGE_OPERATION_IN_PROGRESS_MSG = '目前有圖片操作進行中，請稍後再試'
 
 export interface UseAdminFoodReturn {
   isLoading: Ref<boolean>
@@ -39,19 +43,33 @@ export function useAdminFood(): UseAdminFoodReturn {
   const isUploading = ref(false)
   const isSyncing = ref(false)
 
+  const isImageOperationInProgress = (): boolean => {
+    return isUploading.value || isSyncing.value
+  }
+
   const uploadImage = async (id: number, file: File): Promise<boolean> => {
+    if (isImageOperationInProgress()) {
+      ElMessage.warning(IMAGE_OPERATION_IN_PROGRESS_MSG)
+      return false
+    }
+
     isUploading.value = true
+
     try {
       const res = await adminFoodItemsAPI.upload(id, file)
+
       if (res.result) {
         ElMessage.success('圖片上傳成功')
-        // 上傳成功後，更新本地列表中該食物的圖片 URL
-        const food = foodList.value.find((f) => f.id === id)
+
+        const food = foodList.value.find((item) => item.id === id)
+
         if (food) {
           food.image_url = res.data.url
         }
+
         return true
       }
+
       ElMessage.error(res.message || '圖片上傳失敗')
       return false
     } catch (error: unknown) {
@@ -63,9 +81,16 @@ export function useAdminFood(): UseAdminFoodReturn {
   }
 
   const syncImages = async (id: number): Promise<void> => {
+    if (isImageOperationInProgress()) {
+      ElMessage.warning(IMAGE_OPERATION_IN_PROGRESS_MSG)
+      return
+    }
+
     isSyncing.value = true
+
     try {
       const res = await adminFoodItemsAPI.syncForkImages(id)
+
       if (res.result) {
         ElMessage.success(`同步完成！已更新 ${res.data.updated_count} 個 Fork 的圖片`)
       } else {

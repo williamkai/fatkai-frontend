@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { formatDateLocal, utcIsoIsLocalCalendarDay } from '@/core/utils/date'
+import { formatDateLocal, formatUtcIsoToLocalYmd } from '@/core/utils/date'
+
 import type { WorkoutLogItem } from '../types'
 
 const props = defineProps<{
@@ -15,12 +16,39 @@ const emit = defineEmits<{
 
 const selectedDateStr = ref(formatDateLocal(new Date()))
 
+/**
+ * 依使用者本地曆日建立訓練紀錄索引。
+ *
+ * props.logs 每次變動時只掃描一次，日期格之後直接透過 Map 查詢，
+ * 避免每週 7 天各自對完整 logs 執行 filter。
+ */
+const logsByLocalDate = computed(() => {
+  const index = new Map<string, WorkoutLogItem[]>()
+
+  for (const log of props.logs) {
+    const dateKey = formatUtcIsoToLocalYmd(log.start_time)
+
+    if (!dateKey) continue
+
+    const dateLogs = index.get(dateKey)
+
+    if (dateLogs) {
+      dateLogs.push(log)
+    } else {
+      index.set(dateKey, [log])
+    }
+  }
+
+  return index
+})
+
 watch(
   () => props.anchorDate,
   (newAnchor) => {
     const startOfWeek = new Date(newAnchor)
     const day = startOfWeek.getDay()
     const diff = startOfWeek.getDate() - day + (day === 0 ? -6 : 1)
+
     startOfWeek.setDate(diff)
     selectedDateStr.value = formatDateLocal(startOfWeek)
   },
@@ -30,16 +58,18 @@ const weeklyData = computed(() => {
   const startOfWeek = new Date(props.anchorDate)
   const day = startOfWeek.getDay()
   const diff = startOfWeek.getDate() - day + (day === 0 ? -6 : 1)
+
   startOfWeek.setDate(diff)
 
   const days = []
+
   for (let i = 0; i < 7; i++) {
     const current = new Date(startOfWeek)
+
     current.setDate(startOfWeek.getDate() + i)
+
     const dateStr = formatDateLocal(current)
-    const dayLogs = props.logs.filter((log) =>
-      utcIsoIsLocalCalendarDay(log.start_time ?? '', dateStr),
-    )
+    const dayLogs = logsByLocalDate.value.get(dateStr) ?? []
     const isToday = dateStr === formatDateLocal(new Date())
 
     days.push({
@@ -50,17 +80,19 @@ const weeklyData = computed(() => {
       isToday,
     })
   }
+
   return days
 })
 
 const selectedDayData = computed(() => {
-  const found = weeklyData.value.find((d) => d.dateStr === selectedDateStr.value)
-  return found || weeklyData.value[0] || null
+  const found = weeklyData.value.find((day) => day.dateStr === selectedDateStr.value)
+
+  return found ?? weeklyData.value[0] ?? null
 })
 
 const quickTags = ['胸部訓練', '背部訓練', '腿部訓練', '肩部訓練', '手臂訓練', '核心/有氧']
 
-const handleDayClick = (dateStr: string) => {
+const handleDayClick = (dateStr: string): void => {
   selectedDateStr.value = dateStr
 }
 </script>
@@ -74,7 +106,6 @@ const handleDayClick = (dateStr: string) => {
         <div
           v-for="day in weeklyData"
           :key="day.dateStr"
-          @click="handleDayClick(day.dateStr)"
           class="flex-none w-20 md:w-auto p-3 rounded-2xl cursor-pointer transition-all duration-300 flex flex-col items-center gap-1 border-2"
           :class="[
             selectedDateStr === day.dateStr
@@ -84,6 +115,7 @@ const handleDayClick = (dateStr: string) => {
               ? 'ring-2 ring-indigo-100 dark:ring-indigo-900'
               : '',
           ]"
+          @click="handleDayClick(day.dateStr)"
         >
           <span
             class="text-[10px] font-bold uppercase tracking-widest"
@@ -91,6 +123,7 @@ const handleDayClick = (dateStr: string) => {
           >
             {{ day.dayName }}
           </span>
+
           <span
             class="text-lg font-black font-mono"
             :class="
@@ -106,7 +139,7 @@ const handleDayClick = (dateStr: string) => {
               :key="n"
               class="w-1 h-1 rounded-full"
               :class="selectedDateStr === day.dateStr ? 'bg-white' : 'bg-indigo-400'"
-            ></div>
+            />
           </div>
         </div>
       </div>
@@ -124,29 +157,36 @@ const handleDayClick = (dateStr: string) => {
           />
 
           <button
-            @click="emit('quick-create', day.dateStr, '日常訓練')"
+            type="button"
             class="w-full h-24 rounded-2xl border-2 border-dashed border-gray-100 dark:border-zinc-800 hover:border-indigo-200 dark:hover:border-indigo-700 bg-gray-50/30 dark:bg-zinc-900/30 transition-all flex flex-col items-center justify-center gap-1 group"
+            @click="emit('quick-create', day.dateStr, '日常訓練')"
           >
-            <el-icon class="text-gray-300 group-hover:text-indigo-400 transition-colors"
-              ><i-ep-plus
-            /></el-icon>
-            <span class="text-[10px] font-bold text-gray-300 group-hover:text-indigo-400">ADD</span>
+            <el-icon class="text-gray-300 group-hover:text-indigo-400 transition-colors">
+              <i-ep-plus />
+            </el-icon>
+
+            <span class="text-[10px] font-bold text-gray-300 group-hover:text-indigo-400">
+              ADD
+            </span>
           </button>
         </div>
       </div>
     </div>
 
     <div class="md:hidden space-y-4">
-      <div v-if="selectedDayData?.logs && selectedDayData.logs.length > 0" class="space-y-3">
+      <div v-if="selectedDayData?.logs.length" class="space-y-3">
         <div class="flex items-center justify-between px-2">
           <h3 class="font-bold text-gray-400 text-xs uppercase tracking-widest">當日紀錄</h3>
+
           <button
-            @click="emit('quick-create', selectedDateStr, '日常訓練')"
+            type="button"
             class="text-indigo-600 text-xs font-bold"
+            @click="emit('quick-create', selectedDateStr, '日常訓練')"
           >
             + 新增
           </button>
         </div>
+
         <WorkoutLogCard
           v-for="log in selectedDayData.logs"
           :key="log.id"
@@ -162,7 +202,7 @@ const handleDayClick = (dateStr: string) => {
       >
         <div
           class="absolute -right-4 -top-4 w-24 h-24 bg-indigo-50 dark:bg-indigo-900/10 rounded-full blur-2xl opacity-0 group-hover:opacity-100 transition-opacity"
-        ></div>
+        />
 
         <div class="relative z-10">
           <div
@@ -170,19 +210,22 @@ const handleDayClick = (dateStr: string) => {
           >
             ☕
           </div>
+
           <h3 class="text-gray-900 dark:text-white font-black text-lg mb-1">
             休息是為了走更長遠的路
           </h3>
+
           <p class="text-[10px] text-gray-400 uppercase tracking-[0.2em] font-bold">
-            RECHARGE & RECOVERY
+            RECHARGE &amp; RECOVERY
           </p>
 
           <div class="mt-8 flex flex-wrap justify-center gap-2 px-6">
             <button
               v-for="tag in quickTags"
               :key="tag"
-              @click="emit('quick-create', selectedDateStr, tag)"
+              type="button"
               class="px-4 py-2 rounded-xl bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 text-xs font-bold active:scale-95 transition-all border border-indigo-100 dark:border-transparent hover:bg-indigo-100"
+              @click="emit('quick-create', selectedDateStr, tag)"
             >
               + {{ tag.split(' ')[0] }}
             </button>
@@ -197,6 +240,7 @@ const handleDayClick = (dateStr: string) => {
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;

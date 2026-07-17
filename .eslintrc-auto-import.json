@@ -26,6 +26,8 @@
     "MaybeRef": true,
     "MaybeRefOrGetter": true,
     "NoteEditFormState": true,
+    "ONBOARDING_CALORIE_OFFSET_MAX": true,
+    "ONBOARDING_CALORIE_OFFSET_MIN": true,
     "ONBOARDING_PROFILE_STEP_COUNT": true,
     "PropType": true,
     "Ref": true,

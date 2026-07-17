@@ -52,7 +52,6 @@ export const ACTIVITY_LEVEL_LABEL: Record<ActivityLevel, string> = {
   [ActivityLevel.MODERATE]: '中度 (每週 3-5 天)',
   [ActivityLevel.ACTIVE]: '高度 (每週 6-7 天)',
   [ActivityLevel.VERY_ACTIVE]: '極高 (每天高強度)',
-  [ActivityLevel.EXTRA_ACTIVE]: '極端 (運動員/勞力密集)',
 }
 
 /** 輸入 UI 精度（對齊 fatkai-api numeric.py；不做業務 round） */
