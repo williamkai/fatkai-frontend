@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { NOTE_VISIBILITY_OPTIONS } from '../constants/noteVisibility'
 
-const { isEditMode, isLoading, isSaving, form, handleSave, goBack } = useNoteEditFlow()
+const { isEditMode, isLoading, isSaving, isUploadPending, form, setUploadPending, handleSave, goBack } =
+  useNoteEditFlow()
 </script>
 
 <template>
@@ -11,7 +12,8 @@ const { isEditMode, isLoading, isSaving, form, handleSave, goBack } = useNoteEdi
     >
       <button
         type="button"
-        class="text-gray-400 hover:text-gray-600 font-bold flex items-center gap-1 transition-colors"
+        :disabled="isSaving || isUploadPending"
+        class="text-gray-400 hover:text-gray-600 font-bold flex items-center gap-1 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
         @click="goBack"
       >
         <el-icon>
@@ -21,13 +23,16 @@ const { isEditMode, isLoading, isSaving, form, handleSave, goBack } = useNoteEdi
       </button>
 
       <div class="flex items-center gap-4">
-        <span v-if="isSaving" class="text-xs text-indigo-500 animate-pulse font-bold">
+        <span v-if="isUploadPending" class="text-xs text-indigo-500 animate-pulse font-bold">
+          圖片上傳中...
+        </span>
+        <span v-else-if="isSaving" class="text-xs text-indigo-500 animate-pulse font-bold">
           同步中...
         </span>
 
         <button
           type="button"
-          :disabled="isSaving"
+          :disabled="isSaving || isUploadPending"
           class="px-8 py-2.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-black rounded-2xl shadow-xl shadow-indigo-500/30 transition-all active:scale-95"
           @click="handleSave"
         >
@@ -53,7 +58,7 @@ const { isEditMode, isLoading, isSaving, form, handleSave, goBack } = useNoteEdi
       </div>
 
       <BaseCard class="p-2! border-none! shadow-none!">
-        <VditorEditor v-model="form.content" />
+        <VditorEditor v-model="form.content" @upload-pending-change="setUploadPending" />
       </BaseCard>
 
       <div class="app-card rounded-3xl p-6 flex items-center gap-4">

@@ -5,6 +5,7 @@ import Vditor from 'vditor'
 import 'vditor/dist/index.css'
 import { useNoteUpload } from '../composables/useNoteUpload'
 import { NOTE_CONTENT_LINE_HEIGHT } from '../constants/noteReaderFont'
+import { VDITOR_ASSET_CDN, VDITOR_EMOJI_PATH } from '../constants/vditorAssets'
 import { getVditorCodeHighlightStyle } from '../constants/vditorHighlightTheme'
 
 /** 與 Vditor 預設工具列一致，但移除內建全螢幕（避免與版面／z-index 衝突） */
@@ -78,6 +79,7 @@ const props = withDefaults(
 
 const emit = defineEmits<{
   (e: 'update:modelValue', value: string): void
+  (e: 'upload-pending-change', isPending: boolean): void
 }>()
 
 function clampEditorHeight(px: number): number {
@@ -89,6 +91,7 @@ const vditorInstance = ref<Vditor | null>(null)
 const isMounted = ref(false)
 const isVditorReady = ref(false)
 const editorHeight = ref(clampEditorHeight(props.initialEditorHeight))
+const pendingUploadCount = ref(0)
 
 const themeStore = useThemeStore()
 const noteReaderStore = useNoteReaderStore()
@@ -122,11 +125,48 @@ const applyEditorHeightToVditor = (): void => {
   inst.vditor.element.style.height = `${editorHeight.value}px`
 }
 
+const updateUploadPendingState = (change: 1 | -1): void => {
+  pendingUploadCount.value = Math.max(0, pendingUploadCount.value + change)
+  emit('upload-pending-change', pendingUploadCount.value > 0)
+}
+
+const handleImageUpload = async (files: File[]): Promise<string | null> => {
+  const file = files[0]
+
+  if (!file) {
+    return '沒有讀取到檔案'
+  }
+
+  updateUploadPendingState(1)
+  try {
+    const { markdown, error } = await uploadImage(file)
+
+    if (markdown) {
+      /*
+       * markdown 是 Markdown 內容，必須使用 insertMD。
+       * 不可使用 insertValue，避免字串經 HTML template 路徑解析，
+       * 使惡意檔名中的 HTML 被建立成真實 DOM。
+       */
+      vditorInstance.value?.insertMD(markdown)
+      return null
+    }
+
+    return error
+  } finally {
+    // Markdown 已插入（或上傳失敗）後才解除儲存／返回鎖，避免 Note payload 漏掉圖片。
+    updateUploadPendingState(-1)
+  }
+}
+
 const initVditor = (): void => {
   if (!isMounted.value || !vditorRef.value) return
 
   vditorInstance.value = new Vditor(vditorRef.value, {
+    cdn: VDITOR_ASSET_CDN,
     height: editorHeight.value,
+    hint: {
+      emojiPath: VDITOR_EMOJI_PATH,
+    },
     toolbar: vditorToolbar.value,
     mode: 'ir',
     customWysiwygToolbar: noopCustomWysiwygToolbar,
@@ -139,27 +179,8 @@ const initVditor = (): void => {
     },
     upload: {
       accept: 'image/jpeg, image/png, image/gif, image/webp',
-      handler: (async (files: File[]): Promise<string | null> => {
-        const file = files[0]
-
-        if (!file) {
-          return '沒有讀取到檔案'
-        }
-
-        const { markdown, error } = await uploadImage(file)
-
-        if (markdown) {
-          /*
-           * markdown 是 Markdown 內容，必須使用 insertMD。
-           * 不可使用 insertValue，避免字串經 HTML template 路徑解析，
-           * 使惡意檔名中的 HTML 被建立成真實 DOM。
-           */
-          vditorInstance.value?.insertMD(markdown)
-          return null
-        }
-
-        return error
-      }) as (files: File[]) => string | Promise<string> | Promise<null> | null,
+      multiple: false,
+      handler: handleImageUpload as (files: File[]) => string | Promise<string> | Promise<null> | null,
     },
     preview: {
       hljs: {

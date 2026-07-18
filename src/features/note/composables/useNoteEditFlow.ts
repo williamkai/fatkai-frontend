@@ -14,7 +14,9 @@ export interface UseNoteEditFlowReturn {
   isEditMode: ComputedRef<boolean>
   isLoading: Ref<boolean>
   isSaving: Ref<boolean>
+  isUploadPending: Ref<boolean>
   form: NoteEditFormState
+  setUploadPending: (isPending: boolean) => void
   handleSave: () => Promise<void>
   goBack: () => void
 }
@@ -26,6 +28,9 @@ export function useNoteEditFlow(): UseNoteEditFlowReturn {
   const isEditMode = computed(() => !!noteId)
 
   const { isLoading, isSaving, getNote, createNote, updateNote } = useNote()
+  const isUploadPending = ref(false)
+  let saveSequence = 0
+  let isUnmounted = false
 
   const form = reactive<NoteEditFormState>({
     title: '',
@@ -48,10 +53,18 @@ export function useNoteEditFlow(): UseNoteEditFlowReturn {
   }
 
   const handleSave = async (): Promise<void> => {
+    if (isSaving.value) return
+    if (isUploadPending.value) {
+      ElMessage.warning('圖片上傳中，完成後才能儲存筆記')
+      return
+    }
+
     if (!form.title.trim() || !form.content.trim()) {
       ElMessage.warning('標題與內容為必填')
       return
     }
+
+    const saveId = ++saveSequence
 
     const formattedTags =
       typeof form.tags === 'string'
@@ -68,7 +81,7 @@ export function useNoteEditFlow(): UseNoteEditFlowReturn {
         tags: formattedTags,
         visibility: form.visibility,
       })
-      if (success) {
+      if (success && !isUnmounted && saveId === saveSequence) {
         void router.push({ name: 'NoteDetail', params: { id: noteId } })
       }
     } else {
@@ -78,25 +91,37 @@ export function useNoteEditFlow(): UseNoteEditFlowReturn {
         tags: formattedTags,
         visibility: form.visibility,
       })
-      if (res) {
+      if (res && !isUnmounted && saveId === saveSequence) {
         void router.push({ name: 'NoteDetail', params: { id: res.id } })
       }
     }
   }
 
   const goBack = (): void => {
+    if (isSaving.value || isUploadPending.value) return
     router.back()
+  }
+
+  const setUploadPending = (isPending: boolean): void => {
+    isUploadPending.value = isPending
   }
 
   onMounted(() => {
     void loadInitialData()
   })
 
+  onUnmounted(() => {
+    isUnmounted = true
+    saveSequence += 1
+  })
+
   return {
     isEditMode,
     isLoading,
     isSaving,
+    isUploadPending,
     form,
+    setUploadPending,
     handleSave,
     goBack,
   }

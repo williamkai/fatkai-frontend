@@ -118,6 +118,8 @@ export default defineConfig(({ command, mode }) => {
       },
       workbox: {
         navigateFallback: 'index.html',
+        // Vditor 的進階 Markdown runtime 資源約 23 MB，改在功能使用時從同源載入。
+        globIgnores: ['vditor/**/*'],
       },
       devOptions: {
         enabled: false,

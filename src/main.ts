@@ -9,6 +9,11 @@ import './assets/main.css'
 import router from './router'
 
 import request from '@/core/http/request'
+import { userAPI } from '@/features/user/api'
+import {
+  applyUserDetailToAuthStore,
+  refreshTokenIfSessionDriftedOnUserDetail,
+} from '@/features/user/composables/userDetailSession'
 import { useAuthStore } from '@/stores/auth'
 
 const app = createApp(App)
@@ -34,18 +39,28 @@ request.setAuthHandlers({
 })
 // ---------------------------------------------
 
-/** Pinia 有 user 但 Cookie 可能已過期：啟動時探測一次，避免幽靈 session 擋住登入頁 */
-async function validatePersistedSession(): Promise<void> {
+/**
+ * 將持久化的 UI session 與 Cookie 對應的最新使用者資料同步。
+ * 暫時性連線／服務失敗時保留快取；認證失效則由 HTTP 攔截器清除 session 並導向登入。
+ */
+async function syncPersistedSession(): Promise<void> {
   if (!authStore.isLoggedIn) return
   try {
-    await request.get('/v1/users/me')
+    const response = await userAPI.getMe()
+    if (!response.data) return
+
+    await refreshTokenIfSessionDriftedOnUserDetail(response.data)
+    applyUserDetailToAuthStore(response.data)
   } catch {
-    // 攔截器已清 session 並導向登入
+    // 暫時性失敗保留持久化 session；HTTP 攔截器會處理認證失效並清除 session。
   }
 }
 
-void validatePersistedSession()
+async function bootstrap(): Promise<void> {
+  await syncPersistedSession()
 
-app.use(router)
+  app.use(router)
+  app.mount('#app')
+}
 
-app.mount('#app')
+void bootstrap()

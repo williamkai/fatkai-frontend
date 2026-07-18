@@ -9,6 +9,8 @@ const NO_FILES_UPLOAD_MSG = '貼圖／上傳圖片需先開通檔案模組（FIL
 const INVALID_UPLOAD_URL_MSG = '伺服器回傳了無效的圖片網址'
 const DEFAULT_IMAGE_ALT_TEXT = '上傳圖片'
 const MAX_IMAGE_ALT_TEXT_LENGTH = 120
+const MAX_IMAGE_SIZE_BYTES = 50 * 1024 * 1024
+const ALLOWED_IMAGE_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/gif', 'image/webp'])
 
 interface UploadImageResult {
   markdown: string | null
@@ -60,6 +62,20 @@ function resolveSafeImageUrl(rawUrl: string): string | null {
   }
 }
 
+function validateImageUpload(file: File): string | null {
+  if (file.size === 0) return '不能上傳空白圖片檔案'
+
+  if (!ALLOWED_IMAGE_MIME_TYPES.has(file.type)) {
+    return '僅支援 JPEG、PNG、GIF、WebP 圖片'
+  }
+
+  if (file.size > MAX_IMAGE_SIZE_BYTES) {
+    return '圖片大小超過限制（最大 50 MB）'
+  }
+
+  return null
+}
+
 export interface UseNoteUploadReturn {
   canUploadImages: ComputedRef<boolean>
   uploadImage: (file: File) => Promise<UploadImageResult>
@@ -78,6 +94,14 @@ export function useNoteUpload(): UseNoteUploadReturn {
       return {
         markdown: null,
         error: NO_FILES_UPLOAD_MSG,
+      }
+    }
+
+    const validationError = validateImageUpload(file)
+    if (validationError) {
+      return {
+        markdown: null,
+        error: validationError,
       }
     }
 

@@ -83,6 +83,8 @@ export function useOnboardingProfileWizard(): UseOnboardingProfileWizardReturn {
   const router = useRouter()
   const isLoadingInit = ref(true)
   const isSaving = ref(false)
+  let profileSaveOperation = 0
+  let isProfileWizardUnmounted = false
   const profileStep = ref(0)
 
   const profileForm = reactive<UpdateProfileData>({
@@ -333,13 +335,19 @@ export function useOnboardingProfileWizard(): UseOnboardingProfileWizardReturn {
       return
     }
 
+    const operationId = ++profileSaveOperation
     isSaving.value = true
 
     try {
       const res = await userAPI.updateMe({ ...profileForm })
 
+      if (isProfileWizardUnmounted || operationId !== profileSaveOperation) return
+
       if (res.result && res.data) {
         await refreshTokenIfSessionDriftedOnUserDetail(res.data)
+
+        if (isProfileWizardUnmounted || operationId !== profileSaveOperation) return
+
         applyUserDetailToAuthStore(res.data)
 
         ElMessage.success('基本資料已儲存')
@@ -348,14 +356,23 @@ export function useOnboardingProfileWizard(): UseOnboardingProfileWizardReturn {
         ElMessage.error(res.message || '儲存個人資料失敗')
       }
     } catch (error) {
+      if (isProfileWizardUnmounted || operationId !== profileSaveOperation) return
+
       showComposableApiErrorToast(error, '儲存個人資料失敗')
     } finally {
-      isSaving.value = false
+      if (!isProfileWizardUnmounted && operationId === profileSaveOperation) {
+        isSaving.value = false
+      }
     }
   }
 
   onMounted(() => {
     void loadMe()
+  })
+
+  onUnmounted(() => {
+    isProfileWizardUnmounted = true
+    profileSaveOperation += 1
   })
 
   return {
@@ -391,6 +408,8 @@ export interface UseOnboardingBodyStepReturn {
 export function useOnboardingBodyStep(): UseOnboardingBodyStepReturn {
   const router = useRouter()
   const isSubmitting = ref(false)
+  let bodySubmitOperation = 0
+  let isBodyStepUnmounted = false
 
   const bodyForm = reactive<CreateBodyMetricData>({
     record_date: formatDateLocal(),
@@ -408,10 +427,13 @@ export function useOnboardingBodyStep(): UseOnboardingBodyStepReturn {
       return
     }
 
+    const operationId = ++bodySubmitOperation
     isSubmitting.value = true
 
     try {
       const res = await bodyMetricAPI.create({ ...bodyForm })
+
+      if (isBodyStepUnmounted || operationId !== bodySubmitOperation) return
 
       if (res.result) {
         ElMessage.success('體態資料已建立')
@@ -420,11 +442,20 @@ export function useOnboardingBodyStep(): UseOnboardingBodyStepReturn {
         ElMessage.error(res.message || '建立體態資料失敗')
       }
     } catch (error) {
+      if (isBodyStepUnmounted || operationId !== bodySubmitOperation) return
+
       showComposableApiErrorToast(error, '建立體態資料失敗')
     } finally {
-      isSubmitting.value = false
+      if (!isBodyStepUnmounted && operationId === bodySubmitOperation) {
+        isSubmitting.value = false
+      }
     }
   }
+
+  onUnmounted(() => {
+    isBodyStepUnmounted = true
+    bodySubmitOperation += 1
+  })
 
   return {
     isSubmitting,

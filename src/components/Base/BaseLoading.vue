@@ -49,11 +49,16 @@ const themeClasses = computed(() => {
     <div
       v-if="active"
       class="absolute inset-0 z-10 bg-white/60 dark:bg-zinc-900/60 backdrop-blur-[1px] rounded-xl flex items-start justify-center pt-20"
+      role="status"
+      aria-live="polite"
+      aria-atomic="true"
+      aria-busy="true"
     >
       <div class="flex flex-col items-center gap-3">
         <div
           class="animate-spin inline-block w-8 h-8 border-4 border-t-transparent rounded-full"
           :class="themeClasses.spinner"
+          aria-hidden="true"
         ></div>
 
         <p class="text-xs font-bold animate-pulse" :class="themeClasses.text">

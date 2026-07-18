@@ -48,20 +48,26 @@ export function useNoteDetailPageFlow(): UseNoteDetailPageFlowReturn {
 
   const { isLoading, getNote, deleteNote } = useNote()
   const { toc, extractFromMarkdown, scrollToHeading } = useNoteMarkdownToc()
+  let requestSequence = 0
+  let isUnmounted = false
 
-  const fetchNoteData = async (): Promise<void> => {
+  const fetchNoteData = async (routeParam: unknown): Promise<void> => {
+    const requestId = ++requestSequence
     note.value = null
     loadError.value = null
 
-    const id = parseNoteId(route.params.id)
+    toc.value = []
+    const id = parseNoteId(routeParam)
 
     if (id === null) {
+      if (isUnmounted || requestId !== requestSequence) return
       loadError.value = INVALID_NOTE_ID_MESSAGE
       return
     }
 
     const data = await getNote(id)
 
+    if (isUnmounted || requestId !== requestSequence) return
     if (!data) {
       loadError.value = NOTE_LOAD_FAILED_MESSAGE
       return
@@ -109,10 +115,19 @@ export function useNoteDetailPageFlow(): UseNoteDetailPageFlowReturn {
     scrollToHeading(item.id)
   }
 
-  onMounted(() => {
-    void fetchNoteData()
-  })
+  watch(
+    () => route.params.id,
+    (routeParam) => {
+      void fetchNoteData(routeParam)
+    },
+    { immediate: true },
+  )
 
+
+  onUnmounted(() => {
+    isUnmounted = true
+    requestSequence += 1
+  })
   return {
     note,
     isLoading,

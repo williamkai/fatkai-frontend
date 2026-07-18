@@ -4,8 +4,11 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "predev": "npm run sync:vditor-assets",
+    "prebuild": "npm run sync:vditor-assets",
     "dev": "vite",
     "build": "run-p type-check \"build-only {@}\" --",
+    "sync:vditor-assets": "node scripts/syncVditorAssets.mjs",
     "preview": "vite preview",
     "build-only": "vite build",
     "type-check": "vue-tsc --build",
