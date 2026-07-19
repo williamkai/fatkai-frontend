@@ -22,16 +22,21 @@ const emit = defineEmits<{
 }>()
 
 const rootRef = ref<HTMLElement | null>(null)
+const isLoading = ref(false)
+const loadError = ref<string | null>(null)
 let widgetId: string | undefined
+let initializeSequence = 0
+let isUnmounted = false
 
 const resolvedSiteKey = computed(
   () => props.siteKey || import.meta.env.VITE_TURNSTILE_SITE_KEY || '',
 )
 
-async function mountWidget(): Promise<void> {
+function mountWidget(): void {
   const el = rootRef.value
   const key = resolvedSiteKey.value
-  if (!el || !key || !window.turnstile) return
+  if (!el || !key) throw new Error('Turnstile 掛載目標或 site key 不存在')
+  if (!window.turnstile) throw new Error('Turnstile 腳本載入後未提供 API')
 
   widgetId = window.turnstile.render(el, {
     sitekey: key,
@@ -48,6 +53,43 @@ function teardownWidget(): void {
     window.turnstile.remove(widgetId)
     widgetId = undefined
   }
+  rootRef.value?.replaceChildren()
+}
+
+async function initializeWidget(): Promise<void> {
+  if (!resolvedSiteKey.value) {
+    teardownWidget()
+    emit('update:modelValue', '')
+    return
+  }
+
+  const sequence = ++initializeSequence
+  isLoading.value = true
+  loadError.value = null
+  emit('update:modelValue', '')
+  teardownWidget()
+
+  try {
+    await loadTurnstileScript()
+    await nextTick()
+
+    if (isUnmounted || sequence !== initializeSequence) return
+
+    mountWidget()
+  } catch (error) {
+    if (isUnmounted || sequence !== initializeSequence) return
+
+    console.warn('[Turnstile]', error)
+    loadError.value = '人機驗證載入失敗，請檢查網路後重試。'
+  } finally {
+    if (!isUnmounted && sequence === initializeSequence) {
+      isLoading.value = false
+    }
+  }
+}
+
+function retryWidget(): void {
+  void initializeWidget()
 }
 
 function reset(): void {
@@ -61,35 +103,35 @@ defineExpose({ reset })
 
 // 監聽 props 變化以重新渲染（例如切換深淺色主題時）
 watch(
-  () => [props.theme, props.size],
+  () => [props.theme, props.size, resolvedSiteKey.value],
   () => {
-    teardownWidget()
-    mountWidget()
+    void initializeWidget()
   },
 )
 
-onMounted(async () => {
-  if (!resolvedSiteKey.value) return
-  try {
-    await loadTurnstileScript()
-    await nextTick()
-    await mountWidget()
-  } catch (e) {
-    console.error('[Turnstile]', e)
-  }
+onMounted(() => {
+  void initializeWidget()
 })
 
 onUnmounted(() => {
+  isUnmounted = true
+  initializeSequence += 1
   teardownWidget()
 })
 </script>
 
 <template>
   <div class="turnstile-container">
-    <div v-if="!resolvedSiteKey" class="error-text">
+    <div v-if="!resolvedSiteKey" class="error-text" role="alert">
       未設定 VITE_TURNSTILE_SITE_KEY，無法顯示人機驗證。
     </div>
-    <div v-show="resolvedSiteKey" class="turnstile-wrapper">
+    <div v-else-if="loadError" class="error-text" role="alert">
+      <p>{{ loadError }}</p>
+      <button type="button" class="retry-button" :disabled="isLoading" @click="retryWidget">
+        {{ isLoading ? '重新載入中…' : '重新載入人機驗證' }}
+      </button>
+    </div>
+    <div v-else class="turnstile-wrapper">
       <div ref="rootRef" />
     </div>
   </div>
@@ -110,5 +152,9 @@ onUnmounted(() => {
 
 .error-text {
   @apply text-sm text-amber-600 dark:text-amber-400 font-medium py-2 border border-dashed border-amber-500/50 rounded w-full text-center;
+}
+
+.retry-button {
+  @apply mt-3 min-h-11 rounded-lg border border-amber-600 px-4 py-2 font-bold transition-colors hover:bg-amber-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-amber-400 dark:hover:bg-amber-950/30;
 }
 </style>

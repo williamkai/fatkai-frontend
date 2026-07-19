@@ -20,11 +20,11 @@ export function useDietGoalHints(
   const calorieOffsetHint = computed(() => {
     switch (toValue(goalType)) {
       case 'cut':
-        return '減脂請填「負數」：例如 -250 表示每日少 250 kcal。若填 +250 會變成增熱，與減脂相反。'
+        return '減脂通常建議設定負值，例如 -250；仍可依個人計畫自行調整。'
       case 'bulk':
-        return '增肌請填「正數」：例如 300 表示每日多 300 kcal。'
+        return '增肌通常建議設定正值，例如 250；仍可依個人計畫自行調整。'
       default:
-        return '維持請填 0；若要微調，負值＝少吃、正值＝多吃。'
+        return '維持通常建議設定 0；也可依個人計畫微調。'
     }
   })
 

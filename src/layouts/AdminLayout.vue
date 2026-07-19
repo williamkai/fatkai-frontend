@@ -83,6 +83,24 @@ const navItemStyles =
           <span class="text-lg">🗂️</span> 檔案管理
         </RouterLink>
 
+        <RouterLink
+          to="/admin/foods"
+          :class="navItemStyles"
+          active-class="bg-zinc-800 text-white"
+          @click="isSidebarOpen = false"
+        >
+          <span class="text-lg">🍎</span> 食物庫管理
+        </RouterLink>
+
+        <RouterLink
+          to="/admin/exercises"
+          :class="navItemStyles"
+          active-class="bg-zinc-800 text-white"
+          @click="isSidebarOpen = false"
+        >
+          <span class="text-lg">🏋️‍♂️</span> 動作庫管理
+        </RouterLink>
+
         <div class="pt-4 mt-6 border-t border-zinc-800">
           <RouterLink to="/" :class="`${navItemStyles} text-blue-400 hover:text-blue-300`">
             <span class="text-lg">🏠</span> 回到前台

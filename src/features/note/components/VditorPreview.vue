@@ -4,6 +4,7 @@ import 'vditor/dist/index.css'
 import { useNoteReaderStore } from '@/stores/noteReader'
 import { useThemeStore } from '@/stores/theme'
 import { NOTE_CONTENT_LINE_HEIGHT } from '../constants/noteReaderFont'
+import { VDITOR_ASSET_CDN, VDITOR_EMOJI_PATH } from '../constants/vditorAssets'
 import { getVditorCodeHighlightStyle } from '../constants/vditorHighlightTheme'
 
 const props = defineProps<{
@@ -13,6 +14,10 @@ const props = defineProps<{
 const previewRef = ref<HTMLDivElement | null>(null)
 const themeStore = useThemeStore()
 const noteReaderStore = useNoteReaderStore()
+const previewLoadError = ref<string | null>(null)
+const isPreviewRendering = ref(false)
+let renderSequence = 0
+let isUnmounted = false
 
 const contentStyle = computed(() => ({
   '--note-content-font-size': noteReaderStore.contentFontSize,
@@ -20,32 +25,96 @@ const contentStyle = computed(() => ({
   lineHeight: NOTE_CONTENT_LINE_HEIGHT,
 }))
 
-const renderPreview = async () => {
-  if (!previewRef.value || !props.content) return
+const renderPreview = async (): Promise<void> => {
+  const host = previewRef.value
+  const renderId = ++renderSequence
 
-  await Vditor.preview(previewRef.value, props.content, {
-    mode: themeStore.isDark ? 'dark' : 'light',
-    theme: {
-      current: themeStore.isDark ? 'dark' : 'light',
-    },
-    hljs: {
-      style: getVditorCodeHighlightStyle(themeStore.isDark),
-      lineNumber: true,
-    },
-  })
+  if (!host) return
+
+  previewLoadError.value = null
+  host.replaceChildren()
+  if (!props.content) {
+    isPreviewRendering.value = false
+    return
+  }
+
+  const renderTarget = document.createElement('div')
+  host.append(renderTarget)
+  isPreviewRendering.value = true
+
+  try {
+    await Vditor.preview(renderTarget, props.content, {
+      cdn: VDITOR_ASSET_CDN,
+      emojiPath: VDITOR_EMOJI_PATH,
+      mode: themeStore.isDark ? 'dark' : 'light',
+      theme: {
+        current: themeStore.isDark ? 'dark' : 'light',
+      },
+      hljs: {
+        style: getVditorCodeHighlightStyle(themeStore.isDark),
+        lineNumber: true,
+      },
+    })
+  } catch (error) {
+    if (!isUnmounted && renderId === renderSequence && previewRef.value === host) {
+      console.warn('[Vditor preview]', error)
+      previewLoadError.value = '筆記預覽載入失敗，已改為顯示原始 Markdown。'
+    }
+  } finally {
+    if (isUnmounted || renderId !== renderSequence || previewRef.value !== host) {
+      renderTarget.remove()
+      return
+    }
+    isPreviewRendering.value = false
+  }
 }
 
-onMounted(renderPreview)
+const retryPreview = (): void => {
+  void renderPreview()
+}
+
+onMounted(() => {
+  void renderPreview()
+})
 
 watch(
   () => [props.content, themeStore.isDark],
-  () => renderPreview(),
+  () => {
+    void renderPreview()
+  },
   { deep: true },
 )
+
+onUnmounted(() => {
+  isUnmounted = true
+  renderSequence += 1
+})
 </script>
 
 <template>
-  <div ref="previewRef" class="markdown-body custom-viewer" :style="contentStyle"></div>
+  <div class="markdown-body custom-viewer" :style="contentStyle" :aria-busy="isPreviewRendering">
+    <div v-show="!previewLoadError" ref="previewRef"></div>
+
+    <section
+      v-if="previewLoadError"
+      class="rounded-xl border border-amber-500/50 bg-amber-50 p-4 text-amber-950 dark:bg-amber-950/30 dark:text-amber-100"
+      role="alert"
+    >
+      <p>{{ previewLoadError }}</p>
+      <button
+        type="button"
+        class="mt-3 min-h-11 rounded-lg border border-amber-600 px-4 py-2 font-bold transition-colors hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-amber-400 dark:hover:bg-amber-900/30"
+        :disabled="isPreviewRendering"
+        @click="retryPreview"
+      >
+        重新嘗試預覽
+      </button>
+      <pre
+        class="mt-4 max-h-96 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-black/5 p-3 text-sm dark:bg-white/10"
+        >{{ props.content }}</pre
+      >
+    </section>
+  </div>
 </template>
 
 <style scoped>

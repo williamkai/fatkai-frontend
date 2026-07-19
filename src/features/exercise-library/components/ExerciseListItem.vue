@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { isIconImageUrlString } from '@/core/utils/iconDisplay'
+import { resolveApiUrl } from '@/core/utils/url'
 import { resolveExercisePartIcon } from '../constants/exercisePartIcons'
 import type { ExerciseItem } from '../types'
 
@@ -9,8 +10,16 @@ const props = defineProps<{
   icon?: string
 }>()
 
-const displayIcon = computed(() => props.icon ?? resolveExercisePartIcon(props.exercise.part))
+const displayIcon = computed(() => {
+  if (props.exercise.image_url) {
+    return resolveApiUrl(props.exercise.image_url)
+  }
+
+  return props.icon ?? resolveExercisePartIcon(props.exercise.part)
+})
+
 const isIconImageUrl = computed(() => isIconImageUrlString(displayIcon.value))
+
 const emit = defineEmits<{
   (e: 'edit', item: ExerciseItem): void
   (e: 'delete', id: number): void

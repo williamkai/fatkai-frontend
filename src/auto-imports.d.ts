@@ -9,6 +9,8 @@ declare global {
   const EffectScope: typeof import('vue').EffectScope
   const ElMessage: typeof import('element-plus').ElMessage
   const ElMessageBox: typeof import('element-plus').ElMessageBox
+  const ONBOARDING_CALORIE_OFFSET_MAX: typeof import('./features/onboarding/composables/useOnboardingWizard').ONBOARDING_CALORIE_OFFSET_MAX
+  const ONBOARDING_CALORIE_OFFSET_MIN: typeof import('./features/onboarding/composables/useOnboardingWizard').ONBOARDING_CALORIE_OFFSET_MIN
   const ONBOARDING_PROFILE_STEP_COUNT: typeof import('./features/onboarding/composables/useOnboardingWizard').ONBOARDING_PROFILE_STEP_COUNT
   const acceptHMRUpdate: typeof import('pinia').acceptHMRUpdate
   const applyUserDetailToAuthStore: typeof import('./features/user/composables/userDetailSession').applyUserDetailToAuthStore
@@ -88,7 +90,9 @@ declare global {
   const triggerRef: typeof import('vue').triggerRef
   const tryLoadPreferencesFromCache: typeof import('./features/user/composables/userPreferencesSession').tryLoadPreferencesFromCache
   const unref: typeof import('vue').unref
+  const useAdminExercise: typeof import('./features/admin/composables/useAdminExercise').useAdminExercise
   const useAdminFile: typeof import('./features/admin/composables/useAdminFile').useAdminFile
+  const useAdminFood: typeof import('./features/admin/composables/useAdminFood').useAdminFood
   const useAdminModule: typeof import('./features/admin/composables/useAdminModule').useAdminModule
   const useAdminRole: typeof import('./features/admin/composables/useAdminRole').useAdminRole
   const useAdminUser: typeof import('./features/admin/composables/useAdminUser').useAdminUser
@@ -184,8 +188,14 @@ declare global {
   export type { DatePickerPopperOptions, UseResponsiveDatePickerPlacementReturn } from './composables/useResponsiveDatePickerPlacement'
   import('./composables/useResponsiveDatePickerPlacement')
   // @ts-ignore
+  export type { UseAdminExerciseReturn } from './features/admin/composables/useAdminExercise'
+  import('./features/admin/composables/useAdminExercise')
+  // @ts-ignore
   export type { UseAdminFileReturn } from './features/admin/composables/useAdminFile'
   import('./features/admin/composables/useAdminFile')
+  // @ts-ignore
+  export type { UseAdminFoodReturn } from './features/admin/composables/useAdminFood'
+  import('./features/admin/composables/useAdminFood')
   // @ts-ignore
   export type { UseAdminModuleOptions, AdminModuleEditForm, UseAdminModuleReturn } from './features/admin/composables/useAdminModule'
   import('./features/admin/composables/useAdminModule')

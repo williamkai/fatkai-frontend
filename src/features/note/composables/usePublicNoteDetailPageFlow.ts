@@ -20,10 +20,19 @@ export function usePublicNoteDetailPageFlow(): UsePublicNoteDetailPageFlowReturn
   const note = ref<NotePublicRead | null>(null)
   const { isLoading, getPublicNote } = usePublicNote()
   const { toc, extractFromMarkdown, scrollToHeading } = useNoteMarkdownToc()
+  let requestSequence = 0
+  let isUnmounted = false
 
-  const fetchNoteData = async (): Promise<void> => {
-    const id = Number(route.params.id)
+  const fetchNoteData = async (routeParam: unknown): Promise<void> => {
+    const requestId = ++requestSequence
+    note.value = null
+    toc.value = []
+
+    const id = Number(routeParam)
     const data = await getPublicNote(id)
+
+    if (isUnmounted || requestId !== requestSequence) return
+
     if (data) {
       note.value = data
       extractFromMarkdown(data.content)
@@ -42,13 +51,15 @@ export function usePublicNoteDetailPageFlow(): UsePublicNoteDetailPageFlowReturn
 
   watch(
     () => route.params.id,
-    () => {
-      void fetchNoteData()
+    (routeParam) => {
+      void fetchNoteData(routeParam)
     },
+    { immediate: true },
   )
 
-  onMounted(() => {
-    void fetchNoteData()
+  onUnmounted(() => {
+    isUnmounted = true
+    requestSequence += 1
   })
 
   return {

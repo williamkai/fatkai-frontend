@@ -25,6 +25,18 @@ const routes: RouteRecordRaw[] = [
     component: () => import('./views/AdminRoleView.vue'),
     meta: { title: '角色管理' },
   },
+  {
+    path: 'foods',
+    name: 'admin-foods',
+    component: () => import('./views/AdminFoodView.vue'),
+    meta: { title: '食物庫管理' },
+  },
+  {
+    path: 'exercises',
+    name: 'admin-exercises',
+    component: () => import('./views/AdminExerciseView.vue'),
+    meta: { title: '動作庫管理' },
+  },
 ]
 
 export default routes

@@ -19,12 +19,42 @@ import { DIET_MACRO_PRESETS, type DietMacroPresetId } from '../constants/dietMac
 /** 個資精靈步驟數（0-based：0..4） */
 export const ONBOARDING_PROFILE_STEP_COUNT = 5
 
+/** 必須與後端 UserProfileUpdate.calorie_offset 的限制一致 */
+export const ONBOARDING_CALORIE_OFFSET_MIN = -2000
+export const ONBOARDING_CALORIE_OFFSET_MAX = 2000
+
+const DEFAULT_CALORIE_OFFSET_BY_GOAL: Record<BodyGoalType, number> = {
+  cut: -250,
+  maintain: 0,
+  bulk: 250,
+}
+
 const ACTIVITY_OPTIONS: { label: string; value: ActivityLevel; desc: string }[] = [
-  { label: '久坐族', value: ActivityLevel.SEDENTARY, desc: '幾乎不運動' },
-  { label: '輕量活動', value: ActivityLevel.LIGHT, desc: '每週 1-3 天' },
-  { label: '中度活動', value: ActivityLevel.MODERATE, desc: '每週 3-5 天' },
-  { label: '高度活動', value: ActivityLevel.ACTIVE, desc: '每週 6-7 天' },
-  { label: '非常活躍', value: ActivityLevel.VERY_ACTIVE, desc: '每天高強度' },
+  {
+    label: '久坐族',
+    value: ActivityLevel.SEDENTARY,
+    desc: '幾乎不運動',
+  },
+  {
+    label: '輕量活動',
+    value: ActivityLevel.LIGHT,
+    desc: '每週 1-3 天',
+  },
+  {
+    label: '中度活動',
+    value: ActivityLevel.MODERATE,
+    desc: '每週 3-5 天',
+  },
+  {
+    label: '高度活動',
+    value: ActivityLevel.ACTIVE,
+    desc: '每週 6-7 天',
+  },
+  {
+    label: '非常活躍',
+    value: ActivityLevel.VERY_ACTIVE,
+    desc: '每天高強度運動',
+  },
 ]
 
 export interface UseOnboardingProfileWizardReturn {
@@ -40,6 +70,8 @@ export interface UseOnboardingProfileWizardReturn {
   activityOptions: typeof ACTIVITY_OPTIONS
   targetWeightHint: ComputedRef<string>
   calorieOffsetHint: ComputedRef<string>
+  goalDirectionWarning: ComputedRef<string | null>
+  setGoalType: (goalType: BodyGoalType) => void
   applyMacroPreset: (id: DietMacroPresetId) => void
   goNextProfileStep: () => Promise<boolean>
   goPrevProfileStep: () => void
@@ -51,6 +83,8 @@ export function useOnboardingProfileWizard(): UseOnboardingProfileWizardReturn {
   const router = useRouter()
   const isLoadingInit = ref(true)
   const isSaving = ref(false)
+  let profileSaveOperation = 0
+  let isProfileWizardUnmounted = false
   const profileStep = ref(0)
 
   const profileForm = reactive<UpdateProfileData>({
@@ -76,9 +110,53 @@ export function useOnboardingProfileWizard(): UseOnboardingProfileWizardReturn {
     targetWeightRequired: true,
   })
 
-  const applyMacroPreset = (id: DietMacroPresetId) => {
-    const preset = DIET_MACRO_PRESETS.find((x) => x.id === id)
+  /**
+   * 目標與熱量方向不一致時只提供提醒，不阻擋儲存。
+   *
+   * goal_type 代表使用者長期方向；
+   * calorie_offset 仍允許依個人計畫自行設定。
+   */
+  const goalDirectionWarning = computed<string | null>(() => {
+    const goalType = profileForm.goal_type
+    const calorieOffset = profileForm.calorie_offset
+
+    if (!goalType || calorieOffset == null || !Number.isFinite(calorieOffset)) {
+      return null
+    }
+
+    const offsetLabel = calorieOffset > 0 ? `+${calorieOffset}` : String(calorieOffset)
+
+    if (goalType === 'cut' && calorieOffset >= 0) {
+      return `目前設定為「減脂／${offsetLabel} kcal」，與一般減脂計畫的熱量赤字方向不同；仍可儲存，請確認這是你的預期設定。`
+    }
+
+    if (goalType === 'bulk' && calorieOffset <= 0) {
+      return `目前設定為「增肌／${offsetLabel} kcal」，與一般增肌計畫的熱量盈餘方向不同；仍可儲存，請確認這是你的預期設定。`
+    }
+
+    if (goalType === 'maintain' && calorieOffset !== 0) {
+      return `目前設定為「維持／${offsetLabel} kcal」；這會讓每日熱量高於或低於維持熱量，仍可儲存，請確認符合你的計畫。`
+    }
+
+    return null
+  })
+
+  /**
+   * 只有使用者在畫面上主動切換目標時，才套用建議預設值。
+   *
+   * loadMe() 載入既有資料時會直接寫入 profileForm，
+   * 不會呼叫此函式，因此不會覆蓋既有的自訂設定。
+   */
+  const setGoalType = (goalType: BodyGoalType): void => {
+    profileForm.goal_type = goalType
+    profileForm.calorie_offset = DEFAULT_CALORIE_OFFSET_BY_GOAL[goalType]
+  }
+
+  const applyMacroPreset = (id: DietMacroPresetId): void => {
+    const preset = DIET_MACRO_PRESETS.find((item) => item.id === id)
+
     if (!preset) return
+
     profileForm.carbs_ratio = preset.carbs_ratio
     profileForm.protein_ratio = preset.protein_ratio
     profileForm.fat_ratio = preset.fat_ratio
@@ -89,41 +167,48 @@ export function useOnboardingProfileWizard(): UseOnboardingProfileWizardReturn {
     () => [profileForm.carbs_ratio, profileForm.protein_ratio, profileForm.fat_ratio] as const,
     () => {
       const match = DIET_MACRO_PRESETS.find(
-        (p) =>
-          p.carbs_ratio === profileForm.carbs_ratio &&
-          p.protein_ratio === profileForm.protein_ratio &&
-          p.fat_ratio === profileForm.fat_ratio,
+        (preset) =>
+          preset.carbs_ratio === profileForm.carbs_ratio &&
+          preset.protein_ratio === profileForm.protein_ratio &&
+          preset.fat_ratio === profileForm.fat_ratio,
       )
+
       selectedPresetId.value = match?.id ?? 'custom'
     },
   )
 
-  const loadMe = async () => {
+  const loadMe = async (): Promise<void> => {
     isLoadingInit.value = true
+
     try {
       const res = await userAPI.getMe()
+
       if (res.result && res.data) {
         await refreshTokenIfSessionDriftedOnUserDetail(res.data)
         applyUserDetailToAuthStore(res.data)
+
         if (res.data.profile) {
-          const pr = res.data.profile
-          profileForm.nickname = pr.nickname
-          profileForm.purpose = pr.purpose
-          profileForm.gender = pr.gender
-          profileForm.birthday = pr.birthday
-          profileForm.carbs_ratio = pr.carbs_ratio ?? 50
-          profileForm.protein_ratio = pr.protein_ratio ?? 20
-          profileForm.fat_ratio = pr.fat_ratio ?? 30
-          profileForm.goal_type = (pr.goal_type ?? 'maintain') as BodyGoalType
-          profileForm.calorie_offset = pr.calorie_offset ?? 0
-          profileForm.target_weight_kg = pr.target_weight_kg ?? null
+          const profile = res.data.profile
+
+          profileForm.nickname = profile.nickname
+          profileForm.purpose = profile.purpose
+          profileForm.gender = profile.gender
+          profileForm.birthday = profile.birthday
+          profileForm.carbs_ratio = profile.carbs_ratio ?? 50
+          profileForm.protein_ratio = profile.protein_ratio ?? 20
+          profileForm.fat_ratio = profile.fat_ratio ?? 30
+          profileForm.goal_type = profile.goal_type ?? 'maintain'
+          profileForm.calorie_offset = profile.calorie_offset ?? 0
+          profileForm.target_weight_kg = profile.target_weight_kg ?? null
         }
+
         const match = DIET_MACRO_PRESETS.find(
-          (p) =>
-            p.carbs_ratio === profileForm.carbs_ratio &&
-            p.protein_ratio === profileForm.protein_ratio &&
-            p.fat_ratio === profileForm.fat_ratio,
+          (preset) =>
+            preset.carbs_ratio === profileForm.carbs_ratio &&
+            preset.protein_ratio === profileForm.protein_ratio &&
+            preset.fat_ratio === profileForm.fat_ratio,
         )
+
         selectedPresetId.value = match?.id ?? 'custom'
       }
     } catch (error) {
@@ -133,16 +218,54 @@ export function useOnboardingProfileWizard(): UseOnboardingProfileWizardReturn {
     }
   }
 
+  const validateCalorieOffset = (): boolean => {
+    const calorieOffset = profileForm.calorie_offset
+
+    if (calorieOffset == null || !Number.isFinite(calorieOffset)) {
+      ElMessage.warning('請輸入每日熱量調整值')
+      return false
+    }
+
+    if (!Number.isInteger(calorieOffset)) {
+      ElMessage.warning('每日熱量調整值必須是整數')
+      return false
+    }
+
+    if (
+      calorieOffset < ONBOARDING_CALORIE_OFFSET_MIN ||
+      calorieOffset > ONBOARDING_CALORIE_OFFSET_MAX
+    ) {
+      ElMessage.warning(
+        `每日熱量調整值請介於 ${ONBOARDING_CALORIE_OFFSET_MIN}～${ONBOARDING_CALORIE_OFFSET_MAX} kcal`,
+      )
+      return false
+    }
+
+    return true
+  }
+
   const validateDietGoalStep = (): boolean => {
-    const tw = profileForm.target_weight_kg
-    if (tw == null) {
+    if (!profileForm.goal_type) {
+      ElMessage.warning('請選擇飲食目標')
+      return false
+    }
+
+    if (!validateCalorieOffset()) {
+      return false
+    }
+
+    const targetWeight = profileForm.target_weight_kg
+
+    if (targetWeight == null) {
       ElMessage.warning('請填寫目標體重')
       return false
     }
-    if (tw < 20 || tw > 300) {
+
+    if (targetWeight < 20 || targetWeight > 300) {
       ElMessage.warning('目標體重請介於 20–300 kg')
       return false
     }
+
     return true
   }
 
@@ -151,75 +274,105 @@ export function useOnboardingProfileWizard(): UseOnboardingProfileWizardReturn {
       ElMessage.warning(`三大營養素比例總和必須為 100% (當前: ${macrosTotal.value}%)`)
       return false
     }
+
     return true
   }
 
   const validateCurrentProfileStep = (): boolean => {
-    const s = profileStep.value
-    if (s === 1) {
-      if (!profileForm.gender) {
-        ElMessage.warning('請選擇性別')
-        return false
-      }
+    const step = profileStep.value
+
+    if (step === 1 && !profileForm.gender) {
+      ElMessage.warning('請選擇性別')
+      return false
     }
-    if (s === 2) {
-      if (!profileForm.purpose?.trim()) {
-        ElMessage.warning('請選擇使用目的')
-        return false
-      }
+
+    if (step === 2 && !profileForm.purpose?.trim()) {
+      ElMessage.warning('請選擇使用目的')
+      return false
     }
-    if (s === 3) {
+
+    if (step === 3) {
       return validateDietGoalStep()
     }
-    if (s === 4) {
+
+    if (step === 4) {
       return validateMacrosStep()
     }
+
     return true
   }
 
   const goNextProfileStep = async (): Promise<boolean> => {
     if (!validateCurrentProfileStep()) return false
+
     if (profileStep.value < ONBOARDING_PROFILE_STEP_COUNT - 1) {
       profileStep.value += 1
       return true
     }
+
     return false
   }
 
-  const goPrevProfileStep = () => {
+  const goPrevProfileStep = (): void => {
     if (profileStep.value > 0) {
       profileStep.value -= 1
-    } else {
-      void router.push({ name: 'OnboardingIntro' })
+      return
     }
+
+    void router.push({ name: 'OnboardingIntro' })
   }
 
-  const submitProfileAndGoBody = async () => {
+  const submitProfileAndGoBody = async (): Promise<void> => {
+    if (isSaving.value) return
+
     if (!validateDietGoalStep()) {
       profileStep.value = 3
       return
     }
-    if (!validateMacrosStep()) return
+
+    if (!validateMacrosStep()) {
+      profileStep.value = 4
+      return
+    }
+
+    const operationId = ++profileSaveOperation
     isSaving.value = true
+
     try {
       const res = await userAPI.updateMe({ ...profileForm })
+
+      if (isProfileWizardUnmounted || operationId !== profileSaveOperation) return
+
       if (res.result && res.data) {
         await refreshTokenIfSessionDriftedOnUserDetail(res.data)
+
+        if (isProfileWizardUnmounted || operationId !== profileSaveOperation) return
+
         applyUserDetailToAuthStore(res.data)
+
         ElMessage.success('基本資料已儲存')
         await router.push({ name: 'OnboardingBody' })
       } else {
         ElMessage.error(res.message || '儲存個人資料失敗')
       }
     } catch (error) {
+      if (isProfileWizardUnmounted || operationId !== profileSaveOperation) return
+
       showComposableApiErrorToast(error, '儲存個人資料失敗')
     } finally {
-      isSaving.value = false
+      if (!isProfileWizardUnmounted && operationId === profileSaveOperation) {
+        isSaving.value = false
+      }
     }
   }
 
   onMounted(() => {
     void loadMe()
+  })
+
+  onUnmounted(() => {
+    isProfileWizardUnmounted = true
+    profileSaveOperation += 1
   })
 
   return {
@@ -234,7 +387,9 @@ export function useOnboardingProfileWizard(): UseOnboardingProfileWizardReturn {
     showAdvancedMacros,
     targetWeightHint,
     calorieOffsetHint,
+    goalDirectionWarning,
     activityOptions: ACTIVITY_OPTIONS,
+    setGoalType,
     applyMacroPreset,
     goNextProfileStep,
     goPrevProfileStep,
@@ -253,6 +408,9 @@ export interface UseOnboardingBodyStepReturn {
 export function useOnboardingBodyStep(): UseOnboardingBodyStepReturn {
   const router = useRouter()
   const isSubmitting = ref(false)
+  let bodySubmitOperation = 0
+  let isBodyStepUnmounted = false
+
   const bodyForm = reactive<CreateBodyMetricData>({
     record_date: formatDateLocal(),
     weight: 0,
@@ -261,15 +419,22 @@ export function useOnboardingBodyStep(): UseOnboardingBodyStepReturn {
     activity_level: undefined,
   })
 
-  const submitBodyAndGoHome = async () => {
+  const submitBodyAndGoHome = async (): Promise<void> => {
     if (isSubmitting.value) return
+
     if (!bodyForm.weight || bodyForm.weight <= 0) {
       ElMessage.warning('請輸入有效體重')
       return
     }
+
+    const operationId = ++bodySubmitOperation
     isSubmitting.value = true
+
     try {
       const res = await bodyMetricAPI.create({ ...bodyForm })
+
+      if (isBodyStepUnmounted || operationId !== bodySubmitOperation) return
+
       if (res.result) {
         ElMessage.success('體態資料已建立')
         await router.push({ name: 'home' })
@@ -277,11 +442,20 @@ export function useOnboardingBodyStep(): UseOnboardingBodyStepReturn {
         ElMessage.error(res.message || '建立體態資料失敗')
       }
     } catch (error) {
+      if (isBodyStepUnmounted || operationId !== bodySubmitOperation) return
+
       showComposableApiErrorToast(error, '建立體態資料失敗')
     } finally {
-      isSubmitting.value = false
+      if (!isBodyStepUnmounted && operationId === bodySubmitOperation) {
+        isSubmitting.value = false
+      }
     }
   }
+
+  onUnmounted(() => {
+    isBodyStepUnmounted = true
+    bodySubmitOperation += 1
+  })
 
   return {
     isSubmitting,

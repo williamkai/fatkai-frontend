@@ -56,7 +56,6 @@ export enum ActivityLevel {
   MODERATE = 'moderate',
   ACTIVE = 'active',
   VERY_ACTIVE = 'very_active',
-  EXTRA_ACTIVE = 'extra_active',
 }
 
 // --- Cloudflare Turnstile：api.js 於執行期掛在 window.turnstile（精簡型別）---

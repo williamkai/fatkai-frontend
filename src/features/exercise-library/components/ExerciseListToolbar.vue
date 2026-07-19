@@ -6,7 +6,8 @@ interface Props {
   scope?: ExerciseScope
   sortBy?: string
   order?: string
-  viewMode: 'grid' | 'list'
+  viewMode?: 'grid' | 'list'
+  showViewMode?: boolean
 }
 
 interface Emits {
@@ -24,6 +25,8 @@ const props = withDefaults(defineProps<Props>(), {
   scope: 'smart',
   sortBy: 'updated_at',
   order: 'desc',
+  viewMode: 'list',
+  showViewMode: true,
 })
 
 const emit = defineEmits<Emits>()
@@ -88,6 +91,7 @@ const handleToggleOrder = () => {
   <BaseListToolbar
     :keyword="keyword"
     :view-mode="viewMode"
+    :show-view-mode="showViewMode"
     :placeholder="SCOPE_CONFIG[scope || 'smart'].placeholder"
     @update:keyword="emit('update:keyword', $event)"
     @update:view-mode="emit('update:viewMode', $event)"

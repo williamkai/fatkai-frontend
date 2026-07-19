@@ -29,6 +29,7 @@ coverage
 *.tsbuildinfo
 
 .eslintcache
+public/vditor/
 
 # Cypress
 /cypress/videos/
