@@ -123,7 +123,6 @@ export function useNoteDetailPageFlow(): UseNoteDetailPageFlowReturn {
     { immediate: true },
   )
 
-
   onUnmounted(() => {
     isUnmounted = true
     requestSequence += 1

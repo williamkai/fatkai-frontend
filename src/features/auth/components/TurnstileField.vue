@@ -35,8 +35,8 @@ const resolvedSiteKey = computed(
 function mountWidget(): void {
   const el = rootRef.value
   const key = resolvedSiteKey.value
-  if (!el || !key) throw new Error("Turnstile 掛載目標或 site key 不存在")
-  if (!window.turnstile) throw new Error("Turnstile 腳本載入後未提供 API")
+  if (!el || !key) throw new Error('Turnstile 掛載目標或 site key 不存在')
+  if (!window.turnstile) throw new Error('Turnstile 腳本載入後未提供 API')
 
   widgetId = window.turnstile.render(el, {
     sitekey: key,
@@ -59,14 +59,14 @@ function teardownWidget(): void {
 async function initializeWidget(): Promise<void> {
   if (!resolvedSiteKey.value) {
     teardownWidget()
-    emit("update:modelValue", "")
+    emit('update:modelValue', '')
     return
   }
 
   const sequence = ++initializeSequence
   isLoading.value = true
   loadError.value = null
-  emit("update:modelValue", "")
+  emit('update:modelValue', '')
   teardownWidget()
 
   try {
@@ -79,8 +79,8 @@ async function initializeWidget(): Promise<void> {
   } catch (error) {
     if (isUnmounted || sequence !== initializeSequence) return
 
-    console.warn("[Turnstile]", error)
-    loadError.value = "人機驗證載入失敗，請檢查網路後重試。"
+    console.warn('[Turnstile]', error)
+    loadError.value = '人機驗證載入失敗，請檢查網路後重試。'
   } finally {
     if (!isUnmounted && sequence === initializeSequence) {
       isLoading.value = false
@@ -128,7 +128,7 @@ onUnmounted(() => {
     <div v-else-if="loadError" class="error-text" role="alert">
       <p>{{ loadError }}</p>
       <button type="button" class="retry-button" :disabled="isLoading" @click="retryWidget">
-        {{ isLoading ? "重新載入中…" : "重新載入人機驗證" }}
+        {{ isLoading ? '重新載入中…' : '重新載入人機驗證' }}
       </button>
     </div>
     <div v-else class="turnstile-wrapper">

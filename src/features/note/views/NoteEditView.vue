@@ -1,8 +1,16 @@
 <script setup lang="ts">
 import { NOTE_VISIBILITY_OPTIONS } from '../constants/noteVisibility'
 
-const { isEditMode, isLoading, isSaving, isUploadPending, form, setUploadPending, handleSave, goBack } =
-  useNoteEditFlow()
+const {
+  isEditMode,
+  isLoading,
+  isSaving,
+  isUploadPending,
+  form,
+  setUploadPending,
+  handleSave,
+  goBack,
+} = useNoteEditFlow()
 </script>
 
 <template>

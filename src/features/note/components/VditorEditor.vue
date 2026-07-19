@@ -180,7 +180,9 @@ const initVditor = (): void => {
     upload: {
       accept: 'image/jpeg, image/png, image/gif, image/webp',
       multiple: false,
-      handler: handleImageUpload as (files: File[]) => string | Promise<string> | Promise<null> | null,
+      handler: handleImageUpload as (
+        files: File[],
+      ) => string | Promise<string> | Promise<null> | null,
     },
     preview: {
       hljs: {

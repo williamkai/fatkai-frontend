@@ -95,12 +95,24 @@ onUnmounted(() => {
   <div class="markdown-body custom-viewer" :style="contentStyle" :aria-busy="isPreviewRendering">
     <div v-show="!previewLoadError" ref="previewRef"></div>
 
-    <section v-if="previewLoadError" class="rounded-xl border border-amber-500/50 bg-amber-50 p-4 text-amber-950 dark:bg-amber-950/30 dark:text-amber-100" role="alert">
+    <section
+      v-if="previewLoadError"
+      class="rounded-xl border border-amber-500/50 bg-amber-50 p-4 text-amber-950 dark:bg-amber-950/30 dark:text-amber-100"
+      role="alert"
+    >
       <p>{{ previewLoadError }}</p>
-      <button type="button" class="mt-3 min-h-11 rounded-lg border border-amber-600 px-4 py-2 font-bold transition-colors hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-amber-400 dark:hover:bg-amber-900/30" :disabled="isPreviewRendering" @click="retryPreview">
+      <button
+        type="button"
+        class="mt-3 min-h-11 rounded-lg border border-amber-600 px-4 py-2 font-bold transition-colors hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-amber-400 dark:hover:bg-amber-900/30"
+        :disabled="isPreviewRendering"
+        @click="retryPreview"
+      >
         重新嘗試預覽
       </button>
-      <pre class="mt-4 max-h-96 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-black/5 p-3 text-sm dark:bg-white/10">{{ props.content }}</pre>
+      <pre
+        class="mt-4 max-h-96 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-black/5 p-3 text-sm dark:bg-white/10"
+        >{{ props.content }}</pre
+      >
     </section>
   </div>
 </template>
