@@ -82,8 +82,7 @@ export interface MacroDetail {
   is_excess: boolean
 }
 
-export interface TdeeComparison {
-  has_tdee: boolean
+export interface NutritionTargetComparison {
   calories: MacroDetail
   protein: MacroDetail
   fat: MacroDetail
@@ -110,7 +109,7 @@ export interface DailyDietDashboard {
   target_date: string
   meal_groups: MealGroupSummary[]
   macro_ratio: MacroRatio
-  tdee_comparison: TdeeComparison | null
+  nutrition_target_comparison: NutritionTargetComparison | null
 }
 
 export interface DietLogDashboardParams {

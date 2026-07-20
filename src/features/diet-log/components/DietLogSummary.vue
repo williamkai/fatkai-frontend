@@ -36,27 +36,32 @@ const displayDate = computed(() => {
 
 // 熱量進度條：有 TDEE 才顯示真實比例，否則不顯示
 const calorieProgress = computed(() => {
-  const tdee = props.dashboard?.tdee_comparison
-  if (!tdee?.has_tdee) return null
-  const pct = Math.min((tdee.calories.consumed / tdee.calories.target) * 100, 100)
+  const comparison = props.dashboard?.nutrition_target_comparison
+
+  if (!comparison || comparison.calories.target <= 0) {
+    return null
+  }
+
+  const pct = Math.min((comparison.calories.consumed / comparison.calories.target) * 100, 100)
+
   return {
     percent: Math.round(pct),
-    consumed: Math.round(tdee.calories.consumed),
-    target: Math.round(tdee.calories.target),
-    isExcess: tdee.calories.is_excess,
+    consumed: Math.round(comparison.calories.consumed),
+    target: Math.round(comparison.calories.target),
+    isExcess: comparison.calories.is_excess,
   }
 })
 
 const totalCalories = computed(() =>
   Math.round(
-    props.dashboard?.tdee_comparison?.calories.consumed ??
+    props.dashboard?.nutrition_target_comparison?.calories.consumed ??
       props.dashboard?.meal_groups.reduce((sum, g) => sum + g.total_calories, 0) ??
       0,
   ),
 )
 
 const macrosConfig = computed(() => {
-  const tdee = props.dashboard?.tdee_comparison
+  const tdee = props.dashboard?.nutrition_target_comparison
   const ratio = props.dashboard?.macro_ratio
 
   return [
@@ -64,7 +69,7 @@ const macrosConfig = computed(() => {
       label: '蛋白質',
       unit: 'g',
       consumed: Math.round(tdee?.protein.consumed ?? (ratio ? ratio.protein_calories / 4 : 0)),
-      target: tdee?.has_tdee ? Math.round(tdee.protein.target) : null,
+      target: tdee ? Math.round(tdee.protein.target) : null,
       isExcess: tdee?.protein.is_excess ?? false,
       color: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400',
       excessColor: 'bg-emerald-200 text-emerald-800 dark:bg-emerald-800/50 dark:text-emerald-300',
@@ -73,7 +78,7 @@ const macrosConfig = computed(() => {
       label: '脂肪',
       unit: 'g',
       consumed: Math.round(tdee?.fat.consumed ?? (ratio ? ratio.fat_calories / 9 : 0)),
-      target: tdee?.has_tdee ? Math.round(tdee.fat.target) : null,
+      target: tdee ? Math.round(tdee.fat.target) : null,
       isExcess: tdee?.fat.is_excess ?? false,
       color: 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400',
       excessColor: 'bg-yellow-200 text-yellow-800 dark:bg-yellow-800/50 dark:text-yellow-300',
@@ -82,7 +87,7 @@ const macrosConfig = computed(() => {
       label: '碳水',
       unit: 'g',
       consumed: Math.round(tdee?.carbs.consumed ?? (ratio ? ratio.carbs_calories / 4 : 0)),
-      target: tdee?.has_tdee ? Math.round(tdee.carbs.target) : null,
+      target: tdee ? Math.round(tdee.carbs.target) : null,
       isExcess: tdee?.carbs.is_excess ?? false,
       color: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400',
       excessColor: 'bg-blue-200 text-blue-800 dark:bg-blue-800/50 dark:text-blue-300',
