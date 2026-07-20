@@ -30,6 +30,9 @@ export interface AnalyticsWorkoutAggregationParams {
 export type ExerciseThresholdMap = Record<number, number | null>
 
 export interface AnalyticsWorkoutSetDetail {
+  set_id: number
+  session_id: number
+  session_start_time: string
   set_order: number
   weight: number
   reps: number

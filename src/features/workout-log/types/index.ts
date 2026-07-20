@@ -116,11 +116,14 @@ export interface WorkoutAggregationParams {
 // --- 回應資料結構 (由內到外) ---
 
 export interface WorkoutSetDetail {
+  set_id: number
+  session_id: number
+  session_start_time: string
   set_order: number
   weight: number
   reps: number
   rpe: number | null
-  display_text: string // 對應後端的 @computed_field
+  display_text: string
 }
 
 export interface DailyExerciseRecord {
