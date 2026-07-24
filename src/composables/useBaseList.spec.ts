@@ -1,0 +1,122 @@
+import { describe, expect, it, vi } from 'vitest'
+import type { ApiResponse, PaginatedData } from '@/core/types'
+import type { BaseApi } from './useBaseList'
+import { useBaseList } from './useBaseList'
+
+const { showComposableApiErrorToastMock } = vi.hoisted(() => ({
+  showComposableApiErrorToastMock: vi.fn(),
+}))
+
+vi.mock('@/core/ui/appErrorFeedback', () => ({
+  showComposableApiErrorToast: showComposableApiErrorToastMock,
+}))
+
+interface TestItem {
+  id: number
+  name: string
+}
+
+interface TestQuery {
+  page: number
+  keyword: string
+}
+
+interface Deferred<T> {
+  promise: Promise<T>
+  resolve: (value: T) => void
+}
+
+function createDeferred<T>(): Deferred<T> {
+  let resolve: (value: T) => void = () => undefined
+  const promise = new Promise<T>((resolvePromise) => {
+    resolve = resolvePromise
+  })
+  return { promise, resolve }
+}
+
+function createPageResponse(items: TestItem[], total = items.length): ApiResponse<PaginatedData<TestItem>> {
+  return {
+    result: true,
+    data: {
+      items,
+      total,
+      page: 1,
+      per_page: 12,
+      total_pages: 1,
+    },
+  }
+}
+
+function createListApi(
+  list: BaseApi<TestItem, TestQuery>['list'],
+): BaseApi<TestItem, TestQuery> {
+  return { list }
+}
+
+describe('useBaseList', () => {
+  it('載入期間維持 loading，成功後更新列表與總數', async () => {
+    const response = createDeferred<ApiResponse<PaginatedData<TestItem>>>()
+    const list = vi.fn(() => response.promise)
+    const state = useBaseList(createListApi(list), { page: 1, keyword: '' })
+
+    const pending = state.fetchData()
+
+    expect(state.isLoading.value).toBe(true)
+    expect(list).toHaveBeenCalledWith({ page: 1, keyword: '' })
+
+    response.resolve(createPageResponse([{ id: 1, name: '雞胸肉' }], 32))
+    await pending
+
+    expect(state.isLoading.value).toBe(false)
+    expect(state.list.value).toEqual([{ id: 1, name: '雞胸肉' }])
+    expect(state.total.value).toBe(32)
+  })
+
+  it('搜尋時回到第一頁，並以更新後的查詢條件載入資料', () => {
+    const list = vi.fn(() => Promise.resolve(createPageResponse([])))
+    const state = useBaseList(createListApi(list), { page: 3, keyword: '雞肉' })
+
+    state.handleSearch()
+
+    expect(state.queryParams.page).toBe(1)
+    expect(list).toHaveBeenCalledWith({ page: 1, keyword: '雞肉' })
+  })
+
+  it('載入失敗時清空舊資料、結束 loading，並交由共用錯誤回饋處理', async () => {
+    const error = new Error('Network unavailable')
+    const list = vi
+      .fn()
+      .mockResolvedValueOnce(createPageResponse([{ id: 1, name: '舊資料' }], 1))
+      .mockRejectedValueOnce(error)
+    const state = useBaseList(createListApi(list), { page: 1, keyword: '' })
+
+    await state.fetchData()
+    await state.fetchData()
+
+    expect(state.list.value).toEqual([])
+    expect(state.total.value).toBe(0)
+    expect(state.isLoading.value).toBe(false)
+    expect(showComposableApiErrorToastMock).toHaveBeenCalledWith(error, '載入失敗', {
+      silentCodes: ['RES_NOT_FOUND'],
+    })
+  })
+
+  it('快速切換頁面時，較晚回來的舊回應不可覆蓋最新資料', async () => {
+    const firstResponse = createDeferred<ApiResponse<PaginatedData<TestItem>>>()
+    const secondResponse = createDeferred<ApiResponse<PaginatedData<TestItem>>>()
+    const list = vi.fn().mockReturnValueOnce(firstResponse.promise).mockReturnValueOnce(secondResponse.promise)
+    const state = useBaseList(createListApi(list), { page: 1, keyword: '' })
+
+    const firstRequest = state.fetchData()
+    state.queryParams.page = 2
+    const secondRequest = state.fetchData()
+
+    secondResponse.resolve(createPageResponse([{ id: 2, name: '第二頁資料' }]))
+    await secondRequest
+    firstResponse.resolve(createPageResponse([{ id: 1, name: '第一頁舊資料' }]))
+    await firstRequest
+
+    expect(state.list.value).toEqual([{ id: 2, name: '第二頁資料' }])
+    expect(state.isLoading.value).toBe(false)
+  })
+})
