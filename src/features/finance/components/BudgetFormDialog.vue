@@ -296,7 +296,14 @@ const handleClose = () => {
             >
               <template #prefix>$</template>
             </el-input>
-            <el-button size="small" type="danger" plain circle @click="removeItemRow(idx)">
+            <el-button
+              size="small"
+              type="danger"
+              plain
+              circle
+              aria-label="移除此分類預算"
+              @click="removeItemRow(idx)"
+            >
               <el-icon><i-ep-delete /></el-icon>
             </el-button>
           </div>

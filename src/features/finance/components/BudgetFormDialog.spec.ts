@@ -1,0 +1,159 @@
+import { mount } from '@vue/test-utils'
+import { nextTick } from 'vue'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { CreateBudgetData } from '../types'
+import { createFinanceBudget, createFinanceCategory } from '../test/fixtures'
+import {
+  BaseFormDialogStub,
+  createElFormStub,
+  ElButtonStub,
+  ElFormItemStub,
+  ElInputNumberStub,
+  ElInputStub,
+  ElOptionStub,
+  ElSelectStub,
+  ElSwitchStub,
+  SlotStub,
+} from '../test/componentStubs'
+import BudgetFormDialog from './BudgetFormDialog.vue'
+
+const mocks = vi.hoisted(() => ({
+  warning: vi.fn(),
+}))
+
+vi.mock('element-plus', () => ({
+  ElMessage: {
+    warning: mocks.warning,
+  },
+}))
+
+const parentCategory = createFinanceCategory({ id: 3, name: '餐飲' })
+const childCategory = createFinanceCategory({ id: 4, name: '早餐', parent_id: 3 })
+
+function mountDialog(
+  editData: ReturnType<typeof createFinanceBudget> | null = null,
+): ReturnType<typeof mount> {
+  return mount(BudgetFormDialog, {
+    props: {
+      modelValue: true,
+      editData,
+      expenseCategories: [parentCategory, childCategory],
+    },
+    global: {
+      stubs: {
+        BaseFormDialog: BaseFormDialogStub,
+        ElButton: ElButtonStub,
+        ElForm: createElFormStub(),
+        ElFormItem: ElFormItemStub,
+        ElIcon: SlotStub,
+        ElInput: ElInputStub,
+        ElInputNumber: ElInputNumberStub,
+        ElOption: ElOptionStub,
+        ElSelect: ElSelectStub,
+        ElSwitch: ElSwitchStub,
+        'i-ep-delete': true,
+        'i-ep-plus': true,
+      },
+    },
+  })
+}
+
+function budgetModel(wrapper: ReturnType<typeof mount>): CreateBudgetData {
+  return wrapper.getComponent({ name: 'ElForm' }).props('model') as CreateBudgetData
+}
+
+describe('BudgetFormDialog', () => {
+  beforeEach(() => {
+    mocks.warning.mockReset()
+  })
+
+  it('新增分類列後送出正規化的建立 payload', async () => {
+    const wrapper = mountDialog()
+    const model = budgetModel(wrapper)
+    model.name = '餐飲預算'
+    model.total_limit_amount = ' 20000 '
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text().includes('新增分類'))
+      ?.trigger('click')
+
+    const categorySelect = wrapper
+      .findAllComponents(ElSelectStub)
+      .find((select) => select.props('placeholder') === '選擇支出分類')
+    categorySelect?.vm.$emit('update:modelValue', 3)
+    const amountInput = wrapper
+      .findAllComponents(ElInputStub)
+      .find((input) => input.props('placeholder') === '金額上限')
+    amountInput?.vm.$emit('update:modelValue', '8000')
+    await nextTick()
+    await wrapper.get('[data-test="confirm"]').trigger('click')
+
+    expect(wrapper.emitted('submit')?.[0]).toEqual([
+      expect.objectContaining({
+        name: '餐飲預算',
+        total_limit_amount: '20000',
+        items: [{ category_id: 3, limit_amount: '8000' }],
+      }),
+    ])
+  })
+
+  it('父分類與其子分類不可同時出現在預算', async () => {
+    const wrapper = mountDialog()
+    budgetModel(wrapper).name = '重疊預算'
+    const add = wrapper.findAll('button').find((button) => button.text().includes('新增分類'))
+    await add?.trigger('click')
+    await add?.trigger('click')
+
+    const selects = wrapper
+      .findAllComponents(ElSelectStub)
+      .filter((select) => select.props('placeholder') === '選擇支出分類')
+    selects[0]?.vm.$emit('update:modelValue', 3)
+    selects[1]?.vm.$emit('update:modelValue', 4)
+    const inputs = wrapper
+      .findAllComponents(ElInputStub)
+      .filter((input) => input.props('placeholder') === '金額上限')
+    inputs[0]?.vm.$emit('update:modelValue', '5000')
+    inputs[1]?.vm.$emit('update:modelValue', '3000')
+    await nextTick()
+    await wrapper.get('[data-test="confirm"]').trigger('click')
+
+    expect(mocks.warning).toHaveBeenCalledWith('同一預算不可同時設定父分類與其子分類')
+    expect(wrapper.emitted('submit')).toBeUndefined()
+  })
+
+  it('分類金額無效時警告，移除按鈕具 accessible name', async () => {
+    const wrapper = mountDialog()
+    budgetModel(wrapper).name = '無效預算'
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text().includes('新增分類'))
+      ?.trigger('click')
+    wrapper
+      .findAllComponents(ElSelectStub)
+      .find((select) => select.props('placeholder') === '選擇支出分類')
+      ?.vm.$emit('update:modelValue', 3)
+    await nextTick()
+
+    expect(wrapper.find('button[aria-label="移除此分類預算"]').exists()).toBe(true)
+    await wrapper.get('[data-test="confirm"]').trigger('click')
+    expect(mocks.warning).toHaveBeenCalledWith('每個分類預算項目都必須填入有效的正數金額')
+  })
+
+  it('編輯時空總上限送 null，供後端清除既有值', async () => {
+    const budget = createFinanceBudget({ total_limit_amount: null, items: [] })
+    const wrapper = mountDialog(budget)
+    const model = budgetModel(wrapper)
+    model.name = '無上限預算'
+    model.total_limit_amount = ''
+
+    await wrapper.get('[data-test="confirm"]').trigger('click')
+
+    expect(wrapper.emitted('submit')?.[0]).toEqual([
+      expect.objectContaining({
+        name: '無上限預算',
+        total_limit_amount: null,
+      }),
+      budget.id,
+    ])
+  })
+})

@@ -6,6 +6,8 @@ defineProps<{
   budgets: BudgetSummaryRead[]
 }>()
 
+const { maskAmount } = useFinancePrivacy()
+
 const getProgressColor = (summary: BudgetSummaryRead) => {
   if (summary.is_over_total) return '#ef4444'
   const pct = summary.total_limit
@@ -37,8 +39,8 @@ const getPercentage = (summary: BudgetSummaryRead) => {
         >
           {{
             summary.total_limit
-              ? `${formatFinanceCurrency('$', Number(summary.total_spent))} / ${formatFinanceCurrency('$', Number(summary.total_limit))}`
-              : formatFinanceCurrency('$', Number(summary.total_spent))
+              ? `${maskAmount(formatFinanceCurrency('$', Number(summary.total_spent)))} / ${maskAmount(formatFinanceCurrency('$', Number(summary.total_limit)))}`
+              : maskAmount(formatFinanceCurrency('$', Number(summary.total_spent)))
           }}
         </span>
       </div>

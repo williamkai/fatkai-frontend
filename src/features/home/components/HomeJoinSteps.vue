@@ -63,6 +63,7 @@ const authStore = useAuthStore()
               class="w-4 h-4"
               viewBox="0 0 20 20"
               fill="currentColor"
+              aria-hidden="true"
             >
               <path
                 fill-rule="evenodd"

@@ -28,6 +28,7 @@ export interface UseFinanceAccountPageFlowReturn {
   closeTransferTargetId: Ref<number | null>
   isSubmitting: Ref<boolean>
   isPartitionSubmitting: Ref<boolean>
+  isCloseSubmitting: Ref<boolean>
   openCreate: () => void
   openEdit: (item: AccountItem) => void
   openPartition: (parent: AccountItem) => void
@@ -70,6 +71,7 @@ export function useFinanceAccountPageFlow(): UseFinanceAccountPageFlowReturn {
   const closeTransferTargetId = ref<number | null>(null)
   const isSubmitting = ref(false)
   const isPartitionSubmitting = ref(false)
+  const isCloseSubmitting = ref(false)
 
   const openCreate = (): void => {
     editingItem.value = null
@@ -90,6 +92,8 @@ export function useFinanceAccountPageFlow(): UseFinanceAccountPageFlowReturn {
     data: CreateAccountData | UpdateAccountData,
     id?: number,
   ): Promise<void> => {
+    if (isSubmitting.value) return
+
     isSubmitting.value = true
     try {
       let success = false
@@ -109,7 +113,8 @@ export function useFinanceAccountPageFlow(): UseFinanceAccountPageFlowReturn {
   }
 
   const handlePartitionSubmit = async (data: AccountPartitionSubmitPayload): Promise<void> => {
-    if (!parentForPartition.value) return
+    if (!parentForPartition.value || isPartitionSubmitting.value) return
+
     isPartitionSubmitting.value = true
     try {
       const success = await createChildAccountWithTransfer({
@@ -161,16 +166,22 @@ export function useFinanceAccountPageFlow(): UseFinanceAccountPageFlowReturn {
   }
 
   const submitClose = async (): Promise<void> => {
-    if (!closingItem.value) return
-    const target =
-      !isClosingChild.value && closeTransferTargetId.value != null
-        ? closeTransferTargetId.value
-        : undefined
-    const success = await closeAccount(closingItem.value.id, target)
-    if (success) {
-      showCloseDialog.value = false
-      closingItem.value = null
-      closeTransferTargetId.value = null
+    if (!closingItem.value || isCloseSubmitting.value) return
+
+    isCloseSubmitting.value = true
+    try {
+      const target =
+        !isClosingChild.value && closeTransferTargetId.value != null
+          ? closeTransferTargetId.value
+          : undefined
+      const success = await closeAccount(closingItem.value.id, target)
+      if (success) {
+        showCloseDialog.value = false
+        closingItem.value = null
+        closeTransferTargetId.value = null
+      }
+    } finally {
+      isCloseSubmitting.value = false
     }
   }
 
@@ -202,6 +213,7 @@ export function useFinanceAccountPageFlow(): UseFinanceAccountPageFlowReturn {
     closeTransferTargetId,
     isSubmitting,
     isPartitionSubmitting,
+    isCloseSubmitting,
     openCreate,
     openEdit,
     openPartition,

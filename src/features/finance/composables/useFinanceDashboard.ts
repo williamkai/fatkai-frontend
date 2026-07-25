@@ -11,16 +11,20 @@ export interface UseFinanceDashboardReturn {
 export function useFinanceDashboard(): UseFinanceDashboardReturn {
   const dashboard = ref<FinanceDashboard | null>(null)
   const isLoading = ref(false)
+  let fetchGen = 0
 
   const fetchDashboard = async () => {
+    const gen = ++fetchGen
     isLoading.value = true
     try {
       const res = await financeDashboardAPI.get()
+      if (gen !== fetchGen) return
       if (res.result) dashboard.value = res.data
     } catch (error: unknown) {
+      if (gen !== fetchGen) return
       showComposableApiErrorToast(error, '儀表板載入失敗')
     } finally {
-      isLoading.value = false
+      if (gen === fetchGen) isLoading.value = false
     }
   }
 

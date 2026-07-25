@@ -47,10 +47,10 @@ const SCOPE_CONFIG: Record<ExerciseScope, { label: string; desc: string; placeho
 }
 
 const { schedule, flush } = useDebouncedCallback(() => {
-  handleSearch()
+  void handleSearch()
 })
 
-const triggerSearch = (immediate = false) => {
+const triggerSearch = (immediate = false): void => {
   if (immediate) {
     flush()
   } else {
@@ -58,18 +58,18 @@ const triggerSearch = (immediate = false) => {
   }
 }
 
-const onKeywordInput = (val: string) => {
+const onKeywordInput = (val: string): void => {
   queryParams.keyword = val
   triggerSearch(val === '')
 }
 
-const handleChipClick = (part: string) => {
+const handleChipClick = (part: string): void => {
   if (queryParams.keyword === part) return
   queryParams.keyword = part
   triggerSearch(true)
 }
 
-const handleToggleScope = () => {
+const handleToggleScope = (): void => {
   const scopes: ExerciseScope[] = ['smart', 'mine', 'all']
   const currentIdx = scopes.indexOf(queryParams.scope || 'smart')
   queryParams.scope = scopes[(currentIdx + 1) % 3] as ExerciseScope
@@ -83,16 +83,16 @@ watch(
       queryParams.keyword = ''
       queryParams.page = 1
       queryParams.scope = 'smart'
-      fetchExercises()
+      void fetchExercises()
     }
   },
 )
 
-const handleSelect = (ex: ExerciseItem) => {
+const handleSelect = (ex: ExerciseItem): void => {
   emit('select', ex)
 }
 
-const close = () => {
+const close = (): void => {
   emit('update:visible', false)
 }
 </script>
@@ -111,6 +111,8 @@ const close = () => {
       <div class="flex-none bg-white dark:bg-zinc-900 rounded-t-4xl rounded-b-3xl shadow-sm z-20">
         <div class="flex items-center justify-between px-6 pt-5 pb-2">
           <button
+            type="button"
+            aria-label="關閉動作選擇"
             @click="close"
             class="p-2 -ml-2 rounded-full bg-gray-100 dark:bg-zinc-800 text-gray-500 hover:bg-gray-200 transition-colors"
           >
@@ -118,6 +120,7 @@ const close = () => {
           </button>
           <h2 class="font-bold text-lg text-gray-800 dark:text-white">選擇訓練動作</h2>
           <button
+            type="button"
             @click="openCreate"
             class="text-indigo-600 dark:text-indigo-400 font-bold text-sm px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-900/30 hover:bg-indigo-100 transition-all active:scale-95"
           >
@@ -137,6 +140,7 @@ const close = () => {
             <template #search-append>
               <button
                 type="button"
+                :aria-label="`切換動作範圍，目前為 ${SCOPE_CONFIG[queryParams.scope || 'smart'].label}`"
                 class="text-[10px] font-black px-2 py-1 rounded-lg bg-white/80 dark:bg-zinc-800 shadow-sm text-gray-500 uppercase tracking-tighter"
                 @click="handleToggleScope"
               >
@@ -151,6 +155,7 @@ const close = () => {
           <button
             v-for="part in BODY_PARTS"
             :key="part.label"
+            type="button"
             @click="handleChipClick(part.value)"
             class="px-4 py-1.5 rounded-full text-xs font-bold transition-all whitespace-nowrap border active:scale-95"
             :class="
@@ -180,8 +185,13 @@ const close = () => {
             <BaseListItem
               v-for="ex in exerciseList"
               :key="ex.id"
+              role="button"
+              tabindex="0"
+              :aria-label="`加入動作 ${ex.name}`"
               class="cursor-pointer hover:bg-indigo-500/10 active:opacity-70 last:border-0 border-b border-gray-50 dark:border-zinc-800/50"
               @click="handleSelect(ex)"
+              @keydown.enter.prevent="handleSelect(ex)"
+              @keydown.space.prevent="handleSelect(ex)"
             >
               <template #prefix>
                 <div
@@ -219,6 +229,7 @@ const close = () => {
           <div class="text-6xl mb-4">🏋️</div>
           <p class="text-gray-500 font-medium">找不到相關動作</p>
           <button
+            type="button"
             @click="openCreate"
             class="mt-2 text-indigo-600 text-sm font-bold hover:underline"
           >

@@ -92,8 +92,13 @@ const {
             v-for="log in logs"
             :key="log.id"
             hoverable
+            role="button"
+            tabindex="0"
+            :aria-label="`編輯 ${log.title || '未命名訓練'}`"
             class="flex justify-between items-center group cursor-pointer"
             @click="openEditSession(log)"
+            @keydown.enter.prevent="openEditSession(log)"
+            @keydown.space.prevent="openEditSession(log)"
           >
             <div class="flex items-center gap-4">
               <div
@@ -103,7 +108,7 @@ const {
               </div>
               <div>
                 <h3 class="font-bold text-gray-900 dark:text-white text-lg">
-                  {{ log.title }}
+                  {{ log.title || '未命名訓練' }}
                 </h3>
                 <div class="flex items-center gap-2 text-xs text-gray-500 font-medium mt-1">
                   <el-icon><i-ep-calendar /></el-icon>
@@ -116,12 +121,16 @@ const {
 
             <div class="flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
               <button
+                type="button"
+                :aria-label="`編輯 ${log.title || '未命名訓練'}`"
                 @click.stop="openEditSession(log)"
                 class="p-2 text-gray-400 hover:text-orange-600 hover:bg-orange-50 rounded-lg transition"
               >
                 <el-icon><i-ep-edit-pen /></el-icon>
               </button>
               <button
+                type="button"
+                :aria-label="`刪除 ${log.title || '未命名訓練'}`"
                 @click.stop="deleteLog(log.id)"
                 class="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 rounded-lg transition"
                 title="刪除"
@@ -143,7 +152,7 @@ const {
       @submit="handleSessionSubmit"
     />
 
-    <button @click="startWorkout" class="app-fab-solid" type="button">
+    <button type="button" aria-label="開始新的訓練" @click="startWorkout" class="app-fab-solid">
       <el-icon><i-ep-plus /></el-icon>
     </button>
   </div>

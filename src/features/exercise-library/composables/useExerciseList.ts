@@ -57,7 +57,11 @@ export function useExerciseList(options?: UseExerciseListOptions): UseExerciseLi
 
   const createExercise = async (data: CreateExerciseData): Promise<boolean> => {
     try {
-      await exerciseAPI.create(data)
+      const response = await exerciseAPI.create(data)
+      if (!response.result) {
+        ElMessage.error(response.message || '新增失敗')
+        return false
+      }
       ElMessage.success('新增成功')
       return true
     } catch (error: unknown) {
@@ -71,7 +75,11 @@ export function useExerciseList(options?: UseExerciseListOptions): UseExerciseLi
     data: Partial<CreateExerciseData>,
   ): Promise<boolean> => {
     try {
-      await exerciseAPI.update(id, data)
+      const response = await exerciseAPI.update(id, data)
+      if (!response.result) {
+        ElMessage.error(response.message || '更新失敗')
+        return false
+      }
       ElMessage.success('更新成功')
       return true
     } catch (error: unknown) {
@@ -92,7 +100,7 @@ export function useExerciseList(options?: UseExerciseListOptions): UseExerciseLi
   }
 
   const openEdit = (item: ExerciseItem): void => {
-    editingItem.value = item
+    editingItem.value = { ...item }
     showFormDialog.value = true
   }
 

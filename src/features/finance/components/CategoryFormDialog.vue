@@ -81,7 +81,7 @@ watch(
 )
 
 const handleSubmit = async () => {
-  if (!formRef.value) return
+  if (props.loading || !formRef.value) return
   await formRef.value.validate((valid) => {
     if (!valid) return
     if (isEditMode.value && props.editItem) {

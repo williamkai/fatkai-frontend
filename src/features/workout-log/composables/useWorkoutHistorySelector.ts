@@ -28,14 +28,20 @@ export function useWorkoutHistorySelector(
     keyword: '',
   })
 
-  watch(isVisible, (visible) => {
-    if (!visible) return
-    queryParams.keyword = ''
+  let ignoreNextKeywordChange = false
+
+  const { schedule, cancel } = useDebouncedCallback(() => {
     queryParams.page = 1
     void fetchHistory()
   })
 
-  const { schedule } = useDebouncedCallback(() => {
+  watch(isVisible, (visible) => {
+    cancel()
+    if (!visible) return
+    if (queryParams.keyword !== '') {
+      ignoreNextKeywordChange = true
+    }
+    queryParams.keyword = ''
     queryParams.page = 1
     void fetchHistory()
   })
@@ -43,6 +49,11 @@ export function useWorkoutHistorySelector(
   watch(
     () => queryParams.keyword,
     () => {
+      if (ignoreNextKeywordChange) {
+        ignoreNextKeywordChange = false
+        return
+      }
+      if (!isVisible.value) return
       schedule()
     },
   )

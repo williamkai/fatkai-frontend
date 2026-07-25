@@ -44,7 +44,7 @@ const rules = reactive<FormRules>({
   ],
 })
 
-const handleSubmit = () => {
+const handleSubmit = (): void => {
   void submitRegister(formRef.value, () => turnstileFieldRef.value?.reset())
 }
 </script>
@@ -69,10 +69,16 @@ const handleSubmit = () => {
         @submit.prevent="handleSubmit"
       >
         <div class="space-y-2">
-          <label class="text-sm font-bold text-gray-700 dark:text-gray-300 ml-1">帳號</label>
+          <label
+            for="register-username"
+            class="text-sm font-bold text-gray-700 dark:text-gray-300 ml-1"
+            >帳號</label
+          >
           <el-form-item prop="username" class="mb-0!">
             <el-input
+              id="register-username"
               v-model="registerForm.username"
+              name="username"
               size="large"
               placeholder="請輸入欲建立的帳號"
               autocomplete="username"
@@ -86,10 +92,16 @@ const handleSubmit = () => {
         </div>
 
         <div class="space-y-2">
-          <label class="text-sm font-bold text-gray-700 dark:text-gray-300 ml-1">電子信箱</label>
+          <label
+            for="register-email"
+            class="text-sm font-bold text-gray-700 dark:text-gray-300 ml-1"
+            >電子信箱</label
+          >
           <el-form-item prop="email" class="mb-0!">
             <el-input
+              id="register-email"
               v-model="registerForm.email"
+              name="email"
               size="large"
               placeholder="example@email.com"
               autocomplete="email"
@@ -103,10 +115,16 @@ const handleSubmit = () => {
         </div>
 
         <div class="space-y-2">
-          <label class="text-sm font-bold text-gray-700 dark:text-gray-300 ml-1">密碼</label>
+          <label
+            for="register-password"
+            class="text-sm font-bold text-gray-700 dark:text-gray-300 ml-1"
+            >密碼</label
+          >
           <el-form-item prop="password" class="mb-0!">
             <el-input
+              id="register-password"
               v-model="registerForm.password"
+              name="password"
               type="password"
               size="large"
               placeholder="至少 8 碼，需含大小寫字母與數字"
@@ -122,10 +140,16 @@ const handleSubmit = () => {
         </div>
 
         <div class="space-y-2">
-          <label class="text-sm font-bold text-gray-700 dark:text-gray-300 ml-1">確認密碼</label>
+          <label
+            for="register-confirm-password"
+            class="text-sm font-bold text-gray-700 dark:text-gray-300 ml-1"
+            >確認密碼</label
+          >
           <el-form-item prop="confirmPassword" class="mb-0!">
             <el-input
+              id="register-confirm-password"
               v-model="registerForm.confirmPassword"
+              name="confirmPassword"
               type="password"
               size="large"
               placeholder="請再次輸入密碼"

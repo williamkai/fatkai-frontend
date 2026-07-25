@@ -68,6 +68,7 @@ const handleThresholdChange = (exerciseId: number, value: number | null) => {
         <div class="flex items-center gap-2 p-1">
           <div class="relative flex-1 group h-10">
             <div
+              aria-hidden="true"
               class="absolute inset-0 bg-white dark:bg-zinc-800 rounded-xl ring-1 ring-gray-200 dark:ring-zinc-700 flex items-center justify-center px-2 gap-1.5 pointer-events-none"
             >
               <el-icon class="text-gray-400 shrink-0"><i-ep-calendar /></el-icon>
@@ -77,6 +78,7 @@ const handleThresholdChange = (exerciseId: number, value: number | null) => {
               >
             </div>
             <el-date-picker
+              aria-label="健身分析開始日期"
               :model-value="startDate || undefined"
               type="date"
               format="YYYY-MM-DD"
@@ -95,6 +97,7 @@ const handleThresholdChange = (exerciseId: number, value: number | null) => {
 
           <div class="relative flex-1 group h-10">
             <div
+              aria-hidden="true"
               class="absolute inset-0 bg-white dark:bg-zinc-800 rounded-xl ring-1 ring-gray-200 dark:ring-zinc-700 flex items-center justify-center px-2 gap-1.5 pointer-events-none"
             >
               <el-icon class="text-gray-400 shrink-0"><i-ep-calendar /></el-icon>
@@ -104,6 +107,7 @@ const handleThresholdChange = (exerciseId: number, value: number | null) => {
               >
             </div>
             <el-date-picker
+              aria-label="健身分析結束日期"
               :model-value="endDate || undefined"
               type="date"
               format="YYYY-MM-DD"
@@ -127,6 +131,7 @@ const handleThresholdChange = (exerciseId: number, value: number | null) => {
           訓練標題
         </p>
         <el-select
+          aria-label="訓練標題篩選"
           :model-value="sessionTitles"
           multiple
           collapse-tags
@@ -149,6 +154,7 @@ const handleThresholdChange = (exerciseId: number, value: number | null) => {
           訓練部位
         </p>
         <el-select
+          aria-label="訓練部位篩選"
           :model-value="exerciseParts"
           multiple
           collapse-tags
@@ -166,6 +172,7 @@ const handleThresholdChange = (exerciseId: number, value: number | null) => {
           訓練動作
         </p>
         <el-select
+          aria-label="訓練動作篩選"
           :model-value="exerciseIds"
           multiple
           filterable
@@ -199,6 +206,7 @@ const handleThresholdChange = (exerciseId: number, value: number | null) => {
             exerciseLabel(exercise)
           }}</span>
           <el-input-number
+            :aria-label="`${exerciseLabel(exercise)} 最小重量門檻`"
             :model-value="minWeightThresholds[exercise.id]"
             :min="0"
             v-bind="WORKOUT_INPUT.weight"

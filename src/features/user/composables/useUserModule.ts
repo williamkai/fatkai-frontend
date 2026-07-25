@@ -7,6 +7,7 @@ import type { AvailableModule } from '../types'
 export interface UseUserModuleReturn {
   modules: Ref<AvailableModule[]>
   isLoadingModules: Ref<boolean>
+  applyingModuleCode: Ref<string | null>
   fetchModules: () => Promise<void>
   applyModule: (moduleCode: string, moduleName: string) => Promise<void>
 }
@@ -14,6 +15,7 @@ export interface UseUserModuleReturn {
 export function useUserModule(): UseUserModuleReturn {
   const modules = ref<AvailableModule[]>([])
   const isLoadingModules = ref(false)
+  const applyingModuleCode = ref<string | null>(null)
 
   const fetchModules = async (): Promise<void> => {
     isLoadingModules.value = true
@@ -29,6 +31,8 @@ export function useUserModule(): UseUserModuleReturn {
   }
 
   const applyModule = async (moduleCode: string, moduleName: string): Promise<void> => {
+    if (applyingModuleCode.value !== null) return
+    applyingModuleCode.value = moduleCode
     try {
       await ElMessageBox.confirm(`確定要申請開通「${moduleName}」嗎？`, '申請確認', {
         confirmButtonText: '確定申請',
@@ -40,10 +44,14 @@ export function useUserModule(): UseUserModuleReturn {
       if (res.result) {
         ElMessage.success(res.data?.detail || '申請已送出，請靜候管理員審核')
         await fetchModules()
+      } else {
+        ElMessage.error(res.message || '申請失敗')
       }
     } catch (error) {
-      if (error === 'cancel') return
+      if (error === 'cancel' || error === 'close') return
       showComposableApiErrorToast(error, '申請失敗')
+    } finally {
+      applyingModuleCode.value = null
     }
   }
 
@@ -54,6 +62,7 @@ export function useUserModule(): UseUserModuleReturn {
   return {
     modules,
     isLoadingModules,
+    applyingModuleCode,
     fetchModules,
     applyModule,
   }

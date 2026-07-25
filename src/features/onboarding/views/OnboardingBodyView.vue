@@ -48,6 +48,7 @@ const goBackProfile = (): void => {
 
             <el-date-picker
               id="onboarding-record-date"
+              aria-label="紀錄日期"
               :model-value="bodyForm.record_date || undefined"
               name="record_date"
               type="date"
@@ -129,6 +130,7 @@ const goBackProfile = (): void => {
               id="onboarding-activity-level"
               v-model="bodyForm.activity_level"
               name="activity_level"
+              aria-label="活動量"
               placeholder="選擇活動量"
               class="w-full!"
             >
@@ -167,6 +169,7 @@ const goBackProfile = (): void => {
         <button
           type="button"
           :disabled="isSubmitting"
+          :aria-busy="isSubmitting"
           class="rounded-xl bg-indigo-600 px-6 py-2.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
           @click="submitBodyAndGoHome"
         >

@@ -110,7 +110,12 @@ export function useAdminFile(): UseAdminFileReturn {
     try {
       await confirmAndDelete(
         async () => {
-          await adminFileAPI.purgeOrphans()
+          const response = await adminFileAPI.purgeOrphans()
+          if (!response.result) {
+            ElMessage.error(response.message || '孤兒檔案清除失敗')
+            return false
+          }
+          return true
         },
         {
           message: '確定要清除全系統所有孤兒檔案？此操作與目前列表篩選無關，清除後無法復原。',

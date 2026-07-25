@@ -52,10 +52,10 @@ const primaryBtnClass =
             placement="bottom"
             popper-class="theme-nav-dropdown"
           >
-            <span :class="navLinkClass">
+            <button type="button" :class="navLinkClass">
               {{ link.name }}
               <el-icon class="text-xs"><i-ep-arrow-down /></el-icon>
-            </span>
+            </button>
 
             <template #dropdown>
               <el-dropdown-menu
@@ -95,6 +95,8 @@ const primaryBtnClass =
           @command="handleAccountCommand"
         >
           <button
+            type="button"
+            aria-label="開啟帳戶選單"
             class="flex items-center gap-2 rounded-xl px-2 py-1 hover:bg-blue-500/10 transition-colors"
           >
             <div

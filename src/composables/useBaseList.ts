@@ -85,7 +85,12 @@ export function useBaseList<T, P extends BasePaginationParams>(
     if (!api.delete) return
     await confirmAndDelete(
       async () => {
-        await api.delete!(id)
+        const response = await api.delete!(id)
+        if (!response.result) {
+          ElMessage.error(response.message || '刪除失敗')
+          return false
+        }
+        return true
       },
       {
         message: confirmMsg,

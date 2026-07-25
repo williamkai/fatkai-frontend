@@ -26,6 +26,19 @@ export default defineConfig({
     },
   },
   test: {
+    coverage: {
+      provider: 'v8',
+      reportsDirectory: 'coverage',
+      reporter: ['text', 'json-summary', 'html'],
+      include: ['src/**/*.{ts,vue}'],
+      exclude: ['src/**/*.spec.ts', 'src/**/*.d.ts', 'src/**/test/**'],
+      thresholds: {
+        statements: 88,
+        branches: 81,
+        functions: 79,
+        lines: 90,
+      },
+    },
     environment: 'jsdom',
     include: ['src/**/*.spec.ts'],
   },

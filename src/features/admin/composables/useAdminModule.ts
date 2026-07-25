@@ -36,6 +36,7 @@ export interface UseAdminModuleReturn {
   submitModuleAndClose: () => Promise<void>
   accessLogs: Ref<UserModuleAccessItem[]>
   isLoadingLogs: Ref<boolean>
+  isSavingAccess: Ref<boolean>
   totalLogs: Ref<number>
   logParams: AccessLogQueryParams
   fetchAccessLogs: () => Promise<void>
@@ -61,23 +62,31 @@ export function useAdminModule(options?: UseAdminModuleOptions): UseAdminModuleR
     description: '',
     is_active: true,
   })
+  let modulesFetchGen = 0
 
   const fetchModules = async (): Promise<void> => {
+    const gen = ++modulesFetchGen
     isLoadingModules.value = true
     try {
       const res = await adminModuleAPI.listModules()
+      if (gen !== modulesFetchGen) return
       if (res.result) modules.value = res.data
     } catch (error) {
+      if (gen !== modulesFetchGen) return
       modules.value = [] // 發生錯誤時清空資料
       showComposableApiErrorToast(error, '載入模組失敗', { silentCodes: ['RES_NOT_FOUND'] })
     } finally {
-      isLoadingModules.value = false
+      if (gen === modulesFetchGen) isLoadingModules.value = false
     }
   }
 
   const updateModule = async (id: number, data: UpdateSystemModuleData): Promise<boolean> => {
     try {
-      await adminModuleAPI.updateModule(id, data)
+      const response = await adminModuleAPI.updateModule(id, data)
+      if (!response.result) {
+        ElMessage.error(response.message || '更新失敗')
+        return false
+      }
       ElMessage.success('模組更新成功')
       await fetchModules()
       return true
@@ -97,6 +106,8 @@ export function useAdminModule(options?: UseAdminModuleOptions): UseAdminModuleR
   }
 
   const submitModuleAndClose = async (): Promise<void> => {
+    if (isSavingModule.value) return
+
     if (!moduleForm.name.trim()) {
       ElMessage.warning('請填寫模組名稱')
       return
@@ -119,6 +130,7 @@ export function useAdminModule(options?: UseAdminModuleOptions): UseAdminModuleR
   // --- 審核 ---
   const accessLogs = ref<UserModuleAccessItem[]>([])
   const isLoadingLogs = ref(false)
+  const isSavingAccess = ref(false)
   const totalLogs = ref(0)
   const logParams = reactive<AccessLogQueryParams>({
     page: 1,
@@ -157,12 +169,21 @@ export function useAdminModule(options?: UseAdminModuleOptions): UseAdminModuleR
   }
 
   const grantModule = async (userId: number, moduleCode: string): Promise<void> => {
+    if (isSavingAccess.value) return
+
+    isSavingAccess.value = true
     try {
-      await adminModuleAPI.grantModule(userId, moduleCode)
+      const response = await adminModuleAPI.grantModule(userId, moduleCode)
+      if (!response.result) {
+        ElMessage.error(response.message || '核准失敗')
+        return
+      }
       ElMessage.success('已核准權限')
       await fetchAccessLogs()
     } catch (error) {
       showComposableApiErrorToast(error, '核准失敗')
+    } finally {
+      isSavingAccess.value = false
     }
   }
 
@@ -171,17 +192,26 @@ export function useAdminModule(options?: UseAdminModuleOptions): UseAdminModuleR
     moduleCode: string,
     status: UserModuleAccessItem['status'],
   ): Promise<void> => {
+    if (isSavingAccess.value) return
+
     const isReject = status === 'pending'
+    isSavingAccess.value = true
     try {
       await ElMessageBox.confirm(
         isReject ? '確定要拒絕此申請嗎？' : '確定要撤銷此模組權限嗎？',
         '確認操作',
       )
-      await adminModuleAPI.revokeModule(userId, moduleCode)
+      const response = await adminModuleAPI.revokeModule(userId, moduleCode)
+      if (!response.result) {
+        ElMessage.error(response.message || '操作失敗')
+        return
+      }
       ElMessage.success(isReject ? '已拒絕申請' : '已撤銷權限')
       await fetchAccessLogs()
     } catch (error) {
       showComposableApiErrorToast(error, '操作失敗')
+    } finally {
+      isSavingAccess.value = false
     }
   }
 
@@ -210,6 +240,7 @@ export function useAdminModule(options?: UseAdminModuleOptions): UseAdminModuleR
     // 審核
     accessLogs,
     isLoadingLogs,
+    isSavingAccess,
     totalLogs,
     logParams,
     fetchAccessLogs,

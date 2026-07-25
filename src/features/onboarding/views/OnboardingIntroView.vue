@@ -1,7 +1,7 @@
 <script setup lang="ts">
 const router = useRouter()
 
-const goProfile = () => {
+const goProfile = (): void => {
   void router.push({ name: 'OnboardingProfile' })
 }
 </script>

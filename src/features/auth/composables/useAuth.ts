@@ -29,6 +29,10 @@ export function useAuth(): UseAuthReturn {
     isLoading.value = true
     try {
       const res = await authAPI.login(data)
+      if (!res.result || !res.data) {
+        ElMessage.error(res.message || '登入失敗')
+        return null
+      }
       ElMessage.success('登入成功')
       return res.data
     } catch (error) {
@@ -42,7 +46,11 @@ export function useAuth(): UseAuthReturn {
   const logout = async () => {
     isLoading.value = true
     try {
-      await authAPI.logout()
+      const res = await authAPI.logout()
+      if (!res.result) {
+        ElMessage.error(res.message || '登出尚未完成，請稍後再試')
+        return
+      }
       const authStore = useAuthStore()
       authStore.logout()
       ElMessage.success('已登出')
@@ -57,7 +65,11 @@ export function useAuth(): UseAuthReturn {
   const register = async (data: RegisterData) => {
     isLoading.value = true
     try {
-      await authAPI.register(data)
+      const res = await authAPI.register(data)
+      if (!res.result) {
+        ElMessage.error(res.message || '註冊失敗')
+        return false
+      }
       // 成功提示由 RegisterView 的 ElMessageBox 負責，避免與 composable 重複 toast
       return true
     } catch (error) {
@@ -71,7 +83,11 @@ export function useAuth(): UseAuthReturn {
   const verifyEmail = async (data: VerifyEmailData) => {
     isLoading.value = true
     try {
-      await authAPI.verifyEmail(data)
+      const res = await authAPI.verifyEmail(data)
+      if (!res.result) {
+        console.warn('[verifyEmail]', res.code ?? 'API_RESULT_FALSE', res.message ?? '信箱驗證失敗')
+        return false
+      }
       // 成功／失敗畫面由 VerifyEmailView 呈現，避免與 ElMessage 重複
       return true
     } catch (error: unknown) {
@@ -90,7 +106,11 @@ export function useAuth(): UseAuthReturn {
   const resendVerification = async (data: ResendVerificationData) => {
     isLoading.value = true
     try {
-      await authAPI.resendVerification(data)
+      const res = await authAPI.resendVerification(data)
+      if (!res.result) {
+        ElMessage.error(res.message || '重新發送失敗')
+        return false
+      }
       // 成功後由 ResendVerificationView 顯示說明區塊，不再額外 toast
       return true
     } catch (error) {
@@ -105,6 +125,11 @@ export function useAuth(): UseAuthReturn {
     isLoading.value = true
     try {
       const res = await authAPI.googleLogin()
+      if (!res.result || !res.data) {
+        ElMessage.error(res.message || 'Google 登入失敗')
+        isLoading.value = false
+        return
+      }
       sessionStorage.setItem('google_oauth_state', res.data.state)
       // 跳轉後頁面離開，isLoading 不需 finally 重設
       window.location.href = res.data.authorization_url
@@ -118,6 +143,10 @@ export function useAuth(): UseAuthReturn {
     isLoading.value = true
     try {
       const res = await authAPI.googleCallback({ code, state })
+      if (!res.result || !res.data) {
+        ElMessage.error(res.message || 'Google 登入驗證失敗')
+        return null
+      }
       ElMessage.success('登入成功')
       return res.data
     } catch (error) {

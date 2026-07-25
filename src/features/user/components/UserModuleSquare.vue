@@ -2,7 +2,7 @@
 import { MODULE_PAGE_DEPENDENCY_HINTS } from '@/core/router/modulePageDependencies'
 import { SystemModuleCode } from '@/core/types'
 
-const { modules, isLoadingModules, applyModule } = useUserModule()
+const { modules, isLoadingModules, applyingModuleCode, applyModule } = useUserModule()
 
 const dependencyHint = (code: string): string | undefined => {
   if (!(Object.values(SystemModuleCode) as string[]).includes(code)) return undefined
@@ -69,13 +69,16 @@ const dependencyHint = (code: string): string | undefined => {
               mod.current_status === 'rejected' ||
               mod.current_status === 'revoked'
             "
+            :disabled="applyingModuleCode !== null"
             @click="applyModule(mod.code, mod.name)"
-            class="w-full py-2.5 rounded-xl text-sm font-bold bg-indigo-600 hover:bg-indigo-700 text-white transition-colors active:scale-[0.98]"
+            class="w-full py-2.5 rounded-xl text-sm font-bold bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-400 disabled:cursor-not-allowed text-white transition-colors active:scale-[0.98]"
           >
             {{
-              mod.current_status === 'rejected' || mod.current_status === 'revoked'
-                ? '重新申請'
-                : '立即申請'
+              applyingModuleCode === mod.code
+                ? '申請送出中…'
+                : mod.current_status === 'rejected' || mod.current_status === 'revoked'
+                  ? '重新申請'
+                  : '立即申請'
             }}
           </button>
           <button

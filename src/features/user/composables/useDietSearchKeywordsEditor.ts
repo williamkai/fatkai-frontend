@@ -56,6 +56,7 @@ export function useDietSearchKeywordsEditor(): UseDietSearchKeywordsEditorReturn
   }
 
   const saveDietSearchKeywords = async (keywords: string[]): Promise<boolean> => {
+    if (isSaving.value) return false
     const normalized = normalizeDietSearchKeywords(keywords)
     if (normalized.length === 0) {
       ElMessage.warning('請至少保留一個搜尋捷徑，或使用恢復預設')
@@ -74,6 +75,7 @@ export function useDietSearchKeywordsEditor(): UseDietSearchKeywordsEditorReturn
         ElMessage.success('搜尋捷徑已儲存')
         return true
       }
+      ElMessage.error(res.message || '儲存搜尋捷徑失敗')
       return false
     } catch (error) {
       showComposableApiErrorToast(error, '儲存搜尋捷徑失敗')
@@ -84,6 +86,7 @@ export function useDietSearchKeywordsEditor(): UseDietSearchKeywordsEditorReturn
   }
 
   const clearDietSearchKeywords = async (): Promise<boolean> => {
+    if (isSaving.value) return false
     isSaving.value = true
     try {
       const res = await userAPI.updateMe({
@@ -97,6 +100,7 @@ export function useDietSearchKeywordsEditor(): UseDietSearchKeywordsEditorReturn
         ElMessage.success('已恢復預設搜尋捷徑')
         return true
       }
+      ElMessage.error(res.message || '恢復預設失敗')
       return false
     } catch (error) {
       showComposableApiErrorToast(error, '恢復預設失敗')

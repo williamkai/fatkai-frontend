@@ -121,7 +121,11 @@ export function useBodyMetric(options?: UseBodyMetricOptions): UseBodyMetricRetu
 
   const createMetric = async (data: CreateBodyMetricData) => {
     try {
-      await bodyMetricAPI.create(data)
+      const response = await bodyMetricAPI.create(data)
+      if (!response.result) {
+        ElMessage.error(response.message || '新增失敗，請稍後再試')
+        return false
+      }
       ElMessage.success('已新增身體數據')
       await fetchBodyMetrics()
       return true
@@ -132,7 +136,11 @@ export function useBodyMetric(options?: UseBodyMetricOptions): UseBodyMetricRetu
   }
   const updateMetric = async (id: number, data: UpdateBodyMetricData) => {
     try {
-      await bodyMetricAPI.update(id, data)
+      const response = await bodyMetricAPI.update(id, data)
+      if (!response.result) {
+        ElMessage.error(response.message || '更新失敗，請稍後再試')
+        return false
+      }
       ElMessage.success('已更新身體數據')
       await fetchBodyMetrics()
       return true
@@ -145,7 +153,12 @@ export function useBodyMetric(options?: UseBodyMetricOptions): UseBodyMetricRetu
   const deleteMetric = async (id: number) => {
     return confirmAndDelete(
       async () => {
-        await bodyMetricAPI.delete(id)
+        const response = await bodyMetricAPI.delete(id)
+        if (!response.result) {
+          ElMessage.error(response.message || '刪除失敗，請稍後再試')
+          return false
+        }
+        return true
       },
       {
         message: '確定要刪除這筆身體數據嗎？',

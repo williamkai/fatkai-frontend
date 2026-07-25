@@ -5,8 +5,10 @@ import { createFood, createFoodData, createFoodListResponse } from '../test/fixt
 import { useFoodList, type UseFoodListReturn } from './useFoodList'
 
 const mocks = vi.hoisted(() => ({
+  confirm: vi.fn(() => Promise.resolve('confirm')),
   create: vi.fn(),
   delete: vi.fn(),
+  error: vi.fn(),
   list: vi.fn(),
   showComposableApiErrorToast: vi.fn(),
   success: vi.fn(),
@@ -27,7 +29,13 @@ vi.mock('@/core/ui/appErrorFeedback', () => ({
 }))
 
 vi.mock('element-plus', () => ({
-  ElMessage: { success: mocks.success },
+  ElMessage: {
+    error: mocks.error,
+    success: mocks.success,
+  },
+  ElMessageBox: {
+    confirm: mocks.confirm,
+  },
 }))
 
 interface Deferred<T> {
@@ -104,6 +112,24 @@ describe('useFoodList', () => {
     expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(error, '新增失敗')
   })
 
+  it('新增 API 回 result false 時顯示後端訊息，不誤報成功或關閉表單', async () => {
+    mocks.create.mockResolvedValue({
+      data: null,
+      message: '食物名稱已存在',
+      result: false,
+    })
+    const state = useFoodList()
+
+    state.openCreate()
+    await state.submitForm(createFoodData())
+
+    expect(mocks.error).toHaveBeenCalledWith('食物名稱已存在')
+    expect(mocks.success).not.toHaveBeenCalled()
+    expect(mocks.list).not.toHaveBeenCalled()
+    expect(state.showFormDialog.value).toBe(true)
+    expect(state.isFormSubmitting.value).toBe(false)
+  })
+
   it('表單送出期間忽略重複點擊，避免建立兩筆相同食物', async () => {
     const response = createDeferred<unknown>()
     mocks.create.mockReturnValue(response.promise)
@@ -137,6 +163,46 @@ describe('useFoodList', () => {
     expect(mocks.success).toHaveBeenCalledWith('更新成功！')
     expect(state.showFormDialog.value).toBe(false)
     expect(state.foodList.value).toEqual([updatedFood])
+  })
+
+  it('更新 API 回 result false 時保留編輯狀態，使用預設錯誤訊息且不刷新', async () => {
+    const food = createFood({ id: 8, name: '原始名稱' })
+    mocks.update.mockResolvedValue({
+      data: null,
+      result: false,
+    })
+    const state = useFoodList()
+
+    state.openEdit(food)
+    await state.submitForm(createFoodData({ name: '被拒絕的新名稱' }))
+
+    expect(mocks.error).toHaveBeenCalledWith('更新失敗')
+    expect(mocks.success).not.toHaveBeenCalled()
+    expect(mocks.list).not.toHaveBeenCalled()
+    expect(state.showFormDialog.value).toBe(true)
+    expect(state.editingFood.value).toEqual(food)
+  })
+
+  it('刪除交由共用確認流程，result false 不顯示成功或刷新列表', async () => {
+    mocks.delete.mockResolvedValue({
+      data: null,
+      message: '公開食物不可刪除',
+      result: false,
+    })
+    const state = useFoodList()
+
+    await state.handleDelete(12)
+
+    expect(mocks.confirm).toHaveBeenCalledWith('確定要刪除這個食物嗎？', '警告', {
+      cancelButtonText: '取消',
+      center: true,
+      confirmButtonText: '刪除',
+      type: 'warning',
+    })
+    expect(mocks.delete).toHaveBeenCalledWith(12)
+    expect(mocks.error).toHaveBeenCalledWith('公開食物不可刪除')
+    expect(mocks.success).not.toHaveBeenCalled()
+    expect(mocks.list).not.toHaveBeenCalled()
   })
 
   it('編輯時複製食物資料，避免表單修改直接污染列表中的原始資料', () => {

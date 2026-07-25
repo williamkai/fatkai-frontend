@@ -127,7 +127,7 @@ export function useDietLogManagerFlow(
   }
 
   const handleBatchSave = async (): Promise<void> => {
-    if (basket.value.length === 0) return
+    if (basket.value.length === 0 || isSubmitting.value) return
 
     isSubmitting.value = true
     try {

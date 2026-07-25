@@ -1,0 +1,188 @@
+import { mount } from '@vue/test-utils'
+import type { FormInstance } from 'element-plus'
+import { defineComponent, h, ref } from 'vue'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { TokenPayload, UserInfo } from '../types'
+import { useLoginFlow, type UseLoginFlowReturn } from './useLoginFlow'
+
+const mocks = vi.hoisted(() => ({
+  googleLogin: vi.fn(),
+  login: vi.fn(),
+  loginSuccess: vi.fn(),
+  redirectAfterAuthLogin: vi.fn(),
+  replace: vi.fn(),
+  route: {
+    query: {} as Record<string, string | undefined>,
+  },
+  useAuth: vi.fn(),
+  warning: vi.fn(),
+}))
+
+vi.mock('./useAuth', () => ({
+  useAuth: mocks.useAuth,
+}))
+
+vi.mock('./redirectAfterAuthLogin', () => ({
+  redirectAfterAuthLogin: mocks.redirectAfterAuthLogin,
+}))
+
+vi.mock('@/stores/auth', () => ({
+  useAuthStore: () => ({
+    loginSuccess: mocks.loginSuccess,
+  }),
+}))
+
+vi.mock('vue-router', () => ({
+  useRoute: () => mocks.route,
+  useRouter: () => ({
+    replace: mocks.replace,
+  }),
+}))
+
+vi.mock('element-plus', () => ({
+  ElMessage: {
+    warning: mocks.warning,
+  },
+}))
+
+function createUser(): UserInfo {
+  return {
+    id: 7,
+    user_uuid: 'user-7',
+    username: 'william',
+    nickname: '威廉',
+    role_name: 'user',
+    gender: 'male',
+    active_modules: ['NOTE'],
+  }
+}
+
+function createTokenPayload(): TokenPayload {
+  return {
+    access_token: 'cookie-access-value',
+    refresh_token: 'cookie-refresh-value',
+    token_type: 'bearer',
+    user: createUser(),
+  }
+}
+
+function createForm(valid = true): FormInstance {
+  return {
+    validate: vi.fn(
+      async (callback?: (isValid: boolean) => void | Promise<void>): Promise<boolean> => {
+        await callback?.(valid)
+        return valid
+      },
+    ),
+  } as unknown as FormInstance
+}
+
+interface MountedLoginFlow {
+  state: UseLoginFlowReturn
+  unmount: () => void
+}
+
+function mountLoginFlow(): MountedLoginFlow {
+  let captured: UseLoginFlowReturn | null = null
+  const wrapper = mount(
+    defineComponent({
+      setup() {
+        captured = useLoginFlow()
+        return () => h('div')
+      },
+    }),
+  )
+  if (!captured) throw new Error('Login flow was not created')
+  return {
+    state: captured,
+    unmount: () => wrapper.unmount(),
+  }
+}
+
+describe('useLoginFlow', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mocks.route.query = {}
+    mocks.useAuth.mockReturnValue({
+      googleLogin: mocks.googleLogin,
+      isLoading: ref(false),
+      login: mocks.login,
+    })
+  })
+
+  it('表單、人機驗證與登入皆成功後更新 auth store 並安全導向', async () => {
+    const payload = createTokenPayload()
+    mocks.login.mockResolvedValue(payload)
+    const { state, unmount } = mountLoginFlow()
+    state.loginForm.username = 'william'
+    state.loginForm.password = 'secret'
+    state.turnstileToken.value = 'turnstile-token'
+    const resetTurnstile = vi.fn()
+
+    await state.submitLogin(createForm(), resetTurnstile)
+
+    expect(mocks.login).toHaveBeenCalledWith({
+      username: 'william',
+      password: 'secret',
+      turnstile_token: 'turnstile-token',
+    })
+    expect(mocks.loginSuccess).toHaveBeenCalledWith(payload)
+    expect(mocks.redirectAfterAuthLogin).toHaveBeenCalledWith(payload.user)
+    expect(resetTurnstile).not.toHaveBeenCalled()
+    unmount()
+  })
+
+  it('登入失敗時清除密碼並重設 Turnstile，保留帳號供重試', async () => {
+    mocks.login.mockResolvedValue(null)
+    const { state, unmount } = mountLoginFlow()
+    state.loginForm.username = 'william'
+    state.loginForm.password = 'wrong-password'
+    state.turnstileToken.value = 'turnstile-token'
+    const resetTurnstile = vi.fn()
+
+    await state.submitLogin(createForm(), resetTurnstile)
+
+    expect(state.loginForm.username).toBe('william')
+    expect(state.loginForm.password).toBe('')
+    expect(resetTurnstile).toHaveBeenCalledTimes(1)
+    expect(mocks.loginSuccess).not.toHaveBeenCalled()
+    expect(mocks.redirectAfterAuthLogin).not.toHaveBeenCalled()
+    unmount()
+  })
+
+  it('缺少 Turnstile token 時不呼叫登入 API 並提示使用者', async () => {
+    const { state, unmount } = mountLoginFlow()
+
+    await state.submitLogin(createForm(), vi.fn())
+
+    expect(mocks.warning).toHaveBeenCalledWith('請先完成人機驗證')
+    expect(mocks.login).not.toHaveBeenCalled()
+    unmount()
+  })
+
+  it('已有登入請求時忽略重複送出', async () => {
+    const isLoading = ref(true)
+    mocks.useAuth.mockReturnValue({
+      googleLogin: mocks.googleLogin,
+      isLoading,
+      login: mocks.login,
+    })
+    const form = createForm()
+    const { state, unmount } = mountLoginFlow()
+
+    await state.submitLogin(form, vi.fn())
+
+    expect(form.validate).not.toHaveBeenCalled()
+    expect(mocks.login).not.toHaveBeenCalled()
+    unmount()
+  })
+
+  it('expired query 只提示一次並從網址移除旗標', () => {
+    mocks.route.query = { expired: '1' }
+    const { unmount } = mountLoginFlow()
+
+    expect(mocks.warning).toHaveBeenCalledWith('登入已過期，請重新登入')
+    expect(mocks.replace).toHaveBeenCalledWith({ path: '/login', query: {} })
+    unmount()
+  })
+})

@@ -9,8 +9,10 @@ export interface UsePublicNoteReturn {
 
 export function usePublicNote(): UsePublicNoteReturn {
   const isLoading = ref(false)
+  let loadingRequestCount = 0
 
   const getPublicNote = async (id: number): Promise<NotePublicRead | null> => {
+    loadingRequestCount += 1
     isLoading.value = true
     try {
       const res = await noteAPI.publicGetById(id)
@@ -19,7 +21,8 @@ export function usePublicNote(): UsePublicNoteReturn {
       showComposableApiErrorToast(error, '讀取文章失敗', { silentCodes: ['RES_NOT_FOUND'] })
       return null
     } finally {
-      isLoading.value = false
+      loadingRequestCount -= 1
+      isLoading.value = loadingRequestCount > 0
     }
   }
 

@@ -1,0 +1,170 @@
+import { flushPromises, mount } from '@vue/test-utils'
+import { defineComponent, h, reactive, ref } from 'vue'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { TransactionItem } from '../types'
+import { createFinanceTransaction, createTransactionPayload } from '../test/fixtures'
+import { useFinanceTransactions, type UseFinanceTransactionsReturn } from './useFinanceTransactions'
+
+const mocks = vi.hoisted(() => ({
+  baseDelete: vi.fn(),
+  create: vi.fn(),
+  error: vi.fn(),
+  fetchData: vi.fn(),
+  showComposableApiErrorToast: vi.fn(),
+  success: vi.fn(),
+  update: vi.fn(),
+  useBaseList: vi.fn(),
+}))
+
+vi.mock('@/composables/useBaseList', () => ({
+  useBaseList: mocks.useBaseList,
+}))
+
+vi.mock('../api', () => ({
+  financeTransactionAPI: {
+    create: mocks.create,
+    delete: vi.fn(),
+    list: vi.fn(),
+    update: mocks.update,
+  },
+}))
+
+vi.mock('@/core/ui/appErrorFeedback', () => ({
+  showComposableApiErrorToast: mocks.showComposableApiErrorToast,
+}))
+
+vi.mock('element-plus', () => ({
+  ElMessage: {
+    error: mocks.error,
+    success: mocks.success,
+  },
+}))
+
+interface MountedFinanceTransactions {
+  state: UseFinanceTransactionsReturn
+  unmount: () => void
+}
+
+function mountFinanceTransactions(
+  transactions: TransactionItem[] = [createFinanceTransaction()],
+  fetchListOnMount = false,
+): MountedFinanceTransactions {
+  mocks.useBaseList.mockReturnValue({
+    changePage: vi.fn(),
+    fetchData: mocks.fetchData,
+    handleDelete: mocks.baseDelete,
+    handleSearch: vi.fn(),
+    isLoading: ref(false),
+    list: ref(transactions),
+    queryParams: reactive({ page: 1, per_page: 20 }),
+    total: ref(transactions.length),
+  })
+  let captured: UseFinanceTransactionsReturn | null = null
+  const wrapper = mount(
+    defineComponent({
+      setup() {
+        captured = useFinanceTransactions({ fetchListOnMount })
+        return () => h('div')
+      },
+    }),
+  )
+  if (!captured) throw new Error('Finance Transactions composable was not created')
+  return {
+    state: captured,
+    unmount: () => wrapper.unmount(),
+  }
+}
+
+describe('useFinanceTransactions', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mocks.baseDelete.mockResolvedValue(undefined)
+    mocks.create.mockResolvedValue({ result: true, data: createFinanceTransaction() })
+    mocks.fetchData.mockResolvedValue(undefined)
+    mocks.update.mockResolvedValue({ result: true, data: createFinanceTransaction() })
+  })
+
+  it('使用 20 筆分頁設定，且只在啟用時於掛載後載入', async () => {
+    const { unmount } = mountFinanceTransactions([], true)
+    await flushPromises()
+
+    expect(mocks.useBaseList).toHaveBeenCalledWith(
+      expect.objectContaining({ list: expect.any(Function) }),
+      { page: 1, per_page: 20 },
+    )
+    expect(mocks.fetchData).toHaveBeenCalledTimes(1)
+    unmount()
+  })
+
+  it('新增與更新成功時回傳 true 並各顯示一次成功訊息', async () => {
+    const { state, unmount } = mountFinanceTransactions()
+    const createPayload = createTransactionPayload()
+
+    await expect(state.createTransaction(createPayload)).resolves.toBe(true)
+    await expect(state.updateTransaction(9, { amount: '150' })).resolves.toBe(true)
+
+    expect(mocks.create).toHaveBeenCalledWith(createPayload)
+    expect(mocks.update).toHaveBeenCalledWith(9, { amount: '150' })
+    expect(mocks.success).toHaveBeenNthCalledWith(1, '交易新增成功')
+    expect(mocks.success).toHaveBeenNthCalledWith(2, '交易更新成功')
+    unmount()
+  })
+
+  it('新增與更新失敗時回傳 false 並使用正確 fallback', async () => {
+    const createError = new Error('Create failed')
+    const updateError = new Error('Update failed')
+    mocks.create.mockRejectedValueOnce(createError)
+    mocks.update.mockRejectedValueOnce(updateError)
+    const { state, unmount } = mountFinanceTransactions()
+
+    await expect(state.createTransaction(createTransactionPayload())).resolves.toBe(false)
+    await expect(state.updateTransaction(9, { merchant: '重試商家' })).resolves.toBe(false)
+
+    expect(mocks.showComposableApiErrorToast).toHaveBeenNthCalledWith(
+      1,
+      createError,
+      '交易新增失敗',
+    )
+    expect(mocks.showComposableApiErrorToast).toHaveBeenNthCalledWith(
+      2,
+      updateError,
+      '交易更新失敗',
+    )
+    unmount()
+  })
+
+  it('刪除委派 useBaseList，固定確認文案並保留單一 error owner', async () => {
+    const error = new Error('Delete failed')
+    const { state, unmount } = mountFinanceTransactions()
+
+    await state.handleDelete(9)
+
+    expect(mocks.baseDelete).toHaveBeenCalledWith(
+      9,
+      '確定要刪除此筆交易記錄嗎？',
+      expect.any(Function),
+    )
+    const onError = mocks.baseDelete.mock.calls[0]?.[2] as
+      | ((caughtError: unknown) => void)
+      | undefined
+    expect(onError).toBeTypeOf('function')
+    onError?.(error)
+    expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(error, '刪除失敗')
+    unmount()
+  })
+
+  it('新增與更新的 result=false 回傳 false 且不顯示成功', async () => {
+    const failed = { result: false, message: '交易資料無效', data: null }
+    mocks.create.mockResolvedValueOnce(failed)
+    mocks.update.mockResolvedValueOnce(failed)
+    const { state, unmount } = mountFinanceTransactions()
+
+    await expect(state.createTransaction(createTransactionPayload())).resolves.toBe(false)
+    await expect(state.updateTransaction(9, { amount: '0' })).resolves.toBe(false)
+
+    expect(mocks.error).toHaveBeenCalledTimes(2)
+    expect(mocks.error).toHaveBeenCalledWith('交易資料無效')
+    expect(mocks.success).not.toHaveBeenCalled()
+    unmount()
+  })
+})

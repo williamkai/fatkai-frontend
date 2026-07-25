@@ -36,5 +36,6 @@ export function formatFinanceCurrency(
   options?: FormatFinanceAmountOptions,
 ): string {
   const amount = formatFinanceAmount(value, options)
-  return currency === '$' ? `$${amount}` : `${currency} ${amount}`
+  if (currency !== '$') return `${currency} ${amount}`
+  return amount.startsWith('-') ? `-$${amount.slice(1)}` : `$${amount}`
 }

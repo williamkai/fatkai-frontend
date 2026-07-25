@@ -59,6 +59,7 @@ const isFileOperationInProgress = computed(() => {
         <el-segmented
           :model-value="queryParams.bound_status ?? 'all'"
           :options="boundStatusOptions"
+          aria-label="檔案綁定狀態篩選"
           :disabled="isLoading || isFileOperationInProgress"
           @change="(value: FileBoundStatus) => setBoundStatus(value)"
         />
@@ -121,6 +122,7 @@ const isFileOperationInProgress = computed(() => {
               :href="resolveApiUrl(row.url)"
               target="_blank"
               rel="noopener noreferrer"
+              :aria-label="`預覽檔案 ${row.filename ?? row.id}`"
               class="text-blue-500 hover:text-blue-700"
             >
               <el-icon>

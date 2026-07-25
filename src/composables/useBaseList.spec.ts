@@ -1,10 +1,24 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ApiResponse, PaginatedData } from '@/core/types'
 import type { BaseApi } from './useBaseList'
 import { useBaseList } from './useBaseList'
 
-const { showComposableApiErrorToastMock } = vi.hoisted(() => ({
-  showComposableApiErrorToastMock: vi.fn(),
+const { confirmMock, errorMessageMock, showComposableApiErrorToastMock, successMessageMock } =
+  vi.hoisted(() => ({
+    confirmMock: vi.fn(),
+    errorMessageMock: vi.fn(),
+    showComposableApiErrorToastMock: vi.fn(),
+    successMessageMock: vi.fn(),
+  }))
+
+vi.mock('element-plus', () => ({
+  ElMessage: {
+    error: errorMessageMock,
+    success: successMessageMock,
+  },
+  ElMessageBox: {
+    confirm: confirmMock,
+  },
 }))
 
 vi.mock('@/core/ui/appErrorFeedback', () => ({
@@ -34,7 +48,10 @@ function createDeferred<T>(): Deferred<T> {
   return { promise, resolve }
 }
 
-function createPageResponse(items: TestItem[], total = items.length): ApiResponse<PaginatedData<TestItem>> {
+function createPageResponse(
+  items: TestItem[],
+  total = items.length,
+): ApiResponse<PaginatedData<TestItem>> {
   return {
     result: true,
     data: {
@@ -47,13 +64,16 @@ function createPageResponse(items: TestItem[], total = items.length): ApiRespons
   }
 }
 
-function createListApi(
-  list: BaseApi<TestItem, TestQuery>['list'],
-): BaseApi<TestItem, TestQuery> {
+function createListApi(list: BaseApi<TestItem, TestQuery>['list']): BaseApi<TestItem, TestQuery> {
   return { list }
 }
 
 describe('useBaseList', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    confirmMock.mockResolvedValue('confirm')
+  })
+
   it('載入期間維持 loading，成功後更新列表與總數', async () => {
     const response = createDeferred<ApiResponse<PaginatedData<TestItem>>>()
     const list = vi.fn(() => response.promise)
@@ -104,7 +124,10 @@ describe('useBaseList', () => {
   it('快速切換頁面時，較晚回來的舊回應不可覆蓋最新資料', async () => {
     const firstResponse = createDeferred<ApiResponse<PaginatedData<TestItem>>>()
     const secondResponse = createDeferred<ApiResponse<PaginatedData<TestItem>>>()
-    const list = vi.fn().mockReturnValueOnce(firstResponse.promise).mockReturnValueOnce(secondResponse.promise)
+    const list = vi
+      .fn()
+      .mockReturnValueOnce(firstResponse.promise)
+      .mockReturnValueOnce(secondResponse.promise)
     const state = useBaseList(createListApi(list), { page: 1, keyword: '' })
 
     const firstRequest = state.fetchData()
@@ -118,5 +141,24 @@ describe('useBaseList', () => {
 
     expect(state.list.value).toEqual([{ id: 2, name: '第二頁資料' }])
     expect(state.isLoading.value).toBe(false)
+  })
+
+  it('刪除 API 回傳 result false 時不誤報成功或刷新列表', async () => {
+    const list = vi.fn(() => Promise.resolve(createPageResponse([])))
+    const deleteItem = vi.fn(() =>
+      Promise.resolve({
+        data: false,
+        message: '檔案仍被使用',
+        result: false,
+      }),
+    )
+    const state = useBaseList({ list, delete: deleteItem }, { page: 1, keyword: '' })
+
+    await state.handleDelete(9)
+
+    expect(deleteItem).toHaveBeenCalledWith(9)
+    expect(errorMessageMock).toHaveBeenCalledWith('檔案仍被使用')
+    expect(successMessageMock).not.toHaveBeenCalled()
+    expect(list).not.toHaveBeenCalled()
   })
 })

@@ -12,6 +12,8 @@ const emit = defineEmits<{
   (e: 'delete', id: number): void
 }>()
 
+const { maskAmount } = useFinancePrivacy()
+
 type TransactionTypeDisplay = { label: string; color: string; icon: string }
 
 const TYPE_MAP: Record<TransactionType, TransactionTypeDisplay> = {
@@ -49,7 +51,7 @@ const formattedAmount = computed(() => {
   let sign = ''
   if (type === 'income' || type === 'adjustment_add') sign = '+'
   else if (type === 'expense' || type === 'adjustment_sub') sign = '-'
-  return `${sign}${formatFinanceCurrency('$', Number(props.transaction.amount))}`
+  return maskAmount(`${sign}${formatFinanceCurrency('$', Number(props.transaction.amount))}`)
 })
 
 const iconBgClass = computed(() => ({

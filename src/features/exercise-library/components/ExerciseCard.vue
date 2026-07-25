@@ -25,7 +25,7 @@ const emit = defineEmits<{
   (e: 'delete', id: number): void
 }>()
 
-const getPartColor = (part: string | null) => {
+const getPartColor = (part: string | null): string => {
   const map: Record<string, string> = {
     胸: 'from-rose-400 to-red-500',
     背: 'from-sky-400 to-blue-600',
@@ -36,7 +36,7 @@ const getPartColor = (part: string | null) => {
   }
   if (!part) return 'from-gray-400 to-gray-500'
   for (const key in map) {
-    if (part.includes(key)) return map[key]
+    if (part.includes(key)) return map[key] ?? 'from-orange-400 to-pink-500'
   }
   return 'from-orange-400 to-pink-500'
 }

@@ -14,12 +14,12 @@ const { isLoading, historyLogs, totalItems, queryParams, changePage } = useWorko
   toRef(props, 'visible'),
 )
 
-const handleSelect = (log: WorkoutLogItem) => {
+const handleSelect = (log: WorkoutLogItem): void => {
   emit('select', log)
   emit('update:visible', false)
 }
 
-const close = () => emit('update:visible', false)
+const close = (): void => emit('update:visible', false)
 </script>
 
 <template>
@@ -39,6 +39,8 @@ const close = () => emit('update:visible', false)
       >
         <div class="flex items-center justify-between px-4 h-14">
           <button
+            type="button"
+            aria-label="關閉歷史訓練選擇"
             @click="close"
             class="p-2 -ml-2 rounded-full hover:bg-gray-100 dark:hover:bg-zinc-800 transition-colors"
           >
@@ -62,6 +64,7 @@ const close = () => emit('update:visible', false)
             <input
               v-model="queryParams.keyword"
               type="text"
+              aria-label="搜尋歷史訓練"
               class="block w-full pl-10 pr-3 py-2.5 border-none rounded-xl bg-gray-100 dark:bg-zinc-800 text-gray-900 dark:text-white placeholder-gray-400 focus:ring-2 focus:ring-indigo-500 focus:bg-white dark:focus:bg-zinc-900 transition-all text-sm font-medium"
               placeholder="搜尋標題 (如: 胸、背)..."
             />

@@ -80,7 +80,7 @@ const {
       @submit="handleSubmit"
     />
 
-    <button @click="openCreate" class="app-fab-glass">
+    <button type="button" aria-label="新增預算" @click="openCreate" class="app-fab-glass">
       <el-icon><i-ep-plus /></el-icon>
     </button>
   </div>

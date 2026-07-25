@@ -2,7 +2,7 @@ import type { Ref } from 'vue'
 
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { foodItemAPI } from '../api'
-import type { FoodItem, FoodQueryParams, CreateFoodData } from '../types'
+import type { CreateFoodData, FoodItem, FoodQueryParams, UpdateFoodData } from '../types'
 
 export interface UseFoodListOptions {
   /**
@@ -21,7 +21,7 @@ export interface UseFoodListReturn {
   handleSearch: () => void
   changePage: (page: number) => void
   createFood: (data: CreateFoodData) => Promise<boolean>
-  updateFood: (id: number, data: Partial<CreateFoodData>) => Promise<boolean>
+  updateFood: (id: number, data: UpdateFoodData) => Promise<boolean>
   handleDelete: (id: number) => Promise<boolean | void>
   showFormDialog: Ref<boolean>
   editingFood: Ref<FoodItem | null>
@@ -56,7 +56,11 @@ export function useFoodList(options?: UseFoodListOptions): UseFoodListReturn {
 
   const createFood = async (data: CreateFoodData): Promise<boolean> => {
     try {
-      await foodItemAPI.create(data)
+      const response = await foodItemAPI.create(data)
+      if (!response.result) {
+        ElMessage.error(response.message || '新增失敗')
+        return false
+      }
       ElMessage.success('新增成功！')
       return true
     } catch (error: unknown) {
@@ -65,9 +69,13 @@ export function useFoodList(options?: UseFoodListOptions): UseFoodListReturn {
     }
   }
 
-  const updateFood = async (id: number, data: Partial<CreateFoodData>): Promise<boolean> => {
+  const updateFood = async (id: number, data: UpdateFoodData): Promise<boolean> => {
     try {
-      await foodItemAPI.update(id, data)
+      const response = await foodItemAPI.update(id, data)
+      if (!response.result) {
+        ElMessage.error(response.message || '更新失敗')
+        return false
+      }
       ElMessage.success('更新成功！')
       return true
     } catch (error: unknown) {

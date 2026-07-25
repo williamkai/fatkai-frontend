@@ -156,6 +156,7 @@ const handleClose = () => {
           class="relative w-full h-10 bg-gray-50/50 dark:bg-zinc-900/30 rounded-xl border border-dashed border-gray-200 dark:border-zinc-700/50"
         >
           <div
+            aria-hidden="true"
             class="absolute inset-0.5 bg-white dark:bg-zinc-800 rounded-[10px] ring-1 ring-gray-200 dark:ring-zinc-700 flex items-center justify-center px-2 gap-1.5 pointer-events-none"
           >
             <el-icon class="text-gray-400 shrink-0"><i-ep-calendar /></el-icon>
@@ -165,6 +166,7 @@ const handleClose = () => {
             >
           </div>
           <el-date-picker
+            aria-label="目標日期"
             :model-value="formData.target_date || undefined"
             type="date"
             format="YYYY-MM-DD"

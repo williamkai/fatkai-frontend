@@ -75,8 +75,10 @@ export function useBodyMetricPage(): UseBodyMetricPageReturn {
   }
 
   const handleDelete = async (id: number): Promise<void> => {
-    await historyCtx.deleteMetric(id)
-    await summaryCtx.fetchLatestBodyMetric()
+    const isDeleted = await historyCtx.deleteMetric(id)
+    if (isDeleted) {
+      await summaryCtx.fetchLatestBodyMetric()
+    }
   }
 
   return {

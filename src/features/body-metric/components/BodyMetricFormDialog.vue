@@ -106,6 +106,7 @@ const handleConfirm = () => {
           class="relative w-full h-10 bg-gray-50/50 dark:bg-zinc-900/30 rounded-xl border border-dashed border-gray-200 dark:border-zinc-700/50"
         >
           <div
+            aria-hidden="true"
             class="absolute inset-0.5 bg-white dark:bg-zinc-800 rounded-[10px] ring-1 ring-gray-200 dark:ring-zinc-700 flex items-center justify-center px-2 gap-1.5 pointer-events-none"
           >
             <el-icon class="text-gray-400 shrink-0"><i-ep-calendar /></el-icon>
@@ -116,6 +117,7 @@ const handleConfirm = () => {
           </div>
           <el-date-picker
             :model-value="form.record_date || undefined"
+            aria-label="紀錄日期"
             type="date"
             format="YYYY-MM-DD"
             value-format="YYYY-MM-DD"
@@ -141,6 +143,7 @@ const handleConfirm = () => {
           >
           <el-input-number
             v-model="form.weight"
+            aria-label="體重（公斤）"
             :min="0"
             v-bind="BODY_METRIC_INPUT.measure"
             class="w-full!"
@@ -153,6 +156,7 @@ const handleConfirm = () => {
           >
           <el-input-number
             v-model="form.height"
+            aria-label="身高（公分）"
             :min="0.01"
             :value-on-clear="null"
             v-bind="BODY_METRIC_INPUT.measure"
@@ -169,6 +173,7 @@ const handleConfirm = () => {
           >
           <el-input-number
             v-model="form.body_fat"
+            aria-label="體脂率（百分比）"
             :min="0"
             :max="80"
             v-bind="BODY_METRIC_INPUT.measure"
@@ -178,7 +183,12 @@ const handleConfirm = () => {
         </div>
         <div class="app-form-field">
           <label class="app-form-field__label">活動量</label>
-          <el-select v-model="form.activity_level" placeholder="選擇活動量" class="w-full!">
+          <el-select
+            v-model="form.activity_level"
+            aria-label="活動量"
+            placeholder="選擇活動量"
+            class="w-full!"
+          >
             <el-option
               v-for="item in activityLevelOptions"
               :key="item.value"

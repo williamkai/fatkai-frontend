@@ -4,6 +4,7 @@ import type { BaseTocItem, TocNode } from '@/composables/useAppToc'
 
 import { NOTE_VISIBILITY_OPTIONS } from '../constants/noteVisibility'
 import type { NoteRead } from '../types'
+import { parseNoteRouteId } from '../utils/noteRouteParam'
 import { useNote } from './useNote'
 import { useNoteMarkdownToc } from './useNoteMarkdownToc'
 
@@ -21,22 +22,6 @@ export interface UseNoteDetailPageFlowReturn {
   goToEdit: () => void
   confirmDelete: () => Promise<void>
   handleTocJump: (item: TocNode) => void
-}
-
-/**
- * 將路由參數解析成合法的 Note ID。
- *
- * 只接受不含小數、負號、科學記號或其他字元的正整數。
- */
-function parseNoteId(routeParam: unknown): number | null {
-  const rawValue = Array.isArray(routeParam) ? routeParam[0] : routeParam
-
-  if (typeof rawValue !== 'string') return null
-  if (!/^[1-9]\d*$/.test(rawValue)) return null
-
-  const id = Number(rawValue)
-
-  return Number.isSafeInteger(id) ? id : null
 }
 
 export function useNoteDetailPageFlow(): UseNoteDetailPageFlowReturn {
@@ -57,7 +42,7 @@ export function useNoteDetailPageFlow(): UseNoteDetailPageFlowReturn {
     loadError.value = null
 
     toc.value = []
-    const id = parseNoteId(routeParam)
+    const id = parseNoteRouteId(routeParam)
 
     if (id === null) {
       if (isUnmounted || requestId !== requestSequence) return

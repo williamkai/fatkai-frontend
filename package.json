@@ -14,6 +14,7 @@
     "type-check": "vue-tsc --build",
     "test": "vitest",
     "test:run": "vitest run",
+    "test:coverage": "vitest run --coverage",
     "lint": "eslint . --fix --cache",
     "format": "prettier --write --experimental-cli src/"
   },
@@ -35,6 +36,7 @@
     "@types/node": "^24.10.9",
     "@vite-pwa/assets-generator": "^1.0.2",
     "@vitejs/plugin-vue": "^6.0.3",
+    "@vitest/coverage-v8": "^4.1.10",
     "@vue/eslint-config-typescript": "^14.6.0",
     "@vue/test-utils": "^2.4.11",
     "@vue/tsconfig": "^0.8.1",

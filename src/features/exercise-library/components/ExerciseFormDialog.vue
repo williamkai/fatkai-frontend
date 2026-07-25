@@ -34,7 +34,7 @@ const rules = reactive<FormRules>({
   part: [{ required: true, message: '請選擇訓練部位', trigger: 'change' }],
 })
 
-const resetForm = () => {
+const resetForm = (): void => {
   formData.name = ''
   formData.part = ''
   formData.exercise_type = ''
@@ -64,7 +64,7 @@ const handleSubmit = async (): Promise<void> => {
   })
 }
 
-const handleDialogClose = () => {
+const handleDialogClose = (): void => {
   if (!props.editData) resetForm()
 }
 </script>

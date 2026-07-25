@@ -7,7 +7,11 @@ const BaseListToolbarStub = defineComponent({
   name: 'BaseListToolbar',
   emits: ['update:keyword', 'update:viewMode', 'search'],
   setup(_, { slots }) {
-    return () => h('div', { 'data-test': 'base-list-toolbar' }, [slots['search-append']?.(), slots.actions?.()])
+    return () =>
+      h('div', { 'data-test': 'base-list-toolbar' }, [
+        slots['search-append']?.(),
+        slots.actions?.(),
+      ])
   },
 })
 

@@ -121,6 +121,8 @@ const formatNumber = (val: number | null | undefined, digits = 1) => {
             class="flex items-center gap-2 bg-gray-50 dark:bg-zinc-900/50 p-1.5 rounded-2xl border border-gray-100 dark:border-zinc-700"
           >
             <button
+              type="button"
+              aria-label="前一天"
               @click="changeDate(-1)"
               class="p-3 hover:bg-white dark:hover:bg-zinc-700 rounded-xl transition-all shadow-sm hover:shadow text-gray-500 dark:text-gray-400 active:scale-95"
             >
@@ -143,6 +145,7 @@ const formatNumber = (val: number | null | undefined, digits = 1) => {
               </div>
               <el-date-picker
                 :model-value="modelValue"
+                aria-label="摘要日期"
                 type="date"
                 format="YYYY-MM-DD"
                 value-format="YYYY-MM-DD"
@@ -157,6 +160,8 @@ const formatNumber = (val: number | null | undefined, digits = 1) => {
             </div>
 
             <button
+              type="button"
+              aria-label="後一天"
               @click="changeDate(1)"
               class="p-3 hover:bg-white dark:hover:bg-zinc-700 rounded-xl transition-all shadow-sm hover:shadow text-gray-500 dark:text-gray-400 active:scale-95"
             >

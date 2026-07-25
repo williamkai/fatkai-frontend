@@ -1,0 +1,306 @@
+import { flushPromises, mount } from '@vue/test-utils'
+import { defineComponent, h } from 'vue'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ActivityLevel } from '@/core/types'
+import type { BodyMetricItem } from '../types'
+import { useBodyMetric, type UseBodyMetricReturn } from './useBodyMetric'
+
+const mocks = vi.hoisted(() => ({
+  confirmAndDelete: vi.fn(),
+  create: vi.fn(),
+  delete: vi.fn(),
+  error: vi.fn(),
+  fetchPaginatedRange: vi.fn(),
+  getLatest: vi.fn(),
+  showComposableApiErrorToast: vi.fn(),
+  success: vi.fn(),
+  update: vi.fn(),
+  warning: vi.fn(),
+}))
+
+vi.mock('../api', () => ({
+  bodyMetricAPI: {
+    create: mocks.create,
+    delete: mocks.delete,
+    get_latest: mocks.getLatest,
+    list: vi.fn(),
+    update: mocks.update,
+  },
+}))
+
+vi.mock('@/core/utils/paginatedFetch', () => ({
+  fetchPaginatedRange: mocks.fetchPaginatedRange,
+}))
+
+vi.mock('@/core/ui/appErrorFeedback', () => ({
+  showComposableApiErrorToast: mocks.showComposableApiErrorToast,
+}))
+
+vi.mock('@/core/ui/confirmDelete', () => ({
+  confirmAndDelete: mocks.confirmAndDelete,
+}))
+
+vi.mock('element-plus', () => ({
+  ElMessage: {
+    error: mocks.error,
+    success: mocks.success,
+    warning: mocks.warning,
+  },
+}))
+
+interface Deferred<T> {
+  promise: Promise<T>
+  resolve: (value: T) => void
+}
+
+function createDeferred<T>(): Deferred<T> {
+  let resolve: (value: T) => void = () => undefined
+  const promise = new Promise<T>((resolvePromise) => {
+    resolve = resolvePromise
+  })
+  return { promise, resolve }
+}
+
+function createMetric(overrides: Partial<BodyMetricItem> = {}): BodyMetricItem {
+  return {
+    id: 9,
+    record_date: '2026-07-25',
+    weight: 70,
+    height: 175,
+    body_fat: 18,
+    activity_level: ActivityLevel.MODERATE,
+    bmr: 1650,
+    tdee: 2500,
+    goal_type: 'maintain',
+    calorie_offset: 0,
+    target_calories: 2500,
+    ...overrides,
+  }
+}
+
+interface MountedBodyMetric {
+  state: UseBodyMetricReturn
+  unmount: () => void
+}
+
+function mountBodyMetric(fetchListOnMount = false): MountedBodyMetric {
+  let captured: UseBodyMetricReturn | null = null
+  const wrapper = mount(
+    defineComponent({
+      setup() {
+        captured = useBodyMetric({ fetchListOnMount })
+        return () => h('div')
+      },
+    }),
+  )
+  if (!captured) throw new Error('Body Metric composable was not created')
+  return {
+    state: captured,
+    unmount: () => wrapper.unmount(),
+  }
+}
+
+describe('useBodyMetric', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mocks.confirmAndDelete.mockResolvedValue(true)
+    mocks.create.mockResolvedValue({ result: true, data: createMetric() })
+    mocks.delete.mockResolvedValue({ result: true, data: undefined })
+    mocks.fetchPaginatedRange.mockResolvedValue({
+      items: [createMetric()],
+      total: 1,
+      incomplete: false,
+    })
+    mocks.getLatest.mockResolvedValue({
+      result: true,
+      data: createMetric(),
+    })
+    mocks.update.mockResolvedValue({ result: true, data: createMetric() })
+  })
+
+  it('只在明確啟用時掛載載入 range，並使用 100／500 契約', async () => {
+    const { state, unmount } = mountBodyMetric(true)
+    await flushPromises()
+
+    expect(mocks.fetchPaginatedRange).toHaveBeenCalledWith(
+      expect.objectContaining({
+        maxItems: 500,
+        perPage: 100,
+        fetchPage: expect.any(Function),
+        isStale: expect.any(Function),
+      }),
+    )
+    expect(state.items.value).toEqual([createMetric()])
+    expect(state.total.value).toBe(1)
+    expect(state.loading.value).toBe(false)
+    unmount()
+  })
+
+  it('range 超過上限時保留 partial data 並顯示警告', async () => {
+    mocks.fetchPaginatedRange.mockResolvedValueOnce({
+      items: [createMetric()],
+      total: 700,
+      incomplete: true,
+    })
+    const { state, unmount } = mountBodyMetric()
+
+    await state.fetchBodyMetrics()
+
+    expect(state.isRangeIncomplete.value).toBe(true)
+    expect(mocks.warning).toHaveBeenCalledWith(
+      '此區間超過可載入上限（500），僅顯示部分紀錄，請縮小日期範圍',
+    )
+    unmount()
+  })
+
+  it('較晚完成的舊 range 回應不得覆蓋最新資料', async () => {
+    const first = createDeferred<{
+      items: BodyMetricItem[]
+      total: number
+      incomplete: boolean
+    }>()
+    const second = createDeferred<{
+      items: BodyMetricItem[]
+      total: number
+      incomplete: boolean
+    }>()
+    mocks.fetchPaginatedRange.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise)
+    const { state, unmount } = mountBodyMetric()
+
+    const firstRequest = state.fetchBodyMetrics()
+    state.setDateRange('2026-07-20', '2026-07-26')
+    const secondRequest = state.fetchBodyMetrics()
+    second.resolve({
+      items: [createMetric({ id: 2, record_date: '2026-07-26' })],
+      total: 1,
+      incomplete: false,
+    })
+    await secondRequest
+    first.resolve({
+      items: [createMetric({ id: 1, record_date: '2026-07-19' })],
+      total: 1,
+      incomplete: false,
+    })
+    await firstRequest
+
+    expect(state.items.value[0]?.id).toBe(2)
+    expect(state.loading.value).toBe(false)
+    unmount()
+  })
+
+  it('range 載入失敗時清空資料並交由共用 feedback', async () => {
+    const error = new Error('Range failed')
+    mocks.fetchPaginatedRange.mockRejectedValueOnce(error)
+    const { state, unmount } = mountBodyMetric()
+    state.items.value = [createMetric()]
+
+    await state.fetchBodyMetrics()
+
+    expect(state.items.value).toEqual([])
+    expect(state.total.value).toBe(0)
+    expect(state.isRangeIncomplete.value).toBe(false)
+    expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(error, '載入失敗，請稍後再試', {
+      silentCodes: ['RES_NOT_FOUND'],
+    })
+    unmount()
+  })
+
+  it('較晚完成的舊 latest 回應不得覆蓋新日期', async () => {
+    const first = createDeferred<{ result: true; data: BodyMetricItem }>()
+    const second = createDeferred<{ result: true; data: BodyMetricItem }>()
+    mocks.getLatest.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise)
+    const { state, unmount } = mountBodyMetric()
+
+    const firstRequest = state.fetchLatestBodyMetric()
+    state.queryLatestParams.as_of_date = '2026-07-26'
+    const secondRequest = state.fetchLatestBodyMetric()
+    second.resolve({
+      result: true,
+      data: createMetric({ id: 2, record_date: '2026-07-26' }),
+    })
+    await secondRequest
+    first.resolve({
+      result: true,
+      data: createMetric({ id: 1, record_date: '2026-07-25' }),
+    })
+    await firstRequest
+
+    expect(state.latestItem.value?.id).toBe(2)
+    expect(state.isLatestLoading.value).toBe(false)
+    unmount()
+  })
+
+  it('新增與更新成功後刷新 range；失敗則保留可重試狀態', async () => {
+    const createError = new Error('Create failed')
+    const { state, unmount } = mountBodyMetric()
+
+    await expect(state.createMetric({ record_date: '2026-07-25', weight: 70 })).resolves.toBe(true)
+    await expect(state.updateMetric(9, { weight: 69.5 })).resolves.toBe(true)
+    expect(mocks.fetchPaginatedRange).toHaveBeenCalledTimes(2)
+    expect(mocks.success).toHaveBeenNthCalledWith(1, '已新增身體數據')
+    expect(mocks.success).toHaveBeenNthCalledWith(2, '已更新身體數據')
+
+    mocks.create.mockRejectedValueOnce(createError)
+    await expect(state.createMetric({ record_date: '2026-07-26', weight: 69 })).resolves.toBe(false)
+    expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(
+      createError,
+      '新增失敗，請稍後再試',
+    )
+    unmount()
+  })
+
+  it('刪除委派 confirm flow，setDateRange 同步重設 page', async () => {
+    const { state, unmount } = mountBodyMetric()
+    state.queryParams.page = 4
+    state.setDateRange('2026-07-01', '2026-07-31')
+    expect(state.queryParams).toMatchObject({
+      start_date: '2026-07-01',
+      end_date: '2026-07-31',
+      page: 1,
+    })
+
+    await state.deleteMetric(9)
+    expect(mocks.confirmAndDelete).toHaveBeenCalledWith(
+      expect.any(Function),
+      expect.objectContaining({
+        message: '確定要刪除這筆身體數據嗎？',
+        successMessage: '已刪除',
+        errorFallback: '刪除失敗，請稍後再試',
+        afterSuccess: expect.any(Function),
+      }),
+    )
+    const execute = mocks.confirmAndDelete.mock.calls[0]?.[0] as (() => Promise<void>) | undefined
+    await execute?.()
+    expect(mocks.delete).toHaveBeenCalledWith(9)
+    unmount()
+  })
+
+  it('新增、更新與刪除的 result=false 不刷新且不誤報成功', async () => {
+    mocks.create.mockResolvedValueOnce({
+      result: false,
+      message: '體重格式錯誤',
+      data: null,
+    })
+    mocks.update.mockResolvedValueOnce({ result: false, data: null })
+    mocks.delete.mockResolvedValueOnce({
+      result: false,
+      message: '紀錄已不存在',
+      data: undefined,
+    })
+    mocks.confirmAndDelete.mockImplementationOnce(
+      async (run: () => Promise<boolean | void>): Promise<boolean> => (await run()) !== false,
+    )
+    const { state, unmount } = mountBodyMetric()
+
+    await expect(state.createMetric({ record_date: '2026-07-25', weight: 70 })).resolves.toBe(false)
+    await expect(state.updateMetric(9, { weight: 69 })).resolves.toBe(false)
+    await expect(state.deleteMetric(9)).resolves.toBe(false)
+
+    expect(mocks.error).toHaveBeenNthCalledWith(1, '體重格式錯誤')
+    expect(mocks.error).toHaveBeenNthCalledWith(2, '更新失敗，請稍後再試')
+    expect(mocks.error).toHaveBeenNthCalledWith(3, '紀錄已不存在')
+    expect(mocks.fetchPaginatedRange).not.toHaveBeenCalled()
+    expect(mocks.success).not.toHaveBeenCalled()
+    unmount()
+  })
+})

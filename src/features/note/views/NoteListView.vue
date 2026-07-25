@@ -15,12 +15,12 @@ const {
 // 2. 強制轉型，消除可選屬性帶來的 undefined 型別報錯
 const queryParams = _queryParams as Required<NoteQueryParams>
 
-const goToDetail = (id: number) => {
-  router.push({ name: 'NoteDetail', params: { id } })
+const goToDetail = (id: number): void => {
+  void router.push({ name: 'NoteDetail', params: { id } })
 }
 
-const handleAction = () => {
-  router.push({ name: 'NoteCreate' })
+const handleAction = (): void => {
+  void router.push({ name: 'NoteCreate' })
 }
 </script>
 
@@ -71,7 +71,7 @@ const handleAction = () => {
       </div>
     </div>
 
-    <button @click="handleAction()" class="app-fab-glass">
+    <button type="button" aria-label="新增筆記" @click="handleAction()" class="app-fab-glass">
       <el-icon><i-ep-plus /></el-icon>
     </button>
   </div>

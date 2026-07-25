@@ -70,7 +70,11 @@ export function useDietLog(): UseDietLogReturn {
 
   const updateLog = async (id: number, data: UpdateDietLogData) => {
     try {
-      await dietLogAPI.update(id, data)
+      const response = await dietLogAPI.update(id, data)
+      if (!response.result) {
+        ElMessage.error(response.message || '更新失敗')
+        return
+      }
       ElMessage.success('更新成功')
       await fetchDietData()
     } catch (error) {
@@ -81,7 +85,12 @@ export function useDietLog(): UseDietLogReturn {
   const deleteLog = async (id: number) => {
     return confirmAndDelete(
       async () => {
-        await dietLogAPI.delete(id)
+        const response = await dietLogAPI.delete(id)
+        if (!response.result) {
+          ElMessage.error(response.message || '刪除失敗')
+          return false
+        }
+        return true
       },
       {
         message: '確定要刪除這筆紀錄嗎？數值將被扣除。',

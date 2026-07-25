@@ -7,7 +7,7 @@ export function buildWorkoutSummarySelectionKey(partName: string, exerciseId: nu
 export function parseWorkoutSummarySelectionKey(
   key: string,
 ): { partName: string; exerciseId: number } | null {
-  const separatorIndex = key.indexOf('::')
+  const separatorIndex = key.lastIndexOf('::')
   if (separatorIndex <= 0) return null
   const partName = key.slice(0, separatorIndex)
   const exerciseId = Number(key.slice(separatorIndex + 2))

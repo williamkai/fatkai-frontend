@@ -149,6 +149,22 @@ const rules: FormRules = {
       trigger: 'change',
     },
   ],
+  transfer_account_id: [
+    {
+      validator: (_rule: unknown, value: number | null, callback: (e?: Error) => void) => {
+        if (!isTransfer.value) {
+          callback()
+          return
+        }
+        if (value == null || value === formData.account_id) {
+          callback(new Error('請選擇不同的轉入帳戶'))
+          return
+        }
+        callback()
+      },
+      trigger: 'change',
+    },
+  ],
 }
 
 const isTransfer = computed(() => formData.transaction_type === 'transfer')
@@ -181,6 +197,9 @@ const hasOptionalFields = (item: {
 
 const resetForm = () => {
   Object.assign(formData, defaultForm())
+  if (bookableAccounts.value.length === 1) {
+    formData.account_id = bookableAccounts.value[0]!.id
+  }
   showOptional.value = false
 }
 
@@ -324,6 +343,7 @@ const handleClose = () => {
               type="button"
               class="ml-0.5 text-gray-400 dark:text-zinc-500 hover:text-gray-600 dark:hover:text-zinc-300 transition-colors"
               :title="amountHidden ? '顯示金額' : '隱藏金額'"
+              :aria-label="amountHidden ? '顯示帳戶餘額' : '隱藏帳戶餘額'"
               @click="toggleAmountHidden"
             >
               <el-icon size="13">
@@ -367,6 +387,7 @@ const handleClose = () => {
           <div class="flex items-center gap-2 p-1 min-w-0">
             <div class="relative flex-1 min-w-0 group h-10">
               <div
+                aria-hidden="true"
                 class="absolute inset-0 bg-white dark:bg-zinc-800 rounded-xl ring-1 ring-gray-200 dark:ring-zinc-700 flex items-center justify-center px-2 gap-1.5 pointer-events-none"
               >
                 <el-icon class="text-gray-400 shrink-0"><i-ep-calendar /></el-icon>
@@ -376,6 +397,7 @@ const handleClose = () => {
                 >
               </div>
               <el-date-picker
+                aria-label="交易日期"
                 :model-value="transactionDateModel"
                 type="date"
                 format="YYYY-MM-DD"
@@ -394,6 +416,7 @@ const handleClose = () => {
 
             <div class="relative flex-1 min-w-0 group h-10">
               <div
+                aria-hidden="true"
                 class="absolute inset-0 bg-white dark:bg-zinc-800 rounded-xl ring-1 ring-gray-200 dark:ring-zinc-700 flex items-center justify-center px-2 gap-1.5 pointer-events-none"
               >
                 <el-icon class="text-gray-400 shrink-0"><i-ep-clock /></el-icon>
@@ -403,6 +426,7 @@ const handleClose = () => {
                 >
               </div>
               <el-time-picker
+                aria-label="交易時間"
                 :model-value="transactionTimeModel"
                 format="HH:mm"
                 value-format="HH:mm"
@@ -435,6 +459,8 @@ const handleClose = () => {
       <div class="mt-1">
         <button
           type="button"
+          :aria-expanded="showOptional"
+          aria-controls="finance-transaction-optional-fields"
           class="flex items-center gap-1 text-sm text-gray-500 font-bold hover:text-indigo-600 dark:hover:text-indigo-400 transition mb-3"
           @click="showOptional = !showOptional"
         >
@@ -445,6 +471,7 @@ const handleClose = () => {
         </button>
 
         <div
+          id="finance-transaction-optional-fields"
           v-show="showOptional"
           class="p-4 rounded-xl border border-gray-100 dark:border-zinc-700 bg-white dark:bg-zinc-800 space-y-1"
         >

@@ -44,7 +44,11 @@ export function useFinanceTransactions(
 
   const createTransaction = async (data: CreateTransactionData): Promise<boolean> => {
     try {
-      await financeTransactionAPI.create(data)
+      const response = await financeTransactionAPI.create(data)
+      if (!response.result) {
+        ElMessage.error(response.message || '交易新增失敗')
+        return false
+      }
       ElMessage.success('交易新增成功')
       return true
     } catch (error: unknown) {
@@ -55,7 +59,11 @@ export function useFinanceTransactions(
 
   const updateTransaction = async (id: number, data: UpdateTransactionData): Promise<boolean> => {
     try {
-      await financeTransactionAPI.update(id, data)
+      const response = await financeTransactionAPI.update(id, data)
+      if (!response.result) {
+        ElMessage.error(response.message || '交易更新失敗')
+        return false
+      }
       ElMessage.success('交易更新成功')
       return true
     } catch (error: unknown) {

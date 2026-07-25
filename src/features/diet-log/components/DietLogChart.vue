@@ -130,6 +130,9 @@ const isExcess = computed(
       <h3 class="text-sm font-bold text-gray-400 uppercase tracking-widest">營養分析</h3>
 
       <button
+        type="button"
+        aria-controls="diet-log-charts"
+        :aria-expanded="isExpanded"
         class="text-xs text-gray-400 hover:text-indigo-500 transition-colors flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-gray-50 dark:hover:bg-zinc-700"
         @click="isExpanded = !isExpanded"
       >
@@ -144,6 +147,8 @@ const isExcess = computed(
     <div v-show="isExpanded" class="mt-4 relative group">
       <button
         v-if="totalCharts > 1"
+        type="button"
+        aria-label="上一張營養圖表"
         class="md:hidden absolute -left-2 top-1/2 -translate-y-1/2 z-10 w-8 h-8 flex items-center justify-center bg-white/90 dark:bg-zinc-700/90 shadow-md rounded-full text-gray-500 hover:text-indigo-500 border border-gray-100 dark:border-zinc-600 transition-all"
         @click="prevChart"
       >
@@ -154,6 +159,8 @@ const isExcess = computed(
 
       <button
         v-if="totalCharts > 1"
+        type="button"
+        aria-label="下一張營養圖表"
         class="md:hidden absolute -right-2 top-1/2 -translate-y-1/2 z-10 w-8 h-8 flex items-center justify-center bg-white/90 dark:bg-zinc-700/90 shadow-md rounded-full text-gray-500 hover:text-indigo-500 border border-gray-100 dark:border-zinc-600 transition-all"
         @click="nextChart"
       >
@@ -163,6 +170,7 @@ const isExcess = computed(
       </button>
 
       <div
+        id="diet-log-charts"
         ref="chartContainer"
         class="flex overflow-x-auto snap-x snap-mandatory hide-scrollbar md:grid md:overflow-visible"
         :class="hasNutritionTarget ? 'md:grid-cols-3 md:gap-4' : 'md:grid-cols-2 md:gap-6'"
@@ -225,12 +233,15 @@ const isExcess = computed(
         <button
           v-for="i in totalCharts"
           :key="i"
+          type="button"
+          :aria-label="`顯示第 ${i} 張營養圖表`"
+          :aria-current="currentIndex === i - 1 ? 'true' : undefined"
           class="h-1.5 rounded-full transition-all duration-300"
           :class="
             currentIndex === i - 1 ? 'w-4 bg-indigo-500' : 'w-1.5 bg-gray-200 dark:bg-zinc-600'
           "
           @click="scrollToChart(i - 1)"
-        ></button>
+        />
       </div>
 
       <p

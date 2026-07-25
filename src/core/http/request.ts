@@ -81,7 +81,7 @@ class RequestHttp {
   private readonly authTransport: AxiosInstance
   private readonly baseURL: string
   private isRefreshing = false
-  private isForcingReLogin = false
+  private forcingReLoginPromise: Promise<void> | null = null
   private requestsQueue: QueuedRetry[] = []
   private authHandlers: AuthHandlers | null = null
 
@@ -98,34 +98,42 @@ class RequestHttp {
     this.setupInterceptors()
   }
 
-  public setAuthHandlers(handlers: AuthHandlers) {
+  public setAuthHandlers(handlers: AuthHandlers): void {
     this.authHandlers = handlers
   }
 
-  private setupInterceptors() {
+  private setupInterceptors(): void {
     this.service.interceptors.response.use(
       (response: AxiosResponse) => response,
       (error: AxiosError<ApiResponse>) => this.handleResponseError(error),
     )
   }
 
-  /** 清除 HttpOnly Cookie 並導向登入；並行 401 僅執行一次 */
-  private async clearServerSessionAndReLogin(): Promise<void> {
-    if (this.isForcingReLogin) return
-    this.isForcingReLogin = true
-    try {
-      await this.authTransport.post('/v1/auth/logout', {})
-    } catch {
-      // 與使用者主動 logout（M-R3-08 fail-closed）刻意不同：401/過期路徑優先離開受保護頁面，Redis 短暫故障時仍清前端。
-    }
-    if (this.authHandlers) {
-      this.authHandlers.onAuthFail()
-    } else {
-      window.location.href = '/login?expired=1'
-    }
+  /** 清除 HttpOnly Cookie 並導向登入；同一波並行 401 共用一次操作，完成後允許新 session 再觸發 */
+  private clearServerSessionAndReLogin(): Promise<void> {
+    if (this.forcingReLoginPromise) return this.forcingReLoginPromise
+
+    const operation = (async (): Promise<void> => {
+      try {
+        await this.authTransport.post('/v1/auth/logout', {})
+      } catch (error: unknown) {
+        // 與使用者主動 logout（M-R3-08 fail-closed）刻意不同：401/過期路徑優先離開受保護頁面，Redis 短暫故障時仍清前端。
+        console.warn('[request] 清除失效的伺服器 session 失敗，仍繼續清除前端 session', error)
+      }
+      if (this.authHandlers) {
+        this.authHandlers.onAuthFail()
+      } else {
+        window.location.href = '/login?expired=1'
+      }
+    })()
+
+    this.forcingReLoginPromise = operation.finally(() => {
+      this.forcingReLoginPromise = null
+    })
+    return this.forcingReLoginPromise
   }
 
-  private async handleResponseError(error: AxiosError<ApiResponse>) {
+  private async handleResponseError(error: AxiosError<ApiResponse>): Promise<AxiosResponse> {
     const config = error.config as InternalAxiosRequestConfig & { _retry?: boolean }
 
     if (!config) return Promise.reject(error)
@@ -151,6 +159,14 @@ class RequestHttp {
           )
 
           const newData = res.data
+          if (!res.result || !newData) {
+            throw new AppError({
+              message: res.message || '換證失敗，請重新登入',
+              code: res.code || 'AUTH_REFRESH_FAILED',
+              status: res.status_code || 401,
+              handled: true,
+            })
+          }
           if (this.authHandlers) {
             this.authHandlers.onRefreshSuccess(newData)
           }

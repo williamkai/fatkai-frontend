@@ -12,7 +12,7 @@ const activeTab = ref('audit')
       layout="center"
     />
 
-    <el-tabs stretch v-model="activeTab" class="custom-tabs">
+    <el-tabs stretch v-model="activeTab" aria-label="系統模組管理分頁" class="custom-tabs">
       <el-tab-pane label="權限審核清單" name="audit">
         <AdminModuleAudit />
       </el-tab-pane>

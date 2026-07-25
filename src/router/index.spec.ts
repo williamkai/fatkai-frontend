@@ -1,0 +1,211 @@
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { SystemModuleCode, UserRole } from '@/core/types'
+
+const mocks = vi.hoisted(() => {
+  const activeModules = new Set<SystemModuleCode>()
+  const authStore = {
+    hasModule: vi.fn((code: SystemModuleCode): boolean => activeModules.has(code)),
+    isLoggedIn: false,
+    user: null as { gender?: string | null; role_name?: string } | null,
+  }
+
+  return {
+    activeModules,
+    alert: vi.fn(() => Promise.resolve()),
+    authStore,
+    error: vi.fn(),
+    warning: vi.fn(),
+  }
+})
+
+vi.mock('vue-router', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('vue-router')>()
+  return {
+    ...actual,
+    createWebHistory: vi.fn(() => actual.createMemoryHistory()),
+  }
+})
+
+vi.mock('element-plus', () => ({
+  ElMessage: {
+    error: mocks.error,
+    warning: mocks.warning,
+  },
+  ElMessageBox: {
+    alert: mocks.alert,
+  },
+}))
+
+vi.mock('@/stores/auth', () => ({
+  useAuthStore: () => mocks.authStore,
+}))
+
+vi.mock('@/layouts/MainLayout.vue', () => ({
+  default: { template: '<router-view />' },
+}))
+vi.mock('@/layouts/AdminLayout.vue', () => ({
+  default: { template: '<router-view />' },
+}))
+vi.mock('@/layouts/BlankLayout.vue', () => ({
+  default: { template: '<router-view />' },
+}))
+vi.mock('@/features/home/views/HomeView.vue', () => ({
+  default: { template: '<main>Home</main>' },
+}))
+vi.mock('@/features/home/views/AboutView.vue', () => ({
+  default: { template: '<main>About</main>' },
+}))
+vi.mock('@/features/auth/views/LoginView.vue', () => ({
+  default: { template: '<main>Login</main>' },
+}))
+vi.mock('@/features/food-library/views/FoodLibraryView.vue', () => ({
+  default: { template: '<main>Food Library</main>' },
+}))
+vi.mock('@/features/admin/views/AdminUserView.vue', () => ({
+  default: { template: '<main>Admin Users</main>' },
+}))
+vi.mock('@/features/onboarding/views/OnboardingIntroView.vue', () => ({
+  default: { template: '<main>Onboarding</main>' },
+}))
+
+import router from './index'
+
+function setLoggedOut(): void {
+  mocks.authStore.isLoggedIn = false
+  mocks.authStore.user = null
+  mocks.activeModules.clear()
+}
+
+function setLoggedIn(
+  role: UserRole = UserRole.USER,
+  gender: string | null = 'female',
+  activeModules: SystemModuleCode[] = [],
+): void {
+  mocks.authStore.isLoggedIn = true
+  mocks.authStore.user = {
+    gender,
+    role_name: role,
+  }
+  mocks.activeModules.clear()
+  activeModules.forEach((code) => mocks.activeModules.add(code))
+}
+
+describe('application router integration', () => {
+  beforeEach(async () => {
+    setLoggedOut()
+    vi.clearAllMocks()
+    await router.replace('/')
+  })
+
+  afterAll(async () => {
+    await router.replace('/')
+  })
+
+  it('註冊所有主要 feature、Admin、Onboarding 與 fallback route', () => {
+    const routeNames = router.getRoutes().map(({ name }) => name)
+
+    expect(routeNames).toEqual(
+      expect.arrayContaining([
+        'home',
+        'Analytics',
+        'FoodLibrary',
+        'ExerciseLibrary',
+        'DietLog',
+        'WorkoutLog',
+        'BodyMetric',
+        'Login',
+        'UserProfile',
+        'NoteList',
+        'Finance',
+        'admin-users',
+        'OnboardingIntro',
+      ]),
+    )
+    expect(router.resolve('/definitely-missing').redirectedFrom).toBeUndefined()
+    expect(router.resolve('/definitely-missing').matched).toHaveLength(1)
+  })
+
+  it('未登入進入受保護路由時顯示提示並導向登入頁', async () => {
+    await router.push('/food-library')
+
+    expect(router.currentRoute.value.path).toBe('/login')
+    expect(mocks.warning).toHaveBeenCalledWith('請先登入')
+    expect(document.title).toBe('登入頁面 | WilliamKai')
+  })
+
+  it('登入使用者進入 guest route 時無提示導回首頁', async () => {
+    setLoggedIn()
+
+    await router.push('/login')
+
+    expect(router.currentRoute.value.path).toBe('/')
+    expect(mocks.warning).not.toHaveBeenCalled()
+    expect(mocks.error).not.toHaveBeenCalled()
+    expect(mocks.alert).not.toHaveBeenCalled()
+  })
+
+  it('缺少基本資料時導向 Onboarding，且 Onboarding 自身不產生 redirect loop', async () => {
+    setLoggedIn(UserRole.USER, '   ')
+
+    await router.push('/about')
+
+    expect(router.currentRoute.value.path).toBe('/welcome-profile/intro')
+    expect(document.title).toBe('歡迎使用 | WilliamKai')
+    expect(mocks.warning).not.toHaveBeenCalled()
+  })
+
+  it('一般使用者進入 Admin 時顯示角色錯誤並導回首頁', async () => {
+    setLoggedIn(UserRole.USER)
+
+    await router.push('/admin/users')
+
+    expect(router.currentRoute.value.path).toBe('/')
+    expect(mocks.error).toHaveBeenCalledWith('權限不足')
+    expect(mocks.alert).not.toHaveBeenCalled()
+  })
+
+  it('缺少功能模組時顯示共用警告對話框並處理關閉 Promise', async () => {
+    setLoggedIn()
+    mocks.alert.mockRejectedValueOnce(new Error('dialog closed'))
+
+    await router.push('/food-library')
+    await Promise.resolve()
+
+    expect(router.currentRoute.value.path).toBe('/')
+    expect(mocks.alert).toHaveBeenCalledWith(
+      '您尚未開通此模組權限，請升級或聯絡管理員。',
+      '權限不足',
+      {
+        center: true,
+        confirmButtonText: '我知道了',
+        roundButton: true,
+        type: 'warning',
+      },
+    )
+  })
+
+  it('權限完整時進入功能頁，afterEach 同步頁面標題', async () => {
+    setLoggedIn(UserRole.USER, 'female', [SystemModuleCode.FOOD_LIB])
+
+    await router.push('/food-library')
+
+    expect(router.currentRoute.value.name).toBe('FoodLibrary')
+    expect(document.title).toBe('食物資料庫 | WilliamKai')
+    expect(mocks.warning).not.toHaveBeenCalled()
+    expect(mocks.error).not.toHaveBeenCalled()
+    expect(mocks.alert).not.toHaveBeenCalled()
+  })
+
+  it('Admin 可通過父層 Role meta，未知路徑則由 fallback 導回首頁', async () => {
+    setLoggedIn(UserRole.ADMIN)
+
+    await router.push('/admin/users')
+    expect(router.currentRoute.value.name).toBe('admin-users')
+    expect(document.title).toBe('用戶管理 | WilliamKai')
+
+    await router.push('/definitely-missing')
+    expect(router.currentRoute.value.path).toBe('/')
+    expect(document.title).toBe('首頁 | WilliamKai')
+  })
+})

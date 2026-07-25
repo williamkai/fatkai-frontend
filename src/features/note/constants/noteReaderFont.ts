@@ -19,7 +19,11 @@ const LEGACY_REM_BY_KEY: Record<LegacyNoteFontSizeKey, number> = {
 const ROOT_FONT_SIZE_PX = 16
 
 export function clampNoteFontSizeRem(rem: number): number {
-  const rounded = Math.round(rem / NOTE_FONT_SIZE_REM_STEP) * NOTE_FONT_SIZE_REM_STEP
+  if (!Number.isFinite(rem)) return NOTE_FONT_SIZE_REM_DEFAULT
+
+  const rounded = Number(
+    (Math.round(rem / NOTE_FONT_SIZE_REM_STEP) * NOTE_FONT_SIZE_REM_STEP).toFixed(3),
+  )
   return Math.max(NOTE_FONT_SIZE_REM_MIN, Math.min(rounded, NOTE_FONT_SIZE_REM_MAX))
 }
 
@@ -41,7 +45,7 @@ export function resolveNoteFontSizeRem(state: {
   fontSizeRem?: unknown
   fontSizeKey?: unknown
 }): number {
-  if (typeof state.fontSizeRem === 'number' && !Number.isNaN(state.fontSizeRem)) {
+  if (typeof state.fontSizeRem === 'number' && Number.isFinite(state.fontSizeRem)) {
     return clampNoteFontSizeRem(state.fontSizeRem)
   }
   const key = state.fontSizeKey

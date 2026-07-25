@@ -38,18 +38,18 @@ const {
 })
 
 // ★ 重要變更：接收整個 item 並往上拋
-const handleJump = (item: TocNode) => {
+const handleJump = (item: TocNode): void => {
   emit('jump', item)
   if (isMenuOpen.value) {
     // isMenuOpen.value = false // 手機版點擊後自動收合
   }
 }
 
-const scrollToTop = () => {
+const scrollToTop = (): void => {
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }
 
-const scrollToBottom = () => {
+const scrollToBottom = (): void => {
   window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' })
 }
 </script>
@@ -68,6 +68,8 @@ const scrollToBottom = () => {
       class="flex items-center justify-center gap-2 pb-0.5 mb-0.5 border-b border-gray-100 dark:border-zinc-800 shrink-0"
     >
       <button
+        type="button"
+        aria-label="回到頂部"
         @click="scrollToTop"
         class="p-2 text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-zinc-800 rounded-lg transition-all"
         title="回到頂部"
@@ -75,6 +77,8 @@ const scrollToBottom = () => {
         <el-icon><i-ep-top /></el-icon>
       </button>
       <button
+        type="button"
+        aria-label="滾到底部"
         @click="scrollToBottom"
         class="p-2 text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-zinc-800 rounded-lg transition-all"
         title="滾到底部"
@@ -83,6 +87,8 @@ const scrollToBottom = () => {
       </button>
       <button
         v-if="processedToc.length > 0"
+        type="button"
+        :aria-label="isAllExpanded ? '全部收合' : '全部展開'"
         @click="toggleAllCollapse"
         class="p-2 text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-zinc-800 rounded-lg transition-all"
         :title="isAllExpanded ? '全部收合' : '全部展開'"
@@ -93,6 +99,8 @@ const scrollToBottom = () => {
       <div class="w-px h-4 bg-gray-200 dark:bg-zinc-700 mx-1"></div>
 
       <button
+        type="button"
+        aria-label="回上一頁"
         @click="emit('goback')"
         class="p-1 text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-zinc-800 rounded-lg transition-all"
         title="回上一頁"
@@ -102,6 +110,8 @@ const scrollToBottom = () => {
 
       <template v-if="showEditActions">
         <button
+          type="button"
+          aria-label="編輯筆記"
           @click="emit('edit')"
           class="p-1 text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-zinc-800 rounded-lg transition-all"
           title="編輯"
@@ -109,6 +119,8 @@ const scrollToBottom = () => {
           <el-icon><i-ep-edit /></el-icon>
         </button>
         <button
+          type="button"
+          aria-label="刪除筆記"
           @click="emit('delete')"
           class="p-1 text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-all"
           title="刪除"
@@ -156,6 +168,8 @@ const scrollToBottom = () => {
         >
           <div class="flex items-center gap-0.5">
             <button
+              type="button"
+              aria-label="回到頂部"
               @click="scrollToTop"
               class="p-1.5 text-gray-500 hover:text-indigo-600 hover:bg-indigo-50 dark:text-gray-400 dark:hover:bg-zinc-700 rounded-lg transition-all"
               title="回到頂部"
@@ -163,6 +177,8 @@ const scrollToBottom = () => {
               <el-icon><i-ep-top /></el-icon>
             </button>
             <button
+              type="button"
+              aria-label="滾到底部"
               @click="scrollToBottom"
               class="p-1.5 text-gray-500 hover:text-indigo-600 hover:bg-indigo-50 dark:text-gray-400 dark:hover:bg-zinc-700 rounded-lg transition-all"
               title="滾到底部"
@@ -171,6 +187,8 @@ const scrollToBottom = () => {
             </button>
             <button
               v-if="processedToc.length > 0"
+              type="button"
+              :aria-label="isAllExpanded ? '全部收合' : '全部展開'"
               @click="toggleAllCollapse"
               class="p-1.5 text-gray-500 hover:text-indigo-600 hover:bg-indigo-50 dark:text-gray-400 dark:hover:bg-zinc-700 rounded-lg transition-all"
               :title="isAllExpanded ? '全部收合' : '全部展開'"
@@ -181,6 +199,8 @@ const scrollToBottom = () => {
 
           <div class="flex items-center gap-0.5">
             <button
+              type="button"
+              aria-label="返回上一頁"
               @click="emit('goback')"
               class="group p-2 text-gray-500 hover:text-indigo-600 hover:bg-indigo-50 dark:text-gray-400 dark:hover:bg-zinc-700/50 rounded-xl transition-all duration-200 active:scale-90"
               title="返回上一頁"
@@ -192,6 +212,8 @@ const scrollToBottom = () => {
 
             <template v-if="showEditActions">
               <button
+                type="button"
+                aria-label="編輯筆記"
                 @click="emit('edit')"
                 class="p-1.5 text-gray-500 hover:text-indigo-600 hover:bg-indigo-50 dark:text-gray-400 dark:hover:bg-zinc-700 rounded-lg transition-all"
                 title="編輯"
@@ -201,6 +223,8 @@ const scrollToBottom = () => {
                 /></el-icon>
               </button>
               <button
+                type="button"
+                aria-label="刪除筆記"
                 @click="emit('delete')"
                 class="p-1.5 text-gray-500 hover:text-red-500 hover:bg-red-50 dark:text-gray-400 dark:hover:bg-red-900/30 rounded-lg transition-all"
                 title="刪除"
@@ -229,7 +253,13 @@ const scrollToBottom = () => {
       </div>
     </transition>
 
-    <button @click="isMenuOpen = !isMenuOpen" class="app-fab-glass">
+    <button
+      type="button"
+      :aria-label="isMenuOpen ? '關閉筆記目錄' : '開啟筆記目錄'"
+      :aria-expanded="isMenuOpen"
+      @click="isMenuOpen = !isMenuOpen"
+      class="app-fab-glass"
+    >
       <el-icon
         :size="24"
         class="transition-transform duration-300"

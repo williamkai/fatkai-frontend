@@ -12,6 +12,7 @@ defineSlots<{
 }>()
 
 const isExpanded = ref(false)
+const captionId = `guide-caption-${useId()}`
 </script>
 
 <template>
@@ -32,8 +33,10 @@ const isExpanded = ref(false)
     >
       <!-- Mobile: collapsible toggle (hidden on md+) -->
       <button
+        type="button"
         class="md:hidden w-full flex items-center justify-between px-4 py-2.5 text-sm font-bold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-zinc-800/60 transition-colors active:bg-gray-100 dark:active:bg-zinc-800"
         :aria-expanded="isExpanded"
+        :aria-controls="captionId"
         @click="isExpanded = !isExpanded"
       >
         <span class="flex items-center gap-1.5 text-indigo-600 dark:text-indigo-400">
@@ -49,7 +52,11 @@ const isExpanded = ref(false)
       </button>
 
       <!-- Content: toggleable on mobile, always visible on md+ -->
-      <div class="px-4 py-3 caption-body" :class="isExpanded ? 'block' : 'hidden md:block'">
+      <div
+        :id="captionId"
+        class="px-4 py-3 caption-body"
+        :class="isExpanded ? 'block' : 'hidden md:block'"
+      >
         <slot name="caption" />
       </div>
     </figcaption>

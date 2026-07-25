@@ -41,7 +41,11 @@ export function useFinanceCategories(): UseFinanceCategoriesReturn {
 
   const createCategory = async (data: CreateCategoryData): Promise<boolean> => {
     try {
-      await financeCategoryAPI.create(data)
+      const response = await financeCategoryAPI.create(data)
+      if (!response.result) {
+        ElMessage.error(response.message || '分類新增失敗')
+        return false
+      }
       ElMessage.success('分類新增成功')
       return true
     } catch (error: unknown) {
@@ -52,7 +56,11 @@ export function useFinanceCategories(): UseFinanceCategoriesReturn {
 
   const updateCategory = async (id: number, data: UpdateCategoryData): Promise<boolean> => {
     try {
-      await financeCategoryAPI.update(id, data)
+      const response = await financeCategoryAPI.update(id, data)
+      if (!response.result) {
+        ElMessage.error(response.message || '分類更新失敗')
+        return false
+      }
       ElMessage.success('分類更新成功')
       return true
     } catch (error: unknown) {
@@ -63,7 +71,11 @@ export function useFinanceCategories(): UseFinanceCategoriesReturn {
 
   const deleteCategory = async (id: number): Promise<boolean> => {
     try {
-      await financeCategoryAPI.delete(id)
+      const response = await financeCategoryAPI.delete(id)
+      if (!response.result) {
+        ElMessage.error(response.message || '分類刪除失敗')
+        return false
+      }
       ElMessage.success('分類刪除成功')
       await fetchCategories()
       return true

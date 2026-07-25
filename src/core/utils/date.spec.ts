@@ -1,0 +1,105 @@
+import { describe, expect, it } from 'vitest'
+import {
+  addDaysToYmd,
+  clampYmdRangeOnChange,
+  combineDateTime,
+  encodeDateToApiIsoUtc,
+  encodeLocalYmdAndTimeToApiIsoUtc,
+  formatDateLocal,
+  formatDateTimeLocal,
+  formatTimeLocal,
+  formatUtcIsoToLocalHm,
+  formatUtcIsoToLocalYmd,
+  parseUtcIsoToDate,
+  resolveManualEndDateYmd,
+  timeHHmmToMinutes,
+  utcIsoIsLocalCalendarDay,
+} from './date'
+
+describe('date utils', () => {
+  it('以本地欄位格式化日期、時間與無時區 datetime', () => {
+    const date = new Date(2026, 0, 2, 3, 4, 5)
+
+    expect(formatDateLocal(date)).toBe('2026-01-02')
+    expect(formatTimeLocal(date)).toBe('03:04')
+    expect(formatDateTimeLocal(date)).toBe('2026-01-02T03:04:05')
+    expect(combineDateTime('2026-01-02', '03:04')).toBe('2026-01-02T03:04:00')
+    expect(combineDateTime('2026-01-02', '03:04:59')).toBe('2026-01-02T03:04:59')
+  })
+
+  it('API UTC ISO encode／parse 保留同一瞬時，無效或空值回傳 null', () => {
+    const date = new Date(2026, 0, 2, 3, 4, 5)
+    const iso = encodeDateToApiIsoUtc(date)
+
+    expect(iso).toBe(date.toISOString())
+    expect(parseUtcIsoToDate(iso)?.getTime()).toBe(date.getTime())
+    expect(parseUtcIsoToDate('')).toBeNull()
+    expect(parseUtcIsoToDate('not-a-date')).toBeNull()
+  })
+
+  it('UTC ISO 以本地日曆與時間顯示，不使用 UTC 字串前綴判定日期', () => {
+    const local = new Date(2026, 0, 2, 3, 4, 5)
+    const iso = local.toISOString()
+
+    expect(formatUtcIsoToLocalYmd(iso)).toBe('2026-01-02')
+    expect(formatUtcIsoToLocalHm(iso)).toBe('03:04')
+    expect(utcIsoIsLocalCalendarDay(iso, '2026-01-02')).toBe(true)
+    expect(utcIsoIsLocalCalendarDay('invalid', '2026-01-02')).toBe(false)
+  })
+
+  it('本地曆日與鐘面正確編碼為 UTC ISO，支援 HH:mm 與帶秒格式', () => {
+    const expected = new Date(2026, 6, 25, 9, 8, 7).toISOString()
+
+    expect(encodeLocalYmdAndTimeToApiIsoUtc('2026-07-25', '09:08:07')).toBe(expected)
+    expect(encodeLocalYmdAndTimeToApiIsoUtc('2026-07-25', '09:08')).toBe(
+      new Date(2026, 6, 25, 9, 8, 0).toISOString(),
+    )
+  })
+
+  it.each([
+    ['格式缺失', 'invalid', '09:00', '無效的本地日期或時間格式'],
+    ['月份超界', '2026-13-01', '09:00', '無效的月份'],
+    ['日期超界', '2026-01-32', '09:00', '無效的日期'],
+    ['小時超界', '2026-01-01', '24:00', '無效的小時'],
+    ['分鐘超界', '2026-01-01', '09:60', '無效的分鐘'],
+    ['秒數超界', '2026-01-01', '09:00:60', '無效的秒數'],
+    ['不存在曆日', '2026-02-31', '09:00', '無效的本地日期時間組合'],
+  ])('%s 會拒絕而不讓 Date 自動 rollover', (_name, ymd, time, message) => {
+    expect(() => encodeLocalYmdAndTimeToApiIsoUtc(ymd, time)).toThrow(message)
+  })
+
+  it('HH:mm 轉分鐘會取前五碼並拒絕格式或範圍錯誤', () => {
+    expect(timeHHmmToMinutes('09:30')).toBe(570)
+    expect(timeHHmmToMinutes('23:59:30')).toBe(1439)
+    expect(Number.isNaN(timeHHmmToMinutes('invalid'))).toBe(true)
+    expect(Number.isNaN(timeHHmmToMinutes('24:00'))).toBe(true)
+    expect(Number.isNaN(timeHHmmToMinutes('09:60'))).toBe(true)
+  })
+
+  it('加減日處理月底、閏年與跨年，無效曆日維持原值', () => {
+    expect(addDaysToYmd('2024-02-28', 1)).toBe('2024-02-29')
+    expect(addDaysToYmd('2026-12-31', 1)).toBe('2027-01-01')
+    expect(addDaysToYmd('2026-01-01', -1)).toBe('2025-12-31')
+    expect(addDaysToYmd('2026-02-31', 1)).toBe('2026-02-31')
+    expect(addDaysToYmd('invalid', 1)).toBe('invalid')
+  })
+
+  it('日期區間反轉時夾齊另一端，空值不誤改', () => {
+    expect(
+      clampYmdRangeOnChange({ start: '2026-07-01', end: '2026-07-10' }, 'start', '2026-07-20'),
+    ).toEqual({ start: '2026-07-20', end: '2026-07-20' })
+    expect(
+      clampYmdRangeOnChange({ start: '2026-07-10', end: '2026-07-20' }, 'end', '2026-07-01'),
+    ).toEqual({ start: '2026-07-01', end: '2026-07-01' })
+    expect(clampYmdRangeOnChange({ start: '', end: '2026-07-20' }, 'end', '')).toEqual({
+      start: '',
+      end: '',
+    })
+  })
+
+  it('補登結束時間早於開始時間時跨到隔日，無效時間不跨日', () => {
+    expect(resolveManualEndDateYmd('2026-07-25', '23:30', '00:30')).toBe('2026-07-26')
+    expect(resolveManualEndDateYmd('2026-07-25', '09:00', '10:00')).toBe('2026-07-25')
+    expect(resolveManualEndDateYmd('2026-07-25', 'invalid', '10:00')).toBe('2026-07-25')
+  })
+})

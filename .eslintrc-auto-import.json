@@ -3,6 +3,7 @@
     "AdminModuleEditForm": true,
     "AdminRoleEditForm": true,
     "AdminUserEditForm": true,
+    "AppTheme": true,
     "BaseApi": true,
     "BasePaginationParams": true,
     "BaseTocItem": true,

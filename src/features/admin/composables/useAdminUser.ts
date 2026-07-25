@@ -104,9 +104,15 @@ export function useAdminUser(): UseAdminUserReturn {
     data: UpdateAdminUserStatusData,
     options?: UpdateUserStatusOptions,
   ): Promise<boolean> => {
+    if (isSaving.value) return false
+
     isSaving.value = true
     try {
-      await adminUserAPI.updateStatus(user.id, data)
+      const response = await adminUserAPI.updateStatus(user.id, data)
+      if (!response.result) {
+        ElMessage.error(response.message || '更新失敗')
+        return false
+      }
       ElMessage.success(options?.successMessage ?? '更新成功')
       await fetchData()
       return true

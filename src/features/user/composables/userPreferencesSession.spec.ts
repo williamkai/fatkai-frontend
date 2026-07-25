@@ -1,0 +1,141 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+import {
+  DEFAULT_DIET_SEARCH_KEYWORDS,
+  DIET_SEARCH_KEYWORD_MAX,
+  DIET_SEARCH_KEYWORD_MAX_LEN,
+} from '../constants/dietSearchKeywords'
+import type { UserDetail, UserPreferences } from '../types'
+import {
+  clearPreferencesSession,
+  getLoadedForUserUuid,
+  hasPreferencesSession,
+  normalizeDietSearchKeywords,
+  preferencesState,
+  readPreferencesCache,
+  resolveDietSearchKeywords,
+  syncFromUserDetail,
+  tryLoadPreferencesFromCache,
+} from './userPreferencesSession'
+
+function createUserDetail(preferences?: UserPreferences): UserDetail {
+  return {
+    id: 7,
+    user_uuid: 'user-7',
+    username: 'william',
+    email: 'william@example.com',
+    is_active: true,
+    role_name: 'user',
+    active_modules: ['DIET_LOG'],
+    profile: {
+      nickname: '威廉',
+      purpose: '健康管理',
+      gender: 'M',
+      birthday: '1990-01-01',
+      avatar_url: null,
+      carbs_ratio: 50,
+      protein_ratio: 20,
+      fat_ratio: 30,
+      goal_type: 'maintain',
+      calorie_offset: 0,
+      target_weight_kg: 70,
+      preferences,
+    },
+  }
+}
+
+describe('userPreferencesSession', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    clearPreferencesSession()
+  })
+
+  it('從 UserDetail 同步記憶體、使用者識別與 localStorage cache', () => {
+    const preferences: UserPreferences = {
+      version: 2,
+      diet_log: {
+        search_keywords: ['雞胸肉', '乳清'],
+      },
+    }
+
+    syncFromUserDetail(createUserDetail(preferences))
+
+    expect(preferencesState.value).toEqual(preferences)
+    expect(getLoadedForUserUuid()).toBe('user-7')
+    expect(hasPreferencesSession()).toBe(true)
+    expect(readPreferencesCache('user-7')).toEqual(preferences)
+  })
+
+  it('profile 沒有 preferences 時同步為空物件而非殘留前一位使用者資料', () => {
+    syncFromUserDetail(createUserDetail({ version: 1 }))
+    syncFromUserDetail(createUserDetail())
+
+    expect(preferencesState.value).toEqual({})
+    expect(readPreferencesCache('user-7')).toEqual({})
+  })
+
+  it('保有載入使用者識別時可由 cache hydrate 記憶體狀態', () => {
+    const preferences: UserPreferences = {
+      diet_log: { search_keywords: ['全家'] },
+    }
+    syncFromUserDetail(createUserDetail(preferences))
+    preferencesState.value = null
+
+    expect(tryLoadPreferencesFromCache()).toBe(true)
+    expect(preferencesState.value).toEqual(preferences)
+    expect(hasPreferencesSession()).toBe(true)
+  })
+
+  it('clear 後不得使用前一位使用者的 cache', () => {
+    syncFromUserDetail(createUserDetail({ version: 3 }))
+
+    clearPreferencesSession()
+
+    expect(preferencesState.value).toBeNull()
+    expect(getLoadedForUserUuid()).toBeNull()
+    expect(hasPreferencesSession()).toBe(false)
+    expect(tryLoadPreferencesFromCache()).toBe(false)
+  })
+
+  it('損壞的 JSON cache 安全回傳 null', () => {
+    localStorage.setItem('user_preferences:user-7', '{broken-json')
+
+    expect(readPreferencesCache('user-7')).toBeNull()
+  })
+
+  it('自訂 Diet Log 關鍵字存在時回傳副本，只有空白時改用預設值', () => {
+    const custom = [' 雞胸肉 ', '', '   ', '乳清']
+
+    const resolved = resolveDietSearchKeywords({
+      diet_log: { search_keywords: custom },
+    })
+    const fallback = resolveDietSearchKeywords({
+      diet_log: { search_keywords: ['', '   '] },
+    })
+
+    expect(resolved).toEqual([' 雞胸肉 ', '乳清'])
+    expect(resolved).not.toBe(custom)
+    expect(fallback).toEqual(DEFAULT_DIET_SEARCH_KEYWORDS)
+    expect(fallback).not.toBe(DEFAULT_DIET_SEARCH_KEYWORDS)
+  })
+
+  it('正規化關鍵字會 trim、去重、移除過長值並限制最大數量', () => {
+    const validKeywords = Array.from(
+      { length: DIET_SEARCH_KEYWORD_MAX + 3 },
+      (_, index) => `關鍵字${index}`,
+    )
+    const overlong = '長'.repeat(DIET_SEARCH_KEYWORD_MAX_LEN + 1)
+
+    const normalized = normalizeDietSearchKeywords([
+      '  雞胸肉 ',
+      '雞胸肉',
+      '',
+      overlong,
+      ...validKeywords,
+    ])
+
+    expect(normalized).toHaveLength(DIET_SEARCH_KEYWORD_MAX)
+    expect(normalized[0]).toBe('雞胸肉')
+    expect(new Set(normalized).size).toBe(normalized.length)
+    expect(normalized).not.toContain(overlong)
+  })
+})

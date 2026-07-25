@@ -13,8 +13,8 @@ const {
 
 const queryParams = _queryParams as Required<NotePublicQueryParams>
 
-const goToDetail = (id: number) => {
-  router.push({ name: 'PublicNoteDetail', params: { id } })
+const goToDetail = (id: number): void => {
+  void router.push({ name: 'PublicNoteDetail', params: { id } })
 }
 </script>
 

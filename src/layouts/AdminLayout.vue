@@ -26,6 +26,7 @@ const navItemStyles =
     ></div>
 
     <aside
+      id="admin-sidebar"
       class="app-z-admin-sidebar fixed inset-y-0 left-0 w-64 flex flex-col bg-zinc-900 text-white transition-transform duration-300 ease-in-out -translate-x-full md:translate-x-0"
       :class="isSidebarOpen ? 'translate-x-0' : ''"
     >
@@ -38,7 +39,12 @@ const navItemStyles =
           </div>
           <span class="text-xl font-black tracking-tighter">ADMIN</span>
         </div>
-        <button @click="isSidebarOpen = false" class="md:hidden text-zinc-500 hover:text-white">
+        <button
+          type="button"
+          aria-label="關閉後台導覽"
+          @click="isSidebarOpen = false"
+          class="md:hidden text-zinc-500 hover:text-white"
+        >
           ✕
         </button>
       </div>
@@ -121,6 +127,7 @@ const navItemStyles =
           </div>
         </div>
         <button
+          type="button"
           @click="handleLogout"
           class="w-full py-2.5 px-4 rounded-xl text-sm font-bold text-red-400 hover:bg-red-400/10 transition-all border border-red-400/20 hover:border-red-400/40"
         >
@@ -134,7 +141,16 @@ const navItemStyles =
         class="app-z-admin-topbar h-16 bg-white border-b border-gray-200 px-4 md:px-8 flex items-center justify-between sticky top-0 transition-colors shadow-sm dark:bg-zinc-900 dark:border-zinc-800"
       >
         <div class="flex items-center gap-4">
-          <button @click="isSidebarOpen = true" class="md:hidden p-2 -ml-2">☰</button>
+          <button
+            type="button"
+            aria-label="開啟後台導覽"
+            :aria-expanded="isSidebarOpen"
+            aria-controls="admin-sidebar"
+            @click="isSidebarOpen = true"
+            class="md:hidden p-2 -ml-2"
+          >
+            ☰
+          </button>
           <h2 class="font-bold text-lg tracking-tight">控制台</h2>
         </div>
         <div class="flex items-center gap-4">

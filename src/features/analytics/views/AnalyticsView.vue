@@ -108,14 +108,18 @@ watchEffect(() => {
   }
 })
 
-watch(activeTab, (tab) => {
-  if (tab === 'diet' && canViewDietCard.value && !dietHasFetched.value) {
-    void dietFetchData()
-  }
-  if (tab === 'insights' && canViewInsights.value && !insightsHasFetched.value) {
-    void insightsFetchData()
-  }
-})
+watch(
+  activeTab,
+  (tab) => {
+    if (tab === 'diet' && canViewDietCard.value && !dietHasFetched.value) {
+      void dietFetchData()
+    }
+    if (tab === 'insights' && canViewInsights.value && !insightsHasFetched.value) {
+      void insightsFetchData()
+    }
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
