@@ -20,6 +20,10 @@ vi.mock('./useBodyMetric', () => ({
   useBodyMetric: mocks.useBodyMetric,
 }))
 
+vi.mock('@/core/utils/date', () => ({
+  formatDateLocal: (): string => '2026-07-25',
+}))
+
 interface Deferred<T> {
   promise: Promise<T>
   resolve: (value: T) => void
@@ -129,7 +133,7 @@ function mountBodyMetricPage(items: BodyMetricItem[] = []): MountedBodyMetricPag
 
 describe('useBodyMetricPage', () => {
   beforeEach(() => {
-    vi.clearAllMocks()
+    vi.resetAllMocks()
     mocks.createMetric.mockResolvedValue(true)
     mocks.deleteMetric.mockResolvedValue(true)
     mocks.fetchBodyMetrics.mockResolvedValue(undefined)

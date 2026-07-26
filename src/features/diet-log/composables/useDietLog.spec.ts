@@ -42,6 +42,10 @@ vi.mock('element-plus', () => ({
   },
 }))
 
+vi.mock('@/core/utils/date', () => ({
+  formatDateLocal: (): string => '2026-07-25',
+}))
+
 interface Deferred<T> {
   promise: Promise<T>
   resolve: (value: T) => void
@@ -95,7 +99,7 @@ function mountDietLog(): MountedDietLog {
 
 describe('useDietLog', () => {
   beforeEach(() => {
-    vi.clearAllMocks()
+    vi.resetAllMocks()
     mocks.confirmAndDelete.mockResolvedValue(true)
     mocks.createBatch.mockResolvedValue({
       result: true,
