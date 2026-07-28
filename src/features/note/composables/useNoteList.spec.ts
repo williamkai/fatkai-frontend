@@ -103,6 +103,35 @@ describe('useNoteList', () => {
     })
   })
 
+  it('標籤篩選重設頁碼並帶入 tag 條件（L-CS-17）', async () => {
+    const state = useNoteList()
+    state.queryParams.page = 3
+
+    state.handleTagFilter('讀書筆記')
+    await flushPromises()
+
+    expect(mocks.list).toHaveBeenLastCalledWith({
+      page: 1,
+      per_page: 12,
+      keyword: '',
+      tag: '讀書筆記',
+    })
+  })
+
+  it('標籤篩選輸入空白字串時正規化為 undefined，避免後端 min_length=1 的 422', async () => {
+    const state = useNoteList()
+
+    state.handleTagFilter('   ')
+    await flushPromises()
+
+    expect(mocks.list).toHaveBeenLastCalledWith({
+      page: 1,
+      per_page: 12,
+      keyword: '',
+      tag: undefined,
+    })
+  })
+
   it('刪除使用含標題的確認文案，成功後刷新列表', async () => {
     const note = createNoteListRead({ id: 9, title: '不可恢復的筆記' })
     const state = useNoteList()

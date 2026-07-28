@@ -161,6 +161,7 @@ describe('useDietLog', () => {
         items: Array.from({ length: DIET_LOG_BATCH_MAX_ITEMS + 1 }, (_, index) => ({
           food_item_id: index + 1,
           serving_count: 1,
+          meal_type: 'breakfast' as const,
         })),
       }),
     ).resolves.toBe(false)
@@ -185,7 +186,7 @@ describe('useDietLog', () => {
 
     await expect(
       state.createBatchLog({
-        items: [{ food_item_id: 1, serving_count: 1 }],
+        items: [{ food_item_id: 1, serving_count: 1, meal_type: 'breakfast' as const }],
       }),
     ).resolves.toBe(false)
 
@@ -199,7 +200,7 @@ describe('useDietLog', () => {
     const { state, unmount } = mountDietLog()
     await flushPromises()
     const payload = {
-      items: [{ food_item_id: 1, serving_count: 1 }],
+      items: [{ food_item_id: 1, serving_count: 1, meal_type: 'breakfast' as const }],
     }
 
     await expect(state.createBatchLog(payload)).resolves.toBe(true)

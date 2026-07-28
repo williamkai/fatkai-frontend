@@ -1,15 +1,18 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h, reactive, ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { AppError } from '@/core/http/errors'
 import type { TransactionItem } from '../types'
 import { createFinanceTransaction, createTransactionPayload } from '../test/fixtures'
 import { useFinanceTransactions, type UseFinanceTransactionsReturn } from './useFinanceTransactions'
 
 const mocks = vi.hoisted(() => ({
   baseDelete: vi.fn(),
+  confirm: vi.fn(),
   create: vi.fn(),
   error: vi.fn(),
   fetchData: vi.fn(),
+  reactivate: vi.fn(),
   showComposableApiErrorToast: vi.fn(),
   success: vi.fn(),
   update: vi.fn(),
@@ -21,6 +24,9 @@ vi.mock('@/composables/useBaseList', () => ({
 }))
 
 vi.mock('../api', () => ({
+  financeAccountAPI: {
+    reactivate: mocks.reactivate,
+  },
   financeTransactionAPI: {
     create: mocks.create,
     delete: vi.fn(),
@@ -38,7 +44,19 @@ vi.mock('element-plus', () => ({
     error: mocks.error,
     success: mocks.success,
   },
+  ElMessageBox: {
+    confirm: mocks.confirm,
+  },
 }))
+
+function createArchivedAccountError(): AppError {
+  return new AppError({
+    code: 'FINANCE_ACCOUNT_ARCHIVED',
+    handled: false,
+    message: '交易涉及的帳戶不存在或已封存，請先重新啟用所有帳戶',
+    status: 409,
+  })
+}
 
 interface MountedFinanceTransactions {
   state: UseFinanceTransactionsReturn
@@ -130,6 +148,56 @@ describe('useFinanceTransactions', () => {
       updateError,
       '交易更新失敗',
     )
+    unmount()
+  })
+
+  it('更新遇帳戶封存衝突時，確認後重新啟用涉及帳戶並提示重試（L-CS-04）', async () => {
+    mocks.update.mockRejectedValueOnce(createArchivedAccountError())
+    mocks.confirm.mockResolvedValueOnce(undefined)
+    mocks.reactivate.mockResolvedValueOnce({ result: true, data: createFinanceTransaction() })
+    const { state, unmount } = mountFinanceTransactions()
+
+    await expect(state.updateTransaction(9, { amount: '150' })).resolves.toBe(false)
+
+    expect(mocks.confirm).toHaveBeenCalledWith(
+      expect.stringContaining('日常帳戶'),
+      '帳戶已封存',
+      expect.any(Object),
+    )
+    expect(mocks.reactivate).toHaveBeenCalledWith(1)
+    expect(mocks.success).toHaveBeenCalledWith('已重新啟用 1 個帳戶，請重新嘗試剛才的操作')
+    expect(mocks.showComposableApiErrorToast).not.toHaveBeenCalled()
+    unmount()
+  })
+
+  it('更新遇帳戶封存衝突時，使用者取消確認則不呼叫重新啟用', async () => {
+    mocks.update.mockRejectedValueOnce(createArchivedAccountError())
+    mocks.confirm.mockRejectedValueOnce('cancel')
+    const { state, unmount } = mountFinanceTransactions()
+
+    await expect(state.updateTransaction(9, { amount: '150' })).resolves.toBe(false)
+
+    expect(mocks.reactivate).not.toHaveBeenCalled()
+    expect(mocks.success).not.toHaveBeenCalled()
+    expect(mocks.error).not.toHaveBeenCalled()
+    unmount()
+  })
+
+  it('刪除遇帳戶封存衝突時，onError 觸發重新啟用流程而非一般錯誤 toast', async () => {
+    mocks.confirm.mockResolvedValueOnce(undefined)
+    mocks.reactivate.mockResolvedValueOnce({ result: true, data: createFinanceTransaction() })
+    const { state, unmount } = mountFinanceTransactions()
+
+    await state.handleDelete(9)
+    const onError = mocks.baseDelete.mock.calls[0]?.[2] as
+      | ((caughtError: unknown) => void)
+      | undefined
+    onError?.(createArchivedAccountError())
+    await flushPromises()
+
+    expect(mocks.reactivate).toHaveBeenCalledWith(1)
+    expect(mocks.success).toHaveBeenCalledWith('已重新啟用 1 個帳戶，請重新嘗試剛才的操作')
+    expect(mocks.showComposableApiErrorToast).not.toHaveBeenCalled()
     unmount()
   })
 

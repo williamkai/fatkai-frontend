@@ -39,7 +39,6 @@ export interface WorkoutLogListPayload {
 
 export interface CreateWorkoutSetData {
   exercise_id: number
-  set_order?: number | null
   weight?: number
   reps: number
   rpe?: number | null
@@ -81,6 +80,8 @@ export interface SessionExerciseItem {
 
 export interface SessionSet extends CreateWorkoutSetData {
   _tempId: number
+  /** 僅用於既有紀錄載入時回顯／排序；後端寫入 schema 不接受此欄位 */
+  set_order?: number | null
 }
 
 export interface WorkoutFilterMetadataParams {

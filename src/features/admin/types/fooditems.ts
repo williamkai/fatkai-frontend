@@ -1,6 +1,6 @@
 import type { FoodItem } from '@/features/food-library/types'
 
-export type AdminFoodItem = Omit<FoodItem, 'created_at' | 'updated_at'>
+export type AdminFoodItem = FoodItem
 
 export type AdminFoodSortBy =
   | 'name'

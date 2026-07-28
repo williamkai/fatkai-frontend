@@ -50,9 +50,6 @@ function createUser(): UserInfo {
 
 function createTokenPayload(): TokenPayload {
   return {
-    access_token: 'cookie-access-value',
-    refresh_token: 'cookie-refresh-value',
-    token_type: 'bearer',
     user: createUser(),
   }
 }

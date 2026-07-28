@@ -112,7 +112,7 @@ describe('useAdminExercise', () => {
     mocks.upload.mockReturnValue(deferred.promise)
     const { state, unmount } = mountAdminExercise()
 
-    const first = state.uploadImage(3, new File(['a'], 'a.png'))
+    const first = state.uploadImage(3, new File(['a'], 'a.png', { type: 'image/png' }))
     const second = await state.uploadImage(3, new File(['b'], 'b.png'))
 
     expect(state.isUploading.value).toBe(true)
@@ -134,14 +134,36 @@ describe('useAdminExercise', () => {
       .mockRejectedValueOnce(new Error('offline'))
     const { state, unmount } = mountAdminExercise()
 
-    await expect(state.uploadImage(3, new File(['a'], 'a.txt'))).resolves.toBe(false)
-    await expect(state.uploadImage(3, new File(['b'], 'b.png'))).resolves.toBe(false)
+    await expect(
+      state.uploadImage(3, new File(['a'], 'a.png', { type: 'image/png' })),
+    ).resolves.toBe(false)
+    await expect(
+      state.uploadImage(3, new File(['b'], 'b.png', { type: 'image/png' })),
+    ).resolves.toBe(false)
 
     expect(mocks.error).toHaveBeenCalledWith('格式不支援')
     expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(
       expect.objectContaining({ message: 'offline' }),
       '圖片上傳失敗',
     )
+    unmount()
+  })
+
+  it('圖片格式或大小不合規時，送出前即擋下並提示，不呼叫上傳 API', async () => {
+    const { state, unmount } = mountAdminExercise()
+
+    await expect(
+      state.uploadImage(3, new File(['a'], 'a.txt', { type: 'text/plain' })),
+    ).resolves.toBe(false)
+    expect(mocks.warning).toHaveBeenCalledWith('僅支援 JPEG、PNG、GIF、WebP 圖片')
+    expect(mocks.upload).not.toHaveBeenCalled()
+
+    const oversized = new File([new Uint8Array(51 * 1024 * 1024)], 'big.png', {
+      type: 'image/png',
+    })
+    await expect(state.uploadImage(3, oversized)).resolves.toBe(false)
+    expect(mocks.warning).toHaveBeenCalledWith('圖片大小超過限制（最大 50 MB）')
+    expect(mocks.upload).not.toHaveBeenCalled()
     unmount()
   })
 

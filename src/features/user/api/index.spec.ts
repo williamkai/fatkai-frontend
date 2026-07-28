@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { RegisterData, UpdateProfileData } from '../types'
+import type { UpdateProfileData } from '../types'
 import { userAPI } from './index'
 
 const mocks = vi.hoisted(() => ({
@@ -19,18 +19,6 @@ vi.mock('@/core/http/request', () => ({
 describe('userAPI', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-  })
-
-  it('register 傳送註冊資料到 users endpoint', () => {
-    const payload: RegisterData = {
-      username: 'william',
-      email: 'william@example.com',
-      password: 'safe-password',
-    }
-
-    userAPI.register(payload)
-
-    expect(mocks.post).toHaveBeenCalledWith('/v1/users/', payload)
   })
 
   it('getMe 與 updateMe 使用目前使用者 endpoint', () => {

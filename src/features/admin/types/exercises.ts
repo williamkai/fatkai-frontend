@@ -1,6 +1,6 @@
 import type { ExerciseItem } from '@/features/exercise-library/types'
 
-export type AdminExerciseItem = Omit<ExerciseItem, 'created_at' | 'updated_at'>
+export type AdminExerciseItem = ExerciseItem
 
 export type AdminExerciseSortBy = 'updated_at' | 'created_at' | 'name' | 'part' | 'exercise_type'
 

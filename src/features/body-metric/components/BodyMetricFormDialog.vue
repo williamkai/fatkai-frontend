@@ -29,14 +29,14 @@ const initForm = (data?: BodyMetricItem | null) => {
     form.record_date = data.record_date
     form.weight = data.weight
     form.height = data.height ?? null
-    form.body_fat = data.body_fat ?? undefined
+    form.body_fat = data.body_fat ?? null
     form.activity_level = data.activity_level ?? undefined
   } else {
     // 新增模式 → 用父層日期（沒有才 fallback 今天）
     form.record_date = props.defaultDate || formatDateLocal()
     form.weight = 0
     form.height = null
-    form.body_fat = undefined
+    form.body_fat = null
     form.activity_level = undefined
   }
 }
@@ -44,7 +44,7 @@ const form = reactive<CreateBodyMetricData>({
   record_date: '',
   weight: 0,
   height: null,
-  body_fat: undefined,
+  body_fat: null,
   activity_level: undefined,
 })
 
@@ -176,6 +176,7 @@ const handleConfirm = () => {
             aria-label="體脂率（百分比）"
             :min="0"
             :max="80"
+            :value-on-clear="null"
             v-bind="BODY_METRIC_INPUT.measure"
             class="w-full!"
             controls-position="right"

@@ -23,8 +23,6 @@ export function createFood(overrides: Partial<FoodItem> = {}): FoodItem {
     is_public: false,
     creator_id: 1,
     parent_id: null,
-    created_at: '2026-01-01T00:00:00Z',
-    updated_at: '2026-01-01T00:00:00Z',
     ...overrides,
   }
 }

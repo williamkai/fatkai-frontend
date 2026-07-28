@@ -163,7 +163,7 @@ class RequestHttp {
             throw new AppError({
               message: res.message || '換證失敗，請重新登入',
               code: res.code || 'AUTH_REFRESH_FAILED',
-              status: res.status_code || 401,
+              status: error.response?.status || 401,
               handled: true,
             })
           }

@@ -44,7 +44,6 @@ export function createExerciseOption(overrides: Partial<ExerciseOption> = {}): E
 
 export function createExerciseItem(overrides: Partial<ExerciseItem> = {}): ExerciseItem {
   return {
-    created_at: '2026-07-25T00:00:00Z',
     creator_id: null,
     description: null,
     exercise_type: '槓鈴',
@@ -54,7 +53,6 @@ export function createExerciseItem(overrides: Partial<ExerciseItem> = {}): Exerc
     name: '深蹲',
     parent_id: null,
     part: '腿',
-    updated_at: '2026-07-25T00:00:00Z',
     ...overrides,
   }
 }

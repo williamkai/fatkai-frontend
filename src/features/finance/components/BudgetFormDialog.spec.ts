@@ -1,6 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { FINANCE_BUDGET_ITEMS_MAX } from '@/core/constants'
 import type { CreateBudgetData } from '../types'
 import { createFinanceBudget, createFinanceCategory } from '../test/fixtures'
 import {
@@ -95,6 +96,24 @@ describe('BudgetFormDialog', () => {
         items: [{ category_id: 3, limit_amount: '8000' }],
       }),
     ])
+  })
+
+  it('分類明細達到 FINANCE_BUDGET_ITEMS_MAX 上限時，新增分類按鈕停用', async () => {
+    const wrapper = mountDialog()
+    const add = () => wrapper.findAll('button').find((button) => button.text().includes('新增分類'))
+
+    for (let i = 0; i < FINANCE_BUDGET_ITEMS_MAX; i += 1) {
+      await add()?.trigger('click')
+    }
+
+    expect(wrapper.text()).toContain(`${FINANCE_BUDGET_ITEMS_MAX}/${FINANCE_BUDGET_ITEMS_MAX}`)
+    expect(add()?.attributes('disabled')).toBeDefined()
+
+    await add()?.trigger('click')
+    const categorySelects = wrapper
+      .findAllComponents(ElSelectStub)
+      .filter((select) => select.props('placeholder') === '選擇支出分類')
+    expect(categorySelects.length).toBe(FINANCE_BUDGET_ITEMS_MAX)
   })
 
   it('父分類與其子分類不可同時出現在預算', async () => {

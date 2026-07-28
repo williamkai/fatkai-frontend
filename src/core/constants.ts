@@ -77,6 +77,8 @@ export const WORKOUT_INPUT = {
 /** 對齊 fatkai-api：batch items / session sets 上限（M-R3-12） */
 export const DIET_LOG_BATCH_MAX_ITEMS = 100
 export const WORKOUT_SETS_MAX_PER_SESSION = 100
+/** 對齊 fatkai-api：FINANCE_BUDGET_ITEMS_MAX（L-SP3-01） */
+export const FINANCE_BUDGET_ITEMS_MAX = 100
 
 /** 區間歷史（Workout／Body Metric）單次載入上限；後端 per_page 上限為 100（M-R2-20） */
 export const HISTORY_RANGE_PAGE_SIZE = 100

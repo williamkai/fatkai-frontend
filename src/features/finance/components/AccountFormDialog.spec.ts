@@ -52,7 +52,7 @@ describe('AccountFormDialog', () => {
     model.name = '日常信用卡'
     model.initial_balance = '3000'
     if (!model.credit_card_settings) throw new Error('Credit card settings were not created')
-    model.credit_card_settings.credit_limit = 10000
+    model.credit_card_settings.credit_limit = '10000'
 
     expect(model.account_nature).toBe('liability')
     expect(wrapper.text()).toContain('信用卡設定')
@@ -68,7 +68,7 @@ describe('AccountFormDialog', () => {
         note: '',
         parent_id: null,
         credit_card_settings: {
-          credit_limit: 10000,
+          credit_limit: '10000',
           billing_day: null,
           payment_due_day: null,
           default_payment_account_id: null,

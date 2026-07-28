@@ -29,7 +29,18 @@ function createUser(overrides: Partial<UserInfo> = {}): UserInfo {
   }
 }
 
-function createTokenPayload(user: UserInfo = createUser()): TokenPayload {
+/**
+ * 後端已依 ADR-0004 不再於 JSON body 回傳 token 欄位，TokenPayload 型別也已移除它們。
+ * 這裡刻意擴充型別模擬「若後端契約意外退化、body 仍夾帶 token 欄位」的情境，
+ * 確保 loginSuccess／persistence 仍具備縱深防禦，不會意外序列化任何多餘欄位。
+ */
+interface LegacyTokenPayloadShape extends TokenPayload {
+  access_token: string
+  refresh_token: string
+  token_type: string
+}
+
+function createTokenPayload(user: UserInfo = createUser()): LegacyTokenPayloadShape {
   return {
     access_token: 'access-token-must-not-persist',
     refresh_token: 'refresh-token-must-not-persist',

@@ -12,8 +12,6 @@ export function createExercise(overrides: Partial<ExerciseItem> = {}): ExerciseI
     is_public: true,
     creator_id: 7,
     parent_id: null,
-    created_at: '2026-07-25T00:00:00Z',
-    updated_at: '2026-07-25T00:00:00Z',
     ...overrides,
   }
 }

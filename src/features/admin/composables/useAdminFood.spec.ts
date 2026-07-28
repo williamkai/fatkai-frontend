@@ -111,7 +111,7 @@ describe('useAdminFood', () => {
     mocks.upload.mockReturnValue(deferred.promise)
     const { state, unmount } = mountAdminFood()
 
-    const first = state.uploadImage(5, new File(['a'], 'food.png'))
+    const first = state.uploadImage(5, new File(['a'], 'food.png', { type: 'image/png' }))
     await state.syncImages(5)
 
     expect(mocks.syncForkImages).not.toHaveBeenCalled()
@@ -134,7 +134,7 @@ describe('useAdminFood', () => {
     const { state, unmount } = mountAdminFood()
 
     await state.syncImages(5)
-    await state.uploadImage(5, new File(['a'], 'food.png'))
+    await state.uploadImage(5, new File(['a'], 'food.png', { type: 'image/png' }))
 
     expect(mocks.error).toHaveBeenCalledWith('沒有公開圖片')
     expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(
@@ -143,6 +143,24 @@ describe('useAdminFood', () => {
     )
     expect(state.isSyncing.value).toBe(false)
     expect(state.isUploading.value).toBe(false)
+    unmount()
+  })
+
+  it('圖片格式或大小不合規時，送出前即擋下並提示，不呼叫上傳 API', async () => {
+    const { state, unmount } = mountAdminFood()
+
+    await expect(
+      state.uploadImage(5, new File(['a'], 'food.txt', { type: 'text/plain' })),
+    ).resolves.toBe(false)
+    expect(mocks.warning).toHaveBeenCalledWith('僅支援 JPEG、PNG、GIF、WebP 圖片')
+    expect(mocks.upload).not.toHaveBeenCalled()
+
+    const oversized = new File([new Uint8Array(51 * 1024 * 1024)], 'big.png', {
+      type: 'image/png',
+    })
+    await expect(state.uploadImage(5, oversized)).resolves.toBe(false)
+    expect(mocks.warning).toHaveBeenCalledWith('圖片大小超過限制（最大 50 MB）')
+    expect(mocks.upload).not.toHaveBeenCalled()
     unmount()
   })
 })

@@ -74,7 +74,6 @@ export function createDietFood(overrides: Partial<FoodItem> = {}): FoodItem {
     brand: '測試品牌',
     calories: 120,
     carbohydrates: 3,
-    created_at: '2026-07-25T00:00:00Z',
     creator_id: null,
     description: null,
     display_title: '測試品牌 雞胸肉',
@@ -93,7 +92,6 @@ export function createDietFood(overrides: Partial<FoodItem> = {}): FoodItem {
     sugar: null,
     total_servings: 1,
     trans_fat: null,
-    updated_at: '2026-07-25T00:00:00Z',
     ...overrides,
   }
 }

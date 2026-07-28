@@ -155,9 +155,6 @@ const refreshedUser: UserInfo = {
 }
 
 const refreshPayload: RefreshPayload = {
-  access_token: 'new-access-cookie-value',
-  refresh_token: 'new-refresh-cookie-value',
-  token_type: 'bearer',
   user: refreshedUser,
 }
 
@@ -310,7 +307,6 @@ describe('core HTTP request', () => {
       data: null,
       message: 'Refresh cookie 已失效',
       result: false,
-      status_code: 403,
     }
     mocks.authTransport.post
       .mockResolvedValueOnce(createAxiosResponse(semanticFailure))
@@ -322,11 +318,14 @@ describe('core HTTP request', () => {
       )
     request.setAuthHandlers({ onAuthFail, onRefreshSuccess })
 
+    // 後端從不回傳 status_code 欄位（見 L-CS-02），fallback status 改讀原始請求的 HTTP status（此處故意設為 403
+    // 以驗證確實讀自 error.response.status，而非硬編碼的 401 預設值）。
     await expect(
       getResponseErrorHandler()(
         createApiError(
           'AUTH_TOKEN_EXPIRED',
           createRequestConfig('/v1/private/semantic-refresh-failure'),
+          403,
         ),
       ),
     ).rejects.toMatchObject({

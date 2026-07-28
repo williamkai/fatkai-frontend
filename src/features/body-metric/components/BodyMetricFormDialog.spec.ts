@@ -151,6 +151,15 @@ describe('BodyMetricFormDialog', () => {
     })
   })
 
+  it('編輯模式清空體脂率輸入框，送出 body_fat: null 以清除該欄', async () => {
+    const wrapper = mountDialog(createBodyMetric({ body_fat: 20 }))
+
+    await wrapper.get('[aria-label="體脂率（百分比）"]').setValue('')
+    await wrapper.get('[data-test="confirm"]').trigger('click')
+
+    expect(wrapper.emitted('submit')?.[0]?.[0]).toMatchObject({ body_fat: null })
+  })
+
   it('loading 時 confirm handler 自身不送出', async () => {
     const wrapper = mountDialog(createBodyMetric(), true)
 

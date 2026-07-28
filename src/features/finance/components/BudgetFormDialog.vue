@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { FormInstance, FormRules } from 'element-plus'
+import { FINANCE_BUDGET_ITEMS_MAX } from '@/core/constants'
 import type {
   BudgetItem,
   BudgetItemCreate,
@@ -44,7 +45,10 @@ const billingStartLabel = computed(() =>
 // 編輯分類明細的臨時清單（每行含 category_id + limit_amount）
 const itemRows = ref<{ category_id: number | null; limit_amount: string }[]>([])
 
+const isItemRowsFull = computed(() => itemRows.value.length >= FINANCE_BUDGET_ITEMS_MAX)
+
 const addItemRow = () => {
+  if (isItemRowsFull.value) return
   itemRows.value.push({ category_id: null, limit_amount: '' })
 }
 
@@ -258,8 +262,19 @@ const handleClose = () => {
       <!-- 分類預算明細 -->
       <div class="mt-2">
         <div class="flex items-center justify-between mb-2">
-          <span class="text-sm font-medium text-gray-700 dark:text-zinc-200">分類預算明細</span>
-          <el-button size="small" type="primary" plain @click="addItemRow">
+          <span class="text-sm font-medium text-gray-700 dark:text-zinc-200">
+            分類預算明細
+            <span class="text-xs text-gray-400 dark:text-zinc-500 font-normal">
+              （{{ itemRows.length }}/{{ FINANCE_BUDGET_ITEMS_MAX }}）
+            </span>
+          </span>
+          <el-button
+            size="small"
+            type="primary"
+            plain
+            :disabled="isItemRowsFull"
+            @click="addItemRow"
+          >
             <el-icon class="mr-1"><i-ep-plus /></el-icon>新增分類
           </el-button>
         </div>

@@ -30,6 +30,7 @@ export interface UseFinanceAccountsReturn {
   createChildAccountWithTransfer: (data: CreateChildAccountWithTransferData) => Promise<boolean>
   updateAccount: (id: number, data: UpdateAccountData) => Promise<boolean>
   closeAccount: (id: number, transferToAccountId?: number) => Promise<boolean>
+  reactivateAccount: (id: number) => Promise<boolean>
 }
 
 export function useFinanceAccounts(options?: UseFinanceAccountsOptions): UseFinanceAccountsReturn {
@@ -113,6 +114,22 @@ export function useFinanceAccounts(options?: UseFinanceAccountsOptions): UseFina
     }
   }
 
+  const reactivateAccount = async (id: number): Promise<boolean> => {
+    try {
+      const response = await financeAccountAPI.reactivate(id)
+      if (!response.result) {
+        ElMessage.error(response.message || '帳戶重新啟用失敗')
+        return false
+      }
+      ElMessage.success('帳戶已重新啟用')
+      await fetchData()
+      return true
+    } catch (error: unknown) {
+      showComposableApiErrorToast(error, '帳戶重新啟用失敗')
+      return false
+    }
+  }
+
   if (options?.fetchListOnMount === true) {
     onMounted(() => fetchData())
   }
@@ -127,5 +144,6 @@ export function useFinanceAccounts(options?: UseFinanceAccountsOptions): UseFina
     createChildAccountWithTransfer,
     updateAccount,
     closeAccount,
+    reactivateAccount,
   }
 }

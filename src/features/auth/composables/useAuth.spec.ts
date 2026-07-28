@@ -84,9 +84,6 @@ function createUser(overrides: Partial<UserInfo> = {}): UserInfo {
 
 function createTokenPayload(user: UserInfo = createUser()): TokenPayload {
   return {
-    access_token: 'cookie-access-value',
-    refresh_token: 'cookie-refresh-value',
-    token_type: 'bearer',
     user,
   }
 }

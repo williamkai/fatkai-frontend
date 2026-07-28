@@ -9,11 +9,14 @@ const {
   queryParams: _queryParams,
   fetchNotes,
   handleSearch,
+  handleTagFilter,
   handleDelete,
 } = useNoteList({ fetchListOnMount: true })
 
 // 2. 強制轉型，消除可選屬性帶來的 undefined 型別報錯
 const queryParams = _queryParams as Required<NoteQueryParams>
+
+const tagInput = ref(queryParams.tag ?? '')
 
 const goToDetail = (id: number): void => {
   void router.push({ name: 'NoteDetail', params: { id } })
@@ -39,7 +42,20 @@ const handleAction = (): void => {
       placeholder="關鍵字搜尋..."
       :show-view-mode="false"
       @search="handleSearch"
-    />
+    >
+      <template #search-append>
+        <input
+          v-model="tagInput"
+          type="text"
+          aria-label="標籤篩選"
+          placeholder="標籤"
+          maxlength="50"
+          class="w-20 bg-transparent border-none outline-none text-sm text-gray-700 dark:text-gray-200 placeholder-gray-400 px-2"
+          @keyup.enter="handleTagFilter(tagInput)"
+          @blur="handleTagFilter(tagInput)"
+        />
+      </template>
+    </BaseListToolbar>
 
     <div class="relative min-h-100">
       <BaseLoading :active="isLoading" />

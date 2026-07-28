@@ -42,7 +42,8 @@ export interface DailySummary {
   record_count: number
 }
 
-export interface BasketItem extends CreateDietLogData {
+/** 籃內項目尚未指定餐別，送出批次時才統一套用 activeMealType */
+export interface BasketItem extends Omit<CreateDietLogData, 'meal_type'> {
   name: string
   brand?: string | null
   calories: number
@@ -52,7 +53,7 @@ export interface BasketItem extends CreateDietLogData {
 export interface CreateDietLogData {
   food_item_id: number
   serving_count: number
-  meal_type?: MealType
+  meal_type: MealType
   record_at?: string
 }
 

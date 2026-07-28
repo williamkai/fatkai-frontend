@@ -81,16 +81,19 @@ const PaginationStub = defineComponent({
 
 const ToolbarStub = defineComponent({
   emits: ['search', 'update:keyword'],
-  setup(_, { emit }) {
+  setup(_, { emit, slots }) {
     return () =>
-      h(
-        'button',
-        {
-          'data-test': 'search',
-          onClick: () => emit('search'),
-        },
-        'search',
-      )
+      h('div', [
+        h(
+          'button',
+          {
+            'data-test': 'search',
+            onClick: () => emit('search'),
+          },
+          'search',
+        ),
+        slots['search-append']?.(),
+      ])
   },
 })
 
@@ -100,6 +103,7 @@ function createState(): UseNoteListReturn {
     fetchNotes: vi.fn(async (): Promise<void> => undefined),
     handleDelete: vi.fn(),
     handleSearch: vi.fn(),
+    handleTagFilter: vi.fn(),
     isLoading: ref(false),
     notes: ref([]),
     queryParams: {
@@ -165,5 +169,16 @@ describe('NoteListView', () => {
     expect(state.handleDelete).toHaveBeenCalledWith(note)
     expect(state.handleSearch).toHaveBeenCalledTimes(1)
     expect(state.fetchNotes).toHaveBeenCalledTimes(1)
+  })
+
+  it('標籤輸入框按 Enter 委派 handleTagFilter（L-CS-17）', async () => {
+    const state = createState()
+    const wrapper = mountView(state)
+
+    const tagInput = wrapper.get('input[aria-label="標籤篩選"]')
+    await tagInput.setValue('讀書筆記')
+    await tagInput.trigger('keyup.enter')
+
+    expect(state.handleTagFilter).toHaveBeenCalledWith('讀書筆記')
   })
 })

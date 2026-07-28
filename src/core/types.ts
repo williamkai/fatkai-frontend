@@ -7,7 +7,6 @@ export interface ApiResponse<T = unknown> {
   code?: string
   message?: string
   data: T
-  status_code?: number
 }
 
 export interface PaginatedData<T> {

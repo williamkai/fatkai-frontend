@@ -185,12 +185,7 @@ describe('application bootstrap', () => {
     const handlers = mocks.authHandlers
     expect(handlers).not.toBeNull()
 
-    handlers?.onRefreshSuccess?.({
-      access_token: '',
-      refresh_token: '',
-      token_type: 'cookie',
-      user,
-    })
+    handlers?.onRefreshSuccess?.({ user })
     handlers?.onTokenInvalid?.()
     handlers?.onAuthFail?.()
 

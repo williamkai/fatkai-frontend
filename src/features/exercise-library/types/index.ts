@@ -11,9 +11,6 @@ export interface ExerciseItem {
   is_public: boolean
   creator_id: number | null
   parent_id: number | null
-
-  created_at: string
-  updated_at: string
 }
 
 export interface CreateExerciseData {
