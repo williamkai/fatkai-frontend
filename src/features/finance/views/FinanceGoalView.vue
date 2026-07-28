@@ -7,6 +7,7 @@ const {
   showDialog,
   editingItem,
   isSubmitting,
+  archivingGoalId,
   openCreate,
   openEdit,
   handleSubmit,
@@ -25,6 +26,7 @@ const {
       <button
         v-for="opt in statusFilterOptions"
         :key="opt.value"
+        type="button"
         class="px-4 py-1.5 rounded-full text-sm font-semibold transition-all duration-200"
         :class="
           selectedStatus === opt.value
@@ -79,6 +81,7 @@ const {
             v-for="goal in list"
             :key="goal.id"
             :goal="goal"
+            :archiving="archivingGoalId === goal.id"
             @edit="openEdit"
             @delete="handleDelete"
             @archive="handleArchive"
@@ -96,7 +99,7 @@ const {
       @submit="handleSubmit"
     />
 
-    <button class="app-fab-glass" @click="openCreate">
+    <button type="button" aria-label="新增儲蓄目標" class="app-fab-glass" @click="openCreate">
       <el-icon><i-ep-plus /></el-icon>
     </button>
   </div>

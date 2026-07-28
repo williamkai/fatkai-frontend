@@ -29,7 +29,12 @@ const formattedLiveDuration = computed(() => {
   <div
     class="flex-none bg-white dark:bg-zinc-900 border-b border-gray-100 dark:border-zinc-800 p-4 flex justify-between items-center z-20 shadow-sm"
   >
-    <button @click="emit('close')" class="p-2 -ml-2 text-gray-400 hover:text-gray-600">
+    <button
+      type="button"
+      aria-label="關閉訓練編輯器"
+      @click="emit('close')"
+      class="p-2 -ml-2 text-gray-400 hover:text-gray-600"
+    >
       <el-icon class="text-2xl"><i-ep-close /></el-icon>
     </button>
 
@@ -60,6 +65,7 @@ const formattedLiveDuration = computed(() => {
     </div>
 
     <button
+      type="button"
       @click="emit('submit')"
       :disabled="isSubmitting"
       class="px-4 py-2 bg-indigo-600 text-white text-sm font-bold rounded-xl hover:bg-indigo-700 shadow-lg shadow-indigo-500/30 transition-all active:scale-95 disabled:opacity-50"

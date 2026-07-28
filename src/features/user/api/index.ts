@@ -1,17 +1,7 @@
 import request from '@/core/http/request'
-import type {
-  AvailableModule,
-  ModuleApplyResult,
-  RegisterData,
-  UpdateProfileData,
-  UserDetail,
-} from '../types'
+import type { AvailableModule, ModuleApplyResult, UpdateProfileData, UserDetail } from '../types'
 
 export const userAPI = {
-  register: (data: RegisterData) => {
-    return request.post<UserDetail>('/v1/users/', data)
-  },
-
   getMe: () => {
     return request.get<UserDetail>('/v1/users/me')
   },

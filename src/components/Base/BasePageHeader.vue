@@ -101,7 +101,7 @@ const themeClasses = computed(() => THEME_MAP[props.theme])
           <img
             v-if="isImageUrl"
             :src="icon"
-            alt="header-icon"
+            :alt="`${title}圖示`"
             class="object-contain"
             :class="[layout === 'center' ? 'h-16 w-16 md:h-20 md:w-20' : 'h-8 w-8']"
           />
@@ -141,6 +141,7 @@ const themeClasses = computed(() => THEME_MAP[props.theme])
       <slot>
         <button
           v-if="btnLabel"
+          type="button"
           @click="emit('action')"
           :class="[
             'group relative inline-flex items-center justify-center gap-2 px-6 py-2.5 text-white rounded-xl transition-all duration-200 shadow-md w-full sm:w-auto overflow-hidden active:scale-95',

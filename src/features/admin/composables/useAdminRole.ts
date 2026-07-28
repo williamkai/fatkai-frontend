@@ -32,24 +32,34 @@ export function useAdminRole(): UseAdminRoleReturn {
     name: '',
     display_name: '',
   })
+  let fetchGen = 0
 
   const fetchRoles = async (): Promise<void> => {
+    const gen = ++fetchGen
     isLoading.value = true
     try {
       const res = await adminRoleAPI.list()
+      if (gen !== fetchGen) return
       if (res.result) roles.value = res.data
     } catch (error) {
+      if (gen !== fetchGen) return
       roles.value = []
       showComposableApiErrorToast(error, '載入角色失敗', { silentCodes: ['RES_NOT_FOUND'] })
     } finally {
-      isLoading.value = false
+      if (gen === fetchGen) isLoading.value = false
     }
   }
 
   const updateRole = async (id: number, data: UpdateRoleData): Promise<boolean> => {
+    if (isSaving.value) return false
+
     isSaving.value = true
     try {
-      await adminRoleAPI.update(id, data)
+      const response = await adminRoleAPI.update(id, data)
+      if (!response.result) {
+        ElMessage.error(response.message || '更新失敗')
+        return false
+      }
       ElMessage.success('角色更新成功')
       await fetchRoles()
       return true
@@ -69,12 +79,13 @@ export function useAdminRole(): UseAdminRoleReturn {
   }
 
   const submitAndClose = async (): Promise<void> => {
-    if (!form.display_name) {
+    const displayName = form.display_name.trim()
+    if (!displayName) {
       ElMessage.warning('請填寫顯示名稱')
       return
     }
     const isSuccess = await updateRole(form.id, {
-      display_name: form.display_name,
+      display_name: displayName,
     })
     if (isSuccess) {
       showDialog.value = false

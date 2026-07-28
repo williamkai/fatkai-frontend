@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { BudgetItem, BudgetSummaryRead } from '../types'
-import { formatFinanceAmount, formatFinanceCurrency } from '../utils/formatFinanceAmount'
+import { formatFinanceCurrency } from '../utils/formatFinanceAmount'
 
 const props = defineProps<{
   summary?: BudgetSummaryRead
@@ -12,6 +12,8 @@ const emit = defineEmits<{
   (e: 'delete', budgetId: number): void
 }>()
 
+const { maskAmount } = useFinancePrivacy()
+
 const displayBudget = computed(() => props.summary?.budget ?? props.budget)
 
 const spentAmount = computed(() => Number(props.summary?.total_spent ?? 0))
@@ -22,10 +24,10 @@ const percentage = computed(() => {
 })
 const isOverBudget = computed(() => props.summary?.is_over_total ?? false)
 
-const formattedSpent = computed(() => formatFinanceAmount(spentAmount.value))
-const formattedLimit = computed(() => formatFinanceAmount(limitAmount.value))
+const formattedSpent = computed(() => maskAmount(formatFinanceCurrency('$', spentAmount.value)))
+const formattedLimit = computed(() => maskAmount(formatFinanceCurrency('$', limitAmount.value)))
 const formattedRemaining = computed(() =>
-  formatFinanceAmount(Number(props.summary?.total_remaining ?? 0)),
+  maskAmount(formatFinanceCurrency('$', Number(props.summary?.total_remaining ?? 0))),
 )
 
 const periodLabel = computed(() =>
@@ -82,9 +84,9 @@ const summaryItems = computed(() => props.summary?.items ?? [])
           class="text-sm font-semibold"
           :class="isOverBudget ? 'text-red-500' : 'text-gray-700 dark:text-zinc-200'"
         >
-          ${{ formattedSpent }}
+          {{ formattedSpent }}
           <span class="text-xs text-gray-400 dark:text-zinc-500 font-normal">
-            / ${{ formattedLimit }}</span
+            / {{ formattedLimit }}</span
           >
         </span>
         <span
@@ -107,8 +109,8 @@ const summaryItems = computed(() => props.summary?.items ?? [])
       >
         {{
           isOverBudget
-            ? `超支 ${formatFinanceCurrency('$', Math.abs(Number(summary.total_remaining ?? 0)))}`
-            : `剩餘 $${formattedRemaining}`
+            ? `超支 ${maskAmount(formatFinanceCurrency('$', Math.abs(Number(summary.total_remaining ?? 0))))}`
+            : `剩餘 ${formattedRemaining}`
         }}
       </p>
     </div>
@@ -138,7 +140,7 @@ const summaryItems = computed(() => props.summary?.items ?? [])
           class="text-xs font-semibold"
           :class="item.is_over_budget ? 'text-red-500' : 'text-gray-600 dark:text-zinc-300'"
         >
-          ${{ formatFinanceAmount(Number(item.spent_amount)) }}
+          {{ maskAmount(formatFinanceCurrency('$', Number(item.spent_amount))) }}
         </span>
       </div>
       <p v-if="summaryItems.length > 3" class="text-xs text-gray-400 dark:text-zinc-500 text-right">

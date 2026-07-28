@@ -44,6 +44,8 @@ const ACCOUNT_ICON_MAP: Record<string, string> = {
           type="button"
           class="w-5 h-5 shrink-0 flex items-center justify-center text-gray-400 hover:text-gray-600 dark:hover:text-zinc-300"
           :aria-label="expandedParentIds.has(acc.id) ? '收合子帳' : '展開子帳'"
+          :aria-expanded="expandedParentIds.has(acc.id)"
+          :aria-controls="`dashboard-account-children-${acc.id}`"
           @click="toggleExpand(acc.id)"
         >
           <el-icon size="14">
@@ -64,7 +66,8 @@ const ACCOUNT_ICON_MAP: Record<string, string> = {
           <p class="text-xs text-gray-400 dark:text-zinc-500">
             {{ acc.currency }}
             <span v-if="!acc.is_leaf">
-              · 本戶 {{ formatFinanceCurrency('$', Number(acc.family_balance)) }}</span
+              · 本戶
+              {{ maskAmount(formatFinanceCurrency('$', Number(acc.family_balance))) }}</span
             >
           </p>
         </div>
@@ -84,6 +87,7 @@ const ACCOUNT_ICON_MAP: Record<string, string> = {
 
       <div
         v-if="!acc.is_leaf && expandedParentIds.has(acc.id)"
+        :id="`dashboard-account-children-${acc.id}`"
         class="ml-8 space-y-1 border-l border-gray-100 dark:border-zinc-700 pl-2"
       >
         <div

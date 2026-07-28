@@ -14,7 +14,21 @@ const emit = defineEmits<{
   (e: 'quick-create', dateStr: string, title?: string): void
 }>()
 
-const selectedDateStr = ref(formatDateLocal(new Date()))
+const getDefaultSelectedDate = (anchor: Date): string => {
+  const startOfWeek = new Date(anchor)
+  const day = startOfWeek.getDay()
+  const diff = startOfWeek.getDate() - day + (day === 0 ? -6 : 1)
+  startOfWeek.setDate(diff)
+
+  const endOfWeek = new Date(startOfWeek)
+  endOfWeek.setDate(startOfWeek.getDate() + 6)
+  const today = formatDateLocal(new Date())
+  const start = formatDateLocal(startOfWeek)
+  const end = formatDateLocal(endOfWeek)
+  return today >= start && today <= end ? today : start
+}
+
+const selectedDateStr = ref(getDefaultSelectedDate(props.anchorDate))
 
 /**
  * 依使用者本地曆日建立訓練紀錄索引。
@@ -45,12 +59,7 @@ const logsByLocalDate = computed(() => {
 watch(
   () => props.anchorDate,
   (newAnchor) => {
-    const startOfWeek = new Date(newAnchor)
-    const day = startOfWeek.getDay()
-    const diff = startOfWeek.getDate() - day + (day === 0 ? -6 : 1)
-
-    startOfWeek.setDate(diff)
-    selectedDateStr.value = formatDateLocal(startOfWeek)
+    selectedDateStr.value = getDefaultSelectedDate(newAnchor)
   },
 )
 
@@ -103,9 +112,12 @@ const handleDayClick = (dateStr: string): void => {
       class="bg-white/60 dark:bg-zinc-800/60 backdrop-blur-md p-2 rounded-3xl shadow-sm border border-white/20 dark:border-zinc-700/50"
     >
       <div class="flex md:grid md:grid-cols-7 gap-2 overflow-x-auto no-scrollbar pb-1 md:pb-0">
-        <div
+        <button
           v-for="day in weeklyData"
           :key="day.dateStr"
+          type="button"
+          :aria-label="`${day.dateStr}，${day.logs.length} 筆訓練紀錄`"
+          :aria-pressed="selectedDateStr === day.dateStr"
           class="flex-none w-20 md:w-auto p-3 rounded-2xl cursor-pointer transition-all duration-300 flex flex-col items-center gap-1 border-2"
           :class="[
             selectedDateStr === day.dateStr
@@ -141,7 +153,7 @@ const handleDayClick = (dateStr: string): void => {
               :class="selectedDateStr === day.dateStr ? 'bg-white' : 'bg-indigo-400'"
             />
           </div>
-        </div>
+        </button>
       </div>
     </div>
 
@@ -158,6 +170,7 @@ const handleDayClick = (dateStr: string): void => {
 
           <button
             type="button"
+            :aria-label="`在 ${day.dateStr} 新增訓練`"
             class="w-full h-24 rounded-2xl border-2 border-dashed border-gray-100 dark:border-zinc-800 hover:border-indigo-200 dark:hover:border-indigo-700 bg-gray-50/30 dark:bg-zinc-900/30 transition-all flex flex-col items-center justify-center gap-1 group"
             @click="emit('quick-create', day.dateStr, '日常訓練')"
           >
@@ -180,6 +193,7 @@ const handleDayClick = (dateStr: string): void => {
 
           <button
             type="button"
+            :aria-label="`在 ${selectedDateStr} 新增訓練`"
             class="text-indigo-600 text-xs font-bold"
             @click="emit('quick-create', selectedDateStr, '日常訓練')"
           >
@@ -201,6 +215,7 @@ const handleDayClick = (dateStr: string): void => {
         class="py-16 text-center bg-white dark:bg-zinc-800 rounded-3xl border border-dashed border-gray-100 dark:border-zinc-700 shadow-sm relative overflow-hidden group"
       >
         <div
+          aria-hidden="true"
           class="absolute -right-4 -top-4 w-24 h-24 bg-indigo-50 dark:bg-indigo-900/10 rounded-full blur-2xl opacity-0 group-hover:opacity-100 transition-opacity"
         />
 

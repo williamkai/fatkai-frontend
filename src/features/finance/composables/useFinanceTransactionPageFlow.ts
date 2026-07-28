@@ -87,6 +87,8 @@ export function useFinanceTransactionPageFlow(): UseFinanceTransactionPageFlowRe
     data: CreateTransactionData | UpdateTransactionData,
     id?: number,
   ): Promise<void> => {
+    if (isSubmitting.value) return
+
     isSubmitting.value = true
     try {
       let success = false

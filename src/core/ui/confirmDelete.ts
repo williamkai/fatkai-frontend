@@ -48,7 +48,7 @@ export async function confirmAndDelete(
     await afterSuccess?.()
     return true
   } catch (err: unknown) {
-    if (err === 'cancel') return false
+    if (err === 'cancel' || err === 'close') return false
     if (onError) {
       onError(err)
     } else {

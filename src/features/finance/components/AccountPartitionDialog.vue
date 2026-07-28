@@ -20,6 +20,8 @@ const emit = defineEmits<{
   (e: 'submit', data: AccountPartitionSubmitPayload): void
 }>()
 
+const { maskAmount } = useFinancePrivacy()
+
 const formRef = ref<FormInstance>()
 
 interface PartitionForm {
@@ -109,10 +111,12 @@ const dialogTitle = computed(() =>
         父帳目前餘額
         {{
           parentAccount
-            ? formatFinanceCurrency(
-                parentAccount.currency,
-                parentBalance,
-                FINANCE_AMOUNT_WITH_CENTS,
+            ? maskAmount(
+                formatFinanceCurrency(
+                  parentAccount.currency,
+                  parentBalance,
+                  FINANCE_AMOUNT_WITH_CENTS,
+                ),
               )
             : ''
         }}。可選撥款（戶內轉帳），留空則只建空子帳。

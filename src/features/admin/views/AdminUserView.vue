@@ -108,6 +108,11 @@ const {
                 :disabled="isSelfUser(row)"
                 class="p-1.5 rounded-lg text-gray-400 hover:text-orange-500 transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:text-gray-400"
                 :title="isSelfUser(row) ? selfActionDisabledTitle : row.is_active ? '停權' : '啟用'"
+                :aria-label="
+                  isSelfUser(row)
+                    ? `${selfActionDisabledTitle}：${row.username}`
+                    : `${row.is_active ? '停權' : '啟用'}使用者 ${row.username}`
+                "
                 @click="handleToggleActive(row)"
               >
                 <el-icon><component :is="row.is_active ? 'i-ep-lock' : 'i-ep-unlock'" /></el-icon>
@@ -117,6 +122,11 @@ const {
                 :disabled="isSelfUser(row)"
                 class="p-1.5 rounded-lg text-gray-400 hover:text-blue-600 transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:text-gray-400"
                 :title="isSelfUser(row) ? selfActionDisabledTitle : '編輯角色'"
+                :aria-label="
+                  isSelfUser(row)
+                    ? `${selfActionDisabledTitle}：${row.username}`
+                    : `編輯使用者 ${row.username} 的角色`
+                "
                 @click="openEdit(row)"
               >
                 <el-icon><i-ep-edit /></el-icon>

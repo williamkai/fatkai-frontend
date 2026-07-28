@@ -99,7 +99,7 @@ const viewMode = ref<'grid' | 'list'>('grid')
       :loading="isFormSubmitting"
       @submit="submitForm"
     />
-    <button @click="openCreate()" class="app-fab-glass">
+    <button type="button" aria-label="新增動作" @click="openCreate()" class="app-fab-glass">
       <el-icon><i-ep-plus /></el-icon>
     </button>
   </div>

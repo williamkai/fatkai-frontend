@@ -72,6 +72,7 @@ export function useUserProfile(options: UseUserProfileOptions = {}): UseUserProf
   }
 
   const updateProfile = async (): Promise<UserDetail | null> => {
+    if (isSavingProfile.value) return null
     isSavingProfile.value = true
     try {
       const payload: UpdateProfileData = {
@@ -82,12 +83,14 @@ export function useUserProfile(options: UseUserProfileOptions = {}): UseUserProf
             : null,
       }
       const res = await userAPI.updateMe(payload)
-      if (res.result && res.data) {
-        await refreshTokenIfSessionDriftedOnUserDetail(res.data)
-        applyUserDetailToAuthStore(res.data)
-        syncFromUserDetail(res.data)
-        ElMessage.success('個人資料更新成功')
+      if (!res.result || !res.data) {
+        ElMessage.error(res.message || '更新個人資料失敗')
+        return null
       }
+      await refreshTokenIfSessionDriftedOnUserDetail(res.data)
+      applyUserDetailToAuthStore(res.data)
+      syncFromUserDetail(res.data)
+      ElMessage.success('個人資料更新成功')
       return res.data
     } catch (error) {
       showComposableApiErrorToast(error, '更新個人資料失敗')

@@ -1,0 +1,125 @@
+import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
+import { DIET_LOG_BATCH_MAX_ITEMS } from '@/core/constants'
+import type { FoodItem } from '@/features/food-library/types'
+import { useDietBasket } from './useDietBasket'
+
+const mocks = vi.hoisted(() => ({
+  success: vi.fn(),
+  warning: vi.fn(),
+}))
+
+vi.mock('element-plus', () => ({
+  ElMessage: {
+    success: mocks.success,
+    warning: mocks.warning,
+  },
+}))
+
+function createFood(overrides: Partial<FoodItem> = {}): FoodItem {
+  return {
+    id: 1,
+    display_title: '雞胸肉',
+    name: '雞胸肉',
+    brand: null,
+    description: null,
+    image_url: null,
+    serving_amount: 100,
+    serving_unit: 'g',
+    total_servings: 1,
+    calories: 123.45,
+    protein: 20,
+    fat: 2,
+    carbohydrates: 3,
+    saturated_fat: null,
+    trans_fat: null,
+    sugar: null,
+    fiber: null,
+    sodium: null,
+    is_public: true,
+    creator_id: null,
+    parent_id: null,
+    ...overrides,
+  }
+}
+
+describe('useDietBasket', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-07-25T04:05:00Z'))
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('首次加入建立 BasketItem、保留日期瞬時並計算預覽熱量', () => {
+    const state = useDietBasket()
+
+    state.addToBasket(createFood(), '2026-07-25')
+
+    expect(state.basket.value).toHaveLength(1)
+    expect(state.basket.value[0]).toMatchObject({
+      food_item_id: 1,
+      name: '雞胸肉',
+      serving_count: 1,
+      calories: 123.45,
+      unit: 'g',
+    })
+    expect(new Date(state.basket.value[0]!.record_at!).toISOString()).toBe(
+      '2026-07-25T04:05:00.000Z',
+    )
+    expect(state.basketTotalCalories.value).toBe(123.5)
+  })
+
+  it('重複食物只增加份數並使用 grouping success', () => {
+    const state = useDietBasket()
+    const food = createFood()
+
+    state.addToBasket(food, '2026-07-25')
+    state.addToBasket(food, '2026-07-25')
+
+    expect(state.basket.value).toHaveLength(1)
+    expect(state.basket.value[0]?.serving_count).toBe(2)
+    expect(state.basketTotalCalories.value).toBe(246.9)
+    expect(mocks.success).toHaveBeenCalledWith({
+      message: '份數 +1',
+      grouping: true,
+      duration: 1000,
+    })
+  })
+
+  it('達到批次上限後拒絕新種類，但既有種類仍可增加份數', () => {
+    const state = useDietBasket()
+    state.basket.value = Array.from({ length: DIET_LOG_BATCH_MAX_ITEMS }, (_, index) => ({
+      food_item_id: index + 1,
+      name: `食物 ${index + 1}`,
+      brand: null,
+      calories: 10,
+      unit: 'g',
+      serving_count: 1,
+      record_at: '2026-07-25T04:05:00Z',
+    }))
+
+    state.addToBasket(createFood({ id: 999 }), '2026-07-25')
+    state.addToBasket(createFood({ id: 1 }), '2026-07-25')
+
+    expect(state.isBasketFull.value).toBe(true)
+    expect(state.basket.value).toHaveLength(DIET_LOG_BATCH_MAX_ITEMS)
+    expect(state.basket.value[0]?.serving_count).toBe(2)
+    expect(mocks.warning).toHaveBeenCalledWith(`單次最多加入 ${DIET_LOG_BATCH_MAX_ITEMS} 種食物`)
+  })
+
+  it('可移除指定項目並清空整個購物籃', () => {
+    const state = useDietBasket()
+    state.addToBasket(createFood({ id: 1 }), '2026-07-25')
+    state.addToBasket(createFood({ id: 2, name: '地瓜' }), '2026-07-25')
+
+    state.removeFromBasket(0)
+    expect(state.basket.value.map((item) => item.food_item_id)).toEqual([2])
+
+    state.clearBasket()
+    expect(state.basket.value).toEqual([])
+    expect(state.basketTotalCalories.value).toBe(0)
+  })
+})

@@ -55,7 +55,11 @@ export function useFinanceBudgets(options?: UseFinanceBudgetsOptions): UseFinanc
 
   const createBudget = async (data: CreateBudgetData): Promise<boolean> => {
     try {
-      await financeBudgetAPI.create(data)
+      const response = await financeBudgetAPI.create(data)
+      if (!response.result) {
+        ElMessage.error(response.message || '預算新增失敗')
+        return false
+      }
       ElMessage.success('預算新增成功')
       await fetchData()
       return true
@@ -67,7 +71,11 @@ export function useFinanceBudgets(options?: UseFinanceBudgetsOptions): UseFinanc
 
   const updateBudget = async (id: number, data: UpdateBudgetData): Promise<boolean> => {
     try {
-      await financeBudgetAPI.update(id, data)
+      const response = await financeBudgetAPI.update(id, data)
+      if (!response.result) {
+        ElMessage.error(response.message || '預算更新失敗')
+        return false
+      }
       ElMessage.success('預算更新成功')
       await fetchData()
       return true

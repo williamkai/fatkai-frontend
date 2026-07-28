@@ -47,8 +47,10 @@ const {
         <template #default="{ row }">
           <div class="flex items-center justify-end gap-1">
             <button
+              type="button"
               @click="openModuleEdit(row)"
               class="p-1.5 rounded-lg text-gray-400 hover:text-indigo-600 transition-colors"
+              :aria-label="`編輯模組 ${row.name}`"
             >
               <el-icon><i-ep-edit /></el-icon>
             </button>

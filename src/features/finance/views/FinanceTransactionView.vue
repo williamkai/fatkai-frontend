@@ -39,6 +39,7 @@ const {
           <label class="text-xs font-medium text-gray-500 dark:text-zinc-400">帳戶</label>
           <el-select
             v-model="queryParams.account_id"
+            aria-label="篩選帳戶"
             placeholder="全部帳戶"
             clearable
             class="w-full!"
@@ -58,6 +59,7 @@ const {
           <label class="text-xs font-medium text-gray-500 dark:text-zinc-400">類型</label>
           <el-select
             v-model="queryParams.transaction_type"
+            aria-label="篩選交易類型"
             placeholder="全部類型"
             clearable
             class="w-full!"
@@ -80,6 +82,7 @@ const {
         <div class="flex items-center gap-2 p-1">
           <div class="relative flex-1 group h-10">
             <div
+              aria-hidden="true"
               class="absolute inset-0 bg-white dark:bg-zinc-800 rounded-xl ring-1 ring-gray-200 dark:ring-zinc-700 flex items-center justify-center px-2 gap-1.5 pointer-events-none"
             >
               <el-icon class="text-gray-400 shrink-0"><i-ep-calendar /></el-icon>
@@ -89,6 +92,7 @@ const {
               >
             </div>
             <el-date-picker
+              aria-label="篩選開始日期"
               :model-value="selectedStartDate || undefined"
               type="date"
               format="YYYY-MM-DD"
@@ -107,6 +111,7 @@ const {
 
           <div class="relative flex-1 group h-10">
             <div
+              aria-hidden="true"
               class="absolute inset-0 bg-white dark:bg-zinc-800 rounded-xl ring-1 ring-gray-200 dark:ring-zinc-700 flex items-center justify-center px-2 gap-1.5 pointer-events-none"
             >
               <el-icon class="text-gray-400 shrink-0"><i-ep-calendar /></el-icon>
@@ -116,6 +121,7 @@ const {
               >
             </div>
             <el-date-picker
+              aria-label="篩選結束日期"
               :model-value="selectedEndDate || undefined"
               type="date"
               format="YYYY-MM-DD"
@@ -167,6 +173,7 @@ const {
             </span>
             <el-select
               v-model="queryParams.per_page"
+              aria-label="每頁筆數"
               class="w-24!"
               size="small"
               @change="handleSearch"
@@ -207,7 +214,7 @@ const {
       @submit="handleSubmit"
     />
 
-    <button @click="openCreate" class="app-fab-glass">
+    <button type="button" aria-label="新增交易" @click="openCreate" class="app-fab-glass">
       <el-icon><i-ep-plus /></el-icon>
     </button>
   </div>

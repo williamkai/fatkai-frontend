@@ -15,15 +15,15 @@ const emit = defineEmits<{
   (e: 'remove-set', idx: number): void
 }>()
 
-const handleAddSet = () => {
+const handleAddSet = (): void => {
   emit('add-set')
 }
 
-const handleRemoveSet = (setIndex: number) => {
+const handleRemoveSet = (setIndex: number): void => {
   emit('remove-set', setIndex)
 }
 
-const triggerRest = (set: SessionSet) => {
+const triggerRest = (set: SessionSet): void => {
   emit('start-rest', set)
 }
 </script>
@@ -46,6 +46,8 @@ const triggerRest = (set: SessionSet) => {
         </span>
       </div>
       <button
+        type="button"
+        :aria-label="`移除動作 ${exercise.name || '未命名動作'}`"
         @click="emit('remove-exercise')"
         class="text-gray-400 hover:text-red-500 p-1.5 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors"
       >
@@ -81,6 +83,7 @@ const triggerRest = (set: SessionSet) => {
         <div class="col-span-3">
           <el-input-number
             v-model="set.weight"
+            :aria-label="`${exercise.name || '動作'}第 ${idx + 1} 組重量`"
             :min="0"
             v-bind="WORKOUT_INPUT.weight"
             :controls="false"
@@ -93,6 +96,7 @@ const triggerRest = (set: SessionSet) => {
           <input
             v-model.number="set.reps"
             type="number"
+            :aria-label="`${exercise.name || '動作'}第 ${idx + 1} 組次數`"
             min="1"
             class="w-full text-center bg-gray-50 dark:bg-zinc-800 rounded-lg py-1.5 font-bold text-gray-800 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white dark:focus:bg-zinc-900 transition-all placeholder-gray-300"
             placeholder="1"
@@ -102,6 +106,7 @@ const triggerRest = (set: SessionSet) => {
         <div class="col-span-2">
           <el-input-number
             v-model="set.rpe"
+            :aria-label="`${exercise.name || '動作'}第 ${idx + 1} 組 RPE`"
             :min="0"
             :max="10"
             v-bind="WORKOUT_INPUT.rpe"
@@ -113,6 +118,8 @@ const triggerRest = (set: SessionSet) => {
 
         <div class="col-span-2 flex justify-center">
           <button
+            type="button"
+            :aria-label="`開始 ${exercise.name || '動作'}第 ${idx + 1} 組休息計時`"
             @click="triggerRest(set)"
             class="text-indigo-500 hover:text-indigo-600 bg-indigo-50 dark:bg-indigo-900/20 p-1.5 rounded-lg transition-colors active:scale-95 flex items-center gap-1 w-full justify-center"
           >
@@ -125,6 +132,8 @@ const triggerRest = (set: SessionSet) => {
 
         <div class="col-span-1 flex justify-center">
           <button
+            type="button"
+            :aria-label="`移除 ${exercise.name || '動作'}第 ${idx + 1} 組`"
             @click="handleRemoveSet(idx)"
             class="text-gray-300 hover:text-red-400 transition-colors p-1"
           >
@@ -134,6 +143,7 @@ const triggerRest = (set: SessionSet) => {
       </div>
 
       <button
+        type="button"
         @click="handleAddSet"
         :disabled="disableAddSet"
         class="w-full py-2.5 mt-2 rounded-xl border border-dashed border-gray-200 dark:border-zinc-700 text-xs font-bold text-gray-400 hover:text-indigo-500 hover:border-indigo-300 hover:bg-indigo-50/50 dark:hover:bg-zinc-800 transition-all flex items-center justify-center gap-1 active:scale-[0.99] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:text-gray-400 disabled:hover:border-gray-200"

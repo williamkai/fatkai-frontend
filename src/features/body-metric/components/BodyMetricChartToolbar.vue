@@ -90,6 +90,7 @@ watch(
           <button
             v-for="mode in ['week', 'month', 'custom'] as const"
             :key="mode"
+            type="button"
             @click="viewMode = mode"
             class="flex-1 md:flex-none px-5 py-2 rounded-xl text-xs md:text-sm font-bold transition-all duration-300"
             :class="
@@ -108,6 +109,8 @@ watch(
       >
         <div v-if="viewMode !== 'custom'" class="flex items-center justify-between">
           <button
+            type="button"
+            aria-label="上一個日期區間"
             @click="navigateChart(-1)"
             class="w-10 h-10 flex items-center justify-center rounded-xl bg-white dark:bg-zinc-800 text-gray-400 hover:text-emerald-600 shadow-sm active:scale-95 transition-all"
           >
@@ -124,6 +127,8 @@ watch(
           </div>
 
           <button
+            type="button"
+            aria-label="下一個日期區間"
             @click="navigateChart(1)"
             class="w-10 h-10 flex items-center justify-center rounded-xl bg-white dark:bg-zinc-800 text-gray-400 hover:text-emerald-600 shadow-sm active:scale-95 transition-all"
           >
@@ -134,6 +139,7 @@ watch(
         <div v-else class="flex items-center gap-2 p-1">
           <div class="relative flex-1 group h-10">
             <div
+              aria-hidden="true"
               class="absolute inset-0 bg-white dark:bg-zinc-800 rounded-xl ring-1 ring-gray-200 dark:ring-zinc-700 flex items-center justify-center px-2 gap-1.5 pointer-events-none"
             >
               <el-icon class="text-gray-400 shrink-0"><i-ep-calendar /></el-icon>
@@ -144,6 +150,7 @@ watch(
             </div>
             <el-date-picker
               :model-value="customRange.start"
+              aria-label="圖表開始日期"
               type="date"
               format="YYYY-MM-DD"
               value-format="YYYY-MM-DD"
@@ -161,6 +168,7 @@ watch(
 
           <div class="relative flex-1 group h-10">
             <div
+              aria-hidden="true"
               class="absolute inset-0 bg-white dark:bg-zinc-800 rounded-xl ring-1 ring-gray-200 dark:ring-zinc-700 flex items-center justify-center px-2 gap-1.5 pointer-events-none"
             >
               <el-icon class="text-gray-400 shrink-0"><i-ep-calendar /></el-icon>
@@ -171,6 +179,7 @@ watch(
             </div>
             <el-date-picker
               :model-value="customRange.end"
+              aria-label="圖表結束日期"
               type="date"
               format="YYYY-MM-DD"
               value-format="YYYY-MM-DD"

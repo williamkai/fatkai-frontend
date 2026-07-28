@@ -115,7 +115,15 @@ export const encodeLocalYmdAndTimeToApiIsoUtc = (dateYmd: string, timeHmOrHms: s
   if (mi < 0 || mi > 59) throw new Error(`無效的分鐘：${mi}`)
   if (s < 0 || s > 59) throw new Error(`無效的秒數：${s}`)
   const local = new Date(y, mo - 1, d, h, mi, s)
-  if (Number.isNaN(local.getTime())) {
+  if (
+    Number.isNaN(local.getTime()) ||
+    local.getFullYear() !== y ||
+    local.getMonth() !== mo - 1 ||
+    local.getDate() !== d ||
+    local.getHours() !== h ||
+    local.getMinutes() !== mi ||
+    local.getSeconds() !== s
+  ) {
     throw new Error('無效的本地日期時間組合')
   }
   return local.toISOString()
@@ -129,7 +137,9 @@ export const timeHHmmToMinutes = (timeStr: string): number => {
   const [hStr, mStr] = head.split(':')
   const h = Number.parseInt(hStr ?? '', 10)
   const m = Number.parseInt(mStr ?? '', 10)
-  if (Number.isNaN(h) || Number.isNaN(m)) return Number.NaN
+  if (Number.isNaN(h) || Number.isNaN(m) || h < 0 || h > 23 || m < 0 || m > 59) {
+    return Number.NaN
+  }
   return h * 60 + m
 }
 
@@ -144,6 +154,9 @@ export const addDaysToYmd = (dateStr: string, days: number): string => {
   ]
   if (Number.isNaN(y) || Number.isNaN(mo) || Number.isNaN(d)) return dateStr
   const dt = new Date(y, mo - 1, d)
+  if (dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== d) {
+    return dateStr
+  }
   dt.setDate(dt.getDate() + days)
   return formatDateLocal(dt)
 }

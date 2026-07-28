@@ -57,6 +57,7 @@ const endTimePickerModel = computed({
   >
     <div v-if="mode === 'live'" class="absolute right-4 top-4">
       <button
+        type="button"
         @click="emit('toggleMode')"
         class="text-xs text-indigo-500 bg-indigo-50 dark:bg-indigo-900/30 px-2 py-1 rounded-lg font-bold flex items-center gap-1 hover:bg-indigo-100 transition-colors"
       >
@@ -65,8 +66,9 @@ const endTimePickerModel = computed({
     </div>
 
     <div>
-      <label class="text-xs text-gray-400 font-bold ml-1">標題</label>
+      <label for="workout-session-title" class="text-xs text-gray-400 font-bold ml-1"> 標題 </label>
       <input
+        id="workout-session-title"
         v-model="title"
         type="text"
         class="w-full text-xl font-black bg-transparent border-none outline-none placeholder-gray-300 dark:text-white mb-2"
@@ -96,11 +98,25 @@ const endTimePickerModel = computed({
         <span class="text-xs font-bold">預設組休時間</span>
       </div>
       <div class="flex items-center gap-2">
-        <button @click="defaultRest = Math.max(30, defaultRest - 10)" class="btn-circle">-</button>
+        <button
+          type="button"
+          aria-label="減少預設組休 10 秒"
+          @click="defaultRest = Math.max(30, defaultRest - 10)"
+          class="btn-circle"
+        >
+          -
+        </button>
         <span class="text-sm font-black font-mono w-8 text-center dark:text-white"
           >{{ defaultRest }}s</span
         >
-        <button @click="defaultRest += 10" class="btn-circle">+</button>
+        <button
+          type="button"
+          aria-label="增加預設組休 10 秒"
+          @click="defaultRest += 10"
+          class="btn-circle"
+        >
+          +
+        </button>
       </div>
     </div>
 
@@ -140,6 +156,7 @@ const endTimePickerModel = computed({
       >
         <div class="relative w-full h-10">
           <div
+            aria-hidden="true"
             class="absolute inset-0 bg-white dark:bg-zinc-800 rounded-xl ring-1 ring-gray-200 dark:ring-zinc-700 flex items-center justify-center px-2 gap-1.5 pointer-events-none"
           >
             <el-icon class="text-gray-400 shrink-0"><i-ep-calendar /></el-icon>
@@ -150,6 +167,7 @@ const endTimePickerModel = computed({
           </div>
           <el-date-picker
             :model-value="datePickerModel"
+            aria-label="訓練日期"
             type="date"
             format="YYYY-MM-DD"
             value-format="YYYY-MM-DD"
@@ -166,6 +184,7 @@ const endTimePickerModel = computed({
         <div class="flex items-center gap-2 p-0.5 min-w-0">
           <div class="relative flex-1 min-w-0 h-10">
             <div
+              aria-hidden="true"
               class="absolute inset-0 bg-white dark:bg-zinc-800 rounded-xl ring-1 ring-gray-200 dark:ring-zinc-700 flex items-center justify-center px-2 gap-1.5 pointer-events-none"
             >
               <el-icon class="text-gray-400 shrink-0"><i-ep-clock /></el-icon>
@@ -176,6 +195,7 @@ const endTimePickerModel = computed({
             </div>
             <el-time-picker
               :model-value="startTimePickerModel"
+              aria-label="訓練開始時間"
               format="HH:mm"
               value-format="HH:mm"
               :clearable="false"
@@ -192,6 +212,7 @@ const endTimePickerModel = computed({
 
           <div class="relative flex-1 min-w-0 h-10">
             <div
+              aria-hidden="true"
               class="absolute inset-0 bg-white dark:bg-zinc-800 rounded-xl ring-1 ring-gray-200 dark:ring-zinc-700 flex items-center justify-center px-2 gap-1.5 pointer-events-none"
             >
               <el-icon class="text-gray-400 shrink-0"><i-ep-clock /></el-icon>
@@ -202,6 +223,7 @@ const endTimePickerModel = computed({
             </div>
             <el-time-picker
               :model-value="endTimePickerModel"
+              aria-label="訓練結束時間"
               format="HH:mm"
               value-format="HH:mm"
               :clearable="false"
@@ -224,8 +246,9 @@ const endTimePickerModel = computed({
     </div>
 
     <div>
-      <label class="text-xs text-gray-400 font-bold ml-1">筆記</label>
+      <label for="workout-session-note" class="text-xs text-gray-400 font-bold ml-1"> 筆記 </label>
       <textarea
+        id="workout-session-note"
         v-model="note"
         rows="2"
         class="w-full text-sm bg-gray-50 dark:bg-zinc-800 rounded-xl p-3 border-none outline-none resize-none dark:text-gray-300 mt-1"

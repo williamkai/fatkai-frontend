@@ -83,6 +83,7 @@ const emit = defineEmits<{
 }>()
 
 function clampEditorHeight(px: number): number {
+  if (!Number.isFinite(px)) return DEFAULT_EDITOR_HEIGHT
   return Math.max(MIN_EDITOR_HEIGHT, Math.min(px, MAX_EDITOR_HEIGHT))
 }
 
@@ -214,9 +215,10 @@ onBeforeUnmount(() => {
   if (vditorInstance.value) {
     try {
       vditorInstance.value.destroy()
-      vditorInstance.value = null
     } catch (e) {
       console.warn('Vditor destroy failed:', e)
+    } finally {
+      vditorInstance.value = null
     }
   }
 })
@@ -273,6 +275,7 @@ watch(
 
         <el-slider
           v-model="editorHeight"
+          aria-label="編輯區高度"
           :min="MIN_EDITOR_HEIGHT"
           :max="MAX_EDITOR_HEIGHT"
           :step="50"

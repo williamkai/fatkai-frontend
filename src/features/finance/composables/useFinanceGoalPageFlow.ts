@@ -17,6 +17,7 @@ export interface UseFinanceGoalPageFlowReturn {
   showDialog: Ref<boolean>
   editingItem: Ref<GoalItem | null>
   isSubmitting: Ref<boolean>
+  archivingGoalId: Ref<number | null>
   openCreate: () => void
   openEdit: (item: GoalItem) => void
   handleSubmit: (data: CreateGoalData | UpdateGoalData, id?: number) => Promise<void>
@@ -46,6 +47,7 @@ export function useFinanceGoalPageFlow(): UseFinanceGoalPageFlowReturn {
   const showDialog = ref(false)
   const editingItem = ref<GoalItem | null>(null)
   const isSubmitting = ref(false)
+  const archivingGoalId = ref<number | null>(null)
 
   const openCreate = (): void => {
     editingItem.value = null
@@ -61,6 +63,8 @@ export function useFinanceGoalPageFlow(): UseFinanceGoalPageFlowReturn {
     data: CreateGoalData | UpdateGoalData,
     id?: number,
   ): Promise<void> => {
+    if (isSubmitting.value) return
+
     isSubmitting.value = true
     try {
       let success = false
@@ -80,7 +84,14 @@ export function useFinanceGoalPageFlow(): UseFinanceGoalPageFlowReturn {
   }
 
   const handleArchive = async (item: GoalItem): Promise<void> => {
-    await archiveGoal(item.id)
+    if (archivingGoalId.value !== null) return
+
+    archivingGoalId.value = item.id
+    try {
+      await archiveGoal(item.id)
+    } finally {
+      archivingGoalId.value = null
+    }
   }
 
   const statusFilterOptions: GoalStatusFilterOption[] = [
@@ -110,6 +121,7 @@ export function useFinanceGoalPageFlow(): UseFinanceGoalPageFlowReturn {
     showDialog,
     editingItem,
     isSubmitting,
+    archivingGoalId,
     openCreate,
     openEdit,
     handleSubmit,

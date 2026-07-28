@@ -38,6 +38,7 @@ const handleDateChange = (type: 'start' | 'end', value: string) => {
         <div class="flex items-center gap-2 p-1">
           <div class="relative flex-1 group h-10">
             <div
+              aria-hidden="true"
               class="absolute inset-0 bg-white dark:bg-zinc-800 rounded-xl ring-1 ring-gray-200 dark:ring-zinc-700 flex items-center justify-center px-2 gap-1.5 pointer-events-none"
             >
               <el-icon class="text-gray-400 shrink-0"><i-ep-calendar /></el-icon>
@@ -47,6 +48,7 @@ const handleDateChange = (type: 'start' | 'end', value: string) => {
               >
             </div>
             <el-date-picker
+              aria-label="飲食分析開始日期"
               :model-value="startDate || undefined"
               type="date"
               format="YYYY-MM-DD"
@@ -65,6 +67,7 @@ const handleDateChange = (type: 'start' | 'end', value: string) => {
 
           <div class="relative flex-1 group h-10">
             <div
+              aria-hidden="true"
               class="absolute inset-0 bg-white dark:bg-zinc-800 rounded-xl ring-1 ring-gray-200 dark:ring-zinc-700 flex items-center justify-center px-2 gap-1.5 pointer-events-none"
             >
               <el-icon class="text-gray-400 shrink-0"><i-ep-calendar /></el-icon>
@@ -74,6 +77,7 @@ const handleDateChange = (type: 'start' | 'end', value: string) => {
               >
             </div>
             <el-date-picker
+              aria-label="飲食分析結束日期"
               :model-value="endDate || undefined"
               type="date"
               format="YYYY-MM-DD"

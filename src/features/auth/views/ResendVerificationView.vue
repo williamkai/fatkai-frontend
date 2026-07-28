@@ -14,7 +14,7 @@ const rules = reactive<FormRules>({
   ],
 })
 
-const handleSubmit = () => {
+const handleSubmit = (): void => {
   void submitResend(formRef.value, () => turnstileFieldRef.value?.reset())
 }
 </script>
@@ -52,12 +52,19 @@ const handleSubmit = () => {
         @submit.prevent="handleSubmit"
       >
         <div class="space-y-2">
-          <label class="text-sm font-bold text-gray-700 dark:text-gray-300 ml-1">電子信箱</label>
+          <label
+            for="resend-verification-email"
+            class="text-sm font-bold text-gray-700 dark:text-gray-300 ml-1"
+            >電子信箱</label
+          >
           <el-form-item prop="email" class="mb-0!">
             <el-input
+              id="resend-verification-email"
               v-model="form.email"
+              name="email"
               size="large"
               placeholder="example@email.com"
+              autocomplete="email"
               class="custom-input app-form-input-auth app-form-input-focus-amber"
             >
               <template #prefix

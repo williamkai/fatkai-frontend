@@ -68,7 +68,9 @@ const getExerciseCount = (log: WorkoutLogItem): number => {
           <button
             type="button"
             class="flex-1 min-w-0 text-left"
+            :aria-label="`${isExpanded(log.id) ? '收合' : '展開'} ${log.title || '未命名訓練'} 詳情`"
             :aria-expanded="isExpanded(log.id)"
+            :aria-controls="`workout-log-detail-${log.id}`"
             @click="toggleExpand(log.id)"
           >
             <div class="flex items-center gap-1.5">
@@ -96,6 +98,7 @@ const getExerciseCount = (log: WorkoutLogItem): number => {
           <div class="flex shrink-0 gap-1">
             <button
               type="button"
+              :aria-label="`編輯 ${log.title || '未命名訓練'}`"
               class="p-2 text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 rounded-lg transition"
               title="編輯"
               @click="emit('edit', log)"
@@ -104,6 +107,7 @@ const getExerciseCount = (log: WorkoutLogItem): number => {
             </button>
             <button
               type="button"
+              :aria-label="`刪除 ${log.title || '未命名訓練'}`"
               class="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 rounded-lg transition"
               title="刪除"
               @click="emit('delete', log.id)"
@@ -115,6 +119,7 @@ const getExerciseCount = (log: WorkoutLogItem): number => {
 
         <div
           v-if="isExpanded(log.id)"
+          :id="`workout-log-detail-${log.id}`"
           class="px-3 pb-3 pt-0 border-t border-gray-100 dark:border-zinc-700/60"
         >
           <p v-if="log.note" class="mt-2 text-xs text-gray-500 dark:text-zinc-400 italic">

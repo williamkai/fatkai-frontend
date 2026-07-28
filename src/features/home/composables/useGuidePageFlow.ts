@@ -20,6 +20,16 @@ export interface UseGuidePageFlowReturn {
   goHome: () => void
 }
 
+function findHashTarget(hash: string): HTMLElement | null {
+  if (!hash.startsWith('#') || hash.length <= 1) return null
+  try {
+    return document.getElementById(decodeURIComponent(hash.slice(1)))
+  } catch (error: unknown) {
+    console.warn('[guide] 無法解析頁面錨點', hash, error)
+    return null
+  }
+}
+
 export function useGuidePageFlow(): UseGuidePageFlowReturn {
   const router = useRouter()
   const route = useRoute()
@@ -29,7 +39,7 @@ export function useGuidePageFlow(): UseGuidePageFlowReturn {
   const scrollGuideEntry = async (): Promise<void> => {
     await nextTick()
     if (route.hash) {
-      const el = document.querySelector(route.hash)
+      const el = findHashTarget(route.hash)
       if (el) {
         el.scrollIntoView({ behavior: 'smooth' })
         history.replaceState(null, '', route.hash)
@@ -74,7 +84,7 @@ export function useGuidePageFlow(): UseGuidePageFlowReturn {
     if (route.path !== item.path) {
       await router.push({ path: item.path, hash: item.hash })
     } else if (item.hash) {
-      const target = document.querySelector(item.hash)
+      const target = findHashTarget(item.hash)
       if (target) {
         target.scrollIntoView({ behavior: 'smooth' })
         history.replaceState(null, '', item.hash)

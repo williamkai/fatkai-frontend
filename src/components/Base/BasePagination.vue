@@ -18,7 +18,7 @@ const emit = defineEmits<{
   (e: 'change', val: number): void
 }>()
 
-const handleCurrentChange = (val: number) => {
+const handleCurrentChange = (val: number): void => {
   emit('update:currentPage', val)
   emit('change', val)
   window.scrollTo({ top: 0, behavior: 'smooth' })

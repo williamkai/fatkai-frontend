@@ -1,0 +1,241 @@
+import { mount } from '@vue/test-utils'
+import { defineComponent, h } from 'vue'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { WORKOUT_SETS_MAX_PER_SESSION } from '@/core/constants'
+import type { ExerciseItem } from '@/features/exercise-library/types'
+import type { SessionSet, WorkoutLogItem } from '../types'
+import { useWorkoutSession, type UseWorkoutSessionReturn } from './useWorkoutSession'
+
+const mocks = vi.hoisted(() => ({
+  success: vi.fn(),
+  warning: vi.fn(),
+}))
+
+vi.mock('element-plus', () => ({
+  ElMessage: {
+    success: mocks.success,
+    warning: mocks.warning,
+  },
+}))
+
+function createExercise(overrides: Partial<ExerciseItem> = {}): ExerciseItem {
+  return {
+    id: 1,
+    name: '深蹲',
+    part: '腿',
+    exercise_type: '重量訓練',
+    description: null,
+    image_url: null,
+    is_public: true,
+    creator_id: null,
+    parent_id: null,
+    ...overrides,
+  }
+}
+
+function createSet(
+  id: number,
+  exerciseId: number,
+  exerciseName: string,
+  setOrder: number,
+): WorkoutLogItem['sets'][number] {
+  return {
+    id,
+    session_id: 9,
+    exercise_id: exerciseId,
+    set_order: setOrder,
+    weight: 100,
+    reps: 5,
+    rpe: 8,
+    rest_seconds: 90,
+    exercise_name: exerciseName,
+    exercise_part: '腿',
+  }
+}
+
+function createWorkoutLog(overrides: Partial<WorkoutLogItem> = {}): WorkoutLogItem {
+  return {
+    id: 9,
+    user_id: 1,
+    title: '腿部訓練',
+    note: '課表',
+    start_time: '2026-07-25T04:00:00Z',
+    end_time: '2026-07-25T05:00:00Z',
+    total_volume: 1000,
+    duration_minutes: 60,
+    sets: [createSet(2, 1, '深蹲', 2), createSet(1, 1, '深蹲', 1), createSet(3, 2, '硬舉', 3)],
+    ...overrides,
+  }
+}
+
+interface MountedWorkoutSession {
+  state: UseWorkoutSessionReturn
+  unmount: () => void
+}
+
+function mountWorkoutSession(): MountedWorkoutSession {
+  let captured: UseWorkoutSessionReturn | null = null
+  const wrapper = mount(
+    defineComponent({
+      setup() {
+        captured = useWorkoutSession()
+        return () => h('div')
+      },
+    }),
+  )
+  if (!captured) throw new Error('Workout Session composable was not created')
+  return {
+    state: captured,
+    unmount: () => wrapper.unmount(),
+  }
+}
+
+describe('useWorkoutSession', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-07-25T04:00:00Z'))
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('加入動作建立預設組，新增組時複製上一組數值', () => {
+    const { state, unmount } = mountWorkoutSession()
+
+    state.addExercise(createExercise())
+    state.activeExercises.value[0]!.sets[0]!.weight = 80
+    state.activeExercises.value[0]!.sets[0]!.reps = 8
+    state.addSet(0)
+
+    expect(state.totalSetCount.value).toBe(2)
+    expect(state.activeExercises.value[0]?.sets[1]).toMatchObject({
+      exercise_id: 1,
+      weight: 80,
+      reps: 8,
+      rpe: 8,
+      rest_seconds: 0,
+    })
+    expect(mocks.success).toHaveBeenCalledWith({
+      message: '已加入：深蹲',
+      grouping: true,
+    })
+    unmount()
+  })
+
+  it('達到 Session sets 上限後拒絕新增動作或組', () => {
+    const { state, unmount } = mountWorkoutSession()
+    const sets: SessionSet[] = Array.from({ length: WORKOUT_SETS_MAX_PER_SESSION }, (_, index) => ({
+      _tempId: index + 1,
+      exercise_id: 1,
+      weight: 0,
+      reps: 1,
+      rpe: 8,
+      rest_seconds: 0,
+    }))
+    state.activeExercises.value = [
+      {
+        exercise_id: 1,
+        name: '深蹲',
+        part: '腿',
+        sets,
+      },
+    ]
+
+    state.addSet(0)
+    state.addExercise(createExercise({ id: 2, name: '硬舉' }))
+
+    expect(state.isSetsFull.value).toBe(true)
+    expect(state.totalSetCount.value).toBe(WORKOUT_SETS_MAX_PER_SESSION)
+    expect(state.activeExercises.value).toHaveLength(1)
+    expect(mocks.warning).toHaveBeenCalledTimes(2)
+    unmount()
+  })
+
+  it('載入歷史依 set_order 排序分組；匯入時 rest 歸零且保留自訂標題', () => {
+    const { state, unmount } = mountWorkoutSession()
+    const log = createWorkoutLog()
+
+    state.loadFromLog(log)
+    expect(state.activeExercises.value.map((exercise) => exercise.exercise_id)).toEqual([1, 2])
+    expect(state.activeExercises.value[0]?.sets.map((set) => set.set_order)).toEqual([1, 2])
+    expect(state.title.value).toBe('腿部訓練')
+
+    state.resetSession()
+    state.title.value = '我的組合'
+    state.importFromHistory(log)
+
+    expect(state.title.value).toBe('我的組合')
+    expect(
+      state.activeExercises.value.flatMap((exercise) =>
+        exercise.sets.map((set) => set.rest_seconds),
+      ),
+    ).toEqual([0, 0, 0])
+    expect(mocks.success).toHaveBeenCalledWith('歷史課表匯入成功')
+    unmount()
+  })
+
+  it('手動跨午夜 Session 產生正確 UTC payload 並移除內部 temp id', () => {
+    const { state, unmount } = mountWorkoutSession()
+    state.mode.value = 'manual'
+    state.manualDate.value = '2026-07-25'
+    state.manualStartTime.value = '23:30'
+    state.manualEndTime.value = '01:00'
+    state.addExercise(createExercise())
+
+    const payload = state.preparePayload()
+
+    expect(payload).toEqual({
+      title: '日常訓練',
+      note: '',
+      start_time: '2026-07-25T15:30:00.000Z',
+      end_time: '2026-07-25T17:00:00.000Z',
+      sets: [
+        {
+          exercise_id: 1,
+          weight: 0,
+          reps: 1,
+          rpe: 8,
+          rest_seconds: 0,
+        },
+      ],
+    })
+    unmount()
+  })
+
+  it('缺少手動時間、沒有動作或 reps<=0 時拒絕 payload', () => {
+    const { state, unmount } = mountWorkoutSession()
+    state.mode.value = 'manual'
+    expect(state.preparePayload()).toBeNull()
+
+    state.manualDate.value = '2026-07-25'
+    state.manualStartTime.value = '12:00'
+    expect(state.preparePayload()).toBeNull()
+    expect(mocks.warning).toHaveBeenCalledWith('請至少加入一組動作')
+
+    state.addExercise(createExercise())
+    state.activeExercises.value[0]!.sets[0]!.reps = 0
+    expect(state.preparePayload()).toBeNull()
+    expect(mocks.warning).toHaveBeenCalledWith('每組次數須大於 0')
+    unmount()
+  })
+
+  it('live timer 依 wall clock 更新，停止、重設與卸載都清除 interval', () => {
+    const first = mountWorkoutSession()
+    first.state.startTimer()
+    vi.advanceTimersByTime(3500)
+    expect(first.state.liveDuration.value).toBe(3)
+    first.state.resetSession()
+    vi.advanceTimersByTime(2000)
+    expect(first.state.liveDuration.value).toBe(0)
+    expect(first.state.liveStartTime.value).toBeNull()
+    first.unmount()
+
+    const second = mountWorkoutSession()
+    second.state.startTimer()
+    second.unmount()
+    vi.advanceTimersByTime(2000)
+    expect(second.state.liveDuration.value).toBe(0)
+  })
+})

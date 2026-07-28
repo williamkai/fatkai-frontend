@@ -38,10 +38,16 @@ export function useRestTimer(options: UseRestTimerOptions = {}): UseRestTimerRet
     return ((totalTime.value - timeLeft.value) / totalTime.value) * 100
   })
 
-  const startRest = (seconds: number = DEFAULT_REST_SECONDS) => {
+  const startRest = (seconds: number = DEFAULT_REST_SECONDS): void => {
     stopRest()
-    totalTime.value = seconds
-    timeLeft.value = seconds
+    if (!Number.isFinite(seconds) || seconds <= 0) {
+      totalTime.value = 0
+      timeLeft.value = 0
+      return
+    }
+    const normalizedSeconds = Math.ceil(seconds)
+    totalTime.value = normalizedSeconds
+    timeLeft.value = normalizedSeconds
     isRunning.value = true
 
     intervalId = window.setInterval(() => {
@@ -54,7 +60,7 @@ export function useRestTimer(options: UseRestTimerOptions = {}): UseRestTimerRet
     }, 1000)
   }
 
-  const stopRest = () => {
+  const stopRest = (): void => {
     if (intervalId) {
       clearInterval(intervalId)
       intervalId = null
@@ -62,8 +68,8 @@ export function useRestTimer(options: UseRestTimerOptions = {}): UseRestTimerRet
     isRunning.value = false
   }
 
-  const addTime = (seconds: number) => {
-    if (!isRunning.value) return
+  const addTime = (seconds: number): void => {
+    if (!isRunning.value || !Number.isFinite(seconds)) return
     timeLeft.value = Math.max(0, timeLeft.value + seconds)
     totalTime.value = Math.max(0, totalTime.value + seconds)
   }

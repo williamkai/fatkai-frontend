@@ -1,5 +1,6 @@
 import type { ComputedRef, Ref } from 'vue'
 
+import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import type { CategoryItem, CreateCategoryData, UpdateCategoryData } from '../types'
 import { useFinanceCategories } from './useFinanceCategories'
 
@@ -52,6 +53,8 @@ export function useFinanceCategoryPageFlow(): UseFinanceCategoryPageFlowReturn {
     data: CreateCategoryData | UpdateCategoryData,
     id?: number,
   ): Promise<void> => {
+    if (isSubmitting.value) return
+
     isSubmitting.value = true
     try {
       let success = false
@@ -80,7 +83,9 @@ export function useFinanceCategoryPageFlow(): UseFinanceCategoryPageFlowReturn {
         type: 'warning',
         confirmButtonClass: 'el-button--danger',
       })
-    } catch {
+    } catch (error: unknown) {
+      if (error === 'cancel' || error === 'close') return
+      showComposableApiErrorToast(error, '刪除確認失敗')
       return
     }
     await deleteCategory(item.id)

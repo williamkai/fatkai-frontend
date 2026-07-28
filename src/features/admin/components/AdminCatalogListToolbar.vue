@@ -154,6 +154,7 @@ const toggleOrder = (): void => {
           <el-segmented
             :model-value="currentVisibility"
             :options="visibilityOptions"
+            aria-label="公開狀態篩選"
             @change="(value: Visibility) => handleVisibilityChange(value)"
           />
         </div>

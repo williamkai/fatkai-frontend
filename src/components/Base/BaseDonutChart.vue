@@ -10,6 +10,7 @@ const props = withDefaults(
     height?: number
     centerLabel?: string
     centerFormatter?: () => string
+    valueFormatter?: (value: number) => string
     fontSize?: string
   }>(),
   {
@@ -77,7 +78,9 @@ const finalOptions = computed<ApexOptions>(() => {
     },
     tooltip: {
       theme: isDark ? 'dark' : 'light',
-      y: { formatter: (val: number) => `${Math.round(val)} kcal` },
+      y: {
+        formatter: props.valueFormatter ?? ((value: number): string => `${Math.round(value)} kcal`),
+      },
     },
   }
 })

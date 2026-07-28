@@ -2,6 +2,7 @@ import type { Ref } from 'vue'
 
 import type { BaseTocItem, TocNode } from '@/composables/useAppToc'
 import type { NotePublicRead } from '../types'
+import { parseNoteRouteId } from '../utils/noteRouteParam'
 import { useNoteMarkdownToc } from './useNoteMarkdownToc'
 import { usePublicNote } from './usePublicNote'
 
@@ -28,7 +29,13 @@ export function usePublicNoteDetailPageFlow(): UsePublicNoteDetailPageFlowReturn
     note.value = null
     toc.value = []
 
-    const id = Number(routeParam)
+    const id = parseNoteRouteId(routeParam)
+    if (id === null) {
+      if (!isUnmounted && requestId === requestSequence) {
+        void router.push({ name: 'PublicNoteList' })
+      }
+      return
+    }
     const data = await getPublicNote(id)
 
     if (isUnmounted || requestId !== requestSequence) return

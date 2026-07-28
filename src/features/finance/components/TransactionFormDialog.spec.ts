@@ -1,0 +1,174 @@
+import { mount } from '@vue/test-utils'
+import { ref } from 'vue'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { FormRules } from 'element-plus'
+import type { CreateTransactionData } from '../types'
+import {
+  createFinanceAccount,
+  createFinanceCategory,
+  createFinanceTransaction,
+} from '../test/fixtures'
+import {
+  BaseFormDialogStub,
+  createElFormStub,
+  ElFormItemStub,
+  ElInputStub,
+  ElOptionStub,
+  ElPickerStub,
+  ElSelectStub,
+  SlotStub,
+} from '../test/componentStubs'
+import TransactionFormDialog from './TransactionFormDialog.vue'
+
+const mocks = vi.hoisted(() => ({
+  amountHidden: false,
+  toggleAmountHidden: vi.fn(),
+}))
+
+vi.mock('../composables/useFinancePrivacy', () => ({
+  useFinancePrivacy: () => ({
+    amountHidden: ref(mocks.amountHidden),
+    maskAmount: (value: string): string => (mocks.amountHidden ? '****' : value),
+    toggleAmountHidden: mocks.toggleAmountHidden,
+  }),
+}))
+
+vi.mock('@/composables/useResponsiveDatePickerPlacement', () => ({
+  useResponsiveDatePickerPlacement: () => ({
+    pickerPlacement: { value: 'bottom' },
+    pickerPopperOptions: { value: {} },
+  }),
+}))
+
+function mountDialog(
+  editData: ReturnType<typeof createFinanceTransaction> | null = null,
+  accounts = [createFinanceAccount(), createFinanceAccount({ id: 2, name: '儲蓄帳戶' })],
+): ReturnType<typeof mount> {
+  const income = createFinanceCategory({ id: 4, category_type: 'income', name: '薪資' })
+  const expense = createFinanceCategory({ id: 3, category_type: 'expense', name: '餐飲' })
+  return mount(TransactionFormDialog, {
+    props: {
+      modelValue: true,
+      editData,
+      accounts,
+      incomeCategories: [income],
+      expenseCategories: [expense],
+    },
+    global: {
+      stubs: {
+        BaseFormDialog: BaseFormDialogStub,
+        ElDatePicker: ElPickerStub,
+        ElForm: createElFormStub(),
+        ElFormItem: ElFormItemStub,
+        ElIcon: SlotStub,
+        ElInput: ElInputStub,
+        ElOption: ElOptionStub,
+        ElSelect: ElSelectStub,
+        ElTimePicker: ElPickerStub,
+        'i-ep-arrow-down': true,
+        'i-ep-calendar': true,
+        'i-ep-clock': true,
+        'i-ep-hide': true,
+        'i-ep-view': true,
+      },
+    },
+  })
+}
+
+function formModel(wrapper: ReturnType<typeof mount>): CreateTransactionData {
+  return wrapper.getComponent({ name: 'ElForm' }).props('model') as CreateTransactionData
+}
+
+describe('TransactionFormDialog', () => {
+  beforeEach(() => {
+    mocks.amountHidden = false
+    mocks.toggleAmountHidden.mockReset()
+  })
+
+  it('只有一個可記帳帳戶時自動預選，日期時間與餘額操作具 accessible name', () => {
+    const wrapper = mountDialog(null, [createFinanceAccount({ current_balance: 1234 })])
+
+    expect(formModel(wrapper).account_id).toBe(1)
+    expect(wrapper.find('[aria-label="交易日期"]').exists()).toBe(true)
+    expect(wrapper.find('[aria-label="交易時間"]').exists()).toBe(true)
+    expect(wrapper.find('button[aria-label="隱藏帳戶餘額"]').exists()).toBe(true)
+  })
+
+  it('轉帳規則拒絕空白或同帳戶目標，接受不同帳戶', async () => {
+    const wrapper = mountDialog()
+    const transferButton = wrapper
+      .findAll('button')
+      .find((button) => button.text().trim() === '轉帳')
+    await transferButton?.trigger('click')
+    const model = formModel(wrapper)
+    model.account_id = 1
+    const rules = wrapper.getComponent({ name: 'ElForm' }).props('rules') as FormRules
+    const transferRules = rules.transfer_account_id
+    const transferRule = Array.isArray(transferRules) ? transferRules[0] : transferRules
+    const validator = transferRule?.validator
+    if (typeof validator !== 'function') throw new Error('Transfer validator is missing')
+    const errors: Array<string | Error | undefined> = []
+
+    validator({}, null, (error?: string | Error): void => void errors.push(error), {}, {})
+    validator({}, 1, (error?: string | Error): void => void errors.push(error), {}, {})
+    validator({}, 2, (error?: string | Error): void => void errors.push(error), {}, {})
+
+    expect(String(errors[0])).toContain('不同的轉入帳戶')
+    expect(String(errors[1])).toContain('不同的轉入帳戶')
+    expect(errors[2]).toBeUndefined()
+  })
+
+  it('新增支出送出 trim 後金額與 UTC ISO', async () => {
+    const wrapper = mountDialog()
+    const model = formModel(wrapper)
+    model.account_id = 1
+    model.transaction_type = 'expense'
+    model.amount = ' 120 '
+    model.transaction_at = '2026-07-25T12:30'
+    model.category_id = 3
+
+    await wrapper.get('[data-test="confirm"]').trigger('click')
+
+    const payload = wrapper.emitted('submit')?.[0]?.[0] as CreateTransactionData
+    expect(payload.amount).toBe('120')
+    expect(payload.transaction_at).toMatch(/^2026-07-25T\d{2}:30:00\.000Z$/)
+    expect(payload.category_id).toBe(3)
+  })
+
+  it('編輯只送允許修改欄位並保留既有選填區展開狀態', async () => {
+    const transaction = createFinanceTransaction({ note: '保留備註' })
+    const wrapper = mountDialog(transaction)
+    const model = formModel(wrapper)
+    model.amount = '150'
+    model.merchant = '晚餐店'
+
+    expect(
+      wrapper
+        .get('button[aria-controls="finance-transaction-optional-fields"]')
+        .attributes('aria-expanded'),
+    ).toBe('true')
+    await wrapper.get('[data-test="confirm"]').trigger('click')
+
+    expect(wrapper.emitted('submit')?.[0]?.[0]).toEqual(
+      expect.objectContaining({
+        amount: '150',
+        merchant: '晚餐店',
+        description: '',
+        note: '保留備註',
+        category_id: 3,
+      }),
+    )
+    expect(wrapper.emitted('submit')?.[0]?.[1]).toBe(transaction.id)
+  })
+
+  it('隱藏餘額按鈕不洩漏數字並切換 privacy', async () => {
+    mocks.amountHidden = true
+    const wrapper = mountDialog(null, [createFinanceAccount({ current_balance: 5000 })])
+    const toggle = wrapper.get('button[aria-label="顯示帳戶餘額"]')
+
+    expect(wrapper.text()).toContain('****')
+    expect(wrapper.text()).not.toContain('5,000')
+    await toggle.trigger('click')
+    expect(mocks.toggleAmountHidden).toHaveBeenCalledTimes(1)
+  })
+})

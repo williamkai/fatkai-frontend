@@ -1,0 +1,121 @@
+import { UserRole } from '@/core/types'
+import type {
+  AdminExerciseItem,
+  AdminFileItem,
+  AdminFoodItem,
+  AdminUserItem,
+  RoleItem,
+  SystemModuleItem,
+  UserModuleAccessItem,
+} from '../types'
+
+export function createAdminExercise(overrides: Partial<AdminExerciseItem> = {}): AdminExerciseItem {
+  return {
+    creator_id: null,
+    description: '保持肩胛後收',
+    exercise_type: '槓鈴',
+    id: 3,
+    image_url: null,
+    is_public: true,
+    name: '平板槓鈴臥推',
+    parent_id: null,
+    part: '胸',
+    ...overrides,
+  }
+}
+
+export function createAdminFood(overrides: Partial<AdminFoodItem> = {}): AdminFoodItem {
+  return {
+    brand: null,
+    calories: 165,
+    carbohydrates: 0,
+    creator_id: null,
+    description: null,
+    display_title: '雞胸肉',
+    fat: 3.6,
+    fiber: null,
+    id: 5,
+    image_url: null,
+    is_public: true,
+    name: '雞胸肉',
+    parent_id: null,
+    protein: 31,
+    saturated_fat: null,
+    serving_amount: 100,
+    serving_unit: 'g',
+    sodium: null,
+    sugar: null,
+    total_servings: 1,
+    trans_fat: null,
+    ...overrides,
+  }
+}
+
+export function createAdminFile(overrides: Partial<AdminFileItem> = {}): AdminFileItem {
+  return {
+    created_at: '2026-07-25T00:00:00Z',
+    file_type: 'image/png',
+    filename: 'cover.png',
+    id: 9,
+    is_bound: false,
+    url: '/uploads/cover.png',
+    ...overrides,
+  }
+}
+
+export function createAdminRole(overrides: Partial<RoleItem> = {}): RoleItem {
+  return {
+    display_name: '一般使用者',
+    id: 2,
+    is_default: true,
+    name: UserRole.USER,
+    permissions: [],
+    ...overrides,
+  }
+}
+
+export function createSystemModule(overrides: Partial<SystemModuleItem> = {}): SystemModuleItem {
+  return {
+    code: 'FINANCE',
+    description: '記帳與財務分析',
+    id: 6,
+    is_active: true,
+    name: '記帳理財',
+    ...overrides,
+  }
+}
+
+export function createModuleAccess(
+  overrides: Partial<UserModuleAccessItem> = {},
+): UserModuleAccessItem {
+  return {
+    admin_note: null,
+    created_at: '2026-07-25T00:00:00Z',
+    email: 'member@example.com',
+    id: 11,
+    module_code: 'FINANCE',
+    module_id: 6,
+    module_name: '記帳理財',
+    status: 'pending',
+    updated_at: '2026-07-25T00:00:00Z',
+    user_id: 7,
+    username: 'member',
+    ...overrides,
+  }
+}
+
+export function createAdminUser(overrides: Partial<AdminUserItem> = {}): AdminUserItem {
+  return {
+    created_at: '2026-07-25T00:00:00Z',
+    email: 'member@example.com',
+    id: 7,
+    is_active: true,
+    module_access: [],
+    profile: null,
+    role_id: 2,
+    role_name: UserRole.USER,
+    user_uuid: 'member-uuid',
+    username: 'member',
+    ...overrides,
+  }
+}

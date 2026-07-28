@@ -190,6 +190,8 @@ const weekDays = ['一', '二', '三', '四', '五', '六', '日']
         <button
           v-else
           type="button"
+          :aria-label="`${cell.fullDate}，${cell.logs.length} 筆訓練紀錄`"
+          :aria-pressed="cell.isSelected"
           class="relative min-w-0 rounded-lg flex flex-col items-center justify-center transition-all px-0.5 py-0.5 w-full"
           :class="getDayCellClass(cell)"
           @click="handleDateClick(cell.fullDate)"
@@ -205,10 +207,15 @@ const weekDays = ['一', '二', '三', '四', '五', '六', '日']
             <div
               v-for="log in cell.logs.slice(0, 3)"
               :key="log.id"
+              aria-hidden="true"
               class="w-1 h-1 sm:w-1.5 sm:h-1.5 rounded-full bg-indigo-500"
             />
 
-            <div v-if="cell.logs.length > 3" class="w-1 h-1 bg-gray-300 rounded-full" />
+            <div
+              v-if="cell.logs.length > 3"
+              aria-hidden="true"
+              class="w-1 h-1 bg-gray-300 rounded-full"
+            />
           </div>
         </button>
       </template>

@@ -1,6 +1,7 @@
 import type { Ref } from 'vue'
 
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
+import { validateImageUpload } from '@/core/utils/imageUpload'
 
 import { adminExercisesAPI } from '../api/exercises'
 import type { AdminExerciseItem, AdminExerciseQueryParams } from '../types'
@@ -50,6 +51,12 @@ export function useAdminExercise(): UseAdminExerciseReturn {
   const uploadImage = async (id: number, file: File): Promise<boolean> => {
     if (isImageOperationInProgress()) {
       ElMessage.warning(IMAGE_OPERATION_IN_PROGRESS_MSG)
+      return false
+    }
+
+    const validationError = validateImageUpload(file)
+    if (validationError) {
+      ElMessage.warning(validationError)
       return false
     }
 

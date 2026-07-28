@@ -64,14 +64,14 @@ const {
 const defaultRestSeconds = ref(90)
 const currentRestingSet = ref<SessionSet | null>(null)
 
-const handleStartRest = (set: SessionSet) => {
+const handleStartRest = (set: SessionSet): void => {
   void unlockRestAlertAudio()
   currentRestingSet.value = set
   const duration = defaultRestSeconds.value
   startRest(duration)
   set.rest_seconds = duration
 }
-const handleAdjustRestTime = (seconds: number) => {
+const handleAdjustRestTime = (seconds: number): void => {
   addTime(seconds)
   if (currentRestingSet.value) {
     currentRestingSet.value.rest_seconds = totalTime.value
@@ -124,7 +124,7 @@ watch(
   },
 )
 
-const toggleMode = () => {
+const toggleMode = (): void => {
   if (mode.value === 'live') {
     stopTimer()
     mode.value = 'manual'
@@ -141,17 +141,17 @@ const toggleMode = () => {
   }
 }
 
-const handleAddExercise = (ex: ExerciseItem) => {
+const handleAddExercise = (ex: ExerciseItem): void => {
   addExercise(ex)
   showExerciseSelector.value = false
 }
 
-const handleImportHistory = (log: WorkoutLogItem) => {
+const handleImportHistory = (log: WorkoutLogItem): void => {
   importFromHistory(log)
   showHistorySelector.value = false
 }
 
-const handleSubmit = () => {
+const handleSubmit = (): void => {
   const payload = preparePayload()
   if (!payload) return
 
@@ -176,7 +176,7 @@ watch(
   },
 )
 
-const handleClose = () => emit('update:visible', false)
+const handleClose = (): void => emit('update:visible', false)
 </script>
 
 <template>
@@ -234,6 +234,7 @@ const handleClose = () => emit('update:visible', false)
 
         <div class="grid grid-cols-2 gap-3">
           <button
+            type="button"
             @click="showHistorySelector = true"
             class="py-4 rounded-2xl bg-indigo-50 dark:bg-indigo-900/20 border-2 border-indigo-100 dark:border-indigo-900/50 text-indigo-600 dark:text-indigo-400 font-bold hover:bg-indigo-100 dark:hover:bg-indigo-900/40 transition-all flex items-center justify-center gap-2 active:scale-[0.98]"
           >
@@ -242,6 +243,7 @@ const handleClose = () => emit('update:visible', false)
           </button>
 
           <button
+            type="button"
             @click="showExerciseSelector = true"
             class="py-4 rounded-2xl bg-gray-100 dark:bg-zinc-800 border-2 border-gray-200 dark:border-zinc-700 text-gray-600 dark:text-gray-300 font-bold hover:bg-gray-200 dark:hover:bg-zinc-700/80 transition-all flex items-center justify-center gap-2 active:scale-[0.98]"
           >
@@ -254,6 +256,8 @@ const handleClose = () => emit('update:visible', false)
       <transition name="slide-up">
         <div
           v-if="isResting"
+          role="timer"
+          aria-label="組休剩餘時間"
           class="absolute bottom-0 left-0 right-0 bg-gray-900 text-white p-4 rounded-t-3xl shadow-2xl z-30 flex items-center justify-between border-t border-gray-700"
         >
           <div
@@ -266,18 +270,22 @@ const handleClose = () => emit('update:visible', false)
           </div>
           <div class="relative z-10 flex items-center gap-2">
             <button
+              type="button"
               @click="handleAdjustRestTime(30)"
               class="px-3 py-1 bg-gray-700 rounded-lg text-xs font-bold"
             >
               +30s
             </button>
             <button
+              type="button"
               @click="handleAdjustRestTime(-10)"
               class="px-3 py-1 bg-gray-700 rounded-lg text-xs font-bold"
             >
               -10s
             </button>
             <button
+              type="button"
+              aria-label="停止組休計時"
               @click="stopRest"
               class="w-10 h-10 bg-red-500 rounded-full flex items-center justify-center hover:bg-red-600 transition shadow-lg ml-2"
             >

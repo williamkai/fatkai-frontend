@@ -8,6 +8,7 @@ const themeStore = useThemeStore()
       type="checkbox"
       class="theme-switch__checkbox"
       :checked="themeStore.theme === 'dark'"
+      :aria-label="themeStore.theme === 'dark' ? '切換為淺色模式' : '切換為深色模式'"
       @change="themeStore.toggleTheme"
     />
     <div class="theme-switch__container">

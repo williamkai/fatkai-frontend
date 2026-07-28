@@ -47,12 +47,19 @@ async function syncPersistedSession(): Promise<void> {
   if (!authStore.isLoggedIn) return
   try {
     const response = await userAPI.getMe()
-    if (!response.data) return
+    if (!response.result || !response.data) {
+      console.warn(
+        '[bootstrap] 無法同步持久化 session，保留目前快取',
+        response.message ?? response.code ?? 'API 回傳失敗',
+      )
+      return
+    }
 
     await refreshTokenIfSessionDriftedOnUserDetail(response.data)
     applyUserDetailToAuthStore(response.data)
-  } catch {
+  } catch (error) {
     // 暫時性失敗保留持久化 session；HTTP 攔截器會處理認證失效並清除 session。
+    console.warn('[bootstrap] 同步持久化 session 失敗，保留目前快取', error)
   }
 }
 

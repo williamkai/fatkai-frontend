@@ -585,6 +585,8 @@ export function buildWeightChartModel(
     categories: ctx.categories,
     series,
     options,
-    finitePointCount: collectFiniteValues([...weightData, ...projectedData]).length,
+    finitePointCount: ctx.dates.filter(
+      (_date, index) => Number.isFinite(weightData[index]) || Number.isFinite(projectedData[index]),
+    ).length,
   }
 }

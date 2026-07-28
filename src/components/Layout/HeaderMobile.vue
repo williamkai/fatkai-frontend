@@ -26,10 +26,21 @@ const groupTitleClass = 'text-xs font-bold text-gray-400 uppercase tracking-wide
 </script>
 
 <template>
-  <button class="lg:hidden p-2 text-2xl" @click="emit('toggle')">☰</button>
+  <button
+    type="button"
+    class="lg:hidden p-2 text-2xl"
+    :aria-label="isOpen ? '關閉導覽選單' : '開啟導覽選單'"
+    :aria-expanded="isOpen"
+    aria-controls="mobile-site-menu"
+    @click="emit('toggle')"
+  >
+    ☰
+  </button>
 
   <div
+    id="mobile-site-menu"
     class="app-z-nav-dropdown absolute top-[calc(100%+0.75rem)] left-0 right-0 bg-white/95 border border-gray-200 rounded-2xl shadow-2xl overflow-hidden lg:hidden transition-all duration-300 ease-in-out dark:bg-zinc-900/95 dark:border-zinc-800"
+    :aria-hidden="!isOpen"
     :class="
       isOpen
         ? 'max-h-250 opacity-100 translate-y-0'
@@ -78,6 +89,7 @@ const groupTitleClass = 'text-xs font-bold text-gray-400 uppercase tracking-wide
         </RouterLink>
 
         <button
+          type="button"
           @click="handleLogout"
           class="w-full text-left block text-base font-bold p-3 rounded-xl hover:bg-red-50 text-red-500 transition-all dark:hover:bg-red-900/20"
         >

@@ -27,13 +27,13 @@ const emit = defineEmits<{
           <span class="text-base font-black text-gray-800 dark:text-white">{{ item.weight }}</span>
           <span class="text-xs text-gray-400">kg</span>
         </div>
-        <div v-if="item.body_fat" class="flex items-baseline gap-0.5">
+        <div v-if="item.body_fat != null" class="flex items-baseline gap-0.5">
           <span class="text-sm font-bold text-pink-600 dark:text-pink-400">{{
             item.body_fat
           }}</span>
           <span class="text-xs text-gray-400">%</span>
         </div>
-        <div v-if="item.tdee" class="hidden sm:flex items-baseline gap-0.5">
+        <div v-if="item.tdee != null" class="hidden sm:flex items-baseline gap-0.5">
           <span class="text-sm font-bold text-emerald-600 dark:text-emerald-400">{{
             Math.round(item.tdee)
           }}</span>

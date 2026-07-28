@@ -18,7 +18,7 @@ const emit = defineEmits<{
   (e: 'search'): void
 }>()
 
-const handleClear = () => {
+const handleClear = (): void => {
   emit('update:keyword', '')
   emit('search')
 }
@@ -37,6 +37,7 @@ defineOptions({ inheritAttrs: false })
         >
           <button
             type="button"
+            aria-label="搜尋"
             @click="emit('search')"
             class="w-8 h-8 flex items-center justify-center rounded-lg text-gray-400 hover:text-indigo-600 hover:bg-white dark:hover:bg-zinc-800 transition-all active:scale-90 flex-none"
           >
@@ -46,6 +47,7 @@ defineOptions({ inheritAttrs: false })
           <input
             :value="keyword"
             type="text"
+            aria-label="搜尋關鍵字"
             :placeholder="placeholder"
             class="flex-1 bg-transparent border-none outline-none text-sm text-gray-700 dark:text-gray-200 placeholder-gray-400 min-w-25 px-2"
             @input="emit('update:keyword', ($event.target as HTMLInputElement).value)"
@@ -55,6 +57,7 @@ defineOptions({ inheritAttrs: false })
           <button
             v-if="keyword"
             type="button"
+            aria-label="清除搜尋"
             @click="handleClear"
             class="flex-none p-1 rounded-full text-gray-400 hover:text-red-500 hover:bg-gray-200 dark:hover:bg-zinc-700 transition-all active:scale-90"
           >
@@ -81,6 +84,7 @@ defineOptions({ inheritAttrs: false })
         >
           <button
             type="button"
+            aria-label="網格檢視"
             @click="emit('update:viewMode', 'grid')"
             :class="
               viewMode === 'grid'
@@ -93,6 +97,7 @@ defineOptions({ inheritAttrs: false })
           </button>
           <button
             type="button"
+            aria-label="列表檢視"
             @click="emit('update:viewMode', 'list')"
             :class="
               viewMode === 'list'

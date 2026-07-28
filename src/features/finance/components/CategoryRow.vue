@@ -62,10 +62,21 @@ const childItems = computed(() =>
 
       <!-- 操作按鈕（僅自訂分類） -->
       <div v-if="!category.is_system" class="flex items-center gap-1 shrink-0">
-        <el-button size="small" text @click="emit('edit', category)">
+        <el-button
+          size="small"
+          text
+          :aria-label="`編輯分類「${category.name}」`"
+          @click="emit('edit', category)"
+        >
           <el-icon><i-ep-edit /></el-icon>
         </el-button>
-        <el-button size="small" text type="danger" @click="emit('delete', category)">
+        <el-button
+          size="small"
+          text
+          type="danger"
+          :aria-label="`刪除分類「${category.name}」`"
+          @click="emit('delete', category)"
+        >
           <el-icon><i-ep-delete /></el-icon>
         </el-button>
       </div>
@@ -98,10 +109,21 @@ const childItems = computed(() =>
 
         <!-- 子分類操作 -->
         <div v-if="!child.is_system" class="flex items-center gap-1 shrink-0">
-          <el-button size="small" text @click="emit('edit', child)">
+          <el-button
+            size="small"
+            text
+            :aria-label="`編輯分類「${child.name}」`"
+            @click="emit('edit', child)"
+          >
             <el-icon><i-ep-edit /></el-icon>
           </el-button>
-          <el-button size="small" text type="danger" @click="emit('delete', child)">
+          <el-button
+            size="small"
+            text
+            type="danger"
+            :aria-label="`刪除分類「${child.name}」`"
+            @click="emit('delete', child)"
+          >
             <el-icon><i-ep-delete /></el-icon>
           </el-button>
         </div>

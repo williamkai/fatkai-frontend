@@ -16,6 +16,7 @@ export interface UseNoteListReturn {
   queryParams: NoteQueryParams
   fetchNotes: () => Promise<void>
   handleSearch: () => void
+  handleTagFilter: (tag: string) => void
   changePage: (page: number) => void
   handleDelete: (note: NoteListRead) => void
 }
@@ -42,6 +43,12 @@ export function useNoteList(options?: UseNoteListOptions): UseNoteListReturn {
     })
   }
 
+  /** 後端 tag 精確比對且 min_length=1；空字串一律正規化為 undefined，避免送出後 422。 */
+  const handleTagFilter = (tag: string): void => {
+    queryParams.tag = tag.trim() || undefined
+    handleSearch()
+  }
+
   if (options?.fetchListOnMount) {
     onMounted(() => {
       void fetchNotes()
@@ -55,6 +62,7 @@ export function useNoteList(options?: UseNoteListOptions): UseNoteListReturn {
     queryParams,
     fetchNotes,
     handleSearch,
+    handleTagFilter,
     changePage,
     handleDelete,
   }

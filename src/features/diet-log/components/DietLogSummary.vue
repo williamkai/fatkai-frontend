@@ -36,27 +36,32 @@ const displayDate = computed(() => {
 
 // 熱量進度條：有 TDEE 才顯示真實比例，否則不顯示
 const calorieProgress = computed(() => {
-  const tdee = props.dashboard?.tdee_comparison
-  if (!tdee?.has_tdee) return null
-  const pct = Math.min((tdee.calories.consumed / tdee.calories.target) * 100, 100)
+  const comparison = props.dashboard?.nutrition_target_comparison
+
+  if (!comparison || comparison.calories.target <= 0) {
+    return null
+  }
+
+  const pct = Math.min((comparison.calories.consumed / comparison.calories.target) * 100, 100)
+
   return {
     percent: Math.round(pct),
-    consumed: Math.round(tdee.calories.consumed),
-    target: Math.round(tdee.calories.target),
-    isExcess: tdee.calories.is_excess,
+    consumed: Math.round(comparison.calories.consumed),
+    target: Math.round(comparison.calories.target),
+    isExcess: comparison.calories.is_excess,
   }
 })
 
 const totalCalories = computed(() =>
   Math.round(
-    props.dashboard?.tdee_comparison?.calories.consumed ??
+    props.dashboard?.nutrition_target_comparison?.calories.consumed ??
       props.dashboard?.meal_groups.reduce((sum, g) => sum + g.total_calories, 0) ??
       0,
   ),
 )
 
 const macrosConfig = computed(() => {
-  const tdee = props.dashboard?.tdee_comparison
+  const tdee = props.dashboard?.nutrition_target_comparison
   const ratio = props.dashboard?.macro_ratio
 
   return [
@@ -64,7 +69,7 @@ const macrosConfig = computed(() => {
       label: '蛋白質',
       unit: 'g',
       consumed: Math.round(tdee?.protein.consumed ?? (ratio ? ratio.protein_calories / 4 : 0)),
-      target: tdee?.has_tdee ? Math.round(tdee.protein.target) : null,
+      target: tdee ? Math.round(tdee.protein.target) : null,
       isExcess: tdee?.protein.is_excess ?? false,
       color: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400',
       excessColor: 'bg-emerald-200 text-emerald-800 dark:bg-emerald-800/50 dark:text-emerald-300',
@@ -73,7 +78,7 @@ const macrosConfig = computed(() => {
       label: '脂肪',
       unit: 'g',
       consumed: Math.round(tdee?.fat.consumed ?? (ratio ? ratio.fat_calories / 9 : 0)),
-      target: tdee?.has_tdee ? Math.round(tdee.fat.target) : null,
+      target: tdee ? Math.round(tdee.fat.target) : null,
       isExcess: tdee?.fat.is_excess ?? false,
       color: 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400',
       excessColor: 'bg-yellow-200 text-yellow-800 dark:bg-yellow-800/50 dark:text-yellow-300',
@@ -82,7 +87,7 @@ const macrosConfig = computed(() => {
       label: '碳水',
       unit: 'g',
       consumed: Math.round(tdee?.carbs.consumed ?? (ratio ? ratio.carbs_calories / 4 : 0)),
-      target: tdee?.has_tdee ? Math.round(tdee.carbs.target) : null,
+      target: tdee ? Math.round(tdee.carbs.target) : null,
       isExcess: tdee?.carbs.is_excess ?? false,
       color: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400',
       excessColor: 'bg-blue-200 text-blue-800 dark:bg-blue-800/50 dark:text-blue-300',
@@ -111,9 +116,12 @@ const macrosConfig = computed(() => {
   >
     <div
       class="absolute top-0 right-0 w-48 h-48 bg-indigo-50 dark:bg-indigo-900/20 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2 pointer-events-none"
+      aria-hidden="true"
     />
     <div
       v-if="loading"
+      role="status"
+      aria-label="正在載入飲食摘要"
       class="absolute inset-0 bg-white/50 dark:bg-zinc-800/50 z-20 flex items-center justify-center backdrop-blur-sm rounded-3xl"
     >
       <div
@@ -132,6 +140,8 @@ const macrosConfig = computed(() => {
             class="flex items-center gap-2 bg-gray-50 dark:bg-zinc-900/50 p-1.5 rounded-2xl border border-gray-100 dark:border-zinc-700"
           >
             <button
+              type="button"
+              aria-label="前一天"
               @click="changeDate(-1)"
               class="p-3 hover:bg-white dark:hover:bg-zinc-700 rounded-xl transition-all shadow-sm hover:shadow text-gray-500 dark:text-gray-400 active:scale-95"
             >
@@ -153,6 +163,7 @@ const macrosConfig = computed(() => {
               </div>
               <el-date-picker
                 :model-value="modelValue"
+                aria-label="飲食紀錄日期"
                 type="date"
                 format="YYYY-MM-DD"
                 value-format="YYYY-MM-DD"
@@ -166,6 +177,8 @@ const macrosConfig = computed(() => {
               />
             </div>
             <button
+              type="button"
+              aria-label="後一天"
               @click="changeDate(1)"
               class="p-3 hover:bg-white dark:hover:bg-zinc-700 rounded-xl transition-all shadow-sm hover:shadow text-gray-500 dark:text-gray-400 active:scale-95"
             >
@@ -187,6 +200,7 @@ const macrosConfig = computed(() => {
           class="bg-indigo-50 dark:bg-indigo-900/20 rounded-2xl p-5 flex flex-col justify-between border border-indigo-100 dark:border-indigo-500/30 relative overflow-hidden sm:col-span-2 md:col-span-1"
         >
           <div
+            aria-hidden="true"
             class="absolute -right-4 -top-4 w-24 h-24 bg-indigo-200 dark:bg-indigo-500/20 rounded-full blur-2xl"
           />
           <div>
@@ -211,6 +225,11 @@ const macrosConfig = computed(() => {
             >
               <div
                 v-if="calorieProgress"
+                role="progressbar"
+                aria-label="熱量攝取進度"
+                :aria-valuenow="calorieProgress.consumed"
+                aria-valuemin="0"
+                :aria-valuemax="calorieProgress.target"
                 class="h-full rounded-full transition-all duration-700"
                 :class="calorieProgress.isExcess ? 'bg-red-500' : 'bg-indigo-500'"
                 :style="{ width: `${calorieProgress.percent}%` }"

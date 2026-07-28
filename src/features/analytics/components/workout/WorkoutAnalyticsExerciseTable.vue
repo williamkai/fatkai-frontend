@@ -114,7 +114,7 @@ watch(
               <div class="flex flex-wrap gap-2">
                 <span
                   v-for="set in getSetsForDate(row.dateIndex)"
-                  :key="`${row.date}-${set.set_order}`"
+                  :key="set.set_id"
                   class="rounded-lg bg-indigo-50 dark:bg-indigo-950/40 px-2 py-1 text-xs text-gray-700 dark:text-zinc-300"
                 >
                   {{ formatSetDisplay(set) }}

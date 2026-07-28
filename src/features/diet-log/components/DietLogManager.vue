@@ -59,6 +59,8 @@ const toggleBasketExpanded = (): void => {
       >
         <div class="flex items-center justify-between px-4 h-14">
           <button
+            type="button"
+            aria-label="關閉食物選擇"
             @click="closeDrawer"
             class="p-2 -ml-2 rounded-full hover:bg-gray-100 dark:hover:bg-zinc-800 transition-colors"
           >
@@ -68,6 +70,7 @@ const toggleBasketExpanded = (): void => {
           <h2 class="font-bold text-lg dark:text-white">選擇食物</h2>
 
           <button
+            type="button"
             @click="emit('open-create')"
             class="text-sm font-bold text-indigo-600 bg-indigo-50 dark:bg-indigo-900/30 px-3 py-1.5 rounded-lg hover:bg-indigo-100 transition-colors"
           >
@@ -85,6 +88,7 @@ const toggleBasketExpanded = (): void => {
             <input
               :value="queryParams.keyword || ''"
               type="text"
+              aria-label="搜尋食物"
               class="block w-full pl-10 pr-10 py-2.5 border-none rounded-xl bg-gray-100 dark:bg-zinc-800 text-gray-900 dark:text-white placeholder-gray-400 focus:ring-2 focus:ring-indigo-500 focus:bg-white dark:focus:bg-zinc-900 transition-all text-sm font-medium"
               placeholder="搜尋食物名稱 (如: 雞胸肉)..."
               @input="emit('keyword-input', ($event.target as HTMLInputElement).value)"
@@ -92,6 +96,7 @@ const toggleBasketExpanded = (): void => {
             <button
               v-if="queryParams.keyword"
               type="button"
+              aria-label="清除食物搜尋"
               @click="emit('clear-keyword')"
               class="absolute right-3 top-1/2 -translate-y-1/2 w-6 h-6 flex items-center justify-center rounded-full bg-gray-200 dark:bg-zinc-700 text-gray-500 hover:text-red-500 transition-colors"
             >
@@ -133,11 +138,13 @@ const toggleBasketExpanded = (): void => {
         </div>
 
         <div v-else-if="foodList.length > 0" class="space-y-3">
-          <div
+          <button
             v-for="food in foodList"
             :key="food.id"
+            type="button"
+            :aria-label="`加入 ${food.display_title || food.name}`"
             @click="emit('add-to-basket', food)"
-            class="group bg-white dark:bg-zinc-900 p-4 rounded-2xl border border-gray-100 dark:border-zinc-800 shadow-sm cursor-pointer active:scale-[0.98] transition-all hover:border-indigo-300 dark:hover:border-indigo-700"
+            class="group w-full text-left bg-white dark:bg-zinc-900 p-4 rounded-2xl border border-gray-100 dark:border-zinc-800 shadow-sm cursor-pointer active:scale-[0.98] transition-all hover:border-indigo-300 dark:hover:border-indigo-700"
           >
             <div class="flex items-start gap-2 mb-1 min-w-0">
               <FoodNameBrandStack
@@ -164,7 +171,7 @@ const toggleBasketExpanded = (): void => {
                 <span class="text-[10px] text-gray-400 font-bold">kcal</span>
               </div>
             </div>
-          </div>
+          </button>
         </div>
 
         <div
@@ -191,6 +198,7 @@ const toggleBasketExpanded = (): void => {
           <h3 class="text-gray-900 dark:text-white font-bold mb-1">找不到相關食物</h3>
           <p class="text-sm text-gray-500 mb-6">試試看不同的關鍵字？</p>
           <button
+            type="button"
             @click="emit('open-create')"
             class="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-bold shadow-lg shadow-indigo-500/30 transition-all active:scale-95"
           >
@@ -204,9 +212,12 @@ const toggleBasketExpanded = (): void => {
           v-if="basket.length > 0"
           class="flex-none bg-white dark:bg-zinc-900 border-t dark:border-zinc-800 shadow-[0_-4px_20px_rgba(0,0,0,0.1)] z-30 rounded-t-3xl overflow-hidden"
         >
-          <div
+          <button
+            type="button"
+            aria-controls="diet-log-basket-items"
+            :aria-expanded="isBasketExpanded"
             @click="toggleBasketExpanded"
-            class="px-6 py-3 flex justify-between items-center cursor-pointer bg-gray-50/50 dark:bg-zinc-800/50 hover:bg-gray-100 dark:hover:bg-zinc-800 transition-colors"
+            class="w-full px-6 py-3 flex justify-between items-center cursor-pointer bg-gray-50/50 dark:bg-zinc-800/50 hover:bg-gray-100 dark:hover:bg-zinc-800 transition-colors"
           >
             <div class="flex items-center gap-2">
               <div
@@ -225,9 +236,13 @@ const toggleBasketExpanded = (): void => {
             <span class="text-sm font-black text-indigo-600 dark:text-indigo-400">
               Total: {{ formatCalories(basketTotalCalories) }} kcal
             </span>
-          </div>
+          </button>
 
-          <div v-show="isBasketExpanded" class="transition-all duration-300 ease-in-out">
+          <div
+            id="diet-log-basket-items"
+            v-show="isBasketExpanded"
+            class="transition-all duration-300 ease-in-out"
+          >
             <div class="overflow-y-auto p-4 space-y-3 custom-scrollbar max-h-[30vh]">
               <div
                 v-for="(item, idx) in basket"
@@ -235,6 +250,8 @@ const toggleBasketExpanded = (): void => {
                 class="flex items-center gap-3"
               >
                 <button
+                  type="button"
+                  :aria-label="`移除 ${item.name}`"
                   @click="emit('remove-from-basket', idx)"
                   class="shrink-0 w-8 h-8 flex items-center justify-center rounded-full text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
                 >
@@ -256,6 +273,7 @@ const toggleBasketExpanded = (): void => {
                 <div class="flex items-center bg-gray-100 dark:bg-zinc-800 rounded-lg p-1">
                   <el-input-number
                     v-model="item.serving_count"
+                    :aria-label="`${item.name} 份數`"
                     :min="0.01"
                     v-bind="NUTRITION_INPUT.servingCount"
                     size="small"
@@ -268,6 +286,7 @@ const toggleBasketExpanded = (): void => {
 
             <div class="p-4 pt-2 pb-6 bg-white dark:bg-zinc-900">
               <button
+                type="button"
                 @click="emit('batch-save')"
                 :disabled="isSubmitting"
                 class="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-3.5 rounded-xl font-bold shadow-lg shadow-indigo-500/30 transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"

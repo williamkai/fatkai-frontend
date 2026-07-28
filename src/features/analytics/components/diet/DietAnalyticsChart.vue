@@ -103,7 +103,7 @@ const monthBarChartOptions = computed<ApexOptions>(() => {
 })
 
 const trendChart = computed(() => {
-  const sorted = [...props.daily].reverse() as DietAnalyticsDailyRow[]
+  const sorted = [...props.daily].sort((a, b) => a.target_date.localeCompare(b.target_date))
   const categories = sorted.map((d) => d.target_date)
 
   if (chartMode.value === 'calories') {

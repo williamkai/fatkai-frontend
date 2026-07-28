@@ -10,10 +10,8 @@ export interface UserInfo {
   active_modules: string[]
 }
 
+/** 對應 ADR-0004：JWT 只透過 HttpOnly Cookie 傳遞，JSON body 只回 user */
 export interface TokenPayload {
-  access_token: string
-  refresh_token: string
-  token_type: string
   user: UserInfo
 }
 

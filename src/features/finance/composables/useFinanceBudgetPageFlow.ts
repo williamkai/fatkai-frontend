@@ -51,6 +51,8 @@ export function useFinanceBudgetPageFlow(): UseFinanceBudgetPageFlowReturn {
     data: CreateBudgetData | UpdateBudgetData,
     id?: number,
   ): Promise<void> => {
+    if (isSubmitting.value) return
+
     isSubmitting.value = true
     try {
       let success = false

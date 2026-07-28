@@ -11,6 +11,7 @@ const {
   selectedMonth,
   trendMonths,
 } = useFinanceReports()
+const { maskAmount } = useFinancePrivacy()
 
 const currentYear = new Date().getFullYear()
 const yearOptions = Array.from({ length: 5 }, (_, i) => currentYear - i)
@@ -51,7 +52,7 @@ const expenseDonutColors = computed((): string[] =>
 
 const expenseCenterFormatter = computed(() => {
   const total = expenseDonutSeries.value.reduce((a, b) => a + b, 0)
-  return () => formatFinanceCurrency('$', total)
+  return () => maskAmount(formatFinanceCurrency('$', total))
 })
 
 // 月報表：收入圓餅圖資料
@@ -68,7 +69,7 @@ const incomeDonutColors = computed((): string[] =>
 )
 const incomeCenterFormatter = computed(() => {
   const total = incomeDonutSeries.value.reduce((a, b) => a + b, 0)
-  return () => formatFinanceCurrency('$', total)
+  return () => maskAmount(formatFinanceCurrency('$', total))
 })
 
 // 趨勢折線圖資料
@@ -96,17 +97,17 @@ const trendChartOptions = computed<ApexOptions>(() => ({
   colors: ['#10b981', '#ef4444', '#6366f1'],
   yaxis: {
     labels: {
-      formatter: (val: number) => formatFinanceCurrency('$', val),
+      formatter: (val: number) => maskAmount(formatFinanceCurrency('$', val)),
     },
   },
   tooltip: {
     y: {
-      formatter: (val: number) => formatFinanceCurrency('$', val),
+      formatter: (val: number) => maskAmount(formatFinanceCurrency('$', val)),
     },
   },
 }))
 
-const formatAmount = (val: number) => formatFinanceCurrency('$', val)
+const formatAmount = (val: number) => maskAmount(formatFinanceCurrency('$', val))
 
 const balanceColor = computed(() => {
   const balance = Number(monthlyReport.value?.balance ?? 0)
@@ -121,10 +122,10 @@ const balanceColor = computed(() => {
       <div class="flex items-center justify-between flex-wrap gap-3">
         <h2 class="text-lg font-bold text-gray-700 dark:text-zinc-200">月度報表</h2>
         <div class="flex items-center gap-2">
-          <el-select v-model="selectedYear" class="w-24!" size="small">
+          <el-select v-model="selectedYear" aria-label="月報年份" class="w-24!" size="small">
             <el-option v-for="y in yearOptions" :key="y" :label="`${y} 年`" :value="y" />
           </el-select>
-          <el-select v-model="selectedMonth" class="w-20!" size="small">
+          <el-select v-model="selectedMonth" aria-label="月報月份" class="w-20!" size="small">
             <el-option v-for="m in monthOptions" :key="m.value" :label="m.label" :value="m.value" />
           </el-select>
         </div>
@@ -169,6 +170,7 @@ const balanceColor = computed(() => {
                   :height="240"
                   center-label="支出"
                   :center-formatter="expenseCenterFormatter"
+                  :value-formatter="formatAmount"
                 />
                 <!-- 明細列表 -->
                 <div class="mt-4 space-y-2">
@@ -216,6 +218,7 @@ const balanceColor = computed(() => {
                   :height="240"
                   center-label="收入"
                   :center-formatter="incomeCenterFormatter"
+                  :value-formatter="formatAmount"
                 />
                 <div class="mt-4 space-y-2">
                   <div
@@ -270,6 +273,7 @@ const balanceColor = computed(() => {
           <button
             v-for="opt in trendMonthOptions"
             :key="opt.value"
+            type="button"
             @click="trendMonths = opt.value"
             class="px-3 py-1 rounded-full text-xs font-semibold transition-all duration-200"
             :class="

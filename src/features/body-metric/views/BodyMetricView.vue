@@ -47,7 +47,7 @@ const {
       :loading="isFormSubmitting"
       @submit="handleSubmit"
     />
-    <button @click="openDialog()" class="app-fab-glass">
+    <button type="button" aria-label="新增身體數據" @click="openDialog()" class="app-fab-glass">
       <el-icon><i-ep-plus /></el-icon>
     </button>
   </div>

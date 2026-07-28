@@ -34,6 +34,8 @@ const emit = defineEmits<{
           <div class="w-4 h-4 flex items-center justify-center shrink-0">
             <button
               v-if="item.hasChildren"
+              type="button"
+              :aria-label="collapsedNodes.has(item.id) ? `展開${item.text}` : `收合${item.text}`"
               @click="emit('toggle', item.id)"
               class="text-gray-400 hover:text-indigo-500 transition-transform"
               :class="{ '-rotate-90': collapsedNodes.has(item.id) }"
@@ -43,9 +45,10 @@ const emit = defineEmits<{
             <div v-else class="w-1 h-1 rounded-full bg-gray-300 dark:bg-zinc-700 ml-1"></div>
           </div>
 
-          <a
+          <button
+            type="button"
             @click="emit('jump', item)"
-            class="block cursor-pointer truncate transition-all"
+            class="block cursor-pointer truncate text-left transition-all"
             :class="[
               isMobile ? 'max-w-32.5' : 'max-w-37.5',
               activeIndex === item.id
@@ -55,7 +58,7 @@ const emit = defineEmits<{
             :title="item.text"
           >
             {{ item.text }}
-          </a>
+          </button>
         </li>
       </template>
     </ul>

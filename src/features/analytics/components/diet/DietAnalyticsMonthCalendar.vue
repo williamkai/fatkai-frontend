@@ -147,6 +147,7 @@ const getDayNumberClass = (cell: (typeof calendarCells.value)[number]): string =
         <button
           v-else
           type="button"
+          :aria-label="`${cell.dateStr}，${cell.row ? '有飲食紀錄' : '無飲食紀錄'}`"
           class="relative min-w-0 rounded-lg flex flex-col items-center justify-center transition-all px-0.5 py-0.5 w-full"
           :class="getDayCellClass(cell)"
           :title="cell.row ? getDayTooltip(cell.row) : undefined"

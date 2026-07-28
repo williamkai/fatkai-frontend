@@ -57,8 +57,10 @@ const { roles, isLoading, isSaving, showDialog, form, openEdit, submitAndClose }
         <el-table-column label="操作" width="80" :align="'right'">
           <template #default="{ row }">
             <button
+              type="button"
               @click="openEdit(row)"
               class="p-1.5 rounded-lg text-gray-400 hover:text-orange-600 transition-colors"
+              :aria-label="`編輯角色 ${row.display_name}`"
             >
               <el-icon><i-ep-edit /></el-icon>
             </button>

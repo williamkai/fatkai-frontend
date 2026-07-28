@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { FINANCE_BUDGET_ITEMS_MAX } from '@/core/constants'
 import type { FormInstance, FormRules } from 'element-plus'
 import type {
   BudgetItem,
@@ -44,7 +45,10 @@ const billingStartLabel = computed(() =>
 // 編輯分類明細的臨時清單（每行含 category_id + limit_amount）
 const itemRows = ref<{ category_id: number | null; limit_amount: string }[]>([])
 
+const isItemRowsFull = computed(() => itemRows.value.length >= FINANCE_BUDGET_ITEMS_MAX)
+
 const addItemRow = () => {
+  if (isItemRowsFull.value) return
   itemRows.value.push({ category_id: null, limit_amount: '' })
 }
 
@@ -70,13 +74,29 @@ const categoriesOverlap = (a: number, b: number): boolean => {
   return catA.parent_id === b || catB.parent_id === a
 }
 
+/** 預先計算目前哪些 category_id 應該被停用 (Set 搜尋效率為 O(1)) */
+const disabledCategoryIds = computed(() => {
+  const disabledSet = new Set<number>()
+  const selectedIds = itemRows.value
+    .map((r) => r.category_id)
+    .filter((id): id is number => id != null)
+
+  if (selectedIds.length === 0) return disabledSet
+
+  for (const cat of props.expenseCategories) {
+    for (const selectedId of selectedIds) {
+      if (categoriesOverlap(cat.id, selectedId)) {
+        disabledSet.add(cat.id)
+        break
+      }
+    }
+  }
+  return disabledSet
+})
+
 const isCategoryOptionDisabled = (catId: number, currentRowCategoryId: number | null): boolean => {
   if (currentRowCategoryId === catId) return false
-  for (const row of itemRows.value) {
-    if (row.category_id == null || row.category_id === currentRowCategoryId) continue
-    if (categoriesOverlap(catId, row.category_id)) return true
-  }
-  return false
+  return disabledCategoryIds.value.has(catId)
 }
 
 const categoryOptionLabel = (cat: CategoryItem): string => {
@@ -258,8 +278,19 @@ const handleClose = () => {
       <!-- 分類預算明細 -->
       <div class="mt-2">
         <div class="flex items-center justify-between mb-2">
-          <span class="text-sm font-medium text-gray-700 dark:text-zinc-200">分類預算明細</span>
-          <el-button size="small" type="primary" plain @click="addItemRow">
+          <span class="text-sm font-medium text-gray-700 dark:text-zinc-200">
+            分類預算明細
+            <span class="text-xs text-gray-400 dark:text-zinc-500 font-normal">
+              （{{ itemRows.length }}/{{ FINANCE_BUDGET_ITEMS_MAX }}）
+            </span>
+          </span>
+          <el-button
+            size="small"
+            type="primary"
+            plain
+            :disabled="isItemRowsFull"
+            @click="addItemRow"
+          >
             <el-icon class="mr-1"><i-ep-plus /></el-icon>新增分類
           </el-button>
         </div>
@@ -296,7 +327,14 @@ const handleClose = () => {
             >
               <template #prefix>$</template>
             </el-input>
-            <el-button size="small" type="danger" plain circle @click="removeItemRow(idx)">
+            <el-button
+              size="small"
+              type="danger"
+              plain
+              circle
+              aria-label="移除此分類預算"
+              @click="removeItemRow(idx)"
+            >
               <el-icon><i-ep-delete /></el-icon>
             </el-button>
           </div>

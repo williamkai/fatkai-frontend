@@ -27,6 +27,7 @@ const fontSizeRemModel = computed({
     <span class="note-font-size-label">字級</span>
     <el-slider
       v-model="fontSizeRemModel"
+      aria-label="筆記字級"
       :min="NOTE_FONT_SIZE_REM_MIN"
       :max="NOTE_FONT_SIZE_REM_MAX"
       :step="NOTE_FONT_SIZE_REM_STEP"

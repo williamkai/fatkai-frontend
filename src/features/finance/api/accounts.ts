@@ -37,6 +37,10 @@ export const financeAccountAPI = {
     return request.post<boolean>(`/v1/finance/accounts/${id}/close`, data)
   },
 
+  reactivate: (id: number) => {
+    return request.post<AccountItem>(`/v1/finance/accounts/${id}/reactivate`)
+  },
+
   partition: (parentId: number, data: PartitionAccountData) => {
     return request.post<AccountItem>(`/v1/finance/accounts/${parentId}/partition`, data)
   },

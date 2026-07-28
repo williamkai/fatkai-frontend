@@ -16,6 +16,7 @@ const {
   closeTransferTargetId,
   isSubmitting,
   isPartitionSubmitting,
+  isCloseSubmitting,
   openCreate,
   openEdit,
   openPartition,
@@ -200,10 +201,12 @@ const {
         <div class="rounded-xl p-3 bg-gray-50 dark:bg-zinc-700/40 text-sm">
           目前餘額：
           <strong>{{
-            formatFinanceCurrency(
-              closingItem.currency,
-              Number(closingItem.current_balance),
-              FINANCE_AMOUNT_WITH_CENTS,
+            maskAmount(
+              formatFinanceCurrency(
+                closingItem.currency,
+                Number(closingItem.current_balance),
+                FINANCE_AMOUNT_WITH_CENTS,
+              ),
             )
           }}</strong>
         </div>
@@ -241,12 +244,14 @@ const {
         </el-form-item>
       </div>
       <template #footer>
-        <el-button @click="showCloseDialog = false">取消</el-button>
-        <el-button type="primary" @click="submitClose">確認封存</el-button>
+        <el-button :disabled="isCloseSubmitting" @click="showCloseDialog = false">取消</el-button>
+        <el-button type="primary" :loading="isCloseSubmitting" @click="submitClose">
+          確認封存
+        </el-button>
       </template>
     </el-dialog>
 
-    <button @click="openCreate" class="app-fab-glass">
+    <button type="button" aria-label="新增帳戶" @click="openCreate" class="app-fab-glass">
       <el-icon><i-ep-plus /></el-icon>
     </button>
   </div>

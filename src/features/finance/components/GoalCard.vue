@@ -4,6 +4,7 @@ import { formatFinanceAmount } from '../utils/formatFinanceAmount'
 
 const props = defineProps<{
   goal: GoalItem
+  archiving?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -11,6 +12,8 @@ const emit = defineEmits<{
   (e: 'delete', id: number): void
   (e: 'archive', item: GoalItem): void
 }>()
+
+const { maskAmount } = useFinancePrivacy()
 
 const progressColor = computed(() => {
   const p = props.goal.progress_percentage
@@ -20,12 +23,16 @@ const progressColor = computed(() => {
   return '#9ca3af'
 })
 
-const formattedCurrent = computed(() => formatFinanceAmount(Number(props.goal.current_amount)))
-const formattedTarget = computed(() => formatFinanceAmount(Number(props.goal.target_amount)))
+const formattedCurrent = computed(() =>
+  maskAmount(`$${formatFinanceAmount(Number(props.goal.current_amount))}`),
+)
+const formattedTarget = computed(() =>
+  maskAmount(`$${formatFinanceAmount(Number(props.goal.target_amount))}`),
+)
 const remaining = computed(() =>
   Math.max(0, Number(props.goal.target_amount) - Number(props.goal.current_amount)),
 )
-const formattedRemaining = computed(() => formatFinanceAmount(remaining.value))
+const formattedRemaining = computed(() => maskAmount(`$${formatFinanceAmount(remaining.value)}`))
 
 const targetDateLabel = computed(() => {
   if (!props.goal.target_date) return null
@@ -90,22 +97,20 @@ const statusInfo = computed(() => STATUS_MAP[props.goal.status])
         class="flex justify-between items-center text-sm rounded-xl p-2.5 bg-gray-50 dark:bg-zinc-700/40"
       >
         <span class="text-gray-500 dark:text-zinc-400">已存</span>
-        <span class="font-bold text-gray-800 dark:text-zinc-100">${{ formattedCurrent }}</span>
+        <span class="font-bold text-gray-800 dark:text-zinc-100">{{ formattedCurrent }}</span>
       </div>
       <div
         class="flex justify-between items-center text-sm rounded-xl p-2.5 bg-green-50 dark:bg-green-900/20"
       >
         <span class="text-gray-500 dark:text-zinc-400">目標</span>
-        <span class="font-bold text-green-700 dark:text-green-400">${{ formattedTarget }}</span>
+        <span class="font-bold text-green-700 dark:text-green-400">{{ formattedTarget }}</span>
       </div>
       <div
         v-if="goal.status === 'active' && remaining > 0"
         class="flex justify-between items-center text-sm rounded-xl p-2.5 bg-indigo-50 dark:bg-indigo-900/20"
       >
         <span class="text-gray-500 dark:text-zinc-400">距目標</span>
-        <span class="font-bold text-indigo-600 dark:text-indigo-400"
-          >${{ formattedRemaining }}</span
-        >
+        <span class="font-bold text-indigo-600 dark:text-indigo-400">{{ formattedRemaining }}</span>
       </div>
     </div>
 
@@ -140,7 +145,15 @@ const statusInfo = computed(() => STATUS_MAP[props.goal.status])
       class="w-full mt-3 pt-3 border-t border-gray-100 dark:border-zinc-700 grid grid-cols-2 gap-2"
     >
       <el-button size="small" plain @click="emit('edit', goal)">提高目標</el-button>
-      <el-button size="small" type="success" @click="emit('archive', goal)">結束封存</el-button>
+      <el-button
+        size="small"
+        type="success"
+        :loading="archiving"
+        :disabled="archiving"
+        @click="emit('archive', goal)"
+      >
+        結束封存
+      </el-button>
     </div>
   </BaseCard>
 </template>

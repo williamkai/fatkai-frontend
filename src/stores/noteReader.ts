@@ -4,7 +4,19 @@ import {
   NOTE_FONT_SIZE_REM_DEFAULT,
   resolveNoteFontSizeRem,
 } from '@/features/note/constants/noteReaderFont'
-import type { PiniaPluginContext } from 'pinia'
+import type { Serializer } from 'pinia-plugin-persistedstate'
+
+const noteReaderSerializer: Serializer = {
+  serialize: (state): string => JSON.stringify(state),
+  deserialize: (data) => {
+    const parsed: unknown = JSON.parse(data)
+    const state =
+      typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed) ? parsed : {}
+    return {
+      fontSizeRem: resolveNoteFontSizeRem(state),
+    }
+  },
+}
 
 export const useNoteReaderStore = defineStore(
   'noteReader',
@@ -25,17 +37,8 @@ export const useNoteReaderStore = defineStore(
   },
   {
     persist: {
-      afterHydrate: (ctx: PiniaPluginContext) => {
-        const store = ctx.store as ReturnType<typeof useNoteReaderStore>
-        const raw = store.$state as {
-          fontSizeRem?: unknown
-          fontSizeKey?: unknown
-        }
-        store.setFontSizeRem(resolveNoteFontSizeRem(raw))
-        if ('fontSizeKey' in raw) {
-          delete (raw as { fontSizeKey?: unknown }).fontSizeKey
-        }
-      },
+      pick: ['fontSizeRem'],
+      serializer: noteReaderSerializer,
     },
   },
 )

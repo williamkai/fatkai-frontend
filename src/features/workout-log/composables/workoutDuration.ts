@@ -5,7 +5,11 @@ import type { WorkoutLogItem } from '../types'
  * 訓練時長（分鐘）：優先使用後端 duration_minutes；為空時以 end_time − start_time 推算。
  */
 export function getWorkoutDurationMinutes(log: WorkoutLogItem): number | null {
-  if (typeof log.duration_minutes === 'number' && !Number.isNaN(log.duration_minutes)) {
+  if (
+    typeof log.duration_minutes === 'number' &&
+    Number.isFinite(log.duration_minutes) &&
+    log.duration_minutes >= 0
+  ) {
     return log.duration_minutes
   }
   if (!log.end_time) return null

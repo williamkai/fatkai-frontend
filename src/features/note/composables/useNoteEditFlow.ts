@@ -1,6 +1,7 @@
 import type { ComputedRef, Ref } from 'vue'
 
 import type { NoteVisibility } from '../types'
+import { parseNoteRouteId } from '../utils/noteRouteParam'
 import { useNote } from './useNote'
 
 export interface NoteEditFormState {
@@ -24,8 +25,10 @@ export interface UseNoteEditFlowReturn {
 export function useNoteEditFlow(): UseNoteEditFlowReturn {
   const route = useRoute()
   const router = useRouter()
-  const noteId = route.params.id ? Number(route.params.id) : null
-  const isEditMode = computed(() => !!noteId)
+  const rawNoteId = route.params.id
+  const noteId = rawNoteId === undefined ? null : parseNoteRouteId(rawNoteId)
+  const hasEditRouteParam = rawNoteId !== undefined
+  const isEditMode = computed(() => noteId !== null)
 
   const { isLoading, isSaving, getNote, createNote, updateNote } = useNote()
   const isUploadPending = ref(false)
@@ -40,7 +43,11 @@ export function useNoteEditFlow(): UseNoteEditFlowReturn {
   })
 
   const loadInitialData = async (): Promise<void> => {
-    if (!noteId) return
+    if (!hasEditRouteParam) return
+    if (noteId === null) {
+      router.back()
+      return
+    }
     const data = await getNote(noteId)
     if (data) {
       form.title = data.title

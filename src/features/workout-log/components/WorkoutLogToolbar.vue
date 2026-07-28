@@ -32,7 +32,7 @@ watch(
 )
 
 /** Enter：取消 pending debounce，避免稍後再打一次 search */
-const handleSearchImmediate = () => {
+const handleSearchImmediate = (): void => {
   cancel()
   emit('search')
 }
@@ -45,12 +45,11 @@ const displayDateRange = computed(() => {
 
 const { pickerPlacement, pickerPopperOptions } = useResponsiveDatePickerPlacement()
 
-const handleDateChange = (type: 'start' | 'end', value: string) => {
+const handleDateChange = (type: 'start' | 'end', value: string): void => {
   emit('update:dateRange', clampYmdRangeOnChange(props.dateRange, type, value))
-  emit('search')
 }
 
-const clearKeyword = () => {
+const clearKeyword = (): void => {
   emit('update:keyword', '')
 }
 </script>
@@ -70,6 +69,7 @@ const clearKeyword = () => {
 
           <input
             :value="keyword"
+            aria-label="搜尋訓練紀錄"
             @input="emit('update:keyword', ($event.target as HTMLInputElement).value)"
             @keyup.enter="handleSearchImmediate"
             type="text"
@@ -79,6 +79,8 @@ const clearKeyword = () => {
 
           <button
             v-if="keyword"
+            type="button"
+            aria-label="清除訓練搜尋"
             @click="clearKeyword"
             class="absolute right-3 top-1/2 -translate-y-1/2 w-6 h-6 flex items-center justify-center rounded-full bg-gray-200 dark:bg-zinc-700 text-gray-500 hover:text-red-500 transition-colors"
           >
@@ -90,6 +92,8 @@ const clearKeyword = () => {
           <button
             v-for="mode in ['week', 'month', 'custom'] as const"
             :key="mode"
+            type="button"
+            :aria-pressed="viewMode === mode"
             @click="emit('update:viewMode', mode)"
             class="flex-1 md:flex-none px-5 py-2 rounded-xl text-xs md:text-sm font-bold transition-all duration-300"
             :class="
@@ -108,6 +112,8 @@ const clearKeyword = () => {
       >
         <div v-if="viewMode !== 'custom'" class="flex items-center justify-between">
           <button
+            type="button"
+            aria-label="上一個訓練日期區間"
             @click="emit('navigate', -1)"
             class="w-10 h-10 flex items-center justify-center rounded-xl bg-white dark:bg-zinc-800 text-gray-400 hover:text-indigo-600 shadow-sm active:scale-95 transition-all"
           >
@@ -124,6 +130,8 @@ const clearKeyword = () => {
           </div>
 
           <button
+            type="button"
+            aria-label="下一個訓練日期區間"
             @click="emit('navigate', 1)"
             class="w-10 h-10 flex items-center justify-center rounded-xl bg-white dark:bg-zinc-800 text-gray-400 hover:text-indigo-600 shadow-sm active:scale-95 transition-all"
           >
@@ -134,6 +142,7 @@ const clearKeyword = () => {
         <div v-else class="flex items-center gap-2 p-1">
           <div class="relative flex-1 group h-10">
             <div
+              aria-hidden="true"
               class="absolute inset-0 bg-white dark:bg-zinc-800 rounded-xl ring-1 ring-gray-200 dark:ring-zinc-700 flex items-center justify-center px-2 gap-1.5 pointer-events-none"
             >
               <el-icon class="text-gray-400 shrink-0"><i-ep-calendar /></el-icon>
@@ -144,6 +153,7 @@ const clearKeyword = () => {
             </div>
             <el-date-picker
               :model-value="dateRange.start"
+              aria-label="訓練開始日期"
               type="date"
               format="YYYY-MM-DD"
               value-format="YYYY-MM-DD"
@@ -161,6 +171,7 @@ const clearKeyword = () => {
 
           <div class="relative flex-1 group h-10">
             <div
+              aria-hidden="true"
               class="absolute inset-0 bg-white dark:bg-zinc-800 rounded-xl ring-1 ring-gray-200 dark:ring-zinc-700 flex items-center justify-center px-2 gap-1.5 pointer-events-none"
             >
               <el-icon class="text-gray-400 shrink-0"><i-ep-calendar /></el-icon>
@@ -171,6 +182,7 @@ const clearKeyword = () => {
             </div>
             <el-date-picker
               :model-value="dateRange.end"
+              aria-label="訓練結束日期"
               type="date"
               format="YYYY-MM-DD"
               value-format="YYYY-MM-DD"

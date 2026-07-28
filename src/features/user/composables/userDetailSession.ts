@@ -35,9 +35,11 @@ export async function refreshTokenIfSessionDriftedOnUserDetail(detail: UserDetai
   if (!sessionPermissionDiffers(snapshot, detail)) return
   try {
     const res = await authAPI.refresh()
-    if (res.data?.user) {
-      authStore.refreshSuccess(res.data.user)
+    if (!res.result || !res.data?.user) {
+      ElMessage.warning(res.message || '權限已更新，請重新登入以同步憑證')
+      return
     }
+    authStore.refreshSuccess(res.data.user)
   } catch (error) {
     showComposableApiErrorToast(error, '權限已更新，請重新登入以同步憑證', { variant: 'warning' })
   }

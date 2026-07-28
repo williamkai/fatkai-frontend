@@ -60,13 +60,13 @@ const SCOPE_CONFIG: Record<ExerciseScope, { label: string; desc: string; placeho
   },
 }
 
-const handleChipClick = (partValue: string) => {
+const handleChipClick = (partValue: string): void => {
   if (props.keyword === partValue) return
   emit('update:keyword', partValue)
   emit('search')
 }
 
-const handleToggleScope = () => {
+const handleToggleScope = (): void => {
   const scopes: ExerciseScope[] = ['smart', 'mine', 'all']
   const currentIdx = scopes.indexOf(props.scope || 'smart')
   const next = scopes[(currentIdx + 1) % 3] as ExerciseScope
@@ -75,12 +75,12 @@ const handleToggleScope = () => {
   emit('search')
 }
 
-const handleSortChange = (val: string) => {
+const handleSortChange = (val: string): void => {
   emit('update:sortBy', val)
   emit('sortChange')
 }
 
-const handleToggleOrder = () => {
+const handleToggleOrder = (): void => {
   const newOrder = props.order === 'asc' ? 'desc' : 'asc'
   emit('update:order', newOrder)
   emit('sortChange')
@@ -137,6 +137,8 @@ const handleToggleOrder = () => {
         <div class="w-px h-4 bg-gray-200 dark:bg-zinc-700 mx-1"></div>
 
         <button
+          type="button"
+          aria-label="切換排序方向"
           @click="handleToggleOrder"
           class="p-2 text-gray-500 hover:text-orange-600 transition-colors"
         >
@@ -155,6 +157,7 @@ const handleToggleOrder = () => {
           <button
             v-for="partItem in BODY_PARTS"
             :key="partItem.label"
+            type="button"
             @click="handleChipClick(partItem.value)"
             class="px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap border active:scale-95"
             :class="

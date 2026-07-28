@@ -83,7 +83,7 @@ const {
       @submit="handleSubmit"
     />
 
-    <button class="app-fab-glass" @click="openCreate">
+    <button type="button" aria-label="新增分類" class="app-fab-glass" @click="openCreate">
       <el-icon><i-ep-plus /></el-icon>
     </button>
   </div>

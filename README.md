@@ -221,6 +221,9 @@ Still import types, `@/core/*`, feature APIs, feature types, and files outside c
 |---|---|
 | `npm run dev` | HMR development server on port 3000 |
 | `npm run type-check` | `vue-tsc --build`, matching production type checking |
+| `npm test` | Vitest watch mode |
+| `npm run test:run` | Run all Vitest specs once |
+| `npm run test:coverage` | Run all specs with the full `src/` V8 coverage gate |
 | `npm exec -- vue-tsc --noEmit` | Fast non-writing type scan |
 | `npm run lint` | ESLint with fixes |
 | `npm exec -- eslint .` | Non-writing ESLint check |
@@ -228,6 +231,8 @@ Still import types, `@/core/*`, feature APIs, feature types, and files outside c
 | `npm run build` | Type check and production build |
 | `npm run build-only` | Vite build without type check |
 | `npm run preview` | Preview `dist/` |
+
+完整測試分層、coverage 契約、已保護工作流與優先缺口請見 [`docs/testing.md`](docs/testing.md)。
 
 | Variable | Contract |
 |---|---|
@@ -242,12 +247,13 @@ Types live in `src/vite-env.d.ts`.
 ```sh
 npm ci
 export VITE_API_BASE_URL=https://api.example.com
+npm run test:coverage
 npm run type-check
 npm exec -- eslint .
 npm run build
 ```
 
-Minimum gate: `npm ci && VITE_API_BASE_URL=... npm run build`. Build fails fast if the production API variable is missing.
+Minimum gate: `npm ci && npm run test:coverage && VITE_API_BASE_URL=... npm run build`. Build fails fast if the production API variable is missing.
 
 ## Change Impact
 

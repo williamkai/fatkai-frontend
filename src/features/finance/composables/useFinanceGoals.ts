@@ -27,20 +27,28 @@ export function useFinanceGoals(options?: UseFinanceGoalsOptions): UseFinanceGoa
   )
 
   const goalsForBinding = ref<GoalItem[]>([])
+  let bindingFetchGen = 0
 
   /** 綁定帳戶用：不帶 status，取得全部目標以計算占用 */
   const fetchGoalsForBinding = async (): Promise<void> => {
+    const gen = ++bindingFetchGen
     try {
       const res = await financeGoalAPI.list()
+      if (gen !== bindingFetchGen) return
       if (res.result) goalsForBinding.value = res.data.items
     } catch (error: unknown) {
+      if (gen !== bindingFetchGen) return
       showComposableApiErrorToast(error, '目標綁定資料載入失敗')
     }
   }
 
   const createGoal = async (data: CreateGoalData): Promise<boolean> => {
     try {
-      await financeGoalAPI.create(data)
+      const response = await financeGoalAPI.create(data)
+      if (!response.result) {
+        ElMessage.error(response.message || '目標新增失敗')
+        return false
+      }
       ElMessage.success('目標新增成功')
       await fetchData()
       await fetchGoalsForBinding()
@@ -53,7 +61,11 @@ export function useFinanceGoals(options?: UseFinanceGoalsOptions): UseFinanceGoa
 
   const updateGoal = async (id: number, data: UpdateGoalData): Promise<boolean> => {
     try {
-      await financeGoalAPI.update(id, data)
+      const response = await financeGoalAPI.update(id, data)
+      if (!response.result) {
+        ElMessage.error(response.message || '目標更新失敗')
+        return false
+      }
       ElMessage.success('目標更新成功')
       await fetchData()
       await fetchGoalsForBinding()
@@ -66,7 +78,11 @@ export function useFinanceGoals(options?: UseFinanceGoalsOptions): UseFinanceGoa
 
   const archiveGoal = async (id: number): Promise<boolean> => {
     try {
-      await financeGoalAPI.update(id, { status: 'archived' })
+      const response = await financeGoalAPI.update(id, { status: 'archived' })
+      if (!response.result) {
+        ElMessage.error(response.message || '封存目標失敗')
+        return false
+      }
       ElMessage.success('目標已結束並封存')
       await fetchData()
       await fetchGoalsForBinding()
@@ -80,7 +96,12 @@ export function useFinanceGoals(options?: UseFinanceGoalsOptions): UseFinanceGoa
   const handleDelete = async (id: number): Promise<void> => {
     await confirmAndDelete(
       async () => {
-        await financeGoalAPI.delete(id)
+        const response = await financeGoalAPI.delete(id)
+        if (!response.result) {
+          ElMessage.error(response.message || '刪除失敗')
+          return false
+        }
+        return true
       },
       {
         message: '確定要刪除此儲蓄目標嗎？',

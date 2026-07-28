@@ -44,6 +44,7 @@ const isIconImageUrl = computed(() => {
 
     <button
       v-if="actionLabel"
+      type="button"
       @click="emit('action')"
       class="mt-4 font-bold hover:underline"
       :class="btnColorClass"

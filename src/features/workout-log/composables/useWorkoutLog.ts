@@ -57,7 +57,7 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
   // 版本計數：確保只有最新一次請求的結果會寫入狀態
   let fetchVersion = 0
 
-  const calculateRange = (mode: ViewMode, dateObj: Date) => {
+  const calculateRange = (mode: ViewMode, dateObj: Date): { start: string; end: string } => {
     const d = new Date(dateObj)
     const year = d.getFullYear()
     const month = d.getMonth()
@@ -77,7 +77,7 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
     return { start: dateRange.value.start, end: dateRange.value.end }
   }
 
-  const fetchWorkoutLogs = async () => {
+  const fetchWorkoutLogs = async (): Promise<void> => {
     const currentVersion = ++fetchVersion
     loading.value = true
     try {
@@ -133,16 +133,16 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
     ([newMode, newAnchor]) => {
       if (newMode !== 'custom') {
         dateRange.value = calculateRange(newMode, newAnchor)
-        fetchWorkoutLogs()
+        void fetchWorkoutLogs()
       } else if (dateRange.value.start && dateRange.value.end) {
         // 自訂模式：沿用目前區間（由週/月帶入）拉資料；勿與 Toolbar 的 viewMode→search 重複觸發
-        fetchWorkoutLogs()
+        void fetchWorkoutLogs()
       }
     },
     { immediate: true },
   )
 
-  const navigateDate = (direction: -1 | 1) => {
+  const navigateDate = (direction: -1 | 1): void => {
     if (viewMode.value === 'custom') return
 
     const d = new Date(anchorDate.value)
@@ -154,9 +154,13 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
     anchorDate.value = d
   }
 
-  const createLog = async (data: CreateWorkoutLogData) => {
+  const createLog = async (data: CreateWorkoutLogData): Promise<boolean> => {
     try {
-      await workoutLogAPI.create(data)
+      const response = await workoutLogAPI.create(data)
+      if (!response.result) {
+        ElMessage.error(response.message || '儲存失敗')
+        return false
+      }
       ElMessage.success('訓練紀錄已儲存！💪')
       await fetchWorkoutLogs()
       return true
@@ -166,9 +170,13 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
     }
   }
 
-  const updateLog = async (id: number, data: UpdateWorkoutLogData) => {
+  const updateLog = async (id: number, data: UpdateWorkoutLogData): Promise<boolean> => {
     try {
-      await workoutLogAPI.update(id, data)
+      const response = await workoutLogAPI.update(id, data)
+      if (!response.result) {
+        ElMessage.error(response.message || '更新失敗')
+        return false
+      }
       ElMessage.success('更新成功！🎉')
       await fetchWorkoutLogs()
       return true
@@ -178,10 +186,15 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
     }
   }
 
-  const deleteLog = async (id: number) => {
+  const deleteLog = async (id: number): Promise<boolean> => {
     return confirmAndDelete(
       async () => {
-        await workoutLogAPI.delete(id)
+        const response = await workoutLogAPI.delete(id)
+        if (!response.result) {
+          ElMessage.error(response.message || '刪除失敗')
+          return false
+        }
+        return true
       },
       {
         message: '確定要刪除嗎？',
@@ -217,6 +230,8 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
   }
 
   const handleSessionSubmit = async (data: CreateWorkoutLogData): Promise<void> => {
+    if (isSubmitting.value) return
+
     isSubmitting.value = true
     try {
       let isSuccess = false
@@ -230,8 +245,6 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
 
       isSessionManagerOpen.value = false
       editingLog.value = null
-    } catch {
-      // create/update 錯誤已由 API／composable 處理；此處僅接住非預期例外
     } finally {
       isSubmitting.value = false
     }

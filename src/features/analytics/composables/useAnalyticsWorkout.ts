@@ -14,6 +14,7 @@ import type {
   AnalyticsWorkoutFilterMetadataResponse,
   TrendMetricMode,
   WorkoutDetailViewMode,
+  AnalyticsWorkoutSetDetail,
 } from '../types'
 import { getYearStart, warnIfAnalyticsRangeTooLong } from '../utils/analyticsDateRange'
 import {
@@ -192,7 +193,7 @@ export function useAnalyticsWorkout(): UseAnalyticsWorkoutReturn {
           ],
           dailyRecords: sortedRecords.map((record) => ({
             ...record,
-            sets: [...record.sets].sort((a, b) => a.set_order - b.set_order),
+            sets: [...record.sets].sort(compareWorkoutDashboardSets),
           })),
         }
       })
@@ -454,4 +455,22 @@ function convertPartToRows(part: AnalyticsPartProgressSummary): WorkoutAnalytics
     }
   }
   return rows
+}
+
+function compareWorkoutDashboardSets(
+  a: AnalyticsWorkoutSetDetail,
+  b: AnalyticsWorkoutSetDetail,
+): number {
+  const startTimeComparison = a.session_start_time.localeCompare(b.session_start_time)
+  if (startTimeComparison !== 0) return startTimeComparison
+
+  if (a.session_id !== b.session_id) {
+    return a.session_id - b.session_id
+  }
+
+  if (a.set_order !== b.set_order) {
+    return a.set_order - b.set_order
+  }
+
+  return a.set_id - b.set_id
 }

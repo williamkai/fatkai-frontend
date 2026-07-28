@@ -18,7 +18,12 @@ const emit = defineEmits<{
 <template>
   <BaseCard
     class="group hover:ring-2 hover:ring-indigo-500/50 transition-all cursor-pointer flex flex-col h-80 overflow-hidden p-0!"
+    role="button"
+    tabindex="0"
+    :aria-label="`查看筆記：${note.title}`"
     @click="emit('click')"
+    @keydown.enter.prevent="emit('click')"
+    @keydown.space.prevent="emit('click')"
   >
     <div
       v-if="note.cover_image_url"
@@ -27,7 +32,7 @@ const emit = defineEmits<{
       <img
         :src="note.cover_image_url"
         class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
-        alt="cover"
+        :alt="`${note.title}封面`"
       />
     </div>
     <div v-else class="h-2 bg-indigo-500 w-full"></div>
@@ -45,6 +50,8 @@ const emit = defineEmits<{
         </span>
         <button
           v-if="props.showDelete"
+          type="button"
+          :aria-label="`刪除筆記：${note.title}`"
           @click.stop="emit('delete', note)"
           class="ml-2 p-1 text-gray-400 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"
         >

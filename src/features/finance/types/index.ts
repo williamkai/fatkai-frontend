@@ -26,7 +26,7 @@ export type BudgetPeriodType = 'monthly' | 'yearly'
 // ============================================================
 
 export interface CreditCardSettingsCreate {
-  credit_limit?: number | null
+  credit_limit?: string | null
   billing_day?: number | null
   payment_due_day?: number | null
   default_payment_account_id?: number | null

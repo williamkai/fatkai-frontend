@@ -22,6 +22,6 @@ export const foodItemAPI = {
   },
 
   delete: (id: number) => {
-    return request.delete<void>(`/v1/food-items/${id}`)
+    return request.delete<boolean>(`/v1/food-items/${id}`)
   },
 }

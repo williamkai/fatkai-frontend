@@ -55,6 +55,7 @@ const showMemberExploreHint = computed(() => {
           class="w-8 h-8 text-indigo-500 shrink-0"
           viewBox="0 0 20 20"
           fill="currentColor"
+          aria-hidden="true"
         >
           <path
             fill-rule="evenodd"

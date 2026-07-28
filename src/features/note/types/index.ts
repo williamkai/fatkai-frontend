@@ -49,6 +49,8 @@ export interface NoteUpdate {
 
 export interface NoteQueryParams {
   keyword?: string
+  /** 精確標籤搜尋（對齊後端 NoteSearchParams.tag） */
+  tag?: string
   page?: number
   per_page?: number
 }

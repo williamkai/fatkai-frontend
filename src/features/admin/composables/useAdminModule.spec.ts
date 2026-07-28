@@ -1,0 +1,300 @@
+import { flushPromises, mount } from '@vue/test-utils'
+import { defineComponent, h } from 'vue'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { SystemModuleItem, UserModuleAccessItem } from '../types'
+import {
+  useAdminModule,
+  type UseAdminModuleOptions,
+  type UseAdminModuleReturn,
+} from './useAdminModule'
+
+const mocks = vi.hoisted(() => ({
+  confirm: vi.fn(),
+  error: vi.fn(),
+  grantModule: vi.fn(),
+  listAccessLogs: vi.fn(),
+  listModules: vi.fn(),
+  revokeModule: vi.fn(),
+  showComposableApiErrorToast: vi.fn(),
+  success: vi.fn(),
+  updateModule: vi.fn(),
+  warning: vi.fn(),
+}))
+
+vi.mock('../api', () => ({
+  adminModuleAPI: {
+    grantModule: mocks.grantModule,
+    listAccessLogs: mocks.listAccessLogs,
+    listModules: mocks.listModules,
+    revokeModule: mocks.revokeModule,
+    updateModule: mocks.updateModule,
+  },
+}))
+
+vi.mock('@/core/ui/appErrorFeedback', () => ({
+  showComposableApiErrorToast: mocks.showComposableApiErrorToast,
+}))
+
+vi.mock('element-plus', () => ({
+  ElMessage: {
+    error: mocks.error,
+    success: mocks.success,
+    warning: mocks.warning,
+  },
+  ElMessageBox: {
+    confirm: mocks.confirm,
+  },
+}))
+
+interface Deferred<T> {
+  promise: Promise<T>
+  resolve: (value: T) => void
+}
+
+function createDeferred<T>(): Deferred<T> {
+  let resolve: (value: T) => void = () => undefined
+  const promise = new Promise<T>((resolvePromise) => {
+    resolve = resolvePromise
+  })
+  return { promise, resolve }
+}
+
+function createModule(overrides: Partial<SystemModuleItem> = {}): SystemModuleItem {
+  return {
+    id: 8,
+    code: 'FINANCE',
+    name: 'Finance',
+    description: 'Finance module',
+    is_active: true,
+    ...overrides,
+  }
+}
+
+function createAccessLog(overrides: Partial<UserModuleAccessItem> = {}): UserModuleAccessItem {
+  return {
+    id: 9,
+    user_id: 7,
+    module_id: 8,
+    status: 'pending',
+    admin_note: null,
+    created_at: '2026-07-25T00:00:00Z',
+    updated_at: '2026-07-25T00:00:00Z',
+    module_code: 'FINANCE',
+    module_name: 'Finance',
+    username: 'william',
+    email: 'william@example.com',
+    ...overrides,
+  }
+}
+
+function createLogResponse(items: UserModuleAccessItem[]) {
+  return {
+    result: true,
+    data: {
+      items,
+      total: items.length,
+      page: 1,
+      per_page: 10,
+      total_pages: 1,
+    },
+  }
+}
+
+interface MountedAdminModule {
+  state: UseAdminModuleReturn
+  unmount: () => void
+}
+
+function mountAdminModule(options?: UseAdminModuleOptions): MountedAdminModule {
+  let captured: UseAdminModuleReturn | null = null
+  const wrapper = mount(
+    defineComponent({
+      setup() {
+        captured = useAdminModule(options)
+        return () => h('div')
+      },
+    }),
+  )
+  if (!captured) throw new Error('Admin Module composable was not created')
+  return {
+    state: captured,
+    unmount: () => wrapper.unmount(),
+  }
+}
+
+describe('useAdminModule', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mocks.confirm.mockResolvedValue('confirm')
+    mocks.listModules.mockResolvedValue({
+      result: true,
+      data: [createModule()],
+    })
+    mocks.listAccessLogs.mockResolvedValue(createLogResponse([]))
+    mocks.updateModule.mockResolvedValue({ data: createModule(), result: true })
+    mocks.grantModule.mockResolvedValue({
+      data: createAccessLog({ status: 'active' }),
+      result: true,
+    })
+    mocks.revokeModule.mockResolvedValue({
+      data: createAccessLog({ status: 'revoked' }),
+      result: true,
+    })
+  })
+
+  it('autoFetchModules 掛載後取得 Module 清單', async () => {
+    const { state, unmount } = mountAdminModule({ autoFetchModules: true })
+    await flushPromises()
+
+    expect(mocks.listModules).toHaveBeenCalledTimes(1)
+    expect(state.modules.value).toEqual([createModule()])
+    expect(state.isLoadingModules.value).toBe(false)
+    unmount()
+  })
+
+  it('載入 Module 失敗時清空舊資料並交由共用 feedback', async () => {
+    const error = new Error('List modules failed')
+    mocks.listModules.mockRejectedValueOnce(error)
+    const { state, unmount } = mountAdminModule()
+    state.modules.value = [createModule()]
+
+    await state.fetchModules()
+
+    expect(state.modules.value).toEqual([])
+    expect(state.isLoadingModules.value).toBe(false)
+    expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(error, '載入模組失敗', {
+      silentCodes: ['RES_NOT_FOUND'],
+    })
+    unmount()
+  })
+
+  it('Module 編輯送出期間忽略重複操作，成功後刷新並關閉 Dialog', async () => {
+    const deferred = createDeferred<unknown>()
+    mocks.updateModule.mockReturnValue(deferred.promise)
+    const { state, unmount } = mountAdminModule()
+    state.openModuleEdit(createModule())
+
+    const first = state.submitModuleAndClose()
+    const second = state.submitModuleAndClose()
+
+    expect(state.isSavingModule.value).toBe(true)
+    expect(mocks.updateModule).toHaveBeenCalledTimes(1)
+    deferred.resolve({ data: createModule(), result: true })
+    await Promise.all([first, second])
+
+    expect(mocks.updateModule).toHaveBeenCalledWith(8, {
+      name: 'Finance',
+      description: 'Finance module',
+      is_active: true,
+    })
+    expect(mocks.success).toHaveBeenCalledWith('模組更新成功')
+    expect(mocks.listModules).toHaveBeenCalledTimes(1)
+    expect(state.showModuleDialog.value).toBe(false)
+    expect(state.isSavingModule.value).toBe(false)
+    unmount()
+  })
+
+  it('Module 名稱只有空白時不送出', async () => {
+    const { state, unmount } = mountAdminModule()
+    state.openModuleEdit(createModule({ name: '   ' }))
+
+    await state.submitModuleAndClose()
+
+    expect(mocks.warning).toHaveBeenCalledWith('請填寫模組名稱')
+    expect(mocks.updateModule).not.toHaveBeenCalled()
+    unmount()
+  })
+
+  it('Access Logs 較晚完成的舊回應不得覆蓋最新篩選結果', async () => {
+    const first = createDeferred<ReturnType<typeof createLogResponse>>()
+    const second = createDeferred<ReturnType<typeof createLogResponse>>()
+    mocks.listAccessLogs.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise)
+    const { state, unmount } = mountAdminModule()
+
+    const firstRequest = state.fetchAccessLogs()
+    state.logParams.status = 'active'
+    const secondRequest = state.fetchAccessLogs()
+
+    const latestLog = createAccessLog({ id: 10, status: 'active' })
+    second.resolve(createLogResponse([latestLog]))
+    await secondRequest
+    first.resolve(createLogResponse([createAccessLog({ id: 9, status: 'pending' })]))
+    await firstRequest
+
+    expect(state.accessLogs.value).toEqual([latestLog])
+    expect(state.totalLogs.value).toBe(1)
+    expect(state.isLoadingLogs.value).toBe(false)
+    expect(mocks.listAccessLogs).toHaveBeenNthCalledWith(1, {
+      page: 1,
+      per_page: 10,
+    })
+    expect(mocks.listAccessLogs).toHaveBeenNthCalledWith(2, {
+      page: 1,
+      per_page: 10,
+      status: 'active',
+    })
+    unmount()
+  })
+
+  it('核准 Module 成功後刷新審核清單', async () => {
+    const { state, unmount } = mountAdminModule()
+
+    await state.grantModule(7, 'FINANCE')
+
+    expect(mocks.grantModule).toHaveBeenCalledWith(7, 'FINANCE')
+    expect(mocks.success).toHaveBeenCalledWith('已核准權限')
+    expect(mocks.listAccessLogs).toHaveBeenCalledTimes(1)
+    unmount()
+  })
+
+  it.each([
+    ['pending', '確定要拒絕此申請嗎？', '已拒絕申請'],
+    ['active', '確定要撤銷此模組權限嗎？', '已撤銷權限'],
+  ] as const)('%s 狀態使用正確確認文案與成功訊息', async (status, message, success) => {
+    const { state, unmount } = mountAdminModule()
+
+    await state.revokeModule(7, 'FINANCE', status)
+
+    expect(mocks.confirm).toHaveBeenCalledWith(message, '確認操作')
+    expect(mocks.revokeModule).toHaveBeenCalledWith(7, 'FINANCE')
+    expect(mocks.success).toHaveBeenCalledWith(success)
+    expect(mocks.listAccessLogs).toHaveBeenCalledTimes(1)
+    unmount()
+  })
+
+  it('核准失敗時不刷新列表並保留錯誤語意', async () => {
+    const error = new Error('Grant failed')
+    mocks.grantModule.mockRejectedValue(error)
+    const { state, unmount } = mountAdminModule()
+
+    await state.grantModule(7, 'FINANCE')
+
+    expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(error, '核准失敗')
+    expect(mocks.listAccessLogs).not.toHaveBeenCalled()
+    expect(state.isSavingAccess.value).toBe(false)
+    unmount()
+  })
+
+  it('權限 API result false 不誤報成功，且操作進行中阻擋重複送出', async () => {
+    const deferred = createDeferred<unknown>()
+    mocks.grantModule.mockReturnValue(deferred.promise)
+    const { state, unmount } = mountAdminModule()
+
+    const first = state.grantModule(7, 'FINANCE')
+    const second = state.grantModule(7, 'FINANCE')
+    expect(mocks.grantModule).toHaveBeenCalledTimes(1)
+    expect(state.isSavingAccess.value).toBe(true)
+
+    deferred.resolve({
+      data: createAccessLog(),
+      message: '權限狀態已變更',
+      result: false,
+    })
+    await Promise.all([first, second])
+    expect(mocks.error).toHaveBeenCalledWith('權限狀態已變更')
+    expect(mocks.success).not.toHaveBeenCalled()
+    expect(mocks.listAccessLogs).not.toHaveBeenCalled()
+    expect(state.isSavingAccess.value).toBe(false)
+    unmount()
+  })
+})

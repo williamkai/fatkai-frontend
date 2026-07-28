@@ -83,6 +83,7 @@ export function useOnboardingProfileWizard(): UseOnboardingProfileWizardReturn {
   const router = useRouter()
   const isLoadingInit = ref(true)
   const isSaving = ref(false)
+  let profileLoadOperation = 0
   let profileSaveOperation = 0
   let isProfileWizardUnmounted = false
   const profileStep = ref(0)
@@ -178,13 +179,19 @@ export function useOnboardingProfileWizard(): UseOnboardingProfileWizardReturn {
   )
 
   const loadMe = async (): Promise<void> => {
+    const operationId = ++profileLoadOperation
     isLoadingInit.value = true
 
     try {
       const res = await userAPI.getMe()
 
+      if (isProfileWizardUnmounted || operationId !== profileLoadOperation) return
+
       if (res.result && res.data) {
         await refreshTokenIfSessionDriftedOnUserDetail(res.data)
+
+        if (isProfileWizardUnmounted || operationId !== profileLoadOperation) return
+
         applyUserDetailToAuthStore(res.data)
 
         if (res.data.profile) {
@@ -212,9 +219,12 @@ export function useOnboardingProfileWizard(): UseOnboardingProfileWizardReturn {
         selectedPresetId.value = match?.id ?? 'custom'
       }
     } catch (error) {
+      if (isProfileWizardUnmounted || operationId !== profileLoadOperation) return
       showComposableApiErrorToast(error, '載入個人資料失敗')
     } finally {
-      isLoadingInit.value = false
+      if (!isProfileWizardUnmounted && operationId === profileLoadOperation) {
+        isLoadingInit.value = false
+      }
     }
   }
 
@@ -256,7 +266,7 @@ export function useOnboardingProfileWizard(): UseOnboardingProfileWizardReturn {
 
     const targetWeight = profileForm.target_weight_kg
 
-    if (targetWeight == null) {
+    if (targetWeight == null || !Number.isFinite(targetWeight)) {
       ElMessage.warning('請填寫目標體重')
       return false
     }
@@ -372,6 +382,7 @@ export function useOnboardingProfileWizard(): UseOnboardingProfileWizardReturn {
 
   onUnmounted(() => {
     isProfileWizardUnmounted = true
+    profileLoadOperation += 1
     profileSaveOperation += 1
   })
 
@@ -422,7 +433,7 @@ export function useOnboardingBodyStep(): UseOnboardingBodyStepReturn {
   const submitBodyAndGoHome = async (): Promise<void> => {
     if (isSubmitting.value) return
 
-    if (!bodyForm.weight || bodyForm.weight <= 0) {
+    if (!Number.isFinite(bodyForm.weight) || bodyForm.weight <= 0) {
       ElMessage.warning('請輸入有效體重')
       return
     }

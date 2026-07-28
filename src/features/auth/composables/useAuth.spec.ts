@@ -1,0 +1,292 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { AppError } from '@/core/http/errors'
+import type {
+  LoginData,
+  RegisterData,
+  ResendVerificationData,
+  TokenPayload,
+  UserInfo,
+  VerifyEmailData,
+} from '../types'
+import { useAuth } from './useAuth'
+
+const mocks = vi.hoisted(() => ({
+  googleCallback: vi.fn(),
+  googleLogin: vi.fn(),
+  login: vi.fn(),
+  logout: vi.fn(),
+  register: vi.fn(),
+  resendVerification: vi.fn(),
+  showComposableApiErrorToast: vi.fn(),
+  storeLogout: vi.fn(),
+  error: vi.fn(),
+  success: vi.fn(),
+  verifyEmail: vi.fn(),
+}))
+
+vi.mock('../api', () => ({
+  authAPI: {
+    googleCallback: mocks.googleCallback,
+    googleLogin: mocks.googleLogin,
+    login: mocks.login,
+    logout: mocks.logout,
+    register: mocks.register,
+    resendVerification: mocks.resendVerification,
+    verifyEmail: mocks.verifyEmail,
+  },
+}))
+
+vi.mock('@/core/ui/appErrorFeedback', () => ({
+  showComposableApiErrorToast: mocks.showComposableApiErrorToast,
+}))
+
+vi.mock('@/stores/auth', () => ({
+  useAuthStore: () => ({
+    logout: mocks.storeLogout,
+  }),
+}))
+
+vi.mock('element-plus', () => ({
+  ElMessage: {
+    error: mocks.error,
+    success: mocks.success,
+  },
+}))
+
+interface Deferred<T> {
+  promise: Promise<T>
+  reject: (reason?: unknown) => void
+  resolve: (value: T) => void
+}
+
+function createDeferred<T>(): Deferred<T> {
+  let reject: (reason?: unknown) => void = () => undefined
+  let resolve: (value: T) => void = () => undefined
+  const promise = new Promise<T>((resolvePromise, rejectPromise) => {
+    reject = rejectPromise
+    resolve = resolvePromise
+  })
+  return { promise, reject, resolve }
+}
+
+function createUser(overrides: Partial<UserInfo> = {}): UserInfo {
+  return {
+    id: 7,
+    user_uuid: 'user-7',
+    username: 'william',
+    nickname: '威廉',
+    role_name: 'user',
+    gender: 'male',
+    active_modules: ['NOTE'],
+    ...overrides,
+  }
+}
+
+function createTokenPayload(user: UserInfo = createUser()): TokenPayload {
+  return {
+    user,
+  }
+}
+
+const loginData: LoginData = {
+  username: 'william',
+  password: 'secret',
+  turnstile_token: 'turnstile-token',
+}
+
+const registerData: RegisterData = {
+  username: 'william',
+  email: 'william@example.com',
+  password: 'SafePassword1',
+  turnstile_token: 'turnstile-token',
+}
+
+const verifyEmailData: VerifyEmailData = {
+  token: 'verify-token',
+}
+
+const resendVerificationData: ResendVerificationData = {
+  email: 'william@example.com',
+  turnstile_token: 'turnstile-token',
+}
+
+describe('useAuth', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    sessionStorage.clear()
+    window.location.hash = ''
+  })
+
+  it('登入期間維持 loading，成功後回傳 payload 並顯示單一成功訊息', async () => {
+    const deferred = createDeferred<{ result: boolean; data: TokenPayload }>()
+    const payload = createTokenPayload()
+    mocks.login.mockReturnValue(deferred.promise)
+    const auth = useAuth()
+
+    const pending = auth.login(loginData)
+
+    expect(auth.isLoading.value).toBe(true)
+    expect(mocks.login).toHaveBeenCalledWith(loginData)
+
+    deferred.resolve({ result: true, data: payload })
+    await expect(pending).resolves.toEqual(payload)
+
+    expect(auth.isLoading.value).toBe(false)
+    expect(mocks.success).toHaveBeenCalledWith('登入成功')
+    expect(mocks.showComposableApiErrorToast).not.toHaveBeenCalled()
+  })
+
+  it('登入失敗時回傳 null、結束 loading 並交由共用錯誤回饋處理', async () => {
+    const error = new Error('Login failed')
+    mocks.login.mockRejectedValue(error)
+    const auth = useAuth()
+
+    await expect(auth.login(loginData)).resolves.toBeNull()
+
+    expect(auth.isLoading.value).toBe(false)
+    expect(mocks.success).not.toHaveBeenCalled()
+    expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(error, '登入失敗')
+  })
+
+  it('後端 logout 失敗時保留前端 session，避免使用者誤以為伺服器 Cookie 已清除', async () => {
+    const error = new Error('Logout revocation failed')
+    mocks.logout.mockRejectedValue(error)
+    const auth = useAuth()
+
+    await auth.logout()
+
+    expect(auth.isLoading.value).toBe(false)
+    expect(mocks.storeLogout).not.toHaveBeenCalled()
+    expect(mocks.success).not.toHaveBeenCalled()
+    expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(
+      error,
+      '登出尚未完成，請稍後再試',
+    )
+  })
+
+  it('啟動 Google 登入時先保存 OAuth state 再導向授權網址', async () => {
+    const authorizationUrl = `${window.location.href}#google-auth`
+    mocks.googleLogin.mockResolvedValue({
+      result: true,
+      data: {
+        authorization_url: authorizationUrl,
+        state: 'oauth-state',
+      },
+    })
+    const auth = useAuth()
+
+    await auth.googleLogin()
+
+    expect(sessionStorage.getItem('google_oauth_state')).toBe('oauth-state')
+    expect(window.location.href).toBe(authorizationUrl)
+    expect(auth.isLoading.value).toBe(true)
+    expect(mocks.showComposableApiErrorToast).not.toHaveBeenCalled()
+  })
+
+  it('Google callback 失敗時回傳 null、結束 loading 並保留 API 錯誤語意', async () => {
+    const error = new Error('OAuth callback failed')
+    mocks.googleCallback.mockRejectedValue(error)
+    const auth = useAuth()
+
+    await expect(auth.googleCallback('code', 'state')).resolves.toBeNull()
+
+    expect(auth.isLoading.value).toBe(false)
+    expect(mocks.googleCallback).toHaveBeenCalledWith({ code: 'code', state: 'state' })
+    expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(error, 'Google 登入驗證失敗')
+  })
+
+  it('註冊成功不重複顯示 toast，失敗則交由共用 feedback', async () => {
+    mocks.register.mockResolvedValueOnce({ result: true, data: {} })
+    const auth = useAuth()
+
+    await expect(auth.register(registerData)).resolves.toBe(true)
+    expect(mocks.success).not.toHaveBeenCalled()
+
+    const error = new Error('Register failed')
+    mocks.register.mockRejectedValueOnce(error)
+    await expect(auth.register(registerData)).resolves.toBe(false)
+    expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(error, '註冊失敗')
+    expect(auth.isLoading.value).toBe(false)
+  })
+
+  it('信箱驗證失敗只由結果頁呈現，不額外顯示 toast', async () => {
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const error = new AppError({
+      message: 'Verification expired',
+      code: 'AUTH_TOKEN_EXPIRED',
+      status: 400,
+      handled: false,
+    })
+    mocks.verifyEmail.mockRejectedValueOnce(error)
+    const auth = useAuth()
+
+    await expect(auth.verifyEmail(verifyEmailData)).resolves.toBe(false)
+
+    expect(warning).toHaveBeenCalledWith(
+      '[verifyEmail]',
+      'AUTH_TOKEN_EXPIRED',
+      'Verification expired',
+      { handled: false },
+    )
+    expect(mocks.showComposableApiErrorToast).not.toHaveBeenCalled()
+    expect(auth.isLoading.value).toBe(false)
+    warning.mockRestore()
+  })
+
+  it('信箱驗證成功回傳 true 且不產生重複 feedback', async () => {
+    mocks.verifyEmail.mockResolvedValueOnce({ result: true, data: {} })
+    const auth = useAuth()
+
+    await expect(auth.verifyEmail(verifyEmailData)).resolves.toBe(true)
+
+    expect(mocks.success).not.toHaveBeenCalled()
+    expect(mocks.showComposableApiErrorToast).not.toHaveBeenCalled()
+  })
+
+  it('重送驗證信成功由頁面顯示狀態，失敗由共用 feedback 處理', async () => {
+    mocks.resendVerification.mockResolvedValueOnce({ result: true, data: {} })
+    const auth = useAuth()
+
+    await expect(auth.resendVerification(resendVerificationData)).resolves.toBe(true)
+    expect(mocks.success).not.toHaveBeenCalled()
+
+    const error = new Error('Resend failed')
+    mocks.resendVerification.mockRejectedValueOnce(error)
+    await expect(auth.resendVerification(resendVerificationData)).resolves.toBe(false)
+    expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(error, '重新發送失敗')
+    expect(auth.isLoading.value).toBe(false)
+  })
+
+  it('所有 Auth 操作都拒絕 result=false，不寫 OAuth state、不清 session 且不誤報成功', async () => {
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const failed = {
+      result: false,
+      message: '業務拒絕',
+      data: null,
+    }
+    mocks.login.mockResolvedValueOnce(failed)
+    mocks.logout.mockResolvedValueOnce(failed)
+    mocks.register.mockResolvedValueOnce(failed)
+    mocks.verifyEmail.mockResolvedValueOnce({ ...failed, code: 'VERIFY_REJECTED' })
+    mocks.resendVerification.mockResolvedValueOnce(failed)
+    mocks.googleLogin.mockResolvedValueOnce(failed)
+    mocks.googleCallback.mockResolvedValueOnce(failed)
+    const auth = useAuth()
+
+    await expect(auth.login(loginData)).resolves.toBeNull()
+    await auth.logout()
+    await expect(auth.register(registerData)).resolves.toBe(false)
+    await expect(auth.verifyEmail(verifyEmailData)).resolves.toBe(false)
+    await expect(auth.resendVerification(resendVerificationData)).resolves.toBe(false)
+    await auth.googleLogin()
+    await expect(auth.googleCallback('code', 'state')).resolves.toBeNull()
+
+    expect(mocks.error).toHaveBeenCalledTimes(6)
+    expect(warning).toHaveBeenCalledWith('[verifyEmail]', 'VERIFY_REJECTED', '業務拒絕')
+    expect(mocks.storeLogout).not.toHaveBeenCalled()
+    expect(sessionStorage.getItem('google_oauth_state')).toBeNull()
+    expect(mocks.success).not.toHaveBeenCalled()
+    expect(auth.isLoading.value).toBe(false)
+    warning.mockRestore()
+  })
+})

@@ -1,0 +1,116 @@
+import { mount } from '@vue/test-utils'
+import { defineComponent, h, ref } from 'vue'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createFinanceAccount, createFinanceTransaction } from '../test/fixtures'
+import TransactionListItem from './TransactionListItem.vue'
+
+const mocks = vi.hoisted(() => ({
+  amountHidden: false,
+}))
+
+vi.mock('../composables/useFinancePrivacy', () => ({
+  useFinancePrivacy: () => ({
+    amountHidden: ref(mocks.amountHidden),
+    maskAmount: (value: string): string => (mocks.amountHidden ? '****' : value),
+    toggleAmountHidden: vi.fn(),
+  }),
+}))
+
+const BaseListActionsStub = defineComponent({
+  name: 'BaseListActions',
+  emits: {
+    edit: (): boolean => true,
+    delete: (): boolean => true,
+  },
+  setup(_, { emit }) {
+    return () =>
+      h('div', [
+        h('button', { 'data-test': 'edit', onClick: () => emit('edit') }, 'edit'),
+        h('button', { 'data-test': 'delete', onClick: () => emit('delete') }, 'delete'),
+      ])
+  },
+})
+
+function mountItem(transaction = createFinanceTransaction()): ReturnType<typeof mount> {
+  return mount(TransactionListItem, {
+    props: { transaction },
+    global: {
+      stubs: {
+        BaseListActions: BaseListActionsStub,
+        ElIcon: true,
+        ElTag: true,
+      },
+    },
+  })
+}
+
+describe('TransactionListItem', () => {
+  beforeEach(() => {
+    mocks.amountHidden = false
+  })
+
+  it.each([
+    ['income', '+$120', '收入'],
+    ['expense', '-$120', '支出'],
+    ['transfer', '$120', '轉帳'],
+    ['adjustment_add', '+$120', '調整增加'],
+    ['adjustment_sub', '-$120', '調整減少'],
+  ] as const)('依 %s 顯示符號與類型', (transactionType, amount, label) => {
+    const wrapper = mountItem(
+      createFinanceTransaction({
+        transaction_type: transactionType,
+        category: null,
+        category_id: null,
+      }),
+    )
+
+    expect(wrapper.text()).toContain(amount)
+    expect(wrapper.text()).toContain(label)
+  })
+
+  it('手機摘要支援 click、Enter 與 Space 展開', async () => {
+    const wrapper = mountItem(createFinanceTransaction({ description: '午餐', note: '同事聚餐' }))
+    const summary = wrapper.get('[role="button"]')
+
+    expect(summary.attributes('aria-expanded')).toBe('false')
+    await summary.trigger('keydown', { key: 'Enter' })
+    expect(summary.attributes('aria-expanded')).toBe('true')
+    expect(wrapper.text()).toContain('同事聚餐')
+
+    await summary.trigger('keydown', { key: ' ' })
+    expect(summary.attributes('aria-expanded')).toBe('false')
+    await summary.trigger('click')
+    expect(summary.attributes('aria-expanded')).toBe('true')
+  })
+
+  it('顯示轉帳去向並轉送 edit/delete', async () => {
+    const transaction = createFinanceTransaction({
+      transaction_type: 'transfer',
+      transfer_account_id: 2,
+      transfer_account: {
+        id: 2,
+        name: '儲蓄帳戶',
+        account_type: 'savings',
+        currency: 'TWD',
+      },
+      account: createFinanceAccount({ id: 1, name: '薪轉帳戶' }),
+    })
+    const wrapper = mountItem(transaction)
+
+    expect(wrapper.text()).toContain('→ 儲蓄帳戶')
+    await wrapper.findAll('[data-test="edit"]')[0]?.trigger('click')
+    await wrapper.findAll('[data-test="delete"]')[0]?.trigger('click')
+
+    expect(wrapper.emitted('edit')?.[0]).toEqual([transaction])
+    expect(wrapper.emitted('delete')?.[0]).toEqual([transaction.id])
+  })
+
+  it('隱藏模式不顯示交易金額或正負符號', () => {
+    mocks.amountHidden = true
+    const wrapper = mountItem()
+
+    expect(wrapper.text()).toContain('****')
+    expect(wrapper.text()).not.toContain('$120')
+    expect(wrapper.text()).not.toContain('-$120')
+  })
+})

@@ -4,6 +4,7 @@ import type { UserModuleAccessItem } from '../types'
 const {
   accessLogs,
   isLoadingLogs,
+  isSavingAccess,
   totalLogs,
   logParams,
   fetchAccessLogs,
@@ -32,6 +33,7 @@ const revokeTitle = (status: UserModuleAccessItem['status']): string =>
     <div class="mb-4 flex justify-center">
       <el-radio-group
         :model-value="logParams.status ?? ''"
+        aria-label="模組權限狀態篩選"
         size="small"
         @update:model-value="changeLogStatus(String($event ?? ''))"
       >
@@ -102,17 +104,23 @@ const revokeTitle = (status: UserModuleAccessItem['status']): string =>
           <div class="flex items-center justify-end gap-1">
             <button
               v-if="row.status !== 'active'"
+              type="button"
+              :disabled="isSavingAccess"
               @click="grantModule(row.user_id, row.module_code)"
               class="p-1.5 rounded-lg text-gray-400 hover:text-green-500 transition-colors"
               :title="grantTitle(row.status)"
+              :aria-label="`${grantTitle(row.status)} ${row.username || row.email} 的 ${row.module_name}`"
             >
               <el-icon><i-ep-check /></el-icon>
             </button>
             <button
               v-if="canRevoke(row.status)"
+              type="button"
+              :disabled="isSavingAccess"
               @click="revokeModule(row.user_id, row.module_code, row.status)"
               class="p-1.5 rounded-lg text-gray-400 hover:text-red-500 transition-colors"
               :title="revokeTitle(row.status)"
+              :aria-label="`${revokeTitle(row.status)} ${row.username || row.email} 的 ${row.module_name}`"
             >
               <el-icon><i-ep-close /></el-icon>
             </button>
