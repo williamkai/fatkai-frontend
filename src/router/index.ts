@@ -1,6 +1,6 @@
 /**
  * 應用程式路由：註冊 MainLayout／AdminLayout、合併各 feature 的 `routes.ts`，並掛載 `beforeEach`。
- * 是否允許進入某路徑的決策邏輯在 `@/core/router/navigationGuard`；此檔負責合併 meta、呼叫純函式後顯示提示與 `next()`。
+ * 是否允許進入某路徑的決策邏輯在 `@/core/router/navigationGuard`；此檔負責合併 meta、呼叫純函式後顯示提示並 return 轉向目標。
  */
 import { createRouter, createWebHistory } from 'vue-router'
 
@@ -78,7 +78,8 @@ const router = createRouter({
   ],
 })
 
-router.beforeEach((to, _from, next) => {
+// 1. 移除第三個參數 next
+router.beforeEach((to) => {
   const authStore = useAuthStore()
   const decision = evaluateRouteAccess(mergeRouteMetaFromMatched(to), {
     isLoggedIn: authStore.isLoggedIn,
@@ -98,10 +99,12 @@ router.beforeEach((to, _from, next) => {
         ...defaultMessageBoxAlertOptions(),
       }).catch(() => {})
     }
-    return next(decision.path)
+    // 回傳轉向路徑 (Vue Router 4 會自動導向)
+    return decision.path
   }
 
-  next()
+  // 2. 通過驗證時回傳 true（或不回傳），完全不需要呼叫 next()
+  return true
 })
 
 router.afterEach((to) => {
