@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import type { FormInstance, FormRules } from 'element-plus'
 import { FINANCE_BUDGET_ITEMS_MAX } from '@/core/constants'
+import type { FormInstance, FormRules } from 'element-plus'
 import type {
   BudgetItem,
   BudgetItemCreate,
@@ -74,13 +74,29 @@ const categoriesOverlap = (a: number, b: number): boolean => {
   return catA.parent_id === b || catB.parent_id === a
 }
 
+/** 預先計算目前哪些 category_id 應該被停用 (Set 搜尋效率為 O(1)) */
+const disabledCategoryIds = computed(() => {
+  const disabledSet = new Set<number>()
+  const selectedIds = itemRows.value
+    .map((r) => r.category_id)
+    .filter((id): id is number => id != null)
+
+  if (selectedIds.length === 0) return disabledSet
+
+  for (const cat of props.expenseCategories) {
+    for (const selectedId of selectedIds) {
+      if (categoriesOverlap(cat.id, selectedId)) {
+        disabledSet.add(cat.id)
+        break
+      }
+    }
+  }
+  return disabledSet
+})
+
 const isCategoryOptionDisabled = (catId: number, currentRowCategoryId: number | null): boolean => {
   if (currentRowCategoryId === catId) return false
-  for (const row of itemRows.value) {
-    if (row.category_id == null || row.category_id === currentRowCategoryId) continue
-    if (categoriesOverlap(catId, row.category_id)) return true
-  }
-  return false
+  return disabledCategoryIds.value.has(catId)
 }
 
 const categoryOptionLabel = (cat: CategoryItem): string => {

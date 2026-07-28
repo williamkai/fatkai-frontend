@@ -1,9 +1,7 @@
-import { mount } from '@vue/test-utils'
-import { nextTick } from 'vue'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { FINANCE_BUDGET_ITEMS_MAX } from '@/core/constants'
-import type { CreateBudgetData } from '../types'
-import { createFinanceBudget, createFinanceCategory } from '../test/fixtures'
+import { mount } from '@vue/test-utils'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
 import {
   BaseFormDialogStub,
   createElFormStub,
@@ -16,6 +14,8 @@ import {
   ElSwitchStub,
   SlotStub,
 } from '../test/componentStubs'
+import { createFinanceBudget, createFinanceCategory } from '../test/fixtures'
+import type { CreateBudgetData } from '../types'
 import BudgetFormDialog from './BudgetFormDialog.vue'
 
 const mocks = vi.hoisted(() => ({
@@ -104,6 +104,7 @@ describe('BudgetFormDialog', () => {
 
     for (let i = 0; i < FINANCE_BUDGET_ITEMS_MAX; i += 1) {
       await add()?.trigger('click')
+      await nextTick()
     }
 
     expect(wrapper.text()).toContain(`${FINANCE_BUDGET_ITEMS_MAX}/${FINANCE_BUDGET_ITEMS_MAX}`)
