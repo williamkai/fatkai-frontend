@@ -3,9 +3,10 @@ import { defineComponent, h } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useReactiveToday } from './useReactiveToday'
 
-function mountReactiveToday(
-  refreshIntervalMs?: number,
-): { today: () => string; unmount: () => void } {
+function mountReactiveToday(refreshIntervalMs?: number): {
+  today: () => string
+  unmount: () => void
+} {
   let captured: { today: { value: string } } | null = null
   const wrapper = mount(
     defineComponent({
