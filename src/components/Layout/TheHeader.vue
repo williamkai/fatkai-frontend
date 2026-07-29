@@ -2,13 +2,13 @@
 /**
  * 全站頂部導覽：依登入狀態與模組開通過濾選單；桌面與手機版拆成子元件。
  */
-import { SystemModuleCode, type MenuItem } from '@/core/types'
+import { SystemModuleCode, type MenuGroupItem, type MenuItem, type MenuLeafItem } from '@/core/types'
 
 const authStore = useAuthStore()
 const isMenuOpen = ref(false)
 
 const links = computed<MenuItem[]>(() => {
-  const guestLinks: MenuItem[] = [
+  const guestLinks: MenuLeafItem[] = [
     { name: '首頁', path: '/' },
     { name: '公開文章', path: '/articles' },
     { name: '使用指南', path: '/guide' },
@@ -19,18 +19,18 @@ const links = computed<MenuItem[]>(() => {
     return guestLinks
   }
 
-  const authBaseLinks: MenuItem[] = [{ name: '首頁', path: '/' }]
+  const authBaseLinks: MenuLeafItem[] = [{ name: '首頁', path: '/' }]
   const canViewDashboard = [SystemModuleCode.DIET_LOG, SystemModuleCode.WORKOUT_LOG].some(
     (moduleCode) => authStore.hasModule(moduleCode),
   )
 
-  const authMenuGroups: MenuItem[] = [
+  const authMenuGroups: MenuGroupItem[] = [
     ...(canViewDashboard
       ? [
           {
             name: '統計分析',
             children: [{ name: '分析總覽', path: '/analytics' }],
-          } satisfies MenuItem,
+          } satisfies MenuGroupItem,
         ]
       : []),
     {
@@ -84,8 +84,6 @@ const links = computed<MenuItem[]>(() => {
 
   const filteredAuthGroups = authMenuGroups
     .map((group) => {
-      if (!group.children) return group
-
       const validChildren = group.children.filter((child) => {
         if (child.requiredModulesAll && child.requiredModulesAll.length > 0) {
           return child.requiredModulesAll.every((moduleCode) => authStore.hasModule(moduleCode))
@@ -96,7 +94,7 @@ const links = computed<MenuItem[]>(() => {
 
       return { ...group, children: validChildren }
     })
-    .filter((group) => group.children && group.children.length > 0)
+    .filter((group) => group.children.length > 0)
 
   const finalLinks = [...authBaseLinks, ...filteredAuthGroups]
 

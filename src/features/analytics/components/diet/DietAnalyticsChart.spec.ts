@@ -1,6 +1,7 @@
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import { describe, expect, it } from 'vitest'
+import AnalyticsSegmentedControl from '../AnalyticsSegmentedControl.vue'
 import { createDietAnalyticsResponse, createDietDaily } from '../../test/fixtures'
 import type { DietAnalyticsDailyRow, DietAnalyticsMonthBucket } from '../../types'
 import type { MonthInRange } from '../../utils/dietAnalyticsRange'
@@ -62,6 +63,7 @@ function mountChart(overrides: Partial<DietChartProps> = {}): VueWrapper {
       ...overrides,
     },
     global: {
+      components: { AnalyticsSegmentedControl },
       stubs: {
         BaseCard: BaseCardStub,
         BaseChart: BaseChartStub,

@@ -1,12 +1,12 @@
 import request from '@/core/http/request'
 import type { PaginatedData } from '@/core/types'
+import { FINANCE_LOAD_ALL_PER_PAGE } from '../constants'
 import type { CreateGoalData, GoalItem, GoalQueryParams, UpdateGoalData } from '../types'
 
 export const financeGoalAPI = {
-  // per_page=100: goals 為 load-all 風格（無分頁 UI），對齊 accounts/categories 模式
   list: (params?: GoalQueryParams) => {
     return request.get<PaginatedData<GoalItem>>('/v1/finance/goals/', {
-      params: { per_page: 100, ...params },
+      params: { per_page: FINANCE_LOAD_ALL_PER_PAGE, ...params },
     })
   },
 

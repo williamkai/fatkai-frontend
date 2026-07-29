@@ -67,7 +67,7 @@ export function useFinanceTransactionPageFlow(): UseFinanceTransactionPageFlowRe
 
   const { list: accounts } = useFinanceAccounts({ fetchListOnMount: true })
   const accountFilterOptions = computed(() => buildBookableAccountOptions(accounts.value))
-  const { incomeCategories, expenseCategories } = useFinanceCategories()
+  const { incomeCategories, expenseCategories } = useFinanceCategories({ fetchListOnMount: true })
 
   const showDialog = ref(false)
   const editingItem = ref<TransactionItem | null>(null)

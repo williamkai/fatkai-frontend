@@ -22,13 +22,13 @@ export interface UseAnalyticsInsightsReturn {
   data: Ref<EnergyBalanceInsightsResponse | null>
   appliedQuery: Ref<AppliedInsightsQuery | null>
   isLoading: Ref<boolean>
-  hasPendingFilterChange: Ref<boolean>
-  hasData: Ref<boolean>
+  hasPendingFilterChange: ComputedRef<boolean>
+  hasData: ComputedRef<boolean>
   hasFetched: Ref<boolean>
-  dietGapRanges: Ref<DietGapRange[]>
-  verdictMessage: Ref<string>
-  canShowEnergyChart: Ref<boolean>
-  canShowWeightChart: Ref<boolean>
+  dietGapRanges: ComputedRef<DietGapRange[]>
+  verdictMessage: ComputedRef<string>
+  canShowEnergyChart: ComputedRef<boolean>
+  canShowWeightChart: ComputedRef<boolean>
   fetchData: () => Promise<void>
   updateFilters: (patch: Partial<InsightsAnalyticsFilters>) => void
   resetFilters: () => Promise<void>

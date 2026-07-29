@@ -1,5 +1,6 @@
 import request from '@/core/http/request'
 import type { PaginatedData } from '@/core/types'
+import { FINANCE_LOAD_ALL_PER_PAGE } from '../constants'
 import type {
   CategoryItem,
   CategoryQueryParams,
@@ -8,10 +9,9 @@ import type {
 } from '../types'
 
 export const financeCategoryAPI = {
-  // per_page=100: categories用於下拉選單，需取全部；個人使用分類數量不會超過100
   list: (params?: CategoryQueryParams) => {
     return request.get<PaginatedData<CategoryItem>>('/v1/finance/categories/', {
-      params: { per_page: 100, ...params },
+      params: { per_page: FINANCE_LOAD_ALL_PER_PAGE, ...params },
     })
   },
 

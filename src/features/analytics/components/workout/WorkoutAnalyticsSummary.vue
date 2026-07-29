@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { AnalyticsSegmentedControlOption } from '../AnalyticsSegmentedControl.vue'
 import type { SummaryPartGroup, SummaryPivotExercise } from '../../types'
 import {
   buildWorkoutSummarySelectionKey,
@@ -69,6 +70,33 @@ const isExerciseSelected = (partName: string, exerciseId: number): boolean => {
   return selectedSummaryKey.value === buildWorkoutSummarySelectionKey(partName, exerciseId)
 }
 
+const partOptions = computed<AnalyticsSegmentedControlOption[]>(() =>
+  props.summaryPartGroups.map((group) => ({ label: group.partName, value: group.partName })),
+)
+
+const exerciseOptions = computed<AnalyticsSegmentedControlOption[]>(() =>
+  (activePartGroup.value?.exercises ?? []).map((exercise) => ({
+    label: exercise.exerciseName,
+    value: String(exercise.exerciseId),
+  })),
+)
+
+const selectedExerciseValue = computed<string>(() => {
+  const group = activePartGroup.value
+  if (!group) return ''
+  const selected = group.exercises.find((exercise) =>
+    isExerciseSelected(group.partName, exercise.exerciseId),
+  )
+  return selected ? String(selected.exerciseId) : ''
+})
+
+const handleExerciseSelect = (value: string): void => {
+  const group = activePartGroup.value
+  if (!group) return
+  const exercise = group.exercises.find((item) => String(item.exerciseId) === value)
+  if (exercise) selectExercise(group.partName, exercise)
+}
+
 watch(
   () => selectedSummaryKey.value,
   (key) => {
@@ -126,41 +154,22 @@ watch(
       </div>
 
       <div v-if="hasDashboardData && summaryPartGroups.length > 0" class="space-y-3">
-        <div class="flex flex-wrap justify-center gap-2">
-          <button
-            v-for="group in summaryPartGroups"
-            :key="group.partName"
-            type="button"
-            class="px-3 py-1.5 rounded-lg text-sm font-bold border transition-all"
-            :class="
-              selectedPartName === group.partName
-                ? 'bg-indigo-600 text-white border-indigo-600'
-                : 'bg-white dark:bg-zinc-900 text-gray-600 dark:text-zinc-300 border-gray-200 dark:border-zinc-700 hover:bg-indigo-50 dark:hover:bg-zinc-800'
-            "
-            @click="selectPart(group.partName)"
-          >
-            {{ group.partName }}
-          </button>
-        </div>
+        <AnalyticsSegmentedControl
+          :options="partOptions"
+          :model-value="selectedPartName"
+          @update:model-value="selectPart"
+        />
 
         <div
           v-if="activePartGroup && activePartGroup.exercises.length > 0"
-          class="flex flex-wrap justify-center gap-2 pt-3 border-t border-gray-100 dark:border-zinc-700"
+          class="pt-3 border-t border-gray-100 dark:border-zinc-700"
         >
-          <button
-            v-for="exercise in activePartGroup.exercises"
-            :key="`${activePartGroup.partName}-${exercise.exerciseId}`"
-            type="button"
-            class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold border transition-all"
-            :class="
-              isExerciseSelected(activePartGroup.partName, exercise.exerciseId)
-                ? 'bg-indigo-600 text-white border-indigo-600'
-                : 'bg-white dark:bg-zinc-900 text-gray-600 dark:text-zinc-300 border-gray-200 dark:border-zinc-700 hover:bg-indigo-50 dark:hover:bg-zinc-800'
-            "
-            @click="selectExercise(activePartGroup.partName, exercise)"
-          >
-            {{ exercise.exerciseName }}
-          </button>
+          <AnalyticsSegmentedControl
+            :options="exerciseOptions"
+            :model-value="selectedExerciseValue"
+            text-size-class="text-xs sm:text-sm"
+            @update:model-value="handleExerciseSelect"
+          />
         </div>
       </div>
 

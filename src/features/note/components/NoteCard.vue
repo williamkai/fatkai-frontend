@@ -68,7 +68,7 @@ const emit = defineEmits<{
       >
         <div class="flex gap-1 overflow-hidden">
           <span
-            v-for="tag in note.tags"
+            v-for="tag in note.tags?.slice(0, 2)"
             :key="tag"
             class="text-[10px] bg-gray-100 dark:bg-zinc-800 text-gray-500 px-2 py-0.5 rounded-md font-bold whitespace-nowrap"
           >

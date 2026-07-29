@@ -18,9 +18,17 @@ export const FINANCE_AMOUNT_WITH_CENTS: FormatFinanceAmountOptions = {
   maximumFractionDigits: 2,
 }
 
+/** 金額相減，避免浮點誤差（先轉為分再相減） */
+export function subtractFinanceAmounts(a: number, b: number): number {
+  const CENTS = 100
+  return (Math.round(a * CENTS) - Math.round(b * CENTS)) / CENTS
+}
+
 /** 僅數字千分位（不含幣別） */
 export function formatFinanceAmount(value: number, options?: FormatFinanceAmountOptions): string {
-  return Number(value).toLocaleString('zh-TW', {
+  // value === 0 涵蓋 -0（IEEE 754 中 -0 === 0），避免顯示成 "-0"
+  const normalized = value === 0 ? 0 : Number(value)
+  return normalized.toLocaleString('zh-TW', {
     minimumFractionDigits: options?.minimumFractionDigits ?? DEFAULT_OPTIONS.minimumFractionDigits,
     maximumFractionDigits: options?.maximumFractionDigits ?? DEFAULT_OPTIONS.maximumFractionDigits,
   })

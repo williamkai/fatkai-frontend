@@ -10,7 +10,7 @@ const authStore = useAuthStore()
 const router = useRouter()
 const { logout } = useAuth()
 
-const handleAccountCommand = async (command: string | number | object) => {
+const handleAccountCommand = async (command: string | number | object): Promise<void> => {
   if (typeof command !== 'string') return
 
   if (command === 'profile') {
@@ -28,11 +28,21 @@ const handleAccountCommand = async (command: string | number | object) => {
   }
 }
 
-const dropdownTrigger = computed(() => {
-  if (typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches) {
-    return 'click'
-  }
-  return 'hover'
+const coarsePointerQuery =
+  typeof window !== 'undefined' ? window.matchMedia('(pointer: coarse)') : null
+const isCoarsePointer = ref(coarsePointerQuery?.matches ?? false)
+const dropdownTrigger = computed(() => (isCoarsePointer.value ? 'click' : 'hover'))
+
+const handleCoarsePointerChange = (event: MediaQueryListEvent): void => {
+  isCoarsePointer.value = event.matches
+}
+
+onMounted(() => {
+  coarsePointerQuery?.addEventListener('change', handleCoarsePointerChange)
+})
+
+onUnmounted(() => {
+  coarsePointerQuery?.removeEventListener('change', handleCoarsePointerChange)
 })
 
 const navLinkClass =
@@ -67,7 +77,7 @@ const primaryBtnClass =
                   class="rounded-lg! hover:bg-blue-500/10! dark:hover:bg-zinc-700! transition-colors"
                 >
                   <RouterLink
-                    :to="child.path!"
+                    :to="child.path"
                     class="block w-full py-1 font-bold text-gray-700 dark:text-gray-200"
                   >
                     {{ child.name }}
@@ -79,7 +89,7 @@ const primaryBtnClass =
 
           <RouterLink
             v-else
-            :to="link.path!"
+            :to="link.path"
             :class="navLinkClass"
             active-class="!opacity-100 bg-blue-500/10 text-blue-600"
           >
@@ -126,9 +136,11 @@ const primaryBtnClass =
 
     <template v-else>
       <nav class="flex items-center">
-        <RouterLink v-for="link in links" :key="link.path" :to="link.path!" :class="navLinkClass">
-          {{ link.name }}
-        </RouterLink>
+        <template v-for="link in links" :key="link.name">
+          <RouterLink v-if="!link.children" :to="link.path" :class="navLinkClass">
+            {{ link.name }}
+          </RouterLink>
+        </template>
       </nav>
       <div class="flex items-center gap-2 ml-2 pl-4 border-l border-gray-300 dark:border-zinc-700">
         <RouterLink to="/login" :class="primaryBtnClass"> 登入/註冊 </RouterLink>

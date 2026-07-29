@@ -93,6 +93,8 @@ export function useFinanceGoals(options?: UseFinanceGoalsOptions): UseFinanceGoa
     }
   }
 
+  // 不用 useBaseList 的 handleDelete：刪除成功後除了重新整理列表，還需同步刷新
+  // fetchGoalsForBinding()（供其他表單的「綁定帳戶」下拉選單使用），因此改用 confirmAndDelete 自行組裝。
   const handleDelete = async (id: number): Promise<void> => {
     await confirmAndDelete(
       async () => {

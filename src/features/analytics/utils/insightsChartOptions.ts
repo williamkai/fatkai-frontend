@@ -7,13 +7,9 @@ import {
   INSIGHTS_CHART_SERIES_PLAN_TARGET,
 } from '../constants/insightsDisplayLabels'
 import { getInsightsEnergyChartColor } from '../constants/insightsEnergyChartColors'
-import type {
-  InsightsDailyPoint,
-  InsightsGoalProgress,
-  InsightsMeta,
-  InsightsTdeeConfidence,
-} from '../types'
+import type { InsightsDailyPoint, InsightsGoalProgress, InsightsTdeeConfidence } from '../types'
 import type { DietGapRange } from './dietGapsFromDaily'
+import { formatInsightsShortDate, shouldShowYearInInsightsDates } from './insightsDateFormat'
 import { buildPaddedYAxisBounds, collectFiniteValues } from './workoutTrendChartAxis'
 
 const ENERGY_Y_FALLBACK = { min: 0, max: 3000 }
@@ -58,18 +54,11 @@ export interface InsightsChartContext {
 }
 
 export function shouldUseYearInChartLabels(daily: InsightsDailyPoint[]): boolean {
-  if (daily.length === 0) return false
-  if (daily.length > 90) return true
-  const years = new Set(daily.map((p) => p.target_date.slice(0, 4)))
-  return years.size > 1
+  return shouldShowYearInInsightsDates(daily.map((p) => p.target_date))
 }
 
 export function formatInsightsDateLabel(isoDate: string, useYear: boolean): string {
-  const [y = '0000', m = '0', d = '0'] = isoDate.split('-')
-  if (useYear) {
-    return `${y.slice(2)}/${parseInt(m, 10)}/${parseInt(d, 10)}`
-  }
-  return `${parseInt(m, 10)}/${parseInt(d, 10)}`
+  return formatInsightsShortDate(isoDate, useYear)
 }
 
 export function buildInsightsChartContext(daily: InsightsDailyPoint[]): InsightsChartContext {
@@ -77,13 +66,6 @@ export function buildInsightsChartContext(daily: InsightsDailyPoint[]): Insights
   const dates = daily.map((p) => p.target_date)
   const categories = dates.map((d) => formatInsightsDateLabel(d, useYear))
   return { categories, dates }
-}
-
-function shouldUseYearInIsoDates(isoDates: string[]): boolean {
-  if (isoDates.length === 0) return false
-  if (isoDates.length > 90) return true
-  const years = new Set(isoDates.map((d) => d.slice(0, 4)))
-  return years.size > 1
 }
 
 /** 合併 daily、延伸推估與 ETA 日，供體重圖 X 軸 */
@@ -107,7 +89,7 @@ export function collectWeightChartIsoDates(
 }
 
 export function buildChartContextFromIsoDates(isoDates: string[]): InsightsChartContext {
-  const useYear = shouldUseYearInIsoDates(isoDates)
+  const useYear = shouldShowYearInInsightsDates(isoDates)
   return {
     dates: isoDates,
     categories: isoDates.map((d) => formatInsightsDateLabel(d, useYear)),
@@ -500,7 +482,6 @@ export interface InsightsWeightChartModel {
 
 export function buildWeightChartModel(
   daily: InsightsDailyPoint[],
-  _meta: InsightsMeta,
   isDark: boolean,
   goalProgress?: InsightsGoalProgress | null,
 ): InsightsWeightChartModel {

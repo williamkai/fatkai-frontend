@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { isIconImageUrlString } from '@/core/utils/iconDisplay'
 import { resolveApiUrl } from '@/core/utils/url'
-import { resolveExercisePartIcon } from '../constants/exercisePartIcons'
+import { resolveExercisePartGradient, resolveExercisePartIcon } from '../constants/exercisePartIcons'
 import type { ExerciseItem } from '../types'
 
 const props = defineProps<{
@@ -25,25 +25,7 @@ const emit = defineEmits<{
   (e: 'delete', id: number): void
 }>()
 
-const getPartColor = (part: string | null): string => {
-  const map: Record<string, string> = {
-    胸: 'from-rose-400 to-red-500',
-    背: 'from-sky-400 to-blue-600',
-    腿: 'from-emerald-400 to-green-600',
-    肩: 'from-amber-400 to-orange-500',
-    手: 'from-purple-400 to-violet-600',
-    核心: 'from-gray-400 to-zinc-600',
-    有氧: 'from-cyan-400 to-teal-600',
-    全身: 'from-teal-400 to-emerald-600',
-  }
-  if (!part) return 'from-gray-400 to-gray-500'
-  for (const key in map) {
-    if (part.includes(key)) return map[key] ?? 'from-orange-400 to-pink-500'
-  }
-  return 'from-orange-400 to-pink-500'
-}
-
-const gradientClass = computed(() => getPartColor(props.exercise.part))
+const gradientClass = computed(() => resolveExercisePartGradient(props.exercise.part))
 const isPrivate = computed(() => !props.exercise.is_public)
 
 const authStore = useAuthStore()

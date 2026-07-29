@@ -1,20 +1,15 @@
 <script setup lang="ts">
-import type { NoteQueryParams } from '../types'
-
 const router = useRouter()
 const {
   isLoading,
   notes,
   total,
-  queryParams: _queryParams,
+  queryParams,
   fetchNotes,
   handleSearch,
   handleTagFilter,
   handleDelete,
 } = useNoteList({ fetchListOnMount: true })
-
-// 2. 強制轉型，消除可選屬性帶來的 undefined 型別報錯
-const queryParams = _queryParams as Required<NoteQueryParams>
 
 const tagInput = ref(queryParams.tag ?? '')
 
@@ -38,9 +33,10 @@ const handleAction = (): void => {
     />
 
     <BaseListToolbar
-      v-model:keyword="queryParams.keyword"
+      :keyword="queryParams.keyword ?? ''"
       placeholder="關鍵字搜尋..."
       :show-view-mode="false"
+      @update:keyword="queryParams.keyword = $event"
       @search="handleSearch"
     >
       <template #search-append>
@@ -80,8 +76,8 @@ const handleAction = (): void => {
       <div class="mt-10 flex justify-center">
         <BasePagination
           :total="total"
-          :page-size="queryParams.per_page"
-          v-model:current-page="queryParams.page"
+          :page-size="queryParams.per_page || 12"
+          v-model:current-page="queryParams.page!"
           @change="fetchNotes"
         />
       </div>

@@ -32,7 +32,7 @@ export function useFinanceCategoryPageFlow(): UseFinanceCategoryPageFlowReturn {
     createCategory,
     updateCategory,
     deleteCategory,
-  } = useFinanceCategories()
+  } = useFinanceCategories({ fetchListOnMount: true })
 
   const showDialog = ref(false)
   const editingItem = ref<CategoryItem | null>(null)

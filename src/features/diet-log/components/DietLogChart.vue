@@ -119,6 +119,11 @@ const macroCenterFormatter = computed(() => () => {
 const isExcess = computed(
   () => props.dashboard?.nutrition_target_comparison?.calories.is_excess ?? false,
 )
+
+const excessCaloriesAbs = computed(() => {
+  const remaining = props.dashboard?.nutrition_target_comparison?.calories.remaining
+  return remaining == null ? 0 : Math.abs(Math.round(remaining))
+})
 </script>
 
 <template>
@@ -249,7 +254,7 @@ const isExcess = computed(
         class="text-center text-xs text-red-500 font-bold mt-4"
       >
         ⚠️ 今日熱量已超標
-        {{ Math.abs(Math.round(dashboard!.nutrition_target_comparison!.calories.remaining)) }}
+        {{ excessCaloriesAbs }}
         kcal
       </p>
     </div>

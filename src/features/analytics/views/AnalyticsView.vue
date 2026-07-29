@@ -382,7 +382,6 @@ watch(
               <InsightsWeightChart
                 v-if="canShowWeightChart"
                 :daily="insightsData.daily"
-                :meta="insightsData.meta"
                 :goal-progress="insightsData.goal_progress"
               />
 

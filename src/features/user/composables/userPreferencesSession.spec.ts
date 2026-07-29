@@ -85,8 +85,9 @@ describe('userPreferencesSession', () => {
     expect(hasPreferencesSession()).toBe(true)
   })
 
-  it('clear 後不得使用前一位使用者的 cache', () => {
+  it('clear 後不得使用前一位使用者的 cache，且應移除 localStorage 中的殘留資料', () => {
     syncFromUserDetail(createUserDetail({ version: 3 }))
+    expect(readPreferencesCache('user-7')).not.toBeNull()
 
     clearPreferencesSession()
 
@@ -94,6 +95,11 @@ describe('userPreferencesSession', () => {
     expect(getLoadedForUserUuid()).toBeNull()
     expect(hasPreferencesSession()).toBe(false)
     expect(tryLoadPreferencesFromCache()).toBe(false)
+    expect(readPreferencesCache('user-7')).toBeNull()
+  })
+
+  it('尚未載入任何使用者時呼叫 clear 不應噴錯', () => {
+    expect(() => clearPreferencesSession()).not.toThrow()
   })
 
   it('損壞的 JSON cache 安全回傳 null', () => {

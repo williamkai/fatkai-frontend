@@ -1,5 +1,6 @@
 import request from '@/core/http/request'
 import type { PaginatedData } from '@/core/types'
+import { FINANCE_LOAD_ALL_PER_PAGE } from '../constants'
 import type {
   AccountItem,
   AccountQueryParams,
@@ -10,10 +11,9 @@ import type {
 } from '../types'
 
 export const financeAccountAPI = {
-  // per_page=100: accounts用於下拉選單，需取全部；個人使用帳戶數量不會超過100
   list: (params?: AccountQueryParams) => {
     return request.get<PaginatedData<AccountItem>>('/v1/finance/accounts/', {
-      params: { per_page: 100, ...params },
+      params: { per_page: FINANCE_LOAD_ALL_PER_PAGE, ...params },
     })
   },
 

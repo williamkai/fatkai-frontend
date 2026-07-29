@@ -40,7 +40,11 @@ const {
     </div>
 
     <!-- 進度摘要 -->
-    <div v-if="!isLoading && list.length > 0" class="grid grid-cols-2 gap-4">
+    <div
+      v-if="list.length > 0"
+      :class="{ 'opacity-40 pointer-events-none': isLoading }"
+      class="grid grid-cols-2 gap-4 transition-opacity duration-200"
+    >
       <BaseCard :hoverable="false" class="!p-4 text-center">
         <p class="text-xs text-gray-400 dark:text-zinc-500 mb-1">目標數量</p>
         <p class="text-2xl font-black text-gray-800 dark:text-zinc-100">{{ list.length }}</p>

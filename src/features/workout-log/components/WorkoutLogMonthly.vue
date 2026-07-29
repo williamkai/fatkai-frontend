@@ -180,7 +180,7 @@ const weekDays = ['一', '二', '三', '四', '五', '六', '日']
     </div>
 
     <div class="grid grid-cols-7 gap-1">
-      <template v-for="(cell, index) in calendarData" :key="index">
+      <template v-for="(cell, index) in calendarData" :key="cell.fullDate || `pad-${index}`">
         <div
           v-if="!cell.day"
           class="relative min-w-0 rounded-lg border-transparent"

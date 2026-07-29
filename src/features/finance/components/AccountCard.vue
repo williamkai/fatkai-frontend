@@ -1,6 +1,11 @@
 <script setup lang="ts">
-import type { AccountItem, AccountType } from '../types'
-import { FINANCE_AMOUNT_WITH_CENTS, formatFinanceCurrency } from '../utils/formatFinanceAmount'
+import type { AccountItem } from '../types'
+import { ACCOUNT_TYPE_DISPLAY_MAP } from '../constants/accountType'
+import {
+  FINANCE_AMOUNT_WITH_CENTS,
+  formatFinanceCurrency,
+  subtractFinanceAmounts,
+} from '../utils/formatFinanceAmount'
 
 const props = defineProps<{
   account: AccountItem
@@ -13,56 +18,9 @@ const emit = defineEmits<{
   (e: 'add-child', item: AccountItem): void
 }>()
 
-type AccountTypeDisplay = { icon: string; label: string; color: string; bg: string }
-
-const ACCOUNT_TYPE_MAP: Record<AccountType, AccountTypeDisplay> = {
-  cash: {
-    icon: '💵',
-    label: '現金',
-    color: 'text-green-600 dark:text-green-400',
-    bg: 'bg-green-50 dark:bg-green-900/20',
-  },
-  bank: {
-    icon: '🏦',
-    label: '銀行',
-    color: 'text-blue-600 dark:text-blue-400',
-    bg: 'bg-blue-50 dark:bg-blue-900/20',
-  },
-  ewallet: {
-    icon: '📱',
-    label: '電子錢包',
-    color: 'text-purple-600 dark:text-purple-400',
-    bg: 'bg-purple-50 dark:bg-purple-900/20',
-  },
-  credit_card: {
-    icon: '💳',
-    label: '信用卡',
-    color: 'text-orange-600 dark:text-orange-400',
-    bg: 'bg-orange-50 dark:bg-orange-900/20',
-  },
-  loan: {
-    icon: '📋',
-    label: '貸款',
-    color: 'text-red-600 dark:text-red-400',
-    bg: 'bg-red-50 dark:bg-red-900/20',
-  },
-  investment: {
-    icon: '📈',
-    label: '投資',
-    color: 'text-teal-600 dark:text-teal-400',
-    bg: 'bg-teal-50 dark:bg-teal-900/20',
-  },
-  savings: {
-    icon: '🐷',
-    label: '儲蓄',
-    color: 'text-amber-600 dark:text-amber-400',
-    bg: 'bg-amber-50 dark:bg-amber-900/20',
-  },
-}
-
 const { amountHidden } = useFinancePrivacy()
 
-const typeInfo = computed(() => ACCOUNT_TYPE_MAP[props.account.account_type])
+const typeInfo = computed(() => ACCOUNT_TYPE_DISPLAY_MAP[props.account.account_type])
 
 const isLiability = computed(() => props.account.account_nature === 'liability')
 const isContainer = computed(() => !props.account.is_leaf)
@@ -78,7 +36,7 @@ const availableCredit = computed((): number | null => {
   if (props.account.account_type !== 'credit_card') return null
   const limit = props.account.credit_card_settings?.credit_limit
   if (limit == null) return null
-  return limit - Number(props.account.current_balance)
+  return subtractFinanceAmounts(limit, Number(props.account.current_balance))
 })
 </script>
 

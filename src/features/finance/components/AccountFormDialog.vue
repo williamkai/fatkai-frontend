@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { FormInstance, FormRules } from 'element-plus'
+import { ACCOUNT_TYPE_OPTIONS } from '../constants/accountType'
 import type {
   AccountItem,
-  AccountType,
   CreateAccountData,
   CreditCardSettingsCreate,
   UpdateAccountData,
@@ -58,15 +58,7 @@ const rules: FormRules = {
   currency: [{ required: true, message: '請輸入幣別', trigger: 'blur' }],
 }
 
-const accountTypeOptions: { label: string; value: AccountType; icon: string }[] = [
-  { label: '現金', value: 'cash', icon: '💵' },
-  { label: '銀行', value: 'bank', icon: '🏦' },
-  { label: '電子錢包', value: 'ewallet', icon: '📱' },
-  { label: '信用卡', value: 'credit_card', icon: '💳' },
-  { label: '貸款', value: 'loan', icon: '📋' },
-  { label: '投資', value: 'investment', icon: '📈' },
-  { label: '儲蓄', value: 'savings', icon: '🐷' },
-]
+const accountTypeOptions = ACCOUNT_TYPE_OPTIONS
 
 const isCreditCard = computed(() => formData.account_type === 'credit_card')
 const isLiability = computed(

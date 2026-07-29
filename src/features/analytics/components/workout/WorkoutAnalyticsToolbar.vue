@@ -1,7 +1,5 @@
 <script setup lang="ts">
-import { useResponsiveDatePickerPlacement } from '@/composables/useResponsiveDatePickerPlacement'
 import { WORKOUT_INPUT } from '@/core/constants'
-import { clampYmdRangeOnChange } from '@/core/utils/date'
 import type { AnalyticsExerciseOption, ExerciseThresholdMap } from '../../types'
 
 interface Props {
@@ -30,14 +28,6 @@ const emit = defineEmits<{
   (e: 'reset'): void
 }>()
 
-const { pickerPlacement, pickerPopperOptions } = useResponsiveDatePickerPlacement()
-
-const handleDateChange = (type: 'start' | 'end', value: string) => {
-  const next = clampYmdRangeOnChange({ start: props.startDate, end: props.endDate }, type, value)
-  emit('update:startDate', next.start)
-  emit('update:endDate', next.end)
-}
-
 const exerciseLabel = (exercise: AnalyticsExerciseOption): string => {
   const partLabel = exercise.part ? `(${exercise.part})` : ''
   return `${exercise.name} ${partLabel}`.trim()
@@ -62,67 +52,14 @@ const handleThresholdChange = (exerciseId: number, value: number | null) => {
       <p class="text-sm md:text-base font-semibold text-gray-500 dark:text-zinc-400 text-center">
         日期區間
       </p>
-      <div
-        class="mx-auto max-w-md bg-gray-50/50 dark:bg-zinc-900/30 rounded-[20px] p-1.5 border border-dashed border-gray-200 dark:border-zinc-700/50"
-      >
-        <div class="flex items-center gap-2 p-1">
-          <div class="relative flex-1 group h-10">
-            <div
-              aria-hidden="true"
-              class="absolute inset-0 bg-white dark:bg-zinc-800 rounded-xl ring-1 ring-gray-200 dark:ring-zinc-700 flex items-center justify-center px-2 gap-1.5 pointer-events-none"
-            >
-              <el-icon class="text-gray-400 shrink-0"><i-ep-calendar /></el-icon>
-              <span
-                class="text-[11px] sm:text-xs font-bold text-gray-700 dark:text-gray-200 font-mono summary-date-picker-label"
-                >{{ startDate || '開始日期' }}</span
-              >
-            </div>
-            <el-date-picker
-              aria-label="健身分析開始日期"
-              :model-value="startDate || undefined"
-              type="date"
-              format="YYYY-MM-DD"
-              value-format="YYYY-MM-DD"
-              :clearable="false"
-              :editable="false"
-              :placement="pickerPlacement"
-              :teleported="true"
-              :popper-options="pickerPopperOptions"
-              class="summary-date-picker-trigger"
-              @update:model-value="handleDateChange('start', String($event ?? ''))"
-            />
-          </div>
-
-          <div class="text-gray-300 font-bold">~</div>
-
-          <div class="relative flex-1 group h-10">
-            <div
-              aria-hidden="true"
-              class="absolute inset-0 bg-white dark:bg-zinc-800 rounded-xl ring-1 ring-gray-200 dark:ring-zinc-700 flex items-center justify-center px-2 gap-1.5 pointer-events-none"
-            >
-              <el-icon class="text-gray-400 shrink-0"><i-ep-calendar /></el-icon>
-              <span
-                class="text-[11px] sm:text-xs font-bold text-gray-700 dark:text-gray-200 font-mono summary-date-picker-label"
-                >{{ endDate || '結束日期' }}</span
-              >
-            </div>
-            <el-date-picker
-              aria-label="健身分析結束日期"
-              :model-value="endDate || undefined"
-              type="date"
-              format="YYYY-MM-DD"
-              value-format="YYYY-MM-DD"
-              :clearable="false"
-              :editable="false"
-              :placement="pickerPlacement"
-              :teleported="true"
-              :popper-options="pickerPopperOptions"
-              class="summary-date-picker-trigger"
-              @update:model-value="handleDateChange('end', String($event ?? ''))"
-            />
-          </div>
-        </div>
-      </div>
+      <BaseDateRangePicker
+        :start-date="startDate"
+        :end-date="endDate"
+        start-aria-label="健身分析開始日期"
+        end-aria-label="健身分析結束日期"
+        @update:start-date="emit('update:startDate', $event)"
+        @update:end-date="emit('update:endDate', $event)"
+      />
     </div>
 
     <div class="grid grid-cols-1 md:grid-cols-3 gap-3 md:max-w-5xl md:mx-auto w-full">

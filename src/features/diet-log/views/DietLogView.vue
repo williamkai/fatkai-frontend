@@ -52,11 +52,11 @@ const mealGroups = computed(() => {
     logs: groupMap.get(mealType)?.logs ?? [],
   }))
 })
-const MEAL_UI: Record<string, { icon: string; color: string }> = {
-  breakfast: { icon: '/images/diet/breakfast-1.png', color: 'bg-orange-300' },
-  lunch: { icon: '/images/diet/lunch-bento.png', color: 'bg-green-300' },
-  dinner: { icon: '/images/diet/steak.png', color: 'bg-indigo-300' },
-  snack: { icon: '/images/diet/snack-3.png', color: 'bg-pink-300' },
+const MEAL_UI: Record<MealType, { icon: string; color: string }> = {
+  [MEAL_TYPE.BREAKFAST]: { icon: '/images/diet/breakfast-1.png', color: 'bg-orange-300' },
+  [MEAL_TYPE.LUNCH]: { icon: '/images/diet/lunch-bento.png', color: 'bg-green-300' },
+  [MEAL_TYPE.DINNER]: { icon: '/images/diet/steak.png', color: 'bg-indigo-300' },
+  [MEAL_TYPE.SNACK]: { icon: '/images/diet/snack-3.png', color: 'bg-pink-300' },
 }
 
 const handleUpdate = async (id: number, servingCount: number) => {
@@ -84,8 +84,8 @@ const handleUpdate = async (id: number, servingCount: number) => {
         :key="group.meal_type"
         :title="group.meal_type_label"
         :items="group.logs"
-        :icon="MEAL_UI[group.meal_type]?.icon ?? '🍴'"
-        :color="MEAL_UI[group.meal_type]?.color ?? 'bg-gray-400'"
+        :icon="MEAL_UI[group.meal_type].icon"
+        :color="MEAL_UI[group.meal_type].color"
         :loading="loading"
         @add="openAddDialog(group.meal_type as MealType)"
         @delete="deleteLog"

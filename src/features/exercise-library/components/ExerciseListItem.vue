@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { isIconImageUrlString } from '@/core/utils/iconDisplay'
 import { resolveApiUrl } from '@/core/utils/url'
-import { resolveExercisePartIcon } from '../constants/exercisePartIcons'
+import { resolveExercisePartDotColor, resolveExercisePartIcon } from '../constants/exercisePartIcons'
 import type { ExerciseItem } from '../types'
 
 const props = defineProps<{
@@ -33,18 +33,7 @@ const canDelete = computed(() => {
   return myId != null && creatorId != null && creatorId === myId
 })
 
-const partColorClass = computed(() => {
-  const p = props.exercise.part || ''
-  if (p.includes('胸')) return 'bg-red-400'
-  if (p.includes('背')) return 'bg-blue-400'
-  if (p.includes('腿')) return 'bg-green-400'
-  if (p.includes('肩')) return 'bg-amber-400'
-  if (p.includes('手')) return 'bg-purple-400'
-  if (p.includes('核心')) return 'bg-zinc-400'
-  if (p.includes('有氧')) return 'bg-cyan-400'
-  if (p.includes('全身')) return 'bg-emerald-400'
-  return 'bg-orange-400'
-})
+const partColorClass = computed(() => resolveExercisePartDotColor(props.exercise.part))
 </script>
 
 <template>

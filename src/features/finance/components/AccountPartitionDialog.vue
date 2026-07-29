@@ -1,13 +1,7 @@
 <script setup lang="ts">
 import type { FormInstance, FormRules } from 'element-plus'
-import type { AccountItem } from '../types'
+import type { AccountItem, AccountPartitionSubmitPayload } from '../types'
 import { FINANCE_AMOUNT_WITH_CENTS, formatFinanceCurrency } from '../utils/formatFinanceAmount'
-
-export interface AccountPartitionSubmitPayload {
-  name: string
-  note?: string
-  allocateAmount?: string
-}
 
 const props = defineProps<{
   modelValue: boolean

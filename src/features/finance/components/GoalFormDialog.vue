@@ -7,6 +7,7 @@ import {
   filterLeafAccounts,
   getOccupiedGoalAccountIds,
 } from '../utils/accountHierarchy'
+import { createPositiveAmountValidator } from '../utils/positiveAmountValidator'
 
 const { pickerPlacement, pickerPopperOptions } = useResponsiveDatePickerPlacement()
 
@@ -58,11 +59,7 @@ const rules: FormRules = {
   target_amount: [
     { required: true, message: '請輸入目標金額', trigger: 'blur' },
     {
-      validator: (_rule: unknown, value: string, callback: (e?: Error) => void) => {
-        const num = Number(value)
-        if (isNaN(num) || num <= 0) callback(new Error('目標金額須大於 0'))
-        else callback()
-      },
+      validator: createPositiveAmountValidator('目標金額須大於 0'),
       trigger: 'blur',
     },
   ],

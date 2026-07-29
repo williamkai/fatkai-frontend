@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  createEnergyBalanceInsightsResponse,
-  createInsightsDaily,
-  createInsightsGoalProgress,
-} from '../test/fixtures'
+import { createInsightsDaily, createInsightsGoalProgress } from '../test/fixtures'
 import {
   buildChartContextFromIsoDates,
   buildEnergyChartModel,
@@ -140,16 +136,14 @@ describe('insightsChartOptions', () => {
   })
 
   it('體重圖以不同日期數判斷資料點，不把同日實測與推估誤算成兩點', () => {
-    const response = createEnergyBalanceInsightsResponse()
     const oneDay = [createInsightsDaily()]
-    const model = buildWeightChartModel(oneDay, response.meta, false)
+    const model = buildWeightChartModel(oneDay, false)
 
     expect(model.categories).toEqual(['7/1'])
     expect(model.finitePointCount).toBe(1)
   })
 
   it('體重圖整合延伸推估、目標與 ETA annotations', () => {
-    const response = createEnergyBalanceInsightsResponse()
     const daily = [
       createInsightsDaily(),
       createInsightsDaily({
@@ -159,7 +153,7 @@ describe('insightsChartOptions', () => {
         is_after_last_body: true,
       }),
     ]
-    const model = buildWeightChartModel(daily, response.meta, true, createInsightsGoalProgress())
+    const model = buildWeightChartModel(daily, true, createInsightsGoalProgress())
 
     expect(model.categories).toEqual(['7/1', '7/2', '8/1', '9/23', '10/7'])
     expect(model.series.map((series) => series.name)).toEqual(['實測體重 (kg)', '推估體重 (kg)'])

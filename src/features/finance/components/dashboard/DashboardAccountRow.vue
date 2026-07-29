@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { AccountItem } from '../../types'
+import { ACCOUNT_TYPE_DISPLAY_MAP } from '../../constants/accountType'
 import { filterRootAccounts, getChildAccounts } from '../../utils/accountHierarchy'
 import { formatFinanceCurrency } from '../../utils/formatFinanceAmount'
 
@@ -21,16 +22,6 @@ const toggleExpand = (parentId: number) => {
 }
 
 const getChildren = (parentId: number) => getChildAccounts(props.accounts, parentId)
-
-const ACCOUNT_ICON_MAP: Record<string, string> = {
-  cash: '💵',
-  bank: '🏦',
-  ewallet: '📱',
-  credit_card: '💳',
-  loan: '📋',
-  investment: '📈',
-  savings: '🐷',
-}
 </script>
 
 <template>
@@ -55,7 +46,7 @@ const ACCOUNT_ICON_MAP: Record<string, string> = {
         </button>
         <span v-else class="w-5 shrink-0" />
 
-        <span class="text-xl shrink-0">{{ ACCOUNT_ICON_MAP[acc.account_type] ?? '🏦' }}</span>
+        <span class="text-xl shrink-0">{{ ACCOUNT_TYPE_DISPLAY_MAP[acc.account_type].icon }}</span>
         <div class="flex-1 min-w-0">
           <p class="text-sm font-semibold text-gray-800 dark:text-zinc-100 truncate">
             {{ acc.name }}
@@ -95,7 +86,9 @@ const ACCOUNT_ICON_MAP: Record<string, string> = {
           :key="child.id"
           class="flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-gray-50 dark:hover:bg-zinc-700/40 transition-colors duration-150"
         >
-          <span class="text-lg shrink-0">{{ ACCOUNT_ICON_MAP[child.account_type] ?? '🏦' }}</span>
+          <span class="text-lg shrink-0">{{
+            ACCOUNT_TYPE_DISPLAY_MAP[child.account_type].icon
+          }}</span>
           <div class="flex-1 min-w-0">
             <p class="text-sm font-medium text-gray-700 dark:text-zinc-200 truncate">
               {{ child.name }}
@@ -105,7 +98,11 @@ const ACCOUNT_ICON_MAP: Record<string, string> = {
           <p
             class="text-sm font-semibold tabular-nums shrink-0"
             :class="
-              amountHidden ? 'text-gray-300 dark:text-zinc-600' : 'text-gray-700 dark:text-zinc-200'
+              amountHidden
+                ? 'text-gray-300 dark:text-zinc-600'
+                : child.account_nature === 'liability'
+                  ? 'text-red-500 dark:text-red-400'
+                  : 'text-gray-700 dark:text-zinc-200'
             "
           >
             {{ maskAmount(formatFinanceCurrency('$', Number(child.current_balance))) }}

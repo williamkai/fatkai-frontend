@@ -62,7 +62,7 @@ function mountCategories(categories: CategoryItem[] = []): MountedCategories {
   const wrapper = mount(
     defineComponent({
       setup() {
-        captured = useFinanceCategories()
+        captured = useFinanceCategories({ fetchListOnMount: true })
         return () => h('div')
       },
     }),
@@ -94,14 +94,13 @@ describe('useFinanceCategories', () => {
     unmount()
   })
 
-  it('類型篩選同步 queryParams 再載入', async () => {
-    const { state, queryParams, unmount } = mountCategories()
+  it('手動呼叫 fetchCategories 會重新載入列表，且不接受 type 篩選（避免靜默清空既有 queryParams 篩選狀態）', async () => {
+    const { state, unmount } = mountCategories()
     await flushPromises()
     mocks.fetchData.mockClear()
 
-    await state.fetchCategories('income')
+    await state.fetchCategories()
 
-    expect(queryParams.category_type).toBe('income')
     expect(mocks.fetchData).toHaveBeenCalledTimes(1)
     unmount()
   })

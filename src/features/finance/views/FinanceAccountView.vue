@@ -42,7 +42,11 @@ const {
 <template>
   <div class="space-y-6">
     <!-- 淨資產摘要 -->
-    <div v-if="list.length > 0 && !isLoading">
+    <div
+      v-if="list.length > 0"
+      :class="{ 'opacity-40 pointer-events-none': isLoading }"
+      class="transition-opacity duration-200"
+    >
       <BaseCard :hoverable="false" class="!p-4">
         <!-- 標題列 + 眼睛按鈕 -->
         <div class="flex items-center justify-between mb-4">

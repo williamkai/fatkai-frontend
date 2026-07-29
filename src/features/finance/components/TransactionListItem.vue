@@ -1,6 +1,10 @@
 <script setup lang="ts">
 import { formatUtcIsoToLocalHm, formatUtcIsoToLocalYmd } from '@/core/utils/date'
-import type { TransactionItem, TransactionType } from '../types'
+import {
+  TRANSACTION_AMOUNT_SIGN,
+  TRANSACTION_TYPE_DISPLAY_MAP,
+} from '../constants/transactionType'
+import type { TransactionItem } from '../types'
 import { formatFinanceCurrency } from '../utils/formatFinanceAmount'
 
 const props = defineProps<{
@@ -14,19 +18,9 @@ const emit = defineEmits<{
 
 const { maskAmount } = useFinancePrivacy()
 
-type TransactionTypeDisplay = { label: string; color: string; icon: string }
-
-const TYPE_MAP: Record<TransactionType, TransactionTypeDisplay> = {
-  income: { label: '收入', color: 'text-green-600 dark:text-green-400', icon: '↑' },
-  expense: { label: '支出', color: 'text-red-500 dark:text-red-400', icon: '↓' },
-  transfer: { label: '轉帳', color: 'text-blue-500 dark:text-blue-400', icon: '⇄' },
-  adjustment_add: { label: '調整增加', color: 'text-teal-600 dark:text-teal-400', icon: '▲' },
-  adjustment_sub: { label: '調整減少', color: 'text-orange-500 dark:text-orange-400', icon: '▼' },
-}
-
 const isExpanded = ref(false)
 
-const typeInfo = computed(() => TYPE_MAP[props.transaction.transaction_type])
+const typeInfo = computed(() => TRANSACTION_TYPE_DISPLAY_MAP[props.transaction.transaction_type])
 
 const title = computed(
   () => props.transaction.merchant || props.transaction.description || typeInfo.value.label,
@@ -47,25 +41,11 @@ const formattedDateTime = computed(() => {
 })
 
 const formattedAmount = computed(() => {
-  const type = props.transaction.transaction_type
-  let sign = ''
-  if (type === 'income' || type === 'adjustment_add') sign = '+'
-  else if (type === 'expense' || type === 'adjustment_sub') sign = '-'
+  const sign = TRANSACTION_AMOUNT_SIGN[props.transaction.transaction_type]
   return maskAmount(`${sign}${formatFinanceCurrency('$', Number(props.transaction.amount))}`)
 })
 
-const iconBgClass = computed(() => ({
-  'bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400':
-    props.transaction.transaction_type === 'income',
-  'bg-red-100 dark:bg-red-900/30 text-red-500 dark:text-red-400':
-    props.transaction.transaction_type === 'expense',
-  'bg-blue-100 dark:bg-blue-900/30 text-blue-500 dark:text-blue-400':
-    props.transaction.transaction_type === 'transfer',
-  'bg-teal-100 dark:bg-teal-900/30 text-teal-600 dark:text-teal-400':
-    props.transaction.transaction_type === 'adjustment_add',
-  'bg-orange-100 dark:bg-orange-900/30 text-orange-500 dark:text-orange-400':
-    props.transaction.transaction_type === 'adjustment_sub',
-}))
+const iconBgClass = computed(() => `${typeInfo.value.bg} ${typeInfo.value.color}`)
 
 const categoryTagStyle = computed(() => {
   const color = props.transaction.category?.color

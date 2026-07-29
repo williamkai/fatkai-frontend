@@ -20,7 +20,11 @@ export interface GuideModuleEntry {
   guideLink: { name: string; hash?: string }
 }
 
-/** 首頁／指南卡片用圖示（與 MODULE_NAME_MAP 分開，僅供視覺區隔） */
+/**
+ * 首頁／指南卡片用圖示（與 MODULE_NAME_MAP 分開，僅供視覺區隔）。
+ * FINANCE 暫沿用 FILES 圖示、GUIDE_MODULES 暫缺 FINANCE／FILES 條目：
+ * 刻意延後，待首頁導覽改版時一併補上專屬圖示與指南內容，非遺漏。
+ */
 export const GUIDE_MODULE_ICONS: Record<SystemModuleCode, string> = {
   [SystemModuleCode.DIET_LOG]: '/images/library/FoodLib.png',
   [SystemModuleCode.WORKOUT_LOG]: '/images/workout-log/WorkoutLog.png',

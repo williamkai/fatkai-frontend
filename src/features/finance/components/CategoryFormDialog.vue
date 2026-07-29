@@ -107,7 +107,7 @@ const handleSubmit = async () => {
 }
 
 const handleClose = () => {
-  resetForm()
+  if (!props.editItem) resetForm()
 }
 
 const categoryTypeOptions: { label: string; value: CategoryType; icon: string }[] = [

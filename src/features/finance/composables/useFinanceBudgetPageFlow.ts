@@ -29,7 +29,7 @@ export interface UseFinanceBudgetPageFlowReturn {
 export function useFinanceBudgetPageFlow(): UseFinanceBudgetPageFlowReturn {
   const { list, summaries, isLoading, isSummaryLoading, createBudget, updateBudget, handleDelete } =
     useFinanceBudgets({ fetchListOnMount: true })
-  const { expenseCategories } = useFinanceCategories()
+  const { expenseCategories } = useFinanceCategories({ fetchListOnMount: true })
 
   const showDialog = ref(false)
   const editingItem = ref<BudgetItem | null>(null)

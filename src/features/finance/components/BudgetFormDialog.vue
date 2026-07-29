@@ -8,6 +8,7 @@ import type {
   CreateBudgetData,
   UpdateBudgetData,
 } from '../types'
+import { createPositiveAmountValidator } from '../utils/positiveAmountValidator'
 
 const props = defineProps<{
   modelValue: boolean
@@ -44,13 +45,22 @@ const billingStartLabel = computed(() =>
 )
 
 // 編輯分類明細的臨時清單（每行含 category_id + limit_amount）
-const itemRows = ref<{ category_id: number | null; limit_amount: string }[]>([])
+interface BudgetItemRow {
+  _key: number
+  category_id: number | null
+  limit_amount: string
+}
+
+let tempRowIdCounter = 0
+const nextTempRowId = (): number => ++tempRowIdCounter
+
+const itemRows = ref<BudgetItemRow[]>([])
 
 const isItemRowsFull = computed(() => itemRows.value.length >= FINANCE_BUDGET_ITEMS_MAX)
 
 const addItemRow = () => {
   if (isItemRowsFull.value) return
-  itemRows.value.push({ category_id: null, limit_amount: '' })
+  itemRows.value.push({ _key: nextTempRowId(), category_id: null, limit_amount: '' })
 }
 
 const removeItemRow = (index: number) => {
@@ -123,12 +133,7 @@ const rules: FormRules = {
   period_type: [{ required: true, message: '請選擇週期類型', trigger: 'change' }],
   total_limit_amount: [
     {
-      validator: (_rule: unknown, value: string, callback: (e?: Error) => void) => {
-        if (value === '' || value === undefined) return callback()
-        const num = Number(value)
-        if (isNaN(num) || num <= 0) callback(new Error('總限額須大於 0'))
-        else callback()
-      },
+      validator: createPositiveAmountValidator('總限額須大於 0', { allowEmpty: true }),
       trigger: 'blur',
     },
   ],
@@ -150,6 +155,7 @@ watch(
         newVal.total_limit_amount != null ? String(newVal.total_limit_amount) : ''
       formData.is_active = newVal.is_active
       itemRows.value = (newVal.items ?? []).map((it) => ({
+        _key: nextTempRowId(),
         category_id: it.category_id,
         limit_amount: String(it.limit_amount),
       }))
@@ -183,7 +189,7 @@ const handleSubmit = async () => {
     const hasInvalidRow = itemRows.value.some(
       (r) =>
         r.category_id &&
-        (!r.limit_amount || isNaN(Number(r.limit_amount)) || Number(r.limit_amount) <= 0),
+        (!r.limit_amount || Number.isNaN(Number(r.limit_amount)) || Number(r.limit_amount) <= 0),
     )
     if (hasInvalidRow) {
       emit('validation-error', '每個分類預算項目都必須填入有效的正數金額')
@@ -304,7 +310,7 @@ const handleClose = () => {
         </div>
 
         <div class="space-y-2">
-          <div v-for="(row, idx) in itemRows" :key="idx" class="flex items-center gap-2">
+          <div v-for="(row, idx) in itemRows" :key="row._key" class="flex items-center gap-2">
             <el-select
               v-model="row.category_id"
               placeholder="選擇支出分類"

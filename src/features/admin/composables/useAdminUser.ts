@@ -74,18 +74,25 @@ export function useAdminUser(): UseAdminUserReturn {
         value: r.id,
       })),
   )
+  let rolesFetchSequence = 0
+  let isUnmounted = false
   const fetchRoles = async (): Promise<void> => {
+    const requestId = ++rolesFetchSequence
     isLoadingRoles.value = true
     try {
       const res = await adminRoleAPI.list()
+      if (isUnmounted || requestId !== rolesFetchSequence) return
       if (res.result) {
         roles.value = res.data
       }
     } catch (error) {
+      if (isUnmounted || requestId !== rolesFetchSequence) return
       roles.value = []
       showComposableApiErrorToast(error, '載入角色清單失敗', { silentCodes: ['RES_NOT_FOUND'] })
     } finally {
-      isLoadingRoles.value = false
+      if (!isUnmounted && requestId === rolesFetchSequence) {
+        isLoadingRoles.value = false
+      }
     }
   }
   const isSaving = ref(false)
@@ -178,6 +185,11 @@ export function useAdminUser(): UseAdminUserReturn {
 
   onMounted(() => {
     void Promise.all([fetchData(), fetchRoles()])
+  })
+
+  onUnmounted(() => {
+    isUnmounted = true
+    rolesFetchSequence += 1
   })
 
   return {

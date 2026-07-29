@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { addDaysToYmd } from '@/core/utils/date'
 import { useResponsiveDatePickerPlacement } from '@/composables/useResponsiveDatePickerPlacement'
-import type { DailyDietDashboard } from '../types'
+import type { DailyDietDashboard, MacroDetail } from '../types'
 
 const props = defineProps<{
   modelValue: string
@@ -60,6 +60,21 @@ const totalCalories = computed(() =>
   ),
 )
 
+/**
+ * 依 TDEE 目標比對值推導營養素克數；無 TDEE 資料時退回由熱量佔比反推（calories ÷ 每克熱量）。
+ */
+function deriveMacroGrams(
+  detail: MacroDetail | undefined,
+  ratioCalories: number | undefined,
+  caloriesPerGram: number,
+): { consumed: number; target: number | null; isExcess: boolean } {
+  return {
+    consumed: Math.round(detail?.consumed ?? (ratioCalories ? ratioCalories / caloriesPerGram : 0)),
+    target: detail ? Math.round(detail.target) : null,
+    isExcess: detail?.is_excess ?? false,
+  }
+}
+
 const macrosConfig = computed(() => {
   const tdee = props.dashboard?.nutrition_target_comparison
   const ratio = props.dashboard?.macro_ratio
@@ -68,27 +83,21 @@ const macrosConfig = computed(() => {
     {
       label: '蛋白質',
       unit: 'g',
-      consumed: Math.round(tdee?.protein.consumed ?? (ratio ? ratio.protein_calories / 4 : 0)),
-      target: tdee ? Math.round(tdee.protein.target) : null,
-      isExcess: tdee?.protein.is_excess ?? false,
+      ...deriveMacroGrams(tdee?.protein, ratio?.protein_calories, 4),
       color: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400',
       excessColor: 'bg-emerald-200 text-emerald-800 dark:bg-emerald-800/50 dark:text-emerald-300',
     },
     {
       label: '脂肪',
       unit: 'g',
-      consumed: Math.round(tdee?.fat.consumed ?? (ratio ? ratio.fat_calories / 9 : 0)),
-      target: tdee ? Math.round(tdee.fat.target) : null,
-      isExcess: tdee?.fat.is_excess ?? false,
+      ...deriveMacroGrams(tdee?.fat, ratio?.fat_calories, 9),
       color: 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400',
       excessColor: 'bg-yellow-200 text-yellow-800 dark:bg-yellow-800/50 dark:text-yellow-300',
     },
     {
       label: '碳水',
       unit: 'g',
-      consumed: Math.round(tdee?.carbs.consumed ?? (ratio ? ratio.carbs_calories / 4 : 0)),
-      target: tdee ? Math.round(tdee.carbs.target) : null,
-      isExcess: tdee?.carbs.is_excess ?? false,
+      ...deriveMacroGrams(tdee?.carbs, ratio?.carbs_calories, 4),
       color: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400',
       excessColor: 'bg-blue-200 text-blue-800 dark:bg-blue-800/50 dark:text-blue-300',
     },
