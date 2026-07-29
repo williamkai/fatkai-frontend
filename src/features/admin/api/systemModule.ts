@@ -8,7 +8,7 @@ import type {
 } from '../types'
 
 export const adminModuleAPI = {
-  listModules: () => request.get<SystemModuleItem[]>('/v1/admin/modules'),
+  listModules: () => request.get<SystemModuleItem[]>('/v1/admin/modules/'),
 
   updateModule: (id: number, data: UpdateSystemModuleData) =>
     request.patch<SystemModuleItem>(`/v1/admin/modules/${id}`, data),

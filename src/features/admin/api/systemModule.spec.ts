@@ -23,7 +23,7 @@ describe('adminModuleAPI', () => {
   it('listModules 使用 admin modules endpoint', () => {
     adminModuleAPI.listModules()
 
-    expect(mocks.get).toHaveBeenCalledWith('/v1/admin/modules')
+    expect(mocks.get).toHaveBeenCalledWith('/v1/admin/modules/')
   })
 
   it('updateModule 以 PATCH 傳送可修改欄位', () => {
