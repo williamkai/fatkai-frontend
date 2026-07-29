@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { isIconImageUrlString } from '@/core/utils/iconDisplay'
+
 /**
  * 跨頁標題區：圖示／漸層標題、副標、右側 slot（常用於列表／設定頁頂部）。
  */
@@ -64,13 +66,7 @@ const emit = defineEmits<{
 }>()
 
 // ✅ 判斷 icon 是否為圖片路徑 (支援 http, https, base64 或本地路徑 /)
-const isImageUrl = computed(() => {
-  if (!props.icon) return false
-  return (
-    /^(https?:\/\/|data:image\/|\/)/.test(props.icon) ||
-    /\.(png|jpg|jpeg|gif|svg|webp)$/.test(props.icon)
-  )
-})
+const isImageUrl = computed(() => isIconImageUrlString(props.icon))
 
 // ✅ 無 fallback，型別已保證安全
 const themeClasses = computed(() => THEME_MAP[props.theme])

@@ -18,6 +18,13 @@ const mocks = vi.hoisted(() => ({
   updateBudget: vi.fn(),
   useFinanceBudgets: vi.fn(),
   useFinanceCategories: vi.fn(),
+  warning: vi.fn(),
+}))
+
+vi.mock('element-plus', () => ({
+  ElMessage: {
+    warning: mocks.warning,
+  },
 }))
 
 vi.mock('./useFinanceBudgets', () => ({
@@ -123,5 +130,13 @@ describe('useFinanceBudgetPageFlow', () => {
     expect(state.inactiveBudgets.value).toEqual([inactive])
     expect(state.activeSummaries.value).toHaveLength(1)
     expect(state.totalBudgetLoading.value).toBe(false)
+  })
+
+  it('轉送 Dialog 的驗證失敗訊息交由 ElMessage 顯示', () => {
+    const state = createFlow()
+
+    state.handleValidationError('每個分類預算項目都必須填入有效的正數金額')
+
+    expect(mocks.warning).toHaveBeenCalledWith('每個分類預算項目都必須填入有效的正數金額')
   })
 })

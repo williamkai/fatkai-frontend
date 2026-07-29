@@ -40,9 +40,6 @@ const {
 // ★ 重要變更：接收整個 item 並往上拋
 const handleJump = (item: TocNode): void => {
   emit('jump', item)
-  if (isMenuOpen.value) {
-    // isMenuOpen.value = false // 手機版點擊後自動收合
-  }
 }
 
 const scrollToTop = (): void => {

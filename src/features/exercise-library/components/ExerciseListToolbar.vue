@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { EXERCISE_PART_FILTER_KEYS } from '../constants/exercisePartIcons'
 import type { ExerciseScope } from '../types'
 
 interface Props {
@@ -33,13 +34,7 @@ const emit = defineEmits<Emits>()
 
 const BODY_PARTS = [
   { label: '全部', value: '' },
-  { label: '胸', value: '胸' },
-  { label: '背', value: '背' },
-  { label: '腿', value: '腿' },
-  { label: '肩', value: '肩' },
-  { label: '手', value: '手' },
-  { label: '核心', value: '核心' },
-  { label: '有氧', value: '有氧' },
+  ...EXERCISE_PART_FILTER_KEYS.map((key) => ({ label: key, value: key })),
 ]
 
 const SCOPE_CONFIG: Record<ExerciseScope, { label: string; desc: string; placeholder: string }> = {
@@ -60,6 +55,12 @@ const SCOPE_CONFIG: Record<ExerciseScope, { label: string; desc: string; placeho
   },
 }
 
+/**
+ * 部位快篩借用 keyword 欄位（會蓋掉使用者已輸入的自由文字搜尋）。
+ * 這不是疏漏：後端 `/v1/exercises/` 只接受單一 keyword 參數，對 name／part／exercise_type
+ * 做 ilike OR 比對，沒有獨立的 part 過濾參數（見 ExerciseQueryParams.keyword 註解）。
+ * 若後端未來提供獨立 part 參數，這裡才需要改成兩個獨立欄位。
+ */
 const handleChipClick = (partValue: string): void => {
   if (props.keyword === partValue) return
   emit('update:keyword', partValue)

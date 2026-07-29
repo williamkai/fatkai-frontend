@@ -40,14 +40,22 @@ export enum SystemModuleCode {
   FINANCE = 'FINANCE',
 }
 
-export interface MenuItem {
+export interface MenuLeafItem {
   name: string
-  path?: string
-  children?: MenuItem[]
+  path: string
+  children?: undefined
   requiredModule?: SystemModuleCode
   /** 須同時開通陣列內所有模組才顯示此選單項 */
   requiredModulesAll?: SystemModuleCode[]
 }
+
+export interface MenuGroupItem {
+  name: string
+  path?: undefined
+  children: MenuLeafItem[]
+}
+
+export type MenuItem = MenuLeafItem | MenuGroupItem
 
 export enum ActivityLevel {
   SEDENTARY = 'sedentary',

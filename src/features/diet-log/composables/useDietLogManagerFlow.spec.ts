@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   removeFromBasket: vi.fn(),
   schedule: vi.fn(),
   submitForm: vi.fn(),
+  updateBasketServing: vi.fn(),
   useDebouncedCallback: vi.fn(),
   useDietBasket: vi.fn(),
   useFoodList: vi.fn(),
@@ -122,6 +123,7 @@ function mountManager(
     clearBasket: mocks.clearBasket,
     isBasketFull: computed(() => false),
     removeFromBasket: mocks.removeFromBasket,
+    updateBasketServing: mocks.updateBasketServing,
   })
   mocks.useFoodList.mockReturnValue({
     changePage: mocks.changePage,

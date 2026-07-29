@@ -165,7 +165,12 @@ describe('useAuth', () => {
   })
 
   it('啟動 Google 登入時先保存 OAuth state 再導向授權網址', async () => {
-    const authorizationUrl = `${window.location.href}#google-auth`
+    // jsdom 不支援跨網域的真實導航，改以可寫入的假 location 物件驗證有嘗試賦值
+    const originalLocation = window.location
+    const fakeLocation = { href: '' } as Location
+    Object.defineProperty(window, 'location', { value: fakeLocation, writable: true })
+
+    const authorizationUrl = 'https://accounts.google.com/o/oauth2/v2/auth?client_id=test'
     mocks.googleLogin.mockResolvedValue({
       result: true,
       data: {
@@ -175,12 +180,35 @@ describe('useAuth', () => {
     })
     const auth = useAuth()
 
+    try {
+      await auth.googleLogin()
+
+      expect(sessionStorage.getItem('google_oauth_state')).toBe('oauth-state')
+      expect(window.location.href).toBe(authorizationUrl)
+      expect(auth.isLoading.value).toBe(true)
+      expect(mocks.showComposableApiErrorToast).not.toHaveBeenCalled()
+    } finally {
+      Object.defineProperty(window, 'location', { value: originalLocation, writable: true })
+    }
+  })
+
+  it('Google 登入授權網址來源非 accounts.google.com 時拒絕導向並提示錯誤', async () => {
+    const maliciousUrl = 'https://evil.example.com/phishing'
+    mocks.googleLogin.mockResolvedValue({
+      result: true,
+      data: {
+        authorization_url: maliciousUrl,
+        state: 'oauth-state',
+      },
+    })
+    const auth = useAuth()
+    const originalHref = window.location.href
+
     await auth.googleLogin()
 
-    expect(sessionStorage.getItem('google_oauth_state')).toBe('oauth-state')
-    expect(window.location.href).toBe(authorizationUrl)
-    expect(auth.isLoading.value).toBe(true)
-    expect(mocks.showComposableApiErrorToast).not.toHaveBeenCalled()
+    expect(window.location.href).toBe(originalHref)
+    expect(mocks.error).toHaveBeenCalledWith('Google 登入失敗：驗證位址異常')
+    expect(auth.isLoading.value).toBe(false)
   })
 
   it('Google callback 失敗時回傳 null、結束 loading 並保留 API 錯誤語意', async () => {

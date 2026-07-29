@@ -85,6 +85,7 @@ const close = (): void => emit('update:visible', false)
             v-for="log in historyLogs"
             :key="log.id"
             :log="log"
+            :show-delete="false"
             @click="handleSelect(log)"
             class="hover:border-indigo-500 cursor-pointer active:scale-[0.98] transition-transform"
           />

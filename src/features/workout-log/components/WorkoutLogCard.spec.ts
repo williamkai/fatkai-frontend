@@ -30,4 +30,13 @@ describe('WorkoutLogCard', () => {
     expect(wrapper.emitted('click')).toBeUndefined()
     expect(wrapper.get('[role="button"]').attributes('aria-label')).toBe('開啟 未命名訓練')
   })
+
+  it('showDelete 為 false 時不渲染刪除鍵（例如歷史匯入等唯讀情境）', () => {
+    const wrapper = mount(WorkoutLogCard, {
+      props: { log: createWorkoutLog(), showDelete: false },
+      global: { stubs: { ElIcon: true } },
+    })
+
+    expect(wrapper.find('button[aria-label^="刪除"]').exists()).toBe(false)
+  })
 })

@@ -31,6 +31,7 @@ const emit = defineEmits<{
   (e: 'change-page', page: number): void
   (e: 'add-to-basket', food: FoodItem): void
   (e: 'remove-from-basket', index: number): void
+  (e: 'update-basket-serving', index: number, servingCount: number): void
   (e: 'batch-save'): void
   (e: 'open-create'): void
   (e: 'submit-food', data: CreateFoodData): void
@@ -272,13 +273,18 @@ const toggleBasketExpanded = (): void => {
 
                 <div class="flex items-center bg-gray-100 dark:bg-zinc-800 rounded-lg p-1">
                   <el-input-number
-                    v-model="item.serving_count"
+                    :model-value="item.serving_count"
                     :aria-label="`${item.name} 份數`"
                     :min="0.01"
                     v-bind="NUTRITION_INPUT.servingCount"
                     size="small"
                     controls-position="right"
                     class="w-22.5!"
+                    @update:model-value="
+                      (val) => {
+                        if (typeof val === 'number') emit('update-basket-serving', idx, val)
+                      }
+                    "
                   />
                 </div>
               </div>

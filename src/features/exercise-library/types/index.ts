@@ -28,6 +28,12 @@ export interface UpdateExerciseData {
 }
 
 export interface ExerciseQueryParams {
+  /**
+   * 後端 `ExerciseSearchParams.keyword` 為單一欄位，同時對 `name`／`part`／`exercise_type`
+   * 做 `ilike` OR 比對（無獨立的 `part` 過濾參數）。因此 UI 上的「部位快篩」與自由文字搜尋
+   * 目前必須共用這個欄位——這是後端 API contract 的限制，不是前端疏漏。
+   * 若未來後端新增獨立的 part 參數，才需要在這裡拆成兩個欄位。
+   */
   keyword?: string
   page?: number
   per_page?: number

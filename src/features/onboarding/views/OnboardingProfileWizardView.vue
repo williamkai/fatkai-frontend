@@ -76,6 +76,7 @@ const presetButtonClass = (id: DietMacroPresetId): string => {
 
       <el-form
         :model="profileForm"
+        :disabled="isLoadingInit"
         label-position="top"
         aria-label="基本資料設定步驟"
         class="app-custom-form space-y-1"
@@ -248,6 +249,7 @@ const presetButtonClass = (id: DietMacroPresetId): string => {
               v-for="preset in dietMacroPresets"
               :key="preset.id"
               type="button"
+              :disabled="isLoadingInit"
               :class="presetButtonClass(preset.id)"
               :aria-pressed="selectedPresetId === preset.id"
               @click="applyMacroPreset(preset.id)"
@@ -296,6 +298,8 @@ const presetButtonClass = (id: DietMacroPresetId): string => {
                   aria-label="碳水比例（百分比）"
                   :min="0"
                   :max="100"
+                  :step="0.1"
+                  :precision="1"
                   controls-position="right"
                   class="w-full!"
                 />
@@ -309,6 +313,8 @@ const presetButtonClass = (id: DietMacroPresetId): string => {
                   aria-label="蛋白質比例（百分比）"
                   :min="0"
                   :max="100"
+                  :step="0.1"
+                  :precision="1"
                   controls-position="right"
                   class="w-full!"
                 />
@@ -322,6 +328,8 @@ const presetButtonClass = (id: DietMacroPresetId): string => {
                   aria-label="脂肪比例（百分比）"
                   :min="0"
                   :max="100"
+                  :step="0.1"
+                  :precision="1"
                   controls-position="right"
                   class="w-full!"
                 />
@@ -346,7 +354,7 @@ const presetButtonClass = (id: DietMacroPresetId): string => {
       <div class="mt-8 flex flex-col-reverse gap-3 sm:flex-row sm:justify-between sm:gap-4">
         <button
           type="button"
-          :disabled="isSaving"
+          :disabled="isSaving || isLoadingInit"
           class="rounded-xl border border-gray-200 px-5 py-2.5 text-sm font-bold text-gray-700 transition-colors hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-zinc-600 dark:text-gray-200 dark:hover:bg-zinc-800"
           @click="goPrevProfileStep"
         >
@@ -355,7 +363,7 @@ const presetButtonClass = (id: DietMacroPresetId): string => {
 
         <button
           type="button"
-          :disabled="isSaving"
+          :disabled="isSaving || isLoadingInit"
           :aria-busy="isSaving"
           class="rounded-xl bg-indigo-600 px-6 py-2.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
           @click="handlePrimary"

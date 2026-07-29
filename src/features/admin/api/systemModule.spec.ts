@@ -23,7 +23,7 @@ describe('adminModuleAPI', () => {
   it('listModules 使用 admin modules endpoint', () => {
     adminModuleAPI.listModules()
 
-    expect(mocks.get).toHaveBeenCalledWith('/v1/admin/modules')
+    expect(mocks.get).toHaveBeenCalledWith('/v1/admin/modules/')
   })
 
   it('updateModule 以 PATCH 傳送可修改欄位', () => {
@@ -36,12 +36,6 @@ describe('adminModuleAPI', () => {
     adminModuleAPI.updateModule(8, payload)
 
     expect(mocks.patch).toHaveBeenCalledWith('/v1/admin/modules/8', payload)
-  })
-
-  it('getUserModules 讀取指定 User 的 Module 清單', () => {
-    adminModuleAPI.getUserModules(7)
-
-    expect(mocks.get).toHaveBeenCalledWith('/v1/admin/modules/users/7/modules')
   })
 
   it.each([

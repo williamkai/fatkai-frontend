@@ -1,18 +1,17 @@
 <script setup lang="ts">
 import { INSIGHTS_BODY_CLASS, INSIGHTS_TITLE_CLASS } from '../../constants/insightsTypography'
-import type { InsightsDailyPoint, InsightsGoalProgress, InsightsMeta } from '../../types'
+import type { InsightsDailyPoint, InsightsGoalProgress } from '../../types'
 import { buildWeightChartModel, hasGoalEtaEstimate } from '../../utils/insightsChartOptions'
 
 const props = defineProps<{
   daily: InsightsDailyPoint[]
-  meta: InsightsMeta
   goalProgress?: InsightsGoalProgress | null
 }>()
 
 const themeStore = useThemeStore()
 
 const chartModel = computed(() =>
-  buildWeightChartModel(props.daily, props.meta, themeStore.isDark, props.goalProgress),
+  buildWeightChartModel(props.daily, themeStore.isDark, props.goalProgress),
 )
 
 const hasEnoughPoints = computed(() => chartModel.value.finitePointCount >= 2)
@@ -47,7 +46,7 @@ const showEtaHint = computed(
     />
     <BaseChart
       v-else
-      :key="`weight-${chartModel.categories.length}-${hasEnoughPoints}-${themeStore.isDark}`"
+      :key="`weight-${chartModel.categories.length}-${hasEnoughPoints}`"
       type="line"
       height="340"
       :categories="chartModel.categories"

@@ -68,7 +68,7 @@ const showMaintenanceBand = computed(() => hasMaintenanceBand(props.daily))
     />
     <BaseChart
       v-else
-      :key="`energy-${chartModel.categories.length}-${dietGapRanges.length}-${canShow}-${goalReached}-${themeStore.isDark}`"
+      :key="`energy-${chartModel.categories.length}-${dietGapRanges.length}-${canShow}-${goalReached}`"
       type="line"
       height="360"
       :categories="chartModel.categories"

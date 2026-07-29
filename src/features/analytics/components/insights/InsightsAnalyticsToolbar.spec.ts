@@ -1,6 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
+import BaseDateRangePicker from '@/components/Base/BaseDateRangePicker.vue'
 import InsightsAnalyticsToolbar from './InsightsAnalyticsToolbar.vue'
 
 vi.mock('@/composables/useResponsiveDatePickerPlacement', () => ({
@@ -47,6 +48,7 @@ describe('InsightsAnalyticsToolbar', () => {
         loading: false,
       },
       global: {
+        components: { BaseDateRangePicker },
         stubs: {
           BaseCard: BaseCardStub,
           ElButton: ElButtonStub,

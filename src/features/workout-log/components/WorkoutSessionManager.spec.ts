@@ -302,6 +302,24 @@ describe('WorkoutSessionManager', () => {
     expect(sessionState.manualEndTime.value).toBe('11:00')
   })
 
+  it('WorkoutSessionExercise 的 :key 綁定使用穩定的 exercise._tempId，而非陣列 index', () => {
+    sessionState = createSessionState([
+      { _tempId: 501, exercise_id: 10, name: '深蹲', part: '腿', sets: [createSessionSet()] },
+      {
+        _tempId: 902,
+        exercise_id: 11,
+        name: '硬舉',
+        part: '背',
+        sets: [{ ...createSessionSet(), _tempId: 2, exercise_id: 11 }],
+      },
+    ])
+    mocks.useWorkoutSession.mockReturnValue(sessionState)
+    const wrapper = mountManager()
+
+    const exerciseNodes = wrapper.findAllComponents(SessionExerciseStub)
+    expect(exerciseNodes.map((node) => node.vm.$.vnode.key)).toEqual([501, 902])
+  })
+
   it('可新增動作、匯入歷史並委派對應 composable', async () => {
     const wrapper = mountManager()
     const buttons = wrapper.findAll('button')
@@ -316,7 +334,9 @@ describe('WorkoutSessionManager', () => {
 
   it('開始組休會解鎖音效、寫入秒數，調整與停止控制 timer', async () => {
     const set = createSessionSet()
-    sessionState = createSessionState([{ exercise_id: 10, name: '深蹲', part: '腿', sets: [set] }])
+    sessionState = createSessionState([
+      { _tempId: 1, exercise_id: 10, name: '深蹲', part: '腿', sets: [set] },
+    ])
     mocks.useWorkoutSession.mockReturnValue(sessionState)
     const wrapper = mountManager()
 

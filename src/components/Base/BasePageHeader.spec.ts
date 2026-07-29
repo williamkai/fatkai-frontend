@@ -44,4 +44,16 @@ describe('BasePageHeader', () => {
     expect(wrapper.text()).toContain('自訂操作')
     expect(wrapper.get('.flex').classes()).toContain('text-center')
   })
+
+  it('大寫副檔名的圖片網址仍正確辨識為圖片（回歸：曾經因缺少 i flag 被誤判為文字）', () => {
+    const wrapper = mount(BasePageHeader, {
+      props: {
+        title: '財務管理',
+        icon: '/finance.PNG',
+      },
+    })
+
+    expect(wrapper.find('img').exists()).toBe(true)
+    expect(wrapper.find('img').attributes('src')).toBe('/finance.PNG')
+  })
 })

@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import type { ApexOptions } from 'apexcharts'
+import type { AnalyticsSegmentedControlOption } from '../AnalyticsSegmentedControl.vue'
 import type { ExerciseTrendChartModel, TrendMetricMode } from '../../types'
 import { buildWorkoutTrendChartOptions } from '../../utils/workoutTrendChartAxis'
 
-const METRIC_MODE_BUTTONS: ReadonlyArray<{ key: TrendMetricMode; label: string }> = [
-  { key: 'weight', label: '重量' },
-  { key: 'volume', label: '容量' },
-  { key: 'both', label: '雙序列' },
+const METRIC_MODE_OPTIONS: ReadonlyArray<AnalyticsSegmentedControlOption> = [
+  { value: 'weight', label: '重量' },
+  { value: 'volume', label: '容量' },
+  { value: 'both', label: '雙序列' },
 ]
 
 const props = defineProps<{
@@ -15,6 +16,10 @@ const props = defineProps<{
 }>()
 
 const trendMetricMode = defineModel<TrendMetricMode>({ required: true })
+
+const handleMetricModeChange = (value: string): void => {
+  trendMetricMode.value = value as TrendMetricMode
+}
 
 const chartOptions = computed<ApexOptions>(() => {
   if (!props.chart || props.chart.series.length === 0) {
@@ -26,22 +31,12 @@ const chartOptions = computed<ApexOptions>(() => {
 
 <template>
   <div class="space-y-4">
-    <div class="flex flex-wrap justify-center gap-2">
-      <button
-        v-for="mode in METRIC_MODE_BUTTONS"
-        :key="mode.key"
-        type="button"
-        class="px-3 py-1.5 rounded-lg text-sm font-bold border transition-all"
-        :class="
-          trendMetricMode === mode.key
-            ? 'bg-indigo-600 text-white border-indigo-600'
-            : 'bg-white dark:bg-zinc-900 text-gray-600 dark:text-zinc-300 border-gray-200 dark:border-zinc-700'
-        "
-        @click="trendMetricMode = mode.key"
-      >
-        {{ mode.label }}
-      </button>
-    </div>
+    <AnalyticsSegmentedControl
+      :options="METRIC_MODE_OPTIONS"
+      :model-value="trendMetricMode"
+      :hover-inactive="false"
+      @update:model-value="handleMetricModeChange"
+    />
 
     <div v-if="chart">
       <div v-if="chart.series.length === 0">

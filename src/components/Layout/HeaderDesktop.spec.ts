@@ -108,7 +108,11 @@ describe('HeaderDesktop', () => {
     mocks.push.mockReset()
     Object.defineProperty(window, 'matchMedia', {
       configurable: true,
-      value: vi.fn().mockReturnValue({ matches: false }),
+      value: vi.fn().mockReturnValue({
+        matches: false,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      }),
     })
   })
 
@@ -158,16 +162,47 @@ describe('HeaderDesktop', () => {
     mocks.user = { username: 'kai' }
     Object.defineProperty(window, 'matchMedia', {
       configurable: true,
-      value: vi.fn().mockReturnValue({ matches: true }),
+      value: vi.fn().mockReturnValue({
+        matches: true,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      }),
     })
     const touchWrapper = mountHeader()
     expect(touchWrapper.getComponent(ElDropdownStub).props('trigger')).toBe('click')
 
     Object.defineProperty(window, 'matchMedia', {
       configurable: true,
-      value: vi.fn().mockReturnValue({ matches: false }),
+      value: vi.fn().mockReturnValue({
+        matches: false,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      }),
     })
     const pointerWrapper = mountHeader()
     expect(pointerWrapper.getComponent(ElDropdownStub).props('trigger')).toBe('hover')
+  })
+
+  it('輸入裝置於掛載後變更時，透過 matchMedia change 事件即時更新 trigger', async () => {
+    mocks.user = { username: 'kai' }
+    let changeHandler: ((event: { matches: boolean }) => void) | undefined
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      value: vi.fn().mockReturnValue({
+        matches: false,
+        addEventListener: vi.fn((_event: string, handler: (event: { matches: boolean }) => void) => {
+          changeHandler = handler
+        }),
+        removeEventListener: vi.fn(),
+      }),
+    })
+
+    const wrapper = mountHeader()
+    expect(wrapper.getComponent(ElDropdownStub).props('trigger')).toBe('hover')
+
+    changeHandler?.({ matches: true })
+    await flushPromises()
+
+    expect(wrapper.getComponent(ElDropdownStub).props('trigger')).toBe('click')
   })
 })

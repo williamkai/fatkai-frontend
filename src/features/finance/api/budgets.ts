@@ -1,5 +1,6 @@
 import request from '@/core/http/request'
 import type { PaginatedData } from '@/core/types'
+import { FINANCE_LOAD_ALL_PER_PAGE } from '../constants'
 import type {
   BudgetItem,
   BudgetQueryParams,
@@ -9,10 +10,9 @@ import type {
 } from '../types'
 
 export const financeBudgetAPI = {
-  // per_page=100: budgets 為 load-all 風格（無分頁 UI），對齊 accounts/categories 模式
   list: (params?: BudgetQueryParams) => {
     return request.get<PaginatedData<BudgetItem>>('/v1/finance/budgets/', {
-      params: { per_page: 100, ...params },
+      params: { per_page: FINANCE_LOAD_ALL_PER_PAGE, ...params },
     })
   },
 

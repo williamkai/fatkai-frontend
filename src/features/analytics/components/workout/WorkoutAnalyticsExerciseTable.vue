@@ -37,9 +37,8 @@ const getSetsForDate = (dateIndex: number): AnalyticsWorkoutSetDetail[] => {
 
 const formatSetDisplay = (set: AnalyticsWorkoutSetDetail): string => {
   if (set.display_text) return set.display_text
-  const weightStr = Number.isInteger(set.weight) ? String(set.weight) : String(set.weight)
   const rpeStr = set.rpe != null ? ` @RPE ${set.rpe}` : ''
-  return `${weightStr}kg x ${set.reps}${rpeStr}`
+  return `${set.weight}kg x ${set.reps}${rpeStr}`
 }
 
 const toggleExpandedDate = (date: string, dateIndex: number): void => {

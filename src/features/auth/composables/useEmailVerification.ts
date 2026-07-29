@@ -32,7 +32,7 @@ export function useEmailVerification(): UseEmailVerificationReturn {
   }
 
   const verifyToken = async (): Promise<void> => {
-    const token = route.query.token as string
+    const token = typeof route.query.token === 'string' ? route.query.token : undefined
 
     if (!token) {
       status.value = 'error'

@@ -32,6 +32,9 @@ const getPercentage = (summary: BudgetSummaryRead) => {
       <div class="flex items-center justify-between">
         <span class="text-sm font-semibold text-gray-700 dark:text-zinc-200 truncate">
           {{ summary.budget.name }}
+          <el-icon v-if="summary.is_over_total" class="text-red-500 align-middle ml-1">
+            <i-ep-warning-filled />
+          </el-icon>
         </span>
         <span
           class="text-xs font-bold shrink-0 ml-2"
@@ -42,6 +45,7 @@ const getPercentage = (summary: BudgetSummaryRead) => {
               ? `${maskAmount(formatFinanceCurrency('$', Number(summary.total_spent)))} / ${maskAmount(formatFinanceCurrency('$', Number(summary.total_limit)))}`
               : maskAmount(formatFinanceCurrency('$', Number(summary.total_spent)))
           }}
+          <span v-if="summary.is_over_total" class="ml-1">（超支）</span>
         </span>
       </div>
       <el-progress

@@ -17,6 +17,7 @@ export function useGoogleCallbackFlow(): UseGoogleCallbackFlowReturn {
   const statusMessage = ref('正在完成 Google 登入…')
   const isError = ref(false)
   let redirectTimer: ReturnType<typeof setTimeout> | null = null
+  let isUnmounted = false
 
   const scheduleLoginRedirect = (): void => {
     if (redirectTimer) clearTimeout(redirectTimer)
@@ -25,9 +26,13 @@ export function useGoogleCallbackFlow(): UseGoogleCallbackFlowReturn {
     }, 2000)
   }
 
+  /** route.query 的值可能是 string | null | (string|null)[]；只接受單一字串，其餘視為缺少參數 */
+  const asSingleQueryString = (value: unknown): string | undefined =>
+    typeof value === 'string' ? value : undefined
+
   onMounted(async () => {
-    const code = route.query.code as string | undefined
-    const state = route.query.state as string | undefined
+    const code = asSingleQueryString(route.query.code)
+    const state = asSingleQueryString(route.query.state)
     const savedState = sessionStorage.getItem('google_oauth_state')
 
     if (!code || !state) {
@@ -48,6 +53,8 @@ export function useGoogleCallbackFlow(): UseGoogleCallbackFlowReturn {
     sessionStorage.removeItem('google_oauth_state')
 
     const data = await googleCallback(code, state)
+    if (isUnmounted) return
+
     if (data) {
       authStore.loginSuccess(data)
       try {
@@ -64,7 +71,8 @@ export function useGoogleCallbackFlow(): UseGoogleCallbackFlowReturn {
     }
   })
 
-  onBeforeUnmount(() => {
+  onUnmounted(() => {
+    isUnmounted = true
     if (redirectTimer) clearTimeout(redirectTimer)
   })
 

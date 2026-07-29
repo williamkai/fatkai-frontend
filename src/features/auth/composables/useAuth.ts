@@ -11,6 +11,9 @@ import type {
   VerifyEmailData,
 } from '../types'
 
+/** Google OAuth 授權頁的合法來源；防止後端回應被竄改或遭 MITM 置換為釣魚網址 */
+const GOOGLE_OAUTH_ORIGIN = 'https://accounts.google.com'
+
 export interface UseAuthReturn {
   isLoading: Ref<boolean>
   login: (data: LoginData) => Promise<TokenPayload | null>
@@ -130,6 +133,19 @@ export function useAuth(): UseAuthReturn {
         isLoading.value = false
         return
       }
+      let authorizationOrigin = ''
+      try {
+        authorizationOrigin = new URL(res.data.authorization_url).origin
+      } catch {
+        authorizationOrigin = ''
+      }
+
+      if (authorizationOrigin !== GOOGLE_OAUTH_ORIGIN) {
+        ElMessage.error('Google 登入失敗：驗證位址異常')
+        isLoading.value = false
+        return
+      }
+
       sessionStorage.setItem('google_oauth_state', res.data.state)
       // 跳轉後頁面離開，isLoading 不需 finally 重設
       window.location.href = res.data.authorization_url

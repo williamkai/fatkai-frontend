@@ -82,7 +82,6 @@ watch(
   () => {
     void renderPreview()
   },
-  { deep: true },
 )
 
 onUnmounted(() => {

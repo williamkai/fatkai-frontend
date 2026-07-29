@@ -103,6 +103,70 @@ describe('AccountFormDialog', () => {
     expect(wrapper.emitted('submit')?.[0]).toEqual([{ name: '新帳戶', note: '新備註' }, 7])
   })
 
+  it('編輯信用卡帳戶時預填現有 settings，修改後併入更新 payload', async () => {
+    const account = createFinanceAccount({
+      id: 9,
+      name: '信用卡帳戶',
+      account_type: 'credit_card',
+      account_nature: 'liability',
+      credit_card_settings: {
+        id: 1,
+        credit_limit: 50000,
+        billing_day: 5,
+        payment_due_day: 20,
+        default_payment_account_id: null,
+      },
+    })
+    const wrapper = mountDialog({ modelValue: true, editData: account })
+    const model = formModel(wrapper)
+
+    expect(model.credit_card_settings).toEqual({
+      credit_limit: '50000',
+      billing_day: 5,
+      payment_due_day: 20,
+      default_payment_account_id: null,
+    })
+    expect(wrapper.text()).toContain('信用卡設定')
+
+    if (!model.credit_card_settings) throw new Error('Credit card settings were not created')
+    model.credit_card_settings.credit_limit = '80000'
+    model.note = '調整額度'
+    await wrapper.get('[data-test="confirm"]').trigger('click')
+
+    expect(wrapper.emitted('submit')?.[0]).toEqual([
+      {
+        name: '信用卡帳戶',
+        note: '調整額度',
+        credit_card_settings: {
+          credit_limit: '80000',
+          billing_day: 5,
+          payment_due_day: 20,
+          default_payment_account_id: null,
+        },
+      },
+      9,
+    ])
+  })
+
+  it('編輯尚未建立 settings 的信用卡帳戶時，顯示空白表單供補填', () => {
+    const account = createFinanceAccount({
+      id: 11,
+      account_type: 'credit_card',
+      account_nature: 'liability',
+      credit_card_settings: null,
+    })
+    const wrapper = mountDialog({ modelValue: true, editData: account })
+    const model = formModel(wrapper)
+
+    expect(model.credit_card_settings).toEqual({
+      credit_limit: null,
+      billing_day: null,
+      payment_due_day: null,
+      default_payment_account_id: null,
+    })
+    expect(wrapper.text()).toContain('信用卡設定')
+  })
+
   it('loading 時忽略程式化 confirm，並轉送關閉狀態', async () => {
     const wrapper = mountDialog({ modelValue: true, loading: true })
 

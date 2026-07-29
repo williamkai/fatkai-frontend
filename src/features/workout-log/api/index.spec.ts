@@ -61,30 +61,4 @@ describe('workoutLogAPI', () => {
 
     expect(mocks.delete).toHaveBeenCalledWith('/v1/workout-logs/9')
   })
-
-  it('getFiltersMetadata 傳送必要日期區間', () => {
-    const params = {
-      start_date: '2026-07-01',
-      end_date: '2026-07-31',
-    }
-
-    workoutLogAPI.getFiltersMetadata(params)
-
-    expect(mocks.get).toHaveBeenCalledWith('/v1/workout-logs/filters/metadata', {
-      params,
-    })
-  })
-
-  it('getDashboard 以 POST 傳送聚合條件', () => {
-    const payload = {
-      start_date: '2026-07-01',
-      end_date: '2026-07-31',
-      exercise_ids: [1, 2],
-      min_weight_thresholds: { 1: 100 },
-    }
-
-    workoutLogAPI.getDashboard(payload)
-
-    expect(mocks.post).toHaveBeenCalledWith('/v1/workout-logs/dashboard', payload)
-  })
 })

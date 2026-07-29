@@ -1,17 +1,13 @@
 <script setup lang="ts">
-import type { NotePublicQueryParams } from '../types'
-
 const router = useRouter()
 const {
   isLoading,
   notes,
   total,
-  queryParams: _queryParams,
+  queryParams,
   handleSearch,
   changePage,
 } = usePublicNoteList()
-
-const queryParams = _queryParams as Required<NotePublicQueryParams>
 
 const goToDetail = (id: number): void => {
   void router.push({ name: 'PublicNoteDetail', params: { id } })
@@ -29,9 +25,10 @@ const goToDetail = (id: number): void => {
     />
 
     <BaseListToolbar
-      v-model:keyword="queryParams.keyword"
+      :keyword="queryParams.keyword ?? ''"
       placeholder="搜尋公開文章..."
       :show-view-mode="false"
+      @update:keyword="queryParams.keyword = $event"
       @search="handleSearch"
     />
 
@@ -54,13 +51,12 @@ const goToDetail = (id: number): void => {
         />
       </div>
 
-      <div v-if="total > queryParams.per_page" class="flex justify-center mt-8">
-        <el-pagination
-          v-model:current-page="queryParams.page"
-          :page-size="queryParams.per_page"
+      <div class="flex justify-center mt-8">
+        <BasePagination
           :total="total"
-          layout="prev, pager, next"
-          @current-change="changePage"
+          :page-size="queryParams.per_page || 12"
+          v-model:current-page="queryParams.page!"
+          @change="changePage"
         />
       </div>
     </div>

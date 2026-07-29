@@ -14,7 +14,7 @@ const mocks = vi.hoisted(() => ({
   submitAndClose: vi.fn(),
 }))
 
-const user = createAdminUser()
+let user: ReturnType<typeof createAdminUser>
 
 vi.mock('../composables/useAdminUser', () => ({
   useAdminUser: () => ({
@@ -63,6 +63,7 @@ const BaseFormDialogStub = defineComponent({
 describe('AdminUserView', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    user = createAdminUser()
   })
 
   it('顯示使用者並轉送具名稱的停權與角色編輯操作', async () => {
@@ -121,7 +122,7 @@ describe('AdminUserView', () => {
   })
 
   it('管理員角色使用醒目狀態樣式', () => {
-    user.role_name = UserRole.ADMIN
+    user = createAdminUser({ role_name: UserRole.ADMIN })
     const wrapper = mount(AdminUserView, {
       global: {
         stubs: {
@@ -143,6 +144,5 @@ describe('AdminUserView', () => {
 
     expect(wrapper.text()).toContain('admin')
     expect(wrapper.find('.bg-orange-100').exists()).toBe(true)
-    user.role_name = UserRole.USER
   })
 })

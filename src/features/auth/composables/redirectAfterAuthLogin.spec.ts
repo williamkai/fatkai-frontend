@@ -27,6 +27,7 @@ function createUser(gender: string | null): UserInfo {
 describe('redirectAfterAuthLogin', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mocks.push.mockResolvedValue(undefined)
   })
 
   it('基本資料已有性別時只以站內 route name 導向首頁', () => {
@@ -39,5 +40,18 @@ describe('redirectAfterAuthLogin', () => {
     redirectAfterAuthLogin(createUser(gender))
 
     expect(mocks.push).toHaveBeenCalledWith({ name: 'OnboardingIntro' })
+  })
+
+  it('導向失敗時記錄錯誤而非拋出未處理的 rejection', async () => {
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const error = new Error('navigation aborted')
+    mocks.push.mockRejectedValueOnce(error)
+
+    redirectAfterAuthLogin(createUser('male'))
+    await Promise.resolve()
+    await Promise.resolve()
+
+    expect(consoleErrorSpy).toHaveBeenCalledWith('[redirectAfterAuthLogin] 導向失敗', error)
+    consoleErrorSpy.mockRestore()
   })
 })

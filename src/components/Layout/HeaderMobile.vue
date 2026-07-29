@@ -15,7 +15,7 @@ const emit = defineEmits<{
 const authStore = useAuthStore()
 const { logout } = useAuth()
 
-const handleLogout = async () => {
+const handleLogout = async (): Promise<void> => {
   emit('close')
   await logout()
 }
@@ -54,7 +54,7 @@ const groupTitleClass = 'text-xs font-bold text-gray-400 uppercase tracking-wide
           <RouterLink
             v-for="child in link.children"
             :key="child.path"
-            :to="child.path!"
+            :to="child.path"
             @click="emit('close')"
             :class="mobileLinkClass"
           >
@@ -64,7 +64,7 @@ const groupTitleClass = 'text-xs font-bold text-gray-400 uppercase tracking-wide
 
         <RouterLink
           v-else
-          :to="link.path!"
+          :to="link.path"
           @click="emit('close')"
           :class="mobileLinkClass.replace('ml-2', '')"
         >

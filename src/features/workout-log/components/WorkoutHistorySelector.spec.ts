@@ -22,7 +22,7 @@ const DrawerStub = defineComponent({
 
 const CardStub = defineComponent({
   name: 'WorkoutLogCard',
-  props: { log: { type: Object, required: true } },
+  props: { log: { type: Object, required: true }, showDelete: { type: Boolean, default: true } },
   emits: { click: (): boolean => true },
   setup(props, { emit }) {
     return () =>
@@ -30,6 +30,7 @@ const CardStub = defineComponent({
         'button',
         {
           'data-log-id': (props.log as { id: number }).id,
+          'data-show-delete': props.showDelete,
           onClick: () => emit('click'),
         },
         'select',
@@ -96,6 +97,7 @@ describe('WorkoutHistorySelector', () => {
     mocks.createState.mockReturnValue(state)
     const wrapper = mountSelector()
 
+    expect(wrapper.get('[data-log-id="100"]').attributes('data-show-delete')).toBe('false')
     await wrapper.get('[data-log-id="100"]').trigger('click')
     expect(wrapper.emitted('select')?.[0]).toEqual([log])
     expect(wrapper.emitted('update:visible')?.[0]).toEqual([false])

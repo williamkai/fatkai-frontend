@@ -135,6 +135,12 @@ const {
           </template>
         </el-table-column>
       </el-table>
+
+      <BaseEmptyState
+        v-if="!isLoading && userList.length === 0"
+        title="沒有符合條件的使用者"
+        description="請調整搜尋條件後再試一次"
+      />
     </div>
 
     <BasePagination

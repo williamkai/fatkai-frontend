@@ -1,32 +1,17 @@
 <script setup lang="ts">
 import { formatUtcIsoToLocalYmd } from '@/core/utils/date'
-import type { TransactionItem, TransactionType } from '../types'
+import {
+  TRANSACTION_AMOUNT_SIGN,
+  TRANSACTION_TYPE_DISPLAY_MAP,
+} from '../constants/transactionType'
+import type { TransactionItem } from '../types'
 import { formatFinanceCurrency } from '../utils/formatFinanceAmount'
 
 const { dashboard, isLoading, fetchDashboard } = useFinanceDashboard()
 const { maskAmount } = useFinancePrivacy()
 
-const TYPE_COLOR_MAP: Record<TransactionType, string> = {
-  income: 'text-green-600 dark:text-green-400',
-  expense: 'text-red-500 dark:text-red-400',
-  transfer: 'text-blue-500 dark:text-blue-400',
-  adjustment_add: 'text-teal-600 dark:text-teal-400',
-  adjustment_sub: 'text-orange-500 dark:text-orange-400',
-}
-
-const TYPE_ICON_MAP: Record<TransactionType, string> = {
-  income: '↑',
-  expense: '↓',
-  transfer: '⇄',
-  adjustment_add: '▲',
-  adjustment_sub: '▼',
-}
-
 const formatTransactionAmount = (tx: TransactionItem) => {
-  const type = tx.transaction_type
-  let sign = ''
-  if (type === 'income' || type === 'adjustment_add') sign = '+'
-  else if (type === 'expense' || type === 'adjustment_sub') sign = '-'
+  const sign = TRANSACTION_AMOUNT_SIGN[tx.transaction_type]
   return maskAmount(`${sign}${formatFinanceCurrency('$', Number(tx.amount))}`)
 }
 
@@ -79,7 +64,7 @@ const formatDate = (dateStr: string) => {
                   <div
                     class="w-8 h-8 rounded-lg bg-gray-100 dark:bg-zinc-700 flex items-center justify-center text-sm shrink-0"
                   >
-                    {{ TYPE_ICON_MAP[tx.transaction_type] ?? '·' }}
+                    {{ TRANSACTION_TYPE_DISPLAY_MAP[tx.transaction_type].icon }}
                   </div>
                   <div class="flex-1 min-w-0">
                     <p class="text-sm font-semibold text-gray-800 dark:text-zinc-100 truncate">
@@ -91,7 +76,7 @@ const formatDate = (dateStr: string) => {
                   </div>
                   <span
                     class="text-sm font-bold tabular-nums"
-                    :class="TYPE_COLOR_MAP[tx.transaction_type]"
+                    :class="TRANSACTION_TYPE_DISPLAY_MAP[tx.transaction_type].color"
                   >
                     {{ formatTransactionAmount(tx) }}
                   </span>

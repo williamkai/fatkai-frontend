@@ -29,7 +29,7 @@ export const authAPI = {
   resendVerification: (data: ResendVerificationData) => {
     return request.post<Record<string, string>>('/v1/auth/resend-verification', data)
   },
-  logout: () => request.post('/v1/auth/logout'),
+  logout: () => request.post<Record<string, string>>('/v1/auth/logout'),
 
   googleLogin: () => request.get<GoogleLoginUrlResponse>('/v1/auth/google/login'),
 

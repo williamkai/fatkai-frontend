@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { ApexOptions } from 'apexcharts'
+import type { AnalyticsSegmentedControlOption } from '../AnalyticsSegmentedControl.vue'
 import type {
   DietAnalyticsDailyRow,
   DietAnalyticsMonthBucket,
@@ -17,14 +18,14 @@ interface SelectedMonth {
 const CALORIES_FALLBACK = { min: 0, max: 3000 }
 const MACROS_FALLBACK = { min: 0, max: 300 }
 
-const MONTH_CHART_MODE_BUTTONS: ReadonlyArray<{ key: DietMonthChartMode; label: string }> = [
-  { key: 'calories', label: '熱量' },
-  { key: 'macros', label: '三大營養素' },
+const MONTH_CHART_MODE_OPTIONS: ReadonlyArray<AnalyticsSegmentedControlOption> = [
+  { value: 'calories', label: '熱量' },
+  { value: 'macros', label: '三大營養素' },
 ]
 
-const TREND_CHART_MODE_BUTTONS: ReadonlyArray<{ key: DietChartMode; label: string }> = [
-  { key: 'calories', label: '熱量' },
-  { key: 'macros', label: '三大營養素' },
+const TREND_CHART_MODE_OPTIONS: ReadonlyArray<AnalyticsSegmentedControlOption> = [
+  { value: 'calories', label: '熱量' },
+  { value: 'macros', label: '三大營養素' },
 ]
 
 const props = defineProps<{
@@ -47,32 +48,49 @@ const monthBucketMap = computed(() => {
   return map
 })
 
+type MonthlyAverageField = Extract<
+  keyof DietAnalyticsMonthBucket,
+  | 'avg_calories_per_logged_day'
+  | 'avg_protein_per_logged_day'
+  | 'avg_fat_per_logged_day'
+  | 'avg_carbohydrates_per_logged_day'
+>
+
+/** 依月份鍵取出各月某項平均值，缺資料的月份補 null */
+function pickMonthly(
+  items: MonthInRange[],
+  bucketMap: Map<string, DietAnalyticsMonthBucket>,
+  field: MonthlyAverageField,
+): Array<number | null> {
+  return items.map((item) => bucketMap.get(item.key)?.[field] ?? null)
+}
+
 const monthBarChart = computed(() => {
   const categories = props.monthsInRange.map((item) => item.label)
 
   if (monthChartMode.value === 'calories') {
-    const data = props.monthsInRange.map((item) => {
-      const bucket = monthBucketMap.value.get(item.key)
-      return bucket?.avg_calories_per_logged_day ?? null
-    })
+    const data = pickMonthly(
+      props.monthsInRange,
+      monthBucketMap.value,
+      'avg_calories_per_logged_day',
+    )
     return {
       categories,
       series: [{ name: '平均熱量 (kcal)', data }],
     }
   }
 
-  const proteinData = props.monthsInRange.map((item) => {
-    const bucket = monthBucketMap.value.get(item.key)
-    return bucket?.avg_protein_per_logged_day ?? null
-  })
-  const fatData = props.monthsInRange.map((item) => {
-    const bucket = monthBucketMap.value.get(item.key)
-    return bucket?.avg_fat_per_logged_day ?? null
-  })
-  const carbData = props.monthsInRange.map((item) => {
-    const bucket = monthBucketMap.value.get(item.key)
-    return bucket?.avg_carbohydrates_per_logged_day ?? null
-  })
+  const proteinData = pickMonthly(
+    props.monthsInRange,
+    monthBucketMap.value,
+    'avg_protein_per_logged_day',
+  )
+  const fatData = pickMonthly(props.monthsInRange, monthBucketMap.value, 'avg_fat_per_logged_day')
+  const carbData = pickMonthly(
+    props.monthsInRange,
+    monthBucketMap.value,
+    'avg_carbohydrates_per_logged_day',
+  )
 
   return {
     categories,
@@ -138,6 +156,14 @@ const trendChartOptions = computed<ApexOptions>(() => {
   }
 })
 
+const handleMonthChartModeChange = (value: string): void => {
+  monthChartMode.value = value as DietMonthChartMode
+}
+
+const handleChartModeChange = (value: string): void => {
+  chartMode.value = value as DietChartMode
+}
+
 const trendTitle = computed(() => {
   if (!props.selectedMonth) return '每日趨勢'
   return `${props.selectedMonth.year} 年 ${props.selectedMonth.month} 月每日趨勢`
@@ -149,22 +175,12 @@ const trendTitle = computed(() => {
     <BaseCard class="space-y-3">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <h3 class="font-bold text-base sm:text-lg">{{ monthBarTitle }}</h3>
-        <div class="flex gap-2">
-          <button
-            v-for="mode in MONTH_CHART_MODE_BUTTONS"
-            :key="mode.key"
-            type="button"
-            class="px-3 py-1.5 rounded-lg text-sm font-bold border transition-all"
-            :class="
-              monthChartMode === mode.key
-                ? 'bg-indigo-600 text-white border-indigo-600'
-                : 'bg-white dark:bg-zinc-900 text-gray-600 dark:text-zinc-300 border-gray-200 dark:border-zinc-700 hover:bg-indigo-50 dark:hover:bg-zinc-800'
-            "
-            @click="monthChartMode = mode.key"
-          >
-            {{ mode.label }}
-          </button>
-        </div>
+        <AnalyticsSegmentedControl
+          :options="MONTH_CHART_MODE_OPTIONS"
+          :model-value="monthChartMode"
+          container-class="flex gap-2"
+          @update:model-value="handleMonthChartModeChange"
+        />
       </div>
       <BaseEmptyState
         v-if="monthsInRange.length === 0"
@@ -185,22 +201,12 @@ const trendTitle = computed(() => {
     <BaseCard class="space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <h3 class="font-bold text-base sm:text-lg">{{ trendTitle }}</h3>
-        <div class="flex gap-2">
-          <button
-            v-for="mode in TREND_CHART_MODE_BUTTONS"
-            :key="mode.key"
-            type="button"
-            class="px-3 py-1.5 rounded-lg text-sm font-bold border transition-all"
-            :class="
-              chartMode === mode.key
-                ? 'bg-indigo-600 text-white border-indigo-600'
-                : 'bg-white dark:bg-zinc-900 text-gray-600 dark:text-zinc-300 border-gray-200 dark:border-zinc-700 hover:bg-indigo-50 dark:hover:bg-zinc-800'
-            "
-            @click="chartMode = mode.key"
-          >
-            {{ mode.label }}
-          </button>
-        </div>
+        <AnalyticsSegmentedControl
+          :options="TREND_CHART_MODE_OPTIONS"
+          :model-value="chartMode"
+          container-class="flex gap-2"
+          @update:model-value="handleChartModeChange"
+        />
       </div>
 
       <BaseEmptyState

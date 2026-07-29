@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   createState: vi.fn(),
   handleDelete: vi.fn(),
   handleSubmit: vi.fn(),
+  handleValidationError: vi.fn(),
   openCreate: vi.fn(),
   openEdit: vi.fn(),
 }))
@@ -47,6 +48,20 @@ const BudgetCardStub = defineComponent({
   },
 })
 
+const BudgetFormDialogStub = defineComponent({
+  name: 'BudgetFormDialog',
+  emits: {
+    'validation-error': (message: string): boolean => message.length > 0,
+  },
+  setup(_, { emit }) {
+    return () =>
+      h('button', {
+        'data-test': 'trigger-validation-error',
+        onClick: () => emit('validation-error', '每個分類預算項目都必須填入有效的正數金額'),
+      })
+  },
+})
+
 function setState(hasData: boolean): void {
   const active = createBudgetSummary()
   const inactive = createFinanceBudget({ id: 6, is_active: false })
@@ -56,6 +71,7 @@ function setState(hasData: boolean): void {
     expenseCategories: computed(() => [createFinanceCategory()]),
     handleDelete: mocks.handleDelete,
     handleSubmit: mocks.handleSubmit,
+    handleValidationError: mocks.handleValidationError,
     inactiveBudgets: computed(() => (hasData ? [inactive] : [])),
     isSubmitting: ref(false),
     list: ref(hasData ? [active.budget, inactive] : []),
@@ -109,5 +125,25 @@ describe('FinanceBudgetView', () => {
     await wrapper.get('[data-test="delete-6"]').trigger('click')
     expect(mocks.openEdit).toHaveBeenCalledWith(5)
     expect(mocks.handleDelete).toHaveBeenCalledWith(6)
+  })
+
+  it('BudgetFormDialog 的驗證失敗事件轉送給 composable 處理', async () => {
+    setState(false)
+    const wrapper = mount(FinanceBudgetView, {
+      global: {
+        stubs: {
+          BaseEmptyState: BaseEmptyStateStub,
+          BaseLoading: true,
+          BudgetFormDialog: BudgetFormDialogStub,
+          ElIcon: true,
+        },
+      },
+    })
+
+    await wrapper.get('[data-test="trigger-validation-error"]').trigger('click')
+
+    expect(mocks.handleValidationError).toHaveBeenCalledWith(
+      '每個分類預算項目都必須填入有效的正數金額',
+    )
   })
 })

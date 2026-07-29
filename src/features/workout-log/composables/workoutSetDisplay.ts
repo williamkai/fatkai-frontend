@@ -2,9 +2,8 @@ import type { WorkoutSetItem } from '../types'
 
 /** 單組動作顯示文字（例如「45kg × 10 @RPE 8」） */
 export function formatWorkoutSetLine(set: WorkoutSetItem): string {
-  const weightStr = Number.isInteger(set.weight) ? String(set.weight) : String(set.weight)
   const rpeStr = set.rpe != null ? ` @RPE ${set.rpe}` : ''
-  return `${weightStr}kg × ${set.reps}${rpeStr}`
+  return `${set.weight}kg × ${set.reps}${rpeStr}`
 }
 
 export interface WorkoutExerciseGroup {

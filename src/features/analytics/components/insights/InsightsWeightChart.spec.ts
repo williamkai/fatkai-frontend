@@ -1,12 +1,8 @@
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import {
-  createEnergyBalanceInsightsResponse,
-  createInsightsDaily,
-  createInsightsGoalProgress,
-} from '../../test/fixtures'
-import type { InsightsDailyPoint, InsightsGoalProgress, InsightsMeta } from '../../types'
+import { createInsightsDaily, createInsightsGoalProgress } from '../../test/fixtures'
+import type { InsightsDailyPoint, InsightsGoalProgress } from '../../types'
 import InsightsWeightChart from './InsightsWeightChart.vue'
 
 const mocks = vi.hoisted(() => ({
@@ -47,7 +43,6 @@ const BaseEmptyStateStub = defineComponent({
 
 interface WeightChartProps {
   daily: InsightsDailyPoint[]
-  meta: InsightsMeta
   goalProgress?: InsightsGoalProgress | null
 }
 
@@ -55,7 +50,6 @@ function mountChart(overrides: Partial<WeightChartProps> = {}): VueWrapper {
   return mount(InsightsWeightChart, {
     props: {
       daily: [createInsightsDaily()],
-      meta: createEnergyBalanceInsightsResponse().meta,
       goalProgress: null,
       ...overrides,
     },

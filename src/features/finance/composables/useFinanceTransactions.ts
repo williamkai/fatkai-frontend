@@ -26,7 +26,9 @@ async function promptReactivateArchivedAccounts(transaction: TransactionItem): P
       '帳戶已封存',
       { confirmButtonText: '重新啟用', cancelButtonText: '取消', type: 'warning' },
     )
-  } catch {
+  } catch (error: unknown) {
+    if (error === 'cancel' || error === 'close') return
+    showComposableApiErrorToast(error, '確認視窗發生非預期錯誤')
     return
   }
 

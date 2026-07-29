@@ -96,6 +96,13 @@ export interface PartitionAccountData {
   allocate_amount?: string
 }
 
+/** AccountPartitionDialog 表單送出的原始欄位（allocateAmount 為表單命名，經 composable 轉為 API 的 allocate_amount） */
+export interface AccountPartitionSubmitPayload {
+  name: string
+  note?: string
+  allocateAmount?: string
+}
+
 export interface AccountQueryParams {
   page?: number
   per_page?: number

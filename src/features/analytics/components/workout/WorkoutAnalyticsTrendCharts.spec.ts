@@ -1,6 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import { describe, expect, it } from 'vitest'
+import AnalyticsSegmentedControl from '../AnalyticsSegmentedControl.vue'
 import type { ExerciseTrendChartModel } from '../../types'
 import WorkoutAnalyticsTrendCharts from './WorkoutAnalyticsTrendCharts.vue'
 
@@ -48,6 +49,7 @@ function mountCharts(chart: ExerciseTrendChartModel | null) {
       yAxisTitle: '重量 / 容量',
     },
     global: {
+      components: { AnalyticsSegmentedControl },
       stubs: {
         BaseChart: BaseChartStub,
         BaseEmptyState: BaseEmptyStateStub,

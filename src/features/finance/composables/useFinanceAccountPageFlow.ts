@@ -1,7 +1,11 @@
 import type { ComputedRef, Ref } from 'vue'
 
-import type { AccountPartitionSubmitPayload } from '../components/AccountPartitionDialog.vue'
-import type { AccountItem, CreateAccountData, UpdateAccountData } from '../types'
+import type {
+  AccountItem,
+  AccountPartitionSubmitPayload,
+  CreateAccountData,
+  UpdateAccountData,
+} from '../types'
 import {
   buildBookableAccountOptions,
   filterBookableAccounts,

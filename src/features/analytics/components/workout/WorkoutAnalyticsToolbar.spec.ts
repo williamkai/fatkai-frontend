@@ -1,6 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
+import BaseDateRangePicker from '@/components/Base/BaseDateRangePicker.vue'
 import { createWorkoutMetadata } from '../../test/fixtures'
 import WorkoutAnalyticsToolbar from './WorkoutAnalyticsToolbar.vue'
 
@@ -82,6 +83,7 @@ function mountToolbar() {
       loading: false,
     },
     global: {
+      components: { BaseDateRangePicker },
       stubs: {
         BaseCard: BaseCardStub,
         ElButton: ElButtonStub,

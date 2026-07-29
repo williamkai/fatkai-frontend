@@ -8,15 +8,12 @@ import type {
 } from '../types'
 
 export const adminModuleAPI = {
-  listModules: () => request.get<SystemModuleItem[]>('/v1/admin/modules'),
+  listModules: () => request.get<SystemModuleItem[]>('/v1/admin/modules/'),
 
   updateModule: (id: number, data: UpdateSystemModuleData) =>
     request.patch<SystemModuleItem>(`/v1/admin/modules/${id}`, data),
 
   // User module permissions
-  getUserModules: (userId: number) =>
-    request.get<UserModuleAccessItem[]>(`/v1/admin/modules/users/${userId}/modules`),
-
   grantModule: (userId: number, moduleCode: string) =>
     request.post<UserModuleAccessItem>(`/v1/admin/modules/users/${userId}/modules/grant`, {
       module_code: moduleCode,

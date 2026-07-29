@@ -1,6 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import { describe, expect, it } from 'vitest'
+import AnalyticsSegmentedControl from '../AnalyticsSegmentedControl.vue'
 import AnalyticsModuleTabs from './AnalyticsModuleTabs.vue'
 
 const BaseCardStub = defineComponent({
@@ -22,6 +23,7 @@ describe('AnalyticsModuleTabs', () => {
         ],
       },
       global: {
+        components: { AnalyticsSegmentedControl },
         stubs: {
           BaseCard: BaseCardStub,
         },

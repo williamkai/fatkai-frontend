@@ -49,6 +49,9 @@ export function syncFromUserDetail(detail: UserDetail): void {
 }
 
 export function clearPreferencesSession(): void {
+  if (loadedForUserUuid) {
+    localStorage.removeItem(buildCacheKey(loadedForUserUuid))
+  }
   preferencesState.value = null
   loadedForUserUuid = null
 }

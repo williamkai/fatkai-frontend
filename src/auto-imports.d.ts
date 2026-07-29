@@ -148,6 +148,7 @@ declare global {
   const usePublicNote: typeof import('./features/note/composables/usePublicNote').usePublicNote
   const usePublicNoteDetailPageFlow: typeof import('./features/note/composables/usePublicNoteDetailPageFlow').usePublicNoteDetailPageFlow
   const usePublicNoteList: typeof import('./features/note/composables/usePublicNoteList').usePublicNoteList
+  const useReactiveToday: typeof import('./composables/useReactiveToday').useReactiveToday
   const useRegistrationFlow: typeof import('./features/auth/composables/useRegistrationFlow').useRegistrationFlow
   const useResendVerificationFlow: typeof import('./features/auth/composables/useResendVerificationFlow').useResendVerificationFlow
   const useResponsiveDatePickerPlacement: typeof import('./composables/useResponsiveDatePickerPlacement').useResponsiveDatePickerPlacement
@@ -205,6 +206,9 @@ declare global {
     UseDebouncedCallbackReturn,
   } from './composables/useDebouncedCallback'
   import('./composables/useDebouncedCallback')
+  // @ts-ignore
+  export type { UseReactiveTodayReturn } from './composables/useReactiveToday'
+  import('./composables/useReactiveToday')
   // @ts-ignore
   export type {
     DatePickerPopperOptions,

@@ -1,29 +1,29 @@
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { financeCategoryAPI } from '../api'
-import type {
-  CategoryItem,
-  CategoryQueryParams,
-  CategoryType,
-  CreateCategoryData,
-  UpdateCategoryData,
-} from '../types'
+import type { CategoryItem, CategoryQueryParams, CreateCategoryData, UpdateCategoryData } from '../types'
+
+export interface UseFinanceCategoriesOptions {
+  /** 為 true 時於 onMounted 自動拉列表；嵌入頁（僅需既有分類做顯示）應維持預設 false 避免掛載即打 API */
+  fetchListOnMount?: boolean
+}
 
 export interface UseFinanceCategoriesReturn {
   allCategories: Ref<CategoryItem[]>
   incomeCategories: ComputedRef<CategoryItem[]>
   expenseCategories: ComputedRef<CategoryItem[]>
   isLoading: Ref<boolean>
-  fetchCategories: (type?: CategoryType) => Promise<void>
+  fetchCategories: () => Promise<void>
   createCategory: (data: CreateCategoryData) => Promise<boolean>
   updateCategory: (id: number, data: UpdateCategoryData) => Promise<boolean>
   deleteCategory: (id: number) => Promise<boolean>
 }
 
-export function useFinanceCategories(): UseFinanceCategoriesReturn {
+export function useFinanceCategories(
+  options?: UseFinanceCategoriesOptions,
+): UseFinanceCategoriesReturn {
   const {
     list: allCategories,
     isLoading,
-    queryParams,
     fetchData,
   } = useBaseList<CategoryItem, CategoryQueryParams>(financeCategoryAPI, { page: 1, per_page: 100 })
 
@@ -34,8 +34,9 @@ export function useFinanceCategories(): UseFinanceCategoriesReturn {
     allCategories.value.filter((c) => c.category_type === 'expense'),
   )
 
-  const fetchCategories = async (type?: CategoryType): Promise<void> => {
-    queryParams.category_type = type
+  // 分類全撈後於前端依 category_type 篩選（見上方 computed）；fetchData 本身不接受 type 篩選參數，
+  // 避免呼叫端漏帶參數時，靜默清掉 queryParams 上既有的篩選狀態
+  const fetchCategories = async (): Promise<void> => {
     await fetchData()
   }
 
@@ -85,7 +86,11 @@ export function useFinanceCategories(): UseFinanceCategoriesReturn {
     }
   }
 
-  onMounted(() => fetchCategories())
+  if (options?.fetchListOnMount) {
+    onMounted(() => {
+      void fetchCategories()
+    })
+  }
 
   return {
     allCategories,

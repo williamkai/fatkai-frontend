@@ -11,6 +11,7 @@ export interface UseDietBasketReturn {
   isBasketFull: ComputedRef<boolean>
   addToBasket: (food: FoodItem, date: string) => void
   removeFromBasket: (index: number) => void
+  updateBasketServing: (index: number, servingCount: number) => void
   clearBasket: () => void
   basketTotalCalories: ComputedRef<number>
 }
@@ -48,6 +49,13 @@ export function useDietBasket(): UseDietBasketReturn {
     basket.value.splice(index, 1)
   }
 
+  /** 由 composable 統一改動 basket 內部狀態，元件僅 emit，不直接改寫 prop 內部屬性 */
+  const updateBasketServing = (index: number, servingCount: number) => {
+    const item = basket.value[index]
+    if (!item || !Number.isFinite(servingCount)) return
+    item.serving_count = servingCount
+  }
+
   const clearBasket = () => {
     basket.value = []
   }
@@ -64,6 +72,7 @@ export function useDietBasket(): UseDietBasketReturn {
     isBasketFull,
     addToBasket,
     removeFromBasket,
+    updateBasketServing,
     clearBasket,
     basketTotalCalories,
   }

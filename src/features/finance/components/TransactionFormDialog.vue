@@ -18,6 +18,7 @@ import type {
 } from '../types'
 import { buildBookableAccountOptions, filterBookableAccounts } from '../utils/accountHierarchy'
 import { FINANCE_AMOUNT_WITH_CENTS, formatFinanceCurrency } from '../utils/formatFinanceAmount'
+import { createPositiveAmountValidator } from '../utils/positiveAmountValidator'
 
 const props = defineProps<{
   modelValue: boolean
@@ -115,11 +116,7 @@ const rules: FormRules = {
   amount: [
     { required: true, message: '請輸入金額', trigger: 'blur' },
     {
-      validator: (_rule: unknown, value: string, callback: (e?: Error) => void) => {
-        const num = Number(value)
-        if (isNaN(num) || num <= 0) callback(new Error('金額須大於 0'))
-        else callback()
-      },
+      validator: createPositiveAmountValidator('金額須大於 0'),
       trigger: 'blur',
     },
   ],

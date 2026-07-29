@@ -19,6 +19,7 @@ export interface UseFinanceBudgetPageFlowReturn {
   openCreate: () => void
   openEdit: (budgetId: number) => void
   handleSubmit: (data: CreateBudgetData | UpdateBudgetData, id?: number) => Promise<void>
+  handleValidationError: (message: string) => void
   handleDelete: (id: number) => Promise<void>
   activeSummaries: ComputedRef<BudgetSummaryRead[]>
   inactiveBudgets: ComputedRef<BudgetItem[]>
@@ -28,7 +29,7 @@ export interface UseFinanceBudgetPageFlowReturn {
 export function useFinanceBudgetPageFlow(): UseFinanceBudgetPageFlowReturn {
   const { list, summaries, isLoading, isSummaryLoading, createBudget, updateBudget, handleDelete } =
     useFinanceBudgets({ fetchListOnMount: true })
-  const { expenseCategories } = useFinanceCategories()
+  const { expenseCategories } = useFinanceCategories({ fetchListOnMount: true })
 
   const showDialog = ref(false)
   const editingItem = ref<BudgetItem | null>(null)
@@ -71,6 +72,10 @@ export function useFinanceBudgetPageFlow(): UseFinanceBudgetPageFlowReturn {
     }
   }
 
+  const handleValidationError = (message: string): void => {
+    ElMessage.warning(message)
+  }
+
   const activeSummaries = computed(() => summaries.value)
   const inactiveBudgets = computed(() => list.value.filter((b) => !b.is_active))
   const totalBudgetLoading = computed(() => isLoading.value || isSummaryLoading.value)
@@ -84,6 +89,7 @@ export function useFinanceBudgetPageFlow(): UseFinanceBudgetPageFlowReturn {
     openCreate,
     openEdit,
     handleSubmit,
+    handleValidationError,
     handleDelete,
     activeSummaries,
     inactiveBudgets,

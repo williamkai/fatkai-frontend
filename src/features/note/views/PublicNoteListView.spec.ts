@@ -41,17 +41,23 @@ const NoteCardStub = defineComponent({
 })
 
 const PaginationStub = defineComponent({
-  emits: ['current-change', 'update:currentPage'],
-  setup(_, { emit }) {
+  props: {
+    total: { type: Number, required: true },
+  },
+  emits: ['change', 'update:currentPage'],
+  setup(props, { emit }) {
+    // 對齊 BasePagination 實際行為：total <= 0 時不渲染分頁
     return () =>
-      h(
-        'button',
-        {
-          'data-test': 'public-page',
-          onClick: () => emit('current-change', 2),
-        },
-        'page',
-      )
+      props.total > 0
+        ? h(
+            'button',
+            {
+              'data-test': 'public-page',
+              onClick: () => emit('change', 2),
+            },
+            'page',
+          )
+        : null
   },
 })
 
@@ -82,7 +88,7 @@ function mountView(state: UsePublicNoteListReturn): VueWrapper {
         BaseListToolbar: true,
         BaseLoading: true,
         BasePageHeader: true,
-        ElPagination: PaginationStub,
+        BasePagination: PaginationStub,
         NoteCard: NoteCardStub,
       },
     },
@@ -101,7 +107,7 @@ describe('PublicNoteListView', () => {
     expect(wrapper.find('[data-test="public-page"]').exists()).toBe(false)
   })
 
-  it('公開卡片禁止刪除、點擊導向 public detail，超過一頁才顯示分頁', async () => {
+  it('公開卡片禁止刪除、點擊導向 public detail，有資料時顯示分頁', async () => {
     const note = createPublicNoteListRead({ id: 12 })
     const state = createState()
     state.notes.value = [note]

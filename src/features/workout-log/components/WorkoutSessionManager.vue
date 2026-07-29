@@ -158,12 +158,6 @@ const handleSubmit = (): void => {
   stopTimer()
   stopRest()
 
-  if (mode.value !== 'live' && !payload.start_time) {
-    manualDate.value = formatDateLocal(new Date())
-    manualStartTime.value = '00:00'
-    return handleSubmit()
-  }
-
   emit('submit', payload)
 }
 
@@ -216,7 +210,7 @@ const handleClose = (): void => emit('update:visible', false)
 
         <WorkoutSessionExercise
           v-for="(exercise, index) in activeExercises"
-          :key="index"
+          :key="exercise._tempId"
           :exercise="exercise"
           :index="index"
           :disable-add-set="isSetsFull"

@@ -1,6 +1,6 @@
 import { FINANCE_BUDGET_ITEMS_MAX } from '@/core/constants'
 import { mount } from '@vue/test-utils'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { nextTick } from 'vue'
 import {
   BaseFormDialogStub,
@@ -17,16 +17,6 @@ import {
 import { createFinanceBudget, createFinanceCategory } from '../test/fixtures'
 import type { CreateBudgetData } from '../types'
 import BudgetFormDialog from './BudgetFormDialog.vue'
-
-const mocks = vi.hoisted(() => ({
-  warning: vi.fn(),
-}))
-
-vi.mock('element-plus', () => ({
-  ElMessage: {
-    warning: mocks.warning,
-  },
-}))
 
 const parentCategory = createFinanceCategory({ id: 3, name: '餐飲' })
 const childCategory = createFinanceCategory({ id: 4, name: '早餐', parent_id: 3 })
@@ -64,10 +54,6 @@ function budgetModel(wrapper: ReturnType<typeof mount>): CreateBudgetData {
 }
 
 describe('BudgetFormDialog', () => {
-  beforeEach(() => {
-    mocks.warning.mockReset()
-  })
-
   it('新增分類列後送出正規化的建立 payload', async () => {
     const wrapper = mountDialog()
     const model = budgetModel(wrapper)
@@ -137,7 +123,9 @@ describe('BudgetFormDialog', () => {
     await nextTick()
     await wrapper.get('[data-test="confirm"]').trigger('click')
 
-    expect(mocks.warning).toHaveBeenCalledWith('同一預算不可同時設定父分類與其子分類')
+    expect(wrapper.emitted('validation-error')?.[0]).toEqual([
+      '同一預算不可同時設定父分類與其子分類',
+    ])
     expect(wrapper.emitted('submit')).toBeUndefined()
   })
 
@@ -156,7 +144,10 @@ describe('BudgetFormDialog', () => {
 
     expect(wrapper.find('button[aria-label="移除此分類預算"]').exists()).toBe(true)
     await wrapper.get('[data-test="confirm"]').trigger('click')
-    expect(mocks.warning).toHaveBeenCalledWith('每個分類預算項目都必須填入有效的正數金額')
+    expect(wrapper.emitted('validation-error')?.[0]).toEqual([
+      '每個分類預算項目都必須填入有效的正數金額',
+    ])
+    expect(wrapper.emitted('submit')).toBeUndefined()
   })
 
   it('編輯時空總上限送 null，供後端清除既有值', async () => {

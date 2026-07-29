@@ -1,6 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import { describe, expect, it } from 'vitest'
+import AnalyticsSegmentedControl from '../AnalyticsSegmentedControl.vue'
 import type { SummaryPartGroup, SummaryPivotExercise } from '../../types'
 import WorkoutAnalyticsSummary from './WorkoutAnalyticsSummary.vue'
 
@@ -52,6 +53,7 @@ describe('WorkoutAnalyticsSummary', () => {
         summaryPartGroups: groups,
       },
       global: {
+        components: { AnalyticsSegmentedControl },
         stubs: {
           BaseCard: BaseCardStub,
           BaseEmptyState: BaseEmptyStateStub,
@@ -76,6 +78,7 @@ describe('WorkoutAnalyticsSummary', () => {
         summaryPartGroups: groups.slice(0, 1),
       },
       global: {
+        components: { AnalyticsSegmentedControl },
         stubs: {
           BaseCard: BaseCardStub,
           BaseEmptyState: BaseEmptyStateStub,

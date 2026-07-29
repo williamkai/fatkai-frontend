@@ -33,6 +33,7 @@ export interface UseDietLogManagerFlowReturn {
   handleKeywordChipSelect: (keyword: string) => void
   handleAddToBasket: (food: FoodItem) => void
   removeFromBasket: (index: number) => void
+  updateBasketServing: (index: number, servingCount: number) => void
   handleBatchSave: () => Promise<void>
   openCreateDialog: () => void
   submitFoodForm: (data: CreateFoodData) => Promise<void>
@@ -60,8 +61,15 @@ export function useDietLogManagerFlow(
     submitForm,
   } = useFoodList()
 
-  const { basket, isBasketFull, addToBasket, removeFromBasket, clearBasket, basketTotalCalories } =
-    useDietBasket()
+  const {
+    basket,
+    isBasketFull,
+    addToBasket,
+    removeFromBasket,
+    updateBasketServing,
+    clearBasket,
+    basketTotalCalories,
+  } = useDietBasket()
   const { dietSearchKeywords, ensureLoaded } = useUserPreferences()
 
   const isBasketExpanded = ref(true)
@@ -184,6 +192,7 @@ export function useDietLogManagerFlow(
     handleKeywordChipSelect,
     handleAddToBasket,
     removeFromBasket,
+    updateBasketServing,
     handleBatchSave,
     openCreateDialog,
     submitFoodForm,

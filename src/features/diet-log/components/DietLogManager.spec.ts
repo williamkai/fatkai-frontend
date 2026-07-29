@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils'
+import { mount, type Stubs } from '@vue/test-utils'
 import { defineComponent, h, reactive } from 'vue'
 import { describe, expect, it } from 'vitest'
 import type { FoodQueryParams } from '@/features/food-library/types'
@@ -60,6 +60,23 @@ function createQueryParams(overrides: Partial<FoodQueryParams> = {}): FoodQueryP
   })
 }
 
+const InputNumberStub = defineComponent({
+  name: 'ElInputNumber',
+  inheritAttrs: false,
+  props: { modelValue: Number },
+  emits: {
+    'update:modelValue': (value: number): boolean => Number.isFinite(value),
+  },
+  setup(props, { attrs, emit }) {
+    return () =>
+      h('button', {
+        ...attrs,
+        'data-value': props.modelValue,
+        onClick: () => emit('update:modelValue', 3),
+      })
+  },
+})
+
 function mountManager(
   options: {
     basket?: ReturnType<typeof createBasketItem>[]
@@ -68,6 +85,7 @@ function mountManager(
     isLoading?: boolean
     queryParams?: FoodQueryParams
     totalItems?: number
+    stubs?: Stubs
   } = {},
 ): ReturnType<typeof mount> {
   return mount(DietLogManager, {
@@ -95,6 +113,7 @@ function mountManager(
         FoodFormDialog: FormDialogStub,
         FoodNameBrandStack: true,
         Transition: false,
+        ...options.stubs,
       },
     },
   })
@@ -151,6 +170,16 @@ describe('DietLogManager', () => {
     expect(wrapper.emitted('update:isBasketExpanded')?.[0]).toEqual([false])
     expect(wrapper.emitted('remove-from-basket')?.[0]).toEqual([0])
     expect(wrapper.emitted('batch-save')).toHaveLength(1)
+  })
+
+  it('調整 Basket 份數只 emit 事件，不直接改寫 basket prop', async () => {
+    const item = createBasketItem()
+    const wrapper = mountManager({ basket: [item], stubs: { ElInputNumber: InputNumberStub } })
+
+    await wrapper.get('[aria-label="雞胸肉 份數"]').trigger('click')
+
+    expect(wrapper.emitted('update-basket-serving')?.[0]).toEqual([0, 3])
+    expect(item.serving_count).toBe(1.5)
   })
 
   it('載入與空結果狀態互斥，空結果可建立新食物', async () => {
