@@ -8,6 +8,7 @@ const {
   openCreate,
   openEdit,
   handleSubmit,
+  handleValidationError,
   handleDelete,
   activeSummaries,
   inactiveBudgets,
@@ -78,6 +79,7 @@ const {
       :expense-categories="expenseCategories"
       :loading="isSubmitting"
       @submit="handleSubmit"
+      @validation-error="handleValidationError"
     />
 
     <button type="button" aria-label="新增預算" @click="openCreate" class="app-fab-glass">

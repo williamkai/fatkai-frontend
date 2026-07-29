@@ -72,8 +72,6 @@ function createContexts(items: BodyMetricItem[] = []): BodyMetricContexts {
     loading: ref(false),
     queryLatestParams: reactive({ as_of_date: '2026-07-25' }),
     queryParams: reactive({
-      page: 1,
-      per_page: 100,
       start_date: '2026-07-25',
       end_date: '2026-07-25',
     }),
@@ -93,8 +91,6 @@ function createContexts(items: BodyMetricItem[] = []): BodyMetricContexts {
     loading: ref(false),
     queryLatestParams: reactive({ as_of_date: '2026-07-25' }),
     queryParams: reactive({
-      page: 1,
-      per_page: 100,
       start_date: '2026-07-25',
       end_date: '2026-07-25',
     }),

@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   openCreateDialog: vi.fn(),
   removeFromBasket: vi.fn(),
   submitFoodForm: vi.fn(),
+  updateBasketServing: vi.fn(),
   updateLog: vi.fn(),
   useDietLogManagerFlow: vi.fn(),
 }))
@@ -110,6 +111,8 @@ const ManagerStub = defineComponent({
     'open-create': (): boolean => true,
     'remove-from-basket': (): boolean => true,
     'submit-food': (): boolean => true,
+    'update-basket-serving': (index: number, servingCount: number): boolean =>
+      index >= 0 && servingCount > 0,
     'update:isBasketExpanded': (): boolean => true,
     'update:showFormDialog': (): boolean => true,
     'update:visible': (): boolean => true,
@@ -121,6 +124,10 @@ const ManagerStub = defineComponent({
         h('button', {
           'data-test': 'manager-keyword',
           onClick: () => emit('keyword-input', '雞胸'),
+        }),
+        h('button', {
+          'data-test': 'manager-update-serving',
+          onClick: () => emit('update-basket-serving', 0, 3),
         }),
       ])
   },
@@ -151,6 +158,7 @@ function managerState(): Record<string, unknown> {
     showFormDialog: ref(false),
     submitFoodForm: mocks.submitFoodForm,
     totalItems: ref(0),
+    updateBasketServing: mocks.updateBasketServing,
   }
 }
 
@@ -198,12 +206,14 @@ describe('DietLogView', () => {
     await wrapper.get('[data-test="delete-item"]').trigger('click')
     await wrapper.get('[data-test="manager-save"]').trigger('click')
     await wrapper.get('[data-test="manager-keyword"]').trigger('click')
+    await wrapper.get('[data-test="manager-update-serving"]').trigger('click')
 
     expect(mocks.openAddDialog).toHaveBeenCalledWith('lunch' satisfies MealType)
     expect(mocks.updateLog).toHaveBeenCalledWith(1, { serving_count: 2 })
     expect(mocks.deleteLog).toHaveBeenCalledWith(1)
     expect(mocks.handleBatchSave).toHaveBeenCalledTimes(1)
     expect(mocks.onKeywordInput).toHaveBeenCalledWith('雞胸')
+    expect(mocks.updateBasketServing).toHaveBeenCalledWith(0, 3)
   })
 
   it('Manager flow 取得同一份日期、批次函式與成功刷新函式', () => {

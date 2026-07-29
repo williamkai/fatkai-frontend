@@ -38,12 +38,6 @@ describe('adminModuleAPI', () => {
     expect(mocks.patch).toHaveBeenCalledWith('/v1/admin/modules/8', payload)
   })
 
-  it('getUserModules 讀取指定 User 的 Module 清單', () => {
-    adminModuleAPI.getUserModules(7)
-
-    expect(mocks.get).toHaveBeenCalledWith('/v1/admin/modules/users/7/modules')
-  })
-
   it.each([
     ['grantModule', 'grant'],
     ['revokeModule', 'revoke'],

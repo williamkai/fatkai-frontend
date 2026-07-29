@@ -85,7 +85,6 @@ watch(
       syncPartFromKey(selectedSummaryKey.value)
     }
   },
-  { deep: true },
 )
 </script>
 

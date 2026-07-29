@@ -6,10 +6,6 @@ import type {
   UpdateWorkoutLogData,
   WorkoutLogItem,
   WorkoutLogQueryParams,
-  WorkoutFilterMetadataParams,
-  WorkoutFilterMetadataResponse,
-  WorkoutAggregationParams,
-  WorkoutDashboardResponse,
 } from '../types'
 
 export const workoutLogAPI = {
@@ -29,14 +25,5 @@ export const workoutLogAPI = {
 
   delete: (id: number) => {
     return request.delete<boolean>(`/v1/workout-logs/${id}`)
-  },
-
-  getFiltersMetadata: (params: WorkoutFilterMetadataParams) => {
-    return request.get<WorkoutFilterMetadataResponse>('/v1/workout-logs/filters/metadata', {
-      params,
-    })
-  },
-  getDashboard: (data: WorkoutAggregationParams) => {
-    return request.post<WorkoutDashboardResponse>('/v1/workout-logs/dashboard', data)
   },
 }

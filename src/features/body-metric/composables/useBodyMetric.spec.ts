@@ -249,14 +249,12 @@ describe('useBodyMetric', () => {
     unmount()
   })
 
-  it('刪除委派 confirm flow，setDateRange 同步重設 page', async () => {
+  it('刪除委派 confirm flow，setDateRange 同步更新日期區間', async () => {
     const { state, unmount } = mountBodyMetric()
-    state.queryParams.page = 4
     state.setDateRange('2026-07-01', '2026-07-31')
-    expect(state.queryParams).toMatchObject({
+    expect(state.queryParams).toEqual({
       start_date: '2026-07-01',
       end_date: '2026-07-31',
-      page: 1,
     })
 
     await state.deleteMetric(9)

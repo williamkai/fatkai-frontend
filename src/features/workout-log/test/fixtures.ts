@@ -1,4 +1,4 @@
-import type { ExerciseOption, WorkoutLogItem, WorkoutSetItem } from '../types'
+import type { WorkoutLogItem, WorkoutSetItem } from '../types'
 import type { ExerciseItem } from '@/features/exercise-library/types'
 
 export function createWorkoutSet(overrides: Partial<WorkoutSetItem> = {}): WorkoutSetItem {
@@ -28,16 +28,6 @@ export function createWorkoutLog(overrides: Partial<WorkoutLogItem> = {}): Worko
     title: '腿部訓練',
     total_volume: 5120,
     user_id: 1,
-    ...overrides,
-  }
-}
-
-export function createExerciseOption(overrides: Partial<ExerciseOption> = {}): ExerciseOption {
-  return {
-    exercise_type: 'weight',
-    id: 10,
-    name: '深蹲',
-    part: '腿部',
     ...overrides,
   }
 }

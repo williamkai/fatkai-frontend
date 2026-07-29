@@ -19,6 +19,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'update:modelValue', val: boolean): void
   (e: 'submit', data: CreateBudgetData | UpdateBudgetData, id?: number): void
+  (e: 'validation-error', message: string): void
 }>()
 
 const formRef = ref<FormInstance>()
@@ -185,7 +186,7 @@ const handleSubmit = async () => {
         (!r.limit_amount || isNaN(Number(r.limit_amount)) || Number(r.limit_amount) <= 0),
     )
     if (hasInvalidRow) {
-      ElMessage.warning('每個分類預算項目都必須填入有效的正數金額')
+      emit('validation-error', '每個分類預算項目都必須填入有效的正數金額')
       return
     }
 
@@ -197,7 +198,7 @@ const handleSubmit = async () => {
       }))
 
     if (hasOverlappingBudgetCategories(validItems.map((it) => it.category_id))) {
-      ElMessage.warning('同一預算不可同時設定父分類與其子分類')
+      emit('validation-error', '同一預算不可同時設定父分類與其子分類')
       return
     }
 

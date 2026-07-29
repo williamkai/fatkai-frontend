@@ -122,4 +122,18 @@ describe('useDietBasket', () => {
     expect(state.basket.value).toEqual([])
     expect(state.basketTotalCalories.value).toBe(0)
   })
+
+  it('updateBasketServing 更新指定項目份數，索引無效或非有限數字則忽略', () => {
+    const state = useDietBasket()
+    state.addToBasket(createFood({ id: 1 }), '2026-07-25')
+
+    state.updateBasketServing(0, 3)
+    expect(state.basket.value[0]?.serving_count).toBe(3)
+
+    state.updateBasketServing(0, Number.NaN)
+    expect(state.basket.value[0]?.serving_count).toBe(3)
+
+    state.updateBasketServing(5, 2)
+    expect(state.basket.value[0]?.serving_count).toBe(3)
+  })
 })

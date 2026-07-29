@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatDateLocal, formatUtcIsoToLocalYmd } from '@/core/utils/date'
+import { formatUtcIsoToLocalYmd } from '@/core/utils/date'
 
 import type { WorkoutLogItem } from '../types'
 
@@ -14,7 +14,7 @@ const emit = defineEmits<{
   (e: 'delete', id: number): void
 }>()
 
-const today = formatDateLocal(new Date())
+const { today } = useReactiveToday()
 
 /**
  * 依使用者本地曆日建立訓練紀錄索引。
@@ -46,10 +46,10 @@ const logsByLocalDate = computed(() => {
 function getDefaultSelectedDate(anchor: Date): string {
   const year = anchor.getFullYear()
   const month = anchor.getMonth() + 1
-  const [todayYear, todayMonth] = today.split('-').map(Number)
+  const [todayYear, todayMonth] = today.value.split('-').map(Number)
 
   if (todayYear === year && todayMonth === month) {
-    return today
+    return today.value
   }
 
   return `${year}-${String(month).padStart(2, '0')}-01`
@@ -93,7 +93,7 @@ const calendarData = computed(() => {
       day,
       fullDate: dateStr,
       logs: logsByLocalDate.value.get(dateStr) ?? [],
-      isToday: dateStr === today,
+      isToday: dateStr === today.value,
       isSelected: selectedDate.value === dateStr,
     })
   }

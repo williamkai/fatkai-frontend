@@ -29,6 +29,16 @@ const emptyCreditCardSettings = (): CreditCardSettingsCreate => ({
   default_payment_account_id: null,
 })
 
+/** 既有信用卡帳戶編輯時，把後端回傳的 settings 轉為表單可寫入的形狀（credit_limit number → string） */
+const toEditableCreditCardSettings = (
+  settings: AccountItem['credit_card_settings'],
+): CreditCardSettingsCreate => ({
+  credit_limit: settings?.credit_limit != null ? String(settings.credit_limit) : null,
+  billing_day: settings?.billing_day ?? null,
+  payment_due_day: settings?.payment_due_day ?? null,
+  default_payment_account_id: settings?.default_payment_account_id ?? null,
+})
+
 /** 非信用卡不預建 settings，避免整包 spread 誤送後端 */
 const defaultForm = (): CreateAccountData => ({
   name: '',
@@ -93,7 +103,10 @@ watch(
       formData.initial_balance = String(editVal.initial_balance)
       formData.note = editVal.note ?? ''
       formData.parent_id = editVal.parent_id
-      formData.credit_card_settings = undefined
+      formData.credit_card_settings =
+        editVal.account_type === 'credit_card'
+          ? toEditableCreditCardSettings(editVal.credit_card_settings)
+          : undefined
     } else {
       resetForm()
     }
@@ -109,6 +122,9 @@ const handleSubmit = async () => {
       const data: UpdateAccountData = {
         name: formData.name,
         note: formData.note,
+      }
+      if (formData.account_type === 'credit_card' && formData.credit_card_settings) {
+        data.credit_card_settings = formData.credit_card_settings
       }
       emit('submit', data, props.editData.id)
     } else {
@@ -197,9 +213,9 @@ const dialogTitle = computed(() => (isEditMode.value ? '編輯帳戶' : '新增�
         <span class="text-xs text-gray-400 dark:text-zinc-500 ml-2">信用卡/貸款歸類為負債</span>
       </el-form-item>
 
-      <!-- 信用卡設定：僅 credit_card 且已建立 settings 時顯示 -->
+      <!-- 信用卡設定：credit_card 帳戶皆顯示（新增與編輯皆可調整，供使用者自行記錄實際卡片資訊） -->
       <div
-        v-if="isCreditCard && formData.credit_card_settings && !isEditMode"
+        v-if="isCreditCard && formData.credit_card_settings"
         class="p-4 bg-orange-50/50 dark:bg-orange-900/10 rounded-xl border border-orange-100 dark:border-orange-900/30 mb-4"
       >
         <h4 class="text-xs font-bold text-orange-500 uppercase tracking-wider mb-3">

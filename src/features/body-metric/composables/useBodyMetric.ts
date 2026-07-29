@@ -9,7 +9,6 @@ import { bodyMetricAPI } from '../api'
 import type {
   BodyMetricItem,
   BodyMetricLatestParams,
-  BodyMetricQueryParams,
   CreateBodyMetricData,
   UpdateBodyMetricData,
 } from '../types'
@@ -25,7 +24,7 @@ export interface UseBodyMetricReturn {
   items: Ref<BodyMetricItem[]>
   total: Ref<number>
   isRangeIncomplete: Ref<boolean>
-  queryParams: BodyMetricQueryParams & { per_page: number; page: number }
+  queryParams: { start_date: string; end_date: string }
   latestItem: Ref<BodyMetricItem | null>
   queryLatestParams: BodyMetricLatestParams
   fetchBodyMetrics: () => Promise<void>
@@ -46,11 +45,9 @@ export function useBodyMetric(options?: UseBodyMetricOptions): UseBodyMetricRetu
   const total = ref(0)
   const isRangeIncomplete = ref(false)
 
-  const queryParams = reactive<BodyMetricQueryParams & { per_page: number; page: number }>({
+  const queryParams = reactive<{ start_date: string; end_date: string }>({
     start_date: formatDateLocal(),
     end_date: formatDateLocal(),
-    page: 1,
-    per_page: HISTORY_RANGE_PAGE_SIZE,
   })
   const latestItem = ref<BodyMetricItem | null>(null)
   const queryLatestParams = reactive<BodyMetricLatestParams>({
@@ -172,7 +169,6 @@ export function useBodyMetric(options?: UseBodyMetricOptions): UseBodyMetricRetu
   const setDateRange = (start: string, end: string) => {
     queryParams.start_date = start
     queryParams.end_date = end
-    queryParams.page = 1
   }
 
   if (fetchListOnMount) {

@@ -23,6 +23,7 @@ const InputNumberStub = defineComponent({
 
 function createExercise(): SessionExerciseItem {
   return {
+    _tempId: 1,
     exercise_id: 10,
     name: '深蹲',
     part: '腿',

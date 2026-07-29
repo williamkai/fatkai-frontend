@@ -33,6 +33,8 @@ const getPartColor = (part: string | null): string => {
     肩: 'from-amber-400 to-orange-500',
     手: 'from-purple-400 to-violet-600',
     核心: 'from-gray-400 to-zinc-600',
+    有氧: 'from-cyan-400 to-teal-600',
+    全身: 'from-teal-400 to-emerald-600',
   }
   if (!part) return 'from-gray-400 to-gray-500'
   for (const key in map) {

@@ -17,6 +17,7 @@ import type {
   AnalyticsWorkoutSetDetail,
 } from '../types'
 import { getYearStart, warnIfAnalyticsRangeTooLong } from '../utils/analyticsDateRange'
+import { VOLUME_SERIES_NAME, WEIGHT_SERIES_NAME } from '../utils/workoutTrendChartAxis'
 import {
   buildWorkoutSummarySelectionKey,
   parseWorkoutSummarySelectionKey,
@@ -163,8 +164,8 @@ export function useAnalyticsWorkout(): UseAnalyticsWorkoutReturn {
         exerciseName: group.exerciseName,
         categories,
         series: [
-          { name: '最大重量 (kg)', data: maxWeightSeries },
-          { name: '總容量', data: totalVolumeSeries },
+          { name: WEIGHT_SERIES_NAME, data: maxWeightSeries },
+          { name: VOLUME_SERIES_NAME, data: totalVolumeSeries },
         ],
       }
     })
@@ -244,7 +245,8 @@ export function useAnalyticsWorkout(): UseAnalyticsWorkoutReturn {
     if (!targetChart) return null
 
     if (trendMetricMode.value === 'both') return targetChart
-    const modeSeriesName = trendMetricMode.value === 'weight' ? '最大重量 (kg)' : '總容量'
+    const modeSeriesName =
+      trendMetricMode.value === 'weight' ? WEIGHT_SERIES_NAME : VOLUME_SERIES_NAME
     return {
       ...targetChart,
       series: targetChart.series.filter((series) => series.name === modeSeriesName),

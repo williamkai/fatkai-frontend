@@ -25,6 +25,7 @@ const {
   handleKeywordChipSelect,
   handleAddToBasket,
   removeFromBasket,
+  updateBasketServing,
   handleBatchSave,
   openCreateDialog,
   submitFoodForm,
@@ -112,6 +113,7 @@ const handleUpdate = async (id: number, servingCount: number) => {
       @change-page="changePage"
       @add-to-basket="handleAddToBasket"
       @remove-from-basket="removeFromBasket"
+      @update-basket-serving="updateBasketServing"
       @batch-save="handleBatchSave"
       @open-create="openCreateDialog"
       @submit-food="submitFoodForm"

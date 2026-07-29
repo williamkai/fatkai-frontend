@@ -136,6 +136,7 @@ describe('useWorkoutSession', () => {
     }))
     state.activeExercises.value = [
       {
+        _tempId: 1,
         exercise_id: 1,
         name: '深蹲',
         part: '腿',
@@ -218,6 +219,18 @@ describe('useWorkoutSession', () => {
     state.activeExercises.value[0]!.sets[0]!.reps = 0
     expect(state.preparePayload()).toBeNull()
     expect(mocks.warning).toHaveBeenCalledWith('每組次數須大於 0')
+    unmount()
+  })
+
+  it('手動日期／時間格式無效時，preparePayload 攔截拋出例外並回傳 null', () => {
+    const { state, unmount } = mountWorkoutSession()
+    state.mode.value = 'manual'
+    state.manualDate.value = '2026-07-25'
+    state.manualStartTime.value = '25:99'
+    state.addExercise(createExercise())
+
+    expect(state.preparePayload()).toBeNull()
+    expect(mocks.warning).toHaveBeenCalledWith('日期或時間格式無效，請重新輸入')
     unmount()
   })
 

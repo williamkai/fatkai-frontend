@@ -72,6 +72,8 @@ export interface WorkoutLogQueryParams {
 }
 
 export interface SessionExerciseItem {
+  /** 前端 session 內穩定識別碼，供 v-for :key 使用；與陣列 index 無關，移除項目時不會位移 */
+  _tempId: number
   exercise_id: number
   name: string | null
   part: string
@@ -82,73 +84,4 @@ export interface SessionSet extends CreateWorkoutSetData {
   _tempId: number
   /** 僅用於既有紀錄載入時回顯／排序；後端寫入 schema 不接受此欄位 */
   set_order?: number | null
-}
-
-export interface WorkoutFilterMetadataParams {
-  start_date: string // 後端為必填，建議移除 ?
-  end_date: string
-}
-
-export interface ExerciseOption {
-  id: number
-  name: string
-  part: string | null
-  exercise_type: string | null
-}
-
-export interface WorkoutFilterMetadataResponse {
-  session_titles: string[]
-  exercise_parts: string[]
-  exercises: ExerciseOption[]
-}
-
-// --- 請求參數 ---
-
-export interface WorkoutAggregationParams {
-  start_date: string
-  end_date: string
-  session_titles?: string[]
-  exercise_parts?: string[]
-  exercise_ids?: number[]
-  /** 格式: { exercise_id: min_weight } */
-  min_weight_thresholds?: Record<number, number>
-}
-
-// --- 回應資料結構 (由內到外) ---
-
-export interface WorkoutSetDetail {
-  set_id: number
-  session_id: number
-  session_start_time: string
-  set_order: number
-  weight: number
-  reps: number
-  rpe: number | null
-  display_text: string
-}
-
-export interface DailyExerciseRecord {
-  record_date: string
-  max_weight: number
-  total_volume: number
-  avg_weight: number
-  total_sets: number
-  sets: WorkoutSetDetail[]
-}
-
-export interface ExerciseProgressSummary {
-  exercise_id: number
-  exercise_name: string
-  daily_records: DailyExerciseRecord[]
-}
-
-export interface PartProgressSummary {
-  part_name: string | null
-  exercises: ExerciseProgressSummary[]
-}
-
-export interface WorkoutDashboardResponse {
-  start_date: string
-  end_date: string
-  parts_progress: PartProgressSummary[]
 }

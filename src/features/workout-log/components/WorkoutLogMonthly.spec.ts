@@ -100,4 +100,25 @@ describe('WorkoutLogMonthly', () => {
       wrapper.get('button[aria-label="2026-06-01，0 筆訓練紀錄"]').attributes('aria-pressed'),
     ).toBe('true')
   })
+
+  it('跨午夜後「今天」樣式會跟著刷新，而非停在掛載當下的日期', async () => {
+    vi.setSystemTime(new Date(2026, 6, 25, 23, 59, 30))
+    const wrapper = mountMonthly(new Date(2026, 6, 15), [])
+
+    expect(wrapper.get('button[aria-label="2026-07-25，0 筆訓練紀錄"]').classes()).toContain(
+      'ring-indigo-400',
+    )
+
+    // 跨過午夜，等待下一次刷新（元件內以 60 秒為週期）
+    vi.setSystemTime(new Date(2026, 6, 26, 0, 0, 30))
+    await vi.advanceTimersByTimeAsync(60_000)
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.get('button[aria-label="2026-07-25，0 筆訓練紀錄"]').classes()).not.toContain(
+      'ring-indigo-400',
+    )
+    expect(wrapper.get('button[aria-label="2026-07-26，0 筆訓練紀錄"]').classes()).toContain(
+      'ring-indigo-400',
+    )
+  })
 })

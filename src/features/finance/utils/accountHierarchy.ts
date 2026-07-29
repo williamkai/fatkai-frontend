@@ -83,11 +83,3 @@ export function sumFamilyBalancesByNature(
     .filter((a) => a.account_nature === nature)
     .reduce((sum, a) => sum + Number(a.family_balance), 0)
 }
-
-/** @deprecated 請改用 sumFamilyBalancesByNature */
-export function sumLeafBalancesByNature(
-  accounts: AccountItem[],
-  nature: 'asset' | 'liability',
-): number {
-  return sumFamilyBalancesByNature(accounts, nature)
-}

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { isIconImageUrlString } from '@/core/utils/iconDisplay'
+
 /**
  * 空狀態區塊：圖示、說明與可選操作按鈕（列表無資料等）。
  */
@@ -23,12 +25,7 @@ const btnColorClass = computed(() =>
   props.theme === 'orange' ? 'text-orange-600' : 'text-indigo-600',
 )
 
-/** 與 BasePageHeader / DietLogMealGroup 一致：emoji 為字串；圖片為 http(s)、data:、/ 開頭或常見副檔名 */
-const isIconImageUrl = computed(() => {
-  const s = props.icon?.trim() ?? ''
-  if (!s) return false
-  return /^(https?:\/\/|data:image\/|\/)/.test(s) || /\.(png|jpg|jpeg|gif|svg|webp)$/i.test(s)
-})
+const isIconImageUrl = computed(() => isIconImageUrlString(props.icon))
 </script>
 
 <template>

@@ -1,9 +1,16 @@
 <script setup lang="ts">
 import type { WorkoutLogItem } from '../types'
 
-defineProps<{
-  log: WorkoutLogItem
-}>()
+withDefaults(
+  defineProps<{
+    log: WorkoutLogItem
+    /** 匯入歷史等唯讀情境可關閉刪除鍵，避免渲染出無作用的按鈕 */
+    showDelete?: boolean
+  }>(),
+  {
+    showDelete: true,
+  },
+)
 
 const emit = defineEmits<{
   (e: 'click'): void
@@ -35,6 +42,7 @@ const emit = defineEmits<{
         </div>
 
         <button
+          v-if="showDelete"
           type="button"
           :aria-label="`刪除 ${log.title || '未命名訓練'}`"
           @click.stop="emit('delete')"

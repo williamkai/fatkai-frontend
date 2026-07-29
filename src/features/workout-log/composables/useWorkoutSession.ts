@@ -62,6 +62,7 @@ export function useWorkoutSession(): UseWorkoutSessionReturn {
       return
     }
     activeExercises.value.push({
+      _tempId: nextTempId(),
       exercise_id: ex.id,
       name: ex.name,
       part: ex.part ?? '',
@@ -119,6 +120,7 @@ export function useWorkoutSession(): UseWorkoutSessionReturn {
       const exId = set.exercise_id
       if (!groups.has(exId)) {
         groups.set(exId, {
+          _tempId: nextTempId(),
           exercise_id: exId,
           name: set.exercise_name,
           part: set.exercise_part ?? '',
@@ -199,15 +201,20 @@ export function useWorkoutSession(): UseWorkoutSessionReturn {
     } else {
       if (!manualDate.value || !manualStartTime.value) return null
 
-      finalStartStr = encodeLocalYmdAndTimeToApiIsoUtc(manualDate.value, manualStartTime.value)
+      try {
+        finalStartStr = encodeLocalYmdAndTimeToApiIsoUtc(manualDate.value, manualStartTime.value)
 
-      const endTimeStr = manualEndTime.value || manualStartTime.value
-      const endDateYmd = resolveManualEndDateYmd(
-        manualDate.value,
-        manualStartTime.value,
-        endTimeStr,
-      )
-      finalEndStr = encodeLocalYmdAndTimeToApiIsoUtc(endDateYmd, endTimeStr)
+        const endTimeStr = manualEndTime.value || manualStartTime.value
+        const endDateYmd = resolveManualEndDateYmd(
+          manualDate.value,
+          manualStartTime.value,
+          endTimeStr,
+        )
+        finalEndStr = encodeLocalYmdAndTimeToApiIsoUtc(endDateYmd, endTimeStr)
+      } catch {
+        ElMessage.warning('日期或時間格式無效，請重新輸入')
+        return null
+      }
     }
 
     const allSets: CreateWorkoutLogData['sets'] = []

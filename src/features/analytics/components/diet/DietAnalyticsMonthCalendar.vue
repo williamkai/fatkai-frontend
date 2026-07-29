@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { formatDateLocal } from '@/core/utils/date'
 import type { DietAnalyticsDailyRow } from '../../types'
 
 const props = defineProps<{
@@ -8,7 +7,7 @@ const props = defineProps<{
   daily: DietAnalyticsDailyRow[]
 }>()
 
-const today = formatDateLocal(new Date())
+const { today } = useReactiveToday()
 
 const selectedDateStr = ref<string | null>(null)
 
@@ -49,7 +48,7 @@ const calendarCells = computed(() => {
     cells.push({
       day: d,
       dateStr,
-      isToday: dateStr === today,
+      isToday: dateStr === today.value,
       row: dailyMap.value.get(dateStr) ?? null,
     })
   }

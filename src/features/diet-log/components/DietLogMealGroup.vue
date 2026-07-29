@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { NUTRITION_INPUT } from '@/core/constants'
+import { isIconImageUrlString } from '@/core/utils/iconDisplay'
 import { formatCalories, formatServingCount } from '@/features/diet-log/utils/nutrition'
 import type { DietLogItem } from '../types'
 
@@ -11,12 +12,7 @@ const props = defineProps<{
   loading: boolean
 }>()
 
-/** 與 BasePageHeader 一致：emoji 為字串；圖片為 http(s)、data:、/ 開頭（public）或常見副檔名 */
-const isMealIconImageUrl = computed(() => {
-  const s = props.icon?.trim() ?? ''
-  if (!s) return false
-  return /^(https?:\/\/|data:image\/|\/)/.test(s) || /\.(png|jpg|jpeg|gif|svg|webp)$/i.test(s)
-})
+const isMealIconImageUrl = computed(() => isIconImageUrlString(props.icon))
 
 const emit = defineEmits<{
   (e: 'add'): void
