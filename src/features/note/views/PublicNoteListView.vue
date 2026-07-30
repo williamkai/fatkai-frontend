@@ -1,13 +1,6 @@
 <script setup lang="ts">
 const router = useRouter()
-const {
-  isLoading,
-  notes,
-  total,
-  queryParams,
-  handleSearch,
-  changePage,
-} = usePublicNoteList()
+const { isLoading, notes, total, queryParams, handleSearch, changePage } = usePublicNoteList()
 
 const goToDetail = (id: number): void => {
   void router.push({ name: 'PublicNoteDetail', params: { id } })

@@ -7,6 +7,8 @@ watch(
   (tab) => {
     if (tab === 'modules') {
       activeTab.value = 'modules'
+    } else if (tab === 'preferences') {
+      activeTab.value = 'preferences'
     } else if (tab === 'profile') {
       activeTab.value = 'profile'
     }
@@ -32,6 +34,12 @@ watch(
 
       <el-tab-pane label="模組廣場" name="modules">
         <UserModuleSquare />
+      </el-tab-pane>
+
+      <el-tab-pane label="偏好設定" name="preferences">
+        <BaseCard>
+          <UserDietSearchKeywordsForm />
+        </BaseCard>
       </el-tab-pane>
     </el-tabs>
   </div>

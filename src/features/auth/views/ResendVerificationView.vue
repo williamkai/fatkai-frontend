@@ -20,9 +20,9 @@ const handleSubmit = (): void => {
 </script>
 
 <template>
-  <div class="min-h-[60vh] flex items-center justify-center py-8">
-    <BaseCard class="w-full max-w-md p-8! border-t-4 border-amber-500">
-      <div class="mb-8 text-center">
+  <div class="min-h-[60vh] flex items-center justify-center px-4 py-6">
+    <BaseCard class="w-full max-w-md p-6! sm:p-8! border-t-4 border-amber-500">
+      <div class="mb-6 sm:mb-8 text-center">
         <h2 class="text-3xl font-black tracking-tight mb-2 text-gray-900 dark:text-white">
           重發驗證信
         </h2>
@@ -48,7 +48,7 @@ const handleSubmit = (): void => {
         ref="formRef"
         :model="form"
         :rules="rules"
-        class="space-y-6 app-auth-form"
+        class="space-y-4 sm:space-y-6 app-auth-form"
         @submit.prevent="handleSubmit"
       >
         <div class="space-y-2">

@@ -13,6 +13,14 @@ const routes: RouteRecordRaw[] = [
     },
   },
   {
+    path: 'hub',
+    name: 'hub',
+    component: () => import('./views/HubView.vue'),
+    meta: {
+      title: '功能',
+    },
+  },
+  {
     path: 'about',
     name: 'about',
     component: () => import('./views/AboutView.vue'),

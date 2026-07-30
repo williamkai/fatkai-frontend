@@ -5,6 +5,21 @@ import { SystemModuleCode } from '@/core/types'
 import type { UseDietSearchKeywordsEditorReturn } from '../composables/useDietSearchKeywordsEditor'
 import UserDietSearchKeywordsForm from './UserDietSearchKeywordsForm.vue'
 
+/** 拖曳排序的實際互動交給 vuedraggable（SortableJS）本身，測試只需驗證資料流：依 modelValue 渲染 #item slot。 */
+const DraggableStub = defineComponent({
+  props: {
+    modelValue: { type: Array as () => string[], default: () => [] },
+  },
+  emits: ['update:modelValue'],
+  setup(props, { slots }) {
+    return () =>
+      h(
+        'div',
+        props.modelValue.map((element, index) => slots.item?.({ element, index })),
+      )
+  },
+})
+
 const mocks = vi.hoisted(() => ({
   hasModule: vi.fn(),
   useDietSearchKeywordsEditor: vi.fn(),
@@ -61,8 +76,8 @@ function mountForm(state: UseDietSearchKeywordsEditorReturn) {
       stubs: {
         ElIcon: true,
         ElInput: ElInputStub,
-        IEpArrowDown: true,
-        IEpArrowUp: true,
+        draggable: DraggableStub,
+        IEpRank: true,
         IEpClose: true,
       },
     },
@@ -84,18 +99,19 @@ describe('UserDietSearchKeywordsForm', () => {
     mocks.hasModule.mockReturnValue(true)
   })
 
-  it('沒有 DIET_LOG Module 時不顯示編輯器', async () => {
+  it('沒有 DIET_LOG Module 時顯示未開通提示，不渲染編輯器', async () => {
     mocks.hasModule.mockReturnValue(false)
     const state = createEditorState()
     const wrapper = mountForm(state)
     await flushPromises()
 
     expect(mocks.hasModule).toHaveBeenCalledWith(SystemModuleCode.DIET_LOG)
-    expect(wrapper.text()).toBe('')
+    expect(wrapper.text()).toContain('尚未開通有偏好設定可用的模組')
+    expect(wrapper.findComponent(DraggableStub).exists()).toBe(false)
     expect(state.ensureLoaded).toHaveBeenCalledTimes(1)
   })
 
-  it('掛載時載入偏好，並支援新增、移除與鍵盤順序調整操作', async () => {
+  it('掛載時載入偏好，並支援新增與移除；順序調整交給拖曳（vuedraggable v-model）', async () => {
     const state = createEditorState()
     const wrapper = mountForm(state)
     await flushPromises()
@@ -107,11 +123,12 @@ describe('UserDietSearchKeywordsForm', () => {
     await findButtonByText(wrapper, '新增').trigger('click')
     expect(state.editableKeywords.value).toEqual(['全家', '乳清', '雞胸肉'])
 
-    await wrapper.findAll('button[aria-label="下移"]')[0]!.trigger('click')
-    expect(state.editableKeywords.value).toEqual(['乳清', '全家', '雞胸肉'])
-
     await wrapper.findAll('button[aria-label="移除"]')[1]!.trigger('click')
-    expect(state.editableKeywords.value).toEqual(['乳清', '雞胸肉'])
+    expect(state.editableKeywords.value).toEqual(['全家', '雞胸肉'])
+
+    expect(wrapper.findComponent(DraggableStub).props('modelValue')).toEqual(
+      state.editableKeywords.value,
+    )
   })
 
   it('儲存與恢復預設交由 Composable，saving 時兩個按鈕都停用', async () => {

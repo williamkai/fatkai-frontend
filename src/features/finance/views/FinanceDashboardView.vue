@@ -1,9 +1,6 @@
 <script setup lang="ts">
 import { formatUtcIsoToLocalYmd } from '@/core/utils/date'
-import {
-  TRANSACTION_AMOUNT_SIGN,
-  TRANSACTION_TYPE_DISPLAY_MAP,
-} from '../constants/transactionType'
+import { TRANSACTION_AMOUNT_SIGN, TRANSACTION_TYPE_DISPLAY_MAP } from '../constants/transactionType'
 import type { TransactionItem } from '../types'
 import { formatFinanceCurrency } from '../utils/formatFinanceAmount'
 

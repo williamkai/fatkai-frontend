@@ -50,9 +50,9 @@ const handleSubmit = (): void => {
 </script>
 
 <template>
-  <div class="min-h-[60vh] flex items-center justify-center py-8">
-    <BaseCard class="w-full max-w-md p-8! border-t-4 border-emerald-500">
-      <div class="mb-8 text-center">
+  <div class="min-h-[60vh] flex items-center justify-center px-4 py-6">
+    <BaseCard class="w-full max-w-md p-6! sm:p-8! border-t-4 border-emerald-500">
+      <div class="mb-6 sm:mb-8 text-center">
         <h2
           class="text-2xl sm:text-3xl font-black tracking-tight mb-2 text-gray-900 dark:text-white"
         >
@@ -65,7 +65,7 @@ const handleSubmit = (): void => {
         ref="formRef"
         :model="registerForm"
         :rules="rules"
-        class="space-y-5 app-auth-form"
+        class="space-y-4 sm:space-y-5 app-auth-form"
         @submit.prevent="handleSubmit"
       >
         <div class="space-y-2">
@@ -171,11 +171,11 @@ const handleSubmit = (): void => {
           size="large"
           native-type="submit"
           :loading="isLoading"
-          class="w-full rounded-xl! text-lg! font-bold! h-12! mt-6 bg-emerald-500! border-emerald-500! hover:bg-emerald-600!"
+          class="w-full rounded-xl! text-lg! font-bold! h-12! mt-4 sm:mt-6 bg-emerald-500! border-emerald-500! hover:bg-emerald-600!"
         >
           {{ isLoading ? '處理中...' : '註冊帳號' }}
         </el-button>
-        <div class="text-center mt-4">
+        <div class="text-center mt-3 sm:mt-4">
           <router-link
             to="/resend-verification"
             class="text-sm font-bold text-gray-600 hover:text-gray-700 dark:text-gray-400 transition-colors"
@@ -184,7 +184,7 @@ const handleSubmit = (): void => {
           </router-link>
         </div>
 
-        <div class="text-center mt-4">
+        <div class="text-center mt-2 sm:mt-4">
           <router-link
             to="/login"
             class="text-sm font-bold text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 transition-colors"

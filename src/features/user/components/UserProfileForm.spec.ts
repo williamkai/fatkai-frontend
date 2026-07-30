@@ -77,7 +77,6 @@ function mountForm(state: UseUserProfileReturn) {
         ElOption: true,
         ElSelect: true,
         IEpCalendar: true,
-        UserDietSearchKeywordsForm: true,
       },
     },
   })

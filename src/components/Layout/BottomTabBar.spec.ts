@@ -1,0 +1,169 @@
+import { enableAutoUnmount, mount } from '@vue/test-utils'
+import { defineComponent, h, nextTick, reactive, type PropType } from 'vue'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { SystemModuleCode } from '@/core/types'
+import BottomTabBar from './BottomTabBar.vue'
+import BottomNavSheet from './BottomNavSheet.vue'
+
+enableAutoUnmount(afterEach)
+
+const mocks = vi.hoisted(() => ({
+  isLoggedIn: false,
+  user: null as { username: string } | null,
+  isAdmin: false,
+  activeModules: new Set<string>(),
+  logout: vi.fn(),
+  push: vi.fn(),
+  route: { path: '/' },
+}))
+// vi.hoisted 早於本檔案的 import 執行，不能在裡面用到的到 `reactive`；改在這裡（一般敘述、排在 import 之後）補包成 reactive，
+// 讓 mocks.route.path 的變動能被元件內的 watch(() => route.path, ...) 偵測到。
+mocks.route = reactive(mocks.route)
+
+vi.mock('@/stores/auth', () => ({
+  useAuthStore: () => ({
+    get isLoggedIn(): boolean {
+      return mocks.isLoggedIn
+    },
+    get user(): { username: string } | null {
+      return mocks.user
+    },
+    get isAdmin(): boolean {
+      return mocks.isAdmin
+    },
+    hasModule: (moduleCode: string): boolean => mocks.activeModules.has(moduleCode),
+  }),
+}))
+
+vi.mock('@/features/auth/composables/useAuth', () => ({
+  useAuth: () => ({ logout: mocks.logout }),
+}))
+
+vi.mock('vue-router', () => ({
+  useRoute: () => mocks.route,
+  useRouter: () => ({ push: mocks.push }),
+}))
+
+const RouterLinkStub = defineComponent({
+  name: 'RouterLink',
+  props: {
+    to: {
+      type: [String, Object] as PropType<string | Record<string, unknown>>,
+      required: true,
+    },
+  },
+  setup(props, { attrs, slots }) {
+    return () => h('a', { ...attrs, href: String(props.to) }, slots.default?.())
+  },
+})
+
+function mountBar(): ReturnType<typeof mount> {
+  return mount(BottomTabBar, {
+    attachTo: document.body,
+    global: {
+      stubs: { RouterLink: RouterLinkStub },
+      components: { BottomNavSheet },
+    },
+  })
+}
+
+function clickButtonWithText(text: string): void {
+  const button = Array.from(
+    document.body.querySelectorAll<HTMLElement>('button[type="button"]'),
+  ).find((candidate) => candidate.textContent?.includes(text))
+  if (!button) throw new Error(`button not found: ${text}`)
+  button.click()
+}
+
+describe('BottomTabBar', () => {
+  beforeEach(() => {
+    mocks.isLoggedIn = false
+    mocks.user = null
+    mocks.isAdmin = false
+    mocks.activeModules.clear()
+    mocks.logout.mockReset()
+    mocks.push.mockReset()
+    mocks.route.path = '/'
+  })
+
+  it('訪客看到首頁／使用指南／關於／登入四個 tab', () => {
+    const wrapper = mountBar()
+    const hrefs = wrapper.findAll('a').map((link) => link.attributes('href'))
+
+    expect(hrefs).toEqual(['/', '/guide', '/about', '/login'])
+  })
+
+  it('登入且開通對應模組後顯示紀錄／資料庫／筆記 tab，點紀錄能開啟對應清單', async () => {
+    mocks.isLoggedIn = true
+    mocks.user = { username: 'kai' }
+    ;[
+      SystemModuleCode.DIET_LOG,
+      SystemModuleCode.BODY_METRIC,
+      SystemModuleCode.FOOD_LIB,
+      SystemModuleCode.NOTE,
+    ].forEach((moduleCode) => mocks.activeModules.add(moduleCode))
+
+    const wrapper = mountBar()
+    expect(wrapper.find('a[href="/note"]').exists()).toBe(true)
+
+    clickButtonWithText('紀錄')
+    await nextTick()
+
+    expect(document.body.querySelector('a[href="/diet-log"]')?.textContent).toBe('飲食紀錄')
+  })
+
+  it('再次點擊同一個 tab 會關閉已展開的抽屜', async () => {
+    mocks.isLoggedIn = true
+    mocks.user = { username: 'kai' }
+    mocks.activeModules.add(SystemModuleCode.NOTE)
+
+    mountBar()
+
+    clickButtonWithText('更多')
+    await nextTick()
+    expect(document.body.querySelector('.app-z-nav-sheet')).not.toBeNull()
+
+    clickButtonWithText('更多')
+    await nextTick()
+    expect(document.body.querySelector('.app-z-nav-sheet')).toBeNull()
+  })
+
+  it('展開抽屜後換頁（如點擊筆記 tab 直接跳頁），抽屜要自動關閉，不留在新頁面上層', async () => {
+    mocks.isLoggedIn = true
+    mocks.user = { username: 'kai' }
+    mocks.activeModules.add(SystemModuleCode.NOTE)
+
+    mountBar()
+
+    clickButtonWithText('更多')
+    await nextTick()
+    expect(document.body.querySelector('.app-z-nav-sheet')).not.toBeNull()
+
+    mocks.route.path = '/note'
+    await nextTick()
+
+    expect(document.body.querySelector('.app-z-nav-sheet')).toBeNull()
+  })
+
+  it('更多面板依身分顯示後台管理／登出（帳戶設定改由頂部齒輪圖示進入，不重複顯示），點登出會呼叫 logout', async () => {
+    mocks.isLoggedIn = true
+    mocks.user = { username: 'kai' }
+    mocks.isAdmin = true
+
+    mountBar()
+    clickButtonWithText('更多')
+    await nextTick()
+
+    const actionTexts = Array.from(document.body.querySelectorAll('button')).map((button) =>
+      button.textContent?.trim(),
+    )
+    expect(actionTexts).not.toContain('帳戶設定')
+    expect(actionTexts).toContain('後台管理')
+    expect(actionTexts).toContain('登出')
+
+    clickButtonWithText('登出')
+    await nextTick()
+
+    expect(mocks.logout).toHaveBeenCalledTimes(1)
+  })
+})
