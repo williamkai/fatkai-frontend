@@ -3,9 +3,9 @@ const { status, message, countdown } = useEmailVerification()
 </script>
 
 <template>
-  <div class="min-h-[60vh] flex items-center justify-center py-8">
+  <div class="min-h-[60vh] flex items-center justify-center px-4 py-6">
     <BaseCard
-      class="w-full max-w-md p-8! border-t-4 text-center transition-colors duration-500"
+      class="w-full max-w-md p-6! sm:p-8! border-t-4 text-center transition-colors duration-500"
       :class="{
         'border-blue-500': status === 'loading',
         'border-emerald-500': status === 'success',

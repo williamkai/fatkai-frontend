@@ -54,7 +54,6 @@ const router = createRouter({
         ...dietLogRoutes,
         ...workoutLogRoutes,
         ...bodymetricRoutes,
-        ...loginRoutes,
         ...userprofileRoutes,
         ...noteRoutes,
         ...financeRoutes,
@@ -70,6 +69,7 @@ const router = createRouter({
       },
       children: [...adminRoutes],
     },
+    ...loginRoutes,
     ...onboardingRoutes,
     {
       path: '/:pathMatch(.*)*',

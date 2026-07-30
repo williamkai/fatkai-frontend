@@ -3,7 +3,7 @@ const { statusMessage, isError } = useGoogleCallbackFlow()
 </script>
 
 <template>
-  <div class="min-h-[60vh] flex flex-col items-center justify-center gap-6">
+  <div class="min-h-[60vh] flex flex-col items-center justify-center gap-6 px-4">
     <div v-if="!isError" class="flex flex-col items-center gap-4 text-gray-600 dark:text-gray-300">
       <el-icon class="text-5xl animate-spin text-indigo-500">
         <i-ep-loading />

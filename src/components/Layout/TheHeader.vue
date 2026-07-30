@@ -1,105 +1,9 @@
 <script setup lang="ts">
 /**
- * 全站頂部導覽：依登入狀態與模組開通過濾選單；桌面與手機版拆成子元件。
+ * 全站頂部導覽：依登入狀態與模組開通過濾選單；手機寬度的導覽在 BottomTabBar。
  */
-import { SystemModuleCode, type MenuGroupItem, type MenuItem, type MenuLeafItem } from '@/core/types'
-
 const authStore = useAuthStore()
-const isMenuOpen = ref(false)
-
-const links = computed<MenuItem[]>(() => {
-  const guestLinks: MenuLeafItem[] = [
-    { name: '首頁', path: '/' },
-    { name: '公開文章', path: '/articles' },
-    { name: '使用指南', path: '/guide' },
-    { name: '關於', path: '/about' },
-  ]
-
-  if (!authStore.isLoggedIn) {
-    return guestLinks
-  }
-
-  const authBaseLinks: MenuLeafItem[] = [{ name: '首頁', path: '/' }]
-  const canViewDashboard = [SystemModuleCode.DIET_LOG, SystemModuleCode.WORKOUT_LOG].some(
-    (moduleCode) => authStore.hasModule(moduleCode),
-  )
-
-  const authMenuGroups: MenuGroupItem[] = [
-    ...(canViewDashboard
-      ? [
-          {
-            name: '統計分析',
-            children: [{ name: '分析總覽', path: '/analytics' }],
-          } satisfies MenuGroupItem,
-        ]
-      : []),
-    {
-      name: '更多',
-      children: [
-        { name: '使用指南', path: '/guide' },
-        { name: '公開文章', path: '/articles' },
-        { name: '關於', path: '/about' },
-      ],
-    },
-    {
-      name: '紀錄',
-      children: [
-        {
-          name: '飲食紀錄',
-          path: '/diet-log',
-          requiredModulesAll: [
-            SystemModuleCode.DIET_LOG,
-            SystemModuleCode.BODY_METRIC,
-            SystemModuleCode.FOOD_LIB,
-          ],
-        },
-        {
-          name: '健身紀錄',
-          path: '/workout-log',
-          requiredModulesAll: [SystemModuleCode.WORKOUT_LOG, SystemModuleCode.EXERCISE_LIB],
-        },
-        { name: '體態紀錄', path: '/body-metric', requiredModule: SystemModuleCode.BODY_METRIC },
-      ],
-    },
-    {
-      name: '資料庫',
-      children: [
-        { name: '食物資料庫', path: '/food-library', requiredModule: SystemModuleCode.FOOD_LIB },
-        {
-          name: '動作資料庫',
-          path: '/exercise-library',
-          requiredModule: SystemModuleCode.EXERCISE_LIB,
-        },
-      ],
-    },
-    {
-      name: '筆記',
-      children: [{ name: '我的筆記', path: '/note', requiredModule: SystemModuleCode.NOTE }],
-    },
-    {
-      name: '理財',
-      children: [{ name: '記帳理財', path: '/finance', requiredModule: SystemModuleCode.FINANCE }],
-    },
-  ]
-
-  const filteredAuthGroups = authMenuGroups
-    .map((group) => {
-      const validChildren = group.children.filter((child) => {
-        if (child.requiredModulesAll && child.requiredModulesAll.length > 0) {
-          return child.requiredModulesAll.every((moduleCode) => authStore.hasModule(moduleCode))
-        }
-        if (!child.requiredModule) return true
-        return authStore.hasModule(child.requiredModule)
-      })
-
-      return { ...group, children: validChildren }
-    })
-    .filter((group) => group.children.length > 0)
-
-  const finalLinks = [...authBaseLinks, ...filteredAuthGroups]
-
-  return finalLinks
-})
+const links = useSiteFeatureMenu()
 
 const headerClass =
   'app-z-site-header fixed top-4 left-4 right-4 h-16 px-4 flex items-center justify-between transition-all rounded-2xl border border-white/20 shadow-xl bg-white/60 backdrop-blur-sm dark:bg-zinc-800/60 dark:border-zinc-700'
@@ -119,12 +23,15 @@ const headerClass =
     <div class="flex items-center gap-2">
       <HeaderDesktop :links="links" />
 
-      <HeaderMobile
-        :is-open="isMenuOpen"
-        :links="links"
-        @toggle="isMenuOpen = !isMenuOpen"
-        @close="isMenuOpen = false"
-      />
+      <!-- lg 以上已有 HeaderDesktop 帳戶下拉選單的「帳戶設定」項目，這裡只在手機寬度顯示，避免重複 -->
+      <RouterLink
+        v-if="authStore.user"
+        to="/user/profile"
+        aria-label="帳戶設定"
+        class="p-2 text-lg text-gray-600 hover:text-indigo-600 transition-colors lg:hidden dark:text-gray-300 dark:hover:text-indigo-400"
+      >
+        <el-icon><i-ep-setting /></el-icon>
+      </RouterLink>
     </div>
   </header>
 </template>

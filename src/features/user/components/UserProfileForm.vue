@@ -184,8 +184,6 @@ const { calorieOffsetHint, targetWeightHint } = useDietGoalHints(() => profileFo
           </div>
         </div>
 
-        <UserDietSearchKeywordsForm />
-
         <div class="pt-4 flex justify-center">
           <button
             type="button"

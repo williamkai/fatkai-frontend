@@ -189,7 +189,7 @@ const {
         :aria-label="isMenuOpen ? '關閉指南目錄' : '開啟指南目錄'"
         :aria-expanded="isMenuOpen"
         aria-controls="guide-mobile-menu"
-        class="app-fab-glass z-50 fixed bottom-6 right-6 h-12 w-12 rounded-full flex items-center justify-center shadow-lg bg-indigo-600 text-white hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-600"
+        class="app-fab-glass shadow-lg bg-indigo-600 text-white hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-600"
       >
         <el-icon
           :size="24"

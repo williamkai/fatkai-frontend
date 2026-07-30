@@ -6,7 +6,7 @@ export interface AnalyticsSegmentedControlOption {
 }
 
 interface Props {
-  options: AnalyticsSegmentedControlOption[]
+  options: readonly AnalyticsSegmentedControlOption[]
   modelValue: string
   /** 'sm'（預設）：px-3 py-1.5 rounded-lg；'md'：px-4 py-2 rounded-xl（AnalyticsModuleTabs 用） */
   size?: 'sm' | 'md'

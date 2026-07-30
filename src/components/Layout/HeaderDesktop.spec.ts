@@ -190,9 +190,11 @@ describe('HeaderDesktop', () => {
       configurable: true,
       value: vi.fn().mockReturnValue({
         matches: false,
-        addEventListener: vi.fn((_event: string, handler: (event: { matches: boolean }) => void) => {
-          changeHandler = handler
-        }),
+        addEventListener: vi.fn(
+          (_event: string, handler: (event: { matches: boolean }) => void) => {
+            changeHandler = handler
+          },
+        ),
         removeEventListener: vi.fn(),
       }),
     })

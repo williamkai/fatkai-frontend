@@ -67,6 +67,11 @@ html {
    * 否則側欄會多算 2rem 高度，捲到頁底會壓進 footer 可視區。
    */
   --site-sticky-sidebar-top: 6rem;
+  /**
+   * BottomTabBar 的實際高度（不含 safe-area）。BottomNavSheet 的抽屜要從這個高度往上展開，
+   * 而不是蓋到螢幕最底部，才不會蓋住 tab bar；兩邊都吃這個變數，改一處就對齊。
+   */
+  --site-bottom-nav-height: 3.75rem;
   /* 讓 Element Plus 的 z-index 對齊上面定義 */
   --el-index-normal: var(--z-dropdown);
   --el-index-top: var(--z-dialog);
@@ -178,6 +183,9 @@ body {
 .app-z-nav-dropdown {
   z-index: var(--z-nav-dropdown);
 }
+.app-z-nav-sheet {
+  z-index: var(--z-drawer);
+}
 .app-z-admin-backdrop {
   z-index: var(--z-admin-backdrop);
 }
@@ -209,10 +217,12 @@ body {
   }
 }
 
-/* 右下角浮動按鈕：毛玻璃（多列表頁新增鈕共用） */
+/* 右下角浮動按鈕：毛玻璃（多列表頁新增鈕共用）
+   手機寬度（< lg）有固定式 BottomTabBar，bottom 需額外讓開其高度，避免被蓋住；lg 以上該導覽列不顯示，改用原本的 bottom-6 */
 .app-fab-glass {
   z-index: var(--z-fab);
-  @apply fixed bottom-6 right-4 flex h-14 w-14 items-center justify-center rounded-full border border-white/40 bg-white/20 text-gray-700 backdrop-blur-md transition-all duration-300 active:scale-95 dark:border-white/10 dark:bg-zinc-900/20 dark:text-gray-200;
+  bottom: calc(1.5rem + var(--site-bottom-nav-height) + env(safe-area-inset-bottom));
+  @apply fixed right-4 flex h-14 w-14 items-center justify-center rounded-full border border-white/40 bg-white/20 text-gray-700 backdrop-blur-md transition-all duration-300 active:scale-95 dark:border-white/10 dark:bg-zinc-900/20 dark:text-gray-200;
   box-shadow: 0 8px 30px rgba(0, 0, 0, 0.15);
 }
 .app-fab-glass:hover {
@@ -220,13 +230,21 @@ body {
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
 }
 
-/* 右下角浮動按鈕：實心邊框（例：健身日記主按鈕） */
+/* 右下角浮動按鈕：實心邊框（例：健身日記主按鈕），bottom 規則同上 */
 .app-fab-solid {
   z-index: var(--z-fab);
-  @apply fixed bottom-6 right-4 flex h-14 w-14 items-center justify-center rounded-full border-2 border-gray-400 bg-white text-gray-700 shadow-md transition-all active:scale-95 dark:border-zinc-500 dark:bg-zinc-900 dark:text-gray-200;
+  bottom: calc(1.5rem + var(--site-bottom-nav-height) + env(safe-area-inset-bottom));
+  @apply fixed right-4 flex h-14 w-14 items-center justify-center rounded-full border-2 border-gray-400 bg-white text-gray-700 shadow-md transition-all active:scale-95 dark:border-zinc-500 dark:bg-zinc-900 dark:text-gray-200;
 }
 .app-fab-solid:hover {
   @apply border-gray-500 shadow-lg dark:border-zinc-400;
+}
+
+@media (min-width: 64rem) {
+  .app-fab-glass,
+  .app-fab-solid {
+    bottom: 1.5rem;
+  }
 }
 
 /* Auth 頁：表單與輸入框 focus 色（Login / Register / Resend） */

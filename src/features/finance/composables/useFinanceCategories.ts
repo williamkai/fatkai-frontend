@@ -1,6 +1,11 @@
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { financeCategoryAPI } from '../api'
-import type { CategoryItem, CategoryQueryParams, CreateCategoryData, UpdateCategoryData } from '../types'
+import type {
+  CategoryItem,
+  CategoryQueryParams,
+  CreateCategoryData,
+  UpdateCategoryData,
+} from '../types'
 
 export interface UseFinanceCategoriesOptions {
   /** 為 true 時於 onMounted 自動拉列表；嵌入頁（僅需既有分類做顯示）應維持預設 false 避免掛載即打 API */

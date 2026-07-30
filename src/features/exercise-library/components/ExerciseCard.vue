@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { isIconImageUrlString } from '@/core/utils/iconDisplay'
 import { resolveApiUrl } from '@/core/utils/url'
-import { resolveExercisePartGradient, resolveExercisePartIcon } from '../constants/exercisePartIcons'
+import {
+  resolveExercisePartGradient,
+  resolveExercisePartIcon,
+} from '../constants/exercisePartIcons'
 import type { ExerciseItem } from '../types'
 
 const props = defineProps<{

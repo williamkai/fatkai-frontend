@@ -11,12 +11,14 @@ import { GITHUB_MARK_IMAGE_SRC, SITE_CONTACT } from '@/core/constants'
   >
     <TheHeader />
 
-    <main class="flex-1 container mx-auto px-6 pt-32 pb-10">
+    <main class="flex-1 container mx-auto px-6 pt-32 pb-24 lg:pb-10">
       <RouterView />
     </main>
 
+    <BottomTabBar />
+
     <footer
-      class="border-t border-gray-200 py-6 text-sm text-gray-500 dark:border-zinc-800 dark:text-gray-400"
+      class="border-t border-gray-200 py-6 pb-24 text-sm text-gray-500 lg:pb-6 dark:border-zinc-800 dark:text-gray-400"
     >
       <div
         class="container mx-auto flex flex-col items-center justify-center gap-3 px-6 sm:flex-row sm:flex-wrap sm:gap-x-4 sm:gap-y-1"

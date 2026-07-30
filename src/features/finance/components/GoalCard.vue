@@ -35,9 +35,7 @@ const remaining = computed(() =>
     subtractFinanceAmounts(Number(props.goal.target_amount), Number(props.goal.current_amount)),
   ),
 )
-const formattedRemaining = computed(() =>
-  maskAmount(formatFinanceCurrency('$', remaining.value)),
-)
+const formattedRemaining = computed(() => maskAmount(formatFinanceCurrency('$', remaining.value)))
 
 const targetDateLabel = computed(() => {
   if (!props.goal.target_date) return null

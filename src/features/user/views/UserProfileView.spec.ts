@@ -36,9 +36,11 @@ function mountView() {
   return mount(UserProfileView, {
     global: {
       stubs: {
+        BaseCard: PassthroughStub,
         BasePageHeader: true,
         ElTabPane: PassthroughStub,
         ElTabs: ElTabsStub,
+        UserDietSearchKeywordsForm: true,
         UserModuleSquare: true,
         UserProfileForm: true,
       },
@@ -63,5 +65,13 @@ describe('UserProfileView', () => {
     const wrapper = mountView()
 
     expect(wrapper.get('[data-active-tab]').attributes('data-active-tab')).toBe('modules')
+  })
+
+  it('tab=preferences 時直接開啟偏好設定', () => {
+    mocks.route.query.tab = 'preferences'
+    const wrapper = mountView()
+
+    expect(wrapper.get('[data-active-tab]').attributes('data-active-tab')).toBe('preferences')
+    expect(wrapper.findComponent({ name: 'UserDietSearchKeywordsForm' }).exists()).toBe(true)
   })
 })

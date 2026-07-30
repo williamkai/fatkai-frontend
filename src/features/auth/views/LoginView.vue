@@ -22,9 +22,9 @@ const handleSubmit = (): void => {
 </script>
 
 <template>
-  <div class="min-h-[60vh] flex items-center justify-center">
-    <BaseCard class="w-full max-w-md p-8! border-t-4 border-indigo-600">
-      <div class="mb-8 text-center">
+  <div class="min-h-[60vh] flex items-center justify-center px-4">
+    <BaseCard class="w-full max-w-md p-6! sm:p-8! border-t-4 border-indigo-600">
+      <div class="mb-6 sm:mb-8 text-center">
         <h2
           class="text-2xl sm:text-3xl font-black tracking-tight mb-2 text-gray-900 dark:text-white"
         >
@@ -38,7 +38,7 @@ const handleSubmit = (): void => {
         ref="formRef"
         :model="loginForm"
         :rules="rules"
-        class="space-y-6 app-auth-form"
+        class="space-y-4 sm:space-y-6 app-auth-form"
         @submit.prevent="handleSubmit"
       >
         <div class="space-y-2">
@@ -109,12 +109,12 @@ const handleSubmit = (): void => {
           size="large"
           native-type="submit"
           :loading="isLoading"
-          class="w-full rounded-xl! text-lg! font-bold! h-12! mt-4 bg-indigo-600! border-indigo-600! hover:bg-indigo-700!"
+          class="w-full rounded-xl! text-lg! font-bold! h-12! mt-2 sm:mt-4 bg-indigo-600! border-indigo-600! hover:bg-indigo-700!"
         >
           {{ isLoading ? '驗證中...' : '立即登入' }}
         </el-button>
 
-        <div class="text-center mt-4">
+        <div class="text-center mt-3 sm:mt-4">
           <router-link
             to="/register"
             class="text-sm font-bold text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 transition-colors"
@@ -123,7 +123,7 @@ const handleSubmit = (): void => {
           </router-link>
         </div>
 
-        <el-divider class="my-4!" />
+        <el-divider class="my-3! sm:my-4!" />
 
         <el-button
           size="large"
