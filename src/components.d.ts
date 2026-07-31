@@ -180,6 +180,7 @@ declare module 'vue' {
     RouterView: typeof import('vue-router')['RouterView']
     SessionBasicInfo: typeof import('./features/workout-log/components/session/SessionBasicInfo.vue')['default']
     SessionHeader: typeof import('./features/workout-log/components/session/SessionHeader.vue')['default']
+    SyncSettingsForm: typeof import('./features/user/components/SyncSettingsForm.vue')['default']
     TheHeader: typeof import('./components/Layout/TheHeader.vue')['default']
     ThemeToggle: typeof import('./components/ThemeToggle/ThemeToggle.vue')['default']
     TransactionFormDialog: typeof import('./features/finance/components/TransactionFormDialog.vue')['default']

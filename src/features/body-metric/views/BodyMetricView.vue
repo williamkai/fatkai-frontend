@@ -10,10 +10,17 @@ const {
   isDialogVisible,
   editingItem,
   isFormSubmitting,
+  isOnline,
+  isSyncEnabled,
+  isSyncing,
+  pendingCount,
+  profileSnapshot,
   handleChartRangeChange,
   openDialog,
   handleSubmit,
   handleDelete,
+  syncNow,
+  retryBlocked,
 } = useBodyMetricPage()
 </script>
 
@@ -30,14 +37,19 @@ const {
     <BodyMetricSummary v-model="selectedDate" :current="latestItem" :loading="isLatestLoading" />
 
     <BodyMetricHistoryBoard
-      :items="sortedChartItems.slice().reverse()"
+      :entries="sortedChartItems.slice().reverse()"
       :loading="historyLoading"
       :current-chart-range="currentChartRange"
       :is-range-incomplete="isRangeIncomplete"
+      :is-online="isOnline"
+      :is-syncing="isSyncing"
+      :pending-count="pendingCount"
       @range-change="handleChartRangeChange"
       @create="openDialog()"
       @edit="openDialog"
       @delete="handleDelete"
+      @retry-blocked="retryBlocked"
+      @sync-now="syncNow"
     />
 
     <BodyMetricFormDialog
@@ -45,6 +57,9 @@ const {
       :edit-data="editingItem"
       :default-date="selectedDate"
       :loading="isFormSubmitting"
+      :is-online="isOnline"
+      :is-sync-enabled="isSyncEnabled"
+      :profile-snapshot="profileSnapshot"
       @submit="handleSubmit"
     />
     <button type="button" aria-label="新增身體數據" @click="openDialog()" class="app-fab-glass">

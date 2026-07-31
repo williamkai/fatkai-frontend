@@ -1,6 +1,7 @@
 import type { Ref } from 'vue'
 
 import { HISTORY_RANGE_MAX_ITEMS, HISTORY_RANGE_PAGE_SIZE } from '@/core/constants'
+import { AppError } from '@/core/http/errors'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { confirmAndDelete } from '@/core/ui/confirmDelete'
 import { formatDateLocal } from '@/core/utils/date'
@@ -18,6 +19,14 @@ export interface UseBodyMetricOptions {
   fetchListOnMount?: boolean
 }
 
+export interface UseBodyMetricMutationOptions {
+  /**
+   * 呼叫失敗且原因是連不上伺服器（AppError.status === 0，例如後端掛了但瀏覽器仍判斷有網路）時額外呼叫一次，
+   * 供呼叫端（例如離線 pilot 的 useBodyMetricPage）降級把這筆操作存進本機草稿；不影響原本的錯誤 toast 行為。
+   */
+  onNetworkDown?: () => void | Promise<void>
+}
+
 export interface UseBodyMetricReturn {
   loading: Ref<boolean>
   isLatestLoading: Ref<boolean>
@@ -29,9 +38,13 @@ export interface UseBodyMetricReturn {
   queryLatestParams: BodyMetricLatestParams
   fetchBodyMetrics: () => Promise<void>
   fetchLatestBodyMetric: () => Promise<void>
-  createMetric: (data: CreateBodyMetricData) => Promise<boolean>
-  updateMetric: (id: number, data: UpdateBodyMetricData) => Promise<boolean>
-  deleteMetric: (id: number) => Promise<boolean>
+  createMetric: (data: CreateBodyMetricData, options?: UseBodyMetricMutationOptions) => Promise<boolean>
+  updateMetric: (
+    id: number,
+    data: UpdateBodyMetricData,
+    options?: UseBodyMetricMutationOptions,
+  ) => Promise<boolean>
+  deleteMetric: (id: number, options?: UseBodyMetricMutationOptions) => Promise<boolean>
   setDateRange: (start: string, end: string) => void
 }
 
@@ -116,7 +129,7 @@ export function useBodyMetric(options?: UseBodyMetricOptions): UseBodyMetricRetu
     }
   }
 
-  const createMetric = async (data: CreateBodyMetricData) => {
+  const createMetric = async (data: CreateBodyMetricData, options?: UseBodyMetricMutationOptions) => {
     try {
       const response = await bodyMetricAPI.create(data)
       if (!response.result) {
@@ -127,11 +140,18 @@ export function useBodyMetric(options?: UseBodyMetricOptions): UseBodyMetricRetu
       await fetchBodyMetrics()
       return true
     } catch (error) {
+      if (error instanceof AppError && error.status === 0) {
+        await options?.onNetworkDown?.()
+      }
       showComposableApiErrorToast(error, '新增失敗，請稍後再試')
       return false
     }
   }
-  const updateMetric = async (id: number, data: UpdateBodyMetricData) => {
+  const updateMetric = async (
+    id: number,
+    data: UpdateBodyMetricData,
+    options?: UseBodyMetricMutationOptions,
+  ) => {
     try {
       const response = await bodyMetricAPI.update(id, data)
       if (!response.result) {
@@ -142,12 +162,15 @@ export function useBodyMetric(options?: UseBodyMetricOptions): UseBodyMetricRetu
       await fetchBodyMetrics()
       return true
     } catch (error) {
+      if (error instanceof AppError && error.status === 0) {
+        await options?.onNetworkDown?.()
+      }
       showComposableApiErrorToast(error, '更新失敗，請稍後再試')
       return false
     }
   }
 
-  const deleteMetric = async (id: number) => {
+  const deleteMetric = async (id: number, options?: UseBodyMetricMutationOptions) => {
     return confirmAndDelete(
       async () => {
         const response = await bodyMetricAPI.delete(id)
@@ -162,6 +185,12 @@ export function useBodyMetric(options?: UseBodyMetricOptions): UseBodyMetricRetu
         successMessage: '已刪除',
         errorFallback: '刪除失敗，請稍後再試',
         afterSuccess: () => fetchBodyMetrics(),
+        onError: async (err) => {
+          if (err instanceof AppError && err.status === 0) {
+            await options?.onNetworkDown?.()
+          }
+          showComposableApiErrorToast(err, '刪除失敗，請稍後再試')
+        },
       },
     )
   }

@@ -2,6 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ActivityLevel } from '@/core/types'
+import { AppError } from '@/core/http/errors'
 import type { BodyMetricItem } from '../types'
 import { useBodyMetric, type UseBodyMetricReturn } from './useBodyMetric'
 
@@ -64,6 +65,7 @@ function createDeferred<T>(): Deferred<T> {
 function createMetric(overrides: Partial<BodyMetricItem> = {}): BodyMetricItem {
   return {
     id: 9,
+    client_uuid: 'fixture-uuid-9',
     record_date: '2026-07-25',
     weight: 70,
     height: 175,
@@ -74,6 +76,7 @@ function createMetric(overrides: Partial<BodyMetricItem> = {}): BodyMetricItem {
     goal_type: 'maintain',
     calorie_offset: 0,
     target_calories: 2500,
+    updated_at: '2026-07-25T00:00:00Z',
     ...overrides,
   }
 }
@@ -246,6 +249,62 @@ describe('useBodyMetric', () => {
       createError,
       '新增失敗，請稍後再試',
     )
+    unmount()
+  })
+
+  it('連不上伺服器（status 0）時，createMetric／updateMetric 額外呼叫 onNetworkDown，仍照常跳錯誤 toast', async () => {
+    const networkError = new AppError({
+      message: '無法連線到伺服器',
+      code: 'UNKNOWN',
+      status: 0,
+      handled: true,
+    })
+    mocks.create.mockRejectedValueOnce(networkError)
+    mocks.update.mockRejectedValueOnce(networkError)
+    const { state, unmount } = mountBodyMetric()
+    const onNetworkDown = vi.fn()
+
+    await expect(
+      state.createMetric({ record_date: '2026-07-25', weight: 70 }, { onNetworkDown }),
+    ).resolves.toBe(false)
+    await expect(state.updateMetric(9, { weight: 69 }, { onNetworkDown })).resolves.toBe(false)
+
+    expect(onNetworkDown).toHaveBeenCalledTimes(2)
+    expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(networkError, '新增失敗，請稍後再試')
+    expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(networkError, '更新失敗，請稍後再試')
+    unmount()
+  })
+
+  it('非連線問題的錯誤不觸發 onNetworkDown', async () => {
+    mocks.create.mockRejectedValueOnce(
+      new AppError({ message: '驗證失敗', code: 'VALIDATION_ERROR', status: 422, handled: true }),
+    )
+    const { state, unmount } = mountBodyMetric()
+    const onNetworkDown = vi.fn()
+
+    await state.createMetric({ record_date: '2026-07-25', weight: 70 }, { onNetworkDown })
+
+    expect(onNetworkDown).not.toHaveBeenCalled()
+    unmount()
+  })
+
+  it('deleteMetric 連不上伺服器時，透過 confirmAndDelete 的 onError 呼叫 onNetworkDown', async () => {
+    const { state, unmount } = mountBodyMetric()
+    const onNetworkDown = vi.fn()
+
+    await state.deleteMetric(9, { onNetworkDown })
+
+    const call = mocks.confirmAndDelete.mock.calls[0]?.[1] as { onError?: (err: unknown) => void }
+    const networkError = new AppError({
+      message: '無法連線到伺服器',
+      code: 'UNKNOWN',
+      status: 0,
+      handled: true,
+    })
+    await call.onError?.(networkError)
+
+    expect(onNetworkDown).toHaveBeenCalledTimes(1)
+    expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(networkError, '刪除失敗，請稍後再試')
     unmount()
   })
 

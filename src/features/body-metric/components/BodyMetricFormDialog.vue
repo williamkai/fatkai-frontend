@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { useResponsiveDatePickerPlacement } from '@/composables/useResponsiveDatePickerPlacement'
 import { BODY_METRIC_INPUT } from '@/core/constants'
+import type { ProfileSnapshotRecord } from '@/core/offline/db'
 import { formatDateLocal } from '@/core/utils/date'
 
 import { ActivityLevel } from '@/core/types'
+import { calculateOfflineBmr } from '../offline/bmrCalculator'
 import type { BodyMetricItem, CreateBodyMetricData, UpdateBodyMetricData } from '../types'
 
 const { pickerPlacement, pickerPopperOptions } = useResponsiveDatePickerPlacement()
@@ -14,9 +16,17 @@ const props = withDefaults(
     editData?: BodyMetricItem | null
     defaultDate?: string
     loading?: boolean
+    /** 瀏覽器實際連線狀態 */
+    isOnline?: boolean
+    /** 使用者是否開啟「身體數據」同步開關 */
+    isSyncEnabled?: boolean
+    profileSnapshot?: ProfileSnapshotRecord | null
   }>(),
-  { loading: false },
+  { loading: false, isOnline: true, isSyncEnabled: true, profileSnapshot: null },
 )
+
+/** 離線時／同步開關關閉時：height/activity_level 改必填，並顯示本機即時計算的 BMR/TDEE 預覽 */
+const isOfflinePath = computed(() => !props.isOnline || !props.isSyncEnabled)
 
 const emit = defineEmits<{
   (e: 'update:modelValue', value: boolean): void
@@ -69,6 +79,19 @@ watch(
   { immediate: true },
 )
 
+const offlinePreview = computed(() => {
+  if (!isOfflinePath.value) return null
+  return calculateOfflineBmr({
+    weight: form.weight,
+    height: form.height ?? null,
+    activityLevel: form.activity_level ?? null,
+    recordDate: form.record_date || formatDateLocal(),
+    gender: props.profileSnapshot?.gender ?? null,
+    birthday: props.profileSnapshot?.birthday ?? null,
+    calorieOffset: props.profileSnapshot?.calorieOffset ?? null,
+  })
+})
+
 const handleConfirm = () => {
   if (props.loading) return
   if (!form.weight) {
@@ -77,6 +100,10 @@ const handleConfirm = () => {
   }
   if (form.height != null && form.height <= 0) {
     ElMessage.warning('身高須大於 0')
+    return
+  }
+  if (isOfflinePath.value && (form.height == null || !form.activity_level)) {
+    ElMessage.warning('目前不會即時同步，身高與活動量為必填')
     return
   }
   if (props.editData) {
@@ -99,6 +126,15 @@ const handleConfirm = () => {
     @confirm="handleConfirm"
   >
     <div class="space-y-5 py-1">
+      <div
+        v-if="isOfflinePath"
+        class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800 dark:border-amber-800/50 dark:bg-amber-950/40 dark:text-amber-200"
+      >
+        <template v-if="!isOnline">目前離線，將先存在本機，恢復連線後自動同步。</template>
+        <template v-else>已關閉「身體數據」同步開關，將先存在本機，重新開啟後自動同步。</template>
+        身高與活動量為必填。
+      </div>
+
       <div class="app-form-field">
         <label class="app-form-field__label">紀錄日期</label>
         <div
@@ -152,7 +188,8 @@ const handleConfirm = () => {
         </div>
         <div class="app-form-field">
           <label class="app-form-field__label"
-            >身高 <span class="app-form-field__unit">cm</span></label
+            >身高 <span class="app-form-field__unit">cm</span
+            ><span v-if="isOfflinePath" class="text-red-500">*</span></label
           >
           <el-input-number
             v-model="form.height"
@@ -183,7 +220,9 @@ const handleConfirm = () => {
           />
         </div>
         <div class="app-form-field">
-          <label class="app-form-field__label">活動量</label>
+          <label class="app-form-field__label"
+            >活動量<span v-if="isOfflinePath" class="text-red-500">*</span></label
+          >
           <el-select
             v-model="form.activity_level"
             aria-label="活動量"
@@ -205,7 +244,15 @@ const handleConfirm = () => {
         </div>
       </div>
 
+      <div
+        v-if="isOfflinePath && offlinePreview?.bmr != null"
+        class="text-xs text-emerald-700 dark:text-emerald-300 leading-relaxed bg-emerald-50 dark:bg-emerald-900/20 rounded-xl p-3 flex gap-4"
+      >
+        <span>本機預估 BMR：<strong>{{ offlinePreview.bmr }}</strong> kcal</span>
+        <span>TDEE：<strong>{{ offlinePreview.tdee }}</strong> kcal</span>
+      </div>
       <p
+        v-else
         class="text-xs text-gray-400 dark:text-zinc-500 leading-relaxed bg-gray-50 dark:bg-zinc-800/60 rounded-xl p-3"
       >
         💡 BMR／TDEE

@@ -72,6 +72,44 @@ percentage. The backend derives BMR, TDEE, and target calories.
 
 Avoid: weight record, body indicator, health metric.
 
+### Offline & Local Storage
+
+**Cloud-Synced Module**
+
+A Module whose data is always eventually written to the backend; the server is
+the authoritative source of truth. The device keeps a Local Mirror for offline
+read/write, reconciled with the server once connectivity returns. Body Metric is
+a Cloud-Synced Module.
+
+Avoid: synced module, online module.
+
+**Local-Only Module**
+
+A Module whose data is deliberately never sent to the backend unless the user
+requests a separate, permission-gated backup capability; the device is the only
+copy. Not yet designed — a future decision point (candidate: Finance), out of
+scope for the current Body Metric work. Switching devices means the data is
+genuinely absent there, not a bug.
+
+Avoid: local module, private module (Note already uses "private" for a different
+visibility concept).
+
+**Local Mirror**
+
+The on-device IndexedDB copy of a Cloud-Synced Module's records, kept eventually
+consistent with the server. Unlike a v0-style pending queue, every record the
+device has ever seen or created gets a row here — not only unsynced ones.
+
+Avoid: local cache, offline store.
+
+**Sync State**
+
+A per-record flag on a Local Mirror row: `synced` (matches the server) or
+`dirty` (locally changed, not yet pushed). Replaces the v0 pilot's approach of
+deleting a record from local storage once it syncs.
+
+Avoid: draft status (the v0 pilot's narrower, since-superseded term).
+
 **Note**
 
 A user's text note containing a title, body, tags, and a `private` or `public`

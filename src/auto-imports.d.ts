@@ -107,6 +107,7 @@ declare global {
   const useBaseList: typeof import('./composables/useBaseList').useBaseList
   const useBodyMetric: typeof import('./features/body-metric/composables/useBodyMetric').useBodyMetric
   const useBodyMetricPage: typeof import('./features/body-metric/composables/useBodyMetricPage').useBodyMetricPage
+  const useBodyMetricSync: typeof import('./features/body-metric/composables/useBodyMetricSync').useBodyMetricSync
   const useCssModule: typeof import('vue').useCssModule
   const useCssVars: typeof import('vue').useCssVars
   const useDebouncedCallback: typeof import('./composables/useDebouncedCallback').useDebouncedCallback
@@ -161,6 +162,7 @@ declare global {
   const useSiteFeatureMenu: typeof import('./composables/useSiteFeatureMenu').useSiteFeatureMenu
   const useSiteGuideModuleCta: typeof import('./features/home/composables/useSiteGuide').useSiteGuideModuleCta
   const useSlots: typeof import('vue').useSlots
+  const useSyncSettingsStore: typeof import('./stores/syncSettings').useSyncSettingsStore
   const useTemplateRef: typeof import('vue').useTemplateRef
   const useThemeStore: typeof import('./stores/theme').useThemeStore
   const useUserModule: typeof import('./features/user/composables/useUserModule').useUserModule
@@ -243,11 +245,14 @@ declare global {
   export type { UseResendVerificationFlowReturn } from './features/auth/composables/useResendVerificationFlow'
   import('./features/auth/composables/useResendVerificationFlow')
   // @ts-ignore
-  export type { UseBodyMetricOptions, UseBodyMetricReturn } from './features/body-metric/composables/useBodyMetric'
+  export type { UseBodyMetricOptions, UseBodyMetricMutationOptions, UseBodyMetricReturn } from './features/body-metric/composables/useBodyMetric'
   import('./features/body-metric/composables/useBodyMetric')
   // @ts-ignore
   export type { UseBodyMetricPageReturn } from './features/body-metric/composables/useBodyMetricPage'
   import('./features/body-metric/composables/useBodyMetricPage')
+  // @ts-ignore
+  export type { UseBodyMetricSyncReturn } from './features/body-metric/composables/useBodyMetricSync'
+  import('./features/body-metric/composables/useBodyMetricSync')
   // @ts-ignore
   export type { UseDietBasketReturn } from './features/diet-log/composables/useDietBasket'
   import('./features/diet-log/composables/useDietBasket')

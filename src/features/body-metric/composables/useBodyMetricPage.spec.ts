@@ -1,115 +1,124 @@
+import 'fake-indexeddb/auto'
+
 import { flushPromises, mount } from '@vue/test-utils'
-import { defineComponent, h, reactive, ref } from 'vue'
+import { createPinia, setActivePinia } from 'pinia'
+import piniaPluginPersistedstate from 'pinia-plugin-persistedstate'
+import { defineComponent, h, ref, type Ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { ActivityLevel } from '@/core/types'
-import type { BodyMetricItem, CreateBodyMetricData } from '../types'
-import type { UseBodyMetricReturn } from './useBodyMetric'
+
+import { offlineDb } from '@/core/offline/db'
+import { ActivityLevel, SystemModuleCode } from '@/core/types'
+import { useAuthStore } from '@/stores/auth'
+import { useSyncSettingsStore } from '@/stores/syncSettings'
+import type { BodyMetricMirrorRecord } from '../offline/types'
+import type { BodyMetricListEntry, CreateBodyMetricData } from '../types'
 import { useBodyMetricPage, type UseBodyMetricPageReturn } from './useBodyMetricPage'
+import type { UseBodyMetricReturn } from './useBodyMetric'
 
 const mocks = vi.hoisted(() => ({
-  createMetric: vi.fn(),
-  deleteMetric: vi.fn(),
-  fetchBodyMetrics: vi.fn(),
-  fetchLatestBodyMetric: vi.fn(),
-  setDateRange: vi.fn(),
-  updateMetric: vi.fn(),
   useBodyMetric: vi.fn(),
+  createMetric: vi.fn(),
+  updateMetric: vi.fn(),
+  deleteMetric: vi.fn(),
+  confirmAndDelete: vi.fn(),
+  syncFromServer: vi.fn(),
+  create: vi.fn(),
+  update: vi.fn(),
+  delete: vi.fn(),
 }))
+
+let isOnlineRef: Ref<boolean> = ref(true)
 
 vi.mock('./useBodyMetric', () => ({
   useBodyMetric: mocks.useBodyMetric,
+}))
+
+vi.mock('../api', () => ({
+  bodyMetricAPI: {
+    create: mocks.create,
+    update: mocks.update,
+    delete: mocks.delete,
+    list: vi.fn(),
+    get_latest: vi.fn(),
+    sync: vi.fn(),
+  },
+}))
+
+vi.mock('../offline/pullSync', () => ({
+  syncFromServer: mocks.syncFromServer,
+}))
+
+vi.mock('@/core/offline/useOnlineStatus', () => ({
+  useOnlineStatus: () => ({ isOnline: isOnlineRef }),
+}))
+
+vi.mock('@/core/offline/profileSnapshotCache', () => ({
+  readProfileSnapshot: vi.fn().mockResolvedValue({
+    userUuid: 'u-1',
+    gender: 'M',
+    birthday: '1994-08-20',
+    goalType: 'cut',
+    calorieOffset: -500,
+  }),
+}))
+
+vi.mock('@/core/ui/confirmDelete', () => ({
+  confirmAndDelete: mocks.confirmAndDelete,
 }))
 
 vi.mock('@/core/utils/date', () => ({
   formatDateLocal: (): string => '2026-07-25',
 }))
 
-interface Deferred<T> {
-  promise: Promise<T>
-  resolve: (value: T) => void
-}
+vi.mock('element-plus', () => ({
+  ElMessage: { warning: vi.fn(), error: vi.fn(), success: vi.fn() },
+}))
 
-function createDeferred<T>(): Deferred<T> {
-  let resolve: (value: T) => void = () => undefined
-  const promise = new Promise<T>((resolvePromise) => {
-    resolve = resolvePromise
-  })
-  return { promise, resolve }
-}
-
-function createMetric(overrides: Partial<BodyMetricItem> = {}): BodyMetricItem {
+function mirrorRow(overrides: Partial<BodyMetricMirrorRecord> = {}): BodyMetricMirrorRecord {
   return {
-    id: 9,
-    record_date: '2026-07-25',
+    clientUuid: 'c-1',
+    serverId: 9,
+    recordDate: '2026-07-25',
     weight: 70,
     height: 175,
-    body_fat: 18,
-    activity_level: ActivityLevel.MODERATE,
+    bodyFat: 18,
+    activityLevel: ActivityLevel.MODERATE,
     bmr: 1650,
     tdee: 2500,
-    goal_type: 'maintain',
-    calorie_offset: 0,
-    target_calories: 2500,
+    targetCalories: 2500,
+    goalType: 'maintain',
+    calorieOffset: 0,
+    syncStatus: 'synced',
     ...overrides,
   }
 }
 
-interface BodyMetricContexts {
-  summary: UseBodyMetricReturn
-  history: UseBodyMetricReturn
-}
-
-function createContexts(items: BodyMetricItem[] = []): BodyMetricContexts {
-  const summary: UseBodyMetricReturn = {
-    createMetric: vi.fn(),
-    deleteMetric: vi.fn(),
-    fetchBodyMetrics: vi.fn(),
-    fetchLatestBodyMetric: mocks.fetchLatestBodyMetric,
-    isLatestLoading: ref(false),
-    isRangeIncomplete: ref(false),
-    items: ref([]),
-    latestItem: ref(createMetric()),
-    loading: ref(false),
-    queryLatestParams: reactive({ as_of_date: '2026-07-25' }),
-    queryParams: reactive({
-      start_date: '2026-07-25',
-      end_date: '2026-07-25',
-    }),
-    setDateRange: vi.fn(),
-    total: ref(0),
-    updateMetric: vi.fn(),
-  }
-  const history: UseBodyMetricReturn = {
+function createOnlineCtx(): UseBodyMetricReturn {
+  return {
     createMetric: mocks.createMetric,
+    updateMetric: mocks.updateMetric,
     deleteMetric: mocks.deleteMetric,
-    fetchBodyMetrics: mocks.fetchBodyMetrics,
+    fetchBodyMetrics: vi.fn(),
     fetchLatestBodyMetric: vi.fn(),
     isLatestLoading: ref(false),
     isRangeIncomplete: ref(false),
-    items: ref(items),
+    items: ref([]),
     latestItem: ref(null),
     loading: ref(false),
-    queryLatestParams: reactive({ as_of_date: '2026-07-25' }),
-    queryParams: reactive({
-      start_date: '2026-07-25',
-      end_date: '2026-07-25',
-    }),
-    setDateRange: mocks.setDateRange,
-    total: ref(items.length),
-    updateMetric: mocks.updateMetric,
+    queryLatestParams: { as_of_date: '2026-07-25' },
+    queryParams: { start_date: '2026-07-25', end_date: '2026-07-25' },
+    setDateRange: vi.fn(),
+    total: ref(0),
   }
-  return { summary, history }
 }
 
-interface MountedBodyMetricPage {
+interface MountedPage {
   state: UseBodyMetricPageReturn
-  contexts: BodyMetricContexts
   unmount: () => void
 }
 
-function mountBodyMetricPage(items: BodyMetricItem[] = []): MountedBodyMetricPage {
-  const contexts = createContexts(items)
-  mocks.useBodyMetric.mockReturnValueOnce(contexts.summary).mockReturnValueOnce(contexts.history)
+function mountPage(): MountedPage {
+  mocks.useBodyMetric.mockReturnValueOnce(createOnlineCtx())
   let captured: UseBodyMetricPageReturn | null = null
   const wrapper = mount(
     defineComponent({
@@ -119,107 +128,299 @@ function mountBodyMetricPage(items: BodyMetricItem[] = []): MountedBodyMetricPag
       },
     }),
   )
-  if (!captured) throw new Error('Body Metric page flow was not created')
-  return {
-    state: captured,
-    contexts,
-    unmount: () => wrapper.unmount(),
+  if (!captured) throw new Error('useBodyMetricPage did not initialize')
+  return { state: captured, unmount: () => wrapper.unmount() }
+}
+
+/** liveQuery 的初次 emit／後續更新可能要好幾輪 microtask 才會反映到 mirrorRecords，用輪詢代替固定次數的 flush。 */
+async function waitUntil(predicate: () => boolean, attempts = 20): Promise<void> {
+  for (let i = 0; i < attempts; i++) {
+    if (predicate()) return
+    await flushPromises()
   }
+  if (!predicate()) throw new Error('waitUntil: condition never became true')
+}
+
+async function findEntry(state: UseBodyMetricPageReturn, clientUuid: string): Promise<BodyMetricListEntry> {
+  await waitUntil(() => state.sortedChartItems.value.some((e) => e.clientUuid === clientUuid))
+  const entry = state.sortedChartItems.value.find((e) => e.clientUuid === clientUuid)
+  if (!entry) throw new Error(`entry ${clientUuid} not found in sortedChartItems`)
+  return entry
 }
 
 describe('useBodyMetricPage', () => {
-  beforeEach(() => {
-    vi.resetAllMocks()
+  beforeEach(async () => {
+    vi.clearAllMocks()
+    await offlineDb.bodyMetricMirror.clear()
+    await offlineDb.syncMeta.clear()
+    isOnlineRef = ref(true)
+
+    const pinia = createPinia()
+    pinia.use(piniaPluginPersistedstate)
+    setActivePinia(pinia)
+    localStorage.clear()
+    useAuthStore().loginSuccess({
+      user: {
+        id: 1,
+        user_uuid: 'u-1',
+        username: 'demo',
+        role_name: 'user',
+        nickname: null,
+        gender: 'M',
+        active_modules: [SystemModuleCode.BODY_METRIC],
+      },
+    } as never)
+
     mocks.createMetric.mockResolvedValue(true)
-    mocks.deleteMetric.mockResolvedValue(true)
-    mocks.fetchBodyMetrics.mockResolvedValue(undefined)
-    mocks.fetchLatestBodyMetric.mockResolvedValue(undefined)
     mocks.updateMetric.mockResolvedValue(true)
+    mocks.deleteMetric.mockResolvedValue(true)
+    mocks.syncFromServer.mockResolvedValue(undefined)
+    mocks.create.mockResolvedValue({ result: true, data: mirrorRow() })
+    mocks.update.mockResolvedValue({ result: true, data: mirrorRow() })
+    mocks.delete.mockResolvedValue({ result: true, data: true })
+    mocks.confirmAndDelete.mockImplementation(
+      async (run: () => Promise<boolean | void>): Promise<boolean> => (await run()) !== false,
+    )
   })
 
-  it('selectedDate 立即取得 latest，日期變更同步 as_of_date', async () => {
-    const page = mountBodyMetricPage()
+  it('讀取：本地鏡像的紀錄依日期範圍過濾並由舊到新排序', async () => {
+    await offlineDb.bodyMetricMirror.bulkPut([
+      mirrorRow({ clientUuid: 'a', recordDate: '2026-07-20' }),
+      mirrorRow({ clientUuid: 'b', recordDate: '2026-07-26' }),
+      mirrorRow({ clientUuid: 'out-of-range', recordDate: '2026-01-01' }),
+    ])
+    const { state, unmount } = mountPage()
+    await waitUntil(() => state.sortedChartItems.value.length > 0)
+
+    await state.handleChartRangeChange({ start: '2026-07-20', end: '2026-07-26' })
     await flushPromises()
 
-    expect(mocks.fetchLatestBodyMetric).toHaveBeenCalledTimes(1)
-    page.state.selectedDate.value = '2026-07-26'
-    await flushPromises()
-
-    expect(page.contexts.summary.queryLatestParams.as_of_date).toBe('2026-07-26')
-    expect(mocks.fetchLatestBodyMetric).toHaveBeenCalledTimes(2)
-    page.unmount()
+    expect(state.sortedChartItems.value.map((e) => e.item.record_date)).toEqual([
+      '2026-07-20',
+      '2026-07-26',
+    ])
+    unmount()
   })
 
-  it('圖表 range 委派 history 並依 record_date 由舊到新排序', async () => {
-    const newer = createMetric({ id: 2, record_date: '2026-07-26' })
-    const older = createMetric({ id: 1, record_date: '2026-07-20' })
-    const page = mountBodyMetricPage([newer, older])
-    await flushPromises()
+  it('latestItem：LOCF，selectedDate 以前最新一筆', async () => {
+    await offlineDb.bodyMetricMirror.bulkPut([
+      mirrorRow({ clientUuid: 'a', recordDate: '2026-07-20', weight: 69 }),
+      mirrorRow({ clientUuid: 'b', recordDate: '2026-07-23', weight: 68 }),
+    ])
+    const { state, unmount } = mountPage()
+    await waitUntil(() => state.latestItem.value != null)
 
-    await page.state.handleChartRangeChange({
-      start: '2026-07-20',
-      end: '2026-07-26',
-    })
-
-    expect(mocks.setDateRange).toHaveBeenCalledWith('2026-07-20', '2026-07-26')
-    expect(mocks.fetchBodyMetrics).toHaveBeenCalledTimes(1)
-    expect(page.state.sortedChartItems.value.map((item) => item.id)).toEqual([1, 2])
-    page.unmount()
+    expect(state.latestItem.value?.weight).toBe(68)
+    unmount()
   })
 
-  it('新增送出期間忽略重複操作，成功後關閉 Dialog 並刷新 latest', async () => {
-    const deferred = createDeferred<boolean>()
-    mocks.createMetric.mockReturnValue(deferred.promise)
-    const page = mountBodyMetricPage()
+  it('latestItem 優先顯示 selectedDate 當天的本機草稿', async () => {
+    await offlineDb.bodyMetricMirror.put(
+      mirrorRow({ clientUuid: 'draft-1', serverId: null, recordDate: '2026-07-25', weight: 66, syncStatus: 'pending_create' }),
+    )
+    const { state, unmount } = mountPage()
+    await waitUntil(() => state.latestItem.value != null)
+
+    expect(state.latestItem.value?.weight).toBe(66)
+    unmount()
+  })
+
+  it('線上：新增成功後關閉 Dialog', async () => {
+    const { state, unmount } = mountPage()
     await flushPromises()
-    mocks.fetchLatestBodyMetric.mockClear()
-    page.state.openDialog()
-    const payload: CreateBodyMetricData = {
+    state.openDialog()
+    const payload: CreateBodyMetricData = { record_date: '2026-07-25', weight: 70 }
+
+    await state.handleSubmit(payload)
+
+    expect(mocks.createMetric).toHaveBeenCalledWith(payload, expect.objectContaining({ onNetworkDown: expect.any(Function) }))
+    expect(state.isDialogVisible.value).toBe(false)
+    unmount()
+  })
+
+  it('線上：更新失敗時保留 editing item 與 Dialog 供重試', async () => {
+    mocks.updateMetric.mockResolvedValueOnce(false)
+    await offlineDb.bodyMetricMirror.put(mirrorRow({ clientUuid: 'c-9', serverId: 9 }))
+    const { state, unmount } = mountPage()
+    const entry = await findEntry(state, 'c-9')
+    state.openDialog(entry)
+
+    await state.handleSubmit({ weight: 69.5 })
+
+    expect(mocks.updateMetric).toHaveBeenCalledWith(
+      9,
+      { weight: 69.5 },
+      expect.objectContaining({ onNetworkDown: expect.any(Function) }),
+    )
+    expect(state.isDialogVisible.value).toBe(true)
+    expect(state.editingItem.value?.id).toBe(9)
+    unmount()
+  })
+
+  it('線上：刪除成功呼叫線上 API，不經過 confirmAndDelete（已由線上 deleteMetric 自行確認）', async () => {
+    await offlineDb.bodyMetricMirror.put(mirrorRow({ clientUuid: 'c-9', serverId: 9 }))
+    const { state, unmount } = mountPage()
+    const entry = await findEntry(state, 'c-9')
+
+    await state.handleDelete(entry)
+
+    expect(mocks.deleteMetric).toHaveBeenCalledWith(9, expect.objectContaining({ onNetworkDown: expect.any(Function) }))
+    expect(mocks.confirmAndDelete).not.toHaveBeenCalled()
+    unmount()
+  })
+
+  it('離線：新增改走 createOffline（本機鏡像），不呼叫線上 createMetric', async () => {
+    isOnlineRef.value = false
+    const { state, unmount } = mountPage()
+    await flushPromises()
+    state.openDialog()
+
+    await state.handleSubmit({
       record_date: '2026-07-25',
       weight: 70,
-    }
+      height: 175,
+      activity_level: ActivityLevel.MODERATE,
+    })
+    await waitUntil(() => state.sortedChartItems.value.some((e) => e.syncStatus === 'pending_create'))
 
-    const first = page.state.handleSubmit(payload)
-    const second = page.state.handleSubmit(payload)
-
-    expect(page.state.isFormSubmitting.value).toBe(true)
-    expect(mocks.createMetric).toHaveBeenCalledTimes(1)
-    deferred.resolve(true)
-    await Promise.all([first, second])
-
-    expect(page.state.isDialogVisible.value).toBe(false)
-    expect(mocks.fetchLatestBodyMetric).toHaveBeenCalledTimes(1)
-    expect(page.state.isFormSubmitting.value).toBe(false)
-    page.unmount()
+    expect(mocks.createMetric).not.toHaveBeenCalled()
+    const created = state.sortedChartItems.value.find((e) => e.syncStatus === 'pending_create')
+    expect(created?.item.weight).toBe(70)
+    expect(state.isDialogVisible.value).toBe(false)
+    unmount()
   })
 
-  it('更新失敗時保留 editing item 與 Dialog 供重試', async () => {
-    mocks.updateMetric.mockResolvedValueOnce(false)
-    const item = createMetric()
-    const page = mountBodyMetricPage([item])
+  it('線上但已關閉同步開關：新增一樣改走本機鏡像，不打 API（回歸測試）', async () => {
+    const { state, unmount } = mountPage()
     await flushPromises()
-    page.state.openDialog(item)
+    useSyncSettingsStore().setSyncEnabled(SystemModuleCode.BODY_METRIC, false)
+    state.openDialog()
 
-    await page.state.handleSubmit({ weight: 69.5 })
+    await state.handleSubmit({
+      record_date: '2026-07-25',
+      weight: 70,
+      height: 175,
+      activity_level: ActivityLevel.MODERATE,
+    })
+    await waitUntil(() => state.sortedChartItems.value.some((e) => e.syncStatus === 'pending_create'))
 
-    expect(mocks.updateMetric).toHaveBeenCalledWith(9, { weight: 69.5 })
-    expect(page.state.isDialogVisible.value).toBe(true)
-    expect(page.state.editingItem.value).toStrictEqual(item)
-    expect(page.state.isFormSubmitting.value).toBe(false)
-    page.unmount()
+    expect(mocks.createMetric).not.toHaveBeenCalled()
+    expect(state.sortedChartItems.value.some((e) => e.syncStatus === 'pending_create')).toBe(true)
+    unmount()
   })
 
-  it('刪除取消或失敗時不刷新 latest；成功後才刷新', async () => {
-    mocks.deleteMetric.mockResolvedValueOnce(false).mockResolvedValueOnce(true)
-    const page = mountBodyMetricPage()
+  it('離線：缺 height/activity_level 時擋下送出，不寫入本機', async () => {
+    isOnlineRef.value = false
+    const { state, unmount } = mountPage()
     await flushPromises()
-    mocks.fetchLatestBodyMetric.mockClear()
+    state.openDialog()
 
-    await page.state.handleDelete(9)
-    expect(mocks.fetchLatestBodyMetric).not.toHaveBeenCalled()
+    await state.handleSubmit({ record_date: '2026-07-25', weight: 70 })
+    await flushPromises()
+    await flushPromises()
 
-    await page.state.handleDelete(9)
-    expect(mocks.fetchLatestBodyMetric).toHaveBeenCalledTimes(1)
-    page.unmount()
+    expect(state.sortedChartItems.value).toHaveLength(0)
+    unmount()
+  })
+
+  it('離線：編輯已存在草稿（entry 帶 clientUuid，從未同步）改走 updateOffline，原地覆寫', async () => {
+    isOnlineRef.value = false
+    await offlineDb.bodyMetricMirror.put(
+      mirrorRow({ clientUuid: 'draft-1', serverId: null, syncStatus: 'pending_create' }),
+    )
+    const { state, unmount } = mountPage()
+    const entry = await findEntry(state, 'draft-1')
+    state.openDialog(entry)
+
+    await state.handleSubmit({ weight: 72, height: 175, activity_level: ActivityLevel.MODERATE })
+    await waitUntil(() => state.sortedChartItems.value.find((e) => e.clientUuid === 'draft-1')?.item.weight === 72)
+
+    const updated = state.sortedChartItems.value.find((e) => e.clientUuid === 'draft-1')
+    expect(updated?.item.weight).toBe(72)
+    expect(state.sortedChartItems.value).toHaveLength(1)
+    unmount()
+  })
+
+  it('線上：編輯一筆從沒推送成功過的紀錄（id 為哨兵值 0），不管在不在線都走本機更新', async () => {
+    await offlineDb.bodyMetricMirror.put(
+      mirrorRow({ clientUuid: 'draft-1', serverId: null, syncStatus: 'pending_create' }),
+    )
+    const { state, unmount } = mountPage()
+    const entry = await findEntry(state, 'draft-1')
+    expect(entry.item.id).toBe(0)
+    state.openDialog(entry)
+
+    await state.handleSubmit({ weight: 73, height: 175, activity_level: ActivityLevel.MODERATE })
+    await waitUntil(() => state.sortedChartItems.value.find((e) => e.clientUuid === 'draft-1')?.item.weight === 73)
+
+    expect(mocks.updateMetric).not.toHaveBeenCalled()
+    const updated = state.sortedChartItems.value.find((e) => e.clientUuid === 'draft-1')
+    expect(updated?.item.weight).toBe(73)
+    unmount()
+  })
+
+  it('刪除帶 clientUuid 且從未同步過的草稿：直接刪除，不經過線上 API', async () => {
+    await offlineDb.bodyMetricMirror.put(
+      mirrorRow({ clientUuid: 'draft-1', serverId: null, syncStatus: 'pending_create' }),
+    )
+    const { state, unmount } = mountPage()
+    const entry = await findEntry(state, 'draft-1')
+
+    await state.handleDelete(entry)
+    await waitUntil(() => state.sortedChartItems.value.length === 0)
+
+    expect(mocks.deleteMetric).not.toHaveBeenCalled()
+    expect(state.sortedChartItems.value).toHaveLength(0)
+    unmount()
+  })
+
+  it('離線／已關閉同步：刪除一筆已同步過的紀錄改走本機（排入待同步刪除）', async () => {
+    await offlineDb.bodyMetricMirror.put(mirrorRow({ clientUuid: 'c-9', serverId: 9 }))
+    const { state, unmount } = mountPage()
+    const entry = await findEntry(state, 'c-9')
+    useSyncSettingsStore().setSyncEnabled(SystemModuleCode.BODY_METRIC, false)
+
+    await state.handleDelete(entry)
+    await waitUntil(() => state.sortedChartItems.value.find((e) => e.clientUuid === 'c-9')?.syncStatus === 'pending_delete')
+
+    expect(mocks.deleteMetric).not.toHaveBeenCalled()
+    const updated = state.sortedChartItems.value.find((e) => e.clientUuid === 'c-9')
+    expect(updated?.syncStatus).toBe('pending_delete')
+    unmount()
+  })
+
+  it('線上路徑送出時連不上伺服器（onNetworkDown）：降級存本機，不強制要求 height/activity_level', async () => {
+    mocks.createMetric.mockImplementation(async (_data, options) => {
+      await options?.onNetworkDown?.()
+      return false
+    })
+    const { state, unmount } = mountPage()
+    await flushPromises()
+    state.openDialog()
+
+    await state.handleSubmit({ record_date: '2026-07-25', weight: 70 })
+    await waitUntil(() => state.sortedChartItems.value.some((e) => e.syncStatus === 'pending_create'))
+
+    const created = state.sortedChartItems.value.find((e) => e.syncStatus === 'pending_create')
+    expect(created?.item.height).toBeNull()
+    expect(state.isDialogVisible.value).toBe(false)
+    unmount()
+  })
+
+  it('線上路徑刪除時連不上伺服器：降級走本機刪除排隊', async () => {
+    mocks.deleteMetric.mockImplementation(async (_id, options) => {
+      await options?.onNetworkDown?.()
+      return false
+    })
+    await offlineDb.bodyMetricMirror.put(mirrorRow({ clientUuid: 'c-9', serverId: 9 }))
+    const { state, unmount } = mountPage()
+    const entry = await findEntry(state, 'c-9')
+
+    await state.handleDelete(entry)
+    await waitUntil(() => state.sortedChartItems.value.find((e) => e.clientUuid === 'c-9')?.syncStatus === 'pending_delete')
+
+    const updated = state.sortedChartItems.value.find((e) => e.clientUuid === 'c-9')
+    expect(updated?.syncStatus).toBe('pending_delete')
+    unmount()
   })
 })
