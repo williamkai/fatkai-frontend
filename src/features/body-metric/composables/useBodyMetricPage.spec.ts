@@ -141,14 +141,19 @@ function mountPage(): MountedPage {
 /**
  * liveQuery 的初次 emit／後續更新是透過 Dexie 內部真正的非同步排程（不是單純 microtask），
  * 只靠 flushPromises() 偶爾攔不到，所以每輪額外讓出一個真正的 macrotask（setTimeout）再重試。
+ * 用實際經過時間（而非固定重試次數）當終止條件：全量測試平行跑時每個 macrotask 實際耗時會
+ * 隨機器負載拉長，固定次數在滿載時會太早放棄，改成 wall-clock deadline 才不受負載影響。
  */
-async function waitUntil(predicate: () => boolean, attempts = 50): Promise<void> {
-  for (let i = 0; i < attempts; i++) {
-    if (predicate()) return
+async function waitUntil(predicate: () => boolean, timeoutMs = 10000): Promise<void> {
+  const deadline = Date.now() + timeoutMs
+  while (!predicate()) {
+    if (Date.now() >= deadline) {
+      if (!predicate()) throw new Error('waitUntil: condition never became true')
+      return
+    }
     await flushPromises()
     await new Promise((resolve) => setTimeout(resolve, 0))
   }
-  if (!predicate()) throw new Error('waitUntil: condition never became true')
 }
 
 async function findEntry(
