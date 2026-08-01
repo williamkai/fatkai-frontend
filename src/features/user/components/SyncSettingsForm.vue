@@ -69,10 +69,15 @@ const handleFinanceSyncToggle = async (enabled: boolean): Promise<void> => {
           @update:model-value="(val) => handleFinanceSyncToggle(Boolean(val))"
         />
       </div>
-      <p v-if="!financeAccessMode.hasModulePermission.value" class="text-xs text-amber-600 dark:text-amber-400">
+      <p
+        v-if="!financeAccessMode.hasModulePermission.value"
+        class="text-xs text-amber-600 dark:text-amber-400"
+      >
         需先申請「記帳理財模組」權限才能開啟同步；沒有權限一樣可以離線使用，資料只留在這台裝置。
       </p>
-      <p v-else-if="isBackfilling" class="text-xs text-blue-600 dark:text-blue-400">同步中，正在推送本機資料…</p>
+      <p v-else-if="isBackfilling" class="text-xs text-blue-600 dark:text-blue-400">
+        同步中，正在推送本機資料…
+      </p>
     </div>
   </div>
 </template>

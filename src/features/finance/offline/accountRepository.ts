@@ -10,7 +10,9 @@ export async function listAccounts(): Promise<FinanceAccountMirrorRecord[]> {
   return offlineDb.financeAccountMirror.toArray()
 }
 
-export async function getByClientUuid(clientUuid: string): Promise<FinanceAccountMirrorRecord | undefined> {
+export async function getByClientUuid(
+  clientUuid: string,
+): Promise<FinanceAccountMirrorRecord | undefined> {
   return offlineDb.financeAccountMirror.get(clientUuid)
 }
 
@@ -19,7 +21,9 @@ export async function nameExists(name: string, excludeClientUuid?: string): Prom
   return all.some((a) => a.name === name && a.clientUuid !== excludeClientUuid)
 }
 
-export async function createAccount(input: OfflineAccountInput): Promise<FinanceAccountMirrorRecord> {
+export async function createAccount(
+  input: OfflineAccountInput,
+): Promise<FinanceAccountMirrorRecord> {
   const record: FinanceAccountMirrorRecord = {
     clientUuid: crypto.randomUUID(),
     serverId: null,
@@ -34,7 +38,11 @@ export async function createAccount(input: OfflineAccountInput): Promise<Finance
 
 export async function updateAccount(
   clientUuid: string,
-  patch: { name?: string; note?: string | null; creditCardSettings?: OfflineAccountInput['creditCardSettings'] },
+  patch: {
+    name?: string
+    note?: string | null
+    creditCardSettings?: OfflineAccountInput['creditCardSettings']
+  },
 ): Promise<FinanceAccountMirrorRecord | null> {
   const existing = await getByClientUuid(clientUuid)
   if (!existing) return null
@@ -43,7 +51,9 @@ export async function updateAccount(
     name: patch.name ?? existing.name,
     note: patch.note !== undefined ? patch.note : existing.note,
     creditCardSettings:
-      patch.creditCardSettings !== undefined ? patch.creditCardSettings : existing.creditCardSettings,
+      patch.creditCardSettings !== undefined
+        ? patch.creditCardSettings
+        : existing.creditCardSettings,
   }
   await offlineDb.financeAccountMirror.put(updated)
   return updated

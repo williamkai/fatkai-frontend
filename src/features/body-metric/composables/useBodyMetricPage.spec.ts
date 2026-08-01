@@ -145,7 +145,10 @@ async function waitUntil(predicate: () => boolean, attempts = 50): Promise<void>
   if (!predicate()) throw new Error('waitUntil: condition never became true')
 }
 
-async function findEntry(state: UseBodyMetricPageReturn, clientUuid: string): Promise<BodyMetricListEntry> {
+async function findEntry(
+  state: UseBodyMetricPageReturn,
+  clientUuid: string,
+): Promise<BodyMetricListEntry> {
   await waitUntil(() => state.sortedChartItems.value.some((e) => e.clientUuid === clientUuid))
   const entry = state.sortedChartItems.value.find((e) => e.clientUuid === clientUuid)
   if (!entry) throw new Error(`entry ${clientUuid} not found in sortedChartItems`)
@@ -220,7 +223,13 @@ describe('useBodyMetricPage', () => {
 
   it('latestItem 優先顯示 selectedDate 當天的本機草稿', async () => {
     await offlineDb.bodyMetricMirror.put(
-      mirrorRow({ clientUuid: 'draft-1', serverId: null, recordDate: '2026-07-25', weight: 66, syncStatus: 'pending_create' }),
+      mirrorRow({
+        clientUuid: 'draft-1',
+        serverId: null,
+        recordDate: '2026-07-25',
+        weight: 66,
+        syncStatus: 'pending_create',
+      }),
     )
     const { state, unmount } = mountPage()
     await waitUntil(() => state.latestItem.value != null)
@@ -237,7 +246,10 @@ describe('useBodyMetricPage', () => {
 
     await state.handleSubmit(payload)
 
-    expect(mocks.createMetric).toHaveBeenCalledWith(payload, expect.objectContaining({ onNetworkDown: expect.any(Function) }))
+    expect(mocks.createMetric).toHaveBeenCalledWith(
+      payload,
+      expect.objectContaining({ onNetworkDown: expect.any(Function) }),
+    )
     expect(state.isDialogVisible.value).toBe(false)
     unmount()
   })
@@ -268,7 +280,10 @@ describe('useBodyMetricPage', () => {
 
     await state.handleDelete(entry)
 
-    expect(mocks.deleteMetric).toHaveBeenCalledWith(9, expect.objectContaining({ onNetworkDown: expect.any(Function) }))
+    expect(mocks.deleteMetric).toHaveBeenCalledWith(
+      9,
+      expect.objectContaining({ onNetworkDown: expect.any(Function) }),
+    )
     expect(mocks.confirmAndDelete).not.toHaveBeenCalled()
     unmount()
   })
@@ -285,7 +300,9 @@ describe('useBodyMetricPage', () => {
       height: 175,
       activity_level: ActivityLevel.MODERATE,
     })
-    await waitUntil(() => state.sortedChartItems.value.some((e) => e.syncStatus === 'pending_create'))
+    await waitUntil(() =>
+      state.sortedChartItems.value.some((e) => e.syncStatus === 'pending_create'),
+    )
 
     expect(mocks.createMetric).not.toHaveBeenCalled()
     const created = state.sortedChartItems.value.find((e) => e.syncStatus === 'pending_create')
@@ -306,7 +323,9 @@ describe('useBodyMetricPage', () => {
       height: 175,
       activity_level: ActivityLevel.MODERATE,
     })
-    await waitUntil(() => state.sortedChartItems.value.some((e) => e.syncStatus === 'pending_create'))
+    await waitUntil(() =>
+      state.sortedChartItems.value.some((e) => e.syncStatus === 'pending_create'),
+    )
 
     expect(mocks.createMetric).not.toHaveBeenCalled()
     expect(state.sortedChartItems.value.some((e) => e.syncStatus === 'pending_create')).toBe(true)
@@ -337,7 +356,10 @@ describe('useBodyMetricPage', () => {
     state.openDialog(entry)
 
     await state.handleSubmit({ weight: 72, height: 175, activity_level: ActivityLevel.MODERATE })
-    await waitUntil(() => state.sortedChartItems.value.find((e) => e.clientUuid === 'draft-1')?.item.weight === 72)
+    await waitUntil(
+      () =>
+        state.sortedChartItems.value.find((e) => e.clientUuid === 'draft-1')?.item.weight === 72,
+    )
 
     const updated = state.sortedChartItems.value.find((e) => e.clientUuid === 'draft-1')
     expect(updated?.item.weight).toBe(72)
@@ -355,7 +377,10 @@ describe('useBodyMetricPage', () => {
     state.openDialog(entry)
 
     await state.handleSubmit({ weight: 73, height: 175, activity_level: ActivityLevel.MODERATE })
-    await waitUntil(() => state.sortedChartItems.value.find((e) => e.clientUuid === 'draft-1')?.item.weight === 73)
+    await waitUntil(
+      () =>
+        state.sortedChartItems.value.find((e) => e.clientUuid === 'draft-1')?.item.weight === 73,
+    )
 
     expect(mocks.updateMetric).not.toHaveBeenCalled()
     const updated = state.sortedChartItems.value.find((e) => e.clientUuid === 'draft-1')
@@ -385,7 +410,11 @@ describe('useBodyMetricPage', () => {
     useSyncSettingsStore().setSyncEnabled(SystemModuleCode.BODY_METRIC, false)
 
     await state.handleDelete(entry)
-    await waitUntil(() => state.sortedChartItems.value.find((e) => e.clientUuid === 'c-9')?.syncStatus === 'pending_delete')
+    await waitUntil(
+      () =>
+        state.sortedChartItems.value.find((e) => e.clientUuid === 'c-9')?.syncStatus ===
+        'pending_delete',
+    )
 
     expect(mocks.deleteMetric).not.toHaveBeenCalled()
     const updated = state.sortedChartItems.value.find((e) => e.clientUuid === 'c-9')
@@ -403,7 +432,9 @@ describe('useBodyMetricPage', () => {
     state.openDialog()
 
     await state.handleSubmit({ record_date: '2026-07-25', weight: 70 })
-    await waitUntil(() => state.sortedChartItems.value.some((e) => e.syncStatus === 'pending_create'))
+    await waitUntil(() =>
+      state.sortedChartItems.value.some((e) => e.syncStatus === 'pending_create'),
+    )
 
     const created = state.sortedChartItems.value.find((e) => e.syncStatus === 'pending_create')
     expect(created?.item.height).toBeNull()
@@ -421,7 +452,11 @@ describe('useBodyMetricPage', () => {
     const entry = await findEntry(state, 'c-9')
 
     await state.handleDelete(entry)
-    await waitUntil(() => state.sortedChartItems.value.find((e) => e.clientUuid === 'c-9')?.syncStatus === 'pending_delete')
+    await waitUntil(
+      () =>
+        state.sortedChartItems.value.find((e) => e.clientUuid === 'c-9')?.syncStatus ===
+        'pending_delete',
+    )
 
     const updated = state.sortedChartItems.value.find((e) => e.clientUuid === 'c-9')
     expect(updated?.syncStatus).toBe('pending_delete')

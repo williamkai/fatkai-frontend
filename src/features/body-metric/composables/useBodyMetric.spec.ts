@@ -270,8 +270,14 @@ describe('useBodyMetric', () => {
     await expect(state.updateMetric(9, { weight: 69 }, { onNetworkDown })).resolves.toBe(false)
 
     expect(onNetworkDown).toHaveBeenCalledTimes(2)
-    expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(networkError, '新增失敗，請稍後再試')
-    expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(networkError, '更新失敗，請稍後再試')
+    expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(
+      networkError,
+      '新增失敗，請稍後再試',
+    )
+    expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(
+      networkError,
+      '更新失敗，請稍後再試',
+    )
     unmount()
   })
 
@@ -304,7 +310,10 @@ describe('useBodyMetric', () => {
     await call.onError?.(networkError)
 
     expect(onNetworkDown).toHaveBeenCalledTimes(1)
-    expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(networkError, '刪除失敗，請稍後再試')
+    expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(
+      networkError,
+      '刪除失敗，請稍後再試',
+    )
     unmount()
   })
 

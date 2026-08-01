@@ -33,7 +33,8 @@ export function useFoodCatalogSync(): UseFoodCatalogSyncReturn {
   const isSyncEnabled = computed(() => syncSettingsStore.isSyncEnabled(SystemModuleCode.FOOD_LIB))
   const shouldUseOnlinePath = computed(() => isOnline.value && isSyncEnabled.value)
 
-  const searchOffline = async (keyword: string): Promise<FoodCatalogMirrorRecord[]> => searchCatalog(keyword)
+  const searchOffline = async (keyword: string): Promise<FoodCatalogMirrorRecord[]> =>
+    searchCatalog(keyword)
   const listOffline = async (): Promise<FoodCatalogMirrorRecord[]> => listCatalog()
 
   const createOffline = async (input: OfflineFoodInput): Promise<FoodCatalogMirrorRecord> => {

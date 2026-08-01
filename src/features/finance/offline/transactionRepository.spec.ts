@@ -3,11 +3,7 @@ import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { offlineDb } from '@/core/offline/db'
 import { createAccount, getByClientUuid as getAccount } from './accountRepository'
-import {
-  createTransaction,
-  deleteTransaction,
-  updateTransaction,
-} from './transactionRepository'
+import { createTransaction, deleteTransaction, updateTransaction } from './transactionRepository'
 
 async function seedAccount(overrides: Partial<Parameters<typeof createAccount>[0]> = {}) {
   return createAccount({
@@ -65,7 +61,11 @@ describe('transactionRepository', () => {
   })
 
   it('expense：信用卡（負債）帳戶欠款增加，不是減少', async () => {
-    const card = await seedAccount({ accountType: 'credit_card', accountNature: 'liability', initialBalance: 0 })
+    const card = await seedAccount({
+      accountType: 'credit_card',
+      accountNature: 'liability',
+      initialBalance: 0,
+    })
     await createTransaction({
       accountClientUuid: card.clientUuid,
       categoryClientUuid: null,

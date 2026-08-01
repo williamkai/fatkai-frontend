@@ -248,8 +248,12 @@ const handleConfirm = () => {
         v-if="isOfflinePath && offlinePreview?.bmr != null"
         class="text-xs text-emerald-700 dark:text-emerald-300 leading-relaxed bg-emerald-50 dark:bg-emerald-900/20 rounded-xl p-3 flex gap-4"
       >
-        <span>本機預估 BMR：<strong>{{ offlinePreview.bmr }}</strong> kcal</span>
-        <span>TDEE：<strong>{{ offlinePreview.tdee }}</strong> kcal</span>
+        <span
+          >本機預估 BMR：<strong>{{ offlinePreview.bmr }}</strong> kcal</span
+        >
+        <span
+          >TDEE：<strong>{{ offlinePreview.tdee }}</strong> kcal</span
+        >
       </div>
       <p
         v-else

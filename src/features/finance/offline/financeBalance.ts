@@ -18,7 +18,11 @@ function assertLiabilityNonNegative(nature: AccountNature, newBalance: number): 
 }
 
 /** 現金流方向：資產帳戶原方向套用；負債帳戶方向相反（expense 對負債帳戶代表欠款增加，不是減少） */
-export function applyCashflowDelta(currentBalance: number, nature: AccountNature, delta: number): number {
+export function applyCashflowDelta(
+  currentBalance: number,
+  nature: AccountNature,
+  delta: number,
+): number {
   const effectiveDelta = nature === 'asset' ? delta : -delta
   const newBalance = round2(currentBalance + effectiveDelta)
   assertLiabilityNonNegative(nature, newBalance)
@@ -26,7 +30,11 @@ export function applyCashflowDelta(currentBalance: number, nature: AccountNature
 }
 
 /** 直接套用 stored balance，不依帳戶性質反轉方向（僅 adjustment_add/adjustment_sub 使用） */
-export function applyStoredDelta(currentBalance: number, nature: AccountNature, delta: number): number {
+export function applyStoredDelta(
+  currentBalance: number,
+  nature: AccountNature,
+  delta: number,
+): number {
   const newBalance = round2(currentBalance + delta)
   assertLiabilityNonNegative(nature, newBalance)
   return newBalance

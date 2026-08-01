@@ -57,7 +57,9 @@ export function useBodyMetricSync(): UseBodyMetricSyncReturn {
 
   const authStore = useAuthStore()
   const syncSettingsStore = useSyncSettingsStore()
-  const isSyncEnabled = computed(() => syncSettingsStore.isSyncEnabled(SystemModuleCode.BODY_METRIC))
+  const isSyncEnabled = computed(() =>
+    syncSettingsStore.isSyncEnabled(SystemModuleCode.BODY_METRIC),
+  )
   const shouldUseOnlinePath = computed(() => isOnline.value && isSyncEnabled.value)
 
   const refreshDrafts = async (): Promise<void> => {
@@ -74,7 +76,10 @@ export function useBodyMetricSync(): UseBodyMetricSyncReturn {
     await refreshDrafts()
   }
 
-  const updateOffline = async (clientUuid: string, input: OfflineBodyMetricInput): Promise<void> => {
+  const updateOffline = async (
+    clientUuid: string,
+    input: OfflineBodyMetricInput,
+  ): Promise<void> => {
     await updateDraft(clientUuid, input, profileSnapshot.value)
     await refreshDrafts()
   }

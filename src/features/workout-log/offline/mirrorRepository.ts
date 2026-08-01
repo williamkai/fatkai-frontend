@@ -6,7 +6,9 @@ import { offlineDb } from '@/core/offline/db'
 
 import type { OfflineWorkoutSessionInput, WorkoutSessionMirrorRecord } from './types'
 
-export async function createDraft(input: OfflineWorkoutSessionInput): Promise<WorkoutSessionMirrorRecord> {
+export async function createDraft(
+  input: OfflineWorkoutSessionInput,
+): Promise<WorkoutSessionMirrorRecord> {
   const record: WorkoutSessionMirrorRecord = {
     clientUuid: crypto.randomUUID(),
     serverId: null,

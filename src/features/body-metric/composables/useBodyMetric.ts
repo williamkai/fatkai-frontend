@@ -38,7 +38,10 @@ export interface UseBodyMetricReturn {
   queryLatestParams: BodyMetricLatestParams
   fetchBodyMetrics: () => Promise<void>
   fetchLatestBodyMetric: () => Promise<void>
-  createMetric: (data: CreateBodyMetricData, options?: UseBodyMetricMutationOptions) => Promise<boolean>
+  createMetric: (
+    data: CreateBodyMetricData,
+    options?: UseBodyMetricMutationOptions,
+  ) => Promise<boolean>
   updateMetric: (
     id: number,
     data: UpdateBodyMetricData,
@@ -129,7 +132,10 @@ export function useBodyMetric(options?: UseBodyMetricOptions): UseBodyMetricRetu
     }
   }
 
-  const createMetric = async (data: CreateBodyMetricData, options?: UseBodyMetricMutationOptions) => {
+  const createMetric = async (
+    data: CreateBodyMetricData,
+    options?: UseBodyMetricMutationOptions,
+  ) => {
     try {
       const response = await bodyMetricAPI.create(data)
       if (!response.result) {

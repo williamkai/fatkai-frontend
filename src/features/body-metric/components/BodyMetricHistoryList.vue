@@ -11,11 +11,23 @@ const emit = defineEmits<{
   (e: 'retry-blocked', clientUuid: string): void
 }>()
 
-const SYNC_STATUS_BADGE: Record<BodyMetricListEntry['syncStatus'], { label: string; class: string }> = {
+const SYNC_STATUS_BADGE: Record<
+  BodyMetricListEntry['syncStatus'],
+  { label: string; class: string }
+> = {
   synced: { label: '', class: '' },
-  pending_create: { label: '待同步', class: 'bg-gray-100 text-gray-500 dark:bg-zinc-700 dark:text-gray-300' },
-  pending_update: { label: '待同步', class: 'bg-gray-100 text-gray-500 dark:bg-zinc-700 dark:text-gray-300' },
-  pending_delete: { label: '待同步刪除', class: 'bg-gray-100 text-gray-500 dark:bg-zinc-700 dark:text-gray-300' },
+  pending_create: {
+    label: '待同步',
+    class: 'bg-gray-100 text-gray-500 dark:bg-zinc-700 dark:text-gray-300',
+  },
+  pending_update: {
+    label: '待同步',
+    class: 'bg-gray-100 text-gray-500 dark:bg-zinc-700 dark:text-gray-300',
+  },
+  pending_delete: {
+    label: '待同步刪除',
+    class: 'bg-gray-100 text-gray-500 dark:bg-zinc-700 dark:text-gray-300',
+  },
   conflict: {
     label: '此日期已有紀錄，請修改後重試',
     class: 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300',

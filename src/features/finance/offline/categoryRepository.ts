@@ -25,11 +25,15 @@ export async function listCategories(): Promise<FinanceCategoryMirrorRecord[]> {
   return offlineDb.financeCategoryMirror.toArray()
 }
 
-export async function getByClientUuid(clientUuid: string): Promise<FinanceCategoryMirrorRecord | undefined> {
+export async function getByClientUuid(
+  clientUuid: string,
+): Promise<FinanceCategoryMirrorRecord | undefined> {
   return offlineDb.financeCategoryMirror.get(clientUuid)
 }
 
-export async function createCategory(input: OfflineCategoryInput): Promise<FinanceCategoryMirrorRecord> {
+export async function createCategory(
+  input: OfflineCategoryInput,
+): Promise<FinanceCategoryMirrorRecord> {
   const record: FinanceCategoryMirrorRecord = {
     clientUuid: crypto.randomUUID(),
     serverId: null,

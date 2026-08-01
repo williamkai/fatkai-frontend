@@ -6,7 +6,11 @@ import { offlineDb } from '@/core/offline/db'
 
 import { getByClientUuid as getAccount, setBalance } from './accountRepository'
 import { applyCashflowDelta, applyStoredDelta } from './financeBalance'
-import type { FinanceAccountMirrorRecord, FinanceTransactionMirrorRecord, OfflineTransactionInput } from './types'
+import type {
+  FinanceAccountMirrorRecord,
+  FinanceTransactionMirrorRecord,
+  OfflineTransactionInput,
+} from './types'
 
 export async function listTransactions(): Promise<FinanceTransactionMirrorRecord[]> {
   return offlineDb.financeTransactionMirror.toArray()
@@ -18,7 +22,10 @@ export async function getByClientUuid(
   return offlineDb.financeTransactionMirror.get(clientUuid)
 }
 
-async function requireAccount(clientUuid: string, label: string): Promise<FinanceAccountMirrorRecord> {
+async function requireAccount(
+  clientUuid: string,
+  label: string,
+): Promise<FinanceAccountMirrorRecord> {
   const account = await getAccount(clientUuid)
   if (!account) throw new Error(`找不到${label}帳戶`)
   if (account.isClosed) throw new Error(`${label}帳戶已封存，請先重新啟用`)
@@ -26,10 +33,7 @@ async function requireAccount(clientUuid: string, label: string): Promise<Financ
 }
 
 /** 依交易類型套用（或用負的 multiplier 回滾）帳戶餘額異動，逐條對照後端 _apply_balance */
-async function applyBalance(
-  input: OfflineTransactionInput,
-  multiplier: 1 | -1,
-): Promise<void> {
+async function applyBalance(input: OfflineTransactionInput, multiplier: 1 | -1): Promise<void> {
   const amount = input.amount * multiplier
   const account = await requireAccount(input.accountClientUuid, '')
 
@@ -72,7 +76,10 @@ export async function createTransaction(
   if (input.transactionType !== 'transfer' && input.transferAccountClientUuid) {
     throw new Error('非 transfer 類型不可指定轉入帳戶')
   }
-  if (input.transactionType === 'transfer' && input.accountClientUuid === input.transferAccountClientUuid) {
+  if (
+    input.transactionType === 'transfer' &&
+    input.accountClientUuid === input.transferAccountClientUuid
+  ) {
     throw new Error('轉帳來源與目標帳戶不可相同')
   }
 

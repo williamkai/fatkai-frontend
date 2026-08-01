@@ -22,7 +22,8 @@ async function buildLocalDashboard(): Promise<FinanceDashboard> {
   const transactions = await listLocalTransactions()
 
   const netWorth = accounts.reduce((sum, account) => {
-    const signed = account.accountNature === 'asset' ? account.currentBalance : -account.currentBalance
+    const signed =
+      account.accountNature === 'asset' ? account.currentBalance : -account.currentBalance
     return sum + signed
   }, 0)
 

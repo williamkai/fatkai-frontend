@@ -49,7 +49,9 @@ export function useWorkoutLogSync(): UseWorkoutLogSyncReturn {
   const pendingCount = computed(() => drafts.value.length)
 
   const syncSettingsStore = useSyncSettingsStore()
-  const isSyncEnabled = computed(() => syncSettingsStore.isSyncEnabled(SystemModuleCode.WORKOUT_LOG))
+  const isSyncEnabled = computed(() =>
+    syncSettingsStore.isSyncEnabled(SystemModuleCode.WORKOUT_LOG),
+  )
   const shouldUseOnlinePath = computed(() => isOnline.value && isSyncEnabled.value)
 
   const refreshDrafts = async (): Promise<void> => {
@@ -61,7 +63,10 @@ export function useWorkoutLogSync(): UseWorkoutLogSyncReturn {
     await refreshDrafts()
   }
 
-  const updateOffline = async (clientUuid: string, input: OfflineWorkoutSessionInput): Promise<void> => {
+  const updateOffline = async (
+    clientUuid: string,
+    input: OfflineWorkoutSessionInput,
+  ): Promise<void> => {
     await updateDraft(clientUuid, input)
     await refreshDrafts()
   }
@@ -73,7 +78,9 @@ export function useWorkoutLogSync(): UseWorkoutLogSyncReturn {
 
   /** 案例 A/B 跟 DietLog 的食物引用是同一套設計，只是換成動作；見 offline/types.ts 的說明。
    *  任何一組解析失敗就整包放棄這次 push（session+sets 是不可切分單位），留給下次 syncNow 重試。 */
-  async function resolveSets(draft: WorkoutSessionMirrorRecord): Promise<CreateWorkoutSetData[] | null> {
+  async function resolveSets(
+    draft: WorkoutSessionMirrorRecord,
+  ): Promise<CreateWorkoutSetData[] | null> {
     const resolved: CreateWorkoutSetData[] = []
     for (const set of draft.sets) {
       const exerciseId =
@@ -233,7 +240,21 @@ export function useWorkoutLogSync(): UseWorkoutLogSyncReturn {
 
 function toMarkSyncedInput(
   serverId: number,
-  data: { title: string | null; note: string | null; start_time: string; end_time: string | null; sets: Array<{ exercise_id: number; exercise_name: string | null; exercise_part: string | null; weight: number; reps: number; rpe: number | null; rest_seconds: number | null }> },
+  data: {
+    title: string | null
+    note: string | null
+    start_time: string
+    end_time: string | null
+    sets: Array<{
+      exercise_id: number
+      exercise_name: string | null
+      exercise_part: string | null
+      weight: number
+      reps: number
+      rpe: number | null
+      rest_seconds: number | null
+    }>
+  },
 ): { serverId: number } & OfflineWorkoutSessionInput {
   return {
     serverId,

@@ -82,7 +82,8 @@ export class AppOfflineDatabase extends Dexie {
       workout_session_mirror: 'clientUuid, serverId, syncStatus, startTime',
       finance_account_mirror: 'clientUuid, serverId, syncStatus',
       finance_category_mirror: 'clientUuid, serverId, syncStatus, categoryType',
-      finance_transaction_mirror: 'clientUuid, serverId, syncStatus, accountClientUuid, transactionAt',
+      finance_transaction_mirror:
+        'clientUuid, serverId, syncStatus, accountClientUuid, transactionAt',
     })
     this.profileSnapshot = this.table('profile_snapshot')
     this.bodyMetricMirror = this.table('body_metric_mirror')

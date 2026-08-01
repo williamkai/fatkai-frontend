@@ -51,7 +51,9 @@ function mirrorToItem(record: FinanceCategoryMirrorRecord): CategoryItem {
 
 async function resolveClientUuid(id: number): Promise<string | null> {
   const records = await listLocalCategories()
-  return records.find((record) => localIdFromClientUuid(record.clientUuid) === id)?.clientUuid ?? null
+  return (
+    records.find((record) => localIdFromClientUuid(record.clientUuid) === id)?.clientUuid ?? null
+  )
 }
 
 export function useFinanceCategories(
@@ -80,7 +82,9 @@ export function useFinanceCategories(
   const allCategories = computed(() =>
     accessMode.isLocalOnly.value ? localCategories.value : onlineCategories.value,
   )
-  const isLoading = computed(() => (accessMode.isLocalOnly.value ? isLocalLoading.value : onlineLoading.value))
+  const isLoading = computed(() =>
+    accessMode.isLocalOnly.value ? isLocalLoading.value : onlineLoading.value,
+  )
 
   const incomeCategories = computed(() =>
     allCategories.value.filter((c) => c.category_type === 'income'),

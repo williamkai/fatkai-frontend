@@ -255,7 +255,10 @@ describe('useBodyMetricSync', () => {
     await flushPromises()
     await state.createOffline(INPUT)
     const clientUuid = state.drafts.value[0]?.clientUuid as string
-    await offlineDb.bodyMetricMirror.update(clientUuid, { serverId: 42, syncStatus: 'pending_update' })
+    await offlineDb.bodyMetricMirror.update(clientUuid, {
+      serverId: 42,
+      syncStatus: 'pending_update',
+    })
     await state.refreshDrafts()
     mocks.update.mockRejectedValueOnce(
       new AppError({ message: 'not found', code: 'RES_NOT_FOUND', status: 404, handled: true }),

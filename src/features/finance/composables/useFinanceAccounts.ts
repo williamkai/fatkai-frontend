@@ -80,7 +80,9 @@ function mirrorToItem(record: FinanceAccountMirrorRecord): AccountItem {
 /** AccountItem.id 是本機合成負數 id 時，反查回 clientUuid */
 async function resolveClientUuid(id: number): Promise<string | null> {
   const records = await listLocalAccounts()
-  return records.find((record) => localIdFromClientUuid(record.clientUuid) === id)?.clientUuid ?? null
+  return (
+    records.find((record) => localIdFromClientUuid(record.clientUuid) === id)?.clientUuid ?? null
+  )
 }
 
 export function useFinanceAccounts(options?: UseFinanceAccountsOptions): UseFinanceAccountsReturn {
@@ -98,13 +100,16 @@ export function useFinanceAccounts(options?: UseFinanceAccountsOptions): UseFina
     }
   }
 
-  const { list: onlineList, isLoading: onlineLoading, fetchData: onlineFetch } = useBaseList<
-    AccountItem,
-    AccountQueryParams
-  >(financeAccountAPI, { page: 1, per_page: 100 })
+  const {
+    list: onlineList,
+    isLoading: onlineLoading,
+    fetchData: onlineFetch,
+  } = useBaseList<AccountItem, AccountQueryParams>(financeAccountAPI, { page: 1, per_page: 100 })
 
   const list = computed(() => (accessMode.isLocalOnly.value ? localList.value : onlineList.value))
-  const isLoading = computed(() => (accessMode.isLocalOnly.value ? isLocalLoading.value : onlineLoading.value))
+  const isLoading = computed(() =>
+    accessMode.isLocalOnly.value ? isLocalLoading.value : onlineLoading.value,
+  )
 
   const leafAccounts = computed(() => filterLeafAccounts(list.value))
   const bookableAccounts = computed(() => filterBookableAccounts(list.value))

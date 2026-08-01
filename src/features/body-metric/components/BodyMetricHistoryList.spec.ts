@@ -32,7 +32,13 @@ function toEntry(
   item: ReturnType<typeof createBodyMetric>,
   overrides: Partial<BodyMetricListEntry> = {},
 ): BodyMetricListEntry {
-  return { key: String(item.id), item, clientUuid: item.client_uuid, syncStatus: 'synced', ...overrides }
+  return {
+    key: String(item.id),
+    item,
+    clientUuid: item.client_uuid,
+    syncStatus: 'synced',
+    ...overrides,
+  }
 }
 
 describe('BodyMetricHistoryList', () => {

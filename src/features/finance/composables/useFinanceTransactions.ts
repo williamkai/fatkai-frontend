@@ -2,7 +2,10 @@ import { confirmAndDelete } from '@/core/ui/confirmDelete'
 import { AppError } from '@/core/http/errors'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { financeAccountAPI, financeTransactionAPI } from '../api'
-import { getByClientUuid as getLocalAccount, listAccounts as listLocalAccounts } from '../offline/accountRepository'
+import {
+  getByClientUuid as getLocalAccount,
+  listAccounts as listLocalAccounts,
+} from '../offline/accountRepository'
 import {
   getByClientUuid as getLocalCategory,
   listCategories as listLocalCategories,
@@ -60,10 +63,14 @@ async function promptReactivateArchivedAccounts(transaction: TransactionItem): P
   }
 }
 
-async function mirrorToItem(record: FinanceTransactionMirrorRecord): Promise<TransactionItem | null> {
+async function mirrorToItem(
+  record: FinanceTransactionMirrorRecord,
+): Promise<TransactionItem | null> {
   const account = await getLocalAccount(record.accountClientUuid)
   if (!account) return null
-  const category = record.categoryClientUuid ? await getLocalCategory(record.categoryClientUuid) : undefined
+  const category = record.categoryClientUuid
+    ? await getLocalCategory(record.categoryClientUuid)
+    : undefined
   const transferAccount = record.transferAccountClientUuid
     ? await getLocalAccount(record.transferAccountClientUuid)
     : undefined
@@ -71,10 +78,20 @@ async function mirrorToItem(record: FinanceTransactionMirrorRecord): Promise<Tra
   return {
     id: localIdFromClientUuid(record.clientUuid),
     account_id: localIdFromClientUuid(account.clientUuid),
-    account: { id: localIdFromClientUuid(account.clientUuid), name: account.name, account_type: account.accountType, currency: account.currency },
+    account: {
+      id: localIdFromClientUuid(account.clientUuid),
+      name: account.name,
+      account_type: account.accountType,
+      currency: account.currency,
+    },
     category_id: category ? localIdFromClientUuid(category.clientUuid) : null,
     category: category
-      ? { id: localIdFromClientUuid(category.clientUuid), name: category.name, icon: category.icon, color: category.color }
+      ? {
+          id: localIdFromClientUuid(category.clientUuid),
+          name: category.name,
+          icon: category.icon,
+          color: category.color,
+        }
       : null,
     transaction_type: record.transactionType,
     amount: record.amount,
@@ -137,15 +154,27 @@ export function useFinanceTransactions(
         (item): item is TransactionItem => item !== null,
       )
       const filtered = mapped
-        .filter((item) => localQueryParams.account_id == null || item.account_id === localQueryParams.account_id)
-        .filter((item) => localQueryParams.category_id == null || item.category_id === localQueryParams.category_id)
+        .filter(
+          (item) =>
+            localQueryParams.account_id == null || item.account_id === localQueryParams.account_id,
+        )
+        .filter(
+          (item) =>
+            localQueryParams.category_id == null ||
+            item.category_id === localQueryParams.category_id,
+        )
         .filter(
           (item) =>
             localQueryParams.transaction_type == null ||
             item.transaction_type === localQueryParams.transaction_type,
         )
-        .filter((item) => !localQueryParams.start_date || item.transaction_at >= localQueryParams.start_date)
-        .filter((item) => !localQueryParams.end_date || item.transaction_at <= localQueryParams.end_date)
+        .filter(
+          (item) =>
+            !localQueryParams.start_date || item.transaction_at >= localQueryParams.start_date,
+        )
+        .filter(
+          (item) => !localQueryParams.end_date || item.transaction_at <= localQueryParams.end_date,
+        )
         .sort((a, b) => b.transaction_at.localeCompare(a.transaction_at))
 
       localTotal.value = filtered.length
@@ -172,8 +201,12 @@ export function useFinanceTransactions(
   })
 
   const list = computed(() => (accessMode.isLocalOnly.value ? localList.value : onlineList.value))
-  const total = computed(() => (accessMode.isLocalOnly.value ? localTotal.value : onlineTotal.value))
-  const isLoading = computed(() => (accessMode.isLocalOnly.value ? isLocalLoading.value : onlineLoading.value))
+  const total = computed(() =>
+    accessMode.isLocalOnly.value ? localTotal.value : onlineTotal.value,
+  )
+  const isLoading = computed(() =>
+    accessMode.isLocalOnly.value ? isLocalLoading.value : onlineLoading.value,
+  )
   const queryParams = accessMode.isLocalOnly.value ? localQueryParams : onlineQueryParams
 
   const fetchData = async (): Promise<void> => {
@@ -209,9 +242,12 @@ export function useFinanceTransactions(
         ElMessage.error('找不到該帳戶')
         return false
       }
-      const categoryClientUuid = data.category_id != null ? await resolveCategoryClientUuid(data.category_id) : null
+      const categoryClientUuid =
+        data.category_id != null ? await resolveCategoryClientUuid(data.category_id) : null
       const transferAccountClientUuid =
-        data.transfer_account_id != null ? await resolveAccountClientUuid(data.transfer_account_id) : null
+        data.transfer_account_id != null
+          ? await resolveAccountClientUuid(data.transfer_account_id)
+          : null
       try {
         await createLocalTransaction({
           accountClientUuid,

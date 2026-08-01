@@ -105,13 +105,18 @@ export function useBodyMetricPage(): UseBodyMetricPageReturn {
   const sortedChartItems = computed(() => {
     const { start, end } = currentChartRange.value
     return allEntries.value
-      .filter((entry) => !start || !end || (entry.item.record_date >= start && entry.item.record_date <= end))
+      .filter(
+        (entry) =>
+          !start || !end || (entry.item.record_date >= start && entry.item.record_date <= end),
+      )
       .sort((a, b) => a.item.record_date.localeCompare(b.item.record_date))
   })
 
   /** LOCF：selectedDate（含）以前最新的一筆，本地鏡像已經是合併後的完整視圖，不用另外處理草稿優先顯示 */
   const latestItem = computed<BodyMetricItem | null>(() => {
-    const candidates = allEntries.value.filter((entry) => entry.item.record_date <= selectedDate.value)
+    const candidates = allEntries.value.filter(
+      (entry) => entry.item.record_date <= selectedDate.value,
+    )
     if (candidates.length === 0) return null
     return candidates.reduce((latest, entry) =>
       entry.item.record_date > latest.item.record_date ? entry : latest,
@@ -130,9 +135,13 @@ export function useBodyMetricPage(): UseBodyMetricPageReturn {
   }
 
   /** 依表單資料組出離線草稿輸入；不做必填驗證（要求必填的地方各自呼叫前檢查） */
-  const buildOfflineInput = (data: CreateBodyMetricData | UpdateBodyMetricData): OfflineBodyMetricInput => ({
+  const buildOfflineInput = (
+    data: CreateBodyMetricData | UpdateBodyMetricData,
+  ): OfflineBodyMetricInput => ({
     recordDate:
-      ('record_date' in data && data.record_date) || editingItem.value?.record_date || selectedDate.value,
+      ('record_date' in data && data.record_date) ||
+      editingItem.value?.record_date ||
+      selectedDate.value,
     weight: data.weight ?? 0,
     height: data.height ?? null,
     bodyFat: data.body_fat ?? null,

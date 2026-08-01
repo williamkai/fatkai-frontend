@@ -23,7 +23,12 @@ export interface BackfillResult {
 }
 
 export async function backfillPushToServer(): Promise<BackfillResult> {
-  const result: BackfillResult = { pushedCategories: 0, pushedAccounts: 0, pushedTransactions: 0, failed: 0 }
+  const result: BackfillResult = {
+    pushedCategories: 0,
+    pushedAccounts: 0,
+    pushedTransactions: 0,
+    failed: 0,
+  }
 
   const categoryServerIdByClientUuid = new Map<string, number>()
   const categories = await listCategories()

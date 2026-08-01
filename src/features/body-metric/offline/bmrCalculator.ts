@@ -53,7 +53,13 @@ function calculateAge(birthday: string, recordDate: string): number {
 export function calculateOfflineBmr(input: CalculateOfflineBmrInput): OfflineBmrResult {
   const { weight, height, gender, birthday, recordDate, activityLevel, calorieOffset } = input
 
-  if (height == null || gender == null || birthday == null || activityLevel == null || calorieOffset == null) {
+  if (
+    height == null ||
+    gender == null ||
+    birthday == null ||
+    activityLevel == null ||
+    calorieOffset == null
+  ) {
     return { bmr: null, tdee: null, targetCalories: null }
   }
 

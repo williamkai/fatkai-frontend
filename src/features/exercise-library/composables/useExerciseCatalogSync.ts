@@ -30,14 +30,18 @@ export function useExerciseCatalogSync(): UseExerciseCatalogSyncReturn {
   const isSyncing = ref(false)
 
   const syncSettingsStore = useSyncSettingsStore()
-  const isSyncEnabled = computed(() => syncSettingsStore.isSyncEnabled(SystemModuleCode.EXERCISE_LIB))
+  const isSyncEnabled = computed(() =>
+    syncSettingsStore.isSyncEnabled(SystemModuleCode.EXERCISE_LIB),
+  )
   const shouldUseOnlinePath = computed(() => isOnline.value && isSyncEnabled.value)
 
   const searchOffline = async (keyword: string): Promise<ExerciseCatalogMirrorRecord[]> =>
     searchCatalog(keyword)
   const listOffline = async (): Promise<ExerciseCatalogMirrorRecord[]> => listCatalog()
 
-  const createOffline = async (input: OfflineExerciseInput): Promise<ExerciseCatalogMirrorRecord> => {
+  const createOffline = async (
+    input: OfflineExerciseInput,
+  ): Promise<ExerciseCatalogMirrorRecord> => {
     return createOfflineExercise(input)
   }
 

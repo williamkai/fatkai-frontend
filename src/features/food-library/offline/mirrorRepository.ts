@@ -39,7 +39,9 @@ export async function searchCatalog(keyword: string): Promise<FoodCatalogMirrorR
     .toArray()
 }
 
-export async function getByClientUuid(clientUuid: string): Promise<FoodCatalogMirrorRecord | undefined> {
+export async function getByClientUuid(
+  clientUuid: string,
+): Promise<FoodCatalogMirrorRecord | undefined> {
   return offlineDb.foodCatalogMirror.get(clientUuid)
 }
 

@@ -81,7 +81,9 @@ describe('syncFromServer', () => {
       syncStatus: 'synced',
     })
     mocks.sync.mockResolvedValueOnce(
-      pageResponse([syncItem({ deleted_at: '2026-07-31T00:00:00Z', updated_at: '2026-07-31T00:00:00Z' })]),
+      pageResponse([
+        syncItem({ deleted_at: '2026-07-31T00:00:00Z', updated_at: '2026-07-31T00:00:00Z' }),
+      ]),
     )
 
     await syncFromServer()
@@ -91,9 +93,15 @@ describe('syncFromServer', () => {
 
   it('分頁抓到抓完為止：滿頁繼續下一頁，短頁停止', async () => {
     const fullPage = Array.from({ length: 100 }, (_, i) =>
-      syncItem({ client_uuid: `c-${i}`, id: i, updated_at: `2026-07-30T00:00:${String(i).padStart(2, '0')}Z` }),
+      syncItem({
+        client_uuid: `c-${i}`,
+        id: i,
+        updated_at: `2026-07-30T00:00:${String(i).padStart(2, '0')}Z`,
+      }),
     )
-    const shortPage = [syncItem({ client_uuid: 'c-last', id: 999, updated_at: '2026-07-31T00:00:00Z' })]
+    const shortPage = [
+      syncItem({ client_uuid: 'c-last', id: 999, updated_at: '2026-07-31T00:00:00Z' }),
+    ]
     mocks.sync
       .mockResolvedValueOnce(pageResponse(fullPage, { page: 1 }))
       .mockResolvedValueOnce(pageResponse(shortPage, { page: 2 }))
@@ -113,7 +121,11 @@ describe('syncFromServer', () => {
 
     await syncFromServer()
 
-    expect(mocks.sync).toHaveBeenCalledWith({ since: '2026-07-25T00:00:00Z', page: 1, per_page: 100 })
+    expect(mocks.sync).toHaveBeenCalledWith({
+      since: '2026-07-25T00:00:00Z',
+      page: 1,
+      per_page: 100,
+    })
   })
 
   it('result:false 時安靜停止，不丟例外', async () => {

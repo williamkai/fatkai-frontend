@@ -36,7 +36,10 @@ export interface UseDietLogSyncReturn {
     servingCount: number
     food: FoodCatalogMirrorRecord
   }) => Promise<void>
-  updateOffline: (clientUuid: string, params: { recordAt: string; mealType: MealType; servingCount: number }) => Promise<void>
+  updateOffline: (
+    clientUuid: string,
+    params: { recordAt: string; mealType: MealType; servingCount: number },
+  ) => Promise<void>
   deleteOffline: (clientUuid: string) => Promise<void>
   syncNow: () => Promise<void>
   retryBlocked: (clientUuid: string) => Promise<void>

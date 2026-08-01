@@ -11,7 +11,9 @@ import type { ExerciseCatalogMirrorRecord } from './types'
 
 export type ExercisePushOutcome = 'ok' | 'skip' | 'network-down'
 
-export async function pushExerciseDraft(draft: ExerciseCatalogMirrorRecord): Promise<ExercisePushOutcome> {
+export async function pushExerciseDraft(
+  draft: ExerciseCatalogMirrorRecord,
+): Promise<ExercisePushOutcome> {
   if (draft.syncStatus !== 'pending_create') return 'skip'
   try {
     const res = await exerciseAPI.create({
