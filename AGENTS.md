@@ -28,6 +28,7 @@ Never duplicate shared rules in an adapter. Update `AGENTS.md` or the canonical 
 | Vite auto-import config | `vite.config.ts` header comment + `README.md` → "Vite Auto-Imports" |
 | Domain language / ubiquitous language | `CONTEXT.md` |
 | PWA offline sync pilot (BodyMetricLog v0) — read before touching offline/local-storage/sync work | `docs/pwa-offline-sync-pilot.md` |
+| Offline/local-first rollout status across all modules (what's wired to UI vs. data-layer only, per-module conflict handling, Finance Local-Only scope) | `docs/offline-sync-status.md` |
 | Local Mirror sync design (supersedes v0's read-model/retention assumptions) — read before building the permanent local-mirror/pull-sync work | `docs/local-mirror-sync-design.md` (+ Chinese working notes: `docs/local-mirror-sync-design.zh-TW.md`) |
 | Commit message SOP | `docs/agent-playbooks/commit-message.md` |
 | Release SOP | `docs/agent-playbooks/release.md` |

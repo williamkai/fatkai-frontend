@@ -115,9 +115,12 @@ declare global {
   const useDietGoalHints: typeof import('./features/user/composables/useDietGoalHints').useDietGoalHints
   const useDietLog: typeof import('./features/diet-log/composables/useDietLog').useDietLog
   const useDietLogManagerFlow: typeof import('./features/diet-log/composables/useDietLogManagerFlow').useDietLogManagerFlow
+  const useDietLogSync: typeof import('./features/diet-log/composables/useDietLogSync').useDietLogSync
   const useDietSearchKeywordsEditor: typeof import('./features/user/composables/useDietSearchKeywordsEditor').useDietSearchKeywordsEditor
   const useEmailVerification: typeof import('./features/auth/composables/useEmailVerification').useEmailVerification
+  const useExerciseCatalogSync: typeof import('./features/exercise-library/composables/useExerciseCatalogSync').useExerciseCatalogSync
   const useExerciseList: typeof import('./features/exercise-library/composables/useExerciseList').useExerciseList
+  const useFinanceAccessMode: typeof import('./features/finance/composables/useFinanceAccessMode').useFinanceAccessMode
   const useFinanceAccountPageFlow: typeof import('./features/finance/composables/useFinanceAccountPageFlow').useFinanceAccountPageFlow
   const useFinanceAccounts: typeof import('./features/finance/composables/useFinanceAccounts').useFinanceAccounts
   const useFinanceBudgetPageFlow: typeof import('./features/finance/composables/useFinanceBudgetPageFlow').useFinanceBudgetPageFlow
@@ -131,6 +134,7 @@ declare global {
   const useFinanceReports: typeof import('./features/finance/composables/useFinanceReports').useFinanceReports
   const useFinanceTransactionPageFlow: typeof import('./features/finance/composables/useFinanceTransactionPageFlow').useFinanceTransactionPageFlow
   const useFinanceTransactions: typeof import('./features/finance/composables/useFinanceTransactions').useFinanceTransactions
+  const useFoodCatalogSync: typeof import('./features/food-library/composables/useFoodCatalogSync').useFoodCatalogSync
   const useFoodList: typeof import('./features/food-library/composables/useFoodList').useFoodList
   const useGoogleCallbackFlow: typeof import('./features/auth/composables/useGoogleCallbackFlow').useGoogleCallbackFlow
   const useGuidePageFlow: typeof import('./features/home/composables/useGuidePageFlow').useGuidePageFlow
@@ -170,6 +174,7 @@ declare global {
   const useUserProfile: typeof import('./features/user/composables/useUserProfile').useUserProfile
   const useWorkoutHistorySelector: typeof import('./features/workout-log/composables/useWorkoutHistorySelector').useWorkoutHistorySelector
   const useWorkoutLog: typeof import('./features/workout-log/composables/useWorkoutLog').useWorkoutLog
+  const useWorkoutLogSync: typeof import('./features/workout-log/composables/useWorkoutLogSync').useWorkoutLogSync
   const useWorkoutSession: typeof import('./features/workout-log/composables/useWorkoutSession').useWorkoutSession
   const watch: typeof import('vue').watch
   const watchEffect: typeof import('vue').watchEffect
@@ -263,8 +268,17 @@ declare global {
   export type { UseDietLogManagerFlowOptions, UseDietLogManagerFlowReturn } from './features/diet-log/composables/useDietLogManagerFlow'
   import('./features/diet-log/composables/useDietLogManagerFlow')
   // @ts-ignore
+  export type { UseDietLogSyncReturn } from './features/diet-log/composables/useDietLogSync'
+  import('./features/diet-log/composables/useDietLogSync')
+  // @ts-ignore
+  export type { UseExerciseCatalogSyncReturn } from './features/exercise-library/composables/useExerciseCatalogSync'
+  import('./features/exercise-library/composables/useExerciseCatalogSync')
+  // @ts-ignore
   export type { UseExerciseListOptions, UseExerciseListReturn } from './features/exercise-library/composables/useExerciseList'
   import('./features/exercise-library/composables/useExerciseList')
+  // @ts-ignore
+  export type { FinanceAccessMode, UseFinanceAccessModeReturn } from './features/finance/composables/useFinanceAccessMode'
+  import('./features/finance/composables/useFinanceAccessMode')
   // @ts-ignore
   export type { UseFinanceAccountPageFlowReturn } from './features/finance/composables/useFinanceAccountPageFlow'
   import('./features/finance/composables/useFinanceAccountPageFlow')
@@ -304,6 +318,9 @@ declare global {
   // @ts-ignore
   export type { UseFinanceTransactionsOptions, UseFinanceTransactionsReturn } from './features/finance/composables/useFinanceTransactions'
   import('./features/finance/composables/useFinanceTransactions')
+  // @ts-ignore
+  export type { UseFoodCatalogSyncReturn } from './features/food-library/composables/useFoodCatalogSync'
+  import('./features/food-library/composables/useFoodCatalogSync')
   // @ts-ignore
   export type { UseFoodListOptions, UseFoodListReturn } from './features/food-library/composables/useFoodList'
   import('./features/food-library/composables/useFoodList')
@@ -373,6 +390,9 @@ declare global {
   // @ts-ignore
   export type { UseWorkoutLogReturn } from './features/workout-log/composables/useWorkoutLog'
   import('./features/workout-log/composables/useWorkoutLog')
+  // @ts-ignore
+  export type { UseWorkoutLogSyncReturn } from './features/workout-log/composables/useWorkoutLogSync'
+  import('./features/workout-log/composables/useWorkoutLogSync')
   // @ts-ignore
   export type { UseWorkoutSessionReturn } from './features/workout-log/composables/useWorkoutSession'
   import('./features/workout-log/composables/useWorkoutSession')

@@ -1,0 +1,199 @@
+import 'fake-indexeddb/auto'
+
+import { beforeEach, describe, expect, it } from 'vitest'
+import { offlineDb } from '@/core/offline/db'
+import { createAccount, getByClientUuid as getAccount } from './accountRepository'
+import {
+  createTransaction,
+  deleteTransaction,
+  updateTransaction,
+} from './transactionRepository'
+
+async function seedAccount(overrides: Partial<Parameters<typeof createAccount>[0]> = {}) {
+  return createAccount({
+    name: '測試帳戶',
+    accountType: 'bank',
+    accountNature: 'asset',
+    currency: 'TWD',
+    initialBalance: 1000,
+    note: null,
+    creditCardSettings: null,
+    ...overrides,
+  })
+}
+
+describe('transactionRepository', () => {
+  beforeEach(async () => {
+    await offlineDb.financeAccountMirror.clear()
+    await offlineDb.financeTransactionMirror.clear()
+  })
+
+  it('income：資產帳戶餘額增加', async () => {
+    const account = await seedAccount()
+    await createTransaction({
+      accountClientUuid: account.clientUuid,
+      categoryClientUuid: null,
+      transactionType: 'income',
+      amount: 500,
+      transactionAt: '2026-01-01T00:00:00Z',
+      merchant: null,
+      description: null,
+      note: null,
+      transferAccountClientUuid: null,
+    })
+
+    const updated = await getAccount(account.clientUuid)
+    expect(updated?.currentBalance).toBe(1500)
+  })
+
+  it('expense：資產帳戶餘額減少', async () => {
+    const account = await seedAccount()
+    await createTransaction({
+      accountClientUuid: account.clientUuid,
+      categoryClientUuid: null,
+      transactionType: 'expense',
+      amount: 300,
+      transactionAt: '2026-01-01T00:00:00Z',
+      merchant: null,
+      description: null,
+      note: null,
+      transferAccountClientUuid: null,
+    })
+
+    const updated = await getAccount(account.clientUuid)
+    expect(updated?.currentBalance).toBe(700)
+  })
+
+  it('expense：信用卡（負債）帳戶欠款增加，不是減少', async () => {
+    const card = await seedAccount({ accountType: 'credit_card', accountNature: 'liability', initialBalance: 0 })
+    await createTransaction({
+      accountClientUuid: card.clientUuid,
+      categoryClientUuid: null,
+      transactionType: 'expense',
+      amount: 800,
+      transactionAt: '2026-01-01T00:00:00Z',
+      merchant: '餐廳',
+      description: null,
+      note: null,
+      transferAccountClientUuid: null,
+    })
+
+    const updated = await getAccount(card.clientUuid)
+    expect(updated?.currentBalance).toBe(800)
+  })
+
+  it('transfer：來源帳戶扣款、目標帳戶入帳，總額不變', async () => {
+    const from = await seedAccount({ name: '甲帳戶', initialBalance: 2000 })
+    const to = await seedAccount({ name: '乙帳戶', initialBalance: 500 })
+
+    await createTransaction({
+      accountClientUuid: from.clientUuid,
+      categoryClientUuid: null,
+      transactionType: 'transfer',
+      amount: 300,
+      transactionAt: '2026-01-01T00:00:00Z',
+      merchant: null,
+      description: null,
+      note: null,
+      transferAccountClientUuid: to.clientUuid,
+    })
+
+    const updatedFrom = await getAccount(from.clientUuid)
+    const updatedTo = await getAccount(to.clientUuid)
+    expect(updatedFrom?.currentBalance).toBe(1700)
+    expect(updatedTo?.currentBalance).toBe(800)
+  })
+
+  it('transfer：來源與目標帳戶相同時拒絕建立，不異動餘額', async () => {
+    const account = await seedAccount()
+    await expect(
+      createTransaction({
+        accountClientUuid: account.clientUuid,
+        categoryClientUuid: null,
+        transactionType: 'transfer',
+        amount: 100,
+        transactionAt: '2026-01-01T00:00:00Z',
+        merchant: null,
+        description: null,
+        note: null,
+        transferAccountClientUuid: account.clientUuid,
+      }),
+    ).rejects.toThrow('轉帳來源與目標帳戶不可相同')
+
+    const unchanged = await getAccount(account.clientUuid)
+    expect(unchanged?.currentBalance).toBe(1000)
+  })
+
+  it('delete：刪除交易會回滾已套用的餘額異動', async () => {
+    const account = await seedAccount()
+    const tx = await createTransaction({
+      accountClientUuid: account.clientUuid,
+      categoryClientUuid: null,
+      transactionType: 'expense',
+      amount: 400,
+      transactionAt: '2026-01-01T00:00:00Z',
+      merchant: null,
+      description: null,
+      note: null,
+      transferAccountClientUuid: null,
+    })
+    expect((await getAccount(account.clientUuid))?.currentBalance).toBe(600)
+
+    await deleteTransaction(tx.clientUuid)
+
+    expect((await getAccount(account.clientUuid))?.currentBalance).toBe(1000)
+  })
+
+  it('update：金額變動時先回滾舊值再套用新值，餘額精準對齊新金額', async () => {
+    const account = await seedAccount()
+    const tx = await createTransaction({
+      accountClientUuid: account.clientUuid,
+      categoryClientUuid: null,
+      transactionType: 'expense',
+      amount: 200,
+      transactionAt: '2026-01-01T00:00:00Z',
+      merchant: null,
+      description: null,
+      note: null,
+      transferAccountClientUuid: null,
+    })
+    expect((await getAccount(account.clientUuid))?.currentBalance).toBe(800)
+
+    await updateTransaction(tx.clientUuid, {
+      amount: 350,
+      transactionAt: tx.transactionAt,
+      merchant: tx.merchant,
+      description: tx.description,
+      note: tx.note,
+      categoryClientUuid: tx.categoryClientUuid,
+    })
+
+    expect((await getAccount(account.clientUuid))?.currentBalance).toBe(650)
+  })
+
+  it('update：金額不變時不重複套用餘額異動', async () => {
+    const account = await seedAccount()
+    const tx = await createTransaction({
+      accountClientUuid: account.clientUuid,
+      categoryClientUuid: null,
+      transactionType: 'expense',
+      amount: 200,
+      transactionAt: '2026-01-01T00:00:00Z',
+      merchant: null,
+      description: null,
+      note: null,
+      transferAccountClientUuid: null,
+    })
+
+    await updateTransaction(tx.clientUuid, {
+      amount: 200,
+      transactionAt: tx.transactionAt,
+      merchant: '改個名字',
+      description: tx.description,
+      note: tx.note,
+      categoryClientUuid: tx.categoryClientUuid,
+    })
+
+    expect((await getAccount(account.clientUuid))?.currentBalance).toBe(800)
+  })
+})

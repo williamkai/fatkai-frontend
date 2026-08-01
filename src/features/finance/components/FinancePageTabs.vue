@@ -12,11 +12,15 @@ export type FinanceTab =
 
 const props = defineProps<{
   modelValue: FinanceTab
+  /** 本機模式尚不支援的分頁（v1：預算／目標／報表），顯示為停用並提示需要開啟同步 */
+  disabledTabs?: FinanceTab[]
 }>()
 
 const emit = defineEmits<{
   'update:modelValue': [value: FinanceTab]
 }>()
+
+const isDisabled = (tab: FinanceTab): boolean => props.disabledTabs?.includes(tab) ?? false
 
 const tabs: Array<{ key: FinanceTab; label: string; icon: string }> = [
   { key: 'dashboard', label: '儀表板', icon: '/images/finance/dashboard.png' },
@@ -36,13 +40,17 @@ const tabs: Array<{ key: FinanceTab; label: string; icon: string }> = [
         v-for="tab in tabs"
         :key="tab.key"
         type="button"
+        :disabled="isDisabled(tab.key)"
+        :title="isDisabled(tab.key) ? '本機模式尚不支援，請至設定開啟同步' : undefined"
         class="flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-bold transition-all border"
         :class="
-          props.modelValue === tab.key
-            ? 'bg-green-600 text-white border-green-600 shadow-md shadow-green-500/20'
-            : 'bg-white dark:bg-zinc-900 text-gray-600 dark:text-zinc-300 border-gray-200 dark:border-zinc-700 hover:bg-green-50 dark:hover:bg-zinc-800 hover:border-green-400 dark:hover:border-green-600'
+          isDisabled(tab.key)
+            ? 'cursor-not-allowed opacity-40 bg-white dark:bg-zinc-900 text-gray-400 dark:text-zinc-500 border-gray-200 dark:border-zinc-700'
+            : props.modelValue === tab.key
+              ? 'bg-green-600 text-white border-green-600 shadow-md shadow-green-500/20'
+              : 'bg-white dark:bg-zinc-900 text-gray-600 dark:text-zinc-300 border-gray-200 dark:border-zinc-700 hover:bg-green-50 dark:hover:bg-zinc-800 hover:border-green-400 dark:hover:border-green-600'
         "
-        @click="emit('update:modelValue', tab.key)"
+        @click="!isDisabled(tab.key) && emit('update:modelValue', tab.key)"
       >
         <img
           v-if="isIconImageUrlString(tab.icon)"

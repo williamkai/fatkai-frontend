@@ -132,11 +132,15 @@ function mountPage(): MountedPage {
   return { state: captured, unmount: () => wrapper.unmount() }
 }
 
-/** liveQuery 的初次 emit／後續更新可能要好幾輪 microtask 才會反映到 mirrorRecords，用輪詢代替固定次數的 flush。 */
-async function waitUntil(predicate: () => boolean, attempts = 20): Promise<void> {
+/**
+ * liveQuery 的初次 emit／後續更新是透過 Dexie 內部真正的非同步排程（不是單純 microtask），
+ * 只靠 flushPromises() 偶爾攔不到，所以每輪額外讓出一個真正的 macrotask（setTimeout）再重試。
+ */
+async function waitUntil(predicate: () => boolean, attempts = 50): Promise<void> {
   for (let i = 0; i < attempts; i++) {
     if (predicate()) return
     await flushPromises()
+    await new Promise((resolve) => setTimeout(resolve, 0))
   }
   if (!predicate()) throw new Error('waitUntil: condition never became true')
 }

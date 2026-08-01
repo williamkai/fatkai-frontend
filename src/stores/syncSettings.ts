@@ -10,6 +10,9 @@ export const useSyncSettingsStore = defineStore(
   () => {
     const enabledModules = ref<Partial<Record<SystemModuleCode, boolean>>>({
       [SystemModuleCode.BODY_METRIC]: true,
+      // Finance 預設關閉：這是隱私優先的 Local-Only 模組，同步是使用者要主動選擇的行為，
+      // 不能像其他模組一樣預設開啟（見 useFinanceAccessMode.ts）。
+      [SystemModuleCode.FINANCE]: false,
     })
 
     const isSyncEnabled = (moduleCode: SystemModuleCode): boolean =>

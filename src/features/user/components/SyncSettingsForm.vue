@@ -1,11 +1,37 @@
 <script setup lang="ts">
 import { MODULE_NAME_MAP } from '@/core/constants'
 import { SystemModuleCode } from '@/core/types'
+import { useFinanceAccessMode } from '@/features/finance/composables/useFinanceAccessMode'
+import { backfillPushToServer } from '@/features/finance/offline/backfillPush'
 
-/** v0 只有 body-metric 支援離線同步；之後 Note/Workout/DietLog 完成 pilot 後在這裡多加一列即可 */
+/** v0 只有 body-metric 支援離線同步；之後 Note/Workout/DietLog 完成 pilot 後在這裡多加一列即可。
+ * Finance 不放在這份清單——它是 Local-Only 模組，同步語意跟其他模組不同（見下方獨立區塊）。 */
 const SYNCABLE_MODULES: SystemModuleCode[] = [SystemModuleCode.BODY_METRIC]
 
 const syncSettingsStore = useSyncSettingsStore()
+const financeAccessMode = useFinanceAccessMode()
+const isBackfilling = ref(false)
+
+const handleFinanceSyncToggle = async (enabled: boolean): Promise<void> => {
+  const wasLocalOnly = financeAccessMode.isLocalOnly.value
+  financeAccessMode.setSyncEnabled(enabled)
+
+  if (enabled && wasLocalOnly) {
+    isBackfilling.value = true
+    try {
+      const result = await backfillPushToServer()
+      if (result.failed > 0) {
+        ElMessage.warning(
+          `已推送 ${result.pushedAccounts + result.pushedCategories + result.pushedTransactions} 筆，${result.failed} 筆失敗（稍後可重新整理頁面再試一次）`,
+        )
+      } else {
+        ElMessage.success('本機記帳資料已同步到伺服器')
+      }
+    } finally {
+      isBackfilling.value = false
+    }
+  }
+}
 </script>
 
 <template>
@@ -26,6 +52,27 @@ const syncSettingsStore = useSyncSettingsStore()
         :aria-label="`${MODULE_NAME_MAP[moduleCode]}離線同步開關`"
         @update:model-value="(val) => syncSettingsStore.setSyncEnabled(moduleCode, Boolean(val))"
       />
+    </div>
+
+    <div class="rounded-xl border border-gray-100 dark:border-zinc-700/50 px-4 py-3 space-y-2">
+      <div class="flex items-center justify-between">
+        <div>
+          <span class="text-sm font-bold text-gray-700 dark:text-gray-200">記帳理財</span>
+          <p class="text-xs text-gray-400 dark:text-zinc-500 mt-0.5">
+            預設只存在本機，不會上傳伺服器。開啟後才會同步，且既有本機資料會整批推送一次。
+          </p>
+        </div>
+        <el-switch
+          :model-value="financeAccessMode.isSyncEnabled.value"
+          :disabled="!financeAccessMode.hasModulePermission.value || isBackfilling"
+          aria-label="記帳理財同步開關"
+          @update:model-value="(val) => handleFinanceSyncToggle(Boolean(val))"
+        />
+      </div>
+      <p v-if="!financeAccessMode.hasModulePermission.value" class="text-xs text-amber-600 dark:text-amber-400">
+        需先申請「記帳理財模組」權限才能開啟同步；沒有權限一樣可以離線使用，資料只留在這台裝置。
+      </p>
+      <p v-else-if="isBackfilling" class="text-xs text-blue-600 dark:text-blue-400">同步中，正在推送本機資料…</p>
     </div>
   </div>
 </template>

@@ -31,6 +31,12 @@ describe('useSyncSettingsStore', () => {
     expect(store.isSyncEnabled(SystemModuleCode.NOTE)).toBe(true)
   })
 
+  it('財務模組預設關閉同步（Local-Only 優先，需使用者主動選擇才開啟）', () => {
+    const store = useSyncSettingsStore(pinia)
+
+    expect(store.isSyncEnabled(SystemModuleCode.FINANCE)).toBe(false)
+  })
+
   it('setSyncEnabled 可關閉指定模組同步，不影響其他模組', () => {
     const store = useSyncSettingsStore(pinia)
 
@@ -47,7 +53,10 @@ describe('useSyncSettingsStore', () => {
 
     const persisted = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null') as unknown
     expect(persisted).toEqual({
-      enabledModules: { [SystemModuleCode.BODY_METRIC]: false },
+      enabledModules: {
+        [SystemModuleCode.BODY_METRIC]: false,
+        [SystemModuleCode.FINANCE]: false,
+      },
     })
 
     const nextPinia = createPinia()

@@ -2,6 +2,8 @@ export type FoodScope = 'all' | 'mine' | 'smart'
 
 export interface FoodItem {
   id: number
+  /** 每筆食物的穩定身分，不管線上線下建立都保證有（見 SyncUUIDMixin），本地目錄快取拿它當主鍵 */
+  client_uuid: string
   display_title: string
   name: string
   brand: string | null
@@ -25,6 +27,20 @@ export interface FoodItem {
   is_public: boolean
   creator_id: number | null
   parent_id: number | null
+  /** 供 Pull sync 判斷「有沒有更新」的游標欄位 */
+  updated_at: string
+}
+
+/** `GET /v1/food-items/sync` 專用：多帶 deleted_at，非 null 代表這筆已被刪除 */
+export interface FoodSyncItem extends FoodItem {
+  deleted_at: string | null
+}
+
+export interface FoodSyncParams {
+  /** 上次同步游標（ISO 時間字串）；省略代表本機尚無目錄快取，取全部歷史 */
+  since?: string
+  page?: number
+  per_page?: number
 }
 
 export interface CreateFoodData {
@@ -47,6 +63,9 @@ export interface CreateFoodData {
   sugar?: number | null
   fiber?: number | null
   sodium?: number | null
+
+  /** 僅離線 push queue 送出時提供，供後端做 client_uuid 冪等建立；線上路徑不送此欄位 */
+  client_uuid?: string
 }
 
 export interface UpdateFoodData {

@@ -21,6 +21,8 @@ vi.mock('element-plus', () => ({
 function createExercise(overrides: Partial<ExerciseItem> = {}): ExerciseItem {
   return {
     id: 1,
+    client_uuid: 'exercise-client-uuid-1',
+    updated_at: '2026-01-01T00:00:00Z',
     name: '深蹲',
     part: '腿',
     exercise_type: '重量訓練',
@@ -56,6 +58,8 @@ function createSet(
 function createWorkoutLog(overrides: Partial<WorkoutLogItem> = {}): WorkoutLogItem {
   return {
     id: 9,
+    client_uuid: 'workout-log-client-uuid-1',
+    updated_at: '2026-01-01T00:00:00Z',
     user_id: 1,
     title: '腿部訓練',
     note: '課表',

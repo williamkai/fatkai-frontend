@@ -82,9 +82,9 @@ export function useSiteFeatureMenu(): ComputedRef<MenuItem[]> {
       },
       {
         name: '理財',
-        children: [
-          { name: '記帳理財', path: '/finance', requiredModule: SystemModuleCode.FINANCE },
-        ],
+        // 刻意不設 requiredModule：Finance 是 Local-Only 模組，沒有 FINANCE 權限一樣要看得到入口，
+        // 只是進去後被鎖在純本機模式（見 useFinanceAccessMode.ts）。
+        children: [{ name: '記帳理財', path: '/finance' }],
       },
     ]
 

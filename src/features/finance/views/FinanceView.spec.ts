@@ -1,6 +1,9 @@
+import 'fake-indexeddb/auto'
+
 import { mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
 import { defineComponent, h } from 'vue'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import FinanceView from './FinanceView.vue'
 
 const FinancePageTabsStub = defineComponent({
@@ -36,6 +39,10 @@ function viewStub(name: string): ReturnType<typeof defineComponent> {
 }
 
 describe('FinanceView', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+  })
+
   it('預設顯示 Dashboard，並依分頁只切換一個子 View', async () => {
     const wrapper = mount(FinanceView, {
       global: {

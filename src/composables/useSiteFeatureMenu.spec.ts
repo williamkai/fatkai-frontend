@@ -32,12 +32,15 @@ describe('useSiteFeatureMenu', () => {
     expect(links.map((link) => link.path)).toEqual(['/', '/articles', '/guide', '/about'])
   })
 
-  it('登入後隱藏沒有任何可用子項目的群組', () => {
+  it('登入後隱藏沒有任何可用子項目的群組（理財不設模組門檻，Local-Only 一律顯示）', () => {
     mocks.isLoggedIn = true
     const links = useSiteFeatureMenu().value
 
-    expect(links.map((link) => link.name)).toEqual(['功能', '更多'])
+    expect(links.map((link) => link.name)).toEqual(['功能', '更多', '理財'])
     expect(findGroup(links, '功能')).toMatchObject({ path: '/hub' })
+    expect(findGroup(links, '理財')).toMatchObject({
+      children: [{ name: '記帳理財', path: '/finance' }],
+    })
   })
 
   it('分析採任一模組，紀錄功能則嚴格套用各自模組條件', () => {

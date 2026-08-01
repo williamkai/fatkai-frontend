@@ -6,6 +6,8 @@ import type {
   DailySummary,
   DietLogItem,
   DietLogQueryParams,
+  DietLogSyncItem,
+  DietLogSyncParams,
   UpdateDietLogData,
   DailyDietDashboard,
   DietLogDashboardParams,
@@ -14,6 +16,13 @@ import type {
 export const dietLogAPI = {
   create: (data: CreateDietLogData) => {
     return request.post<DietLogItem>('/v1/diet-logs/', data)
+  },
+
+  /** 本地鏡像 Pull sync 用：依 updated_at 游標分頁取得異動（含已刪除） */
+  sync: (params?: DietLogSyncParams) => {
+    return request.get<PaginatedData<DietLogSyncItem>>('/v1/diet-logs/sync', {
+      params,
+    })
   },
 
   createBatch: (data: BatchCreateDietLogData) => {

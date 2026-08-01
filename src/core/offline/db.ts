@@ -8,6 +8,15 @@
 import Dexie, { type Table } from 'dexie'
 
 import type { BodyMetricMirrorRecord } from '@/features/body-metric/offline/types'
+import type { DietLogMirrorRecord } from '@/features/diet-log/offline/types'
+import type { FoodCatalogMirrorRecord } from '@/features/food-library/offline/types'
+import type { ExerciseCatalogMirrorRecord } from '@/features/exercise-library/offline/types'
+import type { WorkoutSessionMirrorRecord } from '@/features/workout-log/offline/types'
+import type {
+  FinanceAccountMirrorRecord,
+  FinanceCategoryMirrorRecord,
+  FinanceTransactionMirrorRecord,
+} from '@/features/finance/offline/types'
 
 /** `profile_snapshot` 表的 row 形狀：僅供離線計算使用的 4 個唯讀欄位快取 */
 export interface ProfileSnapshotRecord {
@@ -28,6 +37,13 @@ export class AppOfflineDatabase extends Dexie {
   profileSnapshot!: Table<ProfileSnapshotRecord, string>
   bodyMetricMirror!: Table<BodyMetricMirrorRecord, string>
   syncMeta!: Table<SyncMetaRecord, string>
+  foodCatalogMirror!: Table<FoodCatalogMirrorRecord, string>
+  exerciseCatalogMirror!: Table<ExerciseCatalogMirrorRecord, string>
+  dietLogMirror!: Table<DietLogMirrorRecord, string>
+  workoutSessionMirror!: Table<WorkoutSessionMirrorRecord, string>
+  financeAccountMirror!: Table<FinanceAccountMirrorRecord, string>
+  financeCategoryMirror!: Table<FinanceCategoryMirrorRecord, string>
+  financeTransactionMirror!: Table<FinanceTransactionMirrorRecord, string>
 
   constructor() {
     super('williamkai-offline')
@@ -43,9 +59,41 @@ export class AppOfflineDatabase extends Dexie {
       body_metric_mirror: 'clientUuid, serverId, syncStatus, recordDate',
       sync_meta: 'module',
     })
+    // v3：食物/動作庫本地目錄快取（公開 wiki + 自己的私人/Fork，供離線瀏覽與離線建立飲食/健身紀錄時選用）、
+    // 飲食紀錄與訓練紀錄本地鏡像。皆統一以 clientUuid 當主鍵，同一套慣例，見 local-mirror-sync-design.md。
+    this.version(3).stores({
+      profile_snapshot: 'userUuid',
+      body_metric_mirror: 'clientUuid, serverId, syncStatus, recordDate',
+      sync_meta: 'module',
+      food_catalog_mirror: 'clientUuid, serverId, syncStatus, isPublic',
+      exercise_catalog_mirror: 'clientUuid, serverId, syncStatus, isPublic',
+      diet_log_mirror: 'clientUuid, serverId, syncStatus, recordAt',
+      workout_session_mirror: 'clientUuid, serverId, syncStatus, startTime',
+    })
+    // v4：財務模組 Local-Only 資料層（帳戶／分類／交易）。這個模組跟前面幾個 Cloud-Synced 模組不同，
+    // 資料預設就只活在本機，只有使用者主動開啟同步才會推上伺服器——見 useFinanceAccessMode.ts。
+    this.version(4).stores({
+      profile_snapshot: 'userUuid',
+      body_metric_mirror: 'clientUuid, serverId, syncStatus, recordDate',
+      sync_meta: 'module',
+      food_catalog_mirror: 'clientUuid, serverId, syncStatus, isPublic',
+      exercise_catalog_mirror: 'clientUuid, serverId, syncStatus, isPublic',
+      diet_log_mirror: 'clientUuid, serverId, syncStatus, recordAt',
+      workout_session_mirror: 'clientUuid, serverId, syncStatus, startTime',
+      finance_account_mirror: 'clientUuid, serverId, syncStatus',
+      finance_category_mirror: 'clientUuid, serverId, syncStatus, categoryType',
+      finance_transaction_mirror: 'clientUuid, serverId, syncStatus, accountClientUuid, transactionAt',
+    })
     this.profileSnapshot = this.table('profile_snapshot')
     this.bodyMetricMirror = this.table('body_metric_mirror')
     this.syncMeta = this.table('sync_meta')
+    this.foodCatalogMirror = this.table('food_catalog_mirror')
+    this.exerciseCatalogMirror = this.table('exercise_catalog_mirror')
+    this.dietLogMirror = this.table('diet_log_mirror')
+    this.workoutSessionMirror = this.table('workout_session_mirror')
+    this.financeAccountMirror = this.table('finance_account_mirror')
+    this.financeCategoryMirror = this.table('finance_category_mirror')
+    this.financeTransactionMirror = this.table('finance_transaction_mirror')
   }
 }
 

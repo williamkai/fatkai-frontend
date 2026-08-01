@@ -78,6 +78,8 @@ export interface CreateAccountData {
   note?: string
   parent_id?: number | null
   credit_card_settings?: CreditCardSettingsCreate
+  /** 僅 Local-Only 回填推送時提供，供後端做 client_uuid 冪等建立；一般線上路徑不送此欄位 */
+  client_uuid?: string
 }
 
 export interface UpdateAccountData {
@@ -141,6 +143,8 @@ export interface CreateCategoryData {
   icon?: string
   color?: string
   sort_order?: number
+  /** 僅 Local-Only 回填推送時提供，供後端做 client_uuid 冪等建立；一般線上路徑不送此欄位 */
+  client_uuid?: string
 }
 
 export interface UpdateCategoryData {
@@ -189,6 +193,8 @@ export interface CreateTransactionData {
   description?: string
   note?: string
   transfer_account_id?: number | null
+  /** 僅 Local-Only 回填推送時提供，供後端做 client_uuid 冪等建立；一般線上路徑不送此欄位 */
+  client_uuid?: string
 }
 
 export interface UpdateTransactionData {

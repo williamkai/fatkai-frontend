@@ -1,6 +1,13 @@
 import request from '@/core/http/request'
 import type { PaginatedData } from '@/core/types'
-import type { CreateFoodData, FoodItem, FoodQueryParams, UpdateFoodData } from '../types'
+import type {
+  CreateFoodData,
+  FoodItem,
+  FoodQueryParams,
+  FoodSyncItem,
+  FoodSyncParams,
+  UpdateFoodData,
+} from '../types'
 
 export const foodItemAPI = {
   create: (data: CreateFoodData) => {
@@ -9,6 +16,13 @@ export const foodItemAPI = {
 
   list: (params?: FoodQueryParams) => {
     return request.get<PaginatedData<FoodItem>>('/v1/food-items/', {
+      params,
+    })
+  },
+
+  /** 本地目錄快取 Pull sync 用：依 updated_at 游標分頁取得異動（所有 Public + 自己的 Private，含已刪除） */
+  sync: (params?: FoodSyncParams) => {
+    return request.get<PaginatedData<FoodSyncItem>>('/v1/food-items/sync', {
       params,
     })
   },

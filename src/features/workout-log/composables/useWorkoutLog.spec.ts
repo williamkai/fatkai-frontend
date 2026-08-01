@@ -61,6 +61,8 @@ function createDeferred<T>(): Deferred<T> {
 function createLog(): WorkoutLogItem {
   return {
     id: 9,
+    client_uuid: 'workout-log-client-uuid-1',
+    updated_at: '2026-01-01T00:00:00Z',
     user_id: 1,
     title: '腿部訓練',
     note: null,

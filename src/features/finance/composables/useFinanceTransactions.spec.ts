@@ -1,7 +1,13 @@
+import 'fake-indexeddb/auto'
+
 import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
 import { defineComponent, h, reactive, ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppError } from '@/core/http/errors'
+import { SystemModuleCode } from '@/core/types'
+import { useAuthStore } from '@/stores/auth'
+import { useSyncSettingsStore } from '@/stores/syncSettings'
 import type { TransactionItem } from '../types'
 import { createFinanceTransaction, createTransactionPayload } from '../test/fixtures'
 import { useFinanceTransactions, type UseFinanceTransactionsReturn } from './useFinanceTransactions'
@@ -96,6 +102,20 @@ function mountFinanceTransactions(
 describe('useFinanceTransactions', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    setActivePinia(createPinia())
+    // 這份測試專門測「已同步」路徑（既有 useBaseList 行為）；Local-Only 分支另有 offline/ 底下的測試覆蓋。
+    useAuthStore().loginSuccess({
+      user: {
+        id: 1,
+        user_uuid: 'u-1',
+        username: 'demo',
+        role_name: 'user',
+        nickname: null,
+        gender: 'M',
+        active_modules: [SystemModuleCode.FINANCE],
+      },
+    } as never)
+    useSyncSettingsStore().setSyncEnabled(SystemModuleCode.FINANCE, true)
     mocks.baseDelete.mockResolvedValue(undefined)
     mocks.create.mockResolvedValue({ result: true, data: createFinanceTransaction() })
     mocks.fetchData.mockResolvedValue(undefined)

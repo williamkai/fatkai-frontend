@@ -15,6 +15,8 @@ export interface WorkoutSetItem {
 
 export interface WorkoutLogItem {
   id: number
+  /** 每個訓練場次的穩定身分，不管線上線下建立都保證有（見 SyncUUIDMixin），本地鏡像拿它當主鍵 */
+  client_uuid: string
   user_id: number
   title: string | null
   note: string | null
@@ -23,6 +25,20 @@ export interface WorkoutLogItem {
   total_volume: number | null
   duration_minutes: number | null
   sets: WorkoutSetItem[]
+  /** 供 Pull sync 判斷「有沒有更新」的游標欄位 */
+  updated_at: string
+}
+
+/** `GET /v1/workout-logs/sync` 專用：多帶 deleted_at，非 null 代表這筆已被刪除 */
+export interface WorkoutLogSyncItem extends WorkoutLogItem {
+  deleted_at: string | null
+}
+
+export interface WorkoutLogSyncParams {
+  /** 上次同步游標（ISO 時間字串）；省略代表本機尚無本地鏡像，取全部歷史 */
+  since?: string
+  page?: number
+  per_page?: number
 }
 
 export interface PaginationMeta {
@@ -43,6 +59,8 @@ export interface CreateWorkoutSetData {
   reps: number
   rpe?: number | null
   rest_seconds?: number | null
+  /** 僅離線 push queue 送出時提供；線上路徑不送此欄位 */
+  client_uuid?: string
 }
 
 export interface CreateWorkoutLogData {
@@ -52,6 +70,8 @@ export interface CreateWorkoutLogData {
   end_time?: string | null
   /** 訓練組數（最多 100 組，對齊後端 WORKOUT_SETS_MAX_PER_SESSION） */
   sets?: CreateWorkoutSetData[]
+  /** 僅離線 push queue 送出時提供，供後端做 client_uuid 冪等建立；線上路徑不送此欄位 */
+  client_uuid?: string
 }
 
 export interface UpdateWorkoutLogData {

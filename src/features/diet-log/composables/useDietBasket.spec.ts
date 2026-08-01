@@ -18,6 +18,8 @@ vi.mock('element-plus', () => ({
 function createFood(overrides: Partial<FoodItem> = {}): FoodItem {
   return {
     id: 1,
+    client_uuid: 'food-client-uuid-1',
+    updated_at: '2026-01-01T00:00:00Z',
     display_title: '雞胸肉',
     name: '雞胸肉',
     brand: null,

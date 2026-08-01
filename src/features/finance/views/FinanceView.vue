@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useFinanceAccessMode } from '../composables/useFinanceAccessMode'
 import type { FinanceTab } from '../components/FinancePageTabs.vue'
 import FinanceAccountView from './FinanceAccountView.vue'
 import FinanceBudgetView from './FinanceBudgetView.vue'
@@ -9,6 +10,23 @@ import FinanceReportView from './FinanceReportView.vue'
 import FinanceTransactionView from './FinanceTransactionView.vue'
 
 const activeTab = ref<FinanceTab>('dashboard')
+const accessMode = useFinanceAccessMode()
+
+// v1 Local-Only 範圍不含預算／目標／報表，本機模式下這幾個分頁先停用（見功能文件的已知限制）
+const disabledTabs = computed<FinanceTab[]>(() =>
+  accessMode.isLocalOnly.value ? ['budgets', 'goals', 'reports'] : [],
+)
+
+const bannerText = computed<string>(() => {
+  switch (accessMode.mode.value) {
+    case 'local_only_forced':
+      return '目前資料只存在這台裝置，不會上傳到伺服器。沒有記帳理財模組權限，若想跨裝置同步，請先申請權限。'
+    case 'local_only_by_choice':
+      return '目前資料只存在這台裝置，不會上傳到伺服器。你已有模組權限，可至設定頁隨時開啟同步。'
+    default:
+      return ''
+  }
+})
 </script>
 
 <template>
@@ -21,7 +39,14 @@ const activeTab = ref<FinanceTab>('dashboard')
       layout="center"
     />
 
-    <FinancePageTabs v-model="activeTab" />
+    <div
+      v-if="accessMode.isLocalOnly.value"
+      class="mx-auto max-w-3xl rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-900/30 dark:text-amber-200"
+    >
+      🔒 {{ bannerText }}
+    </div>
+
+    <FinancePageTabs v-model="activeTab" :disabled-tabs="disabledTabs" />
 
     <FinanceDashboardView v-if="activeTab === 'dashboard'" />
     <FinanceTransactionView v-else-if="activeTab === 'transactions'" />
