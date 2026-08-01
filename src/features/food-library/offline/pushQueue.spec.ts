@@ -1,0 +1,205 @@
+import 'fake-indexeddb/auto'
+
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { AppError } from '@/core/http/errors'
+import { offlineDb } from '@/core/offline/db'
+import { createOfflineFood } from './mirrorRepository'
+import { pushAllPendingFood, pushFoodDraft, resolveFoodServerId } from './pushQueue'
+import type { FoodCatalogMirrorRecord, OfflineFoodInput } from './types'
+
+const mocks = vi.hoisted(() => ({
+  create: vi.fn(),
+}))
+
+vi.mock('../api', () => ({
+  foodItemAPI: {
+    create: mocks.create,
+  },
+}))
+
+const INPUT: OfflineFoodInput = {
+  name: '自製便當',
+  brand: null,
+  description: null,
+  servingAmount: 1,
+  servingUnit: '份',
+  totalServings: 1,
+  calories: 600,
+  protein: 30,
+  fat: 20,
+  carbohydrates: 70,
+  saturatedFat: null,
+  transFat: null,
+  sugar: null,
+  fiber: null,
+  sodium: null,
+}
+
+function syncedRow(overrides: Partial<FoodCatalogMirrorRecord> = {}): FoodCatalogMirrorRecord {
+  return {
+    clientUuid: 'c-synced',
+    serverId: 20,
+    name: '雞胸肉',
+    brand: null,
+    description: null,
+    servingAmount: 100,
+    servingUnit: 'g',
+    totalServings: 1,
+    calories: 165,
+    protein: 31,
+    fat: 3.6,
+    carbohydrates: 0,
+    saturatedFat: null,
+    transFat: null,
+    sugar: null,
+    fiber: null,
+    sodium: 74,
+    isPublic: true,
+    creatorId: null,
+    parentId: null,
+    imageUrl: null,
+    syncStatus: 'synced',
+    ...overrides,
+  }
+}
+
+describe('food-library pushQueue', () => {
+  beforeEach(async () => {
+    vi.clearAllMocks()
+    await offlineDb.foodCatalogMirror.clear()
+  })
+
+  describe('pushFoodDraft', () => {
+    it('非 pending_create 狀態直接 skip，不呼叫 API', async () => {
+      const outcome = await pushFoodDraft(syncedRow())
+      expect(outcome).toBe('skip')
+      expect(mocks.create).not.toHaveBeenCalled()
+    })
+
+    it('成功推送後原地標成 synced，帶入伺服器 id', async () => {
+      mocks.create.mockResolvedValue({ result: true, data: { id: 99 } })
+      const draft = await createOfflineFood(INPUT)
+
+      const outcome = await pushFoodDraft(draft)
+
+      expect(outcome).toBe('ok')
+      expect(mocks.create).toHaveBeenCalledWith(
+        expect.objectContaining({ name: '自製便當', client_uuid: draft.clientUuid }),
+      )
+      const stored = await offlineDb.foodCatalogMirror.get(draft.clientUuid)
+      expect(stored?.syncStatus).toBe('synced')
+      expect(stored?.serverId).toBe(99)
+    })
+
+    it('result:false 時回傳 skip，不拋例外', async () => {
+      mocks.create.mockResolvedValue({ result: false, data: null })
+      const draft = await createOfflineFood(INPUT)
+
+      expect(await pushFoodDraft(draft)).toBe('skip')
+    })
+
+    it('status 0（斷線）回傳 network-down', async () => {
+      mocks.create.mockRejectedValueOnce(
+        new AppError({ message: '無法連線到伺服器', code: 'UNKNOWN', status: 0, handled: true }),
+      )
+      const draft = await createOfflineFood(INPUT)
+
+      expect(await pushFoodDraft(draft)).toBe('network-down')
+    })
+
+    it('403 標記 blocked 並回傳 skip', async () => {
+      mocks.create.mockRejectedValueOnce(
+        new AppError({
+          message: '權限不足',
+          code: 'AUTH_ACCESS_DENIED',
+          status: 403,
+          handled: true,
+        }),
+      )
+      const draft = await createOfflineFood(INPUT)
+
+      expect(await pushFoodDraft(draft)).toBe('skip')
+      expect((await offlineDb.foodCatalogMirror.get(draft.clientUuid))?.syncStatus).toBe('blocked')
+    })
+
+    it('409 標記 conflict 並回傳 skip', async () => {
+      mocks.create.mockRejectedValueOnce(
+        new AppError({ message: '已有相同項目', code: 'RES_CONFLICT', status: 409, handled: true }),
+      )
+      const draft = await createOfflineFood(INPUT)
+
+      expect(await pushFoodDraft(draft)).toBe('skip')
+      expect((await offlineDb.foodCatalogMirror.get(draft.clientUuid))?.syncStatus).toBe('conflict')
+    })
+
+    it('其他未預期錯誤直接往外拋，交由呼叫端處理', async () => {
+      const error = new AppError({
+        message: '未知錯誤',
+        code: 'UNKNOWN',
+        status: 500,
+        handled: true,
+      })
+      mocks.create.mockRejectedValueOnce(error)
+      const draft = await createOfflineFood(INPUT)
+
+      await expect(pushFoodDraft(draft)).rejects.toBe(error)
+    })
+  })
+
+  describe('resolveFoodServerId', () => {
+    it('已有 serverId（案例 A／已同步）直接回傳，不呼叫 API', async () => {
+      const record = syncedRow({ clientUuid: 'c-1', serverId: 20 })
+      await offlineDb.foodCatalogMirror.put(record)
+
+      expect(await resolveFoodServerId('c-1')).toBe(20)
+      expect(mocks.create).not.toHaveBeenCalled()
+    })
+
+    it('尚未推送（案例 B）：立即推送一次，成功回傳新 id', async () => {
+      mocks.create.mockResolvedValue({ result: true, data: { id: 77 } })
+      const draft = await createOfflineFood(INPUT)
+
+      expect(await resolveFoodServerId(draft.clientUuid)).toBe(77)
+    })
+
+    it('推送失敗時回傳 null', async () => {
+      mocks.create.mockResolvedValue({ result: false, data: null })
+      const draft = await createOfflineFood(INPUT)
+
+      expect(await resolveFoodServerId(draft.clientUuid)).toBeNull()
+    })
+
+    it('找不到該 clientUuid 時回傳 null', async () => {
+      expect(await resolveFoodServerId('missing')).toBeNull()
+    })
+  })
+
+  describe('pushAllPendingFood', () => {
+    it('依序推送所有待送出草稿', async () => {
+      mocks.create
+        .mockResolvedValueOnce({ result: true, data: { id: 1 } })
+        .mockResolvedValueOnce({ result: true, data: { id: 2 } })
+      const first = await createOfflineFood({ ...INPUT, name: '第一筆' })
+      const second = await createOfflineFood({ ...INPUT, name: '第二筆' })
+
+      await pushAllPendingFood()
+
+      expect(mocks.create).toHaveBeenCalledTimes(2)
+      expect((await offlineDb.foodCatalogMirror.get(first.clientUuid))?.syncStatus).toBe('synced')
+      expect((await offlineDb.foodCatalogMirror.get(second.clientUuid))?.syncStatus).toBe('synced')
+    })
+
+    it('遇到斷線時整批中止，其餘留給下次重試', async () => {
+      mocks.create.mockRejectedValue(
+        new AppError({ message: '無法連線到伺服器', code: 'UNKNOWN', status: 0, handled: true }),
+      )
+      await createOfflineFood({ ...INPUT, name: '第一筆' })
+      await createOfflineFood({ ...INPUT, name: '第二筆' })
+
+      await pushAllPendingFood()
+
+      expect(mocks.create).toHaveBeenCalledTimes(1)
+    })
+  })
+})

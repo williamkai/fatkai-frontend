@@ -1,6 +1,12 @@
+import 'fake-indexeddb/auto'
+
 import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
 import { defineComponent, h, reactive, ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { SystemModuleCode } from '@/core/types'
+import { useAuthStore } from '@/stores/auth'
+import { useSyncSettingsStore } from '@/stores/syncSettings'
 import type { GoalItem } from '../types'
 import { createFinanceGoal, createGoalPayload } from '../test/fixtures'
 import { useFinanceGoals, type UseFinanceGoalsReturn } from './useFinanceGoals'
@@ -16,6 +22,10 @@ const mocks = vi.hoisted(() => ({
   success: vi.fn(),
   update: vi.fn(),
   useBaseList: vi.fn(),
+}))
+
+vi.mock('@/core/offline/useLocalMirrorPreference', () => ({
+  useLocalMirrorPreference: () => ({ shouldUseLocalMirror: { value: false } }),
 }))
 
 vi.mock('@/composables/useBaseList', () => ({
@@ -88,6 +98,20 @@ function mountGoals(fetchListOnMount = false): {
 describe('useFinanceGoals', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    setActivePinia(createPinia())
+    // 這份測試專門測「已同步」路徑（既有 useBaseList 行為）；Local-Only 分支另有 offline/ 底下的測試覆蓋。
+    useAuthStore().loginSuccess({
+      user: {
+        id: 1,
+        user_uuid: 'u-1',
+        username: 'demo',
+        role_name: 'user',
+        nickname: null,
+        gender: 'M',
+        active_modules: [SystemModuleCode.FINANCE],
+      },
+    } as never)
+    useSyncSettingsStore().setSyncEnabled(SystemModuleCode.FINANCE, true)
     mocks.confirmAndDelete.mockResolvedValue(true)
     mocks.create.mockResolvedValue({ result: true, data: createFinanceGoal() })
     mocks.delete.mockResolvedValue({ result: true, data: undefined })

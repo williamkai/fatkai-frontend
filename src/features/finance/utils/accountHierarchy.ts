@@ -60,18 +60,20 @@ export function buildBindableGoalAccountOptions(
   return buildLeafAccountOptions(accounts).filter((opt) => !occupiedAccountIds.has(opt.id))
 }
 
-/** 目標綁定下拉：僅葉子帳戶 */
+/** 目標綁定下拉：僅葉子帳戶，且排除負債型帳戶（信用卡/貸款）——後端一律拒絕把目標綁到負債帳戶 */
 export function buildLeafAccountOptions(accounts: AccountItem[]): AccountSelectOption[] {
   const accountById = new Map(accounts.map((a) => [a.id, a]))
-  return filterLeafAccounts(accounts).map((acc) => {
-    const parent = acc.parent_id != null ? accountById.get(acc.parent_id) : undefined
-    const namePart = parent ? `${parent.name} › ${acc.name}` : acc.name
-    return {
-      id: acc.id,
-      label: `${namePart} (${acc.currency})`,
-      currency: acc.currency,
-    }
-  })
+  return filterLeafAccounts(accounts)
+    .filter((acc) => acc.account_nature !== 'liability')
+    .map((acc) => {
+      const parent = acc.parent_id != null ? accountById.get(acc.parent_id) : undefined
+      const namePart = parent ? `${parent.name} › ${acc.name}` : acc.name
+      return {
+        id: acc.id,
+        label: `${namePart} (${acc.currency})`,
+        currency: acc.currency,
+      }
+    })
 }
 
 /** 淨資產加總：頂層 family_balance，子帳不重複計 */

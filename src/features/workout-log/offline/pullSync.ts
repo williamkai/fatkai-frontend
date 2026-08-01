@@ -9,7 +9,7 @@ import type { WorkoutLogSyncItem } from '../types'
 import { upsertFromServer } from './mirrorRepository'
 import type { WorkoutSessionMirrorRecord } from './types'
 
-const SYNC_MODULE_KEY = 'workoutLog'
+export const SYNC_MODULE_KEY = 'workoutLog'
 const PER_PAGE = 100
 
 async function readCursor(): Promise<string | null> {

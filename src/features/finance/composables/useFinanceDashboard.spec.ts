@@ -16,6 +16,10 @@ const mocks = vi.hoisted(() => ({
   showComposableApiErrorToast: vi.fn(),
 }))
 
+vi.mock('@/core/offline/useLocalMirrorPreference', () => ({
+  useLocalMirrorPreference: () => ({ shouldUseLocalMirror: { value: false } }),
+}))
+
 vi.mock('../api', () => ({
   financeDashboardAPI: {
     get: mocks.get,

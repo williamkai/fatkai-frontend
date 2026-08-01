@@ -1,5 +1,12 @@
+import { offlineDb } from '@/core/offline/db'
+import { readProfileSnapshot } from '@/core/offline/profileSnapshotCache'
+import { useModuleSyncMode } from '@/core/offline/useModuleSyncMode'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
+import { SystemModuleCode } from '@/core/types'
 import { formatDateLocal } from '@/core/utils/date'
+import { computeEnergyBalanceInsights } from '../offline/insightsCompute'
+import type { InsightsProfileSnapshot } from '../offline/insightsCompute'
+import { useAuthStore } from '@/stores/auth'
 import { getInsightsVerdictMessage } from '../constants/insightsVerdict'
 import { analyticsAPI } from '../api'
 import type { EnergyBalanceInsightsResponse } from '../types'
@@ -35,6 +42,12 @@ export interface UseAnalyticsInsightsReturn {
 }
 
 export function useAnalyticsInsights(): UseAnalyticsInsightsReturn {
+  // 這個計算同時需要 DIET_LOG／BODY_METRIC 兩份 mirror，對齊後端 require_module(DIET_LOG,
+  // BODY_METRIC) 雙模組權限閘門：只有兩者都能讀本地時才走本地計算，否則走 API。
+  const bodyMetricSyncMode = useModuleSyncMode(SystemModuleCode.BODY_METRIC)
+  const dietLogSyncMode = useModuleSyncMode(SystemModuleCode.DIET_LOG)
+  const authStore = useAuthStore()
+
   const isLoading = ref(false)
   const hasFetched = ref(false)
   const data = ref<EnergyBalanceInsightsResponse | null>(null)
@@ -71,6 +84,22 @@ export function useAnalyticsInsights(): UseAnalyticsInsightsReturn {
 
   let fetchGen = 0
 
+  const applyPayload = (payload: EnergyBalanceInsightsResponse): void => {
+    data.value = {
+      ...payload,
+      goal_progress: payload.goal_progress
+        ? {
+            ...payload.goal_progress,
+            projection_extension: payload.goal_progress.projection_extension ?? [],
+          }
+        : null,
+    }
+    appliedQuery.value = {
+      startDate: payload.meta.query_start_date,
+      endDate: payload.meta.query_end_date,
+    }
+  }
+
   const fetchData = async () => {
     const { startDate, endDate } = filters.value
     if (!warnIfAnalyticsRangeTooLong(startDate, endDate)) {
@@ -80,26 +109,41 @@ export function useAnalyticsInsights(): UseAnalyticsInsightsReturn {
     const gen = ++fetchGen
     isLoading.value = true
     try {
+      if (
+        bodyMetricSyncMode.shouldReadLocalMirror.value &&
+        dietLogSyncMode.shouldReadLocalMirror.value
+      ) {
+        const [bodyMetricRecords, dietLogRecords] = await Promise.all([
+          offlineDb.bodyMetricMirror.toArray(),
+          offlineDb.dietLogMirror.toArray(),
+        ])
+        const userUuid = authStore.user?.user_uuid
+        const snapshot = userUuid ? await readProfileSnapshot(userUuid) : null
+        const profile: InsightsProfileSnapshot | null = snapshot
+          ? {
+              goalType: snapshot.goalType as InsightsProfileSnapshot['goalType'],
+              targetWeightKg: snapshot.targetWeightKg,
+            }
+          : null
+        if (gen !== fetchGen) return
+        const payload = computeEnergyBalanceInsights(
+          bodyMetricRecords,
+          dietLogRecords,
+          profile,
+          startDate,
+          endDate,
+        )
+        applyPayload(payload)
+        return
+      }
+
       const response = await analyticsAPI.getEnergyBalanceInsights({
         start_date: startDate,
         end_date: endDate,
       })
       if (gen !== fetchGen) return
       if (response.result && response.data) {
-        const payload = response.data
-        data.value = {
-          ...payload,
-          goal_progress: payload.goal_progress
-            ? {
-                ...payload.goal_progress,
-                projection_extension: payload.goal_progress.projection_extension ?? [],
-              }
-            : null,
-        }
-        appliedQuery.value = {
-          startDate: payload.meta.query_start_date,
-          endDate: payload.meta.query_end_date,
-        }
+        applyPayload(response.data)
       }
     } catch (error) {
       if (gen !== fetchGen) return

@@ -1,0 +1,162 @@
+import 'fake-indexeddb/auto'
+
+import { beforeEach, describe, expect, it } from 'vitest'
+import { offlineDb } from '@/core/offline/db'
+import {
+  computeSummary,
+  createBudget,
+  deleteBudget,
+  getByClientUuid,
+  hasCategoryReference,
+  listBudgets,
+  updateBudget,
+} from './budgetRepository'
+import type { FinanceTransactionMirrorRecord, OfflineBudgetInput } from './types'
+
+const CATEGORY_A = 'category-a'
+const CATEGORY_B = 'category-b'
+
+function budgetInput(overrides: Partial<OfflineBudgetInput> = {}): OfflineBudgetInput {
+  return {
+    name: '每月生活預算',
+    periodType: 'monthly',
+    billingStartDay: 1,
+    totalLimitAmount: 20000,
+    isActive: true,
+    items: [{ categoryClientUuid: CATEGORY_A, limitAmount: 8000 }],
+    ...overrides,
+  }
+}
+
+function expenseTx(
+  overrides: Partial<FinanceTransactionMirrorRecord> = {},
+): FinanceTransactionMirrorRecord {
+  return {
+    clientUuid: crypto.randomUUID(),
+    serverId: null,
+    syncStatus: 'local',
+    accountClientUuid: 'account-1',
+    categoryClientUuid: CATEGORY_A,
+    transactionType: 'expense',
+    amount: 100,
+    transactionAt: '2026-07-15T04:00:00.000Z',
+    merchant: null,
+    description: null,
+    note: null,
+    transferAccountClientUuid: null,
+    ...overrides,
+  }
+}
+
+describe('budgetRepository CRUD', () => {
+  beforeEach(async () => {
+    await offlineDb.financeBudgetMirror.clear()
+  })
+
+  it('createBudget 產生 clientUuid／serverId:null／syncStatus:local', async () => {
+    const record = await createBudget(budgetInput())
+    expect(record.serverId).toBeNull()
+    expect(record.syncStatus).toBe('local')
+    expect(record.clientUuid).toBeTruthy()
+    expect(await getByClientUuid(record.clientUuid)).toEqual(record)
+  })
+
+  it('updateBudget：未傳的欄位維持原值，有傳 items 時整批取代', async () => {
+    const record = await createBudget(budgetInput())
+
+    const updated = await updateBudget(record.clientUuid, {
+      name: '新版預算',
+      items: [{ categoryClientUuid: CATEGORY_B, limitAmount: 5000 }],
+    })
+
+    expect(updated?.name).toBe('新版預算')
+    expect(updated?.billingStartDay).toBe(1) // 未傳，維持原值
+    expect(updated?.items).toEqual([{ categoryClientUuid: CATEGORY_B, limitAmount: 5000 }])
+  })
+
+  it('updateBudget：total_limit_amount 傳 null 會明確清除，不傳則維持原值', async () => {
+    const record = await createBudget(budgetInput())
+
+    const untouched = await updateBudget(record.clientUuid, { name: '改名' })
+    expect(untouched?.totalLimitAmount).toBe(20000)
+
+    const cleared = await updateBudget(record.clientUuid, { totalLimitAmount: null })
+    expect(cleared?.totalLimitAmount).toBeNull()
+  })
+
+  it('deleteBudget 直接移除（本機無軟刪除概念）', async () => {
+    const record = await createBudget(budgetInput())
+    await deleteBudget(record.clientUuid)
+    expect(await getByClientUuid(record.clientUuid)).toBeUndefined()
+    expect(await listBudgets()).toEqual([])
+  })
+
+  it('hasCategoryReference：分類仍被任一預算明細引用時回傳 true', async () => {
+    await createBudget(
+      budgetInput({ items: [{ categoryClientUuid: CATEGORY_A, limitAmount: 1000 }] }),
+    )
+    expect(await hasCategoryReference(CATEGORY_A)).toBe(true)
+    expect(await hasCategoryReference(CATEGORY_B)).toBe(false)
+  })
+})
+
+describe('computeSummary', () => {
+  it('比照後端 _build_summary：只加總期間內、指定分類的 expense 交易', async () => {
+    const record = await createBudget(
+      budgetInput({
+        billingStartDay: 1,
+        items: [{ categoryClientUuid: CATEGORY_A, limitAmount: 1000 }],
+      }),
+    )
+    const transactions = [
+      expenseTx({ amount: 300, transactionAt: '2026-07-10T04:00:00.000Z' }), // 期間內、分類內
+      expenseTx({ amount: 200, transactionAt: '2026-07-20T04:00:00.000Z' }), // 期間內、分類內
+      expenseTx({ amount: 999, categoryClientUuid: CATEGORY_B }), // 分類不符，不計入
+      expenseTx({ amount: 999, transactionType: 'income' }), // 非 expense，不計入
+      expenseTx({ amount: 999, transactionAt: '2026-06-30T04:00:00.000Z' }), // 期間外，不計入
+    ]
+
+    const summary = computeSummary(record, transactions, new Date('2026-07-25T04:00:00.000Z'))
+
+    expect(summary.periodStart).toBe('2026-07-01')
+    expect(summary.periodEnd).toBe('2026-07-31')
+    expect(summary.items).toEqual([
+      {
+        categoryClientUuid: CATEGORY_A,
+        limitAmount: 1000,
+        spentAmount: 500,
+        remainingAmount: 500,
+        isOverBudget: false,
+      },
+    ])
+    expect(summary.totalSpent).toBe(500)
+    expect(summary.totalLimit).toBe(20000)
+    expect(summary.totalRemaining).toBe(19500)
+    expect(summary.isOverTotal).toBe(false)
+  })
+
+  it('超支時 remaining 為負、isOverBudget/isOverTotal 為 true', async () => {
+    const record = await createBudget(
+      budgetInput({
+        totalLimitAmount: 1000,
+        items: [{ categoryClientUuid: CATEGORY_A, limitAmount: 500 }],
+      }),
+    )
+    const transactions = [expenseTx({ amount: 800, transactionAt: '2026-07-10T04:00:00.000Z' })]
+
+    const summary = computeSummary(record, transactions, new Date('2026-07-25T04:00:00.000Z'))
+
+    expect(summary.items[0]?.remainingAmount).toBe(-300)
+    expect(summary.items[0]?.isOverBudget).toBe(true)
+    expect(summary.totalRemaining).toBe(200)
+    expect(summary.isOverTotal).toBe(false)
+  })
+
+  it('total_limit_amount 為 null 時 totalRemaining/isOverTotal 恆為 null/false', async () => {
+    const record = await createBudget(budgetInput({ totalLimitAmount: null }))
+    const summary = computeSummary(record, [], new Date('2026-07-25T04:00:00.000Z'))
+
+    expect(summary.totalRemaining).toBeNull()
+    expect(summary.isOverTotal).toBe(false)
+  })
+})

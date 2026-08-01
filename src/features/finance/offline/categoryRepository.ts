@@ -4,6 +4,7 @@
  */
 import { offlineDb } from '@/core/offline/db'
 
+import { hasCategoryReference as hasBudgetCategoryReference } from './budgetRepository'
 import { DEFAULT_CATEGORIES } from './defaultCategories'
 import type { FinanceCategoryMirrorRecord, OfflineCategoryInput } from './types'
 
@@ -61,12 +62,13 @@ export async function updateCategory(
   return updated
 }
 
-/** 比照後端 has_delete_references：仍被交易引用的分類不可刪除 */
+/** 比照後端 has_delete_references：仍被交易或預算明細引用的分類不可刪除 */
 export async function hasReferences(clientUuid: string): Promise<boolean> {
   const count = await offlineDb.financeTransactionMirror
     .filter((tx) => tx.categoryClientUuid === clientUuid)
     .count()
-  return count > 0
+  if (count > 0) return true
+  return hasBudgetCategoryReference(clientUuid)
 }
 
 export async function deleteCategory(clientUuid: string): Promise<void> {

@@ -82,6 +82,22 @@ export const utcIsoIsLocalCalendarDay = (iso: string, localYmd: string): boolean
 }
 
 /**
+ * 將 UTC ISO 瞬時格式化為 Asia/Taipei 曆日 YYYY-MM-DD（跟後端 `timestamptz_to_tpe_calendar_date`
+ * 同語意，用於飲食/健身儀表板本地分組與比對，與 `formatUtcIsoToLocalYmd` 的裝置本地時區不同）。
+ * Taipei 固定 UTC+8、無 DST，位移 8 小時後讀 UTC 曆面即可，不需要時區函式庫。
+ */
+export const toTpeCalendarDateYmd = (iso: string): string => {
+  const d = parseUtcIsoToDate(iso)
+  if (!d) return ''
+  const tpeMs = d.getTime() + 8 * 60 * 60 * 1000
+  const tpe = new Date(tpeMs)
+  const year = tpe.getUTCFullYear()
+  const month = String(tpe.getUTCMonth() + 1).padStart(2, '0')
+  const day = String(tpe.getUTCDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
+/**
  * 以本地曆日 `YYYY-MM-DD` 與鐘面 `HH:mm` 或 `HH:mm:ss` 組成本地瞬時，再輸出為 UTC ISO 字串。
  * 使用曆元建構子，避免無時區字串在各引擎 `Date.parse` 行為不一致。
  */
@@ -183,6 +199,36 @@ export function clampYmdRangeOnChange(
   }
 
   return { start, end }
+}
+
+function parseYmdToUtcMs(value: string): number {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
+  if (!match) return Number.NaN
+
+  const year = Number(match[1])
+  const month = Number(match[2])
+  const day = Number(match[3])
+  const utcMs = Date.UTC(year, month - 1, day)
+  const date = new Date(utcMs)
+  if (
+    date.getUTCFullYear() !== year ||
+    date.getUTCMonth() !== month - 1 ||
+    date.getUTCDate() !== day
+  ) {
+    return Number.NaN
+  }
+  return utcMs
+}
+
+/**
+ * 兩個 YYYY-MM-DD 曆日之間的天數（含首尾），以曆日而非經過時數計算。
+ * 無效日期回傳 NaN。飲食分析（區間/依月彙總）與健身分析的區間上限檢查共用。
+ */
+export function getInclusiveCalendarDaySpan(startDate: string, endDate: string): number {
+  const start = parseYmdToUtcMs(startDate)
+  const end = parseYmdToUtcMs(endDate)
+  const msPerDay = 24 * 60 * 60 * 1000
+  return Math.floor((end - start) / msPerDay) + 1
 }
 
 /**

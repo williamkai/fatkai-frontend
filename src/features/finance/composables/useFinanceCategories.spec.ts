@@ -22,6 +22,10 @@ const mocks = vi.hoisted(() => ({
   useBaseList: vi.fn(),
 }))
 
+vi.mock('@/core/offline/useLocalMirrorPreference', () => ({
+  useLocalMirrorPreference: () => ({ shouldUseLocalMirror: { value: false } }),
+}))
+
 vi.mock('@/composables/useBaseList', () => ({
   useBaseList: mocks.useBaseList,
 }))

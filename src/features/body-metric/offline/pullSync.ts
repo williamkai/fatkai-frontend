@@ -11,7 +11,7 @@ import type { BodyMetricSyncItem } from '../types'
 import { upsertFromServer } from './mirrorRepository'
 import type { BodyMetricMirrorRecord } from './types'
 
-const SYNC_MODULE_KEY = 'bodyMetric'
+export const SYNC_MODULE_KEY = 'bodyMetric'
 const PER_PAGE = 100
 
 async function readCursor(): Promise<string | null> {

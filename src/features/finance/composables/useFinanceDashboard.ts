@@ -1,10 +1,14 @@
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { financeDashboardAPI } from '../api'
 import { listAccounts as listLocalAccounts } from '../offline/accountRepository'
-import { localIdFromClientUuid } from '../offline/localId'
+import { listBudgets as listLocalBudgets } from '../offline/budgetRepository'
+import { listGoals as listLocalGoals } from '../offline/goalRepository'
+import { localIdFromClientUuid } from '@/core/offline/localId'
 import { listTransactions as listLocalTransactions } from '../offline/transactionRepository'
 import type { FinanceDashboard } from '../types'
 import { useFinanceAccessMode } from './useFinanceAccessMode'
+import { mirrorToSummary } from './useFinanceBudgets'
+import { mirrorToItem as mirrorToGoalItem } from './useFinanceGoals'
 
 export interface UseFinanceDashboardReturn {
   dashboard: Ref<FinanceDashboard | null>
@@ -12,14 +16,19 @@ export interface UseFinanceDashboardReturn {
   fetchDashboard: () => Promise<void>
 }
 
-/**
- * Local-Only 儀表板：只算得出淨資產與本月收支（帳戶＋交易都在本機可以直接算）。
- * `active_budgets`／`active_goals` 固定回空陣列——v1 Local-Only 範圍不含預算與目標，
- * 見功能文件的已知限制。
- */
+/** Local-Only 儀表板：帳戶／交易／預算／目標都在本機，比照後端 list_active_summaries／list_active_goals。 */
 async function buildLocalDashboard(): Promise<FinanceDashboard> {
   const accounts = await listLocalAccounts()
   const transactions = await listLocalTransactions()
+  const budgets = await listLocalBudgets()
+  const goals = await listLocalGoals()
+
+  const activeBudgets = await Promise.all(
+    budgets.filter((b) => b.isActive).map((b) => mirrorToSummary(b, transactions)),
+  )
+  const activeGoals = (await Promise.all(goals.map((g) => mirrorToGoalItem(g))))
+    .filter((g): g is NonNullable<typeof g> => g !== null)
+    .filter((g) => g.status === 'active' || g.status === 'completed')
 
   const netWorth = accounts.reduce((sum, account) => {
     const signed =
@@ -93,8 +102,8 @@ async function buildLocalDashboard(): Promise<FinanceDashboard> {
       updated_at: '',
     })),
     recent_transactions: recentTransactions,
-    active_budgets: [],
-    active_goals: [],
+    active_budgets: activeBudgets,
+    active_goals: activeGoals,
   }
 }
 

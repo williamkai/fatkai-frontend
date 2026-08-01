@@ -1,7 +1,8 @@
 /**
- * `profile_snapshot`：純讀取快取，只存離線 BMR/TDEE 計算需要的 4 個欄位
- * （gender／birthday／goalType／calorieOffset）。每次 `GET /v1/users/me` 成功時覆寫，
- * 離線時使用最後一次成功取得的值，不判斷衝突、不回寫伺服器。
+ * `profile_snapshot`：純讀取快取，存離線計算需要的欄位——BMR/TDEE 用的 4 個
+ * （gender／birthday／goalType／calorieOffset），飲食日報表目標熱量對比用的三大營養素比例
+ * （proteinRatio／fatRatio／carbsRatio），以及熱量平衡洞察目標體重進度用的 targetWeightKg。
+ * 每次 `GET /v1/users/me` 成功時覆寫，離線時使用最後一次成功取得的值，不判斷衝突、不回寫伺服器。
  */
 import type { UserProfile } from '@/features/user/types'
 
@@ -19,6 +20,10 @@ export async function writeProfileSnapshot(
     birthday: profile.birthday,
     goalType: profile.goal_type,
     calorieOffset: profile.calorie_offset,
+    proteinRatio: profile.protein_ratio,
+    fatRatio: profile.fat_ratio,
+    carbsRatio: profile.carbs_ratio,
+    targetWeightKg: profile.target_weight_kg,
   }
   await offlineDb.profileSnapshot.put(record)
 }

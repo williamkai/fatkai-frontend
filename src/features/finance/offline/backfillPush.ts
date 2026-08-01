@@ -9,15 +9,25 @@
  * 伺服器上後續的異動（v1 沒有 Finance 的 pull-sync，這是已知限制）。
  */
 import { offlineDb } from '@/core/offline/db'
-import { financeAccountAPI, financeCategoryAPI, financeTransactionAPI } from '../api'
+import {
+  financeAccountAPI,
+  financeBudgetAPI,
+  financeCategoryAPI,
+  financeGoalAPI,
+  financeTransactionAPI,
+} from '../api'
 import type { AccountType, CategoryType, TransactionType } from '../types'
 import { listAccounts } from './accountRepository'
+import { listBudgets } from './budgetRepository'
 import { listCategories } from './categoryRepository'
+import { listGoals } from './goalRepository'
 import { listTransactions } from './transactionRepository'
 
 export interface BackfillResult {
   pushedCategories: number
   pushedAccounts: number
+  pushedBudgets: number
+  pushedGoals: number
   pushedTransactions: number
   failed: number
 }
@@ -26,6 +36,8 @@ export async function backfillPushToServer(): Promise<BackfillResult> {
   const result: BackfillResult = {
     pushedCategories: 0,
     pushedAccounts: 0,
+    pushedBudgets: 0,
+    pushedGoals: 0,
     pushedTransactions: 0,
     failed: 0,
   }
@@ -91,6 +103,73 @@ export async function backfillPushToServer(): Promise<BackfillResult> {
       })
       accountServerIdByClientUuid.set(account.clientUuid, res.data.id)
       result.pushedAccounts += 1
+    } catch {
+      result.failed += 1
+    }
+  }
+
+  const budgets = await listBudgets()
+  for (const budget of budgets) {
+    if (budget.serverId != null) continue
+    let itemsFailed = false
+    const items = budget.items.map((item) => {
+      const categoryServerId = categoryServerIdByClientUuid.get(item.categoryClientUuid)
+      if (categoryServerId == null) itemsFailed = true
+      return { category_id: categoryServerId ?? 0, limit_amount: String(item.limitAmount) }
+    })
+    if (itemsFailed) {
+      result.failed += 1
+      continue
+    }
+    try {
+      const res = await financeBudgetAPI.create({
+        name: budget.name,
+        period_type: budget.periodType,
+        billing_start_day: budget.billingStartDay,
+        total_limit_amount:
+          budget.totalLimitAmount != null ? String(budget.totalLimitAmount) : undefined,
+        is_active: budget.isActive,
+        items,
+        client_uuid: budget.clientUuid,
+      })
+      if (!res.result || !res.data) throw new Error(res.message || '預算回填失敗')
+      await offlineDb.financeBudgetMirror.update(budget.clientUuid, {
+        serverId: res.data.id,
+        syncStatus: 'synced',
+      })
+      result.pushedBudgets += 1
+    } catch {
+      result.failed += 1
+    }
+  }
+
+  const goals = await listGoals()
+  for (const goal of goals) {
+    if (goal.serverId != null) continue
+    const linkedAccountServerId = accountServerIdByClientUuid.get(goal.linkedAccountClientUuid)
+    if (linkedAccountServerId == null) {
+      result.failed += 1
+      continue
+    }
+    try {
+      const res = await financeGoalAPI.create({
+        name: goal.name,
+        target_amount: String(goal.targetAmount),
+        linked_account_id: linkedAccountServerId,
+        target_date: goal.targetDate ?? undefined,
+        note: goal.note ?? undefined,
+      })
+      if (!res.result || !res.data) throw new Error(res.message || '目標回填失敗')
+      // GoalCreate 沒有 status 欄位，新建一律從 active 起算；archived 是使用者手動狀態，
+      // 建立後要立刻補一次 PATCH，否則回填會把本機已封存的目標悄悄復活。
+      if (goal.status === 'archived') {
+        await financeGoalAPI.update(res.data.id, { status: 'archived' })
+      }
+      await offlineDb.financeGoalMirror.update(goal.clientUuid, {
+        serverId: res.data.id,
+        syncStatus: 'synced',
+      })
+      result.pushedGoals += 1
     } catch {
       result.failed += 1
     }

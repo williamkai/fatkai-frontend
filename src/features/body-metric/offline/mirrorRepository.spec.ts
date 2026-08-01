@@ -31,6 +31,10 @@ const PROFILE = {
   birthday: '1994-08-20',
   goalType: 'cut',
   calorieOffset: -500,
+  proteinRatio: 20,
+  fatRatio: 30,
+  carbsRatio: 50,
+  targetWeightKg: 70,
 }
 
 function serverRow(overrides: Partial<BodyMetricMirrorRecord> = {}): BodyMetricMirrorRecord {

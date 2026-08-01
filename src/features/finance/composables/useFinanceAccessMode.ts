@@ -1,5 +1,6 @@
 import type { ComputedRef } from 'vue'
 
+import { useModuleSyncMode } from '@/core/offline/useModuleSyncMode'
 import { SystemModuleCode } from '@/core/types'
 
 /**
@@ -19,23 +20,10 @@ export interface UseFinanceAccessModeReturn {
   setSyncEnabled: (enabled: boolean) => void
 }
 
+/** 薄封裝：Finance 是 `useModuleSyncMode` 廣義化前的第一個消費者，行為完全對齊 */
 export function useFinanceAccessMode(): UseFinanceAccessModeReturn {
-  const authStore = useAuthStore()
-  const syncSettingsStore = useSyncSettingsStore()
-
-  const hasModulePermission = computed(() => authStore.hasModule(SystemModuleCode.FINANCE))
-  const isSyncEnabled = computed(() => syncSettingsStore.isSyncEnabled(SystemModuleCode.FINANCE))
-
-  const mode = computed<FinanceAccessMode>(() => {
-    if (!hasModulePermission.value) return 'local_only_forced'
-    return isSyncEnabled.value ? 'synced' : 'local_only_by_choice'
-  })
-
-  const isLocalOnly = computed(() => mode.value !== 'synced')
-
-  const setSyncEnabled = (enabled: boolean): void => {
-    syncSettingsStore.setSyncEnabled(SystemModuleCode.FINANCE, enabled)
-  }
+  const { mode, hasModulePermission, isLocalOnly, isSyncEnabled, setSyncEnabled } =
+    useModuleSyncMode(SystemModuleCode.FINANCE)
 
   return {
     mode,

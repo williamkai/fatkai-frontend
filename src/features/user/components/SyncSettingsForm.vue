@@ -1,12 +1,26 @@
 <script setup lang="ts">
 import { MODULE_NAME_MAP } from '@/core/constants'
 import { SystemModuleCode } from '@/core/types'
+import { useBodyMetricSync } from '@/features/body-metric/composables/useBodyMetricSync'
+import { useDietLogSync } from '@/features/diet-log/composables/useDietLogSync'
+import { useWorkoutLogSync } from '@/features/workout-log/composables/useWorkoutLogSync'
 import { useFinanceAccessMode } from '@/features/finance/composables/useFinanceAccessMode'
 import { backfillPushToServer } from '@/features/finance/offline/backfillPush'
 
-/** v0 只有 body-metric 支援離線同步；之後 Note/Workout/DietLog 完成 pilot 後在這裡多加一列即可。
+/** 已完整接上本地優先讀寫的模組；開啟開關時各自 useXSync() 既有的
+ * watch(shouldUseOnlinePath, ...) 會自動觸發 syncNow() 推送既有本機資料，不需要另外寫 backfill。
  * Finance 不放在這份清單——它是 Local-Only 模組，同步語意跟其他模組不同（見下方獨立區塊）。 */
-const SYNCABLE_MODULES: SystemModuleCode[] = [SystemModuleCode.BODY_METRIC]
+const SYNCABLE_MODULES: SystemModuleCode[] = [
+  SystemModuleCode.BODY_METRIC,
+  SystemModuleCode.DIET_LOG,
+  SystemModuleCode.WORKOUT_LOG,
+]
+
+// 只是要讓這幾個 sync composable 保持掛載，讓它們各自的 shouldUseOnlinePath watch 能生效；
+// 這個表單本身不直接使用它們的回傳值。
+useBodyMetricSync()
+useDietLogSync()
+useWorkoutLogSync()
 
 const syncSettingsStore = useSyncSettingsStore()
 const financeAccessMode = useFinanceAccessMode()
@@ -21,8 +35,14 @@ const handleFinanceSyncToggle = async (enabled: boolean): Promise<void> => {
     try {
       const result = await backfillPushToServer()
       if (result.failed > 0) {
+        const pushedTotal =
+          result.pushedAccounts +
+          result.pushedCategories +
+          result.pushedBudgets +
+          result.pushedGoals +
+          result.pushedTransactions
         ElMessage.warning(
-          `已推送 ${result.pushedAccounts + result.pushedCategories + result.pushedTransactions} 筆，${result.failed} 筆失敗（稍後可重新整理頁面再試一次）`,
+          `已推送 ${pushedTotal} 筆，${result.failed} 筆失敗（稍後可重新整理頁面再試一次）`,
         )
       } else {
         ElMessage.success('本機記帳資料已同步到伺服器')

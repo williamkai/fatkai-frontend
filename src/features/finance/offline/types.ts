@@ -1,4 +1,10 @@
-import type { AccountNature, AccountType, CategoryType } from '../types'
+import type {
+  AccountNature,
+  AccountType,
+  BudgetPeriodType,
+  CategoryType,
+  GoalStatus,
+} from '../types'
 
 /**
  * Finance 的 Local-Only 資料生命週期跟其他 Cloud-Synced 模組不同：
@@ -66,5 +72,45 @@ export interface OfflineTransactionInput {
 export interface FinanceTransactionMirrorRecord extends OfflineTransactionInput {
   clientUuid: string
   serverId: number | null
+  syncStatus: FinanceLocalSyncStatus
+}
+
+export interface OfflineBudgetItemInput {
+  categoryClientUuid: string
+  limitAmount: number
+}
+
+/** items 整批內嵌（非獨立 table）：預算明細本來就整批取代，不需要獨立查詢/引用，比照後端 BudgetRead.items 內嵌設計 */
+export interface OfflineBudgetInput {
+  name: string
+  periodType: BudgetPeriodType
+  billingStartDay: number
+  totalLimitAmount: number | null
+  isActive: boolean
+  items: OfflineBudgetItemInput[]
+}
+
+export interface FinanceBudgetMirrorRecord extends OfflineBudgetInput {
+  clientUuid: string
+  serverId: number | null
+  syncStatus: FinanceLocalSyncStatus
+}
+
+export interface OfflineGoalInput {
+  name: string
+  targetAmount: number
+  linkedAccountClientUuid: string
+  targetDate: string | null
+  note: string | null
+}
+
+/**
+ * `status` 是使用者最後寫入的值；讀取時 active/completed 會依連結帳戶的即時餘額重新推導
+ * （見 offline/linkedGoalSync.ts），archived 是使用者手動設定、不會被自動推翻。
+ */
+export interface FinanceGoalMirrorRecord extends OfflineGoalInput {
+  clientUuid: string
+  serverId: number | null
+  status: GoalStatus
   syncStatus: FinanceLocalSyncStatus
 }

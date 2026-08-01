@@ -28,7 +28,7 @@ describe('profileSnapshotCache', () => {
     await offlineDb.profileSnapshot.clear()
   })
 
-  it('writeProfileSnapshot 只存 4 個離線計算需要的欄位，readProfileSnapshot 可讀回', async () => {
+  it('writeProfileSnapshot 只存離線計算需要的欄位，readProfileSnapshot 可讀回', async () => {
     await writeProfileSnapshot('u-1', createProfile())
 
     const snapshot = await readProfileSnapshot('u-1')
@@ -39,6 +39,10 @@ describe('profileSnapshotCache', () => {
       birthday: '1994-08-20',
       goalType: 'cut',
       calorieOffset: -500,
+      proteinRatio: 20,
+      fatRatio: 30,
+      carbsRatio: 50,
+      targetWeightKg: 70,
     })
   })
 

@@ -8,7 +8,8 @@ import {
   reactivateAccount as reactivateLocalAccount,
   updateAccount as updateLocalAccount,
 } from '../offline/accountRepository'
-import { localIdFromClientUuid } from '../offline/localId'
+import { deleteGoalsLinkedToAccount as deleteLocalGoalsLinkedToAccount } from '../offline/goalRepository'
+import { localIdFromClientUuid } from '@/core/offline/localId'
 import type { FinanceAccountMirrorRecord } from '../offline/types'
 import type {
   AccountItem,
@@ -243,6 +244,8 @@ export function useFinanceAccounts(options?: UseFinanceAccountsOptions): UseFina
         return false
       }
       await closeLocalAccount(clientUuid)
+      // 比照後端 CloseFinanceAccountUseCase：關閉帳戶要連動移除掛在該帳戶下的未封存目標
+      await deleteLocalGoalsLinkedToAccount(clientUuid)
       await refreshLocal()
       ElMessage.success('帳戶已結束並封存（本機儲存，未同步）')
       return true

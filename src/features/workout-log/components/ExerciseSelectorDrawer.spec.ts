@@ -1,4 +1,7 @@
-import { mount } from '@vue/test-utils'
+import 'fake-indexeddb/auto'
+
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
 import { defineComponent, h, reactive, ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ExerciseQueryParams } from '@/features/exercise-library/types'
@@ -14,10 +17,27 @@ const mocks = vi.hoisted(() => ({
   schedule: vi.fn(),
   submitForm: vi.fn(),
   useExerciseList: vi.fn(),
+  // 純物件（非 Vue ref）：mount 前設定初始值即可，見 useLocalMirrorPreference.spec.ts 的同類註解
+  shouldUseLocalMirror: { value: false },
+  searchOffline: vi.fn(),
+  listOffline: vi.fn(),
+  createOffline: vi.fn(),
 }))
 
 vi.mock('@/features/exercise-library/composables/useExerciseList', () => ({
   useExerciseList: () => mocks.useExerciseList(),
+}))
+
+vi.mock('@/core/offline/useModuleSyncMode', () => ({
+  useModuleSyncMode: () => ({ shouldReadLocalMirror: mocks.shouldUseLocalMirror }),
+}))
+
+vi.mock('@/features/exercise-library/composables/useExerciseCatalogSync', () => ({
+  useExerciseCatalogSync: () => ({
+    searchOffline: mocks.searchOffline,
+    listOffline: mocks.listOffline,
+    createOffline: mocks.createOffline,
+  }),
 }))
 
 vi.mock('@/composables/useDebouncedCallback', () => ({
@@ -134,9 +154,13 @@ function mountDrawer(visible = false): ReturnType<typeof mount> {
 describe('ExerciseSelectorDrawer', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    setActivePinia(createPinia())
+    mocks.shouldUseLocalMirror.value = false
     mocks.fetchExercises.mockResolvedValue(undefined)
     mocks.handleSearch.mockResolvedValue(undefined)
     mocks.submitForm.mockResolvedValue(undefined)
+    mocks.searchOffline.mockResolvedValue([])
+    mocks.listOffline.mockResolvedValue([])
     mocks.useExerciseList.mockReturnValue(createState())
   })
 
@@ -199,5 +223,73 @@ describe('ExerciseSelectorDrawer', () => {
     const wrapper = mountDrawer(true)
     expect(wrapper.text()).toContain('正在搜尋動作庫...')
     expect(wrapper.text()).not.toContain('找不到相關動作')
+  })
+})
+
+describe('ExerciseSelectorDrawer（shouldUseLocalMirror = true：本機優先分流）', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    setActivePinia(createPinia())
+    mocks.shouldUseLocalMirror.value = true
+    mocks.fetchExercises.mockResolvedValue(undefined)
+    mocks.handleSearch.mockResolvedValue(undefined)
+    mocks.submitForm.mockResolvedValue(undefined)
+    mocks.searchOffline.mockResolvedValue([])
+    mocks.listOffline.mockResolvedValue([])
+    mocks.useExerciseList.mockReturnValue(createState({ empty: true }))
+  })
+
+  it('開啟時查本地目錄快取（listOffline），不呼叫線上 fetchExercises', async () => {
+    mocks.listOffline.mockResolvedValue([
+      {
+        clientUuid: 'ex-1',
+        serverId: 20,
+        name: '臥推',
+        part: '胸',
+        exerciseType: '槓鈴',
+        description: null,
+        isPublic: true,
+        creatorId: null,
+        parentId: null,
+        imageUrl: null,
+        syncStatus: 'synced',
+      },
+    ])
+    const wrapper = mountDrawer()
+
+    await wrapper.setProps({ visible: true })
+    await flushPromises()
+
+    expect(mocks.listOffline).toHaveBeenCalledTimes(1)
+    expect(mocks.fetchExercises).not.toHaveBeenCalled()
+    expect(wrapper.text()).toContain('臥推')
+  })
+
+  it('建立自訂動作時改呼叫 createOffline（本機儲存，未同步），不打線上 API', async () => {
+    mocks.createOffline.mockResolvedValue({
+      clientUuid: 'ex-new',
+      serverId: null,
+      name: '硬舉',
+      part: '背',
+      exerciseType: null,
+      description: null,
+      isPublic: true,
+      creatorId: null,
+      parentId: null,
+      imageUrl: null,
+      syncStatus: 'pending_create',
+    })
+    const wrapper = mountDrawer(true)
+    await flushPromises()
+    const create = wrapper.findAll('button').find((button) => button.text().includes('建立新動作'))
+
+    await create?.trigger('click')
+    await wrapper.get('[data-test="submit-form"]').trigger('click')
+    await flushPromises()
+
+    expect(mocks.createOffline).toHaveBeenCalledWith(
+      expect.objectContaining({ name: '硬舉', part: '背' }),
+    )
+    expect(mocks.submitForm).not.toHaveBeenCalled()
   })
 })

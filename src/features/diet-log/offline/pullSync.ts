@@ -9,7 +9,7 @@ import type { DietLogSyncItem } from '../types'
 import { upsertFromServer } from './mirrorRepository'
 import type { DietLogMirrorRecord } from './types'
 
-const SYNC_MODULE_KEY = 'dietLog'
+export const SYNC_MODULE_KEY = 'dietLog'
 const PER_PAGE = 100
 
 async function readCursor(): Promise<string | null> {

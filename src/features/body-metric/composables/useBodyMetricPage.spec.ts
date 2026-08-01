@@ -25,12 +25,18 @@ const mocks = vi.hoisted(() => ({
   create: vi.fn(),
   update: vi.fn(),
   delete: vi.fn(),
+  // 純物件（非 Vue ref）：只需要 mount 前設定初始值，見 useLocalMirrorPreference.spec.ts 的同類註解
+  shouldUseLocalMirror: { value: true },
 }))
 
 let isOnlineRef: Ref<boolean> = ref(true)
 
 vi.mock('./useBodyMetric', () => ({
   useBodyMetric: mocks.useBodyMetric,
+}))
+
+vi.mock('@/core/offline/useModuleSyncMode', () => ({
+  useModuleSyncMode: () => ({ shouldReadLocalMirror: mocks.shouldUseLocalMirror }),
 }))
 
 vi.mock('../api', () => ({
@@ -161,6 +167,8 @@ describe('useBodyMetricPage', () => {
     await offlineDb.bodyMetricMirror.clear()
     await offlineDb.syncMeta.clear()
     isOnlineRef = ref(true)
+    // 這份測試檔絕大多數案例在測本地鏡像分支；cloud 分支另外在檔案底部的獨立 describe 覆蓋。
+    mocks.shouldUseLocalMirror.value = true
 
     const pinia = createPinia()
     pinia.use(piniaPluginPersistedstate)
@@ -460,6 +468,132 @@ describe('useBodyMetricPage', () => {
 
     const updated = state.sortedChartItems.value.find((e) => e.clientUuid === 'c-9')
     expect(updated?.syncStatus).toBe('pending_delete')
+    unmount()
+  })
+})
+
+describe('useBodyMetricPage（cloud 模式：shouldUseLocalMirror = false，一般瀏覽器分頁）', () => {
+  function mountCloudPage(ctx: UseBodyMetricReturn): {
+    state: UseBodyMetricPageReturn
+    unmount: () => void
+  } {
+    mocks.useBodyMetric.mockReturnValueOnce(ctx)
+    let captured: UseBodyMetricPageReturn | null = null
+    const wrapper = mount(
+      defineComponent({
+        setup() {
+          captured = useBodyMetricPage()
+          return () => h('div')
+        },
+      }),
+    )
+    if (!captured) throw new Error('useBodyMetricPage did not initialize')
+    return { state: captured, unmount: () => wrapper.unmount() }
+  }
+
+  beforeEach(() => {
+    mocks.shouldUseLocalMirror.value = false
+  })
+
+  it('掛載時呼叫 fetchLatestBodyMetric，不訂閱本地鏡像 liveQuery', async () => {
+    const ctx = createOnlineCtx()
+    const { unmount } = mountCloudPage(ctx)
+    await flushPromises()
+
+    expect(ctx.fetchLatestBodyMetric).toHaveBeenCalledTimes(1)
+    unmount()
+  })
+
+  it('sortedChartItems 讀 historyCtx.items（API 權威資料），不讀本地鏡像', async () => {
+    const ctx = createOnlineCtx()
+    ctx.items.value = [
+      {
+        id: 9,
+        client_uuid: 'api-1',
+        record_date: '2026-07-20',
+        weight: 70,
+        height: 175,
+        body_fat: null,
+        activity_level: ActivityLevel.MODERATE,
+        bmr: 1650,
+        tdee: 2500,
+        goal_type: 'maintain',
+        calorie_offset: 0,
+        target_calories: 2500,
+        updated_at: '2026-07-20T00:00:00Z',
+      },
+    ]
+    await offlineDb.bodyMetricMirror.put(mirrorRow({ clientUuid: 'mirror-only' }))
+    const { state, unmount } = mountCloudPage(ctx)
+    await flushPromises()
+
+    expect(state.sortedChartItems.value).toHaveLength(1)
+    expect(state.sortedChartItems.value[0]?.clientUuid).toBe('api-1')
+    expect(state.sortedChartItems.value[0]?.syncStatus).toBe('synced')
+    unmount()
+  })
+
+  it('latestItem 直接反映 historyCtx.latestItem（伺服器算好的 LOCF），不走本地鏡像計算', async () => {
+    const ctx = createOnlineCtx()
+    ctx.latestItem.value = {
+      id: 9,
+      client_uuid: 'api-1',
+      record_date: '2026-07-20',
+      weight: 70,
+      height: 175,
+      body_fat: null,
+      activity_level: ActivityLevel.MODERATE,
+      bmr: 1650,
+      tdee: 2500,
+      goal_type: 'maintain',
+      calorie_offset: 0,
+      target_calories: 2500,
+      updated_at: '2026-07-20T00:00:00Z',
+    }
+    const { state, unmount } = mountCloudPage(ctx)
+    await flushPromises()
+
+    expect(state.latestItem.value?.weight).toBe(70)
+    unmount()
+  })
+
+  it('historyLoading／isLatestLoading／isRangeIncomplete 反映 historyCtx 對應欄位', async () => {
+    const ctx = createOnlineCtx()
+    ctx.loading.value = true
+    ctx.isLatestLoading.value = true
+    ctx.isRangeIncomplete.value = true
+    const { state, unmount } = mountCloudPage(ctx)
+    await flushPromises()
+
+    expect(state.historyLoading.value).toBe(true)
+    expect(state.isLatestLoading.value).toBe(true)
+    expect(state.isRangeIncomplete.value).toBe(true)
+    unmount()
+  })
+
+  it('handleChartRangeChange 呼叫 historyCtx.setDateRange 並重新拉取 fetchBodyMetrics', async () => {
+    const ctx = createOnlineCtx()
+    const { state, unmount } = mountCloudPage(ctx)
+    await flushPromises()
+
+    await state.handleChartRangeChange({ start: '2026-07-01', end: '2026-07-31' })
+
+    expect(ctx.setDateRange).toHaveBeenCalledWith('2026-07-01', '2026-07-31')
+    expect(ctx.fetchBodyMetrics).toHaveBeenCalledTimes(1)
+    unmount()
+  })
+
+  it('selectedDate 變動時重新呼叫 fetchLatestBodyMetric，並更新 as_of_date', async () => {
+    const ctx = createOnlineCtx()
+    const { state, unmount } = mountCloudPage(ctx)
+    await flushPromises()
+    vi.mocked(ctx.fetchLatestBodyMetric).mockClear()
+
+    state.selectedDate.value = '2026-08-01'
+    await flushPromises()
+
+    expect(ctx.queryLatestParams.as_of_date).toBe('2026-08-01')
+    expect(ctx.fetchLatestBodyMetric).toHaveBeenCalledTimes(1)
     unmount()
   })
 })

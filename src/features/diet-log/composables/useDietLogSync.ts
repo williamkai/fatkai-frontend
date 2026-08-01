@@ -38,7 +38,12 @@ export interface UseDietLogSyncReturn {
   }) => Promise<void>
   updateOffline: (
     clientUuid: string,
-    params: { recordAt: string; mealType: MealType; servingCount: number },
+    params: { recordAt: string; mealType: MealType; servingCount: number } & Partial<
+      Pick<
+        OfflineDietLogInput,
+        'loggedCalories' | 'loggedProtein' | 'loggedFat' | 'loggedCarbs' | 'loggedSodium'
+      >
+    >,
   ) => Promise<void>
   deleteOffline: (clientUuid: string) => Promise<void>
   syncNow: () => Promise<void>

@@ -19,6 +19,8 @@ interface TestSession {
   userRole: string | undefined
   userGender: string | null | undefined
   activeModules: SystemModuleCode[]
+  isPwaStandalone: boolean
+  hasCompletedSyncPreferenceOnboarding: boolean
 }
 
 interface AccessCase {
@@ -34,6 +36,9 @@ function createAuth(overrides: Partial<TestSession> = {}): RouteAccessAuth {
     userRole: undefined,
     userGender: null,
     activeModules: [],
+    // 預設不是 PWA：既有測試案例（多半沒有明確設定這兩欄）維持原本「不會被新守衛攔截」的行為
+    isPwaStandalone: false,
+    hasCompletedSyncPreferenceOnboarding: false,
     ...overrides,
   }
 
@@ -42,6 +47,8 @@ function createAuth(overrides: Partial<TestSession> = {}): RouteAccessAuth {
     userRole: session.userRole,
     userGender: session.userGender,
     hasModule: (code: SystemModuleCode): boolean => session.activeModules.includes(code),
+    isPwaStandalone: session.isPwaStandalone,
+    hasCompletedSyncPreferenceOnboarding: session.hasCompletedSyncPreferenceOnboarding,
   }
 }
 
@@ -84,6 +91,46 @@ const accessCases: AccessCase[] = [
     meta: { requiresAuth: true, skipGenderGate: true },
     auth: { isLoggedIn: true, userGender: null },
     expected: { kind: 'allow' },
+  },
+  {
+    name: 'PWA 且尚未完成同步偏好精靈時導向精靈頁面',
+    meta: {},
+    auth: { isLoggedIn: true, userGender: 'female', isPwaStandalone: true },
+    expected: { kind: 'redirect', path: '/welcome-profile/sync-preference', notify: 'none' },
+  },
+  {
+    name: '一般瀏覽器分頁（非 PWA）即使沒完成精靈也不導向',
+    meta: {},
+    auth: {
+      isLoggedIn: true,
+      userGender: 'female',
+      isPwaStandalone: false,
+      hasCompletedSyncPreferenceOnboarding: false,
+    },
+    expected: { kind: 'allow' },
+  },
+  {
+    name: 'PWA 但已完成同步偏好精靈時不導向',
+    meta: {},
+    auth: {
+      isLoggedIn: true,
+      userGender: 'female',
+      isPwaStandalone: true,
+      hasCompletedSyncPreferenceOnboarding: true,
+    },
+    expected: { kind: 'allow' },
+  },
+  {
+    name: 'skipSyncPreferenceGate 讓精靈頁面自己不會被自己的守衛攔截',
+    meta: { skipSyncPreferenceGate: true },
+    auth: { isLoggedIn: true, userGender: 'female', isPwaStandalone: true },
+    expected: { kind: 'allow' },
+  },
+  {
+    name: 'PWA 但性別尚未設定時優先套用性別守衛，不會跟同步偏好守衛搶導向',
+    meta: {},
+    auth: { isLoggedIn: true, userGender: null, isPwaStandalone: true },
+    expected: { kind: 'redirect', path: '/welcome-profile/intro', notify: 'none' },
   },
   {
     name: 'Role 在 allowlist 內時允許通過',

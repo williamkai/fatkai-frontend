@@ -10,7 +10,7 @@ import {
   getByClientUuid as getLocalCategory,
   listCategories as listLocalCategories,
 } from '../offline/categoryRepository'
-import { localIdFromClientUuid } from '../offline/localId'
+import { localIdFromClientUuid } from '@/core/offline/localId'
 import {
   createTransaction as createLocalTransaction,
   deleteTransaction as deleteLocalTransaction,

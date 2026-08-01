@@ -14,17 +14,25 @@ import type { ExerciseCatalogMirrorRecord } from '@/features/exercise-library/of
 import type { WorkoutSessionMirrorRecord } from '@/features/workout-log/offline/types'
 import type {
   FinanceAccountMirrorRecord,
+  FinanceBudgetMirrorRecord,
   FinanceCategoryMirrorRecord,
+  FinanceGoalMirrorRecord,
   FinanceTransactionMirrorRecord,
 } from '@/features/finance/offline/types'
 
-/** `profile_snapshot` 表的 row 形狀：僅供離線計算使用的 4 個唯讀欄位快取 */
+/** `profile_snapshot` 表的 row 形狀：僅供離線計算使用的唯讀欄位快取 */
 export interface ProfileSnapshotRecord {
   userUuid: string
   gender: 'M' | 'F' | 'O' | null
   birthday: string | null
   goalType: string | null
   calorieOffset: number | null
+  /** 飲食日報表目標熱量對比用；後端沒有 profile 時 fallback 20/30/50，見 dashboardCompute.ts */
+  proteinRatio: number | null
+  fatRatio: number | null
+  carbsRatio: number | null
+  /** 熱量平衡洞察 goal_progress 用 */
+  targetWeightKg: number | null
 }
 
 /** `sync_meta` 表的 row 形狀：每個 Cloud-Synced 模組各自的 Pull sync 游標 */
@@ -44,6 +52,8 @@ export class AppOfflineDatabase extends Dexie {
   financeAccountMirror!: Table<FinanceAccountMirrorRecord, string>
   financeCategoryMirror!: Table<FinanceCategoryMirrorRecord, string>
   financeTransactionMirror!: Table<FinanceTransactionMirrorRecord, string>
+  financeBudgetMirror!: Table<FinanceBudgetMirrorRecord, string>
+  financeGoalMirror!: Table<FinanceGoalMirrorRecord, string>
 
   constructor() {
     super('williamkai-offline')
@@ -85,6 +95,22 @@ export class AppOfflineDatabase extends Dexie {
       finance_transaction_mirror:
         'clientUuid, serverId, syncStatus, accountClientUuid, transactionAt',
     })
+    // v5：財務模組補上預算／目標的 Local-Only 資料層，跟 v4 的帳戶／分類／交易同一套慣例。
+    this.version(5).stores({
+      profile_snapshot: 'userUuid',
+      body_metric_mirror: 'clientUuid, serverId, syncStatus, recordDate',
+      sync_meta: 'module',
+      food_catalog_mirror: 'clientUuid, serverId, syncStatus, isPublic',
+      exercise_catalog_mirror: 'clientUuid, serverId, syncStatus, isPublic',
+      diet_log_mirror: 'clientUuid, serverId, syncStatus, recordAt',
+      workout_session_mirror: 'clientUuid, serverId, syncStatus, startTime',
+      finance_account_mirror: 'clientUuid, serverId, syncStatus',
+      finance_category_mirror: 'clientUuid, serverId, syncStatus, categoryType',
+      finance_transaction_mirror:
+        'clientUuid, serverId, syncStatus, accountClientUuid, transactionAt',
+      finance_budget_mirror: 'clientUuid, serverId, syncStatus, isActive',
+      finance_goal_mirror: 'clientUuid, serverId, syncStatus, linkedAccountClientUuid, status',
+    })
     this.profileSnapshot = this.table('profile_snapshot')
     this.bodyMetricMirror = this.table('body_metric_mirror')
     this.syncMeta = this.table('sync_meta')
@@ -95,6 +121,8 @@ export class AppOfflineDatabase extends Dexie {
     this.financeAccountMirror = this.table('finance_account_mirror')
     this.financeCategoryMirror = this.table('finance_category_mirror')
     this.financeTransactionMirror = this.table('finance_transaction_mirror')
+    this.financeBudgetMirror = this.table('finance_budget_mirror')
+    this.financeGoalMirror = this.table('finance_goal_mirror')
   }
 }
 

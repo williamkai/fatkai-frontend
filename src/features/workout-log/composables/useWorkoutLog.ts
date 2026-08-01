@@ -1,18 +1,27 @@
+import { liveQuery, type Subscription } from 'dexie'
 import type { Ref } from 'vue'
 
 import { HISTORY_RANGE_MAX_ITEMS, HISTORY_RANGE_PAGE_SIZE } from '@/core/constants'
+import { offlineDb } from '@/core/offline/db'
+import { localIdFromClientUuid } from '@/core/offline/localId'
+import { useModuleSyncMode } from '@/core/offline/useModuleSyncMode'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { confirmAndDelete } from '@/core/ui/confirmDelete'
-import { formatDateLocal } from '@/core/utils/date'
+import { SystemModuleCode } from '@/core/types'
+import { formatDateLocal, formatUtcIsoToLocalYmd } from '@/core/utils/date'
 import { fetchPaginatedRange } from '@/core/utils/paginatedFetch'
+import { useExerciseCatalogSync } from '@/features/exercise-library/composables/useExerciseCatalogSync'
 import { workoutLogAPI } from '../api'
+import type { WorkoutSessionMirrorRecord } from '../offline/types'
 import type {
   CreateWorkoutLogData,
+  CreateWorkoutSetData,
   UpdateWorkoutLogData,
   WorkoutLogItem,
   WorkoutLogQueryParams,
   ViewMode,
 } from '../types'
+import { useWorkoutLogSync } from './useWorkoutLogSync'
 
 const RANGE_INCOMPLETE_MESSAGE = `此區間超過可載入上限（${HISTORY_RANGE_MAX_ITEMS}），僅顯示部分紀錄，請縮小日期範圍`
 
@@ -42,11 +51,55 @@ export interface UseWorkoutLogReturn {
   handleDateRangeUpdate: (newRange: { start: string; end: string }) => void
 }
 
+function computeTotalVolume(sets: WorkoutSessionMirrorRecord['sets']): number {
+  return sets.reduce((sum, s) => sum + s.weight * s.reps, 0)
+}
+
+/** 本機鏡像沒有真正的伺服器 id：用 clientUuid 雜湊出的穩定負數合成 id 頂替，天生跟其他草稿不會撞號 */
+function recordToItem(record: WorkoutSessionMirrorRecord): WorkoutLogItem {
+  const id = record.serverId ?? localIdFromClientUuid(record.clientUuid)
+  return {
+    id,
+    client_uuid: record.clientUuid,
+    user_id: 0,
+    title: record.title,
+    note: record.note,
+    start_time: record.startTime,
+    end_time: record.endTime,
+    total_volume: computeTotalVolume(record.sets),
+    // duration_minutes 留 null：既有 workoutDuration.ts 的 getWorkoutDurationMinutes 本來就會
+    // 用 start_time/end_time 推算，不用在這裡重算一次。
+    duration_minutes: null,
+    sets: record.sets.map((set, index) => ({
+      id: 0,
+      session_id: id,
+      exercise_id:
+        set.exerciseServerId ??
+        (set.exerciseClientUuid ? localIdFromClientUuid(set.exerciseClientUuid) : 0),
+      set_order: index,
+      weight: set.weight,
+      reps: set.reps,
+      rpe: set.rpe,
+      rest_seconds: set.restSeconds,
+      exercise_name: set.exerciseName,
+      exercise_part: set.exercisePart,
+    })),
+    updated_at: '',
+  }
+}
+
 export function useWorkoutLog(): UseWorkoutLogReturn {
-  const loading = ref(false)
-  const logs = ref<WorkoutLogItem[]>([])
-  const total = ref(0)
-  const isRangeIncomplete = ref(false)
+  // 未同步的模組沒有伺服器資料可讀，一律強制走本地；已同步時才看全域裝置讀取偏好，見 useModuleSyncMode.ts
+  const { shouldReadLocalMirror: shouldUseLocalMirror } = useModuleSyncMode(
+    SystemModuleCode.WORKOUT_LOG,
+  )
+  const workoutSync = useWorkoutLogSync()
+  const exerciseSync = useExerciseCatalogSync()
+
+  const apiLoading = ref(false)
+  const apiLogs = ref<WorkoutLogItem[]>([])
+  const apiTotal = ref(0)
+  const apiIsRangeIncomplete = ref(false)
 
   const viewMode = ref<ViewMode>('week')
   const anchorDate = ref(new Date())
@@ -77,9 +130,61 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
     return { start: dateRange.value.start, end: dateRange.value.end }
   }
 
+  // 本地優先讀取：shouldUseLocalMirror 為 true 時訂閱本地鏡像，畫面永遠反映最新狀態，不用手動 refetch。
+  const mirrorRecords = ref<WorkoutSessionMirrorRecord[]>([])
+  let mirrorSubscription: Subscription | null = null
+
+  onMounted(() => {
+    if (!shouldUseLocalMirror.value) return
+    mirrorSubscription = liveQuery(() => offlineDb.workoutSessionMirror.toArray()).subscribe({
+      next: (records) => {
+        mirrorRecords.value = records
+      },
+      error: (error) => {
+        console.error('[workout-log] 讀取本地鏡像失敗', error)
+      },
+    })
+  })
+
+  onUnmounted(() => {
+    mirrorSubscription?.unsubscribe()
+  })
+
+  const localFilteredLogs = computed<WorkoutLogItem[]>(() => {
+    const { start, end } = dateRange.value
+    const kw = keyword.value.trim().toLowerCase()
+    return mirrorRecords.value
+      .map(recordToItem)
+      .filter((item) => {
+        if (start && end) {
+          const dateKey = formatUtcIsoToLocalYmd(item.start_time)
+          if (!dateKey || dateKey < start || dateKey > end) return false
+        }
+        if (kw) {
+          const haystack = `${item.title ?? ''} ${item.note ?? ''}`.toLowerCase()
+          if (!haystack.includes(kw)) return false
+        }
+        return true
+      })
+      .sort((a, b) => b.start_time.localeCompare(a.start_time))
+  })
+
+  const logs = computed(() =>
+    shouldUseLocalMirror.value ? localFilteredLogs.value : apiLogs.value,
+  )
+  const total = computed(() =>
+    shouldUseLocalMirror.value ? localFilteredLogs.value.length : apiTotal.value,
+  )
+  const loading = computed(() => (shouldUseLocalMirror.value ? false : apiLoading.value))
+  const isRangeIncomplete = computed(() =>
+    shouldUseLocalMirror.value ? false : apiIsRangeIncomplete.value,
+  )
+
   const fetchWorkoutLogs = async (): Promise<void> => {
+    if (shouldUseLocalMirror.value) return // liveQuery 已經是即時反應式，沒有東西要手動拉
+
     const currentVersion = ++fetchVersion
-    loading.value = true
+    apiLoading.value = true
     try {
       const params: WorkoutLogQueryParams = {
         start_date: dateRange.value.start,
@@ -88,7 +193,7 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
       }
 
       if (viewMode.value === 'custom' && (!params.start_date || !params.end_date)) {
-        loading.value = false
+        apiLoading.value = false
         return
       }
 
@@ -107,23 +212,23 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
 
       if (result === null || currentVersion !== fetchVersion) return
 
-      logs.value = result.items
-      total.value = result.total
-      isRangeIncomplete.value = result.incomplete
+      apiLogs.value = result.items
+      apiTotal.value = result.total
+      apiIsRangeIncomplete.value = result.incomplete
       if (result.incomplete) {
         ElMessage.warning(RANGE_INCOMPLETE_MESSAGE)
       }
     } catch (error) {
       if (currentVersion !== fetchVersion) return
-      logs.value = []
-      total.value = 0
-      isRangeIncomplete.value = false
+      apiLogs.value = []
+      apiTotal.value = 0
+      apiIsRangeIncomplete.value = false
       showComposableApiErrorToast(error, '載入資料失敗，請稍後再試', {
         silentCodes: ['RES_NOT_FOUND'],
       })
     } finally {
       if (currentVersion === fetchVersion) {
-        loading.value = false
+        apiLoading.value = false
       }
     }
   }
@@ -154,7 +259,78 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
     anchorDate.value = d
   }
 
+  /** exercise_id > 0：真正的伺服器 id；< 0：本機合成 id，反查目錄快取取得 clientUuid／顯示快照 */
+  async function resolveExerciseRef(exerciseId: number): Promise<{
+    exerciseServerId: number | null
+    exerciseClientUuid: string | null
+    exerciseName: string | null
+    exercisePart: string | null
+  }> {
+    const records = await exerciseSync.listOffline()
+    if (exerciseId > 0) {
+      const match = records.find((r) => r.serverId === exerciseId)
+      return {
+        exerciseServerId: exerciseId,
+        exerciseClientUuid: null,
+        exerciseName: match?.name ?? null,
+        exercisePart: match?.part ?? null,
+      }
+    }
+    const match = records.find((r) => localIdFromClientUuid(r.clientUuid) === exerciseId)
+    return {
+      exerciseServerId: match?.serverId ?? null,
+      exerciseClientUuid: match ? match.clientUuid : null,
+      exerciseName: match?.name ?? null,
+      exercisePart: match?.part ?? null,
+    }
+  }
+
+  async function toOfflineInput(data: {
+    title?: string | null
+    note?: string | null
+    start_time: string
+    end_time?: string | null
+    sets?: CreateWorkoutSetData[]
+  }) {
+    const sets = []
+    for (const set of data.sets ?? []) {
+      const ref = await resolveExerciseRef(set.exercise_id)
+      sets.push({
+        exerciseServerId: ref.exerciseServerId,
+        exerciseClientUuid: ref.exerciseClientUuid,
+        exerciseName: ref.exerciseName,
+        exercisePart: ref.exercisePart,
+        weight: set.weight ?? 0,
+        reps: set.reps,
+        rpe: set.rpe ?? null,
+        restSeconds: set.rest_seconds ?? null,
+      })
+    }
+    return {
+      title: data.title ?? null,
+      note: data.note ?? null,
+      startTime: data.start_time,
+      endTime: data.end_time ?? null,
+      sets,
+    }
+  }
+
+  /** WorkoutLogItem.id 是本機合成負數 id 時，反查回 clientUuid */
+  async function resolveSessionClientUuid(id: number): Promise<string | null> {
+    return (
+      mirrorRecords.value.find((r) => (r.serverId ?? localIdFromClientUuid(r.clientUuid)) === id)
+        ?.clientUuid ?? null
+    )
+  }
+
   const createLog = async (data: CreateWorkoutLogData): Promise<boolean> => {
+    if (!workoutSync.shouldUseOnlinePath.value) {
+      const offlineInput = await toOfflineInput(data)
+      await workoutSync.createOffline(offlineInput)
+      ElMessage.success('訓練紀錄已儲存（本機儲存，未同步）')
+      return true
+    }
+
     try {
       const response = await workoutLogAPI.create(data)
       if (!response.result) {
@@ -171,6 +347,39 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
   }
 
   const updateLog = async (id: number, data: UpdateWorkoutLogData): Promise<boolean> => {
+    const neverSynced = id < 0
+
+    if (!workoutSync.shouldUseOnlinePath.value || neverSynced) {
+      const clientUuid = await resolveSessionClientUuid(id)
+      const existing = clientUuid
+        ? mirrorRecords.value.find((r) => r.clientUuid === clientUuid)
+        : undefined
+      if (!clientUuid || !existing) {
+        ElMessage.error('找不到該訓練紀錄')
+        return false
+      }
+      const offlineInput = await toOfflineInput({
+        title: data.title !== undefined ? data.title : existing.title,
+        note: data.note !== undefined ? data.note : existing.note,
+        start_time: data.start_time ?? existing.startTime,
+        end_time: data.end_time !== undefined ? data.end_time : existing.endTime,
+        sets:
+          data.sets ??
+          existing.sets.map((set) => ({
+            exercise_id:
+              set.exerciseServerId ??
+              (set.exerciseClientUuid ? localIdFromClientUuid(set.exerciseClientUuid) : 0),
+            weight: set.weight,
+            reps: set.reps,
+            rpe: set.rpe,
+            rest_seconds: set.restSeconds,
+          })),
+      })
+      await workoutSync.updateOffline(clientUuid, offlineInput)
+      ElMessage.success('訓練紀錄已更新（本機儲存，未同步）')
+      return true
+    }
+
     try {
       const response = await workoutLogAPI.update(id, data)
       if (!response.result) {
@@ -187,6 +396,25 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
   }
 
   const deleteLog = async (id: number): Promise<boolean> => {
+    const neverSynced = id < 0
+
+    if (!workoutSync.shouldUseOnlinePath.value || neverSynced) {
+      return confirmAndDelete(
+        async () => {
+          const clientUuid = await resolveSessionClientUuid(id)
+          if (!clientUuid) return false
+          await workoutSync.deleteOffline(clientUuid)
+          return true
+        },
+        {
+          message: neverSynced
+            ? '確定要刪除嗎？'
+            : '確定要刪除嗎？（目前不會即時同步，將排入待同步刪除）',
+          successMessage: neverSynced ? '已刪除' : '已排入待同步刪除',
+        },
+      )
+    }
+
     return confirmAndDelete(
       async () => {
         const response = await workoutLogAPI.delete(id)

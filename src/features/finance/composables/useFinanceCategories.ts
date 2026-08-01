@@ -7,7 +7,7 @@ import {
   listCategories as listLocalCategories,
   updateCategory as updateLocalCategory,
 } from '../offline/categoryRepository'
-import { localIdFromClientUuid } from '../offline/localId'
+import { localIdFromClientUuid } from '@/core/offline/localId'
 import type { FinanceCategoryMirrorRecord } from '../offline/types'
 import type {
   CategoryItem,

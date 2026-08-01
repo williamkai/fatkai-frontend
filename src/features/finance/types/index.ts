@@ -273,6 +273,8 @@ export interface CreateBudgetData {
   total_limit_amount?: string
   is_active?: boolean
   items?: BudgetItemCreate[]
+  /** 僅 Local-Only 回填推送時提供，供後端做 client_uuid 冪等建立；一般線上路徑不送此欄位 */
+  client_uuid?: string
 }
 
 export interface UpdateBudgetData {
@@ -316,6 +318,8 @@ export interface CreateGoalData {
   linked_account_id: number
   target_date?: string
   note?: string
+  /** 僅 Local-Only 回填推送時提供，供後端做 client_uuid 冪等建立；一般線上路徑不送此欄位 */
+  client_uuid?: string
 }
 
 export interface UpdateGoalData {

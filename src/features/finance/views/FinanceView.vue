@@ -12,10 +12,8 @@ import FinanceTransactionView from './FinanceTransactionView.vue'
 const activeTab = ref<FinanceTab>('dashboard')
 const accessMode = useFinanceAccessMode()
 
-// v1 Local-Only 範圍不含預算／目標／報表，本機模式下這幾個分頁先停用（見功能文件的已知限制）
-const disabledTabs = computed<FinanceTab[]>(() =>
-  accessMode.isLocalOnly.value ? ['budgets', 'goals', 'reports'] : [],
-)
+// v1 Local-Only 範圍不含報表（分析型功能），本機模式下這個分頁先停用（見功能文件的已知限制）
+const disabledTabs = computed<FinanceTab[]>(() => (accessMode.isLocalOnly.value ? ['reports'] : []))
 
 const bannerText = computed<string>(() => {
   switch (accessMode.mode.value) {

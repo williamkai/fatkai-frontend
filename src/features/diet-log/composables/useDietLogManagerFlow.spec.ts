@@ -22,6 +22,12 @@ const mocks = vi.hoisted(() => ({
   useDietBasket: vi.fn(),
   useFoodList: vi.fn(),
   useUserPreferences: vi.fn(),
+  // 純物件（非 Vue ref）：mount 前設定初始值即可，見 useLocalMirrorPreference.spec.ts 的同類註解。
+  // 這份測試檔專測「已同步」讀寫路徑；本機分支另有獨立 describe 覆蓋。
+  shouldUseLocalMirror: { value: false },
+  searchOffline: vi.fn(),
+  listOffline: vi.fn(),
+  createOffline: vi.fn(),
 }))
 
 vi.mock('@/features/food-library/composables/useFoodList', () => ({
@@ -38,6 +44,22 @@ vi.mock('@/composables/useDebouncedCallback', () => ({
 
 vi.mock('./useDietBasket', () => ({
   useDietBasket: mocks.useDietBasket,
+}))
+
+vi.mock('@/core/offline/useModuleSyncMode', () => ({
+  useModuleSyncMode: () => ({ shouldReadLocalMirror: mocks.shouldUseLocalMirror }),
+}))
+
+vi.mock('@/stores/auth', () => ({
+  useAuthStore: () => ({ user: { id: 1 } }),
+}))
+
+vi.mock('@/features/food-library/composables/useFoodCatalogSync', () => ({
+  useFoodCatalogSync: () => ({
+    searchOffline: mocks.searchOffline,
+    listOffline: mocks.listOffline,
+    createOffline: mocks.createOffline,
+  }),
 }))
 
 interface Deferred<T> {
@@ -181,10 +203,13 @@ describe('useDietLogManagerFlow', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.useFakeTimers()
+    mocks.shouldUseLocalMirror.value = false
     mocks.ensureLoaded.mockResolvedValue(undefined)
     mocks.fetchFoods.mockResolvedValue(undefined)
     mocks.handleSearch.mockResolvedValue(undefined)
     mocks.submitForm.mockResolvedValue(undefined)
+    mocks.searchOffline.mockResolvedValue([])
+    mocks.listOffline.mockResolvedValue([])
   })
 
   afterEach(() => {
@@ -323,6 +348,114 @@ describe('useDietLogManagerFlow', () => {
     expect(manager.state.isBasketExpanded.value).toBe(true)
     expect(mocks.openCreate).toHaveBeenCalledTimes(1)
     expect(mocks.submitForm).toHaveBeenCalledWith(payload)
+    manager.unmount()
+  })
+})
+
+describe('useDietLogManagerFlow（shouldUseLocalMirror = true：本機優先分流）', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.useFakeTimers()
+    mocks.shouldUseLocalMirror.value = true
+    mocks.ensureLoaded.mockResolvedValue(undefined)
+    mocks.fetchFoods.mockResolvedValue(undefined)
+    mocks.handleSearch.mockResolvedValue(undefined)
+    mocks.submitForm.mockResolvedValue(undefined)
+    mocks.searchOffline.mockResolvedValue([])
+    mocks.listOffline.mockResolvedValue([])
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('開啟時查本地目錄快取（listOffline），不呼叫線上 fetchFoods', async () => {
+    mocks.listOffline.mockResolvedValue([
+      {
+        clientUuid: 'food-1',
+        serverId: 20,
+        name: '雞胸肉',
+        brand: null,
+        description: null,
+        servingAmount: 100,
+        servingUnit: 'g',
+        totalServings: 1,
+        calories: 165,
+        protein: 31,
+        fat: 3.6,
+        carbohydrates: 0,
+        saturatedFat: null,
+        transFat: null,
+        sugar: null,
+        fiber: null,
+        sodium: 74,
+        isPublic: true,
+        creatorId: null,
+        parentId: null,
+        imageUrl: null,
+        syncStatus: 'synced',
+      },
+    ])
+    const manager = mountManager(vi.fn().mockResolvedValue(true))
+
+    manager.state.openAddDialog('breakfast')
+    await flushPromises()
+
+    expect(mocks.listOffline).toHaveBeenCalledTimes(1)
+    expect(mocks.fetchFoods).not.toHaveBeenCalled()
+    expect(manager.state.foodList.value.map((f) => f.name)).toEqual(['雞胸肉'])
+    manager.unmount()
+  })
+
+  it('建立自訂食物時改呼叫 createOffline（本機儲存，未同步），不打線上 API', async () => {
+    mocks.createOffline.mockResolvedValue({
+      clientUuid: 'food-new',
+      serverId: null,
+      name: '地瓜',
+      brand: null,
+      description: null,
+      servingAmount: 1,
+      servingUnit: 'g',
+      totalServings: 1,
+      calories: 100,
+      protein: 2,
+      fat: 0,
+      carbohydrates: 24,
+      saturatedFat: null,
+      transFat: null,
+      sugar: null,
+      fiber: null,
+      sodium: null,
+      isPublic: true,
+      creatorId: null,
+      parentId: null,
+      imageUrl: null,
+      syncStatus: 'pending_create',
+    })
+    const manager = mountManager(vi.fn().mockResolvedValue(true))
+    const payload: CreateFoodData = {
+      name: '地瓜',
+      calories: 100,
+      protein: 2,
+      fat: 0,
+      carbohydrates: 24,
+    }
+
+    await manager.state.submitFoodForm(payload)
+
+    expect(mocks.createOffline).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: '地瓜',
+        calories: 100,
+        protein: 2,
+        fat: 0,
+        carbohydrates: 24,
+        servingAmount: 1,
+        servingUnit: 'g',
+        totalServings: 1,
+      }),
+    )
+    expect(mocks.submitForm).not.toHaveBeenCalled()
     manager.unmount()
   })
 })

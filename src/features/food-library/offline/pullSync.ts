@@ -9,7 +9,7 @@ import type { FoodSyncItem } from '../types'
 import { upsertFromServer } from './mirrorRepository'
 import type { FoodCatalogMirrorRecord } from './types'
 
-const SYNC_MODULE_KEY = 'foodCatalog'
+export const SYNC_MODULE_KEY = 'foodCatalog'
 const PER_PAGE = 100
 
 async function readCursor(): Promise<string | null> {

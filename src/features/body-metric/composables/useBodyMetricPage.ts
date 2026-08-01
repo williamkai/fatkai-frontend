@@ -3,7 +3,9 @@ import type { ComputedRef, Ref } from 'vue'
 
 import { offlineDb } from '@/core/offline/db'
 import type { ProfileSnapshotRecord } from '@/core/offline/db'
+import { useModuleSyncMode } from '@/core/offline/useModuleSyncMode'
 import { confirmAndDelete } from '@/core/ui/confirmDelete'
+import { SystemModuleCode } from '@/core/types'
 import { formatDateLocal } from '@/core/utils/date'
 import type { BodyGoalType } from '@/features/user/types'
 import type {
@@ -48,35 +50,60 @@ const FALLBACK_GOAL_TYPE: BodyGoalType = 'maintain'
 const NEVER_SYNCED_ID = 0
 
 export function useBodyMetricPage(): UseBodyMetricPageReturn {
-  // 只用它的 createMetric/updateMetric/deleteMetric（線上寫入路徑）；讀取一律走本地鏡像 liveQuery，
-  // 不再用它的 items/latestItem/fetchBodyMetrics/fetchLatestBodyMetric。
+  // shouldUseLocalMirror === true（已安裝 PWA，或使用者手動選本機優先）：讀取一律走本地鏡像
+  // liveQuery，不用 historyCtx 的 items/latestItem/fetchBodyMetrics/fetchLatestBodyMetric。
+  // shouldUseLocalMirror === false（一般瀏覽器分頁，維持既有 API-primary 行為）：讀取改走
+  // historyCtx 的 API 呼叫。兩種情況下 createMetric/updateMetric/deleteMetric（線上寫入路徑）
+  // 都照樣用同一個 historyCtx——這個開關只影響「讀」，不影響「寫」，見 docs/local-mirror-sync-design.md。
   const historyCtx = useBodyMetric({ fetchListOnMount: false })
   const syncCtx = useBodyMetricSync()
+  // 未同步的模組沒有伺服器資料可讀，一律強制走本地；已同步時才看全域裝置讀取偏好，見 useModuleSyncMode.ts
+  const { shouldReadLocalMirror: shouldUseLocalMirror } = useModuleSyncMode(
+    SystemModuleCode.BODY_METRIC,
+  )
 
   const selectedDate = ref(formatDateLocal())
   const currentChartRange = ref({ start: '', end: '' })
 
   const handleChartRangeChange = async (range: { start: string; end: string }): Promise<void> => {
     currentChartRange.value = range
+    if (!shouldUseLocalMirror.value) {
+      historyCtx.setDateRange(range.start, range.end)
+      await historyCtx.fetchBodyMetrics()
+    }
   }
 
   // 本地優先讀取：畫面永遠讀本地鏡像，Pull sync／push 成功都會直接反映在這裡，不用手動 refetch。
   const mirrorRecords = ref<BodyMetricMirrorRecord[]>([])
   let mirrorSubscription: Subscription | null = null
 
+  const fetchLatestForSelectedDate = async (): Promise<void> => {
+    historyCtx.queryLatestParams.as_of_date = selectedDate.value
+    await historyCtx.fetchLatestBodyMetric()
+  }
+
   onMounted(() => {
-    mirrorSubscription = liveQuery(() => offlineDb.bodyMetricMirror.toArray()).subscribe({
-      next: (records) => {
-        mirrorRecords.value = records
-      },
-      error: (error) => {
-        console.error('[body-metric] 讀取本地鏡像失敗', error)
-      },
-    })
+    if (shouldUseLocalMirror.value) {
+      mirrorSubscription = liveQuery(() => offlineDb.bodyMetricMirror.toArray()).subscribe({
+        next: (records) => {
+          mirrorRecords.value = records
+        },
+        error: (error) => {
+          console.error('[body-metric] 讀取本地鏡像失敗', error)
+        },
+      })
+      return
+    }
+    void fetchLatestForSelectedDate()
   })
 
   onUnmounted(() => {
     mirrorSubscription?.unsubscribe()
+  })
+
+  watch(selectedDate, () => {
+    if (shouldUseLocalMirror.value) return
+    void fetchLatestForSelectedDate()
   })
 
   const recordToEntry = (record: BodyMetricMirrorRecord): BodyMetricListEntry => ({
@@ -100,7 +127,19 @@ export function useBodyMetricPage(): UseBodyMetricPageReturn {
     },
   })
 
-  const allEntries = computed(() => mirrorRecords.value.map(recordToEntry))
+  /** API 回來的都是伺服器權威資料，包成跟本地鏡像 entry 一致的形狀供 sortedChartItems 共用 */
+  const itemToEntry = (item: BodyMetricItem): BodyMetricListEntry => ({
+    key: item.client_uuid,
+    clientUuid: item.client_uuid,
+    syncStatus: 'synced',
+    item,
+  })
+
+  const allEntries = computed(() =>
+    shouldUseLocalMirror.value
+      ? mirrorRecords.value.map(recordToEntry)
+      : historyCtx.items.value.map(itemToEntry),
+  )
 
   const sortedChartItems = computed(() => {
     const { start, end } = currentChartRange.value
@@ -112,8 +151,11 @@ export function useBodyMetricPage(): UseBodyMetricPageReturn {
       .sort((a, b) => a.item.record_date.localeCompare(b.item.record_date))
   })
 
-  /** LOCF：selectedDate（含）以前最新的一筆，本地鏡像已經是合併後的完整視圖，不用另外處理草稿優先顯示 */
+  /** LOCF：selectedDate（含）以前最新的一筆，本地鏡像已經是合併後的完整視圖，不用另外處理草稿優先顯示。
+   *  cloud 模式改用 historyCtx 自己的 get_latest API（同一套 LOCF 語意，伺服器算）。 */
   const latestItem = computed<BodyMetricItem | null>(() => {
+    if (!shouldUseLocalMirror.value) return historyCtx.latestItem.value
+
     const candidates = allEntries.value.filter(
       (entry) => entry.item.record_date <= selectedDate.value,
     )
@@ -231,14 +273,24 @@ export function useBodyMetricPage(): UseBodyMetricPageReturn {
     }
   }
 
+  const isLatestLoading = computed(() =>
+    shouldUseLocalMirror.value ? syncCtx.isSyncing.value : historyCtx.isLatestLoading.value,
+  )
+  const historyLoading = computed(() =>
+    shouldUseLocalMirror.value ? syncCtx.isSyncing.value : historyCtx.loading.value,
+  )
+  const isRangeIncomplete = computed(() =>
+    shouldUseLocalMirror.value ? false : historyCtx.isRangeIncomplete.value,
+  )
+
   return {
     selectedDate,
     currentChartRange,
     sortedChartItems,
     latestItem,
-    isLatestLoading: syncCtx.isSyncing,
-    historyLoading: syncCtx.isSyncing,
-    isRangeIncomplete: ref(false),
+    isLatestLoading,
+    historyLoading,
+    isRangeIncomplete,
     isDialogVisible,
     editingItem,
     isFormSubmitting,
