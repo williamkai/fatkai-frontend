@@ -78,7 +78,10 @@ describe('food-library pushQueue', () => {
     })
 
     it('成功推送後原地標成 synced，帶入伺服器 id', async () => {
-      mocks.create.mockResolvedValue({ result: true, data: { id: 99 } })
+      mocks.create.mockResolvedValue({
+        result: true,
+        data: { id: 99, is_public: true, parent_id: null },
+      })
       const draft = await createOfflineFood(INPUT)
 
       const outcome = await pushFoodDraft(draft)
@@ -90,6 +93,24 @@ describe('food-library pushQueue', () => {
       const stored = await offlineDb.foodCatalogMirror.get(draft.clientUuid)
       expect(stored?.syncStatus).toBe('synced')
       expect(stored?.serverId).toBe(99)
+      expect(stored?.isPublic).toBe(true)
+      expect(stored?.parentId).toBeNull()
+    })
+
+    it('建立即分支：伺服器回應是 fork 時，原地寫入 isPublic=false／parentId', async () => {
+      mocks.create.mockResolvedValue({
+        result: true,
+        data: { id: 100, is_public: false, parent_id: 10 },
+      })
+      const draft = await createOfflineFood(INPUT)
+
+      const outcome = await pushFoodDraft(draft)
+
+      expect(outcome).toBe('ok')
+      const stored = await offlineDb.foodCatalogMirror.get(draft.clientUuid)
+      expect(stored?.serverId).toBe(100)
+      expect(stored?.isPublic).toBe(false)
+      expect(stored?.parentId).toBe(10)
     })
 
     it('result:false 時回傳 skip，不拋例外', async () => {

@@ -119,10 +119,12 @@ describe('food-library mirrorRepository', () => {
     await setStatus(draft.clientUuid, 'blocked')
     expect((await getByClientUuid(draft.clientUuid))?.syncStatus).toBe('blocked')
 
-    await markSynced(draft.clientUuid, 88)
+    await markSynced(draft.clientUuid, { serverId: 88, isPublic: false, parentId: 10 })
     const synced = await getByClientUuid(draft.clientUuid)
     expect(synced?.syncStatus).toBe('synced')
     expect(synced?.serverId).toBe(88)
+    expect(synced?.isPublic).toBe(false)
+    expect(synced?.parentId).toBe(10)
 
     await removeByClientUuid(draft.clientUuid)
     expect(await getByClientUuid(draft.clientUuid)).toBeUndefined()

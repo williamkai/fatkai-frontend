@@ -13,6 +13,7 @@ import { SystemModuleCode } from '@/core/types'
 import { formatDateLocal } from '@/core/utils/date'
 import type { BodyMetricMirrorRecord } from '@/features/body-metric/offline/types'
 import { useFoodCatalogSync } from '@/features/food-library/composables/useFoodCatalogSync'
+import { resolveFoodServerId } from '@/features/food-library/offline/pushQueue'
 import type { FoodCatalogMirrorRecord } from '@/features/food-library/offline/types'
 import { useAuthStore } from '@/stores/auth'
 import { dietLogAPI } from '../api'
@@ -176,6 +177,15 @@ export function useDietLog(): UseDietLogReturn {
     return null
   }
 
+  /** 線上直送前確保 food_item_id 是真正的伺服器 id：正數直接沿用；負數（本機合成 id）反查食物本機記錄，
+   *  沒有 serverId 就先推送那筆食物取得真正 id（同 resolveFoodByNumericId 的解析對象，多一步 push）。 */
+  async function resolveOnlineFoodItemId(foodItemId: number): Promise<number | null> {
+    if (foodItemId > 0) return foodItemId
+    const food = await resolveFoodByNumericId(foodItemId)
+    if (!food) return null
+    return resolveFoodServerId(food.clientUuid)
+  }
+
   /** 本機合成負數 id 反查回 clientUuid，供 update/delete 使用 */
   async function resolveLogClientUuid(id: number): Promise<string | null> {
     return (
@@ -217,7 +227,17 @@ export function useDietLog(): UseDietLogReturn {
     }
 
     try {
-      const res = await dietLogAPI.createBatch(data)
+      const resolvedItems: CreateDietLogData[] = []
+      for (const item of data.items) {
+        const foodItemId = await resolveOnlineFoodItemId(item.food_item_id)
+        if (foodItemId == null) {
+          ElMessage.error('找不到該食物，請重新挑選')
+          return false
+        }
+        resolvedItems.push({ ...item, food_item_id: foodItemId })
+      }
+
+      const res = await dietLogAPI.createBatch({ ...data, items: resolvedItems })
       if (!res.result) {
         ElMessage.error(res.message || '新增紀錄失敗')
         return false

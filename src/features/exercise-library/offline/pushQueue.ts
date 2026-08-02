@@ -24,7 +24,11 @@ export async function pushExerciseDraft(
       client_uuid: draft.clientUuid,
     })
     if (!res.result || !res.data) return 'skip'
-    await markSynced(draft.clientUuid, res.data.id)
+    await markSynced(draft.clientUuid, {
+      serverId: res.data.id,
+      isPublic: res.data.is_public,
+      parentId: res.data.parent_id,
+    })
     return 'ok'
   } catch (error) {
     if (error instanceof AppError && error.status === 0) return 'network-down'
@@ -32,6 +36,8 @@ export async function pushExerciseDraft(
       await setStatus(draft.clientUuid, 'blocked')
       return 'skip'
     }
+    // 建立即分支上線後，同名同部位的手打動作會改成自動 fork，正常情況不會再收到 409；
+    // 保留這個分支給真正意外的衝突（例如伺服器端另有其他唯一性規則）。
     if (error instanceof AppError && error.status === 409) {
       await setStatus(draft.clientUuid, 'conflict')
       return 'skip'

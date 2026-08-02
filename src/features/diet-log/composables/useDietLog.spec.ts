@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { DIET_LOG_BATCH_MAX_ITEMS } from '@/core/constants'
 import { offlineDb } from '@/core/offline/db'
 import { localIdFromClientUuid } from '@/core/offline/localId'
+import type { FoodCatalogMirrorRecord } from '@/features/food-library/offline/types'
 import type { DietLogMirrorRecord } from '../offline/types'
 import type { DailyDietDashboard, DietLogItem } from '../types'
 import { useDietLog, type UseDietLogReturn } from './useDietLog'
@@ -28,6 +29,7 @@ const mocks = vi.hoisted(() => ({
   updateOffline: vi.fn(),
   deleteOffline: vi.fn(),
   listOffline: vi.fn(),
+  resolveFoodServerId: vi.fn(),
 }))
 
 vi.mock('../api', () => ({
@@ -79,6 +81,10 @@ vi.mock('@/features/food-library/composables/useFoodCatalogSync', () => ({
     searchOffline: vi.fn(),
     createOffline: vi.fn(),
   }),
+}))
+
+vi.mock('@/features/food-library/offline/pushQueue', () => ({
+  resolveFoodServerId: mocks.resolveFoodServerId,
 }))
 
 vi.mock('@/stores/auth', () => ({
@@ -142,6 +148,7 @@ describe('useDietLog', () => {
     mocks.shouldUseLocalMirror.value = false
     mocks.shouldUseOnlinePath.value = true
     mocks.listOffline.mockResolvedValue([])
+    mocks.resolveFoodServerId.mockResolvedValue(null)
     mocks.confirmAndDelete.mockResolvedValue(true)
     mocks.createBatch.mockResolvedValue({
       result: true,
@@ -251,6 +258,93 @@ describe('useDietLog', () => {
 
     expect(mocks.success).toHaveBeenCalledWith('成功記錄飲食！')
     expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(error, '新增紀錄失敗')
+    unmount()
+  })
+
+  it('線上模式下籃內帶負數 food_item_id（本機未同步食物）時，會先解析成伺服器 id 再送出', async () => {
+    const clientUuid = 'food-client-uuid-1'
+    const localId = localIdFromClientUuid(clientUuid)
+    const record: FoodCatalogMirrorRecord = {
+      clientUuid,
+      serverId: null,
+      isPublic: true,
+      creatorId: 1,
+      parentId: null,
+      imageUrl: null,
+      syncStatus: 'pending_create',
+      name: '手打食物',
+      brand: null,
+      description: null,
+      servingAmount: 1,
+      servingUnit: '份',
+      totalServings: 1,
+      calories: 100,
+      protein: 1,
+      fat: 1,
+      carbohydrates: 1,
+      saturatedFat: null,
+      transFat: null,
+      sugar: null,
+      fiber: null,
+      sodium: null,
+    }
+    mocks.listOffline.mockResolvedValue([record])
+    mocks.resolveFoodServerId.mockResolvedValue(88)
+    const { state, unmount } = mountDietLog()
+    await flushPromises()
+
+    const ok = await state.createBatchLog({
+      items: [{ food_item_id: localId, serving_count: 1, meal_type: 'breakfast' }],
+    })
+
+    expect(ok).toBe(true)
+    expect(mocks.resolveFoodServerId).toHaveBeenCalledWith(clientUuid)
+    expect(mocks.createBatch).toHaveBeenCalledWith({
+      items: [{ food_item_id: 88, serving_count: 1, meal_type: 'breakfast' }],
+    })
+    unmount()
+  })
+
+  it('線上模式下食物解析失敗（本機未同步食物一直推不上去）時，整批中止不呼叫 API', async () => {
+    const clientUuid = 'food-client-uuid-2'
+    const localId = localIdFromClientUuid(clientUuid)
+    mocks.listOffline.mockResolvedValue([
+      {
+        clientUuid,
+        serverId: null,
+        isPublic: true,
+        creatorId: 1,
+        parentId: null,
+        imageUrl: null,
+        syncStatus: 'pending_create',
+        name: '手打食物',
+        brand: null,
+        description: null,
+        servingAmount: 1,
+        servingUnit: '份',
+        totalServings: 1,
+        calories: 100,
+        protein: 1,
+        fat: 1,
+        carbohydrates: 1,
+        saturatedFat: null,
+        transFat: null,
+        sugar: null,
+        fiber: null,
+        sodium: null,
+      } satisfies FoodCatalogMirrorRecord,
+    ])
+    mocks.resolveFoodServerId.mockResolvedValue(null)
+    const { state, unmount } = mountDietLog()
+    await flushPromises()
+
+    const ok = await state.createBatchLog({
+      items: [{ food_item_id: localId, serving_count: 1, meal_type: 'breakfast' }],
+    })
+
+    expect(ok).toBe(false)
+    expect(mocks.error).toHaveBeenCalledWith('找不到該食物，請重新挑選')
+    expect(mocks.createBatch).not.toHaveBeenCalled()
     unmount()
   })
 

@@ -27,6 +27,7 @@ const mocks = vi.hoisted(() => ({
   updateOffline: vi.fn(),
   deleteOffline: vi.fn(),
   listOffline: vi.fn(),
+  resolveExerciseServerId: vi.fn(),
 }))
 
 vi.mock('../api', () => ({
@@ -69,6 +70,10 @@ vi.mock('@/features/exercise-library/composables/useExerciseCatalogSync', () => 
     searchOffline: vi.fn(),
     createOffline: vi.fn(),
   }),
+}))
+
+vi.mock('@/features/exercise-library/offline/pushQueue', () => ({
+  resolveExerciseServerId: mocks.resolveExerciseServerId,
 }))
 
 vi.mock('element-plus', () => ({
@@ -145,6 +150,7 @@ describe('useWorkoutLog', () => {
     mocks.shouldUseLocalMirror.value = false
     mocks.shouldUseOnlinePath.value = true
     mocks.listOffline.mockResolvedValue([])
+    mocks.resolveExerciseServerId.mockResolvedValue(null)
     mocks.confirmAndDelete.mockResolvedValue(true)
     mocks.create.mockResolvedValue({ result: true, data: createLog() })
     mocks.delete.mockResolvedValue({ result: true, data: true })
@@ -203,6 +209,8 @@ describe('useWorkoutLog', () => {
     const second = state.handleSessionSubmit(payload)
 
     expect(state.isSubmitting.value).toBe(true)
+    // exercise_id 解析（即使是正數、同步可判斷）仍會讓 createLog 先過一次 microtask 才真正呼叫 API。
+    await flushPromises()
     expect(mocks.create).toHaveBeenCalledTimes(1)
     deferred.resolve({ result: true, data: createLog() })
     await Promise.all([first, second])
@@ -274,6 +282,83 @@ describe('useWorkoutLog', () => {
     expect(mocks.error).toHaveBeenNthCalledWith(2, '更新資料無效')
     expect(mocks.success).not.toHaveBeenCalled()
     expect(mocks.fetchPaginatedRange).not.toHaveBeenCalled()
+    unmount()
+  })
+
+  it('createLog／updateLog：sets 帶負數 exercise_id（本機未同步動作）時，會先解析成伺服器 id 再送出', async () => {
+    const clientUuid = 'exercise-client-uuid-1'
+    const localId = localIdFromClientUuid(clientUuid)
+    mocks.listOffline.mockResolvedValue([
+      {
+        clientUuid,
+        serverId: null,
+        isPublic: true,
+        creatorId: 1,
+        parentId: null,
+        imageUrl: null,
+        syncStatus: 'pending_create',
+        name: '手打動作',
+        part: '胸',
+        exerciseType: null,
+        description: null,
+      },
+    ])
+    mocks.resolveExerciseServerId.mockResolvedValue(77)
+    const { state, unmount } = mountWorkoutLog()
+    await flushPromises()
+    const payload = {
+      title: '訓練',
+      start_time: '2026-07-25T04:00:00Z',
+      sets: [{ exercise_id: localId, weight: 100, reps: 5 }],
+    }
+
+    await expect(state.createLog(payload)).resolves.toBe(true)
+    expect(mocks.create).toHaveBeenCalledWith({
+      ...payload,
+      sets: [{ exercise_id: 77, weight: 100, reps: 5 }],
+    })
+
+    await expect(state.updateLog(9, payload)).resolves.toBe(true)
+    expect(mocks.update).toHaveBeenCalledWith(9, {
+      ...payload,
+      sets: [{ exercise_id: 77, weight: 100, reps: 5 }],
+    })
+    unmount()
+  })
+
+  it('createLog／updateLog：動作解析失敗（本機未同步動作一直推不上去）時，整筆中止不呼叫 API', async () => {
+    const clientUuid = 'exercise-client-uuid-2'
+    const localId = localIdFromClientUuid(clientUuid)
+    mocks.listOffline.mockResolvedValue([
+      {
+        clientUuid,
+        serverId: null,
+        isPublic: true,
+        creatorId: 1,
+        parentId: null,
+        imageUrl: null,
+        syncStatus: 'pending_create',
+        name: '手打動作',
+        part: '胸',
+        exerciseType: null,
+        description: null,
+      },
+    ])
+    mocks.resolveExerciseServerId.mockResolvedValue(null)
+    const { state, unmount } = mountWorkoutLog()
+    await flushPromises()
+    const payload = {
+      title: '訓練',
+      start_time: '2026-07-25T04:00:00Z',
+      sets: [{ exercise_id: localId, weight: 100, reps: 5 }],
+    }
+
+    await expect(state.createLog(payload)).resolves.toBe(false)
+    expect(mocks.error).toHaveBeenCalledWith('找不到該動作，請重新挑選')
+    expect(mocks.create).not.toHaveBeenCalled()
+
+    await expect(state.updateLog(9, payload)).resolves.toBe(false)
+    expect(mocks.update).not.toHaveBeenCalled()
     unmount()
   })
 

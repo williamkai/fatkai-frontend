@@ -11,6 +11,7 @@ import { SystemModuleCode } from '@/core/types'
 import { formatDateLocal, formatUtcIsoToLocalYmd } from '@/core/utils/date'
 import { fetchPaginatedRange } from '@/core/utils/paginatedFetch'
 import { useExerciseCatalogSync } from '@/features/exercise-library/composables/useExerciseCatalogSync'
+import { resolveExerciseServerId } from '@/features/exercise-library/offline/pushQueue'
 import { workoutLogAPI } from '../api'
 import type { WorkoutSessionMirrorRecord } from '../offline/types'
 import type {
@@ -315,6 +316,16 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
     }
   }
 
+  /** 線上直送前確保 exercise_id 是真正的伺服器 id：正數直接沿用；負數（本機合成 id）反查動作本機記錄，
+   *  沒有 serverId 就先推送那筆動作取得真正 id（同 resolveExerciseRef 的解析對象，多一步 push）。 */
+  async function resolveOnlineExerciseId(exerciseId: number): Promise<number | null> {
+    if (exerciseId > 0) return exerciseId
+    const records = await exerciseSync.listOffline()
+    const match = records.find((r) => localIdFromClientUuid(r.clientUuid) === exerciseId)
+    if (!match) return null
+    return resolveExerciseServerId(match.clientUuid)
+  }
+
   /** WorkoutLogItem.id 是本機合成負數 id 時，反查回 clientUuid */
   async function resolveSessionClientUuid(id: number): Promise<string | null> {
     return (
@@ -332,7 +343,17 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
     }
 
     try {
-      const response = await workoutLogAPI.create(data)
+      const resolvedSets: CreateWorkoutSetData[] = []
+      for (const set of data.sets ?? []) {
+        const exerciseId = await resolveOnlineExerciseId(set.exercise_id)
+        if (exerciseId == null) {
+          ElMessage.error('找不到該動作，請重新挑選')
+          return false
+        }
+        resolvedSets.push({ ...set, exercise_id: exerciseId })
+      }
+
+      const response = await workoutLogAPI.create({ ...data, sets: resolvedSets })
       if (!response.result) {
         ElMessage.error(response.message || '儲存失敗')
         return false
@@ -381,7 +402,23 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
     }
 
     try {
-      const response = await workoutLogAPI.update(id, data)
+      // data.sets：undefined 代表不動 sets；null 代表明確清空（沿用，不需要解析）；
+      // 陣列則逐筆解析 exercise_id 後才送出，比照離線分支已經在用的 resolveOnlineExerciseId。
+      let updatePayload: UpdateWorkoutLogData = data
+      if (data.sets) {
+        const resolvedSets: CreateWorkoutSetData[] = []
+        for (const set of data.sets) {
+          const exerciseId = await resolveOnlineExerciseId(set.exercise_id)
+          if (exerciseId == null) {
+            ElMessage.error('找不到該動作，請重新挑選')
+            return false
+          }
+          resolvedSets.push({ ...set, exercise_id: exerciseId })
+        }
+        updatePayload = { ...data, sets: resolvedSets }
+      }
+
+      const response = await workoutLogAPI.update(id, updatePayload)
       if (!response.result) {
         ElMessage.error(response.message || '更新失敗')
         return false

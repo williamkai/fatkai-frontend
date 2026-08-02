@@ -57,9 +57,13 @@ export async function setStatus(
   await offlineDb.foodCatalogMirror.update(clientUuid, { syncStatus })
 }
 
-/** Push 成功後：原地把這筆標成 synced，帶入伺服器權威 id，不刪除——目錄快取要永久留著 */
-export async function markSynced(clientUuid: string, serverId: number): Promise<void> {
-  await offlineDb.foodCatalogMirror.update(clientUuid, { serverId, syncStatus: 'synced' })
+/** Push 成功後：原地把這筆標成 synced，帶入伺服器權威 id，不刪除——目錄快取要永久留著。
+ *  建立即分支後，回應可能是 fork（isPublic=false、parentId 有值），要一併寫回，不能只更新 serverId。 */
+export async function markSynced(
+  clientUuid: string,
+  server: { serverId: number; isPublic: boolean; parentId: number | null },
+): Promise<void> {
+  await offlineDb.foodCatalogMirror.update(clientUuid, { ...server, syncStatus: 'synced' })
 }
 
 /** Pull sync 用：把伺服器抓回來的一筆寫進目錄快取（新增或覆蓋），一律標成 synced */
