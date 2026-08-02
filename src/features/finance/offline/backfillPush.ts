@@ -32,6 +32,26 @@ export interface BackfillResult {
   failed: number
 }
 
+function categoryKey(categoryType: string, name: string): string {
+  return `${categoryType}::${name}`
+}
+
+/** 查詢失敗（例如回填當下網路不穩）一律當成「沒有系統分類可比對」，不能讓整個回填流程中斷 */
+async function loadSystemCategoryIdByKey(): Promise<Map<string, number>> {
+  const map = new Map<string, number>()
+  try {
+    const res = await financeCategoryAPI.listDefaults()
+    if (res.result && res.data) {
+      for (const item of res.data) {
+        map.set(categoryKey(item.category_type, item.name), item.id)
+      }
+    }
+  } catch {
+    // 忽略，回傳空 map，退回原本「當成全新個人分類」的邏輯
+  }
+  return map
+}
+
 export async function backfillPushToServer(): Promise<BackfillResult> {
   const result: BackfillResult = {
     pushedCategories: 0,
@@ -42,11 +62,28 @@ export async function backfillPushToServer(): Promise<BackfillResult> {
     failed: 0,
   }
 
+  const systemCategoryIdByKey = await loadSystemCategoryIdByKey()
+
   const categoryServerIdByClientUuid = new Map<string, number>()
   const categories = await listCategories()
   for (const category of categories) {
     if (category.serverId != null) {
       categoryServerIdByClientUuid.set(category.clientUuid, category.serverId)
+      continue
+    }
+    // 保險網：categoryRepository.ts 的 ensureSeeded 正常會直接種子真正的系統分類（serverId 一開始就有值），
+    // 這裡只在「使用者第一次用 Finance 剛好離線、退回內建清單」這個情境才會真的用到——名稱＋類型
+    // 對得上系統分類的話，直接改指向系統分類的真正 id，不重複建立一筆個人分類。
+    const matchedSystemId = systemCategoryIdByKey.get(
+      categoryKey(category.categoryType, category.name),
+    )
+    if (matchedSystemId != null) {
+      await offlineDb.financeCategoryMirror.update(category.clientUuid, {
+        serverId: matchedSystemId,
+        isSystem: true,
+        syncStatus: 'synced',
+      })
+      categoryServerIdByClientUuid.set(category.clientUuid, matchedSystemId)
       continue
     }
     try {

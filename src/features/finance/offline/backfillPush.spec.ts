@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   accountCreate: vi.fn(),
   budgetCreate: vi.fn(),
   categoryCreate: vi.fn(),
+  categoryListDefaults: vi.fn(),
   goalCreate: vi.fn(),
   goalUpdate: vi.fn(),
   transactionCreate: vi.fn(),
@@ -20,7 +21,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../api', () => ({
   financeAccountAPI: { create: mocks.accountCreate },
   financeBudgetAPI: { create: mocks.budgetCreate },
-  financeCategoryAPI: { create: mocks.categoryCreate },
+  financeCategoryAPI: { create: mocks.categoryCreate, listDefaults: mocks.categoryListDefaults },
   financeGoalAPI: { create: mocks.goalCreate, update: mocks.goalUpdate },
   financeTransactionAPI: { create: mocks.transactionCreate },
 }))
@@ -58,6 +59,7 @@ async function seedSyncedCategory(): Promise<void> {
 describe('backfillPushToServer', () => {
   beforeEach(async () => {
     vi.clearAllMocks()
+    mocks.categoryListDefaults.mockResolvedValue({ result: true, data: [] })
     await offlineDb.financeAccountMirror.clear()
     await offlineDb.financeCategoryMirror.clear()
     await offlineDb.financeBudgetMirror.clear()
@@ -149,6 +151,40 @@ describe('backfillPushToServer', () => {
     await backfillPushToServer()
 
     expect(mocks.categoryCreate).not.toHaveBeenCalled()
+  })
+
+  it('本機分類名稱＋類型跟系統分類對得上時，改指向系統分類 id，不重複建立個人分類（保險網）', async () => {
+    // 模擬「使用者第一次用 Finance 剛好離線」情境：ensureSeeded 退回內建清單，
+    // 本機留下一筆 serverId=null 的「餐飲」，之後回填時要能跟系統分類收斂成同一筆。
+    const category = await createCategory({
+      name: '餐飲',
+      categoryType: 'expense',
+      icon: null,
+      color: null,
+    })
+    mocks.categoryListDefaults.mockResolvedValue({
+      result: true,
+      data: [{ id: 42, name: '餐飲', category_type: 'expense', icon: '🍜', color: '#FF7043' }],
+    })
+
+    const result = await backfillPushToServer()
+
+    expect(mocks.categoryCreate).not.toHaveBeenCalled()
+    const stored = await offlineDb.financeCategoryMirror.get(category.clientUuid)
+    expect(stored).toMatchObject({ serverId: 42, isSystem: true, syncStatus: 'synced' })
+    expect(result.failed).toBe(0)
+  })
+
+  it('系統分類清單抓取失敗時，不中斷回填，維持原本「當成新個人分類」的邏輯', async () => {
+    await createCategory({ name: '餐飲', categoryType: 'expense', icon: null, color: null })
+    mocks.categoryListDefaults.mockRejectedValue(new Error('network down'))
+    mocks.categoryCreate.mockResolvedValue({ result: true, data: { id: 55 } })
+
+    const result = await backfillPushToServer()
+
+    expect(mocks.categoryCreate).toHaveBeenCalled()
+    expect(result.pushedCategories).toBe(1)
+    expect(result.failed).toBe(0)
   })
 
   it('本機已封存的目標，建立後補一次 PATCH 設回 archived，避免回填悄悄復活', async () => {

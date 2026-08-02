@@ -15,6 +15,11 @@ export const financeCategoryAPI = {
     })
   },
 
+  /** 系統預設分類清單：只需要登入，不需要 FINANCE 模組權限，供 Local-Only 強制模式的裝置種子本機分類表 */
+  listDefaults: () => {
+    return request.get<CategoryItem[]>('/v1/finance/category-defaults/')
+  },
+
   getById: (id: number) => {
     return request.get<CategoryItem>(`/v1/finance/categories/${id}`)
   },

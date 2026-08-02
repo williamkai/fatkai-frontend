@@ -1,10 +1,10 @@
 /**
- * Local-Only 模式的預設分類種子清單。
+ * Local-Only 模式的預設分類種子清單——`categoryRepository.ts` 的 `ensureSeeded` 離線 fallback。
  *
- * 為什麼不能像線上模式一樣抓伺服器的系統分類：`GET /v1/finance/categories/` 也是掛在
- * `require_module(FINANCE)` 底下——完全沒有 FINANCE 權限的裝置（`local_only_forced`，多數使用者的
- * 預設狀態）連讀取系統分類這種非隱私的公用清單都打不到，不是「不想同步」而是「打不到後端」。
- * 所以本機第一次使用時，改用這份內建在前端的預設清單種子本機分類表，全程零網路請求。
+ * 正常情況下第一次使用會打 `financeCategoryAPI.listDefaults()`（`GET /v1/finance/category-defaults/`，
+ * 不需要 FINANCE 模組權限）拿伺服器真正的系統分類（含真正 serverId／icon／color）。這份清單只在
+ * 那支請求失敗（真的離線、或伺服器暫時不可用）時當退路，所以特意寫得陽春——沒有 icon/color，
+ * 也沒有真正的 serverId，純粹是「至少要有分類可以用」的最後防線，不是預設資料的正式來源。
  */
 import type { OfflineCategoryInput } from './types'
 

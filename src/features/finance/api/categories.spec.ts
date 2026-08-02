@@ -49,4 +49,10 @@ describe('financeCategoryAPI', () => {
     expect(mocks.patch).toHaveBeenCalledWith('/v1/finance/categories/3', updatePayload)
     expect(mocks.delete).toHaveBeenCalledWith('/v1/finance/categories/3')
   })
+
+  it('listDefaults 打系統預設分類 endpoint', () => {
+    financeCategoryAPI.listDefaults()
+
+    expect(mocks.get).toHaveBeenCalledWith('/v1/finance/category-defaults/')
+  })
 })

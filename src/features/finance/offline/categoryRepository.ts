@@ -1,24 +1,47 @@
 /**
- * `finance_category_mirror` 表的 CRUD——Local-Only 模式的分類資料。第一次使用時用內建的預設清單
- * 種子本機分類表（見 defaultCategories.ts 的說明：完全沒權限的裝置連系統分類 API 都打不到）。
+ * `finance_category_mirror` 表的 CRUD——Local-Only 模式的分類資料。第一次使用時種子本機分類表：
+ * 優先打 `financeCategoryAPI.listDefaults()`（不需要 FINANCE 模組權限，見 api/categories.ts）拿伺服器
+ * 真正的系統分類（真正的 serverId／icon／color），失敗（真的離線）才退回 defaultCategories.ts 的內建清單。
+ * 種到真正系統分類的好處：serverId 一開始就有值，之後真的開啟同步時 backfillPush.ts 會直接跳過、
+ * 不會把這些系統分類當成新的個人分類重複推送。
  */
 import { offlineDb } from '@/core/offline/db'
-
+import { financeCategoryAPI } from '../api/categories'
 import { hasCategoryReference as hasBudgetCategoryReference } from './budgetRepository'
 import { DEFAULT_CATEGORIES } from './defaultCategories'
 import type { FinanceCategoryMirrorRecord, OfflineCategoryInput } from './types'
 
-export async function ensureSeeded(): Promise<void> {
-  const count = await offlineDb.financeCategoryMirror.count()
-  if (count > 0) return
-  const seeded: FinanceCategoryMirrorRecord[] = DEFAULT_CATEGORIES.map((input) => ({
+async function buildSeedRecords(): Promise<FinanceCategoryMirrorRecord[]> {
+  try {
+    const res = await financeCategoryAPI.listDefaults()
+    if (res.result && res.data && res.data.length > 0) {
+      return res.data.map((item) => ({
+        clientUuid: crypto.randomUUID(),
+        serverId: item.id,
+        isSystem: true,
+        syncStatus: 'synced',
+        name: item.name,
+        categoryType: item.category_type,
+        icon: item.icon,
+        color: item.color,
+      }))
+    }
+  } catch {
+    // 真的離線，或伺服器暫時不可用：退回內建清單，全程零額外重試。
+  }
+  return DEFAULT_CATEGORIES.map((input) => ({
     clientUuid: crypto.randomUUID(),
     serverId: null,
     isSystem: false,
     syncStatus: 'local',
     ...input,
   }))
-  await offlineDb.financeCategoryMirror.bulkPut(seeded)
+}
+
+export async function ensureSeeded(): Promise<void> {
+  const count = await offlineDb.financeCategoryMirror.count()
+  if (count > 0) return
+  await offlineDb.financeCategoryMirror.bulkPut(await buildSeedRecords())
 }
 
 export async function listCategories(): Promise<FinanceCategoryMirrorRecord[]> {
