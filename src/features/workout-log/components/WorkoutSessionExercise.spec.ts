@@ -21,13 +21,14 @@ const InputNumberStub = defineComponent({
   },
 })
 
-function createExercise(): SessionExerciseItem {
+function createExercise(overrides: Partial<SessionExerciseItem> = {}): SessionExerciseItem {
   return {
     _tempId: 1,
     exercise_id: 10,
     name: '深蹲',
     part: '腿',
-    sets: [
+    ...overrides,
+    sets: overrides.sets ?? [
       {
         _tempId: 1,
         exercise_id: 10,
@@ -40,9 +41,12 @@ function createExercise(): SessionExerciseItem {
   }
 }
 
-function mountExercise(disableAddSet = false): ReturnType<typeof mount> {
+function mountExercise(
+  disableAddSet = false,
+  exercise: SessionExerciseItem = createExercise(),
+): ReturnType<typeof mount> {
   return mount(WorkoutSessionExercise, {
-    props: { disableAddSet, exercise: createExercise(), index: 0 },
+    props: { disableAddSet, exercise, index: 0 },
     global: { stubs: { ElIcon: true, ElInputNumber: InputNumberStub } },
   })
 }
@@ -77,5 +81,15 @@ describe('WorkoutSessionExercise', () => {
     const wrapper = mountExercise(true)
     const add = wrapper.findAll('button').find((button) => button.text().includes('新增一組'))
     expect(add?.attributes()).toHaveProperty('disabled')
+  })
+
+  it('動作有自己上傳的圖片時優先顯示，不用部位通用圖示', () => {
+    const wrapper = mountExercise(false, createExercise({ image_url: '/media/exercise/squat.png' }))
+    expect(wrapper.find('img').attributes('src')).toContain('/media/exercise/squat.png')
+  })
+
+  it('沒有動作專屬圖片時退回部位通用圖示', () => {
+    const wrapper = mountExercise()
+    expect(wrapper.find('img').attributes('src')).toContain('/images/library/exercise/legs-2.png')
   })
 })

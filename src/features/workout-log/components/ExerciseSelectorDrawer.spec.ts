@@ -207,6 +207,16 @@ describe('ExerciseSelectorDrawer', () => {
     expect(wrapper.emitted('update:visible')?.[0]).toEqual([false])
   })
 
+  it('動作有自己上傳的圖片時優先顯示，不用部位通用圖示', async () => {
+    const state = createState()
+    state.exerciseList.value = [createExerciseItem({ image_url: '/media/exercise/squat.png' })]
+    mocks.useExerciseList.mockReturnValue(state)
+    const wrapper = mountDrawer(true)
+
+    const img = wrapper.get('[aria-label="加入動作 深蹲"] img')
+    expect(img.attributes('src')).toContain('/media/exercise/squat.png')
+  })
+
   it('空結果可開啟建立表單，表單 submit 委派 composable', async () => {
     mocks.useExerciseList.mockReturnValue(createState({ empty: true }))
     const wrapper = mountDrawer(true)

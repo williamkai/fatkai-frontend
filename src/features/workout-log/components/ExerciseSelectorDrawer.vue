@@ -2,6 +2,7 @@
 import { useModuleSyncMode } from '@/core/offline/useModuleSyncMode'
 import { SystemModuleCode } from '@/core/types'
 import { isIconImageUrlString } from '@/core/utils/iconDisplay'
+import { resolveApiUrl } from '@/core/utils/url'
 import { resolveExercisePartIcon } from '@/features/exercise-library/constants/exercisePartIcons'
 import { useExerciseCatalogSync } from '@/features/exercise-library/composables/useExerciseCatalogSync'
 import { mirrorToExerciseItem } from '@/features/exercise-library/offline/mirrorToItem'
@@ -12,7 +13,9 @@ import type {
 } from '@/features/exercise-library/types'
 import { useAuthStore } from '@/stores/auth'
 
-const exerciseListIcon = (ex: ExerciseItem) => resolveExercisePartIcon(ex.part)
+/** 優先顯示動作本身上傳的圖片，同 ExerciseCard.vue／ExerciseListItem.vue 的慣例；沒有才退回部位圖示 */
+const exerciseListIcon = (ex: ExerciseItem) =>
+  ex.image_url ? resolveApiUrl(ex.image_url) : resolveExercisePartIcon(ex.part)
 const exerciseListIconIsImage = (ex: ExerciseItem) => isIconImageUrlString(exerciseListIcon(ex))
 
 const props = defineProps<{

@@ -39,6 +39,7 @@ export function useDietBasket(): UseDietBasketReturn {
       brand: food.brand ?? null,
       calories: food.calories,
       unit: food.serving_unit,
+      image_url: food.image_url ?? null,
       serving_count: 1,
       record_at: encodeLocalYmdAndTimeToApiIsoUtc(date, timeStr),
     })

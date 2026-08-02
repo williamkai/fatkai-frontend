@@ -97,6 +97,8 @@ export interface SessionExerciseItem {
   exercise_id: number
   name: string | null
   part: string
+  /** 新增動作時來自 ExerciseItem；歷史紀錄載入／匯入時後端快照沒有這欄位，一律為 null */
+  image_url?: string | null
   sets: SessionSet[]
 }
 

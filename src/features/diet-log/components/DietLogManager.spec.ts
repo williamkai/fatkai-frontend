@@ -182,6 +182,26 @@ describe('DietLogManager', () => {
     expect(item.serving_count).toBe(1.5)
   })
 
+  it('食物有上傳圖片時顯示縮圖，沒有時退回預設食物圖示', () => {
+    const withImage = mountManager({
+      foodList: [createDietFood({ image_url: '/media/food/chicken.png' })],
+    })
+    expect(withImage.get('img').attributes('src')).toContain('/media/food/chicken.png')
+
+    const withoutImage = mountManager({ foodList: [createDietFood({ image_url: null })] })
+    expect(withoutImage.get('img').attributes('src')).toContain('/images/library/healthy-food.png')
+  })
+
+  it('Basket 項目也依 image_url 顯示縮圖', () => {
+    const wrapper = mountManager({
+      basket: [createBasketItem({ image_url: '/media/food/chicken.png' })],
+    })
+    const images = wrapper.findAll('img')
+    expect(images.some((img) => img.attributes('src')?.includes('/media/food/chicken.png'))).toBe(
+      true,
+    )
+  })
+
   it('載入與空結果狀態互斥，空結果可建立新食物', async () => {
     const loading = mountManager({ foodList: [], isLoading: true, totalItems: 0 })
     expect(loading.text()).toContain('搜尋美味中...')

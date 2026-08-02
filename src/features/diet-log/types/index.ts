@@ -64,6 +64,7 @@ export interface BasketItem extends Omit<CreateDietLogData, 'meal_type'> {
   brand?: string | null
   calories: number
   unit: string
+  image_url?: string | null
 }
 
 export interface CreateDietLogData {
