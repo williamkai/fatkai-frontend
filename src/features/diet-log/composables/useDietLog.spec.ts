@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { DIET_LOG_BATCH_MAX_ITEMS } from '@/core/constants'
 import { offlineDb } from '@/core/offline/db'
 import { localIdFromClientUuid } from '@/core/offline/localId'
+import { SystemModuleCode } from '@/core/types'
 import type { FoodCatalogMirrorRecord } from '@/features/food-library/offline/types'
 import type { DietLogMirrorRecord } from '../offline/types'
 import type { DailyDietDashboard, DietLogItem } from '../types'
@@ -22,8 +23,10 @@ const mocks = vi.hoisted(() => ({
   update: vi.fn(),
   warning: vi.fn(),
   // 純物件（非 Vue ref）：mount 前設定初始值即可，見 useLocalMirrorPreference.spec.ts 的同類註解。
-  // 這份測試檔專測「已同步」讀寫路徑；本機分支另有獨立 describe 覆蓋。
+  // 這份測試檔專測「已同步」讀寫路徑；本機分支另有獨立 describe 覆蓋。用兩個獨立開關分別代表
+  // DIET_LOG／BODY_METRIC 兩個模組，因為 localBodyMetricSnapshot 要求兩者都能讀本地才使用本地體態鏡像。
   shouldUseLocalMirror: { value: false },
+  bodyMetricLocal: { value: false },
   shouldUseOnlinePath: { value: true },
   createOffline: vi.fn(),
   updateOffline: vi.fn(),
@@ -64,7 +67,10 @@ vi.mock('@/core/utils/date', async (importOriginal) => {
 })
 
 vi.mock('@/core/offline/useModuleSyncMode', () => ({
-  useModuleSyncMode: () => ({ shouldReadLocalMirror: mocks.shouldUseLocalMirror }),
+  useModuleSyncMode: (code: SystemModuleCode) => ({
+    shouldReadLocalMirror:
+      code === SystemModuleCode.BODY_METRIC ? mocks.bodyMetricLocal : mocks.shouldUseLocalMirror,
+  }),
 }))
 
 vi.mock('./useDietLogSync', () => ({
@@ -148,6 +154,7 @@ describe('useDietLog', () => {
   beforeEach(() => {
     vi.resetAllMocks()
     mocks.shouldUseLocalMirror.value = false
+    mocks.bodyMetricLocal.value = false
     mocks.shouldUseOnlinePath.value = true
     mocks.listOffline.mockResolvedValue([])
     mocks.resolveFoodServerId.mockResolvedValue(null)
@@ -460,6 +467,7 @@ describe('useDietLog（本機優先分支：shouldUseLocalMirror = true）', () 
     await offlineDb.bodyMetricMirror.clear()
     await offlineDb.profileSnapshot.clear()
     mocks.shouldUseLocalMirror.value = true
+    mocks.bodyMetricLocal.value = true
     mocks.shouldUseOnlinePath.value = false
     mocks.listOffline.mockResolvedValue([])
     mocks.confirmAndDelete.mockImplementation(
@@ -503,6 +511,34 @@ describe('useDietLog（本機優先分支：shouldUseLocalMirror = true）', () 
     // protein_target = 2000*20/100/4 = 100g（fallback 比例）
     expect(state.dashboard.value?.nutrition_target_comparison?.protein.target).toBe(100)
     expect(state.loading.value).toBe(false)
+    unmount()
+  })
+
+  it('DIET_LOG 本地但 BODY_METRIC 非本地：不讀本地體態鏡像，nutrition_target_comparison 為 null', async () => {
+    mocks.bodyMetricLocal.value = false
+    await offlineDb.dietLogMirror.put(mirrorRow())
+    await offlineDb.bodyMetricMirror.put({
+      clientUuid: 'bm-1',
+      serverId: 1,
+      recordDate: '2026-07-20',
+      weight: 70,
+      height: 175,
+      bodyFat: null,
+      activityLevel: null,
+      bmr: 1650,
+      tdee: 2000,
+      targetCalories: 2000,
+      goalType: 'maintain',
+      calorieOffset: 0,
+      syncStatus: 'synced',
+    })
+    const { state, unmount } = mountDietLog()
+
+    await waitUntil(
+      () => state.dashboard.value !== null && state.dashboard.value.meal_groups.length > 0,
+    )
+
+    expect(state.dashboard.value?.nutrition_target_comparison).toBeNull()
     unmount()
   })
 

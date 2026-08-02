@@ -48,6 +48,13 @@ export function useDietLog(): UseDietLogReturn {
   const { shouldReadLocalMirror: shouldUseLocalMirror } = useModuleSyncMode(
     SystemModuleCode.DIET_LOG,
   )
+  // 同 useAnalyticsInsights.ts 的雙模組閘門，對齊後端 /v1/diet-logs/dashboard 同時要求
+  // DIET_LOG、BODY_METRIC 兩個模組權限：本地體態快照只在兩個模組都走本地讀取時才使用，
+  // 避免兩邊同步狀態分歧（例如 BODY_METRIC 已同步且偏好讀 API）時，讀到不保證即時的本地鏡像。
+  const bodyMetricSyncMode = useModuleSyncMode(SystemModuleCode.BODY_METRIC)
+  const canUseLocalBodyMetric = computed(
+    () => shouldUseLocalMirror.value && bodyMetricSyncMode.shouldReadLocalMirror.value,
+  )
   const dietSync = useDietLogSync()
   const foodSync = useFoodCatalogSync()
   const authStore = useAuthStore()
@@ -75,14 +82,16 @@ export function useDietLog(): UseDietLogReturn {
         console.error('[diet-log] 讀取本地鏡像失敗', error)
       },
     })
-    bodyMetricSubscription = liveQuery(() => offlineDb.bodyMetricMirror.toArray()).subscribe({
-      next: (records) => {
-        bodyMetricRecords.value = records
-      },
-      error: (error) => {
-        console.error('[diet-log] 讀取體態本地鏡像失敗', error)
-      },
-    })
+    if (canUseLocalBodyMetric.value) {
+      bodyMetricSubscription = liveQuery(() => offlineDb.bodyMetricMirror.toArray()).subscribe({
+        next: (records) => {
+          bodyMetricRecords.value = records
+        },
+        error: (error) => {
+          console.error('[diet-log] 讀取體態本地鏡像失敗', error)
+        },
+      })
+    }
     void (async () => {
       const userUuid = authStore.user?.user_uuid
       const snapshot: ProfileSnapshotRecord | null = userUuid
@@ -105,6 +114,7 @@ export function useDietLog(): UseDietLogReturn {
 
   /** 取「快照日期 <= selectedDate」裡最新的一筆，同後端 `get_latest_log(before_date=target_date)` */
   const localBodyMetricSnapshot = computed(() => {
+    if (!canUseLocalBodyMetric.value) return null
     const target = selectedDate.value
     let latest: BodyMetricMirrorRecord | null = null
     for (const record of bodyMetricRecords.value) {
