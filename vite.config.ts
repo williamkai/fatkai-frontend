@@ -19,17 +19,17 @@
  *
  * 官方文件：https://vitejs.dev/config/
  */
+import tailwindcss from '@tailwindcss/vite'
+import vue from '@vitejs/plugin-vue'
 import { fileURLToPath, URL } from 'node:url'
+import AutoImport from 'unplugin-auto-import/vite'
+import IconsResolver from 'unplugin-icons/resolver'
+import Icons from 'unplugin-icons/vite'
+import { ElementPlusResolver } from 'unplugin-vue-components/resolvers'
+import Components from 'unplugin-vue-components/vite'
 import { defineConfig, loadEnv } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
-import vue from '@vitejs/plugin-vue'
 import vueDevTools from 'vite-plugin-vue-devtools'
-import Icons from 'unplugin-icons/vite'
-import IconsResolver from 'unplugin-icons/resolver'
-import tailwindcss from '@tailwindcss/vite'
-import AutoImport from 'unplugin-auto-import/vite'
-import Components from 'unplugin-vue-components/vite'
-import { ElementPlusResolver } from 'unplugin-vue-components/resolvers'
 import packageJson from './package.json'
 
 export default defineConfig(({ command, mode }) => {
@@ -46,99 +46,100 @@ export default defineConfig(({ command, mode }) => {
   }
 
   return {
-  plugins: [
-    vue(),
-    // 僅開發伺服器載入，production build 不帶入 devtools
-    ...(command === 'serve' ? [vueDevTools()] : []),
-    tailwindcss(),
+    plugins: [
+      vue(),
+      // 僅開發伺服器載入，production build 不帶入 devtools
+      ...(command === 'serve' ? [vueDevTools()] : []),
+      tailwindcss(),
 
-    AutoImport({
-      imports: [
-        'vue',
-        'vue-router',
-        'pinia',
-        {
-          'element-plus': ['ElMessage', 'ElMessageBox'],
-        },
-      ],
-      dirs: ['src/composables/**', 'src/features/**/composables', 'src/stores/**'],
-      resolvers: [ElementPlusResolver()],
-      dts: 'src/auto-imports.d.ts',
-      eslintrc: {
-        enabled: true,
-      },
-    }),
-    Icons({
-      autoInstall: false,
-    }),
-
-    Components({
-      dirs: ['src/components', 'src/features/**/components', 'src/layouts'],
-      resolvers: [
-        ElementPlusResolver({
-          importStyle: 'css',
-        }),
-        IconsResolver({
-          prefix: 'i',
-          enabledCollections: ['ep'],
-        }),
-      ],
-      types: [
-        {
-          from: 'vue-router',
-          names: ['RouterLink', 'RouterView'],
-        },
-      ],
-      dts: 'src/components.d.ts',
-    }),
-
-    VitePWA({
-      registerType: 'autoUpdate',
-      includeAssets: ['logo_cat.png', 'apple-touch-icon-180x180.png'],
-      manifest: {
-        name: 'Kai Studio',
-        short_name: 'Kai Studio',
-        description: 'Kai Studio - 專屬於你的個人化數位整合平台，紀錄飲食、追蹤體態。',
-        theme_color: '#4f46e5',
-        background_color: '#f9fafb',
-        display: 'standalone',
-        start_url: '/',
-        scope: '/',
-        lang: 'zh-TW',
-        icons: [
-          { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },
-          { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png' },
+      AutoImport({
+        imports: [
+          'vue',
+          'vue-router',
+          'pinia',
           {
-            src: 'maskable-icon-512x512.png',
-            sizes: '512x512',
-            type: 'image/png',
-            purpose: 'maskable',
+            'element-plus': ['ElMessage', 'ElMessageBox'],
           },
         ],
-      },
-      workbox: {
-        navigateFallback: 'index.html',
-        // Vditor 的進階 Markdown runtime 資源約 23 MB，改在功能使用時從同源載入。
-        globIgnores: ['vditor/**/*'],
-      },
-      devOptions: {
-        enabled: false,
-      },
-    }),
-  ],
-  define: {
-    'import.meta.env.VITE_APP_VERSION': JSON.stringify(packageJson.version),
-  },
+        dirs: ['src/composables/**', 'src/features/**/composables', 'src/stores/**'],
+        resolvers: [ElementPlusResolver()],
+        dts: 'src/auto-imports.d.ts',
+        eslintrc: {
+          enabled: true,
+        },
+      }),
+      Icons({
+        autoInstall: false,
+      }),
 
-  resolve: {
-    alias: {
-      '@': fileURLToPath(new URL('./src', import.meta.url)),
+      Components({
+        dirs: ['src/components', 'src/features/**/components', 'src/layouts'],
+        resolvers: [
+          ElementPlusResolver({
+            importStyle: 'css',
+          }),
+          IconsResolver({
+            prefix: 'i',
+            enabledCollections: ['ep'],
+          }),
+        ],
+        types: [
+          {
+            from: 'vue-router',
+            names: ['RouterLink', 'RouterView'],
+          },
+        ],
+        dts: 'src/components.d.ts',
+      }),
+
+      VitePWA({
+        registerType: 'autoUpdate',
+        includeAssets: ['logo_cat.png', 'apple-touch-icon-180x180.png'],
+        manifest: {
+          name: 'Kai Studio',
+          short_name: 'Kai Studio',
+          description: 'Kai Studio - 專屬於你的個人化數位整合平台，紀錄飲食、追蹤體態。',
+          theme_color: '#4f46e5',
+          background_color: '#f9fafb',
+          display: 'standalone',
+          start_url: '/',
+          scope: '/',
+          lang: 'zh-TW',
+          icons: [
+            { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },
+            { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png' },
+            {
+              src: 'maskable-icon-512x512.png',
+              sizes: '512x512',
+              type: 'image/png',
+              purpose: 'maskable',
+            },
+          ],
+        },
+        workbox: {
+          navigateFallback: 'index.html',
+          // Vditor 的進階 Markdown runtime 資源約 23 MB，改在功能使用時從同源載入。
+          globIgnores: ['vditor/**/*'],
+        },
+        devOptions: {
+          enabled: true, // 改為 true，讓 dev 模式也載入 Service Worker 與 Manifest
+          type: 'module',
+        },
+      }),
+    ],
+    define: {
+      'import.meta.env.VITE_APP_VERSION': JSON.stringify(packageJson.version),
     },
-  },
 
-  server: {
-    host: '0.0.0.0',
-    port: 3000,
-  },
+    resolve: {
+      alias: {
+        '@': fileURLToPath(new URL('./src', import.meta.url)),
+      },
+    },
+
+    server: {
+      host: '0.0.0.0',
+      port: 3000,
+    },
   }
 })
