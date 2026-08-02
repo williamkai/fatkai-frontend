@@ -13,7 +13,11 @@ const {
   openCreate,
   openEdit,
   submitForm,
-} = useFoodList({ fetchListOnMount: true })
+  isOnline,
+  isSyncing,
+  shouldReadLocalMirror,
+  syncNow,
+} = useFoodLibraryPage()
 
 const viewMode = ref<'grid' | 'list'>('grid')
 </script>
@@ -27,6 +31,27 @@ const viewMode = ref<'grid' | 'list'>('grid')
       theme="indigo"
       layout="center"
     />
+
+    <div class="flex items-center justify-between gap-2">
+      <p
+        v-if="shouldReadLocalMirror"
+        class="text-xs text-amber-600 dark:text-amber-400 font-medium"
+      >
+        離線瀏覽中：僅能查看與新增，編輯/刪除請連線後再試
+      </p>
+      <div v-else class="flex-1"></div>
+
+      <button
+        type="button"
+        aria-label="同步食物庫資料"
+        :disabled="!isOnline || isSyncing"
+        class="flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-lg bg-gray-50 dark:bg-zinc-800 text-gray-500 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors shrink-0"
+        @click="syncNow"
+      >
+        <el-icon :class="{ 'animate-spin': isSyncing }"><i-ep-refresh /></el-icon>
+        {{ isSyncing ? '同步中...' : '同步伺服器資料' }}
+      </button>
+    </div>
 
     <FoodListToolbar
       v-model:keyword="queryParams.keyword"

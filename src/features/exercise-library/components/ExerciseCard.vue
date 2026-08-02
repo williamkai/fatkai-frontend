@@ -47,7 +47,15 @@ const canDelete = computed(() => {
       <div
         class="w-32 h-32 bg-white dark:bg-zinc-800 rounded-2xl shadow-md flex items-center justify-center text-4xl overflow-hidden shrink-0"
       >
-        <img v-if="isIconImageUrl" :src="displayIcon" alt="" class="h-full w-full object-cover" />
+        <el-image
+          v-if="isIconImageUrl"
+          :src="displayIcon"
+          :preview-src-list="[displayIcon]"
+          preview-teleported
+          fit="cover"
+          alt=""
+          class="h-full w-full"
+        />
         <span v-else>{{ displayIcon }}</span>
       </div>
 

@@ -46,7 +46,15 @@ const caloriesColor = (cal: number) => {
       <div
         class="w-12 h-12 rounded-lg bg-indigo-50 dark:bg-indigo-900/20 flex items-center justify-center text-lg overflow-hidden shrink-0"
       >
-        <img v-if="isIconImageUrl" :src="displayIcon" alt="" class="h-full w-full object-cover" />
+        <el-image
+          v-if="isIconImageUrl"
+          :src="displayIcon"
+          :preview-src-list="[displayIcon]"
+          preview-teleported
+          fit="cover"
+          alt=""
+          class="h-full w-full"
+        />
         <span v-else>{{ displayIcon }}</span>
       </div>
     </template>

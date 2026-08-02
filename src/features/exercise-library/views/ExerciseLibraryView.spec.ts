@@ -1,16 +1,16 @@
 import { mount } from '@vue/test-utils'
-import { defineComponent, h, ref } from 'vue'
+import { computed, defineComponent, h, ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { UseExerciseListReturn } from '../composables/useExerciseList'
+import type { UseExerciseLibraryPageReturn } from '../composables/useExerciseLibraryPage'
 import { createExercise } from '../test/fixtures'
 import ExerciseLibraryView from './ExerciseLibraryView.vue'
 
 const mocks = vi.hoisted(() => ({
-  useExerciseList: vi.fn(),
+  useExerciseLibraryPage: vi.fn(),
 }))
 
-vi.mock('../composables/useExerciseList', () => ({
-  useExerciseList: mocks.useExerciseList,
+vi.mock('../composables/useExerciseLibraryPage', () => ({
+  useExerciseLibraryPage: mocks.useExerciseLibraryPage,
 }))
 
 const BaseEmptyStateStub = defineComponent({
@@ -68,7 +68,7 @@ const BasePaginationStub = defineComponent({
   },
 })
 
-function createExerciseListState(): UseExerciseListReturn {
+function createExerciseListState(): UseExerciseLibraryPageReturn {
   return {
     isLoading: ref(false),
     exerciseList: ref([]),
@@ -85,8 +85,6 @@ function createExerciseListState(): UseExerciseListReturn {
     handleSearch: vi.fn(),
     handleSortChange: vi.fn(),
     changePage: vi.fn(),
-    createExercise: vi.fn(async (): Promise<boolean> => true),
-    updateExercise: vi.fn(async (): Promise<boolean> => true),
     handleDelete: vi.fn(async (): Promise<void> => undefined),
     showFormDialog: ref(false),
     editingItem: ref(null),
@@ -94,11 +92,15 @@ function createExerciseListState(): UseExerciseListReturn {
     openCreate: vi.fn(),
     openEdit: vi.fn(),
     submitForm: vi.fn(async (): Promise<void> => undefined),
+    isOnline: ref(true),
+    isSyncing: ref(false),
+    shouldReadLocalMirror: computed(() => false),
+    syncNow: vi.fn(async (): Promise<void> => undefined),
   }
 }
 
-function mountView(state: UseExerciseListReturn) {
-  mocks.useExerciseList.mockReturnValue(state)
+function mountView(state: UseExerciseLibraryPageReturn) {
+  mocks.useExerciseLibraryPage.mockReturnValue(state)
   return mount(ExerciseLibraryView, {
     global: {
       stubs: {
@@ -112,6 +114,7 @@ function mountView(state: UseExerciseListReturn) {
         ExerciseListItem: ExerciseListItemStub,
         ExerciseListToolbar: ExerciseListToolbarStub,
         IEpPlus: true,
+        IEpRefresh: true,
       },
     },
   })
@@ -122,15 +125,40 @@ describe('ExerciseLibraryView', () => {
     vi.clearAllMocks()
   })
 
-  it('以 auto fetch 模式建立列表，空狀態與 FAB 都可新增且 FAB 有名稱', async () => {
+  it('空狀態與 FAB 都可新增且 FAB 有名稱', async () => {
     const state = createExerciseListState()
     const wrapper = mountView(state)
 
-    expect(mocks.useExerciseList).toHaveBeenCalledWith({ fetchListOnMount: true })
+    expect(mocks.useExerciseLibraryPage).toHaveBeenCalledTimes(1)
     await wrapper.get('[data-test="empty-action"]').trigger('click')
     await wrapper.get('button[aria-label="新增動作"]').trigger('click')
 
     expect(state.openCreate).toHaveBeenCalledTimes(2)
+  })
+
+  it('離線瀏覽本機資料時顯示提示 banner，連線時不顯示', () => {
+    const offlineState = createExerciseListState()
+    offlineState.shouldReadLocalMirror = computed(() => true)
+    const offlineWrapper = mountView(offlineState)
+    expect(offlineWrapper.text()).toContain('離線瀏覽中')
+
+    const onlineState = createExerciseListState()
+    const onlineWrapper = mountView(onlineState)
+    expect(onlineWrapper.text()).not.toContain('離線瀏覽中')
+  })
+
+  it('點擊同步按鈕會呼叫 syncNow；離線時按鈕停用', async () => {
+    const state = createExerciseListState()
+    const wrapper = mountView(state)
+
+    const syncButton = wrapper.get('button[aria-label="同步動作庫資料"]')
+    expect(syncButton.attributes('disabled')).toBeUndefined()
+    await syncButton.trigger('click')
+    expect(state.syncNow).toHaveBeenCalledTimes(1)
+
+    state.isOnline.value = false
+    await wrapper.vm.$nextTick()
+    expect(wrapper.get('button[aria-label="同步動作庫資料"]').attributes('disabled')).toBeDefined()
   })
 
   it('grid 卡片轉交 edit／delete，切換 list 後改用列表元件', async () => {

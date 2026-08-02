@@ -45,11 +45,14 @@ const partColorClass = computed(() => resolveExercisePartDotColor(props.exercise
       <div
         class="w-10 h-10 rounded-full bg-orange-50 dark:bg-orange-900/20 flex items-center justify-center text-lg relative overflow-hidden shrink-0"
       >
-        <img
+        <el-image
           v-if="isIconImageUrl"
           :src="displayIcon"
+          :preview-src-list="[displayIcon]"
+          preview-teleported
+          fit="contain"
           alt=""
-          class="h-full w-full object-contain p-0.5"
+          class="h-full w-full p-0.5"
         />
         <span v-else>{{ displayIcon }}</span>
         <div

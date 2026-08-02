@@ -1,9 +1,13 @@
 <script setup lang="ts">
+import type { Ref } from 'vue'
+
 import { MODULE_NAME_MAP } from '@/core/constants'
 import { SystemModuleCode } from '@/core/types'
 import { useBodyMetricSync } from '@/features/body-metric/composables/useBodyMetricSync'
 import { useDietLogSync } from '@/features/diet-log/composables/useDietLogSync'
 import { useWorkoutLogSync } from '@/features/workout-log/composables/useWorkoutLogSync'
+import { useFoodCatalogSync } from '@/features/food-library/composables/useFoodCatalogSync'
+import { useExerciseCatalogSync } from '@/features/exercise-library/composables/useExerciseCatalogSync'
 import { useFinanceAccessMode } from '@/features/finance/composables/useFinanceAccessMode'
 import { backfillPushToServer } from '@/features/finance/offline/backfillPush'
 
@@ -14,6 +18,8 @@ const SYNCABLE_MODULES: SystemModuleCode[] = [
   SystemModuleCode.BODY_METRIC,
   SystemModuleCode.DIET_LOG,
   SystemModuleCode.WORKOUT_LOG,
+  SystemModuleCode.FOOD_LIB,
+  SystemModuleCode.EXERCISE_LIB,
 ]
 
 // 只是要讓這幾個 sync composable 保持掛載，讓它們各自的 shouldUseOnlinePath watch 能生效；
@@ -21,6 +27,20 @@ const SYNCABLE_MODULES: SystemModuleCode[] = [
 useBodyMetricSync()
 useDietLogSync()
 useWorkoutLogSync()
+
+// 食物庫／動作庫額外多提供手動「立即同步」按鈕（見下方 CATALOG_SYNC_MAP），所以要留住實例。
+const foodSync = useFoodCatalogSync()
+const exerciseSync = useExerciseCatalogSync()
+
+const CATALOG_SYNC_MAP: Partial<
+  Record<
+    SystemModuleCode,
+    { isSyncing: Ref<boolean>; isOnline: Ref<boolean>; syncNow: () => Promise<void> }
+  >
+> = {
+  [SystemModuleCode.FOOD_LIB]: foodSync,
+  [SystemModuleCode.EXERCISE_LIB]: exerciseSync,
+}
 
 const syncSettingsStore = useSyncSettingsStore()
 const financeAccessMode = useFinanceAccessMode()
@@ -67,11 +87,26 @@ const handleFinanceSyncToggle = async (enabled: boolean): Promise<void> => {
       <span class="text-sm font-bold text-gray-700 dark:text-gray-200">{{
         MODULE_NAME_MAP[moduleCode]
       }}</span>
-      <el-switch
-        :model-value="syncSettingsStore.isSyncEnabled(moduleCode)"
-        :aria-label="`${MODULE_NAME_MAP[moduleCode]}離線同步開關`"
-        @update:model-value="(val) => syncSettingsStore.setSyncEnabled(moduleCode, Boolean(val))"
-      />
+      <div class="flex items-center gap-2">
+        <button
+          v-if="CATALOG_SYNC_MAP[moduleCode]"
+          type="button"
+          class="text-xs font-bold px-2.5 py-1 rounded-lg bg-gray-50 dark:bg-zinc-800 text-gray-500 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+          :disabled="
+            !syncSettingsStore.isSyncEnabled(moduleCode) ||
+            !CATALOG_SYNC_MAP[moduleCode]!.isOnline.value ||
+            CATALOG_SYNC_MAP[moduleCode]!.isSyncing.value
+          "
+          @click="CATALOG_SYNC_MAP[moduleCode]!.syncNow()"
+        >
+          {{ CATALOG_SYNC_MAP[moduleCode]!.isSyncing.value ? '同步中...' : '立即同步' }}
+        </button>
+        <el-switch
+          :model-value="syncSettingsStore.isSyncEnabled(moduleCode)"
+          :aria-label="`${MODULE_NAME_MAP[moduleCode]}離線同步開關`"
+          @update:model-value="(val) => syncSettingsStore.setSyncEnabled(moduleCode, Boolean(val))"
+        />
+      </div>
     </div>
 
     <div class="rounded-xl border border-gray-100 dark:border-zinc-700/50 px-4 py-3 space-y-2">

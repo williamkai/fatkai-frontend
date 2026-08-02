@@ -1,16 +1,16 @@
 import { mount } from '@vue/test-utils'
-import { defineComponent, h, ref } from 'vue'
+import { computed, defineComponent, h, ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { UseFoodListReturn } from '../composables/useFoodList'
+import type { UseFoodLibraryPageReturn } from '../composables/useFoodLibraryPage'
 import { createFood } from '../test/fixtures'
 import FoodLibraryView from './FoodLibraryView.vue'
 
 const mocks = vi.hoisted(() => ({
-  useFoodList: vi.fn(),
+  useFoodLibraryPage: vi.fn(),
 }))
 
-vi.mock('../composables/useFoodList', () => ({
-  useFoodList: mocks.useFoodList,
+vi.mock('../composables/useFoodLibraryPage', () => ({
+  useFoodLibraryPage: mocks.useFoodLibraryPage,
 }))
 
 const BaseEmptyStateStub = defineComponent({
@@ -40,7 +40,7 @@ const FoodListItemStub = defineComponent({
   },
 })
 
-function createFoodListState(): UseFoodListReturn {
+function createFoodListState(): UseFoodLibraryPageReturn {
   return {
     isLoading: ref(false),
     foodList: ref([]),
@@ -56,8 +56,6 @@ function createFoodListState(): UseFoodListReturn {
     fetchFoods: vi.fn(async () => undefined),
     handleSearch: vi.fn(),
     changePage: vi.fn(),
-    createFood: vi.fn(async () => true),
-    updateFood: vi.fn(async () => true),
     handleDelete: vi.fn(async () => undefined),
     showFormDialog: ref(false),
     editingFood: ref(null),
@@ -65,11 +63,15 @@ function createFoodListState(): UseFoodListReturn {
     openCreate: vi.fn(),
     openEdit: vi.fn(),
     submitForm: vi.fn(async () => undefined),
+    isOnline: ref(true),
+    isSyncing: ref(false),
+    shouldReadLocalMirror: computed(() => false),
+    syncNow: vi.fn(async () => undefined),
   }
 }
 
-function mountView(state: UseFoodListReturn) {
-  mocks.useFoodList.mockReturnValue(state)
+function mountView(state: UseFoodLibraryPageReturn) {
+  mocks.useFoodLibraryPage.mockReturnValue(state)
   return mount(FoodLibraryView, {
     global: {
       stubs: {
@@ -77,10 +79,12 @@ function mountView(state: UseFoodListReturn) {
         BaseLoading: true,
         BasePageHeader: true,
         BasePagination: true,
+        ElIcon: true,
         FoodCard: FoodCardStub,
         FoodFormDialog: true,
         FoodListItem: FoodListItemStub,
         FoodListToolbar: true,
+        IEpRefresh: true,
       },
     },
   })
@@ -116,5 +120,30 @@ describe('FoodLibraryView', () => {
     expect(card.props('food')).toEqual(food)
     expect(state.openEdit).toHaveBeenCalledWith(food)
     expect(state.handleDelete).toHaveBeenCalledWith(9)
+  })
+
+  it('離線瀏覽本機資料時顯示提示 banner，連線時不顯示', () => {
+    const offlineState = createFoodListState()
+    offlineState.shouldReadLocalMirror = computed(() => true)
+    const offlineWrapper = mountView(offlineState)
+    expect(offlineWrapper.text()).toContain('離線瀏覽中')
+
+    const onlineState = createFoodListState()
+    const onlineWrapper = mountView(onlineState)
+    expect(onlineWrapper.text()).not.toContain('離線瀏覽中')
+  })
+
+  it('點擊同步按鈕會呼叫 syncNow；離線時按鈕停用', async () => {
+    const state = createFoodListState()
+    const wrapper = mountView(state)
+
+    const syncButton = wrapper.get('button[aria-label="同步食物庫資料"]')
+    expect(syncButton.attributes('disabled')).toBeUndefined()
+    await syncButton.trigger('click')
+    expect(state.syncNow).toHaveBeenCalledTimes(1)
+
+    state.isOnline.value = false
+    await wrapper.vm.$nextTick()
+    expect(wrapper.get('button[aria-label="同步食物庫資料"]').attributes('disabled')).toBeDefined()
   })
 })

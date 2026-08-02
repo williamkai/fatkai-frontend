@@ -69,7 +69,15 @@ const macroCalorieBarWidth = computed(() => {
     <!-- 圖片區：底色襯底，圖片固定尺寸置中留白，不隨卡片寬度拉伸 -->
     <div class="bg-gray-50 dark:bg-zinc-900/40 relative flex items-center justify-center py-5">
       <div class="w-22 h-22 rounded-xl overflow-hidden shrink-0 shadow-sm">
-        <img v-if="isIconImageUrl" :src="displayIcon" alt="" class="w-full h-full object-cover" />
+        <el-image
+          v-if="isIconImageUrl"
+          :src="displayIcon"
+          :preview-src-list="[displayIcon]"
+          preview-teleported
+          fit="cover"
+          alt=""
+          class="w-full h-full"
+        />
         <div
           v-else
           :class="`w-full h-full bg-linear-to-r ${gradientClass} flex items-center justify-center text-4xl`"

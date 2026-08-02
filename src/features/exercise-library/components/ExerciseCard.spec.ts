@@ -46,6 +46,7 @@ function mountCard(exercise = createExercise()) {
         BaseCard: PassthroughStub,
         BaseCardActions: BaseCardActionsStub,
         ElIcon: true,
+        ElImage: true,
         IEpLock: true,
       },
     },
@@ -86,7 +87,9 @@ describe('ExerciseCard', () => {
         image_url: '/media/exercise.png',
       }),
     )
-    expect(imageWrapper.get('img').attributes('src')).toContain('/media/exercise.png')
+    expect(imageWrapper.getComponent({ name: 'ElImage' }).attributes('src')).toContain(
+      '/media/exercise.png',
+    )
 
     const fallbackWrapper = mountCard(
       createExercise({

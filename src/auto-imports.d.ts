@@ -119,6 +119,7 @@ declare global {
   const useDietSearchKeywordsEditor: typeof import('./features/user/composables/useDietSearchKeywordsEditor').useDietSearchKeywordsEditor
   const useEmailVerification: typeof import('./features/auth/composables/useEmailVerification').useEmailVerification
   const useExerciseCatalogSync: typeof import('./features/exercise-library/composables/useExerciseCatalogSync').useExerciseCatalogSync
+  const useExerciseLibraryPage: typeof import('./features/exercise-library/composables/useExerciseLibraryPage').useExerciseLibraryPage
   const useExerciseList: typeof import('./features/exercise-library/composables/useExerciseList').useExerciseList
   const useFinanceAccessMode: typeof import('./features/finance/composables/useFinanceAccessMode').useFinanceAccessMode
   const useFinanceAccountPageFlow: typeof import('./features/finance/composables/useFinanceAccountPageFlow').useFinanceAccountPageFlow
@@ -135,6 +136,7 @@ declare global {
   const useFinanceTransactionPageFlow: typeof import('./features/finance/composables/useFinanceTransactionPageFlow').useFinanceTransactionPageFlow
   const useFinanceTransactions: typeof import('./features/finance/composables/useFinanceTransactions').useFinanceTransactions
   const useFoodCatalogSync: typeof import('./features/food-library/composables/useFoodCatalogSync').useFoodCatalogSync
+  const useFoodLibraryPage: typeof import('./features/food-library/composables/useFoodLibraryPage').useFoodLibraryPage
   const useFoodList: typeof import('./features/food-library/composables/useFoodList').useFoodList
   const useGoogleCallbackFlow: typeof import('./features/auth/composables/useGoogleCallbackFlow').useGoogleCallbackFlow
   const useGuidePageFlow: typeof import('./features/home/composables/useGuidePageFlow').useGuidePageFlow
@@ -326,6 +328,9 @@ declare global {
   export type { UseExerciseCatalogSyncReturn } from './features/exercise-library/composables/useExerciseCatalogSync'
   import('./features/exercise-library/composables/useExerciseCatalogSync')
   // @ts-ignore
+  export type { UseExerciseLibraryPageReturn } from './features/exercise-library/composables/useExerciseLibraryPage'
+  import('./features/exercise-library/composables/useExerciseLibraryPage')
+  // @ts-ignore
   export type {
     UseExerciseListOptions,
     UseExerciseListReturn,
@@ -401,6 +406,9 @@ declare global {
   // @ts-ignore
   export type { UseFoodCatalogSyncReturn } from './features/food-library/composables/useFoodCatalogSync'
   import('./features/food-library/composables/useFoodCatalogSync')
+  // @ts-ignore
+  export type { UseFoodLibraryPageReturn } from './features/food-library/composables/useFoodLibraryPage'
+  import('./features/food-library/composables/useFoodLibraryPage')
   // @ts-ignore
   export type {
     UseFoodListOptions,

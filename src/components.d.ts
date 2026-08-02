@@ -153,6 +153,7 @@ declare module 'vue' {
     IEpPlus: typeof import('~icons/ep/plus')['default']
     IEpRank: typeof import('~icons/ep/rank')['default']
     IEpReading: typeof import('~icons/ep/reading')['default']
+    IEpRefresh: typeof import('~icons/ep/refresh')['default']
     IEpSearch: typeof import('~icons/ep/search')['default']
     IEpSetting: typeof import('~icons/ep/setting')['default']
     IEpSort: typeof import('~icons/ep/sort')['default']
