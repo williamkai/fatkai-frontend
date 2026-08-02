@@ -264,6 +264,8 @@ describe('useBodyMetricPage', () => {
       expect.objectContaining({ onNetworkDown: expect.any(Function) }),
     )
     expect(state.isDialogVisible.value).toBe(false)
+    // 線上直送不會經過 createOffline，本機鏡像要靠這裡補一次同步才會反映剛寫入的資料。
+    expect(mocks.syncFromServer).toHaveBeenCalled()
     unmount()
   })
 
@@ -298,6 +300,8 @@ describe('useBodyMetricPage', () => {
       expect.objectContaining({ onNetworkDown: expect.any(Function) }),
     )
     expect(mocks.confirmAndDelete).not.toHaveBeenCalled()
+    // 線上直送不會經過 deleteOffline，本機鏡像要靠這裡補一次同步才會反映剛刪除的資料。
+    expect(mocks.syncFromServer).toHaveBeenCalled()
     unmount()
   })
 

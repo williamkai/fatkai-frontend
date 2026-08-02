@@ -326,6 +326,13 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
     return resolveExerciseServerId(match.clientUuid)
   }
 
+  /** 線上直送寫入成功後，若目前讀本機鏡像，補一次同步把剛寫入的資料拉回本機——線上直送不會經過
+   *  createOffline/updateOffline，本機鏡像不會自動反映，畫面（讀 localFilteredLogs）會停在寫入前的樣子，
+   *  直到下一次真正觸發同步為止。 */
+  async function refreshMirrorAfterOnlineWrite(): Promise<void> {
+    if (shouldUseLocalMirror.value) await workoutSync.syncNow()
+  }
+
   /** WorkoutLogItem.id 是本機合成負數 id 時，反查回 clientUuid */
   async function resolveSessionClientUuid(id: number): Promise<string | null> {
     return (
@@ -359,6 +366,7 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
         return false
       }
       ElMessage.success('訓練紀錄已儲存！💪')
+      await refreshMirrorAfterOnlineWrite()
       await fetchWorkoutLogs()
       return true
     } catch (error) {
@@ -424,6 +432,7 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
         return false
       }
       ElMessage.success('更新成功！🎉')
+      await refreshMirrorAfterOnlineWrite()
       await fetchWorkoutLogs()
       return true
     } catch (error) {
@@ -464,7 +473,10 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
       {
         message: '確定要刪除嗎？',
         successMessage: '已刪除',
-        afterSuccess: () => fetchWorkoutLogs(),
+        afterSuccess: async () => {
+          await refreshMirrorAfterOnlineWrite()
+          await fetchWorkoutLogs()
+        },
       },
     )
   }

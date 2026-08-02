@@ -165,6 +165,13 @@ export function useBodyMetricPage(): UseBodyMetricPageReturn {
     ).item
   })
 
+  /** 線上直送寫入成功後，若目前讀本機鏡像，補一次同步把剛寫入的資料拉回本機——線上直送不會經過
+   *  createOffline/updateOffline，本機鏡像不會自動反映，畫面（讀 mirrorRecords）會停在寫入前的樣子，
+   *  直到下一次真正觸發同步為止。 */
+  const refreshMirrorAfterOnlineWrite = async (): Promise<void> => {
+    if (shouldUseLocalMirror.value) await syncCtx.syncNow()
+  }
+
   const isDialogVisible = ref(false)
   const editingItem = ref<BodyMetricItem | null>(null)
   const editingClientUuid = ref<string | null>(null)
@@ -209,6 +216,7 @@ export function useBodyMetricPage(): UseBodyMetricPageReturn {
           : await historyCtx.createMetric(data as CreateBodyMetricData, mutationOptions)
 
         if (ok) {
+          await refreshMirrorAfterOnlineWrite()
           isDialogVisible.value = false
           return
         }
@@ -266,7 +274,10 @@ export function useBodyMetricPage(): UseBodyMetricPageReturn {
         networkDown = true
       },
     })
-    if (isDeleted) return
+    if (isDeleted) {
+      await refreshMirrorAfterOnlineWrite()
+      return
+    }
     if (networkDown) {
       await syncCtx.deleteOffline(entry.clientUuid)
       ElMessage.warning('目前連不上伺服器，已排入待同步刪除')

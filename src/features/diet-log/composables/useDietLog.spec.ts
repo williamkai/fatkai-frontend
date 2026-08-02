@@ -30,6 +30,7 @@ const mocks = vi.hoisted(() => ({
   deleteOffline: vi.fn(),
   listOffline: vi.fn(),
   resolveFoodServerId: vi.fn(),
+  syncNow: vi.fn(),
 }))
 
 vi.mock('../api', () => ({
@@ -72,6 +73,7 @@ vi.mock('./useDietLogSync', () => ({
     createOffline: mocks.createOffline,
     updateOffline: mocks.updateOffline,
     deleteOffline: mocks.deleteOffline,
+    syncNow: mocks.syncNow,
   }),
 }))
 
@@ -461,7 +463,15 @@ describe('useDietLog（本機優先分支：shouldUseLocalMirror = true）', () 
     mocks.shouldUseOnlinePath.value = false
     mocks.listOffline.mockResolvedValue([])
     mocks.confirmAndDelete.mockImplementation(
-      async (run: () => Promise<boolean | void>): Promise<boolean> => (await run()) !== false,
+      async (
+        run: () => Promise<boolean | void>,
+        options: { afterSuccess?: () => void | Promise<void> },
+      ): Promise<boolean> => {
+        const outcome = await run()
+        if (outcome === false) return false
+        await options.afterSuccess?.()
+        return true
+      },
     )
   })
 
@@ -583,6 +593,62 @@ describe('useDietLog（本機優先分支：shouldUseLocalMirror = true）', () 
     await state.deleteLog(id)
     expect(mocks.deleteOffline).toHaveBeenCalledWith('log-1')
     expect(mocks.delete).not.toHaveBeenCalled()
+    unmount()
+  })
+
+  it('shouldUseLocalMirror 與 shouldUseOnlinePath 同時為 true：線上直送寫入成功後補一次同步，本機鏡像才會反映', async () => {
+    // PWA 安裝＋同步開啟＋有網路的最常見狀態：讀走本機鏡像，寫卻直送 API，兩者互相獨立。
+    mocks.shouldUseOnlinePath.value = true
+    mocks.createBatch.mockResolvedValue({ result: true, data: [] as DietLogItem[] })
+    mocks.update.mockResolvedValue({ result: true, data: {} })
+    mocks.delete.mockResolvedValue({ result: true, data: undefined })
+    mocks.syncNow.mockResolvedValue(undefined)
+    mocks.listOffline.mockResolvedValue([
+      {
+        clientUuid: 'food-1',
+        serverId: 3,
+        name: '雞胸肉',
+        brand: null,
+        description: null,
+        servingAmount: 100,
+        servingUnit: 'g',
+        totalServings: 1,
+        calories: 165,
+        protein: 31,
+        fat: 3.6,
+        carbohydrates: 0,
+        saturatedFat: null,
+        transFat: null,
+        sugar: null,
+        fiber: null,
+        sodium: 74,
+        isPublic: true,
+        creatorId: null,
+        parentId: null,
+        imageUrl: null,
+        syncStatus: 'synced',
+      },
+    ])
+    await offlineDb.dietLogMirror.put(mirrorRow({ serverId: 10 }))
+    const { state, unmount } = mountDietLog()
+    await waitUntil(
+      () => state.dashboard.value !== null && state.dashboard.value.meal_groups.length > 0,
+    )
+
+    await state.createBatchLog({
+      items: [{ food_item_id: 3, serving_count: 1, meal_type: 'breakfast' }],
+    })
+    expect(mocks.createBatch).toHaveBeenCalled()
+    expect(mocks.syncNow).toHaveBeenCalledTimes(1)
+
+    await state.updateLog(10, { serving_count: 2 })
+    expect(mocks.update).toHaveBeenCalled()
+    expect(mocks.syncNow).toHaveBeenCalledTimes(2)
+
+    await state.deleteLog(10)
+    expect(mocks.delete).toHaveBeenCalled()
+    expect(mocks.syncNow).toHaveBeenCalledTimes(3)
+
     unmount()
   })
 })

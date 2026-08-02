@@ -186,6 +186,13 @@ export function useDietLog(): UseDietLogReturn {
     return resolveFoodServerId(food.clientUuid)
   }
 
+  /** 線上直送寫入成功後，若目前讀本機鏡像，補一次同步把剛寫入的資料拉回本機——線上直送不會經過
+   *  createOffline/updateOffline，本機鏡像不會自動反映，畫面（讀 localDashboard）會停在寫入前的樣子，
+   *  直到下一次真正觸發同步為止。 */
+  async function refreshMirrorAfterOnlineWrite(): Promise<void> {
+    if (shouldUseLocalMirror.value) await dietSync.syncNow()
+  }
+
   /** 本機合成負數 id 反查回 clientUuid，供 update/delete 使用 */
   async function resolveLogClientUuid(id: number): Promise<string | null> {
     return (
@@ -243,6 +250,7 @@ export function useDietLog(): UseDietLogReturn {
         return false
       }
       ElMessage.success('成功記錄飲食！')
+      await refreshMirrorAfterOnlineWrite()
       return true
     } catch (error) {
       showComposableApiErrorToast(error, '新增紀錄失敗')
@@ -285,6 +293,7 @@ export function useDietLog(): UseDietLogReturn {
         return
       }
       ElMessage.success('更新成功')
+      await refreshMirrorAfterOnlineWrite()
       await fetchDietData()
     } catch (error) {
       showComposableApiErrorToast(error, '更新失敗')
@@ -323,7 +332,10 @@ export function useDietLog(): UseDietLogReturn {
       {
         message: '確定要刪除這筆紀錄嗎？數值將被扣除。',
         successMessage: '已刪除紀錄',
-        afterSuccess: () => fetchDietData(),
+        afterSuccess: async () => {
+          await refreshMirrorAfterOnlineWrite()
+          await fetchDietData()
+        },
       },
     )
   }
