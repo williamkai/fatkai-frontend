@@ -6,16 +6,14 @@ import { useOnlineStatus } from '@/core/offline/useOnlineStatus'
 import { AppError } from '@/core/http/errors'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { SystemModuleCode } from '@/core/types'
-import { bodyMetricAPI } from '../api'
 import {
   createDraft,
   deleteDraft,
   listPending,
-  markSynced,
-  removeRecord,
   setDraftStatus,
   updateDraft,
 } from '../offline/mirrorRepository'
+import { pushAllPendingBodyMetric } from '../offline/pushQueue'
 import { syncFromServer } from '../offline/pullSync'
 import type { BodyMetricMirrorRecord, OfflineBodyMetricInput } from '../offline/types'
 
@@ -39,14 +37,6 @@ export interface UseBodyMetricSyncReturn {
   syncNow: () => Promise<void>
   retryBlocked: (clientUuid: string) => Promise<void>
 }
-
-const PENDING_STATUSES = new Set<BodyMetricMirrorRecord['syncStatus']>([
-  'pending_create',
-  'pending_update',
-  'pending_delete',
-])
-
-type PushOutcome = 'ok' | 'skip' | 'network-down'
 
 export function useBodyMetricSync(): UseBodyMetricSyncReturn {
   const { isOnline } = useOnlineStatus()
@@ -89,112 +79,20 @@ export function useBodyMetricSync(): UseBodyMetricSyncReturn {
     await refreshDrafts()
   }
 
-  async function pushDraft(draft: BodyMetricMirrorRecord): Promise<PushOutcome> {
-    try {
-      if (draft.syncStatus === 'pending_create') {
-        const res = await bodyMetricAPI.create({
-          record_date: draft.recordDate,
-          weight: draft.weight,
-          height: draft.height,
-          body_fat: draft.bodyFat,
-          activity_level: draft.activityLevel ?? undefined,
-          client_uuid: draft.clientUuid,
-        })
-        if (!res.result || !res.data) {
-          ElMessage.error(res.message || '同步新增失敗，請稍後再試')
-          return 'skip'
-        }
-        await markSynced(draft.clientUuid, {
-          serverId: res.data.id,
-          bmr: res.data.bmr,
-          tdee: res.data.tdee,
-          targetCalories: res.data.target_calories,
-          goalType: res.data.goal_type,
-          calorieOffset: res.data.calorie_offset,
-        })
-        return 'ok'
-      }
-
-      if (draft.syncStatus === 'pending_update') {
-        if (draft.serverId == null) return 'skip'
-        const res = await bodyMetricAPI.update(draft.serverId, {
-          weight: draft.weight,
-          height: draft.height,
-          body_fat: draft.bodyFat,
-          activity_level: draft.activityLevel ?? undefined,
-        })
-        if (!res.result || !res.data) {
-          ElMessage.error(res.message || '同步更新失敗，請稍後再試')
-          return 'skip'
-        }
-        await markSynced(draft.clientUuid, {
-          serverId: res.data.id,
-          bmr: res.data.bmr,
-          tdee: res.data.tdee,
-          targetCalories: res.data.target_calories,
-          goalType: res.data.goal_type,
-          calorieOffset: res.data.calorie_offset,
-        })
-        return 'ok'
-      }
-
-      if (draft.syncStatus === 'pending_delete') {
-        if (draft.serverId == null) {
-          await removeRecord(draft.clientUuid)
-          return 'ok'
-        }
-        await bodyMetricAPI.delete(draft.serverId)
-        await removeRecord(draft.clientUuid)
-        return 'ok'
-      }
-
-      return 'skip'
-    } catch (error) {
-      // pending_update/pending_delete 打到已被別的裝置刪除的紀錄：視為成功，不當錯誤處理
-      if (
-        error instanceof AppError &&
-        error.status === 404 &&
-        (draft.syncStatus === 'pending_update' || draft.syncStatus === 'pending_delete')
-      ) {
-        await removeRecord(draft.clientUuid)
-        return 'ok'
-      }
-      if (error instanceof AppError && error.status === 0) {
-        // 離線／連不上：handleError 已經跳過「無法連線到伺服器」提示，這裡不再重複跳訊息
-        return 'network-down'
-      }
-      if (error instanceof AppError && error.status === 409) {
-        await setDraftStatus(draft.clientUuid, 'conflict')
-        return 'skip'
-      }
-      if (error instanceof AppError && error.status === 403) {
-        await setDraftStatus(draft.clientUuid, 'blocked')
-        return 'skip'
-      }
-      showComposableApiErrorToast(error, '同步失敗，請稍後再試')
-      return 'skip'
-    }
-  }
-
   const syncNow = async (): Promise<void> => {
     if (isSyncing.value) return
     if (!shouldUseOnlinePath.value) return
 
     isSyncing.value = true
     try {
-      await refreshDrafts()
-      const queue = drafts.value.filter((draft) => PENDING_STATUSES.has(draft.syncStatus))
-      let networkDown = false
-      for (const draft of queue) {
-        const outcome = await pushDraft(draft)
-        if (outcome === 'network-down') {
-          networkDown = true
-          break
-        }
-      }
-
       // 伺服器永遠權威：本機異動先推上去，才把伺服器（含其他裝置）的異動拉下來，避免拉下來的舊資料
       // 蓋掉剛推上去、鏡像裡還沒反映的內容。離線就別白費一次注定失敗的 pull。
+      let networkDown = false
+      try {
+        networkDown = (await pushAllPendingBodyMetric()).networkDown
+      } catch (error) {
+        showComposableApiErrorToast(error, '同步失敗，請稍後再試')
+      }
       if (!networkDown) {
         try {
           await syncFromServer()
@@ -218,16 +116,11 @@ export function useBodyMetricSync(): UseBodyMetricSyncReturn {
     await syncNow()
   }
 
+  // 背景自動同步（App 啟動／斷線恢復時的 push + 有更新才 pull）統一由 syncOrchestrator.ts 負責，
+  // 不在這裡的 mount／shouldUseOnlinePath 變動時重複觸發；syncNow() 保留給手動「立即同步」按鈕呼叫。
   onMounted(() => {
     void refreshProfileSnapshot()
-    void refreshDrafts().then(() => {
-      if (shouldUseOnlinePath.value) void syncNow()
-    })
-  })
-
-  // 恢復連線，或重新打開這個模組的同步開關，都應該立刻嘗試把佇列清掉
-  watch(shouldUseOnlinePath, (canSync) => {
-    if (canSync) void syncNow()
+    void refreshDrafts()
   })
 
   return {

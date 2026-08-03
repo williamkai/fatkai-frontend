@@ -29,11 +29,13 @@ async function buildSeedRecords(): Promise<FinanceCategoryMirrorRecord[]> {
   } catch {
     // 真的離線，或伺服器暫時不可用：退回內建清單，全程零額外重試。
   }
+  // 內建清單只是離線時的替代顯示，不是使用者建立的個人分類——標成 synced（而不是
+  // pending_create）避免之後開啟同步時被 pushAllPendingCategories 誤推成新分類。
   return DEFAULT_CATEGORIES.map((input) => ({
     clientUuid: crypto.randomUUID(),
     serverId: null,
     isSystem: false,
-    syncStatus: 'local',
+    syncStatus: 'synced',
     ...input,
   }))
 }
@@ -55,6 +57,21 @@ export async function getByClientUuid(
   return offlineDb.financeCategoryMirror.get(clientUuid)
 }
 
+/** 依伺服器 id 反查本地分類——供 Budget/Transaction 的 items 解析 category_id → clientUuid 用 */
+export async function getByServerId(
+  serverId: number,
+): Promise<FinanceCategoryMirrorRecord | undefined> {
+  return offlineDb.financeCategoryMirror.where('serverId').equals(serverId).first()
+}
+
+/** 已經有 serverId（同步過）的欄位更新才標記 pending_update；還沒同步過就維持 pending_create，
+ *  比照 body-metric/offline/mirrorRepository.ts 的 updateDraft 判斷邏輯。 */
+function nextSyncStatus(
+  existing: FinanceCategoryMirrorRecord,
+): FinanceCategoryMirrorRecord['syncStatus'] {
+  return existing.serverId == null ? 'pending_create' : 'pending_update'
+}
+
 export async function createCategory(
   input: OfflineCategoryInput,
 ): Promise<FinanceCategoryMirrorRecord> {
@@ -62,7 +79,7 @@ export async function createCategory(
     clientUuid: crypto.randomUUID(),
     serverId: null,
     isSystem: false,
-    syncStatus: 'local',
+    syncStatus: 'pending_create',
     ...input,
   }
   await offlineDb.financeCategoryMirror.put(record)
@@ -80,6 +97,7 @@ export async function updateCategory(
     name: patch.name ?? existing.name,
     icon: patch.icon !== undefined ? patch.icon : existing.icon,
     color: patch.color !== undefined ? patch.color : existing.color,
+    syncStatus: nextSyncStatus(existing),
   }
   await offlineDb.financeCategoryMirror.put(updated)
   return updated
@@ -94,6 +112,39 @@ export async function hasReferences(clientUuid: string): Promise<boolean> {
   return hasBudgetCategoryReference(clientUuid)
 }
 
+/** 從沒推送過（serverId 為 null）直接整列刪除；已經同步過的原地標記 pending_delete，
+ *  等下次 push 時才真的呼叫 API 刪除——比照其他模組的 deleteDraft 判斷邏輯。 */
 export async function deleteCategory(clientUuid: string): Promise<void> {
+  const existing = await getByClientUuid(clientUuid)
+  if (!existing) return
+  if (existing.serverId == null) {
+    await offlineDb.financeCategoryMirror.delete(clientUuid)
+    return
+  }
+  await offlineDb.financeCategoryMirror.update(clientUuid, { syncStatus: 'pending_delete' })
+}
+
+export async function listPending(): Promise<FinanceCategoryMirrorRecord[]> {
+  return offlineDb.financeCategoryMirror.where('syncStatus').notEqual('synced').toArray()
+}
+
+export async function setStatus(
+  clientUuid: string,
+  syncStatus: FinanceCategoryMirrorRecord['syncStatus'],
+): Promise<void> {
+  await offlineDb.financeCategoryMirror.update(clientUuid, { syncStatus })
+}
+
+/** Push 成功後：原地把這筆標成 synced，帶入伺服器 id，不刪除——鏡像要永久留著 */
+export async function markSynced(clientUuid: string, serverId: number): Promise<void> {
+  await offlineDb.financeCategoryMirror.update(clientUuid, { serverId, syncStatus: 'synced' })
+}
+
+/** Pull sync／線上直送成功後直接映射寫入用：整列覆蓋 */
+export async function upsertFromServer(record: FinanceCategoryMirrorRecord): Promise<void> {
+  await offlineDb.financeCategoryMirror.put(record)
+}
+
+export async function removeRecord(clientUuid: string): Promise<void> {
   await offlineDb.financeCategoryMirror.delete(clientUuid)
 }

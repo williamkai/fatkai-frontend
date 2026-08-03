@@ -1,12 +1,19 @@
+import { liveQuery, type Subscription } from 'dexie'
+
+import { offlineDb } from '@/core/offline/db'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { financeCategoryAPI } from '../api'
 import {
   createCategory as createLocalCategory,
   deleteCategory as deleteLocalCategory,
+  ensureSeeded as ensureLocalCategoriesSeeded,
   hasReferences as localCategoryHasReferences,
   listCategories as listLocalCategories,
+  removeRecord as removeLocalCategory,
   updateCategory as updateLocalCategory,
+  upsertFromServer,
 } from '../offline/categoryRepository'
+import { toCategoryMirrorRecord } from '../offline/pullSync'
 import { localIdFromClientUuid } from '@/core/offline/localId'
 import type { FinanceCategoryMirrorRecord } from '../offline/types'
 import type {
@@ -36,6 +43,7 @@ export interface UseFinanceCategoriesReturn {
 function mirrorToItem(record: FinanceCategoryMirrorRecord): CategoryItem {
   return {
     id: localIdFromClientUuid(record.clientUuid),
+    client_uuid: record.clientUuid,
     name: record.name,
     category_type: record.categoryType,
     icon: record.icon,
@@ -49,11 +57,20 @@ function mirrorToItem(record: FinanceCategoryMirrorRecord): CategoryItem {
   }
 }
 
-async function resolveClientUuid(id: number): Promise<string | null> {
+/** CategoryItem.id 是本機合成負數 id（見 mirrorToItem）時，反查回本地鏡像那筆完整記錄 */
+async function resolveCategoryRecord(id: number): Promise<FinanceCategoryMirrorRecord | null> {
   const records = await listLocalCategories()
-  return (
-    records.find((record) => localIdFromClientUuid(record.clientUuid) === id)?.clientUuid ?? null
-  )
+  return records.find((record) => localIdFromClientUuid(record.clientUuid) === id) ?? null
+}
+
+async function resolveClientUuid(id: number): Promise<string | null> {
+  return (await resolveCategoryRecord(id))?.clientUuid ?? null
+}
+
+/** 已同步但仍讀本機鏡像（shouldReadLocalMirror）時，list 給的 id 是合成 id，打 API 前要換回真正
+ *  的伺服器 id；還沒推送過（serverId 為 null）就回傳 null，呼叫端要擋下不能打 API。 */
+async function resolveServerId(id: number): Promise<number | null> {
+  return (await resolveCategoryRecord(id))?.serverId ?? null
 }
 
 export function useFinanceCategories(
@@ -61,17 +78,29 @@ export function useFinanceCategories(
 ): UseFinanceCategoriesReturn {
   const accessMode = useFinanceAccessMode()
 
-  const localCategories = ref<CategoryItem[]>([])
-  const isLocalLoading = ref(false)
-  const refreshLocal = async (): Promise<void> => {
-    isLocalLoading.value = true
-    try {
-      const records = await listLocalCategories()
-      localCategories.value = records.map((record) => mirrorToItem(record))
-    } finally {
-      isLocalLoading.value = false
-    }
-  }
+  // 本地優先讀取：shouldReadLocalMirror 為 true 時訂閱本地鏡像，畫面永遠反映最新狀態，見
+  // useFinanceAccounts.ts 的同一套設計。掛載時先確保系統分類已種子過，liveQuery 才看得到資料。
+  const mirrorRecords = ref<FinanceCategoryMirrorRecord[]>([])
+  let mirrorSubscription: Subscription | null = null
+
+  onMounted(() => {
+    if (!accessMode.shouldReadLocalMirror.value) return
+    void ensureLocalCategoriesSeeded()
+    mirrorSubscription = liveQuery(() => offlineDb.financeCategoryMirror.toArray()).subscribe({
+      next: (records) => {
+        mirrorRecords.value = records
+      },
+      error: (error) => {
+        console.error('[finance] 讀取分類本地鏡像失敗', error)
+      },
+    })
+  })
+
+  onUnmounted(() => {
+    mirrorSubscription?.unsubscribe()
+  })
+
+  const localCategories = computed(() => mirrorRecords.value.map((record) => mirrorToItem(record)))
 
   const {
     list: onlineCategories,
@@ -80,10 +109,10 @@ export function useFinanceCategories(
   } = useBaseList<CategoryItem, CategoryQueryParams>(financeCategoryAPI, { page: 1, per_page: 100 })
 
   const allCategories = computed(() =>
-    accessMode.isLocalOnly.value ? localCategories.value : onlineCategories.value,
+    accessMode.shouldReadLocalMirror.value ? localCategories.value : onlineCategories.value,
   )
   const isLoading = computed(() =>
-    accessMode.isLocalOnly.value ? isLocalLoading.value : onlineLoading.value,
+    accessMode.shouldReadLocalMirror.value ? false : onlineLoading.value,
   )
 
   const incomeCategories = computed(() =>
@@ -94,10 +123,7 @@ export function useFinanceCategories(
   )
 
   const fetchCategories = async (): Promise<void> => {
-    if (accessMode.isLocalOnly.value) {
-      await refreshLocal()
-      return
-    }
+    if (accessMode.shouldReadLocalMirror.value) return // liveQuery 已經是即時反應式，沒有東西要手動拉
     await onlineFetch()
   }
 
@@ -109,18 +135,20 @@ export function useFinanceCategories(
         icon: data.icon ?? null,
         color: data.color ?? null,
       })
-      await refreshLocal()
       ElMessage.success('分類新增成功（本機儲存，未同步）')
       return true
     }
 
     try {
       const response = await financeCategoryAPI.create(data)
-      if (!response.result) {
+      if (!response.result || !response.data) {
         ElMessage.error(response.message || '分類新增失敗')
         return false
       }
       ElMessage.success('分類新增成功')
+      if (accessMode.shouldReadLocalMirror.value) {
+        await upsertFromServer(toCategoryMirrorRecord(response.data))
+      }
       return true
     } catch (error: unknown) {
       showComposableApiErrorToast(error, '分類新增失敗')
@@ -140,18 +168,32 @@ export function useFinanceCategories(
         icon: data.icon,
         color: data.color,
       })
-      await refreshLocal()
       ElMessage.success('分類更新成功（本機儲存，未同步）')
       return true
     }
 
+    // 已同步但仍讀本機鏡像（PWA standalone 等）時，list 給的是合成 id，打 API 前要換回真正的伺服器 id；
+    // 純線上（不讀本機鏡像）時 id 本來就是真正的伺服器 id，不用換。
+    let serverId = id
+    if (accessMode.shouldReadLocalMirror.value) {
+      const resolved = await resolveServerId(id)
+      if (resolved == null) {
+        ElMessage.error('找不到該分類或尚未完成同步，請稍後再試')
+        return false
+      }
+      serverId = resolved
+    }
+
     try {
-      const response = await financeCategoryAPI.update(id, data)
-      if (!response.result) {
+      const response = await financeCategoryAPI.update(serverId, data)
+      if (!response.result || !response.data) {
         ElMessage.error(response.message || '分類更新失敗')
         return false
       }
       ElMessage.success('分類更新成功')
+      if (accessMode.shouldReadLocalMirror.value) {
+        await upsertFromServer(toCategoryMirrorRecord(response.data))
+      }
       return true
     } catch (error: unknown) {
       showComposableApiErrorToast(error, '分類更新失敗')
@@ -172,17 +214,31 @@ export function useFinanceCategories(
       }
       await deleteLocalCategory(clientUuid)
       ElMessage.success('分類刪除成功（本機儲存，未同步）')
-      await refreshLocal()
       return true
     }
 
+    let serverId = id
+    let clientUuidForRemoval: string | null = null
+    if (accessMode.shouldReadLocalMirror.value) {
+      const record = await resolveCategoryRecord(id)
+      if (record?.serverId == null) {
+        ElMessage.error('找不到該分類或尚未完成同步，請稍後再試')
+        return false
+      }
+      serverId = record.serverId
+      clientUuidForRemoval = record.clientUuid
+    }
+
     try {
-      const response = await financeCategoryAPI.delete(id)
+      const response = await financeCategoryAPI.delete(serverId)
       if (!response.result) {
         ElMessage.error(response.message || '分類刪除失敗')
         return false
       }
       ElMessage.success('分類刪除成功')
+      if (clientUuidForRemoval) {
+        await removeLocalCategory(clientUuidForRemoval)
+      }
       await fetchCategories()
       return true
     } catch (error: unknown) {

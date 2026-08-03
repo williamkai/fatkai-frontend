@@ -8,6 +8,7 @@ import {
   getOccupiedGoalAccountIds,
 } from '../utils/accountHierarchy'
 import { createPositiveAmountValidator } from '../utils/positiveAmountValidator'
+import { createRequiredIdValidator } from '../utils/requiredIdValidator'
 
 const { pickerPlacement, pickerPopperOptions } = useResponsiveDatePickerPlacement()
 
@@ -64,7 +65,7 @@ const rules: FormRules = {
     },
   ],
   linked_account_id: [
-    { required: true, type: 'number', min: 1, message: '請選擇綁定帳戶', trigger: 'change' },
+    { validator: createRequiredIdValidator('請選擇綁定帳戶'), trigger: 'change' },
   ],
 }
 

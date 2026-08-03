@@ -11,7 +11,7 @@ import { ActivityLevel, SystemModuleCode } from '@/core/types'
 import { useAuthStore } from '@/stores/auth'
 import { useSyncSettingsStore } from '@/stores/syncSettings'
 import type { BodyMetricMirrorRecord } from '../offline/types'
-import type { BodyMetricListEntry, CreateBodyMetricData } from '../types'
+import type { BodyMetricItem, BodyMetricListEntry, CreateBodyMetricData } from '../types'
 import { useBodyMetricPage, type UseBodyMetricPageReturn } from './useBodyMetricPage'
 import type { UseBodyMetricReturn } from './useBodyMetric'
 
@@ -50,9 +50,13 @@ vi.mock('../api', () => ({
   },
 }))
 
-vi.mock('../offline/pullSync', () => ({
-  syncFromServer: mocks.syncFromServer,
-}))
+vi.mock('../offline/pullSync', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../offline/pullSync')>()
+  return {
+    ...actual,
+    syncFromServer: mocks.syncFromServer,
+  }
+})
 
 vi.mock('@/core/offline/useOnlineStatus', () => ({
   useOnlineStatus: () => ({ isOnline: isOnlineRef }),
@@ -95,6 +99,25 @@ function mirrorRow(overrides: Partial<BodyMetricMirrorRecord> = {}): BodyMetricM
     goalType: 'maintain',
     calorieOffset: 0,
     syncStatus: 'synced',
+    ...overrides,
+  }
+}
+
+function bodyMetricItem(overrides: Partial<BodyMetricItem> = {}): BodyMetricItem {
+  return {
+    id: 9,
+    client_uuid: 'c-9',
+    record_date: '2026-07-25',
+    weight: 70,
+    height: 175,
+    body_fat: 18,
+    activity_level: ActivityLevel.MODERATE,
+    bmr: 1650,
+    tdee: 2500,
+    goal_type: 'maintain',
+    calorie_offset: 0,
+    target_calories: 2500,
+    updated_at: '2026-07-25T00:00:00Z',
     ...overrides,
   }
 }
@@ -191,8 +214,8 @@ describe('useBodyMetricPage', () => {
       },
     } as never)
 
-    mocks.createMetric.mockResolvedValue(true)
-    mocks.updateMetric.mockResolvedValue(true)
+    mocks.createMetric.mockResolvedValue(bodyMetricItem())
+    mocks.updateMetric.mockResolvedValue(bodyMetricItem())
     mocks.deleteMetric.mockResolvedValue(true)
     mocks.syncFromServer.mockResolvedValue(undefined)
     mocks.create.mockResolvedValue({ result: true, data: mirrorRow() })
@@ -251,7 +274,7 @@ describe('useBodyMetricPage', () => {
     unmount()
   })
 
-  it('線上：新增成功後關閉 Dialog', async () => {
+  it('線上：新增成功後關閉 Dialog，並把 API 回應直接寫入本機鏡像（不打 /sync）', async () => {
     const { state, unmount } = mountPage()
     await flushPromises()
     state.openDialog()
@@ -264,13 +287,16 @@ describe('useBodyMetricPage', () => {
       expect.objectContaining({ onNetworkDown: expect.any(Function) }),
     )
     expect(state.isDialogVisible.value).toBe(false)
-    // 線上直送不會經過 createOffline，本機鏡像要靠這裡補一次同步才會反映剛寫入的資料。
-    expect(mocks.syncFromServer).toHaveBeenCalled()
+    // create API 回應本身就是權威資料，直接映射寫入本機鏡像，不用再打一次 /sync 整批拉回來。
+    expect(mocks.syncFromServer).not.toHaveBeenCalled()
+    const stored = await offlineDb.bodyMetricMirror.get('c-9')
+    expect(stored?.syncStatus).toBe('synced')
+    expect(stored?.serverId).toBe(9)
     unmount()
   })
 
   it('線上：更新失敗時保留 editing item 與 Dialog 供重試', async () => {
-    mocks.updateMetric.mockResolvedValueOnce(false)
+    mocks.updateMetric.mockResolvedValueOnce(null)
     await offlineDb.bodyMetricMirror.put(mirrorRow({ clientUuid: 'c-9', serverId: 9 }))
     const { state, unmount } = mountPage()
     const entry = await findEntry(state, 'c-9')
@@ -288,7 +314,7 @@ describe('useBodyMetricPage', () => {
     unmount()
   })
 
-  it('線上：刪除成功呼叫線上 API，不經過 confirmAndDelete（已由線上 deleteMetric 自行確認）', async () => {
+  it('線上：刪除成功呼叫線上 API，不經過 confirmAndDelete（已由線上 deleteMetric 自行確認），直接從本機鏡像移除', async () => {
     await offlineDb.bodyMetricMirror.put(mirrorRow({ clientUuid: 'c-9', serverId: 9 }))
     const { state, unmount } = mountPage()
     const entry = await findEntry(state, 'c-9')
@@ -300,8 +326,9 @@ describe('useBodyMetricPage', () => {
       expect.objectContaining({ onNetworkDown: expect.any(Function) }),
     )
     expect(mocks.confirmAndDelete).not.toHaveBeenCalled()
-    // 線上直送不會經過 deleteOffline，本機鏡像要靠這裡補一次同步才會反映剛刪除的資料。
-    expect(mocks.syncFromServer).toHaveBeenCalled()
+    // 已知 clientUuid，直接從本機鏡像移除，不用再打一次 /sync 整批拉回來。
+    expect(mocks.syncFromServer).not.toHaveBeenCalled()
+    expect(await offlineDb.bodyMetricMirror.get('c-9')).toBeUndefined()
     unmount()
   })
 

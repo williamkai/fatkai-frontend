@@ -5,7 +5,7 @@
 import { offlineDb } from '@/core/offline/db'
 
 import { workoutLogAPI } from '../api'
-import type { WorkoutLogSyncItem } from '../types'
+import type { WorkoutLogItem, WorkoutLogSyncItem } from '../types'
 import { upsertFromServer } from './mirrorRepository'
 import type { WorkoutSessionMirrorRecord } from './types'
 
@@ -21,7 +21,9 @@ async function writeCursor(lastSyncedAt: string): Promise<void> {
   await offlineDb.syncMeta.put({ module: SYNC_MODULE_KEY, lastSyncedAt })
 }
 
-function toMirrorRecord(item: WorkoutLogSyncItem): WorkoutSessionMirrorRecord {
+/** 只用到 base item 就有的欄位，接受 WorkoutLogSyncItem 或 create/update 回應的 WorkoutLogItem 皆可，
+ *  供 useWorkoutLog.ts 線上直送成功後直接映射寫入本地鏡像，不用再多打一次 /sync。 */
+export function toMirrorRecord(item: WorkoutLogItem): WorkoutSessionMirrorRecord {
   return {
     clientUuid: item.client_uuid,
     serverId: item.id,

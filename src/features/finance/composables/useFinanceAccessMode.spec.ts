@@ -52,6 +52,8 @@ describe('useFinanceAccessMode（useModuleSyncMode(FINANCE) 的薄封裝）', ()
     expect(state.hasModulePermission.value).toBe(false)
     expect(state.mode.value).toBe('local_only_forced')
     expect(state.isLocalOnly.value).toBe(true)
+    // 未同步一律強制走本地，跟全域裝置讀取偏好無關
+    expect(state.shouldReadLocalMirror.value).toBe(true)
   })
 
   it('有權限且開啟同步時為 synced，setSyncEnabled 可切換', () => {
@@ -71,8 +73,11 @@ describe('useFinanceAccessMode（useModuleSyncMode(FINANCE) 的薄封裝）', ()
 
     expect(state.mode.value).toBe('synced')
     expect(state.isLocalOnly.value).toBe(false)
+    // 已同步時改看全域裝置讀取偏好（這裡 mock 成 false，一般瀏覽器分頁維持讀 API）
+    expect(state.shouldReadLocalMirror.value).toBe(false)
 
     state.setSyncEnabled(false)
     expect(state.mode.value).toBe('local_only_by_choice')
+    expect(state.shouldReadLocalMirror.value).toBe(true)
   })
 })

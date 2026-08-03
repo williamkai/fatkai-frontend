@@ -4,6 +4,8 @@ import { FINANCE_LOAD_ALL_PER_PAGE } from '../constants'
 import type {
   CategoryItem,
   CategoryQueryParams,
+  CategorySyncItem,
+  CategorySyncParams,
   CreateCategoryData,
   UpdateCategoryData,
 } from '../types'
@@ -12,6 +14,13 @@ export const financeCategoryAPI = {
   list: (params?: CategoryQueryParams) => {
     return request.get<PaginatedData<CategoryItem>>('/v1/finance/categories/', {
       params: { per_page: FINANCE_LOAD_ALL_PER_PAGE, ...params },
+    })
+  },
+
+  /** 本地鏡像 Pull sync 用：依 updated_at 游標分頁取得異動的自訂分類（含已刪除） */
+  sync: (params?: CategorySyncParams) => {
+    return request.get<PaginatedData<CategorySyncItem>>('/v1/finance/categories/sync', {
+      params,
     })
   },
 

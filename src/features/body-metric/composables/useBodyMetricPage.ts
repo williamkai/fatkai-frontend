@@ -14,6 +14,8 @@ import type {
   CreateBodyMetricData,
   UpdateBodyMetricData,
 } from '../types'
+import { removeRecord, upsertFromServer } from '../offline/mirrorRepository'
+import { toMirrorRecord } from '../offline/pullSync'
 import type { BodyMetricMirrorRecord, OfflineBodyMetricInput } from '../offline/types'
 import { useBodyMetric } from './useBodyMetric'
 import { useBodyMetricSync } from './useBodyMetricSync'
@@ -165,11 +167,15 @@ export function useBodyMetricPage(): UseBodyMetricPageReturn {
     ).item
   })
 
-  /** 線上直送寫入成功後，若目前讀本機鏡像，補一次同步把剛寫入的資料拉回本機——線上直送不會經過
-   *  createOffline/updateOffline，本機鏡像不會自動反映，畫面（讀 mirrorRecords）會停在寫入前的樣子，
-   *  直到下一次真正觸發同步為止。 */
-  const refreshMirrorAfterOnlineWrite = async (): Promise<void> => {
-    if (shouldUseLocalMirror.value) await syncCtx.syncNow()
+  /** 線上直送寫入成功後，create/update API 回應本身就是權威資料，直接映射寫入本機鏡像即可，
+   *  不需要再打一次 /sync 整批拉回來；非本地優先模式則維持原本重抓列表的行為。 */
+  const applyOnlineWriteResult = async (item: BodyMetricItem | null): Promise<void> => {
+    if (!item) return
+    if (shouldUseLocalMirror.value) {
+      await upsertFromServer(toMirrorRecord(item))
+      return
+    }
+    await historyCtx.fetchBodyMetrics()
   }
 
   const isDialogVisible = ref(false)
@@ -211,12 +217,12 @@ export function useBodyMetricPage(): UseBodyMetricPageReturn {
             networkDown = true
           },
         }
-        const ok = editingItem.value
+        const savedItem = editingItem.value
           ? await historyCtx.updateMetric(editingItem.value.id, data, mutationOptions)
           : await historyCtx.createMetric(data as CreateBodyMetricData, mutationOptions)
 
-        if (ok) {
-          await refreshMirrorAfterOnlineWrite()
+        if (savedItem) {
+          await applyOnlineWriteResult(savedItem)
           isDialogVisible.value = false
           return
         }
@@ -275,7 +281,11 @@ export function useBodyMetricPage(): UseBodyMetricPageReturn {
       },
     })
     if (isDeleted) {
-      await refreshMirrorAfterOnlineWrite()
+      if (shouldUseLocalMirror.value) {
+        await removeRecord(entry.clientUuid)
+      } else {
+        await historyCtx.fetchBodyMetrics()
+      }
       return
     }
     if (networkDown) {

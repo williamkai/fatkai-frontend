@@ -1,3 +1,6 @@
+import { liveQuery, type Subscription } from 'dexie'
+
+import { offlineDb } from '@/core/offline/db'
 import { confirmAndDelete } from '@/core/ui/confirmDelete'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { financeBudgetAPI } from '../api'
@@ -6,14 +9,16 @@ import {
   createBudget as createLocalBudget,
   deleteBudget as deleteLocalBudget,
   listBudgets as listLocalBudgets,
+  removeRecord as removeLocalBudget,
   updateBudget as updateLocalBudget,
+  upsertFromServer,
 } from '../offline/budgetRepository'
 import {
   getByClientUuid as getLocalCategory,
   listCategories as listLocalCategories,
 } from '../offline/categoryRepository'
+import { toBudgetMirrorRecord } from '../offline/pullSync'
 import { localIdFromClientUuid } from '@/core/offline/localId'
-import { listTransactions as listLocalTransactions } from '../offline/transactionRepository'
 import type {
   FinanceBudgetMirrorRecord,
   FinanceTransactionMirrorRecord,
@@ -52,9 +57,14 @@ async function resolveCategoryClientUuid(categoryId: number): Promise<string | n
   return records.find((r) => localIdFromClientUuid(r.clientUuid) === categoryId)?.clientUuid ?? null
 }
 
-async function resolveClientUuid(id: number): Promise<string | null> {
+/** BudgetItem.id 是本機合成負數 id（見 mirrorToItem）時，反查回本地鏡像那筆完整記錄 */
+async function resolveBudgetRecord(id: number): Promise<FinanceBudgetMirrorRecord | null> {
   const records = await listLocalBudgets()
-  return records.find((r) => localIdFromClientUuid(r.clientUuid) === id)?.clientUuid ?? null
+  return records.find((r) => localIdFromClientUuid(r.clientUuid) === id) ?? null
+}
+
+async function resolveClientUuid(id: number): Promise<string | null> {
+  return (await resolveBudgetRecord(id))?.clientUuid ?? null
 }
 
 async function resolveBudgetItems(
@@ -85,6 +95,7 @@ async function mirrorToItem(record: FinanceBudgetMirrorRecord): Promise<BudgetIt
   }
   return {
     id: localIdFromClientUuid(record.clientUuid),
+    client_uuid: record.clientUuid,
     name: record.name,
     period_type: record.periodType,
     billing_start_day: record.billingStartDay,
@@ -142,6 +153,7 @@ export async function mirrorToSummary(
 
   const budget: BudgetItem = {
     id: localIdFromClientUuid(record.clientUuid),
+    client_uuid: record.clientUuid,
     name: record.name,
     period_type: record.periodType,
     billing_start_day: record.billingStartDay,
@@ -167,37 +179,52 @@ export async function mirrorToSummary(
 export function useFinanceBudgets(options?: UseFinanceBudgetsOptions): UseFinanceBudgetsReturn {
   const accessMode = useFinanceAccessMode()
 
-  const localList = ref<BudgetItem[]>([])
-  const isLocalLoading = ref(false)
-  const refreshLocal = async (): Promise<void> => {
-    isLocalLoading.value = true
-    try {
-      const records = await listLocalBudgets()
-      localList.value = await Promise.all(records.map((r) => mirrorToItem(r)))
-    } finally {
-      isLocalLoading.value = false
-    }
-  }
+  // 本地優先讀取：shouldReadLocalMirror 為 true 時（Local-Only 或已同步 + 本地鏡像偏好開啟）訂閱
+  // 本地鏡像，畫面永遠反映最新狀態，見 useFinanceAccounts.ts／useFinanceCategories.ts 的同一套設計。
+  // 預算清單／摘要都要額外解析 items 對應的分類，摘要還要合併交易資料才能算出花費，所以訂閱時用
+  // 同一個 liveQuery 一併查詢 budget／transaction 兩張表，任一張表有異動都會重新觸發；轉換過程是
+  // 非同步（要查分類），用 gen 計數器避免非同步結果依序落地時互相覆蓋（比照其他模組處理 API race
+  // 的 fetchGen 手法）。
+  const mirrorList = ref<BudgetItem[]>([])
+  const mirrorSummaries = ref<BudgetSummaryRead[]>([])
+  const isMirrorReady = ref(false)
+  let mirrorSubscription: Subscription | null = null
+  let mirrorGen = 0
 
-  const localSummaries = ref<BudgetSummaryRead[]>([])
-  const isLocalSummaryLoading = ref(false)
-  const refreshLocalSummaries = async (): Promise<void> => {
-    isLocalSummaryLoading.value = true
-    try {
-      const records = await listLocalBudgets()
-      const transactions = await listLocalTransactions()
-      const active = records.filter((r) => r.isActive)
-      localSummaries.value = await Promise.all(active.map((r) => mirrorToSummary(r, transactions)))
-    } finally {
-      isLocalSummaryLoading.value = false
-    }
-  }
+  onMounted(() => {
+    if (!accessMode.shouldReadLocalMirror.value) return
+    mirrorSubscription = liveQuery(async () => {
+      const budgets = await offlineDb.financeBudgetMirror.toArray()
+      const transactions = await offlineDb.financeTransactionMirror.toArray()
+      return { budgets, transactions }
+    }).subscribe({
+      next: ({ budgets, transactions }) => {
+        const gen = ++mirrorGen
+        void (async () => {
+          const list = await Promise.all(budgets.map((b) => mirrorToItem(b)))
+          const summaries = await Promise.all(
+            budgets.filter((b) => b.isActive).map((b) => mirrorToSummary(b, transactions)),
+          )
+          if (gen !== mirrorGen) return
+          mirrorList.value = list
+          mirrorSummaries.value = summaries
+          isMirrorReady.value = true
+        })()
+      },
+      error: (error) => {
+        console.error('[finance] 讀取預算本地鏡像失敗', error)
+      },
+    })
+  })
+
+  onUnmounted(() => {
+    mirrorSubscription?.unsubscribe()
+  })
 
   const {
     list: onlineList,
     isLoading: onlineLoading,
     fetchData: onlineFetch,
-    handleDelete: onlineHandleDelete,
   } = useBaseList<BudgetItem, BudgetQueryParams>(financeBudgetAPI, { page: 1, per_page: 100 })
 
   const onlineSummaries = ref<BudgetSummaryRead[]>([])
@@ -221,30 +248,26 @@ export function useFinanceBudgets(options?: UseFinanceBudgetsOptions): UseFinanc
     }
   }
 
-  const list = computed(() => (accessMode.isLocalOnly.value ? localList.value : onlineList.value))
+  const list = computed(() =>
+    accessMode.shouldReadLocalMirror.value ? mirrorList.value : onlineList.value,
+  )
   const isLoading = computed(() =>
-    accessMode.isLocalOnly.value ? isLocalLoading.value : onlineLoading.value,
+    accessMode.shouldReadLocalMirror.value ? !isMirrorReady.value : onlineLoading.value,
   )
   const summaries = computed(() =>
-    accessMode.isLocalOnly.value ? localSummaries.value : onlineSummaries.value,
+    accessMode.shouldReadLocalMirror.value ? mirrorSummaries.value : onlineSummaries.value,
   )
   const isSummaryLoading = computed(() =>
-    accessMode.isLocalOnly.value ? isLocalSummaryLoading.value : isOnlineSummaryLoading.value,
+    accessMode.shouldReadLocalMirror.value ? !isMirrorReady.value : isOnlineSummaryLoading.value,
   )
 
   const fetchData = async (): Promise<void> => {
-    if (accessMode.isLocalOnly.value) {
-      await refreshLocal()
-      return
-    }
+    if (accessMode.shouldReadLocalMirror.value) return // liveQuery 已經是即時反應式，沒有東西要手動拉
     await onlineFetch()
   }
 
   const fetchSummaries = async (): Promise<void> => {
-    if (accessMode.isLocalOnly.value) {
-      await refreshLocalSummaries()
-      return
-    }
+    if (accessMode.shouldReadLocalMirror.value) return
     await fetchOnlineSummaries()
   }
 
@@ -261,7 +284,6 @@ export function useFinanceBudgets(options?: UseFinanceBudgetsOptions): UseFinanc
           isActive: data.is_active ?? true,
           items,
         })
-        await refreshLocal()
         ElMessage.success('預算新增成功（本機儲存，未同步）')
         return true
       } catch (error) {
@@ -272,12 +294,16 @@ export function useFinanceBudgets(options?: UseFinanceBudgetsOptions): UseFinanc
 
     try {
       const response = await financeBudgetAPI.create(data)
-      if (!response.result) {
+      if (!response.result || !response.data) {
         ElMessage.error(response.message || '預算新增失敗')
         return false
       }
       ElMessage.success('預算新增成功')
-      await fetchData()
+      if (accessMode.shouldReadLocalMirror.value) {
+        await upsertFromServer(await toBudgetMirrorRecord(response.data))
+      } else {
+        await fetchData()
+      }
       return true
     } catch (error: unknown) {
       showComposableApiErrorToast(error, '預算新增失敗')
@@ -306,7 +332,6 @@ export function useFinanceBudgets(options?: UseFinanceBudgetsOptions): UseFinanc
           isActive: data.is_active,
           items,
         })
-        await refreshLocal()
         ElMessage.success('預算更新成功（本機儲存，未同步）')
         return true
       } catch (error) {
@@ -315,14 +340,30 @@ export function useFinanceBudgets(options?: UseFinanceBudgetsOptions): UseFinanc
       }
     }
 
+    // 已同步但仍讀本機鏡像（PWA standalone 等）時，list 給的是合成 id，打 API 前要換回真正的伺服器 id；
+    // 純線上（不讀本機鏡像）時 id 本來就是真正的伺服器 id，不用換。
+    let serverId = id
+    if (accessMode.shouldReadLocalMirror.value) {
+      const record = await resolveBudgetRecord(id)
+      if (record?.serverId == null) {
+        ElMessage.error('找不到該預算或尚未完成同步，請稍後再試')
+        return false
+      }
+      serverId = record.serverId
+    }
+
     try {
-      const response = await financeBudgetAPI.update(id, data)
-      if (!response.result) {
+      const response = await financeBudgetAPI.update(serverId, data)
+      if (!response.result || !response.data) {
         ElMessage.error(response.message || '預算更新失敗')
         return false
       }
       ElMessage.success('預算更新成功')
-      await fetchData()
+      if (accessMode.shouldReadLocalMirror.value) {
+        await upsertFromServer(await toBudgetMirrorRecord(response.data))
+      } else {
+        await fetchData()
+      }
       return true
     } catch (error: unknown) {
       showComposableApiErrorToast(error, '預算更新失敗')
@@ -341,14 +382,39 @@ export function useFinanceBudgets(options?: UseFinanceBudgetsOptions): UseFinanc
         {
           message: '確定要刪除此預算嗎？（本機儲存，未同步）',
           successMessage: '刪除成功',
-          afterSuccess: () => refreshLocal(),
         },
       )
       return
     }
 
-    await onlineHandleDelete(id, '確定要刪除此預算嗎？', (err) =>
-      showComposableApiErrorToast(err, '刪除失敗'),
+    let serverId = id
+    let clientUuidForRemoval: string | null = null
+    if (accessMode.shouldReadLocalMirror.value) {
+      const record = await resolveBudgetRecord(id)
+      if (record?.serverId == null) {
+        ElMessage.error('找不到該預算或尚未完成同步，請稍後再試')
+        return
+      }
+      serverId = record.serverId
+      clientUuidForRemoval = record.clientUuid
+    }
+
+    await confirmAndDelete(
+      async () => {
+        const response = await financeBudgetAPI.delete(serverId)
+        if (!response.result) {
+          ElMessage.error(response.message || '刪除失敗')
+          return false
+        }
+        if (clientUuidForRemoval) {
+          await removeLocalBudget(clientUuidForRemoval)
+        }
+        await fetchData()
+      },
+      {
+        message: '確定要刪除此預算嗎？',
+        onError: (err) => showComposableApiErrorToast(err, '刪除失敗'),
+      },
     )
   }
 

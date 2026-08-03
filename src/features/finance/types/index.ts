@@ -50,6 +50,8 @@ export interface AccountBriefRead {
 
 export interface AccountItem {
   id: number
+  /** 每個帳戶的穩定身分，不管線上線下建立都保證有（見 SyncUUIDMixin），本地鏡像拿它當主鍵 */
+  client_uuid: string
   name: string
   account_type: AccountType
   account_nature: AccountNature
@@ -66,7 +68,21 @@ export interface AccountItem {
   family_balance: number
   children: AccountBriefRead[]
   created_at: string
+  /** 供 Pull sync 判斷「有沒有更新」的游標欄位 */
   updated_at: string
+}
+
+/** `GET /v1/finance/accounts/sync` 專用：多帶 deleted_at，非 null 代表這筆已被刪除。v1 Local-Only
+ *  不支援帳戶階層，後端不會重算 is_leaf/family_balance/children，本地鏡像也不使用這幾個欄位。 */
+export interface AccountSyncItem extends AccountItem {
+  deleted_at: string | null
+}
+
+export interface AccountSyncParams {
+  /** 上次同步游標（ISO 時間字串）；省略代表本機尚無本地鏡像，取全部歷史 */
+  since?: string
+  page?: number
+  per_page?: number
 }
 
 export interface CreateAccountData {
@@ -124,6 +140,8 @@ export interface CategoryBriefRead {
 
 export interface CategoryItem {
   id: number
+  /** 每個自訂分類的穩定身分，不管線上線下建立都保證有（見 SyncUUIDMixin），本地鏡像拿它當主鍵 */
+  client_uuid: string
   name: string
   category_type: CategoryType
   icon: string | null
@@ -133,7 +151,21 @@ export interface CategoryItem {
   parent_id: number | null
   parent: CategoryBriefRead | null
   created_at: string
+  /** 供 Pull sync 判斷「有沒有更新」的游標欄位 */
   updated_at: string
+}
+
+/** `GET /v1/finance/categories/sync` 專用：多帶 deleted_at，非 null 代表這筆已被刪除。
+ *  只回傳「使用者自訂」分類，不含系統分類——系統分類請改用 listDefaults()。 */
+export interface CategorySyncItem extends CategoryItem {
+  deleted_at: string | null
+}
+
+export interface CategorySyncParams {
+  /** 上次同步游標（ISO 時間字串）；省略代表本機尚無本地鏡像，取全部歷史 */
+  since?: string
+  page?: number
+  per_page?: number
 }
 
 export interface CreateCategoryData {
@@ -166,6 +198,8 @@ export interface CategoryQueryParams {
 
 export interface TransactionItem {
   id: number
+  /** 每筆交易的穩定身分，不管線上線下建立都保證有（見 SyncUUIDMixin），本地鏡像拿它當主鍵 */
+  client_uuid: string
   account_id: number
   account: AccountBriefRead
   category_id: number | null
@@ -180,7 +214,19 @@ export interface TransactionItem {
   transfer_account_id: number | null
   transfer_account: AccountBriefRead | null
   created_at: string
+  /** 供 Pull sync 判斷「有沒有更新」的游標欄位 */
   updated_at: string
+}
+
+/** `GET /v1/finance/transactions/sync` 專用：多帶 deleted_at，非 null 代表這筆已被刪除。 */
+export interface TransactionSyncItem extends TransactionItem {
+  deleted_at: string | null
+}
+
+export interface TransactionSyncParams {
+  since?: string
+  page?: number
+  per_page?: number
 }
 
 export interface CreateTransactionData {
@@ -235,6 +281,8 @@ export interface BudgetItemRead {
 
 export interface BudgetItem {
   id: number
+  /** 每筆預算的穩定身分，不管線上線下建立都保證有（見 SyncUUIDMixin），本地鏡像拿它當主鍵 */
+  client_uuid: string
   name: string
   period_type: BudgetPeriodType
   billing_start_day: number
@@ -243,7 +291,20 @@ export interface BudgetItem {
   is_active: boolean
   items: BudgetItemRead[]
   created_at: string
+  /** 供 Pull sync 判斷「有沒有更新」的游標欄位 */
   updated_at: string
+}
+
+/** `GET /v1/finance/budgets/sync` 專用：多帶 deleted_at，非 null 代表這筆已被刪除。 */
+export interface BudgetSyncItem extends BudgetItem {
+  deleted_at: string | null
+}
+
+export interface BudgetSyncParams {
+  /** 上次同步游標（ISO 時間字串）；省略代表本機尚無本地鏡像，取全部歷史 */
+  since?: string
+  page?: number
+  per_page?: number
 }
 
 export interface BudgetItemSummaryRead {
@@ -298,6 +359,8 @@ export interface BudgetQueryParams {
 
 export interface GoalItem {
   id: number
+  /** 每筆目標的穩定身分，不管線上線下建立都保證有（見 SyncUUIDMixin），本地鏡像拿它當主鍵 */
+  client_uuid: string
   name: string
   /** API `ApiDecimal` → JSON number */
   target_amount: number
@@ -309,7 +372,19 @@ export interface GoalItem {
   note: string | null
   progress_percentage: number
   created_at: string
+  /** 供 Pull sync 判斷「有沒有更新」的游標欄位 */
   updated_at: string
+}
+
+/** `GET /v1/finance/goals/sync` 專用：多帶 deleted_at，非 null 代表這筆已被刪除。 */
+export interface GoalSyncItem extends GoalItem {
+  deleted_at: string | null
+}
+
+export interface GoalSyncParams {
+  since?: string
+  page?: number
+  per_page?: number
 }
 
 export interface CreateGoalData {

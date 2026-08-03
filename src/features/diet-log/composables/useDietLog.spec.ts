@@ -632,13 +632,37 @@ describe('useDietLog（本機優先分支：shouldUseLocalMirror = true）', () 
     unmount()
   })
 
-  it('shouldUseLocalMirror 與 shouldUseOnlinePath 同時為 true：線上直送寫入成功後補一次同步，本機鏡像才會反映', async () => {
+  it('shouldUseLocalMirror 與 shouldUseOnlinePath 同時為 true：線上直送成功後直接把 API 回應寫入本機鏡像，不打 /sync', async () => {
     // PWA 安裝＋同步開啟＋有網路的最常見狀態：讀走本機鏡像，寫卻直送 API，兩者互相獨立。
     mocks.shouldUseOnlinePath.value = true
-    mocks.createBatch.mockResolvedValue({ result: true, data: [] as DietLogItem[] })
-    mocks.update.mockResolvedValue({ result: true, data: {} })
+    const createdItem: DietLogItem = {
+      id: 20,
+      client_uuid: 'server-created-1',
+      food_item_id: 3,
+      record_at: '2026-07-25T04:00:00Z',
+      meal_type: 'breakfast',
+      meal_type_label: '早餐',
+      serving_count: 1,
+      snapshot_food_name: '雞胸肉',
+      snapshot_brand: null,
+      snapshot_unit: '份',
+      logged_calories: 165,
+      logged_protein: 31,
+      logged_fat: 3.6,
+      logged_carbs: 0,
+      logged_sodium: 74,
+      display_title: '雞胸肉',
+      updated_at: '2026-07-25T04:00:00Z',
+    }
+    const updatedItem: DietLogItem = {
+      ...createdItem,
+      id: 10,
+      client_uuid: 'c-10',
+      serving_count: 2,
+    }
+    mocks.createBatch.mockResolvedValue({ result: true, data: [createdItem] })
+    mocks.update.mockResolvedValue({ result: true, data: updatedItem })
     mocks.delete.mockResolvedValue({ result: true, data: undefined })
-    mocks.syncNow.mockResolvedValue(undefined)
     mocks.listOffline.mockResolvedValue([
       {
         clientUuid: 'food-1',
@@ -665,7 +689,7 @@ describe('useDietLog（本機優先分支：shouldUseLocalMirror = true）', () 
         syncStatus: 'synced',
       },
     ])
-    await offlineDb.dietLogMirror.put(mirrorRow({ serverId: 10 }))
+    await offlineDb.dietLogMirror.put(mirrorRow({ clientUuid: 'c-10', serverId: 10 }))
     const { state, unmount } = mountDietLog()
     await waitUntil(
       () => state.dashboard.value !== null && state.dashboard.value.meal_groups.length > 0,
@@ -675,15 +699,21 @@ describe('useDietLog（本機優先分支：shouldUseLocalMirror = true）', () 
       items: [{ food_item_id: 3, serving_count: 1, meal_type: 'breakfast' }],
     })
     expect(mocks.createBatch).toHaveBeenCalled()
-    expect(mocks.syncNow).toHaveBeenCalledTimes(1)
+    expect(mocks.syncNow).not.toHaveBeenCalled()
+    const createdRow = await offlineDb.dietLogMirror.get('server-created-1')
+    expect(createdRow?.syncStatus).toBe('synced')
+    expect(createdRow?.servingCount).toBe(1)
 
     await state.updateLog(10, { serving_count: 2 })
     expect(mocks.update).toHaveBeenCalled()
-    expect(mocks.syncNow).toHaveBeenCalledTimes(2)
+    expect(mocks.syncNow).not.toHaveBeenCalled()
+    const updatedRow = await offlineDb.dietLogMirror.get('c-10')
+    expect(updatedRow?.servingCount).toBe(2)
 
     await state.deleteLog(10)
     expect(mocks.delete).toHaveBeenCalled()
-    expect(mocks.syncNow).toHaveBeenCalledTimes(3)
+    expect(mocks.syncNow).not.toHaveBeenCalled()
+    expect(await offlineDb.dietLogMirror.get('c-10')).toBeUndefined()
 
     unmount()
   })

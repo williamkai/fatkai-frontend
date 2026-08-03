@@ -53,6 +53,7 @@ async function buildLocalDashboard(): Promise<FinanceDashboard> {
       const account = accounts.find((a) => a.clientUuid === tx.accountClientUuid)
       return {
         id: localIdFromClientUuid(tx.clientUuid),
+        client_uuid: tx.clientUuid,
         account_id: account ? localIdFromClientUuid(account.clientUuid) : 0,
         account: account
           ? {
@@ -84,6 +85,7 @@ async function buildLocalDashboard(): Promise<FinanceDashboard> {
     monthly_balance: monthlyIncome - monthlyExpense,
     accounts: accounts.map((account) => ({
       id: localIdFromClientUuid(account.clientUuid),
+      client_uuid: account.clientUuid,
       name: account.name,
       account_type: account.accountType,
       account_nature: account.accountNature,

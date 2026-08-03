@@ -7,7 +7,7 @@
 import { offlineDb } from '@/core/offline/db'
 import { bodyMetricAPI } from '../api'
 import type { BodyGoalType } from '@/features/user/types'
-import type { BodyMetricSyncItem } from '../types'
+import type { BodyMetricItem, BodyMetricSyncItem } from '../types'
 import { upsertFromServer } from './mirrorRepository'
 import type { BodyMetricMirrorRecord } from './types'
 
@@ -23,7 +23,9 @@ async function writeCursor(lastSyncedAt: string): Promise<void> {
   await offlineDb.syncMeta.put({ module: SYNC_MODULE_KEY, lastSyncedAt })
 }
 
-function toMirrorRecord(item: BodyMetricSyncItem): BodyMetricMirrorRecord {
+/** 只用到 base item 就有的欄位，接受 BodyMetricSyncItem 或 create/update 回應的 BodyMetricItem 皆可，
+ *  供 useBodyMetricPage.ts 線上直送成功後直接映射寫入本地鏡像，不用再多打一次 /sync。 */
+export function toMirrorRecord(item: BodyMetricItem): BodyMetricMirrorRecord {
   return {
     clientUuid: item.client_uuid,
     serverId: item.id,

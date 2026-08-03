@@ -7,14 +7,44 @@ import type {
 } from '../types'
 
 /**
- * Finance 的 Local-Only 資料生命週期跟其他 Cloud-Synced 模組不同：
- * - `local`：純本機建立，從未打算送到伺服器（`local_only_forced`／`local_only_by_choice` 期間新增的資料）。
- * - `pending_push`：使用者剛把同步開關打開，這筆本機資料正排隊等第一次回填推送（見 offline/backfill.ts）。
- * - `synced`：已成功推上伺服器（回填完成後）。之後不再由本機畫面讀取——`synced` 模式一律直接走既有線上
- *   API（見 useFinanceAccessMode.ts 的設計說明），本機列只是保留一份「回填當下」的快照，避免使用者
- *   之後把同步關掉時整批資料憑空消失。
+ * Finance 五個子項目（Account/Category/Budget/Goal/Transaction）都已拉齊成跟其他模組一致的
+ * 逐筆待送出佇列模型：
+ * - `pending_create`：本機新建立、還沒有 `serverId`，等待推送。
+ * - `pending_update`：已經同步過（有 `serverId`）但本機又修改，等待推送更新。
+ * - `synced`：已成功推上伺服器，且沒有待送出的異動。
+ * - `blocked`：推送時遇到 403，需要使用者手動重試（見 useModuleSyncMode.ts 其他模組的同一套語意）。
+ * Account 不支援真正刪除（只有 close/reactivate，本質是欄位更新），所以不需要 `pending_delete`；
+ * 其餘四個子項目都支援真正刪除，多一個 `pending_delete`。
  */
-export type FinanceLocalSyncStatus = 'local' | 'pending_push' | 'synced'
+export type FinanceAccountSyncStatus = 'synced' | 'pending_create' | 'pending_update' | 'blocked'
+/** Category 支援真正刪除，所以比 Account 多一個 `pending_delete`。 */
+export type FinanceCategorySyncStatus =
+  | 'synced'
+  | 'pending_create'
+  | 'pending_update'
+  | 'pending_delete'
+  | 'blocked'
+/** Budget 支援真正刪除，跟 Category 同一套五態。 */
+export type FinanceBudgetSyncStatus =
+  | 'synced'
+  | 'pending_create'
+  | 'pending_update'
+  | 'pending_delete'
+  | 'blocked'
+/** Goal 支援真正刪除，跟 Category/Budget 同一套五態。 */
+export type FinanceGoalSyncStatus =
+  | 'synced'
+  | 'pending_create'
+  | 'pending_update'
+  | 'pending_delete'
+  | 'blocked'
+/** Transaction 支援真正刪除，跟 Category/Budget/Goal 同一套五態。 */
+export type FinanceTransactionSyncStatus =
+  | 'synced'
+  | 'pending_create'
+  | 'pending_update'
+  | 'pending_delete'
+  | 'blocked'
 
 export interface OfflineAccountInput {
   name: string
@@ -39,7 +69,7 @@ export interface FinanceAccountMirrorRecord extends OfflineAccountInput {
   serverId: number | null
   currentBalance: number
   isClosed: boolean
-  syncStatus: FinanceLocalSyncStatus
+  syncStatus: FinanceAccountSyncStatus
 }
 
 export interface OfflineCategoryInput {
@@ -52,9 +82,9 @@ export interface OfflineCategoryInput {
 export interface FinanceCategoryMirrorRecord extends OfflineCategoryInput {
   clientUuid: string
   serverId: number | null
-  /** 本機沒有真正的系統分類（沒權限的裝置連 API 都打不到，見 defaultCategories.ts），一律 false */
+  /** 系統分類一律視為已同步，不會進入待送出佇列——見 categoryRepository.ts::buildSeedRecords */
   isSystem: boolean
-  syncStatus: FinanceLocalSyncStatus
+  syncStatus: FinanceCategorySyncStatus
 }
 
 export interface OfflineTransactionInput {
@@ -72,7 +102,7 @@ export interface OfflineTransactionInput {
 export interface FinanceTransactionMirrorRecord extends OfflineTransactionInput {
   clientUuid: string
   serverId: number | null
-  syncStatus: FinanceLocalSyncStatus
+  syncStatus: FinanceTransactionSyncStatus
 }
 
 export interface OfflineBudgetItemInput {
@@ -93,7 +123,7 @@ export interface OfflineBudgetInput {
 export interface FinanceBudgetMirrorRecord extends OfflineBudgetInput {
   clientUuid: string
   serverId: number | null
-  syncStatus: FinanceLocalSyncStatus
+  syncStatus: FinanceBudgetSyncStatus
 }
 
 export interface OfflineGoalInput {
@@ -112,5 +142,5 @@ export interface FinanceGoalMirrorRecord extends OfflineGoalInput {
   clientUuid: string
   serverId: number | null
   status: GoalStatus
-  syncStatus: FinanceLocalSyncStatus
+  syncStatus: FinanceGoalSyncStatus
 }

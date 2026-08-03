@@ -17,6 +17,7 @@ import type {
 export function createFinanceAccount(overrides: Partial<AccountItem> = {}): AccountItem {
   return {
     id: 1,
+    client_uuid: 'fixture-account-uuid-1',
     name: '日常帳戶',
     account_type: 'bank',
     account_nature: 'asset',
@@ -40,6 +41,7 @@ export function createFinanceAccount(overrides: Partial<AccountItem> = {}): Acco
 export function createFinanceCategory(overrides: Partial<CategoryItem> = {}): CategoryItem {
   return {
     id: 3,
+    client_uuid: 'fixture-category-uuid-1',
     name: '餐飲',
     category_type: 'expense',
     icon: null,
@@ -59,6 +61,7 @@ export function createFinanceTransaction(
 ): TransactionItem {
   return {
     id: 9,
+    client_uuid: 'fixture-transaction-uuid-1',
     account_id: 1,
     account: {
       id: 1,
@@ -111,6 +114,7 @@ export function createTransactionPayload(): CreateTransactionData {
 export function createFinanceBudget(overrides: Partial<BudgetItem> = {}): BudgetItem {
   return {
     id: 5,
+    client_uuid: 'fixture-budget-uuid-1',
     name: '每月生活預算',
     period_type: 'monthly',
     billing_start_day: 1,
@@ -172,6 +176,7 @@ export function createBudgetPayload(): CreateBudgetData {
 export function createFinanceGoal(overrides: Partial<GoalItem> = {}): GoalItem {
   return {
     id: 8,
+    client_uuid: 'fixture-goal-uuid-1',
     name: '旅遊基金',
     target_amount: 100000,
     current_amount: 25000,

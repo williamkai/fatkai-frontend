@@ -1,7 +1,11 @@
 /**
- * App 啟動／連線恢復時的同步協調層：打一次跨模組 checkpoint（/v1/sync/status），
- * 只對本機 sync_meta 游標落後、且使用者開啟該模組同步開關的模組，才呼叫該模組既有的
- * offline/pullSync.ts::syncFromServer()。單一模組失敗不擋其他模組。
+ * App 啟動／連線恢復時的同步協調層：先把每個模組本機待送出的離線草稿推上去（沒有草稿時
+ * 內部 listPending() 回傳空陣列，等於零額外 API 呼叫），再打一次跨模組 checkpoint
+ * （/v1/sync/status），只對本機 sync_meta 游標落後、且使用者開啟該模組同步開關的模組，
+ * 才呼叫該模組既有的 offline/pullSync.ts::syncFromServer()。單一模組失敗不擋其他模組。
+ *
+ * 這是全站唯一自動觸發背景同步的地方：各模組 useXSync.ts composable 不再各自於
+ * onMounted／shouldUseOnlinePath 變動時重複觸發，避免每次進頁面都打一次 API。
  */
 import { useAuthStore } from '@/stores/auth'
 import { useSyncSettingsStore } from '@/stores/syncSettings'
@@ -13,57 +17,129 @@ import {
   SYNC_MODULE_KEY as BODY_METRIC_META_KEY,
   syncFromServer as syncBodyMetricFromServer,
 } from '@/features/body-metric/offline/pullSync'
+import { pushAllPendingBodyMetric } from '@/features/body-metric/offline/pushQueue'
 import {
   SYNC_MODULE_KEY as FOOD_CATALOG_META_KEY,
   syncFromServer as syncFoodCatalogFromServer,
 } from '@/features/food-library/offline/pullSync'
+import { pushAllPendingFood } from '@/features/food-library/offline/pushQueue'
 import {
   SYNC_MODULE_KEY as EXERCISE_CATALOG_META_KEY,
   syncFromServer as syncExerciseCatalogFromServer,
 } from '@/features/exercise-library/offline/pullSync'
+import { pushAllPendingExercises } from '@/features/exercise-library/offline/pushQueue'
 import {
   SYNC_MODULE_KEY as DIET_LOG_META_KEY,
   syncFromServer as syncDietLogFromServer,
 } from '@/features/diet-log/offline/pullSync'
+import { pushAllPendingDietLogs } from '@/features/diet-log/offline/pushQueue'
 import {
   SYNC_MODULE_KEY as WORKOUT_LOG_META_KEY,
   syncFromServer as syncWorkoutLogFromServer,
 } from '@/features/workout-log/offline/pullSync'
+import { pushAllPendingWorkoutLogs } from '@/features/workout-log/offline/pushQueue'
+import {
+  SYNC_MODULE_KEY as FINANCE_ACCOUNT_META_KEY,
+  SYNC_MODULE_KEY_BUDGET as FINANCE_BUDGET_META_KEY,
+  SYNC_MODULE_KEY_CATEGORY as FINANCE_CATEGORY_META_KEY,
+  SYNC_MODULE_KEY_GOAL as FINANCE_GOAL_META_KEY,
+  SYNC_MODULE_KEY_TRANSACTION as FINANCE_TRANSACTION_META_KEY,
+  syncBudgetFromServer as syncFinanceBudgetFromServer,
+  syncCategoryFromServer as syncFinanceCategoryFromServer,
+  syncFromServer as syncFinanceAccountFromServer,
+  syncGoalFromServer as syncFinanceGoalFromServer,
+  syncTransactionFromServer as syncFinanceTransactionFromServer,
+} from '@/features/finance/offline/pullSync'
+import {
+  pushAllPendingAccounts as pushAllPendingFinanceAccounts,
+  pushAllPendingBudgets as pushAllPendingFinanceBudgets,
+  pushAllPendingCategories as pushAllPendingFinanceCategories,
+  pushAllPendingGoals as pushAllPendingFinanceGoals,
+  pushAllPendingTransactions as pushAllPendingFinanceTransactions,
+} from '@/features/finance/offline/pushQueue'
 
 interface ModuleSyncEntry {
-  metaKey: string
+  /** 大多模組只有一個游標；Finance 底下有 5 張獨立資料表，各自一個游標，任一張落後就要重新同步。 */
+  metaKeys: string[]
+  pushPending: () => Promise<unknown>
   syncFromServer: () => Promise<void>
+}
+
+/** Finance 底下有 5 個獨立子項目（帳戶/分類/預算/目標/交易），對外只有一個 ModuleCode.FINANCE。
+ *  依 FK 依賴順序處理：Account／Category 是互相獨立的根節點，Budget／Goal 依賴它們，
+ *  Transaction 依賴 Account／Category 且獨立於 Budget／Goal，所以排最後。任一子項目失敗不擋
+ *  其餘子項目（各自內部已有自己的 try 語意，這裡只是循序呼叫）。 */
+async function pushAllPendingFinance(): Promise<{ networkDown: boolean }> {
+  const pushers = [
+    pushAllPendingFinanceAccounts,
+    pushAllPendingFinanceCategories,
+    pushAllPendingFinanceBudgets,
+    pushAllPendingFinanceGoals,
+    pushAllPendingFinanceTransactions,
+  ]
+  for (const push of pushers) {
+    const result = await push()
+    if (result.networkDown) return { networkDown: true }
+  }
+  return { networkDown: false }
+}
+
+async function syncFinanceFromServer(): Promise<void> {
+  await syncFinanceAccountFromServer()
+  await syncFinanceCategoryFromServer()
+  await syncFinanceBudgetFromServer()
+  await syncFinanceGoalFromServer()
+  await syncFinanceTransactionFromServer()
 }
 
 const MODULE_SYNC_TABLE: Partial<Record<SystemModuleCode, ModuleSyncEntry>> = {
   [SystemModuleCode.BODY_METRIC]: {
-    metaKey: BODY_METRIC_META_KEY,
+    metaKeys: [BODY_METRIC_META_KEY],
+    pushPending: pushAllPendingBodyMetric,
     syncFromServer: syncBodyMetricFromServer,
   },
   [SystemModuleCode.FOOD_LIB]: {
-    metaKey: FOOD_CATALOG_META_KEY,
+    metaKeys: [FOOD_CATALOG_META_KEY],
+    pushPending: pushAllPendingFood,
     syncFromServer: syncFoodCatalogFromServer,
   },
   [SystemModuleCode.EXERCISE_LIB]: {
-    metaKey: EXERCISE_CATALOG_META_KEY,
+    metaKeys: [EXERCISE_CATALOG_META_KEY],
+    pushPending: pushAllPendingExercises,
     syncFromServer: syncExerciseCatalogFromServer,
   },
   [SystemModuleCode.DIET_LOG]: {
-    metaKey: DIET_LOG_META_KEY,
+    metaKeys: [DIET_LOG_META_KEY],
+    pushPending: pushAllPendingDietLogs,
     syncFromServer: syncDietLogFromServer,
   },
   [SystemModuleCode.WORKOUT_LOG]: {
-    metaKey: WORKOUT_LOG_META_KEY,
+    metaKeys: [WORKOUT_LOG_META_KEY],
+    pushPending: pushAllPendingWorkoutLogs,
     syncFromServer: syncWorkoutLogFromServer,
+  },
+  [SystemModuleCode.FINANCE]: {
+    metaKeys: [
+      FINANCE_ACCOUNT_META_KEY,
+      FINANCE_CATEGORY_META_KEY,
+      FINANCE_BUDGET_META_KEY,
+      FINANCE_GOAL_META_KEY,
+      FINANCE_TRANSACTION_META_KEY,
+    ],
+    pushPending: pushAllPendingFinance,
+    syncFromServer: syncFinanceFromServer,
   },
 }
 
-/** latest_updated_at 為 null 代表伺服器端尚無資料；本機游標不存在或落後於伺服器才需要同步 */
+/** latest_updated_at 為 null 代表伺服器端尚無資料；任一游標不存在或落後於伺服器才需要同步 */
 async function needsSync(entry: ModuleSyncEntry, latestUpdatedAt: string | null): Promise<boolean> {
   if (latestUpdatedAt === null) return false
-  const meta = await offlineDb.syncMeta.get(entry.metaKey)
-  const lastSyncedAt = meta?.lastSyncedAt ?? null
-  return lastSyncedAt === null || latestUpdatedAt > lastSyncedAt
+  for (const metaKey of entry.metaKeys) {
+    const meta = await offlineDb.syncMeta.get(metaKey)
+    const lastSyncedAt = meta?.lastSyncedAt ?? null
+    if (lastSyncedAt === null || latestUpdatedAt > lastSyncedAt) return true
+  }
+  return false
 }
 
 async function syncModuleIfNeeded(item: SyncStatusItem): Promise<void> {
@@ -74,6 +150,9 @@ async function syncModuleIfNeeded(item: SyncStatusItem): Promise<void> {
   if (!syncSettingsStore.isSyncEnabled(item.module)) return
 
   try {
+    // 伺服器永遠權威：本機異動先推上去，才比對 checkpoint、有更新才拉，避免拉下來的舊資料
+    // 蓋掉剛推上去、鏡像裡還沒反映的內容。
+    await entry.pushPending()
     if (await needsSync(entry, item.latest_updated_at)) {
       await entry.syncFromServer()
     }

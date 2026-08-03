@@ -34,7 +34,7 @@ function assetAccount(
     note: null,
     creditCardSettings: null,
     isClosed: false,
-    syncStatus: 'local',
+    syncStatus: 'pending_create',
     ...overrides,
   }
 }
@@ -55,11 +55,11 @@ describe('goalRepository CRUD', () => {
     await offlineDb.financeGoalMirror.clear()
   })
 
-  it('createGoal 初始狀態為 active，產生 clientUuid／serverId:null', async () => {
+  it('createGoal 初始狀態為 active，產生 clientUuid／serverId:null／syncStatus:pending_create', async () => {
     const record = await createGoal(goalInput())
     expect(record.status).toBe('active')
     expect(record.serverId).toBeNull()
-    expect(record.syncStatus).toBe('local')
+    expect(record.syncStatus).toBe('pending_create')
     expect(await getByClientUuid(record.clientUuid)).toEqual(record)
   })
 
@@ -76,10 +76,24 @@ describe('goalRepository CRUD', () => {
     expect(archived?.status).toBe('archived')
   })
 
-  it('deleteGoal 直接移除（本機無軟刪除概念）', async () => {
+  it('deleteGoal：從沒推送過（serverId 為 null）直接整列刪除', async () => {
     const record = await createGoal(goalInput())
     await deleteGoal(record.clientUuid)
     expect(await getByClientUuid(record.clientUuid)).toBeUndefined()
+  })
+
+  it('deleteGoal：已經同步過（有 serverId）改標記 pending_delete，不立即整列刪除', async () => {
+    const record = await createGoal(goalInput())
+    await offlineDb.financeGoalMirror.update(record.clientUuid, {
+      serverId: 9,
+      syncStatus: 'synced',
+    })
+
+    await deleteGoal(record.clientUuid)
+
+    const updated = await getByClientUuid(record.clientUuid)
+    expect(updated?.syncStatus).toBe('pending_delete')
+    expect(updated?.serverId).toBe(9)
   })
 })
 

@@ -48,6 +48,8 @@ declare global {
   const mapStores: typeof import('pinia').mapStores
   const mapWritableState: typeof import('pinia').mapWritableState
   const markRaw: typeof import('vue').markRaw
+  const mirrorToItem: typeof import('./features/finance/composables/useFinanceGoals').mirrorToItem
+  const mirrorToSummary: typeof import('./features/finance/composables/useFinanceBudgets').mirrorToSummary
   const nextTick: typeof import('vue').nextTick
   const normalizeDietSearchKeywords: typeof import('./features/user/composables/userPreferencesSession').normalizeDietSearchKeywords
   const onActivated: typeof import('vue').onActivated
@@ -123,17 +125,22 @@ declare global {
   const useExerciseList: typeof import('./features/exercise-library/composables/useExerciseList').useExerciseList
   const useFinanceAccessMode: typeof import('./features/finance/composables/useFinanceAccessMode').useFinanceAccessMode
   const useFinanceAccountPageFlow: typeof import('./features/finance/composables/useFinanceAccountPageFlow').useFinanceAccountPageFlow
+  const useFinanceAccountSync: typeof import('./features/finance/composables/useFinanceAccountSync').useFinanceAccountSync
   const useFinanceAccounts: typeof import('./features/finance/composables/useFinanceAccounts').useFinanceAccounts
   const useFinanceBudgetPageFlow: typeof import('./features/finance/composables/useFinanceBudgetPageFlow').useFinanceBudgetPageFlow
+  const useFinanceBudgetSync: typeof import('./features/finance/composables/useFinanceBudgetSync').useFinanceBudgetSync
   const useFinanceBudgets: typeof import('./features/finance/composables/useFinanceBudgets').useFinanceBudgets
   const useFinanceCategories: typeof import('./features/finance/composables/useFinanceCategories').useFinanceCategories
   const useFinanceCategoryPageFlow: typeof import('./features/finance/composables/useFinanceCategoryPageFlow').useFinanceCategoryPageFlow
+  const useFinanceCategorySync: typeof import('./features/finance/composables/useFinanceCategorySync').useFinanceCategorySync
   const useFinanceDashboard: typeof import('./features/finance/composables/useFinanceDashboard').useFinanceDashboard
   const useFinanceGoalPageFlow: typeof import('./features/finance/composables/useFinanceGoalPageFlow').useFinanceGoalPageFlow
+  const useFinanceGoalSync: typeof import('./features/finance/composables/useFinanceGoalSync').useFinanceGoalSync
   const useFinanceGoals: typeof import('./features/finance/composables/useFinanceGoals').useFinanceGoals
   const useFinancePrivacy: typeof import('./features/finance/composables/useFinancePrivacy').useFinancePrivacy
   const useFinanceReports: typeof import('./features/finance/composables/useFinanceReports').useFinanceReports
   const useFinanceTransactionPageFlow: typeof import('./features/finance/composables/useFinanceTransactionPageFlow').useFinanceTransactionPageFlow
+  const useFinanceTransactionSync: typeof import('./features/finance/composables/useFinanceTransactionSync').useFinanceTransactionSync
   const useFinanceTransactions: typeof import('./features/finance/composables/useFinanceTransactions').useFinanceTransactions
   const useFoodCatalogSync: typeof import('./features/food-library/composables/useFoodCatalogSync').useFoodCatalogSync
   const useFoodLibraryPage: typeof import('./features/food-library/composables/useFoodLibraryPage').useFoodLibraryPage
@@ -143,6 +150,7 @@ declare global {
   const useHomeHubSections: typeof import('./features/home/composables/useHomeHubSections').useHomeHubSections
   const useId: typeof import('vue').useId
   const useLink: typeof import('vue-router').useLink
+  const useLocalMirrorPreferenceStore: typeof import('./stores/localMirrorPreference').useLocalMirrorPreferenceStore
   const useLoginFlow: typeof import('./features/auth/composables/useLoginFlow').useLoginFlow
   const useModel: typeof import('vue').useModel
   const useNote: typeof import('./features/note/composables/useNote').useNote
@@ -168,6 +176,7 @@ declare global {
   const useSiteFeatureMenu: typeof import('./composables/useSiteFeatureMenu').useSiteFeatureMenu
   const useSiteGuideModuleCta: typeof import('./features/home/composables/useSiteGuide').useSiteGuideModuleCta
   const useSlots: typeof import('vue').useSlots
+  const useSyncPreferenceOnboarding: typeof import('./features/onboarding/composables/useSyncPreferenceOnboarding').useSyncPreferenceOnboarding
   const useSyncSettingsStore: typeof import('./stores/syncSettings').useSyncSettingsStore
   const useTemplateRef: typeof import('vue').useTemplateRef
   const useThemeStore: typeof import('./stores/theme').useThemeStore
@@ -346,6 +355,9 @@ declare global {
   export type { UseFinanceAccountPageFlowReturn } from './features/finance/composables/useFinanceAccountPageFlow'
   import('./features/finance/composables/useFinanceAccountPageFlow')
   // @ts-ignore
+  export type { UseFinanceAccountSyncReturn } from './features/finance/composables/useFinanceAccountSync'
+  import('./features/finance/composables/useFinanceAccountSync')
+  // @ts-ignore
   export type {
     UseFinanceAccountsOptions,
     CreateChildAccountWithTransferData,
@@ -355,6 +367,9 @@ declare global {
   // @ts-ignore
   export type { UseFinanceBudgetPageFlowReturn } from './features/finance/composables/useFinanceBudgetPageFlow'
   import('./features/finance/composables/useFinanceBudgetPageFlow')
+  // @ts-ignore
+  export type { UseFinanceBudgetSyncReturn } from './features/finance/composables/useFinanceBudgetSync'
+  import('./features/finance/composables/useFinanceBudgetSync')
   // @ts-ignore
   export type {
     UseFinanceBudgetsOptions,
@@ -371,6 +386,9 @@ declare global {
   export type { UseFinanceCategoryPageFlowReturn } from './features/finance/composables/useFinanceCategoryPageFlow'
   import('./features/finance/composables/useFinanceCategoryPageFlow')
   // @ts-ignore
+  export type { UseFinanceCategorySyncReturn } from './features/finance/composables/useFinanceCategorySync'
+  import('./features/finance/composables/useFinanceCategorySync')
+  // @ts-ignore
   export type { UseFinanceDashboardReturn } from './features/finance/composables/useFinanceDashboard'
   import('./features/finance/composables/useFinanceDashboard')
   // @ts-ignore
@@ -379,6 +397,9 @@ declare global {
     UseFinanceGoalPageFlowReturn,
   } from './features/finance/composables/useFinanceGoalPageFlow'
   import('./features/finance/composables/useFinanceGoalPageFlow')
+  // @ts-ignore
+  export type { UseFinanceGoalSyncReturn } from './features/finance/composables/useFinanceGoalSync'
+  import('./features/finance/composables/useFinanceGoalSync')
   // @ts-ignore
   export type {
     UseFinanceGoalsOptions,
@@ -397,6 +418,9 @@ declare global {
     UseFinanceTransactionPageFlowReturn,
   } from './features/finance/composables/useFinanceTransactionPageFlow'
   import('./features/finance/composables/useFinanceTransactionPageFlow')
+  // @ts-ignore
+  export type { UseFinanceTransactionSyncReturn } from './features/finance/composables/useFinanceTransactionSync'
+  import('./features/finance/composables/useFinanceTransactionSync')
   // @ts-ignore
   export type {
     UseFinanceTransactionsOptions,
@@ -469,6 +493,12 @@ declare global {
   import('./features/onboarding/composables/useOnboardingWizard')
   // @ts-ignore
   export type {
+    SyncPreferenceModuleRow,
+    UseSyncPreferenceOnboardingReturn,
+  } from './features/onboarding/composables/useSyncPreferenceOnboarding'
+  import('./features/onboarding/composables/useSyncPreferenceOnboarding')
+  // @ts-ignore
+  export type {
     UseDietGoalHintsOptions,
     UseDietGoalHintsReturn,
   } from './features/user/composables/useDietGoalHints'
@@ -515,6 +545,9 @@ declare global {
   // @ts-ignore
   export type { WorkoutExerciseGroup } from './features/workout-log/composables/workoutSetDisplay'
   import('./features/workout-log/composables/workoutSetDisplay')
+  // @ts-ignore
+  export type { LocalMirrorPreference } from './stores/localMirrorPreference'
+  import('./stores/localMirrorPreference')
   // @ts-ignore
   export type { AppTheme } from './stores/theme'
   import('./stores/theme')

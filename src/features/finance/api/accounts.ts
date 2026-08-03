@@ -4,6 +4,8 @@ import { FINANCE_LOAD_ALL_PER_PAGE } from '../constants'
 import type {
   AccountItem,
   AccountQueryParams,
+  AccountSyncItem,
+  AccountSyncParams,
   CloseAccountData,
   CreateAccountData,
   PartitionAccountData,
@@ -14,6 +16,13 @@ export const financeAccountAPI = {
   list: (params?: AccountQueryParams) => {
     return request.get<PaginatedData<AccountItem>>('/v1/finance/accounts/', {
       params: { per_page: FINANCE_LOAD_ALL_PER_PAGE, ...params },
+    })
+  },
+
+  /** 本地鏡像 Pull sync 用：依 updated_at 游標分頁取得異動（含已刪除） */
+  sync: (params?: AccountSyncParams) => {
+    return request.get<PaginatedData<AccountSyncItem>>('/v1/finance/accounts/sync', {
+      params,
     })
   },
 

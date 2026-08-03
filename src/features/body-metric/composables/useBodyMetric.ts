@@ -41,12 +41,12 @@ export interface UseBodyMetricReturn {
   createMetric: (
     data: CreateBodyMetricData,
     options?: UseBodyMetricMutationOptions,
-  ) => Promise<boolean>
+  ) => Promise<BodyMetricItem | null>
   updateMetric: (
     id: number,
     data: UpdateBodyMetricData,
     options?: UseBodyMetricMutationOptions,
-  ) => Promise<boolean>
+  ) => Promise<BodyMetricItem | null>
   deleteMetric: (id: number, options?: UseBodyMetricMutationOptions) => Promise<boolean>
   setDateRange: (start: string, end: string) => void
 }
@@ -135,44 +135,42 @@ export function useBodyMetric(options?: UseBodyMetricOptions): UseBodyMetricRetu
   const createMetric = async (
     data: CreateBodyMetricData,
     options?: UseBodyMetricMutationOptions,
-  ) => {
+  ): Promise<BodyMetricItem | null> => {
     try {
       const response = await bodyMetricAPI.create(data)
-      if (!response.result) {
+      if (!response.result || !response.data) {
         ElMessage.error(response.message || '新增失敗，請稍後再試')
-        return false
+        return null
       }
       ElMessage.success('已新增身體數據')
-      await fetchBodyMetrics()
-      return true
+      return response.data
     } catch (error) {
       if (error instanceof AppError && error.status === 0) {
         await options?.onNetworkDown?.()
       }
       showComposableApiErrorToast(error, '新增失敗，請稍後再試')
-      return false
+      return null
     }
   }
   const updateMetric = async (
     id: number,
     data: UpdateBodyMetricData,
     options?: UseBodyMetricMutationOptions,
-  ) => {
+  ): Promise<BodyMetricItem | null> => {
     try {
       const response = await bodyMetricAPI.update(id, data)
-      if (!response.result) {
+      if (!response.result || !response.data) {
         ElMessage.error(response.message || '更新失敗，請稍後再試')
-        return false
+        return null
       }
       ElMessage.success('已更新身體數據')
-      await fetchBodyMetrics()
-      return true
+      return response.data
     } catch (error) {
       if (error instanceof AppError && error.status === 0) {
         await options?.onNetworkDown?.()
       }
       showComposableApiErrorToast(error, '更新失敗，請稍後再試')
-      return false
+      return null
     }
   }
 
@@ -190,7 +188,6 @@ export function useBodyMetric(options?: UseBodyMetricOptions): UseBodyMetricRetu
         message: '確定要刪除這筆身體數據嗎？',
         successMessage: '已刪除',
         errorFallback: '刪除失敗，請稍後再試',
-        afterSuccess: () => fetchBodyMetrics(),
         onError: async (err) => {
           if (err instanceof AppError && err.status === 0) {
             await options?.onNetworkDown?.()

@@ -17,19 +17,29 @@ export interface UseFinanceAccessModeReturn {
   hasModulePermission: ComputedRef<boolean>
   isLocalOnly: ComputedRef<boolean>
   isSyncEnabled: ComputedRef<boolean>
+  /** 未同步強制走本地；已同步時才看全域裝置讀取偏好（PWA standalone／使用者手動選本機優先）。
+   *  Account／Category／Budget／Goal／Transaction 五個子項目都已接上這個旗標。 */
+  shouldReadLocalMirror: ComputedRef<boolean>
   setSyncEnabled: (enabled: boolean) => void
 }
 
 /** 薄封裝：Finance 是 `useModuleSyncMode` 廣義化前的第一個消費者，行為完全對齊 */
 export function useFinanceAccessMode(): UseFinanceAccessModeReturn {
-  const { mode, hasModulePermission, isLocalOnly, isSyncEnabled, setSyncEnabled } =
-    useModuleSyncMode(SystemModuleCode.FINANCE)
+  const {
+    mode,
+    hasModulePermission,
+    isLocalOnly,
+    isSyncEnabled,
+    shouldReadLocalMirror,
+    setSyncEnabled,
+  } = useModuleSyncMode(SystemModuleCode.FINANCE)
 
   return {
     mode,
     hasModulePermission,
     isLocalOnly,
     isSyncEnabled,
+    shouldReadLocalMirror,
     setSyncEnabled,
   }
 }

@@ -22,11 +22,19 @@ export async function getByClientUuid(
   return offlineDb.financeBudgetMirror.get(clientUuid)
 }
 
+/** 已經有 serverId（同步過）的欄位更新才標記 pending_update；還沒同步過就維持 pending_create，
+ *  比照 body-metric/offline/mirrorRepository.ts 的 updateDraft 判斷邏輯。 */
+function nextSyncStatus(
+  existing: FinanceBudgetMirrorRecord,
+): FinanceBudgetMirrorRecord['syncStatus'] {
+  return existing.serverId == null ? 'pending_create' : 'pending_update'
+}
+
 export async function createBudget(input: OfflineBudgetInput): Promise<FinanceBudgetMirrorRecord> {
   const record: FinanceBudgetMirrorRecord = {
     clientUuid: crypto.randomUUID(),
     serverId: null,
-    syncStatus: 'local',
+    syncStatus: 'pending_create',
     ...input,
   }
   await offlineDb.financeBudgetMirror.put(record)
@@ -56,12 +64,46 @@ export async function updateBudget(
       patch.totalLimitAmount !== undefined ? patch.totalLimitAmount : existing.totalLimitAmount,
     isActive: patch.isActive ?? existing.isActive,
     items: patch.items ?? existing.items,
+    syncStatus: nextSyncStatus(existing),
   }
   await offlineDb.financeBudgetMirror.put(updated)
   return updated
 }
 
+/** 從沒推送過（serverId 為 null）直接整列刪除；已經同步過的原地標記 pending_delete，
+ *  等下次 push 時才真的呼叫 API 刪除——比照其他模組的 deleteDraft 判斷邏輯。 */
 export async function deleteBudget(clientUuid: string): Promise<void> {
+  const existing = await getByClientUuid(clientUuid)
+  if (!existing) return
+  if (existing.serverId == null) {
+    await offlineDb.financeBudgetMirror.delete(clientUuid)
+    return
+  }
+  await offlineDb.financeBudgetMirror.update(clientUuid, { syncStatus: 'pending_delete' })
+}
+
+export async function listPending(): Promise<FinanceBudgetMirrorRecord[]> {
+  return offlineDb.financeBudgetMirror.where('syncStatus').notEqual('synced').toArray()
+}
+
+export async function setStatus(
+  clientUuid: string,
+  syncStatus: FinanceBudgetMirrorRecord['syncStatus'],
+): Promise<void> {
+  await offlineDb.financeBudgetMirror.update(clientUuid, { syncStatus })
+}
+
+/** Push 成功後：原地把這筆標成 synced，帶入伺服器 id，不刪除——鏡像要永久留著 */
+export async function markSynced(clientUuid: string, serverId: number): Promise<void> {
+  await offlineDb.financeBudgetMirror.update(clientUuid, { serverId, syncStatus: 'synced' })
+}
+
+/** Pull sync／線上直送成功後直接映射寫入用：整列覆蓋 */
+export async function upsertFromServer(record: FinanceBudgetMirrorRecord): Promise<void> {
+  await offlineDb.financeBudgetMirror.put(record)
+}
+
+export async function removeRecord(clientUuid: string): Promise<void> {
   await offlineDb.financeBudgetMirror.delete(clientUuid)
 }
 

@@ -40,12 +40,18 @@ export async function assertNoActiveGoalOnAccount(
   if (conflict) throw new Error('此帳戶已有未封存的財務目標，請先封存後再操作')
 }
 
+/** 已經有 serverId（同步過）的欄位更新才標記 pending_update；還沒同步過就維持 pending_create，
+ *  比照 body-metric/offline/mirrorRepository.ts 的 updateDraft 判斷邏輯。 */
+function nextSyncStatus(existing: FinanceGoalMirrorRecord): FinanceGoalMirrorRecord['syncStatus'] {
+  return existing.serverId == null ? 'pending_create' : 'pending_update'
+}
+
 export async function createGoal(input: OfflineGoalInput): Promise<FinanceGoalMirrorRecord> {
   const record: FinanceGoalMirrorRecord = {
     clientUuid: crypto.randomUUID(),
     serverId: null,
     status: 'active',
-    syncStatus: 'local',
+    syncStatus: 'pending_create',
     ...input,
   }
   await offlineDb.financeGoalMirror.put(record)
@@ -75,6 +81,7 @@ export async function updateGoal(
     targetDate: patch.targetDate !== undefined ? patch.targetDate : existing.targetDate,
     note: patch.note !== undefined ? patch.note : existing.note,
     status: patch.status ?? existing.status,
+    syncStatus: nextSyncStatus(existing),
   }
   await offlineDb.financeGoalMirror.put(updated)
   return updated
@@ -84,7 +91,40 @@ export async function archiveGoal(clientUuid: string): Promise<FinanceGoalMirror
   return updateGoal(clientUuid, { status: 'archived' })
 }
 
+/** 從沒推送過（serverId 為 null）直接整列刪除；已經同步過的原地標記 pending_delete，
+ *  等下次 push 時才真的呼叫 API 刪除——比照其他模組的 deleteDraft 判斷邏輯。 */
 export async function deleteGoal(clientUuid: string): Promise<void> {
+  const existing = await getByClientUuid(clientUuid)
+  if (!existing) return
+  if (existing.serverId == null) {
+    await offlineDb.financeGoalMirror.delete(clientUuid)
+    return
+  }
+  await offlineDb.financeGoalMirror.update(clientUuid, { syncStatus: 'pending_delete' })
+}
+
+export async function listPending(): Promise<FinanceGoalMirrorRecord[]> {
+  return offlineDb.financeGoalMirror.where('syncStatus').notEqual('synced').toArray()
+}
+
+export async function setStatus(
+  clientUuid: string,
+  syncStatus: FinanceGoalMirrorRecord['syncStatus'],
+): Promise<void> {
+  await offlineDb.financeGoalMirror.update(clientUuid, { syncStatus })
+}
+
+/** Push 成功後：原地把這筆標成 synced，帶入伺服器 id，不刪除——鏡像要永久留著 */
+export async function markSynced(clientUuid: string, serverId: number): Promise<void> {
+  await offlineDb.financeGoalMirror.update(clientUuid, { serverId, syncStatus: 'synced' })
+}
+
+/** Pull sync／線上直送成功後直接映射寫入用：整列覆蓋 */
+export async function upsertFromServer(record: FinanceGoalMirrorRecord): Promise<void> {
+  await offlineDb.financeGoalMirror.put(record)
+}
+
+export async function removeRecord(clientUuid: string): Promise<void> {
   await offlineDb.financeGoalMirror.delete(clientUuid)
 }
 

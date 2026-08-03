@@ -34,7 +34,7 @@ function expenseTx(
   return {
     clientUuid: crypto.randomUUID(),
     serverId: null,
-    syncStatus: 'local',
+    syncStatus: 'pending_create',
     accountClientUuid: 'account-1',
     categoryClientUuid: CATEGORY_A,
     transactionType: 'expense',
@@ -53,10 +53,10 @@ describe('budgetRepository CRUD', () => {
     await offlineDb.financeBudgetMirror.clear()
   })
 
-  it('createBudget 產生 clientUuid／serverId:null／syncStatus:local', async () => {
+  it('createBudget 產生 clientUuid／serverId:null／syncStatus:pending_create', async () => {
     const record = await createBudget(budgetInput())
     expect(record.serverId).toBeNull()
-    expect(record.syncStatus).toBe('local')
+    expect(record.syncStatus).toBe('pending_create')
     expect(record.clientUuid).toBeTruthy()
     expect(await getByClientUuid(record.clientUuid)).toEqual(record)
   })

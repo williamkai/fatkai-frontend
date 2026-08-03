@@ -233,18 +233,21 @@ describe('useBodyMetric', () => {
     unmount()
   })
 
-  it('新增與更新成功後刷新 range；失敗則保留可重試狀態', async () => {
+  it('新增與更新成功後回傳 API 回應資料，不自動刷新 range；失敗則保留可重試狀態', async () => {
     const createError = new Error('Create failed')
     const { state, unmount } = mountBodyMetric()
 
-    await expect(state.createMetric({ record_date: '2026-07-25', weight: 70 })).resolves.toBe(true)
-    await expect(state.updateMetric(9, { weight: 69.5 })).resolves.toBe(true)
-    expect(mocks.fetchPaginatedRange).toHaveBeenCalledTimes(2)
+    await expect(state.createMetric({ record_date: '2026-07-25', weight: 70 })).resolves.toEqual(
+      createMetric(),
+    )
+    await expect(state.updateMetric(9, { weight: 69.5 })).resolves.toEqual(createMetric())
+    // 不再自動重抓列表——呼叫端（useBodyMetricPage）自行決定要重抓還是直接寫本地鏡像
+    expect(mocks.fetchPaginatedRange).not.toHaveBeenCalled()
     expect(mocks.success).toHaveBeenNthCalledWith(1, '已新增身體數據')
     expect(mocks.success).toHaveBeenNthCalledWith(2, '已更新身體數據')
 
     mocks.create.mockRejectedValueOnce(createError)
-    await expect(state.createMetric({ record_date: '2026-07-26', weight: 69 })).resolves.toBe(false)
+    await expect(state.createMetric({ record_date: '2026-07-26', weight: 69 })).resolves.toBeNull()
     expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(
       createError,
       '新增失敗，請稍後再試',
@@ -266,8 +269,8 @@ describe('useBodyMetric', () => {
 
     await expect(
       state.createMetric({ record_date: '2026-07-25', weight: 70 }, { onNetworkDown }),
-    ).resolves.toBe(false)
-    await expect(state.updateMetric(9, { weight: 69 }, { onNetworkDown })).resolves.toBe(false)
+    ).resolves.toBeNull()
+    await expect(state.updateMetric(9, { weight: 69 }, { onNetworkDown })).resolves.toBeNull()
 
     expect(onNetworkDown).toHaveBeenCalledTimes(2)
     expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(
@@ -332,7 +335,6 @@ describe('useBodyMetric', () => {
         message: '確定要刪除這筆身體數據嗎？',
         successMessage: '已刪除',
         errorFallback: '刪除失敗，請稍後再試',
-        afterSuccess: expect.any(Function),
       }),
     )
     const execute = mocks.confirmAndDelete.mock.calls[0]?.[0] as (() => Promise<void>) | undefined
@@ -358,8 +360,8 @@ describe('useBodyMetric', () => {
     )
     const { state, unmount } = mountBodyMetric()
 
-    await expect(state.createMetric({ record_date: '2026-07-25', weight: 70 })).resolves.toBe(false)
-    await expect(state.updateMetric(9, { weight: 69 })).resolves.toBe(false)
+    await expect(state.createMetric({ record_date: '2026-07-25', weight: 70 })).resolves.toBeNull()
+    await expect(state.updateMetric(9, { weight: 69 })).resolves.toBeNull()
     await expect(state.deleteMetric(9)).resolves.toBe(false)
 
     expect(mocks.error).toHaveBeenNthCalledWith(1, '體重格式錯誤')

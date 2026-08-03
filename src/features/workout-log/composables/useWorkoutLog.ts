@@ -13,6 +13,8 @@ import { fetchPaginatedRange } from '@/core/utils/paginatedFetch'
 import { useExerciseCatalogSync } from '@/features/exercise-library/composables/useExerciseCatalogSync'
 import { resolveExerciseServerId } from '@/features/exercise-library/offline/pushQueue'
 import { workoutLogAPI } from '../api'
+import { removeRecord, upsertFromServer } from '../offline/mirrorRepository'
+import { toMirrorRecord } from '../offline/pullSync'
 import type { WorkoutSessionMirrorRecord } from '../offline/types'
 import type {
   CreateWorkoutLogData,
@@ -326,13 +328,6 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
     return resolveExerciseServerId(match.clientUuid)
   }
 
-  /** 線上直送寫入成功後，若目前讀本機鏡像，補一次同步把剛寫入的資料拉回本機——線上直送不會經過
-   *  createOffline/updateOffline，本機鏡像不會自動反映，畫面（讀 localFilteredLogs）會停在寫入前的樣子，
-   *  直到下一次真正觸發同步為止。 */
-  async function refreshMirrorAfterOnlineWrite(): Promise<void> {
-    if (shouldUseLocalMirror.value) await workoutSync.syncNow()
-  }
-
   /** WorkoutLogItem.id 是本機合成負數 id 時，反查回 clientUuid */
   async function resolveSessionClientUuid(id: number): Promise<string | null> {
     return (
@@ -361,12 +356,14 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
       }
 
       const response = await workoutLogAPI.create({ ...data, sets: resolvedSets })
-      if (!response.result) {
+      if (!response.result || !response.data) {
         ElMessage.error(response.message || '儲存失敗')
         return false
       }
       ElMessage.success('訓練紀錄已儲存！💪')
-      await refreshMirrorAfterOnlineWrite()
+      if (shouldUseLocalMirror.value) {
+        await upsertFromServer(toMirrorRecord(response.data))
+      }
       await fetchWorkoutLogs()
       return true
     } catch (error) {
@@ -427,12 +424,14 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
       }
 
       const response = await workoutLogAPI.update(id, updatePayload)
-      if (!response.result) {
+      if (!response.result || !response.data) {
         ElMessage.error(response.message || '更新失敗')
         return false
       }
       ElMessage.success('更新成功！🎉')
-      await refreshMirrorAfterOnlineWrite()
+      if (shouldUseLocalMirror.value) {
+        await upsertFromServer(toMirrorRecord(response.data))
+      }
       await fetchWorkoutLogs()
       return true
     } catch (error) {
@@ -474,7 +473,10 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
         message: '確定要刪除嗎？',
         successMessage: '已刪除',
         afterSuccess: async () => {
-          await refreshMirrorAfterOnlineWrite()
+          if (shouldUseLocalMirror.value) {
+            const clientUuid = await resolveSessionClientUuid(id)
+            if (clientUuid) await removeRecord(clientUuid)
+          }
           await fetchWorkoutLogs()
         },
       },

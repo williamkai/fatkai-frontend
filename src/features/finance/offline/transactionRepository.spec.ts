@@ -3,7 +3,12 @@ import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { offlineDb } from '@/core/offline/db'
 import { createAccount, getByClientUuid as getAccount } from './accountRepository'
-import { createTransaction, deleteTransaction, updateTransaction } from './transactionRepository'
+import {
+  createTransaction,
+  deleteTransaction,
+  getByClientUuid,
+  updateTransaction,
+} from './transactionRepository'
 
 async function seedAccount(overrides: Partial<Parameters<typeof createAccount>[0]> = {}) {
   return createAccount({
@@ -142,6 +147,32 @@ describe('transactionRepository', () => {
     await deleteTransaction(tx.clientUuid)
 
     expect((await getAccount(account.clientUuid))?.currentBalance).toBe(1000)
+  })
+
+  it('delete：已經同步過（有 serverId）改標記 pending_delete，回滾餘額但不立即整列刪除', async () => {
+    const account = await seedAccount()
+    const tx = await createTransaction({
+      accountClientUuid: account.clientUuid,
+      categoryClientUuid: null,
+      transactionType: 'expense',
+      amount: 400,
+      transactionAt: '2026-01-01T00:00:00Z',
+      merchant: null,
+      description: null,
+      note: null,
+      transferAccountClientUuid: null,
+    })
+    await offlineDb.financeTransactionMirror.update(tx.clientUuid, {
+      serverId: 9,
+      syncStatus: 'synced',
+    })
+
+    await deleteTransaction(tx.clientUuid)
+
+    expect((await getAccount(account.clientUuid))?.currentBalance).toBe(1000)
+    const updated = await getByClientUuid(tx.clientUuid)
+    expect(updated?.syncStatus).toBe('pending_delete')
+    expect(updated?.serverId).toBe(9)
   })
 
   it('update：金額變動時先回滾舊值再套用新值，餘額精準對齊新金額', async () => {

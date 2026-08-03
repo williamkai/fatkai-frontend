@@ -9,10 +9,17 @@ import { useWorkoutLogSync } from '@/features/workout-log/composables/useWorkout
 import { useFoodCatalogSync } from '@/features/food-library/composables/useFoodCatalogSync'
 import { useExerciseCatalogSync } from '@/features/exercise-library/composables/useExerciseCatalogSync'
 import { useFinanceAccessMode } from '@/features/finance/composables/useFinanceAccessMode'
+import { useFinanceAccountSync } from '@/features/finance/composables/useFinanceAccountSync'
+import { useFinanceCategorySync } from '@/features/finance/composables/useFinanceCategorySync'
+import { useFinanceBudgetSync } from '@/features/finance/composables/useFinanceBudgetSync'
+import { useFinanceGoalSync } from '@/features/finance/composables/useFinanceGoalSync'
+import { useFinanceTransactionSync } from '@/features/finance/composables/useFinanceTransactionSync'
 import { backfillPushToServer } from '@/features/finance/offline/backfillPush'
 
-/** 已完整接上本地優先讀寫的模組；開啟開關時各自 useXSync() 既有的
- * watch(shouldUseOnlinePath, ...) 會自動觸發 syncNow() 推送既有本機資料，不需要另外寫 backfill。
+/** 已完整接上本地優先讀寫的模組。背景自動同步（App 啟動／斷線恢復時 push + 有更新才 pull）
+ * 統一由 syncOrchestrator.ts 負責，開關開啟只代表「允許同步」，不會在這個表單掛載時自動觸發。
+ * 每個模組都提供手動「立即同步」按鈕（見下方 MANUAL_SYNC_MAP），開關切回開啟時使用者可以馬上按
+ * 一次把既有本機資料推上去，不用等下次 App 啟動／斷線恢復。
  * Finance 不放在這份清單——它是 Local-Only 模組，同步語意跟其他模組不同（見下方獨立區塊）。 */
 const SYNCABLE_MODULES: SystemModuleCode[] = [
   SystemModuleCode.BODY_METRIC,
@@ -22,28 +29,48 @@ const SYNCABLE_MODULES: SystemModuleCode[] = [
   SystemModuleCode.EXERCISE_LIB,
 ]
 
-// 只是要讓這幾個 sync composable 保持掛載，讓它們各自的 shouldUseOnlinePath watch 能生效；
-// 這個表單本身不直接使用它們的回傳值。
-useBodyMetricSync()
-useDietLogSync()
-useWorkoutLogSync()
-
-// 食物庫／動作庫額外多提供手動「立即同步」按鈕（見下方 CATALOG_SYNC_MAP），所以要留住實例。
+const bodyMetricSync = useBodyMetricSync()
+const dietLogSync = useDietLogSync()
+const workoutLogSync = useWorkoutLogSync()
 const foodSync = useFoodCatalogSync()
 const exerciseSync = useExerciseCatalogSync()
 
-const CATALOG_SYNC_MAP: Partial<
+const MANUAL_SYNC_MAP: Partial<
   Record<
     SystemModuleCode,
     { isSyncing: Ref<boolean>; isOnline: Ref<boolean>; syncNow: () => Promise<void> }
   >
 > = {
+  [SystemModuleCode.BODY_METRIC]: bodyMetricSync,
+  [SystemModuleCode.DIET_LOG]: dietLogSync,
+  [SystemModuleCode.WORKOUT_LOG]: workoutLogSync,
   [SystemModuleCode.FOOD_LIB]: foodSync,
   [SystemModuleCode.EXERCISE_LIB]: exerciseSync,
 }
 
 const syncSettingsStore = useSyncSettingsStore()
 const financeAccessMode = useFinanceAccessMode()
+// Finance 底下 5 個子項目（帳戶/分類/預算/目標/交易）都已接上跟其他模組一致的 push/pull 骨架；
+// 「立即同步」按鈕依 FK 依賴順序（Account／Category 先，Budget／Goal 次之，Transaction 最後，
+// 比照 syncOrchestrator.ts 的聚合順序）依序呼叫 5 個 composable 各自的 syncNow()。
+const financeAccountSync = useFinanceAccountSync()
+const financeCategorySync = useFinanceCategorySync()
+const financeBudgetSync = useFinanceBudgetSync()
+const financeGoalSync = useFinanceGoalSync()
+const financeTransactionSync = useFinanceTransactionSync()
+const financeSyncEntries = [
+  financeAccountSync,
+  financeCategorySync,
+  financeBudgetSync,
+  financeGoalSync,
+  financeTransactionSync,
+]
+const isFinanceSyncing = computed(() => financeSyncEntries.some((entry) => entry.isSyncing.value))
+const handleFinanceSyncNow = async (): Promise<void> => {
+  for (const entry of financeSyncEntries) {
+    await entry.syncNow()
+  }
+}
 const isBackfilling = ref(false)
 
 const handleFinanceSyncToggle = async (enabled: boolean): Promise<void> => {
@@ -89,17 +116,18 @@ const handleFinanceSyncToggle = async (enabled: boolean): Promise<void> => {
       }}</span>
       <div class="flex items-center gap-2">
         <button
-          v-if="CATALOG_SYNC_MAP[moduleCode]"
+          v-if="MANUAL_SYNC_MAP[moduleCode]"
           type="button"
+          :data-test="`sync-now-${moduleCode}`"
           class="text-xs font-bold px-2.5 py-1 rounded-lg bg-gray-50 dark:bg-zinc-800 text-gray-500 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
           :disabled="
             !syncSettingsStore.isSyncEnabled(moduleCode) ||
-            !CATALOG_SYNC_MAP[moduleCode]!.isOnline.value ||
-            CATALOG_SYNC_MAP[moduleCode]!.isSyncing.value
+            !MANUAL_SYNC_MAP[moduleCode]!.isOnline.value ||
+            MANUAL_SYNC_MAP[moduleCode]!.isSyncing.value
           "
-          @click="CATALOG_SYNC_MAP[moduleCode]!.syncNow()"
+          @click="MANUAL_SYNC_MAP[moduleCode]!.syncNow()"
         >
-          {{ CATALOG_SYNC_MAP[moduleCode]!.isSyncing.value ? '同步中...' : '立即同步' }}
+          {{ MANUAL_SYNC_MAP[moduleCode]!.isSyncing.value ? '同步中...' : '立即同步' }}
         </button>
         <el-switch
           :model-value="syncSettingsStore.isSyncEnabled(moduleCode)"
@@ -117,12 +145,24 @@ const handleFinanceSyncToggle = async (enabled: boolean): Promise<void> => {
             預設只存在本機，不會上傳伺服器。開啟後才會同步，且既有本機資料會整批推送一次。
           </p>
         </div>
-        <el-switch
-          :model-value="financeAccessMode.isSyncEnabled.value"
-          :disabled="!financeAccessMode.hasModulePermission.value || isBackfilling"
-          aria-label="記帳理財同步開關"
-          @update:model-value="(val) => handleFinanceSyncToggle(Boolean(val))"
-        />
+        <div class="flex items-center gap-2">
+          <button
+            v-if="financeAccessMode.isSyncEnabled.value"
+            type="button"
+            data-test="sync-now-finance"
+            class="text-xs font-bold px-2.5 py-1 rounded-lg bg-gray-50 dark:bg-zinc-800 text-gray-500 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+            :disabled="!financeAccountSync.isOnline.value || isFinanceSyncing"
+            @click="handleFinanceSyncNow()"
+          >
+            {{ isFinanceSyncing ? '同步中...' : '立即同步' }}
+          </button>
+          <el-switch
+            :model-value="financeAccessMode.isSyncEnabled.value"
+            :disabled="!financeAccessMode.hasModulePermission.value || isBackfilling"
+            aria-label="記帳理財同步開關"
+            @update:model-value="(val) => handleFinanceSyncToggle(Boolean(val))"
+          />
+        </div>
       </div>
       <p
         v-if="!financeAccessMode.hasModulePermission.value"

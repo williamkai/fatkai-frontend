@@ -16,6 +16,21 @@ const mocks = vi.hoisted(() => ({
   syncExerciseCatalog: vi.fn(),
   syncFoodCatalog: vi.fn(),
   syncWorkoutLog: vi.fn(),
+  syncFinanceAccount: vi.fn(),
+  syncFinanceCategory: vi.fn(),
+  syncFinanceBudget: vi.fn(),
+  syncFinanceGoal: vi.fn(),
+  syncFinanceTransaction: vi.fn(),
+  pushBodyMetric: vi.fn(),
+  pushDietLog: vi.fn(),
+  pushExerciseCatalog: vi.fn(),
+  pushFoodCatalog: vi.fn(),
+  pushWorkoutLog: vi.fn(),
+  pushFinanceAccount: vi.fn(),
+  pushFinanceCategory: vi.fn(),
+  pushFinanceBudget: vi.fn(),
+  pushFinanceGoal: vi.fn(),
+  pushFinanceTransaction: vi.fn(),
 }))
 
 vi.mock('./syncStatusApi', () => ({
@@ -31,21 +46,55 @@ vi.mock('@/features/body-metric/offline/pullSync', () => ({
   SYNC_MODULE_KEY: 'bodyMetric',
   syncFromServer: mocks.syncBodyMetric,
 }))
+vi.mock('@/features/body-metric/offline/pushQueue', () => ({
+  pushAllPendingBodyMetric: mocks.pushBodyMetric,
+}))
 vi.mock('@/features/food-library/offline/pullSync', () => ({
   SYNC_MODULE_KEY: 'foodCatalog',
   syncFromServer: mocks.syncFoodCatalog,
+}))
+vi.mock('@/features/food-library/offline/pushQueue', () => ({
+  pushAllPendingFood: mocks.pushFoodCatalog,
 }))
 vi.mock('@/features/exercise-library/offline/pullSync', () => ({
   SYNC_MODULE_KEY: 'exerciseCatalog',
   syncFromServer: mocks.syncExerciseCatalog,
 }))
+vi.mock('@/features/exercise-library/offline/pushQueue', () => ({
+  pushAllPendingExercises: mocks.pushExerciseCatalog,
+}))
 vi.mock('@/features/diet-log/offline/pullSync', () => ({
   SYNC_MODULE_KEY: 'dietLog',
   syncFromServer: mocks.syncDietLog,
 }))
+vi.mock('@/features/diet-log/offline/pushQueue', () => ({
+  pushAllPendingDietLogs: mocks.pushDietLog,
+}))
 vi.mock('@/features/workout-log/offline/pullSync', () => ({
   SYNC_MODULE_KEY: 'workoutLog',
   syncFromServer: mocks.syncWorkoutLog,
+}))
+vi.mock('@/features/workout-log/offline/pushQueue', () => ({
+  pushAllPendingWorkoutLogs: mocks.pushWorkoutLog,
+}))
+vi.mock('@/features/finance/offline/pullSync', () => ({
+  SYNC_MODULE_KEY: 'financeAccount',
+  SYNC_MODULE_KEY_CATEGORY: 'financeCategory',
+  SYNC_MODULE_KEY_BUDGET: 'financeBudget',
+  SYNC_MODULE_KEY_GOAL: 'financeGoal',
+  SYNC_MODULE_KEY_TRANSACTION: 'financeTransaction',
+  syncFromServer: mocks.syncFinanceAccount,
+  syncCategoryFromServer: mocks.syncFinanceCategory,
+  syncBudgetFromServer: mocks.syncFinanceBudget,
+  syncGoalFromServer: mocks.syncFinanceGoal,
+  syncTransactionFromServer: mocks.syncFinanceTransaction,
+}))
+vi.mock('@/features/finance/offline/pushQueue', () => ({
+  pushAllPendingAccounts: mocks.pushFinanceAccount,
+  pushAllPendingCategories: mocks.pushFinanceCategory,
+  pushAllPendingBudgets: mocks.pushFinanceBudget,
+  pushAllPendingGoals: mocks.pushFinanceGoal,
+  pushAllPendingTransactions: mocks.pushFinanceTransaction,
 }))
 
 function statusResponse(overrides: Partial<SyncStatusResponse> = {}) {
@@ -57,6 +106,16 @@ describe('checkAndSyncAllModules', () => {
     vi.clearAllMocks()
     mocks.isLoggedIn = true
     mocks.isSyncEnabled.mockReturnValue(true)
+    mocks.pushBodyMetric.mockResolvedValue({ networkDown: false })
+    mocks.pushDietLog.mockResolvedValue({ networkDown: false })
+    mocks.pushExerciseCatalog.mockResolvedValue(undefined)
+    mocks.pushFoodCatalog.mockResolvedValue(undefined)
+    mocks.pushWorkoutLog.mockResolvedValue({ networkDown: false })
+    mocks.pushFinanceAccount.mockResolvedValue({ networkDown: false })
+    mocks.pushFinanceCategory.mockResolvedValue({ networkDown: false })
+    mocks.pushFinanceBudget.mockResolvedValue({ networkDown: false })
+    mocks.pushFinanceGoal.mockResolvedValue({ networkDown: false })
+    mocks.pushFinanceTransaction.mockResolvedValue({ networkDown: false })
     await offlineDb.syncMeta.clear()
   })
 
@@ -110,6 +169,41 @@ describe('checkAndSyncAllModules', () => {
     expect(mocks.syncWorkoutLog).not.toHaveBeenCalled()
   })
 
+  it('即使不需要 pull（游標已追上，甚至伺服器端尚無資料），只要開啟同步就無條件推送本機待送出草稿', async () => {
+    await offlineDb.syncMeta.put({ module: 'workoutLog', lastSyncedAt: '2026-07-30T00:00:00Z' })
+    mocks.getStatus.mockResolvedValueOnce(
+      statusResponse({
+        modules: [
+          { module: SystemModuleCode.WORKOUT_LOG, latest_updated_at: '2026-07-30T00:00:00Z' },
+          { module: SystemModuleCode.DIET_LOG, latest_updated_at: null },
+        ],
+      }),
+    )
+
+    await checkAndSyncAllModules()
+
+    expect(mocks.pushWorkoutLog).toHaveBeenCalledTimes(1)
+    expect(mocks.syncWorkoutLog).not.toHaveBeenCalled()
+    expect(mocks.pushDietLog).toHaveBeenCalledTimes(1)
+    expect(mocks.syncDietLog).not.toHaveBeenCalled()
+  })
+
+  it('push 遇到未預期錯誤不會擋住 pull，且會被靜默捕捉', async () => {
+    mocks.pushDietLog.mockRejectedValueOnce(new Error('push failed'))
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    mocks.getStatus.mockResolvedValueOnce(
+      statusResponse({
+        modules: [{ module: SystemModuleCode.DIET_LOG, latest_updated_at: '2026-07-30T00:00:00Z' }],
+      }),
+    )
+
+    await expect(checkAndSyncAllModules()).resolves.toBeUndefined()
+
+    expect(warn).toHaveBeenCalled()
+    expect(mocks.syncDietLog).not.toHaveBeenCalled()
+    warn.mockRestore()
+  })
+
   it('本機游標落後於伺服器端最新時間：呼叫同步追上', async () => {
     await offlineDb.syncMeta.put({ module: 'foodCatalog', lastSyncedAt: '2026-07-25T00:00:00Z' })
     mocks.getStatus.mockResolvedValueOnce(
@@ -140,14 +234,68 @@ describe('checkAndSyncAllModules', () => {
     expect(mocks.syncExerciseCatalog).not.toHaveBeenCalled()
   })
 
-  it('FINANCE 等不支援 PWA 增量同步的模組會被安靜跳過', async () => {
+  it('FINANCE：本機五個子項目都尚無游標時，依序推送並 pull 全部 5 個子項目', async () => {
     mocks.getStatus.mockResolvedValueOnce(
       statusResponse({
         modules: [{ module: SystemModuleCode.FINANCE, latest_updated_at: '2026-07-30T00:00:00Z' }],
       }),
     )
 
-    await expect(checkAndSyncAllModules()).resolves.toBeUndefined()
+    await checkAndSyncAllModules()
+
+    expect(mocks.pushFinanceAccount).toHaveBeenCalledTimes(1)
+    expect(mocks.pushFinanceCategory).toHaveBeenCalledTimes(1)
+    expect(mocks.pushFinanceBudget).toHaveBeenCalledTimes(1)
+    expect(mocks.pushFinanceGoal).toHaveBeenCalledTimes(1)
+    expect(mocks.pushFinanceTransaction).toHaveBeenCalledTimes(1)
+    expect(mocks.syncFinanceAccount).toHaveBeenCalledTimes(1)
+    expect(mocks.syncFinanceCategory).toHaveBeenCalledTimes(1)
+    expect(mocks.syncFinanceBudget).toHaveBeenCalledTimes(1)
+    expect(mocks.syncFinanceGoal).toHaveBeenCalledTimes(1)
+    expect(mocks.syncFinanceTransaction).toHaveBeenCalledTimes(1)
+  })
+
+  it('FINANCE：五個子項目游標都已追上時不重複 pull，但仍會推送待送出草稿', async () => {
+    const caughtUp = '2026-07-30T00:00:00Z'
+    await offlineDb.syncMeta.bulkPut([
+      { module: 'financeAccount', lastSyncedAt: caughtUp },
+      { module: 'financeCategory', lastSyncedAt: caughtUp },
+      { module: 'financeBudget', lastSyncedAt: caughtUp },
+      { module: 'financeGoal', lastSyncedAt: caughtUp },
+      { module: 'financeTransaction', lastSyncedAt: caughtUp },
+    ])
+    mocks.getStatus.mockResolvedValueOnce(
+      statusResponse({
+        modules: [{ module: SystemModuleCode.FINANCE, latest_updated_at: caughtUp }],
+      }),
+    )
+
+    await checkAndSyncAllModules()
+
+    expect(mocks.pushFinanceTransaction).toHaveBeenCalledTimes(1)
+    expect(mocks.syncFinanceAccount).not.toHaveBeenCalled()
+    expect(mocks.syncFinanceTransaction).not.toHaveBeenCalled()
+  })
+
+  it('FINANCE：只有其中一個子項目（例如 Transaction）游標落後時，仍會觸發整批 pull 追上', async () => {
+    const caughtUp = '2026-07-30T00:00:00Z'
+    const behind = '2026-07-20T00:00:00Z'
+    await offlineDb.syncMeta.bulkPut([
+      { module: 'financeAccount', lastSyncedAt: caughtUp },
+      { module: 'financeCategory', lastSyncedAt: caughtUp },
+      { module: 'financeBudget', lastSyncedAt: caughtUp },
+      { module: 'financeGoal', lastSyncedAt: caughtUp },
+      { module: 'financeTransaction', lastSyncedAt: behind },
+    ])
+    mocks.getStatus.mockResolvedValueOnce(
+      statusResponse({
+        modules: [{ module: SystemModuleCode.FINANCE, latest_updated_at: caughtUp }],
+      }),
+    )
+
+    await checkAndSyncAllModules()
+
+    expect(mocks.syncFinanceTransaction).toHaveBeenCalledTimes(1)
   })
 
   it('單一模組同步失敗不擋其他模組', async () => {

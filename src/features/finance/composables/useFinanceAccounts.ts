@@ -1,3 +1,6 @@
+import { liveQuery, type Subscription } from 'dexie'
+
+import { offlineDb } from '@/core/offline/db'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { financeAccountAPI } from '../api'
 import {
@@ -6,9 +9,12 @@ import {
   listAccounts as listLocalAccounts,
   nameExists as localNameExists,
   reactivateAccount as reactivateLocalAccount,
+  setClosedFromServer,
   updateAccount as updateLocalAccount,
+  upsertFromServer,
 } from '../offline/accountRepository'
 import { deleteGoalsLinkedToAccount as deleteLocalGoalsLinkedToAccount } from '../offline/goalRepository'
+import { toMirrorRecord } from '../offline/pullSync'
 import { localIdFromClientUuid } from '@/core/offline/localId'
 import type { FinanceAccountMirrorRecord } from '../offline/types'
 import type {
@@ -50,6 +56,7 @@ function mirrorToItem(record: FinanceAccountMirrorRecord): AccountItem {
   const id = localIdFromClientUuid(record.clientUuid)
   return {
     id,
+    client_uuid: record.clientUuid,
     name: record.name,
     account_type: record.accountType,
     account_nature: record.accountNature,
@@ -78,28 +85,49 @@ function mirrorToItem(record: FinanceAccountMirrorRecord): AccountItem {
   }
 }
 
-/** AccountItem.id 是本機合成負數 id 時，反查回 clientUuid */
-async function resolveClientUuid(id: number): Promise<string | null> {
+/** AccountItem.id 是本機合成負數 id（見 mirrorToItem）時，反查回本地鏡像那筆完整記錄 */
+async function resolveAccountRecord(id: number): Promise<FinanceAccountMirrorRecord | null> {
   const records = await listLocalAccounts()
-  return (
-    records.find((record) => localIdFromClientUuid(record.clientUuid) === id)?.clientUuid ?? null
-  )
+  return records.find((record) => localIdFromClientUuid(record.clientUuid) === id) ?? null
+}
+
+async function resolveClientUuid(id: number): Promise<string | null> {
+  return (await resolveAccountRecord(id))?.clientUuid ?? null
+}
+
+/** 已同步但仍讀本機鏡像（shouldReadLocalMirror）時，list 給的 id 是合成 id，打 API 前要換回真正
+ *  的伺服器 id；還沒推送過（serverId 為 null）就回傳 null，呼叫端要擋下不能打 API。 */
+async function resolveServerId(id: number): Promise<number | null> {
+  return (await resolveAccountRecord(id))?.serverId ?? null
 }
 
 export function useFinanceAccounts(options?: UseFinanceAccountsOptions): UseFinanceAccountsReturn {
   const accessMode = useFinanceAccessMode()
 
-  const localList = ref<AccountItem[]>([])
-  const isLocalLoading = ref(false)
-  const refreshLocal = async (): Promise<void> => {
-    isLocalLoading.value = true
-    try {
-      const records = await listLocalAccounts()
-      localList.value = records.map((record) => mirrorToItem(record))
-    } finally {
-      isLocalLoading.value = false
-    }
-  }
+  // 本地優先讀取：shouldReadLocalMirror 為 true 時訂閱本地鏡像，畫面永遠反映最新狀態，不用手動
+  // refetch——涵蓋 local_only_forced／local_only_by_choice（純本機）跟 synced + PWA standalone
+  // （已同步但仍讀本機鏡像）三種情況，跟「寫入要不要打線上 API」（accessMode.isLocalOnly）是
+  // 兩個獨立判斷，見 useDietLog.ts 的同一套設計。
+  const mirrorRecords = ref<FinanceAccountMirrorRecord[]>([])
+  let mirrorSubscription: Subscription | null = null
+
+  onMounted(() => {
+    if (!accessMode.shouldReadLocalMirror.value) return
+    mirrorSubscription = liveQuery(() => offlineDb.financeAccountMirror.toArray()).subscribe({
+      next: (records) => {
+        mirrorRecords.value = records
+      },
+      error: (error) => {
+        console.error('[finance] 讀取帳戶本地鏡像失敗', error)
+      },
+    })
+  })
+
+  onUnmounted(() => {
+    mirrorSubscription?.unsubscribe()
+  })
+
+  const localList = computed(() => mirrorRecords.value.map((record) => mirrorToItem(record)))
 
   const {
     list: onlineList,
@@ -107,19 +135,18 @@ export function useFinanceAccounts(options?: UseFinanceAccountsOptions): UseFina
     fetchData: onlineFetch,
   } = useBaseList<AccountItem, AccountQueryParams>(financeAccountAPI, { page: 1, per_page: 100 })
 
-  const list = computed(() => (accessMode.isLocalOnly.value ? localList.value : onlineList.value))
+  const list = computed(() =>
+    accessMode.shouldReadLocalMirror.value ? localList.value : onlineList.value,
+  )
   const isLoading = computed(() =>
-    accessMode.isLocalOnly.value ? isLocalLoading.value : onlineLoading.value,
+    accessMode.shouldReadLocalMirror.value ? false : onlineLoading.value,
   )
 
   const leafAccounts = computed(() => filterLeafAccounts(list.value))
   const bookableAccounts = computed(() => filterBookableAccounts(list.value))
 
   const fetchData = async (): Promise<void> => {
-    if (accessMode.isLocalOnly.value) {
-      await refreshLocal()
-      return
-    }
+    if (accessMode.shouldReadLocalMirror.value) return // liveQuery 已經是即時反應式，沒有東西要手動拉
     await onlineFetch()
   }
 
@@ -147,18 +174,22 @@ export function useFinanceAccounts(options?: UseFinanceAccountsOptions): UseFina
             }
           : null,
       })
-      await refreshLocal()
       ElMessage.success('帳戶新增成功（本機儲存，未同步）')
       return true
     }
 
     try {
       const response = await financeAccountAPI.create(data)
-      if (!response.result) {
+      if (!response.result || !response.data) {
         ElMessage.error(response.message || '帳戶新增失敗')
         return false
       }
       ElMessage.success('帳戶新增成功')
+      // create API 回應本身就是權威資料，本地優先讀取模式下直接映射寫入本機鏡像，
+      // 不用再多打一次 /sync 整批拉回來。
+      if (accessMode.shouldReadLocalMirror.value) {
+        await upsertFromServer(toMirrorRecord(response.data))
+      }
       return true
     } catch (error: unknown) {
       showComposableApiErrorToast(error, '帳戶新增失敗')
@@ -217,18 +248,32 @@ export function useFinanceAccounts(options?: UseFinanceAccountsOptions): UseFina
                 }
               : undefined,
       })
-      await refreshLocal()
       ElMessage.success('帳戶更新成功（本機儲存，未同步）')
       return true
     }
 
+    // 已同步但仍讀本機鏡像（PWA standalone 等）時，list 給的是合成 id，打 API 前要換回真正的伺服器 id；
+    // 純線上（不讀本機鏡像）時 id 本來就是真正的伺服器 id，不用換。
+    let serverId = id
+    if (accessMode.shouldReadLocalMirror.value) {
+      const resolved = await resolveServerId(id)
+      if (resolved == null) {
+        ElMessage.error('找不到該帳戶或尚未完成同步，請稍後再試')
+        return false
+      }
+      serverId = resolved
+    }
+
     try {
-      const response = await financeAccountAPI.update(id, data)
-      if (!response.result) {
+      const response = await financeAccountAPI.update(serverId, data)
+      if (!response.result || !response.data) {
         ElMessage.error(response.message || '帳戶更新失敗')
         return false
       }
       ElMessage.success('帳戶更新成功')
+      if (accessMode.shouldReadLocalMirror.value) {
+        await upsertFromServer(toMirrorRecord(response.data))
+      }
       return true
     } catch (error: unknown) {
       showComposableApiErrorToast(error, '帳戶更新失敗')
@@ -246,13 +291,22 @@ export function useFinanceAccounts(options?: UseFinanceAccountsOptions): UseFina
       await closeLocalAccount(clientUuid)
       // 比照後端 CloseFinanceAccountUseCase：關閉帳戶要連動移除掛在該帳戶下的未封存目標
       await deleteLocalGoalsLinkedToAccount(clientUuid)
-      await refreshLocal()
       ElMessage.success('帳戶已結束並封存（本機儲存，未同步）')
       return true
     }
 
+    let serverId = id
+    if (accessMode.shouldReadLocalMirror.value) {
+      const resolved = await resolveServerId(id)
+      if (resolved == null) {
+        ElMessage.error('找不到該帳戶或尚未完成同步，請稍後再試')
+        return false
+      }
+      serverId = resolved
+    }
+
     try {
-      const response = await financeAccountAPI.close(id, {
+      const response = await financeAccountAPI.close(serverId, {
         transfer_to_account_id: transferToAccountId,
       })
       if (!response.result) {
@@ -260,6 +314,10 @@ export function useFinanceAccounts(options?: UseFinanceAccountsOptions): UseFina
         return false
       }
       ElMessage.success('帳戶已結束並封存')
+      if (accessMode.shouldReadLocalMirror.value) {
+        const clientUuid = await resolveClientUuid(id)
+        if (clientUuid) await setClosedFromServer(clientUuid, true)
+      }
       await fetchData()
       return true
     } catch (error: unknown) {
@@ -276,18 +334,30 @@ export function useFinanceAccounts(options?: UseFinanceAccountsOptions): UseFina
         return false
       }
       await reactivateLocalAccount(clientUuid)
-      await refreshLocal()
       ElMessage.success('帳戶已重新啟用（本機儲存，未同步）')
       return true
     }
 
+    let serverId = id
+    if (accessMode.shouldReadLocalMirror.value) {
+      const resolved = await resolveServerId(id)
+      if (resolved == null) {
+        ElMessage.error('找不到該帳戶或尚未完成同步，請稍後再試')
+        return false
+      }
+      serverId = resolved
+    }
+
     try {
-      const response = await financeAccountAPI.reactivate(id)
+      const response = await financeAccountAPI.reactivate(serverId)
       if (!response.result) {
         ElMessage.error(response.message || '帳戶重新啟用失敗')
         return false
       }
       ElMessage.success('帳戶已重新啟用')
+      if (accessMode.shouldReadLocalMirror.value && response.data) {
+        await upsertFromServer(toMirrorRecord(response.data))
+      }
       await fetchData()
       return true
     } catch (error: unknown) {

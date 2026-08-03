@@ -4,9 +4,12 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { defineComponent, h, reactive, ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { offlineDb } from '@/core/offline/db'
+import { localIdFromClientUuid } from '@/core/offline/localId'
 import { SystemModuleCode } from '@/core/types'
 import { useAuthStore } from '@/stores/auth'
 import { useSyncSettingsStore } from '@/stores/syncSettings'
+import type { FinanceAccountMirrorRecord, FinanceGoalMirrorRecord } from '../offline/types'
 import type { GoalItem } from '../types'
 import { createFinanceGoal, createGoalPayload } from '../test/fixtures'
 import { useFinanceGoals, type UseFinanceGoalsReturn } from './useFinanceGoals'
@@ -22,10 +25,12 @@ const mocks = vi.hoisted(() => ({
   success: vi.fn(),
   update: vi.fn(),
   useBaseList: vi.fn(),
+  // 純物件（非 Vue ref）：mount 前設定初始值即可，見 useLocalMirrorPreference.spec.ts 的同類註解。
+  shouldUseLocalMirror: { value: false },
 }))
 
 vi.mock('@/core/offline/useLocalMirrorPreference', () => ({
-  useLocalMirrorPreference: () => ({ shouldUseLocalMirror: { value: false } }),
+  useLocalMirrorPreference: () => ({ shouldUseLocalMirror: mocks.shouldUseLocalMirror }),
 }))
 
 vi.mock('@/composables/useBaseList', () => ({
@@ -100,6 +105,8 @@ describe('useFinanceGoals', () => {
     vi.clearAllMocks()
     setActivePinia(createPinia())
     // 這份測試專門測「已同步」路徑（既有 useBaseList 行為）；Local-Only 分支另有 offline/ 底下的測試覆蓋。
+    // 本地優先讀取偏好（PWA standalone 等）另外在檔案底部的獨立 describe 覆蓋，這裡固定關閉。
+    mocks.shouldUseLocalMirror.value = false
     useAuthStore().loginSuccess({
       user: {
         id: 1,
@@ -236,6 +243,161 @@ describe('useFinanceGoals', () => {
     expect(mocks.fetchData).not.toHaveBeenCalled()
     expect(mocks.list).not.toHaveBeenCalled()
     expect(mocks.success).not.toHaveBeenCalled()
+    unmount()
+  })
+})
+
+function accountMirrorRow(
+  overrides: Partial<FinanceAccountMirrorRecord> = {},
+): FinanceAccountMirrorRecord {
+  return {
+    clientUuid: 'acc-1',
+    serverId: 7,
+    name: '日常帳戶',
+    accountType: 'bank',
+    accountNature: 'asset',
+    currency: 'TWD',
+    initialBalance: 1000,
+    currentBalance: 1000,
+    note: null,
+    creditCardSettings: null,
+    isClosed: false,
+    syncStatus: 'synced',
+    ...overrides,
+  }
+}
+
+function goalMirrorRow(overrides: Partial<FinanceGoalMirrorRecord> = {}): FinanceGoalMirrorRecord {
+  return {
+    clientUuid: 'g-1',
+    serverId: 5,
+    name: '同步後目標',
+    targetAmount: 50000,
+    linkedAccountClientUuid: 'acc-1',
+    targetDate: null,
+    note: null,
+    status: 'active',
+    syncStatus: 'synced',
+    ...overrides,
+  }
+}
+
+async function waitUntil(predicate: () => boolean, timeoutMs = 2000): Promise<void> {
+  const start = Date.now()
+  while (!predicate()) {
+    if (Date.now() - start > timeoutMs) throw new Error('waitUntil: condition never became true')
+    await flushPromises()
+  }
+}
+
+describe('useFinanceGoals（已同步 + 本地優先讀取偏好開啟，例如 PWA standalone）', () => {
+  beforeEach(async () => {
+    vi.clearAllMocks()
+    setActivePinia(createPinia())
+    mocks.shouldUseLocalMirror.value = true
+    await offlineDb.financeGoalMirror.clear()
+    await offlineDb.financeAccountMirror.clear()
+    await offlineDb.financeAccountMirror.put(accountMirrorRow())
+    useAuthStore().loginSuccess({
+      user: {
+        id: 1,
+        user_uuid: 'u-1',
+        username: 'demo',
+        role_name: 'user',
+        nickname: null,
+        gender: 'M',
+        active_modules: [SystemModuleCode.FINANCE],
+      },
+    } as never)
+    useSyncSettingsStore().setSyncEnabled(SystemModuleCode.FINANCE, true)
+  })
+
+  it('讀取改走本地鏡像 liveQuery，不呼叫 useBaseList 的 fetchData', async () => {
+    await offlineDb.financeGoalMirror.put(goalMirrorRow())
+    const { state, unmount } = mountGoals(true)
+
+    await waitUntil(() => state.list.value.length > 0)
+
+    expect(state.list.value[0]?.name).toBe('同步後目標')
+    expect(mocks.fetchData).not.toHaveBeenCalled()
+    unmount()
+  })
+
+  it('新增成功後直接把 API 回應寫入本機鏡像，不打額外的重抓/同步 API', async () => {
+    mocks.create.mockResolvedValue({
+      result: true,
+      data: createFinanceGoal({
+        id: 9,
+        client_uuid: 'server-created-1',
+        linked_account_id: 7,
+      }),
+    })
+    const { state, unmount } = mountGoals()
+
+    // linked_account_id 要用本地帳戶的合成 id（見 mirrorToItem），不是伺服器 id 7；
+    // createGoal 內部要先換回 7 才能打 API。
+    await expect(
+      state.createGoal({
+        ...createGoalPayload(),
+        linked_account_id: localIdFromClientUuid('acc-1'),
+      }),
+    ).resolves.toBe(true)
+
+    expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ linked_account_id: 7 }))
+    const stored = await offlineDb.financeGoalMirror.get('server-created-1')
+    expect(stored?.syncStatus).toBe('synced')
+    expect(stored?.serverId).toBe(9)
+    expect(stored?.linkedAccountClientUuid).toBe('acc-1')
+    expect(mocks.fetchData).not.toHaveBeenCalled()
+    unmount()
+  })
+
+  it('更新成功後直接把 API 回應寫入本機鏡像', async () => {
+    await offlineDb.financeGoalMirror.put(goalMirrorRow({ clientUuid: 'g-9', serverId: 9 }))
+    mocks.update.mockResolvedValue({
+      result: true,
+      data: createFinanceGoal({ id: 9, client_uuid: 'g-9', name: '新名稱', linked_account_id: 7 }),
+    })
+    const { state, unmount } = mountGoals()
+
+    // list 給的是 clientUuid 雜湊出的合成 id（見 mirrorToItem），不是真正的伺服器 id 9，
+    // updateGoal 內部要先換回 9 才能打 API。
+    const localId = localIdFromClientUuid('g-9')
+    await expect(state.updateGoal(localId, { name: '新名稱' })).resolves.toBe(true)
+
+    expect(mocks.update).toHaveBeenCalledWith(9, { name: '新名稱' })
+    expect((await offlineDb.financeGoalMirror.get('g-9'))?.name).toBe('新名稱')
+    unmount()
+  })
+
+  it('刪除成功後直接從本機鏡像移除', async () => {
+    await offlineDb.financeGoalMirror.put(goalMirrorRow({ clientUuid: 'g-9', serverId: 9 }))
+    mocks.confirmAndDelete.mockImplementation(async (run: () => Promise<boolean | void>) => {
+      await run()
+      return true
+    })
+    const { state, unmount } = mountGoals()
+
+    const localId = localIdFromClientUuid('g-9')
+    await state.handleDelete(localId)
+
+    expect(mocks.delete).toHaveBeenCalledWith(9)
+    expect(await offlineDb.financeGoalMirror.get('g-9')).toBeUndefined()
+    unmount()
+  })
+
+  it('更新／刪除時若合成 id 對應不到已同步的本地目標，不打 API', async () => {
+    mocks.confirmAndDelete.mockImplementation(async (run: () => Promise<boolean | void>) => {
+      await run()
+      return true
+    })
+    const { state, unmount } = mountGoals()
+
+    await expect(state.updateGoal(999999, { name: '新名稱' })).resolves.toBe(false)
+    await state.handleDelete(999999)
+
+    expect(mocks.update).not.toHaveBeenCalled()
+    expect(mocks.delete).not.toHaveBeenCalled()
     unmount()
   })
 })

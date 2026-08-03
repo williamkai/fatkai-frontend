@@ -5,6 +5,8 @@ import type {
   BudgetItem,
   BudgetQueryParams,
   BudgetSummaryRead,
+  BudgetSyncItem,
+  BudgetSyncParams,
   CreateBudgetData,
   UpdateBudgetData,
 } from '../types'
@@ -13,6 +15,13 @@ export const financeBudgetAPI = {
   list: (params?: BudgetQueryParams) => {
     return request.get<PaginatedData<BudgetItem>>('/v1/finance/budgets/', {
       params: { per_page: FINANCE_LOAD_ALL_PER_PAGE, ...params },
+    })
+  },
+
+  /** 本地鏡像 Pull sync 用：依 updated_at 游標分頁取得異動（含 items、含已刪除） */
+  sync: (params?: BudgetSyncParams) => {
+    return request.get<PaginatedData<BudgetSyncItem>>('/v1/finance/budgets/sync', {
+      params,
     })
   },
 

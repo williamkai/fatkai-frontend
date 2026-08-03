@@ -26,7 +26,7 @@ function expenseTx(
   return {
     clientUuid: crypto.randomUUID(),
     serverId: null,
-    syncStatus: 'local',
+    syncStatus: 'pending_create',
     accountClientUuid: 'account-1',
     categoryClientUuid: CATEGORY_A,
     transactionType: 'expense',
@@ -93,7 +93,7 @@ describe('ensureSeeded', () => {
     expect(records.find((r) => r.name === '餐飲')?.color).toBe('#FF7043')
   })
 
-  it('listDefaults 失敗時，退回內建的 12 項預設清單（serverId=null／isSystem=false／local）', async () => {
+  it('listDefaults 失敗時，退回內建的 12 項預設清單（serverId=null／isSystem=false／synced，不會被誤推送）', async () => {
     mocks.listDefaults.mockRejectedValue(new Error('network down'))
 
     await ensureSeeded()
@@ -101,7 +101,7 @@ describe('ensureSeeded', () => {
 
     expect(records).toHaveLength(DEFAULT_CATEGORIES.length)
     expect(records.every((r) => r.serverId === null && r.isSystem === false)).toBe(true)
-    expect(records.every((r) => r.syncStatus === 'local')).toBe(true)
+    expect(records.every((r) => r.syncStatus === 'synced')).toBe(true)
   })
 
   it('listDefaults 回傳空陣列時，也退回內建清單', async () => {

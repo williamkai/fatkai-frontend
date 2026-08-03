@@ -339,7 +339,7 @@ describe('useDietLogSync', () => {
     unmount()
   })
 
-  it('isOnline 由 false 轉 true 時自動觸發同步', async () => {
+  it('isOnline 由 false 轉 true 時不會自動觸發同步（背景同步統一由 syncOrchestrator 負責）', async () => {
     isOnlineRef.value = false
     const { state, unmount } = mountSync()
     await flushPromises()
@@ -351,6 +351,9 @@ describe('useDietLogSync', () => {
     await flushPromises()
     await flushPromises()
 
+    expect(mocks.create).not.toHaveBeenCalled()
+
+    await state.syncNow()
     expect(mocks.create).toHaveBeenCalled()
     unmount()
   })

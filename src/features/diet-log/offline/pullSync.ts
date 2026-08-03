@@ -5,7 +5,7 @@
 import { offlineDb } from '@/core/offline/db'
 
 import { dietLogAPI } from '../api'
-import type { DietLogSyncItem } from '../types'
+import type { DietLogItem, DietLogSyncItem } from '../types'
 import { upsertFromServer } from './mirrorRepository'
 import type { DietLogMirrorRecord } from './types'
 
@@ -21,7 +21,9 @@ async function writeCursor(lastSyncedAt: string): Promise<void> {
   await offlineDb.syncMeta.put({ module: SYNC_MODULE_KEY, lastSyncedAt })
 }
 
-function toMirrorRecord(item: DietLogSyncItem): DietLogMirrorRecord {
+/** 只用到 base item 就有的欄位，接受 DietLogSyncItem 或 create/update 回應的 DietLogItem 皆可，
+ *  供 useDietLog.ts 線上直送成功後直接映射寫入本地鏡像，不用再多打一次 /sync。 */
+export function toMirrorRecord(item: DietLogItem): DietLogMirrorRecord {
   return {
     clientUuid: item.client_uuid,
     serverId: item.id,

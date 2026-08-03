@@ -23,7 +23,9 @@ import {
   selectDayRecords,
   type MacroRatioPreference,
 } from '../offline/dashboardCompute'
+import { removeRecord, upsertFromServer } from '../offline/mirrorRepository'
 import { calculateOfflineDietNutrients } from '../offline/nutritionCalculator'
+import { toMirrorRecord } from '../offline/pullSync'
 import { useDietLogSync } from './useDietLogSync'
 import type { DietLogMirrorRecord } from '../offline/types'
 import type {
@@ -196,13 +198,6 @@ export function useDietLog(): UseDietLogReturn {
     return resolveFoodServerId(food.clientUuid)
   }
 
-  /** 線上直送寫入成功後，若目前讀本機鏡像，補一次同步把剛寫入的資料拉回本機——線上直送不會經過
-   *  createOffline/updateOffline，本機鏡像不會自動反映，畫面（讀 localDashboard）會停在寫入前的樣子，
-   *  直到下一次真正觸發同步為止。 */
-  async function refreshMirrorAfterOnlineWrite(): Promise<void> {
-    if (shouldUseLocalMirror.value) await dietSync.syncNow()
-  }
-
   /** 本機合成負數 id 反查回 clientUuid，供 update/delete 使用 */
   async function resolveLogClientUuid(id: number): Promise<string | null> {
     return (
@@ -255,12 +250,17 @@ export function useDietLog(): UseDietLogReturn {
       }
 
       const res = await dietLogAPI.createBatch({ ...data, items: resolvedItems })
-      if (!res.result) {
+      if (!res.result || !res.data) {
         ElMessage.error(res.message || '新增紀錄失敗')
         return false
       }
       ElMessage.success('成功記錄飲食！')
-      await refreshMirrorAfterOnlineWrite()
+      // create API 回應本身就是權威資料，本地優先模式直接映射寫入本機鏡像，不用再打一次 /sync。
+      if (shouldUseLocalMirror.value) {
+        for (const item of res.data) {
+          await upsertFromServer(toMirrorRecord(item))
+        }
+      }
       return true
     } catch (error) {
       showComposableApiErrorToast(error, '新增紀錄失敗')
@@ -298,12 +298,14 @@ export function useDietLog(): UseDietLogReturn {
 
     try {
       const response = await dietLogAPI.update(id, data)
-      if (!response.result) {
+      if (!response.result || !response.data) {
         ElMessage.error(response.message || '更新失敗')
         return
       }
       ElMessage.success('更新成功')
-      await refreshMirrorAfterOnlineWrite()
+      if (shouldUseLocalMirror.value) {
+        await upsertFromServer(toMirrorRecord(response.data))
+      }
       await fetchDietData()
     } catch (error) {
       showComposableApiErrorToast(error, '更新失敗')
@@ -343,7 +345,10 @@ export function useDietLog(): UseDietLogReturn {
         message: '確定要刪除這筆紀錄嗎？數值將被扣除。',
         successMessage: '已刪除紀錄',
         afterSuccess: async () => {
-          await refreshMirrorAfterOnlineWrite()
+          if (shouldUseLocalMirror.value) {
+            const clientUuid = await resolveLogClientUuid(id)
+            if (clientUuid) await removeRecord(clientUuid)
+          }
           await fetchDietData()
         },
       },

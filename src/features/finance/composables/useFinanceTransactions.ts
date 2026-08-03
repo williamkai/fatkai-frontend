@@ -1,3 +1,6 @@
+import { liveQuery, type Subscription } from 'dexie'
+
+import { offlineDb } from '@/core/offline/db'
 import { confirmAndDelete } from '@/core/ui/confirmDelete'
 import { AppError } from '@/core/http/errors'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
@@ -5,6 +8,7 @@ import { financeAccountAPI, financeTransactionAPI } from '../api'
 import {
   getByClientUuid as getLocalAccount,
   listAccounts as listLocalAccounts,
+  upsertFromServer as upsertAccountFromServer,
 } from '../offline/accountRepository'
 import {
   getByClientUuid as getLocalCategory,
@@ -12,10 +16,16 @@ import {
 } from '../offline/categoryRepository'
 import { localIdFromClientUuid } from '@/core/offline/localId'
 import {
+  toMirrorRecord as toAccountMirrorRecord,
+  toTransactionMirrorRecord,
+} from '../offline/pullSync'
+import {
   createTransaction as createLocalTransaction,
   deleteTransaction as deleteLocalTransaction,
   listTransactions as listLocalTransactions,
+  removeRecord as removeLocalTransaction,
   updateTransaction as updateLocalTransaction,
+  upsertFromServer as upsertTransactionFromServer,
 } from '../offline/transactionRepository'
 import type { FinanceTransactionMirrorRecord } from '../offline/types'
 import type {
@@ -77,6 +87,7 @@ async function mirrorToItem(
 
   return {
     id: localIdFromClientUuid(record.clientUuid),
+    client_uuid: record.clientUuid,
     account_id: localIdFromClientUuid(account.clientUuid),
     account: {
       id: localIdFromClientUuid(account.clientUuid),
@@ -118,6 +129,49 @@ async function resolveAccountClientUuid(accountId: number): Promise<string | nul
   return records.find((r) => localIdFromClientUuid(r.clientUuid) === accountId)?.clientUuid ?? null
 }
 
+async function resolveCategoryClientUuid(categoryId: number): Promise<string | null> {
+  const records = await listLocalCategories()
+  return records.find((r) => localIdFromClientUuid(r.clientUuid) === categoryId)?.clientUuid ?? null
+}
+
+/** 已同步但仍讀本機鏡像時，表單給的 account_id/category_id 是合成 id，打 API 前要換回真正的
+ *  伺服器 id；還沒推送過（serverId 為 null）就回傳 null，呼叫端要擋下不能打 API。 */
+async function resolveAccountServerId(accountId: number): Promise<number | null> {
+  const clientUuid = await resolveAccountClientUuid(accountId)
+  if (!clientUuid) return null
+  const account = await getLocalAccount(clientUuid)
+  return account?.serverId ?? null
+}
+
+async function resolveCategoryServerId(categoryId: number): Promise<number | null> {
+  const clientUuid = await resolveCategoryClientUuid(categoryId)
+  if (!clientUuid) return null
+  const category = await getLocalCategory(clientUuid)
+  return category?.serverId ?? null
+}
+
+/** TransactionItem.id 是本機合成負數 id（見 mirrorToItem）時，反查回本地鏡像那筆完整記錄 */
+async function resolveTransactionRecord(
+  id: number,
+): Promise<FinanceTransactionMirrorRecord | null> {
+  const records = await listLocalTransactions()
+  return records.find((r) => localIdFromClientUuid(r.clientUuid) === id) ?? null
+}
+
+/** 交易的建立/修改/刪除會連動改變帳戶餘額，但 TransactionItem.account 只有摘要沒有餘額欄位，
+ *  直送寫入本地鏡像後要額外打一次帳戶單筆查詢，把最新餘額同步進本地鏡像——這是本檔案唯一需要
+ *  多打 API 的例外（其餘模組的直送都完全不需要額外呼叫），因為餘額異動的權威來源只有伺服器。 */
+async function refreshAccountBalance(accountId: number): Promise<void> {
+  try {
+    const res = await financeAccountAPI.getById(accountId)
+    if (res.result) {
+      await upsertAccountFromServer(toAccountMirrorRecord(res.data))
+    }
+  } catch {
+    // 餘額刷新失敗不影響本次交易寫入結果，下次同步循環會自然補上正確餘額
+  }
+}
+
 export interface UseFinanceTransactionsOptions {
   /** 為 true 時於 onMounted 自動拉列表；嵌入於 Dialog 時設 false */
   fetchListOnMount?: boolean
@@ -141,50 +195,77 @@ export function useFinanceTransactions(
 ): UseFinanceTransactionsReturn {
   const accessMode = useFinanceAccessMode()
 
-  const localList = ref<TransactionItem[]>([])
-  const localTotal = ref(0)
-  const isLocalLoading = ref(false)
   const localQueryParams = reactive<TransactionQueryParams>({ page: 1, per_page: LOCAL_PER_PAGE })
 
-  const refreshLocal = async (): Promise<void> => {
-    isLocalLoading.value = true
-    try {
-      const records = await listLocalTransactions()
-      const mapped = (await Promise.all(records.map((r) => mirrorToItem(r)))).filter(
-        (item): item is TransactionItem => item !== null,
-      )
-      const filtered = mapped
-        .filter(
-          (item) =>
-            localQueryParams.account_id == null || item.account_id === localQueryParams.account_id,
-        )
-        .filter(
-          (item) =>
-            localQueryParams.category_id == null ||
-            item.category_id === localQueryParams.category_id,
-        )
-        .filter(
-          (item) =>
-            localQueryParams.transaction_type == null ||
-            item.transaction_type === localQueryParams.transaction_type,
-        )
-        .filter(
-          (item) =>
-            !localQueryParams.start_date || item.transaction_at >= localQueryParams.start_date,
-        )
-        .filter(
-          (item) => !localQueryParams.end_date || item.transaction_at <= localQueryParams.end_date,
-        )
-        .sort((a, b) => b.transaction_at.localeCompare(a.transaction_at))
+  // 本地優先讀取：shouldReadLocalMirror 為 true 時（Local-Only 或已同步 + 本地鏡像偏好開啟）訂閱
+  // 本地鏡像，畫面永遠反映最新狀態，見 useFinanceAccounts.ts／useFinanceBudgets.ts 的同一套設計。
+  // 每筆交易都要解析帳戶／分類，訂閱時用同一個 liveQuery 一併查詢三張表，任一張表有異動都會
+  // 重新觸發；轉換過程是非同步，用 gen 計數器避免非同步結果依序落地時互相覆蓋。
+  const mirrorRawList = ref<TransactionItem[]>([])
+  const isMirrorReady = ref(false)
+  let mirrorSubscription: Subscription | null = null
+  let mirrorGen = 0
 
-      localTotal.value = filtered.length
-      const page = localQueryParams.page ?? 1
-      const perPage = localQueryParams.per_page ?? LOCAL_PER_PAGE
-      localList.value = filtered.slice((page - 1) * perPage, page * perPage)
-    } finally {
-      isLocalLoading.value = false
-    }
-  }
+  onMounted(() => {
+    if (!accessMode.shouldReadLocalMirror.value) return
+    mirrorSubscription = liveQuery(async () => {
+      const transactions = await offlineDb.financeTransactionMirror.toArray()
+      await offlineDb.financeAccountMirror.toArray()
+      await offlineDb.financeCategoryMirror.toArray()
+      return transactions
+    }).subscribe({
+      next: (records) => {
+        const gen = ++mirrorGen
+        void (async () => {
+          const mapped = (await Promise.all(records.map((r) => mirrorToItem(r)))).filter(
+            (item): item is TransactionItem => item !== null,
+          )
+          if (gen !== mirrorGen) return
+          mirrorRawList.value = mapped
+          isMirrorReady.value = true
+        })()
+      },
+      error: (error) => {
+        console.error('[finance] 讀取交易本地鏡像失敗', error)
+      },
+    })
+  })
+
+  onUnmounted(() => {
+    mirrorSubscription?.unsubscribe()
+  })
+
+  const mirrorFiltered = computed(() =>
+    mirrorRawList.value
+      .filter(
+        (item) =>
+          localQueryParams.account_id == null || item.account_id === localQueryParams.account_id,
+      )
+      .filter(
+        (item) =>
+          localQueryParams.category_id == null || item.category_id === localQueryParams.category_id,
+      )
+      .filter(
+        (item) =>
+          localQueryParams.transaction_type == null ||
+          item.transaction_type === localQueryParams.transaction_type,
+      )
+      .filter(
+        (item) =>
+          !localQueryParams.start_date || item.transaction_at >= localQueryParams.start_date,
+      )
+      .filter(
+        (item) => !localQueryParams.end_date || item.transaction_at <= localQueryParams.end_date,
+      )
+      .sort((a, b) => b.transaction_at.localeCompare(a.transaction_at)),
+  )
+
+  const mirrorTotal = computed(() => mirrorFiltered.value.length)
+  const mirrorList = computed(() => {
+    const page = localQueryParams.page ?? 1
+    const perPage = localQueryParams.per_page ?? LOCAL_PER_PAGE
+    return mirrorFiltered.value.slice((page - 1) * perPage, page * perPage)
+  })
 
   const {
     list: onlineList,
@@ -193,43 +274,39 @@ export function useFinanceTransactions(
     fetchData: onlineFetch,
     handleSearch: onlineHandleSearch,
     changePage: onlineChangePage,
-    handleDelete: onlineHandleDelete,
     isLoading: onlineLoading,
   } = useBaseList<TransactionItem, TransactionQueryParams>(financeTransactionAPI, {
     page: 1,
     per_page: 20,
   })
 
-  const list = computed(() => (accessMode.isLocalOnly.value ? localList.value : onlineList.value))
+  const list = computed(() =>
+    accessMode.shouldReadLocalMirror.value ? mirrorList.value : onlineList.value,
+  )
   const total = computed(() =>
-    accessMode.isLocalOnly.value ? localTotal.value : onlineTotal.value,
+    accessMode.shouldReadLocalMirror.value ? mirrorTotal.value : onlineTotal.value,
   )
   const isLoading = computed(() =>
-    accessMode.isLocalOnly.value ? isLocalLoading.value : onlineLoading.value,
+    accessMode.shouldReadLocalMirror.value ? !isMirrorReady.value : onlineLoading.value,
   )
-  const queryParams = accessMode.isLocalOnly.value ? localQueryParams : onlineQueryParams
+  const queryParams = accessMode.shouldReadLocalMirror.value ? localQueryParams : onlineQueryParams
 
   const fetchData = async (): Promise<void> => {
-    if (accessMode.isLocalOnly.value) {
-      await refreshLocal()
-      return
-    }
+    if (accessMode.shouldReadLocalMirror.value) return // liveQuery 已經是即時反應式，沒有東西要手動拉
     await onlineFetch()
   }
 
   const handleSearch = (): void => {
-    if (accessMode.isLocalOnly.value) {
+    if (accessMode.shouldReadLocalMirror.value) {
       localQueryParams.page = 1
-      void refreshLocal()
       return
     }
     onlineHandleSearch()
   }
 
   const changePage = (page: number): void => {
-    if (accessMode.isLocalOnly.value) {
+    if (accessMode.shouldReadLocalMirror.value) {
       localQueryParams.page = page
-      void refreshLocal()
       return
     }
     onlineChangePage(page)
@@ -260,7 +337,6 @@ export function useFinanceTransactions(
           note: data.note ?? null,
           transferAccountClientUuid,
         })
-        await refreshLocal()
         ElMessage.success('交易新增成功（本機儲存，未同步）')
         return true
       } catch (error) {
@@ -269,13 +345,54 @@ export function useFinanceTransactions(
       }
     }
 
+    let payload = data
+    if (accessMode.shouldReadLocalMirror.value) {
+      const accountId = await resolveAccountServerId(data.account_id)
+      if (accountId == null) {
+        ElMessage.error('找不到該帳戶或尚未完成同步，請稍後再試')
+        return false
+      }
+      let categoryId = data.category_id
+      if (data.category_id != null) {
+        const resolved = await resolveCategoryServerId(data.category_id)
+        if (resolved == null) {
+          ElMessage.error('找不到該分類或尚未完成同步，請稍後再試')
+          return false
+        }
+        categoryId = resolved
+      }
+      let transferAccountId = data.transfer_account_id
+      if (data.transfer_account_id != null) {
+        const resolved = await resolveAccountServerId(data.transfer_account_id)
+        if (resolved == null) {
+          ElMessage.error('找不到轉入帳戶或尚未完成同步，請稍後再試')
+          return false
+        }
+        transferAccountId = resolved
+      }
+      payload = {
+        ...data,
+        account_id: accountId,
+        category_id: categoryId,
+        transfer_account_id: transferAccountId,
+      }
+    }
+
     try {
-      const response = await financeTransactionAPI.create(data)
-      if (!response.result) {
+      const response = await financeTransactionAPI.create(payload)
+      if (!response.result || !response.data) {
         ElMessage.error(response.message || '交易新增失敗')
         return false
       }
       ElMessage.success('交易新增成功')
+      if (accessMode.shouldReadLocalMirror.value) {
+        const record = await toTransactionMirrorRecord(response.data)
+        if (record) await upsertTransactionFromServer(record)
+        await refreshAccountBalance(response.data.account_id)
+        if (response.data.transfer_account_id != null) {
+          await refreshAccountBalance(response.data.transfer_account_id)
+        }
+      }
       return true
     } catch (error: unknown) {
       showComposableApiErrorToast(error, '交易新增失敗')
@@ -306,7 +423,6 @@ export function useFinanceTransactions(
           note: data.note !== undefined ? data.note : existing.note,
           categoryClientUuid,
         })
-        await refreshLocal()
         ElMessage.success('交易更新成功（本機儲存，未同步）')
         return true
       } catch (error) {
@@ -315,13 +431,42 @@ export function useFinanceTransactions(
       }
     }
 
+    // 已同步但仍讀本機鏡像（PWA standalone 等）時，list 給的是合成 id，打 API 前要換回真正的伺服器 id；
+    // 純線上（不讀本機鏡像）時 id 本來就是真正的伺服器 id，不用換。category_id 若有傳也要換。
+    let serverId = id
+    let payload = data
+    if (accessMode.shouldReadLocalMirror.value) {
+      const record = await resolveTransactionRecord(id)
+      if (record?.serverId == null) {
+        ElMessage.error('找不到該交易記錄或尚未完成同步，請稍後再試')
+        return false
+      }
+      serverId = record.serverId
+      if (data.category_id != null) {
+        const resolved = await resolveCategoryServerId(data.category_id)
+        if (resolved == null) {
+          ElMessage.error('找不到該分類或尚未完成同步，請稍後再試')
+          return false
+        }
+        payload = { ...data, category_id: resolved }
+      }
+    }
+
     try {
-      const response = await financeTransactionAPI.update(id, data)
-      if (!response.result) {
+      const response = await financeTransactionAPI.update(serverId, payload)
+      if (!response.result || !response.data) {
         ElMessage.error(response.message || '交易更新失敗')
         return false
       }
       ElMessage.success('交易更新成功')
+      if (accessMode.shouldReadLocalMirror.value) {
+        const record = await toTransactionMirrorRecord(response.data)
+        if (record) await upsertTransactionFromServer(record)
+        await refreshAccountBalance(response.data.account_id)
+        if (response.data.transfer_account_id != null) {
+          await refreshAccountBalance(response.data.transfer_account_id)
+        }
+      }
       return true
     } catch (error: unknown) {
       if (error instanceof AppError && error.code === ACCOUNT_ARCHIVED_ERROR_CODE) {
@@ -348,22 +493,57 @@ export function useFinanceTransactions(
         {
           message: '確定要刪除此筆交易記錄嗎？（本機儲存，未同步）',
           successMessage: '刪除成功',
-          afterSuccess: () => refreshLocal(),
         },
       )
       return
     }
 
-    await onlineHandleDelete(id, '確定要刪除此筆交易記錄嗎？', (err) => {
-      if (err instanceof AppError && err.code === ACCOUNT_ARCHIVED_ERROR_CODE) {
-        const transaction = list.value.find((t) => t.id === id)
-        if (transaction) {
-          void promptReactivateArchivedAccounts(transaction)
-          return
-        }
+    let serverId = id
+    let cleanupRecord: FinanceTransactionMirrorRecord | null = null
+    if (accessMode.shouldReadLocalMirror.value) {
+      const record = await resolveTransactionRecord(id)
+      if (record?.serverId == null) {
+        ElMessage.error('找不到該交易記錄或尚未完成同步，請稍後再試')
+        return
       }
-      showComposableApiErrorToast(err, '刪除失敗')
-    })
+      serverId = record.serverId
+      cleanupRecord = record
+    }
+
+    await confirmAndDelete(
+      async () => {
+        const response = await financeTransactionAPI.delete(serverId)
+        if (!response.result) {
+          ElMessage.error(response.message || '刪除失敗')
+          return false
+        }
+        if (cleanupRecord) {
+          await removeLocalTransaction(cleanupRecord.clientUuid)
+          const account = await getLocalAccount(cleanupRecord.accountClientUuid)
+          if (account?.serverId != null) await refreshAccountBalance(account.serverId)
+          if (cleanupRecord.transferAccountClientUuid) {
+            const transferAccount = await getLocalAccount(cleanupRecord.transferAccountClientUuid)
+            if (transferAccount?.serverId != null) {
+              await refreshAccountBalance(transferAccount.serverId)
+            }
+          }
+        }
+        await fetchData()
+      },
+      {
+        message: '確定要刪除此筆交易記錄嗎？',
+        onError: (err) => {
+          if (err instanceof AppError && err.code === ACCOUNT_ARCHIVED_ERROR_CODE) {
+            const transaction = list.value.find((t) => t.id === id)
+            if (transaction) {
+              void promptReactivateArchivedAccounts(transaction)
+              return
+            }
+          }
+          showComposableApiErrorToast(err, '刪除失敗')
+        },
+      },
+    )
   }
 
   if (options?.fetchListOnMount) {
@@ -382,9 +562,4 @@ export function useFinanceTransactions(
     createTransaction,
     updateTransaction,
   }
-}
-
-async function resolveCategoryClientUuid(categoryId: number): Promise<string | null> {
-  const records = await listLocalCategories()
-  return records.find((r) => localIdFromClientUuid(r.clientUuid) === categoryId)?.clientUuid ?? null
 }

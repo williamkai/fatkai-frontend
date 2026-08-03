@@ -1,0 +1,230 @@
+import 'fake-indexeddb/auto'
+
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { AppError } from '@/core/http/errors'
+import { offlineDb } from '@/core/offline/db'
+import { createDraft } from './mirrorRepository'
+import { pushAllPendingWorkoutLogs, pushWorkoutLogDraft } from './pushQueue'
+import type { OfflineWorkoutSessionInput, WorkoutSessionMirrorRecord } from './types'
+
+const mocks = vi.hoisted(() => ({
+  create: vi.fn(),
+  update: vi.fn(),
+  delete: vi.fn(),
+  resolveExerciseServerId: vi.fn(),
+}))
+
+vi.mock('../api', () => ({
+  workoutLogAPI: {
+    create: mocks.create,
+    update: mocks.update,
+    delete: mocks.delete,
+  },
+}))
+
+vi.mock('@/features/exercise-library/offline/pushQueue', () => ({
+  resolveExerciseServerId: mocks.resolveExerciseServerId,
+}))
+
+const INPUT: OfflineWorkoutSessionInput = {
+  title: '腿部訓練',
+  note: null,
+  startTime: '2026-07-25T04:00:00Z',
+  endTime: '2026-07-25T05:00:00Z',
+  sets: [
+    {
+      exerciseServerId: 3,
+      exerciseClientUuid: null,
+      exerciseName: '深蹲',
+      exercisePart: '腿',
+      weight: 60,
+      reps: 8,
+      rpe: 8,
+      restSeconds: 90,
+    },
+  ],
+}
+
+const SERVER_RESPONSE = {
+  id: 1,
+  title: '腿部訓練',
+  note: null,
+  start_time: '2026-07-25T04:00:00Z',
+  end_time: '2026-07-25T05:00:00Z',
+  sets: [
+    {
+      exercise_id: 3,
+      exercise_name: '深蹲',
+      exercise_part: '腿',
+      weight: 60,
+      reps: 8,
+      rpe: 8,
+      rest_seconds: 90,
+    },
+  ],
+}
+
+function syncedRow(
+  overrides: Partial<WorkoutSessionMirrorRecord> = {},
+): WorkoutSessionMirrorRecord {
+  return {
+    clientUuid: 'c-synced',
+    serverId: 20,
+    ...INPUT,
+    syncStatus: 'synced',
+    ...overrides,
+  }
+}
+
+describe('workout-log pushQueue', () => {
+  beforeEach(async () => {
+    vi.clearAllMocks()
+    await offlineDb.workoutSessionMirror.clear()
+  })
+
+  describe('pushWorkoutLogDraft', () => {
+    it('synced 狀態直接 skip，不呼叫 API', async () => {
+      expect(await pushWorkoutLogDraft(syncedRow())).toBe('skip')
+      expect(mocks.create).not.toHaveBeenCalled()
+    })
+
+    it('案例 A（exerciseServerId 已有值）成功推送後標成 synced', async () => {
+      mocks.create.mockResolvedValue({ result: true, data: SERVER_RESPONSE })
+      const draft = await createDraft(INPUT)
+
+      expect(await pushWorkoutLogDraft(draft)).toBe('ok')
+      expect(mocks.resolveExerciseServerId).not.toHaveBeenCalled()
+      const stored = await offlineDb.workoutSessionMirror.get(draft.clientUuid)
+      expect(stored?.syncStatus).toBe('synced')
+      expect(stored?.serverId).toBe(1)
+    })
+
+    it('案例 B（exerciseClientUuid 尚未推送）：先解析動作 serverId 再建立', async () => {
+      mocks.resolveExerciseServerId.mockResolvedValue(99)
+      mocks.create.mockResolvedValue({
+        result: true,
+        data: { ...SERVER_RESPONSE, sets: [{ ...SERVER_RESPONSE.sets[0], exercise_id: 99 }] },
+      })
+      const draft = await createDraft({
+        ...INPUT,
+        sets: [{ ...INPUT.sets[0]!, exerciseServerId: null, exerciseClientUuid: 'ex-c1' }],
+      })
+
+      expect(await pushWorkoutLogDraft(draft)).toBe('ok')
+      expect(mocks.resolveExerciseServerId).toHaveBeenCalledWith('ex-c1')
+      expect(mocks.create).toHaveBeenCalledWith(
+        expect.objectContaining({ sets: [expect.objectContaining({ exercise_id: 99 })] }),
+      )
+    })
+
+    it('案例 B 動作解析失敗（回傳 null）：整包放棄，回傳 skip，不呼叫建立 API', async () => {
+      mocks.resolveExerciseServerId.mockResolvedValue(null)
+      const draft = await createDraft({
+        ...INPUT,
+        sets: [{ ...INPUT.sets[0]!, exerciseServerId: null, exerciseClientUuid: 'ex-c1' }],
+      })
+
+      expect(await pushWorkoutLogDraft(draft)).toBe('skip')
+      expect(mocks.create).not.toHaveBeenCalled()
+    })
+
+    it('result:false 回傳 skip，不拋例外', async () => {
+      mocks.create.mockResolvedValue({ result: false, data: null })
+      const draft = await createDraft(INPUT)
+
+      expect(await pushWorkoutLogDraft(draft)).toBe('skip')
+    })
+
+    it('status 0（斷線）回傳 network-down', async () => {
+      mocks.create.mockRejectedValueOnce(
+        new AppError({ message: '無法連線到伺服器', code: 'UNKNOWN', status: 0, handled: true }),
+      )
+      const draft = await createDraft(INPUT)
+
+      expect(await pushWorkoutLogDraft(draft)).toBe('network-down')
+    })
+
+    it('403 權限不足：標記 blocked 並回傳 skip', async () => {
+      mocks.create.mockRejectedValueOnce(
+        new AppError({
+          message: '權限不足',
+          code: 'AUTH_ACCESS_DENIED',
+          status: 403,
+          handled: true,
+        }),
+      )
+      const draft = await createDraft(INPUT)
+
+      expect(await pushWorkoutLogDraft(draft)).toBe('skip')
+      expect((await offlineDb.workoutSessionMirror.get(draft.clientUuid))?.syncStatus).toBe(
+        'blocked',
+      )
+    })
+
+    it('pending_delete 遇到 404：視為已被其他裝置刪除，靜默移除並回傳 ok', async () => {
+      const row = syncedRow({ clientUuid: 'c-del', syncStatus: 'pending_delete' })
+      await offlineDb.workoutSessionMirror.put(row)
+      mocks.delete.mockRejectedValueOnce(
+        new AppError({ message: 'not found', code: 'RES_NOT_FOUND', status: 404, handled: true }),
+      )
+
+      expect(await pushWorkoutLogDraft(row)).toBe('ok')
+      expect(await offlineDb.workoutSessionMirror.get('c-del')).toBeUndefined()
+    })
+
+    it('其他未預期錯誤直接往外拋，交由呼叫端處理', async () => {
+      const error = new AppError({
+        message: '未知錯誤',
+        code: 'UNKNOWN',
+        status: 500,
+        handled: true,
+      })
+      mocks.create.mockRejectedValueOnce(error)
+      const draft = await createDraft(INPUT)
+
+      await expect(pushWorkoutLogDraft(draft)).rejects.toBe(error)
+    })
+  })
+
+  describe('pushAllPendingWorkoutLogs', () => {
+    it('依序推送所有待送出草稿，回傳 networkDown: false', async () => {
+      mocks.create
+        .mockResolvedValueOnce({ result: true, data: { ...SERVER_RESPONSE, id: 1 } })
+        .mockResolvedValueOnce({ result: true, data: { ...SERVER_RESPONSE, id: 2 } })
+      const first = await createDraft({ ...INPUT, title: '第一場' })
+      const second = await createDraft({ ...INPUT, title: '第二場' })
+
+      const result = await pushAllPendingWorkoutLogs()
+
+      expect(result).toEqual({ networkDown: false })
+      expect(mocks.create).toHaveBeenCalledTimes(2)
+      expect((await offlineDb.workoutSessionMirror.get(first.clientUuid))?.syncStatus).toBe(
+        'synced',
+      )
+      expect((await offlineDb.workoutSessionMirror.get(second.clientUuid))?.syncStatus).toBe(
+        'synced',
+      )
+    })
+
+    it('遇到斷線時整批中止，回傳 networkDown: true，其餘留給下次重試', async () => {
+      mocks.create.mockRejectedValue(
+        new AppError({ message: '無法連線到伺服器', code: 'UNKNOWN', status: 0, handled: true }),
+      )
+      await createDraft({ ...INPUT, title: '第一場' })
+      await createDraft({ ...INPUT, title: '第二場' })
+
+      const result = await pushAllPendingWorkoutLogs()
+
+      expect(result).toEqual({ networkDown: true })
+      expect(mocks.create).toHaveBeenCalledTimes(1)
+    })
+
+    it('沒有待送出草稿時不呼叫任何 API', async () => {
+      const result = await pushAllPendingWorkoutLogs()
+
+      expect(result).toEqual({ networkDown: false })
+      expect(mocks.create).not.toHaveBeenCalled()
+    })
+  })
+})

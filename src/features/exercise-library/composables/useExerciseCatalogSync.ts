@@ -64,13 +64,8 @@ export function useExerciseCatalogSync(): UseExerciseCatalogSyncReturn {
     }
   }
 
-  onMounted(() => {
-    if (shouldUseOnlinePath.value) void syncNow()
-  })
-
-  watch(shouldUseOnlinePath, (canSync) => {
-    if (canSync) void syncNow()
-  })
+  // 背景自動同步（App 啟動／斷線恢復時的 push + 有更新才 pull）統一由 syncOrchestrator.ts 負責，
+  // 不在這裡的 mount／shouldUseOnlinePath 變動時重複觸發；syncNow() 保留給手動「立即同步」按鈕呼叫。
 
   return {
     isOnline,

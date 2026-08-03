@@ -154,12 +154,18 @@ describe('useFoodCatalogSync', () => {
     unmount()
   })
 
-  it('mount 時已連線且開啟同步：自動觸發 syncNow（推送待送出草稿＋pull sync）', async () => {
-    mountSync()
+  it('mount 時已連線且開啟同步：不會自動觸發 syncNow（背景同步統一由 syncOrchestrator 負責）', async () => {
+    const { state, unmount } = mountSync()
     await flushPromises()
+
+    expect(mocks.pushAllPendingFood).not.toHaveBeenCalled()
+    expect(mocks.syncFromServer).not.toHaveBeenCalled()
+
+    await state.syncNow()
 
     expect(mocks.pushAllPendingFood).toHaveBeenCalledTimes(1)
     expect(mocks.syncFromServer).toHaveBeenCalledTimes(1)
+    unmount()
   })
 
   it('離線時 syncNow 為 no-op', async () => {
@@ -220,15 +226,18 @@ describe('useFoodCatalogSync', () => {
     unmount()
   })
 
-  it('isOnline 由 false 轉 true 時自動觸發同步', async () => {
+  it('isOnline 由 false 轉 true 時不會自動觸發同步（背景同步統一由 syncOrchestrator 負責）', async () => {
     isOnlineRef.value = false
-    const { unmount } = mountSync()
+    const { state, unmount } = mountSync()
     await flushPromises()
     mocks.pushAllPendingFood.mockClear()
 
     isOnlineRef.value = true
     await flushPromises()
 
+    expect(mocks.pushAllPendingFood).not.toHaveBeenCalled()
+
+    await state.syncNow()
     expect(mocks.pushAllPendingFood).toHaveBeenCalledTimes(1)
     unmount()
   })

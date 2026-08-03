@@ -617,13 +617,19 @@ describe('useWorkoutLog（本機優先分支：shouldUseLocalMirror = true）', 
     unmount()
   })
 
-  it('shouldUseLocalMirror 與 shouldUseOnlinePath 同時為 true：線上直送寫入成功後補一次同步，本機鏡像才會反映', async () => {
+  it('shouldUseLocalMirror 與 shouldUseOnlinePath 同時為 true：線上直送成功後直接把 API 回應寫入本機鏡像，不打 /sync', async () => {
     // PWA 安裝＋同步開啟＋有網路的最常見狀態：讀走本機鏡像，寫卻直送 API，兩者互相獨立。
     mocks.shouldUseOnlinePath.value = true
-    mocks.create.mockResolvedValue({ result: true, data: createLog() })
-    mocks.update.mockResolvedValue({ result: true, data: createLog() })
+    const createdItem = createLog()
+    const updatedItem = {
+      ...createLog(),
+      id: 10,
+      client_uuid: 'session-1',
+      title: '腿部訓練（修改）',
+    }
+    mocks.create.mockResolvedValue({ result: true, data: createdItem })
+    mocks.update.mockResolvedValue({ result: true, data: updatedItem })
     mocks.delete.mockResolvedValue({ result: true, data: true })
-    mocks.syncNow.mockResolvedValue(undefined)
     mocks.listOffline.mockResolvedValue([
       {
         clientUuid: 'ex-1',
@@ -649,15 +655,20 @@ describe('useWorkoutLog（本機優先分支：shouldUseLocalMirror = true）', 
       sets: [{ exercise_id: 3, weight: 60, reps: 8 }],
     })
     expect(mocks.create).toHaveBeenCalled()
-    expect(mocks.syncNow).toHaveBeenCalledTimes(1)
+    expect(mocks.syncNow).not.toHaveBeenCalled()
+    const createdRow = await offlineDb.workoutSessionMirror.get(createdItem.client_uuid)
+    expect(createdRow?.syncStatus).toBe('synced')
 
     await state.updateLog(10, { title: '腿部訓練（修改）' })
     expect(mocks.update).toHaveBeenCalled()
-    expect(mocks.syncNow).toHaveBeenCalledTimes(2)
+    expect(mocks.syncNow).not.toHaveBeenCalled()
+    const updatedRow = await offlineDb.workoutSessionMirror.get('session-1')
+    expect(updatedRow?.title).toBe('腿部訓練（修改）')
 
     await state.deleteLog(10)
     expect(mocks.delete).toHaveBeenCalled()
-    expect(mocks.syncNow).toHaveBeenCalledTimes(3)
+    expect(mocks.syncNow).not.toHaveBeenCalled()
+    expect(await offlineDb.workoutSessionMirror.get('session-1')).toBeUndefined()
 
     unmount()
   })
