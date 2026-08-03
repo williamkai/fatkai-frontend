@@ -27,12 +27,18 @@ import type {
 import { useWorkoutLogSync } from './useWorkoutLogSync'
 
 const RANGE_INCOMPLETE_MESSAGE = `此區間超過可載入上限（${HISTORY_RANGE_MAX_ITEMS}），僅顯示部分紀錄，請縮小日期範圍`
+/** 自訂區間清單（非 week/month 卡片檢視）每頁筆數，避免最多 HISTORY_RANGE_MAX_ITEMS 筆一次全部塞進 DOM */
+export const CUSTOM_LOG_LIST_PAGE_SIZE = 20
 
 export interface UseWorkoutLogReturn {
   loading: Ref<boolean>
   logs: Ref<WorkoutLogItem[]>
   total: Ref<number>
   isRangeIncomplete: Ref<boolean>
+  /** 自訂區間清單目前頁（week/month 檢視不使用） */
+  customListPage: Ref<number>
+  /** logs 依 customListPage 分頁後的子集，供自訂區間清單 v-for 使用 */
+  customPagedLogs: Ref<WorkoutLogItem[]>
   viewMode: Ref<ViewMode>
   anchorDate: Ref<Date>
   keyword: Ref<string>
@@ -182,6 +188,17 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
   const isRangeIncomplete = computed(() =>
     shouldUseLocalMirror.value ? false : apiIsRangeIncomplete.value,
   )
+
+  // 自訂區間清單（非 week/month 卡片檢視）在畫面端分頁：logs 最多已載入 HISTORY_RANGE_MAX_ITEMS
+  // 筆到記憶體，一次全部渲染成 BaseCard 在手機上會卡頓，見 known-design 之外新增的 L02 修復。
+  const customListPage = ref(1)
+  const customPagedLogs = computed(() => {
+    const start = (customListPage.value - 1) * CUSTOM_LOG_LIST_PAGE_SIZE
+    return logs.value.slice(start, start + CUSTOM_LOG_LIST_PAGE_SIZE)
+  })
+  watch(logs, () => {
+    customListPage.value = 1
+  })
 
   const fetchWorkoutLogs = async (): Promise<void> => {
     if (shouldUseLocalMirror.value) return // liveQuery 已經是即時反應式，沒有東西要手動拉
@@ -541,6 +558,8 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
     logs,
     total,
     isRangeIncomplete,
+    customListPage,
+    customPagedLogs,
     viewMode,
     anchorDate,
     keyword,

@@ -181,4 +181,29 @@ describe('useWorkoutHistorySelector', () => {
       selector.unmount()
     })
   })
+
+  describe('模式在同一個元件實例存活期間翻轉（M02 迴歸測試）', () => {
+    it('由線上翻轉為本地模式後，寫入 queryParams.keyword 要作用在本地清單，不能殘留在切換前的物件上', async () => {
+      const localLog = createWorkoutLog({ title: '本機課表', start_time: '2024-01-01T00:00:00Z' })
+      mocks.listMirrorRecords.mockResolvedValue([{ id: 'fake-mirror-record' }])
+      mocks.recordToItem.mockReturnValue(localLog)
+
+      const selector = mountSelector()
+      selector.visible.value = true
+      await flushPromises()
+
+      // 模擬 shouldReadLocalMirror 在同一個元件實例存活期間翻轉（例如 refresh token 換回
+      // 不同的模組權限），不重新掛載元件。
+      mocks.shouldUseLocalMirror.value = true
+      await flushPromises()
+
+      selector.state.queryParams.keyword = '找不到的關鍵字'
+      await flushPromises()
+
+      // 修復前：queryParams 綁死在切換前捕捉到的線上物件，這筆寫入不會影響本地清單過濾，
+      // historyLogs 仍會是未過濾的 1 筆；修復後應正確過濾成 0 筆。
+      expect(selector.state.historyLogs.value).toHaveLength(0)
+      selector.unmount()
+    })
+  })
 })

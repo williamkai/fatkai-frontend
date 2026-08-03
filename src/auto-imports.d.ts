@@ -6,6 +6,7 @@
 // biome-ignore lint: disable
 export {}
 declare global {
+  const CUSTOM_LOG_LIST_PAGE_SIZE: typeof import('./features/workout-log/composables/useWorkoutLog').CUSTOM_LOG_LIST_PAGE_SIZE
   const EffectScope: typeof import('vue').EffectScope
   const ElMessage: typeof import('element-plus').ElMessage
   const ElMessageBox: typeof import('element-plus').ElMessageBox
@@ -154,6 +155,7 @@ declare global {
   const useLink: typeof import('vue-router').useLink
   const useLocalMirrorPreferenceStore: typeof import('./stores/localMirrorPreference').useLocalMirrorPreferenceStore
   const useLoginFlow: typeof import('./features/auth/composables/useLoginFlow').useLoginFlow
+  const useModeSwitchedReactive: typeof import('./composables/useModeSwitchedReactive').useModeSwitchedReactive
   const useModel: typeof import('vue').useModel
   const useNote: typeof import('./features/note/composables/useNote').useNote
   const useNoteDetailPageFlow: typeof import('./features/note/composables/useNoteDetailPageFlow').useNoteDetailPageFlow

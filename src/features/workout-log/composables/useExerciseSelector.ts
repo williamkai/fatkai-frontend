@@ -130,7 +130,11 @@ export function useExerciseSelector(visible: Ref<boolean>): UseExerciseSelectorR
   const exerciseList = computed(() =>
     shouldUseLocalMirror.value ? localExerciseList.value : onlineExerciseList.value,
   )
-  const queryParams = shouldUseLocalMirror.value ? localQueryParams : onlineQueryParams
+  const queryParams = useModeSwitchedReactive(
+    () => shouldUseLocalMirror.value,
+    localQueryParams,
+    onlineQueryParams,
+  )
   const isLoading = computed(() =>
     shouldUseLocalMirror.value ? localLoading.value : onlineIsLoading.value,
   )

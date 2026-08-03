@@ -8,7 +8,7 @@ import {
   getOccupiedGoalAccountIds,
 } from '../utils/accountHierarchy'
 import { createPositiveAmountValidator } from '../utils/positiveAmountValidator'
-import { createRequiredIdValidator } from '../utils/requiredIdValidator'
+import { createRequiredIdValidator, REQUIRED_ID_EMPTY_VALUES } from '../utils/requiredIdValidator'
 
 const { pickerPlacement, pickerPopperOptions } = useResponsiveDatePickerPlacement()
 
@@ -186,6 +186,7 @@ const handleClose = () => {
           placeholder="選擇葉子帳戶"
           class="w-full!"
           :disabled="!hasBindableAccounts"
+          :empty-values="REQUIRED_ID_EMPTY_VALUES"
         >
           <el-option
             v-for="opt in accountOptions"

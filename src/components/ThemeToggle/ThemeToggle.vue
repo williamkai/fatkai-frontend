@@ -111,8 +111,23 @@ const themeStore = useThemeStore()
   border-radius: var(--container-radius);
 }
 
+/* 視覺隱藏但保留可聚焦性：display: none 會把表單控制項整個排除在 Tab 順序與無障礙樹外，
+   鍵盤與螢幕報讀器使用者將完全無法切換主題。 */
 .theme-switch__checkbox {
-  display: none;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.theme-switch__checkbox:focus-visible + .theme-switch__container {
+  outline: 2px solid #6366f1;
+  outline-offset: 2px;
 }
 
 .theme-switch__circle-container {

@@ -183,6 +183,42 @@ describe('useWorkoutLog', () => {
     unmount()
   })
 
+  it('自訂區間清單依 CUSTOM_LOG_LIST_PAGE_SIZE 分頁，logs 更新後頁碼重置（L02 回歸測試）', async () => {
+    const manyLogs = Array.from({ length: 45 }, (_, i) => ({
+      ...createLog(),
+      id: i + 1,
+      client_uuid: `workout-log-client-uuid-${i + 1}`,
+    }))
+    mocks.fetchPaginatedRange.mockResolvedValueOnce({
+      items: manyLogs,
+      total: 45,
+      incomplete: false,
+    })
+    const { state, unmount } = mountWorkoutLog()
+    await flushPromises()
+
+    expect(state.logs.value).toHaveLength(45)
+    expect(state.customListPage.value).toBe(1)
+    expect(state.customPagedLogs.value).toHaveLength(20)
+    expect(state.customPagedLogs.value[0]!.id).toBe(1)
+
+    state.customListPage.value = 3
+    await flushPromises()
+    expect(state.customPagedLogs.value).toHaveLength(5)
+    expect(state.customPagedLogs.value[0]!.id).toBe(41)
+
+    // 換一批資料（例如切換日期區間重新載入）後，頁碼應該重置，避免卡在超出新資料範圍的舊頁碼
+    mocks.fetchPaginatedRange.mockResolvedValueOnce({
+      items: [createLog()],
+      total: 1,
+      incomplete: false,
+    })
+    await state.fetchWorkoutLogs()
+    await flushPromises()
+    expect(state.customListPage.value).toBe(1)
+    unmount()
+  })
+
   it('range 超過上限時保留 partial data 並顯示警告', async () => {
     mocks.fetchPaginatedRange.mockResolvedValueOnce({
       items: [createLog()],

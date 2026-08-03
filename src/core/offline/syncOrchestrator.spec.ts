@@ -21,6 +21,7 @@ const mocks = vi.hoisted(() => ({
   syncFinanceBudget: vi.fn(),
   syncFinanceGoal: vi.fn(),
   syncFinanceTransaction: vi.fn(),
+  ensureFinanceCategoryLinksRepaired: vi.fn(),
   pushBodyMetric: vi.fn(),
   pushDietLog: vi.fn(),
   pushExerciseCatalog: vi.fn(),
@@ -88,6 +89,7 @@ vi.mock('@/features/finance/offline/pullSync', () => ({
   syncBudgetFromServer: mocks.syncFinanceBudget,
   syncGoalFromServer: mocks.syncFinanceGoal,
   syncTransactionFromServer: mocks.syncFinanceTransaction,
+  ensureCategoryLinksRepaired: mocks.ensureFinanceCategoryLinksRepaired,
 }))
 vi.mock('@/features/finance/offline/pushQueue', () => ({
   pushAllPendingAccounts: mocks.pushFinanceAccount,
@@ -116,6 +118,7 @@ describe('checkAndSyncAllModules', () => {
     mocks.pushFinanceBudget.mockResolvedValue({ networkDown: false })
     mocks.pushFinanceGoal.mockResolvedValue({ networkDown: false })
     mocks.pushFinanceTransaction.mockResolvedValue({ networkDown: false })
+    mocks.ensureFinanceCategoryLinksRepaired.mockResolvedValue(undefined)
     await offlineDb.syncMeta.clear()
   })
 
@@ -275,6 +278,30 @@ describe('checkAndSyncAllModules', () => {
     expect(mocks.pushFinanceTransaction).toHaveBeenCalledTimes(1)
     expect(mocks.syncFinanceAccount).not.toHaveBeenCalled()
     expect(mocks.syncFinanceTransaction).not.toHaveBeenCalled()
+  })
+
+  it('FINANCE：即使五個子項目游標都已追上（曾經中過分類斷鏈競態的裝置），仍會嘗試一次分類斷鏈修復', async () => {
+    // 對照組：舊行為下，這種「游標已追上但資料曾經寫壞」的裝置會因為 needsSync() 回傳 false
+    // 而永遠碰不到 syncCategoryFromServer() 裡的修復邏輯，見 current.md M01。
+    const caughtUp = '2026-07-30T00:00:00Z'
+    await offlineDb.syncMeta.bulkPut([
+      { module: 'financeAccount', lastSyncedAt: caughtUp },
+      { module: 'financeCategory', lastSyncedAt: caughtUp },
+      { module: 'financeBudget', lastSyncedAt: caughtUp },
+      { module: 'financeGoal', lastSyncedAt: caughtUp },
+      { module: 'financeTransaction', lastSyncedAt: caughtUp },
+    ])
+    mocks.getStatus.mockResolvedValueOnce(
+      statusResponse({
+        modules: [{ module: SystemModuleCode.FINANCE, latest_updated_at: caughtUp }],
+      }),
+    )
+
+    await checkAndSyncAllModules()
+
+    expect(mocks.ensureFinanceCategoryLinksRepaired).toHaveBeenCalledTimes(1)
+    // 修復本身跟「有沒有新資料要拉」無關：即使不觸發 syncFromServer，修復仍要跑過一次。
+    expect(mocks.syncFinanceAccount).not.toHaveBeenCalled()
   })
 
   it('FINANCE：只有其中一個子項目（例如 Transaction）游標落後時，仍會觸發整批 pull 追上', async () => {

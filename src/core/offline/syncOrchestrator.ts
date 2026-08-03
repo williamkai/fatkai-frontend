@@ -39,6 +39,7 @@ import {
 } from '@/features/workout-log/offline/pullSync'
 import { pushAllPendingWorkoutLogs } from '@/features/workout-log/offline/pushQueue'
 import {
+  ensureCategoryLinksRepaired as ensureFinanceCategoryLinksRepaired,
   SYNC_MODULE_KEY as FINANCE_ACCOUNT_META_KEY,
   SYNC_MODULE_KEY_BUDGET as FINANCE_BUDGET_META_KEY,
   SYNC_MODULE_KEY_CATEGORY as FINANCE_CATEGORY_META_KEY,
@@ -63,6 +64,9 @@ interface ModuleSyncEntry {
   metaKeys: string[]
   pushPending: () => Promise<unknown>
   syncFromServer: () => Promise<void>
+  /** 不受游標是否落後影響、每次同步檢查都該嘗試的自我修復（目前僅 Finance 分類斷鏈修復使用）：
+   *  游標已追上伺服器的裝置永遠不會進到 syncFromServer()，若修復邏輯只藏在裡面就永遠碰不到。 */
+  ensureRepaired?: () => Promise<void>
 }
 
 /** Finance 底下有 5 個獨立子項目（帳戶/分類/預算/目標/交易），對外只有一個 ModuleCode.FINANCE。
@@ -128,6 +132,7 @@ const MODULE_SYNC_TABLE: Partial<Record<SystemModuleCode, ModuleSyncEntry>> = {
     ],
     pushPending: pushAllPendingFinance,
     syncFromServer: syncFinanceFromServer,
+    ensureRepaired: ensureFinanceCategoryLinksRepaired,
   },
 }
 
@@ -150,6 +155,9 @@ async function syncModuleIfNeeded(item: SyncStatusItem): Promise<void> {
   if (!syncSettingsStore.isSyncEnabled(item.module)) return
 
   try {
+    // 自我修復不看游標是否落後，每次都嘗試一次；游標已追上伺服器的裝置永遠不會走到下面的
+    // syncFromServer()，修復必須在這裡獨立跑一次才碰得到。
+    await entry.ensureRepaired?.()
     // 伺服器永遠權威：本機異動先推上去，才比對 checkpoint、有更新才拉，避免拉下來的舊資料
     // 蓋掉剛推上去、鏡像裡還沒反映的內容。
     await entry.pushPending()

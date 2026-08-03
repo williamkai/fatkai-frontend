@@ -12,3 +12,11 @@ export function createRequiredIdValidator(message: string): NonNullable<FormItem
     else callback()
   }
 }
+
+/**
+ * 搭配上面 `0` 哨兵值使用：el-select 預設只把 `''`／`undefined`／`null` 視為「未選擇」
+ * （見 Element Plus `DEFAULT_EMPTY_VALUES`），不包含 `0`，所以在還沒選擇時會直接把
+ * `0` 當成「已選中但找不到對應選項」，顯示成字面上的 0 而不是 placeholder。
+ * 綁這個帳戶／id 類必選 el-select 的 `:empty-values`，讓 `0` 也被視為空值。
+ */
+export const REQUIRED_ID_EMPTY_VALUES = [undefined, null, '', 0]

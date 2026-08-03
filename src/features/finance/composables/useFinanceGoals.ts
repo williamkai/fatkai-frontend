@@ -180,7 +180,11 @@ export function useFinanceGoals(options?: UseFinanceGoalsOptions): UseFinanceGoa
   const goalsForBinding = computed(() =>
     accessMode.shouldReadLocalMirror.value ? mirrorAll.value : onlineGoalsForBinding.value,
   )
-  const queryParams = accessMode.shouldReadLocalMirror.value ? localQueryParams : onlineQueryParams
+  const queryParams = useModeSwitchedReactive(
+    () => accessMode.shouldReadLocalMirror.value,
+    localQueryParams,
+    onlineQueryParams,
+  )
 
   const fetchData = async (): Promise<void> => {
     if (accessMode.shouldReadLocalMirror.value) return // liveQuery 已經是即時反應式，沒有東西要手動拉

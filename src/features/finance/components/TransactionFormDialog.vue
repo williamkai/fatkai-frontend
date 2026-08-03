@@ -19,7 +19,7 @@ import type {
 import { buildBookableAccountOptions, filterBookableAccounts } from '../utils/accountHierarchy'
 import { FINANCE_AMOUNT_WITH_CENTS, formatFinanceCurrency } from '../utils/formatFinanceAmount'
 import { createPositiveAmountValidator } from '../utils/positiveAmountValidator'
-import { createRequiredIdValidator } from '../utils/requiredIdValidator'
+import { createRequiredIdValidator, REQUIRED_ID_EMPTY_VALUES } from '../utils/requiredIdValidator'
 
 const props = defineProps<{
   modelValue: boolean
@@ -311,6 +311,7 @@ const handleClose = () => {
             placeholder="選擇帳戶"
             class="w-full!"
             :disabled="isEditMode"
+            :empty-values="REQUIRED_ID_EMPTY_VALUES"
           >
             <el-option
               v-for="opt in accountOptions"

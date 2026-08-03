@@ -158,7 +158,11 @@ export function useDietLogManagerFlow(
   const foodList = computed(() =>
     shouldUseLocalMirror.value ? localFoodList.value : onlineFoodList.value,
   )
-  const queryParams = shouldUseLocalMirror.value ? localQueryParams : onlineQueryParams
+  const queryParams = useModeSwitchedReactive(
+    () => shouldUseLocalMirror.value,
+    localQueryParams,
+    onlineQueryParams,
+  )
   const isLoading = computed(() =>
     shouldUseLocalMirror.value ? localLoading.value : onlineIsLoading.value,
   )

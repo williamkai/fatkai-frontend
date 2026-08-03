@@ -81,7 +81,11 @@ export function useWorkoutHistorySelector(
   const totalItems = computed(() =>
     shouldUseLocalMirror.value ? localTotalItems.value : onlineTotalItems.value,
   )
-  const queryParams = shouldUseLocalMirror.value ? localQueryParams : onlineQueryParams
+  const queryParams = useModeSwitchedReactive(
+    () => shouldUseLocalMirror.value,
+    localQueryParams,
+    onlineQueryParams,
+  )
 
   const fetchHistory = async (): Promise<void> => {
     if (shouldUseLocalMirror.value) {

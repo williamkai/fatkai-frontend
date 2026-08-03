@@ -136,7 +136,11 @@ export function useFoodLibraryPage(): UseFoodLibraryPageReturn {
   const totalItems = computed(() =>
     shouldUseLocalMirror.value ? localTotalItems.value : onlineTotalItems.value,
   )
-  const queryParams = shouldUseLocalMirror.value ? localQueryParams : onlineQueryParams
+  const queryParams = useModeSwitchedReactive(
+    () => shouldUseLocalMirror.value,
+    localQueryParams,
+    onlineQueryParams,
+  )
   const isLoading = computed(() =>
     shouldUseLocalMirror.value ? localLoading.value : onlineIsLoading.value,
   )

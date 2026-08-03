@@ -164,11 +164,17 @@ async function applyCategoryPage(items: CategorySyncPageItem[]): Promise<string 
   return latest
 }
 
+/** 種系統分類 + 修復斷鏈參照；不受游標是否落後影響，syncOrchestrator 每次都會嘗試呼叫一次
+ *  （見 checkAndSyncAllModules），修復好的裝置游標已追上伺服器、不會再進到 syncFromServer()。 */
+export async function ensureCategoryLinksRepaired(): Promise<void> {
+  await ensureCategoriesSeeded()
+  await repairMissingCategoryLinksOnce()
+}
+
 export async function syncCategoryFromServer(): Promise<void> {
   // 系統分類一定要先種好，Budget／Transaction 待會反查 category_id → 本地 clientUuid 才找得到；
   // 順便修復「分類還沒種好前就已經同步過」留下的斷鏈參照，見檔案底部 repairMissingCategoryLinksOnce()。
-  await ensureCategoriesSeeded()
-  await repairMissingCategoryLinksOnce()
+  await ensureCategoryLinksRepaired()
 
   const since = (await readCategoryCursor()) ?? undefined
   let page = 1
