@@ -1,7 +1,8 @@
-import type { ComputedRef } from 'vue'
+import type { ComputedRef, Ref } from 'vue'
 
 import { useModuleSyncMode } from '@/core/offline/useModuleSyncMode'
 import { SystemModuleCode } from '@/core/types'
+import { backfillPushToServer } from '../offline/backfillPush'
 
 /**
  * - `local_only_forced`：沒有 FINANCE 模組權限（多數使用者的預設狀態，FINANCE 不在
@@ -21,6 +22,10 @@ export interface UseFinanceAccessModeReturn {
    *  Account／Category／Budget／Goal／Transaction 五個子項目都已接上這個旗標。 */
   shouldReadLocalMirror: ComputedRef<boolean>
   setSyncEnabled: (enabled: boolean) => void
+  /** 從 Local-Only 切到同步時，正在整批回填本機既有資料到伺服器 */
+  isBackfilling: Ref<boolean>
+  /** 開啟同步的唯一入口：切開關＋（原為 Local-Only 時）回填＋成功/失敗回饋一次完成 */
+  toggleSyncWithBackfill: (enabled: boolean) => Promise<void>
 }
 
 /** 薄封裝：Finance 是 `useModuleSyncMode` 廣義化前的第一個消費者，行為完全對齊 */
@@ -34,6 +39,34 @@ export function useFinanceAccessMode(): UseFinanceAccessModeReturn {
     setSyncEnabled,
   } = useModuleSyncMode(SystemModuleCode.FINANCE)
 
+  const isBackfilling = ref(false)
+
+  const toggleSyncWithBackfill = async (enabled: boolean): Promise<void> => {
+    const wasLocalOnly = isLocalOnly.value
+    setSyncEnabled(enabled)
+    if (!enabled || !wasLocalOnly) return
+
+    isBackfilling.value = true
+    try {
+      const result = await backfillPushToServer()
+      if (result.failed > 0) {
+        const pushedTotal =
+          result.pushedAccounts +
+          result.pushedCategories +
+          result.pushedBudgets +
+          result.pushedGoals +
+          result.pushedTransactions
+        ElMessage.warning(
+          `已推送 ${pushedTotal} 筆，${result.failed} 筆失敗（稍後可重新整理頁面再試一次）`,
+        )
+      } else {
+        ElMessage.success('本機記帳資料已同步到伺服器')
+      }
+    } finally {
+      isBackfilling.value = false
+    }
+  }
+
   return {
     mode,
     hasModulePermission,
@@ -41,5 +74,7 @@ export function useFinanceAccessMode(): UseFinanceAccessModeReturn {
     isSyncEnabled,
     shouldReadLocalMirror,
     setSyncEnabled,
+    isBackfilling,
+    toggleSyncWithBackfill,
   }
 }

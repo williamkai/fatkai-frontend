@@ -123,6 +123,7 @@ declare global {
   const useExerciseCatalogSync: typeof import('./features/exercise-library/composables/useExerciseCatalogSync').useExerciseCatalogSync
   const useExerciseLibraryPage: typeof import('./features/exercise-library/composables/useExerciseLibraryPage').useExerciseLibraryPage
   const useExerciseList: typeof import('./features/exercise-library/composables/useExerciseList').useExerciseList
+  const useExerciseSelector: typeof import('./features/workout-log/composables/useExerciseSelector').useExerciseSelector
   const useFinanceAccessMode: typeof import('./features/finance/composables/useFinanceAccessMode').useFinanceAccessMode
   const useFinanceAccountPageFlow: typeof import('./features/finance/composables/useFinanceAccountPageFlow').useFinanceAccountPageFlow
   const useFinanceAccountSync: typeof import('./features/finance/composables/useFinanceAccountSync').useFinanceAccountSync
@@ -518,6 +519,9 @@ declare global {
     UseUserProfileReturn,
   } from './features/user/composables/useUserProfile'
   import('./features/user/composables/useUserProfile')
+  // @ts-ignore
+  export type { UseExerciseSelectorReturn } from './features/workout-log/composables/useExerciseSelector'
+  import('./features/workout-log/composables/useExerciseSelector')
   // @ts-ignore
   export type {
     RestAlertMode,

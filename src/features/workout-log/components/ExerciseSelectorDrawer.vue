@@ -1,17 +1,10 @@
 <script setup lang="ts">
-import { useModuleSyncMode } from '@/core/offline/useModuleSyncMode'
-import { SystemModuleCode } from '@/core/types'
+/** 本元件為動作選擇抽屜展示層；本地優先清單/搜尋/新增狀態與 async 由 useExerciseSelector 提供 */
 import { isIconImageUrlString } from '@/core/utils/iconDisplay'
 import { resolveApiUrl } from '@/core/utils/url'
 import { resolveExercisePartIcon } from '@/features/exercise-library/constants/exercisePartIcons'
-import { useExerciseCatalogSync } from '@/features/exercise-library/composables/useExerciseCatalogSync'
-import { mirrorToExerciseItem } from '@/features/exercise-library/offline/mirrorToItem'
-import type {
-  CreateExerciseData,
-  ExerciseItem,
-  ExerciseScope,
-} from '@/features/exercise-library/types'
-import { useAuthStore } from '@/stores/auth'
+import type { ExerciseItem, ExerciseScope } from '@/features/exercise-library/types'
+import { useExerciseSelector } from '../composables/useExerciseSelector'
 
 /** 優先顯示動作本身上傳的圖片，同 ExerciseCard.vue／ExerciseListItem.vue 的慣例；沒有才退回部位圖示 */
 const exerciseListIcon = (ex: ExerciseItem) =>
@@ -27,144 +20,21 @@ const emit = defineEmits<{
   (e: 'select', item: ExerciseItem): void
 }>()
 
-// 未同步的模組沒有伺服器資料可讀，一律強制走本地；已同步時才看全域裝置讀取偏好，見 useModuleSyncMode.ts
-const { shouldReadLocalMirror: shouldUseLocalMirror } = useModuleSyncMode(
-  SystemModuleCode.EXERCISE_LIB,
-)
-const authStore = useAuthStore()
-const exerciseSync = useExerciseCatalogSync()
-
 const {
-  exerciseList: onlineExerciseList,
-  queryParams: onlineQueryParams,
-  fetchExercises: onlineFetchExercises,
-  isLoading: onlineIsLoading,
-  totalItems: onlineTotalItems,
-  changePage: onlineChangePage,
-  handleSearch: onlineHandleSearch,
+  exerciseList,
+  queryParams,
+  isLoading,
+  totalItems,
+  isFormSubmitting,
   showFormDialog,
-  isFormSubmitting: onlineIsFormSubmitting,
   openCreate,
-  submitForm: onlineSubmitForm,
-} = useExerciseList()
-
-// 本機優先分流：離線挑選動作（案例 A）直接查本地目錄快取，不打 API。
-// 部位快篩／關鍵字搜尋共用 keyword 欄位是既有 API contract 限制，本機這邊沿用同一套語意。
-const localAll = ref<ExerciseItem[]>([])
-const localLoading = ref(false)
-const localFormSubmitting = ref(false)
-const localQueryParams = reactive<{
-  keyword: string
-  page: number
-  per_page: number
-  scope: ExerciseScope
-}>({
-  keyword: '',
-  page: 1,
-  per_page: 12,
-  scope: 'smart',
-})
-
-const refreshLocal = async (): Promise<void> => {
-  localLoading.value = true
-  try {
-    const records = localQueryParams.keyword
-      ? await exerciseSync.searchOffline(localQueryParams.keyword)
-      : await exerciseSync.listOffline()
-    localAll.value = records.map(mirrorToExerciseItem)
-  } finally {
-    localLoading.value = false
-  }
-}
-
-/** creator_id 為 null：本機手打尚未推送的自訂動作，一律視為「我的」 */
-const isMineLocally = (ex: ExerciseItem): boolean =>
-  ex.creator_id === (authStore.user?.id ?? null) || ex.creator_id === null
-
-const scopedLocalList = computed<ExerciseItem[]>(() => {
-  if (localQueryParams.scope === 'mine') return localAll.value.filter(isMineLocally)
-  if (localQueryParams.scope === 'all') return localAll.value.filter((ex) => ex.is_public)
-  const mine = localAll.value.filter(isMineLocally)
-  const publicOnes = localAll.value.filter((ex) => ex.is_public && !isMineLocally(ex))
-  return [...mine, ...publicOnes]
-})
-
-const localTotalItems = computed(() => scopedLocalList.value.length)
-const localExerciseList = computed<ExerciseItem[]>(() => {
-  const perPage = localQueryParams.per_page
-  const start = (localQueryParams.page - 1) * perPage
-  return scopedLocalList.value.slice(start, start + perPage)
-})
-
-const localFetchExercises = async (): Promise<void> => {
-  await refreshLocal()
-}
-const localHandleSearch = (): void => {
-  localQueryParams.page = 1
-  void refreshLocal()
-}
-const localChangePage = (page: number): void => {
-  localQueryParams.page = page
-}
-const localSubmitForm = async (data: CreateExerciseData): Promise<void> => {
-  localFormSubmitting.value = true
-  try {
-    await exerciseSync.createOffline({
-      name: data.name,
-      part: data.part ?? null,
-      exerciseType: data.exercise_type ?? null,
-      description: data.description ?? null,
-    })
-    showFormDialog.value = false
-    await refreshLocal()
-    ElMessage.success('動作已新增（本機儲存，未同步）')
-  } finally {
-    localFormSubmitting.value = false
-  }
-}
-
-const exerciseList = computed(() =>
-  shouldUseLocalMirror.value ? localExerciseList.value : onlineExerciseList.value,
-)
-const queryParams = shouldUseLocalMirror.value ? localQueryParams : onlineQueryParams
-const isLoading = computed(() =>
-  shouldUseLocalMirror.value ? localLoading.value : onlineIsLoading.value,
-)
-const totalItems = computed(() =>
-  shouldUseLocalMirror.value ? localTotalItems.value : onlineTotalItems.value,
-)
-const isFormSubmitting = computed(() =>
-  shouldUseLocalMirror.value ? localFormSubmitting.value : onlineIsFormSubmitting.value,
-)
-
-const fetchExercises = async (): Promise<void> => {
-  if (shouldUseLocalMirror.value) {
-    await localFetchExercises()
-    return
-  }
-  await onlineFetchExercises()
-}
-const handleSearch = (): void => {
-  if (shouldUseLocalMirror.value) {
-    localHandleSearch()
-    return
-  }
-  onlineHandleSearch()
-}
-const changePage = (page: number): void => {
-  if (shouldUseLocalMirror.value) {
-    localChangePage(page)
-    return
-  }
-  onlineChangePage(page)
-}
-const submitForm = async (data: CreateExerciseData): Promise<void> => {
-  if (shouldUseLocalMirror.value) {
-    await localSubmitForm(data)
-    return
-  }
-  await onlineSubmitForm(data)
-}
+  changePage,
+  submitForm,
+  onKeywordInput,
+  handleChipClick,
+  handleToggleScope,
+  triggerSearch,
+} = useExerciseSelector(toRef(props, 'visible'))
 
 const BODY_PARTS = [
   { label: '全部', value: '' },
@@ -182,48 +52,6 @@ const SCOPE_CONFIG: Record<ExerciseScope, { label: string; desc: string; placeho
   mine: { label: '👤 我的', desc: '只顯示我的自訂動作', placeholder: '搜尋我的私房動作...' },
   all: { label: '🌐 全部', desc: '搜尋完整資料庫', placeholder: '搜尋完整資料庫...' },
 }
-
-const { schedule, flush } = useDebouncedCallback(() => {
-  void handleSearch()
-})
-
-const triggerSearch = (immediate = false): void => {
-  if (immediate) {
-    flush()
-  } else {
-    schedule()
-  }
-}
-
-const onKeywordInput = (val: string): void => {
-  queryParams.keyword = val
-  triggerSearch(val === '')
-}
-
-const handleChipClick = (part: string): void => {
-  if (queryParams.keyword === part) return
-  queryParams.keyword = part
-  triggerSearch(true)
-}
-
-const handleToggleScope = (): void => {
-  const scopes: ExerciseScope[] = ['smart', 'mine', 'all']
-  const currentIdx = scopes.indexOf(queryParams.scope || 'smart')
-  queryParams.scope = scopes[(currentIdx + 1) % 3] as ExerciseScope
-  triggerSearch(true)
-}
-
-watch(
-  () => props.visible,
-  (val) => {
-    if (val) {
-      queryParams.keyword = ''
-      queryParams.page = 1
-      queryParams.scope = 'smart'
-      void fetchExercises()
-    }
-  },
-)
 
 const handleSelect = (ex: ExerciseItem): void => {
   emit('select', ex)

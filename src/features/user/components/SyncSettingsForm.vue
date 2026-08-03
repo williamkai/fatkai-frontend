@@ -14,7 +14,6 @@ import { useFinanceCategorySync } from '@/features/finance/composables/useFinanc
 import { useFinanceBudgetSync } from '@/features/finance/composables/useFinanceBudgetSync'
 import { useFinanceGoalSync } from '@/features/finance/composables/useFinanceGoalSync'
 import { useFinanceTransactionSync } from '@/features/finance/composables/useFinanceTransactionSync'
-import { backfillPushToServer } from '@/features/finance/offline/backfillPush'
 
 /** 已完整接上本地優先讀寫的模組。背景自動同步（App 啟動／斷線恢復時 push + 有更新才 pull）
  * 統一由 syncOrchestrator.ts 負責，開關開啟只代表「允許同步」，不會在這個表單掛載時自動觸發。
@@ -69,34 +68,6 @@ const isFinanceSyncing = computed(() => financeSyncEntries.some((entry) => entry
 const handleFinanceSyncNow = async (): Promise<void> => {
   for (const entry of financeSyncEntries) {
     await entry.syncNow()
-  }
-}
-const isBackfilling = ref(false)
-
-const handleFinanceSyncToggle = async (enabled: boolean): Promise<void> => {
-  const wasLocalOnly = financeAccessMode.isLocalOnly.value
-  financeAccessMode.setSyncEnabled(enabled)
-
-  if (enabled && wasLocalOnly) {
-    isBackfilling.value = true
-    try {
-      const result = await backfillPushToServer()
-      if (result.failed > 0) {
-        const pushedTotal =
-          result.pushedAccounts +
-          result.pushedCategories +
-          result.pushedBudgets +
-          result.pushedGoals +
-          result.pushedTransactions
-        ElMessage.warning(
-          `已推送 ${pushedTotal} 筆，${result.failed} 筆失敗（稍後可重新整理頁面再試一次）`,
-        )
-      } else {
-        ElMessage.success('本機記帳資料已同步到伺服器')
-      }
-    } finally {
-      isBackfilling.value = false
-    }
   }
 }
 </script>
@@ -158,9 +129,11 @@ const handleFinanceSyncToggle = async (enabled: boolean): Promise<void> => {
           </button>
           <el-switch
             :model-value="financeAccessMode.isSyncEnabled.value"
-            :disabled="!financeAccessMode.hasModulePermission.value || isBackfilling"
+            :disabled="
+              !financeAccessMode.hasModulePermission.value || financeAccessMode.isBackfilling.value
+            "
             aria-label="記帳理財同步開關"
-            @update:model-value="(val) => handleFinanceSyncToggle(Boolean(val))"
+            @update:model-value="(val) => financeAccessMode.toggleSyncWithBackfill(Boolean(val))"
           />
         </div>
       </div>
@@ -170,7 +143,10 @@ const handleFinanceSyncToggle = async (enabled: boolean): Promise<void> => {
       >
         需先申請「記帳理財模組」權限才能開啟同步；沒有權限一樣可以離線使用，資料只留在這台裝置。
       </p>
-      <p v-else-if="isBackfilling" class="text-xs text-blue-600 dark:text-blue-400">
+      <p
+        v-else-if="financeAccessMode.isBackfilling.value"
+        class="text-xs text-blue-600 dark:text-blue-400"
+      >
         同步中，正在推送本機資料…
       </p>
     </div>
