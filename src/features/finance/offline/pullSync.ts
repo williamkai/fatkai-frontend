@@ -21,7 +21,9 @@ import {
 import type { AccountItem, BudgetItem, CategoryItem, GoalItem, TransactionItem } from '../types'
 import { getByServerId as getAccountByServerId, upsertFromServer } from './accountRepository'
 import {
+  ensureSeeded as ensureCategoriesSeeded,
   getByServerId as getCategoryByServerId,
+  hasSystemCategories,
   upsertFromServer as upsertCategoryFromServer,
 } from './categoryRepository'
 import { upsertFromServer as upsertBudgetFromServer } from './budgetRepository'
@@ -163,6 +165,11 @@ async function applyCategoryPage(items: CategorySyncPageItem[]): Promise<string 
 }
 
 export async function syncCategoryFromServer(): Promise<void> {
+  // 系統分類一定要先種好，Budget／Transaction 待會反查 category_id → 本地 clientUuid 才找得到；
+  // 順便修復「分類還沒種好前就已經同步過」留下的斷鏈參照，見檔案底部 repairMissingCategoryLinksOnce()。
+  await ensureCategoriesSeeded()
+  await repairMissingCategoryLinksOnce()
+
   const since = (await readCategoryCursor()) ?? undefined
   let page = 1
 
@@ -435,4 +442,38 @@ export async function syncTransactionFromServer(): Promise<void> {
     if (items.length < PER_PAGE) break
     page += 1
   }
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// 一次性修復：分類還沒種好前就同步過的交易／預算，category_id 反查斷鏈
+// ─────────────────────────────────────────────────────────────────────────
+
+/**
+ * 舊版流程裡，`ensureSeeded()`（系統分類種子）只在使用者剛好先開過分類相關頁面時才會跑，跟
+ * Account／Category／Budget／Goal／Transaction 的 checkpoint pull sync 是兩條互不保證順序的路。
+ * 如果 App 啟動時的背景同步（`syncOrchestrator.ts`）比使用者第一次打開分類頁還早跑，Transaction／
+ * Budget 同步當下本地分類鏡像還是空的，`toTransactionMirrorRecord`／budget 明細反查 category_id
+ * 全部失敗，被永久寫成「未分類」——之後游標已經推進，delta sync 不會再重新抓那些紀錄，
+ * 系統分類事後補種也救不回來。
+ *
+ * 現在 `syncCategoryFromServer()` 已經在最前面呼叫 `ensureCategoriesSeeded()`，新裝置/新登入不會
+ * 再踩到這個競態；這個函式只負責修復「已經中獎」的既有本機資料：系統分類確定就緒後，清掉
+ * Budget／Transaction 的游標讓它們下一次做一次全量重拉，藉此重新解析分類參照。每台裝置只修一次
+ * （用 `syncMeta` 掛一個非模組用途的完成標記），避免每次同步都白白全量重拉。
+ */
+const CATEGORY_LINK_REPAIR_MARKER = 'financeCategoryLinkRepairV1'
+
+async function repairMissingCategoryLinksOnce(): Promise<void> {
+  const already = await offlineDb.syncMeta.get(CATEGORY_LINK_REPAIR_MARKER)
+  if (already) return
+
+  // 系統分類還沒種好就先不標記已修復，維持每次呼叫都重試，等分類就緒那次才真的動手修。
+  if (!(await hasSystemCategories())) return
+
+  await offlineDb.syncMeta.delete(SYNC_MODULE_KEY_BUDGET)
+  await offlineDb.syncMeta.delete(SYNC_MODULE_KEY_TRANSACTION)
+  await offlineDb.syncMeta.put({
+    module: CATEGORY_LINK_REPAIR_MARKER,
+    lastSyncedAt: new Date().toISOString(),
+  })
 }

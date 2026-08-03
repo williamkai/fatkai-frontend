@@ -1,6 +1,12 @@
+import { toTpeCalendarDateYmd } from '@/core/utils/date'
+import { localIdFromClientUuid } from '@/core/offline/localId'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { financeReportAPI } from '../api'
-import type { MonthlyReport, TrendReport } from '../types'
+import { listCategories as listLocalCategories } from '../offline/categoryRepository'
+import { listTransactions as listLocalTransactions } from '../offline/transactionRepository'
+import type { FinanceCategoryMirrorRecord, FinanceTransactionMirrorRecord } from '../offline/types'
+import type { CategoryBreakdownItem, MonthlyReport, MonthTrendItem, TrendReport } from '../types'
+import { useFinanceAccessMode } from './useFinanceAccessMode'
 
 export interface UseFinanceReportsReturn {
   monthlyReport: Ref<MonthlyReport | null>
@@ -14,7 +20,127 @@ export interface UseFinanceReportsReturn {
   fetchTrend: () => Promise<void>
 }
 
+/** 對齊後端 `decimal_round`：四捨五入到指定小數位，避免加總浮點誤差外洩到畫面。 */
+function roundTo(value: number, decimals: number): number {
+  const factor = 10 ** decimals
+  return Math.round(value * factor) / factor
+}
+
+/** 一次分組出「category_uuid → 加總金額」，逐分類佔比再依金額排序（比照後端 order_by desc('total')）。 */
+function buildBreakdown(
+  rows: FinanceTransactionMirrorRecord[],
+  total: number,
+  categoryByUuid: Map<string, FinanceCategoryMirrorRecord>,
+): CategoryBreakdownItem[] {
+  const sumsByCategory = new Map<string | null, number>()
+  for (const tx of rows) {
+    const key = tx.categoryClientUuid
+    sumsByCategory.set(key, (sumsByCategory.get(key) ?? 0) + tx.amount)
+  }
+
+  const items: CategoryBreakdownItem[] = Array.from(sumsByCategory.entries()).map(
+    ([categoryClientUuid, amount]) => {
+      const category = categoryClientUuid ? categoryByUuid.get(categoryClientUuid) : undefined
+      return {
+        category_id: category ? localIdFromClientUuid(category.clientUuid) : null,
+        category_name: category ? category.name : '未分類',
+        category_icon: category ? category.icon : null,
+        category_color: category ? category.color : null,
+        amount: roundTo(amount, 2),
+        percentage: total > 0 ? roundTo((amount / total) * 100, 1) : 0,
+      }
+    },
+  )
+  return items.sort((a, b) => b.amount - a.amount)
+}
+
+/**
+ * Local-Only 月報表：從本地鏡像重算，比照後端 GetFinanceReportUseCase.get_monthly_report。
+ * 月份邊界一律用 Asia/Taipei 曆日（toTpeCalendarDateYmd），跟後端 `_month_range` 的 TPE_TZ 同語意；
+ * 只統計 income/expense 兩種類型，transfer／adjustment_* 不算收支（比照後端 transaction_type 篩選）。
+ */
+async function buildLocalMonthlyReport(year: number, month: number): Promise<MonthlyReport> {
+  const [transactions, categories] = await Promise.all([
+    listLocalTransactions(),
+    listLocalCategories(),
+  ])
+  const categoryByUuid = new Map(categories.map((c) => [c.clientUuid, c]))
+  const monthPrefix = `${year}-${String(month).padStart(2, '0')}`
+
+  const inMonth = transactions.filter((tx) =>
+    toTpeCalendarDateYmd(tx.transactionAt).startsWith(monthPrefix),
+  )
+  const incomeRows = inMonth.filter((tx) => tx.transactionType === 'income')
+  const expenseRows = inMonth.filter((tx) => tx.transactionType === 'expense')
+
+  const totalIncome = incomeRows.reduce((sum, tx) => sum + tx.amount, 0)
+  const totalExpense = expenseRows.reduce((sum, tx) => sum + tx.amount, 0)
+
+  return {
+    year,
+    month,
+    total_income: roundTo(totalIncome, 2),
+    total_expense: roundTo(totalExpense, 2),
+    balance: roundTo(totalIncome - totalExpense, 2),
+    income_breakdown: buildBreakdown(incomeRows, totalIncome, categoryByUuid),
+    expense_breakdown: buildBreakdown(expenseRows, totalExpense, categoryByUuid),
+  }
+}
+
+/**
+ * Local-Only 趨勢報表：從本地鏡像重算，比照後端 GetFinanceReportUseCase.get_trend_report。
+ * 「現在」以裝置當下瞬時換算成 Asia/Taipei 曆日取得，跟後端 now_tpe() 同語意，避免裝置時區
+ * 不是台北時造成起訖月份偏移。
+ */
+async function buildLocalTrendReport(monthsCount: number): Promise<TrendReport> {
+  const transactions = await listLocalTransactions()
+
+  const sumsByMonth = new Map<string, { income: number; expense: number }>()
+  for (const tx of transactions) {
+    if (tx.transactionType !== 'income' && tx.transactionType !== 'expense') continue
+    const ymd = toTpeCalendarDateYmd(tx.transactionAt)
+    if (!ymd) continue
+    const key = ymd.slice(0, 7)
+    const entry = sumsByMonth.get(key) ?? { income: 0, expense: 0 }
+    if (tx.transactionType === 'income') entry.income += tx.amount
+    else entry.expense += tx.amount
+    sumsByMonth.set(key, entry)
+  }
+
+  const todayYmd = toTpeCalendarDateYmd(new Date().toISOString())
+  const [nowYearStr, nowMonthStr] = todayYmd.split('-')
+  const nowYear = Number(nowYearStr)
+  const nowMonth = Number(nowMonthStr)
+
+  const totalMonthsOffset = nowYear * 12 + nowMonth - 1 - (monthsCount - 1)
+  let yr = Math.floor(totalMonthsOffset / 12)
+  let mo = (totalMonthsOffset % 12) + 1
+
+  const items: MonthTrendItem[] = []
+  for (let i = 0; i < monthsCount; i++) {
+    const entry = sumsByMonth.get(`${yr}-${String(mo).padStart(2, '0')}`) ?? {
+      income: 0,
+      expense: 0,
+    }
+    items.push({
+      year: yr,
+      month: mo,
+      income: roundTo(entry.income, 2),
+      expense: roundTo(entry.expense, 2),
+      balance: roundTo(entry.income - entry.expense, 2),
+    })
+    mo += 1
+    if (mo > 12) {
+      mo = 1
+      yr += 1
+    }
+  }
+
+  return { months: items }
+}
+
 export function useFinanceReports(): UseFinanceReportsReturn {
+  const accessMode = useFinanceAccessMode()
   const now = new Date()
   const monthlyReport = ref<MonthlyReport | null>(null)
   const trendReport = ref<TrendReport | null>(null)
@@ -31,6 +157,12 @@ export function useFinanceReports(): UseFinanceReportsReturn {
     const gen = ++monthlyFetchGen
     isMonthlyLoading.value = true
     try {
+      if (accessMode.shouldReadLocalMirror.value) {
+        const local = await buildLocalMonthlyReport(selectedYear.value, selectedMonth.value)
+        if (gen !== monthlyFetchGen) return
+        monthlyReport.value = local
+        return
+      }
       const res = await financeReportAPI.getMonthly({
         year: selectedYear.value,
         month: selectedMonth.value,
@@ -49,6 +181,12 @@ export function useFinanceReports(): UseFinanceReportsReturn {
     const gen = ++trendFetchGen
     isTrendLoading.value = true
     try {
+      if (accessMode.shouldReadLocalMirror.value) {
+        const local = await buildLocalTrendReport(trendMonths.value)
+        if (gen !== trendFetchGen) return
+        trendReport.value = local
+        return
+      }
       const res = await financeReportAPI.getTrend({ months: trendMonths.value })
       if (gen !== trendFetchGen) return
       if (res.result) trendReport.value = res.data

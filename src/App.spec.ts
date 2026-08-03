@@ -1,6 +1,7 @@
 import { mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
 import { defineComponent, h } from 'vue'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import App from './App.vue'
 
@@ -18,6 +19,12 @@ const ElConfigProviderStub = defineComponent({
 })
 
 describe('App', () => {
+  beforeEach(() => {
+    // useAppBootstrapSync() 會在掛載時讀 authStore.isLoggedIn（登入狀態轉換時補觸發同步檢查，
+    // 見 core/offline/useAppBootstrapSync.ts），需要有活躍的 Pinia 才不會噴 getActivePinia() 錯誤。
+    setActivePinia(createPinia())
+  })
+
   it('以繁體中文 Element Plus provider 包住頂層 RouterView，開發模式輸出版本資訊', () => {
     const log = vi.spyOn(console, 'log').mockImplementation(() => undefined)
     const wrapper = mount(App, {

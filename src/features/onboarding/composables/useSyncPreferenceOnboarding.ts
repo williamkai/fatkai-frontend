@@ -2,6 +2,7 @@ import type { ComputedRef } from 'vue'
 
 import { MODULE_NAME_MAP } from '@/core/constants'
 import { useModuleSyncMode } from '@/core/offline/useModuleSyncMode'
+import { checkAndSyncAllModules } from '@/core/offline/syncOrchestrator'
 import { SystemModuleCode } from '@/core/types'
 import { useLocalMirrorPreferenceStore } from '@/stores/localMirrorPreference'
 
@@ -43,6 +44,14 @@ export function useSyncPreferenceOnboarding(): UseSyncPreferenceOnboardingReturn
 
   const finish = (): void => {
     localMirrorPreferenceStore.completeSyncPreferenceOnboarding()
+    // 使用者剛選完各模組同步開關，本機鏡像可能還是空的（第一次登入這台裝置）：
+    // 立刻補一次跨模組同步檢查，否則要等下次重新整理或斷線恢復才會自動拉資料下來。
+    void checkAndSyncAllModules().catch((error) => {
+      console.warn(
+        '[onboarding] 同步偏好設定完成後的同步檢查失敗，稍後可透過各模組頁面手動同步',
+        error,
+      )
+    })
     void router.push({ name: 'home' })
   }
 

@@ -59,7 +59,7 @@ function computeTotalVolume(sets: WorkoutSessionMirrorRecord['sets']): number {
 }
 
 /** 本機鏡像沒有真正的伺服器 id：用 clientUuid 雜湊出的穩定負數合成 id 頂替，天生跟其他草稿不會撞號 */
-function recordToItem(record: WorkoutSessionMirrorRecord): WorkoutLogItem {
+export function recordToItem(record: WorkoutSessionMirrorRecord): WorkoutLogItem {
   const id = record.serverId ?? localIdFromClientUuid(record.clientUuid)
   return {
     id,

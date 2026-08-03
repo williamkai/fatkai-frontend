@@ -1,3 +1,4 @@
+import { toTpeCalendarDateYmd } from '@/core/utils/date'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { financeDashboardAPI } from '../api'
 import { listAccounts as listLocalAccounts } from '../offline/accountRepository'
@@ -36,9 +37,13 @@ async function buildLocalDashboard(): Promise<FinanceDashboard> {
     return sum + signed
   }, 0)
 
-  const now = new Date()
-  const monthPrefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
-  const thisMonthTx = transactions.filter((tx) => tx.transactionAt.startsWith(monthPrefix))
+  // 用 Asia/Taipei 曆日判斷「本月」，跟後端 _month_range(TPE_TZ) 同語意，避免用裝置本地時區的
+  // year/month 直接比對 UTC ISO 字串前綴（跨日界時會誤判，見 toTpeCalendarDateYmd 的說明）。
+  const todayYmd = toTpeCalendarDateYmd(new Date().toISOString())
+  const monthPrefix = todayYmd.slice(0, 7)
+  const thisMonthTx = transactions.filter((tx) =>
+    toTpeCalendarDateYmd(tx.transactionAt).startsWith(monthPrefix),
+  )
   const monthlyIncome = thisMonthTx
     .filter((tx) => tx.transactionType === 'income')
     .reduce((sum, tx) => sum + tx.amount, 0)
@@ -119,7 +124,9 @@ export function useFinanceDashboard(): UseFinanceDashboardReturn {
     const gen = ++fetchGen
     isLoading.value = true
     try {
-      if (accessMode.isLocalOnly.value) {
+      // 讀取一律看 shouldReadLocalMirror（Local-Only 或已同步+本地鏡像偏好開啟都算），
+      // 跟 Accounts/Budgets/Goals/Transactions 四個子項目的讀取分流同一套慣例，見 useFinanceAccessMode.ts。
+      if (accessMode.shouldReadLocalMirror.value) {
         const local = await buildLocalDashboard()
         if (gen !== fetchGen) return
         dashboard.value = local

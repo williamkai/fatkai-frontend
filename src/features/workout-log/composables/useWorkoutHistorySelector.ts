@@ -1,7 +1,11 @@
 import type { Ref } from 'vue'
 
+import { useModuleSyncMode } from '@/core/offline/useModuleSyncMode'
+import { SystemModuleCode } from '@/core/types'
 import { workoutLogAPI } from '../api'
+import { listMirrorRecords } from '../offline/mirrorRepository'
 import type { WorkoutLogItem, WorkoutLogQueryParams } from '../types'
+import { recordToItem } from './useWorkoutLog'
 
 export interface UseWorkoutHistorySelectorReturn {
   isLoading: Ref<boolean>
@@ -12,21 +16,88 @@ export interface UseWorkoutHistorySelectorReturn {
   changePage: (page: number) => void
 }
 
+/**
+ * 「匯入歷史紀錄」清單：未同步模組或本機優先讀取偏好開啟時，直接查本地鏡像，不打 API
+ * （比照 useExerciseSelector.ts／useWorkoutLog.ts 的本地優先架構）；已同步時沿用線上分頁。
+ */
 export function useWorkoutHistorySelector(
   isVisible: Ref<boolean>,
 ): UseWorkoutHistorySelectorReturn {
+  // 未同步的模組沒有伺服器資料可讀，一律強制走本地；已同步時才看全域裝置讀取偏好，見 useModuleSyncMode.ts
+  const { shouldReadLocalMirror: shouldUseLocalMirror } = useModuleSyncMode(
+    SystemModuleCode.WORKOUT_LOG,
+  )
+
   const {
-    isLoading,
-    list: historyLogs,
-    total: totalItems,
-    queryParams,
-    fetchData: fetchHistory,
-    changePage,
+    isLoading: onlineIsLoading,
+    list: onlineHistoryLogs,
+    total: onlineTotalItems,
+    queryParams: onlineQueryParams,
+    fetchData: onlineFetchHistory,
+    changePage: onlineChangePage,
   } = useBaseList<WorkoutLogItem, WorkoutLogQueryParams>(workoutLogAPI, {
     page: 1,
     per_page: 10,
     keyword: '',
   })
+
+  const localAll = ref<WorkoutLogItem[]>([])
+  const localLoading = ref(false)
+  const localQueryParams = reactive<WorkoutLogQueryParams>({ page: 1, per_page: 10, keyword: '' })
+
+  const refreshLocal = async (): Promise<void> => {
+    localLoading.value = true
+    try {
+      const records = await listMirrorRecords()
+      localAll.value = records
+        .map(recordToItem)
+        .sort((a, b) => b.start_time.localeCompare(a.start_time))
+    } finally {
+      localLoading.value = false
+    }
+  }
+
+  const localFiltered = computed<WorkoutLogItem[]>(() => {
+    const kw = localQueryParams.keyword?.trim().toLowerCase()
+    if (!kw) return localAll.value
+    return localAll.value.filter((item) =>
+      `${item.title ?? ''} ${item.note ?? ''}`.toLowerCase().includes(kw),
+    )
+  })
+  const localTotalItems = computed(() => localFiltered.value.length)
+  const localHistoryLogs = computed<WorkoutLogItem[]>(() => {
+    const perPage = localQueryParams.per_page ?? 10
+    const page = localQueryParams.page ?? 1
+    const start = (page - 1) * perPage
+    return localFiltered.value.slice(start, start + perPage)
+  })
+
+  const isLoading = computed(() =>
+    shouldUseLocalMirror.value ? localLoading.value : onlineIsLoading.value,
+  )
+  const historyLogs = computed(() =>
+    shouldUseLocalMirror.value ? localHistoryLogs.value : onlineHistoryLogs.value,
+  )
+  const totalItems = computed(() =>
+    shouldUseLocalMirror.value ? localTotalItems.value : onlineTotalItems.value,
+  )
+  const queryParams = shouldUseLocalMirror.value ? localQueryParams : onlineQueryParams
+
+  const fetchHistory = async (): Promise<void> => {
+    if (shouldUseLocalMirror.value) {
+      await refreshLocal()
+      return
+    }
+    await onlineFetchHistory()
+  }
+
+  const changePage = (page: number): void => {
+    if (shouldUseLocalMirror.value) {
+      localQueryParams.page = page
+      return
+    }
+    onlineChangePage(page)
+  }
 
   let ignoreNextKeywordChange = false
 
@@ -54,6 +125,11 @@ export function useWorkoutHistorySelector(
         return
       }
       if (!isVisible.value) return
+      if (shouldUseLocalMirror.value) {
+        queryParams.page = 1
+        void fetchHistory()
+        return
+      }
       schedule()
     },
   )

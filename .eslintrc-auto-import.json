@@ -205,6 +205,7 @@
     "reactive": true,
     "readPreferencesCache": true,
     "readonly": true,
+    "recordToItem": true,
     "redirectAfterAuthLogin": true,
     "ref": true,
     "refreshTokenIfSessionDriftedOnUserDetail": true,

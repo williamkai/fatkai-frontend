@@ -11,24 +11,27 @@ import { hasCategoryReference as hasBudgetCategoryReference } from './budgetRepo
 import { DEFAULT_CATEGORIES } from './defaultCategories'
 import type { FinanceCategoryMirrorRecord, OfflineCategoryInput } from './types'
 
-async function buildSeedRecords(): Promise<FinanceCategoryMirrorRecord[]> {
+/** 打 listDefaults() 拿伺服器真正的系統分類；失敗（真的離線、或伺服器暫時不可用）回傳 null。 */
+async function fetchRealSystemCategories(): Promise<FinanceCategoryMirrorRecord[] | null> {
   try {
     const res = await financeCategoryAPI.listDefaults()
-    if (res.result && res.data && res.data.length > 0) {
-      return res.data.map((item) => ({
-        clientUuid: crypto.randomUUID(),
-        serverId: item.id,
-        isSystem: true,
-        syncStatus: 'synced',
-        name: item.name,
-        categoryType: item.category_type,
-        icon: item.icon,
-        color: item.color,
-      }))
-    }
+    if (!res.result || !res.data || res.data.length === 0) return null
+    return res.data.map((item) => ({
+      clientUuid: crypto.randomUUID(),
+      serverId: item.id,
+      isSystem: true,
+      syncStatus: 'synced',
+      name: item.name,
+      categoryType: item.category_type,
+      icon: item.icon,
+      color: item.color,
+    }))
   } catch {
-    // 真的離線，或伺服器暫時不可用：退回內建清單，全程零額外重試。
+    return null
   }
+}
+
+function buildFallbackSeedRecords(): FinanceCategoryMirrorRecord[] {
   // 內建清單只是離線時的替代顯示，不是使用者建立的個人分類——標成 synced（而不是
   // pending_create）避免之後開啟同步時被 pushAllPendingCategories 誤推成新分類。
   return DEFAULT_CATEGORIES.map((input) => ({
@@ -40,15 +43,84 @@ async function buildSeedRecords(): Promise<FinanceCategoryMirrorRecord[]> {
   }))
 }
 
+/** fallback 種子列的特徵：serverId 還沒派發、卻已經標成 synced——只有 buildFallbackSeedRecords()
+ *  會產生這個組合，使用者真正手動新增的分類一律從 pending_create 起跳，不會撞到。 */
+function isUnresolvedFallbackSeed(record: FinanceCategoryMirrorRecord): boolean {
+  return record.serverId === null && record.syncStatus === 'synced'
+}
+
+/** 分類身分升級（fallback clientUuid → 真正系統分類 clientUuid）時，把已經指到舊 clientUuid 的
+ *  交易／預算明細一併改指向新的，不然這些紀錄會憑空「斷鏈」變成找不到分類。 */
+async function repointCategoryReferences(
+  fromClientUuid: string,
+  toClientUuid: string,
+): Promise<void> {
+  await offlineDb.financeTransactionMirror
+    .filter((tx) => tx.categoryClientUuid === fromClientUuid)
+    .modify({ categoryClientUuid: toClientUuid })
+
+  const budgets = await offlineDb.financeBudgetMirror.toArray()
+  for (const budget of budgets) {
+    if (!budget.items.some((item) => item.categoryClientUuid === fromClientUuid)) continue
+    const items = budget.items.map((item) =>
+      item.categoryClientUuid === fromClientUuid
+        ? { ...item, categoryClientUuid: toClientUuid }
+        : item,
+    )
+    await offlineDb.financeBudgetMirror.put({ ...budget, items })
+  }
+}
+
+/** 把還卡在 fallback 內建清單（第一次 listDefaults() 失敗留下的退路）升級成伺服器真正的系統分類：
+ *  名稱／類型對得上的，把交易／預算的參照改指向新分類再刪掉舊列；對不上的（使用者可能已經把
+ *  fallback 分類改過名字）就保留、但轉成待推送的個人自訂分類，不讓資料憑空消失。 */
+async function upgradeFallbackSeed(realCategories: FinanceCategoryMirrorRecord[]): Promise<void> {
+  const existing = await offlineDb.financeCategoryMirror.toArray()
+  const fallbackRows = existing.filter(isUnresolvedFallbackSeed)
+
+  const realByKey = new Map(realCategories.map((c) => [`${c.categoryType}:${c.name}`, c]))
+  for (const fallback of fallbackRows) {
+    const match = realByKey.get(`${fallback.categoryType}:${fallback.name}`)
+    if (match) {
+      await repointCategoryReferences(fallback.clientUuid, match.clientUuid)
+      await offlineDb.financeCategoryMirror.delete(fallback.clientUuid)
+    } else {
+      await offlineDb.financeCategoryMirror.update(fallback.clientUuid, {
+        syncStatus: 'pending_create',
+      })
+    }
+  }
+  await offlineDb.financeCategoryMirror.bulkPut(realCategories)
+}
+
 export async function ensureSeeded(): Promise<void> {
-  const count = await offlineDb.financeCategoryMirror.count()
-  if (count > 0) return
-  await offlineDb.financeCategoryMirror.bulkPut(await buildSeedRecords())
+  const existing = await offlineDb.financeCategoryMirror.toArray()
+
+  if (existing.length === 0) {
+    const real = await fetchRealSystemCategories()
+    await offlineDb.financeCategoryMirror.bulkPut(real ?? buildFallbackSeedRecords())
+    return
+  }
+
+  // 已經有真正的系統分類（isSystem 一定隨伺服器資料來、serverId 非 null）：不用重試。
+  if (existing.some((c) => c.isSystem)) return
+
+  // 卡在 fallback 內建清單（上一次 listDefaults() 失敗過）：每次進分類頁都重試一次，
+  // 成功就升級、失敗（真的還在離線）就靜默沿用現有 fallback，下次呼叫再試。
+  const real = await fetchRealSystemCategories()
+  if (real) await upgradeFallbackSeed(real)
 }
 
 export async function listCategories(): Promise<FinanceCategoryMirrorRecord[]> {
   await ensureSeeded()
   return offlineDb.financeCategoryMirror.toArray()
+}
+
+/** 系統分類是不是已經種好——供 pullSync.ts 判斷能不能修復「分類還沒種好前就同步過的
+ *  交易／預算」參照斷鏈用，不觸發 ensureSeeded()（呼叫端自己會先呼叫）。 */
+export async function hasSystemCategories(): Promise<boolean> {
+  const categories = await offlineDb.financeCategoryMirror.toArray()
+  return categories.some((c) => c.isSystem)
 }
 
 export async function getByClientUuid(

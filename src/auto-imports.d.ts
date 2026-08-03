@@ -73,6 +73,7 @@ declare global {
   const reactive: typeof import('vue').reactive
   const readPreferencesCache: typeof import('./features/user/composables/userPreferencesSession').readPreferencesCache
   const readonly: typeof import('vue').readonly
+  const recordToItem: typeof import('./features/workout-log/composables/useWorkoutLog').recordToItem
   const redirectAfterAuthLogin: typeof import('./features/auth/composables/redirectAfterAuthLogin').redirectAfterAuthLogin
   const ref: typeof import('vue').ref
   const refreshTokenIfSessionDriftedOnUserDetail: typeof import('./features/user/composables/userDetailSession').refreshTokenIfSessionDriftedOnUserDetail

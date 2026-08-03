@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h, reactive, ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { WorkoutLogItem, WorkoutLogQueryParams } from '../types'
@@ -15,6 +15,10 @@ const mocks = vi.hoisted(() => ({
   schedule: vi.fn(),
   useBaseList: vi.fn(),
   useDebouncedCallback: vi.fn(),
+  // 純物件（非 Vue ref）：mount 前設定初始值即可，見 useExerciseSelector.spec.ts 的同類註解。
+  shouldUseLocalMirror: { value: false },
+  listMirrorRecords: vi.fn(),
+  recordToItem: vi.fn(),
 }))
 
 vi.mock('@/composables/useBaseList', () => ({
@@ -23,6 +27,18 @@ vi.mock('@/composables/useBaseList', () => ({
 
 vi.mock('@/composables/useDebouncedCallback', () => ({
   useDebouncedCallback: mocks.useDebouncedCallback,
+}))
+
+vi.mock('@/core/offline/useModuleSyncMode', () => ({
+  useModuleSyncMode: () => ({ shouldReadLocalMirror: mocks.shouldUseLocalMirror }),
+}))
+
+vi.mock('../offline/mirrorRepository', () => ({
+  listMirrorRecords: mocks.listMirrorRecords,
+}))
+
+vi.mock('./useWorkoutLog', () => ({
+  recordToItem: mocks.recordToItem,
 }))
 
 interface MountedSelector {
@@ -53,6 +69,7 @@ function mountSelector(initialVisible = false): MountedSelector {
 describe('useWorkoutHistorySelector', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mocks.shouldUseLocalMirror.value = false
     const queryParams = reactive<WorkoutLogQueryParams>({
       keyword: '',
       page: 1,
@@ -128,5 +145,40 @@ describe('useWorkoutHistorySelector', () => {
 
     expect(mocks.cancel).toHaveBeenCalledTimes(1)
     selector.unmount()
+  })
+
+  describe('本地優先讀取（未同步模組／本機優先偏好）', () => {
+    beforeEach(() => {
+      mocks.shouldUseLocalMirror.value = true
+      const localLog = createWorkoutLog({ title: '本機課表', start_time: '2024-01-01T00:00:00Z' })
+      mocks.listMirrorRecords.mockResolvedValue([{ id: 'fake-mirror-record' }])
+      mocks.recordToItem.mockReturnValue(localLog)
+    })
+
+    it('開啟時直接查本地鏡像，不呼叫 useBaseList 的 fetchData', async () => {
+      const selector = mountSelector()
+      selector.visible.value = true
+      await flushPromises()
+
+      expect(mocks.listMirrorRecords).toHaveBeenCalledTimes(1)
+      expect(mocks.fetchHistory).not.toHaveBeenCalled()
+      expect(selector.state.historyLogs.value).toHaveLength(1)
+      expect(selector.state.totalItems.value).toBe(1)
+      selector.unmount()
+    })
+
+    it('搜尋關鍵字時在本機清單過濾，不打 API 也不 debounce', async () => {
+      const selector = mountSelector()
+      selector.visible.value = true
+      await flushPromises()
+      mocks.listMirrorRecords.mockClear()
+
+      selector.state.queryParams.keyword = '找不到的關鍵字'
+      await flushPromises()
+
+      expect(mocks.schedule).not.toHaveBeenCalled()
+      expect(selector.state.historyLogs.value).toHaveLength(0)
+      selector.unmount()
+    })
   })
 })

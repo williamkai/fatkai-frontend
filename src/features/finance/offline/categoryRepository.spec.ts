@@ -73,6 +73,8 @@ describe('ensureSeeded', () => {
   beforeEach(async () => {
     vi.clearAllMocks()
     await offlineDb.financeCategoryMirror.clear()
+    await offlineDb.financeTransactionMirror.clear()
+    await offlineDb.financeBudgetMirror.clear()
   })
 
   it('listDefaults 成功時，種子的是真正的系統分類（真正 serverId／isSystem=true／synced）', async () => {
@@ -113,13 +115,83 @@ describe('ensureSeeded', () => {
     expect(records).toHaveLength(DEFAULT_CATEGORIES.length)
   })
 
-  it('本機已有分類時不重新種子，不呼叫 listDefaults', async () => {
-    mocks.listDefaults.mockResolvedValue({ result: true, data: [] })
+  it('已經有真正系統分類時不重新種子，不呼叫 listDefaults', async () => {
+    mocks.listDefaults.mockResolvedValue({
+      result: true,
+      data: [{ id: 1, name: '餐飲', category_type: 'expense', icon: '🍜', color: '#FF7043' }],
+    })
     await ensureSeeded()
     mocks.listDefaults.mockClear()
 
     await ensureSeeded()
 
     expect(mocks.listDefaults).not.toHaveBeenCalled()
+  })
+
+  it('還卡在 fallback 清單時，每次呼叫都重試 listDefaults', async () => {
+    mocks.listDefaults.mockRejectedValue(new Error('network down'))
+    await ensureSeeded()
+    mocks.listDefaults.mockClear()
+
+    await ensureSeeded()
+
+    expect(mocks.listDefaults).toHaveBeenCalledTimes(1)
+  })
+
+  it('重試成功後：名稱／類型對得上的 fallback 分類升級成真正系統分類，交易與預算的參照跟著改指向新 clientUuid', async () => {
+    mocks.listDefaults.mockRejectedValue(new Error('network down'))
+    await ensureSeeded()
+    const fallbackFood = (await listCategories()).find((c) => c.name === '餐飲')
+    if (!fallbackFood) throw new Error('fallback 餐飲分類不存在')
+
+    await offlineDb.financeTransactionMirror.put(
+      expenseTx({ categoryClientUuid: fallbackFood.clientUuid }),
+    )
+    await createBudget({
+      name: '每月餐飲預算',
+      periodType: 'monthly',
+      billingStartDay: 1,
+      totalLimitAmount: null,
+      isActive: true,
+      items: [{ categoryClientUuid: fallbackFood.clientUuid, limitAmount: 3000 }],
+    })
+
+    mocks.listDefaults.mockResolvedValue({
+      result: true,
+      data: [{ id: 10, name: '餐飲', category_type: 'expense', icon: '🍜', color: '#FF7043' }],
+    })
+    await ensureSeeded()
+
+    const records = await listCategories()
+    expect(records.filter((c) => c.name === '餐飲')).toHaveLength(1)
+    const realFood = records.find((c) => c.name === '餐飲')
+    if (!realFood) throw new Error('升級後的真正系統分類不存在')
+    expect(realFood.isSystem).toBe(true)
+    expect(realFood.serverId).toBe(10)
+
+    const tx = await offlineDb.financeTransactionMirror.toArray()
+    expect(tx[0]?.categoryClientUuid).toBe(realFood.clientUuid)
+
+    const budgets = await offlineDb.financeBudgetMirror.toArray()
+    expect(budgets[0]?.items[0]?.categoryClientUuid).toBe(realFood.clientUuid)
+  })
+
+  it('重試成功後：對不上名稱的 fallback 分類（使用者已改名）保留，轉成待推送的個人自訂分類', async () => {
+    mocks.listDefaults.mockRejectedValue(new Error('network down'))
+    await ensureSeeded()
+    const fallbackFood = (await listCategories()).find((c) => c.name === '餐飲')
+    if (!fallbackFood) throw new Error('fallback 餐飲分類不存在')
+    await offlineDb.financeCategoryMirror.update(fallbackFood.clientUuid, { name: '我的餐飲分類' })
+
+    mocks.listDefaults.mockResolvedValue({
+      result: true,
+      data: [{ id: 10, name: '餐飲', category_type: 'expense', icon: '🍜', color: '#FF7043' }],
+    })
+    await ensureSeeded()
+
+    const records = await listCategories()
+    const renamed = records.find((c) => c.name === '我的餐飲分類')
+    expect(renamed).toMatchObject({ syncStatus: 'pending_create', isSystem: false })
+    expect(records.some((c) => c.name === '餐飲' && c.isSystem)).toBe(true)
   })
 })
