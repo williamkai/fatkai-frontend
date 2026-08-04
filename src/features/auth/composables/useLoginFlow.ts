@@ -1,6 +1,7 @@
 import type { FormInstance } from 'element-plus'
 import type { Ref } from 'vue'
 
+import { ensureLocalMirrorOwnership } from '@/core/offline/localMirrorOwnership'
 import type { LoginData } from '../types'
 import { redirectAfterAuthLogin } from './redirectAfterAuthLogin'
 import { useAuth } from './useAuth'
@@ -55,6 +56,7 @@ export function useLoginFlow(): UseLoginFlowReturn {
       const data = await login(payload)
       if (data) {
         authStore.loginSuccess(data)
+        await ensureLocalMirrorOwnership(data.user.user_uuid)
         redirectAfterAuthLogin(data.user)
       } else {
         loginForm.password = ''

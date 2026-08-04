@@ -5,6 +5,7 @@ import type { TokenPayload, UserInfo } from '../types'
 import { useGoogleCallbackFlow, type UseGoogleCallbackFlowReturn } from './useGoogleCallbackFlow'
 
 const mocks = vi.hoisted(() => ({
+  ensureLocalMirrorOwnership: vi.fn(),
   googleCallback: vi.fn(),
   loginSuccess: vi.fn(),
   redirectAfterAuthLogin: vi.fn(),
@@ -21,6 +22,10 @@ vi.mock('./useAuth', () => ({
 
 vi.mock('./redirectAfterAuthLogin', () => ({
   redirectAfterAuthLogin: mocks.redirectAfterAuthLogin,
+}))
+
+vi.mock('@/core/offline/localMirrorOwnership', () => ({
+  ensureLocalMirrorOwnership: mocks.ensureLocalMirrorOwnership,
 }))
 
 vi.mock('@/stores/auth', () => ({
@@ -106,6 +111,7 @@ describe('useGoogleCallbackFlow', () => {
     expect(sessionStorage.getItem('google_oauth_state')).toBeNull()
     expect(mocks.googleCallback).toHaveBeenCalledWith('authorization-code', 'expected-state')
     expect(mocks.loginSuccess).toHaveBeenCalledWith(payload)
+    expect(mocks.ensureLocalMirrorOwnership).toHaveBeenCalledWith(payload.user.user_uuid)
     expect(mocks.redirectAfterAuthLogin).toHaveBeenCalledWith(payload.user)
     expect(state.isError.value).toBe(false)
     expect(mocks.replace).not.toHaveBeenCalled()

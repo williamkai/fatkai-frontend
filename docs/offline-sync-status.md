@@ -1,6 +1,6 @@
 # 離線與本地優先架構：現況總覽
 
-**狀態**：本文件涵蓋的所有變更尚未 commit 完成審閱前的快照，之後每次有實質進展就更新這份文件，不留歷史多版本。
+**狀態**：底層機制與畫面串接皆已完成（食物庫/動作庫/飲食紀錄/健身紀錄自 `94f31ce` 起已接上本地優先讀寫，這份文件先前寫的「未接畫面」已過期，這次一併更新）。之後每次有實質進展就更新這份文件，不留歷史多版本。
 **對應後端**：`fatkai-api` 同一輪工作，本文件也一併記錄後端改動範圍（後端沒有對應的中文文件，紀錄集中在這裡）。
 **相關文件**：`docs/pwa-offline-sync-pilot.md`（BodyMetricLog v0 pilot，本輪工作的起點與範本）、`docs/local-mirror-sync-design.md` + `.zh-TW.md`（Local Mirror 架構設計）。
 
@@ -12,54 +12,58 @@
 2. **離線韌性**——網路不穩時應該要能降級成本機儲存，恢復連線後自動補同步。
 3. **效能**——裝置上已經有的資料，不該每次都重打一次後端 API。
 
-`BodyMetricLog` 之前已經做過一次完整的 Local Mirror 驗證（`src/features/body-metric/offline/`），這輪的要求是「把這套已驗證的模式推廣到其他模組，並且幫記帳理財做出一個真正新的『本機模式』」，明確指定的順序是：先把各模組的底層機制串起來，最後才做統一的使用者設定介面。
+`BodyMetricLog` 之前已經做過一次完整的 Local Mirror 驗證（`src/features/body-metric/offline/`），這輪的要求是「把這套已驗證的模式推廣到其他模組，並且幫記帳理財做出一個真正新的『本機模式』」。原本規劃是先把各模組的底層機制串起來、最後才做畫面串接，實際進度已經超前——五個模組（體態/食物庫/動作庫/飲食紀錄/健身紀錄）加記帳理財，畫面全部都已經接上本地優先讀寫。
 
 ## 二、達成度總表
 
 | 要求 | 狀態 | 說明 |
 |---|---|---|
-| 食物庫／動作庫（Wiki 公開庫＋私人 Fork）離線讀寫 | 🟡 底層完成，未接畫面 | 見下方「未串接 UI」說明 |
-| 飲食紀錄／健身紀錄離線讀寫，含 Fork 邏輯 | 🟡 底層完成，未接畫面 | 同上 |
-| 記帳理財本機模式（隱私） | 🟢 完成並已接上畫面 | 唯一這輪真正能在畫面上感受到差異的模組 |
-| 離線韌性（斷線降級、恢復後補同步） | 🟢 完成 | BodyMetric 已是既有能力；本輪四模組底層同樣具備，記帳理財本機模式則是「本來就不連線」 |
-| 效能（本機資料不重打 API） | 🟢 完成（記帳理財）／🟡 底層具備但未生效（其餘四模組） | 讀取尚未切到本地優先，畫面邏輯還是打 API |
-| 統一設定介面（最後做） | 🟢 完成 | `SyncSettingsForm.vue` 現在涵蓋全部模組，記帳理財為三態控制 |
+| 食物庫／動作庫（Wiki 公開庫＋私人 Fork）離線讀寫 | 🟢 完成並已接上畫面 | `useFoodLibraryPage.ts` / `useExerciseLibraryPage.ts` 透過 `useModuleSyncMode` 分流 |
+| 飲食紀錄／健身紀錄離線讀寫，含 Fork 邏輯 | 🟢 完成並已接上畫面 | `useDietLog.ts` / `useDietLogManagerFlow.ts` / `useWorkoutLog.ts` 同上 |
+| 記帳理財本機模式（隱私） | 🟢 完成並已接上畫面 | 三態控制，見 4.5 |
+| 統計分析（本機計算） | 🟢 完成 | `analytics/offline/insightsCompute.ts` 等，逐函式對照後端 use case，本地優先裝置不必打 API |
+| 離線韌性（斷線降級、恢復後補同步） | 🟢 完成 | 全模組統一由 `syncOrchestrator.ts` + `useAppBootstrapSync.ts` 觸發 |
+| 效能（本機資料不重打 API） | 🟢 完成 | `shouldReadLocalMirror` 為真時，畫面一律讀 Dexie 本地鏡像，不打 API |
+| 統一設定介面 | 🟢 完成 | `SyncSettingsForm.vue` 涵蓋全部模組，記帳理財為三態控制 |
 
-**白話講**：這輪工作完整交付了「隱私」跟「記帳理財本機模式」這兩件事——這是你最初提出這個需求的主要動機，已經在畫面上可以實際體驗。「離線韌性」跟「效能」這兩個理由，在食物庫／動作庫／飲食／健身紀錄這四個模組上，目前只做到「機制已經寫好、測試通過」，還沒有接到你平常操作的畫面上，所以今天打開這四個模組的頁面，行為跟改動前完全一樣，感受不到差異。
+**白話講**：這輪工作原本規劃的兩層式進度（底層先行、畫面後補）已經走完——五個雲端同步模組 + 記帳理財本機模式，畫面都已經是本地優先讀寫，行為跟改動前不再相同（差異見下方各模組小節）。
 
-## 三、為什麼四個模組沒有接畫面
+## 三、架構總覽
 
-BodyMetric 的 Local Mirror 改造，光一個模組就動了十幾個檔案、整個頁面讀取模型都重寫過。飲食紀錄／健身紀錄現有畫面（籃子、餐別分組、休息計時器、週/月檢視、Session 建立器等）加起來將近 40 個檔案，且都是正在正常運作、有人在用的功能——全部改成本地優先讀寫，等於重寫這兩個模組大半邏輯，風險（改壞現有功能）與工作量都不是一次能穩妥做完的規模。
+各模組共用同一套機制，差異只在資料形狀（見「四、各模組現況」）：
 
-所以這輪把工作切成兩層：**底層機制**（Dexie 本地表、push/pull 同步邏輯、後端 `/sync` 端點）四個模組全部做完；**畫面串接**目前只做記帳理財，因為那是本輪最初想解決的隱私問題，而且記帳理財原本離線能力是零，不存在「改壞既有東西」的風險。
+- **讀取分流**：`useModuleSyncMode(moduleCode)` 回傳 `shouldReadLocalMirror`——沒有模組權限、或使用者手動關閉同步時強制讀本地；已同步時才看裝置的全域讀取偏好（`useLocalMirrorPreference`）。畫面（views/composables）一律用這個旗標在「本地 Dexie 查詢」與「原本的線上 API」之間切換，兩條路徑並存、互不影響。
+- **背景同步**：全站唯一自動觸發點是 `syncOrchestrator.ts::checkAndSyncAllModules()`，由 `useAppBootstrapSync.ts` 在 App 啟動、連線恢復、登入狀態由否轉是這三個時機各觸發一次。流程是「先 push 本機待送出的草稿 → 打一次 `/v1/sync/status` checkpoint → 只對游標落後且使用者開啟同步的模組才 pull」。各模組頁面不再各自於 `onMounted` 重複觸發。
+- **PWA Onboarding**：`features/onboarding/useSyncPreferenceOnboarding.ts` 只詢問 4 個模組（體態/飲食/健身/記帳）要不要同步；食物庫/動作庫是公開 Wiki 目錄快取，永遠背景同步，不獨立詢問使用者（見該檔案 `ASKED_MODULES` 註解）。
 
 ## 四、各模組現況
 
-### 4.1 體態紀錄（Body Metric）—— 既有功能，本輪未變動
+### 4.1 體態紀錄（Body Metric）—— 既有功能，作為範本
 
-作為本輪其餘模組的範本，這次沒有修改它的邏輯，只是拿它的 `offline/` 結構當作複製對象。
+作為其餘模組的範本，`offline/` 結構是後續模組的複製對象。
 
-### 4.2 食物庫 / 動作庫（Food Library / Exercise Library）—— 底層完成，未接畫面
+### 4.2 食物庫 / 動作庫（Food Library / Exercise Library）—— 完成並已接上畫面
 
-- **後端**：`GET /v1/food-items/sync`、`GET /v1/exercises/sync` 兩個游標式增量端點，查詢條件是 `is_public = true OR creator_id = user_id`（公開 Wiki 庫 + 自己的 Fork，缺一不可）。建立端點補上 `client_uuid` 冪等建立。
-- **前端**：`offline/{types,mirrorRepository,pullSync,pushQueue}.ts` + `composables/use{Food,Exercise}CatalogSync.ts`，本地快取公開庫供離線挑選使用。
-- **未接畫面**：`useFoodCatalogSync` / `useExerciseCatalogSync` 目前沒有被任何 view/component 呼叫，畫面還是走原本的 API 直連。
+- **後端**：`GET /v1/food-items/sync`、`GET /v1/exercises/sync` 兩個游標式增量端點，查詢條件是 `is_public = true OR creator_id = user_id`（公開 Wiki 庫 + 自己的私人/Fork 項目，缺一不可，見 `food_item_repo.py::list_changed_since`）。建立端點補上 `client_uuid` 冪等建立。
+- **前端**：`offline/{types,mirrorRepository,pullSync,pushQueue}.ts` + `composables/use{Food,Exercise}CatalogSync.ts`；`useFoodLibraryPage.ts` / `useExerciseLibraryPage.ts` 已接上 `shouldReadLocalMirror` 分流，本地目錄快取（`food_catalog_mirror` / `exercise_catalog_mirror` 表）同時存公開項目與自己的私人項目，用 `isPublic` 欄位區分，`clientUuid` 是本地身分、`serverId` 為 `null` 代表尚未推上去。
+- **本機新建食物/動作**：一律先寫入本地表（`syncStatus: 'pending_create'`），畫面上編輯/刪除既有項目在離線時不支援（提示「請連線後再試」），這張表本質是「目錄唯讀快取 + 自訂項目 push queue」的混合體。
+- **同步時撞名（同名同品牌/同名同部位）的處理**：離線新建的食物/動作若跟伺服器上既有的公開項目撞名，推送當下後端會把這筆請求轉成「Fork 既有公開項目」，**但 fork 出來的私人副本會立刻用你送出的營養素/業務欄位覆寫**（`food_item_service.py::create_food` / `exercise_service.py::create_exercise` 的 `_apply_own_nutrients` / `_apply_own_details`）——你的私人 fork 內容永遠是你自己的資料，跟撞到的公開根項目本身互不影響、可以自由分歧，不會被對方的舊數值蓋過。詳細機制見下方「五、衝突處理邏輯」。
 
-### 4.3 飲食紀錄（Diet Log）—— 底層完成，未接畫面
+### 4.3 飲食紀錄（Diet Log）—— 完成並已接上畫面
 
 - **後端**：`GET /v1/diet-logs/sync`，建立端點補上冪等 `client_uuid`。
-- **前端**：`offline/{types,mirrorRepository,pullSync,nutritionCalculator}.ts` + `composables/useDietLogSync.ts`。
+- **前端**：`offline/{types,mirrorRepository,pullSync,nutritionCalculator}.ts` + `composables/useDietLogSync.ts`；`useDietLog.ts` / `useDietLogManagerFlow.ts` 已接上本地優先讀寫（`liveQuery` 即時反映 Dexie 異動，不用手動 refetch）。
 - **離線建立時的兩案 Fork 邏輯**（已對照後端 Fork 機制驗證）：
-  - **情況 A**：挑選本機已快取的公開/私人食物項目 → 直接用伺服器 id 建立紀錄，後端既有的 `_fork_food` 邏輯照常自動 Fork。
-  - **情況 B**：手打全新食物（本地找不到）→ 先用冪等建立把這個食物項目本身推上去拿 id，再用該 id 建立飲食紀錄。
+  - **情況 A**：挑選本機已快取的公開/私人食物項目 → 直接用伺服器 id 建立紀錄，後端既有的 `fork_food_item` 邏輯照常自動 Fork。
+  - **情況 B**：手打全新食物（本地找不到）→ 先用冪等建立把這個食物項目本身推上去拿 id（`resolveFoodServerId`，內部就是呼叫 4.2 的 `pushFoodDraft`），再用該 id 建立飲食紀錄。
+- **快照時間點**：`DietLog` 資料表是快照模式（`diet_log.py` 表註解），`logged_calories` 等欄位一旦寫入資料庫就不受之後食物資料異動影響。但 `DietLogCreate` request 本身不接受前端傳快照數值（`diet_log_schema.py`），快照永遠是後端在處理 create 請求當下、用 `food_item_id` 現查現算寫入的——離線建立的紀錄在推送前只是 `pending_create` 草稿，本機畫面顯示的是 `nutritionCalculator.ts` 算出來的「預覽值」，不是真正的快照；快照真正產生的時間點是「推送成功那一刻」，前端拿到 `res.data.logged_calories` 才把本機那筆從預覽值覆寫成伺服器快照（`diet-log/offline/pushQueue.ts:35-46`）。
 
-### 4.4 健身紀錄（Workout Log）—— 底層完成，未接畫面
+### 4.4 健身紀錄（Workout Log）—— 完成並已接上畫面
 
 - **後端**：`GET /v1/workout-sessions/sync`。修正了一個既有 bug：`WorkoutService.update_session` 原本只有 session 層級欄位變動時才會更新 `updated_at`，若只改了 sets（訓練組數），`updated_at` 不會前進，導致以 `since` 游標拉取增量時會漏掉「只改了 sets」的更新——已修正為只要 `sets` 有變動就一併更新 `updated_at`。
-- **前端**：`offline/{types,mirrorRepository,pullSync}.ts` + `composables/useWorkoutLogSync.ts`，Session + Sets 視為一個整包同步單位（`update_session` 本來就是整批刪除重建 sets，per-set 身分本來就不穩定，所以不對 WorkoutSet 單獨做同步識別）。
-- **未接畫面**：同上，`useWorkoutLogSync` 尚未接入既有的 Session 建立器/列表畫面。
+- **前端**：`offline/{types,mirrorRepository,pullSync}.ts` + `composables/useWorkoutLogSync.ts`；`useWorkoutLog.ts` 已接上本地優先讀寫（同樣用 `liveQuery`）。Session + Sets 視為一個整包同步單位（`update_session` 本來就是整批刪除重建 sets，per-set 身分本來就不穩定，所以不對 WorkoutSet 單獨做同步識別）。
 
-### 4.5 記帳理財（Finance）—— 完成並已接上畫面（本輪唯一新增可感知功能）
+### 4.5 記帳理財（Finance）—— 完成並已接上畫面
 
 **三種模式，自動判斷、不用手動選**（`useFinanceAccessMode.ts`）：
 
@@ -73,39 +77,44 @@ BodyMetric 的 Local Mirror 改造，光一個模組就動了十幾個檔案、�
 
 **切換到同步時**：本機既有資料會**單向整批回填推送**到伺服器（分類 → 帳戶 → 預算 → 目標 → 交易，依 FK 相依順序；預算明細需要分類的 serverId、目標的連結帳戶需要帳戶的 serverId，故排在各自依賴之後），用 `client_uuid` 冪等建立確保網路中斷重試不會產生重複交易或重複計算餘額。已封存的目標推送後會補一次 PATCH 設回 `archived`（`GoalCreate` 沒有 status 欄位，新建一律從 active 起算）。**沒有反向下載**——如果同步一段時間後又關掉切回本機模式，畫面不會去下載這段期間在伺服器上的異動，伺服器上的資料還在、很安全，只是本機這份快照可能不是最新的。
 
-**路由變更（本輪唯一改動的既有存取控制行為，已事先與使用者確認）**：`src/features/finance/routes.ts` 拿掉了 `requiredModule: SystemModuleCode.FINANCE`，`src/composables/useSiteFeatureMenu.ts` 導覽入口也一併開放。以前完全沒有記帳權限的人進不去這個頁面，現在可以進去用本機模式。
+**路由變更**：`src/features/finance/routes.ts` 拿掉了 `requiredModule: SystemModuleCode.FINANCE`，`src/composables/useSiteFeatureMenu.ts` 導覽入口也一併開放。以前完全沒有記帳權限的人進不去這個頁面，現在可以進去用本機模式。
 
-### 4.6 統一設定介面（`SyncSettingsForm.vue`）
+### 4.6 統計分析（本機計算）
 
-原本只硬編碼一個 `BODY_METRIC` 模組的同步開關，這輪擴充成涵蓋全部模組；記帳理財是特殊的三態控制（沒權限時顯示停用開關 + 提示訊息；有權限時是真正的開關，切到「同步」會觸發上述回填）。
+`analytics/offline/insightsCompute.ts` 逐函式對照後端 `app/use_cases/insights/get_energy_balance_insights.py`（LOCF 快照、兩段式錨定推估體重、TDEE 校正信心分級、goal_progress／verdict 規則）；`diet-log/offline` 另有 `analyticsCompute`／`dashboardCompute` 對齊後端飲食分析與日報表。`useAnalyticsInsights`／`useAnalyticsWorkout`／`useAnalyticsDiet` 已接上本機分流，相關模組皆可讀本地時直接算，不呼叫線上 API。
+
+### 4.7 統一設定介面（`SyncSettingsForm.vue`）
+
+涵蓋全部模組：體態/飲食/健身/食物庫/動作庫是同一種開關（`el-switch` + 「立即同步」按鈕）；記帳理財是特殊的三態控制（沒權限時顯示停用開關 + 提示訊息；有權限時是真正的開關，切到「同步」會觸發 4.5 的回填）。
 
 ## 五、衝突處理邏輯
 
 | 模組 | 誰贏 | 重送安全性 | 刪除同步 |
 |---|---|---|---|
 | Body Metric | 後寫入贏（last-write-wins），同一天重複建立會顯示 409 衝突讓使用者處理 | `client_uuid` 冪等，安全可重試 | 軟刪除 + `deleted_at`，下次拉取時反映 |
-| Food/Exercise/DietLog/WorkoutLog（底層，未接畫面） | 同 Body Metric 模式，沒有合併 UI | 同上 | 同上 |
+| Workout Log / Diet Log 本體 | 同 Body Metric 模式，沒有合併 UI | 同上 | 同上 |
+| Food/Exercise Library（既有項目） | 不適用——公開項目只讀不本地編輯，沒有「本機改動 vs 伺服器改動」的衝突面 | — | 同上（軟刪除，pull 時反映） |
+| Food/Exercise Library（**本機新建**，見 4.2） | **撞名時分支歸分支、資料歸資料**：推送時若偵測到伺服器已有同名（+ 同品牌/同部位）的公開根項目，後端會把這筆請求改成 Fork 既有項目（避免真的建出兩筆重複的公開 wiki 詞條），但 fork 出來的私人副本會立刻用你送出的營養素/業務欄位覆寫，不會繼承對方的舊數值，也**不會回傳 409**——只有「另一種真的意外的唯一性衝突」才會走到 409（見 `food-library/offline/pushQueue.ts` 的 409 分支註解） | `client_uuid` 冪等，安全可重試（重送會直接命中已建立的 Fork，不會重複建立） | 本機新建項目沒有刪除路徑（目錄快取不支援本機刪除既有/自訂項目） |
 | Finance 本機模式 | 不適用——單一裝置單一寫入者，不存在第二份資料源 | 回填推送用 `client_uuid` 冪等，安全可重試 | 本機直接刪除；`synced` 模式走既有線上刪除邏輯 |
 
 ## 六、對既有 webapp 的影響
 
-- **唯一的行為改動**：記帳理財路由/導覽門檻放寬（見 4.5，已事先確認）。
-- 食物庫、動作庫、飲食紀錄、健身紀錄、體態紀錄——這些頁面行為**完全沒變**，還是打一樣的 API、一樣的畫面。
-- 記帳理財原本有權限的使用者，只要不主動去設定頁開新開關，行為也**完全沒變**（預設是本機模式，這是這輪要交付的新行為，不是意外）。
-- 驗證：後端 `pytest` 1206/1206 通過，前端 `vue-tsc --build` type-check 乾淨、`vitest` 1240/1240 通過（含真實 IndexedDB 模擬跑過的交易生命週期測試）。
+- 記帳理財路由/導覽門檻放寬（見 4.5）。
+- 食物庫、動作庫、飲食紀錄、健身紀錄、體態紀錄、統計分析——這些頁面現在會依「模組權限 × 同步開關 × 裝置是否安裝為 PWA」自動切換本地優先或線上讀寫；一般瀏覽器分頁 + 已同步狀態下，行為與改動前相同。
+- 記帳理財原本有權限的使用者，只要不主動去設定頁開新開關，行為也**完全沒變**（預設是本機模式，這是要交付的新行為，不是意外）。
 
 ## 七、已知限制
 
-- Food/Exercise/DietLog/WorkoutLog：底層做完，畫面沒接，實際操作感覺不出差異。
 - 記帳理財本機模式：不支援帳戶階層、分帳撥款、財務報表（預算、儲蓄目標已補上本地邏輯）。
 - 記帳理財沒有伺服器 → 本機的下載同步，只有本機 → 伺服器的單向回填。
 - 記帳理財本機分類是一份寫死在前端的預設清單（12 項），不是伺服器完整的系統分類。
-- Note 模組離線功能完全沒有動，本輪沒有處理。
-- 沒有用瀏覽器實際登入點過畫面驗證——這個環境沒有可用的測試帳號，驗證只做到自動化測試 + type-check 這一層，記帳理財這個真正有新畫面行為的功能，還沒有人眼確認過實際操作手感。
+- 食物庫/動作庫本機新建項目：撞名時本機草稿在推送前顯示的是「預覽值」，真正的伺服器快照要等推送完成那一刻才產生（見 4.3 的飲食紀錄快照時間點說明）；離線建立到實際同步之間如果剛好撞名，本機預覽的暫時狀態跟最終落地結果本來就可能有時間差，這是離線優先架構本身的特性，不是資料遺失。
+- 食物庫/動作庫目錄快取不支援本機編輯/刪除既有項目（wiki 編輯不在離線功能範圍內）。
+- Note 模組離線功能完全沒有動，尚未處理。
 
-## 八、建議下次怎麼試
+## 八、下次可以怎麼驗證
 
 1. 用一個**沒有**記帳權限的帳號登入，進「記帳理財」——應該進得去，畫面上方有提示條，報表分頁是灰的。試著新增帳戶、記一筆支出、設一筆預算、設一個儲蓄目標，重新整理確認資料還在，且目標進度會隨帳戶餘額變化即時更新。
 2. 有記帳權限的帳號，去設定頁把記帳理財同步打開，確認跳出「已推送 N 筆」的成功訊息。
-3. 其餘模組維持平常用法測——預期跟印象中完全一樣。
-4. 如果要繼續往下做：下一步是挑一個模組（建議飲食紀錄或健身紀錄其中之一，範圍較小）把畫面正式接上本地優先讀寫，而不是五個模組一次全上。
+3. 食物庫離線新建一筆跟現有公開項目同名同品牌的食物，連線後同步，確認本機顯示的數值最終被伺服器既有數值覆蓋（驗證 4.2 的自動 Fork 行為）。
+4. 其餘模組維持平常用法測，比對本地優先讀寫切換時畫面行為是否符合預期。

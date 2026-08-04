@@ -130,6 +130,8 @@ describe('useBodyMetricSync', () => {
         active_modules: [SystemModuleCode.BODY_METRIC],
       },
     } as never)
+    // 同步偏好精靈跑完前預設關閉；這裡測的是同步機制本身，比照使用者已經開啟同步的前提設定。
+    useSyncSettingsStore().setSyncEnabled(SystemModuleCode.BODY_METRIC, true)
 
     mocks.create.mockResolvedValue({ result: true, data: SERVER_RESPONSE })
     mocks.update.mockResolvedValue({ result: true, data: SERVER_RESPONSE })

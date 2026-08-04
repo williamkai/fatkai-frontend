@@ -115,7 +115,7 @@ describe('SyncSettingsForm', () => {
     mocks.useFinanceTransactionSync.mockReturnValue(createManualSyncState())
   })
 
-  it('顯示體態／飲食／健身／食物庫／動作庫五個模組的同步開關，預設皆為開啟（未設定時 fallback true）', () => {
+  it('顯示體態／飲食／健身／食物庫／動作庫五個模組的同步開關，體態／飲食／健身預設關閉（要先在同步偏好精靈選過），食物庫／動作庫預設開啟', () => {
     const wrapper = mountForm()
 
     expect(wrapper.text()).toContain('身體數據模組')
@@ -126,11 +126,11 @@ describe('SyncSettingsForm', () => {
     const switches = wrapper.findAll('[data-test="switch"]')
     // 5 個可同步模組 + Finance，共 6 個開關
     expect(switches).toHaveLength(6)
-    expect(switches[0]?.attributes('data-value')).toBe('true')
-    expect(switches[1]?.attributes('data-value')).toBe('true')
-    expect(switches[2]?.attributes('data-value')).toBe('true')
-    expect(switches[3]?.attributes('data-value')).toBe('true')
-    expect(switches[4]?.attributes('data-value')).toBe('true')
+    expect(switches[0]?.attributes('data-value')).toBe('false') // 體態
+    expect(switches[1]?.attributes('data-value')).toBe('false') // 飲食紀錄
+    expect(switches[2]?.attributes('data-value')).toBe('false') // 健身紀錄
+    expect(switches[3]?.attributes('data-value')).toBe('true') // 食物庫
+    expect(switches[4]?.attributes('data-value')).toBe('true') // 動作庫
   })
 
   it('切換飲食紀錄開關會更新 syncSettings store', async () => {
@@ -139,7 +139,7 @@ describe('SyncSettingsForm', () => {
 
     await wrapper.findAll('[data-test="switch"]')[1]?.trigger('click')
 
-    expect(store.isSyncEnabled(SystemModuleCode.DIET_LOG)).toBe(false)
+    expect(store.isSyncEnabled(SystemModuleCode.DIET_LOG)).toBe(true)
   })
 
   it('切換健身紀錄開關會更新 syncSettings store', async () => {
@@ -148,7 +148,7 @@ describe('SyncSettingsForm', () => {
 
     await wrapper.findAll('[data-test="switch"]')[2]?.trigger('click')
 
-    expect(store.isSyncEnabled(SystemModuleCode.WORKOUT_LOG)).toBe(false)
+    expect(store.isSyncEnabled(SystemModuleCode.WORKOUT_LOG)).toBe(true)
   })
 
   it('掛載表單時會取得五個模組的 sync composable 實例（提供手動立即同步按鈕使用）', () => {
@@ -178,6 +178,8 @@ describe('SyncSettingsForm', () => {
   })
 
   it('點擊飲食紀錄「立即同步」按鈕會呼叫對應的 syncNow', async () => {
+    // 「立即同步」按鈕在同步關閉時停用；模組同步開關預設關閉，這裡先模擬使用者已在精靈/設定頁開啟過。
+    useSyncSettingsStore().setSyncEnabled(SystemModuleCode.DIET_LOG, true)
     const dietSyncState = createManualSyncState()
     mocks.useDietLogSync.mockReturnValue(dietSyncState)
     const wrapper = mountForm()
@@ -188,6 +190,7 @@ describe('SyncSettingsForm', () => {
   })
 
   it('點擊健身紀錄「立即同步」按鈕會呼叫對應的 syncNow', async () => {
+    useSyncSettingsStore().setSyncEnabled(SystemModuleCode.WORKOUT_LOG, true)
     const workoutSyncState = createManualSyncState()
     mocks.useWorkoutLogSync.mockReturnValue(workoutSyncState)
     const wrapper = mountForm()

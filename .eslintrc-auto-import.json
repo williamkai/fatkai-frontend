@@ -122,6 +122,7 @@
     "UseOnboardingBodyStepReturn": true,
     "UseOnboardingProfileWizardReturn": true,
     "UsePublicNoteDetailPageFlowReturn": true,
+    "UsePublicNoteListOptions": true,
     "UsePublicNoteListReturn": true,
     "UsePublicNoteReturn": true,
     "UseReactiveTodayReturn": true,

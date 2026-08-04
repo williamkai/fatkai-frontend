@@ -79,4 +79,29 @@ describe('useSyncPreferenceOnboarding', () => {
     expect(mocks.completeSyncPreferenceOnboarding).toHaveBeenCalledTimes(1)
     expect(mocks.push).toHaveBeenCalledWith({ name: 'home' })
   })
+
+  it('切換開關只改畫面上的草稿值，不會立刻寫回 store（避免使用者還沒按完成就先觸發同步）', () => {
+    const { modules } = mountComposable()
+    const bodyMetric = modules[0]!
+    const commitSyncEnabled = mocks.useModuleSyncMode.mock.results[0]?.value.setSyncEnabled
+
+    bodyMetric.setSyncEnabled(true)
+
+    expect(bodyMetric.isSyncEnabled.value).toBe(true)
+    expect(commitSyncEnabled).not.toHaveBeenCalled()
+  })
+
+  it('finish 會把每個模組當下的草稿值一次寫回 store', () => {
+    const { modules, finish } = mountComposable()
+    modules[0]!.setSyncEnabled(true) // BODY_METRIC
+    modules[3]!.setSyncEnabled(true) // FINANCE，其餘保持初始草稿值 false
+
+    finish()
+
+    const results = mocks.useModuleSyncMode.mock.results
+    expect(results[0]?.value.setSyncEnabled).toHaveBeenCalledWith(true)
+    expect(results[1]?.value.setSyncEnabled).toHaveBeenCalledWith(false)
+    expect(results[2]?.value.setSyncEnabled).toHaveBeenCalledWith(false)
+    expect(results[3]?.value.setSyncEnabled).toHaveBeenCalledWith(true)
+  })
 })

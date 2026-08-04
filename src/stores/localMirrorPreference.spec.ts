@@ -48,6 +48,17 @@ describe('useLocalMirrorPreferenceStore', () => {
     expect(hydrated.preference).toBe('cloud')
   })
 
+  it('resetToDefaults 可把 preference 與 onboarding 完成旗標都還原成初始值', () => {
+    const store = useLocalMirrorPreferenceStore(pinia)
+    store.setPreference('cloud')
+    store.completeSyncPreferenceOnboarding()
+
+    store.resetToDefaults()
+
+    expect(store.preference).toBe('auto')
+    expect(store.hasCompletedSyncPreferenceOnboarding).toBe(false)
+  })
+
   it('hasCompletedSyncPreferenceOnboarding 預設為 false，completeSyncPreferenceOnboarding 可標記完成並持久化', () => {
     const store = useLocalMirrorPreferenceStore(pinia)
     expect(store.hasCompletedSyncPreferenceOnboarding).toBe(false)

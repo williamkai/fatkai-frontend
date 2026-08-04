@@ -487,7 +487,10 @@ declare global {
   export type { UsePublicNoteDetailPageFlowReturn } from './features/note/composables/usePublicNoteDetailPageFlow'
   import('./features/note/composables/usePublicNoteDetailPageFlow')
   // @ts-ignore
-  export type { UsePublicNoteListReturn } from './features/note/composables/usePublicNoteList'
+  export type {
+    UsePublicNoteListReturn,
+    UsePublicNoteListOptions,
+  } from './features/note/composables/usePublicNoteList'
   import('./features/note/composables/usePublicNoteList')
   // @ts-ignore
   export type {

@@ -8,10 +8,16 @@ export interface UsePublicNoteListReturn {
   queryParams: NotePublicQueryParams
   fetchNotes: () => Promise<void>
   handleSearch: () => void
+  handleTagFilter: (tag: string) => void
   changePage: (page: number) => void
 }
 
-export function usePublicNoteList(): UsePublicNoteListReturn {
+export interface UsePublicNoteListOptions {
+  /** 初始標籤篩選（例如導覽頁固定顯示某個標籤的公開文章），對齊 NotePublicQueryParams.tag */
+  tag?: string
+}
+
+export function usePublicNoteList(options?: UsePublicNoteListOptions): UsePublicNoteListReturn {
   const {
     list: notes,
     total,
@@ -26,8 +32,15 @@ export function usePublicNoteList(): UsePublicNoteListReturn {
       page: 1,
       per_page: 12,
       keyword: '',
+      tag: options?.tag,
     },
   )
+
+  /** 後端 tag 精確比對且 min_length=1；空字串一律正規化為 undefined，避免送出後 422（比照 useNoteList.ts）。 */
+  const handleTagFilter = (tag: string): void => {
+    queryParams.tag = tag.trim() || undefined
+    handleSearch()
+  }
 
   onMounted(() => {
     void fetchNotes()
@@ -40,6 +53,7 @@ export function usePublicNoteList(): UsePublicNoteListReturn {
     queryParams,
     fetchNotes,
     handleSearch,
+    handleTagFilter,
     changePage,
   }
 }

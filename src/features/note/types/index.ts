@@ -80,6 +80,8 @@ export interface NotePublicRead {
 
 export interface NotePublicQueryParams {
   keyword?: string
+  /** 精確標籤搜尋（對齊後端 NoteSearchParams.tag），供導覽頁等場景篩選指定標籤的公開文章 */
+  tag?: string
   page?: number
   per_page?: number
 }

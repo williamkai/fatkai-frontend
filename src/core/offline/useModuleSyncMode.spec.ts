@@ -108,10 +108,11 @@ describe('useModuleSyncMode', () => {
     loginWithModules([SystemModuleCode.DIET_LOG])
     const { state, unmount } = mountMode(SystemModuleCode.DIET_LOG)
 
-    expect(state.isSyncEnabled.value).toBe(true) // 預設值（enabledModules 未設定時 ?? true）
-    state.setSyncEnabled(false)
-    expect(state.isSyncEnabled.value).toBe(false)
+    expect(state.isSyncEnabled.value).toBe(false) // 預設值（同步偏好精靈跑完前一律關閉）
     expect(state.mode.value).toBe('local_only_by_choice')
+    state.setSyncEnabled(true)
+    expect(state.isSyncEnabled.value).toBe(true)
+    expect(state.mode.value).toBe('synced')
     unmount()
   })
 })

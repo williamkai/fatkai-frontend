@@ -5,15 +5,25 @@
  */
 import { SystemModuleCode } from '@/core/types'
 
+function defaultEnabledModules(): Partial<Record<SystemModuleCode, boolean>> {
+  return {
+    // 體態／飲食／健身／記帳理財都要先讓使用者在同步偏好精靈裡選過（見
+    // features/onboarding/useSyncPreferenceOnboarding.ts）才會真的開始同步，預設一律關閉，
+    // 避免使用者都還沒選完，背景同步就已經先把資料拉下來了。
+    [SystemModuleCode.BODY_METRIC]: false,
+    [SystemModuleCode.DIET_LOG]: false,
+    [SystemModuleCode.WORKOUT_LOG]: false,
+    [SystemModuleCode.FINANCE]: false,
+    // Food/Exercise 目錄快取是公開 wiki 資料、不涉及個人隱私，也不在精靈的詢問範圍內，維持一律預設開啟。
+    [SystemModuleCode.FOOD_LIB]: true,
+    [SystemModuleCode.EXERCISE_LIB]: true,
+  }
+}
+
 export const useSyncSettingsStore = defineStore(
   'syncSettings',
   () => {
-    const enabledModules = ref<Partial<Record<SystemModuleCode, boolean>>>({
-      [SystemModuleCode.BODY_METRIC]: true,
-      // Finance 預設關閉：這是隱私優先的 Local-Only 模組，同步是使用者要主動選擇的行為，
-      // 不能像其他模組一樣預設開啟（見 useFinanceAccessMode.ts）。
-      [SystemModuleCode.FINANCE]: false,
-    })
+    const enabledModules = ref<Partial<Record<SystemModuleCode, boolean>>>(defaultEnabledModules())
 
     const isSyncEnabled = (moduleCode: SystemModuleCode): boolean =>
       enabledModules.value[moduleCode] ?? true
@@ -22,10 +32,16 @@ export const useSyncSettingsStore = defineStore(
       enabledModules.value[moduleCode] = enabled
     }
 
+    /** 換裝置使用者時呼叫（見 core/offline/localMirrorOwnership.ts）：這是純本機偏好，換人要回到預設值。 */
+    const resetToDefaults = (): void => {
+      enabledModules.value = defaultEnabledModules()
+    }
+
     return {
       enabledModules,
       isSyncEnabled,
       setSyncEnabled,
+      resetToDefaults,
     }
   },
   {

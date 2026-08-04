@@ -7,6 +7,7 @@ import PublicNoteListView from './PublicNoteListView.vue'
 
 const mocks = vi.hoisted(() => ({
   push: vi.fn(),
+  replace: vi.fn(),
   usePublicNoteList: vi.fn(),
 }))
 
@@ -17,7 +18,9 @@ vi.mock('../composables/usePublicNoteList', () => ({
 vi.mock('vue-router', () => ({
   useRouter: () => ({
     push: mocks.push,
+    replace: mocks.replace,
   }),
+  useRoute: () => ({ query: {} }),
 }))
 
 const NoteCardStub = defineComponent({
@@ -66,6 +69,7 @@ function createState(): UsePublicNoteListReturn {
     changePage: vi.fn(),
     fetchNotes: vi.fn(async (): Promise<void> => undefined),
     handleSearch: vi.fn(),
+    handleTagFilter: vi.fn(),
     isLoading: ref(false),
     notes: ref([]),
     queryParams: {

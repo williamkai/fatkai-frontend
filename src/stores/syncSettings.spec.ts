@@ -19,43 +19,62 @@ describe('useSyncSettingsStore', () => {
     setActivePinia(pinia)
   })
 
-  it('身體數據模組預設開啟同步', () => {
+  it('體態／飲食／健身／記帳理財模組預設關閉同步，要等使用者在同步偏好精靈裡選過才開', () => {
     const store = useSyncSettingsStore(pinia)
 
-    expect(store.isSyncEnabled(SystemModuleCode.BODY_METRIC)).toBe(true)
-  })
-
-  it('未設定過的模組預設視為開啟', () => {
-    const store = useSyncSettingsStore(pinia)
-
-    expect(store.isSyncEnabled(SystemModuleCode.NOTE)).toBe(true)
-  })
-
-  it('財務模組預設關閉同步（Local-Only 優先，需使用者主動選擇才開啟）', () => {
-    const store = useSyncSettingsStore(pinia)
-
+    expect(store.isSyncEnabled(SystemModuleCode.BODY_METRIC)).toBe(false)
+    expect(store.isSyncEnabled(SystemModuleCode.DIET_LOG)).toBe(false)
+    expect(store.isSyncEnabled(SystemModuleCode.WORKOUT_LOG)).toBe(false)
     expect(store.isSyncEnabled(SystemModuleCode.FINANCE)).toBe(false)
   })
 
-  it('setSyncEnabled 可關閉指定模組同步，不影響其他模組', () => {
+  it('食物庫／動作庫是公開目錄快取，不受精靈詢問，預設開啟同步', () => {
     const store = useSyncSettingsStore(pinia)
 
-    store.setSyncEnabled(SystemModuleCode.BODY_METRIC, false)
+    expect(store.isSyncEnabled(SystemModuleCode.FOOD_LIB)).toBe(true)
+    expect(store.isSyncEnabled(SystemModuleCode.EXERCISE_LIB)).toBe(true)
+  })
+
+  it('未設定過的其他模組預設視為開啟', () => {
+    const store = useSyncSettingsStore(pinia)
+
+    expect(store.isSyncEnabled(SystemModuleCode.NOTE)).toBe(true)
+  })
+
+  it('setSyncEnabled 可開啟指定模組同步，不影響其他模組', () => {
+    const store = useSyncSettingsStore(pinia)
+
+    store.setSyncEnabled(SystemModuleCode.BODY_METRIC, true)
+
+    expect(store.isSyncEnabled(SystemModuleCode.BODY_METRIC)).toBe(true)
+    expect(store.isSyncEnabled(SystemModuleCode.DIET_LOG)).toBe(false)
+  })
+
+  it('resetToDefaults 可把已變更的設定還原成初始預設值', () => {
+    const store = useSyncSettingsStore(pinia)
+    store.setSyncEnabled(SystemModuleCode.BODY_METRIC, true)
+    store.setSyncEnabled(SystemModuleCode.FOOD_LIB, false)
+
+    store.resetToDefaults()
 
     expect(store.isSyncEnabled(SystemModuleCode.BODY_METRIC)).toBe(false)
-    expect(store.isSyncEnabled(SystemModuleCode.NOTE)).toBe(true)
+    expect(store.isSyncEnabled(SystemModuleCode.FOOD_LIB)).toBe(true)
   })
 
   it('只 persist enabledModules 並可在新 Pinia hydrate', async () => {
     const store = useSyncSettingsStore(pinia)
-    store.setSyncEnabled(SystemModuleCode.BODY_METRIC, false)
+    store.setSyncEnabled(SystemModuleCode.BODY_METRIC, true)
     store.$persist()
 
     const persisted = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null') as unknown
     expect(persisted).toEqual({
       enabledModules: {
-        [SystemModuleCode.BODY_METRIC]: false,
+        [SystemModuleCode.BODY_METRIC]: true,
+        [SystemModuleCode.DIET_LOG]: false,
+        [SystemModuleCode.WORKOUT_LOG]: false,
         [SystemModuleCode.FINANCE]: false,
+        [SystemModuleCode.FOOD_LIB]: true,
+        [SystemModuleCode.EXERCISE_LIB]: true,
       },
     })
 
@@ -64,6 +83,6 @@ describe('useSyncSettingsStore', () => {
     createApp({ render: () => null }).use(nextPinia)
     const hydrated = useSyncSettingsStore(nextPinia)
 
-    expect(hydrated.isSyncEnabled(SystemModuleCode.BODY_METRIC)).toBe(false)
+    expect(hydrated.isSyncEnabled(SystemModuleCode.BODY_METRIC)).toBe(true)
   })
 })

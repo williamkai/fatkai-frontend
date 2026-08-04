@@ -1,5 +1,6 @@
 import type { Ref } from 'vue'
 
+import { ensureLocalMirrorOwnership } from '@/core/offline/localMirrorOwnership'
 import { redirectAfterAuthLogin } from './redirectAfterAuthLogin'
 import { useAuth } from './useAuth'
 
@@ -57,6 +58,7 @@ export function useGoogleCallbackFlow(): UseGoogleCallbackFlowReturn {
 
     if (data) {
       authStore.loginSuccess(data)
+      await ensureLocalMirrorOwnership(data.user.user_uuid)
       redirectAfterAuthLogin(data.user)
     } else {
       isError.value = true
