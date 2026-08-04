@@ -39,6 +39,10 @@ vi.mock('@/features/auth/composables/useAuth', () => ({
   useAuth: () => ({ logout: mocks.logout }),
 }))
 
+vi.mock('@/core/offline/useIsPwaStandalone', () => ({
+  useIsPwaStandalone: () => ({ isPwaStandalone: { value: false } }),
+}))
+
 vi.mock('vue-router', () => ({
   useRoute: () => mocks.route,
   useRouter: () => ({ push: mocks.push }),

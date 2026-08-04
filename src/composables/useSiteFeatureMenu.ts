@@ -1,4 +1,5 @@
 import type { ComputedRef } from 'vue'
+import { useIsPwaStandalone } from '@/core/offline/useIsPwaStandalone'
 import {
   SystemModuleCode,
   type MenuGroupItem,
@@ -9,6 +10,7 @@ import {
 /** 全站導覽選單樹：依登入狀態與模組開通過濾，供 TheHeader 與首頁 hub 共用同一份資料。 */
 export function useSiteFeatureMenu(): ComputedRef<MenuItem[]> {
   const authStore = useAuthStore()
+  const { isPwaStandalone } = useIsPwaStandalone()
 
   return computed<MenuItem[]>(() => {
     const guestLinks: MenuLeafItem[] = [
@@ -27,6 +29,9 @@ export function useSiteFeatureMenu(): ComputedRef<MenuItem[]> {
     const canViewDashboard = [SystemModuleCode.DIET_LOG, SystemModuleCode.WORKOUT_LOG].some(
       (moduleCode) => authStore.hasModule(moduleCode),
     )
+    // Local-Only 模式只保留給 PWA standalone 裝置（見 finance/routes.ts 的 allowPwaLocalOnlyFallback）：
+    // 一般瀏覽器分頁沒有 FINANCE 權限就不顯示入口，只有已安裝 PWA 才維持「一律可見」。
+    const canViewFinance = authStore.hasModule(SystemModuleCode.FINANCE) || isPwaStandalone.value
 
     const authMenuGroups: MenuGroupItem[] = [
       ...(canViewDashboard
@@ -80,12 +85,14 @@ export function useSiteFeatureMenu(): ComputedRef<MenuItem[]> {
         name: '筆記',
         children: [{ name: '我的筆記', path: '/note', requiredModule: SystemModuleCode.NOTE }],
       },
-      {
-        name: '理財',
-        // 刻意不設 requiredModule：Finance 是 Local-Only 模組，沒有 FINANCE 權限一樣要看得到入口，
-        // 只是進去後被鎖在純本機模式（見 useFinanceAccessMode.ts）。
-        children: [{ name: '記帳理財', path: '/finance' }],
-      },
+      ...(canViewFinance
+        ? [
+            {
+              name: '理財',
+              children: [{ name: '記帳理財', path: '/finance' }],
+            } satisfies MenuGroupItem,
+          ]
+        : []),
     ]
 
     const filteredAuthGroups = authMenuGroups

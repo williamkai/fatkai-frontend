@@ -5,6 +5,7 @@ import { useSiteFeatureMenu } from './useSiteFeatureMenu'
 const mocks = vi.hoisted(() => ({
   isLoggedIn: false,
   activeModules: new Set<string>(),
+  isPwaStandalone: false,
 }))
 
 vi.mock('@/stores/auth', () => ({
@@ -16,6 +17,10 @@ vi.mock('@/stores/auth', () => ({
   }),
 }))
 
+vi.mock('@/core/offline/useIsPwaStandalone', () => ({
+  useIsPwaStandalone: () => ({ isPwaStandalone: { value: mocks.isPwaStandalone } }),
+}))
+
 function findGroup(links: MenuItem[], name: string): MenuItem | undefined {
   return links.find((link) => link.name === name)
 }
@@ -24,6 +29,7 @@ describe('useSiteFeatureMenu', () => {
   beforeEach(() => {
     mocks.isLoggedIn = false
     mocks.activeModules.clear()
+    mocks.isPwaStandalone = false
   })
 
   it('訪客只取得公開導覽連結', () => {
@@ -32,12 +38,20 @@ describe('useSiteFeatureMenu', () => {
     expect(links.map((link) => link.path)).toEqual(['/', '/articles', '/guide', '/about'])
   })
 
-  it('登入後隱藏沒有任何可用子項目的群組（理財不設模組門檻，Local-Only 一律顯示）', () => {
+  it('登入後隱藏沒有任何可用子項目的群組（一般瀏覽器分頁沒有理財權限就不顯示理財入口）', () => {
     mocks.isLoggedIn = true
     const links = useSiteFeatureMenu().value
 
-    expect(links.map((link) => link.name)).toEqual(['功能', '更多', '理財'])
+    expect(links.map((link) => link.name)).toEqual(['功能', '更多'])
     expect(findGroup(links, '功能')).toMatchObject({ path: '/hub' })
+    expect(findGroup(links, '理財')).toBeUndefined()
+  })
+
+  it('PWA standalone 裝置即使沒有理財權限，理財入口一律顯示（Local-Only 模式）', () => {
+    mocks.isLoggedIn = true
+    mocks.isPwaStandalone = true
+    const links = useSiteFeatureMenu().value
+
     expect(findGroup(links, '理財')).toMatchObject({
       children: [{ name: '記帳理財', path: '/finance' }],
     })

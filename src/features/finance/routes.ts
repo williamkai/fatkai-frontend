@@ -1,3 +1,4 @@
+import { SystemModuleCode } from '@/core/types'
 import type { RouteRecordRaw } from 'vue-router'
 
 const routes: RouteRecordRaw[] = [
@@ -8,9 +9,10 @@ const routes: RouteRecordRaw[] = [
     meta: {
       title: '財務管理',
       requiresAuth: true,
-      // 刻意不設 requiredModule：Finance 是 Local-Only 模組，沒有 FINANCE 權限的使用者
-      // 仍要能進來、走純本機模式——路由層只擋登入，模式判斷交給 useFinanceAccessMode()。
-      // 見 docs（Local-Only 架構）與這次跟使用者確認過的決策。
+      requiredModule: SystemModuleCode.FINANCE,
+      // Local-Only 模式只保留給 PWA standalone 裝置：沒有 FINANCE 權限的一般瀏覽器分頁一律擋下，
+      // 走傳統「先申請模組」流程；只有已安裝 PWA 才放行走純本機模式（見 useFinanceAccessMode.ts）。
+      allowPwaLocalOnlyFallback: true,
     },
   },
 ]

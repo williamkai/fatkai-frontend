@@ -68,7 +68,10 @@ export function evaluateRouteAccess(
 
   const requiredModule = meta.requiredModule
   if (requiredModule && !auth.hasModule(requiredModule)) {
-    return { kind: 'redirect', path: '/', notify: 'module' }
+    const allowedByPwaLocalOnly = meta.allowPwaLocalOnlyFallback && auth.isPwaStandalone
+    if (!allowedByPwaLocalOnly) {
+      return { kind: 'redirect', path: '/', notify: 'module' }
+    }
   }
 
   const requiredModulesAll = meta.requiredModulesAll

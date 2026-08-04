@@ -173,6 +173,35 @@ const accessCases: AccessCase[] = [
     expected: { kind: 'redirect', path: '/', notify: 'module' },
   },
   {
+    name: 'allowPwaLocalOnlyFallback：缺少 requiredModule 但是 PWA standalone 時放行走 Local-Only',
+    meta: { requiredModule: SystemModuleCode.FINANCE, allowPwaLocalOnlyFallback: true },
+    auth: {
+      isLoggedIn: true,
+      userGender: 'female',
+      isPwaStandalone: true,
+      hasCompletedSyncPreferenceOnboarding: true,
+    },
+    expected: { kind: 'allow' },
+  },
+  {
+    name: 'allowPwaLocalOnlyFallback：缺少 requiredModule 且不是 PWA standalone 時仍導回首頁',
+    meta: { requiredModule: SystemModuleCode.FINANCE, allowPwaLocalOnlyFallback: true },
+    auth: { isLoggedIn: true, userGender: 'female', isPwaStandalone: false },
+    expected: { kind: 'redirect', path: '/', notify: 'module' },
+  },
+  {
+    name: 'allowPwaLocalOnlyFallback：即使是 PWA standalone，有 requiredModule 權限一樣正常通過',
+    meta: { requiredModule: SystemModuleCode.FINANCE, allowPwaLocalOnlyFallback: true },
+    auth: {
+      isLoggedIn: true,
+      userGender: 'female',
+      isPwaStandalone: true,
+      hasCompletedSyncPreferenceOnboarding: true,
+      activeModules: [SystemModuleCode.FINANCE],
+    },
+    expected: { kind: 'allow' },
+  },
+  {
     name: '擁有 requiredModulesAll 的全部 Module 時允許通過',
     meta: {
       requiredModulesAll: [

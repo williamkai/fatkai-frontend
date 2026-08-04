@@ -40,6 +40,9 @@ declare module 'vue-router' {
     skipGenderGate?: boolean
     /** 略過「裝置需完成逐模組同步偏好精靈」類守衛（例如該精靈頁面自身） */
     skipSyncPreferenceGate?: boolean
+    /** 搭配 requiredModule：沒有模組權限時，PWA standalone 裝置仍放行走 Local-Only 模式
+     *  （目前僅 Finance 使用，見 features/finance/routes.ts） */
+    allowPwaLocalOnlyFallback?: boolean
   }
 }
 

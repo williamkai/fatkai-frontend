@@ -22,6 +22,10 @@ vi.mock('@/stores/auth', () => ({
   }),
 }))
 
+vi.mock('@/core/offline/useIsPwaStandalone', () => ({
+  useIsPwaStandalone: () => ({ isPwaStandalone: { value: false } }),
+}))
+
 const HeaderDesktopStub = defineComponent({
   name: 'HeaderDesktop',
   props: {
