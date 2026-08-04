@@ -19,7 +19,10 @@ function mountHomeView() {
       stubs: {
         HomeDomainMigrationNotice: sectionStub('HomeDomainMigrationNotice'),
         HomeHero: sectionStub('HomeHero'),
+        HomePainPoint: sectionStub('HomePainPoint'),
+        HomeDataInsights: sectionStub('HomeDataInsights'),
         HomeFeatureHighlights: sectionStub('HomeFeatureHighlights'),
+        HomePwaOffline: sectionStub('HomePwaOffline'),
         HomeModuleOverview: sectionStub('HomeModuleOverview'),
       },
     },
@@ -35,7 +38,10 @@ describe('HomeView', () => {
     ).toEqual([
       'HomeDomainMigrationNotice',
       'HomeHero',
+      'HomePainPoint',
+      'HomeDataInsights',
       'HomeFeatureHighlights',
+      'HomePwaOffline',
       'HomeModuleOverview',
     ])
     expect(wrapper.get('[aria-hidden="true"]').attributes('aria-hidden')).toBe('true')

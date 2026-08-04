@@ -34,16 +34,16 @@ const appVersion = import.meta.env.VITE_APP_VERSION
     <h1
       class="text-4xl sm:text-5xl md:text-6xl xl:text-7xl font-black tracking-tighter mb-6 text-gray-950 dark:text-white leading-[1.05]"
     >
-      簡單紀錄日常<br /><span
+      留下每天的紀錄<br /><span
         class="text-transparent bg-clip-text bg-linear-to-r from-indigo-600 via-indigo-500 to-blue-500 dark:from-indigo-400 dark:via-indigo-300 dark:to-blue-400"
-        >用數據看見改變</span
+        >看見長期的改變</span
       >
     </h1>
     <p
       class="text-base sm:text-lg md:text-xl xl:text-2xl text-gray-700 dark:text-gray-300 max-w-2xl xl:max-w-3xl mx-auto leading-relaxed mb-12 px-2"
     >
-      <strong class="font-bold text-gray-900 dark:text-gray-100">Kai Studio</strong><br />
-      是為你量身打造的輕量小工具：<br />飲食、健身、體態...<br />一個安靜的數位空間。
+      <strong class="font-bold text-gray-900 dark:text-gray-100">Kai Studio</strong>
+      是我自己在用的小工具，單純想把飲食、健身、體態這些日常紀錄好好留下來，時間久了自然就看得出變化。
     </p>
 
     <div class="flex flex-wrap justify-center gap-4 sm:gap-5 items-center">

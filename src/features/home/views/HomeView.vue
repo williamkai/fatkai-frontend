@@ -5,7 +5,10 @@
  */
 import HomeDomainMigrationNotice from '../components/HomeDomainMigrationNotice.vue'
 import HomeHero from '../components/HomeHero.vue'
+import HomePainPoint from '../components/HomePainPoint.vue'
+import HomeDataInsights from '../components/HomeDataInsights.vue'
 import HomeFeatureHighlights from '../components/HomeFeatureHighlights.vue'
+import HomePwaOffline from '../components/HomePwaOffline.vue'
 import HomeModuleOverview from '../components/HomeModuleOverview.vue'
 </script>
 
@@ -22,7 +25,10 @@ import HomeModuleOverview from '../components/HomeModuleOverview.vue'
   <div class="pb-24 px-4 sm:px-6 xl:px-8">
     <HomeDomainMigrationNotice />
     <HomeHero />
+    <HomePainPoint />
+    <HomeDataInsights />
     <HomeFeatureHighlights />
+    <HomePwaOffline />
     <HomeModuleOverview />
   </div>
 </template>

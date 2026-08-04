@@ -5,8 +5,8 @@
  * BODY_METRIC 都已經有現成圖檔）；文案是行銷語氣的簡短版，跟 GUIDE_MODULES 給指南頁用的
  * 條列說明分開維護，不要互相借用。
  */
-import { GUIDE_MODULE_ICONS } from '../data/guideModules'
 import { SystemModuleCode } from '@/core/types'
+import { GUIDE_MODULE_ICONS } from '../data/guideModules'
 
 interface FeatureHighlight {
   key: string
@@ -19,20 +19,26 @@ const features: FeatureHighlight[] = [
   {
     key: 'diet',
     title: '飲食紀錄',
-    description: '記錄三餐、熱量與營養素，養成不勉強的飲食習慣。',
+    description: '記錄三餐與營養攝取，自動整理成每日、每週的熱量趨勢，知道自己到底吃了多少。',
     icon: GUIDE_MODULE_ICONS[SystemModuleCode.DIET_LOG],
   },
   {
     key: 'workout',
     title: '健身紀錄',
-    description: '訓練組數、重量都記得住，每一次進步都看得見。',
+    description: '記錄重量、組數與訓練內容，回頭就能看見力量成長與訓練歷程。',
     icon: GUIDE_MODULE_ICONS[SystemModuleCode.WORKOUT_LOG],
   },
   {
     key: 'body-metric',
     title: '體態紀錄',
-    description: '體重、體脂變化畫成圖表，累積成屬於自己的長期趨勢。',
+    description: '把每天的身體數據整理成圖表，體重、體脂與身體狀態的長期趨勢一目了然。',
     icon: GUIDE_MODULE_ICONS[SystemModuleCode.BODY_METRIC],
+  },
+  {
+    key: 'cloud-sync',
+    title: '隨時同步',
+    description: '登入後資料自動同步，換手機、換裝置都不怕遺失。',
+    icon: '/images/library/cloud-computing.png',
   },
 ]
 </script>
@@ -40,7 +46,7 @@ const features: FeatureHighlight[] = [
 <template>
   <section
     id="features"
-    class="scroll-mt-28 space-y-10 sm:space-y-12 max-w-6xl xl:max-w-7xl mx-auto"
+    class="scroll-mt-28 mt-20 sm:mt-24 xl:mt-28 space-y-10 sm:space-y-12 max-w-6xl xl:max-w-7xl mx-auto"
   >
     <div class="text-center space-y-3 px-2">
       <h2
@@ -72,34 +78,6 @@ const features: FeatureHighlight[] = [
         </h3>
         <p class="text-sm text-gray-600 dark:text-gray-400 leading-relaxed">
           {{ feature.description }}
-        </p>
-      </BaseCard>
-
-      <BaseCard
-        class="p-6 sm:p-7! flex flex-col h-full border border-gray-100 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-sm hover:shadow-indigo-500/5 dark:hover:shadow-indigo-500/10 transition-all duration-300 rounded-3xl"
-      >
-        <span
-          class="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400 mb-4"
-          aria-hidden="true"
-        >
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            class="w-7 h-7"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-            stroke-width="2"
-          >
-            <path
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              d="M3 15a4 4 0 004 4h9a5 5 0 001.7-9.7 6 6 0 00-11.3-2A5 5 0 003 15z"
-            />
-          </svg>
-        </span>
-        <h3 class="text-lg font-extrabold text-gray-950 dark:text-white mb-2">隨時同步</h3>
-        <p class="text-sm text-gray-600 dark:text-gray-400 leading-relaxed">
-          登入後資料自動同步，換手機、換裝置都不怕遺失。
         </p>
       </BaseCard>
     </div>

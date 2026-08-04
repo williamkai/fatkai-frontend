@@ -5,9 +5,9 @@ import { SystemModuleCode } from '@/core/types'
 export type GuideModuleCategory = 'records' | 'libraries' | 'other'
 
 export const GUIDE_MODULE_CATEGORY_LABEL: Record<GuideModuleCategory, string> = {
-  records: '紀錄類模組',
-  libraries: '資料庫類模組',
-  other: '其他模組',
+  records: '開始紀錄',
+  libraries: '建立自己的資料',
+  other: '其他工具',
 }
 
 export interface GuideModuleEntry {
@@ -26,10 +26,10 @@ export interface GuideModuleEntry {
  * 刻意延後，待首頁導覽改版時一併補上專屬圖示與指南內容，非遺漏。
  */
 export const GUIDE_MODULE_ICONS: Record<SystemModuleCode, string> = {
-  [SystemModuleCode.DIET_LOG]: '/images/library/FoodLib.png',
+  [SystemModuleCode.DIET_LOG]: '/images/diet/bento.png',
   [SystemModuleCode.WORKOUT_LOG]: '/images/workout-log/WorkoutLog.png',
   [SystemModuleCode.BODY_METRIC]: '/images/body-metric/obesity.png',
-  [SystemModuleCode.FOOD_LIB]: '/images/diet/bento.png',
+  [SystemModuleCode.FOOD_LIB]: '/images/library/FoodLib.png',
   [SystemModuleCode.EXERCISE_LIB]: '/images/library/ExerciseLib.png',
   [SystemModuleCode.NOTE]: '/images/note/note.png',
   [SystemModuleCode.FILES]: '/images/file/file.png',
