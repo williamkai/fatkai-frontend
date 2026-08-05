@@ -12,6 +12,19 @@ const authStore = useAuthStore()
 const { logout } = useAuth()
 const links = useSiteFeatureMenu()
 
+// 定義或引入各項圖示路徑public/images/note/note.png
+const NAV_ICONS = {
+  hub: '/images/guide/guide.png',
+  records: '/images/nav/data-report.png',
+  library: '/images/nav/book-shelf.png',
+  note: '/images/note/note.png',
+  more: '/images/nav/more.png',
+  home: '/images/nav/house.png',
+  guide: '/images/nav/adventure.png',
+  about: '/images/nav/user-guide.png',
+  login: '/images/nav/caveman.png',
+}
+
 const findGroup = (name: string) => links.value.find((item) => item.children && item.name === name)
 
 const recordsGroup = computed(() => findGroup('紀錄'))
@@ -26,7 +39,6 @@ const moreItems = computed(() => [
 
 const moreActions = computed<BottomNavSheetAction[]>(() => {
   if (!authStore.user) return []
-  // 帳戶設定改由頂部導覽列的齒輪圖示統一進入（見 TheHeader.vue），避免跟這裡重複。
   const actions: BottomNavSheetAction[] = []
   if (authStore.isAdmin) {
     actions.push({ name: '後台管理', handler: () => router.push('/admin') })
@@ -48,7 +60,6 @@ const toggleSheet = (key: SheetKey): void => {
 const isHome = computed(() => route.path === '/')
 const isHub = computed(() => route.path === '/hub')
 
-// 直接跳頁的 tab（如「筆記」）沒有經過 BottomNavSheet 自己的 @close，換頁時要一併關掉還開著的抽屜。
 watch(
   () => route.path,
   () => closeSheet(),
@@ -72,7 +83,7 @@ const tabClass = (active: boolean): string =>
   >
     <template v-if="authStore.isLoggedIn">
       <RouterLink to="/hub" :class="tabClass(isHub)">
-        <i-ep-compass class="h-5 w-5" />
+        <img :src="NAV_ICONS.hub" alt="" class="h-5 w-5 object-contain" width="20" height="20" />
         <span>功能</span>
       </RouterLink>
 
@@ -83,7 +94,13 @@ const tabClass = (active: boolean): string =>
         :aria-expanded="openSheet === 'records'"
         @click="toggleSheet('records')"
       >
-        <i-ep-calendar class="h-5 w-5" />
+        <img
+          :src="NAV_ICONS.records"
+          alt=""
+          class="h-5 w-5 object-contain"
+          width="20"
+          height="20"
+        />
         <span>紀錄</span>
       </button>
 
@@ -94,12 +111,18 @@ const tabClass = (active: boolean): string =>
         :aria-expanded="openSheet === 'library'"
         @click="toggleSheet('library')"
       >
-        <i-ep-grid class="h-5 w-5" />
+        <img
+          :src="NAV_ICONS.library"
+          alt=""
+          class="h-5 w-5 object-contain"
+          width="20"
+          height="20"
+        />
         <span>資料庫</span>
       </button>
 
       <RouterLink v-if="noteGroup" to="/note" :class="tabClass(route.path === '/note')">
-        <i-ep-edit-pen class="h-5 w-5" />
+        <img :src="NAV_ICONS.note" alt="" class="h-5 w-5 object-contain" width="20" height="20" />
         <span>筆記</span>
       </RouterLink>
 
@@ -109,29 +132,32 @@ const tabClass = (active: boolean): string =>
         :aria-expanded="openSheet === 'more'"
         @click="toggleSheet('more')"
       >
-        <i-ep-more class="h-5 w-5" />
+        <img :src="NAV_ICONS.more" alt="" class="h-5 w-5 object-contain" width="20" height="20" />
         <span>更多</span>
       </button>
     </template>
 
     <template v-else>
       <RouterLink to="/" :class="tabClass(isHome)">
-        <i-ep-house class="h-5 w-5" />
+        <img :src="NAV_ICONS.home" alt="" class="h-5 w-5 object-contain" width="20" height="20" />
         <span>首頁</span>
       </RouterLink>
+
       <RouterLink to="/guide" :class="tabClass(route.path === '/guide')">
-        <i-ep-reading class="h-5 w-5" />
+        <img :src="NAV_ICONS.guide" alt="" class="h-5 w-5 object-contain" width="20" height="20" />
         <span>使用指南</span>
       </RouterLink>
+
       <RouterLink to="/about" :class="tabClass(route.path === '/about')">
-        <i-ep-info-filled class="h-5 w-5" />
+        <img :src="NAV_ICONS.about" alt="" class="h-5 w-5 object-contain" width="20" height="20" />
         <span>關於</span>
       </RouterLink>
+
       <RouterLink
         to="/login"
         class="flex flex-1 flex-col items-center justify-center gap-0.5 py-2.5 text-[11px] font-bold text-indigo-600 dark:text-indigo-400"
       >
-        <i-ep-user class="h-5 w-5" />
+        <img :src="NAV_ICONS.login" alt="" class="h-5 w-5 object-contain" width="20" height="20" />
         <span>登入</span>
       </RouterLink>
     </template>

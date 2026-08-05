@@ -28,7 +28,7 @@ const clearTagFilter = (): void => {
     <BasePageHeader
       title="公開文章"
       subtitle="探索社群分享的筆記與靈感"
-      icon="/images/note/note.png"
+      icon="/images/note/blogging.png"
       theme="purple"
       layout="center"
     />

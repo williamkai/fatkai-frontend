@@ -49,9 +49,13 @@ const handleAction = (action: BottomNavSheetAction): void => {
             class="flex aspect-square flex-col items-center justify-center gap-1.5 rounded-2xl bg-gray-50 p-2 text-center ring-1 ring-black/[0.04] transition-transform hover:-translate-y-0.5 dark:bg-zinc-800 dark:ring-white/[0.06]"
             @click="emit('close')"
           >
-            <component
-              :is="resolveNavIcon(item.name)"
-              class="h-6 w-6 text-indigo-600 dark:text-indigo-400"
+            <!-- 將原本的 component 替換為 img -->
+            <img
+              :src="resolveNavIcon(item.name)"
+              alt=""
+              class="h-6 w-6 object-contain"
+              width="24"
+              height="24"
             />
             <span class="text-xs font-bold text-gray-700 dark:text-gray-200">{{ item.name }}</span>
           </RouterLink>

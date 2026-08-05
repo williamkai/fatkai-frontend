@@ -34,9 +34,9 @@ const appVersion = import.meta.env.VITE_APP_VERSION
     <h1
       class="text-4xl sm:text-5xl md:text-6xl xl:text-7xl font-black tracking-tighter mb-6 text-gray-950 dark:text-white leading-[1.05]"
     >
-      留下每天的紀錄<br /><span
+      簡單紀錄日常<br /><span
         class="text-transparent bg-clip-text bg-linear-to-r from-indigo-600 via-indigo-500 to-blue-500 dark:from-indigo-400 dark:via-indigo-300 dark:to-blue-400"
-        >看見長期的改變</span
+        >用數據看見改變</span
       >
     </h1>
     <p
