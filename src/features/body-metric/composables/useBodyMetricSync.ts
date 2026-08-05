@@ -2,6 +2,7 @@ import type { ComputedRef, Ref } from 'vue'
 
 import type { ProfileSnapshotRecord } from '@/core/offline/db'
 import { readProfileSnapshot } from '@/core/offline/profileSnapshotCache'
+import { useIsPwaStandalone } from '@/core/offline/useIsPwaStandalone'
 import { useOnlineStatus } from '@/core/offline/useOnlineStatus'
 import { AppError } from '@/core/http/errors'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
@@ -40,6 +41,7 @@ export interface UseBodyMetricSyncReturn {
 
 export function useBodyMetricSync(): UseBodyMetricSyncReturn {
   const { isOnline } = useOnlineStatus()
+  const { isPwaStandalone } = useIsPwaStandalone()
   const isSyncing = ref(false)
   const drafts = ref<BodyMetricMirrorRecord[]>([])
   const pendingCount = computed(() => drafts.value.length)
@@ -50,7 +52,11 @@ export function useBodyMetricSync(): UseBodyMetricSyncReturn {
   const isSyncEnabled = computed(() =>
     syncSettingsStore.isSyncEnabled(SystemModuleCode.BODY_METRIC),
   )
-  const shouldUseOnlinePath = computed(() => isOnline.value && isSyncEnabled.value)
+  // 非 PWA standalone（一般瀏覽器分頁）沒有正當理由持有本機資料，一律強制走線上路徑，不看同步開關；
+  // 真的斷線時讓 API 呼叫本身失敗即可，不 fallback 寫本地（見 useBodyMetricPage.ts 的 mutationOptions）。
+  const shouldUseOnlinePath = computed(() =>
+    isPwaStandalone.value ? isOnline.value && isSyncEnabled.value : true,
+  )
 
   const refreshDrafts = async (): Promise<void> => {
     drafts.value = await listPending()

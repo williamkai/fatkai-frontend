@@ -20,10 +20,17 @@ const mocks = vi.hoisted(() => ({
   useFinanceBudgetSync: vi.fn(),
   useFinanceGoalSync: vi.fn(),
   useFinanceTransactionSync: vi.fn(),
+  // 純物件（非 Vue ref）：mount 前設定初始值即可，見 useLocalMirrorPreference.spec.ts 的同類註解。
+  isPwaStandalone: { value: true },
 }))
 
 vi.mock('@/core/offline/useLocalMirrorPreference', () => ({
   useLocalMirrorPreference: () => ({ shouldUseLocalMirror: { value: false } }),
+}))
+// 元件範本直接用 `isPwaStandalone` 做 v-if，需要 Vue 自動解包的真 ref（純物件不會被
+// proxyRefs 解包，範本裡永遠是 truthy），所以每次呼叫都用當下的旗標值重新包一個 ref。
+vi.mock('@/core/offline/useIsPwaStandalone', () => ({
+  useIsPwaStandalone: () => ({ isPwaStandalone: ref(mocks.isPwaStandalone.value) }),
 }))
 
 // 五個模組都有手動「立即同步」按鈕，表單這裡都會用到回傳值（isOnline/isSyncing/syncNow），直接 mock
@@ -97,6 +104,7 @@ function createManualSyncState(): {
 describe('SyncSettingsForm', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mocks.isPwaStandalone.value = true
     localStorage.clear()
     const pinia = createPinia()
     pinia.use(piniaPluginPersistedstate)
@@ -260,6 +268,15 @@ describe('SyncSettingsForm', () => {
     expect(budgetSyncState.syncNow).toHaveBeenCalledTimes(1)
     expect(goalSyncState.syncNow).toHaveBeenCalledTimes(1)
     expect(transactionSyncState.syncNow).toHaveBeenCalledTimes(1)
+  })
+
+  it('非 PWA standalone（一般瀏覽器分頁）：不顯示任何模組的同步開關/立即同步按鈕，改顯示說明文字', () => {
+    mocks.isPwaStandalone.value = false
+    const wrapper = mountForm()
+
+    expect(wrapper.findAll('[data-test="switch"]')).toHaveLength(0)
+    expect(wrapper.find('[data-test="sync-now-finance"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('沒有可切換的本機模式')
   })
 
   it('任一 Finance 子項目正在同步時「立即同步」按鈕顯示同步中並停用', () => {

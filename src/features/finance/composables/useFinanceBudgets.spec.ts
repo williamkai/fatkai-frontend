@@ -32,6 +32,9 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/core/offline/useLocalMirrorPreference', () => ({
   useLocalMirrorPreference: () => ({ shouldUseLocalMirror: mocks.shouldUseLocalMirror }),
 }))
+vi.mock('@/core/offline/useIsPwaStandalone', () => ({
+  useIsPwaStandalone: () => ({ isPwaStandalone: { value: true } }),
+}))
 
 vi.mock('@/composables/useBaseList', () => ({
   useBaseList: mocks.useBaseList,

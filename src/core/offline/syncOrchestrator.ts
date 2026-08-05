@@ -12,6 +12,7 @@ import { useSyncSettingsStore } from '@/stores/syncSettings'
 import { SystemModuleCode } from '@/core/types'
 import { offlineDb } from './db'
 import { syncStatusAPI, type SyncStatusItem } from './syncStatusApi'
+import { isPwaStandaloneNow } from './useIsPwaStandalone'
 
 import {
   SYNC_MODULE_KEY as BODY_METRIC_META_KEY,
@@ -67,6 +68,9 @@ interface ModuleSyncEntry {
   /** 不受游標是否落後影響、每次同步檢查都該嘗試的自我修復（目前僅 Finance 分類斷鏈修復使用）：
    *  游標已追上伺服器的裝置永遠不會進到 syncFromServer()，若修復邏輯只藏在裡面就永遠碰不到。 */
   ensureRepaired?: () => Promise<void>
+  /** 只有已安裝 PWA（standalone）才需要背景同步；一般瀏覽器分頁維持 API-primary，
+   *  不寫入本地 Dexie（跟 useIsPwaStandalone.ts 開頭記載的架構原則一致）。 */
+  requiresPwaStandalone?: boolean
 }
 
 /** Finance 底下有 5 個獨立子項目（帳戶/分類/預算/目標/交易），對外只有一個 ModuleCode.FINANCE。
@@ -101,26 +105,31 @@ const MODULE_SYNC_TABLE: Partial<Record<SystemModuleCode, ModuleSyncEntry>> = {
     metaKeys: [BODY_METRIC_META_KEY],
     pushPending: pushAllPendingBodyMetric,
     syncFromServer: syncBodyMetricFromServer,
+    requiresPwaStandalone: true,
   },
   [SystemModuleCode.FOOD_LIB]: {
     metaKeys: [FOOD_CATALOG_META_KEY],
     pushPending: pushAllPendingFood,
     syncFromServer: syncFoodCatalogFromServer,
+    requiresPwaStandalone: true,
   },
   [SystemModuleCode.EXERCISE_LIB]: {
     metaKeys: [EXERCISE_CATALOG_META_KEY],
     pushPending: pushAllPendingExercises,
     syncFromServer: syncExerciseCatalogFromServer,
+    requiresPwaStandalone: true,
   },
   [SystemModuleCode.DIET_LOG]: {
     metaKeys: [DIET_LOG_META_KEY],
     pushPending: pushAllPendingDietLogs,
     syncFromServer: syncDietLogFromServer,
+    requiresPwaStandalone: true,
   },
   [SystemModuleCode.WORKOUT_LOG]: {
     metaKeys: [WORKOUT_LOG_META_KEY],
     pushPending: pushAllPendingWorkoutLogs,
     syncFromServer: syncWorkoutLogFromServer,
+    requiresPwaStandalone: true,
   },
   [SystemModuleCode.FINANCE]: {
     metaKeys: [
@@ -133,6 +142,7 @@ const MODULE_SYNC_TABLE: Partial<Record<SystemModuleCode, ModuleSyncEntry>> = {
     pushPending: pushAllPendingFinance,
     syncFromServer: syncFinanceFromServer,
     ensureRepaired: ensureFinanceCategoryLinksRepaired,
+    requiresPwaStandalone: true,
   },
 }
 
@@ -150,6 +160,7 @@ async function needsSync(entry: ModuleSyncEntry, latestUpdatedAt: string | null)
 async function syncModuleIfNeeded(item: SyncStatusItem): Promise<void> {
   const entry = MODULE_SYNC_TABLE[item.module]
   if (!entry) return
+  if (entry.requiresPwaStandalone && !isPwaStandaloneNow()) return
 
   const syncSettingsStore = useSyncSettingsStore()
   if (!syncSettingsStore.isSyncEnabled(item.module)) return

@@ -12,10 +12,16 @@ import { useModuleSyncMode, type UseModuleSyncModeReturn } from './useModuleSync
 const mocks = vi.hoisted(() => ({
   // 純物件（非 Vue ref）：mount 前設定初始值即可，見 useLocalMirrorPreference.spec.ts 的同類註解。
   shouldUseLocalMirror: { value: false },
+  // 預設 true：既有測試案例原本就是在模擬「PWA 裝置才有的 local_only_by_choice」情境，
+  // 非 PWA 的強制 synced 行為另外用獨立測試涵蓋（見下方）。
+  isPwaStandalone: { value: true },
 }))
 
 vi.mock('./useLocalMirrorPreference', () => ({
   useLocalMirrorPreference: () => ({ shouldUseLocalMirror: mocks.shouldUseLocalMirror }),
+}))
+vi.mock('./useIsPwaStandalone', () => ({
+  useIsPwaStandalone: () => ({ isPwaStandalone: mocks.isPwaStandalone }),
 }))
 
 interface Mounted {
@@ -55,6 +61,7 @@ describe('useModuleSyncMode', () => {
   beforeEach(async () => {
     vi.clearAllMocks()
     mocks.shouldUseLocalMirror.value = false
+    mocks.isPwaStandalone.value = true
     const pinia = createPinia()
     pinia.use(piniaPluginPersistedstate)
     setActivePinia(pinia)
@@ -102,6 +109,29 @@ describe('useModuleSyncMode', () => {
     expect(withCloud.mode.value).toBe('synced')
     expect(withCloud.shouldReadLocalMirror.value).toBe(false)
     unmount2()
+  })
+
+  it('非 PWA standalone：即使有權限且同步開關關閉，一律強制 synced，不看開關（本機儲存只有 PWA 才合理擁有）', () => {
+    loginWithModules([SystemModuleCode.FINANCE])
+    useSyncSettingsStore().setSyncEnabled(SystemModuleCode.FINANCE, false)
+    mocks.isPwaStandalone.value = false
+    const { state, unmount } = mountMode(SystemModuleCode.FINANCE)
+
+    expect(state.hasModulePermission.value).toBe(true)
+    expect(state.isSyncEnabled.value).toBe(false)
+    expect(state.mode.value).toBe('synced')
+    expect(state.isLocalOnly.value).toBe(false)
+    unmount()
+  })
+
+  it('非 PWA standalone：沒有模組權限仍是 local_only_forced（PWA 判斷只在有權限時才生效）', () => {
+    loginWithModules([])
+    mocks.isPwaStandalone.value = false
+    const { state, unmount } = mountMode(SystemModuleCode.FINANCE)
+
+    expect(state.mode.value).toBe('local_only_forced')
+    expect(state.isLocalOnly.value).toBe(true)
+    unmount()
   })
 
   it('setSyncEnabled 委派給 syncSettingsStore，跟著改變 mode', () => {

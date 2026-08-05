@@ -10,6 +10,7 @@ import type { SyncStatusResponse } from './syncStatusApi'
 const mocks = vi.hoisted(() => ({
   getStatus: vi.fn(),
   isLoggedIn: true,
+  isPwaStandalone: true,
   isSyncEnabled: vi.fn((module: SystemModuleCode) => module !== undefined),
   syncBodyMetric: vi.fn(),
   syncDietLog: vi.fn(),
@@ -36,6 +37,9 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('./syncStatusApi', () => ({
   syncStatusAPI: { getStatus: mocks.getStatus },
+}))
+vi.mock('./useIsPwaStandalone', () => ({
+  isPwaStandaloneNow: () => mocks.isPwaStandalone,
 }))
 vi.mock('@/stores/auth', () => ({
   useAuthStore: () => ({ isLoggedIn: mocks.isLoggedIn }),
@@ -107,6 +111,7 @@ describe('checkAndSyncAllModules', () => {
   beforeEach(async () => {
     vi.clearAllMocks()
     mocks.isLoggedIn = true
+    mocks.isPwaStandalone = true
     mocks.isSyncEnabled.mockReturnValue(true)
     mocks.pushBodyMetric.mockResolvedValue({ networkDown: false })
     mocks.pushDietLog.mockResolvedValue({ networkDown: false })
@@ -218,6 +223,38 @@ describe('checkAndSyncAllModules', () => {
     await checkAndSyncAllModules()
 
     expect(mocks.syncFoodCatalog).toHaveBeenCalledTimes(1)
+  })
+
+  it('非 PWA standalone 裝置：所有模組的背景同步整批跳過（不寫入本地 Dexie），本機儲存只有 PWA 才合理擁有', async () => {
+    mocks.isPwaStandalone = false
+    mocks.getStatus.mockResolvedValueOnce(
+      statusResponse({
+        modules: [
+          { module: SystemModuleCode.FOOD_LIB, latest_updated_at: '2026-07-30T00:00:00Z' },
+          { module: SystemModuleCode.EXERCISE_LIB, latest_updated_at: '2026-07-30T00:00:00Z' },
+          { module: SystemModuleCode.BODY_METRIC, latest_updated_at: '2026-07-30T00:00:00Z' },
+          { module: SystemModuleCode.DIET_LOG, latest_updated_at: '2026-07-30T00:00:00Z' },
+          { module: SystemModuleCode.WORKOUT_LOG, latest_updated_at: '2026-07-30T00:00:00Z' },
+          { module: SystemModuleCode.FINANCE, latest_updated_at: '2026-07-30T00:00:00Z' },
+        ],
+      }),
+    )
+
+    await checkAndSyncAllModules()
+
+    expect(mocks.pushFoodCatalog).not.toHaveBeenCalled()
+    expect(mocks.syncFoodCatalog).not.toHaveBeenCalled()
+    expect(mocks.pushExerciseCatalog).not.toHaveBeenCalled()
+    expect(mocks.syncExerciseCatalog).not.toHaveBeenCalled()
+    expect(mocks.pushBodyMetric).not.toHaveBeenCalled()
+    expect(mocks.syncBodyMetric).not.toHaveBeenCalled()
+    expect(mocks.pushDietLog).not.toHaveBeenCalled()
+    expect(mocks.syncDietLog).not.toHaveBeenCalled()
+    expect(mocks.pushWorkoutLog).not.toHaveBeenCalled()
+    expect(mocks.syncWorkoutLog).not.toHaveBeenCalled()
+    expect(mocks.pushFinanceAccount).not.toHaveBeenCalled()
+    expect(mocks.syncFinanceAccount).not.toHaveBeenCalled()
+    expect(mocks.ensureFinanceCategoryLinksRepaired).not.toHaveBeenCalled()
   })
 
   it('使用者關閉該模組同步開關時不呼叫，即使伺服器端有更新', async () => {

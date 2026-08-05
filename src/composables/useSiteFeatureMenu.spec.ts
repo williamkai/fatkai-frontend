@@ -42,8 +42,12 @@ describe('useSiteFeatureMenu', () => {
     mocks.isLoggedIn = true
     const links = useSiteFeatureMenu().value
 
-    expect(links.map((link) => link.name)).toEqual(['功能', '更多'])
+    // 「公開文章」不需模組權限，併入筆記群組後即使沒開通 NOTE 模組也會顯示。
+    expect(links.map((link) => link.name)).toEqual(['功能', '更多', '筆記'])
     expect(findGroup(links, '功能')).toMatchObject({ path: '/hub' })
+    expect(findGroup(links, '筆記')).toMatchObject({
+      children: [{ name: '公開文章', path: '/articles' }],
+    })
     expect(findGroup(links, '理財')).toBeUndefined()
   })
 

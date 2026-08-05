@@ -24,6 +24,9 @@ const mocks = vi.hoisted(() => ({
 }))
 
 let isOnlineRef: Ref<boolean> = ref(true)
+// 預設模擬 PWA standalone：這份測試涵蓋的既有情境本來就是在測 PWA 裝置的離線降級行為，
+// 非 PWA 強制走線上路徑（不看 isOnline/isSyncEnabled）的行為另外用獨立測試涵蓋。
+let isPwaStandaloneRef: Ref<boolean> = ref(true)
 
 vi.mock('../api', () => ({
   bodyMetricAPI: {
@@ -42,6 +45,10 @@ vi.mock('../offline/pullSync', () => ({
 
 vi.mock('@/core/offline/useOnlineStatus', () => ({
   useOnlineStatus: () => ({ isOnline: isOnlineRef }),
+}))
+
+vi.mock('@/core/offline/useIsPwaStandalone', () => ({
+  useIsPwaStandalone: () => ({ isPwaStandalone: isPwaStandaloneRef }),
 }))
 
 vi.mock('@/core/offline/profileSnapshotCache', () => ({
@@ -114,6 +121,7 @@ describe('useBodyMetricSync', () => {
     vi.clearAllMocks()
     await offlineDb.bodyMetricMirror.clear()
     isOnlineRef = ref(true)
+    isPwaStandaloneRef = ref(true)
 
     const pinia = createPinia()
     pinia.use(piniaPluginPersistedstate)
@@ -196,6 +204,16 @@ describe('useBodyMetricSync', () => {
     await state.syncNow()
 
     expect(mocks.create).not.toHaveBeenCalled()
+    unmount()
+  })
+
+  it('非 PWA standalone：即使離線且同步開關關閉，shouldUseOnlinePath 仍強制為 true（一律走線上路徑，不 fallback 寫本地）', async () => {
+    isOnlineRef.value = false
+    isPwaStandaloneRef.value = false
+    useSyncSettingsStore().setSyncEnabled(SystemModuleCode.BODY_METRIC, false)
+    const { state, unmount } = mountSync()
+
+    expect(state.shouldUseOnlinePath.value).toBe(true)
     unmount()
   })
 

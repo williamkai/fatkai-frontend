@@ -1,8 +1,14 @@
 <script setup lang="ts">
 /**
  * 手機寬度（< lg）底部導覽：取代原本 HeaderMobile 的漢堡選單。
- * tab 內容取自 useSiteFeatureMenu()，跟桌面版導覽同一份權限過濾資料。
+ * 抽屜內容取自 core/navigation/menuConfig.ts 的 bottomTabGroups，
+ * 項目權限判斷與桌面版導覽共用同一份 menuItemRegistry，但分群方式各自宣告。
  */
+import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { bottomTabGroups, buildMenuGroups } from '@/core/navigation/menuConfig'
+import { useIsPwaStandalone } from '@/core/offline/useIsPwaStandalone'
+// 假設您有對應的 store 與 composable
 import { useAuth } from '@/features/auth/composables/useAuth'
 import type { BottomNavSheetAction } from './BottomNavSheet.vue'
 
@@ -10,9 +16,8 @@ const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
 const { logout } = useAuth()
-const links = useSiteFeatureMenu()
+const { isPwaStandalone } = useIsPwaStandalone()
 
-// 定義或引入各項圖示路徑public/images/note/note.png
 const NAV_ICONS = {
   hub: '/images/guide/guide.png',
   records: '/images/nav/data-report.png',
@@ -25,17 +30,21 @@ const NAV_ICONS = {
   login: '/images/nav/caveman.png',
 }
 
-const findGroup = (name: string) => links.value.find((item) => item.children && item.name === name)
+// --- 資料過濾邏輯 ---
+// 分群規則見 core/navigation/menuConfig.ts 的 bottomTabGroups，跟桌面版 Header 分法不同（更多/統計分析/理財合併成一個抽屜），
+// 但共用同一份 menuItemRegistry 的項目權限定義，不在這裡重複判斷。
+const menuGroups = computed(() =>
+  buildMenuGroups(bottomTabGroups, {
+    hasModule: (code) => authStore.hasModule(code),
+    isPwaStandalone: isPwaStandalone.value,
+  }),
+)
+const findGroup = (name: string) => menuGroups.value.find((group) => group.name === name)
 
-const recordsGroup = computed(() => findGroup('紀錄'))
-const libraryGroup = computed(() => findGroup('資料庫'))
-const noteGroup = computed(() => findGroup('筆記'))
-
-const moreItems = computed(() => [
-  ...(findGroup('統計分析')?.children ?? []),
-  ...(findGroup('更多')?.children ?? []),
-  ...(findGroup('理財')?.children ?? []),
-])
+const recordsItems = computed(() => findGroup('紀錄')?.children ?? [])
+const libraryItems = computed(() => findGroup('資料庫')?.children ?? [])
+const articleItems = computed(() => findGroup('筆記')?.children ?? [])
+const moreItems = computed(() => findGroup('更多')?.children ?? [])
 
 const moreActions = computed<BottomNavSheetAction[]>(() => {
   if (!authStore.user) return []
@@ -47,7 +56,8 @@ const moreActions = computed<BottomNavSheetAction[]>(() => {
   return actions
 })
 
-type SheetKey = 'records' | 'library' | 'more'
+// --- 抽屜控制邏輯 ---
+type SheetKey = 'records' | 'library' | 'article' | 'more'
 
 const openSheet = ref<SheetKey | null>(null)
 const closeSheet = (): void => {
@@ -57,19 +67,81 @@ const toggleSheet = (key: SheetKey): void => {
   openSheet.value = openSheet.value === key ? null : key
 }
 
-const isHome = computed(() => route.path === '/')
-const isHub = computed(() => route.path === '/hub')
-
 watch(
   () => route.path,
   () => closeSheet(),
 )
 
+// --- DRY 映射配置 ---
 const tabClass = (active: boolean): string =>
   [
     'flex flex-1 flex-col items-center justify-center gap-0.5 py-2.5 text-[11px] font-bold transition-colors',
     active ? 'text-indigo-600 dark:text-indigo-400' : 'text-gray-400 dark:text-gray-500',
   ].join(' ')
+
+// 登入後導覽列定義
+const loggedInTabs = computed(() => [
+  {
+    id: 'hub',
+    label: '功能中心',
+    icon: NAV_ICONS.hub,
+    isLink: true,
+    to: '/hub',
+    active: route.path === '/hub',
+    show: true,
+  },
+  {
+    id: 'records',
+    label: '紀錄',
+    icon: NAV_ICONS.records,
+    isLink: false,
+    active: openSheet.value === 'records',
+    show: recordsItems.value.length > 0,
+  },
+  {
+    id: 'library',
+    label: '資料庫',
+    icon: NAV_ICONS.library,
+    isLink: false,
+    active: openSheet.value === 'library',
+    show: libraryItems.value.length > 0,
+  },
+  {
+    id: 'article',
+    label: '筆記',
+    icon: NAV_ICONS.note,
+    isLink: false,
+    active: openSheet.value === 'article',
+    show: articleItems.value.length > 0,
+  },
+  {
+    id: 'more',
+    label: '更多',
+    icon: NAV_ICONS.more,
+    isLink: false,
+    active: openSheet.value === 'more',
+    show: true,
+  },
+])
+
+// 未登入導覽列定義
+const loggedOutTabs = computed(() => [
+  { id: 'home', label: '首頁', icon: NAV_ICONS.home, to: '/', active: route.path === '/' },
+  {
+    id: 'guide',
+    label: '使用指南',
+    icon: NAV_ICONS.guide,
+    to: '/guide',
+    active: route.path === '/guide',
+  },
+  {
+    id: 'about',
+    label: '關於',
+    icon: NAV_ICONS.about,
+    to: '/about',
+    active: route.path === '/about',
+  },
+])
 </script>
 
 <template>
@@ -81,81 +153,51 @@ const tabClass = (active: boolean): string =>
     "
     aria-label="主要導覽"
   >
+    <!-- 已登入 -->
     <template v-if="authStore.isLoggedIn">
-      <RouterLink to="/hub" :class="tabClass(isHub)">
-        <img :src="NAV_ICONS.hub" alt="" class="h-5 w-5 object-contain" width="20" height="20" />
-        <span>功能</span>
-      </RouterLink>
+      <template v-for="tab in loggedInTabs" :key="tab.id">
+        <!-- 轉跳連結：加上 @click="closeSheet" 解決重複點擊問題 -->
+        <RouterLink
+          v-if="tab.show && tab.isLink"
+          :to="tab.to!"
+          :class="tabClass(tab.active)"
+          @click="closeSheet"
+        >
+          <img :src="tab.icon" alt="" class="h-5 w-5 object-contain" width="20" height="20" />
+          <span>{{ tab.label }}</span>
+        </RouterLink>
 
-      <button
-        v-if="recordsGroup"
-        type="button"
-        :class="tabClass(openSheet === 'records')"
-        :aria-expanded="openSheet === 'records'"
-        @click="toggleSheet('records')"
-      >
-        <img
-          :src="NAV_ICONS.records"
-          alt=""
-          class="h-5 w-5 object-contain"
-          width="20"
-          height="20"
-        />
-        <span>紀錄</span>
-      </button>
-
-      <button
-        v-if="libraryGroup"
-        type="button"
-        :class="tabClass(openSheet === 'library')"
-        :aria-expanded="openSheet === 'library'"
-        @click="toggleSheet('library')"
-      >
-        <img
-          :src="NAV_ICONS.library"
-          alt=""
-          class="h-5 w-5 object-contain"
-          width="20"
-          height="20"
-        />
-        <span>資料庫</span>
-      </button>
-
-      <RouterLink v-if="noteGroup" to="/note" :class="tabClass(route.path === '/note')">
-        <img :src="NAV_ICONS.note" alt="" class="h-5 w-5 object-contain" width="20" height="20" />
-        <span>筆記</span>
-      </RouterLink>
-
-      <button
-        type="button"
-        :class="tabClass(openSheet === 'more')"
-        :aria-expanded="openSheet === 'more'"
-        @click="toggleSheet('more')"
-      >
-        <img :src="NAV_ICONS.more" alt="" class="h-5 w-5 object-contain" width="20" height="20" />
-        <span>更多</span>
-      </button>
+        <!-- 抽屜按鈕 -->
+        <button
+          v-else-if="tab.show && !tab.isLink"
+          type="button"
+          :class="tabClass(tab.active)"
+          :aria-expanded="tab.active"
+          @click="toggleSheet(tab.id as SheetKey)"
+        >
+          <img :src="tab.icon" alt="" class="h-5 w-5 object-contain" width="20" height="20" />
+          <span>{{ tab.label }}</span>
+        </button>
+      </template>
     </template>
 
+    <!-- 未登入 -->
     <template v-else>
-      <RouterLink to="/" :class="tabClass(isHome)">
-        <img :src="NAV_ICONS.home" alt="" class="h-5 w-5 object-contain" width="20" height="20" />
-        <span>首頁</span>
-      </RouterLink>
-
-      <RouterLink to="/guide" :class="tabClass(route.path === '/guide')">
-        <img :src="NAV_ICONS.guide" alt="" class="h-5 w-5 object-contain" width="20" height="20" />
-        <span>使用指南</span>
-      </RouterLink>
-
-      <RouterLink to="/about" :class="tabClass(route.path === '/about')">
-        <img :src="NAV_ICONS.about" alt="" class="h-5 w-5 object-contain" width="20" height="20" />
-        <span>關於</span>
+      <RouterLink
+        v-for="tab in loggedOutTabs"
+        :key="tab.id"
+        :to="tab.to"
+        :class="tabClass(tab.active)"
+        @click="closeSheet"
+      >
+        <img :src="tab.icon" alt="" class="h-5 w-5 object-contain" width="20" height="20" />
+        <span>{{ tab.label }}</span>
       </RouterLink>
 
       <RouterLink
         to="/login"
         class="flex flex-1 flex-col items-center justify-center gap-0.5 py-2.5 text-[11px] font-bold text-indigo-600 dark:text-indigo-400"
+        @click="closeSheet"
       >
         <img :src="NAV_ICONS.login" alt="" class="h-5 w-5 object-contain" width="20" height="20" />
         <span>登入</span>
@@ -163,16 +205,23 @@ const tabClass = (active: boolean): string =>
     </template>
   </nav>
 
+  <!-- 抽屜群組 -->
   <BottomNavSheet
     :visible="openSheet === 'records'"
     title="紀錄"
-    :items="recordsGroup?.children ?? []"
+    :items="recordsItems"
     @close="closeSheet"
   />
   <BottomNavSheet
     :visible="openSheet === 'library'"
     title="資料庫"
-    :items="libraryGroup?.children ?? []"
+    :items="libraryItems"
+    @close="closeSheet"
+  />
+  <BottomNavSheet
+    :visible="openSheet === 'article'"
+    title="筆記"
+    :items="articleItems"
     @close="closeSheet"
   />
   <BottomNavSheet

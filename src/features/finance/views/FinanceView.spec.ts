@@ -9,6 +9,9 @@ import FinanceView from './FinanceView.vue'
 vi.mock('@/core/offline/useLocalMirrorPreference', () => ({
   useLocalMirrorPreference: () => ({ shouldUseLocalMirror: { value: false } }),
 }))
+vi.mock('@/core/offline/useIsPwaStandalone', () => ({
+  useIsPwaStandalone: () => ({ isPwaStandalone: { value: true } }),
+}))
 
 const FinancePageTabsStub = defineComponent({
   name: 'FinancePageTabs',

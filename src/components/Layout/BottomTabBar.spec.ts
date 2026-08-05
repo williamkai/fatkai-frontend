@@ -107,13 +107,19 @@ describe('BottomTabBar', () => {
       SystemModuleCode.NOTE,
     ].forEach((moduleCode) => mocks.activeModules.add(moduleCode))
 
-    const wrapper = mountBar()
-    expect(wrapper.find('a[href="/note"]').exists()).toBe(true)
+    mountBar()
 
     clickButtonWithText('紀錄')
     await nextTick()
 
     expect(document.body.querySelector('a[href="/diet-log"]')?.textContent).toBe('飲食紀錄')
+
+    clickButtonWithText('筆記')
+    await nextTick()
+
+    // 筆記抽屜合併顯示「我的筆記」與「公開文章」兩個項目。
+    expect(document.body.querySelector('a[href="/note"]')?.textContent).toBe('我的筆記')
+    expect(document.body.querySelector('a[href="/articles"]')?.textContent).toBe('公開文章')
   })
 
   it('再次點擊同一個 tab 會關閉已展開的抽屜', async () => {

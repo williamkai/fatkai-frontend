@@ -3,6 +3,7 @@ import type { ComputedRef, Ref } from 'vue'
 
 import { offlineDb } from '@/core/offline/db'
 import type { ProfileSnapshotRecord } from '@/core/offline/db'
+import { useIsPwaStandalone } from '@/core/offline/useIsPwaStandalone'
 import { useModuleSyncMode } from '@/core/offline/useModuleSyncMode'
 import { confirmAndDelete } from '@/core/ui/confirmDelete'
 import { SystemModuleCode } from '@/core/types'
@@ -59,6 +60,7 @@ export function useBodyMetricPage(): UseBodyMetricPageReturn {
   // 都照樣用同一個 historyCtx——這個開關只影響「讀」，不影響「寫」，見 docs/local-mirror-sync-design.md。
   const historyCtx = useBodyMetric({ fetchListOnMount: false })
   const syncCtx = useBodyMetricSync()
+  const { isPwaStandalone } = useIsPwaStandalone()
   // 未同步的模組沒有伺服器資料可讀，一律強制走本地；已同步時才看全域裝置讀取偏好，見 useModuleSyncMode.ts
   const { shouldReadLocalMirror: shouldUseLocalMirror } = useModuleSyncMode(
     SystemModuleCode.BODY_METRIC,
@@ -212,11 +214,15 @@ export function useBodyMetricPage(): UseBodyMetricPageReturn {
 
       if (syncCtx.shouldUseOnlinePath.value && !neverSynced) {
         let networkDown = false
-        const mutationOptions = {
-          onNetworkDown: () => {
-            networkDown = true
-          },
-        }
+        // 非 PWA standalone 沒有正當理由持有本機資料：不註冊斷線回呼，讓 API 失敗直接顯示錯誤，
+        // 不 fallback 寫本地（見 useBodyMetricSync.ts 的 shouldUseOnlinePath 說明）。
+        const mutationOptions = isPwaStandalone.value
+          ? {
+              onNetworkDown: () => {
+                networkDown = true
+              },
+            }
+          : undefined
         const savedItem = editingItem.value
           ? await historyCtx.updateMetric(editingItem.value.id, data, mutationOptions)
           : await historyCtx.createMetric(data as CreateBodyMetricData, mutationOptions)
@@ -275,11 +281,16 @@ export function useBodyMetricPage(): UseBodyMetricPageReturn {
     }
 
     let networkDown = false
-    const isDeleted = await historyCtx.deleteMetric(entry.item.id, {
-      onNetworkDown: () => {
-        networkDown = true
-      },
-    })
+    const isDeleted = await historyCtx.deleteMetric(
+      entry.item.id,
+      isPwaStandalone.value
+        ? {
+            onNetworkDown: () => {
+              networkDown = true
+            },
+          }
+        : undefined,
+    )
     if (isDeleted) {
       if (shouldUseLocalMirror.value) {
         await removeRecord(entry.clientUuid)

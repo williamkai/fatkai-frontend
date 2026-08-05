@@ -25,6 +25,9 @@ const mocks = vi.hoisted(() => ({
 }))
 
 let isOnlineRef: Ref<boolean> = ref(true)
+// 預設模擬 PWA standalone：既有情境測的是 PWA 裝置的離線降級行為；非 PWA 強制走線上路徑
+// 的行為另外用獨立測試涵蓋。
+let isPwaStandaloneRef: Ref<boolean> = ref(true)
 
 vi.mock('../api', () => ({
   dietLogAPI: {
@@ -46,6 +49,10 @@ vi.mock('@/features/food-library/offline/pushQueue', () => ({
 
 vi.mock('@/core/offline/useOnlineStatus', () => ({
   useOnlineStatus: () => ({ isOnline: isOnlineRef }),
+}))
+
+vi.mock('@/core/offline/useIsPwaStandalone', () => ({
+  useIsPwaStandalone: () => ({ isPwaStandalone: isPwaStandaloneRef }),
 }))
 
 vi.mock('@/core/ui/appErrorFeedback', () => ({
@@ -146,6 +153,7 @@ describe('useDietLogSync', () => {
     vi.clearAllMocks()
     await offlineDb.dietLogMirror.clear()
     isOnlineRef = ref(true)
+    isPwaStandaloneRef = ref(true)
 
     const pinia = createPinia()
     pinia.use(piniaPluginPersistedstate)
@@ -244,6 +252,16 @@ describe('useDietLogSync', () => {
     await state.syncNow()
 
     expect(mocks.create).not.toHaveBeenCalled()
+    unmount()
+  })
+
+  it('非 PWA standalone：即使離線且同步開關關閉，shouldUseOnlinePath 仍強制為 true', async () => {
+    isOnlineRef.value = false
+    isPwaStandaloneRef.value = false
+    useSyncSettingsStore().setSyncEnabled(SystemModuleCode.DIET_LOG, false)
+    const { state, unmount } = mountSync()
+
+    expect(state.shouldUseOnlinePath.value).toBe(true)
     unmount()
   })
 

@@ -30,6 +30,9 @@ const mocks = vi.hoisted(() => ({
 }))
 
 let isOnlineRef: Ref<boolean> = ref(true)
+// 預設模擬 PWA standalone：既有情境測的是 PWA 裝置的線上/離線/斷線降級行為；非 PWA 強制走線上
+// 路徑、且不註冊斷線 fallback 的行為另外用獨立測試涵蓋。
+let isPwaStandaloneRef: Ref<boolean> = ref(true)
 
 vi.mock('./useBodyMetric', () => ({
   useBodyMetric: mocks.useBodyMetric,
@@ -60,6 +63,10 @@ vi.mock('../offline/pullSync', async (importOriginal) => {
 
 vi.mock('@/core/offline/useOnlineStatus', () => ({
   useOnlineStatus: () => ({ isOnline: isOnlineRef }),
+}))
+
+vi.mock('@/core/offline/useIsPwaStandalone', () => ({
+  useIsPwaStandalone: () => ({ isPwaStandalone: isPwaStandaloneRef }),
 }))
 
 vi.mock('@/core/offline/profileSnapshotCache', () => ({
@@ -195,6 +202,7 @@ describe('useBodyMetricPage', () => {
     await offlineDb.bodyMetricMirror.clear()
     await offlineDb.syncMeta.clear()
     isOnlineRef = ref(true)
+    isPwaStandaloneRef = ref(true)
     // 這份測試檔絕大多數案例在測本地鏡像分支；cloud 分支另外在檔案底部的獨立 describe 覆蓋。
     mocks.shouldUseLocalMirror.value = true
 
@@ -488,6 +496,30 @@ describe('useBodyMetricPage', () => {
     unmount()
   })
 
+  it('非 PWA standalone：連不上伺服器時不註冊斷線 fallback，讓 API 失敗直接顯示錯誤，不寫入本機', async () => {
+    isPwaStandaloneRef.value = false
+    mocks.createMetric.mockImplementation(async (_data, options) => {
+      // 非 PWA 不該收到 mutationOptions（沒有 onNetworkDown 可呼叫）
+      expect(options).toBeUndefined()
+      return null
+    })
+    const { state, unmount } = mountPage()
+    await flushPromises()
+    state.openDialog()
+
+    await state.handleSubmit({
+      record_date: '2026-07-25',
+      weight: 70,
+      height: 175,
+      activity_level: ActivityLevel.MODERATE,
+    })
+    await flushPromises()
+
+    expect(state.sortedChartItems.value).toHaveLength(0)
+    expect(state.isDialogVisible.value).toBe(true)
+    unmount()
+  })
+
   it('線上路徑刪除時連不上伺服器：降級走本機刪除排隊', async () => {
     mocks.deleteMetric.mockImplementation(async (_id, options) => {
       await options?.onNetworkDown?.()
@@ -506,6 +538,24 @@ describe('useBodyMetricPage', () => {
 
     const updated = state.sortedChartItems.value.find((e) => e.clientUuid === 'c-9')
     expect(updated?.syncStatus).toBe('pending_delete')
+    unmount()
+  })
+
+  it('非 PWA standalone：刪除連不上伺服器時不註冊斷線 fallback，不排入待同步刪除', async () => {
+    isPwaStandaloneRef.value = false
+    mocks.deleteMetric.mockImplementation(async (_id, options) => {
+      expect(options).toBeUndefined()
+      return false
+    })
+    await offlineDb.bodyMetricMirror.put(mirrorRow({ clientUuid: 'c-9', serverId: 9 }))
+    const { state, unmount } = mountPage()
+    const entry = await findEntry(state, 'c-9')
+
+    await state.handleDelete(entry)
+    await flushPromises()
+
+    const updated = state.sortedChartItems.value.find((e) => e.clientUuid === 'c-9')
+    expect(updated?.syncStatus).not.toBe('pending_delete')
     unmount()
   })
 })

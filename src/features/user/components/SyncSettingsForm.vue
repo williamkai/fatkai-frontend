@@ -2,6 +2,7 @@
 import type { Ref } from 'vue'
 
 import { MODULE_NAME_MAP } from '@/core/constants'
+import { useIsPwaStandalone } from '@/core/offline/useIsPwaStandalone'
 import { SystemModuleCode } from '@/core/types'
 import { useBodyMetricSync } from '@/features/body-metric/composables/useBodyMetricSync'
 import { useDietLogSync } from '@/features/diet-log/composables/useDietLogSync'
@@ -47,6 +48,7 @@ const MANUAL_SYNC_MAP: Partial<
   [SystemModuleCode.EXERCISE_LIB]: exerciseSync,
 }
 
+const { isPwaStandalone } = useIsPwaStandalone()
 const syncSettingsStore = useSyncSettingsStore()
 const financeAccessMode = useFinanceAccessMode()
 // Finance 底下 5 個子項目（帳戶/分類/預算/目標/交易）都已接上跟其他模組一致的 push/pull 骨架；
@@ -74,81 +76,90 @@ const handleFinanceSyncNow = async (): Promise<void> => {
 
 <template>
   <div class="space-y-3">
-    <p class="text-xs text-gray-400 dark:text-zinc-500">
-      關閉後，該模組在離線建立的紀錄仍會保留在本機，但不會自動或手動同步到伺服器，直到重新開啟。
+    <p v-if="!isPwaStandalone" class="text-xs text-gray-400 dark:text-zinc-500">
+      目前是在一般瀏覽器分頁開啟，所有模組一律走線上同步，沒有可切換的本機模式——本機儲存只有安裝為
+      PWA（加入主畫面）後才提供。
     </p>
-    <div
-      v-for="moduleCode in SYNCABLE_MODULES"
-      :key="moduleCode"
-      class="flex items-center justify-between rounded-xl border border-gray-100 dark:border-zinc-700/50 px-4 py-3"
-    >
-      <span class="text-sm font-bold text-gray-700 dark:text-gray-200">{{
-        MODULE_NAME_MAP[moduleCode]
-      }}</span>
-      <div class="flex items-center gap-2">
-        <button
-          v-if="MANUAL_SYNC_MAP[moduleCode]"
-          type="button"
-          :data-test="`sync-now-${moduleCode}`"
-          class="text-xs font-bold px-2.5 py-1 rounded-lg bg-gray-50 dark:bg-zinc-800 text-gray-500 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-          :disabled="
-            !syncSettingsStore.isSyncEnabled(moduleCode) ||
-            !MANUAL_SYNC_MAP[moduleCode]!.isOnline.value ||
-            MANUAL_SYNC_MAP[moduleCode]!.isSyncing.value
-          "
-          @click="MANUAL_SYNC_MAP[moduleCode]!.syncNow()"
-        >
-          {{ MANUAL_SYNC_MAP[moduleCode]!.isSyncing.value ? '同步中...' : '立即同步' }}
-        </button>
-        <el-switch
-          :model-value="syncSettingsStore.isSyncEnabled(moduleCode)"
-          :aria-label="`${MODULE_NAME_MAP[moduleCode]}離線同步開關`"
-          @update:model-value="(val) => syncSettingsStore.setSyncEnabled(moduleCode, Boolean(val))"
-        />
-      </div>
-    </div>
-
-    <div class="rounded-xl border border-gray-100 dark:border-zinc-700/50 px-4 py-3 space-y-2">
-      <div class="flex items-center justify-between">
-        <div>
-          <span class="text-sm font-bold text-gray-700 dark:text-gray-200">記帳理財</span>
-          <p class="text-xs text-gray-400 dark:text-zinc-500 mt-0.5">
-            預設只存在本機，不會上傳伺服器。開啟後才會同步，且既有本機資料會整批推送一次。
-          </p>
-        </div>
+    <template v-else>
+      <p class="text-xs text-gray-400 dark:text-zinc-500">
+        關閉後，該模組在離線建立的紀錄仍會保留在本機，但不會自動或手動同步到伺服器，直到重新開啟。
+      </p>
+      <div
+        v-for="moduleCode in SYNCABLE_MODULES"
+        :key="moduleCode"
+        class="flex items-center justify-between rounded-xl border border-gray-100 dark:border-zinc-700/50 px-4 py-3"
+      >
+        <span class="text-sm font-bold text-gray-700 dark:text-gray-200">{{
+          MODULE_NAME_MAP[moduleCode]
+        }}</span>
         <div class="flex items-center gap-2">
           <button
-            v-if="financeAccessMode.isSyncEnabled.value"
+            v-if="MANUAL_SYNC_MAP[moduleCode]"
             type="button"
-            data-test="sync-now-finance"
+            :data-test="`sync-now-${moduleCode}`"
             class="text-xs font-bold px-2.5 py-1 rounded-lg bg-gray-50 dark:bg-zinc-800 text-gray-500 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-            :disabled="!financeAccountSync.isOnline.value || isFinanceSyncing"
-            @click="handleFinanceSyncNow()"
+            :disabled="
+              !syncSettingsStore.isSyncEnabled(moduleCode) ||
+              !MANUAL_SYNC_MAP[moduleCode]!.isOnline.value ||
+              MANUAL_SYNC_MAP[moduleCode]!.isSyncing.value
+            "
+            @click="MANUAL_SYNC_MAP[moduleCode]!.syncNow()"
           >
-            {{ isFinanceSyncing ? '同步中...' : '立即同步' }}
+            {{ MANUAL_SYNC_MAP[moduleCode]!.isSyncing.value ? '同步中...' : '立即同步' }}
           </button>
           <el-switch
-            :model-value="financeAccessMode.isSyncEnabled.value"
-            :disabled="
-              !financeAccessMode.hasModulePermission.value || financeAccessMode.isBackfilling.value
+            :model-value="syncSettingsStore.isSyncEnabled(moduleCode)"
+            :aria-label="`${MODULE_NAME_MAP[moduleCode]}離線同步開關`"
+            @update:model-value="
+              (val) => syncSettingsStore.setSyncEnabled(moduleCode, Boolean(val))
             "
-            aria-label="記帳理財同步開關"
-            @update:model-value="(val) => financeAccessMode.toggleSyncWithBackfill(Boolean(val))"
           />
         </div>
       </div>
-      <p
-        v-if="!financeAccessMode.hasModulePermission.value"
-        class="text-xs text-amber-600 dark:text-amber-400"
-      >
-        需先申請「記帳理財模組」權限才能開啟同步；沒有權限一樣可以離線使用，資料只留在這台裝置。
-      </p>
-      <p
-        v-else-if="financeAccessMode.isBackfilling.value"
-        class="text-xs text-blue-600 dark:text-blue-400"
-      >
-        同步中，正在推送本機資料…
-      </p>
-    </div>
+
+      <div class="rounded-xl border border-gray-100 dark:border-zinc-700/50 px-4 py-3 space-y-2">
+        <div class="flex items-center justify-between">
+          <div>
+            <span class="text-sm font-bold text-gray-700 dark:text-gray-200">記帳理財</span>
+            <p class="text-xs text-gray-400 dark:text-zinc-500 mt-0.5">
+              預設只存在本機，不會上傳伺服器。開啟後才會同步，且既有本機資料會整批推送一次。
+            </p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button
+              v-if="financeAccessMode.isSyncEnabled.value"
+              type="button"
+              data-test="sync-now-finance"
+              class="text-xs font-bold px-2.5 py-1 rounded-lg bg-gray-50 dark:bg-zinc-800 text-gray-500 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              :disabled="!financeAccountSync.isOnline.value || isFinanceSyncing"
+              @click="handleFinanceSyncNow()"
+            >
+              {{ isFinanceSyncing ? '同步中...' : '立即同步' }}
+            </button>
+            <el-switch
+              :model-value="financeAccessMode.isSyncEnabled.value"
+              :disabled="
+                !financeAccessMode.hasModulePermission.value ||
+                financeAccessMode.isBackfilling.value
+              "
+              aria-label="記帳理財同步開關"
+              @update:model-value="(val) => financeAccessMode.toggleSyncWithBackfill(Boolean(val))"
+            />
+          </div>
+        </div>
+        <p
+          v-if="!financeAccessMode.hasModulePermission.value"
+          class="text-xs text-amber-600 dark:text-amber-400"
+        >
+          需先申請「記帳理財模組」權限才能開啟同步；沒有權限一樣可以離線使用，資料只留在這台裝置。
+        </p>
+        <p
+          v-else-if="financeAccessMode.isBackfilling.value"
+          class="text-xs text-blue-600 dark:text-blue-400"
+        >
+          同步中，正在推送本機資料…
+        </p>
+      </div>
+    </template>
   </div>
 </template>

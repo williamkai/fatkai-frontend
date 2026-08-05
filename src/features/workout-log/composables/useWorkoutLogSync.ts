@@ -1,5 +1,6 @@
 import type { ComputedRef, Ref } from 'vue'
 
+import { useIsPwaStandalone } from '@/core/offline/useIsPwaStandalone'
 import { useOnlineStatus } from '@/core/offline/useOnlineStatus'
 import { AppError } from '@/core/http/errors'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
@@ -32,6 +33,7 @@ export interface UseWorkoutLogSyncReturn {
 
 export function useWorkoutLogSync(): UseWorkoutLogSyncReturn {
   const { isOnline } = useOnlineStatus()
+  const { isPwaStandalone } = useIsPwaStandalone()
   const isSyncing = ref(false)
   const drafts = ref<WorkoutSessionMirrorRecord[]>([])
   const pendingCount = computed(() => drafts.value.length)
@@ -40,7 +42,10 @@ export function useWorkoutLogSync(): UseWorkoutLogSyncReturn {
   const isSyncEnabled = computed(() =>
     syncSettingsStore.isSyncEnabled(SystemModuleCode.WORKOUT_LOG),
   )
-  const shouldUseOnlinePath = computed(() => isOnline.value && isSyncEnabled.value)
+  // 非 PWA standalone 一律強制走線上路徑，不看同步開關；真的斷線就讓 API 呼叫失敗，不 fallback 寫本地。
+  const shouldUseOnlinePath = computed(() =>
+    isPwaStandalone.value ? isOnline.value && isSyncEnabled.value : true,
+  )
 
   const refreshDrafts = async (): Promise<void> => {
     drafts.value = await listPending()
