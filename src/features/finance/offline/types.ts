@@ -1,0 +1,146 @@
+import type {
+  AccountNature,
+  AccountType,
+  BudgetPeriodType,
+  CategoryType,
+  GoalStatus,
+} from '../types'
+
+/**
+ * Finance 五個子項目（Account/Category/Budget/Goal/Transaction）都已拉齊成跟其他模組一致的
+ * 逐筆待送出佇列模型：
+ * - `pending_create`：本機新建立、還沒有 `serverId`，等待推送。
+ * - `pending_update`：已經同步過（有 `serverId`）但本機又修改，等待推送更新。
+ * - `synced`：已成功推上伺服器，且沒有待送出的異動。
+ * - `blocked`：推送時遇到 403，需要使用者手動重試（見 useModuleSyncMode.ts 其他模組的同一套語意）。
+ * Account 不支援真正刪除（只有 close/reactivate，本質是欄位更新），所以不需要 `pending_delete`；
+ * 其餘四個子項目都支援真正刪除，多一個 `pending_delete`。
+ */
+export type FinanceAccountSyncStatus = 'synced' | 'pending_create' | 'pending_update' | 'blocked'
+/** Category 支援真正刪除，所以比 Account 多一個 `pending_delete`。 */
+export type FinanceCategorySyncStatus =
+  | 'synced'
+  | 'pending_create'
+  | 'pending_update'
+  | 'pending_delete'
+  | 'blocked'
+/** Budget 支援真正刪除，跟 Category 同一套五態。 */
+export type FinanceBudgetSyncStatus =
+  | 'synced'
+  | 'pending_create'
+  | 'pending_update'
+  | 'pending_delete'
+  | 'blocked'
+/** Goal 支援真正刪除，跟 Category/Budget 同一套五態。 */
+export type FinanceGoalSyncStatus =
+  | 'synced'
+  | 'pending_create'
+  | 'pending_update'
+  | 'pending_delete'
+  | 'blocked'
+/** Transaction 支援真正刪除，跟 Category/Budget/Goal 同一套五態。 */
+export type FinanceTransactionSyncStatus =
+  | 'synced'
+  | 'pending_create'
+  | 'pending_update'
+  | 'pending_delete'
+  | 'blocked'
+
+export interface OfflineAccountInput {
+  name: string
+  accountType: AccountType
+  accountNature: AccountNature
+  currency: string
+  initialBalance: number
+  note: string | null
+  creditCardSettings: {
+    creditLimit: number | null
+    billingDay: number | null
+    paymentDueDay: number | null
+  } | null
+}
+
+/**
+ * v1 Local-Only 範圍不含帳戶階層（parent/child、分割）——這塊牽涉 family_balance／leaf 驗證等
+ * 較複雜的規則，多數人離線記帳用不到，先不做（見 README／功能文件的已知限制）。
+ */
+export interface FinanceAccountMirrorRecord extends OfflineAccountInput {
+  clientUuid: string
+  serverId: number | null
+  currentBalance: number
+  isClosed: boolean
+  syncStatus: FinanceAccountSyncStatus
+}
+
+export interface OfflineCategoryInput {
+  name: string
+  categoryType: CategoryType
+  icon: string | null
+  color: string | null
+}
+
+export interface FinanceCategoryMirrorRecord extends OfflineCategoryInput {
+  clientUuid: string
+  serverId: number | null
+  /** 系統分類一律視為已同步，不會進入待送出佇列——見 categoryRepository.ts::buildSeedRecords */
+  isSystem: boolean
+  syncStatus: FinanceCategorySyncStatus
+}
+
+export interface OfflineTransactionInput {
+  accountClientUuid: string
+  categoryClientUuid: string | null
+  transactionType: 'income' | 'expense' | 'transfer' | 'adjustment_add' | 'adjustment_sub'
+  amount: number
+  transactionAt: string
+  merchant: string | null
+  description: string | null
+  note: string | null
+  transferAccountClientUuid: string | null
+}
+
+export interface FinanceTransactionMirrorRecord extends OfflineTransactionInput {
+  clientUuid: string
+  serverId: number | null
+  syncStatus: FinanceTransactionSyncStatus
+}
+
+export interface OfflineBudgetItemInput {
+  categoryClientUuid: string
+  limitAmount: number
+}
+
+/** items 整批內嵌（非獨立 table）：預算明細本來就整批取代，不需要獨立查詢/引用，比照後端 BudgetRead.items 內嵌設計 */
+export interface OfflineBudgetInput {
+  name: string
+  periodType: BudgetPeriodType
+  billingStartDay: number
+  totalLimitAmount: number | null
+  isActive: boolean
+  items: OfflineBudgetItemInput[]
+}
+
+export interface FinanceBudgetMirrorRecord extends OfflineBudgetInput {
+  clientUuid: string
+  serverId: number | null
+  syncStatus: FinanceBudgetSyncStatus
+}
+
+export interface OfflineGoalInput {
+  name: string
+  targetAmount: number
+  linkedAccountClientUuid: string
+  targetDate: string | null
+  note: string | null
+}
+
+/**
+ * `status` 是使用者最後寫入的值；讀取時 active/completed 會依連結帳戶的即時餘額重新推導
+ * （見 offline/linkedGoalSync.ts），archived 是使用者手動設定、不會被自動推翻。
+ */
+export interface FinanceGoalMirrorRecord extends OfflineGoalInput {
+  clientUuid: string
+  serverId: number | null
+  status: GoalStatus
+  syncStatus: FinanceGoalSyncStatus
+}

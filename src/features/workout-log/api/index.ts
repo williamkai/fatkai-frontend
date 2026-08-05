@@ -6,11 +6,20 @@ import type {
   UpdateWorkoutLogData,
   WorkoutLogItem,
   WorkoutLogQueryParams,
+  WorkoutLogSyncItem,
+  WorkoutLogSyncParams,
 } from '../types'
 
 export const workoutLogAPI = {
   create: (data: CreateWorkoutLogData) => {
     return request.post<WorkoutLogItem>('/v1/workout-logs/', data)
+  },
+
+  /** 本地鏡像 Pull sync 用：依 updated_at 游標分頁取得異動場次（含當下 sets、含已刪除） */
+  sync: (params?: WorkoutLogSyncParams) => {
+    return request.get<PaginatedData<WorkoutLogSyncItem>>('/v1/workout-logs/sync', {
+      params,
+    })
   },
 
   list: (params: WorkoutLogQueryParams) => {

@@ -4,6 +4,8 @@ import type { CreateExerciseData, ExerciseItem } from '../types'
 export function createExercise(overrides: Partial<ExerciseItem> = {}): ExerciseItem {
   return {
     id: 1,
+    client_uuid: 'exercise-client-uuid-1',
+    updated_at: '2026-01-01T00:00:00Z',
     name: '平板槓鈴臥推',
     part: '胸',
     exercise_type: '槓鈴',

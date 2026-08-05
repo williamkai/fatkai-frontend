@@ -11,6 +11,8 @@ import type {
 
 export function createAdminExercise(overrides: Partial<AdminExerciseItem> = {}): AdminExerciseItem {
   return {
+    client_uuid: 'admin-exercise-client-uuid-1',
+    updated_at: '2026-01-01T00:00:00Z',
     creator_id: null,
     description: '保持肩胛後收',
     exercise_type: '槓鈴',
@@ -26,6 +28,8 @@ export function createAdminExercise(overrides: Partial<AdminExerciseItem> = {}):
 
 export function createAdminFood(overrides: Partial<AdminFoodItem> = {}): AdminFoodItem {
   return {
+    client_uuid: 'admin-food-client-uuid-1',
+    updated_at: '2026-01-01T00:00:00Z',
     brand: null,
     calories: 165,
     carbohydrates: 0,

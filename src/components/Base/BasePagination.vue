@@ -36,10 +36,18 @@ const activeColorClass = computed(() => {
 </script>
 
 <template>
-  <div v-if="total > 0" class="flex justify-center mt-8">
+  <!--
+    size="small" + pager-count="5"（EP 允許的最小值）：頁數一多（例如食物庫 19+ 頁）預設 pager-count=7
+    會渲染 prev + 7 個頁碼按鈕 + next，在 360px 寬的手機版超出可用寬度，把整個 flex 容器撐寬，
+    連帶讓固定定位的 header/nav 在捲動時跑位。overflow-x-auto 當最後一道防線，真的還是放不下時
+    只讓分頁自己橫向捲動，不會再撐開整頁版面。
+  -->
+  <div v-if="total > 0" class="flex justify-center mt-8 max-w-full overflow-x-auto">
     <el-pagination
       background
       layout="prev, pager, next"
+      size="small"
+      :pager-count="5"
       :total="total"
       :page-size="pageSize"
       :current-page="currentPage"

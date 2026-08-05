@@ -18,6 +18,8 @@ vi.mock('element-plus', () => ({
 function createFood(overrides: Partial<FoodItem> = {}): FoodItem {
   return {
     id: 1,
+    client_uuid: 'food-client-uuid-1',
+    updated_at: '2026-01-01T00:00:00Z',
     display_title: '雞胸肉',
     name: '雞胸肉',
     brand: null,
@@ -56,7 +58,7 @@ describe('useDietBasket', () => {
   it('首次加入建立 BasketItem、保留日期瞬時並計算預覽熱量', () => {
     const state = useDietBasket()
 
-    state.addToBasket(createFood(), '2026-07-25')
+    state.addToBasket(createFood({ image_url: '/media/food/chicken.png' }), '2026-07-25')
 
     expect(state.basket.value).toHaveLength(1)
     expect(state.basket.value[0]).toMatchObject({
@@ -65,6 +67,7 @@ describe('useDietBasket', () => {
       serving_count: 1,
       calories: 123.45,
       unit: 'g',
+      image_url: '/media/food/chicken.png',
     })
     expect(new Date(state.basket.value[0]!.record_at!).toISOString()).toBe(
       '2026-07-25T04:05:00.000Z',

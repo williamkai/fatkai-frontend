@@ -9,9 +9,15 @@ const props = withDefaults(
     food: FoodItem
     /** emoji 或圖片 URL（http(s)、/ 開頭 public、副檔名） */
     icon?: string
+    /** 離線模式下由外層算好「這筆能不能在本機直接刪除」，蓋過下方線上模式的 canDelete 判斷；
+     *  線上模式不傳，維持既有的 creator/admin 判斷 */
+    localDeletable?: boolean
   }>(),
   {
     icon: '/images/library/healthy-food.png',
+    // Vue 對 optional boolean prop 完全沒傳時預設會 coerce 成 false，不是 undefined；
+    // 這裡要保留三態語意（undefined = 走線上 canDelete 判斷），必須明確給 undefined 當預設值。
+    localDeletable: undefined,
   },
 )
 
@@ -28,6 +34,7 @@ const emit = defineEmits<{
 const authStore = useAuthStore()
 const isPrivate = computed(() => !props.food.is_public)
 const canDelete = computed(() => {
+  if (props.localDeletable !== undefined) return props.localDeletable
   if (authStore.isAdmin) return true
   const myId = authStore.user?.id
   const creatorId = props.food.creator_id
@@ -69,7 +76,15 @@ const macroCalorieBarWidth = computed(() => {
     <!-- 圖片區：底色襯底，圖片固定尺寸置中留白，不隨卡片寬度拉伸 -->
     <div class="bg-gray-50 dark:bg-zinc-900/40 relative flex items-center justify-center py-5">
       <div class="w-22 h-22 rounded-xl overflow-hidden shrink-0 shadow-sm">
-        <img v-if="isIconImageUrl" :src="displayIcon" alt="" class="w-full h-full object-cover" />
+        <el-image
+          v-if="isIconImageUrl"
+          :src="displayIcon"
+          :preview-src-list="[displayIcon]"
+          preview-teleported
+          fit="cover"
+          alt=""
+          class="w-full h-full"
+        />
         <div
           v-else
           :class="`w-full h-full bg-linear-to-r ${gradientClass} flex items-center justify-center text-4xl`"

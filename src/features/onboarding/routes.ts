@@ -45,6 +45,16 @@ const routes: RouteRecordRaw[] = [
           skipGenderGate: true,
         },
       },
+      {
+        path: 'sync-preference',
+        name: 'OnboardingSyncPreference',
+        component: () => import('./views/OnboardingSyncPreferenceView.vue'),
+        meta: {
+          title: '同步設定',
+          skipGenderGate: true,
+          skipSyncPreferenceGate: true,
+        },
+      },
     ],
   },
 ]

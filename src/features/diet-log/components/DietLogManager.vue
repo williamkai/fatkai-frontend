@@ -1,9 +1,18 @@
 <script setup lang="ts">
 /** 本元件為飲食選餐抽屜展示層；狀態與 async 由 useDietLogManagerFlow 提供 */
 import { DIET_LOG_BATCH_MAX_ITEMS, NUTRITION_INPUT } from '@/core/constants'
+import { isIconImageUrlString } from '@/core/utils/iconDisplay'
+import { resolveApiUrl } from '@/core/utils/url'
 import { formatCalories, previewLoggedCalories } from '@/features/diet-log/utils/nutrition'
 import type { FoodItem, FoodQueryParams, CreateFoodData } from '@/features/food-library/types'
 import type { BasketItem } from '../types'
+
+/** 同 FoodCard.vue／FoodListItem.vue 的慣例：沒有上傳圖片時退回預設食物圖示 */
+const FOOD_ICON_FALLBACK = '/images/library/healthy-food.png'
+const foodDisplayIcon = (imageUrl: string | null | undefined): string =>
+  imageUrl ? resolveApiUrl(imageUrl) : FOOD_ICON_FALLBACK
+const isFoodImageUrl = (imageUrl: string | null | undefined): boolean =>
+  isIconImageUrlString(foodDisplayIcon(imageUrl))
 
 const props = defineProps<{
   visible: boolean
@@ -145,31 +154,44 @@ const toggleBasketExpanded = (): void => {
             type="button"
             :aria-label="`加入 ${food.display_title || food.name}`"
             @click="emit('add-to-basket', food)"
-            class="group w-full text-left bg-white dark:bg-zinc-900 p-4 rounded-2xl border border-gray-100 dark:border-zinc-800 shadow-sm cursor-pointer active:scale-[0.98] transition-all hover:border-indigo-300 dark:hover:border-indigo-700"
+            class="group w-full text-left bg-white dark:bg-zinc-900 p-4 rounded-2xl border border-gray-100 dark:border-zinc-800 shadow-sm cursor-pointer active:scale-[0.98] transition-all hover:border-indigo-300 dark:hover:border-indigo-700 flex gap-3"
           >
-            <div class="flex items-start gap-2 mb-1 min-w-0">
-              <FoodNameBrandStack
-                :name="food.name"
-                :brand="food.brand"
-                class="flex-1 min-w-0"
-                tag-class="font-bold text-gray-800 dark:text-gray-100 leading-snug"
+            <div
+              class="w-14 h-14 rounded-xl bg-gray-50 dark:bg-zinc-800 flex items-center justify-center overflow-hidden shrink-0"
+            >
+              <img
+                v-if="isFoodImageUrl(food.image_url)"
+                :src="foodDisplayIcon(food.image_url)"
+                alt=""
+                class="h-full w-full object-cover"
               />
-              <span
-                v-if="!food.is_public"
-                class="shrink-0 px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400"
-              >
-                我的
-              </span>
+              <span v-else class="text-2xl">{{ foodDisplayIcon(food.image_url) }}</span>
             </div>
-            <div class="flex items-center justify-between gap-2 text-xs text-gray-400">
-              <span class="truncate">{{ food.serving_amount }}{{ food.serving_unit }}</span>
-              <div class="text-right shrink-0">
+            <div class="flex-1 min-w-0">
+              <div class="flex items-start gap-2 mb-1 min-w-0">
+                <FoodNameBrandStack
+                  :name="food.name"
+                  :brand="food.brand"
+                  class="flex-1 min-w-0"
+                  tag-class="font-bold text-gray-800 dark:text-gray-100 leading-snug"
+                />
                 <span
-                  class="block font-black text-lg text-indigo-600 dark:text-indigo-400 leading-none"
+                  v-if="!food.is_public"
+                  class="shrink-0 px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400"
                 >
-                  {{ food.calories }}
+                  我的
                 </span>
-                <span class="text-[10px] text-gray-400 font-bold">kcal</span>
+              </div>
+              <div class="flex items-center justify-between gap-2 text-xs text-gray-400">
+                <span class="truncate">{{ food.serving_amount }}{{ food.serving_unit }}</span>
+                <div class="text-right shrink-0">
+                  <span
+                    class="block font-black text-lg text-indigo-600 dark:text-indigo-400 leading-none"
+                  >
+                    {{ food.calories }}
+                  </span>
+                  <span class="text-[10px] text-gray-400 font-bold">kcal</span>
+                </div>
               </div>
             </div>
           </button>
@@ -258,6 +280,18 @@ const toggleBasketExpanded = (): void => {
                 >
                   <el-icon><i-ep-delete /></el-icon>
                 </button>
+
+                <div
+                  class="w-10 h-10 rounded-lg bg-gray-50 dark:bg-zinc-800 flex items-center justify-center overflow-hidden shrink-0"
+                >
+                  <img
+                    v-if="isFoodImageUrl(item.image_url)"
+                    :src="foodDisplayIcon(item.image_url)"
+                    alt=""
+                    class="h-full w-full object-cover"
+                  />
+                  <span v-else class="text-lg">{{ foodDisplayIcon(item.image_url) }}</span>
+                </div>
 
                 <div class="flex-1 min-w-0">
                   <FoodNameBrandStack

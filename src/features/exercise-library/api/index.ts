@@ -4,6 +4,8 @@ import type {
   CreateExerciseData,
   ExerciseItem,
   ExerciseQueryParams,
+  ExerciseSyncItem,
+  ExerciseSyncParams,
   UpdateExerciseData,
 } from '../types'
 
@@ -14,6 +16,13 @@ export const exerciseAPI = {
 
   list: (params?: ExerciseQueryParams) => {
     return request.get<PaginatedData<ExerciseItem>>('/v1/exercises/', {
+      params,
+    })
+  },
+
+  /** 本地目錄快取 Pull sync 用：依 updated_at 游標分頁取得異動（所有 Public + 自己的 Private，含已刪除） */
+  sync: (params?: ExerciseSyncParams) => {
+    return request.get<PaginatedData<ExerciseSyncItem>>('/v1/exercises/sync', {
       params,
     })
   },

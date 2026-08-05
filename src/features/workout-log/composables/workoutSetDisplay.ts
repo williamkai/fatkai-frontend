@@ -1,7 +1,7 @@
 import type { WorkoutSetItem } from '../types'
 
-/** 單組動作顯示文字（例如「45kg × 10 @RPE 8」） */
-export function formatWorkoutSetLine(set: WorkoutSetItem): string {
+/** 單組動作顯示文字（例如「45kg × 10 @RPE 8」）；只用到 weight/reps/rpe，型別放寬供健身儀表板本地計算重用 */
+export function formatWorkoutSetLine(set: Pick<WorkoutSetItem, 'weight' | 'reps' | 'rpe'>): string {
   const rpeStr = set.rpe != null ? ` @RPE ${set.rpe}` : ''
   return `${set.weight}kg × ${set.reps}${rpeStr}`
 }

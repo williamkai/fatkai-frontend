@@ -55,8 +55,8 @@ const tabClass = (active: boolean): string =>
       class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 lg:hidden"
     >
       <RouterLink v-for="item in flatLinks" :key="item.path" :to="item.path" :class="cardClass">
-        <component
-          :is="resolveNavIcon(item.name)"
+        <img
+          :src="resolveNavIcon(item.name)"
           class="h-8 w-8 text-indigo-600 dark:text-indigo-400"
         />
         <div>
@@ -94,8 +94,8 @@ const tabClass = (active: boolean): string =>
           :to="item.path"
           :class="cardClass"
         >
-          <component
-            :is="resolveNavIcon(item.name)"
+          <img
+            :src="resolveNavIcon(item.name)"
             class="h-8 w-8 text-indigo-600 dark:text-indigo-400"
           />
           <div>

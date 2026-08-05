@@ -44,5 +44,8 @@ export default defineConfig({
     },
     environment: 'jsdom',
     include: ['src/**/*.spec.ts'],
+    // 全量平行跑測試時 CPU 競爭會拉長真實 macrotask 耗時（見 useBodyMetricPage.spec.ts 等檔案
+    // 依賴 Dexie liveQuery 真實排程的 waitUntil helper），預設 5000ms 在滿載時偶爾不夠用。
+    testTimeout: 15000,
   },
 })

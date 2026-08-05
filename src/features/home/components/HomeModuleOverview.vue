@@ -40,17 +40,17 @@ const moduleSections = computed(() =>
       <h2
         class="text-2xl sm:text-3xl xl:text-4xl font-black tracking-tight text-gray-950 dark:text-white"
       >
-        功能懶人索引
+        基本功能導覽
       </h2>
       <p
         class="text-sm sm:text-base md:text-lg text-gray-600 dark:text-gray-400 max-w-2xl xl:max-w-3xl mx-auto leading-relaxed"
       >
-        先分類瞄一眼，看看有沒有喜歡的；細節與權限請交給
+        以下依用途分類，想看完整操作說明可以點進
         <RouterLink
           :to="{ name: 'Guide' }"
           class="text-indigo-600 dark:text-indigo-400 font-bold hover:underline"
           >使用指南</RouterLink
-        >，它比較有耐心。
+        >。
       </p>
     </div>
 

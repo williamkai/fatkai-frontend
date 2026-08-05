@@ -40,6 +40,10 @@ watch(
         <BaseCard>
           <UserDietSearchKeywordsForm />
         </BaseCard>
+        <BaseCard class="mt-4">
+          <h3 class="text-sm font-bold text-gray-700 dark:text-gray-200 mb-3">離線同步</h3>
+          <SyncSettingsForm />
+        </BaseCard>
       </el-tab-pane>
     </el-tabs>
   </div>

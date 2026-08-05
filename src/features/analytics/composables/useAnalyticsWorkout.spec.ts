@@ -1,6 +1,9 @@
+import 'fake-indexeddb/auto'
+
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { offlineDb } from '@/core/offline/db'
 import type { ApiResponse } from '@/core/types'
 import { SystemModuleCode } from '@/core/types'
 import type {
@@ -22,6 +25,9 @@ const mocks = vi.hoisted(() => ({
   hasModule: vi.fn(),
   showComposableApiErrorToast: vi.fn(),
   warning: vi.fn(),
+  // 純物件（非 Vue ref）：mount 前設定初始值即可，見 useLocalMirrorPreference.spec.ts 的同類註解。
+  // 這份測試檔專測「已同步」讀取路徑；本機分支另有獨立 describe 覆蓋。
+  shouldUseLocalMirror: { value: false },
 }))
 
 vi.mock('../api', () => ({
@@ -45,6 +51,10 @@ vi.mock('element-plus', () => ({
   ElMessage: {
     warning: mocks.warning,
   },
+}))
+
+vi.mock('@/core/offline/useModuleSyncMode', () => ({
+  useModuleSyncMode: () => ({ shouldReadLocalMirror: mocks.shouldUseLocalMirror }),
 }))
 
 interface MountedAnalyticsWorkout {
@@ -72,6 +82,7 @@ function mountAnalyticsWorkout(): MountedAnalyticsWorkout {
 describe('useAnalyticsWorkout', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mocks.shouldUseLocalMirror.value = false
     mocks.hasModule.mockReturnValue(true)
     mocks.getWorkoutFiltersMetadata.mockResolvedValue(createApiResponse(createWorkoutMetadata()))
     mocks.getWorkoutDashboard.mockResolvedValue(createApiResponse(createWorkoutDashboard()))
@@ -281,6 +292,89 @@ describe('useAnalyticsWorkout', () => {
     expect(mocks.getWorkoutDashboard).not.toHaveBeenCalled()
     expect(mocks.warning).toHaveBeenCalledTimes(2)
     expect(state.isLoading.value).toBe(false)
+    unmount()
+  })
+})
+
+describe('useAnalyticsWorkout（本機優先分支：shouldUseLocalMirror = true）', () => {
+  beforeEach(async () => {
+    vi.clearAllMocks()
+    await offlineDb.workoutSessionMirror.clear()
+    await offlineDb.exerciseCatalogMirror.clear()
+    mocks.shouldUseLocalMirror.value = true
+    mocks.hasModule.mockReturnValue(true)
+  })
+
+  it('掛載時讀本地鏡像計算 metadata／dashboard，不呼叫線上 API', async () => {
+    await offlineDb.workoutSessionMirror.put({
+      clientUuid: 'session-1',
+      serverId: 1,
+      title: '腿部訓練',
+      note: null,
+      startTime: '2026-07-15T04:00:00Z',
+      endTime: '2026-07-15T05:00:00Z',
+      sets: [
+        {
+          exerciseServerId: 3,
+          exerciseClientUuid: null,
+          exerciseName: '深蹲',
+          exercisePart: '腿',
+          weight: 60,
+          reps: 8,
+          rpe: 8,
+          restSeconds: 90,
+        },
+      ],
+      syncStatus: 'synced',
+    })
+    const { state, unmount } = mountAnalyticsWorkout()
+    state.updateFilters({ startDate: '2026-07-01', endDate: '2026-07-31' })
+
+    await state.applyFilters()
+
+    expect(mocks.getWorkoutFiltersMetadata).not.toHaveBeenCalled()
+    expect(mocks.getWorkoutDashboard).not.toHaveBeenCalled()
+    expect(state.metadata.value?.session_titles).toEqual(['腿部訓練'])
+    expect(state.dashboard.value?.parts_progress[0]?.exercises[0]?.exercise_id).toBe(3)
+    expect(
+      state.dashboard.value?.parts_progress[0]?.exercises[0]?.daily_records[0]?.total_volume,
+    ).toBe(480)
+    unmount()
+  })
+
+  it('篩選套用在本機計算上：min_weight_thresholds 生效', async () => {
+    await offlineDb.workoutSessionMirror.put({
+      clientUuid: 'session-1',
+      serverId: 1,
+      title: '腿部訓練',
+      note: null,
+      startTime: '2026-07-15T04:00:00Z',
+      endTime: '2026-07-15T05:00:00Z',
+      sets: [
+        {
+          exerciseServerId: 3,
+          exerciseClientUuid: null,
+          exerciseName: '深蹲',
+          exercisePart: '腿',
+          weight: 40,
+          reps: 8,
+          rpe: 8,
+          restSeconds: 90,
+        },
+      ],
+      syncStatus: 'synced',
+    })
+    const { state, unmount } = mountAnalyticsWorkout()
+    state.updateFilters({
+      startDate: '2026-07-01',
+      endDate: '2026-07-31',
+      exerciseIds: [3],
+    })
+    state.applyMinWeightThresholds({ 3: 60 })
+
+    await state.applyFilters()
+
+    expect(state.dashboard.value?.parts_progress).toEqual([])
     unmount()
   })
 })

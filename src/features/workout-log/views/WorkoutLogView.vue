@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { formatUtcIsoToLocalYmd } from '@/core/utils/date'
+import { CUSTOM_LOG_LIST_PAGE_SIZE } from '../composables/useWorkoutLog'
 
 const {
   loading,
   logs,
   isRangeIncomplete,
+  customListPage,
+  customPagedLogs,
   viewMode,
   anchorDate,
   dateRange,
@@ -89,7 +92,7 @@ const {
           />
 
           <BaseCard
-            v-for="log in logs"
+            v-for="log in customPagedLogs"
             :key="log.id"
             hoverable
             role="button"
@@ -139,6 +142,14 @@ const {
               </button>
             </div>
           </BaseCard>
+
+          <BasePagination
+            v-if="logs.length > CUSTOM_LOG_LIST_PAGE_SIZE"
+            :total="logs.length"
+            :page-size="CUSTOM_LOG_LIST_PAGE_SIZE"
+            v-model:current-page="customListPage"
+            theme="orange"
+          />
         </div>
       </div>
     </div>

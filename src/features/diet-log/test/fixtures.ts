@@ -9,6 +9,8 @@ import type {
 
 export function createDietLogItem(overrides: Partial<DietLogItem> = {}): DietLogItem {
   return {
+    client_uuid: 'diet-log-client-uuid-1',
+    updated_at: '2026-01-01T00:00:00Z',
     display_title: '雞胸肉',
     food_item_id: 10,
     id: 1,
@@ -71,6 +73,8 @@ export function createDietDashboard(
 
 export function createDietFood(overrides: Partial<FoodItem> = {}): FoodItem {
   return {
+    client_uuid: 'diet-food-client-uuid-1',
+    updated_at: '2026-01-01T00:00:00Z',
     brand: '測試品牌',
     calories: 120,
     carbohydrates: 3,

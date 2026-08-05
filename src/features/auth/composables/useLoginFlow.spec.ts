@@ -6,6 +6,7 @@ import type { TokenPayload, UserInfo } from '../types'
 import { useLoginFlow, type UseLoginFlowReturn } from './useLoginFlow'
 
 const mocks = vi.hoisted(() => ({
+  ensureLocalMirrorOwnership: vi.fn(),
   googleLogin: vi.fn(),
   login: vi.fn(),
   loginSuccess: vi.fn(),
@@ -24,6 +25,10 @@ vi.mock('./useAuth', () => ({
 
 vi.mock('./redirectAfterAuthLogin', () => ({
   redirectAfterAuthLogin: mocks.redirectAfterAuthLogin,
+}))
+
+vi.mock('@/core/offline/localMirrorOwnership', () => ({
+  ensureLocalMirrorOwnership: mocks.ensureLocalMirrorOwnership,
 }))
 
 vi.mock('@/stores/auth', () => ({
@@ -124,6 +129,7 @@ describe('useLoginFlow', () => {
       turnstile_token: 'turnstile-token',
     })
     expect(mocks.loginSuccess).toHaveBeenCalledWith(payload)
+    expect(mocks.ensureLocalMirrorOwnership).toHaveBeenCalledWith(payload.user.user_uuid)
     expect(mocks.redirectAfterAuthLogin).toHaveBeenCalledWith(payload.user)
     expect(resetTurnstile).not.toHaveBeenCalled()
     unmount()
@@ -143,6 +149,7 @@ describe('useLoginFlow', () => {
     expect(state.loginForm.password).toBe('')
     expect(resetTurnstile).toHaveBeenCalledTimes(1)
     expect(mocks.loginSuccess).not.toHaveBeenCalled()
+    expect(mocks.ensureLocalMirrorOwnership).not.toHaveBeenCalled()
     expect(mocks.redirectAfterAuthLogin).not.toHaveBeenCalled()
     unmount()
   })

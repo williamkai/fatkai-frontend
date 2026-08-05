@@ -66,6 +66,7 @@ export function useWorkoutSession(): UseWorkoutSessionReturn {
       exercise_id: ex.id,
       name: ex.name,
       part: ex.part ?? '',
+      image_url: ex.image_url ?? null,
       sets: [
         { _tempId: nextTempId(), exercise_id: ex.id, weight: 0, reps: 1, rpe: 8, rest_seconds: 0 },
       ],

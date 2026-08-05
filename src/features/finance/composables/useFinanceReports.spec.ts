@@ -1,6 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h, nextTick } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { FinanceCategoryMirrorRecord, FinanceTransactionMirrorRecord } from '../offline/types'
 import type { MonthlyReport } from '../types'
 import { createMonthlyReport, createTrendReport } from '../test/fixtures'
 import { useFinanceReports, type UseFinanceReportsReturn } from './useFinanceReports'
@@ -9,6 +10,10 @@ const mocks = vi.hoisted(() => ({
   getMonthly: vi.fn(),
   getTrend: vi.fn(),
   showComposableApiErrorToast: vi.fn(),
+  // 純物件（非 Vue ref）：mount 前設定初始值即可，見 useExerciseSelector.spec.ts 的同類註解。
+  shouldUseLocalMirror: { value: false },
+  listLocalTransactions: vi.fn(),
+  listLocalCategories: vi.fn(),
 }))
 
 vi.mock('../api', () => ({
@@ -21,6 +26,54 @@ vi.mock('../api', () => ({
 vi.mock('@/core/ui/appErrorFeedback', () => ({
   showComposableApiErrorToast: mocks.showComposableApiErrorToast,
 }))
+
+vi.mock('./useFinanceAccessMode', () => ({
+  useFinanceAccessMode: () => ({ shouldReadLocalMirror: mocks.shouldUseLocalMirror }),
+}))
+
+vi.mock('../offline/transactionRepository', () => ({
+  listTransactions: mocks.listLocalTransactions,
+}))
+
+vi.mock('../offline/categoryRepository', () => ({
+  listCategories: mocks.listLocalCategories,
+}))
+
+function createLocalTransaction(
+  overrides: Partial<FinanceTransactionMirrorRecord> = {},
+): FinanceTransactionMirrorRecord {
+  return {
+    clientUuid: 'tx-uuid',
+    serverId: null,
+    syncStatus: 'synced',
+    accountClientUuid: 'account-uuid',
+    categoryClientUuid: null,
+    transactionType: 'expense',
+    amount: 100,
+    transactionAt: '2026-07-10T05:00:00Z',
+    merchant: null,
+    description: null,
+    note: null,
+    transferAccountClientUuid: null,
+    ...overrides,
+  }
+}
+
+function createLocalCategory(
+  overrides: Partial<FinanceCategoryMirrorRecord> = {},
+): FinanceCategoryMirrorRecord {
+  return {
+    clientUuid: 'category-uuid',
+    serverId: null,
+    isSystem: false,
+    syncStatus: 'synced',
+    name: '分類',
+    categoryType: 'expense',
+    icon: null,
+    color: null,
+    ...overrides,
+  }
+}
 
 interface Deferred<T> {
   promise: Promise<T>
@@ -54,8 +107,11 @@ describe('useFinanceReports', () => {
     vi.clearAllMocks()
     vi.useFakeTimers()
     vi.setSystemTime(new Date('2026-07-25T04:00:00Z'))
+    mocks.shouldUseLocalMirror.value = false
     mocks.getMonthly.mockResolvedValue({ result: true, data: createMonthlyReport() })
     mocks.getTrend.mockResolvedValue({ result: true, data: createTrendReport() })
+    mocks.listLocalTransactions.mockResolvedValue([])
+    mocks.listLocalCategories.mockResolvedValue([])
   })
 
   afterEach(() => {
@@ -128,5 +184,124 @@ describe('useFinanceReports', () => {
     expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(monthlyError, '月報表載入失敗')
     expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(trendError, '趨勢報表載入失敗')
     unmount()
+  })
+
+  describe('本地優先讀取（Local-Only 或本機優先偏好）', () => {
+    beforeEach(() => {
+      mocks.shouldUseLocalMirror.value = true
+      mocks.listLocalCategories.mockResolvedValue([
+        createLocalCategory({ clientUuid: 'cat-food', name: '餐飲' }),
+        createLocalCategory({ clientUuid: 'cat-transport', name: '交通' }),
+      ])
+      mocks.listLocalTransactions.mockResolvedValue([
+        // 7 月收入，未分類
+        createLocalTransaction({
+          clientUuid: 'tx-income',
+          transactionType: 'income',
+          amount: 50000,
+          transactionAt: '2026-07-05T01:00:00Z', // TPE 07-05 09:00
+        }),
+        // 7 月支出，餐飲
+        createLocalTransaction({
+          clientUuid: 'tx-food',
+          transactionType: 'expense',
+          categoryClientUuid: 'cat-food',
+          amount: 12000,
+          transactionAt: '2026-07-10T05:00:00Z', // TPE 07-10 13:00
+        }),
+        // 7 月支出，交通
+        createLocalTransaction({
+          clientUuid: 'tx-transport',
+          transactionType: 'expense',
+          categoryClientUuid: 'cat-transport',
+          amount: 3000,
+          transactionAt: '2026-07-20T10:00:00Z', // TPE 07-20 18:00
+        }),
+        // 轉帳不算收支，兩份報表都應該被排除
+        createLocalTransaction({
+          clientUuid: 'tx-transfer',
+          transactionType: 'transfer',
+          amount: 500,
+          transactionAt: '2026-07-12T01:00:00Z',
+        }),
+        // 6 月支出，趨勢報表才看得到，月報表應排除
+        createLocalTransaction({
+          clientUuid: 'tx-june',
+          transactionType: 'expense',
+          amount: 999,
+          transactionAt: '2026-06-30T10:00:00Z', // TPE 06-30 18:00
+        }),
+      ])
+    })
+
+    it('月報表直接從本地鏡像重算，不打 API', async () => {
+      const { state, unmount } = mountReports()
+      await flushPromises()
+
+      expect(mocks.getMonthly).not.toHaveBeenCalled()
+      expect(state.monthlyReport.value).toEqual({
+        year: 2026,
+        month: 7,
+        total_income: 50000,
+        total_expense: 15000,
+        balance: 35000,
+        income_breakdown: [
+          {
+            category_id: null,
+            category_name: '未分類',
+            category_icon: null,
+            category_color: null,
+            amount: 50000,
+            percentage: 100,
+          },
+        ],
+        expense_breakdown: [
+          {
+            category_id: expect.any(Number),
+            category_name: '餐飲',
+            category_icon: null,
+            category_color: null,
+            amount: 12000,
+            percentage: 80,
+          },
+          {
+            category_id: expect.any(Number),
+            category_name: '交通',
+            category_icon: null,
+            category_color: null,
+            amount: 3000,
+            percentage: 20,
+          },
+        ],
+      })
+      unmount()
+    })
+
+    it('趨勢報表把 6 月支出算進去，不打 API', async () => {
+      const { state, unmount } = mountReports()
+      await flushPromises()
+
+      expect(mocks.getTrend).not.toHaveBeenCalled()
+      const months = state.trendReport.value?.months ?? []
+      expect(months.map((m) => `${m.year}-${m.month}`)).toEqual([
+        '2026-2',
+        '2026-3',
+        '2026-4',
+        '2026-5',
+        '2026-6',
+        '2026-7',
+      ])
+      expect(months.find((m) => m.month === 6)).toMatchObject({
+        income: 0,
+        expense: 999,
+        balance: -999,
+      })
+      expect(months.find((m) => m.month === 7)).toMatchObject({
+        income: 50000,
+        expense: 15000,
+        balance: 35000,
+      })
+      unmount()
+    })
   })
 })

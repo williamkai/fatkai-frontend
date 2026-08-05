@@ -128,44 +128,30 @@ export function useAdminModule(options?: UseAdminModuleOptions): UseAdminModuleR
   }
 
   // --- 審核 ---
-  const accessLogs = ref<UserModuleAccessItem[]>([])
-  const isLoadingLogs = ref(false)
   const isSavingAccess = ref(false)
-  const totalLogs = ref(0)
-  const logParams = reactive<AccessLogQueryParams>({
-    page: 1,
-    per_page: 10,
-    status: '',
-  })
 
-  let accessLogsFetchGen = 0
-
-  const fetchAccessLogs = async (): Promise<void> => {
-    const gen = ++accessLogsFetchGen
-    isLoadingLogs.value = true
-    try {
-      const params = { ...logParams }
-      if (!params.status) delete params.status
-      const res = await adminModuleAPI.listAccessLogs(params)
-      if (gen !== accessLogsFetchGen) return
-      if (res.result) {
-        accessLogs.value = res.data.items
-        totalLogs.value = res.data.total
-      }
-    } catch (error) {
-      if (gen !== accessLogsFetchGen) return
-      accessLogs.value = [] // 發生錯誤時清空資料
-      totalLogs.value = 0
-      showComposableApiErrorToast(error, '載入審核清單失敗', { silentCodes: ['RES_NOT_FOUND'] })
-    } finally {
-      if (gen === accessLogsFetchGen) isLoadingLogs.value = false
-    }
+  // status 為空字串時不送這個 query key，語意上等同「不篩選」
+  const listAccessLogs = (params: AccessLogQueryParams) => {
+    const cleaned = { ...params }
+    if (!cleaned.status) delete cleaned.status
+    return adminModuleAPI.listAccessLogs(cleaned)
   }
+
+  const {
+    list: accessLogs,
+    total: totalLogs,
+    isLoading: isLoadingLogs,
+    queryParams: logParams,
+    fetchData: fetchAccessLogs,
+    handleSearch: searchAccessLogs,
+  } = useBaseList<UserModuleAccessItem, AccessLogQueryParams>(
+    { list: listAccessLogs },
+    { page: 1, per_page: 10, status: '' },
+  )
 
   const changeLogStatus = (status: string): void => {
     logParams.status = status
-    logParams.page = 1
-    void fetchAccessLogs()
+    searchAccessLogs()
   }
 
   const grantModule = async (userId: number, moduleCode: string): Promise<void> => {

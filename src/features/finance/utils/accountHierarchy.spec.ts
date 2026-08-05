@@ -10,6 +10,7 @@ import {
 function createAccount(overrides: Partial<AccountItem> = {}): AccountItem {
   return {
     id: 1,
+    client_uuid: 'fixture-account-uuid-1',
     name: '現金帳戶',
     account_type: 'cash',
     account_nature: 'asset',
@@ -33,6 +34,7 @@ function createAccount(overrides: Partial<AccountItem> = {}): AccountItem {
 function createGoal(overrides: Partial<GoalItem> = {}): GoalItem {
   return {
     id: 1,
+    client_uuid: 'fixture-goal-uuid-1',
     name: '緊急預備金',
     target_amount: 100000,
     current_amount: 0,

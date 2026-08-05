@@ -15,12 +15,17 @@ const mocks = vi.hoisted(() => ({
   refresh: vi.fn(),
   showComposableApiErrorToast: vi.fn(),
   warning: vi.fn(),
+  writeProfileSnapshot: vi.fn(),
 }))
 
 vi.mock('@/features/auth/api', () => ({
   authAPI: {
     refresh: mocks.refresh,
   },
+}))
+
+vi.mock('@/core/offline/profileSnapshotCache', () => ({
+  writeProfileSnapshot: mocks.writeProfileSnapshot,
 }))
 
 vi.mock('@/core/ui/appErrorFeedback', () => ({
@@ -204,5 +209,13 @@ describe('userDetailSession', () => {
         active_modules: ['FINANCE'],
       }),
     )
+  })
+
+  it('套用 UserDetail 時 best-effort 寫入離線 profile 快照', () => {
+    const detail = createUserDetail()
+
+    applyUserDetailToAuthStore(detail)
+
+    expect(mocks.writeProfileSnapshot).toHaveBeenCalledWith('user-7', detail.profile)
   })
 })

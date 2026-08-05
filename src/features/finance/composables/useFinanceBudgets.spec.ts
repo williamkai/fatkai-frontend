@@ -1,13 +1,23 @@
+import 'fake-indexeddb/auto'
+
 import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
 import { defineComponent, h, reactive, ref, type Ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { offlineDb } from '@/core/offline/db'
+import { localIdFromClientUuid } from '@/core/offline/localId'
+import { SystemModuleCode } from '@/core/types'
+import { useAuthStore } from '@/stores/auth'
+import { useSyncSettingsStore } from '@/stores/syncSettings'
+import type { FinanceBudgetMirrorRecord, FinanceCategoryMirrorRecord } from '../offline/types'
 import type { BudgetItem, BudgetSummaryRead } from '../types'
 import { createBudgetPayload, createBudgetSummary, createFinanceBudget } from '../test/fixtures'
 import { useFinanceBudgets, type UseFinanceBudgetsReturn } from './useFinanceBudgets'
 
 const mocks = vi.hoisted(() => ({
-  baseDelete: vi.fn(),
+  confirmAndDelete: vi.fn(),
   create: vi.fn(),
+  delete: vi.fn(),
   error: vi.fn(),
   fetchData: vi.fn(),
   listActiveSummaries: vi.fn(),
@@ -15,16 +25,29 @@ const mocks = vi.hoisted(() => ({
   success: vi.fn(),
   update: vi.fn(),
   useBaseList: vi.fn(),
+  // 純物件（非 Vue ref）：mount 前設定初始值即可，見 useLocalMirrorPreference.spec.ts 的同類註解。
+  shouldUseLocalMirror: { value: false },
+}))
+
+vi.mock('@/core/offline/useLocalMirrorPreference', () => ({
+  useLocalMirrorPreference: () => ({ shouldUseLocalMirror: mocks.shouldUseLocalMirror }),
+}))
+vi.mock('@/core/offline/useIsPwaStandalone', () => ({
+  useIsPwaStandalone: () => ({ isPwaStandalone: { value: true } }),
 }))
 
 vi.mock('@/composables/useBaseList', () => ({
   useBaseList: mocks.useBaseList,
 }))
 
+vi.mock('@/core/ui/confirmDelete', () => ({
+  confirmAndDelete: mocks.confirmAndDelete,
+}))
+
 vi.mock('../api', () => ({
   financeBudgetAPI: {
     create: mocks.create,
-    delete: vi.fn(),
+    delete: mocks.delete,
     list: vi.fn(),
     listActiveSummaries: mocks.listActiveSummaries,
     update: mocks.update,
@@ -41,6 +64,47 @@ vi.mock('element-plus', () => ({
     success: mocks.success,
   },
 }))
+
+function categoryMirrorRow(
+  overrides: Partial<FinanceCategoryMirrorRecord> = {},
+): FinanceCategoryMirrorRecord {
+  return {
+    clientUuid: 'cat-1',
+    serverId: 3,
+    name: '餐飲',
+    categoryType: 'expense',
+    icon: null,
+    color: null,
+    isSystem: false,
+    syncStatus: 'synced',
+    ...overrides,
+  }
+}
+
+function budgetMirrorRow(
+  overrides: Partial<FinanceBudgetMirrorRecord> = {},
+): FinanceBudgetMirrorRecord {
+  return {
+    clientUuid: 'b-1',
+    serverId: 5,
+    name: '同步後預算',
+    periodType: 'monthly',
+    billingStartDay: 1,
+    totalLimitAmount: 10000,
+    isActive: true,
+    items: [{ categoryClientUuid: 'cat-1', limitAmount: 3000 }],
+    syncStatus: 'synced',
+    ...overrides,
+  }
+}
+
+async function waitUntil(predicate: () => boolean, timeoutMs = 2000): Promise<void> {
+  const start = Date.now()
+  while (!predicate()) {
+    if (Date.now() - start > timeoutMs) throw new Error('waitUntil: condition never became true')
+    await flushPromises()
+  }
+}
 
 interface Deferred<T> {
   promise: Promise<T>
@@ -68,7 +132,6 @@ function mountBudgets(fetchListOnMount = false): MountedBudgets {
   const list = ref<BudgetItem[]>([createFinanceBudget()])
   mocks.useBaseList.mockReturnValue({
     fetchData: mocks.fetchData,
-    handleDelete: mocks.baseDelete,
     isLoading: ref(false),
     list,
     queryParams: reactive({ page: 1, per_page: 100 }),
@@ -89,8 +152,24 @@ function mountBudgets(fetchListOnMount = false): MountedBudgets {
 describe('useFinanceBudgets', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    mocks.baseDelete.mockResolvedValue(undefined)
+    setActivePinia(createPinia())
+    // 這份測試專門測「已同步」路徑（既有 useBaseList 行為）；Local-Only 分支另有 offline/ 底下的測試覆蓋。
+    // 本地優先讀取偏好（PWA standalone 等）另外在檔案底部的獨立 describe 覆蓋，這裡固定關閉。
+    mocks.shouldUseLocalMirror.value = false
+    useAuthStore().loginSuccess({
+      user: {
+        id: 1,
+        user_uuid: 'u-1',
+        username: 'demo',
+        role_name: 'user',
+        nickname: null,
+        gender: 'M',
+        active_modules: [SystemModuleCode.FINANCE],
+      },
+    } as never)
+    useSyncSettingsStore().setSyncEnabled(SystemModuleCode.FINANCE, true)
     mocks.create.mockResolvedValue({ result: true, data: createFinanceBudget() })
+    mocks.delete.mockResolvedValue({ result: true, data: true })
     mocks.fetchData.mockResolvedValue(undefined)
     mocks.listActiveSummaries.mockResolvedValue({
       result: true,
@@ -164,6 +243,7 @@ describe('useFinanceBudgets', () => {
     await expect(state.createBudget(payload)).resolves.toBe(true)
     await expect(state.updateBudget(5, { name: '新版預算' })).resolves.toBe(true)
 
+    expect(mocks.update).toHaveBeenCalledWith(5, { name: '新版預算' })
     expect(mocks.success).toHaveBeenNthCalledWith(1, '預算新增成功')
     expect(mocks.success).toHaveBeenNthCalledWith(2, '預算更新成功')
     expect(mocks.fetchData).toHaveBeenCalledTimes(2)
@@ -175,14 +255,24 @@ describe('useFinanceBudgets', () => {
     unmount()
   })
 
-  it('刪除委派 useBaseList 並維持單一錯誤回饋 owner', async () => {
+  it('刪除透過 confirmAndDelete 執行，成功後刷新列表並維持單一錯誤回饋 owner', async () => {
+    mocks.confirmAndDelete.mockImplementation(async (run: () => Promise<boolean | void>) => {
+      await run()
+      return true
+    })
     const { state, unmount } = mountBudgets()
-    const error = new Error('delete failed')
 
     await state.handleDelete(5)
 
-    expect(mocks.baseDelete).toHaveBeenCalledWith(5, '確定要刪除此預算嗎？', expect.any(Function))
-    const onError = mocks.baseDelete.mock.calls[0]?.[2] as
+    expect(mocks.confirmAndDelete).toHaveBeenCalledWith(
+      expect.any(Function),
+      expect.objectContaining({ message: '確定要刪除此預算嗎？', onError: expect.any(Function) }),
+    )
+    expect(mocks.delete).toHaveBeenCalledWith(5)
+    expect(mocks.fetchData).toHaveBeenCalledTimes(1)
+
+    const error = new Error('delete failed')
+    const onError = mocks.confirmAndDelete.mock.calls[0]?.[1]?.onError as
       | ((caughtError: unknown) => void)
       | undefined
     onError?.(error)
@@ -203,6 +293,125 @@ describe('useFinanceBudgets', () => {
     expect(mocks.error).toHaveBeenCalledWith('預算期間重疊')
     expect(mocks.fetchData).not.toHaveBeenCalled()
     expect(mocks.success).not.toHaveBeenCalled()
+    unmount()
+  })
+})
+
+describe('useFinanceBudgets（已同步 + 本地優先讀取偏好開啟，例如 PWA standalone）', () => {
+  beforeEach(async () => {
+    vi.clearAllMocks()
+    setActivePinia(createPinia())
+    mocks.shouldUseLocalMirror.value = true
+    mocks.confirmAndDelete.mockImplementation(async (run: () => Promise<boolean | void>) => {
+      await run()
+      return true
+    })
+    await offlineDb.financeBudgetMirror.clear()
+    await offlineDb.financeCategoryMirror.clear()
+    await offlineDb.financeTransactionMirror.clear()
+    await offlineDb.financeCategoryMirror.put(categoryMirrorRow())
+    useAuthStore().loginSuccess({
+      user: {
+        id: 1,
+        user_uuid: 'u-1',
+        username: 'demo',
+        role_name: 'user',
+        nickname: null,
+        gender: 'M',
+        active_modules: [SystemModuleCode.FINANCE],
+      },
+    } as never)
+    useSyncSettingsStore().setSyncEnabled(SystemModuleCode.FINANCE, true)
+  })
+
+  it('讀取改走本地鏡像 liveQuery，不呼叫 useBaseList 的 fetchData', async () => {
+    await offlineDb.financeBudgetMirror.put(budgetMirrorRow())
+    const { state, unmount } = mountBudgets(true)
+
+    await waitUntil(() => state.list.value.length > 0)
+
+    expect(state.list.value[0]?.name).toBe('同步後預算')
+    expect(mocks.fetchData).not.toHaveBeenCalled()
+    unmount()
+  })
+
+  it('新增成功後直接把 API 回應寫入本機鏡像，不打額外的重抓/同步 API', async () => {
+    mocks.create.mockResolvedValue({
+      result: true,
+      data: createFinanceBudget({
+        id: 9,
+        client_uuid: 'server-created-1',
+        items: [
+          {
+            id: 3,
+            category_id: 3,
+            category: { id: 3, name: '餐飲', icon: null, color: null },
+            limit_amount: 3000,
+          },
+        ],
+      }),
+    })
+    const { state, unmount } = mountBudgets()
+
+    await expect(state.createBudget(createBudgetPayload())).resolves.toBe(true)
+
+    const stored = await offlineDb.financeBudgetMirror.get('server-created-1')
+    expect(stored?.syncStatus).toBe('synced')
+    expect(stored?.serverId).toBe(9)
+    expect(mocks.fetchData).not.toHaveBeenCalled()
+    unmount()
+  })
+
+  it('更新成功後直接把 API 回應寫入本機鏡像', async () => {
+    await offlineDb.financeBudgetMirror.put(budgetMirrorRow({ clientUuid: 'b-9', serverId: 9 }))
+    mocks.update.mockResolvedValue({
+      result: true,
+      data: createFinanceBudget({
+        id: 9,
+        client_uuid: 'b-9',
+        name: '新名稱',
+        items: [
+          {
+            id: 3,
+            category_id: 3,
+            category: { id: 3, name: '餐飲', icon: null, color: null },
+            limit_amount: 3000,
+          },
+        ],
+      }),
+    })
+    const { state, unmount } = mountBudgets()
+
+    // list 給的是 clientUuid 雜湊出的合成 id（見 mirrorToItem），不是真正的伺服器 id 9，
+    // updateBudget 內部要先換回 9 才能打 API。
+    const localId = localIdFromClientUuid('b-9')
+    await expect(state.updateBudget(localId, { name: '新名稱' })).resolves.toBe(true)
+
+    expect(mocks.update).toHaveBeenCalledWith(9, { name: '新名稱' })
+    expect((await offlineDb.financeBudgetMirror.get('b-9'))?.name).toBe('新名稱')
+    unmount()
+  })
+
+  it('刪除成功後直接從本機鏡像移除', async () => {
+    await offlineDb.financeBudgetMirror.put(budgetMirrorRow({ clientUuid: 'b-9', serverId: 9 }))
+    const { state, unmount } = mountBudgets()
+
+    const localId = localIdFromClientUuid('b-9')
+    await state.handleDelete(localId)
+
+    expect(mocks.delete).toHaveBeenCalledWith(9)
+    expect(await offlineDb.financeBudgetMirror.get('b-9')).toBeUndefined()
+    unmount()
+  })
+
+  it('更新／刪除時若合成 id 對應不到已同步的本地預算，不打 API', async () => {
+    const { state, unmount } = mountBudgets()
+
+    await expect(state.updateBudget(999999, { name: '新名稱' })).resolves.toBe(false)
+    await state.handleDelete(999999)
+
+    expect(mocks.update).not.toHaveBeenCalled()
+    expect(mocks.delete).not.toHaveBeenCalled()
     unmount()
   })
 })

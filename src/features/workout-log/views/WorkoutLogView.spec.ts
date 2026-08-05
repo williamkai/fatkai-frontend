@@ -1,5 +1,6 @@
 import { mount } from '@vue/test-utils'
-import { defineComponent, h, nextTick, ref } from 'vue'
+import { computed, defineComponent, h, nextTick, ref } from 'vue'
+import type { ComputedRef } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CreateWorkoutLogData, WorkoutLogItem } from '../types'
 import { createWorkoutLog } from '../test/fixtures'
@@ -19,6 +20,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('../composables/useWorkoutLog', () => ({
   useWorkoutLog: () => mocks.useWorkoutLog(),
+  CUSTOM_LOG_LIST_PAGE_SIZE: 20,
 }))
 
 const ToolbarStub = defineComponent({
@@ -121,6 +123,8 @@ const ManagerStub = defineComponent({
 
 interface ViewState {
   anchorDate: ReturnType<typeof ref<Date>>
+  customListPage: ReturnType<typeof ref<number>>
+  customPagedLogs: ComputedRef<WorkoutLogItem[]>
   dateRange: ReturnType<typeof ref<{ end: string; start: string }>>
   editingLog: ReturnType<typeof ref<WorkoutLogItem | null>>
   isRangeIncomplete: ReturnType<typeof ref<boolean>>
@@ -133,8 +137,13 @@ interface ViewState {
 }
 
 function createState(): ViewState & Record<string, unknown> {
+  const logs = ref<WorkoutLogItem[]>([createWorkoutLog()])
   return {
     anchorDate: ref(new Date(2026, 6, 25)),
+    // 測試 fixture 一律遠低於 CUSTOM_LOG_LIST_PAGE_SIZE，用 computed 讓 customPagedLogs 直接鏡射
+    // logs，不用在每個測試裡另外同步分頁子集，行為等同真正 composable 在單頁內的情形。
+    customListPage: ref(1),
+    customPagedLogs: computed(() => logs.value),
     dateRange: ref({ end: '2026-07-27', start: '2026-07-21' }),
     defaultTitle: ref('日常訓練'),
     deleteLog: mocks.deleteLog,
@@ -148,7 +157,7 @@ function createState(): ViewState & Record<string, unknown> {
     isSubmitting: ref(false),
     keyword: ref(''),
     loading: ref(false),
-    logs: ref<WorkoutLogItem[]>([createWorkoutLog()]),
+    logs,
     navigateDate: mocks.navigateDate,
     openEditSession: mocks.openEditSession,
     startWorkout: mocks.startWorkout,
@@ -167,6 +176,7 @@ function mountView(): ReturnType<typeof mount> {
         BaseEmptyState: EmptyStub,
         BaseLoading: true,
         BasePageHeader: true,
+        BasePagination: true,
         ElIcon: true,
         WorkoutLogMonthly: MonthlyStub,
         WorkoutLogToolbar: ToolbarStub,
@@ -226,6 +236,24 @@ describe('WorkoutLogView', () => {
     await wrapper.get('button[aria-label="刪除 未命名訓練"]').trigger('click')
     expect(mocks.openEditSession).toHaveBeenCalledWith(expect.objectContaining({ title: null }))
     expect(mocks.deleteLog).toHaveBeenCalledWith(100)
+  })
+
+  it('自訂清單超過一頁筆數時才顯示分頁，卡片只渲染 customPagedLogs（L02 回歸測試）', async () => {
+    const wrapper = mountView()
+    state.viewMode.value = 'custom'
+    await nextTick()
+    expect(wrapper.find('base-pagination-stub').exists()).toBe(false)
+
+    const manyLogs = Array.from({ length: 25 }, (_, i) =>
+      createWorkoutLog({ id: 200 + i, title: `訓練 ${i}` }),
+    )
+    state.logs.value = manyLogs
+    await nextTick()
+    expect(wrapper.find('base-pagination-stub').exists()).toBe(true)
+
+    // customPagedLogs 在這個測試檔鏡射 logs（見 createState 註解）；真正的分頁切片行為由
+    // useWorkoutLog.spec.ts 覆蓋，這裡只驗證 view 依 logs.length 決定要不要顯示分頁元件。
+    expect(wrapper.findAll('article[role="button"]')).toHaveLength(manyLogs.length)
   })
 
   it('Toolbar、Manager、範圍警告與 FAB 都使用同一 page state', async () => {

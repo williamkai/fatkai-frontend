@@ -41,6 +41,14 @@ vi.mock('@/stores/auth', () => ({
   useAuthStore: () => mocks.authStore,
 }))
 
+vi.mock('@/stores/localMirrorPreference', () => ({
+  useLocalMirrorPreferenceStore: () => ({ hasCompletedSyncPreferenceOnboarding: true }),
+}))
+
+vi.mock('@/core/offline/useIsPwaStandalone', () => ({
+  isPwaStandaloneNow: () => false,
+}))
+
 vi.mock('@/layouts/MainLayout.vue', () => ({
   default: { template: '<router-view />' },
 }))

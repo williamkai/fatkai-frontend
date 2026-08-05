@@ -1,0 +1,292 @@
+import { describe, expect, it } from 'vitest'
+import { localIdFromClientUuid } from '@/core/offline/localId'
+import type { ExerciseCatalogMirrorRecord } from '@/features/exercise-library/offline/types'
+import type { AnalyticsWorkoutAggregationParams } from '@/features/analytics/types'
+import { buildWorkoutFilterMetadata, computeWorkoutDashboard } from './dashboardCompute'
+import type { WorkoutSessionMirrorRecord } from './types'
+
+function set(
+  overrides: Partial<WorkoutSessionMirrorRecord['sets'][number]> = {},
+): WorkoutSessionMirrorRecord['sets'][number] {
+  return {
+    exerciseServerId: 3,
+    exerciseClientUuid: null,
+    exerciseName: '深蹲',
+    exercisePart: '腿',
+    weight: 60,
+    reps: 8,
+    rpe: 8,
+    restSeconds: 90,
+    ...overrides,
+  }
+}
+
+function session(overrides: Partial<WorkoutSessionMirrorRecord> = {}): WorkoutSessionMirrorRecord {
+  return {
+    clientUuid: 'session-1',
+    serverId: 1,
+    title: '腿部訓練',
+    note: null,
+    startTime: '2026-07-25T04:00:00Z',
+    endTime: '2026-07-25T05:00:00Z',
+    sets: [set()],
+    syncStatus: 'synced',
+    ...overrides,
+  }
+}
+
+function params(
+  overrides: Partial<AnalyticsWorkoutAggregationParams> = {},
+): AnalyticsWorkoutAggregationParams {
+  return {
+    start_date: '2026-07-01',
+    end_date: '2026-07-31',
+    ...overrides,
+  }
+}
+
+describe('computeWorkoutDashboard', () => {
+  it('單一動作單日聚合：max_weight／total_volume(Σw×r)／avg_weight(均值)／total_sets', () => {
+    const dashboard = computeWorkoutDashboard(
+      [session({ sets: [set({ weight: 60, reps: 8 }), set({ weight: 65, reps: 6 })] })],
+      params(),
+    )
+
+    const record = dashboard.parts_progress[0]?.exercises[0]?.daily_records[0]
+    expect(record?.max_weight).toBe(65)
+    expect(record?.total_volume).toBe(870) // 60*8 + 65*6
+    expect(record?.avg_weight).toBe(62.5)
+    expect(record?.total_sets).toBe(2)
+  })
+
+  it('TPE 曆日分組：UTC 16:00 算台北隔天，不是 UTC 當天', () => {
+    const dashboard = computeWorkoutDashboard(
+      [session({ startTime: '2026-07-25T16:00:00Z' })],
+      params(),
+    )
+
+    expect(dashboard.parts_progress[0]?.exercises[0]?.daily_records[0]?.record_date).toBe(
+      '2026-07-26',
+    )
+  })
+
+  it('exercise_part 為 null 時歸類到「其他」', () => {
+    const dashboard = computeWorkoutDashboard(
+      [session({ sets: [set({ exercisePart: null })] })],
+      params(),
+    )
+
+    expect(dashboard.parts_progress[0]?.part_name).toBe('其他')
+  })
+
+  it('動作 id：exerciseServerId 優先，沒有時用 exerciseClientUuid 雜湊出的合成負數 id', () => {
+    const withServerId = computeWorkoutDashboard(
+      [session({ sets: [set({ exerciseServerId: 3, exerciseClientUuid: null })] })],
+      params(),
+    )
+    expect(withServerId.parts_progress[0]?.exercises[0]?.exercise_id).toBe(3)
+
+    const customId = localIdFromClientUuid('ex-custom')
+    const withClientUuid = computeWorkoutDashboard(
+      [session({ sets: [set({ exerciseServerId: null, exerciseClientUuid: 'ex-custom' })] })],
+      params(),
+    )
+    expect(withClientUuid.parts_progress[0]?.exercises[0]?.exercise_id).toBe(customId)
+  })
+
+  it('日期範圍過濾：只收在 start_date/end_date（含端點）內的紀錄', () => {
+    const dashboard = computeWorkoutDashboard(
+      [
+        session({ clientUuid: 's-in', startTime: '2026-07-15T04:00:00Z' }),
+        session({ clientUuid: 's-before', startTime: '2026-06-30T04:00:00Z' }),
+        session({ clientUuid: 's-after', startTime: '2026-08-01T04:00:00Z' }),
+      ],
+      params({ start_date: '2026-07-01', end_date: '2026-07-31' }),
+    )
+
+    const dates = dashboard.parts_progress[0]?.exercises[0]?.daily_records.map((r) => r.record_date)
+    expect(dates).toEqual(['2026-07-15'])
+  })
+
+  it('session_titles 巨集篩選：有給就篩，沒給就全收', () => {
+    const records = [
+      session({ clientUuid: 's-a', title: '腿部訓練' }),
+      session({ clientUuid: 's-b', title: '背部訓練' }),
+    ]
+
+    const filtered = computeWorkoutDashboard(records, params({ session_titles: ['腿部訓練'] }))
+    const unfiltered = computeWorkoutDashboard(records, params())
+
+    expect(filtered.parts_progress[0]?.exercises[0]?.daily_records[0]?.total_sets).toBe(1)
+    expect(unfiltered.parts_progress[0]?.exercises[0]?.daily_records[0]?.total_sets).toBe(2)
+  })
+
+  it('exercise_parts／exercise_ids 篩選：有給就篩，沒給就全收', () => {
+    const records = [
+      session({
+        clientUuid: 's-a',
+        sets: [
+          set({ exerciseServerId: 3, exercisePart: '腿' }),
+          set({ exerciseServerId: 4, exercisePart: '背' }),
+        ],
+      }),
+    ]
+
+    const byPart = computeWorkoutDashboard(records, params({ exercise_parts: ['腿'] }))
+    expect(byPart.parts_progress).toHaveLength(1)
+    expect(byPart.parts_progress[0]?.part_name).toBe('腿')
+
+    const byId = computeWorkoutDashboard(records, params({ exercise_ids: [4] }))
+    expect(byId.parts_progress[0]?.exercises[0]?.exercise_id).toBe(4)
+  })
+
+  it('min_weight_thresholds 微篩選：有設定門檻的動作只留 weight>=threshold，沒設定的動作全收', () => {
+    const records = [
+      session({
+        sets: [
+          set({ exerciseServerId: 3, weight: 40 }), // 低於門檻，應被濾掉
+          set({ exerciseServerId: 3, weight: 70 }), // 高於門檻，保留
+          set({ exerciseServerId: 4, weight: 20, exercisePart: '背' }), // 未設定門檻，全收
+        ],
+      }),
+    ]
+
+    const dashboard = computeWorkoutDashboard(records, params({ min_weight_thresholds: { 3: 60 } }))
+
+    const exercise3 = dashboard.parts_progress
+      .flatMap((p) => p.exercises)
+      .find((e) => e.exercise_id === 3)
+    const exercise4 = dashboard.parts_progress
+      .flatMap((p) => p.exercises)
+      .find((e) => e.exercise_id === 4)
+    expect(exercise3?.daily_records[0]?.total_sets).toBe(1)
+    expect(exercise3?.daily_records[0]?.max_weight).toBe(70)
+    expect(exercise4?.daily_records[0]?.total_sets).toBe(1)
+  })
+
+  it('daily_records 依 record_date 升冪排序，sets 依 (session_start_time, session_id, set_order) 排序', () => {
+    const records = [
+      session({
+        clientUuid: 's-late',
+        serverId: 2,
+        startTime: '2026-07-20T04:00:00Z',
+        sets: [set({ weight: 10, reps: 1 })],
+      }),
+      session({
+        clientUuid: 's-early',
+        serverId: 1,
+        startTime: '2026-07-10T04:00:00Z',
+        sets: [set({ weight: 20, reps: 1 })],
+      }),
+    ]
+
+    const dashboard = computeWorkoutDashboard(records, params())
+
+    const dates = dashboard.parts_progress[0]?.exercises[0]?.daily_records.map((r) => r.record_date)
+    expect(dates).toEqual(['2026-07-10', '2026-07-20'])
+  })
+
+  it('display_text 用既有 formatWorkoutSetLine 格式（weight kg × reps @RPE n）', () => {
+    const dashboard = computeWorkoutDashboard(
+      [session({ sets: [set({ weight: 60, reps: 8, rpe: 8 })] })],
+      params(),
+    )
+
+    expect(dashboard.parts_progress[0]?.exercises[0]?.daily_records[0]?.sets[0]?.display_text).toBe(
+      '60kg × 8 @RPE 8',
+    )
+  })
+})
+
+describe('buildWorkoutFilterMetadata', () => {
+  function catalogRecord(
+    overrides: Partial<ExerciseCatalogMirrorRecord> = {},
+  ): ExerciseCatalogMirrorRecord {
+    return {
+      clientUuid: 'ex-1',
+      serverId: 3,
+      name: '深蹲',
+      part: '腿',
+      exerciseType: '槓鈴',
+      description: null,
+      isPublic: true,
+      creatorId: null,
+      parentId: null,
+      imageUrl: null,
+      syncStatus: 'synced',
+      ...overrides,
+    }
+  }
+
+  it('回傳日期範圍內 distinct 的 session_titles／exercise_parts／exercises', () => {
+    const records = [
+      session({
+        clientUuid: 's-a',
+        title: '腿部訓練',
+        sets: [set({ exerciseServerId: 3, exercisePart: '腿' })],
+      }),
+      session({
+        clientUuid: 's-b',
+        title: '腿部訓練',
+        sets: [set({ exerciseServerId: 3, exercisePart: '腿' })],
+      }),
+      session({
+        clientUuid: 's-c',
+        title: '背部訓練',
+        sets: [set({ exerciseServerId: 4, exercisePart: '背', exerciseName: '划船' })],
+      }),
+    ]
+
+    const metadata = buildWorkoutFilterMetadata(
+      records,
+      [catalogRecord()],
+      '2026-07-01',
+      '2026-07-31',
+    )
+
+    expect(metadata.session_titles).toEqual(['腿部訓練', '背部訓練'])
+    expect(metadata.exercise_parts).toEqual(['腿', '背'])
+    expect(metadata.exercises.map((e) => e.id)).toEqual([3, 4])
+  })
+
+  it('exercise_type 從動作目錄快取解析，正數 id 用 serverId 比對，負數 id 用 clientUuid 雜湊比對', () => {
+    const customId = localIdFromClientUuid('ex-custom')
+    const records = [
+      session({
+        sets: [
+          set({ exerciseServerId: 3 }),
+          set({
+            exerciseServerId: null,
+            exerciseClientUuid: 'ex-custom',
+            exerciseName: '自訂動作',
+          }),
+        ],
+      }),
+    ]
+    const catalog = [
+      catalogRecord({ clientUuid: 'ex-1', serverId: 3, exerciseType: '槓鈴' }),
+      catalogRecord({ clientUuid: 'ex-custom', serverId: null, exerciseType: '自由重量' }),
+    ]
+
+    const metadata = buildWorkoutFilterMetadata(records, catalog, '2026-07-01', '2026-07-31')
+
+    expect(metadata.exercises.find((e) => e.id === 3)?.exercise_type).toBe('槓鈴')
+    expect(metadata.exercises.find((e) => e.id === customId)?.exercise_type).toBe('自由重量')
+  })
+
+  it('目錄快取找不到對應動作時 exercise_type 為 null', () => {
+    const records = [session({ sets: [set({ exerciseServerId: 999 })] })]
+
+    const metadata = buildWorkoutFilterMetadata(records, [], '2026-07-01', '2026-07-31')
+
+    expect(metadata.exercises[0]?.exercise_type).toBeNull()
+  })
+
+  it('日期範圍外的紀錄不列入', () => {
+    const records = [session({ startTime: '2026-06-01T04:00:00Z', title: '不在範圍內' })]
+
+    const metadata = buildWorkoutFilterMetadata(records, [], '2026-07-01', '2026-07-31')
+
+    expect(metadata.session_titles).toEqual([])
+  })
+})

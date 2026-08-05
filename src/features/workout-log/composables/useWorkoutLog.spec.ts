@@ -1,6 +1,11 @@
+import 'fake-indexeddb/auto'
+
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { offlineDb } from '@/core/offline/db'
+import { localIdFromClientUuid } from '@/core/offline/localId'
+import type { WorkoutSessionMirrorRecord } from '../offline/types'
 import type { CreateWorkoutLogData, WorkoutLogItem } from '../types'
 import { useWorkoutLog, type UseWorkoutLogReturn } from './useWorkoutLog'
 
@@ -14,6 +19,16 @@ const mocks = vi.hoisted(() => ({
   success: vi.fn(),
   update: vi.fn(),
   warning: vi.fn(),
+  // 純物件（非 Vue ref）：mount 前設定初始值即可，見 useLocalMirrorPreference.spec.ts 的同類註解。
+  // 這份測試檔專測「已同步」讀寫路徑；本機分支另有獨立 describe 覆蓋。
+  shouldUseLocalMirror: { value: false },
+  shouldUseOnlinePath: { value: true },
+  createOffline: vi.fn(),
+  updateOffline: vi.fn(),
+  deleteOffline: vi.fn(),
+  listOffline: vi.fn(),
+  resolveExerciseServerId: vi.fn(),
+  syncNow: vi.fn(),
 }))
 
 vi.mock('../api', () => ({
@@ -35,6 +50,32 @@ vi.mock('@/core/ui/appErrorFeedback', () => ({
 
 vi.mock('@/core/ui/confirmDelete', () => ({
   confirmAndDelete: mocks.confirmAndDelete,
+}))
+
+vi.mock('@/core/offline/useModuleSyncMode', () => ({
+  useModuleSyncMode: () => ({ shouldReadLocalMirror: mocks.shouldUseLocalMirror }),
+}))
+
+vi.mock('./useWorkoutLogSync', () => ({
+  useWorkoutLogSync: () => ({
+    shouldUseOnlinePath: mocks.shouldUseOnlinePath,
+    createOffline: mocks.createOffline,
+    updateOffline: mocks.updateOffline,
+    deleteOffline: mocks.deleteOffline,
+    syncNow: mocks.syncNow,
+  }),
+}))
+
+vi.mock('@/features/exercise-library/composables/useExerciseCatalogSync', () => ({
+  useExerciseCatalogSync: () => ({
+    listOffline: mocks.listOffline,
+    searchOffline: vi.fn(),
+    createOffline: vi.fn(),
+  }),
+}))
+
+vi.mock('@/features/exercise-library/offline/pushQueue', () => ({
+  resolveExerciseServerId: mocks.resolveExerciseServerId,
 }))
 
 vi.mock('element-plus', () => ({
@@ -61,6 +102,8 @@ function createDeferred<T>(): Deferred<T> {
 function createLog(): WorkoutLogItem {
   return {
     id: 9,
+    client_uuid: 'workout-log-client-uuid-1',
+    updated_at: '2026-01-01T00:00:00Z',
     user_id: 1,
     title: '腿部訓練',
     note: null,
@@ -106,6 +149,10 @@ function mountWorkoutLog(): MountedWorkoutLog {
 describe('useWorkoutLog', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mocks.shouldUseLocalMirror.value = false
+    mocks.shouldUseOnlinePath.value = true
+    mocks.listOffline.mockResolvedValue([])
+    mocks.resolveExerciseServerId.mockResolvedValue(null)
     mocks.confirmAndDelete.mockResolvedValue(true)
     mocks.create.mockResolvedValue({ result: true, data: createLog() })
     mocks.delete.mockResolvedValue({ result: true, data: true })
@@ -133,6 +180,42 @@ describe('useWorkoutLog', () => {
     )
     expect(state.logs.value).toEqual([createLog()])
     expect(state.total.value).toBe(1)
+    unmount()
+  })
+
+  it('自訂區間清單依 CUSTOM_LOG_LIST_PAGE_SIZE 分頁，logs 更新後頁碼重置（L02 回歸測試）', async () => {
+    const manyLogs = Array.from({ length: 45 }, (_, i) => ({
+      ...createLog(),
+      id: i + 1,
+      client_uuid: `workout-log-client-uuid-${i + 1}`,
+    }))
+    mocks.fetchPaginatedRange.mockResolvedValueOnce({
+      items: manyLogs,
+      total: 45,
+      incomplete: false,
+    })
+    const { state, unmount } = mountWorkoutLog()
+    await flushPromises()
+
+    expect(state.logs.value).toHaveLength(45)
+    expect(state.customListPage.value).toBe(1)
+    expect(state.customPagedLogs.value).toHaveLength(20)
+    expect(state.customPagedLogs.value[0]!.id).toBe(1)
+
+    state.customListPage.value = 3
+    await flushPromises()
+    expect(state.customPagedLogs.value).toHaveLength(5)
+    expect(state.customPagedLogs.value[0]!.id).toBe(41)
+
+    // 換一批資料（例如切換日期區間重新載入）後，頁碼應該重置，避免卡在超出新資料範圍的舊頁碼
+    mocks.fetchPaginatedRange.mockResolvedValueOnce({
+      items: [createLog()],
+      total: 1,
+      incomplete: false,
+    })
+    await state.fetchWorkoutLogs()
+    await flushPromises()
+    expect(state.customListPage.value).toBe(1)
     unmount()
   })
 
@@ -164,6 +247,8 @@ describe('useWorkoutLog', () => {
     const second = state.handleSessionSubmit(payload)
 
     expect(state.isSubmitting.value).toBe(true)
+    // exercise_id 解析（即使是正數、同步可判斷）仍會讓 createLog 先過一次 microtask 才真正呼叫 API。
+    await flushPromises()
     expect(mocks.create).toHaveBeenCalledTimes(1)
     deferred.resolve({ result: true, data: createLog() })
     await Promise.all([first, second])
@@ -238,6 +323,83 @@ describe('useWorkoutLog', () => {
     unmount()
   })
 
+  it('createLog／updateLog：sets 帶負數 exercise_id（本機未同步動作）時，會先解析成伺服器 id 再送出', async () => {
+    const clientUuid = 'exercise-client-uuid-1'
+    const localId = localIdFromClientUuid(clientUuid)
+    mocks.listOffline.mockResolvedValue([
+      {
+        clientUuid,
+        serverId: null,
+        isPublic: true,
+        creatorId: 1,
+        parentId: null,
+        imageUrl: null,
+        syncStatus: 'pending_create',
+        name: '手打動作',
+        part: '胸',
+        exerciseType: null,
+        description: null,
+      },
+    ])
+    mocks.resolveExerciseServerId.mockResolvedValue(77)
+    const { state, unmount } = mountWorkoutLog()
+    await flushPromises()
+    const payload = {
+      title: '訓練',
+      start_time: '2026-07-25T04:00:00Z',
+      sets: [{ exercise_id: localId, weight: 100, reps: 5 }],
+    }
+
+    await expect(state.createLog(payload)).resolves.toBe(true)
+    expect(mocks.create).toHaveBeenCalledWith({
+      ...payload,
+      sets: [{ exercise_id: 77, weight: 100, reps: 5 }],
+    })
+
+    await expect(state.updateLog(9, payload)).resolves.toBe(true)
+    expect(mocks.update).toHaveBeenCalledWith(9, {
+      ...payload,
+      sets: [{ exercise_id: 77, weight: 100, reps: 5 }],
+    })
+    unmount()
+  })
+
+  it('createLog／updateLog：動作解析失敗（本機未同步動作一直推不上去）時，整筆中止不呼叫 API', async () => {
+    const clientUuid = 'exercise-client-uuid-2'
+    const localId = localIdFromClientUuid(clientUuid)
+    mocks.listOffline.mockResolvedValue([
+      {
+        clientUuid,
+        serverId: null,
+        isPublic: true,
+        creatorId: 1,
+        parentId: null,
+        imageUrl: null,
+        syncStatus: 'pending_create',
+        name: '手打動作',
+        part: '胸',
+        exerciseType: null,
+        description: null,
+      },
+    ])
+    mocks.resolveExerciseServerId.mockResolvedValue(null)
+    const { state, unmount } = mountWorkoutLog()
+    await flushPromises()
+    const payload = {
+      title: '訓練',
+      start_time: '2026-07-25T04:00:00Z',
+      sets: [{ exercise_id: localId, weight: 100, reps: 5 }],
+    }
+
+    await expect(state.createLog(payload)).resolves.toBe(false)
+    expect(mocks.error).toHaveBeenCalledWith('找不到該動作，請重新挑選')
+    expect(mocks.create).not.toHaveBeenCalled()
+
+    await expect(state.updateLog(9, payload)).resolves.toBe(false)
+    expect(mocks.update).not.toHaveBeenCalled()
+    unmount()
+  })
+
   it('刪除收到 result=false 時回傳 false，不執行成功刷新', async () => {
     mocks.confirmAndDelete.mockImplementationOnce(
       async (run: () => Promise<boolean>, options: { afterSuccess?: () => Promise<void> }) => {
@@ -302,6 +464,248 @@ describe('useWorkoutLog', () => {
     expect(state.editingLog.value).toBeNull()
     expect(state.defaultTitle.value).toBe('日常訓練')
     expect(state.isSessionManagerOpen.value).toBe(true)
+    unmount()
+  })
+})
+
+/**
+ * liveQuery 的初次 emit／後續更新是透過 Dexie 內部真正的非同步排程（不是單純 microtask），
+ * 只靠 flushPromises() 偶爾攔不到，所以每輪額外讓出一個真正的 macrotask（setTimeout）再重試。
+ * 用實際經過時間（而非固定重試次數）當終止條件：全量測試平行跑時每個 macrotask 實際耗時會
+ * 隨機器負載拉長，固定次數在滿載時會太早放棄，改成 wall-clock deadline 才不受負載影響。
+ * 比照 useBodyMetricPage.spec.ts 的同名 helper。
+ */
+async function waitUntil(predicate: () => boolean, timeoutMs = 10000): Promise<void> {
+  const deadline = Date.now() + timeoutMs
+  while (!predicate()) {
+    if (Date.now() >= deadline) {
+      if (!predicate()) throw new Error('waitUntil: condition never became true')
+      return
+    }
+    await flushPromises()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  }
+}
+
+/** 預設週檢視是以「今天」算區間，固定寫死過去日期會隨系統日期推移而落到範圍外，改用「今天」動態產生 */
+function todayIso(hour: number): string {
+  const now = new Date()
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate(), hour).toISOString()
+}
+
+function mirrorRow(
+  overrides: Partial<WorkoutSessionMirrorRecord> = {},
+): WorkoutSessionMirrorRecord {
+  return {
+    clientUuid: 'session-1',
+    serverId: null,
+    title: '腿部訓練',
+    note: null,
+    startTime: todayIso(4),
+    endTime: todayIso(5),
+    sets: [
+      {
+        exerciseServerId: 3,
+        exerciseClientUuid: null,
+        exerciseName: '深蹲',
+        exercisePart: '腿',
+        weight: 60,
+        reps: 8,
+        rpe: 8,
+        restSeconds: 90,
+      },
+    ],
+    syncStatus: 'pending_create',
+    ...overrides,
+  }
+}
+
+describe('useWorkoutLog（本機優先分支：shouldUseLocalMirror = true）', () => {
+  beforeEach(async () => {
+    vi.clearAllMocks()
+    await offlineDb.workoutSessionMirror.clear()
+    mocks.shouldUseLocalMirror.value = true
+    mocks.shouldUseOnlinePath.value = false
+    mocks.listOffline.mockResolvedValue([])
+    mocks.confirmAndDelete.mockImplementation(
+      async (
+        run: () => Promise<boolean | void>,
+        options: { afterSuccess?: () => void | Promise<void> },
+      ): Promise<boolean> => {
+        const outcome = await run()
+        if (outcome === false) return false
+        await options.afterSuccess?.()
+        return true
+      },
+    )
+  })
+
+  it('讀取：畫面反映本地鏡像，never-synced 的 id 用 clientUuid 雜湊出的穩定負數', async () => {
+    await offlineDb.workoutSessionMirror.put(mirrorRow())
+    const { state, unmount } = mountWorkoutLog()
+
+    await waitUntil(() => state.logs.value.length > 0)
+
+    expect(state.logs.value).toHaveLength(1)
+    expect(state.logs.value[0]?.id).toBe(localIdFromClientUuid('session-1'))
+    expect(state.logs.value[0]?.id).toBeLessThan(0)
+    expect(state.logs.value[0]?.total_volume).toBe(480) // 60 * 8
+    unmount()
+  })
+
+  it('createLog：未開啟同步時走 createOffline，動作以正數 id 解析為伺服器參照', async () => {
+    mocks.listOffline.mockResolvedValue([
+      {
+        clientUuid: 'ex-1',
+        serverId: 3,
+        name: '深蹲',
+        part: '腿',
+        exerciseType: '槓鈴',
+        description: null,
+        isPublic: true,
+        creatorId: null,
+        parentId: null,
+        imageUrl: null,
+        syncStatus: 'synced',
+      },
+    ])
+    const { state, unmount } = mountWorkoutLog()
+    await flushPromises()
+
+    const ok = await state.createLog({
+      title: '腿部訓練',
+      start_time: '2026-07-25T04:00:00Z',
+      sets: [{ exercise_id: 3, weight: 60, reps: 8 }],
+    })
+
+    expect(ok).toBe(true)
+    expect(mocks.createOffline).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sets: [
+          expect.objectContaining({
+            exerciseServerId: 3,
+            exerciseClientUuid: null,
+            weight: 60,
+            reps: 8,
+          }),
+        ],
+      }),
+    )
+    expect(mocks.create).not.toHaveBeenCalled()
+    unmount()
+  })
+
+  it('createLog：動作以本機合成負數 id 解析為 clientUuid 參照（尚未推送的自訂動作）', async () => {
+    const customExerciseId = localIdFromClientUuid('ex-custom')
+    mocks.listOffline.mockResolvedValue([
+      {
+        clientUuid: 'ex-custom',
+        serverId: null,
+        name: '自訂划船',
+        part: '背',
+        exerciseType: null,
+        description: null,
+        isPublic: true,
+        creatorId: null,
+        parentId: null,
+        imageUrl: null,
+        syncStatus: 'pending_create',
+      },
+    ])
+    const { state, unmount } = mountWorkoutLog()
+    await flushPromises()
+
+    await state.createLog({
+      title: '背部訓練',
+      start_time: '2026-07-25T04:00:00Z',
+      sets: [{ exercise_id: customExerciseId, weight: 40, reps: 10 }],
+    })
+
+    expect(mocks.createOffline).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sets: [
+          expect.objectContaining({ exerciseServerId: null, exerciseClientUuid: 'ex-custom' }),
+        ],
+      }),
+    )
+    unmount()
+  })
+
+  it('updateLog／deleteLog：從沒推送過的紀錄（負數 id）改走本機，不管 shouldUseOnlinePath', async () => {
+    mocks.shouldUseOnlinePath.value = true // 就算「已同步」條件成立，never-synced 一樣走本機
+    await offlineDb.workoutSessionMirror.put(mirrorRow())
+    const { state, unmount } = mountWorkoutLog()
+    await waitUntil(() => state.logs.value.length > 0)
+    const id = state.logs.value[0]!.id
+
+    const updated = await state.updateLog(id, {
+      title: '腿部訓練（修改）',
+      start_time: '2026-07-25T04:00:00Z',
+    })
+    expect(updated).toBe(true)
+    expect(mocks.updateOffline).toHaveBeenCalledWith('session-1', expect.any(Object))
+    expect(mocks.update).not.toHaveBeenCalled()
+
+    const deleted = await state.deleteLog(id)
+    expect(deleted).toBe(true)
+    expect(mocks.deleteOffline).toHaveBeenCalledWith('session-1')
+    expect(mocks.delete).not.toHaveBeenCalled()
+    unmount()
+  })
+
+  it('shouldUseLocalMirror 與 shouldUseOnlinePath 同時為 true：線上直送成功後直接把 API 回應寫入本機鏡像，不打 /sync', async () => {
+    // PWA 安裝＋同步開啟＋有網路的最常見狀態：讀走本機鏡像，寫卻直送 API，兩者互相獨立。
+    mocks.shouldUseOnlinePath.value = true
+    const createdItem = createLog()
+    const updatedItem = {
+      ...createLog(),
+      id: 10,
+      client_uuid: 'session-1',
+      title: '腿部訓練（修改）',
+    }
+    mocks.create.mockResolvedValue({ result: true, data: createdItem })
+    mocks.update.mockResolvedValue({ result: true, data: updatedItem })
+    mocks.delete.mockResolvedValue({ result: true, data: true })
+    mocks.listOffline.mockResolvedValue([
+      {
+        clientUuid: 'ex-1',
+        serverId: 3,
+        name: '深蹲',
+        part: '腿',
+        exerciseType: '槓鈴',
+        description: null,
+        isPublic: true,
+        creatorId: null,
+        parentId: null,
+        imageUrl: null,
+        syncStatus: 'synced',
+      },
+    ])
+    await offlineDb.workoutSessionMirror.put(mirrorRow({ serverId: 10 }))
+    const { state, unmount } = mountWorkoutLog()
+    await waitUntil(() => state.logs.value.length > 0)
+
+    await state.createLog({
+      title: '腿部訓練',
+      start_time: '2026-07-25T04:00:00Z',
+      sets: [{ exercise_id: 3, weight: 60, reps: 8 }],
+    })
+    expect(mocks.create).toHaveBeenCalled()
+    expect(mocks.syncNow).not.toHaveBeenCalled()
+    const createdRow = await offlineDb.workoutSessionMirror.get(createdItem.client_uuid)
+    expect(createdRow?.syncStatus).toBe('synced')
+
+    await state.updateLog(10, { title: '腿部訓練（修改）' })
+    expect(mocks.update).toHaveBeenCalled()
+    expect(mocks.syncNow).not.toHaveBeenCalled()
+    const updatedRow = await offlineDb.workoutSessionMirror.get('session-1')
+    expect(updatedRow?.title).toBe('腿部訓練（修改）')
+
+    await state.deleteLog(10)
+    expect(mocks.delete).toHaveBeenCalled()
+    expect(mocks.syncNow).not.toHaveBeenCalled()
+    expect(await offlineDb.workoutSessionMirror.get('session-1')).toBeUndefined()
+
     unmount()
   })
 })

@@ -24,9 +24,9 @@ describe('HomeModuleOverview', () => {
     })
     const guideTargets = wrapper.findAllComponents(RouterLinkStub).map((link) => link.props('to'))
 
-    expect(wrapper.text()).toContain('紀錄類模組')
-    expect(wrapper.text()).toContain('資料庫類模組')
-    expect(wrapper.text()).toContain('其他模組')
+    expect(wrapper.text()).toContain('開始紀錄')
+    expect(wrapper.text()).toContain('建立自己的資料')
+    expect(wrapper.text()).toContain('其他工具')
     expect(wrapper.findAll('[data-test="module-card"]')).toHaveLength(GUIDE_MODULES.length)
     GUIDE_MODULES.forEach(({ guideLink, summary }) => {
       expect(wrapper.text()).toContain(summary)

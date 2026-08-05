@@ -1,7 +1,32 @@
+import { liveQuery, type Subscription } from 'dexie'
+
+import { offlineDb } from '@/core/offline/db'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { confirmAndDelete } from '@/core/ui/confirmDelete'
 import { financeGoalAPI } from '../api'
+import {
+  getByClientUuid as getLocalAccount,
+  listAccounts as listLocalAccounts,
+} from '../offline/accountRepository'
+import {
+  archiveGoal as archiveLocalGoal,
+  assertBindable,
+  assertNoActiveGoalOnAccount,
+  createGoal as createLocalGoal,
+  deleteGoal as deleteLocalGoal,
+  deriveDisplay,
+  getByClientUuid as getLocalGoal,
+  listGoals as listLocalGoals,
+  removeRecord as removeLocalGoal,
+  updateGoal as updateLocalGoal,
+  upsertFromServer,
+} from '../offline/goalRepository'
+import { computeGoalProgressPercentage } from '../offline/linkedGoalSync'
+import { toGoalMirrorRecord } from '../offline/pullSync'
+import { localIdFromClientUuid } from '@/core/offline/localId'
+import type { FinanceGoalMirrorRecord } from '../offline/types'
 import type { CreateGoalData, GoalItem, GoalQueryParams, UpdateGoalData } from '../types'
+import { useFinanceAccessMode } from './useFinanceAccessMode'
 
 export interface UseFinanceGoalsOptions {
   fetchListOnMount?: boolean
@@ -20,37 +45,204 @@ export interface UseFinanceGoalsReturn {
   handleDelete: (id: number) => Promise<void>
 }
 
+async function resolveAccountClientUuid(accountId: number): Promise<string | null> {
+  const records = await listLocalAccounts()
+  return records.find((r) => localIdFromClientUuid(r.clientUuid) === accountId)?.clientUuid ?? null
+}
+
+/** 已同步但仍讀本機鏡像時，表單給的 linked_account_id 是帳戶合成 id，打 API 前要換回真正的
+ *  伺服器 id；還沒推送過（serverId 為 null）就回傳 null，呼叫端要擋下不能打 API。 */
+async function resolveAccountServerId(accountId: number): Promise<number | null> {
+  const clientUuid = await resolveAccountClientUuid(accountId)
+  if (!clientUuid) return null
+  const account = await getLocalAccount(clientUuid)
+  return account?.serverId ?? null
+}
+
+/** GoalItem.id 是本機合成負數 id（見 mirrorToItem）時，反查回本地鏡像那筆完整記錄 */
+async function resolveGoalRecord(id: number): Promise<FinanceGoalMirrorRecord | null> {
+  const records = await listLocalGoals()
+  return records.find((r) => localIdFromClientUuid(r.clientUuid) === id) ?? null
+}
+
+async function resolveClientUuid(id: number): Promise<string | null> {
+  return (await resolveGoalRecord(id))?.clientUuid ?? null
+}
+
+/** export 供 useFinanceDashboard.ts 重用——涉及 deriveDisplay 的狀態機推導，不是單純欄位轉換 */
+export async function mirrorToItem(record: FinanceGoalMirrorRecord): Promise<GoalItem | null> {
+  const account = await getLocalAccount(record.linkedAccountClientUuid)
+  if (!account) return null
+  const derived = deriveDisplay(record, account)
+  const accountId = localIdFromClientUuid(account.clientUuid)
+  return {
+    id: localIdFromClientUuid(record.clientUuid),
+    client_uuid: record.clientUuid,
+    name: record.name,
+    target_amount: record.targetAmount,
+    current_amount: derived.currentAmount,
+    linked_account_id: accountId,
+    linked_account: {
+      id: accountId,
+      name: account.name,
+      account_type: account.accountType,
+      currency: account.currency,
+    },
+    target_date: record.targetDate,
+    status: derived.status,
+    note: record.note,
+    progress_percentage: computeGoalProgressPercentage(derived.currentAmount, record.targetAmount),
+    created_at: '',
+    updated_at: '',
+  }
+}
+
 export function useFinanceGoals(options?: UseFinanceGoalsOptions): UseFinanceGoalsReturn {
-  const { list, isLoading, queryParams, fetchData } = useBaseList<GoalItem, GoalQueryParams>(
-    financeGoalAPI,
-    { status: 'active', page: 1, per_page: 100 },
+  const accessMode = useFinanceAccessMode()
+
+  const localQueryParams = reactive<GoalQueryParams>({ status: 'active', page: 1, per_page: 100 })
+
+  // 本地優先讀取：shouldReadLocalMirror 為 true 時（Local-Only 或已同步 + 本地鏡像偏好開啟）訂閱
+  // 本地鏡像，畫面永遠反映最新狀態，見 useFinanceAccounts.ts／useFinanceBudgets.ts 的同一套設計。
+  // current_amount／status 由連結帳戶餘額推導，所以訂閱時用同一個 liveQuery 一併查詢
+  // goal／account 兩張表，帳戶餘額異動也會重新觸發重新推導。
+  const mirrorAll = ref<GoalItem[]>([])
+  const isMirrorReady = ref(false)
+  let mirrorSubscription: Subscription | null = null
+  let mirrorGen = 0
+
+  onMounted(() => {
+    if (!accessMode.shouldReadLocalMirror.value) return
+    mirrorSubscription = liveQuery(async () => {
+      const goals = await offlineDb.financeGoalMirror.toArray()
+      await offlineDb.financeAccountMirror.toArray()
+      return goals
+    }).subscribe({
+      next: (goals) => {
+        const gen = ++mirrorGen
+        void (async () => {
+          const mapped = await Promise.all(goals.map((g) => mirrorToItem(g)))
+          const items = mapped.filter((item): item is GoalItem => item !== null)
+          if (gen !== mirrorGen) return
+          mirrorAll.value = items
+          isMirrorReady.value = true
+        })()
+      },
+      error: (error) => {
+        console.error('[finance] 讀取目標本地鏡像失敗', error)
+      },
+    })
+  })
+
+  onUnmounted(() => {
+    mirrorSubscription?.unsubscribe()
+  })
+
+  const mirrorList = computed(() =>
+    localQueryParams.status
+      ? mirrorAll.value.filter((g) => g.status === localQueryParams.status)
+      : mirrorAll.value,
   )
 
-  const goalsForBinding = ref<GoalItem[]>([])
+  const {
+    list: onlineList,
+    isLoading: onlineLoading,
+    queryParams: onlineQueryParams,
+    fetchData: onlineFetch,
+  } = useBaseList<GoalItem, GoalQueryParams>(financeGoalAPI, {
+    status: 'active',
+    page: 1,
+    per_page: 100,
+  })
+
+  const onlineGoalsForBinding = ref<GoalItem[]>([])
   let bindingFetchGen = 0
 
   /** 綁定帳戶用：不帶 status，取得全部目標以計算占用 */
-  const fetchGoalsForBinding = async (): Promise<void> => {
+  const fetchOnlineGoalsForBinding = async (): Promise<void> => {
     const gen = ++bindingFetchGen
     try {
       const res = await financeGoalAPI.list()
       if (gen !== bindingFetchGen) return
-      if (res.result) goalsForBinding.value = res.data.items
+      if (res.result) onlineGoalsForBinding.value = res.data.items
     } catch (error: unknown) {
       if (gen !== bindingFetchGen) return
       showComposableApiErrorToast(error, '目標綁定資料載入失敗')
     }
   }
 
+  const list = computed(() =>
+    accessMode.shouldReadLocalMirror.value ? mirrorList.value : onlineList.value,
+  )
+  const isLoading = computed(() =>
+    accessMode.shouldReadLocalMirror.value ? !isMirrorReady.value : onlineLoading.value,
+  )
+  const goalsForBinding = computed(() =>
+    accessMode.shouldReadLocalMirror.value ? mirrorAll.value : onlineGoalsForBinding.value,
+  )
+  const queryParams = useModeSwitchedReactive(
+    () => accessMode.shouldReadLocalMirror.value,
+    localQueryParams,
+    onlineQueryParams,
+  )
+
+  const fetchData = async (): Promise<void> => {
+    if (accessMode.shouldReadLocalMirror.value) return // liveQuery 已經是即時反應式，沒有東西要手動拉
+    await onlineFetch()
+  }
+
+  const fetchGoalsForBinding = async (): Promise<void> => {
+    if (accessMode.shouldReadLocalMirror.value) return
+    await fetchOnlineGoalsForBinding()
+  }
+
   const createGoal = async (data: CreateGoalData): Promise<boolean> => {
+    if (accessMode.isLocalOnly.value) {
+      try {
+        const accountClientUuid = await resolveAccountClientUuid(data.linked_account_id)
+        if (!accountClientUuid) throw new Error('找不到該帳戶')
+        const account = await getLocalAccount(accountClientUuid)
+        if (!account) throw new Error('找不到該帳戶')
+        assertBindable(account)
+        await assertNoActiveGoalOnAccount(accountClientUuid)
+        await createLocalGoal({
+          name: data.name,
+          targetAmount: Number(data.target_amount),
+          linkedAccountClientUuid: accountClientUuid,
+          targetDate: data.target_date ?? null,
+          note: data.note ?? null,
+        })
+        ElMessage.success('目標新增成功（本機儲存，未同步）')
+        return true
+      } catch (error) {
+        ElMessage.error(error instanceof Error ? error.message : '目標新增失敗')
+        return false
+      }
+    }
+
+    let payload = data
+    if (accessMode.shouldReadLocalMirror.value) {
+      const serverAccountId = await resolveAccountServerId(data.linked_account_id)
+      if (serverAccountId == null) {
+        ElMessage.error('找不到該帳戶或尚未完成同步，請稍後再試')
+        return false
+      }
+      payload = { ...data, linked_account_id: serverAccountId }
+    }
+
     try {
-      const response = await financeGoalAPI.create(data)
+      const response = await financeGoalAPI.create(payload)
       if (!response.result) {
         ElMessage.error(response.message || '目標新增失敗')
         return false
       }
       ElMessage.success('目標新增成功')
-      await fetchData()
+      if (accessMode.shouldReadLocalMirror.value && response.data) {
+        const record = await toGoalMirrorRecord(response.data)
+        if (record) await upsertFromServer(record)
+      } else {
+        await fetchData()
+      }
       await fetchGoalsForBinding()
       return true
     } catch (error: unknown) {
@@ -60,14 +252,80 @@ export function useFinanceGoals(options?: UseFinanceGoalsOptions): UseFinanceGoa
   }
 
   const updateGoal = async (id: number, data: UpdateGoalData): Promise<boolean> => {
+    if (accessMode.isLocalOnly.value) {
+      try {
+        const clientUuid = await resolveClientUuid(id)
+        if (!clientUuid) throw new Error('找不到該目標')
+        const existing = await getLocalGoal(clientUuid)
+        if (!existing) throw new Error('找不到該目標')
+
+        let linkedAccountClientUuid = existing.linkedAccountClientUuid
+        if (data.linked_account_id !== undefined) {
+          const resolved = await resolveAccountClientUuid(data.linked_account_id)
+          if (!resolved) throw new Error('找不到該帳戶')
+          linkedAccountClientUuid = resolved
+        }
+        const account = await getLocalAccount(linkedAccountClientUuid)
+        if (!account) throw new Error('找不到該帳戶')
+
+        const nextStatus = data.status ?? existing.status
+        const unarchiving = existing.status === 'archived' && nextStatus !== 'archived'
+        if (data.linked_account_id !== undefined || unarchiving) {
+          assertBindable(account)
+          await assertNoActiveGoalOnAccount(linkedAccountClientUuid, clientUuid)
+        }
+
+        await updateLocalGoal(clientUuid, {
+          name: data.name,
+          targetAmount: data.target_amount !== undefined ? Number(data.target_amount) : undefined,
+          linkedAccountClientUuid:
+            data.linked_account_id !== undefined ? linkedAccountClientUuid : undefined,
+          targetDate: data.target_date !== undefined ? data.target_date : undefined,
+          note: data.note !== undefined ? data.note : undefined,
+          status: data.status,
+        })
+        ElMessage.success('目標更新成功（本機儲存，未同步）')
+        return true
+      } catch (error) {
+        ElMessage.error(error instanceof Error ? error.message : '目標更新失敗')
+        return false
+      }
+    }
+
+    // 已同步但仍讀本機鏡像（PWA standalone 等）時，list 給的是合成 id，打 API 前要換回真正的伺服器 id；
+    // 純線上（不讀本機鏡像）時 id 本來就是真正的伺服器 id，不用換。linked_account_id 若有傳也要換。
+    let serverId = id
+    let payload = data
+    if (accessMode.shouldReadLocalMirror.value) {
+      const record = await resolveGoalRecord(id)
+      if (record?.serverId == null) {
+        ElMessage.error('找不到該目標或尚未完成同步，請稍後再試')
+        return false
+      }
+      serverId = record.serverId
+      if (data.linked_account_id !== undefined) {
+        const serverAccountId = await resolveAccountServerId(data.linked_account_id)
+        if (serverAccountId == null) {
+          ElMessage.error('找不到該帳戶或尚未完成同步，請稍後再試')
+          return false
+        }
+        payload = { ...data, linked_account_id: serverAccountId }
+      }
+    }
+
     try {
-      const response = await financeGoalAPI.update(id, data)
+      const response = await financeGoalAPI.update(serverId, payload)
       if (!response.result) {
         ElMessage.error(response.message || '目標更新失敗')
         return false
       }
       ElMessage.success('目標更新成功')
-      await fetchData()
+      if (accessMode.shouldReadLocalMirror.value && response.data) {
+        const record = await toGoalMirrorRecord(response.data)
+        if (record) await upsertFromServer(record)
+      } else {
+        await fetchData()
+      }
       await fetchGoalsForBinding()
       return true
     } catch (error: unknown) {
@@ -77,14 +335,40 @@ export function useFinanceGoals(options?: UseFinanceGoalsOptions): UseFinanceGoa
   }
 
   const archiveGoal = async (id: number): Promise<boolean> => {
+    if (accessMode.isLocalOnly.value) {
+      const clientUuid = await resolveClientUuid(id)
+      if (!clientUuid) {
+        ElMessage.error('找不到該目標')
+        return false
+      }
+      await archiveLocalGoal(clientUuid)
+      ElMessage.success('目標已結束並封存（本機儲存，未同步）')
+      return true
+    }
+
+    let serverId = id
+    if (accessMode.shouldReadLocalMirror.value) {
+      const record = await resolveGoalRecord(id)
+      if (record?.serverId == null) {
+        ElMessage.error('找不到該目標或尚未完成同步，請稍後再試')
+        return false
+      }
+      serverId = record.serverId
+    }
+
     try {
-      const response = await financeGoalAPI.update(id, { status: 'archived' })
+      const response = await financeGoalAPI.update(serverId, { status: 'archived' })
       if (!response.result) {
         ElMessage.error(response.message || '封存目標失敗')
         return false
       }
       ElMessage.success('目標已結束並封存')
-      await fetchData()
+      if (accessMode.shouldReadLocalMirror.value && response.data) {
+        const record = await toGoalMirrorRecord(response.data)
+        if (record) await upsertFromServer(record)
+      } else {
+        await fetchData()
+      }
       await fetchGoalsForBinding()
       return true
     } catch (error: unknown) {
@@ -93,26 +377,53 @@ export function useFinanceGoals(options?: UseFinanceGoalsOptions): UseFinanceGoa
     }
   }
 
-  // 不用 useBaseList 的 handleDelete：刪除成功後除了重新整理列表，還需同步刷新
-  // fetchGoalsForBinding()（供其他表單的「綁定帳戶」下拉選單使用），因此改用 confirmAndDelete 自行組裝。
   const handleDelete = async (id: number): Promise<void> => {
+    if (accessMode.isLocalOnly.value) {
+      const clientUuid = await resolveClientUuid(id)
+      if (!clientUuid) return
+      await confirmAndDelete(
+        async () => {
+          await deleteLocalGoal(clientUuid)
+        },
+        {
+          message: '確定要刪除此儲蓄目標嗎？（本機儲存，未同步）',
+          title: '刪除目標',
+          successMessage: '目標已刪除',
+        },
+      )
+      return
+    }
+
+    let serverId = id
+    let clientUuidForRemoval: string | null = null
+    if (accessMode.shouldReadLocalMirror.value) {
+      const record = await resolveGoalRecord(id)
+      if (record?.serverId == null) {
+        ElMessage.error('找不到該目標或尚未完成同步，請稍後再試')
+        return
+      }
+      serverId = record.serverId
+      clientUuidForRemoval = record.clientUuid
+    }
+
     await confirmAndDelete(
       async () => {
-        const response = await financeGoalAPI.delete(id)
+        const response = await financeGoalAPI.delete(serverId)
         if (!response.result) {
           ElMessage.error(response.message || '刪除失敗')
           return false
         }
+        if (clientUuidForRemoval) {
+          await removeLocalGoal(clientUuidForRemoval)
+        }
+        await fetchData()
+        await fetchGoalsForBinding()
         return true
       },
       {
         message: '確定要刪除此儲蓄目標嗎？',
         title: '刪除目標',
         successMessage: '目標已刪除',
-        afterSuccess: async () => {
-          await fetchData()
-          await fetchGoalsForBinding()
-        },
         onError: (err) => showComposableApiErrorToast(err, '刪除失敗'),
       },
     )

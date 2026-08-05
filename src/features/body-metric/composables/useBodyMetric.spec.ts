@@ -2,6 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ActivityLevel } from '@/core/types'
+import { AppError } from '@/core/http/errors'
 import type { BodyMetricItem } from '../types'
 import { useBodyMetric, type UseBodyMetricReturn } from './useBodyMetric'
 
@@ -64,6 +65,7 @@ function createDeferred<T>(): Deferred<T> {
 function createMetric(overrides: Partial<BodyMetricItem> = {}): BodyMetricItem {
   return {
     id: 9,
+    client_uuid: 'fixture-uuid-9',
     record_date: '2026-07-25',
     weight: 70,
     height: 175,
@@ -74,6 +76,7 @@ function createMetric(overrides: Partial<BodyMetricItem> = {}): BodyMetricItem {
     goal_type: 'maintain',
     calorie_offset: 0,
     target_calories: 2500,
+    updated_at: '2026-07-25T00:00:00Z',
     ...overrides,
   }
 }
@@ -230,21 +233,89 @@ describe('useBodyMetric', () => {
     unmount()
   })
 
-  it('新增與更新成功後刷新 range；失敗則保留可重試狀態', async () => {
+  it('新增與更新成功後回傳 API 回應資料，不自動刷新 range；失敗則保留可重試狀態', async () => {
     const createError = new Error('Create failed')
     const { state, unmount } = mountBodyMetric()
 
-    await expect(state.createMetric({ record_date: '2026-07-25', weight: 70 })).resolves.toBe(true)
-    await expect(state.updateMetric(9, { weight: 69.5 })).resolves.toBe(true)
-    expect(mocks.fetchPaginatedRange).toHaveBeenCalledTimes(2)
+    await expect(state.createMetric({ record_date: '2026-07-25', weight: 70 })).resolves.toEqual(
+      createMetric(),
+    )
+    await expect(state.updateMetric(9, { weight: 69.5 })).resolves.toEqual(createMetric())
+    // 不再自動重抓列表——呼叫端（useBodyMetricPage）自行決定要重抓還是直接寫本地鏡像
+    expect(mocks.fetchPaginatedRange).not.toHaveBeenCalled()
     expect(mocks.success).toHaveBeenNthCalledWith(1, '已新增身體數據')
     expect(mocks.success).toHaveBeenNthCalledWith(2, '已更新身體數據')
 
     mocks.create.mockRejectedValueOnce(createError)
-    await expect(state.createMetric({ record_date: '2026-07-26', weight: 69 })).resolves.toBe(false)
+    await expect(state.createMetric({ record_date: '2026-07-26', weight: 69 })).resolves.toBeNull()
     expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(
       createError,
       '新增失敗，請稍後再試',
+    )
+    unmount()
+  })
+
+  it('連不上伺服器（status 0）時，createMetric／updateMetric 額外呼叫 onNetworkDown，仍照常跳錯誤 toast', async () => {
+    const networkError = new AppError({
+      message: '無法連線到伺服器',
+      code: 'UNKNOWN',
+      status: 0,
+      handled: true,
+    })
+    mocks.create.mockRejectedValueOnce(networkError)
+    mocks.update.mockRejectedValueOnce(networkError)
+    const { state, unmount } = mountBodyMetric()
+    const onNetworkDown = vi.fn()
+
+    await expect(
+      state.createMetric({ record_date: '2026-07-25', weight: 70 }, { onNetworkDown }),
+    ).resolves.toBeNull()
+    await expect(state.updateMetric(9, { weight: 69 }, { onNetworkDown })).resolves.toBeNull()
+
+    expect(onNetworkDown).toHaveBeenCalledTimes(2)
+    expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(
+      networkError,
+      '新增失敗，請稍後再試',
+    )
+    expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(
+      networkError,
+      '更新失敗，請稍後再試',
+    )
+    unmount()
+  })
+
+  it('非連線問題的錯誤不觸發 onNetworkDown', async () => {
+    mocks.create.mockRejectedValueOnce(
+      new AppError({ message: '驗證失敗', code: 'VALIDATION_ERROR', status: 422, handled: true }),
+    )
+    const { state, unmount } = mountBodyMetric()
+    const onNetworkDown = vi.fn()
+
+    await state.createMetric({ record_date: '2026-07-25', weight: 70 }, { onNetworkDown })
+
+    expect(onNetworkDown).not.toHaveBeenCalled()
+    unmount()
+  })
+
+  it('deleteMetric 連不上伺服器時，透過 confirmAndDelete 的 onError 呼叫 onNetworkDown', async () => {
+    const { state, unmount } = mountBodyMetric()
+    const onNetworkDown = vi.fn()
+
+    await state.deleteMetric(9, { onNetworkDown })
+
+    const call = mocks.confirmAndDelete.mock.calls[0]?.[1] as { onError?: (err: unknown) => void }
+    const networkError = new AppError({
+      message: '無法連線到伺服器',
+      code: 'UNKNOWN',
+      status: 0,
+      handled: true,
+    })
+    await call.onError?.(networkError)
+
+    expect(onNetworkDown).toHaveBeenCalledTimes(1)
+    expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(
+      networkError,
+      '刪除失敗，請稍後再試',
     )
     unmount()
   })
@@ -264,7 +335,6 @@ describe('useBodyMetric', () => {
         message: '確定要刪除這筆身體數據嗎？',
         successMessage: '已刪除',
         errorFallback: '刪除失敗，請稍後再試',
-        afterSuccess: expect.any(Function),
       }),
     )
     const execute = mocks.confirmAndDelete.mock.calls[0]?.[0] as (() => Promise<void>) | undefined
@@ -290,8 +360,8 @@ describe('useBodyMetric', () => {
     )
     const { state, unmount } = mountBodyMetric()
 
-    await expect(state.createMetric({ record_date: '2026-07-25', weight: 70 })).resolves.toBe(false)
-    await expect(state.updateMetric(9, { weight: 69 })).resolves.toBe(false)
+    await expect(state.createMetric({ record_date: '2026-07-25', weight: 70 })).resolves.toBeNull()
+    await expect(state.updateMetric(9, { weight: 69 })).resolves.toBeNull()
     await expect(state.deleteMetric(9)).resolves.toBe(false)
 
     expect(mocks.error).toHaveBeenNthCalledWith(1, '體重格式錯誤')

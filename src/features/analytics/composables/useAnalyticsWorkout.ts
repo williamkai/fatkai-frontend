@@ -1,6 +1,12 @@
+import { offlineDb } from '@/core/offline/db'
+import { useModuleSyncMode } from '@/core/offline/useModuleSyncMode'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { formatDateLocal } from '@/core/utils/date'
 import { SystemModuleCode } from '@/core/types'
+import {
+  buildWorkoutFilterMetadata,
+  computeWorkoutDashboard,
+} from '@/features/workout-log/offline/dashboardCompute'
 import { analyticsAPI } from '../api'
 import type {
   ExerciseTrendChartModel,
@@ -76,6 +82,10 @@ export interface UseAnalyticsWorkoutReturn {
 }
 
 export function useAnalyticsWorkout(): UseAnalyticsWorkoutReturn {
+  // 未同步的模組沒有伺服器資料可讀，一律強制走本地；已同步時才看全域裝置讀取偏好，見 useModuleSyncMode.ts
+  const { shouldReadLocalMirror: shouldUseLocalMirror } = useModuleSyncMode(
+    SystemModuleCode.WORKOUT_LOG,
+  )
   const loadingMetadata = ref(false)
   const loadingDashboard = ref(false)
   const metadata = ref<AnalyticsWorkoutFilterMetadataResponse | null>(null)
@@ -313,6 +323,15 @@ export function useAnalyticsWorkout(): UseAnalyticsWorkoutReturn {
     const gen = ++metadataFetchGen
     loadingMetadata.value = true
     try {
+      if (shouldUseLocalMirror.value) {
+        const [records, catalog] = await Promise.all([
+          offlineDb.workoutSessionMirror.toArray(),
+          offlineDb.exerciseCatalogMirror.toArray(),
+        ])
+        if (gen !== metadataFetchGen) return
+        metadata.value = buildWorkoutFilterMetadata(records, catalog, startDate, endDate)
+        return
+      }
       const response = await analyticsAPI.getWorkoutFiltersMetadata({
         start_date: filters.value.startDate,
         end_date: filters.value.endDate,
@@ -339,6 +358,12 @@ export function useAnalyticsWorkout(): UseAnalyticsWorkoutReturn {
     loadingDashboard.value = true
     try {
       const payload = buildDashboardParams(filters.value, minWeightThresholds.value)
+      if (shouldUseLocalMirror.value) {
+        const records = await offlineDb.workoutSessionMirror.toArray()
+        if (gen !== dashboardFetchGen) return
+        dashboard.value = computeWorkoutDashboard(records, payload)
+        return
+      }
       const response = await analyticsAPI.getWorkoutDashboard(payload)
       if (gen !== dashboardFetchGen) return
       if (response.result) {

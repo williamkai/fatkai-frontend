@@ -1,0 +1,502 @@
+/**
+ * 純函式版的 push queue 邏輯（不依賴 Vue reactivity），供 `useFinanceAccountSync`／
+ * `useFinanceCategorySync`／`useFinanceBudgetSync`／`useFinanceGoalSync`／
+ * `useFinanceTransactionSync` 使用，也供 `syncOrchestrator.ts` 在 App 啟動／斷線恢復時呼叫，
+ * 不需要另外掛載一個 composable 實例。Account／Category／Budget／Goal／Transaction 五個子項目
+ * 全部接上這套逐筆待送出佇列模型。
+ */
+import { AppError } from '@/core/http/errors'
+
+import {
+  financeAccountAPI,
+  financeBudgetAPI,
+  financeCategoryAPI,
+  financeGoalAPI,
+  financeTransactionAPI,
+} from '../api'
+import type { BudgetItemCreate, CreditCardSettingsCreate } from '../types'
+import {
+  getByClientUuid as getAccountByClientUuid,
+  listPending,
+  markSynced,
+  setStatus,
+} from './accountRepository'
+import {
+  getByClientUuid as getCategoryByClientUuid,
+  listPending as listPendingCategories,
+  markSynced as markCategorySynced,
+  removeRecord as removeCategoryRecord,
+  setStatus as setCategoryStatus,
+} from './categoryRepository'
+import {
+  listPending as listPendingBudgets,
+  markSynced as markBudgetSynced,
+  removeRecord as removeBudgetRecord,
+  setStatus as setBudgetStatus,
+} from './budgetRepository'
+import {
+  listPending as listPendingGoals,
+  markSynced as markGoalSynced,
+  removeRecord as removeGoalRecord,
+  setStatus as setGoalStatus,
+} from './goalRepository'
+import {
+  listPending as listPendingTransactions,
+  markSynced as markTransactionSynced,
+  removeRecord as removeTransactionRecord,
+  setStatus as setTransactionStatus,
+} from './transactionRepository'
+import type {
+  FinanceAccountMirrorRecord,
+  FinanceBudgetMirrorRecord,
+  FinanceCategoryMirrorRecord,
+  FinanceGoalMirrorRecord,
+  FinanceTransactionMirrorRecord,
+} from './types'
+
+export type AccountPushOutcome = 'ok' | 'skip' | 'network-down'
+
+function toCreditCardSettingsPayload(
+  settings: FinanceAccountMirrorRecord['creditCardSettings'],
+): CreditCardSettingsCreate | undefined {
+  if (!settings) return undefined
+  return {
+    credit_limit: settings.creditLimit != null ? String(settings.creditLimit) : null,
+    billing_day: settings.billingDay,
+    payment_due_day: settings.paymentDueDay,
+  }
+}
+
+export async function pushAccountDraft(
+  draft: FinanceAccountMirrorRecord,
+): Promise<AccountPushOutcome> {
+  try {
+    if (draft.syncStatus === 'pending_create') {
+      const res = await financeAccountAPI.create({
+        name: draft.name,
+        account_type: draft.accountType,
+        account_nature: draft.accountNature,
+        currency: draft.currency,
+        initial_balance: String(draft.initialBalance),
+        note: draft.note ?? undefined,
+        credit_card_settings: toCreditCardSettingsPayload(draft.creditCardSettings),
+        client_uuid: draft.clientUuid,
+      })
+      if (!res.result || !res.data) return 'skip'
+      await markSynced(draft.clientUuid, res.data.id)
+      return 'ok'
+    }
+
+    if (draft.syncStatus === 'pending_update') {
+      if (draft.serverId == null) return 'skip'
+      const res = await financeAccountAPI.update(draft.serverId, {
+        name: draft.name,
+        note: draft.note ?? undefined,
+        credit_card_settings: toCreditCardSettingsPayload(draft.creditCardSettings) ?? null,
+      })
+      if (!res.result || !res.data) return 'skip'
+      await markSynced(draft.clientUuid, res.data.id)
+      return 'ok'
+    }
+
+    return 'skip'
+  } catch (error) {
+    if (error instanceof AppError && error.status === 0) return 'network-down'
+    if (error instanceof AppError && error.status === 403) {
+      await setStatus(draft.clientUuid, 'blocked')
+      return 'skip'
+    }
+    throw error
+  }
+}
+
+/** 依序推送所有待送出的帳戶草稿；遇到斷線就整批中止，其餘留給下次同步重試。回傳是否曾遇到斷線，
+ *  供呼叫端判斷要不要跳過緊接著注定失敗的 pull。 */
+export async function pushAllPendingAccounts(): Promise<{ networkDown: boolean }> {
+  const pending = await listPending()
+  for (const draft of pending) {
+    const outcome = await pushAccountDraft(draft)
+    if (outcome === 'network-down') return { networkDown: true }
+  }
+  return { networkDown: false }
+}
+
+export type CategoryPushOutcome = 'ok' | 'skip' | 'network-down'
+
+export async function pushCategoryDraft(
+  draft: FinanceCategoryMirrorRecord,
+): Promise<CategoryPushOutcome> {
+  try {
+    if (draft.syncStatus === 'pending_create') {
+      const res = await financeCategoryAPI.create({
+        name: draft.name,
+        category_type: draft.categoryType,
+        icon: draft.icon ?? undefined,
+        color: draft.color ?? undefined,
+        client_uuid: draft.clientUuid,
+      })
+      if (!res.result || !res.data) return 'skip'
+      await markCategorySynced(draft.clientUuid, res.data.id)
+      return 'ok'
+    }
+
+    if (draft.syncStatus === 'pending_update') {
+      if (draft.serverId == null) return 'skip'
+      const res = await financeCategoryAPI.update(draft.serverId, {
+        name: draft.name,
+        icon: draft.icon ?? undefined,
+        color: draft.color ?? undefined,
+      })
+      if (!res.result || !res.data) return 'skip'
+      await markCategorySynced(draft.clientUuid, res.data.id)
+      return 'ok'
+    }
+
+    if (draft.syncStatus === 'pending_delete') {
+      if (draft.serverId == null) {
+        await removeCategoryRecord(draft.clientUuid)
+        return 'ok'
+      }
+      await financeCategoryAPI.delete(draft.serverId)
+      await removeCategoryRecord(draft.clientUuid)
+      return 'ok'
+    }
+
+    return 'skip'
+  } catch (error) {
+    if (
+      error instanceof AppError &&
+      error.status === 404 &&
+      (draft.syncStatus === 'pending_update' || draft.syncStatus === 'pending_delete')
+    ) {
+      // pending_update/pending_delete 打到已被其他裝置刪除的分類：視為成功，不當錯誤處理
+      await removeCategoryRecord(draft.clientUuid)
+      return 'ok'
+    }
+    if (error instanceof AppError && error.status === 0) return 'network-down'
+    if (error instanceof AppError && (error.status === 403 || error.status === 409)) {
+      // 403：權限不足；409：仍被交易/預算引用（刪除時）或名稱衝突（建立/更新時）——兩者都需要
+      // 使用者手動處理，先標成 blocked 讓 retryBlocked 之後重試。
+      await setCategoryStatus(draft.clientUuid, 'blocked')
+      return 'skip'
+    }
+    throw error
+  }
+}
+
+/** 依序推送所有待送出的分類草稿；遇到斷線就整批中止，其餘留給下次同步重試。 */
+export async function pushAllPendingCategories(): Promise<{ networkDown: boolean }> {
+  const pending = await listPendingCategories()
+  for (const draft of pending) {
+    const outcome = await pushCategoryDraft(draft)
+    if (outcome === 'network-down') return { networkDown: true }
+  }
+  return { networkDown: false }
+}
+
+/**
+ * 確保某筆本地分類已經有 serverId：已經有就直接回傳；還沒有（尚未推送過）就立刻同步推送一次，
+ * 成功才回傳新 id。供 Budget/Transaction 的 items 解析 category_id 用，比照
+ * food-library/offline/pushQueue.ts::resolveFoodServerId 的兩階段解析設計。
+ */
+export async function resolveCategoryServerId(clientUuid: string): Promise<number | null> {
+  const record = await getCategoryByClientUuid(clientUuid)
+  if (!record) return null
+  if (record.serverId != null) return record.serverId
+
+  const outcome = await pushCategoryDraft(record)
+  if (outcome !== 'ok') return null
+
+  const updated = await getCategoryByClientUuid(clientUuid)
+  return updated?.serverId ?? null
+}
+
+export type BudgetPushOutcome = 'ok' | 'skip' | 'network-down'
+
+/** items 逐筆解析 categoryClientUuid → 真正的伺服器 category_id；任何一筆解析失敗就整包放棄
+ *  這次 push（budget+items 是不可切分單位），留給下次同步重試。 */
+async function resolveBudgetItems(
+  draft: FinanceBudgetMirrorRecord,
+): Promise<BudgetItemCreate[] | null> {
+  const resolved: BudgetItemCreate[] = []
+  for (const item of draft.items) {
+    const categoryId = await resolveCategoryServerId(item.categoryClientUuid)
+    if (categoryId == null) return null
+    resolved.push({ category_id: categoryId, limit_amount: String(item.limitAmount) })
+  }
+  return resolved
+}
+
+export async function pushBudgetDraft(
+  draft: FinanceBudgetMirrorRecord,
+): Promise<BudgetPushOutcome> {
+  try {
+    if (draft.syncStatus === 'pending_create') {
+      const items = await resolveBudgetItems(draft)
+      if (items == null) return 'skip'
+      const res = await financeBudgetAPI.create({
+        name: draft.name,
+        period_type: draft.periodType,
+        billing_start_day: draft.billingStartDay,
+        total_limit_amount:
+          draft.totalLimitAmount != null ? String(draft.totalLimitAmount) : undefined,
+        is_active: draft.isActive,
+        items,
+        client_uuid: draft.clientUuid,
+      })
+      if (!res.result || !res.data) return 'skip'
+      await markBudgetSynced(draft.clientUuid, res.data.id)
+      return 'ok'
+    }
+
+    if (draft.syncStatus === 'pending_update') {
+      if (draft.serverId == null) return 'skip'
+      const items = await resolveBudgetItems(draft)
+      if (items == null) return 'skip'
+      const res = await financeBudgetAPI.update(draft.serverId, {
+        name: draft.name,
+        billing_start_day: draft.billingStartDay,
+        total_limit_amount: draft.totalLimitAmount != null ? String(draft.totalLimitAmount) : null,
+        is_active: draft.isActive,
+        items,
+      })
+      if (!res.result || !res.data) return 'skip'
+      await markBudgetSynced(draft.clientUuid, res.data.id)
+      return 'ok'
+    }
+
+    if (draft.syncStatus === 'pending_delete') {
+      if (draft.serverId == null) {
+        await removeBudgetRecord(draft.clientUuid)
+        return 'ok'
+      }
+      await financeBudgetAPI.delete(draft.serverId)
+      await removeBudgetRecord(draft.clientUuid)
+      return 'ok'
+    }
+
+    return 'skip'
+  } catch (error) {
+    if (
+      error instanceof AppError &&
+      error.status === 404 &&
+      (draft.syncStatus === 'pending_update' || draft.syncStatus === 'pending_delete')
+    ) {
+      // pending_update/pending_delete 打到已被其他裝置刪除的預算：視為成功，不當錯誤處理
+      await removeBudgetRecord(draft.clientUuid)
+      return 'ok'
+    }
+    if (error instanceof AppError && error.status === 0) return 'network-down'
+    if (error instanceof AppError && error.status === 403) {
+      await setBudgetStatus(draft.clientUuid, 'blocked')
+      return 'skip'
+    }
+    throw error
+  }
+}
+
+/** 依序推送所有待送出的預算草稿；遇到斷線就整批中止，其餘留給下次同步重試。 */
+export async function pushAllPendingBudgets(): Promise<{ networkDown: boolean }> {
+  const pending = await listPendingBudgets()
+  for (const draft of pending) {
+    const outcome = await pushBudgetDraft(draft)
+    if (outcome === 'network-down') return { networkDown: true }
+  }
+  return { networkDown: false }
+}
+
+/**
+ * 確保某筆本地帳戶已經有 serverId：已經有就直接回傳；還沒有（尚未推送過）就立刻同步推送一次，
+ * 成功才回傳新 id。供 Goal 的 linked_account_id 解析用，比照 resolveCategoryServerId。
+ */
+export async function resolveAccountServerId(clientUuid: string): Promise<number | null> {
+  const record = await getAccountByClientUuid(clientUuid)
+  if (!record) return null
+  if (record.serverId != null) return record.serverId
+
+  const outcome = await pushAccountDraft(record)
+  if (outcome !== 'ok') return null
+
+  const updated = await getAccountByClientUuid(clientUuid)
+  return updated?.serverId ?? null
+}
+
+export type GoalPushOutcome = 'ok' | 'skip' | 'network-down'
+
+export async function pushGoalDraft(draft: FinanceGoalMirrorRecord): Promise<GoalPushOutcome> {
+  try {
+    if (draft.syncStatus === 'pending_create') {
+      const linkedAccountId = await resolveAccountServerId(draft.linkedAccountClientUuid)
+      if (linkedAccountId == null) return 'skip'
+      const res = await financeGoalAPI.create({
+        name: draft.name,
+        target_amount: String(draft.targetAmount),
+        linked_account_id: linkedAccountId,
+        target_date: draft.targetDate ?? undefined,
+        note: draft.note ?? undefined,
+        client_uuid: draft.clientUuid,
+      })
+      if (!res.result || !res.data) return 'skip'
+      await markGoalSynced(draft.clientUuid, res.data.id)
+      return 'ok'
+    }
+
+    if (draft.syncStatus === 'pending_update') {
+      if (draft.serverId == null) return 'skip'
+      const linkedAccountId = await resolveAccountServerId(draft.linkedAccountClientUuid)
+      if (linkedAccountId == null) return 'skip'
+      const res = await financeGoalAPI.update(draft.serverId, {
+        name: draft.name,
+        target_amount: String(draft.targetAmount),
+        linked_account_id: linkedAccountId,
+        target_date: draft.targetDate,
+        note: draft.note ?? undefined,
+        status: draft.status,
+      })
+      if (!res.result || !res.data) return 'skip'
+      await markGoalSynced(draft.clientUuid, res.data.id)
+      return 'ok'
+    }
+
+    if (draft.syncStatus === 'pending_delete') {
+      if (draft.serverId == null) {
+        await removeGoalRecord(draft.clientUuid)
+        return 'ok'
+      }
+      await financeGoalAPI.delete(draft.serverId)
+      await removeGoalRecord(draft.clientUuid)
+      return 'ok'
+    }
+
+    return 'skip'
+  } catch (error) {
+    if (
+      error instanceof AppError &&
+      error.status === 404 &&
+      (draft.syncStatus === 'pending_update' || draft.syncStatus === 'pending_delete')
+    ) {
+      // pending_update/pending_delete 打到已被其他裝置刪除的目標：視為成功，不當錯誤處理
+      await removeGoalRecord(draft.clientUuid)
+      return 'ok'
+    }
+    if (error instanceof AppError && error.status === 0) return 'network-down'
+    if (error instanceof AppError && (error.status === 403 || error.status === 409)) {
+      // 403：權限不足；409：綁定帳戶已有其他未封存目標——需要使用者手動處理，
+      // 先標成 blocked 讓 retryBlocked 之後重試。
+      await setGoalStatus(draft.clientUuid, 'blocked')
+      return 'skip'
+    }
+    throw error
+  }
+}
+
+/** 依序推送所有待送出的目標草稿；遇到斷線就整批中止，其餘留給下次同步重試。 */
+export async function pushAllPendingGoals(): Promise<{ networkDown: boolean }> {
+  const pending = await listPendingGoals()
+  for (const draft of pending) {
+    const outcome = await pushGoalDraft(draft)
+    if (outcome === 'network-down') return { networkDown: true }
+  }
+  return { networkDown: false }
+}
+
+export type TransactionPushOutcome = 'ok' | 'skip' | 'network-down'
+
+export async function pushTransactionDraft(
+  draft: FinanceTransactionMirrorRecord,
+): Promise<TransactionPushOutcome> {
+  try {
+    if (draft.syncStatus === 'pending_create') {
+      const accountId = await resolveAccountServerId(draft.accountClientUuid)
+      if (accountId == null) return 'skip'
+      let categoryId: number | undefined
+      if (draft.categoryClientUuid) {
+        const resolved = await resolveCategoryServerId(draft.categoryClientUuid)
+        if (resolved == null) return 'skip'
+        categoryId = resolved
+      }
+      let transferAccountId: number | undefined
+      if (draft.transferAccountClientUuid) {
+        const resolved = await resolveAccountServerId(draft.transferAccountClientUuid)
+        if (resolved == null) return 'skip'
+        transferAccountId = resolved
+      }
+      const res = await financeTransactionAPI.create({
+        account_id: accountId,
+        category_id: categoryId,
+        transaction_type: draft.transactionType,
+        amount: String(draft.amount),
+        transaction_at: draft.transactionAt,
+        merchant: draft.merchant ?? undefined,
+        description: draft.description ?? undefined,
+        note: draft.note ?? undefined,
+        transfer_account_id: transferAccountId,
+        client_uuid: draft.clientUuid,
+      })
+      if (!res.result || !res.data) return 'skip'
+      await markTransactionSynced(draft.clientUuid, res.data.id)
+      return 'ok'
+    }
+
+    if (draft.syncStatus === 'pending_update') {
+      if (draft.serverId == null) return 'skip'
+      let categoryId: number | undefined
+      if (draft.categoryClientUuid) {
+        const resolved = await resolveCategoryServerId(draft.categoryClientUuid)
+        if (resolved == null) return 'skip'
+        categoryId = resolved
+      }
+      const res = await financeTransactionAPI.update(draft.serverId, {
+        amount: String(draft.amount),
+        transaction_at: draft.transactionAt,
+        merchant: draft.merchant ?? undefined,
+        description: draft.description ?? undefined,
+        note: draft.note ?? undefined,
+        category_id: categoryId,
+      })
+      if (!res.result || !res.data) return 'skip'
+      await markTransactionSynced(draft.clientUuid, res.data.id)
+      return 'ok'
+    }
+
+    if (draft.syncStatus === 'pending_delete') {
+      if (draft.serverId == null) {
+        await removeTransactionRecord(draft.clientUuid)
+        return 'ok'
+      }
+      await financeTransactionAPI.delete(draft.serverId)
+      await removeTransactionRecord(draft.clientUuid)
+      return 'ok'
+    }
+
+    return 'skip'
+  } catch (error) {
+    if (
+      error instanceof AppError &&
+      error.status === 404 &&
+      (draft.syncStatus === 'pending_update' || draft.syncStatus === 'pending_delete')
+    ) {
+      // pending_update/pending_delete 打到已被其他裝置刪除的交易：視為成功，不當錯誤處理
+      await removeTransactionRecord(draft.clientUuid)
+      return 'ok'
+    }
+    if (error instanceof AppError && error.status === 0) return 'network-down'
+    if (error instanceof AppError && (error.status === 403 || error.status === 409)) {
+      // 403：權限不足；409：交易涉及的帳戶已封存等業務衝突——需要使用者手動處理，
+      // 先標成 blocked 讓 retryBlocked 之後重試。
+      await setTransactionStatus(draft.clientUuid, 'blocked')
+      return 'skip'
+    }
+    throw error
+  }
+}
+
+/** 依序推送所有待送出的交易草稿；遇到斷線就整批中止，其餘留給下次同步重試。 */
+export async function pushAllPendingTransactions(): Promise<{ networkDown: boolean }> {
+  const pending = await listPendingTransactions()
+  for (const draft of pending) {
+    const outcome = await pushTransactionDraft(draft)
+    if (outcome === 'network-down') return { networkDown: true }
+  }
+  return { networkDown: false }
+}

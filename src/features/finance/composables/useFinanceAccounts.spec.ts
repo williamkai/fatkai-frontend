@@ -1,9 +1,46 @@
+import 'fake-indexeddb/auto'
+
 import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
 import { defineComponent, h, reactive, ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { offlineDb } from '@/core/offline/db'
+import { localIdFromClientUuid } from '@/core/offline/localId'
+import { SystemModuleCode } from '@/core/types'
+import { useAuthStore } from '@/stores/auth'
+import { useSyncSettingsStore } from '@/stores/syncSettings'
+import type { FinanceAccountMirrorRecord } from '../offline/types'
 import type { AccountItem } from '../types'
 import { createAccountPayload, createFinanceAccount } from '../test/fixtures'
 import { useFinanceAccounts, type UseFinanceAccountsReturn } from './useFinanceAccounts'
+
+async function waitUntil(predicate: () => boolean, timeoutMs = 2000): Promise<void> {
+  const start = Date.now()
+  while (!predicate()) {
+    if (Date.now() - start > timeoutMs) throw new Error('waitUntil: condition never became true')
+    await flushPromises()
+  }
+}
+
+function accountMirrorRow(
+  overrides: Partial<FinanceAccountMirrorRecord> = {},
+): FinanceAccountMirrorRecord {
+  return {
+    clientUuid: 'c-1',
+    serverId: 9,
+    name: '同步後帳戶',
+    accountType: 'bank',
+    accountNature: 'asset',
+    currency: 'TWD',
+    initialBalance: 1000,
+    currentBalance: 1000,
+    note: null,
+    creditCardSettings: null,
+    isClosed: false,
+    syncStatus: 'synced',
+    ...overrides,
+  }
+}
 
 const mocks = vi.hoisted(() => ({
   close: vi.fn(),
@@ -15,6 +52,15 @@ const mocks = vi.hoisted(() => ({
   success: vi.fn(),
   update: vi.fn(),
   useBaseList: vi.fn(),
+  // 純物件（非 Vue ref）：mount 前設定初始值即可，見 useLocalMirrorPreference.spec.ts 的同類註解。
+  shouldUseLocalMirror: { value: false },
+}))
+
+vi.mock('@/core/offline/useLocalMirrorPreference', () => ({
+  useLocalMirrorPreference: () => ({ shouldUseLocalMirror: mocks.shouldUseLocalMirror }),
+}))
+vi.mock('@/core/offline/useIsPwaStandalone', () => ({
+  useIsPwaStandalone: () => ({ isPwaStandalone: { value: true } }),
 }))
 
 vi.mock('@/composables/useBaseList', () => ({
@@ -77,6 +123,22 @@ function mountFinanceAccounts(
 describe('useFinanceAccounts', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    setActivePinia(createPinia())
+    // 這份測試專門測「已同步」路徑（既有 useBaseList 行為）；Local-Only 分支另有 offline/ 底下的測試覆蓋。
+    // 本地優先讀取偏好（PWA standalone 等）另外在檔案底部的獨立 describe 覆蓋，這裡固定關閉。
+    mocks.shouldUseLocalMirror.value = false
+    useAuthStore().loginSuccess({
+      user: {
+        id: 1,
+        user_uuid: 'u-1',
+        username: 'demo',
+        role_name: 'user',
+        nickname: null,
+        gender: 'M',
+        active_modules: [SystemModuleCode.FINANCE],
+      },
+    } as never)
+    useSyncSettingsStore().setSyncEnabled(SystemModuleCode.FINANCE, true)
     mocks.close.mockResolvedValue({ result: true, data: undefined })
     mocks.create.mockResolvedValue({ result: true, data: createFinanceAccount() })
     mocks.fetchData.mockResolvedValue(undefined)
@@ -211,6 +273,81 @@ describe('useFinanceAccounts', () => {
     expect(mocks.error).toHaveBeenCalledWith('帳戶規則拒絕')
     expect(mocks.fetchData).not.toHaveBeenCalled()
     expect(mocks.success).not.toHaveBeenCalled()
+    unmount()
+  })
+})
+
+describe('useFinanceAccounts（已同步 + 本地優先讀取偏好開啟，例如 PWA standalone）', () => {
+  beforeEach(async () => {
+    vi.clearAllMocks()
+    setActivePinia(createPinia())
+    mocks.shouldUseLocalMirror.value = true
+    await offlineDb.financeAccountMirror.clear()
+    useAuthStore().loginSuccess({
+      user: {
+        id: 1,
+        user_uuid: 'u-1',
+        username: 'demo',
+        role_name: 'user',
+        nickname: null,
+        gender: 'M',
+        active_modules: [SystemModuleCode.FINANCE],
+      },
+    } as never)
+    useSyncSettingsStore().setSyncEnabled(SystemModuleCode.FINANCE, true)
+  })
+
+  it('讀取改走本地鏡像 liveQuery，不呼叫 useBaseList 的 fetchData', async () => {
+    await offlineDb.financeAccountMirror.put(accountMirrorRow())
+    const { state, unmount } = mountFinanceAccounts([], true)
+
+    await waitUntil(() => state.list.value.length > 0)
+
+    expect(state.list.value[0]?.name).toBe('同步後帳戶')
+    expect(mocks.fetchData).not.toHaveBeenCalled()
+    unmount()
+  })
+
+  it('新增成功後直接把 API 回應寫入本機鏡像，不打額外的重抓/同步 API', async () => {
+    mocks.create.mockResolvedValue({
+      result: true,
+      data: createFinanceAccount({ id: 9, client_uuid: 'server-created-1' }),
+    })
+    const { state, unmount } = mountFinanceAccounts()
+
+    await expect(state.createAccount(createAccountPayload())).resolves.toBe(true)
+
+    const stored = await offlineDb.financeAccountMirror.get('server-created-1')
+    expect(stored?.syncStatus).toBe('synced')
+    expect(stored?.serverId).toBe(9)
+    expect(mocks.fetchData).not.toHaveBeenCalled()
+    unmount()
+  })
+
+  it('更新成功後直接把 API 回應寫入本機鏡像', async () => {
+    await offlineDb.financeAccountMirror.put(accountMirrorRow({ clientUuid: 'c-9', serverId: 9 }))
+    mocks.update.mockResolvedValue({
+      result: true,
+      data: createFinanceAccount({ id: 9, client_uuid: 'c-9', name: '新名稱' }),
+    })
+    const { state, unmount } = mountFinanceAccounts()
+
+    // list 給的是 clientUuid 雜湊出的合成 id（見 mirrorToItem），不是真正的伺服器 id 9，
+    // updateAccount 內部要先換回 9 才能打 API。
+    const localId = localIdFromClientUuid('c-9')
+    await expect(state.updateAccount(localId, { name: '新名稱' })).resolves.toBe(true)
+
+    expect(mocks.update).toHaveBeenCalledWith(9, { name: '新名稱' })
+    expect((await offlineDb.financeAccountMirror.get('c-9'))?.name).toBe('新名稱')
+    unmount()
+  })
+
+  it('更新時若合成 id 對應不到已同步的本地帳戶，回傳 false 且不打 API', async () => {
+    const { state, unmount } = mountFinanceAccounts()
+
+    await expect(state.updateAccount(999999, { name: '新名稱' })).resolves.toBe(false)
+
+    expect(mocks.update).not.toHaveBeenCalled()
     unmount()
   })
 })

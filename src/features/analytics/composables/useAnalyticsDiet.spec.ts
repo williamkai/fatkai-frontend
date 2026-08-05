@@ -1,4 +1,7 @@
+import 'fake-indexeddb/auto'
+
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { offlineDb } from '@/core/offline/db'
 import type { ApiResponse } from '@/core/types'
 import type { DietAnalyticsResponse } from '../types'
 import {
@@ -13,6 +16,9 @@ const mocks = vi.hoisted(() => ({
   getDietAnalytics: vi.fn(),
   showComposableApiErrorToast: vi.fn(),
   warning: vi.fn(),
+  // 純物件（非 Vue ref）：mount 前設定初始值即可，見 useLocalMirrorPreference.spec.ts 的同類註解。
+  // 這份測試檔專測「已同步」讀取路徑；本機分支另有獨立 describe 覆蓋。
+  shouldUseLocalMirror: { value: false },
 }))
 
 vi.mock('../api', () => ({
@@ -31,9 +37,14 @@ vi.mock('element-plus', () => ({
   },
 }))
 
+vi.mock('@/core/offline/useModuleSyncMode', () => ({
+  useModuleSyncMode: () => ({ shouldReadLocalMirror: mocks.shouldUseLocalMirror }),
+}))
+
 describe('useAnalyticsDiet', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mocks.shouldUseLocalMirror.value = false
     mocks.getDietAnalytics.mockResolvedValue(createApiResponse(createDietAnalyticsResponse()))
   })
 
@@ -161,5 +172,66 @@ describe('useAnalyticsDiet', () => {
     expect(state.appliedQuery.value?.endDate).toBe('2026-07-31')
     expect(state.isLoading.value).toBe(false)
     expect(mocks.showComposableApiErrorToast).not.toHaveBeenCalled()
+  })
+})
+
+describe('useAnalyticsDiet（本機優先分支：shouldUseLocalMirror = true）', () => {
+  beforeEach(async () => {
+    vi.clearAllMocks()
+    await offlineDb.dietLogMirror.clear()
+    mocks.shouldUseLocalMirror.value = true
+  })
+
+  it('讀取本地鏡像計算分析結果，不呼叫線上 API', async () => {
+    await offlineDb.dietLogMirror.put({
+      clientUuid: 'log-1',
+      serverId: 1,
+      recordAt: '2026-07-05T04:00:00Z',
+      mealType: 'breakfast',
+      servingCount: 1,
+      foodServerId: 3,
+      foodClientUuid: null,
+      snapshotFoodName: '雞胸肉',
+      snapshotBrand: null,
+      snapshotUnit: '份',
+      loggedCalories: 165,
+      loggedProtein: 31,
+      loggedFat: 3.6,
+      loggedCarbs: 0,
+      loggedSodium: 74,
+      syncStatus: 'synced',
+    })
+    const state = useAnalyticsDiet()
+    state.filters.value = { startDate: '2026-07-01', endDate: '2026-07-31' }
+
+    await state.fetchData()
+
+    expect(mocks.getDietAnalytics).not.toHaveBeenCalled()
+    expect(state.data.value?.daily).toHaveLength(1)
+    expect(state.data.value?.daily[0]?.target_date).toBe('2026-07-05')
+    expect(state.appliedQuery.value).toEqual({ startDate: '2026-07-01', endDate: '2026-07-31' })
+    expect(state.hasData.value).toBe(true)
+    expect(state.hasFetched.value).toBe(true)
+  })
+
+  it('沒有任何本地紀錄時 hasData 為 false，但不視為錯誤', async () => {
+    const state = useAnalyticsDiet()
+    state.filters.value = { startDate: '2026-07-01', endDate: '2026-07-31' }
+
+    await state.fetchData()
+
+    expect(state.hasData.value).toBe(false)
+    expect(state.data.value?.meta.calendar_day_count).toBe(31)
+    expect(mocks.showComposableApiErrorToast).not.toHaveBeenCalled()
+  })
+
+  it('超過區間上限時本機分支一樣不計算，直接擋在共用 helper', async () => {
+    const state = useAnalyticsDiet()
+    state.filters.value = { startDate: '2025-01-01', endDate: '2026-01-01' }
+
+    await state.fetchData()
+
+    expect(state.hasFetched.value).toBe(false)
+    expect(mocks.warning).toHaveBeenCalledTimes(1)
   })
 })

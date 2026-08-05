@@ -4,12 +4,21 @@ import type {
   CreateTransactionData,
   TransactionItem,
   TransactionQueryParams,
+  TransactionSyncItem,
+  TransactionSyncParams,
   UpdateTransactionData,
 } from '../types'
 
 export const financeTransactionAPI = {
   list: (params?: TransactionQueryParams) => {
     return request.get<PaginatedData<TransactionItem>>('/v1/finance/transactions/', { params })
+  },
+
+  /** 本地鏡像 Pull sync 用：依 updated_at 游標分頁取得異動（含已刪除） */
+  sync: (params?: TransactionSyncParams) => {
+    return request.get<PaginatedData<TransactionSyncItem>>('/v1/finance/transactions/sync', {
+      params,
+    })
   },
 
   getById: (id: number) => {

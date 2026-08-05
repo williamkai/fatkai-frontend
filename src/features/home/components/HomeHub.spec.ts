@@ -21,6 +21,10 @@ vi.mock('@/stores/auth', () => ({
   }),
 }))
 
+vi.mock('@/core/offline/useIsPwaStandalone', () => ({
+  useIsPwaStandalone: () => ({ isPwaStandalone: { value: false } }),
+}))
+
 function mountHub() {
   return mount(HomeHub, {
     global: { stubs: { RouterLink: RouterLinkStub } },

@@ -44,3 +44,4 @@ __screenshots__/
 .env.development
 repomix-output.xml
 frontend-context.json
+dev-dist/*

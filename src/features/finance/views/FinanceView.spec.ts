@@ -1,7 +1,17 @@
+import 'fake-indexeddb/auto'
+
 import { mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
 import { defineComponent, h } from 'vue'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import FinanceView from './FinanceView.vue'
+
+vi.mock('@/core/offline/useLocalMirrorPreference', () => ({
+  useLocalMirrorPreference: () => ({ shouldUseLocalMirror: { value: false } }),
+}))
+vi.mock('@/core/offline/useIsPwaStandalone', () => ({
+  useIsPwaStandalone: () => ({ isPwaStandalone: { value: true } }),
+}))
 
 const FinancePageTabsStub = defineComponent({
   name: 'FinancePageTabs',
@@ -36,6 +46,10 @@ function viewStub(name: string): ReturnType<typeof defineComponent> {
 }
 
 describe('FinanceView', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+  })
+
   it('預設顯示 Dashboard，並依分頁只切換一個子 View', async () => {
     const wrapper = mount(FinanceView, {
       global: {

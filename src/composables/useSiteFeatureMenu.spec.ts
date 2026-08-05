@@ -5,6 +5,7 @@ import { useSiteFeatureMenu } from './useSiteFeatureMenu'
 const mocks = vi.hoisted(() => ({
   isLoggedIn: false,
   activeModules: new Set<string>(),
+  isPwaStandalone: false,
 }))
 
 vi.mock('@/stores/auth', () => ({
@@ -16,6 +17,10 @@ vi.mock('@/stores/auth', () => ({
   }),
 }))
 
+vi.mock('@/core/offline/useIsPwaStandalone', () => ({
+  useIsPwaStandalone: () => ({ isPwaStandalone: { value: mocks.isPwaStandalone } }),
+}))
+
 function findGroup(links: MenuItem[], name: string): MenuItem | undefined {
   return links.find((link) => link.name === name)
 }
@@ -24,6 +29,7 @@ describe('useSiteFeatureMenu', () => {
   beforeEach(() => {
     mocks.isLoggedIn = false
     mocks.activeModules.clear()
+    mocks.isPwaStandalone = false
   })
 
   it('訪客只取得公開導覽連結', () => {
@@ -32,12 +38,27 @@ describe('useSiteFeatureMenu', () => {
     expect(links.map((link) => link.path)).toEqual(['/', '/articles', '/guide', '/about'])
   })
 
-  it('登入後隱藏沒有任何可用子項目的群組', () => {
+  it('登入後隱藏沒有任何可用子項目的群組（一般瀏覽器分頁沒有理財權限就不顯示理財入口）', () => {
     mocks.isLoggedIn = true
     const links = useSiteFeatureMenu().value
 
-    expect(links.map((link) => link.name)).toEqual(['功能', '更多'])
+    // 「公開文章」不需模組權限，併入筆記群組後即使沒開通 NOTE 模組也會顯示。
+    expect(links.map((link) => link.name)).toEqual(['功能', '更多', '筆記'])
     expect(findGroup(links, '功能')).toMatchObject({ path: '/hub' })
+    expect(findGroup(links, '筆記')).toMatchObject({
+      children: [{ name: '公開文章', path: '/articles' }],
+    })
+    expect(findGroup(links, '理財')).toBeUndefined()
+  })
+
+  it('PWA standalone 裝置即使沒有理財權限，理財入口一律顯示（Local-Only 模式）', () => {
+    mocks.isLoggedIn = true
+    mocks.isPwaStandalone = true
+    const links = useSiteFeatureMenu().value
+
+    expect(findGroup(links, '理財')).toMatchObject({
+      children: [{ name: '記帳理財', path: '/finance' }],
+    })
   })
 
   it('分析採任一模組，紀錄功能則嚴格套用各自模組條件', () => {

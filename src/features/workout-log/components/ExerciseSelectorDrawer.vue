@@ -1,9 +1,14 @@
 <script setup lang="ts">
+/** 本元件為動作選擇抽屜展示層；本地優先清單/搜尋/新增狀態與 async 由 useExerciseSelector 提供 */
 import { isIconImageUrlString } from '@/core/utils/iconDisplay'
+import { resolveApiUrl } from '@/core/utils/url'
 import { resolveExercisePartIcon } from '@/features/exercise-library/constants/exercisePartIcons'
 import type { ExerciseItem, ExerciseScope } from '@/features/exercise-library/types'
+import { useExerciseSelector } from '../composables/useExerciseSelector'
 
-const exerciseListIcon = (ex: ExerciseItem) => resolveExercisePartIcon(ex.part)
+/** 優先顯示動作本身上傳的圖片，同 ExerciseCard.vue／ExerciseListItem.vue 的慣例；沒有才退回部位圖示 */
+const exerciseListIcon = (ex: ExerciseItem) =>
+  ex.image_url ? resolveApiUrl(ex.image_url) : resolveExercisePartIcon(ex.part)
 const exerciseListIconIsImage = (ex: ExerciseItem) => isIconImageUrlString(exerciseListIcon(ex))
 
 const props = defineProps<{
@@ -18,16 +23,18 @@ const emit = defineEmits<{
 const {
   exerciseList,
   queryParams,
-  fetchExercises,
   isLoading,
   totalItems,
-  changePage,
-  handleSearch,
-  showFormDialog,
   isFormSubmitting,
+  showFormDialog,
   openCreate,
+  changePage,
   submitForm,
-} = useExerciseList()
+  onKeywordInput,
+  handleChipClick,
+  handleToggleScope,
+  triggerSearch,
+} = useExerciseSelector(toRef(props, 'visible'))
 
 const BODY_PARTS = [
   { label: '全部', value: '' },
@@ -45,48 +52,6 @@ const SCOPE_CONFIG: Record<ExerciseScope, { label: string; desc: string; placeho
   mine: { label: '👤 我的', desc: '只顯示我的自訂動作', placeholder: '搜尋我的私房動作...' },
   all: { label: '🌐 全部', desc: '搜尋完整資料庫', placeholder: '搜尋完整資料庫...' },
 }
-
-const { schedule, flush } = useDebouncedCallback(() => {
-  void handleSearch()
-})
-
-const triggerSearch = (immediate = false): void => {
-  if (immediate) {
-    flush()
-  } else {
-    schedule()
-  }
-}
-
-const onKeywordInput = (val: string): void => {
-  queryParams.keyword = val
-  triggerSearch(val === '')
-}
-
-const handleChipClick = (part: string): void => {
-  if (queryParams.keyword === part) return
-  queryParams.keyword = part
-  triggerSearch(true)
-}
-
-const handleToggleScope = (): void => {
-  const scopes: ExerciseScope[] = ['smart', 'mine', 'all']
-  const currentIdx = scopes.indexOf(queryParams.scope || 'smart')
-  queryParams.scope = scopes[(currentIdx + 1) % 3] as ExerciseScope
-  triggerSearch(true)
-}
-
-watch(
-  () => props.visible,
-  (val) => {
-    if (val) {
-      queryParams.keyword = ''
-      queryParams.page = 1
-      queryParams.scope = 'smart'
-      void fetchExercises()
-    }
-  },
-)
 
 const handleSelect = (ex: ExerciseItem): void => {
   emit('select', ex)

@@ -1,12 +1,23 @@
 <script setup lang="ts">
 import { WORKOUT_INPUT } from '@/core/constants'
+import { isIconImageUrlString } from '@/core/utils/iconDisplay'
+import { resolveApiUrl } from '@/core/utils/url'
+import { resolveExercisePartIcon } from '@/features/exercise-library/constants/exercisePartIcons'
 import type { SessionExerciseItem, SessionSet } from '../types'
 
-defineProps<{
+const props = defineProps<{
   exercise: SessionExerciseItem
   index: number
   disableAddSet?: boolean
 }>()
+
+/** 優先顯示動作本身上傳的圖片，同 ExerciseCard.vue／ExerciseSelectorDrawer.vue 的慣例；沒有才退回部位圖示 */
+const displayIcon = computed(() =>
+  props.exercise.image_url
+    ? resolveApiUrl(props.exercise.image_url)
+    : resolveExercisePartIcon(props.exercise.part),
+)
+const isDisplayImageUrl = computed(() => isIconImageUrlString(displayIcon.value))
 
 const emit = defineEmits<{
   (e: 'remove-exercise'): void
@@ -35,12 +46,23 @@ const triggerRest = (set: SessionSet): void => {
     <div
       class="p-3 bg-gray-50 dark:bg-zinc-800/50 border-b border-gray-100 dark:border-zinc-800 flex justify-between items-center"
     >
-      <div class="flex items-center gap-2">
-        <span class="text-base sm:text-lg font-bold text-gray-800 dark:text-white">{{
+      <div class="flex items-center gap-2 min-w-0">
+        <div
+          class="w-8 h-8 rounded-full bg-indigo-500/10 flex items-center justify-center text-sm overflow-hidden shrink-0"
+        >
+          <img
+            v-if="isDisplayImageUrl"
+            :src="displayIcon"
+            alt=""
+            class="h-full w-full object-contain p-0.5"
+          />
+          <span v-else>{{ displayIcon }}</span>
+        </div>
+        <span class="text-base sm:text-lg font-bold text-gray-800 dark:text-white truncate">{{
           exercise.name
         }}</span>
         <span
-          class="text-[10px] px-1.5 py-0.5 bg-indigo-100 text-indigo-600 dark:bg-indigo-900/30 dark:text-indigo-400 rounded font-bold"
+          class="text-[10px] px-1.5 py-0.5 bg-indigo-100 text-indigo-600 dark:bg-indigo-900/30 dark:text-indigo-400 rounded font-bold shrink-0"
         >
           {{ exercise.part }}
         </span>

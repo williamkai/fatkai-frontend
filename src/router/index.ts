@@ -6,6 +6,8 @@ import { createRouter, createWebHistory } from 'vue-router'
 
 import { defaultMessageBoxAlertOptions } from '@/core/ui/messageBoxDefaults'
 import { evaluateRouteAccess, mergeRouteMetaFromMatched } from '@/core/router/navigationGuard'
+import { isPwaStandaloneNow } from '@/core/offline/useIsPwaStandalone'
+import { useLocalMirrorPreferenceStore } from '@/stores/localMirrorPreference'
 import { SystemModuleCode, UserRole } from '@/core/types'
 
 import AdminLayout from '@/layouts/AdminLayout.vue'
@@ -36,6 +38,11 @@ declare module 'vue-router' {
     requiredModulesAll?: SystemModuleCode[]
     /** 略過「需先填性別／基本資料」類守衛（例如初次設定頁自身） */
     skipGenderGate?: boolean
+    /** 略過「裝置需完成逐模組同步偏好精靈」類守衛（例如該精靈頁面自身） */
+    skipSyncPreferenceGate?: boolean
+    /** 搭配 requiredModule：沒有模組權限時，PWA standalone 裝置仍放行走 Local-Only 模式
+     *  （目前僅 Finance 使用，見 features/finance/routes.ts） */
+    allowPwaLocalOnlyFallback?: boolean
   }
 }
 
@@ -81,11 +88,15 @@ const router = createRouter({
 // 1. 移除第三個參數 next
 router.beforeEach((to) => {
   const authStore = useAuthStore()
+  const localMirrorPreferenceStore = useLocalMirrorPreferenceStore()
   const decision = evaluateRouteAccess(mergeRouteMetaFromMatched(to), {
     isLoggedIn: authStore.isLoggedIn,
     userRole: authStore.user?.role_name,
     userGender: authStore.user?.gender,
     hasModule: (code) => authStore.hasModule(code),
+    isPwaStandalone: isPwaStandaloneNow(),
+    hasCompletedSyncPreferenceOnboarding:
+      localMirrorPreferenceStore.hasCompletedSyncPreferenceOnboarding,
   })
 
   if (decision.kind === 'redirect') {

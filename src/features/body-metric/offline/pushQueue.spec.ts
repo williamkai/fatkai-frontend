@@ -1,0 +1,187 @@
+import 'fake-indexeddb/auto'
+
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { AppError } from '@/core/http/errors'
+import { ActivityLevel } from '@/core/types'
+import { offlineDb } from '@/core/offline/db'
+import { createDraft } from './mirrorRepository'
+import { pushAllPendingBodyMetric, pushBodyMetricDraft } from './pushQueue'
+import type { BodyMetricMirrorRecord, OfflineBodyMetricInput } from './types'
+
+const mocks = vi.hoisted(() => ({
+  create: vi.fn(),
+  update: vi.fn(),
+  delete: vi.fn(),
+}))
+
+vi.mock('../api', () => ({
+  bodyMetricAPI: {
+    create: mocks.create,
+    update: mocks.update,
+    delete: mocks.delete,
+  },
+}))
+
+const INPUT: OfflineBodyMetricInput = {
+  recordDate: '2026-07-31',
+  weight: 70,
+  height: 175,
+  bodyFat: 18,
+  activityLevel: ActivityLevel.MODERATE,
+}
+
+const SERVER_RESPONSE = {
+  id: 1,
+  bmr: 1650,
+  tdee: 2550,
+  goal_type: 'cut',
+  calorie_offset: -500,
+  target_calories: 2050,
+}
+
+function syncedRow(overrides: Partial<BodyMetricMirrorRecord> = {}): BodyMetricMirrorRecord {
+  return {
+    clientUuid: 'c-synced',
+    serverId: 20,
+    recordDate: '2026-07-20',
+    weight: 68,
+    height: 170,
+    bodyFat: null,
+    activityLevel: ActivityLevel.LIGHT,
+    bmr: 1500,
+    tdee: 2000,
+    targetCalories: 1800,
+    goalType: 'maintain',
+    calorieOffset: 0,
+    syncStatus: 'synced',
+    ...overrides,
+  }
+}
+
+describe('body-metric pushQueue', () => {
+  beforeEach(async () => {
+    vi.clearAllMocks()
+    await offlineDb.bodyMetricMirror.clear()
+  })
+
+  describe('pushBodyMetricDraft', () => {
+    it('synced 狀態直接 skip，不呼叫 API', async () => {
+      expect(await pushBodyMetricDraft(syncedRow())).toBe('skip')
+      expect(mocks.create).not.toHaveBeenCalled()
+    })
+
+    it('pending_create 成功推送後標成 synced，帶入伺服器計算欄位', async () => {
+      mocks.create.mockResolvedValue({ result: true, data: SERVER_RESPONSE })
+      const draft = await createDraft(INPUT, null)
+
+      expect(await pushBodyMetricDraft(draft)).toBe('ok')
+      const stored = await offlineDb.bodyMetricMirror.get(draft.clientUuid)
+      expect(stored?.syncStatus).toBe('synced')
+      expect(stored?.serverId).toBe(1)
+      expect(stored?.targetCalories).toBe(2050)
+    })
+
+    it('result:false 回傳 skip，不拋例外', async () => {
+      mocks.create.mockResolvedValue({ result: false, data: null })
+      const draft = await createDraft(INPUT, null)
+
+      expect(await pushBodyMetricDraft(draft)).toBe('skip')
+    })
+
+    it('status 0（斷線）回傳 network-down', async () => {
+      mocks.create.mockRejectedValueOnce(
+        new AppError({ message: '無法連線到伺服器', code: 'UNKNOWN', status: 0, handled: true }),
+      )
+      const draft = await createDraft(INPUT, null)
+
+      expect(await pushBodyMetricDraft(draft)).toBe('network-down')
+    })
+
+    it('409 衝突：標記 conflict 並回傳 skip', async () => {
+      mocks.create.mockRejectedValueOnce(
+        new AppError({ message: '已有相同項目', code: 'RES_CONFLICT', status: 409, handled: true }),
+      )
+      const draft = await createDraft(INPUT, null)
+
+      expect(await pushBodyMetricDraft(draft)).toBe('skip')
+      expect((await offlineDb.bodyMetricMirror.get(draft.clientUuid))?.syncStatus).toBe('conflict')
+    })
+
+    it('403 權限不足：標記 blocked 並回傳 skip', async () => {
+      mocks.create.mockRejectedValueOnce(
+        new AppError({
+          message: '權限不足',
+          code: 'AUTH_ACCESS_DENIED',
+          status: 403,
+          handled: true,
+        }),
+      )
+      const draft = await createDraft(INPUT, null)
+
+      expect(await pushBodyMetricDraft(draft)).toBe('skip')
+      expect((await offlineDb.bodyMetricMirror.get(draft.clientUuid))?.syncStatus).toBe('blocked')
+    })
+
+    it('pending_delete 遇到 404：視為已被其他裝置刪除，靜默移除並回傳 ok', async () => {
+      const row = syncedRow({ clientUuid: 'c-del', syncStatus: 'pending_delete' })
+      await offlineDb.bodyMetricMirror.put(row)
+      mocks.delete.mockRejectedValueOnce(
+        new AppError({ message: 'not found', code: 'RES_NOT_FOUND', status: 404, handled: true }),
+      )
+
+      expect(await pushBodyMetricDraft(row)).toBe('ok')
+      expect(await offlineDb.bodyMetricMirror.get('c-del')).toBeUndefined()
+    })
+
+    it('其他未預期錯誤直接往外拋，交由呼叫端處理', async () => {
+      const error = new AppError({
+        message: '未知錯誤',
+        code: 'UNKNOWN',
+        status: 500,
+        handled: true,
+      })
+      mocks.create.mockRejectedValueOnce(error)
+      const draft = await createDraft(INPUT, null)
+
+      await expect(pushBodyMetricDraft(draft)).rejects.toBe(error)
+    })
+  })
+
+  describe('pushAllPendingBodyMetric', () => {
+    it('依序推送所有待送出草稿，回傳 networkDown: false', async () => {
+      mocks.create
+        .mockResolvedValueOnce({ result: true, data: { ...SERVER_RESPONSE, id: 1 } })
+        .mockResolvedValueOnce({ result: true, data: { ...SERVER_RESPONSE, id: 2 } })
+      const first = await createDraft({ ...INPUT, recordDate: '2026-07-29' }, null)
+      const second = await createDraft({ ...INPUT, recordDate: '2026-07-30' }, null)
+
+      const result = await pushAllPendingBodyMetric()
+
+      expect(result).toEqual({ networkDown: false })
+      expect(mocks.create).toHaveBeenCalledTimes(2)
+      expect((await offlineDb.bodyMetricMirror.get(first.clientUuid))?.syncStatus).toBe('synced')
+      expect((await offlineDb.bodyMetricMirror.get(second.clientUuid))?.syncStatus).toBe('synced')
+    })
+
+    it('遇到斷線時整批中止，回傳 networkDown: true，其餘留給下次重試', async () => {
+      mocks.create.mockRejectedValue(
+        new AppError({ message: '無法連線到伺服器', code: 'UNKNOWN', status: 0, handled: true }),
+      )
+      await createDraft({ ...INPUT, recordDate: '2026-07-29' }, null)
+      await createDraft({ ...INPUT, recordDate: '2026-07-30' }, null)
+
+      const result = await pushAllPendingBodyMetric()
+
+      expect(result).toEqual({ networkDown: true })
+      expect(mocks.create).toHaveBeenCalledTimes(1)
+    })
+
+    it('沒有待送出草稿時不呼叫任何 API', async () => {
+      const result = await pushAllPendingBodyMetric()
+
+      expect(result).toEqual({ networkDown: false })
+      expect(mocks.create).not.toHaveBeenCalled()
+    })
+  })
+})

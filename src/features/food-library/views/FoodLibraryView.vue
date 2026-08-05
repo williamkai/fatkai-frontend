@@ -13,7 +13,13 @@ const {
   openCreate,
   openEdit,
   submitForm,
-} = useFoodList({ fetchListOnMount: true })
+  isLocallyDeletable,
+  isOnline,
+  isPwaStandalone,
+  isSyncing,
+  shouldReadLocalMirror,
+  syncNow,
+} = useFoodLibraryPage()
 
 const viewMode = ref<'grid' | 'list'>('grid')
 </script>
@@ -27,6 +33,28 @@ const viewMode = ref<'grid' | 'list'>('grid')
       theme="indigo"
       layout="center"
     />
+
+    <div class="flex items-center justify-between gap-2">
+      <p
+        v-if="shouldReadLocalMirror"
+        class="text-xs text-amber-600 dark:text-amber-400 font-medium"
+      >
+        離線瀏覽中：僅能查看與新增，編輯請連線後再試；未同步的自訂食物若未被使用可直接刪除
+      </p>
+      <div v-else class="flex-1"></div>
+
+      <button
+        v-if="isPwaStandalone"
+        type="button"
+        aria-label="同步食物庫資料"
+        :disabled="!isOnline || isSyncing"
+        class="flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-lg bg-gray-50 dark:bg-zinc-800 text-gray-500 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors shrink-0"
+        @click="syncNow"
+      >
+        <el-icon :class="{ 'animate-spin': isSyncing }"><i-ep-refresh /></el-icon>
+        {{ isSyncing ? '同步中...' : '同步伺服器資料' }}
+      </button>
+    </div>
 
     <FoodListToolbar
       v-model:keyword="queryParams.keyword"
@@ -62,6 +90,9 @@ const viewMode = ref<'grid' | 'list'>('grid')
             v-for="food in foodList"
             :key="food.id"
             :food="food"
+            :local-deletable="
+              shouldReadLocalMirror ? isLocallyDeletable(food.client_uuid) : undefined
+            "
             @edit="openEdit"
             @delete="handleDelete"
           />
@@ -75,6 +106,9 @@ const viewMode = ref<'grid' | 'list'>('grid')
             v-for="food in foodList"
             :key="food.id"
             :food="food"
+            :local-deletable="
+              shouldReadLocalMirror ? isLocallyDeletable(food.client_uuid) : undefined
+            "
             @edit="openEdit"
             @delete="handleDelete"
           />

@@ -19,6 +19,7 @@ import type {
 import { buildBookableAccountOptions, filterBookableAccounts } from '../utils/accountHierarchy'
 import { FINANCE_AMOUNT_WITH_CENTS, formatFinanceCurrency } from '../utils/formatFinanceAmount'
 import { createPositiveAmountValidator } from '../utils/positiveAmountValidator'
+import { createRequiredIdValidator, REQUIRED_ID_EMPTY_VALUES } from '../utils/requiredIdValidator'
 
 const props = defineProps<{
   modelValue: boolean
@@ -110,9 +111,7 @@ const selectedAccountBalance = computed(() => {
 })
 
 const rules: FormRules = {
-  account_id: [
-    { required: true, type: 'number', min: 1, message: '請選擇帳戶', trigger: 'change' },
-  ],
+  account_id: [{ validator: createRequiredIdValidator('請選擇帳戶'), trigger: 'change' }],
   amount: [
     { required: true, message: '請輸入金額', trigger: 'blur' },
     {
@@ -312,6 +311,7 @@ const handleClose = () => {
             placeholder="選擇帳戶"
             class="w-full!"
             :disabled="isEditMode"
+            :empty-values="REQUIRED_ID_EMPTY_VALUES"
           >
             <el-option
               v-for="opt in accountOptions"

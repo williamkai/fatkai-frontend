@@ -19,6 +19,8 @@ export function createWorkoutSet(overrides: Partial<WorkoutSetItem> = {}): Worko
 
 export function createWorkoutLog(overrides: Partial<WorkoutLogItem> = {}): WorkoutLogItem {
   return {
+    client_uuid: 'workout-log-client-uuid-1',
+    updated_at: '2026-01-01T00:00:00Z',
     duration_minutes: 60,
     end_time: '2026-07-25T03:00:00Z',
     id: 100,
@@ -34,6 +36,8 @@ export function createWorkoutLog(overrides: Partial<WorkoutLogItem> = {}): Worko
 
 export function createExerciseItem(overrides: Partial<ExerciseItem> = {}): ExerciseItem {
   return {
+    client_uuid: 'exercise-client-uuid-1',
+    updated_at: '2026-01-01T00:00:00Z',
     creator_id: null,
     description: null,
     exercise_type: '槓鈴',

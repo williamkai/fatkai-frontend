@@ -2,6 +2,7 @@
  * 將 GET/PATCH /v1/users/me 回傳併入 Pinia，並在角色／模組變更時嘗試換證。
  * 供 useUserProfile、onboarding 等共用。
  */
+import { writeProfileSnapshot } from '@/core/offline/profileSnapshotCache'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { authAPI } from '@/features/auth/api'
 import type { UserInfo } from '@/features/auth/types'
@@ -63,4 +64,7 @@ export function applyUserDetailToAuthStore(data: UserDetail): void {
     patch.active_modules = data.active_modules
   }
   authStore.mergeSessionUser(patch)
+
+  // 離線 BMR/TDEE 計算用的 profile 快取；best-effort 寫入，不阻塞 session merge
+  void writeProfileSnapshot(data.user_uuid, data.profile)
 }

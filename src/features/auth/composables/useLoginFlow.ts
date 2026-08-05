@@ -1,6 +1,7 @@
 import type { FormInstance } from 'element-plus'
 import type { Ref } from 'vue'
 
+import { ensureLocalMirrorOwnership } from '@/core/offline/localMirrorOwnership'
 import type { LoginData } from '../types'
 import { redirectAfterAuthLogin } from './redirectAfterAuthLogin'
 import { useAuth } from './useAuth'
@@ -54,6 +55,10 @@ export function useLoginFlow(): UseLoginFlowReturn {
 
       const data = await login(payload)
       if (data) {
+        // 換帳號清空必須先跑完，isLoggedIn 才能翻成 true——否則 useAppBootstrapSync.ts 的
+        // watch(isLoggedIn) 會在 wipe 完成前就觸發背景同步，可能把舊使用者殘留的本機草稿
+        // 推送到新登入的帳號（見 docs/code-review 曾記錄的 F01 競態）。
+        await ensureLocalMirrorOwnership(data.user.user_uuid)
         authStore.loginSuccess(data)
         redirectAfterAuthLogin(data.user)
       } else {

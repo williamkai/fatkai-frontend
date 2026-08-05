@@ -1,6 +1,10 @@
 import type { ComputedRef, Ref } from 'vue'
+import { offlineDb } from '@/core/offline/db'
+import { useModuleSyncMode } from '@/core/offline/useModuleSyncMode'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
+import { SystemModuleCode } from '@/core/types'
 import { formatDateLocal } from '@/core/utils/date'
+import { computeDietAnalytics } from '@/features/diet-log/offline/analyticsCompute'
 import { analyticsAPI } from '../api'
 import type {
   DietAnalyticsDailyRow,
@@ -53,6 +57,7 @@ export interface UseAnalyticsDietReturn {
 }
 
 export function useAnalyticsDiet(): UseAnalyticsDietReturn {
+  const { shouldReadLocalMirror } = useModuleSyncMode(SystemModuleCode.DIET_LOG)
   const isLoading = ref(false)
   const hasFetched = ref(false)
   const data = ref<DietAnalyticsResponse | null>(null)
@@ -131,6 +136,16 @@ export function useAnalyticsDiet(): UseAnalyticsDietReturn {
     isLoading.value = true
     selectedMonth.value = null
     try {
+      if (shouldReadLocalMirror.value) {
+        const records = await offlineDb.dietLogMirror.toArray()
+        if (gen !== fetchGen) return
+        const result = computeDietAnalytics(records, startDate, endDate)
+        data.value = result
+        appliedQuery.value = { startDate: result.meta.start_date, endDate: result.meta.end_date }
+        clearInvalidSelectedMonth()
+        return
+      }
+
       const response = await analyticsAPI.getDietAnalytics({
         start_date: filters.value.startDate,
         end_date: filters.value.endDate,

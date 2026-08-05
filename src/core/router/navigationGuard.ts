@@ -31,6 +31,10 @@ export function evaluateRouteAccess(
     userRole: string | undefined
     userGender?: string | null
     hasModule: (code: SystemModuleCode) => boolean
+    /** 裝置是否以已安裝 PWA（standalone display-mode）執行；一般瀏覽器分頁一律 false */
+    isPwaStandalone?: boolean
+    /** 這台裝置是否已完成逐模組同步偏好精靈（見 features/onboarding） */
+    hasCompletedSyncPreferenceOnboarding?: boolean
   },
 ): RouteAccessDecision {
   if (meta.requiresAuth && !auth.isLoggedIn) {
@@ -45,6 +49,16 @@ export function evaluateRouteAccess(
     return { kind: 'redirect', path: '/welcome-profile/intro', notify: 'none' }
   }
 
+  if (
+    auth.isLoggedIn &&
+    !meta.skipSyncPreferenceGate &&
+    auth.userGender?.trim() && // 性別已設定代表基本資料精靈已完成，避免跟性別守衛互搶導向
+    auth.isPwaStandalone &&
+    !auth.hasCompletedSyncPreferenceOnboarding
+  ) {
+    return { kind: 'redirect', path: '/welcome-profile/sync-preference', notify: 'none' }
+  }
+
   const allowedRoles = meta.allowedRoles
   if (allowedRoles && allowedRoles.length > 0) {
     if (!auth.userRole || !allowedRoles.some((role: UserRole) => role === auth.userRole)) {
@@ -54,7 +68,10 @@ export function evaluateRouteAccess(
 
   const requiredModule = meta.requiredModule
   if (requiredModule && !auth.hasModule(requiredModule)) {
-    return { kind: 'redirect', path: '/', notify: 'module' }
+    const allowedByPwaLocalOnly = meta.allowPwaLocalOnlyFallback && auth.isPwaStandalone
+    if (!allowedByPwaLocalOnly) {
+      return { kind: 'redirect', path: '/', notify: 'module' }
+    }
   }
 
   const requiredModulesAll = meta.requiredModulesAll

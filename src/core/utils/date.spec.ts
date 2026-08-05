@@ -11,8 +11,10 @@ import {
   formatUtcIsoToLocalHm,
   formatUtcIsoToLocalYmd,
   parseUtcIsoToDate,
+  getInclusiveCalendarDaySpan,
   resolveManualEndDateYmd,
   timeHHmmToMinutes,
+  toTpeCalendarDateYmd,
   utcIsoIsLocalCalendarDay,
 } from './date'
 
@@ -45,6 +47,21 @@ describe('date utils', () => {
     expect(formatUtcIsoToLocalHm(iso)).toBe('03:04')
     expect(utcIsoIsLocalCalendarDay(iso, '2026-01-02')).toBe(true)
     expect(utcIsoIsLocalCalendarDay('invalid', '2026-01-02')).toBe(false)
+  })
+
+  it('toTpeCalendarDateYmd 固定用 Asia/Taipei（UTC+8）曆日，跟裝置本地時區無關', () => {
+    expect(toTpeCalendarDateYmd('2026-07-25T04:00:00Z')).toBe('2026-07-25')
+    // UTC 16:00 加 8 小時跨過午夜，台北曆日應為隔天
+    expect(toTpeCalendarDateYmd('2026-07-25T16:00:00Z')).toBe('2026-07-26')
+    // 剛好卡在邊界：UTC 15:59:59 仍是台北同一天
+    expect(toTpeCalendarDateYmd('2026-07-25T15:59:59Z')).toBe('2026-07-25')
+    expect(toTpeCalendarDateYmd('not-a-date')).toBe('')
+  })
+
+  it('getInclusiveCalendarDaySpan 以曆日而非經過時數計算含首尾天數，無效日期回傳 NaN', () => {
+    expect(getInclusiveCalendarDaySpan('2026-03-08', '2026-03-09')).toBe(2)
+    expect(getInclusiveCalendarDaySpan('2026-01-01', '2026-12-31')).toBe(365)
+    expect(getInclusiveCalendarDaySpan('not-a-date', '2026-03-01')).toBeNaN()
   })
 
   it('本地曆日與鐘面正確編碼為 UTC ISO，支援 HH:mm 與帶秒格式', () => {

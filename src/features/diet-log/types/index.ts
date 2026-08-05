@@ -16,6 +16,8 @@ export const MEAL_TYPE_LABEL: Record<MealType, string> = {
 
 export interface DietLogItem {
   id: number
+  /** 每筆飲食紀錄的穩定身分，不管線上線下建立都保證有（見 SyncUUIDMixin），本地鏡像拿它當主鍵 */
+  client_uuid: string
   food_item_id: number | null
   record_at: string
   meal_type: MealType
@@ -30,6 +32,20 @@ export interface DietLogItem {
   logged_carbs: number
   logged_sodium: number
   display_title: string
+  /** 供 Pull sync 判斷「有沒有更新」的游標欄位 */
+  updated_at: string
+}
+
+/** `GET /v1/diet-logs/sync` 專用：多帶 deleted_at，非 null 代表這筆已被刪除 */
+export interface DietLogSyncItem extends DietLogItem {
+  deleted_at: string | null
+}
+
+export interface DietLogSyncParams {
+  /** 上次同步游標（ISO 時間字串）；省略代表本機尚無本地鏡像，取全部歷史 */
+  since?: string
+  page?: number
+  per_page?: number
 }
 
 export interface DailySummary {
@@ -48,6 +64,7 @@ export interface BasketItem extends Omit<CreateDietLogData, 'meal_type'> {
   brand?: string | null
   calories: number
   unit: string
+  image_url?: string | null
 }
 
 export interface CreateDietLogData {
@@ -55,6 +72,8 @@ export interface CreateDietLogData {
   serving_count: number
   meal_type: MealType
   record_at?: string
+  /** 僅離線 push queue 送出時提供，供後端做 client_uuid 冪等建立；線上路徑不送此欄位 */
+  client_uuid?: string
 }
 
 export interface BatchCreateDietLogData {

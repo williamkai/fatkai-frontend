@@ -1,0 +1,111 @@
+/**
+ * 純函式版的 push queue 邏輯（不依賴 Vue reactivity），供 `useDietLogSync` 使用，
+ * 也供 `syncOrchestrator.ts` 在 App 啟動／斷線恢復時呼叫，不需要另外掛載一個 composable 實例。
+ */
+import { AppError } from '@/core/http/errors'
+import { resolveFoodServerId } from '@/features/food-library/offline/pushQueue'
+import { dietLogAPI } from '../api'
+import { listPending, markSynced, removeRecord, setDraftStatus } from './mirrorRepository'
+import type { DietLogMirrorRecord } from './types'
+
+export type DietLogPushOutcome = 'ok' | 'skip' | 'network-down'
+
+/** 案例 A：draft.foodServerId 已經有值，直接用；案例 B：draft.foodClientUuid 指向尚未推送的自訂食物，
+ *  必要時先推送那筆食物取得 id，兩階段同步不能顛倒順序（見 offline/types.ts 的說明）。 */
+async function resolveFoodItemId(draft: DietLogMirrorRecord): Promise<number | null> {
+  if (draft.foodServerId != null) return draft.foodServerId
+  if (draft.foodClientUuid == null) return null
+  return resolveFoodServerId(draft.foodClientUuid)
+}
+
+export async function pushDietLogDraft(draft: DietLogMirrorRecord): Promise<DietLogPushOutcome> {
+  try {
+    if (draft.syncStatus === 'pending_create') {
+      const foodItemId = await resolveFoodItemId(draft)
+      if (foodItemId == null) return 'skip'
+
+      const res = await dietLogAPI.create({
+        food_item_id: foodItemId,
+        serving_count: draft.servingCount,
+        meal_type: draft.mealType,
+        record_at: draft.recordAt,
+        client_uuid: draft.clientUuid,
+      })
+      if (!res.result || !res.data) return 'skip'
+      await markSynced(draft.clientUuid, {
+        serverId: res.data.id,
+        foodServerId: res.data.food_item_id,
+        snapshotFoodName: res.data.snapshot_food_name,
+        snapshotBrand: res.data.snapshot_brand,
+        snapshotUnit: res.data.snapshot_unit,
+        loggedCalories: res.data.logged_calories,
+        loggedProtein: res.data.logged_protein,
+        loggedFat: res.data.logged_fat,
+        loggedCarbs: res.data.logged_carbs,
+        loggedSodium: res.data.logged_sodium,
+      })
+      return 'ok'
+    }
+
+    if (draft.syncStatus === 'pending_update') {
+      if (draft.serverId == null) return 'skip'
+      const res = await dietLogAPI.update(draft.serverId, {
+        serving_count: draft.servingCount,
+        meal_type: draft.mealType,
+        record_at: draft.recordAt,
+      })
+      if (!res.result || !res.data) return 'skip'
+      await markSynced(draft.clientUuid, {
+        serverId: res.data.id,
+        foodServerId: res.data.food_item_id,
+        snapshotFoodName: res.data.snapshot_food_name,
+        snapshotBrand: res.data.snapshot_brand,
+        snapshotUnit: res.data.snapshot_unit,
+        loggedCalories: res.data.logged_calories,
+        loggedProtein: res.data.logged_protein,
+        loggedFat: res.data.logged_fat,
+        loggedCarbs: res.data.logged_carbs,
+        loggedSodium: res.data.logged_sodium,
+      })
+      return 'ok'
+    }
+
+    if (draft.syncStatus === 'pending_delete') {
+      if (draft.serverId == null) {
+        await removeRecord(draft.clientUuid)
+        return 'ok'
+      }
+      await dietLogAPI.delete(draft.serverId)
+      await removeRecord(draft.clientUuid)
+      return 'ok'
+    }
+
+    return 'skip'
+  } catch (error) {
+    if (
+      error instanceof AppError &&
+      error.status === 404 &&
+      (draft.syncStatus === 'pending_update' || draft.syncStatus === 'pending_delete')
+    ) {
+      await removeRecord(draft.clientUuid)
+      return 'ok'
+    }
+    if (error instanceof AppError && error.status === 0) return 'network-down'
+    if (error instanceof AppError && error.status === 403) {
+      await setDraftStatus(draft.clientUuid, 'blocked')
+      return 'skip'
+    }
+    throw error
+  }
+}
+
+/** 依序推送所有待送出的草稿；遇到斷線就整批中止，其餘留給下次同步重試。回傳是否曾遇到斷線，
+ *  供呼叫端判斷要不要跳過緊接著注定失敗的 pull。 */
+export async function pushAllPendingDietLogs(): Promise<{ networkDown: boolean }> {
+  const pending = await listPending()
+  for (const draft of pending) {
+    const outcome = await pushDietLogDraft(draft)
+    if (outcome === 'network-down') return { networkDown: true }
+  }
+  return { networkDown: false }
+}

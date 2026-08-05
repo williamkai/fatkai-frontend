@@ -1,0 +1,382 @@
+import 'fake-indexeddb/auto'
+
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { SystemModuleCode } from '@/core/types'
+import { offlineDb } from './db'
+import { checkAndSyncAllModules } from './syncOrchestrator'
+import type { SyncStatusResponse } from './syncStatusApi'
+
+const mocks = vi.hoisted(() => ({
+  getStatus: vi.fn(),
+  isLoggedIn: true,
+  isPwaStandalone: true,
+  isSyncEnabled: vi.fn((module: SystemModuleCode) => module !== undefined),
+  syncBodyMetric: vi.fn(),
+  syncDietLog: vi.fn(),
+  syncExerciseCatalog: vi.fn(),
+  syncFoodCatalog: vi.fn(),
+  syncWorkoutLog: vi.fn(),
+  syncFinanceAccount: vi.fn(),
+  syncFinanceCategory: vi.fn(),
+  syncFinanceBudget: vi.fn(),
+  syncFinanceGoal: vi.fn(),
+  syncFinanceTransaction: vi.fn(),
+  ensureFinanceCategoryLinksRepaired: vi.fn(),
+  pushBodyMetric: vi.fn(),
+  pushDietLog: vi.fn(),
+  pushExerciseCatalog: vi.fn(),
+  pushFoodCatalog: vi.fn(),
+  pushWorkoutLog: vi.fn(),
+  pushFinanceAccount: vi.fn(),
+  pushFinanceCategory: vi.fn(),
+  pushFinanceBudget: vi.fn(),
+  pushFinanceGoal: vi.fn(),
+  pushFinanceTransaction: vi.fn(),
+}))
+
+vi.mock('./syncStatusApi', () => ({
+  syncStatusAPI: { getStatus: mocks.getStatus },
+}))
+vi.mock('./useIsPwaStandalone', () => ({
+  isPwaStandaloneNow: () => mocks.isPwaStandalone,
+}))
+vi.mock('@/stores/auth', () => ({
+  useAuthStore: () => ({ isLoggedIn: mocks.isLoggedIn }),
+}))
+vi.mock('@/stores/syncSettings', () => ({
+  useSyncSettingsStore: () => ({ isSyncEnabled: mocks.isSyncEnabled }),
+}))
+vi.mock('@/features/body-metric/offline/pullSync', () => ({
+  SYNC_MODULE_KEY: 'bodyMetric',
+  syncFromServer: mocks.syncBodyMetric,
+}))
+vi.mock('@/features/body-metric/offline/pushQueue', () => ({
+  pushAllPendingBodyMetric: mocks.pushBodyMetric,
+}))
+vi.mock('@/features/food-library/offline/pullSync', () => ({
+  SYNC_MODULE_KEY: 'foodCatalog',
+  syncFromServer: mocks.syncFoodCatalog,
+}))
+vi.mock('@/features/food-library/offline/pushQueue', () => ({
+  pushAllPendingFood: mocks.pushFoodCatalog,
+}))
+vi.mock('@/features/exercise-library/offline/pullSync', () => ({
+  SYNC_MODULE_KEY: 'exerciseCatalog',
+  syncFromServer: mocks.syncExerciseCatalog,
+}))
+vi.mock('@/features/exercise-library/offline/pushQueue', () => ({
+  pushAllPendingExercises: mocks.pushExerciseCatalog,
+}))
+vi.mock('@/features/diet-log/offline/pullSync', () => ({
+  SYNC_MODULE_KEY: 'dietLog',
+  syncFromServer: mocks.syncDietLog,
+}))
+vi.mock('@/features/diet-log/offline/pushQueue', () => ({
+  pushAllPendingDietLogs: mocks.pushDietLog,
+}))
+vi.mock('@/features/workout-log/offline/pullSync', () => ({
+  SYNC_MODULE_KEY: 'workoutLog',
+  syncFromServer: mocks.syncWorkoutLog,
+}))
+vi.mock('@/features/workout-log/offline/pushQueue', () => ({
+  pushAllPendingWorkoutLogs: mocks.pushWorkoutLog,
+}))
+vi.mock('@/features/finance/offline/pullSync', () => ({
+  SYNC_MODULE_KEY: 'financeAccount',
+  SYNC_MODULE_KEY_CATEGORY: 'financeCategory',
+  SYNC_MODULE_KEY_BUDGET: 'financeBudget',
+  SYNC_MODULE_KEY_GOAL: 'financeGoal',
+  SYNC_MODULE_KEY_TRANSACTION: 'financeTransaction',
+  syncFromServer: mocks.syncFinanceAccount,
+  syncCategoryFromServer: mocks.syncFinanceCategory,
+  syncBudgetFromServer: mocks.syncFinanceBudget,
+  syncGoalFromServer: mocks.syncFinanceGoal,
+  syncTransactionFromServer: mocks.syncFinanceTransaction,
+  ensureCategoryLinksRepaired: mocks.ensureFinanceCategoryLinksRepaired,
+}))
+vi.mock('@/features/finance/offline/pushQueue', () => ({
+  pushAllPendingAccounts: mocks.pushFinanceAccount,
+  pushAllPendingCategories: mocks.pushFinanceCategory,
+  pushAllPendingBudgets: mocks.pushFinanceBudget,
+  pushAllPendingGoals: mocks.pushFinanceGoal,
+  pushAllPendingTransactions: mocks.pushFinanceTransaction,
+}))
+
+function statusResponse(overrides: Partial<SyncStatusResponse> = {}) {
+  return { result: true, data: { modules: [], ...overrides } }
+}
+
+describe('checkAndSyncAllModules', () => {
+  beforeEach(async () => {
+    vi.clearAllMocks()
+    mocks.isLoggedIn = true
+    mocks.isPwaStandalone = true
+    mocks.isSyncEnabled.mockReturnValue(true)
+    mocks.pushBodyMetric.mockResolvedValue({ networkDown: false })
+    mocks.pushDietLog.mockResolvedValue({ networkDown: false })
+    mocks.pushExerciseCatalog.mockResolvedValue(undefined)
+    mocks.pushFoodCatalog.mockResolvedValue(undefined)
+    mocks.pushWorkoutLog.mockResolvedValue({ networkDown: false })
+    mocks.pushFinanceAccount.mockResolvedValue({ networkDown: false })
+    mocks.pushFinanceCategory.mockResolvedValue({ networkDown: false })
+    mocks.pushFinanceBudget.mockResolvedValue({ networkDown: false })
+    mocks.pushFinanceGoal.mockResolvedValue({ networkDown: false })
+    mocks.pushFinanceTransaction.mockResolvedValue({ networkDown: false })
+    mocks.ensureFinanceCategoryLinksRepaired.mockResolvedValue(undefined)
+    await offlineDb.syncMeta.clear()
+  })
+
+  it('未登入時不打 checkpoint API，也不呼叫任何模組同步', async () => {
+    mocks.isLoggedIn = false
+
+    await checkAndSyncAllModules()
+
+    expect(mocks.getStatus).not.toHaveBeenCalled()
+    expect(mocks.syncBodyMetric).not.toHaveBeenCalled()
+  })
+
+  it('latest_updated_at 為 null（伺服器端尚無資料）時跳過該模組', async () => {
+    mocks.getStatus.mockResolvedValueOnce(
+      statusResponse({
+        modules: [{ module: SystemModuleCode.DIET_LOG, latest_updated_at: null }],
+      }),
+    )
+
+    await checkAndSyncAllModules()
+
+    expect(mocks.syncDietLog).not.toHaveBeenCalled()
+  })
+
+  it('本機尚無游標且伺服器端有資料：呼叫對應模組的 syncFromServer', async () => {
+    mocks.getStatus.mockResolvedValueOnce(
+      statusResponse({
+        modules: [
+          { module: SystemModuleCode.BODY_METRIC, latest_updated_at: '2026-07-30T00:00:00Z' },
+        ],
+      }),
+    )
+
+    await checkAndSyncAllModules()
+
+    expect(mocks.syncBodyMetric).toHaveBeenCalledTimes(1)
+  })
+
+  it('本機游標已追上伺服器端最新時間：不重複呼叫同步', async () => {
+    await offlineDb.syncMeta.put({ module: 'workoutLog', lastSyncedAt: '2026-07-30T00:00:00Z' })
+    mocks.getStatus.mockResolvedValueOnce(
+      statusResponse({
+        modules: [
+          { module: SystemModuleCode.WORKOUT_LOG, latest_updated_at: '2026-07-30T00:00:00Z' },
+        ],
+      }),
+    )
+
+    await checkAndSyncAllModules()
+
+    expect(mocks.syncWorkoutLog).not.toHaveBeenCalled()
+  })
+
+  it('即使不需要 pull（游標已追上，甚至伺服器端尚無資料），只要開啟同步就無條件推送本機待送出草稿', async () => {
+    await offlineDb.syncMeta.put({ module: 'workoutLog', lastSyncedAt: '2026-07-30T00:00:00Z' })
+    mocks.getStatus.mockResolvedValueOnce(
+      statusResponse({
+        modules: [
+          { module: SystemModuleCode.WORKOUT_LOG, latest_updated_at: '2026-07-30T00:00:00Z' },
+          { module: SystemModuleCode.DIET_LOG, latest_updated_at: null },
+        ],
+      }),
+    )
+
+    await checkAndSyncAllModules()
+
+    expect(mocks.pushWorkoutLog).toHaveBeenCalledTimes(1)
+    expect(mocks.syncWorkoutLog).not.toHaveBeenCalled()
+    expect(mocks.pushDietLog).toHaveBeenCalledTimes(1)
+    expect(mocks.syncDietLog).not.toHaveBeenCalled()
+  })
+
+  it('push 遇到未預期錯誤不會擋住 pull，且會被靜默捕捉', async () => {
+    mocks.pushDietLog.mockRejectedValueOnce(new Error('push failed'))
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    mocks.getStatus.mockResolvedValueOnce(
+      statusResponse({
+        modules: [{ module: SystemModuleCode.DIET_LOG, latest_updated_at: '2026-07-30T00:00:00Z' }],
+      }),
+    )
+
+    await expect(checkAndSyncAllModules()).resolves.toBeUndefined()
+
+    expect(warn).toHaveBeenCalled()
+    expect(mocks.syncDietLog).not.toHaveBeenCalled()
+    warn.mockRestore()
+  })
+
+  it('本機游標落後於伺服器端最新時間：呼叫同步追上', async () => {
+    await offlineDb.syncMeta.put({ module: 'foodCatalog', lastSyncedAt: '2026-07-25T00:00:00Z' })
+    mocks.getStatus.mockResolvedValueOnce(
+      statusResponse({
+        modules: [{ module: SystemModuleCode.FOOD_LIB, latest_updated_at: '2026-07-30T00:00:00Z' }],
+      }),
+    )
+
+    await checkAndSyncAllModules()
+
+    expect(mocks.syncFoodCatalog).toHaveBeenCalledTimes(1)
+  })
+
+  it('非 PWA standalone 裝置：連 checkpoint API 都不打，所有模組的背景同步整批跳過（不寫入本地 Dexie），本機儲存只有 PWA 才合理擁有', async () => {
+    mocks.isPwaStandalone = false
+
+    await checkAndSyncAllModules()
+
+    // MODULE_SYNC_TABLE 目前六個模組全部都是 requiresPwaStandalone: true，非 PWA 裝置打 checkpoint
+    // 也不會有任何模組真的動作，直接連這支 API 都不打，避免白費一次網路請求。
+    expect(mocks.getStatus).not.toHaveBeenCalled()
+    expect(mocks.pushFoodCatalog).not.toHaveBeenCalled()
+    expect(mocks.syncFoodCatalog).not.toHaveBeenCalled()
+    expect(mocks.pushExerciseCatalog).not.toHaveBeenCalled()
+    expect(mocks.syncExerciseCatalog).not.toHaveBeenCalled()
+    expect(mocks.pushBodyMetric).not.toHaveBeenCalled()
+    expect(mocks.syncBodyMetric).not.toHaveBeenCalled()
+    expect(mocks.pushDietLog).not.toHaveBeenCalled()
+    expect(mocks.syncDietLog).not.toHaveBeenCalled()
+    expect(mocks.pushWorkoutLog).not.toHaveBeenCalled()
+    expect(mocks.syncWorkoutLog).not.toHaveBeenCalled()
+    expect(mocks.pushFinanceAccount).not.toHaveBeenCalled()
+    expect(mocks.syncFinanceAccount).not.toHaveBeenCalled()
+    expect(mocks.ensureFinanceCategoryLinksRepaired).not.toHaveBeenCalled()
+  })
+
+  it('使用者關閉該模組同步開關時不呼叫，即使伺服器端有更新', async () => {
+    mocks.isSyncEnabled.mockImplementation(
+      (module: SystemModuleCode) => module !== SystemModuleCode.EXERCISE_LIB,
+    )
+    mocks.getStatus.mockResolvedValueOnce(
+      statusResponse({
+        modules: [
+          { module: SystemModuleCode.EXERCISE_LIB, latest_updated_at: '2026-07-30T00:00:00Z' },
+        ],
+      }),
+    )
+
+    await checkAndSyncAllModules()
+
+    expect(mocks.syncExerciseCatalog).not.toHaveBeenCalled()
+  })
+
+  it('FINANCE：本機五個子項目都尚無游標時，依序推送並 pull 全部 5 個子項目', async () => {
+    mocks.getStatus.mockResolvedValueOnce(
+      statusResponse({
+        modules: [{ module: SystemModuleCode.FINANCE, latest_updated_at: '2026-07-30T00:00:00Z' }],
+      }),
+    )
+
+    await checkAndSyncAllModules()
+
+    expect(mocks.pushFinanceAccount).toHaveBeenCalledTimes(1)
+    expect(mocks.pushFinanceCategory).toHaveBeenCalledTimes(1)
+    expect(mocks.pushFinanceBudget).toHaveBeenCalledTimes(1)
+    expect(mocks.pushFinanceGoal).toHaveBeenCalledTimes(1)
+    expect(mocks.pushFinanceTransaction).toHaveBeenCalledTimes(1)
+    expect(mocks.syncFinanceAccount).toHaveBeenCalledTimes(1)
+    expect(mocks.syncFinanceCategory).toHaveBeenCalledTimes(1)
+    expect(mocks.syncFinanceBudget).toHaveBeenCalledTimes(1)
+    expect(mocks.syncFinanceGoal).toHaveBeenCalledTimes(1)
+    expect(mocks.syncFinanceTransaction).toHaveBeenCalledTimes(1)
+  })
+
+  it('FINANCE：五個子項目游標都已追上時不重複 pull，但仍會推送待送出草稿', async () => {
+    const caughtUp = '2026-07-30T00:00:00Z'
+    await offlineDb.syncMeta.bulkPut([
+      { module: 'financeAccount', lastSyncedAt: caughtUp },
+      { module: 'financeCategory', lastSyncedAt: caughtUp },
+      { module: 'financeBudget', lastSyncedAt: caughtUp },
+      { module: 'financeGoal', lastSyncedAt: caughtUp },
+      { module: 'financeTransaction', lastSyncedAt: caughtUp },
+    ])
+    mocks.getStatus.mockResolvedValueOnce(
+      statusResponse({
+        modules: [{ module: SystemModuleCode.FINANCE, latest_updated_at: caughtUp }],
+      }),
+    )
+
+    await checkAndSyncAllModules()
+
+    expect(mocks.pushFinanceTransaction).toHaveBeenCalledTimes(1)
+    expect(mocks.syncFinanceAccount).not.toHaveBeenCalled()
+    expect(mocks.syncFinanceTransaction).not.toHaveBeenCalled()
+  })
+
+  it('FINANCE：即使五個子項目游標都已追上（曾經中過分類斷鏈競態的裝置），仍會嘗試一次分類斷鏈修復', async () => {
+    // 對照組：舊行為下，這種「游標已追上但資料曾經寫壞」的裝置會因為 needsSync() 回傳 false
+    // 而永遠碰不到 syncCategoryFromServer() 裡的修復邏輯，見 current.md M01。
+    const caughtUp = '2026-07-30T00:00:00Z'
+    await offlineDb.syncMeta.bulkPut([
+      { module: 'financeAccount', lastSyncedAt: caughtUp },
+      { module: 'financeCategory', lastSyncedAt: caughtUp },
+      { module: 'financeBudget', lastSyncedAt: caughtUp },
+      { module: 'financeGoal', lastSyncedAt: caughtUp },
+      { module: 'financeTransaction', lastSyncedAt: caughtUp },
+    ])
+    mocks.getStatus.mockResolvedValueOnce(
+      statusResponse({
+        modules: [{ module: SystemModuleCode.FINANCE, latest_updated_at: caughtUp }],
+      }),
+    )
+
+    await checkAndSyncAllModules()
+
+    expect(mocks.ensureFinanceCategoryLinksRepaired).toHaveBeenCalledTimes(1)
+    // 修復本身跟「有沒有新資料要拉」無關：即使不觸發 syncFromServer，修復仍要跑過一次。
+    expect(mocks.syncFinanceAccount).not.toHaveBeenCalled()
+  })
+
+  it('FINANCE：只有其中一個子項目（例如 Transaction）游標落後時，仍會觸發整批 pull 追上', async () => {
+    const caughtUp = '2026-07-30T00:00:00Z'
+    const behind = '2026-07-20T00:00:00Z'
+    await offlineDb.syncMeta.bulkPut([
+      { module: 'financeAccount', lastSyncedAt: caughtUp },
+      { module: 'financeCategory', lastSyncedAt: caughtUp },
+      { module: 'financeBudget', lastSyncedAt: caughtUp },
+      { module: 'financeGoal', lastSyncedAt: caughtUp },
+      { module: 'financeTransaction', lastSyncedAt: behind },
+    ])
+    mocks.getStatus.mockResolvedValueOnce(
+      statusResponse({
+        modules: [{ module: SystemModuleCode.FINANCE, latest_updated_at: caughtUp }],
+      }),
+    )
+
+    await checkAndSyncAllModules()
+
+    expect(mocks.syncFinanceTransaction).toHaveBeenCalledTimes(1)
+  })
+
+  it('單一模組同步失敗不擋其他模組', async () => {
+    mocks.syncDietLog.mockRejectedValueOnce(new Error('network down'))
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    mocks.getStatus.mockResolvedValueOnce(
+      statusResponse({
+        modules: [
+          { module: SystemModuleCode.DIET_LOG, latest_updated_at: '2026-07-30T00:00:00Z' },
+          { module: SystemModuleCode.WORKOUT_LOG, latest_updated_at: '2026-07-30T00:00:00Z' },
+        ],
+      }),
+    )
+
+    await checkAndSyncAllModules()
+
+    expect(mocks.syncDietLog).toHaveBeenCalledTimes(1)
+    expect(mocks.syncWorkoutLog).toHaveBeenCalledTimes(1)
+    expect(warn).toHaveBeenCalled()
+    warn.mockRestore()
+  })
+
+  it('result:false 時安靜停止，不丟例外', async () => {
+    mocks.getStatus.mockResolvedValueOnce({ result: false, data: null })
+
+    await expect(checkAndSyncAllModules()).resolves.toBeUndefined()
+    expect(mocks.syncBodyMetric).not.toHaveBeenCalled()
+  })
+})

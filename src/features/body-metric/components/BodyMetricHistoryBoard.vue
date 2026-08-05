@@ -1,29 +1,35 @@
 <script setup lang="ts">
-import type { BodyMetricItem } from '../types'
+import { SystemModuleCode } from '@/core/types'
+import type { BodyMetricListEntry } from '../types'
 import BodyMetricChartToolbar from './BodyMetricChartToolbar.vue'
 import BodyMetricTrendChart from './BodyMetricTrendChart.vue'
 
-defineProps<{
-  items: BodyMetricItem[]
+const props = defineProps<{
+  entries: BodyMetricListEntry[]
   loading: boolean
   currentChartRange: { start: string; end: string }
   isRangeIncomplete?: boolean
+  isOnline: boolean
+  isSyncing: boolean
+  pendingCount: number
 }>()
 
 const emit = defineEmits<{
   (e: 'range-change', range: { start: string; end: string }): void
   (e: 'create'): void
-  (e: 'edit', item: BodyMetricItem): void
-  (e: 'delete', id: number): void
+  (e: 'edit', entry: BodyMetricListEntry): void
+  (e: 'delete', entry: BodyMetricListEntry): void
+  (e: 'retry-blocked', clientUuid: string): void
+  (e: 'sync-now'): void
 }>()
 
-function onEditItem(item: BodyMetricItem) {
-  emit('edit', item)
-}
+const syncSettingsStore = useSyncSettingsStore()
+const syncEnabled = computed(() => syncSettingsStore.isSyncEnabled(SystemModuleCode.BODY_METRIC))
+const canSyncNow = computed(
+  () => props.isOnline && syncEnabled.value && !props.isSyncing && props.pendingCount > 0,
+)
 
-function onDeleteItem(item: BodyMetricItem) {
-  emit('delete', item.id)
-}
+const chartItems = computed(() => props.entries.map((entry) => entry.item))
 </script>
 
 <template>
@@ -34,6 +40,21 @@ function onDeleteItem(item: BodyMetricItem) {
       @range-change="(r) => emit('range-change', r)"
       @create="emit('create')"
     />
+
+    <div
+      v-if="pendingCount > 0"
+      class="mx-4 mt-3 md:mx-5 flex items-center justify-between gap-2 rounded-xl border border-gray-200 bg-gray-50 px-4 py-2 text-xs text-gray-600 dark:border-zinc-700 dark:bg-zinc-900/50 dark:text-gray-300"
+    >
+      <span>{{ isOnline ? '' : '（離線）' }}待同步 {{ pendingCount }} 筆</span>
+      <button
+        type="button"
+        :disabled="!canSyncNow"
+        class="font-bold text-emerald-600 dark:text-emerald-400 disabled:text-gray-300 dark:disabled:text-zinc-600 disabled:cursor-not-allowed"
+        @click="emit('sync-now')"
+      >
+        {{ isSyncing ? '同步中…' : '立即同步' }}
+      </button>
+    </div>
 
     <div
       v-if="isRangeIncomplete"
@@ -49,7 +70,7 @@ function onDeleteItem(item: BodyMetricItem) {
         />
       </div>
 
-      <div v-else-if="items.length === 0" class="h-48">
+      <div v-else-if="entries.length === 0" class="h-48">
         <BaseEmptyState
           icon="📉"
           title="這段期間沒有紀錄"
@@ -61,8 +82,13 @@ function onDeleteItem(item: BodyMetricItem) {
       </div>
 
       <div v-else class="space-y-4">
-        <BodyMetricTrendChart :items="items" :date-range="currentChartRange" />
-        <BodyMetricHistoryList :items="items" @edit="onEditItem" @delete="onDeleteItem" />
+        <BodyMetricTrendChart :items="chartItems" :date-range="currentChartRange" />
+        <BodyMetricHistoryList
+          :entries="entries"
+          @edit="(entry) => emit('edit', entry)"
+          @delete="(entry) => emit('delete', entry)"
+          @retry-blocked="(clientUuid) => emit('retry-blocked', clientUuid)"
+        />
       </div>
     </div>
   </div>

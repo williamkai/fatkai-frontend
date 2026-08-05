@@ -1,6 +1,12 @@
+import 'fake-indexeddb/auto'
+
 import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
 import { defineComponent, h } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { SystemModuleCode } from '@/core/types'
+import { useAuthStore } from '@/stores/auth'
+import { useSyncSettingsStore } from '@/stores/syncSettings'
 import type { FinanceDashboard } from '../types'
 import { createFinanceDashboard } from '../test/fixtures'
 import { useFinanceDashboard, type UseFinanceDashboardReturn } from './useFinanceDashboard'
@@ -8,6 +14,13 @@ import { useFinanceDashboard, type UseFinanceDashboardReturn } from './useFinanc
 const mocks = vi.hoisted(() => ({
   get: vi.fn(),
   showComposableApiErrorToast: vi.fn(),
+}))
+
+vi.mock('@/core/offline/useLocalMirrorPreference', () => ({
+  useLocalMirrorPreference: () => ({ shouldUseLocalMirror: { value: false } }),
+}))
+vi.mock('@/core/offline/useIsPwaStandalone', () => ({
+  useIsPwaStandalone: () => ({ isPwaStandalone: { value: true } }),
 }))
 
 vi.mock('../api', () => ({
@@ -53,6 +66,20 @@ function mountDashboard(): { state: UseFinanceDashboardReturn; unmount: () => vo
 describe('useFinanceDashboard', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    setActivePinia(createPinia())
+    // 這份測試專門測「已同步」路徑（既有線上 API 行為）；Local-Only 分支另有 offline/ 底下的測試覆蓋。
+    useAuthStore().loginSuccess({
+      user: {
+        id: 1,
+        user_uuid: 'u-1',
+        username: 'demo',
+        role_name: 'user',
+        nickname: null,
+        gender: 'M',
+        active_modules: [SystemModuleCode.FINANCE],
+      },
+    } as never)
+    useSyncSettingsStore().setSyncEnabled(SystemModuleCode.FINANCE, true)
     mocks.get.mockResolvedValue({ result: true, data: createFinanceDashboard() })
   })
 

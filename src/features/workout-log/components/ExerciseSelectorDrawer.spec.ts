@@ -7,25 +7,17 @@ import ExerciseSelectorDrawer from './ExerciseSelectorDrawer.vue'
 
 const mocks = vi.hoisted(() => ({
   changePage: vi.fn(),
-  fetchExercises: vi.fn(),
-  flush: vi.fn(),
-  handleSearch: vi.fn(),
+  createState: vi.fn(),
+  handleChipClick: vi.fn(),
+  handleToggleScope: vi.fn(),
+  onKeywordInput: vi.fn(),
   openCreate: vi.fn(),
-  schedule: vi.fn(),
   submitForm: vi.fn(),
-  useExerciseList: vi.fn(),
+  triggerSearch: vi.fn(),
 }))
 
-vi.mock('@/features/exercise-library/composables/useExerciseList', () => ({
-  useExerciseList: () => mocks.useExerciseList(),
-}))
-
-vi.mock('@/composables/useDebouncedCallback', () => ({
-  useDebouncedCallback: () => ({
-    cancel: vi.fn(),
-    flush: mocks.flush,
-    schedule: mocks.schedule,
-  }),
+vi.mock('../composables/useExerciseSelector', () => ({
+  useExerciseSelector: () => mocks.createState(),
 }))
 
 const DrawerStub = defineComponent({
@@ -81,35 +73,28 @@ const FormDialogStub = defineComponent({
   },
 })
 
-interface ExerciseState {
-  exerciseList: ReturnType<typeof ref<ReturnType<typeof createExerciseItem>[]>>
-  isLoading: ReturnType<typeof ref<boolean>>
-  queryParams: ExerciseQueryParams
-  totalItems: ReturnType<typeof ref<number>>
-}
-
 function createState(
   options: { empty?: boolean; loading?: boolean } = {},
-): ExerciseState & Record<string, unknown> {
+): Record<string, unknown> {
   return {
     changePage: mocks.changePage,
     exerciseList: ref(options.empty ? [] : [createExerciseItem()]),
-    fetchExercises: mocks.fetchExercises,
-    handleSearch: mocks.handleSearch,
+    handleChipClick: mocks.handleChipClick,
+    handleToggleScope: mocks.handleToggleScope,
     isFormSubmitting: ref(false),
     isLoading: ref(options.loading ?? false),
+    onKeywordInput: mocks.onKeywordInput,
     openCreate: mocks.openCreate,
-    queryParams: reactive({
-      keyword: '舊搜尋',
-      order: 'desc',
+    queryParams: reactive<ExerciseQueryParams>({
+      keyword: '',
       page: 3,
       per_page: 12,
       scope: 'all',
-      sort_by: 'updated_at',
     }),
     showFormDialog: ref(false),
     submitForm: mocks.submitForm,
     totalItems: ref(options.empty ? 0 : 20),
+    triggerSearch: mocks.triggerSearch,
   }
 }
 
@@ -134,39 +119,26 @@ function mountDrawer(visible = false): ReturnType<typeof mount> {
 describe('ExerciseSelectorDrawer', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    mocks.fetchExercises.mockResolvedValue(undefined)
-    mocks.handleSearch.mockResolvedValue(undefined)
-    mocks.submitForm.mockResolvedValue(undefined)
-    mocks.useExerciseList.mockReturnValue(createState())
+    mocks.createState.mockReturnValue(createState())
   })
 
-  it('開啟時重設搜尋、頁碼與 scope 並載入一次', async () => {
-    const state = createState()
-    mocks.useExerciseList.mockReturnValue(state)
-    const wrapper = mountDrawer()
-
-    await wrapper.setProps({ visible: true })
-    expect(state.queryParams).toMatchObject({ keyword: '', page: 1, scope: 'smart' })
-    expect(mocks.fetchExercises).toHaveBeenCalledTimes(1)
-  })
-
-  it('搜尋、scope 與部位 chip 使用 debounce/flush，分頁原樣委派', async () => {
-    const state = createState()
-    mocks.useExerciseList.mockReturnValue(state)
+  it('關鍵字輸入、搜尋、部位 chip 與切換 scope 皆委派 composable', async () => {
     const wrapper = mountDrawer(true)
 
     await wrapper.get('[data-test="keyword"]').trigger('click')
-    expect(state.queryParams.keyword).toBe('臥推')
-    expect(mocks.schedule).toHaveBeenCalledTimes(1)
+    expect(mocks.onKeywordInput).toHaveBeenCalledWith('臥推')
+
     await wrapper.get('[data-test="search"]').trigger('click')
+    expect(mocks.triggerSearch).toHaveBeenCalledWith(true)
+
     await wrapper.get('button[aria-label^="切換動作範圍"]').trigger('click')
+    expect(mocks.handleToggleScope).toHaveBeenCalledTimes(1)
+
     const leg = wrapper.findAll('button').find((button) => button.text() === '腿')
     await leg?.trigger('click')
-    await wrapper.get('[data-test="page"]').trigger('click')
+    expect(mocks.handleChipClick).toHaveBeenCalledWith('腿')
 
-    expect(state.queryParams.scope).toBe('smart')
-    expect(state.queryParams.keyword).toBe('腿')
-    expect(mocks.flush).toHaveBeenCalledTimes(3)
+    await wrapper.get('[data-test="page"]').trigger('click')
     expect(mocks.changePage).toHaveBeenCalledWith(2)
   })
 
@@ -183,8 +155,19 @@ describe('ExerciseSelectorDrawer', () => {
     expect(wrapper.emitted('update:visible')?.[0]).toEqual([false])
   })
 
+  it('動作有自己上傳的圖片時優先顯示，不用部位通用圖示', () => {
+    mocks.createState.mockReturnValue({
+      ...createState(),
+      exerciseList: ref([createExerciseItem({ image_url: '/media/exercise/squat.png' })]),
+    })
+    const wrapper = mountDrawer(true)
+
+    const img = wrapper.get('[aria-label="加入動作 深蹲"] img')
+    expect(img.attributes('src')).toContain('/media/exercise/squat.png')
+  })
+
   it('空結果可開啟建立表單，表單 submit 委派 composable', async () => {
-    mocks.useExerciseList.mockReturnValue(createState({ empty: true }))
+    mocks.createState.mockReturnValue(createState({ empty: true }))
     const wrapper = mountDrawer(true)
     const create = wrapper.findAll('button').find((button) => button.text().includes('建立新動作'))
 
@@ -195,7 +178,7 @@ describe('ExerciseSelectorDrawer', () => {
   })
 
   it('loading 狀態不顯示空結果', () => {
-    mocks.useExerciseList.mockReturnValue(createState({ empty: true, loading: true }))
+    mocks.createState.mockReturnValue(createState({ empty: true, loading: true }))
     const wrapper = mountDrawer(true)
     expect(wrapper.text()).toContain('正在搜尋動作庫...')
     expect(wrapper.text()).not.toContain('找不到相關動作')

@@ -8,6 +8,7 @@ import {
   getOccupiedGoalAccountIds,
 } from '../utils/accountHierarchy'
 import { createPositiveAmountValidator } from '../utils/positiveAmountValidator'
+import { createRequiredIdValidator, REQUIRED_ID_EMPTY_VALUES } from '../utils/requiredIdValidator'
 
 const { pickerPlacement, pickerPopperOptions } = useResponsiveDatePickerPlacement()
 
@@ -64,7 +65,7 @@ const rules: FormRules = {
     },
   ],
   linked_account_id: [
-    { required: true, type: 'number', min: 1, message: '請選擇綁定帳戶', trigger: 'change' },
+    { validator: createRequiredIdValidator('請選擇綁定帳戶'), trigger: 'change' },
   ],
 }
 
@@ -185,6 +186,7 @@ const handleClose = () => {
           placeholder="選擇葉子帳戶"
           class="w-full!"
           :disabled="!hasBindableAccounts"
+          :empty-values="REQUIRED_ID_EMPTY_VALUES"
         >
           <el-option
             v-for="opt in accountOptions"
