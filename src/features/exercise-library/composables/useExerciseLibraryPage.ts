@@ -29,6 +29,8 @@ export interface UseExerciseLibraryPageReturn {
   submitForm: (data: CreateExerciseData) => Promise<void>
   /** 瀏覽器實際連線狀態，僅供 UI 顯示原因用 */
   isOnline: Ref<boolean>
+  /** 裝置是否為已安裝的 PWA standalone；手動同步按鈕只在這裡是 true 時才該顯示 */
+  isPwaStandalone: Ref<boolean>
   isSyncing: Ref<boolean>
   /** 目前是否讀本機目錄快取（離線、或使用者關閉同步開關時強制為 true） */
   shouldReadLocalMirror: ComputedRef<boolean>
@@ -206,6 +208,7 @@ export function useExerciseLibraryPage(): UseExerciseLibraryPageReturn {
     openEdit,
     submitForm,
     isOnline: exerciseSync.isOnline,
+    isPwaStandalone: exerciseSync.isPwaStandalone,
     isSyncing: exerciseSync.isSyncing,
     shouldReadLocalMirror: shouldUseLocalMirror,
     syncNow: exerciseSync.syncNow,

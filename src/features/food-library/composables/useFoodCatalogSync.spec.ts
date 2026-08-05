@@ -22,6 +22,7 @@ const mocks = vi.hoisted(() => ({
 }))
 
 let isOnlineRef: Ref<boolean> = ref(true)
+let isPwaStandaloneRef: Ref<boolean> = ref(true)
 
 vi.mock('../offline/mirrorRepository', () => ({
   createOfflineFood: mocks.createOfflineFood,
@@ -39,6 +40,10 @@ vi.mock('../offline/pullSync', () => ({
 
 vi.mock('@/core/offline/useOnlineStatus', () => ({
   useOnlineStatus: () => ({ isOnline: isOnlineRef }),
+}))
+
+vi.mock('@/core/offline/useIsPwaStandalone', () => ({
+  useIsPwaStandalone: () => ({ isPwaStandalone: isPwaStandaloneRef }),
 }))
 
 vi.mock('@/core/ui/appErrorFeedback', () => ({
@@ -96,6 +101,7 @@ describe('useFoodCatalogSync', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     isOnlineRef = ref(true)
+    isPwaStandaloneRef = ref(true)
 
     const pinia = createPinia()
     pinia.use(piniaPluginPersistedstate)
@@ -189,6 +195,20 @@ describe('useFoodCatalogSync', () => {
     await state.syncNow()
 
     expect(mocks.pushAllPendingFood).not.toHaveBeenCalled()
+    unmount()
+  })
+
+  it('非 PWA standalone（一般瀏覽器分頁）時 syncNow 為 no-op，避免寫入本地 Dexie', async () => {
+    isPwaStandaloneRef.value = false
+    const { state, unmount } = mountSync()
+    await flushPromises()
+    mocks.pushAllPendingFood.mockClear()
+
+    expect(state.shouldUseOnlinePath.value).toBe(false)
+    await state.syncNow()
+
+    expect(mocks.pushAllPendingFood).not.toHaveBeenCalled()
+    expect(mocks.syncFromServer).not.toHaveBeenCalled()
     unmount()
   })
 

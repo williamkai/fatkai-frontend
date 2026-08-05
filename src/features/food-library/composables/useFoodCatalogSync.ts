@@ -1,5 +1,6 @@
 import type { ComputedRef, Ref } from 'vue'
 
+import { useIsPwaStandalone } from '@/core/offline/useIsPwaStandalone'
 import { useOnlineStatus } from '@/core/offline/useOnlineStatus'
 import { AppError } from '@/core/http/errors'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
@@ -12,9 +13,13 @@ import type { FoodCatalogMirrorRecord, OfflineFoodInput } from '../offline/types
 export interface UseFoodCatalogSyncReturn {
   /** 瀏覽器實際連線狀態（單純 navigator.onLine），僅供 UI 顯示原因用 */
   isOnline: Ref<boolean>
+  /** 裝置是否為已安裝的 PWA standalone；手動同步按鈕應以此決定要不要顯示，見 shouldUseOnlinePath 的說明 */
+  isPwaStandalone: Ref<boolean>
   /** 使用者是否開啟這個模組的同步開關（純本機偏好） */
   isSyncEnabled: ComputedRef<boolean>
-  /** 是否真的可以走線上路徑：連線正常「且」開關開啟 */
+  /** 是否真的可以走線上路徑：僅已安裝 PWA 才需要本機目錄快取，非 PWA 分頁一律視為已同步、不執行
+   *  pull（避免把伺服器資料寫進非 PWA 分頁的 Dexie，違反「本地儲存僅限 PWA」原則），
+   *  連線正常「且」同步開關開啟才允許 */
   shouldUseOnlinePath: ComputedRef<boolean>
   isSyncing: Ref<boolean>
   /** 離線挑選公開/私人食物（案例 A）用：本地目錄快取的關鍵字搜尋，不打 API */
@@ -27,11 +32,14 @@ export interface UseFoodCatalogSyncReturn {
 
 export function useFoodCatalogSync(): UseFoodCatalogSyncReturn {
   const { isOnline } = useOnlineStatus()
+  const { isPwaStandalone } = useIsPwaStandalone()
   const isSyncing = ref(false)
 
   const syncSettingsStore = useSyncSettingsStore()
   const isSyncEnabled = computed(() => syncSettingsStore.isSyncEnabled(SystemModuleCode.FOOD_LIB))
-  const shouldUseOnlinePath = computed(() => isOnline.value && isSyncEnabled.value)
+  const shouldUseOnlinePath = computed(
+    () => isPwaStandalone.value && isOnline.value && isSyncEnabled.value,
+  )
 
   const searchOffline = async (keyword: string): Promise<FoodCatalogMirrorRecord[]> =>
     searchCatalog(keyword)
@@ -65,6 +73,7 @@ export function useFoodCatalogSync(): UseFoodCatalogSyncReturn {
 
   return {
     isOnline,
+    isPwaStandalone,
     isSyncEnabled,
     shouldUseOnlinePath,
     isSyncing,

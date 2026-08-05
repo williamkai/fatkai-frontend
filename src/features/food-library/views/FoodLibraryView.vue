@@ -14,6 +14,7 @@ const {
   openEdit,
   submitForm,
   isOnline,
+  isPwaStandalone,
   isSyncing,
   shouldReadLocalMirror,
   syncNow,
@@ -42,6 +43,7 @@ const viewMode = ref<'grid' | 'list'>('grid')
       <div v-else class="flex-1"></div>
 
       <button
+        v-if="isPwaStandalone"
         type="button"
         aria-label="同步食物庫資料"
         :disabled="!isOnline || isSyncing"

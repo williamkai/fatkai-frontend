@@ -28,6 +28,8 @@ export interface UseFoodLibraryPageReturn {
   submitForm: (data: CreateFoodData) => Promise<void>
   /** 瀏覽器實際連線狀態，僅供 UI 顯示原因用 */
   isOnline: Ref<boolean>
+  /** 裝置是否為已安裝的 PWA standalone；手動同步按鈕只在這裡是 true 時才該顯示 */
+  isPwaStandalone: Ref<boolean>
   isSyncing: Ref<boolean>
   /** 目前是否讀本機目錄快取（離線、或使用者關閉同步開關時強制為 true） */
   shouldReadLocalMirror: ComputedRef<boolean>
@@ -215,6 +217,7 @@ export function useFoodLibraryPage(): UseFoodLibraryPageReturn {
     openEdit,
     submitForm,
     isOnline: foodSync.isOnline,
+    isPwaStandalone: foodSync.isPwaStandalone,
     isSyncing: foodSync.isSyncing,
     shouldReadLocalMirror: shouldUseLocalMirror,
     syncNow: foodSync.syncNow,

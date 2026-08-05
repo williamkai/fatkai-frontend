@@ -225,23 +225,14 @@ describe('checkAndSyncAllModules', () => {
     expect(mocks.syncFoodCatalog).toHaveBeenCalledTimes(1)
   })
 
-  it('非 PWA standalone 裝置：所有模組的背景同步整批跳過（不寫入本地 Dexie），本機儲存只有 PWA 才合理擁有', async () => {
+  it('非 PWA standalone 裝置：連 checkpoint API 都不打，所有模組的背景同步整批跳過（不寫入本地 Dexie），本機儲存只有 PWA 才合理擁有', async () => {
     mocks.isPwaStandalone = false
-    mocks.getStatus.mockResolvedValueOnce(
-      statusResponse({
-        modules: [
-          { module: SystemModuleCode.FOOD_LIB, latest_updated_at: '2026-07-30T00:00:00Z' },
-          { module: SystemModuleCode.EXERCISE_LIB, latest_updated_at: '2026-07-30T00:00:00Z' },
-          { module: SystemModuleCode.BODY_METRIC, latest_updated_at: '2026-07-30T00:00:00Z' },
-          { module: SystemModuleCode.DIET_LOG, latest_updated_at: '2026-07-30T00:00:00Z' },
-          { module: SystemModuleCode.WORKOUT_LOG, latest_updated_at: '2026-07-30T00:00:00Z' },
-          { module: SystemModuleCode.FINANCE, latest_updated_at: '2026-07-30T00:00:00Z' },
-        ],
-      }),
-    )
 
     await checkAndSyncAllModules()
 
+    // MODULE_SYNC_TABLE 目前六個模組全部都是 requiresPwaStandalone: true，非 PWA 裝置打 checkpoint
+    // 也不會有任何模組真的動作，直接連這支 API 都不打，避免白費一次網路請求。
+    expect(mocks.getStatus).not.toHaveBeenCalled()
     expect(mocks.pushFoodCatalog).not.toHaveBeenCalled()
     expect(mocks.syncFoodCatalog).not.toHaveBeenCalled()
     expect(mocks.pushExerciseCatalog).not.toHaveBeenCalled()

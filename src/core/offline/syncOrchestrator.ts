@@ -180,10 +180,18 @@ async function syncModuleIfNeeded(item: SyncStatusItem): Promise<void> {
   }
 }
 
-/** 未登入時略過（避免對 checkpoint 端點打出必然失敗的 401） */
+/** MODULE_SYNC_TABLE 目前每個模組都是 requiresPwaStandalone: true；非 PWA 裝置打這支 checkpoint
+ *  API 不會有任何模組真的動作，純粹是白打一次網路請求。若未來加入不需要 PWA 的模組，這裡會自動放行。 */
+function hasPwaIndependentModule(): boolean {
+  return Object.values(MODULE_SYNC_TABLE).some((entry) => !entry?.requiresPwaStandalone)
+}
+
+/** 未登入時略過（避免對 checkpoint 端點打出必然失敗的 401）；非 PWA 裝置且沒有不需要 PWA 的模組時
+ *  也略過（見 hasPwaIndependentModule 的說明） */
 export async function checkAndSyncAllModules(): Promise<void> {
   const authStore = useAuthStore()
   if (!authStore.isLoggedIn) return
+  if (!isPwaStandaloneNow() && !hasPwaIndependentModule()) return
 
   const res = await syncStatusAPI.getStatus()
   if (!res.result || !res.data) return

@@ -64,6 +64,7 @@ function createFoodListState(): UseFoodLibraryPageReturn {
     openEdit: vi.fn(),
     submitForm: vi.fn(async () => undefined),
     isOnline: ref(true),
+    isPwaStandalone: ref(true),
     isSyncing: ref(false),
     shouldReadLocalMirror: computed(() => false),
     syncNow: vi.fn(async () => undefined),
@@ -145,5 +146,13 @@ describe('FoodLibraryView', () => {
     state.isOnline.value = false
     await wrapper.vm.$nextTick()
     expect(wrapper.get('button[aria-label="同步食物庫資料"]').attributes('disabled')).toBeDefined()
+  })
+
+  it('非 PWA standalone（一般瀏覽器分頁）時不顯示同步按鈕，避免寫入本地 Dexie', () => {
+    const state = createFoodListState()
+    state.isPwaStandalone.value = false
+    const wrapper = mountView(state)
+
+    expect(wrapper.find('button[aria-label="同步食物庫資料"]').exists()).toBe(false)
   })
 })

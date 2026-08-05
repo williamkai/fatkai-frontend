@@ -57,8 +57,9 @@ export function useGoogleCallbackFlow(): UseGoogleCallbackFlowReturn {
     if (isUnmounted) return
 
     if (data) {
-      authStore.loginSuccess(data)
+      // 換帳號清空必須先跑完，isLoggedIn 才能翻成 true——理由同 useLoginFlow.ts。
       await ensureLocalMirrorOwnership(data.user.user_uuid)
+      authStore.loginSuccess(data)
       redirectAfterAuthLogin(data.user)
     } else {
       isError.value = true
