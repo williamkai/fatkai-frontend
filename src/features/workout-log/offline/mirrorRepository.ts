@@ -86,3 +86,16 @@ export async function markSynced(
 export async function upsertFromServer(record: WorkoutSessionMirrorRecord): Promise<void> {
   await offlineDb.workoutSessionMirror.put(record)
 }
+
+/**
+ * 供 exercise-library 判斷「這筆本機未推送的自訂動作能不能直接刪除」用：動作一旦推送成功，
+ * markSynced() 會把整包 sets 換成伺服器回應（exerciseClientUuid 一律變 null，改存
+ * exerciseServerId），所以還留著非 null exerciseClientUuid 的場次，一定是還沒推送、
+ * 真的在用這個動作。sets 是巢狀陣列沒建索引，全表掃描即可，不用為此加 Dexie schema migration。
+ */
+export async function isExerciseReferencedLocally(exerciseClientUuid: string): Promise<boolean> {
+  const match = await offlineDb.workoutSessionMirror
+    .filter((record) => record.sets.some((set) => set.exerciseClientUuid === exerciseClientUuid))
+    .first()
+  return match !== undefined
+}

@@ -6,6 +6,7 @@ import { offlineDb } from '@/core/offline/db'
 import {
   createDraft,
   deleteDraft,
+  isExerciseReferencedLocally,
   listMirrorRecords,
   listPending,
   markSynced,
@@ -158,5 +159,64 @@ describe('workout-log mirrorRepository', () => {
 
     await removeRecord(draft.clientUuid)
     expect(await offlineDb.workoutSessionMirror.get(draft.clientUuid)).toBeUndefined()
+  })
+
+  describe('isExerciseReferencedLocally', () => {
+    const setWithExercise = (exerciseClientUuid: string | null) => [
+      {
+        exerciseServerId: exerciseClientUuid ? null : 3,
+        exerciseClientUuid,
+        exerciseName: '深蹲',
+        exercisePart: '腿',
+        weight: 60,
+        reps: 8,
+        rpe: 8,
+        restSeconds: 90,
+      },
+    ]
+
+    it('有場次的某一組 exerciseClientUuid 指向該動作時回傳 true', async () => {
+      await upsertFromServer(
+        serverRow({ clientUuid: 'session-1', sets: setWithExercise('exercise-draft-1') }),
+      )
+
+      expect(await isExerciseReferencedLocally('exercise-draft-1')).toBe(true)
+    })
+
+    it('沒有任何場次的 sets 引用該動作時回傳 false', async () => {
+      await upsertFromServer(serverRow({ clientUuid: 'session-1', sets: setWithExercise(null) }))
+
+      expect(await isExerciseReferencedLocally('exercise-draft-1')).toBe(false)
+    })
+
+    it('動作推送成功後 markSynced 會把整包 sets 換成伺服器回應（exerciseClientUuid 一律 null），之後不再視為被引用', async () => {
+      const draft = await createDraft({
+        ...INPUT,
+        sets: setWithExercise('exercise-draft-1'),
+      })
+      expect(await isExerciseReferencedLocally('exercise-draft-1')).toBe(true)
+
+      await markSynced(draft.clientUuid, {
+        serverId: 99,
+        title: '伺服器標題',
+        note: null,
+        startTime: '2026-07-25T04:00:00Z',
+        endTime: '2026-07-25T05:00:00Z',
+        sets: [
+          {
+            exerciseServerId: 3,
+            exerciseClientUuid: null,
+            exerciseName: '深蹲',
+            exercisePart: '腿',
+            weight: 60,
+            reps: 8,
+            rpe: 8,
+            restSeconds: 90,
+          },
+        ],
+      })
+
+      expect(await isExerciseReferencedLocally('exercise-draft-1')).toBe(false)
+    })
   })
 })

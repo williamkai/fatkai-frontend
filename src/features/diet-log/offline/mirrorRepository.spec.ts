@@ -6,6 +6,7 @@ import { offlineDb } from '@/core/offline/db'
 import {
   createDraft,
   deleteDraft,
+  isFoodReferencedLocally,
   listMirrorRecords,
   listPending,
   markSynced,
@@ -196,5 +197,45 @@ describe('diet-log mirrorRepository', () => {
 
     await removeRecord(draft.clientUuid)
     expect(await offlineDb.dietLogMirror.get(draft.clientUuid)).toBeUndefined()
+  })
+
+  describe('isFoodReferencedLocally', () => {
+    it('有飲食紀錄的 foodClientUuid 指向該食物時回傳 true', async () => {
+      await upsertFromServer(
+        serverRow({ clientUuid: 'log-1', foodServerId: null, foodClientUuid: 'food-draft-1' }),
+      )
+
+      expect(await isFoodReferencedLocally('food-draft-1')).toBe(true)
+    })
+
+    it('沒有任何飲食紀錄引用該食物時回傳 false', async () => {
+      await upsertFromServer(serverRow({ clientUuid: 'log-1', foodClientUuid: null }))
+
+      expect(await isFoodReferencedLocally('food-draft-1')).toBe(false)
+    })
+
+    it('食物推送成功後 foodClientUuid 會被 markSynced 清成 null，之後不再視為被引用', async () => {
+      const draft = await createDraft({
+        ...INPUT,
+        foodServerId: null,
+        foodClientUuid: 'food-draft-1',
+      })
+      expect(await isFoodReferencedLocally('food-draft-1')).toBe(true)
+
+      await markSynced(draft.clientUuid, {
+        serverId: 99,
+        foodServerId: 3,
+        snapshotFoodName: '雞胸肉',
+        snapshotBrand: null,
+        snapshotUnit: '份',
+        loggedCalories: 165,
+        loggedProtein: 31,
+        loggedFat: 3.6,
+        loggedCarbs: 0,
+        loggedSodium: 74,
+      })
+
+      expect(await isFoodReferencedLocally('food-draft-1')).toBe(false)
+    })
   })
 })

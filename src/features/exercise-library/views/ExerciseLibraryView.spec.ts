@@ -92,6 +92,7 @@ function createExerciseListState(): UseExerciseLibraryPageReturn {
     openCreate: vi.fn(),
     openEdit: vi.fn(),
     submitForm: vi.fn(async (): Promise<void> => undefined),
+    isLocallyDeletable: vi.fn(() => false),
     isOnline: ref(true),
     isPwaStandalone: ref(true),
     isSyncing: ref(false),

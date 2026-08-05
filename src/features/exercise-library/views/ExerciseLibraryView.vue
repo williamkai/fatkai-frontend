@@ -14,6 +14,7 @@ const {
   openCreate,
   openEdit,
   submitForm,
+  isLocallyDeletable,
   isOnline,
   isPwaStandalone,
   isSyncing,
@@ -39,7 +40,7 @@ const viewMode = ref<'grid' | 'list'>('grid')
         v-if="shouldReadLocalMirror"
         class="text-xs text-amber-600 dark:text-amber-400 font-medium"
       >
-        離線瀏覽中：僅能查看與新增，編輯/刪除請連線後再試
+        離線瀏覽中：僅能查看與新增，編輯請連線後再試；未同步的自訂動作若未被使用可直接刪除
       </p>
       <div v-else class="flex-1"></div>
 
@@ -92,6 +93,9 @@ const viewMode = ref<'grid' | 'list'>('grid')
             v-for="item in exerciseList"
             :key="item.id"
             :exercise="item"
+            :local-deletable="
+              shouldReadLocalMirror ? isLocallyDeletable(item.client_uuid) : undefined
+            "
             @edit="openEdit"
             @delete="handleDelete"
           />
@@ -105,6 +109,9 @@ const viewMode = ref<'grid' | 'list'>('grid')
             v-for="item in exerciseList"
             :key="item.id"
             :exercise="item"
+            :local-deletable="
+              shouldReadLocalMirror ? isLocallyDeletable(item.client_uuid) : undefined
+            "
             @edit="openEdit"
             @delete="handleDelete"
           />

@@ -7,8 +7,11 @@ import type { ComputedRef, Ref } from 'vue'
 
 import { useModuleSyncMode } from '@/core/offline/useModuleSyncMode'
 import { SystemModuleCode } from '@/core/types'
-import { useAuthStore } from '@/stores/auth'
+import { confirmAndDelete } from '@/core/ui/confirmDelete'
+import { isFoodReferencedLocally } from '@/features/diet-log/offline/mirrorRepository'
+import { getByClientUuid, removeByClientUuid } from '../offline/mirrorRepository'
 import { mirrorToFoodItem } from '../offline/mirrorToItem'
+import type { FoodCatalogMirrorRecord } from '../offline/types'
 import type { CreateFoodData, FoodItem, FoodQueryParams } from '../types'
 
 export interface UseFoodLibraryPageReturn {
@@ -26,6 +29,9 @@ export interface UseFoodLibraryPageReturn {
   openCreate: () => void
   openEdit: (food: FoodItem) => void
   submitForm: (data: CreateFoodData) => Promise<void>
+  /** 離線模式下這筆能不能在本機直接刪除（從未推送過、且沒有本機飲食紀錄在用）；線上模式一律 false，
+   *  由元件自己的 canDelete（creator/admin）判斷 */
+  isLocallyDeletable: (clientUuid: string) => boolean
   /** 瀏覽器實際連線狀態，僅供 UI 顯示原因用 */
   isOnline: Ref<boolean>
   /** 裝置是否為已安裝的 PWA standalone；手動同步按鈕只在這裡是 true 時才該顯示 */
@@ -41,7 +47,6 @@ export function useFoodLibraryPage(): UseFoodLibraryPageReturn {
   const { shouldReadLocalMirror: shouldUseLocalMirror } = useModuleSyncMode(
     SystemModuleCode.FOOD_LIB,
   )
-  const authStore = useAuthStore()
   const foodSync = useFoodCatalogSync()
 
   const {
@@ -61,8 +66,11 @@ export function useFoodLibraryPage(): UseFoodLibraryPageReturn {
     submitForm: onlineSubmitForm,
   } = useFoodList()
 
-  // 本機優先分流：離線瀏覽食物庫直接查本地目錄快取，不打 API。
-  const localAll = ref<FoodItem[]>([])
+  // 本機優先分流：離線瀏覽食物庫直接查本地目錄快取，不打 API。保留原始 record（而非只留映射後的
+  // FoodItem），smart scope 排除「已 fork 過的公開來源」需要 serverId／parentId，FoodItem.id
+  // 是 localIdFromClientUuid 產生的合成值，對不上這兩個真實伺服器欄位。
+  const localAllRecords = ref<FoodCatalogMirrorRecord[]>([])
+  const localAll = computed<FoodItem[]>(() => localAllRecords.value.map(mirrorToFoodItem))
   const localLoading = ref(false)
   const localFormSubmitting = ref(false)
   const localQueryParams = reactive<FoodQueryParams>({
@@ -71,6 +79,21 @@ export function useFoodLibraryPage(): UseFoodLibraryPageReturn {
     per_page: 12,
     scope: 'smart',
   })
+  /** 從未推送過（serverId===null）且沒有本機飲食紀錄在用的 clientUuid 集合，見 isLocallyDeletable 說明 */
+  const localDeletableSet = ref<Set<string>>(new Set())
+
+  /** 只有從未推送過的項目才可能允許本機刪除；已同步過的目錄項目本質是唯讀 wiki 內容，
+   *  刪除一律要走線上（有 creator/admin 權限與衝突處理），不在離線功能範圍內 */
+  const computeDeletableSet = async (records: FoodCatalogMirrorRecord[]): Promise<Set<string>> => {
+    const candidates = records.filter((record) => record.serverId === null)
+    const checks = await Promise.all(
+      candidates.map(async (record) => ({
+        clientUuid: record.clientUuid,
+        referenced: await isFoodReferencedLocally(record.clientUuid),
+      })),
+    )
+    return new Set(checks.filter((check) => !check.referenced).map((check) => check.clientUuid))
+  }
 
   const refreshLocal = async (): Promise<void> => {
     localLoading.value = true
@@ -78,23 +101,56 @@ export function useFoodLibraryPage(): UseFoodLibraryPageReturn {
       const records = localQueryParams.keyword
         ? await foodSync.searchOffline(localQueryParams.keyword)
         : await foodSync.listOffline()
-      localAll.value = records.map(mirrorToFoodItem)
+      localAllRecords.value = records
+      localDeletableSet.value = await computeDeletableSet(records)
     } finally {
       localLoading.value = false
     }
   }
 
-  /** creator_id 為 null：本機手打尚未推送的自訂食物，一律視為「我的」 */
-  const isMineLocally = (food: FoodItem): boolean =>
-    food.creator_id === (authStore.user?.id ?? null) || food.creator_id === null
+  const isLocallyDeletable = (clientUuid: string): boolean =>
+    localDeletableSet.value.has(clientUuid)
 
-  const scopedLocalList = computed<FoodItem[]>(() => {
-    if (localQueryParams.scope === 'mine') return localAll.value.filter(isMineLocally)
-    if (localQueryParams.scope === 'all') return localAll.value.filter((food) => food.is_public)
-    const mine = localAll.value.filter(isMineLocally)
-    const publicOnes = localAll.value.filter((food) => food.is_public && !isMineLocally(food))
-    return [...mine, ...publicOnes]
+  /**
+   * 不依賴 authStore.user.id 比對：後端 pull sync（GET /v1/food-items/sync）已經只回傳
+   * 「公開項目 OR 自己的私人項目」，本機鏡像裡只要 is_public=false 就必定是自己的，
+   * 不需要、也不該再靠前端 session 欄位重新判斷一次身分。creator_id 為 null 則是本機手打
+   * 尚未推送的自訂食物（一律先建成公開項目），同樣視為「我的」。
+   */
+  const isMineLocally = (record: FoodCatalogMirrorRecord): boolean =>
+    !record.isPublic || record.creatorId === null
+
+  /**
+   * scope 篩選對照後端 food_item_repo.py 的 _filter_mine_scope／_filter_smart_scope：
+   * - all：純看 is_public
+   * - mine：全部私人的（含本機未推送草稿，這是純前端概念、後端沒有）
+   * - smart：mine ∪（公開項目排除「我已經 Fork 過」的來源）——parentId 只有推送成功後
+   *   才會由伺服器回填（見 mirrorRepository.ts 的 markSynced），推送前的草稿一律是 null，
+   *   不會誤排除任何東西。
+   */
+  const scopedClientUuids = computed<Set<string>>(() => {
+    if (localQueryParams.scope === 'mine') {
+      return new Set(localAllRecords.value.filter(isMineLocally).map((r) => r.clientUuid))
+    }
+    if (localQueryParams.scope === 'all') {
+      return new Set(localAllRecords.value.filter((r) => r.isPublic).map((r) => r.clientUuid))
+    }
+    const mineRecords = localAllRecords.value.filter(isMineLocally)
+    const forkedFromServerIds = new Set(
+      mineRecords.map((r) => r.parentId).filter((id): id is number => id !== null),
+    )
+    const publicOnes = localAllRecords.value.filter(
+      (r) =>
+        r.isPublic &&
+        !isMineLocally(r) &&
+        (r.serverId === null || !forkedFromServerIds.has(r.serverId)),
+    )
+    return new Set([...mineRecords, ...publicOnes].map((r) => r.clientUuid))
   })
+
+  const scopedLocalList = computed<FoodItem[]>(() =>
+    localAll.value.filter((food) => scopedClientUuids.value.has(food.client_uuid)),
+  )
 
   const localTotalItems = computed(() => scopedLocalList.value.length)
   const localFoodList = computed<FoodItem[]>(() => {
@@ -181,10 +237,33 @@ export function useFoodLibraryPage(): UseFoodLibraryPageReturn {
     onlineOpenEdit(food)
   }
 
+  /** 從未推送過、也沒有本機飲食紀錄在用的自訂食物，可以直接刪本機列；其餘（已同步的目錄項目、
+   *  或被本機飲食紀錄引用中的草稿）一律導向連線後再試，不支援離線刪除 */
+  const handleDeleteLocal = async (id: number): Promise<boolean> => {
+    const food = localAll.value.find((item) => item.id === id)
+    if (!food || !isLocallyDeletable(food.client_uuid)) {
+      ElMessage.info('這筆食物已同步或正被本機飲食紀錄使用，離線狀態下無法刪除，請連線後再試')
+      return false
+    }
+    return confirmAndDelete(
+      async () => {
+        // 對話框顯示期間可能剛好被同步走，關閉前再確認一次還是「從未推送」才真的刪
+        const record = await getByClientUuid(food.client_uuid)
+        if (!record || record.serverId !== null) {
+          ElMessage.info('這筆食物已同步，離線狀態下無法刪除，請連線後再試')
+          return false
+        }
+        await removeByClientUuid(food.client_uuid)
+        await refreshLocal()
+        return true
+      },
+      { message: `確定要刪除「${food.name}」嗎？`, successMessage: '已刪除本機食物' },
+    )
+  }
+
   const handleDelete = (id: number): Promise<boolean | void> => {
     if (shouldUseLocalMirror.value) {
-      ElMessage.info('離線瀏覽中，暫不支援刪除，請連線後再試')
-      return Promise.resolve(false)
+      return handleDeleteLocal(id)
     }
     return onlineHandleDelete(id)
   }
@@ -216,6 +295,7 @@ export function useFoodLibraryPage(): UseFoodLibraryPageReturn {
     openCreate,
     openEdit,
     submitForm,
+    isLocallyDeletable,
     isOnline: foodSync.isOnline,
     isPwaStandalone: foodSync.isPwaStandalone,
     isSyncing: foodSync.isSyncing,

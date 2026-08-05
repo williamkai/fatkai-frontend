@@ -63,6 +63,7 @@ function createFoodListState(): UseFoodLibraryPageReturn {
     openCreate: vi.fn(),
     openEdit: vi.fn(),
     submitForm: vi.fn(async () => undefined),
+    isLocallyDeletable: vi.fn(() => false),
     isOnline: ref(true),
     isPwaStandalone: ref(true),
     isSyncing: ref(false),

@@ -113,3 +113,16 @@ export async function markSynced(
 export async function upsertFromServer(record: DietLogMirrorRecord): Promise<void> {
   await offlineDb.dietLogMirror.put(record)
 }
+
+/**
+ * 供 food-library 判斷「這筆本機未推送的自訂食物能不能直接刪除」用：食物一旦推送成功，
+ * markSynced() 會把參照它的飲食紀錄的 foodClientUuid 清成 null（改存 foodServerId），
+ * 所以還留著非 null foodClientUuid 的紀錄，一定是還沒推送、真的在用這筆食物。
+ * foodClientUuid 沒有建索引（用量小，全表掃描即可，不用為此加 Dexie schema migration）。
+ */
+export async function isFoodReferencedLocally(foodClientUuid: string): Promise<boolean> {
+  const match = await offlineDb.dietLogMirror
+    .filter((record) => record.foodClientUuid === foodClientUuid)
+    .first()
+  return match !== undefined
+}
