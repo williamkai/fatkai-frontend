@@ -321,7 +321,12 @@ describe('useExerciseLibraryPage（shouldReadLocalMirror = true：離線瀏覽�
         creatorId: 1,
       }),
       // 這筆公開項目我還沒 fork 過，smart 應該保留
-      createExerciseRecord({ clientUuid: 'not-forked', serverId: 60, isPublic: true, creatorId: 1 }),
+      createExerciseRecord({
+        clientUuid: 'not-forked',
+        serverId: 60,
+        isPublic: true,
+        creatorId: 1,
+      }),
     ])
     const page = mountPage()
     await flushPromises()

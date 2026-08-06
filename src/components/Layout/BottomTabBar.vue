@@ -28,6 +28,7 @@ const NAV_ICONS = {
   guide: '/images/nav/adventure.png',
   about: '/images/nav/user-guide.png',
   login: '/images/nav/caveman.png',
+  blogging: '/images/note/blogging.png',
 }
 
 // --- 資料過濾邏輯 ---
@@ -140,6 +141,13 @@ const loggedOutTabs = computed(() => [
     icon: NAV_ICONS.about,
     to: '/about',
     active: route.path === '/about',
+  },
+  {
+    id: 'publicArticles',
+    label: '公開文章',
+    icon: NAV_ICONS.blogging,
+    to: '/articles',
+    active: route.path === '/articles',
   },
 ])
 </script>

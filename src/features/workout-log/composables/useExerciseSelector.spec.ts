@@ -229,7 +229,9 @@ describe('useExerciseSelector（shouldUseLocalMirror = true：本機優先分流
     selector.unmount()
   })
 
-  it('依 scope 分流：mine 只看自己（含本機草稿），all 只看公開，smart 先我的再補公開，且他人私人動作三種 scope 都看不到', async () => {
+  it('依 scope 分流：mine 只看自己（含本機草稿、不依賴 authStore.user.id），all 只看公開，smart 先我的再補公開', async () => {
+    // pull sync 已經只會同步「公開項目 OR 自己的私人項目」下來，本機鏡像裡不可能出現他人的
+    // 私人項目；isPublic=false 就代表一定是自己的，不需要（也不該）再比對 authStore.user.id。
     mocks.listOffline.mockResolvedValue([
       {
         clientUuid: 'mine-private',
@@ -237,6 +239,8 @@ describe('useExerciseSelector（shouldUseLocalMirror = true：本機優先分流
         part: null,
         creatorId: 1,
         isPublic: false,
+        serverId: 10,
+        parentId: null,
       },
       {
         clientUuid: 'other-public',
@@ -244,13 +248,8 @@ describe('useExerciseSelector（shouldUseLocalMirror = true：本機優先分流
         part: null,
         creatorId: 2,
         isPublic: true,
-      },
-      {
-        clientUuid: 'other-private',
-        name: '他人私人動作',
-        part: null,
-        creatorId: 2,
-        isPublic: false,
+        serverId: 20,
+        parentId: null,
       },
     ])
     const selector = mountSelector()

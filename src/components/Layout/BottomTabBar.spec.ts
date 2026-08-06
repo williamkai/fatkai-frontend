@@ -90,11 +90,11 @@ describe('BottomTabBar', () => {
     mocks.route.path = '/'
   })
 
-  it('訪客看到首頁／使用指南／關於／登入四個 tab', () => {
+  it('訪客看到首頁／使用指南／關於／公開文章／登入五個 tab', () => {
     const wrapper = mountBar()
     const hrefs = wrapper.findAll('a').map((link) => link.attributes('href'))
 
-    expect(hrefs).toEqual(['/', '/guide', '/about', '/login'])
+    expect(hrefs).toEqual(['/', '/guide', '/about', '/articles', '/login'])
   })
 
   it('登入且開通對應模組後顯示紀錄／資料庫／筆記 tab，點紀錄能開啟對應清單', async () => {
