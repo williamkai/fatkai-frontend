@@ -4,13 +4,13 @@ import { useModuleSyncMode } from '@/core/offline/useModuleSyncMode'
 import { SystemModuleCode } from '@/core/types'
 import { useExerciseCatalogSync } from '@/features/exercise-library/composables/useExerciseCatalogSync'
 import { mirrorToExerciseItem } from '@/features/exercise-library/offline/mirrorToItem'
+import type { ExerciseCatalogMirrorRecord } from '@/features/exercise-library/offline/types'
 import type {
   CreateExerciseData,
   ExerciseItem,
   ExerciseQueryParams,
   ExerciseScope,
 } from '@/features/exercise-library/types'
-import { useAuthStore } from '@/stores/auth'
 
 export interface UseExerciseSelectorReturn {
   exerciseList: ComputedRef<ExerciseItem[]>
@@ -39,7 +39,6 @@ export function useExerciseSelector(visible: Ref<boolean>): UseExerciseSelectorR
   const { shouldReadLocalMirror: shouldUseLocalMirror } = useModuleSyncMode(
     SystemModuleCode.EXERCISE_LIB,
   )
-  const authStore = useAuthStore()
   const exerciseSync = useExerciseCatalogSync()
 
   const {
@@ -58,7 +57,11 @@ export function useExerciseSelector(visible: Ref<boolean>): UseExerciseSelectorR
 
   // 本機優先分流：離線挑選動作直接查本地目錄快取，不打 API。
   // 部位快篩／關鍵字搜尋共用 keyword 欄位是既有 API contract 限制，本機這邊沿用同一套語意。
-  const localAll = ref<ExerciseItem[]>([])
+  // 保留原始 record（而非只留映射後的 ExerciseItem），smart scope 排除「已 fork 過的公開來源」
+  // 需要 serverId／parentId，ExerciseItem.id 是 localIdFromClientUuid 產生的合成值，對不上這兩個
+  // 真實伺服器欄位。比照 useExerciseLibraryPage.ts 已驗證過的寫法。
+  const localAllRecords = ref<ExerciseCatalogMirrorRecord[]>([])
+  const localAll = computed<ExerciseItem[]>(() => localAllRecords.value.map(mirrorToExerciseItem))
   const localLoading = ref(false)
   const localFormSubmitting = ref(false)
   const localQueryParams = reactive<ExerciseQueryParams>({
@@ -74,23 +77,52 @@ export function useExerciseSelector(visible: Ref<boolean>): UseExerciseSelectorR
       const records = localQueryParams.keyword
         ? await exerciseSync.searchOffline(localQueryParams.keyword)
         : await exerciseSync.listOffline()
-      localAll.value = records.map(mirrorToExerciseItem)
+      localAllRecords.value = records
     } finally {
       localLoading.value = false
     }
   }
 
-  /** creator_id 為 null：本機手打尚未推送的自訂動作，一律視為「我的」 */
-  const isMineLocally = (ex: ExerciseItem): boolean =>
-    ex.creator_id === (authStore.user?.id ?? null) || ex.creator_id === null
+  /**
+   * 不依賴 authStore.user.id 比對：後端 pull sync（GET /v1/exercises/sync）已經只回傳
+   * 「公開項目 OR 自己的私人項目」，本機鏡像裡只要 is_public=false 就必定是自己的，
+   * 不需要、也不該再靠前端 session 欄位重新判斷一次身分。creator_id 為 null 則是本機手打
+   * 尚未推送的自訂動作（一律先建成公開項目），同樣視為「我的」。
+   */
+  const isMineLocally = (record: ExerciseCatalogMirrorRecord): boolean =>
+    !record.isPublic || record.creatorId === null
 
-  const scopedLocalList = computed<ExerciseItem[]>(() => {
-    if (localQueryParams.scope === 'mine') return localAll.value.filter(isMineLocally)
-    if (localQueryParams.scope === 'all') return localAll.value.filter((ex) => ex.is_public)
-    const mine = localAll.value.filter(isMineLocally)
-    const publicOnes = localAll.value.filter((ex) => ex.is_public && !isMineLocally(ex))
-    return [...mine, ...publicOnes]
+  /**
+   * scope 篩選對照後端 exercise_repo.py 的 _filter_mine_scope／_filter_smart_scope：
+   * - all：純看 is_public
+   * - mine：全部私人的（含本機未推送草稿，這是純前端概念、後端沒有）
+   * - smart：mine ∪（公開項目排除「我已經 Fork 過」的來源）——parentId 只有推送成功後
+   *   才會由伺服器回填（見 mirrorRepository.ts 的 markSynced），推送前的草稿一律是 null，
+   *   不會誤排除任何東西。
+   */
+  const scopedClientUuids = computed<Set<string>>(() => {
+    if (localQueryParams.scope === 'mine') {
+      return new Set(localAllRecords.value.filter(isMineLocally).map((r) => r.clientUuid))
+    }
+    if (localQueryParams.scope === 'all') {
+      return new Set(localAllRecords.value.filter((r) => r.isPublic).map((r) => r.clientUuid))
+    }
+    const mineRecords = localAllRecords.value.filter(isMineLocally)
+    const forkedFromServerIds = new Set(
+      mineRecords.map((r) => r.parentId).filter((id): id is number => id !== null),
+    )
+    const publicOnes = localAllRecords.value.filter(
+      (r) =>
+        r.isPublic &&
+        !isMineLocally(r) &&
+        (r.serverId === null || !forkedFromServerIds.has(r.serverId)),
+    )
+    return new Set([...mineRecords, ...publicOnes].map((r) => r.clientUuid))
   })
+
+  const scopedLocalList = computed<ExerciseItem[]>(() =>
+    localAll.value.filter((ex) => scopedClientUuids.value.has(ex.client_uuid)),
+  )
 
   const localTotalItems = computed(() => scopedLocalList.value.length)
   const localExerciseList = computed<ExerciseItem[]>(() => {
