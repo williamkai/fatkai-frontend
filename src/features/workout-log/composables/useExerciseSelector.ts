@@ -9,7 +9,6 @@ import type {
   CreateExerciseData,
   ExerciseItem,
   ExerciseQueryParams,
-  ExerciseScope,
 } from '@/features/exercise-library/types'
 
 export interface UseExerciseSelectorReturn {
@@ -24,7 +23,6 @@ export interface UseExerciseSelectorReturn {
   submitForm: (data: CreateExerciseData) => Promise<void>
   onKeywordInput: (val: string) => void
   handleChipClick: (part: string) => void
-  handleToggleScope: () => void
   triggerSearch: (immediate?: boolean) => void
 }
 
@@ -33,6 +31,9 @@ export interface UseExerciseSelectorReturn {
  * 未同步模組強制走本地目錄快取，已同步模組沿用線上 useExerciseList 分頁。
  * visible 開關的重設/載入交由本 composable 內部 watch 擁有，比照同 feature 的
  * useWorkoutHistorySelector.ts／WorkoutHistorySelector.vue 慣例，元件不需自行處理開啟時序。
+ * scope 固定為 smart、不提供切換：這裡是「新增到訓練任務」的挑選流程，
+ * 讓使用者選到自己已經 Fork 過的公開來源（mine/all）沒有意義、只會製造疑惑，比照
+ * useDietLogManagerFlow.ts 同樣不對外暴露 scope 切換。
  */
 export function useExerciseSelector(visible: Ref<boolean>): UseExerciseSelectorReturn {
   // 未同步的模組沒有伺服器資料可讀，一律強制走本地；已同步時才看全域裝置讀取偏好，見 useModuleSyncMode.ts
@@ -245,13 +246,6 @@ export function useExerciseSelector(visible: Ref<boolean>): UseExerciseSelectorR
     triggerSearch(true)
   }
 
-  const handleToggleScope = (): void => {
-    const scopes: ExerciseScope[] = ['smart', 'mine', 'all']
-    const currentIdx = scopes.indexOf(queryParams.scope || 'smart')
-    queryParams.scope = scopes[(currentIdx + 1) % 3] as ExerciseScope
-    triggerSearch(true)
-  }
-
   watch(visible, (val) => {
     if (!val) return
     queryParams.keyword = ''
@@ -272,7 +266,6 @@ export function useExerciseSelector(visible: Ref<boolean>): UseExerciseSelectorR
     submitForm,
     onKeywordInput,
     handleChipClick,
-    handleToggleScope,
     triggerSearch,
   }
 }

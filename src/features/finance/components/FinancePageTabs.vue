@@ -12,7 +12,7 @@ export type FinanceTab =
 
 const props = defineProps<{
   modelValue: FinanceTab
-  /** 本機模式尚不支援的分頁（v1：預算／目標／報表），顯示為停用並提示需要開啟同步 */
+  /** 本機模式尚不支援、需要停用的分頁（目前六個分頁本機模式皆已支援，預留給日後真的做不到的功能），顯示為停用並提示需要開啟同步 */
   disabledTabs?: FinanceTab[]
 }>()
 

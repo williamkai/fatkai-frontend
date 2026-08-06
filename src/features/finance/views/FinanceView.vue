@@ -12,8 +12,9 @@ import FinanceTransactionView from './FinanceTransactionView.vue'
 const activeTab = ref<FinanceTab>('dashboard')
 const accessMode = useFinanceAccessMode()
 
-// v1 Local-Only 範圍不含報表（分析型功能），本機模式下這個分頁先停用（見功能文件的已知限制）
-const disabledTabs = computed<FinanceTab[]>(() => (accessMode.isLocalOnly.value ? ['reports'] : []))
+// 目前六個分頁（含報表）本機模式下都已有對應邏輯，沒有需要停用的分頁；
+// 保留 disabledTabs 這條管線給之後真的有本機模式做不到的功能用（比照 FinancePageTabs.vue 的 isDisabled 機制）。
+const disabledTabs = computed<FinanceTab[]>(() => [])
 
 const bannerText = computed<string>(() => {
   switch (accessMode.mode.value) {

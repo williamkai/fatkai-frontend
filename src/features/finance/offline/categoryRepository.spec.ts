@@ -76,6 +76,17 @@ describe('hasReferences', () => {
   it('完全沒有引用時回傳 false', async () => {
     expect(await hasReferences(CATEGORY_B)).toBe(false)
   })
+
+  it('唯一引用該分類的交易已軟刪除（pending_delete）時回傳 false，不會永遠鎖死分類刪除', async () => {
+    await offlineDb.financeTransactionMirror.put(expenseTx({ syncStatus: 'pending_delete' }))
+    expect(await hasReferences(CATEGORY_A)).toBe(false)
+  })
+
+  it('同分類下還有其他未刪除的交易時，即使有一筆已軟刪除也仍回傳 true', async () => {
+    await offlineDb.financeTransactionMirror.put(expenseTx({ syncStatus: 'pending_delete' }))
+    await offlineDb.financeTransactionMirror.put(expenseTx({ syncStatus: 'synced' }))
+    expect(await hasReferences(CATEGORY_A)).toBe(true)
+  })
 })
 
 describe('ensureSeeded', () => {

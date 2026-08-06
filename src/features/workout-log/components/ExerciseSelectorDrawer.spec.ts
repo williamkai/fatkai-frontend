@@ -9,7 +9,6 @@ const mocks = vi.hoisted(() => ({
   changePage: vi.fn(),
   createState: vi.fn(),
   handleChipClick: vi.fn(),
-  handleToggleScope: vi.fn(),
   onKeywordInput: vi.fn(),
   openCreate: vi.fn(),
   submitForm: vi.fn(),
@@ -80,7 +79,6 @@ function createState(
     changePage: mocks.changePage,
     exerciseList: ref(options.empty ? [] : [createExerciseItem()]),
     handleChipClick: mocks.handleChipClick,
-    handleToggleScope: mocks.handleToggleScope,
     isFormSubmitting: ref(false),
     isLoading: ref(options.loading ?? false),
     onKeywordInput: mocks.onKeywordInput,
@@ -89,7 +87,7 @@ function createState(
       keyword: '',
       page: 3,
       per_page: 12,
-      scope: 'all',
+      scope: 'smart',
     }),
     showFormDialog: ref(false),
     submitForm: mocks.submitForm,
@@ -122,7 +120,7 @@ describe('ExerciseSelectorDrawer', () => {
     mocks.createState.mockReturnValue(createState())
   })
 
-  it('關鍵字輸入、搜尋、部位 chip 與切換 scope 皆委派 composable', async () => {
+  it('關鍵字輸入、搜尋、部位 chip 與分頁皆委派 composable', async () => {
     const wrapper = mountDrawer(true)
 
     await wrapper.get('[data-test="keyword"]').trigger('click')
@@ -131,15 +129,17 @@ describe('ExerciseSelectorDrawer', () => {
     await wrapper.get('[data-test="search"]').trigger('click')
     expect(mocks.triggerSearch).toHaveBeenCalledWith(true)
 
-    await wrapper.get('button[aria-label^="切換動作範圍"]').trigger('click')
-    expect(mocks.handleToggleScope).toHaveBeenCalledTimes(1)
-
     const leg = wrapper.findAll('button').find((button) => button.text() === '腿')
     await leg?.trigger('click')
     expect(mocks.handleChipClick).toHaveBeenCalledWith('腿')
 
     await wrapper.get('[data-test="page"]').trigger('click')
     expect(mocks.changePage).toHaveBeenCalledWith(2)
+  })
+
+  it('不顯示切換動作範圍的按鈕：新增到訓練任務一律鎖定智慧範圍', () => {
+    const wrapper = mountDrawer(true)
+    expect(wrapper.find('button[aria-label^="切換動作範圍"]').exists()).toBe(false)
   })
 
   it('動作項目支援滑鼠與鍵盤選取，關閉按鈕更新 v-model', async () => {

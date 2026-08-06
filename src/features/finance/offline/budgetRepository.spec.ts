@@ -11,10 +11,35 @@ import {
   listBudgets,
   updateBudget,
 } from './budgetRepository'
-import type { FinanceTransactionMirrorRecord, OfflineBudgetInput } from './types'
+import type {
+  FinanceCategoryMirrorRecord,
+  FinanceTransactionMirrorRecord,
+  OfflineBudgetInput,
+} from './types'
 
 const CATEGORY_A = 'category-a'
 const CATEGORY_B = 'category-b'
+
+function categoryRecord(
+  overrides: Partial<FinanceCategoryMirrorRecord> = {},
+): FinanceCategoryMirrorRecord {
+  return {
+    clientUuid: CATEGORY_A,
+    serverId: null,
+    isSystem: false,
+    syncStatus: 'synced',
+    name: '分類',
+    categoryType: 'expense',
+    icon: null,
+    color: null,
+    sortOrder: 0,
+    parentServerId: null,
+    parentClientUuid: null,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+    ...overrides,
+  }
+}
 
 function budgetInput(overrides: Partial<OfflineBudgetInput> = {}): OfflineBudgetInput {
   return {
@@ -116,7 +141,7 @@ describe('computeSummary', () => {
       expenseTx({ amount: 999, transactionAt: '2026-06-30T04:00:00.000Z' }), // 期間外，不計入
     ]
 
-    const summary = computeSummary(record, transactions, new Date('2026-07-25T04:00:00.000Z'))
+    const summary = computeSummary(record, transactions, [], new Date('2026-07-25T04:00:00.000Z'))
 
     expect(summary.periodStart).toBe('2026-07-01')
     expect(summary.periodEnd).toBe('2026-07-31')
@@ -144,7 +169,7 @@ describe('computeSummary', () => {
     )
     const transactions = [expenseTx({ amount: 800, transactionAt: '2026-07-10T04:00:00.000Z' })]
 
-    const summary = computeSummary(record, transactions, new Date('2026-07-25T04:00:00.000Z'))
+    const summary = computeSummary(record, transactions, [], new Date('2026-07-25T04:00:00.000Z'))
 
     expect(summary.items[0]?.remainingAmount).toBe(-300)
     expect(summary.items[0]?.isOverBudget).toBe(true)
@@ -154,9 +179,63 @@ describe('computeSummary', () => {
 
   it('total_limit_amount 為 null 時 totalRemaining/isOverTotal 恆為 null/false', async () => {
     const record = await createBudget(budgetInput({ totalLimitAmount: null }))
-    const summary = computeSummary(record, [], new Date('2026-07-25T04:00:00.000Z'))
+    const summary = computeSummary(record, [], [], new Date('2026-07-25T04:00:00.000Z'))
 
     expect(summary.totalRemaining).toBeNull()
     expect(summary.isOverTotal).toBe(false)
+  })
+
+  it('比照後端 build_budget_category_rollup_ids：預算綁父分類時，子分類底下的交易一併加總', async () => {
+    const record = await createBudget(
+      budgetInput({
+        items: [{ categoryClientUuid: CATEGORY_A, limitAmount: 1000 }],
+      }),
+    )
+    const categories = [
+      categoryRecord({ clientUuid: CATEGORY_A, name: '父分類' }),
+      categoryRecord({ clientUuid: 'child-1', name: '子分類 1', parentClientUuid: CATEGORY_A }),
+      categoryRecord({ clientUuid: 'child-2', name: '子分類 2', parentClientUuid: CATEGORY_A }),
+    ]
+    const transactions = [
+      expenseTx({ amount: 300, categoryClientUuid: CATEGORY_A }), // 父分類本身
+      expenseTx({ amount: 200, categoryClientUuid: 'child-1' }), // 子分類 1
+      expenseTx({ amount: 150, categoryClientUuid: 'child-2' }), // 子分類 2
+      expenseTx({ amount: 999, categoryClientUuid: CATEGORY_B }), // 不相關分類，不計入
+    ]
+
+    const summary = computeSummary(
+      record,
+      transactions,
+      categories,
+      new Date('2026-07-25T04:00:00.000Z'),
+    )
+
+    expect(summary.items[0]?.spentAmount).toBe(650)
+    expect(summary.totalSpent).toBe(650)
+  })
+
+  it('葉子分類（沒有子分類）維持只比對自己，不受其他分類的父子關係影響', async () => {
+    const record = await createBudget(
+      budgetInput({
+        items: [{ categoryClientUuid: 'child-1', limitAmount: 1000 }],
+      }),
+    )
+    const categories = [
+      categoryRecord({ clientUuid: CATEGORY_A, name: '父分類' }),
+      categoryRecord({ clientUuid: 'child-1', name: '子分類 1', parentClientUuid: CATEGORY_A }),
+    ]
+    const transactions = [
+      expenseTx({ amount: 300, categoryClientUuid: CATEGORY_A }), // 父分類本身，不屬於這個明細
+      expenseTx({ amount: 200, categoryClientUuid: 'child-1' }),
+    ]
+
+    const summary = computeSummary(
+      record,
+      transactions,
+      categories,
+      new Date('2026-07-25T04:00:00.000Z'),
+    )
+
+    expect(summary.items[0]?.spentAmount).toBe(200)
   })
 })

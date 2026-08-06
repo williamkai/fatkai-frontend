@@ -116,7 +116,8 @@ export async function mirrorToSummary(
   record: FinanceBudgetMirrorRecord,
   transactions: FinanceTransactionMirrorRecord[],
 ): Promise<BudgetSummaryRead> {
-  const spend = computeSummary(record, transactions)
+  const categories = await listLocalCategories()
+  const spend = computeSummary(record, transactions, categories)
   const spendByCategoryClientUuid = new Map(spend.items.map((s) => [s.categoryClientUuid, s]))
 
   const budgetItems: BudgetItemRead[] = []

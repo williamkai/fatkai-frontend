@@ -280,6 +280,43 @@ describe('useFinanceCategories（已同步 + 本地優先讀取偏好開啟，�
     unmount()
   })
 
+  it('新增子分類時，parent_id 帶的是合成 id，打 API 前要換回父分類真正的伺服器 id', async () => {
+    await offlineDb.financeCategoryMirror.put(
+      categoryMirrorRow({ clientUuid: 'parent-1', serverId: 10, name: '孝親費' }),
+    )
+    mocks.create.mockResolvedValue({
+      result: true,
+      data: createFinanceCategory({ id: 20, client_uuid: 'child-created-1', parent_id: 10 }),
+    })
+    const { state, unmount } = mountCategories()
+
+    // list 給的父分類 id 是本機合成 id（見 mirrorToItem），不是真正的伺服器 id 10。
+    const parentLocalId = localIdFromClientUuid('parent-1')
+    await expect(
+      state.createCategory({
+        name: '父親節禮物',
+        category_type: 'expense',
+        parent_id: parentLocalId,
+      }),
+    ).resolves.toBe(true)
+
+    expect(mocks.create).toHaveBeenCalledWith(
+      expect.objectContaining({ name: '父親節禮物', parent_id: 10 }),
+    )
+    unmount()
+  })
+
+  it('新增子分類時，合成 parent_id 對應不到已同步的父分類，回傳 false 且不打 API（避免送出無意義的合成 id）', async () => {
+    const { state, unmount } = mountCategories()
+
+    await expect(
+      state.createCategory({ name: '父親節禮物', category_type: 'expense', parent_id: 999999 }),
+    ).resolves.toBe(false)
+
+    expect(mocks.create).not.toHaveBeenCalled()
+    unmount()
+  })
+
   it('更新成功後直接把 API 回應寫入本機鏡像', async () => {
     await offlineDb.financeCategoryMirror.put(categoryMirrorRow({ clientUuid: 'c-9', serverId: 9 }))
     mocks.update.mockResolvedValue({

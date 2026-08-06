@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   accountCreate: vi.fn(),
   budgetCreate: vi.fn(),
   categoryCreate: vi.fn(),
+  categoryList: vi.fn(),
   categoryListDefaults: vi.fn(),
   goalCreate: vi.fn(),
   goalUpdate: vi.fn(),
@@ -21,7 +22,11 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../api', () => ({
   financeAccountAPI: { create: mocks.accountCreate },
   financeBudgetAPI: { create: mocks.budgetCreate },
-  financeCategoryAPI: { create: mocks.categoryCreate, listDefaults: mocks.categoryListDefaults },
+  financeCategoryAPI: {
+    create: mocks.categoryCreate,
+    list: mocks.categoryList,
+    listDefaults: mocks.categoryListDefaults,
+  },
   financeGoalAPI: { create: mocks.goalCreate, update: mocks.goalUpdate },
   financeTransactionAPI: { create: mocks.transactionCreate },
 }))
@@ -76,6 +81,7 @@ describe('backfillPushToServer', () => {
   beforeEach(async () => {
     vi.clearAllMocks()
     mocks.categoryListDefaults.mockResolvedValue({ result: true, data: [] })
+    mocks.categoryList.mockResolvedValue({ result: true, data: { items: [] } })
     await offlineDb.financeAccountMirror.clear()
     await offlineDb.financeCategoryMirror.clear()
     await offlineDb.financeBudgetMirror.clear()
@@ -193,6 +199,87 @@ describe('backfillPushToServer', () => {
     expect(mocks.categoryCreate).toHaveBeenCalled()
     expect(result.pushedCategories).toBe(1)
     expect(result.failed).toBe(0)
+  })
+
+  it('父分類先於子分類推送，子分類建立時會帶上父分類真正的伺服器 id（parent_id）', async () => {
+    const parent = await createCategory(categoryInput({ name: '孝親費', categoryType: 'expense' }))
+    await createCategory({
+      name: '父親節禮物',
+      categoryType: 'expense',
+      icon: null,
+      color: null,
+      sortOrder: 0,
+      parentServerId: null,
+      parentClientUuid: parent.clientUuid,
+    })
+    mocks.categoryCreate
+      .mockResolvedValueOnce({ result: true, data: { id: 501 } }) // 父分類「孝親費」
+      .mockResolvedValueOnce({ result: true, data: { id: 502 } }) // 子分類「父親節禮物」
+
+    const result = await backfillPushToServer()
+
+    expect(result.pushedCategories).toBe(2)
+    expect(result.failed).toBe(0)
+    expect(mocks.categoryCreate).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ name: '孝親費', parent_id: undefined }),
+    )
+    expect(mocks.categoryCreate).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ name: '父親節禮物', parent_id: 501 }),
+    )
+  })
+
+  it('本機分類撞到伺服器既有同名同類型同父分類的分類時，直接重用既有 id 不重複建立（父/子分類皆適用）', async () => {
+    const parent = await createCategory(categoryInput({ name: '孝親費', categoryType: 'expense' }))
+    await createCategory({
+      name: '父親節禮物',
+      categoryType: 'expense',
+      icon: null,
+      color: null,
+      sortOrder: 0,
+      parentServerId: null,
+      parentClientUuid: parent.clientUuid,
+    })
+    mocks.categoryList.mockResolvedValue({
+      result: true,
+      data: {
+        items: [
+          { id: 900, name: '孝親費', category_type: 'expense', parent_id: null },
+          { id: 901, name: '父親節禮物', category_type: 'expense', parent_id: 900 },
+        ],
+      },
+    })
+
+    const result = await backfillPushToServer()
+
+    expect(mocks.categoryCreate).not.toHaveBeenCalled()
+    expect(result.pushedCategories).toBe(0)
+    expect(result.failed).toBe(0)
+    expect((await offlineDb.financeCategoryMirror.get(parent.clientUuid))?.serverId).toBe(900)
+    const allRecords = await offlineDb.financeCategoryMirror.toArray()
+    const childRecord = allRecords.find((r) => r.name === '父親節禮物')
+    expect(childRecord?.serverId).toBe(901)
+  })
+
+  it('父分類推送失敗時，子分類沒有正確的 parent 可掛，一併算失敗且不呼叫 create', async () => {
+    const parent = await createCategory(categoryInput({ name: '孝親費', categoryType: 'expense' }))
+    await createCategory({
+      name: '父親節禮物',
+      categoryType: 'expense',
+      icon: null,
+      color: null,
+      sortOrder: 0,
+      parentServerId: null,
+      parentClientUuid: parent.clientUuid,
+    })
+    mocks.categoryCreate.mockResolvedValueOnce({ result: false, message: 'boom' })
+
+    const result = await backfillPushToServer()
+
+    expect(mocks.categoryCreate).toHaveBeenCalledTimes(1) // 只呼叫了父分類那次
+    expect(result.pushedCategories).toBe(0)
+    expect(result.failed).toBe(2) // 父分類本身 1 筆 + 子分類 1 筆
   })
 
   it('本機已封存的目標，建立後補一次 PATCH 設回 archived，避免回填悄悄復活', async () => {
