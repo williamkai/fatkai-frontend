@@ -3,8 +3,10 @@
  * 以及本機手打自訂食物 push 成功後轉正的列。`pending_create` 只會發生在離線手打自訂食物
  * （案例 B，見 local-mirror-sync-design.zh-TW.md §5）——離線挑選既有公開/私人食物（案例 A）
  * 不需要在這張表新增任何列，直接用挑選到的 serverId 建立 DietLog/WorkoutSet 即可，
- * 伺服器會在建立當下自動處理 Fork。目錄快取本身不支援本機編輯/刪除既有食物（wiki 編輯
- * 不在本次離線功能範圍內），所以沒有 pending_update/pending_delete。
+ * 伺服器會在建立當下自動處理 Fork。編輯既有項目一律走線上（synced 項目本質是共筆 wiki 內容，
+ * 見 useFoodLibraryPage.ts::submitForm）或本機草稿直接改欄位（pending_create，見
+ * mirrorRepository.ts::updateLocalFields），不透過 syncStatus 表達，所以沒有
+ * pending_update/pending_delete 狀態。
  */
 export type FoodCatalogSyncStatus = 'synced' | 'pending_create' | 'conflict' | 'blocked'
 
@@ -40,4 +42,8 @@ export interface FoodCatalogMirrorRecord extends OfflineFoodInput {
   parentId: number | null
   imageUrl: string | null
   syncStatus: FoodCatalogSyncStatus
+  /** 供本機優先模式排序（最近更新）用；pull sync 寫入伺服器權威值，本機新建/編輯寫入操作當下的
+   *  時間。舊資料（本次上線前就存在、還沒被下一次 pull/push/patch 覆蓋過）可能缺這個欄位，
+   *  排序時當最舊處理，見 useFoodLibraryPage.ts 的排序邏輯。 */
+  updatedAt: string
 }

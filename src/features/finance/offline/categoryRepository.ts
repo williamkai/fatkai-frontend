@@ -5,6 +5,7 @@
  * 種到真正系統分類的好處：serverId 一開始就有值，之後真的開啟同步時 backfillPush.ts 會直接跳過、
  * 不會把這些系統分類當成新的個人分類重複推送。
  */
+import { localIdFromClientUuid } from '@/core/offline/localId'
 import { offlineDb } from '@/core/offline/db'
 import { financeCategoryAPI } from '../api/categories'
 import { hasCategoryReference as hasBudgetCategoryReference } from './budgetRepository'
@@ -25,6 +26,11 @@ async function fetchRealSystemCategories(): Promise<FinanceCategoryMirrorRecord[
       categoryType: item.category_type,
       icon: item.icon,
       color: item.color,
+      sortOrder: item.sort_order,
+      parentServerId: item.parent_id,
+      parentClientUuid: null,
+      createdAt: item.created_at,
+      updatedAt: item.updated_at,
     }))
   } catch {
     return null
@@ -32,6 +38,7 @@ async function fetchRealSystemCategories(): Promise<FinanceCategoryMirrorRecord[
 }
 
 function buildFallbackSeedRecords(): FinanceCategoryMirrorRecord[] {
+  const now = new Date().toISOString()
   // 內建清單只是離線時的替代顯示，不是使用者建立的個人分類——標成 synced（而不是
   // pending_create）避免之後開啟同步時被 pushAllPendingCategories 誤推成新分類。
   return DEFAULT_CATEGORIES.map((input) => ({
@@ -39,8 +46,37 @@ function buildFallbackSeedRecords(): FinanceCategoryMirrorRecord[] {
     serverId: null,
     isSystem: false,
     syncStatus: 'synced',
+    createdAt: now,
+    updatedAt: now,
     ...input,
   }))
+}
+
+/** 依伺服器 id 或本機草稿 clientUuid 反查父分類本身的完整記錄：parentServerId／parentClientUuid
+ *  互斥（見 types.ts），任一個在 allRecords 裡還查不到對應記錄（例如父分類尚未同步下來）就回傳
+ *  undefined，等父分類之後同步到本機時，下一次呼叫會自動解析成功。 */
+export function findParentRecord(
+  record: FinanceCategoryMirrorRecord,
+  allRecords: FinanceCategoryMirrorRecord[],
+): FinanceCategoryMirrorRecord | undefined {
+  if (record.parentClientUuid) {
+    return allRecords.find((r) => r.clientUuid === record.parentClientUuid)
+  }
+  if (record.parentServerId != null) {
+    return allRecords.find((r) => r.serverId === record.parentServerId)
+  }
+  return undefined
+}
+
+/** 解析出父分類的「顯示用」合成 id：本機模式下 `.id` 永遠是 localIdFromClientUuid(clientUuid)
+ *  （不管該筆是否已同步，見 mirrorToItem），所以 parent_id 必須解析回同一個合成 id 空間才能跟
+ *  CategoryRow.vue 的分組比對得上。 */
+export function resolveDisplayParentId(
+  record: FinanceCategoryMirrorRecord,
+  allRecords: FinanceCategoryMirrorRecord[],
+): number | null {
+  const parent = findParentRecord(record, allRecords)
+  return parent ? localIdFromClientUuid(parent.clientUuid) : null
 }
 
 /** fallback 種子列的特徵：serverId 還沒派發、卻已經標成 synced——只有 buildFallbackSeedRecords()
@@ -147,11 +183,14 @@ function nextSyncStatus(
 export async function createCategory(
   input: OfflineCategoryInput,
 ): Promise<FinanceCategoryMirrorRecord> {
+  const now = new Date().toISOString()
   const record: FinanceCategoryMirrorRecord = {
     clientUuid: crypto.randomUUID(),
     serverId: null,
     isSystem: false,
     syncStatus: 'pending_create',
+    createdAt: now,
+    updatedAt: now,
     ...input,
   }
   await offlineDb.financeCategoryMirror.put(record)
@@ -160,7 +199,7 @@ export async function createCategory(
 
 export async function updateCategory(
   clientUuid: string,
-  patch: { name?: string; icon?: string | null; color?: string | null },
+  patch: { name?: string; icon?: string | null; color?: string | null; sortOrder?: number },
 ): Promise<FinanceCategoryMirrorRecord | null> {
   const existing = await getByClientUuid(clientUuid)
   if (!existing) return null
@@ -169,7 +208,9 @@ export async function updateCategory(
     name: patch.name ?? existing.name,
     icon: patch.icon !== undefined ? patch.icon : existing.icon,
     color: patch.color !== undefined ? patch.color : existing.color,
+    sortOrder: patch.sortOrder ?? existing.sortOrder,
     syncStatus: nextSyncStatus(existing),
+    updatedAt: new Date().toISOString(),
   }
   await offlineDb.financeCategoryMirror.put(updated)
   return updated
@@ -207,9 +248,27 @@ export async function setStatus(
   await offlineDb.financeCategoryMirror.update(clientUuid, { syncStatus })
 }
 
-/** Push 成功後：原地把這筆標成 synced，帶入伺服器 id，不刪除——鏡像要永久留著 */
-export async function markSynced(clientUuid: string, serverId: number): Promise<void> {
-  await offlineDb.financeCategoryMirror.update(clientUuid, { serverId, syncStatus: 'synced' })
+/** Push 成功後：原地把這筆標成 synced，帶入伺服器權威值（含解析後的 parentServerId，清空
+ *  parentClientUuid），不刪除——鏡像要永久留著 */
+export async function markSynced(
+  clientUuid: string,
+  server: {
+    serverId: number
+    sortOrder: number
+    parentServerId: number | null
+    createdAt: string
+    updatedAt: string
+  },
+): Promise<void> {
+  await offlineDb.financeCategoryMirror.update(clientUuid, {
+    serverId: server.serverId,
+    sortOrder: server.sortOrder,
+    parentServerId: server.parentServerId,
+    parentClientUuid: null,
+    createdAt: server.createdAt,
+    updatedAt: server.updatedAt,
+    syncStatus: 'synced',
+  })
 }
 
 /** Pull sync／線上直送成功後直接映射寫入用：整列覆蓋 */

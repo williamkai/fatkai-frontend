@@ -18,6 +18,6 @@ export function mirrorToExerciseItem(record: ExerciseCatalogMirrorRecord): Exerc
     is_public: record.isPublic,
     creator_id: record.creatorId,
     parent_id: record.parentId,
-    updated_at: '',
+    updated_at: record.updatedAt,
   }
 }

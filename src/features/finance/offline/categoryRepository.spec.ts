@@ -2,10 +2,19 @@ import 'fake-indexeddb/auto'
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { offlineDb } from '@/core/offline/db'
+import { localIdFromClientUuid } from '@/core/offline/localId'
 import { createBudget } from './budgetRepository'
-import { ensureSeeded, hasReferences, listCategories } from './categoryRepository'
+import {
+  createCategory,
+  ensureSeeded,
+  hasReferences,
+  listCategories,
+  markSynced,
+  resolveDisplayParentId,
+  updateCategory,
+} from './categoryRepository'
 import { DEFAULT_CATEGORIES } from './defaultCategories'
-import type { FinanceTransactionMirrorRecord } from './types'
+import type { FinanceCategoryMirrorRecord, FinanceTransactionMirrorRecord } from './types'
 
 const mocks = vi.hoisted(() => ({
   listDefaults: vi.fn(),
@@ -193,5 +202,112 @@ describe('ensureSeeded', () => {
     const renamed = records.find((c) => c.name === '我的餐飲分類')
     expect(renamed).toMatchObject({ syncStatus: 'pending_create', isSystem: false })
     expect(records.some((c) => c.name === '餐飲' && c.isSystem)).toBe(true)
+  })
+})
+
+describe('updateCategory／markSynced：sort_order 與欄位對齊', () => {
+  beforeEach(async () => {
+    await offlineDb.financeCategoryMirror.clear()
+  })
+
+  it('updateCategory 帶 sortOrder 時寫入新值並戳新的 updatedAt，未帶到的欄位維持原樣', async () => {
+    const category = await createCategory({
+      name: '餐飲',
+      categoryType: 'expense',
+      icon: null,
+      color: null,
+      sortOrder: 0,
+      parentServerId: null,
+      parentClientUuid: null,
+    })
+
+    const updated = await updateCategory(category.clientUuid, { sortOrder: 5 })
+
+    expect(updated?.sortOrder).toBe(5)
+    expect(updated?.name).toBe('餐飲')
+    expect(updated?.updatedAt).not.toBe(category.updatedAt)
+  })
+
+  it('markSynced 寫入完整伺服器權威值（sortOrder／parentServerId／createdAt／updatedAt），並清空 parentClientUuid', async () => {
+    const draft = await createCategory({
+      name: '外食',
+      categoryType: 'expense',
+      icon: null,
+      color: null,
+      sortOrder: 0,
+      parentServerId: null,
+      parentClientUuid: 'parent-draft-uuid',
+    })
+
+    await markSynced(draft.clientUuid, {
+      serverId: 88,
+      sortOrder: 3,
+      parentServerId: 12,
+      createdAt: '2026-02-01T00:00:00Z',
+      updatedAt: '2026-02-01T00:00:00Z',
+    })
+
+    const synced = (await listCategories()).find((c) => c.clientUuid === draft.clientUuid)
+    expect(synced).toMatchObject({
+      serverId: 88,
+      sortOrder: 3,
+      parentServerId: 12,
+      parentClientUuid: null,
+      createdAt: '2026-02-01T00:00:00Z',
+      updatedAt: '2026-02-01T00:00:00Z',
+      syncStatus: 'synced',
+    })
+  })
+})
+
+describe('resolveDisplayParentId', () => {
+  function record(
+    overrides: Partial<FinanceCategoryMirrorRecord> = {},
+  ): FinanceCategoryMirrorRecord {
+    return {
+      clientUuid: 'c-1',
+      serverId: null,
+      name: '分類',
+      categoryType: 'expense',
+      icon: null,
+      color: null,
+      isSystem: false,
+      syncStatus: 'synced',
+      sortOrder: 0,
+      parentServerId: null,
+      parentClientUuid: null,
+      createdAt: '2026-01-01T00:00:00Z',
+      updatedAt: '2026-01-01T00:00:00Z',
+      ...overrides,
+    }
+  }
+
+  it('沒有父分類時回傳 null', () => {
+    const child = record({ clientUuid: 'c-1' })
+    expect(resolveDisplayParentId(child, [child])).toBeNull()
+  })
+
+  it('透過 parentClientUuid 解析出父分類的本機合成 id（本機新建、父分類尚未推送過的情境）', () => {
+    const parent = record({ clientUuid: 'parent-uuid', serverId: null })
+    const child = record({ clientUuid: 'child-uuid', parentClientUuid: 'parent-uuid' })
+
+    const resolved = resolveDisplayParentId(child, [parent, child])
+
+    expect(resolved).toBe(localIdFromClientUuid('parent-uuid'))
+  })
+
+  it('透過 parentServerId 解析出父分類的本機合成 id（pull sync／系統分類種子的情境）', () => {
+    const parent = record({ clientUuid: 'parent-uuid', serverId: 10 })
+    const child = record({ clientUuid: 'child-uuid', parentServerId: 10 })
+
+    const resolved = resolveDisplayParentId(child, [parent, child])
+
+    expect(resolved).toBe(localIdFromClientUuid('parent-uuid'))
+  })
+
+  it('父分類尚未同步到本機（查不到）時回傳 null，等父分類之後同步下來會自我修復', () => {
+    const child = record({ clientUuid: 'child-uuid', parentServerId: 999 })
+
+    expect(resolveDisplayParentId(child, [child])).toBeNull()
   })
 })

@@ -5,7 +5,12 @@ import { useOnlineStatus } from '@/core/offline/useOnlineStatus'
 import { AppError } from '@/core/http/errors'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { SystemModuleCode } from '@/core/types'
-import { createOfflineExercise, listCatalog, searchCatalog } from '../offline/mirrorRepository'
+import {
+  createOfflineExercise,
+  listCatalog,
+  searchCatalog,
+  updateLocalFields,
+} from '../offline/mirrorRepository'
 import { pushAllPendingExercises } from '../offline/pushQueue'
 import { syncFromServer } from '../offline/pullSync'
 import type { ExerciseCatalogMirrorRecord, OfflineExerciseInput } from '../offline/types'
@@ -27,6 +32,9 @@ export interface UseExerciseCatalogSyncReturn {
   listOffline: () => Promise<ExerciseCatalogMirrorRecord[]>
   /** 離線手打自訂動作（案例 B），比照線上建立一律變成公開項目 */
   createOffline: (input: OfflineExerciseInput) => Promise<ExerciseCatalogMirrorRecord>
+  /** Partial 更新本機鏡像單一列的欄位；服務本機草稿的直接編輯，以及線上編輯成功後回頭同步
+   *  本機快取，兩者共用同一支函式（見 mirrorRepository.ts::updateLocalFields 的說明） */
+  updateOffline: (clientUuid: string, fields: Partial<OfflineExerciseInput>) => Promise<void>
   syncNow: () => Promise<void>
 }
 
@@ -51,6 +59,13 @@ export function useExerciseCatalogSync(): UseExerciseCatalogSyncReturn {
     input: OfflineExerciseInput,
   ): Promise<ExerciseCatalogMirrorRecord> => {
     return createOfflineExercise(input)
+  }
+
+  const updateOffline = async (
+    clientUuid: string,
+    fields: Partial<OfflineExerciseInput>,
+  ): Promise<void> => {
+    await updateLocalFields(clientUuid, fields)
   }
 
   const syncNow = async (): Promise<void> => {
@@ -84,6 +99,7 @@ export function useExerciseCatalogSync(): UseExerciseCatalogSyncReturn {
     searchOffline,
     listOffline,
     createOffline,
+    updateOffline,
     syncNow,
   }
 }

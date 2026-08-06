@@ -56,6 +56,7 @@ function createFoodListState(): UseFoodLibraryPageReturn {
     fetchFoods: vi.fn(async () => undefined),
     handleSearch: vi.fn(),
     changePage: vi.fn(),
+    dietSearchKeywords: computed(() => []),
     handleDelete: vi.fn(async () => undefined),
     showFormDialog: ref(false),
     editingFood: ref(null),
@@ -64,6 +65,7 @@ function createFoodListState(): UseFoodLibraryPageReturn {
     openEdit: vi.fn(),
     submitForm: vi.fn(async () => undefined),
     isLocallyDeletable: vi.fn(() => false),
+    localDeleteVisibility: vi.fn(() => undefined),
     isOnline: ref(true),
     isPwaStandalone: ref(true),
     isSyncing: ref(false),
@@ -124,15 +126,15 @@ describe('FoodLibraryView', () => {
     expect(state.handleDelete).toHaveBeenCalledWith(9)
   })
 
-  it('離線瀏覽本機資料時顯示提示 banner，連線時不顯示', () => {
+  it('本機優先瀏覽時顯示提示 banner，連線時不顯示', () => {
     const offlineState = createFoodListState()
     offlineState.shouldReadLocalMirror = computed(() => true)
     const offlineWrapper = mountView(offlineState)
-    expect(offlineWrapper.text()).toContain('離線瀏覽中')
+    expect(offlineWrapper.text()).toContain('本機優先瀏覽中')
 
     const onlineState = createFoodListState()
     const onlineWrapper = mountView(onlineState)
-    expect(onlineWrapper.text()).not.toContain('離線瀏覽中')
+    expect(onlineWrapper.text()).not.toContain('本機優先瀏覽中')
   })
 
   it('點擊同步按鈕會呼叫 syncNow；離線時按鈕停用', async () => {

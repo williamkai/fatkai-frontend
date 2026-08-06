@@ -93,6 +93,7 @@ function createExerciseListState(): UseExerciseLibraryPageReturn {
     openEdit: vi.fn(),
     submitForm: vi.fn(async (): Promise<void> => undefined),
     isLocallyDeletable: vi.fn(() => false),
+    localDeleteVisibility: vi.fn(() => undefined),
     isOnline: ref(true),
     isPwaStandalone: ref(true),
     isSyncing: ref(false),
@@ -138,15 +139,15 @@ describe('ExerciseLibraryView', () => {
     expect(state.openCreate).toHaveBeenCalledTimes(2)
   })
 
-  it('離線瀏覽本機資料時顯示提示 banner，連線時不顯示', () => {
+  it('本機優先瀏覽時顯示提示 banner，連線時不顯示', () => {
     const offlineState = createExerciseListState()
     offlineState.shouldReadLocalMirror = computed(() => true)
     const offlineWrapper = mountView(offlineState)
-    expect(offlineWrapper.text()).toContain('離線瀏覽中')
+    expect(offlineWrapper.text()).toContain('本機優先瀏覽中')
 
     const onlineState = createExerciseListState()
     const onlineWrapper = mountView(onlineState)
-    expect(onlineWrapper.text()).not.toContain('離線瀏覽中')
+    expect(onlineWrapper.text()).not.toContain('本機優先瀏覽中')
   })
 
   it('點擊同步按鈕會呼叫 syncNow；離線時按鈕停用', async () => {

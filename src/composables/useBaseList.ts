@@ -25,7 +25,11 @@ export interface UseBaseListReturn<T, P extends BasePaginationParams> {
   fetchData: () => Promise<void>
   handleSearch: () => void
   changePage: (p: number) => void
-  handleDelete: (id: number, confirmMsg?: string, onError?: (err: unknown) => void) => Promise<void>
+  handleDelete: (
+    id: number,
+    confirmMsg?: string,
+    onError?: (err: unknown) => void,
+  ) => Promise<boolean>
 }
 
 export function useBaseList<T, P extends BasePaginationParams>(
@@ -81,9 +85,9 @@ export function useBaseList<T, P extends BasePaginationParams>(
     id: number,
     confirmMsg = '確定要刪除嗎？',
     onError?: (err: unknown) => void,
-  ) => {
-    if (!api.delete) return
-    await confirmAndDelete(
+  ): Promise<boolean> => {
+    if (!api.delete) return false
+    return confirmAndDelete(
       async () => {
         const response = await api.delete!(id)
         if (!response.result) {

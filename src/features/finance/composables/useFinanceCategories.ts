@@ -7,6 +7,7 @@ import {
   createCategory as createLocalCategory,
   deleteCategory as deleteLocalCategory,
   ensureSeeded as ensureLocalCategoriesSeeded,
+  findParentRecord,
   hasReferences as localCategoryHasReferences,
   listCategories as listLocalCategories,
   removeRecord as removeLocalCategory,
@@ -40,7 +41,11 @@ export interface UseFinanceCategoriesReturn {
   deleteCategory: (id: number) => Promise<boolean>
 }
 
-function mirrorToItem(record: FinanceCategoryMirrorRecord): CategoryItem {
+function mirrorToItem(
+  record: FinanceCategoryMirrorRecord,
+  allRecords: FinanceCategoryMirrorRecord[],
+): CategoryItem {
+  const parentRecord = findParentRecord(record, allRecords)
   return {
     id: localIdFromClientUuid(record.clientUuid),
     client_uuid: record.clientUuid,
@@ -48,12 +53,19 @@ function mirrorToItem(record: FinanceCategoryMirrorRecord): CategoryItem {
     category_type: record.categoryType,
     icon: record.icon,
     color: record.color,
-    sort_order: 0,
+    sort_order: record.sortOrder,
     is_system: record.isSystem,
-    parent_id: null,
-    parent: null,
-    created_at: '',
-    updated_at: '',
+    parent_id: parentRecord ? localIdFromClientUuid(parentRecord.clientUuid) : null,
+    parent: parentRecord
+      ? {
+          id: localIdFromClientUuid(parentRecord.clientUuid),
+          name: parentRecord.name,
+          icon: parentRecord.icon,
+          color: parentRecord.color,
+        }
+      : null,
+    created_at: record.createdAt,
+    updated_at: record.updatedAt,
   }
 }
 
@@ -100,7 +112,17 @@ export function useFinanceCategories(
     mirrorSubscription?.unsubscribe()
   })
 
-  const localCategories = computed(() => mirrorRecords.value.map((record) => mirrorToItem(record)))
+  // 比照後端 finance_category_repo.py::paginate_for_user 的 is_system.desc(), sort_order, id 排序
+  // 語意；本機合成 id 不具備真正的遞增順序意義，改用 created_at（先建立的在前）當第三層 tie-break。
+  const localCategories = computed(() =>
+    mirrorRecords.value
+      .map((record) => mirrorToItem(record, mirrorRecords.value))
+      .sort((a, b) => {
+        if (a.is_system !== b.is_system) return a.is_system ? -1 : 1
+        if (a.sort_order !== b.sort_order) return a.sort_order - b.sort_order
+        return a.created_at.localeCompare(b.created_at)
+      }),
+  )
 
   const {
     list: onlineCategories,
@@ -129,11 +151,21 @@ export function useFinanceCategories(
 
   const createCategory = async (data: CreateCategoryData): Promise<boolean> => {
     if (accessMode.isLocalOnly.value) {
+      // 本機模式下下拉選單的父分類選項一律來自 localCategories，其 .id 全部是合成負數 id
+      // （見 mirrorToItem），所以這裡反查對應記錄的 clientUuid，而不是直接把 data.parent_id
+      // 當成伺服器 id 使用。
+      const parentRecord =
+        data.parent_id != null
+          ? mirrorRecords.value.find((r) => localIdFromClientUuid(r.clientUuid) === data.parent_id)
+          : undefined
       await createLocalCategory({
         name: data.name,
         categoryType: data.category_type,
         icon: data.icon ?? null,
         color: data.color ?? null,
+        sortOrder: data.sort_order ?? 0,
+        parentServerId: null,
+        parentClientUuid: parentRecord?.clientUuid ?? null,
       })
       ElMessage.success('分類新增成功（本機儲存，未同步）')
       return true
@@ -167,6 +199,7 @@ export function useFinanceCategories(
         name: data.name,
         icon: data.icon,
         color: data.color,
+        sortOrder: data.sort_order,
       })
       ElMessage.success('分類更新成功（本機儲存，未同步）')
       return true

@@ -11,8 +11,19 @@ import { confirmAndDelete } from '@/core/ui/confirmDelete'
 import { isExerciseReferencedLocally } from '@/features/workout-log/offline/mirrorRepository'
 import { getByClientUuid, removeByClientUuid } from '../offline/mirrorRepository'
 import { mirrorToExerciseItem } from '../offline/mirrorToItem'
-import type { ExerciseCatalogMirrorRecord } from '../offline/types'
+import type { ExerciseCatalogMirrorRecord, OfflineExerciseInput } from '../offline/types'
 import type { CreateExerciseData, ExerciseItem, ExerciseQueryParams } from '../types'
+
+/** CreateExerciseData（表單/API 契約，snake_case）→ OfflineExerciseInput（本機鏡像欄位，
+ *  camelCase）的共用映射，本機新建／本機草稿編輯／線上編輯成功後 patch 本機快取三處共用 */
+function toOfflineExerciseFields(data: CreateExerciseData): OfflineExerciseInput {
+  return {
+    name: data.name,
+    part: data.part ?? null,
+    exerciseType: data.exercise_type ?? null,
+    description: data.description ?? null,
+  }
+}
 
 export interface UseExerciseLibraryPageReturn {
   isLoading: Ref<boolean>
@@ -33,6 +44,9 @@ export interface UseExerciseLibraryPageReturn {
   /** 離線模式下這筆能不能在本機直接刪除（從未推送過、且沒有本機訓練紀錄在用）；線上模式一律 false，
    *  由元件自己的 canDelete（creator/admin）判斷 */
   isLocallyDeletable: (clientUuid: string) => boolean
+  /** 給 ExerciseCard／ExerciseListItem 的 local-deletable prop 用：已同步項目回傳 undefined（交給
+   *  元件自己既有的線上 creator/admin 判斷），本機草稿才回傳明確的 true/false（見 isLocallyDeletable） */
+  localDeleteVisibility: (clientUuid: string) => boolean | undefined
   /** 瀏覽器實際連線狀態，僅供 UI 顯示原因用 */
   isOnline: Ref<boolean>
   /** 裝置是否為已安裝的 PWA standalone；手動同步按鈕只在這裡是 true 時才該顯示 */
@@ -114,6 +128,18 @@ export function useExerciseLibraryPage(): UseExerciseLibraryPageReturn {
   const isLocallyDeletable = (clientUuid: string): boolean =>
     localDeletableSet.value.has(clientUuid)
 
+  const findLocalRecord = (clientUuid: string): ExerciseCatalogMirrorRecord | undefined =>
+    localAllRecords.value.find((r) => r.clientUuid === clientUuid)
+
+  const localDeleteVisibility = (clientUuid: string): boolean | undefined => {
+    if (!shouldUseLocalMirror.value) return undefined
+    const record = findLocalRecord(clientUuid)
+    if (record?.serverId != null) return undefined
+    return isLocallyDeletable(clientUuid)
+  }
+
+  const authStore = useAuthStore()
+
   /**
    * 不依賴 authStore.user.id 比對：後端 pull sync（GET /v1/exercises/sync）已經只回傳
    * 「公開項目 OR 自己的私人項目」，本機鏡像裡只要 is_public=false 就必定是自己的，
@@ -124,35 +150,77 @@ export function useExerciseLibraryPage(): UseExerciseLibraryPageReturn {
     !record.isPublic || record.creatorId === null
 
   /**
-   * scope 篩選對照後端 exercise_repo.py 的 _filter_mine_scope／_filter_smart_scope：
-   * - all：純看 is_public
-   * - mine：全部私人的（含本機未推送草稿，這是純前端概念、後端沒有）
-   * - smart：mine ∪（公開項目排除「我已經 Fork 過」的來源）——parentId 只有推送成功後
-   *   才會由伺服器回填（見 mirrorRepository.ts 的 markSynced），推送前的草稿一律是 null，
-   *   不會誤排除任何東西。
+   * 只用來擴充 mine scope，涵蓋「建立即分支上線前的舊資料——自己建立過公開項目，但當時還沒有
+   * 自動分支，至今仍未被自己 Fork 過」這個邊界案例；正常流程下新建立的公開項目都會在同一次操作
+   * 內立刻自動分支，不會落到這裡。依賴 authStore.user.id：GET /v1/users/me 過去曾遺漏這個欄位
+   * （已在後端修復，見 fatkai-api 8d664d3，但截至撰寫時尚未上線到 production）。id 不可靠時
+   * 這裡永遠比對不到，純粹讓 mine scope 少看到這批舊資料，不會誤判、也不影響上面 isMineLocally
+   * 這個完全不靠此欄位的主要判斷。
+   */
+  const isPublicCreatedByMe = (record: ExerciseCatalogMirrorRecord): boolean =>
+    record.isPublic && record.creatorId === authStore.user?.id
+
+  /**
+   * scope 篩選對照後端 exercise_repo.py 的 _filter_mine_scope／_filter_all_scope／_filter_smart_scope：
+   * - smart：我的私人 ∪（公開排除「我已經 Fork 過」的來源）——parentId 只有推送成功後才會由伺服器
+   *   回填（見 mirrorRepository.ts 的 markSynced），推送前的草稿一律是 null，不會誤排除任何東西。
+   * - mine：同 smart，但公開那段只留「建立者是我自己、且我還沒 Fork 過」的（排除他人建立的公開）。
+   * - all：所有公開 ∪ 我的私人，不做 Fork 排除，單純聯集。
    */
   const scopedClientUuids = computed<Set<string>>(() => {
-    if (localQueryParams.scope === 'mine') {
-      return new Set(localAllRecords.value.filter(isMineLocally).map((r) => r.clientUuid))
-    }
-    if (localQueryParams.scope === 'all') {
-      return new Set(localAllRecords.value.filter((r) => r.isPublic).map((r) => r.clientUuid))
-    }
     const mineRecords = localAllRecords.value.filter(isMineLocally)
     const forkedFromServerIds = new Set(
       mineRecords.map((r) => r.parentId).filter((id): id is number => id !== null),
     )
+    const notYetForkedByMe = (r: ExerciseCatalogMirrorRecord): boolean =>
+      r.serverId === null || !forkedFromServerIds.has(r.serverId)
+
+    if (localQueryParams.scope === 'mine') {
+      const myPublicNotForked = localAllRecords.value.filter(
+        (r) => isPublicCreatedByMe(r) && notYetForkedByMe(r),
+      )
+      return new Set([...mineRecords, ...myPublicNotForked].map((r) => r.clientUuid))
+    }
+    if (localQueryParams.scope === 'all') {
+      const publicOnes = localAllRecords.value.filter((r) => r.isPublic)
+      return new Set([...publicOnes, ...mineRecords].map((r) => r.clientUuid))
+    }
     const publicOnes = localAllRecords.value.filter(
-      (r) =>
-        r.isPublic &&
-        !isMineLocally(r) &&
-        (r.serverId === null || !forkedFromServerIds.has(r.serverId)),
+      (r) => r.isPublic && !isMineLocally(r) && notYetForkedByMe(r),
     )
     return new Set([...mineRecords, ...publicOnes].map((r) => r.clientUuid))
   })
 
+  /**
+   * 本機優先模式的排序：對照 ExerciseListToolbar.vue 實際會送出的 3 種 sort_by（updated_at／
+   * name／part）；型別上允許但 UI 沒開放的 created_at／exercise_type 本機沒有對應排序邏輯，
+   * 一律退回 updated_at。
+   */
+  const sortLocalExerciseList = (list: ExerciseItem[]): ExerciseItem[] => {
+    const direction = localQueryParams.order === 'asc' ? 1 : -1
+    const sortBy = localQueryParams.sort_by
+    if (sortBy === 'name' || sortBy === 'part') {
+      return [...list].sort((a, b) => {
+        const av = a[sortBy] ?? ''
+        const bv = b[sortBy] ?? ''
+        if (av === bv) return 0
+        return (av > bv ? 1 : -1) * direction
+      })
+    }
+    // updated_at 可能因為是舊資料（本次排序功能上線前就存在、還沒被下一次 pull/push/patch
+    // 覆蓋過）而缺值，當最舊（空字串）處理，不對排序造成例外
+    return [...list].sort((a, b) => {
+      const av = a.updated_at || ''
+      const bv = b.updated_at || ''
+      if (av === bv) return 0
+      return (av > bv ? 1 : -1) * direction
+    })
+  }
+
   const scopedLocalList = computed<ExerciseItem[]>(() =>
-    localAll.value.filter((ex) => scopedClientUuids.value.has(ex.client_uuid)),
+    sortLocalExerciseList(
+      localAll.value.filter((ex) => scopedClientUuids.value.has(ex.client_uuid)),
+    ),
   )
 
   const localTotalItems = computed(() => scopedLocalList.value.length)
@@ -166,15 +234,25 @@ export function useExerciseLibraryPage(): UseExerciseLibraryPageReturn {
   const localSubmitForm = async (data: CreateExerciseData): Promise<void> => {
     localFormSubmitting.value = true
     try {
-      await exerciseSync.createOffline({
-        name: data.name,
-        part: data.part ?? null,
-        exerciseType: data.exercise_type ?? null,
-        description: data.description ?? null,
-      })
+      await exerciseSync.createOffline(toOfflineExerciseFields(data))
       showFormDialog.value = false
       await refreshLocal()
       ElMessage.success('動作已新增（本機儲存，未同步）')
+    } finally {
+      localFormSubmitting.value = false
+    }
+  }
+
+  /** 從未推送過的本機草稿：純本機 Dexie 寫入，還沒推上去、沒有跨使用者衝突風險，
+   *  跟已同步項目的線上編輯（見 submitForm）是兩條不同的路 */
+  const localUpdateForm = async (clientUuid: string, data: CreateExerciseData): Promise<void> => {
+    localFormSubmitting.value = true
+    try {
+      await exerciseSync.updateOffline(clientUuid, toOfflineExerciseFields(data))
+      showFormDialog.value = false
+      editingItem.value = null
+      await refreshLocal()
+      ElMessage.success('動作已更新（本機儲存，未同步）')
     } finally {
       localFormSubmitting.value = false
     }
@@ -221,12 +299,23 @@ export function useExerciseLibraryPage(): UseExerciseLibraryPageReturn {
     onlineChangePage(page)
   }
 
+  /** 編輯中這一筆的 client_uuid：submitForm 送出線上編輯成功後，靠它把結果 patch 回本機鏡像
+   *  （onlineSubmitForm 成功時會把 editingItem.value 清空，送出前得先把這個記下來） */
+  const editingRecordClientUuid = ref<string | null>(null)
+
+  /** 已同步項目（有真正的 serverId）一律走線上編輯，不管目前是不是本機優先讀取模式：
+   *  submitForm 本來就已經對「editingItem.value 有值」的情況一律送線上，只是本機清單顯示的
+   *  item.id 是本機合成負數 id，要先用 client_uuid 查回真正的 serverId 換掉才能送。
+   *  本機草稿（serverId===null）維持原本的 item.id（負數），交給 submitForm 判斷走本機編輯。 */
   const openEdit = (item: ExerciseItem): void => {
-    if (shouldUseLocalMirror.value) {
-      ElMessage.info('離線瀏覽中，暫不支援編輯，請連線後再試')
+    if (!shouldUseLocalMirror.value) {
+      onlineOpenEdit(item)
       return
     }
-    onlineOpenEdit(item)
+    const record = findLocalRecord(item.client_uuid)
+    editingRecordClientUuid.value = item.client_uuid
+    const resolvedItem = record?.serverId != null ? { ...item, id: record.serverId } : item
+    onlineOpenEdit(resolvedItem)
   }
 
   /** 從未推送過、也沒有本機訓練紀錄在用的自訂動作，可以直接刪本機列；其餘（已同步的目錄項目、
@@ -253,19 +342,49 @@ export function useExerciseLibraryPage(): UseExerciseLibraryPageReturn {
     )
   }
 
-  const handleDelete = (id: number): Promise<boolean | void> => {
-    if (shouldUseLocalMirror.value) {
-      return handleDeleteLocal(id)
+  /** 依這一筆是否已同步分流，而不是看整頁讀取模式：已同步項目（有真正的 serverId）一律走線上
+   *  刪除，成功後直接把本機鏡像那一列也刪掉，不用等下次背景同步才會反映；本機草稿維持既有的
+   *  handleDeleteLocal（未被引用才能刪） */
+  const handleDelete = async (id: number): Promise<boolean | void> => {
+    if (!shouldUseLocalMirror.value) {
+      return onlineHandleDelete(id)
     }
-    return onlineHandleDelete(id)
+    const exercise = localAll.value.find((item) => item.id === id)
+    const record = exercise ? findLocalRecord(exercise.client_uuid) : undefined
+    if (record?.serverId != null) {
+      const ok = await onlineHandleDelete(record.serverId)
+      if (ok) {
+        await removeByClientUuid(record.clientUuid)
+        await refreshLocal()
+      }
+      return ok
+    }
+    return handleDeleteLocal(id)
   }
 
+  /** 已同步項目一律走線上編輯（editingItem.value.id 為正表示已解析出真正的 serverId，見
+   *  openEdit）；線上送出成功後（useExerciseList.ts 的 submitForm 只在成功時才把 showFormDialog
+   *  設 false）直接把結果 patch 回本機鏡像那一列，不用再多打一次同步 API。本機草稿
+   *  （editingItem.value.id 為負，即 localIdFromClientUuid 產生的合成 id）走本機編輯。 */
   const submitForm = async (data: CreateExerciseData): Promise<void> => {
-    if (shouldUseLocalMirror.value && !editingItem.value) {
-      await localSubmitForm(data)
+    if (!editingItem.value) {
+      if (shouldUseLocalMirror.value) {
+        await localSubmitForm(data)
+      } else {
+        await onlineSubmitForm(data)
+      }
       return
     }
+    if (editingItem.value.id < 0) {
+      await localUpdateForm(editingItem.value.client_uuid, data)
+      return
+    }
+    const clientUuid = editingRecordClientUuid.value
     await onlineSubmitForm(data)
+    if (clientUuid && !showFormDialog.value) {
+      await exerciseSync.updateOffline(clientUuid, toOfflineExerciseFields(data))
+      await refreshLocal()
+    }
   }
 
   onMounted(() => {
@@ -289,6 +408,7 @@ export function useExerciseLibraryPage(): UseExerciseLibraryPageReturn {
     openEdit,
     submitForm,
     isLocallyDeletable,
+    localDeleteVisibility,
     isOnline: exerciseSync.isOnline,
     isPwaStandalone: exerciseSync.isPwaStandalone,
     isSyncing: exerciseSync.isSyncing,

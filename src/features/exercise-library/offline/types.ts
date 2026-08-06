@@ -1,7 +1,7 @@
 /**
  * 同 food-library 的目錄快取設計（見該檔案同名型別的註解）：`synced` 涵蓋 Pull sync 抓回來的
- * 公開/私人動作，`pending_create` 只發生在離線手打自訂動作（案例 B）。目錄快取本身不支援本機
- * 編輯/刪除既有動作，沒有 pending_update/pending_delete。
+ * 公開/私人動作，`pending_create` 只發生在離線手打自訂動作（案例 B）。編輯既有項目一律走線上
+ * 或本機草稿直接改欄位，不透過 syncStatus 表達，所以沒有 pending_update/pending_delete 狀態。
  */
 export type ExerciseCatalogSyncStatus = 'synced' | 'pending_create' | 'conflict' | 'blocked'
 
@@ -26,4 +26,8 @@ export interface ExerciseCatalogMirrorRecord extends OfflineExerciseInput {
   parentId: number | null
   imageUrl: string | null
   syncStatus: ExerciseCatalogSyncStatus
+  /** 供本機優先模式排序（最近更新）用；pull sync 寫入伺服器權威值，本機新建/編輯寫入操作當下的
+   *  時間。舊資料（本次上線前就存在、還沒被下一次 pull/push/patch 覆蓋過）可能缺這個欄位，
+   *  排序時當最舊處理，見 useExerciseLibraryPage.ts 的排序邏輯。 */
+  updatedAt: string
 }

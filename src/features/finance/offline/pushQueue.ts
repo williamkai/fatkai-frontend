@@ -128,15 +128,31 @@ export async function pushCategoryDraft(
 ): Promise<CategoryPushOutcome> {
   try {
     if (draft.syncStatus === 'pending_create') {
+      let parentId: number | undefined
+      if (draft.parentClientUuid) {
+        const resolved = await resolveCategoryServerId(draft.parentClientUuid)
+        if (resolved == null) return 'skip'
+        parentId = resolved
+      } else if (draft.parentServerId != null) {
+        parentId = draft.parentServerId
+      }
       const res = await financeCategoryAPI.create({
         name: draft.name,
         category_type: draft.categoryType,
         icon: draft.icon ?? undefined,
         color: draft.color ?? undefined,
+        sort_order: draft.sortOrder,
+        parent_id: parentId,
         client_uuid: draft.clientUuid,
       })
       if (!res.result || !res.data) return 'skip'
-      await markCategorySynced(draft.clientUuid, res.data.id)
+      await markCategorySynced(draft.clientUuid, {
+        serverId: res.data.id,
+        sortOrder: res.data.sort_order,
+        parentServerId: res.data.parent_id,
+        createdAt: res.data.created_at,
+        updatedAt: res.data.updated_at,
+      })
       return 'ok'
     }
 
@@ -146,9 +162,16 @@ export async function pushCategoryDraft(
         name: draft.name,
         icon: draft.icon ?? undefined,
         color: draft.color ?? undefined,
+        sort_order: draft.sortOrder,
       })
       if (!res.result || !res.data) return 'skip'
-      await markCategorySynced(draft.clientUuid, res.data.id)
+      await markCategorySynced(draft.clientUuid, {
+        serverId: res.data.id,
+        sortOrder: res.data.sort_order,
+        parentServerId: res.data.parent_id,
+        createdAt: res.data.created_at,
+        updatedAt: res.data.updated_at,
+      })
       return 'ok'
     }
 

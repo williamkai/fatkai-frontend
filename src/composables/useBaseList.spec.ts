@@ -154,11 +154,44 @@ describe('useBaseList', () => {
     )
     const state = useBaseList({ list, delete: deleteItem }, { page: 1, keyword: '' })
 
-    await state.handleDelete(9)
+    const result = await state.handleDelete(9)
 
+    expect(result).toBe(false)
     expect(deleteItem).toHaveBeenCalledWith(9)
     expect(errorMessageMock).toHaveBeenCalledWith('檔案仍被使用')
     expect(successMessageMock).not.toHaveBeenCalled()
     expect(list).not.toHaveBeenCalled()
+  })
+
+  it('刪除成功時 handleDelete 真的回傳 true，供呼叫端判斷後續動作（例如同步清掉本機快取）', async () => {
+    const list = vi.fn(() => Promise.resolve(createPageResponse([])))
+    const deleteItem = vi.fn(() => Promise.resolve({ data: true, result: true }))
+    const state = useBaseList({ list, delete: deleteItem }, { page: 1, keyword: '' })
+
+    const result = await state.handleDelete(9)
+
+    expect(result).toBe(true)
+    expect(successMessageMock).toHaveBeenCalled()
+  })
+
+  it('使用者取消確認框時 handleDelete 回傳 false，不呼叫刪除 API', async () => {
+    confirmMock.mockRejectedValueOnce('cancel')
+    const list = vi.fn(() => Promise.resolve(createPageResponse([])))
+    const deleteItem = vi.fn(() => Promise.resolve({ data: true, result: true }))
+    const state = useBaseList({ list, delete: deleteItem }, { page: 1, keyword: '' })
+
+    const result = await state.handleDelete(9)
+
+    expect(result).toBe(false)
+    expect(deleteItem).not.toHaveBeenCalled()
+  })
+
+  it('api.delete 未定義時 handleDelete 回傳 false（不是 undefined）', async () => {
+    const list = vi.fn(() => Promise.resolve(createPageResponse([])))
+    const state = useBaseList({ list }, { page: 1, keyword: '' })
+
+    const result = await state.handleDelete(9)
+
+    expect(result).toBe(false)
   })
 })

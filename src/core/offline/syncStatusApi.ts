@@ -5,9 +5,18 @@
 import request from '@/core/http/request'
 import { SystemModuleCode } from '@/core/types'
 
+/** 單一子資源（例如 Finance 底下的帳戶/分類/預算/目標/交易）各自的同步檢查點 */
+export interface SyncStatusSubItem {
+  key: string
+  latest_updated_at: string | null
+}
+
 export interface SyncStatusItem {
   module: SystemModuleCode
   latest_updated_at: string | null
+  /** 只有 Finance 這種一個 module code 對應多張表的模組才會有值，其餘模組固定 null/undefined，
+   *  syncOrchestrator.ts 退回用上面的 latest_updated_at 判斷 */
+  sub_items?: SyncStatusSubItem[] | null
 }
 
 export interface SyncStatusResponse {

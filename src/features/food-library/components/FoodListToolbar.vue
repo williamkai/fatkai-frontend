@@ -8,6 +8,8 @@ interface Props {
   order?: string
   viewMode?: 'grid' | 'list'
   showViewMode?: boolean
+  /** 使用者在「飲食紀錄搜尋捷徑」設定的關鍵字，供食物庫沿用同一份偏好快速點選查詢 */
+  dietSearchKeywords?: string[]
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -17,6 +19,7 @@ const props = withDefaults(defineProps<Props>(), {
   order: 'desc',
   viewMode: 'list',
   showViewMode: true,
+  dietSearchKeywords: () => [],
 })
 
 const emit = defineEmits<{
@@ -51,6 +54,12 @@ const triggerSearch = async (immediate = false) => {
 const handleKeywordInput = (val: string) => {
   emit('update:keyword', val)
   triggerSearch(val === '')
+}
+
+const handleKeywordChipClick = (keyword: string) => {
+  if (props.keyword === keyword) return
+  emit('update:keyword', keyword)
+  triggerSearch(true)
 }
 
 const handleToggleScope = () => {
@@ -128,6 +137,25 @@ const handleToggleOrder = () => {
           >
             <i-ep-sort />
           </el-icon>
+        </button>
+      </div>
+    </template>
+
+    <template v-if="dietSearchKeywords.length > 0" #bottom>
+      <div class="flex gap-2 overflow-x-auto no-scrollbar">
+        <button
+          v-for="dietKeyword in dietSearchKeywords"
+          :key="dietKeyword"
+          type="button"
+          @click="handleKeywordChipClick(dietKeyword)"
+          class="px-4 py-1.5 rounded-full text-xs font-bold transition-all whitespace-nowrap border active:scale-95"
+          :class="
+            keyword === dietKeyword
+              ? 'bg-indigo-600 text-white border-indigo-600 shadow-lg shadow-indigo-500/30'
+              : 'bg-white dark:bg-zinc-800 text-gray-500 border-gray-200 dark:border-zinc-700 hover:border-indigo-300'
+          "
+        >
+          {{ dietKeyword }}
         </button>
       </div>
     </template>

@@ -229,7 +229,7 @@ describe('useExerciseSelector（shouldUseLocalMirror = true：本機優先分流
     selector.unmount()
   })
 
-  it('依 scope 分流：mine 只看自己（含本機草稿、不依賴 authStore.user.id），all 只看公開，smart 先我的再補公開', async () => {
+  it('依 scope 分流：mine 只看自己（含本機草稿、不依賴 authStore.user.id），all 是公開聯集我的私人，smart 先我的再補公開', async () => {
     // pull sync 已經只會同步「公開項目 OR 自己的私人項目」下來，本機鏡像裡不可能出現他人的
     // 私人項目；isPublic=false 就代表一定是自己的，不需要（也不該）再比對 authStore.user.id。
     mocks.listOffline.mockResolvedValue([
@@ -259,14 +259,48 @@ describe('useExerciseSelector（shouldUseLocalMirror = true：本機優先分流
     selector.state.queryParams.scope = 'mine'
     expect(selector.state.exerciseList.value.map((ex) => ex.name)).toEqual(['我的私人動作'])
 
+    // all 是「所有公開」∪「我的私人」的聯集，我的私人動作不會因為是私人就被排除在 all 之外
     selector.state.queryParams.scope = 'all'
-    expect(selector.state.exerciseList.value.map((ex) => ex.name)).toEqual(['他人公開動作'])
+    expect(selector.state.exerciseList.value.map((ex) => ex.name).sort()).toEqual(
+      ['他人公開動作', '我的私人動作'].sort(),
+    )
 
     selector.state.queryParams.scope = 'smart'
     expect(selector.state.exerciseList.value.map((ex) => ex.name)).toEqual([
       '我的私人動作',
       '他人公開動作',
     ])
+    selector.unmount()
+  })
+
+  it('mine scope 額外納入「自己建立、但還沒被自己 fork 過」的公開動作（authStore.user.id 可靠時）', async () => {
+    // 這裡的 useAuthStore mock 固定回傳 { id: 1 }，模擬 authStore.user.id 可靠的情境
+    mocks.listOffline.mockResolvedValue([
+      {
+        clientUuid: 'my-public-unforked',
+        name: '舊資料自建公開動作',
+        part: null,
+        creatorId: 1,
+        isPublic: true,
+        serverId: 30,
+        parentId: null,
+      },
+      {
+        clientUuid: 'other-public',
+        name: '他人公開動作',
+        part: null,
+        creatorId: 2,
+        isPublic: true,
+        serverId: 31,
+        parentId: null,
+      },
+    ])
+    const selector = mountSelector()
+    selector.visible.value = true
+    await flushPromises()
+
+    selector.state.queryParams.scope = 'mine'
+    expect(selector.state.exerciseList.value.map((ex) => ex.name)).toEqual(['舊資料自建公開動作'])
     selector.unmount()
   })
 
