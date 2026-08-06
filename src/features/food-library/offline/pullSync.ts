@@ -45,6 +45,7 @@ function toMirrorRecord(item: FoodSyncItem): FoodCatalogMirrorRecord {
     parentId: item.parent_id,
     imageUrl: item.image_url ?? null,
     syncStatus: 'synced',
+    updatedAt: item.updated_at,
   }
 }
 

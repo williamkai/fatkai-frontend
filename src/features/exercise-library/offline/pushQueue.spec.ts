@@ -40,6 +40,7 @@ function syncedRow(
     parentId: null,
     imageUrl: null,
     syncStatus: 'synced',
+    updatedAt: '2026-01-01T00:00:00Z',
     ...overrides,
   }
 }
@@ -60,7 +61,7 @@ describe('exercise-library pushQueue', () => {
     it('成功推送後原地標成 synced，帶入伺服器 id', async () => {
       mocks.create.mockResolvedValue({
         result: true,
-        data: { id: 99, is_public: true, parent_id: null },
+        data: { id: 99, is_public: true, parent_id: null, updated_at: '2026-02-01T00:00:00Z' },
       })
       const draft = await createOfflineExercise(INPUT)
 
@@ -75,12 +76,13 @@ describe('exercise-library pushQueue', () => {
       expect(stored?.serverId).toBe(99)
       expect(stored?.isPublic).toBe(true)
       expect(stored?.parentId).toBeNull()
+      expect(stored?.updatedAt).toBe('2026-02-01T00:00:00Z')
     })
 
     it('建立即分支：伺服器回應是 fork 時，原地寫入 isPublic=false／parentId', async () => {
       mocks.create.mockResolvedValue({
         result: true,
-        data: { id: 100, is_public: false, parent_id: 10 },
+        data: { id: 100, is_public: false, parent_id: 10, updated_at: '2026-02-02T00:00:00Z' },
       })
       const draft = await createOfflineExercise(INPUT)
 

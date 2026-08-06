@@ -63,6 +63,11 @@ function categoryMirrorRow(
     color: null,
     isSystem: false,
     syncStatus: 'synced',
+    sortOrder: 0,
+    parentServerId: null,
+    parentClientUuid: null,
+    createdAt: '2026-01-01T00:00:00Z',
+    updatedAt: '2026-01-01T00:00:00Z',
     ...overrides,
   }
 }
@@ -315,6 +320,134 @@ describe('useFinanceCategories（已同步 + 本地優先讀取偏好開啟，�
 
     expect(mocks.update).not.toHaveBeenCalled()
     expect(mocks.delete).not.toHaveBeenCalled()
+    unmount()
+  })
+
+  it('localCategories 排序：is_system 優先，其次 sort_order，同權重時 created_at 較早者在前', async () => {
+    await offlineDb.financeCategoryMirror.bulkPut([
+      categoryMirrorRow({
+        clientUuid: 'custom-late',
+        serverId: 1,
+        name: '自訂-後建立',
+        sortOrder: 1,
+        createdAt: '2026-02-01T00:00:00Z',
+      }),
+      categoryMirrorRow({
+        clientUuid: 'custom-early',
+        serverId: 2,
+        name: '自訂-先建立',
+        sortOrder: 1,
+        createdAt: '2026-01-01T00:00:00Z',
+      }),
+      categoryMirrorRow({
+        clientUuid: 'system-1',
+        serverId: 3,
+        name: '系統分類',
+        isSystem: true,
+        sortOrder: 5,
+      }),
+      categoryMirrorRow({ clientUuid: 'custom-0', serverId: 4, name: '自訂-權重0', sortOrder: 0 }),
+    ])
+    const { state, unmount } = mountCategories()
+
+    await waitUntil(() => state.allCategories.value.length === 4)
+
+    expect(state.allCategories.value.map((c) => c.name)).toEqual([
+      '系統分類',
+      '自訂-權重0',
+      '自訂-先建立',
+      '自訂-後建立',
+    ])
+    unmount()
+  })
+
+  it('mirrorToItem 解析 parent_id／parent：子分類先同步到本機時 parent 先是 null，父分類同步下來後自動解析成功', async () => {
+    await offlineDb.financeCategoryMirror.put(
+      categoryMirrorRow({
+        clientUuid: 'child-1',
+        serverId: 20,
+        name: '外食',
+        parentServerId: 10,
+      }),
+    )
+    const { state, unmount } = mountCategories()
+    await waitUntil(() => state.allCategories.value.length > 0)
+
+    // 父分類尚未同步到本機：先自我保護回傳 null，而不是誤指到不存在的分類
+    expect(state.allCategories.value[0]?.parent_id).toBeNull()
+    expect(state.allCategories.value[0]?.parent).toBeNull()
+
+    await offlineDb.financeCategoryMirror.put(
+      categoryMirrorRow({ clientUuid: 'parent-1', serverId: 10, name: '飲食' }),
+    )
+    await waitUntil(() => state.allCategories.value.length === 2)
+
+    const child = state.allCategories.value.find((c) => c.client_uuid === 'child-1')
+    expect(child?.parent_id).toBe(localIdFromClientUuid('parent-1'))
+    expect(child?.parent).toMatchObject({ name: '飲食' })
+    unmount()
+  })
+})
+
+describe('useFinanceCategories（Local-Only 模式，本機建立分類）', () => {
+  beforeEach(async () => {
+    vi.clearAllMocks()
+    setActivePinia(createPinia())
+    mocks.shouldUseLocalMirror.value = false
+    mocks.listDefaults.mockResolvedValue({ result: true, data: [] })
+    await offlineDb.financeCategoryMirror.clear()
+    useAuthStore().loginSuccess({
+      user: {
+        id: 1,
+        user_uuid: 'u-1',
+        username: 'demo',
+        role_name: 'user',
+        nickname: null,
+        gender: 'M',
+        active_modules: [SystemModuleCode.FINANCE],
+      },
+    } as never)
+    // 使用者主動關閉同步 → local_only_by_choice，isLocalOnly 為 true
+    useSyncSettingsStore().setSyncEnabled(SystemModuleCode.FINANCE, false)
+  })
+
+  it('createCategory 帶父分類時，反查本機記錄的 clientUuid 存成 parentClientUuid（父分類尚未推送過）', async () => {
+    await offlineDb.financeCategoryMirror.put(
+      categoryMirrorRow({ clientUuid: 'parent-1', serverId: null, name: '飲食' }),
+    )
+    const { state, unmount } = mountCategories()
+    await waitUntil(() => state.allCategories.value.length > 0)
+    const parentId = localIdFromClientUuid('parent-1')
+
+    await expect(
+      state.createCategory({
+        name: '外食',
+        category_type: 'expense',
+        parent_id: parentId,
+        sort_order: 2,
+      }),
+    ).resolves.toBe(true)
+
+    const stored = (await offlineDb.financeCategoryMirror.toArray()).find((c) => c.name === '外食')
+    expect(stored).toMatchObject({
+      parentClientUuid: 'parent-1',
+      parentServerId: null,
+      sortOrder: 2,
+      syncStatus: 'pending_create',
+    })
+    unmount()
+  })
+
+  it('createCategory 沒有父分類時，parentClientUuid／parentServerId 皆為 null', async () => {
+    const { state, unmount } = mountCategories()
+    await flushPromises()
+
+    await expect(state.createCategory({ name: '娛樂', category_type: 'expense' })).resolves.toBe(
+      true,
+    )
+
+    const stored = (await offlineDb.financeCategoryMirror.toArray()).find((c) => c.name === '娛樂')
+    expect(stored).toMatchObject({ parentClientUuid: null, parentServerId: null, sortOrder: 0 })
     unmount()
   })
 })

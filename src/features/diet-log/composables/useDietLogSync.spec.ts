@@ -91,6 +91,7 @@ function foodRecord(overrides: Partial<FoodCatalogMirrorRecord> = {}): FoodCatal
     parentId: null,
     imageUrl: null,
     syncStatus: 'synced',
+    updatedAt: '2026-01-01T00:00:00Z',
     ...overrides,
   }
 }

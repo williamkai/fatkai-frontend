@@ -12,6 +12,7 @@ import {
   removeByClientUuid,
   searchCatalog,
   setStatus,
+  updateLocalFields,
   upsertFromServer,
 } from './mirrorRepository'
 import type { ExerciseCatalogMirrorRecord, OfflineExerciseInput } from './types'
@@ -38,6 +39,7 @@ function serverRow(
     parentId: null,
     imageUrl: null,
     syncStatus: 'synced',
+    updatedAt: '2026-01-01T00:00:00Z',
     ...overrides,
   }
 }
@@ -92,15 +94,45 @@ describe('exercise-library mirrorRepository', () => {
     expect((await getByClientUuid(draft.clientUuid))?.syncStatus).toBe('blocked')
 
     // 建立即分支：伺服器回應可能是 fork（isPublic=false、parentId 有值），markSynced 要一併寫回。
-    await markSynced(draft.clientUuid, { serverId: 88, isPublic: false, parentId: 10 })
+    await markSynced(draft.clientUuid, {
+      serverId: 88,
+      isPublic: false,
+      parentId: 10,
+      updatedAt: '2026-02-01T00:00:00Z',
+    })
     const synced = await getByClientUuid(draft.clientUuid)
     expect(synced?.syncStatus).toBe('synced')
     expect(synced?.serverId).toBe(88)
     expect(synced?.isPublic).toBe(false)
     expect(synced?.parentId).toBe(10)
+    expect(synced?.updatedAt).toBe('2026-02-01T00:00:00Z')
 
     await removeByClientUuid(draft.clientUuid)
     expect(await getByClientUuid(draft.clientUuid)).toBeUndefined()
+  })
+
+  it('updateLocalFields 只 partial 更新帶到的欄位，不動 syncStatus／serverId 等其他欄位', async () => {
+    const draft = await createOfflineExercise(INPUT)
+
+    await updateLocalFields(draft.clientUuid, { name: '改名後的弓箭步', part: '臀' })
+
+    const updated = await getByClientUuid(draft.clientUuid)
+    expect(updated?.name).toBe('改名後的弓箭步')
+    expect(updated?.part).toBe('臀')
+    expect(updated?.syncStatus).toBe('pending_create')
+    expect(updated?.serverId).toBeNull()
+    expect(updated?.updatedAt).toBeTruthy()
+
+    // 已同步項目一樣可用（線上編輯成功後 patch 本機快取走的正是這條路），
+    // syncStatus／serverId 不會因為呼叫這支而被動到；updatedAt 則要被推進到「現在」，
+    // 這正是本機優先模式「最近更新」排序的資料來源
+    await upsertFromServer(serverRow({ clientUuid: 'synced-1' }))
+    await updateLocalFields('synced-1', { name: '線上編輯後的新名稱' })
+    const synced = await getByClientUuid('synced-1')
+    expect(synced?.name).toBe('線上編輯後的新名稱')
+    expect(synced?.syncStatus).toBe('synced')
+    expect(synced?.serverId).toBe(20)
+    expect(synced?.updatedAt).not.toBe(serverRow().updatedAt)
   })
 
   it('upsertFromServer 用 clientUuid 覆蓋既有列（新增或更新皆可）', async () => {

@@ -265,10 +265,28 @@ describe('checkAndSyncAllModules', () => {
     expect(mocks.syncExerciseCatalog).not.toHaveBeenCalled()
   })
 
-  it('FINANCE：本機五個子項目都尚無游標時，依序推送並 pull 全部 5 個子項目', async () => {
+  function financeSubItems(overrides: Partial<Record<string, string | null>> = {}) {
+    const base = {
+      account: '2026-07-30T00:00:00Z',
+      category: '2026-07-30T00:00:00Z',
+      budget: '2026-07-30T00:00:00Z',
+      goal: '2026-07-30T00:00:00Z',
+      transaction: '2026-07-30T00:00:00Z',
+      ...overrides,
+    }
+    return Object.entries(base).map(([key, latest_updated_at]) => ({ key, latest_updated_at }))
+  }
+
+  it('FINANCE：本機五個子項目都尚無游標時，依序推送並各自獨立 pull 全部 5 個子項目', async () => {
     mocks.getStatus.mockResolvedValueOnce(
       statusResponse({
-        modules: [{ module: SystemModuleCode.FINANCE, latest_updated_at: '2026-07-30T00:00:00Z' }],
+        modules: [
+          {
+            module: SystemModuleCode.FINANCE,
+            latest_updated_at: '2026-07-30T00:00:00Z',
+            sub_items: financeSubItems(),
+          },
+        ],
       }),
     )
 
@@ -297,7 +315,13 @@ describe('checkAndSyncAllModules', () => {
     ])
     mocks.getStatus.mockResolvedValueOnce(
       statusResponse({
-        modules: [{ module: SystemModuleCode.FINANCE, latest_updated_at: caughtUp }],
+        modules: [
+          {
+            module: SystemModuleCode.FINANCE,
+            latest_updated_at: caughtUp,
+            sub_items: financeSubItems(),
+          },
+        ],
       }),
     )
 
@@ -310,7 +334,7 @@ describe('checkAndSyncAllModules', () => {
 
   it('FINANCE：即使五個子項目游標都已追上（曾經中過分類斷鏈競態的裝置），仍會嘗試一次分類斷鏈修復', async () => {
     // 對照組：舊行為下，這種「游標已追上但資料曾經寫壞」的裝置會因為 needsSync() 回傳 false
-    // 而永遠碰不到 syncCategoryFromServer() 裡的修復邏輯，見 current.md M01。
+    // 而永遠碰不到 syncCategoryFromServer() 裡的修復邏輯。
     const caughtUp = '2026-07-30T00:00:00Z'
     await offlineDb.syncMeta.bulkPut([
       { module: 'financeAccount', lastSyncedAt: caughtUp },
@@ -321,7 +345,13 @@ describe('checkAndSyncAllModules', () => {
     ])
     mocks.getStatus.mockResolvedValueOnce(
       statusResponse({
-        modules: [{ module: SystemModuleCode.FINANCE, latest_updated_at: caughtUp }],
+        modules: [
+          {
+            module: SystemModuleCode.FINANCE,
+            latest_updated_at: caughtUp,
+            sub_items: financeSubItems(),
+          },
+        ],
       }),
     )
 
@@ -332,8 +362,11 @@ describe('checkAndSyncAllModules', () => {
     expect(mocks.syncFinanceAccount).not.toHaveBeenCalled()
   })
 
-  it('FINANCE：只有其中一個子項目（例如 Transaction）游標落後時，仍會觸發整批 pull 追上', async () => {
+  it('FINANCE：只有其中一個子項目（例如 Transaction）游標落後時，只拉那一個子項目，其餘 4 個不重複 pull', async () => {
+    // 對照 sub_items 拆分前的舊行為：舊版只有單一 latest_updated_at，交易異動會讓其餘 4 張
+    // 幾乎不動的表也被誤判成落後、跟著整批重拉；拆分後每張表各自比對自己的檢查點。
     const caughtUp = '2026-07-30T00:00:00Z'
+    const newer = '2026-08-01T00:00:00Z'
     const behind = '2026-07-20T00:00:00Z'
     await offlineDb.syncMeta.bulkPut([
       { module: 'financeAccount', lastSyncedAt: caughtUp },
@@ -344,13 +377,41 @@ describe('checkAndSyncAllModules', () => {
     ])
     mocks.getStatus.mockResolvedValueOnce(
       statusResponse({
-        modules: [{ module: SystemModuleCode.FINANCE, latest_updated_at: caughtUp }],
+        modules: [
+          {
+            module: SystemModuleCode.FINANCE,
+            latest_updated_at: newer,
+            sub_items: financeSubItems({ transaction: newer }),
+          },
+        ],
       }),
     )
 
     await checkAndSyncAllModules()
 
     expect(mocks.syncFinanceTransaction).toHaveBeenCalledTimes(1)
+    expect(mocks.syncFinanceAccount).not.toHaveBeenCalled()
+    expect(mocks.syncFinanceCategory).not.toHaveBeenCalled()
+    expect(mocks.syncFinanceBudget).not.toHaveBeenCalled()
+    expect(mocks.syncFinanceGoal).not.toHaveBeenCalled()
+  })
+
+  it('FINANCE：sub_items 缺失（例如舊版後端還沒部署）時安全退化成不拉，不會誤判成需要同步', async () => {
+    await offlineDb.syncMeta.bulkPut([
+      { module: 'financeTransaction', lastSyncedAt: '2026-07-20T00:00:00Z' },
+    ])
+    mocks.getStatus.mockResolvedValueOnce(
+      statusResponse({
+        modules: [{ module: SystemModuleCode.FINANCE, latest_updated_at: '2026-08-01T00:00:00Z' }],
+      }),
+    )
+
+    await checkAndSyncAllModules()
+
+    expect(mocks.syncFinanceTransaction).not.toHaveBeenCalled()
+    expect(mocks.syncFinanceAccount).not.toHaveBeenCalled()
+    // push 仍然無條件跑，不受 sub_items 缺失影響
+    expect(mocks.pushFinanceTransaction).toHaveBeenCalledTimes(1)
   })
 
   it('單一模組同步失敗不擋其他模組', async () => {

@@ -70,6 +70,7 @@ describe('food-library syncFromServer', () => {
     expect(record?.syncStatus).toBe('synced')
     expect(record?.serverId).toBe(1)
     expect(record?.isPublic).toBe(true)
+    expect(record?.updatedAt).toBe('2026-07-25T05:00:00Z')
     const meta = await offlineDb.syncMeta.get('foodCatalog')
     expect(meta?.lastSyncedAt).toBe('2026-07-25T05:00:00Z')
   })
@@ -98,6 +99,7 @@ describe('food-library syncFromServer', () => {
       parentId: null,
       imageUrl: null,
       syncStatus: 'synced',
+      updatedAt: '2026-07-25T05:00:00Z',
     })
     mocks.sync.mockResolvedValueOnce(
       pageResponse([

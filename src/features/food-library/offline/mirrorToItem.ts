@@ -27,6 +27,6 @@ export function mirrorToFoodItem(record: FoodCatalogMirrorRecord): FoodItem {
     is_public: record.isPublic,
     creator_id: record.creatorId,
     parent_id: record.parentId,
-    updated_at: '',
+    updated_at: record.updatedAt,
   }
 }

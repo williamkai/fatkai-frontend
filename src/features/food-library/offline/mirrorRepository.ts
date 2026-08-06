@@ -16,6 +16,7 @@ export async function createOfflineFood(input: OfflineFoodInput): Promise<FoodCa
     parentId: null,
     imageUrl: null,
     syncStatus: 'pending_create',
+    updatedAt: new Date().toISOString(),
     ...input,
   }
   await offlineDb.foodCatalogMirror.put(record)
@@ -61,7 +62,7 @@ export async function setStatus(
  *  建立即分支後，回應可能是 fork（isPublic=false、parentId 有值），要一併寫回，不能只更新 serverId。 */
 export async function markSynced(
   clientUuid: string,
-  server: { serverId: number; isPublic: boolean; parentId: number | null },
+  server: { serverId: number; isPublic: boolean; parentId: number | null; updatedAt: string },
 ): Promise<void> {
   await offlineDb.foodCatalogMirror.update(clientUuid, { ...server, syncStatus: 'synced' })
 }
@@ -73,4 +74,17 @@ export async function upsertFromServer(record: FoodCatalogMirrorRecord): Promise
 
 export async function removeByClientUuid(clientUuid: string): Promise<void> {
   await offlineDb.foodCatalogMirror.delete(clientUuid)
+}
+
+/** Partial 更新單一欄位子集，不動未帶到的欄位；同時服務「本機草稿的真正編輯」與「線上編輯
+ *  成功後回頭 patch 本機快取那一列」兩種呼叫端，不需要靠 syncStatus 區分——草稿本來就還是
+ *  pending_create、已同步項目本來就還是 synced，這裡都不動這個欄位。 */
+export async function updateLocalFields(
+  clientUuid: string,
+  fields: Partial<OfflineFoodInput>,
+): Promise<void> {
+  await offlineDb.foodCatalogMirror.update(clientUuid, {
+    ...fields,
+    updatedAt: new Date().toISOString(),
+  })
 }

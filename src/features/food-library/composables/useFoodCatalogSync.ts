@@ -5,7 +5,12 @@ import { useOnlineStatus } from '@/core/offline/useOnlineStatus'
 import { AppError } from '@/core/http/errors'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { SystemModuleCode } from '@/core/types'
-import { createOfflineFood, listCatalog, searchCatalog } from '../offline/mirrorRepository'
+import {
+  createOfflineFood,
+  listCatalog,
+  searchCatalog,
+  updateLocalFields,
+} from '../offline/mirrorRepository'
 import { pushAllPendingFood } from '../offline/pushQueue'
 import { syncFromServer } from '../offline/pullSync'
 import type { FoodCatalogMirrorRecord, OfflineFoodInput } from '../offline/types'
@@ -27,6 +32,9 @@ export interface UseFoodCatalogSyncReturn {
   listOffline: () => Promise<FoodCatalogMirrorRecord[]>
   /** 離線手打自訂食物（案例 B），比照線上建立一律變成公開項目 */
   createOffline: (input: OfflineFoodInput) => Promise<FoodCatalogMirrorRecord>
+  /** Partial 更新本機鏡像單一列的欄位；服務本機草稿的直接編輯，以及線上編輯成功後回頭同步
+   *  本機快取，兩者共用同一支函式（見 mirrorRepository.ts::updateLocalFields 的說明） */
+  updateOffline: (clientUuid: string, fields: Partial<OfflineFoodInput>) => Promise<void>
   syncNow: () => Promise<void>
 }
 
@@ -47,6 +55,13 @@ export function useFoodCatalogSync(): UseFoodCatalogSyncReturn {
 
   const createOffline = async (input: OfflineFoodInput): Promise<FoodCatalogMirrorRecord> => {
     return createOfflineFood(input)
+  }
+
+  const updateOffline = async (
+    clientUuid: string,
+    fields: Partial<OfflineFoodInput>,
+  ): Promise<void> => {
+    await updateLocalFields(clientUuid, fields)
   }
 
   const syncNow = async (): Promise<void> => {
@@ -80,6 +95,7 @@ export function useFoodCatalogSync(): UseFoodCatalogSyncReturn {
     searchOffline,
     listOffline,
     createOffline,
+    updateOffline,
     syncNow,
   }
 }

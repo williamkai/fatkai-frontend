@@ -60,11 +60,21 @@ import {
   pushAllPendingTransactions as pushAllPendingFinanceTransactions,
 } from '@/features/finance/offline/pushQueue'
 
-interface ModuleSyncEntry {
-  /** 大多模組只有一個游標；Finance 底下有 5 張獨立資料表，各自一個游標，任一張落後就要重新同步。 */
-  metaKeys: string[]
-  pushPending: () => Promise<unknown>
+interface ModuleSyncSub {
+  /** 本機 sync_meta 游標鍵 */
+  metaKey: string
+  /** 對應後端 SyncStatusSubItem.key（"account"／"category"／"budget"／"goal"／"transaction"）；
+   *  沒有子資源拆分的模組（Finance 以外全部）不用帶，退回用模組層級的 latest_updated_at 判斷。 */
+  subResourceKey?: string
   syncFromServer: () => Promise<void>
+}
+
+interface ModuleSyncEntry {
+  /** 大多模組只有一個子項目；Finance 底下有 5 張獨立資料表，各自一組 metaKey + syncFromServer，
+   *  各自依自己的 subResourceKey 對應的檢查點獨立判斷要不要拉，不會因為其中一張表異動
+   *  （通常是交易，異動最頻繁）就連帶把其餘幾乎不動的表也重新整批拉一次。 */
+  subs: ModuleSyncSub[]
+  pushPending: () => Promise<unknown>
   /** 不受游標是否落後影響、每次同步檢查都該嘗試的自我修復（目前僅 Finance 分類斷鏈修復使用）：
    *  游標已追上伺服器的裝置永遠不會進到 syncFromServer()，若修復邏輯只藏在裡面就永遠碰不到。 */
   ensureRepaired?: () => Promise<void>
@@ -76,7 +86,8 @@ interface ModuleSyncEntry {
 /** Finance 底下有 5 個獨立子項目（帳戶/分類/預算/目標/交易），對外只有一個 ModuleCode.FINANCE。
  *  依 FK 依賴順序處理：Account／Category 是互相獨立的根節點，Budget／Goal 依賴它們，
  *  Transaction 依賴 Account／Category 且獨立於 Budget／Goal，所以排最後。任一子項目失敗不擋
- *  其餘子項目（各自內部已有自己的 try 語意，這裡只是循序呼叫）。 */
+ *  其餘子項目（各自內部已有自己的 try 語意，這裡只是循序呼叫）。push 一律全推，跟「哪張表需要
+ *  pull」的判斷無關——本機待送出草稿不管伺服器端有沒有更新都該送。 */
 async function pushAllPendingFinance(): Promise<{ networkDown: boolean }> {
   const pushers = [
     pushAllPendingFinanceAccounts,
@@ -92,69 +103,80 @@ async function pushAllPendingFinance(): Promise<{ networkDown: boolean }> {
   return { networkDown: false }
 }
 
-async function syncFinanceFromServer(): Promise<void> {
-  await syncFinanceAccountFromServer()
-  await syncFinanceCategoryFromServer()
-  await syncFinanceBudgetFromServer()
-  await syncFinanceGoalFromServer()
-  await syncFinanceTransactionFromServer()
-}
-
 const MODULE_SYNC_TABLE: Partial<Record<SystemModuleCode, ModuleSyncEntry>> = {
   [SystemModuleCode.BODY_METRIC]: {
-    metaKeys: [BODY_METRIC_META_KEY],
+    subs: [{ metaKey: BODY_METRIC_META_KEY, syncFromServer: syncBodyMetricFromServer }],
     pushPending: pushAllPendingBodyMetric,
-    syncFromServer: syncBodyMetricFromServer,
     requiresPwaStandalone: true,
   },
   [SystemModuleCode.FOOD_LIB]: {
-    metaKeys: [FOOD_CATALOG_META_KEY],
+    subs: [{ metaKey: FOOD_CATALOG_META_KEY, syncFromServer: syncFoodCatalogFromServer }],
     pushPending: pushAllPendingFood,
-    syncFromServer: syncFoodCatalogFromServer,
     requiresPwaStandalone: true,
   },
   [SystemModuleCode.EXERCISE_LIB]: {
-    metaKeys: [EXERCISE_CATALOG_META_KEY],
+    subs: [{ metaKey: EXERCISE_CATALOG_META_KEY, syncFromServer: syncExerciseCatalogFromServer }],
     pushPending: pushAllPendingExercises,
-    syncFromServer: syncExerciseCatalogFromServer,
     requiresPwaStandalone: true,
   },
   [SystemModuleCode.DIET_LOG]: {
-    metaKeys: [DIET_LOG_META_KEY],
+    subs: [{ metaKey: DIET_LOG_META_KEY, syncFromServer: syncDietLogFromServer }],
     pushPending: pushAllPendingDietLogs,
-    syncFromServer: syncDietLogFromServer,
     requiresPwaStandalone: true,
   },
   [SystemModuleCode.WORKOUT_LOG]: {
-    metaKeys: [WORKOUT_LOG_META_KEY],
+    subs: [{ metaKey: WORKOUT_LOG_META_KEY, syncFromServer: syncWorkoutLogFromServer }],
     pushPending: pushAllPendingWorkoutLogs,
-    syncFromServer: syncWorkoutLogFromServer,
     requiresPwaStandalone: true,
   },
   [SystemModuleCode.FINANCE]: {
-    metaKeys: [
-      FINANCE_ACCOUNT_META_KEY,
-      FINANCE_CATEGORY_META_KEY,
-      FINANCE_BUDGET_META_KEY,
-      FINANCE_GOAL_META_KEY,
-      FINANCE_TRANSACTION_META_KEY,
+    subs: [
+      {
+        metaKey: FINANCE_ACCOUNT_META_KEY,
+        subResourceKey: 'account',
+        syncFromServer: syncFinanceAccountFromServer,
+      },
+      {
+        metaKey: FINANCE_CATEGORY_META_KEY,
+        subResourceKey: 'category',
+        syncFromServer: syncFinanceCategoryFromServer,
+      },
+      {
+        metaKey: FINANCE_BUDGET_META_KEY,
+        subResourceKey: 'budget',
+        syncFromServer: syncFinanceBudgetFromServer,
+      },
+      {
+        metaKey: FINANCE_GOAL_META_KEY,
+        subResourceKey: 'goal',
+        syncFromServer: syncFinanceGoalFromServer,
+      },
+      {
+        metaKey: FINANCE_TRANSACTION_META_KEY,
+        subResourceKey: 'transaction',
+        syncFromServer: syncFinanceTransactionFromServer,
+      },
     ],
     pushPending: pushAllPendingFinance,
-    syncFromServer: syncFinanceFromServer,
     ensureRepaired: ensureFinanceCategoryLinksRepaired,
     requiresPwaStandalone: true,
   },
 }
 
-/** latest_updated_at 為 null 代表伺服器端尚無資料；任一游標不存在或落後於伺服器才需要同步 */
-async function needsSync(entry: ModuleSyncEntry, latestUpdatedAt: string | null): Promise<boolean> {
+/** latestUpdatedAt 為 null 代表伺服器端尚無資料；游標不存在或落後於伺服器才需要同步 */
+async function needsSyncSub(metaKey: string, latestUpdatedAt: string | null): Promise<boolean> {
   if (latestUpdatedAt === null) return false
-  for (const metaKey of entry.metaKeys) {
-    const meta = await offlineDb.syncMeta.get(metaKey)
-    const lastSyncedAt = meta?.lastSyncedAt ?? null
-    if (lastSyncedAt === null || latestUpdatedAt > lastSyncedAt) return true
-  }
-  return false
+  const meta = await offlineDb.syncMeta.get(metaKey)
+  const lastSyncedAt = meta?.lastSyncedAt ?? null
+  return lastSyncedAt === null || latestUpdatedAt > lastSyncedAt
+}
+
+/** 有 subResourceKey 就從 sub_items 找對應子資源的檢查點；沒有（Finance 以外的模組）就直接用
+ *  模組層級的 latest_updated_at，跟拆分前行為一致。 */
+function resolveLatestUpdatedAt(item: SyncStatusItem, sub: ModuleSyncSub): string | null {
+  if (!sub.subResourceKey) return item.latest_updated_at
+  const match = item.sub_items?.find((s) => s.key === sub.subResourceKey)
+  return match?.latest_updated_at ?? null
 }
 
 async function syncModuleIfNeeded(item: SyncStatusItem): Promise<void> {
@@ -172,8 +194,11 @@ async function syncModuleIfNeeded(item: SyncStatusItem): Promise<void> {
     // 伺服器永遠權威：本機異動先推上去，才比對 checkpoint、有更新才拉，避免拉下來的舊資料
     // 蓋掉剛推上去、鏡像裡還沒反映的內容。
     await entry.pushPending()
-    if (await needsSync(entry, item.latest_updated_at)) {
-      await entry.syncFromServer()
+    for (const sub of entry.subs) {
+      const latestUpdatedAt = resolveLatestUpdatedAt(item, sub)
+      if (await needsSyncSub(sub.metaKey, latestUpdatedAt)) {
+        await sub.syncFromServer()
+      }
     }
   } catch (error) {
     console.warn(`[syncOrchestrator] 模組 ${item.module} 同步失敗`, error)

@@ -53,7 +53,23 @@ async function seedSyncedCategory(): Promise<void> {
     color: null,
     isSystem: false,
     syncStatus: 'synced',
+    sortOrder: 0,
+    parentServerId: null,
+    parentClientUuid: null,
+    createdAt: '2026-01-01T00:00:00Z',
+    updatedAt: '2026-01-01T00:00:00Z',
   })
+}
+
+function categoryInput(overrides: { name: string; categoryType: 'expense' | 'income' }) {
+  return {
+    ...overrides,
+    icon: null,
+    color: null,
+    sortOrder: 0,
+    parentServerId: null,
+    parentClientUuid: null,
+  }
 }
 
 describe('backfillPushToServer', () => {
@@ -68,12 +84,7 @@ describe('backfillPushToServer', () => {
   })
 
   it('依 FK 相依順序推送：分類/帳戶完成後才有 serverId 可供預算/目標引用', async () => {
-    const category = await createCategory({
-      name: '餐飲',
-      categoryType: 'expense',
-      icon: null,
-      color: null,
-    })
+    const category = await createCategory(categoryInput({ name: '餐飲', categoryType: 'expense' }))
     const account = await createAccount(newAccountInput())
     await createBudget({
       name: '每月生活預算',
@@ -112,12 +123,7 @@ describe('backfillPushToServer', () => {
   })
 
   it('分類推送失敗時，引用該分類的預算查不到 serverId，整筆算 failed 且不呼叫 create', async () => {
-    const category = await createCategory({
-      name: '餐飲',
-      categoryType: 'expense',
-      icon: null,
-      color: null,
-    })
+    const category = await createCategory(categoryInput({ name: '餐飲', categoryType: 'expense' }))
     await createBudget({
       name: '每月生活預算',
       periodType: 'monthly',
@@ -137,12 +143,7 @@ describe('backfillPushToServer', () => {
   })
 
   it('已推送過（serverId 已存在）的紀錄直接略過，不重複建立', async () => {
-    const category = await createCategory({
-      name: '餐飲',
-      categoryType: 'expense',
-      icon: null,
-      color: null,
-    })
+    const category = await createCategory(categoryInput({ name: '餐飲', categoryType: 'expense' }))
     await offlineDb.financeCategoryMirror.update(category.clientUuid, {
       serverId: 999,
       syncStatus: 'synced',
@@ -156,15 +157,22 @@ describe('backfillPushToServer', () => {
   it('本機分類名稱＋類型跟系統分類對得上時，改指向系統分類 id，不重複建立個人分類（保險網）', async () => {
     // 模擬「使用者第一次用 Finance 剛好離線」情境：ensureSeeded 退回內建清單，
     // 本機留下一筆 serverId=null 的「餐飲」，之後回填時要能跟系統分類收斂成同一筆。
-    const category = await createCategory({
-      name: '餐飲',
-      categoryType: 'expense',
-      icon: null,
-      color: null,
-    })
+    const category = await createCategory(categoryInput({ name: '餐飲', categoryType: 'expense' }))
     mocks.categoryListDefaults.mockResolvedValue({
       result: true,
-      data: [{ id: 42, name: '餐飲', category_type: 'expense', icon: '🍜', color: '#FF7043' }],
+      data: [
+        {
+          id: 42,
+          name: '餐飲',
+          category_type: 'expense',
+          icon: '🍜',
+          color: '#FF7043',
+          sort_order: 0,
+          parent_id: null,
+          created_at: '2026-01-01T00:00:00Z',
+          updated_at: '2026-01-01T00:00:00Z',
+        },
+      ],
     })
 
     const result = await backfillPushToServer()
@@ -176,7 +184,7 @@ describe('backfillPushToServer', () => {
   })
 
   it('系統分類清單抓取失敗時，不中斷回填，維持原本「當成新個人分類」的邏輯', async () => {
-    await createCategory({ name: '餐飲', categoryType: 'expense', icon: null, color: null })
+    await createCategory(categoryInput({ name: '餐飲', categoryType: 'expense' }))
     mocks.categoryListDefaults.mockRejectedValue(new Error('network down'))
     mocks.categoryCreate.mockResolvedValue({ result: true, data: { id: 55 } })
 

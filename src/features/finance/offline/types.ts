@@ -77,6 +77,13 @@ export interface OfflineCategoryInput {
   categoryType: CategoryType
   icon: string | null
   color: string | null
+  sortOrder: number
+  /** 父分類的伺服器 id：Pull sync／推送成功回填等「伺服器來源」寫入路徑使用，讀取時才查表解析成
+   *  本機合成 id，見 categoryRepository.ts::resolveDisplayParentId。與 parentClientUuid 互斥，
+   *  同一筆最多其中一個非 null，比照 diet-log 的 foodServerId/foodClientUuid 雙欄位模式。 */
+  parentServerId: number | null
+  /** 使用者在本機選到「還沒推送過的草稿」當父分類時使用；推送成功後改寫回 parentServerId 並清空。 */
+  parentClientUuid: string | null
 }
 
 export interface FinanceCategoryMirrorRecord extends OfflineCategoryInput {
@@ -85,6 +92,8 @@ export interface FinanceCategoryMirrorRecord extends OfflineCategoryInput {
   /** 系統分類一律視為已同步，不會進入待送出佇列——見 categoryRepository.ts::buildSeedRecords */
   isSystem: boolean
   syncStatus: FinanceCategorySyncStatus
+  createdAt: string
+  updatedAt: string
 }
 
 export interface OfflineTransactionInput {

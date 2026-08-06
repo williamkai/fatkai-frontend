@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   searchOffline: vi.fn(),
   listOffline: vi.fn(),
   createOffline: vi.fn(),
+  updateOffline: vi.fn(),
   syncNow: vi.fn(),
   getByClientUuid: vi.fn(),
   removeByClientUuid: vi.fn(),
@@ -40,6 +41,7 @@ vi.mock('./useExerciseCatalogSync', () => ({
     searchOffline: mocks.searchOffline,
     listOffline: mocks.listOffline,
     createOffline: mocks.createOffline,
+    updateOffline: mocks.updateOffline,
     syncNow: mocks.syncNow,
   }),
 }))
@@ -101,6 +103,7 @@ function createExerciseRecord(
     parentId: null,
     imageUrl: null,
     syncStatus: 'synced',
+    updatedAt: '2026-01-01T00:00:00Z',
     ...overrides,
   }
 }
@@ -219,13 +222,32 @@ describe('useExerciseLibraryPage（shouldReadLocalMirror = true：離線瀏覽�
     page.unmount()
   })
 
-  it('openEdit 只跳提示，不呼叫線上 openEdit', async () => {
+  it('openEdit：已同步項目解析出真正的 serverId 後才呼叫線上 openEdit', async () => {
+    mocks.listOffline.mockResolvedValue([
+      createExerciseRecord({ clientUuid: 'exercise-client-uuid-1', serverId: 42 }),
+    ])
     const page = mountPage()
     await flushPromises()
 
-    page.state.openEdit(createExercise())
+    page.state.openEdit(createExercise({ id: -123, client_uuid: 'exercise-client-uuid-1' }))
 
-    expect(mocks.openEdit).not.toHaveBeenCalled()
+    expect(mocks.openEdit).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 42, client_uuid: 'exercise-client-uuid-1' }),
+    )
+  })
+
+  it('openEdit：本機草稿（serverId 為 null）維持原本的合成 id，讓 submitForm 走本機編輯', async () => {
+    mocks.listOffline.mockResolvedValue([
+      createExerciseRecord({ clientUuid: 'exercise-client-uuid-1', serverId: null }),
+    ])
+    const page = mountPage()
+    await flushPromises()
+
+    page.state.openEdit(createExercise({ id: -123, client_uuid: 'exercise-client-uuid-1' }))
+
+    expect(mocks.openEdit).toHaveBeenCalledWith(
+      expect.objectContaining({ id: -123, client_uuid: 'exercise-client-uuid-1' }),
+    )
   })
 
   it('handleDelete 只跳提示並回傳 false，不呼叫線上 handleDelete', async () => {
@@ -274,6 +296,118 @@ describe('useExerciseLibraryPage（shouldReadLocalMirror = true：離線瀏覽�
 
     expect(mocks.submitForm).toHaveBeenCalledWith(payload)
     expect(mocks.createOffline).not.toHaveBeenCalled()
+  })
+
+  it('submitForm：editingItem.id 為負（本機草稿）時走本機編輯，不呼叫線上 submitForm', async () => {
+    const page = mountPage()
+    await flushPromises()
+    page.editingItem.value = createExercise({ id: -123, client_uuid: 'draft-1' })
+    const payload: CreateExerciseData = { name: '改名後的動作', part: '腿' }
+
+    await page.state.submitForm(payload)
+
+    expect(mocks.updateOffline).toHaveBeenCalledWith(
+      'draft-1',
+      expect.objectContaining({ name: '改名後的動作', part: '腿' }),
+    )
+    expect(mocks.submitForm).not.toHaveBeenCalled()
+  })
+
+  it('submitForm：已同步項目線上編輯成功後，直接 patch 本機鏡像那一列，不用再打一次同步 API', async () => {
+    mocks.listOffline.mockResolvedValue([
+      createExerciseRecord({ clientUuid: 'synced-1', serverId: 42 }),
+    ])
+    const page = mountPage()
+    await flushPromises()
+    page.state.openEdit(createExercise({ id: -999, client_uuid: 'synced-1' }))
+    // useExerciseList.ts 的 openEdit 真正實作會把傳入的 item 存進 editingItem；useExerciseList
+    // 整支在這裡被 mock 掉，呼叫 mocks.openEdit 不會有這個副作用，手動模擬同一件事才能繼續測 submitForm
+    page.editingItem.value = createExercise({ id: 42, client_uuid: 'synced-1' })
+    const payload: CreateExerciseData = { name: '線上編輯後的名稱', part: '背' }
+
+    await page.state.submitForm(payload)
+
+    expect(mocks.submitForm).toHaveBeenCalledWith(payload)
+    expect(mocks.updateOffline).toHaveBeenCalledWith(
+      'synced-1',
+      expect.objectContaining({ name: '線上編輯後的名稱', part: '背' }),
+    )
+    expect(mocks.listOffline).toHaveBeenCalledTimes(2)
+  })
+
+  it('submitForm：已同步項目線上編輯失敗（表單仍開著）時，不 patch 本機鏡像', async () => {
+    mocks.listOffline.mockResolvedValue([
+      createExerciseRecord({ clientUuid: 'synced-1', serverId: 42 }),
+    ])
+    const page = mountPage()
+    await flushPromises()
+    page.state.openEdit(createExercise({ id: -999, client_uuid: 'synced-1' }))
+    page.editingItem.value = createExercise({ id: 42, client_uuid: 'synced-1' })
+    // useExerciseList.ts 的 submitForm 失敗時不會把 showFormDialog 設回 false；這裡手動模擬那個結果
+    page.state.showFormDialog.value = true
+    const payload: CreateExerciseData = { name: '不會被套用的名稱', part: '胸' }
+
+    await page.state.submitForm(payload)
+
+    expect(mocks.updateOffline).not.toHaveBeenCalled()
+  })
+
+  it('本機優先模式排序：依 sort_by/order 對 updated_at／name／part 排序，對照 ExerciseListToolbar.vue 實際會送出的 3 種選項', async () => {
+    mocks.listOffline.mockResolvedValue([
+      createExerciseRecord({
+        clientUuid: 'a',
+        name: 'B深蹲',
+        part: '腿',
+        updatedAt: '2026-01-01T00:00:00Z',
+      }),
+      createExerciseRecord({
+        clientUuid: 'b',
+        name: 'A臥推',
+        part: '胸',
+        updatedAt: '2026-03-01T00:00:00Z',
+      }),
+      createExerciseRecord({
+        clientUuid: 'c',
+        name: 'C肩推',
+        part: '肩',
+        updatedAt: '2026-02-01T00:00:00Z',
+      }),
+    ])
+    const page = mountPage()
+    await flushPromises()
+
+    // 預設 updated_at desc（最近更新在前）
+    expect(page.state.exerciseList.value.map((e) => e.client_uuid)).toEqual(['b', 'c', 'a'])
+
+    page.state.queryParams.sort_by = 'name'
+    page.state.queryParams.order = 'asc'
+    page.state.handleSearch()
+    await flushPromises()
+    expect(page.state.exerciseList.value.map((e) => e.client_uuid)).toEqual(['b', 'a', 'c'])
+
+    page.state.queryParams.sort_by = 'part'
+    page.state.queryParams.order = 'desc'
+    page.state.handleSearch()
+    await flushPromises()
+    expect(page.state.exerciseList.value.map((e) => e.client_uuid)).toEqual(['a', 'b', 'c'])
+  })
+
+  it('本機優先模式排序：updated_at 缺值的舊資料當最舊處理，不會排序時噴例外', async () => {
+    const missingDate = createExerciseRecord({ clientUuid: 'missing-date' })
+    // 本次排序功能上線前就存在、還沒被下一次 pull/push/patch 覆蓋過的舊資料，Dexie 是無 schema
+    // 儲存，實際可能真的缺這個欄位；用 delete 模擬，而不是型別上假裝允許 undefined。
+    delete (missingDate as Partial<ExerciseCatalogMirrorRecord>).updatedAt
+    mocks.listOffline.mockResolvedValue([
+      createExerciseRecord({ clientUuid: 'has-date', updatedAt: '2026-01-01T00:00:00Z' }),
+      missingDate,
+    ])
+    const page = mountPage()
+    await flushPromises()
+
+    expect(page.state.exerciseList.value.map((e) => e.client_uuid)).toEqual([
+      'has-date',
+      'missing-date',
+    ])
   })
 
   it('scope 篩選不依賴 authStore.user.id：私人項目與本機草稿一律算「我的」', async () => {
@@ -408,10 +542,27 @@ describe('useExerciseLibraryPage（shouldReadLocalMirror = true：離線瀏覽�
     expect(mocks.listOffline).toHaveBeenCalledTimes(2) // 初次載入 + 刪除後 refreshLocal
   })
 
-  it('handleDelete：已推送過的目錄項目不允許離線刪除，不彈確認框', async () => {
+  it('handleDelete：已同步項目改走線上刪除（用真正的 serverId），成功後同步移除本機快取那一列', async () => {
     mocks.listOffline.mockResolvedValue([
       createExerciseRecord({ clientUuid: 'synced-1', serverId: 99, syncStatus: 'synced' }),
     ])
+    mocks.handleDelete.mockResolvedValue(true)
+    const page = mountPage()
+    await flushPromises()
+    const id = page.state.exerciseList.value[0]!.id
+
+    const result = await page.state.handleDelete(id)
+
+    expect(result).toBe(true)
+    expect(mocks.handleDelete).toHaveBeenCalledWith(99)
+    expect(mocks.removeByClientUuid).toHaveBeenCalledWith('synced-1')
+  })
+
+  it('handleDelete：已同步項目線上刪除失敗（或使用者取消）時，不動本機快取', async () => {
+    mocks.listOffline.mockResolvedValue([
+      createExerciseRecord({ clientUuid: 'synced-1', serverId: 99, syncStatus: 'synced' }),
+    ])
+    mocks.handleDelete.mockResolvedValue(false)
     const page = mountPage()
     await flushPromises()
     const id = page.state.exerciseList.value[0]!.id
@@ -419,7 +570,6 @@ describe('useExerciseLibraryPage（shouldReadLocalMirror = true：離線瀏覽�
     const result = await page.state.handleDelete(id)
 
     expect(result).toBe(false)
-    expect(mocks.confirmAndDelete).not.toHaveBeenCalled()
     expect(mocks.removeByClientUuid).not.toHaveBeenCalled()
   })
 

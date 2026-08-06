@@ -11,8 +11,30 @@ import { confirmAndDelete } from '@/core/ui/confirmDelete'
 import { isFoodReferencedLocally } from '@/features/diet-log/offline/mirrorRepository'
 import { getByClientUuid, removeByClientUuid } from '../offline/mirrorRepository'
 import { mirrorToFoodItem } from '../offline/mirrorToItem'
-import type { FoodCatalogMirrorRecord } from '../offline/types'
+import type { FoodCatalogMirrorRecord, OfflineFoodInput } from '../offline/types'
 import type { CreateFoodData, FoodItem, FoodQueryParams } from '../types'
+
+/** CreateFoodData（表單/API 契約，snake_case）→ OfflineFoodInput（本機鏡像欄位，camelCase）
+ *  的共用映射，本機新建／本機草稿編輯／線上編輯成功後 patch 本機快取三處共用 */
+function toOfflineFoodFields(data: CreateFoodData): OfflineFoodInput {
+  return {
+    name: data.name,
+    brand: data.brand ?? null,
+    description: data.description ?? null,
+    servingAmount: data.serving_amount ?? 1,
+    servingUnit: data.serving_unit ?? 'g',
+    totalServings: data.total_servings ?? 1,
+    calories: data.calories,
+    protein: data.protein,
+    fat: data.fat,
+    carbohydrates: data.carbohydrates,
+    saturatedFat: data.saturated_fat ?? null,
+    transFat: data.trans_fat ?? null,
+    sugar: data.sugar ?? null,
+    fiber: data.fiber ?? null,
+    sodium: data.sodium ?? null,
+  }
+}
 
 export interface UseFoodLibraryPageReturn {
   isLoading: Ref<boolean>
@@ -34,6 +56,9 @@ export interface UseFoodLibraryPageReturn {
   /** 離線模式下這筆能不能在本機直接刪除（從未推送過、且沒有本機飲食紀錄在用）；線上模式一律 false，
    *  由元件自己的 canDelete（creator/admin）判斷 */
   isLocallyDeletable: (clientUuid: string) => boolean
+  /** 給 FoodCard／FoodListItem 的 local-deletable prop 用：已同步項目回傳 undefined（交給元件自己
+   *  既有的線上 creator/admin 判斷），本機草稿才回傳明確的 true/false（見 isLocallyDeletable） */
+  localDeleteVisibility: (clientUuid: string) => boolean | undefined
   /** 瀏覽器實際連線狀態，僅供 UI 顯示原因用 */
   isOnline: Ref<boolean>
   /** 裝置是否為已安裝的 PWA standalone；手動同步按鈕只在這裡是 true 時才該顯示 */
@@ -114,6 +139,16 @@ export function useFoodLibraryPage(): UseFoodLibraryPageReturn {
   const isLocallyDeletable = (clientUuid: string): boolean =>
     localDeletableSet.value.has(clientUuid)
 
+  const findLocalRecord = (clientUuid: string): FoodCatalogMirrorRecord | undefined =>
+    localAllRecords.value.find((r) => r.clientUuid === clientUuid)
+
+  const localDeleteVisibility = (clientUuid: string): boolean | undefined => {
+    if (!shouldUseLocalMirror.value) return undefined
+    const record = findLocalRecord(clientUuid)
+    if (record?.serverId != null) return undefined
+    return isLocallyDeletable(clientUuid)
+  }
+
   const authStore = useAuthStore()
 
   /**
@@ -167,8 +202,36 @@ export function useFoodLibraryPage(): UseFoodLibraryPageReturn {
     return new Set([...mineRecords, ...publicOnes].map((r) => r.clientUuid))
   })
 
+  /**
+   * 本機優先模式的排序：對照 FoodListToolbar.vue 實際會送出的 3 種 sort_by（updated_at／
+   * calories／protein）；型別上允許但 UI 沒開放的 created_at 本機沒有對應資料，退回
+   * updated_at，fat／carbohydrates 本機鏡像本來就有欄位，一併支援。
+   */
+  const sortLocalFoodList = (list: FoodItem[]): FoodItem[] => {
+    const direction = localQueryParams.order === 'asc' ? 1 : -1
+    const sortBy = localQueryParams.sort_by
+    if (
+      sortBy === 'calories' ||
+      sortBy === 'protein' ||
+      sortBy === 'fat' ||
+      sortBy === 'carbohydrates'
+    ) {
+      return [...list].sort((a, b) => (a[sortBy] - b[sortBy]) * direction)
+    }
+    // updated_at 可能因為是舊資料（本次排序功能上線前就存在、還沒被下一次 pull/push/patch
+    // 覆蓋過）而缺值，當最舊（空字串）處理，不對排序造成例外
+    return [...list].sort((a, b) => {
+      const av = a.updated_at || ''
+      const bv = b.updated_at || ''
+      if (av === bv) return 0
+      return (av > bv ? 1 : -1) * direction
+    })
+  }
+
   const scopedLocalList = computed<FoodItem[]>(() =>
-    localAll.value.filter((food) => scopedClientUuids.value.has(food.client_uuid)),
+    sortLocalFoodList(
+      localAll.value.filter((food) => scopedClientUuids.value.has(food.client_uuid)),
+    ),
   )
 
   const localTotalItems = computed(() => scopedLocalList.value.length)
@@ -182,26 +245,25 @@ export function useFoodLibraryPage(): UseFoodLibraryPageReturn {
   const localSubmitForm = async (data: CreateFoodData): Promise<void> => {
     localFormSubmitting.value = true
     try {
-      await foodSync.createOffline({
-        name: data.name,
-        brand: data.brand ?? null,
-        description: data.description ?? null,
-        servingAmount: data.serving_amount ?? 1,
-        servingUnit: data.serving_unit ?? 'g',
-        totalServings: data.total_servings ?? 1,
-        calories: data.calories,
-        protein: data.protein,
-        fat: data.fat,
-        carbohydrates: data.carbohydrates,
-        saturatedFat: data.saturated_fat ?? null,
-        transFat: data.trans_fat ?? null,
-        sugar: data.sugar ?? null,
-        fiber: data.fiber ?? null,
-        sodium: data.sodium ?? null,
-      })
+      await foodSync.createOffline(toOfflineFoodFields(data))
       showFormDialog.value = false
       await refreshLocal()
       ElMessage.success('食物已新增（本機儲存，未同步）')
+    } finally {
+      localFormSubmitting.value = false
+    }
+  }
+
+  /** 從未推送過的本機草稿：純本機 Dexie 寫入，還沒推上去、沒有跨使用者衝突風險，
+   *  跟已同步項目的線上編輯（見 submitForm）是兩條不同的路 */
+  const localUpdateForm = async (clientUuid: string, data: CreateFoodData): Promise<void> => {
+    localFormSubmitting.value = true
+    try {
+      await foodSync.updateOffline(clientUuid, toOfflineFoodFields(data))
+      showFormDialog.value = false
+      editingFood.value = null
+      await refreshLocal()
+      ElMessage.success('食物已更新（本機儲存，未同步）')
     } finally {
       localFormSubmitting.value = false
     }
@@ -248,12 +310,23 @@ export function useFoodLibraryPage(): UseFoodLibraryPageReturn {
     onlineChangePage(page)
   }
 
+  /** 編輯中這一筆的 client_uuid：submitForm 送出線上編輯成功後，靠它把結果 patch 回本機鏡像
+   *  （onlineSubmitForm 成功時會把 editingFood.value 清空，送出前得先把這個記下來） */
+  const editingRecordClientUuid = ref<string | null>(null)
+
+  /** 已同步項目（有真正的 serverId）一律走線上編輯，不管目前是不是本機優先讀取模式：
+   *  submitForm 本來就已經對「editingFood.value 有值」的情況一律送線上，只是本機清單顯示的
+   *  food.id 是本機合成負數 id，要先用 client_uuid 查回真正的 serverId 換掉才能送。
+   *  本機草稿（serverId===null）維持原本的 food.id（負數），交給 submitForm 判斷走本機編輯。 */
   const openEdit = (food: FoodItem): void => {
-    if (shouldUseLocalMirror.value) {
-      ElMessage.info('離線瀏覽中，暫不支援編輯，請連線後再試')
+    if (!shouldUseLocalMirror.value) {
+      onlineOpenEdit(food)
       return
     }
-    onlineOpenEdit(food)
+    const record = findLocalRecord(food.client_uuid)
+    editingRecordClientUuid.value = food.client_uuid
+    const resolvedFood = record?.serverId != null ? { ...food, id: record.serverId } : food
+    onlineOpenEdit(resolvedFood)
   }
 
   /** 從未推送過、也沒有本機飲食紀錄在用的自訂食物，可以直接刪本機列；其餘（已同步的目錄項目、
@@ -280,19 +353,49 @@ export function useFoodLibraryPage(): UseFoodLibraryPageReturn {
     )
   }
 
-  const handleDelete = (id: number): Promise<boolean | void> => {
-    if (shouldUseLocalMirror.value) {
-      return handleDeleteLocal(id)
+  /** 依這一筆是否已同步分流，而不是看整頁讀取模式：已同步項目（有真正的 serverId）一律走線上
+   *  刪除，成功後直接把本機鏡像那一列也刪掉，不用等下次背景同步才會反映；本機草稿維持既有的
+   *  handleDeleteLocal（未被引用才能刪） */
+  const handleDelete = async (id: number): Promise<boolean | void> => {
+    if (!shouldUseLocalMirror.value) {
+      return onlineHandleDelete(id)
     }
-    return onlineHandleDelete(id)
+    const food = localAll.value.find((item) => item.id === id)
+    const record = food ? findLocalRecord(food.client_uuid) : undefined
+    if (record?.serverId != null) {
+      const ok = await onlineHandleDelete(record.serverId)
+      if (ok) {
+        await removeByClientUuid(record.clientUuid)
+        await refreshLocal()
+      }
+      return ok
+    }
+    return handleDeleteLocal(id)
   }
 
+  /** 已同步項目一律走線上編輯（editingFood.value.id 為正表示已解析出真正的 serverId，見
+   *  openEdit）；線上送出成功後（useFoodList.ts 的 submitForm 只在成功時才把 showFormDialog
+   *  設 false）直接把結果 patch 回本機鏡像那一列，不用再多打一次同步 API。本機草稿
+   *  （editingFood.value.id 為負，即 localIdFromClientUuid 產生的合成 id）走本機編輯。 */
   const submitForm = async (data: CreateFoodData): Promise<void> => {
-    if (shouldUseLocalMirror.value && !editingFood.value) {
-      await localSubmitForm(data)
+    if (!editingFood.value) {
+      if (shouldUseLocalMirror.value) {
+        await localSubmitForm(data)
+      } else {
+        await onlineSubmitForm(data)
+      }
       return
     }
+    if (editingFood.value.id < 0) {
+      await localUpdateForm(editingFood.value.client_uuid, data)
+      return
+    }
+    const clientUuid = editingRecordClientUuid.value
     await onlineSubmitForm(data)
+    if (clientUuid && !showFormDialog.value) {
+      await foodSync.updateOffline(clientUuid, toOfflineFoodFields(data))
+      await refreshLocal()
+    }
   }
 
   onMounted(() => {
@@ -317,6 +420,7 @@ export function useFoodLibraryPage(): UseFoodLibraryPageReturn {
     openEdit,
     submitForm,
     isLocallyDeletable,
+    localDeleteVisibility,
     isOnline: foodSync.isOnline,
     isPwaStandalone: foodSync.isPwaStandalone,
     isSyncing: foodSync.isSyncing,

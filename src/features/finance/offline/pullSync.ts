@@ -139,6 +139,13 @@ export function toCategoryMirrorRecord(item: CategoryItem): FinanceCategoryMirro
     categoryType: item.category_type,
     icon: item.icon,
     color: item.color,
+    sortOrder: item.sort_order,
+    // parent_id 原樣存伺服器 id，讀取時才由 categoryRepository.ts::resolveDisplayParentId 查表
+    // 解析成本機合成 id，不受父子分類彼此同步順序影響。
+    parentServerId: item.parent_id,
+    parentClientUuid: null,
+    createdAt: item.created_at,
+    updatedAt: item.updated_at,
     // 這裡只會收到使用者自訂分類（is_system 恆為 false），見檔案頂部說明。
     isSystem: false,
     syncStatus: 'synced',

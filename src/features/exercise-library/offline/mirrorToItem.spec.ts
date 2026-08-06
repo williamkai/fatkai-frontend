@@ -16,6 +16,7 @@ function record(overrides: Partial<ExerciseCatalogMirrorRecord> = {}): ExerciseC
     parentId: null,
     imageUrl: null,
     syncStatus: 'synced',
+    updatedAt: '2026-01-01T00:00:00Z',
     ...overrides,
   }
 }
@@ -39,6 +40,7 @@ describe('mirrorToExerciseItem', () => {
       creator_id: null,
       parent_id: null,
       image_url: null,
+      updated_at: '2026-01-01T00:00:00Z',
     })
   })
 })

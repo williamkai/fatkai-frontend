@@ -2,7 +2,8 @@ import 'fake-indexeddb/auto'
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { offlineDb } from '@/core/offline/db'
-import { syncCategoryFromServer } from './pullSync'
+import { syncCategoryFromServer, toCategoryMirrorRecord } from './pullSync'
+import type { CategoryItem } from '../types'
 
 const mocks = vi.hoisted(() => {
   const EMPTY_PAGE = {
@@ -91,5 +92,47 @@ describe('syncCategoryFromServer 的分類斷鏈一次性修復', () => {
     expect(await offlineDb.syncMeta.get('financeBudget')).toBeDefined()
     expect(await offlineDb.syncMeta.get('financeTransaction')).toBeDefined()
     expect(await offlineDb.syncMeta.get(REPAIR_MARKER)).toBeUndefined()
+  })
+})
+
+describe('toCategoryMirrorRecord', () => {
+  function categoryItem(overrides: Partial<CategoryItem> = {}): CategoryItem {
+    return {
+      id: 42,
+      client_uuid: 'server-c1',
+      name: '外食',
+      category_type: 'expense',
+      icon: '🍜',
+      color: '#FF7043',
+      sort_order: 3,
+      is_system: false,
+      parent_id: 10,
+      parent: null,
+      created_at: '2026-01-01T00:00:00Z',
+      updated_at: '2026-01-02T00:00:00Z',
+      ...overrides,
+    }
+  }
+
+  it('完整映射 sort_order／parent_id／created_at／updated_at，parent_id 原樣存成 parentServerId 供讀取時查表解析', () => {
+    const record = toCategoryMirrorRecord(categoryItem())
+
+    expect(record).toMatchObject({
+      clientUuid: 'server-c1',
+      serverId: 42,
+      sortOrder: 3,
+      parentServerId: 10,
+      parentClientUuid: null,
+      createdAt: '2026-01-01T00:00:00Z',
+      updatedAt: '2026-01-02T00:00:00Z',
+      isSystem: false,
+      syncStatus: 'synced',
+    })
+  })
+
+  it('頂層分類（parent_id 為 null）映射出 parentServerId 為 null', () => {
+    const record = toCategoryMirrorRecord(categoryItem({ parent_id: null }))
+
+    expect(record.parentServerId).toBeNull()
   })
 })

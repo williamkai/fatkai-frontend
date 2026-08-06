@@ -28,6 +28,7 @@ export async function pushExerciseDraft(
       serverId: res.data.id,
       isPublic: res.data.is_public,
       parentId: res.data.parent_id,
+      updatedAt: res.data.updated_at,
     })
     return 'ok'
   } catch (error) {

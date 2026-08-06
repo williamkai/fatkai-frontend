@@ -8,22 +8,25 @@
  */
 import type { OfflineCategoryInput } from './types'
 
+/** 純離線 fallback 清單本來就沒有階層，統一扁平（無父分類）、排序權重 0。 */
+const FLAT_SEED = { sortOrder: 0, parentServerId: null, parentClientUuid: null } as const
+
 export const DEFAULT_EXPENSE_CATEGORIES: OfflineCategoryInput[] = [
-  { name: '餐飲', categoryType: 'expense', icon: null, color: null },
-  { name: '交通', categoryType: 'expense', icon: null, color: null },
-  { name: '購物', categoryType: 'expense', icon: null, color: null },
-  { name: '居住', categoryType: 'expense', icon: null, color: null },
-  { name: '娛樂', categoryType: 'expense', icon: null, color: null },
-  { name: '醫療', categoryType: 'expense', icon: null, color: null },
-  { name: '教育', categoryType: 'expense', icon: null, color: null },
-  { name: '其他支出', categoryType: 'expense', icon: null, color: null },
+  { name: '餐飲', categoryType: 'expense', icon: null, color: null, ...FLAT_SEED },
+  { name: '交通', categoryType: 'expense', icon: null, color: null, ...FLAT_SEED },
+  { name: '購物', categoryType: 'expense', icon: null, color: null, ...FLAT_SEED },
+  { name: '居住', categoryType: 'expense', icon: null, color: null, ...FLAT_SEED },
+  { name: '娛樂', categoryType: 'expense', icon: null, color: null, ...FLAT_SEED },
+  { name: '醫療', categoryType: 'expense', icon: null, color: null, ...FLAT_SEED },
+  { name: '教育', categoryType: 'expense', icon: null, color: null, ...FLAT_SEED },
+  { name: '其他支出', categoryType: 'expense', icon: null, color: null, ...FLAT_SEED },
 ]
 
 export const DEFAULT_INCOME_CATEGORIES: OfflineCategoryInput[] = [
-  { name: '薪資', categoryType: 'income', icon: null, color: null },
-  { name: '獎金', categoryType: 'income', icon: null, color: null },
-  { name: '投資收益', categoryType: 'income', icon: null, color: null },
-  { name: '其他收入', categoryType: 'income', icon: null, color: null },
+  { name: '薪資', categoryType: 'income', icon: null, color: null, ...FLAT_SEED },
+  { name: '獎金', categoryType: 'income', icon: null, color: null, ...FLAT_SEED },
+  { name: '投資收益', categoryType: 'income', icon: null, color: null, ...FLAT_SEED },
+  { name: '其他收入', categoryType: 'income', icon: null, color: null, ...FLAT_SEED },
 ]
 
 export const DEFAULT_CATEGORIES: OfflineCategoryInput[] = [
