@@ -1,8 +1,14 @@
 /**
  * 一次性回填推送：使用者從 Local-Only 切到「同步」時，把本機既有資料整批推上伺服器一次。
- * 依 FK 相依順序推送（分類／帳戶 → 交易，交易需要分類與帳戶的 serverId 才能建立）。
+ * 依 FK 相依順序推送（分類／帳戶 → 交易，交易需要分類與帳戶的 serverId 才能建立）；分類本身
+ * 又分兩輪——父分類一律先於子分類處理，子分類才查得到父分類真正的伺服器 id、正確送出 parent_id
+ * （分類階層最多兩層，見 finance_category_service.py 的建立驗證）。
  * 推送靠後端這次補上的 client_uuid 冪等建立（Phase 3）——中途失敗、使用者重新觸發回填時，
  * 已經推送成功的項目會直接被冪等回傳既有資源，不會重複建立。
+ *
+ * 分類撞名合併：分類沒有食物/動作庫那種「撞名即自動 Fork」的後端機制，本機分類若剛好跟使用者
+ * 自己在其他裝置/連線時已經建過的同名同類型同父分類撞名，回填時會直接重用既有伺服器 id
+ * （`loadExistingCategoryIdByKey`），不會無腦新建出重複的一份。
  *
  * 回填完成後，本機列保留（syncStatus 標成 'synced'）但畫面之後一律讀線上 API——見
  * useFinanceAccessMode.ts 的模式說明。之後若再切回 Local-Only，這份本機快照仍在，只是可能落後於
@@ -19,9 +25,10 @@ import {
 import type { AccountType, CategoryType, TransactionType } from '../types'
 import { listAccounts } from './accountRepository'
 import { listBudgets } from './budgetRepository'
-import { listCategories } from './categoryRepository'
+import { findParentRecord, listCategories } from './categoryRepository'
 import { listGoals } from './goalRepository'
 import { listTransactions } from './transactionRepository'
+import type { FinanceCategoryMirrorRecord } from './types'
 
 export interface BackfillResult {
   pushedCategories: number
@@ -52,6 +59,35 @@ async function loadSystemCategoryIdByKey(): Promise<Map<string, number>> {
   return map
 }
 
+function existingCategoryKey(categoryType: string, name: string, parentId: number | null): string {
+  return `${categoryType}::${name}::${parentId ?? 'root'}`
+}
+
+/**
+ * 查詢使用者伺服器上「現有的全部分類」（系統分類 + 自己過去已經建立的自訂分類），依名稱／類型／
+ * 父分類對照到既有 id。分類不像食物/動作庫那樣「撞名即自動 Fork」（食物/動作見
+ * food_item_service.py／exercise_service.py 的 _apply_own_* 分支）——finance_category_service.py::
+ * create_category 撞到同名同類型同父分類直接回 409，沒有伺服器端的自動合併。本機離線建立的分類
+ * 若剛好跟使用者自己在其他裝置／連線時已經建過的分類撞名，回填時就要在這裡直接重用既有 id，
+ * 不能無腦新建：否則會建出重複的一份，子分類還會因為下面 create 沒送 parent_id 而斷鏈變成頂層
+ * 分類（見本檔案下方 backfillPushToServer 的父分類優先處理順序）。查詢失敗一律當成「沒有既有
+ * 分類可比對」，退回原本各自新建的邏輯。
+ */
+async function loadExistingCategoryIdByKey(): Promise<Map<string, number>> {
+  const map = new Map<string, number>()
+  try {
+    const res = await financeCategoryAPI.list()
+    if (res.result && res.data) {
+      for (const item of res.data.items) {
+        map.set(existingCategoryKey(item.category_type, item.name, item.parent_id), item.id)
+      }
+    }
+  } catch {
+    // 忽略，回傳空 map，退回原本各自新建的邏輯
+  }
+  return map
+}
+
 export async function backfillPushToServer(): Promise<BackfillResult> {
   const result: BackfillResult = {
     pushedCategories: 0,
@@ -63,10 +99,20 @@ export async function backfillPushToServer(): Promise<BackfillResult> {
   }
 
   const systemCategoryIdByKey = await loadSystemCategoryIdByKey()
+  const existingCategoryIdByKey = await loadExistingCategoryIdByKey()
 
   const categoryServerIdByClientUuid = new Map<string, number>()
   const categories = await listCategories()
-  for (const category of categories) {
+  const isRootCategory = (category: FinanceCategoryMirrorRecord): boolean =>
+    findParentRecord(category, categories) === undefined
+  // 分類階層最多兩層（見 finance_category_service.py 的建立驗證），父分類一律排在子分類前面處理，
+  // 子分類回填時才查得到父分類真正的伺服器 id，才能正確送出 parent_id（否則子分類會斷鏈變成
+  // 頂層分類，這是先前這裡的 bug：create 從來沒有送過 parent_id 欄位）。
+  const orderedCategories = [
+    ...categories.filter(isRootCategory),
+    ...categories.filter((c) => !isRootCategory(c)),
+  ]
+  for (const category of orderedCategories) {
     if (category.serverId != null) {
       categoryServerIdByClientUuid.set(category.clientUuid, category.serverId)
       continue
@@ -86,12 +132,37 @@ export async function backfillPushToServer(): Promise<BackfillResult> {
       categoryServerIdByClientUuid.set(category.clientUuid, matchedSystemId)
       continue
     }
+
+    const parentRecord = findParentRecord(category, categories)
+    const parentServerId = parentRecord
+      ? categoryServerIdByClientUuid.get(parentRecord.clientUuid)
+      : undefined
+    if (parentRecord && parentServerId == null) {
+      // 父分類這輪沒能拿到伺服器 id（例如父分類本身推送失敗）：子分類沒有正確的 parent 可以掛，
+      // 一併算失敗，不要建出斷鏈的頂層分類。
+      result.failed += 1
+      continue
+    }
+
+    const matchedExistingId = existingCategoryIdByKey.get(
+      existingCategoryKey(category.categoryType, category.name, parentServerId ?? null),
+    )
+    if (matchedExistingId != null) {
+      await offlineDb.financeCategoryMirror.update(category.clientUuid, {
+        serverId: matchedExistingId,
+        syncStatus: 'synced',
+      })
+      categoryServerIdByClientUuid.set(category.clientUuid, matchedExistingId)
+      continue
+    }
+
     try {
       const res = await financeCategoryAPI.create({
         name: category.name,
         category_type: category.categoryType as CategoryType,
         icon: category.icon ?? undefined,
         color: category.color ?? undefined,
+        parent_id: parentServerId,
         client_uuid: category.clientUuid,
       })
       if (!res.result || !res.data) throw new Error(res.message || '分類回填失敗')

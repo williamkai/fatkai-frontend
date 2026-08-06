@@ -76,6 +76,17 @@ describe('hasReferences', () => {
   it('完全沒有引用時回傳 false', async () => {
     expect(await hasReferences(CATEGORY_B)).toBe(false)
   })
+
+  it('唯一引用該分類的交易已軟刪除（pending_delete）時回傳 false，不會永遠鎖死分類刪除', async () => {
+    await offlineDb.financeTransactionMirror.put(expenseTx({ syncStatus: 'pending_delete' }))
+    expect(await hasReferences(CATEGORY_A)).toBe(false)
+  })
+
+  it('同分類下還有其他未刪除的交易時，即使有一筆已軟刪除也仍回傳 true', async () => {
+    await offlineDb.financeTransactionMirror.put(expenseTx({ syncStatus: 'pending_delete' }))
+    await offlineDb.financeTransactionMirror.put(expenseTx({ syncStatus: 'synced' }))
+    expect(await hasReferences(CATEGORY_A)).toBe(true)
+  })
 })
 
 describe('ensureSeeded', () => {
@@ -211,21 +222,32 @@ describe('updateCategory／markSynced：sort_order 與欄位對齊', () => {
   })
 
   it('updateCategory 帶 sortOrder 時寫入新值並戳新的 updatedAt，未帶到的欄位維持原樣', async () => {
-    const category = await createCategory({
-      name: '餐飲',
-      categoryType: 'expense',
-      icon: null,
-      color: null,
-      sortOrder: 0,
-      parentServerId: null,
-      parentClientUuid: null,
-    })
+    // 只假 Date、不假 setTimeout 等計時器：Dexie／fake-indexeddb 內部排程依賴真實 setTimeout，
+    // 整套 vi.useFakeTimers() 會讓底層 IndexedDB 交易永遠不觸發、測試卡死逾時。
+    // 讓 create／update 的 now = new Date().toISOString() 落在不同毫秒：真實時鐘下兩次呼叫常常
+    // 快到落在同一毫秒，導致這個斷言間歇性失敗（並非 production code 的 bug，純粹測試計時精度問題）。
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'))
+      const category = await createCategory({
+        name: '餐飲',
+        categoryType: 'expense',
+        icon: null,
+        color: null,
+        sortOrder: 0,
+        parentServerId: null,
+        parentClientUuid: null,
+      })
 
-    const updated = await updateCategory(category.clientUuid, { sortOrder: 5 })
+      vi.setSystemTime(new Date('2026-01-01T00:00:01.000Z'))
+      const updated = await updateCategory(category.clientUuid, { sortOrder: 5 })
 
-    expect(updated?.sortOrder).toBe(5)
-    expect(updated?.name).toBe('餐飲')
-    expect(updated?.updatedAt).not.toBe(category.updatedAt)
+      expect(updated?.sortOrder).toBe(5)
+      expect(updated?.name).toBe('餐飲')
+      expect(updated?.updatedAt).not.toBe(category.updatedAt)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('markSynced 寫入完整伺服器權威值（sortOrder／parentServerId／createdAt／updatedAt），並清空 parentClientUuid', async () => {

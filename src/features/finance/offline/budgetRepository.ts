@@ -8,6 +8,7 @@ import { getCurrentPeriod } from './budgetPeriod'
 import { roundHalfUp } from '@/core/utils/numeric'
 import type {
   FinanceBudgetMirrorRecord,
+  FinanceCategoryMirrorRecord,
   FinanceTransactionMirrorRecord,
   OfflineBudgetInput,
 } from './types'
@@ -133,16 +134,46 @@ export interface BudgetSpendSummary {
   items: BudgetItemSpend[]
 }
 
+/** 依伺服器 id 或本機草稿 clientUuid 反查父分類，跟 categoryRepository.ts::findParentRecord 邏輯
+ *  相同；這裡重複一份純函式版本，避免 categoryRepository.ts（已依賴本檔案的 hasCategoryReference）
+ *  跟本檔案互相 import 形成循環依賴。 */
+function findParentCategory(
+  record: FinanceCategoryMirrorRecord,
+  allCategories: FinanceCategoryMirrorRecord[],
+): FinanceCategoryMirrorRecord | undefined {
+  if (record.parentClientUuid) {
+    return allCategories.find((c) => c.clientUuid === record.parentClientUuid)
+  }
+  if (record.parentServerId != null) {
+    return allCategories.find((c) => c.serverId === record.parentServerId)
+  }
+  return undefined
+}
+
+/** 比照後端 build_budget_category_rollup_ids（app/features/finance/utils/budget_category.py）：
+ *  預算明細若綁的是父分類，花費要把「父分類本身 + 其直接子分類」一併加總；葉子分類（沒有子分類）
+ *  維持只比對自己。分類階層最多兩層（見 finance_category_service.py 的建立驗證），故只找直接子分類即可。 */
+function buildRollupClientUuids(
+  categoryClientUuid: string,
+  categories: FinanceCategoryMirrorRecord[],
+): string[] {
+  const childUuids = categories
+    .filter((c) => findParentCategory(c, categories)?.clientUuid === categoryClientUuid)
+    .map((c) => c.clientUuid)
+  return childUuids.length > 0 ? [categoryClientUuid, ...childUuids] : [categoryClientUuid]
+}
+
 /**
- * 對照後端 finance_budget_service.py::_build_summary。本機分類一律扁平（parent_id 永遠 null，
- * 見 useFinanceCategories.ts 的 mirrorToItem），backend 的 parent/child rollup 天生是 no-op，
- * 這裡直接用 categoryClientUuid 精準比對即可，不用重做 rollup。
+ * 對照後端 finance_budget_service.py::_build_summary，含 build_budget_category_rollup_ids 的父/子
+ * 分類 rollup：預算明細綁父分類時，子分類底下的交易也要算進這個明細的花費，不能只精準比對
+ * categoryClientUuid（本機分類支援使用者自建父子階層，見 CategoryFormDialog.vue 的父分類選擇）。
  *
  * 捨入順序照後端：totalSpent 是「各分類原始加總後才捨入一次」，不是「各分類已捨入金額再加總」。
  */
 export function computeSummary(
   budget: FinanceBudgetMirrorRecord,
   transactions: FinanceTransactionMirrorRecord[],
+  categories: FinanceCategoryMirrorRecord[],
   now: Date = new Date(),
 ): BudgetSpendSummary {
   const period = getCurrentPeriod(budget.periodType, budget.billingStartDay, now)
@@ -151,10 +182,12 @@ export function computeSummary(
 
   let totalSpentRaw = 0
   const items: BudgetItemSpend[] = budget.items.map((item) => {
+    const rollupClientUuids = buildRollupClientUuids(item.categoryClientUuid, categories)
     const spentRaw = transactions
       .filter((tx) => {
         if (tx.transactionType !== 'expense') return false
-        if (tx.categoryClientUuid !== item.categoryClientUuid) return false
+        if (tx.categoryClientUuid == null) return false
+        if (!rollupClientUuids.includes(tx.categoryClientUuid)) return false
         const txMs = new Date(tx.transactionAt).getTime()
         return txMs >= startMs && txMs < endMs
       })

@@ -171,8 +171,22 @@ export function useFinanceCategories(
       return true
     }
 
+    // 已同步但仍讀本機鏡像（PWA standalone 等）時，父分類下拉選單的選項來自本機鏡像的合成 id
+    // （見 mirrorToItem），打 API 前要換回真正的伺服器 id；比照 updateCategory／deleteCategory
+    // 同一套判斷。少了這段會直接把合成 id（例如 -1449472727）當成 parent_id 送給後端，後端找
+    // 不到對應分類，回傳 404「找不到父層分類」。
+    let parentId = data.parent_id
+    if (accessMode.shouldReadLocalMirror.value && data.parent_id != null) {
+      const resolved = await resolveServerId(data.parent_id)
+      if (resolved == null) {
+        ElMessage.error('找不到父分類或尚未完成同步，請稍後再試')
+        return false
+      }
+      parentId = resolved
+    }
+
     try {
-      const response = await financeCategoryAPI.create(data)
+      const response = await financeCategoryAPI.create({ ...data, parent_id: parentId })
       if (!response.result || !response.data) {
         ElMessage.error(response.message || '分類新增失敗')
         return false

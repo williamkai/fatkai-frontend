@@ -216,10 +216,13 @@ export async function updateCategory(
   return updated
 }
 
-/** 比照後端 has_delete_references：仍被交易或預算明細引用的分類不可刪除 */
+/** 比照後端 has_delete_references：仍被交易或預算明細引用的分類不可刪除。交易要排除 pending_delete
+ *  （本機模式的軟刪除，見 transactionRepository.ts::deleteTransaction）——比照後端這次修過的同一個
+ *  bug：曾經沒排除已刪除的交易，導致刪光引用某分類的交易後，分類仍被誤判成「still referenced」
+ *  永遠刪不掉。budget item 沒有軟刪除機制，不用比照處理。 */
 export async function hasReferences(clientUuid: string): Promise<boolean> {
   const count = await offlineDb.financeTransactionMirror
-    .filter((tx) => tx.categoryClientUuid === clientUuid)
+    .filter((tx) => tx.categoryClientUuid === clientUuid && tx.syncStatus !== 'pending_delete')
     .count()
   if (count > 0) return true
   return hasBudgetCategoryReference(clientUuid)

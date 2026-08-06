@@ -149,7 +149,7 @@ describe('useExerciseSelector（shouldUseLocalMirror = false：已同步線上�
     selector.unmount()
   })
 
-  it('關鍵字輸入採 debounce，清空、部位 chip 與切換 scope 立即搜尋（flush）', () => {
+  it('關鍵字輸入採 debounce，清空與部位 chip 立即搜尋（flush）', () => {
     const selector = mountSelector()
 
     selector.state.onKeywordInput('胸推')
@@ -169,12 +169,14 @@ describe('useExerciseSelector（shouldUseLocalMirror = false：已同步線上�
     selector.state.handleChipClick('腿')
     expect(mocks.flush).toHaveBeenCalledTimes(2)
 
-    selector.state.handleToggleScope()
-    expect(selector.state.queryParams.scope).toBe('mine')
-    expect(mocks.flush).toHaveBeenCalledTimes(3)
-
     selector.state.triggerSearch(true)
-    expect(mocks.flush).toHaveBeenCalledTimes(4)
+    expect(mocks.flush).toHaveBeenCalledTimes(3)
+    selector.unmount()
+  })
+
+  it('不對外提供 scope 切換：新增到訓練任務的挑選流程一律鎖定 smart', () => {
+    const selector = mountSelector()
+    expect(selector.state).not.toHaveProperty('handleToggleScope')
     selector.unmount()
   })
 

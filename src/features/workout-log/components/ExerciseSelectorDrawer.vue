@@ -3,7 +3,7 @@
 import { isIconImageUrlString } from '@/core/utils/iconDisplay'
 import { resolveApiUrl } from '@/core/utils/url'
 import { resolveExercisePartIcon } from '@/features/exercise-library/constants/exercisePartIcons'
-import type { ExerciseItem, ExerciseScope } from '@/features/exercise-library/types'
+import type { ExerciseItem } from '@/features/exercise-library/types'
 import { useExerciseSelector } from '../composables/useExerciseSelector'
 
 /** 優先顯示動作本身上傳的圖片，同 ExerciseCard.vue／ExerciseListItem.vue 的慣例；沒有才退回部位圖示 */
@@ -32,7 +32,6 @@ const {
   submitForm,
   onKeywordInput,
   handleChipClick,
-  handleToggleScope,
   triggerSearch,
 } = useExerciseSelector(toRef(props, 'visible'))
 
@@ -46,12 +45,6 @@ const BODY_PARTS = [
   { label: '核心', value: '核心' },
   { label: '有氧', value: '有氧' },
 ]
-
-const SCOPE_CONFIG: Record<ExerciseScope, { label: string; desc: string; placeholder: string }> = {
-  smart: { label: '✨ 智慧', desc: '優先顯示我的動作', placeholder: '搜尋動作...' },
-  mine: { label: '👤 我的', desc: '只顯示我的自訂動作', placeholder: '搜尋我的私房動作...' },
-  all: { label: '🌐 全部', desc: '搜尋完整資料庫', placeholder: '搜尋完整資料庫...' },
-}
 
 const handleSelect = (ex: ExerciseItem): void => {
   emit('select', ex)
@@ -96,22 +89,12 @@ const close = (): void => {
         <div class="mb-3">
           <BaseListToolbar
             :keyword="queryParams.keyword || ''"
-            :placeholder="SCOPE_CONFIG[queryParams.scope || 'smart'].placeholder"
+            placeholder="搜尋動作..."
             :show-view-mode="false"
             class="bg-black/5! dark:bg-white/5! border-none! p-1! rounded-2xl!"
             @update:keyword="onKeywordInput"
             @search="triggerSearch(true)"
           >
-            <template #search-append>
-              <button
-                type="button"
-                :aria-label="`切換動作範圍，目前為 ${SCOPE_CONFIG[queryParams.scope || 'smart'].label}`"
-                class="text-[10px] font-black px-2 py-1 rounded-lg bg-white/80 dark:bg-zinc-800 shadow-sm text-gray-500 uppercase tracking-tighter"
-                @click="handleToggleScope"
-              >
-                {{ SCOPE_CONFIG[queryParams.scope || 'smart'].label }}
-              </button>
-            </template>
             <template #actions><span /></template>
           </BaseListToolbar>
         </div>
