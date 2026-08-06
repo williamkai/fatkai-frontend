@@ -6,6 +6,7 @@ const {
   queryParams,
   fetchFoods,
   handleSearch,
+  dietSearchKeywords,
   handleDelete,
   showFormDialog,
   editingFood,
@@ -62,6 +63,7 @@ const viewMode = ref<'grid' | 'list'>('grid')
       v-model:sort-by="queryParams.sort_by"
       v-model:order="queryParams.order"
       v-model:view-mode="viewMode"
+      :diet-search-keywords="dietSearchKeywords"
       @search="handleSearch"
     />
 

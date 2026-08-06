@@ -300,6 +300,51 @@ describe('useExerciseLibraryPage（shouldReadLocalMirror = true：離線瀏覽�
       ['draft-mine', 'private-mine'].sort(),
     )
 
+    // all 是「所有公開」∪「我的私人」的聯集，private-mine 不會因為是私人就被排除在 all 之外
+    page.state.queryParams.scope = 'all'
+    page.state.handleSearch()
+    await flushPromises()
+    expect(page.state.exerciseList.value.map((e) => e.client_uuid).sort()).toEqual(
+      ['draft-mine', 'private-mine', 'public-other'].sort(),
+    )
+
+    page.unmount()
+  })
+
+  it('mine scope 對照後端 _filter_mine_scope：我的私人 + 自己建立但還沒被自己 fork 過的公開項目（authStore.user.id 可靠時）', async () => {
+    mocks.authUser.id = 5
+    mocks.listOffline.mockResolvedValue([
+      // 舊資料：建立即分支邏輯上線前，自己建立的公開項目，至今還沒被自己 fork 過
+      createExerciseRecord({
+        clientUuid: 'my-public-unforked',
+        serverId: 70,
+        isPublic: true,
+        creatorId: 5,
+      }),
+      // 別人建立的公開項目，即使 authStore.user.id 可靠也不該算進 mine
+      createExerciseRecord({
+        clientUuid: 'other-public',
+        serverId: 71,
+        isPublic: true,
+        creatorId: 999,
+      }),
+      createExerciseRecord({
+        clientUuid: 'my-private',
+        serverId: 72,
+        isPublic: false,
+        creatorId: 5,
+      }),
+    ])
+    const page = mountPage()
+    await flushPromises()
+
+    page.state.queryParams.scope = 'mine'
+    page.state.handleSearch()
+    await flushPromises()
+    expect(page.state.exerciseList.value.map((e) => e.client_uuid).sort()).toEqual(
+      ['my-private', 'my-public-unforked'].sort(),
+    )
+
     page.unmount()
   })
 

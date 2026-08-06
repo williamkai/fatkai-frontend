@@ -22,6 +22,8 @@ export interface UseFoodLibraryPageReturn {
   fetchFoods: () => Promise<void>
   handleSearch: () => void
   changePage: (page: number) => void
+  /** 使用者在「飲食紀錄搜尋捷徑」設定的關鍵字，食物庫沿用同一份偏好供快速點選查詢 */
+  dietSearchKeywords: ComputedRef<string[]>
   handleDelete: (id: number) => Promise<boolean | void>
   showFormDialog: Ref<boolean>
   editingFood: Ref<FoodItem | null>
@@ -48,6 +50,7 @@ export function useFoodLibraryPage(): UseFoodLibraryPageReturn {
     SystemModuleCode.FOOD_LIB,
   )
   const foodSync = useFoodCatalogSync()
+  const { dietSearchKeywords, ensureLoaded: ensurePreferencesLoaded } = useUserPreferences()
 
   const {
     foodList: onlineFoodList,
@@ -111,6 +114,8 @@ export function useFoodLibraryPage(): UseFoodLibraryPageReturn {
   const isLocallyDeletable = (clientUuid: string): boolean =>
     localDeletableSet.value.has(clientUuid)
 
+  const authStore = useAuthStore()
+
   /**
    * 不依賴 authStore.user.id 比對：後端 pull sync（GET /v1/food-items/sync）已經只回傳
    * 「公開項目 OR 自己的私人項目」，本機鏡像裡只要 is_public=false 就必定是自己的，
@@ -121,29 +126,43 @@ export function useFoodLibraryPage(): UseFoodLibraryPageReturn {
     !record.isPublic || record.creatorId === null
 
   /**
-   * scope 篩選對照後端 food_item_repo.py 的 _filter_mine_scope／_filter_smart_scope：
-   * - all：純看 is_public
-   * - mine：全部私人的（含本機未推送草稿，這是純前端概念、後端沒有）
-   * - smart：mine ∪（公開項目排除「我已經 Fork 過」的來源）——parentId 只有推送成功後
-   *   才會由伺服器回填（見 mirrorRepository.ts 的 markSynced），推送前的草稿一律是 null，
-   *   不會誤排除任何東西。
+   * 只用來擴充 mine scope，涵蓋「建立即分支上線前的舊資料——自己建立過公開項目，但當時還沒有
+   * 自動分支，至今仍未被自己 Fork 過」這個邊界案例；正常流程下新建立的公開項目都會在同一次操作
+   * 內立刻自動分支，不會落到這裡。依賴 authStore.user.id：GET /v1/users/me 過去曾遺漏這個欄位
+   * （已在後端修復，見 fatkai-api 8d664d3，但截至撰寫時尚未上線到 production）。id 不可靠時
+   * 這裡永遠比對不到，純粹讓 mine scope 少看到這批舊資料，不會誤判、也不影響上面 isMineLocally
+   * 這個完全不靠此欄位的主要判斷。
+   */
+  const isPublicCreatedByMe = (record: FoodCatalogMirrorRecord): boolean =>
+    record.isPublic && record.creatorId === authStore.user?.id
+
+  /**
+   * scope 篩選對照後端 food_item_repo.py 的 _filter_mine_scope／_filter_all_scope／_filter_smart_scope：
+   * - smart：我的私人 ∪（公開排除「我已經 Fork 過」的來源）——parentId 只有推送成功後才會由伺服器
+   *   回填（見 mirrorRepository.ts 的 markSynced），推送前的草稿一律是 null，不會誤排除任何東西。
+   * - mine：同 smart，但公開那段只留「建立者是我自己、且我還沒 Fork 過」的（排除他人建立的公開）。
+   * - all：所有公開 ∪ 我的私人，不做 Fork 排除，單純聯集。
    */
   const scopedClientUuids = computed<Set<string>>(() => {
-    if (localQueryParams.scope === 'mine') {
-      return new Set(localAllRecords.value.filter(isMineLocally).map((r) => r.clientUuid))
-    }
-    if (localQueryParams.scope === 'all') {
-      return new Set(localAllRecords.value.filter((r) => r.isPublic).map((r) => r.clientUuid))
-    }
     const mineRecords = localAllRecords.value.filter(isMineLocally)
     const forkedFromServerIds = new Set(
       mineRecords.map((r) => r.parentId).filter((id): id is number => id !== null),
     )
+    const notYetForkedByMe = (r: FoodCatalogMirrorRecord): boolean =>
+      r.serverId === null || !forkedFromServerIds.has(r.serverId)
+
+    if (localQueryParams.scope === 'mine') {
+      const myPublicNotForked = localAllRecords.value.filter(
+        (r) => isPublicCreatedByMe(r) && notYetForkedByMe(r),
+      )
+      return new Set([...mineRecords, ...myPublicNotForked].map((r) => r.clientUuid))
+    }
+    if (localQueryParams.scope === 'all') {
+      const publicOnes = localAllRecords.value.filter((r) => r.isPublic)
+      return new Set([...publicOnes, ...mineRecords].map((r) => r.clientUuid))
+    }
     const publicOnes = localAllRecords.value.filter(
-      (r) =>
-        r.isPublic &&
-        !isMineLocally(r) &&
-        (r.serverId === null || !forkedFromServerIds.has(r.serverId)),
+      (r) => r.isPublic && !isMineLocally(r) && notYetForkedByMe(r),
     )
     return new Set([...mineRecords, ...publicOnes].map((r) => r.clientUuid))
   })
@@ -278,6 +297,7 @@ export function useFoodLibraryPage(): UseFoodLibraryPageReturn {
 
   onMounted(() => {
     void fetchFoods()
+    void ensurePreferencesLoaded()
   })
 
   return {
@@ -288,6 +308,7 @@ export function useFoodLibraryPage(): UseFoodLibraryPageReturn {
     fetchFoods,
     handleSearch,
     changePage,
+    dietSearchKeywords,
     handleDelete,
     showFormDialog,
     editingFood,

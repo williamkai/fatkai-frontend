@@ -56,6 +56,7 @@ function createFoodListState(): UseFoodLibraryPageReturn {
     fetchFoods: vi.fn(async () => undefined),
     handleSearch: vi.fn(),
     changePage: vi.fn(),
+    dietSearchKeywords: computed(() => []),
     handleDelete: vi.fn(async () => undefined),
     showFormDialog: ref(false),
     editingFood: ref(null),
