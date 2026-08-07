@@ -20,14 +20,14 @@ describe('useHomeHubSections', () => {
   it('依 HUB_GROUP_ORDER 設定排序分組，即使來源順序不同', () => {
     const links = computed<MenuItem[]>(() => [
       { name: '理財', children: [{ name: '記帳理財', path: '/finance' }] },
-      { name: '筆記', children: [{ name: '我的筆記', path: '/note' }] },
+      { name: '筆記/文章', children: [{ name: '我的筆記', path: '/note' }] },
       { name: '紀錄', children: [{ name: '飲食紀錄', path: '/diet-log' }] },
       { name: '資料庫', children: [{ name: '食物資料庫', path: '/food-library' }] },
     ])
 
     const { groups } = useHomeHubSections(links)
 
-    expect(groups.value.map((g) => g.name)).toEqual(['紀錄', '資料庫', '筆記', '理財'])
+    expect(groups.value.map((g) => g.name)).toEqual(['紀錄', '資料庫', '筆記/文章', '理財'])
   })
 
   it('未列在 HUB_GROUP_ORDER 的分組排在最後，彼此間維持原始順序', () => {

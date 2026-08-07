@@ -109,7 +109,7 @@ const loggedInTabs = computed(() => [
   },
   {
     id: 'article',
-    label: '筆記',
+    label: '筆記/文章',
     icon: NAV_ICONS.note,
     isLink: false,
     active: openSheet.value === 'article',
