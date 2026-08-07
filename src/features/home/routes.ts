@@ -10,6 +10,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('./views/HomeView.vue'),
     meta: {
       title: '首頁',
+      description: 'Kai Studio 提供飲食紀錄、健身追蹤、身體數據管理與個人化生活紀錄工具。',
     },
   },
   {
@@ -26,6 +27,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('./views/AboutView.vue'),
     meta: {
       title: '關於',
+      description: '關於 Kai Studio：一個人開發的個人化飲食、健身與生活紀錄平台。',
     },
   },
   {
@@ -34,6 +36,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/features/note/views/PublicNoteListView.vue'),
     meta: {
       title: '公開文章',
+      description: 'Kai Studio 公開文章列表，分享飲食、健身與自我管理相關的紀錄與心得。',
     },
   },
   {
@@ -52,7 +55,10 @@ const routes: RouteRecordRaw[] = [
         path: '', // 預設首頁
         name: 'Guide',
         component: () => import('./views/guide/GuideIntroView.vue'),
-        meta: { title: '新手上路與規範' },
+        meta: {
+          title: '新手上路與規範',
+          description: 'Kai Studio 新手上路指南，快速了解平台功能與使用規範。',
+        },
       },
       {
         path: 'diet',

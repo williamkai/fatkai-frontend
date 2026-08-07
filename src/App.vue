@@ -5,8 +5,10 @@
  */
 import zhTw from 'element-plus/es/locale/lang/zh-tw'
 import { useAppBootstrapSync } from '@/core/offline/useAppBootstrapSync'
+import { useRouteSeoSync } from '@/core/seo/useRouteSeoSync'
 
 useAppBootstrapSync()
+useRouteSeoSync()
 
 onMounted(() => {
   // 僅開發環境輸出，避免正式站揭露 API 基底位址等資訊
@@ -28,7 +30,3 @@ onMounted(() => {
     <RouterView />
   </ElConfigProvider>
 </template>
-
-<style scoped>
-/* 之後這裡可以放全域的 CSS Reset */
-</style>

@@ -7,7 +7,7 @@
     "predev": "npm run sync:vditor-assets",
     "prebuild": "npm run sync:vditor-assets",
     "dev": "vite",
-    "build": "run-p type-check \"build-only {@}\" --",
+    "build": "npm run type-check && npm run build-only",
     "sync:vditor-assets": "node scripts/syncVditorAssets.mjs",
     "preview": "vite preview",
     "build-only": "vite build",
@@ -19,6 +19,7 @@
     "format": "prettier --write --experimental-cli src/"
   },
   "dependencies": {
+    "@unhead/vue": "^3.3.1",
     "apexcharts": "^5.10.4",
     "axios": "^1.13.6",
     "dexie": "^4.4.4",
