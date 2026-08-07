@@ -228,7 +228,7 @@ const loggedOutTabs = computed(() => [
   />
   <BottomNavSheet
     :visible="openSheet === 'article'"
-    title="筆記"
+    title="筆記/文章"
     :items="articleItems"
     @close="closeSheet"
   />
