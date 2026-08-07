@@ -99,7 +99,7 @@ export const desktopNavGroups: MenuGroupDef[] = [
   { name: '更多', itemKeys: ['guide', 'about'] },
   { name: '紀錄', itemKeys: ['dietLog', 'workoutLog', 'bodyMetric'] },
   { name: '資料庫', itemKeys: ['foodLibrary', 'exerciseLibrary'] },
-  { name: '筆記', itemKeys: ['myNote', 'publicArticles'] },
+  { name: '筆記/文章', itemKeys: ['myNote', 'publicArticles'] },
   { name: '理財', itemKeys: ['finance'] },
 ]
 

@@ -139,7 +139,7 @@ describe('application router integration', () => {
 
     expect(router.currentRoute.value.path).toBe('/login')
     expect(mocks.warning).toHaveBeenCalledWith('請先登入')
-    expect(document.title).toBe('登入頁面 | WilliamKai')
+    expect(router.currentRoute.value.meta.title).toBe('登入頁面')
   })
 
   it('登入使用者進入 guest route 時無提示導回首頁', async () => {
@@ -159,7 +159,7 @@ describe('application router integration', () => {
     await router.push('/about')
 
     expect(router.currentRoute.value.path).toBe('/welcome-profile/intro')
-    expect(document.title).toBe('歡迎使用 | WilliamKai')
+    expect(router.currentRoute.value.meta.title).toBe('歡迎使用')
     expect(mocks.warning).not.toHaveBeenCalled()
   })
 
@@ -193,13 +193,13 @@ describe('application router integration', () => {
     )
   })
 
-  it('權限完整時進入功能頁，afterEach 同步頁面標題', async () => {
+  it('權限完整時進入功能頁，路由 meta 帶有頁面標題（供 App.vue 的 useRouteSeoSync 同步頁面標題）', async () => {
     setLoggedIn(UserRole.USER, 'female', [SystemModuleCode.FOOD_LIB])
 
     await router.push('/food-library')
 
     expect(router.currentRoute.value.name).toBe('FoodLibrary')
-    expect(document.title).toBe('食物資料庫 | WilliamKai')
+    expect(router.currentRoute.value.meta.title).toBe('食物資料庫')
     expect(mocks.warning).not.toHaveBeenCalled()
     expect(mocks.error).not.toHaveBeenCalled()
     expect(mocks.alert).not.toHaveBeenCalled()
@@ -210,10 +210,10 @@ describe('application router integration', () => {
 
     await router.push('/admin/users')
     expect(router.currentRoute.value.name).toBe('admin-users')
-    expect(document.title).toBe('用戶管理 | WilliamKai')
+    expect(router.currentRoute.value.meta.title).toBe('用戶管理')
 
     await router.push('/definitely-missing')
     expect(router.currentRoute.value.path).toBe('/')
-    expect(document.title).toBe('首頁 | WilliamKai')
+    expect(router.currentRoute.value.meta.title).toBe('首頁')
   })
 })

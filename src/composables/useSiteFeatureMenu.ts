@@ -24,13 +24,13 @@ export function useSiteFeatureMenu(): ComputedRef<MenuItem[]> {
       return guestLinks
     }
 
-    // 登入後「/」固定顯示品牌歡迎內容，功能入口收斂在 /hub，故此處連到 /hub 而非 /。
-    const authBaseLinks: MenuLeafItem[] = [{ name: '功能', path: '/hub' }]
-    const groups = buildMenuGroups(desktopNavGroups, {
+    // 桌面導覽列的各分群（紀錄／資料庫／筆記…）已能直接前往各功能，不再額外放一個連到
+    // /hub 的「功能」入口——/hub 在桌面寬螢幕上本來就只顯示歡迎詞、要人「從上方導覽列選擇」
+    // （見 HomeHub.vue），對桌面使用者是多餘的重複導覽。/hub 仍保留給手機版底部導覽列
+    // （BottomTabBar.vue 的「功能中心」分頁）單獨使用，跟這份桌面選單資料無關。
+    return buildMenuGroups(desktopNavGroups, {
       hasModule: (code) => authStore.hasModule(code),
       isPwaStandalone: isPwaStandalone.value,
     })
-
-    return [...authBaseLinks, ...groups]
   })
 }

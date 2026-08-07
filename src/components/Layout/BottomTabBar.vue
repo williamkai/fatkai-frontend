@@ -109,7 +109,7 @@ const loggedInTabs = computed(() => [
   },
   {
     id: 'article',
-    label: '筆記',
+    label: '筆記/文章',
     icon: NAV_ICONS.note,
     isLink: false,
     active: openSheet.value === 'article',
@@ -228,7 +228,7 @@ const loggedOutTabs = computed(() => [
   />
   <BottomNavSheet
     :visible="openSheet === 'article'"
-    title="筆記"
+    title="筆記/文章"
     :items="articleItems"
     @close="closeSheet"
   />

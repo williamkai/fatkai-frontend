@@ -15,7 +15,7 @@ export interface UseHomeHubSectionsReturn {
 const HUB_GROUP_ORDER: Record<string, number> = {
   紀錄: 0,
   資料庫: 1,
-  筆記: 2,
+  '筆記/文章': 2,
   理財: 3,
 }
 

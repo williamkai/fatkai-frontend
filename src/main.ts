@@ -1,9 +1,10 @@
 /**
- * 應用程式進入點：建立 Vue 實例、註冊 Pinia（含持久外掛）與 Vue Router，最後掛載至 `#app`。
+ * 應用程式進入點：建立 Vue 實例、註冊 Pinia（含持久外掛）、Vue Router 與 Unhead，最後掛載至 `#app`。
  */
 import { createPinia } from 'pinia'
 import piniaPluginPersistedstate from 'pinia-plugin-persistedstate'
 import { createApp } from 'vue'
+import { createHead } from '@unhead/vue/client'
 import App from './App.vue'
 import './assets/main.css'
 import router from './router'
@@ -18,13 +19,17 @@ import { useAuthStore } from '@/stores/auth'
 
 const app = createApp(App)
 const pinia = createPinia()
+const head = createHead()
 
 pinia.use(piniaPluginPersistedstate)
 
 app.use(pinia)
+app.use(head)
 
-// --- 新增：注入 auth 處理邏輯到 HTTP Client ---
-const authStore = useAuthStore()
+// --- 注入 auth 處理邏輯到 HTTP Client ---
+// --- 修正 1：在元件外部使用 Store，必須明確傳入 pinia 實例 ---
+const authStore = useAuthStore(pinia)
+
 request.setAuthHandlers({
   onRefreshSuccess: (data) => {
     authStore.refreshSuccess(data.user)

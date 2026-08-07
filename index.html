@@ -11,19 +11,32 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
 
     <title>Kai Studio | 個人飲食健身紀錄</title>
-
     <meta
       name="description"
       content="Kai Studio - 專屬於你的個人化數位整合平台，紀錄飲食、追蹤體態。"
     />
+
+    <!-- 新增：集中 SEO 權重，定義標準網址 -->
+    <link rel="canonical" href="https://fatkai.idv.tw/" />
+
+    <!-- 修改：補全 Open Graph 的絕對路徑網址與縮圖 -->
     <meta property="og:type" content="website" />
     <meta property="og:title" content="Kai Studio | 個人飲食健身紀錄" />
     <meta
       property="og:description"
       content="Kai Studio - 專屬於你的個人化數位整合平台，紀錄飲食、追蹤體態。"
     />
+    <meta property="og:url" content="https://fatkai.idv.tw/" />
+    <meta property="og:image" content="https://fatkai.idv.tw/og-image.png" />
   </head>
   <body>
+    <!-- 新增：未啟用 JS 或純文字爬蟲的優雅降級 -->
+    <noscript>
+      <strong
+        >很抱歉，Kai Studio 需要啟用 JavaScript 才能正常運作。請在瀏覽器設定中啟用後重試。</strong
+      >
+    </noscript>
+
     <div id="app"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>

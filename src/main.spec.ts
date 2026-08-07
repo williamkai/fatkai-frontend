@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => {
   const pinia = {
     use: vi.fn(),
   }
+  const head = Symbol('head')
   const authStore = {
     isLoggedIn: false,
     logout: vi.fn(),
@@ -24,9 +25,11 @@ const mocks = vi.hoisted(() => {
     authHandlers: null as AuthHandlers | null,
     authStore,
     createApp: vi.fn(() => app),
+    createHead: vi.fn(() => head),
     createPinia: vi.fn(() => pinia),
     error: vi.fn(),
     getMe: vi.fn(),
+    head,
     persistedstate: Symbol('persistedstate'),
     pinia,
     refreshTokenIfSessionDriftedOnUserDetail: vi.fn(() => Promise.resolve()),
@@ -55,6 +58,9 @@ vi.mock('pinia', async (importOriginal) => {
 
 vi.mock('pinia-plugin-persistedstate', () => ({
   default: mocks.persistedstate,
+}))
+vi.mock('@unhead/vue/client', () => ({
+  createHead: mocks.createHead,
 }))
 vi.mock('./App.vue', () => ({ default: { name: 'AppStub' } }))
 vi.mock('./router', () => ({ default: mocks.router }))
@@ -122,9 +128,11 @@ describe('application bootstrap', () => {
 
     expect(mocks.createApp).toHaveBeenCalledTimes(1)
     expect(mocks.createPinia).toHaveBeenCalledTimes(1)
+    expect(mocks.createHead).toHaveBeenCalledTimes(1)
     expect(mocks.pinia.use).toHaveBeenCalledWith(mocks.persistedstate)
     expect(mocks.app.use).toHaveBeenNthCalledWith(1, mocks.pinia)
-    expect(mocks.app.use).toHaveBeenNthCalledWith(2, mocks.router)
+    expect(mocks.app.use).toHaveBeenNthCalledWith(2, mocks.head)
+    expect(mocks.app.use).toHaveBeenNthCalledWith(3, mocks.router)
     expect(mocks.getMe).not.toHaveBeenCalled()
     expect(mocks.setAuthHandlers).toHaveBeenCalledTimes(1)
   })

@@ -43,9 +43,8 @@ describe('useSiteFeatureMenu', () => {
     const links = useSiteFeatureMenu().value
 
     // 「公開文章」不需模組權限，併入筆記群組後即使沒開通 NOTE 模組也會顯示。
-    expect(links.map((link) => link.name)).toEqual(['功能', '更多', '筆記'])
-    expect(findGroup(links, '功能')).toMatchObject({ path: '/hub' })
-    expect(findGroup(links, '筆記')).toMatchObject({
+    expect(links.map((link) => link.name)).toEqual(['更多', '筆記/文章'])
+    expect(findGroup(links, '筆記/文章')).toMatchObject({
       children: [{ name: '公開文章', path: '/articles' }],
     })
     expect(findGroup(links, '理財')).toBeUndefined()
@@ -99,7 +98,7 @@ describe('useSiteFeatureMenu', () => {
     expect(findGroup(links, '資料庫')?.children?.map((child) => child.path)).toEqual([
       '/exercise-library',
     ])
-    expect(findGroup(links, '筆記')?.children?.[0]?.path).toBe('/note')
+    expect(findGroup(links, '筆記/文章')?.children?.[0]?.path).toBe('/note')
     expect(findGroup(links, '理財')?.children?.[0]?.path).toBe('/finance')
   })
 })
