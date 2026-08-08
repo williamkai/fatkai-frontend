@@ -33,6 +33,7 @@ const mocks = vi.hoisted(() => ({
   pushFinanceBudget: vi.fn(),
   pushFinanceGoal: vi.fn(),
   pushFinanceTransaction: vi.fn(),
+  markServerAvailable: vi.fn(),
 }))
 
 vi.mock('./syncStatusApi', () => ({
@@ -46,6 +47,13 @@ vi.mock('@/stores/auth', () => ({
 }))
 vi.mock('@/stores/syncSettings', () => ({
   useSyncSettingsStore: () => ({ isSyncEnabled: mocks.isSyncEnabled }),
+}))
+vi.mock('@/stores/serverAvailability', () => ({
+  useServerAvailabilityStore: () => ({
+    isServerAvailable: true,
+    markServerAvailable: mocks.markServerAvailable,
+    markServerUnavailable: vi.fn(),
+  }),
 }))
 vi.mock('@/features/body-metric/offline/pullSync', () => ({
   SYNC_MODULE_KEY: 'bodyMetric',
@@ -146,6 +154,14 @@ describe('checkAndSyncAllModules', () => {
     await checkAndSyncAllModules()
 
     expect(mocks.syncDietLog).not.toHaveBeenCalled()
+  })
+
+  it('checkpoint API 打得通就標記伺服器可用，不管 result 是什麼', async () => {
+    mocks.getStatus.mockResolvedValueOnce(statusResponse({ modules: [] }))
+
+    await checkAndSyncAllModules()
+
+    expect(mocks.markServerAvailable).toHaveBeenCalledTimes(1)
   })
 
   it('本機尚無游標且伺服器端有資料：呼叫對應模組的 syncFromServer', async () => {

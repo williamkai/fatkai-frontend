@@ -310,6 +310,7 @@
     "useRestTimer": true,
     "useRoute": true,
     "useRouter": true,
+    "useServerAvailabilityStore": true,
     "useSiteFeatureMenu": true,
     "useSiteGuideModuleCta": true,
     "useSlots": true,

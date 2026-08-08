@@ -177,6 +177,7 @@ declare global {
   const useRestTimer: typeof import('./features/workout-log/composables/useRestTimer').useRestTimer
   const useRoute: typeof import('vue-router').useRoute
   const useRouter: typeof import('vue-router').useRouter
+  const useServerAvailabilityStore: typeof import('./stores/serverAvailability').useServerAvailabilityStore
   const useSiteFeatureMenu: typeof import('./composables/useSiteFeatureMenu').useSiteFeatureMenu
   const useSiteGuideModuleCta: typeof import('./features/home/composables/useSiteGuide').useSiteGuideModuleCta
   const useSlots: typeof import('vue').useSlots

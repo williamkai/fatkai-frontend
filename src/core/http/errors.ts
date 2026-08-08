@@ -25,3 +25,14 @@ export class AppError extends Error {
     this.handled = opts.handled
   }
 }
+
+/** 閘道回報後端不可用：後端行程掛掉但前面還有 reverse proxy／雲端平台閘道擋著時常見的回應碼，
+ *  跟 status===0（完全沒收到回應）同樣代表「連不上真正的伺服器」，只是這種情況 axios 有收到回應。 */
+const GATEWAY_DOWN_STATUSES = [502, 503, 504]
+
+/** 判斷這個錯誤是不是「伺服器連不上」：完全沒收到回應（DNS 失敗／連線被拒絕／逾時，status 0），
+ *  或收到閘道回報的服務不可用。供離線降級判斷（core/offline/useModuleSyncMode.ts 的讀取分流、
+ *  各 Cloud-Synced 模組寫入路徑的斷線 fallback）共用，避免同一個判斷條件在多處各自維護一份。 */
+export function isServerUnreachable(error: unknown): boolean {
+  return error instanceof AppError && (error.status === 0 || GATEWAY_DOWN_STATUSES.includes(error.status))
+}

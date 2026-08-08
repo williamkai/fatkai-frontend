@@ -2,7 +2,7 @@
  * 純函式版的 push queue 邏輯（不依賴 Vue reactivity），供 `useDietLogSync` 使用，
  * 也供 `syncOrchestrator.ts` 在 App 啟動／斷線恢復時呼叫，不需要另外掛載一個 composable 實例。
  */
-import { AppError } from '@/core/http/errors'
+import { AppError, isServerUnreachable } from '@/core/http/errors'
 import { resolveFoodServerId } from '@/features/food-library/offline/pushQueue'
 import { dietLogAPI } from '../api'
 import { listPending, markSynced, removeRecord, setDraftStatus } from './mirrorRepository'
@@ -90,7 +90,7 @@ export async function pushDietLogDraft(draft: DietLogMirrorRecord): Promise<Diet
       await removeRecord(draft.clientUuid)
       return 'ok'
     }
-    if (error instanceof AppError && error.status === 0) return 'network-down'
+    if (isServerUnreachable(error)) return 'network-down'
     if (error instanceof AppError && error.status === 403) {
       await setDraftStatus(draft.clientUuid, 'blocked')
       return 'skip'

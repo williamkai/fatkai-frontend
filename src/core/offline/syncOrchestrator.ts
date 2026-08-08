@@ -8,6 +8,7 @@
  * onMounted／shouldUseOnlinePath 變動時重複觸發，避免每次進頁面都打一次 API。
  */
 import { useAuthStore } from '@/stores/auth'
+import { useServerAvailabilityStore } from '@/stores/serverAvailability'
 import { useSyncSettingsStore } from '@/stores/syncSettings'
 import { SystemModuleCode } from '@/core/types'
 import { offlineDb } from './db'
@@ -219,6 +220,9 @@ export async function checkAndSyncAllModules(): Promise<void> {
   if (!isPwaStandaloneNow() && !hasPwaIndependentModule()) return
 
   const res = await syncStatusAPI.getStatus()
+  // 打得到這支 checkpoint API 就代表伺服器連得上（見 stores/serverAvailability.ts）；不管業務結果
+  // res.result 是什麼，HTTP 往返本身沒有拋出例外就足以證明連線恢復，讓其餘模組跟著切回線上路徑。
+  useServerAvailabilityStore().markServerAvailable()
   if (!res.result || !res.data) return
 
   for (const item of res.data.modules) {

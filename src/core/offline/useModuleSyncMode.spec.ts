@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { SystemModuleCode } from '@/core/types'
 import { useAuthStore } from '@/stores/auth'
+import { useServerAvailabilityStore } from '@/stores/serverAvailability'
 import { useSyncSettingsStore } from '@/stores/syncSettings'
 import { useModuleSyncMode, type UseModuleSyncModeReturn } from './useModuleSyncMode'
 
@@ -109,6 +110,34 @@ describe('useModuleSyncMode', () => {
     expect(withCloud.mode.value).toBe('synced')
     expect(withCloud.shouldReadLocalMirror.value).toBe(false)
     unmount2()
+  })
+
+  it('已同步模組但伺服器連不上：PWA 裝置暫時也強制讀本機鏡像，避免寫入 fallback 後畫面看不到', () => {
+    loginWithModules([SystemModuleCode.BODY_METRIC])
+    useSyncSettingsStore().setSyncEnabled(SystemModuleCode.BODY_METRIC, true)
+    mocks.shouldUseLocalMirror.value = false
+    const { state, unmount } = mountMode(SystemModuleCode.BODY_METRIC)
+    expect(state.mode.value).toBe('synced')
+    expect(state.shouldReadLocalMirror.value).toBe(false)
+
+    useServerAvailabilityStore().markServerUnavailable()
+    expect(state.shouldReadLocalMirror.value).toBe(true)
+
+    useServerAvailabilityStore().markServerAvailable()
+    expect(state.shouldReadLocalMirror.value).toBe(false)
+    unmount()
+  })
+
+  it('非 PWA standalone：伺服器連不上也不強制讀本機鏡像（本機鏡像本來就沒有背景同步寫入過）', () => {
+    loginWithModules([SystemModuleCode.BODY_METRIC])
+    useSyncSettingsStore().setSyncEnabled(SystemModuleCode.BODY_METRIC, true)
+    mocks.isPwaStandalone.value = false
+    mocks.shouldUseLocalMirror.value = false
+    useServerAvailabilityStore().markServerUnavailable()
+    const { state, unmount } = mountMode(SystemModuleCode.BODY_METRIC)
+
+    expect(state.shouldReadLocalMirror.value).toBe(false)
+    unmount()
   })
 
   it('非 PWA standalone：即使有權限且同步開關關閉，一律強制 synced，不看開關（本機儲存只有 PWA 才合理擁有）', () => {

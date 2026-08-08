@@ -23,6 +23,7 @@
 | 記帳理財本機模式（隱私） | 🟢 完成並已接上畫面 | 三態控制，見 4.5 |
 | 統計分析（本機計算） | 🟢 完成 | `analytics/offline/insightsCompute.ts` 等，逐函式對照後端 use case，本地優先裝置不必打 API |
 | 離線韌性（斷線降級、恢復後補同步） | 🟢 完成，**僅限 PWA standalone 裝置** | 全模組統一由 `syncOrchestrator.ts` + `useAppBootstrapSync.ts` 觸發；一般瀏覽器分頁斷線時直接讓 API 呼叫失敗顯示錯誤，不降級寫本地，見「三、架構總覽」 |
+| 「網路正常但伺服器掛了」的降級（跟純粹斷線是兩種不同情境） | 🟢 完成，**僅限 PWA standalone 裝置** | `stores/serverAvailability.ts` 全站共用訊號，體態/飲食/健身三個模組的建立/更新/刪除一致處理，見「三、架構總覽」與「五、伺服器不可用降級」 |
 | 效能（本機資料不重打 API） | 🟢 完成 | `shouldReadLocalMirror` 為真時，畫面一律讀 Dexie 本地鏡像，不打 API |
 | 統一設定介面 | 🟢 完成 | `SyncSettingsForm.vue` 涵蓋全部模組，記帳理財為三態控制 |
 
@@ -34,7 +35,12 @@
 
 - **讀取分流**：`useModuleSyncMode(moduleCode)` 回傳 `shouldReadLocalMirror`——沒有模組權限、或（僅限 PWA standalone 裝置）使用者手動關閉同步時強制讀本地；已同步時才看裝置的全域讀取偏好（`useLocalMirrorPreference`）。畫面（views/composables）一律用這個旗標在「本地 Dexie 查詢」與「原本的線上 API」之間切換，兩條路徑並存、互不影響。`mode` 本身的三態判斷細節見下方獨立條目。
 - **背景同步**：全站唯一自動觸發點是 `syncOrchestrator.ts::checkAndSyncAllModules()`，由 `useAppBootstrapSync.ts` 在 App 啟動、連線恢復、登入狀態由否轉是這三個時機各觸發一次。流程是「先 push 本機待送出的草稿 → 打一次 `/v1/sync/status` checkpoint → 只對游標落後且使用者開啟同步的模組才 pull」。各模組頁面不再各自於 `onMounted` 重複觸發。**`MODULE_SYNC_TABLE` 六個模組（體態/飲食/健身/食物庫/動作庫/記帳）現在全部都有 `requiresPwaStandalone: true`**：非 PWA standalone 裝置一律整批跳過，完全不寫入本地 Dexie。
-- **建立/更新/刪除的寫入路徑**（跟上面的「讀取分流」是不同的程式碼路徑，各自獨立）：體態/飲食/健身三個模組各自的 `useXxxSync.ts` 有一個獨立的 `shouldUseOnlinePath`，原本只看 `isOnline && isSyncEnabled`（斷線或關掉同步開關就直接寫本地 Dexie 草稿，跟 `useModuleSyncMode` 完全無關）。現在改成：**非 PWA standalone 裝置一律強制 `shouldUseOnlinePath = true`**，不管 `isOnline`/`isSyncEnabled` 是什麼值，一律嘗試打 API；真的斷線就讓 API 呼叫本身失敗、顯示錯誤，不 fallback 寫本地。體態紀錄另外有一層「API 呼叫中途偵測到連不上伺服器（`AppError.status===0`）就降級寫本地」的 `onNetworkDown` 回呼（`useBodyMetricPage.ts` 的 `mutationOptions`），非 PWA 裝置也不會註冊這個回呼，同樣的斷線情境下只會顯示錯誤 toast，不寫本地。記帳理財（Finance）不需要另外處理——它的建立/更新/刪除從一開始就只看 `useFinanceAccessMode().isLocalOnly`（即 `useModuleSyncMode` 的 `mode`），已經被下面這條規則涵蓋。
+- **建立/更新/刪除的寫入路徑**（跟上面的「讀取分流」是不同的程式碼路徑，各自獨立）：體態/飲食/健身三個模組各自的 `useXxxSync.ts` 有一個獨立的 `shouldUseOnlinePath`，原本只看 `isOnline && isSyncEnabled`（斷線或關掉同步開關就直接寫本地 Dexie 草稿，跟 `useModuleSyncMode` 完全無關）。現在改成：**非 PWA standalone 裝置一律強制 `shouldUseOnlinePath = true`**，不管 `isOnline`/`isSyncEnabled` 是什麼值，一律嘗試打 API；真的斷線就讓 API 呼叫本身失敗、顯示錯誤，不 fallback 寫本地。**PWA standalone 裝置**：`shouldUseOnlinePath` 額外多看 `serverAvailabilityStore.isServerAvailable`（見下方「伺服器不可用降級」），三個模組的建立/更新/刪除（`useDietLog.ts`／`useWorkoutLog.ts`／`useBodyMetric.ts`）在線上直送失敗時，若判定是「連不上伺服器」（見下方），一律降級改寫本機草稿、跳「目前連不上伺服器，已先存在本機，恢復連線後自動同步」的警告，不再是單純顯示錯誤、資料哪裡都沒存到。記帳理財（Finance）不需要另外處理——它的建立/更新/刪除從一開始就只看 `useFinanceAccessMode().isLocalOnly`（即 `useModuleSyncMode` 的 `mode`），已經被下面這條規則涵蓋。
+- **伺服器不可用降級**（`stores/serverAvailability.ts`，2026-08-09 補上）：起因是「網路正常但伺服器暫時掛了（例如維護重啟）」這種情境過去沒有被正確處理——舊版只有體態紀錄有 `onNetworkDown` fallback，且只認 `AppError.status===0`（axios 完全沒收到回應），飲食/健身紀錄完全沒有這層 fallback，線上直送失敗就只顯示錯誤、資料不會落地在任何地方；就算落地了，畫面讀取（`shouldReadLocalMirror`）跟寫入（`shouldUseOnlinePath`）是兩條互不相干的判斷，寫入 fallback 成功也不保證畫面看得到剛寫入的本機資料。現在的設計：
+  - `core/http/errors.ts::isServerUnreachable(error)` 統一判斷「連不上伺服器」：`status===0`（完全沒收到回應）或 `502/503/504`（閘道回報後端不可用，常見於後端行程掛掉但前面還有 reverse proxy／雲端平台閘道擋著的情況）。
+  - `stores/serverAvailability.ts` 是全站共用的單一訊號（Pinia store，不持久化），任一模組偵測到 `isServerUnreachable()` 就呼叫 `markServerUnavailable()`，讓其餘模組（不只是偵測到的那個）一起降級，不用各自也踩到一次失敗才反應過來。
+  - 讀取分流（`useModuleSyncMode.ts` 的 `shouldReadLocalMirror`）與寫入路徑（各模組 `shouldUseOnlinePath`）都吃這個訊號：伺服器不可用時 PWA 裝置暫時強制讀本機鏡像，跟寫入 fallback 寫進去的本機草稿在畫面上是同一份資料，不會出現「寫進去但畫面沒變化」的落差。
+  - 恢復：`syncOrchestrator.ts::checkAndSyncAllModules()` 只要打得通 `/v1/sync/status` checkpoint（不管業務 `result` 是什麼）就呼叫 `markServerAvailable()`；`useAppBootstrapSync.ts` 在偵測到降級時額外啟動一個 15 秒的背景重試迴圈（呼叫同一支 `checkAndSyncAllModules()`），打通的那一刻自動停止，不用使用者重新整理或手動按「立即同步」。
 - **`useModuleSyncMode(moduleCode)` 的 `mode` 三態判斷**：非 PWA standalone 裝置只要有模組權限，`mode` 一律強制是 `synced`，完全不看 `syncSettingsStore` 的同步開關——本機儲存（Dexie）只有已安裝 PWA 才有正當理由持有，讓一般分頁切成本機模式只會讀到背景同步從未寫入過的空表，或讓既有伺服器資料在畫面上憑空消失（Finance 沒有反向下載）。對應地，`SyncSettingsForm.vue`（`/user/profile` 設定頁）在非 PWA 分頁完全不顯示各模組的同步開關與「立即同步」按鈕，改顯示說明文字，避免使用者手動切換一個沒有作用、甚至會弄壞畫面的選項。
 - **PWA Onboarding**：`features/onboarding/useSyncPreferenceOnboarding.ts` 只詢問 4 個模組（體態/飲食/健身/記帳）要不要同步；食物庫/動作庫是公開 Wiki 目錄快取，同步開關預設一律開啟、不獨立詢問使用者（見該檔案 `ASKED_MODULES` 註解）。維持 `useIsPwaStandalone.ts` 開頭記載的架構原則：本機儲存只有 PWA 才需要，一般瀏覽器分頁不管是背景同步還是建立/更新/刪除，一律不寫入本地 Dexie。
 
@@ -42,7 +48,7 @@
 
 ### 4.1 體態紀錄（Body Metric）—— 既有功能，作為範本
 
-作為其餘模組的範本，`offline/` 結構是後續模組的複製對象。**非 PWA standalone 裝置**：背景同步整批跳過（`requiresPwaStandalone`），建立/更新/刪除的 `shouldUseOnlinePath` 強制為 `true`（見「三、架構總覽」），`useBodyMetricPage.ts` 的 `onNetworkDown` 斷線降級回呼也不會註冊——一般瀏覽器分頁斷線時直接讓 API 失敗顯示錯誤，不會寫入本地 Dexie。
+作為其餘模組的範本，`offline/` 結構是後續模組的複製對象。**非 PWA standalone 裝置**：背景同步整批跳過（`requiresPwaStandalone`），建立/更新/刪除的 `shouldUseOnlinePath` 強制為 `true`（見「三、架構總覽」），`useBodyMetricPage.ts` 的 `onNetworkDown` 斷線降級回呼也不會註冊——一般瀏覽器分頁斷線時直接讓 API 失敗顯示錯誤，不會寫入本地 Dexie。**PWA standalone 裝置**：`onNetworkDown` 判斷條件已從單純 `status===0` 擴大成 `isServerUnreachable()`（含 502/503/504），觸發時同步呼叫 `markServerUnavailable()`（見「三、架構總覽」的「伺服器不可用降級」）。
 
 ### 4.2 食物庫 / 動作庫（Food Library / Exercise Library）—— 完成並已接上畫面
 
@@ -54,7 +60,7 @@
 ### 4.3 飲食紀錄（Diet Log）—— 完成並已接上畫面
 
 - **後端**：`GET /v1/diet-logs/sync`，建立端點補上冪等 `client_uuid`。
-- **前端**：`offline/{types,mirrorRepository,pullSync,nutritionCalculator}.ts` + `composables/useDietLogSync.ts`；`useDietLog.ts` / `useDietLogManagerFlow.ts` 已接上本地優先讀寫（`liveQuery` 即時反映 Dexie 異動，不用手動 refetch）。**非 PWA standalone 裝置**：背景同步跳過，`shouldUseOnlinePath` 強制為 `true`，斷線時 API 失敗只顯示錯誤 toast，不寫入本地 Dexie。
+- **前端**：`offline/{types,mirrorRepository,pullSync,nutritionCalculator}.ts` + `composables/useDietLogSync.ts`；`useDietLog.ts` / `useDietLogManagerFlow.ts` 已接上本地優先讀寫（`liveQuery` 即時反映 Dexie 異動，不用手動 refetch）。**非 PWA standalone 裝置**：背景同步跳過，`shouldUseOnlinePath` 強制為 `true`，斷線時 API 失敗只顯示錯誤 toast，不寫入本地 Dexie。**PWA standalone 裝置**：`createBatchLog`／`updateLog`／`deleteLog` 線上直送因連不上伺服器（`isServerUnreachable()`）失敗時，比照體態紀錄降級改寫本機草稿（見「三、架構總覽」的「伺服器不可用降級」），不再是單純顯示錯誤、紀錄哪裡都沒存到。
 - **離線建立時的兩案 Fork 邏輯**（已對照後端 Fork 機制驗證）：
   - **情況 A**：挑選本機已快取的公開/私人食物項目 → 直接用伺服器 id 建立紀錄，後端既有的 `fork_food_item` 邏輯照常自動 Fork。
   - **情況 B**：手打全新食物（本地找不到）→ 先用冪等建立把這個食物項目本身推上去拿 id（`resolveFoodServerId`，內部就是呼叫 4.2 的 `pushFoodDraft`），再用該 id 建立飲食紀錄。
@@ -63,7 +69,7 @@
 ### 4.4 健身紀錄（Workout Log）—— 完成並已接上畫面
 
 - **後端**：`GET /v1/workout-sessions/sync`。修正了一個既有 bug：`WorkoutService.update_session` 原本只有 session 層級欄位變動時才會更新 `updated_at`，若只改了 sets（訓練組數），`updated_at` 不會前進，導致以 `since` 游標拉取增量時會漏掉「只改了 sets」的更新——已修正為只要 `sets` 有變動就一併更新 `updated_at`。
-- **前端**：`offline/{types,mirrorRepository,pullSync}.ts` + `composables/useWorkoutLogSync.ts`；`useWorkoutLog.ts` 已接上本地優先讀寫（同樣用 `liveQuery`）。Session + Sets 視為一個整包同步單位（`update_session` 本來就是整批刪除重建 sets，per-set 身分本來就不穩定，所以不對 WorkoutSet 單獨做同步識別）。**非 PWA standalone 裝置**：背景同步跳過，`shouldUseOnlinePath` 強制為 `true`，斷線時 API 失敗只顯示錯誤 toast，不寫入本地 Dexie。
+- **前端**：`offline/{types,mirrorRepository,pullSync}.ts` + `composables/useWorkoutLogSync.ts`；`useWorkoutLog.ts` 已接上本地優先讀寫（同樣用 `liveQuery`）。Session + Sets 視為一個整包同步單位（`update_session` 本來就是整批刪除重建 sets，per-set 身分本來就不穩定，所以不對 WorkoutSet 單獨做同步識別）。**非 PWA standalone 裝置**：背景同步跳過，`shouldUseOnlinePath` 強制為 `true`，斷線時 API 失敗只顯示錯誤 toast，不寫入本地 Dexie。**PWA standalone 裝置**：`createLog`／`updateLog`／`deleteLog` 線上直送因連不上伺服器失敗時，同飲食紀錄降級改寫本機草稿（見 4.3、「三、架構總覽」的「伺服器不可用降級」）。
 
 ### 4.5 記帳理財（Finance）—— 完成並已接上畫面
 
@@ -115,6 +121,7 @@
 - 食物庫/動作庫本機新建項目：撞名時本機草稿在推送前顯示的是「預覽值」，真正的伺服器快照要等推送完成那一刻才產生（見 4.3 的飲食紀錄快照時間點說明）；離線建立到實際同步之間如果剛好撞名，本機預覽的暫時狀態跟最終落地結果本來就可能有時間差，這是離線優先架構本身的特性，不是資料遺失。
 - 食物庫/動作庫目錄快取不支援本機編輯/刪除既有項目（wiki 編輯不在離線功能範圍內）。
 - Note 模組離線功能完全沒有動，尚未處理。
+- 伺服器不可用降級（見「三、架構總覽」）觸發時，`core/http/handlingErrors.ts::handleError()` 全域攔截器仍會先跳一次它自己的通用錯誤訊息（501/503/504 有收到 HTTP 回應，一律會過這層），使用者可能會先看到一閃而過的通用錯誤 toast，緊接著才是「已先存在本機」的警告——兩則訊息背靠背出現，不是真的錯誤，只是文案疊了一下。要根治需要讓 `handleError()` 對這幾個 gateway 狀態碼特殊處理（不跳它自己的 toast、交給呼叫端判斷），但那是受保護核心檔案，這次先不動，之後有需要再處理。
 
 ## 八、下次可以怎麼驗證
 
@@ -122,3 +129,4 @@
 2. 有記帳權限的帳號，去設定頁把記帳理財同步打開，確認跳出「已推送 N 筆」的成功訊息。
 3. 食物庫離線新建一筆跟現有公開項目同名同品牌的食物，連線後同步，確認本機顯示的數值最終被伺服器既有數值覆蓋（驗證 4.2 的自動 Fork 行為）。
 4. 其餘模組維持平常用法測，比對本地優先讀寫切換時畫面行為是否符合預期。
+5. PWA 裝置上開發者工具切成離線關掉後端（或直接停掉後端服務，模擬「網路正常但伺服器掛了」）：飲食紀錄新增一筆，應該跳「目前連不上伺服器，已先存在本機，恢復連線後自動同步」警告而不是單純錯誤，畫面（飲食紀錄清單）要能立刻看到剛新增的那筆；健身紀錄、體態紀錄同樣操作應該有一致的行為。重啟後端後最多 15 秒內應該自動補同步（不用手動重新整理或按「立即同步」）。

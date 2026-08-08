@@ -86,6 +86,8 @@ export function useDietLogManagerFlow(
     page: 1,
     per_page: 12,
     scope: 'smart',
+    sort_by: 'updated_at',
+    order: 'desc',
   })
 
   const refreshLocal = async (): Promise<void> => {
@@ -153,8 +155,33 @@ export function useDietLogManagerFlow(
     return new Set([...mineRecords, ...publicOnes].map((r) => r.clientUuid))
   })
 
+  /**
+   * 本機優先模式的排序，比照 useFoodLibraryPage.ts 的 sortLocalFoodList：飲食紀錄新增框沒有
+   * 排序 UI，固定用 queryParams 預設值（updated_at desc），確保跟食物庫預設排序一致。
+   */
+  const sortLocalFoodList = (list: FoodItem[]): FoodItem[] => {
+    const direction = localQueryParams.order === 'asc' ? 1 : -1
+    const sortBy = localQueryParams.sort_by
+    if (
+      sortBy === 'calories' ||
+      sortBy === 'protein' ||
+      sortBy === 'fat' ||
+      sortBy === 'carbohydrates'
+    ) {
+      return [...list].sort((a, b) => (a[sortBy] - b[sortBy]) * direction)
+    }
+    return [...list].sort((a, b) => {
+      const av = a.updated_at || ''
+      const bv = b.updated_at || ''
+      if (av === bv) return 0
+      return (av > bv ? 1 : -1) * direction
+    })
+  }
+
   const scopedLocalList = computed<FoodItem[]>(() =>
-    localAll.value.filter((food) => scopedClientUuids.value.has(food.client_uuid)),
+    sortLocalFoodList(
+      localAll.value.filter((food) => scopedClientUuids.value.has(food.client_uuid)),
+    ),
   )
 
   const localTotalItems = computed(() => scopedLocalList.value.length)

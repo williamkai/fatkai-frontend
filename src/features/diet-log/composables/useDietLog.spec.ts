@@ -1,11 +1,12 @@
 import 'fake-indexeddb/auto'
 
 import { flushPromises, mount } from '@vue/test-utils'
-import { defineComponent, h } from 'vue'
+import { defineComponent, h, ref, type Ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { DIET_LOG_BATCH_MAX_ITEMS } from '@/core/constants'
 import { offlineDb } from '@/core/offline/db'
 import { localIdFromClientUuid } from '@/core/offline/localId'
+import { AppError } from '@/core/http/errors'
 import { SystemModuleCode } from '@/core/types'
 import type { FoodCatalogMirrorRecord } from '@/features/food-library/offline/types'
 import type { DietLogMirrorRecord } from '../offline/types'
@@ -34,6 +35,24 @@ const mocks = vi.hoisted(() => ({
   listOffline: vi.fn(),
   resolveFoodServerId: vi.fn(),
   syncNow: vi.fn(),
+  markServerAvailable: vi.fn(),
+  markServerUnavailable: vi.fn(),
+}))
+
+// 預設模擬 PWA standalone：既有情境測的是 PWA 裝置的離線降級行為；非 PWA 強制走線上路徑
+// 的行為（不 fallback 寫本地）另外用獨立測試涵蓋，比照 useDietLogSync.spec.ts 的做法。
+let isPwaStandaloneRef: Ref<boolean> = ref(true)
+
+vi.mock('@/core/offline/useIsPwaStandalone', () => ({
+  useIsPwaStandalone: () => ({ isPwaStandalone: isPwaStandaloneRef }),
+}))
+
+vi.mock('@/stores/serverAvailability', () => ({
+  useServerAvailabilityStore: () => ({
+    isServerAvailable: true,
+    markServerAvailable: mocks.markServerAvailable,
+    markServerUnavailable: mocks.markServerUnavailable,
+  }),
 }))
 
 vi.mock('../api', () => ({
@@ -153,6 +172,7 @@ function mountDietLog(): MountedDietLog {
 describe('useDietLog', () => {
   beforeEach(() => {
     vi.resetAllMocks()
+    isPwaStandaloneRef.value = true
     mocks.shouldUseLocalMirror.value = false
     mocks.bodyMetricLocal.value = false
     mocks.shouldUseOnlinePath.value = true
@@ -267,6 +287,69 @@ describe('useDietLog', () => {
 
     expect(mocks.success).toHaveBeenCalledWith('成功記錄飲食！')
     expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(error, '新增紀錄失敗')
+    unmount()
+  })
+
+  it('PWA 裝置：連不上伺服器（非單純網路事件）時降級寫本機草稿，不當作單純失敗', async () => {
+    const record: FoodCatalogMirrorRecord = {
+      clientUuid: 'food-client-uuid-1',
+      serverId: 10,
+      isPublic: true,
+      creatorId: 1,
+      parentId: null,
+      imageUrl: null,
+      syncStatus: 'synced',
+      updatedAt: '2026-01-01T00:00:00Z',
+      name: '雞胸肉',
+      brand: null,
+      description: null,
+      servingAmount: 100,
+      servingUnit: 'g',
+      totalServings: 1,
+      calories: 165,
+      protein: 31,
+      fat: 3.6,
+      carbohydrates: 0,
+      saturatedFat: null,
+      transFat: null,
+      sugar: null,
+      fiber: null,
+      sodium: 74,
+    }
+    mocks.listOffline.mockResolvedValue([record])
+    mocks.createBatch.mockRejectedValueOnce(
+      new AppError({ message: '無法連線到伺服器', code: 'UNKNOWN', status: 0, handled: true }),
+    )
+    const { state, unmount } = mountDietLog()
+    await flushPromises()
+
+    const ok = await state.createBatchLog({
+      items: [{ food_item_id: 10, serving_count: 1, meal_type: 'breakfast' }],
+    })
+
+    expect(ok).toBe(true)
+    expect(mocks.markServerUnavailable).toHaveBeenCalledTimes(1)
+    expect(mocks.createOffline).toHaveBeenCalledTimes(1)
+    expect(mocks.warning).toHaveBeenCalledWith('目前連不上伺服器，已先存在本機，恢復連線後自動同步')
+    expect(mocks.showComposableApiErrorToast).not.toHaveBeenCalled()
+    unmount()
+  })
+
+  it('非 PWA 裝置：連不上伺服器時不 fallback 寫本機，維持顯示錯誤', async () => {
+    isPwaStandaloneRef.value = false
+    mocks.createBatch.mockRejectedValueOnce(
+      new AppError({ message: '無法連線到伺服器', code: 'UNKNOWN', status: 0, handled: true }),
+    )
+    const { state, unmount } = mountDietLog()
+    await flushPromises()
+
+    const ok = await state.createBatchLog({
+      items: [{ food_item_id: 10, serving_count: 1, meal_type: 'breakfast' }],
+    })
+
+    expect(ok).toBe(false)
+    expect(mocks.markServerUnavailable).not.toHaveBeenCalled()
+    expect(mocks.createOffline).not.toHaveBeenCalled()
     unmount()
   })
 
@@ -465,6 +548,7 @@ function mirrorRow(overrides: Partial<DietLogMirrorRecord> = {}): DietLogMirrorR
 describe('useDietLog（本機優先分支：shouldUseLocalMirror = true）', () => {
   beforeEach(async () => {
     vi.clearAllMocks()
+    isPwaStandaloneRef.value = true
     await offlineDb.dietLogMirror.clear()
     await offlineDb.bodyMetricMirror.clear()
     await offlineDb.profileSnapshot.clear()
@@ -717,6 +801,63 @@ describe('useDietLog（本機優先分支：shouldUseLocalMirror = true）', () 
     expect(mocks.syncNow).not.toHaveBeenCalled()
     expect(await offlineDb.dietLogMirror.get('c-10')).toBeUndefined()
 
+    unmount()
+  })
+
+  it('updateLog：線上直送因連不上伺服器失敗時，降級改寫本機鏡像那一列並標記伺服器不可用', async () => {
+    mocks.shouldUseOnlinePath.value = true
+    mocks.update.mockRejectedValueOnce(
+      new AppError({ message: '無法連線到伺服器', code: 'UNKNOWN', status: 0, handled: true }),
+    )
+    await offlineDb.dietLogMirror.put(mirrorRow({ clientUuid: 'c-10', serverId: 10 }))
+    const { state, unmount } = mountDietLog()
+    await waitUntil(
+      () => state.dashboard.value !== null && state.dashboard.value.meal_groups.length > 0,
+    )
+
+    await state.updateLog(10, { serving_count: 2 })
+
+    expect(mocks.markServerUnavailable).toHaveBeenCalledTimes(1)
+    expect(mocks.warning).toHaveBeenCalledWith('目前連不上伺服器，已先存在本機，恢復連線後自動同步')
+    expect(mocks.showComposableApiErrorToast).not.toHaveBeenCalled()
+    expect(mocks.updateOffline).toHaveBeenCalledWith(
+      'c-10',
+      expect.objectContaining({ servingCount: 2 }),
+    )
+    unmount()
+  })
+
+  it('deleteLog：線上直送因連不上伺服器失敗時，降級排入待同步刪除並標記伺服器不可用', async () => {
+    mocks.shouldUseOnlinePath.value = true
+    mocks.confirmAndDelete.mockImplementation(
+      async (
+        run: () => Promise<boolean | void>,
+        options: { onError?: (err: unknown) => void | Promise<void> },
+      ): Promise<boolean> => {
+        try {
+          const outcome = await run()
+          return outcome !== false
+        } catch (err) {
+          await options.onError?.(err)
+          return false
+        }
+      },
+    )
+    mocks.delete.mockRejectedValueOnce(
+      new AppError({ message: '無法連線到伺服器', code: 'UNKNOWN', status: 0, handled: true }),
+    )
+    await offlineDb.dietLogMirror.put(mirrorRow({ clientUuid: 'c-10', serverId: 10 }))
+    const { state, unmount } = mountDietLog()
+    await waitUntil(
+      () => state.dashboard.value !== null && state.dashboard.value.meal_groups.length > 0,
+    )
+
+    await state.deleteLog(10)
+
+    expect(mocks.markServerUnavailable).toHaveBeenCalledTimes(1)
+    expect(mocks.deleteOffline).toHaveBeenCalledWith('c-10')
+    expect(mocks.warning).toHaveBeenCalledWith('目前連不上伺服器，已排入待同步刪除')
+    expect(mocks.showComposableApiErrorToast).not.toHaveBeenCalled()
     unmount()
   })
 })

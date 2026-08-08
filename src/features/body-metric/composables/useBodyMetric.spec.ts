@@ -17,6 +17,16 @@ const mocks = vi.hoisted(() => ({
   success: vi.fn(),
   update: vi.fn(),
   warning: vi.fn(),
+  markServerAvailable: vi.fn(),
+  markServerUnavailable: vi.fn(),
+}))
+
+vi.mock('@/stores/serverAvailability', () => ({
+  useServerAvailabilityStore: () => ({
+    isServerAvailable: true,
+    markServerAvailable: mocks.markServerAvailable,
+    markServerUnavailable: mocks.markServerUnavailable,
+  }),
 }))
 
 vi.mock('../api', () => ({
@@ -273,6 +283,7 @@ describe('useBodyMetric', () => {
     await expect(state.updateMetric(9, { weight: 69 }, { onNetworkDown })).resolves.toBeNull()
 
     expect(onNetworkDown).toHaveBeenCalledTimes(2)
+    expect(mocks.markServerUnavailable).toHaveBeenCalledTimes(2)
     expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(
       networkError,
       '新增失敗，請稍後再試',
@@ -281,6 +292,24 @@ describe('useBodyMetric', () => {
       networkError,
       '更新失敗，請稍後再試',
     )
+    unmount()
+  })
+
+  it('連不上伺服器（閘道回報 502/503/504）時同樣視為伺服器不可用，不是只有 status 0 才算', async () => {
+    const gatewayError = new AppError({
+      message: '服務暫時無法使用',
+      code: 'UNKNOWN',
+      status: 503,
+      handled: true,
+    })
+    mocks.create.mockRejectedValueOnce(gatewayError)
+    const { state, unmount } = mountBodyMetric()
+    const onNetworkDown = vi.fn()
+
+    await state.createMetric({ record_date: '2026-07-25', weight: 70 }, { onNetworkDown })
+
+    expect(onNetworkDown).toHaveBeenCalledTimes(1)
+    expect(mocks.markServerUnavailable).toHaveBeenCalledTimes(1)
     unmount()
   })
 
@@ -294,6 +323,7 @@ describe('useBodyMetric', () => {
     await state.createMetric({ record_date: '2026-07-25', weight: 70 }, { onNetworkDown })
 
     expect(onNetworkDown).not.toHaveBeenCalled()
+    expect(mocks.markServerUnavailable).not.toHaveBeenCalled()
     unmount()
   })
 
@@ -313,6 +343,7 @@ describe('useBodyMetric', () => {
     await call.onError?.(networkError)
 
     expect(onNetworkDown).toHaveBeenCalledTimes(1)
+    expect(mocks.markServerUnavailable).toHaveBeenCalledTimes(1)
     expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(
       networkError,
       '刪除失敗，請稍後再試',

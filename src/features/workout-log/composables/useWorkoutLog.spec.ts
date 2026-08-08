@@ -1,10 +1,11 @@
 import 'fake-indexeddb/auto'
 
 import { flushPromises, mount } from '@vue/test-utils'
-import { defineComponent, h } from 'vue'
+import { defineComponent, h, ref, type Ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { offlineDb } from '@/core/offline/db'
 import { localIdFromClientUuid } from '@/core/offline/localId'
+import { AppError } from '@/core/http/errors'
 import type { WorkoutSessionMirrorRecord } from '../offline/types'
 import type { CreateWorkoutLogData, WorkoutLogItem } from '../types'
 import { useWorkoutLog, type UseWorkoutLogReturn } from './useWorkoutLog'
@@ -29,6 +30,24 @@ const mocks = vi.hoisted(() => ({
   listOffline: vi.fn(),
   resolveExerciseServerId: vi.fn(),
   syncNow: vi.fn(),
+  markServerAvailable: vi.fn(),
+  markServerUnavailable: vi.fn(),
+}))
+
+// 預設模擬 PWA standalone：既有情境測的是 PWA 裝置的離線降級行為；非 PWA 強制走線上路徑
+// 的行為（不 fallback 寫本地）另外用獨立測試涵蓋，比照 useDietLogSync.spec.ts 的做法。
+let isPwaStandaloneRef: Ref<boolean> = ref(true)
+
+vi.mock('@/core/offline/useIsPwaStandalone', () => ({
+  useIsPwaStandalone: () => ({ isPwaStandalone: isPwaStandaloneRef }),
+}))
+
+vi.mock('@/stores/serverAvailability', () => ({
+  useServerAvailabilityStore: () => ({
+    isServerAvailable: true,
+    markServerAvailable: mocks.markServerAvailable,
+    markServerUnavailable: mocks.markServerUnavailable,
+  }),
 }))
 
 vi.mock('../api', () => ({
@@ -149,6 +168,7 @@ function mountWorkoutLog(): MountedWorkoutLog {
 describe('useWorkoutLog', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    isPwaStandaloneRef.value = true
     mocks.shouldUseLocalMirror.value = false
     mocks.shouldUseOnlinePath.value = true
     mocks.listOffline.mockResolvedValue([])
@@ -320,6 +340,39 @@ describe('useWorkoutLog', () => {
     expect(mocks.error).toHaveBeenNthCalledWith(2, '更新資料無效')
     expect(mocks.success).not.toHaveBeenCalled()
     expect(mocks.fetchPaginatedRange).not.toHaveBeenCalled()
+    unmount()
+  })
+
+  it('PWA 裝置：連不上伺服器時降級寫本機草稿，不當作單純失敗', async () => {
+    mocks.create.mockRejectedValueOnce(
+      new AppError({ message: '無法連線到伺服器', code: 'UNKNOWN', status: 0, handled: true }),
+    )
+    const { state, unmount } = mountWorkoutLog()
+    await flushPromises()
+
+    const ok = await state.createLog(createPayload())
+
+    expect(ok).toBe(true)
+    expect(mocks.markServerUnavailable).toHaveBeenCalledTimes(1)
+    expect(mocks.createOffline).toHaveBeenCalledTimes(1)
+    expect(mocks.warning).toHaveBeenCalledWith('目前連不上伺服器，已先存在本機，恢復連線後自動同步')
+    expect(mocks.showComposableApiErrorToast).not.toHaveBeenCalled()
+    unmount()
+  })
+
+  it('非 PWA 裝置：連不上伺服器時不 fallback 寫本機，維持顯示錯誤', async () => {
+    isPwaStandaloneRef.value = false
+    mocks.create.mockRejectedValueOnce(
+      new AppError({ message: '無法連線到伺服器', code: 'UNKNOWN', status: 0, handled: true }),
+    )
+    const { state, unmount } = mountWorkoutLog()
+    await flushPromises()
+
+    const ok = await state.createLog(createPayload())
+
+    expect(ok).toBe(false)
+    expect(mocks.markServerUnavailable).not.toHaveBeenCalled()
+    expect(mocks.createOffline).not.toHaveBeenCalled()
     unmount()
   })
 
@@ -523,6 +576,7 @@ function mirrorRow(
 describe('useWorkoutLog（本機優先分支：shouldUseLocalMirror = true）', () => {
   beforeEach(async () => {
     vi.clearAllMocks()
+    isPwaStandaloneRef.value = true
     await offlineDb.workoutSessionMirror.clear()
     mocks.shouldUseLocalMirror.value = true
     mocks.shouldUseOnlinePath.value = false
@@ -706,6 +760,60 @@ describe('useWorkoutLog（本機優先分支：shouldUseLocalMirror = true）', 
     expect(mocks.syncNow).not.toHaveBeenCalled()
     expect(await offlineDb.workoutSessionMirror.get('session-1')).toBeUndefined()
 
+    unmount()
+  })
+
+  it('updateLog：線上直送因連不上伺服器失敗時，降級改寫本機鏡像那一列並標記伺服器不可用', async () => {
+    mocks.shouldUseOnlinePath.value = true
+    mocks.update.mockRejectedValueOnce(
+      new AppError({ message: '無法連線到伺服器', code: 'UNKNOWN', status: 0, handled: true }),
+    )
+    await offlineDb.workoutSessionMirror.put(mirrorRow({ serverId: 10 }))
+    const { state, unmount } = mountWorkoutLog()
+    await waitUntil(() => state.logs.value.length > 0)
+
+    const ok = await state.updateLog(10, { title: '腿部訓練（修改）' })
+
+    expect(ok).toBe(true)
+    expect(mocks.markServerUnavailable).toHaveBeenCalledTimes(1)
+    expect(mocks.warning).toHaveBeenCalledWith('目前連不上伺服器，已先存在本機，恢復連線後自動同步')
+    expect(mocks.showComposableApiErrorToast).not.toHaveBeenCalled()
+    expect(mocks.updateOffline).toHaveBeenCalledWith(
+      'session-1',
+      expect.objectContaining({ title: '腿部訓練（修改）' }),
+    )
+    unmount()
+  })
+
+  it('deleteLog：線上直送因連不上伺服器失敗時，降級排入待同步刪除並標記伺服器不可用', async () => {
+    mocks.shouldUseOnlinePath.value = true
+    mocks.confirmAndDelete.mockImplementation(
+      async (
+        run: () => Promise<boolean | void>,
+        options: { onError?: (err: unknown) => void | Promise<void> },
+      ): Promise<boolean> => {
+        try {
+          const outcome = await run()
+          return outcome !== false
+        } catch (err) {
+          await options.onError?.(err)
+          return false
+        }
+      },
+    )
+    mocks.delete.mockRejectedValueOnce(
+      new AppError({ message: '無法連線到伺服器', code: 'UNKNOWN', status: 0, handled: true }),
+    )
+    await offlineDb.workoutSessionMirror.put(mirrorRow({ serverId: 10 }))
+    const { state, unmount } = mountWorkoutLog()
+    await waitUntil(() => state.logs.value.length > 0)
+
+    await state.deleteLog(10)
+
+    expect(mocks.markServerUnavailable).toHaveBeenCalledTimes(1)
+    expect(mocks.deleteOffline).toHaveBeenCalledWith('session-1')
+    expect(mocks.warning).toHaveBeenCalledWith('目前連不上伺服器，已排入待同步刪除')
+    expect(mocks.showComposableApiErrorToast).not.toHaveBeenCalled()
     unmount()
   })
 })

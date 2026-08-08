@@ -2,8 +2,9 @@ import type { ComputedRef, Ref } from 'vue'
 
 import { useIsPwaStandalone } from '@/core/offline/useIsPwaStandalone'
 import { useOnlineStatus } from '@/core/offline/useOnlineStatus'
-import { AppError } from '@/core/http/errors'
+import { isServerUnreachable } from '@/core/http/errors'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
+import { useServerAvailabilityStore } from '@/stores/serverAvailability'
 import { SystemModuleCode } from '@/core/types'
 import type { FoodCatalogMirrorRecord } from '@/features/food-library/offline/types'
 import { calculateOfflineDietNutrients } from '../offline/nutritionCalculator'
@@ -56,10 +57,15 @@ export function useDietLogSync(): UseDietLogSyncReturn {
   const pendingCount = computed(() => drafts.value.length)
 
   const syncSettingsStore = useSyncSettingsStore()
+  const serverAvailabilityStore = useServerAvailabilityStore()
   const isSyncEnabled = computed(() => syncSettingsStore.isSyncEnabled(SystemModuleCode.DIET_LOG))
   // 非 PWA standalone 一律強制走線上路徑，不看同步開關；真的斷線就讓 API 呼叫失敗，不 fallback 寫本地。
+  // PWA standalone：連不上伺服器（見 stores/serverAvailability.ts）時後續新操作直接走本機草稿，
+  // 不用每次都白等一次注定失敗的 API 逾時。
   const shouldUseOnlinePath = computed(() =>
-    isPwaStandalone.value ? isOnline.value && isSyncEnabled.value : true,
+    isPwaStandalone.value
+      ? isOnline.value && isSyncEnabled.value && serverAvailabilityStore.isServerAvailable
+      : true,
   )
 
   const refreshDrafts = async (): Promise<void> => {
@@ -112,12 +118,15 @@ export function useDietLogSync(): UseDietLogSyncReturn {
       } catch (error) {
         showComposableApiErrorToast(error, '同步失敗，請稍後再試')
       }
+      if (networkDown) serverAvailabilityStore.markServerUnavailable()
       if (!networkDown) {
         try {
           await syncFromServer()
         } catch (error) {
-          if (!(error instanceof AppError) || error.status !== 0) {
+          if (!isServerUnreachable(error)) {
             showComposableApiErrorToast(error, '同步失敗，請稍後再試')
+          } else {
+            serverAvailabilityStore.markServerUnavailable()
           }
         }
       }

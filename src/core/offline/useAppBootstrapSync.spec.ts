@@ -1,0 +1,126 @@
+import { mount } from '@vue/test-utils'
+import { defineComponent, h, reactive, ref, type Ref } from 'vue'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useAppBootstrapSync } from './useAppBootstrapSync'
+
+const mocks = vi.hoisted(() => ({
+  checkAndSyncAllModules: vi.fn(),
+}))
+
+const authStoreMock = reactive({ isLoggedIn: false })
+
+let isOnlineRef: Ref<boolean> = ref(true)
+let isServerAvailableRef: Ref<boolean> = ref(true)
+
+vi.mock('./useOnlineStatus', () => ({
+  useOnlineStatus: () => ({ isOnline: isOnlineRef }),
+}))
+
+vi.mock('@/stores/auth', () => ({
+  useAuthStore: () => authStoreMock,
+}))
+
+vi.mock('@/stores/serverAvailability', () => ({
+  useServerAvailabilityStore: () => ({
+    get isServerAvailable() {
+      return isServerAvailableRef.value
+    },
+  }),
+}))
+
+vi.mock('./syncOrchestrator', () => ({
+  checkAndSyncAllModules: mocks.checkAndSyncAllModules,
+}))
+
+function mountBootstrap(): { unmount: () => void } {
+  const wrapper = mount(
+    defineComponent({
+      setup() {
+        useAppBootstrapSync()
+        return () => h('div')
+      },
+    }),
+  )
+  return { unmount: () => wrapper.unmount() }
+}
+
+describe('useAppBootstrapSync', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.useFakeTimers()
+    isOnlineRef = ref(true)
+    isServerAvailableRef = ref(true)
+    authStoreMock.isLoggedIn = false
+    mocks.checkAndSyncAllModules.mockResolvedValue(undefined)
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('掛載時觸發一次同步檢查', () => {
+    const { unmount } = mountBootstrap()
+    expect(mocks.checkAndSyncAllModules).toHaveBeenCalledTimes(1)
+    unmount()
+  })
+
+  it('連線由離線轉恢復時再觸發一次', async () => {
+    isOnlineRef.value = false
+    const { unmount } = mountBootstrap()
+    mocks.checkAndSyncAllModules.mockClear()
+
+    isOnlineRef.value = true
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(mocks.checkAndSyncAllModules).toHaveBeenCalledTimes(1)
+    unmount()
+  })
+
+  it('登入狀態由否轉是時再觸發一次', async () => {
+    const { unmount } = mountBootstrap()
+    mocks.checkAndSyncAllModules.mockClear()
+
+    authStoreMock.isLoggedIn = true
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(mocks.checkAndSyncAllModules).toHaveBeenCalledTimes(1)
+    unmount()
+  })
+
+  it('伺服器連不上時啟動背景重試迴圈，每 15 秒重試一次；恢復後停止', async () => {
+    const { unmount } = mountBootstrap()
+    mocks.checkAndSyncAllModules.mockClear()
+
+    isServerAvailableRef.value = false
+    await vi.advanceTimersByTimeAsync(0)
+    expect(mocks.checkAndSyncAllModules).not.toHaveBeenCalled() // 降級當下不立即多打一次，等下一輪計時器
+
+    await vi.advanceTimersByTimeAsync(15000)
+    expect(mocks.checkAndSyncAllModules).toHaveBeenCalledTimes(1)
+
+    await vi.advanceTimersByTimeAsync(15000)
+    expect(mocks.checkAndSyncAllModules).toHaveBeenCalledTimes(2)
+
+    isServerAvailableRef.value = true
+    await vi.advanceTimersByTimeAsync(0)
+    mocks.checkAndSyncAllModules.mockClear()
+
+    await vi.advanceTimersByTimeAsync(60000)
+    expect(mocks.checkAndSyncAllModules).not.toHaveBeenCalled() // 計時器已停掉，不再重試
+
+    unmount()
+  })
+
+  it('卸載時清除重試計時器，不再繼續打 API', async () => {
+    const { unmount } = mountBootstrap()
+    mocks.checkAndSyncAllModules.mockClear()
+    isServerAvailableRef.value = false
+    await vi.advanceTimersByTimeAsync(0)
+
+    unmount()
+    mocks.checkAndSyncAllModules.mockClear()
+    await vi.advanceTimersByTimeAsync(60000)
+
+    expect(mocks.checkAndSyncAllModules).not.toHaveBeenCalled()
+  })
+})
