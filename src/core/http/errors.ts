@@ -34,5 +34,8 @@ const GATEWAY_DOWN_STATUSES = [502, 503, 504]
  *  或收到閘道回報的服務不可用。供離線降級判斷（core/offline/useModuleSyncMode.ts 的讀取分流、
  *  各 Cloud-Synced 模組寫入路徑的斷線 fallback）共用，避免同一個判斷條件在多處各自維護一份。 */
 export function isServerUnreachable(error: unknown): boolean {
-  return error instanceof AppError && (error.status === 0 || GATEWAY_DOWN_STATUSES.includes(error.status))
+  return (
+    error instanceof AppError &&
+    (error.status === 0 || GATEWAY_DOWN_STATUSES.includes(error.status))
+  )
 }

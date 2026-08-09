@@ -6,6 +6,7 @@ import { handleError, SILENT_CODES } from './handlingErrors'
 const mocks = vi.hoisted(() => ({
   alert: vi.fn(),
   error: vi.fn(),
+  isPwaStandaloneNow: vi.fn(() => false),
   warning: vi.fn(),
 }))
 
@@ -17,6 +18,10 @@ vi.mock('element-plus', () => ({
   ElMessageBox: {
     alert: mocks.alert,
   },
+}))
+
+vi.mock('@/core/offline/useIsPwaStandalone', () => ({
+  isPwaStandaloneNow: mocks.isPwaStandaloneNow,
 }))
 
 function createAxiosError(
@@ -63,6 +68,7 @@ describe('handleError', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.alert.mockResolvedValue(undefined)
+    mocks.isPwaStandaloneNow.mockReturnValue(false)
     warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
   })
 
@@ -83,6 +89,16 @@ describe('handleError', () => {
         roundButton: true,
       },
     )
+    expect(mocks.error).not.toHaveBeenCalled()
+    expect(mocks.warning).not.toHaveBeenCalled()
+  })
+
+  it('PWA standalone 離線錯誤不跳封鎖式 alert，交回未處理讓呼叫端自行顯示降級提示', () => {
+    mocks.isPwaStandaloneNow.mockReturnValue(true)
+
+    expect(handleError(createOfflineError())).toBe(false)
+
+    expect(mocks.alert).not.toHaveBeenCalled()
     expect(mocks.error).not.toHaveBeenCalled()
     expect(mocks.warning).not.toHaveBeenCalled()
   })

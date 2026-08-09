@@ -41,7 +41,7 @@ const mocks = vi.hoisted(() => ({
 
 // 預設模擬 PWA standalone：既有情境測的是 PWA 裝置的離線降級行為；非 PWA 強制走線上路徑
 // 的行為（不 fallback 寫本地）另外用獨立測試涵蓋，比照 useDietLogSync.spec.ts 的做法。
-let isPwaStandaloneRef: Ref<boolean> = ref(true)
+const isPwaStandaloneRef: Ref<boolean> = ref(true)
 
 vi.mock('@/core/offline/useIsPwaStandalone', () => ({
   useIsPwaStandalone: () => ({ isPwaStandalone: isPwaStandaloneRef }),

@@ -4,6 +4,7 @@
 import type { ApiResponse } from '@/core/types'
 import type { AxiosError } from 'axios'
 
+import { isPwaStandaloneNow } from '@/core/offline/useIsPwaStandalone'
 import { defaultMessageBoxAlertOptions } from '@/core/ui/messageBoxDefaults'
 
 export const SILENT_CODES = ['RES_NOT_FOUND', 'AUTH_TOKEN_EXPIRED', 'AUTH_FAILED'] as const
@@ -15,6 +16,11 @@ type SilentCode = (typeof SILENT_CODES)[number]
  */
 export const handleError = (error: AxiosError<ApiResponse>): boolean => {
   if (!error.response) {
+    // PWA standalone 已支援離線降級：交給呼叫端（各 Cloud-Synced 模組）自己顯示「已存本機」提示，
+    // 這裡不重複跳封鎖式對話框。一般瀏覽器分頁沒有本機 fallback，維持既有的明確告知。
+    if (isPwaStandaloneNow()) {
+      return false
+    }
     ElMessageBox.alert('無法連線到伺服器，請確認網路狀態或稍後再試。', '連線失敗', {
       type: 'error',
       ...defaultMessageBoxAlertOptions(),
