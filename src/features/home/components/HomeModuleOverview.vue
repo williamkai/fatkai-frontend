@@ -57,7 +57,7 @@ const moduleSections = computed(() =>
     <div
       class="rounded-3xl border border-gray-100 dark:border-zinc-800 bg-white dark:bg-zinc-900/50 px-4 sm:px-6 py-10 md:px-10 xl:px-12 space-y-12 sm:space-y-16 shadow-inner"
     >
-      <div v-for="block in moduleSections" :key="block.category" class="space-y-6">
+      <section v-for="block in moduleSections" :key="block.category" class="space-y-6">
         <div
           class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2 border-b border-gray-100 dark:border-zinc-800/80 pb-4"
         >
@@ -74,46 +74,46 @@ const moduleSections = computed(() =>
           >
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
-          <BaseCard
-            v-for="row in block.items"
-            :key="row.code"
-            hoverable
-            class="h-full flex flex-col p-6! gap-3 bg-white dark:bg-zinc-900/80 rounded-3xl border border-gray-100 dark:border-zinc-800 shadow-sm transition-all duration-300"
-          >
-            <div class="flex items-start gap-4">
-              <img
-                :src="row.icon"
-                alt=""
-                class="w-10 h-10 sm:w-11 sm:h-11 shrink-0 object-contain"
-                width="44"
-                height="44"
-                aria-hidden="true"
-              />
-              <div class="min-w-0">
-                <h4 class="text-base font-bold text-gray-950 dark:text-white leading-snug">
-                  {{ row.title }}
-                </h4>
-                <p
-                  class="text-sm text-gray-600 dark:text-gray-400 mt-2 leading-relaxed line-clamp-3"
-                >
-                  {{ row.summary }}
-                </p>
-              </div>
-            </div>
-            <div
-              class="mt-auto pt-4 flex justify-end border-t border-gray-50 dark:border-zinc-800/50"
+        <ul class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
+          <li v-for="row in block.items" :key="row.code">
+            <BaseCard
+              hoverable
+              class="h-full flex flex-col p-6! gap-3 bg-white dark:bg-zinc-900/80 rounded-3xl border border-gray-100 dark:border-zinc-800 shadow-sm transition-all duration-300"
             >
-              <RouterLink
-                :to="row.guideLink"
-                class="text-xs sm:text-sm font-semibold text-gray-500 dark:text-gray-500 hover:text-indigo-600 dark:hover:text-indigo-400 flex items-center gap-1"
+              <div class="flex items-start gap-4">
+                <img
+                  :src="row.icon"
+                  alt=""
+                  class="w-10 h-10 sm:w-11 sm:h-11 shrink-0 object-contain"
+                  width="44"
+                  height="44"
+                  aria-hidden="true"
+                />
+                <div class="min-w-0">
+                  <h4 class="text-base font-bold text-gray-950 dark:text-white leading-snug">
+                    {{ row.title }}
+                  </h4>
+                  <p
+                    class="text-sm text-gray-600 dark:text-gray-400 mt-2 leading-relaxed line-clamp-3"
+                  >
+                    {{ row.summary }}
+                  </p>
+                </div>
+              </div>
+              <div
+                class="mt-auto pt-4 flex justify-end border-t border-gray-50 dark:border-zinc-800/50"
               >
-                前往導覽
-              </RouterLink>
-            </div>
-          </BaseCard>
-        </div>
-      </div>
+                <RouterLink
+                  :to="row.guideLink"
+                  class="text-xs sm:text-sm font-semibold text-gray-500 dark:text-gray-500 hover:text-indigo-600 dark:hover:text-indigo-400 flex items-center gap-1"
+                >
+                  前往導覽
+                </RouterLink>
+              </div>
+            </BaseCard>
+          </li>
+        </ul>
+      </section>
     </div>
   </section>
 </template>

@@ -18,8 +18,8 @@ const dependencyHint = (code: string): string | undefined => {
       目前沒有可用的模組。
     </div>
 
-    <div v-else class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 pt-2">
-      <div
+    <ul v-else class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 pt-2">
+      <li
         v-for="mod in modules"
         :key="mod.code"
         class="border border-gray-200 dark:border-zinc-700 rounded-2xl p-5 hover:shadow-md transition-all flex flex-col h-full bg-gray-50/50 dark:bg-zinc-800/30"
@@ -96,7 +96,7 @@ const dependencyHint = (code: string): string | undefined => {
             已擁有此權限
           </button>
         </div>
-      </div>
-    </div>
+      </li>
+    </ul>
   </BaseCard>
 </template>

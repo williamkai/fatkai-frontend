@@ -36,40 +36,32 @@ const {
         class="transition-opacity duration-200 space-y-6"
       >
         <!-- 啟用中的預算 -->
-        <div v-if="activeSummaries.length > 0">
+        <section v-if="activeSummaries.length > 0">
           <h2
             class="text-sm font-bold text-gray-400 dark:text-zinc-500 uppercase tracking-wider mb-3"
           >
             啟用中（{{ activeSummaries.length }}）
           </h2>
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            <BudgetCard
-              v-for="summary in activeSummaries"
-              :key="summary.budget.id"
-              :summary="summary"
-              @edit="openEdit"
-              @delete="handleDelete"
-            />
-          </div>
-        </div>
+          <ul class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <li v-for="summary in activeSummaries" :key="summary.budget.id">
+              <BudgetCard :summary="summary" @edit="openEdit" @delete="handleDelete" />
+            </li>
+          </ul>
+        </section>
 
         <!-- 停用的預算（來自完整 list，非 summaries） -->
-        <div v-if="inactiveBudgets.length > 0">
+        <section v-if="inactiveBudgets.length > 0">
           <h2
             class="text-sm font-bold text-gray-400 dark:text-zinc-500 uppercase tracking-wider mb-3"
           >
             未啟用（{{ inactiveBudgets.length }}）
           </h2>
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            <BudgetCard
-              v-for="budget in inactiveBudgets"
-              :key="budget.id"
-              :budget="budget"
-              @edit="openEdit"
-              @delete="handleDelete"
-            />
-          </div>
-        </div>
+          <ul class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <li v-for="budget in inactiveBudgets" :key="budget.id">
+              <BudgetCard :budget="budget" @edit="openEdit" @delete="handleDelete" />
+            </li>
+          </ul>
+        </section>
       </div>
     </div>
 

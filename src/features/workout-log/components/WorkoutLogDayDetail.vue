@@ -58,8 +58,8 @@ const getExerciseCount = (log: WorkoutLogItem): number => {
       這天沒有訓練紀錄
     </p>
 
-    <div v-else class="space-y-2">
-      <div
+    <ul v-else class="space-y-2">
+      <li
         v-for="log in logs"
         :key="log.id"
         class="rounded-2xl border border-gray-100 dark:border-zinc-700/60 bg-gray-50/80 dark:bg-zinc-800/40 overflow-hidden"
@@ -146,7 +146,7 @@ const getExerciseCount = (log: WorkoutLogItem): number => {
             </div>
           </div>
         </div>
-      </div>
-    </div>
+      </li>
+    </ul>
   </div>
 </template>

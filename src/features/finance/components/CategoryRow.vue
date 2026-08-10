@@ -83,8 +83,8 @@ const childItems = computed(() =>
     </div>
 
     <!-- 子分類 -->
-    <div v-if="childItems.length > 0" class="border-t border-gray-100 dark:border-zinc-800">
-      <div
+    <ul v-if="childItems.length > 0" class="border-t border-gray-100 dark:border-zinc-800">
+      <li
         v-for="child in childItems"
         :key="child.id"
         class="flex items-center gap-3 px-4 py-2.5 pl-12 border-b border-gray-50 dark:border-zinc-800/50 last:border-b-0"
@@ -127,7 +127,7 @@ const childItems = computed(() =>
             <el-icon><i-ep-delete /></el-icon>
           </el-button>
         </div>
-      </div>
-    </div>
+      </li>
+    </ul>
   </div>
 </template>

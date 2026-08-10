@@ -133,8 +133,8 @@ const handleThresholdChange = (exerciseId: number, value: number | null) => {
       <p class="text-sm md:text-base font-semibold text-gray-500 dark:text-zinc-400 text-center">
         設定最小重量門檻（kg）
       </p>
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
-        <div
+      <ul class="grid grid-cols-1 md:grid-cols-2 gap-2">
+        <li
           v-for="exercise in selectedExercises"
           :key="exercise.id"
           class="rounded-xl border border-gray-200 dark:border-zinc-700 p-2 flex items-center justify-between gap-3"
@@ -152,8 +152,8 @@ const handleThresholdChange = (exerciseId: number, value: number | null) => {
             placeholder="不限"
             @update:model-value="handleThresholdChange(exercise.id, $event as number | null)"
           />
-        </div>
-      </div>
+        </li>
+      </ul>
     </div>
 
     <div class="flex justify-center gap-2 pt-1">

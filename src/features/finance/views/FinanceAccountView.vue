@@ -42,7 +42,7 @@ const {
 <template>
   <div class="space-y-6">
     <!-- 淨資產摘要 -->
-    <div
+    <section
       v-if="list.length > 0"
       :class="{ 'opacity-40 pointer-events-none': isLoading }"
       class="transition-opacity duration-200"
@@ -108,7 +108,7 @@ const {
           </div>
         </div>
       </BaseCard>
-    </div>
+    </section>
 
     <div class="relative min-h-75">
       <BaseLoading :active="isLoading" text="載入帳戶中..." theme="green" />
@@ -128,49 +128,42 @@ const {
         class="transition-opacity duration-200 space-y-6"
       >
         <!-- 資產帳戶 -->
-        <div v-if="rootAssetAccounts.length > 0">
+        <section v-if="rootAssetAccounts.length > 0">
           <h2
             class="text-sm font-bold text-gray-400 dark:text-zinc-500 uppercase tracking-wider mb-3"
           >
             資產帳戶（{{ rootAssetAccounts.length }}）
           </h2>
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+          <ul class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
             <template v-for="acc in rootAssetAccounts" :key="acc.id">
-              <AccountCard
-                :account="acc"
-                @edit="openEdit"
-                @close="openClose"
-                @add-child="openPartition"
-              />
-              <AccountCard
-                v-for="child in getChildren(acc.id)"
-                :key="child.id"
-                :account="child"
-                is-child
-                @edit="openEdit"
-                @close="openClose"
-              />
+              <li>
+                <AccountCard
+                  :account="acc"
+                  @edit="openEdit"
+                  @close="openClose"
+                  @add-child="openPartition"
+                />
+              </li>
+              <li v-for="child in getChildren(acc.id)" :key="child.id">
+                <AccountCard :account="child" is-child @edit="openEdit" @close="openClose" />
+              </li>
             </template>
-          </div>
-        </div>
+          </ul>
+        </section>
 
         <!-- 負債帳戶 -->
-        <div v-if="rootLiabilityAccounts.length > 0">
+        <section v-if="rootLiabilityAccounts.length > 0">
           <h2
             class="text-sm font-bold text-gray-400 dark:text-zinc-500 uppercase tracking-wider mb-3"
           >
             負債帳戶（{{ rootLiabilityAccounts.length }}）
           </h2>
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-            <AccountCard
-              v-for="acc in rootLiabilityAccounts"
-              :key="acc.id"
-              :account="acc"
-              @edit="openEdit"
-              @close="openClose"
-            />
-          </div>
-        </div>
+          <ul class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+            <li v-for="acc in rootLiabilityAccounts" :key="acc.id">
+              <AccountCard :account="acc" @edit="openEdit" @close="openClose" />
+            </li>
+          </ul>
+        </section>
       </div>
     </div>
 

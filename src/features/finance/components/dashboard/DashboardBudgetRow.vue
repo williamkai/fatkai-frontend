@@ -27,8 +27,8 @@ const getPercentage = (summary: BudgetSummaryRead) => {
 </script>
 
 <template>
-  <div class="space-y-3">
-    <div v-for="summary in budgets" :key="summary.budget.id" class="space-y-1.5">
+  <ul v-if="budgets.length > 0" class="space-y-3">
+    <li v-for="summary in budgets" :key="summary.budget.id" class="space-y-1.5">
       <div class="flex items-center justify-between">
         <span class="text-sm font-semibold text-gray-700 dark:text-zinc-200 truncate">
           {{ summary.budget.name }}
@@ -55,12 +55,9 @@ const getPercentage = (summary: BudgetSummaryRead) => {
         :show-text="false"
         :color="getProgressColor(summary)"
       />
-    </div>
-    <div
-      v-if="budgets.length === 0"
-      class="text-center py-6 text-sm text-gray-400 dark:text-zinc-500"
-    >
-      尚未設定任何預算
-    </div>
+    </li>
+  </ul>
+  <div v-else class="text-center py-6 text-sm text-gray-400 dark:text-zinc-500">
+    尚未設定任何預算
   </div>
 </template>
