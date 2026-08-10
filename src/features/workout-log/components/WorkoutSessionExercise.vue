@@ -77,92 +77,97 @@ const triggerRest = (set: SessionSet): void => {
       </button>
     </div>
 
-    <div
-      class="grid grid-cols-12 gap-2 px-3 py-2 text-[10px] font-bold text-gray-400 uppercase tracking-wider text-center"
-    >
-      <div class="col-span-1">set</div>
-      <div class="col-span-3">kg</div>
-      <div class="col-span-3">次數</div>
-      <div class="col-span-2">RPE</div>
-      <div class="col-span-2">組休</div>
-      <div class="col-span-1"></div>
-    </div>
+    <div class="px-3 pb-3">
+      <table class="w-full table-fixed border-collapse">
+        <thead>
+          <tr class="text-[10px] font-bold text-gray-400 uppercase tracking-wider text-center">
+            <th class="w-1/12 py-2 font-bold">set</th>
+            <th class="w-3/12 py-2 font-bold">kg</th>
+            <th class="w-3/12 py-2 font-bold">次數</th>
+            <th class="w-2/12 py-2 font-bold">RPE</th>
+            <th class="w-2/12 py-2 font-bold">組休</th>
+            <th class="w-1/12 py-2 font-bold"><span class="sr-only">操作</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="(set, idx) in exercise.sets" :key="set._tempId">
+            <td class="px-1 py-1.5">
+              <div class="flex justify-center">
+                <div
+                  class="w-6 h-6 rounded-full bg-gray-100 dark:bg-zinc-800 flex items-center justify-center text-xs font-bold text-gray-500 dark:text-gray-400"
+                >
+                  {{ idx + 1 }}
+                </div>
+              </div>
+            </td>
 
-    <div class="px-3 pb-3 space-y-2">
-      <div
-        v-for="(set, idx) in exercise.sets"
-        :key="set._tempId"
-        class="grid grid-cols-12 gap-2 items-center"
-      >
-        <div class="col-span-1 flex justify-center">
-          <div
-            class="w-6 h-6 rounded-full bg-gray-100 dark:bg-zinc-800 flex items-center justify-center text-xs font-bold text-gray-500 dark:text-gray-400"
-          >
-            {{ idx + 1 }}
-          </div>
-        </div>
+            <td class="px-1 py-1.5">
+              <el-input-number
+                v-model="set.weight"
+                :aria-label="`${exercise.name || '動作'}第 ${idx + 1} 組重量`"
+                :min="0"
+                v-bind="WORKOUT_INPUT.weight"
+                :controls="false"
+                class="w-full! workout-set-input"
+                placeholder="0"
+              />
+            </td>
 
-        <div class="col-span-3">
-          <el-input-number
-            v-model="set.weight"
-            :aria-label="`${exercise.name || '動作'}第 ${idx + 1} 組重量`"
-            :min="0"
-            v-bind="WORKOUT_INPUT.weight"
-            :controls="false"
-            class="w-full! workout-set-input"
-            placeholder="0"
-          />
-        </div>
+            <td class="px-1 py-1.5">
+              <input
+                v-model.number="set.reps"
+                type="number"
+                :aria-label="`${exercise.name || '動作'}第 ${idx + 1} 組次數`"
+                min="1"
+                class="w-full text-center bg-gray-50 dark:bg-zinc-800 rounded-lg py-1.5 font-bold text-gray-800 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white dark:focus:bg-zinc-900 transition-all placeholder-gray-300"
+                placeholder="1"
+              />
+            </td>
 
-        <div class="col-span-3">
-          <input
-            v-model.number="set.reps"
-            type="number"
-            :aria-label="`${exercise.name || '動作'}第 ${idx + 1} 組次數`"
-            min="1"
-            class="w-full text-center bg-gray-50 dark:bg-zinc-800 rounded-lg py-1.5 font-bold text-gray-800 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white dark:focus:bg-zinc-900 transition-all placeholder-gray-300"
-            placeholder="1"
-          />
-        </div>
+            <td class="px-1 py-1.5">
+              <el-input-number
+                v-model="set.rpe"
+                :aria-label="`${exercise.name || '動作'}第 ${idx + 1} 組 RPE`"
+                :min="0"
+                :max="10"
+                v-bind="WORKOUT_INPUT.rpe"
+                :controls="false"
+                class="w-full! workout-set-input"
+                placeholder="-"
+              />
+            </td>
 
-        <div class="col-span-2">
-          <el-input-number
-            v-model="set.rpe"
-            :aria-label="`${exercise.name || '動作'}第 ${idx + 1} 組 RPE`"
-            :min="0"
-            :max="10"
-            v-bind="WORKOUT_INPUT.rpe"
-            :controls="false"
-            class="w-full! workout-set-input"
-            placeholder="-"
-          />
-        </div>
+            <td class="px-1 py-1.5">
+              <div class="flex justify-center">
+                <button
+                  type="button"
+                  :aria-label="`開始 ${exercise.name || '動作'}第 ${idx + 1} 組休息計時`"
+                  @click="triggerRest(set)"
+                  class="text-indigo-500 hover:text-indigo-600 bg-indigo-50 dark:bg-indigo-900/20 p-1.5 rounded-lg transition-colors active:scale-95 flex items-center gap-1 w-full justify-center"
+                >
+                  <el-icon><i-ep-timer /></el-icon>
+                  <span v-if="set.rest_seconds" class="text-[10px] font-bold"
+                    >{{ set.rest_seconds }}s</span
+                  >
+                </button>
+              </div>
+            </td>
 
-        <div class="col-span-2 flex justify-center">
-          <button
-            type="button"
-            :aria-label="`開始 ${exercise.name || '動作'}第 ${idx + 1} 組休息計時`"
-            @click="triggerRest(set)"
-            class="text-indigo-500 hover:text-indigo-600 bg-indigo-50 dark:bg-indigo-900/20 p-1.5 rounded-lg transition-colors active:scale-95 flex items-center gap-1 w-full justify-center"
-          >
-            <el-icon><i-ep-timer /></el-icon>
-            <span v-if="set.rest_seconds" class="text-[10px] font-bold"
-              >{{ set.rest_seconds }}s</span
-            >
-          </button>
-        </div>
-
-        <div class="col-span-1 flex justify-center">
-          <button
-            type="button"
-            :aria-label="`移除 ${exercise.name || '動作'}第 ${idx + 1} 組`"
-            @click="handleRemoveSet(idx)"
-            class="text-gray-300 hover:text-red-400 transition-colors p-1"
-          >
-            <el-icon><i-ep-delete /></el-icon>
-          </button>
-        </div>
-      </div>
+            <td class="px-1 py-1.5">
+              <div class="flex justify-center">
+                <button
+                  type="button"
+                  :aria-label="`移除 ${exercise.name || '動作'}第 ${idx + 1} 組`"
+                  @click="handleRemoveSet(idx)"
+                  class="text-gray-300 hover:text-red-400 transition-colors p-1"
+                >
+                  <el-icon><i-ep-delete /></el-icon>
+                </button>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
 
       <button
         type="button"

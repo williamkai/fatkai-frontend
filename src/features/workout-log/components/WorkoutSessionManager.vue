@@ -252,28 +252,32 @@ const handleClose = (): void => emit('update:visible', false)
           v-if="isResting"
           role="timer"
           aria-label="組休剩餘時間"
-          class="absolute bottom-0 left-0 right-0 bg-gray-900 text-white p-4 rounded-t-3xl shadow-2xl z-30 flex items-center justify-between border-t border-gray-700"
+          class="absolute bottom-0 left-0 right-0 bg-gray-900 text-white p-3 sm:p-4 rounded-t-3xl shadow-2xl z-30 flex items-center justify-between gap-2 border-t border-gray-700"
         >
           <div
             class="absolute inset-0 bg-indigo-600/20 z-0 pointer-events-none origin-left transition-transform duration-1000 ease-linear"
             :style="{ transform: `scaleX(${restProgress / 100})` }"
           ></div>
-          <div class="relative z-10 flex items-center gap-4">
-            <div class="text-xs font-bold text-gray-400 uppercase tracking-widest">Resting</div>
-            <div class="text-3xl font-black font-mono">{{ restTimeStr }}</div>
+          <div class="relative z-10 flex items-center gap-2 sm:gap-4 min-w-0">
+            <div
+              class="text-[10px] sm:text-xs font-bold text-gray-400 uppercase tracking-widest shrink-0"
+            >
+              Resting
+            </div>
+            <div class="text-xl sm:text-3xl font-black font-mono shrink-0">{{ restTimeStr }}</div>
           </div>
-          <div class="relative z-10 flex items-center gap-2">
+          <div class="relative z-10 flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
               @click="handleAdjustRestTime(30)"
-              class="px-3 py-1 bg-gray-700 rounded-lg text-xs font-bold"
+              class="px-2 sm:px-3 py-1 bg-gray-700 rounded-lg text-[10px] sm:text-xs font-bold"
             >
               +30s
             </button>
             <button
               type="button"
               @click="handleAdjustRestTime(-10)"
-              class="px-3 py-1 bg-gray-700 rounded-lg text-xs font-bold"
+              class="px-2 sm:px-3 py-1 bg-gray-700 rounded-lg text-[10px] sm:text-xs font-bold"
             >
               -10s
             </button>
@@ -281,7 +285,7 @@ const handleClose = (): void => emit('update:visible', false)
               type="button"
               aria-label="停止組休計時"
               @click="stopRest"
-              class="w-10 h-10 bg-red-500 rounded-full flex items-center justify-center hover:bg-red-600 transition shadow-lg ml-2"
+              class="w-8 h-8 sm:w-10 sm:h-10 bg-red-500 rounded-full flex items-center justify-center hover:bg-red-600 transition shadow-lg ml-1 sm:ml-2 shrink-0"
             >
               <el-icon><i-ep-close /></el-icon>
             </button>
