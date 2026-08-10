@@ -87,6 +87,7 @@ const SelectStub = defineComponent({
 function mountDialog(
   editData: ReturnType<typeof createBodyMetric> | null = null,
   loading = false,
+  extraProps: Record<string, unknown> = {},
 ): ReturnType<typeof mount> {
   return mount(BodyMetricFormDialog, {
     props: {
@@ -94,6 +95,7 @@ function mountDialog(
       editData,
       loading,
       modelValue: true,
+      ...extraProps,
     },
     global: {
       stubs: {
@@ -164,6 +166,38 @@ describe('BodyMetricFormDialog', () => {
     const wrapper = mountDialog(createBodyMetric(), true)
 
     wrapper.getComponent(BaseFormDialogStub).vm.$emit('confirm')
+    expect(wrapper.emitted('submit')).toBeUndefined()
+  })
+
+  it('shouldUseOnlinePath 為 true 時（一般瀏覽器分頁），即使 isSyncEnabled 為 false 也不強制身高與活動量必填', async () => {
+    const wrapper = mountDialog(null, false, { isSyncEnabled: false, shouldUseOnlinePath: true })
+
+    await wrapper.get('[aria-label="體重（公斤）"]').setValue('70.5')
+    await wrapper.get('[data-test="confirm"]').trigger('click')
+
+    expect(mocks.warning).not.toHaveBeenCalledWith('目前不會即時同步，身高與活動量為必填')
+    expect(wrapper.emitted('submit')?.[0]?.[0]).toMatchObject({ weight: 70.5, height: null })
+  })
+
+  it('shouldUseOnlinePath 為 false 時，身高與活動量仍為必填', async () => {
+    const wrapper = mountDialog(null, false, { shouldUseOnlinePath: false })
+
+    await wrapper.get('[aria-label="體重（公斤）"]').setValue('70.5')
+    await wrapper.get('[data-test="confirm"]').trigger('click')
+
+    expect(mocks.warning).toHaveBeenCalledWith('目前不會即時同步，身高與活動量為必填')
+    expect(wrapper.emitted('submit')).toBeUndefined()
+  })
+
+  it('isNeverSynced 為 true 時（這筆從沒推送成功過），即使 shouldUseOnlinePath 為 true 也強制必填', async () => {
+    const wrapper = mountDialog(createBodyMetric({ height: null, activity_level: null }), false, {
+      shouldUseOnlinePath: true,
+      isNeverSynced: true,
+    })
+
+    await wrapper.get('[data-test="confirm"]').trigger('click')
+
+    expect(mocks.warning).toHaveBeenCalledWith('目前不會即時同步，身高與活動量為必填')
     expect(wrapper.emitted('submit')).toBeUndefined()
   })
 })

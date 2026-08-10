@@ -16,17 +16,33 @@ const props = withDefaults(
     editData?: BodyMetricItem | null
     defaultDate?: string
     loading?: boolean
-    /** 瀏覽器實際連線狀態 */
+    /** 瀏覽器實際連線狀態，僅供提示文字判斷用 */
     isOnline?: boolean
-    /** 使用者是否開啟「身體數據」同步開關 */
+    /** 使用者是否開啟「身體數據」同步開關，僅供提示文字判斷用 */
     isSyncEnabled?: boolean
     profileSnapshot?: ProfileSnapshotRecord | null
+    /** LOCF：selectedDate（含）以前最新一筆，新增模式用來自動帶入身高／活動量／體重，減少每次手填 */
+    latestItem?: BodyMetricItem | null
+    /** 這次建立/編輯真正會不會走線上 API（見 useBodyMetricSync.ts）；一般瀏覽器分頁一律為 true，
+     *  不能只看 isOnline/isSyncEnabled——那兩個在一般分頁下即使為 false 也不影響實際寫入路徑 */
+    shouldUseOnlinePath?: boolean
+    /** 正在編輯的這筆從沒推送成功過（沒有伺服器 id），不管線上線下都只能先存本機 */
+    isNeverSynced?: boolean
   }>(),
-  { loading: false, isOnline: true, isSyncEnabled: true, profileSnapshot: null },
+  {
+    loading: false,
+    isOnline: true,
+    isSyncEnabled: true,
+    profileSnapshot: null,
+    latestItem: null,
+    shouldUseOnlinePath: true,
+    isNeverSynced: false,
+  },
 )
 
-/** 離線時／同步開關關閉時：height/activity_level 改必填，並顯示本機即時計算的 BMR/TDEE 預覽 */
-const isOfflinePath = computed(() => !props.isOnline || !props.isSyncEnabled)
+/** 真的會走本機草稿路徑時（非線上路徑，或這筆從沒同步過）：height/activity_level 改必填，
+ *  並顯示本機即時計算的 BMR/TDEE 預覽 */
+const isOfflinePath = computed(() => !props.shouldUseOnlinePath || props.isNeverSynced)
 
 const emit = defineEmits<{
   (e: 'update:modelValue', value: boolean): void
@@ -42,12 +58,13 @@ const initForm = (data?: BodyMetricItem | null) => {
     form.body_fat = data.body_fat ?? null
     form.activity_level = data.activity_level ?? undefined
   } else {
-    // 新增模式 → 用父層日期（沒有才 fallback 今天）
+    // 新增模式 → 用父層日期（沒有才 fallback 今天），其餘欄位帶入最新一筆（LOCF）供直接調整，
+    // 減少每次都要重填身高／活動量；沒有歷史資料（第一次填寫）才會是空值。
     form.record_date = props.defaultDate || formatDateLocal()
-    form.weight = 0
-    form.height = null
-    form.body_fat = null
-    form.activity_level = undefined
+    form.weight = props.latestItem?.weight ?? 0
+    form.height = props.latestItem?.height ?? null
+    form.body_fat = props.latestItem?.body_fat ?? null
+    form.activity_level = props.latestItem?.activity_level ?? undefined
   }
 }
 const form = reactive<CreateBodyMetricData>({
@@ -77,6 +94,11 @@ watch(
     }
   },
   { immediate: true },
+)
+
+/** 離線路徑下身高／活動量仍缺值：沒有歷史資料可帶入時才會發生，需要使用者手動輸入 */
+const needsManualMeasurements = computed(
+  () => isOfflinePath.value && (form.height == null || !form.activity_level),
 )
 
 const offlinePreview = computed(() => {
@@ -130,9 +152,16 @@ const handleConfirm = () => {
         v-if="isOfflinePath"
         class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800 dark:border-amber-800/50 dark:bg-amber-950/40 dark:text-amber-200"
       >
-        <template v-if="!isOnline">目前離線，將先存在本機，恢復連線後自動同步。</template>
-        <template v-else>已關閉「身體數據」同步開關，將先存在本機，重新開啟後自動同步。</template>
-        身高與活動量為必填。
+        <template v-if="isNeverSynced"
+          >這筆資料尚未同步到伺服器，將先更新本機草稿，之後一併同步。</template
+        >
+        <template v-else-if="!isOnline">目前離線，將先存在本機，恢復連線後自動同步。</template>
+        <template v-else-if="!isSyncEnabled"
+          >已關閉「身體數據」同步開關，將先存在本機，重新開啟後自動同步。</template
+        >
+        <template v-else>目前連不上伺服器，將先存在本機，恢復連線後自動同步。</template>
+        <template v-if="needsManualMeasurements">身高與活動量為必填。</template>
+        <template v-else>已自動帶入最新一筆身高與活動量，如需調整請自行修改。</template>
       </div>
 
       <div class="app-form-field">
