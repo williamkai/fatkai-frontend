@@ -2,42 +2,82 @@
 <html lang="zh-TW">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" href="/logo_cat.png" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon-180x180.png" />
+
+    <!-- 圖示設定 (Favicon / PWA / Apple Touch) -->
+    <link rel="icon" type="image/png" sizes="512x512" href="/pwa-512x512.png" />
+    <link rel="shortcut icon" href="/favicon.ico" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon-180x180.png" />
+
+    <!-- 視圖與 PWA 設定 -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#4f46e5" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
 
-    <title>Kai Studio | 個人飲食健身紀錄</title>
+    <!-- 主要 SEO 標題與描述 -->
+    <title>Kai Studio | 數位整合平台 - 飲食體態紀錄與 PWA 離線線上記帳</title>
     <meta
       name="description"
-      content="Kai Studio - 專屬於你的個人化數位整合平台，紀錄飲食、追蹤體態。"
+      content="Kai Studio 為專屬數位整合平台，支援飲食體態紀錄與跨平台線上記帳。具備 PWA 離線使用與雲端自動同步，無論更換裝置或離線環境均可順暢管理生活數據。"
     />
-
-    <!-- 新增：集中 SEO 權重，定義標準網址 -->
     <link rel="canonical" href="https://fatkai.idv.tw/" />
 
-    <!-- 修改：補全 Open Graph 的絕對路徑網址與縮圖 -->
+    <!-- Open Graph 社群標籤 -->
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="Kai Studio | 個人飲食健身紀錄" />
+    <meta property="og:title" content="Kai Studio | 個人飲食健身紀錄與 PWA 離線線上記帳" />
     <meta
       property="og:description"
-      content="Kai Studio - 專屬於你的個人化數位整合平台，紀錄飲食、追蹤體態。"
+      content="整合飲食體態追蹤與離線記帳工具，支援 PWA 安裝與雲端自動同步，隨時隨地管理你的生活數據。"
     />
     <meta property="og:url" content="https://fatkai.idv.tw/" />
     <meta property="og:image" content="https://fatkai.idv.tw/og-image.png" />
+
+    <!-- JSON-LD 結構化資料 (提供給 Google 爬蟲的 WebApp 宣告) -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "Kai Studio",
+        "url": "https://fatkai.idv.tw/",
+        "description": "整合飲食體態追蹤與離線記帳的個人數位管理平台，支援 PWA 離線操作與雲端同步。",
+        "applicationCategory": "HealthAndFitnessApplication, FinanceApplication",
+        "operatingSystem": "All",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "TWD"
+        }
+      }
+    </script>
   </head>
   <body>
-    <!-- 新增：未啟用 JS 或純文字爬蟲的優雅降級 -->
     <noscript>
       <strong
         >很抱歉，Kai Studio 需要啟用 JavaScript 才能正常運作。請在瀏覽器設定中啟用後重試。</strong
       >
     </noscript>
 
-    <div id="app"></div>
+    <!-- JS 載入前提供爬蟲讀取的預渲染內容（掛載後會被前端框架自動接管） -->
+    <div id="app">
+      <header>
+        <h1>Kai Studio 個人數位整合平台</h1>
+        <p>整合飲食體態紀錄、跨平台線上記帳，支援 PWA 離線使用與雲端數據同步。</p>
+      </header>
+      <main>
+        <section>
+          <h2>核心功能</h2>
+          <ul>
+            <li><strong>飲食健身紀錄：</strong> 追蹤每日熱量攝取與體態數據。</li>
+            <li><strong>跨平台線上記帳：</strong> 支援多裝置雲端同步管理個人收支。</li>
+            <li>
+              <strong>PWA 離線支援：</strong> 無網路環境下仍可繼續記帳，連線後自動同步至伺服器。
+            </li>
+          </ul>
+        </section>
+      </main>
+    </div>
+
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

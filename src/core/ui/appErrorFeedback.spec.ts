@@ -70,6 +70,20 @@ describe('showComposableApiErrorToast', () => {
     expect(mocks.error).toHaveBeenCalledWith('Fallback')
   })
 
+  it.each([
+    { status: 0, message: 'Network Error' },
+    { status: 503, message: 'Request failed with status code 503' },
+  ])(
+    '連不上伺服器且無結構化錯誤碼（axios 原始訊息）改用 fallback，不顯示未翻譯英文',
+    ({ status, message }) => {
+      const error = createAppError({ status, code: 'UNKNOWN', message })
+
+      expect(showComposableApiErrorToast(error, 'Fallback')).toBe(true)
+
+      expect(mocks.error).toHaveBeenCalledWith('Fallback')
+    },
+  )
+
   it('warning variant 只呼叫 warning channel', () => {
     expect(
       showComposableApiErrorToast(createAppError(), 'Fallback', {

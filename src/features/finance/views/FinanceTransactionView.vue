@@ -184,13 +184,11 @@ const {
             </el-select>
           </div>
 
-          <TransactionListItem
-            v-for="tx in list"
-            :key="tx.id"
-            :transaction="tx"
-            @edit="openEdit"
-            @delete="handleDelete"
-          />
+          <ul class="divide-y divide-gray-100 dark:divide-zinc-700">
+            <li v-for="tx in list" :key="tx.id">
+              <TransactionListItem :transaction="tx" @edit="openEdit" @delete="handleDelete" />
+            </li>
+          </ul>
         </div>
       </div>
     </div>

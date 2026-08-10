@@ -6,7 +6,9 @@ import { offlineDb } from '@/core/offline/db'
 import { localIdFromClientUuid } from '@/core/offline/localId'
 import type { ProfileSnapshotRecord } from '@/core/offline/db'
 import { readProfileSnapshot } from '@/core/offline/profileSnapshotCache'
+import { useIsPwaStandalone } from '@/core/offline/useIsPwaStandalone'
 import { useModuleSyncMode } from '@/core/offline/useModuleSyncMode'
+import { isServerUnreachable } from '@/core/http/errors'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { confirmAndDelete } from '@/core/ui/confirmDelete'
 import { SystemModuleCode } from '@/core/types'
@@ -16,6 +18,7 @@ import { useFoodCatalogSync } from '@/features/food-library/composables/useFoodC
 import { resolveFoodServerId } from '@/features/food-library/offline/pushQueue'
 import type { FoodCatalogMirrorRecord } from '@/features/food-library/offline/types'
 import { useAuthStore } from '@/stores/auth'
+import { useServerAvailabilityStore } from '@/stores/serverAvailability'
 import { dietLogAPI } from '../api'
 import {
   buildDailyDietDashboard,
@@ -60,6 +63,8 @@ export function useDietLog(): UseDietLogReturn {
   const dietSync = useDietLogSync()
   const foodSync = useFoodCatalogSync()
   const authStore = useAuthStore()
+  const { isPwaStandalone } = useIsPwaStandalone()
+  const serverAvailabilityStore = useServerAvailabilityStore()
 
   const apiLoading = ref(false)
   const apiDashboard = ref<DailyDietDashboard | null>(null)
@@ -216,7 +221,8 @@ export function useDietLog(): UseDietLogReturn {
       return false
     }
 
-    if (!dietSync.shouldUseOnlinePath.value) {
+    /** 離線分支與「線上直送失敗時降級」共用：逐筆用本機目錄快取解析食物、寫入本機草稿。 */
+    const createLocalDrafts = async (): Promise<boolean> => {
       const resolved: Array<{ item: CreateDietLogData; food: FoodCatalogMirrorRecord }> = []
       for (const item of data.items) {
         const food = await resolveFoodByNumericId(item.food_item_id)
@@ -234,8 +240,13 @@ export function useDietLog(): UseDietLogReturn {
           food,
         })
       }
-      ElMessage.success('成功記錄飲食！（本機儲存，未同步）')
       return true
+    }
+
+    if (!dietSync.shouldUseOnlinePath.value) {
+      const ok = await createLocalDrafts()
+      if (ok) ElMessage.success('成功記錄飲食！（本機儲存，未同步）')
+      return ok
     }
 
     try {
@@ -263,6 +274,14 @@ export function useDietLog(): UseDietLogReturn {
       }
       return true
     } catch (error) {
+      // 網路正常但連不上伺服器（見 stores/serverAvailability.ts）：降級寫本機草稿，不讓這筆紀錄
+      // 憑空消失；非 PWA 裝置沒有本機鏡像可寫，維持原本「顯示錯誤、不 fallback」的行為。
+      if (isPwaStandalone.value && isServerUnreachable(error)) {
+        serverAvailabilityStore.markServerUnavailable()
+        const ok = await createLocalDrafts()
+        if (ok) ElMessage.warning('目前連不上伺服器，已先存在本機，恢復連線後自動同步')
+        return ok
+      }
       showComposableApiErrorToast(error, '新增紀錄失敗')
       return false
     }
@@ -271,14 +290,15 @@ export function useDietLog(): UseDietLogReturn {
   const updateLog = async (id: number, data: UpdateDietLogData) => {
     const neverSynced = id < 0
 
-    if (!dietSync.shouldUseOnlinePath.value || neverSynced) {
+    /** 離線分支與「線上直送失敗時降級」共用：改寫本機鏡像那一列（已同步過的話會轉成 pending_update）。 */
+    const updateLocalDraft = async (): Promise<boolean> => {
       const clientUuid = await resolveLogClientUuid(id)
       const existing = clientUuid
         ? mirrorRecords.value.find((r) => r.clientUuid === clientUuid)
         : undefined
       if (!clientUuid || !existing) {
         ElMessage.error('找不到該筆紀錄')
-        return
+        return false
       }
       const nextServingCount = data.serving_count ?? existing.servingCount
       let nutrients: ReturnType<typeof calculateOfflineDietNutrients> | undefined
@@ -292,7 +312,12 @@ export function useDietLog(): UseDietLogReturn {
         servingCount: nextServingCount,
         ...nutrients,
       })
-      ElMessage.success('更新成功（本機儲存，未同步）')
+      return true
+    }
+
+    if (!dietSync.shouldUseOnlinePath.value || neverSynced) {
+      const ok = await updateLocalDraft()
+      if (ok) ElMessage.success('更新成功（本機儲存，未同步）')
       return
     }
 
@@ -308,6 +333,12 @@ export function useDietLog(): UseDietLogReturn {
       }
       await fetchDietData()
     } catch (error) {
+      if (isPwaStandalone.value && isServerUnreachable(error)) {
+        serverAvailabilityStore.markServerUnavailable()
+        const ok = await updateLocalDraft()
+        if (ok) ElMessage.warning('目前連不上伺服器，已先存在本機，恢復連線後自動同步')
+        return
+      }
       showComposableApiErrorToast(error, '更新失敗')
     }
   }
@@ -350,6 +381,18 @@ export function useDietLog(): UseDietLogReturn {
             if (clientUuid) await removeRecord(clientUuid)
           }
           await fetchDietData()
+        },
+        onError: async (err) => {
+          if (isPwaStandalone.value && isServerUnreachable(err)) {
+            serverAvailabilityStore.markServerUnavailable()
+            const clientUuid = await resolveLogClientUuid(id)
+            if (clientUuid) {
+              await dietSync.deleteOffline(clientUuid)
+              ElMessage.warning('目前連不上伺服器，已排入待同步刪除')
+              return
+            }
+          }
+          showComposableApiErrorToast(err, '刪除失敗')
         },
       },
     )

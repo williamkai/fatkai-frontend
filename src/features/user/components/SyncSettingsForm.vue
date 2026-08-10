@@ -84,38 +84,40 @@ const handleFinanceSyncNow = async (): Promise<void> => {
       <p class="text-xs text-gray-400 dark:text-zinc-500">
         關閉後，該模組在離線建立的紀錄仍會保留在本機，但不會自動或手動同步到伺服器，直到重新開啟。
       </p>
-      <div
-        v-for="moduleCode in SYNCABLE_MODULES"
-        :key="moduleCode"
-        class="flex items-center justify-between rounded-xl border border-gray-100 dark:border-zinc-700/50 px-4 py-3"
-      >
-        <span class="text-sm font-bold text-gray-700 dark:text-gray-200">{{
-          MODULE_NAME_MAP[moduleCode]
-        }}</span>
-        <div class="flex items-center gap-2">
-          <button
-            v-if="MANUAL_SYNC_MAP[moduleCode]"
-            type="button"
-            :data-test="`sync-now-${moduleCode}`"
-            class="text-xs font-bold px-2.5 py-1 rounded-lg bg-gray-50 dark:bg-zinc-800 text-gray-500 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-            :disabled="
-              !syncSettingsStore.isSyncEnabled(moduleCode) ||
-              !MANUAL_SYNC_MAP[moduleCode]!.isOnline.value ||
-              MANUAL_SYNC_MAP[moduleCode]!.isSyncing.value
-            "
-            @click="MANUAL_SYNC_MAP[moduleCode]!.syncNow()"
-          >
-            {{ MANUAL_SYNC_MAP[moduleCode]!.isSyncing.value ? '同步中...' : '立即同步' }}
-          </button>
-          <el-switch
-            :model-value="syncSettingsStore.isSyncEnabled(moduleCode)"
-            :aria-label="`${MODULE_NAME_MAP[moduleCode]}離線同步開關`"
-            @update:model-value="
-              (val) => syncSettingsStore.setSyncEnabled(moduleCode, Boolean(val))
-            "
-          />
-        </div>
-      </div>
+      <ul class="space-y-3">
+        <li
+          v-for="moduleCode in SYNCABLE_MODULES"
+          :key="moduleCode"
+          class="flex items-center justify-between rounded-xl border border-gray-100 dark:border-zinc-700/50 px-4 py-3"
+        >
+          <span class="text-sm font-bold text-gray-700 dark:text-gray-200">{{
+            MODULE_NAME_MAP[moduleCode]
+          }}</span>
+          <div class="flex items-center gap-2">
+            <button
+              v-if="MANUAL_SYNC_MAP[moduleCode]"
+              type="button"
+              :data-test="`sync-now-${moduleCode}`"
+              class="text-xs font-bold px-2.5 py-1 rounded-lg bg-gray-50 dark:bg-zinc-800 text-gray-500 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              :disabled="
+                !syncSettingsStore.isSyncEnabled(moduleCode) ||
+                !MANUAL_SYNC_MAP[moduleCode]!.isOnline.value ||
+                MANUAL_SYNC_MAP[moduleCode]!.isSyncing.value
+              "
+              @click="MANUAL_SYNC_MAP[moduleCode]!.syncNow()"
+            >
+              {{ MANUAL_SYNC_MAP[moduleCode]!.isSyncing.value ? '同步中...' : '立即同步' }}
+            </button>
+            <el-switch
+              :model-value="syncSettingsStore.isSyncEnabled(moduleCode)"
+              :aria-label="`${MODULE_NAME_MAP[moduleCode]}離線同步開關`"
+              @update:model-value="
+                (val) => syncSettingsStore.setSyncEnabled(moduleCode, Boolean(val))
+              "
+            />
+          </div>
+        </li>
+      </ul>
 
       <div class="rounded-xl border border-gray-100 dark:border-zinc-700/50 px-4 py-3 space-y-2">
         <div class="flex items-center justify-between">

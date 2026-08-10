@@ -309,8 +309,8 @@ const handleClose = () => {
           尚未設定分類預算，點擊「新增分類」開始追蹤各類別支出
         </div>
 
-        <div class="space-y-2">
-          <div v-for="(row, idx) in itemRows" :key="row._key" class="flex items-center gap-2">
+        <ul class="space-y-2">
+          <li v-for="(row, idx) in itemRows" :key="row._key" class="flex items-center gap-2">
             <el-select
               v-model="row.category_id"
               placeholder="選擇支出分類"
@@ -344,8 +344,8 @@ const handleClose = () => {
             >
               <el-icon><i-ep-delete /></el-icon>
             </el-button>
-          </div>
-        </div>
+          </li>
+        </ul>
       </div>
     </el-form>
   </BaseFormDialog>

@@ -1,11 +1,12 @@
 import type { Ref } from 'vue'
 
 import { HISTORY_RANGE_MAX_ITEMS, HISTORY_RANGE_PAGE_SIZE } from '@/core/constants'
-import { AppError } from '@/core/http/errors'
+import { isServerUnreachable } from '@/core/http/errors'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { confirmAndDelete } from '@/core/ui/confirmDelete'
 import { formatDateLocal } from '@/core/utils/date'
 import { fetchPaginatedRange } from '@/core/utils/paginatedFetch'
+import { useServerAvailabilityStore } from '@/stores/serverAvailability'
 import { bodyMetricAPI } from '../api'
 import type {
   BodyMetricItem,
@@ -21,7 +22,8 @@ export interface UseBodyMetricOptions {
 
 export interface UseBodyMetricMutationOptions {
   /**
-   * 呼叫失敗且原因是連不上伺服器（AppError.status === 0，例如後端掛了但瀏覽器仍判斷有網路）時額外呼叫一次，
+   * 呼叫失敗且原因是連不上伺服器（core/http/errors.ts::isServerUnreachable()：完全沒收到回應，
+   * 或收到 502/503/504 這類閘道回報服務不可用，常見於後端掛了但瀏覽器仍判斷有網路）時額外呼叫一次，
    * 供呼叫端（例如離線 pilot 的 useBodyMetricPage）降級把這筆操作存進本機草稿；不影響原本的錯誤 toast 行為。
    */
   onNetworkDown?: () => void | Promise<void>
@@ -55,6 +57,7 @@ const RANGE_INCOMPLETE_MESSAGE = `此區間超過可載入上限（${HISTORY_RAN
 
 export function useBodyMetric(options?: UseBodyMetricOptions): UseBodyMetricReturn {
   const fetchListOnMount = options?.fetchListOnMount === true
+  const serverAvailabilityStore = useServerAvailabilityStore()
   const loading = ref(false)
   const isLatestLoading = ref(false)
   const items = ref<BodyMetricItem[]>([])
@@ -145,7 +148,8 @@ export function useBodyMetric(options?: UseBodyMetricOptions): UseBodyMetricRetu
       ElMessage.success('已新增身體數據')
       return response.data
     } catch (error) {
-      if (error instanceof AppError && error.status === 0) {
+      if (isServerUnreachable(error)) {
+        serverAvailabilityStore.markServerUnavailable()
         await options?.onNetworkDown?.()
       }
       showComposableApiErrorToast(error, '新增失敗，請稍後再試')
@@ -166,7 +170,8 @@ export function useBodyMetric(options?: UseBodyMetricOptions): UseBodyMetricRetu
       ElMessage.success('已更新身體數據')
       return response.data
     } catch (error) {
-      if (error instanceof AppError && error.status === 0) {
+      if (isServerUnreachable(error)) {
+        serverAvailabilityStore.markServerUnavailable()
         await options?.onNetworkDown?.()
       }
       showComposableApiErrorToast(error, '更新失敗，請稍後再試')
@@ -189,7 +194,8 @@ export function useBodyMetric(options?: UseBodyMetricOptions): UseBodyMetricRetu
         successMessage: '已刪除',
         errorFallback: '刪除失敗，請稍後再試',
         onError: async (err) => {
-          if (err instanceof AppError && err.status === 0) {
+          if (isServerUnreachable(err)) {
+            serverAvailabilityStore.markServerUnavailable()
             await options?.onNetworkDown?.()
           }
           showComposableApiErrorToast(err, '刪除失敗，請稍後再試')

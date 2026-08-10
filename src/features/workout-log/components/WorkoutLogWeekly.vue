@@ -159,30 +159,32 @@ const handleDayClick = (dateStr: string): void => {
 
     <div class="hidden md:grid grid-cols-7 gap-4 items-start">
       <div v-for="day in weeklyData" :key="day.dateStr" class="flex flex-col gap-3">
-        <div class="space-y-2">
-          <WorkoutLogCard
-            v-for="log in day.logs"
-            :key="log.id"
-            :log="log"
-            @click="emit('edit', log)"
-            @delete="emit('delete', log.id)"
-          />
+        <ul class="space-y-2">
+          <li v-for="log in day.logs" :key="log.id">
+            <WorkoutLogCard
+              :log="log"
+              @click="emit('edit', log)"
+              @delete="emit('delete', log.id)"
+            />
+          </li>
 
-          <button
-            type="button"
-            :aria-label="`在 ${day.dateStr} 新增訓練`"
-            class="w-full h-24 rounded-2xl border-2 border-dashed border-gray-100 dark:border-zinc-800 hover:border-indigo-200 dark:hover:border-indigo-700 bg-gray-50/30 dark:bg-zinc-900/30 transition-all flex flex-col items-center justify-center gap-1 group"
-            @click="emit('quick-create', day.dateStr, '日常訓練')"
-          >
-            <el-icon class="text-gray-300 group-hover:text-indigo-400 transition-colors">
-              <i-ep-plus />
-            </el-icon>
+          <li>
+            <button
+              type="button"
+              :aria-label="`在 ${day.dateStr} 新增訓練`"
+              class="w-full h-24 rounded-2xl border-2 border-dashed border-gray-100 dark:border-zinc-800 hover:border-indigo-200 dark:hover:border-indigo-700 bg-gray-50/30 dark:bg-zinc-900/30 transition-all flex flex-col items-center justify-center gap-1 group"
+              @click="emit('quick-create', day.dateStr, '日常訓練')"
+            >
+              <el-icon class="text-gray-300 group-hover:text-indigo-400 transition-colors">
+                <i-ep-plus />
+              </el-icon>
 
-            <span class="text-[10px] font-bold text-gray-300 group-hover:text-indigo-400">
-              ADD
-            </span>
-          </button>
-        </div>
+              <span class="text-[10px] font-bold text-gray-300 group-hover:text-indigo-400">
+                ADD
+              </span>
+            </button>
+          </li>
+        </ul>
       </div>
     </div>
 
@@ -201,13 +203,15 @@ const handleDayClick = (dateStr: string): void => {
           </button>
         </div>
 
-        <WorkoutLogCard
-          v-for="log in selectedDayData.logs"
-          :key="log.id"
-          :log="log"
-          @click="emit('edit', log)"
-          @delete="emit('delete', log.id)"
-        />
+        <ul class="space-y-3">
+          <li v-for="log in selectedDayData.logs" :key="log.id">
+            <WorkoutLogCard
+              :log="log"
+              @click="emit('edit', log)"
+              @delete="emit('delete', log.id)"
+            />
+          </li>
+        </ul>
       </div>
 
       <div

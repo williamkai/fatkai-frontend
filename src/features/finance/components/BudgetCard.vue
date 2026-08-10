@@ -120,29 +120,31 @@ const summaryItems = computed(() => props.summary?.items ?? [])
       <p class="text-xs font-bold text-gray-400 dark:text-zinc-500 uppercase tracking-wider">
         分類明細
       </p>
-      <div
-        v-for="item in summaryItems.slice(0, 3)"
-        :key="item.category_id"
-        class="flex items-center gap-2"
-      >
-        <div
-          class="w-2 h-2 rounded-full shrink-0"
-          :style="
-            item.category.color
-              ? `background-color: ${item.category.color}`
-              : 'background-color: #10b981'
-          "
-        ></div>
-        <span class="text-xs text-gray-600 dark:text-zinc-400 flex-1 truncate">
-          {{ item.category.icon ? item.category.icon + ' ' : '' }}{{ item.category.name }}
-        </span>
-        <span
-          class="text-xs font-semibold"
-          :class="item.is_over_budget ? 'text-red-500' : 'text-gray-600 dark:text-zinc-300'"
+      <ul class="space-y-2">
+        <li
+          v-for="item in summaryItems.slice(0, 3)"
+          :key="item.category_id"
+          class="flex items-center gap-2"
         >
-          {{ maskAmount(formatFinanceCurrency('$', Number(item.spent_amount))) }}
-        </span>
-      </div>
+          <div
+            class="w-2 h-2 rounded-full shrink-0"
+            :style="
+              item.category.color
+                ? `background-color: ${item.category.color}`
+                : 'background-color: #10b981'
+            "
+          ></div>
+          <span class="text-xs text-gray-600 dark:text-zinc-400 flex-1 truncate">
+            {{ item.category.icon ? item.category.icon + ' ' : '' }}{{ item.category.name }}
+          </span>
+          <span
+            class="text-xs font-semibold"
+            :class="item.is_over_budget ? 'text-red-500' : 'text-gray-600 dark:text-zinc-300'"
+          >
+            {{ maskAmount(formatFinanceCurrency('$', Number(item.spent_amount))) }}
+          </span>
+        </li>
+      </ul>
       <p v-if="summaryItems.length > 3" class="text-xs text-gray-400 dark:text-zinc-500 text-right">
         +{{ summaryItems.length - 3 }} 個分類
       </p>

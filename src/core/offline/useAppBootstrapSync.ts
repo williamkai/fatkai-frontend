@@ -7,14 +7,21 @@
  * 導頁（router.push）完成登入不會讓 App.vue 重新掛載，若不另外 watch isLoggedIn，
  * 使用者在本次 App 存活期間登入後就不會再自動觸發同步，只能等重新整理或斷線恢復。
  */
-import { onMounted, watch } from 'vue'
+import { onMounted, onUnmounted, watch } from 'vue'
 import { useAuthStore } from '@/stores/auth'
+import { useServerAvailabilityStore } from '@/stores/serverAvailability'
 import { useOnlineStatus } from './useOnlineStatus'
 import { checkAndSyncAllModules } from './syncOrchestrator'
+
+/** 網路正常但伺服器連不上（見 stores/serverAvailability.ts）時的背景重試間隔；打得通的那一刻
+ *  syncOrchestrator.ts::checkAndSyncAllModules() 會自己呼叫 markServerAvailable()，讓下面的
+ *  watch 停掉這個計時器，不用等 App 重新整理或使用者手動按「立即同步」。 */
+export const SERVER_RECOVERY_RETRY_INTERVAL_MS = 600000
 
 export function useAppBootstrapSync(): void {
   const { isOnline } = useOnlineStatus()
   const authStore = useAuthStore()
+  const serverAvailabilityStore = useServerAvailabilityStore()
 
   const runCheck = (): void => {
     void checkAndSyncAllModules().catch((error) => {
@@ -32,4 +39,23 @@ export function useAppBootstrapSync(): void {
       if (loggedIn && !wasLoggedIn) runCheck()
     },
   )
+
+  let recoveryTimer: ReturnType<typeof setInterval> | null = null
+  watch(
+    () => serverAvailabilityStore.isServerAvailable,
+    (available) => {
+      if (available) {
+        if (recoveryTimer) {
+          clearInterval(recoveryTimer)
+          recoveryTimer = null
+        }
+        return
+      }
+      if (recoveryTimer) return
+      recoveryTimer = setInterval(runCheck, SERVER_RECOVERY_RETRY_INTERVAL_MS)
+    },
+  )
+  onUnmounted(() => {
+    if (recoveryTimer) clearInterval(recoveryTimer)
+  })
 }

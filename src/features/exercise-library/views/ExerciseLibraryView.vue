@@ -85,33 +85,33 @@ const viewMode = ref<'grid' | 'list'>('grid')
         :class="{ 'opacity-40 pointer-events-none': isLoading }"
         class="transition-opacity duration-200"
       >
-        <div
+        <ul
           v-if="viewMode === 'grid'"
           class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"
         >
-          <ExerciseCard
-            v-for="item in exerciseList"
-            :key="item.id"
-            :exercise="item"
-            :local-deletable="localDeleteVisibility(item.client_uuid)"
-            @edit="openEdit"
-            @delete="handleDelete"
-          />
-        </div>
+          <li v-for="item in exerciseList" :key="item.id">
+            <ExerciseCard
+              :exercise="item"
+              :local-deletable="localDeleteVisibility(item.client_uuid)"
+              @edit="openEdit"
+              @delete="handleDelete"
+            />
+          </li>
+        </ul>
 
-        <div
+        <ul
           v-else
-          class="bg-white dark:bg-zinc-800 rounded-xl shadow-sm border border-gray-100 dark:border-zinc-700 overflow-hidden"
+          class="bg-white dark:bg-zinc-800 rounded-xl shadow-sm border border-gray-100 dark:border-zinc-700 overflow-hidden divide-y divide-gray-100 dark:divide-zinc-700"
         >
-          <ExerciseListItem
-            v-for="item in exerciseList"
-            :key="item.id"
-            :exercise="item"
-            :local-deletable="localDeleteVisibility(item.client_uuid)"
-            @edit="openEdit"
-            @delete="handleDelete"
-          />
-        </div>
+          <li v-for="item in exerciseList" :key="item.id">
+            <ExerciseListItem
+              :exercise="item"
+              :local-deletable="localDeleteVisibility(item.client_uuid)"
+              @edit="openEdit"
+              @delete="handleDelete"
+            />
+          </li>
+        </ul>
       </div>
     </div>
 

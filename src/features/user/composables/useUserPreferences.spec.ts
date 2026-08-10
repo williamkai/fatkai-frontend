@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   applyUserDetailToAuthStore: vi.fn(),
   authStore: {
     isLoggedIn: true,
+    user: { user_uuid: 'user-7' } as { user_uuid: string } | null,
   },
   getMe: vi.fn(),
   refreshTokenIfSessionDriftedOnUserDetail: vi.fn(),
@@ -73,6 +74,7 @@ describe('useUserPreferences', () => {
     localStorage.clear()
     clearPreferencesSession()
     mocks.authStore.isLoggedIn = true
+    mocks.authStore.user = { user_uuid: 'user-7' }
     mocks.getMe.mockResolvedValue({
       result: true,
       data: createUserDetail(),
@@ -110,6 +112,20 @@ describe('useUserPreferences', () => {
 
     expect(preferences.dietSearchKeywords.value).toEqual(['快取關鍵字'])
     expect(mocks.getMe).not.toHaveBeenCalled()
+  })
+
+  it('本次啟動 bootstrap 打 API 失敗（loadedForUserUuid 仍是 null），但 authStore 已知目前使用者且 localStorage 有上次快取時直接使用，不再打 API', async () => {
+    localStorage.setItem(
+      'user_preferences:user-7',
+      JSON.stringify({ diet_log: { search_keywords: ['bootstrap 失敗前存的快取'] } }),
+    )
+    const preferences = useUserPreferences()
+
+    await preferences.ensureLoaded()
+
+    expect(preferences.dietSearchKeywords.value).toEqual(['bootstrap 失敗前存的快取'])
+    expect(mocks.getMe).not.toHaveBeenCalled()
+    expect(mocks.showComposableApiErrorToast).not.toHaveBeenCalled()
   })
 
   it('沒有 session 或 cache 時取得 UserDetail 並依序同步權限與偏好', async () => {

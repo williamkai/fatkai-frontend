@@ -205,6 +205,7 @@
     "preferencesState": true,
     "provide": true,
     "reactive": true,
+    "readModulesCache": true,
     "readPreferencesCache": true,
     "readonly": true,
     "recordToItem": true,
@@ -310,6 +311,7 @@
     "useRestTimer": true,
     "useRoute": true,
     "useRouter": true,
+    "useServerAvailabilityStore": true,
     "useSiteFeatureMenu": true,
     "useSiteGuideModuleCta": true,
     "useSlots": true,
@@ -327,6 +329,7 @@
     "watch": true,
     "watchEffect": true,
     "watchPostEffect": true,
-    "watchSyncEffect": true
+    "watchSyncEffect": true,
+    "writeModulesCache": true
   }
 }

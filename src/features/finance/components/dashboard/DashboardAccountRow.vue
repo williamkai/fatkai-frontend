@@ -25,8 +25,8 @@ const getChildren = (parentId: number) => getChildAccounts(props.accounts, paren
 </script>
 
 <template>
-  <div class="space-y-1">
-    <template v-for="acc in rootAccounts" :key="acc.id">
+  <ul v-if="accounts.length > 0" class="space-y-1">
+    <li v-for="acc in rootAccounts" :key="acc.id">
       <div
         class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-gray-50 dark:hover:bg-zinc-700/40 transition-colors duration-150"
       >
@@ -76,12 +76,12 @@ const getChildren = (parentId: number) => getChildAccounts(props.accounts, paren
         </p>
       </div>
 
-      <div
+      <ul
         v-if="!acc.is_leaf && expandedParentIds.has(acc.id)"
         :id="`dashboard-account-children-${acc.id}`"
         class="ml-8 space-y-1 border-l border-gray-100 dark:border-zinc-700 pl-2"
       >
-        <div
+        <li
           v-for="child in getChildren(acc.id)"
           :key="child.id"
           class="flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-gray-50 dark:hover:bg-zinc-700/40 transition-colors duration-150"
@@ -107,15 +107,11 @@ const getChildren = (parentId: number) => getChildAccounts(props.accounts, paren
           >
             {{ maskAmount(formatFinanceCurrency('$', Number(child.current_balance))) }}
           </p>
-        </div>
-      </div>
-    </template>
-
-    <div
-      v-if="accounts.length === 0"
-      class="text-center py-6 text-sm text-gray-400 dark:text-zinc-500"
-    >
-      尚未建立任何帳戶
-    </div>
+        </li>
+      </ul>
+    </li>
+  </ul>
+  <div v-else class="text-center py-6 text-sm text-gray-400 dark:text-zinc-500">
+    尚未建立任何帳戶
   </div>
 </template>

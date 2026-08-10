@@ -39,16 +39,16 @@ const {
         <el-tabs stretch v-model="activeTab" class="custom-tabs">
           <!-- 支出分類 -->
           <el-tab-pane label="支出分類" name="expense">
-            <div v-if="topLevelExpense.length > 0" class="space-y-3 pt-2">
-              <CategoryRow
-                v-for="cat in topLevelExpense"
-                :key="cat.id"
-                :category="cat"
-                :all-categories="expenseCategories"
-                @edit="openEdit"
-                @delete="handleDelete"
-              />
-            </div>
+            <ul v-if="topLevelExpense.length > 0" class="space-y-3 pt-2">
+              <li v-for="cat in topLevelExpense" :key="cat.id">
+                <CategoryRow
+                  :category="cat"
+                  :all-categories="expenseCategories"
+                  @edit="openEdit"
+                  @delete="handleDelete"
+                />
+              </li>
+            </ul>
             <div v-else class="py-10 text-center text-gray-400 dark:text-zinc-500 text-sm">
               尚無支出分類
             </div>
@@ -56,16 +56,16 @@ const {
 
           <!-- 收入分類 -->
           <el-tab-pane label="收入分類" name="income">
-            <div v-if="topLevelIncome.length > 0" class="space-y-3 pt-2">
-              <CategoryRow
-                v-for="cat in topLevelIncome"
-                :key="cat.id"
-                :category="cat"
-                :all-categories="incomeCategories"
-                @edit="openEdit"
-                @delete="handleDelete"
-              />
-            </div>
+            <ul v-if="topLevelIncome.length > 0" class="space-y-3 pt-2">
+              <li v-for="cat in topLevelIncome" :key="cat.id">
+                <CategoryRow
+                  :category="cat"
+                  :all-categories="incomeCategories"
+                  @edit="openEdit"
+                  @delete="handleDelete"
+                />
+              </li>
+            </ul>
             <div v-else class="py-10 text-center text-gray-400 dark:text-zinc-500 text-sm">
               尚無收入分類
             </div>

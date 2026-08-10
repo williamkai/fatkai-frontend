@@ -33,6 +33,9 @@ export interface ProfileSnapshotRecord {
   carbsRatio: number | null
   /** 熱量平衡洞察 goal_progress 用 */
   targetWeightKg: number | null
+  /** 設定頁「基本資料」表單離線優先顯示用；不影響任何離線計算 */
+  nickname: string | null
+  purpose: string | null
 }
 
 /** `sync_meta` 表的 row 形狀：每個 Cloud-Synced 模組各自的 Pull sync 游標 */

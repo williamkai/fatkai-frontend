@@ -266,8 +266,8 @@ const toggleBasketExpanded = (): void => {
             v-show="isBasketExpanded"
             class="transition-all duration-300 ease-in-out"
           >
-            <div class="overflow-y-auto p-4 space-y-3 custom-scrollbar max-h-[30vh]">
-              <div
+            <ul class="overflow-y-auto p-4 space-y-3 custom-scrollbar max-h-[30vh]">
+              <li
                 v-for="(item, idx) in basket"
                 :key="item.food_item_id"
                 class="flex items-center gap-3"
@@ -321,8 +321,8 @@ const toggleBasketExpanded = (): void => {
                     "
                   />
                 </div>
-              </div>
-            </div>
+              </li>
+            </ul>
 
             <div class="p-4 pt-2 pb-6 bg-white dark:bg-zinc-900">
               <button

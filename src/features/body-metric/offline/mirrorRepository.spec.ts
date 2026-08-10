@@ -35,6 +35,8 @@ const PROFILE = {
   fatRatio: 30,
   carbsRatio: 50,
   targetWeightKg: 70,
+  nickname: null,
+  purpose: null,
 }
 
 function serverRow(overrides: Partial<BodyMetricMirrorRecord> = {}): BodyMetricMirrorRecord {

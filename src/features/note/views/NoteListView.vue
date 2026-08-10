@@ -63,15 +63,11 @@ const handleAction = (): void => {
         action-label="立即撰寫第一則筆記"
         @action="handleAction"
       />
-      <div v-else class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-6">
-        <NoteCard
-          v-for="note in notes"
-          :key="note.id"
-          :note="note"
-          @click="goToDetail(note.id)"
-          @delete="handleDelete"
-        />
-      </div>
+      <ul v-else class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-6">
+        <li v-for="note in notes" :key="note.id">
+          <NoteCard :note="note" @click="goToDetail(note.id)" @delete="handleDelete" />
+        </li>
+      </ul>
 
       <div class="mt-10 flex justify-center">
         <BasePagination

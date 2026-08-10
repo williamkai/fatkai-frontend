@@ -1,6 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { AppError } from '@/core/http/errors'
 import type { UserDetail } from '../types'
 import {
   useUserProfile,
@@ -10,8 +11,10 @@ import {
 
 const mocks = vi.hoisted(() => ({
   applyUserDetailToAuthStore: vi.fn(),
+  authStore: { user: { user_uuid: 'user-7' } as { user_uuid: string } | null },
   error: vi.fn(),
   getMe: vi.fn(),
+  readProfileSnapshot: vi.fn(),
   refreshTokenIfSessionDriftedOnUserDetail: vi.fn(),
   showComposableApiErrorToast: vi.fn(),
   success: vi.fn(),
@@ -34,6 +37,14 @@ vi.mock('./userDetailSession', () => ({
 
 vi.mock('./userPreferencesSession', () => ({
   syncFromUserDetail: mocks.syncFromUserDetail,
+}))
+
+vi.mock('@/stores/auth', () => ({
+  useAuthStore: () => mocks.authStore,
+}))
+
+vi.mock('@/core/offline/profileSnapshotCache', () => ({
+  readProfileSnapshot: mocks.readProfileSnapshot,
 }))
 
 vi.mock('@/core/ui/appErrorFeedback', () => ({
@@ -117,6 +128,8 @@ function mountUserProfile(options?: UseUserProfileOptions): MountedUserProfile {
 describe('useUserProfile', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mocks.authStore.user = { user_uuid: 'user-7' }
+    mocks.readProfileSnapshot.mockResolvedValue(null)
     mocks.getMe.mockResolvedValue({
       result: true,
       data: createUserDetail(),
@@ -194,6 +207,61 @@ describe('useUserProfile', () => {
     await flushPromises()
 
     expect(state.isLoadingProfile.value).toBe(false)
+    expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(error, '載入個人資料失敗')
+    unmount()
+  })
+
+  function cachedSnapshot() {
+    return {
+      userUuid: 'user-7',
+      gender: 'F' as const,
+      birthday: '1985-05-05',
+      goalType: 'cut',
+      calorieOffset: -300,
+      proteinRatio: 30,
+      fatRatio: 20,
+      carbsRatio: 50,
+      targetWeightKg: 60,
+      nickname: '快取暱稱',
+      purpose: '快取簡介',
+    }
+  }
+
+  it('本機有快取時，API 仍照常執行並覆蓋成最新資料', async () => {
+    mocks.readProfileSnapshot.mockResolvedValue(cachedSnapshot())
+    const { state, unmount } = mountUserProfile()
+    await flushPromises()
+
+    expect(mocks.getMe).toHaveBeenCalledTimes(1)
+    expect(state.profileForm).toMatchObject({ nickname: '威廉', birthday: '1990-01-01' })
+    unmount()
+  })
+
+  it('連不上伺服器但本機已有快取時，安靜保留快取資料，不跳錯誤', async () => {
+    mocks.readProfileSnapshot.mockResolvedValue(cachedSnapshot())
+    mocks.getMe.mockRejectedValueOnce(
+      new AppError({ message: 'Network Error', code: 'UNKNOWN', status: 0, handled: false }),
+    )
+    const { state, unmount } = mountUserProfile()
+    await flushPromises()
+
+    expect(state.profileForm).toMatchObject({
+      nickname: '快取暱稱',
+      purpose: '快取簡介',
+      birthday: '1985-05-05',
+    })
+    expect(mocks.showComposableApiErrorToast).not.toHaveBeenCalled()
+    expect(state.isLoadingProfile.value).toBe(false)
+    unmount()
+  })
+
+  it('本機有快取，但失敗原因不是連不上伺服器時仍照常顯示錯誤', async () => {
+    mocks.readProfileSnapshot.mockResolvedValue(cachedSnapshot())
+    const error = new Error('Some other failure')
+    mocks.getMe.mockRejectedValueOnce(error)
+    const { unmount } = mountUserProfile()
+    await flushPromises()
+
     expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(error, '載入個人資料失敗')
     unmount()
   })

@@ -45,7 +45,7 @@ const {
     </div>
 
     <div v-else-if="note && !isLoading" class="flex flex-col gap-8 lg:flex-row">
-      <div
+      <article
         class="min-w-0 flex-1 rounded-2xl border border-gray-100 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-900 lg:p-10"
       >
         <header class="mb-8 border-b border-gray-100 pb-8 dark:border-zinc-800">
@@ -87,7 +87,7 @@ const {
         </header>
 
         <VditorPreview :content="note.content" />
-      </div>
+      </article>
 
       <aside class="w-full shrink-0 lg:w-62">
         <div class="sticky top-24 space-y-6">

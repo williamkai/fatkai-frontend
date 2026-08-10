@@ -39,7 +39,7 @@ const handleAction = (action: BottomNavSheetAction): void => {
         style="bottom: calc(var(--site-bottom-nav-height) + env(safe-area-inset-bottom))"
       >
         <div class="mx-auto mb-4 h-1.5 w-10 rounded-full bg-gray-200 dark:bg-zinc-700" />
-        <h3 class="mb-3 px-1 text-sm font-bold text-gray-400 dark:text-gray-500">{{ title }}</h3>
+        <h3 class="mb-3 px-1 text-sm font-bold text-gray-400 dark:text-zinc-400">{{ title }}</h3>
 
         <div v-if="items.length > 0" class="grid grid-cols-3 gap-3">
           <RouterLink

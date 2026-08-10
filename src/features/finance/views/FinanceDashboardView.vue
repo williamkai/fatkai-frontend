@@ -31,17 +31,17 @@ const formatDate = (dateStr: string) => {
 
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mt-6">
           <!-- 左欄：帳戶列表 -->
-          <div class="lg:col-span-1 space-y-4">
+          <section class="lg:col-span-1 space-y-4">
             <div class="flex items-center justify-between">
               <h2 class="text-base font-bold text-gray-700 dark:text-zinc-200">帳戶總覽</h2>
             </div>
             <BaseCard :hoverable="false" class="!p-3">
               <DashboardAccountRow :accounts="dashboard.accounts" />
             </BaseCard>
-          </div>
+          </section>
 
           <!-- 右欄：近期交易 -->
-          <div class="lg:col-span-2 space-y-4">
+          <section class="lg:col-span-2 space-y-4">
             <div class="flex items-center justify-between">
               <h2 class="text-base font-bold text-gray-700 dark:text-zinc-200">近期交易</h2>
             </div>
@@ -52,8 +52,8 @@ const formatDate = (dateStr: string) => {
               >
                 尚無交易記錄
               </div>
-              <div v-else>
-                <div
+              <ul v-else>
+                <li
                   v-for="tx in dashboard.recent_transactions"
                   :key="tx.id"
                   class="flex items-center gap-3 px-4 py-3 border-b border-gray-100 dark:border-zinc-700 last:border-0 hover:bg-gray-50 dark:hover:bg-zinc-700/40 transition-colors"
@@ -77,26 +77,26 @@ const formatDate = (dateStr: string) => {
                   >
                     {{ formatTransactionAmount(tx) }}
                   </span>
-                </div>
-              </div>
+                </li>
+              </ul>
             </BaseCard>
-          </div>
+          </section>
         </div>
 
         <!-- 預算 & 目標 -->
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
           <!-- 預算摘要 -->
-          <div class="space-y-4">
+          <section class="space-y-4">
             <div class="flex items-center justify-between">
               <h2 class="text-base font-bold text-gray-700 dark:text-zinc-200">預算進度</h2>
             </div>
             <BaseCard :hoverable="false">
               <DashboardBudgetRow :budgets="dashboard.active_budgets" />
             </BaseCard>
-          </div>
+          </section>
 
           <!-- 目標摘要 -->
-          <div class="space-y-4">
+          <section class="space-y-4">
             <div class="flex items-center justify-between">
               <h2 class="text-base font-bold text-gray-700 dark:text-zinc-200">儲蓄目標</h2>
             </div>
@@ -107,28 +107,32 @@ const formatDate = (dateStr: string) => {
               >
                 尚未設定儲蓄目標
               </div>
-              <div
-                v-for="goal in dashboard.active_goals.slice(0, 4)"
-                :key="goal.id"
-                class="space-y-1.5"
-              >
-                <div class="flex items-center justify-between">
-                  <span class="text-sm font-semibold text-gray-700 dark:text-zinc-200 truncate">
-                    {{ goal.name }}
-                  </span>
-                  <span class="text-xs font-bold text-green-600 dark:text-green-400 shrink-0 ml-2">
-                    {{ Math.round(goal.progress_percentage) }}%
-                  </span>
-                </div>
-                <el-progress
-                  :percentage="Math.min(goal.progress_percentage, 100)"
-                  :stroke-width="6"
-                  :show-text="false"
-                  color="#10b981"
-                />
-              </div>
+              <ul class="space-y-3">
+                <li
+                  v-for="goal in dashboard.active_goals.slice(0, 4)"
+                  :key="goal.id"
+                  class="space-y-1.5"
+                >
+                  <div class="flex items-center justify-between">
+                    <span class="text-sm font-semibold text-gray-700 dark:text-zinc-200 truncate">
+                      {{ goal.name }}
+                    </span>
+                    <span
+                      class="text-xs font-bold text-green-600 dark:text-green-400 shrink-0 ml-2"
+                    >
+                      {{ Math.round(goal.progress_percentage) }}%
+                    </span>
+                  </div>
+                  <el-progress
+                    :percentage="Math.min(goal.progress_percentage, 100)"
+                    :stroke-width="6"
+                    :show-text="false"
+                    color="#10b981"
+                  />
+                </li>
+              </ul>
             </BaseCard>
-          </div>
+          </section>
         </div>
       </template>
 

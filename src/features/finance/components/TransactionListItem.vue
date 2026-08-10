@@ -62,7 +62,9 @@ const onSummaryKeydown = (event: KeyboardEvent): void => {
 </script>
 
 <template>
-  <div class="group border-b border-gray-100 dark:border-zinc-700 last:border-0">
+  <div class="group">
+    <!-- 分隔線由外層 ul 的 divide-y 統一負責（見 FinanceTransactionView.vue），元件自己不用
+         border-b + last:border-0——包一層 li 後每筆都會同時是 first/last-child，那套寫法會失效 -->
     <!-- 手機／窄視窗：可展開 -->
     <div class="md:hidden">
       <div

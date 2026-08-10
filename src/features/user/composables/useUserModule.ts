@@ -1,8 +1,10 @@
 import type { Ref } from 'vue'
 
+import { isServerUnreachable } from '@/core/http/errors'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { userAPI } from '../api'
 import type { AvailableModule } from '../types'
+import { readModulesCache, writeModulesCache } from './userModulesSession'
 
 export interface UseUserModuleReturn {
   modules: Ref<AvailableModule[]>
@@ -18,13 +20,24 @@ export function useUserModule(): UseUserModuleReturn {
   const applyingModuleCode = ref<string | null>(null)
 
   const fetchModules = async (): Promise<void> => {
+    const userUuid = useAuthStore().user?.user_uuid
+    const cached = userUuid ? readModulesCache(userUuid) : null
+    if (cached) modules.value = cached
+
     isLoadingModules.value = true
     try {
       const res = await userAPI.getModules()
-      if (res.result) modules.value = res.data
+      if (res.result) {
+        modules.value = res.data
+        if (userUuid) writeModulesCache(userUuid, res.data)
+      }
     } catch (error) {
-      modules.value = [] // 發生錯誤時清空列表
-      showComposableApiErrorToast(error, '載入模組列表失敗', { silentCodes: ['RES_NOT_FOUND'] })
+      if (cached && isServerUnreachable(error)) {
+        // 連不上伺服器但已經有本機快取可顯示時安靜保留，不清空、不跳錯誤蓋掉已顯示的資料
+      } else {
+        modules.value = [] // 沒有快取可退回時，發生錯誤仍清空列表
+        showComposableApiErrorToast(error, '載入模組列表失敗', { silentCodes: ['RES_NOT_FOUND'] })
+      }
     } finally {
       isLoadingModules.value = false
     }

@@ -39,6 +39,10 @@ export interface UseBodyMetricPageReturn {
   isSyncing: Ref<boolean>
   pendingCount: ComputedRef<number>
   profileSnapshot: Ref<ProfileSnapshotRecord | null>
+  /** 建立/編輯是否真的走線上 API（見 useBodyMetricSync.ts 的說明）；表單要不要強制身高／活動量必填看這個，不能只看 isOnline/isSyncEnabled */
+  shouldUseOnlinePath: ComputedRef<boolean>
+  /** 正在編輯的這筆從沒推送成功過（沒有伺服器 id），不管線上線下都只能先存本機，表單一樣要強制必填 */
+  isEditingNeverSynced: ComputedRef<boolean>
   handleChartRangeChange: (range: { start: string; end: string }) => Promise<void>
   openDialog: (entry?: BodyMetricListEntry) => void
   handleSubmit: (data: CreateBodyMetricData | UpdateBodyMetricData) => Promise<void>
@@ -331,6 +335,8 @@ export function useBodyMetricPage(): UseBodyMetricPageReturn {
     isSyncing: syncCtx.isSyncing,
     pendingCount: syncCtx.pendingCount,
     profileSnapshot: syncCtx.profileSnapshot,
+    shouldUseOnlinePath: syncCtx.shouldUseOnlinePath,
+    isEditingNeverSynced: computed(() => editingItem.value?.id === NEVER_SYNCED_ID),
     handleChartRangeChange,
     openDialog,
     handleSubmit,

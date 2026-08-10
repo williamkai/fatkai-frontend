@@ -1,6 +1,13 @@
 @import 'tailwindcss';
 @import 'element-plus/theme-chalk/el-message.css';
 @import 'element-plus/theme-chalk/el-message-box.css';
+/* el-overlay.css：.el-overlay 的共用基礎樣式（position: fixed、z-index、遮罩底色）。
+   ElMessageBox 是程式呼叫（ElMessageBox.alert()），不是 template 標籤，Components 插件的
+   ElementPlusResolver 自動載入 CSS 機制認不到，才需要在這裡手動補；上面兩行也是同樣原因手動補的。
+   沒有這行時 .el-overlay 會停留在瀏覽器預設的 position: static，導致下面自訂的
+   `.el-overlay.is-message-box { z-index: ... }` 完全失效（position: static 的元素，z-index
+   一律被瀏覽器忽略），才會出現「連線失敗」對話框被頁面內容蓋住、遮罩背景也不會變暗的問題。 */
+@import 'element-plus/theme-chalk/el-overlay.css';
 
 /* ★ Tailwind v4：class 模式 dark mode ★ */
 @variant dark (&:where(.dark, .dark *));

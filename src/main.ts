@@ -15,6 +15,7 @@ import {
   applyUserDetailToAuthStore,
   refreshTokenIfSessionDriftedOnUserDetail,
 } from '@/features/user/composables/userDetailSession'
+import { syncFromUserDetail } from '@/features/user/composables/userPreferencesSession'
 import { useAuthStore } from '@/stores/auth'
 
 const app = createApp(App)
@@ -62,6 +63,9 @@ async function syncPersistedSession(): Promise<void> {
 
     await refreshTokenIfSessionDriftedOnUserDetail(response.data)
     applyUserDetailToAuthStore(response.data)
+    // 偏好設定（如飲食搜尋捷徑）一併寫入本地快取，避免其他頁面掛載時還要再打一次 API 才拿得到，
+    // 離線／連線不穩時也不會 fallback 回預設值。
+    syncFromUserDetail(response.data)
   } catch (error) {
     // 暫時性失敗保留持久化 session；HTTP 攔截器會處理認證失效並清除 session。
     console.warn('[bootstrap] 同步持久化 session 失敗，保留目前快取', error)

@@ -15,6 +15,7 @@ import { computed, type ComputedRef, type Ref } from 'vue'
 
 import type { SystemModuleCode } from '@/core/types'
 import { useAuthStore } from '@/stores/auth'
+import { useServerAvailabilityStore } from '@/stores/serverAvailability'
 import { useSyncSettingsStore } from '@/stores/syncSettings'
 import { useIsPwaStandalone } from './useIsPwaStandalone'
 import { useLocalMirrorPreference } from './useLocalMirrorPreference'
@@ -37,6 +38,7 @@ export interface UseModuleSyncModeReturn {
 export function useModuleSyncMode(moduleCode: SystemModuleCode): UseModuleSyncModeReturn {
   const authStore = useAuthStore()
   const syncSettingsStore = useSyncSettingsStore()
+  const serverAvailabilityStore = useServerAvailabilityStore()
   const { isPwaStandalone } = useIsPwaStandalone()
   const { shouldUseLocalMirror } = useLocalMirrorPreference()
 
@@ -50,7 +52,17 @@ export function useModuleSyncMode(moduleCode: SystemModuleCode): UseModuleSyncMo
   })
 
   const isLocalOnly = computed(() => mode.value !== 'synced')
-  const shouldReadLocalMirror = computed(() => isLocalOnly.value || shouldUseLocalMirror.value)
+  /** 已同步模組打 API 已知連不上（見 stores/serverAvailability.ts）時，PWA 裝置暫時也強制讀本機鏡像
+   *  ——避免寫入 fallback 成功存進本機草稿後，畫面卻還停在讀取注定失敗的線上 API、看不到剛寫入的資料。
+   *  非 PWA 裝置的本機鏡像本來就沒有背景同步寫入過，不能跟著切，見 useIsPwaStandalone.ts 開頭的架構原則。 */
+  const shouldReadLocalMirror = computed(
+    () =>
+      isLocalOnly.value ||
+      shouldUseLocalMirror.value ||
+      (isPwaStandalone.value &&
+        hasModulePermission.value &&
+        !serverAvailabilityStore.isServerAvailable),
+  )
 
   const setSyncEnabled = (enabled: boolean): void => {
     syncSettingsStore.setSyncEnabled(moduleCode, enabled)

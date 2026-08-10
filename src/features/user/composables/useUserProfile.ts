@@ -1,8 +1,10 @@
 import type { Ref } from 'vue'
 
+import { isServerUnreachable } from '@/core/http/errors'
+import { readProfileSnapshot } from '@/core/offline/profileSnapshotCache'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { userAPI } from '../api'
-import type { UpdateProfileData, UserDetail } from '../types'
+import type { BodyGoalType, UpdateProfileData, UserDetail } from '../types'
 import { isMacroRatioTotalValid, sumMacroRatios } from '../utils/macroRatios'
 
 import {
@@ -43,7 +45,28 @@ export function useUserProfile(options: UseUserProfileOptions = {}): UseUserProf
     target_weight_kg: null,
   })
 
+  /** 本機優先顯示用：讀 profile_snapshot 套進表單，離線或 API 打不到時至少不是空白表單 */
+  const hydrateFromSnapshot = async (): Promise<boolean> => {
+    const userUuid = useAuthStore().user?.user_uuid
+    if (!userUuid) return false
+    const snapshot = await readProfileSnapshot(userUuid)
+    if (!snapshot) return false
+    profileForm.nickname = snapshot.nickname
+    profileForm.purpose = snapshot.purpose
+    profileForm.gender = snapshot.gender
+    profileForm.birthday = snapshot.birthday
+    profileForm.carbs_ratio = snapshot.carbsRatio ?? 50
+    profileForm.protein_ratio = snapshot.proteinRatio ?? 20
+    profileForm.fat_ratio = snapshot.fatRatio ?? 30
+    profileForm.goal_type = (snapshot.goalType as BodyGoalType | null) ?? 'maintain'
+    profileForm.calorie_offset = snapshot.calorieOffset ?? 0
+    profileForm.target_weight_kg = snapshot.targetWeightKg
+    return true
+  }
+
   const fetchProfile = async (): Promise<void> => {
+    const hydratedFromCache = await hydrateFromSnapshot()
+
     isLoadingProfile.value = true
     try {
       const res = await userAPI.getMe()
@@ -65,7 +88,10 @@ export function useUserProfile(options: UseUserProfileOptions = {}): UseUserProf
         }
       }
     } catch (error) {
-      showComposableApiErrorToast(error, '載入個人資料失敗')
+      // 連不上伺服器但已經有本機快取可顯示時安靜略過，不用跳錯誤蓋掉已經顯示出來的資料
+      if (!(hydratedFromCache && isServerUnreachable(error))) {
+        showComposableApiErrorToast(error, '載入個人資料失敗')
+      }
     } finally {
       isLoadingProfile.value = false
     }

@@ -34,6 +34,7 @@ const mocks = vi.hoisted(() => {
     pinia,
     refreshTokenIfSessionDriftedOnUserDetail: vi.fn(() => Promise.resolve()),
     router: Symbol('router'),
+    syncFromUserDetail: vi.fn(),
     setAuthHandlers: vi.fn((handlers: AuthHandlers): void => {
       mocks.authHandlers = handlers
     }),
@@ -73,6 +74,9 @@ vi.mock('@/features/user/api', () => ({
 vi.mock('@/features/user/composables/userDetailSession', () => ({
   applyUserDetailToAuthStore: mocks.applyUserDetailToAuthStore,
   refreshTokenIfSessionDriftedOnUserDetail: mocks.refreshTokenIfSessionDriftedOnUserDetail,
+}))
+vi.mock('@/features/user/composables/userPreferencesSession', () => ({
+  syncFromUserDetail: mocks.syncFromUserDetail,
 }))
 vi.mock('@/stores/auth', () => ({
   useAuthStore: () => mocks.authStore,
@@ -145,6 +149,7 @@ describe('application bootstrap', () => {
     expect(mocks.getMe).toHaveBeenCalledTimes(1)
     expect(mocks.refreshTokenIfSessionDriftedOnUserDetail).toHaveBeenCalledWith(detail)
     expect(mocks.applyUserDetailToAuthStore).toHaveBeenCalledWith(detail)
+    expect(mocks.syncFromUserDetail).toHaveBeenCalledWith(detail)
     expect(mocks.refreshTokenIfSessionDriftedOnUserDetail.mock.invocationCallOrder[0]).toBeLessThan(
       mocks.applyUserDetailToAuthStore.mock.invocationCallOrder[0]!,
     )
@@ -167,6 +172,7 @@ describe('application bootstrap', () => {
 
     expect(mocks.refreshTokenIfSessionDriftedOnUserDetail).not.toHaveBeenCalled()
     expect(mocks.applyUserDetailToAuthStore).not.toHaveBeenCalled()
+    expect(mocks.syncFromUserDetail).not.toHaveBeenCalled()
     expect(warn).toHaveBeenCalledWith(
       '[bootstrap] 無法同步持久化 session，保留目前快取',
       'session stale',
@@ -183,6 +189,7 @@ describe('application bootstrap', () => {
     await importMainAndWaitForMount()
 
     expect(mocks.applyUserDetailToAuthStore).not.toHaveBeenCalled()
+    expect(mocks.syncFromUserDetail).not.toHaveBeenCalled()
     expect(warn).toHaveBeenCalledWith('[bootstrap] 同步持久化 session 失敗，保留目前快取', error)
     expect(mocks.app.use).toHaveBeenCalledWith(mocks.router)
     warn.mockRestore()

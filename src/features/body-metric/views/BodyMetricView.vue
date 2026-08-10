@@ -15,6 +15,8 @@ const {
   isSyncing,
   pendingCount,
   profileSnapshot,
+  shouldUseOnlinePath,
+  isEditingNeverSynced,
   handleChartRangeChange,
   openDialog,
   handleSubmit,
@@ -60,6 +62,9 @@ const {
       :is-online="isOnline"
       :is-sync-enabled="isSyncEnabled"
       :profile-snapshot="profileSnapshot"
+      :latest-item="latestItem"
+      :should-use-online-path="shouldUseOnlinePath"
+      :is-never-synced="isEditingNeverSynced"
       @submit="handleSubmit"
     />
     <button type="button" aria-label="新增身體數據" @click="openDialog()" class="app-fab-glass">

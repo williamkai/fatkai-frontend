@@ -173,8 +173,8 @@ const balanceColor = computed(() => {
                   :value-formatter="formatAmount"
                 />
                 <!-- 明細列表 -->
-                <div class="mt-4 space-y-2">
-                  <div
+                <ul class="mt-4 space-y-2">
+                  <li
                     v-for="item in monthlyReport.expense_breakdown"
                     :key="item.category_id ?? item.category_name"
                     class="flex items-center gap-2"
@@ -199,8 +199,8 @@ const balanceColor = computed(() => {
                     <span class="text-xs text-gray-400 dark:text-zinc-500 w-8 text-right">
                       {{ item.percentage.toFixed(1) }}%
                     </span>
-                  </div>
-                </div>
+                  </li>
+                </ul>
               </div>
               <div v-else class="text-center py-10 text-sm text-gray-400 dark:text-zinc-500">
                 本月無支出記錄
@@ -220,8 +220,8 @@ const balanceColor = computed(() => {
                   :center-formatter="incomeCenterFormatter"
                   :value-formatter="formatAmount"
                 />
-                <div class="mt-4 space-y-2">
-                  <div
+                <ul class="mt-4 space-y-2">
+                  <li
                     v-for="item in monthlyReport.income_breakdown"
                     :key="item.category_id ?? item.category_name"
                     class="flex items-center gap-2"
@@ -246,8 +246,8 @@ const balanceColor = computed(() => {
                     <span class="text-xs text-gray-400 dark:text-zinc-500 w-8 text-right">
                       {{ item.percentage.toFixed(1) }}%
                     </span>
-                  </div>
-                </div>
+                  </li>
+                </ul>
               </div>
               <div v-else class="text-center py-10 text-sm text-gray-400 dark:text-zinc-500">
                 本月無收入記錄

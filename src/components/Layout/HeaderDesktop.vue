@@ -46,7 +46,7 @@ onUnmounted(() => {
 })
 
 const navLinkClass =
-  'text-xs lg:text-sm font-bold px-2 lg:px-4 py-2 rounded-xl transition-colors opacity-80 hover:opacity-100 hover:bg-blue-500/10 cursor-pointer flex items-center gap-1 whitespace-nowrap'
+  'text-xs lg:text-sm font-bold px-2 lg:px-4 py-2 rounded-xl transition-colors opacity-80 hover:opacity-100 hover:bg-blue-500/10 cursor-pointer flex items-center gap-1 whitespace-nowrap text-gray-700! dark:text-gray-200!'
 const primaryBtnClass =
   'text-sm font-bold px-3 lg:px-4 py-2 rounded-xl bg-blue-600 text-white shadow-lg hover:bg-blue-700 transition-all whitespace-nowrap'
 </script>
@@ -91,7 +91,7 @@ const primaryBtnClass =
             v-else
             :to="link.path"
             :class="navLinkClass"
-            active-class="!opacity-100 bg-blue-500/10 text-blue-600"
+            active-class="!opacity-100 bg-blue-500/10 text-blue-600 dark:text-blue-400"
           >
             {{ link.name }}
           </RouterLink>

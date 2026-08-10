@@ -77,15 +77,11 @@ const clearTagFilter = (): void => {
         description="目前還沒有人分享公開筆記"
       />
 
-      <div v-else class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-        <NoteCard
-          v-for="note in notes"
-          :key="note.id"
-          :note="note"
-          :show-delete="false"
-          @click="goToDetail(note.id)"
-        />
-      </div>
+      <ul v-else class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+        <li v-for="note in notes" :key="note.id">
+          <NoteCard :note="note" :show-delete="false" @click="goToDetail(note.id)" />
+        </li>
+      </ul>
 
       <div class="flex justify-center mt-8">
         <BasePagination

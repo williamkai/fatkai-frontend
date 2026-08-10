@@ -458,4 +458,67 @@ describe('useDietLogManagerFlow（shouldUseLocalMirror = true：本機優先分�
     expect(mocks.submitForm).not.toHaveBeenCalled()
     manager.unmount()
   })
+
+  it('本機優先模式預設排序比照食物庫：updated_at desc（最近更新在前）', async () => {
+    mocks.listOffline.mockResolvedValue([
+      {
+        clientUuid: 'food-older',
+        serverId: 20,
+        name: '舊資料',
+        brand: null,
+        description: null,
+        servingAmount: 100,
+        servingUnit: 'g',
+        totalServings: 1,
+        calories: 100,
+        protein: 10,
+        fat: 1,
+        carbohydrates: 5,
+        saturatedFat: null,
+        transFat: null,
+        sugar: null,
+        fiber: null,
+        sodium: null,
+        isPublic: true,
+        creatorId: null,
+        parentId: null,
+        imageUrl: null,
+        syncStatus: 'synced',
+        updatedAt: '2026-01-01T00:00:00Z',
+      },
+      {
+        clientUuid: 'food-newer',
+        serverId: 21,
+        name: '新資料',
+        brand: null,
+        description: null,
+        servingAmount: 100,
+        servingUnit: 'g',
+        totalServings: 1,
+        calories: 100,
+        protein: 10,
+        fat: 1,
+        carbohydrates: 5,
+        saturatedFat: null,
+        transFat: null,
+        sugar: null,
+        fiber: null,
+        sodium: null,
+        isPublic: true,
+        creatorId: null,
+        parentId: null,
+        imageUrl: null,
+        syncStatus: 'synced',
+        updatedAt: '2026-07-01T00:00:00Z',
+      },
+    ])
+    const manager = mountManager(vi.fn().mockResolvedValue(true))
+
+    manager.state.openAddDialog('breakfast')
+    await flushPromises()
+
+    expect(manager.state.queryParams).toMatchObject({ sort_by: 'updated_at', order: 'desc' })
+    expect(manager.state.foodList.value.map((f) => f.name)).toEqual(['新資料', '舊資料'])
+    manager.unmount()
+  })
 })

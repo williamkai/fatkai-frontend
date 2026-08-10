@@ -4,7 +4,9 @@ import type { Ref } from 'vue'
 import { HISTORY_RANGE_MAX_ITEMS, HISTORY_RANGE_PAGE_SIZE } from '@/core/constants'
 import { offlineDb } from '@/core/offline/db'
 import { localIdFromClientUuid } from '@/core/offline/localId'
+import { useIsPwaStandalone } from '@/core/offline/useIsPwaStandalone'
 import { useModuleSyncMode } from '@/core/offline/useModuleSyncMode'
+import { isServerUnreachable } from '@/core/http/errors'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { confirmAndDelete } from '@/core/ui/confirmDelete'
 import { SystemModuleCode } from '@/core/types'
@@ -12,6 +14,7 @@ import { formatDateLocal, formatUtcIsoToLocalYmd } from '@/core/utils/date'
 import { fetchPaginatedRange } from '@/core/utils/paginatedFetch'
 import { useExerciseCatalogSync } from '@/features/exercise-library/composables/useExerciseCatalogSync'
 import { resolveExerciseServerId } from '@/features/exercise-library/offline/pushQueue'
+import { useServerAvailabilityStore } from '@/stores/serverAvailability'
 import { workoutLogAPI } from '../api'
 import { removeRecord, upsertFromServer } from '../offline/mirrorRepository'
 import { toMirrorRecord } from '../offline/pullSync'
@@ -104,6 +107,8 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
   )
   const workoutSync = useWorkoutLogSync()
   const exerciseSync = useExerciseCatalogSync()
+  const { isPwaStandalone } = useIsPwaStandalone()
+  const serverAvailabilityStore = useServerAvailabilityStore()
 
   const apiLoading = ref(false)
   const apiLogs = ref<WorkoutLogItem[]>([])
@@ -353,12 +358,18 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
     )
   }
 
+  /** 離線分支與「線上直送失敗時降級」共用 */
+  const createLocalDraft = async (data: CreateWorkoutLogData): Promise<boolean> => {
+    const offlineInput = await toOfflineInput(data)
+    await workoutSync.createOffline(offlineInput)
+    return true
+  }
+
   const createLog = async (data: CreateWorkoutLogData): Promise<boolean> => {
     if (!workoutSync.shouldUseOnlinePath.value) {
-      const offlineInput = await toOfflineInput(data)
-      await workoutSync.createOffline(offlineInput)
-      ElMessage.success('訓練紀錄已儲存（本機儲存，未同步）')
-      return true
+      const ok = await createLocalDraft(data)
+      if (ok) ElMessage.success('訓練紀錄已儲存（本機儲存，未同步）')
+      return ok
     }
 
     try {
@@ -384,43 +395,55 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
       await fetchWorkoutLogs()
       return true
     } catch (error) {
+      if (isPwaStandalone.value && isServerUnreachable(error)) {
+        serverAvailabilityStore.markServerUnavailable()
+        const ok = await createLocalDraft(data)
+        if (ok) ElMessage.warning('目前連不上伺服器，已先存在本機，恢復連線後自動同步')
+        return ok
+      }
       showComposableApiErrorToast(error, '儲存失敗')
       return false
     }
+  }
+
+  /** 離線分支與「線上直送失敗時降級」共用 */
+  const updateLocalDraft = async (id: number, data: UpdateWorkoutLogData): Promise<boolean> => {
+    const clientUuid = await resolveSessionClientUuid(id)
+    const existing = clientUuid
+      ? mirrorRecords.value.find((r) => r.clientUuid === clientUuid)
+      : undefined
+    if (!clientUuid || !existing) {
+      ElMessage.error('找不到該訓練紀錄')
+      return false
+    }
+    const offlineInput = await toOfflineInput({
+      title: data.title !== undefined ? data.title : existing.title,
+      note: data.note !== undefined ? data.note : existing.note,
+      start_time: data.start_time ?? existing.startTime,
+      end_time: data.end_time !== undefined ? data.end_time : existing.endTime,
+      sets:
+        data.sets ??
+        existing.sets.map((set) => ({
+          exercise_id:
+            set.exerciseServerId ??
+            (set.exerciseClientUuid ? localIdFromClientUuid(set.exerciseClientUuid) : 0),
+          weight: set.weight,
+          reps: set.reps,
+          rpe: set.rpe,
+          rest_seconds: set.restSeconds,
+        })),
+    })
+    await workoutSync.updateOffline(clientUuid, offlineInput)
+    return true
   }
 
   const updateLog = async (id: number, data: UpdateWorkoutLogData): Promise<boolean> => {
     const neverSynced = id < 0
 
     if (!workoutSync.shouldUseOnlinePath.value || neverSynced) {
-      const clientUuid = await resolveSessionClientUuid(id)
-      const existing = clientUuid
-        ? mirrorRecords.value.find((r) => r.clientUuid === clientUuid)
-        : undefined
-      if (!clientUuid || !existing) {
-        ElMessage.error('找不到該訓練紀錄')
-        return false
-      }
-      const offlineInput = await toOfflineInput({
-        title: data.title !== undefined ? data.title : existing.title,
-        note: data.note !== undefined ? data.note : existing.note,
-        start_time: data.start_time ?? existing.startTime,
-        end_time: data.end_time !== undefined ? data.end_time : existing.endTime,
-        sets:
-          data.sets ??
-          existing.sets.map((set) => ({
-            exercise_id:
-              set.exerciseServerId ??
-              (set.exerciseClientUuid ? localIdFromClientUuid(set.exerciseClientUuid) : 0),
-            weight: set.weight,
-            reps: set.reps,
-            rpe: set.rpe,
-            rest_seconds: set.restSeconds,
-          })),
-      })
-      await workoutSync.updateOffline(clientUuid, offlineInput)
-      ElMessage.success('訓練紀錄已更新（本機儲存，未同步）')
-      return true
+      const ok = await updateLocalDraft(id, data)
+      if (ok) ElMessage.success('訓練紀錄已更新（本機儲存，未同步）')
+      return ok
     }
 
     try {
@@ -452,6 +475,12 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
       await fetchWorkoutLogs()
       return true
     } catch (error) {
+      if (isPwaStandalone.value && isServerUnreachable(error)) {
+        serverAvailabilityStore.markServerUnavailable()
+        const ok = await updateLocalDraft(id, data)
+        if (ok) ElMessage.warning('目前連不上伺服器，已先存在本機，恢復連線後自動同步')
+        return ok
+      }
       showComposableApiErrorToast(error, '更新失敗')
       return false
     }
@@ -495,6 +524,18 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
             if (clientUuid) await removeRecord(clientUuid)
           }
           await fetchWorkoutLogs()
+        },
+        onError: async (err) => {
+          if (isPwaStandalone.value && isServerUnreachable(err)) {
+            serverAvailabilityStore.markServerUnavailable()
+            const clientUuid = await resolveSessionClientUuid(id)
+            if (clientUuid) {
+              await workoutSync.deleteOffline(clientUuid)
+              ElMessage.warning('目前連不上伺服器，已排入待同步刪除')
+              return
+            }
+          }
+          showComposableApiErrorToast(err, '刪除失敗')
         },
       },
     )

@@ -2,7 +2,7 @@
  * Composable 內 catch 用的輕量回饋：當錯誤未經全域標記為已處理時，補上一則 toast。
  * 選項：`silentCodes` 略過特定錯誤碼；`variant` 可改為 warning（預設 error）。
  */
-import { AppError, type ApiErrorCode } from '@/core/http/errors'
+import { AppError, isServerUnreachable, type ApiErrorCode } from '@/core/http/errors'
 
 export interface ShowComposableApiErrorOptions {
   /** 不顯示 toast 的後端錯誤碼（例：列表空資料） */
@@ -29,7 +29,11 @@ export function showComposableApiErrorToast(
   if (silent) {
     return false
   }
-  const msg = error.message?.trim() ? error.message : fallbackMessage
+  // 連不上伺服器（完全沒回應／閘道回報不可用）且後端沒給結構化錯誤碼時，error.message 是 axios
+  // 自己產生的未翻譯英文字串（如 "Network Error"）；這種情況一律改用呼叫端的中文備援訊息，
+  // 不要把英文原文直接丟給使用者看（見「新增紀錄」等寫入路徑已各自處理過同一種情境的判斷條件）。
+  const isRawNetworkMessage = isServerUnreachable(error) && error.code === 'UNKNOWN'
+  const msg = !isRawNetworkMessage && error.message?.trim() ? error.message : fallbackMessage
   const variant = options?.variant ?? 'error'
   if (variant === 'warning') {
     ElMessage.warning(msg)

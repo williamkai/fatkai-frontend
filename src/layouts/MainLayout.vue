@@ -25,16 +25,16 @@ import { GITHUB_MARK_IMAGE_SRC, SITE_CONTACT } from '@/core/constants'
       >
         <span>&copy; 2026 Kai Studio. All rights reserved.</span>
         <span class="hidden text-gray-300 dark:text-zinc-600 sm:inline" aria-hidden="true">|</span>
-        <nav
-          class="flex flex-wrap items-center justify-center gap-x-5 gap-y-2"
-          aria-label="頁尾導覽與聯絡"
-        >
+        <nav class="flex items-center gap-x-5" aria-label="頁尾導覽">
           <RouterLink
             to="/about"
             class="text-gray-500 transition-colors hover:text-indigo-600 dark:text-gray-400 dark:hover:text-indigo-400"
           >
             關於
           </RouterLink>
+        </nav>
+        <!-- 聯絡方式：GitHub、Email 屬於 contact info，跟上面站內導覽的 nav 分開，用 address 標示 -->
+        <address class="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 not-italic">
           <!-- GitHub：淺色襯底避免深色主題下 PNG 與頁底灰黑融在一起；圖在框內 object-contain 撐滿 -->
           <a
             :href="SITE_CONTACT.githubUrl"
@@ -56,12 +56,12 @@ import { GITHUB_MARK_IMAGE_SRC, SITE_CONTACT } from '@/core/constants'
           <span
             class="inline-flex max-w-[min(100%,18rem)] items-center gap-2 text-gray-500 dark:text-gray-400"
           >
-            <el-icon class="shrink-0 text-base text-gray-400 dark:text-gray-500" aria-hidden="true">
+            <el-icon class="shrink-0 text-base text-gray-400 dark:text-zinc-400" aria-hidden="true">
               <i-ep-message />
             </el-icon>
             <span class="select-all text-left text-xs sm:text-sm">{{ SITE_CONTACT.email }}</span>
           </span>
-        </nav>
+        </address>
       </div>
     </footer>
   </div>
