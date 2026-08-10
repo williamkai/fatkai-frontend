@@ -72,6 +72,7 @@ declare global {
   const preferencesState: typeof import('./features/user/composables/userPreferencesSession').preferencesState
   const provide: typeof import('vue').provide
   const reactive: typeof import('vue').reactive
+  const readModulesCache: typeof import('./features/user/composables/userModulesSession').readModulesCache
   const readPreferencesCache: typeof import('./features/user/composables/userPreferencesSession').readPreferencesCache
   const readonly: typeof import('vue').readonly
   const recordToItem: typeof import('./features/workout-log/composables/useWorkoutLog').recordToItem
@@ -196,6 +197,7 @@ declare global {
   const watchEffect: typeof import('vue').watchEffect
   const watchPostEffect: typeof import('vue').watchPostEffect
   const watchSyncEffect: typeof import('vue').watchSyncEffect
+  const writeModulesCache: typeof import('./features/user/composables/userModulesSession').writeModulesCache
 }
 // for type re-export
 declare global {

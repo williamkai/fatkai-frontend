@@ -43,6 +43,8 @@ describe('profileSnapshotCache', () => {
       fatRatio: 30,
       carbsRatio: 50,
       targetWeightKg: 70,
+      nickname: '威廉',
+      purpose: null,
     })
   })
 

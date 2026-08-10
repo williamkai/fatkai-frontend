@@ -1,11 +1,13 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { AppError } from '@/core/http/errors'
 import type { AvailableModule, ModuleApplyResult } from '../types'
 import { useUserModule, type UseUserModuleReturn } from './useUserModule'
 
 const mocks = vi.hoisted(() => ({
   applyModule: vi.fn(),
+  authStore: { user: { user_uuid: 'user-7' } as { user_uuid: string } | null },
   confirm: vi.fn(),
   error: vi.fn(),
   getModules: vi.fn(),
@@ -18,6 +20,10 @@ vi.mock('../api', () => ({
     applyModule: mocks.applyModule,
     getModules: mocks.getModules,
   },
+}))
+
+vi.mock('@/stores/auth', () => ({
+  useAuthStore: () => mocks.authStore,
 }))
 
 vi.mock('@/core/ui/appErrorFeedback', () => ({
@@ -82,6 +88,8 @@ function mountUserModule(): MountedUserModule {
 describe('useUserModule', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    localStorage.clear()
+    mocks.authStore.user = { user_uuid: 'user-7' }
     mocks.confirm.mockResolvedValue('confirm')
     mocks.getModules.mockResolvedValue({
       result: true,
@@ -119,6 +127,37 @@ describe('useUserModule', () => {
     expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(error, '載入模組列表失敗', {
       silentCodes: ['RES_NOT_FOUND'],
     })
+    unmount()
+  })
+
+  it('本機已有上次成功取得的快取時，掛載當下先顯示快取內容，API 成功後照常覆蓋成最新資料', async () => {
+    localStorage.setItem(
+      'user_modules:user-7',
+      JSON.stringify([createModule({ code: 'WORKOUT_LOG', name: '健身紀錄' })]),
+    )
+    const { state, unmount } = mountUserModule()
+
+    expect(state.modules.value).toEqual([createModule({ code: 'WORKOUT_LOG', name: '健身紀錄' })])
+
+    await flushPromises()
+
+    expect(state.modules.value).toEqual([createModule()])
+    unmount()
+  })
+
+  it('連不上伺服器但本機已有快取時，安靜保留快取列表，不清空、不跳錯誤', async () => {
+    localStorage.setItem(
+      'user_modules:user-7',
+      JSON.stringify([createModule({ code: 'WORKOUT_LOG', name: '健身紀錄' })]),
+    )
+    mocks.getModules.mockRejectedValueOnce(
+      new AppError({ message: 'Network Error', code: 'UNKNOWN', status: 0, handled: false }),
+    )
+    const { state, unmount } = mountUserModule()
+    await flushPromises()
+
+    expect(state.modules.value).toEqual([createModule({ code: 'WORKOUT_LOG', name: '健身紀錄' })])
+    expect(mocks.showComposableApiErrorToast).not.toHaveBeenCalled()
     unmount()
   })
 
