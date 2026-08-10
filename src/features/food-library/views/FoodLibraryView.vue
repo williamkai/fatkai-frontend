@@ -98,19 +98,19 @@ const viewMode = ref<'grid' | 'list'>('grid')
           </li>
         </ul>
 
-        <div
+        <ul
           v-else
-          class="bg-white dark:bg-zinc-800 rounded-xl shadow-sm border border-gray-100 dark:border-zinc-700 overflow-hidden"
+          class="bg-white dark:bg-zinc-800 rounded-xl shadow-sm border border-gray-100 dark:border-zinc-700 overflow-hidden divide-y divide-gray-100 dark:divide-zinc-700"
         >
-          <FoodListItem
-            v-for="food in foodList"
-            :key="food.id"
-            :food="food"
-            :local-deletable="localDeleteVisibility(food.client_uuid)"
-            @edit="openEdit"
-            @delete="handleDelete"
-          />
-        </div>
+          <li v-for="food in foodList" :key="food.id">
+            <FoodListItem
+              :food="food"
+              :local-deletable="localDeleteVisibility(food.client_uuid)"
+              @edit="openEdit"
+              @delete="handleDelete"
+            />
+          </li>
+        </ul>
       </div>
     </div>
 
