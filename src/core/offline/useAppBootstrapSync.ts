@@ -16,7 +16,7 @@ import { checkAndSyncAllModules } from './syncOrchestrator'
 /** 網路正常但伺服器連不上（見 stores/serverAvailability.ts）時的背景重試間隔；打得通的那一刻
  *  syncOrchestrator.ts::checkAndSyncAllModules() 會自己呼叫 markServerAvailable()，讓下面的
  *  watch 停掉這個計時器，不用等 App 重新整理或使用者手動按「立即同步」。 */
-const SERVER_RECOVERY_RETRY_INTERVAL_MS = 15000
+export const SERVER_RECOVERY_RETRY_INTERVAL_MS = 600000
 
 export function useAppBootstrapSync(): void {
   const { isOnline } = useOnlineStatus()

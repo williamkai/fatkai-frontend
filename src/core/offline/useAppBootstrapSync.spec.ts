@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { defineComponent, h, reactive, ref, type Ref } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { useAppBootstrapSync } from './useAppBootstrapSync'
+import { SERVER_RECOVERY_RETRY_INTERVAL_MS, useAppBootstrapSync } from './useAppBootstrapSync'
 
 const mocks = vi.hoisted(() => ({
   checkAndSyncAllModules: vi.fn(),
@@ -87,7 +87,7 @@ describe('useAppBootstrapSync', () => {
     unmount()
   })
 
-  it('伺服器連不上時啟動背景重試迴圈，每 15 秒重試一次；恢復後停止', async () => {
+  it('伺服器連不上時啟動背景重試迴圈，每 SERVER_RECOVERY_RETRY_INTERVAL_MS 重試一次；恢復後停止', async () => {
     const { unmount } = mountBootstrap()
     mocks.checkAndSyncAllModules.mockClear()
 
@@ -95,17 +95,17 @@ describe('useAppBootstrapSync', () => {
     await vi.advanceTimersByTimeAsync(0)
     expect(mocks.checkAndSyncAllModules).not.toHaveBeenCalled() // 降級當下不立即多打一次，等下一輪計時器
 
-    await vi.advanceTimersByTimeAsync(15000)
+    await vi.advanceTimersByTimeAsync(SERVER_RECOVERY_RETRY_INTERVAL_MS)
     expect(mocks.checkAndSyncAllModules).toHaveBeenCalledTimes(1)
 
-    await vi.advanceTimersByTimeAsync(15000)
+    await vi.advanceTimersByTimeAsync(SERVER_RECOVERY_RETRY_INTERVAL_MS)
     expect(mocks.checkAndSyncAllModules).toHaveBeenCalledTimes(2)
 
     isServerAvailableRef.value = true
     await vi.advanceTimersByTimeAsync(0)
     mocks.checkAndSyncAllModules.mockClear()
 
-    await vi.advanceTimersByTimeAsync(60000)
+    await vi.advanceTimersByTimeAsync(SERVER_RECOVERY_RETRY_INTERVAL_MS * 2)
     expect(mocks.checkAndSyncAllModules).not.toHaveBeenCalled() // 計時器已停掉，不再重試
 
     unmount()
@@ -119,7 +119,7 @@ describe('useAppBootstrapSync', () => {
 
     unmount()
     mocks.checkAndSyncAllModules.mockClear()
-    await vi.advanceTimersByTimeAsync(60000)
+    await vi.advanceTimersByTimeAsync(SERVER_RECOVERY_RETRY_INTERVAL_MS * 2)
 
     expect(mocks.checkAndSyncAllModules).not.toHaveBeenCalled()
   })
