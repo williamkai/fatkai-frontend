@@ -70,10 +70,17 @@ export function normalizeDietSearchKeywords(keywords: string[]): string[] {
   return result
 }
 
-export function tryLoadPreferencesFromCache(): boolean {
-  if (!loadedForUserUuid) return false
-  const cached = readPreferencesCache(loadedForUserUuid)
+/**
+ * 這次啟動還沒成功打過 API（loadedForUserUuid 還是 null）時，改用呼叫端傳入的目前登入使用者
+ * user_uuid 去找 localStorage——這份 cache 是上次成功同步時寫的，跟本次 API 有沒有打成功無關，
+ * 不應該因為這次 bootstrap 剛好連不上就白白浪費掉。
+ */
+export function tryLoadPreferencesFromCache(fallbackUserUuid?: string | null): boolean {
+  const userUuid = loadedForUserUuid ?? fallbackUserUuid
+  if (!userUuid) return false
+  const cached = readPreferencesCache(userUuid)
   if (!cached) return false
   preferencesState.value = cached
+  loadedForUserUuid = userUuid
   return true
 }

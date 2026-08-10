@@ -32,7 +32,7 @@ export function useUserPreferences(): UseUserPreferencesReturn {
       return
     }
     if (hasPreferencesSession()) return
-    if (tryLoadPreferencesFromCache()) return
+    if (tryLoadPreferencesFromCache(authStore.user?.user_uuid)) return
 
     isLoading.value = true
     try {

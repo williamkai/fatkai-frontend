@@ -85,6 +85,26 @@ describe('userPreferencesSession', () => {
     expect(hasPreferencesSession()).toBe(true)
   })
 
+  it('本次啟動還沒打過 API（loadedForUserUuid 為 null）時，改用傳入的 fallback user_uuid 從 localStorage hydrate', () => {
+    const preferences: UserPreferences = { diet_log: { search_keywords: ['上次同步的快取'] } }
+    localStorage.setItem('user_preferences:user-7', JSON.stringify(preferences))
+
+    expect(getLoadedForUserUuid()).toBeNull()
+    expect(tryLoadPreferencesFromCache('user-7')).toBe(true)
+    expect(preferencesState.value).toEqual(preferences)
+    expect(hasPreferencesSession()).toBe(true)
+    expect(getLoadedForUserUuid()).toBe('user-7')
+  })
+
+  it('沒有 loadedForUserUuid 也沒有傳入 fallback user_uuid 時無法 hydrate', () => {
+    localStorage.setItem(
+      'user_preferences:user-7',
+      JSON.stringify({ diet_log: { search_keywords: ['x'] } }),
+    )
+
+    expect(tryLoadPreferencesFromCache()).toBe(false)
+  })
+
   it('clear 後不得使用前一位使用者的 cache，且應移除 localStorage 中的殘留資料', () => {
     syncFromUserDetail(createUserDetail({ version: 3 }))
     expect(readPreferencesCache('user-7')).not.toBeNull()
