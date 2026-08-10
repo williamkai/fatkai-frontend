@@ -84,19 +84,19 @@ const viewMode = ref<'grid' | 'list'>('grid')
         :class="{ 'opacity-40 pointer-events-none': isLoading }"
         class="transition-opacity duration-200"
       >
-        <div
+        <ul
           v-if="viewMode === 'grid'"
           class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"
         >
-          <FoodCard
-            v-for="food in foodList"
-            :key="food.id"
-            :food="food"
-            :local-deletable="localDeleteVisibility(food.client_uuid)"
-            @edit="openEdit"
-            @delete="handleDelete"
-          />
-        </div>
+          <li v-for="food in foodList" :key="food.id">
+            <FoodCard
+              :food="food"
+              :local-deletable="localDeleteVisibility(food.client_uuid)"
+              @edit="openEdit"
+              @delete="handleDelete"
+            />
+          </li>
+        </ul>
 
         <div
           v-else

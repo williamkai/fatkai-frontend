@@ -80,17 +80,17 @@ const {
         :class="{ 'opacity-40 pointer-events-none': isLoading }"
         class="transition-opacity duration-200"
       >
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-          <GoalCard
-            v-for="goal in list"
-            :key="goal.id"
-            :goal="goal"
-            :archiving="archivingGoalId === goal.id"
-            @edit="openEdit"
-            @delete="handleDelete"
-            @archive="handleArchive"
-          />
-        </div>
+        <ul class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+          <li v-for="goal in list" :key="goal.id">
+            <GoalCard
+              :goal="goal"
+              :archiving="archivingGoalId === goal.id"
+              @edit="openEdit"
+              @delete="handleDelete"
+              @archive="handleArchive"
+            />
+          </li>
+        </ul>
       </div>
     </div>
 
