@@ -77,7 +77,7 @@ watch(
 const tabClass = (active: boolean): string =>
   [
     'flex flex-1 flex-col items-center justify-center gap-0.5 py-2.5 text-[11px] font-bold transition-colors',
-    active ? 'text-indigo-600 dark:text-indigo-400' : 'text-gray-400 dark:text-gray-500',
+    active ? 'text-indigo-600 dark:text-indigo-400' : 'text-gray-400 dark:text-zinc-400',
   ].join(' ')
 
 // 登入後導覽列定義

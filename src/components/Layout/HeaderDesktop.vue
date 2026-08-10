@@ -91,7 +91,7 @@ const primaryBtnClass =
             v-else
             :to="link.path"
             :class="navLinkClass"
-            active-class="!opacity-100 bg-blue-500/10 text-blue-600"
+            active-class="!opacity-100 bg-blue-500/10 text-blue-600 dark:text-blue-400"
           >
             {{ link.name }}
           </RouterLink>
