@@ -85,3 +85,36 @@ export interface NotePublicQueryParams {
   page?: number
   per_page?: number
 }
+
+export interface CommentRead {
+  id: number
+  note_id: number
+  parent_comment_id: number | null
+  is_anonymous: boolean
+  is_deleted: boolean
+  author_uuid: string | null
+  author_nickname: string | null
+  content: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface CommentThreadRead {
+  comment: CommentRead
+  replies: CommentRead[]
+}
+
+export interface CommentCreate {
+  content: string
+  parent_comment_id?: number | null
+  is_anonymous?: boolean
+}
+
+export interface CommentUpdate {
+  content: string
+}
+
+export interface CommentQueryParams {
+  page?: number
+  per_page?: number
+}

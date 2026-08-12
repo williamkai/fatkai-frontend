@@ -50,6 +50,8 @@ const { note, isLoading, toc, goBack, handleTocJump } = usePublicNoteDetailPageF
         </header>
 
         <VditorPreview :content="note.content" />
+
+        <CommentSection :note-id="note.id" />
       </article>
 
       <aside class="w-full lg:w-62 shrink-0">

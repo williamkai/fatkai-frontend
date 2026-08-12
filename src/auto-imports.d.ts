@@ -159,6 +159,7 @@ declare global {
   const useModeSwitchedReactive: typeof import('./composables/useModeSwitchedReactive').useModeSwitchedReactive
   const useModel: typeof import('vue').useModel
   const useNote: typeof import('./features/note/composables/useNote').useNote
+  const useNoteComments: typeof import('./features/note/composables/useNoteComments').useNoteComments
   const useNoteDetailPageFlow: typeof import('./features/note/composables/useNoteDetailPageFlow').useNoteDetailPageFlow
   const useNoteEditFlow: typeof import('./features/note/composables/useNoteEditFlow').useNoteEditFlow
   const useNoteList: typeof import('./features/note/composables/useNoteList').useNoteList
@@ -462,6 +463,9 @@ declare global {
   // @ts-ignore
   export type { UseNoteReturn } from './features/note/composables/useNote'
   import('./features/note/composables/useNote')
+  // @ts-ignore
+  export type { UseNoteCommentsReturn } from './features/note/composables/useNoteComments'
+  import('./features/note/composables/useNoteComments')
   // @ts-ignore
   export type { UseNoteDetailPageFlowReturn } from './features/note/composables/useNoteDetailPageFlow'
   import('./features/note/composables/useNoteDetailPageFlow')
