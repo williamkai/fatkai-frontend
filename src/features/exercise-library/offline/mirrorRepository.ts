@@ -4,8 +4,18 @@
  * `syncStatus: 'synced'`，只讀不寫；只有本機新建立的自訂動作會是 `pending_create`。
  */
 import { offlineDb } from '@/core/offline/db'
+import { createMirrorTableHelpers } from '@/core/offline/createMirrorTableHelpers'
 
-import type { ExerciseCatalogMirrorRecord, OfflineExerciseInput } from './types'
+import type {
+  ExerciseCatalogMirrorRecord,
+  ExerciseCatalogSyncStatus,
+  OfflineExerciseInput,
+} from './types'
+
+const tableHelpers = createMirrorTableHelpers<
+  ExerciseCatalogMirrorRecord,
+  ExerciseCatalogSyncStatus
+>(offlineDb.exerciseCatalogMirror)
 
 export async function createOfflineExercise(
   input: OfflineExerciseInput,
@@ -50,16 +60,9 @@ export async function getByClientUuid(
 }
 
 /** 非 synced 狀態的列（目前只有 pending_create/conflict/blocked），供 push queue 使用 */
-export async function listPending(): Promise<ExerciseCatalogMirrorRecord[]> {
-  return offlineDb.exerciseCatalogMirror.where('syncStatus').notEqual('synced').toArray()
-}
+export const listPending = tableHelpers.listPending
 
-export async function setStatus(
-  clientUuid: string,
-  syncStatus: ExerciseCatalogMirrorRecord['syncStatus'],
-): Promise<void> {
-  await offlineDb.exerciseCatalogMirror.update(clientUuid, { syncStatus })
-}
+export const setStatus = tableHelpers.setStatus
 
 /** Push 成功後：原地把這筆標成 synced，帶入伺服器權威 id，不刪除——目錄快取要永久留著。
  *  建立即分支後，回應可能是 fork（isPublic=false、parentId 有值），要一併寫回，不能只更新 serverId。 */
@@ -71,13 +74,9 @@ export async function markSynced(
 }
 
 /** Pull sync 用：把伺服器抓回來的一筆寫進目錄快取（新增或覆蓋），一律標成 synced */
-export async function upsertFromServer(record: ExerciseCatalogMirrorRecord): Promise<void> {
-  await offlineDb.exerciseCatalogMirror.put(record)
-}
+export const upsertFromServer = tableHelpers.upsertFromServer
 
-export async function removeByClientUuid(clientUuid: string): Promise<void> {
-  await offlineDb.exerciseCatalogMirror.delete(clientUuid)
-}
+export const removeByClientUuid = tableHelpers.removeRecord
 
 /** Partial 更新單一欄位子集，不動未帶到的欄位；同時服務「本機草稿的真正編輯」與「線上編輯
  *  成功後回頭 patch 本機快取那一列」兩種呼叫端，不需要靠 syncStatus 區分——草稿本來就還是

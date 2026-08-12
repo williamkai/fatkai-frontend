@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { SystemModuleCode } from '@/core/types'
 import { offlineDb } from './db'
-import { checkAndSyncAllModules } from './syncOrchestrator'
+import { checkAndSyncAllModules, registerModuleSync } from './syncOrchestrator'
 import type { SyncStatusResponse } from './syncStatusApi'
 
 const mocks = vi.hoisted(() => ({
@@ -55,65 +55,87 @@ vi.mock('@/stores/serverAvailability', () => ({
     markServerUnavailable: vi.fn(),
   }),
 }))
-vi.mock('@/features/body-metric/offline/pullSync', () => ({
-  SYNC_MODULE_KEY: 'bodyMetric',
-  syncFromServer: mocks.syncBodyMetric,
-}))
-vi.mock('@/features/body-metric/offline/pushQueue', () => ({
-  pushAllPendingBodyMetric: mocks.pushBodyMetric,
-}))
-vi.mock('@/features/food-library/offline/pullSync', () => ({
-  SYNC_MODULE_KEY: 'foodCatalog',
-  syncFromServer: mocks.syncFoodCatalog,
-}))
-vi.mock('@/features/food-library/offline/pushQueue', () => ({
-  pushAllPendingFood: mocks.pushFoodCatalog,
-}))
-vi.mock('@/features/exercise-library/offline/pullSync', () => ({
-  SYNC_MODULE_KEY: 'exerciseCatalog',
-  syncFromServer: mocks.syncExerciseCatalog,
-}))
-vi.mock('@/features/exercise-library/offline/pushQueue', () => ({
-  pushAllPendingExercises: mocks.pushExerciseCatalog,
-}))
-vi.mock('@/features/diet-log/offline/pullSync', () => ({
-  SYNC_MODULE_KEY: 'dietLog',
-  syncFromServer: mocks.syncDietLog,
-}))
-vi.mock('@/features/diet-log/offline/pushQueue', () => ({
-  pushAllPendingDietLogs: mocks.pushDietLog,
-}))
-vi.mock('@/features/workout-log/offline/pullSync', () => ({
-  SYNC_MODULE_KEY: 'workoutLog',
-  syncFromServer: mocks.syncWorkoutLog,
-}))
-vi.mock('@/features/workout-log/offline/pushQueue', () => ({
-  pushAllPendingWorkoutLogs: mocks.pushWorkoutLog,
-}))
-vi.mock('@/features/finance/offline/pullSync', () => ({
-  SYNC_MODULE_KEY: 'financeAccount',
-  SYNC_MODULE_KEY_CATEGORY: 'financeCategory',
-  SYNC_MODULE_KEY_BUDGET: 'financeBudget',
-  SYNC_MODULE_KEY_GOAL: 'financeGoal',
-  SYNC_MODULE_KEY_TRANSACTION: 'financeTransaction',
-  syncFromServer: mocks.syncFinanceAccount,
-  syncCategoryFromServer: mocks.syncFinanceCategory,
-  syncBudgetFromServer: mocks.syncFinanceBudget,
-  syncGoalFromServer: mocks.syncFinanceGoal,
-  syncTransactionFromServer: mocks.syncFinanceTransaction,
-  ensureCategoryLinksRepaired: mocks.ensureFinanceCategoryLinksRepaired,
-}))
-vi.mock('@/features/finance/offline/pushQueue', () => ({
-  pushAllPendingAccounts: mocks.pushFinanceAccount,
-  pushAllPendingCategories: mocks.pushFinanceCategory,
-  pushAllPendingBudgets: mocks.pushFinanceBudget,
-  pushAllPendingGoals: mocks.pushFinanceGoal,
-  pushAllPendingTransactions: mocks.pushFinanceTransaction,
-}))
-
 function statusResponse(overrides: Partial<SyncStatusResponse> = {}) {
   return { result: true, data: { modules: [], ...overrides } }
 }
+
+/**
+ * syncOrchestrator.ts 不再直接 import 任何 feature（見架構檢視文件候選 A），改由各 feature 的
+ * offline/registerSync.ts 呼叫 registerModuleSync() 註冊。這裡直接呼叫 registerModuleSync()
+ * 灌入跟各 registerSync.ts 相同形狀的 entry，取代原本 mock `@/features/**` import 路徑的作法——
+ * 測的是 syncOrchestrator 自己的比對/gating 邏輯，不需要真的載入 feature 模組。
+ */
+function registerAllModulesForTest(): void {
+  registerModuleSync(SystemModuleCode.BODY_METRIC, {
+    subs: [{ metaKey: 'bodyMetric', syncFromServer: mocks.syncBodyMetric }],
+    pushPending: mocks.pushBodyMetric,
+    requiresPwaStandalone: true,
+  })
+  registerModuleSync(SystemModuleCode.FOOD_LIB, {
+    subs: [{ metaKey: 'foodCatalog', syncFromServer: mocks.syncFoodCatalog }],
+    pushPending: mocks.pushFoodCatalog,
+    requiresPwaStandalone: true,
+  })
+  registerModuleSync(SystemModuleCode.EXERCISE_LIB, {
+    subs: [{ metaKey: 'exerciseCatalog', syncFromServer: mocks.syncExerciseCatalog }],
+    pushPending: mocks.pushExerciseCatalog,
+    requiresPwaStandalone: true,
+  })
+  registerModuleSync(SystemModuleCode.DIET_LOG, {
+    subs: [{ metaKey: 'dietLog', syncFromServer: mocks.syncDietLog }],
+    pushPending: mocks.pushDietLog,
+    requiresPwaStandalone: true,
+  })
+  registerModuleSync(SystemModuleCode.WORKOUT_LOG, {
+    subs: [{ metaKey: 'workoutLog', syncFromServer: mocks.syncWorkoutLog }],
+    pushPending: mocks.pushWorkoutLog,
+    requiresPwaStandalone: true,
+  })
+  registerModuleSync(SystemModuleCode.FINANCE, {
+    subs: [
+      {
+        metaKey: 'financeAccount',
+        subResourceKey: 'account',
+        syncFromServer: mocks.syncFinanceAccount,
+      },
+      {
+        metaKey: 'financeCategory',
+        subResourceKey: 'category',
+        syncFromServer: mocks.syncFinanceCategory,
+      },
+      {
+        metaKey: 'financeBudget',
+        subResourceKey: 'budget',
+        syncFromServer: mocks.syncFinanceBudget,
+      },
+      { metaKey: 'financeGoal', subResourceKey: 'goal', syncFromServer: mocks.syncFinanceGoal },
+      {
+        metaKey: 'financeTransaction',
+        subResourceKey: 'transaction',
+        syncFromServer: mocks.syncFinanceTransaction,
+      },
+    ],
+    // 比照 finance/offline/registerSync.ts::pushAllPendingFinance：依序推送，任一 networkDown
+    // 就 short-circuit，不繼續推送其餘子項目。
+    pushPending: async () => {
+      const pushers = [
+        mocks.pushFinanceAccount,
+        mocks.pushFinanceCategory,
+        mocks.pushFinanceBudget,
+        mocks.pushFinanceGoal,
+        mocks.pushFinanceTransaction,
+      ]
+      for (const push of pushers) {
+        const result = await push()
+        if (result.networkDown) return { networkDown: true }
+      }
+      return { networkDown: false }
+    },
+    ensureRepaired: mocks.ensureFinanceCategoryLinksRepaired,
+    requiresPwaStandalone: true,
+  })
+}
+registerAllModulesForTest()
 
 describe('checkAndSyncAllModules', () => {
   beforeEach(async () => {

@@ -4,8 +4,10 @@
  * 已經在鏡像裡的列一律「原地標記」為 `pending_update`/`pending_delete`，`clientUuid` 全程不變。
  */
 import { offlineDb } from '@/core/offline/db'
+import { createDraftDeleteHelper } from '@/core/offline/createDraftDeleteHelper'
+import { createMirrorTableHelpers } from '@/core/offline/createMirrorTableHelpers'
 
-import type { DietLogMirrorRecord, OfflineDietLogInput } from './types'
+import type { DietLogMirrorRecord, DietLogSyncStatus, OfflineDietLogInput } from './types'
 
 export async function createDraft(input: OfflineDietLogInput): Promise<DietLogMirrorRecord> {
   const record: DietLogMirrorRecord = {
@@ -47,35 +49,25 @@ export async function updateDraft(
   return updated
 }
 
-export async function deleteDraft(clientUuid: string): Promise<void> {
-  const existing = await offlineDb.dietLogMirror.get(clientUuid)
-  if (!existing) return
-  if (existing.serverId == null) {
-    await offlineDb.dietLogMirror.delete(clientUuid)
-    return
-  }
-  await offlineDb.dietLogMirror.put({ ...existing, syncStatus: 'pending_delete' })
-}
+const tableHelpers = createMirrorTableHelpers<DietLogMirrorRecord, DietLogSyncStatus>(
+  offlineDb.dietLogMirror,
+)
+
+export const deleteDraft = createDraftDeleteHelper<DietLogMirrorRecord, DietLogSyncStatus>(
+  offlineDb.dietLogMirror,
+  'pending_delete',
+)
 
 export async function listMirrorRecords(): Promise<DietLogMirrorRecord[]> {
   return offlineDb.dietLogMirror.toArray()
 }
 
 /** 非 synced 狀態的列，供 push queue 與「待同步 N 筆」badge 使用 */
-export async function listPending(): Promise<DietLogMirrorRecord[]> {
-  return offlineDb.dietLogMirror.where('syncStatus').notEqual('synced').toArray()
-}
+export const listPending = tableHelpers.listPending
 
-export async function removeRecord(clientUuid: string): Promise<void> {
-  await offlineDb.dietLogMirror.delete(clientUuid)
-}
+export const removeRecord = tableHelpers.removeRecord
 
-export async function setDraftStatus(
-  clientUuid: string,
-  syncStatus: DietLogMirrorRecord['syncStatus'],
-): Promise<void> {
-  await offlineDb.dietLogMirror.update(clientUuid, { syncStatus })
-}
+export const setDraftStatus = tableHelpers.setStatus
 
 /** Push 成功後：原地標成 synced，帶入伺服器權威的快照/營養素值，不刪除——鏡像要永久留著 */
 export async function markSynced(
@@ -110,9 +102,7 @@ export async function markSynced(
 }
 
 /** Pull sync 用：把伺服器抓回來的一筆寫進鏡像（新增或覆蓋），一律標成 synced */
-export async function upsertFromServer(record: DietLogMirrorRecord): Promise<void> {
-  await offlineDb.dietLogMirror.put(record)
-}
+export const upsertFromServer = tableHelpers.upsertFromServer
 
 /**
  * 供 food-library 判斷「這筆本機未推送的自訂食物能不能直接刪除」用：食物一旦推送成功，

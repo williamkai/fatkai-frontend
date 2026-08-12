@@ -3,15 +3,21 @@
  * 更新時有傳就整批取代（比照後端 update_budget 的 items 語意）。
  */
 import { offlineDb } from '@/core/offline/db'
+import { createMirrorTableHelpers } from '@/core/offline/createMirrorTableHelpers'
 
 import { getCurrentPeriod } from './budgetPeriod'
 import { roundHalfUp } from '@/core/utils/numeric'
 import type {
   FinanceBudgetMirrorRecord,
+  FinanceBudgetSyncStatus,
   FinanceCategoryMirrorRecord,
   FinanceTransactionMirrorRecord,
   OfflineBudgetInput,
 } from './types'
+
+const tableHelpers = createMirrorTableHelpers<FinanceBudgetMirrorRecord, FinanceBudgetSyncStatus>(
+  offlineDb.financeBudgetMirror,
+)
 
 export async function listBudgets(): Promise<FinanceBudgetMirrorRecord[]> {
   return offlineDb.financeBudgetMirror.toArray()
@@ -83,16 +89,9 @@ export async function deleteBudget(clientUuid: string): Promise<void> {
   await offlineDb.financeBudgetMirror.update(clientUuid, { syncStatus: 'pending_delete' })
 }
 
-export async function listPending(): Promise<FinanceBudgetMirrorRecord[]> {
-  return offlineDb.financeBudgetMirror.where('syncStatus').notEqual('synced').toArray()
-}
+export const listPending = tableHelpers.listPending
 
-export async function setStatus(
-  clientUuid: string,
-  syncStatus: FinanceBudgetMirrorRecord['syncStatus'],
-): Promise<void> {
-  await offlineDb.financeBudgetMirror.update(clientUuid, { syncStatus })
-}
+export const setStatus = tableHelpers.setStatus
 
 /** Push 成功後：原地把這筆標成 synced，帶入伺服器 id，不刪除——鏡像要永久留著 */
 export async function markSynced(clientUuid: string, serverId: number): Promise<void> {
@@ -100,13 +99,9 @@ export async function markSynced(clientUuid: string, serverId: number): Promise<
 }
 
 /** Pull sync／線上直送成功後直接映射寫入用：整列覆蓋 */
-export async function upsertFromServer(record: FinanceBudgetMirrorRecord): Promise<void> {
-  await offlineDb.financeBudgetMirror.put(record)
-}
+export const upsertFromServer = tableHelpers.upsertFromServer
 
-export async function removeRecord(clientUuid: string): Promise<void> {
-  await offlineDb.financeBudgetMirror.delete(clientUuid)
-}
+export const removeRecord = tableHelpers.removeRecord
 
 /** 比照後端 has_delete_references 的 budget_item_exists 子查詢：分類是否仍被任一預算明細引用 */
 export async function hasCategoryReference(categoryClientUuid: string): Promise<boolean> {

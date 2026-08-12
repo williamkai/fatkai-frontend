@@ -3,8 +3,17 @@
  * v1 範圍不含帳戶階層（parent/child、分割撥款）與預設繳款帳戶——這些是進階功能，見功能文件的已知限制。
  */
 import { offlineDb } from '@/core/offline/db'
+import { createMirrorTableHelpers } from '@/core/offline/createMirrorTableHelpers'
 
-import type { FinanceAccountMirrorRecord, OfflineAccountInput } from './types'
+import type {
+  FinanceAccountMirrorRecord,
+  FinanceAccountSyncStatus,
+  OfflineAccountInput,
+} from './types'
+
+const tableHelpers = createMirrorTableHelpers<FinanceAccountMirrorRecord, FinanceAccountSyncStatus>(
+  offlineDb.financeAccountMirror,
+)
 
 export async function listAccounts(): Promise<FinanceAccountMirrorRecord[]> {
   return offlineDb.financeAccountMirror.toArray()
@@ -28,16 +37,9 @@ export async function nameExists(name: string, excludeClientUuid?: string): Prom
   return all.some((a) => a.name === name && a.clientUuid !== excludeClientUuid)
 }
 
-export async function listPending(): Promise<FinanceAccountMirrorRecord[]> {
-  return offlineDb.financeAccountMirror.where('syncStatus').notEqual('synced').toArray()
-}
+export const listPending = tableHelpers.listPending
 
-export async function setStatus(
-  clientUuid: string,
-  syncStatus: FinanceAccountMirrorRecord['syncStatus'],
-): Promise<void> {
-  await offlineDb.financeAccountMirror.update(clientUuid, { syncStatus })
-}
+export const setStatus = tableHelpers.setStatus
 
 /** Push 成功後：原地把這筆標成 synced，帶入伺服器 id，不刪除——鏡像要永久留著 */
 export async function markSynced(clientUuid: string, serverId: number): Promise<void> {
@@ -45,13 +47,9 @@ export async function markSynced(clientUuid: string, serverId: number): Promise<
 }
 
 /** Pull sync／線上直送成功後直接映射寫入用：整列覆蓋，不動 syncStatus 判斷邏輯（呼叫端已決定好） */
-export async function upsertFromServer(record: FinanceAccountMirrorRecord): Promise<void> {
-  await offlineDb.financeAccountMirror.put(record)
-}
+export const upsertFromServer = tableHelpers.upsertFromServer
 
-export async function removeRecord(clientUuid: string): Promise<void> {
-  await offlineDb.financeAccountMirror.delete(clientUuid)
-}
+export const removeRecord = tableHelpers.removeRecord
 
 /** 已經有 serverId（同步過）的欄位更新才標記 pending_update；還沒同步過就維持 pending_create，
  *  比照 body-metric/offline/mirrorRepository.ts 的 updateDraft 判斷邏輯。 */
