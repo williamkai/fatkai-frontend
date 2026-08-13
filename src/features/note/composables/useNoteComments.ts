@@ -149,7 +149,8 @@ export function useNoteComments(noteId: number): UseNoteCommentsReturn {
   // ── 即時推播（WebSocket）───────────────────────────────────────────────
   // 頂層留言只在目前正處於最後一頁時插入畫面（比照 createComment 導頁到最後一頁的邏輯），
   // 否則只更新 total；不在目前頁面的留言不需要、也不該插入。
-  const isLastPage = (): boolean => page.value >= Math.max(1, Math.ceil(total.value / COMMENT_PAGE_SIZE))
+  const isLastPage = (): boolean =>
+    page.value >= Math.max(1, Math.ceil(total.value / COMMENT_PAGE_SIZE))
 
   const findThread = (commentId: number): CommentThreadRead | undefined =>
     threads.value.find((thread) => thread.comment.id === commentId)
