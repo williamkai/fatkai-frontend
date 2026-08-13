@@ -34,6 +34,7 @@ export const menuItemRegistry = {
   },
   guide: { key: 'guide', name: '使用指南', path: '/guide' },
   about: { key: 'about', name: '關於', path: '/about' },
+  chat: { key: 'chat', name: '聊天室', path: '/chat' },
   publicArticles: { key: 'publicArticles', name: '公開文章', path: '/articles' },
   dietLog: {
     key: 'dietLog',
@@ -96,7 +97,7 @@ export interface MenuGroupDef {
 /** 桌面版 Header 下拉選單分群（HeaderDesktop.vue 消費）。 */
 export const desktopNavGroups: MenuGroupDef[] = [
   { name: '統計分析', itemKeys: ['analyticsOverview'] },
-  { name: '更多', itemKeys: ['guide', 'about'] },
+  { name: '更多', itemKeys: ['guide', 'about', 'chat'] },
   { name: '紀錄', itemKeys: ['dietLog', 'workoutLog', 'bodyMetric'] },
   { name: '資料庫', itemKeys: ['foodLibrary', 'exerciseLibrary'] },
   { name: '筆記/文章', itemKeys: ['myNote', 'publicArticles'] },
@@ -108,7 +109,7 @@ export const bottomTabGroups: MenuGroupDef[] = [
   { name: '紀錄', itemKeys: ['dietLog', 'workoutLog', 'bodyMetric'] },
   { name: '資料庫', itemKeys: ['foodLibrary', 'exerciseLibrary'] },
   { name: '筆記', itemKeys: ['myNote', 'publicArticles'] },
-  { name: '更多', itemKeys: ['analyticsOverview', 'guide', 'about', 'finance'] },
+  { name: '更多', itemKeys: ['analyticsOverview', 'guide', 'about', 'finance', 'chat'] },
 ]
 
 export interface BuildMenuGroupsContext {

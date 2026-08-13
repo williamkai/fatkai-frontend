@@ -1,0 +1,161 @@
+<script setup lang="ts">
+import ChatMessageInput from '../components/ChatMessageInput.vue'
+import ChatMessageItem from '../components/ChatMessageItem.vue'
+import { useChatRoom } from '../composables/useChatRoom'
+
+const route = useRoute()
+const router = useRouter()
+const roomId = Number(route.params.roomId)
+
+const {
+  isLoadingRoom,
+  isLoadingOlder,
+  isSettingName,
+  room,
+  messages,
+  hasMoreHistory,
+  connectionState,
+  newMessageTick,
+  startConnecting,
+  loadOlderMessages,
+  sendMessage,
+  setDisplayName,
+  kickMember,
+  isOwnMessage,
+} = useChatRoom(roomId)
+
+const passwordInput = ref('')
+const nameInput = ref('')
+const messageListRef = ref<HTMLElement | null>(null)
+
+const goBack = (): void => {
+  void router.push({ name: 'ChatRoomList' })
+}
+
+const submitPassword = (): void => {
+  if (!passwordInput.value) {
+    ElMessage.warning('請輸入密碼')
+    return
+  }
+  void startConnecting(passwordInput.value)
+}
+
+const submitDisplayName = async (): Promise<void> => {
+  const trimmed = nameInput.value.trim()
+  if (!trimmed) {
+    ElMessage.warning('請輸入暱稱')
+    return
+  }
+  const ok = await setDisplayName(trimmed)
+  if (ok) nameInput.value = ''
+}
+
+const scrollToBottom = (): void => {
+  nextTick(() => {
+    if (messageListRef.value) {
+      messageListRef.value.scrollTop = messageListRef.value.scrollHeight
+    }
+  })
+}
+
+// 只在收到即時新訊息／初次載入歷史訊息時捲到底，跟 loadOlderMessages() 的陣列變動完全分開判斷
+watch(newMessageTick, () => scrollToBottom())
+
+const handleScroll = async (): Promise<void> => {
+  const el = messageListRef.value
+  if (!el || el.scrollTop > 60 || isLoadingOlder.value || !hasMoreHistory.value) return
+  const prevHeight = el.scrollHeight
+  await loadOlderMessages()
+  nextTick(() => {
+    if (el) el.scrollTop = el.scrollHeight - prevHeight
+  })
+}
+</script>
+
+<template>
+  <div class="max-w-3xl mx-auto pb-24 lg:pb-12">
+    <button
+      type="button"
+      class="mb-6 flex items-center text-sm text-gray-500 transition-colors hover:text-indigo-600 dark:text-gray-400 dark:hover:text-indigo-400"
+      @click="goBack"
+    >
+      <el-icon class="mr-1"><i-ep-back /></el-icon>
+      返回聊天室列表
+    </button>
+
+    <BaseLoading :active="isLoadingRoom" />
+
+    <template v-if="room">
+      <div class="flex items-center justify-between mb-4">
+        <div>
+          <h1 class="text-xl font-bold text-gray-900 dark:text-white">{{ room.name }}</h1>
+          <p class="text-xs text-gray-400 mt-1">
+            {{ room.online_count }} 人在線 · 累計 {{ room.member_count }} 位成員
+          </p>
+        </div>
+      </div>
+
+      <!-- 需要密碼才能進入 -->
+      <div
+        v-if="connectionState === 'password_required'"
+        class="bg-white dark:bg-zinc-900 rounded-xl border border-gray-100 dark:border-zinc-800 p-6 space-y-4"
+      >
+        <p class="text-sm text-gray-500 dark:text-gray-400">
+          這是非公開聊天室，請輸入密碼才能進入。
+        </p>
+        <el-input
+          v-model="passwordInput"
+          type="password"
+          show-password
+          placeholder="輸入房間密碼"
+          @keydown.enter="submitPassword"
+        />
+        <el-button type="primary" class="w-full" @click="submitPassword">進入聊天室</el-button>
+      </div>
+
+      <!-- 聊天主畫面 -->
+      <div v-else class="bg-white dark:bg-zinc-900 rounded-xl border border-gray-100 dark:border-zinc-800">
+        <div
+          ref="messageListRef"
+          class="h-[60vh] overflow-y-auto p-4 space-y-3 custom-scrollbar"
+          @scroll="handleScroll"
+        >
+          <div v-if="isLoadingOlder" class="text-center text-xs text-gray-400 py-2">載入更多訊息中...</div>
+
+          <BaseEmptyState
+            v-if="connectionState === 'open' && messages.length === 0"
+            title="還沒有訊息"
+            description="傳送第一則訊息開始聊天"
+          />
+
+          <ChatMessageItem
+            v-for="message in messages"
+            :key="message.id"
+            :message="message"
+            :is-own="isOwnMessage(message)"
+            :can-kick="room.is_owner"
+            @kick="kickMember"
+          />
+        </div>
+
+        <div class="border-t border-gray-100 dark:border-zinc-800 p-4">
+          <div v-if="!room.my_display_name" class="space-y-2">
+            <p class="text-xs text-gray-400">請先設定在這個聊天室的顯示名稱才能發言</p>
+            <div class="flex gap-2">
+              <el-input
+                v-model="nameInput"
+                placeholder="輸入暱稱"
+                :disabled="isSettingName"
+                @keydown.enter="submitDisplayName"
+              />
+              <el-button type="primary" :loading="isSettingName" @click="submitDisplayName">
+                設定
+              </el-button>
+            </div>
+          </div>
+          <ChatMessageInput v-else :disabled="connectionState !== 'open'" @send="sendMessage" />
+        </div>
+      </div>
+    </template>
+  </div>
+</template>
