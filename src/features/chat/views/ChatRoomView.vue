@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import ChatMessageInput from '../components/ChatMessageInput.vue'
 import ChatMessageItem from '../components/ChatMessageItem.vue'
+import ChatRoomPasswordDialog from '../components/ChatRoomPasswordDialog.vue'
 import { useChatRoom } from '../composables/useChatRoom'
 
 const route = useRoute()
@@ -24,7 +25,7 @@ const {
   isOwnMessage,
 } = useChatRoom(roomId)
 
-const passwordInput = ref('')
+const passwordDialogVisible = ref(false)
 const nameInput = ref('')
 const messageListRef = ref<HTMLElement | null>(null)
 
@@ -32,12 +33,14 @@ const goBack = (): void => {
   void router.push({ name: 'ChatRoomList' })
 }
 
-const submitPassword = (): void => {
-  if (!passwordInput.value) {
-    ElMessage.warning('請輸入密碼')
-    return
-  }
-  void startConnecting(passwordInput.value)
+// 非公開聊天室需要密碼時自動彈出對話框；密碼錯誤重試也會回到 'password_required' 而再次打開
+watch(connectionState, (state) => {
+  if (state === 'password_required') passwordDialogVisible.value = true
+})
+
+const submitPassword = (password: string): void => {
+  passwordDialogVisible.value = false
+  void startConnecting(password)
 }
 
 const submitDisplayName = async (): Promise<void> => {
@@ -95,32 +98,39 @@ const handleScroll = async (): Promise<void> => {
         </div>
       </div>
 
-      <!-- 需要密碼才能進入 -->
+      <!-- 已被移出此聊天室，無法再次加入 -->
       <div
-        v-if="connectionState === 'password_required'"
-        class="bg-white dark:bg-zinc-900 rounded-xl border border-gray-100 dark:border-zinc-800 p-6 space-y-4"
+        v-if="connectionState === 'banned'"
+        class="bg-white dark:bg-zinc-900 rounded-xl border border-gray-100 dark:border-zinc-800 p-6 text-center space-y-3"
+      >
+        <p class="text-sm text-gray-500 dark:text-gray-400">您已被移出此聊天室，無法再次加入。</p>
+        <el-button @click="goBack">返回聊天室列表</el-button>
+      </div>
+
+      <!-- 需要密碼才能進入：實際輸入走 ChatRoomPasswordDialog 彈窗，這裡只是背景占位 -->
+      <div
+        v-else-if="connectionState === 'password_required'"
+        class="bg-white dark:bg-zinc-900 rounded-xl border border-gray-100 dark:border-zinc-800 p-6 text-center space-y-3"
       >
         <p class="text-sm text-gray-500 dark:text-gray-400">
           這是非公開聊天室，請輸入密碼才能進入。
         </p>
-        <el-input
-          v-model="passwordInput"
-          type="password"
-          show-password
-          placeholder="輸入房間密碼"
-          @keydown.enter="submitPassword"
-        />
-        <el-button type="primary" class="w-full" @click="submitPassword">進入聊天室</el-button>
+        <el-button type="primary" @click="passwordDialogVisible = true">輸入密碼</el-button>
       </div>
 
       <!-- 聊天主畫面 -->
-      <div v-else class="bg-white dark:bg-zinc-900 rounded-xl border border-gray-100 dark:border-zinc-800">
+      <div
+        v-else
+        class="bg-white dark:bg-zinc-900 rounded-xl border border-gray-100 dark:border-zinc-800"
+      >
         <div
           ref="messageListRef"
           class="h-[60vh] overflow-y-auto p-4 space-y-3 custom-scrollbar"
           @scroll="handleScroll"
         >
-          <div v-if="isLoadingOlder" class="text-center text-xs text-gray-400 py-2">載入更多訊息中...</div>
+          <div v-if="isLoadingOlder" class="text-center text-xs text-gray-400 py-2">
+            載入更多訊息中...
+          </div>
 
           <BaseEmptyState
             v-if="connectionState === 'open' && messages.length === 0"
@@ -156,6 +166,8 @@ const handleScroll = async (): Promise<void> => {
           <ChatMessageInput v-else :disabled="connectionState !== 'open'" @send="sendMessage" />
         </div>
       </div>
+
+      <ChatRoomPasswordDialog v-model="passwordDialogVisible" @submit="submitPassword" />
     </template>
   </div>
 </template>

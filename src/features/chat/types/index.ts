@@ -15,6 +15,7 @@ export interface ChatRoomDetailRead {
   online_count: number
   is_member: boolean
   is_owner: boolean
+  is_banned: boolean
   my_display_name: string | null
 }
 

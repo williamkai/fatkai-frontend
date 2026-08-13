@@ -52,6 +52,7 @@ declare module 'vue' {
     ChatMessageInput: typeof import('./features/chat/components/ChatMessageInput.vue')['default']
     ChatMessageItem: typeof import('./features/chat/components/ChatMessageItem.vue')['default']
     ChatRoomCard: typeof import('./features/chat/components/ChatRoomCard.vue')['default']
+    ChatRoomPasswordDialog: typeof import('./features/chat/components/ChatRoomPasswordDialog.vue')['default']
     CommentForm: typeof import('./features/note/components/CommentForm.vue')['default']
     CommentItem: typeof import('./features/note/components/CommentItem.vue')['default']
     CommentSection: typeof import('./features/note/components/CommentSection.vue')['default']

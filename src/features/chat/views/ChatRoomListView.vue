@@ -1,16 +1,39 @@
 <script setup lang="ts">
 import ChatRoomCard from '../components/ChatRoomCard.vue'
+import ChatRoomPasswordDialog from '../components/ChatRoomPasswordDialog.vue'
 import CreateRoomDialog from '../components/CreateRoomDialog.vue'
+import { setPendingRoomPassword } from '../composables/pendingRoomPassword'
 import { useChatRoomList } from '../composables/useChatRoomList'
-import type { ChatRoomCreate } from '../types'
+import type { ChatRoomCreate, ChatRoomListItemRead } from '../types'
 
 const router = useRouter()
-const { isLoading, list, total, queryParams, isCreating, createRoom, changePage } = useChatRoomList()
+const { isLoading, list, total, queryParams, isCreating, createRoom, changePage } =
+  useChatRoomList()
 
 const showCreateDialog = ref(false)
+const showPasswordDialog = ref(false)
+const pendingRoom = ref<ChatRoomListItemRead | null>(null)
 
-const goToRoom = (roomId: number): void => {
+const enterRoom = (roomId: number): void => {
   void router.push({ name: 'ChatRoomDetail', params: { roomId } })
+}
+
+// 公開房間直接進房；非公開房間先在列表頁問密碼，避免轉頁後才發現要輸入密碼
+const goToRoom = (room: ChatRoomListItemRead): void => {
+  if (room.is_public) {
+    enterRoom(room.id)
+    return
+  }
+  pendingRoom.value = room
+  showPasswordDialog.value = true
+}
+
+const handlePasswordSubmit = (password: string): void => {
+  if (!pendingRoom.value) return
+  setPendingRoomPassword(pendingRoom.value.id, password)
+  enterRoom(pendingRoom.value.id)
+  showPasswordDialog.value = false
+  pendingRoom.value = null
 }
 
 const handleCreate = async (payload: ChatRoomCreate): Promise<void> => {
@@ -21,7 +44,13 @@ const handleCreate = async (payload: ChatRoomCreate): Promise<void> => {
 
 <template>
   <div class="space-y-6 pb-10">
-    <BasePageHeader title="聊天室" subtitle="即時跟其他人聊天" theme="purple" layout="center" />
+    <BasePageHeader
+      title="聊天室"
+      icon="/images/chat/chat.png"
+      subtitle="即時跟其他人聊天"
+      theme="purple"
+      layout="center"
+    />
 
     <div class="relative min-h-100">
       <BaseLoading :active="isLoading" />
@@ -36,7 +65,7 @@ const handleCreate = async (payload: ChatRoomCreate): Promise<void> => {
 
       <ul v-else class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
         <li v-for="room in list" :key="room.id">
-          <ChatRoomCard :room="room" @click="goToRoom(room.id)" />
+          <ChatRoomCard :room="room" @click="goToRoom(room)" />
         </li>
       </ul>
 
@@ -64,5 +93,7 @@ const handleCreate = async (payload: ChatRoomCreate): Promise<void> => {
       :is-submitting="isCreating"
       @submit="handleCreate"
     />
+
+    <ChatRoomPasswordDialog v-model="showPasswordDialog" @submit="handlePasswordSubmit" />
   </div>
 </template>

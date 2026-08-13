@@ -10,7 +10,12 @@ import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { confirmAndDelete } from '@/core/ui/confirmDelete'
 
 import { chatMessageAPI, chatRoomAPI } from '../api'
-import { CHAT_MESSAGE_PAGE_SIZE } from '../constants'
+import {
+  CHAT_MESSAGE_PAGE_SIZE,
+  CHAT_WS_CLOSE_BANNED,
+  CHAT_WS_CLOSE_PASSWORD_INCORRECT,
+} from '../constants'
+import { consumePendingRoomPassword } from './pendingRoomPassword'
 import type { ChatEvent, ChatMessageRead, ChatRoomDetailRead } from '../types'
 
 export type ChatConnectionState =
@@ -19,6 +24,7 @@ export type ChatConnectionState =
   | 'open'
   | 'closed'
   | 'password_required'
+  | 'banned'
 
 export function useChatRoom(roomId: number) {
   const authStore = useAuthStore()
@@ -130,16 +136,27 @@ export function useChatRoom(roomId: number) {
     socket.onclose = (event: CloseEvent) => {
       socket = null
       const wasConnecting = connectionState.value === 'connecting'
-      connectionState.value = wasConnecting ? 'password_required' : 'closed'
 
-      if (event.code === 1008) {
-        ElMessage.error(wasConnecting ? '密碼錯誤，或您已被移出此聊天室' : '您已被移出此聊天室')
+      if (event.code === CHAT_WS_CLOSE_BANNED) {
+        connectionState.value = 'banned'
+        ElMessage.error('您已被移出此聊天室')
+      } else if (event.code === CHAT_WS_CLOSE_PASSWORD_INCORRECT) {
+        connectionState.value = 'password_required'
+        ElMessage.error('密碼錯誤')
+      } else if (event.code === 1008) {
+        connectionState.value = wasConnecting ? 'password_required' : 'closed'
+        ElMessage.error('無法連線到此聊天室')
       } else if (event.code === 1013) {
+        connectionState.value = 'closed'
         ElMessage.warning('連線人數已滿或操作過於頻繁，請稍後再試')
       } else if (event.code === 1001) {
+        connectionState.value = 'closed'
         ElMessage.info('此聊天室已被房主刪除')
-      } else if (event.code !== 1000 && !wasConnecting) {
-        ElMessage.info('已離開聊天室')
+      } else {
+        connectionState.value = 'closed'
+        if (event.code !== 1000 && !wasConnecting) {
+          ElMessage.info('已離開聊天室')
+        }
       }
     }
   }
@@ -152,6 +169,10 @@ export function useChatRoom(roomId: number) {
   const startConnecting = async (password?: string): Promise<void> => {
     const ok = await fetchRoom()
     if (!ok || !room.value) return
+    if (room.value.is_banned) {
+      connectionState.value = 'banned'
+      return
+    }
     if (!room.value.is_public && !password) {
       connectionState.value = 'password_required'
       return
@@ -203,7 +224,7 @@ export function useChatRoom(roomId: number) {
   const isOwnMessage = (message: ChatMessageRead): boolean => message.user_id === authStore.user?.id
 
   onMounted(() => {
-    void startConnecting()
+    void startConnecting(consumePendingRoomPassword(roomId))
   })
 
   onUnmounted(() => {

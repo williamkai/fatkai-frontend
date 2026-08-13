@@ -64,7 +64,11 @@ const handleConfirm = (): void => {
         <label class="block text-sm font-bold text-gray-700 dark:text-gray-200 mb-1">
           房間名稱
         </label>
-        <el-input v-model="name" :maxlength="CHAT_ROOM_NAME_MAX_LENGTH" placeholder="輸入房間名稱" />
+        <el-input
+          v-model="name"
+          :maxlength="CHAT_ROOM_NAME_MAX_LENGTH"
+          placeholder="輸入房間名稱"
+        />
       </div>
 
       <el-checkbox v-model="isPublic">公開房間（任何登入者免密碼即可加入）</el-checkbox>
