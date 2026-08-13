@@ -92,7 +92,6 @@ export interface CommentRead {
   parent_comment_id: number | null
   is_anonymous: boolean
   is_deleted: boolean
-  author_uuid: string | null
   author_nickname: string | null
   content: string | null
   created_at: string

@@ -32,6 +32,16 @@ const displayTime = computed((): string => {
   return ymd ? `${ymd} ${hm}` : ''
 })
 
+const isEdited = computed((): boolean => {
+  return !props.comment.is_deleted && props.comment.updated_at !== props.comment.created_at
+})
+
+const displayUpdatedTime = computed((): string => {
+  const ymd = formatUtcIsoToLocalYmd(props.comment.updated_at)
+  const hm = formatUtcIsoToLocalHm(props.comment.updated_at)
+  return ymd ? `${ymd} ${hm}` : ''
+})
+
 const startEdit = (): void => {
   isEditing.value = true
 }
@@ -58,6 +68,9 @@ const submitEdit = (payload: { content: string }): void => {
       <div class="flex flex-wrap items-center gap-2 text-sm">
         <span class="font-bold text-gray-900 dark:text-white">{{ displayName }}</span>
         <span class="text-xs text-gray-400">{{ displayTime }}</span>
+        <span v-if="isEdited" class="text-xs text-gray-400 italic">
+          （已在 {{ displayUpdatedTime }} 編輯）
+        </span>
       </div>
 
       <p v-if="comment.is_deleted" class="mt-1 text-sm text-gray-400 italic">此留言已刪除</p>
