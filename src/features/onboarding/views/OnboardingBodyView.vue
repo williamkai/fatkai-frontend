@@ -69,6 +69,7 @@ const goBackProfile = (): void => {
           <div class="app-form-field">
             <label for="onboarding-weight" class="app-form-field__label">
               體重
+              <span class="text-red-500">*</span>
               <span class="app-form-field__unit">kg</span>
             </label>
 
@@ -87,6 +88,7 @@ const goBackProfile = (): void => {
           <div class="app-form-field">
             <label for="onboarding-height" class="app-form-field__label">
               身高
+              <span class="text-red-500">*</span>
               <span class="app-form-field__unit">cm</span>
             </label>
 
@@ -124,7 +126,10 @@ const goBackProfile = (): void => {
           </div>
 
           <div class="app-form-field">
-            <label for="onboarding-activity-level" class="app-form-field__label"> 活動量 </label>
+            <label for="onboarding-activity-level" class="app-form-field__label">
+              活動量
+              <span class="text-red-500">*</span>
+            </label>
 
             <el-select
               id="onboarding-activity-level"

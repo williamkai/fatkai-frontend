@@ -93,7 +93,7 @@ function createState(
     macrosTotal: computed(() => 100),
     profileForm,
     profileStep: ref(overrides.profileStep ?? 0),
-    profileStepCount: 5,
+    profileStepCount: 4,
     selectedPresetId: ref(overrides.selectedPresetId ?? 'balanced'),
     setGoalType: mocks.setGoalType,
     showAdvancedMacros: ref(overrides.showAdvancedMacros ?? false),
@@ -128,7 +128,7 @@ describe('OnboardingProfileWizardView', () => {
     vi.clearAllMocks()
   })
 
-  it('暱稱、性別、生日與目的步驟提供 name／label，primary 只觸發下一步', async () => {
+  it('暱稱、性別與生日步驟提供 name／label，primary 只觸發下一步', async () => {
     const nickname = mountView(createState())
     expect(nickname.get('[name="nickname"]').attributes()).toMatchObject({
       'aria-label': '顯示暱稱',
@@ -143,13 +143,10 @@ describe('OnboardingProfileWizardView', () => {
     const gender = mountView(createState({ profileStep: 1 }))
     expect(gender.get('[name="gender"]').attributes('aria-label')).toBe('性別')
     expect(gender.get('[name="birthday"]').attributes('aria-label')).toBe('生日')
-
-    const purpose = mountView(createState({ profileStep: 2 }))
-    expect(purpose.get('[name="purpose"]').attributes('aria-label')).toBe('使用目的')
   })
 
   it('飲食目標欄位有用途名稱，選擇變更交給 setGoalType 並呈現方向提醒', () => {
-    const wrapper = mountView(createState({ profileStep: 3 }))
+    const wrapper = mountView(createState({ profileStep: 2 }))
     const goalSelect = wrapper.findAllComponents({ name: 'ElSelect' })[0]
     if (!goalSelect) throw new Error('Goal type select should render')
 
@@ -169,7 +166,7 @@ describe('OnboardingProfileWizardView', () => {
   it('Macro preset 有 pressed state，自訂欄位與 switch 具 accessible name', async () => {
     const wrapper = mountView(
       createState({
-        profileStep: 4,
+        profileStep: 3,
         selectedPresetId: 'balanced',
         showAdvancedMacros: true,
       }),
@@ -189,7 +186,7 @@ describe('OnboardingProfileWizardView', () => {
   })
 
   it('最後一步 primary 送出、上一步委派；儲存中兩個導覽按鈕禁用且 primary busy', async () => {
-    const ready = mountView(createState({ profileStep: 4 }))
+    const ready = mountView(createState({ profileStep: 3 }))
     const readyButtons = ready
       .findAll('button')
       .filter((button) => !button.attributes('aria-pressed'))

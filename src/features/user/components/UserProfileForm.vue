@@ -76,7 +76,6 @@ const { calorieOffsetHint, targetWeightHint } = useDietGoalHints(() => profileFo
             <el-option label="減脂" value="lose_fat" />
             <el-option label="增肌" value="gain_muscle" />
             <el-option label="健康維持" value="maintain_health" />
-            <el-option label="提升運動表現" value="improve_performance" />
           </el-select>
         </el-form-item>
         <div class="pt-4 border-t border-gray-100 dark:border-zinc-700">
