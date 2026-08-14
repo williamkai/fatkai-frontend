@@ -5,6 +5,7 @@ import ChatRoomMemberPanel from '../components/ChatRoomMemberPanel.vue'
 import ChatRoomPasswordDialog from '../components/ChatRoomPasswordDialog.vue'
 import EditRoomDialog from '../components/EditRoomDialog.vue'
 import { useChatRoom } from '../composables/useChatRoom'
+import { CHAT_DISPLAY_NAME_MAX_LENGTH } from '../constants'
 import type { ChatRoomUpdate } from '../types'
 
 const route = useRoute()
@@ -172,9 +173,7 @@ const handleScroll = async (): Promise<void> => {
 
       <!-- 聊天主畫面：僅在真正連線成功時顯示 -->
       <template v-else>
-        <!-- 尚未設定暱稱＝尚未加入，成員清單還沒拉取，先不顯示避免看到「成員（0）」的錯誤印象 -->
         <ChatRoomMemberPanel
-          v-if="room.my_display_name"
           :members="members"
           :is-loading="isLoadingMembers"
           :is-owner="room.is_owner"
@@ -196,18 +195,10 @@ const handleScroll = async (): Promise<void> => {
             </div>
 
             <BaseEmptyState
-              v-if="connectionState === 'open' && room.my_display_name && messages.length === 0"
+              v-if="connectionState === 'open' && messages.length === 0"
               title="還沒有訊息"
               description="傳送第一則訊息開始聊天"
             />
-
-            <!-- 尚未設定暱稱＝尚未加入，歷史訊息還沒拉取；設定暱稱後才會補拉，見 useChatRoom.ts -->
-            <p
-              v-if="connectionState === 'open' && !room.my_display_name"
-              class="text-center text-xs text-gray-400 py-2"
-            >
-              請先在下方設定暱稱以加入聊天室並查看訊息
-            </p>
 
             <ChatMessageItem
               v-for="message in messages"
@@ -235,6 +226,7 @@ const handleScroll = async (): Promise<void> => {
                 <el-input
                   v-model="nameInput"
                   placeholder="輸入暱稱"
+                  :maxlength="CHAT_DISPLAY_NAME_MAX_LENGTH"
                   :disabled="isSettingName"
                   @keydown.enter="submitDisplayName"
                 />

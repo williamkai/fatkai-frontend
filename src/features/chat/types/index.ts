@@ -78,6 +78,7 @@ export interface ChatMessagePatch {
 
 /** 對齊後端 app/features/chat/constants.py 的 ChatEventType */
 export type ChatEventType =
+  | 'joined'
   | 'message_created'
   | 'message_updated'
   | 'message_deleted'
@@ -93,6 +94,8 @@ export interface ChatRoomOnlineCountChanged {
 
 /**
  * WebSocket 推播信封；依 event 決定 data 形狀：
+ * joined → 空物件（連線的 authorize_and_join 已 commit，成員資格確實存在，此時才可以打
+ * 歷史訊息／成員清單這類要求「成員資格已存在」的 REST API，不能靠 WS onopen 判斷）；
  * message_created／message_updated → ChatMessageRead；message_deleted → ChatMessagePatch；
  * member_list_changed → 空物件（僅通知前端重新拉成員清單）；
  * online_count_changed → ChatRoomOnlineCountChanged；error → { message }

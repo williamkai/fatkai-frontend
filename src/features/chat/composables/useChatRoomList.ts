@@ -1,12 +1,22 @@
 /** 聊天室列表：標準分頁列表（member_count/online_count 由後端算好），額外多一個建房動作。 */
+import type { Ref } from 'vue'
+
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
-import { useBaseList } from '@/composables/useBaseList'
+import { useBaseList, type UseBaseListReturn } from '@/composables/useBaseList'
 
 import { chatRoomAPI } from '../api'
 import { CHAT_ROOM_PAGE_SIZE } from '../constants'
-import type { ChatRoomCreate, ChatRoomListParams } from '../types'
+import type { ChatRoomCreate, ChatRoomListItemRead, ChatRoomListParams } from '../types'
 
-export function useChatRoomList() {
+export interface UseChatRoomListReturn extends UseBaseListReturn<
+  ChatRoomListItemRead,
+  ChatRoomListParams
+> {
+  isCreating: Ref<boolean>
+  createRoom: (data: ChatRoomCreate) => Promise<boolean>
+}
+
+export function useChatRoomList(): UseChatRoomListReturn {
   const base = useBaseList(chatRoomAPI, {
     page: 1,
     per_page: CHAT_ROOM_PAGE_SIZE,

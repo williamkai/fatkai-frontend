@@ -2,11 +2,13 @@
  * 單一聊天室狀態：詳情、cursor 分頁歷史訊息、WebSocket 連線（收發訊息）、設定暱稱、踢人。
  *
  * 進房流程：REST 查詳情（免密碼，只需登入）→ 非公開房間需先取得密碼才能連 WS →
- * WS open。後端把「這個房間的暱稱」當成真正的成員資格：尚未設定暱稱時（不論是不是房主），
- * 歷史訊息／成員清單這兩支 REST API 都會回 `AUTH_ACCESS_DENIED`（您尚未加入此聊天室）。
- * 所以 WS open 當下不能無條件打這兩支 API，要看 `room.my_display_name` 是否已存在：
- * 已有暱稱（回訪成員）→ 照舊立刻拉；還沒有暱稱（第一次進場，含房主自己）→ 先讓使用者在畫面
- * 上設定暱稱，`setDisplayName()` 成功後才補拉一次，避免顯示一則使用者難以理解的權限錯誤。
+ * WS open。`websocket.accept()` 會讓瀏覽器端 onopen 立刻觸發，但後端真正建立成員資格
+ * 的 `authorize_and_join()`（含第一次加入時的 member INSERT + commit）是 accept() 之後
+ * 才非同步跑的，onopen 當下不保證已經跑完——不能靠 onopen 判斷「成員資格已存在」，
+ * 否則歷史訊息／成員清單這兩支要求成員資格的 REST API 可能在還沒 commit 前就打過去，
+ * 收到 `AUTH_ACCESS_DENIED`（您尚未加入此聊天室），第一次進房時尤其明顯。
+ * 後端在 `authorize_and_join()` 真正 commit 之後，會透過 WS 送一個 `joined` 事件，
+ * 前端必須等到收到這個事件才能打上述兩支 API（見 `handleRealtimeMessage`）。
  * 密碼比照後端設計，每次連線都要重新驗證，不在前端持久化。
  */
 import type { Ref } from 'vue'
@@ -142,10 +144,9 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
     }
   }
 
-  /** 只在已經有暱稱（等同已加入這個房間）時才拉歷史訊息／成員清單，見檔案開頭說明 */
-  const fetchInitialRoomDataIfJoined = (): void => {
+  /** 收到後端的 joined 事件（authorize_and_join 已 commit）才拉歷史訊息／成員清單，見檔案開頭說明 */
+  const fetchInitialRoomData = (): void => {
     if (hasFetchedInitialRoomData) return
-    if (!room.value?.my_display_name) return
     hasFetchedInitialRoomData = true
     void fetchLatestMessages()
     void fetchMembers()
@@ -201,6 +202,10 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
       console.warn('[useChatRoom] 收到無法解析的即時訊息', error)
       return
     }
+    if (parsed.event === 'joined') {
+      fetchInitialRoomData()
+      return
+    }
     if (parsed.event === 'message_created') {
       upsertMessage(parsed.data as ChatMessageRead)
       return
@@ -236,7 +241,7 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
 
     socket.onopen = () => {
       connectionState.value = 'open'
-      fetchInitialRoomDataIfJoined()
+      // 歷史訊息／成員清單改成收到 joined 事件才拉，見檔案開頭說明；onopen 只負責畫面狀態切換。
     }
     socket.onmessage = (event: MessageEvent<string>) => handleRealtimeMessage(event.data)
     socket.onerror = () => {
@@ -360,8 +365,9 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
         return false
       }
       if (room.value) room.value.my_display_name = displayName
-      // 第一次設定暱稱＝真正加入這個房間，這裡才補拉先前被擋下來的歷史訊息／成員清單
-      fetchInitialRoomDataIfJoined()
+      // 正常情況下 joined 事件早就觸發過補拉了（設定暱稱這個操作本身需要人工互動，
+      // 一定晚於 WS joined 事件抵達）；這裡只是防禦性保底，避免極端情況下 WS 訊息遺失。
+      fetchInitialRoomData()
       ElMessage.success('暱稱設定成功')
       return true
     } catch (error) {

@@ -341,6 +341,9 @@ declare global {
   } from './features/chat/composables/useChatRoom'
   import('./features/chat/composables/useChatRoom')
   // @ts-ignore
+  export type { UseChatRoomListReturn } from './features/chat/composables/useChatRoomList'
+  import('./features/chat/composables/useChatRoomList')
+  // @ts-ignore
   export type { UseDietBasketReturn } from './features/diet-log/composables/useDietBasket'
   import('./features/diet-log/composables/useDietBasket')
   // @ts-ignore
