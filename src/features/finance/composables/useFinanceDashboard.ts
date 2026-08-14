@@ -118,28 +118,30 @@ export function useFinanceDashboard(): UseFinanceDashboardReturn {
   const accessMode = useFinanceAccessMode()
   const dashboard = ref<FinanceDashboard | null>(null)
   const isLoading = ref(false)
-  let fetchGen = 0
+  const guard = useAsyncGuard()
 
   const fetchDashboard = async (): Promise<void> => {
-    const gen = ++fetchGen
     isLoading.value = true
+    // 是否仍是最新一次 fetchDashboard() 呼叫，見 useAnalyticsDiet.ts 的同款註解
+    let current = true
     try {
       // 讀取一律看 shouldReadLocalMirror（Local-Only 或已同步+本地鏡像偏好開啟都算），
       // 跟 Accounts/Budgets/Goals/Transactions 四個子項目的讀取分流同一套慣例，見 useFinanceAccessMode.ts。
       if (accessMode.shouldReadLocalMirror.value) {
-        const local = await buildLocalDashboard()
-        if (gen !== fetchGen) return
-        dashboard.value = local
+        const localResult = await guard.run(() => buildLocalDashboard())
+        current = localResult.ok
+        if (!localResult.ok) return
+        dashboard.value = localResult.value
         return
       }
-      const res = await financeDashboardAPI.get()
-      if (gen !== fetchGen) return
-      if (res.result) dashboard.value = res.data
+      const apiResult = await guard.run(() => financeDashboardAPI.get())
+      current = apiResult.ok
+      if (!apiResult.ok) return
+      if (apiResult.value.result) dashboard.value = apiResult.value.data
     } catch (error: unknown) {
-      if (gen !== fetchGen) return
       showComposableApiErrorToast(error, '儀表板載入失敗')
     } finally {
-      if (gen === fetchGen) isLoading.value = false
+      if (current) isLoading.value = false
     }
   }
 

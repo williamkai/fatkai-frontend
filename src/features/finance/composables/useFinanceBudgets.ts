@@ -190,7 +190,7 @@ export function useFinanceBudgets(options?: UseFinanceBudgetsOptions): UseFinanc
   const mirrorSummaries = ref<BudgetSummaryRead[]>([])
   const isMirrorReady = ref(false)
   let mirrorSubscription: Subscription | null = null
-  let mirrorGen = 0
+  const mirrorGuard = useAsyncGuard()
 
   onMounted(() => {
     if (!accessMode.shouldReadLocalMirror.value) return
@@ -200,17 +200,20 @@ export function useFinanceBudgets(options?: UseFinanceBudgetsOptions): UseFinanc
       return { budgets, transactions }
     }).subscribe({
       next: ({ budgets, transactions }) => {
-        const gen = ++mirrorGen
-        void (async () => {
-          const list = await Promise.all(budgets.map((b) => mirrorToItem(b)))
-          const summaries = await Promise.all(
-            budgets.filter((b) => b.isActive).map((b) => mirrorToSummary(b, transactions)),
-          )
-          if (gen !== mirrorGen) return
-          mirrorList.value = list
-          mirrorSummaries.value = summaries
-          isMirrorReady.value = true
-        })()
+        void mirrorGuard
+          .run(async () => {
+            const list = await Promise.all(budgets.map((b) => mirrorToItem(b)))
+            const summaries = await Promise.all(
+              budgets.filter((b) => b.isActive).map((b) => mirrorToSummary(b, transactions)),
+            )
+            return { list, summaries }
+          })
+          .then((result) => {
+            if (!result.ok) return
+            mirrorList.value = result.value.list
+            mirrorSummaries.value = result.value.summaries
+            isMirrorReady.value = true
+          })
       },
       error: (error) => {
         console.error('[finance] 讀取預算本地鏡像失敗', error)
@@ -230,22 +233,18 @@ export function useFinanceBudgets(options?: UseFinanceBudgetsOptions): UseFinanc
 
   const onlineSummaries = ref<BudgetSummaryRead[]>([])
   const isOnlineSummaryLoading = ref(false)
-  let summaryVersion = 0
+  const summaryGuard = useAsyncGuard()
 
   const fetchOnlineSummaries = async (): Promise<void> => {
-    const currentVersion = ++summaryVersion
     isOnlineSummaryLoading.value = true
     try {
-      const res = await financeBudgetAPI.listActiveSummaries()
-      if (currentVersion !== summaryVersion) return
-      if (res.result) onlineSummaries.value = res.data
+      const result = await summaryGuard.run(() => financeBudgetAPI.listActiveSummaries())
+      if (!result.ok) return
+      if (result.value.result) onlineSummaries.value = result.value.data
+      isOnlineSummaryLoading.value = false
     } catch (error: unknown) {
-      if (currentVersion !== summaryVersion) return
       showComposableApiErrorToast(error, '預算摘要載入失敗')
-    } finally {
-      if (currentVersion === summaryVersion) {
-        isOnlineSummaryLoading.value = false
-      }
+      isOnlineSummaryLoading.value = false
     }
   }
 

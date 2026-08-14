@@ -121,8 +121,7 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
 
   const dateRange = ref({ start: '', end: '' })
 
-  // 版本計數：確保只有最新一次請求的結果會寫入狀態
-  let fetchVersion = 0
+  const fetchGuard = useAsyncGuard()
 
   const calculateRange = (mode: ViewMode, dateObj: Date): { start: string; end: string } => {
     const d = new Date(dateObj)
@@ -208,8 +207,8 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
   const fetchWorkoutLogs = async (): Promise<void> => {
     if (shouldUseLocalMirror.value) return // liveQuery 已經是即時反應式，沒有東西要手動拉
 
-    const currentVersion = ++fetchVersion
     apiLoading.value = true
+    let current = true
     try {
       const params: WorkoutLogQueryParams = {
         start_date: dateRange.value.start,
@@ -222,21 +221,24 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
         return
       }
 
-      const result = await fetchPaginatedRange<WorkoutLogItem>({
-        maxItems: HISTORY_RANGE_MAX_ITEMS,
-        perPage: HISTORY_RANGE_PAGE_SIZE,
-        isStale: () => currentVersion !== fetchVersion,
-        fetchPage: async (page, perPage) => {
-          const res = await workoutLogAPI.list({ ...params, page, per_page: perPage })
-          if (!res.result || !res.data) {
-            throw new Error(res.message || '載入資料失敗')
-          }
-          return res.data
-        },
-      })
+      const guarded = await fetchGuard.run((isStale) =>
+        fetchPaginatedRange<WorkoutLogItem>({
+          maxItems: HISTORY_RANGE_MAX_ITEMS,
+          perPage: HISTORY_RANGE_PAGE_SIZE,
+          isStale,
+          fetchPage: async (page, perPage) => {
+            const res = await workoutLogAPI.list({ ...params, page, per_page: perPage })
+            if (!res.result || !res.data) {
+              throw new Error(res.message || '載入資料失敗')
+            }
+            return res.data
+          },
+        }),
+      )
+      current = guarded.ok
+      if (!guarded.ok || guarded.value === null) return
 
-      if (result === null || currentVersion !== fetchVersion) return
-
+      const result = guarded.value
       apiLogs.value = result.items
       apiTotal.value = result.total
       apiIsRangeIncomplete.value = result.incomplete
@@ -244,7 +246,6 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
         ElMessage.warning(RANGE_INCOMPLETE_MESSAGE)
       }
     } catch (error) {
-      if (currentVersion !== fetchVersion) return
       apiLogs.value = []
       apiTotal.value = 0
       apiIsRangeIncomplete.value = false
@@ -252,7 +253,7 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
         silentCodes: ['RES_NOT_FOUND'],
       })
     } finally {
-      if (currentVersion === fetchVersion) {
+      if (current) {
         apiLoading.value = false
       }
     }

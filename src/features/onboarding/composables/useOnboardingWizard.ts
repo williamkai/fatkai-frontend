@@ -83,9 +83,8 @@ export function useOnboardingProfileWizard(): UseOnboardingProfileWizardReturn {
   const router = useRouter()
   const isLoadingInit = ref(true)
   const isSaving = ref(false)
-  let profileLoadOperation = 0
-  let profileSaveOperation = 0
-  let isProfileWizardUnmounted = false
+  const loadGuard = useAsyncGuard()
+  const saveGuard = useAsyncGuard()
   const profileStep = ref(0)
 
   const profileForm = reactive<UpdateProfileData>({
@@ -179,18 +178,17 @@ export function useOnboardingProfileWizard(): UseOnboardingProfileWizardReturn {
   )
 
   const loadMe = async (): Promise<void> => {
-    const operationId = ++profileLoadOperation
     isLoadingInit.value = true
 
     try {
-      const res = await userAPI.getMe()
-
-      if (isProfileWizardUnmounted || operationId !== profileLoadOperation) return
+      const result = await loadGuard.run(() => userAPI.getMe())
+      if (!result.ok) return
+      const res = result.value
 
       if (res.result && res.data) {
         await refreshTokenIfSessionDriftedOnUserDetail(res.data)
 
-        if (isProfileWizardUnmounted || operationId !== profileLoadOperation) return
+        if (!loadGuard.alive()) return
 
         applyUserDetailToAuthStore(res.data)
 
@@ -219,10 +217,9 @@ export function useOnboardingProfileWizard(): UseOnboardingProfileWizardReturn {
         selectedPresetId.value = match?.id ?? 'custom'
       }
     } catch (error) {
-      if (isProfileWizardUnmounted || operationId !== profileLoadOperation) return
       showComposableApiErrorToast(error, '載入個人資料失敗')
     } finally {
-      if (!isProfileWizardUnmounted && operationId === profileLoadOperation) {
+      if (loadGuard.alive()) {
         isLoadingInit.value = false
       }
     }
@@ -345,18 +342,17 @@ export function useOnboardingProfileWizard(): UseOnboardingProfileWizardReturn {
       return
     }
 
-    const operationId = ++profileSaveOperation
     isSaving.value = true
 
     try {
-      const res = await userAPI.updateMe({ ...profileForm })
-
-      if (isProfileWizardUnmounted || operationId !== profileSaveOperation) return
+      const result = await saveGuard.run(() => userAPI.updateMe({ ...profileForm }))
+      if (!result.ok) return
+      const res = result.value
 
       if (res.result && res.data) {
         await refreshTokenIfSessionDriftedOnUserDetail(res.data)
 
-        if (isProfileWizardUnmounted || operationId !== profileSaveOperation) return
+        if (!saveGuard.alive()) return
 
         applyUserDetailToAuthStore(res.data)
 
@@ -366,11 +362,9 @@ export function useOnboardingProfileWizard(): UseOnboardingProfileWizardReturn {
         ElMessage.error(res.message || '儲存個人資料失敗')
       }
     } catch (error) {
-      if (isProfileWizardUnmounted || operationId !== profileSaveOperation) return
-
       showComposableApiErrorToast(error, '儲存個人資料失敗')
     } finally {
-      if (!isProfileWizardUnmounted && operationId === profileSaveOperation) {
+      if (saveGuard.alive()) {
         isSaving.value = false
       }
     }
@@ -378,12 +372,6 @@ export function useOnboardingProfileWizard(): UseOnboardingProfileWizardReturn {
 
   onMounted(() => {
     void loadMe()
-  })
-
-  onUnmounted(() => {
-    isProfileWizardUnmounted = true
-    profileLoadOperation += 1
-    profileSaveOperation += 1
   })
 
   return {
@@ -419,8 +407,7 @@ export interface UseOnboardingBodyStepReturn {
 export function useOnboardingBodyStep(): UseOnboardingBodyStepReturn {
   const router = useRouter()
   const isSubmitting = ref(false)
-  let bodySubmitOperation = 0
-  let isBodyStepUnmounted = false
+  const guard = useAsyncGuard()
 
   const bodyForm = reactive<CreateBodyMetricData>({
     record_date: formatDateLocal(),
@@ -438,13 +425,12 @@ export function useOnboardingBodyStep(): UseOnboardingBodyStepReturn {
       return
     }
 
-    const operationId = ++bodySubmitOperation
     isSubmitting.value = true
 
     try {
-      const res = await bodyMetricAPI.create({ ...bodyForm })
-
-      if (isBodyStepUnmounted || operationId !== bodySubmitOperation) return
+      const result = await guard.run(() => bodyMetricAPI.create({ ...bodyForm }))
+      if (!result.ok) return
+      const res = result.value
 
       if (res.result) {
         ElMessage.success('體態資料已建立')
@@ -453,20 +439,13 @@ export function useOnboardingBodyStep(): UseOnboardingBodyStepReturn {
         ElMessage.error(res.message || '建立體態資料失敗')
       }
     } catch (error) {
-      if (isBodyStepUnmounted || operationId !== bodySubmitOperation) return
-
       showComposableApiErrorToast(error, '建立體態資料失敗')
     } finally {
-      if (!isBodyStepUnmounted && operationId === bodySubmitOperation) {
+      if (guard.alive()) {
         isSubmitting.value = false
       }
     }
   }
-
-  onUnmounted(() => {
-    isBodyStepUnmounted = true
-    bodySubmitOperation += 1
-  })
 
   return {
     isSubmitting,

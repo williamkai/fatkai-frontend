@@ -70,7 +70,7 @@ export function useDietLog(): UseDietLogReturn {
   const apiDashboard = ref<DailyDietDashboard | null>(null)
   const selectedDate = ref<string>(formatDateLocal())
 
-  let fetchGen = 0
+  const fetchGuard = useAsyncGuard()
 
   // 本地優先讀取：shouldUseLocalMirror 為 true 時訂閱本地鏡像，畫面永遠反映最新狀態，不用手動 refetch。
   const mirrorRecords = ref<DietLogMirrorRecord[]>([])
@@ -151,22 +151,22 @@ export function useDietLog(): UseDietLogReturn {
   const fetchDietData = async () => {
     if (shouldUseLocalMirror.value) return // liveQuery 已經是即時反應式，沒有東西要手動拉
     if (!selectedDate.value) return
-    const gen = ++fetchGen
     apiLoading.value = true
     try {
-      const res = await dietLogAPI.getDashboard({ target_date: selectedDate.value })
-      if (gen !== fetchGen) return
-      if (res.result) {
-        apiDashboard.value = res.data
+      const result = await fetchGuard.run(() =>
+        dietLogAPI.getDashboard({ target_date: selectedDate.value }),
+      )
+      if (!result.ok) return
+      if (result.value.result) {
+        apiDashboard.value = result.value.data
       }
+      apiLoading.value = false
     } catch (error) {
-      if (gen !== fetchGen) return
       apiDashboard.value = null
       showComposableApiErrorToast(error, '載入資料失敗，請稍後再試', {
         silentCodes: ['RES_NOT_FOUND'],
       })
-    } finally {
-      if (gen === fetchGen) apiLoading.value = false
+      apiLoading.value = false
     }
   }
 

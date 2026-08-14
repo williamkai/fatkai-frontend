@@ -25,8 +25,7 @@ const rootRef = ref<HTMLElement | null>(null)
 const isLoading = ref(false)
 const loadError = ref<string | null>(null)
 let widgetId: string | undefined
-let initializeSequence = 0
-let isUnmounted = false
+const guard = useAsyncGuard()
 
 const resolvedSiteKey = computed(
   () => props.siteKey || import.meta.env.VITE_TURNSTILE_SITE_KEY || '',
@@ -63,26 +62,27 @@ async function initializeWidget(): Promise<void> {
     return
   }
 
-  const sequence = ++initializeSequence
   isLoading.value = true
   loadError.value = null
   emit('update:modelValue', '')
   teardownWidget()
 
+  // 整段（腳本載入＋nextTick＋掛載）都包進 run()，讓「是否為最新一次呼叫」統一由
+  // useAsyncGuard 判斷；current 記錄結果供 finally 決定要不要重置 isLoading（同款寫法
+  // 見 useAnalyticsDiet.ts 的同款註解）。
+  let current = true
   try {
-    await loadTurnstileScript()
-    await nextTick()
-
-    if (isUnmounted || sequence !== initializeSequence) return
-
-    mountWidget()
+    const result = await guard.run(async () => {
+      await loadTurnstileScript()
+      await nextTick()
+      mountWidget()
+    })
+    current = result.ok
   } catch (error) {
-    if (isUnmounted || sequence !== initializeSequence) return
-
     console.warn('[Turnstile]', error)
     loadError.value = '人機驗證載入失敗，請檢查網路後重試。'
   } finally {
-    if (!isUnmounted && sequence === initializeSequence) {
+    if (current) {
       isLoading.value = false
     }
   }
@@ -114,8 +114,6 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
-  isUnmounted = true
-  initializeSequence += 1
   teardownWidget()
 })
 </script>

@@ -168,6 +168,28 @@ describe('useAdminModule', () => {
     unmount()
   })
 
+  it('fetchModules 較舊呼叫較晚 resolve 時，不會蓋掉較新一次呼叫仍在進行中的 loading 狀態', async () => {
+    const first = createDeferred<ReturnType<typeof mocks.listModules>>()
+    const second = createDeferred<ReturnType<typeof mocks.listModules>>()
+    mocks.listModules.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise)
+    const { state, unmount } = mountAdminModule()
+
+    const firstRequest = state.fetchModules()
+    const secondRequest = state.fetchModules()
+
+    // 較舊那次（first）先 resolve：不能因此把 loading 收掉，因為較新那次（second）還在進行中
+    first.resolve({ data: [createModule({ id: 99 })], result: true })
+    await firstRequest
+    expect(state.isLoadingModules.value).toBe(true)
+    expect(state.modules.value).toEqual([]) // 舊回應不得套用
+
+    second.resolve({ data: [createModule({ id: 1 })], result: true })
+    await secondRequest
+    expect(state.isLoadingModules.value).toBe(false)
+    expect(state.modules.value).toEqual([createModule({ id: 1 })])
+    unmount()
+  })
+
   it('Module 編輯送出期間忽略重複操作，成功後刷新並關閉 Dialog', async () => {
     const deferred = createDeferred<unknown>()
     mocks.updateModule.mockReturnValue(deferred.promise)

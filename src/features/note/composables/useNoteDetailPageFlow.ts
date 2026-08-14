@@ -33,33 +33,33 @@ export function useNoteDetailPageFlow(): UseNoteDetailPageFlowReturn {
 
   const { isLoading, getNote, deleteNote } = useNote()
   const { toc, extractFromMarkdown, scrollToHeading } = useNoteMarkdownToc()
-  let requestSequence = 0
-  let isUnmounted = false
+  const guard = useAsyncGuard()
 
   const fetchNoteData = async (routeParam: unknown): Promise<void> => {
-    const requestId = ++requestSequence
     note.value = null
     loadError.value = null
-
     toc.value = []
-    const id = parseNoteRouteId(routeParam)
 
-    if (id === null) {
-      if (isUnmounted || requestId !== requestSequence) return
+    // 整段（含同步的 id 驗證分支）都包進 run()，確保每次呼叫都會推進 generation——
+    // 否則「id 無效」這種不需要 await 的分支不會讓正在進行中的舊請求變成過期。
+    const result = await guard.run(async () => {
+      const id = parseNoteRouteId(routeParam)
+      if (id === null) return { kind: 'invalid' as const }
+      return { kind: 'loaded' as const, data: await getNote(id) }
+    })
+    if (!result.ok) return
+
+    if (result.value.kind === 'invalid') {
       loadError.value = INVALID_NOTE_ID_MESSAGE
       return
     }
-
-    const data = await getNote(id)
-
-    if (isUnmounted || requestId !== requestSequence) return
-    if (!data) {
+    if (!result.value.data) {
       loadError.value = NOTE_LOAD_FAILED_MESSAGE
       return
     }
 
-    note.value = data
-    extractFromMarkdown(data.content)
+    note.value = result.value.data
+    extractFromMarkdown(result.value.data.content)
   }
 
   const goBack = (): void => {
@@ -108,10 +108,6 @@ export function useNoteDetailPageFlow(): UseNoteDetailPageFlowReturn {
     { immediate: true },
   )
 
-  onUnmounted(() => {
-    isUnmounted = true
-    requestSequence += 1
-  })
   return {
     note,
     isLoading,

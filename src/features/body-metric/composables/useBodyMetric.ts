@@ -73,33 +73,36 @@ export function useBodyMetric(options?: UseBodyMetricOptions): UseBodyMetricRetu
     as_of_date: formatDateLocal(),
   })
 
-  let listFetchGen = 0
-  let latestFetchGen = 0
+  const listGuard = useAsyncGuard()
+  const latestGuard = useAsyncGuard()
 
   const fetchBodyMetrics = async () => {
-    const gen = ++listFetchGen
     loading.value = true
+    let current = true
     try {
-      const result = await fetchPaginatedRange<BodyMetricItem>({
-        maxItems: HISTORY_RANGE_MAX_ITEMS,
-        perPage: HISTORY_RANGE_PAGE_SIZE,
-        isStale: () => gen !== listFetchGen,
-        fetchPage: async (page, perPage) => {
-          const res = await bodyMetricAPI.list({
-            start_date: queryParams.start_date,
-            end_date: queryParams.end_date,
-            page,
-            per_page: perPage,
-          })
-          if (!res.result || !res.data) {
-            throw new Error(res.message || '載入失敗')
-          }
-          return res.data
-        },
-      })
+      const guarded = await listGuard.run((isStale) =>
+        fetchPaginatedRange<BodyMetricItem>({
+          maxItems: HISTORY_RANGE_MAX_ITEMS,
+          perPage: HISTORY_RANGE_PAGE_SIZE,
+          isStale,
+          fetchPage: async (page, perPage) => {
+            const res = await bodyMetricAPI.list({
+              start_date: queryParams.start_date,
+              end_date: queryParams.end_date,
+              page,
+              per_page: perPage,
+            })
+            if (!res.result || !res.data) {
+              throw new Error(res.message || '載入失敗')
+            }
+            return res.data
+          },
+        }),
+      )
+      current = guarded.ok
+      if (!guarded.ok || guarded.value === null) return
 
-      if (result === null || gen !== listFetchGen) return
-
+      const result = guarded.value
       items.value = result.items
       total.value = result.total
       isRangeIncomplete.value = result.incomplete
@@ -107,31 +110,30 @@ export function useBodyMetric(options?: UseBodyMetricOptions): UseBodyMetricRetu
         ElMessage.warning(RANGE_INCOMPLETE_MESSAGE)
       }
     } catch (error) {
-      if (gen !== listFetchGen) return
       items.value = []
       total.value = 0
       isRangeIncomplete.value = false
       showComposableApiErrorToast(error, '載入失敗，請稍後再試', { silentCodes: ['RES_NOT_FOUND'] })
     } finally {
-      if (gen === listFetchGen) loading.value = false
+      if (current) loading.value = false
     }
   }
 
   const fetchLatestBodyMetric = async () => {
-    const gen = ++latestFetchGen
     isLatestLoading.value = true
+    let current = true
     try {
-      const res = await bodyMetricAPI.get_latest(queryLatestParams)
-      if (gen !== latestFetchGen) return
-      if (res.result) {
-        latestItem.value = res.data || null
+      const result = await latestGuard.run(() => bodyMetricAPI.get_latest(queryLatestParams))
+      current = result.ok
+      if (!result.ok) return
+      if (result.value.result) {
+        latestItem.value = result.value.data || null
       }
     } catch (error) {
-      if (gen !== latestFetchGen) return
       latestItem.value = null
       showComposableApiErrorToast(error, '載入最新身體數據失敗', { silentCodes: ['RES_NOT_FOUND'] })
     } finally {
-      if (gen === latestFetchGen) isLatestLoading.value = false
+      if (current) isLatestLoading.value = false
     }
   }
 

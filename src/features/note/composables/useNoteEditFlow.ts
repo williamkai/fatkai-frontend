@@ -32,8 +32,8 @@ export function useNoteEditFlow(): UseNoteEditFlowReturn {
 
   const { isLoading, isSaving, getNote, createNote, updateNote } = useNote()
   const isUploadPending = ref(false)
-  let saveSequence = 0
-  let isUnmounted = false
+  const loadGuard = useAsyncGuard()
+  const saveGuard = useAsyncGuard()
 
   const form = reactive<NoteEditFormState>({
     title: '',
@@ -48,7 +48,9 @@ export function useNoteEditFlow(): UseNoteEditFlowReturn {
       router.back()
       return
     }
-    const data = await getNote(noteId)
+    const result = await loadGuard.run(() => getNote(noteId))
+    if (!result.ok) return
+    const data = result.value
     if (data) {
       form.title = data.title
       form.content = data.content
@@ -71,8 +73,6 @@ export function useNoteEditFlow(): UseNoteEditFlowReturn {
       return
     }
 
-    const saveId = ++saveSequence
-
     const formattedTags =
       typeof form.tags === 'string'
         ? form.tags
@@ -82,24 +82,28 @@ export function useNoteEditFlow(): UseNoteEditFlowReturn {
         : []
 
     if (isEditMode.value && noteId) {
-      const success = await updateNote(noteId, {
-        title: form.title,
-        content: form.content,
-        tags: formattedTags,
-        visibility: form.visibility,
-      })
-      if (success && !isUnmounted && saveId === saveSequence) {
+      const result = await saveGuard.run(() =>
+        updateNote(noteId, {
+          title: form.title,
+          content: form.content,
+          tags: formattedTags,
+          visibility: form.visibility,
+        }),
+      )
+      if (result.ok && result.value) {
         void router.push({ name: 'NoteDetail', params: { id: noteId } })
       }
     } else {
-      const res = await createNote({
-        title: form.title,
-        content: form.content,
-        tags: formattedTags,
-        visibility: form.visibility,
-      })
-      if (res && !isUnmounted && saveId === saveSequence) {
-        void router.push({ name: 'NoteDetail', params: { id: res.id } })
+      const result = await saveGuard.run(() =>
+        createNote({
+          title: form.title,
+          content: form.content,
+          tags: formattedTags,
+          visibility: form.visibility,
+        }),
+      )
+      if (result.ok && result.value) {
+        void router.push({ name: 'NoteDetail', params: { id: result.value.id } })
       }
     }
   }
@@ -115,11 +119,6 @@ export function useNoteEditFlow(): UseNoteEditFlowReturn {
 
   onMounted(() => {
     void loadInitialData()
-  })
-
-  onUnmounted(() => {
-    isUnmounted = true
-    saveSequence += 1
   })
 
   return {

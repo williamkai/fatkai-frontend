@@ -15,11 +15,11 @@ export function useEmailVerification(): UseEmailVerificationReturn {
   const router = useRouter()
   const { verifyEmail } = useAuth()
 
+  const guard = useAsyncGuard()
   const status = ref<EmailVerificationStatus>('loading')
   const message = ref('正在驗證您的信箱，請稍候...')
   const countdown = ref(5)
   let timer: ReturnType<typeof setInterval> | null = null
-  let isUnmounted = false
 
   const startCountdown = (): void => {
     timer = setInterval(() => {
@@ -41,11 +41,10 @@ export function useEmailVerification(): UseEmailVerificationReturn {
       return
     }
 
-    const success = await verifyEmail({ token })
+    const result = await guard.run(() => verifyEmail({ token }))
+    if (!result.ok) return
 
-    if (isUnmounted) return
-
-    if (success) {
+    if (result.value) {
       status.value = 'success'
       message.value = '驗證成功，請至登入頁面登入'
       startCountdown()
@@ -60,7 +59,6 @@ export function useEmailVerification(): UseEmailVerificationReturn {
   })
 
   onUnmounted(() => {
-    isUnmounted = true
     if (timer) clearInterval(timer)
   })
 

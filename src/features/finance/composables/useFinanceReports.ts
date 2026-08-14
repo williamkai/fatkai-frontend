@@ -150,51 +150,56 @@ export function useFinanceReports(): UseFinanceReportsReturn {
   const selectedMonth = ref(now.getMonth() + 1)
   const trendMonths = ref(6)
 
-  let monthlyFetchGen = 0
-  let trendFetchGen = 0
+  const monthlyGuard = useAsyncGuard()
+  const trendGuard = useAsyncGuard()
 
   const fetchMonthly = async () => {
-    const gen = ++monthlyFetchGen
     isMonthlyLoading.value = true
+    let current = true
     try {
       if (accessMode.shouldReadLocalMirror.value) {
-        const local = await buildLocalMonthlyReport(selectedYear.value, selectedMonth.value)
-        if (gen !== monthlyFetchGen) return
-        monthlyReport.value = local
+        const localResult = await monthlyGuard.run(() =>
+          buildLocalMonthlyReport(selectedYear.value, selectedMonth.value),
+        )
+        current = localResult.ok
+        if (!localResult.ok) return
+        monthlyReport.value = localResult.value
         return
       }
-      const res = await financeReportAPI.getMonthly({
-        year: selectedYear.value,
-        month: selectedMonth.value,
-      })
-      if (gen !== monthlyFetchGen) return
-      if (res.result) monthlyReport.value = res.data
+      const apiResult = await monthlyGuard.run(() =>
+        financeReportAPI.getMonthly({ year: selectedYear.value, month: selectedMonth.value }),
+      )
+      current = apiResult.ok
+      if (!apiResult.ok) return
+      if (apiResult.value.result) monthlyReport.value = apiResult.value.data
     } catch (error: unknown) {
-      if (gen !== monthlyFetchGen) return
       showComposableApiErrorToast(error, '月報表載入失敗')
     } finally {
-      if (gen === monthlyFetchGen) isMonthlyLoading.value = false
+      if (current) isMonthlyLoading.value = false
     }
   }
 
   const fetchTrend = async () => {
-    const gen = ++trendFetchGen
     isTrendLoading.value = true
+    let current = true
     try {
       if (accessMode.shouldReadLocalMirror.value) {
-        const local = await buildLocalTrendReport(trendMonths.value)
-        if (gen !== trendFetchGen) return
-        trendReport.value = local
+        const localResult = await trendGuard.run(() => buildLocalTrendReport(trendMonths.value))
+        current = localResult.ok
+        if (!localResult.ok) return
+        trendReport.value = localResult.value
         return
       }
-      const res = await financeReportAPI.getTrend({ months: trendMonths.value })
-      if (gen !== trendFetchGen) return
-      if (res.result) trendReport.value = res.data
+      const apiResult = await trendGuard.run(() =>
+        financeReportAPI.getTrend({ months: trendMonths.value }),
+      )
+      current = apiResult.ok
+      if (!apiResult.ok) return
+      if (apiResult.value.result) trendReport.value = apiResult.value.data
     } catch (error: unknown) {
-      if (gen !== trendFetchGen) return
       showComposableApiErrorToast(error, '趨勢報表載入失敗')
     } finally {
-      if (gen === trendFetchGen) isTrendLoading.value = false
+      if (current) isTrendLoading.value = false
     }
   }
 

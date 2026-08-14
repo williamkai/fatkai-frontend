@@ -62,21 +62,20 @@ export function useAdminModule(options?: UseAdminModuleOptions): UseAdminModuleR
     description: '',
     is_active: true,
   })
-  let modulesFetchGen = 0
+  const modulesGuard = useAsyncGuard()
 
   const fetchModules = async (): Promise<void> => {
-    const gen = ++modulesFetchGen
     isLoadingModules.value = true
     try {
-      const res = await adminModuleAPI.listModules()
-      if (gen !== modulesFetchGen) return
-      if (res.result) modules.value = res.data
+      const result = await modulesGuard.run(() => adminModuleAPI.listModules())
+      if (!result.ok) return // 已有更新一次 fetchModules() 呼叫，這次的 loading 狀態交給那次收尾
+      if (result.value.result) modules.value = result.value.data
+      isLoadingModules.value = false
     } catch (error) {
-      if (gen !== modulesFetchGen) return
+      // run() 只有在「這次呼叫仍是最新一次」時才會重新拋出，能走到這裡就代表不是過期呼叫
       modules.value = [] // 發生錯誤時清空資料
       showComposableApiErrorToast(error, '載入模組失敗', { silentCodes: ['RES_NOT_FOUND'] })
-    } finally {
-      if (gen === modulesFetchGen) isLoadingModules.value = false
+      isLoadingModules.value = false
     }
   }
 

@@ -32,21 +32,19 @@ export function useAdminRole(): UseAdminRoleReturn {
     name: '',
     display_name: '',
   })
-  let fetchGen = 0
+  const guard = useAsyncGuard()
 
   const fetchRoles = async (): Promise<void> => {
-    const gen = ++fetchGen
     isLoading.value = true
     try {
-      const res = await adminRoleAPI.list()
-      if (gen !== fetchGen) return
-      if (res.result) roles.value = res.data
+      const result = await guard.run(() => adminRoleAPI.list())
+      if (!result.ok) return
+      if (result.value.result) roles.value = result.value.data
+      isLoading.value = false
     } catch (error) {
-      if (gen !== fetchGen) return
       roles.value = []
       showComposableApiErrorToast(error, '載入角色失敗', { silentCodes: ['RES_NOT_FOUND'] })
-    } finally {
-      if (gen === fetchGen) isLoading.value = false
+      isLoading.value = false
     }
   }
 
