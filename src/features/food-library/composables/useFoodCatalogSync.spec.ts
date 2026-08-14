@@ -7,35 +7,29 @@ import { defineComponent, h, ref, type Ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AppError } from '@/core/http/errors'
+import { offlineDb } from '@/core/offline/db'
 import { SystemModuleCode } from '@/core/types'
 import { useSyncSettingsStore } from '@/stores/syncSettings'
 import type { FoodCatalogMirrorRecord } from '../offline/types'
 import { useFoodCatalogSync, type UseFoodCatalogSyncReturn } from './useFoodCatalogSync'
 
+// 實作已收斂進 offline/catalogStack.ts，這裡改成跟 offline/pushQueue.spec.ts／pullSync.spec.ts
+// 同一套「mock ../api、其餘用真的 Dexie（fake-indexeddb）」策略，而不是 mock 內部檔案路徑——
+// 這樣才驗得到 catalogStack.ts 真的把食物庫的設定（module／欄位映射／錯誤文字）接對了。
 const mocks = vi.hoisted(() => ({
-  createOfflineFood: vi.fn(),
-  listCatalog: vi.fn(),
-  searchCatalog: vi.fn(),
-  pushAllPendingFood: vi.fn(),
-  syncFromServer: vi.fn(),
+  create: vi.fn(),
+  sync: vi.fn(),
   showComposableApiErrorToast: vi.fn(),
 }))
 
 let isOnlineRef: Ref<boolean> = ref(true)
 let isPwaStandaloneRef: Ref<boolean> = ref(true)
 
-vi.mock('../offline/mirrorRepository', () => ({
-  createOfflineFood: mocks.createOfflineFood,
-  listCatalog: mocks.listCatalog,
-  searchCatalog: mocks.searchCatalog,
-}))
-
-vi.mock('../offline/pushQueue', () => ({
-  pushAllPendingFood: mocks.pushAllPendingFood,
-}))
-
-vi.mock('../offline/pullSync', () => ({
-  syncFromServer: mocks.syncFromServer,
+vi.mock('../api', () => ({
+  foodItemAPI: {
+    create: mocks.create,
+    sync: mocks.sync,
+  },
 }))
 
 vi.mock('@/core/offline/useOnlineStatus', () => ({
@@ -99,40 +93,39 @@ function mountSync(): MountedSync {
 }
 
 describe('useFoodCatalogSync', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.clearAllMocks()
     isOnlineRef = ref(true)
     isPwaStandaloneRef = ref(true)
+    await offlineDb.foodCatalogMirror.clear()
+    await offlineDb.syncMeta.clear()
 
     const pinia = createPinia()
     pinia.use(piniaPluginPersistedstate)
     setActivePinia(pinia)
     localStorage.clear()
 
-    mocks.listCatalog.mockResolvedValue([foodRecord()])
-    mocks.searchCatalog.mockResolvedValue([foodRecord({ clientUuid: 'food-2', name: '地瓜' })])
-    mocks.createOfflineFood.mockResolvedValue(
-      foodRecord({ clientUuid: 'food-new', serverId: null }),
-    )
-    mocks.pushAllPendingFood.mockResolvedValue(undefined)
-    mocks.syncFromServer.mockResolvedValue(undefined)
+    mocks.sync.mockResolvedValue({ result: true, data: { items: [] } })
   })
 
-  it('searchOffline／listOffline 直接委派本地目錄快取查詢，不打 API', async () => {
+  it('searchOffline／listOffline 直接讀本地目錄快取，不打 API', async () => {
+    await offlineDb.foodCatalogMirror.put(foodRecord())
+    await offlineDb.foodCatalogMirror.put(foodRecord({ clientUuid: 'food-2', name: '地瓜' }))
+
     const { state, unmount } = mountSync()
     await flushPromises()
 
     const all = await state.listOffline()
     const searched = await state.searchOffline('地瓜')
 
-    expect(all).toEqual([foodRecord()])
+    expect(all.map((r) => r.clientUuid).sort()).toEqual(['food-1', 'food-2'])
     expect(searched.map((r) => r.clientUuid)).toEqual(['food-2'])
-    expect(mocks.listCatalog).toHaveBeenCalled()
-    expect(mocks.searchCatalog).toHaveBeenCalledWith('地瓜')
+    expect(mocks.create).not.toHaveBeenCalled()
+    expect(mocks.sync).not.toHaveBeenCalled()
     unmount()
   })
 
-  it('createOffline 委派 createOfflineFood', async () => {
+  it('createOffline 寫入 pending_create 草稿，不會直接打 API', async () => {
     const { state, unmount } = mountSync()
     await flushPromises()
 
@@ -154,24 +147,37 @@ describe('useFoodCatalogSync', () => {
       sodium: null,
     })
 
-    expect(created.clientUuid).toBe('food-new')
-    expect(mocks.createOfflineFood).toHaveBeenCalledWith(
-      expect.objectContaining({ name: '自製便當' }),
-    )
+    expect(created.name).toBe('自製便當')
+    expect(created.syncStatus).toBe('pending_create')
+    expect(mocks.create).not.toHaveBeenCalled()
+
+    const stored = await offlineDb.foodCatalogMirror.get(created.clientUuid)
+    expect(stored?.syncStatus).toBe('pending_create')
     unmount()
   })
 
-  it('mount 時已連線且開啟同步：不會自動觸發 syncNow（背景同步統一由 syncOrchestrator 負責）', async () => {
+  it('syncNow 依序推送待送出草稿、再從伺服器拉取異動', async () => {
+    await offlineDb.foodCatalogMirror.put(
+      foodRecord({ clientUuid: 'food-pending', serverId: null, syncStatus: 'pending_create' }),
+    )
+    mocks.create.mockResolvedValue({
+      result: true,
+      data: { id: 99, is_public: true, parent_id: null, updated_at: '2026-02-01T00:00:00Z' },
+    })
+
     const { state, unmount } = mountSync()
     await flushPromises()
 
-    expect(mocks.pushAllPendingFood).not.toHaveBeenCalled()
-    expect(mocks.syncFromServer).not.toHaveBeenCalled()
+    expect(mocks.create).not.toHaveBeenCalled()
+    expect(mocks.sync).not.toHaveBeenCalled()
 
     await state.syncNow()
 
-    expect(mocks.pushAllPendingFood).toHaveBeenCalledTimes(1)
-    expect(mocks.syncFromServer).toHaveBeenCalledTimes(1)
+    expect(mocks.create).toHaveBeenCalledTimes(1)
+    expect(mocks.sync).toHaveBeenCalledTimes(1)
+    const synced = await offlineDb.foodCatalogMirror.get('food-pending')
+    expect(synced?.syncStatus).toBe('synced')
+    expect(synced?.serverId).toBe(99)
     unmount()
   })
 
@@ -179,11 +185,10 @@ describe('useFoodCatalogSync', () => {
     isOnlineRef.value = false
     const { state, unmount } = mountSync()
     await flushPromises()
-    mocks.pushAllPendingFood.mockClear()
 
     await state.syncNow()
 
-    expect(mocks.pushAllPendingFood).not.toHaveBeenCalled()
+    expect(mocks.sync).not.toHaveBeenCalled()
     unmount()
   })
 
@@ -191,11 +196,10 @@ describe('useFoodCatalogSync', () => {
     useSyncSettingsStore().setSyncEnabled(SystemModuleCode.FOOD_LIB, false)
     const { state, unmount } = mountSync()
     await flushPromises()
-    mocks.pushAllPendingFood.mockClear()
 
     await state.syncNow()
 
-    expect(mocks.pushAllPendingFood).not.toHaveBeenCalled()
+    expect(mocks.sync).not.toHaveBeenCalled()
     unmount()
   })
 
@@ -203,22 +207,19 @@ describe('useFoodCatalogSync', () => {
     isPwaStandaloneRef.value = false
     const { state, unmount } = mountSync()
     await flushPromises()
-    mocks.pushAllPendingFood.mockClear()
 
     expect(state.shouldUseOnlinePath.value).toBe(false)
     await state.syncNow()
 
-    expect(mocks.pushAllPendingFood).not.toHaveBeenCalled()
-    expect(mocks.syncFromServer).not.toHaveBeenCalled()
+    expect(mocks.sync).not.toHaveBeenCalled()
     unmount()
   })
 
   it('pull sync 失敗（非斷線）時顯示錯誤但不拋出', async () => {
     const { state, unmount } = mountSync()
     await flushPromises()
-    mocks.showComposableApiErrorToast.mockClear()
     const error = new AppError({ message: '同步失敗', code: 'UNKNOWN', status: 500, handled: true })
-    mocks.syncFromServer.mockRejectedValueOnce(error)
+    mocks.sync.mockRejectedValueOnce(error)
 
     await expect(state.syncNow()).resolves.toBeUndefined()
 
@@ -232,14 +233,13 @@ describe('useFoodCatalogSync', () => {
   it('pull sync 斷線失敗（status 0）時不重複顯示錯誤', async () => {
     const { state, unmount } = mountSync()
     await flushPromises()
-    mocks.showComposableApiErrorToast.mockClear()
     const error = new AppError({
       message: '無法連線到伺服器',
       code: 'UNKNOWN',
       status: 0,
       handled: true,
     })
-    mocks.syncFromServer.mockRejectedValueOnce(error)
+    mocks.sync.mockRejectedValueOnce(error)
 
     await state.syncNow()
 
@@ -251,15 +251,14 @@ describe('useFoodCatalogSync', () => {
     isOnlineRef.value = false
     const { state, unmount } = mountSync()
     await flushPromises()
-    mocks.pushAllPendingFood.mockClear()
 
     isOnlineRef.value = true
     await flushPromises()
 
-    expect(mocks.pushAllPendingFood).not.toHaveBeenCalled()
+    expect(mocks.sync).not.toHaveBeenCalled()
 
     await state.syncNow()
-    expect(mocks.pushAllPendingFood).toHaveBeenCalledTimes(1)
+    expect(mocks.sync).toHaveBeenCalledTimes(1)
     unmount()
   })
 })

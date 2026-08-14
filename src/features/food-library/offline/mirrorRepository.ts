@@ -2,83 +2,25 @@
  * `food_catalog_mirror` 表的 CRUD 包裝——本地食物目錄快取（公開 wiki + 自己的私人/Fork），
  * 同時身兼離線手打自訂食物（案例 B）的 push queue。既有公開/私人食物在這張表裡永遠是
  * `syncStatus: 'synced'`，只讀不寫；只有本機新建立的自訂食物會是 `pending_create`。
+ *
+ * 實作已收斂進 catalogStack.ts（見該檔案開頭說明），這裡只維持原本的匯出名稱，呼叫端
+ * （useFoodLibraryPage.ts／useDietLog.ts／registerSync.ts…）不用改匯入路徑。
  */
-import { offlineDb } from '@/core/offline/db'
-import { createMirrorTableHelpers } from '@/core/offline/createMirrorTableHelpers'
+import { foodCatalogStack } from './catalogStack'
 
-import type { FoodCatalogMirrorRecord, FoodCatalogSyncStatus, OfflineFoodInput } from './types'
-
-const tableHelpers = createMirrorTableHelpers<FoodCatalogMirrorRecord, FoodCatalogSyncStatus>(
-  offlineDb.foodCatalogMirror,
-)
-
-export async function createOfflineFood(input: OfflineFoodInput): Promise<FoodCatalogMirrorRecord> {
-  const record: FoodCatalogMirrorRecord = {
-    clientUuid: crypto.randomUUID(),
-    serverId: null,
-    isPublic: true,
-    creatorId: null,
-    parentId: null,
-    imageUrl: null,
-    syncStatus: 'pending_create',
-    updatedAt: new Date().toISOString(),
-    ...input,
-  }
-  await offlineDb.foodCatalogMirror.put(record)
-  return record
-}
-
-export async function listCatalog(): Promise<FoodCatalogMirrorRecord[]> {
-  return offlineDb.foodCatalogMirror.toArray()
-}
-
+export const createOfflineFood = foodCatalogStack.createOfflineRecord
+export const listCatalog = foodCatalogStack.listCatalog
 /** 離線挑選公開/私人食物（案例 A）用的關鍵字搜尋，直接在本地目錄快取裡找，不打 API */
-export async function searchCatalog(keyword: string): Promise<FoodCatalogMirrorRecord[]> {
-  const normalized = keyword.trim().toLowerCase()
-  if (!normalized) return listCatalog()
-  return offlineDb.foodCatalogMirror
-    .filter(
-      (record) =>
-        record.name.toLowerCase().includes(normalized) ||
-        (record.brand ?? '').toLowerCase().includes(normalized),
-    )
-    .toArray()
-}
-
-export async function getByClientUuid(
-  clientUuid: string,
-): Promise<FoodCatalogMirrorRecord | undefined> {
-  return offlineDb.foodCatalogMirror.get(clientUuid)
-}
-
+export const searchCatalog = foodCatalogStack.searchCatalog
+export const getByClientUuid = foodCatalogStack.getByClientUuid
 /** 非 synced 狀態的列（目前只有 pending_create/conflict/blocked），供 push queue 使用 */
-export const listPending = tableHelpers.listPending
-
-export const setStatus = tableHelpers.setStatus
-
-/** Push 成功後：原地把這筆標成 synced，帶入伺服器權威 id，不刪除——目錄快取要永久留著。
- *  建立即分支後，回應可能是 fork（isPublic=false、parentId 有值），要一併寫回，不能只更新 serverId。 */
-export async function markSynced(
-  clientUuid: string,
-  server: { serverId: number; isPublic: boolean; parentId: number | null; updatedAt: string },
-): Promise<void> {
-  await offlineDb.foodCatalogMirror.update(clientUuid, { ...server, syncStatus: 'synced' })
-}
-
+export const listPending = foodCatalogStack.listPending
+export const setStatus = foodCatalogStack.setStatus
+/** Push 成功後：原地把這筆標成 synced，帶入伺服器權威 id，不刪除——目錄快取要永久留著。 */
+export const markSynced = foodCatalogStack.markSynced
 /** Pull sync 用：把伺服器抓回來的一筆寫進目錄快取（新增或覆蓋），一律標成 synced */
-export const upsertFromServer = tableHelpers.upsertFromServer
-
-export const removeByClientUuid = tableHelpers.removeRecord
-
+export const upsertFromServer = foodCatalogStack.upsertFromServer
+export const removeByClientUuid = foodCatalogStack.removeRecord
 /** Partial 更新單一欄位子集，不動未帶到的欄位；同時服務「本機草稿的真正編輯」與「線上編輯
- *  成功後回頭 patch 本機快取那一列」兩種呼叫端，不需要靠 syncStatus 區分——草稿本來就還是
- *  pending_create、已同步項目本來就還是 synced，這裡都不動這個欄位。 */
-export async function updateLocalFields(
-  clientUuid: string,
-  fields: Partial<OfflineFoodInput>,
-): Promise<void> {
-  await offlineDb.foodCatalogMirror.update(clientUuid, {
-    ...fields,
-    updatedAt: new Date().toISOString(),
-  })
-}
+ *  成功後回頭 patch 本機快取那一列」兩種呼叫端 */
+export const updateLocalFields = foodCatalogStack.updateLocalFields

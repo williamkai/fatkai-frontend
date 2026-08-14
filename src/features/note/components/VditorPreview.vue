@@ -89,7 +89,6 @@ watch(
     void renderPreview()
   },
 )
-
 </script>
 
 <template>

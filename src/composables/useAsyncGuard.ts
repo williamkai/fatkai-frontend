@@ -36,7 +36,9 @@ export function useAsyncGuard(): UseAsyncGuardReturn {
 
   const alive = (id?: number): boolean => !unmounted && (id === undefined || id === generation)
 
-  const run = async <T>(fn: (isStale: () => boolean) => Promise<T>): Promise<AsyncGuardResult<T>> => {
+  const run = async <T>(
+    fn: (isStale: () => boolean) => Promise<T>,
+  ): Promise<AsyncGuardResult<T>> => {
     const id = ++generation
     try {
       const value = await fn(() => !alive(id))
