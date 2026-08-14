@@ -2,7 +2,11 @@
  * 單一聊天室狀態：詳情、cursor 分頁歷史訊息、WebSocket 連線（收發訊息）、設定暱稱、踢人。
  *
  * 進房流程：REST 查詳情（免密碼，只需登入）→ 非公開房間需先取得密碼才能連 WS →
- * WS open 後才拉歷史訊息（後端要求先透過 WS 建立成員資格，REST 歷史訊息 API 才會放行）。
+ * WS open。後端把「這個房間的暱稱」當成真正的成員資格：尚未設定暱稱時（不論是不是房主），
+ * 歷史訊息／成員清單這兩支 REST API 都會回 `AUTH_ACCESS_DENIED`（您尚未加入此聊天室）。
+ * 所以 WS open 當下不能無條件打這兩支 API，要看 `room.my_display_name` 是否已存在：
+ * 已有暱稱（回訪成員）→ 照舊立刻拉；還沒有暱稱（第一次進場，含房主自己）→ 先讓使用者在畫面
+ * 上設定暱稱，`setDisplayName()` 成功後才補拉一次，避免顯示一則使用者難以理解的權限錯誤。
  * 密碼比照後端設計，每次連線都要重新驗證，不在前端持久化。
  */
 import type { Ref } from 'vue'
@@ -85,6 +89,9 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
   const newMessageTick = ref(0)
 
   let socket: WebSocket | null = null
+  // 確保「暱稱設定成功後補拉一次」只會在真正剛加入（第一次拿到暱稱）時觸發一次，
+  // 之後修改暱稱、或 member_list_changed 之類的重新整理都不會重複觸發。
+  let hasFetchedInitialRoomData = false
 
   const fetchRoom = async (): Promise<boolean> => {
     isLoadingRoom.value = true
@@ -133,6 +140,15 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
     } finally {
       isLoadingMembers.value = false
     }
+  }
+
+  /** 只在已經有暱稱（等同已加入這個房間）時才拉歷史訊息／成員清單，見檔案開頭說明 */
+  const fetchInitialRoomDataIfJoined = (): void => {
+    if (hasFetchedInitialRoomData) return
+    if (!room.value?.my_display_name) return
+    hasFetchedInitialRoomData = true
+    void fetchLatestMessages()
+    void fetchMembers()
   }
 
   const loadOlderMessages = async (): Promise<void> => {
@@ -220,8 +236,7 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
 
     socket.onopen = () => {
       connectionState.value = 'open'
-      void fetchLatestMessages()
-      void fetchMembers()
+      fetchInitialRoomDataIfJoined()
     }
     socket.onmessage = (event: MessageEvent<string>) => handleRealtimeMessage(event.data)
     socket.onerror = () => {
@@ -345,6 +360,8 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
         return false
       }
       if (room.value) room.value.my_display_name = displayName
+      // 第一次設定暱稱＝真正加入這個房間，這裡才補拉先前被擋下來的歷史訊息／成員清單
+      fetchInitialRoomDataIfJoined()
       ElMessage.success('暱稱設定成功')
       return true
     } catch (error) {
