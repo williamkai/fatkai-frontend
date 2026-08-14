@@ -16,6 +16,7 @@ describe('FinancePageTabs', () => {
       global: {
         stubs: {
           BaseCard: BaseCardStub,
+          FinanceAmountVisibilityToggle: true,
         },
       },
     })
@@ -32,6 +33,7 @@ describe('FinancePageTabs', () => {
       global: {
         stubs: {
           BaseCard: BaseCardStub,
+          FinanceAmountVisibilityToggle: true,
         },
       },
     })

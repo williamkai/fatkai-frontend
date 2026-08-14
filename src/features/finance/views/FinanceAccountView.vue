@@ -5,7 +5,6 @@ const {
   list,
   isLoading,
   amountHidden,
-  toggleAmountHidden,
   maskAmount,
   showDialog,
   showPartitionDialog,
@@ -48,23 +47,11 @@ const {
       class="transition-opacity duration-200"
     >
       <BaseCard :hoverable="false" class="!p-4">
-        <!-- 標題列 + 眼睛按鈕 -->
-        <div class="flex items-center justify-between mb-4">
-          <h2 class="text-sm font-bold text-gray-500 dark:text-zinc-400 uppercase tracking-wider">
-            資產概覽
-          </h2>
-          <button
-            type="button"
-            class="flex items-center gap-1.5 text-xs text-gray-400 dark:text-zinc-500 hover:text-gray-600 dark:hover:text-zinc-300 transition-colors px-2 py-1 rounded-lg hover:bg-gray-100 dark:hover:bg-zinc-700"
-            @click="toggleAmountHidden"
-          >
-            <el-icon size="14">
-              <i-ep-view v-if="amountHidden" />
-              <i-ep-hide v-else />
-            </el-icon>
-            {{ amountHidden ? '顯示金額' : '隱藏金額' }}
-          </button>
-        </div>
+        <h2
+          class="text-sm font-bold text-gray-500 dark:text-zinc-400 uppercase tracking-wider mb-4"
+        >
+          資產概覽
+        </h2>
 
         <div class="grid grid-cols-3 gap-4">
           <div class="text-center">
