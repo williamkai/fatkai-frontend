@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { InputInstance } from 'element-plus'
+
 const props = withDefaults(
   defineProps<{
     modelValue: boolean
@@ -13,6 +15,7 @@ const emit = defineEmits<{
 }>()
 
 const password = ref('')
+const passwordInputRef = ref<InputInstance | null>(null)
 
 watch(
   () => props.modelValue,
@@ -20,6 +23,12 @@ watch(
     if (open) password.value = ''
   },
 )
+
+// el-dialog 內建 focus-trap 會在開啟時搶先把焦點移到對話框本身，
+// 原生 autofocus 屬性會被蓋掉，改監聽 opened（開啟動畫結束後）才手動 focus 才會生效
+const focusPasswordInput = (): void => {
+  passwordInputRef.value?.focus()
+}
 
 const handleConfirm = (): void => {
   if (!password.value) {
@@ -39,10 +48,12 @@ const handleConfirm = (): void => {
     :loading="isSubmitting"
     @update:model-value="emit('update:modelValue', $event)"
     @confirm="handleConfirm"
+    @opened="focusPasswordInput"
   >
     <div class="space-y-2">
       <p class="text-sm text-gray-500 dark:text-gray-400">這是非公開聊天室，請輸入密碼才能進入。</p>
       <el-input
+        ref="passwordInputRef"
         v-model="password"
         type="password"
         show-password
