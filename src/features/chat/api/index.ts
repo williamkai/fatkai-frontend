@@ -2,12 +2,14 @@ import request from '@/core/http/request'
 import type { PaginatedData } from '@/core/types'
 import type {
   ChatMessageRead,
+  ChatMessageUpdate,
   ChatRoomCreate,
   ChatRoomDetailRead,
   ChatRoomListItemRead,
   ChatRoomListParams,
   ChatRoomMemberDisplayNameUpdate,
   ChatRoomMemberRead,
+  ChatRoomUpdate,
 } from '../types'
 
 export const chatRoomAPI = {
@@ -21,6 +23,10 @@ export const chatRoomAPI = {
 
   create: (data: ChatRoomCreate) => {
     return request.post<ChatRoomListItemRead>('/v1/chat/rooms', data)
+  },
+
+  update: (roomId: number, data: ChatRoomUpdate) => {
+    return request.patch<null>(`/v1/chat/rooms/${roomId}`, data)
   },
 
   delete: (roomId: number) => {
@@ -47,5 +53,13 @@ export const chatRoomAPI = {
 export const chatMessageAPI = {
   list: (roomId: number, params?: { before_id?: number; limit?: number }) => {
     return request.get<ChatMessageRead[]>(`/v1/chat/rooms/${roomId}/messages`, { params })
+  },
+
+  update: (roomId: number, messageId: number, data: ChatMessageUpdate) => {
+    return request.patch<ChatMessageRead>(`/v1/chat/rooms/${roomId}/messages/${messageId}`, data)
+  },
+
+  delete: (roomId: number, messageId: number) => {
+    return request.delete<boolean>(`/v1/chat/rooms/${roomId}/messages/${messageId}`)
   },
 }

@@ -1,5 +1,9 @@
 <script setup lang="ts">
-import { CHAT_ROOM_NAME_MAX_LENGTH, CHAT_ROOM_PASSWORD_MAX_LENGTH } from '../constants'
+import {
+  CHAT_ROOM_NAME_MAX_LENGTH,
+  CHAT_ROOM_PASSWORD_MAX_LENGTH,
+  CHAT_ROOM_PASSWORD_MIN_LENGTH,
+} from '../constants'
 import type { ChatRoomCreate } from '../types'
 
 const props = withDefaults(
@@ -38,8 +42,8 @@ const handleConfirm = (): void => {
     ElMessage.warning('請輸入房間名稱')
     return
   }
-  if (!isPublic.value && password.value.length < 4) {
-    ElMessage.warning('非公開房間密碼至少需要 4 個字元')
+  if (!isPublic.value && password.value.length < CHAT_ROOM_PASSWORD_MIN_LENGTH) {
+    ElMessage.warning(`非公開房間密碼至少需要 ${CHAT_ROOM_PASSWORD_MIN_LENGTH} 個字元`)
     return
   }
   emit('submit', {
@@ -82,7 +86,7 @@ const handleConfirm = (): void => {
           type="password"
           show-password
           :maxlength="CHAT_ROOM_PASSWORD_MAX_LENGTH"
-          placeholder="至少 4 個字元"
+          :placeholder="`至少 ${CHAT_ROOM_PASSWORD_MIN_LENGTH} 個字元`"
         />
       </div>
     </div>

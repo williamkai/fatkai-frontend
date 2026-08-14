@@ -13,12 +13,21 @@ import { confirmAndDelete } from '@/core/ui/confirmDelete'
 
 import { chatMessageAPI, chatRoomAPI } from '../api'
 import {
+  CHAT_MESSAGE_EDIT_WINDOW_MINUTES,
   CHAT_MESSAGE_PAGE_SIZE,
   CHAT_WS_CLOSE_BANNED,
   CHAT_WS_CLOSE_PASSWORD_INCORRECT,
 } from '../constants'
 import { consumePendingRoomPassword } from './pendingRoomPassword'
-import type { ChatEvent, ChatMessageRead, ChatRoomDetailRead, ChatRoomMemberRead } from '../types'
+import type {
+  ChatEvent,
+  ChatMessagePatch,
+  ChatMessageRead,
+  ChatRoomDetailRead,
+  ChatRoomMemberRead,
+  ChatRoomOnlineCountChanged,
+  ChatRoomUpdate,
+} from '../types'
 
 export type ChatConnectionState =
   | 'idle'
@@ -34,6 +43,8 @@ export interface UseChatRoomReturn {
   isLoadingOlder: Ref<boolean>
   isSettingName: Ref<boolean>
   isLoadingMembers: Ref<boolean>
+  isSubmittingEdit: Ref<boolean>
+  isUpdatingRoom: Ref<boolean>
   room: Ref<ChatRoomDetailRead | null>
   messages: Ref<ChatMessageRead[]>
   members: Ref<ChatRoomMemberRead[]>
@@ -43,10 +54,15 @@ export interface UseChatRoomReturn {
   startConnecting: (password?: string) => Promise<void>
   loadOlderMessages: () => Promise<void>
   sendMessage: (content: string) => void
+  updateMessage: (messageId: number, content: string) => Promise<boolean>
+  deleteMessage: (messageId: number) => Promise<void>
+  updateRoom: (data: ChatRoomUpdate) => Promise<boolean>
   setDisplayName: (displayName: string) => Promise<boolean>
   kickMember: (userId: number) => Promise<void>
   unbanMember: (userId: number) => Promise<void>
   isOwnMessage: (message: ChatMessageRead) => boolean
+  canEditMessage: (message: ChatMessageRead) => boolean
+  canDeleteMessage: (message: ChatMessageRead) => boolean
 }
 
 export function useChatRoom(roomId: number): UseChatRoomReturn {
@@ -57,6 +73,8 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
   const isLoadingOlder = ref(false)
   const isSettingName = ref(false)
   const isLoadingMembers = ref(false)
+  const isSubmittingEdit = ref(false)
+  const isUpdatingRoom = ref(false)
 
   const room = ref<ChatRoomDetailRead | null>(null)
   const messages = ref<ChatMessageRead[]>([])
@@ -143,6 +161,22 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
     newMessageTick.value += 1
   }
 
+  // 編輯／刪除都走 REST，自己的操作也會透過既有 WS 頻道廣播回來，交給這兩個 handler 統一套用，
+  // 不在 updateMessage／deleteMessage 成功後另外手動改 messages，避免跟 WS 收到的版本打架
+  const handleMessageUpdated = (message: ChatMessageRead): void => {
+    const index = messages.value.findIndex((item) => item.id === message.id)
+    if (index === -1) return // 不在目前已載入範圍（例如尚未載入的更舊訊息），忽略
+    messages.value[index] = message
+  }
+
+  const handleMessageDeleted = (patch: ChatMessagePatch): void => {
+    const target = messages.value.find((item) => item.id === patch.id)
+    if (!target) return
+    target.content = patch.content
+    target.is_deleted = patch.is_deleted
+    target.updated_at = patch.updated_at
+  }
+
   const handleRealtimeMessage = (raw: string): void => {
     let parsed: ChatEvent
     try {
@@ -155,13 +189,24 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
       upsertMessage(parsed.data as ChatMessageRead)
       return
     }
+    if (parsed.event === 'message_updated') {
+      handleMessageUpdated(parsed.data as ChatMessageRead)
+      return
+    }
+    if (parsed.event === 'message_deleted') {
+      handleMessageDeleted(parsed.data as ChatMessagePatch)
+      return
+    }
     if (parsed.event === 'member_list_changed') {
       void fetchMembers()
       return
     }
     if (parsed.event === 'online_count_changed') {
-      if (room.value)
-        room.value.online_count = (parsed.data as { online_count: number }).online_count
+      const data = parsed.data as ChatRoomOnlineCountChanged
+      if (room.value) {
+        room.value.online_count = data.online_count
+        room.value.online_user_ids = data.online_user_ids
+      }
       return
     }
     // error 事件只提示、不中斷連線（例如發言太快、尚未設定暱稱）
@@ -237,6 +282,60 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
     socket.send(JSON.stringify({ content }))
   }
 
+  const updateMessage = async (messageId: number, content: string): Promise<boolean> => {
+    isSubmittingEdit.value = true
+    try {
+      const res = await chatMessageAPI.update(roomId, messageId, { content })
+      if (!res.result) {
+        ElMessage.error(res.message || '修改失敗')
+        return false
+      }
+      ElMessage.success('修改成功')
+      return true
+    } catch (error) {
+      showComposableApiErrorToast(error, '修改失敗')
+      return false
+    } finally {
+      isSubmittingEdit.value = false
+    }
+  }
+
+  const deleteMessage = async (messageId: number): Promise<void> => {
+    await confirmAndDelete(
+      async () => {
+        const res = await chatMessageAPI.delete(roomId, messageId)
+        if (!res.result) {
+          ElMessage.error(res.message || '刪除失敗')
+          return false
+        }
+        return true
+      },
+      {
+        message: '確定要刪除這則訊息嗎？',
+        successMessage: '已刪除訊息',
+      },
+    )
+  }
+
+  const updateRoom = async (data: ChatRoomUpdate): Promise<boolean> => {
+    isUpdatingRoom.value = true
+    try {
+      const res = await chatRoomAPI.update(roomId, data)
+      if (!res.result) {
+        ElMessage.error(res.message || '修改房間設定失敗')
+        return false
+      }
+      if (data.name && room.value) room.value.name = data.name
+      ElMessage.success('房間設定已更新')
+      return true
+    } catch (error) {
+      showComposableApiErrorToast(error, '修改房間設定失敗')
+      return false
+    } finally {
+      isUpdatingRoom.value = false
+    }
+  }
+
   const setDisplayName = async (displayName: string): Promise<boolean> => {
     isSettingName.value = true
     try {
@@ -296,6 +395,20 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
 
   const isOwnMessage = (message: ChatMessageRead): boolean => message.user_id === authStore.user?.id
 
+  // 房主／admin 可代刪不當發言（不限時間），對齊後端 is_privileged 判斷
+  const isPrivilegedMember = (): boolean => Boolean(room.value?.is_owner) || authStore.isAdmin
+
+  const canEditMessage = (message: ChatMessageRead): boolean => {
+    if (message.is_deleted || !isOwnMessage(message)) return false
+    const windowMs = CHAT_MESSAGE_EDIT_WINDOW_MINUTES * 60 * 1000
+    return Date.now() - new Date(message.created_at).getTime() <= windowMs
+  }
+
+  const canDeleteMessage = (message: ChatMessageRead): boolean => {
+    if (message.is_deleted) return false
+    return isOwnMessage(message) || isPrivilegedMember()
+  }
+
   onMounted(() => {
     void startConnecting(consumePendingRoomPassword(roomId))
   })
@@ -310,6 +423,8 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
     isLoadingOlder,
     isSettingName,
     isLoadingMembers,
+    isSubmittingEdit,
+    isUpdatingRoom,
     room,
     messages,
     members,
@@ -319,9 +434,14 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
     startConnecting,
     loadOlderMessages,
     sendMessage,
+    updateMessage,
+    deleteMessage,
+    updateRoom,
     setDisplayName,
     kickMember,
     unbanMember,
     isOwnMessage,
+    canEditMessage,
+    canDeleteMessage,
   }
 }

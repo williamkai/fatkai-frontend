@@ -1,11 +1,15 @@
 <script setup lang="ts">
 import type { ChatRoomMemberRead } from '../types'
 
-const props = defineProps<{
-  members: ChatRoomMemberRead[]
-  isLoading: boolean
-  isOwner: boolean
-}>()
+const props = withDefaults(
+  defineProps<{
+    members: ChatRoomMemberRead[]
+    isLoading: boolean
+    isOwner: boolean
+    onlineUserIds?: number[]
+  }>(),
+  { onlineUserIds: () => [] },
+)
 
 const emit = defineEmits<{
   (e: 'kick', userId: number): void
@@ -17,9 +21,12 @@ const expanded = ref(true)
 
 const activeMembers = computed(() => props.members.filter((member) => !member.is_banned))
 const bannedMembers = computed(() => props.members.filter((member) => member.is_banned))
+const onlineUserIdSet = computed(() => new Set(props.onlineUserIds))
 
 const canManage = (member: ChatRoomMemberRead): boolean =>
   props.isOwner && !member.is_owner && member.user_id !== authStore.user?.id
+
+const isOnline = (member: ChatRoomMemberRead): boolean => onlineUserIdSet.value.has(member.user_id)
 
 const avatarLabel = (member: ChatRoomMemberRead): string => (member.display_name ?? '?').charAt(0)
 </script>
@@ -53,10 +60,17 @@ const avatarLabel = (member: ChatRoomMemberRead): string => (member.display_name
           <li v-for="member in activeMembers" :key="member.user_id">
             <BaseListItem>
               <template #prefix>
-                <div
-                  class="w-8 h-8 rounded-full bg-indigo-100 dark:bg-indigo-900 flex items-center justify-center text-xs font-bold text-indigo-600 dark:text-indigo-300"
-                >
-                  {{ avatarLabel(member) }}
+                <div class="relative w-8 h-8">
+                  <div
+                    class="w-8 h-8 rounded-full bg-indigo-100 dark:bg-indigo-900 flex items-center justify-center text-xs font-bold text-indigo-600 dark:text-indigo-300"
+                  >
+                    {{ avatarLabel(member) }}
+                  </div>
+                  <span
+                    v-if="isOnline(member)"
+                    class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-white dark:border-zinc-900"
+                    aria-label="在線"
+                  />
                 </div>
               </template>
               <div class="flex items-center gap-2">

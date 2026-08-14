@@ -13,6 +13,7 @@ export interface ChatRoomDetailRead {
   is_public: boolean
   member_count: number
   online_count: number
+  online_user_ids: number[]
   is_member: boolean
   is_owner: boolean
   is_banned: boolean
@@ -23,6 +24,11 @@ export interface ChatRoomCreate {
   name: string
   is_public: boolean
   password?: string | null
+}
+
+export interface ChatRoomUpdate {
+  name?: string
+  password?: string
 }
 
 export interface ChatRoomListParams {
@@ -50,25 +56,53 @@ export interface ChatMessageRead {
   is_deleted: boolean
   content: string | null
   created_at: string
+  updated_at: string
 }
 
 export interface ChatMessageCreate {
   content: string
 }
 
+export interface ChatMessageUpdate {
+  content: string
+}
+
+/** message_updated／message_deleted 共用；對齊後端 ChatMessagePatch */
+export interface ChatMessagePatch {
+  id: number
+  room_id: number
+  content: string | null
+  is_deleted: boolean
+  updated_at: string
+}
+
 /** 對齊後端 app/features/chat/constants.py 的 ChatEventType */
 export type ChatEventType =
   | 'message_created'
+  | 'message_updated'
+  | 'message_deleted'
   | 'member_list_changed'
   | 'online_count_changed'
   | 'error'
 
+/** online_count_changed 的 data 形狀；對齊後端 ChatRoomOnlineCountChanged */
+export interface ChatRoomOnlineCountChanged {
+  online_count: number
+  online_user_ids: number[]
+}
+
 /**
  * WebSocket 推播信封；依 event 決定 data 形狀：
- * message_created → ChatMessageRead；member_list_changed → 空物件（僅通知前端重新拉成員清單）；
- * online_count_changed → { online_count }；error → { message }
+ * message_created／message_updated → ChatMessageRead；message_deleted → ChatMessagePatch；
+ * member_list_changed → 空物件（僅通知前端重新拉成員清單）；
+ * online_count_changed → ChatRoomOnlineCountChanged；error → { message }
  */
 export interface ChatEvent {
   event: ChatEventType
-  data: ChatMessageRead | { online_count: number } | { message: string } | Record<string, never>
+  data:
+    | ChatMessageRead
+    | ChatMessagePatch
+    | ChatRoomOnlineCountChanged
+    | { message: string }
+    | Record<string, never>
 }

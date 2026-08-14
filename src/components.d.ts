@@ -71,6 +71,7 @@ declare module 'vue' {
     DietLogManager: typeof import('./features/diet-log/components/DietLogManager.vue')['default']
     DietLogMealGroup: typeof import('./features/diet-log/components/DietLogMealGroup.vue')['default']
     DietLogSummary: typeof import('./features/diet-log/components/DietLogSummary.vue')['default']
+    EditRoomDialog: typeof import('./features/chat/components/EditRoomDialog.vue')['default']
     ElAlert: typeof import('element-plus/es')['ElAlert']
     ElButton: typeof import('element-plus/es')['ElButton']
     ElCheckbox: typeof import('element-plus/es')['ElCheckbox']

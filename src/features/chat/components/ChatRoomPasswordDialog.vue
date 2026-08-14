@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import type { InputInstance } from 'element-plus'
 
+import { CHAT_ROOM_PASSWORD_MIN_LENGTH } from '../constants'
+
 const props = withDefaults(
   defineProps<{
     modelValue: boolean
@@ -31,8 +33,8 @@ const focusPasswordInput = (): void => {
 }
 
 const handleConfirm = (): void => {
-  if (!password.value) {
-    ElMessage.warning('請輸入密碼')
+  if (password.value.length < CHAT_ROOM_PASSWORD_MIN_LENGTH) {
+    ElMessage.warning(`密碼至少需要 ${CHAT_ROOM_PASSWORD_MIN_LENGTH} 個字元`)
     return
   }
   emit('submit', password.value)

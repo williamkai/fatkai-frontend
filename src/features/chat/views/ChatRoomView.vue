@@ -3,7 +3,9 @@ import ChatMessageInput from '../components/ChatMessageInput.vue'
 import ChatMessageItem from '../components/ChatMessageItem.vue'
 import ChatRoomMemberPanel from '../components/ChatRoomMemberPanel.vue'
 import ChatRoomPasswordDialog from '../components/ChatRoomPasswordDialog.vue'
+import EditRoomDialog from '../components/EditRoomDialog.vue'
 import { useChatRoom } from '../composables/useChatRoom'
+import type { ChatRoomUpdate } from '../types'
 
 const route = useRoute()
 const router = useRouter()
@@ -14,6 +16,8 @@ const {
   isLoadingOlder,
   isSettingName,
   isLoadingMembers,
+  isSubmittingEdit,
+  isUpdatingRoom,
   room,
   messages,
   members,
@@ -23,14 +27,21 @@ const {
   startConnecting,
   loadOlderMessages,
   sendMessage,
+  updateMessage,
+  deleteMessage,
+  updateRoom,
   setDisplayName,
   kickMember,
   unbanMember,
   isOwnMessage,
+  canEditMessage,
+  canDeleteMessage,
 } = useChatRoom(roomId)
 
 const passwordDialogVisible = ref(false)
+const editRoomDialogVisible = ref(false)
 const nameInput = ref('')
+const isEditingName = ref(false)
 const messageListRef = ref<HTMLElement | null>(null)
 
 const goBack = (): void => {
@@ -47,6 +58,21 @@ const submitPassword = (password: string): void => {
   void startConnecting(password)
 }
 
+const submitRoomUpdate = async (payload: ChatRoomUpdate): Promise<void> => {
+  const ok = await updateRoom(payload)
+  if (ok) editRoomDialogVisible.value = false
+}
+
+const startEditName = (): void => {
+  nameInput.value = room.value?.my_display_name ?? ''
+  isEditingName.value = true
+}
+
+const cancelEditName = (): void => {
+  isEditingName.value = false
+  nameInput.value = ''
+}
+
 const submitDisplayName = async (): Promise<void> => {
   const trimmed = nameInput.value.trim()
   if (!trimmed) {
@@ -54,7 +80,10 @@ const submitDisplayName = async (): Promise<void> => {
     return
   }
   const ok = await setDisplayName(trimmed)
-  if (ok) nameInput.value = ''
+  if (ok) {
+    nameInput.value = ''
+    isEditingName.value = false
+  }
 }
 
 const scrollToBottom = (): void => {
@@ -100,6 +129,9 @@ const handleScroll = async (): Promise<void> => {
             {{ room.online_count }} 人在線 · 累計 {{ room.member_count }} 位成員
           </p>
         </div>
+        <el-button v-if="room.is_owner" size="small" @click="editRoomDialogVisible = true">
+          編輯房間
+        </el-button>
       </div>
 
       <!-- 已被移出此聊天室，無法再次加入 -->
@@ -122,12 +154,27 @@ const handleScroll = async (): Promise<void> => {
         <el-button type="primary" @click="passwordDialogVisible = true">輸入密碼</el-button>
       </div>
 
-      <!-- 聊天主畫面 -->
+      <!-- 尚在建立連線／初次進場前：避免任何未涵蓋到的中繼狀態直接落到下面的聊天主畫面 -->
+      <div
+        v-else-if="connectionState !== 'open'"
+        class="bg-white dark:bg-zinc-900 rounded-xl border border-gray-100 dark:border-zinc-800 p-6 text-center space-y-3"
+      >
+        <template v-if="connectionState === 'connecting' || connectionState === 'idle'">
+          <BaseLoading active />
+        </template>
+        <template v-else>
+          <p class="text-sm text-gray-500 dark:text-gray-400">已中斷連線，請重新整理頁面再試一次。</p>
+          <el-button @click="goBack">返回聊天室列表</el-button>
+        </template>
+      </div>
+
+      <!-- 聊天主畫面：僅在真正連線成功時顯示 -->
       <template v-else>
         <ChatRoomMemberPanel
           :members="members"
           :is-loading="isLoadingMembers"
           :is-owner="room.is_owner"
+          :online-user-ids="room.online_user_ids"
           @kick="kickMember"
           @unban="unbanMember"
         />
@@ -155,12 +202,23 @@ const handleScroll = async (): Promise<void> => {
               :key="message.id"
               :message="message"
               :is-own="isOwnMessage(message)"
+              :can-edit="canEditMessage(message)"
+              :can-delete="canDeleteMessage(message)"
+              :is-submitting="isSubmittingEdit"
+              @update="(content) => updateMessage(message.id, content)"
+              @delete="() => deleteMessage(message.id)"
             />
           </div>
 
           <div class="border-t border-gray-100 dark:border-zinc-800 p-4">
-            <div v-if="!room.my_display_name" class="space-y-2">
-              <p class="text-xs text-gray-400">請先設定在這個聊天室的顯示名稱才能發言</p>
+            <div v-if="!room.my_display_name || isEditingName" class="space-y-2">
+              <p class="text-xs text-gray-400">
+                {{
+                  room.my_display_name
+                    ? '修改在這個聊天室的顯示名稱'
+                    : '請先設定在這個聊天室的顯示名稱才能發言'
+                }}
+              </p>
               <div class="flex gap-2">
                 <el-input
                   v-model="nameInput"
@@ -171,14 +229,40 @@ const handleScroll = async (): Promise<void> => {
                 <el-button type="primary" :loading="isSettingName" @click="submitDisplayName">
                   設定
                 </el-button>
+                <el-button v-if="room.my_display_name" :disabled="isSettingName" @click="cancelEditName">
+                  取消
+                </el-button>
               </div>
             </div>
-            <ChatMessageInput v-else :disabled="connectionState !== 'open'" @send="sendMessage" />
+            <template v-else>
+              <div class="flex items-center justify-between mb-2 text-xs text-gray-400">
+                <span>
+                  你的暱稱：
+                  <span class="font-bold text-gray-600 dark:text-gray-300">{{ room.my_display_name }}</span>
+                </span>
+                <button
+                  type="button"
+                  class="text-indigo-500 hover:text-indigo-600"
+                  @click="startEditName"
+                >
+                  修改
+                </button>
+              </div>
+              <ChatMessageInput :disabled="connectionState !== 'open'" @send="sendMessage" />
+            </template>
           </div>
         </div>
       </template>
 
       <ChatRoomPasswordDialog v-model="passwordDialogVisible" @submit="submitPassword" />
+      <EditRoomDialog
+        v-if="room.is_owner"
+        v-model="editRoomDialogVisible"
+        :current-name="room.name"
+        :is-public="room.is_public"
+        :is-submitting="isUpdatingRoom"
+        @submit="submitRoomUpdate"
+      />
     </template>
   </div>
 </template>
