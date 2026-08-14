@@ -163,7 +163,9 @@ const handleScroll = async (): Promise<void> => {
           <BaseLoading active />
         </template>
         <template v-else>
-          <p class="text-sm text-gray-500 dark:text-gray-400">已中斷連線，請重新整理頁面再試一次。</p>
+          <p class="text-sm text-gray-500 dark:text-gray-400">
+            已中斷連線，請重新整理頁面再試一次。
+          </p>
           <el-button @click="goBack">返回聊天室列表</el-button>
         </template>
       </div>
@@ -229,7 +231,11 @@ const handleScroll = async (): Promise<void> => {
                 <el-button type="primary" :loading="isSettingName" @click="submitDisplayName">
                   設定
                 </el-button>
-                <el-button v-if="room.my_display_name" :disabled="isSettingName" @click="cancelEditName">
+                <el-button
+                  v-if="room.my_display_name"
+                  :disabled="isSettingName"
+                  @click="cancelEditName"
+                >
                   取消
                 </el-button>
               </div>
@@ -238,7 +244,9 @@ const handleScroll = async (): Promise<void> => {
               <div class="flex items-center justify-between mb-2 text-xs text-gray-400">
                 <span>
                   你的暱稱：
-                  <span class="font-bold text-gray-600 dark:text-gray-300">{{ room.my_display_name }}</span>
+                  <span class="font-bold text-gray-600 dark:text-gray-300">{{
+                    room.my_display_name
+                  }}</span>
                 </span>
                 <button
                   type="button"
