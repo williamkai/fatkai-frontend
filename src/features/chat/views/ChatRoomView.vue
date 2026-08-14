@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import ChatMessageInput from '../components/ChatMessageInput.vue'
 import ChatMessageItem from '../components/ChatMessageItem.vue'
+import ChatRoomMemberPanel from '../components/ChatRoomMemberPanel.vue'
 import ChatRoomPasswordDialog from '../components/ChatRoomPasswordDialog.vue'
 import { useChatRoom } from '../composables/useChatRoom'
 
@@ -12,8 +13,10 @@ const {
   isLoadingRoom,
   isLoadingOlder,
   isSettingName,
+  isLoadingMembers,
   room,
   messages,
+  members,
   hasMoreHistory,
   connectionState,
   newMessageTick,
@@ -22,6 +25,7 @@ const {
   sendMessage,
   setDisplayName,
   kickMember,
+  unbanMember,
   isOwnMessage,
 } = useChatRoom(roomId)
 
@@ -119,53 +123,60 @@ const handleScroll = async (): Promise<void> => {
       </div>
 
       <!-- 聊天主畫面 -->
-      <div
-        v-else
-        class="bg-white dark:bg-zinc-900 rounded-xl border border-gray-100 dark:border-zinc-800"
-      >
+      <template v-else>
+        <ChatRoomMemberPanel
+          :members="members"
+          :is-loading="isLoadingMembers"
+          :is-owner="room.is_owner"
+          @kick="kickMember"
+          @unban="unbanMember"
+        />
+
         <div
-          ref="messageListRef"
-          class="h-[60vh] overflow-y-auto p-4 space-y-3 custom-scrollbar"
-          @scroll="handleScroll"
+          class="bg-white dark:bg-zinc-900 rounded-xl border border-gray-100 dark:border-zinc-800"
         >
-          <div v-if="isLoadingOlder" class="text-center text-xs text-gray-400 py-2">
-            載入更多訊息中...
-          </div>
-
-          <BaseEmptyState
-            v-if="connectionState === 'open' && messages.length === 0"
-            title="還沒有訊息"
-            description="傳送第一則訊息開始聊天"
-          />
-
-          <ChatMessageItem
-            v-for="message in messages"
-            :key="message.id"
-            :message="message"
-            :is-own="isOwnMessage(message)"
-            :can-kick="room.is_owner"
-            @kick="kickMember"
-          />
-        </div>
-
-        <div class="border-t border-gray-100 dark:border-zinc-800 p-4">
-          <div v-if="!room.my_display_name" class="space-y-2">
-            <p class="text-xs text-gray-400">請先設定在這個聊天室的顯示名稱才能發言</p>
-            <div class="flex gap-2">
-              <el-input
-                v-model="nameInput"
-                placeholder="輸入暱稱"
-                :disabled="isSettingName"
-                @keydown.enter="submitDisplayName"
-              />
-              <el-button type="primary" :loading="isSettingName" @click="submitDisplayName">
-                設定
-              </el-button>
+          <div
+            ref="messageListRef"
+            class="h-[60vh] overflow-y-auto p-4 space-y-3 custom-scrollbar"
+            @scroll="handleScroll"
+          >
+            <div v-if="isLoadingOlder" class="text-center text-xs text-gray-400 py-2">
+              載入更多訊息中...
             </div>
+
+            <BaseEmptyState
+              v-if="connectionState === 'open' && messages.length === 0"
+              title="還沒有訊息"
+              description="傳送第一則訊息開始聊天"
+            />
+
+            <ChatMessageItem
+              v-for="message in messages"
+              :key="message.id"
+              :message="message"
+              :is-own="isOwnMessage(message)"
+            />
           </div>
-          <ChatMessageInput v-else :disabled="connectionState !== 'open'" @send="sendMessage" />
+
+          <div class="border-t border-gray-100 dark:border-zinc-800 p-4">
+            <div v-if="!room.my_display_name" class="space-y-2">
+              <p class="text-xs text-gray-400">請先設定在這個聊天室的顯示名稱才能發言</p>
+              <div class="flex gap-2">
+                <el-input
+                  v-model="nameInput"
+                  placeholder="輸入暱稱"
+                  :disabled="isSettingName"
+                  @keydown.enter="submitDisplayName"
+                />
+                <el-button type="primary" :loading="isSettingName" @click="submitDisplayName">
+                  設定
+                </el-button>
+              </div>
+            </div>
+            <ChatMessageInput v-else :disabled="connectionState !== 'open'" @send="sendMessage" />
+          </div>
         </div>
-      </div>
+      </template>
 
       <ChatRoomPasswordDialog v-model="passwordDialogVisible" @submit="submitPassword" />
     </template>

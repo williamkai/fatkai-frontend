@@ -34,6 +34,14 @@ export interface ChatRoomMemberDisplayNameUpdate {
   display_name: string
 }
 
+export interface ChatRoomMemberRead {
+  user_id: number
+  display_name: string | null
+  is_owner: boolean
+  is_banned: boolean
+  joined_at: string
+}
+
 export interface ChatMessageRead {
   id: number
   room_id: number
@@ -49,10 +57,18 @@ export interface ChatMessageCreate {
 }
 
 /** 對齊後端 app/features/chat/constants.py 的 ChatEventType */
-export type ChatEventType = 'message_created' | 'error'
+export type ChatEventType =
+  | 'message_created'
+  | 'member_list_changed'
+  | 'online_count_changed'
+  | 'error'
 
-/** WebSocket 推播信封；message_created 的 data 是 ChatMessageRead，error 是 { message: string } */
+/**
+ * WebSocket 推播信封；依 event 決定 data 形狀：
+ * message_created → ChatMessageRead；member_list_changed → 空物件（僅通知前端重新拉成員清單）；
+ * online_count_changed → { online_count }；error → { message }
+ */
 export interface ChatEvent {
   event: ChatEventType
-  data: ChatMessageRead | { message: string }
+  data: ChatMessageRead | { online_count: number } | { message: string } | Record<string, never>
 }

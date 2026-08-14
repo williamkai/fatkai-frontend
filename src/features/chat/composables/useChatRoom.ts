@@ -16,7 +16,7 @@ import {
   CHAT_WS_CLOSE_PASSWORD_INCORRECT,
 } from '../constants'
 import { consumePendingRoomPassword } from './pendingRoomPassword'
-import type { ChatEvent, ChatMessageRead, ChatRoomDetailRead } from '../types'
+import type { ChatEvent, ChatMessageRead, ChatRoomDetailRead, ChatRoomMemberRead } from '../types'
 
 export type ChatConnectionState =
   | 'idle'
@@ -33,9 +33,11 @@ export function useChatRoom(roomId: number) {
   const isLoadingMessages = ref(false)
   const isLoadingOlder = ref(false)
   const isSettingName = ref(false)
+  const isLoadingMembers = ref(false)
 
   const room = ref<ChatRoomDetailRead | null>(null)
   const messages = ref<ChatMessageRead[]>([])
+  const members = ref<ChatRoomMemberRead[]>([])
   const hasMoreHistory = ref(true)
   const connectionState = ref<ChatConnectionState>('idle')
   /** 只在收到「即時新訊息」時遞增；跟 loadOlderMessages() 的陣列變動區分開，view 層只靠這個決定要不要自動捲到底 */
@@ -78,6 +80,20 @@ export function useChatRoom(roomId: number) {
     }
   }
 
+  const fetchMembers = async (): Promise<void> => {
+    isLoadingMembers.value = true
+    try {
+      const res = await chatRoomAPI.listMembers(roomId)
+      if (res.result) {
+        members.value = res.data
+      }
+    } catch (error) {
+      showComposableApiErrorToast(error, '載入成員清單失敗')
+    } finally {
+      isLoadingMembers.value = false
+    }
+  }
+
   const loadOlderMessages = async (): Promise<void> => {
     if (!hasMoreHistory.value || isLoadingOlder.value || messages.value.length === 0) return
     isLoadingOlder.value = true
@@ -116,6 +132,15 @@ export function useChatRoom(roomId: number) {
       upsertMessage(parsed.data as ChatMessageRead)
       return
     }
+    if (parsed.event === 'member_list_changed') {
+      void fetchMembers()
+      return
+    }
+    if (parsed.event === 'online_count_changed') {
+      if (room.value)
+        room.value.online_count = (parsed.data as { online_count: number }).online_count
+      return
+    }
     // error 事件只提示、不中斷連線（例如發言太快、尚未設定暱稱）
     ElMessage.warning((parsed.data as { message: string }).message)
   }
@@ -128,6 +153,7 @@ export function useChatRoom(roomId: number) {
     socket.onopen = () => {
       connectionState.value = 'open'
       void fetchLatestMessages()
+      void fetchMembers()
     }
     socket.onmessage = (event: MessageEvent<string>) => handleRealtimeMessage(event.data)
     socket.onerror = () => {
@@ -217,7 +243,31 @@ export function useChatRoom(roomId: number) {
         }
         return true
       },
-      { message: '確定要將此成員移出聊天室嗎？', successMessage: '已移除成員' },
+      {
+        message: '確定要將此成員移出聊天室嗎？',
+        successMessage: '已移除成員',
+        afterSuccess: fetchMembers,
+      },
+    )
+  }
+
+  const unbanMember = async (userId: number): Promise<void> => {
+    await confirmAndDelete(
+      async () => {
+        const res = await chatRoomAPI.unbanMember(roomId, userId)
+        if (!res.result) {
+          ElMessage.error(res.message || '解除封鎖失敗')
+          return false
+        }
+        return true
+      },
+      {
+        title: '解除封鎖確認',
+        message: '確定要解除此成員的封鎖嗎？解除後對方可重新以密碼加入此聊天室。',
+        successMessage: '已解除封鎖',
+        messageBoxOptions: { type: 'warning', confirmButtonText: '解除封鎖' },
+        afterSuccess: fetchMembers,
+      },
     )
   }
 
@@ -236,8 +286,10 @@ export function useChatRoom(roomId: number) {
     isLoadingMessages,
     isLoadingOlder,
     isSettingName,
+    isLoadingMembers,
     room,
     messages,
+    members,
     hasMoreHistory,
     newMessageTick,
     connectionState,
@@ -246,6 +298,7 @@ export function useChatRoom(roomId: number) {
     sendMessage,
     setDisplayName,
     kickMember,
+    unbanMember,
     isOwnMessage,
   }
 }

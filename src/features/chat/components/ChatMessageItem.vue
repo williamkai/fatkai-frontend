@@ -5,11 +5,6 @@ import type { ChatMessageRead } from '../types'
 const props = defineProps<{
   message: ChatMessageRead
   isOwn: boolean
-  canKick: boolean
-}>()
-
-const emit = defineEmits<{
-  (e: 'kick', userId: number): void
 }>()
 
 const displayTime = computed((): string => formatUtcIsoToLocalHm(props.message.created_at))
@@ -23,15 +18,6 @@ const displayTime = computed((): string => formatUtcIsoToLocalHm(props.message.c
           {{ message.display_name ?? '匿名成員' }}
         </span>
         <span>{{ displayTime }}</span>
-        <button
-          v-if="canKick && !isOwn"
-          type="button"
-          class="text-gray-400 hover:text-red-500"
-          :aria-label="`將 ${message.display_name ?? '此成員'} 移出聊天室`"
-          @click="emit('kick', message.user_id)"
-        >
-          移除
-        </button>
       </div>
       <div
         class="rounded-2xl px-4 py-2 text-sm whitespace-pre-wrap break-words"
