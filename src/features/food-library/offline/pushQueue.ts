@@ -17,5 +17,11 @@ export const pushFoodDraft = foodCatalogStack.pushDraft
  */
 export const resolveFoodServerId = foodCatalogStack.resolveServerId
 
+/** food_item_id > 0：真正的伺服器 id；< 0：本機合成 id，反查目錄快取取得整筆食物 */
+export const resolveFoodByNumericId = foodCatalogStack.resolveByNumericId
+
+/** 線上直送前確保 food_item_id 是真正的伺服器 id，供 DietLog 使用 */
+export const resolveOnlineFoodItemId = foodCatalogStack.resolveOnlineNumericId
+
 /** 依序推送所有待送出的自訂食物；遇到斷線就整批中止，其餘留給下次 syncNow 重試 */
 export const pushAllPendingFood = foodCatalogStack.pushAllPending

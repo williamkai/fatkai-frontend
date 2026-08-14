@@ -17,5 +17,11 @@ export const pushExerciseDraft = exerciseCatalogStack.pushDraft
  */
 export const resolveExerciseServerId = exerciseCatalogStack.resolveServerId
 
+/** exercise_id > 0：真正的伺服器 id；< 0：本機合成 id，反查目錄快取取得整筆動作 */
+export const resolveExerciseByNumericId = exerciseCatalogStack.resolveByNumericId
+
+/** 線上直送前確保 exercise_id 是真正的伺服器 id，供 WorkoutLog 使用 */
+export const resolveOnlineExerciseId = exerciseCatalogStack.resolveOnlineNumericId
+
 /** 依序推送所有待送出的自訂動作；遇到斷線就整批中止，其餘留給下次 syncNow 重試 */
 export const pushAllPendingExercises = exerciseCatalogStack.pushAllPending

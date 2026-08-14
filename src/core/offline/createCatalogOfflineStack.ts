@@ -18,6 +18,8 @@ import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import type { ApiResponse, PaginatedData, SystemModuleCode } from '@/core/types'
 import { createMirrorTableHelpers } from './createMirrorTableHelpers'
 import { offlineDb } from './db'
+import { localIdFromClientUuid } from './localId'
+import { resolveServerIdByClientUuid } from './resolveServerIdByClientUuid'
 import { useIsPwaStandalone } from './useIsPwaStandalone'
 import { useOnlineStatus } from './useOnlineStatus'
 
@@ -118,6 +120,12 @@ export interface CatalogOfflineStack<TRecord extends { syncStatus: string }, TIn
   updateLocalFields: (clientUuid: string, fields: Partial<TInput>) => Promise<void>
   pushDraft: (draft: TRecord) => Promise<CatalogPushOutcome>
   resolveServerId: (clientUuid: string) => Promise<number | null>
+  /** numericId > 0：真正的伺服器 id，直接依 serverId 查列；< 0：`localIdFromClientUuid` 合成 id，
+   *  依 clientUuid 的雜湊反查列。供「畫面傳來的數字 id 可能來自本機挑選」的呼叫端解析成目錄列。 */
+  resolveByNumericId: (numericId: number) => Promise<TRecord | null>
+  /** 線上直送前確保數字 id 是真正的伺服器 id：正數直接沿用；負數反查目錄列，沒有 serverId 就
+   *  先推送一次（同 resolveServerId，多一步由數字 id 反查 clientUuid）。 */
+  resolveOnlineNumericId: (numericId: number) => Promise<number | null>
   pushAllPending: () => Promise<void>
   syncModuleKey: string
   syncFromServer: () => Promise<void>
@@ -215,17 +223,8 @@ export function createCatalogOfflineStack<
     }
   }
 
-  const resolveServerId = async (clientUuid: string): Promise<number | null> => {
-    const record = await getByClientUuid(clientUuid)
-    if (!record) return null
-    if (record.serverId != null) return record.serverId
-
-    const outcome = await pushDraft(record)
-    if (outcome !== 'ok') return null
-
-    const updated = await getByClientUuid(clientUuid)
-    return updated?.serverId ?? null
-  }
+  const resolveServerId = (clientUuid: string): Promise<number | null> =>
+    resolveServerIdByClientUuid(clientUuid, getByClientUuid, pushDraft)
 
   const pushAllPending = async (): Promise<void> => {
     const pending = await tableHelpers.listPending()
@@ -233,6 +232,21 @@ export function createCatalogOfflineStack<
       const outcome = await pushDraft(draft)
       if (outcome === 'network-down') break
     }
+  }
+
+  const resolveByNumericId = async (numericId: number): Promise<TRecord | null> => {
+    const records = await listCatalog()
+    if (numericId > 0) {
+      return records.find((r) => r.serverId === numericId) ?? null
+    }
+    return records.find((r) => localIdFromClientUuid(r.clientUuid) === numericId) ?? null
+  }
+
+  const resolveOnlineNumericId = async (numericId: number): Promise<number | null> => {
+    if (numericId > 0) return numericId
+    const record = await resolveByNumericId(numericId)
+    if (!record) return null
+    return resolveServerId(record.clientUuid)
   }
 
   async function readCursor(): Promise<string | null> {
@@ -352,6 +366,8 @@ export function createCatalogOfflineStack<
     updateLocalFields,
     pushDraft,
     resolveServerId,
+    resolveByNumericId,
+    resolveOnlineNumericId,
     pushAllPending,
     syncModuleKey: config.syncModuleKey,
     syncFromServer,

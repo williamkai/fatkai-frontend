@@ -110,8 +110,23 @@ vi.mock('@/features/food-library/composables/useFoodCatalogSync', () => ({
   }),
 }))
 
+// resolveFoodByNumericId／resolveOnlineFoodItemId 的邏輯已收斂進 catalogStack.ts，這裡的假實作
+// 沿用真實邏輯（依 mocks.listOffline 目前設定的目錄快取查找），讓既有測試對 mocks.listOffline
+// 的設定不用改。
 vi.mock('@/features/food-library/offline/pushQueue', () => ({
   resolveFoodServerId: mocks.resolveFoodServerId,
+  resolveFoodByNumericId: async (foodItemId: number): Promise<FoodCatalogMirrorRecord | null> => {
+    const records: FoodCatalogMirrorRecord[] = await mocks.listOffline()
+    if (foodItemId > 0) return records.find((r) => r.serverId === foodItemId) ?? null
+    return records.find((r) => localIdFromClientUuid(r.clientUuid) === foodItemId) ?? null
+  },
+  resolveOnlineFoodItemId: async (foodItemId: number): Promise<number | null> => {
+    if (foodItemId > 0) return foodItemId
+    const records: FoodCatalogMirrorRecord[] = await mocks.listOffline()
+    const match = records.find((r) => localIdFromClientUuid(r.clientUuid) === foodItemId)
+    if (!match) return null
+    return mocks.resolveFoodServerId(match.clientUuid)
+  },
 }))
 
 vi.mock('@/stores/auth', () => ({

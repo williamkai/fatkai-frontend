@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { offlineDb } from '@/core/offline/db'
 import { localIdFromClientUuid } from '@/core/offline/localId'
 import { AppError } from '@/core/http/errors'
+import type { ExerciseCatalogMirrorRecord } from '@/features/exercise-library/offline/types'
 import type { WorkoutSessionMirrorRecord } from '../offline/types'
 import type { CreateWorkoutLogData, WorkoutLogItem } from '../types'
 import { useWorkoutLog, type UseWorkoutLogReturn } from './useWorkoutLog'
@@ -93,8 +94,25 @@ vi.mock('@/features/exercise-library/composables/useExerciseCatalogSync', () => 
   }),
 }))
 
+// resolveExerciseByNumericId／resolveOnlineExerciseId 的邏輯已收斂進 catalogStack.ts，這裡的假
+// 實作沿用真實邏輯（依 mocks.listOffline 目前設定的目錄快取查找），讓既有測試對 mocks.listOffline
+// 的設定不用改。
 vi.mock('@/features/exercise-library/offline/pushQueue', () => ({
   resolveExerciseServerId: mocks.resolveExerciseServerId,
+  resolveExerciseByNumericId: async (
+    exerciseId: number,
+  ): Promise<ExerciseCatalogMirrorRecord | null> => {
+    const records: ExerciseCatalogMirrorRecord[] = await mocks.listOffline()
+    if (exerciseId > 0) return records.find((r) => r.serverId === exerciseId) ?? null
+    return records.find((r) => localIdFromClientUuid(r.clientUuid) === exerciseId) ?? null
+  },
+  resolveOnlineExerciseId: async (exerciseId: number): Promise<number | null> => {
+    if (exerciseId > 0) return exerciseId
+    const records: ExerciseCatalogMirrorRecord[] = await mocks.listOffline()
+    const match = records.find((r) => localIdFromClientUuid(r.clientUuid) === exerciseId)
+    if (!match) return null
+    return mocks.resolveExerciseServerId(match.clientUuid)
+  },
 }))
 
 vi.mock('element-plus', () => ({

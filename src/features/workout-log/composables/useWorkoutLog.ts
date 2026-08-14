@@ -12,8 +12,10 @@ import { confirmAndDelete } from '@/core/ui/confirmDelete'
 import { SystemModuleCode } from '@/core/types'
 import { formatDateLocal, formatUtcIsoToLocalYmd } from '@/core/utils/date'
 import { fetchPaginatedRange } from '@/core/utils/paginatedFetch'
-import { useExerciseCatalogSync } from '@/features/exercise-library/composables/useExerciseCatalogSync'
-import { resolveExerciseServerId } from '@/features/exercise-library/offline/pushQueue'
+import {
+  resolveExerciseByNumericId,
+  resolveOnlineExerciseId,
+} from '@/features/exercise-library/offline/pushQueue'
 import { useServerAvailabilityStore } from '@/stores/serverAvailability'
 import { workoutLogAPI } from '../api'
 import { removeRecord, upsertFromServer } from '../offline/mirrorRepository'
@@ -106,7 +108,6 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
     SystemModuleCode.WORKOUT_LOG,
   )
   const workoutSync = useWorkoutLogSync()
-  const exerciseSync = useExerciseCatalogSync()
   const { isPwaStandalone } = useIsPwaStandalone()
   const serverAvailabilityStore = useServerAvailabilityStore()
 
@@ -285,27 +286,19 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
     anchorDate.value = d
   }
 
-  /** exercise_id > 0：真正的伺服器 id；< 0：本機合成 id，反查目錄快取取得 clientUuid／顯示快照 */
+  /** exercise_id > 0：真正的伺服器 id；< 0：本機合成 id，反查目錄快取取得 clientUuid／顯示快照。
+   *  底層查找收斂進 exercise-library 的 catalogStack（見該檔案開頭說明），這裡只負責投影成
+   *  離線草稿需要的欄位形狀——正數分支刻意不帶 exerciseClientUuid（線上直送不需要靠它反查）。 */
   async function resolveExerciseRef(exerciseId: number): Promise<{
     exerciseServerId: number | null
     exerciseClientUuid: string | null
     exerciseName: string | null
     exercisePart: string | null
   }> {
-    const records = await exerciseSync.listOffline()
-    if (exerciseId > 0) {
-      const match = records.find((r) => r.serverId === exerciseId)
-      return {
-        exerciseServerId: exerciseId,
-        exerciseClientUuid: null,
-        exerciseName: match?.name ?? null,
-        exercisePart: match?.part ?? null,
-      }
-    }
-    const match = records.find((r) => localIdFromClientUuid(r.clientUuid) === exerciseId)
+    const match = await resolveExerciseByNumericId(exerciseId)
     return {
-      exerciseServerId: match?.serverId ?? null,
-      exerciseClientUuid: match ? match.clientUuid : null,
+      exerciseServerId: exerciseId > 0 ? exerciseId : (match?.serverId ?? null),
+      exerciseClientUuid: exerciseId > 0 ? null : match ? match.clientUuid : null,
       exerciseName: match?.name ?? null,
       exercisePart: match?.part ?? null,
     }
@@ -339,16 +332,6 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
       endTime: data.end_time ?? null,
       sets,
     }
-  }
-
-  /** 線上直送前確保 exercise_id 是真正的伺服器 id：正數直接沿用；負數（本機合成 id）反查動作本機記錄，
-   *  沒有 serverId 就先推送那筆動作取得真正 id（同 resolveExerciseRef 的解析對象，多一步 push）。 */
-  async function resolveOnlineExerciseId(exerciseId: number): Promise<number | null> {
-    if (exerciseId > 0) return exerciseId
-    const records = await exerciseSync.listOffline()
-    const match = records.find((r) => localIdFromClientUuid(r.clientUuid) === exerciseId)
-    if (!match) return null
-    return resolveExerciseServerId(match.clientUuid)
   }
 
   /** WorkoutLogItem.id 是本機合成負數 id 時，反查回 clientUuid */

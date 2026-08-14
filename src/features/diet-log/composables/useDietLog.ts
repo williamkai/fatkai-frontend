@@ -15,7 +15,10 @@ import { SystemModuleCode } from '@/core/types'
 import { formatDateLocal } from '@/core/utils/date'
 import type { BodyMetricMirrorRecord } from '@/features/body-metric/offline/types'
 import { useFoodCatalogSync } from '@/features/food-library/composables/useFoodCatalogSync'
-import { resolveFoodServerId } from '@/features/food-library/offline/pushQueue'
+import {
+  resolveFoodByNumericId,
+  resolveOnlineFoodItemId,
+} from '@/features/food-library/offline/pushQueue'
 import type { FoodCatalogMirrorRecord } from '@/features/food-library/offline/types'
 import { useAuthStore } from '@/stores/auth'
 import { useServerAvailabilityStore } from '@/stores/serverAvailability'
@@ -170,17 +173,6 @@ export function useDietLog(): UseDietLogReturn {
     }
   }
 
-  /** exerciseId 正數：真正的伺服器 id；負數：本機合成 id，反查目錄快取取得該筆食物 */
-  async function resolveFoodByNumericId(
-    foodItemId: number,
-  ): Promise<FoodCatalogMirrorRecord | null> {
-    const records = await foodSync.listOffline()
-    if (foodItemId > 0) {
-      return records.find((r) => r.serverId === foodItemId) ?? null
-    }
-    return records.find((r) => localIdFromClientUuid(r.clientUuid) === foodItemId) ?? null
-  }
-
   async function resolveFoodForRecord(
     record: DietLogMirrorRecord,
   ): Promise<FoodCatalogMirrorRecord | null> {
@@ -192,15 +184,6 @@ export function useDietLog(): UseDietLogReturn {
       return records.find((r) => r.clientUuid === record.foodClientUuid) ?? null
     }
     return null
-  }
-
-  /** 線上直送前確保 food_item_id 是真正的伺服器 id：正數直接沿用；負數（本機合成 id）反查食物本機記錄，
-   *  沒有 serverId 就先推送那筆食物取得真正 id（同 resolveFoodByNumericId 的解析對象，多一步 push）。 */
-  async function resolveOnlineFoodItemId(foodItemId: number): Promise<number | null> {
-    if (foodItemId > 0) return foodItemId
-    const food = await resolveFoodByNumericId(foodItemId)
-    if (!food) return null
-    return resolveFoodServerId(food.clientUuid)
   }
 
   /** 本機合成負數 id 反查回 clientUuid，供 update/delete 使用 */
