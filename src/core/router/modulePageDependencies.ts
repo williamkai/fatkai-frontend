@@ -12,4 +12,5 @@ export const MODULE_PAGE_DEPENDENCY_HINTS: Partial<Record<SystemModuleCode, stri
     '使用飲食紀錄頁需另開通體態紀錄（BODY_METRIC）與食物資料庫（FOOD_LIB）',
   [SystemModuleCode.WORKOUT_LOG]: '使用健身紀錄頁需另開通動作資料庫（EXERCISE_LIB）',
   [SystemModuleCode.NOTE]: '貼圖／上傳圖片需另開通檔案模組（FILES）',
+  [SystemModuleCode.CHAT]: '僅用於「建立聊天室」；瀏覽與加入既有聊天室不需要此模組',
 }
