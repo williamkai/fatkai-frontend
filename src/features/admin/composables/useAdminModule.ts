@@ -47,6 +47,9 @@ export interface UseAdminModuleReturn {
     moduleCode: string,
     status: UserModuleAccessItem['status'],
   ) => Promise<void>
+  isSavingBulkGrant: Ref<boolean>
+  /** userIds 省略代表開通給全部使用者 */
+  grantModuleBulk: (moduleCode: string, userIds?: number[]) => Promise<boolean>
 }
 
 export function useAdminModule(options?: UseAdminModuleOptions): UseAdminModuleReturn {
@@ -200,6 +203,41 @@ export function useAdminModule(options?: UseAdminModuleOptions): UseAdminModuleR
     }
   }
 
+  const isSavingBulkGrant = ref(false)
+
+  const grantModuleBulk = async (moduleCode: string, userIds?: number[]): Promise<boolean> => {
+    if (isSavingBulkGrant.value) return false
+
+    isSavingBulkGrant.value = true
+    try {
+      const response = await adminModuleAPI.grantModuleBulk({
+        module_code: moduleCode,
+        user_ids: userIds,
+      })
+      if (!response.result) {
+        ElMessage.error(response.message || '批量開通失敗')
+        return false
+      }
+      const { granted_count, already_active_count, failed_count, total_user_count } = response.data
+      const parts = [`已開通 ${granted_count} 位`]
+      if (already_active_count > 0) parts.push(`${already_active_count} 位原本就已開通`)
+      if (failed_count > 0) parts.push(`${failed_count} 位處理失敗`)
+      const summary = `共 ${total_user_count} 位：${parts.join('，')}`
+      if (failed_count > 0) {
+        ElMessage.warning(summary)
+      } else {
+        ElMessage.success(summary)
+      }
+      await fetchAccessLogs()
+      return true
+    } catch (error) {
+      showComposableApiErrorToast(error, '批量開通失敗')
+      return false
+    } finally {
+      isSavingBulkGrant.value = false
+    }
+  }
+
   if (options?.autoFetchModules) {
     onMounted(() => {
       void fetchModules()
@@ -232,5 +270,7 @@ export function useAdminModule(options?: UseAdminModuleOptions): UseAdminModuleR
     changeLogStatus,
     grantModule,
     revokeModule,
+    isSavingBulkGrant,
+    grantModuleBulk,
   }
 }

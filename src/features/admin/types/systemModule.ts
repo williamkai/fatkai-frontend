@@ -33,3 +33,16 @@ export interface AccessLogQueryParams {
   page?: number
   per_page?: number
 }
+
+export interface BulkGrantModuleData {
+  module_code: string
+  /** 省略或 null 代表開通給全部使用者；帶入清單則只開通給指定對象 */
+  user_ids?: number[] | null
+}
+
+export interface BulkGrantModuleResult {
+  granted_count: number
+  already_active_count: number
+  failed_count: number
+  total_user_count: number
+}

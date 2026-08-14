@@ -2,6 +2,8 @@ import request from '@/core/http/request'
 import type { PaginatedData } from '@/core/types'
 import type {
   AccessLogQueryParams,
+  BulkGrantModuleData,
+  BulkGrantModuleResult,
   SystemModuleItem,
   UpdateSystemModuleData,
   UserModuleAccessItem,
@@ -23,6 +25,9 @@ export const adminModuleAPI = {
     request.post<UserModuleAccessItem>(`/v1/admin/modules/users/${userId}/modules/revoke`, {
       module_code: moduleCode,
     }),
+
+  grantModuleBulk: (data: BulkGrantModuleData) =>
+    request.post<BulkGrantModuleResult>('/v1/admin/modules/grant-bulk', data),
 
   // Access logs
   listAccessLogs: (params?: AccessLogQueryParams) =>

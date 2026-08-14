@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { UserRole } from '@/core/types'
+import GrantModuleBulkDialog from '../components/GrantModuleBulkDialog.vue'
+import type { AdminUserItem } from '../types'
 
 const {
   isLoading,
@@ -19,6 +21,23 @@ const {
   handleToggleActive,
   submitAndClose,
 } = useAdminUser()
+
+const { modules, isSavingBulkGrant, grantModuleBulk } = useAdminModule({ autoFetchModules: true })
+
+const selectedUsers = ref<AdminUserItem[]>([])
+const showGrantBulkDialog = ref(false)
+
+const handleSelectionChange = (selection: AdminUserItem[]): void => {
+  selectedUsers.value = selection
+}
+
+const submitGrantBulk = async (moduleCode: string): Promise<void> => {
+  const ok = await grantModuleBulk(
+    moduleCode,
+    selectedUsers.value.map((u) => u.id),
+  )
+  if (ok) showGrantBulkDialog.value = false
+}
 </script>
 
 <template>
@@ -39,6 +58,15 @@ const {
       @search="handleSearch"
     />
 
+    <div v-if="selectedUsers.length > 0" class="flex items-center justify-between">
+      <span class="text-sm text-gray-500 dark:text-gray-400">
+        已選取 {{ selectedUsers.length }} 位使用者
+      </span>
+      <el-button type="primary" size="small" @click="showGrantBulkDialog = true">
+        批量授權模組
+      </el-button>
+    </div>
+
     <div
       class="relative min-h-100 bg-white dark:bg-zinc-900 rounded-2xl shadow-sm border border-gray-100 dark:border-zinc-800 p-4"
     >
@@ -50,7 +78,10 @@ const {
         style="width: 100%"
         class="custom-table"
         :header-cell-style="{ background: 'transparent', color: '#9CA3AF', fontWeight: 'bold' }"
+        @selection-change="handleSelectionChange"
       >
+        <el-table-column type="selection" width="45" />
+
         <el-table-column label="使用者" min-width="200">
           <template #default="{ row }">
             <div class="flex items-center gap-3">
@@ -186,5 +217,13 @@ const {
         </div>
       </div>
     </BaseFormDialog>
+
+    <GrantModuleBulkDialog
+      v-model="showGrantBulkDialog"
+      :modules="modules"
+      :user-count="selectedUsers.length"
+      :is-submitting="isSavingBulkGrant"
+      @submit="submitGrantBulk"
+    />
   </div>
 </template>

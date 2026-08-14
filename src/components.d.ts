@@ -120,6 +120,8 @@ declare module 'vue' {
     FoodNameDisplay: typeof import('./features/food-library/components/FoodNameDisplay.vue')['default']
     GoalCard: typeof import('./features/finance/components/GoalCard.vue')['default']
     GoalFormDialog: typeof import('./features/finance/components/GoalFormDialog.vue')['default']
+    GrantModuleBulkDialog: typeof import('./features/admin/components/GrantModuleBulkDialog.vue')['default']
+    GrantModuleToUsersDialog: typeof import('./features/admin/components/GrantModuleToUsersDialog.vue')['default']
     GuideHubPanel: typeof import('./features/home/components/GuideHubPanel.vue')['default']
     GuideMediaFigure: typeof import('./features/home/components/GuideMediaFigure.vue')['default']
     HeaderDesktop: typeof import('./components/Layout/HeaderDesktop.vue')['default']

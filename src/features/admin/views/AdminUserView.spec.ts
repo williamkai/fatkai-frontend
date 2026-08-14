@@ -2,12 +2,18 @@ import { mount } from '@vue/test-utils'
 import { defineComponent, h, reactive, ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { UserRole } from '@/core/types'
-import { BasePaginationStub, createTableColumnStub, SlotStub } from '../test/componentStubs'
+import {
+  BasePaginationStub,
+  ElButtonStub,
+  createTableColumnStub,
+  SlotStub,
+} from '../test/componentStubs'
 import { createAdminUser } from '../test/fixtures'
 import AdminUserView from './AdminUserView.vue'
 
 const mocks = vi.hoisted(() => ({
   changePage: vi.fn(),
+  grantModuleBulk: vi.fn(),
   handleSearch: vi.fn(),
   handleToggleActive: vi.fn(),
   openEdit: vi.fn(),
@@ -37,6 +43,16 @@ vi.mock('../composables/useAdminUser', () => ({
   }),
 }))
 
+vi.mock('../composables/useAdminModule', () => ({
+  useAdminModule: () => ({
+    modules: ref([
+      { id: 1, code: 'FINANCE', name: '記帳理財', description: null, is_active: true },
+    ]),
+    isSavingBulkGrant: ref(false),
+    grantModuleBulk: mocks.grantModuleBulk,
+  }),
+}))
+
 const BaseListToolbarStub = defineComponent({
   name: 'BaseListToolbar',
   emits: {
@@ -56,6 +72,42 @@ const BaseFormDialogStub = defineComponent({
       h('section', [
         slots.default?.(),
         h('button', { 'data-test': 'confirm', onClick: () => emit('confirm') }),
+      ])
+  },
+})
+
+const ElTableSelectionStub = defineComponent({
+  name: 'ElTable',
+  emits: ['selection-change'],
+  setup(_, { emit, slots }) {
+    return () =>
+      h('section', [
+        slots.default?.(),
+        h('button', {
+          'data-test': 'select-user',
+          onClick: () => emit('selection-change', [user]),
+        }),
+      ])
+  },
+})
+
+const GrantModuleBulkDialogStub = defineComponent({
+  name: 'GrantModuleBulkDialog',
+  props: {
+    modelValue: Boolean,
+    modules: { type: Array, required: true },
+    userCount: Number,
+    isSubmitting: Boolean,
+  },
+  emits: ['update:modelValue', 'submit'],
+  setup(props, { emit }) {
+    return () =>
+      h('section', [
+        h('span', { 'data-test': 'grant-bulk-count' }, String(props.userCount)),
+        h('button', {
+          'data-test': 'grant-bulk-submit',
+          onClick: () => emit('submit', 'FINANCE'),
+        }),
       ])
   },
 })
@@ -144,5 +196,41 @@ describe('AdminUserView', () => {
 
     expect(wrapper.text()).toContain('admin')
     expect(wrapper.find('.bg-orange-100').exists()).toBe(true)
+  })
+
+  it('勾選使用者後可批量授權模組', async () => {
+    const wrapper = mount(AdminUserView, {
+      global: {
+        stubs: {
+          BaseFormDialog: BaseFormDialogStub,
+          BaseListToolbar: BaseListToolbarStub,
+          BaseLoading: true,
+          BasePageHeader: true,
+          BasePagination: BasePaginationStub,
+          ElButton: ElButtonStub,
+          ElIcon: true,
+          ElOption: true,
+          ElSelect: SlotStub,
+          ElSwitch: true,
+          ElTable: ElTableSelectionStub,
+          ElTableColumn: createTableColumnStub(user),
+          ElTag: SlotStub,
+          GrantModuleBulkDialog: GrantModuleBulkDialogStub,
+        },
+      },
+    })
+
+    expect(wrapper.text()).not.toContain('批量授權模組')
+
+    await wrapper.get('[data-test="select-user"]').trigger('click')
+    expect(wrapper.text()).toContain('已選取 1 位使用者')
+
+    const grantButton = wrapper.findAll('button').find((b) => b.text() === '批量授權模組')
+    expect(grantButton).toBeDefined()
+    await grantButton!.trigger('click')
+
+    expect(wrapper.find('[data-test="grant-bulk-count"]').text()).toBe('1')
+    await wrapper.get('[data-test="grant-bulk-submit"]').trigger('click')
+    expect(mocks.grantModuleBulk).toHaveBeenCalledWith('FINANCE', [user.id])
   })
 })

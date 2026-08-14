@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   confirm: vi.fn(),
   error: vi.fn(),
   grantModule: vi.fn(),
+  grantModuleBulk: vi.fn(),
   listAccessLogs: vi.fn(),
   listModules: vi.fn(),
   revokeModule: vi.fn(),
@@ -24,6 +25,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../api', () => ({
   adminModuleAPI: {
     grantModule: mocks.grantModule,
+    grantModuleBulk: mocks.grantModuleBulk,
     listAccessLogs: mocks.listAccessLogs,
     listModules: mocks.listModules,
     revokeModule: mocks.revokeModule,
@@ -138,6 +140,10 @@ describe('useAdminModule', () => {
     })
     mocks.revokeModule.mockResolvedValue({
       data: createAccessLog({ status: 'revoked' }),
+      result: true,
+    })
+    mocks.grantModuleBulk.mockResolvedValue({
+      data: { granted_count: 3, already_active_count: 1, failed_count: 0, total_user_count: 4 },
       result: true,
     })
   })
@@ -317,6 +323,80 @@ describe('useAdminModule', () => {
     expect(mocks.success).not.toHaveBeenCalled()
     expect(mocks.listAccessLogs).not.toHaveBeenCalled()
     expect(state.isSavingAccess.value).toBe(false)
+    unmount()
+  })
+
+  it('批量開通成功後刷新審核清單並顯示摘要', async () => {
+    const { state, unmount } = mountAdminModule()
+
+    const ok = await state.grantModuleBulk('FINANCE', [1, 2, 3, 4])
+
+    expect(ok).toBe(true)
+    expect(mocks.grantModuleBulk).toHaveBeenCalledWith({
+      module_code: 'FINANCE',
+      user_ids: [1, 2, 3, 4],
+    })
+    expect(mocks.success).toHaveBeenCalledWith('共 4 位：已開通 3 位，1 位原本就已開通')
+    expect(mocks.listAccessLogs).toHaveBeenCalledTimes(1)
+    unmount()
+  })
+
+  it('批量開通全部使用者時 userIds 省略', async () => {
+    const { state, unmount } = mountAdminModule()
+
+    await state.grantModuleBulk('FINANCE')
+
+    expect(mocks.grantModuleBulk).toHaveBeenCalledWith({
+      module_code: 'FINANCE',
+      user_ids: undefined,
+    })
+    unmount()
+  })
+
+  it('批量開通有失敗筆數時顯示 warning 而非 success', async () => {
+    mocks.grantModuleBulk.mockResolvedValue({
+      data: { granted_count: 2, already_active_count: 0, failed_count: 1, total_user_count: 3 },
+      result: true,
+    })
+    const { state, unmount } = mountAdminModule()
+
+    await state.grantModuleBulk('FINANCE', [1, 2, 3])
+
+    expect(mocks.warning).toHaveBeenCalledWith('共 3 位：已開通 2 位，1 位處理失敗')
+    expect(mocks.success).not.toHaveBeenCalled()
+    unmount()
+  })
+
+  it('批量開通失敗時不刷新列表並保留錯誤語意', async () => {
+    const error = new Error('Bulk grant failed')
+    mocks.grantModuleBulk.mockRejectedValue(error)
+    const { state, unmount } = mountAdminModule()
+
+    const ok = await state.grantModuleBulk('FINANCE', [1])
+
+    expect(ok).toBe(false)
+    expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(error, '批量開通失敗')
+    expect(mocks.listAccessLogs).not.toHaveBeenCalled()
+    expect(state.isSavingBulkGrant.value).toBe(false)
+    unmount()
+  })
+
+  it('批量開通進行中阻擋重複送出', async () => {
+    const deferred = createDeferred<unknown>()
+    mocks.grantModuleBulk.mockReturnValue(deferred.promise)
+    const { state, unmount } = mountAdminModule()
+
+    const first = state.grantModuleBulk('FINANCE', [1])
+    const second = state.grantModuleBulk('FINANCE', [1])
+    expect(mocks.grantModuleBulk).toHaveBeenCalledTimes(1)
+    expect(state.isSavingBulkGrant.value).toBe(true)
+
+    deferred.resolve({
+      data: { granted_count: 1, already_active_count: 0, failed_count: 0, total_user_count: 1 },
+      result: true,
+    })
+    await Promise.all([first, second])
+    expect(state.isSavingBulkGrant.value).toBe(false)
     unmount()
   })
 })
