@@ -65,6 +65,7 @@
     "UseBodyMetricPageReturn": true,
     "UseBodyMetricReturn": true,
     "UseBodyMetricSyncReturn": true,
+    "UseChatRoomReturn": true,
     "UseDebouncedCallbackOptions": true,
     "UseDebouncedCallbackReturn": true,
     "UseDietBasketReturn": true,

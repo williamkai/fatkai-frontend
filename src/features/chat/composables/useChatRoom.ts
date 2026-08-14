@@ -5,6 +5,8 @@
  * WS open 後才拉歷史訊息（後端要求先透過 WS 建立成員資格，REST 歷史訊息 API 才會放行）。
  * 密碼比照後端設計，每次連線都要重新驗證，不在前端持久化。
  */
+import type { Ref } from 'vue'
+
 import { buildWebSocketUrl } from '@/core/utils/url'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { confirmAndDelete } from '@/core/ui/confirmDelete'
@@ -26,7 +28,28 @@ export type ChatConnectionState =
   | 'password_required'
   | 'banned'
 
-export function useChatRoom(roomId: number) {
+export interface UseChatRoomReturn {
+  isLoadingRoom: Ref<boolean>
+  isLoadingMessages: Ref<boolean>
+  isLoadingOlder: Ref<boolean>
+  isSettingName: Ref<boolean>
+  isLoadingMembers: Ref<boolean>
+  room: Ref<ChatRoomDetailRead | null>
+  messages: Ref<ChatMessageRead[]>
+  members: Ref<ChatRoomMemberRead[]>
+  hasMoreHistory: Ref<boolean>
+  newMessageTick: Ref<number>
+  connectionState: Ref<ChatConnectionState>
+  startConnecting: (password?: string) => Promise<void>
+  loadOlderMessages: () => Promise<void>
+  sendMessage: (content: string) => void
+  setDisplayName: (displayName: string) => Promise<boolean>
+  kickMember: (userId: number) => Promise<void>
+  unbanMember: (userId: number) => Promise<void>
+  isOwnMessage: (message: ChatMessageRead) => boolean
+}
+
+export function useChatRoom(roomId: number): UseChatRoomReturn {
   const authStore = useAuthStore()
 
   const isLoadingRoom = ref(true)
@@ -233,6 +256,8 @@ export function useChatRoom(roomId: number) {
     }
   }
 
+  // 踢人／解封成功後不主動呼叫 fetchMembers：後端會透過 WS 廣播 member_list_changed，
+  // 操作者自己的連線也會收到，交給 handleRealtimeMessage 統一處理，避免重複打一次 API
   const kickMember = async (userId: number): Promise<void> => {
     await confirmAndDelete(
       async () => {
@@ -246,7 +271,6 @@ export function useChatRoom(roomId: number) {
       {
         message: '確定要將此成員移出聊天室嗎？',
         successMessage: '已移除成員',
-        afterSuccess: fetchMembers,
       },
     )
   }
@@ -266,7 +290,6 @@ export function useChatRoom(roomId: number) {
         message: '確定要解除此成員的封鎖嗎？解除後對方可重新以密碼加入此聊天室。',
         successMessage: '已解除封鎖',
         messageBoxOptions: { type: 'warning', confirmButtonText: '解除封鎖' },
-        afterSuccess: fetchMembers,
       },
     )
   }
