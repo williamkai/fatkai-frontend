@@ -19,6 +19,7 @@ export function useEmailVerification(): UseEmailVerificationReturn {
   const message = ref('正在驗證您的信箱，請稍候...')
   const countdown = ref(5)
   let timer: ReturnType<typeof setInterval> | null = null
+  let isUnmounted = false
 
   const startCountdown = (): void => {
     timer = setInterval(() => {
@@ -42,6 +43,8 @@ export function useEmailVerification(): UseEmailVerificationReturn {
 
     const success = await verifyEmail({ token })
 
+    if (isUnmounted) return
+
     if (success) {
       status.value = 'success'
       message.value = '驗證成功，請至登入頁面登入'
@@ -57,6 +60,7 @@ export function useEmailVerification(): UseEmailVerificationReturn {
   })
 
   onUnmounted(() => {
+    isUnmounted = true
     if (timer) clearInterval(timer)
   })
 

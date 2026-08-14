@@ -151,6 +151,7 @@ export function useBodyMetric(options?: UseBodyMetricOptions): UseBodyMetricRetu
       if (isServerUnreachable(error)) {
         serverAvailabilityStore.markServerUnavailable()
         await options?.onNetworkDown?.()
+        return null
       }
       showComposableApiErrorToast(error, '新增失敗，請稍後再試')
       return null
@@ -173,6 +174,7 @@ export function useBodyMetric(options?: UseBodyMetricOptions): UseBodyMetricRetu
       if (isServerUnreachable(error)) {
         serverAvailabilityStore.markServerUnavailable()
         await options?.onNetworkDown?.()
+        return null
       }
       showComposableApiErrorToast(error, '更新失敗，請稍後再試')
       return null
@@ -197,6 +199,7 @@ export function useBodyMetric(options?: UseBodyMetricOptions): UseBodyMetricRetu
           if (isServerUnreachable(err)) {
             serverAvailabilityStore.markServerUnavailable()
             await options?.onNetworkDown?.()
+            return
           }
           showComposableApiErrorToast(err, '刪除失敗，請稍後再試')
         },
