@@ -41,22 +41,33 @@ html {
   /* z-index 層級系統（由低到高）
      App 內容層：0–99
      Sticky / Dropdown：100–499
-     Dialog / Drawer：500–999
-     MessageBox / Modal overlay：1000–1999
-     Message Toast：2000–2999
-     Tooltip：3000–3999
+     Dialog / Drawer：500–999（此區間對 el-dialog/el-drawer 實際上不生效，見下方說明）
+     MessageBox / Modal overlay：20000–20999
+     Message Toast：30000–30999
+     Tooltip：40000+
+
+     重要：el-dialog／el-drawer／el-message-box 的實際 z-index 並非由這裡的 CSS 變數決定，
+     是 Element Plus 內部 useZIndex()（JS 全域遞增計數器）在執行期算出來的 inline style，
+     基準值是 Element Plus 自己內建的預設 defaultInitialZIndex = 2000（本站的 <ElConfigProvider>
+     沒有帶 :z-index prop，所以 --z-dialog/--el-index-top 這類 CSS 變數對它們完全沒有作用，
+     純粹是誤導性的死變數）。--el-index-popper 是例外：.el-popover 的 CSS 直接寫
+     z-index:var(--el-index-popper)，所以那個變數是真的有生效。
+     MessageBox／Toast 用 !important 固定 z-index（見下方 4、6 節），數值必須明顯大於 Element
+     Plus 那個「基準 2000 + 全站累積開過幾次 overlay」的實際值，否則 el-dialog 會蓋過
+     el-message-box（曾經發生過：--z-messagebox-overlay 舊值 1001 < 2000，開著批量授權的
+     el-dialog 後跳出的確認 el-message-box 100% 會被蓋住，不是機率性 bug）。
   */
   --z-dropdown: 100;
   --z-sticky: 200;
   --z-drawer: 500;
   --z-dialog: 600;
   --z-dialog-overlay: 601;
-  --z-messagebox: 1000;
-  --z-messagebox-overlay: 1001;
-  --z-message: 5000;
-  --z-tooltip: 3000;
+  --z-messagebox: 20000;
+  --z-messagebox-overlay: 20001;
+  --z-message: 30000;
+  --z-tooltip: 40000;
 
-  /* App chrome（須低於 Dialog 500 / MessageBox 1000） */
+  /* App chrome（須低於 Dialog 500 / MessageBox 20000） */
   --z-site-header: var(--z-sticky);
   --z-nav-dropdown: 201;
   --z-fab: 90;
@@ -288,8 +299,11 @@ body {
    4. Element Plus：Dialog (.app-custom-dialog)
    ============================================= */
 /*
-  Dialog 的 z-index 交由 Element Plus 的 --el-index-top 控制（已在 :root 定義）
-  不在此硬寫 z-index，避免蓋過 MessageBox。
+  Dialog 不在此硬寫 z-index：--el-index-top（見 :root）對 el-dialog 實際上不生效
+  （<ElConfigProvider> 沒有帶 :z-index，Element Plus 內部用自己預設的 defaultInitialZIndex
+  2000 + 全站遞增計數器），硬寫反而會蓋掉 Element Plus 自己算出來的正確值。真正要保證
+  MessageBox／Toast 蓋得過 Dialog，靠的是它們數值夠大的 !important 覆寫（見 4、6 節），
+  不是靠這裡設小 Dialog 的 z-index。
 */
 
 /* 1. 重置 EP 不對稱 header padding */
@@ -341,8 +355,11 @@ body {
    ============================================= */
 
 /*
-  遮罩層：使用 z-index: var(--z-messagebox-overlay)，
-  確保一定蓋過 Dialog（--z-dialog: 600）。
+  遮罩層：使用 z-index: var(--z-messagebox-overlay) !important，數值必須明顯大於
+  Element Plus el-dialog 實際的 z-index（基準 2000 + 全站累積開過幾次 overlay，
+  不是 --z-dialog: 600，那個變數對 el-dialog 沒有作用，見上一節說明）。
+  修過一次真的線上 bug：舊值 1001 < 2000，只要先開一個 el-dialog（例如批量授權視窗），
+  裡面再跳出 ElMessageBox.confirm()，100% 會被 el-dialog 蓋住——不是偶發的競態問題。
 */
 .el-overlay.is-message-box {
   z-index: var(--z-messagebox-overlay) !important;
@@ -419,7 +436,9 @@ body {
    6. Element Plus：Message Toast
    ============================================= */
 /*
-  z-index 高於 MessageBox overlay，確保 Toast 永遠在最上層。
+  z-index 必須高於 MessageBox overlay（--z-messagebox-overlay），確保 Toast 永遠在最上層，
+  同一批修正（見上一節），數值同樣要拉開跟 Element Plus 實際 z-index（基準 2000 + 全站
+  累積 overlay 數）的距離，不能只比 MessageBox 舊值高一點。
   top 避開導覽列（假設 nav = 64px，留 16px 間距）。
 */
 .el-message {
