@@ -12,13 +12,15 @@ const props = withDefaults(
     currentName: string
     isPublic: boolean
     isSubmitting?: boolean
+    isDeleting?: boolean
   }>(),
-  { isSubmitting: false },
+  { isSubmitting: false, isDeleting: false },
 )
 
 const emit = defineEmits<{
   (e: 'update:modelValue', val: boolean): void
   (e: 'submit', payload: ChatRoomUpdate): void
+  (e: 'delete'): void
 }>()
 
 const name = ref(props.currentName)
@@ -55,6 +57,11 @@ const handleConfirm = (): void => {
   }
   emit('submit', payload)
 }
+
+// 二次確認的 ElMessageBox 由 useChatRoom 的 deleteRoom()（confirmAndDelete）負責，這裡只單純轉發事件
+const handleDelete = (): void => {
+  emit('delete')
+}
 </script>
 
 <template>
@@ -90,6 +97,13 @@ const handleConfirm = (): void => {
           :maxlength="CHAT_ROOM_PASSWORD_MAX_LENGTH"
           placeholder="留空代表不變更密碼"
         />
+      </div>
+
+      <div class="pt-4 border-t border-gray-100 dark:border-zinc-800">
+        <p class="text-xs text-gray-400 mb-2">刪除聊天室後所有訊息與成員紀錄都會一併移除，且無法復原。</p>
+        <el-button type="danger" plain :loading="isDeleting" @click="handleDelete">
+          刪除聊天室
+        </el-button>
       </div>
     </div>
   </BaseFormDialog>

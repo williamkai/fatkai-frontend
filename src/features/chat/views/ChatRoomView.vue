@@ -19,6 +19,7 @@ const {
   isLoadingMembers,
   isSubmittingEdit,
   isUpdatingRoom,
+  isDeletingRoom,
   room,
   messages,
   members,
@@ -31,6 +32,7 @@ const {
   updateMessage,
   deleteMessage,
   updateRoom,
+  deleteRoom,
   setDisplayName,
   kickMember,
   unbanMember,
@@ -62,6 +64,16 @@ const submitPassword = (password: string): void => {
 const submitRoomUpdate = async (payload: ChatRoomUpdate): Promise<void> => {
   const ok = await updateRoom(payload)
   if (ok) editRoomDialogVisible.value = false
+}
+
+// 刪除成功後沿用既有的 goBack()（跟 WS onclose code 1001「房間已被刪除」畫面上的返回按鈕同一條路徑），
+// 不另外重複導頁邏輯
+const submitRoomDelete = async (): Promise<void> => {
+  const ok = await deleteRoom()
+  if (ok) {
+    editRoomDialogVisible.value = false
+    goBack()
+  }
 }
 
 const startEditName = (): void => {
@@ -271,7 +283,9 @@ const handleScroll = async (): Promise<void> => {
         :current-name="room.name"
         :is-public="room.is_public"
         :is-submitting="isUpdatingRoom"
+        :is-deleting="isDeletingRoom"
         @submit="submitRoomUpdate"
+        @delete="submitRoomDelete"
       />
     </template>
   </div>

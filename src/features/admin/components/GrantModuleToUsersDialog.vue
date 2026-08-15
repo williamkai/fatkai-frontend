@@ -29,12 +29,26 @@ const searchUsers = async (keyword: string): Promise<void> => {
   }
 }
 
-const handleSubmit = (): void => {
+const handleSubmit = async (): Promise<void> => {
   if (target.value === 'specific' && selectedUserIds.value.length === 0) {
     ElMessage.warning('請至少選擇一位使用者')
     return
   }
-  emit('submit', target.value === 'all' ? undefined : selectedUserIds.value)
+
+  if (target.value === 'all') {
+    try {
+      await ElMessageBox.confirm(
+        `確定要將「${props.moduleName}」開通給目前全部使用者嗎？`,
+        '確認操作',
+      )
+    } catch {
+      return
+    }
+    emit('submit', undefined)
+    return
+  }
+
+  emit('submit', selectedUserIds.value)
 }
 </script>
 

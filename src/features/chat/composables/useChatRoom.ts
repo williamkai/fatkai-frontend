@@ -51,6 +51,7 @@ export interface UseChatRoomReturn {
   isLoadingMembers: Ref<boolean>
   isSubmittingEdit: Ref<boolean>
   isUpdatingRoom: Ref<boolean>
+  isDeletingRoom: Ref<boolean>
   room: Ref<ChatRoomDetailRead | null>
   messages: Ref<ChatMessageRead[]>
   members: Ref<ChatRoomMemberRead[]>
@@ -63,6 +64,7 @@ export interface UseChatRoomReturn {
   updateMessage: (messageId: number, content: string) => Promise<boolean>
   deleteMessage: (messageId: number) => Promise<void>
   updateRoom: (data: ChatRoomUpdate) => Promise<boolean>
+  deleteRoom: () => Promise<boolean>
   setDisplayName: (displayName: string) => Promise<boolean>
   kickMember: (userId: number) => Promise<void>
   unbanMember: (userId: number) => Promise<void>
@@ -81,6 +83,7 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
   const isLoadingMembers = ref(false)
   const isSubmittingEdit = ref(false)
   const isUpdatingRoom = ref(false)
+  const isDeletingRoom = ref(false)
 
   const room = ref<ChatRoomDetailRead | null>(null)
   const messages = ref<ChatMessageRead[]>([])
@@ -94,6 +97,9 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
   // 確保「暱稱設定成功後補拉一次」只會在真正剛加入（第一次拿到暱稱）時觸發一次，
   // 之後修改暱稱、或 member_list_changed 之類的重新整理都不會重複觸發。
   let hasFetchedInitialRoomData = false
+  // fetchRoom() 尚未回來、元件已卸載時不能再 connect()：onUnmounted 的 disconnect() 執行當下
+  // socket 還沒被賦值，之後才連上的 WebSocket 永遠不會被關閉，會一直佔用「在線」名額直到逾時。
+  const startConnectingGuard = useAsyncGuard()
 
   const fetchRoom = async (): Promise<boolean> => {
     isLoadingRoom.value = true
@@ -236,6 +242,11 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
 
   const connect = (password?: string): void => {
     connectionState.value = 'connecting'
+    // 密碼放在 WS URL query string：瀏覽器原生 WebSocket API 不支援自訂 header，沒有其他管道
+    // 能在 handshake 階段夾帶密碼。已知風險並刻意接受，不在這個 release 重新設計協議（會牽動
+    // 後端同步改動）：後端已針對 origin server access log 曝光面用 nginx no_query log format
+    // 緩解；瀏覽器連線紀錄（history）、上游/中介層可能留下的存取紀錄等其他管道則尚未處理。
+    // 完整決策紀錄見後端 repo 的 docs/decisions/known-design-decisions.md 對應條目。
     const query = password ? `?password=${encodeURIComponent(password)}` : ''
     socket = new WebSocket(buildWebSocketUrl(`/v1/chat/rooms/${roomId}/ws${query}`))
 
@@ -281,7 +292,9 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
   }
 
   const startConnecting = async (password?: string): Promise<void> => {
-    const ok = await fetchRoom()
+    const result = await startConnectingGuard.run(() => fetchRoom())
+    if (!result.ok) return
+    const ok = result.value
     if (!ok || !room.value) return
     if (room.value.is_banned) {
       connectionState.value = 'banned'
@@ -353,6 +366,32 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
       return false
     } finally {
       isUpdatingRoom.value = false
+    }
+  }
+
+  // 僅房主可刪除聊天室（EditRoomDialog 本身已只在 room.is_owner 時掛載），刪除後由呼叫端
+  // （ChatRoomView）沿用 goBack() 導回聊天室列表，不在此另外處理導頁
+  const deleteRoom = async (): Promise<boolean> => {
+    isDeletingRoom.value = true
+    try {
+      return await confirmAndDelete(
+        async () => {
+          const res = await chatRoomAPI.delete(roomId)
+          if (!res.result) {
+            ElMessage.error(res.message || '刪除聊天室失敗')
+            return false
+          }
+          return true
+        },
+        {
+          title: '刪除聊天室確認',
+          message: '確定要刪除此聊天室嗎？刪除後所有訊息與成員紀錄都會一併移除，且無法復原。',
+          successMessage: '聊天室已刪除',
+          messageBoxOptions: { confirmButtonText: '刪除聊天室' },
+        },
+      )
+    } finally {
+      isDeletingRoom.value = false
     }
   }
 
@@ -448,6 +487,7 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
     isLoadingMembers,
     isSubmittingEdit,
     isUpdatingRoom,
+    isDeletingRoom,
     room,
     messages,
     members,
@@ -460,6 +500,7 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
     updateMessage,
     deleteMessage,
     updateRoom,
+    deleteRoom,
     setDisplayName,
     kickMember,
     unbanMember,
