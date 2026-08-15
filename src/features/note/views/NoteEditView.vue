@@ -4,6 +4,7 @@ import { NOTE_VISIBILITY_OPTIONS } from '../constants/noteVisibility'
 const {
   isEditMode,
   isLoading,
+  isReady,
   isSaving,
   isUploadPending,
   form,
@@ -51,7 +52,7 @@ const {
 
     <BaseLoading :active="isLoading" />
 
-    <div v-if="!isLoading" class="space-y-6 animate-fade-in px-2">
+    <div v-if="isReady" class="space-y-6 animate-fade-in px-2">
       <div class="title-container">
         <label for="note-title" class="sr-only">筆記標題</label>
 
