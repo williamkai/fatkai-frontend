@@ -60,6 +60,7 @@ function createState(editMode = false): UseNoteEditFlowReturn {
     handleSave: mocks.handleSave,
     isEditMode: computed(() => editMode),
     isLoading: ref(false),
+    isReady: ref(true),
     isSaving: ref(false),
     isUploadPending: ref(false),
     setUploadPending: mocks.setUploadPending,

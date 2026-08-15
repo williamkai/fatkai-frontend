@@ -14,6 +14,8 @@ export interface NoteEditFormState {
 export interface UseNoteEditFlowReturn {
   isEditMode: ComputedRef<boolean>
   isLoading: Ref<boolean>
+  /** 表單（含 VditorEditor）是否已可顯示；編輯模式須等資料載入完成才會變 true，且不會再變回 false。 */
+  isReady: Ref<boolean>
   isSaving: Ref<boolean>
   isUploadPending: Ref<boolean>
   form: NoteEditFormState
@@ -32,6 +34,13 @@ export function useNoteEditFlow(): UseNoteEditFlowReturn {
 
   const { isLoading, isSaving, getNote, createNote, updateNote } = useNote()
   const isUploadPending = ref(false)
+  /*
+   * 新增模式沒有資料要載入，一開始就可以顯示表單；編輯模式要等 loadInitialData
+   * 把資料寫進 form 之後才能顯示，避免 VditorEditor 用空字串掛載一次、
+   * isLoading 切回 false 後又被整個拆掉重掛（Vditor 非同步初始化中途被
+   * destroy() 可能導致重掛後內容寫不進去，見 loadInitialData 內的設定時機）。
+   */
+  const isReady = ref(!hasEditRouteParam)
   const loadGuard = useAsyncGuard()
   const saveGuard = useAsyncGuard()
 
@@ -56,6 +65,7 @@ export function useNoteEditFlow(): UseNoteEditFlowReturn {
       form.content = data.content
       form.tags = Array.isArray(data.tags) ? data.tags.join(', ') : ''
       form.visibility = data.visibility ?? 'private'
+      isReady.value = true
     } else {
       router.back()
     }
@@ -124,6 +134,7 @@ export function useNoteEditFlow(): UseNoteEditFlowReturn {
   return {
     isEditMode,
     isLoading,
+    isReady,
     isSaving,
     isUploadPending,
     form,

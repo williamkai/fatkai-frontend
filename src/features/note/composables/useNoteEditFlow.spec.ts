@@ -168,6 +168,29 @@ describe('useNoteEditFlow', () => {
     unmount()
   })
 
+  it('新增模式 isReady 一開始即為 true（無需等待 API）', () => {
+    const { state, unmount } = mountNoteEditFlow()
+
+    expect(state.isReady.value).toBe(true)
+    unmount()
+  })
+
+  it('編輯模式在資料載入前 isReady 為 false，載入完成後才變 true', async () => {
+    mocks.route.params = reactive({ id: '9' })
+    const deferred = createDeferred<NoteRead | null>()
+    mocks.getNote.mockReturnValueOnce(deferred.promise)
+    const { state, unmount } = mountNoteEditFlow()
+    await flushPromises()
+
+    expect(state.isReady.value).toBe(false)
+
+    deferred.resolve(createNoteRead({ id: 9 }))
+    await flushPromises()
+
+    expect(state.isReady.value).toBe(true)
+    unmount()
+  })
+
   it('既有筆記載入失敗時返回上一頁', async () => {
     mocks.route.params = reactive({ id: '9' })
     mocks.getNote.mockResolvedValueOnce(null)
