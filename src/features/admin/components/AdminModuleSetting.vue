@@ -24,7 +24,7 @@ const openGrantDialog = (module: SystemModuleItem): void => {
   showGrantDialog.value = true
 }
 
-const submitGrantBulk = async (userIds: number[] | undefined): Promise<void> => {
+const submitGrantBulk = async (userIds: number[]): Promise<void> => {
   if (!grantTarget.value) return
   const ok = await grantModuleBulk(grantTarget.value.code, userIds)
   if (ok) showGrantDialog.value = false
