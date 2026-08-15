@@ -82,7 +82,7 @@ export function useAnalyticsInsights(): UseAnalyticsInsightsReturn {
 
   const canShowWeightChart = computed(() => Boolean(data.value?.weight))
 
-  let fetchGen = 0
+  const guard = useAsyncGuard()
 
   const applyPayload = (payload: EnergyBalanceInsightsResponse): void => {
     data.value = {
@@ -106,29 +106,34 @@ export function useAnalyticsInsights(): UseAnalyticsInsightsReturn {
       return
     }
 
-    const gen = ++fetchGen
     isLoading.value = true
+    // 是否仍是最新一次 fetchData() 呼叫，見 useAnalyticsDiet.ts 的同款註解
+    let current = true
     try {
       if (
         bodyMetricSyncMode.shouldReadLocalMirror.value &&
         dietLogSyncMode.shouldReadLocalMirror.value
       ) {
-        const [bodyMetricRecords, dietLogRecords] = await Promise.all([
-          offlineDb.bodyMetricMirror.toArray(),
-          offlineDb.dietLogMirror.toArray(),
-        ])
-        const userUuid = authStore.user?.user_uuid
-        const snapshot = userUuid ? await readProfileSnapshot(userUuid) : null
-        const profile: InsightsProfileSnapshot | null = snapshot
+        const localResult = await guard.run(async () => {
+          const [bodyMetricRecords, dietLogRecords] = await Promise.all([
+            offlineDb.bodyMetricMirror.toArray(),
+            offlineDb.dietLogMirror.toArray(),
+          ])
+          const userUuid = authStore.user?.user_uuid
+          const snapshot = userUuid ? await readProfileSnapshot(userUuid) : null
+          return { bodyMetricRecords, dietLogRecords, snapshot }
+        })
+        current = localResult.ok
+        if (!localResult.ok) return
+        const profile: InsightsProfileSnapshot | null = localResult.value.snapshot
           ? {
-              goalType: snapshot.goalType as InsightsProfileSnapshot['goalType'],
-              targetWeightKg: snapshot.targetWeightKg,
+              goalType: localResult.value.snapshot.goalType as InsightsProfileSnapshot['goalType'],
+              targetWeightKg: localResult.value.snapshot.targetWeightKg,
             }
           : null
-        if (gen !== fetchGen) return
         const payload = computeEnergyBalanceInsights(
-          bodyMetricRecords,
-          dietLogRecords,
+          localResult.value.bodyMetricRecords,
+          localResult.value.dietLogRecords,
           profile,
           startDate,
           endDate,
@@ -137,21 +142,21 @@ export function useAnalyticsInsights(): UseAnalyticsInsightsReturn {
         return
       }
 
-      const response = await analyticsAPI.getEnergyBalanceInsights({
-        start_date: startDate,
-        end_date: endDate,
-      })
-      if (gen !== fetchGen) return
+      const apiResult = await guard.run(() =>
+        analyticsAPI.getEnergyBalanceInsights({ start_date: startDate, end_date: endDate }),
+      )
+      current = apiResult.ok
+      if (!apiResult.ok) return
+      const response = apiResult.value
       if (response.result && response.data) {
         applyPayload(response.data)
       }
     } catch (error) {
-      if (gen !== fetchGen) return
       data.value = null
       appliedQuery.value = null
       showComposableApiErrorToast(error, '載入綜合分析資料失敗，請稍後再試')
     } finally {
-      if (gen === fetchGen) {
+      if (current) {
         isLoading.value = false
         hasFetched.value = true
       }

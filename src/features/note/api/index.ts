@@ -1,6 +1,11 @@
 import request from '@/core/http/request'
 import type { PaginatedData } from '@/core/types'
 import type {
+  CommentCreate,
+  CommentQueryParams,
+  CommentRead,
+  CommentThreadRead,
+  CommentUpdate,
   NoteCreate,
   NoteListRead,
   NotePublicListRead,
@@ -38,5 +43,29 @@ export const noteAPI = {
 
   publicGetById: (id: number) => {
     return request.get<NotePublicRead>(`/v1/notes/public/${id}`)
+  },
+}
+
+export const commentAPI = {
+  list: (noteId: number, params?: CommentQueryParams) => {
+    return request.get<PaginatedData<CommentThreadRead>>(`/v1/notes/${noteId}/comments`, {
+      params,
+    })
+  },
+
+  mine: (noteId: number) => {
+    return request.get<number[]>(`/v1/notes/${noteId}/comments/mine`)
+  },
+
+  create: (noteId: number, data: CommentCreate) => {
+    return request.post<CommentRead>(`/v1/notes/${noteId}/comments`, data)
+  },
+
+  update: (noteId: number, commentId: number, data: CommentUpdate) => {
+    return request.patch<CommentRead>(`/v1/notes/${noteId}/comments/${commentId}`, data)
+  },
+
+  delete: (noteId: number, commentId: number) => {
+    return request.delete<boolean>(`/v1/notes/${noteId}/comments/${commentId}`)
   },
 }

@@ -6,7 +6,7 @@ const props = defineProps<{
   dashboard: FinanceDashboard
 }>()
 
-const { amountHidden, toggleAmountHidden, maskAmount } = useFinancePrivacy()
+const { amountHidden, maskAmount } = useFinancePrivacy()
 
 const stats = computed(() => [
   {
@@ -52,23 +52,9 @@ const stats = computed(() => [
 
 <template>
   <div>
-    <!-- 標題列 + 眼睛按鈕 -->
-    <div class="flex items-center justify-between mb-3">
-      <h2 class="text-sm font-bold text-gray-500 dark:text-zinc-400 uppercase tracking-wider">
-        財務概覽
-      </h2>
-      <button
-        type="button"
-        class="flex items-center gap-1.5 text-xs text-gray-400 dark:text-zinc-500 hover:text-gray-600 dark:hover:text-zinc-300 transition-colors px-2 py-1 rounded-lg hover:bg-gray-100 dark:hover:bg-zinc-700"
-        @click="toggleAmountHidden"
-      >
-        <el-icon size="14">
-          <i-ep-view v-if="amountHidden" />
-          <i-ep-hide v-else />
-        </el-icon>
-        {{ amountHidden ? '顯示金額' : '隱藏金額' }}
-      </button>
-    </div>
+    <h2 class="text-sm font-bold text-gray-500 dark:text-zinc-400 uppercase tracking-wider mb-3">
+      財務概覽
+    </h2>
 
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
       <BaseCard v-for="stat in stats" :key="stat.label" :hoverable="false" class="!p-4">

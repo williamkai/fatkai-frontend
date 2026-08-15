@@ -265,7 +265,7 @@ describe('useBodyMetric', () => {
     unmount()
   })
 
-  it('連不上伺服器（status 0）時，createMetric／updateMetric 額外呼叫 onNetworkDown，仍照常跳錯誤 toast', async () => {
+  it('連不上伺服器（status 0）時，createMetric／updateMetric 只呼叫 onNetworkDown，不重複跳錯誤 toast', async () => {
     const networkError = new AppError({
       message: '無法連線到伺服器',
       code: 'UNKNOWN',
@@ -284,14 +284,9 @@ describe('useBodyMetric', () => {
 
     expect(onNetworkDown).toHaveBeenCalledTimes(2)
     expect(mocks.markServerUnavailable).toHaveBeenCalledTimes(2)
-    expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(
-      networkError,
-      '新增失敗，請稍後再試',
-    )
-    expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(
-      networkError,
-      '更新失敗，請稍後再試',
-    )
+    // 呼叫端（useBodyMetricPage）自己會在 onNetworkDown 後跳「已先存在本機」的警告，
+    // 這裡不能再跳一次錯誤 toast，否則同一次操作連續跳兩則矛盾訊息（見 F03 修復）。
+    expect(mocks.showComposableApiErrorToast).not.toHaveBeenCalled()
     unmount()
   })
 
@@ -344,10 +339,9 @@ describe('useBodyMetric', () => {
 
     expect(onNetworkDown).toHaveBeenCalledTimes(1)
     expect(mocks.markServerUnavailable).toHaveBeenCalledTimes(1)
-    expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(
-      networkError,
-      '刪除失敗，請稍後再試',
-    )
+    // 呼叫端（useBodyMetricPage）自己會在 onNetworkDown 後跳「已排入待同步刪除」的警告，
+    // 這裡不能再跳一次錯誤 toast，否則同一次操作連續跳兩則矛盾訊息（見 F03 修復）。
+    expect(mocks.showComposableApiErrorToast).not.toHaveBeenCalled()
     unmount()
   })
 

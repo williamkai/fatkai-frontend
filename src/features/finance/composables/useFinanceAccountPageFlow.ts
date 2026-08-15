@@ -21,7 +21,6 @@ export interface UseFinanceAccountPageFlowReturn {
   list: Ref<AccountItem[]>
   isLoading: Ref<boolean>
   amountHidden: Ref<boolean>
-  toggleAmountHidden: () => void
   maskAmount: (formatted: string) => string
   showDialog: Ref<boolean>
   showPartitionDialog: Ref<boolean>
@@ -64,7 +63,7 @@ export function useFinanceAccountPageFlow(): UseFinanceAccountPageFlowReturn {
     updateAccount,
     closeAccount,
   } = useFinanceAccounts({ fetchListOnMount: true })
-  const { amountHidden, toggleAmountHidden, maskAmount } = useFinancePrivacy()
+  const { amountHidden, maskAmount } = useFinancePrivacy()
 
   const showDialog = ref(false)
   const showPartitionDialog = ref(false)
@@ -206,7 +205,6 @@ export function useFinanceAccountPageFlow(): UseFinanceAccountPageFlowReturn {
     list,
     isLoading,
     amountHidden,
-    toggleAmountHidden,
     maskAmount,
     showDialog,
     showPartitionDialog,

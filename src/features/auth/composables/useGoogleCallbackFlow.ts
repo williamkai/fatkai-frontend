@@ -14,11 +14,11 @@ export function useGoogleCallbackFlow(): UseGoogleCallbackFlowReturn {
   const router = useRouter()
   const authStore = useAuthStore()
   const { googleCallback } = useAuth()
+  const guard = useAsyncGuard()
 
   const statusMessage = ref('正在完成 Google 登入…')
   const isError = ref(false)
   let redirectTimer: ReturnType<typeof setTimeout> | null = null
-  let isUnmounted = false
 
   const scheduleLoginRedirect = (): void => {
     if (redirectTimer) clearTimeout(redirectTimer)
@@ -53,12 +53,14 @@ export function useGoogleCallbackFlow(): UseGoogleCallbackFlowReturn {
 
     sessionStorage.removeItem('google_oauth_state')
 
-    const data = await googleCallback(code, state)
-    if (isUnmounted) return
+    const result = await guard.run(() => googleCallback(code, state))
+    if (!result.ok) return
+    const data = result.value
 
     if (data) {
       // 換帳號清空必須先跑完，isLoggedIn 才能翻成 true——理由同 useLoginFlow.ts。
       await ensureLocalMirrorOwnership(data.user.user_uuid)
+      if (!guard.alive()) return
       authStore.loginSuccess(data)
       redirectAfterAuthLogin(data.user)
     } else {
@@ -69,7 +71,6 @@ export function useGoogleCallbackFlow(): UseGoogleCallbackFlowReturn {
   })
 
   onUnmounted(() => {
-    isUnmounted = true
     if (redirectTimer) clearTimeout(redirectTimer)
   })
 

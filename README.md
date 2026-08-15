@@ -159,7 +159,7 @@ useModuleSyncMode(moduleCode)         # 每模組三態：local_only_forced | lo
 - `useSyncSettingsStore` 保存每個模組各自的同步開關；`SyncSettingsForm.vue` 是唯一涵蓋所有模組的設定介面。
 - 各 feature 自己的 `offline/` 資料夾（參考實作見 `docs/pwa-offline-sync-pilot.md` 裡的 `features/body-metric/offline/`）各自擁有：`types.ts`（mirror 資料列形狀）、`mirrorRepository.ts`（Dexie CRUD）、`pullSync.ts`（依游標追趕 `GET .../sync`）、`pushQueue.ts`（把本機未同步的資料列送上伺服器，用 `client_uuid` 保證冪等）。
 - 已經接上畫面（本機優先讀取，寫入時離線也能優雅降級）：體態紀錄、飲食紀錄、健身紀錄、食物資料庫、動作資料庫。
-- 財務記帳用的是完全不同的 **Local-Only** 模式，而不是 Local Mirror：`local_only_forced`（沒有模組權限——多數帳號的預設狀態，也是刻意把 `requiredModule` 從 `finance/routes.ts` 拿掉、讓路由仍可進入的唯一案例）、`local_only_by_choice`（有權限但同步開關關閉）、`synced`（跟離線工作展開前的線上行為完全相同）。切到 `synced` 時會觸發一次單向的本機→伺服器回填推送（沒有反向下載）；完整範圍與已知限制見 `docs/offline-sync-status.md`。
+- 財務記帳用的是完全不同的 **Local-Only** 模式，而不是 Local Mirror：`local_only_forced`（沒有模組權限——多數帳號的預設狀態，也是刻意把 `requiredModule` 從 `finance/routes.ts` 拿掉、讓路由仍可進入的唯一案例）、`local_only_by_choice`（有權限但同步開關關閉）、`synced`（跟離線工作展開前的線上行為完全相同）。切到 `synced` 這個動作本身只會觸發一次單向的本機→伺服器回填推送，不含下載；PWA standalone 裝置在 `synced` 狀態下，`checkAndSyncAllModules()`（App 啟動／斷線恢復）之後仍會對五個子資源做游標分頁 pull-sync，讓本機鏡像跟著伺服器異動更新。完整範圍與已知限制見 `docs/offline-sync-status.md`。
 - 筆記模組沒有離線功能。
 
 ## 驗證與 HTTP

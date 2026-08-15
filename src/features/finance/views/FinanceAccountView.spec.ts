@@ -11,7 +11,6 @@ const mocks = vi.hoisted(() => ({
   openEdit: vi.fn(),
   openPartition: vi.fn(),
   submitClose: vi.fn(),
-  toggleAmountHidden: vi.fn(),
 }))
 
 vi.mock('../composables/useFinanceAccountPageFlow', () => ({
@@ -130,7 +129,6 @@ function setState(hasData: boolean, hidden = false, closing = false): void {
     showOptionalTransfer: computed(() => true),
     showPartitionDialog: ref(false),
     submitClose: mocks.submitClose,
-    toggleAmountHidden: mocks.toggleAmountHidden,
     totalAssets: computed(() => 6000),
     totalLiabilities: computed(() => 2000),
   })

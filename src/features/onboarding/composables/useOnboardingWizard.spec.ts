@@ -1,6 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { computed, defineComponent, h, nextTick } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ActivityLevel } from '@/core/types'
 import type { UserDetail } from '@/features/user/types'
 import {
   useOnboardingBodyStep,
@@ -151,7 +152,7 @@ function mountBodyStep(): MountedBodyStep {
 
 function makeProfileValid(state: UseOnboardingProfileWizardReturn): void {
   state.profileForm.gender = 'M'
-  state.profileForm.purpose = '健康管理'
+  state.profileForm.birthday = '1990-01-01'
   state.profileForm.goal_type = 'maintain'
   state.profileForm.calorie_offset = 0
   state.profileForm.target_weight_kg = 70
@@ -236,15 +237,14 @@ describe('useOnboardingProfileWizard', () => {
     expect(mocks.warning).toHaveBeenLastCalledWith('請選擇性別')
 
     state.profileForm.gender = 'M'
+    await expect(state.goNextProfileStep()).resolves.toBe(false)
+    expect(state.profileStep.value).toBe(1)
+    expect(mocks.warning).toHaveBeenLastCalledWith('請選擇生日')
+
+    state.profileForm.birthday = '1990-01-01'
     await expect(state.goNextProfileStep()).resolves.toBe(true)
     await expect(state.goNextProfileStep()).resolves.toBe(false)
     expect(state.profileStep.value).toBe(2)
-    expect(mocks.warning).toHaveBeenLastCalledWith('請選擇使用目的')
-
-    state.profileForm.purpose = '健康管理'
-    await expect(state.goNextProfileStep()).resolves.toBe(true)
-    await expect(state.goNextProfileStep()).resolves.toBe(false)
-    expect(state.profileStep.value).toBe(3)
     expect(mocks.warning).toHaveBeenLastCalledWith('請填寫目標體重')
     unmount()
   })
@@ -302,14 +302,14 @@ describe('useOnboardingProfileWizard', () => {
       const { state, unmount } = mountProfileWizard()
       await flushPromises()
       makeProfileValid(state)
-      state.profileStep.value = 3
+      state.profileStep.value = 2
       state.profileForm.calorie_offset = calorieOffset
       state.profileForm.target_weight_kg = targetWeight
 
       await expect(state.goNextProfileStep()).resolves.toBe(false)
 
       expect(mocks.warning).toHaveBeenLastCalledWith(expected)
-      expect(state.profileStep.value).toBe(3)
+      expect(state.profileStep.value).toBe(2)
       unmount()
     },
   )
@@ -329,7 +329,7 @@ describe('useOnboardingProfileWizard', () => {
     makeProfileValid(state)
     state.profileForm.carbs_ratio = 10
     await state.submitProfileAndGoBody()
-    expect(state.profileStep.value).toBe(4)
+    expect(state.profileStep.value).toBe(3)
     expect(mocks.updateMe).not.toHaveBeenCalled()
     unmount()
   })
@@ -357,6 +357,28 @@ describe('useOnboardingProfileWizard', () => {
     expect(state.isSaving.value).toBe(false)
     unmount()
   })
+
+  it.each([
+    ['cut', 'lose_fat'],
+    ['maintain', 'maintain_health'],
+    ['bulk', 'gain_muscle'],
+  ] as const)(
+    '送出時依 goal_type=%s 自動推導 purpose=%s，不再單獨詢問使用目的',
+    async (goalType, expectedPurpose) => {
+      mocks.updateMe.mockResolvedValue({ result: true, data: createUserDetail() })
+      const { state, unmount } = mountProfileWizard()
+      await flushPromises()
+      makeProfileValid(state)
+      state.profileForm.goal_type = goalType
+
+      await state.submitProfileAndGoBody()
+
+      expect(mocks.updateMe).toHaveBeenCalledWith(
+        expect.objectContaining({ purpose: expectedPurpose }),
+      )
+      unmount()
+    },
+  )
 
   it('profile API 回傳業務失敗時停留原頁並允許重試', async () => {
     mocks.updateMe.mockResolvedValue({
@@ -394,6 +416,12 @@ describe('useOnboardingProfileWizard', () => {
   })
 })
 
+function makeBodyFormValid(state: UseOnboardingBodyStepReturn): void {
+  state.bodyForm.weight = 70
+  state.bodyForm.height = 175
+  state.bodyForm.activity_level = ActivityLevel.MODERATE
+}
+
 describe('useOnboardingBodyStep', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -414,11 +442,38 @@ describe('useOnboardingBodyStep', () => {
     },
   )
 
+  it.each([undefined, 0, -1, Number.NaN, Number.POSITIVE_INFINITY])(
+    '體重有效但身高無效（%s）不送出 API：BMR 計算需要身高',
+    async (height) => {
+      const { state, unmount } = mountBodyStep()
+      state.bodyForm.weight = 70
+      state.bodyForm.height = height
+
+      await state.submitBodyAndGoHome()
+
+      expect(mocks.warning).toHaveBeenCalledWith('請輸入有效身高')
+      expect(mocks.bodyCreate).not.toHaveBeenCalled()
+      unmount()
+    },
+  )
+
+  it('未選活動量不送出 API：BMR 計算需要活動量', async () => {
+    const { state, unmount } = mountBodyStep()
+    state.bodyForm.weight = 70
+    state.bodyForm.height = 175
+
+    await state.submitBodyAndGoHome()
+
+    expect(mocks.warning).toHaveBeenCalledWith('請選擇活動量')
+    expect(mocks.bodyCreate).not.toHaveBeenCalled()
+    unmount()
+  })
+
   it('送出期間忽略重複操作，成功後前往首頁', async () => {
     const deferred = createDeferred<{ result: boolean }>()
     mocks.bodyCreate.mockReturnValue(deferred.promise)
     const { state, unmount } = mountBodyStep()
-    state.bodyForm.weight = 70
+    makeBodyFormValid(state)
 
     const first = state.submitBodyAndGoHome()
     const second = state.submitBodyAndGoHome()
@@ -440,7 +495,7 @@ describe('useOnboardingBodyStep', () => {
       message: 'Body Metric rejected',
     })
     const { state, unmount } = mountBodyStep()
-    state.bodyForm.weight = 70
+    makeBodyFormValid(state)
 
     await state.submitBodyAndGoHome()
 
@@ -454,7 +509,7 @@ describe('useOnboardingBodyStep', () => {
     const error = new Error('body metric unavailable')
     mocks.bodyCreate.mockRejectedValueOnce(error)
     const first = mountBodyStep()
-    first.state.bodyForm.weight = 70
+    makeBodyFormValid(first.state)
 
     await first.state.submitBodyAndGoHome()
 
@@ -466,7 +521,7 @@ describe('useOnboardingBodyStep', () => {
     const deferred = createDeferred<{ result: boolean }>()
     mocks.bodyCreate.mockReturnValueOnce(deferred.promise)
     const late = mountBodyStep()
-    late.state.bodyForm.weight = 70
+    makeBodyFormValid(late.state)
     const pending = late.state.submitBodyAndGoHome()
     late.unmount()
     deferred.reject(error)

@@ -124,7 +124,7 @@ export function useAnalyticsDiet(): UseAnalyticsDietReturn {
     selectedMonth.value = null
   }
 
-  let fetchGen = 0
+  const guard = useAsyncGuard()
 
   const fetchData = async () => {
     const { startDate, endDate } = filters.value
@@ -132,25 +132,33 @@ export function useAnalyticsDiet(): UseAnalyticsDietReturn {
       return
     }
 
-    const gen = ++fetchGen
     isLoading.value = true
     selectedMonth.value = null
+    // 是否仍是最新一次 fetchData() 呼叫；只有在還沒被更新一次呼叫超過（result.ok）時才是 true，
+    // run() 重新拋出例外也代表仍是最新一次（過期的例外已被 run() 吞掉），finally 據此決定要不要
+    // 收尾 loading／hasFetched，避免較舊那次呼叫蓋掉較新那次還在進行中的 loading 狀態。
+    let current = true
     try {
       if (shouldReadLocalMirror.value) {
-        const records = await offlineDb.dietLogMirror.toArray()
-        if (gen !== fetchGen) return
-        const result = computeDietAnalytics(records, startDate, endDate)
+        const localResult = await guard.run(() => offlineDb.dietLogMirror.toArray())
+        current = localResult.ok
+        if (!localResult.ok) return
+        const result = computeDietAnalytics(localResult.value, startDate, endDate)
         data.value = result
         appliedQuery.value = { startDate: result.meta.start_date, endDate: result.meta.end_date }
         clearInvalidSelectedMonth()
         return
       }
 
-      const response = await analyticsAPI.getDietAnalytics({
-        start_date: filters.value.startDate,
-        end_date: filters.value.endDate,
-      })
-      if (gen !== fetchGen) return
+      const apiResult = await guard.run(() =>
+        analyticsAPI.getDietAnalytics({
+          start_date: filters.value.startDate,
+          end_date: filters.value.endDate,
+        }),
+      )
+      current = apiResult.ok
+      if (!apiResult.ok) return
+      const response = apiResult.value
       if (response.result) {
         data.value = response.data
         appliedQuery.value = {
@@ -160,12 +168,11 @@ export function useAnalyticsDiet(): UseAnalyticsDietReturn {
         clearInvalidSelectedMonth()
       }
     } catch (error) {
-      if (gen !== fetchGen) return
       data.value = null
       appliedQuery.value = null
       showComposableApiErrorToast(error, '載入飲食分析資料失敗，請稍後再試')
     } finally {
-      if (gen === fetchGen) {
+      if (current) {
         isLoading.value = false
         hasFetched.value = true
       }

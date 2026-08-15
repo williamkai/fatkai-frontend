@@ -1,0 +1,353 @@
+import 'fake-indexeddb/auto'
+
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import piniaPluginPersistedstate from 'pinia-plugin-persistedstate'
+import { defineComponent, h, ref, type Ref } from 'vue'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { AppError } from '@/core/http/errors'
+import { SystemModuleCode } from '@/core/types'
+import { useSyncSettingsStore } from '@/stores/syncSettings'
+import type {
+  FoodCatalogMirrorRecord,
+  OfflineFoodInput,
+} from '@/features/food-library/offline/types'
+import type { FoodSyncItem } from '@/features/food-library/types'
+import { createCatalogOfflineStack, type UseCatalogSyncReturn } from './createCatalogOfflineStack'
+import { offlineDb } from './db'
+
+/**
+ * 這裡刻意不重用 food-library 的真實 syncErrorMessage／toApiCreateData／matchesSearch，改用一組
+ * 只取子集欄位的假設定，證明 createCatalogOfflineStack 真的照 config 運作，不是內部偷偷寫死
+ * 食物庫的欄位名稱或文字。Dexie table 借用 offlineDb.foodCatalogMirror（形狀相容），
+ * `syncModuleKey` 用專屬字串跟食物庫本身的 pull sync 游標分開，互不干擾。
+ */
+const TEST_SYNC_MODULE_KEY = 'stackFactoryTest'
+
+const mocks = vi.hoisted(() => ({
+  create: vi.fn(),
+  sync: vi.fn(),
+}))
+
+let isOnlineRef: Ref<boolean> = ref(true)
+let isPwaStandaloneRef: Ref<boolean> = ref(true)
+
+vi.mock('./useOnlineStatus', () => ({
+  useOnlineStatus: () => ({ isOnline: isOnlineRef }),
+}))
+
+vi.mock('./useIsPwaStandalone', () => ({
+  useIsPwaStandalone: () => ({ isPwaStandalone: isPwaStandaloneRef }),
+}))
+
+function buildStack() {
+  return createCatalogOfflineStack<
+    FoodCatalogMirrorRecord,
+    OfflineFoodInput,
+    FoodSyncItem,
+    { name: string; client_uuid: string },
+    { id: number; is_public: boolean; parent_id: number | null; updated_at: string },
+    FoodCatalogMirrorRecord['syncStatus']
+  >({
+    table: offlineDb.foodCatalogMirror,
+    module: SystemModuleCode.FOOD_LIB,
+    syncModuleKey: TEST_SYNC_MODULE_KEY,
+    statuses: {
+      pendingCreate: 'pending_create',
+      synced: 'synced',
+      conflict: 'conflict',
+      blocked: 'blocked',
+    },
+    api: {
+      create: mocks.create,
+      sync: mocks.sync,
+    },
+    toApiCreateData: (draft) => ({ name: draft.name, client_uuid: draft.clientUuid }),
+    toMirrorRecord: (item) => ({
+      clientUuid: item.client_uuid,
+      serverId: item.id,
+      name: item.name,
+      brand: item.brand,
+      description: item.description,
+      servingAmount: item.serving_amount,
+      servingUnit: item.serving_unit,
+      totalServings: item.total_servings,
+      calories: item.calories,
+      protein: item.protein,
+      fat: item.fat,
+      carbohydrates: item.carbohydrates,
+      saturatedFat: item.saturated_fat,
+      transFat: item.trans_fat,
+      sugar: item.sugar,
+      fiber: item.fiber,
+      sodium: item.sodium,
+      isPublic: item.is_public,
+      creatorId: item.creator_id,
+      parentId: item.parent_id,
+      imageUrl: item.image_url ?? null,
+      updatedAt: item.updated_at,
+    }),
+    matchesSearch: (record, keyword) => record.name.toLowerCase().includes(keyword),
+    syncErrorMessage: 'stack-test 同步失敗',
+  })
+}
+
+const INPUT: OfflineFoodInput = {
+  name: '測試草稿',
+  brand: null,
+  description: null,
+  servingAmount: 1,
+  servingUnit: '份',
+  totalServings: 1,
+  calories: 100,
+  protein: 1,
+  fat: 1,
+  carbohydrates: 1,
+  saturatedFat: null,
+  transFat: null,
+  sugar: null,
+  fiber: null,
+  sodium: null,
+}
+
+function syncItem(overrides: Partial<FoodSyncItem> = {}): FoodSyncItem {
+  return {
+    id: 1,
+    client_uuid: 'sync-1',
+    display_title: '伺服器項目',
+    name: '伺服器項目',
+    brand: null,
+    description: null,
+    image_url: null,
+    serving_amount: 100,
+    serving_unit: 'g',
+    total_servings: 1,
+    calories: 50,
+    protein: 1,
+    fat: 1,
+    carbohydrates: 1,
+    saturated_fat: null,
+    trans_fat: null,
+    sugar: null,
+    fiber: null,
+    sodium: null,
+    is_public: true,
+    creator_id: null,
+    parent_id: null,
+    updated_at: '2026-03-01T00:00:00Z',
+    deleted_at: null,
+    ...overrides,
+  }
+}
+
+describe('createCatalogOfflineStack', () => {
+  beforeEach(async () => {
+    vi.clearAllMocks()
+    await offlineDb.foodCatalogMirror.clear()
+    await offlineDb.syncMeta.clear()
+  })
+
+  describe('mirror repository', () => {
+    it('createOfflineRecord 補上共用預設值並標記 pending_create', async () => {
+      const stack = buildStack()
+      const record = await stack.createOfflineRecord(INPUT)
+
+      expect(record.syncStatus).toBe('pending_create')
+      expect(record.serverId).toBeNull()
+      expect(record.isPublic).toBe(true)
+      expect(record.name).toBe('測試草稿')
+      expect(await offlineDb.foodCatalogMirror.get(record.clientUuid)).toEqual(record)
+    })
+
+    it('searchCatalog 依 config.matchesSearch 過濾，關鍵字為空回傳全部', async () => {
+      const stack = buildStack()
+      await stack.createOfflineRecord({ ...INPUT, name: '雞胸肉' })
+      await stack.createOfflineRecord({ ...INPUT, name: '地瓜' })
+
+      expect((await stack.searchCatalog('地瓜')).map((r) => r.name)).toEqual(['地瓜'])
+      expect((await stack.searchCatalog('')).length).toBe(2)
+    })
+  })
+
+  describe('push queue', () => {
+    it('pushDraft 成功後標記 synced 並帶入伺服器回傳欄位', async () => {
+      const stack = buildStack()
+      const draft = await stack.createOfflineRecord(INPUT)
+      mocks.create.mockResolvedValue({
+        result: true,
+        data: { id: 42, is_public: false, parent_id: 7, updated_at: '2026-03-02T00:00:00Z' },
+      })
+
+      const outcome = await stack.pushDraft(draft)
+
+      expect(outcome).toBe('ok')
+      const updated = await offlineDb.foodCatalogMirror.get(draft.clientUuid)
+      expect(updated).toMatchObject({
+        syncStatus: 'synced',
+        serverId: 42,
+        isPublic: false,
+        parentId: 7,
+        updatedAt: '2026-03-02T00:00:00Z',
+      })
+    })
+
+    it('pushDraft 遇到非 pending_create 的列直接 skip，不打 API', async () => {
+      const stack = buildStack()
+      const draft = await stack.createOfflineRecord(INPUT)
+      await stack.setStatus(draft.clientUuid, 'synced')
+      const stored = await offlineDb.foodCatalogMirror.get(draft.clientUuid)
+
+      const outcome = await stack.pushDraft(stored!)
+
+      expect(outcome).toBe('skip')
+      expect(mocks.create).not.toHaveBeenCalled()
+    })
+
+    it('pushDraft 遇到 403 標記 blocked，409 標記 conflict，斷線回傳 network-down', async () => {
+      const stack = buildStack()
+
+      const blockedDraft = await stack.createOfflineRecord(INPUT)
+      mocks.create.mockRejectedValueOnce(
+        new AppError({ message: '無權限', code: 'FORBIDDEN', status: 403, handled: true }),
+      )
+      expect(await stack.pushDraft(blockedDraft)).toBe('skip')
+      expect((await offlineDb.foodCatalogMirror.get(blockedDraft.clientUuid))?.syncStatus).toBe(
+        'blocked',
+      )
+
+      const conflictDraft = await stack.createOfflineRecord(INPUT)
+      mocks.create.mockRejectedValueOnce(
+        new AppError({ message: '衝突', code: 'CONFLICT', status: 409, handled: true }),
+      )
+      expect(await stack.pushDraft(conflictDraft)).toBe('skip')
+      expect((await offlineDb.foodCatalogMirror.get(conflictDraft.clientUuid))?.syncStatus).toBe(
+        'conflict',
+      )
+
+      const networkDraft = await stack.createOfflineRecord(INPUT)
+      mocks.create.mockRejectedValueOnce(
+        new AppError({ message: '斷線', code: 'NETWORK', status: 0, handled: true }),
+      )
+      expect(await stack.pushDraft(networkDraft)).toBe('network-down')
+    })
+
+    it('resolveServerId：已有 serverId 直接回傳，尚未推送則立刻推送一次', async () => {
+      const stack = buildStack()
+      const synced = await stack.createOfflineRecord(INPUT)
+      await offlineDb.foodCatalogMirror.update(synced.clientUuid, { serverId: 5 })
+      expect(await stack.resolveServerId(synced.clientUuid)).toBe(5)
+      expect(mocks.create).not.toHaveBeenCalled()
+
+      const pending = await stack.createOfflineRecord(INPUT)
+      mocks.create.mockResolvedValue({
+        result: true,
+        data: { id: 88, is_public: true, parent_id: null, updated_at: '2026-03-03T00:00:00Z' },
+      })
+      expect(await stack.resolveServerId(pending.clientUuid)).toBe(88)
+    })
+
+    it('pushAllPending 遇到斷線就整批中止，其餘留給下次重試', async () => {
+      const stack = buildStack()
+      const first = await stack.createOfflineRecord({ ...INPUT, name: 'A' })
+      const second = await stack.createOfflineRecord({ ...INPUT, name: 'B' })
+      mocks.create.mockRejectedValueOnce(
+        new AppError({ message: '斷線', code: 'NETWORK', status: 0, handled: true }),
+      )
+
+      await stack.pushAllPending()
+
+      expect(mocks.create).toHaveBeenCalledTimes(1)
+      expect((await offlineDb.foodCatalogMirror.get(first.clientUuid))?.syncStatus).toBe(
+        'pending_create',
+      )
+      expect((await offlineDb.foodCatalogMirror.get(second.clientUuid))?.syncStatus).toBe(
+        'pending_create',
+      )
+    })
+  })
+
+  describe('pull sync', () => {
+    it('依游標分頁抓到抓完為止，deleted_at 有值就刪除本地列', async () => {
+      const stack = buildStack()
+      mocks.sync
+        .mockResolvedValueOnce({
+          result: true,
+          data: {
+            items: Array.from({ length: 100 }, (_, i) => syncItem({ client_uuid: `c-${i}` })),
+          },
+        })
+        .mockResolvedValueOnce({
+          result: true,
+          data: {
+            items: [
+              syncItem({ client_uuid: 'c-100', updated_at: '2026-03-05T00:00:00Z' }),
+              syncItem({ client_uuid: 'c-1', deleted_at: '2026-03-06T00:00:00Z' }),
+            ],
+          },
+        })
+
+      await stack.syncFromServer()
+
+      expect(mocks.sync).toHaveBeenCalledTimes(2)
+      expect(await offlineDb.foodCatalogMirror.count()).toBe(100)
+      expect(await offlineDb.foodCatalogMirror.get('c-1')).toBeUndefined()
+      const meta = await offlineDb.syncMeta.get(TEST_SYNC_MODULE_KEY)
+      expect(meta?.lastSyncedAt).toBe('2026-03-05T00:00:00Z')
+    })
+  })
+
+  describe('useCatalogSync', () => {
+    beforeEach(() => {
+      isOnlineRef = ref(true)
+      isPwaStandaloneRef = ref(true)
+    })
+
+    interface MountedSync {
+      state: UseCatalogSyncReturn<FoodCatalogMirrorRecord, OfflineFoodInput>
+      unmount: () => void
+    }
+
+    function mountSync(stack: ReturnType<typeof buildStack>): MountedSync {
+      let captured: UseCatalogSyncReturn<FoodCatalogMirrorRecord, OfflineFoodInput> | null = null
+      const pinia = createPinia()
+      pinia.use(piniaPluginPersistedstate)
+      setActivePinia(pinia)
+      const wrapper = mount(
+        defineComponent({
+          setup() {
+            captured = stack.useCatalogSync()
+            return () => h('div')
+          },
+        }),
+      )
+      if (!captured) throw new Error('useCatalogSync did not initialize')
+      return { state: captured, unmount: () => wrapper.unmount() }
+    }
+
+    it('shouldUseOnlinePath 需要 PWA standalone 且開啟同步開關才成立', async () => {
+      const stack = buildStack()
+      const { state, unmount } = mountSync(stack)
+      await flushPromises()
+
+      useSyncSettingsStore().setSyncEnabled(SystemModuleCode.FOOD_LIB, false)
+      await flushPromises()
+      expect(state.shouldUseOnlinePath.value).toBe(false)
+
+      unmount()
+    })
+
+    it('syncNow 遇到非斷線的 pull 錯誤仍會 resolve（不拋出）', async () => {
+      const stack = buildStack()
+      mocks.sync.mockRejectedValue(
+        new AppError({ message: '同步失敗', code: 'UNKNOWN', status: 500, handled: true }),
+      )
+      const { state, unmount } = mountSync(stack)
+      await flushPromises()
+
+      await expect(state.syncNow()).resolves.toBeUndefined()
+      expect(state.isSyncing.value).toBe(false)
+      unmount()
+    })
+  })
+})

@@ -6,6 +6,7 @@
  * 全部接上這套逐筆待送出佇列模型。
  */
 import { AppError } from '@/core/http/errors'
+import { resolveServerIdByClientUuid } from '@/core/offline/resolveServerIdByClientUuid'
 
 import {
   financeAccountAPI,
@@ -222,17 +223,8 @@ export async function pushAllPendingCategories(): Promise<{ networkDown: boolean
  * 成功才回傳新 id。供 Budget/Transaction 的 items 解析 category_id 用，比照
  * food-library/offline/pushQueue.ts::resolveFoodServerId 的兩階段解析設計。
  */
-export async function resolveCategoryServerId(clientUuid: string): Promise<number | null> {
-  const record = await getCategoryByClientUuid(clientUuid)
-  if (!record) return null
-  if (record.serverId != null) return record.serverId
-
-  const outcome = await pushCategoryDraft(record)
-  if (outcome !== 'ok') return null
-
-  const updated = await getCategoryByClientUuid(clientUuid)
-  return updated?.serverId ?? null
-}
+export const resolveCategoryServerId = (clientUuid: string): Promise<number | null> =>
+  resolveServerIdByClientUuid(clientUuid, getCategoryByClientUuid, pushCategoryDraft)
 
 export type BudgetPushOutcome = 'ok' | 'skip' | 'network-down'
 
@@ -332,17 +324,8 @@ export async function pushAllPendingBudgets(): Promise<{ networkDown: boolean }>
  * 確保某筆本地帳戶已經有 serverId：已經有就直接回傳；還沒有（尚未推送過）就立刻同步推送一次，
  * 成功才回傳新 id。供 Goal 的 linked_account_id 解析用，比照 resolveCategoryServerId。
  */
-export async function resolveAccountServerId(clientUuid: string): Promise<number | null> {
-  const record = await getAccountByClientUuid(clientUuid)
-  if (!record) return null
-  if (record.serverId != null) return record.serverId
-
-  const outcome = await pushAccountDraft(record)
-  if (outcome !== 'ok') return null
-
-  const updated = await getAccountByClientUuid(clientUuid)
-  return updated?.serverId ?? null
-}
+export const resolveAccountServerId = (clientUuid: string): Promise<number | null> =>
+  resolveServerIdByClientUuid(clientUuid, getAccountByClientUuid, pushAccountDraft)
 
 export type GoalPushOutcome = 'ok' | 'skip' | 'network-down'
 

@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   confirm: vi.fn(),
   error: vi.fn(),
   grantModule: vi.fn(),
+  grantModuleBulk: vi.fn(),
   listAccessLogs: vi.fn(),
   listModules: vi.fn(),
   revokeModule: vi.fn(),
@@ -24,6 +25,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../api', () => ({
   adminModuleAPI: {
     grantModule: mocks.grantModule,
+    grantModuleBulk: mocks.grantModuleBulk,
     listAccessLogs: mocks.listAccessLogs,
     listModules: mocks.listModules,
     revokeModule: mocks.revokeModule,
@@ -140,6 +142,10 @@ describe('useAdminModule', () => {
       data: createAccessLog({ status: 'revoked' }),
       result: true,
     })
+    mocks.grantModuleBulk.mockResolvedValue({
+      data: { granted_count: 3, already_active_count: 1, failed_count: 0, total_user_count: 4 },
+      result: true,
+    })
   })
 
   it('autoFetchModules 掛載後取得 Module 清單', async () => {
@@ -165,6 +171,28 @@ describe('useAdminModule', () => {
     expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(error, '載入模組失敗', {
       silentCodes: ['RES_NOT_FOUND'],
     })
+    unmount()
+  })
+
+  it('fetchModules 較舊呼叫較晚 resolve 時，不會蓋掉較新一次呼叫仍在進行中的 loading 狀態', async () => {
+    const first = createDeferred<ReturnType<typeof mocks.listModules>>()
+    const second = createDeferred<ReturnType<typeof mocks.listModules>>()
+    mocks.listModules.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise)
+    const { state, unmount } = mountAdminModule()
+
+    const firstRequest = state.fetchModules()
+    const secondRequest = state.fetchModules()
+
+    // 較舊那次（first）先 resolve：不能因此把 loading 收掉，因為較新那次（second）還在進行中
+    first.resolve({ data: [createModule({ id: 99 })], result: true })
+    await firstRequest
+    expect(state.isLoadingModules.value).toBe(true)
+    expect(state.modules.value).toEqual([]) // 舊回應不得套用
+
+    second.resolve({ data: [createModule({ id: 1 })], result: true })
+    await secondRequest
+    expect(state.isLoadingModules.value).toBe(false)
+    expect(state.modules.value).toEqual([createModule({ id: 1 })])
     unmount()
   })
 
@@ -295,6 +323,80 @@ describe('useAdminModule', () => {
     expect(mocks.success).not.toHaveBeenCalled()
     expect(mocks.listAccessLogs).not.toHaveBeenCalled()
     expect(state.isSavingAccess.value).toBe(false)
+    unmount()
+  })
+
+  it('批量開通成功後刷新審核清單並顯示摘要', async () => {
+    const { state, unmount } = mountAdminModule()
+
+    const ok = await state.grantModuleBulk('FINANCE', [1, 2, 3, 4])
+
+    expect(ok).toBe(true)
+    expect(mocks.grantModuleBulk).toHaveBeenCalledWith({
+      module_code: 'FINANCE',
+      user_ids: [1, 2, 3, 4],
+    })
+    expect(mocks.success).toHaveBeenCalledWith('共 4 位：已開通 3 位，1 位原本就已開通')
+    expect(mocks.listAccessLogs).toHaveBeenCalledTimes(1)
+    unmount()
+  })
+
+  it('批量開通全部使用者時 userIds 省略', async () => {
+    const { state, unmount } = mountAdminModule()
+
+    await state.grantModuleBulk('FINANCE')
+
+    expect(mocks.grantModuleBulk).toHaveBeenCalledWith({
+      module_code: 'FINANCE',
+      user_ids: undefined,
+    })
+    unmount()
+  })
+
+  it('批量開通有失敗筆數時顯示 warning 而非 success', async () => {
+    mocks.grantModuleBulk.mockResolvedValue({
+      data: { granted_count: 2, already_active_count: 0, failed_count: 1, total_user_count: 3 },
+      result: true,
+    })
+    const { state, unmount } = mountAdminModule()
+
+    await state.grantModuleBulk('FINANCE', [1, 2, 3])
+
+    expect(mocks.warning).toHaveBeenCalledWith('共 3 位：已開通 2 位，1 位處理失敗')
+    expect(mocks.success).not.toHaveBeenCalled()
+    unmount()
+  })
+
+  it('批量開通失敗時不刷新列表並保留錯誤語意', async () => {
+    const error = new Error('Bulk grant failed')
+    mocks.grantModuleBulk.mockRejectedValue(error)
+    const { state, unmount } = mountAdminModule()
+
+    const ok = await state.grantModuleBulk('FINANCE', [1])
+
+    expect(ok).toBe(false)
+    expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(error, '批量開通失敗')
+    expect(mocks.listAccessLogs).not.toHaveBeenCalled()
+    expect(state.isSavingBulkGrant.value).toBe(false)
+    unmount()
+  })
+
+  it('批量開通進行中阻擋重複送出', async () => {
+    const deferred = createDeferred<unknown>()
+    mocks.grantModuleBulk.mockReturnValue(deferred.promise)
+    const { state, unmount } = mountAdminModule()
+
+    const first = state.grantModuleBulk('FINANCE', [1])
+    const second = state.grantModuleBulk('FINANCE', [1])
+    expect(mocks.grantModuleBulk).toHaveBeenCalledTimes(1)
+    expect(state.isSavingBulkGrant.value).toBe(true)
+
+    deferred.resolve({
+      data: { granted_count: 1, already_active_count: 0, failed_count: 0, total_user_count: 1 },
+      result: true,
+    })
+    await Promise.all([first, second])
+    expect(state.isSavingBulkGrant.value).toBe(false)
     unmount()
   })
 })

@@ -12,8 +12,10 @@ import { confirmAndDelete } from '@/core/ui/confirmDelete'
 import { SystemModuleCode } from '@/core/types'
 import { formatDateLocal, formatUtcIsoToLocalYmd } from '@/core/utils/date'
 import { fetchPaginatedRange } from '@/core/utils/paginatedFetch'
-import { useExerciseCatalogSync } from '@/features/exercise-library/composables/useExerciseCatalogSync'
-import { resolveExerciseServerId } from '@/features/exercise-library/offline/pushQueue'
+import {
+  resolveExerciseByNumericId,
+  resolveOnlineExerciseId,
+} from '@/features/exercise-library/offline/pushQueue'
 import { useServerAvailabilityStore } from '@/stores/serverAvailability'
 import { workoutLogAPI } from '../api'
 import { removeRecord, upsertFromServer } from '../offline/mirrorRepository'
@@ -106,7 +108,6 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
     SystemModuleCode.WORKOUT_LOG,
   )
   const workoutSync = useWorkoutLogSync()
-  const exerciseSync = useExerciseCatalogSync()
   const { isPwaStandalone } = useIsPwaStandalone()
   const serverAvailabilityStore = useServerAvailabilityStore()
 
@@ -121,8 +122,7 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
 
   const dateRange = ref({ start: '', end: '' })
 
-  // 版本計數：確保只有最新一次請求的結果會寫入狀態
-  let fetchVersion = 0
+  const fetchGuard = useAsyncGuard()
 
   const calculateRange = (mode: ViewMode, dateObj: Date): { start: string; end: string } => {
     const d = new Date(dateObj)
@@ -208,8 +208,8 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
   const fetchWorkoutLogs = async (): Promise<void> => {
     if (shouldUseLocalMirror.value) return // liveQuery 已經是即時反應式，沒有東西要手動拉
 
-    const currentVersion = ++fetchVersion
     apiLoading.value = true
+    let current = true
     try {
       const params: WorkoutLogQueryParams = {
         start_date: dateRange.value.start,
@@ -222,21 +222,24 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
         return
       }
 
-      const result = await fetchPaginatedRange<WorkoutLogItem>({
-        maxItems: HISTORY_RANGE_MAX_ITEMS,
-        perPage: HISTORY_RANGE_PAGE_SIZE,
-        isStale: () => currentVersion !== fetchVersion,
-        fetchPage: async (page, perPage) => {
-          const res = await workoutLogAPI.list({ ...params, page, per_page: perPage })
-          if (!res.result || !res.data) {
-            throw new Error(res.message || '載入資料失敗')
-          }
-          return res.data
-        },
-      })
+      const guarded = await fetchGuard.run((isStale) =>
+        fetchPaginatedRange<WorkoutLogItem>({
+          maxItems: HISTORY_RANGE_MAX_ITEMS,
+          perPage: HISTORY_RANGE_PAGE_SIZE,
+          isStale,
+          fetchPage: async (page, perPage) => {
+            const res = await workoutLogAPI.list({ ...params, page, per_page: perPage })
+            if (!res.result || !res.data) {
+              throw new Error(res.message || '載入資料失敗')
+            }
+            return res.data
+          },
+        }),
+      )
+      current = guarded.ok
+      if (!guarded.ok || guarded.value === null) return
 
-      if (result === null || currentVersion !== fetchVersion) return
-
+      const result = guarded.value
       apiLogs.value = result.items
       apiTotal.value = result.total
       apiIsRangeIncomplete.value = result.incomplete
@@ -244,7 +247,6 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
         ElMessage.warning(RANGE_INCOMPLETE_MESSAGE)
       }
     } catch (error) {
-      if (currentVersion !== fetchVersion) return
       apiLogs.value = []
       apiTotal.value = 0
       apiIsRangeIncomplete.value = false
@@ -252,7 +254,7 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
         silentCodes: ['RES_NOT_FOUND'],
       })
     } finally {
-      if (currentVersion === fetchVersion) {
+      if (current) {
         apiLoading.value = false
       }
     }
@@ -284,27 +286,19 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
     anchorDate.value = d
   }
 
-  /** exercise_id > 0：真正的伺服器 id；< 0：本機合成 id，反查目錄快取取得 clientUuid／顯示快照 */
+  /** exercise_id > 0：真正的伺服器 id；< 0：本機合成 id，反查目錄快取取得 clientUuid／顯示快照。
+   *  底層查找收斂進 exercise-library 的 catalogStack（見該檔案開頭說明），這裡只負責投影成
+   *  離線草稿需要的欄位形狀——正數分支刻意不帶 exerciseClientUuid（線上直送不需要靠它反查）。 */
   async function resolveExerciseRef(exerciseId: number): Promise<{
     exerciseServerId: number | null
     exerciseClientUuid: string | null
     exerciseName: string | null
     exercisePart: string | null
   }> {
-    const records = await exerciseSync.listOffline()
-    if (exerciseId > 0) {
-      const match = records.find((r) => r.serverId === exerciseId)
-      return {
-        exerciseServerId: exerciseId,
-        exerciseClientUuid: null,
-        exerciseName: match?.name ?? null,
-        exercisePart: match?.part ?? null,
-      }
-    }
-    const match = records.find((r) => localIdFromClientUuid(r.clientUuid) === exerciseId)
+    const match = await resolveExerciseByNumericId(exerciseId)
     return {
-      exerciseServerId: match?.serverId ?? null,
-      exerciseClientUuid: match ? match.clientUuid : null,
+      exerciseServerId: exerciseId > 0 ? exerciseId : (match?.serverId ?? null),
+      exerciseClientUuid: exerciseId > 0 ? null : match ? match.clientUuid : null,
       exerciseName: match?.name ?? null,
       exercisePart: match?.part ?? null,
     }
@@ -338,16 +332,6 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
       endTime: data.end_time ?? null,
       sets,
     }
-  }
-
-  /** 線上直送前確保 exercise_id 是真正的伺服器 id：正數直接沿用；負數（本機合成 id）反查動作本機記錄，
-   *  沒有 serverId 就先推送那筆動作取得真正 id（同 resolveExerciseRef 的解析對象，多一步 push）。 */
-  async function resolveOnlineExerciseId(exerciseId: number): Promise<number | null> {
-    if (exerciseId > 0) return exerciseId
-    const records = await exerciseSync.listOffline()
-    const match = records.find((r) => localIdFromClientUuid(r.clientUuid) === exerciseId)
-    if (!match) return null
-    return resolveExerciseServerId(match.clientUuid)
   }
 
   /** WorkoutLogItem.id 是本機合成負數 id 時，反查回 clientUuid */

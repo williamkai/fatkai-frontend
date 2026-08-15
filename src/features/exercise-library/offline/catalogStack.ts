@@ -1,0 +1,62 @@
+/**
+ * exercise-library 目錄離線堆疊的唯一組裝點，見 food-library/offline/catalogStack.ts 開頭說明——
+ * 兩份設定是同一個 createCatalogOfflineStack 深模組的兩個 adapter。
+ */
+import { createCatalogOfflineStack } from '@/core/offline/createCatalogOfflineStack'
+import { offlineDb } from '@/core/offline/db'
+import { SystemModuleCode } from '@/core/types'
+import { exerciseAPI } from '../api'
+import type { CreateExerciseData, ExerciseItem, ExerciseSyncItem } from '../types'
+import type {
+  ExerciseCatalogMirrorRecord,
+  ExerciseCatalogSyncStatus,
+  OfflineExerciseInput,
+} from './types'
+
+export const exerciseCatalogStack = createCatalogOfflineStack<
+  ExerciseCatalogMirrorRecord,
+  OfflineExerciseInput,
+  ExerciseSyncItem,
+  CreateExerciseData,
+  ExerciseItem,
+  ExerciseCatalogSyncStatus
+>({
+  table: offlineDb.exerciseCatalogMirror,
+  module: SystemModuleCode.EXERCISE_LIB,
+  syncModuleKey: 'exerciseCatalog',
+  statuses: {
+    pendingCreate: 'pending_create',
+    synced: 'synced',
+    conflict: 'conflict',
+    blocked: 'blocked',
+  },
+  api: {
+    create: exerciseAPI.create,
+    sync: exerciseAPI.sync,
+  },
+  toApiCreateData: (draft) => ({
+    name: draft.name,
+    part: draft.part ?? undefined,
+    exercise_type: draft.exerciseType ?? undefined,
+    description: draft.description ?? undefined,
+    client_uuid: draft.clientUuid,
+  }),
+  toMirrorRecord: (item) => ({
+    clientUuid: item.client_uuid,
+    serverId: item.id,
+    name: item.name,
+    part: item.part,
+    exerciseType: item.exercise_type,
+    description: item.description,
+    isPublic: item.is_public,
+    creatorId: item.creator_id,
+    parentId: item.parent_id,
+    imageUrl: item.image_url ?? null,
+    updatedAt: item.updated_at,
+  }),
+  matchesSearch: (record, keyword) =>
+    record.name.toLowerCase().includes(keyword) ||
+    (record.part ?? '').toLowerCase().includes(keyword) ||
+    (record.exerciseType ?? '').toLowerCase().includes(keyword),
+  syncErrorMessage: '動作庫同步失敗，請稍後再試',
+})

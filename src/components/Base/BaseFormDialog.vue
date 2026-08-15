@@ -4,6 +4,7 @@ const emit = defineEmits<{
   (e: 'confirm'): void
   (e: 'cancel'): void
   (e: 'close'): void
+  (e: 'opened'): void
 }>()
 
 withDefaults(
@@ -46,6 +47,7 @@ const handleClose = (): void => {
     class="app-custom-dialog app-custom-form"
     @update:model-value="emit('update:modelValue', $event)"
     @close="emit('close')"
+    @opened="emit('opened')"
   >
     <template #header="{ titleId, titleClass }">
       <div class="grid grid-cols-[48px_1fr_48px] items-center w-full">

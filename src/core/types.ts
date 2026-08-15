@@ -38,6 +38,7 @@ export enum SystemModuleCode {
   NOTE = 'NOTE',
   FILES = 'FILES',
   FINANCE = 'FINANCE',
+  CHAT = 'CHAT',
 }
 
 export interface MenuLeafItem {

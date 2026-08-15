@@ -22,8 +22,10 @@ export interface GuideModuleEntry {
 
 /**
  * 首頁／指南卡片用圖示（與 MODULE_NAME_MAP 分開，僅供視覺區隔）。
- * FINANCE 暫沿用 FILES 圖示、GUIDE_MODULES 暫缺 FINANCE／FILES 條目：
- * 刻意延後，待首頁導覽改版時一併補上專屬圖示與指南內容，非遺漏。
+ * FINANCE 暫沿用 FILES 圖示、GUIDE_MODULES 暫缺 FINANCE／FILES／CHAT 條目：
+ * 刻意延後，待首頁導覽改版時一併補上專屬圖示與指南內容，非遺漏。CHAT 只用於
+ * 「建立聊天室」這個動作（見 modulePageDependencies.ts），不是進頁門檻，跟其他
+ * 條目性質不同，不放進本頁指南清單。
  */
 export const GUIDE_MODULE_ICONS: Record<SystemModuleCode, string> = {
   [SystemModuleCode.DIET_LOG]: '/images/diet/bento.png',
@@ -34,6 +36,7 @@ export const GUIDE_MODULE_ICONS: Record<SystemModuleCode, string> = {
   [SystemModuleCode.NOTE]: '/images/note/note.png',
   [SystemModuleCode.FILES]: '/images/file/file.png',
   [SystemModuleCode.FINANCE]: '/images/file/file.png',
+  [SystemModuleCode.CHAT]: '/images/chat/chat.png',
 }
 
 /** 網站功能指南：各模組說明（顯示名稱請用 MODULE_NAME_MAP[code]） */

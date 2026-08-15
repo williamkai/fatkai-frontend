@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import GrantModuleToUsersDialog from './GrantModuleToUsersDialog.vue'
+import type { SystemModuleItem } from '../types'
+
 const {
   modules,
   isLoadingModules,
@@ -7,9 +10,25 @@ const {
   moduleForm,
   openModuleEdit,
   submitModuleAndClose,
+  isSavingBulkGrant,
+  grantModuleBulk,
 } = useAdminModule({
   autoFetchModules: true,
 })
+
+const showGrantDialog = ref(false)
+const grantTarget = ref<SystemModuleItem | null>(null)
+
+const openGrantDialog = (module: SystemModuleItem): void => {
+  grantTarget.value = module
+  showGrantDialog.value = true
+}
+
+const submitGrantBulk = async (userIds: number[] | undefined): Promise<void> => {
+  if (!grantTarget.value) return
+  const ok = await grantModuleBulk(grantTarget.value.code, userIds)
+  if (ok) showGrantDialog.value = false
+}
 </script>
 
 <template>
@@ -43,9 +62,18 @@ const {
         </template>
       </el-table-column>
 
-      <el-table-column label="操作" width="80" :align="'right'">
+      <el-table-column label="操作" width="120" :align="'right'">
         <template #default="{ row }">
           <div class="flex items-center justify-end gap-1">
+            <button
+              type="button"
+              @click="openGrantDialog(row)"
+              class="p-1.5 rounded-lg text-gray-400 hover:text-green-500 transition-colors"
+              title="批量授權"
+              :aria-label="`批量授權模組 ${row.name}`"
+            >
+              <el-icon><i-ep-user /></el-icon>
+            </button>
             <button
               type="button"
               @click="openModuleEdit(row)"
@@ -88,4 +116,13 @@ const {
       </el-form-item>
     </el-form>
   </BaseFormDialog>
+
+  <GrantModuleToUsersDialog
+    v-if="grantTarget"
+    v-model="showGrantDialog"
+    :module-code="grantTarget.code"
+    :module-name="grantTarget.name"
+    :is-submitting="isSavingBulkGrant"
+    @submit="submitGrantBulk"
+  />
 </template>

@@ -3,14 +3,21 @@
  * 帳戶／類型建立後不可修改，比照後端 update_transaction 的限制（見 finance_transaction_service.py）。
  */
 import { offlineDb } from '@/core/offline/db'
+import { createMirrorTableHelpers } from '@/core/offline/createMirrorTableHelpers'
 
 import { getByClientUuid as getAccount, setBalance } from './accountRepository'
 import { applyCashflowDelta, applyStoredDelta } from './financeBalance'
 import type {
   FinanceAccountMirrorRecord,
   FinanceTransactionMirrorRecord,
+  FinanceTransactionSyncStatus,
   OfflineTransactionInput,
 } from './types'
+
+const tableHelpers = createMirrorTableHelpers<
+  FinanceTransactionMirrorRecord,
+  FinanceTransactionSyncStatus
+>(offlineDb.financeTransactionMirror)
 
 export async function listTransactions(): Promise<FinanceTransactionMirrorRecord[]> {
   return offlineDb.financeTransactionMirror.toArray()
@@ -141,16 +148,9 @@ export async function deleteTransaction(clientUuid: string): Promise<void> {
   await offlineDb.financeTransactionMirror.update(clientUuid, { syncStatus: 'pending_delete' })
 }
 
-export async function listPending(): Promise<FinanceTransactionMirrorRecord[]> {
-  return offlineDb.financeTransactionMirror.where('syncStatus').notEqual('synced').toArray()
-}
+export const listPending = tableHelpers.listPending
 
-export async function setStatus(
-  clientUuid: string,
-  syncStatus: FinanceTransactionMirrorRecord['syncStatus'],
-): Promise<void> {
-  await offlineDb.financeTransactionMirror.update(clientUuid, { syncStatus })
-}
+export const setStatus = tableHelpers.setStatus
 
 /** Push 成功後：原地把這筆標成 synced，帶入伺服器 id，不刪除——鏡像要永久留著 */
 export async function markSynced(clientUuid: string, serverId: number): Promise<void> {
@@ -158,10 +158,6 @@ export async function markSynced(clientUuid: string, serverId: number): Promise<
 }
 
 /** Pull sync／線上直送成功後直接映射寫入用：整列覆蓋 */
-export async function upsertFromServer(record: FinanceTransactionMirrorRecord): Promise<void> {
-  await offlineDb.financeTransactionMirror.put(record)
-}
+export const upsertFromServer = tableHelpers.upsertFromServer
 
-export async function removeRecord(clientUuid: string): Promise<void> {
-  await offlineDb.financeTransactionMirror.delete(clientUuid)
-}
+export const removeRecord = tableHelpers.removeRecord

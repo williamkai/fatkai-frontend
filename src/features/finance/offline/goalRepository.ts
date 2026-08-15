@@ -4,9 +4,19 @@
  * 即時餘額重新推導（見 linkedGoalSync.ts），這裡的 CRUD 只負責 status 的「最後手動寫入值」。
  */
 import { offlineDb } from '@/core/offline/db'
+import { createMirrorTableHelpers } from '@/core/offline/createMirrorTableHelpers'
 
 import { buildLinkedGoalSyncUpdate, type LinkedGoalSyncUpdate } from './linkedGoalSync'
-import type { FinanceAccountMirrorRecord, FinanceGoalMirrorRecord, OfflineGoalInput } from './types'
+import type {
+  FinanceAccountMirrorRecord,
+  FinanceGoalMirrorRecord,
+  FinanceGoalSyncStatus,
+  OfflineGoalInput,
+} from './types'
+
+const tableHelpers = createMirrorTableHelpers<FinanceGoalMirrorRecord, FinanceGoalSyncStatus>(
+  offlineDb.financeGoalMirror,
+)
 
 export async function listGoals(): Promise<FinanceGoalMirrorRecord[]> {
   return offlineDb.financeGoalMirror.toArray()
@@ -103,16 +113,9 @@ export async function deleteGoal(clientUuid: string): Promise<void> {
   await offlineDb.financeGoalMirror.update(clientUuid, { syncStatus: 'pending_delete' })
 }
 
-export async function listPending(): Promise<FinanceGoalMirrorRecord[]> {
-  return offlineDb.financeGoalMirror.where('syncStatus').notEqual('synced').toArray()
-}
+export const listPending = tableHelpers.listPending
 
-export async function setStatus(
-  clientUuid: string,
-  syncStatus: FinanceGoalMirrorRecord['syncStatus'],
-): Promise<void> {
-  await offlineDb.financeGoalMirror.update(clientUuid, { syncStatus })
-}
+export const setStatus = tableHelpers.setStatus
 
 /** Push 成功後：原地把這筆標成 synced，帶入伺服器 id，不刪除——鏡像要永久留著 */
 export async function markSynced(clientUuid: string, serverId: number): Promise<void> {
@@ -120,13 +123,9 @@ export async function markSynced(clientUuid: string, serverId: number): Promise<
 }
 
 /** Pull sync／線上直送成功後直接映射寫入用：整列覆蓋 */
-export async function upsertFromServer(record: FinanceGoalMirrorRecord): Promise<void> {
-  await offlineDb.financeGoalMirror.put(record)
-}
+export const upsertFromServer = tableHelpers.upsertFromServer
 
-export async function removeRecord(clientUuid: string): Promise<void> {
-  await offlineDb.financeGoalMirror.delete(clientUuid)
-}
+export const removeRecord = tableHelpers.removeRecord
 
 /** 帳戶關閉時的 cascade：比照後端 CloseFinanceAccountUseCase 連動軟刪除掛在該帳戶下的未封存目標 */
 export async function deleteGoalsLinkedToAccount(accountClientUuid: string): Promise<void> {

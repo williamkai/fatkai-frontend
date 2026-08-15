@@ -16,8 +16,8 @@ import { isMacroRatioTotalValid, sumMacroRatios } from '@/features/user/utils/ma
 
 import { DIET_MACRO_PRESETS, type DietMacroPresetId } from '../constants/dietMacroPresets'
 
-/** 個資精靈步驟數（0-based：0..4） */
-export const ONBOARDING_PROFILE_STEP_COUNT = 5
+/** 個資精靈步驟數（0-based：0..3） */
+export const ONBOARDING_PROFILE_STEP_COUNT = 4
 
 /** 必須與後端 UserProfileUpdate.calorie_offset 的限制一致 */
 export const ONBOARDING_CALORIE_OFFSET_MIN = -2000
@@ -27,6 +27,18 @@ const DEFAULT_CALORIE_OFFSET_BY_GOAL: Record<BodyGoalType, number> = {
   cut: -250,
   maintain: 0,
   bulk: 250,
+}
+
+/**
+ * `purpose`（使用目的）後端其實是自由文字欄位，且全站沒有任何地方依它的值做計算或判斷，
+ * 純粹存起來顯示；前端原本把它做成獨立一步的 4 選 1 下拉，跟同樣是精靈裡的 `goal_type`
+ * （飲食目標：減脂/維持/增肌，會實際驅動熱量預設值與提示文字）語意重疊，等於同一件事問兩次。
+ * 移除這一步，改成送出時直接依 goal_type 推導對應值，帳戶設定頁仍保留獨立可編輯欄位。
+ */
+const PURPOSE_BY_GOAL_TYPE: Record<BodyGoalType, string> = {
+  cut: 'lose_fat',
+  maintain: 'maintain_health',
+  bulk: 'gain_muscle',
 }
 
 const ACTIVITY_OPTIONS: { label: string; value: ActivityLevel; desc: string }[] = [
@@ -83,9 +95,8 @@ export function useOnboardingProfileWizard(): UseOnboardingProfileWizardReturn {
   const router = useRouter()
   const isLoadingInit = ref(true)
   const isSaving = ref(false)
-  let profileLoadOperation = 0
-  let profileSaveOperation = 0
-  let isProfileWizardUnmounted = false
+  const loadGuard = useAsyncGuard()
+  const saveGuard = useAsyncGuard()
   const profileStep = ref(0)
 
   const profileForm = reactive<UpdateProfileData>({
@@ -179,18 +190,17 @@ export function useOnboardingProfileWizard(): UseOnboardingProfileWizardReturn {
   )
 
   const loadMe = async (): Promise<void> => {
-    const operationId = ++profileLoadOperation
     isLoadingInit.value = true
 
     try {
-      const res = await userAPI.getMe()
-
-      if (isProfileWizardUnmounted || operationId !== profileLoadOperation) return
+      const result = await loadGuard.run(() => userAPI.getMe())
+      if (!result.ok) return
+      const res = result.value
 
       if (res.result && res.data) {
         await refreshTokenIfSessionDriftedOnUserDetail(res.data)
 
-        if (isProfileWizardUnmounted || operationId !== profileLoadOperation) return
+        if (!loadGuard.alive()) return
 
         applyUserDetailToAuthStore(res.data)
 
@@ -219,10 +229,9 @@ export function useOnboardingProfileWizard(): UseOnboardingProfileWizardReturn {
         selectedPresetId.value = match?.id ?? 'custom'
       }
     } catch (error) {
-      if (isProfileWizardUnmounted || operationId !== profileLoadOperation) return
       showComposableApiErrorToast(error, '載入個人資料失敗')
     } finally {
-      if (!isProfileWizardUnmounted && operationId === profileLoadOperation) {
+      if (loadGuard.alive()) {
         isLoadingInit.value = false
       }
     }
@@ -291,21 +300,22 @@ export function useOnboardingProfileWizard(): UseOnboardingProfileWizardReturn {
   const validateCurrentProfileStep = (): boolean => {
     const step = profileStep.value
 
-    if (step === 1 && !profileForm.gender) {
-      ElMessage.warning('請選擇性別')
-      return false
+    if (step === 1) {
+      if (!profileForm.gender) {
+        ElMessage.warning('請選擇性別')
+        return false
+      }
+      if (!profileForm.birthday) {
+        ElMessage.warning('請選擇生日')
+        return false
+      }
     }
 
-    if (step === 2 && !profileForm.purpose?.trim()) {
-      ElMessage.warning('請選擇使用目的')
-      return false
-    }
-
-    if (step === 3) {
+    if (step === 2) {
       return validateDietGoalStep()
     }
 
-    if (step === 4) {
+    if (step === 3) {
       return validateMacrosStep()
     }
 
@@ -336,27 +346,28 @@ export function useOnboardingProfileWizard(): UseOnboardingProfileWizardReturn {
     if (isSaving.value) return
 
     if (!validateDietGoalStep()) {
-      profileStep.value = 3
+      profileStep.value = 2
       return
     }
 
     if (!validateMacrosStep()) {
-      profileStep.value = 4
+      profileStep.value = 3
       return
     }
 
-    const operationId = ++profileSaveOperation
     isSaving.value = true
 
     try {
-      const res = await userAPI.updateMe({ ...profileForm })
-
-      if (isProfileWizardUnmounted || operationId !== profileSaveOperation) return
+      // purpose 已不在精靈裡單獨詢問，改依 goal_type 推導（見 PURPOSE_BY_GOAL_TYPE 說明）
+      const purpose = profileForm.goal_type ? PURPOSE_BY_GOAL_TYPE[profileForm.goal_type] : null
+      const result = await saveGuard.run(() => userAPI.updateMe({ ...profileForm, purpose }))
+      if (!result.ok) return
+      const res = result.value
 
       if (res.result && res.data) {
         await refreshTokenIfSessionDriftedOnUserDetail(res.data)
 
-        if (isProfileWizardUnmounted || operationId !== profileSaveOperation) return
+        if (!saveGuard.alive()) return
 
         applyUserDetailToAuthStore(res.data)
 
@@ -366,11 +377,9 @@ export function useOnboardingProfileWizard(): UseOnboardingProfileWizardReturn {
         ElMessage.error(res.message || '儲存個人資料失敗')
       }
     } catch (error) {
-      if (isProfileWizardUnmounted || operationId !== profileSaveOperation) return
-
       showComposableApiErrorToast(error, '儲存個人資料失敗')
     } finally {
-      if (!isProfileWizardUnmounted && operationId === profileSaveOperation) {
+      if (saveGuard.alive()) {
         isSaving.value = false
       }
     }
@@ -378,12 +387,6 @@ export function useOnboardingProfileWizard(): UseOnboardingProfileWizardReturn {
 
   onMounted(() => {
     void loadMe()
-  })
-
-  onUnmounted(() => {
-    isProfileWizardUnmounted = true
-    profileLoadOperation += 1
-    profileSaveOperation += 1
   })
 
   return {
@@ -419,8 +422,7 @@ export interface UseOnboardingBodyStepReturn {
 export function useOnboardingBodyStep(): UseOnboardingBodyStepReturn {
   const router = useRouter()
   const isSubmitting = ref(false)
-  let bodySubmitOperation = 0
-  let isBodyStepUnmounted = false
+  const guard = useAsyncGuard()
 
   const bodyForm = reactive<CreateBodyMetricData>({
     record_date: formatDateLocal(),
@@ -438,13 +440,24 @@ export function useOnboardingBodyStep(): UseOnboardingBodyStepReturn {
       return
     }
 
-    const operationId = ++bodySubmitOperation
+    // 身高／活動量（連同體重、性別、生日）是 BMR/TDEE 計算的必要輸入，任一缺漏就整組算不出來
+    // （見 bmrCalculator.ts），這裡強制填寫避免使用者事後才發現熱量目標算不出來。
+    if (bodyForm.height == null || !Number.isFinite(bodyForm.height) || bodyForm.height <= 0) {
+      ElMessage.warning('請輸入有效身高')
+      return
+    }
+
+    if (!bodyForm.activity_level) {
+      ElMessage.warning('請選擇活動量')
+      return
+    }
+
     isSubmitting.value = true
 
     try {
-      const res = await bodyMetricAPI.create({ ...bodyForm })
-
-      if (isBodyStepUnmounted || operationId !== bodySubmitOperation) return
+      const result = await guard.run(() => bodyMetricAPI.create({ ...bodyForm }))
+      if (!result.ok) return
+      const res = result.value
 
       if (res.result) {
         ElMessage.success('體態資料已建立')
@@ -453,20 +466,13 @@ export function useOnboardingBodyStep(): UseOnboardingBodyStepReturn {
         ElMessage.error(res.message || '建立體態資料失敗')
       }
     } catch (error) {
-      if (isBodyStepUnmounted || operationId !== bodySubmitOperation) return
-
       showComposableApiErrorToast(error, '建立體態資料失敗')
     } finally {
-      if (!isBodyStepUnmounted && operationId === bodySubmitOperation) {
+      if (guard.alive()) {
         isSubmitting.value = false
       }
     }
   }
-
-  onUnmounted(() => {
-    isBodyStepUnmounted = true
-    bodySubmitOperation += 1
-  })
 
   return {
     isSubmitting,

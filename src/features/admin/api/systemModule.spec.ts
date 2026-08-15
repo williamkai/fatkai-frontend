@@ -49,6 +49,23 @@ describe('adminModuleAPI', () => {
     })
   })
 
+  it('grantModuleBulk 傳送模組代碼與使用者 id 清單', () => {
+    adminModuleAPI.grantModuleBulk({ module_code: 'FINANCE', user_ids: [1, 2, 3] })
+
+    expect(mocks.post).toHaveBeenCalledWith('/v1/admin/modules/grant-bulk', {
+      module_code: 'FINANCE',
+      user_ids: [1, 2, 3],
+    })
+  })
+
+  it('grantModuleBulk 省略 user_ids 代表全部使用者', () => {
+    adminModuleAPI.grantModuleBulk({ module_code: 'FINANCE' })
+
+    expect(mocks.post).toHaveBeenCalledWith('/v1/admin/modules/grant-bulk', {
+      module_code: 'FINANCE',
+    })
+  })
+
   it('listAccessLogs 傳送查詢條件', () => {
     const params = {
       page: 2,

@@ -3,8 +3,14 @@
  * 差別只在這裡每一列連同 `sets` 陣列整包讀寫（session 是不可切分的同步單位，見 offline/types.ts）。
  */
 import { offlineDb } from '@/core/offline/db'
+import { createDraftDeleteHelper } from '@/core/offline/createDraftDeleteHelper'
+import { createMirrorTableHelpers } from '@/core/offline/createMirrorTableHelpers'
 
-import type { OfflineWorkoutSessionInput, WorkoutSessionMirrorRecord } from './types'
+import type {
+  OfflineWorkoutSessionInput,
+  WorkoutSessionMirrorRecord,
+  WorkoutSyncStatus,
+} from './types'
 
 export async function createDraft(
   input: OfflineWorkoutSessionInput,
@@ -36,35 +42,25 @@ export async function updateDraft(
   return updated
 }
 
-export async function deleteDraft(clientUuid: string): Promise<void> {
-  const existing = await offlineDb.workoutSessionMirror.get(clientUuid)
-  if (!existing) return
-  if (existing.serverId == null) {
-    await offlineDb.workoutSessionMirror.delete(clientUuid)
-    return
-  }
-  await offlineDb.workoutSessionMirror.put({ ...existing, syncStatus: 'pending_delete' })
-}
+const tableHelpers = createMirrorTableHelpers<WorkoutSessionMirrorRecord, WorkoutSyncStatus>(
+  offlineDb.workoutSessionMirror,
+)
+
+export const deleteDraft = createDraftDeleteHelper<WorkoutSessionMirrorRecord, WorkoutSyncStatus>(
+  offlineDb.workoutSessionMirror,
+  'pending_delete',
+)
 
 export async function listMirrorRecords(): Promise<WorkoutSessionMirrorRecord[]> {
   return offlineDb.workoutSessionMirror.toArray()
 }
 
 /** 非 synced 狀態的列，供 push queue 與「待同步 N 筆」badge 使用 */
-export async function listPending(): Promise<WorkoutSessionMirrorRecord[]> {
-  return offlineDb.workoutSessionMirror.where('syncStatus').notEqual('synced').toArray()
-}
+export const listPending = tableHelpers.listPending
 
-export async function removeRecord(clientUuid: string): Promise<void> {
-  await offlineDb.workoutSessionMirror.delete(clientUuid)
-}
+export const removeRecord = tableHelpers.removeRecord
 
-export async function setDraftStatus(
-  clientUuid: string,
-  syncStatus: WorkoutSessionMirrorRecord['syncStatus'],
-): Promise<void> {
-  await offlineDb.workoutSessionMirror.update(clientUuid, { syncStatus })
-}
+export const setDraftStatus = tableHelpers.setStatus
 
 /** Push 成功後：原地標成 synced，帶入伺服器權威的場次與 sets，不刪除——鏡像要永久留著 */
 export async function markSynced(
@@ -83,9 +79,7 @@ export async function markSynced(
 }
 
 /** Pull sync 用：把伺服器抓回來的一筆寫進鏡像（新增或覆蓋），一律標成 synced */
-export async function upsertFromServer(record: WorkoutSessionMirrorRecord): Promise<void> {
-  await offlineDb.workoutSessionMirror.put(record)
-}
+export const upsertFromServer = tableHelpers.upsertFromServer
 
 /**
  * 供 exercise-library 判斷「這筆本機未推送的自訂動作能不能直接刪除」用：動作一旦推送成功，

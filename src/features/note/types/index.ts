@@ -85,3 +85,53 @@ export interface NotePublicQueryParams {
   page?: number
   per_page?: number
 }
+
+export interface CommentRead {
+  id: number
+  note_id: number
+  parent_comment_id: number | null
+  is_anonymous: boolean
+  is_deleted: boolean
+  author_nickname: string | null
+  content: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface CommentThreadRead {
+  comment: CommentRead
+  replies: CommentRead[]
+}
+
+export interface CommentCreate {
+  content: string
+  parent_comment_id?: number | null
+  is_anonymous?: boolean
+}
+
+export interface CommentUpdate {
+  content: string
+}
+
+export interface CommentQueryParams {
+  page?: number
+  per_page?: number
+}
+
+/** 對齊後端 app/features/note/constants.py 的 CommentEventType */
+export type CommentEventType = 'comment_created' | 'comment_updated' | 'comment_deleted'
+
+/** comment_updated／comment_deleted 共用；對齊後端 CommentPatch */
+export interface CommentPatch {
+  id: number
+  note_id: number
+  content: string | null
+  is_deleted: boolean
+  updated_at: string
+}
+
+/** WebSocket 推播信封；comment_created 的 data 是完整 CommentRead，其餘是 CommentPatch */
+export interface CommentEvent {
+  event: CommentEventType
+  data: CommentRead | CommentPatch
+}

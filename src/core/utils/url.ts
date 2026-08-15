@@ -21,3 +21,11 @@ export function resolveApiUrl(url: string | null | undefined): string {
 
   return `${base}${path}`
 }
+
+/** 把 API base URL 換成對應的 WebSocket URL（http→ws、https→wss），供 WS 端點使用 */
+export function buildWebSocketUrl(path: string): string {
+  const base = API_BASE_URL.replace(/\/$/, '').replace(/^http/, 'ws')
+  const suffix = path.startsWith('/') ? path : `/${path}`
+
+  return `${base}${suffix}`
+}

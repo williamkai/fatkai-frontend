@@ -1,0 +1,511 @@
+/**
+ * 單一聊天室狀態：詳情、cursor 分頁歷史訊息、WebSocket 連線（收發訊息）、設定暱稱、踢人。
+ *
+ * 進房流程：REST 查詳情（免密碼，只需登入）→ 非公開房間需先取得密碼才能連 WS →
+ * WS open。`websocket.accept()` 會讓瀏覽器端 onopen 立刻觸發，但後端真正建立成員資格
+ * 的 `authorize_and_join()`（含第一次加入時的 member INSERT + commit）是 accept() 之後
+ * 才非同步跑的，onopen 當下不保證已經跑完——不能靠 onopen 判斷「成員資格已存在」，
+ * 否則歷史訊息／成員清單這兩支要求成員資格的 REST API 可能在還沒 commit 前就打過去，
+ * 收到 `AUTH_ACCESS_DENIED`（您尚未加入此聊天室），第一次進房時尤其明顯。
+ * 後端在 `authorize_and_join()` 真正 commit 之後，會透過 WS 送一個 `joined` 事件，
+ * 前端必須等到收到這個事件才能打上述兩支 API（見 `handleRealtimeMessage`）。
+ * 密碼比照後端設計，每次連線都要重新驗證，不在前端持久化。
+ */
+import type { Ref } from 'vue'
+
+import { buildWebSocketUrl } from '@/core/utils/url'
+import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
+import { confirmAndDelete } from '@/core/ui/confirmDelete'
+
+import { chatMessageAPI, chatRoomAPI } from '../api'
+import {
+  CHAT_MESSAGE_EDIT_WINDOW_MINUTES,
+  CHAT_MESSAGE_PAGE_SIZE,
+  CHAT_WS_CLOSE_BANNED,
+  CHAT_WS_CLOSE_PASSWORD_INCORRECT,
+} from '../constants'
+import { consumePendingRoomPassword } from './pendingRoomPassword'
+import type {
+  ChatEvent,
+  ChatMessagePatch,
+  ChatMessageRead,
+  ChatRoomDetailRead,
+  ChatRoomMemberRead,
+  ChatRoomOnlineCountChanged,
+  ChatRoomUpdate,
+} from '../types'
+
+export type ChatConnectionState =
+  | 'idle'
+  | 'connecting'
+  | 'open'
+  | 'closed'
+  | 'password_required'
+  | 'banned'
+
+export interface UseChatRoomReturn {
+  isLoadingRoom: Ref<boolean>
+  isLoadingMessages: Ref<boolean>
+  isLoadingOlder: Ref<boolean>
+  isSettingName: Ref<boolean>
+  isLoadingMembers: Ref<boolean>
+  isSubmittingEdit: Ref<boolean>
+  isUpdatingRoom: Ref<boolean>
+  isDeletingRoom: Ref<boolean>
+  room: Ref<ChatRoomDetailRead | null>
+  messages: Ref<ChatMessageRead[]>
+  members: Ref<ChatRoomMemberRead[]>
+  hasMoreHistory: Ref<boolean>
+  newMessageTick: Ref<number>
+  connectionState: Ref<ChatConnectionState>
+  startConnecting: (password?: string) => Promise<void>
+  loadOlderMessages: () => Promise<void>
+  sendMessage: (content: string) => void
+  updateMessage: (messageId: number, content: string) => Promise<boolean>
+  deleteMessage: (messageId: number) => Promise<void>
+  updateRoom: (data: ChatRoomUpdate) => Promise<boolean>
+  deleteRoom: () => Promise<boolean>
+  setDisplayName: (displayName: string) => Promise<boolean>
+  kickMember: (userId: number) => Promise<void>
+  unbanMember: (userId: number) => Promise<void>
+  isOwnMessage: (message: ChatMessageRead) => boolean
+  canEditMessage: (message: ChatMessageRead) => boolean
+  canDeleteMessage: (message: ChatMessageRead) => boolean
+}
+
+export function useChatRoom(roomId: number): UseChatRoomReturn {
+  const authStore = useAuthStore()
+
+  const isLoadingRoom = ref(true)
+  const isLoadingMessages = ref(false)
+  const isLoadingOlder = ref(false)
+  const isSettingName = ref(false)
+  const isLoadingMembers = ref(false)
+  const isSubmittingEdit = ref(false)
+  const isUpdatingRoom = ref(false)
+  const isDeletingRoom = ref(false)
+
+  const room = ref<ChatRoomDetailRead | null>(null)
+  const messages = ref<ChatMessageRead[]>([])
+  const members = ref<ChatRoomMemberRead[]>([])
+  const hasMoreHistory = ref(true)
+  const connectionState = ref<ChatConnectionState>('idle')
+  /** 只在收到「即時新訊息」時遞增；跟 loadOlderMessages() 的陣列變動區分開，view 層只靠這個決定要不要自動捲到底 */
+  const newMessageTick = ref(0)
+
+  let socket: WebSocket | null = null
+  // 確保「暱稱設定成功後補拉一次」只會在真正剛加入（第一次拿到暱稱）時觸發一次，
+  // 之後修改暱稱、或 member_list_changed 之類的重新整理都不會重複觸發。
+  let hasFetchedInitialRoomData = false
+  // fetchRoom() 尚未回來、元件已卸載時不能再 connect()：onUnmounted 的 disconnect() 執行當下
+  // socket 還沒被賦值，之後才連上的 WebSocket 永遠不會被關閉，會一直佔用「在線」名額直到逾時。
+  const startConnectingGuard = useAsyncGuard()
+
+  const fetchRoom = async (): Promise<boolean> => {
+    isLoadingRoom.value = true
+    try {
+      const res = await chatRoomAPI.getById(roomId)
+      if (res.result) {
+        room.value = res.data
+        return true
+      }
+      ElMessage.error(res.message || '找不到聊天室')
+      return false
+    } catch (error) {
+      showComposableApiErrorToast(error, '載入聊天室失敗')
+      return false
+    } finally {
+      isLoadingRoom.value = false
+    }
+  }
+
+  const fetchLatestMessages = async (): Promise<void> => {
+    isLoadingMessages.value = true
+    try {
+      const res = await chatMessageAPI.list(roomId, { limit: CHAT_MESSAGE_PAGE_SIZE })
+      if (res.result) {
+        // 後端回傳依 id 由新到舊，畫面要由舊到新顯示，故 reverse
+        messages.value = [...res.data].reverse()
+        hasMoreHistory.value = res.data.length === CHAT_MESSAGE_PAGE_SIZE
+        newMessageTick.value += 1 // 初次載入歷史訊息，view 層比照新訊息捲到底
+      }
+    } catch (error) {
+      showComposableApiErrorToast(error, '載入歷史訊息失敗')
+    } finally {
+      isLoadingMessages.value = false
+    }
+  }
+
+  const fetchMembers = async (): Promise<void> => {
+    isLoadingMembers.value = true
+    try {
+      const res = await chatRoomAPI.listMembers(roomId)
+      if (res.result) {
+        members.value = res.data
+      }
+    } catch (error) {
+      showComposableApiErrorToast(error, '載入成員清單失敗')
+    } finally {
+      isLoadingMembers.value = false
+    }
+  }
+
+  /** 收到後端的 joined 事件（authorize_and_join 已 commit）才拉歷史訊息／成員清單，見檔案開頭說明 */
+  const fetchInitialRoomData = (): void => {
+    if (hasFetchedInitialRoomData) return
+    hasFetchedInitialRoomData = true
+    void fetchLatestMessages()
+    void fetchMembers()
+  }
+
+  const loadOlderMessages = async (): Promise<void> => {
+    if (!hasMoreHistory.value || isLoadingOlder.value || messages.value.length === 0) return
+    isLoadingOlder.value = true
+    try {
+      const oldestId = messages.value[0]!.id
+      const res = await chatMessageAPI.list(roomId, {
+        before_id: oldestId,
+        limit: CHAT_MESSAGE_PAGE_SIZE,
+      })
+      if (res.result) {
+        hasMoreHistory.value = res.data.length === CHAT_MESSAGE_PAGE_SIZE
+        messages.value = [...[...res.data].reverse(), ...messages.value]
+      }
+    } catch (error) {
+      showComposableApiErrorToast(error, '載入更多訊息失敗')
+    } finally {
+      isLoadingOlder.value = false
+    }
+  }
+
+  const upsertMessage = (message: ChatMessageRead): void => {
+    if (messages.value.some((item) => item.id === message.id)) return
+    messages.value.push(message)
+    newMessageTick.value += 1
+  }
+
+  // 編輯／刪除都走 REST，自己的操作也會透過既有 WS 頻道廣播回來，交給這兩個 handler 統一套用，
+  // 不在 updateMessage／deleteMessage 成功後另外手動改 messages，避免跟 WS 收到的版本打架
+  const handleMessageUpdated = (message: ChatMessageRead): void => {
+    const index = messages.value.findIndex((item) => item.id === message.id)
+    if (index === -1) return // 不在目前已載入範圍（例如尚未載入的更舊訊息），忽略
+    messages.value[index] = message
+  }
+
+  const handleMessageDeleted = (patch: ChatMessagePatch): void => {
+    const target = messages.value.find((item) => item.id === patch.id)
+    if (!target) return
+    target.content = patch.content
+    target.is_deleted = patch.is_deleted
+    target.updated_at = patch.updated_at
+  }
+
+  const handleRealtimeMessage = (raw: string): void => {
+    let parsed: ChatEvent
+    try {
+      parsed = JSON.parse(raw) as ChatEvent
+    } catch (error) {
+      console.warn('[useChatRoom] 收到無法解析的即時訊息', error)
+      return
+    }
+    if (parsed.event === 'joined') {
+      fetchInitialRoomData()
+      return
+    }
+    if (parsed.event === 'message_created') {
+      upsertMessage(parsed.data as ChatMessageRead)
+      return
+    }
+    if (parsed.event === 'message_updated') {
+      handleMessageUpdated(parsed.data as ChatMessageRead)
+      return
+    }
+    if (parsed.event === 'message_deleted') {
+      handleMessageDeleted(parsed.data as ChatMessagePatch)
+      return
+    }
+    if (parsed.event === 'member_list_changed') {
+      void fetchMembers()
+      return
+    }
+    if (parsed.event === 'online_count_changed') {
+      const data = parsed.data as ChatRoomOnlineCountChanged
+      if (room.value) {
+        room.value.online_count = data.online_count
+        room.value.online_user_ids = data.online_user_ids
+      }
+      return
+    }
+    // error 事件只提示、不中斷連線（例如發言太快、尚未設定暱稱）
+    ElMessage.warning((parsed.data as { message: string }).message)
+  }
+
+  const connect = (password?: string): void => {
+    connectionState.value = 'connecting'
+    // 密碼放在 WS URL query string：瀏覽器原生 WebSocket API 不支援自訂 header，沒有其他管道
+    // 能在 handshake 階段夾帶密碼。已知風險並刻意接受，不在這個 release 重新設計協議（會牽動
+    // 後端同步改動）：後端已針對 origin server access log 曝光面用 nginx no_query log format
+    // 緩解；瀏覽器連線紀錄（history）、上游/中介層可能留下的存取紀錄等其他管道則尚未處理。
+    // 完整決策紀錄見後端 repo 的 docs/decisions/known-design-decisions.md 對應條目。
+    const query = password ? `?password=${encodeURIComponent(password)}` : ''
+    socket = new WebSocket(buildWebSocketUrl(`/v1/chat/rooms/${roomId}/ws${query}`))
+
+    socket.onopen = () => {
+      connectionState.value = 'open'
+      // 歷史訊息／成員清單改成收到 joined 事件才拉，見檔案開頭說明；onopen 只負責畫面狀態切換。
+    }
+    socket.onmessage = (event: MessageEvent<string>) => handleRealtimeMessage(event.data)
+    socket.onerror = () => {
+      console.warn('[useChatRoom] WebSocket 連線發生錯誤')
+    }
+    socket.onclose = (event: CloseEvent) => {
+      socket = null
+      const wasConnecting = connectionState.value === 'connecting'
+
+      if (event.code === CHAT_WS_CLOSE_BANNED) {
+        connectionState.value = 'banned'
+        ElMessage.error('您已被移出此聊天室')
+      } else if (event.code === CHAT_WS_CLOSE_PASSWORD_INCORRECT) {
+        connectionState.value = 'password_required'
+        ElMessage.error('密碼錯誤')
+      } else if (event.code === 1008) {
+        connectionState.value = wasConnecting ? 'password_required' : 'closed'
+        ElMessage.error('無法連線到此聊天室')
+      } else if (event.code === 1013) {
+        connectionState.value = 'closed'
+        ElMessage.warning('連線人數已滿或操作過於頻繁，請稍後再試')
+      } else if (event.code === 1001) {
+        connectionState.value = 'closed'
+        ElMessage.info('此聊天室已被房主刪除')
+      } else {
+        connectionState.value = 'closed'
+        if (event.code !== 1000 && !wasConnecting) {
+          ElMessage.info('已離開聊天室')
+        }
+      }
+    }
+  }
+
+  const disconnect = (): void => {
+    socket?.close()
+    socket = null
+  }
+
+  const startConnecting = async (password?: string): Promise<void> => {
+    const result = await startConnectingGuard.run(() => fetchRoom())
+    if (!result.ok) return
+    const ok = result.value
+    if (!ok || !room.value) return
+    if (room.value.is_banned) {
+      connectionState.value = 'banned'
+      return
+    }
+    if (!room.value.is_public && !password) {
+      connectionState.value = 'password_required'
+      return
+    }
+    connect(password)
+  }
+
+  const sendMessage = (content: string): void => {
+    if (!socket || connectionState.value !== 'open') {
+      ElMessage.warning('尚未連線，無法送出訊息')
+      return
+    }
+    socket.send(JSON.stringify({ content }))
+  }
+
+  const updateMessage = async (messageId: number, content: string): Promise<boolean> => {
+    isSubmittingEdit.value = true
+    try {
+      const res = await chatMessageAPI.update(roomId, messageId, { content })
+      if (!res.result) {
+        ElMessage.error(res.message || '修改失敗')
+        return false
+      }
+      ElMessage.success('修改成功')
+      return true
+    } catch (error) {
+      showComposableApiErrorToast(error, '修改失敗')
+      return false
+    } finally {
+      isSubmittingEdit.value = false
+    }
+  }
+
+  const deleteMessage = async (messageId: number): Promise<void> => {
+    await confirmAndDelete(
+      async () => {
+        const res = await chatMessageAPI.delete(roomId, messageId)
+        if (!res.result) {
+          ElMessage.error(res.message || '刪除失敗')
+          return false
+        }
+        return true
+      },
+      {
+        message: '確定要刪除這則訊息嗎？',
+        successMessage: '已刪除訊息',
+      },
+    )
+  }
+
+  const updateRoom = async (data: ChatRoomUpdate): Promise<boolean> => {
+    isUpdatingRoom.value = true
+    try {
+      const res = await chatRoomAPI.update(roomId, data)
+      if (!res.result) {
+        ElMessage.error(res.message || '修改房間設定失敗')
+        return false
+      }
+      if (data.name && room.value) room.value.name = data.name
+      ElMessage.success('房間設定已更新')
+      return true
+    } catch (error) {
+      showComposableApiErrorToast(error, '修改房間設定失敗')
+      return false
+    } finally {
+      isUpdatingRoom.value = false
+    }
+  }
+
+  // 僅房主可刪除聊天室（EditRoomDialog 本身已只在 room.is_owner 時掛載），刪除後由呼叫端
+  // （ChatRoomView）沿用 goBack() 導回聊天室列表，不在此另外處理導頁
+  const deleteRoom = async (): Promise<boolean> => {
+    isDeletingRoom.value = true
+    try {
+      return await confirmAndDelete(
+        async () => {
+          const res = await chatRoomAPI.delete(roomId)
+          if (!res.result) {
+            ElMessage.error(res.message || '刪除聊天室失敗')
+            return false
+          }
+          return true
+        },
+        {
+          title: '刪除聊天室確認',
+          message: '確定要刪除此聊天室嗎？刪除後所有訊息與成員紀錄都會一併移除，且無法復原。',
+          successMessage: '聊天室已刪除',
+          messageBoxOptions: { confirmButtonText: '刪除聊天室' },
+        },
+      )
+    } finally {
+      isDeletingRoom.value = false
+    }
+  }
+
+  const setDisplayName = async (displayName: string): Promise<boolean> => {
+    isSettingName.value = true
+    try {
+      const res = await chatRoomAPI.setDisplayName(roomId, { display_name: displayName })
+      if (!res.result) {
+        ElMessage.error(res.message || '設定暱稱失敗')
+        return false
+      }
+      if (room.value) room.value.my_display_name = displayName
+      // 正常情況下 joined 事件早就觸發過補拉了（設定暱稱這個操作本身需要人工互動，
+      // 一定晚於 WS joined 事件抵達）；這裡只是防禦性保底，避免極端情況下 WS 訊息遺失。
+      fetchInitialRoomData()
+      ElMessage.success('暱稱設定成功')
+      return true
+    } catch (error) {
+      showComposableApiErrorToast(error, '設定暱稱失敗')
+      return false
+    } finally {
+      isSettingName.value = false
+    }
+  }
+
+  // 踢人／解封成功後不主動呼叫 fetchMembers：後端會透過 WS 廣播 member_list_changed，
+  // 操作者自己的連線也會收到，交給 handleRealtimeMessage 統一處理，避免重複打一次 API
+  const kickMember = async (userId: number): Promise<void> => {
+    await confirmAndDelete(
+      async () => {
+        const res = await chatRoomAPI.kickMember(roomId, userId)
+        if (!res.result) {
+          ElMessage.error(res.message || '移除成員失敗')
+          return false
+        }
+        return true
+      },
+      {
+        message: '確定要將此成員移出聊天室嗎？',
+        successMessage: '已移除成員',
+      },
+    )
+  }
+
+  const unbanMember = async (userId: number): Promise<void> => {
+    await confirmAndDelete(
+      async () => {
+        const res = await chatRoomAPI.unbanMember(roomId, userId)
+        if (!res.result) {
+          ElMessage.error(res.message || '解除封鎖失敗')
+          return false
+        }
+        return true
+      },
+      {
+        title: '解除封鎖確認',
+        message: '確定要解除此成員的封鎖嗎？解除後對方可重新以密碼加入此聊天室。',
+        successMessage: '已解除封鎖',
+        messageBoxOptions: { type: 'warning', confirmButtonText: '解除封鎖' },
+      },
+    )
+  }
+
+  const isOwnMessage = (message: ChatMessageRead): boolean => message.user_id === authStore.user?.id
+
+  // 房主／admin 可代刪不當發言（不限時間），對齊後端 is_privileged 判斷
+  const isPrivilegedMember = (): boolean => Boolean(room.value?.is_owner) || authStore.isAdmin
+
+  const canEditMessage = (message: ChatMessageRead): boolean => {
+    if (message.is_deleted || !isOwnMessage(message)) return false
+    const windowMs = CHAT_MESSAGE_EDIT_WINDOW_MINUTES * 60 * 1000
+    return Date.now() - new Date(message.created_at).getTime() <= windowMs
+  }
+
+  const canDeleteMessage = (message: ChatMessageRead): boolean => {
+    if (message.is_deleted) return false
+    return isOwnMessage(message) || isPrivilegedMember()
+  }
+
+  onMounted(() => {
+    void startConnecting(consumePendingRoomPassword(roomId))
+  })
+
+  onUnmounted(() => {
+    disconnect()
+  })
+
+  return {
+    isLoadingRoom,
+    isLoadingMessages,
+    isLoadingOlder,
+    isSettingName,
+    isLoadingMembers,
+    isSubmittingEdit,
+    isUpdatingRoom,
+    isDeletingRoom,
+    room,
+    messages,
+    members,
+    hasMoreHistory,
+    newMessageTick,
+    connectionState,
+    startConnecting,
+    loadOlderMessages,
+    sendMessage,
+    updateMessage,
+    deleteMessage,
+    updateRoom,
+    deleteRoom,
+    setDisplayName,
+    kickMember,
+    unbanMember,
+    isOwnMessage,
+    canEditMessage,
+    canDeleteMessage,
+  }
+}

@@ -114,4 +114,25 @@ describe('useEmailVerification', () => {
     expect(state.countdown.value).toBe(5)
     expect(mocks.push).not.toHaveBeenCalled()
   })
+
+  it('API 回應前就離開頁面：回應成功也不會啟動倒數或背景導向', async () => {
+    mocks.route.query = { token: 'verify-token' }
+    let resolveVerify: (value: boolean) => void = () => {}
+    mocks.verifyEmail.mockImplementationOnce(
+      () =>
+        new Promise<boolean>((resolve) => {
+          resolveVerify = resolve
+        }),
+    )
+
+    const { state, unmount } = mountEmailVerification()
+    unmount()
+    resolveVerify(true)
+    await flushPromises()
+
+    expect(state.status.value).toBe('loading')
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(state.countdown.value).toBe(5)
+    expect(mocks.push).not.toHaveBeenCalled()
+  })
 })

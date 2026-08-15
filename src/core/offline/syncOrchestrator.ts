@@ -6,6 +6,10 @@
  *
  * 這是全站唯一自動觸發背景同步的地方：各模組 useXSync.ts composable 不再各自於
  * onMounted／shouldUseOnlinePath 變動時重複觸發，避免每次進頁面都打一次 API。
+ *
+ * 各模組的 push/pull 函式不在這裡 import——core 對 feature 只允許 type-only 反向依賴
+ * （見 db.ts 開頭註解）。各 feature 改為在自己的 offline/registerSync.ts 呼叫下面的
+ * registerModuleSync() 自行註冊，這裡只保有 registry 與比對邏輯。
  */
 import { useAuthStore } from '@/stores/auth'
 import { useServerAvailabilityStore } from '@/stores/serverAvailability'
@@ -15,53 +19,7 @@ import { offlineDb } from './db'
 import { syncStatusAPI, type SyncStatusItem } from './syncStatusApi'
 import { isPwaStandaloneNow } from './useIsPwaStandalone'
 
-import {
-  SYNC_MODULE_KEY as BODY_METRIC_META_KEY,
-  syncFromServer as syncBodyMetricFromServer,
-} from '@/features/body-metric/offline/pullSync'
-import { pushAllPendingBodyMetric } from '@/features/body-metric/offline/pushQueue'
-import {
-  SYNC_MODULE_KEY as FOOD_CATALOG_META_KEY,
-  syncFromServer as syncFoodCatalogFromServer,
-} from '@/features/food-library/offline/pullSync'
-import { pushAllPendingFood } from '@/features/food-library/offline/pushQueue'
-import {
-  SYNC_MODULE_KEY as EXERCISE_CATALOG_META_KEY,
-  syncFromServer as syncExerciseCatalogFromServer,
-} from '@/features/exercise-library/offline/pullSync'
-import { pushAllPendingExercises } from '@/features/exercise-library/offline/pushQueue'
-import {
-  SYNC_MODULE_KEY as DIET_LOG_META_KEY,
-  syncFromServer as syncDietLogFromServer,
-} from '@/features/diet-log/offline/pullSync'
-import { pushAllPendingDietLogs } from '@/features/diet-log/offline/pushQueue'
-import {
-  SYNC_MODULE_KEY as WORKOUT_LOG_META_KEY,
-  syncFromServer as syncWorkoutLogFromServer,
-} from '@/features/workout-log/offline/pullSync'
-import { pushAllPendingWorkoutLogs } from '@/features/workout-log/offline/pushQueue'
-import {
-  ensureCategoryLinksRepaired as ensureFinanceCategoryLinksRepaired,
-  SYNC_MODULE_KEY as FINANCE_ACCOUNT_META_KEY,
-  SYNC_MODULE_KEY_BUDGET as FINANCE_BUDGET_META_KEY,
-  SYNC_MODULE_KEY_CATEGORY as FINANCE_CATEGORY_META_KEY,
-  SYNC_MODULE_KEY_GOAL as FINANCE_GOAL_META_KEY,
-  SYNC_MODULE_KEY_TRANSACTION as FINANCE_TRANSACTION_META_KEY,
-  syncBudgetFromServer as syncFinanceBudgetFromServer,
-  syncCategoryFromServer as syncFinanceCategoryFromServer,
-  syncFromServer as syncFinanceAccountFromServer,
-  syncGoalFromServer as syncFinanceGoalFromServer,
-  syncTransactionFromServer as syncFinanceTransactionFromServer,
-} from '@/features/finance/offline/pullSync'
-import {
-  pushAllPendingAccounts as pushAllPendingFinanceAccounts,
-  pushAllPendingBudgets as pushAllPendingFinanceBudgets,
-  pushAllPendingCategories as pushAllPendingFinanceCategories,
-  pushAllPendingGoals as pushAllPendingFinanceGoals,
-  pushAllPendingTransactions as pushAllPendingFinanceTransactions,
-} from '@/features/finance/offline/pushQueue'
-
-interface ModuleSyncSub {
+export interface ModuleSyncSub {
   /** 本機 sync_meta 游標鍵 */
   metaKey: string
   /** 對應後端 SyncStatusSubItem.key（"account"／"category"／"budget"／"goal"／"transaction"）；
@@ -70,7 +28,7 @@ interface ModuleSyncSub {
   syncFromServer: () => Promise<void>
 }
 
-interface ModuleSyncEntry {
+export interface ModuleSyncEntry {
   /** 大多模組只有一個子項目；Finance 底下有 5 張獨立資料表，各自一組 metaKey + syncFromServer，
    *  各自依自己的 subResourceKey 對應的檢查點獨立判斷要不要拉，不會因為其中一張表異動
    *  （通常是交易，異動最頻繁）就連帶把其餘幾乎不動的表也重新整批拉一次。 */
@@ -84,84 +42,13 @@ interface ModuleSyncEntry {
   requiresPwaStandalone?: boolean
 }
 
-/** Finance 底下有 5 個獨立子項目（帳戶/分類/預算/目標/交易），對外只有一個 ModuleCode.FINANCE。
- *  依 FK 依賴順序處理：Account／Category 是互相獨立的根節點，Budget／Goal 依賴它們，
- *  Transaction 依賴 Account／Category 且獨立於 Budget／Goal，所以排最後。任一子項目失敗不擋
- *  其餘子項目（各自內部已有自己的 try 語意，這裡只是循序呼叫）。push 一律全推，跟「哪張表需要
- *  pull」的判斷無關——本機待送出草稿不管伺服器端有沒有更新都該送。 */
-async function pushAllPendingFinance(): Promise<{ networkDown: boolean }> {
-  const pushers = [
-    pushAllPendingFinanceAccounts,
-    pushAllPendingFinanceCategories,
-    pushAllPendingFinanceBudgets,
-    pushAllPendingFinanceGoals,
-    pushAllPendingFinanceTransactions,
-  ]
-  for (const push of pushers) {
-    const result = await push()
-    if (result.networkDown) return { networkDown: true }
-  }
-  return { networkDown: false }
-}
+const moduleSyncRegistry: Partial<Record<SystemModuleCode, ModuleSyncEntry>> = {}
 
-const MODULE_SYNC_TABLE: Partial<Record<SystemModuleCode, ModuleSyncEntry>> = {
-  [SystemModuleCode.BODY_METRIC]: {
-    subs: [{ metaKey: BODY_METRIC_META_KEY, syncFromServer: syncBodyMetricFromServer }],
-    pushPending: pushAllPendingBodyMetric,
-    requiresPwaStandalone: true,
-  },
-  [SystemModuleCode.FOOD_LIB]: {
-    subs: [{ metaKey: FOOD_CATALOG_META_KEY, syncFromServer: syncFoodCatalogFromServer }],
-    pushPending: pushAllPendingFood,
-    requiresPwaStandalone: true,
-  },
-  [SystemModuleCode.EXERCISE_LIB]: {
-    subs: [{ metaKey: EXERCISE_CATALOG_META_KEY, syncFromServer: syncExerciseCatalogFromServer }],
-    pushPending: pushAllPendingExercises,
-    requiresPwaStandalone: true,
-  },
-  [SystemModuleCode.DIET_LOG]: {
-    subs: [{ metaKey: DIET_LOG_META_KEY, syncFromServer: syncDietLogFromServer }],
-    pushPending: pushAllPendingDietLogs,
-    requiresPwaStandalone: true,
-  },
-  [SystemModuleCode.WORKOUT_LOG]: {
-    subs: [{ metaKey: WORKOUT_LOG_META_KEY, syncFromServer: syncWorkoutLogFromServer }],
-    pushPending: pushAllPendingWorkoutLogs,
-    requiresPwaStandalone: true,
-  },
-  [SystemModuleCode.FINANCE]: {
-    subs: [
-      {
-        metaKey: FINANCE_ACCOUNT_META_KEY,
-        subResourceKey: 'account',
-        syncFromServer: syncFinanceAccountFromServer,
-      },
-      {
-        metaKey: FINANCE_CATEGORY_META_KEY,
-        subResourceKey: 'category',
-        syncFromServer: syncFinanceCategoryFromServer,
-      },
-      {
-        metaKey: FINANCE_BUDGET_META_KEY,
-        subResourceKey: 'budget',
-        syncFromServer: syncFinanceBudgetFromServer,
-      },
-      {
-        metaKey: FINANCE_GOAL_META_KEY,
-        subResourceKey: 'goal',
-        syncFromServer: syncFinanceGoalFromServer,
-      },
-      {
-        metaKey: FINANCE_TRANSACTION_META_KEY,
-        subResourceKey: 'transaction',
-        syncFromServer: syncFinanceTransactionFromServer,
-      },
-    ],
-    pushPending: pushAllPendingFinance,
-    ensureRepaired: ensureFinanceCategoryLinksRepaired,
-    requiresPwaStandalone: true,
-  },
+/** 各 feature 在自己的 offline/registerSync.ts 呼叫，由 routes.ts 以 side-effect import
+ *  在 App 啟動時（router 建立階段）觸發，保證早於 useAppBootstrapSync.ts 第一次呼叫
+ *  checkAndSyncAllModules()。 */
+export function registerModuleSync(code: SystemModuleCode, entry: ModuleSyncEntry): void {
+  moduleSyncRegistry[code] = entry
 }
 
 /** latestUpdatedAt 為 null 代表伺服器端尚無資料；游標不存在或落後於伺服器才需要同步 */
@@ -180,9 +67,26 @@ function resolveLatestUpdatedAt(item: SyncStatusItem, sub: ModuleSyncSub): strin
   return match?.latest_updated_at ?? null
 }
 
+/** dev 模式下每個模組只警告一次，避免漏掛 offline/registerSync.ts 卻完全無聲；
+ *  不影響 production 行為，未註冊的模組維持原本「靜默略過」語意（伺服器回傳但前端還沒
+ *  支援的新模組本來就該安靜跳過，不是錯誤）。 */
+const warnedMissingModules = new Set<SystemModuleCode>()
+
+function warnIfMissingRegistration(module: SystemModuleCode): void {
+  if (!import.meta.env.DEV || warnedMissingModules.has(module)) return
+  warnedMissingModules.add(module)
+  console.warn(
+    `[syncOrchestrator] 模組 ${module} 沒有呼叫 registerModuleSync()，同步會被靜默略過，` +
+      `檢查對應 feature 的 offline/registerSync.ts 是否有被 routes.ts import。`,
+  )
+}
+
 async function syncModuleIfNeeded(item: SyncStatusItem): Promise<void> {
-  const entry = MODULE_SYNC_TABLE[item.module]
-  if (!entry) return
+  const entry = moduleSyncRegistry[item.module]
+  if (!entry) {
+    warnIfMissingRegistration(item.module)
+    return
+  }
   if (entry.requiresPwaStandalone && !isPwaStandaloneNow()) return
 
   const syncSettingsStore = useSyncSettingsStore()
@@ -206,10 +110,10 @@ async function syncModuleIfNeeded(item: SyncStatusItem): Promise<void> {
   }
 }
 
-/** MODULE_SYNC_TABLE 目前每個模組都是 requiresPwaStandalone: true；非 PWA 裝置打這支 checkpoint
+/** 目前註冊的模組全部都是 requiresPwaStandalone: true；非 PWA 裝置打這支 checkpoint
  *  API 不會有任何模組真的動作，純粹是白打一次網路請求。若未來加入不需要 PWA 的模組，這裡會自動放行。 */
 function hasPwaIndependentModule(): boolean {
-  return Object.values(MODULE_SYNC_TABLE).some((entry) => !entry?.requiresPwaStandalone)
+  return Object.values(moduleSyncRegistry).some((entry) => !entry?.requiresPwaStandalone)
 }
 
 /** 未登入時略過（避免對 checkpoint 端點打出必然失敗的 401）；非 PWA 裝置且沒有不需要 PWA 的模組時

@@ -61,6 +61,7 @@ const tabs: Array<{ key: FinanceTab; label: string; icon: string }> = [
         <span v-else>{{ tab.icon }}</span>
         {{ tab.label }}
       </button>
+      <FinanceAmountVisibilityToggle />
     </div>
   </BaseCard>
 </template>

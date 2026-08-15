@@ -7,10 +7,20 @@
  */
 import { localIdFromClientUuid } from '@/core/offline/localId'
 import { offlineDb } from '@/core/offline/db'
+import { createMirrorTableHelpers } from '@/core/offline/createMirrorTableHelpers'
 import { financeCategoryAPI } from '../api/categories'
 import { hasCategoryReference as hasBudgetCategoryReference } from './budgetRepository'
 import { DEFAULT_CATEGORIES } from './defaultCategories'
-import type { FinanceCategoryMirrorRecord, OfflineCategoryInput } from './types'
+import type {
+  FinanceCategoryMirrorRecord,
+  FinanceCategorySyncStatus,
+  OfflineCategoryInput,
+} from './types'
+
+const tableHelpers = createMirrorTableHelpers<
+  FinanceCategoryMirrorRecord,
+  FinanceCategorySyncStatus
+>(offlineDb.financeCategoryMirror)
 
 /** 打 listDefaults() 拿伺服器真正的系統分類；失敗（真的離線、或伺服器暫時不可用）回傳 null。 */
 async function fetchRealSystemCategories(): Promise<FinanceCategoryMirrorRecord[] | null> {
@@ -240,16 +250,9 @@ export async function deleteCategory(clientUuid: string): Promise<void> {
   await offlineDb.financeCategoryMirror.update(clientUuid, { syncStatus: 'pending_delete' })
 }
 
-export async function listPending(): Promise<FinanceCategoryMirrorRecord[]> {
-  return offlineDb.financeCategoryMirror.where('syncStatus').notEqual('synced').toArray()
-}
+export const listPending = tableHelpers.listPending
 
-export async function setStatus(
-  clientUuid: string,
-  syncStatus: FinanceCategoryMirrorRecord['syncStatus'],
-): Promise<void> {
-  await offlineDb.financeCategoryMirror.update(clientUuid, { syncStatus })
-}
+export const setStatus = tableHelpers.setStatus
 
 /** Push 成功後：原地把這筆標成 synced，帶入伺服器權威值（含解析後的 parentServerId，清空
  *  parentClientUuid），不刪除——鏡像要永久留著 */
@@ -275,10 +278,6 @@ export async function markSynced(
 }
 
 /** Pull sync／線上直送成功後直接映射寫入用：整列覆蓋 */
-export async function upsertFromServer(record: FinanceCategoryMirrorRecord): Promise<void> {
-  await offlineDb.financeCategoryMirror.put(record)
-}
+export const upsertFromServer = tableHelpers.upsertFromServer
 
-export async function removeRecord(clientUuid: string): Promise<void> {
-  await offlineDb.financeCategoryMirror.delete(clientUuid)
-}
+export const removeRecord = tableHelpers.removeRecord

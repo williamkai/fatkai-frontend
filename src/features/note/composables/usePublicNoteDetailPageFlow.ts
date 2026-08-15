@@ -21,28 +21,28 @@ export function usePublicNoteDetailPageFlow(): UsePublicNoteDetailPageFlowReturn
   const note = ref<NotePublicRead | null>(null)
   const { isLoading, getPublicNote } = usePublicNote()
   const { toc, extractFromMarkdown, scrollToHeading } = useNoteMarkdownToc()
-  let requestSequence = 0
-  let isUnmounted = false
+  const guard = useAsyncGuard()
 
   const fetchNoteData = async (routeParam: unknown): Promise<void> => {
-    const requestId = ++requestSequence
     note.value = null
     toc.value = []
 
-    const id = parseNoteRouteId(routeParam)
-    if (id === null) {
-      if (!isUnmounted && requestId === requestSequence) {
-        void router.push({ name: 'PublicNoteList' })
-      }
+    // 整段（含同步的 id 驗證分支）都包進 run()，理由同 useNoteDetailPageFlow.ts。
+    const result = await guard.run(async () => {
+      const id = parseNoteRouteId(routeParam)
+      if (id === null) return { kind: 'invalid' as const }
+      return { kind: 'loaded' as const, data: await getPublicNote(id) }
+    })
+    if (!result.ok) return
+
+    if (result.value.kind === 'invalid') {
+      void router.push({ name: 'PublicNoteList' })
       return
     }
-    const data = await getPublicNote(id)
 
-    if (isUnmounted || requestId !== requestSequence) return
-
-    if (data) {
-      note.value = data
-      extractFromMarkdown(data.content)
+    if (result.value.data) {
+      note.value = result.value.data
+      extractFromMarkdown(result.value.data.content)
     } else {
       void router.push({ name: 'PublicNoteList' })
     }
@@ -63,11 +63,6 @@ export function usePublicNoteDetailPageFlow(): UsePublicNoteDetailPageFlowReturn
     },
     { immediate: true },
   )
-
-  onUnmounted(() => {
-    isUnmounted = true
-    requestSequence += 1
-  })
 
   return {
     note,

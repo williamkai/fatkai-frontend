@@ -112,7 +112,7 @@ const presetButtonClass = (id: DietMacroPresetId): string => {
               </el-select>
             </el-form-item>
 
-            <el-form-item label="生日" class="min-w-0">
+            <el-form-item label="生日" class="min-w-0" required>
               <div
                 class="relative w-full h-10 bg-gray-50/50 dark:bg-zinc-900/30 rounded-xl border border-dashed border-gray-200 dark:border-zinc-700/50"
               >
@@ -154,24 +154,6 @@ const presetButtonClass = (id: DietMacroPresetId): string => {
         </template>
 
         <template v-else-if="profileStep === 2">
-          <el-form-item label="使用目的">
-            <el-select
-              id="onboarding-purpose"
-              v-model="profileForm.purpose"
-              name="purpose"
-              aria-label="使用目的"
-              placeholder="您使用本系統的主要目標"
-              class="w-full"
-            >
-              <el-option label="減脂" value="lose_fat" />
-              <el-option label="增肌" value="gain_muscle" />
-              <el-option label="健康維持" value="maintain_health" />
-              <el-option label="提升運動表現" value="improve_performance" />
-            </el-select>
-          </el-form-item>
-        </template>
-
-        <template v-else-if="profileStep === 3">
           <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <el-form-item label="飲食目標">
               <el-select
@@ -239,7 +221,7 @@ const presetButtonClass = (id: DietMacroPresetId): string => {
           </el-form-item>
         </template>
 
-        <template v-else-if="profileStep === 4">
+        <template v-else-if="profileStep === 3">
           <p class="mb-3 text-sm text-gray-600 dark:text-gray-400">
             選擇飲食方式（可套用預設三大營養素比例）
           </p>

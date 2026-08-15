@@ -204,7 +204,7 @@ export function useFinanceTransactions(
   const mirrorRawList = ref<TransactionItem[]>([])
   const isMirrorReady = ref(false)
   let mirrorSubscription: Subscription | null = null
-  let mirrorGen = 0
+  const mirrorGuard = useAsyncGuard()
 
   onMounted(() => {
     if (!accessMode.shouldReadLocalMirror.value) return
@@ -215,15 +215,16 @@ export function useFinanceTransactions(
       return transactions
     }).subscribe({
       next: (records) => {
-        const gen = ++mirrorGen
-        void (async () => {
-          const mapped = (await Promise.all(records.map((r) => mirrorToItem(r)))).filter(
-            (item): item is TransactionItem => item !== null,
-          )
-          if (gen !== mirrorGen) return
-          mirrorRawList.value = mapped
-          isMirrorReady.value = true
-        })()
+        void mirrorGuard
+          .run(async () => {
+            const mapped = await Promise.all(records.map((r) => mirrorToItem(r)))
+            return mapped.filter((item): item is TransactionItem => item !== null)
+          })
+          .then((result) => {
+            if (!result.ok) return
+            mirrorRawList.value = result.value
+            isMirrorReady.value = true
+          })
       },
       error: (error) => {
         console.error('[finance] 讀取交易本地鏡像失敗', error)

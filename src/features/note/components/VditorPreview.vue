@@ -16,8 +16,7 @@ const themeStore = useThemeStore()
 const noteReaderStore = useNoteReaderStore()
 const previewLoadError = ref<string | null>(null)
 const isPreviewRendering = ref(false)
-let renderSequence = 0
-let isUnmounted = false
+const guard = useAsyncGuard()
 
 const contentStyle = computed(() => ({
   '--note-content-font-size': noteReaderStore.contentFontSize,
@@ -27,7 +26,6 @@ const contentStyle = computed(() => ({
 
 const renderPreview = async (): Promise<void> => {
   const host = previewRef.value
-  const renderId = ++renderSequence
 
   if (!host) return
 
@@ -42,30 +40,38 @@ const renderPreview = async (): Promise<void> => {
   host.append(renderTarget)
   isPreviewRendering.value = true
 
+  // previewRef.value === host 是 Vditor 特有的 DOM 節點身分檢查（template 重新渲染可能換掉
+  // 底層元素），useAsyncGuard 只負責「還是最新一次且元件尚未卸載」，兩者都要判斷才算「這次
+  // 仍然有效」；finally 統一收尾，不管走 try 還是 catch 都要能正確重置 isPreviewRendering。
+  let stale = false
   try {
-    await Vditor.preview(renderTarget, props.content, {
-      cdn: VDITOR_ASSET_CDN,
-      emojiPath: VDITOR_EMOJI_PATH,
-      mode: themeStore.isDark ? 'dark' : 'light',
-      theme: {
-        current: themeStore.isDark ? 'dark' : 'light',
-      },
-      hljs: {
-        style: getVditorCodeHighlightStyle(themeStore.isDark),
-        lineNumber: true,
-      },
-    })
+    const result = await guard.run(() =>
+      Vditor.preview(renderTarget, props.content, {
+        cdn: VDITOR_ASSET_CDN,
+        emojiPath: VDITOR_EMOJI_PATH,
+        mode: themeStore.isDark ? 'dark' : 'light',
+        theme: {
+          current: themeStore.isDark ? 'dark' : 'light',
+        },
+        hljs: {
+          style: getVditorCodeHighlightStyle(themeStore.isDark),
+          lineNumber: true,
+        },
+      }),
+    )
+    stale = !result.ok || previewRef.value !== host
   } catch (error) {
-    if (!isUnmounted && renderId === renderSequence && previewRef.value === host) {
+    stale = previewRef.value !== host
+    if (!stale) {
       console.warn('[Vditor preview]', error)
       previewLoadError.value = '筆記預覽載入失敗，已改為顯示原始 Markdown。'
     }
   } finally {
-    if (isUnmounted || renderId !== renderSequence || previewRef.value !== host) {
+    if (stale) {
       renderTarget.remove()
-      return
+    } else {
+      isPreviewRendering.value = false
     }
-    isPreviewRendering.value = false
   }
 }
 
@@ -83,11 +89,6 @@ watch(
     void renderPreview()
   },
 )
-
-onUnmounted(() => {
-  isUnmounted = true
-  renderSequence += 1
-})
 </script>
 
 <template>

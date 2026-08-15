@@ -5,6 +5,7 @@ import { createSystemModule } from '../test/fixtures'
 import AdminModuleSetting from './AdminModuleSetting.vue'
 
 const mocks = vi.hoisted(() => ({
+  grantModuleBulk: vi.fn(),
   openModuleEdit: vi.fn(),
   submitModuleAndClose: vi.fn(),
 }))
@@ -64,8 +65,31 @@ vi.mock('../composables/useAdminModule', () => ({
     openModuleEdit: mocks.openModuleEdit,
     showModuleDialog: ref(true),
     submitModuleAndClose: mocks.submitModuleAndClose,
+    isSavingBulkGrant: ref(false),
+    grantModuleBulk: mocks.grantModuleBulk,
   }),
 }))
+
+const GrantModuleToUsersDialogStub = defineComponent({
+  name: 'GrantModuleToUsersDialog',
+  props: {
+    modelValue: Boolean,
+    moduleCode: String,
+    moduleName: String,
+    isSubmitting: Boolean,
+  },
+  emits: ['update:modelValue', 'submit'],
+  setup(props, { emit }) {
+    return () =>
+      h('section', [
+        h('span', { 'data-test': 'grant-dialog-module' }, props.moduleCode),
+        h('button', {
+          'data-test': 'grant-dialog-submit',
+          onClick: () => emit('submit', [1, 2]),
+        }),
+      ])
+  },
+})
 
 const ElTableColumnStub = defineComponent({
   name: 'ElTableColumn',
@@ -94,6 +118,7 @@ describe('AdminModuleSetting', () => {
           ElTable: SlotStub,
           ElTableColumn: ElTableColumnStub,
           ElTag: SlotStub,
+          GrantModuleToUsersDialog: GrantModuleToUsersDialogStub,
         },
       },
     })
@@ -119,6 +144,7 @@ describe('AdminModuleSetting', () => {
           ElTable: SlotStub,
           ElTableColumn: ElTableColumnStub,
           ElTag: SlotStub,
+          GrantModuleToUsersDialog: GrantModuleToUsersDialogStub,
         },
       },
     })
@@ -127,5 +153,32 @@ describe('AdminModuleSetting', () => {
     expect(codeInput).toBeDefined()
     await wrapper.get('[data-test="confirm"]').trigger('click')
     expect(mocks.submitModuleAndClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('點擊批量授權按鈕帶出正確模組，送出後呼叫 grantModuleBulk', async () => {
+    const wrapper = mount(AdminModuleSetting, {
+      global: {
+        stubs: {
+          BaseCard: SlotStub,
+          BaseFormDialog: BaseFormDialogStub,
+          BaseLoading: true,
+          ElForm: SlotStub,
+          ElFormItem: SlotStub,
+          ElIcon: true,
+          ElInput: ElInputStub,
+          ElSwitch: ElSwitchStub,
+          ElTable: SlotStub,
+          ElTableColumn: ElTableColumnStub,
+          ElTag: SlotStub,
+          GrantModuleToUsersDialog: GrantModuleToUsersDialogStub,
+        },
+      },
+    })
+
+    await wrapper.get('button[aria-label="批量授權模組 記帳理財"]').trigger('click')
+    expect(wrapper.find('[data-test="grant-dialog-module"]').text()).toBe('FINANCE')
+
+    await wrapper.get('[data-test="grant-dialog-submit"]').trigger('click')
+    expect(mocks.grantModuleBulk).toHaveBeenCalledWith('FINANCE', [1, 2])
   })
 })

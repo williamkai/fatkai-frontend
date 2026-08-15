@@ -7,9 +7,11 @@
  */
 import type { ProfileSnapshotRecord } from '@/core/offline/db'
 import { offlineDb } from '@/core/offline/db'
+import { createDraftDeleteHelper } from '@/core/offline/createDraftDeleteHelper'
+import { createMirrorTableHelpers } from '@/core/offline/createMirrorTableHelpers'
 
 import { calculateOfflineBmr } from './bmrCalculator'
-import type { BodyMetricMirrorRecord, OfflineBodyMetricInput } from './types'
+import type { BodyMetricMirrorRecord, BodyMetricSyncStatus, OfflineBodyMetricInput } from './types'
 
 function computeBmrFields(
   input: OfflineBodyMetricInput,
@@ -71,35 +73,25 @@ export async function updateDraft(
   return updated
 }
 
-export async function deleteDraft(clientUuid: string): Promise<void> {
-  const existing = await offlineDb.bodyMetricMirror.get(clientUuid)
-  if (!existing) return
-  if (existing.serverId == null) {
-    await offlineDb.bodyMetricMirror.delete(clientUuid)
-    return
-  }
-  await offlineDb.bodyMetricMirror.put({ ...existing, syncStatus: 'pending_delete' })
-}
+const tableHelpers = createMirrorTableHelpers<BodyMetricMirrorRecord, BodyMetricSyncStatus>(
+  offlineDb.bodyMetricMirror,
+)
+
+export const deleteDraft = createDraftDeleteHelper<BodyMetricMirrorRecord, BodyMetricSyncStatus>(
+  offlineDb.bodyMetricMirror,
+  'pending_delete',
+)
 
 export async function listMirrorRecords(): Promise<BodyMetricMirrorRecord[]> {
   return offlineDb.bodyMetricMirror.toArray()
 }
 
 /** 非 synced 狀態的列（pending_create/update/delete、conflict、blocked），供 push queue 與「待同步 N 筆」badge 使用 */
-export async function listPending(): Promise<BodyMetricMirrorRecord[]> {
-  return offlineDb.bodyMetricMirror.where('syncStatus').notEqual('synced').toArray()
-}
+export const listPending = tableHelpers.listPending
 
-export async function removeRecord(clientUuid: string): Promise<void> {
-  await offlineDb.bodyMetricMirror.delete(clientUuid)
-}
+export const removeRecord = tableHelpers.removeRecord
 
-export async function setDraftStatus(
-  clientUuid: string,
-  syncStatus: BodyMetricMirrorRecord['syncStatus'],
-): Promise<void> {
-  await offlineDb.bodyMetricMirror.update(clientUuid, { syncStatus })
-}
+export const setDraftStatus = tableHelpers.setStatus
 
 /** Push 成功後：原地把這筆標成 synced，帶入伺服器權威值，不刪除——鏡像要永久留著 */
 export async function markSynced(
@@ -125,6 +117,4 @@ export async function markSynced(
 }
 
 /** Pull sync 用：把伺服器抓回來的一筆寫進鏡像（新增或覆蓋），一律標成 synced。 */
-export async function upsertFromServer(record: BodyMetricMirrorRecord): Promise<void> {
-  await offlineDb.bodyMetricMirror.put(record)
-}
+export const upsertFromServer = tableHelpers.upsertFromServer

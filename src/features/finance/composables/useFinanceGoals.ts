@@ -109,7 +109,7 @@ export function useFinanceGoals(options?: UseFinanceGoalsOptions): UseFinanceGoa
   const mirrorAll = ref<GoalItem[]>([])
   const isMirrorReady = ref(false)
   let mirrorSubscription: Subscription | null = null
-  let mirrorGen = 0
+  const mirrorGuard = useAsyncGuard()
 
   onMounted(() => {
     if (!accessMode.shouldReadLocalMirror.value) return
@@ -119,14 +119,16 @@ export function useFinanceGoals(options?: UseFinanceGoalsOptions): UseFinanceGoa
       return goals
     }).subscribe({
       next: (goals) => {
-        const gen = ++mirrorGen
-        void (async () => {
-          const mapped = await Promise.all(goals.map((g) => mirrorToItem(g)))
-          const items = mapped.filter((item): item is GoalItem => item !== null)
-          if (gen !== mirrorGen) return
-          mirrorAll.value = items
-          isMirrorReady.value = true
-        })()
+        void mirrorGuard
+          .run(async () => {
+            const mapped = await Promise.all(goals.map((g) => mirrorToItem(g)))
+            return mapped.filter((item): item is GoalItem => item !== null)
+          })
+          .then((result) => {
+            if (!result.ok) return
+            mirrorAll.value = result.value
+            isMirrorReady.value = true
+          })
       },
       error: (error) => {
         console.error('[finance] 讀取目標本地鏡像失敗', error)
@@ -156,17 +158,15 @@ export function useFinanceGoals(options?: UseFinanceGoalsOptions): UseFinanceGoa
   })
 
   const onlineGoalsForBinding = ref<GoalItem[]>([])
-  let bindingFetchGen = 0
+  const bindingGuard = useAsyncGuard()
 
   /** 綁定帳戶用：不帶 status，取得全部目標以計算占用 */
   const fetchOnlineGoalsForBinding = async (): Promise<void> => {
-    const gen = ++bindingFetchGen
     try {
-      const res = await financeGoalAPI.list()
-      if (gen !== bindingFetchGen) return
-      if (res.result) onlineGoalsForBinding.value = res.data.items
+      const result = await bindingGuard.run(() => financeGoalAPI.list())
+      if (!result.ok) return
+      if (result.value.result) onlineGoalsForBinding.value = result.value.data.items
     } catch (error: unknown) {
-      if (gen !== bindingFetchGen) return
       showComposableApiErrorToast(error, '目標綁定資料載入失敗')
     }
   }
