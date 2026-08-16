@@ -19,6 +19,7 @@ export function useLoginFlow(): UseLoginFlowReturn {
   const router = useRouter()
   const authStore = useAuthStore()
   const { login, googleLogin, isLoading } = useAuth()
+  const guard = useAsyncGuard()
 
   const loginForm = reactive({
     username: '',
@@ -59,6 +60,9 @@ export function useLoginFlow(): UseLoginFlowReturn {
         // watch(isLoggedIn) 會在 wipe 完成前就觸發背景同步，可能把舊使用者殘留的本機草稿
         // 推送到新登入的帳號（見 docs/code-review 曾記錄的 F01 競態）。
         await ensureLocalMirrorOwnership(data.user.user_uuid)
+        // 元件可能在上面這段非同步清空跑完前就卸載（例如點了「還沒有帳號？點此註冊」導到別頁）；
+        // 沒有這個判斷會在使用者已經離開登入頁後才強制把畫面導回登入後頁面（見 M-02 code review）。
+        if (!guard.alive()) return
         authStore.loginSuccess(data)
         redirectAfterAuthLogin(data.user)
       } else {

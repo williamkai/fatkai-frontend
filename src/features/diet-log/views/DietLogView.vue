@@ -1,8 +1,18 @@
 <script setup lang="ts">
 import { MEAL_TYPE, MEAL_TYPE_LABEL, type MealType } from '../types'
 
-const { loading, dashboard, selectedDate, fetchDietData, updateLog, deleteLog, createBatchLog } =
-  useDietLog()
+const {
+  loading,
+  dashboard,
+  selectedDate,
+  fetchDietData,
+  updateLog,
+  deleteLog,
+  createBatchLog,
+  pendingCount,
+  isSyncing,
+  syncNow,
+} = useDietLog()
 
 const {
   isManagerVisible,
@@ -73,6 +83,21 @@ const handleUpdate = async (id: number, servingCount: number) => {
       theme="blue"
       layout="center"
     />
+
+    <div
+      v-if="pendingCount > 0"
+      class="flex items-center justify-between gap-2 rounded-xl border border-gray-200 bg-gray-50 px-4 py-2 text-xs text-gray-600 dark:border-zinc-700 dark:bg-zinc-900/50 dark:text-gray-300"
+    >
+      <span>待同步 {{ pendingCount }} 筆</span>
+      <button
+        type="button"
+        :disabled="isSyncing"
+        class="font-bold text-blue-600 dark:text-blue-400 disabled:text-gray-300 dark:disabled:text-zinc-600 disabled:cursor-not-allowed"
+        @click="syncNow"
+      >
+        {{ isSyncing ? '同步中…' : '立即同步' }}
+      </button>
+    </div>
 
     <DietLogSummary v-model="selectedDate" :dashboard="dashboard" :loading="loading" />
     <DietLogChart :dashboard="dashboard" />

@@ -290,13 +290,19 @@ describe('core HTTP request', () => {
     expect(onRefreshSuccess).not.toHaveBeenCalled()
     expect(mocks.service).not.toHaveBeenCalled()
 
+    // firstError.config._retry 在第一輪已被原地標成 true（同一個請求真的被重試過一次，
+    // 而不是新的一次請求）；這裡模擬「重試後的那個請求也收到 AUTH_TOKEN_EXPIRED」——不會
+    // 再打一次 /v1/auth/refresh（見上面「不會再次換證」），但要比照 L-03 code review 的修復，
+    // 強制清一次 session，不能落到通用 handleError 靜默處理掉。
     await expect(handleResponseError(firstError)).rejects.toMatchObject({
       code: 'AUTH_TOKEN_EXPIRED',
       handled: true,
       status: 401,
     })
-    expect(mocks.authTransport.post).toHaveBeenCalledTimes(2)
-    expect(mocks.handleError).toHaveBeenCalledWith(firstError)
+    expect(mocks.authTransport.post).toHaveBeenCalledTimes(3)
+    expect(mocks.authTransport.post).toHaveBeenNthCalledWith(3, '/v1/auth/logout', {})
+    expect(onAuthFail).toHaveBeenCalledTimes(2)
+    expect(mocks.handleError).not.toHaveBeenCalled()
   })
 
   it('refresh 回傳 result false 時視為換證失敗，不更新 user 或重送受保護請求', async () => {
@@ -339,6 +345,37 @@ describe('core HTTP request', () => {
     expect(onAuthFail).toHaveBeenCalledTimes(1)
     expect(mocks.service).not.toHaveBeenCalled()
     expect(mocks.authTransport.post).toHaveBeenNthCalledWith(2, '/v1/auth/logout', {})
+  })
+
+  it('重試過一次（_retry 已為 true）仍收到 AUTH_TOKEN_EXPIRED：強制清除 session 並導回登入，不落入靜默處理（L-03 迴歸測試）', async () => {
+    const onRefreshSuccess = vi.fn<(data: RefreshPayload) => void>()
+    const onAuthFail = vi.fn<() => void>()
+    mocks.authTransport.post.mockResolvedValue(
+      createAxiosResponse<ApiResponse<null>>({
+        data: null,
+        result: true,
+      }),
+    )
+    request.setAuthHandlers({ onAuthFail, onRefreshSuccess })
+    const retriedConfig: RetryConfig = {
+      ...createRequestConfig('/v1/private/already-retried'),
+      _retry: true,
+    }
+
+    await expect(
+      getResponseErrorHandler()(createApiError('AUTH_TOKEN_EXPIRED', retriedConfig)),
+    ).rejects.toMatchObject({
+      code: 'AUTH_TOKEN_EXPIRED',
+      handled: true,
+      status: 401,
+    })
+
+    // 不能再打一次 /v1/auth/refresh（isRefreshing 分支只給 !config._retry 的請求走）；
+    // 應直接走跟 AUTH_TOKEN_INVALID／AUTH_FAILED 一致的強制登出路徑。
+    expect(mocks.authTransport.post).toHaveBeenCalledWith('/v1/auth/logout', {})
+    expect(onAuthFail).toHaveBeenCalledTimes(1)
+    expect(onRefreshSuccess).not.toHaveBeenCalled()
+    expect(mocks.handleError).not.toHaveBeenCalled()
   })
 
   it('同一波並行認證失效共用一次 logout，完成後新 session 仍能再次清除', async () => {

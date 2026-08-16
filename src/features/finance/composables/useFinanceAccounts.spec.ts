@@ -52,6 +52,7 @@ const mocks = vi.hoisted(() => ({
   success: vi.fn(),
   update: vi.fn(),
   useBaseList: vi.fn(),
+  warning: vi.fn(),
   // 純物件（非 Vue ref）：mount 前設定初始值即可，見 useLocalMirrorPreference.spec.ts 的同類註解。
   shouldUseLocalMirror: { value: false },
 }))
@@ -86,6 +87,7 @@ vi.mock('element-plus', () => ({
   ElMessage: {
     error: mocks.error,
     success: mocks.success,
+    warning: mocks.warning,
   },
 }))
 
@@ -308,6 +310,19 @@ describe('useFinanceAccounts（已同步 + 本地優先讀取偏好開啟，例�
     unmount()
   })
 
+  it('已封存的帳戶不出現在畫面列表，對齊線上模式一般 list 端點的行為（M-08 迴歸測試）', async () => {
+    await offlineDb.financeAccountMirror.put(accountMirrorRow({ clientUuid: 'c-open' }))
+    await offlineDb.financeAccountMirror.put(
+      accountMirrorRow({ clientUuid: 'c-closed', name: '已封存帳戶', isClosed: true }),
+    )
+    const { state, unmount } = mountFinanceAccounts([], true)
+
+    await waitUntil(() => state.list.value.length > 0)
+
+    expect(state.list.value.map((a) => a.name)).toEqual(['同步後帳戶'])
+    unmount()
+  })
+
   it('新增成功後直接把 API 回應寫入本機鏡像，不打額外的重抓/同步 API', async () => {
     mocks.create.mockResolvedValue({
       result: true,
@@ -348,6 +363,67 @@ describe('useFinanceAccounts（已同步 + 本地優先讀取偏好開啟，例�
     await expect(state.updateAccount(999999, { name: '新名稱' })).resolves.toBe(false)
 
     expect(mocks.update).not.toHaveBeenCalled()
+    unmount()
+  })
+})
+
+describe('useFinanceAccounts（Local-Only 模式）', () => {
+  beforeEach(async () => {
+    vi.clearAllMocks()
+    setActivePinia(createPinia())
+    mocks.shouldUseLocalMirror.value = false
+    await offlineDb.financeAccountMirror.clear()
+    useAuthStore().loginSuccess({
+      user: {
+        id: 1,
+        user_uuid: 'u-1',
+        username: 'demo',
+        role_name: 'user',
+        nickname: null,
+        gender: 'M',
+        active_modules: [SystemModuleCode.FINANCE],
+      },
+    } as never)
+    // 使用者主動關閉同步 → local_only_by_choice，isLocalOnly 為 true
+    useSyncSettingsStore().setSyncEnabled(SystemModuleCode.FINANCE, false)
+  })
+
+  it('封存時若指定轉入帳戶，明確提示本機模式不支援，不悄悄跳過轉帳卻顯示成功（H-02 迴歸測試）', async () => {
+    await offlineDb.financeAccountMirror.put(
+      accountMirrorRow({ clientUuid: 'c-1', serverId: null, syncStatus: 'pending_create' }),
+    )
+    await offlineDb.financeAccountMirror.put(
+      accountMirrorRow({
+        clientUuid: 'c-2',
+        serverId: null,
+        syncStatus: 'pending_create',
+        name: '目標帳戶',
+      }),
+    )
+    const { state, unmount } = mountFinanceAccounts([], true)
+    const closingId = localIdFromClientUuid('c-1')
+    const targetId = localIdFromClientUuid('c-2')
+
+    await expect(state.closeAccount(closingId, targetId)).resolves.toBe(false)
+
+    expect(mocks.warning).toHaveBeenCalledWith(
+      expect.stringContaining('本機模式尚不支援封存時轉帳'),
+    )
+    expect(mocks.success).not.toHaveBeenCalled()
+    expect(await offlineDb.financeAccountMirror.get('c-1')).toMatchObject({ isClosed: false })
+    unmount()
+  })
+
+  it('封存時未指定轉入帳戶，正常封存成功（不受轉帳限制影響）', async () => {
+    await offlineDb.financeAccountMirror.put(
+      accountMirrorRow({ clientUuid: 'c-1', serverId: null, syncStatus: 'pending_create' }),
+    )
+    const { state, unmount } = mountFinanceAccounts([], true)
+    const closingId = localIdFromClientUuid('c-1')
+
+    await expect(state.closeAccount(closingId)).resolves.toBe(true)
+
+    expect(await offlineDb.financeAccountMirror.get('c-1')).toMatchObject({ isClosed: true })
     unmount()
   })
 })

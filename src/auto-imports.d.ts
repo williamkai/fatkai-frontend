@@ -104,6 +104,7 @@ declare global {
   const useAdminModule: typeof import('./features/admin/composables/useAdminModule').useAdminModule
   const useAdminRole: typeof import('./features/admin/composables/useAdminRole').useAdminRole
   const useAdminUser: typeof import('./features/admin/composables/useAdminUser').useAdminUser
+  const useAdminUserSearch: typeof import('./features/admin/composables/useAdminUserSearch').useAdminUserSearch
   const useAnalyticsDiet: typeof import('./features/analytics/composables/useAnalyticsDiet').useAnalyticsDiet
   const useAnalyticsInsights: typeof import('./features/analytics/composables/useAnalyticsInsights').useAnalyticsInsights
   const useAnalyticsWorkout: typeof import('./features/analytics/composables/useAnalyticsWorkout').useAnalyticsWorkout
@@ -288,6 +289,9 @@ declare global {
     UseAdminUserReturn,
   } from './features/admin/composables/useAdminUser'
   import('./features/admin/composables/useAdminUser')
+  // @ts-ignore
+  export type { UseAdminUserSearchReturn } from './features/admin/composables/useAdminUserSearch'
+  import('./features/admin/composables/useAdminUserSearch')
   // @ts-ignore
   export type { UseAnalyticsDietReturn } from './features/analytics/composables/useAnalyticsDiet'
   import('./features/analytics/composables/useAnalyticsDiet')

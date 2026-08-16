@@ -232,6 +232,39 @@ describe('createCatalogOfflineStack', () => {
       expect(await stack.pushDraft(networkDraft)).toBe('network-down')
     })
 
+    it('regression（L-04）：同一筆 clientUuid 併發呼叫 pushDraft 只會真的打一次 API', async () => {
+      const stack = buildStack()
+      const draft = await stack.createOfflineRecord(INPUT)
+      let resolveCreate: (value: {
+        result: boolean
+        data: { id: number; is_public: boolean; parent_id: number | null; updated_at: string }
+      }) => void = () => undefined
+      mocks.create.mockReturnValue(
+        new Promise((resolve) => {
+          resolveCreate = resolve
+        }),
+      )
+
+      const first = stack.pushDraft(draft)
+      const second = stack.pushDraft(draft)
+
+      expect(mocks.create).toHaveBeenCalledTimes(1)
+      resolveCreate({
+        result: true,
+        data: { id: 99, is_public: true, parent_id: null, updated_at: '2026-03-03T00:00:00Z' },
+      })
+      await expect(Promise.all([first, second])).resolves.toEqual(['ok', 'ok'])
+
+      // 進行中的鎖要在結束後釋放，同一筆之後（例如又離線建立一次）仍能重新真的推送
+      const secondDraft = await stack.createOfflineRecord(INPUT)
+      mocks.create.mockResolvedValueOnce({
+        result: true,
+        data: { id: 100, is_public: true, parent_id: null, updated_at: '2026-03-04T00:00:00Z' },
+      })
+      expect(await stack.pushDraft(secondDraft)).toBe('ok')
+      expect(mocks.create).toHaveBeenCalledTimes(2)
+    })
+
     it('resolveServerId：已有 serverId 直接回傳，尚未推送則立刻推送一次', async () => {
       const stack = buildStack()
       const synced = await stack.createOfflineRecord(INPUT)

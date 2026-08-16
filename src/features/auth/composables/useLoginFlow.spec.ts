@@ -68,6 +68,19 @@ function createTokenPayload(): TokenPayload {
   }
 }
 
+interface Deferred<T> {
+  promise: Promise<T>
+  resolve: (value: T) => void
+}
+
+function createDeferred<T>(): Deferred<T> {
+  let resolve: (value: T) => void = () => undefined
+  const promise = new Promise<T>((resolvePromise) => {
+    resolve = resolvePromise
+  })
+  return { promise, resolve }
+}
+
 function createForm(valid = true): FormInstance {
   return {
     validate: vi.fn(
@@ -179,6 +192,25 @@ describe('useLoginFlow', () => {
     expect(form.validate).not.toHaveBeenCalled()
     expect(mocks.login).not.toHaveBeenCalled()
     unmount()
+  })
+
+  it('ensureLocalMirrorOwnership 完成前元件已卸載時，不再更新 auth store 或強制導頁（M-02 迴歸測試）', async () => {
+    const payload = createTokenPayload()
+    mocks.login.mockResolvedValue(payload)
+    const deferred = createDeferred<void>()
+    mocks.ensureLocalMirrorOwnership.mockReturnValue(deferred.promise)
+    const { state, unmount } = mountLoginFlow()
+    state.loginForm.username = 'william'
+    state.loginForm.password = 'secret'
+    state.turnstileToken.value = 'turnstile-token'
+
+    const submitPromise = state.submitLogin(createForm(), vi.fn())
+    unmount()
+    deferred.resolve()
+    await submitPromise
+
+    expect(mocks.loginSuccess).not.toHaveBeenCalled()
+    expect(mocks.redirectAfterAuthLogin).not.toHaveBeenCalled()
   })
 
   it('expired query 只提示一次並從網址移除旗標', () => {

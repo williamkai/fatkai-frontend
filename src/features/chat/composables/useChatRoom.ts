@@ -125,7 +125,14 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
       const res = await chatMessageAPI.list(roomId, { limit: CHAT_MESSAGE_PAGE_SIZE })
       if (res.result) {
         // 後端回傳依 id 由新到舊，畫面要由舊到新顯示，故 reverse
-        messages.value = [...res.data].reverse()
+        const history = [...res.data].reverse()
+        // 這支 REST 呼叫在等待回應期間，WS 仍持續運作：若同時段有其他成員的 message_created
+        // 先透過 upsertMessage 進來，直接整批覆寫會把它蓋掉（見 M-05 code review；後端保證
+        // commit 先於 publish，即時收到的訊息之後一定也會出現在歷史查詢裡，所以用 id 去重合併
+        // 即可，不需要另外處理「歷史裡有、即時沒有」的情況）。
+        const historyIds = new Set(history.map((item) => item.id))
+        const liveOnly = messages.value.filter((item) => !historyIds.has(item.id))
+        messages.value = [...history, ...liveOnly].sort((a, b) => a.id - b.id)
         hasMoreHistory.value = res.data.length === CHAT_MESSAGE_PAGE_SIZE
         newMessageTick.value += 1 // 初次載入歷史訊息，view 層比照新訊息捲到底
       }

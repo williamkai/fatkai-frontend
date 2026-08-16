@@ -14,6 +14,7 @@ const roomId = Number(route.params.roomId)
 
 const {
   isLoadingRoom,
+  isLoadingMessages,
   isLoadingOlder,
   isSettingName,
   isLoadingMembers,
@@ -199,15 +200,17 @@ const handleScroll = async (): Promise<void> => {
         >
           <div
             ref="messageListRef"
-            class="h-[60vh] overflow-y-auto p-4 space-y-3 custom-scrollbar"
+            class="relative h-[60vh] overflow-y-auto p-4 space-y-3 custom-scrollbar"
             @scroll="handleScroll"
           >
+            <BaseLoading :active="isLoadingMessages" />
+
             <div v-if="isLoadingOlder" class="text-center text-xs text-gray-400 py-2">
               載入更多訊息中...
             </div>
 
             <BaseEmptyState
-              v-if="connectionState === 'open' && messages.length === 0"
+              v-if="!isLoadingMessages && connectionState === 'open' && messages.length === 0"
               title="還沒有訊息"
               description="傳送第一則訊息開始聊天"
             />

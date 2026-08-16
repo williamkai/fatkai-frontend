@@ -1,7 +1,5 @@
 <script setup lang="ts">
-import { adminUserAPI } from '../api'
 import { BULK_GRANT_MODULE_MAX_USERS } from '../types'
-import type { AdminUserItem } from '../types'
 
 defineProps<{
   modelValue: boolean
@@ -15,34 +13,14 @@ const emit = defineEmits<{
   (e: 'submit', userIds: number[]): void
 }>()
 
+const { userOptions, isSearchingUsers, isSelectingAll, searchUsers, selectAllUsers } =
+  useAdminUserSearch()
+
 const selectedUserIds = ref<number[]>([])
-const userOptions = ref<AdminUserItem[]>([])
-const isSearchingUsers = ref(false)
-const isSelectingAll = ref(false)
 
-const searchUsers = async (keyword: string): Promise<void> => {
-  isSearchingUsers.value = true
-  try {
-    const res = await adminUserAPI.list({ keyword, per_page: 20 })
-    userOptions.value = res.result ? res.data.items : []
-  } finally {
-    isSearchingUsers.value = false
-  }
-}
-
-const selectAllUsers = async (): Promise<void> => {
-  isSelectingAll.value = true
-  try {
-    const res = await adminUserAPI.list({ per_page: BULK_GRANT_MODULE_MAX_USERS })
-    if (!res.result) return
-    userOptions.value = res.data.items
-    selectedUserIds.value = res.data.items.map((user) => user.id)
-    if (res.data.total > BULK_GRANT_MODULE_MAX_USERS) {
-      ElMessage.warning(`目前使用者數超過單次上限 ${BULK_GRANT_MODULE_MAX_USERS} 位，僅選取前 ${BULK_GRANT_MODULE_MAX_USERS} 位`)
-    }
-  } finally {
-    isSelectingAll.value = false
-  }
+const handleSelectAll = async (): Promise<void> => {
+  const users = await selectAllUsers()
+  selectedUserIds.value = users.map((user) => user.id)
 }
 
 const handleSubmit = (): void => {
@@ -85,12 +63,16 @@ const handleSubmit = (): void => {
               :value="user.id"
             />
           </el-select>
-          <el-button :loading="isSelectingAll" @click="selectAllUsers">全選目前使用者</el-button>
+          <el-button :loading="isSelectingAll" @click="handleSelectAll">全選目前使用者</el-button>
         </div>
       </el-form-item>
     </el-form>
     <p class="text-xs text-gray-500 dark:text-gray-400">
-      單次最多可開通給 {{ BULK_GRANT_MODULE_MAX_USERS }} 位使用者；不影響之後新註冊的使用者（新使用者的預設模組由系統另外設定）。
+      單次最多可開通給
+      {{
+        BULK_GRANT_MODULE_MAX_USERS
+      }}
+      位使用者；不影響之後新註冊的使用者（新使用者的預設模組由系統另外設定）。
     </p>
   </BaseFormDialog>
 </template>

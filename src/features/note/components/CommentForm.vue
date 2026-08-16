@@ -6,6 +6,9 @@ const props = withDefaults(
     mode: 'create' | 'reply' | 'edit'
     initialContent?: string
     isSubmitting?: boolean
+    /** 回傳是否送出成功；用 prop callback（而非 emit）是因為要拿到非同步結果才能決定要不要
+     *  清空輸入框，失敗（例如網路錯誤）時保留使用者剛打的內容，不強迫重打（見 L-02 code review）。 */
+    onSubmit: (payload: { content: string; isAnonymous: boolean }) => Promise<boolean>
   }>(),
   {
     initialContent: '',
@@ -14,7 +17,6 @@ const props = withDefaults(
 )
 
 const emit = defineEmits<{
-  (e: 'submit', payload: { content: string; isAnonymous: boolean }): void
   (e: 'cancel'): void
 }>()
 
@@ -29,13 +31,14 @@ const placeholder = computed(() => {
 
 const submitLabel = computed(() => (props.mode === 'edit' ? '儲存' : '送出'))
 
-const handleSubmit = (): void => {
+const handleSubmit = async (): Promise<void> => {
   const trimmed = content.value.trim()
   if (!trimmed) {
     ElMessage.warning('留言內容不可為空')
     return
   }
-  emit('submit', { content: trimmed, isAnonymous: isAnonymous.value })
+  const success = await props.onSubmit({ content: trimmed, isAnonymous: isAnonymous.value })
+  if (!success) return
   content.value = ''
   isAnonymous.value = false
 }

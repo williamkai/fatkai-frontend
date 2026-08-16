@@ -127,7 +127,13 @@ export function useFinanceAccounts(options?: UseFinanceAccountsOptions): UseFina
     mirrorSubscription?.unsubscribe()
   })
 
-  const localList = computed(() => mirrorRecords.value.map((record) => mirrorToItem(record)))
+  // 已封存的帳戶不列入畫面顯示：對齊線上模式（後端一般 list/get 端點本來就過濾掉已封存帳戶，
+  // 只有 PWA mirror sync 端點才回傳），也符合封存對話框自己的文案「封存後帳戶會從列表隱藏」
+  // （見 M-08 code review）。v1 Local-Only 不支援帳戶階層，這裡過濾掉的一定是「已封存」，
+  // 不會誤傷有子帳戶的父帳容器（本模式沒有這種帳戶）。
+  const localList = computed(() =>
+    mirrorRecords.value.filter((record) => !record.isClosed).map((record) => mirrorToItem(record)),
+  )
 
   const {
     list: onlineList,
@@ -286,6 +292,15 @@ export function useFinanceAccounts(options?: UseFinanceAccountsOptions): UseFina
       const clientUuid = await resolveClientUuid(id)
       if (!clientUuid) {
         ElMessage.error('找不到該帳戶')
+        return false
+      }
+      // 比照 createChildAccountWithTransfer：後端封存轉帳依帳戶性質有不同方向規則（資產可選填轉出、
+      // 負債只能整併到另一個負債帳戶），v1 Local-Only 尚未實作對應的餘額移轉邏輯；與其悄悄不轉帳卻
+      // 顯示成功（見 H-02 code review），先明確告知不支援，避免使用者誤以為餘額已經轉移。
+      if (transferToAccountId != null) {
+        ElMessage.warning(
+          '本機模式尚不支援封存時轉帳，請先於設定頁開啟同步，或先手動轉出餘額再封存',
+        )
         return false
       }
       await closeLocalAccount(clientUuid)

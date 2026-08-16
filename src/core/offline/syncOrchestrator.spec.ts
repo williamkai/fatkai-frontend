@@ -478,4 +478,28 @@ describe('checkAndSyncAllModules', () => {
     await expect(checkAndSyncAllModules()).resolves.toBeUndefined()
     expect(mocks.syncBodyMetric).not.toHaveBeenCalled()
   })
+
+  it('regression（M-07）：短時間內併發呼叫共用同一次檢查，不會併發打兩次 checkpoint API', async () => {
+    let resolveStatus: (value: ReturnType<typeof statusResponse>) => void = () => undefined
+    mocks.getStatus.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveStatus = resolve
+        }),
+    )
+
+    const first = checkAndSyncAllModules()
+    const second = checkAndSyncAllModules()
+
+    // 兩次呼叫還在進行中就先斷言：只打了一次 checkpoint API，證明第二次呼叫是共用同一個
+    // in-flight promise，而不是各自獨立跑一輪（避免 pull cursor 交錯讀寫）。
+    expect(mocks.getStatus).toHaveBeenCalledTimes(1)
+    resolveStatus(statusResponse({ modules: [] }))
+    await Promise.all([first, second])
+
+    // 上一次呼叫（無論成功或失敗）結束後鎖一定要重置，否則之後的連線恢復／背景重試都會被永久卡死
+    mocks.getStatus.mockResolvedValueOnce(statusResponse({ modules: [] }))
+    await checkAndSyncAllModules()
+    expect(mocks.getStatus).toHaveBeenCalledTimes(2)
+  })
 })
