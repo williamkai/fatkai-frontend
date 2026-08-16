@@ -2,22 +2,31 @@ import 'fake-indexeddb/auto'
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { AppError } from '@/core/http/errors'
 import { offlineDb } from '@/core/offline/db'
+import { createAccount } from './accountRepository'
 import { createCategory } from './categoryRepository'
-import { pushCategoryDraft, resolveCategoryServerId } from './pushQueue'
+import { createTransaction } from './transactionRepository'
+import { pushCategoryDraft, pushTransactionDraft, resolveCategoryServerId } from './pushQueue'
 
 const mocks = vi.hoisted(() => ({
+  accountCreate: vi.fn(),
   categoryCreate: vi.fn(),
   categoryUpdate: vi.fn(),
+  transactionCreate: vi.fn(),
 }))
 
 vi.mock('../api', () => ({
-  financeAccountAPI: {},
+  financeAccountAPI: { create: mocks.accountCreate },
   financeBudgetAPI: {},
   financeCategoryAPI: { create: mocks.categoryCreate, update: mocks.categoryUpdate },
   financeGoalAPI: {},
-  financeTransactionAPI: {},
+  financeTransactionAPI: { create: mocks.transactionCreate },
 }))
+
+function notFoundError(message: string): AppError {
+  return new AppError({ code: 'RES_NOT_FOUND', handled: false, message, status: 404 })
+}
 
 const RESPONSE_BASE = {
   sort_order: 0,
@@ -229,5 +238,82 @@ describe('finance pushQueue: resolveCategoryServerId', () => {
 
   it('找不到該 clientUuid 時回傳 null', async () => {
     expect(await resolveCategoryServerId('missing')).toBeNull()
+  })
+})
+
+describe('finance pushQueue: pending_create 遇到 404（參照的關聯資源已被其他裝置刪除）（M-09 迴歸測試）', () => {
+  beforeEach(async () => {
+    vi.clearAllMocks()
+    await offlineDb.financeAccountMirror.clear()
+    await offlineDb.financeCategoryMirror.clear()
+    await offlineDb.financeTransactionMirror.clear()
+  })
+
+  it('分類建立時參照的父分類已被刪除：標成 blocked 而非拋出未捕捉例外', async () => {
+    const draft = await createCategory({
+      name: '外食',
+      categoryType: 'expense',
+      icon: null,
+      color: null,
+      sortOrder: 0,
+      parentServerId: 999, // 父分類已在其他裝置被刪除，這個 id 對後端已經不存在
+      parentClientUuid: null,
+    })
+    mocks.categoryCreate.mockRejectedValueOnce(notFoundError('找不到分類'))
+
+    const outcome = await pushCategoryDraft(draft)
+
+    expect(outcome).toBe('skip')
+    const stored = await offlineDb.financeCategoryMirror.get(draft.clientUuid)
+    expect(stored?.syncStatus).toBe('blocked')
+  })
+
+  it('交易建立時參照的分類已被其他裝置刪除（本機鏡像的 serverId 過期）：標成 blocked 而非無限靜默 skip', async () => {
+    const account = await createAccount({
+      name: '日常帳戶',
+      accountType: 'bank',
+      accountNature: 'asset',
+      currency: 'TWD',
+      initialBalance: 0,
+      note: null,
+      creditCardSettings: null,
+    })
+    await offlineDb.financeAccountMirror.update(account.clientUuid, {
+      serverId: 7,
+      syncStatus: 'synced',
+    })
+    const category = await createCategory({
+      name: '外食',
+      categoryType: 'expense',
+      icon: null,
+      color: null,
+      sortOrder: 0,
+      parentServerId: null,
+      parentClientUuid: null,
+    })
+    // 本機鏡像還留著這筆分類、以為它已經同步過（serverId: 42）；但實際上已經在其他裝置被刪除，
+    // resolveCategoryServerId 只查本機鏡像，查不出這個落差，要實際打 API 才會 404。
+    await offlineDb.financeCategoryMirror.update(category.clientUuid, {
+      serverId: 42,
+      syncStatus: 'synced',
+    })
+    const transaction = await createTransaction({
+      accountClientUuid: account.clientUuid,
+      categoryClientUuid: category.clientUuid,
+      transactionType: 'expense',
+      amount: 100,
+      transactionAt: '2026-08-16T00:00:00Z',
+      merchant: null,
+      description: null,
+      note: null,
+      transferAccountClientUuid: null,
+    })
+    mocks.transactionCreate.mockRejectedValueOnce(notFoundError('找不到分類'))
+
+    const outcome = await pushTransactionDraft(transaction)
+
+    expect(outcome).toBe('skip')
+    const stored = await offlineDb.financeTransactionMirror.get(transaction.clientUuid)
+    expect(stored?.syncStatus).toBe('blocked')
   })
 })

@@ -24,16 +24,20 @@ const {
   isMine,
 } = useNoteComments(props.noteId)
 
-const handleCreate = (payload: { content: string; isAnonymous: boolean }): void => {
-  void createComment({ content: payload.content, is_anonymous: payload.isAnonymous })
+const handleCreate = (payload: { content: string; isAnonymous: boolean }): Promise<boolean> => {
+  return createComment({ content: payload.content, is_anonymous: payload.isAnonymous })
 }
 
-const handleReply = (parentCommentId: number, content: string, isAnonymous: boolean): void => {
-  void createComment({ content, is_anonymous: isAnonymous, parent_comment_id: parentCommentId })
+const handleReply = (
+  parentCommentId: number,
+  content: string,
+  isAnonymous: boolean,
+): Promise<boolean> => {
+  return createComment({ content, is_anonymous: isAnonymous, parent_comment_id: parentCommentId })
 }
 
-const handleUpdate = (commentId: number, content: string): void => {
-  void updateComment(commentId, { content })
+const handleUpdate = (commentId: number, content: string): Promise<boolean> => {
+  return updateComment(commentId, { content })
 }
 
 const handleDelete = (commentId: number): void => {
@@ -50,7 +54,7 @@ const goToLogin = (): void => {
     <h2 class="text-lg font-bold text-gray-900 dark:text-white mb-4">留言 ({{ total }})</h2>
 
     <div v-if="authStore.isLoggedIn" class="mb-6">
-      <CommentForm mode="create" :is-submitting="isSubmitting" @submit="handleCreate" />
+      <CommentForm mode="create" :is-submitting="isSubmitting" :on-submit="handleCreate" />
     </div>
     <div
       v-else
@@ -78,9 +82,9 @@ const goToLogin = (): void => {
           :thread="thread"
           :is-mine="isMine"
           :is-submitting="isSubmitting"
-          @update="handleUpdate"
+          :on-update="handleUpdate"
+          :on-reply="handleReply"
           @delete="handleDelete"
-          @reply="handleReply"
         />
       </div>
 

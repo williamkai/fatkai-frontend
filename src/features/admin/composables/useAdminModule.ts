@@ -48,8 +48,7 @@ export interface UseAdminModuleReturn {
     status: UserModuleAccessItem['status'],
   ) => Promise<void>
   isSavingBulkGrant: Ref<boolean>
-  /** userIds 省略代表開通給全部使用者 */
-  grantModuleBulk: (moduleCode: string, userIds?: number[]) => Promise<boolean>
+  grantModuleBulk: (moduleCode: string, userIds: number[]) => Promise<boolean>
 }
 
 export function useAdminModule(options?: UseAdminModuleOptions): UseAdminModuleReturn {
@@ -205,7 +204,7 @@ export function useAdminModule(options?: UseAdminModuleOptions): UseAdminModuleR
 
   const isSavingBulkGrant = ref(false)
 
-  const grantModuleBulk = async (moduleCode: string, userIds?: number[]): Promise<boolean> => {
+  const grantModuleBulk = async (moduleCode: string, userIds: number[]): Promise<boolean> => {
     if (isSavingBulkGrant.value) return false
 
     isSavingBulkGrant.value = true

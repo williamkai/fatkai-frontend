@@ -498,6 +498,9 @@ export function useFinanceTransactions(
         {
           message: '確定要刪除此筆交易記錄嗎？（本機儲存，未同步）',
           successMessage: '刪除成功',
+          onError: (err) => {
+            ElMessage.error(err instanceof Error ? err.message : '刪除失敗')
+          },
         },
       )
       return

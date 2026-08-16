@@ -100,7 +100,9 @@ const handleDelete = (): void => {
       </div>
 
       <div class="pt-4 border-t border-gray-100 dark:border-zinc-800">
-        <p class="text-xs text-gray-400 mb-2">刪除聊天室後所有訊息與成員紀錄都會一併移除，且無法復原。</p>
+        <p class="text-xs text-gray-400 mb-2">
+          刪除聊天室後所有訊息與成員紀錄都會一併移除，且無法復原。
+        </p>
         <el-button type="danger" plain :loading="isDeleting" @click="handleDelete">
           刪除聊天室
         </el-button>

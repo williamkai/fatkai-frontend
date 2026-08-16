@@ -472,3 +472,61 @@ describe('useFinanceTransactions（已同步 + 本地優先讀取偏好開啟，
     unmount()
   })
 })
+
+describe('useFinanceTransactions（Local-Only 模式）', () => {
+  beforeEach(async () => {
+    vi.clearAllMocks()
+    setActivePinia(createPinia())
+    mocks.shouldUseLocalMirror.value = false
+    mocks.confirmAndDelete.mockImplementation(
+      async (
+        run: () => Promise<boolean | void>,
+        options: { onError?: (err: unknown) => void },
+      ): Promise<boolean> => {
+        try {
+          const outcome = await run()
+          if (outcome === false) return false
+          ElMessage.success('刪除成功')
+          return true
+        } catch (err) {
+          options.onError?.(err)
+          return false
+        }
+      },
+    )
+    await offlineDb.financeTransactionMirror.clear()
+    await offlineDb.financeAccountMirror.clear()
+    await offlineDb.financeCategoryMirror.clear()
+    useAuthStore().loginSuccess({
+      user: {
+        id: 1,
+        user_uuid: 'u-1',
+        username: 'demo',
+        role_name: 'user',
+        nickname: null,
+        gender: 'M',
+        active_modules: [SystemModuleCode.FINANCE],
+      },
+    } as never)
+    // 使用者主動關閉同步 → local_only_by_choice，isLocalOnly 為 true
+    useSyncSettingsStore().setSyncEnabled(SystemModuleCode.FINANCE, false)
+  })
+
+  it('刪除交易時帳戶已封存，顯示錯誤訊息而非靜默失敗（H-01 迴歸測試）', async () => {
+    await offlineDb.financeAccountMirror.put(
+      accountMirrorRow({ isClosed: true, serverId: null, syncStatus: 'pending_create' }),
+    )
+    await offlineDb.financeTransactionMirror.put(
+      transactionMirrorRow({ clientUuid: 'tx-1', serverId: null, syncStatus: 'pending_create' }),
+    )
+    const { state, unmount } = mountFinanceTransactions([], true)
+    const localId = localIdFromClientUuid('tx-1')
+
+    await state.handleDelete(localId)
+
+    expect(mocks.error).toHaveBeenCalledWith('帳戶已封存，請先重新啟用')
+    expect(mocks.success).not.toHaveBeenCalled()
+    expect(await offlineDb.financeTransactionMirror.get('tx-1')).not.toBeUndefined()
+    unmount()
+  })
+})

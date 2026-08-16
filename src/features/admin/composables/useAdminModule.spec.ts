@@ -341,18 +341,6 @@ describe('useAdminModule', () => {
     unmount()
   })
 
-  it('批量開通全部使用者時 userIds 省略', async () => {
-    const { state, unmount } = mountAdminModule()
-
-    await state.grantModuleBulk('FINANCE')
-
-    expect(mocks.grantModuleBulk).toHaveBeenCalledWith({
-      module_code: 'FINANCE',
-      user_ids: undefined,
-    })
-    unmount()
-  })
-
   it('批量開通有失敗筆數時顯示 warning 而非 success', async () => {
     mocks.grantModuleBulk.mockResolvedValue({
       data: { granted_count: 2, already_active_count: 0, failed_count: 1, total_user_count: 3 },

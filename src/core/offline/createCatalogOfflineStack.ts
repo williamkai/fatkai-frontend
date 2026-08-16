@@ -150,6 +150,12 @@ export function createCatalogOfflineStack<
   config: CatalogOfflineConfig<TRecord, TSyncItem, TCreateData, TCreateResponse, S>,
 ): CatalogOfflineStack<TRecord, TInput> {
   const tableHelpers = createMirrorTableHelpers<TRecord, S>(config.table)
+  // 同一筆 clientUuid 的併發推送鎖：背景自動同步（syncOrchestrator.ts）與使用者操作觸發的
+  // resolveServerId（例如把離線建立的項目立刻拿去記錄）可能對同一筆尚未推送的草稿同時呼叫
+  // pushDraft，即使後端有 client_uuid 冪等保護、重複呼叫不會產生重複資料，仍會白白多打一次
+  // API（finance transaction 情境下還會多鎖一次帳戶）。比照 request.ts::forcingReLoginPromise
+  // 的單例 promise 模式，鍵改成每筆 clientUuid 各自一個（見 L-04 code review）。
+  const inFlightPushes = new Map<string, Promise<CatalogPushOutcome>>()
 
   const createOfflineRecord = async (input: TInput): Promise<TRecord> => {
     const record = {
@@ -195,8 +201,7 @@ export function createCatalogOfflineStack<
     } as never)
   }
 
-  const pushDraft = async (draft: TRecord): Promise<CatalogPushOutcome> => {
-    if (draft.syncStatus !== config.statuses.pendingCreate) return 'skip'
+  const attemptPushDraft = async (draft: TRecord): Promise<CatalogPushOutcome> => {
     try {
       const res = await config.api.create(config.toApiCreateData(draft))
       if (!res.result || !res.data) return 'skip'
@@ -221,6 +226,19 @@ export function createCatalogOfflineStack<
       }
       throw error
     }
+  }
+
+  const pushDraft = (draft: TRecord): Promise<CatalogPushOutcome> => {
+    if (draft.syncStatus !== config.statuses.pendingCreate) return Promise.resolve('skip')
+
+    const existing = inFlightPushes.get(draft.clientUuid)
+    if (existing) return existing
+
+    const operation = attemptPushDraft(draft).finally(() => {
+      inFlightPushes.delete(draft.clientUuid)
+    })
+    inFlightPushes.set(draft.clientUuid, operation)
+    return operation
   }
 
   const resolveServerId = (clientUuid: string): Promise<number | null> =>

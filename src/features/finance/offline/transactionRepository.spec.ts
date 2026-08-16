@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 
 import { beforeEach, describe, expect, it } from 'vitest'
 import { offlineDb } from '@/core/offline/db'
-import { createAccount, getByClientUuid as getAccount } from './accountRepository'
+import { closeAccount, createAccount, getByClientUuid as getAccount } from './accountRepository'
 import {
   createTransaction,
   deleteTransaction,
@@ -147,6 +147,27 @@ describe('transactionRepository', () => {
     await deleteTransaction(tx.clientUuid)
 
     expect((await getAccount(account.clientUuid))?.currentBalance).toBe(1000)
+  })
+
+  it('delete：帳戶已封存時拋出錯誤，不回滾餘額也不刪除交易列（H-01 迴歸測試）', async () => {
+    const account = await seedAccount()
+    const tx = await createTransaction({
+      accountClientUuid: account.clientUuid,
+      categoryClientUuid: null,
+      transactionType: 'expense',
+      amount: 400,
+      transactionAt: '2026-01-01T00:00:00Z',
+      merchant: null,
+      description: null,
+      note: null,
+      transferAccountClientUuid: null,
+    })
+    await closeAccount(account.clientUuid)
+
+    await expect(deleteTransaction(tx.clientUuid)).rejects.toThrow('帳戶已封存，請先重新啟用')
+
+    expect((await getAccount(account.clientUuid))?.currentBalance).toBe(600)
+    expect(await getByClientUuid(tx.clientUuid)).not.toBeUndefined()
   })
 
   it('delete：已經同步過（有 serverId）改標記 pending_delete，回滾餘額但不立即整列刪除', async () => {

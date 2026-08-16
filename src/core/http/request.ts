@@ -194,6 +194,23 @@ class RequestHttp {
         }
       }
 
+      // 重試過一次仍收到 AUTH_TOKEN_EXPIRED：極窄的邊界情境（例如 refresh 讀取 DB 到重試請求
+      // 驗證的極短時間窗內，剛好被管理員異動同一使用者的權限），代表這次 refresh 換到的憑證
+      // 立刻又失效了。比照 AUTH_TOKEN_INVALID／AUTH_FAILED 明確強制重新登入，不落到下面
+      // SILENT_CODES 的通用靜默處理，避免使用者卡在模糊的失敗畫面卻沒有導回登入頁的路徑
+      // （見 L-03 code review）。
+      if (code === 'AUTH_TOKEN_EXPIRED' && config._retry) {
+        await this.clearServerSessionAndReLogin()
+        return Promise.reject(
+          new AppError({
+            message: error.response?.data?.message || '登入已過期，請重新登入',
+            code: 'AUTH_TOKEN_EXPIRED',
+            status: error.response?.status || 401,
+            handled: true,
+          }),
+        )
+      }
+
       // AUTH_TOKEN_INVALID：憑證本身無效（非過期），需先清除後端 session 再登出。
       // 與 AUTH_TOKEN_EXPIRED refresh 失敗路徑對齊，await logout 確保 HttpOnly Cookie 被後端清除。
       if (code === 'AUTH_TOKEN_INVALID') {

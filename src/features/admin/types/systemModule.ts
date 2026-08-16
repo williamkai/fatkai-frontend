@@ -34,10 +34,12 @@ export interface AccessLogQueryParams {
   per_page?: number
 }
 
+export const BULK_GRANT_MODULE_MAX_USERS = 100
+
 export interface BulkGrantModuleData {
   module_code: string
-  /** 省略或 null 代表開通給全部使用者；帶入清單則只開通給指定對象 */
-  user_ids?: number[] | null
+  /** 必填，1 至 BULK_GRANT_MODULE_MAX_USERS 筆；後端已不支援省略代表全部使用者 */
+  user_ids: number[]
 }
 
 export interface BulkGrantModuleResult {

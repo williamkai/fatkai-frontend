@@ -198,9 +198,13 @@ export async function pushCategoryDraft(
       return 'ok'
     }
     if (error instanceof AppError && error.status === 0) return 'network-down'
-    if (error instanceof AppError && (error.status === 403 || error.status === 409)) {
-      // 403：權限不足；409：仍被交易/預算引用（刪除時）或名稱衝突（建立/更新時）——兩者都需要
-      // 使用者手動處理，先標成 blocked 讓 retryBlocked 之後重試。
+    if (
+      error instanceof AppError &&
+      (error.status === 403 || error.status === 404 || error.status === 409)
+    ) {
+      // 403：權限不足；404（只會落在 pending_create，見上面的 update/delete 已提早處理）：
+      // 參照的父分類已被其他裝置刪除；409：仍被交易/預算引用（刪除時）或名稱衝突（建立/更新時）——
+      // 都需要使用者手動處理，先標成 blocked 讓 retryBlocked 之後重試（見 M-09 code review）。
       await setCategoryStatus(draft.clientUuid, 'blocked')
       return 'skip'
     }
@@ -302,7 +306,10 @@ export async function pushBudgetDraft(
       return 'ok'
     }
     if (error instanceof AppError && error.status === 0) return 'network-down'
-    if (error instanceof AppError && error.status === 403) {
+    if (error instanceof AppError && (error.status === 403 || error.status === 404)) {
+      // 403：權限不足；404（只會落在 pending_create，見上面的 update/delete 已提早處理）：
+      // items 參照的分類已被其他裝置刪除——都需要使用者手動處理，先標成 blocked 讓 retryBlocked
+      // 之後重試（見 M-09 code review）。
       await setBudgetStatus(draft.clientUuid, 'blocked')
       return 'skip'
     }
@@ -386,9 +393,13 @@ export async function pushGoalDraft(draft: FinanceGoalMirrorRecord): Promise<Goa
       return 'ok'
     }
     if (error instanceof AppError && error.status === 0) return 'network-down'
-    if (error instanceof AppError && (error.status === 403 || error.status === 409)) {
-      // 403：權限不足；409：綁定帳戶已有其他未封存目標——需要使用者手動處理，
-      // 先標成 blocked 讓 retryBlocked 之後重試。
+    if (
+      error instanceof AppError &&
+      (error.status === 403 || error.status === 404 || error.status === 409)
+    ) {
+      // 403：權限不足；404（只會落在 pending_create，見上面的 update/delete 已提早處理）：
+      // 綁定的帳戶已被其他裝置刪除；409：綁定帳戶已有其他未封存目標——都需要使用者手動處理，
+      // 先標成 blocked 讓 retryBlocked 之後重試（見 M-09 code review）。
       await setGoalStatus(draft.clientUuid, 'blocked')
       return 'skip'
     }
@@ -487,9 +498,15 @@ export async function pushTransactionDraft(
       return 'ok'
     }
     if (error instanceof AppError && error.status === 0) return 'network-down'
-    if (error instanceof AppError && (error.status === 403 || error.status === 409)) {
-      // 403：權限不足；409：交易涉及的帳戶已封存等業務衝突——需要使用者手動處理，
-      // 先標成 blocked 讓 retryBlocked 之後重試。
+    if (
+      error instanceof AppError &&
+      (error.status === 403 || error.status === 404 || error.status === 409)
+    ) {
+      // 403：權限不足；404（只會落在 pending_create，見上面的 update/delete 已提早處理）：
+      // 參照的帳戶／分類已被其他裝置刪除——`resolveAccountServerId`／`resolveCategoryServerId`
+      // 只查本機鏡像，本機還沒拉到刪除前會回傳過期的 serverId，實際打 API 才會 404；
+      // 409：交易涉及的帳戶已封存等業務衝突。都需要使用者手動處理（重新選擇），先標成 blocked
+      // 讓 retryBlocked 之後重試，不能無限靜默 skip 下去（見 M-09 code review）。
       await setTransactionStatus(draft.clientUuid, 'blocked')
       return 'skip'
     }

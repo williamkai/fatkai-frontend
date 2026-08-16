@@ -8,6 +8,8 @@ const props = withDefaults(
     thread: CommentThreadRead
     isMine: (commentId: number) => boolean
     isSubmitting?: boolean
+    onUpdate: (commentId: number, content: string) => Promise<boolean>
+    onReply: (parentCommentId: number, content: string, isAnonymous: boolean) => Promise<boolean>
   }>(),
   {
     isSubmitting: false,
@@ -15,9 +17,7 @@ const props = withDefaults(
 )
 
 const emit = defineEmits<{
-  (e: 'update', commentId: number, content: string): void
   (e: 'delete', commentId: number): void
-  (e: 'reply', parentCommentId: number, content: string, isAnonymous: boolean): void
 }>()
 
 const authStore = useAuthStore()
@@ -29,9 +29,13 @@ const toggleReplyForm = (): void => {
   showReplyForm.value = !showReplyForm.value
 }
 
-const submitReply = (payload: { content: string; isAnonymous: boolean }): void => {
-  emit('reply', props.thread.comment.id, payload.content, payload.isAnonymous)
-  showReplyForm.value = false
+const submitReply = async (payload: {
+  content: string
+  isAnonymous: boolean
+}): Promise<boolean> => {
+  const success = await props.onReply(props.thread.comment.id, payload.content, payload.isAnonymous)
+  if (success) showReplyForm.value = false
+  return success
 }
 
 const goToLogin = (): void => {
@@ -45,7 +49,7 @@ const goToLogin = (): void => {
       :comment="thread.comment"
       :is-own="isMine(thread.comment.id)"
       :is-submitting="isSubmitting"
-      @update="(content) => emit('update', thread.comment.id, content)"
+      :on-update="(content) => onUpdate(thread.comment.id, content)"
       @delete="emit('delete', thread.comment.id)"
     />
 
@@ -63,7 +67,7 @@ const goToLogin = (): void => {
           v-else
           mode="reply"
           :is-submitting="isSubmitting"
-          @submit="submitReply"
+          :on-submit="submitReply"
           @cancel="showReplyForm = false"
         />
       </template>
@@ -84,7 +88,7 @@ const goToLogin = (): void => {
         :comment="reply"
         :is-own="isMine(reply.id)"
         :is-submitting="isSubmitting"
-        @update="(content) => emit('update', reply.id, content)"
+        :on-update="(content) => onUpdate(reply.id, content)"
         @delete="emit('delete', reply.id)"
       />
     </div>

@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAuthStore } from '@/stores/auth'
 
 import { CHAT_WS_CLOSE_BANNED, CHAT_WS_CLOSE_PASSWORD_INCORRECT } from '../constants'
-import type { ChatRoomDetailRead } from '../types'
+import type { ChatMessageRead, ChatRoomDetailRead } from '../types'
 import { useChatRoom, type UseChatRoomReturn } from './useChatRoom'
 
 const mocks = vi.hoisted(() => ({
@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   error: vi.fn(),
   getById: vi.fn(),
   info: vi.fn(),
+  listMessages: vi.fn(),
   success: vi.fn(),
   warning: vi.fn(),
 }))
@@ -30,7 +31,7 @@ vi.mock('../api', () => ({
     unbanMember: vi.fn(),
   },
   chatMessageAPI: {
-    list: vi.fn(),
+    list: mocks.listMessages,
     update: vi.fn(),
     delete: vi.fn(),
   },
@@ -81,6 +82,10 @@ class MockWebSocket {
   triggerClose(code: number): void {
     this.onclose?.({ code } as CloseEvent)
   }
+
+  triggerMessage(data: unknown): void {
+    this.onmessage?.({ data: JSON.stringify(data) } as MessageEvent<string>)
+  }
 }
 
 interface Deferred<T> {
@@ -97,6 +102,20 @@ function createDeferred<T>(): Deferred<T> {
     resolve = resolvePromise
   })
   return { promise, reject, resolve }
+}
+
+function createMessage(overrides: Partial<ChatMessageRead> = {}): ChatMessageRead {
+  return {
+    id: 1,
+    room_id: 1,
+    user_id: 2,
+    display_name: '小華',
+    is_deleted: false,
+    content: 'hi',
+    created_at: '2026-08-16T00:00:00Z',
+    updated_at: '2026-08-16T00:00:00Z',
+    ...overrides,
+  }
 }
 
 function createRoom(overrides: Partial<ChatRoomDetailRead> = {}): ChatRoomDetailRead {
@@ -274,6 +293,49 @@ describe('useChatRoom', () => {
     await flushPromises()
 
     expect(MockWebSocket.instances).toHaveLength(1)
+    unmount()
+  })
+
+  it('regression（M-05）：join 期間先收到即時訊息、REST 歷史回應才到，不會被整批覆寫蓋掉', async () => {
+    const deferred = createDeferred<{ result: boolean; data: ChatMessageRead[] }>()
+    mocks.listMessages.mockReturnValue(deferred.promise)
+    const { state, unmount } = mountChatRoom()
+    await flushPromises()
+    const socket = MockWebSocket.instances[0]!
+    socket.triggerOpen()
+    socket.triggerMessage({ event: 'joined' }) // 觸發 fetchInitialRoomData -> fetchLatestMessages（卡在 deferred）
+
+    // REST 回應還沒回來，WS 先收到一則其他成員剛送出的即時訊息
+    const liveMessage = createMessage({ id: 5, content: '我先到' })
+    socket.triggerMessage({ event: 'message_created', data: liveMessage })
+    expect(state.messages.value).toEqual([liveMessage])
+
+    // REST 歷史快照才回來，只包含較舊的訊息（依後端 commit-before-publish 保證，不含 id 5）
+    const history = [createMessage({ id: 4, content: '較舊訊息' })]
+    deferred.resolve({ result: true, data: [...history].reverse() })
+    await flushPromises()
+
+    expect(state.messages.value.map((m) => m.id)).toEqual([4, 5])
+    unmount()
+  })
+
+  it('regression（M-06）：歷史訊息仍在載入時，即使已連線也不顯示「還沒有訊息」空狀態', async () => {
+    const deferred = createDeferred<{ result: boolean; data: ChatMessageRead[] }>()
+    mocks.listMessages.mockReturnValue(deferred.promise)
+    const { state, unmount } = mountChatRoom()
+    await flushPromises()
+    const socket = MockWebSocket.instances[0]!
+    socket.triggerOpen()
+    socket.triggerMessage({ event: 'joined' })
+
+    expect(state.connectionState.value).toBe('open')
+    expect(state.messages.value).toEqual([])
+    expect(state.isLoadingMessages.value).toBe(true)
+
+    deferred.resolve({ result: true, data: [] })
+    await flushPromises()
+
+    expect(state.isLoadingMessages.value).toBe(false)
     unmount()
   })
 })

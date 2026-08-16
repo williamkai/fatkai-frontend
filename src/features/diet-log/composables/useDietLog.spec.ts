@@ -37,6 +37,8 @@ const mocks = vi.hoisted(() => ({
   syncNow: vi.fn(),
   markServerAvailable: vi.fn(),
   markServerUnavailable: vi.fn(),
+  pendingCount: { value: 0 },
+  isSyncing: { value: false },
 }))
 
 // 預設模擬 PWA standalone：既有情境測的是 PWA 裝置的離線降級行為；非 PWA 強制走線上路徑
@@ -99,6 +101,8 @@ vi.mock('./useDietLogSync', () => ({
     updateOffline: mocks.updateOffline,
     deleteOffline: mocks.deleteOffline,
     syncNow: mocks.syncNow,
+    pendingCount: mocks.pendingCount,
+    isSyncing: mocks.isSyncing,
   }),
 }))
 
@@ -570,6 +574,8 @@ describe('useDietLog（本機優先分支：shouldUseLocalMirror = true）', () 
     mocks.shouldUseLocalMirror.value = true
     mocks.bodyMetricLocal.value = true
     mocks.shouldUseOnlinePath.value = false
+    mocks.pendingCount.value = 0
+    mocks.isSyncing.value = false
     mocks.listOffline.mockResolvedValue([])
     mocks.confirmAndDelete.mockImplementation(
       async (
@@ -873,6 +879,21 @@ describe('useDietLog（本機優先分支：shouldUseLocalMirror = true）', () 
     expect(mocks.deleteOffline).toHaveBeenCalledWith('c-10')
     expect(mocks.warning).toHaveBeenCalledWith('目前連不上伺服器，已排入待同步刪除')
     expect(mocks.showComposableApiErrorToast).not.toHaveBeenCalled()
+    unmount()
+  })
+
+  it('回傳 useDietLogSync 的 pendingCount／isSyncing／syncNow，供畫面顯示待同步狀態（M-04 迴歸測試）', async () => {
+    mocks.pendingCount.value = 3
+    mocks.isSyncing.value = true
+    await offlineDb.dietLogMirror.clear()
+    const { state, unmount } = mountDietLog()
+    await waitUntil(() => state.dashboard.value !== null)
+
+    expect(state.pendingCount.value).toBe(3)
+    expect(state.isSyncing.value).toBe(true)
+
+    await state.syncNow()
+    expect(mocks.syncNow).toHaveBeenCalledTimes(1)
     unmount()
   })
 })

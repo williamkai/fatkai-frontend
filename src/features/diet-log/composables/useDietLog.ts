@@ -1,5 +1,5 @@
 import { liveQuery, type Subscription } from 'dexie'
-import type { Ref } from 'vue'
+import type { ComputedRef, Ref } from 'vue'
 
 import { DIET_LOG_BATCH_MAX_ITEMS } from '@/core/constants'
 import { offlineDb } from '@/core/offline/db'
@@ -49,6 +49,11 @@ export interface UseDietLogReturn {
   updateLog: (id: number, data: UpdateDietLogData) => Promise<void>
   createBatchLog: (data: BatchCreateDietLogData) => Promise<boolean>
   deleteLog: (id: number) => Promise<boolean>
+  /** 待同步（含卡住需使用者處理的 blocked）筆數，供畫面顯示「待同步 N 筆」與手動重試入口用，
+   *  比照 BodyMetricView.vue（見 M-04 code review：先前完全沒有接到畫面，同步失敗使用者看不到）。 */
+  pendingCount: ComputedRef<number>
+  isSyncing: Ref<boolean>
+  syncNow: () => Promise<void>
 }
 
 export function useDietLog(): UseDietLogReturn {
@@ -391,5 +396,8 @@ export function useDietLog(): UseDietLogReturn {
     updateLog,
     createBatchLog,
     deleteLog,
+    pendingCount: dietSync.pendingCount,
+    isSyncing: dietSync.isSyncing,
+    syncNow: dietSync.syncNow,
   }
 }

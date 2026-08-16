@@ -8,6 +8,7 @@ const props = withDefaults(
     comment: CommentRead
     isOwn: boolean
     isSubmitting?: boolean
+    onUpdate: (content: string) => Promise<boolean>
   }>(),
   {
     isSubmitting: false,
@@ -15,7 +16,6 @@ const props = withDefaults(
 )
 
 const emit = defineEmits<{
-  (e: 'update', content: string): void
   (e: 'delete'): void
 }>()
 
@@ -50,9 +50,10 @@ const cancelEdit = (): void => {
   isEditing.value = false
 }
 
-const submitEdit = (payload: { content: string }): void => {
-  emit('update', payload.content)
-  isEditing.value = false
+const submitEdit = async (payload: { content: string }): Promise<boolean> => {
+  const success = await props.onUpdate(payload.content)
+  if (success) isEditing.value = false
+  return success
 }
 </script>
 
@@ -80,8 +81,8 @@ const submitEdit = (payload: { content: string }): void => {
         mode="edit"
         :initial-content="comment.content ?? ''"
         :is-submitting="isSubmitting"
+        :on-submit="submitEdit"
         class="mt-2"
-        @submit="submitEdit"
         @cancel="cancelEdit"
       />
 

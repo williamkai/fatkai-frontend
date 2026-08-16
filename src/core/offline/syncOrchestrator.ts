@@ -116,9 +116,26 @@ function hasPwaIndependentModule(): boolean {
   return Object.values(moduleSyncRegistry).some((entry) => !entry?.requiresPwaStandalone)
 }
 
+/** 防重入鎖：`useAppBootstrapSync.ts` 有 4 條互不協調的觸發路徑（掛載、連線恢復、登入狀態
+ *  切換、背景重試計時器），另有 onboarding 流程獨立呼叫，短時間內可能並發呼叫本函式。
+ *  併發執行本身不會造成資料重複建立（各模組 push 有 client_uuid 冪等保護），但會讓每個模組
+ *  的 pull cursor（sync_meta）在並發的 syncFromServer() 之間交錯讀寫，有漏拉/重複拉一段
+ *  增量的風險，見 M-07 code review。比照 request.ts::forcingReLoginPromise 的單例 promise
+ *  模式：同一時間只跑一次，其餘呼叫共用同一個 promise；用 finally（而非只在失敗時）重置，
+ *  確保下一次呼叫一定能拿到全新的檢查結果，不會因為上一次失敗就卡住不重試。 */
+let inFlightCheck: Promise<void> | null = null
+
 /** 未登入時略過（避免對 checkpoint 端點打出必然失敗的 401）；非 PWA 裝置且沒有不需要 PWA 的模組時
  *  也略過（見 hasPwaIndependentModule 的說明） */
 export async function checkAndSyncAllModules(): Promise<void> {
+  if (inFlightCheck) return inFlightCheck
+  inFlightCheck = runCheckAndSyncAllModules().finally(() => {
+    inFlightCheck = null
+  })
+  return inFlightCheck
+}
+
+async function runCheckAndSyncAllModules(): Promise<void> {
   const authStore = useAuthStore()
   if (!authStore.isLoggedIn) return
   if (!isPwaStandaloneNow() && !hasPwaIndependentModule()) return
