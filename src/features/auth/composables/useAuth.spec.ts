@@ -11,6 +11,7 @@ import type {
 import { useAuth } from './useAuth'
 
 const mocks = vi.hoisted(() => ({
+  disablePush: vi.fn().mockResolvedValue(undefined),
   googleCallback: vi.fn(),
   googleLogin: vi.fn(),
   login: vi.fn(),
@@ -43,6 +44,17 @@ vi.mock('@/core/ui/appErrorFeedback', () => ({
 vi.mock('@/stores/auth', () => ({
   useAuthStore: () => ({
     logout: mocks.storeLogout,
+  }),
+}))
+
+vi.mock('@/features/notification/composables/usePushNotifications', () => ({
+  usePushNotifications: () => ({
+    isSupported: { value: false },
+    isSubscribed: { value: false },
+    isLoading: { value: false },
+    permission: { value: 'default' },
+    enable: vi.fn(),
+    disable: mocks.disablePush,
   }),
 }))
 
@@ -162,6 +174,24 @@ describe('useAuth', () => {
       error,
       '登出尚未完成，請稍後再試',
     )
+  })
+
+  it('登出時先取消本裝置的推播訂閱，取消完成後才呼叫後端 logout API', async () => {
+    // 必須在 authAPI.logout() 清 Cookie 之前完成取消訂閱，否則取消訂閱打的 API 會變成未認證請求
+    const deferred = createDeferred<void>()
+    mocks.disablePush.mockReturnValueOnce(deferred.promise)
+    mocks.logout.mockResolvedValueOnce({ result: false, message: '業務拒絕', data: null })
+    const auth = useAuth()
+
+    const pending = auth.logout()
+
+    expect(mocks.disablePush).toHaveBeenCalledOnce()
+    expect(mocks.logout).not.toHaveBeenCalled()
+
+    deferred.resolve()
+    await pending
+
+    expect(mocks.logout).toHaveBeenCalledOnce()
   })
 
   it('啟動 Google 登入時先保存 OAuth state 再導向授權網址', async () => {

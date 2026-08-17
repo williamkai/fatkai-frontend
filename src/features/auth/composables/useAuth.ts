@@ -2,6 +2,7 @@ import type { Ref } from 'vue'
 
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { AppError } from '@/core/http/errors'
+import { usePushNotifications } from '@/features/notification/composables/usePushNotifications'
 import { authAPI } from '../api'
 import type {
   LoginData,
@@ -27,6 +28,7 @@ export interface UseAuthReturn {
 
 export function useAuth(): UseAuthReturn {
   const isLoading = ref(false)
+  const pushNotifications = usePushNotifications()
 
   const login = async (data: LoginData) => {
     isLoading.value = true
@@ -49,6 +51,9 @@ export function useAuth(): UseAuthReturn {
   const logout = async () => {
     isLoading.value = true
     try {
+      // 必須在 authAPI.logout() 清掉 Cookie 之前執行：取消訂閱要打的後端 API 需要目前這個帳號
+      // 的登入憑證，登出後再打會變成未認證請求。只清這台裝置自己的訂閱，不影響同帳號的其他裝置。
+      await pushNotifications.disable()
       const res = await authAPI.logout()
       if (!res.result) {
         ElMessage.error(res.message || '登出尚未完成，請稍後再試')
