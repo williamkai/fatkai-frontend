@@ -108,6 +108,10 @@ export function usePushNotifications(): UsePushNotificationsReturn {
   }
 
   const disable = async (): Promise<void> => {
+    if (!isSupported.value) {
+      isSubscribed.value = false
+      return
+    }
     isLoading.value = true
     try {
       const registration = await navigator.serviceWorker.ready
