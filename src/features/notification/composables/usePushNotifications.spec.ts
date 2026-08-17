@@ -1,0 +1,259 @@
+import { flushPromises, mount } from '@vue/test-utils'
+import { defineComponent, h } from 'vue'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { usePushNotifications, type UsePushNotificationsReturn } from './usePushNotifications'
+
+const mocks = vi.hoisted(() => ({
+  error: vi.fn(),
+  getOptions: vi.fn(),
+  showComposableApiErrorToast: vi.fn(),
+  subscribe: vi.fn(),
+  success: vi.fn(),
+  unsubscribe: vi.fn(),
+  warning: vi.fn(),
+}))
+
+vi.mock('../api', () => ({
+  pushSubscriptionAPI: {
+    getOptions: mocks.getOptions,
+    subscribe: mocks.subscribe,
+    unsubscribe: mocks.unsubscribe,
+  },
+}))
+
+vi.mock('@/core/ui/appErrorFeedback', () => ({
+  showComposableApiErrorToast: mocks.showComposableApiErrorToast,
+}))
+
+vi.mock('element-plus', () => ({
+  ElMessage: {
+    error: mocks.error,
+    success: mocks.success,
+    warning: mocks.warning,
+  },
+}))
+
+interface FakePushSubscription {
+  endpoint: string
+  unsubscribe: ReturnType<typeof vi.fn>
+  toJSON: () => { endpoint: string; keys: { p256dh: string; auth: string } }
+}
+
+function fakeSubscription(endpoint = 'https://push.example.com/device-1'): FakePushSubscription {
+  return {
+    endpoint,
+    unsubscribe: vi.fn().mockResolvedValue(true),
+    toJSON: () => ({ endpoint, keys: { p256dh: 'p256dh-key', auth: 'auth-key' } }),
+  }
+}
+
+/** jsdom 預設沒有 serviceWorker／PushManager／Notification，模擬支援推播的瀏覽器環境。 */
+function stubPushSupport(options: {
+  existingSubscription?: FakePushSubscription | null
+  subscribeResult?: FakePushSubscription | Error
+  permission?: NotificationPermission
+  requestPermissionResult?: NotificationPermission
+} = {}): { pushManager: { getSubscription: ReturnType<typeof vi.fn>; subscribe: ReturnType<typeof vi.fn> } } {
+  const getSubscription = vi.fn().mockResolvedValue(options.existingSubscription ?? null)
+  const subscribe = vi.fn().mockImplementation(() => {
+    if (options.subscribeResult instanceof Error) return Promise.reject(options.subscribeResult)
+    return Promise.resolve(options.subscribeResult ?? fakeSubscription())
+  })
+  const pushManager = { getSubscription, subscribe }
+  const registration = { pushManager }
+
+  vi.stubGlobal('navigator', {
+    ...navigator,
+    serviceWorker: { ready: Promise.resolve(registration) },
+    userAgent: 'vitest-agent',
+  })
+  vi.stubGlobal('PushManager', class {})
+  vi.stubGlobal('Notification', {
+    permission: options.permission ?? 'default',
+    requestPermission: vi.fn().mockResolvedValue(options.requestPermissionResult ?? 'granted'),
+  })
+
+  return { pushManager }
+}
+
+interface Mounted {
+  state: UsePushNotificationsReturn
+  unmount: () => void
+}
+
+function mountUsePushNotifications(): Mounted {
+  let captured: UsePushNotificationsReturn | null = null
+  const wrapper = mount(
+    defineComponent({
+      setup() {
+        captured = usePushNotifications()
+        return () => h('div')
+      },
+    }),
+  )
+  if (!captured) throw new Error('usePushNotifications did not initialize')
+  return { state: captured, unmount: () => wrapper.unmount() }
+}
+
+describe('usePushNotifications', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('不支援的瀏覽器：isSupported 為 false，enable() 只顯示警告不呼叫任何 API', async () => {
+    const { state, unmount } = mountUsePushNotifications()
+    await flushPromises()
+
+    expect(state.isSupported.value).toBe(false)
+
+    await state.enable()
+
+    expect(mocks.warning).toHaveBeenCalledWith('此瀏覽器不支援推播通知')
+    expect(mocks.getOptions).not.toHaveBeenCalled()
+    unmount()
+  })
+
+  it('不支援的瀏覽器：disable() 不得拋出例外或顯示任何錯誤提示（M-01 迴歸測試）', async () => {
+    const { state, unmount } = mountUsePushNotifications()
+    await flushPromises()
+
+    await expect(state.disable()).resolves.toBeUndefined()
+
+    expect(state.isSubscribed.value).toBe(false)
+    expect(mocks.error).not.toHaveBeenCalled()
+    expect(mocks.warning).not.toHaveBeenCalled()
+    expect(mocks.showComposableApiErrorToast).not.toHaveBeenCalled()
+    unmount()
+  })
+
+  it('支援的瀏覽器：掛載時若已有既有訂閱，isSubscribed 會同步為 true', async () => {
+    stubPushSupport({ existingSubscription: fakeSubscription() })
+    const { state, unmount } = mountUsePushNotifications()
+    await flushPromises()
+
+    expect(state.isSupported.value).toBe(true)
+    expect(state.isSubscribed.value).toBe(true)
+    unmount()
+  })
+
+  it('enable()：使用者拒絕通知權限時顯示警告，不繼續呼叫後端', async () => {
+    stubPushSupport({ permission: 'default', requestPermissionResult: 'denied' })
+    const { state, unmount } = mountUsePushNotifications()
+    await flushPromises()
+
+    await state.enable()
+
+    expect(state.permission.value).toBe('denied')
+    expect(mocks.warning).toHaveBeenCalledWith('請允許瀏覽器通知權限才能開啟推播')
+    expect(mocks.getOptions).not.toHaveBeenCalled()
+    unmount()
+  })
+
+  it('enable()：伺服器尚未設定 VAPID 金鑰時顯示錯誤，不呼叫瀏覽器 subscribe()', async () => {
+    const { pushManager } = stubPushSupport()
+    mocks.getOptions.mockResolvedValueOnce({ result: true, data: { notification: { vapid_public_key: null } } })
+    const { state, unmount } = mountUsePushNotifications()
+    await flushPromises()
+
+    await state.enable()
+
+    expect(mocks.error).toHaveBeenCalledWith('伺服器尚未啟用推播功能')
+    expect(pushManager.subscribe).not.toHaveBeenCalled()
+    unmount()
+  })
+
+  it('enable()：完整成功流程會把訂閱資訊送給後端並標記已訂閱', async () => {
+    const subscription = fakeSubscription('https://push.example.com/new-device')
+    stubPushSupport({ subscribeResult: subscription })
+    mocks.getOptions.mockResolvedValueOnce({ result: true, data: { notification: { vapid_public_key: 'BExample' } } })
+    mocks.subscribe.mockResolvedValueOnce({ result: true, data: { id: 1 } })
+    const { state, unmount } = mountUsePushNotifications()
+    await flushPromises()
+
+    await state.enable()
+
+    expect(mocks.subscribe).toHaveBeenCalledWith({
+      endpoint: 'https://push.example.com/new-device',
+      p256dh: 'p256dh-key',
+      auth: 'auth-key',
+      user_agent: 'vitest-agent',
+    })
+    expect(state.isSubscribed.value).toBe(true)
+    expect(mocks.success).toHaveBeenCalledWith('已開啟聊天室推播通知')
+    unmount()
+  })
+
+  it('enable()：後端拒絕訂閱（result:false）時顯示錯誤訊息，不標記為已訂閱', async () => {
+    stubPushSupport()
+    mocks.getOptions.mockResolvedValueOnce({ result: true, data: { notification: { vapid_public_key: 'BExample' } } })
+    mocks.subscribe.mockResolvedValueOnce({ result: false, message: '訂閱資料驗證失敗' })
+    const { state, unmount } = mountUsePushNotifications()
+    await flushPromises()
+
+    await state.enable()
+
+    expect(mocks.error).toHaveBeenCalledWith('訂閱資料驗證失敗')
+    expect(state.isSubscribed.value).toBe(false)
+    unmount()
+  })
+
+  it('enable()：瀏覽器 pushManager.subscribe() 拋出例外時交給共用錯誤處理，不中斷 isLoading', async () => {
+    stubPushSupport({ subscribeResult: new Error('使用者已封鎖通知') })
+    mocks.getOptions.mockResolvedValueOnce({ result: true, data: { notification: { vapid_public_key: 'BExample' } } })
+    const { state, unmount } = mountUsePushNotifications()
+    await flushPromises()
+
+    await state.enable()
+
+    expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(expect.any(Error), '開啟推播通知失敗')
+    expect(state.isLoading.value).toBe(false)
+    unmount()
+  })
+
+  it('disable()：有既有訂閱時會先取消瀏覽器訂閱，再通知後端刪除', async () => {
+    const subscription = fakeSubscription('https://push.example.com/device-1')
+    stubPushSupport({ existingSubscription: subscription })
+    mocks.unsubscribe.mockResolvedValueOnce({ result: true, data: true })
+    const { state, unmount } = mountUsePushNotifications()
+    await flushPromises()
+
+    await state.disable()
+
+    expect(subscription.unsubscribe).toHaveBeenCalledOnce()
+    expect(mocks.unsubscribe).toHaveBeenCalledWith('https://push.example.com/device-1')
+    expect(state.isSubscribed.value).toBe(false)
+    expect(mocks.success).toHaveBeenCalledWith('已關閉聊天室推播通知')
+    unmount()
+  })
+
+  it('disable()：本機沒有既有訂閱時直接標記未訂閱，不呼叫後端', async () => {
+    stubPushSupport({ existingSubscription: null })
+    const { state, unmount } = mountUsePushNotifications()
+    await flushPromises()
+
+    await state.disable()
+
+    expect(mocks.unsubscribe).not.toHaveBeenCalled()
+    expect(state.isSubscribed.value).toBe(false)
+    unmount()
+  })
+
+  it('disable()：後端刪除失敗時仍視為本機已停止接收推播，只顯示警告', async () => {
+    const subscription = fakeSubscription()
+    stubPushSupport({ existingSubscription: subscription })
+    mocks.unsubscribe.mockResolvedValueOnce({ result: false, message: '找不到該訂閱' })
+    const { state, unmount } = mountUsePushNotifications()
+    await flushPromises()
+
+    await state.disable()
+
+    expect(mocks.warning).toHaveBeenCalledWith('找不到該訂閱')
+    expect(state.isSubscribed.value).toBe(false)
+    unmount()
+  })
+})

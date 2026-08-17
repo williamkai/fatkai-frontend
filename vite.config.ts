@@ -120,6 +120,9 @@ export default defineConfig(({ command, mode }) => {
           navigateFallback: 'index.html',
           // Vditor 的進階 Markdown runtime 資源約 23 MB，改在功能使用時從同源載入。
           globIgnores: ['vditor/**/*'],
+          // Web Push 的 push／notificationclick 處理邏輯；純 classic script，dev 模式（module SW）
+          // 不支援 importScripts，要測推播請用 npm run build + npm run preview。
+          importScripts: ['push-sw.js'],
         },
         devOptions: {
           enabled: true, // 改為 true，讓 dev 模式也載入 Service Worker 與 Manifest

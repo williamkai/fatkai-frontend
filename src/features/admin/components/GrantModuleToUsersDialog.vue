@@ -69,9 +69,7 @@ const handleSubmit = (): void => {
     </el-form>
     <p class="text-xs text-gray-500 dark:text-gray-400">
       單次最多可開通給
-      {{
-        BULK_GRANT_MODULE_MAX_USERS
-      }}
+      {{ BULK_GRANT_MODULE_MAX_USERS }}
       位使用者；不影響之後新註冊的使用者（新使用者的預設模組由系統另外設定）。
     </p>
   </BaseFormDialog>

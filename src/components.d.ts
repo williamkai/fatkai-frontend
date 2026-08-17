@@ -191,6 +191,7 @@ declare module 'vue' {
     NoteCard: typeof import('./features/note/components/NoteCard.vue')['default']
     NoteDetailSidebar: typeof import('./features/note/components/NoteDetailSidebar.vue')['default']
     NoteFontSizeControl: typeof import('./features/note/components/NoteFontSizeControl.vue')['default']
+    NotificationSettingsForm: typeof import('./features/notification/components/NotificationSettingsForm.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
     SessionBasicInfo: typeof import('./features/workout-log/components/session/SessionBasicInfo.vue')['default']
