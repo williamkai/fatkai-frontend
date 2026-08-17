@@ -8,7 +8,7 @@ import type {
 
 export const pushSubscriptionAPI = {
   getOptions: () => {
-    return request.get<AppOptionsNotificationSummary>('/v1/options')
+    return request.get<AppOptionsNotificationSummary>('/v1/options/')
   },
 
   subscribe: (data: PushSubscriptionCreate) => {
