@@ -118,10 +118,15 @@ export interface CommentQueryParams {
   per_page?: number
 }
 
-/** 對齊後端 app/features/note/constants.py 的 CommentEventType */
+/**
+ * 對齊後端 app/features/note/constants.py 的 CommentEventType。
+ * WebSocket 沒有 OpenAPI 這種機器可讀的規範能自動同步型別，這三個字串跟下面的
+ * CommentPatch／CommentEvent 都是手動對齊後端 schema，後端改了要記得回來改這裡，
+ * 否則不會有任何型別檢查或編譯錯誤提醒你漏改。
+ */
 export type CommentEventType = 'comment_created' | 'comment_updated' | 'comment_deleted'
 
-/** comment_updated／comment_deleted 共用；對齊後端 CommentPatch */
+/** comment_updated／comment_deleted 共用；對齊後端 CommentPatch（comment_schema.py） */
 export interface CommentPatch {
   id: number
   note_id: number
@@ -130,7 +135,11 @@ export interface CommentPatch {
   updated_at: string
 }
 
-/** WebSocket 推播信封；comment_created 的 data 是完整 CommentRead，其餘是 CommentPatch */
+/**
+ * WebSocket 推播信封；comment_created 的 data 是完整 CommentRead，其餘是 CommentPatch。
+ * 這個型別只在 useNoteComments.ts 的 handleRealtimeMessage() 裡被用來 JSON.parse 之後斷言，
+ * 實際跑不跑得起來完全靠開發者手動保證跟後端一致，執行期沒有任何驗證（不像 REST 有 Pydantic 擋）。
+ */
 export interface CommentEvent {
   event: CommentEventType
   data: CommentRead | CommentPatch
