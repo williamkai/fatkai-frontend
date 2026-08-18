@@ -49,12 +49,16 @@ function fakeSubscription(endpoint = 'https://push.example.com/device-1'): FakeP
 }
 
 /** jsdom 預設沒有 serviceWorker／PushManager／Notification，模擬支援推播的瀏覽器環境。 */
-function stubPushSupport(options: {
-  existingSubscription?: FakePushSubscription | null
-  subscribeResult?: FakePushSubscription | Error
-  permission?: NotificationPermission
-  requestPermissionResult?: NotificationPermission
-} = {}): { pushManager: { getSubscription: ReturnType<typeof vi.fn>; subscribe: ReturnType<typeof vi.fn> } } {
+function stubPushSupport(
+  options: {
+    existingSubscription?: FakePushSubscription | null
+    subscribeResult?: FakePushSubscription | Error
+    permission?: NotificationPermission
+    requestPermissionResult?: NotificationPermission
+  } = {},
+): {
+  pushManager: { getSubscription: ReturnType<typeof vi.fn>; subscribe: ReturnType<typeof vi.fn> }
+} {
   const getSubscription = vi.fn().mockResolvedValue(options.existingSubscription ?? null)
   const subscribe = vi.fn().mockImplementation(() => {
     if (options.subscribeResult instanceof Error) return Promise.reject(options.subscribeResult)
@@ -156,7 +160,10 @@ describe('usePushNotifications', () => {
 
   it('enable()：伺服器尚未設定 VAPID 金鑰時顯示錯誤，不呼叫瀏覽器 subscribe()', async () => {
     const { pushManager } = stubPushSupport()
-    mocks.getOptions.mockResolvedValueOnce({ result: true, data: { notification: { vapid_public_key: null } } })
+    mocks.getOptions.mockResolvedValueOnce({
+      result: true,
+      data: { notification: { vapid_public_key: null } },
+    })
     const { state, unmount } = mountUsePushNotifications()
     await flushPromises()
 
@@ -170,7 +177,10 @@ describe('usePushNotifications', () => {
   it('enable()：完整成功流程會把訂閱資訊送給後端並標記已訂閱', async () => {
     const subscription = fakeSubscription('https://push.example.com/new-device')
     stubPushSupport({ subscribeResult: subscription })
-    mocks.getOptions.mockResolvedValueOnce({ result: true, data: { notification: { vapid_public_key: 'BExample' } } })
+    mocks.getOptions.mockResolvedValueOnce({
+      result: true,
+      data: { notification: { vapid_public_key: 'BExample' } },
+    })
     mocks.subscribe.mockResolvedValueOnce({ result: true, data: { id: 1 } })
     const { state, unmount } = mountUsePushNotifications()
     await flushPromises()
@@ -190,7 +200,10 @@ describe('usePushNotifications', () => {
 
   it('enable()：後端拒絕訂閱（result:false）時顯示錯誤訊息，不標記為已訂閱', async () => {
     stubPushSupport()
-    mocks.getOptions.mockResolvedValueOnce({ result: true, data: { notification: { vapid_public_key: 'BExample' } } })
+    mocks.getOptions.mockResolvedValueOnce({
+      result: true,
+      data: { notification: { vapid_public_key: 'BExample' } },
+    })
     mocks.subscribe.mockResolvedValueOnce({ result: false, message: '訂閱資料驗證失敗' })
     const { state, unmount } = mountUsePushNotifications()
     await flushPromises()
@@ -204,13 +217,19 @@ describe('usePushNotifications', () => {
 
   it('enable()：瀏覽器 pushManager.subscribe() 拋出例外時交給共用錯誤處理，不中斷 isLoading', async () => {
     stubPushSupport({ subscribeResult: new Error('使用者已封鎖通知') })
-    mocks.getOptions.mockResolvedValueOnce({ result: true, data: { notification: { vapid_public_key: 'BExample' } } })
+    mocks.getOptions.mockResolvedValueOnce({
+      result: true,
+      data: { notification: { vapid_public_key: 'BExample' } },
+    })
     const { state, unmount } = mountUsePushNotifications()
     await flushPromises()
 
     await state.enable()
 
-    expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(expect.any(Error), '開啟推播通知失敗')
+    expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(
+      expect.any(Error),
+      '開啟推播通知失敗',
+    )
     expect(state.isLoading.value).toBe(false)
     unmount()
   })
