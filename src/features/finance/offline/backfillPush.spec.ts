@@ -124,7 +124,7 @@ describe('backfillPushToServer', () => {
       expect.objectContaining({ items: [{ category_id: 501, limit_amount: '1000' }] }),
     )
     expect(mocks.goalCreate).toHaveBeenCalledWith(
-      expect.objectContaining({ linked_account_id: 601 }),
+      expect.objectContaining({ linked_account_id: 601, client_uuid: expect.any(String) }),
     )
   })
 

@@ -45,8 +45,8 @@ const insights: DataInsight[] = [
       <p
         class="text-sm sm:text-base md:text-lg text-gray-600 dark:text-gray-400 max-w-2xl mx-auto leading-relaxed"
       >
-        減肥人之每天測量體重，可以計算每天需要的bmr跟tdee且動態計算設定目標營養素...
-        補充一下：花費分析是理財功能部分，放這邊感覺不適合但先這樣囉 哇哈哈
+        每天測量體重，自動計算 BMR 與 TDEE，動態設定目標營養素；花費分析則整合財務數據，
+        一站掌握生活各項數字
       </p>
     </div>
 

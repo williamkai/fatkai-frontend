@@ -11,8 +11,8 @@
  * （`loadExistingCategoryIdByKey`），不會無腦新建出重複的一份。
  *
  * 回填完成後，本機列保留（syncStatus 標成 'synced'）但畫面之後一律讀線上 API——見
- * useFinanceAccessMode.ts 的模式說明。之後若再切回 Local-Only，這份本機快照仍在，只是可能落後於
- * 伺服器上後續的異動（v1 沒有 Finance 的 pull-sync，這是已知限制）。
+ * useFinanceAccessMode.ts 的模式說明。PWA standalone 裝置在 synced 狀態下，`registerSync.ts`
+ * 已把 5 個子項目掛進 syncOrchestrator 的 pull-sync，本機快照會持續跟著伺服器異動更新。
  */
 import { offlineDb } from '@/core/offline/db'
 import {
@@ -266,6 +266,7 @@ export async function backfillPushToServer(): Promise<BackfillResult> {
         linked_account_id: linkedAccountServerId,
         target_date: goal.targetDate ?? undefined,
         note: goal.note ?? undefined,
+        client_uuid: goal.clientUuid,
       })
       if (!res.result || !res.data) throw new Error(res.message || '目標回填失敗')
       // GoalCreate 沒有 status 欄位，新建一律從 active 起算；archived 是使用者手動狀態，

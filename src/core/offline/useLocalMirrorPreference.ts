@@ -1,7 +1,7 @@
 /**
  * 組合 PWA 偵測 + 使用者手動 override，提供各 Cloud-Synced 模組讀寫路徑要看的最終判斷。
- * 這是 Phase 1（本地儲存偏好設定基礎建設）的核心輸出；目前還沒有任何模組消費
- * `shouldUseLocalMirror`——飲食/健身/體態接上本地優先讀取時（Phase 2）才會開始用到。
+ * `shouldUseLocalMirror` 已被 `useModuleSyncMode` 消費，供飲食/健身/體態/財務等模組判斷
+ * `local_only_forced`/`local_only_by_choice`/`synced` 三態。
  */
 import { computed, type ComputedRef, type Ref } from 'vue'
 

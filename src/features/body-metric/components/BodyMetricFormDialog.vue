@@ -44,6 +44,10 @@ const props = withDefaults(
  *  並顯示本機即時計算的 BMR/TDEE 預覽 */
 const isOfflinePath = computed(() => !props.shouldUseOnlinePath || props.isNeverSynced)
 
+/** 紀錄日期只有「新增」或「這筆從沒推送成功過」（伺服器上根本沒有對應資源，不受
+ *  「建立後不可變更」限制）可以改；已經同步過的既有紀錄一律唯讀，日期變更需走刪除重建。 */
+const canEditDate = computed(() => !props.editData || props.isNeverSynced)
+
 const emit = defineEmits<{
   (e: 'update:modelValue', value: boolean): void
   (e: 'submit', value: CreateBodyMetricData | UpdateBodyMetricData): void
@@ -130,7 +134,12 @@ const handleConfirm = () => {
   }
   if (props.editData) {
     const { weight, height, body_fat, activity_level } = form
-    emit('submit', { weight, height, body_fat, activity_level })
+    emit(
+      'submit',
+      canEditDate.value
+        ? { record_date: form.record_date, weight, height, body_fat, activity_level }
+        : { weight, height, body_fat, activity_level },
+    )
   } else {
     emit('submit', { ...form })
   }
@@ -167,7 +176,7 @@ const handleConfirm = () => {
       <div class="app-form-field">
         <label class="app-form-field__label">紀錄日期</label>
         <div
-          v-if="!editData"
+          v-if="canEditDate"
           class="relative w-full h-10 bg-gray-50/50 dark:bg-zinc-900/30 rounded-xl border border-dashed border-gray-200 dark:border-zinc-700/50"
         >
           <div
