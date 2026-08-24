@@ -187,7 +187,7 @@ describe('useNote', () => {
     expect(mocks.confirmAndDelete).toHaveBeenCalledWith(
       expect.any(Function),
       expect.objectContaining({
-        message: '確定要永久刪除這則筆記嗎？',
+        message: '確定要刪除這則筆記嗎？',
         successMessage: '筆記已刪除',
       }),
     )

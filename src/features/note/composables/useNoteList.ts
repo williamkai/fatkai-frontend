@@ -38,7 +38,7 @@ export function useNoteList(options?: UseNoteListOptions): UseNoteListReturn {
   })
 
   const handleDelete = (note: NoteListRead): void => {
-    baseDelete(note.id, `確定要永久刪除「${note.title}」嗎？`, (err: unknown) => {
+    baseDelete(note.id, `確定要刪除「${note.title}」嗎？`, (err: unknown) => {
       showComposableApiErrorToast(err, '刪除失敗，請稍後再試')
     })
   }
