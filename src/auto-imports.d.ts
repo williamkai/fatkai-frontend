@@ -160,6 +160,9 @@ declare global {
   const useGuidePageFlow: typeof import('./features/home/composables/useGuidePageFlow').useGuidePageFlow
   const useHomeHubSections: typeof import('./features/home/composables/useHomeHubSections').useHomeHubSections
   const useId: typeof import('vue').useId
+  const useLifeCalculatorGranularity: typeof import('./features/life-calculator/composables/useLifeCalculatorGranularity').useLifeCalculatorGranularity
+  const useLifeCalculatorPeople: typeof import('./features/life-calculator/composables/useLifeCalculatorPeople').useLifeCalculatorPeople
+  const useLifeGoals: typeof import('./features/life-calculator/composables/useLifeGoals').useLifeGoals
   const useLink: typeof import('vue-router').useLink
   const useLocalMirrorPreferenceStore: typeof import('./stores/localMirrorPreference').useLocalMirrorPreferenceStore
   const useLoginFlow: typeof import('./features/auth/composables/useLoginFlow').useLoginFlow
@@ -175,6 +178,7 @@ declare global {
   const useNoteUpload: typeof import('./features/note/composables/useNoteUpload').useNoteUpload
   const useOnboardingBodyStep: typeof import('./features/onboarding/composables/useOnboardingWizard').useOnboardingBodyStep
   const useOnboardingProfileWizard: typeof import('./features/onboarding/composables/useOnboardingWizard').useOnboardingProfileWizard
+  const usePersonLifeStats: typeof import('./features/life-calculator/composables/usePersonLifeStats').usePersonLifeStats
   const usePublicNote: typeof import('./features/note/composables/usePublicNote').usePublicNote
   const usePublicNoteDetailPageFlow: typeof import('./features/note/composables/usePublicNoteDetailPageFlow').usePublicNoteDetailPageFlow
   const usePublicNoteList: typeof import('./features/note/composables/usePublicNoteList').usePublicNoteList
@@ -486,6 +490,23 @@ declare global {
     UseSiteGuideModuleCtaReturn,
   } from './features/home/composables/useSiteGuide'
   import('./features/home/composables/useSiteGuide')
+  // @ts-ignore
+  export type { UseLifeCalculatorGranularityReturn } from './features/life-calculator/composables/useLifeCalculatorGranularity'
+  import('./features/life-calculator/composables/useLifeCalculatorGranularity')
+  // @ts-ignore
+  export type { UseLifeCalculatorPeopleReturn } from './features/life-calculator/composables/useLifeCalculatorPeople'
+  import('./features/life-calculator/composables/useLifeCalculatorPeople')
+  // @ts-ignore
+  export type { UseLifeGoalsReturn } from './features/life-calculator/composables/useLifeGoals'
+  import('./features/life-calculator/composables/useLifeGoals')
+  // @ts-ignore
+  export type {
+    PersonLifeInput,
+    LifeCalculatorStats,
+    UnitCell,
+    UsePersonLifeStatsReturn,
+  } from './features/life-calculator/composables/usePersonLifeStats'
+  import('./features/life-calculator/composables/usePersonLifeStats')
   // @ts-ignore
   export type { UseNoteReturn } from './features/note/composables/useNote'
   import('./features/note/composables/useNote')

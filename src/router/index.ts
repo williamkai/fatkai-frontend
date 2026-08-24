@@ -22,6 +22,7 @@ import dietLogRoutes from '@/features/diet-log/routes'
 import exerciseLibraryRoutes from '@/features/exercise-library/routes'
 import foodLibraryRoutes from '@/features/food-library/routes'
 import homeRoutes from '@/features/home/routes'
+import lifeCalculatorRoutes from '@/features/life-calculator/routes'
 import onboardingRoutes from '@/features/onboarding/routes'
 import noteRoutes from '@/features/note/routes'
 import userprofileRoutes from '@/features/user/routes'
@@ -66,6 +67,7 @@ const router = createRouter({
         ...noteRoutes,
         ...financeRoutes,
         ...chatRoutes,
+        ...lifeCalculatorRoutes,
       ],
     },
     {
