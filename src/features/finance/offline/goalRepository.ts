@@ -127,11 +127,13 @@ export const upsertFromServer = tableHelpers.upsertFromServer
 
 export const removeRecord = tableHelpers.removeRecord
 
-/** 帳戶關閉時的 cascade：比照後端 CloseFinanceAccountUseCase 連動軟刪除掛在該帳戶下的未封存目標 */
+/** 帳戶關閉時的 cascade：比照後端 CloseFinanceAccountUseCase 連動軟刪除掛在該帳戶下的未封存目標。
+ *  重用 deleteGoal() 而非直接 delete()：已同步過的目標要標記 pending_delete 才會真的推送刪除到
+ *  伺服器，否則下次 pull-sync 會把伺服器上還在的目標拉回本機（見 M-FINANCE-02）。 */
 export async function deleteGoalsLinkedToAccount(accountClientUuid: string): Promise<void> {
   const goals = await listGoals()
   const linked = goals.filter((goal) => goal.linkedAccountClientUuid === accountClientUuid)
-  await Promise.all(linked.map((goal) => offlineDb.financeGoalMirror.delete(goal.clientUuid)))
+  await Promise.all(linked.map((goal) => deleteGoal(goal.clientUuid)))
 }
 
 /** 純讀取覆算，不寫回 Dexie（比照後端 _to_read 的 override-not-persist 語意） */

@@ -44,6 +44,7 @@ export function useNoteComments(noteId: number): UseNoteCommentsReturn {
   const page = ref(1)
   const myCommentIds = ref<Set<number>>(new Set())
   let socket: WebSocket | null = null
+  const guard = useAsyncGuard()
 
   const fetchMyCommentIds = async (): Promise<void> => {
     if (!authStore.isLoggedIn) {
@@ -62,11 +63,19 @@ export function useNoteComments(noteId: number): UseNoteCommentsReturn {
 
   const fetchComments = async (): Promise<void> => {
     isLoading.value = true
+    // 是否仍是最新一次 fetchComments() 呼叫；快速連續切換分頁時，較舊那次的回應即使晚到也不會
+    // 覆寫較新那次已經套用的 threads/total，比照 useAnalyticsDiet.ts 等既有 useAsyncGuard 用法。
+    let current = true
     try {
-      const [listRes] = await Promise.all([
-        commentAPI.list(noteId, { page: page.value, per_page: COMMENT_PAGE_SIZE }),
-        fetchMyCommentIds(),
-      ])
+      const result = await guard.run(() =>
+        Promise.all([
+          commentAPI.list(noteId, { page: page.value, per_page: COMMENT_PAGE_SIZE }),
+          fetchMyCommentIds(),
+        ]),
+      )
+      current = result.ok
+      if (!result.ok) return
+      const [listRes] = result.value
       if (listRes.result) {
         threads.value = listRes.data.items
         total.value = listRes.data.total
@@ -76,7 +85,9 @@ export function useNoteComments(noteId: number): UseNoteCommentsReturn {
       total.value = 0
       showComposableApiErrorToast(error, '載入留言失敗')
     } finally {
-      isLoading.value = false
+      if (current) {
+        isLoading.value = false
+      }
     }
   }
 

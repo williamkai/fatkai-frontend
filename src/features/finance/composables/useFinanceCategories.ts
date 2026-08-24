@@ -116,6 +116,10 @@ export function useFinanceCategories(
   // 語意；本機合成 id 不具備真正的遞增順序意義，改用 created_at（先建立的在前）當第三層 tie-break。
   const localCategories = computed(() =>
     mirrorRecords.value
+      // 已同步過的分類刪除時只標記 pending_delete（見 categoryRepository.ts::deleteCategory），
+      // 真正的刪除要等推送成功才發生；畫面清單要排除掉，不然「刪除」看起來成功了但資料還在。
+      // 父分類查找仍傳整份 mirrorRecords（未過濾），避免子分類意外查不到父分類。
+      .filter((record) => record.syncStatus !== 'pending_delete')
       .map((record) => mirrorToItem(record, mirrorRecords.value))
       .sort((a, b) => {
         if (a.is_system !== b.is_system) return a.is_system ? -1 : 1

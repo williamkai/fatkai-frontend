@@ -326,6 +326,20 @@ describe('useFinanceGoals（已同步 + 本地優先讀取偏好開啟，例如 
     unmount()
   })
 
+  it('pending_delete 的目標（已同步過但還沒真的推送刪除）不會出現在清單中（M-FINANCE-01 迴歸測試）', async () => {
+    await offlineDb.financeGoalMirror.put(goalMirrorRow())
+    await offlineDb.financeGoalMirror.put(
+      goalMirrorRow({ clientUuid: 'g-deleted', syncStatus: 'pending_delete' }),
+    )
+    const { state, unmount } = mountGoals(true)
+
+    await waitUntil(() => state.list.value.length > 0)
+
+    expect(state.list.value).toHaveLength(1)
+    expect(state.list.value[0]?.client_uuid).toBe('g-1')
+    unmount()
+  })
+
   it('新增成功後直接把 API 回應寫入本機鏡像，不打額外的重抓/同步 API', async () => {
     mocks.create.mockResolvedValue({
       result: true,

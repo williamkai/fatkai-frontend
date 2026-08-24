@@ -197,7 +197,13 @@ export function useFinanceBudgets(options?: UseFinanceBudgetsOptions): UseFinanc
     mirrorSubscription = liveQuery(async () => {
       const budgets = await offlineDb.financeBudgetMirror.toArray()
       const transactions = await offlineDb.financeTransactionMirror.toArray()
-      return { budgets, transactions }
+      // 已同步過的紀錄刪除時只標記 pending_delete（見 budgetRepository.ts::deleteBudget、
+      // transactionRepository.ts::deleteTransaction），真正的刪除要等推送成功才發生；畫面清單與
+      // 花費統計都要排除掉，不然「刪除」看起來成功了但預算/花費金額還是把它算進去。
+      return {
+        budgets: budgets.filter((b) => b.syncStatus !== 'pending_delete'),
+        transactions: transactions.filter((tx) => tx.syncStatus !== 'pending_delete'),
+      }
     }).subscribe({
       next: ({ budgets, transactions }) => {
         void mirrorGuard

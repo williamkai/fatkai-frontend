@@ -184,6 +184,38 @@ describe('useNoteComments', () => {
     unmount()
   })
 
+  it('stale-response 防護：較舊分頁的回應晚到時不會覆蓋較新分頁已顯示的內容', async () => {
+    const page1Items = [{ comment: createComment({ id: 1 }), replies: [] }]
+    const page2Items = [{ comment: createComment({ id: 2 }), replies: [] }]
+
+    let resolvePage1: (value: unknown) => void = () => {}
+    const page1Promise = new Promise((resolve) => {
+      resolvePage1 = resolve
+    })
+
+    mocks.commentList
+      .mockImplementationOnce(() => page1Promise) // 掛載時的初次 fetchComments（第 1 頁），故意延遲不 resolve
+      .mockResolvedValueOnce({ result: true, data: { items: page2Items, total: 2 } }) // changePage(2)
+
+    const { state, unmount } = mountNoteComments()
+    await flushPromises() // 初次 fetchComments 已發出請求，卡在 page1Promise 尚未 resolve
+
+    state.changePage(2)
+    await flushPromises() // 第 2 頁請求立刻 resolve，畫面套用 page2Items
+
+    expect(state.threads.value).toEqual(page2Items)
+    expect(state.page.value).toBe(2)
+
+    // 較舊的第 1 頁回應這時才姍姍來遲
+    resolvePage1({ result: true, data: { items: page1Items, total: 2 } })
+    await flushPromises()
+
+    // 過期回應被丟棄，畫面仍停留在第 2 頁內容，不會被第 1 頁的舊資料蓋掉
+    expect(state.threads.value).toEqual(page2Items)
+    expect(state.page.value).toBe(2)
+    unmount()
+  })
+
   it('comment_updated／comment_deleted 推播會就地更新目前頁面已載入的留言內容', async () => {
     const original = createComment({ id: 400, content: '原始內容' })
     mocks.commentList.mockResolvedValue({

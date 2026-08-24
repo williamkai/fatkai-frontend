@@ -89,8 +89,8 @@ export function useAnalyticsWorkout(): UseAnalyticsWorkoutReturn {
   const loadingMetadata = ref(false)
   const loadingDashboard = ref(false)
   const metadata = ref<AnalyticsWorkoutFilterMetadataResponse | null>(null)
-  const metadataGuard = useAsyncGuard()
-  const dashboardGuard = useAsyncGuard()
+  const metadataGuard = useAnalyticsFetchGuard()
+  const dashboardGuard = useAnalyticsFetchGuard()
   const dashboard = ref<AnalyticsWorkoutDashboardResponse | null>(null)
   const filters = ref<WorkoutAnalyticsFiltersState>({
     startDate: getYearStart(),
@@ -321,38 +321,43 @@ export function useAnalyticsWorkout(): UseAnalyticsWorkoutReturn {
       return
     }
     loadingMetadata.value = true
-    // 是否仍是最新一次 fetchMetadata() 呼叫，見 useAnalyticsDiet.ts 的同款註解
-    let current = true
     try {
-      if (shouldUseLocalMirror.value) {
-        const localResult = await metadataGuard.run(() =>
-          Promise.all([
-            offlineDb.workoutSessionMirror.toArray(),
-            offlineDb.exerciseCatalogMirror.toArray(),
-          ]),
-        )
-        current = localResult.ok
-        if (!localResult.ok) return
-        const [records, catalog] = localResult.value
+      const result = await metadataGuard.run(
+        async () => {
+          if (shouldUseLocalMirror.value) {
+            return {
+              kind: 'local' as const,
+              records: await Promise.all([
+                offlineDb.workoutSessionMirror.toArray(),
+                offlineDb.exerciseCatalogMirror.toArray(),
+              ]),
+            }
+          }
+          return {
+            kind: 'api' as const,
+            response: await analyticsAPI.getWorkoutFiltersMetadata({
+              start_date: filters.value.startDate,
+              end_date: filters.value.endDate,
+            }),
+          }
+        },
+        () => {
+          loadingMetadata.value = false
+        },
+      )
+      if (!result.ok) return
+
+      if (result.value.kind === 'local') {
+        const [records, catalog] = result.value.records
         metadata.value = buildWorkoutFilterMetadata(records, catalog, startDate, endDate)
         return
       }
-      const apiResult = await metadataGuard.run(() =>
-        analyticsAPI.getWorkoutFiltersMetadata({
-          start_date: filters.value.startDate,
-          end_date: filters.value.endDate,
-        }),
-      )
-      current = apiResult.ok
-      if (!apiResult.ok) return
-      if (apiResult.value.result) {
-        metadata.value = apiResult.value.data
+      if (result.value.response.result) {
+        metadata.value = result.value.response.data
       }
     } catch (error) {
       metadata.value = null
       showComposableApiErrorToast(error, '載入篩選資料失敗，請稍後再試')
-    } finally {
-      if (current) loadingMetadata.value = false
     }
   }
 
@@ -362,28 +367,34 @@ export function useAnalyticsWorkout(): UseAnalyticsWorkoutReturn {
       return
     }
     loadingDashboard.value = true
-    // 是否仍是最新一次 fetchDashboard() 呼叫，見 useAnalyticsDiet.ts 的同款註解
-    let current = true
     try {
       const payload = buildDashboardParams(filters.value, minWeightThresholds.value)
-      if (shouldUseLocalMirror.value) {
-        const localResult = await dashboardGuard.run(() => offlineDb.workoutSessionMirror.toArray())
-        current = localResult.ok
-        if (!localResult.ok) return
-        dashboard.value = computeWorkoutDashboard(localResult.value, payload)
+      const result = await dashboardGuard.run(
+        async () => {
+          if (shouldUseLocalMirror.value) {
+            return {
+              kind: 'local' as const,
+              records: await offlineDb.workoutSessionMirror.toArray(),
+            }
+          }
+          return { kind: 'api' as const, response: await analyticsAPI.getWorkoutDashboard(payload) }
+        },
+        () => {
+          loadingDashboard.value = false
+        },
+      )
+      if (!result.ok) return
+
+      if (result.value.kind === 'local') {
+        dashboard.value = computeWorkoutDashboard(result.value.records, payload)
         return
       }
-      const apiResult = await dashboardGuard.run(() => analyticsAPI.getWorkoutDashboard(payload))
-      current = apiResult.ok
-      if (!apiResult.ok) return
-      if (apiResult.value.result) {
-        dashboard.value = apiResult.value.data
+      if (result.value.response.result) {
+        dashboard.value = result.value.response.data
       }
     } catch (error) {
       dashboard.value = null
       showComposableApiErrorToast(error, '載入健身分析資料失敗，請稍後再試')
-    } finally {
-      if (current) loadingDashboard.value = false
     }
   }
 

@@ -60,10 +60,13 @@ function buildBreakdown(
  * 只統計 income/expense 兩種類型，transfer／adjustment_* 不算收支（比照後端 transaction_type 篩選）。
  */
 async function buildLocalMonthlyReport(year: number, month: number): Promise<MonthlyReport> {
-  const [transactions, categories] = await Promise.all([
+  const [allTransactions, categories] = await Promise.all([
     listLocalTransactions(),
     listLocalCategories(),
   ])
+  // 已同步過的交易刪除時只標記 pending_delete（見 transactionRepository.ts::deleteTransaction），
+  // 真正的刪除要等推送成功才發生；報表要排除掉，不然「刪除」看起來成功了但金額還是算進月報表。
+  const transactions = allTransactions.filter((tx) => tx.syncStatus !== 'pending_delete')
   const categoryByUuid = new Map(categories.map((c) => [c.clientUuid, c]))
   const monthPrefix = `${year}-${String(month).padStart(2, '0')}`
 
@@ -93,7 +96,11 @@ async function buildLocalMonthlyReport(year: number, month: number): Promise<Mon
  * 不是台北時造成起訖月份偏移。
  */
 async function buildLocalTrendReport(monthsCount: number): Promise<TrendReport> {
-  const transactions = await listLocalTransactions()
+  // 已同步過的交易刪除時只標記 pending_delete（見 transactionRepository.ts::deleteTransaction），
+  // 真正的刪除要等推送成功才發生；趨勢報表要排除掉，不然「刪除」看起來成功了但金額還是算進趨勢。
+  const transactions = (await listLocalTransactions()).filter(
+    (tx) => tx.syncStatus !== 'pending_delete',
+  )
 
   const sumsByMonth = new Map<string, { income: number; expense: number }>()
   for (const tx of transactions) {

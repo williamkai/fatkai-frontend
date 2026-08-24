@@ -262,6 +262,20 @@ describe('useFinanceCategories（已同步 + 本地優先讀取偏好開啟，�
     unmount()
   })
 
+  it('pending_delete 的分類（已同步過但還沒真的推送刪除）不會出現在清單中（M-FINANCE-01 迴歸測試）', async () => {
+    await offlineDb.financeCategoryMirror.put(categoryMirrorRow())
+    await offlineDb.financeCategoryMirror.put(
+      categoryMirrorRow({ clientUuid: 'c-deleted', syncStatus: 'pending_delete' }),
+    )
+    const { state, unmount } = mountCategories()
+
+    await waitUntil(() => state.allCategories.value.length > 0)
+
+    expect(state.allCategories.value).toHaveLength(1)
+    expect(state.allCategories.value[0]?.client_uuid).toBe('c-1')
+    unmount()
+  })
+
   it('新增成功後直接把 API 回應寫入本機鏡像，不打額外的重抓/同步 API', async () => {
     mocks.create.mockResolvedValue({
       result: true,

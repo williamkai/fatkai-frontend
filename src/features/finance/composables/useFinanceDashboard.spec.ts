@@ -4,9 +4,16 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { defineComponent, h } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { offlineDb } from '@/core/offline/db'
 import { SystemModuleCode } from '@/core/types'
 import { useAuthStore } from '@/stores/auth'
 import { useSyncSettingsStore } from '@/stores/syncSettings'
+import type {
+  FinanceAccountMirrorRecord,
+  FinanceBudgetMirrorRecord,
+  FinanceGoalMirrorRecord,
+  FinanceTransactionMirrorRecord,
+} from '../offline/types'
 import type { FinanceDashboard } from '../types'
 import { createFinanceDashboard } from '../test/fixtures'
 import { useFinanceDashboard, type UseFinanceDashboardReturn } from './useFinanceDashboard'
@@ -14,10 +21,12 @@ import { useFinanceDashboard, type UseFinanceDashboardReturn } from './useFinanc
 const mocks = vi.hoisted(() => ({
   get: vi.fn(),
   showComposableApiErrorToast: vi.fn(),
+  // 純物件（非 Vue ref）：mount 前設定初始值即可，見 useFinanceTransactions.spec.ts 的同類註解。
+  shouldUseLocalMirror: { value: false },
 }))
 
 vi.mock('@/core/offline/useLocalMirrorPreference', () => ({
-  useLocalMirrorPreference: () => ({ shouldUseLocalMirror: { value: false } }),
+  useLocalMirrorPreference: () => ({ shouldUseLocalMirror: mocks.shouldUseLocalMirror }),
 }))
 vi.mock('@/core/offline/useIsPwaStandalone', () => ({
   useIsPwaStandalone: () => ({ isPwaStandalone: { value: true } }),
@@ -63,11 +72,93 @@ function mountDashboard(): { state: UseFinanceDashboardReturn; unmount: () => vo
   return { state: captured, unmount: () => wrapper.unmount() }
 }
 
+function accountMirrorRow(
+  overrides: Partial<FinanceAccountMirrorRecord> = {},
+): FinanceAccountMirrorRecord {
+  return {
+    clientUuid: 'acc-1',
+    serverId: 7,
+    name: '日常帳戶',
+    accountType: 'bank',
+    accountNature: 'asset',
+    currency: 'TWD',
+    initialBalance: 1000,
+    currentBalance: 1000,
+    note: null,
+    creditCardSettings: null,
+    isClosed: false,
+    syncStatus: 'synced',
+    ...overrides,
+  }
+}
+
+function transactionMirrorRow(
+  overrides: Partial<FinanceTransactionMirrorRecord> = {},
+): FinanceTransactionMirrorRecord {
+  return {
+    clientUuid: 'tx-1',
+    serverId: 5,
+    accountClientUuid: 'acc-1',
+    categoryClientUuid: null,
+    transactionType: 'expense',
+    amount: 120,
+    transactionAt: new Date().toISOString(),
+    merchant: '同步後交易',
+    description: null,
+    note: null,
+    transferAccountClientUuid: null,
+    syncStatus: 'synced',
+    ...overrides,
+  }
+}
+
+function budgetMirrorRow(
+  overrides: Partial<FinanceBudgetMirrorRecord> = {},
+): FinanceBudgetMirrorRecord {
+  return {
+    clientUuid: 'b-1',
+    serverId: 5,
+    name: '同步後預算',
+    periodType: 'monthly',
+    billingStartDay: 1,
+    totalLimitAmount: 10000,
+    isActive: true,
+    items: [],
+    syncStatus: 'synced',
+    ...overrides,
+  }
+}
+
+function goalMirrorRow(overrides: Partial<FinanceGoalMirrorRecord> = {}): FinanceGoalMirrorRecord {
+  return {
+    clientUuid: 'g-1',
+    serverId: 5,
+    name: '同步後目標',
+    targetAmount: 50000,
+    linkedAccountClientUuid: 'acc-1',
+    targetDate: null,
+    note: null,
+    status: 'active',
+    syncStatus: 'synced',
+    ...overrides,
+  }
+}
+
+async function waitUntil(predicate: () => boolean, timeoutMs = 2000): Promise<void> {
+  const start = Date.now()
+  while (!predicate()) {
+    if (Date.now() - start > timeoutMs) throw new Error('waitUntil: condition never became true')
+    await flushPromises()
+  }
+}
+
 describe('useFinanceDashboard', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     setActivePinia(createPinia())
-    // 這份測試專門測「已同步」路徑（既有線上 API 行為）；Local-Only 分支另有 offline/ 底下的測試覆蓋。
+    // 這份測試專門測「已同步」路徑（既有線上 API 行為）；Local-Only 分支另見下方
+    // 「本地優先讀取」describe 區塊。
+    mocks.shouldUseLocalMirror.value = false
     useAuthStore().loginSuccess({
       user: {
         id: 1,
@@ -128,6 +219,72 @@ describe('useFinanceDashboard', () => {
     latest.reject(error)
     await latestRequest
     expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(error, '儀表板載入失敗')
+    unmount()
+  })
+})
+
+describe('useFinanceDashboard（已同步 + 本地優先讀取偏好開啟，例如 PWA standalone）', () => {
+  beforeEach(async () => {
+    vi.clearAllMocks()
+    setActivePinia(createPinia())
+    mocks.shouldUseLocalMirror.value = true
+    await offlineDb.financeAccountMirror.clear()
+    await offlineDb.financeTransactionMirror.clear()
+    await offlineDb.financeBudgetMirror.clear()
+    await offlineDb.financeGoalMirror.clear()
+    await offlineDb.financeAccountMirror.put(accountMirrorRow())
+    useAuthStore().loginSuccess({
+      user: {
+        id: 1,
+        user_uuid: 'u-1',
+        username: 'demo',
+        role_name: 'user',
+        nickname: null,
+        gender: 'M',
+        active_modules: [SystemModuleCode.FINANCE],
+      },
+    } as never)
+    useSyncSettingsStore().setSyncEnabled(SystemModuleCode.FINANCE, true)
+  })
+
+  it('讀取改走本地鏡像重算，不呼叫線上 API', async () => {
+    await offlineDb.financeTransactionMirror.put(transactionMirrorRow())
+    const { state, unmount } = mountDashboard()
+
+    await waitUntil(() => state.dashboard.value !== null)
+
+    expect(state.dashboard.value?.net_worth).toBe(1000)
+    expect(mocks.get).not.toHaveBeenCalled()
+    unmount()
+  })
+
+  it('pending_delete 的交易/預算/目標（已同步過但還沒真的推送刪除）不會算進儀表板（M-FINANCE-01 迴歸測試）', async () => {
+    await offlineDb.financeTransactionMirror.put(transactionMirrorRow())
+    await offlineDb.financeTransactionMirror.put(
+      transactionMirrorRow({
+        clientUuid: 'tx-deleted',
+        syncStatus: 'pending_delete',
+        amount: 99999,
+      }),
+    )
+    await offlineDb.financeBudgetMirror.put(budgetMirrorRow())
+    await offlineDb.financeBudgetMirror.put(
+      budgetMirrorRow({ clientUuid: 'b-deleted', syncStatus: 'pending_delete' }),
+    )
+    await offlineDb.financeGoalMirror.put(goalMirrorRow())
+    await offlineDb.financeGoalMirror.put(
+      goalMirrorRow({ clientUuid: 'g-deleted', syncStatus: 'pending_delete' }),
+    )
+    const { state, unmount } = mountDashboard()
+
+    await waitUntil(() => state.dashboard.value !== null)
+
+    expect(state.dashboard.value?.recent_transactions).toHaveLength(1)
+    expect(state.dashboard.value?.recent_transactions[0]?.client_uuid).toBe('tx-1')
+    expect(state.dashboard.value?.active_budgets).toHaveLength(1)
+    expect(state.dashboard.value?.active_budgets[0]?.budget.client_uuid).toBe('b-1')
+    expect(state.dashboard.value?.active_goals).toHaveLength(1)
+    expect(state.dashboard.value?.active_goals[0]?.client_uuid).toBe('g-1')
     unmount()
   })
 })

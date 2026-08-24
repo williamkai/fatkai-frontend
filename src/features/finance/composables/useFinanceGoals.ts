@@ -116,7 +116,9 @@ export function useFinanceGoals(options?: UseFinanceGoalsOptions): UseFinanceGoa
     mirrorSubscription = liveQuery(async () => {
       const goals = await offlineDb.financeGoalMirror.toArray()
       await offlineDb.financeAccountMirror.toArray()
-      return goals
+      // 已同步過的目標刪除時只標記 pending_delete（見 goalRepository.ts::deleteGoal），真正的
+      // 刪除要等推送成功才發生；畫面清單要排除掉，不然「刪除」看起來成功了但目標還在。
+      return goals.filter((g) => g.syncStatus !== 'pending_delete')
     }).subscribe({
       next: (goals) => {
         void mirrorGuard
