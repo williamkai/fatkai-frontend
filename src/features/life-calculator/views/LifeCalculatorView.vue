@@ -60,10 +60,12 @@ const { stats, unitCells } = usePersonLifeStats(personLifeInput, granularity)
 // ── 人生目標清單（先於格子區塊宣告，因為要標記到格子上） ─────────
 const {
   goals,
+  total: goalsTotal,
   isLoading: isGoalsLoading,
   isSaving: isGoalSaving,
   queryParams,
   handleSearch,
+  changePage: changeGoalsPage,
   createGoal,
   updateGoal,
   updateGoalQuantity,
@@ -73,7 +75,13 @@ const {
 const goalUnitMarkers = computed<Map<number, LifeGoal[]>>(() => {
   const person = selectedPerson.value
   if (!person) return new Map()
-  return buildGoalUnitMarkers(goals.value, person.id, person.birthday, granularity.value)
+  return buildGoalUnitMarkers(
+    goals.value,
+    person.id,
+    person.birthday,
+    granularity.value,
+    stats.value?.totalUnits ?? 0,
+  )
 })
 
 interface DisplayCell {
@@ -471,6 +479,20 @@ function goalStatusOption(
             </div>
           </div>
         </div>
+      </div>
+      <div
+        v-if="goals.length > 0 && goalsTotal > (queryParams.per_page || 50)"
+        class="flex justify-center pt-4 pb-2"
+      >
+        <el-pagination
+          layout="prev, pager, next"
+          small
+          background
+          :total="goalsTotal"
+          :page-size="queryParams.per_page"
+          :current-page="queryParams.page"
+          @current-change="changeGoalsPage"
+        />
       </div>
     </div>
 

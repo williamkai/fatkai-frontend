@@ -46,7 +46,10 @@ export function useLifeGoals(): UseLifeGoalsReturn {
     isSaving.value = true
     try {
       const res = await lifeGoalAPI.create(data)
-      if (!res.result) return false
+      if (!res.result) {
+        ElMessage.error(res.message || '新增失敗')
+        return false
+      }
       ElMessage.success('目標新增成功')
       await fetchGoals()
       return true
@@ -63,7 +66,10 @@ export function useLifeGoals(): UseLifeGoalsReturn {
     isSaving.value = true
     try {
       const res = await lifeGoalAPI.update(id, data)
-      if (!res.result) return false
+      if (!res.result) {
+        ElMessage.error(res.message || '更新失敗')
+        return false
+      }
       ElMessage.success('變更已儲存')
       await fetchGoals()
       return true
@@ -75,8 +81,14 @@ export function useLifeGoals(): UseLifeGoalsReturn {
     }
   }
 
+  /** 正在快速加減量的目標 id 集合：同一張卡片連續點擊時擋下重疊請求，避免較舊的失敗回滾蓋掉較新的成功結果。 */
+  const pendingQuantityGoalIds = new Set<number>()
+
   /** 卡片上快速加減量：樂觀更新畫面，失敗時還原，不用跳「變更已儲存」干擾連續點擊。 */
   const updateGoalQuantity = async (goal: LifeGoal, nextQuantity: number): Promise<void> => {
+    if (pendingQuantityGoalIds.has(goal.id)) return
+    pendingQuantityGoalIds.add(goal.id)
+
     const clamped = Math.max(nextQuantity, 0)
     const previous = goal.current_quantity
     goal.current_quantity = clamped
@@ -89,6 +101,8 @@ export function useLifeGoals(): UseLifeGoalsReturn {
     } catch (error) {
       goal.current_quantity = previous
       showComposableApiErrorToast(error, '更新進度失敗')
+    } finally {
+      pendingQuantityGoalIds.delete(goal.id)
     }
   }
 

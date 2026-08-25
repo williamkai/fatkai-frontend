@@ -46,7 +46,10 @@ export function useLifeCalculatorPeople(): UseLifeCalculatorPeopleReturn {
     isSaving.value = true
     try {
       const res = await lifeCalculatorPersonAPI.create(data)
-      if (!res.result) return null
+      if (!res.result) {
+        ElMessage.error(res.message || '新增失敗')
+        return null
+      }
       ElMessage.success('新增成功')
       await fetchPeople()
       return res.data
@@ -66,7 +69,10 @@ export function useLifeCalculatorPeople(): UseLifeCalculatorPeopleReturn {
     isSaving.value = true
     try {
       const res = await lifeCalculatorPersonAPI.update(id, data)
-      if (!res.result) return null
+      if (!res.result) {
+        ElMessage.error(res.message || '更新失敗')
+        return null
+      }
       ElMessage.success('變更已儲存')
       await fetchPeople()
       return res.data

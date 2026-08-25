@@ -4,8 +4,8 @@ const MS_PER_DAY = 24 * 60 * 60 * 1000
 
 /** 目標日期距今天數（今天=0，未到=正數，已過=負數），依日曆日比較，忽略時分秒 */
 export function daysUntil(dateStr: string): number {
-  const target = new Date(dateStr)
-  target.setHours(0, 0, 0, 0)
+  const parts = dateStr.split('-')
+  const target = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]))
   const now = new Date()
   now.setHours(0, 0, 0, 0)
   return Math.round((target.getTime() - now.getTime()) / MS_PER_DAY)
