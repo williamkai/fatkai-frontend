@@ -240,7 +240,7 @@ function goalStatusOption(
     <BasePageHeader
       title="人生計算器"
       subtitle="把「人生很短」換算成看得到的天數，順便設個目標給自己一點急迫感"
-      icon="⏳"
+      icon="/images/life-calculator/hourglass.png"
       theme="purple"
       layout="center"
     />
