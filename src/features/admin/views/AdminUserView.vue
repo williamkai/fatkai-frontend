@@ -26,6 +26,7 @@ const { modules, isSavingBulkGrant, grantModuleBulk } = useAdminModule({ autoFet
 
 const selectedUsers = ref<AdminUserItem[]>([])
 const showGrantBulkDialog = ref(false)
+const userTableRef = ref<{ clearSelection: () => void } | null>(null)
 
 const handleSelectionChange = (selection: AdminUserItem[]): void => {
   selectedUsers.value = selection
@@ -36,7 +37,11 @@ const submitGrantBulk = async (moduleCode: string): Promise<void> => {
     moduleCode,
     selectedUsers.value.map((u) => u.id),
   )
-  if (ok) showGrantBulkDialog.value = false
+  if (ok) {
+    showGrantBulkDialog.value = false
+    userTableRef.value?.clearSelection()
+    selectedUsers.value = []
+  }
 }
 </script>
 
@@ -74,6 +79,7 @@ const submitGrantBulk = async (moduleCode: string): Promise<void> => {
 
       <el-table
         v-if="!isLoading || userList.length > 0"
+        ref="userTableRef"
         :data="userList"
         style="width: 100%"
         class="custom-table"

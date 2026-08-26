@@ -21,30 +21,7 @@ import {
   syncGoalFromServer,
   syncTransactionFromServer,
 } from './pullSync'
-import {
-  pushAllPendingAccounts,
-  pushAllPendingBudgets,
-  pushAllPendingCategories,
-  pushAllPendingGoals,
-  pushAllPendingTransactions,
-} from './pushQueue'
-
-/** 任一子項目失敗不擋其餘子項目（各自內部已有自己的 try 語意，這裡只是循序呼叫）。push 一律
- *  全推，跟「哪張表需要 pull」的判斷無關——本機待送出草稿不管伺服器端有沒有更新都該送。 */
-async function pushAllPendingFinance(): Promise<{ networkDown: boolean }> {
-  const pushers = [
-    pushAllPendingAccounts,
-    pushAllPendingCategories,
-    pushAllPendingBudgets,
-    pushAllPendingGoals,
-    pushAllPendingTransactions,
-  ]
-  for (const push of pushers) {
-    const result = await push()
-    if (result.networkDown) return { networkDown: true }
-  }
-  return { networkDown: false }
-}
+import { pushAllPendingFinance } from './pushQueue'
 
 registerModuleSync(SystemModuleCode.FINANCE, {
   subs: [

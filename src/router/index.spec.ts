@@ -77,7 +77,7 @@ vi.mock('@/features/onboarding/views/OnboardingIntroView.vue', () => ({
   default: { template: '<main>Onboarding</main>' },
 }))
 
-import router from './index'
+import router, { isStaleChunkLoadError } from './index'
 
 function setLoggedOut(): void {
   mocks.authStore.isLoggedIn = false
@@ -215,5 +215,24 @@ describe('application router integration', () => {
     await router.push('/definitely-missing')
     expect(router.currentRoute.value.path).toBe('/')
     expect(router.currentRoute.value.meta.title).toBe('首頁')
+  })
+})
+
+describe('isStaleChunkLoadError（M-OPS-01 迴歸測試：部署後懶載入路由指向舊版已消失 chunk 的偵測）', () => {
+  it.each([
+    'Failed to fetch dynamically imported module: https://example.com/assets/foo-abc123.js',
+    'error loading dynamically imported module: https://example.com/assets/foo-abc123.js',
+    'Importing a module script failed.',
+  ])('辨識出 %s 這類跨瀏覽器的動態載入失敗訊息', (message) => {
+    expect(isStaleChunkLoadError(new Error(message))).toBe(true)
+  })
+
+  it('一般錯誤（非動態載入失敗）不誤判', () => {
+    expect(isStaleChunkLoadError(new Error('Network Error'))).toBe(false)
+  })
+
+  it('非 Error 物件（例如字串/undefined）安全回傳 false，不拋例外', () => {
+    expect(isStaleChunkLoadError('Failed to fetch dynamically imported module')).toBe(false)
+    expect(isStaleChunkLoadError(undefined)).toBe(false)
   })
 })

@@ -4,28 +4,73 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AppError } from '@/core/http/errors'
 import { offlineDb } from '@/core/offline/db'
-import { createAccount } from './accountRepository'
+import { createAccount, getByClientUuid as getAccountByClientUuid } from './accountRepository'
+import { createBudget } from './budgetRepository'
 import { createCategory } from './categoryRepository'
+import { createGoal } from './goalRepository'
 import { createTransaction } from './transactionRepository'
-import { pushCategoryDraft, pushTransactionDraft, resolveCategoryServerId } from './pushQueue'
+import {
+  pushAccountDraft,
+  pushAllPendingAccounts,
+  pushAllPendingBudgets,
+  pushAllPendingCategories,
+  pushAllPendingFinance,
+  pushAllPendingGoals,
+  pushAllPendingTransactions,
+  pushBudgetDraft,
+  pushCategoryDraft,
+  pushGoalDraft,
+  pushTransactionDraft,
+  resolveAccountServerId,
+  resolveCategoryServerId,
+} from './pushQueue'
 
 const mocks = vi.hoisted(() => ({
   accountCreate: vi.fn(),
+  accountUpdate: vi.fn(),
+  budgetCreate: vi.fn(),
+  budgetUpdate: vi.fn(),
+  budgetDelete: vi.fn(),
   categoryCreate: vi.fn(),
   categoryUpdate: vi.fn(),
+  goalCreate: vi.fn(),
+  goalUpdate: vi.fn(),
+  goalDelete: vi.fn(),
   transactionCreate: vi.fn(),
+  transactionUpdate: vi.fn(),
+  transactionDelete: vi.fn(),
 }))
 
 vi.mock('../api', () => ({
-  financeAccountAPI: { create: mocks.accountCreate },
-  financeBudgetAPI: {},
+  financeAccountAPI: { create: mocks.accountCreate, update: mocks.accountUpdate },
+  financeBudgetAPI: {
+    create: mocks.budgetCreate,
+    update: mocks.budgetUpdate,
+    delete: mocks.budgetDelete,
+  },
   financeCategoryAPI: { create: mocks.categoryCreate, update: mocks.categoryUpdate },
-  financeGoalAPI: {},
-  financeTransactionAPI: { create: mocks.transactionCreate },
+  financeGoalAPI: { create: mocks.goalCreate, update: mocks.goalUpdate, delete: mocks.goalDelete },
+  financeTransactionAPI: {
+    create: mocks.transactionCreate,
+    update: mocks.transactionUpdate,
+    delete: mocks.transactionDelete,
+  },
 }))
 
 function notFoundError(message: string): AppError {
   return new AppError({ code: 'RES_NOT_FOUND', handled: false, message, status: 404 })
+}
+
+function networkDownError(): AppError {
+  return new AppError({ code: 'NETWORK_DOWN', handled: false, message: '斷線', status: 0 })
+}
+
+function forbiddenError(): AppError {
+  return new AppError({ code: 'ACCESS_DENIED', handled: false, message: '權限不足', status: 403 })
+}
+
+function conflictError(): AppError {
+  return new AppError({ code: 'CONFLICT', handled: false, message: '衝突', status: 409 })
 }
 
 const RESPONSE_BASE = {
@@ -315,5 +360,1212 @@ describe('finance pushQueue: pending_create 遇到 404（參照的關聯資源�
     expect(outcome).toBe('skip')
     const stored = await offlineDb.financeTransactionMirror.get(transaction.clientUuid)
     expect(stored?.syncStatus).toBe('blocked')
+  })
+})
+
+describe('finance pushQueue: pushAccountDraft', () => {
+  beforeEach(async () => {
+    vi.clearAllMocks()
+    await offlineDb.financeAccountMirror.clear()
+  })
+
+  it('pending_create 成功：帶信用卡設定，markSynced 寫回 serverId 並標成 synced', async () => {
+    const draft = await createAccount({
+      name: '信用卡',
+      accountType: 'credit_card',
+      accountNature: 'liability',
+      currency: 'TWD',
+      initialBalance: 0,
+      note: null,
+      creditCardSettings: { creditLimit: 50000, billingDay: 5, paymentDueDay: 15 },
+    })
+    mocks.accountCreate.mockResolvedValue({ result: true, data: { id: 88 } })
+
+    const outcome = await pushAccountDraft(draft)
+
+    expect(outcome).toBe('ok')
+    expect(mocks.accountCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        credit_card_settings: { credit_limit: '50000', billing_day: 5, payment_due_day: 15 },
+        client_uuid: draft.clientUuid,
+      }),
+    )
+    const stored = await offlineDb.financeAccountMirror.get(draft.clientUuid)
+    expect(stored).toMatchObject({ serverId: 88, syncStatus: 'synced' })
+  })
+
+  it('pending_create 回應 result:false：視為 skip，不寫入 markSynced', async () => {
+    const draft = await createAccount({
+      name: '日常帳戶',
+      accountType: 'bank',
+      accountNature: 'asset',
+      currency: 'TWD',
+      initialBalance: 0,
+      note: null,
+      creditCardSettings: null,
+    })
+    mocks.accountCreate.mockResolvedValue({ result: false, message: 'boom' })
+
+    const outcome = await pushAccountDraft(draft)
+
+    expect(outcome).toBe('skip')
+    const stored = await offlineDb.financeAccountMirror.get(draft.clientUuid)
+    expect(stored?.syncStatus).toBe('pending_create')
+  })
+
+  it('pending_update 但尚未有 serverId：skip，不呼叫 API', async () => {
+    const draft = await createAccount({
+      name: '日常帳戶',
+      accountType: 'bank',
+      accountNature: 'asset',
+      currency: 'TWD',
+      initialBalance: 0,
+      note: null,
+      creditCardSettings: null,
+    })
+    await offlineDb.financeAccountMirror.update(draft.clientUuid, { syncStatus: 'pending_update' })
+    const updated = await offlineDb.financeAccountMirror.get(draft.clientUuid)
+    if (!updated) throw new Error('setup failed')
+
+    const outcome = await pushAccountDraft(updated)
+
+    expect(outcome).toBe('skip')
+    expect(mocks.accountUpdate).not.toHaveBeenCalled()
+  })
+
+  it('pending_update 成功：無信用卡設定時送 credit_card_settings: null', async () => {
+    const draft = await createAccount({
+      name: '日常帳戶',
+      accountType: 'bank',
+      accountNature: 'asset',
+      currency: 'TWD',
+      initialBalance: 0,
+      note: null,
+      creditCardSettings: null,
+    })
+    await offlineDb.financeAccountMirror.update(draft.clientUuid, {
+      serverId: 10,
+      syncStatus: 'pending_update',
+      name: '改名帳戶',
+    })
+    const updated = await offlineDb.financeAccountMirror.get(draft.clientUuid)
+    if (!updated) throw new Error('setup failed')
+    mocks.accountUpdate.mockResolvedValue({ result: true, data: { id: 10 } })
+
+    const outcome = await pushAccountDraft(updated)
+
+    expect(outcome).toBe('ok')
+    expect(mocks.accountUpdate).toHaveBeenCalledWith(
+      10,
+      expect.objectContaining({ name: '改名帳戶', credit_card_settings: null }),
+    )
+  })
+
+  it('syncStatus 為 synced（既有已同步紀錄誤入佇列）：直接 skip，不呼叫任何 API', async () => {
+    const draft = await createAccount({
+      name: '日常帳戶',
+      accountType: 'bank',
+      accountNature: 'asset',
+      currency: 'TWD',
+      initialBalance: 0,
+      note: null,
+      creditCardSettings: null,
+    })
+    await offlineDb.financeAccountMirror.update(draft.clientUuid, { syncStatus: 'synced' })
+    const updated = await offlineDb.financeAccountMirror.get(draft.clientUuid)
+    if (!updated) throw new Error('setup failed')
+
+    const outcome = await pushAccountDraft(updated)
+
+    expect(outcome).toBe('skip')
+    expect(mocks.accountCreate).not.toHaveBeenCalled()
+    expect(mocks.accountUpdate).not.toHaveBeenCalled()
+  })
+
+  it('斷線（status 0）：回傳 network-down，不改動 syncStatus', async () => {
+    const draft = await createAccount({
+      name: '日常帳戶',
+      accountType: 'bank',
+      accountNature: 'asset',
+      currency: 'TWD',
+      initialBalance: 0,
+      note: null,
+      creditCardSettings: null,
+    })
+    mocks.accountCreate.mockRejectedValueOnce(networkDownError())
+
+    const outcome = await pushAccountDraft(draft)
+
+    expect(outcome).toBe('network-down')
+    const stored = await offlineDb.financeAccountMirror.get(draft.clientUuid)
+    expect(stored?.syncStatus).toBe('pending_create')
+  })
+
+  it('403 權限不足：標成 blocked 並回傳 skip', async () => {
+    const draft = await createAccount({
+      name: '日常帳戶',
+      accountType: 'bank',
+      accountNature: 'asset',
+      currency: 'TWD',
+      initialBalance: 0,
+      note: null,
+      creditCardSettings: null,
+    })
+    mocks.accountCreate.mockRejectedValueOnce(forbiddenError())
+
+    const outcome = await pushAccountDraft(draft)
+
+    expect(outcome).toBe('skip')
+    const stored = await offlineDb.financeAccountMirror.get(draft.clientUuid)
+    expect(stored?.syncStatus).toBe('blocked')
+  })
+
+  it('非預期例外（非 AppError 的網路/權限情境）：原樣往外拋，不吞例外', async () => {
+    const draft = await createAccount({
+      name: '日常帳戶',
+      accountType: 'bank',
+      accountNature: 'asset',
+      currency: 'TWD',
+      initialBalance: 0,
+      note: null,
+      creditCardSettings: null,
+    })
+    mocks.accountCreate.mockRejectedValueOnce(new Error('unexpected'))
+
+    await expect(pushAccountDraft(draft)).rejects.toThrow('unexpected')
+  })
+})
+
+describe('finance pushQueue: pushAllPendingAccounts／pushAllPendingCategories 批次推送', () => {
+  beforeEach(async () => {
+    vi.clearAllMocks()
+    await offlineDb.financeAccountMirror.clear()
+    await offlineDb.financeCategoryMirror.clear()
+  })
+
+  it('依序推送多筆待送出帳戶，全部成功', async () => {
+    const a = await createAccount({
+      name: 'A',
+      accountType: 'bank',
+      accountNature: 'asset',
+      currency: 'TWD',
+      initialBalance: 0,
+      note: null,
+      creditCardSettings: null,
+    })
+    const b = await createAccount({
+      name: 'B',
+      accountType: 'bank',
+      accountNature: 'asset',
+      currency: 'TWD',
+      initialBalance: 0,
+      note: null,
+      creditCardSettings: null,
+    })
+    mocks.accountCreate
+      .mockResolvedValueOnce({ result: true, data: { id: 1 } })
+      .mockResolvedValueOnce({ result: true, data: { id: 2 } })
+
+    const result = await pushAllPendingAccounts()
+
+    expect(result).toEqual({ networkDown: false })
+    expect(mocks.accountCreate).toHaveBeenCalledTimes(2)
+    expect((await offlineDb.financeAccountMirror.get(a.clientUuid))?.syncStatus).toBe('synced')
+    expect((await offlineDb.financeAccountMirror.get(b.clientUuid))?.syncStatus).toBe('synced')
+  })
+
+  it('遇到斷線立刻整批中止，剩餘帳戶不再嘗試推送', async () => {
+    await createAccount({
+      name: 'A',
+      accountType: 'bank',
+      accountNature: 'asset',
+      currency: 'TWD',
+      initialBalance: 0,
+      note: null,
+      creditCardSettings: null,
+    })
+    await createAccount({
+      name: 'B',
+      accountType: 'bank',
+      accountNature: 'asset',
+      currency: 'TWD',
+      initialBalance: 0,
+      note: null,
+      creditCardSettings: null,
+    })
+    mocks.accountCreate.mockRejectedValueOnce(networkDownError())
+
+    const result = await pushAllPendingAccounts()
+
+    expect(result).toEqual({ networkDown: true })
+    expect(mocks.accountCreate).toHaveBeenCalledTimes(1)
+  })
+
+  it('pushAllPendingCategories 依序推送多筆分類，全部成功', async () => {
+    await createCategory({
+      name: '飲食',
+      categoryType: 'expense',
+      icon: null,
+      color: null,
+      sortOrder: 0,
+      parentServerId: null,
+      parentClientUuid: null,
+    })
+    await createCategory({
+      name: '交通',
+      categoryType: 'expense',
+      icon: null,
+      color: null,
+      sortOrder: 1,
+      parentServerId: null,
+      parentClientUuid: null,
+    })
+    mocks.categoryCreate
+      .mockResolvedValueOnce({ result: true, data: { id: 1, ...RESPONSE_BASE } })
+      .mockResolvedValueOnce({ result: true, data: { id: 2, ...RESPONSE_BASE } })
+
+    const result = await pushAllPendingCategories()
+
+    expect(result).toEqual({ networkDown: false })
+    expect(mocks.categoryCreate).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('finance pushQueue: pushBudgetDraft', () => {
+  beforeEach(async () => {
+    vi.clearAllMocks()
+    await offlineDb.financeCategoryMirror.clear()
+    await offlineDb.financeBudgetMirror.clear()
+  })
+
+  it('pending_create 成功：items 的 categoryClientUuid 逐筆解析成伺服器 category_id', async () => {
+    const category = await createCategory({
+      name: '飲食',
+      categoryType: 'expense',
+      icon: null,
+      color: null,
+      sortOrder: 0,
+      parentServerId: null,
+      parentClientUuid: null,
+    })
+    await offlineDb.financeCategoryMirror.update(category.clientUuid, { serverId: 30 })
+    const draft = await createBudget({
+      name: '本月預算',
+      periodType: 'monthly',
+      billingStartDay: 1,
+      totalLimitAmount: 10000,
+      isActive: true,
+      items: [{ categoryClientUuid: category.clientUuid, limitAmount: 3000 }],
+    })
+    mocks.budgetCreate.mockResolvedValue({ result: true, data: { id: 55 } })
+
+    const outcome = await pushBudgetDraft(draft)
+
+    expect(outcome).toBe('ok')
+    expect(mocks.budgetCreate).toHaveBeenCalledWith(
+      expect.objectContaining({ items: [{ category_id: 30, limit_amount: '3000' }] }),
+    )
+    const stored = await offlineDb.financeBudgetMirror.get(draft.clientUuid)
+    expect(stored).toMatchObject({ serverId: 55, syncStatus: 'synced' })
+  })
+
+  it('items 其中一筆的 categoryClientUuid 解析失敗（找不到本機分類）：整筆 skip，不呼叫 create', async () => {
+    const draft = await createBudget({
+      name: '本月預算',
+      periodType: 'monthly',
+      billingStartDay: 1,
+      totalLimitAmount: 10000,
+      isActive: true,
+      items: [{ categoryClientUuid: 'missing-category', limitAmount: 3000 }],
+    })
+
+    const outcome = await pushBudgetDraft(draft)
+
+    expect(outcome).toBe('skip')
+    expect(mocks.budgetCreate).not.toHaveBeenCalled()
+  })
+
+  it('pending_update 但尚未有 serverId：skip', async () => {
+    const draft = await createBudget({
+      name: '本月預算',
+      periodType: 'monthly',
+      billingStartDay: 1,
+      totalLimitAmount: 10000,
+      isActive: true,
+      items: [],
+    })
+    await offlineDb.financeBudgetMirror.update(draft.clientUuid, { syncStatus: 'pending_update' })
+    const updated = await offlineDb.financeBudgetMirror.get(draft.clientUuid)
+    if (!updated) throw new Error('setup failed')
+
+    const outcome = await pushBudgetDraft(updated)
+
+    expect(outcome).toBe('skip')
+    expect(mocks.budgetUpdate).not.toHaveBeenCalled()
+  })
+
+  it('pending_update 成功', async () => {
+    const draft = await createBudget({
+      name: '本月預算',
+      periodType: 'monthly',
+      billingStartDay: 1,
+      totalLimitAmount: 10000,
+      isActive: true,
+      items: [],
+    })
+    await offlineDb.financeBudgetMirror.update(draft.clientUuid, {
+      serverId: 5,
+      syncStatus: 'pending_update',
+    })
+    const updated = await offlineDb.financeBudgetMirror.get(draft.clientUuid)
+    if (!updated) throw new Error('setup failed')
+    mocks.budgetUpdate.mockResolvedValue({ result: true, data: { id: 5 } })
+
+    const outcome = await pushBudgetDraft(updated)
+
+    expect(outcome).toBe('ok')
+    expect(mocks.budgetUpdate).toHaveBeenCalledWith(5, expect.objectContaining({ items: [] }))
+  })
+
+  it('pending_delete 有 serverId：呼叫 delete API 後移除本機紀錄', async () => {
+    const draft = await createBudget({
+      name: '本月預算',
+      periodType: 'monthly',
+      billingStartDay: 1,
+      totalLimitAmount: 10000,
+      isActive: true,
+      items: [],
+    })
+    await offlineDb.financeBudgetMirror.update(draft.clientUuid, {
+      serverId: 5,
+      syncStatus: 'pending_delete',
+    })
+    const updated = await offlineDb.financeBudgetMirror.get(draft.clientUuid)
+    if (!updated) throw new Error('setup failed')
+
+    const outcome = await pushBudgetDraft(updated)
+
+    expect(outcome).toBe('ok')
+    expect(mocks.budgetDelete).toHaveBeenCalledWith(5)
+    expect(await offlineDb.financeBudgetMirror.get(draft.clientUuid)).toBeUndefined()
+  })
+
+  it('pending_delete 沒有 serverId（從未推送過就被刪除）：直接移除本機紀錄，不呼叫 API', async () => {
+    const draft = await createBudget({
+      name: '本月預算',
+      periodType: 'monthly',
+      billingStartDay: 1,
+      totalLimitAmount: 10000,
+      isActive: true,
+      items: [],
+    })
+    await offlineDb.financeBudgetMirror.update(draft.clientUuid, { syncStatus: 'pending_delete' })
+    const updated = await offlineDb.financeBudgetMirror.get(draft.clientUuid)
+    if (!updated) throw new Error('setup failed')
+
+    const outcome = await pushBudgetDraft(updated)
+
+    expect(outcome).toBe('ok')
+    expect(mocks.budgetDelete).not.toHaveBeenCalled()
+    expect(await offlineDb.financeBudgetMirror.get(draft.clientUuid)).toBeUndefined()
+  })
+
+  it('pending_update 打到 404（已被其他裝置刪除）：視為成功並移除本機紀錄', async () => {
+    const draft = await createBudget({
+      name: '本月預算',
+      periodType: 'monthly',
+      billingStartDay: 1,
+      totalLimitAmount: 10000,
+      isActive: true,
+      items: [],
+    })
+    await offlineDb.financeBudgetMirror.update(draft.clientUuid, {
+      serverId: 5,
+      syncStatus: 'pending_update',
+    })
+    const updated = await offlineDb.financeBudgetMirror.get(draft.clientUuid)
+    if (!updated) throw new Error('setup failed')
+    mocks.budgetUpdate.mockRejectedValueOnce(notFoundError('找不到預算'))
+
+    const outcome = await pushBudgetDraft(updated)
+
+    expect(outcome).toBe('ok')
+    expect(await offlineDb.financeBudgetMirror.get(draft.clientUuid)).toBeUndefined()
+  })
+
+  it('斷線：回傳 network-down', async () => {
+    const draft = await createBudget({
+      name: '本月預算',
+      periodType: 'monthly',
+      billingStartDay: 1,
+      totalLimitAmount: 10000,
+      isActive: true,
+      items: [],
+    })
+    mocks.budgetCreate.mockRejectedValueOnce(networkDownError())
+
+    expect(await pushBudgetDraft(draft)).toBe('network-down')
+  })
+
+  it('403：標成 blocked', async () => {
+    const draft = await createBudget({
+      name: '本月預算',
+      periodType: 'monthly',
+      billingStartDay: 1,
+      totalLimitAmount: 10000,
+      isActive: true,
+      items: [],
+    })
+    mocks.budgetCreate.mockRejectedValueOnce(forbiddenError())
+
+    const outcome = await pushBudgetDraft(draft)
+
+    expect(outcome).toBe('skip')
+    expect((await offlineDb.financeBudgetMirror.get(draft.clientUuid))?.syncStatus).toBe('blocked')
+  })
+})
+
+describe('finance pushQueue: pushAllPendingBudgets', () => {
+  beforeEach(async () => {
+    vi.clearAllMocks()
+    await offlineDb.financeBudgetMirror.clear()
+  })
+
+  it('依序推送多筆待送出預算，遇到斷線就整批中止', async () => {
+    await createBudget({
+      name: 'A',
+      periodType: 'monthly',
+      billingStartDay: 1,
+      totalLimitAmount: null,
+      isActive: true,
+      items: [],
+    })
+    await createBudget({
+      name: 'B',
+      periodType: 'monthly',
+      billingStartDay: 1,
+      totalLimitAmount: null,
+      isActive: true,
+      items: [],
+    })
+    mocks.budgetCreate.mockRejectedValueOnce(networkDownError())
+
+    const result = await pushAllPendingBudgets()
+
+    expect(result).toEqual({ networkDown: true })
+    expect(mocks.budgetCreate).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('finance pushQueue: resolveAccountServerId', () => {
+  beforeEach(async () => {
+    vi.clearAllMocks()
+    await offlineDb.financeAccountMirror.clear()
+  })
+
+  it('已有 serverId 時直接回傳，不呼叫 API', async () => {
+    const account = await createAccount({
+      name: 'A',
+      accountType: 'bank',
+      accountNature: 'asset',
+      currency: 'TWD',
+      initialBalance: 0,
+      note: null,
+      creditCardSettings: null,
+    })
+    await offlineDb.financeAccountMirror.update(account.clientUuid, { serverId: 3 })
+
+    expect(await resolveAccountServerId(account.clientUuid)).toBe(3)
+    expect(mocks.accountCreate).not.toHaveBeenCalled()
+  })
+
+  it('尚未推送時立即推送一次，成功回傳新 id', async () => {
+    const account = await createAccount({
+      name: 'A',
+      accountType: 'bank',
+      accountNature: 'asset',
+      currency: 'TWD',
+      initialBalance: 0,
+      note: null,
+      creditCardSettings: null,
+    })
+    mocks.accountCreate.mockResolvedValue({ result: true, data: { id: 9 } })
+
+    expect(await resolveAccountServerId(account.clientUuid)).toBe(9)
+    const stored = await getAccountByClientUuid(account.clientUuid)
+    expect(stored?.serverId).toBe(9)
+  })
+
+  it('找不到該 clientUuid：回傳 null，不呼叫 API', async () => {
+    expect(await resolveAccountServerId('missing')).toBeNull()
+    expect(mocks.accountCreate).not.toHaveBeenCalled()
+  })
+})
+
+describe('finance pushQueue: pushGoalDraft', () => {
+  beforeEach(async () => {
+    vi.clearAllMocks()
+    await offlineDb.financeAccountMirror.clear()
+    await offlineDb.financeGoalMirror.clear()
+  })
+
+  it('pending_create 成功：linkedAccountClientUuid 解析成伺服器 id 後帶入 create payload', async () => {
+    const account = await createAccount({
+      name: '儲蓄帳戶',
+      accountType: 'bank',
+      accountNature: 'asset',
+      currency: 'TWD',
+      initialBalance: 0,
+      note: null,
+      creditCardSettings: null,
+    })
+    await offlineDb.financeAccountMirror.update(account.clientUuid, { serverId: 20 })
+    const draft = await createGoal({
+      name: '出國基金',
+      targetAmount: 50000,
+      linkedAccountClientUuid: account.clientUuid,
+      targetDate: null,
+      note: null,
+    })
+    mocks.goalCreate.mockResolvedValue({ result: true, data: { id: 66 } })
+
+    const outcome = await pushGoalDraft(draft)
+
+    expect(outcome).toBe('ok')
+    expect(mocks.goalCreate).toHaveBeenCalledWith(
+      expect.objectContaining({ linked_account_id: 20 }),
+    )
+    expect((await offlineDb.financeGoalMirror.get(draft.clientUuid))?.serverId).toBe(66)
+  })
+
+  it('pending_create 但綁定帳戶解析失敗（本機找不到該帳戶）：skip，不呼叫 create', async () => {
+    const draft = await createGoal({
+      name: '出國基金',
+      targetAmount: 50000,
+      linkedAccountClientUuid: 'missing-account',
+      targetDate: null,
+      note: null,
+    })
+
+    const outcome = await pushGoalDraft(draft)
+
+    expect(outcome).toBe('skip')
+    expect(mocks.goalCreate).not.toHaveBeenCalled()
+  })
+
+  it('pending_update 但尚未有 serverId：skip', async () => {
+    const account = await createAccount({
+      name: 'A',
+      accountType: 'bank',
+      accountNature: 'asset',
+      currency: 'TWD',
+      initialBalance: 0,
+      note: null,
+      creditCardSettings: null,
+    })
+    const draft = await createGoal({
+      name: '出國基金',
+      targetAmount: 50000,
+      linkedAccountClientUuid: account.clientUuid,
+      targetDate: null,
+      note: null,
+    })
+    await offlineDb.financeGoalMirror.update(draft.clientUuid, { syncStatus: 'pending_update' })
+    const updated = await offlineDb.financeGoalMirror.get(draft.clientUuid)
+    if (!updated) throw new Error('setup failed')
+
+    const outcome = await pushGoalDraft(updated)
+
+    expect(outcome).toBe('skip')
+    expect(mocks.goalUpdate).not.toHaveBeenCalled()
+  })
+
+  it('pending_delete 有 serverId：呼叫 delete 後移除本機紀錄', async () => {
+    const account = await createAccount({
+      name: 'A',
+      accountType: 'bank',
+      accountNature: 'asset',
+      currency: 'TWD',
+      initialBalance: 0,
+      note: null,
+      creditCardSettings: null,
+    })
+    const draft = await createGoal({
+      name: '出國基金',
+      targetAmount: 50000,
+      linkedAccountClientUuid: account.clientUuid,
+      targetDate: null,
+      note: null,
+    })
+    await offlineDb.financeGoalMirror.update(draft.clientUuid, {
+      serverId: 8,
+      syncStatus: 'pending_delete',
+    })
+    const updated = await offlineDb.financeGoalMirror.get(draft.clientUuid)
+    if (!updated) throw new Error('setup failed')
+
+    const outcome = await pushGoalDraft(updated)
+
+    expect(outcome).toBe('ok')
+    expect(mocks.goalDelete).toHaveBeenCalledWith(8)
+    expect(await offlineDb.financeGoalMirror.get(draft.clientUuid)).toBeUndefined()
+  })
+
+  it('pending_delete 沒有 serverId：直接移除，不呼叫 API', async () => {
+    const account = await createAccount({
+      name: 'A',
+      accountType: 'bank',
+      accountNature: 'asset',
+      currency: 'TWD',
+      initialBalance: 0,
+      note: null,
+      creditCardSettings: null,
+    })
+    const draft = await createGoal({
+      name: '出國基金',
+      targetAmount: 50000,
+      linkedAccountClientUuid: account.clientUuid,
+      targetDate: null,
+      note: null,
+    })
+    await offlineDb.financeGoalMirror.update(draft.clientUuid, { syncStatus: 'pending_delete' })
+    const updated = await offlineDb.financeGoalMirror.get(draft.clientUuid)
+    if (!updated) throw new Error('setup failed')
+
+    const outcome = await pushGoalDraft(updated)
+
+    expect(outcome).toBe('ok')
+    expect(mocks.goalDelete).not.toHaveBeenCalled()
+  })
+
+  it('pending_update 打到 404：視為成功並移除本機紀錄', async () => {
+    const account = await createAccount({
+      name: 'A',
+      accountType: 'bank',
+      accountNature: 'asset',
+      currency: 'TWD',
+      initialBalance: 0,
+      note: null,
+      creditCardSettings: null,
+    })
+    await offlineDb.financeAccountMirror.update(account.clientUuid, { serverId: 1 })
+    const draft = await createGoal({
+      name: '出國基金',
+      targetAmount: 50000,
+      linkedAccountClientUuid: account.clientUuid,
+      targetDate: null,
+      note: null,
+    })
+    await offlineDb.financeGoalMirror.update(draft.clientUuid, {
+      serverId: 8,
+      syncStatus: 'pending_update',
+    })
+    const updated = await offlineDb.financeGoalMirror.get(draft.clientUuid)
+    if (!updated) throw new Error('setup failed')
+    mocks.goalUpdate.mockRejectedValueOnce(notFoundError('找不到目標'))
+
+    const outcome = await pushGoalDraft(updated)
+
+    expect(outcome).toBe('ok')
+    expect(await offlineDb.financeGoalMirror.get(draft.clientUuid)).toBeUndefined()
+  })
+
+  it('斷線：回傳 network-down', async () => {
+    const account = await createAccount({
+      name: 'A',
+      accountType: 'bank',
+      accountNature: 'asset',
+      currency: 'TWD',
+      initialBalance: 0,
+      note: null,
+      creditCardSettings: null,
+    })
+    await offlineDb.financeAccountMirror.update(account.clientUuid, { serverId: 1 })
+    const draft = await createGoal({
+      name: '出國基金',
+      targetAmount: 50000,
+      linkedAccountClientUuid: account.clientUuid,
+      targetDate: null,
+      note: null,
+    })
+    mocks.goalCreate.mockRejectedValueOnce(networkDownError())
+
+    expect(await pushGoalDraft(draft)).toBe('network-down')
+  })
+
+  it('409（綁定帳戶已有其他未封存目標）：標成 blocked', async () => {
+    const account = await createAccount({
+      name: 'A',
+      accountType: 'bank',
+      accountNature: 'asset',
+      currency: 'TWD',
+      initialBalance: 0,
+      note: null,
+      creditCardSettings: null,
+    })
+    await offlineDb.financeAccountMirror.update(account.clientUuid, { serverId: 1 })
+    const draft = await createGoal({
+      name: '出國基金',
+      targetAmount: 50000,
+      linkedAccountClientUuid: account.clientUuid,
+      targetDate: null,
+      note: null,
+    })
+    mocks.goalCreate.mockRejectedValueOnce(conflictError())
+
+    const outcome = await pushGoalDraft(draft)
+
+    expect(outcome).toBe('skip')
+    expect((await offlineDb.financeGoalMirror.get(draft.clientUuid))?.syncStatus).toBe('blocked')
+  })
+})
+
+describe('finance pushQueue: pushAllPendingGoals／pushAllPendingTransactions 批次推送', () => {
+  beforeEach(async () => {
+    vi.clearAllMocks()
+    await offlineDb.financeAccountMirror.clear()
+    await offlineDb.financeGoalMirror.clear()
+    await offlineDb.financeTransactionMirror.clear()
+  })
+
+  it('pushAllPendingGoals 遇到斷線就整批中止', async () => {
+    const account = await createAccount({
+      name: 'A',
+      accountType: 'bank',
+      accountNature: 'asset',
+      currency: 'TWD',
+      initialBalance: 0,
+      note: null,
+      creditCardSettings: null,
+    })
+    await offlineDb.financeAccountMirror.update(account.clientUuid, { serverId: 1 })
+    await createGoal({
+      name: 'A',
+      targetAmount: 1000,
+      linkedAccountClientUuid: account.clientUuid,
+      targetDate: null,
+      note: null,
+    })
+    mocks.goalCreate.mockRejectedValueOnce(networkDownError())
+
+    const result = await pushAllPendingGoals()
+
+    expect(result).toEqual({ networkDown: true })
+  })
+
+  it('pushAllPendingTransactions 依序推送多筆交易，全部成功', async () => {
+    const account = await createAccount({
+      name: 'A',
+      accountType: 'bank',
+      accountNature: 'asset',
+      currency: 'TWD',
+      initialBalance: 0,
+      note: null,
+      creditCardSettings: null,
+    })
+    await offlineDb.financeAccountMirror.update(account.clientUuid, { serverId: 1 })
+    await createTransaction({
+      accountClientUuid: account.clientUuid,
+      categoryClientUuid: null,
+      transactionType: 'expense',
+      amount: 100,
+      transactionAt: '2026-08-16T00:00:00Z',
+      merchant: null,
+      description: null,
+      note: null,
+      transferAccountClientUuid: null,
+    })
+    await createTransaction({
+      accountClientUuid: account.clientUuid,
+      categoryClientUuid: null,
+      transactionType: 'income',
+      amount: 200,
+      transactionAt: '2026-08-17T00:00:00Z',
+      merchant: null,
+      description: null,
+      note: null,
+      transferAccountClientUuid: null,
+    })
+    mocks.transactionCreate
+      .mockResolvedValueOnce({ result: true, data: { id: 1 } })
+      .mockResolvedValueOnce({ result: true, data: { id: 2 } })
+
+    const result = await pushAllPendingTransactions()
+
+    expect(result).toEqual({ networkDown: false })
+    expect(mocks.transactionCreate).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('finance pushQueue: pushTransactionDraft', () => {
+  beforeEach(async () => {
+    vi.clearAllMocks()
+    await offlineDb.financeAccountMirror.clear()
+    await offlineDb.financeCategoryMirror.clear()
+    await offlineDb.financeTransactionMirror.clear()
+  })
+
+  it('pending_create 成功：轉帳交易的 transferAccountClientUuid 也一併解析成伺服器 id', async () => {
+    const from = await createAccount({
+      name: '帳戶A',
+      accountType: 'bank',
+      accountNature: 'asset',
+      currency: 'TWD',
+      initialBalance: 0,
+      note: null,
+      creditCardSettings: null,
+    })
+    const to = await createAccount({
+      name: '帳戶B',
+      accountType: 'bank',
+      accountNature: 'asset',
+      currency: 'TWD',
+      initialBalance: 0,
+      note: null,
+      creditCardSettings: null,
+    })
+    await offlineDb.financeAccountMirror.update(from.clientUuid, { serverId: 1 })
+    await offlineDb.financeAccountMirror.update(to.clientUuid, { serverId: 2 })
+    const draft = await createTransaction({
+      accountClientUuid: from.clientUuid,
+      categoryClientUuid: null,
+      transactionType: 'transfer',
+      amount: 500,
+      transactionAt: '2026-08-16T00:00:00Z',
+      merchant: null,
+      description: null,
+      note: null,
+      transferAccountClientUuid: to.clientUuid,
+    })
+    mocks.transactionCreate.mockResolvedValue({ result: true, data: { id: 100 } })
+
+    const outcome = await pushTransactionDraft(draft)
+
+    expect(outcome).toBe('ok')
+    expect(mocks.transactionCreate).toHaveBeenCalledWith(
+      expect.objectContaining({ account_id: 1, transfer_account_id: 2 }),
+    )
+  })
+
+  it('pending_create 但轉入帳戶解析失敗（轉入帳戶自己的 push 也失敗）：skip，不呼叫交易 create', async () => {
+    const from = await createAccount({
+      name: '帳戶A',
+      accountType: 'bank',
+      accountNature: 'asset',
+      currency: 'TWD',
+      initialBalance: 0,
+      note: null,
+      creditCardSettings: null,
+    })
+    await offlineDb.financeAccountMirror.update(from.clientUuid, { serverId: 1 })
+    const to = await createAccount({
+      name: '帳戶B',
+      accountType: 'bank',
+      accountNature: 'asset',
+      currency: 'TWD',
+      initialBalance: 0,
+      note: null,
+      creditCardSettings: null,
+    })
+    // to 帳戶尚未有 serverId，resolveAccountServerId 會嘗試立即推送一次；讓那次推送失敗
+    // （result:false），模擬「轉入帳戶自己也還沒同步成功」的解析失敗情境。
+    mocks.accountCreate.mockResolvedValueOnce({ result: false, message: 'boom' })
+    const draft = await createTransaction({
+      accountClientUuid: from.clientUuid,
+      categoryClientUuid: null,
+      transactionType: 'transfer',
+      amount: 500,
+      transactionAt: '2026-08-16T00:00:00Z',
+      merchant: null,
+      description: null,
+      note: null,
+      transferAccountClientUuid: to.clientUuid,
+    })
+
+    const outcome = await pushTransactionDraft(draft)
+
+    expect(outcome).toBe('skip')
+    expect(mocks.transactionCreate).not.toHaveBeenCalled()
+  })
+
+  it('pending_update 但尚未有 serverId：skip', async () => {
+    const account = await createAccount({
+      name: 'A',
+      accountType: 'bank',
+      accountNature: 'asset',
+      currency: 'TWD',
+      initialBalance: 0,
+      note: null,
+      creditCardSettings: null,
+    })
+    const draft = await createTransaction({
+      accountClientUuid: account.clientUuid,
+      categoryClientUuid: null,
+      transactionType: 'expense',
+      amount: 100,
+      transactionAt: '2026-08-16T00:00:00Z',
+      merchant: null,
+      description: null,
+      note: null,
+      transferAccountClientUuid: null,
+    })
+    await offlineDb.financeTransactionMirror.update(draft.clientUuid, {
+      syncStatus: 'pending_update',
+    })
+    const updated = await offlineDb.financeTransactionMirror.get(draft.clientUuid)
+    if (!updated) throw new Error('setup failed')
+
+    const outcome = await pushTransactionDraft(updated)
+
+    expect(outcome).toBe('skip')
+    expect(mocks.transactionUpdate).not.toHaveBeenCalled()
+  })
+
+  it('pending_update 成功', async () => {
+    const account = await createAccount({
+      name: 'A',
+      accountType: 'bank',
+      accountNature: 'asset',
+      currency: 'TWD',
+      initialBalance: 0,
+      note: null,
+      creditCardSettings: null,
+    })
+    const draft = await createTransaction({
+      accountClientUuid: account.clientUuid,
+      categoryClientUuid: null,
+      transactionType: 'expense',
+      amount: 100,
+      transactionAt: '2026-08-16T00:00:00Z',
+      merchant: null,
+      description: null,
+      note: null,
+      transferAccountClientUuid: null,
+    })
+    await offlineDb.financeTransactionMirror.update(draft.clientUuid, {
+      serverId: 40,
+      syncStatus: 'pending_update',
+      amount: 150,
+    })
+    const updated = await offlineDb.financeTransactionMirror.get(draft.clientUuid)
+    if (!updated) throw new Error('setup failed')
+    mocks.transactionUpdate.mockResolvedValue({ result: true, data: { id: 40 } })
+
+    const outcome = await pushTransactionDraft(updated)
+
+    expect(outcome).toBe('ok')
+    expect(mocks.transactionUpdate).toHaveBeenCalledWith(
+      40,
+      expect.objectContaining({ amount: '150' }),
+    )
+  })
+
+  it('pending_delete 有 serverId：呼叫 delete 後移除本機紀錄', async () => {
+    const account = await createAccount({
+      name: 'A',
+      accountType: 'bank',
+      accountNature: 'asset',
+      currency: 'TWD',
+      initialBalance: 0,
+      note: null,
+      creditCardSettings: null,
+    })
+    const draft = await createTransaction({
+      accountClientUuid: account.clientUuid,
+      categoryClientUuid: null,
+      transactionType: 'expense',
+      amount: 100,
+      transactionAt: '2026-08-16T00:00:00Z',
+      merchant: null,
+      description: null,
+      note: null,
+      transferAccountClientUuid: null,
+    })
+    await offlineDb.financeTransactionMirror.update(draft.clientUuid, {
+      serverId: 40,
+      syncStatus: 'pending_delete',
+    })
+    const updated = await offlineDb.financeTransactionMirror.get(draft.clientUuid)
+    if (!updated) throw new Error('setup failed')
+
+    const outcome = await pushTransactionDraft(updated)
+
+    expect(outcome).toBe('ok')
+    expect(mocks.transactionDelete).toHaveBeenCalledWith(40)
+    expect(await offlineDb.financeTransactionMirror.get(draft.clientUuid)).toBeUndefined()
+  })
+
+  it('pending_delete 沒有 serverId：直接移除，不呼叫 API', async () => {
+    const account = await createAccount({
+      name: 'A',
+      accountType: 'bank',
+      accountNature: 'asset',
+      currency: 'TWD',
+      initialBalance: 0,
+      note: null,
+      creditCardSettings: null,
+    })
+    const draft = await createTransaction({
+      accountClientUuid: account.clientUuid,
+      categoryClientUuid: null,
+      transactionType: 'expense',
+      amount: 100,
+      transactionAt: '2026-08-16T00:00:00Z',
+      merchant: null,
+      description: null,
+      note: null,
+      transferAccountClientUuid: null,
+    })
+    await offlineDb.financeTransactionMirror.update(draft.clientUuid, {
+      syncStatus: 'pending_delete',
+    })
+    const updated = await offlineDb.financeTransactionMirror.get(draft.clientUuid)
+    if (!updated) throw new Error('setup failed')
+
+    const outcome = await pushTransactionDraft(updated)
+
+    expect(outcome).toBe('ok')
+    expect(mocks.transactionDelete).not.toHaveBeenCalled()
+  })
+
+  it('斷線：回傳 network-down', async () => {
+    const account = await createAccount({
+      name: 'A',
+      accountType: 'bank',
+      accountNature: 'asset',
+      currency: 'TWD',
+      initialBalance: 0,
+      note: null,
+      creditCardSettings: null,
+    })
+    const draft = await createTransaction({
+      accountClientUuid: account.clientUuid,
+      categoryClientUuid: null,
+      transactionType: 'expense',
+      amount: 100,
+      transactionAt: '2026-08-16T00:00:00Z',
+      merchant: null,
+      description: null,
+      note: null,
+      transferAccountClientUuid: null,
+    })
+    mocks.transactionCreate.mockRejectedValueOnce(networkDownError())
+
+    expect(await pushTransactionDraft(draft)).toBe('network-down')
+  })
+
+  it('409（帳戶已封存等業務衝突）：標成 blocked', async () => {
+    const account = await createAccount({
+      name: 'A',
+      accountType: 'bank',
+      accountNature: 'asset',
+      currency: 'TWD',
+      initialBalance: 0,
+      note: null,
+      creditCardSettings: null,
+    })
+    const draft = await createTransaction({
+      accountClientUuid: account.clientUuid,
+      categoryClientUuid: null,
+      transactionType: 'expense',
+      amount: 100,
+      transactionAt: '2026-08-16T00:00:00Z',
+      merchant: null,
+      description: null,
+      note: null,
+      transferAccountClientUuid: null,
+    })
+    mocks.transactionCreate.mockRejectedValueOnce(conflictError())
+
+    const outcome = await pushTransactionDraft(draft)
+
+    expect(outcome).toBe('skip')
+    expect((await offlineDb.financeTransactionMirror.get(draft.clientUuid))?.syncStatus).toBe(
+      'blocked',
+    )
+  })
+})
+
+describe('finance pushQueue: pushAllPendingFinance 依 FK 依賴順序推送 5 個子項目', () => {
+  beforeEach(async () => {
+    vi.clearAllMocks()
+    await offlineDb.financeAccountMirror.clear()
+    await offlineDb.financeCategoryMirror.clear()
+    await offlineDb.financeBudgetMirror.clear()
+    await offlineDb.financeGoalMirror.clear()
+    await offlineDb.financeTransactionMirror.clear()
+  })
+
+  it('五個子項目都沒有待送出資料時：全部回傳成功，不呼叫任何 API', async () => {
+    const result = await pushAllPendingFinance()
+
+    expect(result).toEqual({ networkDown: false })
+    expect(mocks.accountCreate).not.toHaveBeenCalled()
+    expect(mocks.categoryCreate).not.toHaveBeenCalled()
+    expect(mocks.budgetCreate).not.toHaveBeenCalled()
+    expect(mocks.goalCreate).not.toHaveBeenCalled()
+    expect(mocks.transactionCreate).not.toHaveBeenCalled()
+  })
+
+  it('帳戶推送就先遇到斷線：立刻整批中止，後續分類/預算/目標/交易完全不嘗試', async () => {
+    await createAccount({
+      name: 'A',
+      accountType: 'bank',
+      accountNature: 'asset',
+      currency: 'TWD',
+      initialBalance: 0,
+      note: null,
+      creditCardSettings: null,
+    })
+    await createCategory({
+      name: '飲食',
+      categoryType: 'expense',
+      icon: null,
+      color: null,
+      sortOrder: 0,
+      parentServerId: null,
+      parentClientUuid: null,
+    })
+    mocks.accountCreate.mockRejectedValueOnce(networkDownError())
+
+    const result = await pushAllPendingFinance()
+
+    expect(result).toEqual({ networkDown: true })
+    expect(mocks.accountCreate).toHaveBeenCalledTimes(1)
+    expect(mocks.categoryCreate).not.toHaveBeenCalled()
+  })
+
+  it('帳戶／分類都成功、交易推送才遇到斷線：交易之前的子項目都已正常送出', async () => {
+    const account = await createAccount({
+      name: 'A',
+      accountType: 'bank',
+      accountNature: 'asset',
+      currency: 'TWD',
+      initialBalance: 0,
+      note: null,
+      creditCardSettings: null,
+    })
+    mocks.accountCreate.mockResolvedValueOnce({ result: true, data: { id: 1 } })
+    await offlineDb.financeAccountMirror.update(account.clientUuid, {
+      serverId: 1,
+      syncStatus: 'synced',
+    })
+    await createTransaction({
+      accountClientUuid: account.clientUuid,
+      categoryClientUuid: null,
+      transactionType: 'expense',
+      amount: 100,
+      transactionAt: '2026-08-16T00:00:00Z',
+      merchant: null,
+      description: null,
+      note: null,
+      transferAccountClientUuid: null,
+    })
+    mocks.transactionCreate.mockRejectedValueOnce(networkDownError())
+
+    const result = await pushAllPendingFinance()
+
+    expect(result).toEqual({ networkDown: true })
+    expect(mocks.transactionCreate).toHaveBeenCalledTimes(1)
   })
 })

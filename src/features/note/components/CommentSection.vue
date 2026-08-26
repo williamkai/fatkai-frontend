@@ -11,6 +11,9 @@ const props = defineProps<{
 const authStore = useAuthStore()
 const router = useRouter()
 
+// useNoteComments(noteId) 在自己的 onMounted/onUnmounted 裡包辦了 WebSocket 連線的
+// 建立與關閉（見 useNoteComments.ts 的「即時推播」區塊），這個元件完全不知道 WS 存在，
+// 只是把 threads/total 這些已經被即時更新過的 state 拿來 render，兩者透過 composable 解耦。
 const {
   isLoading,
   isSubmitting,

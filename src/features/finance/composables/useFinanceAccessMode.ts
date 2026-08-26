@@ -3,6 +3,7 @@ import type { ComputedRef, Ref } from 'vue'
 import { useModuleSyncMode } from '@/core/offline/useModuleSyncMode'
 import { SystemModuleCode } from '@/core/types'
 import { backfillPushToServer } from '../offline/backfillPush'
+import { pushAllPendingFinance } from '../offline/pushQueue'
 
 /**
  * - `local_only_forced`：沒有 FINANCE 模組權限（多數使用者的預設狀態，FINANCE 不在
@@ -49,16 +50,22 @@ export function useFinanceAccessMode(): UseFinanceAccessModeReturn {
     isBackfilling.value = true
     try {
       const result = await backfillPushToServer()
-      if (result.failed > 0) {
+      // backfillPushToServer() 只處理「從沒推送過」的全新紀錄（serverId 為 null）；已經同步過但
+      // 在 Local-Only 期間被改過/刪過的紀錄（pending_update／pending_delete）不在它的範圍內，
+      // 要另外呼叫 pushAllPendingFinance() 補推，否則畫面顯示「已同步成功」但這些異動其實從未
+      // 送達伺服器（見 M-FINANCE-03）。
+      const { networkDown } = await pushAllPendingFinance()
+      if (result.failed > 0 || networkDown) {
         const pushedTotal =
           result.pushedAccounts +
           result.pushedCategories +
           result.pushedBudgets +
           result.pushedGoals +
           result.pushedTransactions
-        ElMessage.warning(
-          `已推送 ${pushedTotal} 筆，${result.failed} 筆失敗（稍後可重新整理頁面再試一次）`,
-        )
+        const failedNote = networkDown
+          ? `${result.failed} 筆失敗、部分異動因斷線尚未送出`
+          : `${result.failed} 筆失敗`
+        ElMessage.warning(`已推送 ${pushedTotal} 筆，${failedNote}（稍後可重新整理頁面再試一次）`)
       } else {
         ElMessage.success('本機記帳資料已同步到伺服器')
       }

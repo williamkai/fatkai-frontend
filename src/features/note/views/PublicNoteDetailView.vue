@@ -51,6 +51,8 @@ const { note, isLoading, toc, goBack, handleTocJump } = usePublicNoteDetailPageF
 
         <VditorPreview :content="note.content" />
 
+        <!-- 這個元件掛載時會自動開一條 WebSocket 連線監聽這篇筆記的留言即時更新，
+             離開這個頁面（元件卸載）時自動關閉；串接細節見 CommentSection.vue -> useNoteComments.ts -->
         <CommentSection :note-id="note.id" />
       </article>
 

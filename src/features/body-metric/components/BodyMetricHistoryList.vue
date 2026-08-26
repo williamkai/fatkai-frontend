@@ -29,7 +29,7 @@ const SYNC_STATUS_BADGE: Record<
     class: 'bg-gray-100 text-gray-500 dark:bg-zinc-700 dark:text-gray-300',
   },
   conflict: {
-    label: '此日期已有紀錄，請修改後重試',
+    label: '此日期已有紀錄，請編輯修改日期後重試',
     class: 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300',
   },
   blocked: {

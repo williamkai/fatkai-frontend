@@ -175,6 +175,20 @@ describe('deleteGoalsLinkedToAccount', () => {
   it('列表為空時安靜結束，不丟例外', async () => {
     await expect(deleteGoalsLinkedToAccount(ACCOUNT_A)).resolves.toBeUndefined()
   })
+
+  it('已同步過（有 serverId）的目標改標記 pending_delete，不整列硬刪除（M-FINANCE-02 迴歸測試）', async () => {
+    const goalOnA = await createGoal(goalInput({ linkedAccountClientUuid: ACCOUNT_A }))
+    await offlineDb.financeGoalMirror.update(goalOnA.clientUuid, {
+      serverId: 9,
+      syncStatus: 'synced',
+    })
+
+    await deleteGoalsLinkedToAccount(ACCOUNT_A)
+
+    const updated = await getByClientUuid(goalOnA.clientUuid)
+    expect(updated?.syncStatus).toBe('pending_delete')
+    expect(updated?.serverId).toBe(9)
+  })
 })
 
 describe('listGoals', () => {

@@ -76,7 +76,7 @@ export function useNote(): UseNoteReturn {
           return res.result
         },
         {
-          message: '確定要永久刪除這則筆記嗎？',
+          message: '確定要刪除這則筆記嗎？',
           successMessage: '筆記已刪除',
           messageBoxOptions: { confirmButtonClass: 'el-button--danger' },
         },

@@ -11,34 +11,47 @@ import type { ChatMessageRead, ChatRoomDetailRead } from '../types'
 import { useChatRoom, type UseChatRoomReturn } from './useChatRoom'
 
 const mocks = vi.hoisted(() => ({
+  confirmAndDelete: vi.fn(),
   consumePendingRoomPassword: vi.fn(),
+  deleteMessage: vi.fn(),
+  deleteRoom: vi.fn(),
   error: vi.fn(),
   getById: vi.fn(),
   info: vi.fn(),
+  kickMember: vi.fn(),
+  listMembers: vi.fn(),
   listMessages: vi.fn(),
+  setDisplayName: vi.fn(),
   success: vi.fn(),
+  unbanMember: vi.fn(),
+  updateMessage: vi.fn(),
+  updateRoom: vi.fn(),
   warning: vi.fn(),
 }))
 
 vi.mock('../api', () => ({
   chatRoomAPI: {
     getById: mocks.getById,
-    update: vi.fn(),
-    delete: vi.fn(),
-    setDisplayName: vi.fn(),
-    kickMember: vi.fn(),
-    listMembers: vi.fn(),
-    unbanMember: vi.fn(),
+    update: mocks.updateRoom,
+    delete: mocks.deleteRoom,
+    setDisplayName: mocks.setDisplayName,
+    kickMember: mocks.kickMember,
+    listMembers: mocks.listMembers,
+    unbanMember: mocks.unbanMember,
   },
   chatMessageAPI: {
     list: mocks.listMessages,
-    update: vi.fn(),
-    delete: vi.fn(),
+    update: mocks.updateMessage,
+    delete: mocks.deleteMessage,
   },
 }))
 
 vi.mock('./pendingRoomPassword', () => ({
   consumePendingRoomPassword: mocks.consumePendingRoomPassword,
+}))
+
+vi.mock('@/core/ui/confirmDelete', () => ({
+  confirmAndDelete: mocks.confirmAndDelete,
 }))
 
 vi.mock('element-plus', () => ({
@@ -175,6 +188,12 @@ describe('useChatRoom', () => {
     vi.stubGlobal('WebSocket', MockWebSocket)
     mocks.consumePendingRoomPassword.mockReturnValue(undefined)
     mocks.getById.mockResolvedValue({ result: true, data: createRoom() })
+    mocks.listMessages.mockResolvedValue({ result: true, data: [] })
+    mocks.listMembers.mockResolvedValue({ result: true, data: [] })
+    mocks.confirmAndDelete.mockImplementation(async (run: () => Promise<boolean | void>) => {
+      const result = await run()
+      return result !== false
+    })
   })
 
   it('進房成功並收到 onopen 後，connectionState 轉為 open', async () => {
@@ -337,5 +356,410 @@ describe('useChatRoom', () => {
 
     expect(state.isLoadingMessages.value).toBe(false)
     unmount()
+  })
+
+  it('joined 事件觸發後也會補拉成員清單', async () => {
+    mocks.listMembers.mockResolvedValue({
+      result: true,
+      data: [
+        {
+          user_id: 1,
+          display_name: '小明',
+          is_owner: true,
+          is_banned: false,
+          joined_at: '2026-08-16T00:00:00Z',
+        },
+      ],
+    })
+    const { state, unmount } = mountChatRoom()
+    await flushPromises()
+    MockWebSocket.instances[0]!.triggerOpen()
+
+    MockWebSocket.instances[0]!.triggerMessage({ event: 'joined' })
+    await flushPromises()
+
+    expect(mocks.listMembers).toHaveBeenCalledWith(1)
+    expect(state.members.value).toHaveLength(1)
+    unmount()
+  })
+
+  it('member_list_changed 事件會重新拉一次成員清單', async () => {
+    const { unmount } = mountChatRoom()
+    await flushPromises()
+    const socket = MockWebSocket.instances[0]!
+    socket.triggerOpen()
+    socket.triggerMessage({ event: 'joined' })
+    await flushPromises()
+    mocks.listMembers.mockClear()
+
+    socket.triggerMessage({ event: 'member_list_changed' })
+    await flushPromises()
+
+    expect(mocks.listMembers).toHaveBeenCalledTimes(1)
+    unmount()
+  })
+
+  it('online_count_changed 事件會就地更新 room 的線上人數與名單', async () => {
+    const { state, unmount } = mountChatRoom()
+    await flushPromises()
+    const socket = MockWebSocket.instances[0]!
+    socket.triggerOpen()
+
+    socket.triggerMessage({
+      event: 'online_count_changed',
+      data: { online_count: 3, online_user_ids: [1, 2, 3] },
+    })
+
+    expect(state.room.value?.online_count).toBe(3)
+    expect(state.room.value?.online_user_ids).toEqual([1, 2, 3])
+    unmount()
+  })
+
+  it('error 事件只跳警告訊息，不中斷連線', async () => {
+    const { state, unmount } = mountChatRoom()
+    await flushPromises()
+    const socket = MockWebSocket.instances[0]!
+    socket.triggerOpen()
+
+    socket.triggerMessage({ event: 'error', data: { message: '發言太快，請稍後再試' } })
+
+    expect(mocks.warning).toHaveBeenCalledWith('發言太快，請稍後再試')
+    expect(state.connectionState.value).toBe('open')
+    unmount()
+  })
+
+  it('收到無法解析的訊息只記警告，不會拋出例外', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const { unmount } = mountChatRoom()
+    await flushPromises()
+    const socket = MockWebSocket.instances[0]!
+    socket.triggerOpen()
+
+    expect(() =>
+      socket.onmessage?.({ data: '不是合法 JSON{' } as MessageEvent<string>),
+    ).not.toThrow()
+    expect(warnSpy).toHaveBeenCalled()
+    warnSpy.mockRestore()
+    unmount()
+  })
+
+  it('WebSocket onerror 只記警告，不改變 connectionState', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const { state, unmount } = mountChatRoom()
+    await flushPromises()
+    const socket = MockWebSocket.instances[0]!
+    socket.triggerOpen()
+
+    socket.onerror?.()
+
+    expect(state.connectionState.value).toBe('open')
+    warnSpy.mockRestore()
+    unmount()
+  })
+
+  it('message_updated / message_deleted 只更新已載入清單中存在的訊息，找不到就忽略', async () => {
+    mocks.listMessages.mockResolvedValue({
+      result: true,
+      data: [createMessage({ id: 1, content: '原始內容' })],
+    })
+    const { state, unmount } = mountChatRoom()
+    await flushPromises()
+    const socket = MockWebSocket.instances[0]!
+    socket.triggerOpen()
+    socket.triggerMessage({ event: 'joined' })
+    await flushPromises()
+
+    // 不存在的 id：忽略，不噴錯
+    socket.triggerMessage({
+      event: 'message_updated',
+      data: createMessage({ id: 999, content: '不存在' }),
+    })
+    expect(state.messages.value[0]!.content).toBe('原始內容')
+
+    socket.triggerMessage({
+      event: 'message_updated',
+      data: createMessage({ id: 1, content: '已編輯' }),
+    })
+    expect(state.messages.value[0]!.content).toBe('已編輯')
+
+    socket.triggerMessage({
+      event: 'message_deleted',
+      data: { id: 999, content: null, is_deleted: true, updated_at: '2026-08-16T00:00:00Z' },
+    })
+    expect(state.messages.value[0]!.is_deleted).toBe(false)
+
+    socket.triggerMessage({
+      event: 'message_deleted',
+      data: { id: 1, content: null, is_deleted: true, updated_at: '2026-08-16T01:00:00Z' },
+    })
+    expect(state.messages.value[0]!.is_deleted).toBe(true)
+    expect(state.messages.value[0]!.content).toBeNull()
+    unmount()
+  })
+
+  it('sendMessage：已連線時透過 socket 送出；未連線時只提示警告', async () => {
+    const { state, unmount } = mountChatRoom()
+    await flushPromises()
+    const socket = MockWebSocket.instances[0]!
+
+    state.sendMessage('尚未連線')
+    expect(mocks.warning).toHaveBeenCalledWith('尚未連線，無法送出訊息')
+
+    socket.triggerOpen()
+    const sendSpy = vi.spyOn(socket, 'send')
+    state.sendMessage('哈囉')
+    expect(sendSpy).toHaveBeenCalledWith(JSON.stringify({ content: '哈囉' }))
+    unmount()
+  })
+
+  it('loadOlderMessages：沒有更多歷史／已在載入中／清單為空時直接跳過', async () => {
+    mocks.listMessages.mockResolvedValue({ result: true, data: [] })
+    const { state, unmount } = mountChatRoom()
+    await flushPromises()
+
+    // 尚未有任何訊息，直接跳過
+    await state.loadOlderMessages()
+    expect(mocks.listMessages).not.toHaveBeenCalledWith(
+      1,
+      expect.objectContaining({ before_id: expect.anything() }),
+    )
+    unmount()
+  })
+
+  it('loadOlderMessages：正常情況把較舊訊息接在陣列前面，並依回傳筆數判斷是否還有更多', async () => {
+    mocks.listMessages.mockResolvedValueOnce({ result: true, data: [createMessage({ id: 5 })] })
+    const { state, unmount } = mountChatRoom()
+    await flushPromises()
+    const socket = MockWebSocket.instances[0]!
+    socket.triggerOpen()
+    socket.triggerMessage({ event: 'joined' })
+    await flushPromises()
+    expect(state.messages.value.map((m) => m.id)).toEqual([5])
+    // 第一批只回 1 筆（小於 CHAT_MESSAGE_PAGE_SIZE），hasMoreHistory 已被判定為 false；
+    // 這裡手動撥回 true 才能單獨驗證 loadOlderMessages() 本身「接在陣列前面」的行為。
+    state.hasMoreHistory.value = true
+
+    mocks.listMessages.mockResolvedValueOnce({ result: true, data: [createMessage({ id: 4 })] })
+    await state.loadOlderMessages()
+
+    expect(state.messages.value.map((m) => m.id)).toEqual([4, 5])
+    expect(state.hasMoreHistory.value).toBe(false)
+    unmount()
+  })
+
+  it('updateMessage：成功回傳 true 並提示成功；失敗回傳 false 並提示錯誤訊息', async () => {
+    const { state, unmount } = mountChatRoom()
+    await flushPromises()
+
+    mocks.updateMessage.mockResolvedValueOnce({ result: false, message: '編輯逾時' })
+    expect(await state.updateMessage(1, '新內容')).toBe(false)
+    expect(mocks.error).toHaveBeenCalledWith('編輯逾時')
+
+    mocks.updateMessage.mockResolvedValueOnce({ result: true, data: createMessage() })
+    expect(await state.updateMessage(1, '新內容')).toBe(true)
+    expect(mocks.success).toHaveBeenCalledWith('修改成功')
+    expect(state.isSubmittingEdit.value).toBe(false)
+    unmount()
+  })
+
+  it('updateMessage：API 拋出例外時回傳 false 且不會卡在 loading 狀態', async () => {
+    const { state, unmount } = mountChatRoom()
+    await flushPromises()
+    mocks.updateMessage.mockRejectedValueOnce(new Error('network down'))
+
+    expect(await state.updateMessage(1, '新內容')).toBe(false)
+    expect(state.isSubmittingEdit.value).toBe(false)
+    unmount()
+  })
+
+  it('deleteMessage：走 confirmAndDelete，成功呼叫 API', async () => {
+    mocks.deleteMessage.mockResolvedValue({ result: true, data: undefined })
+    const { state, unmount } = mountChatRoom()
+    await flushPromises()
+
+    await state.deleteMessage(1)
+
+    expect(mocks.deleteMessage).toHaveBeenCalledWith(1, 1)
+    unmount()
+  })
+
+  it('deleteMessage：API 回傳失敗時提示錯誤訊息', async () => {
+    mocks.deleteMessage.mockResolvedValue({ result: false, message: '刪除逾時' })
+    const { state, unmount } = mountChatRoom()
+    await flushPromises()
+
+    await state.deleteMessage(1)
+
+    expect(mocks.error).toHaveBeenCalledWith('刪除逾時')
+    unmount()
+  })
+
+  it('updateRoom：成功時就地更新房名並提示成功；失敗提示錯誤訊息', async () => {
+    const { state, unmount } = mountChatRoom()
+    await flushPromises()
+
+    mocks.updateRoom.mockResolvedValueOnce({ result: false, message: '房名重複' })
+    expect(await state.updateRoom({ name: '新名字' })).toBe(false)
+    expect(mocks.error).toHaveBeenCalledWith('房名重複')
+
+    mocks.updateRoom.mockResolvedValueOnce({ result: true, data: undefined })
+    expect(await state.updateRoom({ name: '新名字' })).toBe(true)
+    expect(state.room.value?.name).toBe('新名字')
+    expect(mocks.success).toHaveBeenCalledWith('房間設定已更新')
+    unmount()
+  })
+
+  it('deleteRoom：走 confirmAndDelete，成功呼叫 API 並回傳 true', async () => {
+    mocks.deleteRoom.mockResolvedValue({ result: true, data: undefined })
+    const { state, unmount } = mountChatRoom()
+    await flushPromises()
+
+    expect(await state.deleteRoom()).toBe(true)
+    expect(mocks.deleteRoom).toHaveBeenCalledWith(1)
+    expect(state.isDeletingRoom.value).toBe(false)
+    unmount()
+  })
+
+  it('setDisplayName：成功時更新暱稱、補拉初始資料並提示成功；失敗提示錯誤訊息', async () => {
+    const { state, unmount } = mountChatRoom()
+    await flushPromises()
+
+    mocks.setDisplayName.mockResolvedValueOnce({ result: false, message: '暱稱已被使用' })
+    expect(await state.setDisplayName('新暱稱')).toBe(false)
+    expect(mocks.error).toHaveBeenCalledWith('暱稱已被使用')
+
+    mocks.setDisplayName.mockResolvedValueOnce({ result: true, data: undefined })
+    expect(await state.setDisplayName('新暱稱')).toBe(true)
+    expect(state.room.value?.my_display_name).toBe('新暱稱')
+    expect(mocks.success).toHaveBeenCalledWith('暱稱設定成功')
+    unmount()
+  })
+
+  it('kickMember／unbanMember：走 confirmAndDelete 呼叫對應 API', async () => {
+    mocks.kickMember.mockResolvedValue({ result: true, data: undefined })
+    mocks.unbanMember.mockResolvedValue({ result: true, data: undefined })
+    const { state, unmount } = mountChatRoom()
+    await flushPromises()
+
+    await state.kickMember(2)
+    expect(mocks.kickMember).toHaveBeenCalledWith(1, 2)
+
+    await state.unbanMember(3)
+    expect(mocks.unbanMember).toHaveBeenCalledWith(1, 3)
+    unmount()
+  })
+
+  it('kickMember：API 回傳失敗時提示錯誤訊息', async () => {
+    mocks.kickMember.mockResolvedValue({ result: false, message: '無法移除房主' })
+    const { state, unmount } = mountChatRoom()
+    await flushPromises()
+
+    await state.kickMember(2)
+
+    expect(mocks.error).toHaveBeenCalledWith('無法移除房主')
+    unmount()
+  })
+
+  it('isOwnMessage／canEditMessage／canDeleteMessage：依目前登入者與房主/管理員身分判斷', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-08-16T00:05:00Z'))
+    mocks.getById.mockResolvedValue({ result: true, data: createRoom({ is_owner: false }) })
+    const { state, unmount } = mountChatRoom()
+    await flushPromises()
+
+    const own = createMessage({ id: 1, user_id: 1, created_at: '2026-08-16T00:00:00Z' })
+    const others = createMessage({ id: 2, user_id: 2, created_at: '2026-08-16T00:00:00Z' })
+
+    expect(state.isOwnMessage(own)).toBe(true)
+    expect(state.isOwnMessage(others)).toBe(false)
+    expect(state.canEditMessage(own)).toBe(true)
+    expect(state.canEditMessage(others)).toBe(false)
+    expect(state.canDeleteMessage(own)).toBe(true)
+    // 非房主、非 admin，不能代刪別人的訊息
+    expect(state.canDeleteMessage(others)).toBe(false)
+
+    // 逾時後不可編輯自己的訊息
+    const stale = createMessage({ id: 3, user_id: 1, created_at: '2026-08-15T00:00:00Z' })
+    expect(state.canEditMessage(stale)).toBe(false)
+
+    // 已刪除的訊息不論身分皆不可再編輯／刪除
+    const deleted = createMessage({ id: 4, user_id: 1, is_deleted: true })
+    expect(state.canEditMessage(deleted)).toBe(false)
+    expect(state.canDeleteMessage(deleted)).toBe(false)
+
+    unmount()
+    vi.useRealTimers()
+  })
+
+  it('房主可代刪其他成員的訊息（is_privileged）', async () => {
+    mocks.getById.mockResolvedValue({ result: true, data: createRoom({ is_owner: true }) })
+    const { state, unmount } = mountChatRoom()
+    await flushPromises()
+
+    const others = createMessage({ id: 2, user_id: 2 })
+    expect(state.canDeleteMessage(others)).toBe(true)
+    unmount()
+  })
+
+  it('fetchRoom 失敗（result:false）：提示錯誤訊息，不會建立 WebSocket 連線', async () => {
+    mocks.getById.mockResolvedValueOnce({ result: false, message: '找不到聊天室' })
+    const { unmount } = mountChatRoom()
+    await flushPromises()
+
+    expect(mocks.error).toHaveBeenCalledWith('找不到聊天室')
+    expect(MockWebSocket.instances).toHaveLength(0)
+    unmount()
+  })
+
+  it('fetchRoom 拋出例外：不會建立 WebSocket 連線，也不會讓 isLoadingRoom 卡住', async () => {
+    mocks.getById.mockRejectedValueOnce(new Error('network down'))
+    const { state, unmount } = mountChatRoom()
+    await flushPromises()
+
+    expect(MockWebSocket.instances).toHaveLength(0)
+    expect(state.isLoadingRoom.value).toBe(false)
+    unmount()
+  })
+
+  it('房間已被封鎖（is_banned）：直接轉為 banned，不建立連線', async () => {
+    mocks.getById.mockResolvedValue({ result: true, data: createRoom({ is_banned: true }) })
+    const { state, unmount } = mountChatRoom()
+    await flushPromises()
+
+    expect(state.connectionState.value).toBe('banned')
+    expect(MockWebSocket.instances).toHaveLength(0)
+    unmount()
+  })
+
+  it('非公開房間且未帶密碼：轉為 password_required，不建立連線', async () => {
+    mocks.getById.mockResolvedValue({ result: true, data: createRoom({ is_public: false }) })
+    const { state, unmount } = mountChatRoom()
+    await flushPromises()
+
+    expect(state.connectionState.value).toBe('password_required')
+    expect(MockWebSocket.instances).toHaveLength(0)
+    unmount()
+  })
+
+  it('非公開房間且帶密碼：password query string 會附加在 WebSocket URL 上', async () => {
+    mocks.getById.mockResolvedValue({ result: true, data: createRoom({ is_public: false }) })
+    mocks.consumePendingRoomPassword.mockReturnValue('secret')
+    const { unmount } = mountChatRoom()
+    await flushPromises()
+
+    expect(MockWebSocket.instances).toHaveLength(1)
+    expect(MockWebSocket.instances[0]!.url).toContain('password=secret')
+    unmount()
+  })
+
+  it('unmount 時會關閉尚未斷線的 WebSocket', async () => {
+    const { unmount } = mountChatRoom()
+    await flushPromises()
+    const socket = MockWebSocket.instances[0]!
+    socket.triggerOpen()
+
+    unmount()
+
+    expect(socket.closeCalls).toBe(1)
   })
 })

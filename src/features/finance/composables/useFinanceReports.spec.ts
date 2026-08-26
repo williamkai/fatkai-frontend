@@ -308,5 +308,30 @@ describe('useFinanceReports', () => {
       })
       unmount()
     })
+
+    it('pending_delete 的交易（已同步過但還沒真的推送刪除）不會算進月報表與趨勢報表（M-FINANCE-01 迴歸測試）', async () => {
+      mocks.listLocalTransactions.mockResolvedValue([
+        createLocalTransaction({
+          clientUuid: 'tx-food',
+          transactionType: 'expense',
+          amount: 12000,
+          transactionAt: '2026-07-10T05:00:00Z',
+        }),
+        createLocalTransaction({
+          clientUuid: 'tx-deleted',
+          syncStatus: 'pending_delete',
+          transactionType: 'expense',
+          amount: 99999,
+          transactionAt: '2026-07-11T05:00:00Z',
+        }),
+      ])
+      const { state, unmount } = mountReports()
+      await flushPromises()
+
+      expect(state.monthlyReport.value).toMatchObject({ total_expense: 12000 })
+      const months = state.trendReport.value?.months ?? []
+      expect(months.find((m) => m.month === 7)).toMatchObject({ expense: 12000 })
+      unmount()
+    })
   })
 })

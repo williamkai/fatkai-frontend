@@ -384,6 +384,20 @@ describe('useFinanceTransactions（已同步 + 本地優先讀取偏好開啟，
     unmount()
   })
 
+  it('pending_delete 的交易（已同步過但還沒真的推送刪除）不會出現在清單中（M-FINANCE-01 迴歸測試）', async () => {
+    await offlineDb.financeTransactionMirror.put(transactionMirrorRow())
+    await offlineDb.financeTransactionMirror.put(
+      transactionMirrorRow({ clientUuid: 'tx-deleted', syncStatus: 'pending_delete' }),
+    )
+    const { state, unmount } = mountFinanceTransactions([], true)
+
+    await waitUntil(() => state.list.value.length > 0)
+
+    expect(state.list.value).toHaveLength(1)
+    expect(state.list.value[0]?.client_uuid).toBe('tx-1')
+    unmount()
+  })
+
   it('新增成功後直接把 API 回應寫入本機鏡像，並額外刷新涉及帳戶的最新餘額', async () => {
     mocks.create.mockResolvedValue({
       result: true,

@@ -9,6 +9,8 @@ import { localIdFromClientUuid } from '@/core/offline/localId'
 import { SystemModuleCode } from '@/core/types'
 import { useAuthStore } from '@/stores/auth'
 import { useSyncSettingsStore } from '@/stores/syncSettings'
+import { createAccount } from '../offline/accountRepository'
+import { createTransaction } from '../offline/transactionRepository'
 import type { FinanceCategoryMirrorRecord } from '../offline/types'
 import type { CategoryItem } from '../types'
 import { createFinanceCategory } from '../test/fixtures'
@@ -262,6 +264,20 @@ describe('useFinanceCategories（已同步 + 本地優先讀取偏好開啟，�
     unmount()
   })
 
+  it('pending_delete 的分類（已同步過但還沒真的推送刪除）不會出現在清單中（M-FINANCE-01 迴歸測試）', async () => {
+    await offlineDb.financeCategoryMirror.put(categoryMirrorRow())
+    await offlineDb.financeCategoryMirror.put(
+      categoryMirrorRow({ clientUuid: 'c-deleted', syncStatus: 'pending_delete' }),
+    )
+    const { state, unmount } = mountCategories()
+
+    await waitUntil(() => state.allCategories.value.length > 0)
+
+    expect(state.allCategories.value).toHaveLength(1)
+    expect(state.allCategories.value[0]?.client_uuid).toBe('c-1')
+    unmount()
+  })
+
   it('新增成功後直接把 API 回應寫入本機鏡像，不打額外的重抓/同步 API', async () => {
     mocks.create.mockResolvedValue({
       result: true,
@@ -433,6 +449,8 @@ describe('useFinanceCategories（Local-Only 模式，本機建立分類）', () 
     mocks.shouldUseLocalMirror.value = false
     mocks.listDefaults.mockResolvedValue({ result: true, data: [] })
     await offlineDb.financeCategoryMirror.clear()
+    await offlineDb.financeAccountMirror.clear()
+    await offlineDb.financeTransactionMirror.clear()
     useAuthStore().loginSuccess({
       user: {
         id: 1,
@@ -485,6 +503,102 @@ describe('useFinanceCategories（Local-Only 模式，本機建立分類）', () 
 
     const stored = (await offlineDb.financeCategoryMirror.toArray()).find((c) => c.name === '娛樂')
     expect(stored).toMatchObject({ parentClientUuid: null, parentServerId: null, sortOrder: 0 })
+    unmount()
+  })
+
+  it('updateCategory 更新本機分類名稱／顏色', async () => {
+    const { state, unmount } = mountCategories()
+    await expect(state.createCategory({ name: '交通', category_type: 'expense' })).resolves.toBe(
+      true,
+    )
+    const created = (await offlineDb.financeCategoryMirror.toArray()).find(
+      (c) => c.name === '交通',
+    )!
+    const localId = localIdFromClientUuid(created.clientUuid)
+
+    await expect(
+      state.updateCategory(localId, { name: '大眾運輸', color: '#123456' }),
+    ).resolves.toBe(true)
+
+    expect(mocks.success).toHaveBeenCalledWith('分類更新成功（本機儲存，未同步）')
+    const stored = await offlineDb.financeCategoryMirror.get(created.clientUuid)
+    expect(stored).toMatchObject({ name: '大眾運輸', color: '#123456' })
+    unmount()
+  })
+
+  it('updateCategory 找不到合成 id 對應的本機分類時，回傳 false 且不寫入', async () => {
+    const { state, unmount } = mountCategories()
+
+    await expect(state.updateCategory(999999, { name: '新名稱' })).resolves.toBe(false)
+
+    expect(mocks.error).toHaveBeenCalledWith('找不到該分類')
+    expect(mocks.success).not.toHaveBeenCalled()
+    unmount()
+  })
+
+  it('deleteCategory 刪除從未推送過的本機分類：直接整列刪除', async () => {
+    const { state, unmount } = mountCategories()
+    await expect(state.createCategory({ name: '待刪除', category_type: 'expense' })).resolves.toBe(
+      true,
+    )
+    const created = (await offlineDb.financeCategoryMirror.toArray()).find(
+      (c) => c.name === '待刪除',
+    )!
+    const localId = localIdFromClientUuid(created.clientUuid)
+
+    await expect(state.deleteCategory(localId)).resolves.toBe(true)
+
+    expect(mocks.success).toHaveBeenCalledWith('分類刪除成功（本機儲存，未同步）')
+    expect(await offlineDb.financeCategoryMirror.get(created.clientUuid)).toBeUndefined()
+    unmount()
+  })
+
+  it('deleteCategory 分類仍被未刪除的交易引用時，回傳 false 且不刪除（比照後端 has_delete_references）', async () => {
+    const { state, unmount } = mountCategories()
+    await expect(state.createCategory({ name: '餐飲', category_type: 'expense' })).resolves.toBe(
+      true,
+    )
+    const created = (await offlineDb.financeCategoryMirror.toArray()).find(
+      (c) => c.name === '餐飲',
+    )!
+    const localId = localIdFromClientUuid(created.clientUuid)
+    const account = await createAccount({
+      name: '測試帳戶',
+      accountType: 'bank',
+      accountNature: 'asset',
+      currency: 'TWD',
+      initialBalance: 1000,
+      note: null,
+      creditCardSettings: null,
+    })
+    await createTransaction({
+      accountClientUuid: account.clientUuid,
+      categoryClientUuid: created.clientUuid,
+      transactionType: 'expense',
+      amount: 100,
+      transactionAt: '2026-01-01T00:00:00Z',
+      merchant: null,
+      description: null,
+      note: null,
+      transferAccountClientUuid: null,
+    })
+    mocks.success.mockClear()
+
+    await expect(state.deleteCategory(localId)).resolves.toBe(false)
+
+    expect(mocks.error).toHaveBeenCalledWith('此分類仍被使用（交易或預算），無法刪除')
+    expect(mocks.success).not.toHaveBeenCalled()
+    expect(await offlineDb.financeCategoryMirror.get(created.clientUuid)).toBeDefined()
+    unmount()
+  })
+
+  it('deleteCategory 找不到合成 id 對應的本機分類時，回傳 false', async () => {
+    const { state, unmount } = mountCategories()
+
+    await expect(state.deleteCategory(999999)).resolves.toBe(false)
+
+    expect(mocks.error).toHaveBeenCalledWith('找不到該分類')
+    expect(mocks.success).not.toHaveBeenCalled()
     unmount()
   })
 })

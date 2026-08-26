@@ -66,9 +66,12 @@ export function useAdminUser(): UseAdminUserReturn {
 
   const roles = ref<RoleItem[]>([])
   const isLoadingRoles = ref(false)
+  // 系統僅允許唯一一名 admin（後端 admin_service.py 的硬性不變量），且此對話框只會對「非自己」
+  // 的使用者開啟（isSelfUser 已擋下對自己／也就是唯一 admin 開啟編輯）。因此這個下拉選單能觸及
+  // 的對象一律是一般使用者，選 ADMIN 一定會被後端拒絕（BusinessError）——不提供這個必死選項。
   const roleOptions = computed(() =>
     roles.value
-      .filter((r) => r.name === UserRole.ADMIN || r.name === UserRole.USER)
+      .filter((r) => r.name === UserRole.USER)
       .map((r) => ({
         label: r.display_name || r.name,
         value: r.id,

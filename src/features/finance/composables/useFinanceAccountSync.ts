@@ -1,6 +1,7 @@
 /**
  * Account 的背景同步骨架，比照 `useBodyMetricSync.ts`——但 Finance 的線上路徑判斷要多看一層
- * FINANCE 模組權限（Finance 路由刻意不掛 requiredModule，見 routes.ts），所以直接複用
+ * FINANCE 模組權限（路由層仍掛 `requiredModule`，但 PWA standalone 裝置在無權限時被
+ * `allowPwaLocalOnlyFallback` 放行走 Local-Only，見 routes.ts），所以直接複用
  * `useFinanceAccessMode()`（`!isLocalOnly` 已經同時代表「有權限」且「同步開關開啟」），
  * 不是像其他模組一樣單看 `syncSettingsStore.isSyncEnabled()`。
  *

@@ -140,7 +140,7 @@ describe('useNoteList', () => {
     await flushPromises()
 
     expect(mocks.confirm).toHaveBeenCalledWith(
-      '確定要永久刪除「不可恢復的筆記」嗎？',
+      '確定要刪除「不可恢復的筆記」嗎？',
       '警告',
       expect.objectContaining({
         confirmButtonText: '刪除',

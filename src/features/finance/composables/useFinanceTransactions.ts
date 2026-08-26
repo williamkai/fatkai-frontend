@@ -212,7 +212,9 @@ export function useFinanceTransactions(
       const transactions = await offlineDb.financeTransactionMirror.toArray()
       await offlineDb.financeAccountMirror.toArray()
       await offlineDb.financeCategoryMirror.toArray()
-      return transactions
+      // 已同步過的紀錄刪除時只標記 pending_delete（見 transactionRepository.ts::deleteTransaction），
+      // 真正的刪除要等推送成功才發生；畫面清單要排除掉，不然「刪除」看起來成功了但資料還在。
+      return transactions.filter((tx) => tx.syncStatus !== 'pending_delete')
     }).subscribe({
       next: (records) => {
         void mirrorGuard

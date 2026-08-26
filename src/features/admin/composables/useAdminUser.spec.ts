@@ -163,16 +163,13 @@ describe('useAdminUser', () => {
     })
   })
 
-  it('掛載時載入 User 與 Role，並建立可選 Role labels', async () => {
+  it('掛載時載入 User 與 Role，並建立可選 Role labels（僅一般使用者，系統只允許唯一一名 admin，見 M-03）', async () => {
     const { state, unmount } = mountAdminUser()
     await flushPromises()
 
     expect(mocks.fetchData).toHaveBeenCalledTimes(1)
     expect(mocks.listRoles).toHaveBeenCalledTimes(1)
-    expect(state.roleOptions.value).toEqual([
-      { label: '管理員', value: 1 },
-      { label: '一般使用者', value: 2 },
-    ])
+    expect(state.roleOptions.value).toEqual([{ label: '一般使用者', value: 2 }])
     expect(state.isLoadingRoles.value).toBe(false)
     unmount()
   })

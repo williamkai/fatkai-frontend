@@ -200,4 +200,20 @@ describe('BodyMetricFormDialog', () => {
     expect(mocks.warning).toHaveBeenCalledWith('目前不會即時同步，身高與活動量為必填')
     expect(wrapper.emitted('submit')).toBeUndefined()
   })
+
+  it('isNeverSynced 為 true 時，紀錄日期仍可編輯並隨表單送出（伺服器上根本沒有對應資源，不受建立後不可變更限制）', async () => {
+    const wrapper = mountDialog(createBodyMetric({ record_date: '2026-07-20' }), false, {
+      isNeverSynced: true,
+    })
+
+    expect(wrapper.text()).not.toContain('測量日建立後不可變更')
+    const datePicker = wrapper
+      .findAllComponents(ModelInputStub)
+      .find((c) => c.attributes('aria-label') === '紀錄日期')
+    expect(datePicker).toBeDefined()
+    await datePicker?.vm.$emit('update:modelValue', '2026-07-22')
+    await wrapper.get('[data-test="confirm"]').trigger('click')
+
+    expect(wrapper.emitted('submit')?.[0]?.[0]).toMatchObject({ record_date: '2026-07-22' })
+  })
 })

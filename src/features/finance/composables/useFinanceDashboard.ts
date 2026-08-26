@@ -20,9 +20,15 @@ export interface UseFinanceDashboardReturn {
 /** Local-Only 儀表板：帳戶／交易／預算／目標都在本機，比照後端 list_active_summaries／list_active_goals。 */
 async function buildLocalDashboard(): Promise<FinanceDashboard> {
   const accounts = await listLocalAccounts()
-  const transactions = await listLocalTransactions()
-  const budgets = await listLocalBudgets()
-  const goals = await listLocalGoals()
+  // 已同步過的紀錄刪除時只標記 pending_delete（見 transactionRepository.ts::deleteTransaction、
+  // budgetRepository.ts::deleteBudget、goalRepository.ts::deleteGoal），真正的刪除要等推送成功
+  // 才發生；儀表板要排除掉，不然「刪除」看起來成功了但金額/預算/目標卡片還是把它算進去。
+  // Account 不支援真正刪除（只有 close/reactivate），沒有 pending_delete，不需要過濾。
+  const transactions = (await listLocalTransactions()).filter(
+    (tx) => tx.syncStatus !== 'pending_delete',
+  )
+  const budgets = (await listLocalBudgets()).filter((b) => b.syncStatus !== 'pending_delete')
+  const goals = (await listLocalGoals()).filter((g) => g.syncStatus !== 'pending_delete')
 
   const activeBudgets = await Promise.all(
     budgets.filter((b) => b.isActive).map((b) => mirrorToSummary(b, transactions)),

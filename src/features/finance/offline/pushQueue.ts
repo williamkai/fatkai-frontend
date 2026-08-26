@@ -523,3 +523,24 @@ export async function pushAllPendingTransactions(): Promise<{ networkDown: boole
   }
   return { networkDown: false }
 }
+
+/** 依 FK 依賴順序（Account／Category → Budget／Goal → Transaction）推送全部 5 個子項目待送出的
+ *  草稿——涵蓋 pending_create／pending_update／pending_delete 三種狀態（`listPendingXxx()` 皆已
+ *  含這三態，見各自 `tableHelpers.listPending`），任一子項目失敗不擋其餘子項目（各自內部已有自己
+ *  的 try 語意，這裡只是循序呼叫）。供 `syncOrchestrator.ts` 在 App 啟動／斷線恢復時呼叫，也供
+ *  `useFinanceAccessMode.ts::toggleSyncWithBackfill` 在切到同步、`backfillPushToServer()`
+ *  只處理全新紀錄後，補推已同步過但離線期間被改過/刪過的紀錄（見 M-FINANCE-03）。 */
+export async function pushAllPendingFinance(): Promise<{ networkDown: boolean }> {
+  const pushers = [
+    pushAllPendingAccounts,
+    pushAllPendingCategories,
+    pushAllPendingBudgets,
+    pushAllPendingGoals,
+    pushAllPendingTransactions,
+  ]
+  for (const push of pushers) {
+    const result = await push()
+    if (result.networkDown) return { networkDown: true }
+  }
+  return { networkDown: false }
+}

@@ -10,6 +10,7 @@ import { useFinanceAccessMode, type UseFinanceAccessModeReturn } from './useFina
 
 const mocks = vi.hoisted(() => ({
   backfillPushToServer: vi.fn(),
+  pushAllPendingFinance: vi.fn(),
   success: vi.fn(),
   warning: vi.fn(),
 }))
@@ -24,6 +25,9 @@ vi.mock('@/core/offline/useIsPwaStandalone', () => ({
 }))
 vi.mock('../offline/backfillPush', () => ({
   backfillPushToServer: mocks.backfillPushToServer,
+}))
+vi.mock('../offline/pushQueue', () => ({
+  pushAllPendingFinance: mocks.pushAllPendingFinance,
 }))
 vi.mock('element-plus', () => ({
   ElMessage: { success: mocks.success, warning: mocks.warning },
@@ -46,6 +50,7 @@ function mountMode(): UseFinanceAccessModeReturn {
 describe('useFinanceAccessMode（useModuleSyncMode(FINANCE) 的薄封裝）', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mocks.pushAllPendingFinance.mockResolvedValue({ networkDown: false })
     const pinia = createPinia()
     pinia.use(piniaPluginPersistedstate)
     setActivePinia(pinia)
@@ -154,6 +159,45 @@ describe('useFinanceAccessMode（useModuleSyncMode(FINANCE) 的薄封裝）', ()
       expect(state.mode.value).toBe('synced')
       expect(mocks.warning).toHaveBeenCalledWith(
         '已推送 1 筆，2 筆失敗（稍後可重新整理頁面再試一次）',
+      )
+      expect(mocks.success).not.toHaveBeenCalled()
+    })
+
+    it('回填成功後也會呼叫 pushAllPendingFinance() 補推已同步過但離線期間被改過/刪過的紀錄（M-FINANCE-03 迴歸測試）', async () => {
+      loginWithFinancePermission()
+      mocks.backfillPushToServer.mockResolvedValue({
+        pushedAccounts: 1,
+        pushedCategories: 0,
+        pushedBudgets: 0,
+        pushedGoals: 0,
+        pushedTransactions: 0,
+        failed: 0,
+      })
+      const state = mountMode()
+
+      await state.toggleSyncWithBackfill(true)
+
+      expect(mocks.pushAllPendingFinance).toHaveBeenCalledTimes(1)
+      expect(mocks.success).toHaveBeenCalledWith('本機記帳資料已同步到伺服器')
+    })
+
+    it('pushAllPendingFinance() 因斷線中止時，即使 backfillPushToServer 全部成功也顯示警告而非成功訊息', async () => {
+      loginWithFinancePermission()
+      mocks.backfillPushToServer.mockResolvedValue({
+        pushedAccounts: 1,
+        pushedCategories: 0,
+        pushedBudgets: 0,
+        pushedGoals: 0,
+        pushedTransactions: 0,
+        failed: 0,
+      })
+      mocks.pushAllPendingFinance.mockResolvedValue({ networkDown: true })
+      const state = mountMode()
+
+      await state.toggleSyncWithBackfill(true)
+
+      expect(mocks.warning).toHaveBeenCalledWith(
+        '已推送 1 筆，0 筆失敗、部分異動因斷線尚未送出（稍後可重新整理頁面再試一次）',
       )
       expect(mocks.success).not.toHaveBeenCalled()
     })
