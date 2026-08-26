@@ -2,6 +2,7 @@ import { mount, type VueWrapper } from '@vue/test-utils'
 import { defineComponent, h, ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { UsePublicNoteListReturn } from '../composables/usePublicNoteList'
+import { PUBLIC_ARTICLE_TAGS } from '../constants/publicArticleTags'
 import { createPublicNoteListRead } from '../test/fixtures'
 import PublicNoteListView from './PublicNoteListView.vue'
 
@@ -40,6 +41,14 @@ const NoteCardStub = defineComponent({
         },
         'open',
       )
+  },
+})
+
+const ListToolbarStub = defineComponent({
+  name: 'BaseListToolbar',
+  setup(_, { slots }) {
+    return () =>
+      h('div', [slots.default?.(), slots['search-append']?.(), slots.actions?.(), slots.bottom?.()])
   },
 })
 
@@ -89,7 +98,7 @@ function mountView(state: UsePublicNoteListReturn): VueWrapper {
         BaseEmptyState: defineComponent({
           template: '<div data-test="empty-public">empty</div>',
         }),
-        BaseListToolbar: true,
+        BaseListToolbar: ListToolbarStub,
         BaseLoading: true,
         BasePageHeader: true,
         BasePagination: PaginationStub,
@@ -128,5 +137,45 @@ describe('PublicNoteListView', () => {
       params: { id: 12 },
     })
     expect(state.changePage).toHaveBeenCalledWith(2)
+  })
+
+  it('點擊標籤快篩按鈕會呼叫 handleTagFilter 並把標籤寫入網址查詢字串', async () => {
+    const firstTag = PUBLIC_ARTICLE_TAGS[0]!
+    const state = createState()
+    const wrapper = mountView(state)
+
+    const chip = wrapper.findAll('button').find((btn) => btn.text() === firstTag.label)
+    await chip!.trigger('click')
+
+    expect(state.handleTagFilter).toHaveBeenCalledWith(firstTag.tag)
+    expect(mocks.replace).toHaveBeenCalledWith({
+      name: 'PublicNoteList',
+      query: { tag: firstTag.tag },
+    })
+  })
+
+  it('點擊「全部」會清除標籤篩選並移除網址查詢字串', async () => {
+    const state = createState()
+    state.queryParams.tag = '導覽'
+    const wrapper = mountView(state)
+
+    const chip = wrapper.findAll('button').find((btn) => btn.text() === '全部')
+    await chip!.trigger('click')
+
+    expect(state.handleTagFilter).toHaveBeenCalledWith('')
+    expect(mocks.replace).toHaveBeenCalledWith({ name: 'PublicNoteList' })
+  })
+
+  it('重複點擊已選取的標籤不會重送請求（避免浪費公開讀取的共用限流額度）', async () => {
+    const firstTag = PUBLIC_ARTICLE_TAGS[0]!
+    const state = createState()
+    state.queryParams.tag = firstTag.tag
+    const wrapper = mountView(state)
+
+    const chip = wrapper.findAll('button').find((btn) => btn.text() === firstTag.label)
+    await chip!.trigger('click')
+
+    expect(state.handleTagFilter).not.toHaveBeenCalled()
+    expect(mocks.replace).not.toHaveBeenCalled()
   })
 })

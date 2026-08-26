@@ -133,6 +133,7 @@ declare module 'vue' {
     HomeHub: typeof import('./features/home/components/HomeHub.vue')['default']
     HomeModuleOverview: typeof import('./features/home/components/HomeModuleOverview.vue')['default']
     HomePainPoint: typeof import('./features/home/components/HomePainPoint.vue')['default']
+    HomePublicArticles: typeof import('./features/home/components/HomePublicArticles.vue')['default']
     HomePwaOffline: typeof import('./features/home/components/HomePwaOffline.vue')['default']
     IEpArrowDown: typeof import('~icons/ep/arrow-down')['default']
     IEpArrowLeft: typeof import('~icons/ep/arrow-left')['default']

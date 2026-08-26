@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { PUBLIC_ARTICLE_TAGS } from '../constants/publicArticleTags'
+
 const router = useRouter()
 const route = useRoute()
 
@@ -12,15 +14,25 @@ const { isLoading, notes, total, queryParams, handleSearch, handleTagFilter, cha
 
 const tagInput = ref(queryParams.tag ?? '')
 
+/** 標籤快篩按鈕：沿用首頁同一份編輯清單，讓使用者不用手打就能查到有貼這些標籤的公開文章 */
+const TAG_FILTER_CHIPS: readonly { tag: string; label: string }[] = [
+  { tag: '', label: '全部' },
+  ...PUBLIC_ARTICLE_TAGS.map(({ tag, label }) => ({ tag, label })),
+]
+
 const goToDetail = (id: number): void => {
   void router.push({ name: 'PublicNoteDetail', params: { id } })
 }
 
-const clearTagFilter = (): void => {
-  tagInput.value = ''
-  handleTagFilter('')
-  void router.replace({ name: 'PublicNoteList' })
+/** 已在同一標籤時略過重送請求；公開讀取有共用 IP 限流（後端 public_note_read bucket），避免快速連點浪費額度 */
+const handleChipClick = (tag: string): void => {
+  if ((queryParams.tag ?? '') === tag) return
+  tagInput.value = tag
+  handleTagFilter(tag)
+  void router.replace(tag ? { name: 'PublicNoteList', query: { tag } } : { name: 'PublicNoteList' })
 }
+
+const clearTagFilter = (): void => handleChipClick('')
 </script>
 
 <template>
@@ -51,6 +63,29 @@ const clearTagFilter = (): void => {
           @keyup.enter="handleTagFilter(tagInput)"
           @blur="handleTagFilter(tagInput)"
         />
+      </template>
+
+      <template #bottom>
+        <div
+          class="bg-white dark:bg-zinc-800 p-1.5 rounded-2xl shadow-sm border border-gray-100 dark:border-zinc-700 flex items-center gap-2 overflow-hidden"
+        >
+          <div class="flex-1 flex flex-wrap justify-center gap-1.5">
+            <button
+              v-for="chip in TAG_FILTER_CHIPS"
+              :key="chip.label"
+              type="button"
+              class="px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap border active:scale-95"
+              :class="
+                (queryParams.tag ?? '') === chip.tag
+                  ? 'bg-purple-600 text-white border-purple-600 shadow-md shadow-purple-500/20'
+                  : 'bg-gray-50 dark:bg-zinc-900/50 text-gray-600 dark:text-gray-300 border-transparent hover:bg-gray-100 dark:hover:bg-zinc-700'
+              "
+              @click="handleChipClick(chip.tag)"
+            >
+              {{ chip.label }}
+            </button>
+          </div>
+        </div>
       </template>
     </BaseListToolbar>
 
