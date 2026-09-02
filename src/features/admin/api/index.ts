@@ -1,6 +1,7 @@
 export * from './file'
 export * from './role'
 export * from './systemModule'
+export * from './testEmail'
 export * from './user'
 export * from './exercises'
 export * from './fooditems'

@@ -103,6 +103,7 @@ declare global {
   const useAdminImageUpload: typeof import('./features/admin/composables/useAdminImageUpload').useAdminImageUpload
   const useAdminModule: typeof import('./features/admin/composables/useAdminModule').useAdminModule
   const useAdminRole: typeof import('./features/admin/composables/useAdminRole').useAdminRole
+  const useAdminTestEmail: typeof import('./features/admin/composables/useAdminTestEmail').useAdminTestEmail
   const useAdminUser: typeof import('./features/admin/composables/useAdminUser').useAdminUser
   const useAdminUserSearch: typeof import('./features/admin/composables/useAdminUserSearch').useAdminUserSearch
   const useAnalyticsDiet: typeof import('./features/analytics/composables/useAnalyticsDiet').useAnalyticsDiet
@@ -253,6 +254,9 @@ declare global {
   // @ts-ignore
   export type { AdminRoleEditForm, UseAdminRoleReturn } from './features/admin/composables/useAdminRole'
   import('./features/admin/composables/useAdminRole')
+  // @ts-ignore
+  export type { UseAdminTestEmailReturn } from './features/admin/composables/useAdminTestEmail'
+  import('./features/admin/composables/useAdminTestEmail')
   // @ts-ignore
   export type { UpdateUserStatusOptions, AdminUserEditForm, UseAdminUserReturn } from './features/admin/composables/useAdminUser'
   import('./features/admin/composables/useAdminUser')
