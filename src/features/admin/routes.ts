@@ -37,6 +37,12 @@ const routes: RouteRecordRaw[] = [
     component: () => import('./views/AdminExerciseView.vue'),
     meta: { title: '動作庫管理' },
   },
+  {
+    path: 'test-email',
+    name: 'admin-test-email',
+    component: () => import('./views/AdminTestEmailView.vue'),
+    meta: { title: '測試信件' },
+  },
 ]
 
 export default routes
