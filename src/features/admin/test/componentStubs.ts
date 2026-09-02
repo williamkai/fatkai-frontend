@@ -39,6 +39,25 @@ export const ElButtonStub = defineComponent({
   },
 })
 
+export const ElInputStub = defineComponent({
+  name: 'ElInput',
+  inheritAttrs: false,
+  props: {
+    modelValue: { type: String, default: '' },
+  },
+  emits: ['update:modelValue'],
+  setup(props, { attrs, emit }) {
+    return () =>
+      h('input', {
+        ...attrs,
+        value: props.modelValue,
+        onInput: (event: Event) => {
+          emit('update:modelValue', (event.target as HTMLInputElement).value)
+        },
+      })
+  },
+})
+
 export const BasePaginationStub = defineComponent({
   name: 'BasePagination',
   emits: {

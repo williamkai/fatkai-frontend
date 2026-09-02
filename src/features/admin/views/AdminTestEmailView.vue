@@ -32,12 +32,7 @@ const handleSubmit = (): void => {
           />
         </el-form-item>
 
-        <el-button
-          type="primary"
-          class="w-full"
-          :loading="isSending"
-          @click="handleSubmit"
-        >
+        <el-button type="primary" class="w-full" :loading="isSending" @click="handleSubmit">
           {{ isSending ? '寄送中...' : '寄送測試信' }}
         </el-button>
       </el-form>
