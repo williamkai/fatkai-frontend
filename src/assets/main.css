@@ -71,6 +71,7 @@ html {
   --z-site-header: var(--z-sticky);
   --z-nav-dropdown: 201;
   --z-fab: 90;
+  --z-fab-panel: 91;
   --z-admin-backdrop: 210;
   --z-admin-topbar: 215;
   --z-admin-sidebar: 220;
@@ -263,6 +264,16 @@ body {
   .app-fab-solid {
     bottom: 1.5rem;
   }
+}
+
+/* app-fab-glass/app-fab-solid 按鈕展開的選單面板（例如筆記、使用指南的行動版 TOC）：
+   bottom 必須疊加在按鈕（h-14 = 3.5rem）之上並留出間距，同樣要讓開 BottomTabBar 高度與
+   safe-area，否則手機版底部導覽列一出現，面板就會蓋到按鈕下方；z-index 必須高於 --z-fab，
+   否則按鈕會疊在自己展開的選單上面，蓋住重疊區域的內容。此 class 只在 lg:hidden 容器內使用，
+   桌面版該容器整個隱藏，故不需要另外覆寫 min-width: 64rem。 */
+.app-fab-panel-glass {
+  z-index: var(--z-fab-panel);
+  bottom: calc(6rem + var(--site-bottom-nav-height) + env(safe-area-inset-bottom));
 }
 
 /* Auth 頁：表單與輸入框 focus 色（Login / Register / Resend） */
