@@ -273,7 +273,7 @@ function goalStatusOption(
             p.relation_label
           }}</el-radio-button>
         </el-radio-group>
-        <el-button circle size="small" @click="openCreatePerson">
+        <el-button circle size="small" aria-label="新增追蹤對象" @click="openCreatePerson">
           <el-icon><i-ep-plus /></el-icon>
         </el-button>
       </div>
@@ -333,12 +333,17 @@ function goalStatusOption(
 
           <div ref="scrollContainerRef" class="overflow-x-auto">
             <div class="grid" :style="gridStyle">
-              <div
+              <!-- 有目標的格子用真正的 <button>，鍵盤（Tab／Enter／Space）與螢幕閱讀器才能操作；
+                   純顯示的格子維持 div，避免上千個 tab stop -->
+              <component
+                :is="cell.goals ? 'button' : 'div'"
                 v-for="(cell, cellIndex) in displayCells"
                 :key="cellIndex"
+                :type="cell.goals ? 'button' : undefined"
                 class="rounded-[1px]"
                 :class="cellClass(cell)"
                 :title="cellTitle(cell)"
+                :aria-label="cell.goals ? `到期目標：${cellTitle(cell)}` : undefined"
                 @click="handleCellClick(cell)"
               />
             </div>
@@ -463,6 +468,7 @@ function goalStatusOption(
                 <el-button
                   size="small"
                   circle
+                  :aria-label="`減少 ${goal.quantity_step ?? 1} ${goal.quantity_unit ?? ''}`"
                   @click="bumpGoalQuantity(goal, -(goal.quantity_step ?? 1))"
                 >
                   <el-icon><i-ep-minus /></el-icon>
@@ -471,6 +477,7 @@ function goalStatusOption(
                   size="small"
                   circle
                   type="primary"
+                  :aria-label="`增加 ${goal.quantity_step ?? 1} ${goal.quantity_unit ?? ''}`"
                   @click="bumpGoalQuantity(goal, goal.quantity_step ?? 1)"
                 >
                   <el-icon><i-ep-plus /></el-icon>

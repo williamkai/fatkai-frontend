@@ -11,7 +11,9 @@ describe('HomePublicArticles', () => {
     })
     const links = wrapper.findAllComponents(RouterLinkStub)
     const tagLinks = links.filter(
-      (link) => (link.props('to') as { name: string })?.name === 'PublicNoteList' && (link.props('to') as { query?: object }).query,
+      (link) =>
+        (link.props('to') as { name: string })?.name === 'PublicNoteList' &&
+        (link.props('to') as { query?: object }).query,
     )
 
     expect(tagLinks).toHaveLength(PUBLIC_ARTICLE_TAGS.length)
@@ -24,7 +26,9 @@ describe('HomePublicArticles', () => {
     })
 
     const viewAllLink = links.find(
-      (link) => (link.props('to') as { name: string })?.name === 'PublicNoteList' && !('query' in (link.props('to') as object)),
+      (link) =>
+        (link.props('to') as { name: string })?.name === 'PublicNoteList' &&
+        !('query' in (link.props('to') as object)),
     )
     expect(viewAllLink?.text()).toContain('看全部文章')
   })

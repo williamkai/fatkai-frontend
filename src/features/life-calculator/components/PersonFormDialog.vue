@@ -98,6 +98,9 @@ const handleSubmit = async (): Promise<void> => {
 const handleClose = (): void => {
   if (!props.editItem) resetForm()
 }
+
+/** 生日不可晚於今天（後端 schema 同樣會擋，這裡先在 UI 層擋掉無意義的未來日期） */
+const disableFutureDate = (day: Date): boolean => day.getTime() > Date.now()
 </script>
 
 <template>
@@ -127,6 +130,7 @@ const handleClose = (): void => {
           placeholder="選擇生日"
           format="YYYY-MM-DD"
           value-format="YYYY-MM-DD"
+          :disabled-date="disableFutureDate"
           class="w-full!"
         />
       </el-form-item>
