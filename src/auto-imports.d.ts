@@ -119,6 +119,7 @@ declare global {
   const useBodyMetric: typeof import('./features/body-metric/composables/useBodyMetric').useBodyMetric
   const useBodyMetricPage: typeof import('./features/body-metric/composables/useBodyMetricPage').useBodyMetricPage
   const useBodyMetricSync: typeof import('./features/body-metric/composables/useBodyMetricSync').useBodyMetricSync
+  const useCatalogImageUpload: typeof import('./composables/useCatalogImageUpload').useCatalogImageUpload
   const useCatalogUploadPermission: typeof import('./composables/useCatalogUploadPermission').useCatalogUploadPermission
   const useChatRoom: typeof import('./features/chat/composables/useChatRoom').useChatRoom
   const useChatRoomList: typeof import('./features/chat/composables/useChatRoomList').useChatRoomList
@@ -248,6 +249,13 @@ declare global {
   // @ts-ignore
   export type { BasePaginationParams, BaseApi, UseBaseListReturn } from './composables/useBaseList'
   import('./composables/useBaseList')
+  // @ts-ignore
+  export type {
+    CatalogImageUploadableItem,
+    UseCatalogImageUploadOptions,
+    UseCatalogImageUploadReturn,
+  } from './composables/useCatalogImageUpload'
+  import('./composables/useCatalogImageUpload')
   // @ts-ignore
   export type {
     UseDebouncedCallbackOptions,
