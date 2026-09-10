@@ -6,6 +6,7 @@ import {
   encodeLocalYmdAndTimeToApiIsoUtc,
   resolveManualEndDateYmd,
 } from '@/core/utils/date'
+import { useExerciseCatalogSync } from '@/features/exercise-library/composables/useExerciseCatalogSync'
 import type { ExerciseItem } from '@/features/exercise-library/types'
 import type { CreateWorkoutLogData, SessionExerciseItem, WorkoutLogItem } from '../types'
 
@@ -29,8 +30,8 @@ export interface UseWorkoutSessionReturn {
   addSet: (exerciseIndex: number) => void
   removeSet: (exerciseIndex: number, setIndex: number) => void
   removeExercise: (index: number) => void
-  loadFromLog: (log: WorkoutLogItem, isImport?: boolean) => void
-  importFromHistory: (log: WorkoutLogItem) => void
+  loadFromLog: (log: WorkoutLogItem, isImport?: boolean) => Promise<void>
+  importFromHistory: (log: WorkoutLogItem) => Promise<void>
   startTimer: () => void
   stopTimer: () => void
   resetSession: () => void
@@ -38,6 +39,34 @@ export interface UseWorkoutSessionReturn {
 }
 
 export function useWorkoutSession(): UseWorkoutSessionReturn {
+  const exerciseCatalogSync = useExerciseCatalogSync()
+
+  /**
+   * 動作圖片來源優先順序：
+   * 1) WorkoutSetItem.exercise_image_url——後端已升級（joinedload Exercise.image_file）時的權威
+   *    來源，這批資料只要是線上 API 抓的就一律會有這個 key（值可能是 null，代表動作本身沒有圖片）。
+   * 2) 本地動作目錄快取（exercise_catalog_mirror）join——PWA 離線 failover 時資料改讀本地
+   *    workout session 鏡像，那份快照從未存過圖片欄位，API 也不會被呼叫，只能靠這條路徑補；
+   *    後端尚未升級的過渡期也靠這條路徑。不打 /v1/exercises/{id}，避免匯入一次歷史訓練（可能好幾
+   *    種不同動作）就要發好幾次請求。
+   * 只在第 1 項缺欄位（undefined，代表後端沒給這個 key）的動作才查本地，全部動作都已有 API 欄位時
+   * 完全不觸發這次 IndexedDB 查詢。兩者都查無資料時 image_url 為 null，畫面退回部位圖示。
+   */
+  const fetchLocalImageUrlMap = async (
+    exerciseIds: number[],
+  ): Promise<Map<number, string | null>> => {
+    const uniqueIds = new Set(exerciseIds)
+    if (uniqueIds.size === 0) return new Map()
+    const records = await exerciseCatalogSync.listOffline()
+    const map = new Map<number, string | null>()
+    records.forEach((record) => {
+      if (record.serverId !== null && uniqueIds.has(record.serverId)) {
+        map.set(record.serverId, record.imageUrl)
+      }
+    })
+    return map
+  }
+
   let tempIdCounter = 0
   const nextTempId = () => ++tempIdCounter
   const title = ref('日常訓練')
@@ -103,7 +132,7 @@ export function useWorkoutSession(): UseWorkoutSessionReturn {
     activeExercises.value.splice(index, 1)
   }
 
-  const loadFromLog = (log: WorkoutLogItem, isImport: boolean = false) => {
+  const loadFromLog = async (log: WorkoutLogItem, isImport: boolean = false): Promise<void> => {
     if (!isImport || title.value === '日常訓練' || title.value === '') {
       title.value = log.title ?? ''
     }
@@ -116,15 +145,29 @@ export function useWorkoutSession(): UseWorkoutSessionReturn {
       return orderA - orderB
     })
 
+    const exerciseIdsMissingApiImage = Array.from(
+      new Set(
+        sortedSets
+          .filter((set) => set.exercise_image_url === undefined)
+          .map((set) => set.exercise_id),
+      ),
+    )
+    const localImageUrlByExerciseId = await fetchLocalImageUrlMap(exerciseIdsMissingApiImage)
+
     const groups = new Map<number, SessionExerciseItem>()
     sortedSets.forEach((set) => {
       const exId = set.exercise_id
       if (!groups.has(exId)) {
+        const imageUrl =
+          set.exercise_image_url !== undefined
+            ? set.exercise_image_url
+            : (localImageUrlByExerciseId.get(exId) ?? null)
         groups.set(exId, {
           _tempId: nextTempId(),
           exercise_id: exId,
           name: set.exercise_name,
           part: set.exercise_part ?? '',
+          image_url: imageUrl,
           sets: [],
         })
       }
@@ -145,12 +188,12 @@ export function useWorkoutSession(): UseWorkoutSessionReturn {
     }
   }
 
-  const importFromHistory = (log: WorkoutLogItem) => {
+  const importFromHistory = async (log: WorkoutLogItem): Promise<void> => {
     if (totalSetCount.value + log.sets.length > WORKOUT_SETS_MAX_PER_SESSION) {
       ElMessage.warning(`單次訓練最多 ${WORKOUT_SETS_MAX_PER_SESSION} 組，匯入後將超過上限`)
       return
     }
-    loadFromLog(log, true)
+    await loadFromLog(log, true)
     ElMessage.success('歷史課表匯入成功')
   }
 

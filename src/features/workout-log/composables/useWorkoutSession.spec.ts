@@ -9,6 +9,7 @@ import { useWorkoutSession, type UseWorkoutSessionReturn } from './useWorkoutSes
 const mocks = vi.hoisted(() => ({
   success: vi.fn(),
   warning: vi.fn(),
+  listOffline: vi.fn(),
 }))
 
 vi.mock('element-plus', () => ({
@@ -16,6 +17,12 @@ vi.mock('element-plus', () => ({
     success: mocks.success,
     warning: mocks.warning,
   },
+}))
+
+vi.mock('@/features/exercise-library/composables/useExerciseCatalogSync', () => ({
+  useExerciseCatalogSync: () => ({
+    listOffline: mocks.listOffline,
+  }),
 }))
 
 function createExercise(overrides: Partial<ExerciseItem> = {}): ExerciseItem {
@@ -97,6 +104,7 @@ function mountWorkoutSession(): MountedWorkoutSession {
 describe('useWorkoutSession', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mocks.listOffline.mockResolvedValue([])
     vi.useFakeTimers()
     vi.setSystemTime(new Date('2026-07-25T04:00:00Z'))
   })
@@ -158,18 +166,22 @@ describe('useWorkoutSession', () => {
     unmount()
   })
 
-  it('載入歷史依 set_order 排序分組；匯入時 rest 歸零且保留自訂標題', () => {
+  it('載入歷史依 set_order 排序分組；匯入時 rest 歸零且保留自訂標題', async () => {
+    mocks.listOffline.mockResolvedValue([{ serverId: 1, imageUrl: 'http://example.com/squat.png' }])
     const { state, unmount } = mountWorkoutSession()
     const log = createWorkoutLog()
 
-    state.loadFromLog(log)
+    await state.loadFromLog(log)
     expect(state.activeExercises.value.map((exercise) => exercise.exercise_id)).toEqual([1, 2])
     expect(state.activeExercises.value[0]?.sets.map((set) => set.set_order)).toEqual([1, 2])
     expect(state.title.value).toBe('腿部訓練')
+    // exercise_id 1 在本地目錄快取查得到 → 補上 image_url；exercise_id 2 查不到 → 維持 null
+    expect(state.activeExercises.value[0]?.image_url).toBe('http://example.com/squat.png')
+    expect(state.activeExercises.value[1]?.image_url).toBeNull()
 
     state.resetSession()
     state.title.value = '我的組合'
-    state.importFromHistory(log)
+    await state.importFromHistory(log)
 
     expect(state.title.value).toBe('我的組合')
     expect(
@@ -178,6 +190,25 @@ describe('useWorkoutSession', () => {
       ),
     ).toEqual([0, 0, 0])
     expect(mocks.success).toHaveBeenCalledWith('歷史課表匯入成功')
+    unmount()
+  })
+
+  it('exercise_image_url 由後端 API 提供時優先採用，且不觸發本地目錄快取查詢', async () => {
+    const { state, unmount } = mountWorkoutSession()
+    const log = createWorkoutLog({
+      sets: [
+        { ...createSet(2, 1, '深蹲', 2), exercise_image_url: 'http://example.com/squat-api.png' },
+        { ...createSet(1, 1, '深蹲', 1), exercise_image_url: 'http://example.com/squat-api.png' },
+        // 動作本身沒有設定圖片：API 明確給 null，不該被本地快取覆蓋，也不該觸發本地查詢
+        { ...createSet(3, 2, '硬舉', 3), exercise_image_url: null },
+      ],
+    })
+
+    await state.loadFromLog(log)
+
+    expect(state.activeExercises.value[0]?.image_url).toBe('http://example.com/squat-api.png')
+    expect(state.activeExercises.value[1]?.image_url).toBeNull()
+    expect(mocks.listOffline).not.toHaveBeenCalled()
     unmount()
   })
 
