@@ -25,11 +25,11 @@ const handleSubmit = (): void => {
   <div class="min-h-[60vh] flex items-center justify-center px-4">
     <BaseCard class="w-full max-w-md p-6! sm:p-8! border-t-4 border-indigo-600">
       <div class="mb-6 sm:mb-8 text-center">
-        <h2
+        <h1
           class="text-2xl sm:text-3xl font-black tracking-tight mb-2 text-gray-900 dark:text-white"
         >
           歡迎回來
-        </h2>
+        </h1>
 
         <p class="text-sm text-gray-500 dark:text-gray-400">Kai Studio 個人管理系統</p>
       </div>

@@ -23,7 +23,6 @@ const {
     <!-- lg 側欄與筆記詳情一致：sticky top-24 + app-sticky-sidebar-viewport（main.css --site-sticky-sidebar-top） -->
     <div class="flex flex-col gap-8 lg:flex-row">
       <main class="min-w-0 flex-1">
-        <h1 class="sr-only">使用指南</h1>
         <router-view v-slot="{ Component }">
           <transition name="fade" mode="out-in">
             <component :is="Component" />
