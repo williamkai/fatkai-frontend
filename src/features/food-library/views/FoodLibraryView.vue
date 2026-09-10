@@ -21,6 +21,7 @@ const {
   shouldReadLocalMirror,
   syncNow,
   canUploadImage,
+  isUploadingImage,
   handleUploadImage,
 } = useFoodLibraryPage()
 
@@ -95,6 +96,7 @@ const viewMode = ref<'grid' | 'list'>('grid')
               :food="food"
               :local-deletable="localDeleteVisibility(food.client_uuid)"
               :can-upload-image="canUploadImage"
+              :is-uploading-image="isUploadingImage"
               @edit="openEdit"
               @delete="handleDelete"
               @upload-image="(file) => handleUploadImage(food.id, file)"
@@ -111,6 +113,7 @@ const viewMode = ref<'grid' | 'list'>('grid')
               :food="food"
               :local-deletable="localDeleteVisibility(food.client_uuid)"
               :can-upload-image="canUploadImage"
+              :is-uploading-image="isUploadingImage"
               @edit="openEdit"
               @delete="handleDelete"
               @upload-image="(file) => handleUploadImage(food.id, file)"

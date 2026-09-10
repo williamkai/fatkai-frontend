@@ -212,6 +212,26 @@ describe('useWorkoutSession', () => {
     unmount()
   })
 
+  it('本地目錄快取查詢失敗時靜默退回部位圖示，不讓 loadFromLog 整個 reject', async () => {
+    // 回歸測試：loadFromLog 是從 WorkoutSessionManager.vue 用 void 呼叫的 fire-and-forget，
+    // 若這裡 reject 會變成 unhandled rejection、畫面靜默不顯示任何動作，且完全沒有錯誤提示。
+    mocks.listOffline.mockRejectedValue(new Error('IndexedDB blocked'))
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { state, unmount } = mountWorkoutSession()
+    const log = createWorkoutLog()
+
+    await expect(state.loadFromLog(log)).resolves.toBeUndefined()
+
+    expect(state.activeExercises.value.map((exercise) => exercise.exercise_id)).toEqual([1, 2])
+    expect(state.activeExercises.value[0]?.image_url).toBeNull()
+    expect(consoleErrorSpy).toHaveBeenCalledWith(
+      '讀取本地動作目錄快取失敗，動作圖片將退回部位圖示',
+      expect.any(Error),
+    )
+    consoleErrorSpy.mockRestore()
+    unmount()
+  })
+
   it('手動跨午夜 Session 產生正確 UTC payload 並移除內部 temp id', () => {
     const { state, unmount } = mountWorkoutSession()
     state.mode.value = 'manual'

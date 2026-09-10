@@ -88,4 +88,59 @@ describe('FoodListItem', () => {
 
     expect(wrapper.find('[data-test="delete"]').exists()).toBe(true)
   })
+
+  describe('canUploadImage', () => {
+    function mountUploadItem(overrides: Parameters<typeof createFood>[0] = {}, props = {}) {
+      return mount(FoodListItem, {
+        props: { food: createFood(overrides), canUploadImage: true, ...props },
+        global: {
+          stubs: {
+            BaseListActions: BaseListActionsStub,
+            BaseListItem: BaseListItemStub,
+            FoodNameBrandStack: FoodNameBrandStackStub,
+          },
+        },
+      })
+    }
+
+    it('沒有自訂圖片時頭像與 suffix 各有一個上傳入口並存', () => {
+      const wrapper = mountUploadItem({ image_url: null })
+
+      expect(wrapper.findAll('[aria-label="上傳代表圖片"]')).toHaveLength(2)
+      expect(wrapper.find('[aria-label="更換代表圖片"]').exists()).toBe(false)
+    })
+
+    it('已有自訂圖片時頭像不再是上傳入口，suffix 按鈕標示為更換', () => {
+      const wrapper = mountUploadItem({ image_url: '/media/food.png' })
+
+      expect(wrapper.findAll('[aria-label="更換代表圖片"]')).toHaveLength(1)
+      expect(wrapper.find('[aria-label="上傳代表圖片"]').exists()).toBe(false)
+    })
+
+    it('canUploadImage 為 false 時完全不顯示上傳相關按鈕', () => {
+      const wrapper = mountItem()
+
+      expect(wrapper.find('[aria-label="上傳代表圖片"]').exists()).toBe(false)
+      expect(wrapper.find('[aria-label="更換代表圖片"]').exists()).toBe(false)
+    })
+
+    it('選取檔案後 emit upload-image', async () => {
+      const wrapper = mountUploadItem({ image_url: null })
+      const file = new File(['bytes'], 'photo.png', { type: 'image/png' })
+      const input = wrapper.get('input[type="file"]')
+      Object.defineProperty(input.element, 'files', { value: [file] })
+
+      await input.trigger('change')
+
+      expect(wrapper.emitted('upload-image')?.[0]).toEqual([file])
+    })
+
+    it('isUploadingImage 為 true 時所有上傳入口都被 disable', () => {
+      const wrapper = mountUploadItem({ image_url: null }, { isUploadingImage: true })
+
+      const buttons = wrapper.findAll('[aria-label="上傳代表圖片"]')
+      expect(buttons).toHaveLength(2)
+      buttons.forEach((button) => expect(button.attributes('disabled')).toBeDefined())
+    })
+  })
 })

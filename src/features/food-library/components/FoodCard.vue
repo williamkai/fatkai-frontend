@@ -16,6 +16,9 @@ const props = withDefaults(
      *  呼叫端）。與 isIconImageUrl 無關——預設圖示本身就是一張圖片，要用 food.image_url
      *  是否有值判斷「有沒有自訂圖片」，不能用 isIconImageUrl 判斷 */
     canUploadImage?: boolean
+    /** 是否有圖片上傳正在進行中（全域鎖，不分哪一筆）；true 時 disable 按鈕並提示，
+     *  避免使用者重複點擊觸發第二次選檔卻被 composable 內部靜默擋下、毫無視覺回饋 */
+    isUploadingImage?: boolean
   }>(),
   {
     icon: '/images/library/healthy-food.png',
@@ -23,6 +26,7 @@ const props = withDefaults(
     // 這裡要保留三態語意（undefined = 走線上 canDelete 判斷），必須明確給 undefined 當預設值。
     localDeletable: undefined,
     canUploadImage: false,
+    isUploadingImage: false,
   },
 )
 
@@ -126,8 +130,9 @@ const macroCalorieBarWidth = computed(() => {
             type="button"
             aria-label="上傳代表圖片"
             title="上傳代表圖片"
+            :disabled="isUploadingImage"
             @click.stop="triggerUpload"
-            class="absolute inset-0 flex items-center justify-center bg-black/0 hover:bg-black/40 text-transparent hover:text-white transition-all"
+            class="absolute inset-0 flex items-center justify-center bg-black/0 hover:bg-black/40 text-transparent hover:text-white transition-all disabled:cursor-not-allowed"
           >
             <el-icon class="text-2xl"><i-ep-upload /></el-icon>
           </button>
@@ -138,8 +143,9 @@ const macroCalorieBarWidth = computed(() => {
             type="button"
             aria-label="更換代表圖片"
             title="更換代表圖片"
+            :disabled="isUploadingImage"
             @click.stop="triggerUpload"
-            class="absolute bottom-1 right-1 z-10 p-1.5 bg-white/90 dark:bg-zinc-800/90 text-gray-600 dark:text-gray-300 rounded-full shadow-sm hover:shadow-md hover:text-indigo-600 dark:hover:text-indigo-400 border border-gray-100 dark:border-zinc-700 transition-all active:scale-95 opacity-100 md:opacity-0 md:group-hover:opacity-100"
+            class="absolute bottom-1 right-1 z-10 p-1.5 bg-white/90 dark:bg-zinc-800/90 text-gray-600 dark:text-gray-300 rounded-full shadow-sm hover:shadow-md hover:text-indigo-600 dark:hover:text-indigo-400 border border-gray-100 dark:border-zinc-700 transition-all active:scale-95 opacity-100 md:opacity-0 md:group-hover:opacity-100 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <el-icon class="text-sm"><i-ep-upload /></el-icon>
           </button>

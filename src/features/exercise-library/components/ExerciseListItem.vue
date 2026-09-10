@@ -18,12 +18,16 @@ const props = withDefaults(
     /** 是否顯示「上傳代表圖片」的圖片遮罩；由外層依模組權限計算（見 useExerciseImageUpload
      *  呼叫端），挑選動作用的 ExerciseSelectorDrawer 不傳，維持關閉 */
     canUploadImage?: boolean
+    /** 是否有圖片上傳正在進行中（全域鎖，不分哪一筆）；true 時 disable 按鈕並提示，
+     *  避免使用者重複點擊觸發第二次選檔卻被 composable 內部靜默擋下、毫無視覺回饋 */
+    isUploadingImage?: boolean
   }>(),
   {
     // Vue 對 optional boolean prop 完全沒傳時預設會 coerce 成 false，不是 undefined；
     // 這裡要保留三態語意（undefined = 走線上 canDelete 判斷），必須明確給 undefined 當預設值。
     localDeletable: undefined,
     canUploadImage: false,
+    isUploadingImage: false,
   },
 )
 
@@ -36,6 +40,10 @@ const displayIcon = computed(() => {
 })
 
 const isIconImageUrl = computed(() => isIconImageUrlString(displayIcon.value))
+/** 「有沒有自訂圖片」不能用 isIconImageUrl 判斷：resolveExercisePartIcon 對已知部位一律回傳
+ *  PNG 圖片路徑（不是 emoji），isIconImageUrl 幾乎恆為 true。要用 image_url 是否有值判斷，
+ *  跟 FoodListItem.vue 的 hasCustomImage 同一套邏輯。 */
+const hasCustomImage = computed(() => !!props.exercise.image_url)
 
 const emit = defineEmits<{
   (e: 'edit', item: ExerciseItem): void
@@ -95,14 +103,15 @@ const partColorClass = computed(() => resolveExercisePartDotColor(props.exercise
             @change="onFileChange"
             @click.stop
           />
-          <!-- 還沒有圖片：整塊可點擊上傳，引導設定第一張圖 -->
+          <!-- 還沒有自訂圖片（顯示部位圖示）：整塊可點擊上傳，引導設定第一張圖 -->
           <button
-            v-if="!isIconImageUrl"
+            v-if="!hasCustomImage"
             type="button"
             aria-label="上傳代表圖片"
             title="上傳代表圖片"
+            :disabled="isUploadingImage"
             @click.stop="triggerUpload"
-            class="absolute inset-0 flex items-center justify-center bg-black/0 hover:bg-black/40 text-transparent hover:text-white transition-all rounded-full"
+            class="absolute inset-0 flex items-center justify-center bg-black/0 hover:bg-black/40 text-transparent hover:text-white transition-all rounded-full disabled:cursor-not-allowed"
           >
             <el-icon class="text-xs"><i-ep-upload /></el-icon>
           </button>
@@ -146,10 +155,11 @@ const partColorClass = computed(() => resolveExercisePartDotColor(props.exercise
         <button
           v-if="canUploadImage"
           type="button"
-          :aria-label="isIconImageUrl ? '更換代表圖片' : '上傳代表圖片'"
-          :title="isIconImageUrl ? '更換代表圖片' : '上傳代表圖片'"
+          :aria-label="hasCustomImage ? '更換代表圖片' : '上傳代表圖片'"
+          :title="hasCustomImage ? '更換代表圖片' : '上傳代表圖片'"
+          :disabled="isUploadingImage"
           @click.stop="triggerUpload"
-          class="p-2 text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-zinc-700 rounded-lg transition-colors"
+          class="p-2 text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-zinc-700 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
         >
           <el-icon :size="16"><i-ep-upload /></el-icon>
         </button>

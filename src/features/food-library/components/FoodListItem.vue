@@ -16,6 +16,9 @@ const props = withDefaults(
      *  呼叫端）。與 isIconImageUrl 無關——預設圖示本身就是一張圖片，要用 food.image_url
      *  是否有值判斷「有沒有自訂圖片」，不能用 isIconImageUrl 判斷 */
     canUploadImage?: boolean
+    /** 是否有圖片上傳正在進行中（全域鎖，不分哪一筆）；true 時 disable 按鈕並提示，
+     *  避免使用者重複點擊觸發第二次選檔卻被 composable 內部靜默擋下、毫無視覺回饋 */
+    isUploadingImage?: boolean
   }>(),
   {
     icon: '/images/library/healthy-food.png',
@@ -23,6 +26,7 @@ const props = withDefaults(
     // 這裡要保留三態語意（undefined = 走線上 canDelete 判斷），必須明確給 undefined 當預設值。
     localDeletable: undefined,
     canUploadImage: false,
+    isUploadingImage: false,
   },
 )
 
@@ -97,8 +101,9 @@ const caloriesColor = (cal: number) => {
             type="button"
             aria-label="上傳代表圖片"
             title="上傳代表圖片"
+            :disabled="isUploadingImage"
             @click.stop="triggerUpload"
-            class="absolute inset-0 flex items-center justify-center bg-black/0 hover:bg-black/40 text-transparent hover:text-white transition-all"
+            class="absolute inset-0 flex items-center justify-center bg-black/0 hover:bg-black/40 text-transparent hover:text-white transition-all disabled:cursor-not-allowed"
           >
             <el-icon class="text-xs"><i-ep-upload /></el-icon>
           </button>
@@ -141,8 +146,9 @@ const caloriesColor = (cal: number) => {
           type="button"
           :aria-label="hasCustomImage ? '更換代表圖片' : '上傳代表圖片'"
           :title="hasCustomImage ? '更換代表圖片' : '上傳代表圖片'"
+          :disabled="isUploadingImage"
           @click.stop="triggerUpload"
-          class="p-2 text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-zinc-700 rounded-lg transition-colors"
+          class="p-2 text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-zinc-700 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
         >
           <el-icon :size="16"><i-ep-upload /></el-icon>
         </button>

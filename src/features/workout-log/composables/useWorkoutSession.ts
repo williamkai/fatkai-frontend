@@ -57,14 +57,22 @@ export function useWorkoutSession(): UseWorkoutSessionReturn {
   ): Promise<Map<number, string | null>> => {
     const uniqueIds = new Set(exerciseIds)
     if (uniqueIds.size === 0) return new Map()
-    const records = await exerciseCatalogSync.listOffline()
-    const map = new Map<number, string | null>()
-    records.forEach((record) => {
-      if (record.serverId !== null && uniqueIds.has(record.serverId)) {
-        map.set(record.serverId, record.imageUrl)
-      }
-    })
-    return map
+    // 這是錦上添花的圖片補齊，不是使用者主動觸發的操作：本地 IndexedDB 查詢失敗（例如私密
+    // 瀏覽模式、儲存空間配額問題）時不該讓整個 loadFromLog 連帶失敗、動作列表也顯示不出來，
+    // 靜默退回查無資料（部位圖示）即可，只留 console 記錄方便事後追查。
+    try {
+      const records = await exerciseCatalogSync.listOffline()
+      const map = new Map<number, string | null>()
+      records.forEach((record) => {
+        if (record.serverId !== null && uniqueIds.has(record.serverId)) {
+          map.set(record.serverId, record.imageUrl)
+        }
+      })
+      return map
+    } catch (error: unknown) {
+      console.error('讀取本地動作目錄快取失敗，動作圖片將退回部位圖示', error)
+      return new Map()
+    }
   }
 
   let tempIdCounter = 0
