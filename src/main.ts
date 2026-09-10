@@ -72,11 +72,10 @@ async function syncPersistedSession(): Promise<void> {
   }
 }
 
-async function bootstrap(): Promise<void> {
-  await syncPersistedSession()
+app.use(router)
+app.mount('#app')
 
-  app.use(router)
-  app.mount('#app')
-}
-
-void bootstrap()
+// 背景同步，不擋首次渲染：路由守衛只需要 isLoggedIn／hasModule 等同步值（來自 persisted 快取）即可判斷，
+// 不需要等這支 API。若快取的角色／模組跟伺服器有落差，會在這支 API 回來後才更新，短暫窗口內不影響資料存取
+// 安全性（每支 API 仍各自經過 request.ts 的驗證與 401 處理）。
+void syncPersistedSession()

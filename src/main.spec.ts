@@ -141,20 +141,23 @@ describe('application bootstrap', () => {
     expect(mocks.setAuthHandlers).toHaveBeenCalledTimes(1)
   })
 
-  it('登入快取存在時先同步最新使用者與權限，再掛載應用程式', async () => {
+  it('登入快取存在時先掛載應用程式，不等待即在背景同步最新使用者與權限', async () => {
     mocks.authStore.isLoggedIn = true
 
     await importMainAndWaitForMount()
+    await vi.waitFor(() => {
+      expect(mocks.syncFromUserDetail).toHaveBeenCalledWith(detail)
+    })
 
     expect(mocks.getMe).toHaveBeenCalledTimes(1)
     expect(mocks.refreshTokenIfSessionDriftedOnUserDetail).toHaveBeenCalledWith(detail)
     expect(mocks.applyUserDetailToAuthStore).toHaveBeenCalledWith(detail)
-    expect(mocks.syncFromUserDetail).toHaveBeenCalledWith(detail)
+    // 掛載不等待背景同步：mount 必須先於同步鏈中的每一步被呼叫
+    expect(mocks.app.mount.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.refreshTokenIfSessionDriftedOnUserDetail.mock.invocationCallOrder[0]!,
+    )
     expect(mocks.refreshTokenIfSessionDriftedOnUserDetail.mock.invocationCallOrder[0]).toBeLessThan(
       mocks.applyUserDetailToAuthStore.mock.invocationCallOrder[0]!,
-    )
-    expect(mocks.applyUserDetailToAuthStore.mock.invocationCallOrder[0]).toBeLessThan(
-      mocks.app.mount.mock.invocationCallOrder[0]!,
     )
   })
 
