@@ -61,10 +61,10 @@ export function useWorkoutSession(): UseWorkoutSessionReturn {
     // 瀏覽模式、儲存空間配額問題）時不該讓整個 loadFromLog 連帶失敗、動作列表也顯示不出來，
     // 靜默退回查無資料（部位圖示）即可，只留 console 記錄方便事後追查。
     try {
-      const records = await exerciseCatalogSync.listOffline()
+      const records = await exerciseCatalogSync.listOfflineByServerIds(Array.from(uniqueIds))
       const map = new Map<number, string | null>()
       records.forEach((record) => {
-        if (record.serverId !== null && uniqueIds.has(record.serverId)) {
+        if (record.serverId !== null) {
           map.set(record.serverId, record.imageUrl)
         }
       })

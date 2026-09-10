@@ -96,6 +96,9 @@ export interface UseCatalogSyncReturn<TRecord, TInput> {
   /** 離線挑選公開/私人項目用：本地目錄快取的關鍵字搜尋，不打 API */
   searchOffline: (keyword: string) => Promise<TRecord[]>
   listOffline: () => Promise<TRecord[]>
+  /** 只需要少數幾筆 serverId 對應資料時使用（例如補圖片），走 serverId 索引查詢，
+   *  不必像 listOffline 整表掃描。傳空陣列直接回傳空陣列，不查表。 */
+  listOfflineByServerIds: (serverIds: number[]) => Promise<TRecord[]>
   /** 離線手打自訂項目，比照線上建立一律變成公開項目 */
   createOffline: (input: TInput) => Promise<TRecord>
   /** Partial 更新本機鏡像單一列的欄位；服務本機草稿的直接編輯，以及線上編輯成功後回頭同步
@@ -174,6 +177,11 @@ export function createCatalogOfflineStack<
   }
 
   const listCatalog = async (): Promise<TRecord[]> => config.table.toArray()
+
+  const listByServerIds = async (serverIds: number[]): Promise<TRecord[]> => {
+    if (serverIds.length === 0) return []
+    return config.table.where('serverId').anyOf(serverIds).toArray()
+  }
 
   const searchCatalog = async (keyword: string): Promise<TRecord[]> => {
     const normalized = keyword.trim().toLowerCase()
@@ -330,6 +338,8 @@ export function createCatalogOfflineStack<
 
     const searchOffline = async (keyword: string): Promise<TRecord[]> => searchCatalog(keyword)
     const listOffline = async (): Promise<TRecord[]> => listCatalog()
+    const listOfflineByServerIds = async (serverIds: number[]): Promise<TRecord[]> =>
+      listByServerIds(serverIds)
     const createOffline = async (input: TInput): Promise<TRecord> => createOfflineRecord(input)
     const updateOffline = async (clientUuid: string, fields: Partial<TInput>): Promise<void> => {
       await updateLocalFields(clientUuid, fields)
@@ -365,6 +375,7 @@ export function createCatalogOfflineStack<
       isSyncing,
       searchOffline,
       listOffline,
+      listOfflineByServerIds,
       createOffline,
       updateOffline,
       syncNow,
