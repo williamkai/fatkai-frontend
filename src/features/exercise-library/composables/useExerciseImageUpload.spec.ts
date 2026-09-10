@@ -83,8 +83,10 @@ describe('useExerciseImageUpload', () => {
   })
 
   it('上傳中重複呼叫會被擋下，不會重疊送出第二次請求', async () => {
-    let resolveUpload: (value: { result: true; data: { id: number; url: string; filename: string } }) => void =
-      () => {}
+    let resolveUpload: (value: {
+      result: true
+      data: { id: number; url: string; filename: string }
+    }) => void = () => {}
     mocks.uploadImage.mockReturnValue(
       new Promise((resolve) => {
         resolveUpload = resolve
@@ -122,7 +124,11 @@ describe('useExerciseImageUpload', () => {
   })
 
   it('API 業務失敗時顯示後端訊息，不更新 list', async () => {
-    mocks.uploadImage.mockResolvedValue({ result: false, data: null, message: '只能管理自己 Fork 的代表圖片' })
+    mocks.uploadImage.mockResolvedValue({
+      result: false,
+      data: null,
+      message: '只能管理自己 Fork 的代表圖片',
+    })
     const list = ref<ExerciseItem[]>([createExerciseItem()])
     const { uploadImage } = useExerciseImageUpload(list)
 
