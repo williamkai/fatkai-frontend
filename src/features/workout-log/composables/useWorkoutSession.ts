@@ -77,6 +77,7 @@ export function useWorkoutSession(): UseWorkoutSessionReturn {
 
   let tempIdCounter = 0
   const nextTempId = () => ++tempIdCounter
+  let loadFromLogRequestId = 0
   const title = ref('日常訓練')
   const note = ref('')
   const activeExercises = ref<SessionExerciseItem[]>([])
@@ -141,12 +142,9 @@ export function useWorkoutSession(): UseWorkoutSessionReturn {
   }
 
   const loadFromLog = async (log: WorkoutLogItem, isImport: boolean = false): Promise<void> => {
-    if (!isImport || title.value === '日常訓練' || title.value === '') {
-      title.value = log.title ?? ''
-    }
-    if (!isImport || !note.value) {
-      note.value = log.note ?? ''
-    }
+    // 快速連續切換編輯不同訓練紀錄時，較舊呼叫的 fetchLocalImageUrlMap 可能晚於新呼叫完成；
+    // 用遞增 request id 判斷「我是不是最新那次呼叫」，不是就放棄寫入，避免舊資料覆蓋新資料。
+    const requestId = ++loadFromLogRequestId
     const sortedSets = [...log.sets].sort((a, b) => {
       const orderA = a.set_order ?? a.id
       const orderB = b.set_order ?? b.id
@@ -161,6 +159,15 @@ export function useWorkoutSession(): UseWorkoutSessionReturn {
       ),
     )
     const localImageUrlByExerciseId = await fetchLocalImageUrlMap(exerciseIdsMissingApiImage)
+
+    if (requestId !== loadFromLogRequestId) return
+
+    if (!isImport || title.value === '日常訓練' || title.value === '') {
+      title.value = log.title ?? ''
+    }
+    if (!isImport || !note.value) {
+      note.value = log.note ?? ''
+    }
 
     const groups = new Map<number, SessionExerciseItem>()
     sortedSets.forEach((set) => {

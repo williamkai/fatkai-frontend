@@ -232,6 +232,33 @@ describe('useWorkoutSession', () => {
     unmount()
   })
 
+  it('快速連續呼叫 loadFromLog 時，較舊呼叫晚於較新呼叫完成不應覆蓋畫面', async () => {
+    // 回歸測試：WorkoutSessionManager.vue 用 void loadFromLog(...) fire-and-forget 呼叫，
+    // 快速切換編輯不同訓練紀錄時，較舊呼叫的本地圖片查詢理論上可能晚於較新呼叫完成，
+    // 若沒有 request id 保護，舊資料會覆蓋掉畫面上較新的資料。
+    let resolveFirst: (records: { serverId: number; imageUrl: string | null }[]) => void = () => {}
+    let resolveSecond: (records: { serverId: number; imageUrl: string | null }[]) => void = () => {}
+    mocks.listOffline
+      .mockImplementationOnce(() => new Promise((resolve) => (resolveFirst = resolve)))
+      .mockImplementationOnce(() => new Promise((resolve) => (resolveSecond = resolve)))
+
+    const { state, unmount } = mountWorkoutSession()
+    const logA = createWorkoutLog({ title: 'A 課表', sets: [createSet(1, 1, '深蹲', 1)] })
+    const logB = createWorkoutLog({ title: 'B 課表', sets: [createSet(2, 2, '硬舉', 1)] })
+
+    const callA = state.loadFromLog(logA)
+    const callB = state.loadFromLog(logB)
+
+    resolveSecond([])
+    await callB
+    resolveFirst([])
+    await callA
+
+    expect(state.title.value).toBe('B 課表')
+    expect(state.activeExercises.value.map((exercise) => exercise.exercise_id)).toEqual([2])
+    unmount()
+  })
+
   it('手動跨午夜 Session 產生正確 UTC payload 並移除內部 temp id', () => {
     const { state, unmount } = mountWorkoutSession()
     state.mode.value = 'manual'
