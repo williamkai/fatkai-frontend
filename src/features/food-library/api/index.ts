@@ -2,6 +2,7 @@ import request from '@/core/http/request'
 import type { PaginatedData } from '@/core/types'
 import type {
   CreateFoodData,
+  FoodImageUploadResult,
   FoodItem,
   FoodQueryParams,
   FoodSyncItem,
@@ -37,5 +38,17 @@ export const foodItemAPI = {
 
   delete: (id: number) => {
     return request.delete<boolean>(`/v1/food-items/${id}`)
+  },
+
+  uploadImage: (id: number, file: File) => {
+    const formData = new FormData()
+    formData.append('file', file)
+
+    return request.patch<FoodImageUploadResult>(`/v1/food-items/${id}/image`, formData, {
+      timeout: 0,
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    })
   },
 }

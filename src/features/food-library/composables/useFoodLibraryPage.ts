@@ -67,6 +67,11 @@ export interface UseFoodLibraryPageReturn {
   /** 目前是否讀本機目錄快取（離線、或使用者關閉同步開關時強制為 true） */
   shouldReadLocalMirror: ComputedRef<boolean>
   syncNow: () => Promise<void>
+  /** 是否顯示「上傳代表圖片」：需同時開通 FOOD_LIB／FILES 模組，且非本機優先模式
+   *  （本機草稿沒有真正的伺服器 food_id，上傳這個動作本質上需要連線打 API） */
+  canUploadImage: ComputedRef<boolean>
+  isUploadingImage: Ref<boolean>
+  handleUploadImage: (id: number, file: File) => Promise<void>
 }
 
 export function useFoodLibraryPage(): UseFoodLibraryPageReturn {
@@ -398,6 +403,17 @@ export function useFoodLibraryPage(): UseFoodLibraryPageReturn {
     }
   }
 
+  const { isUploading: isUploadingImage, uploadImage } = useFoodImageUpload(foodList)
+  const canUploadImage = computed(
+    () =>
+      !shouldUseLocalMirror.value &&
+      authStore.hasModule(SystemModuleCode.FOOD_LIB) &&
+      authStore.hasModule(SystemModuleCode.FILES),
+  )
+  const handleUploadImage = async (id: number, file: File): Promise<void> => {
+    await uploadImage(id, file)
+  }
+
   onMounted(() => {
     void fetchFoods()
     void ensurePreferencesLoaded()
@@ -426,5 +442,8 @@ export function useFoodLibraryPage(): UseFoodLibraryPageReturn {
     isSyncing: foodSync.isSyncing,
     shouldReadLocalMirror: shouldUseLocalMirror,
     syncNow: foodSync.syncNow,
+    canUploadImage,
+    isUploadingImage,
+    handleUploadImage,
   }
 }

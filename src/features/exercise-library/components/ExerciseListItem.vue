@@ -15,11 +15,15 @@ const props = withDefaults(
     /** 離線模式下由外層算好「這筆能不能在本機直接刪除」，蓋過下方線上模式的 canDelete 判斷；
      *  線上模式不傳，維持既有的 creator/admin 判斷 */
     localDeletable?: boolean
+    /** 是否顯示「上傳代表圖片」的圖片遮罩；由外層依模組權限計算（見 useExerciseImageUpload
+     *  呼叫端），挑選動作用的 ExerciseSelectorDrawer 不傳，維持關閉 */
+    canUploadImage?: boolean
   }>(),
   {
     // Vue 對 optional boolean prop 完全沒傳時預設會 coerce 成 false，不是 undefined；
     // 這裡要保留三態語意（undefined = 走線上 canDelete 判斷），必須明確給 undefined 當預設值。
     localDeletable: undefined,
+    canUploadImage: false,
   },
 )
 
@@ -36,7 +40,19 @@ const isIconImageUrl = computed(() => isIconImageUrlString(displayIcon.value))
 const emit = defineEmits<{
   (e: 'edit', item: ExerciseItem): void
   (e: 'delete', id: number): void
+  (e: 'upload-image', file: File): void
 }>()
+
+const fileInputRef = ref<HTMLInputElement | null>(null)
+const triggerUpload = (): void => {
+  fileInputRef.value?.click()
+}
+const onFileChange = (event: Event): void => {
+  const target = event.target as HTMLInputElement
+  const file = target.files?.[0]
+  if (file) emit('upload-image', file)
+  target.value = ''
+}
 
 const authStore = useAuthStore()
 const canDelete = computed(() => {
@@ -69,6 +85,28 @@ const partColorClass = computed(() => resolveExercisePartDotColor(props.exercise
         <div
           :class="`absolute -bottom-1 -right-1 w-3 h-3 rounded-full border-2 border-white dark:border-zinc-800 ${partColorClass}`"
         ></div>
+
+        <template v-if="canUploadImage">
+          <input
+            ref="fileInputRef"
+            type="file"
+            accept="image/*"
+            class="hidden"
+            @change="onFileChange"
+            @click.stop
+          />
+          <!-- 還沒有圖片：整塊可點擊上傳，引導設定第一張圖 -->
+          <button
+            v-if="!isIconImageUrl"
+            type="button"
+            aria-label="上傳代表圖片"
+            title="上傳代表圖片"
+            @click.stop="triggerUpload"
+            class="absolute inset-0 flex items-center justify-center bg-black/0 hover:bg-black/40 text-transparent hover:text-white transition-all rounded-full"
+          >
+            <el-icon class="text-xs"><i-ep-upload /></el-icon>
+          </button>
+        </template>
       </div>
     </template>
 
@@ -99,11 +137,28 @@ const partColorClass = computed(() => resolveExercisePartDotColor(props.exercise
     </div>
 
     <template #suffix>
-      <BaseListActions
-        :show-delete="canDelete"
-        @edit="emit('edit', exercise)"
-        @delete="emit('delete', exercise.id)"
-      />
+      <!-- 桌面比照 BaseListActions（編輯/刪除）：預設淡出、group-hover 才顯示，手機維持常駐可點 -->
+      <div
+        class="flex items-center gap-1 transition-opacity duration-200 opacity-100 md:opacity-0 md:group-hover:opacity-100"
+      >
+        <!-- 一律顯示，不受有無圖片影響：有圖時是獨立按鈕（不疊在小頭像上擋住點擊放大），
+             沒圖時跟頭像本身的可點擊上傳並存，兩種入口都能用，版位也不會因為有沒有圖而跳動 -->
+        <button
+          v-if="canUploadImage"
+          type="button"
+          :aria-label="isIconImageUrl ? '更換代表圖片' : '上傳代表圖片'"
+          :title="isIconImageUrl ? '更換代表圖片' : '上傳代表圖片'"
+          @click.stop="triggerUpload"
+          class="p-2 text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-zinc-700 rounded-lg transition-colors"
+        >
+          <el-icon :size="16"><i-ep-upload /></el-icon>
+        </button>
+        <BaseListActions
+          :show-delete="canDelete"
+          @edit="emit('edit', exercise)"
+          @delete="emit('delete', exercise.id)"
+        />
+      </div>
     </template>
   </BaseListItem>
 </template>

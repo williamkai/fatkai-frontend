@@ -20,6 +20,8 @@ const {
   isSyncing,
   shouldReadLocalMirror,
   syncNow,
+  canUploadImage,
+  handleUploadImage,
 } = useExerciseLibraryPage()
 
 const viewMode = ref<'grid' | 'list'>('grid')
@@ -93,8 +95,10 @@ const viewMode = ref<'grid' | 'list'>('grid')
             <ExerciseCard
               :exercise="item"
               :local-deletable="localDeleteVisibility(item.client_uuid)"
+              :can-upload-image="canUploadImage"
               @edit="openEdit"
               @delete="handleDelete"
+              @upload-image="(file) => handleUploadImage(item.id, file)"
             />
           </li>
         </ul>
@@ -107,8 +111,10 @@ const viewMode = ref<'grid' | 'list'>('grid')
             <ExerciseListItem
               :exercise="item"
               :local-deletable="localDeleteVisibility(item.client_uuid)"
+              :can-upload-image="canUploadImage"
               @edit="openEdit"
               @delete="handleDelete"
+              @upload-image="(file) => handleUploadImage(item.id, file)"
             />
           </li>
         </ul>

@@ -132,6 +132,7 @@ declare global {
   const useDietSearchKeywordsEditor: typeof import('./features/user/composables/useDietSearchKeywordsEditor').useDietSearchKeywordsEditor
   const useEmailVerification: typeof import('./features/auth/composables/useEmailVerification').useEmailVerification
   const useExerciseCatalogSync: typeof import('./features/exercise-library/composables/useExerciseCatalogSync').useExerciseCatalogSync
+  const useExerciseImageUpload: typeof import('./features/exercise-library/composables/useExerciseImageUpload').useExerciseImageUpload
   const useExerciseLibraryPage: typeof import('./features/exercise-library/composables/useExerciseLibraryPage').useExerciseLibraryPage
   const useExerciseList: typeof import('./features/exercise-library/composables/useExerciseList').useExerciseList
   const useExerciseSelector: typeof import('./features/workout-log/composables/useExerciseSelector').useExerciseSelector
@@ -155,6 +156,7 @@ declare global {
   const useFinanceTransactionSync: typeof import('./features/finance/composables/useFinanceTransactionSync').useFinanceTransactionSync
   const useFinanceTransactions: typeof import('./features/finance/composables/useFinanceTransactions').useFinanceTransactions
   const useFoodCatalogSync: typeof import('./features/food-library/composables/useFoodCatalogSync').useFoodCatalogSync
+  const useFoodImageUpload: typeof import('./features/food-library/composables/useFoodImageUpload').useFoodImageUpload
   const useFoodLibraryPage: typeof import('./features/food-library/composables/useFoodLibraryPage').useFoodLibraryPage
   const useFoodList: typeof import('./features/food-library/composables/useFoodList').useFoodList
   const useGoogleCallbackFlow: typeof import('./features/auth/composables/useGoogleCallbackFlow').useGoogleCallbackFlow
@@ -379,6 +381,9 @@ declare global {
   export type { UseExerciseCatalogSyncReturn } from './features/exercise-library/composables/useExerciseCatalogSync'
   import('./features/exercise-library/composables/useExerciseCatalogSync')
   // @ts-ignore
+  export type { UseExerciseImageUploadReturn } from './features/exercise-library/composables/useExerciseImageUpload'
+  import('./features/exercise-library/composables/useExerciseImageUpload')
+  // @ts-ignore
   export type { UseExerciseLibraryPageReturn } from './features/exercise-library/composables/useExerciseLibraryPage'
   import('./features/exercise-library/composables/useExerciseLibraryPage')
   // @ts-ignore
@@ -472,6 +477,9 @@ declare global {
   // @ts-ignore
   export type { UseFoodCatalogSyncReturn } from './features/food-library/composables/useFoodCatalogSync'
   import('./features/food-library/composables/useFoodCatalogSync')
+  // @ts-ignore
+  export type { UseFoodImageUploadReturn } from './features/food-library/composables/useFoodImageUpload'
+  import('./features/food-library/composables/useFoodImageUpload')
   // @ts-ignore
   export type { UseFoodLibraryPageReturn } from './features/food-library/composables/useFoodLibraryPage'
   import('./features/food-library/composables/useFoodLibraryPage')

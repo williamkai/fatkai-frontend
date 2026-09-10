@@ -55,6 +55,11 @@ export interface UseExerciseLibraryPageReturn {
   /** 目前是否讀本機目錄快取（離線、或使用者關閉同步開關時強制為 true） */
   shouldReadLocalMirror: ComputedRef<boolean>
   syncNow: () => Promise<void>
+  /** 是否顯示「上傳代表圖片」：需同時開通 EXERCISE_LIB／FILES 模組，且非本機優先模式
+   *  （本機草稿沒有真正的伺服器 exercise_id，上傳這個動作本質上需要連線打 API） */
+  canUploadImage: ComputedRef<boolean>
+  isUploadingImage: Ref<boolean>
+  handleUploadImage: (id: number, file: File) => Promise<void>
 }
 
 export function useExerciseLibraryPage(): UseExerciseLibraryPageReturn {
@@ -387,6 +392,17 @@ export function useExerciseLibraryPage(): UseExerciseLibraryPageReturn {
     }
   }
 
+  const { isUploading: isUploadingImage, uploadImage } = useExerciseImageUpload(exerciseList)
+  const canUploadImage = computed(
+    () =>
+      !shouldUseLocalMirror.value &&
+      authStore.hasModule(SystemModuleCode.EXERCISE_LIB) &&
+      authStore.hasModule(SystemModuleCode.FILES),
+  )
+  const handleUploadImage = async (id: number, file: File): Promise<void> => {
+    await uploadImage(id, file)
+  }
+
   onMounted(() => {
     void fetchExercises()
   })
@@ -414,5 +430,8 @@ export function useExerciseLibraryPage(): UseExerciseLibraryPageReturn {
     isSyncing: exerciseSync.isSyncing,
     shouldReadLocalMirror: shouldUseLocalMirror,
     syncNow: exerciseSync.syncNow,
+    canUploadImage,
+    isUploadingImage,
+    handleUploadImage,
   }
 }

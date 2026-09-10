@@ -45,6 +45,12 @@ export interface UpdateExerciseData {
   description?: string
 }
 
+export interface ExerciseImageUploadResult {
+  id: number
+  url: string
+  filename: string | null
+}
+
 export interface ExerciseQueryParams {
   /**
    * 後端 `ExerciseSearchParams.keyword` 為單一欄位，同時對 `name`／`part`／`exercise_type`

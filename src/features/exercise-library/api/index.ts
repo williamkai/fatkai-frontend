@@ -2,6 +2,7 @@ import request from '@/core/http/request'
 import type { PaginatedData } from '@/core/types'
 import type {
   CreateExerciseData,
+  ExerciseImageUploadResult,
   ExerciseItem,
   ExerciseQueryParams,
   ExerciseSyncItem,
@@ -37,5 +38,17 @@ export const exerciseAPI = {
 
   delete: (id: number) => {
     return request.delete<boolean>(`/v1/exercises/${id}`)
+  },
+
+  uploadImage: (id: number, file: File) => {
+    const formData = new FormData()
+    formData.append('file', file)
+
+    return request.patch<ExerciseImageUploadResult>(`/v1/exercises/${id}/image`, formData, {
+      timeout: 0,
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    })
   },
 }
