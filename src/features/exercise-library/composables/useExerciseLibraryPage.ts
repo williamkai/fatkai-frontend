@@ -393,12 +393,7 @@ export function useExerciseLibraryPage(): UseExerciseLibraryPageReturn {
   }
 
   const { isUploading: isUploadingImage, uploadImage } = useExerciseImageUpload(exerciseList)
-  const canUploadImage = computed(
-    () =>
-      !shouldUseLocalMirror.value &&
-      authStore.hasModule(SystemModuleCode.EXERCISE_LIB) &&
-      authStore.hasModule(SystemModuleCode.FILES),
-  )
+  const canUploadImage = useCatalogUploadPermission(SystemModuleCode.EXERCISE_LIB, shouldUseLocalMirror)
   const handleUploadImage = async (id: number, file: File): Promise<void> => {
     await uploadImage(id, file)
   }

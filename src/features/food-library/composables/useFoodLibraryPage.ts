@@ -404,12 +404,7 @@ export function useFoodLibraryPage(): UseFoodLibraryPageReturn {
   }
 
   const { isUploading: isUploadingImage, uploadImage } = useFoodImageUpload(foodList)
-  const canUploadImage = computed(
-    () =>
-      !shouldUseLocalMirror.value &&
-      authStore.hasModule(SystemModuleCode.FOOD_LIB) &&
-      authStore.hasModule(SystemModuleCode.FILES),
-  )
+  const canUploadImage = useCatalogUploadPermission(SystemModuleCode.FOOD_LIB, shouldUseLocalMirror)
   const handleUploadImage = async (id: number, file: File): Promise<void> => {
     await uploadImage(id, file)
   }

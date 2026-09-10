@@ -119,6 +119,7 @@ declare global {
   const useBodyMetric: typeof import('./features/body-metric/composables/useBodyMetric').useBodyMetric
   const useBodyMetricPage: typeof import('./features/body-metric/composables/useBodyMetricPage').useBodyMetricPage
   const useBodyMetricSync: typeof import('./features/body-metric/composables/useBodyMetricSync').useBodyMetricSync
+  const useCatalogUploadPermission: typeof import('./composables/useCatalogUploadPermission').useCatalogUploadPermission
   const useChatRoom: typeof import('./features/chat/composables/useChatRoom').useChatRoom
   const useChatRoomList: typeof import('./features/chat/composables/useChatRoomList').useChatRoomList
   const useCssModule: typeof import('vue').useCssModule

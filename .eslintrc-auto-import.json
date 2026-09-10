@@ -271,6 +271,7 @@
     "useBodyMetric": true,
     "useBodyMetricPage": true,
     "useBodyMetricSync": true,
+    "useCatalogUploadPermission": true,
     "useChatRoom": true,
     "useChatRoomList": true,
     "useCssModule": true,
