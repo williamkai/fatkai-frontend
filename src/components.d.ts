@@ -209,6 +209,7 @@ declare module 'vue' {
     TurnstileField: typeof import('./features/auth/components/TurnstileField.vue')['default']
     UserDietSearchKeywordsForm: typeof import('./features/user/components/UserDietSearchKeywordsForm.vue')['default']
     UserModuleSquare: typeof import('./features/user/components/UserModuleSquare.vue')['default']
+    UserNoteTagShortcutsForm: typeof import('./features/user/components/UserNoteTagShortcutsForm.vue')['default']
     UserProfileForm: typeof import('./features/user/components/UserProfileForm.vue')['default']
     VditorEditor: typeof import('./features/note/components/VditorEditor.vue')['default']
     VditorPreview: typeof import('./features/note/components/VditorPreview.vue')['default']

@@ -20,10 +20,6 @@ const TAG_FILTER_CHIPS: readonly { tag: string; label: string }[] = [
   ...PUBLIC_ARTICLE_TAGS.map(({ tag, label }) => ({ tag, label })),
 ]
 
-const goToDetail = (id: number): void => {
-  void router.push({ name: 'PublicNoteDetail', params: { id } })
-}
-
 /** 已在同一標籤時略過重送請求；公開讀取有共用 IP 限流（後端 public_note_read bucket），避免快速連點浪費額度 */
 const handleChipClick = (tag: string): void => {
   if ((queryParams.tag ?? '') === tag) return
@@ -114,7 +110,11 @@ const clearTagFilter = (): void => handleChipClick('')
 
       <ul v-else class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
         <li v-for="note in notes" :key="note.id">
-          <NoteCard :note="note" :show-delete="false" @click="goToDetail(note.id)" />
+          <NoteCard
+            :note="note"
+            :to="{ name: 'PublicNoteDetail', params: { id: note.id } }"
+            :show-delete="false"
+          />
         </li>
       </ul>
 
