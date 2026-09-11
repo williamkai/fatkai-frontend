@@ -9,7 +9,7 @@ import { useModuleSyncMode } from '@/core/offline/useModuleSyncMode'
 import { SystemModuleCode } from '@/core/types'
 import { confirmAndDelete } from '@/core/ui/confirmDelete'
 import { isFoodReferencedLocally } from '@/features/diet-log/offline/mirrorRepository'
-import { getByClientUuid, removeByClientUuid } from '../offline/mirrorRepository'
+import { getByClientUuid, removeByClientUuid, updateImageUrl } from '../offline/mirrorRepository'
 import { mirrorToFoodItem } from '../offline/mirrorToItem'
 import type { FoodCatalogMirrorRecord, OfflineFoodInput } from '../offline/types'
 import type { CreateFoodData, FoodItem, FoodQueryParams } from '../types'
@@ -67,9 +67,11 @@ export interface UseFoodLibraryPageReturn {
   /** 目前是否讀本機目錄快取（離線、或使用者關閉同步開關時強制為 true） */
   shouldReadLocalMirror: ComputedRef<boolean>
   syncNow: () => Promise<void>
-  /** 是否顯示「上傳代表圖片」：需同時開通 FOOD_LIB／FILES 模組，且非本機優先模式
-   *  （本機草稿沒有真正的伺服器 food_id，上傳這個動作本質上需要連線打 API） */
-  canUploadImage: ComputedRef<boolean>
+  /** 這一筆能不能上傳代表圖片：需同時開通 FOOD_LIB／FILES 模組；本機優先模式下還要看這筆本機
+   *  鏡像記錄有沒有真正的伺服器 food_id——已同步項目照樣能傳，只有還沒推送的本機草稿不行
+   *  （本機草稿沒有真正的伺服器 id，上傳這個動作本質上需要連線打 API）。逐筆判斷，用法比照
+   *  localDeleteVisibility：`canUploadImage(food.client_uuid)`。 */
+  canUploadImage: (clientUuid: string) => boolean
   isUploadingImage: Ref<boolean>
   handleUploadImage: (id: number, file: File) => Promise<void>
 }
@@ -404,9 +406,30 @@ export function useFoodLibraryPage(): UseFoodLibraryPageReturn {
   }
 
   const { isUploading: isUploadingImage, uploadImage } = useFoodImageUpload(foodList)
-  const canUploadImage = useCatalogUploadPermission(SystemModuleCode.FOOD_LIB, shouldUseLocalMirror)
+  const hasUploadModulePermission = useCatalogUploadPermission(SystemModuleCode.FOOD_LIB)
+  const canUploadImage = (clientUuid: string): boolean => {
+    if (!hasUploadModulePermission.value) return false
+    if (!shouldUseLocalMirror.value) return true
+    return findLocalRecord(clientUuid)?.serverId != null
+  }
+  /** 線上模式：food.id 本來就是真正的伺服器 id，直接送。本機優先模式：foodList 顯示的 id 是
+   *  localIdFromClientUuid 合成的負數（見 mirrorToFoodItem.ts），要先換回這筆的真正 serverId
+   *  才能打 API；換到的 url 也要另外 patch 回本機鏡像（樂觀更新是用傳入的 id 找 list 項目，
+   *  合成 id 對不上剛才送出的 serverId，對不到會被跳過）。canUploadImage 已經保證這裡走到時
+   *  一定是已同步項目，serverId 必定存在。 */
   const handleUploadImage = async (id: number, file: File): Promise<void> => {
-    await uploadImage(id, file)
+    if (!shouldUseLocalMirror.value) {
+      await uploadImage(id, file)
+      return
+    }
+    const food = localAll.value.find((item) => item.id === id)
+    const record = food ? findLocalRecord(food.client_uuid) : undefined
+    if (record?.serverId == null) return
+    const url = await uploadImage(record.serverId, file)
+    if (url) {
+      await updateImageUrl(record.clientUuid, url)
+      await refreshLocal()
+    }
   }
 
   onMounted(() => {

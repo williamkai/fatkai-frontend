@@ -71,7 +71,7 @@ function createFoodListState(): UseFoodLibraryPageReturn {
     isSyncing: ref(false),
     shouldReadLocalMirror: computed(() => false),
     syncNow: vi.fn(async () => undefined),
-    canUploadImage: computed(() => false),
+    canUploadImage: vi.fn(() => false),
     isUploadingImage: ref(false),
     handleUploadImage: vi.fn(async () => undefined),
   }

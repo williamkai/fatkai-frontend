@@ -49,7 +49,7 @@ describe('useCatalogImageUpload', () => {
     const list = ref([createItem()])
     const { uploadImage } = useCatalogImageUpload({ list, upload })
 
-    await expect(uploadImage(1, createImageFile())).resolves.toBe(false)
+    await expect(uploadImage(1, createImageFile())).resolves.toBeNull()
 
     expect(upload).not.toHaveBeenCalled()
     expect(mocks.warning).toHaveBeenCalledWith('離線狀態無法上傳圖片，請連上網路後再試')
@@ -61,7 +61,7 @@ describe('useCatalogImageUpload', () => {
     const list = ref([createItem()])
     const { uploadImage } = useCatalogImageUpload({ list, upload, requireOnline: false })
 
-    await expect(uploadImage(1, createImageFile())).resolves.toBe(true)
+    await expect(uploadImage(1, createImageFile())).resolves.toBe('/uploads/a.png')
 
     expect(upload).toHaveBeenCalledWith(1, expect.any(File))
   })
@@ -76,7 +76,7 @@ describe('useCatalogImageUpload', () => {
       busyMessage: '目前有圖片操作進行中，請稍後再試',
     })
 
-    await expect(uploadImage(1, createImageFile())).resolves.toBe(false)
+    await expect(uploadImage(1, createImageFile())).resolves.toBeNull()
 
     expect(upload).not.toHaveBeenCalled()
     expect(mocks.warning).toHaveBeenCalledWith('目前有圖片操作進行中，請稍後再試')
@@ -87,7 +87,7 @@ describe('useCatalogImageUpload', () => {
     const list = ref([createItem()])
     const { uploadImage } = useCatalogImageUpload({ list, upload })
 
-    await expect(uploadImage(1, createImageFile('bad.svg', 'image/svg+xml'))).resolves.toBe(false)
+    await expect(uploadImage(1, createImageFile('bad.svg', 'image/svg+xml'))).resolves.toBeNull()
 
     expect(upload).not.toHaveBeenCalled()
   })
@@ -97,7 +97,7 @@ describe('useCatalogImageUpload', () => {
     const list = ref([createItem({ id: 1 }), createItem({ id: 2 })])
     const { uploadImage } = useCatalogImageUpload({ list, upload })
 
-    await expect(uploadImage(1, createImageFile())).resolves.toBe(true)
+    await expect(uploadImage(1, createImageFile())).resolves.toBe('/uploads/squat.png')
 
     expect(list.value[0]?.image_url).toBe('/uploads/squat.png')
     expect(list.value[1]?.image_url).toBeNull()
@@ -109,7 +109,7 @@ describe('useCatalogImageUpload', () => {
     const list = ref([createItem()])
     const { uploadImage } = useCatalogImageUpload({ list, upload })
 
-    await expect(uploadImage(1, createImageFile())).resolves.toBe(false)
+    await expect(uploadImage(1, createImageFile())).resolves.toBeNull()
 
     expect(list.value[0]?.image_url).toBeNull()
     expect(mocks.error).toHaveBeenCalledWith('權限不足')
@@ -121,7 +121,7 @@ describe('useCatalogImageUpload', () => {
     const list = ref([createItem()])
     const { uploadImage } = useCatalogImageUpload({ list, upload })
 
-    await expect(uploadImage(1, createImageFile())).resolves.toBe(false)
+    await expect(uploadImage(1, createImageFile())).resolves.toBeNull()
 
     expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(apiError, '圖片上傳失敗')
   })

@@ -30,7 +30,10 @@ export interface UseCatalogImageUploadOptions<
 export interface UseCatalogImageUploadReturn {
   isUploading: Ref<boolean>
   isOnline: Ref<boolean>
-  uploadImage: (id: number, file: File) => Promise<boolean>
+  /** 成功回傳上傳後的圖片 URL，失敗回傳 null；呼叫端需要拿到 URL 時（例如目錄型 feature 的本機
+   *  優先模式，上傳目標是本機鏡像記的 serverId，list 裡顯示的是不同的合成 id，樂觀更新對不上，
+   *  要另外自行把 URL patch 回本機鏡像），用回傳值而不是只看 list 有沒有被更新。 */
+  uploadImage: (id: number, file: File) => Promise<string | null>
 }
 
 /**
@@ -46,20 +49,20 @@ export function useCatalogImageUpload<
   const { isOnline } = useOnlineStatus()
   const isUploading = ref(false)
 
-  const uploadImage = async (id: number, file: File): Promise<boolean> => {
+  const uploadImage = async (id: number, file: File): Promise<string | null> => {
     if (requireOnline && !isOnline.value) {
       ElMessage.warning(OFFLINE_MSG)
-      return false
+      return null
     }
     if (isUploading.value || isBusy?.()) {
       ElMessage.warning(busyMessage)
-      return false
+      return null
     }
 
     const validationError = validateImageUpload(file)
     if (validationError) {
       ElMessage.warning(validationError)
-      return false
+      return null
     }
 
     isUploading.value = true
@@ -72,14 +75,14 @@ export function useCatalogImageUpload<
         if (item) {
           item.image_url = res.data.url
         }
-        return true
+        return res.data.url
       }
 
       ElMessage.error(res.message || '圖片上傳失敗')
-      return false
+      return null
     } catch (error: unknown) {
       showComposableApiErrorToast(error, '圖片上傳失敗')
-      return false
+      return null
     } finally {
       isUploading.value = false
     }

@@ -24,3 +24,5 @@ export const removeByClientUuid = exerciseCatalogStack.removeRecord
 /** Partial 更新單一欄位子集，不動未帶到的欄位；同時服務「本機草稿的真正編輯」與「線上編輯
  *  成功後回頭 patch 本機快取那一列」兩種呼叫端 */
 export const updateLocalFields = exerciseCatalogStack.updateLocalFields
+/** 上傳代表圖片成功後，把回傳的 URL patch 回本機鏡像那一列，避免要等下次 pull sync 才反映 */
+export const updateImageUrl = exerciseCatalogStack.updateImageUrl

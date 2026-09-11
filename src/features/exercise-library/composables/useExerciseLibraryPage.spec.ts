@@ -30,6 +30,7 @@ const mocks = vi.hoisted(() => ({
   authUser: { id: undefined as number | undefined },
   hasModule: vi.fn(),
   uploadImage: vi.fn(),
+  updateImageUrl: vi.fn(),
 }))
 
 vi.mock('./useExerciseList', () => ({
@@ -51,6 +52,7 @@ vi.mock('./useExerciseCatalogSync', () => ({
 vi.mock('../offline/mirrorRepository', () => ({
   getByClientUuid: mocks.getByClientUuid,
   removeByClientUuid: mocks.removeByClientUuid,
+  updateImageUrl: mocks.updateImageUrl,
 }))
 
 vi.mock('@/features/workout-log/offline/mirrorRepository', () => ({
@@ -606,22 +608,13 @@ describe('useExerciseLibraryPage（canUploadImage／handleUploadImage）', () =>
     mocks.fetchExercises.mockResolvedValue(undefined)
   })
 
-  it('本機優先模式一律不能上傳圖片，即使模組都已開通', async () => {
-    mocks.shouldUseLocalMirror.value = true
-    mocks.hasModule.mockReturnValue(true)
-    const page = mountPage()
-    await flushPromises()
-
-    expect(page.state.canUploadImage.value).toBe(false)
-  })
-
   it('線上模式且 EXERCISE_LIB／FILES 都開通時可以上傳圖片', async () => {
     mocks.shouldUseLocalMirror.value = false
     mocks.hasModule.mockReturnValue(true)
     const page = mountPage()
     await flushPromises()
 
-    expect(page.state.canUploadImage.value).toBe(true)
+    expect(page.state.canUploadImage('any-client-uuid')).toBe(true)
   })
 
   it('線上模式但缺其中一個模組時不能上傳圖片', async () => {
@@ -630,10 +623,34 @@ describe('useExerciseLibraryPage（canUploadImage／handleUploadImage）', () =>
     const page = mountPage()
     await flushPromises()
 
-    expect(page.state.canUploadImage.value).toBe(false)
+    expect(page.state.canUploadImage('any-client-uuid')).toBe(false)
   })
 
-  it('handleUploadImage 委派 exerciseAPI.uploadImage，成功後樂觀更新對應項目', async () => {
+  it('本機優先模式下，還沒推送的本機草稿（serverId 為 null）不能上傳圖片', async () => {
+    mocks.shouldUseLocalMirror.value = true
+    mocks.hasModule.mockReturnValue(true)
+    mocks.listOffline.mockResolvedValue([
+      createExerciseRecord({ clientUuid: 'draft-1', serverId: null }),
+    ])
+    const page = mountPage()
+    await flushPromises()
+
+    expect(page.state.canUploadImage('draft-1')).toBe(false)
+  })
+
+  it('本機優先模式下，已同步項目（有真正的 serverId）可以上傳圖片', async () => {
+    mocks.shouldUseLocalMirror.value = true
+    mocks.hasModule.mockReturnValue(true)
+    mocks.listOffline.mockResolvedValue([
+      createExerciseRecord({ clientUuid: 'exercise-1', serverId: 20 }),
+    ])
+    const page = mountPage()
+    await flushPromises()
+
+    expect(page.state.canUploadImage('exercise-1')).toBe(true)
+  })
+
+  it('線上模式：handleUploadImage 委派 exerciseAPI.uploadImage，成功後樂觀更新對應項目', async () => {
     mocks.shouldUseLocalMirror.value = false
     mocks.hasModule.mockReturnValue(true)
     mocks.uploadImage.mockResolvedValue({
@@ -648,5 +665,31 @@ describe('useExerciseLibraryPage（canUploadImage／handleUploadImage）', () =>
 
     expect(mocks.uploadImage).toHaveBeenCalledWith(1, expect.any(File))
     expect(page.exerciseList.value[0]?.image_url).toBe('/uploads/new.png')
+    expect(mocks.updateImageUrl).not.toHaveBeenCalled()
+  })
+
+  it('本機優先模式：handleUploadImage 換成真正的 serverId 上傳，成功後 patch 回本機鏡像', async () => {
+    mocks.shouldUseLocalMirror.value = true
+    mocks.hasModule.mockReturnValue(true)
+    mocks.listOffline.mockResolvedValue([
+      createExerciseRecord({ clientUuid: 'exercise-1', serverId: 20 }),
+    ])
+    mocks.uploadImage.mockResolvedValue({
+      result: true,
+      data: { id: 20, url: '/uploads/new.png', filename: 'photo.png' },
+    })
+    const page = mountPage()
+    await flushPromises()
+    const localId = page.state.exerciseList.value[0]?.id
+    if (localId === undefined) throw new Error('local exercise list is empty')
+
+    await page.state.handleUploadImage(
+      localId,
+      new File(['bytes'], 'photo.png', { type: 'image/png' }),
+    )
+
+    expect(mocks.uploadImage).toHaveBeenCalledWith(20, expect.any(File))
+    expect(mocks.updateImageUrl).toHaveBeenCalledWith('exercise-1', '/uploads/new.png')
+    expect(mocks.listOffline).toHaveBeenCalledTimes(2)
   })
 })
