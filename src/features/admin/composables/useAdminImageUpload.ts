@@ -2,7 +2,6 @@ import type { Ref } from 'vue'
 
 import type { ApiResponse } from '@/core/types'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
-import { validateImageUpload } from '@/core/utils/imageUpload'
 
 const IMAGE_OPERATION_IN_PROGRESS_MSG = '目前有圖片操作進行中，請稍後再試'
 
@@ -26,59 +25,25 @@ export interface UseAdminImageUploadReturn {
 /**
  * 後台「代表圖片上傳／同步至私人 Fork」共用邏輯。
  * 供 useAdminExercise / useAdminFood 共用，避免兩份幾乎相同的上傳/同步實作各自維護。
+ * 上傳本身的通用部分（防重疊、檔案驗證、樂觀更新）交給 useCatalogImageUpload；
+ * syncImages 是 admin 專屬功能，留在這裡並和上傳共用同一個「操作進行中」狀態。
  */
 export function useAdminImageUpload<
   TItem extends AdminImageUploadableItem,
   TUploadResult extends { url: string },
 >(api: AdminImageUploadApi<TUploadResult>, list: Ref<TItem[]>): UseAdminImageUploadReturn {
-  const isUploading = ref(false)
   const isSyncing = ref(false)
 
-  const isImageOperationInProgress = (): boolean => {
-    return isUploading.value || isSyncing.value
-  }
-
-  const uploadImage = async (id: number, file: File): Promise<boolean> => {
-    if (isImageOperationInProgress()) {
-      ElMessage.warning(IMAGE_OPERATION_IN_PROGRESS_MSG)
-      return false
-    }
-
-    const validationError = validateImageUpload(file)
-    if (validationError) {
-      ElMessage.warning(validationError)
-      return false
-    }
-
-    isUploading.value = true
-
-    try {
-      const res = await api.upload(id, file)
-
-      if (res.result) {
-        ElMessage.success('圖片上傳成功')
-
-        const item = list.value.find((item) => item.id === id)
-
-        if (item) {
-          item.image_url = res.data.url
-        }
-
-        return true
-      }
-
-      ElMessage.error(res.message || '圖片上傳失敗')
-      return false
-    } catch (error: unknown) {
-      showComposableApiErrorToast(error, '圖片上傳失敗')
-      return false
-    } finally {
-      isUploading.value = false
-    }
-  }
+  const { isUploading, uploadImage } = useCatalogImageUpload({
+    list,
+    upload: api.upload,
+    requireOnline: false,
+    isBusy: () => isSyncing.value,
+    busyMessage: IMAGE_OPERATION_IN_PROGRESS_MSG,
+  })
 
   const syncImages = async (id: number): Promise<void> => {
-    if (isImageOperationInProgress()) {
+    if (isUploading.value || isSyncing.value) {
       ElMessage.warning(IMAGE_OPERATION_IN_PROGRESS_MSG)
       return
     }

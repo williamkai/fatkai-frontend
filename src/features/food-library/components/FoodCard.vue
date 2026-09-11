@@ -12,12 +12,21 @@ const props = withDefaults(
     /** 離線模式下由外層算好「這筆能不能在本機直接刪除」，蓋過下方線上模式的 canDelete 判斷；
      *  線上模式不傳，維持既有的 creator/admin 判斷 */
     localDeletable?: boolean
+    /** 是否顯示「上傳代表圖片」的操作；由外層依模組權限計算（見 useFoodImageUpload
+     *  呼叫端）。與 isIconImageUrl 無關——預設圖示本身就是一張圖片，要用 food.image_url
+     *  是否有值判斷「有沒有自訂圖片」，不能用 isIconImageUrl 判斷 */
+    canUploadImage?: boolean
+    /** 是否有圖片上傳正在進行中（全域鎖，不分哪一筆）；true 時 disable 按鈕並提示，
+     *  避免使用者重複點擊觸發第二次選檔卻被 composable 內部靜默擋下、毫無視覺回饋 */
+    isUploadingImage?: boolean
   }>(),
   {
     icon: '/images/library/healthy-food.png',
     // Vue 對 optional boolean prop 完全沒傳時預設會 coerce 成 false，不是 undefined；
     // 這裡要保留三態語意（undefined = 走線上 canDelete 判斷），必須明確給 undefined 當預設值。
     localDeletable: undefined,
+    canUploadImage: false,
+    isUploadingImage: false,
   },
 )
 
@@ -26,10 +35,24 @@ const displayIcon = computed(() => {
 })
 
 const isIconImageUrl = computed(() => isIconImageUrlString(displayIcon.value))
+const hasCustomImage = computed(() => !!props.food.image_url)
+
 const emit = defineEmits<{
   (e: 'edit', food: FoodItem): void
   (e: 'delete', id: number): void
+  (e: 'upload-image', file: File): void
 }>()
+
+const fileInputRef = ref<HTMLInputElement | null>(null)
+const triggerUpload = (): void => {
+  fileInputRef.value?.click()
+}
+const onFileChange = (event: Event): void => {
+  const target = event.target as HTMLInputElement
+  const file = target.files?.[0]
+  if (file) emit('upload-image', file)
+  target.value = ''
+}
 
 const authStore = useAuthStore()
 const isPrivate = computed(() => !props.food.is_public)
@@ -75,7 +98,7 @@ const macroCalorieBarWidth = computed(() => {
   <BaseCard no-padding class="flex flex-col h-full group relative">
     <!-- 圖片區：底色襯底，圖片固定尺寸置中留白，不隨卡片寬度拉伸 -->
     <div class="bg-gray-50 dark:bg-zinc-900/40 relative flex items-center justify-center py-5">
-      <div class="w-22 h-22 rounded-xl overflow-hidden shrink-0 shadow-sm">
+      <div class="w-22 h-22 rounded-xl overflow-hidden shrink-0 shadow-sm relative">
         <el-image
           v-if="isIconImageUrl"
           :src="displayIcon"
@@ -91,6 +114,42 @@ const macroCalorieBarWidth = computed(() => {
         >
           {{ displayIcon }}
         </div>
+
+        <template v-if="canUploadImage">
+          <input
+            ref="fileInputRef"
+            type="file"
+            accept="image/*"
+            class="hidden"
+            @change="onFileChange"
+            @click.stop
+          />
+          <!-- 還沒有自訂圖片（顯示預設圖示）：整塊可點擊上傳，引導設定第一張圖 -->
+          <button
+            v-if="!hasCustomImage"
+            type="button"
+            aria-label="上傳代表圖片"
+            title="上傳代表圖片"
+            :disabled="isUploadingImage"
+            @click.stop="triggerUpload"
+            class="absolute inset-0 flex items-center justify-center bg-black/0 hover:bg-black/40 text-transparent hover:text-white transition-all disabled:cursor-not-allowed"
+          >
+            <el-icon class="text-2xl"><i-ep-upload /></el-icon>
+          </button>
+          <!-- 已有自訂圖片：角落小按鈕，不擋住點擊放大既有圖片的區域；桌面比照編輯/刪除，
+               預設淡出、group-hover 才顯示，手機維持常駐可點 -->
+          <button
+            v-else
+            type="button"
+            aria-label="更換代表圖片"
+            title="更換代表圖片"
+            :disabled="isUploadingImage"
+            @click.stop="triggerUpload"
+            class="absolute bottom-1 right-1 z-10 p-1.5 bg-white/90 dark:bg-zinc-800/90 text-gray-600 dark:text-gray-300 rounded-full shadow-sm hover:shadow-md hover:text-indigo-600 dark:hover:text-indigo-400 border border-gray-100 dark:border-zinc-700 transition-all active:scale-95 opacity-100 md:opacity-0 md:group-hover:opacity-100 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <el-icon class="text-sm"><i-ep-upload /></el-icon>
+          </button>
+        </template>
       </div>
 
       <!-- brand / private 標籤放在區塊右上角 -->

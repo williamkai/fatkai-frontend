@@ -11,6 +11,8 @@ export interface WorkoutSetItem {
   rest_seconds: number | null
   exercise_name: string | null
   exercise_part: string | null
+  /** 動作代表圖片網址；離線鏡像轉出的 WorkoutLogItem 目前不帶此欄位，一律為 undefined */
+  exercise_image_url?: string | null
 }
 
 export interface WorkoutLogItem {
@@ -97,7 +99,9 @@ export interface SessionExerciseItem {
   exercise_id: number
   name: string | null
   part: string
-  /** 新增動作時來自 ExerciseItem；歷史紀錄載入／匯入時後端快照沒有這欄位，一律為 null */
+  /** 新增動作時來自 ExerciseItem；歷史紀錄載入／匯入時優先用 WorkoutSetItem.exercise_image_url
+   *  （需後端已升級），沒有的話（離線鏡像來源、或後端未升級）退回本地動作目錄快取 join，見
+   *  useWorkoutSession.ts 的 fetchLocalImageUrlMap；兩者都查無資料時為 null */
   image_url?: string | null
   sets: SessionSet[]
 }

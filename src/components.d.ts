@@ -175,6 +175,7 @@ declare module 'vue' {
     IEpSort: typeof import('~icons/ep/sort')['default']
     IEpTimer: typeof import('~icons/ep/timer')['default']
     IEpTop: typeof import('~icons/ep/top')['default']
+    IEpUpload: typeof import('~icons/ep/upload')['default']
     IEpUser: typeof import('~icons/ep/user')['default']
     IEpView: typeof import('~icons/ep/view')['default']
     IEpWallet: typeof import('~icons/ep/wallet')['default']

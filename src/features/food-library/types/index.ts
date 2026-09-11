@@ -90,6 +90,12 @@ export interface UpdateFoodData {
   sodium?: number | null
 }
 
+export interface FoodImageUploadResult {
+  id: number
+  url: string
+  filename: string | null
+}
+
 export interface FoodQueryParams {
   keyword?: string
   page?: number

@@ -91,4 +91,57 @@ describe('FoodCard', () => {
     expect(bars[1]?.attributes('style')).toContain('width: 50%;')
     expect(bars[2]?.attributes('style')).toContain('width: 0%;')
   })
+
+  describe('canUploadImage', () => {
+    function mountUploadCard(overrides: Parameters<typeof createFood>[0] = {}, props = {}) {
+      return mount(FoodCard, {
+        props: { food: createFood(overrides), canUploadImage: true, ...props },
+        global: {
+          stubs: {
+            BaseCard: BaseCardStub,
+            BaseCardActions: BaseCardActionsStub,
+            FoodNameDisplay: FoodNameDisplayStub,
+          },
+        },
+      })
+    }
+
+    it('沒有自訂圖片時（預設圖示本身就是圖片）顯示整塊上傳入口，而不是更換按鈕', () => {
+      const wrapper = mountUploadCard({ image_url: null })
+
+      expect(wrapper.find('[aria-label="上傳代表圖片"]').exists()).toBe(true)
+      expect(wrapper.find('[aria-label="更換代表圖片"]').exists()).toBe(false)
+    })
+
+    it('已有自訂圖片時顯示更換按鈕，不是整塊上傳入口', () => {
+      const wrapper = mountUploadCard({ image_url: '/media/food.png' })
+
+      expect(wrapper.find('[aria-label="更換代表圖片"]').exists()).toBe(true)
+      expect(wrapper.find('[aria-label="上傳代表圖片"]').exists()).toBe(false)
+    })
+
+    it('canUploadImage 為 false 時完全不顯示上傳相關按鈕', () => {
+      const wrapper = mountCard(createFood({ image_url: null }))
+
+      expect(wrapper.find('[aria-label="上傳代表圖片"]').exists()).toBe(false)
+      expect(wrapper.find('[aria-label="更換代表圖片"]').exists()).toBe(false)
+    })
+
+    it('選取檔案後 emit upload-image', async () => {
+      const wrapper = mountUploadCard({ image_url: null })
+      const file = new File(['bytes'], 'photo.png', { type: 'image/png' })
+      const input = wrapper.get('input[type="file"]')
+      Object.defineProperty(input.element, 'files', { value: [file] })
+
+      await input.trigger('change')
+
+      expect(wrapper.emitted('upload-image')?.[0]).toEqual([file])
+    })
+
+    it('isUploadingImage 為 true 時上傳按鈕被 disable', () => {
+      const wrapper = mountUploadCard({ image_url: null }, { isUploadingImage: true })
+
+      expect(wrapper.find('[aria-label="上傳代表圖片"]').attributes('disabled')).toBeDefined()
+    })
+  })
 })

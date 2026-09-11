@@ -28,6 +28,8 @@ const mocks = vi.hoisted(() => ({
   // 刻意設成跟任何測試資料的 creatorId 都對不上（模擬 GET /v1/users/me 遺漏 id 欄位、
   // authStore.user.id 被 undefined 蓋掉的既有 bug），驗證 isMineLocally 不再依賴這個值。
   authUser: { id: undefined as number | undefined },
+  hasModule: vi.fn(),
+  uploadImage: vi.fn(),
 }))
 
 vi.mock('./useExerciseList', () => ({
@@ -64,7 +66,11 @@ vi.mock('@/core/offline/useModuleSyncMode', () => ({
 }))
 
 vi.mock('@/stores/auth', () => ({
-  useAuthStore: () => ({ user: mocks.authUser }),
+  useAuthStore: () => ({ user: mocks.authUser, hasModule: mocks.hasModule }),
+}))
+
+vi.mock('../api', () => ({
+  exerciseAPI: { uploadImage: mocks.uploadImage },
 }))
 
 vi.mock('element-plus', () => ({
@@ -591,5 +597,56 @@ describe('useExerciseLibraryPage（shouldReadLocalMirror = true：離線瀏覽�
     expect(result).toBe(false)
     expect(mocks.confirmAndDelete).not.toHaveBeenCalled()
     expect(mocks.removeByClientUuid).not.toHaveBeenCalled()
+  })
+})
+
+describe('useExerciseLibraryPage（canUploadImage／handleUploadImage）', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mocks.fetchExercises.mockResolvedValue(undefined)
+  })
+
+  it('本機優先模式一律不能上傳圖片，即使模組都已開通', async () => {
+    mocks.shouldUseLocalMirror.value = true
+    mocks.hasModule.mockReturnValue(true)
+    const page = mountPage()
+    await flushPromises()
+
+    expect(page.state.canUploadImage.value).toBe(false)
+  })
+
+  it('線上模式且 EXERCISE_LIB／FILES 都開通時可以上傳圖片', async () => {
+    mocks.shouldUseLocalMirror.value = false
+    mocks.hasModule.mockReturnValue(true)
+    const page = mountPage()
+    await flushPromises()
+
+    expect(page.state.canUploadImage.value).toBe(true)
+  })
+
+  it('線上模式但缺其中一個模組時不能上傳圖片', async () => {
+    mocks.shouldUseLocalMirror.value = false
+    mocks.hasModule.mockImplementation((code: string) => code === 'EXERCISE_LIB')
+    const page = mountPage()
+    await flushPromises()
+
+    expect(page.state.canUploadImage.value).toBe(false)
+  })
+
+  it('handleUploadImage 委派 exerciseAPI.uploadImage，成功後樂觀更新對應項目', async () => {
+    mocks.shouldUseLocalMirror.value = false
+    mocks.hasModule.mockReturnValue(true)
+    mocks.uploadImage.mockResolvedValue({
+      result: true,
+      data: { id: 9, url: '/uploads/new.png', filename: 'photo.png' },
+    })
+    const page = mountPage()
+    await flushPromises()
+    page.exerciseList.value = [createExercise({ id: 1 })]
+
+    await page.state.handleUploadImage(1, new File(['bytes'], 'photo.png', { type: 'image/png' }))
+
+    expect(mocks.uploadImage).toHaveBeenCalledWith(1, expect.any(File))
+    expect(page.exerciseList.value[0]?.image_url).toBe('/uploads/new.png')
   })
 })

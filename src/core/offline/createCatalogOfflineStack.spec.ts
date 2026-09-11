@@ -382,5 +382,29 @@ describe('createCatalogOfflineStack', () => {
       expect(state.isSyncing.value).toBe(false)
       unmount()
     })
+
+    it('listOfflineByServerIds 依 serverId 索引查詢，不做全表掃描（FE-DEBT-03 回歸測試）', async () => {
+      const stack = buildStack()
+      mocks.sync.mockResolvedValueOnce({
+        result: true,
+        data: {
+          items: [
+            syncItem({ client_uuid: 'c-1', id: 1 }),
+            syncItem({ client_uuid: 'c-2', id: 2 }),
+            syncItem({ client_uuid: 'c-3', id: 3 }),
+          ],
+        },
+      })
+      await stack.syncFromServer()
+      const { state, unmount } = mountSync(stack)
+      await flushPromises()
+
+      expect((await state.listOfflineByServerIds([])).length).toBe(0)
+
+      const result = await state.listOfflineByServerIds([1, 3])
+      expect(result.map((r) => r.serverId).sort()).toEqual([1, 3])
+
+      unmount()
+    })
   })
 })

@@ -9,6 +9,7 @@ import { useWorkoutSession, type UseWorkoutSessionReturn } from './useWorkoutSes
 const mocks = vi.hoisted(() => ({
   success: vi.fn(),
   warning: vi.fn(),
+  listOfflineByServerIds: vi.fn(),
 }))
 
 vi.mock('element-plus', () => ({
@@ -16,6 +17,12 @@ vi.mock('element-plus', () => ({
     success: mocks.success,
     warning: mocks.warning,
   },
+}))
+
+vi.mock('@/features/exercise-library/composables/useExerciseCatalogSync', () => ({
+  useExerciseCatalogSync: () => ({
+    listOfflineByServerIds: mocks.listOfflineByServerIds,
+  }),
 }))
 
 function createExercise(overrides: Partial<ExerciseItem> = {}): ExerciseItem {
@@ -97,6 +104,7 @@ function mountWorkoutSession(): MountedWorkoutSession {
 describe('useWorkoutSession', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mocks.listOfflineByServerIds.mockResolvedValue([])
     vi.useFakeTimers()
     vi.setSystemTime(new Date('2026-07-25T04:00:00Z'))
   })
@@ -158,18 +166,27 @@ describe('useWorkoutSession', () => {
     unmount()
   })
 
-  it('載入歷史依 set_order 排序分組；匯入時 rest 歸零且保留自訂標題', () => {
+  it('載入歷史依 set_order 排序分組；匯入時 rest 歸零且保留自訂標題', async () => {
+    mocks.listOfflineByServerIds.mockResolvedValue([
+      { serverId: 1, imageUrl: 'http://example.com/squat.png' },
+    ])
     const { state, unmount } = mountWorkoutSession()
     const log = createWorkoutLog()
 
-    state.loadFromLog(log)
+    await state.loadFromLog(log)
+    // 回歸測試：改用 listOfflineByServerIds 依 serverId 索引查詢，只查缺圖片的 exercise id，
+    // 不再對整個本地目錄鏡像表做全表掃描（FE-DEBT-03）。
+    expect(mocks.listOfflineByServerIds).toHaveBeenCalledWith([1, 2])
     expect(state.activeExercises.value.map((exercise) => exercise.exercise_id)).toEqual([1, 2])
     expect(state.activeExercises.value[0]?.sets.map((set) => set.set_order)).toEqual([1, 2])
     expect(state.title.value).toBe('腿部訓練')
+    // exercise_id 1 在本地目錄快取查得到 → 補上 image_url；exercise_id 2 查不到 → 維持 null
+    expect(state.activeExercises.value[0]?.image_url).toBe('http://example.com/squat.png')
+    expect(state.activeExercises.value[1]?.image_url).toBeNull()
 
     state.resetSession()
     state.title.value = '我的組合'
-    state.importFromHistory(log)
+    await state.importFromHistory(log)
 
     expect(state.title.value).toBe('我的組合')
     expect(
@@ -178,6 +195,72 @@ describe('useWorkoutSession', () => {
       ),
     ).toEqual([0, 0, 0])
     expect(mocks.success).toHaveBeenCalledWith('歷史課表匯入成功')
+    unmount()
+  })
+
+  it('exercise_image_url 由後端 API 提供時優先採用，且不觸發本地目錄快取查詢', async () => {
+    const { state, unmount } = mountWorkoutSession()
+    const log = createWorkoutLog({
+      sets: [
+        { ...createSet(2, 1, '深蹲', 2), exercise_image_url: 'http://example.com/squat-api.png' },
+        { ...createSet(1, 1, '深蹲', 1), exercise_image_url: 'http://example.com/squat-api.png' },
+        // 動作本身沒有設定圖片：API 明確給 null，不該被本地快取覆蓋，也不該觸發本地查詢
+        { ...createSet(3, 2, '硬舉', 3), exercise_image_url: null },
+      ],
+    })
+
+    await state.loadFromLog(log)
+
+    expect(state.activeExercises.value[0]?.image_url).toBe('http://example.com/squat-api.png')
+    expect(state.activeExercises.value[1]?.image_url).toBeNull()
+    expect(mocks.listOfflineByServerIds).not.toHaveBeenCalled()
+    unmount()
+  })
+
+  it('本地目錄快取查詢失敗時靜默退回部位圖示，不讓 loadFromLog 整個 reject', async () => {
+    // 回歸測試：loadFromLog 是從 WorkoutSessionManager.vue 用 void 呼叫的 fire-and-forget，
+    // 若這裡 reject 會變成 unhandled rejection、畫面靜默不顯示任何動作，且完全沒有錯誤提示。
+    mocks.listOfflineByServerIds.mockRejectedValue(new Error('IndexedDB blocked'))
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { state, unmount } = mountWorkoutSession()
+    const log = createWorkoutLog()
+
+    await expect(state.loadFromLog(log)).resolves.toBeUndefined()
+
+    expect(state.activeExercises.value.map((exercise) => exercise.exercise_id)).toEqual([1, 2])
+    expect(state.activeExercises.value[0]?.image_url).toBeNull()
+    expect(consoleErrorSpy).toHaveBeenCalledWith(
+      '讀取本地動作目錄快取失敗，動作圖片將退回部位圖示',
+      expect.any(Error),
+    )
+    consoleErrorSpy.mockRestore()
+    unmount()
+  })
+
+  it('快速連續呼叫 loadFromLog 時，較舊呼叫晚於較新呼叫完成不應覆蓋畫面', async () => {
+    // 回歸測試：WorkoutSessionManager.vue 用 void loadFromLog(...) fire-and-forget 呼叫，
+    // 快速切換編輯不同訓練紀錄時，較舊呼叫的本地圖片查詢理論上可能晚於較新呼叫完成，
+    // 若沒有 request id 保護，舊資料會覆蓋掉畫面上較新的資料。
+    let resolveFirst: (records: { serverId: number; imageUrl: string | null }[]) => void = () => {}
+    let resolveSecond: (records: { serverId: number; imageUrl: string | null }[]) => void = () => {}
+    mocks.listOfflineByServerIds
+      .mockImplementationOnce(() => new Promise((resolve) => (resolveFirst = resolve)))
+      .mockImplementationOnce(() => new Promise((resolve) => (resolveSecond = resolve)))
+
+    const { state, unmount } = mountWorkoutSession()
+    const logA = createWorkoutLog({ title: 'A 課表', sets: [createSet(1, 1, '深蹲', 1)] })
+    const logB = createWorkoutLog({ title: 'B 課表', sets: [createSet(2, 2, '硬舉', 1)] })
+
+    const callA = state.loadFromLog(logA)
+    const callB = state.loadFromLog(logB)
+
+    resolveSecond([])
+    await callB
+    resolveFirst([])
+    await callA
+
+    expect(state.title.value).toBe('B 課表')
+    expect(state.activeExercises.value.map((exercise) => exercise.exercise_id)).toEqual([2])
     unmount()
   })
 

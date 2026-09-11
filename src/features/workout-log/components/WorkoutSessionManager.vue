@@ -90,7 +90,7 @@ watch(
       if (props.editData) {
         mode.value = 'edit'
         stopTimer()
-        loadFromLog(props.editData)
+        void loadFromLog(props.editData)
 
         const start = new Date(props.editData.start_time)
         const end = props.editData.end_time ? new Date(props.editData.end_time) : new Date()
@@ -147,7 +147,7 @@ const handleAddExercise = (ex: ExerciseItem): void => {
 }
 
 const handleImportHistory = (log: WorkoutLogItem): void => {
-  importFromHistory(log)
+  void importFromHistory(log)
   showHistorySelector.value = false
 }
 

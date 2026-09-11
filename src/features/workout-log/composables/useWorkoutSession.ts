@@ -6,6 +6,7 @@ import {
   encodeLocalYmdAndTimeToApiIsoUtc,
   resolveManualEndDateYmd,
 } from '@/core/utils/date'
+import { useExerciseCatalogSync } from '@/features/exercise-library/composables/useExerciseCatalogSync'
 import type { ExerciseItem } from '@/features/exercise-library/types'
 import type { CreateWorkoutLogData, SessionExerciseItem, WorkoutLogItem } from '../types'
 
@@ -29,8 +30,8 @@ export interface UseWorkoutSessionReturn {
   addSet: (exerciseIndex: number) => void
   removeSet: (exerciseIndex: number, setIndex: number) => void
   removeExercise: (index: number) => void
-  loadFromLog: (log: WorkoutLogItem, isImport?: boolean) => void
-  importFromHistory: (log: WorkoutLogItem) => void
+  loadFromLog: (log: WorkoutLogItem, isImport?: boolean) => Promise<void>
+  importFromHistory: (log: WorkoutLogItem) => Promise<void>
   startTimer: () => void
   stopTimer: () => void
   resetSession: () => void
@@ -38,8 +39,45 @@ export interface UseWorkoutSessionReturn {
 }
 
 export function useWorkoutSession(): UseWorkoutSessionReturn {
+  const exerciseCatalogSync = useExerciseCatalogSync()
+
+  /**
+   * 動作圖片來源優先順序：
+   * 1) WorkoutSetItem.exercise_image_url——後端已升級（joinedload Exercise.image_file）時的權威
+   *    來源，這批資料只要是線上 API 抓的就一律會有這個 key（值可能是 null，代表動作本身沒有圖片）。
+   * 2) 本地動作目錄快取（exercise_catalog_mirror）join——PWA 離線 failover 時資料改讀本地
+   *    workout session 鏡像，那份快照從未存過圖片欄位，API 也不會被呼叫，只能靠這條路徑補；
+   *    後端尚未升級的過渡期也靠這條路徑。不打 /v1/exercises/{id}，避免匯入一次歷史訓練（可能好幾
+   *    種不同動作）就要發好幾次請求。
+   * 只在第 1 項缺欄位（undefined，代表後端沒給這個 key）的動作才查本地，全部動作都已有 API 欄位時
+   * 完全不觸發這次 IndexedDB 查詢。兩者都查無資料時 image_url 為 null，畫面退回部位圖示。
+   */
+  const fetchLocalImageUrlMap = async (
+    exerciseIds: number[],
+  ): Promise<Map<number, string | null>> => {
+    const uniqueIds = new Set(exerciseIds)
+    if (uniqueIds.size === 0) return new Map()
+    // 這是錦上添花的圖片補齊，不是使用者主動觸發的操作：本地 IndexedDB 查詢失敗（例如私密
+    // 瀏覽模式、儲存空間配額問題）時不該讓整個 loadFromLog 連帶失敗、動作列表也顯示不出來，
+    // 靜默退回查無資料（部位圖示）即可，只留 console 記錄方便事後追查。
+    try {
+      const records = await exerciseCatalogSync.listOfflineByServerIds(Array.from(uniqueIds))
+      const map = new Map<number, string | null>()
+      records.forEach((record) => {
+        if (record.serverId !== null) {
+          map.set(record.serverId, record.imageUrl)
+        }
+      })
+      return map
+    } catch (error: unknown) {
+      console.error('讀取本地動作目錄快取失敗，動作圖片將退回部位圖示', error)
+      return new Map()
+    }
+  }
+
   let tempIdCounter = 0
   const nextTempId = () => ++tempIdCounter
+  let loadFromLogRequestId = 0
   const title = ref('日常訓練')
   const note = ref('')
   const activeExercises = ref<SessionExerciseItem[]>([])
@@ -103,28 +141,48 @@ export function useWorkoutSession(): UseWorkoutSessionReturn {
     activeExercises.value.splice(index, 1)
   }
 
-  const loadFromLog = (log: WorkoutLogItem, isImport: boolean = false) => {
-    if (!isImport || title.value === '日常訓練' || title.value === '') {
-      title.value = log.title ?? ''
-    }
-    if (!isImport || !note.value) {
-      note.value = log.note ?? ''
-    }
+  const loadFromLog = async (log: WorkoutLogItem, isImport: boolean = false): Promise<void> => {
+    // 快速連續切換編輯不同訓練紀錄時，較舊呼叫的 fetchLocalImageUrlMap 可能晚於新呼叫完成；
+    // 用遞增 request id 判斷「我是不是最新那次呼叫」，不是就放棄寫入，避免舊資料覆蓋新資料。
+    const requestId = ++loadFromLogRequestId
     const sortedSets = [...log.sets].sort((a, b) => {
       const orderA = a.set_order ?? a.id
       const orderB = b.set_order ?? b.id
       return orderA - orderB
     })
 
+    const exerciseIdsMissingApiImage = Array.from(
+      new Set(
+        sortedSets
+          .filter((set) => set.exercise_image_url === undefined)
+          .map((set) => set.exercise_id),
+      ),
+    )
+    const localImageUrlByExerciseId = await fetchLocalImageUrlMap(exerciseIdsMissingApiImage)
+
+    if (requestId !== loadFromLogRequestId) return
+
+    if (!isImport || title.value === '日常訓練' || title.value === '') {
+      title.value = log.title ?? ''
+    }
+    if (!isImport || !note.value) {
+      note.value = log.note ?? ''
+    }
+
     const groups = new Map<number, SessionExerciseItem>()
     sortedSets.forEach((set) => {
       const exId = set.exercise_id
       if (!groups.has(exId)) {
+        const imageUrl =
+          set.exercise_image_url !== undefined
+            ? set.exercise_image_url
+            : (localImageUrlByExerciseId.get(exId) ?? null)
         groups.set(exId, {
           _tempId: nextTempId(),
           exercise_id: exId,
           name: set.exercise_name,
           part: set.exercise_part ?? '',
+          image_url: imageUrl,
           sets: [],
         })
       }
@@ -145,12 +203,12 @@ export function useWorkoutSession(): UseWorkoutSessionReturn {
     }
   }
 
-  const importFromHistory = (log: WorkoutLogItem) => {
+  const importFromHistory = async (log: WorkoutLogItem): Promise<void> => {
     if (totalSetCount.value + log.sets.length > WORKOUT_SETS_MAX_PER_SESSION) {
       ElMessage.warning(`單次訓練最多 ${WORKOUT_SETS_MAX_PER_SESSION} 組，匯入後將超過上限`)
       return
     }
-    loadFromLog(log, true)
+    await loadFromLog(log, true)
     ElMessage.success('歷史課表匯入成功')
   }
 
