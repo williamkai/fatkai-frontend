@@ -121,6 +121,9 @@ export interface CatalogOfflineStack<TRecord extends { syncStatus: string }, TIn
   upsertFromServer: (record: TRecord) => Promise<void>
   removeRecord: (clientUuid: string) => Promise<void>
   updateLocalFields: (clientUuid: string, fields: Partial<TInput>) => Promise<void>
+  /** 上傳代表圖片成功後，把回傳的 URL patch 回本機鏡像那一列；imageUrl 不屬於 TInput
+   *  （只有 pull sync／建立時才會寫入），所以獨立一支，不能沿用 updateLocalFields。 */
+  updateImageUrl: (clientUuid: string, imageUrl: string) => Promise<void>
   pushDraft: (draft: TRecord) => Promise<CatalogPushOutcome>
   resolveServerId: (clientUuid: string) => Promise<number | null>
   /** numericId > 0：真正的伺服器 id，直接依 serverId 查列；< 0：`localIdFromClientUuid` 合成 id，
@@ -205,6 +208,13 @@ export function createCatalogOfflineStack<
   const updateLocalFields = async (clientUuid: string, fields: Partial<TInput>): Promise<void> => {
     await config.table.update(clientUuid, {
       ...fields,
+      updatedAt: new Date().toISOString(),
+    } as never)
+  }
+
+  const updateImageUrl = async (clientUuid: string, imageUrl: string): Promise<void> => {
+    await config.table.update(clientUuid, {
+      imageUrl,
       updatedAt: new Date().toISOString(),
     } as never)
   }
@@ -393,6 +403,7 @@ export function createCatalogOfflineStack<
     upsertFromServer: tableHelpers.upsertFromServer,
     removeRecord: tableHelpers.removeRecord,
     updateLocalFields,
+    updateImageUrl,
     pushDraft,
     resolveServerId,
     resolveByNumericId,

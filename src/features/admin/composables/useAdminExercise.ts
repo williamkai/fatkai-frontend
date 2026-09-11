@@ -14,7 +14,7 @@ export interface UseAdminExerciseReturn {
   fetchData: () => Promise<void>
   handleSearch: () => void
   changePage: (page: number) => void
-  uploadImage: (id: number, file: File) => Promise<boolean>
+  uploadImage: (id: number, file: File) => Promise<string | null>
   syncImages: (id: number) => Promise<void>
 }
 

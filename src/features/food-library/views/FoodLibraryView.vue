@@ -95,7 +95,7 @@ const viewMode = ref<'grid' | 'list'>('grid')
             <FoodCard
               :food="food"
               :local-deletable="localDeleteVisibility(food.client_uuid)"
-              :can-upload-image="canUploadImage"
+              :can-upload-image="canUploadImage(food.client_uuid)"
               :is-uploading-image="isUploadingImage"
               @edit="openEdit"
               @delete="handleDelete"
@@ -112,7 +112,7 @@ const viewMode = ref<'grid' | 'list'>('grid')
             <FoodListItem
               :food="food"
               :local-deletable="localDeleteVisibility(food.client_uuid)"
-              :can-upload-image="canUploadImage"
+              :can-upload-image="canUploadImage(food.client_uuid)"
               :is-uploading-image="isUploadingImage"
               @edit="openEdit"
               @delete="handleDelete"

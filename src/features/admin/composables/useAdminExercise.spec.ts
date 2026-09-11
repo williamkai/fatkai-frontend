@@ -116,7 +116,7 @@ describe('useAdminExercise', () => {
     const second = await state.uploadImage(3, new File(['b'], 'b.png'))
 
     expect(state.isUploading.value).toBe(true)
-    expect(second).toBe(false)
+    expect(second).toBeNull()
     expect(mocks.upload).toHaveBeenCalledTimes(1)
     expect(mocks.warning).toHaveBeenCalledWith('目前有圖片操作進行中，請稍後再試')
 
@@ -136,10 +136,10 @@ describe('useAdminExercise', () => {
 
     await expect(
       state.uploadImage(3, new File(['a'], 'a.png', { type: 'image/png' })),
-    ).resolves.toBe(false)
+    ).resolves.toBeNull()
     await expect(
       state.uploadImage(3, new File(['b'], 'b.png', { type: 'image/png' })),
-    ).resolves.toBe(false)
+    ).resolves.toBeNull()
 
     expect(mocks.error).toHaveBeenCalledWith('格式不支援')
     expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(
@@ -154,14 +154,14 @@ describe('useAdminExercise', () => {
 
     await expect(
       state.uploadImage(3, new File(['a'], 'a.txt', { type: 'text/plain' })),
-    ).resolves.toBe(false)
+    ).resolves.toBeNull()
     expect(mocks.warning).toHaveBeenCalledWith('僅支援 JPEG、PNG、GIF、WebP 圖片')
     expect(mocks.upload).not.toHaveBeenCalled()
 
     const oversized = new File([new Uint8Array(51 * 1024 * 1024)], 'big.png', {
       type: 'image/png',
     })
-    await expect(state.uploadImage(3, oversized)).resolves.toBe(false)
+    await expect(state.uploadImage(3, oversized)).resolves.toBeNull()
     expect(mocks.warning).toHaveBeenCalledWith('圖片大小超過限制（最大 50 MB）')
     expect(mocks.upload).not.toHaveBeenCalled()
     unmount()

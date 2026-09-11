@@ -79,7 +79,7 @@ describe('useFoodImageUpload', () => {
     const list = ref<FoodItem[]>([createFoodItem()])
     const { uploadImage } = useFoodImageUpload(list)
 
-    await expect(uploadImage(1, createImageFile())).resolves.toBe(false)
+    await expect(uploadImage(1, createImageFile())).resolves.toBeNull()
 
     expect(mocks.uploadImage).not.toHaveBeenCalled()
     expect(mocks.warning).toHaveBeenCalledWith('離線狀態無法上傳圖片，請連上網路後再試')
@@ -89,7 +89,7 @@ describe('useFoodImageUpload', () => {
     const list = ref<FoodItem[]>([createFoodItem()])
     const { uploadImage } = useFoodImageUpload(list)
 
-    await expect(uploadImage(1, createImageFile('bad.svg', 'image/svg+xml'))).resolves.toBe(false)
+    await expect(uploadImage(1, createImageFile('bad.svg', 'image/svg+xml'))).resolves.toBeNull()
 
     expect(mocks.uploadImage).not.toHaveBeenCalled()
   })
@@ -111,7 +111,7 @@ describe('useFoodImageUpload', () => {
     await Promise.resolve()
     expect(isUploading.value).toBe(true)
 
-    await expect(uploadImage(1, createImageFile())).resolves.toBe(false)
+    await expect(uploadImage(1, createImageFile())).resolves.toBeNull()
     expect(mocks.warning).toHaveBeenCalledWith('目前有圖片上傳進行中，請稍後再試')
     expect(mocks.uploadImage).toHaveBeenCalledTimes(1)
 
@@ -127,7 +127,7 @@ describe('useFoodImageUpload', () => {
     const list = ref<FoodItem[]>([createFoodItem({ id: 1 }), createFoodItem({ id: 2 })])
     const { uploadImage } = useFoodImageUpload(list)
 
-    await expect(uploadImage(1, createImageFile())).resolves.toBe(true)
+    await expect(uploadImage(1, createImageFile())).resolves.toBe('/uploads/chicken.png')
 
     expect(mocks.uploadImage).toHaveBeenCalledWith(1, expect.any(File))
     expect(list.value[0]?.image_url).toBe('/uploads/chicken.png')
@@ -144,7 +144,7 @@ describe('useFoodImageUpload', () => {
     const list = ref<FoodItem[]>([createFoodItem()])
     const { uploadImage } = useFoodImageUpload(list)
 
-    await expect(uploadImage(1, createImageFile())).resolves.toBe(false)
+    await expect(uploadImage(1, createImageFile())).resolves.toBeNull()
 
     expect(list.value[0]?.image_url).toBeNull()
     expect(mocks.error).toHaveBeenCalledWith('只能管理自己 Fork 的代表圖片')
@@ -156,7 +156,7 @@ describe('useFoodImageUpload', () => {
     const list = ref<FoodItem[]>([createFoodItem()])
     const { uploadImage } = useFoodImageUpload(list)
 
-    await expect(uploadImage(1, createImageFile())).resolves.toBe(false)
+    await expect(uploadImage(1, createImageFile())).resolves.toBeNull()
 
     expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(apiError, '圖片上傳失敗')
   })

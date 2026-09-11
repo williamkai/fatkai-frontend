@@ -96,7 +96,7 @@ const viewMode = ref<'grid' | 'list'>('grid')
             <ExerciseCard
               :exercise="item"
               :local-deletable="localDeleteVisibility(item.client_uuid)"
-              :can-upload-image="canUploadImage"
+              :can-upload-image="canUploadImage(item.client_uuid)"
               :is-uploading-image="isUploadingImage"
               @edit="openEdit"
               @delete="handleDelete"
@@ -113,7 +113,7 @@ const viewMode = ref<'grid' | 'list'>('grid')
             <ExerciseListItem
               :exercise="item"
               :local-deletable="localDeleteVisibility(item.client_uuid)"
-              :can-upload-image="canUploadImage"
+              :can-upload-image="canUploadImage(item.client_uuid)"
               :is-uploading-image="isUploadingImage"
               @edit="openEdit"
               @delete="handleDelete"

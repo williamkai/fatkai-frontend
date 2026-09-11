@@ -18,7 +18,7 @@ export interface AdminImageUploadApi<TUploadResult extends { url: string }> {
 export interface UseAdminImageUploadReturn {
   isUploading: Ref<boolean>
   isSyncing: Ref<boolean>
-  uploadImage: (id: number, file: File) => Promise<boolean>
+  uploadImage: (id: number, file: File) => Promise<string | null>
   syncImages: (id: number) => Promise<void>
 }
 
