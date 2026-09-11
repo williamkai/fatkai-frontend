@@ -1,5 +1,5 @@
 import { mount, type VueWrapper } from '@vue/test-utils'
-import { defineComponent, h, ref } from 'vue'
+import { computed, defineComponent, h, ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { UseNoteListReturn } from '../composables/useNoteList'
 import { createNoteListRead } from '../test/fixtures'
@@ -8,10 +8,16 @@ import NoteListView from './NoteListView.vue'
 const mocks = vi.hoisted(() => ({
   push: vi.fn(),
   useNoteList: vi.fn(),
+  useUserPreferences: vi.fn(),
+  ensurePreferencesLoaded: vi.fn(async (): Promise<void> => undefined),
 }))
 
 vi.mock('../composables/useNoteList', () => ({
   useNoteList: mocks.useNoteList,
+}))
+
+vi.mock('@/features/user/composables/useUserPreferences', () => ({
+  useUserPreferences: mocks.useUserPreferences,
 }))
 
 vi.mock('vue-router', () => ({
@@ -39,28 +45,19 @@ const NoteCardStub = defineComponent({
   name: 'NoteCard',
   props: {
     note: { type: Object, required: true },
+    to: { type: Object, required: true },
   },
-  emits: ['click', 'delete'],
+  emits: ['delete'],
   setup(props, { emit }) {
     return () =>
-      h('div', [
-        h(
-          'button',
-          {
-            'data-test': 'open-note',
-            onClick: () => emit('click'),
-          },
-          'open',
-        ),
-        h(
-          'button',
-          {
-            'data-test': 'delete-note',
-            onClick: () => emit('delete', props.note),
-          },
-          'delete',
-        ),
-      ])
+      h(
+        'button',
+        {
+          'data-test': 'delete-note',
+          onClick: () => emit('delete', props.note),
+        },
+        'delete',
+      )
   },
 })
 
@@ -93,6 +90,7 @@ const ToolbarStub = defineComponent({
           'search',
         ),
         slots['search-append']?.(),
+        slots.bottom?.(),
       ])
   },
 })
@@ -115,8 +113,14 @@ function createState(): UseNoteListReturn {
   }
 }
 
-function mountView(state: UseNoteListReturn): VueWrapper {
+function mountView(state: UseNoteListReturn, tagShortcuts: string[] = []): VueWrapper {
   mocks.useNoteList.mockReturnValue(state)
+  mocks.useUserPreferences.mockReturnValue({
+    dietSearchKeywords: computed(() => []),
+    noteTagShortcuts: computed(() => tagShortcuts),
+    isLoading: ref(false),
+    ensureLoaded: mocks.ensurePreferencesLoaded,
+  })
   return mount(NoteListView, {
     global: {
       stubs: {
@@ -150,22 +154,20 @@ describe('NoteListView', () => {
     expect(mocks.push).toHaveBeenCalledWith({ name: 'NoteCreate' })
   })
 
-  it('卡片開啟 detail、刪除委派 composable，搜尋與分頁委派對應 action', async () => {
+  it('卡片連到 detail 路由、刪除委派 composable，搜尋與分頁委派對應 action', async () => {
     const note = createNoteListRead({ id: 9 })
     const state = createState()
     state.notes.value = [note]
     state.total.value = 13
     const wrapper = mountView(state)
+    const card = wrapper.getComponent(NoteCardStub)
 
-    await wrapper.get('[data-test="open-note"]').trigger('click')
+    expect(card.props('to')).toEqual({ name: 'NoteDetail', params: { id: 9 } })
+
     await wrapper.get('[data-test="delete-note"]').trigger('click')
     await wrapper.get('[data-test="search"]').trigger('click')
     await wrapper.get('[data-test="change-page"]').trigger('click')
 
-    expect(mocks.push).toHaveBeenCalledWith({
-      name: 'NoteDetail',
-      params: { id: 9 },
-    })
     expect(state.handleDelete).toHaveBeenCalledWith(note)
     expect(state.handleSearch).toHaveBeenCalledTimes(1)
     expect(state.fetchNotes).toHaveBeenCalledTimes(1)
@@ -180,5 +182,25 @@ describe('NoteListView', () => {
     await tagInput.trigger('keyup.enter')
 
     expect(state.handleTagFilter).toHaveBeenCalledWith('讀書筆記')
+  })
+
+  it('未設定標籤快篩時不顯示快篩列', () => {
+    const wrapper = mountView(createState(), [])
+
+    expect(wrapper.findAll('button').some((btn) => btn.text() === '#讀書筆記')).toBe(false)
+  })
+
+  it('點擊標籤快篩委派 handleTagFilter；再次點擊同一個標籤會清除篩選', async () => {
+    const state = createState()
+    const wrapper = mountView(state, ['讀書筆記', '旅行'])
+
+    const chip = wrapper.findAll('button').find((btn) => btn.text() === '#讀書筆記')
+    await chip!.trigger('click')
+    expect(state.handleTagFilter).toHaveBeenCalledWith('讀書筆記')
+
+    state.queryParams.tag = '讀書筆記'
+    await wrapper.vm.$nextTick()
+    await chip!.trigger('click')
+    expect(state.handleTagFilter).toHaveBeenLastCalledWith('')
   })
 })

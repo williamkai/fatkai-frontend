@@ -1,8 +1,18 @@
 import { mount, type VueWrapper } from '@vue/test-utils'
-import { defineComponent } from 'vue'
+import { defineComponent, h } from 'vue'
 import { describe, expect, it } from 'vitest'
 import { createNoteListRead } from '../test/fixtures'
 import NoteCard from './NoteCard.vue'
+
+const RouterLinkStub = defineComponent({
+  name: 'RouterLink',
+  props: {
+    to: { type: [String, Object], required: true },
+  },
+  setup(props, { slots }) {
+    return () => h('a', { href: JSON.stringify(props.to) }, slots.default?.())
+  },
+})
 
 const BaseCardStub = defineComponent({
   template: '<div><slot /></div>',
@@ -17,10 +27,12 @@ function mountCard(showDelete = true): VueWrapper {
         tags: ['一', '二', '三'],
         visibility: 'public',
       }),
+      to: { name: 'NoteDetail', params: { id: 1 } },
       showDelete,
     },
     global: {
       stubs: {
+        RouterLink: RouterLinkStub,
         BaseCard: BaseCardStub,
         ElIcon: defineComponent({ template: '<span><slot /></span>' }),
         IEpDelete: true,
@@ -40,21 +52,15 @@ describe('NoteCard', () => {
     expect(wrapper.get('img').attributes('alt')).toBe('鍵盤筆記封面')
   })
 
-  it.each(['click', 'keydown.enter', 'keydown.space'])(
-    '卡片可用 %s 開啟詳情',
-    async (eventName) => {
-      const wrapper = mountCard()
-      const card = wrapper.get('[role="button"]')
+  it('卡片是連到指定路由的真實連結，具備可辨識名稱（讓 ctrl/cmd+click 能原生開新分頁）', () => {
+    const wrapper = mountCard()
+    const link = wrapper.get('a')
 
-      await card.trigger(eventName)
+    expect(link.attributes('href')).toBe(JSON.stringify({ name: 'NoteDetail', params: { id: 1 } }))
+    expect(link.attributes('aria-label')).toBe('查看筆記：鍵盤筆記')
+  })
 
-      expect(wrapper.emitted('click')).toHaveLength(1)
-      expect(card.attributes('tabindex')).toBe('0')
-      expect(card.attributes('aria-label')).toBe('查看筆記：鍵盤筆記')
-    },
-  )
-
-  it('刪除按鈕有明確名稱、只 emit delete 且不觸發卡片 click', async () => {
+  it('刪除按鈕有明確名稱且只 emit delete', async () => {
     const wrapper = mountCard()
 
     await wrapper.get('button[aria-label="刪除筆記：鍵盤筆記"]').trigger('click')
@@ -62,7 +68,6 @@ describe('NoteCard', () => {
     expect(wrapper.emitted('delete')?.[0]?.[0]).toMatchObject({
       title: '鍵盤筆記',
     })
-    expect(wrapper.emitted('click')).toBeUndefined()
   })
 
   it('公開列表可隱藏私人刪除操作', () => {

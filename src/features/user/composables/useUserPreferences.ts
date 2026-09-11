@@ -10,12 +10,14 @@ import {
   hasPreferencesSession,
   preferencesState,
   resolveDietSearchKeywords,
+  resolveNoteTagShortcuts,
   syncFromUserDetail,
   tryLoadPreferencesFromCache,
 } from './userPreferencesSession'
 
 export interface UseUserPreferencesReturn {
   dietSearchKeywords: ComputedRef<string[]>
+  noteTagShortcuts: ComputedRef<string[]>
   isLoading: Ref<boolean>
   ensureLoaded: () => Promise<void>
 }
@@ -24,6 +26,7 @@ export function useUserPreferences(): UseUserPreferencesReturn {
   const isLoading = ref(false)
 
   const dietSearchKeywords = computed(() => resolveDietSearchKeywords(preferencesState.value))
+  const noteTagShortcuts = computed(() => resolveNoteTagShortcuts(preferencesState.value))
 
   const ensureLoaded = async (): Promise<void> => {
     const authStore = useAuthStore()
@@ -51,6 +54,7 @@ export function useUserPreferences(): UseUserPreferencesReturn {
 
   return {
     dietSearchKeywords,
+    noteTagShortcuts,
     isLoading,
     ensureLoaded,
   }

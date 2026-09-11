@@ -3,6 +3,7 @@ import {
   DIET_SEARCH_KEYWORD_MAX,
   DIET_SEARCH_KEYWORD_MAX_LEN,
 } from '../constants/dietSearchKeywords'
+import { NOTE_TAG_SHORTCUT_MAX, NOTE_TAG_SHORTCUT_MAX_LEN } from '../constants/noteTagShortcuts'
 import type { UserDetail, UserPreferences } from '../types'
 
 export const preferencesState = ref<UserPreferences | null>(null)
@@ -25,6 +26,11 @@ export function resolveDietSearchKeywords(prefs: UserPreferences | null | undefi
   const custom = prefs?.diet_log?.search_keywords?.filter((keyword) => keyword.trim()) ?? []
   if (custom.length > 0) return [...custom]
   return [...DEFAULT_DIET_SEARCH_KEYWORDS]
+}
+
+/** 筆記標籤快篩沒有通用預設值，使用者未自訂時回傳空陣列（呼叫端據此隱藏快篩列）。 */
+export function resolveNoteTagShortcuts(prefs: UserPreferences | null | undefined): string[] {
+  return prefs?.note?.tag_shortcuts?.filter((tag) => tag.trim()) ?? []
 }
 
 export function readPreferencesCache(userUuid: string): UserPreferences | null {
@@ -66,6 +72,20 @@ export function normalizeDietSearchKeywords(keywords: string[]): string[] {
     seen.add(keyword)
     result.push(keyword)
     if (result.length >= DIET_SEARCH_KEYWORD_MAX) break
+  }
+  return result
+}
+
+export function normalizeNoteTagShortcuts(tags: string[]): string[] {
+  const seen = new Set<string>()
+  const result: string[] = []
+  for (const raw of tags) {
+    const tag = raw.trim()
+    if (!tag || seen.has(tag)) continue
+    if (tag.length > NOTE_TAG_SHORTCUT_MAX_LEN) continue
+    seen.add(tag)
+    result.push(tag)
+    if (result.length >= NOTE_TAG_SHORTCUT_MAX) break
   }
   return result
 }

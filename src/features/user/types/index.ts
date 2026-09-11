@@ -25,14 +25,22 @@ export interface DietLogPreferences {
   search_keywords?: string[]
 }
 
+export interface NotePreferences {
+  tag_shortcuts?: string[]
+}
+
 export interface UserPreferences {
   version?: number
   diet_log?: DietLogPreferences | null
+  note?: NotePreferences | null
 }
 
 export interface UserPreferencesPatch {
   diet_log?: {
     search_keywords?: string[]
+  }
+  note?: {
+    tag_shortcuts?: string[]
   }
 }
 

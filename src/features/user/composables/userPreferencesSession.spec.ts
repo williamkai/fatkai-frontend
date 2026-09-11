@@ -4,15 +4,18 @@ import {
   DIET_SEARCH_KEYWORD_MAX,
   DIET_SEARCH_KEYWORD_MAX_LEN,
 } from '../constants/dietSearchKeywords'
+import { NOTE_TAG_SHORTCUT_MAX, NOTE_TAG_SHORTCUT_MAX_LEN } from '../constants/noteTagShortcuts'
 import type { UserDetail, UserPreferences } from '../types'
 import {
   clearPreferencesSession,
   getLoadedForUserUuid,
   hasPreferencesSession,
   normalizeDietSearchKeywords,
+  normalizeNoteTagShortcuts,
   preferencesState,
   readPreferencesCache,
   resolveDietSearchKeywords,
+  resolveNoteTagShortcuts,
   syncFromUserDetail,
   tryLoadPreferencesFromCache,
 } from './userPreferencesSession'
@@ -161,6 +164,34 @@ describe('userPreferencesSession', () => {
 
     expect(normalized).toHaveLength(DIET_SEARCH_KEYWORD_MAX)
     expect(normalized[0]).toBe('雞胸肉')
+    expect(new Set(normalized).size).toBe(normalized.length)
+    expect(normalized).not.toContain(overlong)
+  })
+
+  it('筆記標籤快篩沒有通用預設值，未自訂時回傳空陣列', () => {
+    const custom = [' 旅行 ', '', '   ', '健身']
+
+    const resolved = resolveNoteTagShortcuts({ note: { tag_shortcuts: custom } })
+    const empty = resolveNoteTagShortcuts({ note: { tag_shortcuts: ['', '   '] } })
+    const missing = resolveNoteTagShortcuts(null)
+
+    expect(resolved).toEqual([' 旅行 ', '健身'])
+    expect(resolved).not.toBe(custom)
+    expect(empty).toEqual([])
+    expect(missing).toEqual([])
+  })
+
+  it('正規化標籤快篩會 trim、去重、移除過長值並限制最大數量', () => {
+    const validTags = Array.from(
+      { length: NOTE_TAG_SHORTCUT_MAX + 3 },
+      (_, index) => `標籤${index}`,
+    )
+    const overlong = '長'.repeat(NOTE_TAG_SHORTCUT_MAX_LEN + 1)
+
+    const normalized = normalizeNoteTagShortcuts(['  旅行 ', '旅行', '', overlong, ...validTags])
+
+    expect(normalized).toHaveLength(NOTE_TAG_SHORTCUT_MAX)
+    expect(normalized[0]).toBe('旅行')
     expect(new Set(normalized).size).toBe(normalized.length)
     expect(normalized).not.toContain(overlong)
   })

@@ -28,19 +28,11 @@ const NoteCardStub = defineComponent({
   name: 'NoteCard',
   props: {
     note: { type: Object, required: true },
+    to: { type: Object, required: true },
     showDelete: { type: Boolean, default: true },
   },
-  emits: ['click'],
-  setup(_, { emit }) {
-    return () =>
-      h(
-        'button',
-        {
-          'data-test': 'open-public-note',
-          onClick: () => emit('click'),
-        },
-        'open',
-      )
+  setup() {
+    return () => h('div', 'note-card')
   },
 })
 
@@ -120,7 +112,7 @@ describe('PublicNoteListView', () => {
     expect(wrapper.find('[data-test="public-page"]').exists()).toBe(false)
   })
 
-  it('公開卡片禁止刪除、點擊導向 public detail，有資料時顯示分頁', async () => {
+  it('公開卡片禁止刪除、連到 public detail 路由，有資料時顯示分頁', async () => {
     const note = createPublicNoteListRead({ id: 12 })
     const state = createState()
     state.notes.value = [note]
@@ -129,13 +121,10 @@ describe('PublicNoteListView', () => {
     const card = wrapper.getComponent(NoteCardStub)
 
     expect(card.props('showDelete')).toBe(false)
-    await wrapper.get('[data-test="open-public-note"]').trigger('click')
+    expect(card.props('to')).toEqual({ name: 'PublicNoteDetail', params: { id: 12 } })
+
     await wrapper.get('[data-test="public-page"]').trigger('click')
 
-    expect(mocks.push).toHaveBeenCalledWith({
-      name: 'PublicNoteDetail',
-      params: { id: 12 },
-    })
     expect(state.changePage).toHaveBeenCalledWith(2)
   })
 

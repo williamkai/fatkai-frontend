@@ -103,6 +103,26 @@ describe('useUserPreferences', () => {
     expect(mocks.getMe).not.toHaveBeenCalled()
   })
 
+  it('noteTagShortcuts 沒有自訂值時為空陣列（無通用預設，交由呼叫端隱藏快篩列）', async () => {
+    syncFromUserDetail(createUserDetail())
+    const preferences = useUserPreferences()
+
+    await preferences.ensureLoaded()
+
+    expect(preferences.noteTagShortcuts.value).toEqual([])
+  })
+
+  it('noteTagShortcuts 沿用 preferences.note.tag_shortcuts 的自訂值', async () => {
+    const detail = createUserDetail()
+    detail.profile!.preferences = { note: { tag_shortcuts: ['旅行', '健身'] } }
+    syncFromUserDetail(detail)
+    const preferences = useUserPreferences()
+
+    await preferences.ensureLoaded()
+
+    expect(preferences.noteTagShortcuts.value).toEqual(['旅行', '健身'])
+  })
+
   it('記憶體遺失但同一使用者 cache 存在時 hydrate，不重打 API', async () => {
     syncFromUserDetail(createUserDetail(['快取關鍵字']))
     preferencesState.value = null

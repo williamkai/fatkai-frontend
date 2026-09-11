@@ -54,6 +54,7 @@ declare global {
   const mirrorToSummary: typeof import('./features/finance/composables/useFinanceBudgets').mirrorToSummary
   const nextTick: typeof import('vue').nextTick
   const normalizeDietSearchKeywords: typeof import('./features/user/composables/userPreferencesSession').normalizeDietSearchKeywords
+  const normalizeNoteTagShortcuts: typeof import('./features/user/composables/userPreferencesSession').normalizeNoteTagShortcuts
   const onActivated: typeof import('vue').onActivated
   const onBeforeMount: typeof import('vue').onBeforeMount
   const onBeforeRouteLeave: typeof import('vue-router').onBeforeRouteLeave
@@ -82,6 +83,7 @@ declare global {
   const refreshTokenIfSessionDriftedOnUserDetail: typeof import('./features/user/composables/userDetailSession').refreshTokenIfSessionDriftedOnUserDetail
   const resolveComponent: typeof import('vue').resolveComponent
   const resolveDietSearchKeywords: typeof import('./features/user/composables/userPreferencesSession').resolveDietSearchKeywords
+  const resolveNoteTagShortcuts: typeof import('./features/user/composables/userPreferencesSession').resolveNoteTagShortcuts
   const setActivePinia: typeof import('pinia').setActivePinia
   const setMapStoreSuffix: typeof import('pinia').setMapStoreSuffix
   const setPendingRoomPassword: typeof import('./features/chat/composables/pendingRoomPassword').setPendingRoomPassword
@@ -180,6 +182,7 @@ declare global {
   const useNoteList: typeof import('./features/note/composables/useNoteList').useNoteList
   const useNoteMarkdownToc: typeof import('./features/note/composables/useNoteMarkdownToc').useNoteMarkdownToc
   const useNoteReaderStore: typeof import('./stores/noteReader').useNoteReaderStore
+  const useNoteTagShortcutsEditor: typeof import('./features/user/composables/useNoteTagShortcutsEditor').useNoteTagShortcutsEditor
   const useNoteUpload: typeof import('./features/note/composables/useNoteUpload').useNoteUpload
   const useOnboardingBodyStep: typeof import('./features/onboarding/composables/useOnboardingWizard').useOnboardingBodyStep
   const useOnboardingProfileWizard: typeof import('./features/onboarding/composables/useOnboardingWizard').useOnboardingProfileWizard
@@ -591,6 +594,9 @@ declare global {
   // @ts-ignore
   export type { UseDietSearchKeywordsEditorReturn } from './features/user/composables/useDietSearchKeywordsEditor'
   import('./features/user/composables/useDietSearchKeywordsEditor')
+  // @ts-ignore
+  export type { UseNoteTagShortcutsEditorReturn } from './features/user/composables/useNoteTagShortcutsEditor'
+  import('./features/user/composables/useNoteTagShortcutsEditor')
   // @ts-ignore
   export type { UseUserModuleReturn } from './features/user/composables/useUserModule'
   import('./features/user/composables/useUserModule')

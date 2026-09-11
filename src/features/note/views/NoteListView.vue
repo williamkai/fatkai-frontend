@@ -13,8 +13,16 @@ const {
 
 const tagInput = ref(queryParams.tag ?? '')
 
-const goToDetail = (id: number): void => {
-  void router.push({ name: 'NoteDetail', params: { id } })
+const { noteTagShortcuts, ensureLoaded: ensurePreferencesLoaded } = useUserPreferences()
+onMounted(() => {
+  void ensurePreferencesLoaded()
+})
+
+/** 點快篩標籤：再次點擊目前已選取的標籤等同清除篩選，同步更新標籤輸入框顯示。 */
+const handleTagChipClick = (tag: string): void => {
+  const next = (queryParams.tag ?? '') === tag ? '' : tag
+  tagInput.value = next
+  handleTagFilter(next)
 }
 
 const handleAction = (): void => {
@@ -51,6 +59,25 @@ const handleAction = (): void => {
           @blur="handleTagFilter(tagInput)"
         />
       </template>
+
+      <template v-if="noteTagShortcuts.length > 0" #bottom>
+        <div class="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
+          <button
+            v-for="tag in noteTagShortcuts"
+            :key="tag"
+            type="button"
+            @click="handleTagChipClick(tag)"
+            class="px-4 py-1.5 rounded-full text-xs font-bold transition-all whitespace-nowrap border active:scale-95"
+            :class="
+              (queryParams.tag ?? '') === tag
+                ? 'bg-indigo-600 text-white border-indigo-600 shadow-lg shadow-indigo-500/30'
+                : 'bg-white/80 dark:bg-zinc-800 text-gray-500 border-gray-200 dark:border-zinc-700 hover:border-indigo-300'
+            "
+          >
+            #{{ tag }}
+          </button>
+        </div>
+      </template>
     </BaseListToolbar>
 
     <div class="relative min-h-100">
@@ -65,7 +92,11 @@ const handleAction = (): void => {
       />
       <ul v-else class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-6">
         <li v-for="note in notes" :key="note.id">
-          <NoteCard :note="note" @click="goToDetail(note.id)" @delete="handleDelete" />
+          <NoteCard
+            :note="note"
+            :to="{ name: 'NoteDetail', params: { id: note.id } }"
+            @delete="handleDelete"
+          />
         </li>
       </ul>
 

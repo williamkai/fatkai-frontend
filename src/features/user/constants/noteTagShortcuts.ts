@@ -1,0 +1,2 @@
+export const NOTE_TAG_SHORTCUT_MAX = 12
+export const NOTE_TAG_SHORTCUT_MAX_LEN = 50
