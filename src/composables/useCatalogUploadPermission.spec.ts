@@ -21,7 +21,10 @@ describe('useCatalogUploadPermission', () => {
     mocks.hasModule.mockReturnValue(true)
     const shouldUseLocalMirror = ref(true)
 
-    const canUploadImage = useCatalogUploadPermission(SystemModuleCode.EXERCISE_LIB, shouldUseLocalMirror)
+    const canUploadImage = useCatalogUploadPermission(
+      SystemModuleCode.EXERCISE_LIB,
+      shouldUseLocalMirror,
+    )
 
     expect(canUploadImage.value).toBe(false)
   })
@@ -30,7 +33,10 @@ describe('useCatalogUploadPermission', () => {
     mocks.hasModule.mockReturnValue(true)
     const shouldUseLocalMirror = ref(false)
 
-    const canUploadImage = useCatalogUploadPermission(SystemModuleCode.FOOD_LIB, shouldUseLocalMirror)
+    const canUploadImage = useCatalogUploadPermission(
+      SystemModuleCode.FOOD_LIB,
+      shouldUseLocalMirror,
+    )
 
     expect(canUploadImage.value).toBe(true)
     expect(mocks.hasModule).toHaveBeenCalledWith(SystemModuleCode.FOOD_LIB)
@@ -38,10 +44,15 @@ describe('useCatalogUploadPermission', () => {
   })
 
   it('線上模式但缺 FILES 模組時不能上傳', () => {
-    mocks.hasModule.mockImplementation((code: SystemModuleCode) => code === SystemModuleCode.EXERCISE_LIB)
+    mocks.hasModule.mockImplementation(
+      (code: SystemModuleCode) => code === SystemModuleCode.EXERCISE_LIB,
+    )
     const shouldUseLocalMirror = ref(false)
 
-    const canUploadImage = useCatalogUploadPermission(SystemModuleCode.EXERCISE_LIB, shouldUseLocalMirror)
+    const canUploadImage = useCatalogUploadPermission(
+      SystemModuleCode.EXERCISE_LIB,
+      shouldUseLocalMirror,
+    )
 
     expect(canUploadImage.value).toBe(false)
   })
@@ -49,7 +60,10 @@ describe('useCatalogUploadPermission', () => {
   it('shouldUseLocalMirror 之後改變會反映到結果（保持響應式）', () => {
     mocks.hasModule.mockReturnValue(true)
     const shouldUseLocalMirror = ref(false)
-    const canUploadImage = useCatalogUploadPermission(SystemModuleCode.EXERCISE_LIB, shouldUseLocalMirror)
+    const canUploadImage = useCatalogUploadPermission(
+      SystemModuleCode.EXERCISE_LIB,
+      shouldUseLocalMirror,
+    )
 
     expect(canUploadImage.value).toBe(true)
     shouldUseLocalMirror.value = true

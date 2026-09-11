@@ -31,7 +31,9 @@ function createImageFile(name = 'photo.png', type = 'image/png', contents = 'ima
   return new File([contents], name, { type })
 }
 
-function createItem(overrides: Partial<CatalogImageUploadableItem> = {}): CatalogImageUploadableItem {
+function createItem(
+  overrides: Partial<CatalogImageUploadableItem> = {},
+): CatalogImageUploadableItem {
   return { id: 1, image_url: null, ...overrides }
 }
 
