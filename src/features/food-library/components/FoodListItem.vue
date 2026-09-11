@@ -111,22 +111,25 @@ const caloriesColor = (cal: number) => {
       </div>
     </template>
 
-    <div class="flex items-center gap-4">
-      <div class="flex-1 min-w-0">
+    <!-- 窄螢幕堆疊：名稱獨佔一行，熱量／P-C-F 各半寬換到第二行；sm 以上維持原本並排，
+         比照 ExerciseListItem.vue 同一套 grid-cols-12 響應式慣例，避免全部擠在同一行 -->
+    <div class="grid grid-cols-12 gap-2 sm:gap-4 sm:items-center">
+      <div class="col-span-12 sm:col-span-6 min-w-0">
         <FoodNameBrandStack :name="food.name" :brand="food.brand" name-min-height-class="min-h-9" />
         <p class="text-xs text-gray-400 mt-0.5">
           {{ food.serving_amount }}{{ food.serving_unit }} / 份
         </p>
       </div>
 
-      <div class="shrink-0 text-right">
+      <div class="col-span-6 sm:col-span-2 sm:text-right">
         <p class="font-bold text-sm" :class="caloriesColor(food.calories)">
           {{ food.calories }}
           <span class="text-xs text-gray-400 font-normal ml-0.5">kcal</span>
         </p>
-        <p
-          class="text-xs text-gray-500 dark:text-gray-400 flex justify-end gap-2 tabular-nums mt-0.5"
-        >
+      </div>
+
+      <div class="col-span-6 sm:col-span-4">
+        <p class="text-xs text-gray-500 dark:text-gray-400 flex gap-2 tabular-nums sm:justify-end">
           <span>P {{ food.protein }}g</span>
           <span>C {{ food.carbohydrates }}g</span>
           <span>F {{ food.fat }}g</span>
