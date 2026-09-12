@@ -87,11 +87,13 @@ const caloriesColor = (cal: number) => {
         <span v-else>{{ displayIcon }}</span>
 
         <template v-if="canUploadImage">
+          <!-- sr-only, not `hidden`：display:none 的 file input 在 iOS 已安裝 PWA（standalone）模式下
+               選完照片後常常不會觸發 change，sr-only 讓元素留在 render tree 裡才會穩定觸發 -->
           <input
             ref="fileInputRef"
             type="file"
             accept="image/*"
-            class="hidden"
+            class="sr-only"
             @change="onFileChange"
             @click.stop
           />
