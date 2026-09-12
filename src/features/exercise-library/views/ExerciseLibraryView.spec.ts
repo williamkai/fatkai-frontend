@@ -101,6 +101,7 @@ function createExerciseListState(): UseExerciseLibraryPageReturn {
     syncNow: vi.fn(async (): Promise<void> => undefined),
     canUploadImage: vi.fn(() => false),
     isUploadingImage: ref(false),
+    uploadingExerciseId: ref(null),
     handleUploadImage: vi.fn(async (): Promise<void> => undefined),
   }
 }

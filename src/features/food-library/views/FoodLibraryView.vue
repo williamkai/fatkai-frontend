@@ -22,6 +22,7 @@ const {
   syncNow,
   canUploadImage,
   isUploadingImage,
+  uploadingFoodId,
   handleUploadImage,
 } = useFoodLibraryPage()
 
@@ -97,6 +98,7 @@ const viewMode = ref<'grid' | 'list'>('grid')
               :local-deletable="localDeleteVisibility(food.client_uuid)"
               :can-upload-image="canUploadImage(food.client_uuid)"
               :is-uploading-image="isUploadingImage"
+              :is-uploading-this-image="isUploadingImage && uploadingFoodId === food.id"
               @edit="openEdit"
               @delete="handleDelete"
               @upload-image="(file) => handleUploadImage(food.id, file)"
@@ -114,6 +116,7 @@ const viewMode = ref<'grid' | 'list'>('grid')
               :local-deletable="localDeleteVisibility(food.client_uuid)"
               :can-upload-image="canUploadImage(food.client_uuid)"
               :is-uploading-image="isUploadingImage"
+              :is-uploading-this-image="isUploadingImage && uploadingFoodId === food.id"
               @edit="openEdit"
               @delete="handleDelete"
               @upload-image="(file) => handleUploadImage(food.id, file)"
