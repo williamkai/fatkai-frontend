@@ -45,7 +45,9 @@ export const foodItemAPI = {
     formData.append('file', file)
 
     return request.patch<FoodImageUploadResult>(`/v1/food-items/${id}/image`, formData, {
-      timeout: 0,
+      // 0（無限等待）在手機上若請求卡死會永遠沒有錯誤提示；給足夠大檔案上傳的時間，
+      // 但仍要有上限，卡住時才會逾時報錯讓使用者知道、按鈕也才會恢復可再試一次。
+      timeout: 120000,
       headers: {
         'Content-Type': 'multipart/form-data',
       },
