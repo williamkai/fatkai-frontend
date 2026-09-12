@@ -22,6 +22,7 @@ const {
   syncNow,
   canUploadImage,
   isUploadingImage,
+  uploadingExerciseId,
   handleUploadImage,
 } = useExerciseLibraryPage()
 
@@ -98,6 +99,7 @@ const viewMode = ref<'grid' | 'list'>('grid')
               :local-deletable="localDeleteVisibility(item.client_uuid)"
               :can-upload-image="canUploadImage(item.client_uuid)"
               :is-uploading-image="isUploadingImage"
+              :is-uploading-this-image="isUploadingImage && uploadingExerciseId === item.id"
               @edit="openEdit"
               @delete="handleDelete"
               @upload-image="(file) => handleUploadImage(item.id, file)"
@@ -115,6 +117,7 @@ const viewMode = ref<'grid' | 'list'>('grid')
               :local-deletable="localDeleteVisibility(item.client_uuid)"
               :can-upload-image="canUploadImage(item.client_uuid)"
               :is-uploading-image="isUploadingImage"
+              :is-uploading-this-image="isUploadingImage && uploadingExerciseId === item.id"
               @edit="openEdit"
               @delete="handleDelete"
               @upload-image="(file) => handleUploadImage(item.id, file)"

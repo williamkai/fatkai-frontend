@@ -73,6 +73,7 @@ function createFoodListState(): UseFoodLibraryPageReturn {
     syncNow: vi.fn(async () => undefined),
     canUploadImage: vi.fn(() => false),
     isUploadingImage: ref(false),
+    uploadingFoodId: ref(null),
     handleUploadImage: vi.fn(async () => undefined),
   }
 }

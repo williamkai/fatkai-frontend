@@ -73,6 +73,8 @@ export interface UseFoodLibraryPageReturn {
    *  localDeleteVisibility：`canUploadImage(food.client_uuid)`。 */
   canUploadImage: (clientUuid: string) => boolean
   isUploadingImage: Ref<boolean>
+  /** 目前正在上傳圖片的 food.id；不是這筆就顯示成靜態上傳圖示，是這筆才顯示上傳中動畫 */
+  uploadingFoodId: Ref<number | null>
   handleUploadImage: (id: number, file: File) => Promise<void>
 }
 
@@ -412,23 +414,31 @@ export function useFoodLibraryPage(): UseFoodLibraryPageReturn {
     if (!shouldUseLocalMirror.value) return true
     return findLocalRecord(clientUuid)?.serverId != null
   }
+  /** 目前是哪一筆（畫面上顯示的 food.id）在上傳，供元件判斷要在哪一顆按鈕顯示上傳中動畫，
+   *  比照 AdminFoodView.vue 的 currentUploadId；isUploadingImage 本身是不分筆的全域鎖。 */
+  const uploadingFoodId = ref<number | null>(null)
   /** 線上模式：food.id 本來就是真正的伺服器 id，直接送。本機優先模式：foodList 顯示的 id 是
    *  localIdFromClientUuid 合成的負數（見 mirrorToFoodItem.ts），要先換回這筆的真正 serverId
    *  才能打 API；換到的 url 也要另外 patch 回本機鏡像（樂觀更新是用傳入的 id 找 list 項目，
    *  合成 id 對不上剛才送出的 serverId，對不到會被跳過）。canUploadImage 已經保證這裡走到時
    *  一定是已同步項目，serverId 必定存在。 */
   const handleUploadImage = async (id: number, file: File): Promise<void> => {
-    if (!shouldUseLocalMirror.value) {
-      await uploadImage(id, file)
-      return
-    }
-    const food = localAll.value.find((item) => item.id === id)
-    const record = food ? findLocalRecord(food.client_uuid) : undefined
-    if (record?.serverId == null) return
-    const url = await uploadImage(record.serverId, file)
-    if (url) {
-      await updateImageUrl(record.clientUuid, url)
-      await refreshLocal()
+    uploadingFoodId.value = id
+    try {
+      if (!shouldUseLocalMirror.value) {
+        await uploadImage(id, file)
+        return
+      }
+      const food = localAll.value.find((item) => item.id === id)
+      const record = food ? findLocalRecord(food.client_uuid) : undefined
+      if (record?.serverId == null) return
+      const url = await uploadImage(record.serverId, file)
+      if (url) {
+        await updateImageUrl(record.clientUuid, url)
+        await refreshLocal()
+      }
+    } finally {
+      uploadingFoodId.value = null
     }
   }
 
@@ -462,6 +472,7 @@ export function useFoodLibraryPage(): UseFoodLibraryPageReturn {
     syncNow: foodSync.syncNow,
     canUploadImage,
     isUploadingImage,
+    uploadingFoodId,
     handleUploadImage,
   }
 }

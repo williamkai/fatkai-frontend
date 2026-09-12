@@ -19,6 +19,9 @@ const props = withDefaults(
     /** 是否有圖片上傳正在進行中（全域鎖，不分哪一筆）；true 時 disable 按鈕並提示，
      *  避免使用者重複點擊觸發第二次選檔卻被 composable 內部靜默擋下、毫無視覺回饋 */
     isUploadingImage?: boolean
+    /** 目前這一筆是不是正在上傳中的那一筆；true 時把上傳圖示換成轉圈動畫，比照 Admin
+     *  後臺上傳中的視覺回饋，避免手機上選完圖片後畫面完全沒反應、無從判斷是否卡住 */
+    isUploadingThisImage?: boolean
   }>(),
   {
     icon: '/images/library/healthy-food.png',
@@ -27,6 +30,7 @@ const props = withDefaults(
     localDeletable: undefined,
     canUploadImage: false,
     isUploadingImage: false,
+    isUploadingThisImage: false,
   },
 )
 
@@ -126,7 +130,8 @@ const macroCalorieBarWidth = computed(() => {
             @change="onFileChange"
             @click.stop
           />
-          <!-- 還沒有自訂圖片（顯示預設圖示）：整塊可點擊上傳，引導設定第一張圖 -->
+          <!-- 還沒有自訂圖片（顯示預設圖示）：整塊可點擊上傳，引導設定第一張圖；上傳中強制顯示
+               遮罩＋轉圈圖示，不能只靠 hover 才顯示，手機沒有 hover 狀態會完全看不出在跑 -->
           <button
             v-if="!hasCustomImage"
             type="button"
@@ -134,12 +139,20 @@ const macroCalorieBarWidth = computed(() => {
             title="上傳代表圖片"
             :disabled="isUploadingImage"
             @click.stop="triggerUpload"
-            class="absolute inset-0 flex items-center justify-center bg-black/0 hover:bg-black/40 text-transparent hover:text-white transition-all disabled:cursor-not-allowed"
+            class="absolute inset-0 flex items-center justify-center transition-all disabled:cursor-not-allowed"
+            :class="
+              isUploadingThisImage
+                ? 'bg-black/40 text-white'
+                : 'bg-black/0 hover:bg-black/40 text-transparent hover:text-white'
+            "
           >
-            <el-icon class="text-2xl"><i-ep-upload /></el-icon>
+            <el-icon v-if="isUploadingThisImage" class="text-2xl is-loading"
+              ><i-ep-loading
+            /></el-icon>
+            <el-icon v-else class="text-2xl"><i-ep-upload /></el-icon>
           </button>
           <!-- 已有自訂圖片：角落小按鈕，不擋住點擊放大既有圖片的區域；桌面比照編輯/刪除，
-               預設淡出、group-hover 才顯示，手機維持常駐可點 -->
+               預設淡出、group-hover 才顯示，手機維持常駐可點；上傳中強制常駐顯示 -->
           <button
             v-else
             type="button"
@@ -147,9 +160,13 @@ const macroCalorieBarWidth = computed(() => {
             title="更換代表圖片"
             :disabled="isUploadingImage"
             @click.stop="triggerUpload"
-            class="absolute bottom-1 right-1 z-10 p-1.5 bg-white/90 dark:bg-zinc-800/90 text-gray-600 dark:text-gray-300 rounded-full shadow-sm hover:shadow-md hover:text-indigo-600 dark:hover:text-indigo-400 border border-gray-100 dark:border-zinc-700 transition-all active:scale-95 opacity-100 md:opacity-0 md:group-hover:opacity-100 disabled:opacity-50 disabled:cursor-not-allowed"
+            class="absolute bottom-1 right-1 z-10 p-1.5 bg-white/90 dark:bg-zinc-800/90 text-gray-600 dark:text-gray-300 rounded-full shadow-sm hover:shadow-md hover:text-indigo-600 dark:hover:text-indigo-400 border border-gray-100 dark:border-zinc-700 transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
+            :class="isUploadingThisImage ? 'opacity-100' : 'opacity-100 md:opacity-0 md:group-hover:opacity-100'"
           >
-            <el-icon class="text-sm"><i-ep-upload /></el-icon>
+            <el-icon v-if="isUploadingThisImage" class="text-sm is-loading"
+              ><i-ep-loading
+            /></el-icon>
+            <el-icon v-else class="text-sm"><i-ep-upload /></el-icon>
           </button>
         </template>
       </div>

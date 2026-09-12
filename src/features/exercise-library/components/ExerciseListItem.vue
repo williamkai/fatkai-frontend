@@ -21,6 +21,9 @@ const props = withDefaults(
     /** 是否有圖片上傳正在進行中（全域鎖，不分哪一筆）；true 時 disable 按鈕並提示，
      *  避免使用者重複點擊觸發第二次選檔卻被 composable 內部靜默擋下、毫無視覺回饋 */
     isUploadingImage?: boolean
+    /** 目前這一筆是不是正在上傳中的那一筆；true 時把上傳圖示換成轉圈動畫，比照 Admin
+     *  後臺上傳中的視覺回饋，避免手機上選完圖片後畫面完全沒反應、無從判斷是否卡住 */
+    isUploadingThisImage?: boolean
   }>(),
   {
     // Vue 對 optional boolean prop 完全沒傳時預設會 coerce 成 false，不是 undefined；
@@ -28,6 +31,7 @@ const props = withDefaults(
     localDeletable: undefined,
     canUploadImage: false,
     isUploadingImage: false,
+    isUploadingThisImage: false,
   },
 )
 
@@ -105,7 +109,8 @@ const partColorClass = computed(() => resolveExercisePartDotColor(props.exercise
             @change="onFileChange"
             @click.stop
           />
-          <!-- 還沒有自訂圖片（顯示部位圖示）：整塊可點擊上傳，引導設定第一張圖 -->
+          <!-- 還沒有自訂圖片（顯示部位圖示）：整塊可點擊上傳，引導設定第一張圖；上傳中強制顯示
+               遮罩＋轉圈圖示，不能只靠 hover 才顯示，手機沒有 hover 狀態會完全看不出在跑 -->
           <button
             v-if="!hasCustomImage"
             type="button"
@@ -113,9 +118,17 @@ const partColorClass = computed(() => resolveExercisePartDotColor(props.exercise
             title="上傳代表圖片"
             :disabled="isUploadingImage"
             @click.stop="triggerUpload"
-            class="absolute inset-0 flex items-center justify-center bg-black/0 hover:bg-black/40 text-transparent hover:text-white transition-all rounded-full disabled:cursor-not-allowed"
+            class="absolute inset-0 flex items-center justify-center rounded-full transition-all disabled:cursor-not-allowed"
+            :class="
+              isUploadingThisImage
+                ? 'bg-black/40 text-white'
+                : 'bg-black/0 hover:bg-black/40 text-transparent hover:text-white'
+            "
           >
-            <el-icon class="text-xs"><i-ep-upload /></el-icon>
+            <el-icon v-if="isUploadingThisImage" class="text-xs is-loading"
+              ><i-ep-loading
+            /></el-icon>
+            <el-icon v-else class="text-xs"><i-ep-upload /></el-icon>
           </button>
         </template>
       </div>
@@ -163,7 +176,10 @@ const partColorClass = computed(() => resolveExercisePartDotColor(props.exercise
           @click.stop="triggerUpload"
           class="p-2 text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-zinc-700 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          <el-icon :size="16"><i-ep-upload /></el-icon>
+          <el-icon v-if="isUploadingThisImage" :size="16" class="is-loading"
+            ><i-ep-loading
+          /></el-icon>
+          <el-icon v-else :size="16"><i-ep-upload /></el-icon>
         </button>
         <BaseListActions
           :show-delete="canDelete"
