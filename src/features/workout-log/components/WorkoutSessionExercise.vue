@@ -50,11 +50,14 @@ const triggerRest = (set: SessionSet): void => {
         <div
           class="w-8 h-8 rounded-full bg-indigo-500/10 flex items-center justify-center text-sm overflow-hidden shrink-0"
         >
-          <img
+          <el-image
             v-if="isDisplayImageUrl"
             :src="displayIcon"
+            :preview-src-list="[displayIcon]"
+            preview-teleported
+            fit="contain"
             alt=""
-            class="h-full w-full object-contain p-0.5"
+            class="h-full w-full p-0.5"
           />
           <span v-else>{{ displayIcon }}</span>
         </div>

@@ -47,7 +47,7 @@ function mountExercise(
 ): ReturnType<typeof mount> {
   return mount(WorkoutSessionExercise, {
     props: { disableAddSet, exercise, index: 0 },
-    global: { stubs: { ElIcon: true, ElInputNumber: InputNumberStub } },
+    global: { stubs: { ElIcon: true, ElInputNumber: InputNumberStub, ElImage: true } },
   })
 }
 
@@ -85,11 +85,15 @@ describe('WorkoutSessionExercise', () => {
 
   it('動作有自己上傳的圖片時優先顯示，不用部位通用圖示', () => {
     const wrapper = mountExercise(false, createExercise({ image_url: '/media/exercise/squat.png' }))
-    expect(wrapper.find('img').attributes('src')).toContain('/media/exercise/squat.png')
+    expect(wrapper.getComponent({ name: 'ElImage' }).attributes('src')).toContain(
+      '/media/exercise/squat.png',
+    )
   })
 
   it('沒有動作專屬圖片時退回部位通用圖示', () => {
     const wrapper = mountExercise()
-    expect(wrapper.find('img').attributes('src')).toContain('/images/library/exercise/legs-2.png')
+    expect(wrapper.getComponent({ name: 'ElImage' }).attributes('src')).toContain(
+      '/images/library/exercise/legs-2.png',
+    )
   })
 })
