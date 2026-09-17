@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { NOTE_VISIBILITY_FILTER_OPTIONS } from '../constants/noteVisibility'
+import type { NoteVisibilityState } from '../types'
+
 const router = useRouter()
 const {
   isLoading,
@@ -8,6 +11,7 @@ const {
   fetchNotes,
   handleSearch,
   handleTagFilter,
+  handleVisibilityFilter,
   handleDelete,
 } = useNoteList({ fetchListOnMount: true })
 
@@ -60,22 +64,48 @@ const handleAction = (): void => {
         />
       </template>
 
-      <template v-if="noteTagShortcuts.length > 0" #bottom>
-        <div class="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
-          <button
-            v-for="tag in noteTagShortcuts"
-            :key="tag"
-            type="button"
-            @click="handleTagChipClick(tag)"
-            class="px-4 py-1.5 rounded-full text-xs font-bold transition-all whitespace-nowrap border active:scale-95"
-            :class="
-              (queryParams.tag ?? '') === tag
-                ? 'bg-indigo-600 text-white border-indigo-600 shadow-lg shadow-indigo-500/30'
-                : 'bg-white/80 dark:bg-zinc-800 text-gray-500 border-gray-200 dark:border-zinc-700 hover:border-indigo-300'
-            "
+      <template #bottom>
+        <div class="flex flex-col gap-3">
+          <div class="flex justify-center">
+            <el-radio-group
+              :model-value="queryParams.visibility ?? ''"
+              aria-label="筆記可見性篩選"
+              size="small"
+              class="flex flex-wrap justify-center gap-y-2"
+              @update:model-value="
+                (value) =>
+                  handleVisibilityFilter((value || undefined) as NoteVisibilityState | undefined)
+              "
+            >
+              <el-radio-button
+                v-for="option in NOTE_VISIBILITY_FILTER_OPTIONS"
+                :key="option.value ?? 'all'"
+                :value="option.value ?? ''"
+              >
+                {{ option.label }}
+              </el-radio-button>
+            </el-radio-group>
+          </div>
+
+          <div
+            v-if="noteTagShortcuts.length > 0"
+            class="flex gap-2 overflow-x-auto pb-1 no-scrollbar"
           >
-            #{{ tag }}
-          </button>
+            <button
+              v-for="tag in noteTagShortcuts"
+              :key="tag"
+              type="button"
+              @click="handleTagChipClick(tag)"
+              class="px-4 py-1.5 rounded-full text-xs font-bold transition-all whitespace-nowrap border active:scale-95"
+              :class="
+                (queryParams.tag ?? '') === tag
+                  ? 'bg-indigo-600 text-white border-indigo-600 shadow-lg shadow-indigo-500/30'
+                  : 'bg-white/80 dark:bg-zinc-800 text-gray-500 border-gray-200 dark:border-zinc-700 hover:border-indigo-300'
+              "
+            >
+              #{{ tag }}
+            </button>
+          </div>
         </div>
       </template>
     </BaseListToolbar>

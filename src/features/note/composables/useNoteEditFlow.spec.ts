@@ -157,6 +157,20 @@ describe('useNoteEditFlow', () => {
     unmount()
   })
 
+  it.each(['pending', 'rejected'] as const)(
+    '編輯 %s 狀態的筆記時，表單顯示為公開、原始狀態保留供畫面顯示',
+    async (visibility) => {
+      mocks.route.params = reactive({ id: '9' })
+      mocks.getNote.mockResolvedValueOnce(createNoteRead({ id: 9, visibility }))
+      const { state, unmount } = mountNoteEditFlow()
+      await flushPromises()
+
+      expect(state.form.visibility).toBe('public')
+      expect(state.currentVisibilityState.value).toBe(visibility)
+      unmount()
+    },
+  )
+
   it.each(['abc', '0', '-1', '1.5'])('無效編輯 ID %s 不打 API 並返回上一頁', async (id) => {
     mocks.route.params = reactive({ id })
     const { state, unmount } = mountNoteEditFlow()

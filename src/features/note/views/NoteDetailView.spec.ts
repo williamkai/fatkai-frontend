@@ -56,6 +56,8 @@ function createState(): UseNoteDetailPageFlowReturn {
     note,
     toc: ref([{ level: 1, text: '標題' }]),
     visibilityLabel: computed(() => (note.value ? '公開' : '')),
+    visibilityBadgeClass: computed(() => ''),
+    visibilityHint: computed(() => ''),
   }
 }
 

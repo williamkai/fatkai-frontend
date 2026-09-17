@@ -63,6 +63,7 @@ function createState(editMode = false): UseNoteEditFlowReturn {
     isReady: ref(true),
     isSaving: ref(false),
     isUploadPending: ref(false),
+    currentVisibilityState: ref('private'),
     setUploadPending: mocks.setUploadPending,
   }
 }

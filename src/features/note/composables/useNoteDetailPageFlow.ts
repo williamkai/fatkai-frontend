@@ -2,7 +2,7 @@ import type { ComputedRef, Ref } from 'vue'
 
 import type { BaseTocItem, TocNode } from '@/composables/useAppToc'
 
-import { NOTE_VISIBILITY_OPTIONS } from '../constants/noteVisibility'
+import { NOTE_VISIBILITY_STATE_META } from '../constants/noteVisibility'
 import type { NoteRead } from '../types'
 import { parseNoteRouteId } from '../utils/noteRouteParam'
 import { useNote } from './useNote'
@@ -18,6 +18,9 @@ export interface UseNoteDetailPageFlowReturn {
   loadError: Ref<string | null>
   toc: Ref<BaseTocItem[]>
   visibilityLabel: ComputedRef<string>
+  visibilityBadgeClass: ComputedRef<string>
+  /** pending/rejected 時顯示的補充說明；private/public 時為空字串。 */
+  visibilityHint: ComputedRef<string>
   goBack: () => void
   goToEdit: () => void
   confirmDelete: () => Promise<void>
@@ -79,11 +82,23 @@ export function useNoteDetailPageFlow(): UseNoteDetailPageFlowReturn {
 
   const visibilityLabel = computed(() => {
     if (!note.value) return ''
+    return NOTE_VISIBILITY_STATE_META[note.value.visibility].label
+  })
 
-    return (
-      NOTE_VISIBILITY_OPTIONS.find((option) => option.value === note.value?.visibility)?.label ??
-      '私人'
-    )
+  const visibilityBadgeClass = computed(() => {
+    if (!note.value) return ''
+    return NOTE_VISIBILITY_STATE_META[note.value.visibility].badgeClass
+  })
+
+  const visibilityHint = computed(() => {
+    switch (note.value?.visibility) {
+      case 'pending':
+        return '審核中，管理員核准後才會出現在全站文章列表。'
+      case 'rejected':
+        return '已被管理員駁回；編輯後重新送出即可再次申請公開。'
+      default:
+        return ''
+    }
   })
 
   const confirmDelete = async (): Promise<void> => {
@@ -114,6 +129,8 @@ export function useNoteDetailPageFlow(): UseNoteDetailPageFlowReturn {
     loadError,
     toc,
     visibilityLabel,
+    visibilityBadgeClass,
+    visibilityHint,
     goBack,
     goToEdit,
     confirmDelete,
