@@ -3,7 +3,7 @@ import type { Ref } from 'vue'
 import { confirmAndDelete } from '@/core/ui/confirmDelete'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { dateInviteAPI } from '../api'
-import type { CreateGuestData, FinalizeData, Invite } from '../types'
+import type { CreateGuestData, FinalizeData, Invite, UpdateInviteData } from '../types'
 
 export interface UseDateInviteDetailReturn {
   invite: Ref<Invite | null>
@@ -12,6 +12,7 @@ export interface UseDateInviteDetailReturn {
   fetchInvite: () => Promise<void>
   addGuest: (data: CreateGuestData) => Promise<boolean>
   removeGuest: (guestId: number) => Promise<boolean>
+  updateInvite: (data: UpdateInviteData) => Promise<boolean>
   finalizeInvite: (data: FinalizeData) => Promise<boolean>
 }
 
@@ -68,6 +69,26 @@ export function useDateInviteDetail(inviteId: number): UseDateInviteDetailReturn
     )
   }
 
+  const updateInvite = async (data: UpdateInviteData): Promise<boolean> => {
+    if (isSaving.value) return false
+    isSaving.value = true
+    try {
+      const res = await dateInviteAPI.update(inviteId, data)
+      if (!res.result) {
+        ElMessage.error(res.message || '更新失敗')
+        return false
+      }
+      invite.value = res.data
+      ElMessage.success('變更已儲存')
+      return true
+    } catch (error) {
+      showComposableApiErrorToast(error, '更新失敗')
+      return false
+    } finally {
+      isSaving.value = false
+    }
+  }
+
   const finalizeInvite = async (data: FinalizeData): Promise<boolean> => {
     if (isSaving.value) return false
     isSaving.value = true
@@ -90,5 +111,14 @@ export function useDateInviteDetail(inviteId: number): UseDateInviteDetailReturn
 
   onMounted(() => fetchInvite())
 
-  return { invite, isLoading, isSaving, fetchInvite, addGuest, removeGuest, finalizeInvite }
+  return {
+    invite,
+    isLoading,
+    isSaving,
+    fetchInvite,
+    addGuest,
+    removeGuest,
+    updateInvite,
+    finalizeInvite,
+  }
 }

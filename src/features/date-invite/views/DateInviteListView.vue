@@ -21,10 +21,6 @@ function goDetail(id: number): void {
 
 <template>
   <div class="space-y-6">
-    <div class="flex justify-end">
-      <el-button type="primary" @click="goCreate">建立約會邀請</el-button>
-    </div>
-
     <div class="relative min-h-100">
       <BaseLoading :active="isLoading" />
 
@@ -60,5 +56,9 @@ function goDetail(id: number): void {
         @change="fetchData"
       />
     </div>
+
+    <button type="button" aria-label="建立約會邀請" class="app-fab-glass" @click="goCreate">
+      <el-icon><i-ep-plus /></el-icon>
+    </button>
   </div>
 </template>

@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import GuestStatusTag from '../components/GuestStatusTag.vue'
+import DateInviteEditDialog from '../components/DateInviteEditDialog.vue'
 import { DATE_INVITE_STATUS_LABEL, TIME_PERIOD_LABEL, TIME_PERIOD_OPTIONS } from '../constants'
 import { useDateInviteDetail } from '../composables/useDateInviteDetail'
-import type { DateInviteTimePeriod, Guest } from '../types'
+import type { DateInviteTimePeriod, Guest, UpdateInviteData } from '../types'
 
 const route = useRoute()
 const router = useRouter()
@@ -12,8 +13,14 @@ function goHome(): void {
   void router.push({ name: 'DateInviteHome' })
 }
 
-const { invite, isLoading, isSaving, addGuest, removeGuest, finalizeInvite } =
+const { invite, isLoading, isSaving, addGuest, removeGuest, updateInvite, finalizeInvite } =
   useDateInviteDetail(inviteId)
+const editDialogVisible = ref(false)
+
+async function handleUpdateInvite(data: UpdateInviteData): Promise<void> {
+  const updated = await updateInvite(data)
+  if (updated) editDialogVisible.value = false
+}
 
 function guestLink(token: string): string {
   return `${window.location.origin}/date-invites/guest/${token}`
@@ -101,7 +108,19 @@ async function handleFinalize(): Promise<void> {
       </BasePageHeader>
 
       <BaseCard>
-        <h3 class="font-bold mb-2">基本資訊</h3>
+        <div class="flex items-center justify-between gap-3 mb-2">
+          <h3 class="font-bold">基本資訊</h3>
+          <el-button
+            v-if="invite.status === 'open'"
+            data-test="edit-invite"
+            size="small"
+            type="primary"
+            plain
+            @click="editDialogVisible = true"
+          >
+            編輯
+          </el-button>
+        </div>
         <p class="text-sm text-gray-500">
           可赴約區間：{{ invite.available_start_at.slice(0, 10) }} ~
           {{ invite.available_end_at.slice(0, 10) }}
@@ -229,6 +248,14 @@ async function handleFinalize(): Promise<void> {
           <el-button type="primary" :loading="isSaving" @click="handleFinalize">送出定案</el-button>
         </el-form>
       </BaseCard>
+
+      <DateInviteEditDialog
+        v-if="invite.status === 'open'"
+        v-model="editDialogVisible"
+        :invite="invite"
+        :loading="isSaving"
+        @submit="handleUpdateInvite"
+      />
     </template>
   </div>
 </template>

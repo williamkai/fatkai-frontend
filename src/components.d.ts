@@ -62,6 +62,7 @@ declare module 'vue' {
     DashboardAccountRow: typeof import('./features/finance/components/dashboard/DashboardAccountRow.vue')['default']
     DashboardBudgetRow: typeof import('./features/finance/components/dashboard/DashboardBudgetRow.vue')['default']
     DashboardSummaryBar: typeof import('./features/finance/components/dashboard/DashboardSummaryBar.vue')['default']
+    DateInviteEditDialog: typeof import('./features/date-invite/components/DateInviteEditDialog.vue')['default']
     DateInvitePageTabs: typeof import('./features/date-invite/components/DateInvitePageTabs.vue')['default']
     DietAnalyticsChart: typeof import('./features/analytics/components/diet/DietAnalyticsChart.vue')['default']
     DietAnalyticsMonthCalendar: typeof import('./features/analytics/components/diet/DietAnalyticsMonthCalendar.vue')['default']

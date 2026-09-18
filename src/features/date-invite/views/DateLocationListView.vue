@@ -41,10 +41,6 @@ async function handleSubmit(
 
 <template>
   <div class="space-y-6">
-    <div class="flex justify-end">
-      <el-button type="primary" @click="openCreateDialog">新增地點</el-button>
-    </div>
-
     <div class="relative min-h-100">
       <BaseLoading :active="isLoading" />
 
@@ -94,5 +90,14 @@ async function handleSubmit(
       :loading="isSaving"
       @submit="handleSubmit"
     />
+
+    <button
+      type="button"
+      aria-label="新增地點"
+      class="app-fab-glass"
+      @click="openCreateDialog"
+    >
+      <el-icon><i-ep-plus /></el-icon>
+    </button>
   </div>
 </template>
