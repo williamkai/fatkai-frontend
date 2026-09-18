@@ -1,9 +1,16 @@
-export type FileBoundStatus = 'all' | 'bound' | 'orphan'
+export type FileBoundStatus = 'all' | 'bound' | 'orphan' | 'library'
+
+export type FileMediaType = 'image' | 'video'
+
+/** 對應後端 file_resources.purpose；library 不納入孤兒清除。 */
+export type FilePurpose = 'attachment' | 'library'
 
 export interface AdminFileQueryParams {
   page?: number
   per_page?: number
   bound_status?: FileBoundStatus
+  keyword?: string
+  media_type?: FileMediaType | null
 }
 
 export interface AdminFileItem {
@@ -11,6 +18,7 @@ export interface AdminFileItem {
   url: string
   filename: string | null
   file_type: string | null
+  purpose: FilePurpose
   is_bound: boolean
   created_at: string
 }

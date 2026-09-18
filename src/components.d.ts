@@ -15,6 +15,7 @@ declare module 'vue' {
     AccountFormDialog: typeof import('./features/finance/components/AccountFormDialog.vue')['default']
     AccountPartitionDialog: typeof import('./features/finance/components/AccountPartitionDialog.vue')['default']
     AdminCatalogListToolbar: typeof import('./features/admin/components/AdminCatalogListToolbar.vue')['default']
+    AdminFileCard: typeof import('./features/admin/components/AdminFileCard.vue')['default']
     AdminLayout: typeof import('./layouts/AdminLayout.vue')['default']
     AdminModuleAudit: typeof import('./features/admin/components/AdminModuleAudit.vue')['default']
     AdminModuleSetting: typeof import('./features/admin/components/AdminModuleSetting.vue')['default']

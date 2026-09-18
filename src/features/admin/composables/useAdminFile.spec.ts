@@ -12,8 +12,12 @@ const mocks = vi.hoisted(() => ({
   fetchData: vi.fn(),
   handleDelete: vi.fn(),
   purgeOrphans: vi.fn(),
+  success: vi.fn(),
+  updatePurpose: vi.fn(),
+  upload: vi.fn(),
   useBaseList: vi.fn(),
   warning: vi.fn(),
+  writeText: vi.fn(),
 }))
 
 vi.mock('@/composables/useBaseList', () => ({
@@ -29,15 +33,20 @@ vi.mock('../api', () => ({
     delete: vi.fn(),
     list: vi.fn(),
     purgeOrphans: mocks.purgeOrphans,
+    updatePurpose: mocks.updatePurpose,
+    upload: mocks.upload,
   },
 }))
 
 vi.mock('element-plus', () => ({
   ElMessage: {
     error: mocks.error,
+    success: mocks.success,
     warning: mocks.warning,
   },
 }))
+
+Object.assign(navigator, { clipboard: { writeText: mocks.writeText } })
 
 interface Deferred<T> {
   promise: Promise<T>
@@ -67,7 +76,13 @@ function mountAdminFile(): MountedAdminFile {
       createAdminFile(),
       createAdminFile({ filename: 'bound.png', id: 10, is_bound: true }),
     ]),
-    queryParams: reactive({ bound_status: 'all', page: 1, per_page: 20 }),
+    queryParams: reactive({
+      bound_status: 'all',
+      keyword: '',
+      media_type: null,
+      page: 1,
+      per_page: 24,
+    }),
     total: ref(2),
   })
   let captured: UseAdminFileReturn | null = null
@@ -121,9 +136,9 @@ describe('useAdminFile', () => {
     mocks.handleDelete.mockReturnValue(deferred.promise)
     const { state, unmount } = mountAdminFile()
 
-    const first = state.deleteFile(9)
+    const first = state.deleteFile(createAdminFile({ id: 9 }))
     state.changePage(2)
-    await state.deleteFile(10)
+    await state.deleteFile(createAdminFile({ id: 10 }))
 
     expect(state.isDeleting.value).toBe(true)
     expect(state.deletingFileId.value).toBe(9)
@@ -171,6 +186,112 @@ describe('useAdminFile', () => {
     await pending
     expect(mocks.fetchData).toHaveBeenCalledTimes(1)
     expect(state.isPurging.value).toBe(false)
+    unmount()
+  })
+
+  it('上傳前擋下不支援的型別，通過驗證則呼叫 API 並回到第一頁', async () => {
+    const { state, unmount } = mountAdminFile()
+    await flushPromises()
+    mocks.fetchData.mockClear()
+
+    await state.uploadFile(new File(['x'], 'a.txt', { type: 'text/plain' }))
+    expect(mocks.warning).toHaveBeenCalledWith('僅支援 JPEG、PNG、GIF、WebP 圖片與 MP4、WebM 影片')
+    expect(mocks.upload).not.toHaveBeenCalled()
+
+    mocks.upload.mockResolvedValue({ data: createAdminFile(), result: true })
+    state.queryParams.page = 3
+    const video = new File(['x'], 'clip.mp4', { type: 'video/mp4' })
+
+    await state.uploadFile(video)
+
+    expect(mocks.upload).toHaveBeenCalledWith(video)
+    expect(state.queryParams.page).toBe(1)
+    expect(mocks.fetchData).toHaveBeenCalledTimes(1)
+    unmount()
+  })
+
+  it('複製的是含 host 的絕對網址，clipboard 失敗時提示手動複製', async () => {
+    const { state, unmount } = mountAdminFile()
+    await flushPromises()
+    const file = createAdminFile({ url: '/v1/files/public/a.png' })
+
+    mocks.writeText.mockResolvedValue(undefined)
+    await state.copyFileUrl(file)
+    const [copiedUrl] = mocks.writeText.mock.calls[0] ?? []
+    expect(copiedUrl).toContain('/v1/files/public/a.png')
+    expect(copiedUrl).toMatch(/^https?:\/\//)
+
+    mocks.writeText.mockRejectedValue(new Error('denied'))
+    await state.copyFileUrl(file)
+    expect(mocks.error).toHaveBeenCalledWith('複製失敗，請手動複製網址')
+    unmount()
+  })
+
+  it('更新用途成功後刷新列表，進行中阻擋其他檔案操作', async () => {
+    const deferred = createDeferred<{ data: unknown; result: boolean }>()
+    mocks.updatePurpose.mockReturnValue(deferred.promise)
+    const { state, unmount } = mountAdminFile()
+    await flushPromises()
+    mocks.fetchData.mockClear()
+    const file = createAdminFile()
+
+    const pending = state.setPurpose(file, 'library')
+    await state.deleteFile(file)
+
+    expect(mocks.handleDelete).not.toHaveBeenCalled()
+    expect(mocks.warning).toHaveBeenCalledWith('目前有檔案操作進行中，請稍後再試')
+
+    deferred.resolve({ data: createAdminFile({ purpose: 'library' }), result: true })
+    await pending
+
+    expect(mocks.updatePurpose).toHaveBeenCalledWith(file.id, 'library')
+    expect(mocks.fetchData).toHaveBeenCalledTimes(1)
+    expect(state.isUpdatingPurpose.value).toBe(false)
+    unmount()
+  })
+
+  it('本頁孤兒數不把素材庫檔案算進去', async () => {
+    mocks.useBaseList.mockReturnValue({
+      changePage: mocks.changeBasePage,
+      fetchData: mocks.fetchData,
+      handleDelete: mocks.handleDelete,
+      isLoading: ref(false),
+      list: ref([
+        createAdminFile({ id: 1 }),
+        createAdminFile({ id: 2, purpose: 'library' }),
+        createAdminFile({ id: 3, is_bound: true }),
+      ]),
+      queryParams: reactive({ bound_status: 'all', page: 1, per_page: 24 }),
+      total: ref(3),
+    })
+    let captured: UseAdminFileReturn | null = null
+    const wrapper = mount(
+      defineComponent({
+        setup() {
+          captured = useAdminFile()
+          return () => h('div')
+        },
+      }),
+    )
+    await flushPromises()
+    if (!captured) throw new Error('Admin File composable was not created')
+
+    expect((captured as UseAdminFileReturn).currentPageOrphanCount.value).toBe(1)
+    wrapper.unmount()
+  })
+
+  it('搜尋會去掉前後空白並回到第一頁', async () => {
+    const { state, unmount } = mountAdminFile()
+    await flushPromises()
+    mocks.fetchData.mockClear()
+
+    state.queryParams.page = 4
+    state.keywordInput.value = '  banner  '
+    state.searchByKeyword()
+
+    expect(state.queryParams.keyword).toBe('banner')
+    expect(state.queryParams.page).toBe(1)
+    expect(mocks.fetchData).toHaveBeenCalledTimes(1)
     unmount()
   })
 })

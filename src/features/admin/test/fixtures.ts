@@ -63,6 +63,7 @@ export function createAdminFile(overrides: Partial<AdminFileItem> = {}): AdminFi
     filename: 'cover.png',
     id: 9,
     is_bound: false,
+    purpose: 'attachment',
     url: '/uploads/cover.png',
     ...overrides,
   }
