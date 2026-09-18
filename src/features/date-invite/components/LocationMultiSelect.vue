@@ -49,18 +49,23 @@ function updateMessage(locationId: number, message: string): void {
       class="border border-gray-200 dark:border-zinc-700 rounded-xl p-3"
     >
       <el-checkbox
+        class="w-full! items-start!"
         :model-value="isChecked(location.id)"
         @update:model-value="(val) => toggle(location.id, !!val)"
       >
-        <div class="flex items-center gap-2">
+        <div class="flex items-start gap-2 min-w-0 whitespace-normal">
           <img
             v-if="location.image_url"
             :src="location.image_url"
             alt=""
             class="h-8 w-8 rounded-lg object-cover border border-gray-200 dark:border-zinc-700 shrink-0"
           />
-          <span class="font-bold">{{ location.name }}</span>
-          <span v-if="location.address" class="text-xs text-gray-400">{{ location.address }}</span>
+          <div class="min-w-0">
+            <p class="font-bold break-words">{{ location.name }}</p>
+            <p v-if="location.address" class="text-xs text-gray-400 break-words">
+              {{ location.address }}
+            </p>
+          </div>
         </div>
       </el-checkbox>
       <el-input

@@ -1,8 +1,12 @@
 <script setup lang="ts">
+import CuteResponseSummary from '../components/CuteResponseSummary.vue'
+import CuteStepCard from '../components/CuteStepCard.vue'
 import FinalizedLocationSummary from '../components/FinalizedLocationSummary.vue'
+import GuestLocationOption from '../components/GuestLocationOption.vue'
 import TimeSlotPicker from '../components/TimeSlotPicker.vue'
-import { TIME_PERIOD_LABEL } from '../constants'
+import { CUTE_CARD_CLASS, TIME_PERIOD_LABEL } from '../constants'
 import { useDateInviteGuestView } from '../composables/useDateInviteGuestView'
+import { findCuteStep, hasCuteStep, mainCuteSteps, parseCuteStyleExtra } from '../utils/cuteStyleExtra'
 import type { TimeSlot } from '../types'
 
 const route = useRoute()
@@ -13,6 +17,9 @@ const { viewData, isLoading, isSubmitting, notFound, submitResponse, submitRsvp 
 
 const selectedLocationId = ref<number | null>(null)
 const selectedTimeSlots = ref<TimeSlot[]>([])
+const cuteStep = ref(0)
+// summary：已填寫過，先看總覽；wizard：對話式流程；quick_edit：略過對話，直接改地點/時段
+const cuteMode = ref<'summary' | 'wizard' | 'quick_edit'>('wizard')
 
 watch(
   viewData,
@@ -20,11 +27,86 @@ watch(
     if (!data) return
     selectedLocationId.value = data.selected_location_id
     selectedTimeSlots.value = data.selected_time_slots
+    cuteStep.value = 0
+    cuteMode.value = data.selected_location_id !== null ? 'summary' : 'wizard'
   },
   { immediate: true },
 )
 
 const isFinalized = computed(() => !!viewData.value?.finalized_date)
+
+// ── cute 風格：對話式分步流程；後端不驗證 style_extra，解析失敗就退回一般表單 ──
+// step 是座標：主流程 0,1,2,...；step 0 的拒絕入口可跳進負數的挽留分支，答應固定跳回 step 1。
+const cuteExtra = computed(() => parseCuteStyleExtra(viewData.value?.style_extra ?? null))
+const cuteSteps = computed(() => cuteExtra.value?.steps ?? [])
+const currentCuteStep = computed(() => findCuteStep(cuteSteps.value, cuteStep.value))
+const cuteMainSteps = computed(() => mainCuteSteps(cuteSteps.value))
+/** 目前在主流程裡的第幾個（用於進度點）；在挽留分支時為 null，不顯示進度 */
+const cuteMainStepIndex = computed(() => {
+  const index = cuteMainSteps.value.findIndex((s) => s.step === cuteStep.value)
+  return index === -1 ? null : index
+})
+const isFormLikeView = computed(
+  () => viewData.value?.view === 'form' || (viewData.value?.view === 'withdrawn' && !isFinalized.value),
+)
+const isCuteForm = computed(() => !!cuteExtra.value && isFormLikeView.value)
+const selectedLocation = computed(
+  () => viewData.value?.locations.find((loc) => loc.id === selectedLocationId.value) ?? null,
+)
+const canAdvanceCuteStep = computed(() => {
+  const step = currentCuteStep.value
+  if (!step) return false
+  if (step.action === 'select_location') return selectedLocationId.value !== null
+  if (step.action === 'select_time') return selectedTimeSlots.value.length > 0
+  return true
+})
+
+function goNextCuteStep(): void {
+  cuteStep.value += 1
+}
+
+function goPrevCuteStep(): void {
+  cuteStep.value -= 1
+}
+
+/** step 0 按下拒絕；有設定挽留分支才進去，沒設定就直接送出真拒絕（向下相容） */
+function handleDeclineAttempt(): void {
+  if (hasCuteStep(cuteSteps.value, -1)) {
+    cuteStep.value = -1
+  } else {
+    void handleDecline()
+  }
+}
+
+/** 挽留分支裡再按一次拒絕；到了 is_final_decline 或已無更負的 step 就真的送出 */
+function handleDeclineGuardDecline(): void {
+  const current = currentCuteStep.value
+  if (!current) return
+  const nextStep = current.step - 1
+  if (current.is_final_decline || !hasCuteStep(cuteSteps.value, nextStep)) {
+    void handleDecline()
+  } else {
+    cuteStep.value = nextStep
+  }
+}
+
+/** 挽留分支裡答應繼續看下去；step 0 已經看過了，固定回到 step 1 */
+function handleDeclineGuardAccept(): void {
+  cuteStep.value = 1
+}
+
+function restartCuteWizard(): void {
+  cuteStep.value = 0
+  cuteMode.value = 'wizard'
+}
+
+function startCuteQuickEdit(): void {
+  cuteMode.value = 'quick_edit'
+}
+
+function cancelCuteQuickEdit(): void {
+  cuteMode.value = 'summary'
+}
 
 async function handleSubmitAttend(): Promise<void> {
   if (!selectedLocationId.value || selectedTimeSlots.value.length === 0) {
@@ -60,8 +142,136 @@ async function handleDecline(): Promise<void> {
         layout="center"
       />
 
-      <!-- 定案前：填寫表單 -->
-      <BaseCard v-if="viewData.view === 'form' || (viewData.view === 'withdrawn' && !isFinalized)">
+      <!-- 定案前：cute 風格對話式表單 -->
+      <BaseCard v-if="isCuteForm">
+        <p v-if="viewData.view === 'withdrawn'" class="text-sm text-orange-500 mb-3">
+          你之前已表示不方便，改變心意的話可以重新填寫：
+        </p>
+
+        <!-- 已填寫過：先看總覽，選擇重新跑一次流程或直接編輯 -->
+        <CuteResponseSummary
+          v-if="cuteMode === 'summary'"
+          :location="selectedLocation"
+          :time-slots="selectedTimeSlots"
+          :is-submitting="isSubmitting"
+          @restart="restartCuteWizard"
+          @edit="startCuteQuickEdit"
+          @decline="handleDecline"
+        />
+
+        <!-- 直接編輯地點/時段，略過對話步驟 -->
+        <div v-else-if="cuteMode === 'quick_edit'" :class="CUTE_CARD_CLASS">
+          <h4 class="font-bold mb-2 text-pink-700 dark:text-pink-200">選擇地點</h4>
+          <el-radio-group
+            :model-value="selectedLocationId ?? undefined"
+            class="flex flex-col gap-2 w-full mb-4"
+            @update:model-value="(v) => (selectedLocationId = (v as number | undefined) ?? null)"
+          >
+            <el-radio
+              v-for="loc in viewData.locations"
+              :key="loc.id"
+              :value="loc.id"
+              border
+              class="w-full! mr-0! h-auto! items-start! py-2"
+            >
+              <GuestLocationOption :option="loc" />
+            </el-radio>
+          </el-radio-group>
+
+          <h4 class="font-bold mb-2 text-pink-700 dark:text-pink-200">選擇可以的日期與時段（可複選）</h4>
+          <TimeSlotPicker
+            v-model="selectedTimeSlots"
+            :available-start-at="viewData.available_start_at || ''"
+            :available-end-at="viewData.available_end_at || ''"
+          />
+
+          <div class="flex justify-end gap-3 mt-6">
+            <el-button :disabled="isSubmitting" @click="cancelCuteQuickEdit">取消</el-button>
+            <el-button type="primary" :loading="isSubmitting" @click="handleSubmitAttend">
+              儲存
+            </el-button>
+          </div>
+        </div>
+
+        <!-- 對話式分步流程（含拒絕挽留分支，step < 0） -->
+        <CuteStepCard
+          v-else-if="currentCuteStep"
+          :step="currentCuteStep"
+          :step-index="cuteMainStepIndex"
+          :total-steps="cuteMainSteps.length"
+        >
+          <el-radio-group
+            v-if="currentCuteStep.action === 'select_location'"
+            :model-value="selectedLocationId ?? undefined"
+            class="flex flex-col gap-2 w-full"
+            @update:model-value="(v) => (selectedLocationId = (v as number | undefined) ?? null)"
+          >
+            <el-radio
+              v-for="loc in viewData.locations"
+              :key="loc.id"
+              :value="loc.id"
+              border
+              class="w-full! mr-0! h-auto! items-start! py-2"
+            >
+              <GuestLocationOption :option="loc" />
+            </el-radio>
+          </el-radio-group>
+
+          <TimeSlotPicker
+            v-else-if="currentCuteStep.action === 'select_time'"
+            v-model="selectedTimeSlots"
+            :available-start-at="viewData.available_start_at || ''"
+            :available-end-at="viewData.available_end_at || ''"
+          />
+
+          <!-- 拒絕挽留分支：只有答應／再拒絕一次兩個選項 -->
+          <div v-if="currentCuteStep.step < 0" class="flex flex-col gap-2 mt-5">
+            <el-button type="primary" @click="handleDeclineGuardAccept">
+              {{ currentCuteStep.accept_label || '好吧，那就再看看' }}
+            </el-button>
+            <el-button link :disabled="isSubmitting" @click="handleDeclineGuardDecline">
+              {{ currentCuteStep.decline_label || '忍痛拒絕' }}
+            </el-button>
+          </div>
+
+          <!-- 主流程 -->
+          <div v-else class="flex items-center justify-between mt-5">
+            <el-button v-if="currentCuteStep.step > 0" link :disabled="isSubmitting" @click="goPrevCuteStep">
+              上一步
+            </el-button>
+            <span v-else />
+            <div class="flex gap-2">
+              <el-button
+                v-if="currentCuteStep.step === 0"
+                link
+                :disabled="isSubmitting"
+                @click="handleDeclineAttempt"
+              >
+                忍痛拒絕
+              </el-button>
+              <el-button
+                v-if="currentCuteStep.action !== 'end'"
+                type="primary"
+                :disabled="!canAdvanceCuteStep"
+                @click="goNextCuteStep"
+              >
+                下一步
+              </el-button>
+              <el-button
+                v-else
+                type="primary"
+                :loading="isSubmitting"
+                @click="handleSubmitAttend"
+              >
+                送出
+              </el-button>
+            </div>
+          </div>
+        </CuteStepCard>
+      </BaseCard>
+
+      <!-- 定案前：一般表單 -->
+      <BaseCard v-else-if="viewData.view === 'form' || (viewData.view === 'withdrawn' && !isFinalized)">
         <p v-if="viewData.view === 'withdrawn'" class="text-sm text-orange-500 mb-3">
           你之前已表示不方便，改變心意的話可以重新填寫：
         </p>
@@ -81,25 +291,9 @@ async function handleDecline(): Promise<void> {
             :key="loc.id"
             :value="loc.id"
             border
-            class="w-full! mr-0! h-auto! py-2"
+            class="w-full! mr-0! h-auto! items-start! py-2"
           >
-            <div class="flex items-start gap-3">
-              <img
-                v-if="loc.location.image_url"
-                :src="loc.location.image_url"
-                alt=""
-                class="h-14 w-14 rounded-lg object-cover border border-gray-200 dark:border-zinc-700 shrink-0"
-              />
-              <div>
-                <p class="font-bold">{{ loc.location.name }}</p>
-                <p v-if="loc.location.address" class="text-xs text-gray-400">
-                  {{ loc.location.address }}
-                </p>
-                <p v-if="loc.custom_message" class="text-xs text-gray-500 mt-1">
-                  {{ loc.custom_message }}
-                </p>
-              </div>
-            </div>
+            <GuestLocationOption :option="loc" />
           </el-radio>
         </el-radio-group>
 

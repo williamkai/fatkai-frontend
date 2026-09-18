@@ -60,6 +60,8 @@ function createInvite(status: Invite['status'] = 'open'): Invite {
     expires_at: '2026-10-09T23:59:59+08:00',
     finalized_date: status === 'finalized' ? '2026-10-11' : null,
     finalized_period: status === 'finalized' ? 'evening' : null,
+    style: 'normal',
+    style_extra: null,
     locations: [],
     guests: [],
     created_at: '2026-09-18T00:00:00Z',

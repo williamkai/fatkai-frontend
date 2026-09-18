@@ -67,6 +67,8 @@ function createInvite(): Invite {
     expires_at: '2026-10-09T12:00:00Z',
     finalized_date: null,
     finalized_period: null,
+    style: 'normal',
+    style_extra: null,
     locations: [],
     guests: [],
     created_at: '2026-09-18T00:00:00Z',

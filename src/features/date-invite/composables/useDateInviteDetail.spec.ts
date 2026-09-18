@@ -43,6 +43,8 @@ function createInvite(overrides: Partial<Invite> = {}): Invite {
     expires_at: '2026-10-09T23:59:59+08:00',
     finalized_date: null,
     finalized_period: null,
+    style: 'normal',
+    style_extra: null,
     locations: [],
     guests: [],
     created_at: '2026-09-18T00:00:00Z',

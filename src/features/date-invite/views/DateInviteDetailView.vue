@@ -1,7 +1,12 @@
 <script setup lang="ts">
 import GuestStatusTag from '../components/GuestStatusTag.vue'
 import DateInviteEditDialog from '../components/DateInviteEditDialog.vue'
-import { DATE_INVITE_STATUS_LABEL, TIME_PERIOD_LABEL, TIME_PERIOD_OPTIONS } from '../constants'
+import {
+  DATE_INVITE_STATUS_LABEL,
+  DATE_INVITE_STYLE_LABEL,
+  TIME_PERIOD_LABEL,
+  TIME_PERIOD_OPTIONS,
+} from '../constants'
 import { useDateInviteDetail } from '../composables/useDateInviteDetail'
 import type { DateInviteTimePeriod, Guest, UpdateInviteData } from '../types'
 
@@ -105,6 +110,7 @@ async function handleFinalize(): Promise<void> {
         <el-tag :type="invite.status === 'finalized' ? 'success' : 'warning'">
           {{ DATE_INVITE_STATUS_LABEL[invite.status] }}
         </el-tag>
+        <el-tag type="info" class="ml-2">{{ DATE_INVITE_STYLE_LABEL[invite.style] }}</el-tag>
       </BasePageHeader>
 
       <BaseCard>
@@ -148,17 +154,27 @@ async function handleFinalize(): Promise<void> {
               alt=""
               class="h-12 w-12 rounded-lg object-cover border border-gray-200 dark:border-zinc-700 shrink-0"
             />
-            <div>
-              <p class="font-bold">
+            <div class="min-w-0 flex-1">
+              <p class="font-bold break-words">
                 {{ loc.location.name }}
                 <el-tag v-if="loc.is_finalized" type="success" size="small" class="ml-2"
                   >定案</el-tag
                 >
               </p>
-              <p v-if="loc.location.address" class="text-xs text-gray-400">
+              <p v-if="loc.location.address" class="text-xs text-gray-400 break-words">
                 {{ loc.location.address }}
               </p>
-              <p v-if="loc.custom_message" class="text-xs text-gray-500 mt-1">
+              <a
+                v-if="loc.location.map_url"
+                :href="loc.location.map_url"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="inline-flex items-center gap-1 text-xs text-indigo-500 hover:underline mt-1"
+              >
+                <el-icon><i-ep-map-location /></el-icon>
+                查看地圖
+              </a>
+              <p v-if="loc.custom_message" class="text-xs text-gray-500 mt-1 break-words">
                 {{ loc.custom_message }}
               </p>
             </div>

@@ -2,6 +2,51 @@ export type DateInviteTimePeriod = 'full_day' | 'morning' | 'afternoon' | 'eveni
 
 export type DateInviteStatus = 'open' | 'finalized'
 
+/** 任務風格：決定訪客端表單頁面的呈現方式與流程。cute 之後會走對話式分步流程。 */
+export type DateInviteStyle = 'normal' | 'cute'
+
+/**
+ * style_extra 結構依 style 而定；後端完全不驗證內容（`dict[str, Any]` 純存純回傳）。
+ * cute 風格用 DateInviteCuteStyleExtra，其餘風格目前沒有結構化型別，先當不透明物件處理。
+ */
+export type DateInviteStyleExtra = Record<string, unknown> | DateInviteCuteStyleExtra
+
+// ── cute 風格：對話式分步流程 ──────────────────────────────
+// 後端對 style_extra 完全不驗證內容，steps／action／導覽規則的正確性由前端自行負責。
+// 視覺風格目前固定一種（粉色可愛系），不提供 theme 切換。
+//
+// step 是座標，不是陣列順序：主流程從 0 開始，0→1→2→...；
+// 只有 step 0 有「拒絕」入口，按下去且有設定負數步驟時跳到 step -1（拒絕挽留分支），
+// 分支內「答應」固定跳回 step 1（0 已經看過了），「拒絕」則往更負的 step 走，
+// 直到某步驟 is_final_decline=true，或已無更負的 step（安全網，host 忘記設也不會卡死）。
+
+/**
+ * message：純顯示文字/圖片（兩者皆可選，可只有其中一個），按「下一步」前進
+ * select_location／select_time：沿用既有的地點/時段選擇 UI，選完才能前進
+ * end：流程結束，顯示結語並觸發實際送出（沿用既有的 GuestResponseSubmitData）
+ */
+export type DateInviteCuteStepAction = 'message' | 'select_location' | 'select_time' | 'end'
+
+/** 編輯器裡可讓 host 自己選的動作；'end' 是固定的結束語欄位，不開放選 */
+export type DateInviteCuteMainStepAction = Exclude<DateInviteCuteStepAction, 'end'>
+
+export interface DateInviteCuteStep {
+  step: number
+  action: DateInviteCuteStepAction
+  text?: string
+  image_url?: string
+  /** 僅 step < 0（拒絕挽留分支）使用：此步驟「再拒絕一次」按鈕文字，預設「忍痛拒絕」 */
+  decline_label?: string
+  /** 僅 step < 0 使用：此步驟「答應繼續看下去」按鈕文字，預設「好吧，那就再看看」 */
+  accept_label?: string
+  /** 僅 step < 0 使用：true 時此步驟按下 decline_label 會真的送出拒絕，不再往更負的 step 走 */
+  is_final_decline?: boolean
+}
+
+export interface DateInviteCuteStyleExtra {
+  steps: DateInviteCuteStep[]
+}
+
 export type DateInviteGuestStatus = 'pending' | 'responded' | 'confirmed' | 'withdrawn'
 
 export interface TimeSlot {
@@ -52,6 +97,8 @@ export interface CreateInviteData {
   available_end_at: string
   expires_at: string
   locations: InviteLocationInput[]
+  style?: DateInviteStyle
+  style_extra?: DateInviteStyleExtra | null
 }
 
 export interface UpdateInviteData {
@@ -59,6 +106,8 @@ export interface UpdateInviteData {
   available_start_at?: string
   available_end_at?: string
   expires_at?: string
+  style?: DateInviteStyle
+  style_extra?: DateInviteStyleExtra | null
 }
 
 export interface InviteLocationRead {
@@ -97,6 +146,8 @@ export interface Invite {
   expires_at: string
   finalized_date: string | null
   finalized_period: DateInviteTimePeriod | null
+  style: DateInviteStyle
+  style_extra: DateInviteStyleExtra | null
   locations: InviteLocationRead[]
   guests: Guest[]
   created_at: string
@@ -112,6 +163,7 @@ export interface InviteListItem {
   expires_at: string
   finalized_date: string | null
   finalized_period: DateInviteTimePeriod | null
+  style: DateInviteStyle
   created_at: string
 }
 
@@ -145,6 +197,8 @@ export interface GuestInviteLocation {
 export interface GuestViewData {
   view: GuestView
   title: string | null
+  style: DateInviteStyle | null
+  style_extra: DateInviteStyleExtra | null
   available_start_at: string | null
   available_end_at: string | null
   locations: GuestInviteLocation[]

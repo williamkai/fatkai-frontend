@@ -1,15 +1,24 @@
 <script setup lang="ts">
 import { useResponsiveDatePickerPlacement } from '@/composables/useResponsiveDatePickerPlacement'
 import type { FormInstance, FormRules } from 'element-plus'
+import CuteStepsEditor from '../components/CuteStepsEditor.vue'
 import LocationMultiSelect from '../components/LocationMultiSelect.vue'
+import { DATE_INVITE_STYLE_OPTIONS } from '../constants'
 import { useDateInviteEditor } from '../composables/useDateInviteEditor'
-import type { InviteLocationInput } from '../types'
+import { DEFAULT_CUTE_STYLE_EXTRA } from '../utils/cuteStyleExtra'
+import type {
+  DateInviteCuteStyleExtra,
+  DateInviteStyle,
+  DateInviteStyleExtra,
+  InviteLocationInput,
+} from '../types'
 
 const router = useRouter()
 const { locationOptions, isLoadingOptions, isSaving, createInvite } = useDateInviteEditor()
 const { pickerPlacement, pickerPopperOptions } = useResponsiveDatePickerPlacement()
 
 const formRef = ref<FormInstance>()
+const cuteStepsEditorRef = ref<{ isValid: boolean } | null>(null)
 
 interface FormState {
   title: string
@@ -17,6 +26,8 @@ interface FormState {
   endDate: string
   expiresInDays: number
   locations: InviteLocationInput[]
+  style: DateInviteStyle
+  cuteStyleExtra: DateInviteCuteStyleExtra
 }
 
 const formData = reactive<FormState>({
@@ -25,6 +36,8 @@ const formData = reactive<FormState>({
   endDate: '',
   expiresInDays: 7,
   locations: [],
+  style: 'normal',
+  cuteStyleExtra: structuredClone(DEFAULT_CUTE_STYLE_EXTRA),
 })
 
 const rules: FormRules = {
@@ -64,12 +77,18 @@ const handleSubmit = async (): Promise<void> => {
       }
       return
     }
+    if (formData.style === 'cute' && cuteStepsEditorRef.value && !cuteStepsEditorRef.value.isValid) {
+      ElMessage.error('請完成可愛風格的對話步驟設定')
+      return
+    }
 
     const availableStartAt = new Date(`${formData.startDate}T00:00:00`).toISOString()
     const availableEndAt = new Date(`${formData.endDate}T23:59:59`).toISOString()
     const expiresAt = new Date(
       Date.now() + formData.expiresInDays * 24 * 60 * 60 * 1000,
     ).toISOString()
+    const styleExtra: DateInviteStyleExtra | null =
+      formData.style === 'cute' ? formData.cuteStyleExtra : null
 
     const created = await createInvite({
       title: formData.title,
@@ -77,6 +96,8 @@ const handleSubmit = async (): Promise<void> => {
       available_end_at: availableEndAt,
       expires_at: expiresAt,
       locations: formData.locations,
+      style: formData.style,
+      style_extra: styleExtra,
     })
     if (created) {
       void router.push({ name: 'DateInviteDetail', params: { id: created.id } })
@@ -156,6 +177,25 @@ const handleSubmit = async (): Promise<void> => {
       <el-form-item label="候選地點（勾選要給訪客選的地點）">
         <BaseLoading :active="isLoadingOptions" />
         <LocationMultiSelect v-model="formData.locations" :options="locationOptions" />
+      </el-form-item>
+
+      <el-form-item label="訪客端表單風格">
+        <el-radio-group v-model="formData.style">
+          <el-radio-button
+            v-for="opt in DATE_INVITE_STYLE_OPTIONS"
+            :key="opt.value"
+            :value="opt.value"
+          >
+            {{ opt.label }}
+          </el-radio-button>
+        </el-radio-group>
+        <p class="mt-1 text-xs text-gray-400">
+          決定訪客打開邀請連結後看到的表單樣式與填寫流程
+        </p>
+      </el-form-item>
+
+      <el-form-item v-if="formData.style === 'cute'" label="可愛風格對話步驟">
+        <CuteStepsEditor ref="cuteStepsEditorRef" v-model="formData.cuteStyleExtra" />
       </el-form-item>
 
       <div class="flex justify-center gap-3">
