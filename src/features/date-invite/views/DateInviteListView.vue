@@ -1,0 +1,64 @@
+<script setup lang="ts">
+import { DATE_INVITE_STATUS_LABEL } from '../constants'
+import { useDateInviteList } from '../composables/useDateInviteList'
+import type { InviteListItem } from '../types'
+
+const router = useRouter()
+const { list, total, queryParams, isLoading, fetchData } = useDateInviteList()
+
+function statusTagType(status: InviteListItem['status']): 'warning' | 'success' {
+  return status === 'finalized' ? 'success' : 'warning'
+}
+
+function goCreate(): void {
+  void router.push({ name: 'DateInviteCreate' })
+}
+
+function goDetail(id: number): void {
+  void router.push({ name: 'DateInviteDetail', params: { id } })
+}
+</script>
+
+<template>
+  <div class="space-y-6">
+    <div class="flex justify-end">
+      <el-button type="primary" @click="goCreate">建立約會邀請</el-button>
+    </div>
+
+    <div class="relative min-h-100">
+      <BaseLoading :active="isLoading" />
+
+      <BaseEmptyState
+        v-if="!isLoading && list.length === 0"
+        title="還沒有任何約會邀請"
+        description="建立第一個約會邀請任務，產生連結給朋友"
+        action-label="立即建立"
+        @action="goCreate"
+      />
+
+      <ul v-else class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+        <li v-for="invite in list" :key="invite.id">
+          <BaseCard class="cursor-pointer" @click="goDetail(invite.id)">
+            <div class="flex items-start justify-between gap-2">
+              <h3 class="font-bold text-lg truncate">{{ invite.title }}</h3>
+              <el-tag :type="statusTagType(invite.status)" size="small">
+                {{ DATE_INVITE_STATUS_LABEL[invite.status] }}
+              </el-tag>
+            </div>
+            <p class="text-sm text-gray-400 mt-2">
+              {{ invite.available_start_at.slice(0, 10) }} ~
+              {{ invite.available_end_at.slice(0, 10) }}
+            </p>
+          </BaseCard>
+        </li>
+      </ul>
+
+      <BasePagination
+        :total="total"
+        :page-size="queryParams.per_page || 20"
+        v-model:current-page="queryParams.page!"
+        @change="fetchData"
+      />
+    </div>
+  </div>
+</template>

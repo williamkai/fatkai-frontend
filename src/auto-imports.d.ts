@@ -128,6 +128,11 @@ declare global {
   const useChatRoomList: typeof import('./features/chat/composables/useChatRoomList').useChatRoomList
   const useCssModule: typeof import('vue').useCssModule
   const useCssVars: typeof import('vue').useCssVars
+  const useDateInviteDetail: typeof import('./features/date-invite/composables/useDateInviteDetail').useDateInviteDetail
+  const useDateInviteEditor: typeof import('./features/date-invite/composables/useDateInviteEditor').useDateInviteEditor
+  const useDateInviteGuestView: typeof import('./features/date-invite/composables/useDateInviteGuestView').useDateInviteGuestView
+  const useDateInviteList: typeof import('./features/date-invite/composables/useDateInviteList').useDateInviteList
+  const useDateLocationList: typeof import('./features/date-invite/composables/useDateLocationList').useDateLocationList
   const useDebouncedCallback: typeof import('./composables/useDebouncedCallback').useDebouncedCallback
   const useDietBasket: typeof import('./features/diet-log/composables/useDietBasket').useDietBasket
   const useDietGoalHints: typeof import('./features/user/composables/useDietGoalHints').useDietGoalHints
@@ -378,6 +383,21 @@ declare global {
   // @ts-ignore
   export type { UseChatRoomListReturn } from './features/chat/composables/useChatRoomList'
   import('./features/chat/composables/useChatRoomList')
+  // @ts-ignore
+  export type { UseDateInviteDetailReturn } from './features/date-invite/composables/useDateInviteDetail'
+  import('./features/date-invite/composables/useDateInviteDetail')
+  // @ts-ignore
+  export type { UseDateInviteEditorReturn } from './features/date-invite/composables/useDateInviteEditor'
+  import('./features/date-invite/composables/useDateInviteEditor')
+  // @ts-ignore
+  export type { UseDateInviteGuestViewReturn } from './features/date-invite/composables/useDateInviteGuestView'
+  import('./features/date-invite/composables/useDateInviteGuestView')
+  // @ts-ignore
+  export type { UseDateInviteListReturn } from './features/date-invite/composables/useDateInviteList'
+  import('./features/date-invite/composables/useDateInviteList')
+  // @ts-ignore
+  export type { UseDateLocationListReturn } from './features/date-invite/composables/useDateLocationList'
+  import('./features/date-invite/composables/useDateLocationList')
   // @ts-ignore
   export type { UseDietBasketReturn } from './features/diet-log/composables/useDietBasket'
   import('./features/diet-log/composables/useDietBasket')

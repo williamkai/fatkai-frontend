@@ -18,6 +18,7 @@ import loginRoutes from '@/features/auth/routes'
 import bodymetricRoutes from '@/features/body-metric/routes'
 import analyticsRoutes from '@/features/analytics/routes'
 import chatRoutes from '@/features/chat/routes'
+import dateInviteRoutes, { dateInviteGuestRoutes } from '@/features/date-invite/routes'
 import dietLogRoutes from '@/features/diet-log/routes'
 import exerciseLibraryRoutes from '@/features/exercise-library/routes'
 import foodLibraryRoutes from '@/features/food-library/routes'
@@ -68,6 +69,7 @@ const router = createRouter({
         ...financeRoutes,
         ...chatRoutes,
         ...lifeCalculatorRoutes,
+        ...dateInviteRoutes,
       ],
     },
     {
@@ -82,6 +84,7 @@ const router = createRouter({
     },
     ...loginRoutes,
     ...onboardingRoutes,
+    ...dateInviteGuestRoutes,
     {
       path: '/:pathMatch(.*)*',
       redirect: '/',

@@ -37,6 +37,7 @@ export const GUIDE_MODULE_ICONS: Record<SystemModuleCode, string> = {
   [SystemModuleCode.FILES]: '/images/file/file.png',
   [SystemModuleCode.FINANCE]: '/images/file/file.png',
   [SystemModuleCode.CHAT]: '/images/chat/chat.png',
+  [SystemModuleCode.DATE_INVITE]: '/images/date/date.png',
 }
 
 /** 網站功能指南：各模組說明（顯示名稱請用 MODULE_NAME_MAP[code]） */

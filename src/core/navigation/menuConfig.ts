@@ -86,6 +86,12 @@ export const menuItemRegistry = {
     requiredModulesAny: [SystemModuleCode.FINANCE],
     allowPwaStandaloneFallback: true,
   },
+  dateInvite: {
+    key: 'dateInvite',
+    name: '約會邀請',
+    path: '/date-invites',
+    requiredModule: SystemModuleCode.DATE_INVITE,
+  },
 } as const satisfies Record<string, MenuItemDef>
 
 export type MenuItemKey = keyof typeof menuItemRegistry
@@ -98,7 +104,7 @@ export interface MenuGroupDef {
 /** 桌面版 Header 下拉選單分群（HeaderDesktop.vue 消費）。 */
 export const desktopNavGroups: MenuGroupDef[] = [
   { name: '統計分析', itemKeys: ['analyticsOverview'] },
-  { name: '更多', itemKeys: ['guide', 'about', 'chat', 'lifeCalculator'] },
+  { name: '更多', itemKeys: ['guide', 'about', 'chat', 'lifeCalculator', 'dateInvite'] },
   { name: '紀錄', itemKeys: ['dietLog', 'workoutLog', 'bodyMetric'] },
   { name: '資料庫', itemKeys: ['foodLibrary', 'exerciseLibrary'] },
   { name: '筆記/文章', itemKeys: ['myNote', 'publicArticles'] },
@@ -112,7 +118,15 @@ export const bottomTabGroups: MenuGroupDef[] = [
   { name: '筆記', itemKeys: ['myNote', 'publicArticles'] },
   {
     name: '更多',
-    itemKeys: ['analyticsOverview', 'guide', 'about', 'finance', 'chat', 'lifeCalculator'],
+    itemKeys: [
+      'analyticsOverview',
+      'guide',
+      'about',
+      'finance',
+      'chat',
+      'lifeCalculator',
+      'dateInvite',
+    ],
   },
 ]
 

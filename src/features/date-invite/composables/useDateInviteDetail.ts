@@ -1,0 +1,94 @@
+import type { Ref } from 'vue'
+
+import { confirmAndDelete } from '@/core/ui/confirmDelete'
+import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
+import { dateInviteAPI } from '../api'
+import type { CreateGuestData, FinalizeData, Invite } from '../types'
+
+export interface UseDateInviteDetailReturn {
+  invite: Ref<Invite | null>
+  isLoading: Ref<boolean>
+  isSaving: Ref<boolean>
+  fetchInvite: () => Promise<void>
+  addGuest: (data: CreateGuestData) => Promise<boolean>
+  removeGuest: (guestId: number) => Promise<boolean>
+  finalizeInvite: (data: FinalizeData) => Promise<boolean>
+}
+
+export function useDateInviteDetail(inviteId: number): UseDateInviteDetailReturn {
+  const invite = ref<Invite | null>(null)
+  const isLoading = ref(false)
+  const isSaving = ref(false)
+
+  const fetchInvite = async (): Promise<void> => {
+    isLoading.value = true
+    try {
+      const res = await dateInviteAPI.getById(inviteId)
+      if (res.result) invite.value = res.data
+    } catch (error) {
+      showComposableApiErrorToast(error, '載入任務失敗')
+    } finally {
+      isLoading.value = false
+    }
+  }
+
+  const addGuest = async (data: CreateGuestData): Promise<boolean> => {
+    if (isSaving.value) return false
+    isSaving.value = true
+    try {
+      const res = await dateInviteAPI.addGuest(inviteId, data)
+      if (!res.result) {
+        ElMessage.error(res.message || '新增受邀者失敗')
+        return false
+      }
+      ElMessage.success('已新增受邀者')
+      await fetchInvite()
+      return true
+    } catch (error) {
+      showComposableApiErrorToast(error, '新增受邀者失敗')
+      return false
+    } finally {
+      isSaving.value = false
+    }
+  }
+
+  const removeGuest = async (guestId: number): Promise<boolean> => {
+    return confirmAndDelete(
+      async () => {
+        const res = await dateInviteAPI.removeGuest(inviteId, guestId)
+        return res.result
+      },
+      {
+        message: '確定要移除這位受邀者嗎？連結會立即失效。',
+        successMessage: '已移除',
+        afterSuccess: () => {
+          void fetchInvite()
+        },
+      },
+    )
+  }
+
+  const finalizeInvite = async (data: FinalizeData): Promise<boolean> => {
+    if (isSaving.value) return false
+    isSaving.value = true
+    try {
+      const res = await dateInviteAPI.finalize(inviteId, data)
+      if (!res.result) {
+        ElMessage.error(res.message || '定案失敗')
+        return false
+      }
+      ElMessage.success('已定案')
+      invite.value = res.data
+      return true
+    } catch (error) {
+      showComposableApiErrorToast(error, '定案失敗')
+      return false
+    } finally {
+      isSaving.value = false
+    }
+  }
+
+  onMounted(() => fetchInvite())
+
+  return { invite, isLoading, isSaving, fetchInvite, addGuest, removeGuest, finalizeInvite }
+}
