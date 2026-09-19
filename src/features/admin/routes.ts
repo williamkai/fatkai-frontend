@@ -47,7 +47,7 @@ const routes: RouteRecordRaw[] = [
     path: 'notes/pending',
     name: 'admin-notes-pending',
     component: () => import('./views/AdminNoteReviewView.vue'),
-    meta: { title: '筆記審核' },
+    meta: { title: '筆記管理' },
   },
 ]
 

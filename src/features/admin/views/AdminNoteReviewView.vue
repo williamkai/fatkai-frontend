@@ -1,128 +1,25 @@
 <script setup lang="ts">
-import { useAdminNoteReview } from '../composables/useAdminNoteReview'
-
-const {
-  isLoading,
-  isReviewing,
-  reviewingNoteId,
-  list,
-  total,
-  queryParams,
-  changePage,
-  approveNote,
-  rejectNote,
-} = useAdminNoteReview()
+const activeTab = ref('pending')
 </script>
 
 <template>
   <div class="space-y-6">
     <BasePageHeader
-      title="筆記審核"
-      subtitle="審核一般使用者申請公開的筆記"
+      title="筆記管理"
+      subtitle="審核公開申請，或直接下架已公開的違規內容"
       icon="📝"
       theme="indigo"
       layout="center"
     />
 
-    <div
-      class="relative min-h-100 bg-white dark:bg-zinc-900 rounded-2xl shadow-sm border border-gray-100 dark:border-zinc-800 p-4"
-    >
-      <BaseLoading :active="isLoading" text="載入資料中..." theme="indigo" />
+    <el-tabs stretch v-model="activeTab" aria-label="筆記管理分頁" class="custom-tabs">
+      <el-tab-pane label="審核佇列" name="pending">
+        <AdminNoteReviewQueue />
+      </el-tab-pane>
 
-      <el-table
-        v-if="!isLoading || list.length > 0"
-        :data="list"
-        style="width: 100%"
-        class="custom-table"
-        :header-cell-style="{
-          background: 'transparent',
-          color: '#9CA3AF',
-          fontWeight: 'bold',
-        }"
-      >
-        <el-table-column label="申請者" min-width="150">
-          <template #default="{ row }">
-            <div class="flex flex-col">
-              <span class="font-bold text-gray-900 dark:text-white">{{
-                row.author_nickname || '未設定暱稱'
-              }}</span>
-              <span class="text-xs text-gray-400">user_id: {{ row.user_id }}</span>
-            </div>
-          </template>
-        </el-table-column>
-
-        <el-table-column label="標題" min-width="180">
-          <template #default="{ row }">
-            <span class="text-sm font-bold text-gray-700 dark:text-zinc-300">{{ row.title }}</span>
-            <p class="text-xs text-gray-400 line-clamp-1">{{ row.content_preview }}</p>
-          </template>
-        </el-table-column>
-
-        <el-table-column label="標籤" min-width="140">
-          <template #default="{ row }">
-            <div class="flex flex-wrap gap-1">
-              <span
-                v-for="tag in row.tags ?? []"
-                :key="tag"
-                class="text-[10px] bg-gray-100 dark:bg-zinc-800 text-gray-500 px-2 py-0.5 rounded-md font-bold whitespace-nowrap"
-              >
-                #{{ tag.trim() }}
-              </span>
-            </div>
-          </template>
-        </el-table-column>
-
-        <el-table-column label="申請時間" width="120">
-          <template #default="{ row }">
-            <span class="text-xs text-gray-500">{{ row.created_at?.split('T')[0] }}</span>
-          </template>
-        </el-table-column>
-
-        <el-table-column label="操作" width="120" align="right">
-          <template #default="{ row }">
-            <div class="flex items-center justify-end gap-1">
-              <button
-                type="button"
-                :disabled="isReviewing"
-                @click="approveNote(row.id)"
-                class="p-1.5 rounded-lg text-gray-400 hover:text-green-500 transition-colors disabled:cursor-not-allowed disabled:opacity-40"
-                title="核准公開"
-                :aria-label="`核准《${row.title}》公開`"
-              >
-                <el-icon v-if="isReviewing && reviewingNoteId === row.id" class="is-loading">
-                  <i-ep-loading />
-                </el-icon>
-                <el-icon v-else><i-ep-check /></el-icon>
-              </button>
-              <button
-                type="button"
-                :disabled="isReviewing"
-                @click="rejectNote(row.id)"
-                class="p-1.5 rounded-lg text-gray-400 hover:text-red-500 transition-colors disabled:cursor-not-allowed disabled:opacity-40"
-                title="駁回申請"
-                :aria-label="`駁回《${row.title}》的公開申請`"
-              >
-                <el-icon><i-ep-close /></el-icon>
-              </button>
-            </div>
-          </template>
-        </el-table-column>
-      </el-table>
-
-      <BaseEmptyState
-        v-if="!isLoading && list.length === 0"
-        title="目前沒有待審核的筆記"
-        description="所有公開申請都已處理完畢"
-      />
-    </div>
-
-    <BasePagination
-      v-if="total > 0"
-      :total="total"
-      :page-size="queryParams.per_page ?? 20"
-      :current-page="queryParams.page ?? 1"
-      theme="indigo"
-      @change="changePage"
-    />
+      <el-tab-pane label="公開筆記" name="public">
+        <AdminNotePublicList />
+      </el-tab-pane>
+    </el-tabs>
   </div>
 </template>

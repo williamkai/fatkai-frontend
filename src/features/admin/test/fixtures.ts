@@ -3,7 +3,7 @@ import type {
   AdminExerciseItem,
   AdminFileItem,
   AdminFoodItem,
-  AdminNotePendingItem,
+  AdminNoteListItem,
   AdminUserItem,
   RoleItem,
   SystemModuleItem,
@@ -69,9 +69,10 @@ export function createAdminFile(overrides: Partial<AdminFileItem> = {}): AdminFi
   }
 }
 
-export function createAdminNotePending(
-  overrides: Partial<AdminNotePendingItem> = {},
-): AdminNotePendingItem {
+/** 審核佇列與公開筆記列表共用同一份形狀（AdminNoteListItem），此 fixture 兩者皆可用。 */
+export function createAdminNoteListItem(
+  overrides: Partial<AdminNoteListItem> = {},
+): AdminNoteListItem {
   return {
     author_nickname: '申請者暱稱',
     content_preview: '這是一篇申請公開的筆記內容摘要',
