@@ -337,7 +337,7 @@ async function handleDecline(): Promise<void> {
 
       <!-- 已確認出席 -->
       <BaseCard v-else-if="viewData.view === 'finalized_confirmed'">
-        <h4 class="font-bold mb-2 text-green-600">你已確認出席</h4>
+        <h4 class="font-bold mb-2 text-green-600">到時候見啦！</h4>
         <p class="text-lg font-bold text-indigo-600">
           {{ viewData.finalized_date }}
           {{ viewData.finalized_period ? TIME_PERIOD_LABEL[viewData.finalized_period] : '' }}
@@ -345,7 +345,7 @@ async function handleDecline(): Promise<void> {
         <FinalizedLocationSummary :location="viewData.finalized_location" />
         <div class="flex justify-end mt-4">
           <el-button :loading="isSubmitting" @click="submitRsvp({ attending: false })">
-            我後來不方便了
+            啊，我不能去了
           </el-button>
         </div>
       </BaseCard>
