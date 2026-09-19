@@ -104,6 +104,7 @@ declare global {
   const useAdminFood: typeof import('./features/admin/composables/useAdminFood').useAdminFood
   const useAdminImageUpload: typeof import('./features/admin/composables/useAdminImageUpload').useAdminImageUpload
   const useAdminModule: typeof import('./features/admin/composables/useAdminModule').useAdminModule
+  const useAdminNotePublic: typeof import('./features/admin/composables/useAdminNotePublic').useAdminNotePublic
   const useAdminNoteReview: typeof import('./features/admin/composables/useAdminNoteReview').useAdminNoteReview
   const useAdminRole: typeof import('./features/admin/composables/useAdminRole').useAdminRole
   const useAdminTestEmail: typeof import('./features/admin/composables/useAdminTestEmail').useAdminTestEmail
@@ -267,6 +268,9 @@ declare global {
   // @ts-ignore
   export type { UseAdminModuleOptions, AdminModuleEditForm, UseAdminModuleReturn } from './features/admin/composables/useAdminModule'
   import('./features/admin/composables/useAdminModule')
+  // @ts-ignore
+  export type { UseAdminNotePublicReturn } from './features/admin/composables/useAdminNotePublic'
+  import('./features/admin/composables/useAdminNotePublic')
   // @ts-ignore
   export type { UseAdminNoteReviewReturn } from './features/admin/composables/useAdminNoteReview'
   import('./features/admin/composables/useAdminNoteReview')
