@@ -1,4 +1,11 @@
+/** 使用者可寫入的可見性；對齊後端 NoteCreate/NoteUpdate 的 Literal["private","public"]。 */
 export type NoteVisibility = 'private' | 'public'
+
+/**
+ * 後端實際回傳的完整可見性狀態；pending/rejected 只會由伺服器寫入（非 Admin 申請公開的審核流程），
+ * 使用者無法直接設定這兩個值。對齊 app/shared/constants.py 的 NoteVisibility enum。
+ */
+export type NoteVisibilityState = NoteVisibility | 'pending' | 'rejected'
 
 export interface NoteFileRead {
   url: string
@@ -15,7 +22,7 @@ export interface NoteListRead {
   id: number
   title: string
   tags: string[] | null
-  visibility: NoteVisibility
+  visibility: NoteVisibilityState
   content_preview: string
   cover_image_url: string | null
   created_at: string
@@ -27,7 +34,7 @@ export interface NoteRead {
   title: string
   content: string
   tags: string[]
-  visibility: NoteVisibility
+  visibility: NoteVisibilityState
   created_at: string
   updated_at: string
   images: NoteFileRead[]
@@ -51,6 +58,8 @@ export interface NoteQueryParams {
   keyword?: string
   /** 精確標籤搜尋（對齊後端 NoteSearchParams.tag） */
   tag?: string
+  /** 依可見性篩選；不帶則回傳本人全部筆記（對齊後端 NoteSearchParams.visibility） */
+  visibility?: NoteVisibilityState
   page?: number
   per_page?: number
 }
@@ -59,7 +68,7 @@ export interface NotePublicListRead {
   id: number
   title: string
   tags: string[] | null
-  visibility: NoteVisibility
+  visibility: NoteVisibilityState
   content_preview: string
   cover_image_url: string | null
   author_nickname: string | null

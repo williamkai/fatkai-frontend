@@ -90,9 +90,33 @@ const ToolbarStub = defineComponent({
           'search',
         ),
         slots['search-append']?.(),
+        slots.actions?.(),
         slots.bottom?.(),
       ])
   },
+})
+
+const ElRadioGroupStub = defineComponent({
+  name: 'ElRadioGroup',
+  inheritAttrs: false,
+  props: ['modelValue'],
+  emits: ['update:modelValue'],
+  setup(_, { attrs, emit, slots }) {
+    return () =>
+      h('div', { ...attrs }, [
+        h('button', {
+          'data-test': 'visibility-filter',
+          onClick: () => emit('update:modelValue', 'pending'),
+        }),
+        slots.default?.(),
+      ])
+  },
+})
+
+const ElRadioButtonStub = defineComponent({
+  name: 'ElRadioButton',
+  props: ['value'],
+  template: '<label><slot /></label>',
 })
 
 function createState(): UseNoteListReturn {
@@ -102,6 +126,7 @@ function createState(): UseNoteListReturn {
     handleDelete: vi.fn(),
     handleSearch: vi.fn(),
     handleTagFilter: vi.fn(),
+    handleVisibilityFilter: vi.fn(),
     isLoading: ref(false),
     notes: ref([]),
     queryParams: {
@@ -130,6 +155,8 @@ function mountView(state: UseNoteListReturn, tagShortcuts: string[] = []): VueWr
         BasePageHeader: true,
         BasePagination: PaginationStub,
         ElIcon: true,
+        ElRadioButton: ElRadioButtonStub,
+        ElRadioGroup: ElRadioGroupStub,
         IEpPlus: true,
         NoteCard: NoteCardStub,
       },
@@ -182,6 +209,15 @@ describe('NoteListView', () => {
     await tagInput.trigger('keyup.enter')
 
     expect(state.handleTagFilter).toHaveBeenCalledWith('讀書筆記')
+  })
+
+  it('點擊可見性篩選委派 handleVisibilityFilter', async () => {
+    const state = createState()
+    const wrapper = mountView(state)
+
+    await wrapper.get('[data-test="visibility-filter"]').trigger('click')
+
+    expect(state.handleVisibilityFilter).toHaveBeenCalledWith('pending')
   })
 
   it('未設定標籤快篩時不顯示快篩列', () => {

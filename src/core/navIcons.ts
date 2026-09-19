@@ -17,6 +17,7 @@ const ICON_BY_NAME: Record<string, string> = {
   關於: '/images/nav/user-guide.png',
   聊天室: '/images/chat/chat.png',
   人生計算器: '/images/life-calculator/hourglass.png',
+  約會邀請: '/images/date/date.png',
 }
 
 const SUBTITLE_BY_NAME: Record<string, string> = {

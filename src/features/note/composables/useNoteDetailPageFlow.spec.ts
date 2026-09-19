@@ -112,7 +112,21 @@ describe('useNoteDetailPageFlow', () => {
     expect(state.note.value).toEqual(note)
     expect(state.loadError.value).toBeNull()
     expect(state.visibilityLabel.value).toBe('公開')
+    expect(state.visibilityHint.value).toBe('')
     expect(mocks.extractFromMarkdown).toHaveBeenCalledWith(note.content)
+    unmount()
+  })
+
+  it.each([
+    ['pending', '審核中', '管理員核准'],
+    ['rejected', '已駁回', '重新送出'],
+  ] as const)('%s 狀態顯示對應文字與補充說明', async (visibility, label, hintFragment) => {
+    mocks.getNote.mockResolvedValueOnce(createNoteRead({ visibility }))
+    const { state, unmount } = mountNoteDetailFlow()
+    await flushPromises()
+
+    expect(state.visibilityLabel.value).toBe(label)
+    expect(state.visibilityHint.value).toContain(hintFragment)
     unmount()
   })
 

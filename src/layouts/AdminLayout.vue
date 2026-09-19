@@ -90,6 +90,15 @@ const navItemStyles =
         </RouterLink>
 
         <RouterLink
+          to="/admin/notes/pending"
+          :class="navItemStyles"
+          active-class="bg-zinc-800 text-white"
+          @click="isSidebarOpen = false"
+        >
+          <span class="text-lg">📝</span> 筆記審核
+        </RouterLink>
+
+        <RouterLink
           to="/admin/foods"
           :class="navItemStyles"
           active-class="bg-zinc-800 text-white"

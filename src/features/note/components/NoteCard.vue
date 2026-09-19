@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { RouteLocationRaw } from 'vue-router'
+import { NOTE_VISIBILITY_STATE_META } from '../constants/noteVisibility'
 import type { NoteListRead, NotePublicListRead } from '../types'
 
 const props = withDefaults(
@@ -39,10 +40,11 @@ const emit = defineEmits<{
             {{ note.title }}
           </h3>
           <span
-            v-if="note.visibility === 'public'"
-            class="shrink-0 text-[10px] font-bold uppercase tracking-wide bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 rounded-md"
+            v-if="note.visibility !== 'private'"
+            class="shrink-0 text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-md"
+            :class="NOTE_VISIBILITY_STATE_META[note.visibility].badgeClass"
           >
-            公開
+            {{ NOTE_VISIBILITY_STATE_META[note.visibility].label }}
           </span>
           <button
             v-if="props.showDelete"

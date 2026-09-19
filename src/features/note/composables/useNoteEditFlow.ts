@@ -1,8 +1,16 @@
 import type { ComputedRef, Ref } from 'vue'
 
-import type { NoteVisibility } from '../types'
+import type { NoteVisibility, NoteVisibilityState } from '../types'
 import { parseNoteRouteId } from '../utils/noteRouteParam'
 import { useNote } from './useNote'
+
+/**
+ * 表單的可見性只認識私人／公開；pending/rejected 代表使用者曾經申請過公開，
+ * 映射成「公開」讓 radio 顯示為已選公開──維持原狀態送出即等同重新申請（後端會轉回 pending）。
+ */
+function toEditableVisibility(state: NoteVisibilityState): NoteVisibility {
+  return state === 'private' ? 'private' : 'public'
+}
 
 export interface NoteEditFormState {
   title: string
@@ -19,6 +27,8 @@ export interface UseNoteEditFlowReturn {
   isSaving: Ref<boolean>
   isUploadPending: Ref<boolean>
   form: NoteEditFormState
+  /** 編輯模式下，載入當下的實際狀態（含 pending/rejected）；新增模式固定為 'private'。 */
+  currentVisibilityState: Ref<NoteVisibilityState>
   setUploadPending: (isPending: boolean) => void
   handleSave: () => Promise<void>
   goBack: () => void
@@ -50,6 +60,7 @@ export function useNoteEditFlow(): UseNoteEditFlowReturn {
     tags: '',
     visibility: 'private',
   })
+  const currentVisibilityState = ref<NoteVisibilityState>('private')
 
   const loadInitialData = async (): Promise<void> => {
     if (!hasEditRouteParam) return
@@ -64,7 +75,8 @@ export function useNoteEditFlow(): UseNoteEditFlowReturn {
       form.title = data.title
       form.content = data.content
       form.tags = Array.isArray(data.tags) ? data.tags.join(', ') : ''
-      form.visibility = data.visibility ?? 'private'
+      currentVisibilityState.value = data.visibility ?? 'private'
+      form.visibility = toEditableVisibility(currentVisibilityState.value)
       isReady.value = true
     } else {
       router.back()
@@ -138,6 +150,7 @@ export function useNoteEditFlow(): UseNoteEditFlowReturn {
     isSaving,
     isUploadPending,
     form,
+    currentVisibilityState,
     setUploadPending,
     handleSave,
     goBack,

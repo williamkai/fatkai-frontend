@@ -1,6 +1,7 @@
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import { describe, expect, it } from 'vitest'
+import type { NoteVisibilityState } from '../types'
 import { createNoteListRead } from '../test/fixtures'
 import NoteCard from './NoteCard.vue'
 
@@ -18,14 +19,14 @@ const BaseCardStub = defineComponent({
   template: '<div><slot /></div>',
 })
 
-function mountCard(showDelete = true): VueWrapper {
+function mountCard(showDelete = true, visibility: NoteVisibilityState = 'public'): VueWrapper {
   return mount(NoteCard, {
     props: {
       note: createNoteListRead({
         title: '鍵盤筆記',
         cover_image_url: '/cover.png',
         tags: ['一', '二', '三'],
-        visibility: 'public',
+        visibility,
       }),
       to: { name: 'NoteDetail', params: { id: 1 } },
       showDelete,
@@ -74,5 +75,23 @@ describe('NoteCard', () => {
     const wrapper = mountCard(false)
 
     expect(wrapper.find('button[aria-label^="刪除筆記"]').exists()).toBe(false)
+  })
+
+  it.each([
+    ['pending', '審核中'],
+    ['rejected', '已駁回'],
+  ] as const)('%s 狀態顯示徽章「%s」', (visibility, label) => {
+    const wrapper = mountCard(true, visibility)
+
+    expect(wrapper.text()).toContain(label)
+  })
+
+  it('私人筆記不顯示任何可見性徽章', () => {
+    const wrapper = mountCard(true, 'private')
+
+    expect(wrapper.text()).not.toContain('私人')
+    expect(wrapper.text()).not.toContain('公開')
+    expect(wrapper.text()).not.toContain('審核中')
+    expect(wrapper.text()).not.toContain('已駁回')
   })
 })

@@ -139,7 +139,11 @@ const canDelete = computed(() => {
             :disabled="isUploadingImage"
             @click.stop="triggerUpload"
             class="absolute bottom-1 right-1 z-10 p-1.5 bg-white/90 dark:bg-zinc-800/90 text-gray-600 dark:text-gray-300 rounded-full shadow-sm hover:shadow-md hover:text-indigo-600 dark:hover:text-indigo-400 border border-gray-100 dark:border-zinc-700 transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
-            :class="isUploadingThisImage ? 'opacity-100' : 'opacity-100 md:opacity-0 md:group-hover:opacity-100'"
+            :class="
+              isUploadingThisImage
+                ? 'opacity-100'
+                : 'opacity-100 md:opacity-0 md:group-hover:opacity-100'
+            "
           >
             <el-icon v-if="isUploadingThisImage" class="text-sm is-loading"
               ><i-ep-loading

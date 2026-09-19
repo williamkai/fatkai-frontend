@@ -43,6 +43,12 @@ const routes: RouteRecordRaw[] = [
     component: () => import('./views/AdminTestEmailView.vue'),
     meta: { title: '測試信件' },
   },
+  {
+    path: 'notes/pending',
+    name: 'admin-notes-pending',
+    component: () => import('./views/AdminNoteReviewView.vue'),
+    meta: { title: '筆記審核' },
+  },
 ]
 
 export default routes

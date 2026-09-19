@@ -155,11 +155,11 @@ describe('useAdminFood', () => {
     expect(mocks.warning).toHaveBeenCalledWith('僅支援 JPEG、PNG、GIF、WebP 圖片')
     expect(mocks.upload).not.toHaveBeenCalled()
 
-    const oversized = new File([new Uint8Array(51 * 1024 * 1024)], 'big.png', {
+    const oversized = new File([new Uint8Array(11 * 1024 * 1024)], 'big.png', {
       type: 'image/png',
     })
     await expect(state.uploadImage(5, oversized)).resolves.toBeNull()
-    expect(mocks.warning).toHaveBeenCalledWith('圖片大小超過限制（最大 50 MB）')
+    expect(mocks.warning).toHaveBeenCalledWith('圖片大小超過限制（最大 10 MB）')
     expect(mocks.upload).not.toHaveBeenCalled()
     unmount()
   })

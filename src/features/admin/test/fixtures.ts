@@ -3,6 +3,7 @@ import type {
   AdminExerciseItem,
   AdminFileItem,
   AdminFoodItem,
+  AdminNotePendingItem,
   AdminUserItem,
   RoleItem,
   SystemModuleItem,
@@ -62,7 +63,25 @@ export function createAdminFile(overrides: Partial<AdminFileItem> = {}): AdminFi
     filename: 'cover.png',
     id: 9,
     is_bound: false,
+    purpose: 'attachment',
     url: '/uploads/cover.png',
+    ...overrides,
+  }
+}
+
+export function createAdminNotePending(
+  overrides: Partial<AdminNotePendingItem> = {},
+): AdminNotePendingItem {
+  return {
+    author_nickname: '申請者暱稱',
+    content_preview: '這是一篇申請公開的筆記內容摘要',
+    cover_image_url: null,
+    created_at: '2026-07-25T00:00:00Z',
+    id: 1,
+    tags: ['筆記'],
+    title: '申請公開的筆記',
+    updated_at: '2026-07-25T00:00:00Z',
+    user_id: 42,
     ...overrides,
   }
 }

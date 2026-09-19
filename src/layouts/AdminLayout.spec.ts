@@ -66,6 +66,7 @@ describe('AdminLayout', () => {
       '/admin/modules',
       '/admin/roles',
       '/admin/files',
+      '/admin/notes/pending',
       '/admin/foods',
       '/admin/exercises',
       '/',

@@ -118,6 +118,37 @@ describe('useNoteList', () => {
     })
   })
 
+  it('可見性篩選重設頁碼並帶入 visibility 條件', async () => {
+    const state = useNoteList()
+    state.queryParams.page = 3
+
+    state.handleVisibilityFilter('pending')
+    await flushPromises()
+
+    expect(mocks.list).toHaveBeenLastCalledWith({
+      page: 1,
+      per_page: 12,
+      keyword: '',
+      visibility: 'pending',
+    })
+  })
+
+  it('可見性篩選選擇「全部」時不帶 visibility 條件', async () => {
+    const state = useNoteList()
+    state.handleVisibilityFilter('public')
+    await flushPromises()
+
+    state.handleVisibilityFilter(undefined)
+    await flushPromises()
+
+    expect(mocks.list).toHaveBeenLastCalledWith({
+      page: 1,
+      per_page: 12,
+      keyword: '',
+      visibility: undefined,
+    })
+  })
+
   it('標籤篩選輸入空白字串時正規化為 undefined，避免後端 min_length=1 的 422', async () => {
     const state = useNoteList()
 

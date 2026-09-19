@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { NOTE_VISIBILITY_OPTIONS } from '../constants/noteVisibility'
+import { NOTE_VISIBILITY_OPTIONS, NOTE_VISIBILITY_STATE_META } from '../constants/noteVisibility'
 
 const {
   isEditMode,
@@ -8,10 +8,22 @@ const {
   isSaving,
   isUploadPending,
   form,
+  currentVisibilityState,
   setUploadPending,
   handleSave,
   goBack,
 } = useNoteEditFlow()
+
+const visibilityStatusHint = computed(() => {
+  switch (currentVisibilityState.value) {
+    case 'pending':
+      return '目前審核中：儲存後仍維持審核中，等待管理員核准。'
+    case 'rejected':
+      return '此筆記先前被管理員駁回：維持「公開」並儲存，即會重新送出審核。'
+    default:
+      return ''
+  }
+})
 </script>
 
 <template>
@@ -85,6 +97,14 @@ const {
             可見性
           </p>
 
+          <span
+            v-if="currentVisibilityState === 'pending' || currentVisibilityState === 'rejected'"
+            class="inline-block mb-2 text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-md"
+            :class="NOTE_VISIBILITY_STATE_META[currentVisibilityState].badgeClass"
+          >
+            {{ NOTE_VISIBILITY_STATE_META[currentVisibilityState].label }}
+          </span>
+
           <el-radio-group
             v-model="form.visibility"
             name="visibility"
@@ -101,7 +121,12 @@ const {
             </el-radio>
           </el-radio-group>
 
-          <p class="text-xs app-text-muted mt-2">公開筆記之後可出現在全站文章列表（功能開發中）</p>
+          <p class="text-xs app-text-muted mt-2">
+            {{
+              visibilityStatusHint ||
+              '送出公開申請後，需等待管理員審核通過才會出現在全站文章列表；Admin 帳號送出則立即生效。'
+            }}
+          </p>
         </div>
       </div>
 

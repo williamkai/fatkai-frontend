@@ -2,7 +2,7 @@ import type { Ref } from 'vue'
 
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { noteAPI } from '../api'
-import type { NoteListRead, NoteQueryParams } from '../types'
+import type { NoteListRead, NoteQueryParams, NoteVisibilityState } from '../types'
 
 export interface UseNoteListOptions {
   /** 為 true 時於 onMounted 自動拉列表（筆記清單頁用） */
@@ -17,6 +17,7 @@ export interface UseNoteListReturn {
   fetchNotes: () => Promise<void>
   handleSearch: () => void
   handleTagFilter: (tag: string) => void
+  handleVisibilityFilter: (visibility: NoteVisibilityState | undefined) => void
   changePage: (page: number) => void
   handleDelete: (note: NoteListRead) => void
 }
@@ -49,6 +50,12 @@ export function useNoteList(options?: UseNoteListOptions): UseNoteListReturn {
     handleSearch()
   }
 
+  /** undefined 代表「全部」，不帶 visibility 查詢參數（axios 預設會跳過 undefined 值）。 */
+  const handleVisibilityFilter = (visibility: NoteVisibilityState | undefined): void => {
+    queryParams.visibility = visibility
+    handleSearch()
+  }
+
   if (options?.fetchListOnMount) {
     onMounted(() => {
       void fetchNotes()
@@ -63,6 +70,7 @@ export function useNoteList(options?: UseNoteListOptions): UseNoteListReturn {
     fetchNotes,
     handleSearch,
     handleTagFilter,
+    handleVisibilityFilter,
     changePage,
     handleDelete,
   }

@@ -619,13 +619,13 @@ body {
 .el-radio-button__inner:hover {
   color: #4f46e5 !important;
 }
-.el-radio-button__original:checked + .el-radio-button__inner {
+.el-radio-button__original-radio:checked + .el-radio-button__inner {
   background-color: #4f46e5 !important;
   border-color: #4f46e5 !important;
   color: #ffffff !important;
   box-shadow: -1px 0 0 0 #4f46e5 !important;
 }
-.dark .el-radio-button__original:checked + .el-radio-button__inner {
+.dark .el-radio-button__original-radio:checked + .el-radio-button__inner {
   background-color: #6366f1 !important;
   border-color: #6366f1 !important;
   box-shadow: -1px 0 0 0 #6366f1 !important;

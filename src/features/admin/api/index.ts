@@ -1,4 +1,5 @@
 export * from './file'
+export * from './note'
 export * from './role'
 export * from './systemModule'
 export * from './testEmail'

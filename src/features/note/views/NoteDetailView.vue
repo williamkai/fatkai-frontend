@@ -5,6 +5,8 @@ const {
   loadError,
   toc,
   visibilityLabel,
+  visibilityBadgeClass,
+  visibilityHint,
   goBack,
   goToEdit,
   confirmDelete,
@@ -56,14 +58,7 @@ const {
           </h1>
 
           <div class="flex flex-wrap items-center gap-4 text-sm text-gray-500 dark:text-gray-400">
-            <span
-              class="rounded-md px-2.5 py-0.5 font-medium"
-              :class="
-                note.visibility === 'public'
-                  ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
-                  : 'bg-gray-100 text-gray-600 dark:bg-zinc-800 dark:text-gray-400'
-              "
-            >
+            <span class="rounded-md px-2.5 py-0.5 font-medium" :class="visibilityBadgeClass">
               {{ visibilityLabel }}
             </span>
 
@@ -84,6 +79,10 @@ const {
               </span>
             </div>
           </div>
+
+          <p v-if="visibilityHint" class="mt-3 text-xs text-gray-500 dark:text-gray-400">
+            {{ visibilityHint }}
+          </p>
         </header>
 
         <VditorPreview :content="note.content" />
