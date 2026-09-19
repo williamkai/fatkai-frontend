@@ -1,7 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h, reactive, ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { createAdminNotePending } from '../test/fixtures'
+import { createAdminNoteListItem } from '../test/fixtures'
 import { useAdminNoteReview, type UseAdminNoteReviewReturn } from './useAdminNoteReview'
 
 const mocks = vi.hoisted(() => ({
@@ -67,7 +67,7 @@ function mountAdminNoteReview(): MountedAdminNoteReview {
     changePage: mocks.changePage,
     fetchData: mocks.fetchData,
     isLoading: ref(false),
-    list: ref([createAdminNotePending()]),
+    list: ref([createAdminNoteListItem()]),
     queryParams: reactive({ page: 1, per_page: 20 }),
     total: ref(1),
   })

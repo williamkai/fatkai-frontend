@@ -1,99 +1,61 @@
 import { mount } from '@vue/test-utils'
-import { reactive, ref } from 'vue'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { BasePaginationStub, createTableColumnStub, SlotStub } from '../test/componentStubs'
-import { createAdminNotePending } from '../test/fixtures'
+import { defineComponent, h } from 'vue'
+import { describe, expect, it } from 'vitest'
 import AdminNoteReviewView from './AdminNoteReviewView.vue'
 
-const mocks = vi.hoisted(() => ({
-  approveNote: vi.fn(),
-  changePage: vi.fn(),
-  createState: vi.fn(),
-  rejectNote: vi.fn(),
-}))
+const ElTabsStub = defineComponent({
+  name: 'ElTabs',
+  inheritAttrs: false,
+  props: { modelValue: String },
+  emits: {
+    'update:modelValue': (value: string): boolean => value.length > 0,
+  },
+  setup(props, { attrs, emit, slots }) {
+    return () =>
+      h('section', { ...attrs, 'data-value': props.modelValue }, [
+        slots.default?.(),
+        h('button', {
+          'data-test': 'public-tab',
+          onClick: () => emit('update:modelValue', 'public'),
+        }),
+      ])
+  },
+})
 
-vi.mock('../composables/useAdminNoteReview', () => ({
-  useAdminNoteReview: () => mocks.createState(),
-}))
-
-function setState(
-  note = createAdminNotePending(),
-  isReviewing = false,
-): ReturnType<typeof createAdminNotePending> {
-  mocks.createState.mockReturnValue({
-    approveNote: mocks.approveNote,
-    changePage: mocks.changePage,
-    isLoading: ref(false),
-    isReviewing: ref(isReviewing),
-    list: ref([note]),
-    queryParams: reactive({ page: 1, per_page: 20 }),
-    rejectNote: mocks.rejectNote,
-    total: ref(1),
-  })
-  return note
-}
-
-function mountView(note = createAdminNotePending()): ReturnType<typeof mount> {
-  return mount(AdminNoteReviewView, {
-    global: {
-      stubs: {
-        BaseEmptyState: true,
-        BaseLoading: true,
-        BasePageHeader: true,
-        BasePagination: BasePaginationStub,
-        ElIcon: true,
-        ElTable: SlotStub,
-        ElTableColumn: createTableColumnStub(note),
-      },
-    },
-  })
-}
+const ElTabPaneStub = defineComponent({
+  name: 'ElTabPane',
+  setup(_, { slots }) {
+    return () => h('div', slots.default?.())
+  },
+})
 
 describe('AdminNoteReviewView', () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-  })
+  it('組合審核佇列與公開筆記分頁', async () => {
+    const wrapper = mount(AdminNoteReviewView, {
+      global: {
+        stubs: {
+          AdminNotePublicList: defineComponent({
+            setup() {
+              return () => h('div', { 'data-test': 'public' })
+            },
+          }),
+          AdminNoteReviewQueue: defineComponent({
+            setup() {
+              return () => h('div', { 'data-test': 'pending' })
+            },
+          }),
+          BasePageHeader: true,
+          ElTabPane: ElTabPaneStub,
+          ElTabs: ElTabsStub,
+        },
+      },
+    })
 
-  it('呈現申請者、標題、標籤與內容摘要', () => {
-    const note = setState()
-    const wrapper = mountView(note)
-
-    expect(wrapper.text()).toContain('申請者暱稱')
-    expect(wrapper.text()).toContain('user_id: 42')
-    expect(wrapper.text()).toContain('申請公開的筆記')
-    expect(wrapper.text()).toContain('這是一篇申請公開的筆記內容摘要')
-    expect(wrapper.text()).toContain('#筆記')
-  })
-
-  it('核准與駁回按鈕委派 composable', async () => {
-    const note = setState()
-    const wrapper = mountView(note)
-
-    await wrapper.get('button[aria-label="核准《申請公開的筆記》公開"]').trigger('click')
-    await wrapper.get('button[aria-label="駁回《申請公開的筆記》的公開申請"]').trigger('click')
-
-    expect(mocks.approveNote).toHaveBeenCalledWith(1)
-    expect(mocks.rejectNote).toHaveBeenCalledWith(1)
-  })
-
-  it('審核進行中時操作按鈕停用', () => {
-    const note = setState(createAdminNotePending(), true)
-    const wrapper = mountView(note)
-
-    expect(
-      wrapper.get('button[aria-label="核准《申請公開的筆記》公開"]').attributes('disabled'),
-    ).toBeDefined()
-    expect(
-      wrapper.get('button[aria-label="駁回《申請公開的筆記》的公開申請"]').attributes('disabled'),
-    ).toBeDefined()
-  })
-
-  it('分頁轉送 composable', async () => {
-    setState()
-    const wrapper = mountView()
-
-    await wrapper.get('[data-test="pagination"]').trigger('click')
-
-    expect(mocks.changePage).toHaveBeenCalledWith(2)
+    expect(wrapper.find('[aria-label="筆記管理分頁"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="pending"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="public"]').exists()).toBe(true)
+    expect(wrapper.get('[aria-label="筆記管理分頁"]').attributes('data-value')).toBe('pending')
+    await wrapper.get('[data-test="public-tab"]').trigger('click')
+    expect(wrapper.get('[aria-label="筆記管理分頁"]').attributes('data-value')).toBe('public')
   })
 })

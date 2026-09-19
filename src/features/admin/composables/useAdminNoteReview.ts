@@ -3,7 +3,7 @@ import type { Ref } from 'vue'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 
 import { adminNoteAPI } from '../api'
-import type { AdminNotePendingItem, AdminNotePendingQueryParams } from '../types'
+import type { AdminNoteListItem, AdminNotePendingQueryParams } from '../types'
 
 const REVIEW_OPERATION_IN_PROGRESS_MSG = '目前有審核操作進行中，請稍後再試'
 
@@ -11,7 +11,7 @@ export interface UseAdminNoteReviewReturn {
   isLoading: Ref<boolean>
   isReviewing: Ref<boolean>
   reviewingNoteId: Ref<number | null>
-  list: Ref<AdminNotePendingItem[]>
+  list: Ref<AdminNoteListItem[]>
   total: Ref<number>
   queryParams: AdminNotePendingQueryParams
   fetchData: () => Promise<void>
@@ -25,7 +25,7 @@ export function useAdminNoteReview(): UseAdminNoteReviewReturn {
   const reviewingNoteId = ref<number | null>(null)
 
   const { isLoading, list, total, queryParams, fetchData, changePage } = useBaseList<
-    AdminNotePendingItem,
+    AdminNoteListItem,
     AdminNotePendingQueryParams
   >(adminNoteAPI, { page: 1, per_page: 20 })
 

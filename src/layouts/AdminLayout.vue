@@ -95,7 +95,7 @@ const navItemStyles =
           active-class="bg-zinc-800 text-white"
           @click="isSidebarOpen = false"
         >
-          <span class="text-lg">📝</span> 筆記審核
+          <span class="text-lg">📝</span> 筆記管理
         </RouterLink>
 
         <RouterLink
