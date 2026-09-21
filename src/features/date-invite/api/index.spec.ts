@@ -7,6 +7,7 @@ import type {
   GuestResponseSubmitData,
   GuestRsvpData,
   UpdateInviteData,
+  UpdateInviteLocationsData,
   UpdateLocationData,
 } from '../types'
 import { dateInviteAPI, dateInviteGuestAPI, dateLocationAPI } from './index'
@@ -114,6 +115,15 @@ describe('dateInviteAPI', () => {
     }
     dateInviteAPI.finalize(7, payload)
     expect(mocks.post).toHaveBeenCalledWith('/v1/date-invites/7/finalize', payload)
+  })
+
+  it('updateLocations 傳送批次候選地點 endpoint 與 payload', () => {
+    const payload: UpdateInviteLocationsData = {
+      locations: [{ invite_location_id: 12, custom_message: '記得先訂位' }],
+      order: [12, 13],
+    }
+    dateInviteAPI.updateLocations(7, payload)
+    expect(mocks.patch).toHaveBeenCalledWith('/v1/date-invites/7/locations', payload)
   })
 })
 

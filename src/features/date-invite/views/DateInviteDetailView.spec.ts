@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   removeGuest: vi.fn(),
   success: vi.fn(),
   updateInvite: vi.fn(),
+  updateInviteLocations: vi.fn(),
   useDateInviteDetail: vi.fn(),
   writeText: vi.fn(),
 }))
@@ -85,6 +86,31 @@ const DateInviteEditDialogStub = defineComponent({
   },
 })
 
+/** 候選地點清單自己的編輯／拖曳／儲存邏輯已在 InviteLocationsCard.spec.ts 涵蓋，
+ *  這裡只需驗證 DateInviteDetailView 有把正確的 props／onSave 接上去。 */
+const InviteLocationsCardStub = defineComponent({
+  props: {
+    editable: { type: Boolean, default: false },
+    isSaving: { type: Boolean, default: false },
+    locations: { type: Array as () => InviteLocationRead[], default: () => [] },
+    onSave: {
+      type: Function as unknown as () => (data: unknown) => Promise<boolean>,
+      required: true,
+    },
+  },
+  setup(props) {
+    return () =>
+      h('div', [
+        h('span', { 'data-test': 'locations-count' }, String(props.locations.length)),
+        h('span', { 'data-test': 'locations-editable' }, String(props.editable)),
+        h('button', {
+          'data-test': 'trigger-save-locations',
+          onClick: () => props.onSave({ order: [2, 1] }),
+        }),
+      ])
+  },
+})
+
 function createInvite(status: Invite['status'] = 'open', overrides: Partial<Invite> = {}): Invite {
   return {
     id: 7,
@@ -145,6 +171,7 @@ function mountView(): ReturnType<typeof mount> {
         ElRadioGroup: ElRadioGroupStub,
         ElTag: PassthroughStub,
         GuestStatusTag: true,
+        InviteLocationsCard: InviteLocationsCardStub,
         'i-ep-arrow-left': true,
         'i-ep-map-location': true,
       },
@@ -154,6 +181,7 @@ function mountView(): ReturnType<typeof mount> {
 
 function useDetailState(invite: Invite): void {
   mocks.updateInvite.mockResolvedValue(true)
+  mocks.updateInviteLocations.mockResolvedValue(true)
   mocks.useDateInviteDetail.mockReturnValue({
     addGuest: mocks.addGuest,
     finalizeInvite: mocks.finalizeInvite,
@@ -162,6 +190,7 @@ function useDetailState(invite: Invite): void {
     isSaving: ref(false),
     removeGuest: mocks.removeGuest,
     updateInvite: mocks.updateInvite,
+    updateInviteLocations: mocks.updateInviteLocations,
   })
 }
 
@@ -221,32 +250,37 @@ describe('DateInviteDetailView', () => {
     expect(wrapper.text()).toContain('海邊')
   })
 
-  describe('候選地點清單', () => {
-    it('欄位齊全時顯示圖片、地址、地圖連結、備註與定案標籤', () => {
+  describe('候選地點清單（InviteLocationsCard 的內部行為見 InviteLocationsCard.spec.ts）', () => {
+    it('把 invite.locations 與 status===open 的可編輯狀態傳給 InviteLocationsCard', () => {
       useDetailState(
         createInvite('open', {
-          locations: [
-            createInviteLocation({
-              is_finalized: true,
-              custom_message: '記得帶外套',
-              location: createLocation({
-                name: '山上',
-                address: '某路 1 號',
-                image_url: 'https://example.com/img.jpg',
-                map_url: 'https://maps.example.com/1',
-              }),
-            }),
-          ],
+          locations: [createInviteLocation({ id: 1 }), createInviteLocation({ id: 2 })],
         }),
       )
       const wrapper = mountView()
 
-      expect(wrapper.text()).toContain('山上')
-      expect(wrapper.text()).toContain('某路 1 號')
-      expect(wrapper.text()).toContain('記得帶外套')
-      expect(wrapper.text()).toContain('定案')
-      expect(wrapper.get('img').attributes('src')).toBe('https://example.com/img.jpg')
-      expect(wrapper.get('a').attributes('href')).toBe('https://maps.example.com/1')
+      expect(wrapper.get('[data-test="locations-count"]').text()).toBe('2')
+      expect(wrapper.get('[data-test="locations-editable"]').text()).toBe('true')
+    })
+
+    it('已定案邀請傳給 InviteLocationsCard 的 editable 為 false', () => {
+      useDetailState(
+        createInvite('finalized', {
+          locations: [createInviteLocation({ id: 1 })],
+        }),
+      )
+      const wrapper = mountView()
+
+      expect(wrapper.get('[data-test="locations-editable"]').text()).toBe('false')
+    })
+
+    it('InviteLocationsCard 呼叫 onSave 時轉呼叫 updateInviteLocations', async () => {
+      useDetailState(createInvite('open', { locations: [createInviteLocation({ id: 1 })] }))
+      const wrapper = mountView()
+
+      await wrapper.get('[data-test="trigger-save-locations"]').trigger('click')
+
+      expect(mocks.updateInviteLocations).toHaveBeenCalledWith({ order: [2, 1] })
     })
   })
 

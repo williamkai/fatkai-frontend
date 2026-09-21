@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import GuestStatusTag from '../components/GuestStatusTag.vue'
 import DateInviteEditDialog from '../components/DateInviteEditDialog.vue'
+import InviteLocationsCard from '../components/InviteLocationsCard.vue'
 import {
   DATE_INVITE_STATUS_LABEL,
   DATE_INVITE_STYLE_LABEL,
@@ -18,8 +19,16 @@ function goHome(): void {
   void router.push({ name: 'DateInviteHome' })
 }
 
-const { invite, isLoading, isSaving, addGuest, removeGuest, updateInvite, finalizeInvite } =
-  useDateInviteDetail(inviteId)
+const {
+  invite,
+  isLoading,
+  isSaving,
+  addGuest,
+  removeGuest,
+  updateInvite,
+  updateInviteLocations,
+  finalizeInvite,
+} = useDateInviteDetail(inviteId)
 const editDialogVisible = ref(false)
 
 async function handleUpdateInvite(data: UpdateInviteData): Promise<void> {
@@ -139,48 +148,12 @@ async function handleFinalize(): Promise<void> {
         </p>
       </BaseCard>
 
-      <BaseCard>
-        <h3 class="font-bold mb-3">候選地點</h3>
-        <ul class="space-y-2">
-          <li
-            v-for="loc in invite.locations"
-            :key="loc.id"
-            class="flex items-start justify-between gap-2 border border-gray-100 dark:border-zinc-700 rounded-lg p-3"
-            :class="{ 'border-green-400 bg-green-50 dark:bg-green-900/10': loc.is_finalized }"
-          >
-            <img
-              v-if="loc.location.image_url"
-              :src="loc.location.image_url"
-              alt=""
-              class="h-12 w-12 rounded-lg object-cover border border-gray-200 dark:border-zinc-700 shrink-0"
-            />
-            <div class="min-w-0 flex-1">
-              <p class="font-bold break-words">
-                {{ loc.location.name }}
-                <el-tag v-if="loc.is_finalized" type="success" size="small" class="ml-2"
-                  >定案</el-tag
-                >
-              </p>
-              <p v-if="loc.location.address" class="text-xs text-gray-400 break-words">
-                {{ loc.location.address }}
-              </p>
-              <a
-                v-if="loc.location.map_url"
-                :href="loc.location.map_url"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="inline-flex items-center gap-1 text-xs text-indigo-500 hover:underline mt-1"
-              >
-                <el-icon><i-ep-map-location /></el-icon>
-                查看地圖
-              </a>
-              <p v-if="loc.custom_message" class="text-xs text-gray-500 mt-1 break-words">
-                {{ loc.custom_message }}
-              </p>
-            </div>
-          </li>
-        </ul>
-      </BaseCard>
+      <InviteLocationsCard
+        :locations="invite.locations"
+        :editable="invite.status === 'open'"
+        :is-saving="isSaving"
+        :on-save="updateInviteLocations"
+      />
 
       <BaseCard>
         <div class="flex items-center justify-between mb-3">

@@ -202,6 +202,7 @@ declare module 'vue' {
     InsightsVerdictBanner: typeof import('./features/analytics/components/insights/InsightsVerdictBanner.vue')['default']
     InsightsWeightChart: typeof import('./features/analytics/components/insights/InsightsWeightChart.vue')['default']
     InsightsWeightSummary: typeof import('./features/analytics/components/insights/InsightsWeightSummary.vue')['default']
+    InviteLocationsCard: typeof import('./features/date-invite/components/InviteLocationsCard.vue')['default']
     LifeGoalFormDialog: typeof import('./features/life-calculator/components/LifeGoalFormDialog.vue')['default']
     LocationFormDialog: typeof import('./features/date-invite/components/LocationFormDialog.vue')['default']
     LocationMultiSelect: typeof import('./features/date-invite/components/LocationMultiSelect.vue')['default']

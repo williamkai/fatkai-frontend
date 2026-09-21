@@ -1,7 +1,13 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { CreateGuestData, FinalizeData, Invite, UpdateInviteData } from '../types'
+import type {
+  CreateGuestData,
+  FinalizeData,
+  Invite,
+  UpdateInviteData,
+  UpdateInviteLocationsData,
+} from '../types'
 import { useDateInviteDetail, type UseDateInviteDetailReturn } from './useDateInviteDetail'
 
 const mocks = vi.hoisted(() => ({
@@ -14,6 +20,7 @@ const mocks = vi.hoisted(() => ({
   showComposableApiErrorToast: vi.fn(),
   success: vi.fn(),
   update: vi.fn(),
+  updateLocations: vi.fn(),
 }))
 
 vi.mock('../api', () => ({
@@ -23,6 +30,7 @@ vi.mock('../api', () => ({
     getById: mocks.getById,
     removeGuest: mocks.removeGuest,
     update: mocks.update,
+    updateLocations: mocks.updateLocations,
   },
 }))
 
@@ -162,6 +170,88 @@ describe('useDateInviteDetail', () => {
 
       expect(ok).toBe(false)
       expect(mocks.update).not.toHaveBeenCalled()
+      unmount()
+    })
+  })
+
+  describe('updateInviteLocations', () => {
+    const payload: UpdateInviteLocationsData = {
+      locations: [{ invite_location_id: 12, custom_message: '記得先訂位' }],
+    }
+
+    it('以 PATCH 回應更新現有狀態，不再次 GET', async () => {
+      mocks.updateLocations.mockResolvedValue({
+        result: true,
+        data: createInvite({
+          locations: [
+            {
+              id: 12,
+              location: {
+                id: 3,
+                name: '海邊咖啡',
+                address: null,
+                note: null,
+                image_url: null,
+                image_file_id: null,
+                map_url: null,
+              },
+              custom_message: '記得先訂位',
+              is_finalized: false,
+              sort_order: 1,
+            },
+          ],
+        }),
+      })
+      const { state, unmount } = mountDetail()
+      await flushPromises()
+
+      await expect(state.updateInviteLocations(payload)).resolves.toBe(true)
+
+      expect(mocks.getById).toHaveBeenCalledTimes(1)
+      expect(mocks.updateLocations).toHaveBeenCalledWith(7, payload)
+      expect(state.invite.value?.locations[0]?.custom_message).toBe('記得先訂位')
+      expect(mocks.success).toHaveBeenCalledWith('候選地點已更新')
+
+      unmount()
+    })
+
+    it('失敗（result:false）：提示錯誤訊息，回傳 false', async () => {
+      mocks.updateLocations.mockResolvedValue({ result: false, message: '此任務已定案' })
+      const { state, unmount } = mountDetail()
+      await flushPromises()
+
+      const ok = await state.updateInviteLocations(payload)
+
+      expect(ok).toBe(false)
+      expect(mocks.error).toHaveBeenCalledWith('此任務已定案')
+      unmount()
+    })
+
+    it('拋出例外：回傳 false 且不會卡在 saving 狀態', async () => {
+      mocks.updateLocations.mockRejectedValue(new Error('network down'))
+      const { state, unmount } = mountDetail()
+      await flushPromises()
+
+      const ok = await state.updateInviteLocations(payload)
+
+      expect(ok).toBe(false)
+      expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(
+        expect.any(Error),
+        '更新候選地點失敗',
+      )
+      expect(state.isSaving.value).toBe(false)
+      unmount()
+    })
+
+    it('saving 中重複呼叫直接回傳 false，不再次呼叫 API', async () => {
+      const { state, unmount } = mountDetail()
+      await flushPromises()
+      state.isSaving.value = true
+
+      const ok = await state.updateInviteLocations(payload)
+
+      expect(ok).toBe(false)
+      expect(mocks.updateLocations).not.toHaveBeenCalled()
       unmount()
     })
   })

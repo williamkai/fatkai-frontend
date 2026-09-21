@@ -14,6 +14,7 @@ import type {
   InviteQueryParams,
   Location,
   UpdateInviteData,
+  UpdateInviteLocationsData,
   UpdateLocationData,
 } from '../types'
 
@@ -40,6 +41,10 @@ export const dateInviteAPI = {
     request.delete<boolean>(`/v1/date-invites/${inviteId}/guests/${guestId}`),
   finalize: (inviteId: number, data: FinalizeData) =>
     request.post<Invite>(`/v1/date-invites/${inviteId}/finalize`, data),
+  // 批次改候選地點的 custom_message／顯示順序，一次打一支 API；換地點本身或新增/移除候選
+  // 地點不走這支，且僅在任務 status=open 時可呼叫，定案後後端會拒絕
+  updateLocations: (inviteId: number, data: UpdateInviteLocationsData) =>
+    request.patch<Invite>(`/v1/date-invites/${inviteId}/locations`, data),
 }
 
 // 訪客端：免登入，靠 token 存取，不需要 CurrentUser

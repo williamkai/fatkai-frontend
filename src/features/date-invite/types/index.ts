@@ -110,6 +110,22 @@ export interface UpdateInviteData {
   style_extra?: DateInviteStyleExtra | null
 }
 
+export interface InviteLocationContentUpdate {
+  /** 對應 InviteLocationRead.id，不是地點庫的 location_id */
+  invite_location_id: number
+  custom_message?: string | null
+}
+
+/**
+ * 批次更新候選地點文案／順序；換地點本身或新增/移除候選地點不走這支。
+ * locations／order 至少要帶一個；order 必須是此任務底下「全部」候選地點 id 的排列，
+ * 不可缺漏、多餘或重複（後端會回 400），locations 則只需帶有改動文案的那幾筆即可。
+ */
+export interface UpdateInviteLocationsData {
+  locations?: InviteLocationContentUpdate[]
+  order?: number[]
+}
+
 export interface InviteLocationRead {
   id: number
   location: Location
