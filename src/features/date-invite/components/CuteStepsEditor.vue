@@ -37,7 +37,7 @@ watch(
 )
 
 function addMainStep(): void {
-  mainSteps.push({ action: 'message', text: '', imageUrl: '' })
+  mainSteps.push({ action: 'message', text: '', imageUrl: '', notePrompt: '' })
 }
 
 function removeMainStep(index: number): void {
@@ -137,6 +137,12 @@ function moveDeclineStep(index: number, offset: -1 | 1): void {
             placeholder="這一步要顯示的文字"
           />
           <el-input v-model="step.imageUrl" placeholder="圖片網址（選填）" />
+          <el-input
+            v-if="step.action === 'select_location'"
+            v-model="step.notePrompt"
+            maxlength="200"
+            placeholder="補充問題（選填），例如：有沒有更想去的地方？設定後訪客選地點時會多一個文字欄位可以填"
+          />
         </div>
       </div>
 

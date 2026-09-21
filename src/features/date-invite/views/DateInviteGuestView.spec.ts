@@ -1,7 +1,7 @@
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { defineComponent, h, ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { ElButtonStub, ElRadioGroupStub, ElRadioStub } from '../test/componentStubs'
+import { ElButtonStub, ElInputStub, ElRadioGroupStub, ElRadioStub } from '../test/componentStubs'
 import { createGuestLocationOption, createGuestViewData, createLocation } from '../test/fixtures'
 import type { GuestViewData, Location, TimeSlot } from '../types'
 import type { UseDateInviteGuestViewReturn } from '../composables/useDateInviteGuestView'
@@ -103,6 +103,7 @@ const stubs = {
   CuteResponseSummary: CuteResponseSummaryStub,
   CuteStepCard: CuteStepCardStub,
   ElButton: ElButtonStub,
+  ElInput: ElInputStub,
   ElRadio: ElRadioStub,
   ElRadioGroup: ElRadioGroupStub,
   FinalizedLocationSummary: FinalizedLocationSummaryStub,
@@ -261,6 +262,7 @@ describe('DateInviteGuestView', () => {
         attending: true,
         selected_location_id: 3,
         selected_time_slots: [{ date: '2026-10-10', period: 'evening' }],
+        message: null,
       })
     })
 
@@ -272,7 +274,7 @@ describe('DateInviteGuestView', () => {
       const declineButton = wrapper.findAll('button').find((b) => b.text() === '這次不方便')
       await declineButton?.trigger('click')
 
-      expect(state.submitResponse).toHaveBeenCalledWith({ attending: false })
+      expect(state.submitResponse).toHaveBeenCalledWith({ attending: false, message: null })
     })
 
     it('view 為 withdrawn 且未定案時走一般表單並顯示改變心意提示', () => {
@@ -346,7 +348,7 @@ describe('DateInviteGuestView', () => {
 
       await wrapper.get('[data-test="cute-decline"]').trigger('click')
 
-      expect(state.submitResponse).toHaveBeenCalledWith({ attending: false })
+      expect(state.submitResponse).toHaveBeenCalledWith({ attending: false, message: null })
     })
 
     it('總覽點「restart」回到 wizard 模式的第 0 步', async () => {
@@ -393,6 +395,7 @@ describe('DateInviteGuestView', () => {
         attending: true,
         selected_location_id: 1,
         selected_time_slots: [{ date: '2026-10-10', period: 'evening' }],
+        message: null,
       })
     })
 
@@ -440,6 +443,54 @@ describe('DateInviteGuestView', () => {
           attending: true,
           selected_location_id: 1,
           selected_time_slots: [{ date: '2026-10-10', period: 'evening' }],
+          message: null,
+        })
+      })
+
+      it('select_location 步驟設定 note_prompt 時顯示補充問題，填寫內容會隨 message 送出', async () => {
+        const state = createState()
+        state.viewData.value = createGuestViewData({
+          view: 'form',
+          style: 'cute',
+          style_extra: {
+            steps: [
+              { step: 0, action: 'message', text: '哈囉' },
+              {
+                step: 1,
+                action: 'select_location',
+                text: '選地點',
+                note_prompt: '有沒有更想去的地方？',
+              },
+              { step: 2, action: 'select_time', text: '選時段' },
+              { step: 3, action: 'end', text: '謝謝你！' },
+            ],
+          },
+          locations: [createGuestLocationOption({ id: 1 })],
+          selected_location_id: null,
+          selected_time_slots: [],
+        })
+        const wrapper = mountView(state)
+
+        const nextButton = (): ReturnType<typeof wrapper.findAll>[number] | undefined =>
+          wrapper.findAll('button').find((b) => b.text() === '下一步')
+        await nextButton()?.trigger('click')
+
+        expect(wrapper.text()).toContain('有沒有更想去的地方？')
+        await wrapper.get('[data-test="radio-option"]').trigger('click')
+        await wrapper.get('input').setValue('想去海邊')
+        await nextButton()?.trigger('click')
+
+        await wrapper.get('[data-test="time-slot-picker"]').trigger('click')
+        await nextButton()?.trigger('click')
+
+        const sendButton = wrapper.findAll('button').find((b) => b.text() === '送出')
+        await sendButton?.trigger('click')
+
+        expect(state.submitResponse).toHaveBeenCalledWith({
+          attending: true,
+          selected_location_id: 1,
+          selected_time_slots: [{ date: '2026-10-10', period: 'evening' }],
+          message: '想去海邊',
         })
       })
 
@@ -484,7 +535,7 @@ describe('DateInviteGuestView', () => {
           .find((b) => b.text() === '忍痛拒絕')
           ?.trigger('click')
 
-        expect(state.submitResponse).toHaveBeenCalledWith({ attending: false })
+        expect(state.submitResponse).toHaveBeenCalledWith({ attending: false, message: null })
       })
 
       it('走到第 2 步後可以按「上一步」回到第 1 步', async () => {
@@ -525,7 +576,7 @@ describe('DateInviteGuestView', () => {
           .find((b) => b.text() === '忍痛拒絕')
           ?.trigger('click')
 
-        expect(state.submitResponse).toHaveBeenCalledWith({ attending: false })
+        expect(state.submitResponse).toHaveBeenCalledWith({ attending: false, message: null })
       })
     })
   })

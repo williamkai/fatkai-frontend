@@ -11,6 +11,7 @@ import type {
   GuestViewData,
   Invite,
   InviteListItem,
+  InviteLocationInput,
   InviteQueryParams,
   Location,
   UpdateInviteData,
@@ -41,10 +42,16 @@ export const dateInviteAPI = {
     request.delete<boolean>(`/v1/date-invites/${inviteId}/guests/${guestId}`),
   finalize: (inviteId: number, data: FinalizeData) =>
     request.post<Invite>(`/v1/date-invites/${inviteId}/finalize`, data),
-  // 批次改候選地點的 custom_message／顯示順序，一次打一支 API；換地點本身或新增/移除候選
-  // 地點不走這支，且僅在任務 status=open 時可呼叫，定案後後端會拒絕
+  // 批次改候選地點的 custom_message／顯示順序，一次打一支 API；換某一筆既有候選地點所綁定的
+  // 地點庫項目本身不走這支，且僅在任務 status=open 時可呼叫，定案後後端會拒絕
   updateLocations: (inviteId: number, data: UpdateInviteLocationsData) =>
     request.patch<Invite>(`/v1/date-invites/${inviteId}/locations`, data),
+  // 新增／移除候選地點，僅任務 status=open 時可呼叫；移除若該地點已被訪客選擇或會導致候選
+  // 地點歸零，後端會回傳業務錯誤
+  addLocation: (inviteId: number, data: InviteLocationInput) =>
+    request.post<Invite>(`/v1/date-invites/${inviteId}/locations`, data),
+  removeLocation: (inviteId: number, inviteLocationId: number) =>
+    request.delete<Invite>(`/v1/date-invites/${inviteId}/locations/${inviteLocationId}`),
 }
 
 // 訪客端：免登入，靠 token 存取，不需要 CurrentUser

@@ -9,6 +9,7 @@ import {
   TIME_PERIOD_OPTIONS,
 } from '../constants'
 import { useDateInviteDetail } from '../composables/useDateInviteDetail'
+import { useDateInviteEditor } from '../composables/useDateInviteEditor'
 import type { DateInviteTimePeriod, Guest, UpdateInviteData } from '../types'
 
 const route = useRoute()
@@ -27,8 +28,12 @@ const {
   removeGuest,
   updateInvite,
   updateInviteLocations,
+  addInviteLocation,
+  removeInviteLocation,
   finalizeInvite,
 } = useDateInviteDetail(inviteId)
+// 候選地點的「新增」用同一支地點庫清單（跟建立任務時的下拉選項共用邏輯）
+const { locationOptions } = useDateInviteEditor()
 const editDialogVisible = ref(false)
 
 async function handleUpdateInvite(data: UpdateInviteData): Promise<void> {
@@ -150,9 +155,12 @@ async function handleFinalize(): Promise<void> {
 
       <InviteLocationsCard
         :locations="invite.locations"
+        :location-options="locationOptions"
         :editable="invite.status === 'open'"
         :is-saving="isSaving"
         :on-save="updateInviteLocations"
+        :on-add="addInviteLocation"
+        :on-remove="removeInviteLocation"
       />
 
       <BaseCard>
@@ -179,6 +187,12 @@ async function handleFinalize(): Promise<void> {
                     </span>
                   </span>
                   <span v-else>未選時段</span>
+                </p>
+                <p
+                  v-if="guest.response?.message"
+                  class="text-xs text-gray-500 mt-1 whitespace-pre-line"
+                >
+                  留言：{{ guest.response.message }}
                 </p>
               </div>
               <div class="flex gap-2 shrink-0">

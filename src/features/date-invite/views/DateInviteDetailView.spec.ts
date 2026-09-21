@@ -8,20 +8,27 @@ import DateInviteDetailView from './DateInviteDetailView.vue'
 
 const mocks = vi.hoisted(() => ({
   addGuest: vi.fn(),
+  addInviteLocation: vi.fn(),
   error: vi.fn(),
   finalizeInvite: vi.fn(),
   prompt: vi.fn(),
   push: vi.fn(),
   removeGuest: vi.fn(),
+  removeInviteLocation: vi.fn(),
   success: vi.fn(),
   updateInvite: vi.fn(),
   updateInviteLocations: vi.fn(),
   useDateInviteDetail: vi.fn(),
+  useDateInviteEditor: vi.fn(),
   writeText: vi.fn(),
 }))
 
 vi.mock('../composables/useDateInviteDetail', () => ({
   useDateInviteDetail: mocks.useDateInviteDetail,
+}))
+
+vi.mock('../composables/useDateInviteEditor', () => ({
+  useDateInviteEditor: mocks.useDateInviteEditor,
 }))
 
 vi.mock('vue-router', () => ({
@@ -97,6 +104,14 @@ const InviteLocationsCardStub = defineComponent({
       type: Function as unknown as () => (data: unknown) => Promise<boolean>,
       required: true,
     },
+    onAdd: {
+      type: Function as unknown as () => (data: unknown) => Promise<boolean>,
+      required: true,
+    },
+    onRemove: {
+      type: Function as unknown as () => (id: number) => Promise<boolean>,
+      required: true,
+    },
   },
   setup(props) {
     return () =>
@@ -106,6 +121,14 @@ const InviteLocationsCardStub = defineComponent({
         h('button', {
           'data-test': 'trigger-save-locations',
           onClick: () => props.onSave({ order: [2, 1] }),
+        }),
+        h('button', {
+          'data-test': 'trigger-add-location',
+          onClick: () => props.onAdd({ location_id: 99, custom_message: null }),
+        }),
+        h('button', {
+          'data-test': 'trigger-remove-location',
+          onClick: () => props.onRemove(1),
         }),
       ])
   },
@@ -184,11 +207,13 @@ function useDetailState(invite: Invite): void {
   mocks.updateInviteLocations.mockResolvedValue(true)
   mocks.useDateInviteDetail.mockReturnValue({
     addGuest: mocks.addGuest,
+    addInviteLocation: mocks.addInviteLocation,
     finalizeInvite: mocks.finalizeInvite,
     invite: ref(invite),
     isLoading: ref(false),
     isSaving: ref(false),
     removeGuest: mocks.removeGuest,
+    removeInviteLocation: mocks.removeInviteLocation,
     updateInvite: mocks.updateInvite,
     updateInviteLocations: mocks.updateInviteLocations,
   })
@@ -197,6 +222,13 @@ function useDetailState(invite: Invite): void {
 describe('DateInviteDetailView', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mocks.useDateInviteEditor.mockReturnValue({
+      locationOptions: ref([]),
+      isLoadingOptions: ref(false),
+      isSaving: ref(false),
+      fetchLocationOptions: vi.fn(async () => undefined),
+      createInvite: vi.fn(),
+    })
     useDetailState(createInvite())
   })
 
@@ -282,6 +314,20 @@ describe('DateInviteDetailView', () => {
 
       expect(mocks.updateInviteLocations).toHaveBeenCalledWith({ order: [2, 1] })
     })
+
+    it('InviteLocationsCard 呼叫 onAdd／onRemove 時轉呼叫 addInviteLocation／removeInviteLocation', async () => {
+      useDetailState(createInvite('open', { locations: [createInviteLocation({ id: 1 })] }))
+      const wrapper = mountView()
+
+      await wrapper.get('[data-test="trigger-add-location"]').trigger('click')
+      expect(mocks.addInviteLocation).toHaveBeenCalledWith({
+        location_id: 99,
+        custom_message: null,
+      })
+
+      await wrapper.get('[data-test="trigger-remove-location"]').trigger('click')
+      expect(mocks.removeInviteLocation).toHaveBeenCalledWith(1)
+    })
   })
 
   describe('受邀者名單', () => {
@@ -304,6 +350,7 @@ describe('DateInviteDetailView', () => {
                 selected_location_id: 5,
                 selected_time_slots: [{ date: '2026-10-10', period: 'evening' }],
                 submitted_at: '2026-09-20T00:00:00Z',
+                message: null,
               },
             }),
           ],
@@ -326,6 +373,7 @@ describe('DateInviteDetailView', () => {
                 selected_location_id: 999,
                 selected_time_slots: [],
                 submitted_at: '2026-09-20T00:00:00Z',
+                message: null,
               },
             }),
           ],
@@ -346,6 +394,7 @@ describe('DateInviteDetailView', () => {
                 selected_location_id: null,
                 selected_time_slots: [],
                 submitted_at: null,
+                message: null,
               },
             }),
           ],

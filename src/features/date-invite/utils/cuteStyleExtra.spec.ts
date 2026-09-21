@@ -144,8 +144,8 @@ describe('splitCuteStyleExtra', () => {
     const result = splitCuteStyleExtra(extra)
 
     expect(result.mainSteps).toEqual([
-      { action: 'message', text: 'hi', imageUrl: '' },
-      { action: 'select_location', text: '選地點', imageUrl: '' },
+      { action: 'message', text: 'hi', imageUrl: '', notePrompt: '' },
+      { action: 'select_location', text: '選地點', imageUrl: '', notePrompt: '' },
     ])
     expect(result.endingText).toBe('謝謝')
     expect(result.declineSteps).toEqual([
@@ -160,7 +160,9 @@ describe('splitCuteStyleExtra', () => {
 
     const result = splitCuteStyleExtra(extra)
 
-    expect(result.mainSteps).toEqual([{ action: 'select_time', text: 'hi', imageUrl: '' }])
+    expect(result.mainSteps).toEqual([
+      { action: 'select_time', text: 'hi', imageUrl: '', notePrompt: '' },
+    ])
     expect(result.endingText).toBe('')
     expect(result.declineSteps).toEqual([])
   })
@@ -184,7 +186,7 @@ describe('splitCuteStyleExtra', () => {
 describe('buildCuteStyleExtra', () => {
   it('組回 steps，含 end 步驟與挽留分支，空字串轉為 undefined', () => {
     const result = buildCuteStyleExtra(
-      [{ action: 'message', text: 'hi', imageUrl: '' }],
+      [{ action: 'message', text: 'hi', imageUrl: '', notePrompt: '' }],
       '  謝謝  ',
       [{ text: '不要走', imageUrl: '', declineLabel: '拒絕', acceptLabel: '接受' }],
     )
@@ -213,8 +215,8 @@ describe('validateCuteStepsEditor', () => {
   it('全部合法時回傳空陣列', () => {
     const errors = validateCuteStepsEditor(
       [
-        { action: 'select_location', text: '選地點', imageUrl: '' },
-        { action: 'select_time', text: '選時段', imageUrl: '' },
+        { action: 'select_location', text: '選地點', imageUrl: '', notePrompt: '' },
+        { action: 'select_time', text: '選時段', imageUrl: '', notePrompt: '' },
       ],
       '結束語',
     )
@@ -227,7 +229,7 @@ describe('validateCuteStepsEditor', () => {
 
   it('某步驟文字為空時提示對應步驟編號', () => {
     const errors = validateCuteStepsEditor(
-      [{ action: 'message', text: '  ', imageUrl: '' }],
+      [{ action: 'message', text: '  ', imageUrl: '', notePrompt: '' }],
       '結束語',
     )
     expect(errors).toContain('第 1 步驟請輸入文字')
@@ -235,7 +237,7 @@ describe('validateCuteStepsEditor', () => {
 
   it('缺少 select_location 步驟時提示', () => {
     const errors = validateCuteStepsEditor(
-      [{ action: 'select_time', text: 'a', imageUrl: '' }],
+      [{ action: 'select_time', text: 'a', imageUrl: '', notePrompt: '' }],
       '結束語',
     )
     expect(errors).toContain('流程裡要有一個「選地點」步驟，訪客才能選地點')
@@ -243,7 +245,7 @@ describe('validateCuteStepsEditor', () => {
 
   it('缺少 select_time 步驟時提示', () => {
     const errors = validateCuteStepsEditor(
-      [{ action: 'select_location', text: 'a', imageUrl: '' }],
+      [{ action: 'select_location', text: 'a', imageUrl: '', notePrompt: '' }],
       '結束語',
     )
     expect(errors).toContain('流程裡要有一個「選時段」步驟，訪客才能選時段')
@@ -252,8 +254,8 @@ describe('validateCuteStepsEditor', () => {
   it('結束語為空時提示', () => {
     const errors = validateCuteStepsEditor(
       [
-        { action: 'select_location', text: 'a', imageUrl: '' },
-        { action: 'select_time', text: 'b', imageUrl: '' },
+        { action: 'select_location', text: 'a', imageUrl: '', notePrompt: '' },
+        { action: 'select_time', text: 'b', imageUrl: '', notePrompt: '' },
       ],
       '  ',
     )

@@ -6,6 +6,7 @@ import type { GuestInviteLocation, TimeSlot } from '../types'
 defineProps<{
   location: GuestInviteLocation | null
   timeSlots: TimeSlot[]
+  message: string | null
   isSubmitting: boolean
 }>()
 
@@ -31,6 +32,10 @@ const emit = defineEmits<{
         {{ slot.date }} · {{ TIME_PERIOD_LABEL[slot.period] }}
       </p>
     </div>
+
+    <p v-if="message" class="text-sm text-gray-600 dark:text-gray-300 mb-4 whitespace-pre-line">
+      {{ message }}
+    </p>
 
     <div class="flex flex-wrap items-center justify-between gap-2 mt-4">
       <el-button link :disabled="isSubmitting" @click="emit('decline')">這次不方便</el-button>

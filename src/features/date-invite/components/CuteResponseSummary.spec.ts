@@ -31,7 +31,7 @@ function createOption(overrides: Partial<GuestInviteLocation> = {}): GuestInvite
 describe('CuteResponseSummary', () => {
   it('location 為 null 且無時段時不顯示地點與時段清單', () => {
     const wrapper = mount(CuteResponseSummary, {
-      props: { location: null, timeSlots: [], isSubmitting: false },
+      props: { location: null, timeSlots: [], message: null, isSubmitting: false },
       global: { stubs },
     })
 
@@ -44,7 +44,7 @@ describe('CuteResponseSummary', () => {
       { date: '2026-10-11', period: 'morning' },
     ]
     const wrapper = mount(CuteResponseSummary, {
-      props: { location: createOption(), timeSlots, isSubmitting: false },
+      props: { location: createOption(), timeSlots, message: null, isSubmitting: false },
       global: { stubs },
     })
 
@@ -53,9 +53,23 @@ describe('CuteResponseSummary', () => {
     expect(wrapper.text()).toContain('2026-10-11 · 上午')
   })
 
+  it('有留言時顯示留言，沒有則不顯示', () => {
+    const withMessage = mount(CuteResponseSummary, {
+      props: { location: null, timeSlots: [], message: '想去海邊', isSubmitting: false },
+      global: { stubs },
+    })
+    expect(withMessage.text()).toContain('想去海邊')
+
+    const withoutMessage = mount(CuteResponseSummary, {
+      props: { location: null, timeSlots: [], message: null, isSubmitting: false },
+      global: { stubs },
+    })
+    expect(withoutMessage.text()).not.toContain('想去海邊')
+  })
+
   it('點擊按鈕觸發對應事件', async () => {
     const wrapper = mount(CuteResponseSummary, {
-      props: { location: null, timeSlots: [], isSubmitting: false },
+      props: { location: null, timeSlots: [], message: null, isSubmitting: false },
       global: { stubs },
     })
 
@@ -71,7 +85,7 @@ describe('CuteResponseSummary', () => {
 
   it('isSubmitting 為 true 時所有按鈕停用', () => {
     const wrapper = mount(CuteResponseSummary, {
-      props: { location: null, timeSlots: [], isSubmitting: true },
+      props: { location: null, timeSlots: [], message: null, isSubmitting: true },
       global: { stubs },
     })
 

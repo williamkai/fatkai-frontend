@@ -42,6 +42,7 @@ function isValidStep(value: unknown): value is DateInviteCuteStep {
   if (step.accept_label !== undefined && typeof step.accept_label !== 'string') return false
   if (step.is_final_decline !== undefined && typeof step.is_final_decline !== 'boolean')
     return false
+  if (step.note_prompt !== undefined && typeof step.note_prompt !== 'string') return false
   return true
 }
 
@@ -70,6 +71,8 @@ export interface EditableCuteMainStep {
   action: DateInviteCuteMainStepAction
   text: string
   imageUrl: string
+  /** 僅 action='select_location' 時有效，其他 action 存了也不會輸出進 style_extra */
+  notePrompt: string
 }
 
 export interface EditableCuteDeclineStep {
@@ -100,6 +103,7 @@ export function splitCuteStyleExtra(extra: DateInviteCuteStyleExtra): {
         action: s.action,
         text: s.text ?? '',
         imageUrl: s.image_url ?? '',
+        notePrompt: s.note_prompt ?? '',
       })),
     endingText: ending?.action === 'end' ? (ending.text ?? '') : '',
     declineSteps: declineSteps.map((s) => ({
@@ -122,6 +126,7 @@ export function buildCuteStyleExtra(
     action: s.action,
     text: s.text.trim() || undefined,
     image_url: s.imageUrl.trim() || undefined,
+    note_prompt: s.action === 'select_location' ? s.notePrompt.trim() || undefined : undefined,
   }))
   steps.push({ step: mainSteps.length, action: 'end', text: endingText.trim() || undefined })
   declineSteps.forEach((s, i) => {

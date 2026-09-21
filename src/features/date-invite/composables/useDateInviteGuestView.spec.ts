@@ -44,6 +44,7 @@ function createGuestViewData(overrides: Partial<GuestViewData> = {}): GuestViewD
     locations: [],
     selected_location_id: null,
     selected_time_slots: [],
+    message: null,
     finalized_location: null,
     finalized_date: null,
     finalized_period: null,

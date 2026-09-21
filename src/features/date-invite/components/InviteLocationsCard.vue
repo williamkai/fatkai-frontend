@@ -1,34 +1,75 @@
 <script setup lang="ts">
 import draggable from 'vuedraggable'
-import type { InviteLocationRead, UpdateInviteLocationsData } from '../types'
+import type {
+  InviteLocationInput,
+  InviteLocationRead,
+  Location,
+  UpdateInviteLocationsData,
+} from '../types'
 
 const props = defineProps<{
   locations: InviteLocationRead[]
+  /** host 地點庫全部項目，用於「新增候選地點」的下拉選單（會排除已是候選地點的項目） */
+  locationOptions: Location[]
   /** 只有任務 status=open 時才能進入編輯，定案後不顯示編輯入口 */
   editable: boolean
   isSaving?: boolean
   onSave: (data: UpdateInviteLocationsData) => Promise<boolean>
+  onAdd: (data: InviteLocationInput) => Promise<boolean>
+  onRemove: (inviteLocationId: number) => Promise<boolean>
 }>()
 
 const isEditing = ref(false)
 const draft = ref<InviteLocationRead[]>([])
 let snapshot: InviteLocationRead[] = []
 
+const addableOptions = computed(() => {
+  const usedLocationIds = new Set(props.locations.map((loc) => loc.location.id))
+  return props.locationOptions.filter((loc) => !usedLocationIds.has(loc.id))
+})
+const newLocationId = ref<number | null>(null)
+
+async function handleAdd(): Promise<void> {
+  if (newLocationId.value === null) return
+  const success = await props.onAdd({ location_id: newLocationId.value, custom_message: null })
+  if (success) {
+    newLocationId.value = null
+    // 新增後候選地點清單會整批換新，放棄尚未儲存的文案/順序編輯，避免跟舊的 draft 對不上；
+    // 這裡直接同步 draft，不能只靠下面的 watcher（它排程在 microtask，跟這裡設 isEditing
+    // 的時機互相競爭，可能導致 watcher 先跑、draft 沒更新到最新資料）
+    isEditing.value = false
+    syncDraftFromProps()
+  }
+}
+
+async function handleRemove(inviteLocationId: number): Promise<void> {
+  const success = await props.onRemove(inviteLocationId)
+  if (success) {
+    isEditing.value = false
+    syncDraftFromProps()
+  }
+}
+
 const sortedLocations = computed(() =>
   [...props.locations].sort((a, b) => a.sort_order - b.sort_order),
 )
 
+/** 讀取當下 props.locations（同步、不受 watcher 排程時機影響）重建 draft */
+function syncDraftFromProps(): void {
+  draft.value = sortedLocations.value.map((loc) => ({ ...loc }))
+}
+
 watch(
   () => props.locations,
   () => {
-    if (!isEditing.value) draft.value = sortedLocations.value.map((loc) => ({ ...loc }))
+    if (!isEditing.value) syncDraftFromProps()
   },
   { immediate: true },
 )
 
 function startEdit(): void {
   snapshot = sortedLocations.value.map((loc) => ({ ...loc }))
-  draft.value = sortedLocations.value.map((loc) => ({ ...loc }))
+  syncDraftFromProps()
   isEditing.value = true
 }
 
@@ -68,7 +109,10 @@ async function handleSave(): Promise<void> {
   }
 
   const success = await props.onSave(data)
-  if (success) isEditing.value = false
+  if (success) {
+    isEditing.value = false
+    syncDraftFromProps()
+  }
 }
 </script>
 
@@ -105,7 +149,7 @@ async function handleSave(): Promise<void> {
     <p v-if="isEditing" class="text-xs text-gray-400 mb-2">
       拖曳
       <el-icon class="align-middle"><i-ep-rank /></el-icon>
-      可調整順序，改完文案跟順序後記得按「儲存」
+      可調整順序，改完文案跟順序後記得按「儲存」；新增／移除候選地點會立即生效，不用另外按儲存
     </p>
 
     <draggable
@@ -170,8 +214,45 @@ async function handleSave(): Promise<void> {
               {{ loc.custom_message }}
             </p>
           </div>
+          <el-button
+            v-if="isEditing"
+            data-test="remove-location"
+            size="small"
+            circle
+            type="danger"
+            plain
+            :disabled="isSaving || locations.length <= 1"
+            :title="locations.length <= 1 ? '任務至少需保留一筆候選地點' : ''"
+            @click="handleRemove(loc.id)"
+          >
+            <el-icon><i-ep-delete /></el-icon>
+          </el-button>
         </li>
       </template>
     </draggable>
+
+    <div v-if="isEditing" class="flex items-center gap-2 mt-4">
+      <el-select
+        v-model="newLocationId"
+        placeholder="從地點庫選一個加入候選地點"
+        filterable
+        class="flex-1"
+      >
+        <el-option
+          v-for="option in addableOptions"
+          :key="option.id"
+          :label="option.name"
+          :value="option.id"
+        />
+      </el-select>
+      <el-button
+        data-test="add-location"
+        :disabled="newLocationId === null"
+        :loading="isSaving"
+        @click="handleAdd"
+      >
+        新增
+      </el-button>
+    </div>
   </BaseCard>
 </template>

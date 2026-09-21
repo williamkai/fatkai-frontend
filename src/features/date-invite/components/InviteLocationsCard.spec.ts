@@ -1,7 +1,7 @@
-import { mount, type VueWrapper } from '@vue/test-utils'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { InviteLocationRead } from '../types'
+import type { InviteLocationRead, Location } from '../types'
 import { createLocation } from '../test/fixtures'
 import InviteLocationsCard from './InviteLocationsCard.vue'
 
@@ -52,6 +52,38 @@ const ElInputStub = defineComponent({
   },
 })
 
+/** el-select 的簡化 stub：用原生 <select>，選項由 #default slot（el-option）渲染出的 <option> 提供 */
+const ElSelectStub = defineComponent({
+  inheritAttrs: false,
+  props: { modelValue: { type: [Number, String, null], default: null } },
+  emits: ['update:modelValue'],
+  setup(props, { attrs, emit, slots }) {
+    return () =>
+      h(
+        'select',
+        {
+          ...attrs,
+          value: props.modelValue ?? '',
+          onChange: (event: Event) => {
+            const raw = (event.target as HTMLSelectElement).value
+            emit('update:modelValue', raw === '' ? null : Number(raw))
+          },
+        },
+        [h('option', { value: '' }, ''), slots.default?.()],
+      )
+  },
+})
+
+const ElOptionStub = defineComponent({
+  props: {
+    value: { type: [Number, String], required: true },
+    label: { type: String, default: '' },
+  },
+  setup(props) {
+    return () => h('option', { value: props.value }, props.label)
+  },
+})
+
 function createInviteLocation(overrides: Partial<InviteLocationRead> = {}): InviteLocationRead {
   return {
     id: 1,
@@ -68,9 +100,17 @@ function mountCard(props: {
   editable: boolean
   isSaving?: boolean
   onSave: (data: unknown) => Promise<boolean>
+  locationOptions?: Location[]
+  onAdd?: (data: unknown) => Promise<boolean>
+  onRemove?: (inviteLocationId: number) => Promise<boolean>
 }): VueWrapper {
   return mount(InviteLocationsCard, {
-    props,
+    props: {
+      locationOptions: [],
+      onAdd: vi.fn(async () => true),
+      onRemove: vi.fn(async () => true),
+      ...props,
+    },
     global: {
       stubs: {
         BaseCard: PassthroughStub,
@@ -78,9 +118,12 @@ function mountCard(props: {
         ElButton: ElButtonStub,
         ElIcon: true,
         ElInput: ElInputStub,
+        ElSelect: ElSelectStub,
+        ElOption: ElOptionStub,
         ElTag: PassthroughStub,
         'i-ep-rank': true,
         'i-ep-map-location': true,
+        'i-ep-delete': true,
       },
     },
   })
@@ -237,5 +280,91 @@ describe('InviteLocationsCard', () => {
 
     expect(onSave).toHaveBeenCalledTimes(1)
     expect(wrapper.find('[data-test="save-locations"]').exists()).toBe(true)
+  })
+
+  it('選擇地點庫項目後點「新增」，呼叫 onAdd 並帶上 location_id', async () => {
+    const onAdd = vi.fn(async () => true)
+    const wrapper = mountCard({
+      locations: [createInviteLocation({ id: 1, location: createLocation({ id: 10 }) })],
+      locationOptions: [
+        createLocation({ id: 10, name: '已是候選' }),
+        createLocation({ id: 20, name: '新地點' }),
+      ],
+      editable: true,
+      onSave: vi.fn(),
+      onAdd,
+    })
+
+    await wrapper.get('[data-test="start-edit-locations"]').trigger('click')
+
+    const options = wrapper.findAll('option').map((o) => o.text())
+    expect(options).not.toContain('已是候選')
+    expect(options).toContain('新地點')
+
+    await wrapper.get('select').setValue('20')
+    await wrapper.get('[data-test="add-location"]').trigger('click')
+
+    expect(onAdd).toHaveBeenCalledWith({ location_id: 20, custom_message: null })
+  })
+
+  it('新增成功、父層幾乎同時更新 locations prop 時，畫面仍會顯示最新清單，不用重新整理', async () => {
+    // eslint-disable-next-line prefer-const -- onAdd 閉包需要在 mountCard 之前就能參照到 wrapper
+    let wrapper!: VueWrapper
+    const existingLoc = createInviteLocation({
+      id: 1,
+      location: createLocation({ id: 10, name: '舊地點' }),
+    })
+    const newLoc = createInviteLocation({
+      id: 2,
+      location: createLocation({ id: 20, name: '新地點' }),
+    })
+    // 模擬真實情境：onAdd 內部（父層 composable）在回傳成功前，先把 locations prop 換成後端最新結果
+    const onAdd = vi.fn(async () => {
+      await wrapper.setProps({ locations: [existingLoc, newLoc] })
+      return true
+    })
+
+    wrapper = mountCard({
+      locations: [existingLoc],
+      locationOptions: [
+        createLocation({ id: 10, name: '舊地點' }),
+        createLocation({ id: 20, name: '新地點' }),
+      ],
+      editable: true,
+      onSave: vi.fn(),
+      onAdd,
+    })
+
+    await wrapper.get('[data-test="start-edit-locations"]').trigger('click')
+    await wrapper.get('select').setValue('20')
+    await wrapper.get('[data-test="add-location"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('新地點')
+  })
+
+  it('候選地點只剩一筆時移除按鈕停用；點擊移除呼叫 onRemove', async () => {
+    const onRemove = vi.fn(async () => true)
+    const single = mountCard({
+      locations: [createInviteLocation({ id: 1 })],
+      editable: true,
+      onSave: vi.fn(),
+      onRemove,
+    })
+    await single.get('[data-test="start-edit-locations"]').trigger('click')
+    expect(single.get('[data-test="remove-location"]').attributes('disabled')).toBeDefined()
+
+    const multiple = mountCard({
+      locations: [createInviteLocation({ id: 1 }), createInviteLocation({ id: 2 })],
+      editable: true,
+      onSave: vi.fn(),
+      onRemove,
+    })
+    await multiple.get('[data-test="start-edit-locations"]').trigger('click')
+    const removeButtons = multiple.findAll('[data-test="remove-location"]')
+    expect(removeButtons[0]?.attributes('disabled')).toBeUndefined()
+    await removeButtons[0]?.trigger('click')
+
+    expect(onRemove).toHaveBeenCalledWith(1)
   })
 })
