@@ -11,7 +11,7 @@ const props = defineProps<{
   locations: InviteLocationRead[]
   /** host 地點庫全部項目，用於「新增候選地點」的下拉選單（會排除已是候選地點的項目） */
   locationOptions: Location[]
-  /** 只有任務 status=open 時才能進入編輯，定案後不顯示編輯入口 */
+  /** 只有任務 status=open 時才能操作候選地點，定案後不顯示編輯／新增／移除入口 */
   editable: boolean
   isSaving?: boolean
   onSave: (data: UpdateInviteLocationsData) => Promise<boolean>
@@ -29,25 +29,16 @@ const addableOptions = computed(() => {
 })
 const newLocationId = ref<number | null>(null)
 
+/** 新增／移除候選地點各自獨立呼叫 API、立即生效，跟「編輯文案／順序」的草稿流程是兩件事，
+ * 不共用同一個進入點；編輯模式期間會停用這兩個操作，避免跟尚未儲存的草稿互相打架。 */
 async function handleAdd(): Promise<void> {
   if (newLocationId.value === null) return
   const success = await props.onAdd({ location_id: newLocationId.value, custom_message: null })
-  if (success) {
-    newLocationId.value = null
-    // 新增後候選地點清單會整批換新，放棄尚未儲存的文案/順序編輯，避免跟舊的 draft 對不上；
-    // 這裡直接同步 draft，不能只靠下面的 watcher（它排程在 microtask，跟這裡設 isEditing
-    // 的時機互相競爭，可能導致 watcher 先跑、draft 沒更新到最新資料）
-    isEditing.value = false
-    syncDraftFromProps()
-  }
+  if (success) newLocationId.value = null
 }
 
 async function handleRemove(inviteLocationId: number): Promise<void> {
-  const success = await props.onRemove(inviteLocationId)
-  if (success) {
-    isEditing.value = false
-    syncDraftFromProps()
-  }
+  await props.onRemove(inviteLocationId)
 }
 
 const sortedLocations = computed(() =>
@@ -139,6 +130,7 @@ async function handleSave(): Promise<void> {
           size="small"
           type="primary"
           plain
+          :disabled="isSaving"
           @click="startEdit"
         >
           編輯
@@ -149,7 +141,7 @@ async function handleSave(): Promise<void> {
     <p v-if="isEditing" class="text-xs text-gray-400 mb-2">
       拖曳
       <el-icon class="align-middle"><i-ep-rank /></el-icon>
-      可調整順序，改完文案跟順序後記得按「儲存」；新增／移除候選地點會立即生效，不用另外按儲存
+      可調整順序，改完文案跟順序後記得按「儲存」
     </p>
 
     <draggable
@@ -215,14 +207,20 @@ async function handleSave(): Promise<void> {
             </p>
           </div>
           <el-button
-            v-if="isEditing"
+            v-if="editable"
             data-test="remove-location"
             size="small"
             circle
             type="danger"
             plain
-            :disabled="isSaving || locations.length <= 1"
-            :title="locations.length <= 1 ? '任務至少需保留一筆候選地點' : ''"
+            :disabled="isSaving || isEditing || locations.length <= 1"
+            :title="
+              isEditing
+                ? '編輯中無法移除，請先按「取消」或「儲存」'
+                : locations.length <= 1
+                  ? '任務至少需保留一筆候選地點'
+                  : ''
+            "
             @click="handleRemove(loc.id)"
           >
             <el-icon><i-ep-delete /></el-icon>
@@ -231,11 +229,12 @@ async function handleSave(): Promise<void> {
       </template>
     </draggable>
 
-    <div v-if="isEditing" class="flex items-center gap-2 mt-4">
+    <div v-if="editable" class="flex items-center gap-2 mt-4">
       <el-select
         v-model="newLocationId"
         placeholder="從地點庫選一個加入候選地點"
         filterable
+        :disabled="isSaving || isEditing"
         class="flex-1"
       >
         <el-option
@@ -247,12 +246,15 @@ async function handleSave(): Promise<void> {
       </el-select>
       <el-button
         data-test="add-location"
-        :disabled="newLocationId === null"
+        :disabled="isSaving || isEditing || newLocationId === null"
         :loading="isSaving"
         @click="handleAdd"
       >
         新增
       </el-button>
     </div>
+    <p v-if="editable && isEditing" class="text-xs text-gray-400 mt-1">
+      編輯期間無法新增／移除候選地點，請先按「取消」或「儲存」
+    </p>
   </BaseCard>
 </template>

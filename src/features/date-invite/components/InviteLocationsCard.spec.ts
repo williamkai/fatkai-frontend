@@ -282,7 +282,7 @@ describe('InviteLocationsCard', () => {
     expect(wrapper.find('[data-test="save-locations"]').exists()).toBe(true)
   })
 
-  it('選擇地點庫項目後點「新增」，呼叫 onAdd 並帶上 location_id', async () => {
+  it('新增候選地點不需先進入編輯模式，選擇地點庫項目後點「新增」即呼叫 onAdd 並帶上 location_id', async () => {
     const onAdd = vi.fn(async () => true)
     const wrapper = mountCard({
       locations: [createInviteLocation({ id: 1, location: createLocation({ id: 10 }) })],
@@ -295,8 +295,7 @@ describe('InviteLocationsCard', () => {
       onAdd,
     })
 
-    await wrapper.get('[data-test="start-edit-locations"]').trigger('click')
-
+    expect(wrapper.find('[data-test="start-edit-locations"]').exists()).toBe(true)
     const options = wrapper.findAll('option').map((o) => o.text())
     expect(options).not.toContain('已是候選')
     expect(options).toContain('新地點')
@@ -335,7 +334,6 @@ describe('InviteLocationsCard', () => {
       onAdd,
     })
 
-    await wrapper.get('[data-test="start-edit-locations"]').trigger('click')
     await wrapper.get('select').setValue('20')
     await wrapper.get('[data-test="add-location"]').trigger('click')
     await flushPromises()
@@ -343,7 +341,7 @@ describe('InviteLocationsCard', () => {
     expect(wrapper.text()).toContain('新地點')
   })
 
-  it('候選地點只剩一筆時移除按鈕停用；點擊移除呼叫 onRemove', async () => {
+  it('移除候選地點不需先進入編輯模式；只剩一筆時移除按鈕停用', async () => {
     const onRemove = vi.fn(async () => true)
     const single = mountCard({
       locations: [createInviteLocation({ id: 1 })],
@@ -351,7 +349,6 @@ describe('InviteLocationsCard', () => {
       onSave: vi.fn(),
       onRemove,
     })
-    await single.get('[data-test="start-edit-locations"]').trigger('click')
     expect(single.get('[data-test="remove-location"]').attributes('disabled')).toBeDefined()
 
     const multiple = mountCard({
@@ -360,11 +357,37 @@ describe('InviteLocationsCard', () => {
       onSave: vi.fn(),
       onRemove,
     })
-    await multiple.get('[data-test="start-edit-locations"]').trigger('click')
     const removeButtons = multiple.findAll('[data-test="remove-location"]')
     expect(removeButtons[0]?.attributes('disabled')).toBeUndefined()
     await removeButtons[0]?.trigger('click')
 
     expect(onRemove).toHaveBeenCalledWith(1)
+  })
+
+  it('editable=false 時不顯示新增／移除入口', () => {
+    const wrapper = mountCard({
+      locations: [createInviteLocation({ id: 1 })],
+      editable: false,
+      onSave: vi.fn(),
+    })
+
+    expect(wrapper.find('[data-test="remove-location"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="add-location"]').exists()).toBe(false)
+  })
+
+  it('編輯模式期間，新增／移除按鈕停用，避免跟尚未儲存的草稿互相打架', async () => {
+    const wrapper = mountCard({
+      locations: [createInviteLocation({ id: 1 }), createInviteLocation({ id: 2 })],
+      locationOptions: [createLocation({ id: 99, name: '可加入地點' })],
+      editable: true,
+      onSave: vi.fn(),
+    })
+
+    await wrapper.get('[data-test="start-edit-locations"]').trigger('click')
+
+    expect(wrapper.get('[data-test="add-location"]').attributes('disabled')).toBeDefined()
+    const removeButtons = wrapper.findAll('[data-test="remove-location"]')
+    expect(removeButtons[0]?.attributes('disabled')).toBeDefined()
+    expect(removeButtons[1]?.attributes('disabled')).toBeDefined()
   })
 })
