@@ -6,7 +6,12 @@ import GuestLocationOption from '../components/GuestLocationOption.vue'
 import TimeSlotPicker from '../components/TimeSlotPicker.vue'
 import { CUTE_CARD_CLASS, TIME_PERIOD_LABEL } from '../constants'
 import { useDateInviteGuestView } from '../composables/useDateInviteGuestView'
-import { findCuteStep, hasCuteStep, mainCuteSteps, parseCuteStyleExtra } from '../utils/cuteStyleExtra'
+import {
+  findCuteStep,
+  hasCuteStep,
+  mainCuteSteps,
+  parseCuteStyleExtra,
+} from '../utils/cuteStyleExtra'
 import type { TimeSlot } from '../types'
 
 const route = useRoute()
@@ -47,7 +52,8 @@ const cuteMainStepIndex = computed(() => {
   return index === -1 ? null : index
 })
 const isFormLikeView = computed(
-  () => viewData.value?.view === 'form' || (viewData.value?.view === 'withdrawn' && !isFinalized.value),
+  () =>
+    viewData.value?.view === 'form' || (viewData.value?.view === 'withdrawn' && !isFinalized.value),
 )
 const isCuteForm = computed(() => !!cuteExtra.value && isFormLikeView.value)
 const selectedLocation = computed(
@@ -178,7 +184,9 @@ async function handleDecline(): Promise<void> {
             </el-radio>
           </el-radio-group>
 
-          <h4 class="font-bold mb-2 text-pink-700 dark:text-pink-200">選擇可以的日期與時段（可複選）</h4>
+          <h4 class="font-bold mb-2 text-pink-700 dark:text-pink-200">
+            選擇可以的日期與時段（可複選）
+          </h4>
           <TimeSlotPicker
             v-model="selectedTimeSlots"
             :available-start-at="viewData.available_start_at || ''"
@@ -236,7 +244,12 @@ async function handleDecline(): Promise<void> {
 
           <!-- 主流程 -->
           <div v-else class="flex items-center justify-between mt-5">
-            <el-button v-if="currentCuteStep.step > 0" link :disabled="isSubmitting" @click="goPrevCuteStep">
+            <el-button
+              v-if="currentCuteStep.step > 0"
+              link
+              :disabled="isSubmitting"
+              @click="goPrevCuteStep"
+            >
               上一步
             </el-button>
             <span v-else />
@@ -257,12 +270,7 @@ async function handleDecline(): Promise<void> {
               >
                 下一步
               </el-button>
-              <el-button
-                v-else
-                type="primary"
-                :loading="isSubmitting"
-                @click="handleSubmitAttend"
-              >
+              <el-button v-else type="primary" :loading="isSubmitting" @click="handleSubmitAttend">
                 送出
               </el-button>
             </div>
@@ -271,7 +279,9 @@ async function handleDecline(): Promise<void> {
       </BaseCard>
 
       <!-- 定案前：一般表單 -->
-      <BaseCard v-else-if="viewData.view === 'form' || (viewData.view === 'withdrawn' && !isFinalized)">
+      <BaseCard
+        v-else-if="viewData.view === 'form' || (viewData.view === 'withdrawn' && !isFinalized)"
+      >
         <p v-if="viewData.view === 'withdrawn'" class="text-sm text-orange-500 mb-3">
           你之前已表示不方便，改變心意的話可以重新填寫：
         </p>

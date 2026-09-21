@@ -77,7 +77,11 @@ const handleSubmit = async (): Promise<void> => {
       }
       return
     }
-    if (formData.style === 'cute' && cuteStepsEditorRef.value && !cuteStepsEditorRef.value.isValid) {
+    if (
+      formData.style === 'cute' &&
+      cuteStepsEditorRef.value &&
+      !cuteStepsEditorRef.value.isValid
+    ) {
       ElMessage.error('請完成可愛風格的對話步驟設定')
       return
     }
@@ -189,9 +193,7 @@ const handleSubmit = async (): Promise<void> => {
             {{ opt.label }}
           </el-radio-button>
         </el-radio-group>
-        <p class="mt-1 text-xs text-gray-400">
-          決定訪客打開邀請連結後看到的表單樣式與填寫流程
-        </p>
+        <p class="mt-1 text-xs text-gray-400">決定訪客打開邀請連結後看到的表單樣式與填寫流程</p>
       </el-form-item>
 
       <el-form-item v-if="formData.style === 'cute'" label="可愛風格對話步驟">

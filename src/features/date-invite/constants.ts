@@ -46,7 +46,10 @@ export const TIME_PERIOD_LABEL: Record<DateInviteTimePeriod, string> = {
 export const CUTE_CARD_CLASS =
   'rounded-3xl p-5 border bg-gradient-to-br from-pink-50 to-rose-50 dark:from-pink-950/30 dark:to-rose-950/20 border-pink-200 dark:border-pink-800'
 
-export const CUTE_MAIN_STEP_ACTION_OPTIONS: { value: DateInviteCuteMainStepAction; label: string }[] = [
+export const CUTE_MAIN_STEP_ACTION_OPTIONS: {
+  value: DateInviteCuteMainStepAction
+  label: string
+}[] = [
   { value: 'message', label: '文字訊息' },
   { value: 'select_location', label: '選地點' },
   { value: 'select_time', label: '選時段' },
