@@ -26,6 +26,26 @@ const BaseCardStub = defineComponent({
   },
 })
 
+const BaseCardActionsStub = defineComponent({
+  name: 'BaseCardActions',
+  props: {
+    showEdit: { type: Boolean, default: true },
+    showDelete: { type: Boolean, default: true },
+  },
+  emits: ['edit', 'delete'],
+  setup(props, { emit }) {
+    return () =>
+      h('div', [
+        props.showEdit
+          ? h('button', { 'data-test': 'edit', onClick: () => emit('edit') }, 'edit')
+          : null,
+        props.showDelete
+          ? h('button', { 'data-test': 'delete', onClick: () => emit('delete') }, 'delete')
+          : null,
+      ])
+  },
+})
+
 const PaginationStub = defineComponent({
   name: 'BasePagination',
   props: { total: { type: Number, required: true } },
@@ -73,6 +93,7 @@ function mountView(state: UseDateInviteListReturn): VueWrapper {
     global: {
       stubs: {
         BaseCard: BaseCardStub,
+        BaseCardActions: BaseCardActionsStub,
         BaseEmptyState: defineComponent({ template: '<div data-test="empty">empty</div>' }),
         BaseLoading: true,
         BasePagination: PaginationStub,
@@ -112,6 +133,29 @@ describe('DateInviteListView', () => {
     await wrapper.get('[data-test="invite-card"]').trigger('click')
 
     expect(mocks.push).toHaveBeenCalledWith({ name: 'DateInviteDetail', params: { id: 7 } })
+  })
+
+  it('卡片本身即可點入編輯瀏覽，不重複顯示編輯按鈕', async () => {
+    const state = createState()
+    state.list.value = [createInvite({ id: 7, title: '海邊約會' })]
+    state.total.value = 1
+    const wrapper = mountView(state)
+
+    expect(wrapper.find('[data-test="edit"]').exists()).toBe(false)
+  })
+
+  it('點擊卡片上的刪除按鈕呼叫 handleDelete', async () => {
+    const state = createState()
+    state.list.value = [createInvite({ id: 7, title: '海邊約會' })]
+    state.total.value = 1
+    const wrapper = mountView(state)
+
+    await wrapper.get('[data-test="delete"]').trigger('click')
+
+    expect(state.handleDelete).toHaveBeenCalledWith(
+      7,
+      '確定要刪除這個約會邀請嗎？受邀者的連結將立即失效。',
+    )
   })
 
   it('分頁 change 時呼叫 fetchData', async () => {
