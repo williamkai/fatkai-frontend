@@ -1,0 +1,180 @@
+import { flushPromises, mount } from '@vue/test-utils'
+import { defineComponent, h } from 'vue'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { CreateInviteData, Invite, Location } from '../types'
+import { useDateInviteEditor, type UseDateInviteEditorReturn } from './useDateInviteEditor'
+
+const mocks = vi.hoisted(() => ({
+  create: vi.fn(),
+  error: vi.fn(),
+  list: vi.fn(),
+  showComposableApiErrorToast: vi.fn(),
+  success: vi.fn(),
+}))
+
+vi.mock('../api', () => ({
+  dateInviteAPI: {
+    create: mocks.create,
+  },
+  dateLocationAPI: {
+    list: mocks.list,
+  },
+}))
+
+vi.mock('@/core/ui/appErrorFeedback', () => ({
+  showComposableApiErrorToast: mocks.showComposableApiErrorToast,
+}))
+
+vi.mock('element-plus', () => ({
+  ElMessage: {
+    error: mocks.error,
+    success: mocks.success,
+  },
+}))
+
+function createLocation(overrides: Partial<Location> = {}): Location {
+  return {
+    id: 1,
+    name: '公園',
+    address: null,
+    note: null,
+    image_url: null,
+    image_file_id: null,
+    map_url: null,
+    ...overrides,
+  }
+}
+
+function createInvite(overrides: Partial<Invite> = {}): Invite {
+  return {
+    id: 9,
+    title: '週末約會',
+    status: 'open',
+    available_start_at: '2026-10-10T00:00:00Z',
+    available_end_at: '2026-10-12T23:59:59Z',
+    expires_at: '2026-10-09T23:59:59Z',
+    finalized_date: null,
+    finalized_period: null,
+    style: 'normal',
+    style_extra: null,
+    locations: [],
+    guests: [],
+    created_at: '2026-09-01T00:00:00Z',
+    updated_at: '2026-09-01T00:00:00Z',
+    ...overrides,
+  }
+}
+
+function mountEditor(): { state: UseDateInviteEditorReturn; unmount: () => void } {
+  let captured: UseDateInviteEditorReturn | null = null
+  const wrapper = mount(
+    defineComponent({
+      setup() {
+        captured = useDateInviteEditor()
+        return () => h('div')
+      },
+    }),
+  )
+  if (!captured) throw new Error('useDateInviteEditor did not initialize')
+  return { state: captured, unmount: () => wrapper.unmount() }
+}
+
+describe('useDateInviteEditor', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mocks.list.mockResolvedValue({ result: true, data: { items: [createLocation()], total: 1 } })
+  })
+
+  it('掛載時自動抓一次地點選項', async () => {
+    const { state, unmount } = mountEditor()
+    await flushPromises()
+
+    expect(mocks.list).toHaveBeenCalledWith({ page: 1, per_page: 100 })
+    expect(state.locationOptions.value).toEqual([createLocation()])
+    expect(state.isLoadingOptions.value).toBe(false)
+    unmount()
+  })
+
+  it('fetchLocationOptions 失敗（result:false）：不寫入 locationOptions', async () => {
+    mocks.list.mockResolvedValue({ result: false, message: '取得失敗' })
+    const { state, unmount } = mountEditor()
+    await flushPromises()
+
+    expect(state.locationOptions.value).toEqual([])
+    unmount()
+  })
+
+  it('fetchLocationOptions 拋出例外：顯示錯誤提示且不會卡在 loading 狀態', async () => {
+    mocks.list.mockRejectedValue(new Error('network down'))
+    const { state, unmount } = mountEditor()
+    await flushPromises()
+
+    expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(
+      expect.any(Error),
+      '載入地點庫失敗',
+    )
+    expect(state.isLoadingOptions.value).toBe(false)
+    unmount()
+  })
+
+  describe('createInvite', () => {
+    const payload: CreateInviteData = {
+      title: '週末約會',
+      available_start_at: '2026-10-10T00:00:00Z',
+      available_end_at: '2026-10-12T23:59:59Z',
+      expires_at: '2026-10-09T23:59:59Z',
+      locations: [{ location_id: 1 }],
+    }
+
+    it('成功：提示成功並回傳新邀請', async () => {
+      mocks.create.mockResolvedValue({ result: true, data: createInvite() })
+      const { state, unmount } = mountEditor()
+      await flushPromises()
+
+      const result = await state.createInvite(payload)
+
+      expect(result).toEqual(createInvite())
+      expect(mocks.create).toHaveBeenCalledWith(payload)
+      expect(mocks.success).toHaveBeenCalledWith('建立成功')
+      expect(state.isSaving.value).toBe(false)
+      unmount()
+    })
+
+    it('失敗（result:false）：提示錯誤訊息，回傳 null', async () => {
+      mocks.create.mockResolvedValue({ result: false, message: '標題重複' })
+      const { state, unmount } = mountEditor()
+      await flushPromises()
+
+      const result = await state.createInvite(payload)
+
+      expect(result).toBeNull()
+      expect(mocks.error).toHaveBeenCalledWith('標題重複')
+      unmount()
+    })
+
+    it('拋出例外：回傳 null 且不會卡在 saving 狀態', async () => {
+      mocks.create.mockRejectedValue(new Error('network down'))
+      const { state, unmount } = mountEditor()
+      await flushPromises()
+
+      const result = await state.createInvite(payload)
+
+      expect(result).toBeNull()
+      expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(expect.any(Error), '建立失敗')
+      expect(state.isSaving.value).toBe(false)
+      unmount()
+    })
+
+    it('saving 中重複呼叫直接回傳 null，不再次呼叫 API', async () => {
+      const { state, unmount } = mountEditor()
+      await flushPromises()
+      state.isSaving.value = true
+
+      const result = await state.createInvite(payload)
+
+      expect(result).toBeNull()
+      expect(mocks.create).not.toHaveBeenCalled()
+      unmount()
+    })
+  })
+})

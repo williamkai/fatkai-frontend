@@ -3,7 +3,14 @@ import type { Ref } from 'vue'
 import { confirmAndDelete } from '@/core/ui/confirmDelete'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { dateInviteAPI } from '../api'
-import type { CreateGuestData, FinalizeData, Invite, UpdateInviteData } from '../types'
+import type {
+  CreateGuestData,
+  FinalizeData,
+  Invite,
+  InviteLocationInput,
+  UpdateInviteData,
+  UpdateInviteLocationsData,
+} from '../types'
 
 export interface UseDateInviteDetailReturn {
   invite: Ref<Invite | null>
@@ -13,6 +20,9 @@ export interface UseDateInviteDetailReturn {
   addGuest: (data: CreateGuestData) => Promise<boolean>
   removeGuest: (guestId: number) => Promise<boolean>
   updateInvite: (data: UpdateInviteData) => Promise<boolean>
+  updateInviteLocations: (data: UpdateInviteLocationsData) => Promise<boolean>
+  addInviteLocation: (data: InviteLocationInput) => Promise<boolean>
+  removeInviteLocation: (inviteLocationId: number) => Promise<boolean>
   finalizeInvite: (data: FinalizeData) => Promise<boolean>
 }
 
@@ -89,6 +99,64 @@ export function useDateInviteDetail(inviteId: number): UseDateInviteDetailReturn
     }
   }
 
+  const updateInviteLocations = async (data: UpdateInviteLocationsData): Promise<boolean> => {
+    if (isSaving.value) return false
+    isSaving.value = true
+    try {
+      const res = await dateInviteAPI.updateLocations(inviteId, data)
+      if (!res.result) {
+        ElMessage.error(res.message || '更新候選地點失敗')
+        return false
+      }
+      invite.value = res.data
+      ElMessage.success('候選地點已更新')
+      return true
+    } catch (error) {
+      showComposableApiErrorToast(error, '更新候選地點失敗')
+      return false
+    } finally {
+      isSaving.value = false
+    }
+  }
+
+  const addInviteLocation = async (data: InviteLocationInput): Promise<boolean> => {
+    if (isSaving.value) return false
+    isSaving.value = true
+    try {
+      const res = await dateInviteAPI.addLocation(inviteId, data)
+      if (!res.result) {
+        ElMessage.error(res.message || '新增候選地點失敗')
+        return false
+      }
+      invite.value = res.data
+      ElMessage.success('已新增候選地點')
+      return true
+    } catch (error) {
+      showComposableApiErrorToast(error, '新增候選地點失敗')
+      return false
+    } finally {
+      isSaving.value = false
+    }
+  }
+
+  const removeInviteLocation = async (inviteLocationId: number): Promise<boolean> => {
+    return confirmAndDelete(
+      async () => {
+        const res = await dateInviteAPI.removeLocation(inviteId, inviteLocationId)
+        if (!res.result) {
+          ElMessage.error(res.message || '移除失敗')
+          return false
+        }
+        invite.value = res.data
+        return true
+      },
+      {
+        message: '確定要移除這個候選地點嗎？已有訪客選擇此地點時會移除失敗。',
+        successMessage: '已移除',
+      },
+    )
+  }
+
   const finalizeInvite = async (data: FinalizeData): Promise<boolean> => {
     if (isSaving.value) return false
     isSaving.value = true
@@ -119,6 +187,9 @@ export function useDateInviteDetail(inviteId: number): UseDateInviteDetailReturn
     addGuest,
     removeGuest,
     updateInvite,
+    updateInviteLocations,
+    addInviteLocation,
+    removeInviteLocation,
     finalizeInvite,
   }
 }

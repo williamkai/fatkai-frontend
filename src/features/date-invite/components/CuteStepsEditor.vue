@@ -19,7 +19,9 @@ const emit = defineEmits<{
 const initial = splitCuteStyleExtra(props.modelValue)
 const mainSteps = reactive<EditableCuteMainStep[]>(initial.mainSteps.map((s) => ({ ...s })))
 const endingText = ref(initial.endingText)
-const declineSteps = reactive<EditableCuteDeclineStep[]>(initial.declineSteps.map((s) => ({ ...s })))
+const declineSteps = reactive<EditableCuteDeclineStep[]>(
+  initial.declineSteps.map((s) => ({ ...s })),
+)
 
 const errors = computed(() => validateCuteStepsEditor(mainSteps, endingText.value))
 const isValid = computed(() => errors.value.length === 0)
@@ -35,7 +37,7 @@ watch(
 )
 
 function addMainStep(): void {
-  mainSteps.push({ action: 'message', text: '', imageUrl: '' })
+  mainSteps.push({ action: 'message', text: '', imageUrl: '', notePrompt: '' })
 }
 
 function removeMainStep(index: number): void {
@@ -118,7 +120,11 @@ function moveDeclineStep(index: number, offset: -1 | 1): void {
           </div>
 
           <el-radio-group v-model="step.action" size="small">
-            <el-radio-button v-for="opt in CUTE_MAIN_STEP_ACTION_OPTIONS" :key="opt.value" :value="opt.value">
+            <el-radio-button
+              v-for="opt in CUTE_MAIN_STEP_ACTION_OPTIONS"
+              :key="opt.value"
+              :value="opt.value"
+            >
               {{ opt.label }}
             </el-radio-button>
           </el-radio-group>
@@ -131,6 +137,12 @@ function moveDeclineStep(index: number, offset: -1 | 1): void {
             placeholder="這一步要顯示的文字"
           />
           <el-input v-model="step.imageUrl" placeholder="圖片網址（選填）" />
+          <el-input
+            v-if="step.action === 'select_location'"
+            v-model="step.notePrompt"
+            maxlength="200"
+            placeholder="補充問題（選填），例如：有沒有更想去的地方？設定後訪客選地點時會多一個文字欄位可以填"
+          />
         </div>
       </div>
 
@@ -142,7 +154,13 @@ function moveDeclineStep(index: number, offset: -1 | 1): void {
 
     <div>
       <h4 class="font-bold mb-2">結束語（最後一步，這裡會出現送出按鈕）</h4>
-      <el-input v-model="endingText" type="textarea" :rows="2" maxlength="500" placeholder="謝謝你！等你的好消息～" />
+      <el-input
+        v-model="endingText"
+        type="textarea"
+        :rows="2"
+        maxlength="500"
+        placeholder="謝謝你！等你的好消息～"
+      />
     </div>
 
     <div>
@@ -181,11 +199,20 @@ function moveDeclineStep(index: number, offset: -1 | 1): void {
             </div>
           </div>
 
-          <el-input v-model="step.text" type="textarea" :rows="2" maxlength="500" placeholder="挽留的文字" />
+          <el-input
+            v-model="step.text"
+            type="textarea"
+            :rows="2"
+            maxlength="500"
+            placeholder="挽留的文字"
+          />
           <el-input v-model="step.imageUrl" placeholder="圖片網址（選填）" />
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <el-input v-model="step.declineLabel" placeholder="拒絕側按鈕文字，例如：忍痛拒絕" />
-            <el-input v-model="step.acceptLabel" placeholder="答應側按鈕文字，例如：好吧，那就再看看" />
+            <el-input
+              v-model="step.acceptLabel"
+              placeholder="答應側按鈕文字，例如：好吧，那就再看看"
+            />
           </div>
           <p v-if="index === declineSteps.length - 1" class="text-xs text-pink-400">
             這是最後一次挽留：訪客在這裡按拒絕會真的送出拒絕。

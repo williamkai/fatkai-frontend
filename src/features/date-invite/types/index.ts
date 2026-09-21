@@ -22,7 +22,8 @@ export type DateInviteStyleExtra = Record<string, unknown> | DateInviteCuteStyle
 
 /**
  * message：純顯示文字/圖片（兩者皆可選，可只有其中一個），按「下一步」前進
- * select_location／select_time：沿用既有的地點/時段選擇 UI，選完才能前進
+ * select_location／select_time：沿用既有的地點/時段選擇 UI，選完才能前進；
+ *   select_location 可另外設定 note_prompt，讓訪客順便填一段文字（例如更想去的地方）
  * end：流程結束，顯示結語並觸發實際送出（沿用既有的 GuestResponseSubmitData）
  */
 export type DateInviteCuteStepAction = 'message' | 'select_location' | 'select_time' | 'end'
@@ -41,6 +42,9 @@ export interface DateInviteCuteStep {
   accept_label?: string
   /** 僅 step < 0 使用：true 時此步驟按下 decline_label 會真的送出拒絕，不再往更負的 step 走 */
   is_final_decline?: boolean
+  /** 僅 action='select_location' 使用：有值時訪客端在選地點步驟下方多顯示一個文字輸入框，
+   * 讓訪客填寫自己更想去的地方／補充說明；輸入內容會存進 GuestResponseSubmitData.message */
+  note_prompt?: string
 }
 
 export interface DateInviteCuteStyleExtra {
@@ -110,6 +114,22 @@ export interface UpdateInviteData {
   style_extra?: DateInviteStyleExtra | null
 }
 
+export interface InviteLocationContentUpdate {
+  /** 對應 InviteLocationRead.id，不是地點庫的 location_id */
+  invite_location_id: number
+  custom_message?: string | null
+}
+
+/**
+ * 批次更新候選地點文案／順序；換地點本身或新增/移除候選地點不走這支。
+ * locations／order 至少要帶一個；order 必須是此任務底下「全部」候選地點 id 的排列，
+ * 不可缺漏、多餘或重複（後端會回 400），locations 則只需帶有改動文案的那幾筆即可。
+ */
+export interface UpdateInviteLocationsData {
+  locations?: InviteLocationContentUpdate[]
+  order?: number[]
+}
+
 export interface InviteLocationRead {
   id: number
   location: Location
@@ -121,6 +141,7 @@ export interface InviteLocationRead {
 export interface GuestResponse {
   selected_location_id: number | null
   selected_time_slots: TimeSlot[] | null
+  message: string | null
   submitted_at: string | null
 }
 
@@ -204,6 +225,7 @@ export interface GuestViewData {
   locations: GuestInviteLocation[]
   selected_location_id: number | null
   selected_time_slots: TimeSlot[]
+  message: string | null
   finalized_location: Location | null
   finalized_date: string | null
   finalized_period: DateInviteTimePeriod | null
@@ -213,6 +235,7 @@ export interface GuestResponseSubmitData {
   attending: boolean
   selected_location_id?: number | null
   selected_time_slots?: TimeSlot[]
+  message?: string | null
 }
 
 export interface GuestRsvpData {

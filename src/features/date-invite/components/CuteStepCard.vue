@@ -31,7 +31,10 @@ defineProps<{
       class="w-full max-h-48 object-cover rounded-xl mb-3"
     />
 
-    <p v-if="step.text" class="whitespace-pre-line leading-relaxed text-pink-700 dark:text-pink-200">
+    <p
+      v-if="step.text"
+      class="whitespace-pre-line leading-relaxed text-pink-700 dark:text-pink-200"
+    >
       {{ step.text }}
     </p>
 

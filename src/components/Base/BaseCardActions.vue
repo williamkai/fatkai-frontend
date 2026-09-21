@@ -1,10 +1,12 @@
 <script setup lang="ts">
 withDefaults(
   defineProps<{
+    /** 為 false 時不顯示編輯（例如點卡片本身就是進入編輯畫面，不需要額外的編輯按鈕） */
+    showEdit?: boolean
     /** 為 false 時不顯示刪除（非 owner／非 Admin） */
     showDelete?: boolean
   }>(),
-  { showDelete: true },
+  { showEdit: true, showDelete: true },
 )
 
 const emit = defineEmits<{
@@ -18,6 +20,7 @@ const emit = defineEmits<{
     class="absolute z-20 flex gap-2 transition-all duration-300 opacity-100 translate-y-0 md:opacity-0 md:group-hover:opacity-100 md:-translate-y-2.5 md:group-hover:translate-y-0"
   >
     <button
+      v-if="showEdit"
       type="button"
       aria-label="編輯"
       @click.stop="emit('edit')"

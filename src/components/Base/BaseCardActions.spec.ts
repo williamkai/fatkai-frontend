@@ -32,4 +32,12 @@ describe('BaseCardActions', () => {
     })
     expect(wrapper.find('button[aria-label="刪除"]').exists()).toBe(false)
   })
+
+  it('showEdit=false 隱藏編輯', () => {
+    const wrapper = mount(BaseCardActions, {
+      props: { showEdit: false },
+      global: { stubs: { ElIcon: true, IEpDelete: true } },
+    })
+    expect(wrapper.find('button[aria-label="編輯"]').exists()).toBe(false)
+  })
 })

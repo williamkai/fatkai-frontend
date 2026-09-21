@@ -91,12 +91,7 @@ async function handleSubmit(
       @submit="handleSubmit"
     />
 
-    <button
-      type="button"
-      aria-label="新增地點"
-      class="app-fab-glass"
-      @click="openCreateDialog"
-    >
+    <button type="button" aria-label="新增地點" class="app-fab-glass" @click="openCreateDialog">
       <el-icon><i-ep-plus /></el-icon>
     </button>
   </div>

@@ -4,7 +4,7 @@ import { useDateInviteList } from '../composables/useDateInviteList'
 import type { InviteListItem } from '../types'
 
 const router = useRouter()
-const { list, total, queryParams, isLoading, fetchData } = useDateInviteList()
+const { list, total, queryParams, isLoading, fetchData, handleDelete } = useDateInviteList()
 
 function statusTagType(status: InviteListItem['status']): 'warning' | 'success' {
   return status === 'finalized' ? 'success' : 'warning'
@@ -34,7 +34,7 @@ function goDetail(id: number): void {
 
       <ul v-else class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
         <li v-for="invite in list" :key="invite.id">
-          <BaseCard class="cursor-pointer" @click="goDetail(invite.id)">
+          <BaseCard class="cursor-pointer group relative" @click="goDetail(invite.id)">
             <div class="flex items-start justify-between gap-2">
               <h3 class="font-bold text-lg truncate">{{ invite.title }}</h3>
               <el-tag :type="statusTagType(invite.status)" size="small">
@@ -45,6 +45,14 @@ function goDetail(id: number): void {
               {{ invite.available_start_at.slice(0, 10) }} ~
               {{ invite.available_end_at.slice(0, 10) }}
             </p>
+
+            <BaseCardActions
+              class="bottom-3 right-3"
+              :show-edit="false"
+              @delete="
+                handleDelete(invite.id, '確定要刪除這個約會邀請嗎？受邀者的連結將立即失效。')
+              "
+            />
           </BaseCard>
         </li>
       </ul>

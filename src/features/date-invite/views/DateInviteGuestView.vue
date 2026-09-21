@@ -6,7 +6,12 @@ import GuestLocationOption from '../components/GuestLocationOption.vue'
 import TimeSlotPicker from '../components/TimeSlotPicker.vue'
 import { CUTE_CARD_CLASS, TIME_PERIOD_LABEL } from '../constants'
 import { useDateInviteGuestView } from '../composables/useDateInviteGuestView'
-import { findCuteStep, hasCuteStep, mainCuteSteps, parseCuteStyleExtra } from '../utils/cuteStyleExtra'
+import {
+  findCuteStep,
+  hasCuteStep,
+  mainCuteSteps,
+  parseCuteStyleExtra,
+} from '../utils/cuteStyleExtra'
 import type { TimeSlot } from '../types'
 
 const route = useRoute()
@@ -17,6 +22,7 @@ const { viewData, isLoading, isSubmitting, notFound, submitResponse, submitRsvp 
 
 const selectedLocationId = ref<number | null>(null)
 const selectedTimeSlots = ref<TimeSlot[]>([])
+const guestMessage = ref('')
 const cuteStep = ref(0)
 // summary：已填寫過，先看總覽；wizard：對話式流程；quick_edit：略過對話，直接改地點/時段
 const cuteMode = ref<'summary' | 'wizard' | 'quick_edit'>('wizard')
@@ -27,6 +33,7 @@ watch(
     if (!data) return
     selectedLocationId.value = data.selected_location_id
     selectedTimeSlots.value = data.selected_time_slots
+    guestMessage.value = data.message ?? ''
     cuteStep.value = 0
     cuteMode.value = data.selected_location_id !== null ? 'summary' : 'wizard'
   },
@@ -47,11 +54,16 @@ const cuteMainStepIndex = computed(() => {
   return index === -1 ? null : index
 })
 const isFormLikeView = computed(
-  () => viewData.value?.view === 'form' || (viewData.value?.view === 'withdrawn' && !isFinalized.value),
+  () =>
+    viewData.value?.view === 'form' || (viewData.value?.view === 'withdrawn' && !isFinalized.value),
 )
 const isCuteForm = computed(() => !!cuteExtra.value && isFormLikeView.value)
 const selectedLocation = computed(
   () => viewData.value?.locations.find((loc) => loc.id === selectedLocationId.value) ?? null,
+)
+/** 流程裡「選地點」步驟設定的補充問題；quick_edit 略過對話步驟時也要沿用同一個問題 */
+const selectLocationNotePrompt = computed(
+  () => cuteMainSteps.value.find((s) => s.action === 'select_location')?.note_prompt ?? null,
 )
 const canAdvanceCuteStep = computed(() => {
   const step = currentCuteStep.value
@@ -117,11 +129,12 @@ async function handleSubmitAttend(): Promise<void> {
     attending: true,
     selected_location_id: selectedLocationId.value,
     selected_time_slots: selectedTimeSlots.value,
+    message: guestMessage.value.trim() || null,
   })
 }
 
 async function handleDecline(): Promise<void> {
-  await submitResponse({ attending: false })
+  await submitResponse({ attending: false, message: guestMessage.value.trim() || null })
 }
 </script>
 
@@ -153,6 +166,7 @@ async function handleDecline(): Promise<void> {
           v-if="cuteMode === 'summary'"
           :location="selectedLocation"
           :time-slots="selectedTimeSlots"
+          :message="guestMessage || null"
           :is-submitting="isSubmitting"
           @restart="restartCuteWizard"
           @edit="startCuteQuickEdit"
@@ -178,7 +192,23 @@ async function handleDecline(): Promise<void> {
             </el-radio>
           </el-radio-group>
 
-          <h4 class="font-bold mb-2 text-pink-700 dark:text-pink-200">選擇可以的日期與時段（可複選）</h4>
+          <template v-if="selectLocationNotePrompt">
+            <h4 class="font-bold mb-2 text-pink-700 dark:text-pink-200">
+              {{ selectLocationNotePrompt }}
+            </h4>
+            <el-input
+              v-model="guestMessage"
+              type="textarea"
+              :rows="2"
+              maxlength="500"
+              placeholder="想跟我們說的話（選填）"
+              class="mb-4"
+            />
+          </template>
+
+          <h4 class="font-bold mb-2 text-pink-700 dark:text-pink-200">
+            選擇可以的日期與時段（可複選）
+          </h4>
           <TimeSlotPicker
             v-model="selectedTimeSlots"
             :available-start-at="viewData.available_start_at || ''"
@@ -224,6 +254,21 @@ async function handleDecline(): Promise<void> {
             :available-end-at="viewData.available_end_at || ''"
           />
 
+          <template
+            v-if="currentCuteStep.action === 'select_location' && currentCuteStep.note_prompt"
+          >
+            <p class="text-sm font-bold text-pink-700 dark:text-pink-200 mt-3 mb-1">
+              {{ currentCuteStep.note_prompt }}
+            </p>
+            <el-input
+              v-model="guestMessage"
+              type="textarea"
+              :rows="2"
+              maxlength="500"
+              placeholder="想跟我們說的話（選填）"
+            />
+          </template>
+
           <!-- 拒絕挽留分支：只有答應／再拒絕一次兩個選項 -->
           <div v-if="currentCuteStep.step < 0" class="flex flex-col gap-2 mt-5">
             <el-button type="primary" @click="handleDeclineGuardAccept">
@@ -236,7 +281,12 @@ async function handleDecline(): Promise<void> {
 
           <!-- 主流程 -->
           <div v-else class="flex items-center justify-between mt-5">
-            <el-button v-if="currentCuteStep.step > 0" link :disabled="isSubmitting" @click="goPrevCuteStep">
+            <el-button
+              v-if="currentCuteStep.step > 0"
+              link
+              :disabled="isSubmitting"
+              @click="goPrevCuteStep"
+            >
               上一步
             </el-button>
             <span v-else />
@@ -257,12 +307,7 @@ async function handleDecline(): Promise<void> {
               >
                 下一步
               </el-button>
-              <el-button
-                v-else
-                type="primary"
-                :loading="isSubmitting"
-                @click="handleSubmitAttend"
-              >
+              <el-button v-else type="primary" :loading="isSubmitting" @click="handleSubmitAttend">
                 送出
               </el-button>
             </div>
@@ -271,7 +316,9 @@ async function handleDecline(): Promise<void> {
       </BaseCard>
 
       <!-- 定案前：一般表單 -->
-      <BaseCard v-else-if="viewData.view === 'form' || (viewData.view === 'withdrawn' && !isFinalized)">
+      <BaseCard
+        v-else-if="viewData.view === 'form' || (viewData.view === 'withdrawn' && !isFinalized)"
+      >
         <p v-if="viewData.view === 'withdrawn'" class="text-sm text-orange-500 mb-3">
           你之前已表示不方便，改變心意的話可以重新填寫：
         </p>
@@ -303,6 +350,9 @@ async function handleDecline(): Promise<void> {
           :available-start-at="viewData.available_start_at || ''"
           :available-end-at="viewData.available_end_at || ''"
         />
+
+        <h4 class="font-bold mb-2 mt-4">留言／建議（選填）</h4>
+        <el-input v-model="guestMessage" type="textarea" :rows="2" maxlength="500" />
 
         <div class="flex justify-end gap-3 mt-6">
           <el-button :disabled="isSubmitting" @click="handleDecline">這次不方便</el-button>
