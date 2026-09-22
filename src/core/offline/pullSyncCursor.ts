@@ -31,18 +31,40 @@ export class SyncIncompleteError extends AppError {
  *  `createCatalogOfflineStack.ts::inFlightPushes`／`syncOrchestrator.ts::inFlightCheck` 已驗證的
  *  模式。manual sync（各 `useXxxSync.ts`）與背景 orchestrator 呼叫的是同一個匯出的
  *  `syncFromServer`，包在這裡面就天然共用同一把鎖，呼叫端不用改。只能防同一個 JS 執行環境內的
- *  重入，防不了多分頁／多視窗——這是本輪已知且接受的限制。 */
-const inFlight = new Map<string, Promise<unknown>>()
+ *  重入，防不了多分頁／多視窗——這是本輪已知且接受的限制。
+ *
+ *  額外記錄 `forceFull`：若目前這輪不是 forceFull，但新呼叫要求 forceFull（A4 補漏），不能讓
+ *  forceFull 請求直接搭一般那輪的便車——那樣 `since` 不會是 `undefined`，補漏完成標記永遠不會
+ *  寫入。改為：先等目前這輪結束（不論成敗），再真的補跑一輪 forceFull；期間新進來的呼叫都指向
+ *  這個「即將 forceFull」的 entry，不會插隊變成又一輪一般同步。 */
+interface InFlightEntry {
+  promise: Promise<unknown>
+  forceFull: boolean
+}
 
-export function runExclusive<T>(key: string, fn: () => Promise<T>): Promise<T> {
+const inFlight = new Map<string, InFlightEntry>()
+
+export function runExclusive<T>(key: string, forceFull: boolean, fn: () => Promise<T>): Promise<T> {
   const existing = inFlight.get(key)
-  if (existing) return existing as Promise<T>
+  if (existing && (!forceFull || existing.forceFull)) {
+    return existing.promise as Promise<T>
+  }
 
-  const operation = fn().finally(() => {
-    inFlight.delete(key)
-  })
-  inFlight.set(key, operation)
-  return operation
+  const start = (): Promise<T> => {
+    const operation = fn().finally(() => {
+      if (inFlight.get(key)?.promise === operation) inFlight.delete(key)
+    })
+    inFlight.set(key, { promise: operation, forceFull })
+    return operation
+  }
+
+  if (!existing) return start()
+
+  // existing 存在但不是 forceFull，而這次呼叫要求 forceFull：等目前這輪先落地（無論成敗），
+  // 再補跑一輪真正的 forceFull。
+  const upgraded = existing.promise.catch(() => undefined).then(start)
+  inFlight.set(key, { promise: upgraded, forceFull: true })
+  return upgraded
 }
 
 function repairMarkerKey(metaKey: string): string {
@@ -143,7 +165,9 @@ export function createPagedPullSync<TItem extends { updated_at: string }>(
   }
 
   return {
-    syncFromServer: (options) =>
-      runExclusive(config.metaKey, () => runRound(options?.forceFull ?? false)),
+    syncFromServer: (options) => {
+      const forceFull = options?.forceFull ?? false
+      return runExclusive(config.metaKey, forceFull, () => runRound(forceFull))
+    },
   }
 }

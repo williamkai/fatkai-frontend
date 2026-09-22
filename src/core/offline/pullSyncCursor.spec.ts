@@ -156,4 +156,45 @@ describe('createPagedPullSync', () => {
 
     expect(fetchPage).toHaveBeenCalledTimes(1)
   })
+
+  it('FE-L-SYNC-01 回歸：一般同步進行中時插入 forceFull 呼叫，不會搭便車跳過補漏，會在目前這輪結束後真的補跑一輪 forceFull', async () => {
+    // 先有既有游標，模擬「一般同步」跟「forceFull 補漏」在同一時間點是兩種不同 since 的情境；
+    // 若 forceFull 呼叫直接搭一般那輪的便車，since 就不會變成 undefined，補漏標記也不會寫入。
+    await offlineDb.syncMeta.put({ module: META_KEY, lastSyncedAt: '2026-01-01T00:00:00Z' })
+
+    let resolveFirstFetch: (value: ReturnType<typeof page>) => void = () => undefined
+    fetchPage.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveFirstFetch = resolve
+        }),
+    )
+    fetchPage.mockResolvedValueOnce(page([item({ updated_at: '2026-08-01T00:00:00Z' })]))
+
+    const { syncFromServer } = createPagedPullSync<Item>({
+      metaKey: META_KEY,
+      fetchPage,
+      applyItem,
+    })
+
+    const normalRun = syncFromServer()
+    await vi.waitFor(() => expect(fetchPage).toHaveBeenCalledTimes(1))
+    const forceFullRun = syncFromServer({ forceFull: true })
+
+    resolveFirstFetch(page([]))
+    await Promise.all([normalRun, forceFullRun])
+
+    expect(fetchPage).toHaveBeenCalledTimes(2)
+    // 第一輪是插隊前就已經在跑的一般同步：沿用既有游標，不是 forceFull。
+    expect(fetchPage).toHaveBeenNthCalledWith(1, {
+      since: '2026-01-01T00:00:00Z',
+      page: 1,
+      per_page: 100,
+    })
+    // 第二輪才是真正補跑的 forceFull：等第一輪落地後才開始，since 固定 undefined。
+    expect(fetchPage).toHaveBeenNthCalledWith(2, { since: undefined, page: 1, per_page: 100 })
+    expect(await hasCompletedRepair(META_KEY)).toBe(true)
+    const meta = await offlineDb.syncMeta.get(META_KEY)
+    expect(meta?.lastSyncedAt).toBe('2026-08-01T00:00:00Z')
+  })
 })
