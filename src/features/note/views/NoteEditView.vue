@@ -159,6 +159,22 @@ const visibilityStatusHint = computed(() => {
         </div>
       </div>
     </div>
+
+    <button
+      v-if="isReady"
+      type="button"
+      :disabled="isSaving || isUploadPending"
+      :aria-label="isEditMode ? '儲存更新' : '發佈靈感'"
+      class="app-fab-glass disabled:opacity-50 disabled:cursor-not-allowed"
+      @click="handleSave"
+    >
+      <el-icon v-if="isSaving || isUploadPending" :size="22" class="animate-spin">
+        <i-ep-loading />
+      </el-icon>
+      <el-icon v-else :size="22">
+        <i-ep-check />
+      </el-icon>
+    </button>
   </div>
 </template>
 
