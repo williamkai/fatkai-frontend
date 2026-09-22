@@ -17,7 +17,7 @@ import type {
 const tableHelpers = createMirrorTableHelpers<
   FinanceTransactionMirrorRecord,
   FinanceTransactionSyncStatus
->(offlineDb.financeTransactionMirror)
+>(offlineDb.financeTransactionMirror, 'synced')
 
 export async function listTransactions(): Promise<FinanceTransactionMirrorRecord[]> {
   return offlineDb.financeTransactionMirror.toArray()
@@ -161,3 +161,6 @@ export async function markSynced(clientUuid: string, serverId: number): Promise<
 export const upsertFromServer = tableHelpers.upsertFromServer
 
 export const removeRecord = tableHelpers.removeRecord
+
+/** Pull sync 逐筆套用用：本機有未上傳的草稿時跳過覆寫／刪除，見 createMirrorTableHelpers.ts。 */
+export const applyServerItem = tableHelpers.applyServerItem

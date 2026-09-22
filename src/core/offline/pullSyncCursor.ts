@@ -1,0 +1,173 @@
+/**
+ * Pull sync 的分頁游標共用邏輯（M-FS-01 修復，見 docs/code-review/current.md「M-FS-01 修復提案與
+ * 交接計畫」方案 A）：body-metric/diet-log/workout-log、food/exercise catalog、finance 五個子資源
+ * 共 10 個 Pull sync 子資源，原本各自逐行相同地「每頁成功就立刻保存完成游標」，中斷重試會用推進過的
+ * 游標向後端查，永久跳過同一批次裡還沒下載到的同 updated_at 資料。這裡把「整輪成功才保存游標」＋
+ * 「manual sync 與背景 orchestrator 共用同一把執行互斥鎖」＋「舊裝置一次性補漏」收斂成一份實作，
+ * 10 個子資源的 `syncFromServer` 只需提供自己的 `fetchPage`／`applyItem`。
+ */
+import { AppError } from '@/core/http/errors'
+import type { ApiResponse, PaginatedData } from '@/core/types'
+import { offlineDb } from './db'
+
+/** 本輪同步不完整（分頁請求失敗，或任一筆項目因本機有未上傳草稿／依賴尚未同步而被跳過）；
+ *  status 刻意不用 0 或 502/503/504，避免被 isServerUnreachable() 誤判成斷線而略過真正的錯誤訊息。 */
+export class SyncIncompleteError extends AppError {
+  constructor(metaKey: string) {
+    super({
+      message: '本輪同步尚未完成，將於下次自動重試',
+      code: 'SYNC_INCOMPLETE',
+      status: -1,
+      handled: false,
+    })
+    this.name = 'SyncIncompleteError'
+    this.metaKey = metaKey
+  }
+
+  metaKey: string
+}
+
+/** 同一個 key 共用同一個 in-flight promise，`finally` 重置；比照
+ *  `createCatalogOfflineStack.ts::inFlightPushes`／`syncOrchestrator.ts::inFlightCheck` 已驗證的
+ *  模式。manual sync（各 `useXxxSync.ts`）與背景 orchestrator 呼叫的是同一個匯出的
+ *  `syncFromServer`，包在這裡面就天然共用同一把鎖，呼叫端不用改。只能防同一個 JS 執行環境內的
+ *  重入，防不了多分頁／多視窗——這是本輪已知且接受的限制。
+ *
+ *  額外記錄 `forceFull`：若目前這輪不是 forceFull，但新呼叫要求 forceFull（A4 補漏），不能讓
+ *  forceFull 請求直接搭一般那輪的便車——那樣 `since` 不會是 `undefined`，補漏完成標記永遠不會
+ *  寫入。改為：先等目前這輪結束（不論成敗），再真的補跑一輪 forceFull；期間新進來的呼叫都指向
+ *  這個「即將 forceFull」的 entry，不會插隊變成又一輪一般同步。 */
+interface InFlightEntry {
+  promise: Promise<unknown>
+  forceFull: boolean
+}
+
+const inFlight = new Map<string, InFlightEntry>()
+
+export function runExclusive<T>(key: string, forceFull: boolean, fn: () => Promise<T>): Promise<T> {
+  const existing = inFlight.get(key)
+  if (existing && (!forceFull || existing.forceFull)) {
+    return existing.promise as Promise<T>
+  }
+
+  const start = (): Promise<T> => {
+    const operation = fn().finally(() => {
+      if (inFlight.get(key)?.promise === operation) inFlight.delete(key)
+    })
+    inFlight.set(key, { promise: operation, forceFull })
+    return operation
+  }
+
+  if (!existing) return start()
+
+  // existing 存在但不是 forceFull，而這次呼叫要求 forceFull：等目前這輪先落地（無論成敗），
+  // 再補跑一輪真正的 forceFull。
+  const upgraded = existing.promise.catch(() => undefined).then(start)
+  inFlight.set(key, { promise: upgraded, forceFull: true })
+  return upgraded
+}
+
+function repairMarkerKey(metaKey: string): string {
+  return `${metaKey}::pullSyncRepairV1`
+}
+
+async function readCursor(metaKey: string): Promise<string | undefined> {
+  const meta = await offlineDb.syncMeta.get(metaKey)
+  return meta?.lastSyncedAt ?? undefined
+}
+
+async function writeCursor(metaKey: string, lastSyncedAt: string): Promise<void> {
+  await offlineDb.syncMeta.put({ module: metaKey, lastSyncedAt })
+}
+
+/** 舊裝置是否已完成過一次「這個修復版本」的補漏；見 createPagedPullSync 的補充說明。 */
+export async function hasCompletedRepair(metaKey: string): Promise<boolean> {
+  const marker = await offlineDb.syncMeta.get(repairMarkerKey(metaKey))
+  return marker !== undefined
+}
+
+async function markRepairCompleted(metaKey: string): Promise<void> {
+  await offlineDb.syncMeta.put({
+    module: repairMarkerKey(metaKey),
+    lastSyncedAt: new Date().toISOString(),
+  })
+}
+
+export type ApplyItemOutcome = 'applied' | 'skipped-local-pending' | 'skipped-unresolved'
+
+export interface PagedPullSyncConfig<TItem extends { updated_at: string }> {
+  /** `offlineDb.syncMeta` 的游標鍵，同時也是互斥鎖與修復標記的鍵 */
+  metaKey: string
+  perPage?: number
+  fetchPage: (params: {
+    since?: string
+    page: number
+    per_page: number
+  }) => Promise<ApiResponse<PaginatedData<TItem>>>
+  /** 套用單筆項目；回傳非 'applied' 代表本輪不完整（本機有未上傳草稿、或依賴的其他資源尚未
+   *  同步到本機），不會因此中斷分頁，但整輪結束後不會保存游標，下次會整輪重試。 */
+  applyItem: (item: TItem) => Promise<ApplyItemOutcome>
+}
+
+export interface PagedPullSync {
+  /** `forceFull: true` 忽略目前已存的游標，本輪固定 `since = undefined`，用於 A4 舊裝置補漏；
+   *  一般呼叫（manual sync／orchestrator 判斷游標落後）省略即可。 */
+  syncFromServer: (options?: { forceFull?: boolean }) => Promise<void>
+}
+
+/** 建立一個 Pull sync 子資源的分頁游標邏輯；行為見檔案開頭說明與
+ *  docs/code-review/current.md「M-FS-01 修復提案與交接計畫」A2／A4／A5。 */
+export function createPagedPullSync<TItem extends { updated_at: string }>(
+  config: PagedPullSyncConfig<TItem>,
+): PagedPullSync {
+  const perPage = config.perPage ?? 100
+
+  async function runRound(forceFull: boolean): Promise<void> {
+    const since = forceFull ? undefined : await readCursor(config.metaKey)
+    let page = 1
+    let latest: string | null = null
+    let incomplete = false
+
+    for (;;) {
+      const res = await config.fetchPage({ since, page, per_page: perPage })
+      if (!res.result || !res.data) {
+        incomplete = true
+        break
+      }
+
+      const items = res.data.items
+      for (const item of items) {
+        const outcome = await config.applyItem(item)
+        if (outcome !== 'applied') {
+          incomplete = true
+          continue
+        }
+        if (latest === null || item.updated_at > latest) {
+          latest = item.updated_at
+        }
+      }
+
+      if (items.length < perPage) break
+      page += 1
+    }
+
+    if (incomplete) {
+      throw new SyncIncompleteError(config.metaKey)
+    }
+    if (latest !== null) {
+      await writeCursor(config.metaKey, latest)
+    }
+    // 這一輪等同一次完整重拉（不論是 forceFull 觸發還是本來游標就不存在），標記這個修復版本
+    // 已完成，下次背景同步不用再對這個子資源重跑一次全量補漏。
+    if (since === undefined) {
+      await markRepairCompleted(config.metaKey)
+    }
+  }
+
+  return {
+    syncFromServer: (options) => {
+      const forceFull = options?.forceFull ?? false
+      return runExclusive(config.metaKey, forceFull, () => runRound(forceFull))
+    },
+  }
+}

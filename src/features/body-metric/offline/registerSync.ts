@@ -4,11 +4,19 @@
  */
 import { registerModuleSync } from '@/core/offline/syncOrchestrator'
 import { SystemModuleCode } from '@/core/types'
+import { listPending } from './mirrorRepository'
 import { SYNC_MODULE_KEY, syncFromServer } from './pullSync'
 import { pushAllPendingBodyMetric } from './pushQueue'
 
 registerModuleSync(SystemModuleCode.BODY_METRIC, {
-  subs: [{ metaKey: SYNC_MODULE_KEY, syncFromServer }],
+  subs: [
+    {
+      metaKey: SYNC_MODULE_KEY,
+      syncFromServer,
+      listPending,
+      runFullResync: () => syncFromServer({ forceFull: true }),
+    },
+  ],
   pushPending: pushAllPendingBodyMetric,
   requiresPwaStandalone: true,
 })

@@ -13,6 +13,7 @@ import type {
 
 const tableHelpers = createMirrorTableHelpers<FinanceAccountMirrorRecord, FinanceAccountSyncStatus>(
   offlineDb.financeAccountMirror,
+  'synced',
 )
 
 export async function listAccounts(): Promise<FinanceAccountMirrorRecord[]> {
@@ -50,6 +51,9 @@ export async function markSynced(clientUuid: string, serverId: number): Promise<
 export const upsertFromServer = tableHelpers.upsertFromServer
 
 export const removeRecord = tableHelpers.removeRecord
+
+/** Pull sync 逐筆套用用：本機有未上傳的草稿時跳過覆寫／刪除，見 createMirrorTableHelpers.ts。 */
+export const applyServerItem = tableHelpers.applyServerItem
 
 /** 已經有 serverId（同步過）的欄位更新才標記 pending_update；還沒同步過就維持 pending_create，
  *  比照 body-metric/offline/mirrorRepository.ts 的 updateDraft 判斷邏輯。 */

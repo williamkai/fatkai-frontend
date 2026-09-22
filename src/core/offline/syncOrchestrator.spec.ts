@@ -23,6 +23,8 @@ const mocks = vi.hoisted(() => ({
   syncFinanceGoal: vi.fn(),
   syncFinanceTransaction: vi.fn(),
   ensureFinanceCategoryLinksRepaired: vi.fn(),
+  listPending: vi.fn(async (): Promise<unknown[]> => []),
+  runFullResync: vi.fn(async () => undefined),
   pushBodyMetric: vi.fn(),
   pushDietLog: vi.fn(),
   pushExerciseCatalog: vi.fn(),
@@ -67,27 +69,62 @@ function statusResponse(overrides: Partial<SyncStatusResponse> = {}) {
  */
 function registerAllModulesForTest(): void {
   registerModuleSync(SystemModuleCode.BODY_METRIC, {
-    subs: [{ metaKey: 'bodyMetric', syncFromServer: mocks.syncBodyMetric }],
+    subs: [
+      {
+        metaKey: 'bodyMetric',
+        syncFromServer: mocks.syncBodyMetric,
+        listPending: mocks.listPending,
+        runFullResync: mocks.runFullResync,
+      },
+    ],
     pushPending: mocks.pushBodyMetric,
     requiresPwaStandalone: true,
   })
   registerModuleSync(SystemModuleCode.FOOD_LIB, {
-    subs: [{ metaKey: 'foodCatalog', syncFromServer: mocks.syncFoodCatalog }],
+    subs: [
+      {
+        metaKey: 'foodCatalog',
+        syncFromServer: mocks.syncFoodCatalog,
+        listPending: mocks.listPending,
+        runFullResync: mocks.runFullResync,
+      },
+    ],
     pushPending: mocks.pushFoodCatalog,
     requiresPwaStandalone: true,
   })
   registerModuleSync(SystemModuleCode.EXERCISE_LIB, {
-    subs: [{ metaKey: 'exerciseCatalog', syncFromServer: mocks.syncExerciseCatalog }],
+    subs: [
+      {
+        metaKey: 'exerciseCatalog',
+        syncFromServer: mocks.syncExerciseCatalog,
+        listPending: mocks.listPending,
+        runFullResync: mocks.runFullResync,
+      },
+    ],
     pushPending: mocks.pushExerciseCatalog,
     requiresPwaStandalone: true,
   })
   registerModuleSync(SystemModuleCode.DIET_LOG, {
-    subs: [{ metaKey: 'dietLog', syncFromServer: mocks.syncDietLog }],
+    subs: [
+      {
+        metaKey: 'dietLog',
+        syncFromServer: mocks.syncDietLog,
+        listPending: mocks.listPending,
+        runFullResync: mocks.runFullResync,
+      },
+    ],
     pushPending: mocks.pushDietLog,
     requiresPwaStandalone: true,
   })
   registerModuleSync(SystemModuleCode.WORKOUT_LOG, {
-    subs: [{ metaKey: 'workoutLog', syncFromServer: mocks.syncWorkoutLog }],
+    subs: [
+      {
+        metaKey: 'workoutLog',
+        syncFromServer: mocks.syncWorkoutLog,
+        listPending: mocks.listPending,
+        runFullResync: mocks.runFullResync,
+      },
+    ],
     pushPending: mocks.pushWorkoutLog,
     requiresPwaStandalone: true,
   })
@@ -97,22 +134,36 @@ function registerAllModulesForTest(): void {
         metaKey: 'financeAccount',
         subResourceKey: 'account',
         syncFromServer: mocks.syncFinanceAccount,
+        listPending: mocks.listPending,
+        runFullResync: mocks.runFullResync,
       },
       {
         metaKey: 'financeCategory',
         subResourceKey: 'category',
         syncFromServer: mocks.syncFinanceCategory,
+        listPending: mocks.listPending,
+        runFullResync: mocks.runFullResync,
       },
       {
         metaKey: 'financeBudget',
         subResourceKey: 'budget',
         syncFromServer: mocks.syncFinanceBudget,
+        listPending: mocks.listPending,
+        runFullResync: mocks.runFullResync,
       },
-      { metaKey: 'financeGoal', subResourceKey: 'goal', syncFromServer: mocks.syncFinanceGoal },
+      {
+        metaKey: 'financeGoal',
+        subResourceKey: 'goal',
+        syncFromServer: mocks.syncFinanceGoal,
+        listPending: mocks.listPending,
+        runFullResync: mocks.runFullResync,
+      },
       {
         metaKey: 'financeTransaction',
         subResourceKey: 'transaction',
         syncFromServer: mocks.syncFinanceTransaction,
+        listPending: mocks.listPending,
+        runFullResync: mocks.runFullResync,
       },
     ],
     // 比照 finance/offline/registerSync.ts::pushAllPendingFinance：依序推送，任一 networkDown
@@ -137,12 +188,44 @@ function registerAllModulesForTest(): void {
 }
 registerAllModulesForTest()
 
+/** 這個 spec 檔的所有 metaKey；A4 舊裝置補漏標記格式見 pullSyncCursor.ts::repairMarkerKey。 */
+const ALL_META_KEYS = [
+  'bodyMetric',
+  'foodCatalog',
+  'exerciseCatalog',
+  'dietLog',
+  'workoutLog',
+  'financeAccount',
+  'financeCategory',
+  'financeBudget',
+  'financeGoal',
+  'financeTransaction',
+]
+
+/** 預設把全部子資源標記成「已完成過一次 A4 補漏」，模擬已migrate過的裝置——本檔案既有的測試
+ *  驗證的是拆分前就有的一般增量同步比對邏輯，不應該被新增的補漏機制打斷；只有下面專門測
+ *  A4 補漏的案例才會排除特定 metaKey，模擬「這個子資源還沒補漏過」的舊裝置。 */
+async function markAllReposRepaired(exclude: string[] = []): Promise<void> {
+  const now = new Date().toISOString()
+  await offlineDb.syncMeta.bulkPut(
+    ALL_META_KEYS.filter((key) => !exclude.includes(key)).map((key) => ({
+      module: `${key}::pullSyncRepairV1`,
+      lastSyncedAt: now,
+    })),
+  )
+  // exclude 的 metaKey 可能已在先前呼叫（例如 beforeEach 的預設呼叫）中被標記過，這裡要真的
+  // 刪掉，模擬「這個子資源還沒補漏過」的舊裝置，而不只是不重複寫入。
+  await offlineDb.syncMeta.bulkDelete(exclude.map((key) => `${key}::pullSyncRepairV1`))
+}
+
 describe('checkAndSyncAllModules', () => {
   beforeEach(async () => {
     vi.clearAllMocks()
     mocks.isLoggedIn = true
     mocks.isPwaStandalone = true
     mocks.isSyncEnabled.mockReturnValue(true)
+    mocks.listPending.mockResolvedValue([])
+    mocks.runFullResync.mockResolvedValue(undefined)
     mocks.pushBodyMetric.mockResolvedValue({ networkDown: false })
     mocks.pushDietLog.mockResolvedValue({ networkDown: false })
     mocks.pushExerciseCatalog.mockResolvedValue(undefined)
@@ -155,6 +238,7 @@ describe('checkAndSyncAllModules', () => {
     mocks.pushFinanceTransaction.mockResolvedValue({ networkDown: false })
     mocks.ensureFinanceCategoryLinksRepaired.mockResolvedValue(undefined)
     await offlineDb.syncMeta.clear()
+    await markAllReposRepaired()
   })
 
   it('未登入時不打 checkpoint API，也不呼叫任何模組同步', async () => {
@@ -501,5 +585,58 @@ describe('checkAndSyncAllModules', () => {
     mocks.getStatus.mockResolvedValueOnce(statusResponse({ modules: [] }))
     await checkAndSyncAllModules()
     expect(mocks.getStatus).toHaveBeenCalledTimes(2)
+  })
+
+  describe('A4 舊裝置一次性補漏', () => {
+    it('尚未完成過補漏、且無本機待送出草稿：呼叫 runFullResync，不再額外跑一次一般 needsSyncSub 路徑', async () => {
+      await markAllReposRepaired(['workoutLog'])
+      // 游標已追上伺服器最新時間：若走一般比對邏輯不會觸發同步，藉此證明補漏判斷確實獨立於
+      // 時間比對，不受「兩邊時間相等」影響。
+      await offlineDb.syncMeta.put({ module: 'workoutLog', lastSyncedAt: '2026-07-30T00:00:00Z' })
+      mocks.getStatus.mockResolvedValueOnce(
+        statusResponse({
+          modules: [
+            { module: SystemModuleCode.WORKOUT_LOG, latest_updated_at: '2026-07-30T00:00:00Z' },
+          ],
+        }),
+      )
+
+      await checkAndSyncAllModules()
+
+      expect(mocks.runFullResync).toHaveBeenCalledTimes(1)
+      expect(mocks.syncWorkoutLog).not.toHaveBeenCalled()
+    })
+
+    it('尚未完成過補漏、但有未送出的本機草稿：延後補漏，仍照舊走一般 needsSyncSub 路徑', async () => {
+      await markAllReposRepaired(['dietLog'])
+      mocks.listPending.mockResolvedValueOnce([{ clientUuid: 'draft-1' }])
+      mocks.getStatus.mockResolvedValueOnce(
+        statusResponse({
+          modules: [
+            { module: SystemModuleCode.DIET_LOG, latest_updated_at: '2026-07-30T00:00:00Z' },
+          ],
+        }),
+      )
+
+      await checkAndSyncAllModules()
+
+      expect(mocks.runFullResync).not.toHaveBeenCalled()
+      expect(mocks.syncDietLog).toHaveBeenCalledTimes(1)
+    })
+
+    it('已完成過補漏的子資源：不再重複呼叫 runFullResync', async () => {
+      mocks.getStatus.mockResolvedValueOnce(
+        statusResponse({
+          modules: [
+            { module: SystemModuleCode.BODY_METRIC, latest_updated_at: '2026-07-30T00:00:00Z' },
+          ],
+        }),
+      )
+
+      await checkAndSyncAllModules()
+
+      expect(mocks.runFullResync).not.toHaveBeenCalled()
+      expect(mocks.syncBodyMetric).toHaveBeenCalledTimes(1)
+    })
   })
 })

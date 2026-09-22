@@ -17,6 +17,7 @@ import type {
 
 const tableHelpers = createMirrorTableHelpers<FinanceBudgetMirrorRecord, FinanceBudgetSyncStatus>(
   offlineDb.financeBudgetMirror,
+  'synced',
 )
 
 export async function listBudgets(): Promise<FinanceBudgetMirrorRecord[]> {
@@ -102,6 +103,9 @@ export async function markSynced(clientUuid: string, serverId: number): Promise<
 export const upsertFromServer = tableHelpers.upsertFromServer
 
 export const removeRecord = tableHelpers.removeRecord
+
+/** Pull sync 逐筆套用用：本機有未上傳的草稿時跳過覆寫／刪除，見 createMirrorTableHelpers.ts。 */
+export const applyServerItem = tableHelpers.applyServerItem
 
 /** 比照後端 has_delete_references 的 budget_item_exists 子查詢：分類是否仍被任一預算明細引用 */
 export async function hasCategoryReference(categoryClientUuid: string): Promise<boolean> {
