@@ -131,7 +131,7 @@ describe('NoteEditView', () => {
     expect(wrapper.text()).toContain('同步中...')
     expect(
       wrapper.findAll('button').filter((button) => button.attributes('disabled') !== undefined),
-    ).toHaveLength(2)
+    ).toHaveLength(3)
     expect(wrapper.text()).toContain('儲存更新')
 
     state.isSaving.value = false
@@ -140,7 +140,7 @@ describe('NoteEditView', () => {
     expect(wrapper.text()).toContain('圖片上傳中...')
     expect(
       wrapper.findAll('button').filter((button) => button.attributes('disabled') !== undefined),
-    ).toHaveLength(2)
+    ).toHaveLength(3)
   })
 
   it('Vditor upload pending event 委派 flow，輸入框更新 reactive form', async () => {
