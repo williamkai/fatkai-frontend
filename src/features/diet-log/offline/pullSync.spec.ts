@@ -3,6 +3,7 @@ import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { offlineDb } from '@/core/offline/db'
+import { SyncIncompleteError } from '@/core/offline/pullSyncCursor'
 import type { DietLogSyncItem } from '../types'
 import { syncFromServer } from './pullSync'
 
@@ -136,10 +137,11 @@ describe('diet-log syncFromServer', () => {
     })
   })
 
-  it('result:false 時安靜停止，不丟例外', async () => {
+  it('result:false 時拋出 SyncIncompleteError，不寫入任何鏡像列，也不推進游標', async () => {
     mocks.sync.mockResolvedValueOnce({ result: false, data: null })
 
-    await expect(syncFromServer()).resolves.toBeUndefined()
+    await expect(syncFromServer()).rejects.toBeInstanceOf(SyncIncompleteError)
     expect(await offlineDb.dietLogMirror.count()).toBe(0)
+    expect(await offlineDb.syncMeta.get('dietLog')).toBeUndefined()
   })
 })

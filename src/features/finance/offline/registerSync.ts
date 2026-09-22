@@ -8,6 +8,10 @@
  */
 import { registerModuleSync } from '@/core/offline/syncOrchestrator'
 import { SystemModuleCode } from '@/core/types'
+import { listPending as listPendingAccounts } from './accountRepository'
+import { listPending as listPendingBudgets } from './budgetRepository'
+import { listPending as listPendingCategories } from './categoryRepository'
+import { listPending as listPendingGoals } from './goalRepository'
 import {
   ensureCategoryLinksRepaired,
   SYNC_MODULE_KEY as ACCOUNT_META_KEY,
@@ -22,21 +26,44 @@ import {
   syncTransactionFromServer,
 } from './pullSync'
 import { pushAllPendingFinance } from './pushQueue'
+import { listPending as listPendingTransactions } from './transactionRepository'
 
 registerModuleSync(SystemModuleCode.FINANCE, {
   subs: [
-    { metaKey: ACCOUNT_META_KEY, subResourceKey: 'account', syncFromServer: syncAccountFromServer },
+    {
+      metaKey: ACCOUNT_META_KEY,
+      subResourceKey: 'account',
+      syncFromServer: syncAccountFromServer,
+      listPending: listPendingAccounts,
+      runFullResync: () => syncAccountFromServer({ forceFull: true }),
+    },
     {
       metaKey: CATEGORY_META_KEY,
       subResourceKey: 'category',
       syncFromServer: syncCategoryFromServer,
+      listPending: listPendingCategories,
+      runFullResync: () => syncCategoryFromServer({ forceFull: true }),
     },
-    { metaKey: BUDGET_META_KEY, subResourceKey: 'budget', syncFromServer: syncBudgetFromServer },
-    { metaKey: GOAL_META_KEY, subResourceKey: 'goal', syncFromServer: syncGoalFromServer },
+    {
+      metaKey: BUDGET_META_KEY,
+      subResourceKey: 'budget',
+      syncFromServer: syncBudgetFromServer,
+      listPending: listPendingBudgets,
+      runFullResync: () => syncBudgetFromServer({ forceFull: true }),
+    },
+    {
+      metaKey: GOAL_META_KEY,
+      subResourceKey: 'goal',
+      syncFromServer: syncGoalFromServer,
+      listPending: listPendingGoals,
+      runFullResync: () => syncGoalFromServer({ forceFull: true }),
+    },
     {
       metaKey: TRANSACTION_META_KEY,
       subResourceKey: 'transaction',
       syncFromServer: syncTransactionFromServer,
+      listPending: listPendingTransactions,
+      runFullResync: () => syncTransactionFromServer({ forceFull: true }),
     },
   ],
   pushPending: pushAllPendingFinance,

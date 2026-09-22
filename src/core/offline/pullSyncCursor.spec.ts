@@ -1,0 +1,159 @@
+import 'fake-indexeddb/auto'
+
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { offlineDb } from './db'
+import {
+  createPagedPullSync,
+  hasCompletedRepair,
+  SyncIncompleteError,
+  type ApplyItemOutcome,
+} from './pullSyncCursor'
+
+interface Item {
+  client_uuid: string
+  updated_at: string
+  deleted_at: string | null
+}
+
+function item(overrides: Partial<Item> = {}): Item {
+  return { client_uuid: 'c-1', updated_at: '2026-08-01T00:00:00Z', deleted_at: null, ...overrides }
+}
+
+function page(items: Item[], overrides: Record<string, unknown> = {}) {
+  return {
+    result: true,
+    data: { items, total: items.length, page: 1, per_page: 100, total_pages: 1, ...overrides },
+  }
+}
+
+describe('createPagedPullSync', () => {
+  const META_KEY = 'testResource'
+  const fetchPage = vi.fn()
+  const applyItem = vi.fn<(item: Item) => Promise<ApplyItemOutcome>>(async () => 'applied')
+
+  beforeEach(async () => {
+    vi.clearAllMocks()
+    applyItem.mockImplementation(async () => 'applied')
+    await offlineDb.syncMeta.clear()
+  })
+
+  it('200 筆剛好滿兩頁，第三頁空頁才停止；所有頁完成後才提交一次游標，沒有提早完成或無限迴圈', async () => {
+    // 用毫秒（000-199，未滿 1000）當唯一遞增時間，避免手刻秒數超過 59 溢位。
+    const updatedAtOf = (i: number): string => `2026-08-01T00:00:00.${String(i).padStart(3, '0')}Z`
+    const fullPage1 = Array.from({ length: 100 }, (_, i) =>
+      item({ client_uuid: `c-${i}`, updated_at: updatedAtOf(i) }),
+    )
+    const fullPage2 = Array.from({ length: 100 }, (_, i) =>
+      item({ client_uuid: `c-${100 + i}`, updated_at: updatedAtOf(100 + i) }),
+    )
+    fetchPage
+      .mockResolvedValueOnce(page(fullPage1, { page: 1 }))
+      .mockResolvedValueOnce(page(fullPage2, { page: 2 }))
+      .mockResolvedValueOnce(page([], { page: 3 }))
+
+    const { syncFromServer } = createPagedPullSync<Item>({
+      metaKey: META_KEY,
+      fetchPage,
+      applyItem,
+    })
+    await syncFromServer()
+
+    expect(fetchPage).toHaveBeenCalledTimes(3)
+    expect(applyItem).toHaveBeenCalledTimes(200)
+    const meta = await offlineDb.syncMeta.get(META_KEY)
+    expect(meta?.lastSyncedAt).toBe(updatedAtOf(199))
+  })
+
+  it('套用某筆項目時失敗（本機有未上傳草稿／依賴尚未同步）：不推進游標，拋出 SyncIncompleteError', async () => {
+    fetchPage.mockResolvedValueOnce(page([item(), item({ client_uuid: 'c-2' })]))
+    applyItem.mockResolvedValueOnce('applied').mockResolvedValueOnce('skipped-local-pending')
+
+    const { syncFromServer } = createPagedPullSync<Item>({
+      metaKey: META_KEY,
+      fetchPage,
+      applyItem,
+    })
+
+    await expect(syncFromServer()).rejects.toBeInstanceOf(SyncIncompleteError)
+    expect(await offlineDb.syncMeta.get(META_KEY)).toBeUndefined()
+  })
+
+  it('tombstone 與一般資料具有相同 updated_at：同一頁內都正常套用，游標推進到該時間', async () => {
+    const sameTime = '2026-08-01T00:00:00Z'
+    fetchPage.mockResolvedValueOnce(
+      page([
+        item({ client_uuid: 'c-1', updated_at: sameTime, deleted_at: null }),
+        item({ client_uuid: 'c-2', updated_at: sameTime, deleted_at: sameTime }),
+      ]),
+    )
+
+    const { syncFromServer } = createPagedPullSync<Item>({
+      metaKey: META_KEY,
+      fetchPage,
+      applyItem,
+    })
+    await syncFromServer()
+
+    expect(applyItem).toHaveBeenCalledTimes(2)
+    const meta = await offlineDb.syncMeta.get(META_KEY)
+    expect(meta?.lastSyncedAt).toBe(sameTime)
+  })
+
+  it('forceFull：忽略目前游標、固定 since=undefined，成功後一併寫入修復完成標記', async () => {
+    await offlineDb.syncMeta.put({ module: META_KEY, lastSyncedAt: '2026-01-01T00:00:00Z' })
+    fetchPage.mockResolvedValueOnce(page([item({ updated_at: '2026-08-01T00:00:00Z' })]))
+
+    const { syncFromServer } = createPagedPullSync<Item>({
+      metaKey: META_KEY,
+      fetchPage,
+      applyItem,
+    })
+    await syncFromServer({ forceFull: true })
+
+    expect(fetchPage).toHaveBeenCalledWith({ since: undefined, page: 1, per_page: 100 })
+    expect(await hasCompletedRepair(META_KEY)).toBe(true)
+    const meta = await offlineDb.syncMeta.get(META_KEY)
+    expect(meta?.lastSyncedAt).toBe('2026-08-01T00:00:00Z')
+  })
+
+  it('一般（非 forceFull）呼叫：游標存在時不寫入修復完成標記', async () => {
+    await offlineDb.syncMeta.put({ module: META_KEY, lastSyncedAt: '2026-01-01T00:00:00Z' })
+    fetchPage.mockResolvedValueOnce(page([]))
+
+    const { syncFromServer } = createPagedPullSync<Item>({
+      metaKey: META_KEY,
+      fetchPage,
+      applyItem,
+    })
+    await syncFromServer()
+
+    expect(await hasCompletedRepair(META_KEY)).toBe(false)
+  })
+
+  it('manual sync 與背景 orchestrator 共用同一個匯出函式：並發呼叫共用同一個 in-flight promise，不交錯讀寫游標', async () => {
+    let resolveFetch: (value: ReturnType<typeof page>) => void = () => undefined
+    fetchPage.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveFetch = resolve
+        }),
+    )
+
+    const { syncFromServer } = createPagedPullSync<Item>({
+      metaKey: META_KEY,
+      fetchPage,
+      applyItem,
+    })
+    const first = syncFromServer()
+    const second = syncFromServer()
+
+    // readCursor() 先讀一次（fake）IndexedDB 才呼叫 fetchPage，中間跨了至少一個 microtask，
+    // 用 vi.waitFor 等它真的被呼叫，而不是同步斷言。
+    await vi.waitFor(() => expect(fetchPage).toHaveBeenCalledTimes(1))
+    resolveFetch(page([item({ updated_at: '2026-08-01T00:00:00Z' })]))
+    await Promise.all([first, second])
+
+    expect(fetchPage).toHaveBeenCalledTimes(1)
+  })
+})

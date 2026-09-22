@@ -20,7 +20,7 @@ import type {
 const tableHelpers = createMirrorTableHelpers<
   FinanceCategoryMirrorRecord,
   FinanceCategorySyncStatus
->(offlineDb.financeCategoryMirror)
+>(offlineDb.financeCategoryMirror, 'synced')
 
 /** 打 listDefaults() 拿伺服器真正的系統分類；失敗（真的離線、或伺服器暫時不可用）回傳 null。 */
 async function fetchRealSystemCategories(): Promise<FinanceCategoryMirrorRecord[] | null> {
@@ -281,3 +281,6 @@ export async function markSynced(
 export const upsertFromServer = tableHelpers.upsertFromServer
 
 export const removeRecord = tableHelpers.removeRecord
+
+/** Pull sync 逐筆套用用：本機有未上傳的草稿時跳過覆寫／刪除，見 createMirrorTableHelpers.ts。 */
+export const applyServerItem = tableHelpers.applyServerItem

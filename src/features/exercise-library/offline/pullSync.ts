@@ -6,3 +6,5 @@ import { exerciseCatalogStack } from './catalogStack'
 
 export const SYNC_MODULE_KEY = exerciseCatalogStack.syncModuleKey
 export const syncFromServer = exerciseCatalogStack.syncFromServer
+/** A4 舊裝置補漏用：忽略目前游標，強制整輪重拉一次 */
+export const runFullResync = exerciseCatalogStack.runFullResync

@@ -1,7 +1,7 @@
 /**
- * Pull sync：把伺服器上有異動（含已關閉/刪除）的資料分頁抓回來，寫進本地鏡像。同一套「依游標
- * 分頁抓到抓完為止」邏輯，見 body-metric 的 pullSync.ts。Account／Category／Budget／Goal／
- * Transaction 五個子項目全部接上這條路徑。
+ * Pull sync：把伺服器上有異動（含已關閉/刪除）的資料分頁抓回來，寫進本地鏡像。同一套「整輪成功才
+ * 保存完成游標」邏輯，見 core/offline/pullSyncCursor.ts 與 body-metric 的 pullSync.ts。Account／
+ * Category／Budget／Goal／Transaction 五個子項目全部接上這條路徑，各自獨立游標與互斥鎖。
  *
  * 帳戶的「關閉」（POST /accounts/{id}/close）跟一般刪除是同一套後端機制（設定 deleted_at），
  * 所以這裡跟其他模組一樣：deleted_at 非 null 就直接把本機鏡像那筆整列移除，不會走
@@ -10,6 +10,7 @@
  * 同步時又重新出現。
  */
 import { offlineDb } from '@/core/offline/db'
+import { createPagedPullSync, type ApplyItemOutcome } from '@/core/offline/pullSyncCursor'
 
 import {
   financeAccountAPI,
@@ -18,17 +19,31 @@ import {
   financeGoalAPI,
   financeTransactionAPI,
 } from '../api'
-import type { AccountItem, BudgetItem, CategoryItem, GoalItem, TransactionItem } from '../types'
-import { getByServerId as getAccountByServerId, upsertFromServer } from './accountRepository'
+import type {
+  AccountItem,
+  AccountSyncItem,
+  BudgetItem,
+  BudgetSyncItem,
+  CategoryItem,
+  CategorySyncItem,
+  GoalItem,
+  GoalSyncItem,
+  TransactionItem,
+  TransactionSyncItem,
+} from '../types'
 import {
+  applyServerItem as applyAccountServerItem,
+  getByServerId as getAccountByServerId,
+} from './accountRepository'
+import {
+  applyServerItem as applyCategoryServerItem,
   ensureSeeded as ensureCategoriesSeeded,
   getByServerId as getCategoryByServerId,
   hasSystemCategories,
-  upsertFromServer as upsertCategoryFromServer,
 } from './categoryRepository'
-import { upsertFromServer as upsertBudgetFromServer } from './budgetRepository'
-import { upsertFromServer as upsertGoalFromServer } from './goalRepository'
-import { upsertFromServer as upsertTransactionFromServer } from './transactionRepository'
+import { applyServerItem as applyBudgetServerItem } from './budgetRepository'
+import { applyServerItem as applyGoalServerItem } from './goalRepository'
+import { applyServerItem as applyTransactionServerItem } from './transactionRepository'
 import type {
   FinanceAccountMirrorRecord,
   FinanceBudgetMirrorRecord,
@@ -37,17 +52,11 @@ import type {
   FinanceTransactionMirrorRecord,
 } from './types'
 
+// ─────────────────────────────────────────────────────────────────────────
+// Account
+// ─────────────────────────────────────────────────────────────────────────
+
 export const SYNC_MODULE_KEY = 'financeAccount'
-const PER_PAGE = 100
-
-async function readCursor(): Promise<string | null> {
-  const meta = await offlineDb.syncMeta.get(SYNC_MODULE_KEY)
-  return meta?.lastSyncedAt ?? null
-}
-
-async function writeCursor(lastSyncedAt: string): Promise<void> {
-  await offlineDb.syncMeta.put({ module: SYNC_MODULE_KEY, lastSyncedAt })
-}
 
 /** 只用到 base item 就有的欄位，接受 AccountSyncItem 或 create/update 回應的 AccountItem 皆可，
  *  供 useFinanceAccounts.ts 線上直送成功後直接映射寫入本地鏡像用，不用再多打一次 /sync。 */
@@ -75,59 +84,24 @@ export function toMirrorRecord(item: AccountItem): FinanceAccountMirrorRecord {
   }
 }
 
-interface AccountSyncPageItem extends AccountItem {
-  deleted_at: string | null
+async function applyAccountItem(item: AccountSyncItem): Promise<ApplyItemOutcome> {
+  return applyAccountServerItem(item.client_uuid, item.deleted_at, async () => toMirrorRecord(item))
 }
 
-async function applyPage(items: AccountSyncPageItem[]): Promise<string | null> {
-  let latest: string | null = null
-  for (const item of items) {
-    if (item.deleted_at) {
-      await offlineDb.financeAccountMirror.delete(item.client_uuid)
-    } else {
-      await upsertFromServer(toMirrorRecord(item))
-    }
-    if (latest === null || item.updated_at > latest) {
-      latest = item.updated_at
-    }
-  }
-  return latest
-}
+const accountPagedSync = createPagedPullSync<AccountSyncItem>({
+  metaKey: SYNC_MODULE_KEY,
+  fetchPage: (params) => financeAccountAPI.sync(params),
+  applyItem: applyAccountItem,
+})
 
 /** 依游標分頁抓到抓完為止；資料量再大也是同一套邏輯，不特別區分首次或例行同步。 */
-export async function syncFromServer(): Promise<void> {
-  const since = (await readCursor()) ?? undefined
-  let page = 1
-
-  for (;;) {
-    const res = await financeAccountAPI.sync({ since, page, per_page: PER_PAGE })
-    if (!res.result || !res.data) break
-
-    const items = res.data.items
-    const latestInPage = await applyPage(items)
-    if (latestInPage) {
-      await writeCursor(latestInPage)
-    }
-
-    if (items.length < PER_PAGE) break
-    page += 1
-  }
-}
+export const syncFromServer = accountPagedSync.syncFromServer
 
 // ─────────────────────────────────────────────────────────────────────────
 // Category（只同步「使用者自訂」分類，系統分類走 categoryRepository.ts::ensureSeeded 的全量種子）
 // ─────────────────────────────────────────────────────────────────────────
 
 export const SYNC_MODULE_KEY_CATEGORY = 'financeCategory'
-
-async function readCategoryCursor(): Promise<string | null> {
-  const meta = await offlineDb.syncMeta.get(SYNC_MODULE_KEY_CATEGORY)
-  return meta?.lastSyncedAt ?? null
-}
-
-async function writeCategoryCursor(lastSyncedAt: string): Promise<void> {
-  await offlineDb.syncMeta.put({ module: SYNC_MODULE_KEY_CATEGORY, lastSyncedAt })
-}
 
 /** 只用到 base item 就有的欄位，接受 CategorySyncItem 或 create/update 回應的 CategoryItem 皆可，
  *  供 useFinanceCategories.ts 線上直送成功後直接映射寫入本地鏡像用，不用再多打一次 /sync。 */
@@ -152,23 +126,10 @@ export function toCategoryMirrorRecord(item: CategoryItem): FinanceCategoryMirro
   }
 }
 
-interface CategorySyncPageItem extends CategoryItem {
-  deleted_at: string | null
-}
-
-async function applyCategoryPage(items: CategorySyncPageItem[]): Promise<string | null> {
-  let latest: string | null = null
-  for (const item of items) {
-    if (item.deleted_at) {
-      await offlineDb.financeCategoryMirror.delete(item.client_uuid)
-    } else {
-      await upsertCategoryFromServer(toCategoryMirrorRecord(item))
-    }
-    if (latest === null || item.updated_at > latest) {
-      latest = item.updated_at
-    }
-  }
-  return latest
+async function applyCategoryItem(item: CategorySyncItem): Promise<ApplyItemOutcome> {
+  return applyCategoryServerItem(item.client_uuid, item.deleted_at, async () =>
+    toCategoryMirrorRecord(item),
+  )
 }
 
 /** 種系統分類 + 修復斷鏈參照；不受游標是否落後影響，syncOrchestrator 每次都會嘗試呼叫一次
@@ -178,27 +139,17 @@ export async function ensureCategoryLinksRepaired(): Promise<void> {
   await repairMissingCategoryLinksOnce()
 }
 
-export async function syncCategoryFromServer(): Promise<void> {
+const categoryPagedSync = createPagedPullSync<CategorySyncItem>({
+  metaKey: SYNC_MODULE_KEY_CATEGORY,
+  fetchPage: (params) => financeCategoryAPI.sync(params),
+  applyItem: applyCategoryItem,
+})
+
+export async function syncCategoryFromServer(options?: { forceFull?: boolean }): Promise<void> {
   // 系統分類一定要先種好，Budget／Transaction 待會反查 category_id → 本地 clientUuid 才找得到；
   // 順便修復「分類還沒種好前就已經同步過」留下的斷鏈參照，見檔案底部 repairMissingCategoryLinksOnce()。
   await ensureCategoryLinksRepaired()
-
-  const since = (await readCategoryCursor()) ?? undefined
-  let page = 1
-
-  for (;;) {
-    const res = await financeCategoryAPI.sync({ since, page, per_page: PER_PAGE })
-    if (!res.result || !res.data) break
-
-    const items = res.data.items
-    const latestInPage = await applyCategoryPage(items)
-    if (latestInPage) {
-      await writeCategoryCursor(latestInPage)
-    }
-
-    if (items.length < PER_PAGE) break
-    page += 1
-  }
+  await categoryPagedSync.syncFromServer(options)
 }
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -207,17 +158,9 @@ export async function syncCategoryFromServer(): Promise<void> {
 
 export const SYNC_MODULE_KEY_BUDGET = 'financeBudget'
 
-async function readBudgetCursor(): Promise<string | null> {
-  const meta = await offlineDb.syncMeta.get(SYNC_MODULE_KEY_BUDGET)
-  return meta?.lastSyncedAt ?? null
-}
-
-async function writeBudgetCursor(lastSyncedAt: string): Promise<void> {
-  await offlineDb.syncMeta.put({ module: SYNC_MODULE_KEY_BUDGET, lastSyncedAt })
-}
-
 /** items 的 category_id 反查本地分類 clientUuid；本機還沒有對應分類（理論上 Category 已經先
- *  同步過，這裡只是防禦）就跳過該筆明細，不讓整個預算映射失敗。 */
+ *  同步過，這裡只是防禦）就跳過該筆明細，不讓整個預算映射失敗——只影響單一明細，不影響預算本身
+ *  是否視為完整套用，跟下面 Goal／Transaction「整筆記錄都反查不到依賴」的情境不同。 */
 async function resolveBudgetItems(
   items: BudgetItem['items'],
 ): Promise<FinanceBudgetMirrorRecord['items']> {
@@ -249,43 +192,17 @@ export async function toBudgetMirrorRecord(item: BudgetItem): Promise<FinanceBud
   }
 }
 
-interface BudgetSyncPageItem extends BudgetItem {
-  deleted_at: string | null
+async function applyBudgetItem(item: BudgetSyncItem): Promise<ApplyItemOutcome> {
+  return applyBudgetServerItem(item.client_uuid, item.deleted_at, () => toBudgetMirrorRecord(item))
 }
 
-async function applyBudgetPage(items: BudgetSyncPageItem[]): Promise<string | null> {
-  let latest: string | null = null
-  for (const item of items) {
-    if (item.deleted_at) {
-      await offlineDb.financeBudgetMirror.delete(item.client_uuid)
-    } else {
-      await upsertBudgetFromServer(await toBudgetMirrorRecord(item))
-    }
-    if (latest === null || item.updated_at > latest) {
-      latest = item.updated_at
-    }
-  }
-  return latest
-}
+const budgetPagedSync = createPagedPullSync<BudgetSyncItem>({
+  metaKey: SYNC_MODULE_KEY_BUDGET,
+  fetchPage: (params) => financeBudgetAPI.sync(params),
+  applyItem: applyBudgetItem,
+})
 
-export async function syncBudgetFromServer(): Promise<void> {
-  const since = (await readBudgetCursor()) ?? undefined
-  let page = 1
-
-  for (;;) {
-    const res = await financeBudgetAPI.sync({ since, page, per_page: PER_PAGE })
-    if (!res.result || !res.data) break
-
-    const items = res.data.items
-    const latestInPage = await applyBudgetPage(items)
-    if (latestInPage) {
-      await writeBudgetCursor(latestInPage)
-    }
-
-    if (items.length < PER_PAGE) break
-    page += 1
-  }
-}
+export const syncBudgetFromServer = budgetPagedSync.syncFromServer
 
 // ─────────────────────────────────────────────────────────────────────────
 // Goal
@@ -293,18 +210,10 @@ export async function syncBudgetFromServer(): Promise<void> {
 
 export const SYNC_MODULE_KEY_GOAL = 'financeGoal'
 
-async function readGoalCursor(): Promise<string | null> {
-  const meta = await offlineDb.syncMeta.get(SYNC_MODULE_KEY_GOAL)
-  return meta?.lastSyncedAt ?? null
-}
-
-async function writeGoalCursor(lastSyncedAt: string): Promise<void> {
-  await offlineDb.syncMeta.put({ module: SYNC_MODULE_KEY_GOAL, lastSyncedAt })
-}
-
 /** 只用到 base item 就有的欄位，接受 GoalSyncItem 或 create/update 回應的 GoalItem 皆可，供
  *  useFinanceGoals.ts 線上直送成功後直接映射寫入本地鏡像用，不用再多打一次 /sync。linked_account_id
- *  反查不到本地帳戶（理論上 Account 已經先同步過，這裡只是防禦）就回傳 null，呼叫端要略過這筆。 */
+ *  反查不到本地帳戶（理論上 Account 已經先同步過，這裡只是防禦）就回傳 null，呼叫端視為整筆未完整
+ *  套用（見 applyGoalItem），不能把「略過這筆、後面時間更新的資料當成整輪完成」。 */
 export async function toGoalMirrorRecord(item: GoalItem): Promise<FinanceGoalMirrorRecord | null> {
   const account = await getAccountByServerId(item.linked_account_id)
   if (!account) return null
@@ -321,51 +230,23 @@ export async function toGoalMirrorRecord(item: GoalItem): Promise<FinanceGoalMir
   }
 }
 
-interface GoalSyncPageItem extends GoalItem {
-  deleted_at: string | null
+async function applyGoalItem(item: GoalSyncItem): Promise<ApplyItemOutcome> {
+  return applyGoalServerItem(item.client_uuid, item.deleted_at, async () => {
+    const record = await toGoalMirrorRecord(item)
+    if (!record) {
+      console.warn('[finance] 目標綁定的帳戶尚未同步到本機，先略過這筆目標', item.linked_account_id)
+    }
+    return record
+  })
 }
 
-async function applyGoalPage(items: GoalSyncPageItem[]): Promise<string | null> {
-  let latest: string | null = null
-  for (const item of items) {
-    if (item.deleted_at) {
-      await offlineDb.financeGoalMirror.delete(item.client_uuid)
-    } else {
-      const record = await toGoalMirrorRecord(item)
-      if (!record) {
-        console.warn(
-          '[finance] 目標綁定的帳戶尚未同步到本機，先略過這筆目標',
-          item.linked_account_id,
-        )
-        continue
-      }
-      await upsertGoalFromServer(record)
-    }
-    if (latest === null || item.updated_at > latest) {
-      latest = item.updated_at
-    }
-  }
-  return latest
-}
+const goalPagedSync = createPagedPullSync<GoalSyncItem>({
+  metaKey: SYNC_MODULE_KEY_GOAL,
+  fetchPage: (params) => financeGoalAPI.sync(params),
+  applyItem: applyGoalItem,
+})
 
-export async function syncGoalFromServer(): Promise<void> {
-  const since = (await readGoalCursor()) ?? undefined
-  let page = 1
-
-  for (;;) {
-    const res = await financeGoalAPI.sync({ since, page, per_page: PER_PAGE })
-    if (!res.result || !res.data) break
-
-    const items = res.data.items
-    const latestInPage = await applyGoalPage(items)
-    if (latestInPage) {
-      await writeGoalCursor(latestInPage)
-    }
-
-    if (items.length < PER_PAGE) break
-    page += 1
-  }
-}
+export const syncGoalFromServer = goalPagedSync.syncFromServer
 
 // ─────────────────────────────────────────────────────────────────────────
 // Transaction
@@ -373,20 +254,11 @@ export async function syncGoalFromServer(): Promise<void> {
 
 export const SYNC_MODULE_KEY_TRANSACTION = 'financeTransaction'
 
-async function readTransactionCursor(): Promise<string | null> {
-  const meta = await offlineDb.syncMeta.get(SYNC_MODULE_KEY_TRANSACTION)
-  return meta?.lastSyncedAt ?? null
-}
-
-async function writeTransactionCursor(lastSyncedAt: string): Promise<void> {
-  await offlineDb.syncMeta.put({ module: SYNC_MODULE_KEY_TRANSACTION, lastSyncedAt })
-}
-
 /** 只用到 base item 就有的欄位，接受 TransactionSyncItem 或 create/update 回應的 TransactionItem
  *  皆可，供 useFinanceTransactions.ts 線上直送成功後直接映射寫入本地鏡像用，不用再多打一次 /sync。
  *  account_id 反查不到本地帳戶（理論上 Account 已經先同步過，這裡只是防禦）就回傳 null，呼叫端
- *  要略過這筆；category_id／transfer_account_id 反查不到就當作 null（分類可能已被刪除，
- *  轉入帳戶理論上不會發生，一樣防禦性處理）。 */
+ *  視為整筆未完整套用（見 applyTransactionItem）；category_id／transfer_account_id 反查不到就當作
+ *  null（分類可能已被刪除，轉入帳戶理論上不會發生，一樣防禦性處理，不影響整筆是否完整）。 */
 export async function toTransactionMirrorRecord(
   item: TransactionItem,
 ): Promise<FinanceTransactionMirrorRecord | null> {
@@ -414,48 +286,23 @@ export async function toTransactionMirrorRecord(
   }
 }
 
-interface TransactionSyncPageItem extends TransactionItem {
-  deleted_at: string | null
+async function applyTransactionItem(item: TransactionSyncItem): Promise<ApplyItemOutcome> {
+  return applyTransactionServerItem(item.client_uuid, item.deleted_at, async () => {
+    const record = await toTransactionMirrorRecord(item)
+    if (!record) {
+      console.warn('[finance] 交易涉及的帳戶尚未同步到本機，先略過這筆交易', item.account_id)
+    }
+    return record
+  })
 }
 
-async function applyTransactionPage(items: TransactionSyncPageItem[]): Promise<string | null> {
-  let latest: string | null = null
-  for (const item of items) {
-    if (item.deleted_at) {
-      await offlineDb.financeTransactionMirror.delete(item.client_uuid)
-    } else {
-      const record = await toTransactionMirrorRecord(item)
-      if (!record) {
-        console.warn('[finance] 交易涉及的帳戶尚未同步到本機，先略過這筆交易', item.account_id)
-        continue
-      }
-      await upsertTransactionFromServer(record)
-    }
-    if (latest === null || item.updated_at > latest) {
-      latest = item.updated_at
-    }
-  }
-  return latest
-}
+const transactionPagedSync = createPagedPullSync<TransactionSyncItem>({
+  metaKey: SYNC_MODULE_KEY_TRANSACTION,
+  fetchPage: (params) => financeTransactionAPI.sync(params),
+  applyItem: applyTransactionItem,
+})
 
-export async function syncTransactionFromServer(): Promise<void> {
-  const since = (await readTransactionCursor()) ?? undefined
-  let page = 1
-
-  for (;;) {
-    const res = await financeTransactionAPI.sync({ since, page, per_page: PER_PAGE })
-    if (!res.result || !res.data) break
-
-    const items = res.data.items
-    const latestInPage = await applyTransactionPage(items)
-    if (latestInPage) {
-      await writeTransactionCursor(latestInPage)
-    }
-
-    if (items.length < PER_PAGE) break
-    page += 1
-  }
-}
+export const syncTransactionFromServer = transactionPagedSync.syncFromServer
 
 // ─────────────────────────────────────────────────────────────────────────
 // 一次性修復：分類還沒種好前就同步過的交易／預算，category_id 反查斷鏈

@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto'
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { offlineDb } from '@/core/offline/db'
+import { SyncIncompleteError } from '@/core/offline/pullSyncCursor'
 import {
   syncBudgetFromServer,
   syncCategoryFromServer,
@@ -300,10 +301,10 @@ describe('syncFromServer（Account）', () => {
     expect(await offlineDb.financeAccountMirror.get('acc-1')).toBeUndefined()
   })
 
-  it('res.result 為 false 時直接停止，不寫游標', async () => {
+  it('res.result 為 false 時拋出 SyncIncompleteError，不寫游標', async () => {
     mocks.accountSync.mockResolvedValueOnce({ result: false, data: null })
 
-    await syncFromServer()
+    await expect(syncFromServer()).rejects.toBeInstanceOf(SyncIncompleteError)
 
     expect(await offlineDb.syncMeta.get('financeAccount')).toBeUndefined()
     expect(mocks.accountSync).toHaveBeenCalledTimes(1)
@@ -474,10 +475,10 @@ describe('syncGoalFromServer', () => {
     expect((await offlineDb.syncMeta.get('financeGoal'))?.lastSyncedAt).toBe('2026-02-01T00:00:00Z')
   })
 
-  it('綁定帳戶尚未同步到本機時整筆略過（含 continue 跳過游標推進），下次同步會再重試', async () => {
+  it('綁定帳戶尚未同步到本機時整筆略過，整輪視為不完整、拋出 SyncIncompleteError，不推進游標', async () => {
     mocks.goalSync.mockResolvedValueOnce(page([goalItem({ updated_at: '2026-02-01T00:00:00Z' })]))
 
-    await syncGoalFromServer()
+    await expect(syncGoalFromServer()).rejects.toBeInstanceOf(SyncIncompleteError)
 
     expect(await offlineDb.financeGoalMirror.get('goal-1')).toBeUndefined()
     expect(await offlineDb.syncMeta.get('financeGoal')).toBeUndefined()
@@ -601,12 +602,12 @@ describe('syncTransactionFromServer', () => {
     )
   })
 
-  it('涉及的帳戶尚未同步到本機時整筆略過（含 continue 跳過游標推進），下次同步會再重試', async () => {
+  it('涉及的帳戶尚未同步到本機時整筆略過，整輪視為不完整、拋出 SyncIncompleteError，不推進游標', async () => {
     mocks.transactionSync.mockResolvedValueOnce(
       page([transactionItem({ updated_at: '2026-02-01T00:00:00Z' })]),
     )
 
-    await syncTransactionFromServer()
+    await expect(syncTransactionFromServer()).rejects.toBeInstanceOf(SyncIncompleteError)
 
     expect(await offlineDb.financeTransactionMirror.get('txn-1')).toBeUndefined()
     expect(await offlineDb.syncMeta.get('financeTransaction')).toBeUndefined()

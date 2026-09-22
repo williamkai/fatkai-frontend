@@ -17,7 +17,7 @@ import { AppError } from '@/core/http/errors'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import type { ApiResponse, PaginatedData, SystemModuleCode } from '@/core/types'
 import { createMirrorTableHelpers } from './createMirrorTableHelpers'
-import { offlineDb } from './db'
+import { createPagedPullSync, type ApplyItemOutcome } from './pullSyncCursor'
 import { localIdFromClientUuid } from './localId'
 import { resolveServerIdByClientUuid } from './resolveServerIdByClientUuid'
 import { useIsPwaStandalone } from './useIsPwaStandalone'
@@ -135,6 +135,8 @@ export interface CatalogOfflineStack<TRecord extends { syncStatus: string }, TIn
   pushAllPending: () => Promise<void>
   syncModuleKey: string
   syncFromServer: () => Promise<void>
+  /** 忽略目前游標，強制從頭全量重拉一次；供 A4 舊裝置補漏使用，見 syncOrchestrator.ts。 */
+  runFullResync: () => Promise<void>
   useCatalogSync: () => UseCatalogSyncReturn<TRecord, TInput>
 }
 
@@ -155,7 +157,7 @@ export function createCatalogOfflineStack<
 >(
   config: CatalogOfflineConfig<TRecord, TSyncItem, TCreateData, TCreateResponse, S>,
 ): CatalogOfflineStack<TRecord, TInput> {
-  const tableHelpers = createMirrorTableHelpers<TRecord, S>(config.table)
+  const tableHelpers = createMirrorTableHelpers<TRecord, S>(config.table, config.statuses.synced)
   // 同一筆 clientUuid 的併發推送鎖：背景自動同步（syncOrchestrator.ts）與使用者操作觸發的
   // resolveServerId（例如把離線建立的項目立刻拿去記錄）可能對同一筆尚未推送的草稿同時呼叫
   // pushDraft，即使後端有 client_uuid 冪等保護、重複呼叫不會產生重複資料，仍會白白多打一次
@@ -285,53 +287,24 @@ export function createCatalogOfflineStack<
     return resolveServerId(record.clientUuid)
   }
 
-  async function readCursor(): Promise<string | null> {
-    const meta = await offlineDb.syncMeta.get(config.syncModuleKey)
-    return meta?.lastSyncedAt ?? null
-  }
+  const applyItem = async (item: TSyncItem): Promise<ApplyItemOutcome> =>
+    tableHelpers.applyServerItem(item.client_uuid, item.deleted_at, async () => {
+      return { ...config.toMirrorRecord(item), syncStatus: config.statuses.synced } as TRecord
+    })
 
-  async function writeCursor(lastSyncedAt: string): Promise<void> {
-    await offlineDb.syncMeta.put({ module: config.syncModuleKey, lastSyncedAt })
-  }
-
-  async function applyPage(items: TSyncItem[]): Promise<string | null> {
-    let latest: string | null = null
-    for (const item of items) {
-      if (item.deleted_at) {
-        await config.table.delete(item.client_uuid)
-      } else {
-        const record = {
-          ...config.toMirrorRecord(item),
-          syncStatus: config.statuses.synced,
-        } as TRecord
-        await tableHelpers.upsertFromServer(record)
-      }
-      if (latest === null || item.updated_at > latest) {
-        latest = item.updated_at
-      }
-    }
-    return latest
-  }
-
-  /** 依游標分頁抓到抓完為止；公開目錄資料量可能不小，同一套邏輯處理首次全量同步與例行增量同步 */
-  const syncFromServer = async (): Promise<void> => {
-    const since = (await readCursor()) ?? undefined
-    let page = 1
-
-    for (;;) {
-      const res = await config.api.sync({ since, page, per_page: PER_PAGE })
-      if (!res.result || !res.data) break
-
-      const items = res.data.items
-      const latestInPage = await applyPage(items)
-      if (latestInPage) {
-        await writeCursor(latestInPage)
-      }
-
-      if (items.length < PER_PAGE) break
-      page += 1
-    }
-  }
+  /** 依游標分頁抓到抓完為止；公開目錄資料量可能不小，同一套邏輯處理首次全量同步與例行增量同步。
+   *  整輪成功才保存完成游標、manual sync 與背景 orchestrator 互斥鎖、舊裝置一次性補漏，皆由
+   *  createPagedPullSync 統一處理，見 pullSyncCursor.ts 開頭說明。 */
+  const pagedPullSync = createPagedPullSync<TSyncItem>({
+    metaKey: config.syncModuleKey,
+    perPage: PER_PAGE,
+    // 包一層箭頭函式，不要直接傳 config.api.sync：避免 module 載入當下就讀取屬性值，見
+    // body-metric/offline/pullSync.ts 同一處的說明。
+    fetchPage: (params) => config.api.sync(params),
+    applyItem,
+  })
+  const syncFromServer = pagedPullSync.syncFromServer
+  const runFullResync = (): Promise<void> => pagedPullSync.syncFromServer({ forceFull: true })
 
   function useCatalogSync(): UseCatalogSyncReturn<TRecord, TInput> {
     const { isOnline } = useOnlineStatus()
@@ -411,6 +384,7 @@ export function createCatalogOfflineStack<
     pushAllPending,
     syncModuleKey: config.syncModuleKey,
     syncFromServer,
+    runFullResync,
     useCatalogSync,
   }
 }

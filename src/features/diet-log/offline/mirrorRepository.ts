@@ -51,6 +51,7 @@ export async function updateDraft(
 
 const tableHelpers = createMirrorTableHelpers<DietLogMirrorRecord, DietLogSyncStatus>(
   offlineDb.dietLogMirror,
+  'synced',
 )
 
 export const deleteDraft = createDraftDeleteHelper<DietLogMirrorRecord, DietLogSyncStatus>(
@@ -103,6 +104,9 @@ export async function markSynced(
 
 /** Pull sync 用：把伺服器抓回來的一筆寫進鏡像（新增或覆蓋），一律標成 synced */
 export const upsertFromServer = tableHelpers.upsertFromServer
+
+/** Pull sync 逐筆套用用：本機有未上傳的草稿時跳過覆寫／刪除，見 createMirrorTableHelpers.ts。 */
+export const applyServerItem = tableHelpers.applyServerItem
 
 /**
  * 供 food-library 判斷「這筆本機未推送的自訂食物能不能直接刪除」用：食物一旦推送成功，

@@ -16,6 +16,7 @@ import { useServerAvailabilityStore } from '@/stores/serverAvailability'
 import { useSyncSettingsStore } from '@/stores/syncSettings'
 import { SystemModuleCode } from '@/core/types'
 import { offlineDb } from './db'
+import { hasCompletedRepair } from './pullSyncCursor'
 import { syncStatusAPI, type SyncStatusItem } from './syncStatusApi'
 import { isPwaStandaloneNow } from './useIsPwaStandalone'
 
@@ -26,6 +27,12 @@ export interface ModuleSyncSub {
    *  沒有子資源拆分的模組（Finance 以外全部）不用帶，退回用模組層級的 latest_updated_at 判斷。 */
   subResourceKey?: string
   syncFromServer: () => Promise<void>
+  /** 這個子資源目前非 synced 狀態的本機列（pending_create/update/delete、conflict、blocked）；
+   *  供 A4 舊裝置補漏判斷「有未送出草稿時先不強制整輪重拉」用。 */
+  listPending: () => Promise<unknown[]>
+  /** 忽略目前游標，強制整輪重拉一次；由 createPagedPullSync/createCatalogOfflineStack 提供，
+   *  成功時會一併保存新游標與這個修復版本的完成標記。 */
+  runFullResync: () => Promise<void>
 }
 
 export interface ModuleSyncEntry {
@@ -67,6 +74,19 @@ function resolveLatestUpdatedAt(item: SyncStatusItem, sub: ModuleSyncSub): strin
   return match?.latest_updated_at ?? null
 }
 
+/** A4 舊裝置補漏：這個子資源還沒完成過「pull sync 分頁游標」修復版本的一次性全量重拉時，判斷
+ *  必須早於下面的 needsSyncSub 時間比較——不能因為本機游標剛好等於伺服器最新時間就跳過補漏，
+ *  修復判斷完全獨立於一般游標比對。有未送出的本機草稿時，這輪先不強制整輪重拉（保守延後，下次
+ *  背景同步再檢查一次），但仍照舊往下走一般的 needsSyncSub 路徑，不影響既有增量同步。
+ *  回傳 true 代表這輪已經整輪重拉完成，呼叫端不用再額外跑一次 needsSyncSub。 */
+async function needsFullResync(sub: ModuleSyncSub): Promise<boolean> {
+  if (await hasCompletedRepair(sub.metaKey)) return false
+  const pending = await sub.listPending()
+  if (pending.length > 0) return false
+  await sub.runFullResync()
+  return true
+}
+
 /** dev 模式下每個模組只警告一次，避免漏掛 offline/registerSync.ts 卻完全無聲；
  *  不影響 production 行為，未註冊的模組維持原本「靜默略過」語意（伺服器回傳但前端還沒
  *  支援的新模組本來就該安靜跳過，不是錯誤）。 */
@@ -100,6 +120,7 @@ async function syncModuleIfNeeded(item: SyncStatusItem): Promise<void> {
     // 蓋掉剛推上去、鏡像裡還沒反映的內容。
     await entry.pushPending()
     for (const sub of entry.subs) {
+      if (await needsFullResync(sub)) continue
       const latestUpdatedAt = resolveLatestUpdatedAt(item, sub)
       if (await needsSyncSub(sub.metaKey, latestUpdatedAt)) {
         await sub.syncFromServer()

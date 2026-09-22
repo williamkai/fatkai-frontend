@@ -4,6 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ActivityLevel } from '@/core/types'
 import { offlineDb } from '@/core/offline/db'
+import { AppError } from '@/core/http/errors'
+import { SyncIncompleteError } from '@/core/offline/pullSyncCursor'
 import type { BodyMetricSyncItem } from '../types'
 import { syncFromServer } from './pullSync'
 
@@ -128,10 +130,78 @@ describe('syncFromServer', () => {
     })
   })
 
-  it('result:false 時安靜停止，不丟例外', async () => {
+  it('result:false 時拋出 SyncIncompleteError，不寫入任何鏡像列，也不推進游標', async () => {
     mocks.sync.mockResolvedValueOnce({ result: false, data: null })
 
-    await expect(syncFromServer()).resolves.toBeUndefined()
+    await expect(syncFromServer()).rejects.toBeInstanceOf(SyncIncompleteError)
     expect(await offlineDb.bodyMetricMirror.count()).toBe(0)
+    expect(await offlineDb.syncMeta.get('bodyMetric')).toBeUndefined()
+  })
+
+  it('本機有未上傳的 pending_update 草稿時，Pull sync 跳過覆寫，不推進游標', async () => {
+    await offlineDb.bodyMetricMirror.put({
+      clientUuid: 'c-1',
+      serverId: 1,
+      recordDate: '2026-07-20',
+      weight: 66,
+      height: null,
+      bodyFat: null,
+      activityLevel: null,
+      bmr: null,
+      tdee: null,
+      targetCalories: null,
+      goalType: null,
+      calorieOffset: null,
+      syncStatus: 'pending_update',
+    })
+    mocks.sync.mockResolvedValueOnce(
+      pageResponse([
+        syncItem({ client_uuid: 'c-1', weight: 70, updated_at: '2026-08-01T00:00:00Z' }),
+      ]),
+    )
+
+    await expect(syncFromServer()).rejects.toBeInstanceOf(SyncIncompleteError)
+
+    const record = await offlineDb.bodyMetricMirror.get('c-1')
+    expect(record?.syncStatus).toBe('pending_update')
+    expect(record?.weight).toBe(66)
+    expect(await offlineDb.syncMeta.get('bodyMetric')).toBeUndefined()
+  })
+
+  it('M-FS-01 回歸：101 筆相同 updated_at，第二頁第一次網路錯誤，重試後 101 筆全部存在、才推進游標', async () => {
+    const sameUpdatedAt = '2026-08-01T00:00:00Z'
+    const serverItems = Array.from({ length: 101 }, (_, i) =>
+      syncItem({ client_uuid: `c-${i}`, id: i, updated_at: sameUpdatedAt }),
+    )
+    let failPage2Once = true
+    // API 替身真的依 since／page 篩選分頁，不能固定回傳預排頁面而掩蓋問題（見 M-FS-01 修復計畫 A1）。
+    mocks.sync.mockImplementation(
+      async ({ since, page, per_page }: { since?: string; page: number; per_page: number }) => {
+        if (page === 2 && failPage2Once) {
+          failPage2Once = false
+          throw new AppError({ message: '網路錯誤', code: 'UNKNOWN', status: 0, handled: false })
+        }
+        const filtered = since ? serverItems.filter((item) => item.updated_at > since) : serverItems
+        const start = (page - 1) * per_page
+        const items = filtered.slice(start, start + per_page)
+        return pageResponse(items, { page, total: filtered.length })
+      },
+    )
+
+    // 第二頁真的丟出網路例外（不是 result:false），原樣往外拋，不偽裝成 SyncIncompleteError。
+    await expect(syncFromServer()).rejects.toThrow('網路錯誤')
+    // 第一頁已安全落地本機（允許安全重抓），但游標必須維持呼叫前的值（此處為尚未存在）。
+    expect(await offlineDb.bodyMetricMirror.count()).toBe(100)
+    expect(await offlineDb.syncMeta.get('bodyMetric')).toBeUndefined()
+
+    await syncFromServer()
+
+    expect(await offlineDb.bodyMetricMirror.count()).toBe(101)
+    const clientUuids = new Set(
+      (await offlineDb.bodyMetricMirror.toArray()).map((r) => r.clientUuid),
+    )
+    expect(clientUuids.size).toBe(101)
+    const meta = await offlineDb.syncMeta.get('bodyMetric')
+    expect(meta?.lastSyncedAt).toBe(sameUpdatedAt)
   })
 })

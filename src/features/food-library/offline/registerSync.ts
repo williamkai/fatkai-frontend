@@ -4,11 +4,12 @@
  */
 import { registerModuleSync } from '@/core/offline/syncOrchestrator'
 import { SystemModuleCode } from '@/core/types'
-import { SYNC_MODULE_KEY, syncFromServer } from './pullSync'
+import { listPending } from './mirrorRepository'
+import { SYNC_MODULE_KEY, runFullResync, syncFromServer } from './pullSync'
 import { pushAllPendingFood } from './pushQueue'
 
 registerModuleSync(SystemModuleCode.FOOD_LIB, {
-  subs: [{ metaKey: SYNC_MODULE_KEY, syncFromServer }],
+  subs: [{ metaKey: SYNC_MODULE_KEY, syncFromServer, listPending, runFullResync }],
   pushPending: pushAllPendingFood,
   requiresPwaStandalone: true,
 })

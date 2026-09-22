@@ -16,6 +16,7 @@ import type {
 
 const tableHelpers = createMirrorTableHelpers<FinanceGoalMirrorRecord, FinanceGoalSyncStatus>(
   offlineDb.financeGoalMirror,
+  'synced',
 )
 
 export async function listGoals(): Promise<FinanceGoalMirrorRecord[]> {
@@ -126,6 +127,9 @@ export async function markSynced(clientUuid: string, serverId: number): Promise<
 export const upsertFromServer = tableHelpers.upsertFromServer
 
 export const removeRecord = tableHelpers.removeRecord
+
+/** Pull sync 逐筆套用用：本機有未上傳的草稿時跳過覆寫／刪除，見 createMirrorTableHelpers.ts。 */
+export const applyServerItem = tableHelpers.applyServerItem
 
 /** 帳戶關閉時的 cascade：比照後端 CloseFinanceAccountUseCase 連動軟刪除掛在該帳戶下的未封存目標。
  *  重用 deleteGoal() 而非直接 delete()：已同步過的目標要標記 pending_delete 才會真的推送刪除到
