@@ -180,6 +180,7 @@ declare global {
   const useLink: typeof import('vue-router').useLink
   const useLocalMirrorPreferenceStore: typeof import('./stores/localMirrorPreference').useLocalMirrorPreferenceStore
   const useLoginFlow: typeof import('./features/auth/composables/useLoginFlow').useLoginFlow
+  const useMenuGroups: typeof import('./composables/useMenuGroups').useMenuGroups
   const useMirrorSyncLocalOnly: typeof import('./features/finance/composables/useMirrorSyncLocalOnly').useMirrorSyncLocalOnly
   const useModeSwitchedReactive: typeof import('./composables/useModeSwitchedReactive').useModeSwitchedReactive
   const useModel: typeof import('vue').useModel

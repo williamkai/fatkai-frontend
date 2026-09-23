@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { resolveNavIcon } from '@/config/navigation/navIcons'
+import { FALLBACK_NAV_ICON } from '@/config/navigation/menuConfig'
+import type { MenuLeafItem } from '@/config/navigation/types'
 
 export interface BottomNavSheetAction {
   name: string
@@ -10,7 +11,7 @@ export interface BottomNavSheetAction {
 defineProps<{
   visible: boolean
   title: string
-  items: Array<{ name: string; path: string }>
+  items: MenuLeafItem[]
   actions?: BottomNavSheetAction[]
 }>()
 
@@ -51,7 +52,7 @@ const handleAction = (action: BottomNavSheetAction): void => {
           >
             <!-- 將原本的 component 替換為 img -->
             <img
-              :src="resolveNavIcon(item.name)"
+              :src="item.icon ?? FALLBACK_NAV_ICON"
               alt=""
               class="h-6 w-6 object-contain"
               width="24"

@@ -2,12 +2,12 @@
 /**
  * 手機寬度（< lg）底部導覽：取代原本 HeaderMobile 的漢堡選單。
  * 抽屜內容取自 config/navigation/menuConfig.ts 的 bottomTabGroups，
- * 項目權限判斷與桌面版導覽共用同一份 menuItemRegistry，但分群方式各自宣告。
+ * 項目權限判斷與桌面版導覽共用 useMenuGroups（讀 route meta），但分群方式各自宣告。
  */
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { bottomTabGroups, buildMenuGroups } from '@/config/navigation/menuConfig'
-import { useIsPwaStandalone } from '@/core/device/useIsPwaStandalone'
+import { bottomTabGroups } from '@/config/navigation/menuConfig'
+import { useMenuGroups } from '@/composables/useMenuGroups'
 // 假設您有對應的 store 與 composable
 import { useAuth } from '@/features/auth/composables/useAuth'
 import type { BottomNavSheetAction } from './BottomNavSheet.vue'
@@ -16,7 +16,6 @@ const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
 const { logout } = useAuth()
-const { isPwaStandalone } = useIsPwaStandalone()
 
 const NAV_ICONS = {
   hub: '/images/guide/guide.png',
@@ -33,13 +32,8 @@ const NAV_ICONS = {
 
 // --- 資料過濾邏輯 ---
 // 分群規則見 config/navigation/menuConfig.ts 的 bottomTabGroups，跟桌面版 Header 分法不同（更多/統計分析/理財合併成一個抽屜），
-// 但共用同一份 menuItemRegistry 的項目權限定義，不在這裡重複判斷。
-const menuGroups = computed(() =>
-  buildMenuGroups(bottomTabGroups, {
-    hasModule: (code) => authStore.hasModule(code),
-    isPwaStandalone: isPwaStandalone.value,
-  }),
-)
+// 但共用同一份 menuItemRegistry 與 route meta 權限判斷（useMenuGroups），不在這裡重複判斷。
+const menuGroups = useMenuGroups(bottomTabGroups)
 const findGroup = (name: string) => menuGroups.value.find((group) => group.name === name)
 
 const recordsItems = computed(() => findGroup('紀錄')?.children ?? [])

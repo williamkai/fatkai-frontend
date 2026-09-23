@@ -346,6 +346,7 @@
     "useLink": true,
     "useLocalMirrorPreferenceStore": true,
     "useLoginFlow": true,
+    "useMenuGroups": true,
     "useMirrorSyncLocalOnly": true,
     "useModeSwitchedReactive": true,
     "useModel": true,

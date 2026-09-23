@@ -4,6 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SystemModuleCode } from '@/core/types'
 import BottomTabBar from './BottomTabBar.vue'
 import BottomNavSheet from './BottomNavSheet.vue'
+import { createMenuTestRouter } from '@/router/test/menuTestRouter'
+
+const menuTestRouter = createMenuTestRouter()
 
 enableAutoUnmount(afterEach)
 
@@ -43,10 +46,17 @@ vi.mock('@/core/device/useIsPwaStandalone', () => ({
   useIsPwaStandalone: () => ({ isPwaStandalone: { value: false } }),
 }))
 
-vi.mock('vue-router', () => ({
-  useRoute: () => mocks.route,
-  useRouter: () => ({ push: mocks.push }),
-}))
+vi.mock('vue-router', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('vue-router')>()
+  return {
+    ...actual,
+    useRoute: () => mocks.route,
+    useRouter: () => ({
+      push: mocks.push,
+      resolve: (path: string) => menuTestRouter.resolve(path),
+    }),
+  }
+})
 
 const RouterLinkStub = defineComponent({
   name: 'RouterLink',

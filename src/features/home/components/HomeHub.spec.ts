@@ -2,6 +2,9 @@ import { mount, RouterLinkStub } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { SystemModuleCode } from '@/core/types'
 import HomeHub from './HomeHub.vue'
+import { createMenuTestRouter } from '@/router/test/menuTestRouter'
+
+const menuTestRouter = createMenuTestRouter()
 
 const mocks = vi.hoisted(() => ({
   isLoggedIn: false,
@@ -20,6 +23,11 @@ vi.mock('@/stores/auth', () => ({
     hasModule: (moduleCode: string): boolean => mocks.activeModules.has(moduleCode),
   }),
 }))
+
+vi.mock('vue-router', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('vue-router')>()
+  return { ...actual, useRouter: () => menuTestRouter }
+})
 
 vi.mock('@/core/device/useIsPwaStandalone', () => ({
   useIsPwaStandalone: () => ({ isPwaStandalone: { value: false } }),

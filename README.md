@@ -153,8 +153,7 @@ features/<name>/
 | `config/site.ts` | 聯絡方式、站點域名、GitHub 圖檔路徑 |
 | `config/modules.ts` | `ROLE_NAME_MAP`、`MODULE_NAME_MAP`、`MODULE_PAGE_DEPENDENCY_HINTS` |
 | `config/inputPrecision.ts` | 跨 feature 的數值輸入精度（`NUTRITION_INPUT` 等） |
-| `config/navigation/menuConfig.ts` | 導覽選單單一事實來源（registry＋各介面分群） |
-| `config/navigation/navIcons.ts` | 導覽項目圖示／副標題對照 |
+| `config/navigation/menuConfig.ts` | 導覽選單單一事實來源（registry＋各介面分群）；項目權限不在此定義，由 `useMenuGroups` 讀 route meta |
 | `config/navigation/types.ts` | `MenuItem`／`MenuLeafItem`／`MenuGroupItem` |
 
 ## 離線子系統

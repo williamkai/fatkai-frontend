@@ -7,7 +7,7 @@
  * 改顯示簡單歡迎詞，交由頂部導覽列負責（見下方 lg:hidden／hidden lg:flex 兩塊）。
  */
 import { useHomeHubSections } from '../composables/useHomeHubSections'
-import { resolveNavIcon, resolveNavSubtitle } from '@/config/navigation/navIcons'
+import { FALLBACK_NAV_ICON } from '@/config/navigation/menuConfig'
 
 const authStore = useAuthStore()
 const links = useSiteFeatureMenu()
@@ -56,16 +56,13 @@ const tabClass = (active: boolean): string =>
     >
       <RouterLink v-for="item in flatLinks" :key="item.path" :to="item.path" :class="cardClass">
         <img
-          :src="resolveNavIcon(item.name)"
+          :src="item.icon ?? FALLBACK_NAV_ICON"
           class="h-8 w-8 text-indigo-600 dark:text-indigo-400"
         />
         <div>
           <p class="text-base font-extrabold text-gray-900 dark:text-white">{{ item.name }}</p>
-          <p
-            v-if="resolveNavSubtitle(item.name)"
-            class="mt-0.5 text-xs text-gray-500 dark:text-gray-400"
-          >
-            {{ resolveNavSubtitle(item.name) }}
+          <p v-if="item.subtitle" class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+            {{ item.subtitle }}
           </p>
         </div>
       </RouterLink>
@@ -95,16 +92,13 @@ const tabClass = (active: boolean): string =>
           :class="cardClass"
         >
           <img
-            :src="resolveNavIcon(item.name)"
+            :src="item.icon ?? FALLBACK_NAV_ICON"
             class="h-8 w-8 text-indigo-600 dark:text-indigo-400"
           />
           <div>
             <p class="text-base font-extrabold text-gray-900 dark:text-white">{{ item.name }}</p>
-            <p
-              v-if="resolveNavSubtitle(item.name)"
-              class="mt-0.5 text-xs text-gray-500 dark:text-gray-400"
-            >
-              {{ resolveNavSubtitle(item.name) }}
+            <p v-if="item.subtitle" class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+              {{ item.subtitle }}
             </p>
           </div>
         </RouterLink>

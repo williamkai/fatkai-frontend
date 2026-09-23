@@ -1,6 +1,6 @@
 import type { ComputedRef } from 'vue'
-import { buildMenuGroups, desktopNavGroups } from '@/config/navigation/menuConfig'
-import { useIsPwaStandalone } from '@/core/device/useIsPwaStandalone'
+import { desktopNavGroups, menuItemRegistry, toMenuLeaf } from '@/config/navigation/menuConfig'
+import { useMenuGroups } from './useMenuGroups'
 import type { MenuItem, MenuLeafItem } from '@/config/navigation/types'
 
 /**
@@ -10,14 +10,14 @@ import type { MenuItem, MenuLeafItem } from '@/config/navigation/types'
  */
 export function useSiteFeatureMenu(): ComputedRef<MenuItem[]> {
   const authStore = useAuthStore()
-  const { isPwaStandalone } = useIsPwaStandalone()
+  const desktopGroups = useMenuGroups(desktopNavGroups)
 
   return computed<MenuItem[]>(() => {
     const guestLinks: MenuLeafItem[] = [
       { name: '首頁', path: '/' },
-      { name: '公開文章', path: '/articles' },
-      { name: '使用指南', path: '/guide' },
-      { name: '關於', path: '/about' },
+      toMenuLeaf(menuItemRegistry.publicArticles),
+      toMenuLeaf(menuItemRegistry.guide),
+      toMenuLeaf(menuItemRegistry.about),
     ]
 
     if (!authStore.isLoggedIn) {
@@ -28,9 +28,6 @@ export function useSiteFeatureMenu(): ComputedRef<MenuItem[]> {
     // /hub 的「功能」入口——/hub 在桌面寬螢幕上本來就只顯示歡迎詞、要人「從上方導覽列選擇」
     // （見 HomeHub.vue），對桌面使用者是多餘的重複導覽。/hub 仍保留給手機版底部導覽列
     // （BottomTabBar.vue 的「功能中心」分頁）單獨使用，跟這份桌面選單資料無關。
-    return buildMenuGroups(desktopNavGroups, {
-      hasModule: (code) => authStore.hasModule(code),
-      isPwaStandalone: isPwaStandalone.value,
-    })
+    return desktopGroups.value
   })
 }

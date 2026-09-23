@@ -6,8 +6,35 @@ import type { SystemModuleCode, UserRole } from '@/core/types'
 import type { RouteLocationNormalized, RouteMeta } from 'vue-router'
 
 /** 合併 matched 上每一層的 meta，與 route.meta 對齊，避免守衛讀到不完整的 meta */
-export function mergeRouteMetaFromMatched(to: RouteLocationNormalized): RouteMeta {
+export function mergeRouteMetaFromMatched(to: Pick<RouteLocationNormalized, 'matched'>): RouteMeta {
   return to.matched.reduce<RouteMeta>((acc, record) => ({ ...acc, ...record.meta }), {})
+}
+
+/**
+ * 只看模組權限（requiredModule / requiredModulesAll / requiredModulesAny）是否滿足。
+ * 導覽選單用它決定項目可見性，與 evaluateRouteAccess 的模組檢查共用同一份邏輯。
+ */
+export function hasRequiredModules(
+  meta: RouteMeta,
+  auth: { hasModule: (code: SystemModuleCode) => boolean; isPwaStandalone?: boolean },
+): boolean {
+  const requiredModule = meta.requiredModule
+  if (requiredModule && !auth.hasModule(requiredModule)) {
+    const allowedByPwaLocalOnly = meta.allowPwaLocalOnlyFallback && auth.isPwaStandalone
+    if (!allowedByPwaLocalOnly) return false
+  }
+
+  const requiredModulesAll = meta.requiredModulesAll
+  if (requiredModulesAll && requiredModulesAll.length > 0) {
+    if (!requiredModulesAll.every((moduleCode) => auth.hasModule(moduleCode))) return false
+  }
+
+  const requiredModulesAny = meta.requiredModulesAny
+  if (requiredModulesAny && requiredModulesAny.length > 0) {
+    if (!requiredModulesAny.some((moduleCode) => auth.hasModule(moduleCode))) return false
+  }
+
+  return true
 }
 
 /** 路由守衛純函式結果（不含 UI），供 beforeEach 對應 ElMessage / next */
@@ -66,30 +93,8 @@ export function evaluateRouteAccess(
     }
   }
 
-  const requiredModule = meta.requiredModule
-  if (requiredModule && !auth.hasModule(requiredModule)) {
-    const allowedByPwaLocalOnly = meta.allowPwaLocalOnlyFallback && auth.isPwaStandalone
-    if (!allowedByPwaLocalOnly) {
-      return { kind: 'redirect', path: '/', notify: 'module' }
-    }
-  }
-
-  const requiredModulesAll = meta.requiredModulesAll
-  if (requiredModulesAll && requiredModulesAll.length > 0) {
-    const hasAllRequiredModules = requiredModulesAll.every((moduleCode) =>
-      auth.hasModule(moduleCode),
-    )
-    if (!hasAllRequiredModules) {
-      return { kind: 'redirect', path: '/', notify: 'module' }
-    }
-  }
-
-  const requiredModulesAny = meta.requiredModulesAny
-  if (requiredModulesAny && requiredModulesAny.length > 0) {
-    const hasAnyRequiredModule = requiredModulesAny.some((moduleCode) => auth.hasModule(moduleCode))
-    if (!hasAnyRequiredModule) {
-      return { kind: 'redirect', path: '/', notify: 'module' }
-    }
+  if (!hasRequiredModules(meta, auth)) {
+    return { kind: 'redirect', path: '/', notify: 'module' }
   }
 
   return { kind: 'allow' }

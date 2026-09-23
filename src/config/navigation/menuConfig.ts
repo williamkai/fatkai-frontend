@@ -1,97 +1,89 @@
-import { SystemModuleCode } from '@/core/types'
-import type { MenuGroupItem } from '@/config/navigation/types'
+import type { MenuGroupItem, MenuLeafItem } from '@/config/navigation/types'
 
 /**
  * 導覽選單的單一事實來源。
  *
  * 分兩層：
- * 1. `menuItemRegistry`：每個功能項目「存不存在、需要什麼權限」只在這裡定義一次。
+ * 1. `menuItemRegistry`：每個功能項目的名稱、路徑、圖示只在這裡定義一次。
+ *    權限不寫在這裡——可見性一律依該 path 的 route meta 判斷（見 composables/useMenuGroups.ts），
+ *    route 的 requiredModule* 是唯一事實來源，選單與路由守衛不會各寫一份。
  * 2. `xxxGroups`：每個 UI 介面（桌面版下拉選單、手機底部抽屜…）各自的分群規則，
  *    彼此可以完全不同（例如手機版把「統計分析」「更多」「理財」合併成一個「更多」抽屜，
- *    桌面版則分開），但都是引用同一份 registry 的 key，不會各自重複定義權限判斷。
+ *    桌面版則分開），但都是引用同一份 registry 的 key。
  *
  * 新增/搬移功能項目只改這支檔案；各 UI 元件不應該自己用 name 字串反查、重建分群。
  */
 
 export interface MenuItemDef {
-  key: string
   name: string
   path: string
-  requiredModule?: SystemModuleCode
-  /** 須同時開通陣列內所有模組才顯示 */
-  requiredModulesAll?: SystemModuleCode[]
-  /** 開通陣列內任一模組即顯示 */
-  requiredModulesAny?: SystemModuleCode[]
-  /** 即使未開通對應模組，PWA standalone 模式下仍顯示（目前只有理財 Local-Only 用到） */
-  allowPwaStandaloneFallback?: boolean
+  /** public/ 底下的圖示路徑（首頁 hub 卡片、底部導覽抽屜） */
+  icon: string
+  /** 首頁 hub 卡片副標題 */
+  subtitle?: string
 }
+
+/** 選單項目沒有對應圖示時的通用備用圖（「更多」圖示），例如訪客選單的「首頁」 */
+export const FALLBACK_NAV_ICON = '/images/nav/more.png'
 
 export const menuItemRegistry = {
   analyticsOverview: {
-    key: 'analyticsOverview',
     name: '分析總覽',
     path: '/analytics',
-    requiredModulesAny: [SystemModuleCode.DIET_LOG, SystemModuleCode.WORKOUT_LOG],
+    icon: '/images/analytics/datagovernance.png',
+    subtitle: '用數據看見改變',
   },
-  guide: { key: 'guide', name: '使用指南', path: '/guide' },
-  about: { key: 'about', name: '關於', path: '/about' },
-  chat: { key: 'chat', name: '聊天室', path: '/chat' },
-  lifeCalculator: { key: 'lifeCalculator', name: '人生計算器', path: '/life-calculator' },
-  publicArticles: { key: 'publicArticles', name: '公開文章', path: '/articles' },
+  guide: { name: '使用指南', path: '/guide', icon: '/images/nav/adventure.png' },
+  about: { name: '關於', path: '/about', icon: '/images/nav/user-guide.png' },
+  chat: { name: '聊天室', path: '/chat', icon: '/images/chat/chat.png' },
+  lifeCalculator: {
+    name: '人生計算器',
+    path: '/life-calculator',
+    icon: '/images/life-calculator/hourglass.png',
+  },
+  publicArticles: { name: '公開文章', path: '/articles', icon: '/images/note/blogging.png' },
   dietLog: {
-    key: 'dietLog',
     name: '飲食紀錄',
     path: '/diet-log',
-    requiredModulesAll: [
-      SystemModuleCode.DIET_LOG,
-      SystemModuleCode.BODY_METRIC,
-      SystemModuleCode.FOOD_LIB,
-    ],
+    icon: '/images/diet/bento.png',
   },
   workoutLog: {
-    key: 'workoutLog',
     name: '健身紀錄',
     path: '/workout-log',
-    requiredModulesAll: [SystemModuleCode.WORKOUT_LOG, SystemModuleCode.EXERCISE_LIB],
+    icon: '/images/workout-log/WorkoutLog.png',
   },
   bodyMetric: {
-    key: 'bodyMetric',
     name: '體態紀錄',
     path: '/body-metric',
-    requiredModule: SystemModuleCode.BODY_METRIC,
+    icon: '/images/body-metric/obesity.png',
   },
   foodLibrary: {
-    key: 'foodLibrary',
     name: '食物資料庫',
     path: '/food-library',
-    requiredModule: SystemModuleCode.FOOD_LIB,
+    icon: '/images/library/FoodLib.png',
+    subtitle: '瀏覽與建立食物',
   },
   exerciseLibrary: {
-    key: 'exerciseLibrary',
     name: '動作資料庫',
     path: '/exercise-library',
-    requiredModule: SystemModuleCode.EXERCISE_LIB,
+    icon: '/images/library/ExerciseLib.png',
+    subtitle: '瀏覽與建立動作',
   },
   myNote: {
-    key: 'myNote',
     name: '我的筆記',
     path: '/note',
-    requiredModule: SystemModuleCode.NOTE,
+    icon: '/images/note/note.png',
+    subtitle: '隨手記點什麼',
   },
-  // Local-Only 模式只保留給 PWA standalone 裝置（見 finance/routes.ts 的 allowPwaLocalOnlyFallback）：
-  // 一般瀏覽器分頁沒有 FINANCE 權限就不顯示入口，只有已安裝 PWA 才維持「一律可見」。
   finance: {
-    key: 'finance',
     name: '記帳理財',
     path: '/finance',
-    requiredModulesAny: [SystemModuleCode.FINANCE],
-    allowPwaStandaloneFallback: true,
+    icon: '/images/finance/dashboard.png',
   },
   dateInvite: {
-    key: 'dateInvite',
     name: '約會邀請',
     path: '/date-invites',
-    requiredModule: SystemModuleCode.DATE_INVITE,
+    icon: '/images/date/date.png',
   },
 } as const satisfies Record<string, MenuItemDef>
 
@@ -132,23 +124,13 @@ export const bottomTabGroups: MenuGroupDef[] = [
 ]
 
 export interface BuildMenuGroupsContext {
-  hasModule: (code: SystemModuleCode) => boolean
-  isPwaStandalone: boolean
+  /** 目前使用者能否進入該路徑（由呼叫端以 route meta 判斷，見 useMenuGroups） */
+  canAccess: (path: string) => boolean
 }
 
-function isItemVisible(item: MenuItemDef, ctx: BuildMenuGroupsContext): boolean {
-  if (item.requiredModulesAll && !item.requiredModulesAll.every((code) => ctx.hasModule(code))) {
-    return false
-  }
-  if (item.requiredModule && !ctx.hasModule(item.requiredModule)) {
-    return false
-  }
-  if (item.requiredModulesAny) {
-    const hasAnyModule = item.requiredModulesAny.some((code) => ctx.hasModule(code))
-    const pwaFallback = item.allowPwaStandaloneFallback === true && ctx.isPwaStandalone
-    if (!hasAnyModule && !pwaFallback) return false
-  }
-  return true
+/** registry 項目轉成 UI 用的選單項目 */
+export function toMenuLeaf({ name, path, icon, subtitle }: MenuItemDef): MenuLeafItem {
+  return { name, path, icon, subtitle }
 }
 
 /** 依權限過濾 registry 項目，組成指定介面的分群結果；沒有可見項目的分群會被整組拿掉。 */
@@ -160,8 +142,9 @@ export function buildMenuGroups(
     .map((group) => ({
       name: group.name,
       children: group.itemKeys
-        .map((key) => menuItemRegistry[key])
-        .filter((item) => isItemVisible(item, ctx)),
+        .map((key): MenuItemDef => menuItemRegistry[key])
+        .filter((item) => ctx.canAccess(item.path))
+        .map(toMenuLeaf),
     }))
     .filter((group) => group.children.length > 0)
 }
