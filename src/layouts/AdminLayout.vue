@@ -13,6 +13,18 @@ const handleLogout = async () => {
 
 const navItemStyles =
   'flex items-center gap-3 p-3 rounded-xl transition-all hover:bg-zinc-800 text-zinc-400 hover:text-white'
+
+/** 後台側欄導覽項目；新增後台頁面時在此補一筆 */
+const ADMIN_NAV_ITEMS: readonly { to: string; icon: string; label: string }[] = [
+  { to: '/admin/users', icon: '👥', label: '使用者管理' },
+  { to: '/admin/modules', icon: '📦', label: '模組與審核' },
+  { to: '/admin/roles', icon: '🛡️', label: '角色與權限' },
+  { to: '/admin/files', icon: '🗂️', label: '檔案管理' },
+  { to: '/admin/notes/pending', icon: '📝', label: '筆記管理' },
+  { to: '/admin/foods', icon: '🍎', label: '食物庫管理' },
+  { to: '/admin/exercises', icon: '🏋️‍♂️', label: '動作庫管理' },
+  { to: '/admin/test-email', icon: '📮', label: '測試信件' },
+]
 </script>
 
 <template>
@@ -54,75 +66,14 @@ const navItemStyles =
           主要功能
         </p>
         <RouterLink
-          to="/admin/users"
+          v-for="item in ADMIN_NAV_ITEMS"
+          :key="item.to"
+          :to="item.to"
           :class="navItemStyles"
           active-class="bg-zinc-800 text-white"
           @click="isSidebarOpen = false"
         >
-          <span class="text-lg">👥</span> 使用者管理
-        </RouterLink>
-
-        <RouterLink
-          to="/admin/modules"
-          :class="navItemStyles"
-          active-class="bg-zinc-800 text-white"
-          @click="isSidebarOpen = false"
-        >
-          <span class="text-lg">📦</span> 模組與審核
-        </RouterLink>
-
-        <RouterLink
-          to="/admin/roles"
-          :class="navItemStyles"
-          active-class="bg-zinc-800 text-white"
-          @click="isSidebarOpen = false"
-        >
-          <span class="text-lg">🛡️</span> 角色與權限
-        </RouterLink>
-
-        <RouterLink
-          to="/admin/files"
-          :class="navItemStyles"
-          active-class="bg-zinc-800 text-white"
-          @click="isSidebarOpen = false"
-        >
-          <span class="text-lg">🗂️</span> 檔案管理
-        </RouterLink>
-
-        <RouterLink
-          to="/admin/notes/pending"
-          :class="navItemStyles"
-          active-class="bg-zinc-800 text-white"
-          @click="isSidebarOpen = false"
-        >
-          <span class="text-lg">📝</span> 筆記管理
-        </RouterLink>
-
-        <RouterLink
-          to="/admin/foods"
-          :class="navItemStyles"
-          active-class="bg-zinc-800 text-white"
-          @click="isSidebarOpen = false"
-        >
-          <span class="text-lg">🍎</span> 食物庫管理
-        </RouterLink>
-
-        <RouterLink
-          to="/admin/exercises"
-          :class="navItemStyles"
-          active-class="bg-zinc-800 text-white"
-          @click="isSidebarOpen = false"
-        >
-          <span class="text-lg">🏋️‍♂️</span> 動作庫管理
-        </RouterLink>
-
-        <RouterLink
-          to="/admin/test-email"
-          :class="navItemStyles"
-          active-class="bg-zinc-800 text-white"
-          @click="isSidebarOpen = false"
-        >
-          <span class="text-lg">📮</span> 測試信件
+          <span class="text-lg">{{ item.icon }}</span> {{ item.label }}
         </RouterLink>
 
         <div class="pt-4 mt-6 border-t border-zinc-800">
@@ -137,11 +88,13 @@ const navItemStyles =
           <div
             class="w-10 h-10 rounded-full bg-blue-600/20 border border-blue-600/30 flex items-center justify-center text-blue-400 font-bold"
           >
-            {{ authStore.user?.username?.charAt(0) || 'A' }}
+            {{ authStore.avatarText }}
           </div>
           <div class="overflow-hidden">
             <p class="text-sm font-bold truncate">{{ authStore.user?.username }}</p>
-            <p class="text-[10px] text-zinc-500 uppercase tracking-tighter">系統管理員</p>
+            <p class="text-[10px] text-zinc-500 uppercase tracking-tighter">
+              {{ authStore.roleName }}
+            </p>
           </div>
         </div>
         <button
@@ -171,15 +124,7 @@ const navItemStyles =
           </button>
           <h2 class="font-bold text-lg tracking-tight">控制台</h2>
         </div>
-        <div class="flex items-center gap-4">
-          <ThemeToggle />
-          <div class="hidden sm:flex flex-col items-end">
-            <span class="text-[10px] text-green-500 font-bold flex items-center gap-1">
-              <span class="w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse"></span>
-              SYSTEM ONLINE
-            </span>
-          </div>
-        </div>
+        <ThemeToggle />
       </header>
 
       <section class="min-h-0 flex-1 overflow-y-auto p-4 md:p-8">

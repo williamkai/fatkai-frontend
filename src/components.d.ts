@@ -217,6 +217,7 @@ declare module 'vue' {
     SessionBasicInfo: typeof import('./features/workout-log/components/session/SessionBasicInfo.vue')['default']
     SessionHeader: typeof import('./features/workout-log/components/session/SessionHeader.vue')['default']
     SyncSettingsForm: typeof import('./features/user/components/SyncSettingsForm.vue')['default']
+    TheFooter: typeof import('./components/Layout/TheFooter.vue')['default']
     TheHeader: typeof import('./components/Layout/TheHeader.vue')['default']
     ThemeToggle: typeof import('./components/ThemeToggle/ThemeToggle.vue')['default']
     TimeSlotPicker: typeof import('./features/date-invite/components/TimeSlotPicker.vue')['default']

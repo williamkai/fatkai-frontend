@@ -17,6 +17,10 @@ vi.mock('@/stores/auth', () => ({
     get user(): AdminUser | null {
       return mocks.user
     },
+    get avatarText(): string {
+      return mocks.user?.username.charAt(0).toUpperCase() ?? ''
+    },
+    roleName: '系統管理員',
   }),
 }))
 
@@ -69,12 +73,14 @@ describe('AdminLayout', () => {
       '/admin/notes/pending',
       '/admin/foods',
       '/admin/exercises',
+      '/admin/test-email',
       '/',
     ]
 
     paths.forEach((path) => expect(wrapper.find(`a[href="${path}"]`).exists()).toBe(true))
     expect(wrapper.text()).toContain('kai')
-    expect(wrapper.text()).toContain('K')
+    expect(wrapper.text()).toContain('系統管理員')
+    expect(wrapper.text()).not.toContain('SYSTEM ONLINE')
     expect(wrapper.find('[data-test="admin-route-view"]').exists()).toBe(true)
   })
 
