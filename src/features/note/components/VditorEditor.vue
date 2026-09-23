@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useNoteReaderStore } from '@/stores/noteReader'
+import { useNoteReaderStore } from '../stores/noteReader'
 import { useThemeStore } from '@/stores/theme'
 import Vditor from 'vditor'
 import 'vditor/dist/index.css'

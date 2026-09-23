@@ -5,6 +5,7 @@ import {
   NOTE_FONT_SIZE_REM_MIN,
   NOTE_FONT_SIZE_REM_STEP,
 } from '../constants/noteReaderFont'
+import { useNoteReaderStore } from '../stores/noteReader'
 
 withDefaults(
   defineProps<{

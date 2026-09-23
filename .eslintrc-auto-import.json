@@ -356,7 +356,6 @@
     "useNoteEditFlow": true,
     "useNoteList": true,
     "useNoteMarkdownToc": true,
-    "useNoteReaderStore": true,
     "useNoteTagShortcutsEditor": true,
     "useNoteUpload": true,
     "useOnboardingBodyStep": true,

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import Vditor from 'vditor'
 import 'vditor/dist/index.css'
-import { useNoteReaderStore } from '@/stores/noteReader'
+import { useNoteReaderStore } from '../stores/noteReader'
 import { useThemeStore } from '@/stores/theme'
 import { NOTE_CONTENT_LINE_HEIGHT } from '../constants/noteReaderFont'
 import { VDITOR_ASSET_CDN, VDITOR_EMOJI_PATH } from '../constants/vditorAssets'

@@ -3,7 +3,7 @@ import {
   formatNoteFontSizeRem,
   NOTE_FONT_SIZE_REM_DEFAULT,
   resolveNoteFontSizeRem,
-} from '@/features/note/constants/noteReaderFont'
+} from '../constants/noteReaderFont'
 import type { Serializer } from 'pinia-plugin-persistedstate'
 
 const noteReaderSerializer: Serializer = {

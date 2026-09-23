@@ -129,6 +129,7 @@ Every feature lives under `src/features/<feature-name>/`:
 ├── composables/use<Feature>.ts
 ├── components/           # Feature-specific components
 ├── views/<Feature>View.vue
+├── stores/               # optional: Pinia store used only by this feature
 └── routes.ts
 ```
 

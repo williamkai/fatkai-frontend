@@ -106,7 +106,7 @@ src/
 ├── offline/               # App 層離線子系統：mode／storage／sync／mirror
 ├── router/                # index.ts 路由組裝與 beforeEach；navigationGuard.ts 守衛決策純函式
 ├── seo/                   # App 層 SEO：依 route meta 同步標題與 meta 標籤
-└── stores/                # auth、theme、noteReader
+└── stores/                # 全站 store：auth、theme、離線相關偏好與伺服器可用狀態
 ```
 
 每個 feature 通常會有這樣的結構：
@@ -118,6 +118,7 @@ features/<name>/
 ├── components/            # feature 專屬 UI
 ├── views/                 # 頁面組裝
 ├── types/                 # request／response DTO
+├── stores/                # （選用）只有這個 feature 用的 Pinia store
 └── routes.ts              # 由 router/index.ts 匯入
 ```
 
@@ -225,7 +226,11 @@ MainLayout 負責一般功能路由；AdminLayout 負責後台路由；onboardin
 |---|---|
 | `useAuthStore` | 使用者 session、角色、模組、登入狀態、`hasModule`、session 相關動作 |
 | `useThemeStore` | 持久化的亮／暗主題偏好 |
-| `useNoteReaderStore` | 筆記閱讀器的暫存狀態 |
+| `useServerAvailabilityStore` | 全站共用的「API 目前連不連得上」訊號（不持久化） |
+| `useSyncSettingsStore` | 各模組離線同步開關（裝置端偏好） |
+| `useLocalMirrorPreferenceStore` | 本地鏡像儲存偏好與同步偏好精靈完成狀態 |
+
+只有單一 feature 使用的 store 放在該 feature 的 `stores/`，例如筆記字級的 `features/note/stores/noteReader.ts`。
 
 ## 共用 Base 元件
 
