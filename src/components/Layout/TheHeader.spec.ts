@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { defineComponent, h, type PropType } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { MenuItem } from '@/core/types'
+import type { MenuItem } from '@/config/navigation/types'
 import TheHeader from './TheHeader.vue'
 
 const mocks = vi.hoisted(() => ({

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { MODULE_PAGE_DEPENDENCY_HINTS } from '@/core/router/modulePageDependencies'
+import { MODULE_PAGE_DEPENDENCY_HINTS } from '@/config/modules'
 import { SystemModuleCode } from '@/core/types'
 
 const { modules, isLoadingModules, applyingModuleCode, applyModule } = useUserModule()

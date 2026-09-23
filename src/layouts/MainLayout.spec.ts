@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { defineComponent, h, type PropType } from 'vue'
 import { describe, expect, it } from 'vitest'
-import { GITHUB_MARK_IMAGE_SRC, SITE_CONTACT } from '@/core/constants'
+import { GITHUB_MARK_IMAGE_SRC, SITE_CONTACT } from '@/config/site'
 import MainLayout from './MainLayout.vue'
 
 const RouterLinkStub = defineComponent({

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { WORKOUT_INPUT } from '@/core/constants'
+import { WORKOUT_INPUT } from '@/config/inputPrecision'
 import type { AnalyticsExerciseOption, ExerciseThresholdMap } from '../../types'
 
 interface Props {

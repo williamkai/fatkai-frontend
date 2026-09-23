@@ -1,5 +1,6 @@
 import { describe, expect, it, beforeEach, vi } from 'vitest'
-import { SystemModuleCode, type MenuItem } from '@/core/types'
+import { SystemModuleCode } from '@/core/types'
+import type { MenuItem } from '@/config/navigation/types'
 import { useSiteFeatureMenu } from './useSiteFeatureMenu'
 
 const mocks = vi.hoisted(() => ({

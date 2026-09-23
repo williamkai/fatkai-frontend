@@ -7,7 +7,7 @@
  * 改顯示簡單歡迎詞，交由頂部導覽列負責（見下方 lg:hidden／hidden lg:flex 兩塊）。
  */
 import { useHomeHubSections } from '../composables/useHomeHubSections'
-import { resolveNavIcon, resolveNavSubtitle } from '@/core/navIcons'
+import { resolveNavIcon, resolveNavSubtitle } from '@/config/navigation/navIcons'
 
 const authStore = useAuthStore()
 const links = useSiteFeatureMenu()

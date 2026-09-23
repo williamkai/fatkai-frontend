@@ -24,7 +24,7 @@ Never duplicate shared rules in an adapter. Update `AGENTS.md` or the canonical 
 
 | Topic | Location |
 |---|---|
-| Directory responsibilities, `core/` file table, Base component list, auth flow, change-impact table | `README.md` |
+| Directory responsibilities, `core/` and `config/` file tables, Base component list, auth flow, change-impact table | `README.md` |
 | Vite auto-import config | `vite.config.ts` header comment + `README.md` → "Vite Auto-Imports" |
 | Domain language / ubiquitous language | `CONTEXT.md` |
 | PWA offline sync pilot (BodyMetricLog v0) — read before touching offline/local-storage/sync work | `docs/pwa-offline-sync-pilot.md` |
@@ -103,7 +103,8 @@ Files under `components/Base/` use the **filename as the template tag**, always 
 - **New composable or component**: always write it inside `features/<name>/` first; only move it up once a **second, different feature** actually needs it. No pre-emptive extraction.
 - `src/composables/`: only place things here once used by 2+ **different** features.
 - `src/components/Base/`: only place things here once used by 2+ **different** features' templates; `Base*` props control appearance only, business content goes through `<slot />`.
-- `src/core/`: pure infrastructure (HTTP, errors, route guards, types, utilities) — no business semantics.
+- `src/core/`: pure infrastructure (HTTP, errors, route guards, types, utilities) — no business semantics. Test: `core/` must not import from `stores/`, `features/`, or `config/` (sole exception: type-only `RefreshPayload` from `features/auth/types` in `core/http/request.ts`).
+- `src/config/`: app-wide static config that knows the business (site info, module/role labels, navigation menu, shared input precision). Static data + pure functions only; anything with reactive state goes to `composables/`. Constants used by a single feature stay in that feature's `constants/`.
 
 ### Layer Responsibilities
 

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** 本元件為飲食選餐抽屜展示層；狀態與 async 由 useDietLogManagerFlow 提供 */
-import { NUTRITION_INPUT } from '@/core/constants'
+import { NUTRITION_INPUT } from '@/config/inputPrecision'
 import { DIET_LOG_BATCH_MAX_ITEMS } from '@/features/diet-log/constants'
 import { isIconImageUrlString } from '@/core/utils/iconDisplay'
 import { resolveApiUrl } from '@/core/utils/url'

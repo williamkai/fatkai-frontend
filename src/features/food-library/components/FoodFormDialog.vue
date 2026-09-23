@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { NUTRITION_INPUT } from '@/core/constants'
+import { NUTRITION_INPUT } from '@/config/inputPrecision'
 import type { FormInstance, FormRules } from 'element-plus'
 import type { CreateFoodData, FoodItem } from '../types'
 

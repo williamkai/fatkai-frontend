@@ -1,6 +1,6 @@
 /**
  * 導覽項目圖示對照表：首頁 hub 卡片與底部導覽抽屜的卡片按鈕共用。
- * key 是 core/navigation/menuConfig.ts 的項目 name，值是 public/ 底下的圖片路徑。
+ * key 是 config/navigation/menuConfig.ts 的項目 name，值是 public/ 底下的圖片路徑。
  * 新增選單項目時記得在這裡補圖示，否則會落到 resolveNavIcon() 的通用備用圖。
  */
 const ICON_BY_NAME: Record<string, string> = {

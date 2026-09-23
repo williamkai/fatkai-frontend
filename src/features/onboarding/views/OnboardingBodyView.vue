@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useResponsiveDatePickerPlacement } from '@/composables/useResponsiveDatePickerPlacement'
-import { BODY_METRIC_INPUT } from '@/core/constants'
+import { BODY_METRIC_INPUT } from '@/config/inputPrecision'
 
 import { useOnboardingBodyStep } from '../composables/useOnboardingWizard'
 

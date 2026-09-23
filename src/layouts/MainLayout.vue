@@ -2,7 +2,7 @@
 /**
  * 一般站版面：頂部導覽、主內容區、頁尾；子路由由 `RouterView` 渲染。
  */
-import { GITHUB_MARK_IMAGE_SRC, SITE_CONTACT } from '@/core/constants'
+import { GITHUB_MARK_IMAGE_SRC, SITE_CONTACT } from '@/config/site'
 </script>
 
 <template>

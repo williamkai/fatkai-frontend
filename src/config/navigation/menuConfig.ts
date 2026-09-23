@@ -1,4 +1,5 @@
-import { SystemModuleCode, type MenuGroupItem } from '@/core/types'
+import { SystemModuleCode } from '@/core/types'
+import type { MenuGroupItem } from '@/config/navigation/types'
 
 /**
  * 導覽選單的單一事實來源。

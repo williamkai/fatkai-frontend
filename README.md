@@ -79,7 +79,8 @@ router.beforeEach
 - `composables/`：狀態、流程、API 呼叫，以及非同步回饋訊息。
 - `views/`：只負責頁面組裝。
 - `components/`：props 進、events 出；不呼叫 API、不顯示非同步回饋訊息。
-- `core/`：純基礎設施，不含商業語意。
+- `core/`：純基礎設施，不含商業語意；不得 import `stores/`、`features/`、`config/`（唯一例外：`core/http/request.ts` 只 import auth 的 `RefreshPayload` 型別）。
+- `config/`：知道業務、但只放靜態資料與純函式的全站設定（無響應式狀態）。
 
 ## 目錄結構
 
@@ -93,13 +94,13 @@ src/
 │   ├── Layout/             # header 與版面 UI
 │   └── ThemeToggle/
 ├── composables/           # 至少兩個 feature 共用的邏輯
+├── config/                # 全站靜態設定：站點資訊、模組文案、導覽選單、輸入精度
 ├── core/
 │   ├── http/              # Axios、錯誤處理、回應處理
 │   ├── offline/           # Dexie Local Mirror、PWA/連線偵測、同步協調
 │   ├── router/            # 純路由守衛邏輯
 │   ├── ui/                # 共用回饋訊息輔助函式
 │   ├── utils/              # 純工具函式
-│   ├── constants.ts
 │   └── types.ts
 ├── features/              # 產品功能邊界
 ├── layouts/               # MainLayout、AdminLayout、BlankLayout
@@ -131,9 +132,7 @@ features/<name>/
 | `core/http/handlingErrors.ts` | 把 Axios 錯誤轉成 `ElMessage` / `ElMessageBox`；管理 `SILENT_CODES` |
 | `core/http/errors.ts` | 前端 `AppError` 契約 |
 | `core/types.ts` | 共用型別：Role、Module、分頁、RouteMeta |
-| `core/constants.ts` | 全站常數與顯示對照表 |
 | `core/router/navigationGuard.ts` | 純函式 `evaluateRouteAccess` 與 `mergeRouteMetaFromMatched`；同時負責 PWA 專屬的同步偏好新手引導導頁 |
-| `core/router/modulePageDependencies.ts` | 共用的 `MODULE_PAGE_DEPENDENCY_HINTS` |
 | `core/offline/db.ts` | Dexie 資料庫與各 feature Local Mirror 的資料表結構 |
 | `core/offline/useModuleSyncMode.ts` | 每個模組的 `local_only_forced` / `local_only_by_choice` / `synced` 三態判斷 |
 | `core/offline/useLocalMirrorPreference.ts` | 裝置層級、感知 PWA 狀態的 `shouldUseLocalMirror` |
@@ -146,6 +145,19 @@ features/<name>/
 | `core/ui/confirmDelete.ts` | 刪除確認、API 呼叫、單一回饋訊息負責人 |
 
 基礎設施一律透過 `@/core/...` 匯入。
+
+## 全站設定
+
+`src/config/` 放「認識這個 App 的業務，但只是靜態資料＋純函式」的東西；有 `ref`／`computed`／生命週期的邏輯放 `composables/`，只有單一 feature 使用的常數放該 feature 的 `constants/`。
+
+| 路徑 | 負責範圍 |
+|---|---|
+| `config/site.ts` | 聯絡方式、站點域名、GitHub 圖檔路徑 |
+| `config/modules.ts` | `ROLE_NAME_MAP`、`MODULE_NAME_MAP`、`MODULE_PAGE_DEPENDENCY_HINTS` |
+| `config/inputPrecision.ts` | 跨 feature 的數值輸入精度（`NUTRITION_INPUT` 等） |
+| `config/navigation/menuConfig.ts` | 導覽選單單一事實來源（registry＋各介面分群） |
+| `config/navigation/navIcons.ts` | 導覽項目圖示／副標題對照 |
+| `config/navigation/types.ts` | `MenuItem`／`MenuLeafItem`／`MenuGroupItem` |
 
 ## 離線／本機優先架構
 

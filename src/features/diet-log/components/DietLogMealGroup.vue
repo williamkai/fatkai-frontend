@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { NUTRITION_INPUT } from '@/core/constants'
+import { NUTRITION_INPUT } from '@/config/inputPrecision'
 import { isIconImageUrlString } from '@/core/utils/iconDisplay'
 import { formatCalories, formatServingCount } from '@/features/diet-log/utils/nutrition'
 import type { DietLogItem } from '../types'

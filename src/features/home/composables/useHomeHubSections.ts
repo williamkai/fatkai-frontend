@@ -1,5 +1,5 @@
 import type { ComputedRef } from 'vue'
-import type { MenuGroupItem, MenuItem, MenuLeafItem } from '@/core/types'
+import type { MenuGroupItem, MenuItem, MenuLeafItem } from '@/config/navigation/types'
 
 export interface UseHomeHubSectionsReturn {
   groups: ComputedRef<MenuGroupItem[]>

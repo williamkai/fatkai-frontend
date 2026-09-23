@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { resolveNavIcon } from '@/core/navIcons'
+import { resolveNavIcon } from '@/config/navigation/navIcons'
 
 export interface BottomNavSheetAction {
   name: string

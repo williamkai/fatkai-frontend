@@ -1,5 +1,5 @@
 /**
- * 全站共用型別：API 回應包、分頁、角色／模組列舉與導覽選單等精簡宣告。
+ * 全站共用型別：API 回應包、分頁、角色／模組列舉等精簡宣告。
  * 單一功能的請求／回應 DTO 請放在該 feature 的 `types/`。
  */
 export interface ApiResponse<T = unknown> {
@@ -41,23 +41,6 @@ export enum SystemModuleCode {
   CHAT = 'CHAT',
   DATE_INVITE = 'DATE_INVITE',
 }
-
-export interface MenuLeafItem {
-  name: string
-  path: string
-  children?: undefined
-  requiredModule?: SystemModuleCode
-  /** 須同時開通陣列內所有模組才顯示此選單項 */
-  requiredModulesAll?: SystemModuleCode[]
-}
-
-export interface MenuGroupItem {
-  name: string
-  path?: undefined
-  children: MenuLeafItem[]
-}
-
-export type MenuItem = MenuLeafItem | MenuGroupItem
 
 export enum ActivityLevel {
   SEDENTARY = 'sedentary',

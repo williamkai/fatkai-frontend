@@ -1,6 +1,6 @@
 import { computed } from 'vue'
 import { describe, expect, it } from 'vitest'
-import type { MenuItem } from '@/core/types'
+import type { MenuItem } from '@/config/navigation/types'
 import { useHomeHubSections } from './useHomeHubSections'
 
 describe('useHomeHubSections', () => {

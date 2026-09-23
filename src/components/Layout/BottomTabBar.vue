@@ -1,12 +1,12 @@
 <script setup lang="ts">
 /**
  * 手機寬度（< lg）底部導覽：取代原本 HeaderMobile 的漢堡選單。
- * 抽屜內容取自 core/navigation/menuConfig.ts 的 bottomTabGroups，
+ * 抽屜內容取自 config/navigation/menuConfig.ts 的 bottomTabGroups，
  * 項目權限判斷與桌面版導覽共用同一份 menuItemRegistry，但分群方式各自宣告。
  */
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { bottomTabGroups, buildMenuGroups } from '@/core/navigation/menuConfig'
+import { bottomTabGroups, buildMenuGroups } from '@/config/navigation/menuConfig'
 import { useIsPwaStandalone } from '@/core/offline/useIsPwaStandalone'
 // 假設您有對應的 store 與 composable
 import { useAuth } from '@/features/auth/composables/useAuth'
@@ -32,7 +32,7 @@ const NAV_ICONS = {
 }
 
 // --- 資料過濾邏輯 ---
-// 分群規則見 core/navigation/menuConfig.ts 的 bottomTabGroups，跟桌面版 Header 分法不同（更多/統計分析/理財合併成一個抽屜），
+// 分群規則見 config/navigation/menuConfig.ts 的 bottomTabGroups，跟桌面版 Header 分法不同（更多/統計分析/理財合併成一個抽屜），
 // 但共用同一份 menuItemRegistry 的項目權限定義，不在這裡重複判斷。
 const menuGroups = computed(() =>
   buildMenuGroups(bottomTabGroups, {

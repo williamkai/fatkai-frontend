@@ -1,7 +1,7 @@
 import { liveQuery, type Subscription } from 'dexie'
 import type { Ref } from 'vue'
 
-import { HISTORY_RANGE_MAX_ITEMS, HISTORY_RANGE_PAGE_SIZE } from '@/core/constants'
+import { HISTORY_RANGE_MAX_ITEMS, HISTORY_RANGE_PAGE_SIZE } from '@/core/utils/paginatedFetch'
 import { offlineDb } from '@/core/offline/db'
 import { localIdFromClientUuid } from '@/core/offline/localId'
 import { useIsPwaStandalone } from '@/core/offline/useIsPwaStandalone'

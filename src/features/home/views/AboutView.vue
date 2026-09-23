@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { GITHUB_MARK_IMAGE_SRC, SITE_CONTACT } from '@/core/constants'
+import { GITHUB_MARK_IMAGE_SRC, SITE_CONTACT } from '@/config/site'
 
 const techStack = [
   {

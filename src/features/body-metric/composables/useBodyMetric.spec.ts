@@ -39,7 +39,8 @@ vi.mock('../api', () => ({
   },
 }))
 
-vi.mock('@/core/utils/paginatedFetch', () => ({
+vi.mock('@/core/utils/paginatedFetch', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/core/utils/paginatedFetch')>()),
   fetchPaginatedRange: mocks.fetchPaginatedRange,
 }))
 

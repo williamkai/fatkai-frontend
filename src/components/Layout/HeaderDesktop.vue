@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { MenuItem } from '@/core/types'
+import type { MenuItem } from '@/config/navigation/types'
 import { useAuth } from '@/features/auth/composables/useAuth'
 
 defineProps<{
