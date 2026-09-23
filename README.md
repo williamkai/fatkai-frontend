@@ -247,6 +247,7 @@ MainLayout 負責一般功能路由；AdminLayout 負責後台路由；onboardin
 | `BaseTocList` | 目錄列表 |
 | `BaseChart` | 折線圖與長條圖 |
 | `BaseDonutChart` | 甜甜圈圖 |
+| `BaseDateRangePicker` | 起訖日期選擇器（自動夾齊反向區間）；`bordered=false` 可嵌入既有外框 |
 
 舊的短別名如 `PageHeader`、`AppLogo`、`ListActions`、`CardActions`、`AppTocList` 已失效，不可再使用。
 

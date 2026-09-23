@@ -22,7 +22,6 @@ const mocks = vi.hoisted(() => ({
   useFinanceAccounts: vi.fn(),
   useFinanceCategories: vi.fn(),
   useFinanceTransactions: vi.fn(),
-  useResponsiveDatePickerPlacement: vi.fn(),
 }))
 
 vi.mock('./useFinanceAccounts', () => ({
@@ -35,10 +34,6 @@ vi.mock('./useFinanceCategories', () => ({
 
 vi.mock('./useFinanceTransactions', () => ({
   useFinanceTransactions: mocks.useFinanceTransactions,
-}))
-
-vi.mock('@/composables/useResponsiveDatePickerPlacement', () => ({
-  useResponsiveDatePickerPlacement: mocks.useResponsiveDatePickerPlacement,
 }))
 
 interface Deferred<T> {
@@ -84,12 +79,6 @@ function createFlow(
         category_type: 'income',
       }),
     ]),
-  })
-  mocks.useResponsiveDatePickerPlacement.mockReturnValue({
-    pickerPlacement: computed(() => 'bottom-start' as const),
-    pickerPopperOptions: {
-      modifiers: [],
-    },
   })
   return useFinanceTransactionPageFlow()
 }
@@ -139,17 +128,16 @@ describe('useFinanceTransactionPageFlow', () => {
     expect(state.isSubmitting.value).toBe(false)
   })
 
-  it('日期變更會夾齊反向區間並立即套用查詢', () => {
+  it('日期變更套用 BaseDateRangePicker 夾齊後的區間並立即查詢', () => {
     const state = createFlow()
 
-    state.handleDateChange('end', '2026-07-20')
-    state.handleDateChange('start', '2026-07-25')
+    state.handleDateChange({ start: '2026-07-20', end: '2026-07-25' })
 
-    expect(state.selectedStartDate.value).toBe('2026-07-25')
+    expect(state.selectedStartDate.value).toBe('2026-07-20')
     expect(state.selectedEndDate.value).toBe('2026-07-25')
-    expect(state.queryParams.start_date).toBe('2026-07-25')
+    expect(state.queryParams.start_date).toBe('2026-07-20')
     expect(state.queryParams.end_date).toBe('2026-07-25')
-    expect(mocks.handleSearch).toHaveBeenCalledTimes(2)
+    expect(mocks.handleSearch).toHaveBeenCalledTimes(1)
   })
 
   it('重設篩選清除帳戶、類型與日期，但保留分頁結構', () => {

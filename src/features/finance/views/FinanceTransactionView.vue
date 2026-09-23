@@ -20,8 +20,6 @@ const {
   transactionTypeFilterOptions,
   selectedStartDate,
   selectedEndDate,
-  pickerPlacement,
-  pickerPopperOptions,
   handleDateChange,
   resetFilters,
 } = useFinanceTransactionPageFlow()
@@ -75,68 +73,15 @@ const {
         </div>
       </div>
 
-      <!-- 日期區間：對齊體態紀錄自訂區間 -->
-      <div
-        class="mt-3 mx-auto max-w-md bg-gray-50/50 dark:bg-zinc-900/30 rounded-[20px] p-1.5 border border-dashed border-gray-200 dark:border-zinc-700/50"
-      >
-        <div class="flex items-center gap-2 p-1">
-          <div class="relative flex-1 group h-10">
-            <div
-              aria-hidden="true"
-              class="absolute inset-0 bg-white dark:bg-zinc-800 rounded-xl ring-1 ring-gray-200 dark:ring-zinc-700 flex items-center justify-center px-2 gap-1.5 pointer-events-none"
-            >
-              <el-icon class="text-gray-400 shrink-0"><i-ep-calendar /></el-icon>
-              <span
-                class="text-[11px] sm:text-xs font-bold text-gray-700 dark:text-gray-200 font-mono summary-date-picker-label"
-                >{{ selectedStartDate || '開始日期' }}</span
-              >
-            </div>
-            <el-date-picker
-              aria-label="篩選開始日期"
-              :model-value="selectedStartDate || undefined"
-              type="date"
-              format="YYYY-MM-DD"
-              value-format="YYYY-MM-DD"
-              :clearable="false"
-              :editable="false"
-              :placement="pickerPlacement"
-              :teleported="true"
-              :popper-options="pickerPopperOptions"
-              class="summary-date-picker-trigger"
-              @update:model-value="handleDateChange('start', String($event ?? ''))"
-            />
-          </div>
-
-          <div class="text-gray-300 font-bold">~</div>
-
-          <div class="relative flex-1 group h-10">
-            <div
-              aria-hidden="true"
-              class="absolute inset-0 bg-white dark:bg-zinc-800 rounded-xl ring-1 ring-gray-200 dark:ring-zinc-700 flex items-center justify-center px-2 gap-1.5 pointer-events-none"
-            >
-              <el-icon class="text-gray-400 shrink-0"><i-ep-calendar /></el-icon>
-              <span
-                class="text-[11px] sm:text-xs font-bold text-gray-700 dark:text-gray-200 font-mono summary-date-picker-label"
-                >{{ selectedEndDate || '結束日期' }}</span
-              >
-            </div>
-            <el-date-picker
-              aria-label="篩選結束日期"
-              :model-value="selectedEndDate || undefined"
-              type="date"
-              format="YYYY-MM-DD"
-              value-format="YYYY-MM-DD"
-              :clearable="false"
-              :editable="false"
-              :placement="pickerPlacement"
-              :teleported="true"
-              :popper-options="pickerPopperOptions"
-              class="summary-date-picker-trigger"
-              @update:model-value="handleDateChange('end', String($event ?? ''))"
-            />
-          </div>
-        </div>
-      </div>
+      <!-- 日期區間 -->
+      <BaseDateRangePicker
+        class="mt-3"
+        :start-date="selectedStartDate"
+        :end-date="selectedEndDate"
+        start-aria-label="篩選開始日期"
+        end-aria-label="篩選結束日期"
+        @change="handleDateChange"
+      />
 
       <!-- 重設按鈕：手機置中，桌機靠右 -->
       <div class="mt-3 flex justify-center sm:justify-end">

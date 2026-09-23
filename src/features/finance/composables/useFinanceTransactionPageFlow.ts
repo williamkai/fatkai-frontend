@@ -1,10 +1,6 @@
 import type { ComputedRef, Ref } from 'vue'
 
-import {
-  useResponsiveDatePickerPlacement,
-  type DatePickerPopperOptions,
-} from '@/composables/useResponsiveDatePickerPlacement'
-import { clampYmdRangeOnChange } from '@/core/utils/date'
+import type { YmdDateRange } from '@/core/utils/date'
 import type {
   AccountItem,
   CategoryItem,
@@ -45,9 +41,8 @@ export interface UseFinanceTransactionPageFlowReturn {
   transactionTypeFilterOptions: TransactionTypeFilterOption[]
   selectedStartDate: Ref<string>
   selectedEndDate: Ref<string>
-  pickerPlacement: ComputedRef<'bottom' | 'bottom-start'>
-  pickerPopperOptions: DatePickerPopperOptions
-  handleDateChange: (type: 'start' | 'end', value: string) => void
+  /** 收 BaseDateRangePicker 夾齊後的完整區間，立即套用查詢 */
+  handleDateChange: (range: YmdDateRange) => void
   resetFilters: () => void
 }
 
@@ -117,7 +112,6 @@ export function useFinanceTransactionPageFlow(): UseFinanceTransactionPageFlowRe
 
   const selectedStartDate = ref('')
   const selectedEndDate = ref('')
-  const { pickerPlacement, pickerPopperOptions } = useResponsiveDatePickerPlacement()
 
   const applyDateFilter = (): void => {
     queryParams.start_date = selectedStartDate.value || undefined
@@ -125,14 +119,9 @@ export function useFinanceTransactionPageFlow(): UseFinanceTransactionPageFlowRe
     handleSearch()
   }
 
-  const handleDateChange = (type: 'start' | 'end', value: string): void => {
-    const next = clampYmdRangeOnChange(
-      { start: selectedStartDate.value, end: selectedEndDate.value },
-      type,
-      value,
-    )
-    selectedStartDate.value = next.start
-    selectedEndDate.value = next.end
+  const handleDateChange = (range: YmdDateRange): void => {
+    selectedStartDate.value = range.start
+    selectedEndDate.value = range.end
     applyDateFilter()
   }
 
@@ -167,8 +156,6 @@ export function useFinanceTransactionPageFlow(): UseFinanceTransactionPageFlowRe
     transactionTypeFilterOptions,
     selectedStartDate,
     selectedEndDate,
-    pickerPlacement,
-    pickerPopperOptions,
     handleDateChange,
     resetFilters,
   }
