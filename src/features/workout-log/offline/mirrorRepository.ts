@@ -2,9 +2,9 @@
  * `workout_session_mirror` 表的 CRUD 包裝——本地永久鏡像。跟 body-metric/diet-log 同一套慣例，
  * 差別只在這裡每一列連同 `sets` 陣列整包讀寫（session 是不可切分的同步單位，見 offline/types.ts）。
  */
-import { offlineDb } from '@/core/offline/db'
-import { createDraftDeleteHelper } from '@/core/offline/createDraftDeleteHelper'
-import { createMirrorTableHelpers } from '@/core/offline/createMirrorTableHelpers'
+import { offlineDb } from '@/offline/storage/db'
+import { createDraftDeleteHelper } from '@/offline/mirror/createDraftDeleteHelper'
+import { createMirrorTableHelpers } from '@/offline/mirror/createMirrorTableHelpers'
 
 import type {
   OfflineWorkoutSessionInput,

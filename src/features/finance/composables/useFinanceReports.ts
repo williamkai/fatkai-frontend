@@ -1,5 +1,5 @@
 import { toTpeCalendarDateYmd } from '@/core/utils/date'
-import { localIdFromClientUuid } from '@/core/offline/localId'
+import { localIdFromClientUuid } from '@/offline/storage/localId'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { financeReportAPI } from '../api'
 import { listCategories as listLocalCategories } from '../offline/categoryRepository'

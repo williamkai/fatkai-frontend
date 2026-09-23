@@ -17,8 +17,8 @@ import type { SystemModuleCode } from '@/core/types'
 import { useAuthStore } from '@/stores/auth'
 import { useServerAvailabilityStore } from '@/stores/serverAvailability'
 import { useSyncSettingsStore } from '@/stores/syncSettings'
-import { useIsPwaStandalone } from './useIsPwaStandalone'
-import { useLocalMirrorPreference } from './useLocalMirrorPreference'
+import { useIsPwaStandalone } from '@/core/device/useIsPwaStandalone'
+import { useLocalMirrorPreference } from '@/offline/mode/useLocalMirrorPreference'
 
 export type ModuleAccessMode = 'local_only_forced' | 'local_only_by_choice' | 'synced'
 

@@ -4,7 +4,7 @@
 import type { ApiResponse } from '@/core/types'
 import type { AxiosError } from 'axios'
 
-import { isPwaStandaloneNow } from '@/core/offline/useIsPwaStandalone'
+import { isPwaStandaloneNow } from '@/core/device/useIsPwaStandalone'
 import { defaultMessageBoxAlertOptions } from '@/core/ui/messageBoxDefaults'
 
 export const SILENT_CODES = ['RES_NOT_FOUND', 'AUTH_TOKEN_EXPIRED', 'AUTH_FAILED'] as const

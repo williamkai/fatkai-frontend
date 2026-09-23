@@ -29,7 +29,7 @@ const ElConfigProviderStub = defineComponent({
 describe('App', () => {
   beforeEach(() => {
     // useAppBootstrapSync() 會在掛載時讀 authStore.isLoggedIn（登入狀態轉換時補觸發同步檢查，
-    // 見 core/offline/useAppBootstrapSync.ts），需要有活躍的 Pinia 才不會噴 getActivePinia() 錯誤。
+    // 見 offline/sync/useAppBootstrapSync.ts），需要有活躍的 Pinia 才不會噴 getActivePinia() 錯誤。
     setActivePinia(createPinia())
     mocks.useRouteSeoSync.mockClear()
   })

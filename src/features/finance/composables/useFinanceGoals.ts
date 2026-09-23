@@ -1,6 +1,6 @@
 import { liveQuery, type Subscription } from 'dexie'
 
-import { offlineDb } from '@/core/offline/db'
+import { offlineDb } from '@/offline/storage/db'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { confirmAndDelete } from '@/core/ui/confirmDelete'
 import { financeGoalAPI } from '../api'
@@ -23,7 +23,7 @@ import {
 } from '../offline/goalRepository'
 import { computeGoalProgressPercentage } from '../offline/linkedGoalSync'
 import { toGoalMirrorRecord } from '../offline/pullSync'
-import { localIdFromClientUuid } from '@/core/offline/localId'
+import { localIdFromClientUuid } from '@/offline/storage/localId'
 import type { FinanceGoalMirrorRecord } from '../offline/types'
 import type { CreateGoalData, GoalItem, GoalQueryParams, UpdateGoalData } from '../types'
 import { useFinanceAccessMode } from './useFinanceAccessMode'

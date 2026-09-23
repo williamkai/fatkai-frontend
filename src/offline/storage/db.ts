@@ -2,7 +2,7 @@
  * 全站唯一的 Dexie（IndexedDB）實例。Dexie 慣例是單一 db 檔集中宣告所有表的 schema
  * 版本，之後 Note／WorkoutSession／DietLog 等 pilot 加表時，在這裡 `version(n+1)` 累加即可。
  *
- * Row 型別以 `import type` 從各 feature 引入——僅型別、零執行期耦合，是 core 唯一
+ * Row 型別以 `import type` 從各 feature 引入——僅型別、零執行期耦合，是 offline 層唯一
  * 允許的對 feature 反向依賴，用來讓 Dexie table 保有型別推斷。
  */
 import Dexie, { type Table } from 'dexie'

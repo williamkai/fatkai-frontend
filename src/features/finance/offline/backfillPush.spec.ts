@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { offlineDb } from '@/core/offline/db'
+import { offlineDb } from '@/offline/storage/db'
 import { createAccount } from './accountRepository'
 import { backfillPushToServer } from './backfillPush'
 import { createBudget } from './budgetRepository'

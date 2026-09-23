@@ -97,13 +97,14 @@ src/
 ├── config/                # 全站靜態設定：站點資訊、模組文案、導覽選單、輸入精度
 ├── core/
 │   ├── http/              # Axios、錯誤處理、回應處理
-│   ├── offline/           # Dexie Local Mirror、PWA/連線偵測、同步協調
+│   ├── device/            # 連線狀態、PWA standalone 偵測（純瀏覽器 API）
 │   ├── router/            # 純路由守衛邏輯
 │   ├── ui/                # 共用回饋訊息輔助函式
 │   ├── utils/              # 純工具函式
 │   └── types.ts
 ├── features/              # 產品功能邊界
 ├── layouts/               # MainLayout、AdminLayout、BlankLayout
+├── offline/               # App 層離線子系統：mode／storage／sync／mirror
 ├── router/index.ts        # feature 路由組裝與 beforeEach
 └── stores/                # auth、theme、noteReader
 ```
@@ -133,11 +134,8 @@ features/<name>/
 | `core/http/errors.ts` | 前端 `AppError` 契約 |
 | `core/types.ts` | 共用型別：Role、Module、分頁、RouteMeta |
 | `core/router/navigationGuard.ts` | 純函式 `evaluateRouteAccess` 與 `mergeRouteMetaFromMatched`；同時負責 PWA 專屬的同步偏好新手引導導頁 |
-| `core/offline/db.ts` | Dexie 資料庫與各 feature Local Mirror 的資料表結構 |
-| `core/offline/useModuleSyncMode.ts` | 每個模組的 `local_only_forced` / `local_only_by_choice` / `synced` 三態判斷 |
-| `core/offline/useLocalMirrorPreference.ts` | 裝置層級、感知 PWA 狀態的 `shouldUseLocalMirror` |
-| `core/offline/useOnlineStatus.ts` | 響應式的 `navigator.onLine` 包裝 |
-| `core/offline/syncOrchestrator.ts` | 重新連線時協調各模組先 push 後 pull |
+| `core/device/useOnlineStatus.ts` | 響應式的 `navigator.onLine` 包裝 |
+| `core/device/useIsPwaStandalone.ts` | PWA standalone 偵測（`isPwaStandaloneNow` 供 router 與錯誤處理同步判斷） |
 | `core/utils/date.ts` | 日期時間工具函式 |
 | `core/utils/iconDisplay.ts` | 判斷字串該不該當圖片渲染 |
 | `core/ui/messageBoxDefaults.ts` | 共用對話框預設值 |
@@ -158,6 +156,17 @@ features/<name>/
 | `config/navigation/menuConfig.ts` | 導覽選單單一事實來源（registry＋各介面分群） |
 | `config/navigation/navIcons.ts` | 導覽項目圖示／副標題對照 |
 | `config/navigation/types.ts` | `MenuItem`／`MenuLeafItem`／`MenuGroupItem` |
+
+## 離線子系統
+
+`src/offline/` 是 App 層的離線／同步子系統，可依賴 `stores/`；對 feature 只允許 type-only import（各 feature 透過 `offline/registerSync.ts` 反向註冊）。
+
+| 路徑 | 負責範圍 |
+|---|---|
+| `offline/mode/` | 判斷該走線上或本機：`useModuleSyncMode`（三態）、`useLocalMirrorPreference` |
+| `offline/storage/` | Dexie 單例 `db.ts`、`localId`、`profileSnapshotCache`、換使用者時的 `localMirrorOwnership` |
+| `offline/sync/` | `syncOrchestrator`（先 push 後 pull）、`useAppBootstrapSync`、`pullSyncCursor`、`syncStatusApi` |
+| `offline/mirror/` | 各 feature 共用的 mirror 樣板工廠：`createMirrorTableHelpers`、`createCatalogOfflineStack`、`useMirrorSyncPwaGated` 等 |
 
 ## 離線／本機優先架構
 

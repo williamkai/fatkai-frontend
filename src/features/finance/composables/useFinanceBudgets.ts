@@ -1,6 +1,6 @@
 import { liveQuery, type Subscription } from 'dexie'
 
-import { offlineDb } from '@/core/offline/db'
+import { offlineDb } from '@/offline/storage/db'
 import { confirmAndDelete } from '@/core/ui/confirmDelete'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { financeBudgetAPI } from '../api'
@@ -18,7 +18,7 @@ import {
   listCategories as listLocalCategories,
 } from '../offline/categoryRepository'
 import { toBudgetMirrorRecord } from '../offline/pullSync'
-import { localIdFromClientUuid } from '@/core/offline/localId'
+import { localIdFromClientUuid } from '@/offline/storage/localId'
 import type {
   FinanceBudgetMirrorRecord,
   FinanceTransactionMirrorRecord,

@@ -8,7 +8,7 @@ import { SystemModuleCode } from '@/core/types'
 import { useAuthStore } from '@/stores/auth'
 import { useServerAvailabilityStore } from '@/stores/serverAvailability'
 import { useSyncSettingsStore } from '@/stores/syncSettings'
-import { useModuleSyncMode, type UseModuleSyncModeReturn } from './useModuleSyncMode'
+import { useModuleSyncMode, type UseModuleSyncModeReturn } from '@/offline/mode/useModuleSyncMode'
 
 const mocks = vi.hoisted(() => ({
   // 純物件（非 Vue ref）：mount 前設定初始值即可，見 useLocalMirrorPreference.spec.ts 的同類註解。
@@ -18,10 +18,10 @@ const mocks = vi.hoisted(() => ({
   isPwaStandalone: { value: true },
 }))
 
-vi.mock('./useLocalMirrorPreference', () => ({
+vi.mock('@/offline/mode/useLocalMirrorPreference', () => ({
   useLocalMirrorPreference: () => ({ shouldUseLocalMirror: mocks.shouldUseLocalMirror }),
 }))
-vi.mock('./useIsPwaStandalone', () => ({
+vi.mock('@/core/device/useIsPwaStandalone', () => ({
   useIsPwaStandalone: () => ({ isPwaStandalone: mocks.isPwaStandalone }),
 }))
 

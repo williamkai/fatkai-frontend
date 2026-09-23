@@ -6,7 +6,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 
 import { defaultMessageBoxAlertOptions } from '@/core/ui/messageBoxDefaults'
 import { evaluateRouteAccess, mergeRouteMetaFromMatched } from '@/core/router/navigationGuard'
-import { isPwaStandaloneNow } from '@/core/offline/useIsPwaStandalone'
+import { isPwaStandaloneNow } from '@/core/device/useIsPwaStandalone'
 import { useLocalMirrorPreferenceStore } from '@/stores/localMirrorPreference'
 import { SystemModuleCode, UserRole } from '@/core/types'
 

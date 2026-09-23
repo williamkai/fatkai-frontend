@@ -24,7 +24,7 @@ vi.mock('@/features/auth/api', () => ({
   },
 }))
 
-vi.mock('@/core/offline/profileSnapshotCache', () => ({
+vi.mock('@/offline/storage/profileSnapshotCache', () => ({
   writeProfileSnapshot: mocks.writeProfileSnapshot,
 }))
 

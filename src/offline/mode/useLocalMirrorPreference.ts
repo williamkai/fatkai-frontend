@@ -9,7 +9,7 @@ import {
   useLocalMirrorPreferenceStore,
   type LocalMirrorPreference,
 } from '@/stores/localMirrorPreference'
-import { useIsPwaStandalone } from './useIsPwaStandalone'
+import { useIsPwaStandalone } from '@/core/device/useIsPwaStandalone'
 
 export interface UseLocalMirrorPreferenceReturn {
   isPwaStandalone: Ref<boolean>

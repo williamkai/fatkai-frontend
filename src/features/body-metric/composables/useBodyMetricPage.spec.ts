@@ -6,7 +6,7 @@ import piniaPluginPersistedstate from 'pinia-plugin-persistedstate'
 import { defineComponent, h, ref, type Ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { offlineDb } from '@/core/offline/db'
+import { offlineDb } from '@/offline/storage/db'
 import { ActivityLevel, SystemModuleCode } from '@/core/types'
 import { useAuthStore } from '@/stores/auth'
 import { useSyncSettingsStore } from '@/stores/syncSettings'
@@ -38,7 +38,7 @@ vi.mock('./useBodyMetric', () => ({
   useBodyMetric: mocks.useBodyMetric,
 }))
 
-vi.mock('@/core/offline/useModuleSyncMode', () => ({
+vi.mock('@/offline/mode/useModuleSyncMode', () => ({
   useModuleSyncMode: () => ({ shouldReadLocalMirror: mocks.shouldUseLocalMirror }),
 }))
 
@@ -61,15 +61,15 @@ vi.mock('../offline/pullSync', async (importOriginal) => {
   }
 })
 
-vi.mock('@/core/offline/useOnlineStatus', () => ({
+vi.mock('@/core/device/useOnlineStatus', () => ({
   useOnlineStatus: () => ({ isOnline: isOnlineRef }),
 }))
 
-vi.mock('@/core/offline/useIsPwaStandalone', () => ({
+vi.mock('@/core/device/useIsPwaStandalone', () => ({
   useIsPwaStandalone: () => ({ isPwaStandalone: isPwaStandaloneRef }),
 }))
 
-vi.mock('@/core/offline/profileSnapshotCache', () => ({
+vi.mock('@/offline/storage/profileSnapshotCache', () => ({
   readProfileSnapshot: vi.fn().mockResolvedValue({
     userUuid: 'u-1',
     gender: 'M',

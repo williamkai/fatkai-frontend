@@ -26,7 +26,7 @@ vi.mock('@/features/exercise-library/composables/useExerciseList', () => ({
   useExerciseList: () => mocks.useExerciseList(),
 }))
 
-vi.mock('@/core/offline/useModuleSyncMode', () => ({
+vi.mock('@/offline/mode/useModuleSyncMode', () => ({
   useModuleSyncMode: () => ({ shouldReadLocalMirror: mocks.shouldUseLocalMirror }),
 }))
 

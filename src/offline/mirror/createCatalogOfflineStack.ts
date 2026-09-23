@@ -16,12 +16,12 @@ import type { Table } from 'dexie'
 import { AppError } from '@/core/http/errors'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import type { ApiResponse, PaginatedData, SystemModuleCode } from '@/core/types'
-import { createMirrorTableHelpers } from './createMirrorTableHelpers'
-import { createPagedPullSync, type ApplyItemOutcome } from './pullSyncCursor'
-import { localIdFromClientUuid } from './localId'
-import { resolveServerIdByClientUuid } from './resolveServerIdByClientUuid'
-import { useIsPwaStandalone } from './useIsPwaStandalone'
-import { useOnlineStatus } from './useOnlineStatus'
+import { createMirrorTableHelpers } from '@/offline/mirror/createMirrorTableHelpers'
+import { createPagedPullSync, type ApplyItemOutcome } from '@/offline/sync/pullSyncCursor'
+import { localIdFromClientUuid } from '@/offline/storage/localId'
+import { resolveServerIdByClientUuid } from '@/offline/sync/resolveServerIdByClientUuid'
+import { useIsPwaStandalone } from '@/core/device/useIsPwaStandalone'
+import { useOnlineStatus } from '@/core/device/useOnlineStatus'
 
 export interface CatalogMirrorRecord<S extends string> {
   clientUuid: string

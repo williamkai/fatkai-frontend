@@ -7,7 +7,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { bottomTabGroups, buildMenuGroups } from '@/config/navigation/menuConfig'
-import { useIsPwaStandalone } from '@/core/offline/useIsPwaStandalone'
+import { useIsPwaStandalone } from '@/core/device/useIsPwaStandalone'
 // 假設您有對應的 store 與 composable
 import { useAuth } from '@/features/auth/composables/useAuth'
 import type { BottomNavSheetAction } from './BottomNavSheet.vue'

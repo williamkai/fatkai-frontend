@@ -7,7 +7,7 @@ import { useLocalMirrorPreferenceStore } from '@/stores/localMirrorPreference'
 import {
   useLocalMirrorPreference,
   type UseLocalMirrorPreferenceReturn,
-} from './useLocalMirrorPreference'
+} from '@/offline/mode/useLocalMirrorPreference'
 
 // 純物件（非真正的 Vue ref）：這裡只需要「mount 前設定初始值」，composable 內部的
 // computed() 只在 mount 時讀一次 .value，不需要真正的響應性即可涵蓋這份測試的斷言。
@@ -15,7 +15,7 @@ const mocks = vi.hoisted(() => ({
   isPwaStandalone: { value: false },
 }))
 
-vi.mock('./useIsPwaStandalone', () => ({
+vi.mock('@/core/device/useIsPwaStandalone', () => ({
   useIsPwaStandalone: () => ({ isPwaStandalone: mocks.isPwaStandalone }),
 }))
 

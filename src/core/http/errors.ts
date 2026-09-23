@@ -31,7 +31,7 @@ export class AppError extends Error {
 const GATEWAY_DOWN_STATUSES = [502, 503, 504]
 
 /** 判斷這個錯誤是不是「伺服器連不上」：完全沒收到回應（DNS 失敗／連線被拒絕／逾時，status 0），
- *  或收到閘道回報的服務不可用。供離線降級判斷（core/offline/useModuleSyncMode.ts 的讀取分流、
+ *  或收到閘道回報的服務不可用。供離線降級判斷（offline/mode/useModuleSyncMode.ts 的讀取分流、
  *  各 Cloud-Synced 模組寫入路徑的斷線 fallback）共用，避免同一個判斷條件在多處各自維護一份。 */
 export function isServerUnreachable(error: unknown): boolean {
   return (

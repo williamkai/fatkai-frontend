@@ -1,6 +1,6 @@
 import type { ComputedRef } from 'vue'
 import { buildMenuGroups, desktopNavGroups } from '@/config/navigation/menuConfig'
-import { useIsPwaStandalone } from '@/core/offline/useIsPwaStandalone'
+import { useIsPwaStandalone } from '@/core/device/useIsPwaStandalone'
 import type { MenuItem, MenuLeafItem } from '@/config/navigation/types'
 
 /**

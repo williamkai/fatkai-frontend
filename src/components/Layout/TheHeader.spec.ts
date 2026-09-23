@@ -22,7 +22,7 @@ vi.mock('@/stores/auth', () => ({
   }),
 }))
 
-vi.mock('@/core/offline/useIsPwaStandalone', () => ({
+vi.mock('@/core/device/useIsPwaStandalone', () => ({
   useIsPwaStandalone: () => ({ isPwaStandalone: { value: false } }),
 }))
 

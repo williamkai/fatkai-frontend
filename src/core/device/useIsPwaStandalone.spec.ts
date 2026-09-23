@@ -5,7 +5,7 @@ import {
   isPwaStandaloneNow,
   useIsPwaStandalone,
   type UseIsPwaStandaloneReturn,
-} from './useIsPwaStandalone'
+} from '@/core/device/useIsPwaStandalone'
 
 interface MatchMediaController {
   listeners: Set<(e: MediaQueryListEvent) => void>

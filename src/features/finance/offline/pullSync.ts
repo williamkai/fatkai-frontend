@@ -1,6 +1,6 @@
 /**
  * Pull sync：把伺服器上有異動（含已關閉/刪除）的資料分頁抓回來，寫進本地鏡像。同一套「整輪成功才
- * 保存完成游標」邏輯，見 core/offline/pullSyncCursor.ts 與 body-metric 的 pullSync.ts。Account／
+ * 保存完成游標」邏輯，見 offline/sync/pullSyncCursor.ts 與 body-metric 的 pullSync.ts。Account／
  * Category／Budget／Goal／Transaction 五個子項目全部接上這條路徑，各自獨立游標與互斥鎖。
  *
  * 帳戶的「關閉」（POST /accounts/{id}/close）跟一般刪除是同一套後端機制（設定 deleted_at），
@@ -9,8 +9,8 @@
  * （見 accountRepository.ts），已同步的帳戶「關閉」等同從本機鏡像消失，「重新啟用」則等同下次
  * 同步時又重新出現。
  */
-import { offlineDb } from '@/core/offline/db'
-import { createPagedPullSync, type ApplyItemOutcome } from '@/core/offline/pullSyncCursor'
+import { offlineDb } from '@/offline/storage/db'
+import { createPagedPullSync, type ApplyItemOutcome } from '@/offline/sync/pullSyncCursor'
 
 import {
   financeAccountAPI,

@@ -19,7 +19,7 @@ const mocks = vi.hoisted(() => ({
 
 const isOnlineRef: Ref<boolean> = ref(true)
 
-vi.mock('@/core/offline/useOnlineStatus', () => ({
+vi.mock('@/core/device/useOnlineStatus', () => ({
   useOnlineStatus: () => ({ isOnline: isOnlineRef }),
 }))
 

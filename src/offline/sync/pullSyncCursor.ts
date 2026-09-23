@@ -8,7 +8,7 @@
  */
 import { AppError } from '@/core/http/errors'
 import type { ApiResponse, PaginatedData } from '@/core/types'
-import { offlineDb } from './db'
+import { offlineDb } from '@/offline/storage/db'
 
 /** 本輪同步不完整（分頁請求失敗，或任一筆項目因本機有未上傳草稿／依賴尚未同步而被跳過）；
  *  status 刻意不用 0 或 502/503/504，避免被 isServerUnreachable() 誤判成斷線而略過真正的錯誤訊息。 */

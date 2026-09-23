@@ -2,7 +2,7 @@
 import type { Ref } from 'vue'
 
 import { MODULE_NAME_MAP } from '@/config/modules'
-import { useIsPwaStandalone } from '@/core/offline/useIsPwaStandalone'
+import { useIsPwaStandalone } from '@/core/device/useIsPwaStandalone'
 import { SystemModuleCode } from '@/core/types'
 import { useBodyMetricSync } from '@/features/body-metric/composables/useBodyMetricSync'
 import { useDietLogSync } from '@/features/diet-log/composables/useDietLogSync'

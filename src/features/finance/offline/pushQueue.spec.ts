@@ -3,7 +3,7 @@ import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AppError } from '@/core/http/errors'
-import { offlineDb } from '@/core/offline/db'
+import { offlineDb } from '@/offline/storage/db'
 import { createAccount, getByClientUuid as getAccountByClientUuid } from './accountRepository'
 import { createBudget } from './budgetRepository'
 import { createCategory } from './categoryRepository'

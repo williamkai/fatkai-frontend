@@ -94,7 +94,7 @@ vi.mock('@/core/ui/confirmDelete', () => ({
   confirmAndDelete: mocks.confirmAndDelete,
 }))
 
-vi.mock('@/core/offline/useModuleSyncMode', () => ({
+vi.mock('@/offline/mode/useModuleSyncMode', () => ({
   useModuleSyncMode: () => ({ shouldReadLocalMirror: mocks.shouldUseLocalMirror }),
 }))
 

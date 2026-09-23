@@ -14,7 +14,7 @@
  * useFinanceAccessMode.ts 的模式說明。PWA standalone 裝置在 synced 狀態下，`registerSync.ts`
  * 已把 5 個子項目掛進 syncOrchestrator 的 pull-sync，本機快照會持續跟著伺服器異動更新。
  */
-import { offlineDb } from '@/core/offline/db'
+import { offlineDb } from '@/offline/storage/db'
 import {
   financeAccountAPI,
   financeBudgetAPI,

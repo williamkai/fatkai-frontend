@@ -4,8 +4,8 @@
  * 食物庫特有的欄位映射、API 物件、搜尋條件。同資料夾的 mirrorRepository.ts／pushQueue.ts／
  * pullSync.ts 與 composables/useFoodCatalogSync.ts 只重新匯出這裡組裝好的成員。
  */
-import { createCatalogOfflineStack } from '@/core/offline/createCatalogOfflineStack'
-import { offlineDb } from '@/core/offline/db'
+import { createCatalogOfflineStack } from '@/offline/mirror/createCatalogOfflineStack'
+import { offlineDb } from '@/offline/storage/db'
 import { SystemModuleCode } from '@/core/types'
 import { foodItemAPI } from '../api'
 import type { CreateFoodData, FoodItem, FoodSyncItem } from '../types'

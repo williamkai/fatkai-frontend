@@ -7,7 +7,7 @@
  */
 import type { UserProfile } from '@/features/user/types'
 
-import { offlineDb, type ProfileSnapshotRecord } from './db'
+import { offlineDb, type ProfileSnapshotRecord } from '@/offline/storage/db'
 
 /** profile 為 null（理論上不應發生於已登入使用者）時略過，保留既有快取，避免覆蓋成全空值 */
 export async function writeProfileSnapshot(

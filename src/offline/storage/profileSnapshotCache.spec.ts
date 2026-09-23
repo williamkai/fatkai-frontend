@@ -3,8 +3,8 @@ import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import type { UserProfile } from '@/features/user/types'
-import { offlineDb } from './db'
-import { readProfileSnapshot, writeProfileSnapshot } from './profileSnapshotCache'
+import { offlineDb } from '@/offline/storage/db'
+import { readProfileSnapshot, writeProfileSnapshot } from '@/offline/storage/profileSnapshotCache'
 
 function createProfile(overrides: Partial<UserProfile> = {}): UserProfile {
   return {

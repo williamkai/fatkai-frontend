@@ -1,8 +1,8 @@
 /**
  * Pull sync：把伺服器上有異動的訓練場次（含當下 sets、含已刪除）分頁抓回來，寫進本地鏡像。同一套
- * 「整輪成功才保存完成游標」邏輯，見 core/offline/pullSyncCursor.ts 與 body-metric 的 pullSync.ts。
+ * 「整輪成功才保存完成游標」邏輯，見 offline/sync/pullSyncCursor.ts 與 body-metric 的 pullSync.ts。
  */
-import { createPagedPullSync, type ApplyItemOutcome } from '@/core/offline/pullSyncCursor'
+import { createPagedPullSync, type ApplyItemOutcome } from '@/offline/sync/pullSyncCursor'
 
 import { workoutLogAPI } from '../api'
 import type { WorkoutLogItem, WorkoutLogSyncItem } from '../types'

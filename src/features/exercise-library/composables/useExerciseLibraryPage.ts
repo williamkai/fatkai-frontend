@@ -5,7 +5,7 @@
  */
 import type { ComputedRef, Ref } from 'vue'
 
-import { useModuleSyncMode } from '@/core/offline/useModuleSyncMode'
+import { useModuleSyncMode } from '@/offline/mode/useModuleSyncMode'
 import { SystemModuleCode } from '@/core/types'
 import { confirmAndDelete } from '@/core/ui/confirmDelete'
 import { isExerciseReferencedLocally } from '@/features/workout-log/offline/mirrorRepository'

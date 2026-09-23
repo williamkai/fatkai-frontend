@@ -5,9 +5,9 @@
  * 種到真正系統分類的好處：serverId 一開始就有值，之後真的開啟同步時 backfillPush.ts 會直接跳過、
  * 不會把這些系統分類當成新的個人分類重複推送。
  */
-import { localIdFromClientUuid } from '@/core/offline/localId'
-import { offlineDb } from '@/core/offline/db'
-import { createMirrorTableHelpers } from '@/core/offline/createMirrorTableHelpers'
+import { localIdFromClientUuid } from '@/offline/storage/localId'
+import { offlineDb } from '@/offline/storage/db'
+import { createMirrorTableHelpers } from '@/offline/mirror/createMirrorTableHelpers'
 import { financeCategoryAPI } from '../api/categories'
 import { hasCategoryReference as hasBudgetCategoryReference } from './budgetRepository'
 import { DEFAULT_CATEGORIES } from './defaultCategories'

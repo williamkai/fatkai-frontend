@@ -2,8 +2,8 @@
  * `finance_budget_mirror` 表的 CRUD——Local-Only 模式的預算資料。items 整批內嵌在 record 裡，
  * 更新時有傳就整批取代（比照後端 update_budget 的 items 語意）。
  */
-import { offlineDb } from '@/core/offline/db'
-import { createMirrorTableHelpers } from '@/core/offline/createMirrorTableHelpers'
+import { offlineDb } from '@/offline/storage/db'
+import { createMirrorTableHelpers } from '@/offline/mirror/createMirrorTableHelpers'
 
 import { getCurrentPeriod } from './budgetPeriod'
 import { roundHalfUp } from '@/core/utils/numeric'

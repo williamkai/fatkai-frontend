@@ -11,8 +11,8 @@
  */
 import { computed, onMounted, ref, type ComputedRef, type Ref } from 'vue'
 
-import { useIsPwaStandalone } from './useIsPwaStandalone'
-import { useOnlineStatus } from './useOnlineStatus'
+import { useIsPwaStandalone } from '@/core/device/useIsPwaStandalone'
+import { useOnlineStatus } from '@/core/device/useOnlineStatus'
 import { isServerUnreachable } from '@/core/http/errors'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { useServerAvailabilityStore } from '@/stores/serverAvailability'

@@ -1,4 +1,4 @@
-import { localIdFromClientUuid } from '@/core/offline/localId'
+import { localIdFromClientUuid } from '@/offline/storage/localId'
 import type { FoodItem } from '../types'
 import type { FoodCatalogMirrorRecord } from './types'
 

@@ -7,7 +7,7 @@ import { defineComponent, h, ref, type Ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AppError } from '@/core/http/errors'
-import { offlineDb } from '@/core/offline/db'
+import { offlineDb } from '@/offline/storage/db'
 import { SystemModuleCode } from '@/core/types'
 import type { FoodCatalogMirrorRecord } from '@/features/food-library/offline/types'
 import { useAuthStore } from '@/stores/auth'
@@ -47,11 +47,11 @@ vi.mock('@/features/food-library/offline/pushQueue', () => ({
   resolveFoodServerId: mocks.resolveFoodServerId,
 }))
 
-vi.mock('@/core/offline/useOnlineStatus', () => ({
+vi.mock('@/core/device/useOnlineStatus', () => ({
   useOnlineStatus: () => ({ isOnline: isOnlineRef }),
 }))
 
-vi.mock('@/core/offline/useIsPwaStandalone', () => ({
+vi.mock('@/core/device/useIsPwaStandalone', () => ({
   useIsPwaStandalone: () => ({ isPwaStandalone: isPwaStandaloneRef }),
 }))
 

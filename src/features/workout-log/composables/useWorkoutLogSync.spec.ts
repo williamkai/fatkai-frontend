@@ -7,7 +7,7 @@ import { defineComponent, h, ref, type Ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AppError } from '@/core/http/errors'
-import { offlineDb } from '@/core/offline/db'
+import { offlineDb } from '@/offline/storage/db'
 import { SystemModuleCode } from '@/core/types'
 import { useAuthStore } from '@/stores/auth'
 import { useSyncSettingsStore } from '@/stores/syncSettings'
@@ -47,11 +47,11 @@ vi.mock('@/features/exercise-library/offline/pushQueue', () => ({
   resolveExerciseServerId: mocks.resolveExerciseServerId,
 }))
 
-vi.mock('@/core/offline/useOnlineStatus', () => ({
+vi.mock('@/core/device/useOnlineStatus', () => ({
   useOnlineStatus: () => ({ isOnline: isOnlineRef }),
 }))
 
-vi.mock('@/core/offline/useIsPwaStandalone', () => ({
+vi.mock('@/core/device/useIsPwaStandalone', () => ({
   useIsPwaStandalone: () => ({ isPwaStandalone: isPwaStandaloneRef }),
 }))
 

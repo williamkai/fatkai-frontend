@@ -3,8 +3,8 @@
  * current_amount／status 不是獨立儲存的真值，讀取時一律用 deriveDisplay() 從連結帳戶的
  * 即時餘額重新推導（見 linkedGoalSync.ts），這裡的 CRUD 只負責 status 的「最後手動寫入值」。
  */
-import { offlineDb } from '@/core/offline/db'
-import { createMirrorTableHelpers } from '@/core/offline/createMirrorTableHelpers'
+import { offlineDb } from '@/offline/storage/db'
+import { createMirrorTableHelpers } from '@/offline/mirror/createMirrorTableHelpers'
 
 import { buildLinkedGoalSyncUpdate, type LinkedGoalSyncUpdate } from './linkedGoalSync'
 import type {

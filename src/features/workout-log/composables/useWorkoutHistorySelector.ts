@@ -1,6 +1,6 @@
 import type { Ref } from 'vue'
 
-import { useModuleSyncMode } from '@/core/offline/useModuleSyncMode'
+import { useModuleSyncMode } from '@/offline/mode/useModuleSyncMode'
 import { SystemModuleCode } from '@/core/types'
 import { workoutLogAPI } from '../api'
 import { listMirrorRecords } from '../offline/mirrorRepository'

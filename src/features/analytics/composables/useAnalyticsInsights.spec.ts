@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { offlineDb } from '@/core/offline/db'
+import { offlineDb } from '@/offline/storage/db'
 import { SystemModuleCode } from '@/core/types'
 import type { ApiResponse } from '@/core/types'
 import type { EnergyBalanceInsightsResponse } from '../types'
@@ -41,14 +41,14 @@ vi.mock('element-plus', () => ({
   },
 }))
 
-vi.mock('@/core/offline/useModuleSyncMode', () => ({
+vi.mock('@/offline/mode/useModuleSyncMode', () => ({
   useModuleSyncMode: (code: SystemModuleCode) => ({
     shouldReadLocalMirror:
       code === SystemModuleCode.BODY_METRIC ? mocks.bodyMetricLocal : mocks.dietLogLocal,
   }),
 }))
 
-vi.mock('@/core/offline/profileSnapshotCache', () => ({
+vi.mock('@/offline/storage/profileSnapshotCache', () => ({
   readProfileSnapshot: mocks.readProfileSnapshot,
 }))
 

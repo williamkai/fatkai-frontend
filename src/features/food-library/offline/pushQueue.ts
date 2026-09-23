@@ -3,7 +3,7 @@
  * 離線建立案例 B（手打自訂食物尚未推送）呼叫 `resolveFoodServerId` 解析 server id，不需要另外
  * 掛載一個 composable 實例。實作已收斂進 catalogStack.ts（見該檔案開頭說明）。
  */
-import type { CatalogPushOutcome } from '@/core/offline/createCatalogOfflineStack'
+import type { CatalogPushOutcome } from '@/offline/mirror/createCatalogOfflineStack'
 import { foodCatalogStack } from './catalogStack'
 
 export type FoodPushOutcome = CatalogPushOutcome

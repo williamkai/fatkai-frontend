@@ -6,7 +6,7 @@
  * 全部接上這套逐筆待送出佇列模型。
  */
 import { AppError } from '@/core/http/errors'
-import { resolveServerIdByClientUuid } from '@/core/offline/resolveServerIdByClientUuid'
+import { resolveServerIdByClientUuid } from '@/offline/sync/resolveServerIdByClientUuid'
 
 import {
   financeAccountAPI,

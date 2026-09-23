@@ -1,6 +1,6 @@
 import { liveQuery, type Subscription } from 'dexie'
 
-import { offlineDb } from '@/core/offline/db'
+import { offlineDb } from '@/offline/storage/db'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { financeAccountAPI } from '../api'
 import {
@@ -15,7 +15,7 @@ import {
 } from '../offline/accountRepository'
 import { deleteGoalsLinkedToAccount as deleteLocalGoalsLinkedToAccount } from '../offline/goalRepository'
 import { toMirrorRecord } from '../offline/pullSync'
-import { localIdFromClientUuid } from '@/core/offline/localId'
+import { localIdFromClientUuid } from '@/offline/storage/localId'
 import type { FinanceAccountMirrorRecord } from '../offline/types'
 import type {
   AccountItem,

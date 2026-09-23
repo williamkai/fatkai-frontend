@@ -4,14 +4,14 @@
  * `AppError.status === 0`，不含 createOffline/updateOffline/deleteOffline——這三個操作
  * Finance 既有架構本來就直接呼叫各自 repository，不經過這層 sync composable。
  *
- * 跟 `core/offline/useMirrorSyncPwaGated.ts` 是有意拆開的兩個 factory，不是同一個 `useMirrorSync(config)`：
+ * 跟 `offline/mirror/useMirrorSyncPwaGated.ts` 是有意拆開的兩個 factory，不是同一個 `useMirrorSync(config)`：
  * 兩者的斷線判斷策略、回傳介面形狀都不同，硬塞一個 config 需要太多 optional 欄位。
  */
 import { computed, onMounted, ref, type ComputedRef, type Ref } from 'vue'
 
 import { AppError } from '@/core/http/errors'
-import type { MirrorSyncRecord } from '@/core/offline/useMirrorSyncPwaGated'
-import { useOnlineStatus } from '@/core/offline/useOnlineStatus'
+import type { MirrorSyncRecord } from '@/offline/mirror/useMirrorSyncPwaGated'
+import { useOnlineStatus } from '@/core/device/useOnlineStatus'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 
 export type { MirrorSyncRecord }

@@ -7,7 +7,7 @@
  * 這是全站唯一自動觸發背景同步的地方：各模組 useXSync.ts composable 不再各自於
  * onMounted／shouldUseOnlinePath 變動時重複觸發，避免每次進頁面都打一次 API。
  *
- * 各模組的 push/pull 函式不在這裡 import——core 對 feature 只允許 type-only 反向依賴
+ * 各模組的 push/pull 函式不在這裡 import——offline 層對 feature 只允許 type-only 反向依賴
  * （見 db.ts 開頭註解）。各 feature 改為在自己的 offline/registerSync.ts 呼叫下面的
  * registerModuleSync() 自行註冊，這裡只保有 registry 與比對邏輯。
  */
@@ -15,10 +15,10 @@ import { useAuthStore } from '@/stores/auth'
 import { useServerAvailabilityStore } from '@/stores/serverAvailability'
 import { useSyncSettingsStore } from '@/stores/syncSettings'
 import { SystemModuleCode } from '@/core/types'
-import { offlineDb } from './db'
-import { hasCompletedRepair } from './pullSyncCursor'
-import { syncStatusAPI, type SyncStatusItem } from './syncStatusApi'
-import { isPwaStandaloneNow } from './useIsPwaStandalone'
+import { offlineDb } from '@/offline/storage/db'
+import { hasCompletedRepair } from '@/offline/sync/pullSyncCursor'
+import { syncStatusAPI, type SyncStatusItem } from '@/offline/sync/syncStatusApi'
+import { isPwaStandaloneNow } from '@/core/device/useIsPwaStandalone'
 
 export interface ModuleSyncSub {
   /** 本機 sync_meta 游標鍵 */

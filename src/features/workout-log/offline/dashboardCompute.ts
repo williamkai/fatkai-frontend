@@ -4,7 +4,7 @@
  * 放在 workout-log 底下（不是 analytics）：跟後端把這個 use case 放在 fitness feature 自己的
  * use_cases/、而非跨功能 app/use_cases/，是同樣的理由——這個聚合只需要 workout-log 自己的資料。
  */
-import { localIdFromClientUuid } from '@/core/offline/localId'
+import { localIdFromClientUuid } from '@/offline/storage/localId'
 import { toTpeCalendarDateYmd } from '@/core/utils/date'
 import { roundHalfUp } from '@/core/utils/numeric'
 import type { ExerciseCatalogMirrorRecord } from '@/features/exercise-library/offline/types'

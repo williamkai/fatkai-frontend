@@ -10,8 +10,8 @@
 import { onMounted, onUnmounted, watch } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { useServerAvailabilityStore } from '@/stores/serverAvailability'
-import { useOnlineStatus } from './useOnlineStatus'
-import { checkAndSyncAllModules } from './syncOrchestrator'
+import { useOnlineStatus } from '@/core/device/useOnlineStatus'
+import { checkAndSyncAllModules } from '@/offline/sync/syncOrchestrator'
 
 /** 網路正常但伺服器連不上（見 stores/serverAvailability.ts）時的背景重試間隔；打得通的那一刻
  *  syncOrchestrator.ts::checkAndSyncAllModules() 會自己呼叫 markServerAvailable()，讓下面的

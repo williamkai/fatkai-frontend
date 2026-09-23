@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { defineComponent, h, reactive, ref, type Ref } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { SERVER_RECOVERY_RETRY_INTERVAL_MS, useAppBootstrapSync } from './useAppBootstrapSync'
+import { SERVER_RECOVERY_RETRY_INTERVAL_MS, useAppBootstrapSync } from '@/offline/sync/useAppBootstrapSync'
 
 const mocks = vi.hoisted(() => ({
   checkAndSyncAllModules: vi.fn(),
@@ -12,7 +12,7 @@ const authStoreMock = reactive({ isLoggedIn: false })
 let isOnlineRef: Ref<boolean> = ref(true)
 let isServerAvailableRef: Ref<boolean> = ref(true)
 
-vi.mock('./useOnlineStatus', () => ({
+vi.mock('@/core/device/useOnlineStatus', () => ({
   useOnlineStatus: () => ({ isOnline: isOnlineRef }),
 }))
 
@@ -28,7 +28,7 @@ vi.mock('@/stores/serverAvailability', () => ({
   }),
 }))
 
-vi.mock('./syncOrchestrator', () => ({
+vi.mock('@/offline/sync/syncOrchestrator', () => ({
   checkAndSyncAllModules: mocks.checkAndSyncAllModules,
 }))
 

@@ -2,8 +2,8 @@
  * `finance_transaction_mirror` 表的 CRUD——Local-Only 模式的交易資料，含帳戶餘額增減。
  * 帳戶／類型建立後不可修改，比照後端 update_transaction 的限制（見 finance_transaction_service.py）。
  */
-import { offlineDb } from '@/core/offline/db'
-import { createMirrorTableHelpers } from '@/core/offline/createMirrorTableHelpers'
+import { offlineDb } from '@/offline/storage/db'
+import { createMirrorTableHelpers } from '@/offline/mirror/createMirrorTableHelpers'
 
 import { getByClientUuid as getAccount, setBalance } from './accountRepository'
 import { applyCashflowDelta, applyStoredDelta } from './financeBalance'

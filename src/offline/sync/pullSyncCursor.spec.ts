@@ -2,13 +2,13 @@ import 'fake-indexeddb/auto'
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { offlineDb } from './db'
+import { offlineDb } from '@/offline/storage/db'
 import {
   createPagedPullSync,
   hasCompletedRepair,
   SyncIncompleteError,
   type ApplyItemOutcome,
-} from './pullSyncCursor'
+} from '@/offline/sync/pullSyncCursor'
 
 interface Item {
   client_uuid: string

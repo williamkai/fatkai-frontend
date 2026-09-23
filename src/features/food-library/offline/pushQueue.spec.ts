@@ -3,7 +3,7 @@ import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AppError } from '@/core/http/errors'
-import { offlineDb } from '@/core/offline/db'
+import { offlineDb } from '@/offline/storage/db'
 import { createOfflineFood } from './mirrorRepository'
 import { pushAllPendingFood, pushFoodDraft, resolveFoodServerId } from './pushQueue'
 import type { FoodCatalogMirrorRecord, OfflineFoodInput } from './types'

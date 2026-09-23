@@ -3,9 +3,9 @@
  * 從未同步過（`serverId === null`）的列，編輯／刪除一律直接原地覆寫或刪除，絕不呼叫 API；
  * 已經在鏡像裡的列一律「原地標記」為 `pending_update`/`pending_delete`，`clientUuid` 全程不變。
  */
-import { offlineDb } from '@/core/offline/db'
-import { createDraftDeleteHelper } from '@/core/offline/createDraftDeleteHelper'
-import { createMirrorTableHelpers } from '@/core/offline/createMirrorTableHelpers'
+import { offlineDb } from '@/offline/storage/db'
+import { createDraftDeleteHelper } from '@/offline/mirror/createDraftDeleteHelper'
+import { createMirrorTableHelpers } from '@/offline/mirror/createMirrorTableHelpers'
 
 import type { DietLogMirrorRecord, DietLogSyncStatus, OfflineDietLogInput } from './types'
 

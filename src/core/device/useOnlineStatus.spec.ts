@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { useOnlineStatus, type UseOnlineStatusReturn } from './useOnlineStatus'
+import { useOnlineStatus, type UseOnlineStatusReturn } from '@/core/device/useOnlineStatus'
 
 interface MountedOnlineStatus {
   state: UseOnlineStatusReturn

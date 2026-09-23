@@ -15,12 +15,12 @@ const mocks = vi.hoisted(() => ({
   warning: vi.fn(),
 }))
 
-vi.mock('@/core/offline/useLocalMirrorPreference', () => ({
+vi.mock('@/offline/mode/useLocalMirrorPreference', () => ({
   useLocalMirrorPreference: () => ({ shouldUseLocalMirror: { value: false } }),
 }))
 // 預設模擬 PWA standalone：這份測試涵蓋的 local_only_by_choice 情境本來就只該在 PWA 上出現，
 // 非 PWA 強制 synced 的行為由 useModuleSyncMode.spec.ts 獨立涵蓋。
-vi.mock('@/core/offline/useIsPwaStandalone', () => ({
+vi.mock('@/core/device/useIsPwaStandalone', () => ({
   useIsPwaStandalone: () => ({ isPwaStandalone: { value: true } }),
 }))
 vi.mock('../offline/backfillPush', () => ({

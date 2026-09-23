@@ -39,7 +39,7 @@ vi.mock('@/features/auth/composables/useAuth', () => ({
   useAuth: () => ({ logout: mocks.logout }),
 }))
 
-vi.mock('@/core/offline/useIsPwaStandalone', () => ({
+vi.mock('@/core/device/useIsPwaStandalone', () => ({
   useIsPwaStandalone: () => ({ isPwaStandalone: { value: false } }),
 }))
 

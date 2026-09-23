@@ -3,8 +3,8 @@ import 'fake-indexeddb/auto'
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h, ref, type Ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { offlineDb } from '@/core/offline/db'
-import { localIdFromClientUuid } from '@/core/offline/localId'
+import { offlineDb } from '@/offline/storage/db'
+import { localIdFromClientUuid } from '@/offline/storage/localId'
 import { AppError } from '@/core/http/errors'
 import type { ExerciseCatalogMirrorRecord } from '@/features/exercise-library/offline/types'
 import type { WorkoutSessionMirrorRecord } from '../offline/types'
@@ -39,7 +39,7 @@ const mocks = vi.hoisted(() => ({
 // 的行為（不 fallback 寫本地）另外用獨立測試涵蓋，比照 useDietLogSync.spec.ts 的做法。
 const isPwaStandaloneRef: Ref<boolean> = ref(true)
 
-vi.mock('@/core/offline/useIsPwaStandalone', () => ({
+vi.mock('@/core/device/useIsPwaStandalone', () => ({
   useIsPwaStandalone: () => ({ isPwaStandalone: isPwaStandaloneRef }),
 }))
 
@@ -73,7 +73,7 @@ vi.mock('@/core/ui/confirmDelete', () => ({
   confirmAndDelete: mocks.confirmAndDelete,
 }))
 
-vi.mock('@/core/offline/useModuleSyncMode', () => ({
+vi.mock('@/offline/mode/useModuleSyncMode', () => ({
   useModuleSyncMode: () => ({ shouldReadLocalMirror: mocks.shouldUseLocalMirror }),
 }))
 

@@ -9,7 +9,7 @@
  */
 import { useLocalMirrorPreferenceStore } from '@/stores/localMirrorPreference'
 import { useSyncSettingsStore } from '@/stores/syncSettings'
-import { offlineDb } from './db'
+import { offlineDb } from '@/offline/storage/db'
 
 const OWNER_STORAGE_KEY = 'william-local-mirror-owner'
 

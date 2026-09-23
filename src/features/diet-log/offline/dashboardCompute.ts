@@ -2,7 +2,7 @@
  * 對照後端 `app/use_cases/dashboard/get_daily_dashboard.py`，逐函式 port，供本機優先模式下
  * 由 `diet_log_mirror` 直接算出跟 API 一樣形狀的 `DailyDietDashboard`，不用打後端。
  */
-import { localIdFromClientUuid } from '@/core/offline/localId'
+import { localIdFromClientUuid } from '@/offline/storage/localId'
 import { toTpeCalendarDateYmd } from '@/core/utils/date'
 import { roundHalfUp } from '@/core/utils/numeric'
 import { MEAL_TYPE_LABEL } from '../types'

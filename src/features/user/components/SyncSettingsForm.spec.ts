@@ -24,12 +24,12 @@ const mocks = vi.hoisted(() => ({
   isPwaStandalone: { value: true },
 }))
 
-vi.mock('@/core/offline/useLocalMirrorPreference', () => ({
+vi.mock('@/offline/mode/useLocalMirrorPreference', () => ({
   useLocalMirrorPreference: () => ({ shouldUseLocalMirror: { value: false } }),
 }))
 // 元件範本直接用 `isPwaStandalone` 做 v-if，需要 Vue 自動解包的真 ref（純物件不會被
 // proxyRefs 解包，範本裡永遠是 truthy），所以每次呼叫都用當下的旗標值重新包一個 ref。
-vi.mock('@/core/offline/useIsPwaStandalone', () => ({
+vi.mock('@/core/device/useIsPwaStandalone', () => ({
   useIsPwaStandalone: () => ({ isPwaStandalone: ref(mocks.isPwaStandalone.value) }),
 }))
 

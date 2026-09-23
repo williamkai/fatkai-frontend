@@ -8,8 +8,8 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { SystemModuleCode } from '@/core/types'
 import { useLocalMirrorPreferenceStore } from '@/stores/localMirrorPreference'
 import { useSyncSettingsStore } from '@/stores/syncSettings'
-import { offlineDb } from './db'
-import { ensureLocalMirrorOwnership } from './localMirrorOwnership'
+import { offlineDb } from '@/offline/storage/db'
+import { ensureLocalMirrorOwnership } from '@/offline/storage/localMirrorOwnership'
 
 async function seedOneRow(): Promise<void> {
   await offlineDb.syncMeta.put({ module: 'bodyMetric', lastSyncedAt: '2026-01-01T00:00:00Z' })

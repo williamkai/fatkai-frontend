@@ -2,8 +2,8 @@
  * `finance_account_mirror` 表的 CRUD——Local-Only 模式的帳戶資料，正常情況下永遠不會離開這台裝置。
  * v1 範圍不含帳戶階層（parent/child、分割撥款）與預設繳款帳戶——這些是進階功能，見功能文件的已知限制。
  */
-import { offlineDb } from '@/core/offline/db'
-import { createMirrorTableHelpers } from '@/core/offline/createMirrorTableHelpers'
+import { offlineDb } from '@/offline/storage/db'
+import { createMirrorTableHelpers } from '@/offline/mirror/createMirrorTableHelpers'
 
 import type {
   FinanceAccountMirrorRecord,

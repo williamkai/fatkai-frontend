@@ -1,6 +1,6 @@
 import { liveQuery, type Subscription } from 'dexie'
 
-import { offlineDb } from '@/core/offline/db'
+import { offlineDb } from '@/offline/storage/db'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { financeCategoryAPI } from '../api'
 import {
@@ -15,7 +15,7 @@ import {
   upsertFromServer,
 } from '../offline/categoryRepository'
 import { toCategoryMirrorRecord } from '../offline/pullSync'
-import { localIdFromClientUuid } from '@/core/offline/localId'
+import { localIdFromClientUuid } from '@/offline/storage/localId'
 import type { FinanceCategoryMirrorRecord } from '../offline/types'
 import type {
   CategoryItem,

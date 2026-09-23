@@ -3,9 +3,9 @@ import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { SystemModuleCode } from '@/core/types'
-import { offlineDb } from './db'
-import { checkAndSyncAllModules, registerModuleSync } from './syncOrchestrator'
-import type { SyncStatusResponse } from './syncStatusApi'
+import { offlineDb } from '@/offline/storage/db'
+import { checkAndSyncAllModules, registerModuleSync } from '@/offline/sync/syncOrchestrator'
+import type { SyncStatusResponse } from '@/offline/sync/syncStatusApi'
 
 const mocks = vi.hoisted(() => ({
   getStatus: vi.fn(),
@@ -38,10 +38,10 @@ const mocks = vi.hoisted(() => ({
   markServerAvailable: vi.fn(),
 }))
 
-vi.mock('./syncStatusApi', () => ({
+vi.mock('@/offline/sync/syncStatusApi', () => ({
   syncStatusAPI: { getStatus: mocks.getStatus },
 }))
-vi.mock('./useIsPwaStandalone', () => ({
+vi.mock('@/core/device/useIsPwaStandalone', () => ({
   isPwaStandaloneNow: () => mocks.isPwaStandalone,
 }))
 vi.mock('@/stores/auth', () => ({

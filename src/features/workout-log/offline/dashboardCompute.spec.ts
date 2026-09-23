@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { localIdFromClientUuid } from '@/core/offline/localId'
+import { localIdFromClientUuid } from '@/offline/storage/localId'
 import type { ExerciseCatalogMirrorRecord } from '@/features/exercise-library/offline/types'
 import type { AnalyticsWorkoutAggregationParams } from '@/features/analytics/types'
 import { buildWorkoutFilterMetadata, computeWorkoutDashboard } from './dashboardCompute'

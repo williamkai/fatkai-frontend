@@ -1,5 +1,5 @@
-import { offlineDb } from '@/core/offline/db'
-import { useModuleSyncMode } from '@/core/offline/useModuleSyncMode'
+import { offlineDb } from '@/offline/storage/db'
+import { useModuleSyncMode } from '@/offline/mode/useModuleSyncMode'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { formatDateLocal } from '@/core/utils/date'
 import { SystemModuleCode } from '@/core/types'

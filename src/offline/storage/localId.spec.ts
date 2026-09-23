@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { localIdFromClientUuid } from './localId'
+import { localIdFromClientUuid } from '@/offline/storage/localId'
 
 describe('localIdFromClientUuid', () => {
   it('對同一個 clientUuid 永遠回傳同一個數字', () => {

@@ -14,8 +14,8 @@ import type {
   OfflineFoodInput,
 } from '@/features/food-library/offline/types'
 import type { FoodSyncItem } from '@/features/food-library/types'
-import { createCatalogOfflineStack, type UseCatalogSyncReturn } from './createCatalogOfflineStack'
-import { offlineDb } from './db'
+import { createCatalogOfflineStack, type UseCatalogSyncReturn } from '@/offline/mirror/createCatalogOfflineStack'
+import { offlineDb } from '@/offline/storage/db'
 
 /**
  * 這裡刻意不重用 food-library 的真實 syncErrorMessage／toApiCreateData／matchesSearch，改用一組
@@ -33,11 +33,11 @@ const mocks = vi.hoisted(() => ({
 let isOnlineRef: Ref<boolean> = ref(true)
 let isPwaStandaloneRef: Ref<boolean> = ref(true)
 
-vi.mock('./useOnlineStatus', () => ({
+vi.mock('@/core/device/useOnlineStatus', () => ({
   useOnlineStatus: () => ({ isOnline: isOnlineRef }),
 }))
 
-vi.mock('./useIsPwaStandalone', () => ({
+vi.mock('@/core/device/useIsPwaStandalone', () => ({
   useIsPwaStandalone: () => ({ isPwaStandalone: isPwaStandaloneRef }),
 }))
 

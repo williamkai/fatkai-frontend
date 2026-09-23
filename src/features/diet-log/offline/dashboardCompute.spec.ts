@@ -10,7 +10,7 @@ import {
 } from './dashboardCompute'
 import type { DietLogMirrorRecord } from './types'
 import type { DietLogItem } from '../types'
-import { localIdFromClientUuid } from '@/core/offline/localId'
+import { localIdFromClientUuid } from '@/offline/storage/localId'
 
 function mirrorRow(overrides: Partial<DietLogMirrorRecord> = {}): DietLogMirrorRecord {
   return {

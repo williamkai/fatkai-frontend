@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AppError } from '@/core/http/errors'
 import { ActivityLevel } from '@/core/types'
-import { offlineDb } from '@/core/offline/db'
+import { offlineDb } from '@/offline/storage/db'
 import { createDraft } from './mirrorRepository'
 import { pushAllPendingBodyMetric, pushBodyMetricDraft } from './pushQueue'
 import type { BodyMetricMirrorRecord, OfflineBodyMetricInput } from './types'

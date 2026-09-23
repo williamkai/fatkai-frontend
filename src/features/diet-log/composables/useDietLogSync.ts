@@ -1,7 +1,7 @@
 import {
   useMirrorSyncPwaGated,
   type UseMirrorSyncPwaGatedReturn,
-} from '@/core/offline/useMirrorSyncPwaGated'
+} from '@/offline/mirror/useMirrorSyncPwaGated'
 import { SystemModuleCode } from '@/core/types'
 import type { FoodCatalogMirrorRecord } from '@/features/food-library/offline/types'
 import { calculateOfflineDietNutrients } from '../offline/nutritionCalculator'

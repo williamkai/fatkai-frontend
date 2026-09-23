@@ -105,6 +105,7 @@ Files under `components/Base/` use the **filename as the template tag**, always 
 - `src/components/Base/`: only place things here once used by 2+ **different** features' templates; `Base*` props control appearance only, business content goes through `<slot />`.
 - `src/core/`: pure infrastructure (HTTP, errors, route guards, types, utilities) — no business semantics. Test: `core/` must not import from `stores/`, `features/`, or `config/` (sole exception: type-only `RefreshPayload` from `features/auth/types` in `core/http/request.ts`).
 - `src/config/`: app-wide static config that knows the business (site info, module/role labels, navigation menu, shared input precision). Static data + pure functions only; anything with reactive state goes to `composables/`. Constants used by a single feature stay in that feature's `constants/`.
+- `src/offline/`: app-level offline/sync subsystem (`mode/`, `storage/`, `sync/`, `mirror/`). May depend on `stores/`; toward `features/` only type-only imports — features register themselves via their own `offline/registerSync.ts`. Pure browser detection (`useOnlineStatus`, `useIsPwaStandalone`) lives in `core/device/`.
 
 ### Layer Responsibilities
 

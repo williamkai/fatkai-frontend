@@ -32,7 +32,7 @@ export const useSyncSettingsStore = defineStore(
       enabledModules.value[moduleCode] = enabled
     }
 
-    /** 換裝置使用者時呼叫（見 core/offline/localMirrorOwnership.ts）：這是純本機偏好，換人要回到預設值。 */
+    /** 換裝置使用者時呼叫（見 offline/storage/localMirrorOwnership.ts）：這是純本機偏好，換人要回到預設值。 */
     const resetToDefaults = (): void => {
       enabledModules.value = defaultEnabledModules()
     }

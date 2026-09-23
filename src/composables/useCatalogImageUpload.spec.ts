@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
   showComposableApiErrorToast: vi.fn(),
 }))
 
-vi.mock('@/core/offline/useOnlineStatus', () => ({
+vi.mock('@/core/device/useOnlineStatus', () => ({
   useOnlineStatus: () => ({ isOnline: mocks.isOnline }),
 }))
 

@@ -1,6 +1,6 @@
 import type { ComputedRef, Ref } from 'vue'
 
-import { useOnlineStatus } from '@/core/offline/useOnlineStatus'
+import { useOnlineStatus } from '@/core/device/useOnlineStatus'
 import type { ApiResponse } from '@/core/types'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { validateImageUpload } from '@/core/utils/imageUpload'
