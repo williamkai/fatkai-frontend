@@ -1,0 +1,103 @@
+/* =============================================
+   App 共用 class：表單欄位、Auth 頁表單、Summary 日期選擇器
+   ============================================= */
+
+/* 表單欄位（Dialog / Onboarding 等共用） */
+.app-form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.app-form-field__label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  letter-spacing: 0.03em;
+}
+
+.app-form-field__unit {
+  margin-left: 2px;
+  font-weight: 400;
+  opacity: 0.6;
+}
+
+.app-form-readonly {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background-color: var(--bg-input-muted);
+  border: 1px solid var(--border-color);
+}
+
+.app-form-readonly__value {
+  font-size: 14px;
+  font-weight: 600;
+  font-family: ui-monospace, monospace;
+  color: var(--text-primary);
+}
+
+.app-form-readonly__hint {
+  font-size: 11px;
+  color: var(--text-hint);
+  margin: 0;
+}
+
+/* Auth 頁：表單與輸入框 focus 色（Login / Register / Resend） */
+.app-auth-form .el-form-item {
+  margin-bottom: 0;
+}
+.app-auth-form .el-form-item__error {
+  padding-top: 4px;
+  position: static;
+}
+.el-input.app-form-input-auth .el-input__wrapper {
+  border-radius: 0.75rem;
+  padding-left: 1rem;
+}
+.el-input.app-form-input-focus-indigo .el-input__wrapper.is-focus {
+  box-shadow: 0 0 0 1px var(--ui-indigo-600) inset !important;
+}
+.el-input.app-form-input-focus-emerald .el-input__wrapper.is-focus {
+  box-shadow: 0 0 0 1px #10b981 inset !important;
+}
+.el-input.app-form-input-focus-amber .el-input__wrapper.is-focus {
+  box-shadow: 0 0 0 1px #f59e0b inset !important;
+}
+
+/* Auth 頁：次要按鈕（如 Google 登入）暗色背景，避免 EP 預設仍是白底 */
+.dark .app-auth-form .el-button:not(.el-button--primary) {
+  @apply bg-zinc-800! border-zinc-700! text-gray-200!;
+}
+.dark .app-auth-form .el-button:not(.el-button--primary):hover {
+  @apply bg-zinc-700! border-zinc-600!;
+}
+
+/* Summary 日期選擇器：可見區內隱形觸發器（DietLog / BodyMetric）
+   注意：`.summary-date-picker-trigger .el-input__wrapper` 與 element-plus/form.css 的
+   `.dark .el-input__wrapper` 權重相同，本檔必須在 element-plus/ 之前載入，維持原本的覆蓋順序。 */
+.summary-date-picker-trigger {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  opacity: 0 !important;
+  z-index: 10;
+  cursor: pointer;
+}
+.summary-date-picker-trigger .el-input__wrapper {
+  width: 100% !important;
+  height: 100% !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  padding: 0 !important;
+}
+/* 可見日期文字：YYYY-MM-DD 強制單行，窄螢幕以省略號兜底 */
+.summary-date-picker-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}

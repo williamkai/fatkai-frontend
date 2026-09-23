@@ -1,0 +1,25 @@
+/* =============================================
+   Element Plus：Tabs (.custom-tabs)
+   ============================================= */
+.custom-tabs .el-tabs__item {
+  font-weight: bold;
+  color: #9ca3af;
+}
+.custom-tabs .el-tabs__item.is-active {
+  color: var(--ui-indigo-600);
+}
+.dark .custom-tabs .el-tabs__item.is-active {
+  color: var(--ui-indigo-400);
+}
+.custom-tabs .el-tabs__active-bar {
+  background-color: var(--ui-indigo-600);
+}
+.dark .custom-tabs .el-tabs__active-bar {
+  background-color: var(--ui-indigo-400);
+}
+.custom-tabs .el-tabs__nav-wrap::after {
+  background-color: var(--border-color);
+}
+.dark .custom-tabs .el-tabs__nav-wrap::after {
+  background-color: var(--ui-zinc-700);
+}

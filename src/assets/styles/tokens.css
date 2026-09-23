@@ -1,0 +1,101 @@
+/* =============================================
+   設計 Token：主題色彩、z-index 層級、版面尺寸
+   ============================================= */
+:root {
+  /* 主題色彩 */
+  --bg-page: #f8fafc;
+  --bg-card: #ffffff;
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-hint: #9ca3af;
+  --border-color: #e2e8f0;
+  --bg-input: #ffffff;
+  --bg-input-muted: #f9fafb;
+
+  /* 調色盤：Element Plus / 第三方覆寫共用的固定色（hex 值同 Tailwind v3 zinc / indigo）。
+     刻意不用 Tailwind v4 的 --color-zinc-*：那組是 oklch，與原本的 hex 有細微色差，且未使用時不會輸出。 */
+  --ui-zinc-100: #f4f4f5;
+  --ui-zinc-200: #e4e4e7;
+  --ui-zinc-300: #d4d4d8;
+  --ui-zinc-400: #a1a1aa;
+  --ui-zinc-500: #71717a;
+  --ui-zinc-600: #52525b;
+  --ui-zinc-700: #3f3f46;
+  --ui-zinc-800: #27272a;
+  --ui-zinc-900: #18181b;
+  --ui-indigo-200: #c7d2fe;
+  --ui-indigo-300: #a5b4fc;
+  --ui-indigo-400: #818cf8;
+  --ui-indigo-500: #6366f1;
+  --ui-indigo-600: #4f46e5;
+
+  /* z-index 層級系統（由低到高）
+     App 內容層：0–99
+     Sticky / Dropdown：100–499
+     Dialog / Drawer：500–999（此區間對 el-dialog/el-drawer 實際上不生效，見下方說明）
+     MessageBox / Modal overlay：20000–20999
+     Message Toast：30000–30999
+     Tooltip：40000+
+
+     重要：el-dialog／el-drawer／el-message-box 的實際 z-index 並非由這裡的 CSS 變數決定，
+     是 Element Plus 內部 useZIndex()（JS 全域遞增計數器）在執行期算出來的 inline style，
+     基準值是 Element Plus 自己內建的預設 defaultInitialZIndex = 2000（本站的 <ElConfigProvider>
+     沒有帶 :z-index prop，所以 --z-dialog/--el-index-top 這類 CSS 變數對它們完全沒有作用）。
+     --el-index-popper 是例外：.el-popover 的 CSS 直接寫 z-index:var(--el-index-popper)，
+     所以那個變數是真的有生效。
+
+     因此：
+     - Dialog 不硬寫 z-index（element-plus/dialog.css），硬寫反而會蓋掉 Element Plus 算出來的正確值。
+     - MessageBox／Toast 用 !important 固定 z-index（element-plus/message.css），數值必須明顯大於
+       「基準 2000 + 全站累積開過幾次 overlay」的實際值，否則 el-dialog 會蓋過 el-message-box。
+       曾經發生過：--z-messagebox-overlay 舊值 1001 < 2000，開著批量授權的 el-dialog 後跳出的
+       確認 el-message-box 100% 會被蓋住，不是機率性 bug。
+  */
+  --z-dropdown: 100;
+  --z-sticky: 200;
+  --z-drawer: 500;
+  --z-dialog: 600;
+  --z-messagebox-overlay: 20001;
+  --z-message: 30000;
+  --z-tooltip: 40000;
+
+  /* App chrome（須低於 Dialog 500 / MessageBox 20000） */
+  --z-site-header: var(--z-sticky);
+  --z-nav-dropdown: 201;
+  --z-fab: 90;
+  --z-fab-panel: 91;
+  --z-admin-backdrop: 210;
+  --z-admin-topbar: 215;
+  --z-admin-sidebar: 220;
+
+  /**
+   * 主版面頁尾安全區（與 MainLayout footer 視覺高度對齊，約 py-6 + 文字 + border，略放大保險）
+   * 用於：sticky 側欄 max-height、錨點 scroll-padding，避免捲到底被擋住
+   */
+  --site-footer-safe: 7rem;
+  /**
+   * 與 `sticky top-24`（6rem）一致；側欄 max-height 必須用此值扣減，勿用 main 的 pt-32（8rem），
+   * 否則側欄會多算 2rem 高度，捲到頁底會壓進 footer 可視區。
+   */
+  --site-sticky-sidebar-top: 6rem;
+  /**
+   * BottomTabBar 的實際高度（不含 safe-area）。BottomNavSheet 的抽屜要從這個高度往上展開，
+   * 而不是蓋到螢幕最底部，才不會蓋住 tab bar；兩邊都吃這個變數，改一處就對齊。
+   */
+  --site-bottom-nav-height: 3.75rem;
+  /* 讓 Element Plus 的 z-index 對齊上面定義 */
+  --el-index-normal: var(--z-dropdown);
+  --el-index-top: var(--z-dialog);
+  --el-index-popper: var(--z-tooltip);
+}
+
+.dark {
+  --bg-page: #020617;
+  --bg-card: #0f172a;
+  --text-primary: #f1f5f9;
+  --text-secondary: #94a3b8;
+  --text-hint: var(--ui-zinc-500);
+  --border-color: #1e293b;
+  --bg-input: var(--ui-zinc-800);
+  --bg-input-muted: rgb(39 39 42 / 0.6);
+}

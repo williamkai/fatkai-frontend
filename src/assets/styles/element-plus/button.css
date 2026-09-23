@@ -1,0 +1,38 @@
+/* =============================================
+   Element Plus：Button（全域暗黑模式）
+   ============================================= */
+.dark .el-button {
+  background-color: var(--ui-zinc-800) !important;
+  border-color: var(--ui-zinc-700) !important;
+  color: var(--ui-zinc-100) !important;
+}
+.dark .el-button:hover {
+  background-color: var(--ui-zinc-700) !important;
+  border-color: var(--ui-zinc-600) !important;
+}
+.dark .el-button.is-text {
+  background-color: transparent !important;
+  border-color: transparent !important;
+}
+.dark .el-button.is-text:hover {
+  background-color: rgba(63, 63, 70, 0.5) !important;
+}
+/* 帶顏色的 button（danger / primary 等）不覆蓋 */
+.dark .el-button--primary {
+  background-color: var(--ui-indigo-600) !important;
+  border-color: var(--ui-indigo-600) !important;
+  color: #fff !important;
+}
+.dark .el-button--primary:hover {
+  background-color: var(--ui-indigo-500) !important;
+  border-color: var(--ui-indigo-500) !important;
+}
+.dark .el-button--danger {
+  background-color: #ef4444 !important;
+  border-color: #ef4444 !important;
+  color: #fff !important;
+}
+.dark .el-button--danger:hover {
+  background-color: #f87171 !important;
+  border-color: #f87171 !important;
+}

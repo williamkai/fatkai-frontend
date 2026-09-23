@@ -1,0 +1,112 @@
+/* =============================================
+   Element Plus：表單 (.app-custom-form) + 全域 Input / Select（暗黑模式）
+   ============================================= */
+
+/* ---------- .app-custom-form ---------- */
+.dark .app-custom-form .el-form-item__label {
+  color: var(--ui-zinc-200) !important;
+}
+
+/* 與下方全域規則相似，但文字色是 white（全域是 zinc-100），且包含 InputNumber 加減鈕，刻意不合併 */
+.dark .app-custom-form .el-input__wrapper,
+.dark .app-custom-form .el-select__wrapper,
+.dark .app-custom-form .el-textarea__inner,
+.dark .app-custom-form .el-input-number__decrease,
+.dark .app-custom-form .el-input-number__increase {
+  background-color: var(--ui-zinc-800) !important;
+  box-shadow: 0 0 0 1px var(--ui-zinc-700) inset !important;
+  color: white !important;
+}
+
+.dark .app-custom-form .el-input__inner,
+.dark .app-custom-form .el-select__selected-item {
+  color: white !important;
+}
+
+.dark .app-custom-form .el-input__wrapper.is-focus,
+.dark .app-custom-form .el-select__wrapper.is-focused {
+  box-shadow: 0 0 0 1px var(--ui-indigo-500) inset !important;
+}
+
+.app-custom-form .el-select__tags .el-tag,
+.app-custom-form .el-select__selected-item .el-tag {
+  background-color: #eef2ff !important;
+  border-color: var(--ui-indigo-200) !important;
+  color: #3730a3 !important;
+}
+
+.app-custom-form .el-select__tags .el-tag .el-tag__close,
+.app-custom-form .el-select__selected-item .el-tag .el-tag__close {
+  color: var(--ui-indigo-600) !important;
+}
+
+.app-custom-form .el-select__tags .el-tag .el-tag__close:hover,
+.app-custom-form .el-select__selected-item .el-tag .el-tag__close:hover {
+  background-color: var(--ui-indigo-600) !important;
+  color: #ffffff !important;
+}
+
+.dark .app-custom-form .el-select__tags .el-tag,
+.dark .app-custom-form .el-select__selected-item .el-tag {
+  background-color: rgba(99, 102, 241, 0.2) !important;
+  border-color: rgba(129, 140, 248, 0.6) !important;
+  color: var(--ui-indigo-200) !important;
+}
+
+.dark .app-custom-form .el-select__tags .el-tag .el-tag__close,
+.dark .app-custom-form .el-select__selected-item .el-tag .el-tag__close {
+  color: var(--ui-indigo-300) !important;
+}
+
+.dark .app-custom-form .el-select__tags .el-tag .el-tag__close:hover,
+.dark .app-custom-form .el-select__selected-item .el-tag .el-tag__close:hover {
+  background-color: var(--ui-indigo-500) !important;
+  color: #ffffff !important;
+}
+
+/* ---------- 全域 Input / Select（不限 .app-custom-form，所有頁面通用） ---------- */
+/* 背景與框線 */
+.dark .el-input__wrapper,
+.dark .el-select__wrapper,
+.dark .el-textarea__inner {
+  background-color: var(--ui-zinc-800) !important;
+  box-shadow: 0 0 0 1px var(--ui-zinc-700) inset !important;
+}
+
+/* 輸入文字與已選值 */
+.dark .el-input__inner,
+.dark .el-select__selected-item {
+  color: var(--ui-zinc-100) !important;
+}
+
+/* 佔位文字 */
+.dark .el-input__placeholder,
+.dark .el-select__placeholder {
+  color: var(--ui-zinc-500) !important;
+}
+
+/* Prefix / Suffix / 圖示 / Select 箭頭 */
+.dark .el-input__prefix-inner,
+.dark .el-input__suffix-inner,
+.dark .el-input__icon,
+.dark .el-select__caret,
+.dark .el-select__icon {
+  color: var(--ui-zinc-400) !important;
+}
+
+/* InputNumber（按鈕也一起套用） */
+.dark .el-input-number .el-input__wrapper {
+  background-color: var(--ui-zinc-800) !important;
+}
+
+/* DatePicker / TimePicker 摺疊框（EP 用 --el-fill-color-blank，須覆寫變數） */
+.dark .el-date-editor,
+.dark .el-time-picker {
+  --el-fill-color-blank: var(--bg-input);
+  --el-input-bg-color: var(--bg-input);
+  --el-border-color: var(--ui-zinc-700);
+  --el-border-color-hover: var(--ui-zinc-600);
+  --el-text-color-regular: var(--text-primary);
+  --el-text-color-placeholder: var(--text-hint);
+  --el-input-icon-color: var(--ui-zinc-400);
+}

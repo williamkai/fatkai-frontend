@@ -1,0 +1,24 @@
+/* =============================================
+   ApexCharts tooltip：深色模式兜底（避免白底白字）
+   .apexcharts-theme-light 那組 selector 權重較高，用來蓋過 ApexCharts 自己的 light theme 樣式。
+   ============================================= */
+.dark .apexcharts-tooltip,
+.dark .apexcharts-tooltip.apexcharts-theme-light {
+  background: var(--ui-zinc-800) !important;
+  border-color: var(--ui-zinc-700) !important;
+  color: var(--ui-zinc-200) !important;
+}
+
+.dark .apexcharts-tooltip .apexcharts-tooltip-title,
+.dark .apexcharts-tooltip.apexcharts-theme-light .apexcharts-tooltip-title {
+  background: var(--ui-zinc-700) !important;
+  border-bottom: 1px solid var(--ui-zinc-600) !important;
+  color: var(--ui-zinc-100) !important;
+}
+
+.dark .apexcharts-tooltip .apexcharts-tooltip-series-group,
+.dark .apexcharts-tooltip .apexcharts-tooltip-text,
+.dark .apexcharts-tooltip .apexcharts-tooltip-text-y-value,
+.dark .apexcharts-tooltip .apexcharts-tooltip-text-y-label {
+  color: var(--ui-zinc-200) !important;
+}

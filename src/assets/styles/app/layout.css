@@ -1,0 +1,95 @@
+/* =============================================
+   App 共用 class：外觀、z-index 堆疊、側欄、浮動按鈕
+   ============================================= */
+.app-card {
+  background-color: var(--bg-card);
+  border-color: var(--border-color);
+  color: var(--text-primary);
+  @apply border;
+}
+
+.app-text-muted {
+  color: var(--text-secondary);
+}
+
+.app-border {
+  border-color: var(--border-color);
+  @apply border;
+}
+
+/* 全站導覽／後台 chrome 堆疊（對齊 tokens.css 變數，避免魔術數字） */
+.app-z-site-header {
+  z-index: var(--z-site-header);
+}
+.app-z-nav-dropdown {
+  z-index: var(--z-nav-dropdown);
+}
+.app-z-nav-sheet {
+  z-index: var(--z-drawer);
+}
+.app-z-admin-backdrop {
+  z-index: var(--z-admin-backdrop);
+}
+.app-z-admin-sidebar {
+  z-index: var(--z-admin-sidebar);
+}
+.app-z-admin-topbar {
+  z-index: var(--z-admin-topbar);
+}
+
+/**
+ * 前台 sticky 側欄／目錄：max-height = 視窗高 − sticky 上緣 − 頁尾安全區 − 小緩衝
+ * （頂部請用 `sticky top-24` 與 --site-sticky-sidebar-top 對齊；筆記詳情與使用指南右欄共用）
+ */
+.app-sticky-sidebar-viewport {
+  max-height: calc(100vh - var(--site-sticky-sidebar-top) - var(--site-footer-safe) - 0.75rem);
+}
+
+@supports (height: 100dvh) {
+  .app-sticky-sidebar-viewport {
+    max-height: calc(100dvh - var(--site-sticky-sidebar-top) - var(--site-footer-safe) - 0.75rem);
+  }
+}
+
+/* 右下角浮動按鈕（glass / solid 共用定位）
+   手機寬度（< lg）有固定式 BottomTabBar，bottom 需額外讓開其高度，避免被蓋住；lg 以上該導覽列不顯示，改用原本的 bottom-6 */
+.app-fab-glass,
+.app-fab-solid {
+  z-index: var(--z-fab);
+  bottom: calc(1.5rem + var(--site-bottom-nav-height) + env(safe-area-inset-bottom));
+}
+
+/* 毛玻璃（多列表頁新增鈕共用） */
+.app-fab-glass {
+  @apply fixed right-4 flex h-14 w-14 items-center justify-center rounded-full border border-white/40 bg-white/20 text-gray-700 backdrop-blur-md transition-all duration-300 active:scale-95 dark:border-white/10 dark:bg-zinc-900/20 dark:text-gray-200;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.15);
+}
+.app-fab-glass:hover {
+  @apply bg-white/30 dark:bg-zinc-900/30;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+}
+
+/* 實心邊框（例：健身日記主按鈕） */
+.app-fab-solid {
+  @apply fixed right-4 flex h-14 w-14 items-center justify-center rounded-full border-2 border-gray-400 bg-white text-gray-700 shadow-md transition-all active:scale-95 dark:border-zinc-500 dark:bg-zinc-900 dark:text-gray-200;
+}
+.app-fab-solid:hover {
+  @apply border-gray-500 shadow-lg dark:border-zinc-400;
+}
+
+@media (min-width: 64rem) {
+  .app-fab-glass,
+  .app-fab-solid {
+    bottom: 1.5rem;
+  }
+}
+
+/* app-fab-glass/app-fab-solid 按鈕展開的選單面板（例如筆記、使用指南的行動版 TOC）：
+   bottom 必須疊加在按鈕（h-14 = 3.5rem）之上並留出間距，同樣要讓開 BottomTabBar 高度與
+   safe-area，否則手機版底部導覽列一出現，面板就會蓋到按鈕下方；z-index 必須高於 --z-fab，
+   否則按鈕會疊在自己展開的選單上面，蓋住重疊區域的內容。此 class 只在 lg:hidden 容器內使用，
+   桌面版該容器整個隱藏，故不需要另外覆寫 min-width: 64rem。 */
+.app-fab-panel-glass {
+  z-index: var(--z-fab-panel);
+  bottom: calc(6rem + var(--site-bottom-nav-height) + env(safe-area-inset-bottom));
+}

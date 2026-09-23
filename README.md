@@ -86,6 +86,8 @@ router.beforeEach
 ```text
 src/
 ├── assets/                # 全域 CSS 與靜態資源
+│   ├── main.css           # 樣式入口，只負責 @import 順序（順序影響覆蓋關係）
+│   └── styles/            # tokens（變數/z-index/調色盤）、base、app/、element-plus/、vendors/
 ├── components/
 │   ├── Base/              # 共用展示型元件
 │   ├── Layout/             # header 與版面 UI
