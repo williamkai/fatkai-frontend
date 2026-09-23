@@ -129,6 +129,19 @@ describe('workout-log pushQueue', () => {
       expect(mocks.create).not.toHaveBeenCalled()
     })
 
+    it('FE-L-SYNC-02：案例 B 補推動作時連不上伺服器，回傳 network-down 讓整批中止', async () => {
+      mocks.resolveExerciseServerId.mockRejectedValue(
+        new AppError({ message: '無法連線到伺服器', code: 'UNKNOWN', status: 0, handled: true }),
+      )
+      const draft = await createDraft({
+        ...INPUT,
+        sets: [{ ...INPUT.sets[0]!, exerciseServerId: null, exerciseClientUuid: 'ex-c1' }],
+      })
+
+      expect(await pushWorkoutLogDraft(draft)).toBe('network-down')
+      expect(mocks.create).not.toHaveBeenCalled()
+    })
+
     it('result:false 回傳 skip，不拋例外', async () => {
       mocks.create.mockResolvedValue({ result: false, data: null })
       const draft = await createDraft(INPUT)

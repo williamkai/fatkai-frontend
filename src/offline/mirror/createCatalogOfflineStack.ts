@@ -261,8 +261,26 @@ export function createCatalogOfflineStack<
     return operation
   }
 
+  /** 解析 serverId 專用的推送（FE-L-SYNC-02）：斷線時拋出「連不上伺服器」，不能回傳 null——
+   *  null 代表「真的解析不到」（被拒絕或不存在），呼叫端（飲食／健身紀錄）會中止並提示找不到；
+   *  拋出後呼叫端才會以 isServerUnreachable() 判斷、改存本機草稿。handled: true 避免非 PWA 分頁
+   *  在全域 handleError 已提示連線失敗後重複跳 toast。背景 pushAllPending 仍用 pushDraft 的
+   *  'network-down' 回傳值中止整批，不受影響。 */
+  const pushDraftOrThrowIfUnreachable = async (draft: TRecord): Promise<CatalogPushOutcome> => {
+    const outcome = await pushDraft(draft)
+    if (outcome === 'network-down') {
+      throw new AppError({
+        message: '無法連線到伺服器',
+        code: 'UNKNOWN',
+        status: 0,
+        handled: true,
+      })
+    }
+    return outcome
+  }
+
   const resolveServerId = (clientUuid: string): Promise<number | null> =>
-    resolveServerIdByClientUuid(clientUuid, getByClientUuid, pushDraft)
+    resolveServerIdByClientUuid(clientUuid, getByClientUuid, pushDraftOrThrowIfUnreachable)
 
   const pushAllPending = async (): Promise<void> => {
     const pending = await tableHelpers.listPending()

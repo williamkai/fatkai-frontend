@@ -6,7 +6,7 @@ import piniaPluginPersistedstate from 'pinia-plugin-persistedstate'
 import { defineComponent, h, ref, type Ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { AppError } from '@/core/http/errors'
+import { AppError, isServerUnreachable } from '@/core/http/errors'
 import { SystemModuleCode } from '@/core/types'
 import { useSyncSettingsStore } from '@/stores/syncSettings'
 import type {
@@ -282,6 +282,37 @@ describe('createCatalogOfflineStack', () => {
         data: { id: 88, is_public: true, parent_id: null, updated_at: '2026-03-03T00:00:00Z' },
       })
       expect(await stack.resolveServerId(pending.clientUuid)).toBe(88)
+    })
+
+    it('FE-L-SYNC-02 回歸：推送草稿時伺服器完全沒回應，resolveServerId 拋出「連不上」而非回傳 null', async () => {
+      const stack = buildStack()
+      const draft = await stack.createOfflineRecord(INPUT)
+      mocks.create.mockRejectedValue(
+        new AppError({ message: '無法連線到伺服器', code: 'UNKNOWN', status: 0, handled: true }),
+      )
+
+      // 呼叫端（飲食／健身紀錄）靠 isServerUnreachable() 決定改存本機草稿；回傳 null 會被誤判成「找不到」
+      const error = await stack.resolveServerId(draft.clientUuid).catch((e: unknown) => e)
+      expect(isServerUnreachable(error)).toBe(true)
+      const viaNumericId = await stack
+        .resolveOnlineNumericId(localIdFromClientUuid(draft.clientUuid))
+        .catch((e: unknown) => e)
+      expect(isServerUnreachable(viaNumericId)).toBe(true)
+      // 草稿維持待推送，恢復連線後由背景同步重試
+      expect((await offlineDb.foodCatalogMirror.get(draft.clientUuid))?.syncStatus).toBe(
+        'pending_create',
+      )
+    })
+
+    it('resolveServerId：推送被伺服器拒絕（403 blocked）時仍回傳 null，不視為連不上', async () => {
+      const stack = buildStack()
+      const draft = await stack.createOfflineRecord(INPUT)
+      mocks.create.mockRejectedValueOnce(
+        new AppError({ message: '無權限', code: 'AUTH_ACCESS_DENIED', status: 403, handled: true }),
+      )
+
+      expect(await stack.resolveServerId(draft.clientUuid)).toBeNull()
+      expect((await offlineDb.foodCatalogMirror.get(draft.clientUuid))?.syncStatus).toBe('blocked')
     })
 
     it('resolveByNumericId：正數依 serverId 找列、負數依 clientUuid 合成 id 反查，找不到回傳 null', async () => {

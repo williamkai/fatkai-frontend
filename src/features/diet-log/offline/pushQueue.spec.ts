@@ -110,6 +110,16 @@ describe('diet-log pushQueue', () => {
       expect(mocks.create).not.toHaveBeenCalled()
     })
 
+    it('FE-L-SYNC-02：案例 B 補推食物時連不上伺服器，回傳 network-down 讓整批中止', async () => {
+      mocks.resolveFoodServerId.mockRejectedValue(
+        new AppError({ message: '無法連線到伺服器', code: 'UNKNOWN', status: 0, handled: true }),
+      )
+      const draft = await createDraft({ ...INPUT, foodServerId: null, foodClientUuid: 'food-c1' })
+
+      expect(await pushDietLogDraft(draft)).toBe('network-down')
+      expect(mocks.create).not.toHaveBeenCalled()
+    })
+
     it('result:false 回傳 skip，不拋例外', async () => {
       mocks.create.mockResolvedValue({ result: false, data: null })
       const draft = await createDraft(INPUT)

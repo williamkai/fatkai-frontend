@@ -63,7 +63,7 @@
 - **前端**：`offline/{types,mirrorRepository,pullSync,nutritionCalculator}.ts` + `composables/useDietLogSync.ts`；`useDietLog.ts` / `useDietLogManagerFlow.ts` 已接上本地優先讀寫（`liveQuery` 即時反映 Dexie 異動，不用手動 refetch）。**非 PWA standalone 裝置**：背景同步跳過，`shouldUseOnlinePath` 強制為 `true`，斷線時 API 失敗只顯示錯誤 toast，不寫入本地 Dexie。**PWA standalone 裝置**：`createBatchLog`／`updateLog`／`deleteLog` 線上直送因連不上伺服器（`isServerUnreachable()`）失敗時，比照體態紀錄降級改寫本機草稿（見「三、架構總覽」的「伺服器不可用降級」），不再是單純顯示錯誤、紀錄哪裡都沒存到。
 - **離線建立時的兩案 Fork 邏輯**（已對照後端 Fork 機制驗證）：
   - **情況 A**：挑選本機已快取的公開/私人食物項目 → 直接用伺服器 id 建立紀錄，後端既有的 `fork_food_item` 邏輯照常自動 Fork。
-  - **情況 B**：手打全新食物（本地找不到）→ 先用冪等建立把這個食物項目本身推上去拿 id（`resolveFoodServerId`，內部就是呼叫 4.2 的 `pushFoodDraft`），再用該 id 建立飲食紀錄。
+  - **情況 B**：手打全新食物（本地找不到）→ 先用冪等建立把這個食物項目本身推上去拿 id（`resolveFoodServerId`，內部就是呼叫 4.2 的 `pushFoodDraft`），再用該 id 建立飲食紀錄。補推食物時若連不上伺服器，`resolveFoodServerId` 會拋出「連不上伺服器」錯誤（而不是回傳 `null`），線上送出流程因此改存本機草稿、背景推送回報 `network-down`；回傳 `null` 只代表食物被伺服器拒絕（403／409）等真的解析不到的情況（見 `FE-L-SYNC-02`）。健身紀錄的自訂動作（`resolveExerciseServerId`）同理。
 - **快照時間點**：`DietLog` 資料表是快照模式（`diet_log.py` 表註解），`logged_calories` 等欄位一旦寫入資料庫就不受之後食物資料異動影響。但 `DietLogCreate` request 本身不接受前端傳快照數值（`diet_log_schema.py`），快照永遠是後端在處理 create 請求當下、用 `food_item_id` 現查現算寫入的——離線建立的紀錄在推送前只是 `pending_create` 草稿，本機畫面顯示的是 `nutritionCalculator.ts` 算出來的「預覽值」，不是真正的快照；快照真正產生的時間點是「推送成功那一刻」，前端拿到 `res.data.logged_calories` 才把本機那筆從預覽值覆寫成伺服器快照（`diet-log/offline/pushQueue.ts:35-46`）。
 
 ### 4.4 健身紀錄（Workout Log）—— 完成並已接上畫面

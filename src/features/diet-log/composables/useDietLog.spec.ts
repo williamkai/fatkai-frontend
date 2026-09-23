@@ -461,6 +461,58 @@ describe('useDietLog', () => {
     unmount()
   })
 
+  it('FE-L-SYNC-02：補推未同步食物時連不上伺服器，降級存成本機草稿，不顯示找不到', async () => {
+    const clientUuid = 'food-client-uuid-3'
+    const localId = localIdFromClientUuid(clientUuid)
+    mocks.listOffline.mockResolvedValue([
+      {
+        clientUuid,
+        serverId: null,
+        isPublic: true,
+        creatorId: 1,
+        parentId: null,
+        imageUrl: null,
+        syncStatus: 'pending_create',
+        updatedAt: '2026-01-01T00:00:00Z',
+        name: '手打食物',
+        brand: null,
+        description: null,
+        servingAmount: 1,
+        servingUnit: '份',
+        totalServings: 1,
+        calories: 100,
+        protein: 1,
+        fat: 1,
+        carbohydrates: 1,
+        saturatedFat: null,
+        transFat: null,
+        sugar: null,
+        fiber: null,
+        sodium: null,
+      } satisfies FoodCatalogMirrorRecord,
+    ])
+    mocks.shouldUseOnlinePath.value = true
+    mocks.resolveFoodServerId.mockRejectedValue(
+      new AppError({ message: '無法連線到伺服器', code: 'UNKNOWN', status: 0, handled: true }),
+    )
+    const { state, unmount } = mountDietLog()
+    await flushPromises()
+
+    const ok = await state.createBatchLog({
+      items: [{ food_item_id: localId, serving_count: 1, meal_type: 'breakfast' }],
+    })
+
+    expect(ok).toBe(true)
+    expect(mocks.error).not.toHaveBeenCalledWith('找不到該食物，請重新挑選')
+    expect(mocks.createBatch).not.toHaveBeenCalled()
+    expect(mocks.markServerUnavailable).toHaveBeenCalledTimes(1)
+    expect(mocks.createOffline).toHaveBeenCalledWith(
+      expect.objectContaining({ food: expect.objectContaining({ clientUuid }) }),
+    )
+    expect(mocks.warning).toHaveBeenCalledWith('目前連不上伺服器，已先存在本機，恢復連線後自動同步')
+    unmount()
+  })
+
   it('更新成功後刷新 Dashboard；失敗時不重複顯示成功', async () => {
     const error = new Error('Update failed')
     const { state, unmount } = mountDietLog()

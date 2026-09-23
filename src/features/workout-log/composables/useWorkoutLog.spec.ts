@@ -472,6 +472,45 @@ describe('useWorkoutLog', () => {
     unmount()
   })
 
+  it('FE-L-SYNC-02：createLog 補推未同步動作時連不上伺服器，降級存成本機草稿，不顯示找不到', async () => {
+    const clientUuid = 'exercise-client-uuid-3'
+    const localId = localIdFromClientUuid(clientUuid)
+    mocks.listOffline.mockResolvedValue([
+      {
+        clientUuid,
+        serverId: null,
+        isPublic: true,
+        creatorId: 1,
+        parentId: null,
+        imageUrl: null,
+        syncStatus: 'pending_create',
+        name: '手打動作',
+        part: '胸',
+        exerciseType: null,
+        description: null,
+      },
+    ])
+    mocks.shouldUseOnlinePath.value = true
+    mocks.resolveExerciseServerId.mockRejectedValue(
+      new AppError({ message: '無法連線到伺服器', code: 'UNKNOWN', status: 0, handled: true }),
+    )
+    const { state, unmount } = mountWorkoutLog()
+    await flushPromises()
+    const payload = {
+      title: '訓練',
+      start_time: '2026-07-25T04:00:00Z',
+      sets: [{ exercise_id: localId, weight: 100, reps: 5 }],
+    }
+
+    await expect(state.createLog(payload)).resolves.toBe(true)
+    expect(mocks.error).not.toHaveBeenCalledWith('找不到該動作，請重新挑選')
+    expect(mocks.create).not.toHaveBeenCalled()
+    expect(mocks.markServerUnavailable).toHaveBeenCalledTimes(1)
+    expect(mocks.createOffline).toHaveBeenCalledTimes(1)
+    expect(mocks.warning).toHaveBeenCalledWith('目前連不上伺服器，已先存在本機，恢復連線後自動同步')
+    unmount()
+  })
+
   it('刪除收到 result=false 時回傳 false，不執行成功刷新', async () => {
     mocks.confirmAndDelete.mockImplementationOnce(
       async (run: () => Promise<boolean>, options: { afterSuccess?: () => Promise<void> }) => {
