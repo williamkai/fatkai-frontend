@@ -1,5 +1,7 @@
 import type { ComputedRef } from 'vue'
 
+import { useMediaQuery } from '@/core/device/useMediaQuery'
+
 const MOBILE_MEDIA_QUERY = '(max-width: 767px)'
 
 export interface DatePickerPopperOptions {
@@ -14,35 +16,17 @@ export interface UseResponsiveDatePickerPlacementReturn {
   pickerPopperOptions: DatePickerPopperOptions
 }
 
+const PICKER_POPPER_OPTIONS: DatePickerPopperOptions = {
+  modifiers: [
+    { name: 'offset', options: { offset: [0, 8] } },
+    { name: 'preventOverflow', options: { padding: 8 } },
+  ],
+}
+
 /** 隱形 el-date-picker 觸發器：依螢幕寬度調整 popper placement */
 export function useResponsiveDatePickerPlacement(): UseResponsiveDatePickerPlacementReturn {
-  const isMobile = ref(false)
-  let mediaQueryList: MediaQueryList | null = null
-
-  const updateIsMobile = (): void => {
-    if (mediaQueryList) {
-      isMobile.value = mediaQueryList.matches
-    }
-  }
-
-  onMounted(() => {
-    mediaQueryList = window.matchMedia(MOBILE_MEDIA_QUERY)
-    updateIsMobile()
-    mediaQueryList.addEventListener('change', updateIsMobile)
-  })
-
-  onUnmounted(() => {
-    mediaQueryList?.removeEventListener('change', updateIsMobile)
-  })
-
+  const isMobile = useMediaQuery(MOBILE_MEDIA_QUERY)
   const pickerPlacement = computed(() => (isMobile.value ? 'bottom' : 'bottom-start'))
 
-  const pickerPopperOptions: DatePickerPopperOptions = {
-    modifiers: [
-      { name: 'offset', options: { offset: [0, 8] } },
-      { name: 'preventOverflow', options: { padding: 8 } },
-    ],
-  }
-
-  return { pickerPlacement, pickerPopperOptions }
+  return { pickerPlacement, pickerPopperOptions: PICKER_POPPER_OPTIONS }
 }

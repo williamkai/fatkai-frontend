@@ -3,6 +3,14 @@ import { desktopNavGroups, menuItemRegistry, toMenuLeaf } from '@/config/navigat
 import { useMenuGroups } from './useMenuGroups'
 import type { MenuItem, MenuLeafItem } from '@/config/navigation/types'
 
+/** 訪客選單：固定內容，不需依狀態重算 */
+const GUEST_LINKS: MenuLeafItem[] = [
+  { name: '首頁', path: '/' },
+  toMenuLeaf(menuItemRegistry.publicArticles),
+  toMenuLeaf(menuItemRegistry.guide),
+  toMenuLeaf(menuItemRegistry.about),
+]
+
 /**
  * 全站導覽選單樹：依登入狀態與模組開通過濾，供 TheHeader 與首頁 hub 共用同一份資料。
  * 分群規則定義在 `config/navigation/menuConfig.ts` 的 `desktopNavGroups`；
@@ -13,15 +21,8 @@ export function useSiteFeatureMenu(): ComputedRef<MenuItem[]> {
   const desktopGroups = useMenuGroups(desktopNavGroups)
 
   return computed<MenuItem[]>(() => {
-    const guestLinks: MenuLeafItem[] = [
-      { name: '首頁', path: '/' },
-      toMenuLeaf(menuItemRegistry.publicArticles),
-      toMenuLeaf(menuItemRegistry.guide),
-      toMenuLeaf(menuItemRegistry.about),
-    ]
-
     if (!authStore.isLoggedIn) {
-      return guestLinks
+      return GUEST_LINKS
     }
 
     // 桌面導覽列的各分群（紀錄／資料庫／筆記…）已能直接前往各功能，不再額外放一個連到

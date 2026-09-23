@@ -7,14 +7,14 @@ import {
 } from './useResponsiveDatePickerPlacement'
 
 interface MatchMediaController {
-  listeners: Set<() => void>
+  listeners: Set<(event: MediaQueryListEvent) => void>
   mediaQueryList: MediaQueryList
   setMatches: (matches: boolean) => void
 }
 
 function installMatchMedia(initialMatches: boolean): MatchMediaController {
   let matches = initialMatches
-  const listeners = new Set<() => void>()
+  const listeners = new Set<(event: MediaQueryListEvent) => void>()
   const mediaQueryList = {
     get matches() {
       return matches
@@ -22,10 +22,12 @@ function installMatchMedia(initialMatches: boolean): MatchMediaController {
     media: '(max-width: 767px)',
     onchange: null,
     addEventListener: vi.fn((_type: string, listener: EventListenerOrEventListenerObject) => {
-      if (typeof listener === 'function') listeners.add(listener as () => void)
+      if (typeof listener === 'function')
+        listeners.add(listener as (event: MediaQueryListEvent) => void)
     }),
     removeEventListener: vi.fn((_type: string, listener: EventListenerOrEventListenerObject) => {
-      if (typeof listener === 'function') listeners.delete(listener as () => void)
+      if (typeof listener === 'function')
+        listeners.delete(listener as (event: MediaQueryListEvent) => void)
     }),
     addListener: vi.fn(),
     removeListener: vi.fn(),
@@ -40,7 +42,7 @@ function installMatchMedia(initialMatches: boolean): MatchMediaController {
     mediaQueryList,
     setMatches: (nextMatches: boolean): void => {
       matches = nextMatches
-      for (const listener of listeners) listener()
+      for (const listener of listeners) listener({ matches: nextMatches } as MediaQueryListEvent)
     },
   }
 }

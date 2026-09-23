@@ -134,6 +134,7 @@ features/<name>/
 | `core/http/errors.ts` | 前端 `AppError` 契約 |
 | `core/types.ts` | 共用型別：API 回應包、分頁、`UserRole`、`SystemModuleCode`、`ModuleAccessStatus`（`RouteMeta` 擴充宣告在 `router/index.ts`） |
 | `core/device/useOnlineStatus.ts` | 響應式的 `navigator.onLine` 包裝 |
+| `core/device/useMediaQuery.ts` | 響應式 media query 監聽（PWA 偵測、日期選擇器版面、Header 觸控判斷共用） |
 | `core/device/useIsPwaStandalone.ts` | PWA standalone 偵測（`isPwaStandaloneNow` 供 router 與錯誤處理同步判斷） |
 | `core/utils/date.ts` | 日期時間工具函式 |
 | `core/utils/url.ts` | `API_BASE_URL`、API 相對路徑轉絕對網址、WebSocket URL |

@@ -3,7 +3,9 @@
  * 見 docs/local-mirror-sync-design.md：「Which devices get a Local Mirror」——只有已安裝 PWA
  * 才需要本地鏡像／pull sync 的儲存與流量開銷，一般瀏覽器分頁維持既有的 API-primary 行為。
  */
-import { onMounted, onUnmounted, ref, type Ref } from 'vue'
+import type { Ref } from 'vue'
+
+import { useMediaQuery } from './useMediaQuery'
 
 export interface UseIsPwaStandaloneReturn {
   isPwaStandalone: Ref<boolean>
@@ -20,20 +22,5 @@ export function isPwaStandaloneNow(): boolean {
 }
 
 export function useIsPwaStandalone(): UseIsPwaStandaloneReturn {
-  const mediaQuery = window.matchMedia(STANDALONE_QUERY)
-  const isPwaStandalone = ref(mediaQuery.matches)
-
-  const handleChange = (e: MediaQueryListEvent): void => {
-    isPwaStandalone.value = e.matches
-  }
-
-  onMounted(() => {
-    mediaQuery.addEventListener('change', handleChange)
-  })
-
-  onUnmounted(() => {
-    mediaQuery.removeEventListener('change', handleChange)
-  })
-
-  return { isPwaStandalone }
+  return { isPwaStandalone: useMediaQuery(STANDALONE_QUERY) }
 }
