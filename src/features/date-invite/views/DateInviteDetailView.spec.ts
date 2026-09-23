@@ -495,9 +495,9 @@ describe('DateInviteDetailView', () => {
         date: Date,
       ) => boolean
 
-      expect(disabledDate(new Date('2026-10-09T00:00:00+08:00'))).toBe(true)
-      expect(disabledDate(new Date('2026-10-11T12:00:00+08:00'))).toBe(false)
-      expect(disabledDate(new Date('2026-10-13T00:00:00+08:00'))).toBe(true)
+      expect(disabledDate(new Date('2026-10-09T00:00:00'))).toBe(true)
+      expect(disabledDate(new Date('2026-10-11T00:00:00'))).toBe(false)
+      expect(disabledDate(new Date('2026-10-13T00:00:00'))).toBe(true)
     })
 
     it('未選齊地點／日期／時段時送出提示錯誤，不呼叫 finalizeInvite', async () => {

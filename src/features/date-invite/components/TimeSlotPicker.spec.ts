@@ -75,8 +75,27 @@ describe('TimeSlotPicker', () => {
     const datePicker = wrapper.findComponent(ElDatePickerStub)
     const disabledDate = datePicker.props('disabledDate') as (date: Date) => boolean
 
-    expect(disabledDate(new Date('2026-09-30T23:59:59+08:00'))).toBe(true)
-    expect(disabledDate(new Date('2026-10-15T12:00:00+08:00'))).toBe(false)
-    expect(disabledDate(new Date('2026-11-01T00:00:01+08:00'))).toBe(true)
+    expect(disabledDate(new Date('2026-09-30T00:00:00'))).toBe(true)
+    expect(disabledDate(new Date('2026-10-15T00:00:00'))).toBe(false)
+    expect(disabledDate(new Date('2026-11-01T00:00:00'))).toBe(true)
+  })
+
+  it('UTC 回應跨日時以台北曆日決定可選日期', () => {
+    const wrapper = mount(TimeSlotPicker, {
+      props: {
+        modelValue: [],
+        availableStartAt: '2026-10-09T16:00:00Z',
+        availableEndAt: '2026-10-12T15:59:59Z',
+      },
+      global: { stubs },
+    })
+    const disabledDate = wrapper.findComponent(ElDatePickerStub).props('disabledDate') as (
+      date: Date,
+    ) => boolean
+
+    expect(disabledDate(new Date('2026-10-09T00:00:00'))).toBe(true)
+    expect(disabledDate(new Date('2026-10-10T00:00:00'))).toBe(false)
+    expect(disabledDate(new Date('2026-10-12T00:00:00'))).toBe(false)
+    expect(disabledDate(new Date('2026-10-13T00:00:00'))).toBe(true)
   })
 })

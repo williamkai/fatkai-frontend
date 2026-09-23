@@ -97,6 +97,7 @@ export interface InviteLocationInput {
 
 export interface CreateInviteData {
   title: string
+  /** 含 Z 或 UTC offset 的 ISO datetime；可赴約區間的曆日以 Asia/Taipei 為準。 */
   available_start_at: string
   available_end_at: string
   expires_at: string
@@ -107,6 +108,7 @@ export interface CreateInviteData {
 
 export interface UpdateInviteData {
   title?: string
+  /** 有傳值時必須含 Z 或 UTC offset；後端會與未傳的既有區間端點合併驗證。 */
   available_start_at?: string
   available_end_at?: string
   expires_at?: string

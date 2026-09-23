@@ -304,6 +304,18 @@ describe('ChatRoomView', () => {
     expect(wrapper.find('[data-test="message-2"]').exists()).toBe(true)
   })
 
+  it('未取得線上名單時仍顯示後端提供的真實在線人數', () => {
+    mocks.useChatRoom.mockReturnValue(
+      createRoomState({ room: ref(createRoom({ online_count: 3, online_user_ids: [] })) }),
+    )
+    const wrapper = mountView()
+
+    expect(wrapper.text()).toContain('3 人在線')
+    expect(wrapper.findComponent({ name: 'ChatRoomMemberPanel' }).props('onlineUserIds')).toEqual(
+      [],
+    )
+  })
+
   it('forwards message update/delete events to the composable with the message id', async () => {
     mocks.useChatRoom.mockReturnValue(
       createRoomState({ messages: ref([createMessage({ id: 7 })]) }),

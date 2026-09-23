@@ -4,9 +4,15 @@ export function encodeTpeDayBoundary(dateYmd: string, boundary: 'start' | 'end')
   return `${dateYmd}T${time}+08:00`
 }
 
+export function isAwareIsoDateTime(value: string): boolean {
+  return /(?:Z|[+-]\d{2}:\d{2})$/.test(value) && Number.isFinite(Date.parse(value))
+}
+
 /** PATCH 的欄位先與既有值合併，再檢查後端要求的瞬時先後順序。 */
 export function isAvailableRangeValid(startAt: string, endAt: string): boolean {
-  const startMs = Date.parse(startAt)
-  const endMs = Date.parse(endAt)
-  return Number.isFinite(startMs) && Number.isFinite(endMs) && endMs > startMs
+  return (
+    isAwareIsoDateTime(startAt) &&
+    isAwareIsoDateTime(endAt) &&
+    Date.parse(endAt) > Date.parse(startAt)
+  )
 }

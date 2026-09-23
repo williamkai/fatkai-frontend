@@ -12,7 +12,9 @@ export interface ChatRoomDetailRead {
   name: string
   is_public: boolean
   member_count: number
+  /** 真實在線人數；訪客或封鎖者收到的 online_user_ids 可能是空陣列。 */
   online_count: number
+  /** 僅有效成員、房主與 Admin 可取得線上使用者 ID。 */
   online_user_ids: number[]
   is_member: boolean
   is_owner: boolean

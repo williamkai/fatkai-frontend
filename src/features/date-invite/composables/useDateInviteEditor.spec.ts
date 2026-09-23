@@ -126,6 +126,24 @@ describe('useDateInviteEditor', () => {
       locations: [{ location_id: 1 }],
     }
 
+    it('無時區的時間與倒置區間不送到 API', async () => {
+      const { state, unmount } = mountEditor()
+      await flushPromises()
+
+      expect(
+        await state.createInvite({ ...payload, available_start_at: '2026-10-10T00:00:00' }),
+      ).toBeNull()
+      expect(mocks.error).toHaveBeenCalledWith('可赴約時間必須包含時區')
+      expect(
+        await state.createInvite({ ...payload, available_end_at: '2026-10-09T23:59:59Z' }),
+      ).toBeNull()
+      expect(mocks.error).toHaveBeenCalledWith('可赴約結束時間必須晚於開始時間')
+      expect(await state.createInvite({ ...payload, expires_at: '2026-10-09T23:59:59' })).toBeNull()
+      expect(mocks.error).toHaveBeenCalledWith('邀請連結期限必須包含時區')
+      expect(mocks.create).not.toHaveBeenCalled()
+      unmount()
+    })
+
     it('成功：提示成功並回傳新邀請', async () => {
       mocks.create.mockResolvedValue({ result: true, data: createInvite() })
       const { state, unmount } = mountEditor()

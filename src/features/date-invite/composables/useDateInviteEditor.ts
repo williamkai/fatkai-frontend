@@ -3,7 +3,7 @@ import type { Ref } from 'vue'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { dateInviteAPI, dateLocationAPI } from '../api'
 import type { CreateInviteData, Invite, Location } from '../types'
-import { isAvailableRangeValid } from '../utils/inviteDateTime'
+import { isAvailableRangeValid, isAwareIsoDateTime } from '../utils/inviteDateTime'
 
 export interface UseDateInviteEditorReturn {
   locationOptions: Ref<Location[]>
@@ -32,6 +32,17 @@ export function useDateInviteEditor(): UseDateInviteEditorReturn {
 
   const createInvite = async (data: CreateInviteData): Promise<Invite | null> => {
     if (isSaving.value) return null
+    if (
+      !isAwareIsoDateTime(data.available_start_at) ||
+      !isAwareIsoDateTime(data.available_end_at)
+    ) {
+      ElMessage.error('可赴約時間必須包含時區')
+      return null
+    }
+    if (!isAwareIsoDateTime(data.expires_at)) {
+      ElMessage.error('邀請連結期限必須包含時區')
+      return null
+    }
     if (!isAvailableRangeValid(data.available_start_at, data.available_end_at)) {
       ElMessage.error('可赴約結束時間必須晚於開始時間')
       return null

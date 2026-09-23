@@ -277,6 +277,8 @@ describe('DateInviteCreateView', () => {
           locations: [{ location_id: 1 }],
           style: 'normal',
           style_extra: null,
+          available_start_at: '2099-01-10T00:00:00+08:00',
+          available_end_at: '2099-01-12T23:59:59+08:00',
           expires_at: new Date('2026-09-15T00:00:00.000Z').toISOString(),
         }),
       )
