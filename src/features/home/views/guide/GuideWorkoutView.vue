@@ -21,7 +21,7 @@ import GuideMediaFigure from '../../components/GuideMediaFigure.vue'
           健身紀錄列表頁可依<strong>標題關鍵字</strong>篩選、切換<strong>週／月／自訂</strong>呈現，並透過<strong>日期列</strong>選定訓練日後再新增。以下編號與截圖區塊對應；實際版面以站上為準。
         </p>
         <GuideMediaFigure
-          image-src="/images/guide/GuideWorkout/workout.png"
+          image-src="/images/guide/GuideWorkout/workout.webp"
           alt="健身紀錄：搜尋、呈現方式、日期與新增示意"
         >
           <template #caption>
@@ -64,7 +64,7 @@ import GuideMediaFigure from '../../components/GuideMediaFigure.vue'
           切換至<strong>月</strong>呈現時，可在一覽中看出哪些日子有訓練紀錄，並點選某日檢視當日明細。
         </p>
         <GuideMediaFigure
-          image-src="/images/guide/GuideWorkout/workout-1.png"
+          image-src="/images/guide/GuideWorkout/workout-1.webp"
           alt="健身紀錄：月曆與當日紀錄列表示意"
         >
           <template #caption>
@@ -93,7 +93,7 @@ import GuideMediaFigure from '../../components/GuideMediaFigure.vue'
           開始一筆新訓練後，畫面上會顯示<strong>進行中時間</strong>與<strong>完成</strong>操作；若當下未完整紀錄，可透過<strong>補登或調整</strong>改以類編輯方式填寫日期與時間。
         </p>
         <GuideMediaFigure
-          image-src="/images/guide/GuideWorkout/workout-add.png"
+          image-src="/images/guide/GuideWorkout/workout-add.webp"
           alt="健身紀錄：進行中時間、完成與補登示意"
         >
           <template #caption>
@@ -128,7 +128,7 @@ import GuideMediaFigure from '../../components/GuideMediaFigure.vue'
           在紀錄中<strong>新增動作</strong>時，介面概念接近飲食紀錄的<strong>選擇食物</strong>：可搜尋、依分類篩選，或自行建立庫內尚無的動作。
         </p>
         <GuideMediaFigure
-          image-src="/images/guide/GuideWorkout/workout-add-1.png"
+          image-src="/images/guide/GuideWorkout/workout-add-1.webp"
           alt="健身紀錄：新增訓練動作選單示意"
         >
           <template #caption>
@@ -164,7 +164,7 @@ import GuideMediaFigure from '../../components/GuideMediaFigure.vue'
           承接上一節<strong>新增動作</strong>後，畫面上會列出該動作，並可為每一組設定<strong>重量、次數、RPE（自覺用力程度）</strong>與組休等；以下編號<strong>1～5</strong>專指<strong>碼表／組休計時</strong>區塊。計時結束後，手機在支援環境下可能以<strong>震動</strong>提醒。
         </p>
         <GuideMediaFigure
-          image-src="/images/guide/GuideWorkout/workout-add-2.png"
+          image-src="/images/guide/GuideWorkout/workout-add-2.webp"
           alt="健身紀錄：碼表與組休計時示意"
         >
           <template #caption>
@@ -205,7 +205,7 @@ import GuideMediaFigure from '../../components/GuideMediaFigure.vue'
           若常重複相似課表，不必每次都從「新增動作」逐一加入。可使用<strong>匯入紀錄</strong>從歷史訓練帶入動作與組數等資訊。
         </p>
         <GuideMediaFigure
-          image-src="/images/guide/GuideWorkout/workout-add-3.png"
+          image-src="/images/guide/GuideWorkout/workout-add-3.webp"
           alt="健身紀錄：匯入過去訓練示意"
         >
           <template #caption>
@@ -240,7 +240,7 @@ import GuideMediaFigure from '../../components/GuideMediaFigure.vue'
           >既有紀錄時，畫面與新增時大致相同，但可修正標題、日期時間、各組數值，或刪除動作／單組。<strong>新增模式</strong>下，開始時間常與當下操作同步紀錄；若需事後調整日期與時段，請使用<strong>補登</strong>或進入編輯。
         </p>
         <GuideMediaFigure
-          image-src="/images/guide/GuideWorkout/workout-updata.png"
+          image-src="/images/guide/GuideWorkout/workout-updata.webp"
           alt="健身紀錄：編輯整筆訓練與各組示意"
         >
           <template #caption>

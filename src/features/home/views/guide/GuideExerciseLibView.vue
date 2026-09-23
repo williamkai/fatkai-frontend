@@ -32,7 +32,7 @@ import GuideMediaFigure from '../../components/GuideMediaFigure.vue'
           </li>
         </ul>
         <GuideMediaFigure
-          image-src="/images/guide/GuideExerciseLib/ExerciseLib.png"
+          image-src="/images/guide/GuideExerciseLib/ExerciseLib.webp"
           alt="動作庫列表與搜尋介面示意"
         >
           <template #caption>
@@ -110,7 +110,7 @@ import GuideMediaFigure from '../../components/GuideMediaFigure.vue'
           >為選填，可從預設選項挑選或自行輸入關鍵字建立；<strong>筆記與描述</strong>建議補上動作要點，方便日後自己與他人理解。
         </p>
         <GuideMediaFigure
-          image-src="/images/guide/GuideExerciseLib/ExerciseLib-add.png"
+          image-src="/images/guide/GuideExerciseLib/ExerciseLib-add.webp"
           alt="新增動作表單示意"
         >
           <template #caption>

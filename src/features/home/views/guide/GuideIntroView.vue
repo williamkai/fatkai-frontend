@@ -210,7 +210,7 @@ const { profileModulesHref } = useSiteGuideModuleCta()
           建議<strong>優先填寫基本資料區塊</strong>，之後使用<strong>身體數據</strong>、營養與熱量相關推算時才有依據。以下編號與截圖對應；實際欄位以站上為準。
         </p>
         <GuideMediaFigure
-          image-src="/images/guide/profile.png"
+          image-src="/images/guide/profile.webp"
           alt="帳戶設定：基本資料與模組廣場切換示意"
         >
           <template #caption>
@@ -260,7 +260,7 @@ const { profileModulesHref } = useSiteGuideModuleCta()
         <p class="text-sm sm:text-base text-gray-600 dark:text-gray-300 leading-relaxed mb-4">
           於帳戶設定中切換至<strong>模組廣場</strong>後，會列出可申請的模組；請對需要的項目點<strong>申請</strong>（或同義按鈕），<strong>審核通過</strong>後即可使用該功能。
         </p>
-        <GuideMediaFigure image-src="/images/guide/profile-1.png" alt="模組廣場：申請模組示意">
+        <GuideMediaFigure image-src="/images/guide/profile-1.webp" alt="模組廣場：申請模組示意">
           <template #caption>
             <p class="mb-2 text-xs text-gray-500 dark:text-gray-400">
               模組列表：請對欲使用之模組點擊申請，通過後即可使用。

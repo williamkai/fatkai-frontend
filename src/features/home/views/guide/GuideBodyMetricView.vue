@@ -21,7 +21,7 @@ import GuideMediaFigure from '../../components/GuideMediaFigure.vue'
           身體數據頁以<strong>所選日期</strong>為中心，顯示<strong>當日或區間摘要</strong>、<strong>趨勢圖表</strong>，並由此進入<strong>新增紀錄</strong>。以下編號與主畫面區塊對應；實際版面以站上為準。
         </p>
         <GuideMediaFigure
-          image-src="/images/guide/GuideBodyMetric/BodyMetric.png"
+          image-src="/images/guide/GuideBodyMetric/BodyMetric.webp"
           alt="身體數據主畫面：日期、摘要、圖表與新增示意"
         >
           <template #caption>
@@ -62,7 +62,7 @@ import GuideMediaFigure from '../../components/GuideMediaFigure.vue'
           等，但需<strong>帳戶基本資料齊備</strong>（例如<strong>生日</strong>、<strong>性別</strong>等用於計算之欄位）。若基本資料未填完整，可能<strong>無法顯示或無法計算</strong>上述數值；請至個人資料或「新手上路」相關說明補齊後再試。
         </p>
         <GuideMediaFigure
-          image-src="/images/guide/GuideBodyMetric/BodyMetric-1.png"
+          image-src="/images/guide/GuideBodyMetric/BodyMetric-1.webp"
           alt="身體數據：新增紀錄表單示意"
         >
           <template #caption>

@@ -62,7 +62,7 @@ export function usePageSeo(options: PageSeoOptions = {}): void {
 
       {
         property: 'og:image',
-        content: `${SITE_URL}/og-image.png`,
+        content: `${SITE_URL}/og-image.jpg`,
       },
     ],
 

@@ -21,7 +21,7 @@ import GuideMediaFigure from '../../components/GuideMediaFigure.vue'
           飲食紀錄頁最上方為<strong>所選日期</strong>與<strong>當日營養摘要</strong>；下方依<strong>早餐、午餐、晚餐、點心</strong>分組列出已紀錄項目，或提供空白區讓你新增。
         </p>
         <GuideMediaFigure
-          image-src="/images/guide/GuideDiet/diet.png"
+          image-src="/images/guide/GuideDiet/diet.webp"
           alt="飲食紀錄主畫面：日期與餐別示意"
         >
           <template #caption>
@@ -64,7 +64,7 @@ import GuideMediaFigure from '../../components/GuideMediaFigure.vue'
           當日<strong>有任一餐出現熱量</strong>時，會顯示<strong>營養分析</strong>區（可收合）；內含多個<strong>圓餅圖</strong>，並以橫向滑動或箭頭切換。各餐列表可點擊列上的份量進入編輯，或使用編輯／刪除圖示。
         </p>
         <GuideMediaFigure
-          image-src="/images/guide/GuideDiet/diet-1.png"
+          image-src="/images/guide/GuideDiet/diet-1.webp"
           alt="飲食紀錄：營養分析圓餅與餐別列表示意"
         >
           <template #caption>
@@ -101,7 +101,7 @@ import GuideMediaFigure from '../../components/GuideMediaFigure.vue'
           從任一餐點選<strong>紀錄</strong>或空白區後，會由側邊滑出<strong>類似購物車</strong>的全幅／寬面板：上方搜尋與建立食物，中間為搜尋結果（點擊加入），底部為<strong>已選清單</strong>，確認後一次寫入該餐。
         </p>
         <GuideMediaFigure
-          image-src="/images/guide/GuideDiet/diet-shopping-car.png"
+          image-src="/images/guide/GuideDiet/diet-shopping-car.webp"
           alt="飲食紀錄：選擇食物與已選清單示意"
         >
           <template #caption>

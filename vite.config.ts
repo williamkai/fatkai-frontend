@@ -94,7 +94,7 @@ export default defineConfig(({ command, mode }) => {
 
       VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: ['logo_cat.png', 'apple-touch-icon-180x180.png'],
+        includeAssets: ['favicon.ico', 'pwa-64x64.png', 'apple-touch-icon-180x180.png'],
         manifest: {
           name: 'Kai Studio',
           short_name: 'Kai Studio',

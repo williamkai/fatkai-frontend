@@ -21,7 +21,7 @@ import GuideMediaFigure from '../../components/GuideMediaFigure.vue'
           筆記模組提供<strong>清單瀏覽</strong>與<strong>Markdown 編輯</strong
           >（編輯器實作以站上為準）。需開通筆記模組後，可自首頁或導覽進入；實際版面與欄位可能隨版本調整。
         </p>
-        <GuideMediaFigure image-src="/images/guide/GuideNote/note.png" alt="筆記清單畫面示意">
+        <GuideMediaFigure image-src="/images/guide/GuideNote/note.webp" alt="筆記清單畫面示意">
           <template #caption>
             <p class="mb-2 text-xs text-gray-500 dark:text-gray-400">
               清單頁常見元素（依截圖與實際站臺為準）。
@@ -46,7 +46,7 @@ import GuideMediaFigure from '../../components/GuideMediaFigure.vue'
           語法與工具列操作（快捷鍵與按鈕以站上為準）。撰寫時若需插入圖片，除手動選檔外，亦可於<strong>內文直接貼上圖片</strong>：系統會<strong>自動上傳並保存</strong>為筆記所用之附件，無須另開檔案管理頁。
         </p>
         <GuideMediaFigure
-          image-src="/images/guide/GuideNote/note-add.png"
+          image-src="/images/guide/GuideNote/note-add.webp"
           alt="筆記新增或編輯畫面示意"
         >
           <template #caption>
@@ -97,7 +97,7 @@ import GuideMediaFigure from '../../components/GuideMediaFigure.vue'
           長文若使用多級標題，閱讀或編輯時可搭配<strong>目錄（TOC）</strong>，快速跳轉各段落，減少捲動查找。
         </p>
         <GuideMediaFigure
-          image-src="/images/guide/GuideNote/note-toc.png"
+          image-src="/images/guide/GuideNote/note-toc.webp"
           alt="筆記目錄側欄或錨點示意"
         >
           <template #caption>
@@ -112,7 +112,7 @@ import GuideMediaFigure from '../../components/GuideMediaFigure.vue'
           </template>
         </GuideMediaFigure>
         <GuideMediaFigure
-          image-src="/images/guide/GuideNote/note-toc-1.png"
+          image-src="/images/guide/GuideNote/note-toc-1.webp"
           alt="筆記目錄另一狀態示意"
         >
           <template #caption>
