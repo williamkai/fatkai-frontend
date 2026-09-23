@@ -1,9 +1,9 @@
 /**
  * 導覽項目圖示對照表：首頁 hub 卡片與底部導覽抽屜的卡片按鈕共用。
- * 現已改用 PNG 圖片路徑。public/images/body-metric/obesity.png
+ * key 是 core/navigation/menuConfig.ts 的項目 name，值是 public/ 底下的圖片路徑。
+ * 新增選單項目時記得在這裡補圖示，否則會落到 resolveNavIcon() 的通用備用圖。
  */
 const ICON_BY_NAME: Record<string, string> = {
-  首頁: '/images/nav/home.png',
   分析總覽: '/images/analytics/datagovernance.png',
   飲食紀錄: '/images/diet/bento.png',
   健身紀錄: '/images/workout-log/WorkoutLog.png',
@@ -27,11 +27,14 @@ const SUBTITLE_BY_NAME: Record<string, string> = {
   分析總覽: '用數據看見改變',
 }
 
+/** 找不到對應時的通用備用圖（「更多」圖示），避免新增項目忘了補圖時出現破圖 */
+const FALLBACK_NAV_ICON = '/images/nav/more.png'
+
 /**
  * 依據功能名稱取得對應的 PNG 圖片路徑
  */
 export function resolveNavIcon(name: string): string {
-  return ICON_BY_NAME[name] ?? '/images/nav/default.png'
+  return ICON_BY_NAME[name] ?? FALLBACK_NAV_ICON
 }
 
 export function resolveNavSubtitle(name: string): string {
