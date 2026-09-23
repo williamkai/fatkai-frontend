@@ -49,6 +49,9 @@ const nextChart = () => {
 }
 
 // ── 圖一：熱量目標對比（有比較資料才顯示）────────────────────
+/** 三個圓餅圖的數值都是熱量 */
+const formatKcal = (value: number): string => `${Math.round(value)} kcal`
+
 const calorieSeries = computed(() => {
   const tdee = props.dashboard?.nutrition_target_comparison
   if (!tdee) return []
@@ -196,6 +199,7 @@ const excessCaloriesAbs = computed(() => {
             :colors="calorieColors"
             :center-label="calorieCenterLabel"
             :center-formatter="calorieCenterFormatter"
+            :value-formatter="formatKcal"
             :height="200"
             font-size="11px"
           />
@@ -212,6 +216,7 @@ const excessCaloriesAbs = computed(() => {
             :colors="['#fb923c', '#22c55e', '#6366f1', '#f472b6']"
             center-label="總攝取"
             :center-formatter="mealCenterFormatter"
+            :value-formatter="formatKcal"
             :height="200"
             font-size="11px"
           />
@@ -228,6 +233,7 @@ const excessCaloriesAbs = computed(() => {
             :colors="['#10b981', '#f59e0b', '#6366f1']"
             center-label="總熱量"
             :center-formatter="macroCenterFormatter"
+            :value-formatter="formatKcal"
             :height="200"
             font-size="11px"
           />

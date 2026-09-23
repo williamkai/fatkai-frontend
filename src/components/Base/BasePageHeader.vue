@@ -53,7 +53,7 @@ const props = withDefaults(
     icon?: string
     btnLabel?: string
     theme?: Theme
-    layout?: 'row' | 'center' | 'left'
+    layout?: 'row' | 'center'
   }>(),
   {
     theme: 'indigo',
@@ -65,10 +65,10 @@ const emit = defineEmits<{
   (e: 'action'): void
 }>()
 
-// ✅ 判斷 icon 是否為圖片路徑 (支援 http, https, base64 或本地路徑 /)
+// 判斷 icon 是否為圖片路徑（支援 http、https、base64 或本地路徑 /）
 const isImageUrl = computed(() => isIconImageUrlString(props.icon))
 
-// ✅ 無 fallback，型別已保證安全
+// theme 型別已限定為 THEME_MAP 的 key，不需要 fallback
 const themeClasses = computed(() => THEME_MAP[props.theme])
 </script>
 

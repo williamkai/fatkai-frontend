@@ -1,6 +1,13 @@
 <script setup lang="ts">
 type ThemeColor = 'indigo' | 'orange' | 'blue' | 'green'
 
+const THEME_CLASS: Record<ThemeColor, string> = {
+  indigo: 'pagination-indigo',
+  orange: 'pagination-orange',
+  blue: 'pagination-blue',
+  green: 'pagination-green',
+}
+
 const props = withDefaults(
   defineProps<{
     total: number
@@ -24,15 +31,7 @@ const handleCurrentChange = (val: number): void => {
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }
 
-const activeColorClass = computed(() => {
-  const map: Record<ThemeColor, string> = {
-    indigo: 'pagination-indigo',
-    orange: 'pagination-orange',
-    blue: 'pagination-blue',
-    green: 'pagination-green',
-  }
-  return map[props.theme] || map['indigo']
-})
+const activeColorClass = computed(() => THEME_CLASS[props.theme])
 </script>
 
 <template>

@@ -1,6 +1,25 @@
 <script setup lang="ts">
 type ThemeColor = 'indigo' | 'orange' | 'blue' | 'green'
 
+const THEME_CLASSES: Record<ThemeColor, { spinner: string; text: string }> = {
+  indigo: {
+    spinner: 'border-indigo-600',
+    text: 'text-indigo-600 dark:text-indigo-400',
+  },
+  orange: {
+    spinner: 'border-orange-500',
+    text: 'text-orange-600 dark:text-orange-400',
+  },
+  blue: {
+    spinner: 'border-blue-600',
+    text: 'text-blue-600 dark:text-blue-400',
+  },
+  green: {
+    spinner: 'border-green-600',
+    text: 'text-green-600 dark:text-green-400',
+  },
+}
+
 const props = withDefaults(
   defineProps<{
     active: boolean
@@ -13,28 +32,7 @@ const props = withDefaults(
   },
 )
 
-const themeClasses = computed(() => {
-  const map: Record<ThemeColor, { spinner: string; text: string }> = {
-    indigo: {
-      spinner: 'border-indigo-600',
-      text: 'text-indigo-600 dark:text-indigo-400',
-    },
-    orange: {
-      spinner: 'border-orange-500',
-      text: 'text-orange-600 dark:text-orange-400',
-    },
-    blue: {
-      spinner: 'border-blue-600',
-      text: 'text-blue-600 dark:text-blue-400',
-    },
-    green: {
-      spinner: 'border-green-600',
-      text: 'text-green-600 dark:text-green-400',
-    },
-  }
-
-  return map[props.theme] || map['indigo']
-})
+const themeClasses = computed(() => THEME_CLASSES[props.theme])
 </script>
 
 <template>

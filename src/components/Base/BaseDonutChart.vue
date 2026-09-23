@@ -2,6 +2,8 @@
 import VueApexCharts from 'vue3-apexcharts'
 import type { ApexOptions } from 'apexcharts'
 
+import { CHART_SERIES_COLORS, chartLabelColor } from './chartTheme'
+
 const props = withDefaults(
   defineProps<{
     series: number[]
@@ -10,11 +12,12 @@ const props = withDefaults(
     height?: number
     centerLabel?: string
     centerFormatter?: () => string
+    /** 提示框數值格式（含單位由呼叫端決定），預設四捨五入後只顯示數字 */
     valueFormatter?: (value: number) => string
     fontSize?: string
   }>(),
   {
-    colors: () => ['#10b981', '#6366f1', '#f59e0b', '#ef4444'],
+    colors: () => CHART_SERIES_COLORS.slice(0, 4),
     height: 260,
     centerLabel: '總計',
   },
@@ -22,7 +25,7 @@ const props = withDefaults(
 
 const themeStore = useThemeStore()
 
-const labelColor = computed(() => (themeStore.isDark ? '#e4e4e7' : '#374151'))
+const labelColor = computed(() => chartLabelColor(themeStore.isDark))
 
 const finalOptions = computed<ApexOptions>(() => {
   const isDark = themeStore.isDark
@@ -79,7 +82,7 @@ const finalOptions = computed<ApexOptions>(() => {
     tooltip: {
       theme: isDark ? 'dark' : 'light',
       y: {
-        formatter: props.valueFormatter ?? ((value: number): string => `${Math.round(value)} kcal`),
+        formatter: props.valueFormatter ?? ((value: number): string => `${Math.round(value)}`),
       },
     },
   }
