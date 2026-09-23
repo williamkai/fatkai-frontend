@@ -1,10 +1,7 @@
 /**
  * Goal 的背景同步骨架，比照 `useFinanceBudgetSync.ts`。
  */
-import {
-  useMirrorSyncLocalOnly,
-  type UseMirrorSyncLocalOnlyReturn,
-} from './useMirrorSyncLocalOnly'
+import { useMirrorSyncLocalOnly, type UseMirrorSyncLocalOnlyReturn } from './useMirrorSyncLocalOnly'
 import { listPending, setStatus } from '../offline/goalRepository'
 import { pushAllPendingGoals } from '../offline/pushQueue'
 import { syncGoalFromServer } from '../offline/pullSync'

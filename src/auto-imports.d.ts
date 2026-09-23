@@ -180,6 +180,7 @@ declare global {
   const useLink: typeof import('vue-router').useLink
   const useLocalMirrorPreferenceStore: typeof import('./stores/localMirrorPreference').useLocalMirrorPreferenceStore
   const useLoginFlow: typeof import('./features/auth/composables/useLoginFlow').useLoginFlow
+  const useMirrorSyncLocalOnly: typeof import('./features/finance/composables/useMirrorSyncLocalOnly').useMirrorSyncLocalOnly
   const useModeSwitchedReactive: typeof import('./composables/useModeSwitchedReactive').useModeSwitchedReactive
   const useModel: typeof import('vue').useModel
   const useNote: typeof import('./features/note/composables/useNote').useNote
@@ -514,6 +515,13 @@ declare global {
     UseFinanceTransactionsReturn,
   } from './features/finance/composables/useFinanceTransactions'
   import('./features/finance/composables/useFinanceTransactions')
+  // @ts-ignore
+  export type {
+    UseMirrorSyncLocalOnlyConfig,
+    UseMirrorSyncLocalOnlyReturn,
+    MirrorSyncRecord,
+  } from './features/finance/composables/useMirrorSyncLocalOnly'
+  import('./features/finance/composables/useMirrorSyncLocalOnly')
   // @ts-ignore
   export type { UseFoodCatalogSyncReturn } from './features/food-library/composables/useFoodCatalogSync'
   import('./features/food-library/composables/useFoodCatalogSync')

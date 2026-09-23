@@ -14,7 +14,10 @@ import type {
   OfflineFoodInput,
 } from '@/features/food-library/offline/types'
 import type { FoodSyncItem } from '@/features/food-library/types'
-import { createCatalogOfflineStack, type UseCatalogSyncReturn } from '@/offline/mirror/createCatalogOfflineStack'
+import {
+  createCatalogOfflineStack,
+  type UseCatalogSyncReturn,
+} from '@/offline/mirror/createCatalogOfflineStack'
 import { offlineDb } from '@/offline/storage/db'
 
 /**

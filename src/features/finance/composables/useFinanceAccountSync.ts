@@ -9,10 +9,7 @@
  * （Finance 既有架構本來就沒有透過這層 sync composable 中轉），這裡只負責 push/pull 與手動
  * 「立即同步」按鈕、`syncOrchestrator.ts` 要用的介面。
  */
-import {
-  useMirrorSyncLocalOnly,
-  type UseMirrorSyncLocalOnlyReturn,
-} from './useMirrorSyncLocalOnly'
+import { useMirrorSyncLocalOnly, type UseMirrorSyncLocalOnlyReturn } from './useMirrorSyncLocalOnly'
 import { listPending, setStatus } from '../offline/accountRepository'
 import { pushAllPendingAccounts } from '../offline/pushQueue'
 import { syncFromServer } from '../offline/pullSync'

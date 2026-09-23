@@ -1,7 +1,10 @@
 import { mount } from '@vue/test-utils'
 import { defineComponent, h, reactive, ref, type Ref } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { SERVER_RECOVERY_RETRY_INTERVAL_MS, useAppBootstrapSync } from '@/offline/sync/useAppBootstrapSync'
+import {
+  SERVER_RECOVERY_RETRY_INTERVAL_MS,
+  useAppBootstrapSync,
+} from '@/offline/sync/useAppBootstrapSync'
 
 const mocks = vi.hoisted(() => ({
   checkAndSyncAllModules: vi.fn(),

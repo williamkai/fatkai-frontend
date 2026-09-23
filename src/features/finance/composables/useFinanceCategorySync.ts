@@ -1,10 +1,7 @@
 /**
  * Category（僅使用者自訂分類）的背景同步骨架，比照 `useFinanceAccountSync.ts`。
  */
-import {
-  useMirrorSyncLocalOnly,
-  type UseMirrorSyncLocalOnlyReturn,
-} from './useMirrorSyncLocalOnly'
+import { useMirrorSyncLocalOnly, type UseMirrorSyncLocalOnlyReturn } from './useMirrorSyncLocalOnly'
 import { listPending, setStatus } from '../offline/categoryRepository'
 import { pushAllPendingCategories } from '../offline/pushQueue'
 import { syncCategoryFromServer } from '../offline/pullSync'

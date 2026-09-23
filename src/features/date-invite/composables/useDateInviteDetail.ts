@@ -11,6 +11,7 @@ import type {
   UpdateInviteData,
   UpdateInviteLocationsData,
 } from '../types'
+import { isAvailableRangeValid } from '../utils/inviteDateTime'
 
 export interface UseDateInviteDetailReturn {
   invite: Ref<Invite | null>
@@ -81,6 +82,12 @@ export function useDateInviteDetail(inviteId: number): UseDateInviteDetailReturn
 
   const updateInvite = async (data: UpdateInviteData): Promise<boolean> => {
     if (isSaving.value) return false
+    const startAt = data.available_start_at ?? invite.value?.available_start_at
+    const endAt = data.available_end_at ?? invite.value?.available_end_at
+    if (startAt && endAt && !isAvailableRangeValid(startAt, endAt)) {
+      ElMessage.error('可赴約結束時間必須晚於開始時間')
+      return false
+    }
     isSaving.value = true
     try {
       const res = await dateInviteAPI.update(inviteId, data)

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { toTpeCalendarDateYmd } from '@/core/utils/date'
 import CuteResponseSummary from '../components/CuteResponseSummary.vue'
 import CuteStepCard from '../components/CuteStepCard.vue'
 import FinalizedLocationSummary from '../components/FinalizedLocationSummary.vue'
@@ -323,8 +324,8 @@ async function handleDecline(): Promise<void> {
           你之前已表示不方便，改變心意的話可以重新填寫：
         </p>
         <p class="text-sm text-gray-500 mb-4">
-          可選時間區間：{{ viewData.available_start_at?.slice(0, 10) }} ~
-          {{ viewData.available_end_at?.slice(0, 10) }}
+          可選時間區間：{{ toTpeCalendarDateYmd(viewData.available_start_at || '') }} ~
+          {{ toTpeCalendarDateYmd(viewData.available_end_at || '') }}
         </p>
 
         <h4 class="font-bold mb-2">選擇地點</h4>

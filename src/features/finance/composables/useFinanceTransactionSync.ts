@@ -1,10 +1,7 @@
 /**
  * Transaction 的背景同步骨架，比照 `useFinanceBudgetSync.ts`。
  */
-import {
-  useMirrorSyncLocalOnly,
-  type UseMirrorSyncLocalOnlyReturn,
-} from './useMirrorSyncLocalOnly'
+import { useMirrorSyncLocalOnly, type UseMirrorSyncLocalOnlyReturn } from './useMirrorSyncLocalOnly'
 import { listPending, setStatus } from '../offline/transactionRepository'
 import { pushAllPendingTransactions } from '../offline/pushQueue'
 import { syncTransactionFromServer } from '../offline/pullSync'
