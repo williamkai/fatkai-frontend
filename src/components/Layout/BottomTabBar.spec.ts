@@ -123,6 +123,8 @@ describe('BottomTabBar', () => {
     await nextTick()
 
     expect(document.body.querySelector('a[href="/diet-log"]')?.textContent).toBe('飲食紀錄')
+    // 帳戶動作只屬於「更多」群組，其他群組的抽屜不顯示。
+    expect(document.body.textContent).not.toContain('登出')
 
     clickButtonWithText('筆記')
     await nextTick()

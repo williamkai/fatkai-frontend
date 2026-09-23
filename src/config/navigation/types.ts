@@ -14,6 +14,10 @@ export interface MenuGroupItem {
   name: string
   path?: undefined
   children: MenuLeafItem[]
+  /** 手機底部導覽的 tab 圖示 */
+  icon?: string
+  /** 抽屜底部是否顯示帳戶動作 */
+  showAccountActions?: boolean
 }
 
 export type MenuItem = MenuLeafItem | MenuGroupItem

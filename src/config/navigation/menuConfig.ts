@@ -92,6 +92,10 @@ export type MenuItemKey = keyof typeof menuItemRegistry
 export interface MenuGroupDef {
   name: string
   itemKeys: MenuItemKey[]
+  /** 手機底部導覽的 tab 圖示（public/ 路徑） */
+  icon?: string
+  /** 抽屜底部是否顯示帳戶動作（後台管理／登出） */
+  showAccountActions?: boolean
 }
 
 /** 桌面版 Header 下拉選單分群（HeaderDesktop.vue 消費）。 */
@@ -106,11 +110,21 @@ export const desktopNavGroups: MenuGroupDef[] = [
 
 /** 手機底部導覽抽屜分群（BottomTabBar.vue 消費）：跟桌面版分法不同，統計分析/更多/理財合併成一個抽屜。 */
 export const bottomTabGroups: MenuGroupDef[] = [
-  { name: '紀錄', itemKeys: ['dietLog', 'workoutLog', 'bodyMetric'] },
-  { name: '資料庫', itemKeys: ['foodLibrary', 'exerciseLibrary'] },
-  { name: '筆記', itemKeys: ['myNote', 'publicArticles'] },
+  {
+    name: '紀錄',
+    icon: '/images/nav/data-report.png',
+    itemKeys: ['dietLog', 'workoutLog', 'bodyMetric'],
+  },
+  {
+    name: '資料庫',
+    icon: '/images/nav/book-shelf.png',
+    itemKeys: ['foodLibrary', 'exerciseLibrary'],
+  },
+  { name: '筆記/文章', icon: '/images/note/note.png', itemKeys: ['myNote', 'publicArticles'] },
   {
     name: '更多',
+    icon: '/images/nav/more.png',
+    showAccountActions: true,
     itemKeys: [
       'analyticsOverview',
       'guide',
@@ -139,9 +153,9 @@ export function buildMenuGroups(
   ctx: BuildMenuGroupsContext,
 ): MenuGroupItem[] {
   return groupDefs
-    .map((group) => ({
-      name: group.name,
-      children: group.itemKeys
+    .map(({ itemKeys, ...groupMeta }) => ({
+      ...groupMeta,
+      children: itemKeys
         .map((key): MenuItemDef => menuItemRegistry[key])
         .filter((item) => ctx.canAccess(item.path))
         .map(toMenuLeaf),
