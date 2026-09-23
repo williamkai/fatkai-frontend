@@ -13,7 +13,7 @@ function mountAppToc(toc: BaseTocItem[]): MountedAppToc {
   const wrapper = mount(
     defineComponent({
       setup() {
-        captured = useAppToc(() => toc)
+        captured = useAppToc(() => toc, { selector: '.vditor-reset h1, .vditor-reset h2' })
         return () => h('div')
       },
     }),

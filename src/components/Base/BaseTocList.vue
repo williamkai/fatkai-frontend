@@ -1,10 +1,11 @@
 <script setup lang="ts">
 /**
- * 目錄樹狀 UI：與 `useAppToc` 搭配，顯示摺疊與目前章節高亮。
+ * 目錄樹狀 UI：與 `useAppToc` 搭配，顯示摺疊與目前章節高亮；
+ * 目前章節變動時，把該項目捲到外層可捲動容器的中間。
  */
 import type { TocNode } from '@/composables/useAppToc'
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     processedToc: TocNode[]
     collapsedNodes: Set<number>
@@ -19,11 +20,37 @@ const emit = defineEmits<{
   (e: 'jump', item: TocNode): void
   (e: 'toggle', id: number): void
 }>()
+
+const listRef = ref<HTMLElement | null>(null)
+
+/** 往上找第一個可垂直捲動的祖先（目錄外層的側欄／抽屜容器） */
+function findScrollContainer(el: HTMLElement): HTMLElement | null {
+  let node = el.parentElement
+  while (node) {
+    const { overflowY } = getComputedStyle(node)
+    if (overflowY === 'auto' || overflowY === 'scroll') return node
+    node = node.parentElement
+  }
+  return null
+}
+
+watch(
+  () => props.activeIndex,
+  async () => {
+    await nextTick()
+    const activeEl = listRef.value?.querySelector<HTMLElement>('.active-toc-item')
+    if (!activeEl) return
+    const container = findScrollContainer(activeEl)
+    if (!container) return
+    const targetTop = activeEl.offsetTop - container.clientHeight / 2 + 20
+    container.scrollTo({ top: Math.max(0, targetTop), behavior: 'smooth' })
+  },
+)
 </script>
 
 <template>
   <div v-if="processedToc.length > 0">
-    <ul :class="[isMobile ? 'space-y-2' : 'space-y-1.5', 'text-sm']">
+    <ul ref="listRef" :class="[isMobile ? 'space-y-2' : 'space-y-1.5', 'text-sm']">
       <template v-for="item in processedToc" :key="item.id">
         <li
           v-show="isVisible(item.id)"
