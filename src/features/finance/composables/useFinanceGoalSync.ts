@@ -4,7 +4,7 @@
 import {
   useMirrorSyncLocalOnly,
   type UseMirrorSyncLocalOnlyReturn,
-} from '@/core/offline/useMirrorSyncLocalOnly'
+} from './useMirrorSyncLocalOnly'
 import { listPending, setStatus } from '../offline/goalRepository'
 import { pushAllPendingGoals } from '../offline/pushQueue'
 import { syncGoalFromServer } from '../offline/pullSync'

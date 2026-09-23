@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
-import { WORKOUT_SETS_MAX_PER_SESSION } from '@/core/constants'
+import { WORKOUT_SETS_MAX_PER_SESSION } from '@/features/workout-log/constants'
 import SessionHeader from './SessionHeader.vue'
 
 function mountHeader(

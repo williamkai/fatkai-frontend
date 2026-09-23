@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { WORKOUT_SETS_MAX_PER_SESSION } from '@/core/constants'
+import { WORKOUT_SETS_MAX_PER_SESSION } from '@/features/workout-log/constants'
 import type { ExerciseItem } from '@/features/exercise-library/types'
 import type { SessionSet, WorkoutLogItem } from '../types'
 import { useWorkoutSession, type UseWorkoutSessionReturn } from './useWorkoutSession'

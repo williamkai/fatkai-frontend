@@ -130,7 +130,7 @@ features/<name>/
 | `core/http/request.ts` | Axios 單例、`withCredentials`、`AUTH_TOKEN_EXPIRED` refresh queue 與重試、委派錯誤處理 |
 | `core/http/handlingErrors.ts` | 把 Axios 錯誤轉成 `ElMessage` / `ElMessageBox`；管理 `SILENT_CODES` |
 | `core/http/errors.ts` | 前端 `AppError` 契約 |
-| `core/types.ts` | 共用型別：Role、Module、分頁、RouteMeta、Turnstile |
+| `core/types.ts` | 共用型別：Role、Module、分頁、RouteMeta |
 | `core/constants.ts` | 全站常數與顯示對照表 |
 | `core/router/navigationGuard.ts` | 純函式 `evaluateRouteAccess` 與 `mergeRouteMetaFromMatched`；同時負責 PWA 專屬的同步偏好新手引導導頁 |
 | `core/router/modulePageDependencies.ts` | 共用的 `MODULE_PAGE_DEPENDENCY_HINTS` |
@@ -175,7 +175,7 @@ useModuleSyncMode(moduleCode)         # 每模組三態：local_only_forced | lo
 | Refresh | 收到 `AUTH_TOKEN_EXPIRED` 時，由獨立的 `authTransport` 呼叫 `/v1/auth/refresh`；同一時間只有一個 refresh 請求，其餘排隊等待，完成後用回傳的 `UserInfo` 取代 Pinia User，再重試原本的請求 |
 | Logout | 先呼叫 `authAPI.logout()`，再清空 store 並導頁 |
 | 持久化 | 只持久化 User 物件；`refreshSuccess` 是取代而不是合併 session |
-| Turnstile | 登入頁使用 Cloudflare Turnstile；`window.turnstile` 型別定義在 `core/types.ts` |
+| Turnstile | 登入頁使用 Cloudflare Turnstile；`window.turnstile` 型別定義在 `features/auth/types` |
 
 ## 路由與狀態管理
 

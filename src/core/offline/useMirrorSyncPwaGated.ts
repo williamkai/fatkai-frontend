@@ -7,7 +7,7 @@
  * 這些內嵌各自模組的業務計算（BMR／營養素快照／sets 整包替換），由各 feature 的 composable
  * 在這個 factory 回傳值之上疊加。
  *
- * 跟 `useMirrorSyncLocalOnly.ts` 是有意拆開的兩個 factory，見該檔案開頭說明。
+ * 跟 `features/finance/composables/useMirrorSyncLocalOnly.ts` 是有意拆開的兩個 factory，見該檔案開頭說明。
  */
 import { computed, onMounted, ref, type ComputedRef, type Ref } from 'vue'
 

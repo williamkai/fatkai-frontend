@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { FINANCE_BUDGET_ITEMS_MAX } from '@/core/constants'
+import { FINANCE_BUDGET_ITEMS_MAX } from '@/features/finance/constants'
 import type { FormInstance, FormRules } from 'element-plus'
 import type {
   BudgetItem,

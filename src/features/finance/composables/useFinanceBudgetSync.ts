@@ -4,7 +4,7 @@
 import {
   useMirrorSyncLocalOnly,
   type UseMirrorSyncLocalOnlyReturn,
-} from '@/core/offline/useMirrorSyncLocalOnly'
+} from './useMirrorSyncLocalOnly'
 import { listPending, setStatus } from '../offline/budgetRepository'
 import { pushAllPendingBudgets } from '../offline/pushQueue'
 import { syncBudgetFromServer } from '../offline/pullSync'

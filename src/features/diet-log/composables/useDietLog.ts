@@ -1,7 +1,7 @@
 import { liveQuery, type Subscription } from 'dexie'
 import type { ComputedRef, Ref } from 'vue'
 
-import { DIET_LOG_BATCH_MAX_ITEMS } from '@/core/constants'
+import { DIET_LOG_BATCH_MAX_ITEMS } from '@/features/diet-log/constants'
 import { offlineDb } from '@/core/offline/db'
 import { localIdFromClientUuid } from '@/core/offline/localId'
 import type { ProfileSnapshotRecord } from '@/core/offline/db'

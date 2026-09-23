@@ -4,7 +4,7 @@
 import {
   useMirrorSyncLocalOnly,
   type UseMirrorSyncLocalOnlyReturn,
-} from '@/core/offline/useMirrorSyncLocalOnly'
+} from './useMirrorSyncLocalOnly'
 import { listPending, setStatus } from '../offline/transactionRepository'
 import { pushAllPendingTransactions } from '../offline/pushQueue'
 import { syncTransactionFromServer } from '../offline/pullSync'

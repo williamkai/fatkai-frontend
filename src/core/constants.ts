@@ -1,7 +1,7 @@
 /**
- * 全站常數：聯絡資訊、靜態圖檔路徑、角色顯示名、活動量與模組文案等（無副作用）。
+ * 全站常數：聯絡資訊、靜態圖檔路徑、角色與模組顯示名、跨 feature 輸入精度等（無副作用）。
  */
-import { ActivityLevel, SystemModuleCode, UserRole } from './types'
+import { SystemModuleCode, UserRole } from './types'
 
 /** 對外聯絡（關於頁、頁尾） */
 export const SITE_CONTACT = {
@@ -45,17 +45,6 @@ export const MODULE_NAME_MAP: Record<SystemModuleCode, string> = {
   [SystemModuleCode.DATE_INVITE]: '約會邀請模組',
 }
 
-/**
- * 活動量等級顯示名稱對應表
- */
-export const ACTIVITY_LEVEL_LABEL: Record<ActivityLevel, string> = {
-  [ActivityLevel.SEDENTARY]: '久坐 (幾乎不運動)',
-  [ActivityLevel.LIGHT]: '輕度 (每週 1-3 天)',
-  [ActivityLevel.MODERATE]: '中度 (每週 3-5 天)',
-  [ActivityLevel.ACTIVE]: '高度 (每週 6-7 天)',
-  [ActivityLevel.VERY_ACTIVE]: '極高 (每天高強度)',
-}
-
 /** 輸入 UI 精度（對齊 fatkai-api numeric.py；不做業務 round） */
 export const NUTRITION_INPUT = {
   calories: { precision: 1, step: 0.1 },
@@ -75,12 +64,6 @@ export const WORKOUT_INPUT = {
   weight: { precision: 2, step: 0.01 },
   rpe: { precision: 1, step: 0.1 },
 } as const
-
-/** 對齊 fatkai-api：batch items / session sets 上限（M-R3-12） */
-export const DIET_LOG_BATCH_MAX_ITEMS = 100
-export const WORKOUT_SETS_MAX_PER_SESSION = 100
-/** 對齊 fatkai-api：FINANCE_BUDGET_ITEMS_MAX（L-SP3-01） */
-export const FINANCE_BUDGET_ITEMS_MAX = 100
 
 /** 區間歷史（Workout／Body Metric）單次載入上限；後端 per_page 上限為 100（M-R2-20） */
 export const HISTORY_RANGE_PAGE_SIZE = 100

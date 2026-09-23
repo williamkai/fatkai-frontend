@@ -4,7 +4,7 @@
 import {
   useMirrorSyncLocalOnly,
   type UseMirrorSyncLocalOnlyReturn,
-} from '@/core/offline/useMirrorSyncLocalOnly'
+} from './useMirrorSyncLocalOnly'
 import { listPending, setStatus } from '../offline/categoryRepository'
 import { pushAllPendingCategories } from '../offline/pushQueue'
 import { syncCategoryFromServer } from '../offline/pullSync'

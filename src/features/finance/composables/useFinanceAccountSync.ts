@@ -12,7 +12,7 @@
 import {
   useMirrorSyncLocalOnly,
   type UseMirrorSyncLocalOnlyReturn,
-} from '@/core/offline/useMirrorSyncLocalOnly'
+} from './useMirrorSyncLocalOnly'
 import { listPending, setStatus } from '../offline/accountRepository'
 import { pushAllPendingAccounts } from '../offline/pushQueue'
 import { syncFromServer } from '../offline/pullSync'
