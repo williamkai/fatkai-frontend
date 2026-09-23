@@ -89,7 +89,7 @@ const { profileModulesHref } = useSiteGuideModuleCta()
 
     <section id="guide-module-records" class="space-y-4 sm:space-y-5 scroll-mt-28">
       <h2 class="text-xl sm:text-2xl font-black text-gray-900 dark:text-white text-center">
-        紀錄類：飲食／健身／身體數據
+        紀錄類：飲食／健身／體態紀錄
       </h2>
       <BaseCard
         class="border border-indigo-100/90 bg-gradient-to-b from-indigo-50/90 to-white p-5 sm:p-6! dark:border-indigo-900/45 dark:from-indigo-950/30 dark:to-zinc-900/85"
@@ -196,7 +196,7 @@ const { profileModulesHref } = useSiteGuideModuleCta()
             💡 申請前強烈建議：先補全基本資料
           </h4>
           <p class="text-sm text-indigo-700 dark:text-indigo-400/90 leading-relaxed m-0">
-            性別、生日等欄位會影響身體數據與 TDEE 計算；若空白，相關功能可能無法正常顯示數值。
+            性別、生日等欄位會影響體態紀錄與 TDEE 計算；若空白，相關功能可能無法正常顯示數值。
           </p>
         </div>
 
@@ -207,7 +207,7 @@ const { profileModulesHref } = useSiteGuideModuleCta()
           帳戶設定：基本資料
         </h3>
         <p class="text-sm sm:text-base text-gray-600 dark:text-gray-300 leading-relaxed mb-4">
-          建議<strong>優先填寫基本資料區塊</strong>，之後使用<strong>身體數據</strong>、營養與熱量相關推算時才有依據。以下編號與截圖對應；實際欄位以站上為準。
+          建議<strong>優先填寫基本資料區塊</strong>，之後使用<strong>體態紀錄</strong>、營養與熱量相關推算時才有依據。以下編號與截圖對應；實際欄位以站上為準。
         </p>
         <GuideMediaFigure
           image-src="/images/guide/profile.webp"

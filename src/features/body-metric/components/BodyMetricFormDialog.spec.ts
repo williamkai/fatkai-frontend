@@ -118,7 +118,7 @@ describe('BodyMetricFormDialog', () => {
   it('新增模式使用預設日期，驗證體重後送出完整 payload', async () => {
     const wrapper = mountDialog()
 
-    expect(wrapper.attributes('data-title')).toBe('新增身體數據')
+    expect(wrapper.attributes('data-title')).toBe('新增體態紀錄')
     expect(wrapper.find('[aria-label="紀錄日期"]').exists()).toBe(true)
     await wrapper.get('[data-test="confirm"]').trigger('click')
     expect(mocks.warning).toHaveBeenCalledWith('請輸入體重')

@@ -246,7 +246,7 @@ const macrosConfig = computed(() => {
               <div v-else class="h-full bg-indigo-300 w-0 rounded-full" />
             </div>
             <p class="text-[10px] text-indigo-400 mt-1 text-right">
-              {{ calorieProgress ? `${calorieProgress.percent}%` : '請先建立身體數據以顯示目標' }}
+              {{ calorieProgress ? `${calorieProgress.percent}%` : '請先建立體態紀錄以顯示目標' }}
             </p>
           </div>
         </div>

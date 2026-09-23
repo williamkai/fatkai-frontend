@@ -34,7 +34,7 @@ export interface UseBodyMetricPageReturn {
   isFormSubmitting: Ref<boolean>
   /** 瀏覽器實際連線狀態，僅供 UI 顯示原因用；建立/編輯/刪除的路徑分流請看 shouldUseOnlinePath 的說明改走 handleSubmit/handleDelete 內部邏輯 */
   isOnline: Ref<boolean>
-  /** 使用者是否開啟「身體數據」的同步開關 */
+  /** 使用者是否開啟「體態紀錄」的同步開關 */
   isSyncEnabled: ComputedRef<boolean>
   isSyncing: Ref<boolean>
   pendingCount: ComputedRef<number>
@@ -277,8 +277,8 @@ export function useBodyMetricPage(): UseBodyMetricPageReturn {
     if (!syncCtx.shouldUseOnlinePath.value || neverSynced) {
       await confirmAndDelete(() => syncCtx.deleteOffline(entry.clientUuid), {
         message: neverSynced
-          ? '確定要刪除這筆身體數據嗎？'
-          : '確定要刪除這筆身體數據嗎？（目前不會即時同步，將排入待同步刪除）',
+          ? '確定要刪除這筆體態紀錄嗎？'
+          : '確定要刪除這筆體態紀錄嗎？（目前不會即時同步，將排入待同步刪除）',
         successMessage: neverSynced ? '已刪除' : '已排入待同步刪除',
       })
       return

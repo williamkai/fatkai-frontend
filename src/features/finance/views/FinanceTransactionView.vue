@@ -75,7 +75,7 @@ const {
         </div>
       </div>
 
-      <!-- 日期區間：對齊身體數據自訂區間 -->
+      <!-- 日期區間：對齊體態紀錄自訂區間 -->
       <div
         class="mt-3 mx-auto max-w-md bg-gray-50/50 dark:bg-zinc-900/30 rounded-[20px] p-1.5 border border-dashed border-gray-200 dark:border-zinc-700/50"
       >

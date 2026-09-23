@@ -94,7 +94,7 @@ const roadmap = [
     title: '體態與分析',
     status: '已上線',
     color: 'text-emerald-600',
-    desc: '身體數據（體重／體脂等）與分析儀表板交叉檢視。',
+    desc: '體態紀錄（體重／體脂等）與分析儀表板交叉檢視。',
   },
   {
     phase: 'Phase 4',

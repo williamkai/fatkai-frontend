@@ -272,7 +272,7 @@ describe('VditorEditor', () => {
 
     expect(getEditorOptions().toolbar).not.toContain('upload')
     expect(wrapper.text()).toContain('貼圖需檔案模組')
-    expect(wrapper.text()).toContain('檔案保存導覽')
+    expect(wrapper.text()).toContain('檔案模組導覽')
     wrapper.unmount()
   })
 

@@ -10,7 +10,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('./views/HomeView.vue'),
     meta: {
       title: '首頁',
-      description: 'Kai Studio 提供飲食紀錄、健身追蹤、身體數據管理與個人化生活紀錄工具。',
+      description: 'Kai Studio 提供飲食紀錄、健身追蹤、體態紀錄管理與個人化生活紀錄工具。',
     },
   },
   {
@@ -76,7 +76,7 @@ const routes: RouteRecordRaw[] = [
         path: 'body-metric',
         name: 'guide-body-metric',
         component: () => import('./views/guide/GuideBodyMetricView.vue'),
-        meta: { title: '身體數據指南' },
+        meta: { title: '體態紀錄指南' },
       },
       {
         path: 'food-lib',
@@ -100,7 +100,7 @@ const routes: RouteRecordRaw[] = [
         path: 'file',
         name: 'guide-file',
         component: () => import('./views/guide/GuideFileView.vue'),
-        meta: { title: '檔案保存指南' },
+        meta: { title: '檔案模組指南' },
       },
     ],
   },

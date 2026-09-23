@@ -90,7 +90,7 @@ describe('DietLogSummary', () => {
     expect(wrapper.text()).toContain('20')
     expect(wrapper.text()).toContain('70')
     expect(wrapper.find('[role="progressbar"]').exists()).toBe(false)
-    expect(wrapper.text()).toContain('請先建立身體數據以顯示目標')
+    expect(wrapper.text()).toContain('請先建立體態紀錄以顯示目標')
   })
 
   it('可用前後按鈕與日期欄位切換日期', async () => {

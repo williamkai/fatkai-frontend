@@ -3,7 +3,7 @@
 <template>
   <div class="space-y-8 sm:space-y-10 pb-12">
     <BasePageHeader
-      title="檔案保存導覽"
+      title="檔案模組導覽"
       subtitle="說明檔案模組：上傳與保存（筆記貼圖依賴此模組）"
       icon="/images/file/file.png"
       theme="indigo"

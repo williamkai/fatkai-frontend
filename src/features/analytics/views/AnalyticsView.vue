@@ -308,7 +308,7 @@ watch(
         <BaseEmptyState
           icon="🔒"
           title="尚未開通綜合分析"
-          description="需要同時開通身體數據與飲食紀錄模組，才能檢視熱量平衡與體重推估。"
+          description="需要同時開通體態紀錄與飲食紀錄模組，才能檢視熱量平衡與體重推估。"
         />
       </BaseCard>
 

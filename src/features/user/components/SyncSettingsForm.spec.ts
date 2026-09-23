@@ -126,7 +126,7 @@ describe('SyncSettingsForm', () => {
   it('顯示體態／飲食／健身／食物庫／動作庫五個模組的同步開關，體態／飲食／健身預設關閉（要先在同步偏好精靈選過），食物庫／動作庫預設開啟', () => {
     const wrapper = mountForm()
 
-    expect(wrapper.text()).toContain('身體數據模組')
+    expect(wrapper.text()).toContain('體態紀錄模組')
     expect(wrapper.text()).toContain('飲食紀錄模組')
     expect(wrapper.text()).toContain('健身紀錄模組')
     expect(wrapper.text()).toContain('食物資料庫模組')

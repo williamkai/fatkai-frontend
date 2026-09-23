@@ -151,7 +151,7 @@ describe('BodyMetricView', () => {
     await wrapper.get('[data-test="range"]').trigger('click')
     await wrapper.get('[data-test="sync-now"]').trigger('click')
     await wrapper.get('[data-test="submit"]').trigger('click')
-    await wrapper.get('button[aria-label="新增身體數據"]').trigger('click')
+    await wrapper.get('button[aria-label="新增體態紀錄"]').trigger('click')
 
     expect(mocks.openDialog).toHaveBeenNthCalledWith(1)
     expect(mocks.openDialog).toHaveBeenNthCalledWith(

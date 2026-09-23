@@ -18,7 +18,7 @@ const props = withDefaults(
     loading?: boolean
     /** 瀏覽器實際連線狀態，僅供提示文字判斷用 */
     isOnline?: boolean
-    /** 使用者是否開啟「身體數據」同步開關，僅供提示文字判斷用 */
+    /** 使用者是否開啟「體態紀錄」同步開關，僅供提示文字判斷用 */
     isSyncEnabled?: boolean
     profileSnapshot?: ProfileSnapshotRecord | null
     /** LOCF：selectedDate（含）以前最新一筆，新增模式用來自動帶入身高／活動量／體重，減少每次手填 */
@@ -149,7 +149,7 @@ const handleConfirm = () => {
 <template>
   <BaseFormDialog
     :model-value="modelValue"
-    :title="editData ? '編輯身體數據' : '新增身體數據'"
+    :title="editData ? '編輯體態紀錄' : '新增體態紀錄'"
     :loading="loading"
     :confirm-text="editData ? '更新' : '新增'"
     width="480px"
@@ -166,7 +166,7 @@ const handleConfirm = () => {
         >
         <template v-else-if="!isOnline">目前離線，將先存在本機，恢復連線後自動同步。</template>
         <template v-else-if="!isSyncEnabled"
-          >已關閉「身體數據」同步開關，將先存在本機，重新開啟後自動同步。</template
+          >已關閉「體態紀錄」同步開關，將先存在本機，重新開啟後自動同步。</template
         >
         <template v-else>目前連不上伺服器，將先存在本機，恢復連線後自動同步。</template>
         <template v-if="needsManualMeasurements">身高與活動量為必填。</template>

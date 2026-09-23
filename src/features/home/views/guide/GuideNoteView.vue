@@ -76,7 +76,7 @@ import GuideMediaFigure from '../../components/GuideMediaFigure.vue'
           <RouterLink
             to="/guide/file"
             class="text-indigo-600 dark:text-indigo-400 underline underline-offset-2"
-            >檔案保存導覽</RouterLink
+            >檔案模組導覽</RouterLink
           >。
         </p>
         <el-alert type="info" show-icon :closable="false">
