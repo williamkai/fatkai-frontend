@@ -18,6 +18,7 @@ import {
   createCatalogOfflineStack,
   type UseCatalogSyncReturn,
 } from '@/offline/mirror/createCatalogOfflineStack'
+import { localIdFromClientUuid } from '@/offline/storage/localId'
 import { offlineDb } from '@/offline/storage/db'
 
 /**
@@ -283,6 +284,39 @@ describe('createCatalogOfflineStack', () => {
       expect(await stack.resolveServerId(pending.clientUuid)).toBe(88)
     })
 
+    it('resolveByNumericId：正數依 serverId 找列、負數依 clientUuid 合成 id 反查，找不到回傳 null', async () => {
+      const stack = buildStack()
+      const synced = await stack.createOfflineRecord({ ...INPUT, name: '已同步' })
+      await offlineDb.foodCatalogMirror.update(synced.clientUuid, {
+        serverId: 42,
+        syncStatus: 'synced',
+      })
+      const draft = await stack.createOfflineRecord({ ...INPUT, name: '草稿' })
+
+      expect((await stack.resolveByNumericId(42))?.clientUuid).toBe(synced.clientUuid)
+      expect(await stack.resolveByNumericId(999)).toBeNull()
+      expect(
+        (await stack.resolveByNumericId(localIdFromClientUuid(draft.clientUuid)))?.clientUuid,
+      ).toBe(draft.clientUuid)
+      // 已同步列的合成 id 一樣反查得到（畫面可能仍持有同步前的負數 id）
+      expect(
+        (await stack.resolveByNumericId(localIdFromClientUuid(synced.clientUuid)))?.clientUuid,
+      ).toBe(synced.clientUuid)
+    })
+
+    it('resolveOnlineNumericId：正數直接沿用不查表，負數反查後先推送草稿取得 serverId', async () => {
+      const stack = buildStack()
+      expect(await stack.resolveOnlineNumericId(7)).toBe(7)
+
+      const draft = await stack.createOfflineRecord(INPUT)
+      mocks.create.mockResolvedValue({
+        result: true,
+        data: { id: 55, is_public: true, parent_id: null, updated_at: '2026-03-05T00:00:00Z' },
+      })
+      expect(await stack.resolveOnlineNumericId(localIdFromClientUuid(draft.clientUuid))).toBe(55)
+      expect(mocks.create).toHaveBeenCalledTimes(1)
+    })
+
     it('pushAllPending 遇到斷線就整批中止，其餘留給下次重試', async () => {
       const stack = buildStack()
       const first = await stack.createOfflineRecord({ ...INPUT, name: 'A' })
@@ -383,6 +417,24 @@ describe('createCatalogOfflineStack', () => {
 
       await expect(state.syncNow()).resolves.toBeUndefined()
       expect(state.isSyncing.value).toBe(false)
+      unmount()
+    })
+
+    it('searchOffline／listOffline／createOffline／updateOffline 與 stack 對應函式結果一致', async () => {
+      const stack = buildStack()
+      const { state, unmount } = mountSync(stack)
+      await flushPromises()
+
+      const created = await state.createOffline({ ...INPUT, name: '雞胸肉' })
+      expect(created.syncStatus).toBe('pending_create')
+      await stack.createOfflineRecord({ ...INPUT, name: '白飯' })
+
+      expect((await state.listOffline()).length).toBe(2)
+      expect((await state.searchOffline('雞胸')).map((r) => r.name)).toEqual(['雞胸肉'])
+
+      await state.updateOffline(created.clientUuid, { calories: 165 })
+      expect((await offlineDb.foodCatalogMirror.get(created.clientUuid))?.calories).toBe(165)
+
       unmount()
     })
 

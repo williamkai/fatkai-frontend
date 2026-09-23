@@ -8,7 +8,7 @@
  */
 import type { Table, UpdateSpec } from 'dexie'
 
-export type ApplyServerItemOutcome = 'applied' | 'skipped-local-pending' | 'skipped-unresolved'
+import type { ApplyItemOutcome } from '@/offline/sync/pullSyncCursor'
 
 export interface MirrorTableHelpers<T, S extends string> {
   /** 非 synced 狀態的列，供 push queue 與「待同步 N 筆」badge 使用 */
@@ -19,7 +19,7 @@ export interface MirrorTableHelpers<T, S extends string> {
   upsertFromServer: (record: T) => Promise<void>
   removeRecord: (clientUuid: string) => Promise<void>
   /**
-   * Pull sync 逐筆套用專用（見 createPagedPullSync.ts）：本機該筆若非 synced 狀態
+   * Pull sync 逐筆套用專用（見 sync/pullSyncCursor.ts 的 createPagedPullSync）：本機該筆若非 synced 狀態
    * （pending_create/pending_update/pending_delete/conflict/blocked，代表使用者有尚未上傳的
    * 本機異動），一律跳過覆寫／刪除、回傳 `'skipped-local-pending'`，避免 Pull sync（尤其是
    * A4 的舊裝置補漏整輪重拉）蓋掉還沒送出的草稿。`buildRecord` 供 Finance 反查
@@ -29,7 +29,7 @@ export interface MirrorTableHelpers<T, S extends string> {
     clientUuid: string,
     deletedAt: string | null,
     buildRecord: () => Promise<T | null>,
-  ) => Promise<ApplyServerItemOutcome>
+  ) => Promise<ApplyItemOutcome>
 }
 
 export function createMirrorTableHelpers<T extends { syncStatus: S }, S extends string>(

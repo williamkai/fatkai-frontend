@@ -273,10 +273,12 @@ export function createCatalogOfflineStack<
   }
 
   const resolveByNumericId = async (numericId: number): Promise<TRecord | null> => {
-    const records = await listCatalog()
+    // 正數是真正的伺服器 id，走 serverId 索引，不必整表讀出（公開目錄可能很大）
     if (numericId > 0) {
-      return records.find((r) => r.serverId === numericId) ?? null
+      return (await config.table.where('serverId').equals(numericId).first()) ?? null
     }
+    // 負數是 clientUuid 的雜湊合成 id，沒有索引可用，只能逐筆比對
+    const records = await listCatalog()
     return records.find((r) => localIdFromClientUuid(r.clientUuid) === numericId) ?? null
   }
 
@@ -319,15 +321,6 @@ export function createCatalogOfflineStack<
       () => isPwaStandalone.value && isOnline.value && isSyncEnabled.value,
     )
 
-    const searchOffline = async (keyword: string): Promise<TRecord[]> => searchCatalog(keyword)
-    const listOffline = async (): Promise<TRecord[]> => listCatalog()
-    const listOfflineByServerIds = async (serverIds: number[]): Promise<TRecord[]> =>
-      listByServerIds(serverIds)
-    const createOffline = async (input: TInput): Promise<TRecord> => createOfflineRecord(input)
-    const updateOffline = async (clientUuid: string, fields: Partial<TInput>): Promise<void> => {
-      await updateLocalFields(clientUuid, fields)
-    }
-
     const syncNow = async (): Promise<void> => {
       if (isSyncing.value) return
       if (!shouldUseOnlinePath.value) return
@@ -356,11 +349,11 @@ export function createCatalogOfflineStack<
       isSyncEnabled,
       shouldUseOnlinePath,
       isSyncing,
-      searchOffline,
-      listOffline,
-      listOfflineByServerIds,
-      createOffline,
-      updateOffline,
+      searchOffline: searchCatalog,
+      listOffline: listCatalog,
+      listOfflineByServerIds: listByServerIds,
+      createOffline: createOfflineRecord,
+      updateOffline: updateLocalFields,
       syncNow,
     }
   }
