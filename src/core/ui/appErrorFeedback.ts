@@ -25,7 +25,7 @@ export function showComposableApiErrorToast(
   if (!(error instanceof AppError) || error.handled) {
     return false
   }
-  const silent = options?.silentCodes?.includes(error.code as ApiErrorCode) ?? false
+  const silent = options?.silentCodes?.includes(error.code) ?? false
   if (silent) {
     return false
   }

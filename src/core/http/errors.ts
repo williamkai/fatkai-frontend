@@ -10,7 +10,8 @@ export type ApiErrorCode =
   | 'RATE_LIMIT_EXCEEDED'
   | 'AUTH_LOGOUT_REVOCATION_FAILED'
   | 'SYS_UNAVAILABLE'
-  | string
+  // `string & {}` 保留上列字面值的自動補全，同時仍接受後端新增的其他錯誤碼
+  | (string & {})
 
 export class AppError extends Error {
   code: ApiErrorCode

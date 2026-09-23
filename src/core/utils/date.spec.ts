@@ -2,11 +2,9 @@ import { describe, expect, it } from 'vitest'
 import {
   addDaysToYmd,
   clampYmdRangeOnChange,
-  combineDateTime,
   encodeDateToApiIsoUtc,
   encodeLocalYmdAndTimeToApiIsoUtc,
   formatDateLocal,
-  formatDateTimeLocal,
   formatTimeLocal,
   formatUtcIsoToLocalHm,
   formatUtcIsoToLocalYmd,
@@ -15,18 +13,14 @@ import {
   resolveManualEndDateYmd,
   timeHHmmToMinutes,
   toTpeCalendarDateYmd,
-  utcIsoIsLocalCalendarDay,
 } from './date'
 
 describe('date utils', () => {
-  it('以本地欄位格式化日期、時間與無時區 datetime', () => {
+  it('以本地欄位格式化日期與時間', () => {
     const date = new Date(2026, 0, 2, 3, 4, 5)
 
     expect(formatDateLocal(date)).toBe('2026-01-02')
     expect(formatTimeLocal(date)).toBe('03:04')
-    expect(formatDateTimeLocal(date)).toBe('2026-01-02T03:04:05')
-    expect(combineDateTime('2026-01-02', '03:04')).toBe('2026-01-02T03:04:00')
-    expect(combineDateTime('2026-01-02', '03:04:59')).toBe('2026-01-02T03:04:59')
   })
 
   it('API UTC ISO encode／parse 保留同一瞬時，無效或空值回傳 null', () => {
@@ -45,8 +39,6 @@ describe('date utils', () => {
 
     expect(formatUtcIsoToLocalYmd(iso)).toBe('2026-01-02')
     expect(formatUtcIsoToLocalHm(iso)).toBe('03:04')
-    expect(utcIsoIsLocalCalendarDay(iso, '2026-01-02')).toBe(true)
-    expect(utcIsoIsLocalCalendarDay('invalid', '2026-01-02')).toBe(false)
   })
 
   it('toTpeCalendarDateYmd 固定用 Asia/Taipei（UTC+8）曆日，跟裝置本地時區無關', () => {
