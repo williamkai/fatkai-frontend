@@ -93,7 +93,7 @@ Spec 與來源檔放在同一目錄，命名為 `<source>.spec.ts`。Fixtures �
 | 層級 | 直接 specs | 充分性 | 主要缺口 |
 |---|---|---|---|
 | `src/core/http` | `request.spec.ts`、`handlingErrors.spec.ts` | `基本足夠` | 真實 HttpOnly Cookie、跨分頁 session 與後端 logout／refresh 整合仍需 E2E |
-| `src/core/router` | `navigationGuard.spec.ts`、`src/router/index.spec.ts` | `基本足夠` | 真實 history base、lazy chunk 載入失敗與瀏覽器 back／forward 仍需 E2E |
+| `src/router` | `navigationGuard.spec.ts`、`src/router/index.spec.ts` | `基本足夠` | 真實 history base、lazy chunk 載入失敗與瀏覽器 back／forward 仍需 E2E |
 | `src/core/ui` | `appErrorFeedback.spec.ts`、`confirmDelete.spec.ts` | `基本足夠` | message box defaults 目前由呼叫端間接驗證 |
 | `src/core/utils` | `date.spec.ts`、`url.spec.ts`、`iconDisplay.spec.ts`、`paginatedFetch.spec.ts` | `基本足夠` | 真實時區／DST 仍需瀏覽器或跨 TZ 整合驗證 |
 | `src/composables` | 4／4 composables 有直接 spec | `基本足夠` | 真實瀏覽器 scroll／layout 與跨 Feature consumer 整合 |
@@ -108,7 +108,7 @@ Spec 與來源檔放在同一目錄，命名為 `<source>.spec.ts`。Fixtures �
 | 工作流 | 主要 specs |
 |---|---|
 | HttpOnly Cookie auth store、Role／Module、Pinia persistence | `src/stores/auth.spec.ts` |
-| public／guest／auth／admin／Module／gender route guard、實際 route registry／redirect／feedback／title | `src/core/router/navigationGuard.spec.ts`、`src/router/index.spec.ts` |
+| public／guest／auth／admin／Module／gender route guard、實際 route registry／redirect／feedback／title | `src/router/navigationGuard.spec.ts`、`src/router/index.spec.ts` |
 | Cookie transport、refresh single-flight／queue、語意失敗、invalid／failed auth、logout 降級與 method wrappers | `src/core/http/request.spec.ts` |
 | 帳密登入、logout fail-closed、Google OAuth state 與安全導向 | `src/features/auth/composables/*.spec.ts` |
 | File upload `FormData`／`timeout: 0` | `src/features/file/api/index.spec.ts` |

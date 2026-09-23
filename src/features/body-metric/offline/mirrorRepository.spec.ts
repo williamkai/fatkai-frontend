@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import { ActivityLevel } from '@/core/types'
+import { ActivityLevel } from '@/features/body-metric/types'
 import { offlineDb } from '@/offline/storage/db'
 import {
   createDraft,

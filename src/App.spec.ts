@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => ({
   useRouteSeoSync: vi.fn(),
 }))
 
-vi.mock('@/core/seo/useRouteSeoSync', () => ({
+vi.mock('@/seo/useRouteSeoSync', () => ({
   useRouteSeoSync: mocks.useRouteSeoSync,
 }))
 

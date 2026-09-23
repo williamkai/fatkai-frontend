@@ -5,7 +5,7 @@
  */
 import zhTw from 'element-plus/es/locale/lang/zh-tw'
 import { useAppBootstrapSync } from '@/offline/sync/useAppBootstrapSync'
-import { useRouteSeoSync } from '@/core/seo/useRouteSeoSync'
+import { useRouteSeoSync } from '@/seo/useRouteSeoSync'
 
 useAppBootstrapSync()
 useRouteSeoSync()

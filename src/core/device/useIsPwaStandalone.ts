@@ -12,7 +12,7 @@ export interface UseIsPwaStandaloneReturn {
 const STANDALONE_QUERY = '(display-mode: standalone)'
 
 /**
- * 非 hook 的純函式版本：供路由守衛（`navigationGuard.ts`）等不在元件情境內、不能呼叫
+ * 非 hook 的純函式版本：供路由守衛（`router/navigationGuard.ts`）等不在元件情境內、不能呼叫
  * `onMounted` 的地方讀取單次快照值。
  */
 export function isPwaStandaloneNow(): boolean {

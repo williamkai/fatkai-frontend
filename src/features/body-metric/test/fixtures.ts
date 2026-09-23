@@ -1,4 +1,4 @@
-import { ActivityLevel } from '@/core/types'
+import { ActivityLevel } from '@/features/body-metric/types'
 import type { BodyMetricItem } from '../types'
 
 export function createBodyMetric(overrides: Partial<BodyMetricItem> = {}): BodyMetricItem {

@@ -1,7 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { ActivityLevel } from '@/core/types'
+import { ActivityLevel } from '@/features/body-metric/types'
 import { AppError } from '@/core/http/errors'
 import type { BodyMetricItem } from '../types'
 import { useBodyMetric, type UseBodyMetricReturn } from './useBodyMetric'

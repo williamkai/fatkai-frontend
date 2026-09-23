@@ -4,7 +4,7 @@ import { BODY_METRIC_INPUT } from '@/config/inputPrecision'
 import type { ProfileSnapshotRecord } from '@/offline/storage/db'
 import { formatDateLocal } from '@/core/utils/date'
 
-import { ActivityLevel } from '@/core/types'
+import { ActivityLevel } from '@/features/body-metric/types'
 import { calculateOfflineBmr } from '../offline/bmrCalculator'
 import type { BodyMetricItem, CreateBodyMetricData, UpdateBodyMetricData } from '../types'
 

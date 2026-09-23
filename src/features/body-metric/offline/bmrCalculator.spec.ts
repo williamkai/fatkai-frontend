@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { ActivityLevel } from '@/core/types'
+import { ActivityLevel } from '@/features/body-metric/types'
 import { calculateOfflineBmr } from './bmrCalculator'
 
 describe('calculateOfflineBmr', () => {

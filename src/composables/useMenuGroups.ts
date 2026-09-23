@@ -3,7 +3,7 @@ import { buildMenuGroups, type MenuGroupDef } from '@/config/navigation/menuConf
 import type { MenuGroupItem } from '@/config/navigation/types'
 import { useIsPwaStandalone } from '@/core/device/useIsPwaStandalone'
 import type { SystemModuleCode } from '@/core/types'
-import { hasRequiredModules, mergeRouteMetaFromMatched } from '@/core/router/navigationGuard'
+import { hasRequiredModules, mergeRouteMetaFromMatched } from '@/router/navigationGuard'
 
 /**
  * 依使用者模組權限過濾導覽分群。項目可見性直接讀該 path 的 route meta，

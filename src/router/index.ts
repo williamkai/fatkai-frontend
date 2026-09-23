@@ -1,11 +1,11 @@
 /**
  * 應用程式路由：註冊 MainLayout／AdminLayout、合併各 feature 的 `routes.ts`，並掛載 `beforeEach`。
- * 是否允許進入某路徑的決策邏輯在 `@/core/router/navigationGuard`；此檔負責合併 meta、呼叫純函式後顯示提示並 return 轉向目標。
+ * 是否允許進入某路徑的決策邏輯在同目錄的 `navigationGuard.ts`；此檔負責合併 meta、呼叫純函式後顯示提示並 return 轉向目標。
  */
 import { createRouter, createWebHistory } from 'vue-router'
 
 import { defaultMessageBoxAlertOptions } from '@/core/ui/messageBoxDefaults'
-import { evaluateRouteAccess, mergeRouteMetaFromMatched } from '@/core/router/navigationGuard'
+import { evaluateRouteAccess, mergeRouteMetaFromMatched } from './navigationGuard'
 import { isPwaStandaloneNow } from '@/core/device/useIsPwaStandalone'
 import { useLocalMirrorPreferenceStore } from '@/stores/localMirrorPreference'
 import { SystemModuleCode, UserRole } from '@/core/types'

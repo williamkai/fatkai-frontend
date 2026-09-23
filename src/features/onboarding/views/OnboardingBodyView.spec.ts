@@ -2,7 +2,7 @@ import { mount } from '@vue/test-utils'
 import { defineComponent, h, reactive, ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { ActivityLevel } from '@/core/types'
+import { ActivityLevel } from '@/features/body-metric/types'
 import type { UseOnboardingBodyStepReturn } from '../composables/useOnboardingWizard'
 import OnboardingBodyView from './OnboardingBodyView.vue'
 

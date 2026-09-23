@@ -98,14 +98,14 @@ src/
 ├── core/
 │   ├── http/              # Axios、錯誤處理、回應處理
 │   ├── device/            # 連線狀態、PWA standalone 偵測（純瀏覽器 API）
-│   ├── router/            # 純路由守衛邏輯
 │   ├── ui/                # 共用回饋訊息輔助函式
 │   ├── utils/              # 純工具函式
 │   └── types.ts
 ├── features/              # 產品功能邊界
 ├── layouts/               # MainLayout、AdminLayout、BlankLayout
 ├── offline/               # App 層離線子系統：mode／storage／sync／mirror
-├── router/index.ts        # feature 路由組裝與 beforeEach
+├── router/                # index.ts 路由組裝與 beforeEach；navigationGuard.ts 守衛決策純函式
+├── seo/                   # App 層 SEO：依 route meta 同步標題與 meta 標籤
 └── stores/                # auth、theme、noteReader
 ```
 
@@ -132,11 +132,14 @@ features/<name>/
 | `core/http/request.ts` | Axios 單例、`withCredentials`、`AUTH_TOKEN_EXPIRED` refresh queue 與重試、委派錯誤處理 |
 | `core/http/handlingErrors.ts` | 把 Axios 錯誤轉成 `ElMessage` / `ElMessageBox`；管理 `SILENT_CODES` |
 | `core/http/errors.ts` | 前端 `AppError` 契約 |
-| `core/types.ts` | 共用型別：Role、Module、分頁、RouteMeta |
-| `core/router/navigationGuard.ts` | 純函式 `evaluateRouteAccess` 與 `mergeRouteMetaFromMatched`；同時負責 PWA 專屬的同步偏好新手引導導頁 |
+| `core/types.ts` | 共用型別：API 回應包、分頁、`UserRole`、`SystemModuleCode`、`ModuleAccessStatus`（`RouteMeta` 擴充宣告在 `router/index.ts`） |
 | `core/device/useOnlineStatus.ts` | 響應式的 `navigator.onLine` 包裝 |
 | `core/device/useIsPwaStandalone.ts` | PWA standalone 偵測（`isPwaStandaloneNow` 供 router 與錯誤處理同步判斷） |
 | `core/utils/date.ts` | 日期時間工具函式 |
+| `core/utils/url.ts` | `API_BASE_URL`、API 相對路徑轉絕對網址、WebSocket URL |
+| `core/utils/numeric.ts` | 對齊後端的四捨五入 `roundHalfUp` |
+| `core/utils/paginatedFetch.ts` | 連續抓取分頁 API 直到齊全或達上限 |
+| `core/utils/imageUpload.ts` | 圖片／影片上傳前置驗證（對齊後端大小與 MIME 限制） |
 | `core/utils/iconDisplay.ts` | 判斷字串該不該當圖片渲染 |
 | `core/ui/messageBoxDefaults.ts` | 共用對話框預設值 |
 | `core/ui/appErrorFeedback.ts` | 只在全域沒處理過的錯誤上，補一則 composable 層級的提示訊息 |
@@ -150,7 +153,7 @@ features/<name>/
 
 | 路徑 | 負責範圍 |
 |---|---|
-| `config/site.ts` | 聯絡方式、站點域名、GitHub 圖檔路徑 |
+| `config/site.ts` | 聯絡方式、站點域名、SEO 站名與預設文案、GitHub 圖檔路徑 |
 | `config/modules.ts` | `ROLE_NAME_MAP`、`MODULE_NAME_MAP`、`MODULE_PAGE_DEPENDENCY_HINTS` |
 | `config/inputPrecision.ts` | 跨 feature 的數值輸入精度（`NUTRITION_INPUT` 等） |
 | `config/navigation/menuConfig.ts` | 導覽選單單一事實來源（registry＋各介面分群）；項目權限不在此定義，由 `useMenuGroups` 讀 route meta |
@@ -212,6 +215,10 @@ Route meta 欄位：
 | `skipGenderGate` | 跳過個人資料完整性檢查，但仍保留繼承的驗證邏輯 |
 
 MainLayout 負責一般功能路由；AdminLayout 負責後台路由；onboarding 路由獨立於兩者之外。每個新的 `routes.ts` 都必須匯入並展開進 `router/index.ts` 正確的 Layout 底下。
+
+守衛決策在 `router/navigationGuard.ts`（不觸發 UI 的純函式）：`evaluateRouteAccess` 依序檢查登入、性別／同步偏好新手引導、角色與模組；其中模組判斷 `hasRequiredModules` 也供導覽選單（`composables/useMenuGroups.ts`）決定項目可見性。`router/index.ts` 的 `beforeEach` 只負責合併 meta、顯示提示與導頁。
+
+頁面標題與 SEO meta 由 `src/seo/useRouteSeoSync`（`App.vue` 掛一次）依 `meta.title`／`meta.description` 同步；站名、網域與預設文案取自 `config/site.ts`。
 
 | Store | 負責範圍 |
 |---|---|
@@ -312,7 +319,7 @@ npm run build
 | `Components.dirs` | 元件解析與 Base 檔名 |
 | 圖示集 | Template 前綴與已安裝的 `@iconify-json/*` |
 | `SystemModuleCode` | Route meta、導覽選單、`hasModule`、後端對應代碼、依賴提示 |
-| Navigation guard | `router/index.ts` 的提示訊息與導頁行為 |
+| Navigation guard | `router/index.ts` 的提示訊息與導頁行為；`hasRequiredModules` 同時影響導覽選單可見性 |
 | 模組依賴提示 | 使用者的模組方塊與首頁引導 |
 | HTTP refresh／Cookie 相關程式碼 | 登入、登出、逾期處理、後端 Cookie 名稱與錯誤代碼 |
 | Auth store | Header 狀態、路由守衛、模組檢查、登出 API 呼叫順序 |

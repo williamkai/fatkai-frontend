@@ -3,7 +3,7 @@ import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AppError } from '@/core/http/errors'
-import { ActivityLevel } from '@/core/types'
+import { ActivityLevel } from '@/features/body-metric/types'
 import { offlineDb } from '@/offline/storage/db'
 import { createDraft } from './mirrorRepository'
 import { pushAllPendingBodyMetric, pushBodyMetricDraft } from './pushQueue'

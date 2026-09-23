@@ -1,10 +1,7 @@
 import { computed, toValue, type MaybeRefOrGetter } from 'vue'
 import { useHead } from '@unhead/vue'
 import { useRoute } from 'vue-router'
-
-const SITE_NAME = 'Kai Studio'
-const SITE_URL = 'https://fatkai.idv.tw'
-const DEFAULT_DESCRIPTION = 'Kai Studio - 專屬於你的個人化數位整合平台，紀錄飲食、追蹤體態。'
+import { SITE_DOMAIN, SITE_SEO } from '@/config/site'
 
 export interface PageSeoOptions {
   title?: MaybeRefOrGetter<string | undefined>
@@ -12,6 +9,8 @@ export interface PageSeoOptions {
 }
 
 /**
+ * App 層 SEO：站名、網域與預設文案取自 config/site.ts（與舊域公告共用同一份 canonicalOrigin）。
+ *
  * canonical／og:url 以目前路由路徑組出絕對網址，而非固定指向首頁，
  * 避免所有子頁面的 canonical 都指回首頁導致其餘頁面被視為重複內容而不被索引。
  *
@@ -25,11 +24,11 @@ export function usePageSeo(options: PageSeoOptions = {}): void {
 
   const title = computed(() => {
     const rawTitle = toValue(options.title)
-    return rawTitle ? `${rawTitle} | ${SITE_NAME}` : `${SITE_NAME} | 個人飲食健身紀錄`
+    return rawTitle ? `${rawTitle} | ${SITE_SEO.siteName}` : SITE_SEO.defaultTitle
   })
 
-  const description = computed(() => toValue(options.description) ?? DEFAULT_DESCRIPTION)
-  const url = computed(() => `${SITE_URL}${route.path}`)
+  const description = computed(() => toValue(options.description) ?? SITE_SEO.defaultDescription)
+  const url = computed(() => `${SITE_DOMAIN.canonicalOrigin}${route.path}`)
 
   useHead({
     title,
@@ -62,7 +61,7 @@ export function usePageSeo(options: PageSeoOptions = {}): void {
 
       {
         property: 'og:image',
-        content: `${SITE_URL}/og-image.jpg`,
+        content: `${SITE_DOMAIN.canonicalOrigin}${SITE_SEO.ogImagePath}`,
       },
     ],
 

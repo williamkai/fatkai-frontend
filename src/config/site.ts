@@ -7,7 +7,17 @@ export const SITE_CONTACT = {
   email: 'williamkai@fatkai.idv.tw',
 } as const
 
-/** 站點域名（舊域公告、canonical 連結） */
+/** 站點名稱與 SEO 預設文案（頁面標題、description、og 標籤） */
+export const SITE_SEO = {
+  siteName: 'Kai Studio',
+  /** 路由未設定 meta.title 時的完整標題 */
+  defaultTitle: 'Kai Studio | 個人飲食健身紀錄',
+  defaultDescription: 'Kai Studio - 專屬於你的個人化數位整合平台，紀錄飲食、追蹤體態。',
+  /** 相對於 canonicalOrigin 的 og:image 路徑（public/og-image.jpg） */
+  ogImagePath: '/og-image.jpg',
+} as const
+
+/** 站點域名（舊域公告、canonical 連結、SEO 絕對網址） */
 export const SITE_DOMAIN = {
   legacyHost: 'fatkai.top',
   canonicalOrigin: 'https://fatkai.idv.tw',

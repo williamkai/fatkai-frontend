@@ -41,11 +41,3 @@ export enum SystemModuleCode {
   CHAT = 'CHAT',
   DATE_INVITE = 'DATE_INVITE',
 }
-
-export enum ActivityLevel {
-  SEDENTARY = 'sedentary',
-  LIGHT = 'light',
-  MODERATE = 'moderate',
-  ACTIVE = 'active',
-  VERY_ACTIVE = 'very_active',
-}
