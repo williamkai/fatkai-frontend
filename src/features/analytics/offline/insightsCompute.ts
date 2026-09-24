@@ -1038,7 +1038,10 @@ export function computeEnergyBalanceInsights(
 ): EnergyBalanceInsightsResponse {
   const goalType: BodyGoalType = profile?.goalType ?? 'maintain'
 
-  const sortedBodyLogs = sortBodyLogsAsc(bodyMetricRecords)
+  // 待同步刪除的體態紀錄使用者已經刪掉，不參與計算
+  const sortedBodyLogs = sortBodyLogsAsc(
+    bodyMetricRecords.filter((record) => record.syncStatus !== 'pending_delete'),
+  )
   const bodyLogsInQuery = sortedBodyLogs.filter(
     (r) => r.recordDate >= startDate && r.recordDate <= endDate,
   )

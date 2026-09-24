@@ -160,12 +160,14 @@ export function useBodyMetricPage(): UseBodyMetricPageReturn {
   })
 
   /** LOCF：selectedDate（含）以前最新的一筆，本地鏡像已經是合併後的完整視圖，不用另外處理草稿優先顯示。
+   *  待同步刪除的紀錄只留在列表供使用者看到／撤回，不參與計算。
    *  cloud 模式改用 historyCtx 自己的 get_latest API（同一套 LOCF 語意，伺服器算）。 */
   const latestItem = computed<BodyMetricItem | null>(() => {
     if (!shouldUseLocalMirror.value) return historyCtx.latestItem.value
 
     const candidates = allEntries.value.filter(
-      (entry) => entry.item.record_date <= selectedDate.value,
+      (entry) =>
+        entry.syncStatus !== 'pending_delete' && entry.item.record_date <= selectedDate.value,
     )
     if (candidates.length === 0) return null
     return candidates.reduce((latest, entry) =>

@@ -133,7 +133,8 @@ export function useDietLog(): UseDietLogReturn {
     const target = selectedDate.value
     let latest: BodyMetricMirrorRecord | null = null
     for (const record of bodyMetricRecords.value) {
-      if (record.recordDate > target) continue
+      // 待同步刪除的體態紀錄使用者已經刪掉，不能再拿來當目標熱量來源
+      if (record.syncStatus === 'pending_delete' || record.recordDate > target) continue
       if (!latest || record.recordDate > latest.recordDate) latest = record
     }
     return latest ? { targetCalories: latest.targetCalories, tdee: latest.tdee } : null

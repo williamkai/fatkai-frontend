@@ -268,6 +268,26 @@ describe('useBodyMetricPage', () => {
     unmount()
   })
 
+  it('latestItem 排除待同步刪除的紀錄；列表（sortedChartItems）仍保留它並帶 pending_delete 狀態', async () => {
+    await offlineDb.bodyMetricMirror.bulkPut([
+      mirrorRow({ clientUuid: 'a', recordDate: '2026-07-20', weight: 69 }),
+      mirrorRow({
+        clientUuid: 'deleted',
+        recordDate: '2026-07-23',
+        weight: 99,
+        syncStatus: 'pending_delete',
+      }),
+    ])
+    const { state, unmount } = mountPage()
+    await waitUntil(() => state.sortedChartItems.value.length === 2)
+
+    expect(state.latestItem.value?.weight).toBe(69)
+    expect(state.sortedChartItems.value.find((e) => e.clientUuid === 'deleted')?.syncStatus).toBe(
+      'pending_delete',
+    )
+    unmount()
+  })
+
   it('latestItem 優先顯示 selectedDate 當天的本機草稿', async () => {
     await offlineDb.bodyMetricMirror.put(
       mirrorRow({

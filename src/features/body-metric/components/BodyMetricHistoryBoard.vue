@@ -29,7 +29,10 @@ const canSyncNow = computed(
   () => props.isOnline && syncEnabled.value && !props.isSyncing && props.pendingCount > 0,
 )
 
-const chartItems = computed(() => props.entries.map((entry) => entry.item))
+/** 待同步刪除的紀錄只在列表顯示（帶標籤），趨勢圖不畫 */
+const chartItems = computed(() =>
+  props.entries.filter((entry) => entry.syncStatus !== 'pending_delete').map((entry) => entry.item),
+)
 </script>
 
 <template>

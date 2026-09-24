@@ -112,6 +112,39 @@ describe('BodyMetricHistoryBoard', () => {
     expect(wrapper.emitted('delete')?.[0]).toEqual([entry])
   })
 
+  it('趨勢圖排除待同步刪除的紀錄，列表仍完整傳入', () => {
+    const kept = toEntry(createBodyMetric({ id: 1, client_uuid: 'kept' }))
+    const deleted: BodyMetricListEntry = {
+      ...toEntry(createBodyMetric({ id: 2, client_uuid: 'deleted' })),
+      syncStatus: 'pending_delete',
+    }
+    const wrapper = mount(BodyMetricHistoryBoard, {
+      props: {
+        currentChartRange: { end: '2026-07-31', start: '2026-07-01' },
+        entries: [kept, deleted],
+        loading: false,
+        isOnline: true,
+        isSyncing: false,
+        pendingCount: 1,
+      },
+      global: {
+        stubs: {
+          BodyMetricChartToolbar: ToolbarStub,
+          BodyMetricHistoryList: HistoryListStub,
+          BodyMetricTrendChart: true,
+        },
+      },
+    })
+
+    expect(wrapper.findComponent({ name: 'BodyMetricTrendChart' }).props('items')).toEqual([
+      kept.item,
+    ])
+    expect(wrapper.findComponent({ name: 'BodyMetricHistoryList' }).props('entries')).toEqual([
+      kept,
+      deleted,
+    ])
+  })
+
   it('loading 時不渲染 empty 或歷史資料', () => {
     const wrapper = mount(BodyMetricHistoryBoard, {
       props: {

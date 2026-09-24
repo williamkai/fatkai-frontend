@@ -673,6 +673,48 @@ describe('useDietLog（本機優先分支：shouldUseLocalMirror = true）', () 
     unmount()
   })
 
+  it('體態快照排除待同步刪除的紀錄，改沿用前一筆', async () => {
+    await offlineDb.dietLogMirror.put(mirrorRow())
+    const bodyMetricBase = {
+      weight: 70,
+      height: 175,
+      bodyFat: null,
+      activityLevel: null,
+      bmr: 1650,
+      goalType: 'maintain' as const,
+      calorieOffset: 0,
+    }
+    await offlineDb.bodyMetricMirror.bulkPut([
+      {
+        ...bodyMetricBase,
+        clientUuid: 'bm-1',
+        serverId: 1,
+        recordDate: '2026-07-20',
+        tdee: 2000,
+        targetCalories: 2000,
+        syncStatus: 'synced',
+      },
+      {
+        ...bodyMetricBase,
+        clientUuid: 'bm-deleted',
+        serverId: 2,
+        recordDate: '2026-07-24',
+        tdee: 4000,
+        targetCalories: 4000,
+        syncStatus: 'pending_delete',
+      },
+    ])
+    const { state, unmount } = mountDietLog()
+
+    await waitUntil(
+      () => state.dashboard.value !== null && state.dashboard.value.meal_groups.length > 0,
+    )
+
+    // 用的是 bm-1 的 2000 kcal：protein_target = 2000*20/100/4 = 100g
+    expect(state.dashboard.value?.nutrition_target_comparison?.protein.target).toBe(100)
+    unmount()
+  })
+
   it('DIET_LOG 本地但 BODY_METRIC 非本地：不讀本地體態鏡像，nutrition_target_comparison 為 null', async () => {
     mocks.bodyMetricLocal.value = false
     await offlineDb.dietLogMirror.put(mirrorRow())
