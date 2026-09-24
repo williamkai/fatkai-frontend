@@ -33,9 +33,10 @@ export async function getByServerId(
   return offlineDb.financeAccountMirror.where('serverId').equals(serverId).first()
 }
 
+/** 比照後端 name_exists：只跟未封存的帳戶比對，已封存帳戶的名稱可以重複使用 */
 export async function nameExists(name: string, excludeClientUuid?: string): Promise<boolean> {
   const all = await listAccounts()
-  return all.some((a) => a.name === name && a.clientUuid !== excludeClientUuid)
+  return all.some((a) => !a.isClosed && a.name === name && a.clientUuid !== excludeClientUuid)
 }
 
 export const listPending = tableHelpers.listPending

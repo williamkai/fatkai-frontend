@@ -221,7 +221,8 @@ watch(
 )
 
 const selectTransactionType = (type: TransactionType): void => {
-  if (formData.transaction_type === type) return
+  // 交易類型建立後不可修改（後端 update_transaction 不接受 transaction_type），編輯時一律鎖住
+  if (isEditMode.value || formData.transaction_type === type) return
   formData.transaction_type = type
   formData.category_id = null
   formData.transfer_account_id = null
@@ -282,7 +283,8 @@ const handleClose = () => {
             v-for="opt in transactionTypeOptions"
             :key="opt.value"
             type="button"
-            class="flex-1 min-w-20 px-3 py-2 rounded-xl border-2 text-sm font-semibold transition-all duration-200"
+            :disabled="isEditMode"
+            class="flex-1 min-w-20 px-3 py-2 rounded-xl border-2 text-sm font-semibold transition-all duration-200 disabled:cursor-not-allowed"
             :class="
               formData.transaction_type !== opt.value &&
               'border-gray-200 dark:border-zinc-700 text-gray-400 dark:text-zinc-500'

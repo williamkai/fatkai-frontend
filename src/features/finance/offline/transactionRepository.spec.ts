@@ -260,6 +260,66 @@ describe('transactionRepository', () => {
     expect((await getByClientUuid(payment.clientUuid))?.amount).toBe(80)
   })
 
+  it('分類類型必須跟交易類型相符（比照後端 _assert_category_matches_transaction），不符就拒絕且不動餘額', async () => {
+    await offlineDb.financeCategoryMirror.clear()
+    const categoryBase = {
+      icon: null,
+      color: null,
+      sortOrder: 0,
+      parentServerId: null,
+      parentClientUuid: null,
+      isSystem: false,
+      syncStatus: 'synced' as const,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    }
+    await offlineDb.financeCategoryMirror.bulkPut([
+      {
+        ...categoryBase,
+        clientUuid: 'cat-expense',
+        serverId: 1,
+        name: '餐飲',
+        categoryType: 'expense',
+      },
+      {
+        ...categoryBase,
+        clientUuid: 'cat-income',
+        serverId: 2,
+        name: '薪資',
+        categoryType: 'income',
+      },
+    ])
+    const account = await seedAccount()
+    const baseInput = {
+      accountClientUuid: account.clientUuid,
+      transactionType: 'expense' as const,
+      amount: 100,
+      transactionAt: '2026-01-01T00:00:00Z',
+      merchant: null,
+      description: null,
+      note: null,
+      transferAccountClientUuid: null,
+    }
+
+    await expect(
+      createTransaction({ ...baseInput, categoryClientUuid: 'cat-income' }),
+    ).rejects.toThrow('分類類型與交易類型不符')
+    expect((await getAccount(account.clientUuid))?.currentBalance).toBe(1000)
+
+    const tx = await createTransaction({ ...baseInput, categoryClientUuid: 'cat-expense' })
+    await expect(
+      updateTransaction(tx.clientUuid, {
+        amount: 100,
+        transactionAt: tx.transactionAt,
+        merchant: null,
+        description: null,
+        note: null,
+        categoryClientUuid: 'cat-income',
+      }),
+    ).rejects.toThrow('分類類型與交易類型不符')
+    expect((await getByClientUuid(tx.clientUuid))?.categoryClientUuid).toBe('cat-expense')
+  })
+
   it('update：金額不變時不重複套用餘額異動', async () => {
     const account = await seedAccount()
     const tx = await createTransaction({

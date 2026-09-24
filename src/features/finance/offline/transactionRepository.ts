@@ -85,6 +85,20 @@ function nextSyncStatus(
   return existing.serverId == null ? 'pending_create' : 'pending_update'
 }
 
+/** 比照後端 _assert_category_matches_transaction：收入交易只能用收入分類、支出交易只能用支出分類；
+ *  其他類型後端不比對分類類型。本機不擋的話會存出分類類型不符的交易，推送時才被後端拒絕。 */
+async function assertCategoryMatchesTransaction(
+  transactionType: OfflineTransactionInput['transactionType'],
+  categoryClientUuid: string | null,
+): Promise<void> {
+  if (categoryClientUuid == null) return
+  if (transactionType !== 'income' && transactionType !== 'expense') return
+  const category = await offlineDb.financeCategoryMirror.get(categoryClientUuid)
+  if (category && category.categoryType !== transactionType) {
+    throw new Error('分類類型與交易類型不符，請重新選擇分類')
+  }
+}
+
 /** 餘額異動與交易列必須一起成功或一起撤回：updateTransaction 是「先回滾舊金額、再套新金額」兩步，
  *  第二步被負債不可低於零擋下時，第一步若已寫入就會把餘額改錯，比照後端同一個 DB transaction commit。 */
 function inBalanceTransaction<T>(work: () => Promise<T>): Promise<T> {
@@ -108,6 +122,7 @@ export async function createTransaction(
   ) {
     throw new Error('轉帳來源與目標帳戶不可相同')
   }
+  await assertCategoryMatchesTransaction(input.transactionType, input.categoryClientUuid)
 
   return inBalanceTransaction(async () => {
     await applyBalance(input, 1)
@@ -130,6 +145,11 @@ export async function updateTransaction(
     'amount' | 'transactionAt' | 'merchant' | 'description' | 'note' | 'categoryClientUuid'
   >,
 ): Promise<FinanceTransactionMirrorRecord | null> {
+  const current = await getByClientUuid(clientUuid)
+  if (current) {
+    await assertCategoryMatchesTransaction(current.transactionType, patch.categoryClientUuid)
+  }
+
   return inBalanceTransaction(async () => {
     const existing = await getByClientUuid(clientUuid)
     if (!existing) return null

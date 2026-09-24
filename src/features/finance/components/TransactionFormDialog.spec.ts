@@ -161,6 +161,20 @@ describe('TransactionFormDialog', () => {
     expect(wrapper.emitted('submit')?.[0]?.[1]).toBe(transaction.id)
   })
 
+  it('編輯模式鎖住交易類型（後端建立後不可修改），點其他類型不會改掉類型與分類', async () => {
+    const transaction = createFinanceTransaction()
+    const wrapper = mountDialog(transaction)
+    const model = formModel(wrapper)
+    const incomeButton = wrapper.findAll('button').find((b) => b.text() === '收入')
+    if (!incomeButton) throw new Error('找不到「收入」按鈕')
+
+    expect(incomeButton.attributes('disabled')).toBeDefined()
+    await incomeButton.trigger('click')
+
+    expect(model.transaction_type).toBe(transaction.transaction_type)
+    expect(model.category_id).toBe(transaction.category_id)
+  })
+
   it('隱藏餘額按鈕不洩漏數字並切換 privacy', async () => {
     mocks.amountHidden = true
     const wrapper = mountDialog(null, [createFinanceAccount({ current_balance: 5000 })])
