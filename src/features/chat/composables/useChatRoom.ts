@@ -293,8 +293,14 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
     }
   }
 
+  /** 只在元件卸載（使用者離開聊天室）時呼叫。先拆掉事件處理，避免之後才到的關閉／訊息事件在
+   *  別的頁面上跳提示；帶 1000 正常關閉——不帶代碼時後端 websockets 會原樣回傳空的關閉訊框，
+   *  瀏覽器收到的是 1005，會被上面的 onclose 當成非正常關閉。後端不看關閉代碼，清理流程不變。 */
   const disconnect = (): void => {
-    socket?.close()
+    if (!socket) return
+    socket.onclose = null
+    socket.onmessage = null
+    socket.close(1000)
     socket = null
   }
 

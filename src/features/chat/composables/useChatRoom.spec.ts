@@ -72,6 +72,7 @@ class MockWebSocket {
 
   url: string
   closeCalls = 0
+  closeCodes: Array<number | undefined> = []
   onopen: (() => void) | null = null
   onmessage: ((event: MessageEvent<string>) => void) | null = null
   onerror: (() => void) | null = null
@@ -84,8 +85,9 @@ class MockWebSocket {
 
   send(): void {}
 
-  close(): void {
+  close(code?: number): void {
     this.closeCalls += 1
+    this.closeCodes.push(code)
   }
 
   triggerOpen(): void {
@@ -249,6 +251,20 @@ describe('useChatRoom', () => {
       expect(mocks.info).not.toHaveBeenCalled()
     }
     unmount()
+  })
+
+  it('離開聊天室（元件卸載）：以 1000 正常關閉，之後伺服器回的關閉事件不再跳「已離開聊天室」', async () => {
+    const { unmount } = mountChatRoom()
+    await flushPromises()
+    const socket = MockWebSocket.instances[0]!
+    socket.triggerOpen()
+
+    unmount()
+    // 後端 websockets 會原樣回傳客戶端的關閉訊框；不帶代碼時瀏覽器收到的是 1005（RFC 6455 §7.1.5）
+    socket.triggerClose(1005)
+
+    expect(socket.closeCodes).toEqual([1000])
+    expect(mocks.info).not.toHaveBeenCalled()
   })
 
   it('尚在 connecting 階段就收到 1008：轉為 password_required 並提示無法連線', async () => {
