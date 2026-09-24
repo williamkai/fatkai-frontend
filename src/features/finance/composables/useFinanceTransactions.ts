@@ -28,6 +28,7 @@ import {
   updateTransaction as updateLocalTransaction,
   upsertFromServer as upsertTransactionFromServer,
 } from '../offline/transactionRepository'
+import { mirrorTransactionToItem } from '../offline/transactionMapper'
 import type { FinanceTransactionMirrorRecord } from '../offline/types'
 import type {
   AccountItem,
@@ -89,57 +90,6 @@ async function promptReactivateArchivedAccounts(
   }
 }
 
-async function mirrorToItem(
-  record: FinanceTransactionMirrorRecord,
-): Promise<TransactionItem | null> {
-  const account = await getLocalAccount(record.accountClientUuid)
-  if (!account) return null
-  const category = record.categoryClientUuid
-    ? await getLocalCategory(record.categoryClientUuid)
-    : undefined
-  const transferAccount = record.transferAccountClientUuid
-    ? await getLocalAccount(record.transferAccountClientUuid)
-    : undefined
-
-  return {
-    id: localIdFromClientUuid(record.clientUuid),
-    client_uuid: record.clientUuid,
-    account_id: localIdFromClientUuid(account.clientUuid),
-    account: {
-      id: localIdFromClientUuid(account.clientUuid),
-      name: account.name,
-      account_type: account.accountType,
-      currency: account.currency,
-    },
-    category_id: category ? localIdFromClientUuid(category.clientUuid) : null,
-    category: category
-      ? {
-          id: localIdFromClientUuid(category.clientUuid),
-          name: category.name,
-          icon: category.icon,
-          color: category.color,
-        }
-      : null,
-    transaction_type: record.transactionType,
-    amount: record.amount,
-    transaction_at: record.transactionAt,
-    merchant: record.merchant,
-    description: record.description,
-    note: record.note,
-    transfer_account_id: transferAccount ? localIdFromClientUuid(transferAccount.clientUuid) : null,
-    transfer_account: transferAccount
-      ? {
-          id: localIdFromClientUuid(transferAccount.clientUuid),
-          name: transferAccount.name,
-          account_type: transferAccount.accountType,
-          currency: transferAccount.currency,
-        }
-      : null,
-    created_at: '',
-    updated_at: '',
-  }
-}
-
 async function resolveAccountClientUuid(accountId: number): Promise<string | null> {
   const records = await listLocalAccounts()
   return records.find((r) => localIdFromClientUuid(r.clientUuid) === accountId)?.clientUuid ?? null
@@ -166,7 +116,7 @@ async function resolveCategoryServerId(categoryId: number): Promise<number | nul
   return category?.serverId ?? null
 }
 
-/** TransactionItem.id 是本機合成負數 id（見 mirrorToItem）時，反查回本地鏡像那筆完整記錄 */
+/** TransactionItem.id 是本機合成負數 id（見 mirrorTransactionToItem）時，反查回本地鏡像那筆完整記錄 */
 async function resolveTransactionRecord(
   id: number,
 ): Promise<FinanceTransactionMirrorRecord | null> {
@@ -235,7 +185,7 @@ export function useFinanceTransactions(
       next: (records) => {
         void mirrorGuard
           .run(async () => {
-            const mapped = await Promise.all(records.map((r) => mirrorToItem(r)))
+            const mapped = await Promise.all(records.map((r) => mirrorTransactionToItem(r)))
             return mapped.filter((item): item is TransactionItem => item !== null)
           })
           .then((result) => {

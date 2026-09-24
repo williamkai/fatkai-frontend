@@ -11,6 +11,7 @@ import { useSyncSettingsStore } from '@/stores/syncSettings'
 import type {
   FinanceAccountMirrorRecord,
   FinanceBudgetMirrorRecord,
+  FinanceCategoryMirrorRecord,
   FinanceGoalMirrorRecord,
   FinanceTransactionMirrorRecord,
 } from '../offline/types'
@@ -108,6 +109,27 @@ function transactionMirrorRow(
     note: null,
     transferAccountClientUuid: null,
     syncStatus: 'synced',
+    ...overrides,
+  }
+}
+
+function categoryMirrorRow(
+  overrides: Partial<FinanceCategoryMirrorRecord> = {},
+): FinanceCategoryMirrorRecord {
+  return {
+    clientUuid: 'cat-1',
+    serverId: 11,
+    name: '餐飲',
+    categoryType: 'expense',
+    icon: '🍜',
+    color: '#f59e0b',
+    isSystem: false,
+    sortOrder: 0,
+    parentServerId: null,
+    parentClientUuid: null,
+    syncStatus: 'synced',
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
     ...overrides,
   }
 }
@@ -232,6 +254,7 @@ describe('useFinanceDashboard（已同步 + 本地優先讀取偏好開啟，例
     await offlineDb.financeTransactionMirror.clear()
     await offlineDb.financeBudgetMirror.clear()
     await offlineDb.financeGoalMirror.clear()
+    await offlineDb.financeCategoryMirror.clear()
     await offlineDb.financeAccountMirror.put(accountMirrorRow())
     useAuthStore().loginSuccess({
       user: {
@@ -303,6 +326,46 @@ describe('useFinanceDashboard（已同步 + 本地優先讀取偏好開啟，例
     expect(state.dashboard.value?.active_budgets[0]?.budget.client_uuid).toBe('b-1')
     expect(state.dashboard.value?.active_goals).toHaveLength(1)
     expect(state.dashboard.value?.active_goals[0]?.client_uuid).toBe('g-1')
+    unmount()
+  })
+
+  it('本機最近交易會帶分類與轉入帳戶的顯示資料', async () => {
+    await offlineDb.financeAccountMirror.put(
+      accountMirrorRow({
+        clientUuid: 'acc-transfer',
+        serverId: 8,
+        name: '轉入帳戶',
+        currentBalance: 500,
+        isClosed: true,
+      }),
+    )
+    await offlineDb.financeCategoryMirror.put(categoryMirrorRow())
+    await offlineDb.financeTransactionMirror.bulkPut([
+      transactionMirrorRow({
+        clientUuid: 'tx-category',
+        categoryClientUuid: 'cat-1',
+        transactionAt: '2026-09-23T12:00:00Z',
+      }),
+      transactionMirrorRow({
+        clientUuid: 'tx-transfer',
+        transactionType: 'transfer',
+        transferAccountClientUuid: 'acc-transfer',
+        transactionAt: '2026-09-24T12:00:00Z',
+      }),
+    ])
+    const { state, unmount } = mountDashboard()
+
+    await waitUntil(() => state.dashboard.value !== null)
+
+    const recentTransactions = state.dashboard.value?.recent_transactions ?? []
+    expect(recentTransactions.find((tx) => tx.client_uuid === 'tx-category')).toMatchObject({
+      category_id: expect.any(Number),
+      category: { name: '餐飲', icon: '🍜' },
+    })
+    expect(recentTransactions.find((tx) => tx.client_uuid === 'tx-transfer')).toMatchObject({
+      transfer_account_id: expect.any(Number),
+      transfer_account: { name: '轉入帳戶' },
+    })
     unmount()
   })
 })

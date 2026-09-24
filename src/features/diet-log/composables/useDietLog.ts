@@ -15,6 +15,7 @@ import { SystemModuleCode } from '@/core/types'
 import { formatDateLocal } from '@/core/utils/date'
 import type { BodyMetricMirrorRecord } from '@/features/body-metric/offline/types'
 import { useFoodCatalogSync } from '@/features/food-library/composables/useFoodCatalogSync'
+import { getByClientUuid as getFoodByClientUuid } from '@/features/food-library/offline/mirrorRepository'
 import {
   resolveFoodByNumericId,
   resolveOnlineFoodItemId,
@@ -182,12 +183,12 @@ export function useDietLog(): UseDietLogReturn {
   async function resolveFoodForRecord(
     record: DietLogMirrorRecord,
   ): Promise<FoodCatalogMirrorRecord | null> {
-    const records = await foodSync.listOffline()
     if (record.foodServerId != null) {
-      return records.find((r) => r.serverId === record.foodServerId) ?? null
+      const records = await foodSync.listOfflineByServerIds([record.foodServerId])
+      return records.find((food) => food.serverId === record.foodServerId) ?? null
     }
     if (record.foodClientUuid != null) {
-      return records.find((r) => r.clientUuid === record.foodClientUuid) ?? null
+      return (await getFoodByClientUuid(record.foodClientUuid)) ?? null
     }
     return null
   }

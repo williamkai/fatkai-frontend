@@ -6,6 +6,7 @@ import { listBudgets as listLocalBudgets } from '../offline/budgetRepository'
 import { listGoals as listLocalGoals } from '../offline/goalRepository'
 import { localIdFromClientUuid } from '@/offline/storage/localId'
 import { listTransactions as listLocalTransactions } from '../offline/transactionRepository'
+import { mirrorTransactionToItem } from '../offline/transactionMapper'
 import type { FinanceDashboard } from '../types'
 import { useFinanceAccessMode } from './useFinanceAccessMode'
 import { mirrorToSummary } from './useFinanceBudgets'
@@ -60,37 +61,43 @@ async function buildLocalDashboard(): Promise<FinanceDashboard> {
     .filter((tx) => tx.transactionType === 'expense')
     .reduce((sum, tx) => sum + tx.amount, 0)
 
-  const recentTransactions = [...transactions]
-    .sort((a, b) => b.transactionAt.localeCompare(a.transactionAt))
-    .slice(0, 5)
-    .map((tx) => {
-      const account = allAccounts.find((a) => a.clientUuid === tx.accountClientUuid)
-      return {
-        id: localIdFromClientUuid(tx.clientUuid),
-        client_uuid: tx.clientUuid,
-        account_id: account ? localIdFromClientUuid(account.clientUuid) : 0,
-        account: account
-          ? {
-              id: localIdFromClientUuid(account.clientUuid),
-              name: account.name,
-              account_type: account.accountType,
-              currency: account.currency,
-            }
-          : { id: 0, name: '', account_type: 'cash' as const, currency: 'TWD' },
-        category_id: null,
-        category: null,
-        transaction_type: tx.transactionType,
-        amount: tx.amount,
-        transaction_at: tx.transactionAt,
-        merchant: tx.merchant,
-        description: tx.description,
-        note: tx.note,
-        transfer_account_id: null,
-        transfer_account: null,
-        created_at: '',
-        updated_at: '',
-      }
-    })
+  const recentTransactions = await Promise.all(
+    [...transactions]
+      .sort((a, b) => b.transactionAt.localeCompare(a.transactionAt))
+      .slice(0, 5)
+      .map(async (tx) => {
+        const mapped = await mirrorTransactionToItem(tx)
+        if (mapped) return mapped
+
+        // 缺少來源帳戶時仍保留原本的交易摘要 fallback，不因此隱藏最近交易。
+        const account = allAccounts.find((a) => a.clientUuid === tx.accountClientUuid)
+        return {
+          id: localIdFromClientUuid(tx.clientUuid),
+          client_uuid: tx.clientUuid,
+          account_id: account ? localIdFromClientUuid(account.clientUuid) : 0,
+          account: account
+            ? {
+                id: localIdFromClientUuid(account.clientUuid),
+                name: account.name,
+                account_type: account.accountType,
+                currency: account.currency,
+              }
+            : { id: 0, name: '', account_type: 'cash' as const, currency: 'TWD' },
+          category_id: null,
+          category: null,
+          transaction_type: tx.transactionType,
+          amount: tx.amount,
+          transaction_at: tx.transactionAt,
+          merchant: tx.merchant,
+          description: tx.description,
+          note: tx.note,
+          transfer_account_id: null,
+          transfer_account: null,
+          created_at: '',
+          updated_at: '',
+        }
+      }),
+  )
 
   return {
     net_worth: netWorth,

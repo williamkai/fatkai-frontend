@@ -11,7 +11,8 @@ import type {
 import { useAuth } from './useAuth'
 
 const mocks = vi.hoisted(() => ({
-  disablePush: vi.fn().mockResolvedValue(undefined),
+  confirm: vi.fn(),
+  disablePush: vi.fn().mockResolvedValue(true),
   googleCallback: vi.fn(),
   googleLogin: vi.fn(),
   login: vi.fn(),
@@ -62,6 +63,9 @@ vi.mock('element-plus', () => ({
   ElMessage: {
     error: mocks.error,
     success: mocks.success,
+  },
+  ElMessageBox: {
+    confirm: mocks.confirm,
   },
 }))
 
@@ -178,7 +182,7 @@ describe('useAuth', () => {
 
   it('登出時先取消本裝置的推播訂閱，取消完成後才呼叫後端 logout API', async () => {
     // 必須在 authAPI.logout() 清 Cookie 之前完成取消訂閱，否則取消訂閱打的 API 會變成未認證請求
-    const deferred = createDeferred<void>()
+    const deferred = createDeferred<boolean>()
     mocks.disablePush.mockReturnValueOnce(deferred.promise)
     mocks.logout.mockResolvedValueOnce({ result: false, message: '業務拒絕', data: null })
     const auth = useAuth()
@@ -188,10 +192,56 @@ describe('useAuth', () => {
     expect(mocks.disablePush).toHaveBeenCalledOnce()
     expect(mocks.logout).not.toHaveBeenCalled()
 
-    deferred.resolve()
+    deferred.resolve(true)
     await pending
 
     expect(mocks.logout).toHaveBeenCalledOnce()
+  })
+
+  it('推播訂閱未清除時，確認仍要登出後才呼叫後端 logout API', async () => {
+    mocks.disablePush.mockResolvedValueOnce(false)
+    mocks.confirm.mockResolvedValueOnce('confirm')
+    mocks.logout.mockResolvedValueOnce({ result: true, data: {} })
+    const auth = useAuth()
+    const originalLocation = window.location
+    const fakeLocation = { href: '' } as Location
+    Object.defineProperty(window, 'location', { value: fakeLocation, writable: true })
+
+    try {
+      await auth.logout()
+
+      expect(mocks.disablePush).toHaveBeenCalledWith({ showFeedback: false })
+      expect(mocks.confirm).toHaveBeenCalledWith(
+        '目前無法確認本裝置的推播訂閱已清除。若仍有有效訂閱，登出後可能仍會收到推播通知。仍要登出嗎？',
+        '推播訂閱尚未清除',
+        {
+          confirmButtonText: '仍要登出',
+          cancelButtonText: '返回',
+          type: 'warning',
+        },
+      )
+      expect(mocks.logout).toHaveBeenCalledOnce()
+      expect(mocks.storeLogout).toHaveBeenCalledOnce()
+      expect(mocks.success).toHaveBeenCalledTimes(1)
+      expect(mocks.success).toHaveBeenCalledWith('已登出')
+      expect(fakeLocation.href).toBe('/login')
+    } finally {
+      Object.defineProperty(window, 'location', { value: originalLocation, writable: true })
+    }
+  })
+
+  it('推播訂閱未清除時取消確認會保留登入狀態', async () => {
+    mocks.disablePush.mockResolvedValueOnce(false)
+    mocks.confirm.mockRejectedValueOnce('cancel')
+    const auth = useAuth()
+
+    await auth.logout()
+
+    expect(mocks.confirm).toHaveBeenCalledOnce()
+    expect(mocks.logout).not.toHaveBeenCalled()
+    expect(mocks.storeLogout).not.toHaveBeenCalled()
+    expect(mocks.success).not.toHaveBeenCalled()
+    expect(auth.isLoading.value).toBe(false)
   })
 
   it('啟動 Google 登入時先保存 OAuth state 再導向授權網址', async () => {

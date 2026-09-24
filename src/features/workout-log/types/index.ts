@@ -61,8 +61,6 @@ export interface CreateWorkoutSetData {
   reps: number
   rpe?: number | null
   rest_seconds?: number | null
-  /** 僅離線 push queue 送出時提供；線上路徑不送此欄位 */
-  client_uuid?: string
 }
 
 export interface CreateWorkoutLogData {

@@ -118,7 +118,7 @@ describe('CategoryFormDialog', () => {
     const model = formModel(wrapper)
     model.name = '早午餐'
     model.icon = ''
-    model.color = ''
+    await wrapper.get('button[title="無顏色"]').trigger('click')
 
     expect(wrapper.text()).toContain('父分類建立後不可變更')
     expect(
@@ -133,7 +133,7 @@ describe('CategoryFormDialog', () => {
       {
         name: '早午餐',
         icon: undefined,
-        color: undefined,
+        color: null,
         sort_order: editItem.sort_order,
       },
       4,

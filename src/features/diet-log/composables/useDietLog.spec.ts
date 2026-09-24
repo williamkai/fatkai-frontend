@@ -33,6 +33,8 @@ const mocks = vi.hoisted(() => ({
   updateOffline: vi.fn(),
   deleteOffline: vi.fn(),
   listOffline: vi.fn(),
+  listOfflineByServerIds: vi.fn(),
+  getFoodByClientUuid: vi.fn(),
   resolveFoodServerId: vi.fn(),
   syncNow: vi.fn(),
   markServerAvailable: vi.fn(),
@@ -109,9 +111,14 @@ vi.mock('./useDietLogSync', () => ({
 vi.mock('@/features/food-library/composables/useFoodCatalogSync', () => ({
   useFoodCatalogSync: () => ({
     listOffline: mocks.listOffline,
+    listOfflineByServerIds: mocks.listOfflineByServerIds,
     searchOffline: vi.fn(),
     createOffline: vi.fn(),
   }),
+}))
+
+vi.mock('@/features/food-library/offline/mirrorRepository', () => ({
+  getByClientUuid: mocks.getFoodByClientUuid,
 }))
 
 // resolveFoodByNumericId／resolveOnlineFoodItemId 的邏輯已收斂進 catalogStack.ts，這裡的假實作
@@ -196,6 +203,7 @@ describe('useDietLog', () => {
     mocks.bodyMetricLocal.value = false
     mocks.shouldUseOnlinePath.value = true
     mocks.listOffline.mockResolvedValue([])
+    setupFoodLookupMocks()
     mocks.resolveFoodServerId.mockResolvedValue(null)
     mocks.confirmAndDelete.mockResolvedValue(true)
     mocks.createBatch.mockResolvedValue({
@@ -616,6 +624,48 @@ function mirrorRow(overrides: Partial<DietLogMirrorRecord> = {}): DietLogMirrorR
   }
 }
 
+function foodMirrorRow(overrides: Partial<FoodCatalogMirrorRecord> = {}): FoodCatalogMirrorRecord {
+  return {
+    clientUuid: 'food-1',
+    serverId: 3,
+    isPublic: true,
+    creatorId: 1,
+    parentId: null,
+    imageUrl: null,
+    syncStatus: 'synced',
+    updatedAt: '2026-01-01T00:00:00Z',
+    name: '雞胸肉',
+    brand: null,
+    description: null,
+    servingAmount: 100,
+    servingUnit: 'g',
+    totalServings: 1,
+    calories: 100,
+    protein: 10,
+    fat: 5,
+    carbohydrates: 2,
+    saturatedFat: null,
+    transFat: null,
+    sugar: null,
+    fiber: null,
+    sodium: 50,
+    ...overrides,
+  }
+}
+
+function setupFoodLookupMocks(): void {
+  mocks.listOfflineByServerIds.mockImplementation(async (serverIds: number[]) => {
+    const records: FoodCatalogMirrorRecord[] = await mocks.listOffline()
+    return records.filter(
+      (record) => record.serverId != null && serverIds.includes(record.serverId),
+    )
+  })
+  mocks.getFoodByClientUuid.mockImplementation(async (clientUuid: string) => {
+    const records: FoodCatalogMirrorRecord[] = await mocks.listOffline()
+    return records.find((record) => record.clientUuid === clientUuid)
+  })
+}
+
 describe('useDietLog（本機優先分支：shouldUseLocalMirror = true）', () => {
   beforeEach(async () => {
     vi.clearAllMocks()
@@ -629,6 +679,7 @@ describe('useDietLog（本機優先分支：shouldUseLocalMirror = true）', () 
     mocks.pendingCount.value = 0
     mocks.isSyncing.value = false
     mocks.listOffline.mockResolvedValue([])
+    setupFoodLookupMocks()
     mocks.confirmAndDelete.mockImplementation(
       async (
         run: () => Promise<boolean | void>,
@@ -830,6 +881,59 @@ describe('useDietLog（本機優先分支：shouldUseLocalMirror = true）', () 
     await state.deleteLog(id)
     expect(mocks.deleteOffline).toHaveBeenCalledWith('log-1')
     expect(mocks.delete).not.toHaveBeenCalled()
+    unmount()
+  })
+
+  it('updateLog 依 serverId 索引或 clientUuid 主鍵查食物並重算營養', async () => {
+    const serverFood = foodMirrorRow({
+      clientUuid: 'food-server',
+      serverId: 7,
+      calories: 200,
+      protein: 20,
+    })
+    const localFood = foodMirrorRow({
+      clientUuid: 'food-local',
+      serverId: null,
+      calories: 100,
+      protein: 10,
+    })
+    mocks.listOfflineByServerIds.mockResolvedValue([serverFood])
+    mocks.getFoodByClientUuid.mockResolvedValue(localFood)
+    await offlineDb.dietLogMirror.bulkPut([
+      mirrorRow({
+        clientUuid: 'log-server-food',
+        serverId: 10,
+        foodServerId: 7,
+        foodClientUuid: null,
+      }),
+      mirrorRow({
+        clientUuid: 'log-local-food',
+        serverId: 11,
+        foodServerId: null,
+        foodClientUuid: 'food-local',
+      }),
+    ])
+    const { state, unmount } = mountDietLog()
+    await waitUntil(
+      () => state.dashboard.value !== null && state.dashboard.value.meal_groups.length > 0,
+    )
+
+    await state.updateLog(10, { serving_count: 2 })
+    await state.updateLog(11, { serving_count: 3 })
+
+    expect(mocks.listOfflineByServerIds).toHaveBeenCalledWith([7])
+    expect(mocks.getFoodByClientUuid).toHaveBeenCalledWith('food-local')
+    expect(mocks.listOffline).not.toHaveBeenCalled()
+    expect(mocks.updateOffline).toHaveBeenNthCalledWith(
+      1,
+      'log-server-food',
+      expect.objectContaining({ servingCount: 2, loggedCalories: 400, loggedProtein: 40 }),
+    )
+    expect(mocks.updateOffline).toHaveBeenNthCalledWith(
+      2,
+      'log-local-food',
+      expect.objectContaining({ servingCount: 3, loggedCalories: 300, loggedProtein: 30 }),
+    )
     unmount()
   })
 

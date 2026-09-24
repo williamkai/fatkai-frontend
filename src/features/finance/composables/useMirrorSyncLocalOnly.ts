@@ -1,7 +1,7 @@
 /**
  * Finance 五個子資源（account/category/budget/goal/transaction）的 `useXxxSync.ts` composable
- * 共用骨架：斷線判斷只看 `useFinanceAccessMode().isLocalOnly`，錯誤判斷用
- * `AppError.status === 0`，不含 createOffline/updateOffline/deleteOffline——這三個操作
+ * 共用骨架：斷線判斷只看 `useFinanceAccessMode().isLocalOnly`，伺服器不可達錯誤用
+ * `isServerUnreachable()`，不含 createOffline/updateOffline/deleteOffline——這三個操作
  * Finance 既有架構本來就直接呼叫各自 repository，不經過這層 sync composable。
  *
  * 跟 `offline/mirror/useMirrorSyncPwaGated.ts` 是有意拆開的兩個 factory，不是同一個 `useMirrorSync(config)`：
@@ -9,7 +9,7 @@
  */
 import { computed, onMounted, ref, type ComputedRef, type Ref } from 'vue'
 
-import { AppError } from '@/core/http/errors'
+import { isServerUnreachable } from '@/core/http/errors'
 import type { MirrorSyncRecord } from '@/offline/mirror/useMirrorSyncPwaGated'
 import { useOnlineStatus } from '@/core/device/useOnlineStatus'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
@@ -72,7 +72,7 @@ export function useMirrorSyncLocalOnly<T extends MirrorSyncRecord, S extends str
         try {
           await config.syncFromServer()
         } catch (error) {
-          if (!(error instanceof AppError) || error.status !== 0) {
+          if (!isServerUnreachable(error)) {
             showComposableApiErrorToast(error, '同步失敗，請稍後再試')
           }
         }

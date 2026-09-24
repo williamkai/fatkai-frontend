@@ -65,6 +65,7 @@ describe('BodyMetricHistoryBoard', () => {
         entries: [],
         loading: false,
         isOnline: true,
+        isSyncEnabled: false,
         isSyncing: false,
         pendingCount: 0,
       },
@@ -93,11 +94,13 @@ describe('BodyMetricHistoryBoard', () => {
         entries: [entry],
         loading: false,
         isOnline: true,
+        isSyncEnabled: false,
         isSyncing: false,
         pendingCount: 0,
       },
       global: {
         stubs: {
+          BaseEmptyState: BaseEmptyStateStub,
           BodyMetricChartToolbar: ToolbarStub,
           BodyMetricHistoryList: HistoryListStub,
           BodyMetricTrendChart: true,
@@ -124,11 +127,13 @@ describe('BodyMetricHistoryBoard', () => {
         entries: [kept, deleted],
         loading: false,
         isOnline: true,
+        isSyncEnabled: false,
         isSyncing: false,
         pendingCount: 1,
       },
       global: {
         stubs: {
+          BaseEmptyState: BaseEmptyStateStub,
           BodyMetricChartToolbar: ToolbarStub,
           BodyMetricHistoryList: HistoryListStub,
           BodyMetricTrendChart: true,
@@ -152,6 +157,7 @@ describe('BodyMetricHistoryBoard', () => {
         entries: [],
         loading: true,
         isOnline: true,
+        isSyncEnabled: false,
         isSyncing: false,
         pendingCount: 0,
       },
@@ -167,13 +173,39 @@ describe('BodyMetricHistoryBoard', () => {
     expect(wrapper.find('[data-test="empty-action"]').exists()).toBe(false)
   })
 
-  it('有待同步筆數時顯示同步列，離線或關閉開關時停用按鈕', async () => {
+  it('線上且同步開關開啟時允許手動同步', () => {
+    const wrapper = mount(BodyMetricHistoryBoard, {
+      props: {
+        currentChartRange: { end: '2026-07-31', start: '2026-07-01' },
+        entries: [],
+        loading: false,
+        isOnline: true,
+        isSyncEnabled: true,
+        isSyncing: false,
+        pendingCount: 2,
+      },
+      global: {
+        stubs: {
+          BaseEmptyState: BaseEmptyStateStub,
+          BodyMetricChartToolbar: ToolbarStub,
+          BodyMetricHistoryList: HistoryListStub,
+          BodyMetricTrendChart: true,
+        },
+      },
+    })
+
+    const syncButton = wrapper.findAll('button').find((btn) => btn.text() === '立即同步')
+    expect(syncButton?.attributes('disabled')).toBeUndefined()
+  })
+
+  it('離線或關閉同步開關時停用手動同步', async () => {
     const wrapper = mount(BodyMetricHistoryBoard, {
       props: {
         currentChartRange: { end: '2026-07-31', start: '2026-07-01' },
         entries: [],
         loading: false,
         isOnline: false,
+        isSyncEnabled: false,
         isSyncing: false,
         pendingCount: 2,
       },

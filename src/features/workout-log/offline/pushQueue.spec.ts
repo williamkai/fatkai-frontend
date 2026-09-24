@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AppError } from '@/core/http/errors'
 import { offlineDb } from '@/offline/storage/db'
+import type { CreateWorkoutLogData } from '../types'
 import { createDraft } from './mirrorRepository'
 import { pushAllPendingWorkoutLogs, pushWorkoutLogDraft } from './pushQueue'
 import type { OfflineWorkoutSessionInput, WorkoutSessionMirrorRecord } from './types'
@@ -175,6 +176,24 @@ describe('workout-log pushQueue', () => {
       )
     })
 
+    it('pending_delete 遇到 422：保留刪除意圖並回傳 skip', async () => {
+      const row = syncedRow({ clientUuid: 'c-del-invalid', syncStatus: 'pending_delete' })
+      await offlineDb.workoutSessionMirror.put(row)
+      mocks.delete.mockRejectedValueOnce(
+        new AppError({
+          message: '參數驗證失敗',
+          code: 'VALIDATION_ERROR',
+          status: 422,
+          handled: true,
+        }),
+      )
+
+      expect(await pushWorkoutLogDraft(row)).toBe('skip')
+      expect((await offlineDb.workoutSessionMirror.get(row.clientUuid))?.syncStatus).toBe(
+        'pending_delete',
+      )
+    })
+
     it('pending_delete 遇到 404：視為已被其他裝置刪除，靜默移除並回傳 ok', async () => {
       const row = syncedRow({ clientUuid: 'c-del', syncStatus: 'pending_delete' })
       await offlineDb.workoutSessionMirror.put(row)
@@ -231,6 +250,35 @@ describe('workout-log pushQueue', () => {
 
       expect(result).toEqual({ networkDown: true })
       expect(mocks.create).toHaveBeenCalledTimes(1)
+    })
+
+    it.each([400, 422] as const)('%i 草稿標成 blocked 後仍繼續推送其他草稿', async (status) => {
+      const rejected = await createDraft({ ...INPUT, title: '驗證失敗的場次' })
+      const valid = await createDraft({ ...INPUT, title: '有效的場次' })
+      mocks.create.mockImplementation((payload: CreateWorkoutLogData) => {
+        if (payload.title === rejected.title) {
+          return Promise.reject(
+            new AppError({
+              message: '參數驗證失敗',
+              code: status === 400 ? 'BIZ_RULE_VIOLATION' : 'VALIDATION_ERROR',
+              status,
+              handled: true,
+            }),
+          )
+        }
+        return Promise.resolve({ result: true, data: { ...SERVER_RESPONSE, id: 2 } })
+      })
+
+      const result = await pushAllPendingWorkoutLogs()
+
+      expect(result).toEqual({ networkDown: false })
+      expect(mocks.create).toHaveBeenCalledTimes(2)
+      expect((await offlineDb.workoutSessionMirror.get(rejected.clientUuid))?.syncStatus).toBe(
+        'blocked',
+      )
+      expect((await offlineDb.workoutSessionMirror.get(valid.clientUuid))?.syncStatus).toBe(
+        'synced',
+      )
     })
 
     it('沒有待送出草稿時不呼叫任何 API', async () => {

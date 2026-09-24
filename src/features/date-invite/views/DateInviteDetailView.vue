@@ -145,7 +145,9 @@ async function handleFinalize(): Promise<void> {
           可赴約區間：{{ toTpeCalendarDateYmd(invite.available_start_at) }} ~
           {{ toTpeCalendarDateYmd(invite.available_end_at) }}
         </p>
-        <p class="text-sm text-gray-500">連結有效期限：{{ toTpeCalendarDateYmd(invite.expires_at) }}</p>
+        <p class="text-sm text-gray-500">
+          連結有效期限：{{ toTpeCalendarDateYmd(invite.expires_at) }}
+        </p>
         <p v-if="invite.status === 'finalized'" class="text-sm font-bold text-green-600 mt-2">
           已定案：{{ invite.finalized_date }}
           {{ invite.finalized_period ? TIME_PERIOD_LABEL[invite.finalized_period] : '' }}

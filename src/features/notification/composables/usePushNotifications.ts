@@ -16,7 +16,7 @@ export interface UsePushNotificationsReturn {
   isLoading: Ref<boolean>
   permission: Ref<NotificationPermission>
   enable: () => Promise<void>
-  disable: () => Promise<void>
+  disable: (options?: { showFeedback?: boolean }) => Promise<boolean>
 }
 
 /** VAPID 公鑰是 URL-safe base64，瀏覽器 `applicationServerKey` 需要原始 bytes */
@@ -130,30 +130,44 @@ export function usePushNotifications(): UsePushNotificationsReturn {
     }
   }
 
-  const disable = async (): Promise<void> => {
+  const disable = async (options: { showFeedback?: boolean } = {}): Promise<boolean> => {
+    const showFeedback = options.showFeedback ?? true
     if (!isSupported.value) {
       isSubscribed.value = false
-      return
+      return true
     }
     isLoading.value = true
     try {
-      const registration = await navigator.serviceWorker.ready
+      const registration = await navigator.serviceWorker.getRegistration()
+      if (!registration) {
+        isSubscribed.value = false
+        if (showFeedback) {
+          ElMessage.warning('找不到 Service Worker 註冊，無法確認推播訂閱已清除')
+        }
+        return false
+      }
       const subscription = await registration.pushManager.getSubscription()
       if (!subscription) {
         isSubscribed.value = false
-        return
+        return true
       }
       const endpoint = subscription.endpoint
       await subscription.unsubscribe()
+      isSubscribed.value = false
       const res = await pushSubscriptionAPI.unsubscribe(endpoint)
       if (!res.result) {
-        ElMessage.warning(res.message || '取消訂閱時發生問題，但本機已停止接收推播')
-      } else {
+        if (showFeedback) {
+          ElMessage.warning(res.message || '取消訂閱時發生問題，但本機已停止接收推播')
+        }
+        return false
+      }
+      if (showFeedback) {
         ElMessage.success('已關閉聊天室推播通知')
       }
-      isSubscribed.value = false
+      return true
     } catch (error) {
-      reportUnexpectedError(error, '關閉推播通知失敗')
+      if (showFeedback) reportUnexpectedError(error, '關閉推播通知失敗')
+      return false
     } finally {
       isLoading.value = false
     }

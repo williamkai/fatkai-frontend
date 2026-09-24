@@ -10,12 +10,15 @@ import { offlineDb } from '@/offline/storage/db'
 import { createMirrorTableHelpers } from '@/offline/mirror/createMirrorTableHelpers'
 import { financeCategoryAPI } from '../api/categories'
 import { hasCategoryReference as hasBudgetCategoryReference } from './budgetRepository'
+import { findParentRecord } from './categoryTree'
 import { DEFAULT_CATEGORIES } from './defaultCategories'
 import type {
   FinanceCategoryMirrorRecord,
   FinanceCategorySyncStatus,
   OfflineCategoryInput,
 } from './types'
+
+export { findParentRecord }
 
 const tableHelpers = createMirrorTableHelpers<
   FinanceCategoryMirrorRecord,
@@ -60,22 +63,6 @@ function buildFallbackSeedRecords(): FinanceCategoryMirrorRecord[] {
     updatedAt: now,
     ...input,
   }))
-}
-
-/** 依伺服器 id 或本機草稿 clientUuid 反查父分類本身的完整記錄：parentServerId／parentClientUuid
- *  互斥（見 types.ts），任一個在 allRecords 裡還查不到對應記錄（例如父分類尚未同步下來）就回傳
- *  undefined，等父分類之後同步到本機時，下一次呼叫會自動解析成功。 */
-export function findParentRecord(
-  record: FinanceCategoryMirrorRecord,
-  allRecords: FinanceCategoryMirrorRecord[],
-): FinanceCategoryMirrorRecord | undefined {
-  if (record.parentClientUuid) {
-    return allRecords.find((r) => r.clientUuid === record.parentClientUuid)
-  }
-  if (record.parentServerId != null) {
-    return allRecords.find((r) => r.serverId === record.parentServerId)
-  }
-  return undefined
 }
 
 /** 解析出父分類的「顯示用」合成 id：本機模式下 `.id` 永遠是 localIdFromClientUuid(clientUuid)

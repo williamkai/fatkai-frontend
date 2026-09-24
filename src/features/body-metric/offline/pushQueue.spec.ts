@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppError } from '@/core/http/errors'
 import { ActivityLevel } from '@/features/body-metric/types'
 import { offlineDb } from '@/offline/storage/db'
+import type { CreateBodyMetricData } from '../types'
 import { createDraft } from './mirrorRepository'
 import { pushAllPendingBodyMetric, pushBodyMetricDraft } from './pushQueue'
 import type { BodyMetricMirrorRecord, OfflineBodyMetricInput } from './types'
@@ -134,6 +135,24 @@ describe('body-metric pushQueue', () => {
       expect(await offlineDb.bodyMetricMirror.get('c-del')).toBeUndefined()
     })
 
+    it('pending_delete 遇到 422：保留刪除意圖並回傳 skip', async () => {
+      const row = syncedRow({ clientUuid: 'c-del-invalid', syncStatus: 'pending_delete' })
+      await offlineDb.bodyMetricMirror.put(row)
+      mocks.delete.mockRejectedValueOnce(
+        new AppError({
+          message: '參數驗證失敗',
+          code: 'VALIDATION_ERROR',
+          status: 422,
+          handled: true,
+        }),
+      )
+
+      expect(await pushBodyMetricDraft(row)).toBe('skip')
+      expect((await offlineDb.bodyMetricMirror.get(row.clientUuid))?.syncStatus).toBe(
+        'pending_delete',
+      )
+    })
+
     it('其他未預期錯誤直接往外拋，交由呼叫端處理', async () => {
       const error = new AppError({
         message: '未知錯誤',
@@ -175,6 +194,33 @@ describe('body-metric pushQueue', () => {
 
       expect(result).toEqual({ networkDown: true })
       expect(mocks.create).toHaveBeenCalledTimes(1)
+    })
+
+    it.each([400, 422] as const)('%i 草稿標成 blocked 後仍繼續推送其他草稿', async (status) => {
+      const rejected = await createDraft({ ...INPUT, recordDate: '2026-07-27' }, null)
+      const valid = await createDraft({ ...INPUT, recordDate: '2026-07-28' }, null)
+      mocks.create.mockImplementation((payload: CreateBodyMetricData) => {
+        if (payload.record_date === rejected.recordDate) {
+          return Promise.reject(
+            new AppError({
+              message: '參數驗證失敗',
+              code: status === 400 ? 'BIZ_RULE_VIOLATION' : 'VALIDATION_ERROR',
+              status,
+              handled: true,
+            }),
+          )
+        }
+        return Promise.resolve({ result: true, data: { ...SERVER_RESPONSE, id: 2 } })
+      })
+
+      const result = await pushAllPendingBodyMetric()
+
+      expect(result).toEqual({ networkDown: false })
+      expect(mocks.create).toHaveBeenCalledTimes(2)
+      expect((await offlineDb.bodyMetricMirror.get(rejected.clientUuid))?.syncStatus).toBe(
+        'blocked',
+      )
+      expect((await offlineDb.bodyMetricMirror.get(valid.clientUuid))?.syncStatus).toBe('synced')
     })
 
     it('沒有待送出草稿時不呼叫任何 API', async () => {

@@ -5,7 +5,7 @@
  * 不需要另外掛載一個 composable 實例。Account／Category／Budget／Goal／Transaction 五個子項目
  * 全部接上這套逐筆待送出佇列模型。
  */
-import { AppError } from '@/core/http/errors'
+import { AppError, isServerUnreachable } from '@/core/http/errors'
 import { resolveServerIdByClientUuid } from '@/offline/sync/resolveServerIdByClientUuid'
 
 import {
@@ -133,7 +133,7 @@ export async function pushAccountDraft(
 
     return 'skip'
   } catch (error) {
-    if (error instanceof AppError && error.status === 0) return 'network-down'
+    if (isServerUnreachable(error)) return 'network-down'
     if (
       error instanceof AppError &&
       error.status === 404 &&
@@ -143,7 +143,10 @@ export async function pushAccountDraft(
       await setStatus(draft.clientUuid, 'blocked')
       return 'skip'
     }
-    if (error instanceof AppError && error.status === 403) {
+    if (
+      error instanceof AppError &&
+      (error.status === 400 || error.status === 403 || error.status === 422)
+    ) {
       await setStatus(draft.clientUuid, 'blocked')
       return 'skip'
     }
@@ -170,12 +173,19 @@ export async function pushPendingAccountClosures(): Promise<{ networkDown: boole
     try {
       await financeAccountAPI.close(draft.serverId!, {})
     } catch (error) {
-      if (error instanceof AppError && error.status === 0) return { networkDown: true }
-      if (error instanceof AppError && error.status !== 404) {
+      if (isServerUnreachable(error)) return { networkDown: true }
+      // 只把資料／業務或權限錯誤標成 blocked；401、429、500 等系統錯誤留待重試並中止佇列。
+      if (
+        error instanceof AppError &&
+        (error.status === 400 ||
+          error.status === 403 ||
+          error.status === 409 ||
+          error.status === 422)
+      ) {
         await setStatus(draft.clientUuid, 'blocked')
         continue
       }
-      if (!(error instanceof AppError)) throw error
+      if (!(error instanceof AppError && error.status === 404)) throw error
     }
     await markSynced(draft.clientUuid, draft.serverId!)
   }
@@ -222,7 +232,7 @@ export async function pushCategoryDraft(
       const res = await financeCategoryAPI.update(draft.serverId, {
         name: draft.name,
         icon: draft.icon ?? undefined,
-        color: draft.color ?? undefined,
+        color: draft.color === null ? null : (draft.color ?? undefined),
         sort_order: draft.sortOrder,
       })
       if (!res.result || !res.data) return 'skip'
@@ -257,7 +267,14 @@ export async function pushCategoryDraft(
       await removeCategoryRecord(draft.clientUuid)
       return 'ok'
     }
-    if (error instanceof AppError && error.status === 0) return 'network-down'
+    if (isServerUnreachable(error)) return 'network-down'
+    // 草稿資料錯誤只跳過這筆；刪除意圖保留 pending_delete，避免 retryBlocked 將它改成更新。
+    if (error instanceof AppError && (error.status === 400 || error.status === 422)) {
+      if (draft.syncStatus !== 'pending_delete') {
+        await setCategoryStatus(draft.clientUuid, 'blocked')
+      }
+      return 'skip'
+    }
     if (
       error instanceof AppError &&
       (error.status === 403 || error.status === 404 || error.status === 409)
@@ -381,7 +398,14 @@ export async function pushBudgetDraft(
       await removeBudgetRecord(draft.clientUuid)
       return 'ok'
     }
-    if (error instanceof AppError && error.status === 0) return 'network-down'
+    if (isServerUnreachable(error)) return 'network-down'
+    // 草稿資料錯誤只跳過這筆；刪除意圖保留 pending_delete，避免 retryBlocked 將它改成更新。
+    if (error instanceof AppError && (error.status === 400 || error.status === 422)) {
+      if (draft.syncStatus !== 'pending_delete') {
+        await setBudgetStatus(draft.clientUuid, 'blocked')
+      }
+      return 'skip'
+    }
     if (error instanceof AppError && (error.status === 403 || error.status === 404)) {
       // 403：權限不足；404（只會落在 pending_create，見上面的 update/delete 已提早處理）：
       // items 參照的分類已被其他裝置刪除——都需要使用者手動處理，先標成 blocked 讓 retryBlocked
@@ -468,7 +492,14 @@ export async function pushGoalDraft(draft: FinanceGoalMirrorRecord): Promise<Goa
       await removeGoalRecord(draft.clientUuid)
       return 'ok'
     }
-    if (error instanceof AppError && error.status === 0) return 'network-down'
+    if (isServerUnreachable(error)) return 'network-down'
+    // 草稿資料錯誤只跳過這筆；刪除意圖保留 pending_delete，避免 retryBlocked 將它改成更新。
+    if (error instanceof AppError && (error.status === 400 || error.status === 422)) {
+      if (draft.syncStatus !== 'pending_delete') {
+        await setGoalStatus(draft.clientUuid, 'blocked')
+      }
+      return 'skip'
+    }
     if (
       error instanceof AppError &&
       (error.status === 403 || error.status === 404 || error.status === 409)
@@ -578,7 +609,14 @@ export async function pushTransactionDraft(
       await removeTransactionRecord(draft.clientUuid)
       return 'ok'
     }
-    if (error instanceof AppError && error.status === 0) return 'network-down'
+    if (isServerUnreachable(error)) return 'network-down'
+    // 草稿資料錯誤只跳過這筆；刪除意圖保留 pending_delete，避免 retryBlocked 將它改成更新。
+    if (error instanceof AppError && (error.status === 400 || error.status === 422)) {
+      if (draft.syncStatus !== 'pending_delete') {
+        await setTransactionStatus(draft.clientUuid, 'blocked')
+      }
+      return 'skip'
+    }
     if (
       error instanceof AppError &&
       (error.status === 403 || error.status === 404 || error.status === 409)

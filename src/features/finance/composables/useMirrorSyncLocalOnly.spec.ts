@@ -192,6 +192,24 @@ describe('useMirrorSyncLocalOnly（Finance 五個 useXxxSync.ts 共用工廠，L
     unmount()
   })
 
+  it('syncNow()：syncFromServer 拋 503 閘道錯誤時安靜吞掉，不顯示一般錯誤 toast', async () => {
+    mocks.syncFromServer.mockRejectedValue(
+      new AppError({
+        code: 'SYS_UNAVAILABLE',
+        handled: false,
+        message: 'gateway down',
+        status: 503,
+      }),
+    )
+    const { state, unmount } = mountSync(ref(false))
+    await flushPromises()
+
+    await state.syncNow()
+
+    expect(mocks.showComposableApiErrorToast).not.toHaveBeenCalled()
+    unmount()
+  })
+
   it('syncNow()：syncFromServer 拋其他錯誤時顯示 toast', async () => {
     mocks.syncFromServer.mockRejectedValue(new Error('boom'))
     const { state, unmount } = mountSync(ref(false))

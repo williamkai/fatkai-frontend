@@ -88,7 +88,7 @@ const handleSubmit = async () => {
       const data: UpdateCategoryData = {
         name: formData.name,
         icon: formData.icon || undefined,
-        color: formData.color || undefined,
+        color: formData.color || null,
         sort_order: formData.sort_order,
       }
       emit('submit', data, props.editItem.id)

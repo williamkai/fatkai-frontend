@@ -6,6 +6,7 @@ import { offlineDb } from '@/offline/storage/db'
 import { createMirrorTableHelpers } from '@/offline/mirror/createMirrorTableHelpers'
 
 import { getCurrentPeriod } from './budgetPeriod'
+import { findParentRecord } from './categoryTree'
 import { roundHalfUp } from '@/core/utils/numeric'
 import type {
   FinanceBudgetMirrorRecord,
@@ -134,22 +135,6 @@ export interface BudgetSpendSummary {
   items: BudgetItemSpend[]
 }
 
-/** 依伺服器 id 或本機草稿 clientUuid 反查父分類，跟 categoryRepository.ts::findParentRecord 邏輯
- *  相同；這裡重複一份純函式版本，避免 categoryRepository.ts（已依賴本檔案的 hasCategoryReference）
- *  跟本檔案互相 import 形成循環依賴。 */
-function findParentCategory(
-  record: FinanceCategoryMirrorRecord,
-  allCategories: FinanceCategoryMirrorRecord[],
-): FinanceCategoryMirrorRecord | undefined {
-  if (record.parentClientUuid) {
-    return allCategories.find((c) => c.clientUuid === record.parentClientUuid)
-  }
-  if (record.parentServerId != null) {
-    return allCategories.find((c) => c.serverId === record.parentServerId)
-  }
-  return undefined
-}
-
 /** 比照後端 build_budget_category_rollup_ids（app/features/finance/utils/budget_category.py）：
  *  預算明細若綁的是父分類，花費要把「父分類本身 + 其直接子分類」一併加總；葉子分類（沒有子分類）
  *  維持只比對自己。分類階層最多兩層（見 finance_category_service.py 的建立驗證），故只找直接子分類即可。 */
@@ -158,7 +143,7 @@ function buildRollupClientUuids(
   categories: FinanceCategoryMirrorRecord[],
 ): string[] {
   const childUuids = categories
-    .filter((c) => findParentCategory(c, categories)?.clientUuid === categoryClientUuid)
+    .filter((c) => findParentRecord(c, categories)?.clientUuid === categoryClientUuid)
     .map((c) => c.clientUuid)
   return childUuids.length > 0 ? [categoryClientUuid, ...childUuids] : [categoryClientUuid]
 }

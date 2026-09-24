@@ -5,7 +5,6 @@
  */
 import { createPagedPullSync, type ApplyItemOutcome } from '@/offline/sync/pullSyncCursor'
 import { bodyMetricAPI } from '../api'
-import type { BodyGoalType } from '@/features/user/types'
 import type { BodyMetricItem, BodyMetricSyncItem } from '../types'
 import { applyServerItem } from './mirrorRepository'
 import type { BodyMetricMirrorRecord } from './types'
@@ -26,7 +25,7 @@ export function toMirrorRecord(item: BodyMetricItem): BodyMetricMirrorRecord {
     bmr: item.bmr,
     tdee: item.tdee,
     targetCalories: item.target_calories,
-    goalType: item.goal_type as BodyGoalType,
+    goalType: item.goal_type,
     calorieOffset: item.calorie_offset,
     syncStatus: 'synced',
   }

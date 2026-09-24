@@ -53,7 +53,24 @@ export function useAuth(): UseAuthReturn {
     try {
       // 必須在 authAPI.logout() 清掉 Cookie 之前執行：取消訂閱要打的後端 API 需要目前這個帳號
       // 的登入憑證，登出後再打會變成未認證請求。只清這台裝置自己的訂閱，不影響同帳號的其他裝置。
-      await pushNotifications.disable()
+      const pushSubscriptionCleared = await pushNotifications.disable({ showFeedback: false })
+      if (!pushSubscriptionCleared) {
+        try {
+          await ElMessageBox.confirm(
+            '目前無法確認本裝置的推播訂閱已清除。若仍有有效訂閱，登出後可能仍會收到推播通知。仍要登出嗎？',
+            '推播訂閱尚未清除',
+            {
+              confirmButtonText: '仍要登出',
+              cancelButtonText: '返回',
+              type: 'warning',
+            },
+          )
+        } catch (error: unknown) {
+          if (error === 'cancel' || error === 'close') return
+          showComposableApiErrorToast(error, '登出尚未完成，請稍後再試')
+          return
+        }
+      }
       const res = await authAPI.logout()
       if (!res.result) {
         ElMessage.error(res.message || '登出尚未完成，請稍後再試')

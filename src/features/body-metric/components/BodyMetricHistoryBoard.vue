@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { SystemModuleCode } from '@/core/types'
 import type { BodyMetricListEntry } from '../types'
 import BodyMetricChartToolbar from './BodyMetricChartToolbar.vue'
 import BodyMetricTrendChart from './BodyMetricTrendChart.vue'
@@ -10,6 +9,7 @@ const props = defineProps<{
   currentChartRange: { start: string; end: string }
   isRangeIncomplete?: boolean
   isOnline: boolean
+  isSyncEnabled: boolean
   isSyncing: boolean
   pendingCount: number
 }>()
@@ -23,10 +23,8 @@ const emit = defineEmits<{
   (e: 'sync-now'): void
 }>()
 
-const syncSettingsStore = useSyncSettingsStore()
-const syncEnabled = computed(() => syncSettingsStore.isSyncEnabled(SystemModuleCode.BODY_METRIC))
 const canSyncNow = computed(
-  () => props.isOnline && syncEnabled.value && !props.isSyncing && props.pendingCount > 0,
+  () => props.isOnline && props.isSyncEnabled && !props.isSyncing && props.pendingCount > 0,
 )
 
 /** 待同步刪除的紀錄只在列表顯示（帶標籤），趨勢圖不畫 */
@@ -39,10 +37,7 @@ const chartItems = computed(() =>
   <div
     class="h-150 bg-white dark:bg-zinc-800 rounded-3xl border border-gray-100 dark:border-zinc-700 shadow-sm overflow-hidden flex flex-col"
   >
-    <BodyMetricChartToolbar
-      @range-change="(r) => emit('range-change', r)"
-      @create="emit('create')"
-    />
+    <BodyMetricChartToolbar @range-change="(r) => emit('range-change', r)" />
 
     <div
       v-if="pendingCount > 0"

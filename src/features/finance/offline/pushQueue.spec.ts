@@ -25,6 +25,7 @@ import {
   pushBudgetDraft,
   pushCategoryDraft,
   pushGoalDraft,
+  pushPendingAccountClosures,
   pushTransactionDraft,
   resolveAccountServerId,
   resolveCategoryServerId,
@@ -82,12 +83,25 @@ function networkDownError(): AppError {
   return new AppError({ code: 'NETWORK_DOWN', handled: false, message: '斷線', status: 0 })
 }
 
+function gatewayDownError(status: 502 | 503 | 504): AppError {
+  return new AppError({ code: 'SYS_UNAVAILABLE', handled: false, message: '閘道不可用', status })
+}
+
 function forbiddenError(): AppError {
   return new AppError({ code: 'ACCESS_DENIED', handled: false, message: '權限不足', status: 403 })
 }
 
 function conflictError(): AppError {
   return new AppError({ code: 'CONFLICT', handled: false, message: '衝突', status: 409 })
+}
+
+function draftValidationError(status: 400 | 422): AppError {
+  return new AppError({
+    code: status === 400 ? 'BIZ_RULE_VIOLATION' : 'VALIDATION_ERROR',
+    handled: true,
+    message: '草稿資料驗證失敗',
+    status,
+  })
 }
 
 const RESPONSE_BASE = {
@@ -123,6 +137,24 @@ describe('finance pushQueue: pushCategoryDraft 父分類解析', () => {
     expect(outcome).toBe('ok')
     expect(mocks.categoryCreate).toHaveBeenCalledWith(
       expect.objectContaining({ parent_id: 10, sort_order: 2 }),
+    )
+  })
+
+  it('503 閘道故障：分類草稿回傳 network-down 並保留狀態', async () => {
+    const draft = await createCategory({
+      name: '外食',
+      categoryType: 'expense',
+      icon: null,
+      color: null,
+      sortOrder: 0,
+      parentServerId: null,
+      parentClientUuid: null,
+    })
+    mocks.categoryCreate.mockRejectedValueOnce(gatewayDownError(503))
+
+    expect(await pushCategoryDraft(draft)).toBe('network-down')
+    expect((await offlineDb.financeCategoryMirror.get(draft.clientUuid))?.syncStatus).toBe(
+      'pending_create',
     )
   })
 
@@ -225,7 +257,7 @@ describe('finance pushQueue: pushCategoryDraft 父分類解析', () => {
     })
   })
 
-  it('pending_update 送出 sort_order，不送 parent_id（父分類建立後不可變更）', async () => {
+  it('pending_update 保留 null 顏色與 sort_order，不送 parent_id（父分類建立後不可變更）', async () => {
     const draft = await createCategory({
       name: '外食',
       categoryType: 'expense',
@@ -256,7 +288,31 @@ describe('finance pushQueue: pushCategoryDraft 父分類解析', () => {
     )
     expect(mocks.categoryUpdate).toHaveBeenCalledWith(
       200,
-      expect.objectContaining({ sort_order: 7 }),
+      expect.objectContaining({ color: null, sort_order: 7 }),
+    )
+  })
+
+  it('pending_delete 遇到 422：保留刪除意圖並回傳 skip', async () => {
+    const draft = await createCategory({
+      name: '外食',
+      categoryType: 'expense',
+      icon: null,
+      color: null,
+      sortOrder: 0,
+      parentServerId: null,
+      parentClientUuid: null,
+    })
+    await offlineDb.financeCategoryMirror.update(draft.clientUuid, {
+      serverId: 200,
+      syncStatus: 'pending_delete',
+    })
+    const pendingDelete = await offlineDb.financeCategoryMirror.get(draft.clientUuid)
+    if (!pendingDelete) throw new Error('setup failed')
+    mocks.categoryDelete.mockRejectedValueOnce(draftValidationError(422))
+
+    expect(await pushCategoryDraft(pendingDelete)).toBe('skip')
+    expect((await offlineDb.financeCategoryMirror.get(draft.clientUuid))?.syncStatus).toBe(
+      'pending_delete',
     )
   })
 })
@@ -499,7 +555,7 @@ describe('finance pushQueue: pushAccountDraft', () => {
     expect(mocks.accountUpdate).not.toHaveBeenCalled()
   })
 
-  it('斷線（status 0）：回傳 network-down，不改動 syncStatus', async () => {
+  it('502 閘道故障：帳戶草稿回傳 network-down，不改動 syncStatus', async () => {
     const draft = await createAccount({
       name: '日常帳戶',
       accountType: 'bank',
@@ -509,7 +565,7 @@ describe('finance pushQueue: pushAccountDraft', () => {
       note: null,
       creditCardSettings: null,
     })
-    mocks.accountCreate.mockRejectedValueOnce(networkDownError())
+    mocks.accountCreate.mockRejectedValueOnce(gatewayDownError(502))
 
     const outcome = await pushAccountDraft(draft)
 
@@ -535,6 +591,22 @@ describe('finance pushQueue: pushAccountDraft', () => {
     expect(outcome).toBe('skip')
     const stored = await offlineDb.financeAccountMirror.get(draft.clientUuid)
     expect(stored?.syncStatus).toBe('blocked')
+  })
+
+  it.each([400, 422] as const)('%i 草稿資料錯誤：標成 blocked 並回傳 skip', async (status) => {
+    const draft = await createAccount({
+      name: '日常帳戶',
+      accountType: 'bank',
+      accountNature: 'asset',
+      currency: 'TWD',
+      initialBalance: 0,
+      note: null,
+      creditCardSettings: null,
+    })
+    mocks.accountCreate.mockRejectedValueOnce(draftValidationError(status))
+
+    expect(await pushAccountDraft(draft)).toBe('skip')
+    expect((await offlineDb.financeAccountMirror.get(draft.clientUuid))?.syncStatus).toBe('blocked')
   })
 
   it('非預期例外（非 AppError 的網路/權限情境）：原樣往外拋，不吞例外', async () => {
@@ -645,6 +717,41 @@ describe('finance pushQueue: pushAllPendingAccounts／pushAllPendingCategories �
 
     expect(result).toEqual({ networkDown: false })
     expect(mocks.categoryCreate).toHaveBeenCalledTimes(2)
+  })
+
+  it.each([400, 422] as const)('%i 分類草稿標成 blocked 後仍繼續推送下一筆', async (status) => {
+    const first = await createCategory({
+      name: '第一筆',
+      categoryType: 'expense',
+      icon: null,
+      color: null,
+      sortOrder: 0,
+      parentServerId: null,
+      parentClientUuid: null,
+    })
+    const second = await createCategory({
+      name: '第二筆',
+      categoryType: 'expense',
+      icon: null,
+      color: null,
+      sortOrder: 1,
+      parentServerId: null,
+      parentClientUuid: null,
+    })
+    mocks.categoryCreate
+      .mockRejectedValueOnce(draftValidationError(status))
+      .mockResolvedValueOnce({ result: true, data: { id: 2, ...RESPONSE_BASE } })
+
+    const result = await pushAllPendingCategories()
+
+    expect(result).toEqual({ networkDown: false })
+    expect(mocks.categoryCreate).toHaveBeenCalledTimes(2)
+    const statuses = [
+      (await offlineDb.financeCategoryMirror.get(first.clientUuid))?.syncStatus,
+      (await offlineDb.financeCategoryMirror.get(second.clientUuid))?.syncStatus,
+    ]
+    expect(statuses).toContain('blocked')
+    expect(statuses).toContain('synced')
   })
 })
 
@@ -810,7 +917,7 @@ describe('finance pushQueue: pushBudgetDraft', () => {
     expect(await offlineDb.financeBudgetMirror.get(draft.clientUuid)).toBeUndefined()
   })
 
-  it('斷線：回傳 network-down', async () => {
+  it('503 閘道故障：預算草稿回傳 network-down', async () => {
     const draft = await createBudget({
       name: '本月預算',
       periodType: 'monthly',
@@ -819,7 +926,7 @@ describe('finance pushQueue: pushBudgetDraft', () => {
       isActive: true,
       items: [],
     })
-    mocks.budgetCreate.mockRejectedValueOnce(networkDownError())
+    mocks.budgetCreate.mockRejectedValueOnce(gatewayDownError(503))
 
     expect(await pushBudgetDraft(draft)).toBe('network-down')
   })
@@ -838,6 +945,21 @@ describe('finance pushQueue: pushBudgetDraft', () => {
     const outcome = await pushBudgetDraft(draft)
 
     expect(outcome).toBe('skip')
+    expect((await offlineDb.financeBudgetMirror.get(draft.clientUuid))?.syncStatus).toBe('blocked')
+  })
+
+  it.each([400, 422] as const)('%i 草稿資料錯誤：預算標成 blocked', async (status) => {
+    const draft = await createBudget({
+      name: '本月預算',
+      periodType: 'monthly',
+      billingStartDay: 1,
+      totalLimitAmount: 10000,
+      isActive: true,
+      items: [],
+    })
+    mocks.budgetCreate.mockRejectedValueOnce(draftValidationError(status))
+
+    expect(await pushBudgetDraft(draft)).toBe('skip')
     expect((await offlineDb.financeBudgetMirror.get(draft.clientUuid))?.syncStatus).toBe('blocked')
   })
 })
@@ -1087,7 +1209,7 @@ describe('finance pushQueue: pushGoalDraft', () => {
     expect(await offlineDb.financeGoalMirror.get(draft.clientUuid)).toBeUndefined()
   })
 
-  it('斷線：回傳 network-down', async () => {
+  it('504 閘道故障：目標草稿回傳 network-down', async () => {
     const account = await createAccount({
       name: 'A',
       accountType: 'bank',
@@ -1105,7 +1227,7 @@ describe('finance pushQueue: pushGoalDraft', () => {
       targetDate: null,
       note: null,
     })
-    mocks.goalCreate.mockRejectedValueOnce(networkDownError())
+    mocks.goalCreate.mockRejectedValueOnce(gatewayDownError(504))
 
     expect(await pushGoalDraft(draft)).toBe('network-down')
   })
@@ -1133,6 +1255,30 @@ describe('finance pushQueue: pushGoalDraft', () => {
     const outcome = await pushGoalDraft(draft)
 
     expect(outcome).toBe('skip')
+    expect((await offlineDb.financeGoalMirror.get(draft.clientUuid))?.syncStatus).toBe('blocked')
+  })
+
+  it.each([400, 422] as const)('%i 草稿資料錯誤：目標標成 blocked', async (status) => {
+    const account = await createAccount({
+      name: 'A',
+      accountType: 'bank',
+      accountNature: 'asset',
+      currency: 'TWD',
+      initialBalance: 0,
+      note: null,
+      creditCardSettings: null,
+    })
+    await offlineDb.financeAccountMirror.update(account.clientUuid, { serverId: 1 })
+    const draft = await createGoal({
+      name: '出國基金',
+      targetAmount: 50000,
+      linkedAccountClientUuid: account.clientUuid,
+      targetDate: null,
+      note: null,
+    })
+    mocks.goalCreate.mockRejectedValueOnce(draftValidationError(status))
+
+    expect(await pushGoalDraft(draft)).toBe('skip')
     expect((await offlineDb.financeGoalMirror.get(draft.clientUuid))?.syncStatus).toBe('blocked')
   })
 })
@@ -1445,7 +1591,7 @@ describe('finance pushQueue: pushTransactionDraft', () => {
     expect(mocks.transactionDelete).not.toHaveBeenCalled()
   })
 
-  it('斷線：回傳 network-down', async () => {
+  it('502 閘道故障：交易草稿回傳 network-down', async () => {
     const account = await createAccount({
       name: 'A',
       accountType: 'bank',
@@ -1466,7 +1612,8 @@ describe('finance pushQueue: pushTransactionDraft', () => {
       note: null,
       transferAccountClientUuid: null,
     })
-    mocks.transactionCreate.mockRejectedValueOnce(networkDownError())
+    mocks.accountCreate.mockResolvedValue({ result: true, data: { id: 1 } })
+    mocks.transactionCreate.mockRejectedValueOnce(gatewayDownError(502))
 
     expect(await pushTransactionDraft(draft)).toBe('network-down')
   })
@@ -1501,6 +1648,72 @@ describe('finance pushQueue: pushTransactionDraft', () => {
       'blocked',
     )
   })
+
+  it.each([400, 422] as const)('%i 草稿資料錯誤：交易標成 blocked', async (status) => {
+    const account = await createAccount({
+      name: 'A',
+      accountType: 'bank',
+      accountNature: 'asset',
+      currency: 'TWD',
+      initialBalance: 0,
+      note: null,
+      creditCardSettings: null,
+    })
+    await offlineDb.financeAccountMirror.update(account.clientUuid, { serverId: 1 })
+    const draft = await createTransaction({
+      accountClientUuid: account.clientUuid,
+      categoryClientUuid: null,
+      transactionType: 'expense',
+      amount: 100,
+      transactionAt: '2026-08-16T00:00:00Z',
+      merchant: null,
+      description: null,
+      note: null,
+      transferAccountClientUuid: null,
+    })
+    mocks.transactionCreate.mockRejectedValueOnce(draftValidationError(status))
+
+    expect(await pushTransactionDraft(draft)).toBe('skip')
+    expect((await offlineDb.financeTransactionMirror.get(draft.clientUuid))?.syncStatus).toBe(
+      'blocked',
+    )
+  })
+
+  it('pending_delete 遇到 422：保留刪除意圖並回傳 skip', async () => {
+    const account = await createAccount({
+      name: 'A',
+      accountType: 'bank',
+      accountNature: 'asset',
+      currency: 'TWD',
+      initialBalance: 0,
+      note: null,
+      creditCardSettings: null,
+    })
+    await offlineDb.financeAccountMirror.update(account.clientUuid, { serverId: 1 })
+    const draft = await createTransaction({
+      accountClientUuid: account.clientUuid,
+      categoryClientUuid: null,
+      transactionType: 'expense',
+      amount: 100,
+      transactionAt: '2026-08-16T00:00:00Z',
+      merchant: null,
+      description: null,
+      note: null,
+      transferAccountClientUuid: null,
+    })
+    await offlineDb.financeTransactionMirror.update(draft.clientUuid, {
+      serverId: 40,
+      syncStatus: 'pending_delete',
+    })
+    const pendingDelete = await offlineDb.financeTransactionMirror.get(draft.clientUuid)
+    if (!pendingDelete) throw new Error('setup failed')
+    mocks.transactionDelete.mockRejectedValueOnce(draftValidationError(422))
+
+    expect(await pushTransactionDraft(pendingDelete)).toBe('skip')
+    expect((await offlineDb.financeTransactionMirror.get(draft.clientUuid))?.syncStatus).toBe(
+      'pending_delete',
+    )
+  })
 })
 
 describe('finance pushQueue: pushAllPendingFinance 依 FK 依賴順序推送 5 個子項目', () => {
@@ -1522,6 +1735,37 @@ describe('finance pushQueue: pushAllPendingFinance 依 FK 依賴順序推送 5 �
     expect(mocks.budgetCreate).not.toHaveBeenCalled()
     expect(mocks.goalCreate).not.toHaveBeenCalled()
     expect(mocks.transactionCreate).not.toHaveBeenCalled()
+  })
+
+  it('分類草稿回 422 時標成 blocked，後續預算佇列仍會推送', async () => {
+    const category = await createCategory({
+      name: '錯誤分類',
+      categoryType: 'expense',
+      icon: null,
+      color: null,
+      sortOrder: 0,
+      parentServerId: null,
+      parentClientUuid: null,
+    })
+    const budget = await createBudget({
+      name: '本月預算',
+      periodType: 'monthly',
+      billingStartDay: 1,
+      totalLimitAmount: 10000,
+      isActive: true,
+      items: [],
+    })
+    mocks.categoryCreate.mockRejectedValueOnce(draftValidationError(422))
+    mocks.budgetCreate.mockResolvedValueOnce({ result: true, data: { id: 70 } })
+
+    const result = await pushAllPendingFinance()
+
+    expect(result).toEqual({ networkDown: false })
+    expect((await offlineDb.financeCategoryMirror.get(category.clientUuid))?.syncStatus).toBe(
+      'blocked',
+    )
+    expect(mocks.budgetCreate).toHaveBeenCalledTimes(1)
+    expect((await offlineDb.financeBudgetMirror.get(budget.clientUuid))?.syncStatus).toBe('synced')
   })
 
   it('帳戶推送就先遇到斷線：立刻整批中止，後續分類/預算/目標/交易完全不嘗試', async () => {
@@ -1687,6 +1931,47 @@ describe('finance pushQueue: 封存／重新啟用帳戶與刪除順序', () => 
 
     expect(result).toEqual({ networkDown: false })
     expect(await getAccountByClientUuid(accountUuid)).toMatchObject({ syncStatus: 'synced' })
+  })
+
+  it('502 閘道故障時保留待推送的封存動作並中止後續推送', async () => {
+    const accountUuid = await seedSyncedAccount()
+    await closeAccount(accountUuid)
+    mocks.accountClose.mockRejectedValueOnce(gatewayDownError(502))
+
+    const result = await pushPendingAccountClosures()
+
+    expect(result).toEqual({ networkDown: true })
+    expect(await getAccountByClientUuid(accountUuid)).toMatchObject({
+      pendingClosedAction: 'close',
+      syncStatus: 'pending_update',
+    })
+  })
+
+  it('500 伺服器錯誤會中止封存佇列並保留待重試狀態', async () => {
+    const accountUuid = await seedSyncedAccount()
+    await closeAccount(accountUuid)
+    const error = new AppError({
+      code: 'INTERNAL_SERVER_ERROR',
+      handled: true,
+      message: '伺服器錯誤',
+      status: 500,
+    })
+    mocks.accountClose.mockRejectedValueOnce(error)
+
+    await expect(pushPendingAccountClosures()).rejects.toBe(error)
+    expect(await getAccountByClientUuid(accountUuid)).toMatchObject({
+      pendingClosedAction: 'close',
+      syncStatus: 'pending_update',
+    })
+  })
+
+  it.each([400, 422] as const)('/close 回 %i 資料錯誤：帳戶封存標成 blocked', async (status) => {
+    const accountUuid = await seedSyncedAccount()
+    await closeAccount(accountUuid)
+    mocks.accountClose.mockRejectedValueOnce(draftValidationError(status))
+
+    expect(await pushPendingAccountClosures()).toEqual({ networkDown: false })
+    expect(await getAccountByClientUuid(accountUuid)).toMatchObject({ syncStatus: 'blocked' })
   })
 
   it('離線刪掉預算、再刪它用到的分類：分類的刪除排在預算刪除之後送出', async () => {

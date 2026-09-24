@@ -182,7 +182,7 @@ export interface CreateCategoryData {
 export interface UpdateCategoryData {
   name?: string
   icon?: string
-  color?: string
+  color?: string | null
   sort_order?: number
 }
 

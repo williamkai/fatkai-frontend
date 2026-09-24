@@ -17,10 +17,11 @@ const ChatMessageInputStub = defineComponent({
   },
 })
 
-function mountItem(props: Record<string, unknown>): ReturnType<typeof mount> {
+function mountItem(
+  props: InstanceType<typeof ChatMessageItem>['$props'],
+): ReturnType<typeof mount> {
   return mount(ChatMessageItem, {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    props: props as any,
+    props,
     global: { stubs: { ChatMessageInput: ChatMessageInputStub } },
   })
 }

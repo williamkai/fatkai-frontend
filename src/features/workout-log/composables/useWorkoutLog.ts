@@ -20,7 +20,7 @@ import { useServerAvailabilityStore } from '@/stores/serverAvailability'
 import { workoutLogAPI } from '../api'
 import { removeRecord, upsertFromServer } from '../offline/mirrorRepository'
 import { toMirrorRecord } from '../offline/pullSync'
-import type { WorkoutSessionMirrorRecord } from '../offline/types'
+import type { OfflineWorkoutSessionInput, WorkoutSessionMirrorRecord } from '../offline/types'
 import type {
   CreateWorkoutLogData,
   CreateWorkoutSetData,
@@ -315,7 +315,7 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
     start_time: string
     end_time?: string | null
     sets?: CreateWorkoutSetData[]
-  }) {
+  }): Promise<OfflineWorkoutSessionInput> {
     const sets = []
     for (const set of data.sets ?? []) {
       const ref = await resolveExerciseRef(set.exercise_id)

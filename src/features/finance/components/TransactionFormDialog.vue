@@ -16,7 +16,11 @@ import type {
   TransactionType,
   UpdateTransactionData,
 } from '../types'
-import { buildBookableAccountOptions, filterBookableAccounts } from '../utils/accountHierarchy'
+import {
+  buildBookableAccountOptions,
+  filterBookableAccounts,
+  type AccountSelectOption,
+} from '../utils/accountHierarchy'
 import { FINANCE_AMOUNT_WITH_CENTS, formatFinanceCurrency } from '../utils/formatFinanceAmount'
 import { createPositiveAmountValidator } from '../utils/positiveAmountValidator'
 import { createRequiredIdValidator, REQUIRED_ID_EMPTY_VALUES } from '../utils/requiredIdValidator'
@@ -81,10 +85,42 @@ const { pickerPlacement, pickerPopperOptions } = useResponsiveDatePickerPlacemen
 
 // 帳戶只有一個葉子時，新增模式自動預選
 const bookableAccounts = computed(() => filterBookableAccounts(props.accounts))
-const accountOptions = computed(() => buildBookableAccountOptions(props.accounts))
-const transferTargetOptions = computed(() =>
-  buildBookableAccountOptions(props.accounts).filter((opt) => opt.id !== formData.account_id),
-)
+const accountOptions = computed<AccountSelectOption[]>(() => {
+  const options = buildBookableAccountOptions(props.accounts)
+  const editData = props.editData
+  if (!editData || options.some((option) => option.id === editData.account_id)) {
+    return options
+  }
+  return [
+    ...options,
+    {
+      id: editData.account_id,
+      label: `${editData.account.name} (${editData.account.currency})`,
+      currency: editData.account.currency,
+    },
+  ]
+})
+const transferTargetOptions = computed<AccountSelectOption[]>(() => {
+  const options = accountOptions.value.filter((option) => option.id !== formData.account_id)
+  const editData = props.editData
+  const editAccountId = editData?.transfer_account_id
+  if (
+    !editData ||
+    !editData.transfer_account ||
+    editAccountId == null ||
+    options.some((option) => option.id === editAccountId)
+  ) {
+    return options
+  }
+  return [
+    ...options,
+    {
+      id: editAccountId,
+      label: `${editData.transfer_account.name} (${editData.transfer_account.currency})`,
+      currency: editData.transfer_account.currency,
+    },
+  ]
+})
 
 watch(
   () => bookableAccounts.value,

@@ -24,6 +24,8 @@ const {
   syncNow,
   retryBlocked,
 } = useBodyMetricPage()
+
+const historyEntries = computed(() => sortedChartItems.value.slice().reverse())
 </script>
 
 <template>
@@ -39,11 +41,12 @@ const {
     <BodyMetricSummary v-model="selectedDate" :current="latestItem" :loading="isLatestLoading" />
 
     <BodyMetricHistoryBoard
-      :entries="sortedChartItems.slice().reverse()"
+      :entries="historyEntries"
       :loading="historyLoading"
       :current-chart-range="currentChartRange"
       :is-range-incomplete="isRangeIncomplete"
       :is-online="isOnline"
+      :is-sync-enabled="isSyncEnabled"
       :is-syncing="isSyncing"
       :pending-count="pendingCount"
       @range-change="handleChartRangeChange"
