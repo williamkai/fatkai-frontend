@@ -10,13 +10,11 @@ import type { ExerciseItem } from '../types'
 const props = withDefaults(
   defineProps<{
     exercise: ExerciseItem
-    /** 未傳則依 exercise.part 自動對應圖示 */
-    icon?: string
     /** 離線模式下由外層算好「這筆能不能在本機直接刪除」，蓋過下方線上模式的 canDelete 判斷；
      *  線上模式不傳，維持既有的 creator/admin 判斷 */
     localDeletable?: boolean
     /** 是否顯示「上傳代表圖片」的圖片遮罩；由外層依模組權限計算（見 useExerciseImageUpload
-     *  呼叫端），挑選動作用的 ExerciseSelectorDrawer 不傳，維持關閉 */
+     *  呼叫端），未傳時維持關閉 */
     canUploadImage?: boolean
     /** 是否有圖片上傳正在進行中（全域鎖，不分哪一筆）；true 時 disable 按鈕並提示，
      *  避免使用者重複點擊觸發第二次選檔卻被 composable 內部靜默擋下、毫無視覺回饋 */
@@ -40,7 +38,7 @@ const displayIcon = computed(() => {
     return resolveApiUrl(props.exercise.image_url)
   }
 
-  return props.icon ?? resolveExercisePartIcon(props.exercise.part)
+  return resolveExercisePartIcon(props.exercise.part)
 })
 
 const isIconImageUrl = computed(() => isIconImageUrlString(displayIcon.value))

@@ -18,7 +18,6 @@ interface Emits {
   (e: 'update:order', val: string): void
   (e: 'update:viewMode', mode: 'grid' | 'list'): void
   (e: 'search'): void
-  (e: 'sortChange'): void
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -78,13 +77,13 @@ const handleToggleScope = (): void => {
 
 const handleSortChange = (val: string): void => {
   emit('update:sortBy', val)
-  emit('sortChange')
+  emit('search')
 }
 
 const handleToggleOrder = (): void => {
   const newOrder = props.order === 'asc' ? 'desc' : 'asc'
   emit('update:order', newOrder)
-  emit('sortChange')
+  emit('search')
 }
 </script>
 

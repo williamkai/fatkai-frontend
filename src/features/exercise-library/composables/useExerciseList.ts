@@ -19,7 +19,6 @@ export interface UseExerciseListReturn {
   queryParams: ExerciseQueryParams
   fetchExercises: () => Promise<void>
   handleSearch: () => void
-  handleSortChange: () => void
   changePage: (page: number) => void
   createExercise: (data: CreateExerciseData) => Promise<boolean>
   updateExercise: (id: number, data: Partial<CreateExerciseData>) => Promise<boolean>
@@ -133,7 +132,6 @@ export function useExerciseList(options?: UseExerciseListOptions): UseExerciseLi
     queryParams,
     fetchExercises,
     handleSearch,
-    handleSortChange: handleSearch,
     changePage,
     createExercise,
     updateExercise,

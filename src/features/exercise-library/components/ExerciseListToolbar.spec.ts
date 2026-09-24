@@ -69,14 +69,14 @@ describe('ExerciseListToolbar', () => {
     expect(all.emitted('update:scope')).toEqual([['smart']])
   })
 
-  it('排序欄位與方向更新後觸發 sortChange，icon button 有 accessible name', async () => {
+  it('排序欄位與方向更新後觸發 search，icon button 有 accessible name', async () => {
     const wrapper = mountToolbar()
     wrapper.findComponent(ElSelectStub).vm.$emit('update:modelValue', 'name')
     await wrapper.get('button[aria-label="切換排序方向"]').trigger('click')
 
     expect(wrapper.emitted('update:sortBy')).toEqual([['name']])
     expect(wrapper.emitted('update:order')).toEqual([['asc']])
-    expect(wrapper.emitted('sortChange')).toHaveLength(2)
+    expect(wrapper.emitted('search')).toHaveLength(2)
   })
 
   it('點擊不同部位會更新關鍵字並搜尋，重點擊目前部位不重打', async () => {

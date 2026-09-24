@@ -32,7 +32,6 @@ export interface UseExerciseLibraryPageReturn {
   queryParams: ExerciseQueryParams
   fetchExercises: () => Promise<void>
   handleSearch: () => void
-  handleSortChange: () => void
   changePage: (page: number) => void
   handleDelete: (id: number) => Promise<boolean | void>
   showFormDialog: Ref<boolean>
@@ -444,7 +443,6 @@ export function useExerciseLibraryPage(): UseExerciseLibraryPageReturn {
     queryParams,
     fetchExercises,
     handleSearch,
-    handleSortChange: handleSearch,
     changePage,
     handleDelete,
     showFormDialog,

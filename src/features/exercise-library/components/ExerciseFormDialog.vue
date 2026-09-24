@@ -98,7 +98,7 @@ const handleDialogClose = (): void => {
           </el-select>
         </el-form-item>
 
-        <el-form-item label="器材類型" prop="type">
+        <el-form-item label="器材類型" prop="exercise_type">
           <el-select
             v-model="formData.exercise_type"
             placeholder="選填"

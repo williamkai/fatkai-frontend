@@ -4,11 +4,11 @@ import { resolveApiUrl } from '@/core/utils/url'
 
 import type { FoodItem } from '../types'
 
+const DEFAULT_FOOD_ICON = '/images/library/healthy-food.png'
+
 const props = withDefaults(
   defineProps<{
     food: FoodItem
-    /** emoji 或圖片 URL（http(s)、/ 開頭 public、副檔名） */
-    icon?: string
     /** 離線模式下由外層算好「這筆能不能在本機直接刪除」，蓋過下方線上模式的 canDelete 判斷；
      *  線上模式不傳，維持既有的 creator/admin 判斷 */
     localDeletable?: boolean
@@ -24,7 +24,6 @@ const props = withDefaults(
     isUploadingThisImage?: boolean
   }>(),
   {
-    icon: '/images/library/healthy-food.png',
     // Vue 對 optional boolean prop 完全沒傳時預設會 coerce 成 false，不是 undefined；
     // 這裡要保留三態語意（undefined = 走線上 canDelete 判斷），必須明確給 undefined 當預設值。
     localDeletable: undefined,
@@ -35,7 +34,7 @@ const props = withDefaults(
 )
 
 const displayIcon = computed(() => {
-  return props.food.image_url ? resolveApiUrl(props.food.image_url) : props.icon
+  return props.food.image_url ? resolveApiUrl(props.food.image_url) : DEFAULT_FOOD_ICON
 })
 const isIconImageUrl = computed(() => isIconImageUrlString(displayIcon.value))
 const hasCustomImage = computed(() => !!props.food.image_url)
