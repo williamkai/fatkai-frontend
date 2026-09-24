@@ -21,7 +21,8 @@ const { pickerPlacement, pickerPopperOptions } = useResponsiveDatePickerPlacemen
 
 const displayDate = computed(() => {
   const today = new Date()
-  const current = new Date(props.modelValue)
+  const [year, month, day] = props.modelValue.split('-')
+  const current = new Date(Number(year), Number(month) - 1, Number(day))
   const isSameDay = (d1: Date, d2: Date) =>
     d1.getFullYear() === d2.getFullYear() &&
     d1.getMonth() === d2.getMonth() &&

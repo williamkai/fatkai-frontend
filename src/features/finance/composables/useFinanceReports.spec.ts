@@ -282,6 +282,30 @@ describe('useFinanceReports', () => {
       unmount()
     })
 
+    it('分類佔比的半數依後端 HALF_UP 規則進位', async () => {
+      mocks.listLocalTransactions.mockResolvedValue([
+        createLocalTransaction({
+          clientUuid: 'tx-rounding-half',
+          categoryClientUuid: 'cat-food',
+          amount: 2.01,
+        }),
+        createLocalTransaction({
+          clientUuid: 'tx-rounding-rest',
+          categoryClientUuid: 'cat-transport',
+          amount: 17.99,
+        }),
+      ])
+
+      const { state, unmount } = mountReports()
+      await flushPromises()
+
+      const food = state.monthlyReport.value?.expense_breakdown.find(
+        (item) => item.category_name === '餐飲',
+      )
+      expect(food?.percentage).toBe(10.1)
+      unmount()
+    })
+
     it('趨勢報表把 6 月支出算進去，不打 API', async () => {
       const { state, unmount } = mountReports()
       await flushPromises()

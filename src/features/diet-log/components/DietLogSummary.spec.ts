@@ -59,6 +59,7 @@ describe('DietLogSummary', () => {
 
   afterEach(() => {
     vi.useRealTimers()
+    vi.unstubAllEnvs()
   })
 
   it('有目標時呈現攝取、目標、營養素與具語意進度', () => {
@@ -72,6 +73,15 @@ describe('DietLogSummary', () => {
     expect(wrapper.text()).toContain('/ 120 g')
     expect(progress.attributes('aria-valuenow')).toBe('600')
     expect(progress.attributes('aria-valuemax')).toBe('2000')
+  })
+
+  it('以本地曆日判斷飲食摘要的今天標籤', () => {
+    vi.stubEnv('TZ', 'America/Los_Angeles')
+    vi.setSystemTime(new Date(2026, 6, 25, 12, 0, 0))
+
+    const wrapper = mountSummary({ modelValue: '2026-07-25' })
+
+    expect(wrapper.text()).toContain('今天')
   })
 
   it('沒有目標時由餐別與 macro calories 換算顯示，且不建立進度條', () => {

@@ -128,6 +128,18 @@ describe('backfillPushToServer', () => {
     )
   })
 
+  it('回填非預設排序的分類時保留 sort_order', async () => {
+    await createCategory({
+      ...categoryInput({ name: '餐飲', categoryType: 'expense' }),
+      sortOrder: 7,
+    })
+    mocks.categoryCreate.mockResolvedValue({ result: true, data: { id: 501 } })
+
+    await backfillPushToServer()
+
+    expect(mocks.categoryCreate).toHaveBeenCalledWith(expect.objectContaining({ sort_order: 7 }))
+  })
+
   it('分類推送失敗時，引用該分類的預算查不到 serverId，整筆算 failed 且不呼叫 create', async () => {
     const category = await createCategory(categoryInput({ name: '餐飲', categoryType: 'expense' }))
     await createBudget({

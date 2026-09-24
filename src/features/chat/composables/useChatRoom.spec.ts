@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAuthStore } from '@/stores/auth'
 
 import { CHAT_WS_CLOSE_BANNED, CHAT_WS_CLOSE_PASSWORD_INCORRECT } from '../constants'
-import type { ChatMessageRead, ChatRoomDetailRead } from '../types'
+import type { ChatMessageRead, ChatRoomDetailRead, ChatRoomMemberRead } from '../types'
 import { useChatRoom, type UseChatRoomReturn } from './useChatRoom'
 
 const mocks = vi.hoisted(() => ({
@@ -412,6 +412,48 @@ describe('useChatRoom', () => {
     await flushPromises()
 
     expect(mocks.listMembers).toHaveBeenCalledTimes(1)
+    unmount()
+  })
+
+  it('較早發出的成員清單請求較晚回應時，不會覆蓋最新名單', async () => {
+    const { state, unmount } = mountChatRoom()
+    await flushPromises()
+    const socket = MockWebSocket.instances[0]!
+    socket.triggerOpen()
+    socket.triggerMessage({ event: 'joined' })
+    await flushPromises()
+    mocks.listMembers.mockClear()
+
+    const olderRequest = createDeferred<{ result: true; data: ChatRoomMemberRead[] }>()
+    const newerRequest = createDeferred<{ result: true; data: ChatRoomMemberRead[] }>()
+    mocks.listMembers
+      .mockReturnValueOnce(olderRequest.promise)
+      .mockReturnValueOnce(newerRequest.promise)
+
+    socket.triggerMessage({ event: 'member_list_changed' })
+    socket.triggerMessage({ event: 'member_list_changed' })
+
+    const newerMember: ChatRoomMemberRead = {
+      user_id: 3,
+      display_name: '新成員',
+      is_owner: false,
+      is_banned: false,
+      joined_at: '2026-08-17T00:00:00Z',
+    }
+    const olderMember: ChatRoomMemberRead = {
+      user_id: 2,
+      display_name: '舊回應成員',
+      is_owner: false,
+      is_banned: false,
+      joined_at: '2026-08-16T00:00:00Z',
+    }
+
+    newerRequest.resolve({ result: true, data: [newerMember] })
+    await flushPromises()
+    olderRequest.resolve({ result: true, data: [olderMember] })
+    await flushPromises()
+
+    expect(state.members.value).toEqual([newerMember])
     unmount()
   })
 

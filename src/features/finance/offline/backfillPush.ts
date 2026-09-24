@@ -162,6 +162,7 @@ export async function backfillPushToServer(): Promise<BackfillResult> {
         category_type: category.categoryType as CategoryType,
         icon: category.icon ?? undefined,
         color: category.color ?? undefined,
+        sort_order: category.sortOrder,
         parent_id: parentServerId,
         client_uuid: category.clientUuid,
       })

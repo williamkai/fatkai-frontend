@@ -100,6 +100,7 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
   // fetchRoom() 尚未回來、元件已卸載時不能再 connect()：onUnmounted 的 disconnect() 執行當下
   // socket 還沒被賦值，之後才連上的 WebSocket 永遠不會被關閉，會一直佔用「在線」名額直到逾時。
   const startConnectingGuard = useAsyncGuard()
+  const membersGuard = useAsyncGuard()
 
   const fetchRoom = async (): Promise<boolean> => {
     isLoadingRoom.value = true
@@ -145,15 +146,20 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
 
   const fetchMembers = async (): Promise<void> => {
     isLoadingMembers.value = true
+    let isLatestRequest = false
     try {
-      const res = await chatRoomAPI.listMembers(roomId)
-      if (res.result) {
-        members.value = res.data
+      const result = await membersGuard.run(() => chatRoomAPI.listMembers(roomId))
+      isLatestRequest = result.ok
+      if (!result.ok) return
+      if (result.value.result) {
+        members.value = result.value.data
       }
     } catch (error) {
+      // useAsyncGuard 只會把最新且仍掛載的請求錯誤重新拋出；過期請求不再回報。
+      isLatestRequest = true
       showComposableApiErrorToast(error, '載入成員清單失敗')
     } finally {
-      isLoadingMembers.value = false
+      if (isLatestRequest) isLoadingMembers.value = false
     }
   }
 
