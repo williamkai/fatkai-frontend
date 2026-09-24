@@ -4,10 +4,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AppError } from '@/core/http/errors'
 import { offlineDb } from '@/offline/storage/db'
-import { createAccount, getByClientUuid as getAccountByClientUuid } from './accountRepository'
-import { createBudget } from './budgetRepository'
-import { createCategory } from './categoryRepository'
-import { createGoal } from './goalRepository'
+import {
+  closeAccount,
+  createAccount,
+  getByClientUuid as getAccountByClientUuid,
+  reactivateAccount,
+} from './accountRepository'
+import { createBudget, deleteBudget } from './budgetRepository'
+import { createCategory, deleteCategory } from './categoryRepository'
+import { createGoal, deleteGoal } from './goalRepository'
 import { createTransaction } from './transactionRepository'
 import {
   pushAccountDraft,
@@ -28,6 +33,9 @@ import {
 const mocks = vi.hoisted(() => ({
   accountCreate: vi.fn(),
   accountUpdate: vi.fn(),
+  accountClose: vi.fn(),
+  accountReactivate: vi.fn(),
+  categoryDelete: vi.fn(),
   budgetCreate: vi.fn(),
   budgetUpdate: vi.fn(),
   budgetDelete: vi.fn(),
@@ -42,13 +50,22 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock('../api', () => ({
-  financeAccountAPI: { create: mocks.accountCreate, update: mocks.accountUpdate },
+  financeAccountAPI: {
+    create: mocks.accountCreate,
+    update: mocks.accountUpdate,
+    close: mocks.accountClose,
+    reactivate: mocks.accountReactivate,
+  },
   financeBudgetAPI: {
     create: mocks.budgetCreate,
     update: mocks.budgetUpdate,
     delete: mocks.budgetDelete,
   },
-  financeCategoryAPI: { create: mocks.categoryCreate, update: mocks.categoryUpdate },
+  financeCategoryAPI: {
+    create: mocks.categoryCreate,
+    update: mocks.categoryUpdate,
+    delete: mocks.categoryDelete,
+  },
   financeGoalAPI: { create: mocks.goalCreate, update: mocks.goalUpdate, delete: mocks.goalDelete },
   financeTransactionAPI: {
     create: mocks.transactionCreate,
@@ -1567,5 +1584,183 @@ describe('finance pushQueue: pushAllPendingFinance 依 FK 依賴順序推送 5 �
 
     expect(result).toEqual({ networkDown: true })
     expect(mocks.transactionCreate).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('finance pushQueue: 封存／重新啟用帳戶與刪除順序', () => {
+  const ACCOUNT_INPUT = {
+    name: '日常帳戶',
+    accountType: 'bank' as const,
+    accountNature: 'asset' as const,
+    currency: 'TWD',
+    initialBalance: 1000,
+    note: null,
+    creditCardSettings: null,
+  }
+
+  beforeEach(async () => {
+    vi.clearAllMocks()
+    await offlineDb.financeAccountMirror.clear()
+    await offlineDb.financeCategoryMirror.clear()
+    await offlineDb.financeBudgetMirror.clear()
+    await offlineDb.financeGoalMirror.clear()
+    await offlineDb.financeTransactionMirror.clear()
+    mocks.accountUpdate.mockResolvedValue({ result: true, data: { id: 5 } })
+    mocks.accountClose.mockResolvedValue({ result: true, data: true })
+    mocks.accountReactivate.mockResolvedValue({ result: true, data: { id: 5 } })
+  })
+
+  async function seedSyncedAccount(overrides: { isClosed?: boolean } = {}): Promise<string> {
+    const account = await createAccount(ACCOUNT_INPUT)
+    await offlineDb.financeAccountMirror.update(account.clientUuid, {
+      serverId: 5,
+      syncStatus: 'synced',
+      isClosed: overrides.isClosed ?? false,
+    })
+    return account.clientUuid
+  }
+
+  it('本機封存已同步的帳戶：推送時呼叫 /close，而且排在該帳戶的交易之後', async () => {
+    const accountUuid = await seedSyncedAccount()
+    await createTransaction({
+      accountClientUuid: accountUuid,
+      categoryClientUuid: null,
+      transactionType: 'expense',
+      amount: 100,
+      transactionAt: '2026-08-16T00:00:00Z',
+      merchant: null,
+      description: null,
+      note: null,
+      transferAccountClientUuid: null,
+    })
+    mocks.transactionCreate.mockResolvedValue({ result: true, data: { id: 70 } })
+    await closeAccount(accountUuid)
+
+    const result = await pushAllPendingFinance()
+
+    expect(result).toEqual({ networkDown: false })
+    expect(mocks.accountClose).toHaveBeenCalledWith(5, {})
+    expect(mocks.transactionCreate.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.accountClose.mock.invocationCallOrder[0]!,
+    )
+    expect(await getAccountByClientUuid(accountUuid)).toMatchObject({
+      isClosed: true,
+      syncStatus: 'synced',
+    })
+  })
+
+  it('本機重新啟用已封存的帳戶：推送時先呼叫 /reactivate 再更新欄位', async () => {
+    const accountUuid = await seedSyncedAccount({ isClosed: true })
+    await reactivateAccount(accountUuid)
+
+    await pushAllPendingFinance()
+
+    expect(mocks.accountReactivate).toHaveBeenCalledWith(5)
+    expect(mocks.accountReactivate.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.accountUpdate.mock.invocationCallOrder[0]!,
+    )
+    expect(mocks.accountClose).not.toHaveBeenCalled()
+    expect(await getAccountByClientUuid(accountUuid)).toMatchObject({
+      isClosed: false,
+      syncStatus: 'synced',
+    })
+  })
+
+  it('離線先封存再重新啟用：兩個動作互相抵銷，不呼叫 /close 也不呼叫 /reactivate', async () => {
+    const accountUuid = await seedSyncedAccount()
+    await closeAccount(accountUuid)
+    await reactivateAccount(accountUuid)
+
+    await pushAllPendingFinance()
+
+    expect(mocks.accountClose).not.toHaveBeenCalled()
+    expect(mocks.accountReactivate).not.toHaveBeenCalled()
+  })
+
+  it('/close 回 404（已在其他裝置封存）：視為完成，不卡住', async () => {
+    const accountUuid = await seedSyncedAccount()
+    await closeAccount(accountUuid)
+    mocks.accountUpdate.mockRejectedValue(notFoundError('找不到該帳戶'))
+    mocks.accountClose.mockRejectedValue(notFoundError('找不到該帳戶'))
+
+    const result = await pushAllPendingFinance()
+
+    expect(result).toEqual({ networkDown: false })
+    expect(await getAccountByClientUuid(accountUuid)).toMatchObject({ syncStatus: 'synced' })
+  })
+
+  it('離線刪掉預算、再刪它用到的分類：分類的刪除排在預算刪除之後送出', async () => {
+    const category = await createCategory({
+      name: '餐飲',
+      categoryType: 'expense',
+      icon: null,
+      color: null,
+      sortOrder: 0,
+      parentServerId: null,
+      parentClientUuid: null,
+    })
+    await offlineDb.financeCategoryMirror.update(category.clientUuid, {
+      serverId: 30,
+      syncStatus: 'synced',
+    })
+    const budget = await createBudget({
+      name: '每月預算',
+      periodType: 'monthly',
+      billingStartDay: 1,
+      totalLimitAmount: null,
+      isActive: true,
+      items: [{ categoryClientUuid: category.clientUuid, limitAmount: 1000 }],
+    })
+    await offlineDb.financeBudgetMirror.update(budget.clientUuid, {
+      serverId: 40,
+      syncStatus: 'synced',
+    })
+    await deleteBudget(budget.clientUuid)
+    await deleteCategory(category.clientUuid)
+    mocks.budgetDelete.mockResolvedValue({ result: true, data: true })
+    mocks.categoryDelete.mockResolvedValue({ result: true, data: true })
+
+    await pushAllPendingFinance()
+
+    expect(mocks.budgetDelete).toHaveBeenCalledWith(40)
+    expect(mocks.categoryDelete).toHaveBeenCalledWith(30)
+    expect(mocks.budgetDelete.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.categoryDelete.mock.invocationCallOrder[0]!,
+    )
+  })
+
+  it('同一帳戶離線刪掉舊目標再建新目標：刪除先送出，建立才不會撞到唯一限制', async () => {
+    const accountUuid = await seedSyncedAccount()
+    const newGoal = await createGoal({
+      name: '新目標',
+      targetAmount: 1000,
+      linkedAccountClientUuid: accountUuid,
+      targetDate: null,
+      note: null,
+    })
+    const oldGoal = await createGoal({
+      name: '舊目標',
+      targetAmount: 1000,
+      linkedAccountClientUuid: accountUuid,
+      targetDate: null,
+      note: null,
+    })
+    await offlineDb.financeGoalMirror.update(oldGoal.clientUuid, {
+      serverId: 60,
+      syncStatus: 'synced',
+    })
+    await deleteGoal(oldGoal.clientUuid)
+    mocks.goalDelete.mockResolvedValue({ result: true, data: true })
+    mocks.goalCreate.mockResolvedValue({ result: true, data: { id: 61 } })
+
+    await pushAllPendingFinance()
+
+    expect(mocks.goalDelete).toHaveBeenCalledWith(60)
+    expect(mocks.goalCreate).toHaveBeenCalledWith(
+      expect.objectContaining({ client_uuid: newGoal.clientUuid }),
+    )
+    expect(mocks.goalDelete.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.goalCreate.mock.invocationCallOrder[0]!,
+    )
   })
 })

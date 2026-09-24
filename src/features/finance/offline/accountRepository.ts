@@ -44,7 +44,30 @@ export const setStatus = tableHelpers.setStatus
 
 /** Push 成功後：原地把這筆標成 synced，帶入伺服器 id，不刪除——鏡像要永久留著 */
 export async function markSynced(clientUuid: string, serverId: number): Promise<void> {
-  await offlineDb.financeAccountMirror.update(clientUuid, { serverId, syncStatus: 'synced' })
+  await offlineDb.financeAccountMirror.update(clientUuid, {
+    serverId,
+    syncStatus: 'synced',
+    pendingClosedAction: null,
+  })
+}
+
+/** 建立成功但還有待送出的封存：先記下伺服器 id，維持 pending_update，等交易等依賴推完再呼叫 /close */
+export async function markCreatedPendingClose(clientUuid: string, serverId: number): Promise<void> {
+  await offlineDb.financeAccountMirror.update(clientUuid, {
+    serverId,
+    syncStatus: 'pending_update',
+  })
+}
+
+/** 待送出 /close 的帳戶（已有伺服器 id、沒被標成 blocked） */
+export async function listPendingClosures(): Promise<FinanceAccountMirrorRecord[]> {
+  const pending = await listPending()
+  return pending.filter(
+    (record) =>
+      record.pendingClosedAction === 'close' &&
+      record.serverId != null &&
+      record.syncStatus !== 'blocked',
+  )
 }
 
 /** Pull sync／線上直送成功後直接映射寫入用：整列覆蓋，不動 syncStatus 判斷邏輯（呼叫端已決定好） */
@@ -111,6 +134,7 @@ export async function closeAccount(clientUuid: string): Promise<void> {
   if (!existing) return
   await offlineDb.financeAccountMirror.update(clientUuid, {
     isClosed: true,
+    pendingClosedAction: existing.pendingClosedAction === 'reactivate' ? null : 'close',
     syncStatus: nextSyncStatus(existing),
   })
 }
@@ -120,6 +144,7 @@ export async function reactivateAccount(clientUuid: string): Promise<void> {
   if (!existing) return
   await offlineDb.financeAccountMirror.update(clientUuid, {
     isClosed: false,
+    pendingClosedAction: existing.pendingClosedAction === 'close' ? null : 'reactivate',
     syncStatus: nextSyncStatus(existing),
   })
 }

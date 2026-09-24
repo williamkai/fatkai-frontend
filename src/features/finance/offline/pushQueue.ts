@@ -19,6 +19,8 @@ import type { BudgetItemCreate, CreditCardSettingsCreate } from '../types'
 import {
   getByClientUuid as getAccountByClientUuid,
   listPending,
+  listPendingClosures,
+  markCreatedPendingClose,
   markSynced,
   setStatus,
 } from './accountRepository'
@@ -84,17 +86,46 @@ export async function pushAccountDraft(
         client_uuid: draft.clientUuid,
       })
       if (!res.result || !res.data) return 'skip'
-      await markSynced(draft.clientUuid, res.data.id)
+      if (draft.pendingClosedAction === 'close') {
+        await markCreatedPendingClose(draft.clientUuid, res.data.id)
+      } else {
+        await markSynced(draft.clientUuid, res.data.id)
+      }
       return 'ok'
     }
 
     if (draft.syncStatus === 'pending_update') {
       if (draft.serverId == null) return 'skip'
-      const res = await financeAccountAPI.update(draft.serverId, {
-        name: draft.name,
-        note: draft.note ?? undefined,
-        credit_card_settings: toCreditCardSettingsPayload(draft.creditCardSettings) ?? null,
-      })
+      const serverId = draft.serverId
+      const patchFields = (): ReturnType<typeof financeAccountAPI.update> =>
+        financeAccountAPI.update(serverId, {
+          name: draft.name,
+          note: draft.note ?? undefined,
+          credit_card_settings: toCreditCardSettingsPayload(draft.creditCardSettings) ?? null,
+        })
+
+      if (draft.pendingClosedAction === 'close') {
+        // 封存前先把其他欄位異動送出（封存後的帳戶不能再 PATCH）；404 代表已在其他裝置封存，
+        // 不影響接下來的 /close。真正的 /close 等交易等依賴推完才送，見 pushPendingAccountClosures。
+        try {
+          await patchFields()
+        } catch (error) {
+          if (!(error instanceof AppError && error.status === 404)) throw error
+        }
+        return 'ok'
+      }
+
+      if (draft.pendingClosedAction === 'reactivate') {
+        // 409 可能是「帳戶目前未封存」（其他裝置已重新啟用）或名稱衝突：先照常 PATCH，
+        // 若帳戶其實還是封存狀態，PATCH 會回 404，交給下面的 catch 標成 blocked。
+        try {
+          await financeAccountAPI.reactivate(serverId)
+        } catch (error) {
+          if (!(error instanceof AppError && error.status === 409)) throw error
+        }
+      }
+
+      const res = await patchFields()
       if (!res.result || !res.data) return 'skip'
       await markSynced(draft.clientUuid, res.data.id)
       return 'ok'
@@ -103,6 +134,15 @@ export async function pushAccountDraft(
     return 'skip'
   } catch (error) {
     if (error instanceof AppError && error.status === 0) return 'network-down'
+    if (
+      error instanceof AppError &&
+      error.status === 404 &&
+      draft.pendingClosedAction === 'reactivate'
+    ) {
+      // 重新啟用失敗（例如名稱已被其他帳戶使用）：需要使用者處理，標成 blocked 讓 retryBlocked 重試
+      await setStatus(draft.clientUuid, 'blocked')
+      return 'skip'
+    }
     if (error instanceof AppError && error.status === 403) {
       await setStatus(draft.clientUuid, 'blocked')
       return 'skip'
@@ -118,6 +158,26 @@ export async function pushAllPendingAccounts(): Promise<{ networkDown: boolean }
   for (const draft of pending) {
     const outcome = await pushAccountDraft(draft)
     if (outcome === 'network-down') return { networkDown: true }
+  }
+  return { networkDown: false }
+}
+
+/** 送出本機封存：後端 /close 之後帳戶不能再記帳，所以排在交易之後（見 pushAllPendingFinance）。
+ *  404 代表已在其他裝置封存，視為完成；後端擋下的封存（例如仍有子帳戶）需要使用者處理，標成 blocked。 */
+export async function pushPendingAccountClosures(): Promise<{ networkDown: boolean }> {
+  const pending = await listPendingClosures()
+  for (const draft of pending) {
+    try {
+      await financeAccountAPI.close(draft.serverId!, {})
+    } catch (error) {
+      if (error instanceof AppError && error.status === 0) return { networkDown: true }
+      if (error instanceof AppError && error.status !== 404) {
+        await setStatus(draft.clientUuid, 'blocked')
+        continue
+      }
+      if (!(error instanceof AppError)) throw error
+    }
+    await markSynced(draft.clientUuid, draft.serverId!)
   }
   return { networkDown: false }
 }
@@ -212,9 +272,25 @@ export async function pushCategoryDraft(
   }
 }
 
-/** 依序推送所有待送出的分類草稿；遇到斷線就整批中止，其餘留給下次同步重試。 */
+/** 依序推送待送出的分類新增／修改；遇到斷線就整批中止，其餘留給下次同步重試。
+ *  刪除另外由 pushPendingCategoryDeletions 處理：分類被交易／預算引用時後端會回 409，
+ *  要等那些交易／預算的刪除先送出才行。 */
 export async function pushAllPendingCategories(): Promise<{ networkDown: boolean }> {
-  const pending = await listPendingCategories()
+  const pending = (await listPendingCategories()).filter(
+    (draft) => draft.syncStatus !== 'pending_delete',
+  )
+  for (const draft of pending) {
+    const outcome = await pushCategoryDraft(draft)
+    if (outcome === 'network-down') return { networkDown: true }
+  }
+  return { networkDown: false }
+}
+
+/** 送出分類刪除，排在預算與交易之後（見 pushAllPendingFinance）。 */
+export async function pushPendingCategoryDeletions(): Promise<{ networkDown: boolean }> {
+  const pending = (await listPendingCategories()).filter(
+    (draft) => draft.syncStatus === 'pending_delete',
+  )
   for (const draft of pending) {
     const outcome = await pushCategoryDraft(draft)
     if (outcome === 'network-down') return { networkDown: true }
@@ -407,9 +483,14 @@ export async function pushGoalDraft(draft: FinanceGoalMirrorRecord): Promise<Goa
   }
 }
 
-/** 依序推送所有待送出的目標草稿；遇到斷線就整批中止，其餘留給下次同步重試。 */
+/** 依序推送所有待送出的目標草稿；遇到斷線就整批中止，其餘留給下次同步重試。
+ *  刪除排最前面：同一帳戶「刪舊目標、建新目標」時，後端的一帳戶一目標唯一限制才不會擋下建立。 */
 export async function pushAllPendingGoals(): Promise<{ networkDown: boolean }> {
-  const pending = await listPendingGoals()
+  const all = await listPendingGoals()
+  const pending = [
+    ...all.filter((draft) => draft.syncStatus === 'pending_delete'),
+    ...all.filter((draft) => draft.syncStatus !== 'pending_delete'),
+  ]
   for (const draft of pending) {
     const outcome = await pushGoalDraft(draft)
     if (outcome === 'network-down') return { networkDown: true }
@@ -527,9 +608,10 @@ export async function pushAllPendingTransactions(): Promise<{ networkDown: boole
 /** 依 FK 依賴順序（Account／Category → Budget／Goal → Transaction）推送全部 5 個子項目待送出的
  *  草稿——涵蓋 pending_create／pending_update／pending_delete 三種狀態（`listPendingXxx()` 皆已
  *  含這三態，見各自 `tableHelpers.listPending`），任一子項目失敗不擋其餘子項目（各自內部已有自己
- *  的 try 語意，這裡只是循序呼叫）。供 `syncOrchestrator.ts` 在 App 啟動／斷線恢復時呼叫，也供
- *  `useFinanceAccessMode.ts::toggleSyncWithBackfill` 在切到同步、`backfillPushToServer()`
- *  只處理全新紀錄後，補推已同步過但離線期間被改過/刪過的紀錄（見 M-FINANCE-03）。 */
+ *  的 try 語意，這裡只是循序呼叫）。最後兩步反過來依賴：分類刪除要等引用它的預算／交易先刪掉，
+ *  帳戶封存要等掛在它底下的交易先推上去。供 `syncOrchestrator.ts` 在 App 啟動／斷線恢復時呼叫，
+ *  也供各頁「立即同步」與 `useFinanceAccessMode.ts::toggleSyncWithBackfill` 在切到同步、
+ *  `backfillPushToServer()` 只處理全新紀錄後，補推已同步過但離線期間被改過/刪過的紀錄（見 M-FINANCE-03）。 */
 export async function pushAllPendingFinance(): Promise<{ networkDown: boolean }> {
   const pushers = [
     pushAllPendingAccounts,
@@ -537,6 +619,8 @@ export async function pushAllPendingFinance(): Promise<{ networkDown: boolean }>
     pushAllPendingBudgets,
     pushAllPendingGoals,
     pushAllPendingTransactions,
+    pushPendingCategoryDeletions,
+    pushPendingAccountClosures,
   ]
   for (const push of pushers) {
     const result = await push()

@@ -7,7 +7,7 @@ import { useFinanceCategorySync, type UseFinanceCategorySyncReturn } from './use
 const mocks = vi.hoisted(() => ({
   listPending: vi.fn(),
   setStatus: vi.fn(),
-  pushAllPendingCategories: vi.fn(),
+  pushAllPendingFinance: vi.fn(),
   syncCategoryFromServer: vi.fn(),
 }))
 
@@ -23,7 +23,7 @@ vi.mock('../offline/categoryRepository', () => ({
 }))
 
 vi.mock('../offline/pushQueue', () => ({
-  pushAllPendingCategories: mocks.pushAllPendingCategories,
+  pushAllPendingFinance: mocks.pushAllPendingFinance,
 }))
 
 vi.mock('../offline/pullSync', () => ({
@@ -49,12 +49,12 @@ function mountSync(): Mounted {
   return { state: captured, unmount: () => wrapper.unmount() }
 }
 
-describe('useFinanceCategorySync（薄封裝，接對 categoryRepository／pushAllPendingCategories／syncCategoryFromServer，L-OPS-03 迴歸測試）', () => {
+describe('useFinanceCategorySync（薄封裝，接對 categoryRepository／pushAllPendingFinance／syncCategoryFromServer，L-OPS-03 迴歸測試）', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     isLocalOnlyRef.value = false
     mocks.listPending.mockResolvedValue([])
-    mocks.pushAllPendingCategories.mockResolvedValue({ networkDown: false })
+    mocks.pushAllPendingFinance.mockResolvedValue({ networkDown: false })
     mocks.syncCategoryFromServer.mockResolvedValue(undefined)
   })
 
@@ -65,15 +65,15 @@ describe('useFinanceCategorySync（薄封裝，接對 categoryRepository／pushA
     expect(mocks.listPending).toHaveBeenCalledTimes(1)
   })
 
-  it('syncNow() 依序呼叫 pushAllPendingCategories() 與 syncCategoryFromServer()（分類專屬的 push/pull 函式）', async () => {
+  it('syncNow() 依序呼叫 pushAllPendingFinance() 與 syncCategoryFromServer()（push 整個 finance 以確保跨子項目的送出順序，pull 分類專屬）', async () => {
     const { state, unmount } = mountSync()
     await flushPromises()
     vi.clearAllMocks()
-    mocks.pushAllPendingCategories.mockResolvedValue({ networkDown: false })
+    mocks.pushAllPendingFinance.mockResolvedValue({ networkDown: false })
 
     await state.syncNow()
 
-    expect(mocks.pushAllPendingCategories).toHaveBeenCalledTimes(1)
+    expect(mocks.pushAllPendingFinance).toHaveBeenCalledTimes(1)
     expect(mocks.syncCategoryFromServer).toHaveBeenCalledTimes(1)
     unmount()
   })

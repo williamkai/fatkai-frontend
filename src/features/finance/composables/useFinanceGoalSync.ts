@@ -3,7 +3,7 @@
  */
 import { useMirrorSyncLocalOnly, type UseMirrorSyncLocalOnlyReturn } from './useMirrorSyncLocalOnly'
 import { listPending, setStatus } from '../offline/goalRepository'
-import { pushAllPendingGoals } from '../offline/pushQueue'
+import { pushAllPendingFinance } from '../offline/pushQueue'
 import { syncGoalFromServer } from '../offline/pullSync'
 import type { FinanceGoalMirrorRecord } from '../offline/types'
 import { useFinanceAccessMode } from './useFinanceAccessMode'
@@ -16,7 +16,8 @@ export function useFinanceGoalSync(): UseFinanceGoalSyncReturn {
   return useMirrorSyncLocalOnly({
     listPending,
     setStatus,
-    pushAllPending: pushAllPendingGoals,
+    // 推整個 finance：分類刪除、帳戶封存要排在其他子項目之後才送得出去，見 pushAllPendingFinance
+    pushAllPending: pushAllPendingFinance,
     syncFromServer: syncGoalFromServer,
     isLocalOnly: accessMode.isLocalOnly,
   })

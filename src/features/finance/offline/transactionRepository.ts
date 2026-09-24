@@ -85,6 +85,17 @@ function nextSyncStatus(
   return existing.serverId == null ? 'pending_create' : 'pending_update'
 }
 
+/** 餘額異動與交易列必須一起成功或一起撤回：updateTransaction 是「先回滾舊金額、再套新金額」兩步，
+ *  第二步被負債不可低於零擋下時，第一步若已寫入就會把餘額改錯，比照後端同一個 DB transaction commit。 */
+function inBalanceTransaction<T>(work: () => Promise<T>): Promise<T> {
+  return offlineDb.transaction(
+    'rw',
+    offlineDb.financeAccountMirror,
+    offlineDb.financeTransactionMirror,
+    work,
+  )
+}
+
 export async function createTransaction(
   input: OfflineTransactionInput,
 ): Promise<FinanceTransactionMirrorRecord> {
@@ -98,16 +109,18 @@ export async function createTransaction(
     throw new Error('轉帳來源與目標帳戶不可相同')
   }
 
-  await applyBalance(input, 1)
+  return inBalanceTransaction(async () => {
+    await applyBalance(input, 1)
 
-  const record: FinanceTransactionMirrorRecord = {
-    clientUuid: crypto.randomUUID(),
-    serverId: null,
-    syncStatus: 'pending_create',
-    ...input,
-  }
-  await offlineDb.financeTransactionMirror.put(record)
-  return record
+    const record: FinanceTransactionMirrorRecord = {
+      clientUuid: crypto.randomUUID(),
+      serverId: null,
+      syncStatus: 'pending_create',
+      ...input,
+    }
+    await offlineDb.financeTransactionMirror.put(record)
+    return record
+  })
 }
 
 export async function updateTransaction(
@@ -117,35 +130,39 @@ export async function updateTransaction(
     'amount' | 'transactionAt' | 'merchant' | 'description' | 'note' | 'categoryClientUuid'
   >,
 ): Promise<FinanceTransactionMirrorRecord | null> {
-  const existing = await getByClientUuid(clientUuid)
-  if (!existing) return null
+  return inBalanceTransaction(async () => {
+    const existing = await getByClientUuid(clientUuid)
+    if (!existing) return null
 
-  // 帳戶／類型不可變，只有金額真的變動時才需要回滾重套餘額（比照後端 update_transaction 的做法）
-  if (patch.amount !== existing.amount) {
-    await applyBalance(existing, -1)
-    await applyBalance({ ...existing, amount: patch.amount }, 1)
-  }
+    // 帳戶／類型不可變，只有金額真的變動時才需要回滾重套餘額（比照後端 update_transaction 的做法）
+    if (patch.amount !== existing.amount) {
+      await applyBalance(existing, -1)
+      await applyBalance({ ...existing, amount: patch.amount }, 1)
+    }
 
-  const updated: FinanceTransactionMirrorRecord = {
-    ...existing,
-    ...patch,
-    syncStatus: nextSyncStatus(existing),
-  }
-  await offlineDb.financeTransactionMirror.put(updated)
-  return updated
+    const updated: FinanceTransactionMirrorRecord = {
+      ...existing,
+      ...patch,
+      syncStatus: nextSyncStatus(existing),
+    }
+    await offlineDb.financeTransactionMirror.put(updated)
+    return updated
+  })
 }
 
 /** 從沒推送過（serverId 為 null）直接整列刪除；已經同步過的原地標記 pending_delete，
  *  等下次 push 時才真的呼叫 API 刪除——比照其他模組的 deleteDraft 判斷邏輯。 */
 export async function deleteTransaction(clientUuid: string): Promise<void> {
-  const existing = await getByClientUuid(clientUuid)
-  if (!existing) return
-  await applyBalance(existing, -1)
-  if (existing.serverId == null) {
-    await offlineDb.financeTransactionMirror.delete(clientUuid)
-    return
-  }
-  await offlineDb.financeTransactionMirror.update(clientUuid, { syncStatus: 'pending_delete' })
+  await inBalanceTransaction(async () => {
+    const existing = await getByClientUuid(clientUuid)
+    if (!existing) return
+    await applyBalance(existing, -1)
+    if (existing.serverId == null) {
+      await offlineDb.financeTransactionMirror.delete(clientUuid)
+      return
+    }
+    await offlineDb.financeTransactionMirror.update(clientUuid, { syncStatus: 'pending_delete' })
+  })
 }
 
 export const listPending = tableHelpers.listPending

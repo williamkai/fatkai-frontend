@@ -107,9 +107,10 @@ export const removeRecord = tableHelpers.removeRecord
 /** Pull sync 逐筆套用用：本機有未上傳的草稿時跳過覆寫／刪除，見 createMirrorTableHelpers.ts。 */
 export const applyServerItem = tableHelpers.applyServerItem
 
-/** 比照後端 has_delete_references 的 budget_item_exists 子查詢：分類是否仍被任一預算明細引用 */
+/** 比照後端 has_delete_references 的 budget_item_exists 子查詢：分類是否仍被任一預算明細引用。
+ *  待同步刪除的預算不算：後端刪預算時會一併刪掉明細（finance_budget_service.py::delete_budget）。 */
 export async function hasCategoryReference(categoryClientUuid: string): Promise<boolean> {
-  const budgets = await listBudgets()
+  const budgets = (await listBudgets()).filter((budget) => budget.syncStatus !== 'pending_delete')
   return budgets.some((budget) =>
     budget.items.some((item) => item.categoryClientUuid === categoryClientUuid),
   )

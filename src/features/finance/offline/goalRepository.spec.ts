@@ -127,6 +127,17 @@ describe('assertNoActiveGoalOnAccount', () => {
     )
   })
 
+  it('待同步刪除的目標不算佔用（比照後端索引條件 deleted_at IS NULL）', async () => {
+    const record = await createGoal(goalInput({ linkedAccountClientUuid: ACCOUNT_A }))
+    await offlineDb.financeGoalMirror.update(record.clientUuid, {
+      serverId: 7,
+      syncStatus: 'synced',
+    })
+    await deleteGoal(record.clientUuid)
+
+    await expect(assertNoActiveGoalOnAccount(ACCOUNT_A)).resolves.toBeUndefined()
+  })
+
   it('已封存的目標不算佔用', async () => {
     const record = await createGoal(goalInput({ linkedAccountClientUuid: ACCOUNT_A }))
     await archiveGoal(record.clientUuid)

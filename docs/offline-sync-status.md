@@ -87,6 +87,8 @@
 
 **切換到同步時**：本機既有資料會**單向整批回填推送**到伺服器（分類 → 帳戶 → 預算 → 目標 → 交易，依 FK 相依順序；分類本身又分兩輪，父分類先於子分類處理，子分類才能正確帶上父分類真正的伺服器 id；預算明細需要分類的 serverId、目標的連結帳戶需要帳戶的 serverId，故排在各自依賴之後），用 `client_uuid` 冪等建立確保網路中斷重試不會產生重複交易或重複計算餘額。**分類撞名合併**：分類沒有食物/動作庫那種「撞名即自動 Fork」的後端機制，本機分類若剛好跟使用者自己在其他裝置/連線時已經建過的同名同類型同父分類撞名，回填時會直接重用既有伺服器 id，不會建出重複的一份、子分類也不會因為 parent_id 對不上而斷鏈變成頂層分類（見 `backfillPush.ts::loadExistingCategoryIdByKey`）。已封存的目標推送後會補一次 PATCH 設回 `archived`（`GoalCreate` 沒有 status 欄位，新建一律從 active 起算）。**切換動作本身不含下載**——回填只推不拉，如果同步一段時間後又關掉切回本機模式，切換的當下畫面不會去下載這段期間在伺服器上的異動，伺服器上的資料還在、很安全，只是本機這份快照在切回本機模式的那一刻可能不是最新的。這跟「Finance 完全沒有 pull-sync」是兩回事：PWA standalone 裝置維持在 `synced` 狀態時，`features/finance/offline/pullSync.ts` 已經對五個子資源（帳戶／分類／預算／目標／交易）實作了游標分頁拉取，並透過 `registerSync.ts` 掛進 `syncOrchestrator.ts::checkAndSyncAllModules()`，在 App 啟動／斷線恢復時執行，讓本機鏡像持續跟上伺服器（含其他裝置）的異動。
 
+**推送順序與封存**：`pushAllPendingFinance()` 依「帳戶 → 分類（新增／修改）→ 預算 → 目標（刪除先於建立）→ 交易 → 分類刪除 → 帳戶封存」送出——分類刪除要等引用它的預算／交易先刪掉（否則後端回 409），帳戶封存要等掛在它底下的交易先推上去（封存後的帳戶不能再記帳）。本機封存／重新啟用帳戶記在 `pendingClosedAction`，推送時改呼叫後端獨立的 `/close`、`/reactivate`（不是一般 PATCH），離線內先封存再重新啟用會互相抵銷；各頁「立即同步」也一律走 `pushAllPendingFinance()`，確保順序不受目前所在頁面影響。
+
 **路由變更**：`src/features/finance/routes.ts` 的 `requiredModule: SystemModuleCode.FINANCE` 仍然保留，但加了 `allowPwaLocalOnlyFallback: true`——`navigationGuard.ts` 在沒有模組權限時，只對「已安裝 PWA standalone」的裝置放行走本機模式，一般瀏覽器分頁沒有模組權限一律導回首頁。`src/core/navigation/menuConfig.ts`（`useSiteFeatureMenu.ts` 消費）的導覽入口可見性用同一條 `isPwaStandalone` 判斷，兩邊行為一致。也就是說：只有已安裝 PWA 才會出現「完全沒有記帳權限也能進去用本機模式」的情況；一般瀏覽器分頁沒有權限的人，跟改動前一樣進不去。
 
 ### 4.6 統計分析（本機計算）

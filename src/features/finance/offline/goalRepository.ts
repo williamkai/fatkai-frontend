@@ -36,7 +36,8 @@ export function assertBindable(account: FinanceAccountMirrorRecord): void {
     throw new Error('負債型帳戶（信用卡/貸款）不可綁定財務目標')
 }
 
-/** 比照後端 partial unique index `uq_finance_goal_non_archived_linked_account`：一帳戶最多一個未封存目標 */
+/** 比照後端 partial unique index `uq_finance_goal_non_archived_linked_account`：一帳戶最多一個未封存目標；
+ *  索引條件含 `deleted_at IS NULL`，所以待同步刪除的目標不算佔用 */
 export async function assertNoActiveGoalOnAccount(
   accountClientUuid: string,
   excludeClientUuid?: string,
@@ -44,6 +45,7 @@ export async function assertNoActiveGoalOnAccount(
   const goals = await listGoals()
   const conflict = goals.some(
     (goal) =>
+      goal.syncStatus !== 'pending_delete' &&
       goal.linkedAccountClientUuid === accountClientUuid &&
       (goal.status === 'active' || goal.status === 'completed') &&
       goal.clientUuid !== excludeClientUuid,

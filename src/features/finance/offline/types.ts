@@ -69,6 +69,10 @@ export interface FinanceAccountMirrorRecord extends OfflineAccountInput {
   serverId: number | null
   currentBalance: number
   isClosed: boolean
+  /** 本機封存／重新啟用後還沒送到伺服器的動作：後端用獨立的 `/close`、`/reactivate` 端點，不是一般 PATCH
+   *  欄位，所以要另外記下來推送（見 pushQueue.ts）。離線內先封存再重新啟用會互相抵銷成 null。
+   *  舊資料沒有這個欄位，一律視為 null。 */
+  pendingClosedAction?: 'close' | 'reactivate' | null
   syncStatus: FinanceAccountSyncStatus
 }
 

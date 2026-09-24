@@ -123,6 +123,18 @@ describe('budgetRepository CRUD', () => {
     expect(await hasCategoryReference(CATEGORY_A)).toBe(true)
     expect(await hasCategoryReference(CATEGORY_B)).toBe(false)
   })
+
+  it('hasCategoryReference：待同步刪除的預算不算引用（後端刪預算時會一併刪除明細）', async () => {
+    const record = await createBudget(budgetInput())
+    await offlineDb.financeBudgetMirror.update(record.clientUuid, {
+      serverId: 9,
+      syncStatus: 'synced',
+    })
+    await deleteBudget(record.clientUuid)
+
+    expect((await getByClientUuid(record.clientUuid))?.syncStatus).toBe('pending_delete')
+    expect(await hasCategoryReference(CATEGORY_A)).toBe(false)
+  })
 })
 
 describe('computeSummary', () => {

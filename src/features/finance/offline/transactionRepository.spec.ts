@@ -223,6 +223,43 @@ describe('transactionRepository', () => {
     expect((await getAccount(account.clientUuid))?.currentBalance).toBe(650)
   })
 
+  it('update：新金額會讓負債帳戶欠款低於零而被拒絕時，整筆撤回，餘額與交易都維持原狀', async () => {
+    const card = await seedAccount({
+      name: '信用卡',
+      accountType: 'credit_card',
+      accountNature: 'liability',
+      initialBalance: 100,
+    })
+    // 繳款 80：欠款 100 → 20
+    const payment = await createTransaction({
+      accountClientUuid: card.clientUuid,
+      categoryClientUuid: null,
+      transactionType: 'income',
+      amount: 80,
+      transactionAt: '2026-01-01T00:00:00Z',
+      merchant: null,
+      description: null,
+      note: null,
+      transferAccountClientUuid: null,
+    })
+    expect((await getAccount(card.clientUuid))?.currentBalance).toBe(20)
+
+    // 改成繳 150：欠款會變成 -50，應被拒絕
+    await expect(
+      updateTransaction(payment.clientUuid, {
+        amount: 150,
+        transactionAt: payment.transactionAt,
+        merchant: null,
+        description: null,
+        note: null,
+        categoryClientUuid: null,
+      }),
+    ).rejects.toThrow('欠款低於零')
+
+    expect((await getAccount(card.clientUuid))?.currentBalance).toBe(20)
+    expect((await getByClientUuid(payment.clientUuid))?.amount).toBe(80)
+  })
+
   it('update：金額不變時不重複套用餘額異動', async () => {
     const account = await seedAccount()
     const tx = await createTransaction({

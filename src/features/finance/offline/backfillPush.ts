@@ -205,9 +205,11 @@ export async function backfillPushToServer(): Promise<BackfillResult> {
         client_uuid: account.clientUuid,
       })
       if (!res.result || !res.data) throw new Error(res.message || '帳戶回填失敗')
+      // 本機已封存的帳戶：建立 API 沒有封存欄位，保留 pending_update＋待封存，交給緊接著的
+      // pushAllPendingFinance() 在交易推完後呼叫 /close，否則伺服器上會多出一個開啟中的帳戶
       await offlineDb.financeAccountMirror.update(account.clientUuid, {
         serverId: res.data.id,
-        syncStatus: 'synced',
+        syncStatus: account.pendingClosedAction === 'close' ? 'pending_update' : 'synced',
       })
       accountServerIdByClientUuid.set(account.clientUuid, res.data.id)
       result.pushedAccounts += 1
