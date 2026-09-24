@@ -1,6 +1,7 @@
 import { liveQuery, type Subscription } from 'dexie'
 
 import { offlineDb } from '@/offline/storage/db'
+import { toTpeCalendarDateYmd } from '@/core/utils/date'
 import { confirmAndDelete } from '@/core/ui/confirmDelete'
 import { AppError } from '@/core/http/errors'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
@@ -29,6 +30,7 @@ import {
 } from '../offline/transactionRepository'
 import type { FinanceTransactionMirrorRecord } from '../offline/types'
 import type {
+  AccountItem,
   CreateTransactionData,
   TransactionItem,
   TransactionQueryParams,
@@ -39,8 +41,14 @@ import { useFinanceAccessMode } from './useFinanceAccessMode'
 const ACCOUNT_ARCHIVED_ERROR_CODE = 'FINANCE_ACCOUNT_ARCHIVED'
 const LOCAL_PER_PAGE = 20
 
-/** 交易涉及的帳戶已封存（見 L-CS-04）：引導重新啟用相關帳戶，而非只顯示無法動作的錯誤。 */
-async function promptReactivateArchivedAccounts(transaction: TransactionItem): Promise<void> {
+/** 交易涉及的帳戶已封存（見 L-CS-04）：引導重新啟用相關帳戶，而非只顯示無法動作的錯誤。
+ *  讀本機鏡像時交易上的帳戶 id 是本機合成 id，`toServerId` 負責換回伺服器 id，`onReactivated`
+ *  把重新啟用後的帳戶寫回本機鏡像。 */
+async function promptReactivateArchivedAccounts(
+  transaction: TransactionItem,
+  toServerId: (accountId: number) => Promise<number | null>,
+  onReactivated: (account: AccountItem) => Promise<void>,
+): Promise<void> {
   const candidates = [
     { id: transaction.account_id, name: transaction.account.name },
     ...(transaction.transfer_account_id != null && transaction.transfer_account
@@ -61,10 +69,18 @@ async function promptReactivateArchivedAccounts(transaction: TransactionItem): P
     return
   }
 
-  const results = await Promise.allSettled(
-    candidates.map((c) => financeAccountAPI.reactivate(c.id)),
+  const serverIds = (await Promise.all(candidates.map((c) => toServerId(c.id)))).filter(
+    (id): id is number => id != null,
   )
-  const reactivatedCount = results.filter((r) => r.status === 'fulfilled' && r.value.result).length
+  const results = await Promise.allSettled(
+    serverIds.map((serverId) => financeAccountAPI.reactivate(serverId)),
+  )
+  let reactivatedCount = 0
+  for (const result of results) {
+    if (result.status !== 'fulfilled' || !result.value.result) continue
+    reactivatedCount += 1
+    if (result.value.data) await onReactivated(result.value.data)
+  }
 
   if (reactivatedCount > 0) {
     ElMessage.success(`已重新啟用 ${reactivatedCount} 個帳戶，請重新嘗試剛才的操作`)
@@ -253,12 +269,16 @@ export function useFinanceTransactions(
           localQueryParams.transaction_type == null ||
           item.transaction_type === localQueryParams.transaction_type,
       )
+      // 比照後端：start_date／end_date 是台北曆日、頭尾都包含，不能直接拿 UTC 時間字串比大小
       .filter(
         (item) =>
-          !localQueryParams.start_date || item.transaction_at >= localQueryParams.start_date,
+          !localQueryParams.start_date ||
+          toTpeCalendarDateYmd(item.transaction_at) >= localQueryParams.start_date,
       )
       .filter(
-        (item) => !localQueryParams.end_date || item.transaction_at <= localQueryParams.end_date,
+        (item) =>
+          !localQueryParams.end_date ||
+          toTpeCalendarDateYmd(item.transaction_at) <= localQueryParams.end_date,
       )
       .sort((a, b) => b.transaction_at.localeCompare(a.transaction_at)),
   )
@@ -317,6 +337,14 @@ export function useFinanceTransactions(
       return
     }
     onlineChangePage(page)
+  }
+
+  const toReactivateServerId = async (accountId: number): Promise<number | null> =>
+    accessMode.shouldReadLocalMirror.value ? resolveAccountServerId(accountId) : accountId
+  const syncReactivatedAccount = async (account: AccountItem): Promise<void> => {
+    if (accessMode.shouldReadLocalMirror.value) {
+      await upsertAccountFromServer(toAccountMirrorRecord(account))
+    }
   }
 
   const createTransaction = async (data: CreateTransactionData): Promise<boolean> => {
@@ -479,7 +507,11 @@ export function useFinanceTransactions(
       if (error instanceof AppError && error.code === ACCOUNT_ARCHIVED_ERROR_CODE) {
         const transaction = list.value.find((t) => t.id === id)
         if (transaction) {
-          await promptReactivateArchivedAccounts(transaction)
+          await promptReactivateArchivedAccounts(
+            transaction,
+            toReactivateServerId,
+            syncReactivatedAccount,
+          )
           return false
         }
       }
@@ -546,7 +578,11 @@ export function useFinanceTransactions(
           if (err instanceof AppError && err.code === ACCOUNT_ARCHIVED_ERROR_CODE) {
             const transaction = list.value.find((t) => t.id === id)
             if (transaction) {
-              void promptReactivateArchivedAccounts(transaction)
+              void promptReactivateArchivedAccounts(
+                transaction,
+                toReactivateServerId,
+                syncReactivatedAccount,
+              )
               return
             }
           }

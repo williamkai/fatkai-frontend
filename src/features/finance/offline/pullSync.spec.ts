@@ -290,7 +290,7 @@ describe('syncFromServer（Account）', () => {
     expect(mocks.accountSync).toHaveBeenCalledTimes(1)
   })
 
-  it('deleted_at 非 null 時整列從本地鏡像移除，不寫入', async () => {
+  it('deleted_at 非 null（已封存）時保留並標成 isClosed，讓底下的歷史交易仍找得到帳戶', async () => {
     await seedAccountMirror()
     mocks.accountSync.mockResolvedValueOnce(
       page([accountItem({ deleted_at: '2026-01-05T00:00:00Z' })]),
@@ -298,7 +298,22 @@ describe('syncFromServer（Account）', () => {
 
     await syncFromServer()
 
-    expect(await offlineDb.financeAccountMirror.get('acc-1')).toBeUndefined()
+    expect(await offlineDb.financeAccountMirror.get('acc-1')).toMatchObject({
+      isClosed: true,
+      syncStatus: 'synced',
+    })
+  })
+
+  it('在其他裝置重新啟用（deleted_at 回到 null）時，isClosed 改回 false', async () => {
+    await offlineDb.financeAccountMirror.put({
+      ...toMirrorRecord(accountItem()),
+      isClosed: true,
+    })
+    mocks.accountSync.mockResolvedValueOnce(page([accountItem({ deleted_at: null })]))
+
+    await syncFromServer()
+
+    expect((await offlineDb.financeAccountMirror.get('acc-1'))?.isClosed).toBe(false)
   })
 
   it('res.result 為 false 時拋出 SyncIncompleteError，不寫游標', async () => {

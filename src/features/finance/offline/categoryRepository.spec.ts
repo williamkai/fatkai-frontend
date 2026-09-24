@@ -73,6 +73,79 @@ describe('hasReferences', () => {
     expect(await hasReferences(CATEGORY_A)).toBe(true)
   })
 
+  it('底下還有子分類時回傳 true（後端 has_delete_references 的 child_exists）；子分類待同步刪除則不算', async () => {
+    await offlineDb.financeCategoryMirror.clear()
+    const base = {
+      categoryType: 'expense' as const,
+      icon: null,
+      color: null,
+      sortOrder: 0,
+      isSystem: false,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    }
+    await offlineDb.financeCategoryMirror.bulkPut([
+      {
+        ...base,
+        clientUuid: 'parent-synced',
+        serverId: 30,
+        name: '餐飲',
+        parentServerId: null,
+        parentClientUuid: null,
+        syncStatus: 'synced',
+      },
+      {
+        ...base,
+        clientUuid: 'child-by-server',
+        serverId: 31,
+        name: '早餐',
+        parentServerId: 30,
+        parentClientUuid: null,
+        syncStatus: 'synced',
+      },
+      {
+        ...base,
+        clientUuid: 'parent-draft',
+        serverId: null,
+        name: '交通',
+        parentServerId: null,
+        parentClientUuid: null,
+        syncStatus: 'pending_create',
+      },
+      {
+        ...base,
+        clientUuid: 'child-by-draft',
+        serverId: null,
+        name: '捷運',
+        parentServerId: null,
+        parentClientUuid: 'parent-draft',
+        syncStatus: 'pending_create',
+      },
+      {
+        ...base,
+        clientUuid: 'parent-2',
+        serverId: 40,
+        name: '娛樂',
+        parentServerId: null,
+        parentClientUuid: null,
+        syncStatus: 'synced',
+      },
+      {
+        ...base,
+        clientUuid: 'child-deleted',
+        serverId: 41,
+        name: '電影',
+        parentServerId: 40,
+        parentClientUuid: null,
+        syncStatus: 'pending_delete',
+      },
+    ])
+
+    expect(await hasReferences('parent-synced')).toBe(true)
+    expect(await hasReferences('parent-draft')).toBe(true)
+    expect(await hasReferences('parent-2')).toBe(false)
+  })
+
   it('完全沒有引用時回傳 false', async () => {
     expect(await hasReferences(CATEGORY_B)).toBe(false)
   })

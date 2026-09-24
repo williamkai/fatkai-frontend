@@ -19,7 +19,10 @@ export interface UseFinanceDashboardReturn {
 
 /** Local-Only 儀表板：帳戶／交易／預算／目標都在本機，比照後端 list_active_summaries／list_active_goals。 */
 async function buildLocalDashboard(): Promise<FinanceDashboard> {
-  const accounts = await listLocalAccounts()
+  const allAccounts = await listLocalAccounts()
+  // 比照後端儀表板只列未封存帳戶（list_account_reads 過濾 deleted_at）；已封存帳戶仍留在
+  // allAccounts 供「最近交易」查帳戶名稱
+  const accounts = allAccounts.filter((account) => !account.isClosed)
   // 已同步過的紀錄刪除時只標記 pending_delete（見 transactionRepository.ts::deleteTransaction、
   // budgetRepository.ts::deleteBudget、goalRepository.ts::deleteGoal），真正的刪除要等推送成功
   // 才發生；儀表板要排除掉，不然「刪除」看起來成功了但金額/預算/目標卡片還是把它算進去。
@@ -61,7 +64,7 @@ async function buildLocalDashboard(): Promise<FinanceDashboard> {
     .sort((a, b) => b.transactionAt.localeCompare(a.transactionAt))
     .slice(0, 5)
     .map((tx) => {
-      const account = accounts.find((a) => a.clientUuid === tx.accountClientUuid)
+      const account = allAccounts.find((a) => a.clientUuid === tx.accountClientUuid)
       return {
         id: localIdFromClientUuid(tx.clientUuid),
         client_uuid: tx.clientUuid,

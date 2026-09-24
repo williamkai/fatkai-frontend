@@ -258,6 +258,24 @@ describe('useFinanceDashboard（已同步 + 本地優先讀取偏好開啟，例
     unmount()
   })
 
+  it('已封存的帳戶不列入帳戶清單，也不算進淨資產（比照後端只列未封存帳戶）', async () => {
+    await offlineDb.financeAccountMirror.put(
+      accountMirrorRow({
+        clientUuid: 'acc-closed',
+        serverId: 8,
+        currentBalance: 500,
+        isClosed: true,
+      }),
+    )
+    const { state, unmount } = mountDashboard()
+
+    await waitUntil(() => state.dashboard.value !== null)
+
+    expect(state.dashboard.value?.net_worth).toBe(1000)
+    expect(state.dashboard.value?.accounts.map((a) => a.client_uuid)).toEqual(['acc-1'])
+    unmount()
+  })
+
   it('pending_delete 的交易/預算/目標（已同步過但還沒真的推送刪除）不會算進儀表板（M-FINANCE-01 迴歸測試）', async () => {
     await offlineDb.financeTransactionMirror.put(transactionMirrorRow())
     await offlineDb.financeTransactionMirror.put(

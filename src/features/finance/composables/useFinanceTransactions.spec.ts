@@ -384,6 +384,46 @@ describe('useFinanceTransactions（已同步 + 本地優先讀取偏好開啟，
     unmount()
   })
 
+  it('日期篩選以台北曆日計算且頭尾都包含，比照後端（台北 7/25 凌晨與中午的交易都算 7/25）', async () => {
+    await offlineDb.financeTransactionMirror.put(
+      transactionMirrorRow({ clientUuid: 'tx-noon', transactionAt: '2026-07-25T04:00:00.000Z' }),
+    )
+    await offlineDb.financeTransactionMirror.put(
+      transactionMirrorRow({ clientUuid: 'tx-early', transactionAt: '2026-07-24T20:00:00.000Z' }),
+    )
+    await offlineDb.financeTransactionMirror.put(
+      transactionMirrorRow({ clientUuid: 'tx-before', transactionAt: '2026-07-24T15:00:00.000Z' }),
+    )
+    const { state, unmount } = mountFinanceTransactions([], true)
+    await waitUntil(() => state.list.value.length === 3)
+
+    state.queryParams.start_date = '2026-07-25'
+    state.queryParams.end_date = '2026-07-25'
+    state.handleSearch()
+    await flushPromises()
+
+    expect(state.list.value.map((t) => t.client_uuid).sort()).toEqual(['tx-early', 'tx-noon'])
+    unmount()
+  })
+
+  it('帳戶已封存的提示：重新啟用時送出伺服器 id（不是本機合成 id），成功後寫回本機鏡像', async () => {
+    await offlineDb.financeTransactionMirror.put(transactionMirrorRow())
+    mocks.update.mockRejectedValueOnce(createArchivedAccountError())
+    mocks.confirm.mockResolvedValueOnce(undefined)
+    mocks.reactivate.mockResolvedValueOnce({
+      result: true,
+      data: createFinanceAccount({ id: 7, client_uuid: 'acc-1', name: '日常帳戶' }),
+    })
+    const { state, unmount } = mountFinanceTransactions([], true)
+    await waitUntil(() => state.list.value.length > 0)
+
+    await state.updateTransaction(localIdFromClientUuid('tx-1'), { amount: '150' })
+
+    expect(mocks.reactivate).toHaveBeenCalledWith(7)
+    expect(mocks.success).toHaveBeenCalledWith('已重新啟用 1 個帳戶，請重新嘗試剛才的操作')
+    unmount()
+  })
+
   it('pending_delete 的交易（已同步過但還沒真的推送刪除）不會出現在清單中（M-FINANCE-01 迴歸測試）', async () => {
     await offlineDb.financeTransactionMirror.put(transactionMirrorRow())
     await offlineDb.financeTransactionMirror.put(
