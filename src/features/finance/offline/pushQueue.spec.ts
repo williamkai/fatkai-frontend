@@ -36,18 +36,18 @@ const mocks = vi.hoisted(() => ({
   accountUpdate: vi.fn(),
   accountClose: vi.fn(),
   accountReactivate: vi.fn(),
-  categoryDelete: vi.fn(),
+  categoryDelete: vi.fn().mockResolvedValue({ result: true, data: true }),
   budgetCreate: vi.fn(),
   budgetUpdate: vi.fn(),
-  budgetDelete: vi.fn(),
+  budgetDelete: vi.fn().mockResolvedValue({ result: true, data: true }),
   categoryCreate: vi.fn(),
   categoryUpdate: vi.fn(),
   goalCreate: vi.fn(),
   goalUpdate: vi.fn(),
-  goalDelete: vi.fn(),
+  goalDelete: vi.fn().mockResolvedValue({ result: true, data: true }),
   transactionCreate: vi.fn(),
   transactionUpdate: vi.fn(),
-  transactionDelete: vi.fn(),
+  transactionDelete: vi.fn().mockResolvedValue({ result: true, data: true }),
 }))
 
 vi.mock('../api', () => ({
@@ -309,6 +309,34 @@ describe('finance pushQueue: pushCategoryDraft 父分類解析', () => {
     const pendingDelete = await offlineDb.financeCategoryMirror.get(draft.clientUuid)
     if (!pendingDelete) throw new Error('setup failed')
     mocks.categoryDelete.mockRejectedValueOnce(draftValidationError(422))
+
+    expect(await pushCategoryDraft(pendingDelete)).toBe('skip')
+    expect((await offlineDb.financeCategoryMirror.get(draft.clientUuid))?.syncStatus).toBe(
+      'pending_delete',
+    )
+  })
+
+  it('pending_delete 收到 2xx＋result:false：保留刪除意圖並回傳 skip（X-OPT-01）', async () => {
+    const draft = await createCategory({
+      name: '外食',
+      categoryType: 'expense',
+      icon: null,
+      color: null,
+      sortOrder: 0,
+      parentServerId: null,
+      parentClientUuid: null,
+    })
+    await offlineDb.financeCategoryMirror.update(draft.clientUuid, {
+      serverId: 200,
+      syncStatus: 'pending_delete',
+    })
+    const pendingDelete = await offlineDb.financeCategoryMirror.get(draft.clientUuid)
+    if (!pendingDelete) throw new Error('setup failed')
+    mocks.categoryDelete.mockResolvedValueOnce({
+      result: false,
+      message: '後端拒絕刪除',
+      data: null,
+    })
 
     expect(await pushCategoryDraft(pendingDelete)).toBe('skip')
     expect((await offlineDb.financeCategoryMirror.get(draft.clientUuid))?.syncStatus).toBe(
@@ -874,6 +902,33 @@ describe('finance pushQueue: pushBudgetDraft', () => {
     expect(await offlineDb.financeBudgetMirror.get(draft.clientUuid)).toBeUndefined()
   })
 
+  it('pending_delete 收到 2xx＋result:false：保留本機紀錄並回傳 skip（X-OPT-01）', async () => {
+    const draft = await createBudget({
+      name: '本月預算',
+      periodType: 'monthly',
+      billingStartDay: 1,
+      totalLimitAmount: 10000,
+      isActive: true,
+      items: [],
+    })
+    await offlineDb.financeBudgetMirror.update(draft.clientUuid, {
+      serverId: 5,
+      syncStatus: 'pending_delete',
+    })
+    const updated = await offlineDb.financeBudgetMirror.get(draft.clientUuid)
+    if (!updated) throw new Error('setup failed')
+
+    mocks.budgetDelete.mockResolvedValueOnce({ result: false, message: '後端拒絕刪除', data: null })
+
+    const outcome = await pushBudgetDraft(updated)
+
+    expect(outcome).toBe('skip')
+    expect(mocks.budgetDelete).toHaveBeenCalledWith(5)
+    expect((await offlineDb.financeBudgetMirror.get(draft.clientUuid))?.syncStatus).toBe(
+      'pending_delete',
+    )
+  })
+
   it('pending_delete 沒有 serverId（從未推送過就被刪除）：直接移除本機紀錄，不呼叫 API', async () => {
     const draft = await createBudget({
       name: '本月預算',
@@ -1148,6 +1203,41 @@ describe('finance pushQueue: pushGoalDraft', () => {
     expect(outcome).toBe('ok')
     expect(mocks.goalDelete).toHaveBeenCalledWith(8)
     expect(await offlineDb.financeGoalMirror.get(draft.clientUuid)).toBeUndefined()
+  })
+
+  it('pending_delete 收到 2xx＋result:false：保留本機紀錄並回傳 skip（X-OPT-01）', async () => {
+    const account = await createAccount({
+      name: 'A',
+      accountType: 'bank',
+      accountNature: 'asset',
+      currency: 'TWD',
+      initialBalance: 0,
+      note: null,
+      creditCardSettings: null,
+    })
+    const draft = await createGoal({
+      name: '出國基金',
+      targetAmount: 50000,
+      linkedAccountClientUuid: account.clientUuid,
+      targetDate: null,
+      note: null,
+    })
+    await offlineDb.financeGoalMirror.update(draft.clientUuid, {
+      serverId: 8,
+      syncStatus: 'pending_delete',
+    })
+    const updated = await offlineDb.financeGoalMirror.get(draft.clientUuid)
+    if (!updated) throw new Error('setup failed')
+
+    mocks.goalDelete.mockResolvedValueOnce({ result: false, message: '後端拒絕刪除', data: null })
+
+    const outcome = await pushGoalDraft(updated)
+
+    expect(outcome).toBe('skip')
+    expect(mocks.goalDelete).toHaveBeenCalledWith(8)
+    expect((await offlineDb.financeGoalMirror.get(draft.clientUuid))?.syncStatus).toBe(
+      'pending_delete',
+    )
   })
 
   it('pending_delete 沒有 serverId：直接移除，不呼叫 API', async () => {
@@ -1556,6 +1646,49 @@ describe('finance pushQueue: pushTransactionDraft', () => {
     expect(outcome).toBe('ok')
     expect(mocks.transactionDelete).toHaveBeenCalledWith(40)
     expect(await offlineDb.financeTransactionMirror.get(draft.clientUuid)).toBeUndefined()
+  })
+
+  it('pending_delete 收到 2xx＋result:false：保留本機紀錄並回傳 skip（X-OPT-01）', async () => {
+    const account = await createAccount({
+      name: 'A',
+      accountType: 'bank',
+      accountNature: 'asset',
+      currency: 'TWD',
+      initialBalance: 0,
+      note: null,
+      creditCardSettings: null,
+    })
+    const draft = await createTransaction({
+      accountClientUuid: account.clientUuid,
+      categoryClientUuid: null,
+      transactionType: 'expense',
+      amount: 100,
+      transactionAt: '2026-08-16T00:00:00Z',
+      merchant: null,
+      description: null,
+      note: null,
+      transferAccountClientUuid: null,
+    })
+    await offlineDb.financeTransactionMirror.update(draft.clientUuid, {
+      serverId: 40,
+      syncStatus: 'pending_delete',
+    })
+    const updated = await offlineDb.financeTransactionMirror.get(draft.clientUuid)
+    if (!updated) throw new Error('setup failed')
+
+    mocks.transactionDelete.mockResolvedValueOnce({
+      result: false,
+      message: '後端拒絕刪除',
+      data: null,
+    })
+
+    const outcome = await pushTransactionDraft(updated)
+
+    expect(outcome).toBe('skip')
+    expect(mocks.transactionDelete).toHaveBeenCalledWith(40)
+    expect((await offlineDb.financeTransactionMirror.get(draft.clientUuid))?.syncStatus).toBe(
+      'pending_delete',
+    )
   })
 
   it('pending_delete 沒有 serverId：直接移除，不呼叫 API', async () => {

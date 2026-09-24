@@ -67,6 +67,24 @@ describe('FoodFormDialog', () => {
     expect(wrapper.text()).toContain('編輯模式')
   })
 
+  it('接著編輯沒有進階營養資料的食物時收起詳細資訊', async () => {
+    const wrapper = mountDialog(createFood({ name: '鮭魚', sugar: 1.2 }))
+    expect(wrapper.text()).toContain('收起詳細資訊')
+
+    await wrapper.setProps({
+      editData: createFood({
+        name: '白飯',
+        sugar: null,
+        fiber: null,
+        sodium: null,
+        saturated_fat: null,
+        trans_fat: null,
+      }),
+    })
+
+    expect(wrapper.text()).not.toContain('收起詳細資訊')
+  })
+
   it('驗證成功後將完整表單資料 emit 給父層', async () => {
     const wrapper = mountDialog()
 

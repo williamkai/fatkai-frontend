@@ -18,7 +18,7 @@ import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import type { ApiResponse, PaginatedData, SystemModuleCode } from '@/core/types'
 import { createMirrorTableHelpers } from '@/offline/mirror/createMirrorTableHelpers'
 import { createPagedPullSync, type ApplyItemOutcome } from '@/offline/sync/pullSyncCursor'
-import { localIdFromClientUuid } from '@/offline/storage/localId'
+import { findByLocalId } from '@/offline/storage/localId'
 import { resolveServerIdByClientUuid } from '@/offline/sync/resolveServerIdByClientUuid'
 import { useIsPwaStandalone } from '@/core/device/useIsPwaStandalone'
 import { useOnlineStatus } from '@/core/device/useOnlineStatus'
@@ -295,9 +295,8 @@ export function createCatalogOfflineStack<
     if (numericId > 0) {
       return (await config.table.where('serverId').equals(numericId).first()) ?? null
     }
-    // 負數是 clientUuid 的雜湊合成 id，沒有索引可用，只能逐筆比對
-    const records = await listCatalog()
-    return records.find((r) => localIdFromClientUuid(r.clientUuid) === numericId) ?? null
+    // 負數是 clientUuid 產生的合成 id，反推主鍵前綴走索引
+    return (await findByLocalId(config.table, numericId)) ?? null
   }
 
   const resolveOnlineNumericId = async (numericId: number): Promise<number | null> => {

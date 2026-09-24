@@ -3,6 +3,7 @@
  * v1 範圍不含帳戶階層（parent/child、分割撥款）與預設繳款帳戶——這些是進階功能，見功能文件的已知限制。
  */
 import { offlineDb } from '@/offline/storage/db'
+import { findByLocalId } from '@/offline/storage/localId'
 import { createMirrorTableHelpers } from '@/offline/mirror/createMirrorTableHelpers'
 
 import type {
@@ -18,6 +19,13 @@ const tableHelpers = createMirrorTableHelpers<FinanceAccountMirrorRecord, Financ
 
 export async function listAccounts(): Promise<FinanceAccountMirrorRecord[]> {
   return offlineDb.financeAccountMirror.toArray()
+}
+
+/** 畫面用的本機合成 id（見 localIdFromClientUuid）反查紀錄，走 clientUuid 主鍵索引 */
+export async function getByLocalId(
+  localId: number,
+): Promise<FinanceAccountMirrorRecord | undefined> {
+  return findByLocalId(offlineDb.financeAccountMirror, localId)
 }
 
 export async function getByClientUuid(
@@ -140,9 +148,13 @@ export async function closeAccount(clientUuid: string): Promise<void> {
   })
 }
 
+/** 比照後端 reactivate_account：已有同名的使用中帳戶時拒絕，避免推送時才撞 409。 */
 export async function reactivateAccount(clientUuid: string): Promise<void> {
   const existing = await getByClientUuid(clientUuid)
   if (!existing) return
+  if (await nameExists(existing.name, clientUuid)) {
+    throw new Error(`已有名稱為「${existing.name}」的帳戶`)
+  }
   await offlineDb.financeAccountMirror.update(clientUuid, {
     isClosed: false,
     pendingClosedAction: existing.pendingClosedAction === 'close' ? null : 'reactivate',

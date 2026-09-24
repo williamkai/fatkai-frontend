@@ -157,6 +157,25 @@ describe('useAnalyticsInsights', () => {
     )
   })
 
+  it('API 回 result:false 時清掉舊資料並顯示錯誤（AN-OPT-01）', async () => {
+    const state = useAnalyticsInsights()
+    await state.fetchData()
+    mocks.getEnergyBalanceInsights.mockResolvedValueOnce({
+      result: false,
+      message: '後端拒絕',
+      data: null,
+    })
+
+    await state.fetchData()
+
+    expect(state.data.value).toBeNull()
+    expect(state.appliedQuery.value).toBeNull()
+    expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(
+      expect.objectContaining({ message: '後端拒絕' }),
+      '載入綜合分析資料失敗，請稍後再試',
+    )
+  })
+
   it('較晚完成的舊回應不得覆蓋最新 query 與資料', async () => {
     const first = createDeferred<ApiResponse<EnergyBalanceInsightsResponse>>()
     const second = createDeferred<ApiResponse<EnergyBalanceInsightsResponse>>()

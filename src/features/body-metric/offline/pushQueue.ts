@@ -60,7 +60,9 @@ export async function pushBodyMetricDraft(
         await removeRecord(draft.clientUuid)
         return 'ok'
       }
-      await bodyMetricAPI.delete(draft.serverId)
+      const res = await bodyMetricAPI.delete(draft.serverId)
+      // 比照 create/update：2xx＋result:false 代表後端未刪除，保留本機刪除意圖
+      if (!res.result) return 'skip'
       await removeRecord(draft.clientUuid)
       return 'ok'
     }

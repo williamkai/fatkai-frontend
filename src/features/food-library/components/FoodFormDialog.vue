@@ -87,15 +87,13 @@ watch(
       formData.sugar = newVal.sugar
       formData.fiber = newVal.fiber
 
-      if (
+      // 依這筆資料決定展開與否，避免上一筆的展開狀態殘留到下一筆
+      showAdvanced.value =
         newVal.sodium != null ||
         newVal.sugar != null ||
         newVal.fiber != null ||
         newVal.saturated_fat != null ||
         newVal.trans_fat != null
-      ) {
-        showAdvanced.value = true
-      }
     } else {
       resetForm()
     }

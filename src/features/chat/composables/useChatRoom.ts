@@ -414,7 +414,12 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
     }
   }
 
-  const setDisplayName = async (displayName: string): Promise<boolean> => {
+  const setDisplayName = async (input: string): Promise<boolean> => {
+    const displayName = input.trim()
+    if (!displayName) {
+      ElMessage.warning('請輸入暱稱')
+      return false
+    }
     isSettingName.value = true
     try {
       const res = await chatRoomAPI.setDisplayName(roomId, { display_name: displayName })

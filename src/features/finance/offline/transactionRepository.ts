@@ -3,6 +3,7 @@
  * 帳戶／類型建立後不可修改，比照後端 update_transaction 的限制（見 finance_transaction_service.py）。
  */
 import { offlineDb } from '@/offline/storage/db'
+import { findByLocalId } from '@/offline/storage/localId'
 import { createMirrorTableHelpers } from '@/offline/mirror/createMirrorTableHelpers'
 
 import { getByClientUuid as getAccount, setBalance } from './accountRepository'
@@ -23,10 +24,25 @@ export async function listTransactions(): Promise<FinanceTransactionMirrorRecord
   return offlineDb.financeTransactionMirror.toArray()
 }
 
+/** 畫面用的本機合成 id（見 localIdFromClientUuid）反查紀錄，走 clientUuid 主鍵索引 */
+export async function getByLocalId(
+  localId: number,
+): Promise<FinanceTransactionMirrorRecord | undefined> {
+  return findByLocalId(offlineDb.financeTransactionMirror, localId)
+}
+
 export async function getByClientUuid(
   clientUuid: string,
 ): Promise<FinanceTransactionMirrorRecord | undefined> {
   return offlineDb.financeTransactionMirror.get(clientUuid)
+}
+
+/** Local-Only 交易涉及已封存帳戶：對應後端 409 `FINANCE_ACCOUNT_ARCHIVED`，讓 composable 能引導重新啟用。 */
+export class ArchivedLocalAccountError extends Error {
+  constructor(label: string) {
+    super(`${label}帳戶已封存，請先重新啟用`)
+    this.name = 'ArchivedLocalAccountError'
+  }
 }
 
 async function requireAccount(
@@ -35,7 +51,7 @@ async function requireAccount(
 ): Promise<FinanceAccountMirrorRecord> {
   const account = await getAccount(clientUuid)
   if (!account) throw new Error(`找不到${label}帳戶`)
-  if (account.isClosed) throw new Error(`${label}帳戶已封存，請先重新啟用`)
+  if (account.isClosed) throw new ArchivedLocalAccountError(label)
   return account
 }
 

@@ -1,4 +1,4 @@
-import { liveQuery, type Subscription } from 'dexie'
+import { useLocalMirrorLiveQuery } from '@/offline/mirror/useLocalMirrorLiveQuery'
 
 import { offlineDb } from '@/offline/storage/db'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
@@ -6,7 +6,7 @@ import { financeAccountAPI } from '../api'
 import {
   closeAccount as closeLocalAccount,
   createAccount as createLocalAccount,
-  listAccounts as listLocalAccounts,
+  getByLocalId as getLocalAccountByLocalId,
   nameExists as localNameExists,
   reactivateAccount as reactivateLocalAccount,
   setClosedFromServer,
@@ -87,8 +87,7 @@ function mirrorToItem(record: FinanceAccountMirrorRecord): AccountItem {
 
 /** AccountItem.id 是本機合成負數 id（見 mirrorToItem）時，反查回本地鏡像那筆完整記錄 */
 async function resolveAccountRecord(id: number): Promise<FinanceAccountMirrorRecord | null> {
-  const records = await listLocalAccounts()
-  return records.find((record) => localIdFromClientUuid(record.clientUuid) === id) ?? null
+  return (await getLocalAccountByLocalId(id)) ?? null
 }
 
 async function resolveClientUuid(id: number): Promise<string | null> {
@@ -109,22 +108,18 @@ export function useFinanceAccounts(options?: UseFinanceAccountsOptions): UseFina
   // （已同步但仍讀本機鏡像）三種情況，跟「寫入要不要打線上 API」（accessMode.isLocalOnly）是
   // 兩個獨立判斷，見 useDietLog.ts 的同一套設計。
   const mirrorRecords = ref<FinanceAccountMirrorRecord[]>([])
-  let mirrorSubscription: Subscription | null = null
 
-  onMounted(() => {
-    if (!accessMode.shouldReadLocalMirror.value) return
-    mirrorSubscription = liveQuery(() => offlineDb.financeAccountMirror.toArray()).subscribe({
-      next: (records) => {
-        mirrorRecords.value = records
-      },
-      error: (error) => {
-        console.error('[finance] 讀取帳戶本地鏡像失敗', error)
-      },
-    })
-  })
-
-  onUnmounted(() => {
-    mirrorSubscription?.unsubscribe()
+  useLocalMirrorLiveQuery({
+    enabled: accessMode.shouldReadLocalMirror,
+    query: () => offlineDb.financeAccountMirror.toArray(),
+    next: (records) => {
+      mirrorRecords.value = records
+    },
+    errorMessage: '[finance] 讀取帳戶本地鏡像失敗',
+    // 頁面開著時切回線上：原本掛載即拉列表的頁面補抓線上資料
+    onDisabled: () => {
+      if (options?.fetchListOnMount === true) void fetchData()
+    },
   })
 
   // 已封存的帳戶不列入畫面顯示：對齊線上模式（後端一般 list/get 端點本來就過濾掉已封存帳戶，
@@ -348,7 +343,12 @@ export function useFinanceAccounts(options?: UseFinanceAccountsOptions): UseFina
         ElMessage.error('找不到該帳戶')
         return false
       }
-      await reactivateLocalAccount(clientUuid)
+      try {
+        await reactivateLocalAccount(clientUuid)
+      } catch (error) {
+        ElMessage.error(error instanceof Error ? error.message : '帳戶重新啟用失敗')
+        return false
+      }
       ElMessage.success('帳戶已重新啟用（本機儲存，未同步）')
       return true
     }

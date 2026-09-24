@@ -1,4 +1,4 @@
-import { liveQuery, type Subscription } from 'dexie'
+import { useLocalMirrorLiveQuery } from '@/offline/mirror/useLocalMirrorLiveQuery'
 import type { ComputedRef, Ref } from 'vue'
 
 import { HISTORY_RANGE_MAX_ITEMS, HISTORY_RANGE_PAGE_SIZE } from '@/core/utils/paginatedFetch'
@@ -150,22 +150,16 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
 
   // 本地優先讀取：shouldUseLocalMirror 為 true 時訂閱本地鏡像，畫面永遠反映最新狀態，不用手動 refetch。
   const mirrorRecords = ref<WorkoutSessionMirrorRecord[]>([])
-  let mirrorSubscription: Subscription | null = null
 
-  onMounted(() => {
-    if (!shouldUseLocalMirror.value) return
-    mirrorSubscription = liveQuery(() => offlineDb.workoutSessionMirror.toArray()).subscribe({
-      next: (records) => {
-        mirrorRecords.value = records
-      },
-      error: (error) => {
-        console.error('[workout-log] 讀取本地鏡像失敗', error)
-      },
-    })
-  })
-
-  onUnmounted(() => {
-    mirrorSubscription?.unsubscribe()
+  useLocalMirrorLiveQuery({
+    enabled: shouldUseLocalMirror,
+    query: () => offlineDb.workoutSessionMirror.toArray(),
+    next: (records) => {
+      mirrorRecords.value = records
+    },
+    errorMessage: '[workout-log] 讀取本地鏡像失敗',
+    // 頁面開著時切回線上：補抓目前區間的線上紀錄
+    onDisabled: () => void fetchWorkoutLogs(),
   })
 
   const localFilteredLogs = computed<WorkoutLogItem[]>(() => {

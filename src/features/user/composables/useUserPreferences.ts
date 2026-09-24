@@ -34,8 +34,9 @@ export function useUserPreferences(): UseUserPreferencesReturn {
       clearPreferencesSession()
       return
     }
-    if (hasPreferencesSession()) return
-    if (tryLoadPreferencesFromCache(authStore.user?.user_uuid)) return
+    const currentUserUuid = authStore.user?.user_uuid
+    if (hasPreferencesSession(currentUserUuid)) return
+    if (tryLoadPreferencesFromCache(currentUserUuid)) return
 
     isLoading.value = true
     try {

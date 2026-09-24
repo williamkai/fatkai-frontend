@@ -156,9 +156,11 @@ export function useAnalyticsInsights(): UseAnalyticsInsightsReturn {
       }
 
       const response = result.value.response
-      if (response.result && response.data) {
-        applyPayload(response.data)
+      // 2xx＋result:false 也當失敗，交給 catch 清掉舊資料並提示（比照 body-metric）
+      if (!response.result || !response.data) {
+        throw new Error(response.message || '載入綜合分析資料失敗')
       }
+      applyPayload(response.data)
     } catch (error) {
       data.value = null
       appliedQuery.value = null

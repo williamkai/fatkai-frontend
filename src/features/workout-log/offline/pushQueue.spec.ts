@@ -194,6 +194,17 @@ describe('workout-log pushQueue', () => {
       )
     })
 
+    it('pending_delete 收到 2xx＋result:false：不刪本機紀錄，保留刪除意圖並回傳 skip（X-OPT-01）', async () => {
+      const row = syncedRow({ clientUuid: 'c-del-invalid', syncStatus: 'pending_delete' })
+      await offlineDb.workoutSessionMirror.put(row)
+      mocks.delete.mockResolvedValueOnce({ result: false, message: '後端拒絕刪除', data: null })
+
+      expect(await pushWorkoutLogDraft(row)).toBe('skip')
+      expect((await offlineDb.workoutSessionMirror.get(row.clientUuid))?.syncStatus).toBe(
+        'pending_delete',
+      )
+    })
+
     it('pending_delete 遇到 404：視為已被其他裝置刪除，靜默移除並回傳 ok', async () => {
       const row = syncedRow({ clientUuid: 'c-del', syncStatus: 'pending_delete' })
       await offlineDb.workoutSessionMirror.put(row)

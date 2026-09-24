@@ -152,6 +152,21 @@ describe('useAnalyticsDiet', () => {
     )
   })
 
+  it('API 回 result:false 時清掉舊資料並顯示錯誤，不默默沿用上一次結果（AN-OPT-01）', async () => {
+    const state = useAnalyticsDiet()
+    await state.fetchData()
+    mocks.getDietAnalytics.mockResolvedValueOnce({ result: false, message: '後端拒絕', data: null })
+
+    await state.fetchData()
+
+    expect(state.data.value).toBeNull()
+    expect(state.appliedQuery.value).toBeNull()
+    expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(
+      expect.objectContaining({ message: '後端拒絕' }),
+      '載入飲食分析資料失敗，請稍後再試',
+    )
+  })
+
   it('較晚完成的舊請求不得覆蓋最新資料或顯示過期錯誤', async () => {
     const first = createDeferred<ApiResponse<DietAnalyticsResponse>>()
     const second = createDeferred<ApiResponse<DietAnalyticsResponse>>()

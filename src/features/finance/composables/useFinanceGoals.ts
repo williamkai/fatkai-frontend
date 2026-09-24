@@ -1,4 +1,4 @@
-import { liveQuery, type Subscription } from 'dexie'
+import { useLocalMirrorLiveQuery } from '@/offline/mirror/useLocalMirrorLiveQuery'
 
 import { offlineDb } from '@/offline/storage/db'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
@@ -6,7 +6,7 @@ import { confirmAndDelete } from '@/core/ui/confirmDelete'
 import { financeGoalAPI } from '../api'
 import {
   getByClientUuid as getLocalAccount,
-  listAccounts as listLocalAccounts,
+  getByLocalId as getLocalAccountByLocalId,
 } from '../offline/accountRepository'
 import {
   archiveGoal as archiveLocalGoal,
@@ -16,7 +16,7 @@ import {
   deleteGoal as deleteLocalGoal,
   deriveDisplay,
   getByClientUuid as getLocalGoal,
-  listGoals as listLocalGoals,
+  getByLocalId as getLocalGoalByLocalId,
   removeRecord as removeLocalGoal,
   updateGoal as updateLocalGoal,
   upsertFromServer,
@@ -46,8 +46,7 @@ export interface UseFinanceGoalsReturn {
 }
 
 async function resolveAccountClientUuid(accountId: number): Promise<string | null> {
-  const records = await listLocalAccounts()
-  return records.find((r) => localIdFromClientUuid(r.clientUuid) === accountId)?.clientUuid ?? null
+  return (await getLocalAccountByLocalId(accountId))?.clientUuid ?? null
 }
 
 /** 已同步但仍讀本機鏡像時，表單給的 linked_account_id 是帳戶合成 id，打 API 前要換回真正的
@@ -61,8 +60,7 @@ async function resolveAccountServerId(accountId: number): Promise<number | null>
 
 /** GoalItem.id 是本機合成負數 id（見 mirrorToItem）時，反查回本地鏡像那筆完整記錄 */
 async function resolveGoalRecord(id: number): Promise<FinanceGoalMirrorRecord | null> {
-  const records = await listLocalGoals()
-  return records.find((r) => localIdFromClientUuid(r.clientUuid) === id) ?? null
+  return (await getLocalGoalByLocalId(id)) ?? null
 }
 
 async function resolveClientUuid(id: number): Promise<string | null> {
@@ -108,38 +106,36 @@ export function useFinanceGoals(options?: UseFinanceGoalsOptions): UseFinanceGoa
   // goal／account 兩張表，帳戶餘額異動也會重新觸發重新推導。
   const mirrorAll = ref<GoalItem[]>([])
   const isMirrorReady = ref(false)
-  let mirrorSubscription: Subscription | null = null
   const mirrorGuard = useAsyncGuard()
 
-  onMounted(() => {
-    if (!accessMode.shouldReadLocalMirror.value) return
-    mirrorSubscription = liveQuery(async () => {
+  useLocalMirrorLiveQuery({
+    enabled: accessMode.shouldReadLocalMirror,
+    query: async () => {
       const goals = await offlineDb.financeGoalMirror.toArray()
       await offlineDb.financeAccountMirror.toArray()
       // 已同步過的目標刪除時只標記 pending_delete（見 goalRepository.ts::deleteGoal），真正的
       // 刪除要等推送成功才發生；畫面清單要排除掉，不然「刪除」看起來成功了但目標還在。
       return goals.filter((g) => g.syncStatus !== 'pending_delete')
-    }).subscribe({
-      next: (goals) => {
-        void mirrorGuard
-          .run(async () => {
-            const mapped = await Promise.all(goals.map((g) => mirrorToItem(g)))
-            return mapped.filter((item): item is GoalItem => item !== null)
-          })
-          .then((result) => {
-            if (!result.ok) return
-            mirrorAll.value = result.value
-            isMirrorReady.value = true
-          })
-      },
-      error: (error) => {
-        console.error('[finance] 讀取目標本地鏡像失敗', error)
-      },
-    })
-  })
-
-  onUnmounted(() => {
-    mirrorSubscription?.unsubscribe()
+    },
+    next: (goals) => {
+      void mirrorGuard
+        .run(async () => {
+          const mapped = await Promise.all(goals.map((g) => mirrorToItem(g)))
+          return mapped.filter((item): item is GoalItem => item !== null)
+        })
+        .then((result) => {
+          if (!result.ok) return
+          mirrorAll.value = result.value
+          isMirrorReady.value = true
+        })
+    },
+    errorMessage: '[finance] 讀取目標本地鏡像失敗',
+    // 頁面開著時切回線上：原本掛載即拉列表的頁面補抓線上資料
+    onDisabled: () => {
+      if (options?.fetchListOnMount !== true) return
+      void fetchData()
+      void fetchGoalsForBinding()
+    },
   })
 
   const mirrorList = computed(() =>

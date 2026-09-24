@@ -59,10 +59,6 @@ export const deleteDraft = createDraftDeleteHelper<DietLogMirrorRecord, DietLogS
   'pending_delete',
 )
 
-export async function listMirrorRecords(): Promise<DietLogMirrorRecord[]> {
-  return offlineDb.dietLogMirror.toArray()
-}
-
 /** 非 synced 狀態的列，供 push queue 與「待同步 N 筆」badge 使用 */
 export const listPending = tableHelpers.listPending
 

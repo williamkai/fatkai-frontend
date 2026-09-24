@@ -4,6 +4,7 @@
  * 即時餘額重新推導（見 linkedGoalSync.ts），這裡的 CRUD 只負責 status 的「最後手動寫入值」。
  */
 import { offlineDb } from '@/offline/storage/db'
+import { findByLocalId } from '@/offline/storage/localId'
 import { createMirrorTableHelpers } from '@/offline/mirror/createMirrorTableHelpers'
 
 import { buildLinkedGoalSyncUpdate, type LinkedGoalSyncUpdate } from './linkedGoalSync'
@@ -21,6 +22,11 @@ const tableHelpers = createMirrorTableHelpers<FinanceGoalMirrorRecord, FinanceGo
 
 export async function listGoals(): Promise<FinanceGoalMirrorRecord[]> {
   return offlineDb.financeGoalMirror.toArray()
+}
+
+/** 畫面用的本機合成 id（見 localIdFromClientUuid）反查紀錄，走 clientUuid 主鍵索引 */
+export async function getByLocalId(localId: number): Promise<FinanceGoalMirrorRecord | undefined> {
+  return findByLocalId(offlineDb.financeGoalMirror, localId)
 }
 
 export async function getByClientUuid(

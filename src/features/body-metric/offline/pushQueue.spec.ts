@@ -153,6 +153,17 @@ describe('body-metric pushQueue', () => {
       )
     })
 
+    it('pending_delete 收到 2xx＋result:false：不刪本機紀錄，保留刪除意圖並回傳 skip（X-OPT-01）', async () => {
+      const row = syncedRow({ clientUuid: 'c-del-invalid', syncStatus: 'pending_delete' })
+      await offlineDb.bodyMetricMirror.put(row)
+      mocks.delete.mockResolvedValueOnce({ result: false, message: '後端拒絕刪除', data: null })
+
+      expect(await pushBodyMetricDraft(row)).toBe('skip')
+      expect((await offlineDb.bodyMetricMirror.get(row.clientUuid))?.syncStatus).toBe(
+        'pending_delete',
+      )
+    })
+
     it('其他未預期錯誤直接往外拋，交由呼叫端處理', async () => {
       const error = new AppError({
         message: '未知錯誤',

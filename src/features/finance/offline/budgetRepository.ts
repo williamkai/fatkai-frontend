@@ -3,6 +3,7 @@
  * 更新時有傳就整批取代（比照後端 update_budget 的 items 語意）。
  */
 import { offlineDb } from '@/offline/storage/db'
+import { findByLocalId } from '@/offline/storage/localId'
 import { createMirrorTableHelpers } from '@/offline/mirror/createMirrorTableHelpers'
 
 import { getCurrentPeriod } from './budgetPeriod'
@@ -23,6 +24,13 @@ const tableHelpers = createMirrorTableHelpers<FinanceBudgetMirrorRecord, Finance
 
 export async function listBudgets(): Promise<FinanceBudgetMirrorRecord[]> {
   return offlineDb.financeBudgetMirror.toArray()
+}
+
+/** 畫面用的本機合成 id（見 localIdFromClientUuid）反查紀錄，走 clientUuid 主鍵索引 */
+export async function getByLocalId(
+  localId: number,
+): Promise<FinanceBudgetMirrorRecord | undefined> {
+  return findByLocalId(offlineDb.financeBudgetMirror, localId)
 }
 
 export async function getByClientUuid(

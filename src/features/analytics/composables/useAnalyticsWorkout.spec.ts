@@ -244,6 +244,35 @@ describe('useAnalyticsWorkout', () => {
     unmount()
   })
 
+  it('metadata 與 dashboard 回 result:false 時清空並顯示錯誤（AN-OPT-01）', async () => {
+    mocks.hasModule.mockReturnValue(false)
+    mocks.getWorkoutFiltersMetadata.mockResolvedValueOnce({
+      result: false,
+      message: '後端拒絕',
+      data: null,
+    })
+    mocks.getWorkoutDashboard.mockResolvedValueOnce({
+      result: false,
+      message: '後端拒絕',
+      data: null,
+    })
+    const { state, unmount } = mountAnalyticsWorkout()
+
+    await state.applyFilters()
+
+    expect(state.metadata.value).toBeNull()
+    expect(state.dashboard.value).toBeNull()
+    expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(
+      expect.objectContaining({ message: '後端拒絕' }),
+      '載入篩選資料失敗，請稍後再試',
+    )
+    expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(
+      expect.objectContaining({ message: '後端拒絕' }),
+      '載入健身分析資料失敗，請稍後再試',
+    )
+    unmount()
+  })
+
   it('較晚完成的舊 metadata 與 dashboard 都不得覆蓋最新資料', async () => {
     const firstMetadata = createDeferred<ApiResponse<AnalyticsWorkoutFilterMetadataResponse>>()
     const secondMetadata = createDeferred<ApiResponse<AnalyticsWorkoutFilterMetadataResponse>>()

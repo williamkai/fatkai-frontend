@@ -473,6 +473,28 @@ describe('useChatRoom', () => {
     unmount()
   })
 
+  it('設定暱稱：空白輸入只提示並回傳 false，不呼叫 API', async () => {
+    const { state, unmount } = mountChatRoom()
+    await flushPromises()
+
+    await expect(state.setDisplayName('   ')).resolves.toBe(false)
+
+    expect(mocks.warning).toHaveBeenCalledWith('請輸入暱稱')
+    expect(mocks.setDisplayName).not.toHaveBeenCalled()
+    unmount()
+  })
+
+  it('設定暱稱：送出前去除前後空白', async () => {
+    mocks.setDisplayName.mockResolvedValue({ result: true, data: null })
+    const { state, unmount } = mountChatRoom()
+    await flushPromises()
+
+    await state.setDisplayName('  新暱稱  ')
+
+    expect(mocks.setDisplayName).toHaveBeenCalledWith(1, { display_name: '新暱稱' })
+    unmount()
+  })
+
   it('error 事件只跳警告訊息，不中斷連線', async () => {
     const { state, unmount } = mountChatRoom()
     await flushPromises()

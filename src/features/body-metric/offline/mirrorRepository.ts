@@ -83,10 +83,6 @@ export const deleteDraft = createDraftDeleteHelper<BodyMetricMirrorRecord, BodyM
   'pending_delete',
 )
 
-export async function listMirrorRecords(): Promise<BodyMetricMirrorRecord[]> {
-  return offlineDb.bodyMetricMirror.toArray()
-}
-
 /** 非 synced 狀態的列（pending_create/update/delete、conflict、blocked），供 push queue 與「待同步 N 筆」badge 使用 */
 export const listPending = tableHelpers.listPending
 

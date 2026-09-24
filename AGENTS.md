@@ -68,7 +68,7 @@ Every finding must cite a `file:line` the agent actually read.
 ## Always Forbidden
 
 - ❌ View or component layer calling `request` or `api.*` directly — must go through a composable.
-- ❌ Component layer calling `ElMessage` — feedback is owned by the composable layer.
+- ❌ Component layer calling `ElMessage` — feedback is owned by the composable layer. Sole exception: a form component may show `ElMessage.warning` for synchronous, client-only input validation before it emits (known-design §4). Views are not covered.
 - ❌ API layer containing `ElMessage` or business logic.
 - ❌ Duplicate `ElMessage` for the same user action across a child component and its parent.
 - ❌ Rewriting fetch / pagination / delete logic outside of `useBaseList`.
@@ -117,7 +117,7 @@ Files under `components/Base/` use the **filename as the template tag**, always 
 | `api/index.ts` | HTTP calls only | No `ElMessage`, no business logic |
 | `composables/` | State + business logic, calls api layer | No direct DOM access |
 | `views/` | Page assembly only | No business logic, no api calls |
-| `components/` | UI presentation — props in, emits out | No api calls, no `ElMessage` |
+| `components/` | UI presentation — props in, emits out | No api calls, no `ElMessage` (except form-level sync validation warnings) |
 
 ### Feature Folder Structure
 

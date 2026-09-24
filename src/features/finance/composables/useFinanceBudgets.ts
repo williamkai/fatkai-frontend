@@ -1,4 +1,4 @@
-import { liveQuery, type Subscription } from 'dexie'
+import { useLocalMirrorLiveQuery } from '@/offline/mirror/useLocalMirrorLiveQuery'
 
 import { offlineDb } from '@/offline/storage/db'
 import { confirmAndDelete } from '@/core/ui/confirmDelete'
@@ -8,13 +8,14 @@ import {
   computeSummary,
   createBudget as createLocalBudget,
   deleteBudget as deleteLocalBudget,
-  listBudgets as listLocalBudgets,
+  getByLocalId as getLocalBudgetByLocalId,
   removeRecord as removeLocalBudget,
   updateBudget as updateLocalBudget,
   upsertFromServer,
 } from '../offline/budgetRepository'
 import {
   getByClientUuid as getLocalCategory,
+  getByLocalId as getLocalCategoryByLocalId,
   listCategories as listLocalCategories,
 } from '../offline/categoryRepository'
 import { toBudgetMirrorRecord } from '../offline/pullSync'
@@ -54,14 +55,12 @@ export interface UseFinanceBudgetsReturn {
 }
 
 async function resolveCategoryClientUuid(categoryId: number): Promise<string | null> {
-  const records = await listLocalCategories()
-  return records.find((r) => localIdFromClientUuid(r.clientUuid) === categoryId)?.clientUuid ?? null
+  return (await getLocalCategoryByLocalId(categoryId))?.clientUuid ?? null
 }
 
 /** BudgetItem.id 是本機合成負數 id（見 mirrorToItem）時，反查回本地鏡像那筆完整記錄 */
 async function resolveBudgetRecord(id: number): Promise<FinanceBudgetMirrorRecord | null> {
-  const records = await listLocalBudgets()
-  return records.find((r) => localIdFromClientUuid(r.clientUuid) === id) ?? null
+  return (await getLocalBudgetByLocalId(id)) ?? null
 }
 
 async function resolveClientUuid(id: number): Promise<string | null> {
@@ -202,12 +201,11 @@ export function useFinanceBudgets(options?: UseFinanceBudgetsOptions): UseFinanc
   const mirrorList = ref<BudgetItem[]>([])
   const mirrorSummaries = ref<BudgetSummaryRead[]>([])
   const isMirrorReady = ref(false)
-  let mirrorSubscription: Subscription | null = null
   const mirrorGuard = useAsyncGuard()
 
-  onMounted(() => {
-    if (!accessMode.shouldReadLocalMirror.value) return
-    mirrorSubscription = liveQuery(async () => {
+  useLocalMirrorLiveQuery({
+    enabled: accessMode.shouldReadLocalMirror,
+    query: async () => {
       const budgets = await offlineDb.financeBudgetMirror.toArray()
       const transactions = await offlineDb.financeTransactionMirror.toArray()
       const categories = await listLocalCategories()
@@ -219,33 +217,30 @@ export function useFinanceBudgets(options?: UseFinanceBudgetsOptions): UseFinanc
         transactions: transactions.filter((tx) => tx.syncStatus !== 'pending_delete'),
         categories,
       }
-    }).subscribe({
-      next: ({ budgets, transactions, categories }) => {
-        void mirrorGuard
-          .run(async () => {
-            const list = await Promise.all(budgets.map((b) => mirrorToItem(b, categories)))
-            const summaries = await Promise.all(
-              budgets
-                .filter((b) => b.isActive)
-                .map((b) => mirrorToSummary(b, transactions, categories)),
-            )
-            return { list, summaries }
-          })
-          .then((result) => {
-            if (!result.ok) return
-            mirrorList.value = result.value.list
-            mirrorSummaries.value = result.value.summaries
-            isMirrorReady.value = true
-          })
-      },
-      error: (error) => {
-        console.error('[finance] 讀取預算本地鏡像失敗', error)
-      },
-    })
-  })
-
-  onUnmounted(() => {
-    mirrorSubscription?.unsubscribe()
+    },
+    next: ({ budgets, transactions, categories }) => {
+      void mirrorGuard
+        .run(async () => {
+          const list = await Promise.all(budgets.map((b) => mirrorToItem(b, categories)))
+          const summaries = await Promise.all(
+            budgets
+              .filter((b) => b.isActive)
+              .map((b) => mirrorToSummary(b, transactions, categories)),
+          )
+          return { list, summaries }
+        })
+        .then((result) => {
+          if (!result.ok) return
+          mirrorList.value = result.value.list
+          mirrorSummaries.value = result.value.summaries
+          isMirrorReady.value = true
+        })
+    },
+    errorMessage: '[finance] 讀取預算本地鏡像失敗',
+    // 頁面開著時切回線上：原本掛載即拉列表的頁面補抓線上資料（摘要由 watch(list) 觸發）
+    onDisabled: () => {
+      if (options?.fetchListOnMount === true) void fetchData()
+    },
   })
 
   const {

@@ -1,4 +1,4 @@
-import { liveQuery, type Subscription } from 'dexie'
+import { useLocalMirrorLiveQuery } from '@/offline/mirror/useLocalMirrorLiveQuery'
 import type { ComputedRef, Ref } from 'vue'
 
 import { offlineDb } from '@/offline/storage/db'
@@ -83,30 +83,32 @@ export function useBodyMetricPage(): UseBodyMetricPageReturn {
 
   // 本地優先讀取：畫面永遠讀本地鏡像，Pull sync／push 成功都會直接反映在這裡，不用手動 refetch。
   const mirrorRecords = ref<BodyMetricMirrorRecord[]>([])
-  let mirrorSubscription: Subscription | null = null
 
   const fetchLatestForSelectedDate = async (): Promise<void> => {
     historyCtx.queryLatestParams.as_of_date = selectedDate.value
     await historyCtx.fetchLatestBodyMetric()
   }
 
-  onMounted(() => {
-    if (shouldUseLocalMirror.value) {
-      mirrorSubscription = liveQuery(() => offlineDb.bodyMetricMirror.toArray()).subscribe({
-        next: (records) => {
-          mirrorRecords.value = records
-        },
-        error: (error) => {
-          console.error('[body-metric] 讀取本地鏡像失敗', error)
-        },
-      })
-      return
-    }
-    void fetchLatestForSelectedDate()
+  useLocalMirrorLiveQuery({
+    enabled: shouldUseLocalMirror,
+    query: () => offlineDb.bodyMetricMirror.toArray(),
+    next: (records) => {
+      mirrorRecords.value = records
+    },
+    errorMessage: '[body-metric] 讀取本地鏡像失敗',
+    // 頁面開著時切回線上：補抓目前圖表區間與摘要，不然畫面停在從未抓過的線上資料
+    onDisabled: () => {
+      const { start, end } = currentChartRange.value
+      if (start && end) {
+        historyCtx.setDateRange(start, end)
+        void historyCtx.fetchBodyMetrics()
+      }
+      void fetchLatestForSelectedDate()
+    },
   })
 
-  onUnmounted(() => {
-    mirrorSubscription?.unsubscribe()
+  onMounted(() => {
+    if (!shouldUseLocalMirror.value) void fetchLatestForSelectedDate()
   })
 
   watch(selectedDate, () => {
@@ -311,11 +313,12 @@ export function useBodyMetricPage(): UseBodyMetricPageReturn {
     }
   }
 
+  // 本機模式的資料由 liveQuery 即時提供，同步中照常顯示；同步狀態只由待同步列呈現（比照 workout-log）。
   const isLatestLoading = computed(() =>
-    shouldUseLocalMirror.value ? syncCtx.isSyncing.value : historyCtx.isLatestLoading.value,
+    shouldUseLocalMirror.value ? false : historyCtx.isLatestLoading.value,
   )
   const historyLoading = computed(() =>
-    shouldUseLocalMirror.value ? syncCtx.isSyncing.value : historyCtx.loading.value,
+    shouldUseLocalMirror.value ? false : historyCtx.loading.value,
   )
   const isRangeIncomplete = computed(() =>
     shouldUseLocalMirror.value ? false : historyCtx.isRangeIncomplete.value,

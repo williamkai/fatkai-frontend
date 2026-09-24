@@ -5,7 +5,7 @@
  * 種到真正系統分類的好處：serverId 一開始就有值，之後真的開啟同步時 backfillPush.ts 會直接跳過、
  * 不會把這些系統分類當成新的個人分類重複推送。
  */
-import { localIdFromClientUuid } from '@/offline/storage/localId'
+import { findByLocalId, localIdFromClientUuid } from '@/offline/storage/localId'
 import { offlineDb } from '@/offline/storage/db'
 import { createMirrorTableHelpers } from '@/offline/mirror/createMirrorTableHelpers'
 import { financeCategoryAPI } from '../api/categories'
@@ -147,6 +147,14 @@ export async function ensureSeeded(): Promise<void> {
 export async function listCategories(): Promise<FinanceCategoryMirrorRecord[]> {
   await ensureSeeded()
   return offlineDb.financeCategoryMirror.toArray()
+}
+
+/** 畫面用的本機合成 id（見 localIdFromClientUuid）反查紀錄，走 clientUuid 主鍵索引 */
+export async function getByLocalId(
+  localId: number,
+): Promise<FinanceCategoryMirrorRecord | undefined> {
+  await ensureSeeded()
+  return findByLocalId(offlineDb.financeCategoryMirror, localId)
 }
 
 /** 系統分類是不是已經種好——供 pullSync.ts 判斷能不能修復「分類還沒種好前就同步過的

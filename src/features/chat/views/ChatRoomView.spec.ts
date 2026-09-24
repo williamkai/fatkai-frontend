@@ -349,7 +349,8 @@ describe('ChatRoomView', () => {
     expect(wrapper.text()).toContain('請先設定在這個聊天室的顯示名稱')
   })
 
-  it('given the nickname input is submitted empty will warn and not call setDisplayName', async () => {
+  it('given the nickname input is submitted empty will delegate validation feedback to the composable', async () => {
+    mocks.setDisplayName.mockResolvedValue(false)
     mocks.useChatRoom.mockReturnValue(
       createRoomState({ room: ref(createRoom({ my_display_name: null })) }),
     )
@@ -358,8 +359,8 @@ describe('ChatRoomView', () => {
     const submitButton = wrapper.findAll('button').find((b) => b.text() === '設定')!
     await submitButton.trigger('click')
 
-    expect(mocks.warning).toHaveBeenCalledWith('請輸入暱稱')
-    expect(mocks.setDisplayName).not.toHaveBeenCalled()
+    expect(mocks.setDisplayName).toHaveBeenCalledWith('')
+    expect(mocks.warning).not.toHaveBeenCalled()
   })
 
   it('given the nickname input has a value will call setDisplayName and clear the input on success', async () => {

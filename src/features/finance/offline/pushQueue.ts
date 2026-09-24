@@ -251,7 +251,9 @@ export async function pushCategoryDraft(
         await removeCategoryRecord(draft.clientUuid)
         return 'ok'
       }
-      await financeCategoryAPI.delete(draft.serverId)
+      const res = await financeCategoryAPI.delete(draft.serverId)
+      // 比照 create/update：2xx＋result:false 代表後端未刪除，保留本機刪除意圖
+      if (!res.result) return 'skip'
       await removeCategoryRecord(draft.clientUuid)
       return 'ok'
     }
@@ -382,7 +384,9 @@ export async function pushBudgetDraft(
         await removeBudgetRecord(draft.clientUuid)
         return 'ok'
       }
-      await financeBudgetAPI.delete(draft.serverId)
+      const res = await financeBudgetAPI.delete(draft.serverId)
+      // 比照 create/update：2xx＋result:false 代表後端未刪除，保留本機刪除意圖
+      if (!res.result) return 'skip'
       await removeBudgetRecord(draft.clientUuid)
       return 'ok'
     }
@@ -476,7 +480,9 @@ export async function pushGoalDraft(draft: FinanceGoalMirrorRecord): Promise<Goa
         await removeGoalRecord(draft.clientUuid)
         return 'ok'
       }
-      await financeGoalAPI.delete(draft.serverId)
+      const res = await financeGoalAPI.delete(draft.serverId)
+      // 比照 create/update：2xx＋result:false 代表後端未刪除，保留本機刪除意圖
+      if (!res.result) return 'skip'
       await removeGoalRecord(draft.clientUuid)
       return 'ok'
     }
@@ -593,7 +599,9 @@ export async function pushTransactionDraft(
         await removeTransactionRecord(draft.clientUuid)
         return 'ok'
       }
-      await financeTransactionAPI.delete(draft.serverId)
+      const res = await financeTransactionAPI.delete(draft.serverId)
+      // 比照 create/update：2xx＋result:false 代表後端未刪除，保留本機刪除意圖
+      if (!res.result) return 'skip'
       await removeTransactionRecord(draft.clientUuid)
       return 'ok'
     }

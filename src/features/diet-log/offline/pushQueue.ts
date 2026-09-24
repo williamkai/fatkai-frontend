@@ -75,7 +75,9 @@ export async function pushDietLogDraft(draft: DietLogMirrorRecord): Promise<Diet
         await removeRecord(draft.clientUuid)
         return 'ok'
       }
-      await dietLogAPI.delete(draft.serverId)
+      const res = await dietLogAPI.delete(draft.serverId)
+      // 比照 create/update：2xx＋result:false 代表後端未刪除，保留本機刪除意圖
+      if (!res.result) return 'skip'
       await removeRecord(draft.clientUuid)
       return 'ok'
     }

@@ -1,4 +1,4 @@
-import { liveQuery, type Subscription } from 'dexie'
+import { useLocalMirrorLiveQuery } from '@/offline/mirror/useLocalMirrorLiveQuery'
 
 import { offlineDb } from '@/offline/storage/db'
 import { toTpeCalendarDateYmd } from '@/core/utils/date'
@@ -8,28 +8,29 @@ import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { financeAccountAPI, financeTransactionAPI } from '../api'
 import {
   getByClientUuid as getLocalAccount,
-  listAccounts as listLocalAccounts,
+  getByLocalId as getLocalAccountByLocalId,
+  reactivateAccount as reactivateLocalAccount,
   upsertFromServer as upsertAccountFromServer,
 } from '../offline/accountRepository'
 import {
   getByClientUuid as getLocalCategory,
-  listCategories as listLocalCategories,
+  getByLocalId as getLocalCategoryByLocalId,
 } from '../offline/categoryRepository'
-import { localIdFromClientUuid } from '@/offline/storage/localId'
 import {
   toMirrorRecord as toAccountMirrorRecord,
   toTransactionMirrorRecord,
 } from '../offline/pullSync'
 import {
+  ArchivedLocalAccountError,
   createTransaction as createLocalTransaction,
   deleteTransaction as deleteLocalTransaction,
-  listTransactions as listLocalTransactions,
+  getByLocalId as getLocalTransactionByLocalId,
   removeRecord as removeLocalTransaction,
   updateTransaction as updateLocalTransaction,
   upsertFromServer as upsertTransactionFromServer,
 } from '../offline/transactionRepository'
 import { mirrorTransactionToItem } from '../offline/transactionMapper'
-import type { FinanceTransactionMirrorRecord } from '../offline/types'
+import type { FinanceAccountMirrorRecord, FinanceTransactionMirrorRecord } from '../offline/types'
 import type {
   AccountItem,
   CreateTransactionData,
@@ -41,6 +42,21 @@ import { useFinanceAccessMode } from './useFinanceAccessMode'
 
 const ACCOUNT_ARCHIVED_ERROR_CODE = 'FINANCE_ACCOUNT_ARCHIVED'
 const LOCAL_PER_PAGE = 20
+
+async function confirmReactivateAccounts(names: string[]): Promise<boolean> {
+  try {
+    await ElMessageBox.confirm(
+      `此操作涉及的帳戶（${names.join('、')}）已封存或不存在。是否嘗試重新啟用相關帳戶後再重試？`,
+      '帳戶已封存',
+      { confirmButtonText: '重新啟用', cancelButtonText: '取消', type: 'warning' },
+    )
+    return true
+  } catch (error: unknown) {
+    if (error === 'cancel' || error === 'close') return false
+    showComposableApiErrorToast(error, '確認視窗發生非預期錯誤')
+    return false
+  }
+}
 
 /** 交易涉及的帳戶已封存（見 L-CS-04）：引導重新啟用相關帳戶，而非只顯示無法動作的錯誤。
  *  讀本機鏡像時交易上的帳戶 id 是本機合成 id，`toServerId` 負責換回伺服器 id，`onReactivated`
@@ -56,19 +72,7 @@ async function promptReactivateArchivedAccounts(
       ? [{ id: transaction.transfer_account_id, name: transaction.transfer_account.name }]
       : []),
   ]
-  const names = candidates.map((c) => c.name).join('、')
-
-  try {
-    await ElMessageBox.confirm(
-      `此操作涉及的帳戶（${names}）已封存或不存在。是否嘗試重新啟用相關帳戶後再重試？`,
-      '帳戶已封存',
-      { confirmButtonText: '重新啟用', cancelButtonText: '取消', type: 'warning' },
-    )
-  } catch (error: unknown) {
-    if (error === 'cancel' || error === 'close') return
-    showComposableApiErrorToast(error, '確認視窗發生非預期錯誤')
-    return
-  }
+  if (!(await confirmReactivateAccounts(candidates.map((c) => c.name)))) return
 
   const serverIds = (await Promise.all(candidates.map((c) => toServerId(c.id)))).filter(
     (id): id is number => id != null,
@@ -90,14 +94,45 @@ async function promptReactivateArchivedAccounts(
   }
 }
 
+/** Local-Only 版的封存帳戶引導：比照後端 409 → reactivate 流程，確認後在本機重新啟用，由使用者重試原操作。 */
+async function promptReactivateLocalArchivedAccounts(
+  record: FinanceTransactionMirrorRecord,
+): Promise<void> {
+  const accountClientUuids = [record.accountClientUuid, record.transferAccountClientUuid].filter(
+    (clientUuid): clientUuid is string => clientUuid != null,
+  )
+  const accounts = await Promise.all(accountClientUuids.map((uuid) => getLocalAccount(uuid)))
+  const archived = accounts.filter(
+    (account): account is FinanceAccountMirrorRecord => account?.isClosed === true,
+  )
+  if (archived.length === 0) {
+    ElMessage.error('找不到需要重新啟用的帳戶，請確認交易資訊')
+    return
+  }
+  if (!(await confirmReactivateAccounts(archived.map((account) => account.name)))) return
+
+  let reactivatedCount = 0
+  for (const account of archived) {
+    try {
+      await reactivateLocalAccount(account.clientUuid)
+      reactivatedCount += 1
+    } catch (error) {
+      ElMessage.error(error instanceof Error ? error.message : '帳戶重新啟用失敗')
+    }
+  }
+  if (reactivatedCount > 0) {
+    ElMessage.success(
+      `已重新啟用 ${reactivatedCount} 個帳戶（本機儲存，未同步），請重新嘗試剛才的操作`,
+    )
+  }
+}
+
 async function resolveAccountClientUuid(accountId: number): Promise<string | null> {
-  const records = await listLocalAccounts()
-  return records.find((r) => localIdFromClientUuid(r.clientUuid) === accountId)?.clientUuid ?? null
+  return (await getLocalAccountByLocalId(accountId))?.clientUuid ?? null
 }
 
 async function resolveCategoryClientUuid(categoryId: number): Promise<string | null> {
-  const records = await listLocalCategories()
-  return records.find((r) => localIdFromClientUuid(r.clientUuid) === categoryId)?.clientUuid ?? null
+  return (await getLocalCategoryByLocalId(categoryId))?.clientUuid ?? null
 }
 
 /** 已同步但仍讀本機鏡像時，表單給的 account_id/category_id 是合成 id，打 API 前要換回真正的
@@ -120,8 +155,7 @@ async function resolveCategoryServerId(categoryId: number): Promise<number | nul
 async function resolveTransactionRecord(
   id: number,
 ): Promise<FinanceTransactionMirrorRecord | null> {
-  const records = await listLocalTransactions()
-  return records.find((r) => localIdFromClientUuid(r.clientUuid) === id) ?? null
+  return (await getLocalTransactionByLocalId(id)) ?? null
 }
 
 /** 交易的建立/修改/刪除會連動改變帳戶餘額，但 TransactionItem.account 只有摘要沒有餘額欄位，
@@ -169,39 +203,35 @@ export function useFinanceTransactions(
   // 重新觸發；轉換過程是非同步，用 gen 計數器避免非同步結果依序落地時互相覆蓋。
   const mirrorRawList = ref<TransactionItem[]>([])
   const isMirrorReady = ref(false)
-  let mirrorSubscription: Subscription | null = null
   const mirrorGuard = useAsyncGuard()
 
-  onMounted(() => {
-    if (!accessMode.shouldReadLocalMirror.value) return
-    mirrorSubscription = liveQuery(async () => {
+  useLocalMirrorLiveQuery({
+    enabled: accessMode.shouldReadLocalMirror,
+    query: async () => {
       const transactions = await offlineDb.financeTransactionMirror.toArray()
       await offlineDb.financeAccountMirror.toArray()
       await offlineDb.financeCategoryMirror.toArray()
       // 已同步過的紀錄刪除時只標記 pending_delete（見 transactionRepository.ts::deleteTransaction），
       // 真正的刪除要等推送成功才發生；畫面清單要排除掉，不然「刪除」看起來成功了但資料還在。
       return transactions.filter((tx) => tx.syncStatus !== 'pending_delete')
-    }).subscribe({
-      next: (records) => {
-        void mirrorGuard
-          .run(async () => {
-            const mapped = await Promise.all(records.map((r) => mirrorTransactionToItem(r)))
-            return mapped.filter((item): item is TransactionItem => item !== null)
-          })
-          .then((result) => {
-            if (!result.ok) return
-            mirrorRawList.value = result.value
-            isMirrorReady.value = true
-          })
-      },
-      error: (error) => {
-        console.error('[finance] 讀取交易本地鏡像失敗', error)
-      },
-    })
-  })
-
-  onUnmounted(() => {
-    mirrorSubscription?.unsubscribe()
+    },
+    next: (records) => {
+      void mirrorGuard
+        .run(async () => {
+          const mapped = await Promise.all(records.map((r) => mirrorTransactionToItem(r)))
+          return mapped.filter((item): item is TransactionItem => item !== null)
+        })
+        .then((result) => {
+          if (!result.ok) return
+          mirrorRawList.value = result.value
+          isMirrorReady.value = true
+        })
+    },
+    errorMessage: '[finance] 讀取交易本地鏡像失敗',
+    // 頁面開著時切回線上：原本掛載即拉列表的頁面補抓線上資料
+    onDisabled: () => {
+      if (options?.fetchListOnMount) void fetchData()
+    },
   })
 
   const mirrorFiltered = computed(() =>
@@ -387,8 +417,7 @@ export function useFinanceTransactions(
 
   const updateTransaction = async (id: number, data: UpdateTransactionData): Promise<boolean> => {
     if (accessMode.isLocalOnly.value) {
-      const records = await listLocalTransactions()
-      const existing = records.find((r) => localIdFromClientUuid(r.clientUuid) === id)
+      const existing = await getLocalTransactionByLocalId(id)
       if (!existing) {
         ElMessage.error('找不到該交易記錄')
         return false
@@ -411,6 +440,10 @@ export function useFinanceTransactions(
         ElMessage.success('交易更新成功（本機儲存，未同步）')
         return true
       } catch (error) {
+        if (error instanceof ArchivedLocalAccountError) {
+          await promptReactivateLocalArchivedAccounts(existing)
+          return false
+        }
         ElMessage.error(error instanceof Error ? error.message : '交易更新失敗')
         return false
       }
@@ -472,8 +505,7 @@ export function useFinanceTransactions(
 
   const handleDelete = async (id: number): Promise<void> => {
     if (accessMode.isLocalOnly.value) {
-      const records = await listLocalTransactions()
-      const existing = records.find((r) => localIdFromClientUuid(r.clientUuid) === id)
+      const existing = await getLocalTransactionByLocalId(id)
       if (!existing) return
       await confirmAndDelete(
         async () => {
@@ -483,6 +515,10 @@ export function useFinanceTransactions(
           message: '確定要刪除此筆交易記錄嗎？（本機儲存，未同步）',
           successMessage: '刪除成功',
           onError: (err) => {
+            if (err instanceof ArchivedLocalAccountError) {
+              void promptReactivateLocalArchivedAccounts(existing)
+              return
+            }
             ElMessage.error(err instanceof Error ? err.message : '刪除失敗')
           },
         },

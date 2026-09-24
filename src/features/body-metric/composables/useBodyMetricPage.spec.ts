@@ -256,6 +256,24 @@ describe('useBodyMetricPage', () => {
     unmount()
   })
 
+  it('本機模式同步中仍顯示 liveQuery 資料，不以 loading 蓋住摘要與歷史列表', async () => {
+    await offlineDb.bodyMetricMirror.bulkPut([mirrorRow({ clientUuid: 'a' })])
+    let releaseSync: () => void = () => {}
+    const syncGate = new Promise<void>((resolve) => (releaseSync = resolve))
+    mocks.syncFromServer.mockImplementation(() => syncGate)
+    const { state, unmount } = mountPage()
+    await waitUntil(() => state.sortedChartItems.value.length > 0)
+
+    const syncing = state.syncNow()
+    await waitUntil(() => state.isSyncing.value)
+
+    expect(state.historyLoading.value).toBe(false)
+    expect(state.isLatestLoading.value).toBe(false)
+    releaseSync()
+    await syncing
+    unmount()
+  })
+
   it('latestItem：LOCF，selectedDate 以前最新一筆', async () => {
     await offlineDb.bodyMetricMirror.bulkPut([
       mirrorRow({ clientUuid: 'a', recordDate: '2026-07-20', weight: 69 }),

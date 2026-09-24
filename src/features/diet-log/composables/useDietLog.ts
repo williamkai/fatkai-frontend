@@ -1,4 +1,4 @@
-import { liveQuery, type Subscription } from 'dexie'
+import { useLocalMirrorLiveQuery } from '@/offline/mirror/useLocalMirrorLiveQuery'
 import type { ComputedRef, Ref } from 'vue'
 
 import { DIET_LOG_BATCH_MAX_ITEMS } from '@/features/diet-log/constants'
@@ -85,47 +85,39 @@ export function useDietLog(): UseDietLogReturn {
   const mirrorRecords = ref<DietLogMirrorRecord[]>([])
   const bodyMetricRecords = ref<BodyMetricMirrorRecord[]>([])
   const macroRatioPreference = ref<MacroRatioPreference | null>(null)
-  let dietSubscription: Subscription | null = null
-  let bodyMetricSubscription: Subscription | null = null
+  const loadMacroRatioPreference = async (): Promise<void> => {
+    const userUuid = authStore.user?.user_uuid
+    const snapshot: ProfileSnapshotRecord | null = userUuid
+      ? await readProfileSnapshot(userUuid)
+      : null
+    macroRatioPreference.value = snapshot
+      ? {
+          proteinRatio: snapshot.proteinRatio ?? 20,
+          fatRatio: snapshot.fatRatio ?? 30,
+          carbsRatio: snapshot.carbsRatio ?? 50,
+        }
+      : null
+  }
 
-  onMounted(() => {
-    if (!shouldUseLocalMirror.value) return
-    dietSubscription = liveQuery(() => offlineDb.dietLogMirror.toArray()).subscribe({
-      next: (records) => {
-        mirrorRecords.value = records
-      },
-      error: (error) => {
-        console.error('[diet-log] 讀取本地鏡像失敗', error)
-      },
-    })
-    if (canUseLocalBodyMetric.value) {
-      bodyMetricSubscription = liveQuery(() => offlineDb.bodyMetricMirror.toArray()).subscribe({
-        next: (records) => {
-          bodyMetricRecords.value = records
-        },
-        error: (error) => {
-          console.error('[diet-log] 讀取體態本地鏡像失敗', error)
-        },
-      })
-    }
-    void (async () => {
-      const userUuid = authStore.user?.user_uuid
-      const snapshot: ProfileSnapshotRecord | null = userUuid
-        ? await readProfileSnapshot(userUuid)
-        : null
-      macroRatioPreference.value = snapshot
-        ? {
-            proteinRatio: snapshot.proteinRatio ?? 20,
-            fatRatio: snapshot.fatRatio ?? 30,
-            carbsRatio: snapshot.carbsRatio ?? 50,
-          }
-        : null
-    })()
+  useLocalMirrorLiveQuery({
+    enabled: shouldUseLocalMirror,
+    query: () => offlineDb.dietLogMirror.toArray(),
+    next: (records) => {
+      mirrorRecords.value = records
+    },
+    errorMessage: '[diet-log] 讀取本地鏡像失敗',
+    onSubscribe: () => void loadMacroRatioPreference(),
+    // 頁面開著時切回線上：補抓所選日期的線上 dashboard
+    onDisabled: () => void fetchDietData(),
   })
 
-  onUnmounted(() => {
-    dietSubscription?.unsubscribe()
-    bodyMetricSubscription?.unsubscribe()
+  useLocalMirrorLiveQuery({
+    enabled: canUseLocalBodyMetric,
+    query: () => offlineDb.bodyMetricMirror.toArray(),
+    next: (records) => {
+      bodyMetricRecords.value = records
+    },
+    errorMessage: '[diet-log] 讀取體態本地鏡像失敗',
   })
 
   /** 取「快照日期 <= selectedDate」裡最新的一筆，同後端 `get_latest_log(before_date=target_date)` */

@@ -7,7 +7,6 @@ import { offlineDb } from '@/offline/storage/db'
 import {
   createDraft,
   deleteDraft,
-  listMirrorRecords,
   listPending,
   markSynced,
   removeRecord,
@@ -82,7 +81,7 @@ describe('mirrorRepository', () => {
 
     expect(updated?.weight).toBe(68)
     expect(updated?.syncStatus).toBe('pending_create')
-    expect(await listMirrorRecords()).toHaveLength(1)
+    expect(await offlineDb.bodyMetricMirror.toArray()).toHaveLength(1)
   })
 
   it('updateDraft 對已有 serverId 的列：改為 pending_update，且保留原本的 goalType/calorieOffset', async () => {
@@ -101,7 +100,7 @@ describe('mirrorRepository', () => {
 
     await deleteDraft(draft.clientUuid)
 
-    expect(await listMirrorRecords()).toHaveLength(0)
+    expect(await offlineDb.bodyMetricMirror.toArray()).toHaveLength(0)
   })
 
   it('deleteDraft 對已有 serverId 的列改為 pending_delete，保留列', async () => {
@@ -129,14 +128,14 @@ describe('mirrorRepository', () => {
     expect(stored?.syncStatus).toBe('synced')
     expect(stored?.serverId).toBe(99)
     expect(stored?.goalType).toBe('cut')
-    expect(await listMirrorRecords()).toHaveLength(1)
+    expect(await offlineDb.bodyMetricMirror.toArray()).toHaveLength(1)
   })
 
   it('upsertFromServer 用 clientUuid 覆蓋既有列（新增或更新皆可）', async () => {
     await upsertFromServer(serverRow({ clientUuid: 'c-1', weight: 68 }))
     await upsertFromServer(serverRow({ clientUuid: 'c-1', weight: 69 }))
 
-    const records = await listMirrorRecords()
+    const records = await offlineDb.bodyMetricMirror.toArray()
     expect(records).toHaveLength(1)
     expect(records[0]?.weight).toBe(69)
   })

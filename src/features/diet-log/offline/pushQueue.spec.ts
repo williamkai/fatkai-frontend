@@ -170,6 +170,17 @@ describe('diet-log pushQueue', () => {
       )
     })
 
+    it('pending_delete 收到 2xx＋result:false：不刪本機紀錄，保留刪除意圖並回傳 skip（X-OPT-01）', async () => {
+      const draft = syncedRow({ clientUuid: 'c-delete-invalid', syncStatus: 'pending_delete' })
+      await offlineDb.dietLogMirror.put(draft)
+      mocks.delete.mockResolvedValueOnce({ result: false, message: '後端拒絕刪除', data: null })
+
+      expect(await pushDietLogDraft(draft)).toBe('skip')
+      expect((await offlineDb.dietLogMirror.get(draft.clientUuid))?.syncStatus).toBe(
+        'pending_delete',
+      )
+    })
+
     it('pending_delete 遇到 404：視為已被其他裝置刪除，靜默移除並回傳 ok', async () => {
       const row = syncedRow({ clientUuid: 'c-del', syncStatus: 'pending_delete' })
       await offlineDb.dietLogMirror.put(row)
