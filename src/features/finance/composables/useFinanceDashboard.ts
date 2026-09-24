@@ -3,6 +3,7 @@ import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { financeDashboardAPI } from '../api'
 import { listAccounts as listLocalAccounts } from '../offline/accountRepository'
 import { listBudgets as listLocalBudgets } from '../offline/budgetRepository'
+import { listCategories as listLocalCategories } from '../offline/categoryRepository'
 import { listGoals as listLocalGoals } from '../offline/goalRepository'
 import { localIdFromClientUuid } from '@/offline/storage/localId'
 import { listTransactions as listLocalTransactions } from '../offline/transactionRepository'
@@ -34,8 +35,10 @@ async function buildLocalDashboard(): Promise<FinanceDashboard> {
   const budgets = (await listLocalBudgets()).filter((b) => b.syncStatus !== 'pending_delete')
   const goals = (await listLocalGoals()).filter((g) => g.syncStatus !== 'pending_delete')
 
+  const activeBudgetRecords = budgets.filter((b) => b.isActive)
+  const categories = activeBudgetRecords.length > 0 ? await listLocalCategories() : []
   const activeBudgets = await Promise.all(
-    budgets.filter((b) => b.isActive).map((b) => mirrorToSummary(b, transactions)),
+    activeBudgetRecords.map((b) => mirrorToSummary(b, transactions, categories)),
   )
   const activeGoals = (await Promise.all(goals.map((g) => mirrorToGoalItem(g))))
     .filter((g): g is NonNullable<typeof g> => g !== null)

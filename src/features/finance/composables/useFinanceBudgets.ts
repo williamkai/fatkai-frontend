@@ -21,6 +21,7 @@ import { toBudgetMirrorRecord } from '../offline/pullSync'
 import { localIdFromClientUuid } from '@/offline/storage/localId'
 import type {
   FinanceBudgetMirrorRecord,
+  FinanceCategoryMirrorRecord,
   FinanceTransactionMirrorRecord,
   OfflineBudgetItemInput,
 } from '../offline/types'
@@ -80,10 +81,18 @@ async function resolveBudgetItems(
   return resolved
 }
 
-async function mirrorToItem(record: FinanceBudgetMirrorRecord): Promise<BudgetItem> {
+async function mirrorToItem(
+  record: FinanceBudgetMirrorRecord,
+  categories?: FinanceCategoryMirrorRecord[],
+): Promise<BudgetItem> {
+  const categoriesByClientUuid = categories
+    ? new Map(categories.map((category) => [category.clientUuid, category]))
+    : null
   const items: BudgetItemRead[] = []
   for (const item of record.items) {
-    const category = await getLocalCategory(item.categoryClientUuid)
+    const category = categoriesByClientUuid
+      ? categoriesByClientUuid.get(item.categoryClientUuid)
+      : await getLocalCategory(item.categoryClientUuid)
     if (!category) continue
     const categoryId = localIdFromClientUuid(category.clientUuid)
     items.push({
@@ -115,15 +124,19 @@ async function mirrorToItem(record: FinanceBudgetMirrorRecord): Promise<BudgetIt
 export async function mirrorToSummary(
   record: FinanceBudgetMirrorRecord,
   transactions: FinanceTransactionMirrorRecord[],
+  categories?: FinanceCategoryMirrorRecord[],
 ): Promise<BudgetSummaryRead> {
-  const categories = await listLocalCategories()
-  const spend = computeSummary(record, transactions, categories)
+  const resolvedCategories = categories ?? (await listLocalCategories())
+  const categoriesByClientUuid = new Map(
+    resolvedCategories.map((category) => [category.clientUuid, category]),
+  )
+  const spend = computeSummary(record, transactions, resolvedCategories)
   const spendByCategoryClientUuid = new Map(spend.items.map((s) => [s.categoryClientUuid, s]))
 
   const budgetItems: BudgetItemRead[] = []
   const summaryItems: BudgetSummaryRead['items'] = []
   for (const item of record.items) {
-    const category = await getLocalCategory(item.categoryClientUuid)
+    const category = categoriesByClientUuid.get(item.categoryClientUuid)
     if (!category) continue
     const categoryId = localIdFromClientUuid(category.clientUuid)
     const categoryBrief: CategoryBriefRead = {
@@ -183,9 +196,9 @@ export function useFinanceBudgets(options?: UseFinanceBudgetsOptions): UseFinanc
   // 本地優先讀取：shouldReadLocalMirror 為 true 時（Local-Only 或已同步 + 本地鏡像偏好開啟）訂閱
   // 本地鏡像，畫面永遠反映最新狀態，見 useFinanceAccounts.ts／useFinanceCategories.ts 的同一套設計。
   // 預算清單／摘要都要額外解析 items 對應的分類，摘要還要合併交易資料才能算出花費，所以訂閱時用
-  // 同一個 liveQuery 一併查詢 budget／transaction 兩張表，任一張表有異動都會重新觸發；轉換過程是
-  // 非同步（要查分類），用 gen 計數器避免非同步結果依序落地時互相覆蓋（比照其他模組處理 API race
-  // 的 fetchGen 手法）。
+  // 同一個 liveQuery 一併查詢 budget／transaction／category 三張表，任一張表有異動都會重新觸發；分類
+  // 只列舉一次再供所有預算共用，避免每個摘要各自觸發種子檢查與整表讀取。轉換過程是非同步，用
+  // gen 計數器避免非同步結果依序落地時互相覆蓋（比照其他模組處理 API race 的 fetchGen 手法）。
   const mirrorList = ref<BudgetItem[]>([])
   const mirrorSummaries = ref<BudgetSummaryRead[]>([])
   const isMirrorReady = ref(false)
@@ -197,20 +210,24 @@ export function useFinanceBudgets(options?: UseFinanceBudgetsOptions): UseFinanc
     mirrorSubscription = liveQuery(async () => {
       const budgets = await offlineDb.financeBudgetMirror.toArray()
       const transactions = await offlineDb.financeTransactionMirror.toArray()
+      const categories = await listLocalCategories()
       // 已同步過的紀錄刪除時只標記 pending_delete（見 budgetRepository.ts::deleteBudget、
       // transactionRepository.ts::deleteTransaction），真正的刪除要等推送成功才發生；畫面清單與
       // 花費統計都要排除掉，不然「刪除」看起來成功了但預算/花費金額還是把它算進去。
       return {
         budgets: budgets.filter((b) => b.syncStatus !== 'pending_delete'),
         transactions: transactions.filter((tx) => tx.syncStatus !== 'pending_delete'),
+        categories,
       }
     }).subscribe({
-      next: ({ budgets, transactions }) => {
+      next: ({ budgets, transactions, categories }) => {
         void mirrorGuard
           .run(async () => {
-            const list = await Promise.all(budgets.map((b) => mirrorToItem(b)))
+            const list = await Promise.all(budgets.map((b) => mirrorToItem(b, categories)))
             const summaries = await Promise.all(
-              budgets.filter((b) => b.isActive).map((b) => mirrorToSummary(b, transactions)),
+              budgets
+                .filter((b) => b.isActive)
+                .map((b) => mirrorToSummary(b, transactions, categories)),
             )
             return { list, summaries }
           })

@@ -354,6 +354,27 @@ describe('useFinanceBudgets（已同步 + 本地優先讀取偏好開啟，例�
     unmount()
   })
 
+  it('分類改名會刷新多個預算摘要，且同一輪只讀一次分類清單', async () => {
+    await offlineDb.financeCategoryMirror.put(categoryMirrorRow({ isSystem: true }))
+    await offlineDb.financeBudgetMirror.bulkPut([
+      budgetMirrorRow({ clientUuid: 'b-1' }),
+      budgetMirrorRow({ clientUuid: 'b-2' }),
+      budgetMirrorRow({ clientUuid: 'b-3' }),
+    ])
+    const categoriesRead = vi.spyOn(offlineDb.financeCategoryMirror, 'toArray')
+    const { state, unmount } = mountBudgets(true)
+
+    await waitUntil(() => state.summaries.value.length === 3)
+    expect(categoriesRead).toHaveBeenCalledTimes(2)
+    expect(state.summaries.value[0]?.items[0]?.category.name).toBe('餐飲')
+
+    await offlineDb.financeCategoryMirror.update('cat-1', { name: '日常飲食' })
+    await waitUntil(() => state.summaries.value[0]?.items[0]?.category.name === '日常飲食')
+
+    expect(categoriesRead).toHaveBeenCalledTimes(4)
+    unmount()
+  })
+
   it('新增成功後直接把 API 回應寫入本機鏡像，不打額外的重抓/同步 API', async () => {
     mocks.create.mockResolvedValue({
       result: true,

@@ -37,6 +37,7 @@ export interface UseMirrorSyncLocalOnlyReturn<T> {
   pendingCount: ComputedRef<number>
   refreshDrafts: () => Promise<void>
   syncNow: () => Promise<void>
+  syncFromServerOnly: () => Promise<void>
   retryBlocked: (clientUuid: string) => Promise<void>
 }
 
@@ -83,6 +84,24 @@ export function useMirrorSyncLocalOnly<T extends MirrorSyncRecord, S extends str
     }
   }
 
+  const syncFromServerOnly = async (): Promise<void> => {
+    if (isSyncing.value || !shouldUseOnlinePath.value) return
+
+    isSyncing.value = true
+    try {
+      try {
+        await config.syncFromServer()
+      } catch (error) {
+        if (!isServerUnreachable(error)) {
+          showComposableApiErrorToast(error, '同步失敗，請稍後再試')
+        }
+      }
+      await refreshDrafts()
+    } finally {
+      isSyncing.value = false
+    }
+  }
+
   const retryBlocked = async (clientUuid: string): Promise<void> => {
     const draft = drafts.value.find((d) => d.clientUuid === clientUuid)
     if (!draft) return
@@ -106,6 +125,7 @@ export function useMirrorSyncLocalOnly<T extends MirrorSyncRecord, S extends str
     pendingCount,
     refreshDrafts,
     syncNow,
+    syncFromServerOnly,
     retryBlocked,
   }
 }

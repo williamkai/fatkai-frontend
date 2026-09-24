@@ -77,4 +77,17 @@ describe('useFinanceAccountSync（薄封裝，接對 accountRepository／pushAll
     expect(mocks.syncFromServer).toHaveBeenCalledTimes(1)
     unmount()
   })
+
+  it('syncFromServerOnly() 只拉取帳戶資料並刷新草稿，不重複 push 整個 finance', async () => {
+    const { state, unmount } = mountSync()
+    await flushPromises()
+    vi.clearAllMocks()
+
+    await state.syncFromServerOnly()
+
+    expect(mocks.pushAllPendingFinance).not.toHaveBeenCalled()
+    expect(mocks.syncFromServer).toHaveBeenCalledTimes(1)
+    expect(mocks.listPending).toHaveBeenCalledTimes(1)
+    unmount()
+  })
 })

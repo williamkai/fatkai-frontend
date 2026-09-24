@@ -43,18 +43,6 @@ export interface WorkoutLogSyncParams {
   per_page?: number
 }
 
-export interface PaginationMeta {
-  total: number
-  pages: number
-  per_page: number
-  current_page: number
-}
-
-export interface WorkoutLogListPayload {
-  items: WorkoutLogItem[]
-  pagination: PaginationMeta
-}
-
 export interface CreateWorkoutSetData {
   exercise_id: number
   weight?: number

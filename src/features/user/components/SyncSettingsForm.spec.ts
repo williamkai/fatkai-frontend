@@ -1,7 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import piniaPluginPersistedstate from 'pinia-plugin-persistedstate'
-import { createApp, defineComponent, h, ref } from 'vue'
+import { computed, createApp, defineComponent, h, ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { SystemModuleCode } from '@/core/types'
@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => ({
   useFinanceBudgetSync: vi.fn(),
   useFinanceGoalSync: vi.fn(),
   useFinanceTransactionSync: vi.fn(),
+  useFinanceManualSync: vi.fn(),
   // 純物件（非 Vue ref）：mount 前設定初始值即可，見 useLocalMirrorPreference.spec.ts 的同類註解。
   isPwaStandalone: { value: true },
 }))
@@ -64,6 +65,9 @@ vi.mock('@/features/finance/composables/useFinanceGoalSync', () => ({
 }))
 vi.mock('@/features/finance/composables/useFinanceTransactionSync', () => ({
   useFinanceTransactionSync: mocks.useFinanceTransactionSync,
+}))
+vi.mock('@/features/finance/composables/useFinanceManualSync', () => ({
+  useFinanceManualSync: mocks.useFinanceManualSync,
 }))
 
 const ElSwitchStub = defineComponent({
@@ -121,6 +125,7 @@ describe('SyncSettingsForm', () => {
     mocks.useFinanceBudgetSync.mockReturnValue(createManualSyncState())
     mocks.useFinanceGoalSync.mockReturnValue(createManualSyncState())
     mocks.useFinanceTransactionSync.mockReturnValue(createManualSyncState())
+    mocks.useFinanceManualSync.mockReturnValue(createManualSyncState())
   })
 
   it('顯示體態／飲食／健身／食物庫／動作庫五個模組的同步開關，體態／飲食／健身預設關閉（要先在同步偏好精靈選過），食物庫／動作庫預設開啟', () => {
@@ -234,7 +239,7 @@ describe('SyncSettingsForm', () => {
     expect(wrapper.find('[data-test="sync-now-finance"]').exists()).toBe(false)
   })
 
-  it('記帳理財同步開啟時顯示「立即同步」按鈕，點擊會依序呼叫 5 個子項目的 syncNow', async () => {
+  it('記帳理財同步開啟時顯示「立即同步」按鈕，點擊呼叫 Finance 聚合同步一次', async () => {
     useAuthStore().loginSuccess({
       user: {
         id: 1,
@@ -252,22 +257,25 @@ describe('SyncSettingsForm', () => {
     const budgetSyncState = createManualSyncState()
     const goalSyncState = createManualSyncState()
     const transactionSyncState = createManualSyncState()
+    const financeManualSyncState = createManualSyncState()
     mocks.useFinanceAccountSync.mockReturnValue(accountSyncState)
     mocks.useFinanceCategorySync.mockReturnValue(categorySyncState)
     mocks.useFinanceBudgetSync.mockReturnValue(budgetSyncState)
     mocks.useFinanceGoalSync.mockReturnValue(goalSyncState)
     mocks.useFinanceTransactionSync.mockReturnValue(transactionSyncState)
+    mocks.useFinanceManualSync.mockReturnValue(financeManualSyncState)
     const wrapper = mountForm()
 
     const button = wrapper.get('[data-test="sync-now-finance"]')
     await button.trigger('click')
     await flushPromises()
 
-    expect(accountSyncState.syncNow).toHaveBeenCalledTimes(1)
-    expect(categorySyncState.syncNow).toHaveBeenCalledTimes(1)
-    expect(budgetSyncState.syncNow).toHaveBeenCalledTimes(1)
-    expect(goalSyncState.syncNow).toHaveBeenCalledTimes(1)
-    expect(transactionSyncState.syncNow).toHaveBeenCalledTimes(1)
+    expect(financeManualSyncState.syncNow).toHaveBeenCalledTimes(1)
+    expect(accountSyncState.syncNow).not.toHaveBeenCalled()
+    expect(categorySyncState.syncNow).not.toHaveBeenCalled()
+    expect(budgetSyncState.syncNow).not.toHaveBeenCalled()
+    expect(goalSyncState.syncNow).not.toHaveBeenCalled()
+    expect(transactionSyncState.syncNow).not.toHaveBeenCalled()
   })
 
   it('非 PWA standalone（一般瀏覽器分頁）：不顯示任何模組的同步開關/立即同步按鈕，改顯示說明文字', () => {
@@ -295,6 +303,10 @@ describe('SyncSettingsForm', () => {
     const transactionSyncState = createManualSyncState()
     transactionSyncState.isSyncing.value = true
     mocks.useFinanceTransactionSync.mockReturnValue(transactionSyncState)
+    mocks.useFinanceManualSync.mockReturnValue({
+      isSyncing: computed(() => transactionSyncState.isSyncing.value),
+      syncNow: vi.fn(async () => undefined),
+    })
     const wrapper = mountForm()
 
     const button = wrapper.get('[data-test="sync-now-finance"]')
