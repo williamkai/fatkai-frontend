@@ -55,6 +55,7 @@ function stubPushSupport(
     subscribeResult?: FakePushSubscription | Error
     permission?: NotificationPermission
     requestPermissionResult?: NotificationPermission
+    userAgent?: string
   } = {},
 ): {
   pushManager: { getSubscription: ReturnType<typeof vi.fn>; subscribe: ReturnType<typeof vi.fn> }
@@ -70,7 +71,7 @@ function stubPushSupport(
   vi.stubGlobal('navigator', {
     ...navigator,
     serviceWorker: { ready: Promise.resolve(registration) },
-    userAgent: 'vitest-agent',
+    userAgent: options.userAgent ?? 'vitest-agent',
   })
   vi.stubGlobal('PushManager', class {})
   vi.stubGlobal('Notification', {
@@ -212,6 +213,49 @@ describe('usePushNotifications', () => {
 
     expect(mocks.error).toHaveBeenCalledWith('訂閱資料驗證失敗')
     expect(state.isSubscribed.value).toBe(false)
+    unmount()
+  })
+
+  it('enable()：後端沒存到訂閱（result:false 或請求失敗）時撤回瀏覽器訂閱，之後不會誤顯示為已開啟', async () => {
+    for (const serverOutcome of ['result-false', 'throw'] as const) {
+      vi.clearAllMocks()
+      const subscription = fakeSubscription()
+      stubPushSupport({ subscribeResult: subscription })
+      mocks.getOptions.mockResolvedValueOnce({
+        result: true,
+        data: { notification: { vapid_public_key: 'BExample' } },
+      })
+      if (serverOutcome === 'result-false') {
+        mocks.subscribe.mockResolvedValueOnce({ result: false, message: '訂閱資料驗證失敗' })
+      } else {
+        mocks.subscribe.mockRejectedValueOnce(new Error('Network Error'))
+      }
+      const { state, unmount } = mountUsePushNotifications()
+      await flushPromises()
+
+      await state.enable()
+
+      expect(subscription.unsubscribe).toHaveBeenCalledOnce()
+      expect(state.isSubscribed.value).toBe(false)
+      unmount()
+    }
+  })
+
+  it('enable()：User-Agent 超過後端上限（255 字元）時截斷後送出，不會每次都被 422 擋下', async () => {
+    stubPushSupport({ userAgent: 'A'.repeat(300) })
+    mocks.getOptions.mockResolvedValueOnce({
+      result: true,
+      data: { notification: { vapid_public_key: 'BExample' } },
+    })
+    mocks.subscribe.mockResolvedValueOnce({ result: true, data: { id: 1 } })
+    const { state, unmount } = mountUsePushNotifications()
+    await flushPromises()
+
+    await state.enable()
+
+    expect(mocks.subscribe).toHaveBeenCalledWith(
+      expect.objectContaining({ user_agent: 'A'.repeat(255) }),
+    )
     unmount()
   })
 

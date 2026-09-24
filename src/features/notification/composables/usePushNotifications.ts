@@ -38,6 +38,10 @@ function reportUnexpectedError(error: unknown, fallbackMessage: string): void {
   }
 }
 
+/** 對齊後端 PUSH_SUBSCRIPTION_USER_AGENT_MAX_LENGTH（fatkai-api notification/constants.py），
+ *  超過會被 schema 驗證以 422 擋下；user_agent 只是辨識裝置用的附註，截斷不影響推播 */
+const PUSH_USER_AGENT_MAX_LENGTH = 255
+
 export function usePushNotifications(): UsePushNotificationsReturn {
   const isSupported = ref(false)
   const isSubscribed = ref(false)
@@ -54,7 +58,7 @@ export function usePushNotifications(): UsePushNotificationsReturn {
 
   const requestBrowserSubscription = async (
     vapidPublicKey: string,
-  ): Promise<PushSubscriptionCreate> => {
+  ): Promise<{ subscription: PushSubscription; payload: PushSubscriptionCreate }> => {
     const registration = await navigator.serviceWorker.ready
     const subscription = await registration.pushManager.subscribe({
       userVisibleOnly: true,
@@ -65,10 +69,23 @@ export function usePushNotifications(): UsePushNotificationsReturn {
       throw new Error('瀏覽器回傳的訂閱資訊不完整')
     }
     return {
-      endpoint: json.endpoint,
-      p256dh: json.keys.p256dh,
-      auth: json.keys.auth,
-      user_agent: navigator.userAgent,
+      subscription,
+      payload: {
+        endpoint: json.endpoint,
+        p256dh: json.keys.p256dh,
+        auth: json.keys.auth,
+        user_agent: navigator.userAgent.slice(0, PUSH_USER_AGENT_MAX_LENGTH),
+      },
+    }
+  }
+
+  /** 後端沒存到訂閱時撤回瀏覽器端的訂閱：refreshState 只看瀏覽器有沒有訂閱，留著會讓畫面之後
+   *  顯示「已開啟」，但伺服器沒有這筆、永遠收不到推播 */
+  const rollbackBrowserSubscription = async (subscription: PushSubscription): Promise<void> => {
+    try {
+      await subscription.unsubscribe()
+    } catch (error) {
+      console.warn('[usePushNotifications] 撤回瀏覽器推播訂閱失敗', error)
     }
   }
 
@@ -92,11 +109,17 @@ export function usePushNotifications(): UsePushNotificationsReturn {
         return
       }
 
-      const payload = await requestBrowserSubscription(vapidPublicKey)
-      const res = await pushSubscriptionAPI.subscribe(payload)
-      if (!res.result) {
-        ElMessage.error(res.message || '訂閱推播失敗')
-        return
+      const { subscription, payload } = await requestBrowserSubscription(vapidPublicKey)
+      let saved = false
+      try {
+        const res = await pushSubscriptionAPI.subscribe(payload)
+        if (!res.result) {
+          ElMessage.error(res.message || '訂閱推播失敗')
+          return
+        }
+        saved = true
+      } finally {
+        if (!saved) await rollbackBrowserSubscription(subscription)
       }
       isSubscribed.value = true
       ElMessage.success('已開啟聊天室推播通知')
