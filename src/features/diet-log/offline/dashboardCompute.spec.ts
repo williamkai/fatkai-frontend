@@ -90,6 +90,20 @@ describe('selectDayRecords', () => {
   })
 })
 
+describe('selectDayRecords（待同步刪除）', () => {
+  it('排除待同步刪除的紀錄，不顯示也不計入加總', () => {
+    const records = [
+      mirrorRow({ clientUuid: 'kept', recordAt: '2026-07-25T04:00:00Z' }),
+      mirrorRow({
+        clientUuid: 'deleted',
+        recordAt: '2026-07-25T05:00:00Z',
+        syncStatus: 'pending_delete',
+      }),
+    ]
+    expect(selectDayRecords(records, '2026-07-25').map((r) => r.clientUuid)).toEqual(['kept'])
+  })
+})
+
 describe('buildMacroRatio', () => {
   it('依熱量佔比計算三大營養素比例（蛋白質x4、脂肪x9、碳水x4）', () => {
     const logs = [item({ logged_protein: 30, logged_fat: 10, logged_carbs: 40 })]

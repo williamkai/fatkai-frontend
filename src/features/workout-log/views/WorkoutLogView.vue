@@ -25,6 +25,9 @@ const {
   openEditSession,
   handleSessionSubmit,
   handleDateRangeUpdate,
+  pendingCount,
+  isSyncing,
+  syncNow,
 } = useWorkoutLog()
 </script>
 
@@ -37,6 +40,22 @@ const {
       theme="orange"
       layout="center"
     />
+
+    <div
+      v-if="pendingCount > 0"
+      class="flex items-center justify-between gap-2 rounded-xl border border-gray-200 bg-gray-50 px-4 py-2 text-xs text-gray-600 dark:border-zinc-700 dark:bg-zinc-900/50 dark:text-gray-300"
+    >
+      <span>待同步 {{ pendingCount }} 筆</span>
+      <button
+        type="button"
+        data-test="sync-now"
+        :disabled="isSyncing"
+        class="font-bold text-orange-600 dark:text-orange-400 disabled:text-gray-300 dark:disabled:text-zinc-600 disabled:cursor-not-allowed"
+        @click="syncNow"
+      >
+        {{ isSyncing ? '同步中…' : '立即同步' }}
+      </button>
+    </div>
 
     <WorkoutLogToolbar
       v-model:view-mode="viewMode"

@@ -66,6 +66,8 @@ function flattenSets(
 ): FlatSetRow[] {
   const rows: FlatSetRow[] = []
   for (const record of records) {
+    // 待同步刪除的場次使用者已經刪掉，不列入
+    if (record.syncStatus === 'pending_delete') continue
     const recordDate = toTpeCalendarDateYmd(record.startTime)
     if (!inDateRange(recordDate, startDate, endDate)) continue
     if (!matchesMacroFilters(record, sessionTitles)) continue
@@ -228,8 +230,10 @@ export function buildWorkoutFilterMetadata(
   startDate: string,
   endDate: string,
 ): AnalyticsWorkoutFilterMetadataResponse {
-  const inRangeRecords = records.filter((record) =>
-    inDateRange(toTpeCalendarDateYmd(record.startTime), startDate, endDate),
+  const inRangeRecords = records.filter(
+    (record) =>
+      record.syncStatus !== 'pending_delete' &&
+      inDateRange(toTpeCalendarDateYmd(record.startTime), startDate, endDate),
   )
 
   const sessionTitles: string[] = []

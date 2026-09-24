@@ -1,5 +1,5 @@
 import { liveQuery, type Subscription } from 'dexie'
-import type { Ref } from 'vue'
+import type { ComputedRef, Ref } from 'vue'
 
 import { HISTORY_RANGE_MAX_ITEMS, HISTORY_RANGE_PAGE_SIZE } from '@/core/utils/paginatedFetch'
 import { offlineDb } from '@/offline/storage/db'
@@ -63,6 +63,10 @@ export interface UseWorkoutLogReturn {
   openEditSession: (log: WorkoutLogItem) => void
   handleSessionSubmit: (data: CreateWorkoutLogData) => Promise<void>
   handleDateRangeUpdate: (newRange: { start: string; end: string }) => void
+  /** 待同步（含卡住需使用者處理的 blocked）筆數，供畫面顯示「待同步 N 筆」與手動重試入口用，比照 useDietLog */
+  pendingCount: ComputedRef<number>
+  isSyncing: Ref<boolean>
+  syncNow: () => Promise<void>
 }
 
 function computeTotalVolume(sets: WorkoutSessionMirrorRecord['sets']): number {
@@ -168,6 +172,7 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
     const { start, end } = dateRange.value
     const kw = keyword.value.trim().toLowerCase()
     return mirrorRecords.value
+      .filter((record) => record.syncStatus !== 'pending_delete') // 使用者已刪除，等同步送出
       .map(recordToItem)
       .filter((item) => {
         if (start && end) {
@@ -604,5 +609,8 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
     openEditSession,
     handleSessionSubmit,
     handleDateRangeUpdate,
+    pendingCount: workoutSync.pendingCount,
+    isSyncing: workoutSync.isSyncing,
+    syncNow: workoutSync.syncNow,
   }
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { computeDietAnalytics } from './analyticsCompute'
+import { buildDailyRows, computeDietAnalytics } from './analyticsCompute'
 import type { DietLogMirrorRecord } from './types'
 
 function mirrorRow(overrides: Partial<DietLogMirrorRecord> = {}): DietLogMirrorRecord {
@@ -93,6 +93,18 @@ describe('computeDietAnalytics', () => {
 
     expect(result.daily).toHaveLength(1)
     expect(result.daily[0]?.target_date).toBe('2026-07-01')
+  })
+
+  it('待同步刪除的紀錄不列入（區間分析與熱量平衡洞察共用的 buildDailyRows）', () => {
+    const records = [
+      mirrorRow({ clientUuid: 'kept' }),
+      mirrorRow({ clientUuid: 'deleted', syncStatus: 'pending_delete' }),
+    ]
+
+    expect(buildDailyRows(records)[0]?.total_calories).toBe(165)
+    expect(computeDietAnalytics(records, '2026-07-01', '2026-07-31').daily[0]?.total_calories).toBe(
+      165,
+    )
   })
 
   it('查詢區間外的紀錄不列入', () => {

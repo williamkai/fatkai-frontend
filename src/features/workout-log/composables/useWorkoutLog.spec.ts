@@ -31,6 +31,8 @@ const mocks = vi.hoisted(() => ({
   listOffline: vi.fn(),
   resolveExerciseServerId: vi.fn(),
   syncNow: vi.fn(),
+  pendingCount: { value: 0 },
+  isSyncing: { value: false },
   markServerAvailable: vi.fn(),
   markServerUnavailable: vi.fn(),
 }))
@@ -84,6 +86,8 @@ vi.mock('./useWorkoutLogSync', () => ({
     updateOffline: mocks.updateOffline,
     deleteOffline: mocks.deleteOffline,
     syncNow: mocks.syncNow,
+    pendingCount: mocks.pendingCount,
+    isSyncing: mocks.isSyncing,
   }),
 }))
 
@@ -535,6 +539,18 @@ describe('useWorkoutLog', () => {
     unmount()
   })
 
+  it('轉出同步狀態，供畫面顯示「待同步 N 筆」與立即同步', async () => {
+    mocks.pendingCount.value = 3
+    const { state, unmount } = mountWorkoutLog()
+
+    expect(state.pendingCount.value).toBe(3)
+    expect(state.isSyncing.value).toBe(false)
+    await state.syncNow()
+    expect(mocks.syncNow).toHaveBeenCalledTimes(1)
+    mocks.pendingCount.value = 0
+    unmount()
+  })
+
   it('週／月導覽依模式移動，custom 模式不改 anchor', async () => {
     const { state, unmount } = mountWorkoutLog()
     await flushPromises()
@@ -662,6 +678,20 @@ describe('useWorkoutLog（本機優先分支：shouldUseLocalMirror = true）', 
     expect(state.logs.value[0]?.id).toBe(localIdFromClientUuid('session-1'))
     expect(state.logs.value[0]?.id).toBeLessThan(0)
     expect(state.logs.value[0]?.total_volume).toBe(480) // 60 * 8
+    unmount()
+  })
+
+  it('讀取：待同步刪除的場次不顯示在列表', async () => {
+    await offlineDb.workoutSessionMirror.bulkPut([
+      mirrorRow({ clientUuid: 'kept' }),
+      mirrorRow({ clientUuid: 'deleted', serverId: 9, syncStatus: 'pending_delete' }),
+    ])
+    const { state, unmount } = mountWorkoutLog()
+
+    await waitUntil(() => state.logs.value.length > 0)
+    await flushPromises()
+
+    expect(state.logs.value.map((log) => log.client_uuid)).toEqual(['kept'])
     unmount()
   })
 

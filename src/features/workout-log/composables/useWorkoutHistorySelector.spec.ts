@@ -167,6 +167,22 @@ describe('useWorkoutHistorySelector', () => {
       selector.unmount()
     })
 
+    it('待同步刪除的場次不出現在可匯入的歷史清單', async () => {
+      mocks.listMirrorRecords.mockResolvedValue([
+        { clientUuid: 'kept', syncStatus: 'synced' },
+        { clientUuid: 'deleted', syncStatus: 'pending_delete' },
+      ])
+      mocks.recordToItem.mockImplementation((record: { clientUuid: string }) =>
+        createWorkoutLog({ client_uuid: record.clientUuid }),
+      )
+      const selector = mountSelector()
+      selector.visible.value = true
+      await flushPromises()
+
+      expect(selector.state.historyLogs.value.map((log) => log.client_uuid)).toEqual(['kept'])
+      selector.unmount()
+    })
+
     it('搜尋關鍵字時在本機清單過濾，不打 API 也不 debounce', async () => {
       const selector = mountSelector()
       selector.visible.value = true

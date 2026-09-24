@@ -50,6 +50,7 @@ export function useWorkoutHistorySelector(
     try {
       const records = await listMirrorRecords()
       localAll.value = records
+        .filter((record) => record.syncStatus !== 'pending_delete') // 使用者已刪除，不提供匯入
         .map(recordToItem)
         .sort((a, b) => b.start_time.localeCompare(a.start_time))
     } finally {
