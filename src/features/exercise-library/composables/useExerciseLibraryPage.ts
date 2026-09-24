@@ -318,6 +318,8 @@ export function useExerciseLibraryPage(): UseExerciseLibraryPageReturn {
    *  本機草稿（serverId===null）維持原本的 item.id（負數），交給 submitForm 判斷走本機編輯。 */
   const openEdit = (item: ExerciseItem): void => {
     if (!shouldUseLocalMirror.value) {
+      // 清掉先前本機模式留下的值，否則模式切回線上後送出，會把這筆的內容 patch 到舊的那一列
+      editingRecordClientUuid.value = null
       onlineOpenEdit(item)
       return
     }

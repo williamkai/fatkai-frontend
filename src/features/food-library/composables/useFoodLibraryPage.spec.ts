@@ -427,6 +427,32 @@ describe('useFoodLibraryPage（shouldReadLocalMirror = true：離線瀏覽本機
     expect(mocks.listOffline).toHaveBeenCalledTimes(2)
   })
 
+  it('submitForm：本機模式開過 A 的編輯框後切回線上模式，編輯 B 成功時不會把 B 的內容 patch 到 A', async () => {
+    mocks.listOffline.mockResolvedValue([
+      createFoodRecord({ clientUuid: 'synced-1', serverId: 42 }),
+    ])
+    const page = mountPage()
+    await flushPromises()
+    // 本機模式開 A 的編輯框後取消（沒送出）
+    page.state.openEdit(createFood({ id: -999, client_uuid: 'synced-1' }))
+    // 伺服器恢復可用，頁面切回線上模式後改編輯 B
+    mocks.shouldUseLocalMirror.value = false
+    const foodB = createFood({ id: 55, client_uuid: 'online-b' })
+    page.state.openEdit(foodB)
+    page.editingFood.value = foodB
+
+    await page.state.submitForm({
+      name: 'B 的新名稱',
+      calories: 300,
+      protein: 1,
+      fat: 1,
+      carbohydrates: 1,
+    })
+
+    expect(mocks.submitForm).toHaveBeenCalledTimes(1)
+    expect(mocks.updateOffline).not.toHaveBeenCalled()
+  })
+
   it('submitForm：已同步項目線上編輯失敗（表單仍開著）時，不 patch 本機鏡像', async () => {
     mocks.listOffline.mockResolvedValue([
       createFoodRecord({ clientUuid: 'synced-1', serverId: 42 }),
