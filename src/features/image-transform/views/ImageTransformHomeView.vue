@@ -21,9 +21,9 @@ async function handleSubmit(): Promise<void> {
 <template>
   <div class="space-y-6 pb-10">
     <BasePageHeader
-      title="圖片卡通化"
+      title="圖片轉換"
       subtitle="上傳圖片，轉換成插畫風格"
-      icon="/images/library/healthy-food.png"
+      icon="/images/Image-conversion/changer.png"
       theme="indigo"
       layout="center"
     />

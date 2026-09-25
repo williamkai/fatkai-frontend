@@ -15,9 +15,11 @@ export const IMAGE_TRANSFORM_STATUS_TAG_TYPE: Record<
   failed: 'danger',
 }
 
-export const IMAGE_TRANSFORM_STYLE_OPTIONS: { value: ImageTransformStyle; label: string }[] = [
-  { value: 'cartoon', label: '卡通風格' },
-]
+export const IMAGE_TRANSFORM_STYLE_OPTIONS: {
+  value: ImageTransformStyle
+  label: string
+  description: string
+}[] = [{ value: 'cartoon', label: '卡通風格', description: '轉成線條乾淨的插畫風格' }]
 
 /** 後端同時 pending 上限（超過會回 400 BIZ_RULE_VIOLATION） */
 export const MAX_PENDING_IMAGE_TRANSFORMS = 3

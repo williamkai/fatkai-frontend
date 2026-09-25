@@ -86,9 +86,9 @@ export const menuItemRegistry = {
     icon: '/images/date/date.png',
   },
   imageTransform: {
-    name: '圖片卡通化',
+    name: '圖片轉換',
     path: '/image-transforms',
-    icon: '/images/library/healthy-food.png',
+    icon: '/images/Image-conversion/changer.png',
   },
 } as const satisfies Record<string, MenuItemDef>
 

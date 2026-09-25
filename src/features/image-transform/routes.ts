@@ -7,7 +7,7 @@ const routes: RouteRecordRaw[] = [
     name: 'ImageTransformHome',
     component: () => import('./views/ImageTransformHomeView.vue'),
     meta: {
-      title: '圖片卡通化',
+      title: '圖片轉換',
       requiresAuth: true,
       requiredModule: SystemModuleCode.IMAGE_TOON,
     },
