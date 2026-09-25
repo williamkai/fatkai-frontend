@@ -52,7 +52,10 @@ npm run dev
 | `file` | `FILES` | 檔案上傳 |
 | `finance` | `FINANCE` | 帳戶、交易、預算、儲蓄目標 |
 | `analytics` | 任一相關健康模組 | 依模組彙整圖表與統計 |
-| `chat` | 已登入 | 聊天室，有獨立路由 |
+| `chat` | 已登入（建立聊天室需 `CHAT`） | 聊天室，有獨立路由 |
+| `date-invite` | `DATE_INVITE`（訪客頁免登入） | 約會邀請任務、地點庫、訪客回覆頁 |
+| `image-transform` | `IMAGE_TOON` | 上傳圖片建立非同步轉換任務、輪詢狀態、原圖／結果圖比較；線上限定，不接離線同步 |
+| `life-calculator` | 已登入 | 人生計算器 |
 | `notification` | 已登入 | 推播訂閱設定，內嵌在使用者設定頁，非獨立路由 |
 | `admin` | 管理員角色 | 使用者、角色、模組權限、檔案管理（素材庫上傳／預覽／複製網址） |
 
