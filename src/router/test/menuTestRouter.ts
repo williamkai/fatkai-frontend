@@ -13,6 +13,7 @@ import exerciseLibraryRoutes from '@/features/exercise-library/routes'
 import financeRoutes from '@/features/finance/routes'
 import foodLibraryRoutes from '@/features/food-library/routes'
 import homeRoutes from '@/features/home/routes'
+import imageTransformRoutes from '@/features/image-transform/routes'
 import lifeCalculatorRoutes from '@/features/life-calculator/routes'
 import noteRoutes from '@/features/note/routes'
 import workoutLogRoutes from '@/features/workout-log/routes'
@@ -37,6 +38,7 @@ export function createMenuTestRouter(): Router {
           ...chatRoutes,
           ...lifeCalculatorRoutes,
           ...dateInviteRoutes,
+          ...imageTransformRoutes,
         ],
       },
     ],

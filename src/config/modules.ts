@@ -26,6 +26,7 @@ export const MODULE_NAME_MAP: Record<SystemModuleCode, string> = {
   [SystemModuleCode.FINANCE]: '財務記帳模組',
   [SystemModuleCode.CHAT]: '聊天室建立模組',
   [SystemModuleCode.DATE_INVITE]: '約會邀請模組',
+  [SystemModuleCode.IMAGE_TOON]: '圖片卡通化模組',
 }
 
 /**

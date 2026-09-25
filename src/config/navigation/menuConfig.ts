@@ -85,6 +85,11 @@ export const menuItemRegistry = {
     path: '/date-invites',
     icon: '/images/date/date.png',
   },
+  imageTransform: {
+    name: '圖片卡通化',
+    path: '/image-transforms',
+    icon: '/images/library/healthy-food.png',
+  },
 } as const satisfies Record<string, MenuItemDef>
 
 export type MenuItemKey = keyof typeof menuItemRegistry
@@ -101,7 +106,10 @@ export interface MenuGroupDef {
 /** 桌面版 Header 下拉選單分群（HeaderDesktop.vue 消費）。 */
 export const desktopNavGroups: MenuGroupDef[] = [
   { name: '統計分析', itemKeys: ['analyticsOverview'] },
-  { name: '更多', itemKeys: ['guide', 'about', 'chat', 'lifeCalculator', 'dateInvite'] },
+  {
+    name: '更多',
+    itemKeys: ['guide', 'about', 'chat', 'lifeCalculator', 'dateInvite', 'imageTransform'],
+  },
   { name: '紀錄', itemKeys: ['dietLog', 'workoutLog', 'bodyMetric'] },
   { name: '資料庫', itemKeys: ['foodLibrary', 'exerciseLibrary'] },
   { name: '筆記/文章', itemKeys: ['myNote', 'publicArticles'] },
@@ -133,6 +141,7 @@ export const bottomTabGroups: MenuGroupDef[] = [
       'chat',
       'lifeCalculator',
       'dateInvite',
+      'imageTransform',
     ],
   },
 ]
