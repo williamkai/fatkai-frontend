@@ -4,6 +4,7 @@ import { useModuleSyncMode } from '@/offline/mode/useModuleSyncMode'
 import { resolveCatalogScopeClientUuids } from '@/offline/mirror/catalogScope'
 import { SystemModuleCode } from '@/core/types'
 import { useFoodCatalogSync } from '@/features/food-library/composables/useFoodCatalogSync'
+import { useFoodImageUpload } from '@/features/food-library/composables/useFoodImageUpload'
 import { mirrorToFoodItem } from '@/features/food-library/offline/mirrorToItem'
 import type { FoodCatalogMirrorRecord } from '@/features/food-library/offline/types'
 import type { FoodItem, FoodQueryParams, CreateFoodData } from '@/features/food-library/types'
@@ -42,7 +43,10 @@ export interface UseDietLogManagerFlowReturn {
   updateBasketServing: (index: number, servingCount: number) => void
   handleBatchSave: () => Promise<void>
   openCreateDialog: () => void
-  submitFoodForm: (data: CreateFoodData) => Promise<void>
+  /** 自訂新增的表單能不能一併附代表圖片（有 FOOD_LIB＋FILES 權限且走線上建立） */
+  canAttachFoodImage: ComputedRef<boolean>
+  /** imageFile：自訂新增時一併選的代表圖片，建立成功後綁到公開根項目 */
+  submitFoodForm: (data: CreateFoodData, imageFile?: File | null) => Promise<void>
 }
 
 export function useDietLogManagerFlow(
@@ -72,6 +76,15 @@ export function useDietLogManagerFlow(
     openCreate,
     submitForm: onlineSubmitForm,
   } = useFoodList()
+
+  const { uploadImage } = useFoodImageUpload(onlineFoodList)
+  const { canAttachImageOnCreate: canAttachFoodImage, attachImageToCreated } =
+    useCatalogCreateImageAttach({
+      moduleCode: SystemModuleCode.FOOD_LIB,
+      isLocalCreate: () => shouldUseLocalMirror.value,
+      uploadImage,
+      refresh: onlineFetchFoods,
+    })
 
   // 本機優先分流：離線挑選食物（案例 A）直接查本地目錄快取，不打 API。比照
   // ExerciseSelectorDrawer.vue 的做法，關鍵字搜尋/部位快篩共用 keyword 欄位是既有 API contract 限制。
@@ -227,12 +240,15 @@ export function useDietLogManagerFlow(
     }
     onlineChangePage(page)
   }
-  const submitForm = async (data: CreateFoodData): Promise<void> => {
+  const submitForm = async (data: CreateFoodData, imageFile?: File | null): Promise<void> => {
     if (shouldUseLocalMirror.value) {
       await localSubmitForm(data)
       return
     }
-    await onlineSubmitForm(data)
+    const created = await onlineSubmitForm(data)
+    if (created && imageFile && canAttachFoodImage.value) {
+      await attachImageToCreated(created, imageFile)
+    }
   }
 
   const {
@@ -339,8 +355,8 @@ export function useDietLogManagerFlow(
     openCreate()
   }
 
-  const submitFoodForm = async (data: CreateFoodData): Promise<void> => {
-    await submitForm(data)
+  const submitFoodForm = async (data: CreateFoodData, imageFile?: File | null): Promise<void> => {
+    await submitForm(data, imageFile)
   }
 
   onBeforeUnmount(() => {
@@ -373,6 +389,7 @@ export function useDietLogManagerFlow(
     updateBasketServing,
     handleBatchSave,
     openCreateDialog,
+    canAttachFoodImage,
     submitFoodForm,
   }
 }

@@ -38,6 +38,7 @@ const {
   updateBasketServing,
   handleBatchSave,
   openCreateDialog,
+  canAttachFoodImage,
   submitFoodForm,
 } = useDietLogManagerFlow({
   createBatchLog,
@@ -132,6 +133,7 @@ const handleUpdate = async (id: number, servingCount: number) => {
       :basket-total-calories="basketTotalCalories"
       :is-submitting="isSubmitting"
       :is-form-submitting="isFormSubmitting"
+      :can-attach-food-image="canAttachFoodImage"
       @keyword-input="onKeywordInput"
       @clear-keyword="handleClearKeyword"
       @keyword-chip-select="handleKeywordChipSelect"

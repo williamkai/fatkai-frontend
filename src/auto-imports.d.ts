@@ -124,6 +124,7 @@ declare global {
   const useBodyMetricPage: typeof import('./features/body-metric/composables/useBodyMetricPage').useBodyMetricPage
   const useBodyMetricSync: typeof import('./features/body-metric/composables/useBodyMetricSync').useBodyMetricSync
   const useCatalogCanDelete: typeof import('./composables/useCatalogCanDelete').useCatalogCanDelete
+  const useCatalogCreateImageAttach: typeof import('./composables/useCatalogCreateImageAttach').useCatalogCreateImageAttach
   const useCatalogImageUpload: typeof import('./composables/useCatalogImageUpload').useCatalogImageUpload
   const useCatalogLibraryPage: typeof import('./composables/useCatalogLibraryPage').useCatalogLibraryPage
   const useCatalogUploadPermission: typeof import('./composables/useCatalogUploadPermission').useCatalogUploadPermission
@@ -177,6 +178,10 @@ declare global {
   const useGuidePageFlow: typeof import('./features/home/composables/useGuidePageFlow').useGuidePageFlow
   const useHomeHubSections: typeof import('./features/home/composables/useHomeHubSections').useHomeHubSections
   const useId: typeof import('vue').useId
+  const useImageTransformCreate: typeof import('./features/image-transform/composables/useImageTransformCreate').useImageTransformCreate
+  const useImageTransformDetail: typeof import('./features/image-transform/composables/useImageTransformDetail').useImageTransformDetail
+  const useImageTransformList: typeof import('./features/image-transform/composables/useImageTransformList').useImageTransformList
+  const useImageTransformPoller: typeof import('./features/image-transform/composables/useImageTransformPoller').useImageTransformPoller
   const useLifeCalculatorGranularity: typeof import('./features/life-calculator/composables/useLifeCalculatorGranularity').useLifeCalculatorGranularity
   const useLifeCalculatorPeople: typeof import('./features/life-calculator/composables/useLifeCalculatorPeople').useLifeCalculatorPeople
   const useLifeGoals: typeof import('./features/life-calculator/composables/useLifeGoals').useLifeGoals
@@ -245,6 +250,9 @@ declare global {
   // @ts-ignore
   export type { BasePaginationParams, BaseApi, UseBaseListReturn } from './composables/useBaseList'
   import('./composables/useBaseList')
+  // @ts-ignore
+  export type { CatalogCreatedItem, UseCatalogCreateImageAttachOptions, UseCatalogCreateImageAttachReturn } from './composables/useCatalogCreateImageAttach'
+  import('./composables/useCatalogCreateImageAttach')
   // @ts-ignore
   export type { CatalogImageUploadableItem, UseCatalogImageUploadOptions, UseCatalogImageUploadReturn } from './composables/useCatalogImageUpload'
   import('./composables/useCatalogImageUpload')
@@ -461,6 +469,18 @@ declare global {
   // @ts-ignore
   export type { GuideModuleCtaKind, GuideModuleCta, UseSiteGuideModuleCtaReturn } from './features/home/composables/useSiteGuide'
   import('./features/home/composables/useSiteGuide')
+  // @ts-ignore
+  export type { UseImageTransformCreateReturn } from './features/image-transform/composables/useImageTransformCreate'
+  import('./features/image-transform/composables/useImageTransformCreate')
+  // @ts-ignore
+  export type { UseImageTransformDetailReturn } from './features/image-transform/composables/useImageTransformDetail'
+  import('./features/image-transform/composables/useImageTransformDetail')
+  // @ts-ignore
+  export type { UseImageTransformListReturn } from './features/image-transform/composables/useImageTransformList'
+  import('./features/image-transform/composables/useImageTransformList')
+  // @ts-ignore
+  export type { UseImageTransformPollerReturn } from './features/image-transform/composables/useImageTransformPoller'
+  import('./features/image-transform/composables/useImageTransformPoller')
   // @ts-ignore
   export type { UseLifeCalculatorGranularityReturn } from './features/life-calculator/composables/useLifeCalculatorGranularity'
   import('./features/life-calculator/composables/useLifeCalculatorGranularity')

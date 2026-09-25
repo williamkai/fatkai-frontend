@@ -22,6 +22,8 @@ export interface CatalogLibraryItem {
   client_uuid: string
   name: string
   updated_at?: string | null
+  /** 私人 fork 指向的公開根項目；公開根項目本身為 null */
+  parent_id: number | null
 }
 
 export interface CatalogLibraryQuery {
@@ -48,7 +50,8 @@ export interface CatalogLibraryOnlineList<TItem, TQuery, TCreate> {
   isFormSubmitting: Ref<boolean>
   openCreate: () => void
   openEdit: (item: TItem) => void
-  submitForm: (data: TCreate) => Promise<void>
+  /** 新增成功回傳建立結果（私人 fork），編輯或失敗回傳 null */
+  submitForm: (data: TCreate) => Promise<TItem | null>
 }
 
 export interface CatalogLibraryMessages {
@@ -109,7 +112,8 @@ export interface UseCatalogLibraryPageReturn<TItem, TQuery, TCreate> {
   isFormSubmitting: ComputedRef<boolean>
   openCreate: () => void
   openEdit: (item: TItem) => void
-  submitForm: (data: TCreate) => Promise<void>
+  /** imageFile：新增時一併選的代表圖片，只在 canAttachImageOnCreate 為 true 時才會處理 */
+  submitForm: (data: TCreate, imageFile?: File | null) => Promise<void>
   isLocallyDeletable: (clientUuid: string) => boolean
   localDeleteVisibility: (clientUuid: string) => boolean | undefined
   isOnline: Ref<boolean>
@@ -118,6 +122,9 @@ export interface UseCatalogLibraryPageReturn<TItem, TQuery, TCreate> {
   shouldReadLocalMirror: ComputedRef<boolean>
   syncNow: () => Promise<void>
   canUploadImage: (clientUuid: string) => boolean
+  /** 新增表單能不能一併選代表圖片：要有上傳權限，且這次新增會走線上建立（本機優先模式建的是
+   *  本機草稿，還沒有伺服器 id 可以綁圖片） */
+  canAttachImageOnCreate: ComputedRef<boolean>
   isUploadingImage: Ref<boolean>
   uploadingItemId: Ref<number | null>
   handleUploadImage: (id: number, file: File) => Promise<void>
@@ -363,12 +370,15 @@ export function useCatalogLibraryPage<
    *  openEdit）；線上送出成功後（線上清單 composable 的 submitForm 只在成功時才把 showFormDialog
    *  設 false）直接把結果 patch 回本機鏡像那一列，不用再多打一次同步 API。本機草稿
    *  （editingItem.value.id 為負，即 localIdFromClientUuid 產生的合成 id）走本機編輯。 */
-  const submitForm = async (data: TCreate): Promise<void> => {
+  const submitForm = async (data: TCreate, imageFile?: File | null): Promise<void> => {
     if (!editingItem.value) {
       if (shouldUseLocalMirror.value) {
         await localSubmitForm(data)
-      } else {
-        await online.submitForm(data)
+        return
+      }
+      const created = await online.submitForm(data)
+      if (created && imageFile && canAttachImageOnCreate.value) {
+        await attachImageToCreated(created, imageFile)
       }
       return
     }
@@ -418,6 +428,24 @@ export function useCatalogLibraryPage<
     }
   }
 
+  const { canAttachImageOnCreate, attachImageToCreated: attachImage } = useCatalogCreateImageAttach(
+    {
+      moduleCode: options.moduleCode,
+      isLocalCreate: () => shouldUseLocalMirror.value,
+      uploadImage,
+      refresh: online.fetch,
+    },
+  )
+  /** 新增後綁定代表圖片（流程見 useCatalogCreateImageAttach），上傳期間讓新卡片顯示上傳中動畫 */
+  const attachImageToCreated = async (created: TItem, file: File): Promise<void> => {
+    uploadingItemId.value = created.id
+    try {
+      await attachImage(created, file)
+    } finally {
+      uploadingItemId.value = null
+    }
+  }
+
   onMounted(() => {
     void fetch()
   })
@@ -445,6 +473,7 @@ export function useCatalogLibraryPage<
     shouldReadLocalMirror: shouldUseLocalMirror,
     syncNow: sync.syncNow,
     canUploadImage,
+    canAttachImageOnCreate,
     isUploadingImage,
     uploadingItemId,
     handleUploadImage,

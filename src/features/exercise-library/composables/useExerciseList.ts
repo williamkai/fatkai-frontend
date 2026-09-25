@@ -20,7 +20,8 @@ export interface UseExerciseListReturn {
   fetchExercises: () => Promise<void>
   handleSearch: () => void
   changePage: (page: number) => void
-  createExercise: (data: CreateExerciseData) => Promise<boolean>
+  /** 成功回傳建立結果（後端「建立即分支」回傳的是使用者自己的私人 fork），失敗回傳 null */
+  createExercise: (data: CreateExerciseData) => Promise<ExerciseItem | null>
   updateExercise: (id: number, data: Partial<CreateExerciseData>) => Promise<boolean>
   handleDelete: (id: number) => Promise<boolean | void>
   showFormDialog: Ref<boolean>
@@ -28,7 +29,8 @@ export interface UseExerciseListReturn {
   isFormSubmitting: Ref<boolean>
   openCreate: () => void
   openEdit: (item: ExerciseItem) => void
-  submitForm: (data: CreateExerciseData) => Promise<void>
+  /** 新增成功回傳建立結果（供呼叫端接著綁定代表圖片）；編輯或失敗回傳 null */
+  submitForm: (data: CreateExerciseData) => Promise<ExerciseItem | null>
 }
 
 export function useExerciseList(options?: UseExerciseListOptions): UseExerciseListReturn {
@@ -54,18 +56,18 @@ export function useExerciseList(options?: UseExerciseListOptions): UseExerciseLi
   const editingItem = ref<ExerciseItem | null>(null)
   const isFormSubmitting = ref(false)
 
-  const createExercise = async (data: CreateExerciseData): Promise<boolean> => {
+  const createExercise = async (data: CreateExerciseData): Promise<ExerciseItem | null> => {
     try {
       const response = await exerciseAPI.create(data)
       if (!response.result) {
         ElMessage.error(response.message || '新增失敗')
-        return false
+        return null
       }
       ElMessage.success('新增成功')
-      return true
+      return response.data
     } catch (error: unknown) {
       showComposableApiErrorToast(error, '新增失敗')
-      return false
+      return null
     }
   }
 
@@ -103,17 +105,22 @@ export function useExerciseList(options?: UseExerciseListOptions): UseExerciseLi
     showFormDialog.value = true
   }
 
-  const submitForm = async (data: CreateExerciseData): Promise<void> => {
-    if (isFormSubmitting.value) return
+  const submitForm = async (data: CreateExerciseData): Promise<ExerciseItem | null> => {
+    if (isFormSubmitting.value) return null
     isFormSubmitting.value = true
     try {
-      const ok = editingItem.value?.id
-        ? await updateExercise(editingItem.value.id, data)
-        : await createExercise(data)
-      if (!ok) return
+      const editingId = editingItem.value?.id
+      let created: ExerciseItem | null = null
+      if (editingId) {
+        if (!(await updateExercise(editingId, data))) return null
+      } else {
+        created = await createExercise(data)
+        if (!created) return null
+      }
       showFormDialog.value = false
       editingItem.value = null
       await fetchExercises()
+      return created
     } finally {
       isFormSubmitting.value = false
     }

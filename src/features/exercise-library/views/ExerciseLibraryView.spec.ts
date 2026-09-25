@@ -99,6 +99,7 @@ function createExerciseListState(): UseExerciseLibraryPageReturn {
     shouldReadLocalMirror: computed(() => false),
     syncNow: vi.fn(async (): Promise<void> => undefined),
     canUploadImage: vi.fn(() => false),
+    canAttachImageOnCreate: computed(() => false),
     isUploadingImage: ref(false),
     uploadingExerciseId: ref(null),
     handleUploadImage: vi.fn(async (): Promise<void> => undefined),

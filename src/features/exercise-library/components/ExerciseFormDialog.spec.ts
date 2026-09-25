@@ -86,6 +86,7 @@ describe('ExerciseFormDialog', () => {
           exercise_type: '',
           description: '',
         },
+        null,
       ],
     ])
   })
@@ -102,6 +103,7 @@ describe('ExerciseFormDialog', () => {
           exercise_type: '',
           description: '',
         },
+        null,
       ],
     ])
 

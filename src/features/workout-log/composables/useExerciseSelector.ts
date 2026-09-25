@@ -4,6 +4,7 @@ import { useModuleSyncMode } from '@/offline/mode/useModuleSyncMode'
 import { resolveCatalogScopeClientUuids } from '@/offline/mirror/catalogScope'
 import { SystemModuleCode } from '@/core/types'
 import { useExerciseCatalogSync } from '@/features/exercise-library/composables/useExerciseCatalogSync'
+import { useExerciseImageUpload } from '@/features/exercise-library/composables/useExerciseImageUpload'
 import { mirrorToExerciseItem } from '@/features/exercise-library/offline/mirrorToItem'
 import type { ExerciseCatalogMirrorRecord } from '@/features/exercise-library/offline/types'
 import type {
@@ -21,7 +22,10 @@ export interface UseExerciseSelectorReturn {
   showFormDialog: Ref<boolean>
   openCreate: () => void
   changePage: (page: number) => void
-  submitForm: (data: CreateExerciseData) => Promise<void>
+  /** 自訂新增的表單能不能一併附代表圖片（有 EXERCISE_LIB＋FILES 權限且走線上建立） */
+  canAttachImageOnCreate: ComputedRef<boolean>
+  /** imageFile：自訂新增時一併選的代表圖片，建立成功後綁到公開根項目 */
+  submitForm: (data: CreateExerciseData, imageFile?: File | null) => Promise<void>
   onKeywordInput: (val: string) => void
   handleChipClick: (part: string) => void
   triggerSearch: (immediate?: boolean) => void
@@ -56,6 +60,14 @@ export function useExerciseSelector(visible: Ref<boolean>): UseExerciseSelectorR
     openCreate,
     submitForm: onlineSubmitForm,
   } = useExerciseList()
+
+  const { uploadImage } = useExerciseImageUpload(onlineExerciseList)
+  const { canAttachImageOnCreate, attachImageToCreated } = useCatalogCreateImageAttach({
+    moduleCode: SystemModuleCode.EXERCISE_LIB,
+    isLocalCreate: () => shouldUseLocalMirror.value,
+    uploadImage,
+    refresh: onlineFetchExercises,
+  })
 
   // 本機優先分流：離線挑選動作直接查本地目錄快取，不打 API。
   // 部位快篩／關鍵字搜尋共用 keyword 欄位是既有 API contract 限制，本機這邊沿用同一套語意。
@@ -173,12 +185,15 @@ export function useExerciseSelector(visible: Ref<boolean>): UseExerciseSelectorR
     }
     onlineChangePage(page)
   }
-  const submitForm = async (data: CreateExerciseData): Promise<void> => {
+  const submitForm = async (data: CreateExerciseData, imageFile?: File | null): Promise<void> => {
     if (shouldUseLocalMirror.value) {
       await localSubmitForm(data)
       return
     }
-    await onlineSubmitForm(data)
+    const created = await onlineSubmitForm(data)
+    if (created && imageFile && canAttachImageOnCreate.value) {
+      await attachImageToCreated(created, imageFile)
+    }
   }
 
   const { schedule, flush } = useDebouncedCallback(() => {
@@ -221,6 +236,7 @@ export function useExerciseSelector(visible: Ref<boolean>): UseExerciseSelectorR
     showFormDialog,
     openCreate,
     changePage,
+    canAttachImageOnCreate,
     submitForm,
     onKeywordInput,
     handleChipClick,

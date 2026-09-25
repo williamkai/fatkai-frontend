@@ -16,6 +16,7 @@ interface TestItem {
   name: string
   score: number
   updated_at?: string | null
+  parent_id: number | null
 }
 
 interface TestRecord {
@@ -102,6 +103,7 @@ function mirrorToItem(record: TestRecord): TestItem {
     name: record.name,
     score: record.score,
     updated_at: record.updatedAt,
+    parent_id: null,
   }
 }
 
@@ -120,7 +122,7 @@ function createOnline() {
     isFormSubmitting: ref(false),
     openCreate: vi.fn<() => void>(),
     openEdit: vi.fn<(item: TestItem) => void>(),
-    submitForm: vi.fn<(data: TestCreate) => Promise<void>>().mockResolvedValue(undefined),
+    submitForm: vi.fn<(data: TestCreate) => Promise<TestItem | null>>().mockResolvedValue(null),
   }
 }
 
@@ -487,6 +489,7 @@ describe('useCatalogLibraryPage：本機優先模式的新增／編輯', () => {
     page.online.submitForm.mockImplementation(async () => {
       page.online.showFormDialog.value = false
       page.online.editingItem.value = null
+      return null
     })
 
     page.state.openEdit(firstItem(page.state))
@@ -547,5 +550,86 @@ describe('useCatalogLibraryPage：本機優先模式的圖片上傳', () => {
 
     expect(page.deps.updateImageUrl).not.toHaveBeenCalled()
     expect(page.state.uploadingItemId.value).toBeNull()
+  })
+})
+
+describe('useCatalogLibraryPage：新增時一併綁定代表圖片', () => {
+  const createdFork = (overrides: Partial<TestItem> = {}): TestItem => ({
+    id: 88,
+    client_uuid: 'uuid-new',
+    name: '新項目',
+    score: 3,
+    parent_id: 87,
+    ...overrides,
+  })
+
+  it('線上建立成功後把圖片上傳到公開根項目，並重抓清單', async () => {
+    const page = mountPage()
+    await flushPromises()
+    page.online.fetch.mockClear()
+    page.online.submitForm.mockResolvedValue(createdFork())
+    const file = new File(['x'], 'a.png', { type: 'image/png' })
+
+    expect(page.state.canAttachImageOnCreate.value).toBe(true)
+    await page.state.submitForm({ name: '新項目', score: 3 }, file)
+
+    expect(page.deps.uploadImage).toHaveBeenCalledWith(87, file)
+    expect(page.online.fetch).toHaveBeenCalledTimes(1)
+    expect(page.state.uploadingItemId.value).toBeNull()
+  })
+
+  it('回傳項目沒有 parent_id 時退回上傳到它自己', async () => {
+    const page = mountPage()
+    page.online.submitForm.mockResolvedValue(createdFork({ parent_id: null }))
+
+    await page.state.submitForm({ name: '新項目', score: 3 }, new File(['x'], 'a.png'))
+
+    expect(page.deps.uploadImage).toHaveBeenCalledWith(88, expect.any(File))
+  })
+
+  it('建立失敗或沒選圖片時不上傳', async () => {
+    const page = mountPage()
+    page.online.submitForm.mockResolvedValue(null)
+    await page.state.submitForm({ name: '新項目', score: 3 }, new File(['x'], 'a.png'))
+
+    page.online.submitForm.mockResolvedValue(createdFork())
+    await page.state.submitForm({ name: '新項目', score: 3 }, null)
+
+    expect(page.deps.uploadImage).not.toHaveBeenCalled()
+  })
+
+  it('上傳失敗不重抓清單，已建立的項目保留', async () => {
+    const page = mountPage()
+    await flushPromises()
+    page.online.fetch.mockClear()
+    page.online.submitForm.mockResolvedValue(createdFork())
+    page.deps.uploadImage.mockResolvedValue(null)
+
+    await page.state.submitForm({ name: '新項目', score: 3 }, new File(['x'], 'a.png'))
+
+    expect(page.online.fetch).not.toHaveBeenCalled()
+  })
+
+  it('沒有上傳權限時不能附圖，也不會上傳', async () => {
+    mocks.hasModule.mockReturnValue(false)
+    const page = mountPage()
+    page.online.submitForm.mockResolvedValue(createdFork())
+
+    expect(page.state.canAttachImageOnCreate.value).toBe(false)
+    await page.state.submitForm({ name: '新項目', score: 3 }, new File(['x'], 'a.png'))
+
+    expect(page.deps.uploadImage).not.toHaveBeenCalled()
+  })
+
+  it('本機優先模式建立的是本機草稿，不能附圖', async () => {
+    mocks.shouldUseLocalMirror.value = true
+    const page = mountPage()
+    await flushPromises()
+
+    expect(page.state.canAttachImageOnCreate.value).toBe(false)
+    await page.state.submitForm({ name: '新項目', score: 3 }, new File(['x'], 'a.png'))
+
+    expect(page.online.submitForm).not.toHaveBeenCalled()
+    expect(page.deps.uploadImage).not.toHaveBeenCalled()
   })
 })

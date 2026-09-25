@@ -256,6 +256,7 @@ MainLayout 負責一般功能路由；AdminLayout 負責後台路由；onboardin
 | `BaseChart` | 折線圖與長條圖（配色見同目錄 `chartTheme.ts`） |
 | `BaseDonutChart` | 甜甜圈圖；數值單位由呼叫端的 `value-formatter` 決定 |
 | `BaseDateRangePicker` | 起訖日期選擇器（自動夾齊反向區間）；`bordered=false` 可嵌入既有外框 |
+| `BaseImagePickField` | 表單內的選圖欄位（預覽＋移除），v-model 綁 `File \| null`，選檔 emit `select` 由表單驗證；食物／動作新增表單用來一併附代表圖片 |
 | `BaseImageUploadTrigger` | 目錄卡片／列表的代表圖片選檔入口（`card`／`thumb`／`action`），只 emit `select`，上傳由 composable 處理 |
 
 舊的短別名如 `PageHeader`、`AppLogo`、`ListActions`、`CardActions`、`AppTocList` 已失效，不可再使用。
@@ -269,6 +270,7 @@ MainLayout 負責一般功能路由；AdminLayout 負責後台路由；onboardin
 | `useResponsiveDatePickerPlacement` | 跨 feature 的響應式日期選擇器定位 |
 | `useDebouncedCallback` | 含卸載清理的 debounce 排程 |
 | `useCatalogLibraryPage` | 食物庫／動作庫管理頁的本機優先分流（scope、排序分頁、本機刪除、編輯／上傳分流），feature 以設定物件帶入差異 |
+| `useCatalogCreateImageAttach` | 新增食物／動作時一併附代表圖片：判斷能否附圖，建立成功後上傳到公開根項目；管理頁與飲食／健身紀錄的自訂新增共用 |
 | `useCatalogCanDelete` | 目錄卡片／列表的刪除權限：離線 `localDeletable` 優先，否則管理員或建立者 |
 
 只有在兩個不同的 feature 都要用到時，才把程式碼搬來這裡。

@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils'
-import { defineComponent, h, reactive, ref } from 'vue'
+import { computed, defineComponent, h, reactive, ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BatchCreateDietLogData, MealType } from '../types'
 import { createDietDashboard, createDietLogItem } from '../test/fixtures'
@@ -156,6 +156,7 @@ function managerState(): Record<string, unknown> {
     queryParams: reactive({ keyword: '', page: 1, per_page: 12, scope: 'smart' }),
     removeFromBasket: mocks.removeFromBasket,
     showFormDialog: ref(false),
+    canAttachFoodImage: computed(() => false),
     submitFoodForm: mocks.submitFoodForm,
     totalItems: ref(0),
     updateBasketServing: mocks.updateBasketServing,

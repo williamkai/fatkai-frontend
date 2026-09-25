@@ -37,7 +37,8 @@ export interface UseExerciseLibraryPageReturn {
   isFormSubmitting: Ref<boolean>
   openCreate: () => void
   openEdit: (item: ExerciseItem) => void
-  submitForm: (data: CreateExerciseData) => Promise<void>
+  /** imageFile：新增時一併選的代表圖片，綁到建立後的公開根項目（見 useCatalogLibraryPage） */
+  submitForm: (data: CreateExerciseData, imageFile?: File | null) => Promise<void>
   /** 離線模式下這筆能不能在本機直接刪除（從未推送過、且沒有本機訓練紀錄在用）；線上模式一律 false，
    *  由元件自己的 canDelete（creator/admin）判斷 */
   isLocallyDeletable: (clientUuid: string) => boolean
@@ -57,6 +58,8 @@ export interface UseExerciseLibraryPageReturn {
    *  不行（本機草稿沒有真正的伺服器 id，上傳這個動作本質上需要連線打 API）。逐筆判斷，用法比照
    *  localDeleteVisibility：`canUploadImage(item.client_uuid)`。 */
   canUploadImage: (clientUuid: string) => boolean
+  /** 新增表單能不能一併選代表圖片（有上傳權限且走線上建立） */
+  canAttachImageOnCreate: ComputedRef<boolean>
   isUploadingImage: Ref<boolean>
   /** 目前正在上傳圖片的 item.id；不是這筆就顯示成靜態上傳圖示，是這筆才顯示上傳中動畫 */
   uploadingExerciseId: Ref<number | null>
@@ -135,6 +138,7 @@ export function useExerciseLibraryPage(): UseExerciseLibraryPageReturn {
     shouldReadLocalMirror: page.shouldReadLocalMirror,
     syncNow: page.syncNow,
     canUploadImage: page.canUploadImage,
+    canAttachImageOnCreate: page.canAttachImageOnCreate,
     isUploadingImage: page.isUploadingImage,
     uploadingExerciseId: page.uploadingItemId,
     handleUploadImage: page.handleUploadImage,

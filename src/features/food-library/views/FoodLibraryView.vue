@@ -14,6 +14,7 @@ const {
   openCreate,
   openEdit,
   submitForm,
+  canAttachImageOnCreate,
   localDeleteVisibility,
   isOnline,
   isPwaStandalone,
@@ -138,6 +139,7 @@ const viewMode = ref<'grid' | 'list'>('grid')
       v-model="showFormDialog"
       :edit-data="editingFood"
       :loading="isFormSubmitting"
+      :can-attach-image="canAttachImageOnCreate"
       @submit="submitForm"
     />
 

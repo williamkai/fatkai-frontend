@@ -30,6 +30,7 @@ const {
   openCreate,
   changePage,
   submitForm,
+  canAttachImageOnCreate,
   onKeywordInput,
   handleChipClick,
   triggerSearch,
@@ -206,6 +207,7 @@ const close = (): void => {
       v-model="showFormDialog"
       :edit-data="null"
       :loading="isFormSubmitting"
+      :can-attach-image="canAttachImageOnCreate"
       @submit="submitForm"
     />
   </el-drawer>
