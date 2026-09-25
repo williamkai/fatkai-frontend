@@ -22,4 +22,9 @@ describe('splitFoodNameDisplay', () => {
       suffix: '',
     })
   })
+
+  it('後綴太長時不拆，交給整段換行顯示', () => {
+    const name = '便當(字長度問題字長度問題字長度問題字長度問題)'
+    expect(splitFoodNameDisplay(name)).toEqual({ main: name, suffix: '' })
+  })
 })

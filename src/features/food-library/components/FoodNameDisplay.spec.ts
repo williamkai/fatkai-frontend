@@ -28,4 +28,15 @@ describe('FoodNameDisplay', () => {
     expect(labels).toHaveLength(1)
     expect(label.text()).toBe('超長食物名稱')
   })
+
+  it('後綴太長時整段顯示並可換行，不會撐出容器', () => {
+    const name = '便當(字長度問題字長度問題字長度問題字長度問題)'
+    const wrapper = mount(FoodNameDisplay, { props: { name } })
+
+    const labels = wrapper.findAll('span')
+    expect(labels).toHaveLength(1)
+    expect(labels[0]?.text()).toBe(name)
+    expect(labels[0]?.classes()).toEqual(expect.arrayContaining(['line-clamp-2', 'wrap-anywhere']))
+    expect(wrapper.attributes('title')).toBe(name)
+  })
 })
