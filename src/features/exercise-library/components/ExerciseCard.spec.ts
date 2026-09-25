@@ -1,6 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import BaseImageUploadTrigger from '@/components/Base/BaseImageUploadTrigger.vue'
 import { createExercise } from '../test/fixtures'
 import ExerciseCard from './ExerciseCard.vue'
 
@@ -42,6 +43,7 @@ function mountCard(exercise = createExercise()) {
   return mount(ExerciseCard, {
     props: { exercise },
     global: {
+      components: { BaseImageUploadTrigger },
       stubs: {
         BaseCard: PassthroughStub,
         BaseCardActions: BaseCardActionsStub,
@@ -108,6 +110,7 @@ describe('ExerciseCard', () => {
       return mount(ExerciseCard, {
         props: { exercise: createExercise(overrides), canUploadImage: true, ...props },
         global: {
+          components: { BaseImageUploadTrigger },
           stubs: {
             BaseCard: PassthroughStub,
             BaseCardActions: BaseCardActionsStub,

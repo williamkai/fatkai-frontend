@@ -53,28 +53,13 @@ const emit = defineEmits<{
   (e: 'upload-image', file: File): void
 }>()
 
-const fileInputRef = ref<HTMLInputElement | null>(null)
-const triggerUpload = (): void => {
-  fileInputRef.value?.click()
-}
-const onFileChange = (event: Event): void => {
-  const target = event.target as HTMLInputElement
-  const file = target.files?.[0]
-  if (file) emit('upload-image', file)
-  target.value = ''
-}
-
 const gradientClass = computed(() => resolveExercisePartGradient(props.exercise.part))
 const isPrivate = computed(() => !props.exercise.is_public)
 
-const authStore = useAuthStore()
-const canDelete = computed(() => {
-  if (props.localDeletable !== undefined) return props.localDeletable
-  if (authStore.isAdmin) return true
-  const myId = authStore.user?.id
-  const creatorId = props.exercise.creator_id
-  return myId != null && creatorId != null && creatorId === myId
-})
+const canDelete = useCatalogCanDelete(
+  () => props.localDeletable,
+  () => props.exercise.creator_id,
+)
 </script>
 
 <template>
@@ -95,60 +80,14 @@ const canDelete = computed(() => {
         />
         <span v-else>{{ displayIcon }}</span>
 
-        <template v-if="canUploadImage">
-          <!-- sr-only, not `hidden`：display:none 的 file input 在 iOS 已安裝 PWA（standalone）模式下
-               選完照片後常常不會觸發 change，sr-only 讓元素留在 render tree 裡才會穩定觸發 -->
-          <input
-            ref="fileInputRef"
-            type="file"
-            accept="image/*"
-            class="sr-only"
-            @change="onFileChange"
-            @click.stop
-          />
-          <!-- 還沒有自訂圖片（顯示部位圖示）：整塊可點擊上傳，引導設定第一張圖；上傳中強制顯示
-               遮罩＋轉圈圖示，不能只靠 hover 才顯示，手機沒有 hover 狀態會完全看不出在跑 -->
-          <button
-            v-if="!hasCustomImage"
-            type="button"
-            aria-label="上傳代表圖片"
-            title="上傳代表圖片"
-            :disabled="isUploadingImage"
-            @click.stop="triggerUpload"
-            class="absolute inset-0 flex items-center justify-center transition-all disabled:cursor-not-allowed"
-            :class="
-              isUploadingThisImage
-                ? 'bg-black/40 text-white'
-                : 'bg-black/0 hover:bg-black/40 text-transparent hover:text-white'
-            "
-          >
-            <el-icon v-if="isUploadingThisImage" class="text-2xl is-loading"
-              ><i-ep-loading
-            /></el-icon>
-            <el-icon v-else class="text-2xl"><i-ep-upload /></el-icon>
-          </button>
-          <!-- 已有圖片：角落小按鈕，不擋住點擊放大既有圖片的區域；桌面比照編輯/刪除，
-               預設淡出、group-hover 才顯示，手機維持常駐可點；上傳中強制常駐顯示 -->
-          <button
-            v-else
-            type="button"
-            aria-label="更換代表圖片"
-            title="更換代表圖片"
-            :disabled="isUploadingImage"
-            @click.stop="triggerUpload"
-            class="absolute bottom-1 right-1 z-10 p-1.5 bg-white/90 dark:bg-zinc-800/90 text-gray-600 dark:text-gray-300 rounded-full shadow-sm hover:shadow-md hover:text-indigo-600 dark:hover:text-indigo-400 border border-gray-100 dark:border-zinc-700 transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
-            :class="
-              isUploadingThisImage
-                ? 'opacity-100'
-                : 'opacity-100 md:opacity-0 md:group-hover:opacity-100'
-            "
-          >
-            <el-icon v-if="isUploadingThisImage" class="text-sm is-loading"
-              ><i-ep-loading
-            /></el-icon>
-            <el-icon v-else class="text-sm"><i-ep-upload /></el-icon>
-          </button>
-        </template>
+        <BaseImageUploadTrigger
+          v-if="canUploadImage"
+          variant="card"
+          :has-image="hasCustomImage"
+          :disabled="isUploadingImage"
+          :loading="isUploadingThisImage"
+          @select="emit('upload-image', $event)"
+        />
       </div>
 
       <div class="absolute top-3 left-3 right-3 flex items-start gap-2">

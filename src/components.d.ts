@@ -31,6 +31,7 @@ declare module 'vue' {
     BaseDonutChart: typeof import('./components/Base/BaseDonutChart.vue')['default']
     BaseEmptyState: typeof import('./components/Base/BaseEmptyState.vue')['default']
     BaseFormDialog: typeof import('./components/Base/BaseFormDialog.vue')['default']
+    BaseImageUploadTrigger: typeof import('./components/Base/BaseImageUploadTrigger.vue')['default']
     BaseListActions: typeof import('./components/Base/BaseListActions.vue')['default']
     BaseListItem: typeof import('./components/Base/BaseListItem.vue')['default']
     BaseListToolbar: typeof import('./components/Base/BaseListToolbar.vue')['default']

@@ -123,7 +123,9 @@ declare global {
   const useBodyMetric: typeof import('./features/body-metric/composables/useBodyMetric').useBodyMetric
   const useBodyMetricPage: typeof import('./features/body-metric/composables/useBodyMetricPage').useBodyMetricPage
   const useBodyMetricSync: typeof import('./features/body-metric/composables/useBodyMetricSync').useBodyMetricSync
+  const useCatalogCanDelete: typeof import('./composables/useCatalogCanDelete').useCatalogCanDelete
   const useCatalogImageUpload: typeof import('./composables/useCatalogImageUpload').useCatalogImageUpload
+  const useCatalogLibraryPage: typeof import('./composables/useCatalogLibraryPage').useCatalogLibraryPage
   const useCatalogUploadPermission: typeof import('./composables/useCatalogUploadPermission').useCatalogUploadPermission
   const useChatRoom: typeof import('./features/chat/composables/useChatRoom').useChatRoom
   const useChatRoomList: typeof import('./features/chat/composables/useChatRoomList').useChatRoomList
@@ -161,6 +163,7 @@ declare global {
   const useFinanceGoalPageFlow: typeof import('./features/finance/composables/useFinanceGoalPageFlow').useFinanceGoalPageFlow
   const useFinanceGoalSync: typeof import('./features/finance/composables/useFinanceGoalSync').useFinanceGoalSync
   const useFinanceGoals: typeof import('./features/finance/composables/useFinanceGoals').useFinanceGoals
+  const useFinanceManualSync: typeof import('./features/finance/composables/useFinanceManualSync').useFinanceManualSync
   const useFinancePrivacy: typeof import('./features/finance/composables/useFinancePrivacy').useFinancePrivacy
   const useFinanceReports: typeof import('./features/finance/composables/useFinanceReports').useFinanceReports
   const useFinanceTransactionPageFlow: typeof import('./features/finance/composables/useFinanceTransactionPageFlow').useFinanceTransactionPageFlow
@@ -245,6 +248,9 @@ declare global {
   // @ts-ignore
   export type { CatalogImageUploadableItem, UseCatalogImageUploadOptions, UseCatalogImageUploadReturn } from './composables/useCatalogImageUpload'
   import('./composables/useCatalogImageUpload')
+  // @ts-ignore
+  export type { CatalogLibraryItem, CatalogLibraryQuery, CatalogLibraryOnlineList, CatalogLibraryMessages, UseCatalogLibraryPageOptions, UseCatalogLibraryPageReturn } from './composables/useCatalogLibraryPage'
+  import('./composables/useCatalogLibraryPage')
   // @ts-ignore
   export type { UseDebouncedCallbackOptions, UseDebouncedCallbackReturn } from './composables/useDebouncedCallback'
   import('./composables/useDebouncedCallback')
@@ -413,6 +419,9 @@ declare global {
   // @ts-ignore
   export type { UseFinanceGoalsOptions, UseFinanceGoalsReturn } from './features/finance/composables/useFinanceGoals'
   import('./features/finance/composables/useFinanceGoals')
+  // @ts-ignore
+  export type { FinanceManualSyncEntry, UseFinanceManualSyncReturn } from './features/finance/composables/useFinanceManualSync'
+  import('./features/finance/composables/useFinanceManualSync')
   // @ts-ignore
   export type { UseFinancePrivacyReturn } from './features/finance/composables/useFinancePrivacy'
   import('./features/finance/composables/useFinancePrivacy')

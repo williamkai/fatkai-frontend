@@ -45,25 +45,10 @@ const emit = defineEmits<{
   (e: 'upload-image', file: File): void
 }>()
 
-const fileInputRef = ref<HTMLInputElement | null>(null)
-const triggerUpload = (): void => {
-  fileInputRef.value?.click()
-}
-const onFileChange = (event: Event): void => {
-  const target = event.target as HTMLInputElement
-  const file = target.files?.[0]
-  if (file) emit('upload-image', file)
-  target.value = ''
-}
-
-const authStore = useAuthStore()
-const canDelete = computed(() => {
-  if (props.localDeletable !== undefined) return props.localDeletable
-  if (authStore.isAdmin) return true
-  const myId = authStore.user?.id
-  const creatorId = props.food.creator_id
-  return myId != null && creatorId != null && creatorId === myId
-})
+const canDelete = useCatalogCanDelete(
+  () => props.localDeletable,
+  () => props.food.creator_id,
+)
 
 const caloriesColor = (cal: number) => {
   if (cal > 500) return 'text-red-500'
@@ -89,39 +74,14 @@ const caloriesColor = (cal: number) => {
         />
         <span v-else>{{ displayIcon }}</span>
 
-        <template v-if="canUploadImage">
-          <!-- sr-only, not `hidden`：display:none 的 file input 在 iOS 已安裝 PWA（standalone）模式下
-               選完照片後常常不會觸發 change，sr-only 讓元素留在 render tree 裡才會穩定觸發 -->
-          <input
-            ref="fileInputRef"
-            type="file"
-            accept="image/*"
-            class="sr-only"
-            @change="onFileChange"
-            @click.stop
-          />
-          <!-- 還沒有自訂圖片（顯示預設圖示）：整塊可點擊上傳，引導設定第一張圖；上傳中強制顯示
-               遮罩＋轉圈圖示，不能只靠 hover 才顯示，手機沒有 hover 狀態會完全看不出在跑 -->
-          <button
-            v-if="!hasCustomImage"
-            type="button"
-            aria-label="上傳代表圖片"
-            title="上傳代表圖片"
-            :disabled="isUploadingImage"
-            @click.stop="triggerUpload"
-            class="absolute inset-0 flex items-center justify-center transition-all disabled:cursor-not-allowed"
-            :class="
-              isUploadingThisImage
-                ? 'bg-black/40 text-white'
-                : 'bg-black/0 hover:bg-black/40 text-transparent hover:text-white'
-            "
-          >
-            <el-icon v-if="isUploadingThisImage" class="text-xs is-loading"
-              ><i-ep-loading
-            /></el-icon>
-            <el-icon v-else class="text-xs"><i-ep-upload /></el-icon>
-          </button>
-        </template>
+        <BaseImageUploadTrigger
+          v-if="canUploadImage"
+          variant="thumb"
+          :has-image="hasCustomImage"
+          :disabled="isUploadingImage"
+          :loading="isUploadingThisImage"
+          @select="emit('upload-image', $event)"
+        />
       </div>
     </template>
 
@@ -156,22 +116,14 @@ const caloriesColor = (cal: number) => {
       <div
         class="flex items-center gap-1 transition-opacity duration-200 opacity-100 md:opacity-0 md:group-hover:opacity-100"
       >
-        <!-- 一律顯示，不受有無圖片影響：有圖時是獨立按鈕（不疊在小頭像上擋住點擊放大），
-             沒圖時跟頭像本身的可點擊上傳並存，兩種入口都能用，版位也不會因為有沒有圖而跳動 -->
-        <button
+        <BaseImageUploadTrigger
           v-if="canUploadImage"
-          type="button"
-          :aria-label="hasCustomImage ? '更換代表圖片' : '上傳代表圖片'"
-          :title="hasCustomImage ? '更換代表圖片' : '上傳代表圖片'"
+          variant="action"
+          :has-image="hasCustomImage"
           :disabled="isUploadingImage"
-          @click.stop="triggerUpload"
-          class="p-2 text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-zinc-700 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          <el-icon v-if="isUploadingThisImage" :size="16" class="is-loading"
-            ><i-ep-loading
-          /></el-icon>
-          <el-icon v-else :size="16"><i-ep-upload /></el-icon>
-        </button>
+          :loading="isUploadingThisImage"
+          @select="emit('upload-image', $event)"
+        />
         <BaseListActions
           :show-delete="canDelete"
           @edit="emit('edit', food)"
