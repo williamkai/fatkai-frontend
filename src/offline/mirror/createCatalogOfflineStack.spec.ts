@@ -174,6 +174,78 @@ describe('createCatalogOfflineStack', () => {
     })
   })
 
+  describe('createOnlineFirst', () => {
+    it('成功：payload 帶 client_uuid，直接寫成 synced 列並帶入伺服器回傳欄位', async () => {
+      const stack = buildStack()
+      mocks.create.mockResolvedValue({
+        result: true,
+        data: { id: 42, is_public: false, parent_id: 7, updated_at: '2026-03-02T00:00:00Z' },
+      })
+
+      const result = await stack.createOnlineFirst(INPUT)
+
+      expect(result.status).toBe('synced')
+      if (result.status !== 'synced') return
+      expect(mocks.create).toHaveBeenCalledWith({
+        name: '測試草稿',
+        client_uuid: result.record.clientUuid,
+      })
+      expect(await offlineDb.foodCatalogMirror.get(result.record.clientUuid)).toMatchObject({
+        syncStatus: 'synced',
+        serverId: 42,
+        isPublic: false,
+        parentId: 7,
+        updatedAt: '2026-03-02T00:00:00Z',
+        name: '測試草稿',
+      })
+    })
+
+    it('連不上伺服器（status 0／閘道 503）：改存同一個 clientUuid 的本機草稿', async () => {
+      const stack = buildStack()
+      for (const status of [0, 503]) {
+        mocks.create.mockRejectedValueOnce(
+          new AppError({ message: '斷線', code: 'UNKNOWN', status, handled: false }),
+        )
+
+        const result = await stack.createOnlineFirst(INPUT)
+
+        expect(result.status).toBe('draft')
+        if (result.status !== 'draft') return
+        const sent = mocks.create.mock.lastCall?.[0] as { client_uuid: string }
+        expect(sent.client_uuid).toBe(result.record.clientUuid)
+        expect(await offlineDb.foodCatalogMirror.get(result.record.clientUuid)).toMatchObject({
+          syncStatus: 'pending_create',
+          serverId: null,
+        })
+      }
+    })
+
+    it('伺服器拒絕（4xx 或 result: false）：回傳 rejected，本機不寫入任何列', async () => {
+      const stack = buildStack()
+      const validationError = new AppError({
+        message: '資料格式錯誤',
+        code: 'VALIDATION_ERROR',
+        status: 422,
+        handled: true,
+      })
+      mocks.create.mockRejectedValueOnce(validationError)
+      expect(await stack.createOnlineFirst(INPUT)).toEqual({
+        status: 'rejected',
+        error: validationError,
+      })
+
+      mocks.create.mockResolvedValueOnce({ result: false, message: '名稱重複', data: null })
+      const result = await stack.createOnlineFirst(INPUT)
+      expect(result.status).toBe('rejected')
+      if (result.status !== 'rejected') return
+      expect(result.error).toBeInstanceOf(AppError)
+      expect((result.error as AppError).message).toBe('名稱重複')
+      expect((result.error as AppError).handled).toBe(false)
+
+      expect(await offlineDb.foodCatalogMirror.count()).toBe(0)
+    })
+  })
+
   describe('push queue', () => {
     it('pushDraft 成功後標記 synced 並帶入伺服器回傳欄位', async () => {
       const stack = buildStack()

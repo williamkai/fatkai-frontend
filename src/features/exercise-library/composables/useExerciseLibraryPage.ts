@@ -107,7 +107,7 @@ export function useExerciseLibraryPage(): UseExerciseLibraryPageReturn {
         : null,
     createImageUpload: useExerciseImageUpload,
     messages: {
-      created: '動作已新增（本機儲存，未同步）',
+      itemLabel: '動作',
       updated: '動作已更新（本機儲存，未同步）',
       cannotDeleteLocally: '這個動作已同步或正被本機訓練紀錄使用，離線狀態下無法刪除，請連線後再試',
       syncedDuringConfirm: '這個動作已同步，離線狀態下無法刪除，請連線後再試',

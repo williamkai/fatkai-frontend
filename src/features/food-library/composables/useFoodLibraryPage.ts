@@ -120,7 +120,7 @@ export function useFoodLibraryPage(): UseFoodLibraryPageReturn {
         : null,
     createImageUpload: useFoodImageUpload,
     messages: {
-      created: '食物已新增（本機儲存，未同步）',
+      itemLabel: '食物',
       updated: '食物已更新（本機儲存，未同步）',
       cannotDeleteLocally: '這筆食物已同步或正被本機飲食紀錄使用，離線狀態下無法刪除，請連線後再試',
       syncedDuringConfirm: '這筆食物已同步，離線狀態下無法刪除，請連線後再試',

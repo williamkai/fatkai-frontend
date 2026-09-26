@@ -5,6 +5,7 @@ import { resolveCatalogScopeClientUuids } from '@/offline/mirror/catalogScope'
 import { SystemModuleCode } from '@/core/types'
 import { useFoodCatalogSync } from '@/features/food-library/composables/useFoodCatalogSync'
 import { useFoodImageUpload } from '@/features/food-library/composables/useFoodImageUpload'
+import { updateImageUrl } from '@/features/food-library/offline/mirrorRepository'
 import { mirrorToFoodItem } from '@/features/food-library/offline/mirrorToItem'
 import type { FoodCatalogMirrorRecord } from '@/features/food-library/offline/types'
 import type { FoodItem, FoodQueryParams, CreateFoodData } from '@/features/food-library/types'
@@ -43,7 +44,7 @@ export interface UseDietLogManagerFlowReturn {
   updateBasketServing: (index: number, servingCount: number) => void
   handleBatchSave: () => Promise<void>
   openCreateDialog: () => void
-  /** 自訂新增的表單能不能一併附代表圖片（有 FOOD_LIB＋FILES 權限且走線上建立） */
+  /** 自訂新增的表單能不能一併附代表圖片（有 FOOD_LIB＋FILES 權限，且這次新增會先打 API） */
   canAttachFoodImage: ComputedRef<boolean>
   /** imageFile：自訂新增時一併選的代表圖片，建立成功後綁到公開根項目 */
   submitFoodForm: (data: CreateFoodData, imageFile?: File | null) => Promise<void>
@@ -78,10 +79,18 @@ export function useDietLogManagerFlow(
   } = useFoodList()
 
   const { uploadImage } = useFoodImageUpload(onlineFoodList)
+  const { canCreateOnline, createLocalFirst } = useCatalogLocalFirstCreate({
+    moduleCode: SystemModuleCode.FOOD_LIB,
+    itemLabel: '食物',
+    createOffline: foodSync.createOffline,
+    createOnlineFirst: foodSync.createOnlineFirst,
+    uploadImage,
+    updateImageUrl,
+  })
   const { canAttachImageOnCreate: canAttachFoodImage, attachImageToCreated } =
     useCatalogCreateImageAttach({
       moduleCode: SystemModuleCode.FOOD_LIB,
-      isLocalCreate: () => shouldUseLocalMirror.value,
+      isLocalCreate: () => shouldUseLocalMirror.value && !canCreateOnline.value,
       uploadImage,
       refresh: onlineFetchFoods,
     })
@@ -173,10 +182,11 @@ export function useDietLogManagerFlow(
   const localChangePage = (page: number): void => {
     localQueryParams.page = page
   }
-  const localSubmitForm = async (data: CreateFoodData): Promise<void> => {
+  /** 本機優先模式的新增：連線正常先打 API（可一併附圖），離線才存本機草稿，見 useCatalogLocalFirstCreate */
+  const localSubmitForm = async (data: CreateFoodData, imageFile?: File | null): Promise<void> => {
     localFormSubmitting.value = true
     try {
-      await foodSync.createOffline({
+      const input = {
         name: data.name,
         brand: data.brand ?? null,
         description: data.description ?? null,
@@ -192,10 +202,11 @@ export function useDietLogManagerFlow(
         sugar: data.sugar ?? null,
         fiber: data.fiber ?? null,
         sodium: data.sodium ?? null,
-      })
+      }
+      const created = await createLocalFirst(input, canAttachFoodImage.value ? imageFile : null)
+      if (!created) return
       showFormDialog.value = false
       await refreshLocal()
-      ElMessage.success('食物已新增（本機儲存，未同步）')
     } finally {
       localFormSubmitting.value = false
     }
@@ -242,7 +253,7 @@ export function useDietLogManagerFlow(
   }
   const submitForm = async (data: CreateFoodData, imageFile?: File | null): Promise<void> => {
     if (shouldUseLocalMirror.value) {
-      await localSubmitForm(data)
+      await localSubmitForm(data, imageFile)
       return
     }
     const created = await onlineSubmitForm(data)

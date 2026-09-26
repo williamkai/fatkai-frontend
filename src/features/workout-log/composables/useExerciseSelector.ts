@@ -5,6 +5,7 @@ import { resolveCatalogScopeClientUuids } from '@/offline/mirror/catalogScope'
 import { SystemModuleCode } from '@/core/types'
 import { useExerciseCatalogSync } from '@/features/exercise-library/composables/useExerciseCatalogSync'
 import { useExerciseImageUpload } from '@/features/exercise-library/composables/useExerciseImageUpload'
+import { updateImageUrl } from '@/features/exercise-library/offline/mirrorRepository'
 import { mirrorToExerciseItem } from '@/features/exercise-library/offline/mirrorToItem'
 import type { ExerciseCatalogMirrorRecord } from '@/features/exercise-library/offline/types'
 import type {
@@ -22,7 +23,7 @@ export interface UseExerciseSelectorReturn {
   showFormDialog: Ref<boolean>
   openCreate: () => void
   changePage: (page: number) => void
-  /** 自訂新增的表單能不能一併附代表圖片（有 EXERCISE_LIB＋FILES 權限且走線上建立） */
+  /** 自訂新增的表單能不能一併附代表圖片（有 EXERCISE_LIB＋FILES 權限，且這次新增會先打 API） */
   canAttachImageOnCreate: ComputedRef<boolean>
   /** imageFile：自訂新增時一併選的代表圖片，建立成功後綁到公開根項目 */
   submitForm: (data: CreateExerciseData, imageFile?: File | null) => Promise<void>
@@ -62,9 +63,17 @@ export function useExerciseSelector(visible: Ref<boolean>): UseExerciseSelectorR
   } = useExerciseList()
 
   const { uploadImage } = useExerciseImageUpload(onlineExerciseList)
+  const { canCreateOnline, createLocalFirst } = useCatalogLocalFirstCreate({
+    moduleCode: SystemModuleCode.EXERCISE_LIB,
+    itemLabel: '動作',
+    createOffline: exerciseSync.createOffline,
+    createOnlineFirst: exerciseSync.createOnlineFirst,
+    uploadImage,
+    updateImageUrl,
+  })
   const { canAttachImageOnCreate, attachImageToCreated } = useCatalogCreateImageAttach({
     moduleCode: SystemModuleCode.EXERCISE_LIB,
-    isLocalCreate: () => shouldUseLocalMirror.value,
+    isLocalCreate: () => shouldUseLocalMirror.value && !canCreateOnline.value,
     uploadImage,
     refresh: onlineFetchExercises,
   })
@@ -129,18 +138,23 @@ export function useExerciseSelector(visible: Ref<boolean>): UseExerciseSelectorR
   const localChangePage = (page: number): void => {
     localQueryParams.page = page
   }
-  const localSubmitForm = async (data: CreateExerciseData): Promise<void> => {
+  /** 本機優先模式的新增：連線正常先打 API（可一併附圖），離線才存本機草稿，見 useCatalogLocalFirstCreate */
+  const localSubmitForm = async (
+    data: CreateExerciseData,
+    imageFile?: File | null,
+  ): Promise<void> => {
     localFormSubmitting.value = true
     try {
-      await exerciseSync.createOffline({
+      const input = {
         name: data.name,
         part: data.part ?? null,
         exerciseType: data.exercise_type ?? null,
         description: data.description ?? null,
-      })
+      }
+      const created = await createLocalFirst(input, canAttachImageOnCreate.value ? imageFile : null)
+      if (!created) return
       showFormDialog.value = false
       await refreshLocal()
-      ElMessage.success('動作已新增（本機儲存，未同步）')
     } finally {
       localFormSubmitting.value = false
     }
@@ -187,7 +201,7 @@ export function useExerciseSelector(visible: Ref<boolean>): UseExerciseSelectorR
   }
   const submitForm = async (data: CreateExerciseData, imageFile?: File | null): Promise<void> => {
     if (shouldUseLocalMirror.value) {
-      await localSubmitForm(data)
+      await localSubmitForm(data, imageFile)
       return
     }
     const created = await onlineSubmitForm(data)

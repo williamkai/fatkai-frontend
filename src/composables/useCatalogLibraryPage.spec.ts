@@ -3,6 +3,7 @@ import { computed, defineComponent, h, reactive, ref, type Ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { SystemModuleCode } from '@/core/types'
+import type { CatalogOnlineFirstResult } from '@/offline/mirror/createCatalogOfflineStack'
 import {
   useCatalogLibraryPage,
   type CatalogLibraryMessages,
@@ -45,7 +46,7 @@ interface TestQuery extends CatalogLibraryQuery {
 }
 
 const MESSAGES: CatalogLibraryMessages = {
-  created: 'created-msg',
+  itemLabel: '項目',
   updated: 'updated-msg',
   cannotDeleteLocally: 'cannot-delete-msg',
   syncedDuringConfirm: 'synced-during-confirm-msg',
@@ -54,6 +55,7 @@ const MESSAGES: CatalogLibraryMessages = {
 
 const mocks = vi.hoisted(() => ({
   shouldUseLocalMirror: { value: false },
+  mode: { value: 'local_only_by_choice' as string },
   authUser: { id: undefined as number | undefined },
   hasModule: vi.fn(),
   confirmAndDelete: vi.fn(),
@@ -62,7 +64,14 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock('@/offline/mode/useModuleSyncMode', () => ({
-  useModuleSyncMode: () => ({ shouldReadLocalMirror: mocks.shouldUseLocalMirror }),
+  useModuleSyncMode: () => ({
+    shouldReadLocalMirror: mocks.shouldUseLocalMirror,
+    mode: mocks.mode,
+  }),
+}))
+
+vi.mock('@/stores/serverAvailability', () => ({
+  useServerAvailabilityStore: () => ({ isServerAvailable: true, markServerUnavailable: vi.fn() }),
 }))
 
 vi.mock('@/stores/auth', () => ({
@@ -137,6 +146,9 @@ function createSync(records: TestRecord[]) {
     listOffline: vi.fn<() => Promise<TestRecord[]>>(async () => records),
     listOfflineByServerIds: vi.fn(),
     createOffline: vi.fn<(input: TestInput) => Promise<TestRecord>>(async () => createRecord()),
+    createOnlineFirst: vi.fn<(input: TestInput) => Promise<CatalogOnlineFirstResult<TestRecord>>>(
+      async () => ({ status: 'synced', record: createRecord() }),
+    ),
     updateOffline: vi
       .fn<(clientUuid: string, fields: Partial<TestInput>) => Promise<void>>()
       .mockResolvedValue(undefined),
@@ -213,6 +225,7 @@ function firstItem(state: Mounted['state']): TestItem {
 beforeEach(() => {
   vi.clearAllMocks()
   mocks.shouldUseLocalMirror.value = false
+  mocks.mode.value = 'local_only_by_choice'
   mocks.authUser.id = undefined
   mocks.hasModule.mockReturnValue(true)
   mocks.confirmAndDelete.mockImplementation(async (run: () => Promise<boolean | void>) => {
@@ -447,7 +460,7 @@ describe('useCatalogLibraryPage：本機優先模式的新增／編輯', () => {
     mocks.shouldUseLocalMirror.value = true
   })
 
-  it('新增走 createOffline（經 feature 欄位映射），關閉對話框並顯示 created', async () => {
+  it('模組未同步時新增走 createOffline（經 feature 欄位映射），關閉對話框並顯示本機儲存提示', async () => {
     const page = mountPage()
     await flushPromises()
     page.online.showFormDialog.value = true
@@ -456,7 +469,7 @@ describe('useCatalogLibraryPage：本機優先模式的新增／編輯', () => {
 
     expect(page.sync.createOffline).toHaveBeenCalledWith({ name: '新項目', score: 7 })
     expect(page.online.showFormDialog.value).toBe(false)
-    expect(mocks.messageSuccess).toHaveBeenCalledWith(MESSAGES.created)
+    expect(mocks.messageSuccess).toHaveBeenCalledWith('項目已新增（本機儲存，未同步）')
     expect(page.online.submitForm).not.toHaveBeenCalled()
     expect(page.state.isFormSubmitting.value).toBe(false)
   })
@@ -621,7 +634,7 @@ describe('useCatalogLibraryPage：新增時一併綁定代表圖片', () => {
     expect(page.deps.uploadImage).not.toHaveBeenCalled()
   })
 
-  it('本機優先模式建立的是本機草稿，不能附圖', async () => {
+  it('本機優先模式且模組未同步時建立的是本機草稿，不能附圖', async () => {
     mocks.shouldUseLocalMirror.value = true
     const page = mountPage()
     await flushPromises()
@@ -630,6 +643,60 @@ describe('useCatalogLibraryPage：新增時一併綁定代表圖片', () => {
     await page.state.submitForm({ name: '新項目', score: 3 }, new File(['x'], 'a.png'))
 
     expect(page.online.submitForm).not.toHaveBeenCalled()
+    expect(page.deps.uploadImage).not.toHaveBeenCalled()
+  })
+})
+
+describe('useCatalogLibraryPage：本機優先模式、連線正常時的線上優先新增', () => {
+  beforeEach(() => {
+    mocks.shouldUseLocalMirror.value = true
+    mocks.mode.value = 'synced'
+  })
+
+  it('可以附圖；建立成功後圖片傳到公開根項目，url patch 回本機鏡像並關閉對話框', async () => {
+    const page = mountPage()
+    await flushPromises()
+    page.sync.createOnlineFirst.mockResolvedValue({
+      status: 'synced',
+      record: createRecord({ clientUuid: 'uuid-new', serverId: 88, parentId: 87 }),
+    })
+    page.online.showFormDialog.value = true
+    const file = new File(['x'], 'a.png', { type: 'image/png' })
+
+    expect(page.state.canAttachImageOnCreate.value).toBe(true)
+    await page.state.submitForm({ name: '新項目', score: 3 }, file)
+
+    expect(page.sync.createOnlineFirst).toHaveBeenCalledWith({ name: '新項目', score: 3 })
+    expect(page.sync.createOffline).not.toHaveBeenCalled()
+    expect(page.online.submitForm).not.toHaveBeenCalled()
+    expect(page.deps.uploadImage).toHaveBeenCalledWith(87, file)
+    expect(page.deps.updateImageUrl).toHaveBeenCalledWith('uuid-new', 'https://cdn.example/new.png')
+    expect(page.online.showFormDialog.value).toBe(false)
+  })
+
+  it('伺服器拒絕時對話框保持開啟，不上傳圖片', async () => {
+    const page = mountPage()
+    await flushPromises()
+    page.sync.createOnlineFirst.mockResolvedValue({ status: 'rejected', error: new Error('x') })
+    page.online.showFormDialog.value = true
+
+    await page.state.submitForm({ name: '新項目', score: 3 }, new File(['x'], 'a.png'))
+
+    expect(page.online.showFormDialog.value).toBe(true)
+    expect(page.deps.uploadImage).not.toHaveBeenCalled()
+    expect(page.state.isFormSubmitting.value).toBe(false)
+  })
+
+  it('模組未同步（本機限定）時不能附圖，新增走本機草稿', async () => {
+    mocks.mode.value = 'local_only_by_choice'
+    const page = mountPage()
+    await flushPromises()
+
+    expect(page.state.canAttachImageOnCreate.value).toBe(false)
+    await page.state.submitForm({ name: '新項目', score: 3 }, new File(['x'], 'a.png'))
+
+    expect(page.sync.createOnlineFirst).not.toHaveBeenCalled()
+    expect(page.sync.createOffline).toHaveBeenCalledTimes(1)
     expect(page.deps.uploadImage).not.toHaveBeenCalled()
   })
 })
