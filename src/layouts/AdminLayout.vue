@@ -23,6 +23,7 @@ const ADMIN_NAV_ITEMS: readonly { to: string; icon: string; label: string }[] = 
   { to: '/admin/notes/pending', icon: '📝', label: '筆記管理' },
   { to: '/admin/foods', icon: '🍎', label: '食物庫管理' },
   { to: '/admin/exercises', icon: '🏋️‍♂️', label: '動作庫管理' },
+  { to: '/admin/image-transform', icon: '🎨', label: '圖片轉換風格' },
   { to: '/admin/test-email', icon: '📮', label: '測試信件' },
 ]
 </script>

@@ -1,5 +1,6 @@
 {
   "globals": {
+    "AdminImageTransformStyleForm": true,
     "AdminImageUploadApi": true,
     "AdminImageUploadableItem": true,
     "AdminModuleEditForm": true,
@@ -61,6 +62,9 @@
     "UseAdminExerciseReturn": true,
     "UseAdminFileReturn": true,
     "UseAdminFoodReturn": true,
+    "UseAdminImageTransformModelsReturn": true,
+    "UseAdminImageTransformStylesReturn": true,
+    "UseAdminImageTransformTrialReturn": true,
     "UseAdminImageUploadReturn": true,
     "UseAdminModuleOptions": true,
     "UseAdminModuleReturn": true,
@@ -283,6 +287,9 @@
     "useAdminExercise": true,
     "useAdminFile": true,
     "useAdminFood": true,
+    "useAdminImageTransformModels": true,
+    "useAdminImageTransformStyles": true,
+    "useAdminImageTransformTrial": true,
     "useAdminImageUpload": true,
     "useAdminModule": true,
     "useAdminNotePublic": true,

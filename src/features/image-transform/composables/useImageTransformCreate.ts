@@ -1,27 +1,141 @@
-import type { Ref } from 'vue'
+import type { ComputedRef, Ref } from 'vue'
 
+import { AppError } from '@/core/http/errors'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { validateImageUpload } from '@/core/utils/imageUpload'
 import { imageTransformAPI } from '../api'
-import type { ImageTransformRead, ImageTransformStyle } from '../types'
+import type {
+  ImageTransformLimits,
+  ImageTransformOptions,
+  ImageTransformParamsForm,
+  ImageTransformRead,
+  ImageTransformStyleOption,
+  NumberRange,
+} from '../types'
+import type { ImageTransformPreset } from '../utils/jobPreset'
 
 export interface UseImageTransformCreateReturn {
   selectedFile: Ref<File | null>
   /** 本機預覽用 object URL，換檔／卸載時會 revoke */
   previewUrl: Ref<string | null>
-  style: Ref<ImageTransformStyle>
+  /** 可選風格（只含啟用中的），選項尚未載入時為空陣列 */
+  styles: ComputedRef<ImageTransformStyleOption[]>
+  limits: ComputedRef<ImageTransformLimits | null>
+  isOptionsLoading: Ref<boolean>
+  /** 選項載入失敗；頁面提供重新載入 */
+  isOptionsError: Ref<boolean>
+  /** 目前選取的風格；沒有可用風格時為 null */
+  styleId: Ref<number | null>
+  params: Ref<ImageTransformParamsForm>
   isSubmitting: Ref<boolean>
+  fetchOptions: () => Promise<void>
+  /** 切換風格並把可調參數重設為該風格的預設值 */
+  selectStyle: (id: number) => void
+  /** 把可調參數重設為目前風格的預設值 */
+  resetParams: () => void
   selectFile: (file: File) => void
   clearFile: () => void
   /** 成功回傳新建立的 Job（status 為 pending），失敗回傳 null */
   submit: () => Promise<ImageTransformRead | null>
 }
 
-export function useImageTransformCreate(): UseImageTransformCreateReturn {
+const EMPTY_PARAMS: ImageTransformParamsForm = {
+  strength: 0,
+  steps: 0,
+  guidance_scale: 0,
+  seed: null,
+}
+
+function clamp(value: number, range: NumberRange): number {
+  return Math.min(range.max, Math.max(range.min, value))
+}
+
+/** 帶入的設定可能早於目前的上下限（管理員調整過），先夾回範圍內，避免送出後被 422 擋下 */
+function clampParams(
+  params: ImageTransformParamsForm,
+  limits: ImageTransformLimits,
+): ImageTransformParamsForm {
+  return {
+    strength: clamp(params.strength, limits.strength),
+    steps: clamp(params.steps, limits.steps),
+    guidance_scale: clamp(params.guidance_scale, limits.guidance_scale),
+    seed: params.seed === null ? null : clamp(params.seed, limits.seed),
+  }
+}
+
+/**
+ * @param preset 「用相同設定再轉一次」帶入的風格與參數；選項載入後套用一次，
+ *   該風格已停用時提示並改用第一個風格的預設值。
+ */
+export function useImageTransformCreate(
+  preset: ImageTransformPreset | null = null,
+): UseImageTransformCreateReturn {
   const selectedFile = ref<File | null>(null)
   const previewUrl = ref<string | null>(null)
-  const style = ref<ImageTransformStyle>('cartoon')
+  const options = ref<ImageTransformOptions | null>(null)
+  const isOptionsLoading = ref(false)
+  const isOptionsError = ref(false)
+  const styleId = ref<number | null>(null)
+  const params = ref<ImageTransformParamsForm>({ ...EMPTY_PARAMS })
   const isSubmitting = ref(false)
+  let pendingPreset = preset
+
+  const styles = computed(() => options.value?.styles ?? [])
+  const limits = computed(() => options.value?.limits ?? null)
+
+  const findStyle = (id: number | null): ImageTransformStyleOption | undefined =>
+    styles.value.find((item) => item.id === id)
+
+  const resetParams = (): void => {
+    const style = findStyle(styleId.value)
+    params.value = style ? { ...style.defaults } : { ...EMPTY_PARAMS }
+  }
+
+  const selectStyle = (id: number): void => {
+    if (!findStyle(id)) return
+    styleId.value = id
+    resetParams()
+  }
+
+  /** 選項載入後決定初始風格：先套 preset，其次保留目前選取，最後用第一個風格 */
+  const applyInitialSelection = (loaded: ImageTransformOptions): void => {
+    const nextPreset = pendingPreset
+    pendingPreset = null
+    if (nextPreset && findStyle(nextPreset.styleId)) {
+      styleId.value = nextPreset.styleId
+      params.value = clampParams(nextPreset.params, loaded.limits)
+      return
+    }
+    if (nextPreset) ElMessage.warning('原本的風格已停用，已改用其他風格')
+    if (findStyle(styleId.value)) return
+    const first = loaded.styles[0]
+    if (first) {
+      selectStyle(first.id)
+    } else {
+      styleId.value = null
+      resetParams()
+    }
+  }
+
+  const fetchOptions = async (): Promise<void> => {
+    isOptionsLoading.value = true
+    isOptionsError.value = false
+    try {
+      const res = await imageTransformAPI.getOptions()
+      if (!res.result) {
+        ElMessage.error(res.message || '載入轉換風格失敗')
+        isOptionsError.value = true
+        return
+      }
+      options.value = res.data
+      applyInitialSelection(res.data)
+    } catch (error) {
+      showComposableApiErrorToast(error, '載入轉換風格失敗')
+      isOptionsError.value = true
+    } finally {
+      isOptionsLoading.value = false
+    }
+  }
 
   const revokePreview = (): void => {
     if (previewUrl.value) URL.revokeObjectURL(previewUrl.value)
@@ -47,10 +161,15 @@ export function useImageTransformCreate(): UseImageTransformCreateReturn {
 
   const submit = async (): Promise<ImageTransformRead | null> => {
     const file = selectedFile.value
-    if (!file || isSubmitting.value) return null
+    const selectedStyleId = styleId.value
+    if (!file || selectedStyleId === null || isSubmitting.value) return null
     isSubmitting.value = true
     try {
-      const res = await imageTransformAPI.create({ file, style: style.value })
+      const res = await imageTransformAPI.create({
+        file,
+        style_id: selectedStyleId,
+        ...params.value,
+      })
       if (!res.result) {
         ElMessage.error(res.message || '上傳失敗')
         return null
@@ -59,15 +178,36 @@ export function useImageTransformCreate(): UseImageTransformCreateReturn {
       clearFile()
       return res.data
     } catch (error) {
-      // 400（pending 上限／檔案不合法）、403、429、503 等都已由全域 handleError 顯示後端訊息
+      // 400（pending 上限／檔案不合法）、403、404（風格已停用）、422、429、503 等都已由全域 handleError 顯示後端訊息
       showComposableApiErrorToast(error, '上傳失敗，請稍後再試')
+      // 風格在頁面開著時被停用或刪除：重新載入選項，讓風格卡片與實際可選的一致
+      if (error instanceof AppError && error.code === 'RES_NOT_FOUND') void fetchOptions()
       return null
     } finally {
       isSubmitting.value = false
     }
   }
 
+  onMounted(() => {
+    void fetchOptions()
+  })
   onUnmounted(revokePreview)
 
-  return { selectedFile, previewUrl, style, isSubmitting, selectFile, clearFile, submit }
+  return {
+    selectedFile,
+    previewUrl,
+    styles,
+    limits,
+    isOptionsLoading,
+    isOptionsError,
+    styleId,
+    params,
+    isSubmitting,
+    fetchOptions,
+    selectStyle,
+    resetParams,
+    selectFile,
+    clearFile,
+    submit,
+  }
 }

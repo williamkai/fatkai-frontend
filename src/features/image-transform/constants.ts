@@ -1,4 +1,4 @@
-import type { ImageTransformStatus, ImageTransformStyle } from './types'
+import type { ImageTransformStatus, UserParams } from './types'
 
 export const IMAGE_TRANSFORM_STATUS_LABEL: Record<ImageTransformStatus, string> = {
   pending: '處理中',
@@ -15,14 +15,13 @@ export const IMAGE_TRANSFORM_STATUS_TAG_TYPE: Record<
   failed: 'danger',
 }
 
-export const IMAGE_TRANSFORM_STYLE_OPTIONS: {
-  value: ImageTransformStyle
-  label: string
-  description: string
-}[] = [
-  { value: 'cartoon', label: '動畫風格', description: '日系動畫的平塗色塊與乾淨線條' },
-  { value: 'illustration', label: '插畫風格', description: '暖色調、深色輪廓的精緻插畫' },
-]
+/** 可調參數的顯示名稱（上傳表單進階設定與詳情頁共用） */
+export const IMAGE_TRANSFORM_PARAM_LABEL: Record<keyof UserParams, string> = {
+  strength: '轉換強度',
+  steps: '生成步數',
+  guidance_scale: '風格引導',
+  seed: '隨機種子',
+}
 
 /** 後端同時 pending 上限（超過會回 400 BIZ_RULE_VIOLATION） */
 export const MAX_PENDING_IMAGE_TRANSFORMS = 3

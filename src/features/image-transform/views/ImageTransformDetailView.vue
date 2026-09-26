@@ -1,8 +1,14 @@
 <script setup lang="ts">
 import { formatUtcIsoToLocalHm, formatUtcIsoToLocalYmd } from '@/core/utils/date'
 import { resolveApiUrl } from '@/core/utils/url'
-import { IMAGE_TRANSFORM_STATUS_LABEL, IMAGE_TRANSFORM_STATUS_TAG_TYPE } from '../constants'
+import {
+  IMAGE_TRANSFORM_PARAM_LABEL,
+  IMAGE_TRANSFORM_STATUS_LABEL,
+  IMAGE_TRANSFORM_STATUS_TAG_TYPE,
+} from '../constants'
 import { useImageTransformDetail } from '../composables/useImageTransformDetail'
+import type { UserParams } from '../types'
+import { buildPresetQuery, getJobStyleLabel } from '../utils/jobPreset'
 
 const route = useRoute()
 const router = useRouter()
@@ -16,12 +22,32 @@ const createdAtLabel = computed(() =>
     ? `${formatUtcIsoToLocalYmd(job.value.created_at)} ${formatUtcIsoToLocalHm(job.value.created_at)}`
     : '',
 )
+const styleLabel = computed(() => (job.value ? getJobStyleLabel(job.value) : ''))
+const PARAM_KEYS: readonly (keyof UserParams)[] = ['strength', 'steps', 'guidance_scale', 'seed']
+const paramItems = computed(() => {
+  const params = job.value?.params
+  if (!params) return []
+  return PARAM_KEYS.map((key) => ({
+    key,
+    label: IMAGE_TRANSFORM_PARAM_LABEL[key],
+    value: params[key],
+  }))
+})
+// 處理中不提供；試跑、沒有風格或舊資料無法重現
+const presetQuery = computed(() =>
+  job.value && job.value.status !== 'pending' ? buildPresetQuery(job.value) : null,
+)
 const resultHref = computed(() =>
   job.value?.result_url ? resolveApiUrl(job.value.result_url) : '',
 )
 
 function goHome(): void {
   void router.push({ name: 'ImageTransformHome' })
+}
+
+function convertAgain(): void {
+  if (!presetQuery.value) return
+  void router.push({ name: 'ImageTransformHome', query: presetQuery.value })
 }
 </script>
 
@@ -51,12 +77,24 @@ function goHome(): void {
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2">
             <h1 class="text-lg font-bold">轉換紀錄 #{{ job.id }}</h1>
+            <el-tag type="info" size="small" effect="plain">{{ styleLabel }}</el-tag>
             <el-tag :type="IMAGE_TRANSFORM_STATUS_TAG_TYPE[job.status]" size="small">
               {{ IMAGE_TRANSFORM_STATUS_LABEL[job.status] }}
             </el-tag>
           </div>
           <span class="text-sm text-gray-400">{{ createdAtLabel }}</span>
         </div>
+
+        <dl v-if="paramItems.length" class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div
+            v-for="item in paramItems"
+            :key="item.key"
+            class="rounded-lg bg-gray-50 px-3 py-2 dark:bg-zinc-900"
+          >
+            <dt class="text-xs text-gray-400">{{ item.label }}</dt>
+            <dd class="font-mono text-sm text-gray-700 dark:text-gray-200">{{ item.value }}</dd>
+          </div>
+        </dl>
 
         <div v-if="job.status === 'pending'" class="space-y-4">
           <div
@@ -87,10 +125,18 @@ function goHome(): void {
 
         <div v-else-if="job.status === 'succeeded'" class="space-y-4">
           <ImageTransformCompare :source-url="job.source_url" :result-url="job.result_url" />
-          <div v-if="resultHref" class="flex flex-wrap gap-2 justify-center">
-            <el-button tag="a" type="primary" :href="resultHref" target="_blank" rel="noopener">
+          <div v-if="resultHref || presetQuery" class="flex flex-wrap gap-2 justify-center">
+            <el-button
+              v-if="resultHref"
+              tag="a"
+              type="primary"
+              :href="resultHref"
+              target="_blank"
+              rel="noopener"
+            >
               開新分頁檢視／下載結果圖
             </el-button>
+            <el-button v-if="presetQuery" @click="convertAgain">用相同設定再轉一次</el-button>
           </div>
         </div>
 
@@ -106,8 +152,9 @@ function goHome(): void {
           >
             <ImageTransformPicture :url="job.source_url" alt="原圖" />
           </div>
-          <div class="text-center">
+          <div class="flex flex-wrap gap-2 justify-center">
             <el-button type="primary" @click="goHome">重新上傳</el-button>
+            <el-button v-if="presetQuery" @click="convertAgain">用相同設定再轉一次</el-button>
           </div>
         </div>
       </BaseCard>

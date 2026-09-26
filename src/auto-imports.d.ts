@@ -102,6 +102,9 @@ declare global {
   const useAdminExercise: typeof import('./features/admin/composables/useAdminExercise').useAdminExercise
   const useAdminFile: typeof import('./features/admin/composables/useAdminFile').useAdminFile
   const useAdminFood: typeof import('./features/admin/composables/useAdminFood').useAdminFood
+  const useAdminImageTransformModels: typeof import('./features/admin/composables/useAdminImageTransformModels').useAdminImageTransformModels
+  const useAdminImageTransformStyles: typeof import('./features/admin/composables/useAdminImageTransformStyles').useAdminImageTransformStyles
+  const useAdminImageTransformTrial: typeof import('./features/admin/composables/useAdminImageTransformTrial').useAdminImageTransformTrial
   const useAdminImageUpload: typeof import('./features/admin/composables/useAdminImageUpload').useAdminImageUpload
   const useAdminModule: typeof import('./features/admin/composables/useAdminModule').useAdminModule
   const useAdminNotePublic: typeof import('./features/admin/composables/useAdminNotePublic').useAdminNotePublic
@@ -277,6 +280,15 @@ declare global {
   // @ts-ignore
   export type { UseAdminFoodReturn } from './features/admin/composables/useAdminFood'
   import('./features/admin/composables/useAdminFood')
+  // @ts-ignore
+  export type { UseAdminImageTransformModelsReturn } from './features/admin/composables/useAdminImageTransformModels'
+  import('./features/admin/composables/useAdminImageTransformModels')
+  // @ts-ignore
+  export type { AdminImageTransformStyleForm, UseAdminImageTransformStylesReturn } from './features/admin/composables/useAdminImageTransformStyles'
+  import('./features/admin/composables/useAdminImageTransformStyles')
+  // @ts-ignore
+  export type { UseAdminImageTransformTrialReturn } from './features/admin/composables/useAdminImageTransformTrial'
+  import('./features/admin/composables/useAdminImageTransformTrial')
   // @ts-ignore
   export type { AdminImageUploadableItem, AdminImageUploadApi, UseAdminImageUploadReturn } from './features/admin/composables/useAdminImageUpload'
   import('./features/admin/composables/useAdminImageUpload')

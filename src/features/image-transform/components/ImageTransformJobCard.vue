@@ -2,6 +2,7 @@
 import { formatUtcIsoToLocalHm, formatUtcIsoToLocalYmd } from '@/core/utils/date'
 import { IMAGE_TRANSFORM_STATUS_LABEL, IMAGE_TRANSFORM_STATUS_TAG_TYPE } from '../constants'
 import type { ImageTransformRead } from '../types'
+import { getJobStyleLabel } from '../utils/jobPreset'
 
 const props = defineProps<{
   job: ImageTransformRead
@@ -13,6 +14,7 @@ const emit = defineEmits<{
 
 // 有結果就用結果圖，否則用原圖
 const thumbnailUrl = computed(() => props.job.result_url ?? props.job.source_url)
+const styleLabel = computed(() => getJobStyleLabel(props.job))
 const createdAtLabel = computed(
   () =>
     `${formatUtcIsoToLocalYmd(props.job.created_at)} ${formatUtcIsoToLocalHm(props.job.created_at)}`,
@@ -25,7 +27,10 @@ const createdAtLabel = computed(
       <ImageTransformPicture :url="thumbnailUrl" :alt="`轉換紀錄 #${job.id}`" fit="cover" />
     </div>
     <div class="flex items-center justify-between gap-2 px-3 py-2">
-      <span class="text-xs text-gray-400 truncate">{{ createdAtLabel }}</span>
+      <div class="min-w-0">
+        <p class="truncate text-sm font-bold text-gray-700 dark:text-gray-200">{{ styleLabel }}</p>
+        <p class="truncate text-xs text-gray-400">{{ createdAtLabel }}</p>
+      </div>
       <el-tag :type="IMAGE_TRANSFORM_STATUS_TAG_TYPE[job.status]" size="small">
         {{ IMAGE_TRANSFORM_STATUS_LABEL[job.status] }}
       </el-tag>

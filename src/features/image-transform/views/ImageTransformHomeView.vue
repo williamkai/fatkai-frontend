@@ -1,12 +1,31 @@
 <script setup lang="ts">
 import { useImageTransformCreate } from '../composables/useImageTransformCreate'
 import { useImageTransformList } from '../composables/useImageTransformList'
+import { parsePresetQuery } from '../utils/jobPreset'
 
+const route = useRoute()
 const router = useRouter()
 const { list, total, queryParams, isLoading, fetchData, isPendingLimitReached } =
   useImageTransformList()
-const { selectedFile, previewUrl, style, isSubmitting, selectFile, clearFile, submit } =
-  useImageTransformCreate()
+// 從詳情頁「用相同設定再轉一次」回來時，query 帶著上次的風格與參數
+const preset = parsePresetQuery(route.query)
+const {
+  selectedFile,
+  previewUrl,
+  styles,
+  limits,
+  isOptionsLoading,
+  isOptionsError,
+  styleId,
+  params,
+  isSubmitting,
+  fetchOptions,
+  selectStyle,
+  resetParams,
+  selectFile,
+  clearFile,
+  submit,
+} = useImageTransformCreate(preset)
 
 function goDetail(id: number): void {
   void router.push({ name: 'ImageTransformDetail', params: { id } })
@@ -29,13 +48,22 @@ async function handleSubmit(): Promise<void> {
     />
 
     <ImageTransformUploadForm
-      v-model:style="style"
+      v-model:params="params"
       :preview-url="previewUrl"
       :file-name="selectedFile?.name ?? null"
+      :styles="styles"
+      :limits="limits"
+      :style-id="styleId"
+      :is-options-loading="isOptionsLoading"
+      :is-options-error="isOptionsError"
       :is-submitting="isSubmitting"
       :is-pending-limit-reached="isPendingLimitReached"
+      :initial-advanced-open="preset !== null"
       @select="selectFile"
       @clear="clearFile"
+      @select-style="selectStyle"
+      @reset-params="resetParams"
+      @retry-options="fetchOptions"
       @submit="handleSubmit"
     />
 
