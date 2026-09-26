@@ -2,12 +2,11 @@ import 'fake-indexeddb/auto'
 
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import { offlineDb } from '@/core/offline/db'
+import { offlineDb } from '@/offline/storage/db'
 import {
   createDraft,
   deleteDraft,
   isFoodReferencedLocally,
-  listMirrorRecords,
   listPending,
   markSynced,
   removeRecord,
@@ -83,7 +82,7 @@ describe('diet-log mirrorRepository', () => {
     expect(updated?.mealType).toBe('dinner')
     expect(updated?.servingCount).toBe(2)
     expect(updated?.syncStatus).toBe('pending_create')
-    expect(await listMirrorRecords()).toHaveLength(1)
+    expect(await offlineDb.dietLogMirror.toArray()).toHaveLength(1)
   })
 
   it('updateDraft 對已有 serverId 的列：改為 pending_update，未帶營養素覆寫時沿用既有值', async () => {
@@ -131,7 +130,7 @@ describe('diet-log mirrorRepository', () => {
 
     await deleteDraft(draft.clientUuid)
 
-    expect(await listMirrorRecords()).toHaveLength(0)
+    expect(await offlineDb.dietLogMirror.toArray()).toHaveLength(0)
   })
 
   it('deleteDraft 對已有 serverId 的列改為 pending_delete，保留列', async () => {
@@ -168,14 +167,14 @@ describe('diet-log mirrorRepository', () => {
     expect(stored?.serverId).toBe(99)
     expect(stored?.snapshotFoodName).toBe('雞胸肉（伺服器版本）')
     expect(stored?.foodClientUuid).toBeNull()
-    expect(await listMirrorRecords()).toHaveLength(1)
+    expect(await offlineDb.dietLogMirror.toArray()).toHaveLength(1)
   })
 
   it('upsertFromServer 用 clientUuid 覆蓋既有列（新增或更新皆可）', async () => {
     await upsertFromServer(serverRow({ clientUuid: 'c-1', servingCount: 1 }))
     await upsertFromServer(serverRow({ clientUuid: 'c-1', servingCount: 2 }))
 
-    const records = await listMirrorRecords()
+    const records = await offlineDb.dietLogMirror.toArray()
     expect(records).toHaveLength(1)
     expect(records[0]?.servingCount).toBe(2)
   })

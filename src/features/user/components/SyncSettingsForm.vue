@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { Ref } from 'vue'
 
-import { MODULE_NAME_MAP } from '@/core/constants'
-import { useIsPwaStandalone } from '@/core/offline/useIsPwaStandalone'
+import { MODULE_NAME_MAP } from '@/config/modules'
+import { useIsPwaStandalone } from '@/core/device/useIsPwaStandalone'
 import { SystemModuleCode } from '@/core/types'
 import { useBodyMetricSync } from '@/features/body-metric/composables/useBodyMetricSync'
 import { useDietLogSync } from '@/features/diet-log/composables/useDietLogSync'
@@ -15,6 +15,7 @@ import { useFinanceCategorySync } from '@/features/finance/composables/useFinanc
 import { useFinanceBudgetSync } from '@/features/finance/composables/useFinanceBudgetSync'
 import { useFinanceGoalSync } from '@/features/finance/composables/useFinanceGoalSync'
 import { useFinanceTransactionSync } from '@/features/finance/composables/useFinanceTransactionSync'
+import { useFinanceManualSync } from '@/features/finance/composables/useFinanceManualSync'
 
 /** 已完整接上本地優先讀寫的模組。背景自動同步（App 啟動／斷線恢復時 push + 有更新才 pull）
  * 統一由 syncOrchestrator.ts 負責，開關開啟只代表「允許同步」，不會在這個表單掛載時自動觸發。
@@ -51,9 +52,8 @@ const MANUAL_SYNC_MAP: Partial<
 const { isPwaStandalone } = useIsPwaStandalone()
 const syncSettingsStore = useSyncSettingsStore()
 const financeAccessMode = useFinanceAccessMode()
-// Finance 底下 5 個子項目（帳戶/分類/預算/目標/交易）都已接上跟其他模組一致的 push/pull 骨架；
-// 「立即同步」按鈕依 FK 依賴順序（Account／Category 先，Budget／Goal 次之，Transaction 最後，
-// 比照 syncOrchestrator.ts 的聚合順序）依序呼叫 5 個 composable 各自的 syncNow()。
+// Finance 底下 5 個子項目（帳戶/分類/預算/目標/交易）都已接上背景 push/pull 骨架。
+// 手動同步透過 aggregate composable 只 push 一次，再依 FK 順序 pull 各資源。
 const financeAccountSync = useFinanceAccountSync()
 const financeCategorySync = useFinanceCategorySync()
 const financeBudgetSync = useFinanceBudgetSync()
@@ -66,12 +66,10 @@ const financeSyncEntries = [
   financeGoalSync,
   financeTransactionSync,
 ]
-const isFinanceSyncing = computed(() => financeSyncEntries.some((entry) => entry.isSyncing.value))
-const handleFinanceSyncNow = async (): Promise<void> => {
-  for (const entry of financeSyncEntries) {
-    await entry.syncNow()
-  }
-}
+const { isSyncing: isFinanceSyncing, syncNow: handleFinanceSyncNow } = useFinanceManualSync(
+  financeSyncEntries,
+  financeAccessMode.isSyncEnabled,
+)
 </script>
 
 <template>

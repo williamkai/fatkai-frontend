@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import type { MenuItem } from '@/core/types'
+import type { MenuItem } from '@/config/navigation/types'
+import { useMediaQuery } from '@/core/device/useMediaQuery'
 import { useAuth } from '@/features/auth/composables/useAuth'
 
 defineProps<{
@@ -28,22 +29,8 @@ const handleAccountCommand = async (command: string | number | object): Promise<
   }
 }
 
-const coarsePointerQuery =
-  typeof window !== 'undefined' ? window.matchMedia('(pointer: coarse)') : null
-const isCoarsePointer = ref(coarsePointerQuery?.matches ?? false)
+const isCoarsePointer = useMediaQuery('(pointer: coarse)')
 const dropdownTrigger = computed(() => (isCoarsePointer.value ? 'click' : 'hover'))
-
-const handleCoarsePointerChange = (event: MediaQueryListEvent): void => {
-  isCoarsePointer.value = event.matches
-}
-
-onMounted(() => {
-  coarsePointerQuery?.addEventListener('change', handleCoarsePointerChange)
-})
-
-onUnmounted(() => {
-  coarsePointerQuery?.removeEventListener('change', handleCoarsePointerChange)
-})
 
 const navLinkClass =
   'text-xs lg:text-sm font-bold px-2 lg:px-4 py-2 rounded-xl transition-colors opacity-80 hover:opacity-100 hover:bg-blue-500/10 cursor-pointer flex items-center gap-1 whitespace-nowrap text-gray-700! dark:text-gray-200!'

@@ -29,7 +29,7 @@ vi.mock('@/composables/useDebouncedCallback', () => ({
   useDebouncedCallback: mocks.useDebouncedCallback,
 }))
 
-vi.mock('@/core/offline/useModuleSyncMode', () => ({
+vi.mock('@/offline/mode/useModuleSyncMode', () => ({
   useModuleSyncMode: () => ({ shouldReadLocalMirror: mocks.shouldUseLocalMirror }),
 }))
 
@@ -164,6 +164,22 @@ describe('useWorkoutHistorySelector', () => {
       expect(mocks.fetchHistory).not.toHaveBeenCalled()
       expect(selector.state.historyLogs.value).toHaveLength(1)
       expect(selector.state.totalItems.value).toBe(1)
+      selector.unmount()
+    })
+
+    it('待同步刪除的場次不出現在可匯入的歷史清單', async () => {
+      mocks.listMirrorRecords.mockResolvedValue([
+        { clientUuid: 'kept', syncStatus: 'synced' },
+        { clientUuid: 'deleted', syncStatus: 'pending_delete' },
+      ])
+      mocks.recordToItem.mockImplementation((record: { clientUuid: string }) =>
+        createWorkoutLog({ client_uuid: record.clientUuid }),
+      )
+      const selector = mountSelector()
+      selector.visible.value = true
+      await flushPromises()
+
+      expect(selector.state.historyLogs.value.map((log) => log.client_uuid)).toEqual(['kept'])
       selector.unmount()
     })
 

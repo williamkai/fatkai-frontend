@@ -31,6 +31,17 @@ describe('WorkoutLogCard', () => {
     expect(wrapper.get('[role="button"]').attributes('aria-label')).toBe('開啟 未命名訓練')
   })
 
+  it.each(['enter', 'space'] as const)('鍵盤以 %s 操作刪除按鈕時不會開啟卡片', async (key) => {
+    const wrapper = mount(WorkoutLogCard, {
+      props: { log: createWorkoutLog() },
+      global: { stubs: { ElIcon: true } },
+    })
+
+    await wrapper.get('button[aria-label="刪除 腿部訓練"]').trigger(`keydown.${key}`)
+
+    expect(wrapper.emitted('click')).toBeUndefined()
+  })
+
   it('showDelete 為 false 時不渲染刪除鍵（例如歷史匯入等唯讀情境）', () => {
     const wrapper = mount(WorkoutLogCard, {
       props: { log: createWorkoutLog(), showDelete: false },

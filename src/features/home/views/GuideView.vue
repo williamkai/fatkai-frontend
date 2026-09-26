@@ -20,7 +20,7 @@ const {
 
 <template>
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-    <!-- lg 側欄與筆記詳情一致：sticky top-24 + app-sticky-sidebar-viewport（main.css --site-sticky-sidebar-top） -->
+    <!-- lg 側欄與筆記詳情一致：sticky top-24 + app-sticky-sidebar-viewport（styles/tokens.css --site-sticky-sidebar-top） -->
     <div class="flex flex-col gap-8 lg:flex-row">
       <main class="min-w-0 flex-1">
         <router-view v-slot="{ Component }">

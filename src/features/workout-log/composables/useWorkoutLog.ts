@@ -1,11 +1,11 @@
-import { liveQuery, type Subscription } from 'dexie'
-import type { Ref } from 'vue'
+import { useLocalMirrorLiveQuery } from '@/offline/mirror/useLocalMirrorLiveQuery'
+import type { ComputedRef, Ref } from 'vue'
 
-import { HISTORY_RANGE_MAX_ITEMS, HISTORY_RANGE_PAGE_SIZE } from '@/core/constants'
-import { offlineDb } from '@/core/offline/db'
-import { localIdFromClientUuid } from '@/core/offline/localId'
-import { useIsPwaStandalone } from '@/core/offline/useIsPwaStandalone'
-import { useModuleSyncMode } from '@/core/offline/useModuleSyncMode'
+import { HISTORY_RANGE_MAX_ITEMS, HISTORY_RANGE_PAGE_SIZE } from '@/core/utils/paginatedFetch'
+import { offlineDb } from '@/offline/storage/db'
+import { localIdFromClientUuid } from '@/offline/storage/localId'
+import { useIsPwaStandalone } from '@/core/device/useIsPwaStandalone'
+import { useModuleSyncMode } from '@/offline/mode/useModuleSyncMode'
 import { isServerUnreachable } from '@/core/http/errors'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { confirmAndDelete } from '@/core/ui/confirmDelete'
@@ -20,7 +20,7 @@ import { useServerAvailabilityStore } from '@/stores/serverAvailability'
 import { workoutLogAPI } from '../api'
 import { removeRecord, upsertFromServer } from '../offline/mirrorRepository'
 import { toMirrorRecord } from '../offline/pullSync'
-import type { WorkoutSessionMirrorRecord } from '../offline/types'
+import type { OfflineWorkoutSessionInput, WorkoutSessionMirrorRecord } from '../offline/types'
 import type {
   CreateWorkoutLogData,
   CreateWorkoutSetData,
@@ -63,6 +63,10 @@ export interface UseWorkoutLogReturn {
   openEditSession: (log: WorkoutLogItem) => void
   handleSessionSubmit: (data: CreateWorkoutLogData) => Promise<void>
   handleDateRangeUpdate: (newRange: { start: string; end: string }) => void
+  /** 待同步（含卡住需使用者處理的 blocked）筆數，供畫面顯示「待同步 N 筆」與手動重試入口用，比照 useDietLog */
+  pendingCount: ComputedRef<number>
+  isSyncing: Ref<boolean>
+  syncNow: () => Promise<void>
 }
 
 function computeTotalVolume(sets: WorkoutSessionMirrorRecord['sets']): number {
@@ -146,28 +150,23 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
 
   // 本地優先讀取：shouldUseLocalMirror 為 true 時訂閱本地鏡像，畫面永遠反映最新狀態，不用手動 refetch。
   const mirrorRecords = ref<WorkoutSessionMirrorRecord[]>([])
-  let mirrorSubscription: Subscription | null = null
 
-  onMounted(() => {
-    if (!shouldUseLocalMirror.value) return
-    mirrorSubscription = liveQuery(() => offlineDb.workoutSessionMirror.toArray()).subscribe({
-      next: (records) => {
-        mirrorRecords.value = records
-      },
-      error: (error) => {
-        console.error('[workout-log] 讀取本地鏡像失敗', error)
-      },
-    })
-  })
-
-  onUnmounted(() => {
-    mirrorSubscription?.unsubscribe()
+  useLocalMirrorLiveQuery({
+    enabled: shouldUseLocalMirror,
+    query: () => offlineDb.workoutSessionMirror.toArray(),
+    next: (records) => {
+      mirrorRecords.value = records
+    },
+    errorMessage: '[workout-log] 讀取本地鏡像失敗',
+    // 頁面開著時切回線上：補抓目前區間的線上紀錄
+    onDisabled: () => void fetchWorkoutLogs(),
   })
 
   const localFilteredLogs = computed<WorkoutLogItem[]>(() => {
     const { start, end } = dateRange.value
     const kw = keyword.value.trim().toLowerCase()
     return mirrorRecords.value
+      .filter((record) => record.syncStatus !== 'pending_delete') // 使用者已刪除，等同步送出
       .map(recordToItem)
       .filter((item) => {
         if (start && end) {
@@ -310,7 +309,7 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
     start_time: string
     end_time?: string | null
     sets?: CreateWorkoutSetData[]
-  }) {
+  }): Promise<OfflineWorkoutSessionInput> {
     const sets = []
     for (const set of data.sets ?? []) {
       const ref = await resolveExerciseRef(set.exercise_id)
@@ -604,5 +603,8 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
     openEditSession,
     handleSessionSubmit,
     handleDateRangeUpdate,
+    pendingCount: workoutSync.pendingCount,
+    isSyncing: workoutSync.isSyncing,
+    syncNow: workoutSync.syncNow,
   }
 }

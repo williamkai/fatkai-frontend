@@ -5,6 +5,7 @@ import { usePersonLifeStats } from './usePersonLifeStats'
 describe('usePersonLifeStats', () => {
   afterEach(() => {
     vi.useRealTimers()
+    vi.unstubAllEnvs()
   })
 
   it('input 為 null 時 stats 為 null、unitCells 為空陣列', () => {
@@ -12,6 +13,19 @@ describe('usePersonLifeStats', () => {
 
     expect(stats.value).toBeNull()
     expect(unitCells.value).toEqual([])
+  })
+
+  it('以台北本地曆日計算生日，隔天午夜已經過一天', () => {
+    vi.stubEnv('TZ', 'Asia/Taipei')
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(2020, 0, 2, 0, 0, 0))
+
+    const { stats } = usePersonLifeStats(
+      ref({ birthday: '2020-01-01', expectedAge: 80 }),
+      ref('month'),
+    )
+
+    expect(stats.value?.daysLived).toBe(1)
   })
 
   it('birthday 為無法解析的日期字串時 stats 為 null', () => {
@@ -37,9 +51,8 @@ describe('usePersonLifeStats', () => {
     const input = ref({ birthday: BIRTHDAY, expectedAge: 1 })
     const granularity = ref<'year'>('year')
 
-    // 與 usePersonLifeStats 內部相同的方式推導 birthDate/expectedEndDate，避免手寫 ISO
-    // 字串在非 UTC 測試環境（例如本專案預設的 Asia/Taipei）因 local/UTC 解析差異而對不齊。
-    const birthDate = new Date(BIRTHDAY)
+    // birthday 是本地曆日，測試時鐘也固定在本地午夜。
+    const birthDate = new Date(2020, 0, 1)
     const expectedEndDate = new Date(birthDate)
     expectedEndDate.setFullYear(expectedEndDate.getFullYear() + 1)
 

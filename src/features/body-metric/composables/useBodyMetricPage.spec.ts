@@ -6,8 +6,9 @@ import piniaPluginPersistedstate from 'pinia-plugin-persistedstate'
 import { defineComponent, h, ref, type Ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { offlineDb } from '@/core/offline/db'
-import { ActivityLevel, SystemModuleCode } from '@/core/types'
+import { offlineDb } from '@/offline/storage/db'
+import { SystemModuleCode } from '@/core/types'
+import { ActivityLevel } from '@/features/body-metric/types'
 import { useAuthStore } from '@/stores/auth'
 import { useSyncSettingsStore } from '@/stores/syncSettings'
 import type { BodyMetricMirrorRecord } from '../offline/types'
@@ -38,7 +39,7 @@ vi.mock('./useBodyMetric', () => ({
   useBodyMetric: mocks.useBodyMetric,
 }))
 
-vi.mock('@/core/offline/useModuleSyncMode', () => ({
+vi.mock('@/offline/mode/useModuleSyncMode', () => ({
   useModuleSyncMode: () => ({ shouldReadLocalMirror: mocks.shouldUseLocalMirror }),
 }))
 
@@ -61,15 +62,15 @@ vi.mock('../offline/pullSync', async (importOriginal) => {
   }
 })
 
-vi.mock('@/core/offline/useOnlineStatus', () => ({
+vi.mock('@/core/device/useOnlineStatus', () => ({
   useOnlineStatus: () => ({ isOnline: isOnlineRef }),
 }))
 
-vi.mock('@/core/offline/useIsPwaStandalone', () => ({
+vi.mock('@/core/device/useIsPwaStandalone', () => ({
   useIsPwaStandalone: () => ({ isPwaStandalone: isPwaStandaloneRef }),
 }))
 
-vi.mock('@/core/offline/profileSnapshotCache', () => ({
+vi.mock('@/offline/storage/profileSnapshotCache', () => ({
   readProfileSnapshot: vi.fn().mockResolvedValue({
     userUuid: 'u-1',
     gender: 'M',
@@ -255,6 +256,24 @@ describe('useBodyMetricPage', () => {
     unmount()
   })
 
+  it('本機模式同步中仍顯示 liveQuery 資料，不以 loading 蓋住摘要與歷史列表', async () => {
+    await offlineDb.bodyMetricMirror.bulkPut([mirrorRow({ clientUuid: 'a' })])
+    let releaseSync: () => void = () => {}
+    const syncGate = new Promise<void>((resolve) => (releaseSync = resolve))
+    mocks.syncFromServer.mockImplementation(() => syncGate)
+    const { state, unmount } = mountPage()
+    await waitUntil(() => state.sortedChartItems.value.length > 0)
+
+    const syncing = state.syncNow()
+    await waitUntil(() => state.isSyncing.value)
+
+    expect(state.historyLoading.value).toBe(false)
+    expect(state.isLatestLoading.value).toBe(false)
+    releaseSync()
+    await syncing
+    unmount()
+  })
+
   it('latestItem：LOCF，selectedDate 以前最新一筆', async () => {
     await offlineDb.bodyMetricMirror.bulkPut([
       mirrorRow({ clientUuid: 'a', recordDate: '2026-07-20', weight: 69 }),
@@ -264,6 +283,26 @@ describe('useBodyMetricPage', () => {
     await waitUntil(() => state.latestItem.value != null)
 
     expect(state.latestItem.value?.weight).toBe(68)
+    unmount()
+  })
+
+  it('latestItem 排除待同步刪除的紀錄；列表（sortedChartItems）仍保留它並帶 pending_delete 狀態', async () => {
+    await offlineDb.bodyMetricMirror.bulkPut([
+      mirrorRow({ clientUuid: 'a', recordDate: '2026-07-20', weight: 69 }),
+      mirrorRow({
+        clientUuid: 'deleted',
+        recordDate: '2026-07-23',
+        weight: 99,
+        syncStatus: 'pending_delete',
+      }),
+    ])
+    const { state, unmount } = mountPage()
+    await waitUntil(() => state.sortedChartItems.value.length === 2)
+
+    expect(state.latestItem.value?.weight).toBe(69)
+    expect(state.sortedChartItems.value.find((e) => e.clientUuid === 'deleted')?.syncStatus).toBe(
+      'pending_delete',
+    )
     unmount()
   })
 

@@ -3,7 +3,7 @@ import 'fake-indexeddb/auto'
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { offlineDb } from '@/core/offline/db'
+import { offlineDb } from '@/offline/storage/db'
 import type { ApiResponse } from '@/core/types'
 import { SystemModuleCode } from '@/core/types'
 import type {
@@ -53,7 +53,7 @@ vi.mock('element-plus', () => ({
   },
 }))
 
-vi.mock('@/core/offline/useModuleSyncMode', () => ({
+vi.mock('@/offline/mode/useModuleSyncMode', () => ({
   useModuleSyncMode: () => ({ shouldReadLocalMirror: mocks.shouldUseLocalMirror }),
 }))
 
@@ -239,6 +239,35 @@ describe('useAnalyticsWorkout', () => {
     expect(state.isLoading.value).toBe(false)
     expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(
       dashboardError,
+      '載入健身分析資料失敗，請稍後再試',
+    )
+    unmount()
+  })
+
+  it('metadata 與 dashboard 回 result:false 時清空並顯示錯誤（AN-OPT-01）', async () => {
+    mocks.hasModule.mockReturnValue(false)
+    mocks.getWorkoutFiltersMetadata.mockResolvedValueOnce({
+      result: false,
+      message: '後端拒絕',
+      data: null,
+    })
+    mocks.getWorkoutDashboard.mockResolvedValueOnce({
+      result: false,
+      message: '後端拒絕',
+      data: null,
+    })
+    const { state, unmount } = mountAnalyticsWorkout()
+
+    await state.applyFilters()
+
+    expect(state.metadata.value).toBeNull()
+    expect(state.dashboard.value).toBeNull()
+    expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(
+      expect.objectContaining({ message: '後端拒絕' }),
+      '載入篩選資料失敗，請稍後再試',
+    )
+    expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(
+      expect.objectContaining({ message: '後端拒絕' }),
       '載入健身分析資料失敗，請稍後再試',
     )
     unmount()

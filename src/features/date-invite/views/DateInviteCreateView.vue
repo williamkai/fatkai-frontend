@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { useResponsiveDatePickerPlacement } from '@/composables/useResponsiveDatePickerPlacement'
+import { formatDateLocal, toTpeCalendarDateYmd } from '@/core/utils/date'
 import type { FormInstance, FormRules } from 'element-plus'
 import CuteStepsEditor from '../components/CuteStepsEditor.vue'
 import LocationMultiSelect from '../components/LocationMultiSelect.vue'
 import { DATE_INVITE_STYLE_OPTIONS } from '../constants'
 import { useDateInviteEditor } from '../composables/useDateInviteEditor'
 import { DEFAULT_CUTE_STYLE_EXTRA } from '../utils/cuteStyleExtra'
+import { encodeTpeDayBoundary } from '../utils/inviteDateTime'
 import type {
   DateInviteCuteStyleExtra,
   DateInviteStyle,
@@ -48,15 +50,13 @@ const rules: FormRules = {
 
 /** 可赴約區間不可早於今天：只是給邀約用的日期範圍，過去日期沒有意義 */
 function disabledStartDate(date: Date): boolean {
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
-  return date < today
+  return formatDateLocal(date) < toTpeCalendarDateYmd(new Date().toISOString())
 }
 
 function disabledEndDate(date: Date): boolean {
   if (disabledStartDate(date)) return true
   if (!formData.startDate) return false
-  return date < new Date(`${formData.startDate}T00:00:00`)
+  return formatDateLocal(date) < formData.startDate
 }
 
 watch(
@@ -86,8 +86,8 @@ const handleSubmit = async (): Promise<void> => {
       return
     }
 
-    const availableStartAt = new Date(`${formData.startDate}T00:00:00`).toISOString()
-    const availableEndAt = new Date(`${formData.endDate}T23:59:59`).toISOString()
+    const availableStartAt = encodeTpeDayBoundary(formData.startDate, 'start')
+    const availableEndAt = encodeTpeDayBoundary(formData.endDate, 'end')
     const expiresAt = new Date(
       Date.now() + formData.expiresInDays * 24 * 60 * 60 * 1000,
     ).toISOString()

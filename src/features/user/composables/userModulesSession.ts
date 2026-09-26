@@ -19,6 +19,11 @@ export function readModulesCache(userUuid: string): AvailableModule[] | null {
   }
 }
 
+/** 快取只是離線 fallback：寫入失敗不影響本次 API 成功結果，記錄後繼續。 */
 export function writeModulesCache(userUuid: string, modules: AvailableModule[]): void {
-  localStorage.setItem(buildCacheKey(userUuid), JSON.stringify(modules))
+  try {
+    localStorage.setItem(buildCacheKey(userUuid), JSON.stringify(modules))
+  } catch (error) {
+    console.warn('[user] 寫入模組清單快取失敗', error)
+  }
 }

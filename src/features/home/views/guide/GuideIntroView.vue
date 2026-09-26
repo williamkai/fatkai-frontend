@@ -89,7 +89,7 @@ const { profileModulesHref } = useSiteGuideModuleCta()
 
     <section id="guide-module-records" class="space-y-4 sm:space-y-5 scroll-mt-28">
       <h2 class="text-xl sm:text-2xl font-black text-gray-900 dark:text-white text-center">
-        紀錄類：飲食／健身／身體數據
+        紀錄類：飲食／健身／體態紀錄
       </h2>
       <BaseCard
         class="border border-indigo-100/90 bg-gradient-to-b from-indigo-50/90 to-white p-5 sm:p-6! dark:border-indigo-900/45 dark:from-indigo-950/30 dark:to-zinc-900/85"
@@ -196,7 +196,7 @@ const { profileModulesHref } = useSiteGuideModuleCta()
             💡 申請前強烈建議：先補全基本資料
           </h4>
           <p class="text-sm text-indigo-700 dark:text-indigo-400/90 leading-relaxed m-0">
-            性別、生日等欄位會影響身體數據與 TDEE 計算；若空白，相關功能可能無法正常顯示數值。
+            性別、生日等欄位會影響體態紀錄與 TDEE 計算；若空白，相關功能可能無法正常顯示數值。
           </p>
         </div>
 
@@ -207,10 +207,10 @@ const { profileModulesHref } = useSiteGuideModuleCta()
           帳戶設定：基本資料
         </h3>
         <p class="text-sm sm:text-base text-gray-600 dark:text-gray-300 leading-relaxed mb-4">
-          建議<strong>優先填寫基本資料區塊</strong>，之後使用<strong>身體數據</strong>、營養與熱量相關推算時才有依據。以下編號與截圖對應；實際欄位以站上為準。
+          建議<strong>優先填寫基本資料區塊</strong>，之後使用<strong>體態紀錄</strong>、營養與熱量相關推算時才有依據。以下編號與截圖對應；實際欄位以站上為準。
         </p>
         <GuideMediaFigure
-          image-src="/images/guide/profile.png"
+          image-src="/images/guide/profile.webp"
           alt="帳戶設定：基本資料與模組廣場切換示意"
         >
           <template #caption>
@@ -260,7 +260,7 @@ const { profileModulesHref } = useSiteGuideModuleCta()
         <p class="text-sm sm:text-base text-gray-600 dark:text-gray-300 leading-relaxed mb-4">
           於帳戶設定中切換至<strong>模組廣場</strong>後，會列出可申請的模組；請對需要的項目點<strong>申請</strong>（或同義按鈕），<strong>審核通過</strong>後即可使用該功能。
         </p>
-        <GuideMediaFigure image-src="/images/guide/profile-1.png" alt="模組廣場：申請模組示意">
+        <GuideMediaFigure image-src="/images/guide/profile-1.webp" alt="模組廣場：申請模組示意">
           <template #caption>
             <p class="mb-2 text-xs text-gray-500 dark:text-gray-400">
               模組列表：請對欲使用之模組點擊申請，通過後即可使用。

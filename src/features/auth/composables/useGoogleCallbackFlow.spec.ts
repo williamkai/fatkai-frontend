@@ -24,7 +24,7 @@ vi.mock('./redirectAfterAuthLogin', () => ({
   redirectAfterAuthLogin: mocks.redirectAfterAuthLogin,
 }))
 
-vi.mock('@/core/offline/localMirrorOwnership', () => ({
+vi.mock('@/offline/storage/localMirrorOwnership', () => ({
   ensureLocalMirrorOwnership: mocks.ensureLocalMirrorOwnership,
 }))
 

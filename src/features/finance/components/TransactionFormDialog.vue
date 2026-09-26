@@ -16,7 +16,11 @@ import type {
   TransactionType,
   UpdateTransactionData,
 } from '../types'
-import { buildBookableAccountOptions, filterBookableAccounts } from '../utils/accountHierarchy'
+import {
+  buildBookableAccountOptions,
+  filterBookableAccounts,
+  type AccountSelectOption,
+} from '../utils/accountHierarchy'
 import { FINANCE_AMOUNT_WITH_CENTS, formatFinanceCurrency } from '../utils/formatFinanceAmount'
 import { createPositiveAmountValidator } from '../utils/positiveAmountValidator'
 import { createRequiredIdValidator, REQUIRED_ID_EMPTY_VALUES } from '../utils/requiredIdValidator'
@@ -81,10 +85,42 @@ const { pickerPlacement, pickerPopperOptions } = useResponsiveDatePickerPlacemen
 
 // 帳戶只有一個葉子時，新增模式自動預選
 const bookableAccounts = computed(() => filterBookableAccounts(props.accounts))
-const accountOptions = computed(() => buildBookableAccountOptions(props.accounts))
-const transferTargetOptions = computed(() =>
-  buildBookableAccountOptions(props.accounts).filter((opt) => opt.id !== formData.account_id),
-)
+const accountOptions = computed<AccountSelectOption[]>(() => {
+  const options = buildBookableAccountOptions(props.accounts)
+  const editData = props.editData
+  if (!editData || options.some((option) => option.id === editData.account_id)) {
+    return options
+  }
+  return [
+    ...options,
+    {
+      id: editData.account_id,
+      label: `${editData.account.name} (${editData.account.currency})`,
+      currency: editData.account.currency,
+    },
+  ]
+})
+const transferTargetOptions = computed<AccountSelectOption[]>(() => {
+  const options = accountOptions.value.filter((option) => option.id !== formData.account_id)
+  const editData = props.editData
+  const editAccountId = editData?.transfer_account_id
+  if (
+    !editData ||
+    !editData.transfer_account ||
+    editAccountId == null ||
+    options.some((option) => option.id === editAccountId)
+  ) {
+    return options
+  }
+  return [
+    ...options,
+    {
+      id: editAccountId,
+      label: `${editData.transfer_account.name} (${editData.transfer_account.currency})`,
+      currency: editData.transfer_account.currency,
+    },
+  ]
+})
 
 watch(
   () => bookableAccounts.value,
@@ -221,7 +257,8 @@ watch(
 )
 
 const selectTransactionType = (type: TransactionType): void => {
-  if (formData.transaction_type === type) return
+  // 交易類型建立後不可修改（後端 update_transaction 不接受 transaction_type），編輯時一律鎖住
+  if (isEditMode.value || formData.transaction_type === type) return
   formData.transaction_type = type
   formData.category_id = null
   formData.transfer_account_id = null
@@ -282,7 +319,8 @@ const handleClose = () => {
             v-for="opt in transactionTypeOptions"
             :key="opt.value"
             type="button"
-            class="flex-1 min-w-20 px-3 py-2 rounded-xl border-2 text-sm font-semibold transition-all duration-200"
+            :disabled="isEditMode"
+            class="flex-1 min-w-20 px-3 py-2 rounded-xl border-2 text-sm font-semibold transition-all duration-200 disabled:cursor-not-allowed"
             :class="
               formData.transaction_type !== opt.value &&
               'border-gray-200 dark:border-zinc-700 text-gray-400 dark:text-zinc-500'

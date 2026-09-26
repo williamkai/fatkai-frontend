@@ -4,9 +4,8 @@ const {
   exerciseList,
   totalItems,
   queryParams,
-  fetchExercises,
   handleSearch,
-  handleSortChange,
+  changePage,
   handleDelete,
   showFormDialog,
   editingItem,
@@ -14,6 +13,7 @@ const {
   openCreate,
   openEdit,
   submitForm,
+  canAttachImageOnCreate,
   localDeleteVisibility,
   isOnline,
   isPwaStandalone,
@@ -68,7 +68,6 @@ const viewMode = ref<'grid' | 'list'>('grid')
       v-model:order="queryParams.order"
       v-model:view-mode="viewMode"
       @search="handleSearch"
-      @sort-change="handleSortChange"
     />
 
     <div class="relative min-h-75">
@@ -132,13 +131,14 @@ const viewMode = ref<'grid' | 'list'>('grid')
       :page-size="queryParams.per_page || 12"
       v-model:current-page="queryParams.page!"
       theme="orange"
-      @change="fetchExercises"
+      @change="changePage"
     />
 
     <ExerciseFormDialog
       v-model="showFormDialog"
       :edit-data="editingItem"
       :loading="isFormSubmitting"
+      :can-attach-image="canAttachImageOnCreate"
       @submit="submitForm"
     />
     <button type="button" aria-label="新增動作" @click="openCreate()" class="app-fab-glass">

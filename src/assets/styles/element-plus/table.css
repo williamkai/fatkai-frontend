@@ -1,0 +1,30 @@
+/* =============================================
+   Element Plus：Table（透明化 + 暗黑模式）
+   ============================================= */
+.el-table,
+.el-table__expanded-cell,
+.el-table th,
+.el-table tr,
+.el-table td,
+.el-table th.el-table__cell,
+.el-table td.el-table__cell {
+  background-color: transparent !important;
+  border-bottom: 1px solid var(--border-color) !important;
+}
+
+.el-table th.el-table__cell {
+  color: var(--text-secondary) !important;
+  font-weight: bold;
+}
+.el-table td.el-table__cell {
+  color: var(--text-primary) !important;
+}
+
+.el-table__inner-wrapper::before,
+.el-table__border-left-patch {
+  display: none !important;
+}
+
+.el-table--enable-row-hover .el-table__body tr:hover > td.el-table__cell {
+  background-color: rgba(156, 163, 175, 0.1) !important;
+}

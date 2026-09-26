@@ -3,8 +3,9 @@
  * current_amount／status 不是獨立儲存的真值，讀取時一律用 deriveDisplay() 從連結帳戶的
  * 即時餘額重新推導（見 linkedGoalSync.ts），這裡的 CRUD 只負責 status 的「最後手動寫入值」。
  */
-import { offlineDb } from '@/core/offline/db'
-import { createMirrorTableHelpers } from '@/core/offline/createMirrorTableHelpers'
+import { offlineDb } from '@/offline/storage/db'
+import { findByLocalId } from '@/offline/storage/localId'
+import { createMirrorTableHelpers } from '@/offline/mirror/createMirrorTableHelpers'
 
 import { buildLinkedGoalSyncUpdate, type LinkedGoalSyncUpdate } from './linkedGoalSync'
 import type {
@@ -23,6 +24,11 @@ export async function listGoals(): Promise<FinanceGoalMirrorRecord[]> {
   return offlineDb.financeGoalMirror.toArray()
 }
 
+/** 畫面用的本機合成 id（見 localIdFromClientUuid）反查紀錄，走 clientUuid 主鍵索引 */
+export async function getByLocalId(localId: number): Promise<FinanceGoalMirrorRecord | undefined> {
+  return findByLocalId(offlineDb.financeGoalMirror, localId)
+}
+
 export async function getByClientUuid(
   clientUuid: string,
 ): Promise<FinanceGoalMirrorRecord | undefined> {
@@ -36,7 +42,8 @@ export function assertBindable(account: FinanceAccountMirrorRecord): void {
     throw new Error('負債型帳戶（信用卡/貸款）不可綁定財務目標')
 }
 
-/** 比照後端 partial unique index `uq_finance_goal_non_archived_linked_account`：一帳戶最多一個未封存目標 */
+/** 比照後端 partial unique index `uq_finance_goal_non_archived_linked_account`：一帳戶最多一個未封存目標；
+ *  索引條件含 `deleted_at IS NULL`，所以待同步刪除的目標不算佔用 */
 export async function assertNoActiveGoalOnAccount(
   accountClientUuid: string,
   excludeClientUuid?: string,
@@ -44,6 +51,7 @@ export async function assertNoActiveGoalOnAccount(
   const goals = await listGoals()
   const conflict = goals.some(
     (goal) =>
+      goal.syncStatus !== 'pending_delete' &&
       goal.linkedAccountClientUuid === accountClientUuid &&
       (goal.status === 'active' || goal.status === 'completed') &&
       goal.clientUuid !== excludeClientUuid,

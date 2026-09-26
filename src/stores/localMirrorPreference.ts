@@ -10,7 +10,7 @@ export const useLocalMirrorPreferenceStore = defineStore(
   () => {
     const preference = ref<LocalMirrorPreference>('auto')
     /** 這台裝置是否已經跑過逐模組同步偏好精靈（見 features/onboarding）；換帳號登入時會重置，
-     *  見 core/offline/localMirrorOwnership.ts。 */
+     *  見 offline/storage/localMirrorOwnership.ts。 */
     const hasCompletedSyncPreferenceOnboarding = ref(false)
 
     const setPreference = (value: LocalMirrorPreference): void => {
@@ -21,7 +21,7 @@ export const useLocalMirrorPreferenceStore = defineStore(
       hasCompletedSyncPreferenceOnboarding.value = true
     }
 
-    /** 換裝置使用者時呼叫（見 core/offline/localMirrorOwnership.ts）：換人要回到預設值，重新走一次精靈。 */
+    /** 換裝置使用者時呼叫（見 offline/storage/localMirrorOwnership.ts）：換人要回到預設值，重新走一次精靈。 */
     const resetToDefaults = (): void => {
       preference.value = 'auto'
       hasCompletedSyncPreferenceOnboarding.value = false

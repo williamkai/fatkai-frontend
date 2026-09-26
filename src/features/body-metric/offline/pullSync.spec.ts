@@ -2,10 +2,10 @@ import 'fake-indexeddb/auto'
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { ActivityLevel } from '@/core/types'
-import { offlineDb } from '@/core/offline/db'
+import { ActivityLevel } from '@/features/body-metric/types'
+import { offlineDb } from '@/offline/storage/db'
 import { AppError } from '@/core/http/errors'
-import { SyncIncompleteError } from '@/core/offline/pullSyncCursor'
+import { SyncIncompleteError } from '@/offline/sync/pullSyncCursor'
 import type { BodyMetricSyncItem } from '../types'
 import { syncFromServer } from './pullSync'
 

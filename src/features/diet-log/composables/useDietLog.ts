@@ -1,13 +1,13 @@
-import { liveQuery, type Subscription } from 'dexie'
+import { useLocalMirrorLiveQuery } from '@/offline/mirror/useLocalMirrorLiveQuery'
 import type { ComputedRef, Ref } from 'vue'
 
-import { DIET_LOG_BATCH_MAX_ITEMS } from '@/core/constants'
-import { offlineDb } from '@/core/offline/db'
-import { localIdFromClientUuid } from '@/core/offline/localId'
-import type { ProfileSnapshotRecord } from '@/core/offline/db'
-import { readProfileSnapshot } from '@/core/offline/profileSnapshotCache'
-import { useIsPwaStandalone } from '@/core/offline/useIsPwaStandalone'
-import { useModuleSyncMode } from '@/core/offline/useModuleSyncMode'
+import { DIET_LOG_BATCH_MAX_ITEMS } from '@/features/diet-log/constants'
+import { offlineDb } from '@/offline/storage/db'
+import { localIdFromClientUuid } from '@/offline/storage/localId'
+import type { ProfileSnapshotRecord } from '@/offline/storage/db'
+import { readProfileSnapshot } from '@/offline/storage/profileSnapshotCache'
+import { useIsPwaStandalone } from '@/core/device/useIsPwaStandalone'
+import { useModuleSyncMode } from '@/offline/mode/useModuleSyncMode'
 import { isServerUnreachable } from '@/core/http/errors'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { confirmAndDelete } from '@/core/ui/confirmDelete'
@@ -15,6 +15,7 @@ import { SystemModuleCode } from '@/core/types'
 import { formatDateLocal } from '@/core/utils/date'
 import type { BodyMetricMirrorRecord } from '@/features/body-metric/offline/types'
 import { useFoodCatalogSync } from '@/features/food-library/composables/useFoodCatalogSync'
+import { getByClientUuid as getFoodByClientUuid } from '@/features/food-library/offline/mirrorRepository'
 import {
   resolveFoodByNumericId,
   resolveOnlineFoodItemId,
@@ -84,47 +85,39 @@ export function useDietLog(): UseDietLogReturn {
   const mirrorRecords = ref<DietLogMirrorRecord[]>([])
   const bodyMetricRecords = ref<BodyMetricMirrorRecord[]>([])
   const macroRatioPreference = ref<MacroRatioPreference | null>(null)
-  let dietSubscription: Subscription | null = null
-  let bodyMetricSubscription: Subscription | null = null
+  const loadMacroRatioPreference = async (): Promise<void> => {
+    const userUuid = authStore.user?.user_uuid
+    const snapshot: ProfileSnapshotRecord | null = userUuid
+      ? await readProfileSnapshot(userUuid)
+      : null
+    macroRatioPreference.value = snapshot
+      ? {
+          proteinRatio: snapshot.proteinRatio ?? 20,
+          fatRatio: snapshot.fatRatio ?? 30,
+          carbsRatio: snapshot.carbsRatio ?? 50,
+        }
+      : null
+  }
 
-  onMounted(() => {
-    if (!shouldUseLocalMirror.value) return
-    dietSubscription = liveQuery(() => offlineDb.dietLogMirror.toArray()).subscribe({
-      next: (records) => {
-        mirrorRecords.value = records
-      },
-      error: (error) => {
-        console.error('[diet-log] 讀取本地鏡像失敗', error)
-      },
-    })
-    if (canUseLocalBodyMetric.value) {
-      bodyMetricSubscription = liveQuery(() => offlineDb.bodyMetricMirror.toArray()).subscribe({
-        next: (records) => {
-          bodyMetricRecords.value = records
-        },
-        error: (error) => {
-          console.error('[diet-log] 讀取體態本地鏡像失敗', error)
-        },
-      })
-    }
-    void (async () => {
-      const userUuid = authStore.user?.user_uuid
-      const snapshot: ProfileSnapshotRecord | null = userUuid
-        ? await readProfileSnapshot(userUuid)
-        : null
-      macroRatioPreference.value = snapshot
-        ? {
-            proteinRatio: snapshot.proteinRatio ?? 20,
-            fatRatio: snapshot.fatRatio ?? 30,
-            carbsRatio: snapshot.carbsRatio ?? 50,
-          }
-        : null
-    })()
+  useLocalMirrorLiveQuery({
+    enabled: shouldUseLocalMirror,
+    query: () => offlineDb.dietLogMirror.toArray(),
+    next: (records) => {
+      mirrorRecords.value = records
+    },
+    errorMessage: '[diet-log] 讀取本地鏡像失敗',
+    onSubscribe: () => void loadMacroRatioPreference(),
+    // 頁面開著時切回線上：補抓所選日期的線上 dashboard
+    onDisabled: () => void fetchDietData(),
   })
 
-  onUnmounted(() => {
-    dietSubscription?.unsubscribe()
-    bodyMetricSubscription?.unsubscribe()
+  useLocalMirrorLiveQuery({
+    enabled: canUseLocalBodyMetric,
+    query: () => offlineDb.bodyMetricMirror.toArray(),
+    next: (records) => {
+      bodyMetricRecords.value = records
+    },
+    errorMessage: '[diet-log] 讀取體態本地鏡像失敗',
   })
 
   /** 取「快照日期 <= selectedDate」裡最新的一筆，同後端 `get_latest_log(before_date=target_date)` */
@@ -133,7 +126,8 @@ export function useDietLog(): UseDietLogReturn {
     const target = selectedDate.value
     let latest: BodyMetricMirrorRecord | null = null
     for (const record of bodyMetricRecords.value) {
-      if (record.recordDate > target) continue
+      // 待同步刪除的體態紀錄使用者已經刪掉，不能再拿來當目標熱量來源
+      if (record.syncStatus === 'pending_delete' || record.recordDate > target) continue
       if (!latest || record.recordDate > latest.recordDate) latest = record
     }
     return latest ? { targetCalories: latest.targetCalories, tdee: latest.tdee } : null
@@ -181,12 +175,12 @@ export function useDietLog(): UseDietLogReturn {
   async function resolveFoodForRecord(
     record: DietLogMirrorRecord,
   ): Promise<FoodCatalogMirrorRecord | null> {
-    const records = await foodSync.listOffline()
     if (record.foodServerId != null) {
-      return records.find((r) => r.serverId === record.foodServerId) ?? null
+      const records = await foodSync.listOfflineByServerIds([record.foodServerId])
+      return records.find((food) => food.serverId === record.foodServerId) ?? null
     }
     if (record.foodClientUuid != null) {
-      return records.find((r) => r.clientUuid === record.foodClientUuid) ?? null
+      return (await getFoodByClientUuid(record.foodClientUuid)) ?? null
     }
     return null
   }

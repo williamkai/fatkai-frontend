@@ -20,7 +20,8 @@ export interface UseFoodListReturn {
   fetchFoods: () => Promise<void>
   handleSearch: () => void
   changePage: (page: number) => void
-  createFood: (data: CreateFoodData) => Promise<boolean>
+  /** 成功回傳建立結果（後端「建立即分支」回傳的是使用者自己的私人 fork），失敗回傳 null */
+  createFood: (data: CreateFoodData) => Promise<FoodItem | null>
   updateFood: (id: number, data: UpdateFoodData) => Promise<boolean>
   handleDelete: (id: number) => Promise<boolean | void>
   showFormDialog: Ref<boolean>
@@ -28,7 +29,8 @@ export interface UseFoodListReturn {
   isFormSubmitting: Ref<boolean>
   openCreate: () => void
   openEdit: (food: FoodItem) => void
-  submitForm: (data: CreateFoodData) => Promise<void>
+  /** 新增成功回傳建立結果（供呼叫端接著綁定代表圖片）；編輯或失敗回傳 null */
+  submitForm: (data: CreateFoodData) => Promise<FoodItem | null>
 }
 
 export function useFoodList(options?: UseFoodListOptions): UseFoodListReturn {
@@ -54,18 +56,18 @@ export function useFoodList(options?: UseFoodListOptions): UseFoodListReturn {
   const editingFood = ref<FoodItem | null>(null)
   const isFormSubmitting = ref(false)
 
-  const createFood = async (data: CreateFoodData): Promise<boolean> => {
+  const createFood = async (data: CreateFoodData): Promise<FoodItem | null> => {
     try {
       const response = await foodItemAPI.create(data)
       if (!response.result) {
         ElMessage.error(response.message || '新增失敗')
-        return false
+        return null
       }
       ElMessage.success('新增成功！')
-      return true
+      return response.data
     } catch (error: unknown) {
       showComposableApiErrorToast(error, '新增失敗')
-      return false
+      return null
     }
   }
 
@@ -100,17 +102,22 @@ export function useFoodList(options?: UseFoodListOptions): UseFoodListReturn {
     showFormDialog.value = true
   }
 
-  const submitForm = async (data: CreateFoodData): Promise<void> => {
-    if (isFormSubmitting.value) return
+  const submitForm = async (data: CreateFoodData): Promise<FoodItem | null> => {
+    if (isFormSubmitting.value) return null
     isFormSubmitting.value = true
     try {
-      const ok = editingFood.value?.id
-        ? await updateFood(editingFood.value.id, data)
-        : await createFood(data)
-      if (!ok) return
+      const editingId = editingFood.value?.id
+      let created: FoodItem | null = null
+      if (editingId) {
+        if (!(await updateFood(editingId, data))) return null
+      } else {
+        created = await createFood(data)
+        if (!created) return null
+      }
       showFormDialog.value = false
       editingFood.value = null
       await fetchFoods()
+      return created
     } finally {
       isFormSubmitting.value = false
     }

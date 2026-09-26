@@ -2,7 +2,7 @@
  * 將 GET/PATCH /v1/users/me 回傳併入 Pinia，並在角色／模組變更時嘗試換證。
  * 供 useUserProfile、onboarding 等共用。
  */
-import { writeProfileSnapshot } from '@/core/offline/profileSnapshotCache'
+import { writeProfileSnapshot } from '@/offline/storage/profileSnapshotCache'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { authAPI } from '@/features/auth/api'
 import type { UserInfo } from '@/features/auth/types'

@@ -3,8 +3,8 @@ import 'fake-indexeddb/auto'
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h, ref, type Ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { offlineDb } from '@/core/offline/db'
-import { localIdFromClientUuid } from '@/core/offline/localId'
+import { offlineDb } from '@/offline/storage/db'
+import { localIdFromClientUuid } from '@/offline/storage/localId'
 import { AppError } from '@/core/http/errors'
 import type { ExerciseCatalogMirrorRecord } from '@/features/exercise-library/offline/types'
 import type { WorkoutSessionMirrorRecord } from '../offline/types'
@@ -31,6 +31,8 @@ const mocks = vi.hoisted(() => ({
   listOffline: vi.fn(),
   resolveExerciseServerId: vi.fn(),
   syncNow: vi.fn(),
+  pendingCount: { value: 0 },
+  isSyncing: { value: false },
   markServerAvailable: vi.fn(),
   markServerUnavailable: vi.fn(),
 }))
@@ -39,7 +41,7 @@ const mocks = vi.hoisted(() => ({
 // 的行為（不 fallback 寫本地）另外用獨立測試涵蓋，比照 useDietLogSync.spec.ts 的做法。
 const isPwaStandaloneRef: Ref<boolean> = ref(true)
 
-vi.mock('@/core/offline/useIsPwaStandalone', () => ({
+vi.mock('@/core/device/useIsPwaStandalone', () => ({
   useIsPwaStandalone: () => ({ isPwaStandalone: isPwaStandaloneRef }),
 }))
 
@@ -60,7 +62,8 @@ vi.mock('../api', () => ({
   },
 }))
 
-vi.mock('@/core/utils/paginatedFetch', () => ({
+vi.mock('@/core/utils/paginatedFetch', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/core/utils/paginatedFetch')>()),
   fetchPaginatedRange: mocks.fetchPaginatedRange,
 }))
 
@@ -72,7 +75,7 @@ vi.mock('@/core/ui/confirmDelete', () => ({
   confirmAndDelete: mocks.confirmAndDelete,
 }))
 
-vi.mock('@/core/offline/useModuleSyncMode', () => ({
+vi.mock('@/offline/mode/useModuleSyncMode', () => ({
   useModuleSyncMode: () => ({ shouldReadLocalMirror: mocks.shouldUseLocalMirror }),
 }))
 
@@ -83,6 +86,8 @@ vi.mock('./useWorkoutLogSync', () => ({
     updateOffline: mocks.updateOffline,
     deleteOffline: mocks.deleteOffline,
     syncNow: mocks.syncNow,
+    pendingCount: mocks.pendingCount,
+    isSyncing: mocks.isSyncing,
   }),
 }))
 
@@ -471,6 +476,45 @@ describe('useWorkoutLog', () => {
     unmount()
   })
 
+  it('FE-L-SYNC-02：createLog 補推未同步動作時連不上伺服器，降級存成本機草稿，不顯示找不到', async () => {
+    const clientUuid = 'exercise-client-uuid-3'
+    const localId = localIdFromClientUuid(clientUuid)
+    mocks.listOffline.mockResolvedValue([
+      {
+        clientUuid,
+        serverId: null,
+        isPublic: true,
+        creatorId: 1,
+        parentId: null,
+        imageUrl: null,
+        syncStatus: 'pending_create',
+        name: '手打動作',
+        part: '胸',
+        exerciseType: null,
+        description: null,
+      },
+    ])
+    mocks.shouldUseOnlinePath.value = true
+    mocks.resolveExerciseServerId.mockRejectedValue(
+      new AppError({ message: '無法連線到伺服器', code: 'UNKNOWN', status: 0, handled: true }),
+    )
+    const { state, unmount } = mountWorkoutLog()
+    await flushPromises()
+    const payload = {
+      title: '訓練',
+      start_time: '2026-07-25T04:00:00Z',
+      sets: [{ exercise_id: localId, weight: 100, reps: 5 }],
+    }
+
+    await expect(state.createLog(payload)).resolves.toBe(true)
+    expect(mocks.error).not.toHaveBeenCalledWith('找不到該動作，請重新挑選')
+    expect(mocks.create).not.toHaveBeenCalled()
+    expect(mocks.markServerUnavailable).toHaveBeenCalledTimes(1)
+    expect(mocks.createOffline).toHaveBeenCalledTimes(1)
+    expect(mocks.warning).toHaveBeenCalledWith('目前連不上伺服器，已先存在本機，恢復連線後自動同步')
+    unmount()
+  })
+
   it('刪除收到 result=false 時回傳 false，不執行成功刷新', async () => {
     mocks.confirmAndDelete.mockImplementationOnce(
       async (run: () => Promise<boolean>, options: { afterSuccess?: () => Promise<void> }) => {
@@ -492,6 +536,18 @@ describe('useWorkoutLog', () => {
 
     expect(mocks.error).toHaveBeenCalledWith('紀錄已不存在')
     expect(mocks.fetchPaginatedRange).not.toHaveBeenCalled()
+    unmount()
+  })
+
+  it('轉出同步狀態，供畫面顯示「待同步 N 筆」與立即同步', async () => {
+    mocks.pendingCount.value = 3
+    const { state, unmount } = mountWorkoutLog()
+
+    expect(state.pendingCount.value).toBe(3)
+    expect(state.isSyncing.value).toBe(false)
+    await state.syncNow()
+    expect(mocks.syncNow).toHaveBeenCalledTimes(1)
+    mocks.pendingCount.value = 0
     unmount()
   })
 
@@ -622,6 +678,20 @@ describe('useWorkoutLog（本機優先分支：shouldUseLocalMirror = true）', 
     expect(state.logs.value[0]?.id).toBe(localIdFromClientUuid('session-1'))
     expect(state.logs.value[0]?.id).toBeLessThan(0)
     expect(state.logs.value[0]?.total_volume).toBe(480) // 60 * 8
+    unmount()
+  })
+
+  it('讀取：待同步刪除的場次不顯示在列表', async () => {
+    await offlineDb.workoutSessionMirror.bulkPut([
+      mirrorRow({ clientUuid: 'kept' }),
+      mirrorRow({ clientUuid: 'deleted', serverId: 9, syncStatus: 'pending_delete' }),
+    ])
+    const { state, unmount } = mountWorkoutLog()
+
+    await waitUntil(() => state.logs.value.length > 0)
+    await flushPromises()
+
+    expect(state.logs.value.map((log) => log.client_uuid)).toEqual(['kept'])
     unmount()
   })
 

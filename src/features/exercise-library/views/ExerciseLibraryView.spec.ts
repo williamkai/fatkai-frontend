@@ -46,7 +46,7 @@ const ExerciseListItemStub = defineComponent({
 
 const ExerciseListToolbarStub = defineComponent({
   name: 'ExerciseListToolbar',
-  emits: ['sortChange', 'update:viewMode'],
+  emits: ['search', 'update:viewMode'],
   setup(_, { emit }) {
     return () =>
       h('button', {
@@ -83,7 +83,6 @@ function createExerciseListState(): UseExerciseLibraryPageReturn {
     },
     fetchExercises: vi.fn(async (): Promise<void> => undefined),
     handleSearch: vi.fn(),
-    handleSortChange: vi.fn(),
     changePage: vi.fn(),
     handleDelete: vi.fn(async (): Promise<void> => undefined),
     showFormDialog: ref(false),
@@ -100,6 +99,7 @@ function createExerciseListState(): UseExerciseLibraryPageReturn {
     shouldReadLocalMirror: computed(() => false),
     syncNow: vi.fn(async (): Promise<void> => undefined),
     canUploadImage: vi.fn(() => false),
+    canAttachImageOnCreate: computed(() => false),
     isUploadingImage: ref(false),
     uploadingExerciseId: ref(null),
     handleUploadImage: vi.fn(async (): Promise<void> => undefined),
@@ -194,7 +194,7 @@ describe('ExerciseLibraryView', () => {
     expect(wrapper.findComponent(ExerciseListItemStub).props('exercise')).toEqual(exercise)
   })
 
-  it('分頁 change 與 Dialog submit 分別委派 fetch 與 submitForm', async () => {
+  it('分頁 change 與 Dialog submit 分別委派 changePage 與 submitForm', async () => {
     const state = createExerciseListState()
     state.exerciseList.value = [createExercise()]
     const wrapper = mountView(state)
@@ -202,7 +202,8 @@ describe('ExerciseLibraryView', () => {
     await wrapper.get('[data-test="page-change"]').trigger('click')
     wrapper.findComponent({ name: 'ExerciseFormDialog' }).vm.$emit('submit', createExercise())
 
-    expect(state.fetchExercises).toHaveBeenCalledTimes(1)
+    expect(state.changePage).toHaveBeenCalledWith(2)
+    expect(state.fetchExercises).not.toHaveBeenCalled()
     expect(state.submitForm).toHaveBeenCalledTimes(1)
   })
 })

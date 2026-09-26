@@ -20,7 +20,7 @@ vi.mock('@/stores/theme', () => ({
   useThemeStore: mocks.useThemeStore,
 }))
 
-vi.mock('@/stores/noteReader', () => ({
+vi.mock('@/features/note/stores/noteReader', () => ({
   useNoteReaderStore: mocks.useNoteReaderStore,
 }))
 

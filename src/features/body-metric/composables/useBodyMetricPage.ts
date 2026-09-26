@@ -1,10 +1,10 @@
-import { liveQuery, type Subscription } from 'dexie'
+import { useLocalMirrorLiveQuery } from '@/offline/mirror/useLocalMirrorLiveQuery'
 import type { ComputedRef, Ref } from 'vue'
 
-import { offlineDb } from '@/core/offline/db'
-import type { ProfileSnapshotRecord } from '@/core/offline/db'
-import { useIsPwaStandalone } from '@/core/offline/useIsPwaStandalone'
-import { useModuleSyncMode } from '@/core/offline/useModuleSyncMode'
+import { offlineDb } from '@/offline/storage/db'
+import type { ProfileSnapshotRecord } from '@/offline/storage/db'
+import { useIsPwaStandalone } from '@/core/device/useIsPwaStandalone'
+import { useModuleSyncMode } from '@/offline/mode/useModuleSyncMode'
 import { confirmAndDelete } from '@/core/ui/confirmDelete'
 import { SystemModuleCode } from '@/core/types'
 import { formatDateLocal } from '@/core/utils/date'
@@ -34,7 +34,7 @@ export interface UseBodyMetricPageReturn {
   isFormSubmitting: Ref<boolean>
   /** 瀏覽器實際連線狀態，僅供 UI 顯示原因用；建立/編輯/刪除的路徑分流請看 shouldUseOnlinePath 的說明改走 handleSubmit/handleDelete 內部邏輯 */
   isOnline: Ref<boolean>
-  /** 使用者是否開啟「身體數據」的同步開關 */
+  /** 使用者是否開啟「體態紀錄」的同步開關 */
   isSyncEnabled: ComputedRef<boolean>
   isSyncing: Ref<boolean>
   pendingCount: ComputedRef<number>
@@ -83,30 +83,32 @@ export function useBodyMetricPage(): UseBodyMetricPageReturn {
 
   // 本地優先讀取：畫面永遠讀本地鏡像，Pull sync／push 成功都會直接反映在這裡，不用手動 refetch。
   const mirrorRecords = ref<BodyMetricMirrorRecord[]>([])
-  let mirrorSubscription: Subscription | null = null
 
   const fetchLatestForSelectedDate = async (): Promise<void> => {
     historyCtx.queryLatestParams.as_of_date = selectedDate.value
     await historyCtx.fetchLatestBodyMetric()
   }
 
-  onMounted(() => {
-    if (shouldUseLocalMirror.value) {
-      mirrorSubscription = liveQuery(() => offlineDb.bodyMetricMirror.toArray()).subscribe({
-        next: (records) => {
-          mirrorRecords.value = records
-        },
-        error: (error) => {
-          console.error('[body-metric] 讀取本地鏡像失敗', error)
-        },
-      })
-      return
-    }
-    void fetchLatestForSelectedDate()
+  useLocalMirrorLiveQuery({
+    enabled: shouldUseLocalMirror,
+    query: () => offlineDb.bodyMetricMirror.toArray(),
+    next: (records) => {
+      mirrorRecords.value = records
+    },
+    errorMessage: '[body-metric] 讀取本地鏡像失敗',
+    // 頁面開著時切回線上：補抓目前圖表區間與摘要，不然畫面停在從未抓過的線上資料
+    onDisabled: () => {
+      const { start, end } = currentChartRange.value
+      if (start && end) {
+        historyCtx.setDateRange(start, end)
+        void historyCtx.fetchBodyMetrics()
+      }
+      void fetchLatestForSelectedDate()
+    },
   })
 
-  onUnmounted(() => {
-    mirrorSubscription?.unsubscribe()
+  onMounted(() => {
+    if (!shouldUseLocalMirror.value) void fetchLatestForSelectedDate()
   })
 
   watch(selectedDate, () => {
@@ -160,12 +162,14 @@ export function useBodyMetricPage(): UseBodyMetricPageReturn {
   })
 
   /** LOCF：selectedDate（含）以前最新的一筆，本地鏡像已經是合併後的完整視圖，不用另外處理草稿優先顯示。
+   *  待同步刪除的紀錄只留在列表供使用者看到／撤回，不參與計算。
    *  cloud 模式改用 historyCtx 自己的 get_latest API（同一套 LOCF 語意，伺服器算）。 */
   const latestItem = computed<BodyMetricItem | null>(() => {
     if (!shouldUseLocalMirror.value) return historyCtx.latestItem.value
 
     const candidates = allEntries.value.filter(
-      (entry) => entry.item.record_date <= selectedDate.value,
+      (entry) =>
+        entry.syncStatus !== 'pending_delete' && entry.item.record_date <= selectedDate.value,
     )
     if (candidates.length === 0) return null
     return candidates.reduce((latest, entry) =>
@@ -277,8 +281,8 @@ export function useBodyMetricPage(): UseBodyMetricPageReturn {
     if (!syncCtx.shouldUseOnlinePath.value || neverSynced) {
       await confirmAndDelete(() => syncCtx.deleteOffline(entry.clientUuid), {
         message: neverSynced
-          ? '確定要刪除這筆身體數據嗎？'
-          : '確定要刪除這筆身體數據嗎？（目前不會即時同步，將排入待同步刪除）',
+          ? '確定要刪除這筆體態紀錄嗎？'
+          : '確定要刪除這筆體態紀錄嗎？（目前不會即時同步，將排入待同步刪除）',
         successMessage: neverSynced ? '已刪除' : '已排入待同步刪除',
       })
       return
@@ -309,11 +313,12 @@ export function useBodyMetricPage(): UseBodyMetricPageReturn {
     }
   }
 
+  // 本機模式的資料由 liveQuery 即時提供，同步中照常顯示；同步狀態只由待同步列呈現（比照 workout-log）。
   const isLatestLoading = computed(() =>
-    shouldUseLocalMirror.value ? syncCtx.isSyncing.value : historyCtx.isLatestLoading.value,
+    shouldUseLocalMirror.value ? false : historyCtx.isLatestLoading.value,
   )
   const historyLoading = computed(() =>
-    shouldUseLocalMirror.value ? syncCtx.isSyncing.value : historyCtx.loading.value,
+    shouldUseLocalMirror.value ? false : historyCtx.loading.value,
   )
   const isRangeIncomplete = computed(() =>
     shouldUseLocalMirror.value ? false : historyCtx.isRangeIncomplete.value,

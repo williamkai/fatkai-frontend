@@ -1,8 +1,10 @@
 import type { ComputedRef, Ref } from 'vue'
 
-import { useModuleSyncMode } from '@/core/offline/useModuleSyncMode'
+import { useModuleSyncMode } from '@/offline/mode/useModuleSyncMode'
+import { resolveCatalogScopeClientUuids } from '@/offline/mirror/catalogScope'
 import { SystemModuleCode } from '@/core/types'
 import { useExerciseCatalogSync } from '@/features/exercise-library/composables/useExerciseCatalogSync'
+import { useExerciseImageUpload } from '@/features/exercise-library/composables/useExerciseImageUpload'
 import { mirrorToExerciseItem } from '@/features/exercise-library/offline/mirrorToItem'
 import type { ExerciseCatalogMirrorRecord } from '@/features/exercise-library/offline/types'
 import type {
@@ -20,7 +22,10 @@ export interface UseExerciseSelectorReturn {
   showFormDialog: Ref<boolean>
   openCreate: () => void
   changePage: (page: number) => void
-  submitForm: (data: CreateExerciseData) => Promise<void>
+  /** 自訂新增的表單能不能一併附代表圖片（有 EXERCISE_LIB＋FILES 權限且走線上建立） */
+  canAttachImageOnCreate: ComputedRef<boolean>
+  /** imageFile：自訂新增時一併選的代表圖片，建立成功後綁到公開根項目 */
+  submitForm: (data: CreateExerciseData, imageFile?: File | null) => Promise<void>
   onKeywordInput: (val: string) => void
   handleChipClick: (part: string) => void
   triggerSearch: (immediate?: boolean) => void
@@ -56,6 +61,14 @@ export function useExerciseSelector(visible: Ref<boolean>): UseExerciseSelectorR
     submitForm: onlineSubmitForm,
   } = useExerciseList()
 
+  const { uploadImage } = useExerciseImageUpload(onlineExerciseList)
+  const { canAttachImageOnCreate, attachImageToCreated } = useCatalogCreateImageAttach({
+    moduleCode: SystemModuleCode.EXERCISE_LIB,
+    isLocalCreate: () => shouldUseLocalMirror.value,
+    uploadImage,
+    refresh: onlineFetchExercises,
+  })
+
   // 本機優先分流：離線挑選動作直接查本地目錄快取，不打 API。
   // 部位快篩／關鍵字搜尋共用 keyword 欄位是既有 API contract 限制，本機這邊沿用同一套語意。
   // 保留原始 record（而非只留映射後的 ExerciseItem），smart scope 排除「已 fork 過的公開來源」
@@ -86,56 +99,13 @@ export function useExerciseSelector(visible: Ref<boolean>): UseExerciseSelectorR
 
   const authStore = useAuthStore()
 
-  /**
-   * 不依賴 authStore.user.id 比對：後端 pull sync（GET /v1/exercises/sync）已經只回傳
-   * 「公開項目 OR 自己的私人項目」，本機鏡像裡只要 is_public=false 就必定是自己的，
-   * 不需要、也不該再靠前端 session 欄位重新判斷一次身分。creator_id 為 null 則是本機手打
-   * 尚未推送的自訂動作（一律先建成公開項目），同樣視為「我的」。
-   */
-  const isMineLocally = (record: ExerciseCatalogMirrorRecord): boolean =>
-    !record.isPublic || record.creatorId === null
-
-  /**
-   * 只用來擴充 mine scope，涵蓋「建立即分支上線前的舊資料——自己建立過公開項目，但當時還沒有
-   * 自動分支，至今仍未被自己 Fork 過」這個邊界案例；正常流程下新建立的公開項目都會在同一次操作
-   * 內立刻自動分支，不會落到這裡。依賴 authStore.user.id：GET /v1/users/me 過去曾遺漏這個欄位
-   * （已在後端修復，見 fatkai-api 8d664d3，但截至撰寫時尚未上線到 production）。id 不可靠時
-   * 這裡永遠比對不到，純粹讓 mine scope 少看到這批舊資料，不會誤判、也不影響上面 isMineLocally
-   * 這個完全不靠此欄位的主要判斷。
-   */
-  const isPublicCreatedByMe = (record: ExerciseCatalogMirrorRecord): boolean =>
-    record.isPublic && record.creatorId === authStore.user?.id
-
-  /**
-   * scope 篩選對照後端 exercise_repo.py 的 _filter_mine_scope／_filter_all_scope／_filter_smart_scope：
-   * - smart：我的私人 ∪（公開排除「我已經 Fork 過」的來源）——parentId 只有推送成功後才會由伺服器
-   *   回填（見 mirrorRepository.ts 的 markSynced），推送前的草稿一律是 null，不會誤排除任何東西。
-   * - mine：同 smart，但公開那段只留「建立者是我自己、且我還沒 Fork 過」的（排除他人建立的公開）。
-   * - all：所有公開 ∪ 我的私人，不做 Fork 排除，單純聯集。
-   */
-  const scopedClientUuids = computed<Set<string>>(() => {
-    const mineRecords = localAllRecords.value.filter(isMineLocally)
-    const forkedFromServerIds = new Set(
-      mineRecords.map((r) => r.parentId).filter((id): id is number => id !== null),
-    )
-    const notYetForkedByMe = (r: ExerciseCatalogMirrorRecord): boolean =>
-      r.serverId === null || !forkedFromServerIds.has(r.serverId)
-
-    if (localQueryParams.scope === 'mine') {
-      const myPublicNotForked = localAllRecords.value.filter(
-        (r) => isPublicCreatedByMe(r) && notYetForkedByMe(r),
-      )
-      return new Set([...mineRecords, ...myPublicNotForked].map((r) => r.clientUuid))
-    }
-    if (localQueryParams.scope === 'all') {
-      const publicOnes = localAllRecords.value.filter((r) => r.isPublic)
-      return new Set([...publicOnes, ...mineRecords].map((r) => r.clientUuid))
-    }
-    const publicOnes = localAllRecords.value.filter(
-      (r) => r.isPublic && !isMineLocally(r) && notYetForkedByMe(r),
-    )
-    return new Set([...mineRecords, ...publicOnes].map((r) => r.clientUuid))
-  })
+  const scopedClientUuids = computed<Set<string>>(() =>
+    resolveCatalogScopeClientUuids(
+      localAllRecords.value,
+      localQueryParams.scope,
+      authStore.user?.id,
+    ),
+  )
 
   const scopedLocalList = computed<ExerciseItem[]>(() =>
     localAll.value.filter((ex) => scopedClientUuids.value.has(ex.client_uuid)),
@@ -215,12 +185,15 @@ export function useExerciseSelector(visible: Ref<boolean>): UseExerciseSelectorR
     }
     onlineChangePage(page)
   }
-  const submitForm = async (data: CreateExerciseData): Promise<void> => {
+  const submitForm = async (data: CreateExerciseData, imageFile?: File | null): Promise<void> => {
     if (shouldUseLocalMirror.value) {
       await localSubmitForm(data)
       return
     }
-    await onlineSubmitForm(data)
+    const created = await onlineSubmitForm(data)
+    if (created && imageFile && canAttachImageOnCreate.value) {
+      await attachImageToCreated(created, imageFile)
+    }
   }
 
   const { schedule, flush } = useDebouncedCallback(() => {
@@ -263,6 +236,7 @@ export function useExerciseSelector(visible: Ref<boolean>): UseExerciseSelectorR
     showFormDialog,
     openCreate,
     changePage,
+    canAttachImageOnCreate,
     submitForm,
     onKeywordInput,
     handleChipClick,

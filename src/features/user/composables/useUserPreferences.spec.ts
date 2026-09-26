@@ -123,6 +123,21 @@ describe('useUserPreferences', () => {
     expect(preferences.noteTagShortcuts.value).toEqual(['旅行', '健身'])
   })
 
+  it('記憶體是前一位使用者的偏好時不沿用，改取目前使用者資料', async () => {
+    syncFromUserDetail(createUserDetail(['前一位']))
+    mocks.authStore.user = { user_uuid: 'user-8' }
+    mocks.getMe.mockResolvedValue({
+      result: true,
+      data: { ...createUserDetail(['目前使用者']), user_uuid: 'user-8' },
+    })
+    const preferences = useUserPreferences()
+
+    await preferences.ensureLoaded()
+
+    expect(mocks.getMe).toHaveBeenCalledTimes(1)
+    expect(preferences.dietSearchKeywords.value).toEqual(['目前使用者'])
+  })
+
   it('記憶體遺失但同一使用者 cache 存在時 hydrate，不重打 API', async () => {
     syncFromUserDetail(createUserDetail(['快取關鍵字']))
     preferencesState.value = null

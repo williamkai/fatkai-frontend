@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { useResponsiveDatePickerPlacement } from '@/composables/useResponsiveDatePickerPlacement'
-import { formatUtcIsoToLocalYmd } from '@/core/utils/date'
+import { formatDateLocal, toTpeCalendarDateYmd } from '@/core/utils/date'
 import type { FormInstance, FormRules } from 'element-plus'
 import type { Invite, UpdateInviteData } from '../types'
+import { encodeTpeDayBoundary } from '../utils/inviteDateTime'
 
 const props = defineProps<{
   modelValue: boolean
@@ -37,8 +38,8 @@ const rules: FormRules = {
 
 function hydrateForm(): void {
   formData.title = props.invite.title
-  formData.startDate = formatUtcIsoToLocalYmd(props.invite.available_start_at)
-  formData.endDate = formatUtcIsoToLocalYmd(props.invite.available_end_at)
+  formData.startDate = toTpeCalendarDateYmd(props.invite.available_start_at)
+  formData.endDate = toTpeCalendarDateYmd(props.invite.available_end_at)
   formRef.value?.clearValidate()
 }
 
@@ -67,15 +68,13 @@ watch(
 )
 
 function disabledStartDate(date: Date): boolean {
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
-  return date < today
+  return formatDateLocal(date) < toTpeCalendarDateYmd(new Date().toISOString())
 }
 
 function disabledEndDate(date: Date): boolean {
   if (disabledStartDate(date)) return true
   if (!formData.startDate) return false
-  return date < new Date(`${formData.startDate}T00:00:00`)
+  return formatDateLocal(date) < formData.startDate
 }
 
 async function handleSubmit(): Promise<void> {
@@ -84,8 +83,8 @@ async function handleSubmit(): Promise<void> {
     if (!valid || !formData.startDate || !formData.endDate) return
     emit('submit', {
       title: formData.title,
-      available_start_at: new Date(`${formData.startDate}T00:00:00`).toISOString(),
-      available_end_at: new Date(`${formData.endDate}T23:59:59`).toISOString(),
+      available_start_at: encodeTpeDayBoundary(formData.startDate, 'start'),
+      available_end_at: encodeTpeDayBoundary(formData.endDate, 'end'),
     })
   })
 }

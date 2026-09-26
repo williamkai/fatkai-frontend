@@ -1,6 +1,10 @@
 import { describe, expect, it, beforeEach, vi } from 'vitest'
-import { SystemModuleCode, type MenuItem } from '@/core/types'
+import { SystemModuleCode } from '@/core/types'
+import type { MenuItem } from '@/config/navigation/types'
 import { useSiteFeatureMenu } from './useSiteFeatureMenu'
+import { createMenuTestRouter } from '@/router/test/menuTestRouter'
+
+const menuTestRouter = createMenuTestRouter()
 
 const mocks = vi.hoisted(() => ({
   isLoggedIn: false,
@@ -17,7 +21,12 @@ vi.mock('@/stores/auth', () => ({
   }),
 }))
 
-vi.mock('@/core/offline/useIsPwaStandalone', () => ({
+vi.mock('vue-router', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('vue-router')>()
+  return { ...actual, useRouter: () => menuTestRouter }
+})
+
+vi.mock('@/core/device/useIsPwaStandalone', () => ({
   useIsPwaStandalone: () => ({ isPwaStandalone: { value: mocks.isPwaStandalone } }),
 }))
 

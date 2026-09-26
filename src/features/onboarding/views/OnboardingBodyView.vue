@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useResponsiveDatePickerPlacement } from '@/composables/useResponsiveDatePickerPlacement'
-import { BODY_METRIC_INPUT } from '@/core/constants'
+import { BODY_METRIC_INPUT } from '@/config/inputPrecision'
 
 import { useOnboardingBodyStep } from '../composables/useOnboardingWizard'
 
@@ -21,7 +21,7 @@ const goBackProfile = (): void => {
       <h1 class="text-lg font-black text-gray-900 sm:text-xl dark:text-white">體態初值</h1>
 
       <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">
-        建立一筆今日身體數據，系統可計算 BMR／TDEE 等參考值（與個人設定頁相同邏輯）。
+        建立一筆今日體態紀錄，系統可計算 BMR／TDEE 等參考值（與個人設定頁相同邏輯）。
       </p>
 
       <div class="mt-6 space-y-5">

@@ -39,7 +39,9 @@ const formattedRemaining = computed(() => maskAmount(formatFinanceCurrency('$', 
 
 const targetDateLabel = computed(() => {
   if (!props.goal.target_date) return null
-  return new Date(props.goal.target_date).toLocaleDateString('zh-TW', {
+  const [year, month, day] = props.goal.target_date.split('-')
+  const targetDate = new Date(Number(year), Number(month) - 1, Number(day))
+  return targetDate.toLocaleDateString('zh-TW', {
     year: 'numeric',
     month: 'long',
     day: 'numeric',

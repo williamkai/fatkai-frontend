@@ -115,6 +115,22 @@ describe('useDateInviteDetail', () => {
   })
 
   describe('updateInvite', () => {
+    it('部分 PATCH 先與既有區間合併檢查，並拒絕無時區值', async () => {
+      const { state, unmount } = mountDetail()
+      await flushPromises()
+
+      expect(await state.updateInvite({ available_start_at: '2026-10-13T00:00:00+08:00' })).toBe(
+        false,
+      )
+      expect(mocks.error).toHaveBeenCalledWith('可赴約結束時間必須晚於開始時間')
+      expect(await state.updateInvite({ available_end_at: '2026-10-10T00:00:00' })).toBe(false)
+      expect(mocks.error).toHaveBeenCalledWith('可赴約時間必須包含時區')
+      expect(await state.updateInvite({ expires_at: '2026-10-09T23:59:59' })).toBe(false)
+      expect(mocks.error).toHaveBeenCalledWith('邀請連結期限必須包含時區')
+      expect(mocks.update).not.toHaveBeenCalled()
+      unmount()
+    })
+
     it('以 PATCH 回應更新現有狀態，不再次 GET', async () => {
       mocks.update.mockResolvedValue({ result: true, data: createInvite({ title: '更新後約會' }) })
       const { state, unmount } = mountDetail()

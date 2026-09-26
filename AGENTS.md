@@ -24,7 +24,7 @@ Never duplicate shared rules in an adapter. Update `AGENTS.md` or the canonical 
 
 | Topic | Location |
 |---|---|
-| Directory responsibilities, `core/` file table, Base component list, auth flow, change-impact table | `README.md` |
+| Directory responsibilities, `core/` and `config/` file tables, Base component list, auth flow, change-impact table | `README.md` |
 | Vite auto-import config | `vite.config.ts` header comment + `README.md` → "Vite Auto-Imports" |
 | Domain language / ubiquitous language | `CONTEXT.md` |
 | PWA offline sync pilot (BodyMetricLog v0) — read before touching offline/local-storage/sync work | `docs/pwa-offline-sync-pilot.md` |
@@ -43,6 +43,7 @@ Never duplicate shared rules in an adapter. Update `AGENTS.md` or the canonical 
 |---|---|---|
 | Required reading | root `README.md`, `CONTEXT.md`, this file, source code | architecture, terminology, current rules |
 | Reference | `docs/code-review/current.md` | unresolved findings and continuation point; cleared once fixed, no historical reports kept |
+| Reference | `docs/code-review/optimization-backlog.md` | non-bug optimization candidates deferred during folder-by-folder review; decided together later |
 | Reference | `docs/decisions/known-design-decisions.md` | intentional designs, deferred items, easy-to-misjudge exceptions |
 | Reference | `docs/learning/` | personal learning notes, may be outdated; code changes follow this file instead |
 
@@ -67,7 +68,7 @@ Every finding must cite a `file:line` the agent actually read.
 ## Always Forbidden
 
 - ❌ View or component layer calling `request` or `api.*` directly — must go through a composable.
-- ❌ Component layer calling `ElMessage` — feedback is owned by the composable layer.
+- ❌ Component layer calling `ElMessage` — feedback is owned by the composable layer. Sole exception: a form component may show `ElMessage.warning` for synchronous, client-only input validation before it emits (known-design §4). Views are not covered.
 - ❌ API layer containing `ElMessage` or business logic.
 - ❌ Duplicate `ElMessage` for the same user action across a child component and its parent.
 - ❌ Rewriting fetch / pagination / delete logic outside of `useBaseList`.
@@ -103,7 +104,11 @@ Files under `components/Base/` use the **filename as the template tag**, always 
 - **New composable or component**: always write it inside `features/<name>/` first; only move it up once a **second, different feature** actually needs it. No pre-emptive extraction.
 - `src/composables/`: only place things here once used by 2+ **different** features.
 - `src/components/Base/`: only place things here once used by 2+ **different** features' templates; `Base*` props control appearance only, business content goes through `<slot />`.
-- `src/core/`: pure infrastructure (HTTP, errors, route guards, types, utilities) — no business semantics.
+- `src/core/`: pure infrastructure (HTTP, errors, device detection, UI feedback helpers, shared types, utilities) — no business semantics. Intentional exception: app-wide domain enums `UserRole`, `SystemModuleCode`, `ModuleAccessStatus` stay in `core/types.ts` (see known-design §30). Test: `core/` must not import from `stores/`, `features/`, or `config/` (sole exception: type-only `RefreshPayload` from `features/auth/types` in `core/http/request.ts`).
+- `src/config/`: app-wide static config that knows the business (site info, module/role labels, navigation menu, shared input precision). Static data + pure functions only; anything with reactive state goes to `composables/`. Constants used by a single feature stay in that feature's `constants/`.
+- `src/router/`: route assembly (`index.ts`) plus guard decisions (`navigationGuard.ts`, pure functions that know onboarding redirects and module rules).
+- `src/seo/`: app-level SEO sync (`useRouteSeoSync` mounted once in `App.vue`); site name/URL/default copy come from `config/site.ts`.
+- `src/offline/`: app-level offline/sync subsystem (`mode/`, `storage/`, `sync/`, `mirror/`). May depend on `stores/`; toward `features/` only type-only imports — features register themselves via their own `offline/registerSync.ts`. Pure browser detection (`useOnlineStatus`, `useMediaQuery`, `useIsPwaStandalone`) lives in `core/device/`.
 
 ### Layer Responsibilities
 
@@ -112,7 +117,7 @@ Files under `components/Base/` use the **filename as the template tag**, always 
 | `api/index.ts` | HTTP calls only | No `ElMessage`, no business logic |
 | `composables/` | State + business logic, calls api layer | No direct DOM access |
 | `views/` | Page assembly only | No business logic, no api calls |
-| `components/` | UI presentation — props in, emits out | No api calls, no `ElMessage` |
+| `components/` | UI presentation — props in, emits out | No api calls, no `ElMessage` (except form-level sync validation warnings) |
 
 ### Feature Folder Structure
 
@@ -125,6 +130,7 @@ Every feature lives under `src/features/<feature-name>/`:
 ├── composables/use<Feature>.ts
 ├── components/           # Feature-specific components
 ├── views/<Feature>View.vue
+├── stores/               # optional: Pinia store used only by this feature
 └── routes.ts
 ```
 

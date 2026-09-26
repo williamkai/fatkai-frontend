@@ -1,5 +1,5 @@
-import { offlineDb } from '@/core/offline/db'
-import { useModuleSyncMode } from '@/core/offline/useModuleSyncMode'
+import { offlineDb } from '@/offline/storage/db'
+import { useModuleSyncMode } from '@/offline/mode/useModuleSyncMode'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { formatDateLocal } from '@/core/utils/date'
 import { SystemModuleCode } from '@/core/types'
@@ -352,9 +352,12 @@ export function useAnalyticsWorkout(): UseAnalyticsWorkoutReturn {
         metadata.value = buildWorkoutFilterMetadata(records, catalog, startDate, endDate)
         return
       }
-      if (result.value.response.result) {
-        metadata.value = result.value.response.data
+      const response = result.value.response
+      // 2xx＋result:false 也當失敗，交給 catch 清掉舊資料並提示（比照 body-metric）
+      if (!response.result || !response.data) {
+        throw new Error(response.message || '載入篩選資料失敗')
       }
+      metadata.value = response.data
     } catch (error) {
       metadata.value = null
       showComposableApiErrorToast(error, '載入篩選資料失敗，請稍後再試')
@@ -389,9 +392,11 @@ export function useAnalyticsWorkout(): UseAnalyticsWorkoutReturn {
         dashboard.value = computeWorkoutDashboard(result.value.records, payload)
         return
       }
-      if (result.value.response.result) {
-        dashboard.value = result.value.response.data
+      const response = result.value.response
+      if (!response.result || !response.data) {
+        throw new Error(response.message || '載入健身分析資料失敗')
       }
+      dashboard.value = response.data
     } catch (error) {
       dashboard.value = null
       showComposableApiErrorToast(error, '載入健身分析資料失敗，請稍後再試')

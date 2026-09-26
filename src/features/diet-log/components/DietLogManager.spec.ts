@@ -97,6 +97,7 @@ function mountManager(
       isBasketExpanded: options.isBasketExpanded ?? true,
       isBasketFull: false,
       isFormSubmitting: false,
+      canAttachFoodImage: false,
       isLoading: options.isLoading ?? false,
       isSubmitting: false,
       queryParams: options.queryParams ?? createQueryParams(),

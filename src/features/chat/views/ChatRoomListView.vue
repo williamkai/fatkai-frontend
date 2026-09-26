@@ -12,7 +12,7 @@ const authStore = useAuthStore()
 const { isLoading, list, total, queryParams, isCreating, createRoom, changePage } =
   useChatRoomList()
 
-/** 只擋「建立聊天室」這個動作；瀏覽/加入既有聊天室不受影響，見 modulePageDependencies.ts 說明 */
+/** 只擋「建立聊天室」這個動作；瀏覽/加入既有聊天室不受影響，見 config/modules.ts 的 MODULE_PAGE_DEPENDENCY_HINTS 說明 */
 const canCreateRoom = computed(() => authStore.hasModule(SystemModuleCode.CHAT))
 
 const showCreateDialog = ref(false)

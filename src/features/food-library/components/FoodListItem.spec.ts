@@ -1,6 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import BaseImageUploadTrigger from '@/components/Base/BaseImageUploadTrigger.vue'
 import { createFood } from '../test/fixtures'
 import FoodListItem from './FoodListItem.vue'
 
@@ -49,6 +50,7 @@ function mountItem() {
   return mount(FoodListItem, {
     props: { food: createFood({ creator_id: 7 }) },
     global: {
+      components: { BaseImageUploadTrigger },
       stubs: {
         BaseListActions: BaseListActionsStub,
         BaseListItem: BaseListItemStub,
@@ -94,6 +96,7 @@ describe('FoodListItem', () => {
       return mount(FoodListItem, {
         props: { food: createFood(overrides), canUploadImage: true, ...props },
         global: {
+          components: { BaseImageUploadTrigger },
           stubs: {
             BaseListActions: BaseListActionsStub,
             BaseListItem: BaseListItemStub,

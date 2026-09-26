@@ -61,6 +61,12 @@ describe('BaseDateRangePicker', () => {
 
     expect(wrapper.emitted('update:startDate')).toEqual([['2026-08-05']])
     expect(wrapper.emitted('update:endDate')).toEqual([['2026-08-05']])
+    expect(wrapper.emitted('change')).toEqual([[{ start: '2026-08-05', end: '2026-08-05' }]])
+  })
+
+  it('bordered=false 時不渲染外框樣式，供已有外框的工具列嵌入', () => {
+    expect(mountPicker().classes()).toContain('border-dashed')
+    expect(mountPicker({ bordered: false }).classes()).not.toContain('border-dashed')
   })
 
   it('未帶入日期時退回 placeholder 文字', () => {

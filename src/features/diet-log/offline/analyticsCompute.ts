@@ -39,6 +39,8 @@ function sumField(
 export function buildDailyRows(records: DietLogMirrorRecord[]): DietAnalyticsDailyRow[] {
   const byDate = new Map<string, DietLogMirrorRecord[]>()
   for (const record of records) {
+    // 待同步刪除的紀錄使用者已經刪掉，不計入加總
+    if (record.syncStatus === 'pending_delete') continue
     const day = toTpeCalendarDateYmd(record.recordAt)
     const bucket = byDate.get(day)
     if (bucket) {

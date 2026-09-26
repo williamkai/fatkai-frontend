@@ -2,8 +2,8 @@ import 'fake-indexeddb/auto'
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { offlineDb } from '@/core/offline/db'
-import { SyncIncompleteError } from '@/core/offline/pullSyncCursor'
+import { offlineDb } from '@/offline/storage/db'
+import { SyncIncompleteError } from '@/offline/sync/pullSyncCursor'
 import type { WorkoutLogSyncItem } from '../types'
 import { syncFromServer } from './pullSync'
 

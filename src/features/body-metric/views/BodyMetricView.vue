@@ -24,12 +24,14 @@ const {
   syncNow,
   retryBlocked,
 } = useBodyMetricPage()
+
+const historyEntries = computed(() => sortedChartItems.value.slice().reverse())
 </script>
 
 <template>
   <div class="max-w-4xl mx-auto space-y-6 pb-24">
     <BasePageHeader
-      title="身體數據"
+      title="體態紀錄"
       subtitle="用數據記錄自己的改變"
       icon="/images/body-metric/obesity.png"
       theme="green"
@@ -39,11 +41,12 @@ const {
     <BodyMetricSummary v-model="selectedDate" :current="latestItem" :loading="isLatestLoading" />
 
     <BodyMetricHistoryBoard
-      :entries="sortedChartItems.slice().reverse()"
+      :entries="historyEntries"
       :loading="historyLoading"
       :current-chart-range="currentChartRange"
       :is-range-incomplete="isRangeIncomplete"
       :is-online="isOnline"
+      :is-sync-enabled="isSyncEnabled"
       :is-syncing="isSyncing"
       :pending-count="pendingCount"
       @range-change="handleChartRangeChange"
@@ -67,7 +70,7 @@ const {
       :is-never-synced="isEditingNeverSynced"
       @submit="handleSubmit"
     />
-    <button type="button" aria-label="新增身體數據" @click="openDialog()" class="app-fab-glass">
+    <button type="button" aria-label="新增體態紀錄" @click="openDialog()" class="app-fab-glass">
       <el-icon><i-ep-plus /></el-icon>
     </button>
   </div>

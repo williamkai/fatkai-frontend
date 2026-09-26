@@ -5,7 +5,7 @@ import GuideMediaFigure from '../../components/GuideMediaFigure.vue'
 <template>
   <div class="space-y-8 sm:space-y-10 pb-12">
     <BasePageHeader
-      title="身體數據導覽"
+      title="體態紀錄導覽"
       subtitle="紀錄體重與身體組成，檢視趨勢並連動 TDEE／BMR 估算"
       icon="/images/body-metric/obesity.png"
       theme="indigo"
@@ -18,22 +18,22 @@ import GuideMediaFigure from '../../components/GuideMediaFigure.vue'
       </h2>
       <BaseCard class="p-5 sm:p-7!">
         <p class="text-sm sm:text-base text-gray-600 dark:text-gray-300 leading-relaxed mb-4">
-          身體數據頁以<strong>所選日期</strong>為中心，顯示<strong>當日或區間摘要</strong>、<strong>趨勢圖表</strong>，並由此進入<strong>新增紀錄</strong>。以下編號與主畫面區塊對應；實際版面以站上為準。
+          體態紀錄頁以<strong>所選日期</strong>為中心，顯示<strong>當日或區間摘要</strong>、<strong>趨勢圖表</strong>，並由此進入<strong>新增紀錄</strong>。以下編號與主畫面區塊對應；實際版面以站上為準。
         </p>
         <GuideMediaFigure
-          image-src="/images/guide/GuideBodyMetric/BodyMetric.png"
-          alt="身體數據主畫面：日期、摘要、圖表與新增示意"
+          image-src="/images/guide/GuideBodyMetric/BodyMetric.webp"
+          alt="體態紀錄主畫面：日期、摘要、圖表與新增示意"
         >
           <template #caption>
             <p class="mb-2 text-xs text-gray-500 dark:text-gray-400">第一部份：主畫面（1～4）。</p>
             <div class="space-y-2">
               <p class="mb-0">
                 <strong>1. 日期選擇</strong
-                >：切換要檢視或對應的<strong>日期</strong>（含前後日與曆選等，依實際元件為準），載入該日的身體數據與圖表。
+                >：切換要檢視或對應的<strong>日期</strong>（含前後日與曆選等，依實際元件為準），載入該日的體態紀錄與圖表。
               </p>
               <p class="mb-0">
                 <strong>2. 基本數據與計算</strong
-                >：顯示與身體數據相關的<strong>摘要數值</strong>（例如體重、體脂與衍生之 TDEE／BMR
+                >：顯示與體態紀錄相關的<strong>摘要數值</strong>（例如體重、體脂與衍生之 TDEE／BMR
                 等，依當時資料與帳戶設定是否齊備而定）。
               </p>
               <p class="mb-0">
@@ -41,7 +41,7 @@ import GuideMediaFigure from '../../components/GuideMediaFigure.vue'
                 >：<strong>趨勢圖表</strong>區，用於觀察長期變化（例如體重或指標曲線）；時間區間或指標可切換者，以站上為準。
               </p>
               <p class="mb-0">
-                <strong>4. 新增紀錄</strong>：由此進入<strong>新增一筆身體數據</strong>的表單流程。
+                <strong>4. 新增紀錄</strong>：由此進入<strong>新增一筆體態紀錄</strong>的表單流程。
               </p>
             </div>
           </template>
@@ -62,8 +62,8 @@ import GuideMediaFigure from '../../components/GuideMediaFigure.vue'
           等，但需<strong>帳戶基本資料齊備</strong>（例如<strong>生日</strong>、<strong>性別</strong>等用於計算之欄位）。若基本資料未填完整，可能<strong>無法顯示或無法計算</strong>上述數值；請至個人資料或「新手上路」相關說明補齊後再試。
         </p>
         <GuideMediaFigure
-          image-src="/images/guide/GuideBodyMetric/BodyMetric-1.png"
-          alt="身體數據：新增紀錄表單示意"
+          image-src="/images/guide/GuideBodyMetric/BodyMetric-1.webp"
+          alt="體態紀錄：新增紀錄表單示意"
         >
           <template #caption>
             <p class="mb-2 text-xs text-gray-500 dark:text-gray-400">

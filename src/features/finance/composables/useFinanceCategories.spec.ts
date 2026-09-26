@@ -4,8 +4,8 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { defineComponent, h, reactive, ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { offlineDb } from '@/core/offline/db'
-import { localIdFromClientUuid } from '@/core/offline/localId'
+import { offlineDb } from '@/offline/storage/db'
+import { localIdFromClientUuid } from '@/offline/storage/localId'
 import { SystemModuleCode } from '@/core/types'
 import { useAuthStore } from '@/stores/auth'
 import { useSyncSettingsStore } from '@/stores/syncSettings'
@@ -31,10 +31,10 @@ const mocks = vi.hoisted(() => ({
   shouldUseLocalMirror: { value: false },
 }))
 
-vi.mock('@/core/offline/useLocalMirrorPreference', () => ({
+vi.mock('@/offline/mode/useLocalMirrorPreference', () => ({
   useLocalMirrorPreference: () => ({ shouldUseLocalMirror: mocks.shouldUseLocalMirror }),
 }))
-vi.mock('@/core/offline/useIsPwaStandalone', () => ({
+vi.mock('@/core/device/useIsPwaStandalone', () => ({
   useIsPwaStandalone: () => ({ isPwaStandalone: { value: true } }),
 }))
 
@@ -506,11 +506,11 @@ describe('useFinanceCategories（Local-Only 模式，本機建立分類）', () 
     unmount()
   })
 
-  it('updateCategory 更新本機分類名稱／顏色', async () => {
+  it('updateCategory 更新本機分類名稱／顏色並可清除顏色', async () => {
     const { state, unmount } = mountCategories()
-    await expect(state.createCategory({ name: '交通', category_type: 'expense' })).resolves.toBe(
-      true,
-    )
+    await expect(
+      state.createCategory({ name: '交通', category_type: 'expense', color: '#123456' }),
+    ).resolves.toBe(true)
     const created = (await offlineDb.financeCategoryMirror.toArray()).find(
       (c) => c.name === '交通',
     )!
@@ -521,8 +521,13 @@ describe('useFinanceCategories（Local-Only 模式，本機建立分類）', () 
     ).resolves.toBe(true)
 
     expect(mocks.success).toHaveBeenCalledWith('分類更新成功（本機儲存，未同步）')
-    const stored = await offlineDb.financeCategoryMirror.get(created.clientUuid)
+    let stored = await offlineDb.financeCategoryMirror.get(created.clientUuid)
     expect(stored).toMatchObject({ name: '大眾運輸', color: '#123456' })
+
+    await expect(state.updateCategory(localId, { color: null })).resolves.toBe(true)
+
+    stored = await offlineDb.financeCategoryMirror.get(created.clientUuid)
+    expect(stored?.color).toBeNull()
     unmount()
   })
 

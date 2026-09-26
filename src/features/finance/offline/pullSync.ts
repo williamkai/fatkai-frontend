@@ -1,16 +1,15 @@
 /**
  * Pull sync：把伺服器上有異動（含已關閉/刪除）的資料分頁抓回來，寫進本地鏡像。同一套「整輪成功才
- * 保存完成游標」邏輯，見 core/offline/pullSyncCursor.ts 與 body-metric 的 pullSync.ts。Account／
+ * 保存完成游標」邏輯，見 offline/sync/pullSyncCursor.ts 與 body-metric 的 pullSync.ts。Account／
  * Category／Budget／Goal／Transaction 五個子項目全部接上這條路徑，各自獨立游標與互斥鎖。
  *
  * 帳戶的「關閉」（POST /accounts/{id}/close）跟一般刪除是同一套後端機制（設定 deleted_at），
- * 所以這裡跟其他模組一樣：deleted_at 非 null 就直接把本機鏡像那筆整列移除，不會走
- * FinanceAccountMirrorRecord.isClosed 這個欄位——isClosed 只有本機尚未推送過的離線草稿才會用到
- * （見 accountRepository.ts），已同步的帳戶「關閉」等同從本機鏡像消失，「重新啟用」則等同下次
- * 同步時又重新出現。
+ * 但帳戶跟其他子項目不同：deleted_at 非 null 時保留那一列並標成 isClosed（跟本機模式封存同一個欄位），
+ * 不整列移除——後端交易列表仍會列出已封存帳戶底下的歷史交易，本機若把帳戶刪掉，交易就找不到帳戶而
+ * 從畫面消失。帳戶清單／儀表板會自己濾掉 isClosed，「重新啟用」則是下次同步時 isClosed 改回 false。
  */
-import { offlineDb } from '@/core/offline/db'
-import { createPagedPullSync, type ApplyItemOutcome } from '@/core/offline/pullSyncCursor'
+import { offlineDb } from '@/offline/storage/db'
+import { createPagedPullSync, type ApplyItemOutcome } from '@/offline/sync/pullSyncCursor'
 
 import {
   financeAccountAPI,
@@ -78,14 +77,18 @@ export function toMirrorRecord(item: AccountItem): FinanceAccountMirrorRecord {
           paymentDueDay: item.credit_card_settings.payment_due_day,
         }
       : null,
-    // 走到這裡代表 deleted_at 是 null（還沒被關閉/刪除），一律視為未關閉，見檔案頂部說明。
+    // create/update 等一般回應不會是已封存帳戶；pull sync 的 deleted_at 由 applyAccountItem 另外處理。
     isClosed: false,
     syncStatus: 'synced',
   }
 }
 
 async function applyAccountItem(item: AccountSyncItem): Promise<ApplyItemOutcome> {
-  return applyAccountServerItem(item.client_uuid, item.deleted_at, async () => toMirrorRecord(item))
+  // deleted_at 不傳給共用 helper（那會整列刪除），改成寫入 isClosed，見檔案頂部說明
+  return applyAccountServerItem(item.client_uuid, null, async () => ({
+    ...toMirrorRecord(item),
+    isClosed: item.deleted_at !== null,
+  }))
 }
 
 const accountPagedSync = createPagedPullSync<AccountSyncItem>({

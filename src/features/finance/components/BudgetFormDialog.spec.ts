@@ -1,4 +1,4 @@
-import { FINANCE_BUDGET_ITEMS_MAX } from '@/core/constants'
+import { FINANCE_BUDGET_ITEMS_MAX } from '@/features/finance/constants'
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import { nextTick } from 'vue'

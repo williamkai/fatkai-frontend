@@ -1,0 +1,30 @@
+/* =============================================
+   Element Plus：Collapse（暗黑模式，與 BaseCard zinc-800 / 全站 Popper 暗色一致）
+   ============================================= */
+.dark .el-collapse {
+  border-color: var(--ui-zinc-700) !important;
+}
+
+.dark .el-collapse-item__header {
+  background-color: var(--ui-zinc-800) !important;
+  border-bottom-color: var(--ui-zinc-700) !important;
+  color: var(--ui-zinc-200) !important;
+}
+
+.dark .el-collapse-item__header:hover {
+  background-color: var(--ui-zinc-700) !important;
+}
+
+.dark .el-collapse-item__wrap {
+  border-bottom-color: var(--ui-zinc-700) !important;
+  background-color: transparent !important;
+}
+
+.dark .el-collapse-item__content {
+  background-color: var(--ui-zinc-900) !important;
+  color: var(--ui-zinc-300) !important;
+}
+
+.dark .el-collapse-item__arrow {
+  color: var(--ui-zinc-400) !important;
+}

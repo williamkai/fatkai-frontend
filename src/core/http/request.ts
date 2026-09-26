@@ -14,6 +14,8 @@ import type {
 } from 'axios'
 import axios from 'axios'
 
+import { API_BASE_URL } from '@/core/utils/url'
+
 import { AppError } from './errors'
 import { handleError } from './handlingErrors'
 
@@ -279,12 +281,8 @@ class RequestHttp {
   }
 }
 
-const initialBaseURL = import.meta.env.DEV
-  ? import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'
-  : (import.meta.env.VITE_API_BASE_URL ?? '')
-
 export default new RequestHttp({
-  baseURL: initialBaseURL,
+  baseURL: API_BASE_URL,
   timeout: 10000,
   headers: { 'Content-Type': 'application/json' },
 })

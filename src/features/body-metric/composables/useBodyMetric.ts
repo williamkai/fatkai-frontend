@@ -1,6 +1,6 @@
 import type { Ref } from 'vue'
 
-import { HISTORY_RANGE_MAX_ITEMS, HISTORY_RANGE_PAGE_SIZE } from '@/core/constants'
+import { HISTORY_RANGE_MAX_ITEMS, HISTORY_RANGE_PAGE_SIZE } from '@/core/utils/paginatedFetch'
 import { isServerUnreachable } from '@/core/http/errors'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { confirmAndDelete } from '@/core/ui/confirmDelete'
@@ -131,7 +131,7 @@ export function useBodyMetric(options?: UseBodyMetricOptions): UseBodyMetricRetu
       }
     } catch (error) {
       latestItem.value = null
-      showComposableApiErrorToast(error, '載入最新身體數據失敗', { silentCodes: ['RES_NOT_FOUND'] })
+      showComposableApiErrorToast(error, '載入最新體態紀錄失敗', { silentCodes: ['RES_NOT_FOUND'] })
     } finally {
       if (current) isLatestLoading.value = false
     }
@@ -147,7 +147,7 @@ export function useBodyMetric(options?: UseBodyMetricOptions): UseBodyMetricRetu
         ElMessage.error(response.message || '新增失敗，請稍後再試')
         return null
       }
-      ElMessage.success('已新增身體數據')
+      ElMessage.success('已新增體態紀錄')
       return response.data
     } catch (error) {
       if (isServerUnreachable(error)) {
@@ -170,7 +170,7 @@ export function useBodyMetric(options?: UseBodyMetricOptions): UseBodyMetricRetu
         ElMessage.error(response.message || '更新失敗，請稍後再試')
         return null
       }
-      ElMessage.success('已更新身體數據')
+      ElMessage.success('已更新體態紀錄')
       return response.data
     } catch (error) {
       if (isServerUnreachable(error)) {
@@ -194,7 +194,7 @@ export function useBodyMetric(options?: UseBodyMetricOptions): UseBodyMetricRetu
         return true
       },
       {
-        message: '確定要刪除這筆身體數據嗎？',
+        message: '確定要刪除這筆體態紀錄嗎？',
         successMessage: '已刪除',
         errorFallback: '刪除失敗，請稍後再試',
         onError: async (err) => {

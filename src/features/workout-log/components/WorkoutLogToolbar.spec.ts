@@ -1,6 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import BaseDateRangePicker from '@/components/Base/BaseDateRangePicker.vue'
 import WorkoutLogToolbar from './WorkoutLogToolbar.vue'
 
 const mocks = vi.hoisted(() => ({
@@ -56,7 +57,10 @@ function mountToolbar(
       keyword: options.keyword ?? '',
       viewMode: options.viewMode ?? 'week',
     },
-    global: { stubs: { ElDatePicker: DatePickerStub, ElIcon: true } },
+    global: {
+      components: { BaseDateRangePicker },
+      stubs: { ElDatePicker: DatePickerStub, ElIcon: true },
+    },
   })
 }
 

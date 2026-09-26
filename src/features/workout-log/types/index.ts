@@ -43,26 +43,12 @@ export interface WorkoutLogSyncParams {
   per_page?: number
 }
 
-export interface PaginationMeta {
-  total: number
-  pages: number
-  per_page: number
-  current_page: number
-}
-
-export interface WorkoutLogListPayload {
-  items: WorkoutLogItem[]
-  pagination: PaginationMeta
-}
-
 export interface CreateWorkoutSetData {
   exercise_id: number
   weight?: number
   reps: number
   rpe?: number | null
   rest_seconds?: number | null
-  /** 僅離線 push queue 送出時提供；線上路徑不送此欄位 */
-  client_uuid?: string
 }
 
 export interface CreateWorkoutLogData {

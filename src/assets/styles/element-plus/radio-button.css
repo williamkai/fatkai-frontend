@@ -1,0 +1,23 @@
+/* =============================================
+   Element Plus：Radio Button
+   ============================================= */
+.el-radio-button__inner {
+  background-color: var(--bg-card) !important;
+  border-color: var(--border-color) !important;
+  color: var(--text-secondary) !important;
+  transition: all 0.3s;
+}
+.el-radio-button__inner:hover {
+  color: var(--ui-indigo-600) !important;
+}
+.el-radio-button__original-radio:checked + .el-radio-button__inner {
+  background-color: var(--ui-indigo-600) !important;
+  border-color: var(--ui-indigo-600) !important;
+  color: #ffffff !important;
+  box-shadow: -1px 0 0 0 var(--ui-indigo-600) !important;
+}
+.dark .el-radio-button__original-radio:checked + .el-radio-button__inner {
+  background-color: var(--ui-indigo-500) !important;
+  border-color: var(--ui-indigo-500) !important;
+  box-shadow: -1px 0 0 0 var(--ui-indigo-500) !important;
+}

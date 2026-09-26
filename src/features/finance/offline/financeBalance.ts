@@ -4,11 +4,8 @@
  * fatkai-api/app/features/finance/services/finance_transaction_service.py）。
  * 這是 Local-Only 模式裡最不能算錯的一段邏輯——弄錯正負號就是幫使用者算錯錢。
  */
+import { roundHalfUp } from '@/core/utils/numeric'
 import type { AccountNature } from '../types'
-
-function round2(value: number): number {
-  return Math.round(value * 100) / 100
-}
 
 /** 負債帳戶（信用卡／貸款）的 current_balance 代表「欠多少」，不可低於零 */
 function assertLiabilityNonNegative(nature: AccountNature, newBalance: number): void {
@@ -24,7 +21,7 @@ export function applyCashflowDelta(
   delta: number,
 ): number {
   const effectiveDelta = nature === 'asset' ? delta : -delta
-  const newBalance = round2(currentBalance + effectiveDelta)
+  const newBalance = roundHalfUp(currentBalance + effectiveDelta)
   assertLiabilityNonNegative(nature, newBalance)
   return newBalance
 }
@@ -35,7 +32,7 @@ export function applyStoredDelta(
   nature: AccountNature,
   delta: number,
 ): number {
-  const newBalance = round2(currentBalance + delta)
+  const newBalance = roundHalfUp(currentBalance + delta)
   assertLiabilityNonNegative(nature, newBalance)
   return newBalance
 }

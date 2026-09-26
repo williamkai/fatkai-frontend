@@ -1,11 +1,11 @@
 import type { Ref } from 'vue'
 
-import type { ProfileSnapshotRecord } from '@/core/offline/db'
-import { readProfileSnapshot } from '@/core/offline/profileSnapshotCache'
+import type { ProfileSnapshotRecord } from '@/offline/storage/db'
+import { readProfileSnapshot } from '@/offline/storage/profileSnapshotCache'
 import {
   useMirrorSyncPwaGated,
   type UseMirrorSyncPwaGatedReturn,
-} from '@/core/offline/useMirrorSyncPwaGated'
+} from '@/offline/mirror/useMirrorSyncPwaGated'
 import { SystemModuleCode } from '@/core/types'
 import {
   createDraft,

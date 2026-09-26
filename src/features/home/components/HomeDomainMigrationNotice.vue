@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { SITE_DOMAIN } from '@/core/constants'
+import { SITE_DOMAIN } from '@/config/site'
 
 const dismissed = ref(false)
 

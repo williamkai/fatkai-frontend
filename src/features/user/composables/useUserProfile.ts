@@ -1,7 +1,7 @@
 import type { Ref } from 'vue'
 
 import { isServerUnreachable } from '@/core/http/errors'
-import { readProfileSnapshot } from '@/core/offline/profileSnapshotCache'
+import { readProfileSnapshot } from '@/offline/storage/profileSnapshotCache'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { userAPI } from '../api'
 import type { BodyGoalType, UpdateProfileData, UserDetail } from '../types'

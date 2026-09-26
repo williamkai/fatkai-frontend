@@ -161,6 +161,22 @@ describe('useUserModule', () => {
     unmount()
   })
 
+  it('API 成功但本機快取寫入失敗時仍顯示清單，不當成載入失敗', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError')
+    })
+    const { state, unmount } = mountUserModule()
+    await flushPromises()
+
+    expect(state.modules.value).toEqual([createModule()])
+    expect(mocks.showComposableApiErrorToast).not.toHaveBeenCalled()
+    expect(warn).toHaveBeenCalled()
+    setItem.mockRestore()
+    warn.mockRestore()
+    unmount()
+  })
+
   it('確認申請成功後顯示後端 detail 並刷新狀態', async () => {
     const { state, unmount } = mountUserModule()
     await flushPromises()

@@ -10,7 +10,7 @@ import {
 } from './dashboardCompute'
 import type { DietLogMirrorRecord } from './types'
 import type { DietLogItem } from '../types'
-import { localIdFromClientUuid } from '@/core/offline/localId'
+import { localIdFromClientUuid } from '@/offline/storage/localId'
 
 function mirrorRow(overrides: Partial<DietLogMirrorRecord> = {}): DietLogMirrorRecord {
   return {
@@ -87,6 +87,20 @@ describe('selectDayRecords', () => {
     ]
     expect(selectDayRecords(records, '2026-07-25').map((r) => r.clientUuid)).toEqual(['a'])
     expect(selectDayRecords(records, '2026-07-26').map((r) => r.clientUuid)).toEqual(['b'])
+  })
+})
+
+describe('selectDayRecords（待同步刪除）', () => {
+  it('排除待同步刪除的紀錄，不顯示也不計入加總', () => {
+    const records = [
+      mirrorRow({ clientUuid: 'kept', recordAt: '2026-07-25T04:00:00Z' }),
+      mirrorRow({
+        clientUuid: 'deleted',
+        recordAt: '2026-07-25T05:00:00Z',
+        syncStatus: 'pending_delete',
+      }),
+    ]
+    expect(selectDayRecords(records, '2026-07-25').map((r) => r.clientUuid)).toEqual(['kept'])
   })
 })
 

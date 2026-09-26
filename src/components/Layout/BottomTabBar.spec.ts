@@ -4,6 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SystemModuleCode } from '@/core/types'
 import BottomTabBar from './BottomTabBar.vue'
 import BottomNavSheet from './BottomNavSheet.vue'
+import { createMenuTestRouter } from '@/router/test/menuTestRouter'
+
+const menuTestRouter = createMenuTestRouter()
 
 enableAutoUnmount(afterEach)
 
@@ -39,14 +42,21 @@ vi.mock('@/features/auth/composables/useAuth', () => ({
   useAuth: () => ({ logout: mocks.logout }),
 }))
 
-vi.mock('@/core/offline/useIsPwaStandalone', () => ({
+vi.mock('@/core/device/useIsPwaStandalone', () => ({
   useIsPwaStandalone: () => ({ isPwaStandalone: { value: false } }),
 }))
 
-vi.mock('vue-router', () => ({
-  useRoute: () => mocks.route,
-  useRouter: () => ({ push: mocks.push }),
-}))
+vi.mock('vue-router', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('vue-router')>()
+  return {
+    ...actual,
+    useRoute: () => mocks.route,
+    useRouter: () => ({
+      push: mocks.push,
+      resolve: (path: string) => menuTestRouter.resolve(path),
+    }),
+  }
+})
 
 const RouterLinkStub = defineComponent({
   name: 'RouterLink',
@@ -113,6 +123,8 @@ describe('BottomTabBar', () => {
     await nextTick()
 
     expect(document.body.querySelector('a[href="/diet-log"]')?.textContent).toBe('飲食紀錄')
+    // 帳戶動作只屬於「更多」群組，其他群組的抽屜不顯示。
+    expect(document.body.textContent).not.toContain('登出')
 
     clickButtonWithText('筆記')
     await nextTick()

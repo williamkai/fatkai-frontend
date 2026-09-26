@@ -1,8 +1,11 @@
 import { mount } from '@vue/test-utils'
 import { defineComponent, h, type PropType } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { MenuItem } from '@/core/types'
+import type { MenuItem } from '@/config/navigation/types'
 import TheHeader from './TheHeader.vue'
+import { createMenuTestRouter } from '@/router/test/menuTestRouter'
+
+const menuTestRouter = createMenuTestRouter()
 
 const mocks = vi.hoisted(() => ({
   isLoggedIn: false,
@@ -22,7 +25,12 @@ vi.mock('@/stores/auth', () => ({
   }),
 }))
 
-vi.mock('@/core/offline/useIsPwaStandalone', () => ({
+vi.mock('vue-router', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('vue-router')>()
+  return { ...actual, useRouter: () => menuTestRouter }
+})
+
+vi.mock('@/core/device/useIsPwaStandalone', () => ({
   useIsPwaStandalone: () => ({ isPwaStandalone: { value: false } }),
 }))
 

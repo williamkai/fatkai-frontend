@@ -11,6 +11,7 @@ const DonutChartStub = defineComponent({
     centerLabel: { type: String, default: '' },
     labels: { type: Array, required: true },
     series: { type: Array, required: true },
+    valueFormatter: { type: Function, default: undefined },
   },
   setup(props) {
     return () =>
@@ -64,6 +65,10 @@ describe('DietLogChart', () => {
     expect(charts[1]?.attributes('data-series')).toBe('180,0,0,0')
     expect(charts[2]?.attributes('data-series')).toBe('140,180,280')
     expect(wrapper.text()).toContain('今日熱量已超標 200 kcal')
+    for (const chart of charts) {
+      const format = chart.props('valueFormatter') as (value: number) => string
+      expect(format(123.6)).toBe('124 kcal')
+    }
   })
 
   it('無營養目標時仍顯示餐別與營養素兩圖', () => {

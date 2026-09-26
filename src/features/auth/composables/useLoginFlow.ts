@@ -1,7 +1,7 @@
 import type { FormInstance } from 'element-plus'
 import type { Ref } from 'vue'
 
-import { ensureLocalMirrorOwnership } from '@/core/offline/localMirrorOwnership'
+import { ensureLocalMirrorOwnership } from '@/offline/storage/localMirrorOwnership'
 import type { LoginData } from '../types'
 import { redirectAfterAuthLogin } from './redirectAfterAuthLogin'
 import { useAuth } from './useAuth'

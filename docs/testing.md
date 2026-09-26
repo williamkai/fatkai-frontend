@@ -93,7 +93,7 @@ Spec 與來源檔放在同一目錄，命名為 `<source>.spec.ts`。Fixtures �
 | 層級 | 直接 specs | 充分性 | 主要缺口 |
 |---|---|---|---|
 | `src/core/http` | `request.spec.ts`、`handlingErrors.spec.ts` | `基本足夠` | 真實 HttpOnly Cookie、跨分頁 session 與後端 logout／refresh 整合仍需 E2E |
-| `src/core/router` | `navigationGuard.spec.ts`、`src/router/index.spec.ts` | `基本足夠` | 真實 history base、lazy chunk 載入失敗與瀏覽器 back／forward 仍需 E2E |
+| `src/router` | `navigationGuard.spec.ts`、`src/router/index.spec.ts` | `基本足夠` | 真實 history base、lazy chunk 載入失敗與瀏覽器 back／forward 仍需 E2E |
 | `src/core/ui` | `appErrorFeedback.spec.ts`、`confirmDelete.spec.ts` | `基本足夠` | message box defaults 目前由呼叫端間接驗證 |
 | `src/core/utils` | `date.spec.ts`、`url.spec.ts`、`iconDisplay.spec.ts`、`paginatedFetch.spec.ts` | `基本足夠` | 真實時區／DST 仍需瀏覽器或跨 TZ 整合驗證 |
 | `src/composables` | 4／4 composables 有直接 spec | `基本足夠` | 真實瀏覽器 scroll／layout 與跨 Feature consumer 整合 |
@@ -108,7 +108,7 @@ Spec 與來源檔放在同一目錄，命名為 `<source>.spec.ts`。Fixtures �
 | 工作流 | 主要 specs |
 |---|---|
 | HttpOnly Cookie auth store、Role／Module、Pinia persistence | `src/stores/auth.spec.ts` |
-| public／guest／auth／admin／Module／gender route guard、實際 route registry／redirect／feedback／title | `src/core/router/navigationGuard.spec.ts`、`src/router/index.spec.ts` |
+| public／guest／auth／admin／Module／gender route guard、實際 route registry／redirect／feedback／title | `src/router/navigationGuard.spec.ts`、`src/router/index.spec.ts` |
 | Cookie transport、refresh single-flight／queue、語意失敗、invalid／failed auth、logout 降級與 method wrappers | `src/core/http/request.spec.ts` |
 | 帳密登入、logout fail-closed、Google OAuth state 與安全導向 | `src/features/auth/composables/*.spec.ts` |
 | File upload `FormData`／`timeout: 0` | `src/features/file/api/index.spec.ts` |
@@ -194,7 +194,7 @@ Spec 與來源檔放在同一目錄，命名為 `<source>.spec.ts`。Fixtures �
 | Exercise Library 可及性／編輯隔離 | 排序 icon button 與新增 FAB 沒有 accessible name；`openEdit` 直接保存列表物件參照，外部 consumer 若改動會污染尚未儲存的列表資料。 | icon-only buttons 補 `type`／`aria-label`，部位 chips 補 `type=button`；編輯狀態改存 shallow copy，spec 驗證原資料不被暫存編輯污染。 | `src/features/exercise-library/components/ExerciseListToolbar.vue:139`、`views/ExerciseLibraryView.vue:102`、`composables/useExerciseList.ts:92` |
 | 日期工具 | `Date` 會把 `2026-02-31` 自動 rollover 成 3 月，且 `24:00`／`09:60` 可能被轉成可比較數字，造成補登紀錄落在錯誤日期。 | 建構後逐欄 round-trip 驗證曆日，並拒絕超界時分；`addDaysToYmd` 對無效曆日維持原值。 | `src/core/utils/date.ts:117`、`:140`、`:163` 與 `date.spec.ts` |
 | Theme persistence | 舊版或被竄改的 persisted theme 可把任意字串加入 `<html>` class，導致主題狀態與樣式不可預期。 | Theme state 限縮為 `light \| dark`，hydrate 後將非法值正規化為 `light`，DOM 只套用允許的 class。 | `src/stores/theme.ts:3`、`:35` 與 `theme.spec.ts` |
-| Note reader persistence／數值 | `0.025rem` 浮點運算會留下 `1.1500000000000001`；舊 `fontSizeKey` 因不是現有 Pinia state，`afterHydrate` 無法讀到而遷移失效。 | 步進結果固定三位小數並拒絕非有限數；改在 persistence serializer 反序列化時正規化舊／新資料，只寫回 `fontSizeRem`。 | `src/features/note/constants/noteReaderFont.ts:21`、`src/stores/noteReader.ts:9` 與對應 specs |
+| Note reader persistence／數值 | `0.025rem` 浮點運算會留下 `1.1500000000000001`；舊 `fontSizeKey` 因不是現有 Pinia state，`afterHydrate` 無法讀到而遷移失效。 | 步進結果固定三位小數並拒絕非有限數；改在 persistence serializer 反序列化時正規化舊／新資料，只寫回 `fontSizeRem`。 | `src/features/note/constants/noteReaderFont.ts:21`、`src/features/note/stores/noteReader.ts:9` 與對應 specs |
 | Note 路由／競態 | 公開詳情與編輯頁以寬鬆 `Number(...)` 解析 ID，會對 `abc`、負數或小數打出無效 API；重疊讀取會在第一個 response 回來時提早關閉 loading。 | 私人／公開／編輯流程共用嚴格正整數 parser；讀取改用 pending counter，頁面仍以 sequence 保證 latest-wins 與 unmount 後不更新。 | `src/features/note/utils/noteRouteParam.ts:6`、`composables/useNote.ts:20`、`usePublicNoteDetailPageFlow.ts:32` 與對應 specs |
 | Note mutation | `createNote`／`updateNote`／`deleteNote` 可由程式化 consumer 重複觸發，且 API `result: false` 仍會顯示建立／更新成功。 | Composable mutation 入口共用 `isSaving` 防重入；只有 `result: true` 才回傳資料與顯示成功。 | `src/features/note/composables/useNote.ts:37`、`:53`、`:69` 與 `useNote.spec.ts` |
 | 共用刪除確認 | Element Plus 確認框以右上角關閉時回傳 `close`，原流程只忽略 `cancel`，會把正常關閉誤報成刪除失敗。 | `confirmAndDelete` 將 `cancel`、`close` 都視為取消，所有使用它的 Feature 一併受保護。 | `src/core/ui/confirmDelete.ts:50` 與 `confirmDelete.spec.ts` |

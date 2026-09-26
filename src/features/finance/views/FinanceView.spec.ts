@@ -6,10 +6,10 @@ import { defineComponent, h } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import FinanceView from './FinanceView.vue'
 
-vi.mock('@/core/offline/useLocalMirrorPreference', () => ({
+vi.mock('@/offline/mode/useLocalMirrorPreference', () => ({
   useLocalMirrorPreference: () => ({ shouldUseLocalMirror: { value: false } }),
 }))
-vi.mock('@/core/offline/useIsPwaStandalone', () => ({
+vi.mock('@/core/device/useIsPwaStandalone', () => ({
   useIsPwaStandalone: () => ({ isPwaStandalone: { value: true } }),
 }))
 

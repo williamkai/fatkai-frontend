@@ -1,6 +1,6 @@
 import type { ComputedRef, Ref } from 'vue'
 
-import { WORKOUT_SETS_MAX_PER_SESSION } from '@/core/constants'
+import { WORKOUT_SETS_MAX_PER_SESSION } from '@/features/workout-log/constants'
 import {
   encodeDateToApiIsoUtc,
   encodeLocalYmdAndTimeToApiIsoUtc,

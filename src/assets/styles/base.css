@@ -1,0 +1,37 @@
+/* =============================================
+   基礎設定：html / body
+   ============================================= */
+
+/* 錨點跳轉（首頁「如何開始」等）：尊重減少動態效果偏好 */
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+/* 捲動到錨點或頁底時，為固定式頁首／頁尾留出可視空間（變數定義於 tokens.css） */
+html {
+  scroll-padding-bottom: var(--site-footer-safe);
+}
+
+body {
+  background-color: var(--bg-page);
+  color: var(--text-primary);
+  font-family:
+    Inter,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    Roboto,
+    Oxygen,
+    Ubuntu,
+    Cantarell,
+    'Fira Sans',
+    'Droid Sans',
+    'Helvetica Neue',
+    sans-serif;
+  transition:
+    background-color 0.3s,
+    color 0.3s;
+  @apply antialiased min-h-screen;
+}

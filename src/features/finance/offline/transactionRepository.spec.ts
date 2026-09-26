@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 
 import { beforeEach, describe, expect, it } from 'vitest'
-import { offlineDb } from '@/core/offline/db'
+import { offlineDb } from '@/offline/storage/db'
 import { closeAccount, createAccount, getByClientUuid as getAccount } from './accountRepository'
 import {
   createTransaction,
@@ -221,6 +221,103 @@ describe('transactionRepository', () => {
     })
 
     expect((await getAccount(account.clientUuid))?.currentBalance).toBe(650)
+  })
+
+  it('update：新金額會讓負債帳戶欠款低於零而被拒絕時，整筆撤回，餘額與交易都維持原狀', async () => {
+    const card = await seedAccount({
+      name: '信用卡',
+      accountType: 'credit_card',
+      accountNature: 'liability',
+      initialBalance: 100,
+    })
+    // 繳款 80：欠款 100 → 20
+    const payment = await createTransaction({
+      accountClientUuid: card.clientUuid,
+      categoryClientUuid: null,
+      transactionType: 'income',
+      amount: 80,
+      transactionAt: '2026-01-01T00:00:00Z',
+      merchant: null,
+      description: null,
+      note: null,
+      transferAccountClientUuid: null,
+    })
+    expect((await getAccount(card.clientUuid))?.currentBalance).toBe(20)
+
+    // 改成繳 150：欠款會變成 -50，應被拒絕
+    await expect(
+      updateTransaction(payment.clientUuid, {
+        amount: 150,
+        transactionAt: payment.transactionAt,
+        merchant: null,
+        description: null,
+        note: null,
+        categoryClientUuid: null,
+      }),
+    ).rejects.toThrow('欠款低於零')
+
+    expect((await getAccount(card.clientUuid))?.currentBalance).toBe(20)
+    expect((await getByClientUuid(payment.clientUuid))?.amount).toBe(80)
+  })
+
+  it('分類類型必須跟交易類型相符（比照後端 _assert_category_matches_transaction），不符就拒絕且不動餘額', async () => {
+    await offlineDb.financeCategoryMirror.clear()
+    const categoryBase = {
+      icon: null,
+      color: null,
+      sortOrder: 0,
+      parentServerId: null,
+      parentClientUuid: null,
+      isSystem: false,
+      syncStatus: 'synced' as const,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    }
+    await offlineDb.financeCategoryMirror.bulkPut([
+      {
+        ...categoryBase,
+        clientUuid: 'cat-expense',
+        serverId: 1,
+        name: '餐飲',
+        categoryType: 'expense',
+      },
+      {
+        ...categoryBase,
+        clientUuid: 'cat-income',
+        serverId: 2,
+        name: '薪資',
+        categoryType: 'income',
+      },
+    ])
+    const account = await seedAccount()
+    const baseInput = {
+      accountClientUuid: account.clientUuid,
+      transactionType: 'expense' as const,
+      amount: 100,
+      transactionAt: '2026-01-01T00:00:00Z',
+      merchant: null,
+      description: null,
+      note: null,
+      transferAccountClientUuid: null,
+    }
+
+    await expect(
+      createTransaction({ ...baseInput, categoryClientUuid: 'cat-income' }),
+    ).rejects.toThrow('分類類型與交易類型不符')
+    expect((await getAccount(account.clientUuid))?.currentBalance).toBe(1000)
+
+    const tx = await createTransaction({ ...baseInput, categoryClientUuid: 'cat-expense' })
+    await expect(
+      updateTransaction(tx.clientUuid, {
+        amount: 100,
+        transactionAt: tx.transactionAt,
+        merchant: null,
+        description: null,
+        note: null,
+        categoryClientUuid: 'cat-income',
+      }),
+    ).rejects.toThrow('分類類型與交易類型不符')
+    expect((await getByClientUuid(tx.clientUuid))?.categoryClientUuid).toBe('cat-expense')
   })
 
   it('update：金額不變時不重複套用餘額異動', async () => {

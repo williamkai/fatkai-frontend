@@ -41,7 +41,10 @@ const SummaryStub = defineComponent({
 
 const HistoryBoardStub = defineComponent({
   name: 'BodyMetricHistoryBoard',
-  props: { entries: { type: Array, required: true } },
+  props: {
+    entries: { type: Array, required: true },
+    isSyncEnabled: { type: Boolean, required: true },
+  },
   emits: {
     create: (): boolean => true,
     delete: (entry: object): boolean => Boolean(entry),
@@ -121,6 +124,7 @@ describe('BodyMetricView', () => {
       isLatestLoading: ref(false),
       isRangeIncomplete: ref(false),
       isOnline: ref(true),
+      isSyncEnabled: ref(true),
       isSyncing: ref(false),
       pendingCount: computed(() => 0),
       profileSnapshot: ref(null),
@@ -138,6 +142,7 @@ describe('BodyMetricView', () => {
 
     expect(wrapper.get('[data-test="summary"]').attributes('data-value')).toBe('2026-07-25')
     expect(wrapper.get('[data-items]').attributes('data-items')).toBe('2,1')
+    expect(wrapper.findComponent(HistoryBoardStub).props('isSyncEnabled')).toBe(true)
     await wrapper.get('[data-test="summary"]').trigger('click')
     expect(wrapper.get('[data-test="summary"]').attributes('data-value')).toBe('2026-07-24')
   })
@@ -151,7 +156,7 @@ describe('BodyMetricView', () => {
     await wrapper.get('[data-test="range"]').trigger('click')
     await wrapper.get('[data-test="sync-now"]').trigger('click')
     await wrapper.get('[data-test="submit"]').trigger('click')
-    await wrapper.get('button[aria-label="新增身體數據"]').trigger('click')
+    await wrapper.get('button[aria-label="新增體態紀錄"]').trigger('click')
 
     expect(mocks.openDialog).toHaveBeenNthCalledWith(1)
     expect(mocks.openDialog).toHaveBeenNthCalledWith(

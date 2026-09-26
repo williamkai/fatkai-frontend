@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { clampYmdRangeOnChange, formatDateLocal } from '@/core/utils/date'
-import { useResponsiveDatePickerPlacement } from '@/composables/useResponsiveDatePickerPlacement'
+import { formatDateLocal, type YmdDateRange } from '@/core/utils/date'
 import type { ViewMode } from '../types'
 
 const emit = defineEmits<{
@@ -57,10 +56,8 @@ const navigateChart = (dir: -1 | 1) => {
   chartAnchorDate.value = d
 }
 
-const { pickerPlacement, pickerPopperOptions } = useResponsiveDatePickerPlacement()
-
-const handleCustomDateChange = (type: 'start' | 'end', value: string) => {
-  customRange.value = clampYmdRangeOnChange(customRange.value, type, value)
+const handleCustomRangeChange = (range: YmdDateRange): void => {
+  customRange.value = range
   triggerSearch()
 }
 
@@ -136,63 +133,15 @@ watch(
           </button>
         </div>
 
-        <div v-else class="flex items-center gap-2 p-1">
-          <div class="relative flex-1 group h-10">
-            <div
-              aria-hidden="true"
-              class="absolute inset-0 bg-white dark:bg-zinc-800 rounded-xl ring-1 ring-gray-200 dark:ring-zinc-700 flex items-center justify-center px-2 gap-1.5 pointer-events-none"
-            >
-              <el-icon class="text-gray-400 shrink-0"><i-ep-calendar /></el-icon>
-              <span
-                class="text-[11px] sm:text-xs font-bold text-gray-700 dark:text-gray-200 font-mono summary-date-picker-label"
-                >{{ customRange.start || '開始日期' }}</span
-              >
-            </div>
-            <el-date-picker
-              :model-value="customRange.start"
-              aria-label="圖表開始日期"
-              type="date"
-              format="YYYY-MM-DD"
-              value-format="YYYY-MM-DD"
-              :clearable="false"
-              :editable="false"
-              :placement="pickerPlacement"
-              :teleported="true"
-              :popper-options="pickerPopperOptions"
-              class="summary-date-picker-trigger"
-              @update:model-value="handleCustomDateChange('start', String($event ?? ''))"
-            />
-          </div>
-
-          <div class="text-gray-300 font-bold">~</div>
-
-          <div class="relative flex-1 group h-10">
-            <div
-              aria-hidden="true"
-              class="absolute inset-0 bg-white dark:bg-zinc-800 rounded-xl ring-1 ring-gray-200 dark:ring-zinc-700 flex items-center justify-center px-2 gap-1.5 pointer-events-none"
-            >
-              <el-icon class="text-gray-400 shrink-0"><i-ep-calendar /></el-icon>
-              <span
-                class="text-[11px] sm:text-xs font-bold text-gray-700 dark:text-gray-200 font-mono summary-date-picker-label"
-                >{{ customRange.end || '結束日期' }}</span
-              >
-            </div>
-            <el-date-picker
-              :model-value="customRange.end"
-              aria-label="圖表結束日期"
-              type="date"
-              format="YYYY-MM-DD"
-              value-format="YYYY-MM-DD"
-              :clearable="false"
-              :editable="false"
-              :placement="pickerPlacement"
-              :teleported="true"
-              :popper-options="pickerPopperOptions"
-              class="summary-date-picker-trigger"
-              @update:model-value="handleCustomDateChange('end', String($event ?? ''))"
-            />
-          </div>
-        </div>
+        <BaseDateRangePicker
+          v-else
+          :bordered="false"
+          :start-date="customRange.start"
+          :end-date="customRange.end"
+          start-aria-label="圖表開始日期"
+          end-aria-label="圖表結束日期"
+          @change="handleCustomRangeChange"
+        />
       </div>
     </div>
   </div>

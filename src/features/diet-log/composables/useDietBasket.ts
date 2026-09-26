@@ -1,6 +1,6 @@
 import type { ComputedRef, Ref } from 'vue'
 
-import { DIET_LOG_BATCH_MAX_ITEMS } from '@/core/constants'
+import { DIET_LOG_BATCH_MAX_ITEMS } from '@/features/diet-log/constants'
 import { encodeLocalYmdAndTimeToApiIsoUtc, formatTimeLocal } from '@/core/utils/date'
 import { previewLoggedCalories } from '@/features/diet-log/utils/nutrition'
 import type { FoodItem } from '@/features/food-library/types'

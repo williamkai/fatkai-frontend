@@ -18,8 +18,10 @@ export function getLoadedForUserUuid(): string | null {
   return loadedForUserUuid
 }
 
-export function hasPreferencesSession(): boolean {
-  return preferencesState.value !== null && loadedForUserUuid !== null
+/** 傳入目前使用者 user_uuid 時，記憶體必須屬於同一位使用者才算命中，避免切換帳號後沿用前一位的偏好。 */
+export function hasPreferencesSession(currentUserUuid?: string | null): boolean {
+  if (preferencesState.value === null || loadedForUserUuid === null) return false
+  return !currentUserUuid || loadedForUserUuid === currentUserUuid
 }
 
 export function resolveDietSearchKeywords(prefs: UserPreferences | null | undefined): string[] {
@@ -43,8 +45,13 @@ export function readPreferencesCache(userUuid: string): UserPreferences | null {
   }
 }
 
+/** 快取只是離線 fallback：寫入失敗（空間已滿、瀏覽器封鎖）不影響本次 API 結果，記錄後繼續。 */
 function writePreferencesCache(userUuid: string, prefs: UserPreferences): void {
-  localStorage.setItem(buildCacheKey(userUuid), JSON.stringify(prefs))
+  try {
+    localStorage.setItem(buildCacheKey(userUuid), JSON.stringify(prefs))
+  } catch (error) {
+    console.warn('[user] 寫入偏好設定快取失敗', error)
+  }
 }
 
 export function syncFromUserDetail(detail: UserDetail): void {
@@ -54,12 +61,17 @@ export function syncFromUserDetail(detail: UserDetail): void {
   writePreferencesCache(detail.user_uuid, prefs)
 }
 
+/** 記憶體狀態一定先清掉；storage 移除失敗只記錄，不能中斷登出，也不能讓下一位使用者沿用記憶體偏好。 */
 export function clearPreferencesSession(): void {
-  if (loadedForUserUuid) {
-    localStorage.removeItem(buildCacheKey(loadedForUserUuid))
-  }
+  const previousUserUuid = loadedForUserUuid
   preferencesState.value = null
   loadedForUserUuid = null
+  if (!previousUserUuid) return
+  try {
+    localStorage.removeItem(buildCacheKey(previousUserUuid))
+  } catch (error) {
+    console.warn('[user] 清除偏好設定快取失敗', error)
+  }
 }
 
 export function normalizeDietSearchKeywords(keywords: string[]): string[] {
@@ -91,12 +103,12 @@ export function normalizeNoteTagShortcuts(tags: string[]): string[] {
 }
 
 /**
- * 這次啟動還沒成功打過 API（loadedForUserUuid 還是 null）時，改用呼叫端傳入的目前登入使用者
- * user_uuid 去找 localStorage——這份 cache 是上次成功同步時寫的，跟本次 API 有沒有打成功無關，
- * 不應該因為這次 bootstrap 剛好連不上就白白浪費掉。
+ * 優先用呼叫端傳入的目前登入使用者 user_uuid 找 localStorage——這份 cache 是上次成功同步時寫的，
+ * 跟本次 API 有沒有打成功無關，不應該因為這次 bootstrap 剛好連不上就白白浪費掉。
+ * 沒傳時才沿用記憶體裡已載入的使用者；記憶體可能屬於前一位使用者，所以不能蓋過傳入值。
  */
-export function tryLoadPreferencesFromCache(fallbackUserUuid?: string | null): boolean {
-  const userUuid = loadedForUserUuid ?? fallbackUserUuid
+export function tryLoadPreferencesFromCache(currentUserUuid?: string | null): boolean {
+  const userUuid = currentUserUuid ?? loadedForUserUuid
   if (!userUuid) return false
   const cached = readPreferencesCache(userUuid)
   if (!cached) return false

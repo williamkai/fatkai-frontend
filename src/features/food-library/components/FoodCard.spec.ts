@@ -1,6 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import BaseImageUploadTrigger from '@/components/Base/BaseImageUploadTrigger.vue'
 import { createFood } from '../test/fixtures'
 import FoodCard from './FoodCard.vue'
 
@@ -48,6 +49,7 @@ function mountCard(food = createFood({ creator_id: 7 })) {
   return mount(FoodCard, {
     props: { food },
     global: {
+      components: { BaseImageUploadTrigger },
       stubs: {
         BaseCard: BaseCardStub,
         BaseCardActions: BaseCardActionsStub,
@@ -97,6 +99,7 @@ describe('FoodCard', () => {
       return mount(FoodCard, {
         props: { food: createFood(overrides), canUploadImage: true, ...props },
         global: {
+          components: { BaseImageUploadTrigger },
           stubs: {
             BaseCard: BaseCardStub,
             BaseCardActions: BaseCardActionsStub,

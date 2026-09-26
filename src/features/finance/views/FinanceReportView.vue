@@ -29,7 +29,7 @@ const expenseDonutSeries = computed(() =>
 const expenseDonutLabels = computed(() =>
   (monthlyReport.value?.expense_breakdown ?? []).map((item) => item.category_name),
 )
-const EXPENSE_CHART_DEFAULT_COLORS = [
+const CHART_DEFAULT_COLORS = [
   '#10b981',
   '#6366f1',
   '#f59e0b',
@@ -39,14 +39,14 @@ const EXPENSE_CHART_DEFAULT_COLORS = [
   '#f43f5e',
 ] as const
 
-const pickExpenseChartColor = (color: string | null, index: number): string => {
+const pickChartColor = (color: string | null, index: number): string => {
   if (color) return color
-  return EXPENSE_CHART_DEFAULT_COLORS[index % EXPENSE_CHART_DEFAULT_COLORS.length] ?? '#10b981'
+  return CHART_DEFAULT_COLORS[index % CHART_DEFAULT_COLORS.length] ?? '#10b981'
 }
 
 const expenseDonutColors = computed((): string[] =>
   (monthlyReport.value?.expense_breakdown ?? []).map((item, i) =>
-    pickExpenseChartColor(item.category_color, i),
+    pickChartColor(item.category_color, i),
   ),
 )
 
@@ -64,7 +64,7 @@ const incomeDonutLabels = computed(() =>
 )
 const incomeDonutColors = computed((): string[] =>
   (monthlyReport.value?.income_breakdown ?? []).map((item, i) =>
-    pickExpenseChartColor(item.category_color, i),
+    pickChartColor(item.category_color, i),
   ),
 )
 const incomeCenterFormatter = computed(() => {

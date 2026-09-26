@@ -7,7 +7,7 @@ import { useFinanceGoalSync, type UseFinanceGoalSyncReturn } from './useFinanceG
 const mocks = vi.hoisted(() => ({
   listPending: vi.fn(),
   setStatus: vi.fn(),
-  pushAllPendingGoals: vi.fn(),
+  pushAllPendingFinance: vi.fn(),
   syncGoalFromServer: vi.fn(),
 }))
 
@@ -23,7 +23,7 @@ vi.mock('../offline/goalRepository', () => ({
 }))
 
 vi.mock('../offline/pushQueue', () => ({
-  pushAllPendingGoals: mocks.pushAllPendingGoals,
+  pushAllPendingFinance: mocks.pushAllPendingFinance,
 }))
 
 vi.mock('../offline/pullSync', () => ({
@@ -49,12 +49,12 @@ function mountSync(): Mounted {
   return { state: captured, unmount: () => wrapper.unmount() }
 }
 
-describe('useFinanceGoalSync（薄封裝，接對 goalRepository／pushAllPendingGoals／syncGoalFromServer，L-OPS-03 迴歸測試）', () => {
+describe('useFinanceGoalSync（薄封裝，接對 goalRepository／pushAllPendingFinance／syncGoalFromServer，L-OPS-03 迴歸測試）', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     isLocalOnlyRef.value = false
     mocks.listPending.mockResolvedValue([])
-    mocks.pushAllPendingGoals.mockResolvedValue({ networkDown: false })
+    mocks.pushAllPendingFinance.mockResolvedValue({ networkDown: false })
     mocks.syncGoalFromServer.mockResolvedValue(undefined)
   })
 
@@ -65,15 +65,15 @@ describe('useFinanceGoalSync（薄封裝，接對 goalRepository／pushAllPendin
     expect(mocks.listPending).toHaveBeenCalledTimes(1)
   })
 
-  it('syncNow() 依序呼叫 pushAllPendingGoals() 與 syncGoalFromServer()（目標專屬的 push/pull 函式）', async () => {
+  it('syncNow() 依序呼叫 pushAllPendingFinance() 與 syncGoalFromServer()（push 整個 finance 以確保跨子項目的送出順序，pull 目標專屬）', async () => {
     const { state, unmount } = mountSync()
     await flushPromises()
     vi.clearAllMocks()
-    mocks.pushAllPendingGoals.mockResolvedValue({ networkDown: false })
+    mocks.pushAllPendingFinance.mockResolvedValue({ networkDown: false })
 
     await state.syncNow()
 
-    expect(mocks.pushAllPendingGoals).toHaveBeenCalledTimes(1)
+    expect(mocks.pushAllPendingFinance).toHaveBeenCalledTimes(1)
     expect(mocks.syncGoalFromServer).toHaveBeenCalledTimes(1)
     unmount()
   })

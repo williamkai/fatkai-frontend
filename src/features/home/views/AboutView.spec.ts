@@ -2,7 +2,7 @@ import { mount, RouterLinkStub } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import { describe, expect, it } from 'vitest'
 
-import { SITE_CONTACT } from '@/core/constants'
+import { SITE_CONTACT } from '@/config/site'
 import AboutView from './AboutView.vue'
 
 const BaseCardStub = defineComponent({

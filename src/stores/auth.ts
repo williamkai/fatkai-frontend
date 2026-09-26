@@ -2,7 +2,7 @@
  * 登入狀態 Pinia store：使用者資訊、模組權限查詢；供導覽列與路由守衛讀取。
  * 憑證僅存 HttpOnly Cookie，Pinia 不持有 access／refresh 字串。
  */
-import { ROLE_NAME_MAP } from '@/core/constants'
+import { ROLE_NAME_MAP } from '@/config/modules'
 import { SystemModuleCode, UserRole } from '@/core/types'
 import { clearPreferencesSession } from '@/features/user/composables/userPreferencesSession'
 

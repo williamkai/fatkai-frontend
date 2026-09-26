@@ -1,6 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { TurnstileInstance, TurnstileRenderOptions } from '@/core/types'
+import type { TurnstileInstance, TurnstileRenderOptions } from '@/features/auth/types'
 import TurnstileField from './TurnstileField.vue'
 
 const mocks = vi.hoisted(() => ({

@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   navigateDate: vi.fn(),
   openEditSession: vi.fn(),
   startWorkout: vi.fn(),
+  syncNow: vi.fn(),
   useWorkoutLog: vi.fn(),
 }))
 
@@ -161,6 +162,9 @@ function createState(): ViewState & Record<string, unknown> {
     navigateDate: mocks.navigateDate,
     openEditSession: mocks.openEditSession,
     startWorkout: mocks.startWorkout,
+    pendingCount: ref(0),
+    isSyncing: ref(false),
+    syncNow: mocks.syncNow,
     targetDate: ref('2026-07-25'),
     viewMode: ref<'week' | 'month' | 'custom'>('week'),
   }
@@ -192,6 +196,16 @@ describe('WorkoutLogView', () => {
     vi.clearAllMocks()
     state = createState()
     mocks.useWorkoutLog.mockReturnValue(state)
+  })
+
+  it('有待同步紀錄時顯示筆數並可立即同步；沒有時不顯示', async () => {
+    const wrapper = mountView()
+    expect(wrapper.text()).not.toContain('待同步')
+    ;(state.pendingCount as ReturnType<typeof ref<number>>).value = 2
+    await nextTick()
+    expect(wrapper.text()).toContain('待同步 2 筆')
+    await wrapper.get('[data-test="sync-now"]').trigger('click')
+    expect(mocks.syncNow).toHaveBeenCalledTimes(1)
   })
 
   it('週檢視將 edit/delete/quick-create 委派到 page composable', async () => {

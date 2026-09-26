@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /** 本元件為飲食選餐抽屜展示層；狀態與 async 由 useDietLogManagerFlow 提供 */
-import { DIET_LOG_BATCH_MAX_ITEMS, NUTRITION_INPUT } from '@/core/constants'
+import { NUTRITION_INPUT } from '@/config/inputPrecision'
+import { DIET_LOG_BATCH_MAX_ITEMS } from '@/features/diet-log/constants'
 import { isIconImageUrlString } from '@/core/utils/iconDisplay'
 import { resolveApiUrl } from '@/core/utils/url'
 import { formatCalories, previewLoggedCalories } from '@/features/diet-log/utils/nutrition'
@@ -28,6 +29,8 @@ const props = defineProps<{
   isSubmitting: boolean
   showFormDialog: boolean
   isFormSubmitting: boolean
+  /** 自訂新增食物時能不能一併附代表圖片 */
+  canAttachFoodImage: boolean
 }>()
 
 const emit = defineEmits<{
@@ -43,7 +46,7 @@ const emit = defineEmits<{
   (e: 'update-basket-serving', index: number, servingCount: number): void
   (e: 'batch-save'): void
   (e: 'open-create'): void
-  (e: 'submit-food', data: CreateFoodData): void
+  (e: 'submit-food', data: CreateFoodData, imageFile: File | null): void
 }>()
 
 const closeDrawer = (): void => emit('update:visible', false)
@@ -346,8 +349,9 @@ const toggleBasketExpanded = (): void => {
         :model-value="showFormDialog"
         :edit-data="null"
         :loading="isFormSubmitting"
+        :can-attach-image="canAttachFoodImage"
         @update:model-value="emit('update:showFormDialog', $event)"
-        @submit="emit('submit-food', $event)"
+        @submit="(data, imageFile) => emit('submit-food', data, imageFile)"
       />
     </div>
   </el-drawer>

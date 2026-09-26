@@ -1,5 +1,5 @@
 import { toTpeCalendarDateYmd } from '@/core/utils/date'
-import { localIdFromClientUuid } from '@/core/offline/localId'
+import { localIdFromClientUuid } from '@/offline/storage/localId'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { financeReportAPI } from '../api'
 import { listCategories as listLocalCategories } from '../offline/categoryRepository'
@@ -26,6 +26,20 @@ function roundTo(value: number, decimals: number): number {
   return Math.round(value * factor) / factor
 }
 
+/** 以整數分計算百分比，再用整數除法實作後端 Decimal 的 HALF_UP。 */
+function roundPercentageHalfUp(amount: number, total: number): number {
+  const totalMinorUnits = BigInt(Math.round(total * 100))
+  if (totalMinorUnits <= 0n) return 0
+
+  const amountMinorUnits = BigInt(Math.round(Math.abs(amount) * 100))
+  const scaledNumerator = amountMinorUnits * 1000n
+  const quotient = scaledNumerator / totalMinorUnits
+  const remainder = scaledNumerator % totalMinorUnits
+  const roundedTenths = remainder * 2n >= totalMinorUnits ? quotient + 1n : quotient
+
+  return (Math.sign(amount) * Number(roundedTenths)) / 10
+}
+
 /** 一次分組出「category_uuid → 加總金額」，逐分類佔比再依金額排序（比照後端 order_by desc('total')）。 */
 function buildBreakdown(
   rows: FinanceTransactionMirrorRecord[],
@@ -47,7 +61,7 @@ function buildBreakdown(
         category_icon: category ? category.icon : null,
         category_color: category ? category.color : null,
         amount: roundTo(amount, 2),
-        percentage: total > 0 ? roundTo((amount / total) * 100, 1) : 0,
+        percentage: total > 0 ? roundPercentageHalfUp(amount, total) : 0,
       }
     },
   )

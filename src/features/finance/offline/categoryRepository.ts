@@ -5,17 +5,20 @@
  * 種到真正系統分類的好處：serverId 一開始就有值，之後真的開啟同步時 backfillPush.ts 會直接跳過、
  * 不會把這些系統分類當成新的個人分類重複推送。
  */
-import { localIdFromClientUuid } from '@/core/offline/localId'
-import { offlineDb } from '@/core/offline/db'
-import { createMirrorTableHelpers } from '@/core/offline/createMirrorTableHelpers'
+import { findByLocalId, localIdFromClientUuid } from '@/offline/storage/localId'
+import { offlineDb } from '@/offline/storage/db'
+import { createMirrorTableHelpers } from '@/offline/mirror/createMirrorTableHelpers'
 import { financeCategoryAPI } from '../api/categories'
 import { hasCategoryReference as hasBudgetCategoryReference } from './budgetRepository'
+import { findParentRecord } from './categoryTree'
 import { DEFAULT_CATEGORIES } from './defaultCategories'
 import type {
   FinanceCategoryMirrorRecord,
   FinanceCategorySyncStatus,
   OfflineCategoryInput,
 } from './types'
+
+export { findParentRecord }
 
 const tableHelpers = createMirrorTableHelpers<
   FinanceCategoryMirrorRecord,
@@ -60,22 +63,6 @@ function buildFallbackSeedRecords(): FinanceCategoryMirrorRecord[] {
     updatedAt: now,
     ...input,
   }))
-}
-
-/** 依伺服器 id 或本機草稿 clientUuid 反查父分類本身的完整記錄：parentServerId／parentClientUuid
- *  互斥（見 types.ts），任一個在 allRecords 裡還查不到對應記錄（例如父分類尚未同步下來）就回傳
- *  undefined，等父分類之後同步到本機時，下一次呼叫會自動解析成功。 */
-export function findParentRecord(
-  record: FinanceCategoryMirrorRecord,
-  allRecords: FinanceCategoryMirrorRecord[],
-): FinanceCategoryMirrorRecord | undefined {
-  if (record.parentClientUuid) {
-    return allRecords.find((r) => r.clientUuid === record.parentClientUuid)
-  }
-  if (record.parentServerId != null) {
-    return allRecords.find((r) => r.serverId === record.parentServerId)
-  }
-  return undefined
 }
 
 /** 解析出父分類的「顯示用」合成 id：本機模式下 `.id` 永遠是 localIdFromClientUuid(clientUuid)
@@ -162,6 +149,14 @@ export async function listCategories(): Promise<FinanceCategoryMirrorRecord[]> {
   return offlineDb.financeCategoryMirror.toArray()
 }
 
+/** 畫面用的本機合成 id（見 localIdFromClientUuid）反查紀錄，走 clientUuid 主鍵索引 */
+export async function getByLocalId(
+  localId: number,
+): Promise<FinanceCategoryMirrorRecord | undefined> {
+  await ensureSeeded()
+  return findByLocalId(offlineDb.financeCategoryMirror, localId)
+}
+
 /** 系統分類是不是已經種好——供 pullSync.ts 判斷能不能修復「分類還沒種好前就同步過的
  *  交易／預算」參照斷鏈用，不觸發 ensureSeeded()（呼叫端自己會先呼叫）。 */
 export async function hasSystemCategories(): Promise<boolean> {
@@ -226,11 +221,21 @@ export async function updateCategory(
   return updated
 }
 
-/** 比照後端 has_delete_references：仍被交易或預算明細引用的分類不可刪除。交易要排除 pending_delete
+/** 比照後端 has_delete_references：底下還有子分類、或仍被交易或預算明細引用的分類不可刪除。交易要排除 pending_delete
  *  （本機模式的軟刪除，見 transactionRepository.ts::deleteTransaction）——比照後端這次修過的同一個
  *  bug：曾經沒排除已刪除的交易，導致刪光引用某分類的交易後，分類仍被誤判成「still referenced」
  *  永遠刪不掉。budget item 沒有軟刪除機制，不用比照處理。 */
 export async function hasReferences(clientUuid: string): Promise<boolean> {
+  const self = await getByClientUuid(clientUuid)
+  const childCount = await offlineDb.financeCategoryMirror
+    .filter(
+      (c) =>
+        c.syncStatus !== 'pending_delete' &&
+        (c.parentClientUuid === clientUuid ||
+          (self?.serverId != null && c.parentServerId === self.serverId)),
+    )
+    .count()
+  if (childCount > 0) return true
   const count = await offlineDb.financeTransactionMirror
     .filter((tx) => tx.categoryClientUuid === clientUuid && tx.syncStatus !== 'pending_delete')
     .count()

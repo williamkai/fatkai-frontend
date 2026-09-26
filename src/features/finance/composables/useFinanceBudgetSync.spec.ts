@@ -7,7 +7,7 @@ import { useFinanceBudgetSync, type UseFinanceBudgetSyncReturn } from './useFina
 const mocks = vi.hoisted(() => ({
   listPending: vi.fn(),
   setStatus: vi.fn(),
-  pushAllPendingBudgets: vi.fn(),
+  pushAllPendingFinance: vi.fn(),
   syncBudgetFromServer: vi.fn(),
 }))
 
@@ -23,7 +23,7 @@ vi.mock('../offline/budgetRepository', () => ({
 }))
 
 vi.mock('../offline/pushQueue', () => ({
-  pushAllPendingBudgets: mocks.pushAllPendingBudgets,
+  pushAllPendingFinance: mocks.pushAllPendingFinance,
 }))
 
 vi.mock('../offline/pullSync', () => ({
@@ -49,12 +49,12 @@ function mountSync(): Mounted {
   return { state: captured, unmount: () => wrapper.unmount() }
 }
 
-describe('useFinanceBudgetSync（薄封裝，接對 budgetRepository／pushAllPendingBudgets／syncBudgetFromServer，L-OPS-03 迴歸測試）', () => {
+describe('useFinanceBudgetSync（薄封裝，接對 budgetRepository／pushAllPendingFinance／syncBudgetFromServer，L-OPS-03 迴歸測試）', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     isLocalOnlyRef.value = false
     mocks.listPending.mockResolvedValue([])
-    mocks.pushAllPendingBudgets.mockResolvedValue({ networkDown: false })
+    mocks.pushAllPendingFinance.mockResolvedValue({ networkDown: false })
     mocks.syncBudgetFromServer.mockResolvedValue(undefined)
   })
 
@@ -65,15 +65,15 @@ describe('useFinanceBudgetSync（薄封裝，接對 budgetRepository／pushAllPe
     expect(mocks.listPending).toHaveBeenCalledTimes(1)
   })
 
-  it('syncNow() 依序呼叫 pushAllPendingBudgets() 與 syncBudgetFromServer()（預算專屬的 push/pull 函式）', async () => {
+  it('syncNow() 依序呼叫 pushAllPendingFinance() 與 syncBudgetFromServer()（push 整個 finance 以確保跨子項目的送出順序，pull 預算專屬）', async () => {
     const { state, unmount } = mountSync()
     await flushPromises()
     vi.clearAllMocks()
-    mocks.pushAllPendingBudgets.mockResolvedValue({ networkDown: false })
+    mocks.pushAllPendingFinance.mockResolvedValue({ networkDown: false })
 
     await state.syncNow()
 
-    expect(mocks.pushAllPendingBudgets).toHaveBeenCalledTimes(1)
+    expect(mocks.pushAllPendingFinance).toHaveBeenCalledTimes(1)
     expect(mocks.syncBudgetFromServer).toHaveBeenCalledTimes(1)
     unmount()
   })

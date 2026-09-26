@@ -46,6 +46,7 @@ const emit = defineEmits<{
           type="button"
           :aria-label="`刪除 ${log.title || '未命名訓練'}`"
           @click.stop="emit('delete')"
+          @keydown.stop
           class="text-gray-300 hover:text-red-500 p-1.5 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-all opacity-100 translate-y-0 md:opacity-0 md:group-hover/card:opacity-100 md:translate-y-2 md:group-hover/card:translate-y-0"
         >
           <el-icon><i-ep-delete /></el-icon>

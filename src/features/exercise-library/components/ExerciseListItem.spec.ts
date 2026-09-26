@@ -1,6 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import BaseImageUploadTrigger from '@/components/Base/BaseImageUploadTrigger.vue'
 import { createExercise } from '../test/fixtures'
 import ExerciseListItem from './ExerciseListItem.vue'
 
@@ -42,6 +43,7 @@ function mountItem(exercise = createExercise()) {
   return mount(ExerciseListItem, {
     props: { exercise },
     global: {
+      components: { BaseImageUploadTrigger },
       stubs: {
         BaseListActions: BaseListActionsStub,
         BaseListItem: BaseListItemStub,
@@ -93,6 +95,7 @@ describe('ExerciseListItem', () => {
       return mount(ExerciseListItem, {
         props: { exercise: createExercise(overrides), canUploadImage: true, ...props },
         global: {
+          components: { BaseImageUploadTrigger },
           stubs: {
             BaseListActions: BaseListActionsStub,
             BaseListItem: BaseListItemStub,

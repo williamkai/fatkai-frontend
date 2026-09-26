@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { validateImageUpload } from '@/core/utils/imageUpload'
 import type { FormInstance, FormRules } from 'element-plus'
 import type { CreateExerciseData, ExerciseItem } from '../types'
 
@@ -7,17 +8,32 @@ const props = withDefaults(
     modelValue: boolean
     editData?: ExerciseItem | null
     loading?: boolean
+    /** 新增模式下是否顯示代表圖片欄位（需有上傳權限且走線上建立，由頁面 composable 判斷） */
+    canAttachImage?: boolean
   }>(),
-  { loading: false },
+  { loading: false, canAttachImage: false },
 )
 
 const emit = defineEmits<{
   (e: 'update:modelValue', val: boolean): void
-  (e: 'submit', data: CreateExerciseData): void
+  /** imageFile：新增時一併選的代表圖片，未選或不可附圖時為 null */
+  (e: 'submit', data: CreateExerciseData, imageFile: File | null): void
 }>()
 
 const formRef = ref<FormInstance>()
 const isEditMode = computed(() => !!props.editData)
+const imageFile = ref<File | null>(null)
+const showImageField = computed(() => !isEditMode.value && props.canAttachImage)
+
+// 表單層級的同步輸入驗證（known-design §4 例外），不合規的檔案不寫回欄位
+const handleImageSelect = (file: File): void => {
+  const validationError = validateImageUpload(file)
+  if (validationError) {
+    ElMessage.warning(validationError)
+    return
+  }
+  imageFile.value = file
+}
 
 const formData = reactive<CreateExerciseData>({
   name: '',
@@ -35,6 +51,7 @@ const rules = reactive<FormRules>({
 })
 
 const resetForm = (): void => {
+  imageFile.value = null
   formData.name = ''
   formData.part = ''
   formData.exercise_type = ''
@@ -60,7 +77,7 @@ const handleSubmit = async (): Promise<void> => {
   if (props.loading || !formRef.value) return
   await formRef.value.validate((valid) => {
     if (!valid) return
-    emit('submit', { ...formData })
+    emit('submit', { ...formData }, showImageField.value ? imageFile.value : null)
   })
 }
 
@@ -91,6 +108,15 @@ const handleDialogClose = (): void => {
         <el-input v-model="formData.name" placeholder="例如：平板槓鈴臥推" size="large" />
       </el-form-item>
 
+      <el-form-item v-if="showImageField" label="代表圖片（選填）">
+        <BaseImagePickField
+          :model-value="imageFile"
+          :disabled="loading"
+          @update:model-value="imageFile = $event"
+          @select="handleImageSelect"
+        />
+      </el-form-item>
+
       <div class="grid grid-cols-2 gap-4">
         <el-form-item label="訓練部位" prop="part">
           <el-select v-model="formData.part" placeholder="請選擇" class="w-full!" filterable>
@@ -98,7 +124,7 @@ const handleDialogClose = (): void => {
           </el-select>
         </el-form-item>
 
-        <el-form-item label="器材類型" prop="type">
+        <el-form-item label="器材類型" prop="exercise_type">
           <el-select
             v-model="formData.exercise_type"
             placeholder="選填"

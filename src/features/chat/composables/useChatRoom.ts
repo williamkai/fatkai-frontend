@@ -100,6 +100,7 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
   // fetchRoom() 尚未回來、元件已卸載時不能再 connect()：onUnmounted 的 disconnect() 執行當下
   // socket 還沒被賦值，之後才連上的 WebSocket 永遠不會被關閉，會一直佔用「在線」名額直到逾時。
   const startConnectingGuard = useAsyncGuard()
+  const membersGuard = useAsyncGuard()
 
   const fetchRoom = async (): Promise<boolean> => {
     isLoadingRoom.value = true
@@ -145,15 +146,20 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
 
   const fetchMembers = async (): Promise<void> => {
     isLoadingMembers.value = true
+    let isLatestRequest = false
     try {
-      const res = await chatRoomAPI.listMembers(roomId)
-      if (res.result) {
-        members.value = res.data
+      const result = await membersGuard.run(() => chatRoomAPI.listMembers(roomId))
+      isLatestRequest = result.ok
+      if (!result.ok) return
+      if (result.value.result) {
+        members.value = result.value.data
       }
     } catch (error) {
+      // useAsyncGuard 只會把最新且仍掛載的請求錯誤重新拋出；過期請求不再回報。
+      isLatestRequest = true
       showComposableApiErrorToast(error, '載入成員清單失敗')
     } finally {
-      isLoadingMembers.value = false
+      if (isLatestRequest) isLoadingMembers.value = false
     }
   }
 
@@ -293,8 +299,14 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
     }
   }
 
+  /** 只在元件卸載（使用者離開聊天室）時呼叫。先拆掉事件處理，避免之後才到的關閉／訊息事件在
+   *  別的頁面上跳提示；帶 1000 正常關閉——不帶代碼時後端 websockets 會原樣回傳空的關閉訊框，
+   *  瀏覽器收到的是 1005，會被上面的 onclose 當成非正常關閉。後端不看關閉代碼，清理流程不變。 */
   const disconnect = (): void => {
-    socket?.close()
+    if (!socket) return
+    socket.onclose = null
+    socket.onmessage = null
+    socket.close(1000)
     socket = null
   }
 
@@ -402,7 +414,12 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
     }
   }
 
-  const setDisplayName = async (displayName: string): Promise<boolean> => {
+  const setDisplayName = async (input: string): Promise<boolean> => {
+    const displayName = input.trim()
+    if (!displayName) {
+      ElMessage.warning('請輸入暱稱')
+      return false
+    }
     isSettingName.value = true
     try {
       const res = await chatRoomAPI.setDisplayName(roomId, { display_name: displayName })

@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 
 import { beforeEach, describe, expect, it } from 'vitest'
-import { offlineDb } from '@/core/offline/db'
+import { offlineDb } from '@/offline/storage/db'
 import {
   archiveGoal,
   assertBindable,
@@ -125,6 +125,17 @@ describe('assertNoActiveGoalOnAccount', () => {
     await expect(assertNoActiveGoalOnAccount(ACCOUNT_A)).rejects.toThrow(
       '此帳戶已有未封存的財務目標，請先封存後再操作',
     )
+  })
+
+  it('待同步刪除的目標不算佔用（比照後端索引條件 deleted_at IS NULL）', async () => {
+    const record = await createGoal(goalInput({ linkedAccountClientUuid: ACCOUNT_A }))
+    await offlineDb.financeGoalMirror.update(record.clientUuid, {
+      serverId: 7,
+      syncStatus: 'synced',
+    })
+    await deleteGoal(record.clientUuid)
+
+    await expect(assertNoActiveGoalOnAccount(ACCOUNT_A)).resolves.toBeUndefined()
   })
 
   it('已封存的目標不算佔用', async () => {

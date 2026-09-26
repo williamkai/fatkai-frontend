@@ -7,6 +7,7 @@ import {
   createFinanceCategory,
   createFinanceTransaction,
 } from '../test/fixtures'
+import BaseDateRangePicker from '@/components/Base/BaseDateRangePicker.vue'
 import FinanceTransactionView from './FinanceTransactionView.vue'
 
 const mocks = vi.hoisted(() => ({
@@ -132,8 +133,6 @@ function setState(hasData: boolean): void {
     list: ref(hasData ? [createFinanceTransaction()] : []),
     openCreate: mocks.openCreate,
     openEdit: mocks.openEdit,
-    pickerPlacement: computed(() => 'bottom-start'),
-    pickerPopperOptions: {},
     queryParams: reactive({ page: 1, per_page: 20 }),
     resetFilters: mocks.resetFilters,
     selectedEndDate: ref('2026-07-31'),
@@ -150,6 +149,7 @@ function setState(hasData: boolean): void {
 function mountView(): ReturnType<typeof mount> {
   return mount(FinanceTransactionView, {
     global: {
+      components: { BaseDateRangePicker },
       stubs: {
         BaseEmptyState: BaseEmptyStateStub,
         BaseLoading: true,
@@ -197,8 +197,14 @@ describe('FinanceTransactionView', () => {
     await reset?.trigger('click')
 
     expect(mocks.handleSearch).toHaveBeenCalledTimes(1)
-    expect(mocks.handleDateChange).toHaveBeenNthCalledWith(1, 'start', '2026-07-01')
-    expect(mocks.handleDateChange).toHaveBeenNthCalledWith(2, 'end', '2026-07-01')
+    expect(mocks.handleDateChange).toHaveBeenNthCalledWith(1, {
+      start: '2026-07-01',
+      end: '2026-07-31',
+    })
+    expect(mocks.handleDateChange).toHaveBeenNthCalledWith(2, {
+      start: '2026-07-01',
+      end: '2026-07-01',
+    })
     expect(mocks.resetFilters).toHaveBeenCalledTimes(1)
   })
 

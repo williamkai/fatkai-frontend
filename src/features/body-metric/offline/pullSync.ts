@@ -1,11 +1,10 @@
 /**
  * Pull sync：把伺服器上有異動（含已刪除）的紀錄分頁抓回來，寫進本地鏡像。整輪（所有分頁）都成功
- * 才保存完成游標，失敗保留原游標、下次整輪重試——見 core/offline/pullSyncCursor.ts 開頭說明與
+ * 才保存完成游標，失敗保留原游標、下次整輪重試——見 offline/sync/pullSyncCursor.ts 開頭說明與
  * docs/local-mirror-sync-design.md 的「Pull sync 端點怎麼應付第一次同步資料量很大」。
  */
-import { createPagedPullSync, type ApplyItemOutcome } from '@/core/offline/pullSyncCursor'
+import { createPagedPullSync, type ApplyItemOutcome } from '@/offline/sync/pullSyncCursor'
 import { bodyMetricAPI } from '../api'
-import type { BodyGoalType } from '@/features/user/types'
 import type { BodyMetricItem, BodyMetricSyncItem } from '../types'
 import { applyServerItem } from './mirrorRepository'
 import type { BodyMetricMirrorRecord } from './types'
@@ -26,7 +25,7 @@ export function toMirrorRecord(item: BodyMetricItem): BodyMetricMirrorRecord {
     bmr: item.bmr,
     tdee: item.tdee,
     targetCalories: item.target_calories,
-    goalType: item.goal_type as BodyGoalType,
+    goalType: item.goal_type,
     calorieOffset: item.calorie_offset,
     syncStatus: 'synced',
   }

@@ -1,6 +1,6 @@
-import { liveQuery, type Subscription } from 'dexie'
+import { useLocalMirrorLiveQuery } from '@/offline/mirror/useLocalMirrorLiveQuery'
 
-import { offlineDb } from '@/core/offline/db'
+import { offlineDb } from '@/offline/storage/db'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { financeCategoryAPI } from '../api'
 import {
@@ -9,13 +9,13 @@ import {
   ensureSeeded as ensureLocalCategoriesSeeded,
   findParentRecord,
   hasReferences as localCategoryHasReferences,
-  listCategories as listLocalCategories,
+  getByLocalId as getLocalCategoryByLocalId,
   removeRecord as removeLocalCategory,
   updateCategory as updateLocalCategory,
   upsertFromServer,
 } from '../offline/categoryRepository'
 import { toCategoryMirrorRecord } from '../offline/pullSync'
-import { localIdFromClientUuid } from '@/core/offline/localId'
+import { localIdFromClientUuid } from '@/offline/storage/localId'
 import type { FinanceCategoryMirrorRecord } from '../offline/types'
 import type {
   CategoryItem,
@@ -71,8 +71,7 @@ function mirrorToItem(
 
 /** CategoryItem.id 是本機合成負數 id（見 mirrorToItem）時，反查回本地鏡像那筆完整記錄 */
 async function resolveCategoryRecord(id: number): Promise<FinanceCategoryMirrorRecord | null> {
-  const records = await listLocalCategories()
-  return records.find((record) => localIdFromClientUuid(record.clientUuid) === id) ?? null
+  return (await getLocalCategoryByLocalId(id)) ?? null
 }
 
 async function resolveClientUuid(id: number): Promise<string | null> {
@@ -93,23 +92,19 @@ export function useFinanceCategories(
   // 本地優先讀取：shouldReadLocalMirror 為 true 時訂閱本地鏡像，畫面永遠反映最新狀態，見
   // useFinanceAccounts.ts 的同一套設計。掛載時先確保系統分類已種子過，liveQuery 才看得到資料。
   const mirrorRecords = ref<FinanceCategoryMirrorRecord[]>([])
-  let mirrorSubscription: Subscription | null = null
 
-  onMounted(() => {
-    if (!accessMode.shouldReadLocalMirror.value) return
-    void ensureLocalCategoriesSeeded()
-    mirrorSubscription = liveQuery(() => offlineDb.financeCategoryMirror.toArray()).subscribe({
-      next: (records) => {
-        mirrorRecords.value = records
-      },
-      error: (error) => {
-        console.error('[finance] 讀取分類本地鏡像失敗', error)
-      },
-    })
-  })
-
-  onUnmounted(() => {
-    mirrorSubscription?.unsubscribe()
+  useLocalMirrorLiveQuery({
+    enabled: accessMode.shouldReadLocalMirror,
+    onSubscribe: () => void ensureLocalCategoriesSeeded(),
+    query: () => offlineDb.financeCategoryMirror.toArray(),
+    next: (records) => {
+      mirrorRecords.value = records
+    },
+    errorMessage: '[finance] 讀取分類本地鏡像失敗',
+    // 頁面開著時切回線上：原本掛載即拉列表的頁面補抓線上資料
+    onDisabled: () => {
+      if (options?.fetchListOnMount) void fetchCategories()
+    },
   })
 
   // 比照後端 finance_category_repo.py::paginate_for_user 的 is_system.desc(), sort_order, id 排序

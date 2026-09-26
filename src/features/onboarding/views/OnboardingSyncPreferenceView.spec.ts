@@ -16,7 +16,7 @@ vi.mock('../composables/useSyncPreferenceOnboarding', () => ({
     modules: [
       {
         code: SystemModuleCode.BODY_METRIC,
-        label: '身體數據模組',
+        label: '體態紀錄模組',
         hasModulePermission: ref(true),
         isSyncEnabled: ref(true),
         setSyncEnabled: mocks.setSyncEnabledBodyMetric,
@@ -83,7 +83,7 @@ describe('OnboardingSyncPreferenceView', () => {
   it('列出 4 個模組名稱與說明，沒有權限的模組開關被 disable 並顯示提示', () => {
     const wrapper = mountView()
 
-    expect(wrapper.text()).toContain('身體數據模組')
+    expect(wrapper.text()).toContain('體態紀錄模組')
     expect(wrapper.text()).toContain('飲食紀錄模組')
     expect(wrapper.text()).toContain('健身紀錄模組')
     expect(wrapper.text()).toContain('財務記帳模組')

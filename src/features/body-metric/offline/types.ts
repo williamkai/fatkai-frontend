@@ -1,4 +1,4 @@
-import type { ActivityLevel } from '@/core/types'
+import type { ActivityLevel } from '@/features/body-metric/types'
 import type { BodyGoalType } from '@/features/user/types'
 
 /**

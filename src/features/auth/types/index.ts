@@ -53,3 +53,25 @@ export interface GoogleCallbackData {
   code: string
   state: string
 }
+
+// --- Cloudflare Turnstile：api.js 於執行期掛在 window.turnstile（精簡型別）---
+export interface TurnstileRenderOptions {
+  sitekey: string
+  callback?: (token: string) => void
+  'expired-callback'?: () => void
+  'error-callback'?: () => void
+  theme?: 'light' | 'dark' | 'auto'
+  size?: 'normal' | 'compact' | 'flexible'
+}
+
+export interface TurnstileInstance {
+  render: (container: HTMLElement | string, options: TurnstileRenderOptions) => string
+  remove: (widgetId: string) => void
+  reset: (widgetId: string) => void
+}
+
+declare global {
+  interface Window {
+    turnstile?: TurnstileInstance
+  }
+}

@@ -161,6 +161,67 @@ describe('TransactionFormDialog', () => {
     expect(wrapper.emitted('submit')?.[0]?.[1]).toBe(transaction.id)
   })
 
+  it('編輯已封存帳戶的交易時顯示帳戶名稱而不是數字 id', () => {
+    const transaction = createFinanceTransaction({
+      account_id: 99,
+      account: {
+        id: 99,
+        name: '已封存帳戶',
+        account_type: 'bank',
+        currency: 'TWD',
+      },
+    })
+    const wrapper = mountDialog(transaction, [createFinanceAccount()])
+
+    expect(formModel(wrapper).account_id).toBe(99)
+    expect(
+      wrapper.get('[data-prop="account_id"] [data-test="select"]').attributes('data-disabled'),
+    ).toBe('true')
+    expect(wrapper.get('[data-test="option"][data-value="99"]').attributes('data-label')).toBe(
+      '已封存帳戶 (TWD)',
+    )
+  })
+
+  it('編輯轉帳至已封存帳戶的交易時顯示轉入帳戶名稱', () => {
+    const transaction = createFinanceTransaction({
+      transaction_type: 'transfer',
+      transfer_account_id: 98,
+      transfer_account: {
+        id: 98,
+        name: '已封存目標帳戶',
+        account_type: 'bank',
+        currency: 'TWD',
+      },
+    })
+    const wrapper = mountDialog(transaction, [createFinanceAccount()])
+
+    expect(formModel(wrapper).transaction_type).toBe('transfer')
+    expect(
+      wrapper
+        .get('[data-prop="transfer_account_id"] [data-test="select"]')
+        .attributes('data-disabled'),
+    ).toBe('true')
+    expect(
+      wrapper
+        .get('[data-prop="transfer_account_id"] [data-test="option"][data-value="98"]')
+        .attributes('data-label'),
+    ).toBe('已封存目標帳戶 (TWD)')
+  })
+
+  it('編輯模式鎖住交易類型（後端建立後不可修改），點其他類型不會改掉類型與分類', async () => {
+    const transaction = createFinanceTransaction()
+    const wrapper = mountDialog(transaction)
+    const model = formModel(wrapper)
+    const incomeButton = wrapper.findAll('button').find((b) => b.text() === '收入')
+    if (!incomeButton) throw new Error('找不到「收入」按鈕')
+
+    expect(incomeButton.attributes('disabled')).toBeDefined()
+    await incomeButton.trigger('click')
+
+    expect(model.transaction_type).toBe(transaction.transaction_type)
+    expect(model.category_id).toBe(transaction.category_id)
+  })
+
   it('隱藏餘額按鈕不洩漏數字並切換 privacy', async () => {
     mocks.amountHidden = true
     const wrapper = mountDialog(null, [createFinanceAccount({ current_balance: 5000 })])

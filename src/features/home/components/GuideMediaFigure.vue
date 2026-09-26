@@ -1,6 +1,6 @@
 <script setup lang="ts">
 defineProps<{
-  /** 公開目錄下的圖片路徑，例如 /images/guide/GuideFoodLib/FoodLib.png */
+  /** 公開目錄下的圖片路徑，例如 /images/guide/GuideFoodLib/FoodLib.webp */
   imageSrc: string
   /** 螢幕閱讀器用替代文字 */
   alt: string

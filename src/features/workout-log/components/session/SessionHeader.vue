@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { WORKOUT_SETS_MAX_PER_SESSION } from '@/core/constants'
+import { WORKOUT_SETS_MAX_PER_SESSION } from '@/features/workout-log/constants'
 
 const props = defineProps<{
   mode: 'live' | 'manual' | 'edit'

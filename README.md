@@ -52,7 +52,10 @@ npm run dev
 | `file` | `FILES` | 檔案上傳 |
 | `finance` | `FINANCE` | 帳戶、交易、預算、儲蓄目標 |
 | `analytics` | 任一相關健康模組 | 依模組彙整圖表與統計 |
-| `chat` | 已登入 | 聊天室，有獨立路由 |
+| `chat` | 已登入（建立聊天室需 `CHAT`） | 聊天室，有獨立路由 |
+| `date-invite` | `DATE_INVITE`（訪客頁免登入） | 約會邀請任務、地點庫、訪客回覆頁 |
+| `image-transform` | `IMAGE_TOON` | 上傳圖片建立非同步轉換任務、輪詢狀態、原圖／結果圖比較；線上限定，不接離線同步 |
+| `life-calculator` | 已登入 | 人生計算器 |
 | `notification` | 已登入 | 推播訂閱設定，內嵌在使用者設定頁，非獨立路由 |
 | `admin` | 管理員角色 | 使用者、角色、模組權限、檔案管理（素材庫上傳／預覽／複製網址） |
 
@@ -79,30 +82,34 @@ router.beforeEach
 - `composables/`：狀態、流程、API 呼叫，以及非同步回饋訊息。
 - `views/`：只負責頁面組裝。
 - `components/`：props 進、events 出；不呼叫 API、不顯示非同步回饋訊息。
-- `core/`：純基礎設施，不含商業語意。
+- `core/`：純基礎設施，不含商業語意；不得 import `stores/`、`features/`、`config/`（唯一例外：`core/http/request.ts` 只 import auth 的 `RefreshPayload` 型別）。
+- `config/`：知道業務、但只放靜態資料與純函式的全站設定（無響應式狀態）。
 
 ## 目錄結構
 
 ```text
 src/
 ├── assets/                # 全域 CSS 與靜態資源
+│   ├── main.css           # 樣式入口，只負責 @import 順序（順序影響覆蓋關係）
+│   └── styles/            # tokens（變數/z-index/調色盤）、base、app/、element-plus/、vendors/
 ├── components/
 │   ├── Base/              # 共用展示型元件
 │   ├── Layout/             # header 與版面 UI
 │   └── ThemeToggle/
 ├── composables/           # 至少兩個 feature 共用的邏輯
+├── config/                # 全站靜態設定：站點資訊、模組文案、導覽選單、輸入精度
 ├── core/
 │   ├── http/              # Axios、錯誤處理、回應處理
-│   ├── offline/           # Dexie Local Mirror、PWA/連線偵測、同步協調
-│   ├── router/            # 純路由守衛邏輯
+│   ├── device/            # 連線狀態、PWA standalone 偵測（純瀏覽器 API）
 │   ├── ui/                # 共用回饋訊息輔助函式
 │   ├── utils/              # 純工具函式
-│   ├── constants.ts
 │   └── types.ts
 ├── features/              # 產品功能邊界
 ├── layouts/               # MainLayout、AdminLayout、BlankLayout
-├── router/index.ts        # feature 路由組裝與 beforeEach
-└── stores/                # auth、theme、noteReader
+├── offline/               # App 層離線子系統：mode／storage／sync／mirror
+├── router/                # index.ts 路由組裝與 beforeEach；navigationGuard.ts 守衛決策純函式
+├── seo/                   # App 層 SEO：依 route meta 同步標題與 meta 標籤
+└── stores/                # 全站 store：auth、theme、離線相關偏好與伺服器可用狀態
 ```
 
 每個 feature 通常會有這樣的結構：
@@ -114,6 +121,7 @@ features/<name>/
 ├── components/            # feature 專屬 UI
 ├── views/                 # 頁面組裝
 ├── types/                 # request／response DTO
+├── stores/                # （選用）只有這個 feature 用的 Pinia store
 └── routes.ts              # 由 router/index.ts 匯入
 ```
 
@@ -128,22 +136,44 @@ features/<name>/
 | `core/http/request.ts` | Axios 單例、`withCredentials`、`AUTH_TOKEN_EXPIRED` refresh queue 與重試、委派錯誤處理 |
 | `core/http/handlingErrors.ts` | 把 Axios 錯誤轉成 `ElMessage` / `ElMessageBox`；管理 `SILENT_CODES` |
 | `core/http/errors.ts` | 前端 `AppError` 契約 |
-| `core/types.ts` | 共用型別：Role、Module、分頁、RouteMeta、Turnstile |
-| `core/constants.ts` | 全站常數與顯示對照表 |
-| `core/router/navigationGuard.ts` | 純函式 `evaluateRouteAccess` 與 `mergeRouteMetaFromMatched`；同時負責 PWA 專屬的同步偏好新手引導導頁 |
-| `core/router/modulePageDependencies.ts` | 共用的 `MODULE_PAGE_DEPENDENCY_HINTS` |
-| `core/offline/db.ts` | Dexie 資料庫與各 feature Local Mirror 的資料表結構 |
-| `core/offline/useModuleSyncMode.ts` | 每個模組的 `local_only_forced` / `local_only_by_choice` / `synced` 三態判斷 |
-| `core/offline/useLocalMirrorPreference.ts` | 裝置層級、感知 PWA 狀態的 `shouldUseLocalMirror` |
-| `core/offline/useOnlineStatus.ts` | 響應式的 `navigator.onLine` 包裝 |
-| `core/offline/syncOrchestrator.ts` | 重新連線時協調各模組先 push 後 pull |
+| `core/types.ts` | 共用型別：API 回應包、分頁、`UserRole`、`SystemModuleCode`、`ModuleAccessStatus`（`RouteMeta` 擴充宣告在 `router/index.ts`） |
+| `core/device/useOnlineStatus.ts` | 響應式的 `navigator.onLine` 包裝 |
+| `core/device/useMediaQuery.ts` | 響應式 media query 監聽（PWA 偵測、日期選擇器版面、Header 觸控判斷共用） |
+| `core/device/useIsPwaStandalone.ts` | PWA standalone 偵測（`isPwaStandaloneNow` 供 router 與錯誤處理同步判斷） |
 | `core/utils/date.ts` | 日期時間工具函式 |
+| `core/utils/url.ts` | `API_BASE_URL`、API 相對路徑轉絕對網址、WebSocket URL |
+| `core/utils/numeric.ts` | 對齊後端的四捨五入 `roundHalfUp` |
+| `core/utils/paginatedFetch.ts` | 連續抓取分頁 API 直到齊全或達上限 |
+| `core/utils/imageUpload.ts` | 圖片／影片上傳前置驗證（對齊後端大小與 MIME 限制） |
 | `core/utils/iconDisplay.ts` | 判斷字串該不該當圖片渲染 |
 | `core/ui/messageBoxDefaults.ts` | 共用對話框預設值 |
 | `core/ui/appErrorFeedback.ts` | 只在全域沒處理過的錯誤上，補一則 composable 層級的提示訊息 |
 | `core/ui/confirmDelete.ts` | 刪除確認、API 呼叫、單一回饋訊息負責人 |
 
 基礎設施一律透過 `@/core/...` 匯入。
+
+## 全站設定
+
+`src/config/` 放「認識這個 App 的業務，但只是靜態資料＋純函式」的東西；有 `ref`／`computed`／生命週期的邏輯放 `composables/`，只有單一 feature 使用的常數放該 feature 的 `constants/`。
+
+| 路徑 | 負責範圍 |
+|---|---|
+| `config/site.ts` | 聯絡方式、站點域名、SEO 站名與預設文案、GitHub 圖檔路徑 |
+| `config/modules.ts` | `ROLE_NAME_MAP`、`MODULE_NAME_MAP`、`MODULE_PAGE_DEPENDENCY_HINTS` |
+| `config/inputPrecision.ts` | 跨 feature 的數值輸入精度（`NUTRITION_INPUT` 等） |
+| `config/navigation/menuConfig.ts` | 導覽選單單一事實來源（registry＋各介面分群）；項目權限不在此定義，由 `useMenuGroups` 讀 route meta |
+| `config/navigation/types.ts` | `MenuItem`／`MenuLeafItem`／`MenuGroupItem` |
+
+## 離線子系統
+
+`src/offline/` 是 App 層的離線／同步子系統，可依賴 `stores/`；對 feature 只允許 type-only import（各 feature 透過 `offline/registerSync.ts` 反向註冊）。
+
+| 路徑 | 負責範圍 |
+|---|---|
+| `offline/mode/` | 判斷該走線上或本機：`useModuleSyncMode`（三態）、`useLocalMirrorPreference` |
+| `offline/storage/` | Dexie 單例 `db.ts`、`localId`、`profileSnapshotCache`、換使用者時的 `localMirrorOwnership` |
+| `offline/sync/` | `syncOrchestrator`（先 push 後 pull）、`useAppBootstrapSync`、`pullSyncCursor`、`syncStatusApi` |
+| `offline/mirror/` | 各 feature 共用的 mirror 樣板工廠：`createMirrorTableHelpers`、`createCatalogOfflineStack`、`useMirrorSyncPwaGated` 等 |
 
 ## 離線／本機優先架構
 
@@ -173,7 +203,7 @@ useModuleSyncMode(moduleCode)         # 每模組三態：local_only_forced | lo
 | Refresh | 收到 `AUTH_TOKEN_EXPIRED` 時，由獨立的 `authTransport` 呼叫 `/v1/auth/refresh`；同一時間只有一個 refresh 請求，其餘排隊等待，完成後用回傳的 `UserInfo` 取代 Pinia User，再重試原本的請求 |
 | Logout | 先呼叫 `authAPI.logout()`，再清空 store 並導頁 |
 | 持久化 | 只持久化 User 物件；`refreshSuccess` 是取代而不是合併 session |
-| Turnstile | 登入頁使用 Cloudflare Turnstile；`window.turnstile` 型別定義在 `core/types.ts` |
+| Turnstile | 登入頁使用 Cloudflare Turnstile；`window.turnstile` 型別定義在 `features/auth/types` |
 
 ## 路由與狀態管理
 
@@ -191,11 +221,19 @@ Route meta 欄位：
 
 MainLayout 負責一般功能路由；AdminLayout 負責後台路由；onboarding 路由獨立於兩者之外。每個新的 `routes.ts` 都必須匯入並展開進 `router/index.ts` 正確的 Layout 底下。
 
+守衛決策在 `router/navigationGuard.ts`（不觸發 UI 的純函式）：`evaluateRouteAccess` 依序檢查登入、性別／同步偏好新手引導、角色與模組；其中模組判斷 `hasRequiredModules` 也供導覽選單（`composables/useMenuGroups.ts`）決定項目可見性。`router/index.ts` 的 `beforeEach` 只負責合併 meta、顯示提示與導頁。
+
+頁面標題與 SEO meta 由 `src/seo/useRouteSeoSync`（`App.vue` 掛一次）依 `meta.title`／`meta.description` 同步；站名、網域與預設文案取自 `config/site.ts`。
+
 | Store | 負責範圍 |
 |---|---|
 | `useAuthStore` | 使用者 session、角色、模組、登入狀態、`hasModule`、session 相關動作 |
 | `useThemeStore` | 持久化的亮／暗主題偏好 |
-| `useNoteReaderStore` | 筆記閱讀器的暫存狀態 |
+| `useServerAvailabilityStore` | 全站共用的「API 目前連不連得上」訊號（不持久化） |
+| `useSyncSettingsStore` | 各模組離線同步開關（裝置端偏好） |
+| `useLocalMirrorPreferenceStore` | 本地鏡像儲存偏好與同步偏好精靈完成狀態 |
+
+只有單一 feature 使用的 store 放在該 feature 的 `stores/`，例如筆記字級的 `features/note/stores/noteReader.ts`。
 
 ## 共用 Base 元件
 
@@ -215,8 +253,11 @@ MainLayout 負責一般功能路由；AdminLayout 負責後台路由；onboardin
 | `BaseLoading` | 載入中狀態 |
 | `BaseEmptyState` | 空狀態畫面 |
 | `BaseTocList` | 目錄列表 |
-| `BaseChart` | 折線圖與長條圖 |
-| `BaseDonutChart` | 甜甜圈圖 |
+| `BaseChart` | 折線圖與長條圖（配色見同目錄 `chartTheme.ts`） |
+| `BaseDonutChart` | 甜甜圈圖；數值單位由呼叫端的 `value-formatter` 決定 |
+| `BaseDateRangePicker` | 起訖日期選擇器（自動夾齊反向區間）；`bordered=false` 可嵌入既有外框 |
+| `BaseImagePickField` | 表單內的選圖欄位（預覽＋移除），v-model 綁 `File \| null`，選檔 emit `select` 由表單驗證；食物／動作新增表單用來一併附代表圖片 |
+| `BaseImageUploadTrigger` | 目錄卡片／列表的代表圖片選檔入口（`card`／`thumb`／`action`），只 emit `select`，上傳由 composable 處理 |
 
 舊的短別名如 `PageHeader`、`AppLogo`、`ListActions`、`CardActions`、`AppTocList` 已失效，不可再使用。
 
@@ -228,6 +269,9 @@ MainLayout 負責一般功能路由；AdminLayout 負責後台路由；onboardin
 | `useAppToc` | 目錄捲動與當前區塊追蹤 |
 | `useResponsiveDatePickerPlacement` | 跨 feature 的響應式日期選擇器定位 |
 | `useDebouncedCallback` | 含卸載清理的 debounce 排程 |
+| `useCatalogLibraryPage` | 食物庫／動作庫管理頁的本機優先分流（scope、排序分頁、本機刪除、編輯／上傳分流），feature 以設定物件帶入差異 |
+| `useCatalogCreateImageAttach` | 新增食物／動作時一併附代表圖片：判斷能否附圖，建立成功後上傳到公開根項目；管理頁與飲食／健身紀錄的自訂新增共用 |
+| `useCatalogCanDelete` | 目錄卡片／列表的刪除權限：離線 `localDeletable` 優先，否則管理員或建立者 |
 
 只有在兩個不同的 feature 都要用到時，才把程式碼搬來這裡。
 
@@ -290,7 +334,7 @@ npm run build
 | `Components.dirs` | 元件解析與 Base 檔名 |
 | 圖示集 | Template 前綴與已安裝的 `@iconify-json/*` |
 | `SystemModuleCode` | Route meta、導覽選單、`hasModule`、後端對應代碼、依賴提示 |
-| Navigation guard | `router/index.ts` 的提示訊息與導頁行為 |
+| Navigation guard | `router/index.ts` 的提示訊息與導頁行為；`hasRequiredModules` 同時影響導覽選單可見性 |
 | 模組依賴提示 | 使用者的模組方塊與首頁引導 |
 | HTTP refresh／Cookie 相關程式碼 | 登入、登出、逾期處理、後端 Cookie 名稱與錯誤代碼 |
 | Auth store | Header 狀態、路由守衛、模組檢查、登出 API 呼叫順序 |

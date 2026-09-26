@@ -14,7 +14,7 @@
  * useFinanceAccessMode.ts 的模式說明。PWA standalone 裝置在 synced 狀態下，`registerSync.ts`
  * 已把 5 個子項目掛進 syncOrchestrator 的 pull-sync，本機快照會持續跟著伺服器異動更新。
  */
-import { offlineDb } from '@/core/offline/db'
+import { offlineDb } from '@/offline/storage/db'
 import {
   financeAccountAPI,
   financeBudgetAPI,
@@ -162,6 +162,7 @@ export async function backfillPushToServer(): Promise<BackfillResult> {
         category_type: category.categoryType as CategoryType,
         icon: category.icon ?? undefined,
         color: category.color ?? undefined,
+        sort_order: category.sortOrder,
         parent_id: parentServerId,
         client_uuid: category.clientUuid,
       })
@@ -205,9 +206,11 @@ export async function backfillPushToServer(): Promise<BackfillResult> {
         client_uuid: account.clientUuid,
       })
       if (!res.result || !res.data) throw new Error(res.message || '帳戶回填失敗')
+      // 本機已封存的帳戶：建立 API 沒有封存欄位，保留 pending_update＋待封存，交給緊接著的
+      // pushAllPendingFinance() 在交易推完後呼叫 /close，否則伺服器上會多出一個開啟中的帳戶
       await offlineDb.financeAccountMirror.update(account.clientUuid, {
         serverId: res.data.id,
-        syncStatus: 'synced',
+        syncStatus: account.pendingClosedAction === 'close' ? 'pending_update' : 'synced',
       })
       accountServerIdByClientUuid.set(account.clientUuid, res.data.id)
       result.pushedAccounts += 1

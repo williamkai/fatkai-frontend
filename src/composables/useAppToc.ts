@@ -1,5 +1,6 @@
 /**
- * 筆記／文件型頁面的目錄（TOC）：由標題 DOM 建立錨點、捲動與目前章節高亮。
+ * 筆記／文件型頁面的目錄（TOC）：依捲動位置判斷目前章節，並管理摺疊狀態。
+ * 目錄本身捲到目前項目由 `BaseTocList.vue` 負責，這裡只提供狀態。
  */
 import type { ComputedRef, Ref } from 'vue'
 
@@ -28,12 +29,13 @@ export interface UseAppTocReturn {
 
 export function useAppToc(
   getToc: () => BaseTocItem[],
-  options: { selector?: string; offsetTop?: number } = {},
+  options: {
+    /** 內文標題的 CSS selector，順序須與 getToc() 回傳的項目一致 */
+    selector: string
+    offsetTop?: number
+  },
 ): UseAppTocReturn {
-  const {
-    selector = '.vditor-reset h1, .vditor-reset h2, .vditor-reset h3, .vditor-reset h4, .vditor-reset h5, .vditor-reset h6',
-    offsetTop = 150,
-  } = options
+  const { selector, offsetTop = 150 } = options
 
   const collapsedNodes = ref<Set<number>>(new Set())
   const activeIndex = ref<number>(-1)
@@ -150,36 +152,6 @@ export function useAppToc(
   onBeforeUnmount(() => {
     window.removeEventListener('scroll', onScroll)
     if (initTimer) clearTimeout(initTimer)
-  })
-
-  watch(activeIndex, async (newIndex) => {
-    if (newIndex === -1) return
-
-    const activeNode = processedToc.value[newIndex]
-    if (activeNode) {
-      let current: TocNode | undefined = activeNode
-      const newSet = new Set(collapsedNodes.value)
-
-      while (current && current.parentId !== null) {
-        newSet.delete(current.parentId)
-        current = processedToc.value[current.parentId]
-      }
-      collapsedNodes.value = newSet
-    }
-
-    await nextTick()
-
-    const activeElements = document.querySelectorAll('.active-toc-item')
-    activeElements.forEach((el) => {
-      const container = el.closest('.custom-scrollbar') as HTMLElement
-      if (container) {
-        const targetTop = (el as HTMLElement).offsetTop - container.clientHeight / 2 + 20
-        container.scrollTo({
-          top: Math.max(0, targetTop),
-          behavior: 'smooth',
-        })
-      }
-    })
   })
 
   return {

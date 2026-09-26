@@ -1,6 +1,6 @@
 import type { ComputedRef, Ref } from 'vue'
-import { offlineDb } from '@/core/offline/db'
-import { useModuleSyncMode } from '@/core/offline/useModuleSyncMode'
+import { offlineDb } from '@/offline/storage/db'
+import { useModuleSyncMode } from '@/offline/mode/useModuleSyncMode'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { SystemModuleCode } from '@/core/types'
 import { formatDateLocal } from '@/core/utils/date'
@@ -167,14 +167,16 @@ export function useAnalyticsDiet(): UseAnalyticsDietReturn {
       }
 
       const response = result.value.response
-      if (response.result) {
-        data.value = response.data
-        appliedQuery.value = {
-          startDate: response.data.meta.start_date,
-          endDate: response.data.meta.end_date,
-        }
-        clearInvalidSelectedMonth()
+      // 2xx＋result:false 也當失敗，交給 catch 清掉舊資料並提示（比照 body-metric）
+      if (!response.result || !response.data) {
+        throw new Error(response.message || '載入飲食分析資料失敗')
       }
+      data.value = response.data
+      appliedQuery.value = {
+        startDate: response.data.meta.start_date,
+        endDate: response.data.meta.end_date,
+      }
+      clearInvalidSelectedMonth()
     } catch (error) {
       data.value = null
       appliedQuery.value = null

@@ -2,8 +2,9 @@
  * `finance_transaction_mirror` 表的 CRUD——Local-Only 模式的交易資料，含帳戶餘額增減。
  * 帳戶／類型建立後不可修改，比照後端 update_transaction 的限制（見 finance_transaction_service.py）。
  */
-import { offlineDb } from '@/core/offline/db'
-import { createMirrorTableHelpers } from '@/core/offline/createMirrorTableHelpers'
+import { offlineDb } from '@/offline/storage/db'
+import { findByLocalId } from '@/offline/storage/localId'
+import { createMirrorTableHelpers } from '@/offline/mirror/createMirrorTableHelpers'
 
 import { getByClientUuid as getAccount, setBalance } from './accountRepository'
 import { applyCashflowDelta, applyStoredDelta } from './financeBalance'
@@ -23,10 +24,25 @@ export async function listTransactions(): Promise<FinanceTransactionMirrorRecord
   return offlineDb.financeTransactionMirror.toArray()
 }
 
+/** 畫面用的本機合成 id（見 localIdFromClientUuid）反查紀錄，走 clientUuid 主鍵索引 */
+export async function getByLocalId(
+  localId: number,
+): Promise<FinanceTransactionMirrorRecord | undefined> {
+  return findByLocalId(offlineDb.financeTransactionMirror, localId)
+}
+
 export async function getByClientUuid(
   clientUuid: string,
 ): Promise<FinanceTransactionMirrorRecord | undefined> {
   return offlineDb.financeTransactionMirror.get(clientUuid)
+}
+
+/** Local-Only 交易涉及已封存帳戶：對應後端 409 `FINANCE_ACCOUNT_ARCHIVED`，讓 composable 能引導重新啟用。 */
+export class ArchivedLocalAccountError extends Error {
+  constructor(label: string) {
+    super(`${label}帳戶已封存，請先重新啟用`)
+    this.name = 'ArchivedLocalAccountError'
+  }
 }
 
 async function requireAccount(
@@ -35,7 +51,7 @@ async function requireAccount(
 ): Promise<FinanceAccountMirrorRecord> {
   const account = await getAccount(clientUuid)
   if (!account) throw new Error(`找不到${label}帳戶`)
-  if (account.isClosed) throw new Error(`${label}帳戶已封存，請先重新啟用`)
+  if (account.isClosed) throw new ArchivedLocalAccountError(label)
   return account
 }
 
@@ -85,6 +101,31 @@ function nextSyncStatus(
   return existing.serverId == null ? 'pending_create' : 'pending_update'
 }
 
+/** 比照後端 _assert_category_matches_transaction：收入交易只能用收入分類、支出交易只能用支出分類；
+ *  其他類型後端不比對分類類型。本機不擋的話會存出分類類型不符的交易，推送時才被後端拒絕。 */
+async function assertCategoryMatchesTransaction(
+  transactionType: OfflineTransactionInput['transactionType'],
+  categoryClientUuid: string | null,
+): Promise<void> {
+  if (categoryClientUuid == null) return
+  if (transactionType !== 'income' && transactionType !== 'expense') return
+  const category = await offlineDb.financeCategoryMirror.get(categoryClientUuid)
+  if (category && category.categoryType !== transactionType) {
+    throw new Error('分類類型與交易類型不符，請重新選擇分類')
+  }
+}
+
+/** 餘額異動與交易列必須一起成功或一起撤回：updateTransaction 是「先回滾舊金額、再套新金額」兩步，
+ *  第二步被負債不可低於零擋下時，第一步若已寫入就會把餘額改錯，比照後端同一個 DB transaction commit。 */
+function inBalanceTransaction<T>(work: () => Promise<T>): Promise<T> {
+  return offlineDb.transaction(
+    'rw',
+    offlineDb.financeAccountMirror,
+    offlineDb.financeTransactionMirror,
+    work,
+  )
+}
+
 export async function createTransaction(
   input: OfflineTransactionInput,
 ): Promise<FinanceTransactionMirrorRecord> {
@@ -97,17 +138,20 @@ export async function createTransaction(
   ) {
     throw new Error('轉帳來源與目標帳戶不可相同')
   }
+  await assertCategoryMatchesTransaction(input.transactionType, input.categoryClientUuid)
 
-  await applyBalance(input, 1)
+  return inBalanceTransaction(async () => {
+    await applyBalance(input, 1)
 
-  const record: FinanceTransactionMirrorRecord = {
-    clientUuid: crypto.randomUUID(),
-    serverId: null,
-    syncStatus: 'pending_create',
-    ...input,
-  }
-  await offlineDb.financeTransactionMirror.put(record)
-  return record
+    const record: FinanceTransactionMirrorRecord = {
+      clientUuid: crypto.randomUUID(),
+      serverId: null,
+      syncStatus: 'pending_create',
+      ...input,
+    }
+    await offlineDb.financeTransactionMirror.put(record)
+    return record
+  })
 }
 
 export async function updateTransaction(
@@ -117,35 +161,44 @@ export async function updateTransaction(
     'amount' | 'transactionAt' | 'merchant' | 'description' | 'note' | 'categoryClientUuid'
   >,
 ): Promise<FinanceTransactionMirrorRecord | null> {
-  const existing = await getByClientUuid(clientUuid)
-  if (!existing) return null
-
-  // 帳戶／類型不可變，只有金額真的變動時才需要回滾重套餘額（比照後端 update_transaction 的做法）
-  if (patch.amount !== existing.amount) {
-    await applyBalance(existing, -1)
-    await applyBalance({ ...existing, amount: patch.amount }, 1)
+  const current = await getByClientUuid(clientUuid)
+  if (current) {
+    await assertCategoryMatchesTransaction(current.transactionType, patch.categoryClientUuid)
   }
 
-  const updated: FinanceTransactionMirrorRecord = {
-    ...existing,
-    ...patch,
-    syncStatus: nextSyncStatus(existing),
-  }
-  await offlineDb.financeTransactionMirror.put(updated)
-  return updated
+  return inBalanceTransaction(async () => {
+    const existing = await getByClientUuid(clientUuid)
+    if (!existing) return null
+
+    // 帳戶／類型不可變，只有金額真的變動時才需要回滾重套餘額（比照後端 update_transaction 的做法）
+    if (patch.amount !== existing.amount) {
+      await applyBalance(existing, -1)
+      await applyBalance({ ...existing, amount: patch.amount }, 1)
+    }
+
+    const updated: FinanceTransactionMirrorRecord = {
+      ...existing,
+      ...patch,
+      syncStatus: nextSyncStatus(existing),
+    }
+    await offlineDb.financeTransactionMirror.put(updated)
+    return updated
+  })
 }
 
 /** 從沒推送過（serverId 為 null）直接整列刪除；已經同步過的原地標記 pending_delete，
  *  等下次 push 時才真的呼叫 API 刪除——比照其他模組的 deleteDraft 判斷邏輯。 */
 export async function deleteTransaction(clientUuid: string): Promise<void> {
-  const existing = await getByClientUuid(clientUuid)
-  if (!existing) return
-  await applyBalance(existing, -1)
-  if (existing.serverId == null) {
-    await offlineDb.financeTransactionMirror.delete(clientUuid)
-    return
-  }
-  await offlineDb.financeTransactionMirror.update(clientUuid, { syncStatus: 'pending_delete' })
+  await inBalanceTransaction(async () => {
+    const existing = await getByClientUuid(clientUuid)
+    if (!existing) return
+    await applyBalance(existing, -1)
+    if (existing.serverId == null) {
+      await offlineDb.financeTransactionMirror.delete(clientUuid)
+      return
+    }
+    await offlineDb.financeTransactionMirror.update(clientUuid, { syncStatus: 'pending_delete' })
+  })
 }
 
 export const listPending = tableHelpers.listPending

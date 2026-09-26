@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   DEFAULT_DIET_SEARCH_KEYWORDS,
   DIET_SEARCH_KEYWORD_MAX,
@@ -50,6 +50,10 @@ describe('userPreferencesSession', () => {
   beforeEach(() => {
     localStorage.clear()
     clearPreferencesSession()
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
   })
 
   it('從 UserDetail 同步記憶體、使用者識別與 localStorage cache', () => {
@@ -119,6 +123,51 @@ describe('userPreferencesSession', () => {
     expect(hasPreferencesSession()).toBe(false)
     expect(tryLoadPreferencesFromCache()).toBe(false)
     expect(readPreferencesCache('user-7')).toBeNull()
+  })
+
+  it('localStorage 移除失敗時仍清掉記憶體狀態，避免下一位使用者沿用', () => {
+    syncFromUserDetail(createUserDetail({ diet_log: { search_keywords: ['前一位'] } }))
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
+      throw new DOMException('blocked', 'SecurityError')
+    })
+
+    expect(() => clearPreferencesSession()).not.toThrow()
+
+    expect(preferencesState.value).toBeNull()
+    expect(getLoadedForUserUuid()).toBeNull()
+    expect(warn).toHaveBeenCalled()
+  })
+
+  it('localStorage 寫入失敗時仍同步記憶體，不把快取錯誤往外拋', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError')
+    })
+    const preferences: UserPreferences = { diet_log: { search_keywords: ['乳清'] } }
+
+    expect(() => syncFromUserDetail(createUserDetail(preferences))).not.toThrow()
+
+    expect(preferencesState.value).toEqual(preferences)
+    expect(getLoadedForUserUuid()).toBe('user-7')
+    expect(warn).toHaveBeenCalled()
+  })
+
+  it('session 屬於其他使用者時不視為目前使用者的 session', () => {
+    syncFromUserDetail(createUserDetail({ version: 3 }))
+
+    expect(hasPreferencesSession('user-7')).toBe(true)
+    expect(hasPreferencesSession('user-8')).toBe(false)
+  })
+
+  it('記憶體屬於前一位使用者時，以目前使用者的 cache hydrate', () => {
+    syncFromUserDetail(createUserDetail({ diet_log: { search_keywords: ['前一位'] } }))
+    const current: UserPreferences = { diet_log: { search_keywords: ['目前使用者'] } }
+    localStorage.setItem('user_preferences:user-8', JSON.stringify(current))
+
+    expect(tryLoadPreferencesFromCache('user-8')).toBe(true)
+    expect(preferencesState.value).toEqual(current)
+    expect(getLoadedForUserUuid()).toBe('user-8')
   })
 
   it('尚未載入任何使用者時呼叫 clear 不應噴錯', () => {

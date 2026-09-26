@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatDateLocal, toTpeCalendarDateYmd } from '@/core/utils/date'
 import GuestStatusTag from '../components/GuestStatusTag.vue'
 import DateInviteEditDialog from '../components/DateInviteEditDialog.vue'
 import InviteLocationsCard from '../components/InviteLocationsCard.vue'
@@ -90,11 +91,10 @@ const finalizeForm = reactive<{
 
 function disabledFinalizeDate(date: Date): boolean {
   if (!invite.value) return true
-  const start = new Date(invite.value.available_start_at)
-  start.setHours(0, 0, 0, 0)
-  const end = new Date(invite.value.available_end_at)
-  end.setHours(23, 59, 59, 999)
-  return date < start || date > end
+  const startYmd = toTpeCalendarDateYmd(invite.value.available_start_at)
+  const endYmd = toTpeCalendarDateYmd(invite.value.available_end_at)
+  const selectedYmd = formatDateLocal(date)
+  return !startYmd || !endYmd || selectedYmd < startYmd || selectedYmd > endYmd
 }
 
 async function handleFinalize(): Promise<void> {
@@ -142,10 +142,12 @@ async function handleFinalize(): Promise<void> {
           </el-button>
         </div>
         <p class="text-sm text-gray-500">
-          可赴約區間：{{ invite.available_start_at.slice(0, 10) }} ~
-          {{ invite.available_end_at.slice(0, 10) }}
+          可赴約區間：{{ toTpeCalendarDateYmd(invite.available_start_at) }} ~
+          {{ toTpeCalendarDateYmd(invite.available_end_at) }}
         </p>
-        <p class="text-sm text-gray-500">連結有效期限：{{ invite.expires_at.slice(0, 10) }}</p>
+        <p class="text-sm text-gray-500">
+          連結有效期限：{{ toTpeCalendarDateYmd(invite.expires_at) }}
+        </p>
         <p v-if="invite.status === 'finalized'" class="text-sm font-bold text-green-600 mt-2">
           已定案：{{ invite.finalized_date }}
           {{ invite.finalized_period ? TIME_PERIOD_LABEL[invite.finalized_period] : '' }}

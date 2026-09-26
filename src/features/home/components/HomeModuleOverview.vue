@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { MODULE_NAME_MAP } from '@/core/constants'
+import { MODULE_NAME_MAP } from '@/config/modules'
 import {
   GUIDE_MODULES,
   GUIDE_MODULE_CATEGORY_LABEL,

@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { offlineDb } from '@/core/offline/db'
+import { offlineDb } from '@/offline/storage/db'
 import { SystemModuleCode } from '@/core/types'
 import type { ApiResponse } from '@/core/types'
 import type { EnergyBalanceInsightsResponse } from '../types'
@@ -41,14 +41,14 @@ vi.mock('element-plus', () => ({
   },
 }))
 
-vi.mock('@/core/offline/useModuleSyncMode', () => ({
+vi.mock('@/offline/mode/useModuleSyncMode', () => ({
   useModuleSyncMode: (code: SystemModuleCode) => ({
     shouldReadLocalMirror:
       code === SystemModuleCode.BODY_METRIC ? mocks.bodyMetricLocal : mocks.dietLogLocal,
   }),
 }))
 
-vi.mock('@/core/offline/profileSnapshotCache', () => ({
+vi.mock('@/offline/storage/profileSnapshotCache', () => ({
   readProfileSnapshot: mocks.readProfileSnapshot,
 }))
 
@@ -153,6 +153,25 @@ describe('useAnalyticsInsights', () => {
     expect(state.isLoading.value).toBe(false)
     expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(
       error,
+      '載入綜合分析資料失敗，請稍後再試',
+    )
+  })
+
+  it('API 回 result:false 時清掉舊資料並顯示錯誤（AN-OPT-01）', async () => {
+    const state = useAnalyticsInsights()
+    await state.fetchData()
+    mocks.getEnergyBalanceInsights.mockResolvedValueOnce({
+      result: false,
+      message: '後端拒絕',
+      data: null,
+    })
+
+    await state.fetchData()
+
+    expect(state.data.value).toBeNull()
+    expect(state.appliedQuery.value).toBeNull()
+    expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(
+      expect.objectContaining({ message: '後端拒絕' }),
       '載入綜合分析資料失敗，請稍後再試',
     )
   })

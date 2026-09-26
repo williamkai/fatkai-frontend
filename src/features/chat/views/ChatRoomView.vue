@@ -88,12 +88,7 @@ const cancelEditName = (): void => {
 }
 
 const submitDisplayName = async (): Promise<void> => {
-  const trimmed = nameInput.value.trim()
-  if (!trimmed) {
-    ElMessage.warning('請輸入暱稱')
-    return
-  }
-  const ok = await setDisplayName(trimmed)
+  const ok = await setDisplayName(nameInput.value)
   if (ok) {
     nameInput.value = ''
     isEditingName.value = false

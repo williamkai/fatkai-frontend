@@ -1,8 +1,8 @@
 import 'fake-indexeddb/auto'
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { offlineDb } from '@/core/offline/db'
-import { createAccount } from './accountRepository'
+import { offlineDb } from '@/offline/storage/db'
+import { closeAccount, createAccount, getByClientUuid as getAccount } from './accountRepository'
 import { backfillPushToServer } from './backfillPush'
 import { createBudget } from './budgetRepository'
 import { createCategory } from './categoryRepository'
@@ -126,6 +126,18 @@ describe('backfillPushToServer', () => {
     expect(mocks.goalCreate).toHaveBeenCalledWith(
       expect.objectContaining({ linked_account_id: 601, client_uuid: expect.any(String) }),
     )
+  })
+
+  it('回填非預設排序的分類時保留 sort_order', async () => {
+    await createCategory({
+      ...categoryInput({ name: '餐飲', categoryType: 'expense' }),
+      sortOrder: 7,
+    })
+    mocks.categoryCreate.mockResolvedValue({ result: true, data: { id: 501 } })
+
+    await backfillPushToServer()
+
+    expect(mocks.categoryCreate).toHaveBeenCalledWith(expect.objectContaining({ sort_order: 7 }))
   })
 
   it('分類推送失敗時，引用該分類的預算查不到 serverId，整筆算 failed 且不呼叫 create', async () => {
@@ -300,6 +312,22 @@ describe('backfillPushToServer', () => {
     await backfillPushToServer()
 
     expect(mocks.goalUpdate).toHaveBeenCalledWith(801, { status: 'archived' })
+  })
+
+  it('本機已封存、從未同步過的帳戶：回填建立後保留待封存狀態，交給後續推送呼叫 /close', async () => {
+    await seedSyncedCategory()
+    const account = await createAccount(newAccountInput())
+    await closeAccount(account.clientUuid)
+    mocks.accountCreate.mockResolvedValue({ result: true, data: { id: 11 } })
+
+    await backfillPushToServer()
+
+    expect(await getAccount(account.clientUuid)).toMatchObject({
+      serverId: 11,
+      isClosed: true,
+      syncStatus: 'pending_update',
+      pendingClosedAction: 'close',
+    })
   })
 
   it('連結帳戶推送失敗時，目標查不到 serverId，整筆算 failed 且不呼叫 create', async () => {

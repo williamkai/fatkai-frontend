@@ -32,7 +32,7 @@ import GuideMediaFigure from '../../components/GuideMediaFigure.vue'
           </li>
         </ul>
         <GuideMediaFigure
-          image-src="/images/guide/GuideFoodLib/FoodLib.png"
+          image-src="/images/guide/GuideFoodLib/FoodLib.webp"
           alt="食物庫列表與搜尋介面示意"
         >
           <template #caption>
@@ -108,7 +108,7 @@ import GuideMediaFigure from '../../components/GuideMediaFigure.vue'
           同一品牌、同名但<strong>包裝容量不同</strong>時，請勿只靠「純名稱」硬區分；建議在<strong>名稱</strong>加上可讀區隔，例如「品名（容量）」或包裝／規格說明，讓搜尋與去重規則能對應到<strong>真正不同</strong>的一筆食物。
         </p>
         <GuideMediaFigure
-          image-src="/images/guide/GuideFoodLib/food-add.png"
+          image-src="/images/guide/GuideFoodLib/food-add.webp"
           alt="新增食物表單示意"
         >
           <template #caption>

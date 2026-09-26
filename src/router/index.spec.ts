@@ -45,7 +45,7 @@ vi.mock('@/stores/localMirrorPreference', () => ({
   useLocalMirrorPreferenceStore: () => ({ hasCompletedSyncPreferenceOnboarding: true }),
 }))
 
-vi.mock('@/core/offline/useIsPwaStandalone', () => ({
+vi.mock('@/core/device/useIsPwaStandalone', () => ({
   isPwaStandaloneNow: () => false,
 }))
 

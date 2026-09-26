@@ -2,7 +2,7 @@
  * 對照後端 `app/use_cases/dashboard/get_daily_dashboard.py`，逐函式 port，供本機優先模式下
  * 由 `diet_log_mirror` 直接算出跟 API 一樣形狀的 `DailyDietDashboard`，不用打後端。
  */
-import { localIdFromClientUuid } from '@/core/offline/localId'
+import { localIdFromClientUuid } from '@/offline/storage/localId'
 import { toTpeCalendarDateYmd } from '@/core/utils/date'
 import { roundHalfUp } from '@/core/utils/numeric'
 import { MEAL_TYPE_LABEL } from '../types'
@@ -54,12 +54,17 @@ export function recordToDietLogItem(record: DietLogMirrorRecord): DietLogItem {
   }
 }
 
-/** 篩出鏡像裡台北曆日等於 targetDate 的紀錄，比對後端 `get_logs_by_date` 的 TPE 曆日分組 */
+/** 篩出鏡像裡台北曆日等於 targetDate 的紀錄，比對後端 `get_logs_by_date` 的 TPE 曆日分組。
+ *  待同步刪除的紀錄使用者已經刪掉，不顯示也不計入加總（同 finance 的做法）。 */
 export function selectDayRecords(
   records: DietLogMirrorRecord[],
   targetDate: string,
 ): DietLogMirrorRecord[] {
-  return records.filter((record) => toTpeCalendarDateYmd(record.recordAt) === targetDate)
+  return records.filter(
+    (record) =>
+      record.syncStatus !== 'pending_delete' &&
+      toTpeCalendarDateYmd(record.recordAt) === targetDate,
+  )
 }
 
 /** `get_daily_dashboard.py:83-108` */

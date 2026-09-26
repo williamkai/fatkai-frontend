@@ -1,8 +1,8 @@
 import type { ComputedRef, Ref } from 'vue'
 
-import { MODULE_NAME_MAP } from '@/core/constants'
-import { useModuleSyncMode } from '@/core/offline/useModuleSyncMode'
-import { checkAndSyncAllModules } from '@/core/offline/syncOrchestrator'
+import { MODULE_NAME_MAP } from '@/config/modules'
+import { useModuleSyncMode } from '@/offline/mode/useModuleSyncMode'
+import { checkAndSyncAllModules } from '@/offline/sync/syncOrchestrator'
 import { SystemModuleCode } from '@/core/types'
 import { useLocalMirrorPreferenceStore } from '@/stores/localMirrorPreference'
 

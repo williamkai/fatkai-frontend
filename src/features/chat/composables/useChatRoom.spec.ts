@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAuthStore } from '@/stores/auth'
 
 import { CHAT_WS_CLOSE_BANNED, CHAT_WS_CLOSE_PASSWORD_INCORRECT } from '../constants'
-import type { ChatMessageRead, ChatRoomDetailRead } from '../types'
+import type { ChatMessageRead, ChatRoomDetailRead, ChatRoomMemberRead } from '../types'
 import { useChatRoom, type UseChatRoomReturn } from './useChatRoom'
 
 const mocks = vi.hoisted(() => ({
@@ -72,6 +72,7 @@ class MockWebSocket {
 
   url: string
   closeCalls = 0
+  closeCodes: Array<number | undefined> = []
   onopen: (() => void) | null = null
   onmessage: ((event: MessageEvent<string>) => void) | null = null
   onerror: (() => void) | null = null
@@ -84,8 +85,9 @@ class MockWebSocket {
 
   send(): void {}
 
-  close(): void {
+  close(code?: number): void {
     this.closeCalls += 1
+    this.closeCodes.push(code)
   }
 
   triggerOpen(): void {
@@ -251,6 +253,20 @@ describe('useChatRoom', () => {
     unmount()
   })
 
+  it('離開聊天室（元件卸載）：以 1000 正常關閉，之後伺服器回的關閉事件不再跳「已離開聊天室」', async () => {
+    const { unmount } = mountChatRoom()
+    await flushPromises()
+    const socket = MockWebSocket.instances[0]!
+    socket.triggerOpen()
+
+    unmount()
+    // 後端 websockets 會原樣回傳客戶端的關閉訊框；不帶代碼時瀏覽器收到的是 1005（RFC 6455 §7.1.5）
+    socket.triggerClose(1005)
+
+    expect(socket.closeCodes).toEqual([1000])
+    expect(mocks.info).not.toHaveBeenCalled()
+  })
+
   it('尚在 connecting 階段就收到 1008：轉為 password_required 並提示無法連線', async () => {
     const { state, unmount } = mountChatRoom()
     await flushPromises()
@@ -399,6 +415,48 @@ describe('useChatRoom', () => {
     unmount()
   })
 
+  it('較早發出的成員清單請求較晚回應時，不會覆蓋最新名單', async () => {
+    const { state, unmount } = mountChatRoom()
+    await flushPromises()
+    const socket = MockWebSocket.instances[0]!
+    socket.triggerOpen()
+    socket.triggerMessage({ event: 'joined' })
+    await flushPromises()
+    mocks.listMembers.mockClear()
+
+    const olderRequest = createDeferred<{ result: true; data: ChatRoomMemberRead[] }>()
+    const newerRequest = createDeferred<{ result: true; data: ChatRoomMemberRead[] }>()
+    mocks.listMembers
+      .mockReturnValueOnce(olderRequest.promise)
+      .mockReturnValueOnce(newerRequest.promise)
+
+    socket.triggerMessage({ event: 'member_list_changed' })
+    socket.triggerMessage({ event: 'member_list_changed' })
+
+    const newerMember: ChatRoomMemberRead = {
+      user_id: 3,
+      display_name: '新成員',
+      is_owner: false,
+      is_banned: false,
+      joined_at: '2026-08-17T00:00:00Z',
+    }
+    const olderMember: ChatRoomMemberRead = {
+      user_id: 2,
+      display_name: '舊回應成員',
+      is_owner: false,
+      is_banned: false,
+      joined_at: '2026-08-16T00:00:00Z',
+    }
+
+    newerRequest.resolve({ result: true, data: [newerMember] })
+    await flushPromises()
+    olderRequest.resolve({ result: true, data: [olderMember] })
+    await flushPromises()
+
+    expect(state.members.value).toEqual([newerMember])
+    unmount()
+  })
+
   it('online_count_changed 事件會就地更新 room 的線上人數與名單', async () => {
     const { state, unmount } = mountChatRoom()
     await flushPromises()
@@ -412,6 +470,28 @@ describe('useChatRoom', () => {
 
     expect(state.room.value?.online_count).toBe(3)
     expect(state.room.value?.online_user_ids).toEqual([1, 2, 3])
+    unmount()
+  })
+
+  it('設定暱稱：空白輸入只提示並回傳 false，不呼叫 API', async () => {
+    const { state, unmount } = mountChatRoom()
+    await flushPromises()
+
+    await expect(state.setDisplayName('   ')).resolves.toBe(false)
+
+    expect(mocks.warning).toHaveBeenCalledWith('請輸入暱稱')
+    expect(mocks.setDisplayName).not.toHaveBeenCalled()
+    unmount()
+  })
+
+  it('設定暱稱：送出前去除前後空白', async () => {
+    mocks.setDisplayName.mockResolvedValue({ result: true, data: null })
+    const { state, unmount } = mountChatRoom()
+    await flushPromises()
+
+    await state.setDisplayName('  新暱稱  ')
+
+    expect(mocks.setDisplayName).toHaveBeenCalledWith(1, { display_name: '新暱稱' })
     unmount()
   })
 

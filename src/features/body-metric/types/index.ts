@@ -1,6 +1,14 @@
-import type { ActivityLevel } from '@/core/types'
 import type { BodyGoalType } from '@/features/user/types'
 import type { BodyMetricSyncStatus } from '../offline/types'
+
+/** 活動量等級（對齊後端 activity_level，BMR→TDEE 係數依此換算） */
+export enum ActivityLevel {
+  SEDENTARY = 'sedentary',
+  LIGHT = 'light',
+  MODERATE = 'moderate',
+  ACTIVE = 'active',
+  VERY_ACTIVE = 'very_active',
+}
 
 export type ViewMode = 'week' | 'month' | 'custom'
 

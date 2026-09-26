@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatDateLocal, toTpeCalendarDateYmd } from '@/core/utils/date'
 import { TIME_PERIOD_OPTIONS } from '../constants'
 import type { DateInviteTimePeriod, TimeSlot } from '../types'
 
@@ -16,23 +17,11 @@ const selectedDates = computed<string[]>(() =>
   [...new Set(props.modelValue.map((slot) => slot.date))].sort(),
 )
 
-function startOfDay(d: Date): Date {
-  const copy = new Date(d)
-  copy.setHours(0, 0, 0, 0)
-  return copy
-}
-
-function endOfDay(d: Date): Date {
-  const copy = new Date(d)
-  copy.setHours(23, 59, 59, 999)
-  return copy
-}
-
 function disabledDate(date: Date): boolean {
-  return (
-    date < startOfDay(new Date(props.availableStartAt)) ||
-    date > endOfDay(new Date(props.availableEndAt))
-  )
+  const startYmd = toTpeCalendarDateYmd(props.availableStartAt)
+  const endYmd = toTpeCalendarDateYmd(props.availableEndAt)
+  const selectedYmd = formatDateLocal(date)
+  return !startYmd || !endYmd || selectedYmd < startYmd || selectedYmd > endYmd
 }
 
 function handleDatesChange(dates: string[] | null): void {

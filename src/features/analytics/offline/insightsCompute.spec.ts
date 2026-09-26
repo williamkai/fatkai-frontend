@@ -1432,6 +1432,21 @@ describe('computeEnergyBalanceInsights', () => {
     expect(result.meta.body_record_count).toBe(0)
   })
 
+  it('排除待同步刪除的體態紀錄', () => {
+    const result = computeEnergyBalanceInsights(
+      [
+        bmRow({ clientUuid: 'a', recordDate: '2026-07-01' }),
+        bmRow({ clientUuid: 'deleted', recordDate: '2026-07-02', syncStatus: 'pending_delete' }),
+      ],
+      [],
+      null,
+      '2026-07-01',
+      '2026-07-05',
+    )
+
+    expect(result.meta.body_record_count).toBe(1)
+  })
+
   it('profile 為 null 時 goal_type 預設 maintain', () => {
     const result = computeEnergyBalanceInsights(
       [bmRow({ recordDate: '2026-07-01' })],

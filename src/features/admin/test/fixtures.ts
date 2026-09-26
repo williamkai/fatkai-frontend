@@ -5,6 +5,9 @@ import type {
   AdminFoodItem,
   AdminNoteListItem,
   AdminUserItem,
+  GenerationParams,
+  ImageTransformModelInventory,
+  ImageTransformStyleAdminRead,
   RoleItem,
   SystemModuleItem,
   UserModuleAccessItem,
@@ -140,6 +143,82 @@ export function createAdminUser(overrides: Partial<AdminUserItem> = {}): AdminUs
     role_name: UserRole.USER,
     user_uuid: 'member-uuid',
     username: 'member',
+    ...overrides,
+  }
+}
+
+export function createGenerationParams(
+  overrides: Partial<GenerationParams> = {},
+): GenerationParams {
+  return {
+    base_model: 'anything-v5.safetensors',
+    loras: [{ file: 'flat-color.safetensors', scale: 0.8 }],
+    prompt: 'anime style, clean lineart',
+    negative_prompt: 'lowres',
+    strength: 0.5,
+    steps: 25,
+    guidance_scale: 7.5,
+    size: 512,
+    seed: null,
+    clip_skip: 2,
+    scheduler: 'dpmpp_2m_karras',
+    ...overrides,
+  }
+}
+
+export function createImageTransformStyle(
+  overrides: Partial<ImageTransformStyleAdminRead> = {},
+): ImageTransformStyleAdminRead {
+  return {
+    id: 1,
+    code: 'cartoon',
+    name: '動畫風格',
+    description: '日系動畫的平塗色塊與乾淨線條',
+    is_active: true,
+    sort_order: 0,
+    params: createGenerationParams(),
+    created_at: '2026-09-26T00:00:00Z',
+    updated_at: '2026-09-26T00:00:00Z',
+    ...overrides,
+  }
+}
+
+export function createModelInventory(
+  overrides: Partial<ImageTransformModelInventory> = {},
+): ImageTransformModelInventory {
+  return {
+    worker_online: true,
+    updated_at: '2026-09-26T00:00:00Z',
+    models: [
+      {
+        filename: 'anything-v5.safetensors',
+        kind: 'checkpoint',
+        base: 'sd15',
+        size_bytes: 2_132_000_000,
+        suggested_tags: [],
+      },
+      {
+        filename: 'sdxl-base.safetensors',
+        kind: 'checkpoint',
+        base: 'sdxl',
+        size_bytes: 6_938_000_000,
+        suggested_tags: [],
+      },
+      {
+        filename: 'flat-color.safetensors',
+        kind: 'lora',
+        base: 'sd15',
+        size_bytes: 37_000_000,
+        suggested_tags: ['flat color', 'lineart'],
+      },
+      {
+        filename: 'mystery.safetensors',
+        kind: 'lora',
+        base: 'unknown',
+        size_bytes: 10_000_000,
+        suggested_tags: [],
+      },
+    ],
     ...overrides,
   }
 }

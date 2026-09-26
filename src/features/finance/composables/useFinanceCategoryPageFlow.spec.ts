@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   showComposableApiErrorToast: vi.fn(),
   updateCategory: vi.fn(),
   useFinanceCategories: vi.fn(),
+  warning: vi.fn(),
 }))
 
 vi.mock('./useFinanceCategories', () => ({
@@ -26,6 +27,7 @@ vi.mock('@/core/ui/appErrorFeedback', () => ({
 }))
 
 vi.mock('element-plus', () => ({
+  ElMessage: { warning: mocks.warning },
   ElMessageBox: {
     confirm: mocks.confirm,
   },
@@ -104,19 +106,16 @@ describe('useFinanceCategoryPageFlow', () => {
     expect(state.isSubmitting.value).toBe(false)
   })
 
-  it('刪除含子分類項目時顯示警告並在確認後刪除', async () => {
+  it('含子分類的分類直接擋下並提示先刪除子分類（後端有子分類時一律拒絕刪除）', async () => {
     const parent = createFinanceCategory({ id: 1, name: '餐飲' })
     const child = createFinanceCategory({ id: 2, parent_id: 1 })
     const state = createFlow([parent, child])
 
     await state.handleDelete(parent)
 
-    expect(mocks.confirm).toHaveBeenCalledWith(
-      expect.stringContaining('此分類含子分類'),
-      '刪除確認',
-      expect.objectContaining({ confirmButtonText: '確定刪除' }),
-    )
-    expect(mocks.deleteCategory).toHaveBeenCalledWith(1)
+    expect(mocks.warning).toHaveBeenCalledWith('「餐飲」底下還有子分類，請先刪除子分類後再刪除')
+    expect(mocks.confirm).not.toHaveBeenCalled()
+    expect(mocks.deleteCategory).not.toHaveBeenCalled()
   })
 
   it.each(['cancel', 'close'] as const)('確認框 %s 時不刪除也不報錯', async (reason) => {

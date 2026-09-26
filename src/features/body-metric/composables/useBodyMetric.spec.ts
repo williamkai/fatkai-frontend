@@ -1,7 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { ActivityLevel } from '@/core/types'
+import { ActivityLevel } from '@/features/body-metric/types'
 import { AppError } from '@/core/http/errors'
 import type { BodyMetricItem } from '../types'
 import { useBodyMetric, type UseBodyMetricReturn } from './useBodyMetric'
@@ -39,7 +39,8 @@ vi.mock('../api', () => ({
   },
 }))
 
-vi.mock('@/core/utils/paginatedFetch', () => ({
+vi.mock('@/core/utils/paginatedFetch', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/core/utils/paginatedFetch')>()),
   fetchPaginatedRange: mocks.fetchPaginatedRange,
 }))
 
@@ -253,8 +254,8 @@ describe('useBodyMetric', () => {
     await expect(state.updateMetric(9, { weight: 69.5 })).resolves.toEqual(createMetric())
     // 不再自動重抓列表——呼叫端（useBodyMetricPage）自行決定要重抓還是直接寫本地鏡像
     expect(mocks.fetchPaginatedRange).not.toHaveBeenCalled()
-    expect(mocks.success).toHaveBeenNthCalledWith(1, '已新增身體數據')
-    expect(mocks.success).toHaveBeenNthCalledWith(2, '已更新身體數據')
+    expect(mocks.success).toHaveBeenNthCalledWith(1, '已新增體態紀錄')
+    expect(mocks.success).toHaveBeenNthCalledWith(2, '已更新體態紀錄')
 
     mocks.create.mockRejectedValueOnce(createError)
     await expect(state.createMetric({ record_date: '2026-07-26', weight: 69 })).resolves.toBeNull()
@@ -357,7 +358,7 @@ describe('useBodyMetric', () => {
     expect(mocks.confirmAndDelete).toHaveBeenCalledWith(
       expect.any(Function),
       expect.objectContaining({
-        message: '確定要刪除這筆身體數據嗎？',
+        message: '確定要刪除這筆體態紀錄嗎？',
         successMessage: '已刪除',
         errorFallback: '刪除失敗，請稍後再試',
       }),

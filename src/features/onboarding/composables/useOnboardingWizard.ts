@@ -1,6 +1,6 @@
 import type { ComputedRef, Ref } from 'vue'
 
-import { ActivityLevel } from '@/core/types'
+import { ActivityLevel } from '@/features/body-metric/types'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { formatDateLocal } from '@/core/utils/date'
 import { bodyMetricAPI } from '@/features/body-metric/api'

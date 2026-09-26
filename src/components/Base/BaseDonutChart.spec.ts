@@ -55,7 +55,7 @@ describe('BaseDonutChart', () => {
     mocks.isDark = false
   })
 
-  it('預設加總中心值並以 kcal 格式化 tooltip', () => {
+  it('預設加總中心值，tooltip 只顯示四捨五入數字（單位由呼叫端決定）', () => {
     const wrapper = mount(BaseDonutChart, {
       props: {
         series: [100.4, 200.4],
@@ -74,7 +74,7 @@ describe('BaseDonutChart', () => {
     expect(options.labels).toEqual(['早餐', '午餐'])
     expect(total?.label).toBe('總計')
     expect(total?.formatter?.()).toBe('301')
-    expect(options.tooltip?.y?.formatter?.(123.6)).toBe('124 kcal')
+    expect(options.tooltip?.y?.formatter?.(123.6)).toBe('124')
   })
 
   it('consumer 可覆寫中心與 tooltip 格式，暗色與字級同步', () => {

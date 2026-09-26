@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import ExerciseListToolbar from './ExerciseListToolbar.vue'
 
 const BaseListToolbarStub = defineComponent({
@@ -54,6 +54,42 @@ function mountToolbar(
 }
 
 describe('ExerciseListToolbar', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('輸入關鍵字後 debounce 自動搜尋，比照食物庫', async () => {
+    vi.useFakeTimers()
+    const wrapper = mountToolbar()
+
+    wrapper.findComponent(BaseListToolbarStub).vm.$emit('update:keyword', '深蹲')
+    expect(wrapper.emitted('update:keyword')).toEqual([['深蹲']])
+    expect(wrapper.emitted('search')).toBeUndefined()
+
+    vi.advanceTimersByTime(500)
+    expect(wrapper.emitted('search')).toHaveLength(1)
+  })
+
+  it('清空關鍵字時立即搜尋', () => {
+    const wrapper = mountToolbar({ keyword: '深蹲' })
+
+    wrapper.findComponent(BaseListToolbarStub).vm.$emit('update:keyword', '')
+
+    expect(wrapper.emitted('search')).toHaveLength(1)
+  })
+
+  it('debounce 等待中按 Enter 只搜尋一次', () => {
+    vi.useFakeTimers()
+    const wrapper = mountToolbar()
+    const toolbar = wrapper.findComponent(BaseListToolbarStub)
+
+    toolbar.vm.$emit('update:keyword', '深蹲')
+    toolbar.vm.$emit('search')
+    vi.advanceTimersByTime(500)
+
+    expect(wrapper.emitted('search')).toHaveLength(1)
+  })
+
   it('scope 依 smart → mine → all → smart 循環並立即搜尋', async () => {
     const smart = mountToolbar({ scope: 'smart' })
     await smart.findAll('button')[0]!.trigger('click')
@@ -69,14 +105,14 @@ describe('ExerciseListToolbar', () => {
     expect(all.emitted('update:scope')).toEqual([['smart']])
   })
 
-  it('排序欄位與方向更新後觸發 sortChange，icon button 有 accessible name', async () => {
+  it('排序欄位與方向更新後觸發 search，icon button 有 accessible name', async () => {
     const wrapper = mountToolbar()
     wrapper.findComponent(ElSelectStub).vm.$emit('update:modelValue', 'name')
     await wrapper.get('button[aria-label="切換排序方向"]').trigger('click')
 
     expect(wrapper.emitted('update:sortBy')).toEqual([['name']])
     expect(wrapper.emitted('update:order')).toEqual([['asc']])
-    expect(wrapper.emitted('sortChange')).toHaveLength(2)
+    expect(wrapper.emitted('search')).toHaveLength(2)
   })
 
   it('點擊不同部位會更新關鍵字並搜尋，重點擊目前部位不重打', async () => {

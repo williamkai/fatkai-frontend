@@ -3,7 +3,7 @@
  * `app/features/health/services/body_metric_service.py`（見 docs/pwa-offline-sync-pilot.md）。
  * 年齡採標準「以生日為界的整數歲」演算法——此為移植假設，未逐行對照後端 Python 原始碼。
  */
-import { ActivityLevel } from '@/core/types'
+import { ActivityLevel } from '@/features/body-metric/types'
 
 export interface CalculateOfflineBmrInput {
   weight: number

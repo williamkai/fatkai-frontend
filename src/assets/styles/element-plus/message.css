@@ -1,0 +1,83 @@
+/* =============================================
+   Element Plus：MessageBox（刪除確認框）+ Message Toast
+   z-index 的 !important 覆寫與數值選擇原因，見 tokens.css 的 z-index 說明。
+   ============================================= */
+
+/* 遮罩層：必須明顯大於 el-dialog 實際 z-index（基準 2000 + 累積 overlay 數） */
+.el-overlay.is-message-box {
+  z-index: var(--z-messagebox-overlay) !important;
+}
+
+/* 外層容器置中 */
+.el-overlay.is-message-box .el-overlay-message-box {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  position: fixed !important;
+  inset: 0 !important;
+  padding: 0 !important;
+}
+
+/* 移除影響垂直置中的幽靈元素 */
+.el-overlay.is-message-box .el-overlay-message-box::after {
+  display: none !important;
+}
+
+/* 彈窗本體 */
+.el-message-box {
+  position: relative !important;
+  margin: 0 !important;
+  top: auto !important;
+  left: auto !important;
+  transform: none !important;
+  width: 90% !important;
+  max-width: 400px !important;
+  @apply rounded-3xl! border-0! shadow-2xl! p-6! bg-white! dark:bg-zinc-900! dark:border! dark:border-zinc-700!;
+}
+
+/* 標題 */
+.el-message-box__header {
+  @apply pb-2!;
+}
+.el-message-box__title {
+  @apply text-xl! font-black! text-gray-800! dark:text-white!;
+}
+
+/* 內容 */
+.el-message-box__content {
+  @apply text-gray-500! dark:text-gray-400! text-sm! py-4!;
+}
+.el-message-box__message {
+  @apply pl-0! ml-0!;
+}
+
+/* 隱藏預設 icon */
+.el-message-box__status {
+  @apply hidden!;
+}
+
+/* 按鈕區 */
+.el-message-box__btns {
+  @apply pt-2! flex! gap-3! flex-row-reverse!;
+}
+
+/* 確認按鈕（紅色） */
+.el-message-box__btns .el-button--primary {
+  @apply bg-red-500! border-red-500! text-white! font-bold! rounded-xl! px-6! py-2.5! h-auto! ml-0!;
+  @apply hover:bg-red-600! hover:border-red-600! hover:scale-105! transition-all;
+}
+
+/* 取消按鈕（灰色） */
+.el-message-box__btns .el-button--default {
+  @apply bg-gray-100! border-gray-100! text-gray-600! font-bold! rounded-xl! px-6! py-2.5! h-auto!;
+  @apply dark:bg-zinc-800! dark:border-zinc-700! dark:text-gray-300!;
+  @apply hover:bg-gray-200! hover:text-gray-800! hover:scale-105! transition-all;
+  @apply dark:hover:bg-zinc-700!;
+}
+
+/* Message Toast：z-index 必須高於 MessageBox overlay，確保永遠在最上層。
+   top 避開導覽列（假設 nav = 64px，留 16px 間距）。 */
+.el-message {
+  top: 80px !important;
+  z-index: var(--z-message) !important;
+}

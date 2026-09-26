@@ -1,0 +1,48 @@
+/* =============================================
+   Element Plus：Dialog（全域 header 修正 + .app-custom-dialog）
+   Dialog 刻意不寫 z-index，原因見 tokens.css 的 z-index 說明。
+   ============================================= */
+
+/* 重置 EP 不對稱 header padding */
+.el-dialog .el-dialog__header.show-close {
+  padding-right: var(--el-dialog-padding-primary, 16px);
+}
+
+/* 標題左右各留 48px（與 headerbtn 等寬） */
+.el-dialog .el-dialog__header.show-close .el-dialog__title {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  text-align: center;
+  padding-left: 48px;
+  padding-right: 48px;
+}
+
+.app-custom-dialog {
+  border-radius: 1rem !important;
+  overflow: hidden;
+  max-width: 95vw !important;
+  background-color: white !important;
+}
+
+.dark .app-custom-dialog {
+  background-color: var(--ui-zinc-900) !important;
+  border: 1px solid var(--ui-zinc-700);
+}
+
+.app-custom-dialog .el-dialog__title {
+  font-size: 1.25rem;
+  font-weight: 900;
+  color: #111827;
+}
+.dark .app-custom-dialog .el-dialog__title {
+  color: #f3f4f6;
+}
+
+.app-custom-dialog .el-dialog__headerbtn .el-dialog__close {
+  color: #9ca3af;
+  transition: color 0.2s;
+}
+.app-custom-dialog .el-dialog__headerbtn .el-dialog__close:hover {
+  color: var(--ui-indigo-500);
+}

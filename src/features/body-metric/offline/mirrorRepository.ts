@@ -5,10 +5,10 @@
  * `pending_update`/`pending_delete`，同一個 `clientUuid` 全程不變——身分穩定是統一用 `clientUuid`
  * 當主鍵的重點，編輯／刪除都不該另外生一個新的 `clientUuid` 包裝列。
  */
-import type { ProfileSnapshotRecord } from '@/core/offline/db'
-import { offlineDb } from '@/core/offline/db'
-import { createDraftDeleteHelper } from '@/core/offline/createDraftDeleteHelper'
-import { createMirrorTableHelpers } from '@/core/offline/createMirrorTableHelpers'
+import type { ProfileSnapshotRecord } from '@/offline/storage/db'
+import { offlineDb } from '@/offline/storage/db'
+import { createDraftDeleteHelper } from '@/offline/mirror/createDraftDeleteHelper'
+import { createMirrorTableHelpers } from '@/offline/mirror/createMirrorTableHelpers'
 
 import { calculateOfflineBmr } from './bmrCalculator'
 import type { BodyMetricMirrorRecord, BodyMetricSyncStatus, OfflineBodyMetricInput } from './types'
@@ -82,10 +82,6 @@ export const deleteDraft = createDraftDeleteHelper<BodyMetricMirrorRecord, BodyM
   offlineDb.bodyMetricMirror,
   'pending_delete',
 )
-
-export async function listMirrorRecords(): Promise<BodyMetricMirrorRecord[]> {
-  return offlineDb.bodyMetricMirror.toArray()
-}
 
 /** 非 synced 狀態的列（pending_create/update/delete、conflict、blocked），供 push queue 與「待同步 N 筆」badge 使用 */
 export const listPending = tableHelpers.listPending

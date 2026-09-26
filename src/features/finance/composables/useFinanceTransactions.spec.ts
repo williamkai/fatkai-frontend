@@ -4,9 +4,9 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { defineComponent, h, reactive, ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { offlineDb } from '@/core/offline/db'
+import { offlineDb } from '@/offline/storage/db'
 import { AppError } from '@/core/http/errors'
-import { localIdFromClientUuid } from '@/core/offline/localId'
+import { localIdFromClientUuid } from '@/offline/storage/localId'
 import { SystemModuleCode } from '@/core/types'
 import { useAuthStore } from '@/stores/auth'
 import { useSyncSettingsStore } from '@/stores/syncSettings'
@@ -36,10 +36,10 @@ const mocks = vi.hoisted(() => ({
   shouldUseLocalMirror: { value: false },
 }))
 
-vi.mock('@/core/offline/useLocalMirrorPreference', () => ({
+vi.mock('@/offline/mode/useLocalMirrorPreference', () => ({
   useLocalMirrorPreference: () => ({ shouldUseLocalMirror: mocks.shouldUseLocalMirror }),
 }))
-vi.mock('@/core/offline/useIsPwaStandalone', () => ({
+vi.mock('@/core/device/useIsPwaStandalone', () => ({
   useIsPwaStandalone: () => ({ isPwaStandalone: { value: true } }),
 }))
 
@@ -384,6 +384,46 @@ describe('useFinanceTransactions（已同步 + 本地優先讀取偏好開啟，
     unmount()
   })
 
+  it('日期篩選以台北曆日計算且頭尾都包含，比照後端（台北 7/25 凌晨與中午的交易都算 7/25）', async () => {
+    await offlineDb.financeTransactionMirror.put(
+      transactionMirrorRow({ clientUuid: 'tx-noon', transactionAt: '2026-07-25T04:00:00.000Z' }),
+    )
+    await offlineDb.financeTransactionMirror.put(
+      transactionMirrorRow({ clientUuid: 'tx-early', transactionAt: '2026-07-24T20:00:00.000Z' }),
+    )
+    await offlineDb.financeTransactionMirror.put(
+      transactionMirrorRow({ clientUuid: 'tx-before', transactionAt: '2026-07-24T15:00:00.000Z' }),
+    )
+    const { state, unmount } = mountFinanceTransactions([], true)
+    await waitUntil(() => state.list.value.length === 3)
+
+    state.queryParams.start_date = '2026-07-25'
+    state.queryParams.end_date = '2026-07-25'
+    state.handleSearch()
+    await flushPromises()
+
+    expect(state.list.value.map((t) => t.client_uuid).sort()).toEqual(['tx-early', 'tx-noon'])
+    unmount()
+  })
+
+  it('帳戶已封存的提示：重新啟用時送出伺服器 id（不是本機合成 id），成功後寫回本機鏡像', async () => {
+    await offlineDb.financeTransactionMirror.put(transactionMirrorRow())
+    mocks.update.mockRejectedValueOnce(createArchivedAccountError())
+    mocks.confirm.mockResolvedValueOnce(undefined)
+    mocks.reactivate.mockResolvedValueOnce({
+      result: true,
+      data: createFinanceAccount({ id: 7, client_uuid: 'acc-1', name: '日常帳戶' }),
+    })
+    const { state, unmount } = mountFinanceTransactions([], true)
+    await waitUntil(() => state.list.value.length > 0)
+
+    await state.updateTransaction(localIdFromClientUuid('tx-1'), { amount: '150' })
+
+    expect(mocks.reactivate).toHaveBeenCalledWith(7)
+    expect(mocks.success).toHaveBeenCalledWith('已重新啟用 1 個帳戶，請重新嘗試剛才的操作')
+    unmount()
+  })
+
   it('pending_delete 的交易（已同步過但還沒真的推送刪除）不會出現在清單中（M-FINANCE-01 迴歸測試）', async () => {
     await offlineDb.financeTransactionMirror.put(transactionMirrorRow())
     await offlineDb.financeTransactionMirror.put(
@@ -526,21 +566,96 @@ describe('useFinanceTransactions（Local-Only 模式）', () => {
     useSyncSettingsStore().setSyncEnabled(SystemModuleCode.FINANCE, false)
   })
 
-  it('刪除交易時帳戶已封存，顯示錯誤訊息而非靜默失敗（H-01 迴歸測試）', async () => {
+  it('舊雜湊會撞號的兩筆交易：依畫面 id 刪除的是正確那一筆（NEW-ID-01）', async () => {
+    const first = 'a70fc76f-b867-442c-8ae1-90eb7b4cab43'
+    const second = '6037e242-b105-4b9c-92e4-27706f783d64'
+    await offlineDb.financeAccountMirror.put(accountMirrorRow({ serverId: null }))
+    await offlineDb.financeTransactionMirror.bulkPut([
+      transactionMirrorRow({ clientUuid: first, serverId: null, syncStatus: 'pending_create' }),
+      transactionMirrorRow({ clientUuid: second, serverId: null, syncStatus: 'pending_create' }),
+    ])
+    const { state, unmount } = mountFinanceTransactions([], true)
+
+    // 主鍵排序下 second 在前，舊雜湊會先比對到它而刪錯筆
+    await state.handleDelete(localIdFromClientUuid(first))
+
+    expect(await offlineDb.financeTransactionMirror.get(first)).toBeUndefined()
+    expect(await offlineDb.financeTransactionMirror.get(second)).not.toBeUndefined()
+    unmount()
+  })
+
+  async function seedArchivedAccountTransaction(): Promise<number> {
     await offlineDb.financeAccountMirror.put(
       accountMirrorRow({ isClosed: true, serverId: null, syncStatus: 'pending_create' }),
     )
     await offlineDb.financeTransactionMirror.put(
       transactionMirrorRow({ clientUuid: 'tx-1', serverId: null, syncStatus: 'pending_create' }),
     )
+    return localIdFromClientUuid('tx-1')
+  }
+
+  it('刪除交易時帳戶已封存：比照線上流程詢問是否重新啟用，確認後在本機重新啟用帳戶', async () => {
+    const localId = await seedArchivedAccountTransaction()
+    mocks.confirm.mockResolvedValueOnce('confirm')
     const { state, unmount } = mountFinanceTransactions([], true)
-    const localId = localIdFromClientUuid('tx-1')
 
     await state.handleDelete(localId)
+    await waitUntil(() => mocks.success.mock.calls.length > 0)
 
-    expect(mocks.error).toHaveBeenCalledWith('帳戶已封存，請先重新啟用')
-    expect(mocks.success).not.toHaveBeenCalled()
+    expect(mocks.confirm).toHaveBeenCalledWith(
+      expect.stringContaining('日常帳戶'),
+      '帳戶已封存',
+      expect.any(Object),
+    )
+    const account = await offlineDb.financeAccountMirror.get('acc-1')
+    expect(account?.isClosed).toBe(false)
+    expect(mocks.success).toHaveBeenCalledWith(
+      '已重新啟用 1 個帳戶（本機儲存，未同步），請重新嘗試剛才的操作',
+    )
+    // 交易本身不自動刪除，由使用者重試，比照線上 409 流程
     expect(await offlineDb.financeTransactionMirror.get('tx-1')).not.toBeUndefined()
+    unmount()
+  })
+
+  it('更新交易時帳戶已封存：確認後在本機重新啟用帳戶', async () => {
+    const localId = await seedArchivedAccountTransaction()
+    mocks.confirm.mockResolvedValueOnce('confirm')
+    const { state, unmount } = mountFinanceTransactions([], true)
+
+    await expect(state.updateTransaction(localId, { amount: '20' })).resolves.toBe(false)
+
+    expect((await offlineDb.financeAccountMirror.get('acc-1'))?.isClosed).toBe(false)
+    unmount()
+  })
+
+  it('帳戶已封存且使用者取消：帳戶維持封存，不顯示錯誤', async () => {
+    const localId = await seedArchivedAccountTransaction()
+    mocks.confirm.mockRejectedValueOnce('cancel')
+    const { state, unmount } = mountFinanceTransactions([], true)
+
+    await state.handleDelete(localId)
+    await waitUntil(() => mocks.confirm.mock.calls.length > 0)
+    await flushPromises()
+
+    expect((await offlineDb.financeAccountMirror.get('acc-1'))?.isClosed).toBe(true)
+    expect(mocks.error).not.toHaveBeenCalled()
+    expect(await offlineDb.financeTransactionMirror.get('tx-1')).not.toBeUndefined()
+    unmount()
+  })
+
+  it('重新啟用時已有同名的使用中帳戶：比照後端拒絕並提示，帳戶維持封存', async () => {
+    const localId = await seedArchivedAccountTransaction()
+    await offlineDb.financeAccountMirror.put(
+      accountMirrorRow({ clientUuid: 'acc-2', isClosed: false, serverId: null }),
+    )
+    mocks.confirm.mockResolvedValueOnce('confirm')
+    const { state, unmount } = mountFinanceTransactions([], true)
+
+    await state.handleDelete(localId)
+    await waitUntil(() => mocks.error.mock.calls.length > 0)
+
+    expect((await offlineDb.financeAccountMirror.get('acc-1'))?.isClosed).toBe(true)
+    expect(mocks.error).toHaveBeenCalledWith('已有名稱為「日常帳戶」的帳戶')
     unmount()
   })
 })

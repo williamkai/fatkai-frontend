@@ -4,8 +4,8 @@
  * 開發模式下 onMounted 會於主控台輸出環境／API 位址（正式站不輸出）。
  */
 import zhTw from 'element-plus/es/locale/lang/zh-tw'
-import { useAppBootstrapSync } from '@/core/offline/useAppBootstrapSync'
-import { useRouteSeoSync } from '@/core/seo/useRouteSeoSync'
+import { useAppBootstrapSync } from '@/offline/sync/useAppBootstrapSync'
+import { useRouteSeoSync } from '@/seo/useRouteSeoSync'
 
 useAppBootstrapSync()
 useRouteSeoSync()

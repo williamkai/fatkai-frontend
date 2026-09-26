@@ -26,6 +26,7 @@
 | 「網路正常但伺服器掛了」的降級（跟純粹斷線是兩種不同情境） | 🟢 完成，**僅限 PWA standalone 裝置** | `stores/serverAvailability.ts` 全站共用訊號，體態/飲食/健身三個模組的建立/更新/刪除一致處理，見「三、架構總覽」與「五、伺服器不可用降級」 |
 | 效能（本機資料不重打 API） | 🟢 完成 | `shouldReadLocalMirror` 為真時，畫面一律讀 Dexie 本地鏡像，不打 API |
 | 統一設定介面 | 🟢 完成 | `SyncSettingsForm.vue` 涵蓋全部模組，記帳理財為三態控制 |
+| 線上限定模組（筆記、聊天室、約會邀請、圖片轉換） | ⚪ 刻意不做 | 不註冊 `offline/registerSync.ts`、不進 `SyncSettingsForm.vue`；圖片轉換依後端交接明訂為線上功能 |
 
 **白話講**：這輪工作原本規劃的兩層式進度（底層先行、畫面後補）已經走完——五個雲端同步模組 + 記帳理財本機模式，畫面都已經是本地優先讀寫，行為跟改動前不再相同（差異見下方各模組小節）。
 
@@ -63,7 +64,7 @@
 - **前端**：`offline/{types,mirrorRepository,pullSync,nutritionCalculator}.ts` + `composables/useDietLogSync.ts`；`useDietLog.ts` / `useDietLogManagerFlow.ts` 已接上本地優先讀寫（`liveQuery` 即時反映 Dexie 異動，不用手動 refetch）。**非 PWA standalone 裝置**：背景同步跳過，`shouldUseOnlinePath` 強制為 `true`，斷線時 API 失敗只顯示錯誤 toast，不寫入本地 Dexie。**PWA standalone 裝置**：`createBatchLog`／`updateLog`／`deleteLog` 線上直送因連不上伺服器（`isServerUnreachable()`）失敗時，比照體態紀錄降級改寫本機草稿（見「三、架構總覽」的「伺服器不可用降級」），不再是單純顯示錯誤、紀錄哪裡都沒存到。
 - **離線建立時的兩案 Fork 邏輯**（已對照後端 Fork 機制驗證）：
   - **情況 A**：挑選本機已快取的公開/私人食物項目 → 直接用伺服器 id 建立紀錄，後端既有的 `fork_food_item` 邏輯照常自動 Fork。
-  - **情況 B**：手打全新食物（本地找不到）→ 先用冪等建立把這個食物項目本身推上去拿 id（`resolveFoodServerId`，內部就是呼叫 4.2 的 `pushFoodDraft`），再用該 id 建立飲食紀錄。
+  - **情況 B**：手打全新食物（本地找不到）→ 先用冪等建立把這個食物項目本身推上去拿 id（`resolveFoodServerId`，內部就是呼叫 4.2 的 `pushFoodDraft`），再用該 id 建立飲食紀錄。補推食物時若連不上伺服器，`resolveFoodServerId` 會拋出「連不上伺服器」錯誤（而不是回傳 `null`），線上送出流程因此改存本機草稿、背景推送回報 `network-down`；回傳 `null` 只代表食物被伺服器拒絕（403／409）等真的解析不到的情況（見 `FE-L-SYNC-02`）。健身紀錄的自訂動作（`resolveExerciseServerId`）同理。
 - **快照時間點**：`DietLog` 資料表是快照模式（`diet_log.py` 表註解），`logged_calories` 等欄位一旦寫入資料庫就不受之後食物資料異動影響。但 `DietLogCreate` request 本身不接受前端傳快照數值（`diet_log_schema.py`），快照永遠是後端在處理 create 請求當下、用 `food_item_id` 現查現算寫入的——離線建立的紀錄在推送前只是 `pending_create` 草稿，本機畫面顯示的是 `nutritionCalculator.ts` 算出來的「預覽值」，不是真正的快照；快照真正產生的時間點是「推送成功那一刻」，前端拿到 `res.data.logged_calories` 才把本機那筆從預覽值覆寫成伺服器快照（`diet-log/offline/pushQueue.ts:35-46`）。
 
 ### 4.4 健身紀錄（Workout Log）—— 完成並已接上畫面
@@ -86,6 +87,8 @@
 **本機模式支援範圍**：帳戶（含信用卡額度/結帳日）、分類（內建一份預設種子分類，支援使用者自建父子階層）、交易（收入/支出/轉帳/餘額校正，含負債帳戶方向反轉的完整餘額公式）、**預算**（期間計算/分攤加總/捨入邏輯逐行對照後端 `finance_budget_service.py::_build_summary` port 到前端，固定用 Asia/Taipei 曆日，含綁父分類時把子分類交易一併加總的 rollup，對照 `build_budget_category_rollup_ids`）、**儲蓄目標**（`current_amount`/`status` 每次讀取都從連結帳戶的即時餘額重新推導，比照後端 `linked_goal_sync.py` 的 override-not-persist 語意；一帳戶最多一個未封存目標、負債帳戶不可綁定；關閉帳戶會連動移除掛在該帳戶下的目標）、**財務報表**（月報分類佔比／近 N 月趨勢逐函式對照後端 `finance_report_use_case.py::GetFinanceReportUseCase`，月份邊界固定用 Asia/Taipei 曆日，見 `useFinanceReports.ts` 的 `buildLocalMonthlyReport`／`buildLocalTrendReport`）、簡化版儀表板（含預算/目標卡片）。**不支援**：帳戶階層、分帳撥款。
 
 **切換到同步時**：本機既有資料會**單向整批回填推送**到伺服器（分類 → 帳戶 → 預算 → 目標 → 交易，依 FK 相依順序；分類本身又分兩輪，父分類先於子分類處理，子分類才能正確帶上父分類真正的伺服器 id；預算明細需要分類的 serverId、目標的連結帳戶需要帳戶的 serverId，故排在各自依賴之後），用 `client_uuid` 冪等建立確保網路中斷重試不會產生重複交易或重複計算餘額。**分類撞名合併**：分類沒有食物/動作庫那種「撞名即自動 Fork」的後端機制，本機分類若剛好跟使用者自己在其他裝置/連線時已經建過的同名同類型同父分類撞名，回填時會直接重用既有伺服器 id，不會建出重複的一份、子分類也不會因為 parent_id 對不上而斷鏈變成頂層分類（見 `backfillPush.ts::loadExistingCategoryIdByKey`）。已封存的目標推送後會補一次 PATCH 設回 `archived`（`GoalCreate` 沒有 status 欄位，新建一律從 active 起算）。**切換動作本身不含下載**——回填只推不拉，如果同步一段時間後又關掉切回本機模式，切換的當下畫面不會去下載這段期間在伺服器上的異動，伺服器上的資料還在、很安全，只是本機這份快照在切回本機模式的那一刻可能不是最新的。這跟「Finance 完全沒有 pull-sync」是兩回事：PWA standalone 裝置維持在 `synced` 狀態時，`features/finance/offline/pullSync.ts` 已經對五個子資源（帳戶／分類／預算／目標／交易）實作了游標分頁拉取，並透過 `registerSync.ts` 掛進 `syncOrchestrator.ts::checkAndSyncAllModules()`，在 App 啟動／斷線恢復時執行，讓本機鏡像持續跟上伺服器（含其他裝置）的異動。
+
+**推送順序與封存**：`pushAllPendingFinance()` 依「帳戶 → 分類（新增／修改）→ 預算 → 目標（刪除先於建立）→ 交易 → 分類刪除 → 帳戶封存」送出——分類刪除要等引用它的預算／交易先刪掉（否則後端回 409），帳戶封存要等掛在它底下的交易先推上去（封存後的帳戶不能再記帳）。本機封存／重新啟用帳戶記在 `pendingClosedAction`，推送時改呼叫後端獨立的 `/close`、`/reactivate`（不是一般 PATCH），離線內先封存再重新啟用會互相抵銷；各頁「立即同步」也一律走 `pushAllPendingFinance()`，確保順序不受目前所在頁面影響。Pull sync 收到已封存的帳戶（`deleted_at` 非 null）時保留那一列並標成 `isClosed`，不整列刪除——後端交易列表仍會列出已封存帳戶的歷史交易，本機刪掉帳戶會讓這些交易從畫面消失；帳戶清單與儀表板自行濾掉 `isClosed`。
 
 **路由變更**：`src/features/finance/routes.ts` 的 `requiredModule: SystemModuleCode.FINANCE` 仍然保留，但加了 `allowPwaLocalOnlyFallback: true`——`navigationGuard.ts` 在沒有模組權限時，只對「已安裝 PWA standalone」的裝置放行走本機模式，一般瀏覽器分頁沒有模組權限一律導回首頁。`src/core/navigation/menuConfig.ts`（`useSiteFeatureMenu.ts` 消費）的導覽入口可見性用同一條 `isPwaStandalone` 判斷，兩邊行為一致。也就是說：只有已安裝 PWA 才會出現「完全沒有記帳權限也能進去用本機模式」的情況；一般瀏覽器分頁沒有權限的人，跟改動前一樣進不去。
 

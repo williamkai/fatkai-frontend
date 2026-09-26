@@ -20,7 +20,7 @@ vi.mock('element-plus', () => ({
   },
 }))
 
-vi.mock('@/core/offline/useIsPwaStandalone', () => ({
+vi.mock('@/core/device/useIsPwaStandalone', () => ({
   isPwaStandaloneNow: mocks.isPwaStandaloneNow,
 }))
 

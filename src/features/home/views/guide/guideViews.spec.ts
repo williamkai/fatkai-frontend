@@ -122,7 +122,7 @@ const guideCases: Array<{
     component: GuideBodyMetricView,
     figures: 2,
     sectionIds: ['body-metric-main', 'body-metric-add-form'],
-    title: '身體數據導覽',
+    title: '體態紀錄導覽',
   },
   {
     component: GuideFoodLibView,
@@ -146,7 +146,7 @@ const guideCases: Array<{
     component: GuideFileView,
     figures: 0,
     sectionIds: ['file-start'],
-    title: '檔案保存導覽',
+    title: '檔案模組導覽',
   },
 ]
 

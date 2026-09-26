@@ -28,6 +28,7 @@ const mocks = vi.hoisted(() => ({
   searchOffline: vi.fn(),
   listOffline: vi.fn(),
   createOffline: vi.fn(),
+  uploadImage: vi.fn(),
 }))
 
 vi.mock('@/features/food-library/composables/useFoodList', () => ({
@@ -46,12 +47,20 @@ vi.mock('./useDietBasket', () => ({
   useDietBasket: mocks.useDietBasket,
 }))
 
-vi.mock('@/core/offline/useModuleSyncMode', () => ({
+vi.mock('@/offline/mode/useModuleSyncMode', () => ({
   useModuleSyncMode: () => ({ shouldReadLocalMirror: mocks.shouldUseLocalMirror }),
 }))
 
 vi.mock('@/stores/auth', () => ({
-  useAuthStore: () => ({ user: { id: 1 } }),
+  useAuthStore: () => ({ user: { id: 1 }, hasModule: () => true }),
+}))
+
+vi.mock('@/features/food-library/composables/useFoodImageUpload', () => ({
+  useFoodImageUpload: () => ({
+    uploadImage: mocks.uploadImage,
+    isUploading: { value: false },
+    isOnline: { value: true },
+  }),
 }))
 
 vi.mock('@/features/food-library/composables/useFoodCatalogSync', () => ({
@@ -350,6 +359,22 @@ describe('useDietLogManagerFlow', () => {
     expect(mocks.submitForm).toHaveBeenCalledWith(payload)
     manager.unmount()
   })
+
+  it('自訂新增時附的圖片會在建立成功後上傳到公開根項目，並重抓清單', async () => {
+    mocks.submitForm.mockResolvedValue(createFood({ id: 88, parent_id: 87 }))
+    mocks.uploadImage.mockResolvedValue('/v1/files/public/a.png')
+    const manager = mountManager(vi.fn().mockResolvedValue(true))
+    await flushPromises()
+    mocks.fetchFoods.mockClear()
+    const file = new File(['x'], 'a.png', { type: 'image/png' })
+
+    expect(manager.state.canAttachFoodImage.value).toBe(true)
+    await manager.state.submitFoodForm({ name: '地瓜', calories: 100 } as CreateFoodData, file)
+
+    expect(mocks.uploadImage).toHaveBeenCalledWith(87, file)
+    expect(mocks.fetchFoods).toHaveBeenCalledTimes(1)
+    manager.unmount()
+  })
 })
 
 describe('useDietLogManagerFlow（shouldUseLocalMirror = true：本機優先分流）', () => {
@@ -441,8 +466,11 @@ describe('useDietLogManagerFlow（shouldUseLocalMirror = true：本機優先分�
       carbohydrates: 24,
     }
 
-    await manager.state.submitFoodForm(payload)
+    await manager.state.submitFoodForm(payload, new File(['x'], 'a.png', { type: 'image/png' }))
 
+    // 本機草稿沒有伺服器 id，不能附圖
+    expect(manager.state.canAttachFoodImage.value).toBe(false)
+    expect(mocks.uploadImage).not.toHaveBeenCalled()
     expect(mocks.createOffline).toHaveBeenCalledWith(
       expect.objectContaining({
         name: '地瓜',

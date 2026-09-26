@@ -31,10 +31,10 @@ const emit = defineEmits<{
   (e: 'search'): void
 }>()
 
-const SCOPE_CONFIG: Record<FoodScope, { label: string; desc: string; placeholder: string }> = {
-  smart: { label: '✨ 智慧', desc: '優先顯示我的資料', placeholder: '搜尋食物...' },
-  mine: { label: '👤 我的', desc: '只顯示我的自訂食物', placeholder: '搜尋我的自訂食物...' },
-  all: { label: '🌐 全部', desc: '搜尋完整資料庫', placeholder: '搜尋全部...' },
+const SCOPE_CONFIG: Record<FoodScope, { label: string; placeholder: string }> = {
+  smart: { label: '✨ 智慧', placeholder: '搜尋食物...' },
+  mine: { label: '👤 我的', placeholder: '搜尋我的自訂食物...' },
+  all: { label: '🌐 全部', placeholder: '搜尋全部...' },
 }
 
 const { schedule, flush } = useDebouncedCallback(() => {

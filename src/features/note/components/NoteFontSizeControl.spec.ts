@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
   useNoteReaderStore: vi.fn(),
 }))
 
-vi.mock('@/stores/noteReader', () => ({
+vi.mock('@/features/note/stores/noteReader', () => ({
   useNoteReaderStore: mocks.useNoteReaderStore,
 }))
 

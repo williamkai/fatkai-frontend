@@ -1,17 +1,11 @@
+import { roundHalfUp } from '@/core/utils/numeric'
+
+export { roundHalfUp } from '@/core/utils/numeric'
+
 /** diet-log 專用：份數／熱量預覽與顯示（對齊 fatkai-api app/shared/numeric.py） */
 
 const PLACES_SERVING = 2
 const PLACES_CALORIES = 1
-
-/** 四捨五入至指定小數位（ROUND_HALF_UP；熱量／份數為正數時與後端一致） */
-export function roundHalfUp(value: number, places: number): number {
-  if (!Number.isFinite(value)) {
-    return value
-  }
-  const factor = 10 ** places
-  const adjusted = value >= 0 ? value + Number.EPSILON : value - Number.EPSILON
-  return Math.round(adjusted * factor) / factor
-}
 
 /**
  * 購物籃預覽熱量：先 round 份數 2 位，再 round 熱量 1 位

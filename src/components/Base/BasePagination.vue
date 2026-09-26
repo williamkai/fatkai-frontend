@@ -1,6 +1,13 @@
 <script setup lang="ts">
 type ThemeColor = 'indigo' | 'orange' | 'blue' | 'green'
 
+const THEME_CLASS: Record<ThemeColor, string> = {
+  indigo: 'pagination-indigo',
+  orange: 'pagination-orange',
+  blue: 'pagination-blue',
+  green: 'pagination-green',
+}
+
 const props = withDefaults(
   defineProps<{
     total: number
@@ -24,15 +31,7 @@ const handleCurrentChange = (val: number): void => {
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }
 
-const activeColorClass = computed(() => {
-  const map: Record<ThemeColor, string> = {
-    indigo: 'pagination-indigo',
-    orange: 'pagination-orange',
-    blue: 'pagination-blue',
-    green: 'pagination-green',
-  }
-  return map[props.theme] || map['indigo']
-})
+const activeColorClass = computed(() => THEME_CLASS[props.theme])
 </script>
 
 <template>
@@ -81,10 +80,17 @@ const activeColorClass = computed(() => {
   background-color: white;
   border: 1px solid #e5e7eb;
 }
+</style>
 
-:deep(.dark .el-pagination.is-background .btn-prev),
-:deep(.dark .el-pagination.is-background .btn-next),
-:deep(.dark .el-pagination.is-background .el-pager li) {
+<!--
+  深色規則不能放在 scoped 區塊：`.dark` 加在 <html> 上，scoped 編譯後會變成
+  `[data-v-xxx] .dark …`（要求 .dark 在元件內部）而永遠不會命中。改用非 scoped，
+  以 .custom-pagination 限定範圍；兩個 class 的權重高於上方 scoped 的淺色規則。
+-->
+<style>
+.dark .custom-pagination.el-pagination.is-background .btn-prev,
+.dark .custom-pagination.el-pagination.is-background .btn-next,
+.dark .custom-pagination.el-pagination.is-background .el-pager li {
   background-color: #27272a;
   border-color: #3f3f46;
   color: #a1a1aa;

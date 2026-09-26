@@ -20,13 +20,14 @@ const mocks = vi.hoisted(() => ({
   searchOffline: vi.fn(),
   listOffline: vi.fn(),
   createOffline: vi.fn(),
+  uploadImage: vi.fn(),
 }))
 
 vi.mock('@/features/exercise-library/composables/useExerciseList', () => ({
   useExerciseList: () => mocks.useExerciseList(),
 }))
 
-vi.mock('@/core/offline/useModuleSyncMode', () => ({
+vi.mock('@/offline/mode/useModuleSyncMode', () => ({
   useModuleSyncMode: () => ({ shouldReadLocalMirror: mocks.shouldUseLocalMirror }),
 }))
 
@@ -39,7 +40,15 @@ vi.mock('@/features/exercise-library/composables/useExerciseCatalogSync', () => 
 }))
 
 vi.mock('@/stores/auth', () => ({
-  useAuthStore: () => ({ user: { id: 1 } }),
+  useAuthStore: () => ({ user: { id: 1 }, hasModule: () => true }),
+}))
+
+vi.mock('@/features/exercise-library/composables/useExerciseImageUpload', () => ({
+  useExerciseImageUpload: () => ({
+    uploadImage: mocks.uploadImage,
+    isUploading: { value: false },
+    isOnline: { value: true },
+  }),
 }))
 
 vi.mock('@/composables/useDebouncedCallback', () => ({
@@ -196,6 +205,20 @@ describe('useExerciseSelector（shouldUseLocalMirror = false：已同步線上�
     expect(mocks.createOffline).not.toHaveBeenCalled()
     selector.unmount()
   })
+
+  it('自訂新增時附的圖片會在建立成功後上傳到公開根項目，並重抓清單', async () => {
+    mocks.submitForm.mockResolvedValue(createExerciseItem({ id: 88, parent_id: 87 }))
+    mocks.uploadImage.mockResolvedValue('/v1/files/public/a.png')
+    const selector = mountSelector()
+    const file = new File(['x'], 'a.png', { type: 'image/png' })
+
+    expect(selector.state.canAttachImageOnCreate.value).toBe(true)
+    await selector.state.submitForm({ name: '肩推', part: '肩' }, file)
+
+    expect(mocks.uploadImage).toHaveBeenCalledWith(87, file)
+    expect(mocks.fetchExercises).toHaveBeenCalledTimes(1)
+    selector.unmount()
+  })
 })
 
 describe('useExerciseSelector（shouldUseLocalMirror = true：本機優先分流）', () => {
@@ -347,7 +370,11 @@ describe('useExerciseSelector（shouldUseLocalMirror = true：本機優先分流
       exercise_type: '槓鈴',
       description: '複合動作',
     }
-    await selector.state.submitForm(payload)
+    await selector.state.submitForm(payload, new File(['x'], 'a.png', { type: 'image/png' }))
+
+    // 本機草稿沒有伺服器 id，不能附圖
+    expect(selector.state.canAttachImageOnCreate.value).toBe(false)
+    expect(mocks.uploadImage).not.toHaveBeenCalled()
 
     expect(mocks.createOffline).toHaveBeenCalledWith({
       name: '硬舉',

@@ -4,8 +4,8 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { defineComponent, h, reactive, ref, type Ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { offlineDb } from '@/core/offline/db'
-import { localIdFromClientUuid } from '@/core/offline/localId'
+import { offlineDb } from '@/offline/storage/db'
+import { localIdFromClientUuid } from '@/offline/storage/localId'
 import { SystemModuleCode } from '@/core/types'
 import { useAuthStore } from '@/stores/auth'
 import { useSyncSettingsStore } from '@/stores/syncSettings'
@@ -29,10 +29,10 @@ const mocks = vi.hoisted(() => ({
   shouldUseLocalMirror: { value: false },
 }))
 
-vi.mock('@/core/offline/useLocalMirrorPreference', () => ({
+vi.mock('@/offline/mode/useLocalMirrorPreference', () => ({
   useLocalMirrorPreference: () => ({ shouldUseLocalMirror: mocks.shouldUseLocalMirror }),
 }))
-vi.mock('@/core/offline/useIsPwaStandalone', () => ({
+vi.mock('@/core/device/useIsPwaStandalone', () => ({
   useIsPwaStandalone: () => ({ isPwaStandalone: { value: true } }),
 }))
 
@@ -351,6 +351,27 @@ describe('useFinanceBudgets（已同步 + 本地優先讀取偏好開啟，例�
 
     expect(state.list.value).toHaveLength(1)
     expect(state.list.value[0]?.client_uuid).toBe('b-1')
+    unmount()
+  })
+
+  it('分類改名會刷新多個預算摘要，且同一輪只讀一次分類清單', async () => {
+    await offlineDb.financeCategoryMirror.put(categoryMirrorRow({ isSystem: true }))
+    await offlineDb.financeBudgetMirror.bulkPut([
+      budgetMirrorRow({ clientUuid: 'b-1' }),
+      budgetMirrorRow({ clientUuid: 'b-2' }),
+      budgetMirrorRow({ clientUuid: 'b-3' }),
+    ])
+    const categoriesRead = vi.spyOn(offlineDb.financeCategoryMirror, 'toArray')
+    const { state, unmount } = mountBudgets(true)
+
+    await waitUntil(() => state.summaries.value.length === 3)
+    expect(categoriesRead).toHaveBeenCalledTimes(2)
+    expect(state.summaries.value[0]?.items[0]?.category.name).toBe('餐飲')
+
+    await offlineDb.financeCategoryMirror.update('cat-1', { name: '日常飲食' })
+    await waitUntil(() => state.summaries.value[0]?.items[0]?.category.name === '日常飲食')
+
+    expect(categoriesRead).toHaveBeenCalledTimes(4)
     unmount()
   })
 

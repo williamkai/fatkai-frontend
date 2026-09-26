@@ -60,7 +60,9 @@ export async function pushBodyMetricDraft(
         await removeRecord(draft.clientUuid)
         return 'ok'
       }
-      await bodyMetricAPI.delete(draft.serverId)
+      const res = await bodyMetricAPI.delete(draft.serverId)
+      // 比照 create/update：2xx＋result:false 代表後端未刪除，保留本機刪除意圖
+      if (!res.result) return 'skip'
       await removeRecord(draft.clientUuid)
       return 'ok'
     }
@@ -77,6 +79,13 @@ export async function pushBodyMetricDraft(
       return 'ok'
     }
     if (isServerUnreachable(error)) return 'network-down'
+    if (error instanceof AppError && (error.status === 400 || error.status === 422)) {
+      // 草稿資料錯誤只跳過這筆；刪除意圖保留 pending_delete，避免 retryBlocked 將它改成更新。
+      if (draft.syncStatus !== 'pending_delete') {
+        await setDraftStatus(draft.clientUuid, 'blocked')
+      }
+      return 'skip'
+    }
     if (error instanceof AppError && error.status === 409) {
       await setDraftStatus(draft.clientUuid, 'conflict')
       return 'skip'

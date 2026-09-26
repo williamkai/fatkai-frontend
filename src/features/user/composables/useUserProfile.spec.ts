@@ -43,7 +43,7 @@ vi.mock('@/stores/auth', () => ({
   useAuthStore: () => mocks.authStore,
 }))
 
-vi.mock('@/core/offline/profileSnapshotCache', () => ({
+vi.mock('@/offline/storage/profileSnapshotCache', () => ({
   readProfileSnapshot: mocks.readProfileSnapshot,
 }))
 

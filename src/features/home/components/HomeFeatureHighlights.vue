@@ -31,7 +31,7 @@ const features: FeatureHighlight[] = [
   {
     key: 'body-metric',
     title: '體態紀錄',
-    description: '把每天的身體數據整理成圖表，體重、體脂與身體狀態的長期趨勢一目了然。',
+    description: '把每天的體態紀錄整理成圖表，體重、體脂與身體狀態的長期趨勢一目了然。',
     icon: GUIDE_MODULE_ICONS[SystemModuleCode.BODY_METRIC],
   },
   {

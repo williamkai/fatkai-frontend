@@ -2,8 +2,8 @@
  * exercise-library 目錄離線堆疊的唯一組裝點，見 food-library/offline/catalogStack.ts 開頭說明——
  * 兩份設定是同一個 createCatalogOfflineStack 深模組的兩個 adapter。
  */
-import { createCatalogOfflineStack } from '@/core/offline/createCatalogOfflineStack'
-import { offlineDb } from '@/core/offline/db'
+import { createCatalogOfflineStack } from '@/offline/mirror/createCatalogOfflineStack'
+import { offlineDb } from '@/offline/storage/db'
 import { SystemModuleCode } from '@/core/types'
 import { exerciseAPI } from '../api'
 import type { CreateExerciseData, ExerciseItem, ExerciseSyncItem } from '../types'

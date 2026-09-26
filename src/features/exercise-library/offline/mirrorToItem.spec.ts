@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { localIdFromClientUuid } from '@/core/offline/localId'
+import { localIdFromClientUuid } from '@/offline/storage/localId'
 import { mirrorToExerciseItem } from './mirrorToItem'
 import type { ExerciseCatalogMirrorRecord } from './types'
 

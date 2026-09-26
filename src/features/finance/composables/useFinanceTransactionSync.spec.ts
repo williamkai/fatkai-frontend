@@ -10,7 +10,7 @@ import {
 const mocks = vi.hoisted(() => ({
   listPending: vi.fn(),
   setStatus: vi.fn(),
-  pushAllPendingTransactions: vi.fn(),
+  pushAllPendingFinance: vi.fn(),
   syncTransactionFromServer: vi.fn(),
 }))
 
@@ -26,7 +26,7 @@ vi.mock('../offline/transactionRepository', () => ({
 }))
 
 vi.mock('../offline/pushQueue', () => ({
-  pushAllPendingTransactions: mocks.pushAllPendingTransactions,
+  pushAllPendingFinance: mocks.pushAllPendingFinance,
 }))
 
 vi.mock('../offline/pullSync', () => ({
@@ -52,12 +52,12 @@ function mountSync(): Mounted {
   return { state: captured, unmount: () => wrapper.unmount() }
 }
 
-describe('useFinanceTransactionSync（薄封裝，接對 transactionRepository／pushAllPendingTransactions／syncTransactionFromServer，L-OPS-03 迴歸測試）', () => {
+describe('useFinanceTransactionSync（薄封裝，接對 transactionRepository／pushAllPendingFinance／syncTransactionFromServer，L-OPS-03 迴歸測試）', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     isLocalOnlyRef.value = false
     mocks.listPending.mockResolvedValue([])
-    mocks.pushAllPendingTransactions.mockResolvedValue({ networkDown: false })
+    mocks.pushAllPendingFinance.mockResolvedValue({ networkDown: false })
     mocks.syncTransactionFromServer.mockResolvedValue(undefined)
   })
 
@@ -68,15 +68,15 @@ describe('useFinanceTransactionSync（薄封裝，接對 transactionRepository�
     expect(mocks.listPending).toHaveBeenCalledTimes(1)
   })
 
-  it('syncNow() 依序呼叫 pushAllPendingTransactions() 與 syncTransactionFromServer()（交易專屬的 push/pull 函式）', async () => {
+  it('syncNow() 依序呼叫 pushAllPendingFinance() 與 syncTransactionFromServer()（push 整個 finance 以確保跨子項目的送出順序，pull 交易專屬）', async () => {
     const { state, unmount } = mountSync()
     await flushPromises()
     vi.clearAllMocks()
-    mocks.pushAllPendingTransactions.mockResolvedValue({ networkDown: false })
+    mocks.pushAllPendingFinance.mockResolvedValue({ networkDown: false })
 
     await state.syncNow()
 
-    expect(mocks.pushAllPendingTransactions).toHaveBeenCalledTimes(1)
+    expect(mocks.pushAllPendingFinance).toHaveBeenCalledTimes(1)
     expect(mocks.syncTransactionFromServer).toHaveBeenCalledTimes(1)
     unmount()
   })

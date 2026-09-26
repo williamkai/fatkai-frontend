@@ -2,6 +2,8 @@
 import VueApexCharts from 'vue3-apexcharts'
 import type { ApexOptions, ApexYAxis } from 'apexcharts'
 
+import { CHART_SERIES_COLORS, chartLabelColor } from './chartTheme'
+
 const themeStore = useThemeStore()
 
 const props = withDefaults(
@@ -23,8 +25,8 @@ const props = withDefaults(
 /** 軸刻度文字（與網頁次要文字對齊） */
 const AXIS_TICK_COLOR = '#9ca3af'
 
-const axisTitleColor = computed(() => (themeStore.isDark ? '#e4e4e7' : '#374151'))
-const legendLabelColor = computed(() => (themeStore.isDark ? '#e4e4e7' : '#374151'))
+/** 軸標題與圖例文字色 */
+const labelColor = computed(() => chartLabelColor(themeStore.isDark))
 
 function mergeSingleYAxis(
   baseY: ApexYAxis,
@@ -95,7 +97,7 @@ const defaultOptions = computed<ApexOptions>(() => {
       animations: { enabled: true, easing: 'easeinout', speed: 800 },
     },
     theme: { mode: isDark ? 'dark' : 'light' },
-    colors: ['#10b981', '#6366f1', '#f59e0b', '#ef4444', '#8b5cf6'],
+    colors: [...CHART_SERIES_COLORS],
     grid: {
       borderColor: isDark ? '#3f3f46' : '#f3f4f6',
       strokeDashArray: 4,
@@ -132,8 +134,7 @@ const defaultOptions = computed<ApexOptions>(() => {
 const finalOptions = computed<ApexOptions>(() => {
   const base = defaultOptions.value
   const incoming = props.options
-  const titleColor = axisTitleColor.value
-  const legendColor = legendLabelColor.value
+  const titleColor = labelColor.value
 
   const baseYaxis = base.yaxis as ApexYAxis
   const mergedYaxis = mergeYAxisWithDefaults(baseYaxis, incoming?.yaxis, titleColor)
@@ -170,7 +171,7 @@ const finalOptions = computed<ApexOptions>(() => {
     labels: {
       ...base.legend?.labels,
       ...incoming?.legend?.labels,
-      colors: incoming?.legend?.labels?.colors ?? legendColor,
+      colors: incoming?.legend?.labels?.colors ?? titleColor,
     },
   }
 

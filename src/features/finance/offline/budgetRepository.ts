@@ -2,10 +2,12 @@
  * `finance_budget_mirror` 表的 CRUD——Local-Only 模式的預算資料。items 整批內嵌在 record 裡，
  * 更新時有傳就整批取代（比照後端 update_budget 的 items 語意）。
  */
-import { offlineDb } from '@/core/offline/db'
-import { createMirrorTableHelpers } from '@/core/offline/createMirrorTableHelpers'
+import { offlineDb } from '@/offline/storage/db'
+import { findByLocalId } from '@/offline/storage/localId'
+import { createMirrorTableHelpers } from '@/offline/mirror/createMirrorTableHelpers'
 
 import { getCurrentPeriod } from './budgetPeriod'
+import { findParentRecord } from './categoryTree'
 import { roundHalfUp } from '@/core/utils/numeric'
 import type {
   FinanceBudgetMirrorRecord,
@@ -22,6 +24,13 @@ const tableHelpers = createMirrorTableHelpers<FinanceBudgetMirrorRecord, Finance
 
 export async function listBudgets(): Promise<FinanceBudgetMirrorRecord[]> {
   return offlineDb.financeBudgetMirror.toArray()
+}
+
+/** 畫面用的本機合成 id（見 localIdFromClientUuid）反查紀錄，走 clientUuid 主鍵索引 */
+export async function getByLocalId(
+  localId: number,
+): Promise<FinanceBudgetMirrorRecord | undefined> {
+  return findByLocalId(offlineDb.financeBudgetMirror, localId)
 }
 
 export async function getByClientUuid(
@@ -107,9 +116,10 @@ export const removeRecord = tableHelpers.removeRecord
 /** Pull sync 逐筆套用用：本機有未上傳的草稿時跳過覆寫／刪除，見 createMirrorTableHelpers.ts。 */
 export const applyServerItem = tableHelpers.applyServerItem
 
-/** 比照後端 has_delete_references 的 budget_item_exists 子查詢：分類是否仍被任一預算明細引用 */
+/** 比照後端 has_delete_references 的 budget_item_exists 子查詢：分類是否仍被任一預算明細引用。
+ *  待同步刪除的預算不算：後端刪預算時會一併刪掉明細（finance_budget_service.py::delete_budget）。 */
 export async function hasCategoryReference(categoryClientUuid: string): Promise<boolean> {
-  const budgets = await listBudgets()
+  const budgets = (await listBudgets()).filter((budget) => budget.syncStatus !== 'pending_delete')
   return budgets.some((budget) =>
     budget.items.some((item) => item.categoryClientUuid === categoryClientUuid),
   )
@@ -133,22 +143,6 @@ export interface BudgetSpendSummary {
   items: BudgetItemSpend[]
 }
 
-/** 依伺服器 id 或本機草稿 clientUuid 反查父分類，跟 categoryRepository.ts::findParentRecord 邏輯
- *  相同；這裡重複一份純函式版本，避免 categoryRepository.ts（已依賴本檔案的 hasCategoryReference）
- *  跟本檔案互相 import 形成循環依賴。 */
-function findParentCategory(
-  record: FinanceCategoryMirrorRecord,
-  allCategories: FinanceCategoryMirrorRecord[],
-): FinanceCategoryMirrorRecord | undefined {
-  if (record.parentClientUuid) {
-    return allCategories.find((c) => c.clientUuid === record.parentClientUuid)
-  }
-  if (record.parentServerId != null) {
-    return allCategories.find((c) => c.serverId === record.parentServerId)
-  }
-  return undefined
-}
-
 /** 比照後端 build_budget_category_rollup_ids（app/features/finance/utils/budget_category.py）：
  *  預算明細若綁的是父分類，花費要把「父分類本身 + 其直接子分類」一併加總；葉子分類（沒有子分類）
  *  維持只比對自己。分類階層最多兩層（見 finance_category_service.py 的建立驗證），故只找直接子分類即可。 */
@@ -157,7 +151,7 @@ function buildRollupClientUuids(
   categories: FinanceCategoryMirrorRecord[],
 ): string[] {
   const childUuids = categories
-    .filter((c) => findParentCategory(c, categories)?.clientUuid === categoryClientUuid)
+    .filter((c) => findParentRecord(c, categories)?.clientUuid === categoryClientUuid)
     .map((c) => c.clientUuid)
   return childUuids.length > 0 ? [categoryClientUuid, ...childUuids] : [categoryClientUuid]
 }

@@ -27,6 +27,20 @@ export interface UsePersonLifeStatsReturn {
   unitCells: ComputedRef<UnitCell[]>
 }
 
+function parseLocalDateOnly(dateString: string): Date | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateString)
+  if (!match) return null
+
+  const year = Number(match[1])
+  const month = Number(match[2])
+  const day = Number(match[3])
+  const date = new Date(year, month - 1, day)
+  if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) {
+    return null
+  }
+  return date
+}
+
 /** 純計算：依生日/預計壽命/格子單位算出天數統計與視覺化格子，不持有任何狀態。 */
 export function usePersonLifeStats(
   input: Ref<PersonLifeInput | null>,
@@ -35,8 +49,8 @@ export function usePersonLifeStats(
   const stats = computed<LifeCalculatorStats | null>(() => {
     const current = input.value
     if (!current) return null
-    const birthDate = new Date(current.birthday)
-    if (Number.isNaN(birthDate.getTime())) return null
+    const birthDate = parseLocalDateOnly(current.birthday)
+    if (!birthDate) return null
 
     const expectedEndDate = new Date(birthDate)
     expectedEndDate.setFullYear(expectedEndDate.getFullYear() + current.expectedAge)

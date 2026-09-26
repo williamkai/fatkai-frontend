@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import { offlineDb } from '@/core/offline/db'
+import { offlineDb } from '@/offline/storage/db'
 import {
   closeAccount,
   createAccount,
@@ -137,6 +137,13 @@ describe('accountRepository', () => {
       expect(await nameExists('日常帳戶')).toBe(true)
       expect(await nameExists('日常帳戶', created.clientUuid)).toBe(false)
       expect(await nameExists('不存在的名稱')).toBe(false)
+    })
+
+    it('已封存帳戶的名稱可以重複使用（比照後端 name_exists 只看未封存帳戶）', async () => {
+      const created = await createAccount(INPUT)
+      await closeAccount(created.clientUuid)
+
+      expect(await nameExists('日常帳戶')).toBe(false)
     })
   })
 

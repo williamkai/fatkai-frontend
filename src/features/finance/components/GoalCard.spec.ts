@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { defineComponent, h, ref } from 'vue'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createFinanceGoal } from '../test/fixtures'
 import GoalCard from './GoalCard.vue'
 
@@ -77,6 +77,10 @@ function mountCard(goal = createFinanceGoal(), archiving = false): ReturnType<ty
 }
 
 describe('GoalCard', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
   beforeEach(() => {
     mocks.amountHidden = false
   })
@@ -95,6 +99,19 @@ describe('GoalCard', () => {
     await wrapper.get('[data-test="delete"]').trigger('click')
     expect(wrapper.emitted('edit')?.[0]).toEqual([goal])
     expect(wrapper.emitted('delete')?.[0]).toEqual([goal.id])
+  })
+
+  it('依使用者本地曆日顯示目標日期', () => {
+    vi.stubEnv('TZ', 'America/Los_Angeles')
+    const goal = createFinanceGoal({ target_date: '2027-01-31' })
+    const wrapper = mountCard(goal)
+    const expectedDateLabel = new Date(2027, 0, 31).toLocaleDateString('zh-TW', {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+    })
+
+    expect(wrapper.text()).toContain(expectedDateLabel)
   })
 
   it('已完成目標可提高或封存，封存中按鈕 disabled/loading', async () => {

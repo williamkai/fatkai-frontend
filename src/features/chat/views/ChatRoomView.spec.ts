@@ -304,6 +304,18 @@ describe('ChatRoomView', () => {
     expect(wrapper.find('[data-test="message-2"]').exists()).toBe(true)
   })
 
+  it('未取得線上名單時仍顯示後端提供的真實在線人數', () => {
+    mocks.useChatRoom.mockReturnValue(
+      createRoomState({ room: ref(createRoom({ online_count: 3, online_user_ids: [] })) }),
+    )
+    const wrapper = mountView()
+
+    expect(wrapper.text()).toContain('3 人在線')
+    expect(wrapper.findComponent({ name: 'ChatRoomMemberPanel' }).props('onlineUserIds')).toEqual(
+      [],
+    )
+  })
+
   it('forwards message update/delete events to the composable with the message id', async () => {
     mocks.useChatRoom.mockReturnValue(
       createRoomState({ messages: ref([createMessage({ id: 7 })]) }),
@@ -337,7 +349,8 @@ describe('ChatRoomView', () => {
     expect(wrapper.text()).toContain('請先設定在這個聊天室的顯示名稱')
   })
 
-  it('given the nickname input is submitted empty will warn and not call setDisplayName', async () => {
+  it('given the nickname input is submitted empty will delegate validation feedback to the composable', async () => {
+    mocks.setDisplayName.mockResolvedValue(false)
     mocks.useChatRoom.mockReturnValue(
       createRoomState({ room: ref(createRoom({ my_display_name: null })) }),
     )
@@ -346,8 +359,8 @@ describe('ChatRoomView', () => {
     const submitButton = wrapper.findAll('button').find((b) => b.text() === '設定')!
     await submitButton.trigger('click')
 
-    expect(mocks.warning).toHaveBeenCalledWith('請輸入暱稱')
-    expect(mocks.setDisplayName).not.toHaveBeenCalled()
+    expect(mocks.setDisplayName).toHaveBeenCalledWith('')
+    expect(mocks.warning).not.toHaveBeenCalled()
   })
 
   it('given the nickname input has a value will call setDisplayName and clear the input on success', async () => {

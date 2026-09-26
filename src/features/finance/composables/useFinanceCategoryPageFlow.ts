@@ -74,10 +74,14 @@ export function useFinanceCategoryPageFlow(): UseFinanceCategoryPageFlowReturn {
   }
 
   const handleDelete = async (item: CategoryItem): Promise<void> => {
-    const hasChildren = allCategories.value.some((c) => c.parent_id === item.id)
-    const childWarning = hasChildren ? '（此分類含子分類，刪除後子分類將提升為頂層分類）' : ''
+    // 後端有子分類時一律拒絕刪除（finance_category_service.py::delete_category 的 has_delete_references），
+    // 不會把子分類提升為頂層，所以直接擋下
+    if (allCategories.value.some((c) => c.parent_id === item.id)) {
+      ElMessage.warning(`「${item.name}」底下還有子分類，請先刪除子分類後再刪除`)
+      return
+    }
     try {
-      await ElMessageBox.confirm(`確定要刪除分類「${item.name}」嗎？${childWarning}`, '刪除確認', {
+      await ElMessageBox.confirm(`確定要刪除分類「${item.name}」嗎？`, '刪除確認', {
         confirmButtonText: '確定刪除',
         cancelButtonText: '取消',
         type: 'warning',

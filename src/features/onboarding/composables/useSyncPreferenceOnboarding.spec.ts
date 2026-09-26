@@ -24,7 +24,7 @@ vi.mock('@/stores/localMirrorPreference', () => ({
   }),
 }))
 
-vi.mock('@/core/offline/useModuleSyncMode', () => ({
+vi.mock('@/offline/mode/useModuleSyncMode', () => ({
   useModuleSyncMode: (code: SystemModuleCode) => mocks.useModuleSyncMode(code),
 }))
 

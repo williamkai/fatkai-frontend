@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { localIdFromClientUuid } from '@/core/offline/localId'
+import { localIdFromClientUuid } from '@/offline/storage/localId'
 import type { ExerciseCatalogMirrorRecord } from '@/features/exercise-library/offline/types'
 import type { AnalyticsWorkoutAggregationParams } from '@/features/analytics/types'
 import { buildWorkoutFilterMetadata, computeWorkoutDashboard } from './dashboardCompute'
@@ -195,6 +195,30 @@ describe('computeWorkoutDashboard', () => {
     expect(dashboard.parts_progress[0]?.exercises[0]?.daily_records[0]?.sets[0]?.display_text).toBe(
       '60kg × 8 @RPE 8',
     )
+  })
+})
+
+describe('待同步刪除的場次', () => {
+  it('computeWorkoutDashboard 與 buildWorkoutFilterMetadata 都不列入', () => {
+    const records = [
+      session({ clientUuid: 'kept', serverId: 1 }),
+      session({
+        clientUuid: 'deleted',
+        serverId: 2,
+        title: '已刪除',
+        syncStatus: 'pending_delete',
+      }),
+    ]
+
+    const dashboard = computeWorkoutDashboard(records, params())
+    const totalSets = dashboard.parts_progress
+      .flatMap((part) => part.exercises)
+      .flatMap((exercise) => exercise.daily_records)
+      .reduce((sum, day) => sum + day.total_sets, 0)
+    expect(totalSets).toBe(1)
+
+    const metadata = buildWorkoutFilterMetadata(records, [], '2026-07-01', '2026-07-31')
+    expect(metadata.session_titles).toEqual(['腿部訓練'])
   })
 })
 

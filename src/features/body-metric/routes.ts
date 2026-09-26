@@ -11,7 +11,7 @@ const routes: RouteRecordRaw[] = [
     name: 'BodyMetric',
     component: () => import('./views/BodyMetricView.vue'),
     meta: {
-      title: '身體數據資料庫',
+      title: '體態紀錄',
       requiresAuth: true,
       requiredModule: SystemModuleCode.BODY_METRIC,
     },

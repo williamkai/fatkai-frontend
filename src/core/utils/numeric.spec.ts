@@ -4,8 +4,6 @@ import { roundHalfUp } from './numeric'
 describe('roundHalfUp', () => {
   it('正數 .5 進位（對照後端 decimal_round ROUND_HALF_UP）', () => {
     expect(roundHalfUp(2.5, 0)).toBe(3)
-    // 1.25 在 IEEE754 是精確值（5/4），避免用 1.005 這類 .xx5 字面量——它實際儲存成
-    // 1.00499999999999989...，不是真正的邊界案例，會誤判成 roundHalfUp 的 bug。
     expect(roundHalfUp(1.25, 1)).toBe(1.3)
   })
 
@@ -17,6 +15,19 @@ describe('roundHalfUp', () => {
   it('一般無條件進位/捨去情況維持正確', () => {
     expect(roundHalfUp(1.234, 2)).toBe(1.23)
     expect(roundHalfUp(1.236, 2)).toBe(1.24)
+  })
+
+  it('十進位乘法產生的正負半數邊界依 HALF_UP 捨入', () => {
+    expect(roundHalfUp(2.01 * 0.5, 2)).toBe(1.01)
+    expect(roundHalfUp(-2.01 * 0.5, 2)).toBe(-1.01)
+  })
+
+  it('依最短十進位表示處理正負小數半數與科學記號', () => {
+    expect(roundHalfUp(1.005, 2)).toBe(1.01)
+    expect(roundHalfUp(-1.005, 2)).toBe(-1.01)
+    expect(roundHalfUp(1.1 * 0.5, 1)).toBe(0.6)
+    expect(roundHalfUp(-1.1 * 0.5, 1)).toBe(-0.6)
+    expect(roundHalfUp(1.25e-3, 4)).toBe(0.0013)
   })
 
   it('0 不受符號位影響', () => {

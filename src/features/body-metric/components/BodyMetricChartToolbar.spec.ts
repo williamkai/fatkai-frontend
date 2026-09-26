@@ -1,6 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import BaseDateRangePicker from '@/components/Base/BaseDateRangePicker.vue'
 import BodyMetricChartToolbar from './BodyMetricChartToolbar.vue'
 
 vi.mock('@/composables/useResponsiveDatePickerPlacement', () => ({
@@ -41,6 +42,7 @@ describe('BodyMetricChartToolbar', () => {
   function mountToolbar(): ReturnType<typeof mount> {
     return mount(BodyMetricChartToolbar, {
       global: {
+        components: { BaseDateRangePicker },
         stubs: {
           ElDatePicker: DatePickerStub,
           ElIcon: true,

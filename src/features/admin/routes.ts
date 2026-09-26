@@ -38,6 +38,12 @@ const routes: RouteRecordRaw[] = [
     meta: { title: '動作庫管理' },
   },
   {
+    path: 'image-transform',
+    name: 'admin-image-transform',
+    component: () => import('./views/AdminImageTransformView.vue'),
+    meta: { title: '圖片轉換風格' },
+  },
+  {
     path: 'test-email',
     name: 'admin-test-email',
     component: () => import('./views/AdminTestEmailView.vue'),

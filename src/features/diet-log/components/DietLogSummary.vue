@@ -21,7 +21,8 @@ const { pickerPlacement, pickerPopperOptions } = useResponsiveDatePickerPlacemen
 
 const displayDate = computed(() => {
   const today = new Date()
-  const current = new Date(props.modelValue)
+  const [year, month, day] = props.modelValue.split('-')
+  const current = new Date(Number(year), Number(month) - 1, Number(day))
   const isSameDay = (d1: Date, d2: Date) =>
     d1.getFullYear() === d2.getFullYear() &&
     d1.getMonth() === d2.getMonth() &&
@@ -246,7 +247,7 @@ const macrosConfig = computed(() => {
               <div v-else class="h-full bg-indigo-300 w-0 rounded-full" />
             </div>
             <p class="text-[10px] text-indigo-400 mt-1 text-right">
-              {{ calorieProgress ? `${calorieProgress.percent}%` : '請先建立身體數據以顯示目標' }}
+              {{ calorieProgress ? `${calorieProgress.percent}%` : '請先建立體態紀錄以顯示目標' }}
             </p>
           </div>
         </div>

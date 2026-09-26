@@ -57,3 +57,14 @@ describe('applyStoredDelta', () => {
     expect(() => applyStoredDelta(100, 'liability', -200)).toThrow('負債帳戶欠款低於零')
   })
 })
+
+describe('餘額捨入對齊後端 Decimal ROUND_HALF_UP（FIN-OPT-04）', () => {
+  it('十進位半數進位，不受二進位浮點誤差影響', () => {
+    expect(applyCashflowDelta(1, 'asset', 0.005)).toBe(1.01)
+    expect(applyStoredDelta(1, 'asset', 0.005)).toBe(1.01)
+  })
+
+  it('負數半數遠離零捨入', () => {
+    expect(applyStoredDelta(0, 'asset', -0.005)).toBe(-0.01)
+  })
+})

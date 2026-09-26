@@ -16,7 +16,7 @@ export interface UsePushNotificationsReturn {
   isLoading: Ref<boolean>
   permission: Ref<NotificationPermission>
   enable: () => Promise<void>
-  disable: () => Promise<void>
+  disable: (options?: { showFeedback?: boolean }) => Promise<boolean>
 }
 
 /** VAPID 公鑰是 URL-safe base64，瀏覽器 `applicationServerKey` 需要原始 bytes */
@@ -38,6 +38,10 @@ function reportUnexpectedError(error: unknown, fallbackMessage: string): void {
   }
 }
 
+/** 對齊後端 PUSH_SUBSCRIPTION_USER_AGENT_MAX_LENGTH（fatkai-api notification/constants.py），
+ *  超過會被 schema 驗證以 422 擋下；user_agent 只是辨識裝置用的附註，截斷不影響推播 */
+const PUSH_USER_AGENT_MAX_LENGTH = 255
+
 export function usePushNotifications(): UsePushNotificationsReturn {
   const isSupported = ref(false)
   const isSubscribed = ref(false)
@@ -54,7 +58,7 @@ export function usePushNotifications(): UsePushNotificationsReturn {
 
   const requestBrowserSubscription = async (
     vapidPublicKey: string,
-  ): Promise<PushSubscriptionCreate> => {
+  ): Promise<{ subscription: PushSubscription; payload: PushSubscriptionCreate }> => {
     const registration = await navigator.serviceWorker.ready
     const subscription = await registration.pushManager.subscribe({
       userVisibleOnly: true,
@@ -65,10 +69,23 @@ export function usePushNotifications(): UsePushNotificationsReturn {
       throw new Error('瀏覽器回傳的訂閱資訊不完整')
     }
     return {
-      endpoint: json.endpoint,
-      p256dh: json.keys.p256dh,
-      auth: json.keys.auth,
-      user_agent: navigator.userAgent,
+      subscription,
+      payload: {
+        endpoint: json.endpoint,
+        p256dh: json.keys.p256dh,
+        auth: json.keys.auth,
+        user_agent: navigator.userAgent.slice(0, PUSH_USER_AGENT_MAX_LENGTH),
+      },
+    }
+  }
+
+  /** 後端沒存到訂閱時撤回瀏覽器端的訂閱：refreshState 只看瀏覽器有沒有訂閱，留著會讓畫面之後
+   *  顯示「已開啟」，但伺服器沒有這筆、永遠收不到推播 */
+  const rollbackBrowserSubscription = async (subscription: PushSubscription): Promise<void> => {
+    try {
+      await subscription.unsubscribe()
+    } catch (error) {
+      console.warn('[usePushNotifications] 撤回瀏覽器推播訂閱失敗', error)
     }
   }
 
@@ -92,11 +109,17 @@ export function usePushNotifications(): UsePushNotificationsReturn {
         return
       }
 
-      const payload = await requestBrowserSubscription(vapidPublicKey)
-      const res = await pushSubscriptionAPI.subscribe(payload)
-      if (!res.result) {
-        ElMessage.error(res.message || '訂閱推播失敗')
-        return
+      const { subscription, payload } = await requestBrowserSubscription(vapidPublicKey)
+      let saved = false
+      try {
+        const res = await pushSubscriptionAPI.subscribe(payload)
+        if (!res.result) {
+          ElMessage.error(res.message || '訂閱推播失敗')
+          return
+        }
+        saved = true
+      } finally {
+        if (!saved) await rollbackBrowserSubscription(subscription)
       }
       isSubscribed.value = true
       ElMessage.success('已開啟聊天室推播通知')
@@ -107,30 +130,44 @@ export function usePushNotifications(): UsePushNotificationsReturn {
     }
   }
 
-  const disable = async (): Promise<void> => {
+  const disable = async (options: { showFeedback?: boolean } = {}): Promise<boolean> => {
+    const showFeedback = options.showFeedback ?? true
     if (!isSupported.value) {
       isSubscribed.value = false
-      return
+      return true
     }
     isLoading.value = true
     try {
-      const registration = await navigator.serviceWorker.ready
+      const registration = await navigator.serviceWorker.getRegistration()
+      if (!registration) {
+        isSubscribed.value = false
+        if (showFeedback) {
+          ElMessage.warning('找不到 Service Worker 註冊，無法確認推播訂閱已清除')
+        }
+        return false
+      }
       const subscription = await registration.pushManager.getSubscription()
       if (!subscription) {
         isSubscribed.value = false
-        return
+        return true
       }
       const endpoint = subscription.endpoint
       await subscription.unsubscribe()
+      isSubscribed.value = false
       const res = await pushSubscriptionAPI.unsubscribe(endpoint)
       if (!res.result) {
-        ElMessage.warning(res.message || '取消訂閱時發生問題，但本機已停止接收推播')
-      } else {
+        if (showFeedback) {
+          ElMessage.warning(res.message || '取消訂閱時發生問題，但本機已停止接收推播')
+        }
+        return false
+      }
+      if (showFeedback) {
         ElMessage.success('已關閉聊天室推播通知')
       }
-      isSubscribed.value = false
+      return true
     } catch (error) {
-      reportUnexpectedError(error, '關閉推播通知失敗')
+      if (showFeedback) reportUnexpectedError(error, '關閉推播通知失敗')
+      return false
     } finally {
       isLoading.value = false
     }

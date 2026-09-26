@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils'
-import { defineComponent } from 'vue'
+import { defineComponent, nextTick } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
 import type { TocNode } from '@/composables/useAppToc'
 import BaseTocList from './BaseTocList.vue'
@@ -82,5 +82,34 @@ describe('BaseTocList', () => {
     })
 
     expect(wrapper.text()).toContain('尚無目錄結構')
+  })
+
+  it('目前章節變動時，把該項目捲到外層可捲動容器的中間', async () => {
+    const container = document.createElement('div')
+    container.style.overflowY = 'auto'
+    Object.defineProperty(container, 'clientHeight', { value: 200 })
+    const scrollTo = vi.fn()
+    container.scrollTo = scrollTo as unknown as typeof container.scrollTo
+    document.body.appendChild(container)
+
+    const wrapper = mount(BaseTocList, {
+      attachTo: container,
+      props: {
+        processedToc: createToc(),
+        collapsedNodes: new Set<number>(),
+        activeIndex: 0,
+        isVisible: () => true,
+      },
+    })
+    const activeItem = (): HTMLElement =>
+      (wrapper.element as HTMLElement).querySelectorAll('li')[1] as HTMLElement
+    Object.defineProperty(activeItem(), 'offsetTop', { value: 300 })
+
+    await wrapper.setProps({ activeIndex: 1 })
+    await nextTick()
+
+    expect(scrollTo).toHaveBeenCalledWith({ top: 220, behavior: 'smooth' })
+    wrapper.unmount()
+    container.remove()
   })
 })

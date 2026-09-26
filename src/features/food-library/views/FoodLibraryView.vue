@@ -4,8 +4,8 @@ const {
   foodList,
   totalItems,
   queryParams,
-  fetchFoods,
   handleSearch,
+  changePage,
   dietSearchKeywords,
   handleDelete,
   showFormDialog,
@@ -14,6 +14,7 @@ const {
   openCreate,
   openEdit,
   submitForm,
+  canAttachImageOnCreate,
   localDeleteVisibility,
   isOnline,
   isPwaStandalone,
@@ -131,17 +132,18 @@ const viewMode = ref<'grid' | 'list'>('grid')
       :page-size="queryParams.per_page || 12"
       v-model:current-page="queryParams.page!"
       theme="indigo"
-      @change="fetchFoods"
+      @change="changePage"
     />
 
     <FoodFormDialog
       v-model="showFormDialog"
       :edit-data="editingFood"
       :loading="isFormSubmitting"
+      :can-attach-image="canAttachImageOnCreate"
       @submit="submitForm"
     />
 
-    <button @click="openCreate()" class="app-fab-glass">
+    <button type="button" aria-label="新增食物" @click="openCreate()" class="app-fab-glass">
       <el-icon><i-ep-plus /></el-icon>
     </button>
   </div>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { NUTRITION_INPUT } from '@/core/constants'
+import { NUTRITION_INPUT } from '@/config/inputPrecision'
+import { validateImageUpload } from '@/core/utils/imageUpload'
 import type { FormInstance, FormRules } from 'element-plus'
 import type { CreateFoodData, FoodItem } from '../types'
 
@@ -8,18 +9,33 @@ const props = withDefaults(
     modelValue: boolean
     editData?: FoodItem | null
     loading?: boolean
+    /** 新增模式下是否顯示代表圖片欄位（需有上傳權限且走線上建立，由頁面 composable 判斷） */
+    canAttachImage?: boolean
   }>(),
-  { loading: false },
+  { loading: false, canAttachImage: false },
 )
 
 const emit = defineEmits<{
   (e: 'update:modelValue', val: boolean): void
-  (e: 'submit', data: CreateFoodData): void
+  /** imageFile：新增時一併選的代表圖片，未選或不可附圖時為 null */
+  (e: 'submit', data: CreateFoodData, imageFile: File | null): void
 }>()
 
 const formRef = ref<FormInstance>()
 const showAdvanced = ref(false)
 const isEditMode = computed(() => !!props.editData)
+const imageFile = ref<File | null>(null)
+const showImageField = computed(() => !isEditMode.value && props.canAttachImage)
+
+// 表單層級的同步輸入驗證（known-design §4 例外），不合規的檔案不寫回欄位
+const handleImageSelect = (file: File): void => {
+  const validationError = validateImageUpload(file)
+  if (validationError) {
+    ElMessage.warning(validationError)
+    return
+  }
+  imageFile.value = file
+}
 
 const formData = reactive<CreateFoodData>({
   name: '',
@@ -47,6 +63,7 @@ const rules = reactive<FormRules>({
 })
 
 const resetForm = () => {
+  imageFile.value = null
   formData.name = ''
   formData.brand = ''
   formData.description = ''
@@ -87,15 +104,13 @@ watch(
       formData.sugar = newVal.sugar
       formData.fiber = newVal.fiber
 
-      if (
+      // 依這筆資料決定展開與否，避免上一筆的展開狀態殘留到下一筆
+      showAdvanced.value =
         newVal.sodium != null ||
         newVal.sugar != null ||
         newVal.fiber != null ||
         newVal.saturated_fat != null ||
         newVal.trans_fat != null
-      ) {
-        showAdvanced.value = true
-      }
     } else {
       resetForm()
     }
@@ -107,7 +122,7 @@ const handleSubmit = async (): Promise<void> => {
   if (props.loading || !formRef.value) return
   await formRef.value.validate((valid) => {
     if (!valid) return
-    emit('submit', { ...formData })
+    emit('submit', { ...formData }, showImageField.value ? imageFile.value : null)
   })
 }
 
@@ -138,6 +153,14 @@ const handleDialogClose = () => {
       <div class="grid grid-cols-2 gap-4">
         <el-form-item label="食物名稱" prop="name" class="col-span-2">
           <el-input v-model="formData.name" placeholder="例如：香煎雞胸肉" size="large" />
+        </el-form-item>
+        <el-form-item v-if="showImageField" label="代表圖片（選填）" class="col-span-2">
+          <BaseImagePickField
+            :model-value="imageFile"
+            :disabled="loading"
+            @update:model-value="imageFile = $event"
+            @select="handleImageSelect"
+          />
         </el-form-item>
         <el-form-item label="品牌 (選填)" prop="brand">
           <el-input v-model="formData.brand" placeholder="例如：Costco" />

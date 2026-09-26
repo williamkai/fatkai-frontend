@@ -21,26 +21,6 @@ export const formatTimeLocal = (date: Date = new Date()): string => {
 }
 
 /**
- * 取得完整的 ISO 格式字串 (本地時間) -> YYYY-MM-DDTHH:MM:SS
- * 注意：無時區後綴，僅供畫面／除錯；**請勿**直接作為 API body 的 datetime（後端 timestamptz 需明確瞬時）。
- */
-export const formatDateTimeLocal = (date: Date = new Date()): string => {
-  const dateStr = formatDateLocal(date)
-  const timeStr = formatTimeLocal(date)
-  const seconds = String(date.getSeconds()).padStart(2, '0')
-  return `${dateStr}T${timeStr}:${seconds}`
-}
-
-/**
- * 合併日期與時間字串 -> YYYY-MM-DDTHH:MM:SS
- * 注意：無時區後綴，僅供畫面／除錯；**請勿**直接作為 API body 的 datetime。
- */
-export const combineDateTime = (dateStr: string, timeStr: string): string => {
-  const fullTime = timeStr.length === 5 ? `${timeStr}:00` : timeStr
-  return `${dateStr}T${fullTime}`
-}
-
-/**
  * 將本地瞬時編為 RFC 3339 UTC（`...Z`），供 API body（如 `timestamptz`）使用。
  */
 export const encodeDateToApiIsoUtc = (date: Date): string => {
@@ -71,14 +51,6 @@ export const formatUtcIsoToLocalYmd = (iso: string): string => {
 export const formatUtcIsoToLocalHm = (iso: string): string => {
   const d = parseUtcIsoToDate(iso)
   return d ? formatTimeLocal(d) : ''
-}
-
-/**
- * 判斷該 UTC ISO 瞬時是否落在本地曆的指定 YYYY-MM-DD（避免以字串前綴比對 UTC 日）。
- */
-export const utcIsoIsLocalCalendarDay = (iso: string, localYmd: string): boolean => {
-  const ymd = formatUtcIsoToLocalYmd(iso)
-  return ymd !== '' && ymd === localYmd
 }
 
 /**

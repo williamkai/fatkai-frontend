@@ -18,7 +18,6 @@ interface Emits {
   (e: 'update:order', val: string): void
   (e: 'update:viewMode', mode: 'grid' | 'list'): void
   (e: 'search'): void
-  (e: 'sortChange'): void
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -55,6 +54,17 @@ const SCOPE_CONFIG: Record<ExerciseScope, { label: string; desc: string; placeho
   },
 }
 
+// 比照食物庫：輸入時 debounce 自動搜尋；其他操作用 flush 立即搜尋並取消等待中的那次，避免重複查詢。
+const { schedule, flush: searchNow } = useDebouncedCallback(() => {
+  emit('search')
+})
+
+const handleKeywordInput = (val: string): void => {
+  emit('update:keyword', val)
+  if (val === '') searchNow()
+  else schedule()
+}
+
 /**
  * 部位快篩借用 keyword 欄位（會蓋掉使用者已輸入的自由文字搜尋）。
  * 這不是疏漏：後端 `/v1/exercises/` 只接受單一 keyword 參數，對 name／part／exercise_type
@@ -64,7 +74,7 @@ const SCOPE_CONFIG: Record<ExerciseScope, { label: string; desc: string; placeho
 const handleChipClick = (partValue: string): void => {
   if (props.keyword === partValue) return
   emit('update:keyword', partValue)
-  emit('search')
+  searchNow()
 }
 
 const handleToggleScope = (): void => {
@@ -73,18 +83,18 @@ const handleToggleScope = (): void => {
   const next = scopes[(currentIdx + 1) % 3] as ExerciseScope
 
   emit('update:scope', next)
-  emit('search')
+  searchNow()
 }
 
 const handleSortChange = (val: string): void => {
   emit('update:sortBy', val)
-  emit('sortChange')
+  searchNow()
 }
 
 const handleToggleOrder = (): void => {
   const newOrder = props.order === 'asc' ? 'desc' : 'asc'
   emit('update:order', newOrder)
-  emit('sortChange')
+  searchNow()
 }
 </script>
 
@@ -94,9 +104,9 @@ const handleToggleOrder = (): void => {
     :view-mode="viewMode"
     :show-view-mode="showViewMode"
     :placeholder="SCOPE_CONFIG[scope || 'smart'].placeholder"
-    @update:keyword="emit('update:keyword', $event)"
+    @update:keyword="handleKeywordInput"
     @update:view-mode="emit('update:viewMode', $event)"
-    @search="emit('search')"
+    @search="searchNow"
   >
     <template #search-append>
       <el-tooltip :content="SCOPE_CONFIG[scope || 'smart'].desc" placement="top" :show-after="500">

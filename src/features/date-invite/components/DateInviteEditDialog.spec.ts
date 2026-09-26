@@ -1,7 +1,7 @@
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { defineComponent, h, ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { formatUtcIsoToLocalYmd } from '@/core/utils/date'
+import { toTpeCalendarDateYmd } from '@/core/utils/date'
 import type { Invite } from '../types'
 import DateInviteEditDialog from './DateInviteEditDialog.vue'
 
@@ -58,7 +58,7 @@ const PassthroughStub = defineComponent({
   },
 })
 
-function createInvite(): Invite {
+function createInvite(overrides: Partial<Invite> = {}): Invite {
   return {
     id: 7,
     title: '週末約會',
@@ -74,6 +74,7 @@ function createInvite(): Invite {
     guests: [],
     created_at: '2026-09-18T00:00:00Z',
     updated_at: '2026-09-18T00:00:00Z',
+    ...overrides,
   }
 }
 
@@ -105,11 +106,11 @@ describe('DateInviteEditDialog', () => {
     expect(wrapper.get('[data-test="invite-title"]').element).toHaveProperty('value', invite.title)
     expect(wrapper.get('[data-test="invite-start-date"]').element).toHaveProperty(
       'value',
-      formatUtcIsoToLocalYmd(invite.available_start_at),
+      toTpeCalendarDateYmd(invite.available_start_at),
     )
     expect(wrapper.get('[data-test="invite-end-date"]').element).toHaveProperty(
       'value',
-      formatUtcIsoToLocalYmd(invite.available_end_at),
+      toTpeCalendarDateYmd(invite.available_end_at),
     )
   })
 
@@ -125,10 +126,20 @@ describe('DateInviteEditDialog', () => {
       [
         {
           title: '更新後約會',
-          available_start_at: new Date('2099-01-10T00:00:00').toISOString(),
-          available_end_at: new Date('2099-01-12T23:59:59').toISOString(),
+          available_start_at: '2099-01-10T00:00:00+08:00',
+          available_end_at: '2099-01-12T23:59:59+08:00',
         },
       ],
     ])
+  })
+
+  it('UTC 前一日的時間仍以台北曆日回填', async () => {
+    const wrapper = mountDialog(createInvite({ available_start_at: '2026-10-09T16:00:00Z' }))
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.get('[data-test="invite-start-date"]').element).toHaveProperty(
+      'value',
+      '2026-10-10',
+    )
   })
 })

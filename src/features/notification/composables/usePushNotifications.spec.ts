@@ -40,6 +40,20 @@ interface FakePushSubscription {
   toJSON: () => { endpoint: string; keys: { p256dh: string; auth: string } }
 }
 
+interface FakePushManager {
+  getSubscription: ReturnType<typeof vi.fn>
+  subscribe: ReturnType<typeof vi.fn>
+}
+
+interface FakeServiceWorkerRegistration {
+  pushManager: FakePushManager
+}
+
+interface FakeServiceWorkerContainer {
+  ready: Promise<FakeServiceWorkerRegistration>
+  getRegistration: ReturnType<typeof vi.fn>
+}
+
 function fakeSubscription(endpoint = 'https://push.example.com/device-1'): FakePushSubscription {
   return {
     endpoint,
@@ -55,22 +69,31 @@ function stubPushSupport(
     subscribeResult?: FakePushSubscription | Error
     permission?: NotificationPermission
     requestPermissionResult?: NotificationPermission
+    userAgent?: string
+    hasRegistration?: boolean
   } = {},
 ): {
-  pushManager: { getSubscription: ReturnType<typeof vi.fn>; subscribe: ReturnType<typeof vi.fn> }
+  pushManager: FakePushManager
+  serviceWorker: FakeServiceWorkerContainer
 } {
   const getSubscription = vi.fn().mockResolvedValue(options.existingSubscription ?? null)
   const subscribe = vi.fn().mockImplementation(() => {
     if (options.subscribeResult instanceof Error) return Promise.reject(options.subscribeResult)
     return Promise.resolve(options.subscribeResult ?? fakeSubscription())
   })
-  const pushManager = { getSubscription, subscribe }
+  const pushManager: FakePushManager = { getSubscription, subscribe }
   const registration = { pushManager }
+  const serviceWorker: FakeServiceWorkerContainer = {
+    ready: Promise.resolve(registration),
+    getRegistration: vi
+      .fn()
+      .mockResolvedValue(options.hasRegistration === false ? undefined : registration),
+  }
 
   vi.stubGlobal('navigator', {
     ...navigator,
-    serviceWorker: { ready: Promise.resolve(registration) },
-    userAgent: 'vitest-agent',
+    serviceWorker,
+    userAgent: options.userAgent ?? 'vitest-agent',
   })
   vi.stubGlobal('PushManager', class {})
   vi.stubGlobal('Notification', {
@@ -78,7 +101,7 @@ function stubPushSupport(
     requestPermission: vi.fn().mockResolvedValue(options.requestPermissionResult ?? 'granted'),
   })
 
-  return { pushManager }
+  return { pushManager, serviceWorker }
 }
 
 interface Mounted {
@@ -126,7 +149,7 @@ describe('usePushNotifications', () => {
     const { state, unmount } = mountUsePushNotifications()
     await flushPromises()
 
-    await expect(state.disable()).resolves.toBeUndefined()
+    await expect(state.disable()).resolves.toBe(true)
 
     expect(state.isSubscribed.value).toBe(false)
     expect(mocks.error).not.toHaveBeenCalled()
@@ -215,6 +238,49 @@ describe('usePushNotifications', () => {
     unmount()
   })
 
+  it('enable()：後端沒存到訂閱（result:false 或請求失敗）時撤回瀏覽器訂閱，之後不會誤顯示為已開啟', async () => {
+    for (const serverOutcome of ['result-false', 'throw'] as const) {
+      vi.clearAllMocks()
+      const subscription = fakeSubscription()
+      stubPushSupport({ subscribeResult: subscription })
+      mocks.getOptions.mockResolvedValueOnce({
+        result: true,
+        data: { notification: { vapid_public_key: 'BExample' } },
+      })
+      if (serverOutcome === 'result-false') {
+        mocks.subscribe.mockResolvedValueOnce({ result: false, message: '訂閱資料驗證失敗' })
+      } else {
+        mocks.subscribe.mockRejectedValueOnce(new Error('Network Error'))
+      }
+      const { state, unmount } = mountUsePushNotifications()
+      await flushPromises()
+
+      await state.enable()
+
+      expect(subscription.unsubscribe).toHaveBeenCalledOnce()
+      expect(state.isSubscribed.value).toBe(false)
+      unmount()
+    }
+  })
+
+  it('enable()：User-Agent 超過後端上限（255 字元）時截斷後送出，不會每次都被 422 擋下', async () => {
+    stubPushSupport({ userAgent: 'A'.repeat(300) })
+    mocks.getOptions.mockResolvedValueOnce({
+      result: true,
+      data: { notification: { vapid_public_key: 'BExample' } },
+    })
+    mocks.subscribe.mockResolvedValueOnce({ result: true, data: { id: 1 } })
+    const { state, unmount } = mountUsePushNotifications()
+    await flushPromises()
+
+    await state.enable()
+
+    expect(mocks.subscribe).toHaveBeenCalledWith(
+      expect.objectContaining({ user_agent: 'A'.repeat(255) }),
+    )
+    unmount()
+  })
+
   it('enable()：瀏覽器 pushManager.subscribe() 拋出例外時交給共用錯誤處理，不中斷 isLoading', async () => {
     stubPushSupport({ subscribeResult: new Error('使用者已封鎖通知') })
     mocks.getOptions.mockResolvedValueOnce({
@@ -236,13 +302,14 @@ describe('usePushNotifications', () => {
 
   it('disable()：有既有訂閱時會先取消瀏覽器訂閱，再通知後端刪除', async () => {
     const subscription = fakeSubscription('https://push.example.com/device-1')
-    stubPushSupport({ existingSubscription: subscription })
+    const { serviceWorker } = stubPushSupport({ existingSubscription: subscription })
     mocks.unsubscribe.mockResolvedValueOnce({ result: true, data: true })
     const { state, unmount } = mountUsePushNotifications()
     await flushPromises()
 
-    await state.disable()
+    await expect(state.disable()).resolves.toBe(true)
 
+    expect(serviceWorker.getRegistration).toHaveBeenCalledOnce()
     expect(subscription.unsubscribe).toHaveBeenCalledOnce()
     expect(mocks.unsubscribe).toHaveBeenCalledWith('https://push.example.com/device-1')
     expect(state.isSubscribed.value).toBe(false)
@@ -250,13 +317,27 @@ describe('usePushNotifications', () => {
     unmount()
   })
 
-  it('disable()：本機沒有既有訂閱時直接標記未訂閱，不呼叫後端', async () => {
-    stubPushSupport({ existingSubscription: null })
+  it('disable()：登出靜默清理成功時不顯示推播成功 toast', async () => {
+    const subscription = fakeSubscription()
+    stubPushSupport({ existingSubscription: subscription })
+    mocks.unsubscribe.mockResolvedValueOnce({ result: true, data: true })
     const { state, unmount } = mountUsePushNotifications()
     await flushPromises()
 
-    await state.disable()
+    await expect(state.disable({ showFeedback: false })).resolves.toBe(true)
 
+    expect(mocks.success).not.toHaveBeenCalled()
+    unmount()
+  })
+
+  it('disable()：本機沒有既有訂閱時直接標記未訂閱，不呼叫後端', async () => {
+    const { serviceWorker } = stubPushSupport({ existingSubscription: null })
+    const { state, unmount } = mountUsePushNotifications()
+    await flushPromises()
+
+    await expect(state.disable()).resolves.toBe(true)
+
+    expect(serviceWorker.getRegistration).toHaveBeenCalledOnce()
     expect(mocks.unsubscribe).not.toHaveBeenCalled()
     expect(state.isSubscribed.value).toBe(false)
     unmount()
@@ -269,10 +350,40 @@ describe('usePushNotifications', () => {
     const { state, unmount } = mountUsePushNotifications()
     await flushPromises()
 
-    await state.disable()
+    await expect(state.disable()).resolves.toBe(false)
 
     expect(mocks.warning).toHaveBeenCalledWith('找不到該訂閱')
     expect(state.isSubscribed.value).toBe(false)
+    unmount()
+  })
+
+  it('disable()：後端取消請求失敗時回報清理未完成並更新本機訂閱狀態', async () => {
+    const subscription = fakeSubscription()
+    stubPushSupport({ existingSubscription: subscription })
+    mocks.unsubscribe.mockRejectedValueOnce(new Error('Network Error'))
+    const { state, unmount } = mountUsePushNotifications()
+    await flushPromises()
+
+    await expect(state.disable({ showFeedback: false })).resolves.toBe(false)
+
+    expect(subscription.unsubscribe).toHaveBeenCalledOnce()
+    expect(state.isSubscribed.value).toBe(false)
+    expect(state.isLoading.value).toBe(false)
+    expect(mocks.showComposableApiErrorToast).not.toHaveBeenCalled()
+    unmount()
+  })
+
+  it('disable()：找不到 Service Worker registration 時回報推播未清除，不等待 ready', async () => {
+    const { serviceWorker } = stubPushSupport({ hasRegistration: false })
+    const { state, unmount } = mountUsePushNotifications()
+    await flushPromises()
+    serviceWorker.ready = new Promise<FakeServiceWorkerRegistration>(() => undefined)
+
+    await expect(state.disable({ showFeedback: false })).resolves.toBe(false)
+
+    expect(serviceWorker.getRegistration).toHaveBeenCalledOnce()
+    expect(mocks.unsubscribe).not.toHaveBeenCalled()
+    expect(mocks.warning).not.toHaveBeenCalled()
     unmount()
   })
 })

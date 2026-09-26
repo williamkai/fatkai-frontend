@@ -3,7 +3,8 @@ import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AppError } from '@/core/http/errors'
-import { offlineDb } from '@/core/offline/db'
+import { offlineDb } from '@/offline/storage/db'
+import type { CreateDietLogData } from '../types'
 import { createDraft } from './mirrorRepository'
 import { pushAllPendingDietLogs, pushDietLogDraft } from './pushQueue'
 import type { DietLogMirrorRecord, OfflineDietLogInput } from './types'
@@ -110,6 +111,16 @@ describe('diet-log pushQueue', () => {
       expect(mocks.create).not.toHaveBeenCalled()
     })
 
+    it('FE-L-SYNC-02：案例 B 補推食物時連不上伺服器，回傳 network-down 讓整批中止', async () => {
+      mocks.resolveFoodServerId.mockRejectedValue(
+        new AppError({ message: '無法連線到伺服器', code: 'UNKNOWN', status: 0, handled: true }),
+      )
+      const draft = await createDraft({ ...INPUT, foodServerId: null, foodClientUuid: 'food-c1' })
+
+      expect(await pushDietLogDraft(draft)).toBe('network-down')
+      expect(mocks.create).not.toHaveBeenCalled()
+    })
+
     it('result:false 回傳 skip，不拋例外', async () => {
       mocks.create.mockResolvedValue({ result: false, data: null })
       const draft = await createDraft(INPUT)
@@ -139,6 +150,35 @@ describe('diet-log pushQueue', () => {
 
       expect(await pushDietLogDraft(draft)).toBe('skip')
       expect((await offlineDb.dietLogMirror.get(draft.clientUuid))?.syncStatus).toBe('blocked')
+    })
+
+    it('pending_delete 遇到 422：保留刪除意圖並回傳 skip', async () => {
+      const draft = syncedRow({ clientUuid: 'c-delete-invalid', syncStatus: 'pending_delete' })
+      await offlineDb.dietLogMirror.put(draft)
+      mocks.delete.mockRejectedValueOnce(
+        new AppError({
+          message: '參數驗證失敗',
+          code: 'VALIDATION_ERROR',
+          status: 422,
+          handled: true,
+        }),
+      )
+
+      expect(await pushDietLogDraft(draft)).toBe('skip')
+      expect((await offlineDb.dietLogMirror.get(draft.clientUuid))?.syncStatus).toBe(
+        'pending_delete',
+      )
+    })
+
+    it('pending_delete 收到 2xx＋result:false：不刪本機紀錄，保留刪除意圖並回傳 skip（X-OPT-01）', async () => {
+      const draft = syncedRow({ clientUuid: 'c-delete-invalid', syncStatus: 'pending_delete' })
+      await offlineDb.dietLogMirror.put(draft)
+      mocks.delete.mockResolvedValueOnce({ result: false, message: '後端拒絕刪除', data: null })
+
+      expect(await pushDietLogDraft(draft)).toBe('skip')
+      expect((await offlineDb.dietLogMirror.get(draft.clientUuid))?.syncStatus).toBe(
+        'pending_delete',
+      )
     })
 
     it('pending_delete 遇到 404：視為已被其他裝置刪除，靜默移除並回傳 ok', async () => {
@@ -193,6 +233,31 @@ describe('diet-log pushQueue', () => {
 
       expect(result).toEqual({ networkDown: true })
       expect(mocks.create).toHaveBeenCalledTimes(1)
+    })
+
+    it.each([400, 422] as const)('%i 草稿標成 blocked 後仍繼續推送其他草稿', async (status) => {
+      const rejected = await createDraft({ ...INPUT, recordAt: '2026-07-25T04:00:00Z' })
+      const valid = await createDraft({ ...INPUT, recordAt: '2026-07-25T12:00:00Z' })
+      mocks.create.mockImplementation((payload: CreateDietLogData) => {
+        if (payload.record_at === rejected.recordAt) {
+          return Promise.reject(
+            new AppError({
+              message: '參數驗證失敗',
+              code: status === 400 ? 'BIZ_RULE_VIOLATION' : 'VALIDATION_ERROR',
+              status,
+              handled: true,
+            }),
+          )
+        }
+        return Promise.resolve({ result: true, data: { ...SERVER_RESPONSE, id: 2 } })
+      })
+
+      const result = await pushAllPendingDietLogs()
+
+      expect(result).toEqual({ networkDown: false })
+      expect(mocks.create).toHaveBeenCalledTimes(2)
+      expect((await offlineDb.dietLogMirror.get(rejected.clientUuid))?.syncStatus).toBe('blocked')
+      expect((await offlineDb.dietLogMirror.get(valid.clientUuid))?.syncStatus).toBe('synced')
     })
 
     it('沒有待送出草稿時不呼叫任何 API', async () => {

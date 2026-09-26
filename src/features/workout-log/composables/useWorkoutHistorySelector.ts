@@ -1,6 +1,6 @@
 import type { Ref } from 'vue'
 
-import { useModuleSyncMode } from '@/core/offline/useModuleSyncMode'
+import { useModuleSyncMode } from '@/offline/mode/useModuleSyncMode'
 import { SystemModuleCode } from '@/core/types'
 import { workoutLogAPI } from '../api'
 import { listMirrorRecords } from '../offline/mirrorRepository'
@@ -50,6 +50,7 @@ export function useWorkoutHistorySelector(
     try {
       const records = await listMirrorRecords()
       localAll.value = records
+        .filter((record) => record.syncStatus !== 'pending_delete') // 使用者已刪除，不提供匯入
         .map(recordToItem)
         .sort((a, b) => b.start_time.localeCompare(a.start_time))
     } finally {

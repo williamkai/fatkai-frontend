@@ -36,6 +36,7 @@ describe('BodyMetricSummary', () => {
 
   afterEach(() => {
     vi.useRealTimers()
+    vi.unstubAllEnvs()
   })
 
   function mountSummary(
@@ -62,6 +63,15 @@ describe('BodyMetricSummary', () => {
     expect(wrapper.text()).toContain('熱量缺口：-300 kcal')
     expect(wrapper.text()).toContain('減脂')
     expect(wrapper.find('[aria-label="摘要日期"]').exists()).toBe(true)
+  })
+
+  it('date-only 日期以裝置本地曆日判斷今天標籤', () => {
+    vi.stubEnv('TZ', 'America/Los_Angeles')
+    vi.setSystemTime(new Date(2026, 6, 25, 12, 0, 0))
+
+    const wrapper = mountSummary(null, '2026-07-25')
+
+    expect(wrapper.text()).toContain('今天')
   })
 
   it('前後日按鈕與 date picker 更新 v-model', async () => {

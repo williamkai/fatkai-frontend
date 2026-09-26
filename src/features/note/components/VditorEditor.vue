@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useNoteReaderStore } from '@/stores/noteReader'
+import { useNoteReaderStore } from '../stores/noteReader'
 import { useThemeStore } from '@/stores/theme'
 import Vditor from 'vditor'
 import 'vditor/dist/index.css'
@@ -261,7 +261,7 @@ watch(
           to="/guide/file"
           class="text-indigo-600 dark:text-indigo-400 underline underline-offset-2"
         >
-          檔案保存導覽
+          檔案模組導覽
         </RouterLink>
         ，或至帳戶設定的模組廣場申請。
       </p>

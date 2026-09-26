@@ -24,7 +24,7 @@ export interface GuideModuleEntry {
  * 首頁／指南卡片用圖示（與 MODULE_NAME_MAP 分開，僅供視覺區隔）。
  * FINANCE 暫沿用 FILES 圖示、GUIDE_MODULES 暫缺 FINANCE／FILES／CHAT 條目：
  * 刻意延後，待首頁導覽改版時一併補上專屬圖示與指南內容，非遺漏。CHAT 只用於
- * 「建立聊天室」這個動作（見 modulePageDependencies.ts），不是進頁門檻，跟其他
+ * 「建立聊天室」這個動作（見 config/modules.ts），不是進頁門檻，跟其他
  * 條目性質不同，不放進本頁指南清單。
  */
 export const GUIDE_MODULE_ICONS: Record<SystemModuleCode, string> = {
@@ -38,6 +38,7 @@ export const GUIDE_MODULE_ICONS: Record<SystemModuleCode, string> = {
   [SystemModuleCode.FINANCE]: '/images/file/file.png',
   [SystemModuleCode.CHAT]: '/images/chat/chat.png',
   [SystemModuleCode.DATE_INVITE]: '/images/date/date.png',
+  [SystemModuleCode.IMAGE_TOON]: '/images/Image-conversion/changer.png',
 }
 
 /** 網站功能指南：各模組說明（顯示名稱請用 MODULE_NAME_MAP[code]） */
@@ -82,8 +83,8 @@ export const GUIDE_MODULES: readonly GuideModuleEntry[] = [
     code: SystemModuleCode.BODY_METRIC,
     routePath: '/body-metric',
     category: 'records',
-    summary: '身體數據（如體重、體態指標）的長期紀錄與觀察。',
-    bullets: ['定期紀錄身體數據', '與飲食、訓練數據互相參照'],
+    summary: '體重、體脂等體態指標的長期紀錄與觀察。',
+    bullets: ['定期記錄體重、體脂等體態數據', '與飲食、訓練數據互相參照'],
     guideLink: { name: 'guide-body-metric' },
   },
 
@@ -108,9 +109,9 @@ export const guideHubLinks: readonly { text: string; path: string }[] = [
   { text: '動作庫導覽', path: '/guide/exercise-lib' },
   { text: '飲食紀錄導覽', path: '/guide/diet' },
   { text: '健身紀錄導覽', path: '/guide/workout' },
-  { text: '身體數據導覽', path: '/guide/body-metric' },
+  { text: '體態紀錄導覽', path: '/guide/body-metric' },
   { text: '筆記功能導覽', path: '/guide/note' },
-  { text: '檔案保存導覽', path: '/guide/file' },
+  { text: '檔案模組導覽', path: '/guide/file' },
 ] as const
 
 /**
@@ -128,7 +129,7 @@ const GUIDE_INTRO_SCROLL_TOC: BaseTocItem[] = [
   { level: 1, text: '新手上路與規範', path: '/guide' },
   { level: 2, text: '系統使用規範', path: '/guide', hash: '#rules' },
   { level: 2, text: '資料庫類：食物／動作', path: '/guide', hash: '#guide-module-database' },
-  { level: 2, text: '紀錄類：飲食／健身／身體數據', path: '/guide', hash: '#guide-module-records' },
+  { level: 2, text: '紀錄類：飲食／健身／體態紀錄', path: '/guide', hash: '#guide-module-records' },
   { level: 2, text: '筆記與檔案', path: '/guide', hash: '#guide-module-other' },
   { level: 2, text: '註冊與信箱驗證', path: '/guide', hash: '#registration' },
   { level: 2, text: '申請模組', path: '/guide', hash: '#account' },
@@ -187,7 +188,7 @@ const GUIDE_WORKOUT_SCROLL_TOC: BaseTocItem[] = [
 ]
 
 const GUIDE_BODY_METRIC_SCROLL_TOC: BaseTocItem[] = [
-  { level: 1, text: '身體數據導覽', path: '/guide/body-metric' },
+  { level: 1, text: '體態紀錄導覽', path: '/guide/body-metric' },
   {
     level: 2,
     text: '主畫面：日期、摘要、趨勢與新增',
@@ -211,7 +212,7 @@ const GUIDE_NOTE_SCROLL_TOC: BaseTocItem[] = [
 ]
 
 const GUIDE_FILE_SCROLL_TOC: BaseTocItem[] = [
-  { level: 1, text: '檔案保存導覽', path: '/guide/file' },
+  { level: 1, text: '檔案模組導覽', path: '/guide/file' },
   { level: 2, text: '模組定位與筆記連動', path: '/guide/file', hash: '#file-start' },
 ]
 

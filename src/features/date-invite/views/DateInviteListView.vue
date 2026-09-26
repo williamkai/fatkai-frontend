@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { toTpeCalendarDateYmd } from '@/core/utils/date'
 import { DATE_INVITE_STATUS_LABEL } from '../constants'
 import { useDateInviteList } from '../composables/useDateInviteList'
 import type { InviteListItem } from '../types'
@@ -42,8 +43,8 @@ function goDetail(id: number): void {
               </el-tag>
             </div>
             <p class="text-sm text-gray-400 mt-2">
-              {{ invite.available_start_at.slice(0, 10) }} ~
-              {{ invite.available_end_at.slice(0, 10) }}
+              {{ toTpeCalendarDateYmd(invite.available_start_at) }} ~
+              {{ toTpeCalendarDateYmd(invite.available_end_at) }}
             </p>
 
             <BaseCardActions

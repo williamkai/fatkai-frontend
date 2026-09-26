@@ -135,6 +135,19 @@ describe('DateInviteListView', () => {
     expect(mocks.push).toHaveBeenCalledWith({ name: 'DateInviteDetail', params: { id: 7 } })
   })
 
+  it('UTC 前一日的時間在卡片顯示為台北曆日', () => {
+    const state = createState()
+    state.list.value = [
+      createInvite({
+        available_start_at: '2026-10-09T16:00:00Z',
+        available_end_at: '2026-10-12T15:59:59Z',
+      }),
+    ]
+    const wrapper = mountView(state)
+
+    expect(wrapper.get('[data-test="invite-card"]').text()).toContain('2026-10-10 ~ 2026-10-12')
+  })
+
   it('卡片本身即可點入編輯瀏覽，不重複顯示編輯按鈕', async () => {
     const state = createState()
     state.list.value = [createInvite({ id: 7, title: '海邊約會' })]

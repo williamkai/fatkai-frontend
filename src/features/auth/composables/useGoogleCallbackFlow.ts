@@ -1,6 +1,6 @@
 import type { Ref } from 'vue'
 
-import { ensureLocalMirrorOwnership } from '@/core/offline/localMirrorOwnership'
+import { ensureLocalMirrorOwnership } from '@/offline/storage/localMirrorOwnership'
 import { redirectAfterAuthLogin } from './redirectAfterAuthLogin'
 import { useAuth } from './useAuth'
 
