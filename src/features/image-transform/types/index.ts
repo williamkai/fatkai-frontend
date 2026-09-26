@@ -1,5 +1,5 @@
 /** 對齊後端 OpenAPI「Image Transform」分組（ImageTransformRead 等） */
-export type ImageTransformStyle = 'cartoon'
+export type ImageTransformStyle = 'cartoon' | 'illustration'
 export type ImageTransformStatus = 'pending' | 'succeeded' | 'failed'
 
 export interface ImageTransformRead {
