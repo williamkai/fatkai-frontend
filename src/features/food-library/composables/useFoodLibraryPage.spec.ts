@@ -95,7 +95,15 @@ vi.mock('@/core/ui/confirmDelete', () => ({
 }))
 
 vi.mock('@/offline/mode/useModuleSyncMode', () => ({
-  useModuleSyncMode: () => ({ shouldReadLocalMirror: mocks.shouldUseLocalMirror }),
+  useModuleSyncMode: () => ({
+    shouldReadLocalMirror: mocks.shouldUseLocalMirror,
+    // 這份測試的新增一律走本機草稿；本機優先模式下的線上優先新增見 useCatalogLocalFirstCreate.spec.ts
+    mode: { value: 'local_only_by_choice' },
+  }),
+}))
+
+vi.mock('@/stores/serverAvailability', () => ({
+  useServerAvailabilityStore: () => ({ isServerAvailable: true, markServerUnavailable: vi.fn() }),
 }))
 
 vi.mock('@/stores/auth', () => ({

@@ -55,7 +55,8 @@ export interface CatalogLibraryOnlineList<TItem, TQuery, TCreate> {
 }
 
 export interface CatalogLibraryMessages {
-  created: string
+  /** 畫面上的名稱，如「食物」「動作」，新增提示文字由 useCatalogLocalFirstCreate 組出 */
+  itemLabel: string
   updated: string
   /** 本機草稿已同步或被本機紀錄引用中，無法離線刪除 */
   cannotDeleteLocally: string
@@ -81,6 +82,7 @@ export interface UseCatalogLibraryPageOptions<
     | 'searchOffline'
     | 'listOffline'
     | 'createOffline'
+    | 'createOnlineFirst'
     | 'updateOffline'
     | 'syncNow'
   >
@@ -122,8 +124,8 @@ export interface UseCatalogLibraryPageReturn<TItem, TQuery, TCreate> {
   shouldReadLocalMirror: ComputedRef<boolean>
   syncNow: () => Promise<void>
   canUploadImage: (clientUuid: string) => boolean
-  /** 新增表單能不能一併選代表圖片：要有上傳權限，且這次新增會走線上建立（本機優先模式建的是
-   *  本機草稿，還沒有伺服器 id 可以綁圖片） */
+  /** 新增表單能不能一併選代表圖片：要有上傳權限，且這次新增會先打 API（本機優先模式下離線或
+   *  伺服器不可用時建的是本機草稿，還沒有伺服器 id 可以綁圖片） */
   canAttachImageOnCreate: ComputedRef<boolean>
   isUploadingImage: Ref<boolean>
   uploadingItemId: Ref<number | null>
@@ -235,13 +237,17 @@ export function useCatalogLibraryPage<
     return scopedLocalList.value.slice(start, start + perPage)
   })
 
-  const localSubmitForm = async (data: TCreate): Promise<void> => {
+  /** 本機優先模式的新增：連線正常先打 API（可一併附圖），離線才存本機草稿，見 useCatalogLocalFirstCreate */
+  const localSubmitForm = async (data: TCreate, imageFile?: File | null): Promise<void> => {
     localFormSubmitting.value = true
     try {
-      await sync.createOffline(options.toOfflineFields(data))
+      const created = await createLocalFirst(
+        options.toOfflineFields(data),
+        canAttachImageOnCreate.value ? imageFile : null,
+      )
+      if (!created) return
       showFormDialog.value = false
       await refreshLocal()
-      ElMessage.success(messages.created)
     } finally {
       localFormSubmitting.value = false
     }
@@ -373,7 +379,7 @@ export function useCatalogLibraryPage<
   const submitForm = async (data: TCreate, imageFile?: File | null): Promise<void> => {
     if (!editingItem.value) {
       if (shouldUseLocalMirror.value) {
-        await localSubmitForm(data)
+        await localSubmitForm(data, imageFile)
         return
       }
       const created = await online.submitForm(data)
@@ -395,6 +401,14 @@ export function useCatalogLibraryPage<
   }
 
   const { isUploading: isUploadingImage, uploadImage } = options.createImageUpload(list)
+  const { canCreateOnline, createLocalFirst } = useCatalogLocalFirstCreate<TRecord, TInput>({
+    moduleCode: options.moduleCode,
+    itemLabel: messages.itemLabel,
+    createOffline: sync.createOffline,
+    createOnlineFirst: sync.createOnlineFirst,
+    uploadImage,
+    updateImageUrl: options.updateImageUrl,
+  })
   const hasUploadModulePermission = useCatalogUploadPermission(options.moduleCode)
   const canUploadImage = (clientUuid: string): boolean => {
     if (!hasUploadModulePermission.value) return false
@@ -431,7 +445,7 @@ export function useCatalogLibraryPage<
   const { canAttachImageOnCreate, attachImageToCreated: attachImage } = useCatalogCreateImageAttach(
     {
       moduleCode: options.moduleCode,
-      isLocalCreate: () => shouldUseLocalMirror.value,
+      isLocalCreate: () => shouldUseLocalMirror.value && !canCreateOnline.value,
       uploadImage,
       refresh: online.fetch,
     },

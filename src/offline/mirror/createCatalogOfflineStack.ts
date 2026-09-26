@@ -13,7 +13,7 @@
 import { computed, ref, type ComputedRef, type Ref } from 'vue'
 import type { Table } from 'dexie'
 
-import { AppError } from '@/core/http/errors'
+import { AppError, isServerUnreachable } from '@/core/http/errors'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import type { ApiResponse, PaginatedData, SystemModuleCode } from '@/core/types'
 import { createMirrorTableHelpers } from '@/offline/mirror/createMirrorTableHelpers'
@@ -35,6 +35,14 @@ export interface CatalogMirrorRecord<S extends string> {
 }
 
 export type CatalogPushOutcome = 'ok' | 'skip' | 'network-down'
+
+/** createOnlineFirst 的結果：synced = 伺服器已建立並寫進本機鏡像；draft = 連不上伺服器，已改存
+ *  本機草稿（沿用同一個 clientUuid，之後 push 由後端冪等處理，不會重複建立）；rejected = 伺服器
+ *  拒絕（驗證失敗、權限不足等），本機什麼都沒寫。 */
+export type CatalogOnlineFirstResult<TRecord> =
+  | { status: 'synced'; record: TRecord }
+  | { status: 'draft'; record: TRecord }
+  | { status: 'rejected'; error: unknown }
 
 export interface CatalogSyncStatuses<S extends string> {
   pendingCreate: S
@@ -101,6 +109,9 @@ export interface UseCatalogSyncReturn<TRecord, TInput> {
   listOfflineByServerIds: (serverIds: number[]) => Promise<TRecord[]>
   /** 離線手打自訂項目，比照線上建立一律變成公開項目 */
   createOffline: (input: TInput) => Promise<TRecord>
+  /** 本機優先模式下、連線正常時的新增：先打 API 建立，成功後直接寫成 synced 列；連不上伺服器才
+   *  降級成本機草稿。呼叫端須自行確認連線／同步模式，這裡不看 shouldUseOnlinePath。 */
+  createOnlineFirst: (input: TInput) => Promise<CatalogOnlineFirstResult<TRecord>>
   /** Partial 更新本機鏡像單一列的欄位；服務本機草稿的直接編輯，以及線上編輯成功後回頭同步
    *  本機快取，兩者共用同一支函式 */
   updateOffline: (clientUuid: string, fields: Partial<TInput>) => Promise<void>
@@ -109,6 +120,7 @@ export interface UseCatalogSyncReturn<TRecord, TInput> {
 
 export interface CatalogOfflineStack<TRecord extends { syncStatus: string }, TInput> {
   createOfflineRecord: (input: TInput) => Promise<TRecord>
+  createOnlineFirst: (input: TInput) => Promise<CatalogOnlineFirstResult<TRecord>>
   listCatalog: () => Promise<TRecord[]>
   searchCatalog: (keyword: string) => Promise<TRecord[]>
   getByClientUuid: (clientUuid: string) => Promise<TRecord | undefined>
@@ -165,8 +177,8 @@ export function createCatalogOfflineStack<
   // 的單例 promise 模式，鍵改成每筆 clientUuid 各自一個（見 L-04 code review）。
   const inFlightPushes = new Map<string, Promise<CatalogPushOutcome>>()
 
-  const createOfflineRecord = async (input: TInput): Promise<TRecord> => {
-    const record = {
+  const buildDraft = (input: TInput): TRecord =>
+    ({
       clientUuid: crypto.randomUUID(),
       serverId: null,
       isPublic: true,
@@ -176,9 +188,47 @@ export function createCatalogOfflineStack<
       syncStatus: config.statuses.pendingCreate,
       updatedAt: new Date().toISOString(),
       ...input,
-    } as unknown as TRecord
+    }) as unknown as TRecord
+
+  const createOfflineRecord = async (input: TInput): Promise<TRecord> => {
+    const record = buildDraft(input)
     await config.table.put(record)
     return record
+  }
+
+  /** 先產生 clientUuid 再打 API（payload 帶 client_uuid），逾時但伺服器其實已建立時，降級的
+   *  草稿之後 push 會被後端冪等認出是同一筆。成功時的欄位回寫比照 markSynced。 */
+  const createOnlineFirst = async (input: TInput): Promise<CatalogOnlineFirstResult<TRecord>> => {
+    const draft = buildDraft(input)
+    let res: ApiResponse<TCreateResponse>
+    try {
+      res = await config.api.create(config.toApiCreateData(draft))
+    } catch (error) {
+      if (!isServerUnreachable(error)) return { status: 'rejected', error }
+      await config.table.put(draft)
+      return { status: 'draft', record: draft }
+    }
+    if (!res.result || !res.data) {
+      return {
+        status: 'rejected',
+        error: new AppError({
+          message: res.message || '新增失敗',
+          code: res.code || 'UNKNOWN',
+          status: 200,
+          handled: false,
+        }),
+      }
+    }
+    const record = {
+      ...draft,
+      serverId: res.data.id,
+      isPublic: res.data.is_public,
+      parentId: res.data.parent_id,
+      updatedAt: res.data.updated_at,
+      syncStatus: config.statuses.synced,
+    }
+    await config.table.put(record)
+    return { status: 'synced', record }
   }
 
   const listCatalog = async (): Promise<TRecord[]> => config.table.toArray()
@@ -370,6 +420,7 @@ export function createCatalogOfflineStack<
       listOffline: listCatalog,
       listOfflineByServerIds: listByServerIds,
       createOffline: createOfflineRecord,
+      createOnlineFirst,
       updateOffline: updateLocalFields,
       syncNow,
     }
@@ -377,6 +428,7 @@ export function createCatalogOfflineStack<
 
   return {
     createOfflineRecord,
+    createOnlineFirst,
     listCatalog,
     searchCatalog,
     getByClientUuid,

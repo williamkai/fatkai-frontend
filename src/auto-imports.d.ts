@@ -130,6 +130,7 @@ declare global {
   const useCatalogCreateImageAttach: typeof import('./composables/useCatalogCreateImageAttach').useCatalogCreateImageAttach
   const useCatalogImageUpload: typeof import('./composables/useCatalogImageUpload').useCatalogImageUpload
   const useCatalogLibraryPage: typeof import('./composables/useCatalogLibraryPage').useCatalogLibraryPage
+  const useCatalogLocalFirstCreate: typeof import('./composables/useCatalogLocalFirstCreate').useCatalogLocalFirstCreate
   const useCatalogUploadPermission: typeof import('./composables/useCatalogUploadPermission').useCatalogUploadPermission
   const useChatRoom: typeof import('./features/chat/composables/useChatRoom').useChatRoom
   const useChatRoomList: typeof import('./features/chat/composables/useChatRoomList').useChatRoomList
@@ -262,6 +263,9 @@ declare global {
   // @ts-ignore
   export type { CatalogLibraryItem, CatalogLibraryQuery, CatalogLibraryOnlineList, CatalogLibraryMessages, UseCatalogLibraryPageOptions, UseCatalogLibraryPageReturn } from './composables/useCatalogLibraryPage'
   import('./composables/useCatalogLibraryPage')
+  // @ts-ignore
+  export type { CatalogLocalFirstRecord, UseCatalogLocalFirstCreateOptions, UseCatalogLocalFirstCreateReturn } from './composables/useCatalogLocalFirstCreate'
+  import('./composables/useCatalogLocalFirstCreate')
   // @ts-ignore
   export type { UseDebouncedCallbackOptions, UseDebouncedCallbackReturn } from './composables/useDebouncedCallback'
   import('./composables/useDebouncedCallback')
