@@ -16,11 +16,11 @@ export const imageTransformAPI = {
     const formData = new FormData()
     formData.append('file', file)
     formData.append('style_id', String(style_id))
-    formData.append('strength', String(strength))
-    formData.append('steps', String(steps))
-    formData.append('guidance_scale', String(guidance_scale))
-    // seed 留空就不送，由後端沿用風格預設（預設也是 null 時隨機）
-    if (seed !== null) formData.append('seed', String(seed))
+    // 省略的參數不送，由後端沿用風格預設（seed 預設也是 null 時隨機）
+    if (strength !== undefined) formData.append('strength', String(strength))
+    if (steps !== undefined) formData.append('steps', String(steps))
+    if (guidance_scale !== undefined) formData.append('guidance_scale', String(guidance_scale))
+    if (seed !== undefined) formData.append('seed', String(seed))
 
     // 必須蓋掉 request 預設的 application/json，否則 axios 會把 FormData 轉成 JSON；
     // 瀏覽器環境下 axios 遇到 FormData 會移除這個值，改由瀏覽器自動帶上 boundary（同 fileAPI.upload）

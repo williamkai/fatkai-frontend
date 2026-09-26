@@ -56,18 +56,14 @@ describe('imageTransformAPI', () => {
     expect(config).toEqual({ timeout: 0, headers: { 'Content-Type': 'multipart/form-data' } })
   })
 
-  it('create 的 seed 為 null 時不送 seed 欄位', () => {
+  it('create 只送有帶值的參數，省略的交給後端沿用風格預設', () => {
     const file = new File(['x'], 'a.png', { type: 'image/png' })
-    void imageTransformAPI.create({
-      file,
-      style_id: 3,
-      strength: 0.5,
-      steps: 25,
-      guidance_scale: 7,
-      seed: null,
-    })
+    void imageTransformAPI.create({ file, style_id: 3, steps: 25 })
 
     const [, body] = mocks.post.mock.calls[0] as [string, FormData, unknown]
+    expect(body.get('steps')).toBe('25')
+    expect(body.has('strength')).toBe(false)
+    expect(body.has('guidance_scale')).toBe(false)
     expect(body.has('seed')).toBe(false)
   })
 })

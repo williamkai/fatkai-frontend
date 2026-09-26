@@ -81,7 +81,12 @@ export interface ImageTransformParamsForm {
   seed: number | null
 }
 
-export interface CreateImageTransformData extends ImageTransformParamsForm {
+/** 建立 Job：只帶使用者改過的參數，省略的由後端沿用風格預設（風格預設可超出使用者範圍） */
+export interface CreateImageTransformData {
   file: File
   style_id: number
+  strength?: number
+  steps?: number
+  guidance_scale?: number
+  seed?: number
 }

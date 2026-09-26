@@ -2,7 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppError } from '@/core/http/errors'
-import { createJob, createOptions } from '../test/fixtures'
+import { createJob, createOptions, createStyleOption } from '../test/fixtures'
 import type { ImageTransformPreset } from '../utils/jobPreset'
 import {
   useImageTransformCreate,
@@ -139,17 +139,34 @@ describe('useImageTransformCreate', () => {
     const job = await state.submit()
     await flushPromises()
 
-    expect(mocks.create).toHaveBeenCalledWith({
-      file,
-      style_id: 1,
-      strength: 0.5,
-      steps: 25,
-      guidance_scale: 7.5,
-      seed: 99,
-    })
+    // 只送使用者改過的參數，其餘交給後端沿用風格預設
+    expect(mocks.create).toHaveBeenCalledWith({ file, style_id: 1, seed: 99 })
     expect(job?.status).toBe('pending')
     expect(state.selectedFile.value).toBeNull()
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:preview')
+  })
+
+  it('風格預設超出使用者範圍時表單顯示夾回的值，未修改就不送該參數（避免被 422 擋下）', async () => {
+    const outOfRange = createStyleOption({
+      defaults: { strength: 0.9, steps: 60, guidance_scale: 15, seed: null },
+    })
+    mocks.getOptions.mockResolvedValue({
+      result: true,
+      data: createOptions({ styles: [outOfRange] }),
+    })
+    mocks.create.mockResolvedValue({ result: true, data: createJob() })
+    const state = await mountCreate()
+    const file = new File(['x'], 'a.png', { type: 'image/png' })
+    state.selectFile(file)
+
+    expect(state.params.value).toEqual({ strength: 0.8, steps: 40, guidance_scale: 12, seed: null })
+    await state.submit()
+    expect(mocks.create).toHaveBeenLastCalledWith({ file, style_id: 1 })
+
+    state.selectFile(file)
+    state.params.value = { ...state.params.value, steps: 30 }
+    await state.submit()
+    expect(mocks.create).toHaveBeenLastCalledWith({ file, style_id: 1, steps: 30 })
   })
 
   it('送出失敗交給錯誤回饋並回傳 null', async () => {

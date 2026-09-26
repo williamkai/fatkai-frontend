@@ -5,6 +5,7 @@ import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { validateImageUpload } from '@/core/utils/imageUpload'
 import { imageTransformAPI } from '../api'
 import type {
+  CreateImageTransformData,
   ImageTransformLimits,
   ImageTransformOptions,
   ImageTransformParamsForm,
@@ -86,9 +87,29 @@ export function useImageTransformCreate(
   const findStyle = (id: number | null): ImageTransformStyleOption | undefined =>
     styles.value.find((item) => item.id === id)
 
+  /** 風格預設值可超出使用者範圍（管理員設定），表單顯示夾回範圍的值 */
+  const displayDefaults = (style: ImageTransformStyleOption): ImageTransformParamsForm =>
+    limits.value ? clampParams(style.defaults, limits.value) : { ...style.defaults }
+
   const resetParams = (): void => {
     const style = findStyle(styleId.value)
-    params.value = style ? { ...style.defaults } : { ...EMPTY_PARAMS }
+    params.value = style ? displayDefaults(style) : { ...EMPTY_PARAMS }
+  }
+
+  /** 只帶與表單預設值不同（使用者改過）的參數；未改的交給後端沿用風格預設，才不會因預設超出範圍被 422 擋下 */
+  const changedParams = (): Omit<CreateImageTransformData, 'file' | 'style_id'> => {
+    const style = findStyle(styleId.value)
+    const current = params.value
+    const defaults = style ? displayDefaults(style) : null
+    const changed: Omit<CreateImageTransformData, 'file' | 'style_id'> = {}
+    if (current.strength !== defaults?.strength) changed.strength = current.strength
+    if (current.steps !== defaults?.steps) changed.steps = current.steps
+    if (current.guidance_scale !== defaults?.guidance_scale) {
+      changed.guidance_scale = current.guidance_scale
+    }
+    // seed 留空代表隨機；有填且與預設不同才送
+    if (current.seed !== null && current.seed !== defaults?.seed) changed.seed = current.seed
+    return changed
   }
 
   const selectStyle = (id: number): void => {
@@ -168,7 +189,7 @@ export function useImageTransformCreate(
       const res = await imageTransformAPI.create({
         file,
         style_id: selectedStyleId,
-        ...params.value,
+        ...changedParams(),
       })
       if (!res.result) {
         ElMessage.error(res.message || '上傳失敗')

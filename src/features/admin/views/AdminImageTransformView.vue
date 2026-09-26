@@ -87,12 +87,18 @@ function saveTrialAsStyle(): void {
         重新檢查
       </el-button>
     </el-alert>
-    <p v-else-if="inventoryUpdatedLabel" class="text-center text-xs text-gray-400">
-      模型清單更新於 {{ inventoryUpdatedLabel }}（SD 1.5：{{ checkpoints.length }} 個主模型、{{
-        loras.length
-      }}
-      個 LoRA）
-    </p>
+    <div v-else class="flex flex-wrap items-center justify-center gap-2 text-xs text-gray-400">
+      <span v-if="inventoryUpdatedLabel">
+        模型清單更新於 {{ inventoryUpdatedLabel }}（SD 1.5：{{ checkpoints.length }} 個主模型、{{
+          loras.length
+        }}
+        個 LoRA）
+      </span>
+      <!-- worker 約每 60 秒掃描一次 models 資料夾；剛放入的模型按這裡重抓即可，不必整頁重新整理 -->
+      <el-button size="small" link :loading="isModelsLoading" @click="fetchModels">
+        重新整理模型清單
+      </el-button>
+    </div>
 
     <el-tabs v-model="activeTab" stretch aria-label="圖片轉換管理分頁" class="custom-tabs">
       <el-tab-pane label="風格管理" name="styles">
