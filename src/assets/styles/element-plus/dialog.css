@@ -46,3 +46,10 @@
 .app-custom-dialog .el-dialog__headerbtn .el-dialog__close:hover {
   color: var(--ui-indigo-500);
 }
+
+/* fullscreen（例如手機版導覽彈窗）時取消寬度上限、圓角與外框，貼齊螢幕 */
+.app-custom-dialog.is-fullscreen {
+  max-width: none !important;
+  border-radius: 0 !important;
+  border: none;
+}

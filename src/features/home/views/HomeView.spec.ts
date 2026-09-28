@@ -19,9 +19,7 @@ function mountHomeView() {
       stubs: {
         HomeDomainMigrationNotice: sectionStub('HomeDomainMigrationNotice'),
         HomeHero: sectionStub('HomeHero'),
-        HomePainPoint: sectionStub('HomePainPoint'),
         HomeDataInsights: sectionStub('HomeDataInsights'),
-        HomeFeatureHighlights: sectionStub('HomeFeatureHighlights'),
         HomePwaOffline: sectionStub('HomePwaOffline'),
         HomeModuleOverview: sectionStub('HomeModuleOverview'),
       },
@@ -30,7 +28,7 @@ function mountHomeView() {
 }
 
 describe('HomeView', () => {
-  it('固定依序顯示域名提示、Hero、功能亮點與模組索引（不論登入狀態，功能入口在 /hub）', () => {
+  it('固定依序顯示域名提示、Hero、功能重點、所有功能與離線說明（不論登入狀態，功能入口在 /hub）', () => {
     const wrapper = mountHomeView()
 
     expect(
@@ -38,11 +36,9 @@ describe('HomeView', () => {
     ).toEqual([
       'HomeDomainMigrationNotice',
       'HomeHero',
-      'HomePainPoint',
       'HomeDataInsights',
-      'HomeFeatureHighlights',
-      'HomePwaOffline',
       'HomeModuleOverview',
+      'HomePwaOffline',
     ])
     expect(wrapper.get('[aria-hidden="true"]').attributes('aria-hidden')).toBe('true')
   })
