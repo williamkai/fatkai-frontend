@@ -250,14 +250,18 @@ describe('DateInviteCreateView', () => {
       expect(mocks.push).not.toHaveBeenCalled()
     })
 
-    it('驗證通過但未勾選地點時提示錯誤，不呼叫 createInvite', async () => {
+    it('驗證通過但未勾選地點：仍委派 createInvite（提示在 composable），不導頁', async () => {
+      mocks.createInvite.mockResolvedValue(null)
       const wrapper = mountSubmitView()
       await fillDates(wrapper)
 
       await submitButton(wrapper).trigger('click')
 
-      expect(mocks.error).toHaveBeenCalledWith('請至少勾選一個候選地點')
-      expect(mocks.createInvite).not.toHaveBeenCalled()
+      expect(mocks.createInvite).toHaveBeenCalledWith(
+        expect.objectContaining({ locations: [] }),
+        expect.anything(),
+      )
+      expect(mocks.push).not.toHaveBeenCalled()
     })
 
     it('填完必要欄位後成功建立，並導向新任務詳情頁', async () => {
@@ -281,6 +285,7 @@ describe('DateInviteCreateView', () => {
           available_end_at: '2099-01-12T23:59:59+08:00',
           expires_at: new Date('2026-09-15T00:00:00.000Z').toISOString(),
         }),
+        expect.anything(),
       )
       expect(mocks.push).toHaveBeenCalledWith({ name: 'DateInviteDetail', params: { id: 42 } })
       vi.useRealTimers()
@@ -297,7 +302,8 @@ describe('DateInviteCreateView', () => {
       expect(mocks.push).not.toHaveBeenCalled()
     })
 
-    it('cute 風格但對話步驟未完成時提示錯誤，不呼叫 createInvite', async () => {
+    it('cute 風格但對話步驟未完成：把 isCuteStepsValid=false 交給 createInvite 驗證', async () => {
+      mocks.createInvite.mockResolvedValue(null)
       const wrapper = mountSubmitView({ cuteValid: false })
       await fillDates(wrapper)
       await wrapper.get('[data-test="pick-locations"]').trigger('click')
@@ -305,8 +311,9 @@ describe('DateInviteCreateView', () => {
 
       await submitButton(wrapper).trigger('click')
 
-      expect(mocks.error).toHaveBeenCalledWith('請完成可愛風格的對話步驟設定')
-      expect(mocks.createInvite).not.toHaveBeenCalled()
+      expect(mocks.createInvite).toHaveBeenCalledWith(expect.objectContaining({ style: 'cute' }), {
+        isCuteStepsValid: false,
+      })
     })
 
     it('cute 風格且對話步驟完成時建立任務並帶上 style_extra', async () => {
@@ -323,6 +330,7 @@ describe('DateInviteCreateView', () => {
           style: 'cute',
           style_extra: expect.objectContaining({ steps: expect.any(Array) }),
         }),
+        { isCuteStepsValid: true },
       )
     })
 

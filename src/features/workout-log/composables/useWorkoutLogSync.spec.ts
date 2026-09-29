@@ -293,6 +293,47 @@ describe('useWorkoutLogSync', () => {
     unmount()
   })
 
+  it('M-029：撤權後即使同步偏好仍開啟，手動同步也不推送本機草稿、不拉取', async () => {
+    const { state, unmount } = mountSync()
+    await flushPromises()
+    await state.createOffline(INPUT_CASE_A)
+    mocks.syncFromServer.mockClear()
+    useAuthStore().mergeSessionUser({ active_modules: [] })
+
+    await state.syncNow()
+
+    expect(mocks.create).not.toHaveBeenCalled()
+    expect(mocks.syncFromServer).not.toHaveBeenCalled()
+    expect(state.drafts.value).toHaveLength(1) // 草稿保留在本機
+    unmount()
+  })
+
+  it('L-073：已同步紀錄的刪除被 403 擋下後，retryBlocked 仍重送刪除，不能轉成更新', async () => {
+    mocks.delete.mockRejectedValueOnce(
+      new AppError({ message: '權限不足', code: 'AUTH_ACCESS_DENIED', status: 403, handled: true }),
+    )
+    mocks.delete.mockResolvedValueOnce({ result: true, data: true })
+    const { state, unmount } = mountSync()
+    await flushPromises()
+    await offlineDb.workoutSessionMirror.put({
+      clientUuid: 'w-1',
+      serverId: 10,
+      ...INPUT_CASE_A,
+      syncStatus: 'pending_delete',
+    })
+    await state.refreshDrafts()
+
+    await state.syncNow()
+    expect(state.drafts.value[0]?.syncStatus).toBe('blocked')
+
+    await state.retryBlocked('w-1')
+
+    expect(mocks.delete).toHaveBeenCalledTimes(2)
+    expect(mocks.update).not.toHaveBeenCalled()
+    expect(await offlineDb.workoutSessionMirror.get('w-1')).toBeUndefined()
+    unmount()
+  })
+
   it('離線失敗（status 0）中止整個佇列，不重複跳訊息，也不觸發 pull sync', async () => {
     mocks.create.mockRejectedValue(
       new AppError({ message: '無法連線到伺服器', code: 'UNKNOWN', status: 0, handled: true }),

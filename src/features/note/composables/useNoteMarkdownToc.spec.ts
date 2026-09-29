@@ -28,6 +28,32 @@ describe('useNoteMarkdownToc', () => {
     ])
   })
 
+  it('L-072：tilde（~~~）圍欄、較長的圍欄與未關閉的圍欄內的假標題也要忽略，index 才與 Vditor 標題對得上', () => {
+    const state = useNoteMarkdownToc()
+
+    state.extractFromMarkdown(
+      [
+        '# 一級',
+        '~~~sh',
+        '## tilde 內的假標題',
+        '~~~',
+        '````md',
+        '```',
+        '### 內層三反引號不會結束外層',
+        '```',
+        '````',
+        '## 二級',
+        '```js',
+        '# 未關閉圍欄內的假標題',
+      ].join('\n'),
+    )
+
+    expect(state.toc.value).toEqual([
+      { level: 1, text: '一級' },
+      { level: 2, text: '二級' },
+    ])
+  })
+
   it('依 heading index 平滑捲動並扣除固定 header offset', () => {
     document.body.innerHTML = '<div class="vditor-reset"><h1>一</h1><h2>二</h2></div>'
     const headings = document.querySelectorAll('h1, h2')

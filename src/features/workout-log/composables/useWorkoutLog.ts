@@ -555,10 +555,22 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
     isSessionManagerOpen.value = true
   }
 
+  // Manager 是共用、持續掛載的：每次開啟／關閉都算一個新的「場次世代」。送出等待期間若世代變了
+  // （使用者關閉並開了新場次），舊送出的結果不能關掉新場次的表單（M-006）
+  let sessionGeneration = 0
+  watch(
+    isSessionManagerOpen,
+    () => {
+      sessionGeneration += 1
+    },
+    { flush: 'sync' }, // 同步計數：送出當下擷取的世代必須已包含剛剛的開啟動作
+  )
+
   const handleSessionSubmit = async (data: CreateWorkoutLogData): Promise<void> => {
     if (isSubmitting.value) return
 
     isSubmitting.value = true
+    const submittedGeneration = sessionGeneration
     try {
       let isSuccess = false
       if (editingLog.value) {
@@ -568,6 +580,7 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
       }
 
       if (!isSuccess) return
+      if (submittedGeneration !== sessionGeneration) return
 
       isSessionManagerOpen.value = false
       editingLog.value = null

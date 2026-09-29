@@ -246,7 +246,14 @@ export function useBodyMetricPage(): UseBodyMetricPageReturn {
         if (networkDown) {
           const fallbackInput = buildOfflineInput(data)
           if (editingClientUuid.value) {
-            await syncCtx.updateOffline(editingClientUuid.value, fallbackInput)
+            const queued = await syncCtx.updateOffline(editingClientUuid.value, fallbackInput)
+            if (!queued) {
+              // 這筆由 API 顯示、尚未 pull 到本機鏡像：沒有寫入任何東西，保留表單讓使用者稍後重試（L-074）
+              ElMessage.error(
+                '目前連不上伺服器，且這筆紀錄尚未同步到本機，無法先存本機，請稍後再試',
+              )
+              return
+            }
           } else {
             await syncCtx.createOffline(fallbackInput)
           }
@@ -308,7 +315,13 @@ export function useBodyMetricPage(): UseBodyMetricPageReturn {
       return
     }
     if (networkDown) {
-      await syncCtx.deleteOffline(entry.clientUuid)
+      const queued = await syncCtx.deleteOffline(entry.clientUuid)
+      if (!queued) {
+        ElMessage.error(
+          '目前連不上伺服器，且這筆紀錄尚未同步到本機，無法排入待同步刪除，請稍後再試',
+        )
+        return
+      }
       ElMessage.warning('目前連不上伺服器，已排入待同步刪除')
     }
   }

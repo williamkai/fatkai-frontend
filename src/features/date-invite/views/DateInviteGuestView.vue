@@ -27,6 +27,7 @@ const {
   loadFailed,
   fetchView,
   submitResponse,
+  submitAttend,
   submitRsvp,
 } = useDateInviteGuestView(token)
 
@@ -131,14 +132,9 @@ function cancelCuteQuickEdit(): void {
 }
 
 async function handleSubmitAttend(): Promise<void> {
-  if (!selectedLocationId.value || selectedTimeSlots.value.length === 0) {
-    ElMessage.error('請選擇地點與至少一個時段')
-    return
-  }
-  await submitResponse({
-    attending: true,
-    selected_location_id: selectedLocationId.value,
-    selected_time_slots: selectedTimeSlots.value,
+  await submitAttend({
+    locationId: selectedLocationId.value,
+    timeSlots: selectedTimeSlots.value,
     message: guestMessage.value.trim() || null,
   })
 }

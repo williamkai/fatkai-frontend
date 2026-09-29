@@ -42,7 +42,15 @@ export function createMirrorTableHelpers<T extends { syncStatus: S }, S extends 
       // Dexie 的 UpdateSpec<T> 是依 T 的實際 key path 展開的 mapped type，泛型 T 在這裡
       // 沒有具體形狀可供編譯期展開索引，只能用型別斷言告訴它這是合法的 partial update——
       // 執行期行為跟各檔案改動前手刻的 `table.update(id, { syncStatus })` 完全相同。
-      await table.update(clientUuid, { syncStatus } as unknown as UpdateSpec<T>)
+      // 從 pending_delete 被擋成 blocked（例如 403）時記下原本的意圖，retryBlocked 才能重送刪除而不是
+      // 把刪除誤轉成更新（L-073）；轉成其他狀態時清掉標記
+      const existing = await table.get(clientUuid)
+      const blockedFrom =
+        (syncStatus as string) === 'blocked' &&
+        (existing?.syncStatus as string) === 'pending_delete'
+          ? 'pending_delete'
+          : undefined
+      await table.update(clientUuid, { syncStatus, blockedFrom } as unknown as UpdateSpec<T>)
     },
     upsertFromServer: async (record) => {
       await table.put(record)

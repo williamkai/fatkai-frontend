@@ -161,6 +161,46 @@ describe('TransactionFormDialog', () => {
     expect(wrapper.emitted('submit')?.[0]?.[1]).toBe(transaction.id)
   })
 
+  it('L-014：編輯時改了欄位但取消，再次開啟同一筆會還原成原始資料，不殘留未送出的修改', async () => {
+    const transaction = createFinanceTransaction({ amount: '100' as never })
+    const wrapper = mountDialog(transaction)
+    const model = formModel(wrapper)
+    model.amount = '999'
+
+    await wrapper.setProps({ modelValue: false })
+    await wrapper.setProps({ modelValue: true })
+
+    expect(formModel(wrapper).amount).toBe(String(transaction.amount))
+  })
+
+  it('L-016：分類 id 不在目前分類選項（例如已被刪除）時驗證失敗，不能送出', async () => {
+    const wrapper = mountDialog()
+    const rules = wrapper.getComponent({ name: 'ElForm' }).props('rules') as FormRules
+    const categoryRules = rules.category_id
+    const rule = Array.isArray(categoryRules) ? categoryRules[0] : categoryRules
+    const validator = rule?.validator
+    if (typeof validator !== 'function') throw new Error('Category validator is missing')
+    formModel(wrapper).transaction_type = 'expense'
+    const errors: Array<string | Error | undefined> = []
+
+    validator({}, 99999, (error?: string | Error): void => void errors.push(error), {}, {})
+    validator({}, null, (error?: string | Error): void => void errors.push(error), {}, {})
+
+    expect(String(errors[0])).toContain('請選擇分類')
+    expect(String(errors[1])).toContain('請選擇分類')
+  })
+
+  it('L-015：送出中整個表單停用，避免送出後欄位仍可修改；結束後恢復', async () => {
+    const wrapper = mountDialog()
+    expect(wrapper.getComponent({ name: 'ElForm' }).attributes('disabled')).not.toBe('true')
+
+    await wrapper.setProps({ loading: true })
+    expect(wrapper.getComponent({ name: 'ElForm' }).attributes('disabled')).toBe('true')
+
+    await wrapper.setProps({ loading: false })
+    expect(wrapper.getComponent({ name: 'ElForm' }).attributes('disabled')).not.toBe('true')
+  })
+
   it('編輯已封存帳戶的交易時顯示帳戶名稱而不是數字 id', () => {
     const transaction = createFinanceTransaction({
       account_id: 99,

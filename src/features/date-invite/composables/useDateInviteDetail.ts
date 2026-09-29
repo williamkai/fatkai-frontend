@@ -5,12 +5,14 @@ import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { dateInviteAPI } from '../api'
 import type {
   CreateGuestData,
+  DateInviteTimePeriod,
   FinalizeData,
   Invite,
   InviteLocationInput,
   UpdateInviteData,
   UpdateInviteLocationsData,
 } from '../types'
+import { buildGuestLink } from '../utils/guestToken'
 import { isAvailableRangeValid, isAwareIsoDateTime } from '../utils/inviteDateTime'
 
 export interface UseDateInviteDetailReturn {
@@ -27,6 +29,15 @@ export interface UseDateInviteDetailReturn {
   addInviteLocation: (data: InviteLocationInput) => Promise<boolean>
   removeInviteLocation: (inviteLocationId: number) => Promise<boolean>
   finalizeInvite: (data: FinalizeData) => Promise<boolean>
+  /** 定案表單送出：欄位未選齊時在這裡提示並回傳 false（回饋歸 composable，View 只傳表單狀態） */
+  submitFinalize: (form: FinalizeFormState) => Promise<boolean>
+  copyGuestLink: (token: string) => Promise<void>
+}
+
+export interface FinalizeFormState {
+  locationId: number | null
+  date: string | null
+  period: DateInviteTimePeriod | null
 }
 
 export function useDateInviteDetail(inviteId: number): UseDateInviteDetailReturn {
@@ -203,6 +214,28 @@ export function useDateInviteDetail(inviteId: number): UseDateInviteDetailReturn
 
   onMounted(() => fetchInvite())
 
+  const submitFinalize = async (form: FinalizeFormState): Promise<boolean> => {
+    if (!form.locationId || !form.date || !form.period) {
+      ElMessage.error('請選擇地點、日期與時段')
+      return false
+    }
+    return finalizeInvite({
+      location_id: form.locationId,
+      finalized_date: form.date,
+      finalized_period: form.period,
+    })
+  }
+
+  const copyGuestLink = async (token: string): Promise<void> => {
+    try {
+      await navigator.clipboard.writeText(buildGuestLink(window.location.origin, token))
+      ElMessage.success('連結已複製')
+    } catch {
+      // 剪貼簿權限被拒或環境不支援：提示使用者手動複製（不是需要上報的錯誤）
+      ElMessage.error('複製失敗，請手動複製')
+    }
+  }
+
   return {
     invite,
     isLoading,
@@ -216,5 +249,7 @@ export function useDateInviteDetail(inviteId: number): UseDateInviteDetailReturn
     addInviteLocation,
     removeInviteLocation,
     finalizeInvite,
+    submitFinalize,
+    copyGuestLink,
   }
 }

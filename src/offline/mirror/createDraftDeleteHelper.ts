@@ -10,16 +10,18 @@ import type { Table, UpdateSpec } from 'dexie'
 export function createDraftDeleteHelper<
   T extends { clientUuid: string; serverId: number | null; syncStatus: S },
   S extends string,
->(table: Table<T, string>, pendingDeleteStatus: S): (clientUuid: string) => Promise<void> {
-  return async function deleteDraft(clientUuid: string): Promise<void> {
+>(table: Table<T, string>, pendingDeleteStatus: S): (clientUuid: string) => Promise<boolean> {
+  /** 回傳這筆在本機鏡像是否存在（不存在時什麼都沒做，呼叫端不能當成已排入刪除） */
+  return async function deleteDraft(clientUuid: string): Promise<boolean> {
     const existing = await table.get(clientUuid)
-    if (!existing) return
+    if (!existing) return false
     if (existing.serverId == null) {
       await table.delete(clientUuid)
-      return
+      return true
     }
     // 同 createMirrorTableHelpers.ts 的說明：泛型 T 無法讓 Dexie 的 UpdateSpec<T> 在編譯期
     // 展開索引，用型別斷言表達合法的 partial update，執行期行為不變。
     await table.update(clientUuid, { syncStatus: pendingDeleteStatus } as unknown as UpdateSpec<T>)
+    return true
   }
 }

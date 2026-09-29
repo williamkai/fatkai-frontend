@@ -434,8 +434,15 @@ export function useCatalogLibraryPage<
       if (record?.serverId == null) return
       const url = await uploadImage(record.serverId, file)
       if (url) {
-        await options.updateImageUrl(record.clientUuid, url)
-        await refreshLocal()
+        // 圖片已上傳成功：本機鏡像寫入失敗（例如 IndexedDB 配額不足）不能讓整個操作拋出，
+        // 提示後下次同步會收斂（L-077）
+        try {
+          await options.updateImageUrl(record.clientUuid, url)
+          await refreshLocal()
+        } catch (mirrorError) {
+          console.warn('[useCatalogLibraryPage] 圖片已上傳，但本機鏡像更新失敗', mirrorError)
+          ElMessage.warning('圖片已上傳，但本機資料尚未更新，同步後會顯示')
+        }
       }
     } finally {
       uploadingItemId.value = null

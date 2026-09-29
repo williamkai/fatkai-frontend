@@ -15,6 +15,7 @@ import { useIsPwaStandalone } from '@/core/device/useIsPwaStandalone'
 import { useOnlineStatus } from '@/core/device/useOnlineStatus'
 import { isServerUnreachable } from '@/core/http/errors'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
+import { useAuthStore } from '@/stores/auth'
 import { useServerAvailabilityStore } from '@/stores/serverAvailability'
 import { useSyncSettingsStore } from '@/stores/syncSettings'
 import type { SystemModuleCode } from '@/core/types'
@@ -22,6 +23,8 @@ import type { SystemModuleCode } from '@/core/types'
 export interface MirrorSyncRecord {
   clientUuid: string
   serverId: number | null
+  /** 被擋成 blocked 之前的操作意圖（目前只有刪除需要保留），見 createMirrorTableHelpers.setStatus */
+  blockedFrom?: 'pending_delete'
 }
 
 export interface UseMirrorSyncPwaGatedConfig<T extends MirrorSyncRecord, S extends string> {
@@ -58,6 +61,7 @@ export function useMirrorSyncPwaGated<T extends MirrorSyncRecord, S extends stri
   const drafts = ref<T[]>([]) as Ref<T[]>
   const pendingCount = computed(() => drafts.value.length)
 
+  const authStore = useAuthStore()
   const syncSettingsStore = useSyncSettingsStore()
   const serverAvailabilityStore = useServerAvailabilityStore()
   const isSyncEnabled = computed(() => syncSettingsStore.isSyncEnabled(config.module))
@@ -78,6 +82,8 @@ export function useMirrorSyncPwaGated<T extends MirrorSyncRecord, S extends stri
   const syncNow = async (): Promise<void> => {
     if (isSyncing.value) return
     if (!shouldUseOnlinePath.value) return
+    // 執行層權限閘門（M-029）：撤權後同步偏好仍可能是開啟，沒有模組權限時本機草稿保留、不送同步 API
+    if (!authStore.hasModule(config.module)) return
 
     isSyncing.value = true
     try {
@@ -112,7 +118,13 @@ export function useMirrorSyncPwaGated<T extends MirrorSyncRecord, S extends stri
     if (!draft) return
     // S 在這裡是泛型參數，TS 無法從字面量推導它一定包含這兩個 union member；每個呼叫端的具體
     // SyncStatus 型別實際上都包含 pending_create/pending_update（跟改動前各檔案手刻的邏輯相同）。
-    const nextStatus = (draft.serverId == null ? 'pending_create' : 'pending_update') as S
+    const nextStatus = (
+      draft.blockedFrom === 'pending_delete'
+        ? 'pending_delete'
+        : draft.serverId == null
+          ? 'pending_create'
+          : 'pending_update'
+    ) as S
     await config.setStatus(clientUuid, nextStatus)
     await refreshDrafts()
     await syncNow()

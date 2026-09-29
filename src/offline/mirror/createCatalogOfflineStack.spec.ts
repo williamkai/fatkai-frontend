@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AppError, isServerUnreachable } from '@/core/http/errors'
 import { SystemModuleCode } from '@/core/types'
+import { useAuthStore } from '@/stores/auth'
 import { useSyncSettingsStore } from '@/stores/syncSettings'
 import type {
   FoodCatalogMirrorRecord,
@@ -520,6 +521,19 @@ describe('createCatalogOfflineStack', () => {
 
       await expect(state.syncNow()).resolves.toBeUndefined()
       expect(state.isSyncing.value).toBe(false)
+      unmount()
+    })
+
+    it('M-029：沒有模組權限時 syncNow 不推送也不拉取', async () => {
+      const stack = buildStack()
+      const { state, unmount } = mountSync(stack)
+      await flushPromises()
+      mocks.sync.mockClear()
+      useAuthStore().mergeSessionUser({ active_modules: [] })
+
+      await state.syncNow()
+
+      expect(mocks.sync).not.toHaveBeenCalled()
       unmount()
     })
 

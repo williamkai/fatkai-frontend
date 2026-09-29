@@ -27,4 +27,55 @@ describe('resolveCatalogScopeClientUuids', () => {
       ['my-fork', 'draft-mine'].sort(),
     )
   })
+
+  describe('L-075：creatorId 為 null 的已同步公開項目（系統內建、原建立者已刪除）屬公開集合，不是「我的」', () => {
+    const withSystemRow: CatalogScopeRecord[] = [
+      ...records,
+      {
+        clientUuid: 'system-public',
+        serverId: 80,
+        isPublic: true,
+        creatorId: null,
+        parentId: null,
+      },
+    ]
+
+    it.each<[CatalogScope, string[]]>([
+      ['mine', ['my-fork', 'my-old-public', 'draft-mine']],
+      [
+        'all',
+        [
+          'my-fork',
+          'forked-source',
+          'other-public',
+          'my-old-public',
+          'draft-mine',
+          'system-public',
+        ],
+      ],
+      ['smart', ['my-fork', 'other-public', 'my-old-public', 'draft-mine', 'system-public']],
+    ])('%s scope', (scope, expected) => {
+      expect([...resolveCatalogScopeClientUuids(withSystemRow, scope, 5)].sort()).toEqual(
+        expected.sort(),
+      )
+    })
+
+    it('系統項目已被我 fork 後，smart 不再列出來源，只留我的 fork', () => {
+      const forked: CatalogScopeRecord[] = [
+        ...withSystemRow,
+        {
+          clientUuid: 'fork-of-system',
+          serverId: 200,
+          isPublic: false,
+          creatorId: 5,
+          parentId: 80,
+        },
+      ]
+
+      const smart = [...resolveCatalogScopeClientUuids(forked, 'smart', 5)]
+
+      expect(smart).toContain('fork-of-system')
+      expect(smart).not.toContain('system-public')
+    })
+  })
 })

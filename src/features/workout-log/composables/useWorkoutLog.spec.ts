@@ -303,6 +303,26 @@ describe('useWorkoutLog', () => {
     unmount()
   })
 
+  it('M-006：舊場次送出等待期間使用者關閉並開了新場次，舊送出成功不能把新場次的 Manager 關掉', async () => {
+    const deferred = createDeferred<unknown>()
+    mocks.create.mockReturnValue(deferred.promise)
+    const { state, unmount } = mountWorkoutLog()
+    await flushPromises()
+    state.startWorkout()
+
+    const submitting = state.handleSessionSubmit(createPayload())
+    await flushPromises()
+    state.isSessionManagerOpen.value = false // 使用者關閉
+    await flushPromises()
+    state.handleQuickCreate('2026-07-25') // 再開新場次（有未保存內容）
+    await flushPromises()
+    deferred.resolve({ result: true, data: createLog() })
+    await submitting
+
+    expect(state.isSessionManagerOpen.value).toBe(true)
+    unmount()
+  })
+
   it('更新失敗時保留 Manager 與 editing log 供重試', async () => {
     const error = new Error('Update failed')
     mocks.update.mockRejectedValueOnce(error)

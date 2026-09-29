@@ -78,7 +78,15 @@ export function useCatalogLocalFirstCreate<TRecord extends CatalogLocalFirstReco
     if (imageFile && record.serverId != null) {
       // 上傳失敗由 uploadImage 自己提示；項目已建立，之後可在卡片上重新上傳
       const url = await options.uploadImage(record.parentId ?? record.serverId, imageFile)
-      if (url) await options.updateImageUrl(record.clientUuid, url)
+      if (url) {
+        try {
+          await options.updateImageUrl(record.clientUuid, url)
+        } catch (mirrorError) {
+          // 項目與圖片都已在伺服器建立成功，本機鏡像更新失敗不能讓建立回報失敗（L-077）
+          console.warn('[useCatalogLocalFirstCreate] 圖片已上傳，但本機鏡像更新失敗', mirrorError)
+          ElMessage.warning('圖片已上傳，但本機資料尚未更新，同步後會顯示')
+        }
+      }
     }
     return true
   }

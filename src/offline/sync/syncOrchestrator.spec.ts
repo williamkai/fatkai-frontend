@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto'
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { AppError } from '@/core/http/errors'
 import { SystemModuleCode } from '@/core/types'
 import { offlineDb } from '@/offline/storage/db'
 import { checkAndSyncAllModules, registerModuleSync } from '@/offline/sync/syncOrchestrator'
@@ -36,6 +37,8 @@ const mocks = vi.hoisted(() => ({
   pushFinanceGoal: vi.fn(),
   pushFinanceTransaction: vi.fn(),
   markServerAvailable: vi.fn(),
+  markServerUnavailable: vi.fn(),
+  hasModule: vi.fn<(module: SystemModuleCode) => boolean>(() => true),
 }))
 
 vi.mock('@/offline/sync/syncStatusApi', () => ({
@@ -45,7 +48,10 @@ vi.mock('@/core/device/useIsPwaStandalone', () => ({
   isPwaStandaloneNow: () => mocks.isPwaStandalone,
 }))
 vi.mock('@/stores/auth', () => ({
-  useAuthStore: () => ({ isLoggedIn: mocks.isLoggedIn }),
+  useAuthStore: () => ({
+    isLoggedIn: mocks.isLoggedIn,
+    hasModule: (module: SystemModuleCode) => mocks.hasModule(module),
+  }),
 }))
 vi.mock('@/stores/syncSettings', () => ({
   useSyncSettingsStore: () => ({ isSyncEnabled: mocks.isSyncEnabled }),
@@ -54,7 +60,7 @@ vi.mock('@/stores/serverAvailability', () => ({
   useServerAvailabilityStore: () => ({
     isServerAvailable: true,
     markServerAvailable: mocks.markServerAvailable,
-    markServerUnavailable: vi.fn(),
+    markServerUnavailable: mocks.markServerUnavailable,
   }),
 }))
 function statusResponse(overrides: Partial<SyncStatusResponse> = {}) {
@@ -224,6 +230,7 @@ describe('checkAndSyncAllModules', () => {
     mocks.isLoggedIn = true
     mocks.isPwaStandalone = true
     mocks.isSyncEnabled.mockReturnValue(true)
+    mocks.hasModule.mockReturnValue(true)
     mocks.listPending.mockResolvedValue([])
     mocks.runFullResync.mockResolvedValue(undefined)
     mocks.pushBodyMetric.mockResolvedValue({ networkDown: false })
@@ -260,6 +267,62 @@ describe('checkAndSyncAllModules', () => {
     await checkAndSyncAllModules()
 
     expect(mocks.syncDietLog).not.toHaveBeenCalled()
+  })
+
+  it('M-002：checkpoint API 因伺服器連不上失敗時標記伺服器不可用（讓 recovery timer 啟動），並把錯誤往外拋', async () => {
+    mocks.getStatus.mockRejectedValueOnce(
+      new AppError({ message: '服務不可用', code: 'SYS_UNAVAILABLE', status: 503, handled: true }),
+    )
+
+    await expect(checkAndSyncAllModules()).rejects.toMatchObject({ status: 503 })
+
+    expect(mocks.markServerUnavailable).toHaveBeenCalledTimes(1)
+  })
+
+  it('M-002：checkpoint API 的其他錯誤（例如 401）不標記伺服器不可用', async () => {
+    mocks.getStatus.mockRejectedValueOnce(
+      new AppError({ message: '未授權', code: 'AUTH_FAILED', status: 401, handled: true }),
+    )
+
+    await expect(checkAndSyncAllModules()).rejects.toBeDefined()
+
+    expect(mocks.markServerUnavailable).not.toHaveBeenCalled()
+  })
+
+  it('M-002：某模組推送回報 networkDown 時標記伺服器不可用、跳過該模組注定失敗的 pull，其餘模組照常', async () => {
+    mocks.pushDietLog.mockResolvedValueOnce({ networkDown: true })
+    mocks.getStatus.mockResolvedValueOnce(
+      statusResponse({
+        modules: [
+          { module: SystemModuleCode.DIET_LOG, latest_updated_at: '2026-07-30T00:00:00Z' },
+          { module: SystemModuleCode.WORKOUT_LOG, latest_updated_at: '2026-07-30T00:00:00Z' },
+        ],
+      }),
+    )
+
+    await checkAndSyncAllModules()
+
+    expect(mocks.markServerUnavailable).toHaveBeenCalledTimes(1)
+    expect(mocks.syncDietLog).not.toHaveBeenCalled()
+    expect(mocks.pushWorkoutLog).toHaveBeenCalledTimes(1)
+  })
+
+  it('M-029：目前沒有模組權限（撤權後）的模組不推送也不拉取，本機草稿保留', async () => {
+    mocks.hasModule.mockImplementation((module) => module !== SystemModuleCode.DIET_LOG)
+    mocks.getStatus.mockResolvedValueOnce(
+      statusResponse({
+        modules: [
+          { module: SystemModuleCode.DIET_LOG, latest_updated_at: '2026-07-30T00:00:00Z' },
+          { module: SystemModuleCode.WORKOUT_LOG, latest_updated_at: '2026-07-30T00:00:00Z' },
+        ],
+      }),
+    )
+
+    await checkAndSyncAllModules()
+
+    expect(mocks.pushDietLog).not.toHaveBeenCalled()
+    expect(mocks.syncDietLog).not.toHaveBeenCalled()
+    expect(mocks.pushWorkoutLog).toHaveBeenCalledTimes(1)
   })
 
   it('checkpoint API 打得通就標記伺服器可用，不管 result 是什麼', async () => {

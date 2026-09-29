@@ -13,7 +13,6 @@ import { useDateInviteDetail } from '../composables/useDateInviteDetail'
 import { useDateInviteEditor } from '../composables/useDateInviteEditor'
 import type { DateInviteTimePeriod, Guest, UpdateInviteData } from '../types'
 import { canRemoveGuest } from '../utils/guestRules'
-import { buildGuestLink } from '../utils/guestToken'
 
 const route = useRoute()
 const router = useRouter()
@@ -35,7 +34,8 @@ const {
   updateInviteLocations,
   addInviteLocation,
   removeInviteLocation,
-  finalizeInvite,
+  submitFinalize,
+  copyGuestLink,
 } = useDateInviteDetail(inviteId)
 // 候選地點的「新增」用同一支地點庫清單（跟建立任務時的下拉選項共用邏輯）
 const { locationOptions } = useDateInviteEditor()
@@ -44,19 +44,6 @@ const editDialogVisible = ref(false)
 async function handleUpdateInvite(data: UpdateInviteData): Promise<void> {
   const updated = await updateInvite(data)
   if (updated) editDialogVisible.value = false
-}
-
-function guestLink(token: string): string {
-  return buildGuestLink(window.location.origin, token)
-}
-
-async function copyGuestLink(token: string): Promise<void> {
-  try {
-    await navigator.clipboard.writeText(guestLink(token))
-    ElMessage.success('連結已複製')
-  } catch {
-    ElMessage.error('複製失敗，請手動複製')
-  }
 }
 
 function guestLabel(guest: Guest): string {
@@ -102,14 +89,10 @@ function disabledFinalizeDate(date: Date): boolean {
 }
 
 async function handleFinalize(): Promise<void> {
-  if (!finalizeForm.locationId || !finalizeForm.date || !finalizeForm.period) {
-    ElMessage.error('請選擇地點、日期與時段')
-    return
-  }
-  await finalizeInvite({
-    location_id: finalizeForm.locationId,
-    finalized_date: finalizeForm.date,
-    finalized_period: finalizeForm.period,
+  await submitFinalize({
+    locationId: finalizeForm.locationId,
+    date: finalizeForm.date,
+    period: finalizeForm.period,
   })
 }
 </script>

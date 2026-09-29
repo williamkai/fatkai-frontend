@@ -10,7 +10,11 @@ export interface UseDateInviteEditorReturn {
   isLoadingOptions: Ref<boolean>
   isSaving: Ref<boolean>
   fetchLocationOptions: () => Promise<void>
-  createInvite: (data: CreateInviteData) => Promise<Invite | null>
+  /** isCuteStepsValid：可愛風格的對話步驟編輯器目前是否有效（由 View 讀取元件狀態後傳入） */
+  createInvite: (
+    data: CreateInviteData,
+    options?: { isCuteStepsValid?: boolean },
+  ) => Promise<Invite | null>
 }
 
 export function useDateInviteEditor(): UseDateInviteEditorReturn {
@@ -30,8 +34,19 @@ export function useDateInviteEditor(): UseDateInviteEditorReturn {
     }
   }
 
-  const createInvite = async (data: CreateInviteData): Promise<Invite | null> => {
+  const createInvite = async (
+    data: CreateInviteData,
+    options: { isCuteStepsValid?: boolean } = {},
+  ): Promise<Invite | null> => {
     if (isSaving.value) return null
+    if (data.locations.length === 0) {
+      ElMessage.error('請至少勾選一個候選地點')
+      return null
+    }
+    if (data.style === 'cute' && options.isCuteStepsValid === false) {
+      ElMessage.error('請完成可愛風格的對話步驟設定')
+      return null
+    }
     if (
       !isAwareIsoDateTime(data.available_start_at) ||
       !isAwareIsoDateTime(data.available_end_at)

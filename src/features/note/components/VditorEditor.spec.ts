@@ -5,6 +5,8 @@ import VditorEditor from './VditorEditor.vue'
 
 const mocks = vi.hoisted(() => ({
   ctor: vi.fn(),
+  deferAfter: { value: false },
+  pendingAfters: [] as Array<() => void>,
   destroy: vi.fn(),
   getValue: vi.fn(),
   insertMD: vi.fn(),
@@ -25,7 +27,12 @@ vi.mock('vditor', () => ({
       this.vditor = { element }
       mocks.ctor(element, options)
       const callbacks = options as { after?: () => void }
-      queueMicrotask(() => callbacks.after?.())
+      if (mocks.deferAfter.value) {
+        // 模擬靜態資源尚未載入完成：after 由測試手動觸發（或永遠不觸發）
+        if (callbacks.after) mocks.pendingAfters.push(callbacks.after)
+      } else {
+        queueMicrotask(() => callbacks.after?.())
+      }
     }
 
     destroy(): void {
@@ -122,6 +129,8 @@ describe('VditorEditor', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    mocks.deferAfter.value = false
+    mocks.pendingAfters.length = 0
     vi.spyOn(console, 'warn').mockImplementation(mocks.warn)
     canUploadImages = ref(true)
     themeState = reactive({ isDark: false })
@@ -291,5 +300,56 @@ describe('VditorEditor', () => {
 
     expect(() => failingWrapper.unmount()).not.toThrow()
     expect(mocks.warn).toHaveBeenCalledWith('Vditor destroy failed:', expect.any(Error))
+  })
+
+  it('L-001：初始化尚未完成就卸載，不在半初始化狀態 destroy，等 after 觸發後才銷毀（且只銷毀一次）', async () => {
+    mocks.deferAfter.value = true
+    const wrapper = mountEditor()
+    await flushPromises()
+
+    wrapper.unmount()
+    expect(mocks.destroy).not.toHaveBeenCalled()
+
+    mocks.pendingAfters[0]?.()
+    expect(mocks.destroy).toHaveBeenCalledTimes(1)
+  })
+
+  describe('M-001：編輯器資源載入逾時', () => {
+    beforeEach(() => {
+      vi.useFakeTimers()
+      mocks.deferAfter.value = true
+    })
+
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('逾時仍未 ready 顯示載入失敗與重試；重試會重新初始化', async () => {
+      const wrapper = mountEditor()
+      await nextTick()
+      expect(wrapper.text()).not.toContain('編輯器載入失敗')
+
+      await vi.advanceTimersByTimeAsync(20_000)
+      expect(wrapper.text()).toContain('編輯器載入失敗')
+
+      const ctorCalls = mocks.ctor.mock.calls.length
+      await wrapper.get('[data-test="vditor-retry"]').trigger('click')
+      await nextTick()
+
+      expect(mocks.ctor.mock.calls.length).toBe(ctorCalls + 1)
+      expect(wrapper.text()).not.toContain('編輯器載入失敗')
+      wrapper.unmount()
+    })
+
+    it('在逾時前 ready 就不顯示失敗；卸載會清除計時器', async () => {
+      const wrapper = mountEditor()
+      await nextTick()
+      mocks.pendingAfters[0]?.()
+      await vi.advanceTimersByTimeAsync(20_000)
+      expect(wrapper.text()).not.toContain('編輯器載入失敗')
+
+      wrapper.unmount()
+      expect(vi.getTimerCount()).toBe(0)
+    })
   })
 })

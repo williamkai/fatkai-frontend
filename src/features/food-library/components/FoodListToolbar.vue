@@ -129,6 +129,7 @@ const handleToggleOrder = () => {
         <button
           type="button"
           class="p-2 text-gray-400 hover:text-indigo-600 transition-colors active:scale-90"
+          :aria-label="`切換排序方向（目前：${order === 'asc' ? '由低到高' : '由高到低'}）`"
           @click="handleToggleOrder"
         >
           <el-icon

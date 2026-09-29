@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { defineComponent, h, reactive, ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { BasePaginationStub, ElButtonStub, ElInputStub } from '../test/componentStubs'
+import { BasePaginationStub, ElButtonStub } from '../test/componentStubs'
 import { createAdminFile } from '../test/fixtures'
 import type { AdminFileItem, FileBoundStatus } from '../types'
 import AdminFileCard from '../components/AdminFileCard.vue'
@@ -89,13 +89,33 @@ function mountView(): ReturnType<typeof mount> {
         ElButton: ElButtonStub,
         ElDialog: true,
         ElIcon: true,
-        ElInput: ElInputStub,
+        ElInput: ElInputWithAppendStub,
         ElSegmented: createSegmentedStub(),
         ElTag: true,
       },
     },
   })
 }
+
+// 需要渲染 append slot（檔名搜尋按鈕在裡面），共用的 ElInputStub 只渲染單一 <input>
+const ElInputWithAppendStub = defineComponent({
+  name: 'ElInput',
+  inheritAttrs: false,
+  props: { modelValue: { type: String, default: '' } },
+  emits: ['update:modelValue'],
+  setup(props, { attrs, emit, slots }) {
+    return () =>
+      h('div', [
+        h('input', {
+          ...attrs,
+          value: props.modelValue,
+          onInput: (event: Event) =>
+            emit('update:modelValue', (event.target as HTMLInputElement).value),
+        }),
+        slots.append?.(),
+      ])
+  },
+})
 
 describe('AdminFileView', () => {
   beforeEach(() => {
@@ -115,6 +135,13 @@ describe('AdminFileView', () => {
 
     await wrapper.get('button[aria-label="刪除檔案 cover.png"]').trigger('click')
     expect(mocks.deleteFile).toHaveBeenCalledWith(file)
+  })
+
+  it('L-059：檔名搜尋按鈕（只有圖示）有 accessible name', () => {
+    setState()
+    const wrapper = mountView()
+
+    expect(wrapper.find('button[aria-label="搜尋檔名"]').exists()).toBe(true)
   })
 
   it('影片檔案以 video 呈現而非 img', () => {

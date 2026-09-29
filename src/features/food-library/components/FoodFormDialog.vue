@@ -250,6 +250,8 @@ const handleDialogClose = () => {
       <div class="mt-4">
         <button
           type="button"
+          :aria-expanded="showAdvanced"
+          aria-controls="food-advanced-nutrition"
           @click="showAdvanced = !showAdvanced"
           class="flex items-center gap-1 text-sm text-gray-500 font-bold hover:text-indigo-600 transition mb-3"
         >
@@ -261,6 +263,7 @@ const handleDialogClose = () => {
 
         <div
           v-show="showAdvanced"
+          id="food-advanced-nutrition"
           class="p-4 rounded-xl border border-gray-100 dark:border-zinc-700 grid grid-cols-2 gap-4 bg-white dark:bg-zinc-800"
         >
           <el-form-item label="糖 (Sugar)">

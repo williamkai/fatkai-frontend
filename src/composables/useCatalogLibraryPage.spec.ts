@@ -83,7 +83,12 @@ vi.mock('@/core/ui/confirmDelete', () => ({
 }))
 
 vi.mock('element-plus', () => ({
-  ElMessage: { success: mocks.messageSuccess, info: mocks.messageInfo, error: vi.fn() },
+  ElMessage: {
+    success: mocks.messageSuccess,
+    info: mocks.messageInfo,
+    error: vi.fn(),
+    warning: vi.fn(),
+  },
 }))
 
 function createRecord(overrides: Partial<TestRecord> = {}): TestRecord {
@@ -552,6 +557,21 @@ describe('useCatalogLibraryPage：本機優先模式的圖片上傳', () => {
     expect(page.deps.uploadImage).toHaveBeenCalledWith(44, expect.any(File))
     expect(page.deps.updateImageUrl).toHaveBeenCalledWith('uuid-1', 'https://cdn.example/new.png')
     expect(uploading.value).toBeNull()
+  })
+
+  it('L-077：圖片上傳成功但本機鏡像更新失敗時不拋出，且仍解除上傳中狀態', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const page = mountPage([createRecord({ clientUuid: 'uuid-1', serverId: 44 })])
+    await flushPromises()
+    page.deps.updateImageUrl.mockRejectedValueOnce(new Error('QuotaExceededError'))
+
+    await expect(
+      page.state.handleUploadImage(localIdOf('uuid-1'), new File(['x'], 'a.png')),
+    ).resolves.toBeUndefined()
+
+    expect(page.state.uploadingItemId.value).toBeNull()
+    expect(warnSpy).toHaveBeenCalled()
+    warnSpy.mockRestore()
   })
 
   it('上傳失敗（沒有 url）不 patch 本機鏡像，且仍清除上傳中的 id', async () => {

@@ -46,6 +46,8 @@ const avatarLabel = (member: ChatRoomMemberRead): string => (member.display_name
     <button
       type="button"
       class="w-full flex items-center justify-between p-4 text-left"
+      :aria-expanded="expanded"
+      aria-controls="chat-member-list"
       @click="expanded = !expanded"
     >
       <span class="text-sm font-bold text-gray-900 dark:text-white">
@@ -58,6 +60,7 @@ const avatarLabel = (member: ChatRoomMemberRead): string => (member.display_name
 
     <div
       v-if="expanded"
+      id="chat-member-list"
       class="relative border-t border-gray-100 dark:border-zinc-800 max-h-72 overflow-y-auto custom-scrollbar"
     >
       <BaseLoading :active="isLoading" />

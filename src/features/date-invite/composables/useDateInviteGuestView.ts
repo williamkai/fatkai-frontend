@@ -3,7 +3,13 @@ import type { Ref } from 'vue'
 import { AppError } from '@/core/http/errors'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { dateInviteGuestAPI } from '../api'
-import type { GuestResponseSubmitData, GuestRsvpData, GuestViewData } from '../types'
+import type { GuestResponseSubmitData, GuestRsvpData, GuestViewData, TimeSlot } from '../types'
+
+export interface GuestAttendForm {
+  locationId: number | null
+  timeSlots: TimeSlot[]
+  message: string | null
+}
 
 export interface UseDateInviteGuestViewReturn {
   viewData: Ref<GuestViewData | null>
@@ -14,6 +20,8 @@ export interface UseDateInviteGuestViewReturn {
   loadFailed: Ref<boolean>
   fetchView: () => Promise<void>
   submitResponse: (data: GuestResponseSubmitData) => Promise<boolean>
+  /** 出席表單送出：未選地點或時段時在這裡提示並回傳 false（回饋歸 composable，View 只傳表單狀態） */
+  submitAttend: (form: GuestAttendForm) => Promise<boolean>
   submitRsvp: (data: GuestRsvpData) => Promise<boolean>
 }
 
@@ -68,6 +76,19 @@ export function useDateInviteGuestView(token: string | null): UseDateInviteGuest
     }
   }
 
+  const submitAttend = async (form: GuestAttendForm): Promise<boolean> => {
+    if (!form.locationId || form.timeSlots.length === 0) {
+      ElMessage.error('請選擇地點與至少一個時段')
+      return false
+    }
+    return submitResponse({
+      attending: true,
+      selected_location_id: form.locationId,
+      selected_time_slots: form.timeSlots,
+      message: form.message,
+    })
+  }
+
   const submitRsvp = async (data: GuestRsvpData): Promise<boolean> => {
     if (token === null || isSubmitting.value) return false
     isSubmitting.value = true
@@ -98,6 +119,7 @@ export function useDateInviteGuestView(token: string | null): UseDateInviteGuest
     loadFailed,
     fetchView,
     submitResponse,
+    submitAttend,
     submitRsvp,
   }
 }

@@ -312,6 +312,26 @@ describe('useBodyMetricSync', () => {
     unmount()
   })
 
+  it('L-074：本機鏡像沒有這筆（例如剛由 API 顯示、尚未 pull 到本機）時，updateOffline／deleteOffline 回傳 false，讓呼叫端不要謊報已排隊', async () => {
+    const { state, unmount } = mountSync()
+    await flushPromises()
+
+    await expect(state.updateOffline('not-in-mirror', INPUT)).resolves.toBe(false)
+    await expect(state.deleteOffline('not-in-mirror')).resolves.toBe(false)
+    unmount()
+  })
+
+  it('L-074：本機有這筆時 updateOffline／deleteOffline 回傳 true', async () => {
+    const { state, unmount } = mountSync()
+    await flushPromises()
+    await state.createOffline(INPUT)
+    const clientUuid = state.drafts.value[0]?.clientUuid as string
+
+    await expect(state.updateOffline(clientUuid, INPUT)).resolves.toBe(true)
+    await expect(state.deleteOffline(clientUuid)).resolves.toBe(true)
+    unmount()
+  })
+
   it('isOnline 由 false 轉 true 時不會自動觸發同步（背景同步統一由 syncOrchestrator 負責）', async () => {
     isOnlineRef.value = false
     const { state, unmount } = mountSync()

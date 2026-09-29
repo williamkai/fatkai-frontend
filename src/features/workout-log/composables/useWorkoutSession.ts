@@ -239,6 +239,8 @@ export function useWorkoutSession(): UseWorkoutSessionReturn {
   }
 
   const resetSession = () => {
+    // 使進行中的 loadFromLog 失效：關閉／開新場次後，晚到的舊歷史資料不能填進新場次（M-006）
+    loadFromLogRequestId += 1
     stopTimer()
     title.value = '日常訓練'
     note.value = ''

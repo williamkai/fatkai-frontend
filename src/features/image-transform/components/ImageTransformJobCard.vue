@@ -22,7 +22,17 @@ const createdAtLabel = computed(
 </script>
 
 <template>
-  <BaseCard no-padding class="cursor-pointer" @click="emit('open', job.id)">
+  <!-- 整張卡片是唯一的開啟入口：需可聚焦並支援 Enter／Space（L-053） -->
+  <BaseCard
+    no-padding
+    class="cursor-pointer focus-visible:outline-2 focus-visible:outline-indigo-500"
+    role="button"
+    tabindex="0"
+    :aria-label="`開啟轉換紀錄 #${job.id}`"
+    @click="emit('open', job.id)"
+    @keydown.enter.self.prevent="emit('open', job.id)"
+    @keydown.space.self.prevent="emit('open', job.id)"
+  >
     <div class="aspect-square bg-gray-50 dark:bg-zinc-900">
       <ImageTransformPicture :url="thumbnailUrl" :alt="`轉換紀錄 #${job.id}`" fit="cover" />
     </div>

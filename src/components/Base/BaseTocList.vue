@@ -62,7 +62,8 @@ watch(
             <button
               v-if="item.hasChildren"
               type="button"
-              :aria-label="collapsedNodes.has(item.id) ? `展開${item.text}` : `收合${item.text}`"
+              :aria-label="`摺疊或展開${item.text}`"
+              :aria-expanded="!collapsedNodes.has(item.id)"
               @click="emit('toggle', item.id)"
               class="text-gray-400 hover:text-indigo-500 transition-transform"
               :class="{ '-rotate-90': collapsedNodes.has(item.id) }"

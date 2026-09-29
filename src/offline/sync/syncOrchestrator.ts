@@ -19,6 +19,7 @@ import { offlineDb } from '@/offline/storage/db'
 import { hasCompletedRepair } from '@/offline/sync/pullSyncCursor'
 import { syncStatusAPI, type SyncStatusItem } from '@/offline/sync/syncStatusApi'
 import { isPwaStandaloneNow } from '@/core/device/useIsPwaStandalone'
+import { isServerUnreachable } from '@/core/http/errors'
 
 export interface ModuleSyncSub {
   /** 本機 sync_meta 游標鍵 */
@@ -111,6 +112,9 @@ async function syncModuleIfNeeded(item: SyncStatusItem): Promise<void> {
 
   const syncSettingsStore = useSyncSettingsStore()
   if (!syncSettingsStore.isSyncEnabled(item.module)) return
+  // 執行層權限閘門（M-029）：同步偏好會持久化，撤權後仍可能是開啟；沒有這個模組的權限時資料只留本機，
+  // 不推送也不拉取（不能只靠 UI 隱藏入口）
+  if (!useAuthStore().hasModule(item.module)) return
 
   try {
     // 自我修復不看游標是否落後，每次都嘗試一次；游標已追上伺服器的裝置永遠不會走到下面的
@@ -118,7 +122,16 @@ async function syncModuleIfNeeded(item: SyncStatusItem): Promise<void> {
     await entry.ensureRepaired?.()
     // 伺服器永遠權威：本機異動先推上去，才比對 checkpoint、有更新才拉，避免拉下來的舊資料
     // 蓋掉剛推上去、鏡像裡還沒反映的內容。
-    await entry.pushPending()
+    const pushResult = await entry.pushPending()
+    // 推送回報連不上伺服器：標記不可用（讓既有的 recovery timer 啟動），並跳過注定失敗的 pull（M-002）
+    if (
+      typeof pushResult === 'object' &&
+      pushResult !== null &&
+      (pushResult as { networkDown?: boolean }).networkDown === true
+    ) {
+      useServerAvailabilityStore().markServerUnavailable()
+      return
+    }
     for (const sub of entry.subs) {
       if (await needsFullResync(sub)) continue
       const latestUpdatedAt = resolveLatestUpdatedAt(item, sub)
@@ -161,7 +174,14 @@ async function runCheckAndSyncAllModules(): Promise<void> {
   if (!authStore.isLoggedIn) return
   if (!isPwaStandaloneNow() && !hasPwaIndependentModule()) return
 
-  const res = await syncStatusAPI.getStatus()
+  let res: Awaited<ReturnType<typeof syncStatusAPI.getStatus>>
+  try {
+    res = await syncStatusAPI.getStatus()
+  } catch (error) {
+    // 啟動時伺服器暫時連不上：標記不可用，讓 useAppBootstrapSync 的 recovery timer 開始重試（M-002）
+    if (isServerUnreachable(error)) useServerAvailabilityStore().markServerUnavailable()
+    throw error
+  }
   // 打得到這支 checkpoint API 就代表伺服器連得上（見 stores/serverAvailability.ts）；不管業務結果
   // res.result 是什麼，HTTP 往返本身沒有拋出例外就足以證明連線恢復，讓其餘模組跟著切回線上路徑。
   useServerAvailabilityStore().markServerAvailable()

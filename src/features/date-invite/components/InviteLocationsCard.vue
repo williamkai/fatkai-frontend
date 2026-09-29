@@ -209,6 +209,7 @@ async function handleSave(): Promise<void> {
           <el-button
             v-if="editable"
             data-test="remove-location"
+            :aria-label="`移除候選地點：${loc.location.name}`"
             size="small"
             circle
             type="danger"

@@ -159,6 +159,19 @@ describe('ChatRoomMemberPanel', () => {
     expect(loadMore?.attributes('disabled')).toBeDefined()
   })
 
+  it('L-035：成員標題按鈕輸出 aria-expanded 並以 aria-controls 關聯成員區', async () => {
+    const wrapper = mountPanel({ members: [createChatRoomMember({ display_name: '小明' })] })
+    const toggle = wrapper.get('button')
+
+    expect(toggle.attributes('aria-expanded')).toBe('true')
+    const controlsId = toggle.attributes('aria-controls')
+    expect(controlsId).toBeTruthy()
+    expect(wrapper.find(`#${controlsId}`).exists()).toBe(true)
+
+    await toggle.trigger('click')
+    expect(wrapper.get('button').attributes('aria-expanded')).toBe('false')
+  })
+
   it('非房主：標題人數使用後端 total（已載入筆數不足時仍顯示完整人數）', () => {
     const wrapper = mountPanel({
       members: [createChatRoomMember({ user_id: 2 })],

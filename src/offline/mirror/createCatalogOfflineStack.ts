@@ -391,6 +391,7 @@ export function createCatalogOfflineStack<
     const { isPwaStandalone } = useIsPwaStandalone()
     const isSyncing = ref(false)
 
+    const authStore = useAuthStore()
     const syncSettingsStore = useSyncSettingsStore()
     const isSyncEnabled = computed(() => syncSettingsStore.isSyncEnabled(config.module))
     // 僅已安裝 PWA 才需要本機目錄快取，非 PWA 分頁一律視為已同步、不執行 pull（避免把伺服器資料
@@ -402,6 +403,8 @@ export function createCatalogOfflineStack<
     const syncNow = async (): Promise<void> => {
       if (isSyncing.value) return
       if (!shouldUseOnlinePath.value) return
+      // 執行層權限閘門（M-029）：撤權後同步偏好仍可能是開啟，沒有模組權限時本機草稿保留、不送同步 API
+      if (!authStore.hasModule(config.module)) return
 
       isSyncing.value = true
       try {

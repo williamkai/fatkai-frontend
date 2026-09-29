@@ -75,6 +75,43 @@ describe('useDateInviteGuestView', () => {
     mocks.getView.mockResolvedValue({ result: true, data: createGuestViewData() })
   })
 
+  describe('submitAttend（L-031：欄位驗證回饋歸 composable，不在 View）', () => {
+    it('未選地點或沒有時段：提示錯誤，不呼叫 API，回傳 false', async () => {
+      const { state, unmount } = mountGuestView('token-abc')
+      await flushPromises()
+
+      expect(
+        await state.submitAttend({
+          locationId: null,
+          timeSlots: [{ date: '2026-10-11', period: 'evening' }],
+          message: null,
+        }),
+      ).toBe(false)
+      expect(await state.submitAttend({ locationId: 5, timeSlots: [], message: null })).toBe(false)
+
+      expect(mocks.error).toHaveBeenCalledWith('請選擇地點與至少一個時段')
+      expect(mocks.submitResponse).not.toHaveBeenCalled()
+      unmount()
+    })
+
+    it('選齊後以出席 payload 送出', async () => {
+      mocks.submitResponse.mockResolvedValue({ result: true, data: createGuestViewData() })
+      const { state, unmount } = mountGuestView('token-abc')
+      await flushPromises()
+      const slots = [{ date: '2026-10-11', period: 'evening' as const }]
+
+      await state.submitAttend({ locationId: 5, timeSlots: slots, message: '好' })
+
+      expect(mocks.submitResponse).toHaveBeenCalledWith('token-abc', {
+        attending: true,
+        selected_location_id: 5,
+        selected_time_slots: slots,
+        message: '好',
+      })
+      unmount()
+    })
+  })
+
   describe('fetchView（掛載時自動觸發）', () => {
     it('成功：以 token 取得訪客視圖', async () => {
       const { state, unmount } = mountGuestView('token-abc')

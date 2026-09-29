@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { SystemModuleCode } from '@/core/types'
 import { useAuthStore } from '@/stores/auth'
+import { useServerAvailabilityStore } from '@/stores/serverAvailability'
 import { useSyncSettingsStore } from '@/stores/syncSettings'
 import SyncSettingsForm from './SyncSettingsForm.vue'
 
@@ -105,6 +106,28 @@ function createManualSyncState(): {
   }
 }
 
+function loginWithModules(modules: SystemModuleCode[]): void {
+  useAuthStore().loginSuccess({
+    user: {
+      id: 1,
+      user_uuid: 'u-1',
+      username: 'demo',
+      role_name: 'user',
+      nickname: null,
+      gender: 'M',
+      active_modules: modules,
+    },
+  } as never)
+}
+
+const SYNCABLE = [
+  SystemModuleCode.BODY_METRIC,
+  SystemModuleCode.DIET_LOG,
+  SystemModuleCode.WORKOUT_LOG,
+  SystemModuleCode.FOOD_LIB,
+  SystemModuleCode.EXERCISE_LIB,
+]
+
 describe('SyncSettingsForm', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -114,6 +137,7 @@ describe('SyncSettingsForm', () => {
     pinia.use(piniaPluginPersistedstate)
     createApp({ render: () => null }).use(pinia)
     setActivePinia(pinia)
+    loginWithModules(SYNCABLE) // 預設已有五個可同步模組的權限（無權限案例另測）
 
     mocks.useBodyMetricSync.mockReturnValue(createManualSyncState())
     mocks.useDietLogSync.mockReturnValue(createManualSyncState())
@@ -312,5 +336,48 @@ describe('SyncSettingsForm', () => {
     const button = wrapper.get('[data-test="sync-now-finance"]')
     expect(button.text()).toBe('同步中...')
     expect(button.attributes('disabled')).toBeDefined()
+  })
+
+  describe('M-029：沒有模組權限時不能同步（撤權後偏好仍可能是開啟）', () => {
+    it('沒有該模組權限：同步開關與「立即同步」都停用，並說明資料只留在本機', () => {
+      loginWithModules([SystemModuleCode.FOOD_LIB, SystemModuleCode.EXERCISE_LIB])
+      useSyncSettingsStore().setSyncEnabled(SystemModuleCode.DIET_LOG, true) // 撤權前開啟的偏好
+      const wrapper = mountForm()
+
+      expect(
+        wrapper.get(`[data-test="sync-now-${SystemModuleCode.DIET_LOG}"]`).attributes('disabled'),
+      ).toBeDefined()
+      expect(wrapper.findAll('[data-test="switch"]')[1]?.attributes('disabled')).toBeDefined()
+      expect(wrapper.text()).toContain('沒有此模組權限')
+      // 有權限的模組不受影響
+      expect(
+        wrapper.get(`[data-test="sync-now-${SystemModuleCode.FOOD_LIB}"]`).attributes('disabled'),
+      ).toBeUndefined()
+    })
+
+    it('沒有記帳理財權限時，即使偏好仍開啟也不顯示 Finance「立即同步」', () => {
+      loginWithModules(SYNCABLE)
+      useSyncSettingsStore().setSyncEnabled(SystemModuleCode.FINANCE, true)
+      const wrapper = mountForm()
+
+      expect(wrapper.find('[data-test="sync-now-finance"]').exists()).toBe(false)
+    })
+  })
+
+  it('L-004：已知伺服器連不上時「立即同步」停用並說明會自動重試，恢復後可再按', async () => {
+    useSyncSettingsStore().setSyncEnabled(SystemModuleCode.DIET_LOG, true)
+    const wrapper = mountForm()
+    const button = (): ReturnType<typeof wrapper.get> =>
+      wrapper.get(`[data-test="sync-now-${SystemModuleCode.DIET_LOG}"]`)
+    expect(button().attributes('disabled')).toBeUndefined()
+
+    useServerAvailabilityStore().markServerUnavailable()
+    await flushPromises()
+    expect(button().attributes('disabled')).toBeDefined()
+    expect(wrapper.text()).toContain('連不上伺服器')
+
+    useServerAvailabilityStore().markServerAvailable()
+    await flushPromises()
+    expect(button().attributes('disabled')).toBeUndefined()
   })
 })

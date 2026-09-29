@@ -142,8 +142,8 @@ describe('diet-log mirrorRepository', () => {
     expect(stored?.syncStatus).toBe('pending_delete')
   })
 
-  it('deleteDraft 對不存在的 clientUuid 為 no-op', async () => {
-    await expect(deleteDraft('missing')).resolves.toBeUndefined()
+  it('deleteDraft 對不存在的 clientUuid 為 no-op 並回傳 false（呼叫端不可當成已排入刪除）', async () => {
+    await expect(deleteDraft('missing')).resolves.toBe(false)
   })
 
   it('markSynced 原地把草稿標成 synced，帶入伺服器權威快照與營養素，不刪除該列', async () => {
