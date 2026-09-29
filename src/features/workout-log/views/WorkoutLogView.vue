@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatUtcIsoToLocalYmd } from '@/core/utils/date'
+import { toTpeCalendarDateYmd } from '@/core/utils/date'
 import { CUSTOM_LOG_LIST_PAGE_SIZE } from '../composables/useWorkoutLog'
 
 const {
@@ -134,7 +134,7 @@ const {
                 </h3>
                 <div class="flex items-center gap-2 text-xs text-gray-500 font-medium mt-1">
                   <el-icon><i-ep-calendar /></el-icon>
-                  <span>{{ formatUtcIsoToLocalYmd(log.start_time) }}</span>
+                  <span>{{ toTpeCalendarDateYmd(log.start_time) }}</span>
                   <span class="w-1 h-1 rounded-full bg-gray-300"></span>
                   <span>{{ log.sets.length }} 組動作</span>
                 </div>

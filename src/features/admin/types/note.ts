@@ -28,3 +28,22 @@ export interface AdminNoteReviewResult {
   id: number
   visibility: string
 }
+
+export interface AdminNoteReviewFile {
+  url: string
+  filename: string | null
+  file_type: string | null
+}
+
+/** 對齊後端 NoteAdminReviewDetailRead：待審筆記全文與全部附件，僅 Admin、僅 pending 狀態可取得。 */
+export interface AdminNoteReviewDetail {
+  id: number
+  user_id: number
+  author_nickname: string | null
+  title: string
+  content: string
+  tags: string[] | null
+  created_at: string
+  updated_at: string
+  images: AdminNoteReviewFile[]
+}

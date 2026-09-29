@@ -24,7 +24,7 @@ export interface UseDietLogSyncReturn extends UseMirrorSyncPwaGatedReturn<DietLo
     mealType: MealType
     servingCount: number
     food: FoodCatalogMirrorRecord
-  }) => Promise<void>
+  }) => Promise<string>
   updateOffline: (
     clientUuid: string,
     params: { recordAt: string; mealType: MealType; servingCount: number } & Partial<
@@ -64,8 +64,9 @@ export function useDietLogSync(): UseDietLogSyncReturn {
       snapshotUnit: food.servingUnit,
       ...nutrients,
     }
-    await createDraft(input)
+    const draft = await createDraft(input)
     await base.refreshDrafts()
+    return draft.clientUuid
   }
 
   const updateOffline: UseDietLogSyncReturn['updateOffline'] = async (clientUuid, params) => {

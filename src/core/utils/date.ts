@@ -69,6 +69,9 @@ export const toTpeCalendarDateYmd = (iso: string): string => {
   return `${year}-${month}-${day}`
 }
 
+/** 目前的 Asia/Taipei 曆日 YYYY-MM-DD；「今天」的判斷與後端一致，不受裝置時區影響。 */
+export const todayTpeYmd = (): string => toTpeCalendarDateYmd(new Date().toISOString())
+
 /**
  * 以本地曆日 `YYYY-MM-DD` 與鐘面 `HH:mm` 或 `HH:mm:ss` 組成本地瞬時，再輸出為 UTC ISO 字串。
  * 使用曆元建構子，避免無時區字串在各引擎 `Date.parse` 行為不一致。

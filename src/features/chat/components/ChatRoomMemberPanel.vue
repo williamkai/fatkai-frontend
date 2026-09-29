@@ -6,6 +6,10 @@ const props = withDefaults(
     members: ChatRoomMemberRead[]
     isLoading: boolean
     isOwner: boolean
+    /** 後端回傳的成員總數（房主含已封鎖；一般成員不含） */
+    total: number
+    hasMore: boolean
+    isLoadingMore: boolean
     onlineUserIds?: number[]
   }>(),
   { onlineUserIds: () => [] },
@@ -14,6 +18,7 @@ const props = withDefaults(
 const emit = defineEmits<{
   (e: 'kick', userId: number): void
   (e: 'unban', userId: number): void
+  (e: 'load-more'): void
 }>()
 
 const authStore = useAuthStore()
@@ -21,6 +26,11 @@ const expanded = ref(true)
 
 const activeMembers = computed(() => props.members.filter((member) => !member.is_banned))
 const bannedMembers = computed(() => props.members.filter((member) => member.is_banned))
+// 一般成員的 total 就是未封鎖人數；房主的 total 含已封鎖，尚有下一頁時只能確定已載入的下限
+const memberCountLabel = computed(() => {
+  if (!props.hasMore) return String(activeMembers.value.length)
+  return props.isOwner ? `${activeMembers.value.length}+` : String(props.total)
+})
 const onlineUserIdSet = computed(() => new Set(props.onlineUserIds))
 
 const canManage = (member: ChatRoomMemberRead): boolean =>
@@ -39,7 +49,7 @@ const avatarLabel = (member: ChatRoomMemberRead): string => (member.display_name
       @click="expanded = !expanded"
     >
       <span class="text-sm font-bold text-gray-900 dark:text-white">
-        成員（{{ activeMembers.length }}）
+        成員（{{ memberCountLabel }}）
       </span>
       <el-icon class="text-gray-400 transition-transform" :class="{ 'rotate-180': expanded }">
         <i-ep-arrow-down />
@@ -131,6 +141,20 @@ const avatarLabel = (member: ChatRoomMemberRead): string => (member.display_name
             </li>
           </ul>
         </template>
+
+        <div
+          v-if="hasMore"
+          class="px-4 py-3 text-center border-t border-gray-100 dark:border-zinc-800"
+        >
+          <button
+            type="button"
+            class="text-xs text-indigo-500 hover:text-indigo-600 disabled:opacity-50"
+            :disabled="isLoadingMore"
+            @click="emit('load-more')"
+          >
+            {{ isLoadingMore ? '載入中…' : '載入更多' }}
+          </button>
+        </div>
       </template>
     </div>
   </BaseCard>

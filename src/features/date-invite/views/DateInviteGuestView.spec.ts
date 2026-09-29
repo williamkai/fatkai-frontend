@@ -8,6 +8,7 @@ import type { UseDateInviteGuestViewReturn } from '../composables/useDateInviteG
 import DateInviteGuestView from './DateInviteGuestView.vue'
 
 const mocks = vi.hoisted(() => ({
+  consumeGuestToken: vi.fn(() => 'test-token'),
   error: vi.fn(),
   useDateInviteGuestView: vi.fn(),
 }))
@@ -16,8 +17,8 @@ vi.mock('../composables/useDateInviteGuestView', () => ({
   useDateInviteGuestView: mocks.useDateInviteGuestView,
 }))
 
-vi.mock('vue-router', () => ({
-  useRoute: () => ({ params: { token: 'test-token' } }),
+vi.mock('../utils/guestToken', () => ({
+  consumeGuestToken: mocks.consumeGuestToken,
 }))
 
 vi.mock('element-plus', () => ({
@@ -33,9 +34,17 @@ const BaseCardStub = defineComponent({
 
 const BaseEmptyStateStub = defineComponent({
   name: 'BaseEmptyState',
-  props: { title: String, description: String },
-  setup(props) {
-    return () => h('div', { 'data-test': 'empty' }, [props.title, props.description])
+  props: { title: String, description: String, actionLabel: String },
+  emits: ['action'],
+  setup(props, { emit }) {
+    return () =>
+      h('div', { 'data-test': 'empty' }, [
+        props.title,
+        props.description,
+        props.actionLabel
+          ? h('button', { 'data-test': 'empty-action', onClick: () => emit('action') })
+          : null,
+      ])
   },
 })
 
@@ -119,6 +128,7 @@ function createState(
     isLoading: ref(false),
     isSubmitting: ref(false),
     notFound: ref(false),
+    loadFailed: ref(false),
     fetchView: vi.fn(async (): Promise<void> => undefined),
     submitResponse: vi.fn(async (): Promise<boolean> => true),
     submitRsvp: vi.fn(async (): Promise<boolean> => true),
@@ -141,6 +151,15 @@ describe('DateInviteGuestView', () => {
     const wrapper = mountView(state)
 
     expect(wrapper.get('[data-test="empty"]').text()).toContain('邀請連結無效')
+  })
+
+  it('L-030：連結有效但載入失敗時顯示錯誤狀態並可重試，不是空白頁', async () => {
+    const state = createState({ loadFailed: ref(true) })
+    const wrapper = mountView(state)
+
+    expect(wrapper.get('[data-test="empty"]').text()).toContain('載入失敗')
+    await wrapper.get('[data-test="empty-action"]').trigger('click')
+    expect(state.fetchView).toHaveBeenCalledTimes(1)
   })
 
   it('view 為 expired 時顯示邀請已過期的空狀態', () => {

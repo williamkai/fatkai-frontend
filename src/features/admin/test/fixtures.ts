@@ -4,6 +4,7 @@ import type {
   AdminFileItem,
   AdminFoodItem,
   AdminNoteListItem,
+  AdminNoteReviewDetail,
   AdminUserItem,
   GenerationParams,
   ImageTransformModelInventory,
@@ -82,6 +83,23 @@ export function createAdminNoteListItem(
     cover_image_url: null,
     created_at: '2026-07-25T00:00:00Z',
     id: 1,
+    tags: ['筆記'],
+    title: '申請公開的筆記',
+    updated_at: '2026-07-25T00:00:00Z',
+    user_id: 42,
+    ...overrides,
+  }
+}
+
+export function createAdminNoteReviewDetail(
+  overrides: Partial<AdminNoteReviewDetail> = {},
+): AdminNoteReviewDetail {
+  return {
+    author_nickname: '申請者暱稱',
+    content: '# 標題\n\n完整的 Markdown 內容',
+    created_at: '2026-07-25T00:00:00Z',
+    id: 1,
+    images: [],
     tags: ['筆記'],
     title: '申請公開的筆記',
     updated_at: '2026-07-25T00:00:00Z',

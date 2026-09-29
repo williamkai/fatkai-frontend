@@ -95,12 +95,15 @@ async function markRepairCompleted(metaKey: string): Promise<void> {
 
 export type ApplyItemOutcome = 'applied' | 'skipped-local-pending' | 'skipped-unresolved'
 
-export interface PagedPullSyncConfig<TItem extends { updated_at: string }> {
+export interface PagedPullSyncConfig<TItem extends { id: number; updated_at: string }> {
   /** `offlineDb.syncMeta` 的游標鍵，同時也是互斥鎖與修復標記的鍵 */
   metaKey: string
   perPage?: number
+  /** 第一頁：`since` = 已存游標（或 undefined），不帶 `after_id`，走 offset 分頁；
+   *  第二頁起：`since` / `after_id` = 上一頁最後一筆的 `updated_at` / `id`，`page` 固定 1（keyset，R-034）。 */
   fetchPage: (params: {
     since?: string
+    after_id?: number
     page: number
     per_page: number
   }) => Promise<ApiResponse<PaginatedData<TItem>>>
@@ -117,19 +120,27 @@ export interface PagedPullSync {
 
 /** 建立一個 Pull sync 子資源的分頁游標邏輯；行為見檔案開頭說明與
  *  docs/code-review/current.md「M-FS-01 修復提案與交接計畫」A2／A4／A5。 */
-export function createPagedPullSync<TItem extends { updated_at: string }>(
+export function createPagedPullSync<TItem extends { id: number; updated_at: string }>(
   config: PagedPullSyncConfig<TItem>,
 ): PagedPullSync {
   const perPage = config.perPage ?? 100
 
   async function runRound(forceFull: boolean): Promise<void> {
     const since = forceFull ? undefined : await readCursor(config.metaKey)
-    let page = 1
+    // 第一頁沿用已存游標；第二頁起改用 (updated_at, id) keyset，避免翻頁途中已讀資料被更新導致
+    // offset 位移、後面的資料被永久跳過（後端 known-design §60）。
+    let requestSince = since
+    let afterId: number | undefined
     let latest: string | null = null
     let incomplete = false
 
     for (;;) {
-      const res = await config.fetchPage({ since, page, per_page: perPage })
+      const res = await config.fetchPage({
+        since: requestSince,
+        ...(afterId !== undefined ? { after_id: afterId } : {}),
+        page: 1,
+        per_page: perPage,
+      })
       if (!res.result || !res.data) {
         incomplete = true
         break
@@ -148,7 +159,9 @@ export function createPagedPullSync<TItem extends { updated_at: string }>(
       }
 
       if (items.length < perPage) break
-      page += 1
+      const last = items[items.length - 1]!
+      requestSince = last.updated_at
+      afterId = last.id
     }
 
     if (incomplete) {

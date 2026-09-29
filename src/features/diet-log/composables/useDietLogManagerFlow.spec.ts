@@ -326,6 +326,31 @@ describe('useDietLogManagerFlow', () => {
     manager.unmount()
   })
 
+  it('M-005：送出期間新加入籃子的項目，成功後只移除已送出的，不被一併清掉', async () => {
+    const deferred = createDeferred<boolean>()
+    const createBatchLog = vi.fn(() => deferred.promise)
+    const manager = mountManager(createBatchLog, vi.fn().mockResolvedValue(undefined))
+    manager.state.openAddDialog('lunch')
+    await flushPromises()
+    const submitted = createBasketItem()
+    manager.basket.value = [submitted]
+    mocks.clearBasket.mockClear()
+    mocks.removeFromBasket.mockClear()
+    mocks.removeFromBasket.mockImplementation((index: number) => {
+      manager.basket.value = (manager.basket.value ?? []).filter((_, i) => i !== index)
+    })
+
+    const saving = manager.state.handleBatchSave()
+    const lateItem = createBasketItem({ food_item_id: 2 })
+    manager.basket.value = [...manager.basket.value, lateItem]
+    deferred.resolve(true)
+    await saving
+
+    expect(mocks.clearBasket).not.toHaveBeenCalled()
+    expect(manager.basket.value).toEqual([lateItem])
+    manager.unmount()
+  })
+
   it('批次失敗時保留 Drawer 與 Basket 供重試', async () => {
     const createBatchLog = vi.fn().mockResolvedValue(false)
     const onSuccess = vi.fn()

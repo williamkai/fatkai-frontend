@@ -45,7 +45,7 @@ import {
 } from './goalRepository'
 import {
   listPending as listPendingTransactions,
-  markSynced as markTransactionSynced,
+  markSyncedIfUnchanged as markTransactionSyncedIfUnchanged,
   removeRecord as removeTransactionRecord,
   setStatus as setTransactionStatus,
 } from './transactionRepository'
@@ -454,6 +454,13 @@ export async function pushGoalDraft(draft: FinanceGoalMirrorRecord): Promise<Goa
         client_uuid: draft.clientUuid,
       })
       if (!res.result || !res.data) return 'skip'
+      // GoalCreate 沒有 status 欄位，新建一律是 active；本機已封存的目標必須補一次 PATCH，
+      // 否則會被悄悄復活。補 PATCH 未成功就不標成已同步，下次重送（create 以 client_uuid 冪等）
+      // 會拿到同一筆目標並再補一次。
+      if (draft.status === 'archived') {
+        const archiveRes = await financeGoalAPI.update(res.data.id, { status: 'archived' })
+        if (!archiveRes.result) return 'skip'
+      }
       await markGoalSynced(draft.clientUuid, res.data.id)
       return 'ok'
     }
@@ -569,7 +576,7 @@ export async function pushTransactionDraft(
         client_uuid: draft.clientUuid,
       })
       if (!res.result || !res.data) return 'skip'
-      await markTransactionSynced(draft.clientUuid, res.data.id)
+      await markTransactionSyncedIfUnchanged(draft, res.data.id)
       return 'ok'
     }
 
@@ -590,7 +597,7 @@ export async function pushTransactionDraft(
         category_id: categoryId,
       })
       if (!res.result || !res.data) return 'skip'
-      await markTransactionSynced(draft.clientUuid, res.data.id)
+      await markTransactionSyncedIfUnchanged(draft, res.data.id)
       return 'ok'
     }
 

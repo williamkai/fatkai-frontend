@@ -7,6 +7,8 @@ import AdminNoteReviewQueue from './AdminNoteReviewQueue.vue'
 
 const mocks = vi.hoisted(() => ({
   approveNote: vi.fn(),
+  closeDetail: vi.fn(),
+  openDetail: vi.fn(),
   changePage: vi.fn(),
   createState: vi.fn(),
   rejectNote: vi.fn(),
@@ -23,7 +25,12 @@ function setState(
   mocks.createState.mockReturnValue({
     approveNote: mocks.approveNote,
     changePage: mocks.changePage,
+    closeDetail: mocks.closeDetail,
+    detail: ref(null),
+    isDetailVisible: ref(false),
     isLoading: ref(false),
+    isLoadingDetail: ref(false),
+    openDetail: mocks.openDetail,
     isReviewing: ref(isReviewing),
     list: ref([note]),
     queryParams: reactive({ page: 1, per_page: 20 }),
@@ -40,6 +47,7 @@ function mountView(note = createAdminNoteListItem()): ReturnType<typeof mount> {
         BaseEmptyState: true,
         BaseLoading: true,
         BasePagination: BasePaginationStub,
+        AdminNoteReviewDetailDialog: true,
         ElIcon: true,
         ElTable: SlotStub,
         ElTableColumn: createTableColumnStub(note),
@@ -94,5 +102,14 @@ describe('AdminNoteReviewQueue', () => {
     await wrapper.get('[data-test="pagination"]').trigger('click')
 
     expect(mocks.changePage).toHaveBeenCalledWith(2)
+  })
+
+  it('「查看全文」按鈕委派 composable 開啟全文對話框', async () => {
+    setState()
+    const wrapper = mountView()
+
+    await wrapper.get('button[aria-label="查看《申請公開的筆記》全文"]').trigger('click')
+
+    expect(mocks.openDetail).toHaveBeenCalledWith(1)
   })
 })

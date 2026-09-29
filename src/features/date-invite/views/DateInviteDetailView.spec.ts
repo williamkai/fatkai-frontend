@@ -177,11 +177,27 @@ function createGuest(overrides: Partial<Guest> = {}): Guest {
   }
 }
 
+const BaseEmptyStateStub = defineComponent({
+  name: 'BaseEmptyState',
+  props: { title: String, description: String, actionLabel: String },
+  emits: ['action'],
+  setup(props, { emit }) {
+    return () =>
+      h('div', [
+        h('p', props.title),
+        props.actionLabel
+          ? h('button', { onClick: () => emit('action') }, props.actionLabel)
+          : null,
+      ])
+  },
+})
+
 function mountView(): ReturnType<typeof mount> {
   return mount(DateInviteDetailView, {
     global: {
       stubs: {
         BaseCard: PassthroughStub,
+        BaseEmptyState: BaseEmptyStateStub,
         BaseLoading: true,
         BasePageHeader: PassthroughStub,
         DateInviteEditDialog: DateInviteEditDialogStub,
@@ -230,6 +246,25 @@ describe('DateInviteDetailView', () => {
       createInvite: vi.fn(),
     })
     useDetailState(createInvite())
+  })
+
+  it('L-024：載入失敗（invite 為 null）時顯示錯誤狀態，可重試並返回列表，不是空白頁', async () => {
+    const fetchInvite = vi.fn()
+    mocks.useDateInviteDetail.mockReturnValue({
+      invite: ref(null),
+      isLoading: ref(false),
+      isSaving: ref(false),
+      loadFailed: ref(true),
+      fetchInvite,
+    })
+    const wrapper = mountView()
+
+    expect(wrapper.text()).toContain('載入失敗')
+    const buttons = wrapper.findAll('button')
+    await buttons.find((b) => b.text() === '重新載入')?.trigger('click')
+    expect(fetchInvite).toHaveBeenCalledTimes(1)
+    await buttons.find((b) => b.text().includes('返回約會邀請列表'))?.trigger('click')
+    expect(mocks.push).toHaveBeenCalledWith({ name: 'DateInviteHome' })
   })
 
   it('沿用詳情資料開啟 Dialog，儲存時只呼叫 update，不切換路由', async () => {
@@ -363,6 +398,43 @@ describe('DateInviteDetailView', () => {
       expect(wrapper.text()).toContain('2026-10-10 晚上；')
     })
 
+    it('Q-004：定案後已回覆或已確認的受邀者不可移除（按鈕停用）；其餘狀態照常', () => {
+      useDetailState(
+        createInvite('finalized', {
+          guests: [
+            createGuest({ id: 1, status: 'responded' }),
+            createGuest({ id: 2, status: 'confirmed' }),
+            createGuest({ id: 3, status: 'pending' }),
+            createGuest({ id: 4, status: 'withdrawn' }),
+          ],
+        }),
+      )
+      const wrapper = mountView()
+      const removeButtons = wrapper.findAll('button').filter((b) => b.text() === '移除')
+
+      expect(removeButtons.map((b) => b.attributes('disabled') !== undefined)).toEqual([
+        true,
+        true,
+        false,
+        false,
+      ])
+    })
+
+    it('Q-004：收集回覆中（open）時所有受邀者都可移除', () => {
+      useDetailState(
+        createInvite('open', {
+          guests: [
+            createGuest({ id: 1, status: 'responded' }),
+            createGuest({ id: 2, status: 'confirmed' }),
+          ],
+        }),
+      )
+      const wrapper = mountView()
+      const removeButtons = wrapper.findAll('button').filter((b) => b.text() === '移除')
+
+      expect(removeButtons.every((b) => b.attributes('disabled') === undefined)).toBe(true)
+    })
+
     it('已回覆但沒有時段時顯示「未選時段」，找不到地點時顯示「未知地點」', () => {
       useDetailState(
         createInvite('open', {
@@ -415,7 +487,7 @@ describe('DateInviteDetailView', () => {
       await wrapper.vm.$nextTick()
 
       expect(mocks.writeText).toHaveBeenCalledWith(
-        `${window.location.origin}/date-invites/guest/abc-token`,
+        `${window.location.origin}/date-invites/guest#tk=abc-token`,
       )
       expect(mocks.success).toHaveBeenCalledWith('連結已複製')
     })

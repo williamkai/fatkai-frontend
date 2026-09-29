@@ -61,6 +61,8 @@ export function useRegistrationFlow(): UseRegistrationFlowReturn {
             roundButton: true,
           },
         )
+          // Dialog 也可以用 X／Esc／點遮罩關閉（reject）：註冊已經成功，不論怎麼關閉都要前往登入頁
+          .catch(() => undefined)
         void router.push('/login')
       } else {
         registerForm.password = ''

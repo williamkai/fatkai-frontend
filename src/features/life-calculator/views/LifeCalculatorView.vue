@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatDateLocal } from '@/core/utils/date'
 import { useLifeCalculatorGranularity } from '../composables/useLifeCalculatorGranularity'
 import { useLifeCalculatorPeople } from '../composables/useLifeCalculatorPeople'
 import { useLifeGoals } from '../composables/useLifeGoals'
@@ -316,7 +317,7 @@ function goalStatusOption(
           >
             <p class="text-xs text-gray-500 dark:text-gray-400">預計終點</p>
             <p class="mt-1 text-xl font-bold text-purple-600 dark:text-purple-400">
-              {{ stats.expectedEndDate.toISOString().slice(0, 10) }}
+              {{ formatDateLocal(stats.expectedEndDate) }}
             </p>
           </div>
         </div>

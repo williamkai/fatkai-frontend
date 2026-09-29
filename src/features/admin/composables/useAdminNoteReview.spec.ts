@@ -1,7 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h, reactive, ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { createAdminNoteListItem } from '../test/fixtures'
+import { createAdminNoteListItem, createAdminNoteReviewDetail } from '../test/fixtures'
 import { useAdminNoteReview, type UseAdminNoteReviewReturn } from './useAdminNoteReview'
 
 const mocks = vi.hoisted(() => ({
@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   confirm: vi.fn(),
   error: vi.fn(),
   fetchData: vi.fn(),
+  getPending: vi.fn(),
   reject: vi.fn(),
   showComposableApiErrorToast: vi.fn(),
   success: vi.fn(),
@@ -28,6 +29,7 @@ vi.mock('@/core/ui/appErrorFeedback', () => ({
 vi.mock('../api', () => ({
   adminNoteAPI: {
     approve: mocks.approve,
+    getPending: mocks.getPending,
     list: vi.fn(),
     reject: mocks.reject,
   },
@@ -181,5 +183,117 @@ describe('useAdminNoteReview', () => {
 
     expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(error, '核准失敗')
     unmount()
+  })
+
+  describe('查看全文（L-050）', () => {
+    it('openDetail 取得待審筆記全文並開啟對話框', async () => {
+      const detail = createAdminNoteReviewDetail({ id: 7, content: '# 全文' })
+      mocks.getPending.mockResolvedValueOnce({ result: true, data: detail })
+      const { state, unmount } = mountAdminNoteReview()
+      await flushPromises()
+
+      await state.openDetail(7)
+
+      expect(mocks.getPending).toHaveBeenCalledWith(7)
+      expect(state.detail.value).toEqual(detail)
+      expect(state.isDetailVisible.value).toBe(true)
+      expect(state.isLoadingDetail.value).toBe(false)
+      unmount()
+    })
+
+    it('result false 時顯示後端訊息，不開啟對話框', async () => {
+      mocks.getPending.mockResolvedValueOnce({ result: false, message: '筆記不在審核中' })
+      const { state, unmount } = mountAdminNoteReview()
+      await flushPromises()
+
+      await state.openDetail(7)
+
+      expect(mocks.error).toHaveBeenCalledWith('筆記不在審核中')
+      expect(state.isDetailVisible.value).toBe(false)
+      expect(state.detail.value).toBeNull()
+      unmount()
+    })
+
+    it('API 拋錯時走共用錯誤提示，不開啟對話框', async () => {
+      const error = new Error('boom')
+      mocks.getPending.mockRejectedValueOnce(error)
+      const { state, unmount } = mountAdminNoteReview()
+      await flushPromises()
+
+      await state.openDetail(7)
+
+      expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(error, '載入筆記全文失敗')
+      expect(state.isDetailVisible.value).toBe(false)
+      unmount()
+    })
+
+    it('連續開啟兩篇：較早的回應較晚到達時不會覆蓋最新一篇', async () => {
+      const older = createDeferred<unknown>()
+      const newer = createDeferred<unknown>()
+      mocks.getPending.mockReturnValueOnce(older.promise).mockReturnValueOnce(newer.promise)
+      const { state, unmount } = mountAdminNoteReview()
+      await flushPromises()
+
+      const first = state.openDetail(1)
+      const second = state.openDetail(2)
+      newer.resolve({ result: true, data: createAdminNoteReviewDetail({ id: 2 }) })
+      await second
+      older.resolve({ result: true, data: createAdminNoteReviewDetail({ id: 1 }) })
+      await first
+
+      expect(state.detail.value?.id).toBe(2)
+      unmount()
+    })
+
+    it('closeDetail 關閉並清空內容', async () => {
+      mocks.getPending.mockResolvedValueOnce({
+        result: true,
+        data: createAdminNoteReviewDetail({ id: 7 }),
+      })
+      const { state, unmount } = mountAdminNoteReview()
+      await flushPromises()
+      await state.openDetail(7)
+
+      state.closeDetail()
+
+      expect(state.isDetailVisible.value).toBe(false)
+      expect(state.detail.value).toBeNull()
+      unmount()
+    })
+
+    it('在全文對話框中核准成功後自動關閉對話框，並回傳是否成功', async () => {
+      mocks.getPending.mockResolvedValueOnce({
+        result: true,
+        data: createAdminNoteReviewDetail({ id: 1 }),
+      })
+      const { state, unmount } = mountAdminNoteReview()
+      await flushPromises()
+      await state.openDetail(1)
+
+      const ok = await state.approveNote(1)
+
+      expect(ok).toBe(true)
+      expect(state.isDetailVisible.value).toBe(false)
+      unmount()
+    })
+
+    it('核准失敗時保留對話框並回傳 false；駁回取消回傳 false', async () => {
+      mocks.getPending.mockResolvedValueOnce({
+        result: true,
+        data: createAdminNoteReviewDetail({ id: 1 }),
+      })
+      mocks.approve.mockResolvedValueOnce({ result: false, message: '失敗' })
+      const { state, unmount } = mountAdminNoteReview()
+      await flushPromises()
+      await state.openDetail(1)
+
+      expect(await state.approveNote(1)).toBe(false)
+      expect(state.isDetailVisible.value).toBe(true)
+
+      mocks.confirm.mockRejectedValueOnce('cancel')
+      expect(await state.rejectNote(1)).toBe(false)
+      expect(state.isDetailVisible.value).toBe(true)
+      unmount()
+    })
   })
 })

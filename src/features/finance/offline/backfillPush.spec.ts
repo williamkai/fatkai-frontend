@@ -7,6 +7,7 @@ import { backfillPushToServer } from './backfillPush'
 import { createBudget } from './budgetRepository'
 import { createCategory } from './categoryRepository'
 import { createGoal } from './goalRepository'
+import { createTransaction } from './transactionRepository'
 
 const mocks = vi.hoisted(() => ({
   accountCreate: vi.fn(),
@@ -158,6 +159,80 @@ describe('backfillPushToServer', () => {
     expect(result.pushedBudgets).toBe(0)
     expect(result.failed).toBe(2) // 分類本身 1 筆 + 引用它的預算 1 筆
     expect(mocks.budgetCreate).not.toHaveBeenCalled()
+  })
+
+  it('M-011：交易引用的分類回填失敗時，交易算 failed 且不送出（不可變成無分類交易）', async () => {
+    const category = await createCategory(categoryInput({ name: '餐飲', categoryType: 'expense' }))
+    const account = await createAccount(newAccountInput())
+    await createTransaction({
+      accountClientUuid: account.clientUuid,
+      categoryClientUuid: category.clientUuid,
+      transactionType: 'expense',
+      amount: 120,
+      transactionAt: '2026-08-01T04:00:00Z',
+      merchant: null,
+      description: null,
+      note: null,
+      transferAccountClientUuid: null,
+    })
+    mocks.categoryCreate.mockResolvedValue({ result: false, message: 'boom' })
+    mocks.accountCreate.mockResolvedValue({ result: true, data: { id: 601 } })
+
+    const result = await backfillPushToServer()
+
+    expect(mocks.transactionCreate).not.toHaveBeenCalled()
+    expect(result.pushedTransactions).toBe(0)
+    expect(result.failed).toBe(2) // 分類本身 1 筆 + 引用它的交易 1 筆
+    const [tx] = await offlineDb.financeTransactionMirror.toArray()
+    expect(tx?.syncStatus).toBe('pending_create')
+    expect(tx?.serverId).toBeNull()
+  })
+
+  it('M-011：沒有分類的交易（categoryClientUuid 為 null）照常送出且不帶 category_id', async () => {
+    const account = await createAccount(newAccountInput())
+    await createTransaction({
+      accountClientUuid: account.clientUuid,
+      categoryClientUuid: null,
+      transactionType: 'adjustment_add',
+      amount: 50,
+      transactionAt: '2026-08-01T04:00:00Z',
+      merchant: null,
+      description: null,
+      note: null,
+      transferAccountClientUuid: null,
+    })
+    mocks.accountCreate.mockResolvedValue({ result: true, data: { id: 601 } })
+    mocks.transactionCreate.mockResolvedValue({ result: true, data: { id: 901 } })
+
+    const result = await backfillPushToServer()
+
+    expect(result.pushedTransactions).toBe(1)
+    expect(mocks.transactionCreate).toHaveBeenCalledWith(
+      expect.objectContaining({ category_id: undefined, account_id: 601 }),
+    )
+  })
+
+  it('M-012：已封存目標的補 PATCH 回 result:false 時算 failed，不標成已同步', async () => {
+    const account = await createAccount(newAccountInput())
+    const goal = await createGoal({
+      name: '舊目標',
+      targetAmount: 1000,
+      linkedAccountClientUuid: account.clientUuid,
+      targetDate: null,
+      note: null,
+    })
+    await offlineDb.financeGoalMirror.update(goal.clientUuid, { status: 'archived' })
+    mocks.accountCreate.mockResolvedValue({ result: true, data: { id: 601 } })
+    mocks.goalCreate.mockResolvedValue({ result: true, data: { id: 801 } })
+    mocks.goalUpdate.mockResolvedValue({ result: false, message: 'boom' })
+
+    const result = await backfillPushToServer()
+
+    expect(result.pushedGoals).toBe(0)
+    expect(mocks.goalUpdate).toHaveBeenCalledWith(801, { status: 'archived' })
+    expect((await offlineDb.financeGoalMirror.get(goal.clientUuid))?.syncStatus).toBe(
+      'pending_create',
+    )
   })
 
   it('已推送過（serverId 已存在）的紀錄直接略過，不重複建立', async () => {

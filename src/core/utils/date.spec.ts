@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   addDaysToYmd,
   clampYmdRangeOnChange,
@@ -13,6 +13,7 @@ import {
   resolveManualEndDateYmd,
   timeHHmmToMinutes,
   toTpeCalendarDateYmd,
+  todayTpeYmd,
 } from './date'
 
 describe('date utils', () => {
@@ -110,5 +111,30 @@ describe('date utils', () => {
     expect(resolveManualEndDateYmd('2026-07-25', '23:30', '00:30')).toBe('2026-07-26')
     expect(resolveManualEndDateYmd('2026-07-25', '09:00', '10:00')).toBe('2026-07-25')
     expect(resolveManualEndDateYmd('2026-07-25', 'invalid', '10:00')).toBe('2026-07-25')
+  })
+})
+
+describe('todayTpeYmd', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllEnvs()
+  })
+
+  it('以 Asia/Taipei 曆日為準，與裝置時區無關（L-066／L-019／L-070）', () => {
+    // UTC 2026-09-01 02:00：台北 09-01 10:00；洛杉磯仍是 08-31 19:00
+    vi.stubEnv('TZ', 'America/Los_Angeles')
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-09-01T02:00:00Z'))
+
+    expect(formatDateLocal(new Date())).toBe('2026-08-31')
+    expect(todayTpeYmd()).toBe('2026-09-01')
+  })
+
+  it('台北跨日邊界：UTC 15:59 仍是當日，16:00 進入隔日', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-09-01T15:59:59Z'))
+    expect(todayTpeYmd()).toBe('2026-09-01')
+    vi.setSystemTime(new Date('2026-09-01T16:00:00Z'))
+    expect(todayTpeYmd()).toBe('2026-09-02')
   })
 })

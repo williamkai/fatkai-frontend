@@ -9,6 +9,7 @@ import {
 import { useExerciseCatalogSync } from '@/features/exercise-library/composables/useExerciseCatalogSync'
 import type { ExerciseItem } from '@/features/exercise-library/types'
 import type { CreateWorkoutLogData, SessionExerciseItem, WorkoutLogItem } from '../types'
+import { normalizeRpe } from '../utils/normalizeRpe'
 
 function countSessionSets(exercises: SessionExerciseItem[]): number {
   return exercises.reduce((sum, ex) => sum + ex.sets.length, 0)
@@ -283,7 +284,7 @@ export function useWorkoutSession(): UseWorkoutSessionReturn {
           exercise_id: ex.exercise_id,
           weight: s.weight,
           reps: s.reps,
-          rpe: s.rpe,
+          rpe: normalizeRpe(s.rpe),
           rest_seconds: s.rest_seconds,
         })
       })

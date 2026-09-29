@@ -59,7 +59,7 @@ const submitGrantBulk = async (moduleCode: string): Promise<void> => {
       :keyword="queryParams.keyword ?? ''"
       @update:keyword="queryParams.keyword = $event"
       :show-view-mode="false"
-      placeholder="搜尋帳號、信箱..."
+      placeholder="搜尋帳號、信箱、暱稱..."
       @search="handleSearch"
     />
 

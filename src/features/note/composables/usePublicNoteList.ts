@@ -38,7 +38,10 @@ export function usePublicNoteList(options?: UsePublicNoteListOptions): UsePublic
 
   /** 後端 tag 精確比對且 min_length=1；空字串一律正規化為 undefined，避免送出後 422（比照 useNoteList.ts）。 */
   const handleTagFilter = (tag: string): void => {
-    queryParams.tag = tag.trim() || undefined
+    const normalized = tag.trim() || undefined
+    // Enter 套用後再 blur 會以同一個標籤再呼叫一次，相同就略過，避免同一條件連發兩個請求
+    if (normalized === queryParams.tag) return
+    queryParams.tag = normalized
     handleSearch()
   }
 

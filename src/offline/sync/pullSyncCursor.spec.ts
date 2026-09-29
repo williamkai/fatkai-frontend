@@ -11,13 +11,20 @@ import {
 } from '@/offline/sync/pullSyncCursor'
 
 interface Item {
+  id: number
   client_uuid: string
   updated_at: string
   deleted_at: string | null
 }
 
 function item(overrides: Partial<Item> = {}): Item {
-  return { client_uuid: 'c-1', updated_at: '2026-08-01T00:00:00Z', deleted_at: null, ...overrides }
+  return {
+    id: 1,
+    client_uuid: 'c-1',
+    updated_at: '2026-08-01T00:00:00Z',
+    deleted_at: null,
+    ...overrides,
+  }
 }
 
 function page(items: Item[], overrides: Record<string, unknown> = {}) {
@@ -63,6 +70,77 @@ describe('createPagedPullSync', () => {
     expect(applyItem).toHaveBeenCalledTimes(200)
     const meta = await offlineDb.syncMeta.get(META_KEY)
     expect(meta?.lastSyncedAt).toBe(updatedAtOf(199))
+  })
+
+  it('R-034：第一頁帶已存游標且不帶 after_id；第二頁起改用上一頁最後一筆的 (updated_at, id) keyset 並固定 page=1', async () => {
+    await offlineDb.syncMeta.put({ module: META_KEY, lastSyncedAt: '2026-07-01T00:00:00Z' })
+    fetchPage
+      .mockResolvedValueOnce(
+        page([
+          item({ id: 5, client_uuid: 'a', updated_at: '2026-08-01T00:00:01Z' }),
+          item({ id: 6, client_uuid: 'b', updated_at: '2026-08-01T00:00:02Z' }),
+        ]),
+      )
+      .mockResolvedValueOnce(
+        page([
+          item({ id: 7, client_uuid: 'c', updated_at: '2026-08-01T00:00:02Z' }),
+          item({ id: 9, client_uuid: 'd', updated_at: '2026-08-01T00:00:03Z' }),
+        ]),
+      )
+      .mockResolvedValueOnce(page([item({ id: 10, client_uuid: 'e' })]))
+
+    const { syncFromServer } = createPagedPullSync<Item>({
+      metaKey: META_KEY,
+      perPage: 2,
+      fetchPage,
+      applyItem,
+    })
+    await syncFromServer()
+
+    expect(fetchPage).toHaveBeenNthCalledWith(1, {
+      since: '2026-07-01T00:00:00Z',
+      page: 1,
+      per_page: 2,
+    })
+    expect(fetchPage).toHaveBeenNthCalledWith(2, {
+      since: '2026-08-01T00:00:02Z',
+      after_id: 6,
+      page: 1,
+      per_page: 2,
+    })
+    expect(fetchPage).toHaveBeenNthCalledWith(3, {
+      since: '2026-08-01T00:00:03Z',
+      after_id: 9,
+      page: 1,
+      per_page: 2,
+    })
+  })
+
+  it('R-034：forceFull 的第一頁不帶 since／after_id，第二頁起才改用 keyset', async () => {
+    fetchPage
+      .mockResolvedValueOnce(
+        page([
+          item({ id: 1, client_uuid: 'a', updated_at: '2026-08-01T00:00:01Z' }),
+          item({ id: 2, client_uuid: 'b', updated_at: '2026-08-01T00:00:01Z' }),
+        ]),
+      )
+      .mockResolvedValueOnce(page([]))
+
+    const { syncFromServer } = createPagedPullSync<Item>({
+      metaKey: META_KEY,
+      perPage: 2,
+      fetchPage,
+      applyItem,
+    })
+    await syncFromServer({ forceFull: true })
+
+    expect(fetchPage).toHaveBeenNthCalledWith(1, { since: undefined, page: 1, per_page: 2 })
+    expect(fetchPage).toHaveBeenNthCalledWith(2, {
+      since: '2026-08-01T00:00:01Z',
+      after_id: 2,
+      page: 1,
+      per_page: 2,
+    })
   })
 
   it('套用某筆項目時失敗（本機有未上傳草稿／依賴尚未同步）：不推進游標，拋出 SyncIncompleteError', async () => {

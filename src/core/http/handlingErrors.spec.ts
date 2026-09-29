@@ -133,4 +133,43 @@ describe('handleError', () => {
     expect(mocks[variant]).toHaveBeenCalledWith(expectedMessage)
     expect(warnSpy).toHaveBeenCalledTimes(1)
   })
+
+  describe('MODULE_UNAVAILABLE（模組維護中）', () => {
+    let caseIndex = 0
+
+    beforeEach(() => {
+      vi.useFakeTimers()
+      // 節流狀態在模組層級：每個案例的起點都比上一個案例晚 10 分鐘，確保落在節流窗之外
+      caseIndex += 1
+      vi.setSystemTime(new Date('2030-01-01T00:00:00Z').getTime() + caseIndex * 10 * 60_000)
+    })
+
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('顯示 warning（非 error）並回報已處理', () => {
+      expect(
+        handleError(createAxiosError('MODULE_UNAVAILABLE', '此模組維護中，請稍後再試', 503)),
+      ).toBe(true)
+
+      expect(mocks.warning).toHaveBeenCalledWith('此模組維護中，請稍後再試')
+      expect(mocks.error).not.toHaveBeenCalled()
+      expect(mocks.alert).not.toHaveBeenCalled()
+    })
+
+    it('30 秒內連續多筆請求只跳一次提示（背景同步不刷屏），超過後再次提示', () => {
+      const err = createAxiosError('MODULE_UNAVAILABLE', '此模組維護中，請稍後再試', 503)
+
+      expect(handleError(err)).toBe(true)
+      expect(handleError(err)).toBe(true)
+      vi.advanceTimersByTime(29_000)
+      expect(handleError(err)).toBe(true)
+      expect(mocks.warning).toHaveBeenCalledTimes(1)
+
+      vi.advanceTimersByTime(2_000)
+      expect(handleError(err)).toBe(true)
+      expect(mocks.warning).toHaveBeenCalledTimes(2)
+    })
+  })
 })

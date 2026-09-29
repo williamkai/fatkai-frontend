@@ -50,6 +50,11 @@ export interface ChatRoomMemberRead {
   joined_at: string
 }
 
+export interface ChatRoomMemberListParams {
+  page: number
+  per_page: number
+}
+
 export interface ChatMessageRead {
   id: number
   room_id: number

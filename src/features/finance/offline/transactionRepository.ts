@@ -210,6 +210,36 @@ export async function markSynced(clientUuid: string, serverId: number): Promise<
   await offlineDb.financeTransactionMirror.update(clientUuid, { serverId, syncStatus: 'synced' })
 }
 
+const PUSHED_FIELDS = [
+  'amount',
+  'transactionAt',
+  'merchant',
+  'description',
+  'note',
+  'categoryClientUuid',
+] as const
+
+/** Push 成功後標記同步，但以送出當下的草稿快照做 compare-and-set：等待 API 期間使用者若又編輯或刪除，
+ *  這次成功回應只帶入 serverId，保留較新的本機內容與 pending 狀態（下一輪再送），不蓋掉新編輯（M-023）。 */
+export async function markSyncedIfUnchanged(
+  pushed: FinanceTransactionMirrorRecord,
+  serverId: number,
+): Promise<void> {
+  await offlineDb.transaction('rw', offlineDb.financeTransactionMirror, async () => {
+    const current = await offlineDb.financeTransactionMirror.get(pushed.clientUuid)
+    if (!current) return
+    if (current.syncStatus === 'pending_delete') {
+      await offlineDb.financeTransactionMirror.update(pushed.clientUuid, { serverId })
+      return
+    }
+    const changed = PUSHED_FIELDS.some((field) => current[field] !== pushed[field])
+    await offlineDb.financeTransactionMirror.update(pushed.clientUuid, {
+      serverId,
+      syncStatus: changed ? 'pending_update' : 'synced',
+    })
+  })
+}
+
 /** Pull sync／線上直送成功後直接映射寫入用：整列覆蓋 */
 export const upsertFromServer = tableHelpers.upsertFromServer
 

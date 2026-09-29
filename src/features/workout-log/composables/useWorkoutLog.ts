@@ -10,7 +10,7 @@ import { isServerUnreachable } from '@/core/http/errors'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { confirmAndDelete } from '@/core/ui/confirmDelete'
 import { SystemModuleCode } from '@/core/types'
-import { formatDateLocal, formatUtcIsoToLocalYmd } from '@/core/utils/date'
+import { formatDateLocal, todayTpeYmd, toTpeCalendarDateYmd } from '@/core/utils/date'
 import { fetchPaginatedRange } from '@/core/utils/paginatedFetch'
 import {
   resolveExerciseByNumericId,
@@ -121,7 +121,13 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
   const apiIsRangeIncomplete = ref(false)
 
   const viewMode = ref<ViewMode>('week')
-  const anchorDate = ref(new Date())
+  // 「今天」以台北曆日為準；anchorDate 只取年月日，用該日期的本地午夜表示
+  const [tpeYear, tpeMonth, tpeDay] = todayTpeYmd().split('-').map(Number) as [
+    number,
+    number,
+    number,
+  ]
+  const anchorDate = ref(new Date(tpeYear, tpeMonth - 1, tpeDay))
   const keyword = ref('')
 
   const dateRange = ref({ start: '', end: '' })
@@ -170,7 +176,7 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
       .map(recordToItem)
       .filter((item) => {
         if (start && end) {
-          const dateKey = formatUtcIsoToLocalYmd(item.start_time)
+          const dateKey = toTpeCalendarDateYmd(item.start_time)
           if (!dateKey || dateKey < start || dateKey > end) return false
         }
         if (kw) {

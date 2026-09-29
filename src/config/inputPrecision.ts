@@ -17,5 +17,5 @@ export const BODY_METRIC_INPUT = {
 
 export const WORKOUT_INPUT = {
   weight: { precision: 2, step: 0.01 },
-  rpe: { precision: 1, step: 0.1 },
+  rpe: { precision: 1, step: 0.1, min: 1, max: 10 },
 } as const

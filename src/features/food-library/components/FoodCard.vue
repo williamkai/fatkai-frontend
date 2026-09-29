@@ -50,6 +50,7 @@ const isPrivate = computed(() => !props.food.is_public)
 const canDelete = useCatalogCanDelete(
   () => props.localDeletable,
   () => props.food.creator_id,
+  () => props.food.is_public && props.food.parent_id === null,
 )
 
 /**

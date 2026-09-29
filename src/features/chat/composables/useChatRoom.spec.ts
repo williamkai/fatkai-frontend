@@ -4,6 +4,7 @@ import piniaPluginPersistedstate from 'pinia-plugin-persistedstate'
 import { defineComponent, h } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { AppError } from '@/core/http/errors'
 import { useAuthStore } from '@/stores/auth'
 
 import { CHAT_WS_CLOSE_BANNED, CHAT_WS_CLOSE_PASSWORD_INCORRECT } from '../constants'
@@ -168,6 +169,44 @@ function mountChatRoom(roomId = 1): Mounted {
   return { state: captured, unmount: () => wrapper.unmount() }
 }
 
+interface MemberPageResponse {
+  result: true
+  data: {
+    items: ChatRoomMemberRead[]
+    total: number
+    page: number
+    per_page: number
+    total_pages: number
+  }
+}
+
+function memberPage(
+  items: ChatRoomMemberRead[],
+  overrides: Partial<MemberPageResponse['data']> = {},
+): MemberPageResponse {
+  return {
+    result: true,
+    data: {
+      items,
+      total: items.length,
+      page: 1,
+      per_page: 20,
+      total_pages: 1,
+      ...overrides,
+    },
+  }
+}
+
+function makeMember(userId: number): ChatRoomMemberRead {
+  return {
+    user_id: userId,
+    display_name: `成員${userId}`,
+    is_owner: false,
+    is_banned: false,
+    joined_at: '2026-08-16T00:00:00Z',
+  }
+}
+
 describe('useChatRoom', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -191,7 +230,7 @@ describe('useChatRoom', () => {
     mocks.consumePendingRoomPassword.mockReturnValue(undefined)
     mocks.getById.mockResolvedValue({ result: true, data: createRoom() })
     mocks.listMessages.mockResolvedValue({ result: true, data: [] })
-    mocks.listMembers.mockResolvedValue({ result: true, data: [] })
+    mocks.listMembers.mockResolvedValue(memberPage([]))
     mocks.confirmAndDelete.mockImplementation(async (run: () => Promise<boolean | void>) => {
       const result = await run()
       return result !== false
@@ -375,9 +414,8 @@ describe('useChatRoom', () => {
   })
 
   it('joined 事件觸發後也會補拉成員清單', async () => {
-    mocks.listMembers.mockResolvedValue({
-      result: true,
-      data: [
+    mocks.listMembers.mockResolvedValue(
+      memberPage([
         {
           user_id: 1,
           display_name: '小明',
@@ -385,8 +423,8 @@ describe('useChatRoom', () => {
           is_banned: false,
           joined_at: '2026-08-16T00:00:00Z',
         },
-      ],
-    })
+      ]),
+    )
     const { state, unmount } = mountChatRoom()
     await flushPromises()
     MockWebSocket.instances[0]!.triggerOpen()
@@ -394,7 +432,7 @@ describe('useChatRoom', () => {
     MockWebSocket.instances[0]!.triggerMessage({ event: 'joined' })
     await flushPromises()
 
-    expect(mocks.listMembers).toHaveBeenCalledWith(1)
+    expect(mocks.listMembers).toHaveBeenCalledWith(1, { page: 1, per_page: 20 })
     expect(state.members.value).toHaveLength(1)
     unmount()
   })
@@ -424,8 +462,8 @@ describe('useChatRoom', () => {
     await flushPromises()
     mocks.listMembers.mockClear()
 
-    const olderRequest = createDeferred<{ result: true; data: ChatRoomMemberRead[] }>()
-    const newerRequest = createDeferred<{ result: true; data: ChatRoomMemberRead[] }>()
+    const olderRequest = createDeferred<MemberPageResponse>()
+    const newerRequest = createDeferred<MemberPageResponse>()
     mocks.listMembers
       .mockReturnValueOnce(olderRequest.promise)
       .mockReturnValueOnce(newerRequest.promise)
@@ -448,12 +486,78 @@ describe('useChatRoom', () => {
       joined_at: '2026-08-16T00:00:00Z',
     }
 
-    newerRequest.resolve({ result: true, data: [newerMember] })
+    newerRequest.resolve(memberPage([newerMember]))
     await flushPromises()
-    olderRequest.resolve({ result: true, data: [olderMember] })
+    olderRequest.resolve(memberPage([olderMember]))
     await flushPromises()
 
     expect(state.members.value).toEqual([newerMember])
+    unmount()
+  })
+
+  it('成員清單超過一頁時 hasMoreMembers 為 true，loadMoreMembers 取下一頁並附加', async () => {
+    mocks.listMembers.mockResolvedValueOnce(
+      memberPage([makeMember(1), makeMember(2)], { total: 3, total_pages: 2 }),
+    )
+    const { state, unmount } = mountChatRoom()
+    await flushPromises()
+    const socket = MockWebSocket.instances[0]!
+    socket.triggerOpen()
+    socket.triggerMessage({ event: 'joined' })
+    await flushPromises()
+
+    expect(state.membersTotal.value).toBe(3)
+    expect(state.hasMoreMembers.value).toBe(true)
+
+    mocks.listMembers.mockResolvedValueOnce(
+      memberPage([makeMember(3)], { total: 3, page: 2, total_pages: 2 }),
+    )
+    await state.loadMoreMembers()
+
+    expect(mocks.listMembers).toHaveBeenLastCalledWith(1, { page: 2, per_page: 20 })
+    expect(state.members.value.map((m) => m.user_id)).toEqual([1, 2, 3])
+    expect(state.hasMoreMembers.value).toBe(false)
+    unmount()
+  })
+
+  it('已展開兩頁後收到 member_list_changed：重新載入第 1、2 頁並保留展開頁數', async () => {
+    mocks.listMembers.mockResolvedValueOnce(
+      memberPage([makeMember(1)], { total: 2, total_pages: 2 }),
+    )
+    const { state, unmount } = mountChatRoom()
+    await flushPromises()
+    const socket = MockWebSocket.instances[0]!
+    socket.triggerOpen()
+    socket.triggerMessage({ event: 'joined' })
+    await flushPromises()
+    mocks.listMembers.mockResolvedValueOnce(
+      memberPage([makeMember(2)], { total: 2, page: 2, total_pages: 2 }),
+    )
+    await state.loadMoreMembers()
+    mocks.listMembers.mockClear()
+
+    mocks.listMembers
+      .mockResolvedValueOnce(memberPage([makeMember(1)], { total: 2, total_pages: 2 }))
+      .mockResolvedValueOnce(memberPage([makeMember(9)], { total: 2, page: 2, total_pages: 2 }))
+    socket.triggerMessage({ event: 'member_list_changed' })
+    await flushPromises()
+
+    expect(mocks.listMembers.mock.calls).toEqual([
+      [1, { page: 1, per_page: 20 }],
+      [1, { page: 2, per_page: 20 }],
+    ])
+    expect(state.members.value.map((m) => m.user_id)).toEqual([1, 9])
+    unmount()
+  })
+
+  it('沒有下一頁時 loadMoreMembers 不發請求', async () => {
+    const { state, unmount } = mountChatRoom()
+    await flushPromises()
+    mocks.listMembers.mockClear()
+
+    await state.loadMoreMembers()
+
+    expect(mocks.listMembers).not.toHaveBeenCalled()
     unmount()
   })
 
@@ -493,6 +597,63 @@ describe('useChatRoom', () => {
 
     expect(mocks.setDisplayName).toHaveBeenCalledWith(1, { display_name: '新暱稱' })
     unmount()
+  })
+
+  it('L-060：設定暱稱時聊天室已被刪除（404）：提示聊天室已不存在並標記 isRoomMissing', async () => {
+    mocks.setDisplayName.mockRejectedValue(
+      new AppError({
+        message: '找不到該聊天室',
+        code: 'RES_NOT_FOUND',
+        status: 404,
+        handled: false,
+      }),
+    )
+    const { state, unmount } = mountChatRoom()
+    await flushPromises()
+
+    await expect(state.setDisplayName('新暱稱')).resolves.toBe(false)
+
+    expect(mocks.error).toHaveBeenCalledWith('聊天室已不存在')
+    expect(state.isRoomMissing.value).toBe(true)
+    unmount()
+  })
+
+  it('L-060：其他錯誤不標記 isRoomMissing', async () => {
+    mocks.setDisplayName.mockRejectedValue(
+      new AppError({ message: '伺服器錯誤', code: 'UNKNOWN', status: 500, handled: true }),
+    )
+    const { state, unmount } = mountChatRoom()
+    await flushPromises()
+
+    await state.setDisplayName('新暱稱')
+
+    expect(state.isRoomMissing.value).toBe(false)
+    unmount()
+  })
+
+  it('Q-014：已連線後被 1008 關閉，額外探測一次登入狀態（登入已撤銷時由 request 攔截器導回登入頁）', async () => {
+    mountChatRoom()
+    await flushPromises()
+    const socket = MockWebSocket.instances[0]!
+    socket.triggerOpen()
+    mocks.getById.mockClear()
+
+    socket.triggerClose(1008)
+    await flushPromises()
+
+    expect(mocks.getById).toHaveBeenCalledWith(1)
+  })
+
+  it('Q-014：連線階段（connecting）的 1008 不探測登入狀態', async () => {
+    mountChatRoom()
+    await flushPromises()
+    const socket = MockWebSocket.instances[0]!
+    mocks.getById.mockClear()
+
+    socket.triggerClose(1008)
+    await flushPromises()
+
+    expect(mocks.getById).not.toHaveBeenCalled()
   })
 
   it('error 事件只跳警告訊息，不中斷連線', async () => {

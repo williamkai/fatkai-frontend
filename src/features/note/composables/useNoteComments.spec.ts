@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   commentUpdate: vi.fn(),
   confirmAndDelete: vi.fn(),
   error: vi.fn(),
+  info: vi.fn(),
   showComposableApiErrorToast: vi.fn(),
   success: vi.fn(),
   warning: vi.fn(),
@@ -36,6 +37,7 @@ vi.mock('../api', () => ({
 vi.mock('element-plus', () => ({
   ElMessage: {
     error: mocks.error,
+    info: mocks.info,
     success: mocks.success,
     warning: mocks.warning,
   },
@@ -142,6 +144,42 @@ describe('useNoteComments', () => {
       },
     } as never)
   }
+
+  it('H-001：筆記被轉私人／下架／刪除，後端以 1008 關閉連線：提示已不再公開並停止即時更新', async () => {
+    mocks.commentList.mockResolvedValue({ result: true, data: { items: [], total: 0 } })
+    const { unmount } = mountNoteComments()
+    await flushPromises()
+    const socket = MockWebSocket.instances[0]!
+
+    socket.onclose?.({ code: 1008 } as CloseEvent)
+
+    expect(mocks.info).toHaveBeenCalledWith('此筆記已不再公開')
+    // 連線已被伺服器關閉，之後收到訊息（理論上不會有）不再更新畫面
+    expect(socket.onmessage).toBeNull()
+    unmount()
+  })
+
+  it('H-001：其他關閉碼（例如正常關閉）不提示', async () => {
+    mocks.commentList.mockResolvedValue({ result: true, data: { items: [], total: 0 } })
+    const { unmount } = mountNoteComments()
+    await flushPromises()
+
+    MockWebSocket.instances[0]!.onclose?.({ code: 1000 } as CloseEvent)
+
+    expect(mocks.info).not.toHaveBeenCalled()
+    unmount()
+  })
+
+  it('H-001：元件卸載主動關閉連線時不提示（先拆掉 onclose）', async () => {
+    mocks.commentList.mockResolvedValue({ result: true, data: { items: [], total: 0 } })
+    const { unmount } = mountNoteComments()
+    await flushPromises()
+    const socket = MockWebSocket.instances[0]!
+
+    unmount()
+
+    expect(socket.onclose).toBeNull()
+  })
 
   it('comment_created 是目前最後一頁時，插入 threads 並更新 total', async () => {
     mocks.commentList.mockResolvedValue({

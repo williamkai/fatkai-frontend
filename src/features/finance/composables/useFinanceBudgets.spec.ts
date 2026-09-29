@@ -393,12 +393,51 @@ describe('useFinanceBudgets（已同步 + 本地優先讀取偏好開啟，例�
     })
     const { state, unmount } = mountBudgets()
 
-    await expect(state.createBudget(createBudgetPayload())).resolves.toBe(true)
+    // 畫面上的分類 id 是 clientUuid 雜湊出的合成 id（見分類 mirrorToItem），打 API 前會換成伺服器 id 3
+    const payload = createBudgetPayload()
+    payload.items = [{ category_id: localIdFromClientUuid('cat-1'), limit_amount: '8000' }]
+    await expect(state.createBudget(payload)).resolves.toBe(true)
+    expect(mocks.create).toHaveBeenCalledWith(
+      expect.objectContaining({ items: [{ category_id: 3, limit_amount: '8000' }] }),
+    )
 
     const stored = await offlineDb.financeBudgetMirror.get('server-created-1')
     expect(stored?.syncStatus).toBe('synced')
     expect(stored?.serverId).toBe(9)
     expect(mocks.fetchData).not.toHaveBeenCalled()
+    unmount()
+  })
+
+  it('M-009：新增預算時分類尚未同步（無伺服器 id）：不打 API 並提示', async () => {
+    await offlineDb.financeCategoryMirror.put(
+      categoryMirrorRow({ clientUuid: 'cat-new', serverId: null, syncStatus: 'pending_create' }),
+    )
+    const { state, unmount } = mountBudgets()
+    const payload = createBudgetPayload()
+    payload.items = [{ category_id: localIdFromClientUuid('cat-new'), limit_amount: '8000' }]
+
+    await expect(state.createBudget(payload)).resolves.toBe(false)
+
+    expect(mocks.create).not.toHaveBeenCalled()
+    expect(mocks.error).toHaveBeenCalledWith(expect.stringContaining('尚未完成同步'))
+    unmount()
+  })
+
+  it('M-009：更新預算明細時同樣把合成分類 id 換成伺服器 id', async () => {
+    await offlineDb.financeBudgetMirror.put(budgetMirrorRow({ clientUuid: 'b-9', serverId: 9 }))
+    mocks.update.mockResolvedValue({
+      result: true,
+      data: createFinanceBudget({ id: 9, client_uuid: 'b-9', items: [] }),
+    })
+    const { state, unmount } = mountBudgets()
+
+    await state.updateBudget(localIdFromClientUuid('b-9'), {
+      items: [{ category_id: localIdFromClientUuid('cat-1'), limit_amount: '5000' }],
+    })
+
+    expect(mocks.update).toHaveBeenCalledWith(9, {
+      items: [{ category_id: 3, limit_amount: '5000' }],
+    })
     unmount()
   })
 

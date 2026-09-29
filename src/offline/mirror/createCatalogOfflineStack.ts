@@ -53,7 +53,12 @@ export interface CatalogSyncStatuses<S extends string> {
 
 export interface CatalogOfflineConfig<
   TRecord extends CatalogMirrorRecord<S>,
-  TSyncItem extends { client_uuid: string; deleted_at: string | null; updated_at: string },
+  TSyncItem extends {
+    id: number
+    client_uuid: string
+    deleted_at: string | null
+    updated_at: string
+  },
   TCreateData,
   TCreateResponse extends {
     id: number
@@ -75,6 +80,7 @@ export interface CatalogOfflineConfig<
     /** 依 updated_at 游標分頁取得異動（所有 Public + 自己的 Private，含已刪除） */
     sync: (params: {
       since?: string
+      after_id?: number
       page?: number
       per_page?: number
     }) => Promise<ApiResponse<PaginatedData<TSyncItem>>>
@@ -157,7 +163,12 @@ const PER_PAGE = 100
 export function createCatalogOfflineStack<
   TRecord extends CatalogMirrorRecord<S>,
   TInput extends object,
-  TSyncItem extends { client_uuid: string; deleted_at: string | null; updated_at: string },
+  TSyncItem extends {
+    id: number
+    client_uuid: string
+    deleted_at: string | null
+    updated_at: string
+  },
   TCreateData,
   TCreateResponse extends {
     id: number

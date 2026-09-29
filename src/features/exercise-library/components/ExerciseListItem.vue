@@ -56,6 +56,7 @@ const emit = defineEmits<{
 const canDelete = useCatalogCanDelete(
   () => props.localDeletable,
   () => props.exercise.creator_id,
+  () => props.exercise.is_public && props.exercise.parent_id === null,
 )
 
 const partColorClass = computed(() => resolveExercisePartDotColor(props.exercise.part))

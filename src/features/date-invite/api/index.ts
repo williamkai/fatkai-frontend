@@ -54,11 +54,16 @@ export const dateInviteAPI = {
     request.delete<Invite>(`/v1/date-invites/${inviteId}/locations/${inviteLocationId}`),
 }
 
-// 訪客端：免登入，靠 token 存取，不需要 CurrentUser
+// 訪客端：免登入，token 放在 X-Guest-Token header（不進 URL path，避免落入 access log）
+function guestHeaders(token: string): { headers: { 'X-Guest-Token': string } } {
+  return { headers: { 'X-Guest-Token': token } }
+}
+
 export const dateInviteGuestAPI = {
-  getView: (token: string) => request.get<GuestViewData>(`/v1/date-invites/guest/${token}`),
+  getView: (token: string) =>
+    request.get<GuestViewData>('/v1/date-invites/guest/view', guestHeaders(token)),
   submitResponse: (token: string, data: GuestResponseSubmitData) =>
-    request.post<GuestViewData>(`/v1/date-invites/guest/${token}/response`, data),
+    request.post<GuestViewData>('/v1/date-invites/guest/response', data, guestHeaders(token)),
   rsvp: (token: string, data: GuestRsvpData) =>
-    request.post<GuestViewData>(`/v1/date-invites/guest/${token}/rsvp`, data),
+    request.post<GuestViewData>('/v1/date-invites/guest/rsvp', data, guestHeaders(token)),
 }

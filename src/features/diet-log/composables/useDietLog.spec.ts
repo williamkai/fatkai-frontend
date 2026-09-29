@@ -848,6 +848,55 @@ describe('useDietLog（本機優先分支：shouldUseLocalMirror = true）', () 
     unmount()
   })
 
+  it('M-027：離線批次建立到一半失敗時，還原本次已存入的草稿並提示，不留下部分資料', async () => {
+    mocks.listOffline.mockResolvedValue([
+      {
+        clientUuid: 'food-1',
+        serverId: 3,
+        name: '雞胸肉',
+        brand: null,
+        description: null,
+        servingAmount: 100,
+        servingUnit: 'g',
+        totalServings: 1,
+        calories: 165,
+        protein: 31,
+        fat: 3.6,
+        carbohydrates: 0,
+        saturatedFat: null,
+        transFat: null,
+        sugar: null,
+        fiber: null,
+        sodium: 74,
+        isPublic: true,
+        creatorId: null,
+        parentId: null,
+        imageUrl: null,
+        syncStatus: 'synced',
+      },
+    ])
+    mocks.createOffline
+      .mockResolvedValueOnce('draft-1')
+      .mockRejectedValueOnce(new Error('QuotaExceededError'))
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const { state, unmount } = mountDietLog()
+    await flushPromises()
+
+    const ok = await state.createBatchLog({
+      items: [
+        { food_item_id: 3, serving_count: 1, meal_type: 'breakfast' },
+        { food_item_id: 3, serving_count: 2, meal_type: 'breakfast' },
+      ],
+    })
+
+    expect(ok).toBe(false)
+    expect(mocks.deleteOffline).toHaveBeenCalledWith('draft-1')
+    expect(mocks.error).toHaveBeenCalledWith(expect.stringContaining('離線儲存失敗'))
+    expect(mocks.success).not.toHaveBeenCalled()
+    warnSpy.mockRestore()
+    unmount()
+  })
+
   it('createBatchLog：任一食物解析失敗時整批放棄，不建立任何一筆', async () => {
     mocks.listOffline.mockResolvedValue([])
     const { state, unmount } = mountDietLog()
@@ -859,6 +908,32 @@ describe('useDietLog（本機優先分支：shouldUseLocalMirror = true）', () 
 
     expect(ok).toBe(false)
     expect(mocks.createOffline).not.toHaveBeenCalled()
+    unmount()
+  })
+
+  it('M-028：找不到食物列（食物已刪除）時離線改份數，依比例縮放營養快照而不是保留舊值', async () => {
+    mocks.shouldUseOnlinePath.value = true
+    mocks.listOffline.mockResolvedValue([]) // 目錄裡已沒有這個食物
+    await offlineDb.dietLogMirror.put(mirrorRow({ foodServerId: null, foodClientUuid: null }))
+    const { state, unmount } = mountDietLog()
+    await waitUntil(
+      () => state.dashboard.value !== null && state.dashboard.value.meal_groups.length > 0,
+    )
+    const id = state.dashboard.value!.meal_groups[0]!.logs[0]!.id
+
+    await state.updateLog(id, { serving_count: 2 })
+
+    expect(mocks.updateOffline).toHaveBeenCalledWith(
+      'log-1',
+      expect.objectContaining({
+        servingCount: 2,
+        loggedCalories: 330,
+        loggedProtein: 62,
+        loggedFat: 7.2,
+        loggedCarbs: 0,
+        loggedSodium: 148,
+      }),
+    )
     unmount()
   })
 
@@ -1020,6 +1095,75 @@ describe('useDietLog（本機優先分支：shouldUseLocalMirror = true）', () 
     expect(mocks.syncNow).not.toHaveBeenCalled()
     expect(await offlineDb.dietLogMirror.get('c-10')).toBeUndefined()
 
+    unmount()
+  })
+
+  it('M-026：伺服器已建立成功但本機鏡像寫入失敗：仍回傳 true，不報「新增失敗」，改提示稍後同步', async () => {
+    mocks.shouldUseOnlinePath.value = true
+    const createdItem: DietLogItem = {
+      id: 20,
+      client_uuid: 'server-created-1',
+      food_item_id: 3,
+      record_at: '2026-07-25T04:00:00Z',
+      meal_type: 'breakfast',
+      meal_type_label: '早餐',
+      serving_count: 1,
+      snapshot_food_name: '雞胸肉',
+      snapshot_brand: null,
+      snapshot_unit: '份',
+      logged_calories: 165,
+      logged_protein: 31,
+      logged_fat: 3.6,
+      logged_carbs: 0,
+      logged_sodium: 74,
+      display_title: '雞胸肉',
+      updated_at: '2026-07-25T04:00:00Z',
+    }
+    mocks.createBatch.mockResolvedValue({ result: true, data: [createdItem] })
+    mocks.listOffline.mockResolvedValue([
+      {
+        clientUuid: 'food-1',
+        serverId: 3,
+        name: '雞胸肉',
+        brand: null,
+        description: null,
+        servingAmount: 100,
+        servingUnit: 'g',
+        totalServings: 1,
+        calories: 165,
+        protein: 31,
+        fat: 3.6,
+        carbohydrates: 0,
+        saturatedFat: null,
+        transFat: null,
+        sugar: null,
+        fiber: null,
+        sodium: 74,
+        isPublic: true,
+        creatorId: null,
+        parentId: null,
+        imageUrl: null,
+        syncStatus: 'synced',
+      },
+    ])
+    const { state, unmount } = mountDietLog()
+    await flushPromises()
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const putSpy = vi
+      .spyOn(offlineDb.dietLogMirror, 'put')
+      .mockRejectedValueOnce(new Error('QuotaExceededError'))
+
+    const ok = await state.createBatchLog({
+      items: [{ food_item_id: 3, serving_count: 1, meal_type: 'breakfast' }],
+    })
+
+    expect(ok).toBe(true)
+    expect(mocks.createBatch).toHaveBeenCalledTimes(1)
+    expect(mocks.showComposableApiErrorToast).not.toHaveBeenCalled()
+    expect(mocks.warning).toHaveBeenCalledWith(expect.stringContaining('本機'))
+    expect(warnSpy).toHaveBeenCalled()
+    putSpy.mockRestore()
+    warnSpy.mockRestore()
     unmount()
   })
 

@@ -222,6 +222,53 @@ describe('useAdminModule', () => {
     unmount()
   })
 
+  it('L-010：由啟用改為停用前先確認；確認後才送出', async () => {
+    mocks.updateModule.mockResolvedValue({ data: createModule(), result: true })
+    const { state, unmount } = mountAdminModule()
+    state.openModuleEdit(createModule({ is_active: true }))
+    state.moduleForm.is_active = false
+
+    await state.submitModuleAndClose()
+
+    expect(mocks.confirm).toHaveBeenCalledWith(
+      expect.stringContaining('所有一般使用者立即無法使用'),
+      '確認停用模組',
+      expect.anything(),
+    )
+    expect(mocks.updateModule).toHaveBeenCalledWith(
+      8,
+      expect.objectContaining({ is_active: false }),
+    )
+    unmount()
+  })
+
+  it('L-010：停用確認取消時不送出、對話框維持開啟', async () => {
+    mocks.confirm.mockRejectedValueOnce('cancel')
+    const { state, unmount } = mountAdminModule()
+    state.openModuleEdit(createModule({ is_active: true }))
+    state.moduleForm.is_active = false
+
+    await state.submitModuleAndClose()
+
+    expect(mocks.updateModule).not.toHaveBeenCalled()
+    expect(state.showModuleDialog.value).toBe(true)
+    expect(state.isSavingModule.value).toBe(false)
+    unmount()
+  })
+
+  it('L-010：原本就是停用、或重新啟用時不需要確認', async () => {
+    mocks.updateModule.mockResolvedValue({ data: createModule(), result: true })
+    const { state, unmount } = mountAdminModule()
+    state.openModuleEdit(createModule({ is_active: false }))
+    state.moduleForm.is_active = true
+
+    await state.submitModuleAndClose()
+
+    expect(mocks.confirm).not.toHaveBeenCalled()
+    expect(mocks.updateModule).toHaveBeenCalledTimes(1)
+    unmount()
+  })
+
   it('Module 名稱只有空白時不送出', async () => {
     const { state, unmount } = mountAdminModule()
     state.openModuleEdit(createModule({ name: '   ' }))

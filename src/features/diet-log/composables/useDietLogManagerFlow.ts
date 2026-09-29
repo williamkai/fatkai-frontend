@@ -344,7 +344,9 @@ export function useDietLogManagerFlow(
 
     isSubmitting.value = true
     try {
-      const submitItems = basket.value.map((item) => ({
+      // 送出當下的快照：等待 API 期間使用者可能又加入或修改項目，成功後只能移除已送出的那些（M-005）
+      const submitted = [...basket.value]
+      const submitItems = submitted.map((item) => ({
         food_item_id: item.food_item_id,
         serving_count: item.serving_count,
         meal_type: activeMealType.value,
@@ -355,7 +357,16 @@ export function useDietLogManagerFlow(
       if (success) {
         await onSuccess()
         isManagerVisible.value = false
-        clearBasket()
+        const unchanged =
+          basket.value.length === submitted.length &&
+          submitted.every((item, index) => basket.value[index] === item)
+        if (unchanged) {
+          clearBasket()
+        } else {
+          for (let index = basket.value.length - 1; index >= 0; index -= 1) {
+            if (submitted.includes(basket.value[index]!)) removeFromBasket(index)
+          }
+        }
       }
     } finally {
       isSubmitting.value = false

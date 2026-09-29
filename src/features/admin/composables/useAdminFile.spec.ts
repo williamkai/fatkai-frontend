@@ -171,6 +171,34 @@ describe('useAdminFile', () => {
     unmount()
   })
 
+  it('L-027：孤兒清理有 failed_files 時顯示需人工清理的警告', async () => {
+    mocks.purgeOrphans.mockResolvedValue({
+      data: { deleted_count: 3, failed_files: ['/uploads/a.png', '/uploads/b.png'] },
+      result: true,
+    })
+    const { state, unmount } = mountAdminFile()
+    await flushPromises()
+
+    await state.purgeOrphans()
+
+    expect(mocks.warning).toHaveBeenCalledWith(expect.stringContaining('2 個檔案刪除失敗'))
+    unmount()
+  })
+
+  it('L-027：failed_files 為空時不顯示警告', async () => {
+    mocks.purgeOrphans.mockResolvedValue({
+      data: { deleted_count: 3, failed_files: [] },
+      result: true,
+    })
+    const { state, unmount } = mountAdminFile()
+    await flushPromises()
+
+    await state.purgeOrphans()
+
+    expect(mocks.warning).not.toHaveBeenCalled()
+    unmount()
+  })
+
   it('孤兒清理成功後刷新，進行中阻擋篩選切換', async () => {
     const deferred = createDeferred<{ data: { deleted_count: number }; result: boolean }>()
     mocks.purgeOrphans.mockReturnValue(deferred.promise)

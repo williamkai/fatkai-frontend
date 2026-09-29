@@ -25,4 +25,6 @@ export interface AdminFileItem {
 
 export interface PurgeOrphansResult {
   deleted_count: number
+  /** DB 已刪除但磁碟殘留、需人工清理的檔案 URL */
+  failed_files: string[]
 }

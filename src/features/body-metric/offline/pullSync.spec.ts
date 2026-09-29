@@ -111,7 +111,13 @@ describe('syncFromServer', () => {
     await syncFromServer()
 
     expect(mocks.sync).toHaveBeenCalledTimes(2)
-    expect(mocks.sync).toHaveBeenNthCalledWith(2, { since: undefined, page: 2, per_page: 100 })
+    // R-034：第二頁起改用上一頁最後一筆的 (updated_at, id) keyset，page 固定 1
+    expect(mocks.sync).toHaveBeenNthCalledWith(2, {
+      since: '2026-07-30T00:00:99Z',
+      after_id: 99,
+      page: 1,
+      per_page: 100,
+    })
     expect(await offlineDb.bodyMetricMirror.count()).toBe(101)
     const meta = await offlineDb.syncMeta.get('bodyMetric')
     expect(meta?.lastSyncedAt).toBe('2026-07-31T00:00:00Z')
@@ -176,13 +182,36 @@ describe('syncFromServer', () => {
     let failPage2Once = true
     // API 替身真的依 since／page 篩選分頁，不能固定回傳預排頁面而掩蓋問題（見 M-FS-01 修復計畫 A1）。
     mocks.sync.mockImplementation(
-      async ({ since, page, per_page }: { since?: string; page: number; per_page: number }) => {
-        if (page === 2 && failPage2Once) {
+      async ({
+        since,
+        after_id,
+        page,
+        per_page,
+      }: {
+        since?: string
+        after_id?: number
+        page: number
+        per_page: number
+      }) => {
+        if (since !== undefined && after_id !== undefined && failPage2Once) {
           failPage2Once = false
           throw new AppError({ message: '網路錯誤', code: 'UNKNOWN', status: 0, handled: false })
         }
-        const filtered = since ? serverItems.filter((item) => item.updated_at > since) : serverItems
-        const start = (page - 1) * per_page
+        // 後端語意（known-design §60）：帶 after_id 時用 (updated_at, id) keyset 並忽略 page，
+        // 否則帶 since 用 updated_at > since，皆依 (updated_at, id) 遞增排序。
+        const sorted = [...serverItems].sort(
+          (a, b) => a.updated_at.localeCompare(b.updated_at) || a.id - b.id,
+        )
+        const keyset = since !== undefined && after_id !== undefined
+        const filtered = keyset
+          ? sorted.filter(
+              (item) =>
+                item.updated_at > since || (item.updated_at === since && item.id > after_id),
+            )
+          : since
+            ? sorted.filter((item) => item.updated_at > since)
+            : sorted
+        const start = keyset ? 0 : (page - 1) * per_page
         const items = filtered.slice(start, start + per_page)
         return pageResponse(items, { page, total: filtered.length })
       },

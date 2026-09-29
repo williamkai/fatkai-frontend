@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { ApexOptions } from 'apexcharts'
+import { todayTpeYmd } from '@/core/utils/date'
 import { formatFinanceCurrency } from '../utils/formatFinanceAmount'
 
 const {
@@ -11,9 +12,16 @@ const {
   selectedMonth,
   trendMonths,
 } = useFinanceReports()
-const { maskAmount } = useFinancePrivacy()
+const { amountHidden, maskAmount } = useFinancePrivacy()
 
-const currentYear = new Date().getFullYear()
+// 圖表 options／formatter 只在 options 物件換新時才會重繪；formatter 內呼叫 maskAmount 不會被
+// Vue 追蹤，切換金額遮罩時必須明確讀取 amountHidden，讓下列 computed 重新產生（M-007）
+const chartAmountFormatter = computed(() => {
+  void amountHidden.value
+  return (val: number): string => maskAmount(formatFinanceCurrency('$', val))
+})
+
+const currentYear = Number(todayTpeYmd().slice(0, 4))
 const yearOptions = Array.from({ length: 5 }, (_, i) => currentYear - i)
 const monthOptions = Array.from({ length: 12 }, (_, i) => ({ label: `${i + 1} 月`, value: i + 1 }))
 const trendMonthOptions = [
@@ -51,6 +59,7 @@ const expenseDonutColors = computed((): string[] =>
 )
 
 const expenseCenterFormatter = computed(() => {
+  void amountHidden.value
   const total = expenseDonutSeries.value.reduce((a, b) => a + b, 0)
   return () => maskAmount(formatFinanceCurrency('$', total))
 })
@@ -68,6 +77,7 @@ const incomeDonutColors = computed((): string[] =>
   ),
 )
 const incomeCenterFormatter = computed(() => {
+  void amountHidden.value
   const total = incomeDonutSeries.value.reduce((a, b) => a + b, 0)
   return () => maskAmount(formatFinanceCurrency('$', total))
 })
@@ -97,12 +107,12 @@ const trendChartOptions = computed<ApexOptions>(() => ({
   colors: ['#10b981', '#ef4444', '#6366f1'],
   yaxis: {
     labels: {
-      formatter: (val: number) => maskAmount(formatFinanceCurrency('$', val)),
+      formatter: chartAmountFormatter.value,
     },
   },
   tooltip: {
     y: {
-      formatter: (val: number) => maskAmount(formatFinanceCurrency('$', val)),
+      formatter: chartAmountFormatter.value,
     },
   },
 }))
@@ -170,7 +180,7 @@ const balanceColor = computed(() => {
                   :height="240"
                   center-label="支出"
                   :center-formatter="expenseCenterFormatter"
-                  :value-formatter="formatAmount"
+                  :value-formatter="chartAmountFormatter"
                 />
                 <!-- 明細列表 -->
                 <ul class="mt-4 space-y-2">
@@ -218,7 +228,7 @@ const balanceColor = computed(() => {
                   :height="240"
                   center-label="收入"
                   :center-formatter="incomeCenterFormatter"
-                  :value-formatter="formatAmount"
+                  :value-formatter="chartAmountFormatter"
                 />
                 <ul class="mt-4 space-y-2">
                   <li

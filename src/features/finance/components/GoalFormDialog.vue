@@ -216,7 +216,14 @@ const handleClose = () => {
       <el-form-item v-if="isEditMode" label="目標狀態">
         <el-select v-model="editStatus" class="w-full!">
           <el-option label="進行中" value="active" />
-          <el-option label="已完成" value="completed" />
+          <!-- active／completed 依綁定帳戶餘額自動判定，只有 archived 可手動設定；
+               已完成的目標保留一個不可選的選項，讓目前狀態能正確顯示 -->
+          <el-option
+            v-if="editStatus === 'completed'"
+            label="已完成（依帳戶餘額自動判定）"
+            value="completed"
+            disabled
+          />
           <el-option label="已封存" value="archived" />
         </el-select>
       </el-form-item>

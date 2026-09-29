@@ -237,13 +237,23 @@ export function useNoteComments(noteId: number): UseNoteCommentsReturn {
     socket.onmessage = (event: MessageEvent<string>) => handleRealtimeMessage(event.data)
     socket.onerror = () => {
       // 即時更新是錦上添花的次要功能，斷線不影響既有的分頁/建立/編輯/刪除流程，安靜降級即可。
-      // 注意：這裡沒有處理 onclose／後端各種 close code（rate limit、房間額滿等），
-      // 前端目前無法區分「正常關閉」跟「被拒絕連線」，只能統一安靜降級。
+      // 其他關閉碼（rate limit 1013 等）無法區分「正常關閉」跟「被拒絕連線」，統一安靜降級。
       console.warn('[useNoteComments] WebSocket 連線發生錯誤，即時更新暫時無法使用')
+    }
+    // 後端在筆記轉私人／下架／刪除（或筆記不存在、不可留言）時以 1008 關閉連線；
+    // 其餘關閉碼維持安靜降級。
+    socket.onclose = (event: CloseEvent) => {
+      if (event.code !== 1008) return
+      if (socket) {
+        socket.onmessage = null
+        socket = null
+      }
+      ElMessage.info('此筆記已不再公開')
     }
   }
 
   const disconnectRealtime = (): void => {
+    if (socket) socket.onclose = null // 主動關閉不需要 onclose 的提示
     socket?.close()
     socket = null
   }

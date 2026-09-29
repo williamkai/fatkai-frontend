@@ -112,6 +112,20 @@ describe('useDateInviteDetail', () => {
       expect(state.isLoading.value).toBe(false)
       unmount()
     })
+
+    it('L-024：載入失敗標記 loadFailed（頁面據此顯示重試入口）；重試成功後清除', async () => {
+      mocks.getById.mockRejectedValueOnce(new Error('network down'))
+      const { state, unmount } = mountDetail()
+      await flushPromises()
+      expect(state.loadFailed.value).toBe(true)
+
+      mocks.getById.mockResolvedValueOnce({ result: true, data: createInvite() })
+      await state.fetchInvite()
+
+      expect(state.loadFailed.value).toBe(false)
+      expect(state.invite.value).not.toBeNull()
+      unmount()
+    })
   })
 
   describe('updateInvite', () => {

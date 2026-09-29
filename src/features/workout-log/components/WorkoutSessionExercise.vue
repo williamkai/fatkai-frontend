@@ -131,8 +131,6 @@ const triggerRest = (set: SessionSet): void => {
               <el-input-number
                 v-model="set.rpe"
                 :aria-label="`${exercise.name || '動作'}第 ${idx + 1} 組 RPE`"
-                :min="0"
-                :max="10"
                 v-bind="WORKOUT_INPUT.rpe"
                 :controls="false"
                 class="w-full! workout-set-input"

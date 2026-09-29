@@ -168,6 +168,46 @@ describe('usePushNotifications', () => {
     unmount()
   })
 
+  it('L-045：初始訂閱狀態查詢 reject 時被接住（unhandled rejection 會讓 vitest 失敗），記錄警告並維持未訂閱', async () => {
+    const stub = stubPushSupport()
+    stub.pushManager.getSubscription.mockRejectedValue(new Error('sw not ready'))
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+
+    const { state, unmount } = mountUsePushNotifications()
+    await flushPromises()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    expect(warnSpy).toHaveBeenCalled()
+    expect(state.isSubscribed.value).toBe(false)
+    warnSpy.mockRestore()
+    unmount()
+  })
+
+  it('L-044：較早啟動的初始查詢較晚回來時，不覆蓋期間內 enable() 成功的最新狀態', async () => {
+    const stub = stubPushSupport()
+    let resolveInitial: (value: null) => void = () => undefined
+    stub.pushManager.getSubscription.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveInitial = resolve
+      }),
+    )
+    mocks.getOptions.mockResolvedValue({
+      result: true,
+      data: { notification: { vapid_public_key: 'AAAA' } },
+    })
+    mocks.subscribe.mockResolvedValue({ result: true })
+    const { state, unmount } = mountUsePushNotifications()
+    await flushPromises()
+
+    await state.enable()
+    expect(state.isSubscribed.value).toBe(true)
+    resolveInitial(null) // 舊的初始查詢此時才回來：查到「沒有訂閱」
+    await flushPromises()
+
+    expect(state.isSubscribed.value).toBe(true)
+    unmount()
+  })
+
   it('enable()：使用者拒絕通知權限時顯示警告，不繼續呼叫後端', async () => {
     stubPushSupport({ permission: 'default', requestPermissionResult: 'denied' })
     const { state, unmount } = mountUsePushNotifications()

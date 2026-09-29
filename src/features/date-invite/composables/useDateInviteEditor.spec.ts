@@ -158,6 +158,27 @@ describe('useDateInviteEditor', () => {
       unmount()
     })
 
+    it('M-008：locations 內重複的 location_id 送出前去重（保留第一筆），避免後端 422', async () => {
+      mocks.create.mockResolvedValue({ result: true, data: createInvite() })
+      const { state, unmount } = mountEditor()
+      await flushPromises()
+
+      await state.createInvite({
+        ...payload,
+        locations: [
+          { location_id: 1, custom_message: '第一筆' },
+          { location_id: 2 },
+          { location_id: 1, custom_message: '重複' },
+        ],
+      })
+
+      expect(mocks.create).toHaveBeenCalledWith({
+        ...payload,
+        locations: [{ location_id: 1, custom_message: '第一筆' }, { location_id: 2 }],
+      })
+      unmount()
+    })
+
     it('失敗（result:false）：提示錯誤訊息，回傳 null', async () => {
       mocks.create.mockResolvedValue({ result: false, message: '標題重複' })
       const { state, unmount } = mountEditor()

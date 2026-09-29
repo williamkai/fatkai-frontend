@@ -6,6 +6,7 @@ import { createMonthlyReport, createTrendReport } from '../test/fixtures'
 import FinanceReportView from './FinanceReportView.vue'
 
 const mocks = vi.hoisted(() => ({
+  amountHidden: { current: null as { value: boolean } | null },
   createState: vi.fn(),
   maskAmount: vi.fn((value: string): string => value),
 }))
@@ -14,13 +15,18 @@ vi.mock('../composables/useFinanceReports', () => ({
   useFinanceReports: () => mocks.createState(),
 }))
 
-vi.mock('../composables/useFinancePrivacy', () => ({
-  useFinancePrivacy: () => ({
-    amountHidden: { value: false },
-    maskAmount: mocks.maskAmount,
-    toggleAmountHidden: vi.fn(),
-  }),
-}))
+vi.mock('../composables/useFinancePrivacy', async () => {
+  const { ref: vueRef } = await import('vue')
+  const amountHidden = vueRef(false)
+  mocks.amountHidden.current = amountHidden
+  return {
+    useFinancePrivacy: () => ({
+      amountHidden,
+      maskAmount: mocks.maskAmount,
+      toggleAmountHidden: vi.fn(),
+    }),
+  }
+})
 
 const BaseDonutChartStub = defineComponent({
   name: 'BaseDonutChart',
@@ -166,5 +172,21 @@ describe('FinanceReportView', () => {
     await twelveMonths?.trigger('click')
     await nextTick()
     expect(trendMonths.value).toBe(12)
+  })
+
+  it('M-007：切換金額遮罩時圖表的 formatter／options 會換新，圖表才會重繪', async () => {
+    setState(true)
+    const wrapper = mountView()
+    const donut = wrapper.findComponent({ name: 'BaseDonutChart' })
+    const trend = wrapper.findComponent({ name: 'BaseChart' })
+    const centerBefore = donut.props('centerFormatter')
+    const optionsBefore = trend.props('options')
+
+    mocks.amountHidden.current!.value = !mocks.amountHidden.current!.value
+    await nextTick()
+
+    expect(donut.props('centerFormatter')).not.toBe(centerBefore)
+    expect(trend.props('options')).not.toBe(optionsBefore)
+    expect(donut.props('valueFormatter')).toBeDefined()
   })
 })

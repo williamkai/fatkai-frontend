@@ -1,8 +1,11 @@
+import { getCurrentInstance, onUnmounted, ref, computed } from 'vue'
 import type { ComputedRef, Ref } from 'vue'
 
 import { GRANULARITY_DAYS, type LifeCalculatorGranularity } from '../constants'
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000
+/** 「現在」的刷新間隔：長時間停留頁面時跨日要能更新已經歷天數 */
+const NOW_REFRESH_INTERVAL_MS = 60_000
 
 export interface PersonLifeInput {
   birthday: string
@@ -46,6 +49,21 @@ export function usePersonLifeStats(
   input: Ref<PersonLifeInput | null>,
   granularity: Ref<LifeCalculatorGranularity>,
 ): UsePersonLifeStatsReturn {
+  // Date.now() 不是響應式來源：用 nowMs 承載並定時／切回前景時刷新，stats 才會在跨日後重新計算
+  const nowMs = ref(Date.now())
+  const refreshNow = (): void => {
+    nowMs.value = Date.now()
+  }
+  // 純計算（測試等）可能在元件外呼叫：只有在元件內才建立計時器並在卸載時清除
+  if (getCurrentInstance()) {
+    const timer = setInterval(refreshNow, NOW_REFRESH_INTERVAL_MS)
+    document.addEventListener('visibilitychange', refreshNow)
+    onUnmounted(() => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', refreshNow)
+    })
+  }
+
   const stats = computed<LifeCalculatorStats | null>(() => {
     const current = input.value
     if (!current) return null
@@ -58,7 +76,7 @@ export function usePersonLifeStats(
     const totalMs = expectedEndDate.getTime() - birthDate.getTime()
     if (totalMs <= 0) return null
 
-    const now = Date.now()
+    const now = nowMs.value
     const livedMs = Math.min(Math.max(now - birthDate.getTime(), 0), totalMs)
 
     const unitMs = GRANULARITY_DAYS[granularity.value] * MS_PER_DAY

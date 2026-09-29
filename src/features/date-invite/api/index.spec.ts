@@ -132,20 +132,26 @@ describe('dateInviteGuestAPI', () => {
     vi.clearAllMocks()
   })
 
-  it('getView 依 token 取得訪客視圖', () => {
+  const guestHeaders = { headers: { 'X-Guest-Token': 'token-abc' } }
+
+  it('getView 以 X-Guest-Token header 取得訪客視圖', () => {
     dateInviteGuestAPI.getView('token-abc')
-    expect(mocks.get).toHaveBeenCalledWith('/v1/date-invites/guest/token-abc')
+    expect(mocks.get).toHaveBeenCalledWith('/v1/date-invites/guest/view', guestHeaders)
   })
 
-  it('submitResponse 依 token 送出訪客回覆', () => {
+  it('submitResponse 以 X-Guest-Token header 送出訪客回覆', () => {
     const payload: GuestResponseSubmitData = { attending: true, selected_location_id: 5 }
     dateInviteGuestAPI.submitResponse('token-abc', payload)
-    expect(mocks.post).toHaveBeenCalledWith('/v1/date-invites/guest/token-abc/response', payload)
+    expect(mocks.post).toHaveBeenCalledWith(
+      '/v1/date-invites/guest/response',
+      payload,
+      guestHeaders,
+    )
   })
 
-  it('rsvp 依 token 送出 RSVP', () => {
+  it('rsvp 以 X-Guest-Token header 送出 RSVP', () => {
     const payload: GuestRsvpData = { attending: true }
     dateInviteGuestAPI.rsvp('token-abc', payload)
-    expect(mocks.post).toHaveBeenCalledWith('/v1/date-invites/guest/token-abc/rsvp', payload)
+    expect(mocks.post).toHaveBeenCalledWith('/v1/date-invites/guest/rsvp', payload, guestHeaders)
   })
 })

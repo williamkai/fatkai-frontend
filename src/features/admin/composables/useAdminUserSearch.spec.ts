@@ -70,6 +70,70 @@ describe('useAdminUserSearch', () => {
     vi.clearAllMocks()
   })
 
+  it('M-024：較早的搜尋較晚回應時，不覆蓋較新搜尋的結果，也不提早結束 loading', async () => {
+    let resolveOlder: (value: unknown) => void = () => undefined
+    let resolveNewer: (value: unknown) => void = () => undefined
+    mocks.list
+      .mockReturnValueOnce(new Promise((resolve) => (resolveOlder = resolve)))
+      .mockReturnValueOnce(new Promise((resolve) => (resolveNewer = resolve)))
+    const { state, unmount } = mountUseAdminUserSearch()
+
+    const older = state.searchUsers('a')
+    const newer = state.searchUsers('ab')
+    resolveNewer({
+      result: true,
+      data: {
+        items: [createAdminUser({ id: 2 })],
+        total: 1,
+        page: 1,
+        per_page: 20,
+        total_pages: 1,
+      },
+    })
+    await newer
+    resolveOlder({
+      result: true,
+      data: {
+        items: [createAdminUser({ id: 1 })],
+        total: 1,
+        page: 1,
+        per_page: 20,
+        total_pages: 1,
+      },
+    })
+    await older
+
+    expect(state.userOptions.value.map((user) => user.id)).toEqual([2])
+    expect(state.isSearchingUsers.value).toBe(false)
+    unmount()
+  })
+
+  it('M-024：較早搜尋失敗（reject）不清空較新搜尋已套用的選項、也不跳過期的錯誤', async () => {
+    let rejectOlder: (reason: unknown) => void = () => undefined
+    mocks.list
+      .mockReturnValueOnce(new Promise((_, reject) => (rejectOlder = reject)))
+      .mockResolvedValueOnce({
+        result: true,
+        data: {
+          items: [createAdminUser({ id: 2 })],
+          total: 1,
+          page: 1,
+          per_page: 20,
+          total_pages: 1,
+        },
+      })
+    const { state, unmount } = mountUseAdminUserSearch()
+
+    const older = state.searchUsers('a')
+    await state.searchUsers('ab')
+    rejectOlder(new Error('late failure'))
+    await older
+
+    expect(state.userOptions.value.map((user) => user.id)).toEqual([2])
+    expect(mocks.showComposableApiErrorToast).not.toHaveBeenCalled()
+    unmount()
+  })
+
   it('searchUsers 成功時填入選項；失敗（result:false）時清空並顯示錯誤訊息', async () => {
     mocks.list.mockResolvedValueOnce({
       result: true,

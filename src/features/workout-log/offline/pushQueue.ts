@@ -6,6 +6,7 @@ import { AppError, isServerUnreachable } from '@/core/http/errors'
 import { resolveExerciseServerId } from '@/features/exercise-library/offline/pushQueue'
 import { workoutLogAPI } from '../api'
 import type { CreateWorkoutSetData } from '../types'
+import { normalizeRpe } from '../utils/normalizeRpe'
 import { listPending, markSynced, removeRecord, setDraftStatus } from './mirrorRepository'
 import type { OfflineWorkoutSessionInput, WorkoutSessionMirrorRecord } from './types'
 
@@ -26,7 +27,7 @@ async function resolveSets(
       exercise_id: exerciseId,
       weight: set.weight,
       reps: set.reps,
-      rpe: set.rpe,
+      rpe: normalizeRpe(set.rpe),
       rest_seconds: set.restSeconds,
     })
   }
@@ -131,8 +132,11 @@ export async function pushWorkoutLogDraft(
       return 'ok'
     }
     if (isServerUnreachable(error)) return 'network-down'
-    if (error instanceof AppError && (error.status === 400 || error.status === 422)) {
-      // 草稿資料錯誤只跳過這筆；刪除意圖保留 pending_delete，避免 retryBlocked 將它改成更新。
+    if (
+      error instanceof AppError &&
+      (error.status === 400 || error.status === 409 || error.status === 422)
+    ) {
+      // 草稿資料錯誤（409：client_uuid 撞到其他使用者的場次）只跳過這筆；刪除意圖保留 pending_delete，避免 retryBlocked 將它改成更新。
       if (draft.syncStatus !== 'pending_delete') {
         await setDraftStatus(draft.clientUuid, 'blocked')
       }

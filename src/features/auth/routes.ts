@@ -38,7 +38,8 @@ const routes: RouteRecordRaw[] = [
         path: '',
         name: 'VerifyEmail',
         component: () => import('./views/VerifyEmailView.vue'),
-        meta: { title: '信箱驗證', requiresGuest: true },
+        // 不加 requiresGuest：驗證只依信中的 token，已登入（例如另一個帳號）的人點連結也要能完成驗證
+        meta: { title: '信箱驗證' },
       },
     ],
   },

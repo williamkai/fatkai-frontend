@@ -113,7 +113,7 @@ describe('GoalFormDialog', () => {
       goals: [goal],
     })
     const model = formModel(wrapper)
-    model.name = '提高後目標'
+    model.name = '  提高後目標  ' // L-013：送出前 trim
     model.target_amount = '150000'
     const statusSelect = wrapper
       .findAllComponents(ElSelectStub)
@@ -133,5 +133,37 @@ describe('GoalFormDialog', () => {
       }),
       8,
     ])
+  })
+
+  it('L-038：進行中的目標編輯時只能選「進行中／已封存」，沒有「已完成」選項', () => {
+    const goal = createFinanceGoal({ id: 8, status: 'active' })
+    const wrapper = mountDialog({
+      editData: goal,
+      accounts: [createFinanceAccount()],
+      goals: [goal],
+    })
+
+    const values = wrapper
+      .findAll('[data-test="option"]')
+      .map((option) => option.attributes('data-value'))
+      .filter((value) => ['active', 'completed', 'archived'].includes(value ?? ''))
+
+    expect(values).toEqual(['active', 'archived'])
+  })
+
+  it('L-038：已完成的目標顯示「已完成（依帳戶餘額自動判定）」且不可手動選取', () => {
+    const goal = createFinanceGoal({ id: 8, status: 'completed' })
+    const wrapper = mountDialog({
+      editData: goal,
+      accounts: [createFinanceAccount()],
+      goals: [goal],
+    })
+
+    const completed = wrapper
+      .findAll('[data-test="option"]')
+      .find((option) => option.attributes('data-value') === 'completed')
+
+    expect(completed?.attributes('data-label')).toBe('已完成（依帳戶餘額自動判定）')
+    expect(completed?.attributes('data-disabled')).toBe('true')
   })
 })

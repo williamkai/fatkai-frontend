@@ -275,14 +275,16 @@ export async function backfillPushToServer(): Promise<BackfillResult> {
       // GoalCreate 沒有 status 欄位，新建一律從 active 起算；archived 是使用者手動狀態，
       // 建立後要立刻補一次 PATCH，否則回填會把本機已封存的目標悄悄復活。
       if (goal.status === 'archived') {
-        await financeGoalAPI.update(res.data.id, { status: 'archived' })
+        const archiveRes = await financeGoalAPI.update(res.data.id, { status: 'archived' })
+        if (!archiveRes.result) throw new Error(archiveRes.message || '目標封存回填失敗')
       }
       await offlineDb.financeGoalMirror.update(goal.clientUuid, {
         serverId: res.data.id,
         syncStatus: 'synced',
       })
       result.pushedGoals += 1
-    } catch {
+    } catch (error) {
+      console.warn('[backfillPush] 目標回填失敗，保留待重試', goal.clientUuid, error)
       result.failed += 1
     }
   }
@@ -298,9 +300,19 @@ export async function backfillPushToServer(): Promise<BackfillResult> {
     const categoryServerId = tx.categoryClientUuid
       ? categoryServerIdByClientUuid.get(tx.categoryClientUuid)
       : undefined
+    // 交易有引用分類／轉入帳戶但對應的 server id 尚未取得：不可省略欄位直接送出（會變成無分類交易
+    // 或缺轉入帳戶），算失敗並保留 pending_create，下次回填再重試（M-011）
+    if (tx.categoryClientUuid && categoryServerId == null) {
+      result.failed += 1
+      continue
+    }
     const transferAccountServerId = tx.transferAccountClientUuid
       ? accountServerIdByClientUuid.get(tx.transferAccountClientUuid)
       : undefined
+    if (tx.transferAccountClientUuid && transferAccountServerId == null) {
+      result.failed += 1
+      continue
+    }
     try {
       const res = await financeTransactionAPI.create({
         account_id: accountServerId,
@@ -320,7 +332,8 @@ export async function backfillPushToServer(): Promise<BackfillResult> {
         syncStatus: 'synced',
       })
       result.pushedTransactions += 1
-    } catch {
+    } catch (error) {
+      console.warn('[backfillPush] 交易回填失敗，保留待重試', tx.clientUuid, error)
       result.failed += 1
     }
   }

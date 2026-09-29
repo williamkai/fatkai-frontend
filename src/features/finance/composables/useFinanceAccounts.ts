@@ -205,10 +205,20 @@ export function useFinanceAccounts(options?: UseFinanceAccountsOptions): UseFina
       ElMessage.warning('本機模式尚不支援子帳戶分割，請先於設定頁開啟同步')
       return false
     }
+    // 鏡像模式下 parent.id 是合成 id，要換回伺服器 id；尚未同步就不能打 API（M-010）
+    let parentServerId = data.parent.id
+    if (accessMode.shouldReadLocalMirror.value) {
+      const resolvedParent = await resolveServerId(data.parent.id)
+      if (resolvedParent == null) {
+        ElMessage.error('找不到該帳戶或尚未完成同步，請稍後再試')
+        return false
+      }
+      parentServerId = resolvedParent
+    }
     try {
       const allocateNum = Number(data.allocateAmount ?? '0')
       const hasAllocate = !Number.isNaN(allocateNum) && allocateNum > 0
-      const response = await financeAccountAPI.partition(data.parent.id, {
+      const response = await financeAccountAPI.partition(parentServerId, {
         name: data.name,
         note: data.note,
         allocate_amount: hasAllocate ? data.allocateAmount : undefined,
@@ -314,10 +324,20 @@ export function useFinanceAccounts(options?: UseFinanceAccountsOptions): UseFina
       }
       serverId = resolved
     }
+    // 轉入帳戶同樣是畫面的合成 id，要換回伺服器 id；尚未同步就不能打 API（M-010）
+    let serverTransferToId = transferToAccountId
+    if (accessMode.shouldReadLocalMirror.value && transferToAccountId != null) {
+      const resolvedTarget = await resolveServerId(transferToAccountId)
+      if (resolvedTarget == null) {
+        ElMessage.error('轉入帳戶尚未完成同步，請稍後再試')
+        return false
+      }
+      serverTransferToId = resolvedTarget
+    }
 
     try {
       const response = await financeAccountAPI.close(serverId, {
-        transfer_to_account_id: transferToAccountId,
+        transfer_to_account_id: serverTransferToId,
       })
       if (!response.result) {
         ElMessage.error(response.message || '結束封存失敗')

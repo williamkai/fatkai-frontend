@@ -17,6 +17,8 @@ export interface UseDateInviteDetailReturn {
   invite: Ref<Invite | null>
   isLoading: Ref<boolean>
   isSaving: Ref<boolean>
+  /** 載入邀請失敗（讓頁面顯示錯誤狀態與重試入口，不是空白頁） */
+  loadFailed: Ref<boolean>
   fetchInvite: () => Promise<void>
   addGuest: (data: CreateGuestData) => Promise<boolean>
   removeGuest: (guestId: number) => Promise<boolean>
@@ -31,13 +33,17 @@ export function useDateInviteDetail(inviteId: number): UseDateInviteDetailReturn
   const invite = ref<Invite | null>(null)
   const isLoading = ref(false)
   const isSaving = ref(false)
+  const loadFailed = ref(false)
 
   const fetchInvite = async (): Promise<void> => {
     isLoading.value = true
+    loadFailed.value = false
     try {
       const res = await dateInviteAPI.getById(inviteId)
       if (res.result) invite.value = res.data
+      else loadFailed.value = true
     } catch (error) {
+      loadFailed.value = true
       showComposableApiErrorToast(error, '載入任務失敗')
     } finally {
       isLoading.value = false
@@ -201,6 +207,7 @@ export function useDateInviteDetail(inviteId: number): UseDateInviteDetailReturn
     invite,
     isLoading,
     isSaving,
+    loadFailed,
     fetchInvite,
     addGuest,
     removeGuest,

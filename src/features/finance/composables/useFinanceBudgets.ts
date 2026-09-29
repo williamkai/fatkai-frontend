@@ -80,6 +80,23 @@ async function resolveBudgetItems(
   return resolved
 }
 
+/** 鏡像模式（已同步但仍讀本機）下，畫面的分類 id 是合成 id；打 API 前要換回伺服器 id。
+ *  分類尚未推送（沒有 serverId）時擲出錯誤，呼叫端擋下不送（M-009）。 */
+async function toServerBudgetItems<T extends { category_id: number }>(
+  items: T[] | undefined,
+): Promise<T[] | undefined> {
+  if (!items) return undefined
+  const resolved: T[] = []
+  for (const item of items) {
+    const category = await getLocalCategoryByLocalId(item.category_id)
+    if (category?.serverId == null) {
+      throw new Error('預算的分類尚未完成同步，請稍後再試')
+    }
+    resolved.push({ ...item, category_id: category.serverId })
+  }
+  return resolved
+}
+
 async function mirrorToItem(
   record: FinanceBudgetMirrorRecord,
   categories?: FinanceCategoryMirrorRecord[],
@@ -310,8 +327,18 @@ export function useFinanceBudgets(options?: UseFinanceBudgetsOptions): UseFinanc
       }
     }
 
+    let payload = data
+    if (accessMode.shouldReadLocalMirror.value) {
+      try {
+        payload = { ...data, items: (await toServerBudgetItems(data.items)) ?? data.items }
+      } catch (error) {
+        ElMessage.error(error instanceof Error ? error.message : '預算新增失敗')
+        return false
+      }
+    }
+
     try {
-      const response = await financeBudgetAPI.create(data)
+      const response = await financeBudgetAPI.create(payload)
       if (!response.result || !response.data) {
         ElMessage.error(response.message || '預算新增失敗')
         return false
@@ -370,8 +397,18 @@ export function useFinanceBudgets(options?: UseFinanceBudgetsOptions): UseFinanc
       serverId = record.serverId
     }
 
+    let payload = data
+    if (accessMode.shouldReadLocalMirror.value && data.items !== undefined) {
+      try {
+        payload = { ...data, items: await toServerBudgetItems(data.items) }
+      } catch (error) {
+        ElMessage.error(error instanceof Error ? error.message : '預算更新失敗')
+        return false
+      }
+    }
+
     try {
-      const response = await financeBudgetAPI.update(serverId, data)
+      const response = await financeBudgetAPI.update(serverId, payload)
       if (!response.result || !response.data) {
         ElMessage.error(response.message || '預算更新失敗')
         return false

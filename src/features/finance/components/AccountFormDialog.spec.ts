@@ -96,7 +96,7 @@ describe('AccountFormDialog', () => {
 
     expect(wrapper.get('[data-test="form-dialog"]').attributes('data-title')).toBe('編輯帳戶')
     expect(wrapper.text()).not.toContain('帳戶類型')
-    model.name = '新帳戶'
+    model.name = '  新帳戶  ' // L-013：送出前 trim
     model.note = '新備註'
     await wrapper.get('[data-test="confirm"]').trigger('click')
 

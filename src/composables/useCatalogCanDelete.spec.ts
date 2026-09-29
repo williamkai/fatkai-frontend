@@ -52,6 +52,33 @@ describe('useCatalogCanDelete', () => {
     ).toBe(true)
   })
 
+  it('L-068：管理員只能刪公開 root；非公開 root（例如他人的 Fork）不顯示刪除，建立者本人不受影響', () => {
+    authMock.store.isAdmin = true
+    authMock.store.user = { id: 1 }
+
+    expect(
+      useCatalogCanDelete(
+        () => undefined,
+        () => 7,
+        () => true,
+      ).value,
+    ).toBe(true)
+    expect(
+      useCatalogCanDelete(
+        () => undefined,
+        () => 7,
+        () => false,
+      ).value,
+    ).toBe(false)
+    expect(
+      useCatalogCanDelete(
+        () => undefined,
+        () => 1,
+        () => false,
+      ).value,
+    ).toBe(true)
+  })
+
   it('線上規則：只有建立者本人可刪', () => {
     authMock.store.user = { id: 7 }
 

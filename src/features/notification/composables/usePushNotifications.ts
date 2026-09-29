@@ -48,12 +48,23 @@ export function usePushNotifications(): UsePushNotificationsReturn {
   const isLoading = ref(false)
   const permission = ref<NotificationPermission>('default')
 
+  // latest-wins：初始查詢是非同步的，使用者可能在它回來前就 enable／disable；
+  // 任何直接寫入 isSubscribed 的操作都要讓較早啟動的查詢失效，避免舊讀取覆蓋較新的結果
+  let stateGeneration = 0
+
   const refreshState = async (): Promise<void> => {
     if (!isSupported.value) return
+    const generation = ++stateGeneration
     permission.value = Notification.permission
     const registration = await navigator.serviceWorker.ready
     const subscription = await registration.pushManager.getSubscription()
+    if (generation !== stateGeneration) return
     isSubscribed.value = subscription !== null
+  }
+
+  const setSubscribed = (value: boolean): void => {
+    stateGeneration += 1
+    isSubscribed.value = value
   }
 
   const requestBrowserSubscription = async (
@@ -121,7 +132,7 @@ export function usePushNotifications(): UsePushNotificationsReturn {
       } finally {
         if (!saved) await rollbackBrowserSubscription(subscription)
       }
-      isSubscribed.value = true
+      setSubscribed(true)
       ElMessage.success('已開啟聊天室推播通知')
     } catch (error) {
       reportUnexpectedError(error, '開啟推播通知失敗')
@@ -133,14 +144,14 @@ export function usePushNotifications(): UsePushNotificationsReturn {
   const disable = async (options: { showFeedback?: boolean } = {}): Promise<boolean> => {
     const showFeedback = options.showFeedback ?? true
     if (!isSupported.value) {
-      isSubscribed.value = false
+      setSubscribed(false)
       return true
     }
     isLoading.value = true
     try {
       const registration = await navigator.serviceWorker.getRegistration()
       if (!registration) {
-        isSubscribed.value = false
+        setSubscribed(false)
         if (showFeedback) {
           ElMessage.warning('找不到 Service Worker 註冊，無法確認推播訂閱已清除')
         }
@@ -148,12 +159,12 @@ export function usePushNotifications(): UsePushNotificationsReturn {
       }
       const subscription = await registration.pushManager.getSubscription()
       if (!subscription) {
-        isSubscribed.value = false
+        setSubscribed(false)
         return true
       }
       const endpoint = subscription.endpoint
       await subscription.unsubscribe()
-      isSubscribed.value = false
+      setSubscribed(false)
       const res = await pushSubscriptionAPI.unsubscribe(endpoint)
       if (!res.result) {
         if (showFeedback) {
@@ -176,7 +187,10 @@ export function usePushNotifications(): UsePushNotificationsReturn {
   onMounted(() => {
     isSupported.value =
       'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window
-    void refreshState()
+    refreshState().catch((error: unknown) => {
+      // 無法取得目前訂閱狀態（例如 service worker 尚未就緒）：維持預設未訂閱，使用者仍可手動操作
+      console.warn('[usePushNotifications] 讀取目前推播訂閱狀態失敗', error)
+    })
   })
 
   return { isSupported, isSubscribed, isLoading, permission, enable, disable }

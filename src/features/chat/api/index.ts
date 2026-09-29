@@ -8,6 +8,7 @@ import type {
   ChatRoomListItemRead,
   ChatRoomListParams,
   ChatRoomMemberDisplayNameUpdate,
+  ChatRoomMemberListParams,
   ChatRoomMemberRead,
   ChatRoomUpdate,
 } from '../types'
@@ -41,8 +42,10 @@ export const chatRoomAPI = {
     return request.delete<null>(`/v1/chat/rooms/${roomId}/members/${userId}`)
   },
 
-  listMembers: (roomId: number) => {
-    return request.get<ChatRoomMemberRead[]>(`/v1/chat/rooms/${roomId}/members`)
+  listMembers: (roomId: number, params?: ChatRoomMemberListParams) => {
+    return request.get<PaginatedData<ChatRoomMemberRead>>(`/v1/chat/rooms/${roomId}/members`, {
+      params,
+    })
   },
 
   unbanMember: (roomId: number, userId: number) => {

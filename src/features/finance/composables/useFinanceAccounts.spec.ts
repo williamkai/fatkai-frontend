@@ -357,6 +357,79 @@ describe('useFinanceAccounts（已同步 + 本地優先讀取偏好開啟，例�
     unmount()
   })
 
+  describe('M-010：鏡像模式下的合成 id 必須全部換成伺服器 id 才能打 API', () => {
+    it('封存並轉移餘額：轉入帳戶的合成 id 也要換回伺服器 id', async () => {
+      await offlineDb.financeAccountMirror.put(accountMirrorRow({ clientUuid: 'c-9', serverId: 9 }))
+      await offlineDb.financeAccountMirror.put(
+        accountMirrorRow({ clientUuid: 'c-12', serverId: 12, name: '轉入帳戶' }),
+      )
+      mocks.close.mockResolvedValue({ result: true, data: null })
+      const { state, unmount } = mountFinanceAccounts()
+
+      await expect(
+        state.closeAccount(localIdFromClientUuid('c-9'), localIdFromClientUuid('c-12')),
+      ).resolves.toBe(true)
+
+      expect(mocks.close).toHaveBeenCalledWith(9, { transfer_to_account_id: 12 })
+      unmount()
+    })
+
+    it('封存轉移的目標帳戶尚未同步（無伺服器 id）：回傳 false 且不打 API', async () => {
+      await offlineDb.financeAccountMirror.put(accountMirrorRow({ clientUuid: 'c-9', serverId: 9 }))
+      await offlineDb.financeAccountMirror.put(
+        accountMirrorRow({ clientUuid: 'c-new', serverId: null, name: '尚未同步' }),
+      )
+      const { state, unmount } = mountFinanceAccounts()
+
+      await expect(
+        state.closeAccount(localIdFromClientUuid('c-9'), localIdFromClientUuid('c-new')),
+      ).resolves.toBe(false)
+
+      expect(mocks.close).not.toHaveBeenCalled()
+      expect(mocks.error).toHaveBeenCalled()
+      unmount()
+    })
+
+    it('子帳分割：父帳戶的合成 id 要換回伺服器 id', async () => {
+      await offlineDb.financeAccountMirror.put(accountMirrorRow({ clientUuid: 'c-7', serverId: 7 }))
+      const parent = createFinanceAccount({ id: localIdFromClientUuid('c-7'), is_leaf: false })
+      const { state, unmount } = mountFinanceAccounts()
+
+      await expect(
+        state.createChildAccountWithTransfer({
+          parent,
+          name: '旅遊基金',
+          allocateAmount: '0',
+        }),
+      ).resolves.toBe(true)
+
+      expect(mocks.partition).toHaveBeenCalledWith(7, expect.anything())
+      unmount()
+    })
+
+    it('子帳分割：父帳戶尚未同步（無伺服器 id）：回傳 false 且不打 API', async () => {
+      await offlineDb.financeAccountMirror.put(
+        accountMirrorRow({ clientUuid: 'c-new', serverId: null }),
+      )
+      const parent = createFinanceAccount({
+        id: localIdFromClientUuid('c-new'),
+        is_leaf: false,
+      })
+      const { state, unmount } = mountFinanceAccounts()
+
+      await expect(
+        state.createChildAccountWithTransfer({
+          parent,
+          name: '旅遊基金',
+          allocateAmount: '0',
+        }),
+      ).resolves.toBe(false)
+
+      expect(mocks.partition).not.toHaveBeenCalled()
+      unmount()
+    })
+  })
+
   it('更新時若合成 id 對應不到已同步的本地帳戶，回傳 false 且不打 API', async () => {
     const { state, unmount } = mountFinanceAccounts()
 

@@ -69,10 +69,12 @@ describe('chatRoomAPI', () => {
     expect(mocks.delete).toHaveBeenCalledWith('/v1/chat/rooms/3/members/7')
   })
 
-  it('listMembers 呼叫成員清單 endpoint', () => {
-    chatRoomAPI.listMembers(3)
+  it('listMembers 呼叫成員清單 endpoint 並傳送分頁參數', () => {
+    chatRoomAPI.listMembers(3, { page: 2, per_page: 20 })
 
-    expect(mocks.get).toHaveBeenCalledWith('/v1/chat/rooms/3/members')
+    expect(mocks.get).toHaveBeenCalledWith('/v1/chat/rooms/3/members', {
+      params: { page: 2, per_page: 20 },
+    })
   })
 
   it('unbanMember 呼叫解封 endpoint', () => {

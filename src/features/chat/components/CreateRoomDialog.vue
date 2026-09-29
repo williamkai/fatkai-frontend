@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import {
   CHAT_ROOM_NAME_MAX_LENGTH,
-  CHAT_ROOM_PASSWORD_MAX_LENGTH,
+  CHAT_ROOM_PASSWORD_MAX_BYTES,
   CHAT_ROOM_PASSWORD_MIN_LENGTH,
 } from '../constants'
+import { exceedsPasswordByteLimit, getUtf8ByteLength } from '../utils/passwordBytes'
 import type { ChatRoomCreate } from '../types'
 
 const props = withDefaults(
@@ -36,6 +37,12 @@ watch(
   },
 )
 
+const passwordTooLongMessage = `密碼過長，上限 ${CHAT_ROOM_PASSWORD_MAX_BYTES} bytes（中文一字約 3 bytes）`
+const passwordHint = computed(
+  () =>
+    `${getUtf8ByteLength(password.value)} / ${CHAT_ROOM_PASSWORD_MAX_BYTES} bytes（中文一字約 3 bytes）`,
+)
+
 const handleConfirm = (): void => {
   const trimmedName = name.value.trim()
   if (!trimmedName) {
@@ -44,6 +51,10 @@ const handleConfirm = (): void => {
   }
   if (!isPublic.value && password.value.length < CHAT_ROOM_PASSWORD_MIN_LENGTH) {
     ElMessage.warning(`非公開房間密碼至少需要 ${CHAT_ROOM_PASSWORD_MIN_LENGTH} 個字元`)
+    return
+  }
+  if (!isPublic.value && exceedsPasswordByteLimit(password.value)) {
+    ElMessage.warning(passwordTooLongMessage)
     return
   }
   emit('submit', {
@@ -85,9 +96,9 @@ const handleConfirm = (): void => {
           v-model="password"
           type="password"
           show-password
-          :maxlength="CHAT_ROOM_PASSWORD_MAX_LENGTH"
           :placeholder="`至少 ${CHAT_ROOM_PASSWORD_MIN_LENGTH} 個字元`"
         />
+        <p class="mt-1 text-xs text-gray-400">{{ passwordHint }}</p>
       </div>
     </div>
   </BaseFormDialog>

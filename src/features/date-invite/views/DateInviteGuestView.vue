@@ -14,12 +14,21 @@ import {
   parseCuteStyleExtra,
 } from '../utils/cuteStyleExtra'
 import type { TimeSlot } from '../types'
+import { consumeGuestToken } from '../utils/guestToken'
 
-const route = useRoute()
-const token = String(route.params.token)
+// token 來自 URL fragment（#tk=），讀完即清除；缺少 token 視同連結無效
+const token = consumeGuestToken()
 
-const { viewData, isLoading, isSubmitting, notFound, submitResponse, submitRsvp } =
-  useDateInviteGuestView(token)
+const {
+  viewData,
+  isLoading,
+  isSubmitting,
+  notFound,
+  loadFailed,
+  fetchView,
+  submitResponse,
+  submitRsvp,
+} = useDateInviteGuestView(token)
 
 const selectedLocationId = ref<number | null>(null)
 const selectedTimeSlots = ref<TimeSlot[]>([])
@@ -147,6 +156,14 @@ async function handleDecline(): Promise<void> {
       v-if="notFound"
       title="邀請連結無效"
       description="這個連結可能已經被撤銷，請跟邀請你的人確認"
+    />
+
+    <BaseEmptyState
+      v-else-if="loadFailed && !viewData && !isLoading"
+      title="載入失敗"
+      description="暫時無法取得邀請內容，請檢查網路後重試"
+      action-label="重新載入"
+      @action="fetchView"
     />
 
     <template v-else-if="viewData">

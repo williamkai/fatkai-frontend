@@ -52,7 +52,7 @@ const handleSubmit = (): void => {
             <dd class="break-all text-right">{{ lastResult.from_email }}</dd>
           </div>
           <div class="flex justify-between gap-4">
-            <dt class="shrink-0 text-gray-400 dark:text-zinc-500">寄送時間</dt>
+            <dt class="shrink-0 text-gray-400 dark:text-zinc-500">Resend 受理時間</dt>
             <dd class="text-right">{{ lastResult.sent_at }}</dd>
           </div>
           <div class="flex justify-between gap-4">

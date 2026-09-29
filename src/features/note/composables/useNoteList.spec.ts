@@ -151,6 +151,8 @@ describe('useNoteList', () => {
 
   it('標籤篩選輸入空白字串時正規化為 undefined，避免後端 min_length=1 的 422', async () => {
     const state = useNoteList()
+    state.handleTagFilter('讀書筆記')
+    await flushPromises()
 
     state.handleTagFilter('   ')
     await flushPromises()
@@ -161,6 +163,16 @@ describe('useNoteList', () => {
       keyword: '',
       tag: undefined,
     })
+  })
+
+  it('L-051：標籤與目前查詢相同（Enter 後 blur）時不重複發請求', async () => {
+    const state = useNoteList()
+
+    state.handleTagFilter('讀書筆記') // Enter
+    state.handleTagFilter('讀書筆記') // blur
+    await flushPromises()
+
+    expect(mocks.list).toHaveBeenCalledTimes(1)
   })
 
   it('刪除使用含標題的確認文案，成功後刷新列表', async () => {

@@ -25,6 +25,8 @@ export function useAdminTestEmail(): UseAdminTestEmailReturn {
     }
 
     isSending.value = true
+    // 新一次寄送開始就清掉上次的成功結果，失敗時畫面才不會同時出現成功卡與錯誤提示
+    lastResult.value = null
     try {
       const response = await adminTestEmailAPI.send({ to_email: trimmed })
       if (!response.result) {

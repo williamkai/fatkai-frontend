@@ -13,7 +13,7 @@ import {
 import { createBudget, deleteBudget } from './budgetRepository'
 import { createCategory, deleteCategory } from './categoryRepository'
 import { createGoal, deleteGoal } from './goalRepository'
-import { createTransaction } from './transactionRepository'
+import { createTransaction, updateTransaction } from './transactionRepository'
 import {
   pushAccountDraft,
   pushAllPendingAccounts,
@@ -1132,6 +1132,66 @@ describe('finance pushQueue: pushGoalDraft', () => {
     expect((await offlineDb.financeGoalMirror.get(draft.clientUuid))?.serverId).toBe(66)
   })
 
+  describe('M-012：pending_create 的已封存目標', () => {
+    async function createArchivedDraft(): Promise<Awaited<ReturnType<typeof createGoal>>> {
+      const account = await createAccount({
+        name: '儲蓄帳戶',
+        accountType: 'bank',
+        accountNature: 'asset',
+        currency: 'TWD',
+        initialBalance: 0,
+        note: null,
+        creditCardSettings: null,
+      })
+      await offlineDb.financeAccountMirror.update(account.clientUuid, { serverId: 20 })
+      const draft = await createGoal({
+        name: '舊目標',
+        targetAmount: 50000,
+        linkedAccountClientUuid: account.clientUuid,
+        targetDate: null,
+        note: null,
+      })
+      await offlineDb.financeGoalMirror.update(draft.clientUuid, { status: 'archived' })
+      return (await offlineDb.financeGoalMirror.get(draft.clientUuid))!
+    }
+
+    it('建立後補一次 PATCH status=archived，避免已封存目標被復活', async () => {
+      const draft = await createArchivedDraft()
+      mocks.goalCreate.mockResolvedValue({ result: true, data: { id: 66 } })
+      mocks.goalUpdate.mockResolvedValue({ result: true, data: { id: 66 } })
+
+      const outcome = await pushGoalDraft(draft)
+
+      expect(outcome).toBe('ok')
+      expect(mocks.goalUpdate).toHaveBeenCalledWith(66, { status: 'archived' })
+      expect((await offlineDb.financeGoalMirror.get(draft.clientUuid))?.syncStatus).toBe('synced')
+    })
+
+    it('補 PATCH 未成功時不標成已同步，維持 pending_create 留待重試（create 以 client_uuid 冪等）', async () => {
+      const draft = await createArchivedDraft()
+      mocks.goalCreate.mockResolvedValue({ result: true, data: { id: 66 } })
+      mocks.goalUpdate.mockResolvedValue({ result: false, message: 'boom' })
+
+      const outcome = await pushGoalDraft(draft)
+
+      expect(outcome).toBe('skip')
+      expect((await offlineDb.financeGoalMirror.get(draft.clientUuid))?.syncStatus).toBe(
+        'pending_create',
+      )
+    })
+
+    it('非封存目標建立後不會多打 PATCH', async () => {
+      const draft = await createArchivedDraft()
+      await offlineDb.financeGoalMirror.update(draft.clientUuid, { status: 'active' })
+      const active = (await offlineDb.financeGoalMirror.get(draft.clientUuid))!
+      mocks.goalCreate.mockResolvedValue({ result: true, data: { id: 66 } })
+
+      await pushGoalDraft(active)
+
+      expect(mocks.goalUpdate).not.toHaveBeenCalled()
+    })
+  })
+
   it('pending_create 但綁定帳戶解析失敗（本機找不到該帳戶）：skip，不呼叫 create', async () => {
     const draft = await createGoal({
       name: '出國基金',
@@ -1498,6 +1558,95 @@ describe('finance pushQueue: pushTransactionDraft', () => {
     expect(mocks.transactionCreate).toHaveBeenCalledWith(
       expect.objectContaining({ account_id: 1, transfer_account_id: 2 }),
     )
+  })
+
+  describe('M-023：推送期間本機又被編輯（compare-and-set）', () => {
+    async function createDraftWithAccount(): Promise<
+      Awaited<ReturnType<typeof createTransaction>>
+    > {
+      const account = await createAccount({
+        name: '帳戶A',
+        accountType: 'bank',
+        accountNature: 'asset',
+        currency: 'TWD',
+        initialBalance: 0,
+        note: null,
+        creditCardSettings: null,
+      })
+      await offlineDb.financeAccountMirror.update(account.clientUuid, { serverId: 1 })
+      return createTransaction({
+        accountClientUuid: account.clientUuid,
+        categoryClientUuid: null,
+        transactionType: 'adjustment_add',
+        amount: 100,
+        transactionAt: '2026-08-16T00:00:00Z',
+        merchant: null,
+        description: null,
+        note: null,
+        transferAccountClientUuid: null,
+      })
+    }
+
+    it('create 送出期間使用者改了金額：帶入 serverId，但保留 pending_update 與新金額，不蓋掉新編輯', async () => {
+      const draft = await createDraftWithAccount()
+      let resolveCreate: (value: unknown) => void = () => undefined
+      mocks.transactionCreate.mockReturnValue(
+        new Promise((resolve) => {
+          resolveCreate = resolve
+        }),
+      )
+
+      const pushing = pushTransactionDraft(draft)
+      await vi.waitFor(() => expect(mocks.transactionCreate).toHaveBeenCalled())
+      await updateTransaction(draft.clientUuid, {
+        amount: 250,
+        transactionAt: draft.transactionAt,
+        merchant: null,
+        description: null,
+        note: null,
+        categoryClientUuid: null,
+      })
+      resolveCreate({ result: true, data: { id: 100 } })
+      await pushing
+
+      const stored = await offlineDb.financeTransactionMirror.get(draft.clientUuid)
+      expect(stored?.serverId).toBe(100)
+      expect(stored?.amount).toBe(250)
+      expect(stored?.syncStatus).toBe('pending_update')
+    })
+
+    it('create 送出期間使用者刪除：保留 pending_delete 並帶入 serverId，下一輪才真正刪除', async () => {
+      const draft = await createDraftWithAccount()
+      let resolveCreate: (value: unknown) => void = () => undefined
+      mocks.transactionCreate.mockReturnValue(
+        new Promise((resolve) => {
+          resolveCreate = resolve
+        }),
+      )
+
+      const pushing = pushTransactionDraft(draft)
+      await vi.waitFor(() => expect(mocks.transactionCreate).toHaveBeenCalled())
+      await offlineDb.financeTransactionMirror.update(draft.clientUuid, {
+        syncStatus: 'pending_delete',
+      })
+      resolveCreate({ result: true, data: { id: 100 } })
+      await pushing
+
+      const stored = await offlineDb.financeTransactionMirror.get(draft.clientUuid)
+      expect(stored?.serverId).toBe(100)
+      expect(stored?.syncStatus).toBe('pending_delete')
+    })
+
+    it('推送期間沒有被改動：照常標成 synced', async () => {
+      const draft = await createDraftWithAccount()
+      mocks.transactionCreate.mockResolvedValue({ result: true, data: { id: 100 } })
+
+      await pushTransactionDraft(draft)
+
+      const stored = await offlineDb.financeTransactionMirror.get(draft.clientUuid)
+      expect(stored?.syncStatus).toBe('synced')
+      expect(stored?.serverId).toBe(100)
+    })
   })
 
   it('pending_create 但轉入帳戶解析失敗（轉入帳戶自己的 push 也失敗）：skip，不呼叫交易 create', async () => {

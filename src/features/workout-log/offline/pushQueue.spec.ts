@@ -101,6 +101,16 @@ describe('workout-log pushQueue', () => {
       expect(stored?.serverId).toBe(1)
     })
 
+    it('L-047：離線草稿存有 RPE 0（後端限 1–10）推送前改成 null，避免 422', async () => {
+      mocks.create.mockResolvedValue({ result: true, data: SERVER_RESPONSE })
+      const draft = await createDraft({ ...INPUT, sets: [{ ...INPUT.sets[0]!, rpe: 0 }] })
+
+      expect(await pushWorkoutLogDraft(draft)).toBe('ok')
+      expect(mocks.create).toHaveBeenCalledWith(
+        expect.objectContaining({ sets: [expect.objectContaining({ rpe: null })] }),
+      )
+    })
+
     it('案例 B（exerciseClientUuid 尚未推送）：先解析動作 serverId 再建立', async () => {
       mocks.resolveExerciseServerId.mockResolvedValue(99)
       mocks.create.mockResolvedValue({
@@ -263,34 +273,39 @@ describe('workout-log pushQueue', () => {
       expect(mocks.create).toHaveBeenCalledTimes(1)
     })
 
-    it.each([400, 422] as const)('%i 草稿標成 blocked 後仍繼續推送其他草稿', async (status) => {
-      const rejected = await createDraft({ ...INPUT, title: '驗證失敗的場次' })
-      const valid = await createDraft({ ...INPUT, title: '有效的場次' })
-      mocks.create.mockImplementation((payload: CreateWorkoutLogData) => {
-        if (payload.title === rejected.title) {
-          return Promise.reject(
-            new AppError({
-              message: '參數驗證失敗',
-              code: status === 400 ? 'BIZ_RULE_VIOLATION' : 'VALIDATION_ERROR',
-              status,
-              handled: true,
-            }),
-          )
-        }
-        return Promise.resolve({ result: true, data: { ...SERVER_RESPONSE, id: 2 } })
-      })
+    it.each([400, 409, 422] as const)(
+      '%i 草稿標成 blocked 後仍繼續推送其他草稿',
+      async (status) => {
+        const rejected = await createDraft({ ...INPUT, title: '驗證失敗的場次' })
+        const valid = await createDraft({ ...INPUT, title: '有效的場次' })
+        mocks.create.mockImplementation((payload: CreateWorkoutLogData) => {
+          if (payload.title === rejected.title) {
+            return Promise.reject(
+              new AppError({
+                message: '參數驗證失敗',
+                code: { 400: 'BIZ_RULE_VIOLATION', 409: 'RES_CONFLICT', 422: 'VALIDATION_ERROR' }[
+                  status
+                ],
+                status,
+                handled: true,
+              }),
+            )
+          }
+          return Promise.resolve({ result: true, data: { ...SERVER_RESPONSE, id: 2 } })
+        })
 
-      const result = await pushAllPendingWorkoutLogs()
+        const result = await pushAllPendingWorkoutLogs()
 
-      expect(result).toEqual({ networkDown: false })
-      expect(mocks.create).toHaveBeenCalledTimes(2)
-      expect((await offlineDb.workoutSessionMirror.get(rejected.clientUuid))?.syncStatus).toBe(
-        'blocked',
-      )
-      expect((await offlineDb.workoutSessionMirror.get(valid.clientUuid))?.syncStatus).toBe(
-        'synced',
-      )
-    })
+        expect(result).toEqual({ networkDown: false })
+        expect(mocks.create).toHaveBeenCalledTimes(2)
+        expect((await offlineDb.workoutSessionMirror.get(rejected.clientUuid))?.syncStatus).toBe(
+          'blocked',
+        )
+        expect((await offlineDb.workoutSessionMirror.get(valid.clientUuid))?.syncStatus).toBe(
+          'synced',
+        )
+      },
+    )
 
     it('沒有待送出草稿時不呼叫任何 API', async () => {
       const result = await pushAllPendingWorkoutLogs()
