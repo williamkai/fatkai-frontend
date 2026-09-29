@@ -56,7 +56,7 @@ const formData = reactive<GoalFormState>(defaultForm())
 const editStatus = ref<'active' | 'completed' | 'archived'>('active')
 
 const rules: FormRules = {
-  name: [{ required: true, message: '請輸入目標名稱', trigger: 'blur' }],
+  name: [{ required: true, whitespace: true, message: '請輸入目標名稱', trigger: 'blur' }],
   target_amount: [
     { required: true, message: '請輸入目標金額', trigger: 'blur' },
     {
@@ -101,7 +101,7 @@ const handleSubmit = async () => {
     if (!valid) return
     if (isEditMode.value && props.editData?.id) {
       const updateData: UpdateGoalData = {
-        name: formData.name,
+        name: formData.name.trim(),
         target_amount: String(formData.target_amount).trim(),
         linked_account_id: formData.linked_account_id,
         target_date: formData.target_date || null,
@@ -111,7 +111,7 @@ const handleSubmit = async () => {
       emit('submit', updateData, props.editData.id)
     } else {
       const createData: CreateGoalData = {
-        name: formData.name,
+        name: formData.name.trim(),
         target_amount: String(formData.target_amount).trim(),
         linked_account_id: formData.linked_account_id,
         target_date: formData.target_date || undefined,

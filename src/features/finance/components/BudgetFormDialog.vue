@@ -129,7 +129,7 @@ const hasOverlappingBudgetCategories = (categoryIds: number[]): boolean => {
 }
 
 const rules: FormRules = {
-  name: [{ required: true, message: '請輸入預算名稱', trigger: 'blur' }],
+  name: [{ required: true, whitespace: true, message: '請輸入預算名稱', trigger: 'blur' }],
   period_type: [{ required: true, message: '請選擇週期類型', trigger: 'change' }],
   total_limit_amount: [
     {
@@ -213,7 +213,7 @@ const handleSubmit = async () => {
 
     if (isEditMode.value && props.editData?.id) {
       const updateData: UpdateBudgetData = {
-        name: formData.name,
+        name: formData.name.trim(),
         billing_start_day: formData.billing_start_day,
         // 空字串送 null，讓後端 exclude_unset 能清除既有上限
         total_limit_amount: limit === '' ? null : limit,
@@ -224,6 +224,7 @@ const handleSubmit = async () => {
     } else {
       emit('submit', {
         ...formData,
+        name: formData.name.trim(),
         total_limit_amount: limit || undefined,
         items: validItems,
       })

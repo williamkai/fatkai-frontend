@@ -53,7 +53,7 @@ const defaultForm = (): CreateAccountData => ({
 const formData = reactive<CreateAccountData>(defaultForm())
 
 const rules: FormRules = {
-  name: [{ required: true, message: '請輸入帳戶名稱', trigger: 'blur' }],
+  name: [{ required: true, whitespace: true, message: '請輸入帳戶名稱', trigger: 'blur' }],
   account_type: [{ required: true, message: '請選擇帳戶類型', trigger: 'change' }],
   currency: [{ required: true, message: '請輸入幣別', trigger: 'blur' }],
 }
@@ -112,7 +112,7 @@ const handleSubmit = async () => {
     if (!valid) return
     if (isEditMode.value && props.editData?.id) {
       const data: UpdateAccountData = {
-        name: formData.name,
+        name: formData.name.trim(),
         note: formData.note,
       }
       if (formData.account_type === 'credit_card' && formData.credit_card_settings) {
@@ -121,7 +121,7 @@ const handleSubmit = async () => {
       emit('submit', data, props.editData.id)
     } else {
       const payload: CreateAccountData = {
-        name: formData.name,
+        name: formData.name.trim(),
         account_type: formData.account_type,
         account_nature: formData.account_nature,
         currency: formData.currency,
