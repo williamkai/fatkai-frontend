@@ -1,60 +1,42 @@
 <script setup lang="ts">
-interface DataInsight {
-  key: string
-  title: string
-  question: string
-  icon: string
-}
+import { DATA_INSIGHTS, type DataInsight } from '../data/insightTours'
+import HomeInsightTourDialog from './HomeInsightTourDialog.vue'
 
-const insights: DataInsight[] = [
-  {
-    key: 'calorie-trend',
-    title: '熱量趨勢',
-    question: '每天平均吃多少？',
-    icon: '/images/analytics/metrics.png',
-  },
-  {
-    key: 'weight-trend',
-    title: '體重變化',
-    question: '最近到底有沒有瘦？',
-    icon: '/images/body-metric/weight-scale.png',
-  },
-  {
-    key: 'training-growth',
-    title: '訓練成長',
-    question: '重量是不是一直在進步？',
-    icon: '/images/library/exercise/fullbody.png',
-  },
-  {
-    key: 'spending-analysis',
-    title: '花費分析',
-    question: '錢都花去哪裡了？',
-    icon: '/images/finance/analytics.png',
-  },
-]
+const activeInsight = ref<DataInsight | null>(null)
+const isTourVisible = ref(false)
+
+const openTour = (insight: DataInsight): void => {
+  activeInsight.value = insight
+  isTourVisible.value = true
+}
 </script>
 
 <template>
-  <section class="mt-16 sm:mt-20 xl:mt-24 space-y-10 sm:space-y-12 max-w-6xl xl:max-w-7xl mx-auto">
+  <section
+    id="features"
+    class="scroll-mt-28 mt-16 sm:mt-20 xl:mt-24 space-y-10 sm:space-y-12 max-w-6xl xl:max-w-7xl mx-auto"
+  >
     <div class="text-center space-y-3 px-2">
       <h2
         class="text-2xl sm:text-3xl xl:text-4xl font-black tracking-tight text-gray-950 dark:text-white"
       >
-        我想...用好用的工具
+        能幫你做什麼
       </h2>
       <p
         class="text-sm sm:text-base md:text-lg text-gray-600 dark:text-gray-400 max-w-2xl mx-auto leading-relaxed"
       >
-        每天測量體重，自動計算 BMR 與 TDEE，動態設定目標營養素；花費分析則整合財務數據，
-        一站掌握生活各項數字
+        不用一次做到完美，每天留下幾筆紀錄，慢慢累積成屬於自己的數據。點卡片看看實際怎麼用。
       </p>
     </div>
 
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-      <BaseCard
-        v-for="insight in insights"
+      <button
+        v-for="insight in DATA_INSIGHTS"
         :key="insight.key"
-        class="p-5 sm:p-6! flex flex-col items-center h-full text-center gap-3 border border-gray-100 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-sm hover:shadow-indigo-500/5 dark:hover:shadow-indigo-500/10 transition-all duration-300 rounded-3xl"
+        type="button"
+        class="group p-5 sm:p-6 flex flex-col items-center h-full text-center gap-3 border border-gray-100 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-sm hover:shadow-xl hover:-translate-y-1 hover:border-indigo-200 dark:hover:border-indigo-900 hover:shadow-indigo-500/10 transition-all duration-300 rounded-3xl cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500"
+        :aria-label="`${insight.title}：查看功能導覽`"
+        @click="openTour(insight)"
       >
         <span
           class="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-50 dark:bg-indigo-950/60"
@@ -68,7 +50,15 @@ const insights: DataInsight[] = [
         <p class="text-sm text-gray-600 dark:text-gray-400">
           {{ insight.question }}
         </p>
-      </BaseCard>
+        <span
+          class="mt-auto pt-1 text-xs font-bold text-indigo-600 dark:text-indigo-400 opacity-80 group-hover:opacity-100 transition-opacity"
+          aria-hidden="true"
+        >
+          看看怎麼用 →
+        </span>
+      </button>
     </div>
+
+    <HomeInsightTourDialog v-model:visible="isTourVisible" :insight="activeInsight" />
   </section>
 </template>
