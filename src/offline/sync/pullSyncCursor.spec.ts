@@ -98,7 +98,7 @@ describe('createPagedPullSync', () => {
     await syncFromServer()
 
     expect(fetchPage).toHaveBeenNthCalledWith(1, {
-      since: '2026-07-01T00:00:00Z',
+      since: '2026-06-30T23:59:00.000Z',
       page: 1,
       per_page: 2,
     })
@@ -114,6 +114,52 @@ describe('createPagedPullSync', () => {
       page: 1,
       per_page: 2,
     })
+  })
+
+  it('M-017：第一頁 since 為已存游標減 60 秒', async () => {
+    await offlineDb.syncMeta.put({ module: META_KEY, lastSyncedAt: '2026-08-01T00:10:00Z' })
+    fetchPage.mockResolvedValueOnce(page([]))
+    const { syncFromServer } = createPagedPullSync<Item>({
+      metaKey: META_KEY,
+      fetchPage,
+      applyItem,
+    })
+    await syncFromServer()
+    expect(fetchPage).toHaveBeenCalledWith({
+      since: '2026-08-01T00:09:00.000Z',
+      page: 1,
+      per_page: 100,
+    })
+  })
+
+  it('M-017：回看 60 秒拉到重複資料時逐筆以 applyItem 冪等處理，游標不倒退', async () => {
+    await offlineDb.syncMeta.put({ module: META_KEY, lastSyncedAt: '2026-08-01T00:10:00Z' })
+    // 回看區間內的舊資料（早於已存游標）再度出現
+    fetchPage.mockResolvedValueOnce(
+      page([item({ id: 3, client_uuid: 'old', updated_at: '2026-08-01T00:09:30Z' })]),
+    )
+    const { syncFromServer } = createPagedPullSync<Item>({
+      metaKey: META_KEY,
+      fetchPage,
+      applyItem,
+    })
+    await syncFromServer()
+    expect(applyItem).toHaveBeenCalledTimes(1)
+    const meta = await offlineDb.syncMeta.get(META_KEY)
+    expect(meta?.lastSyncedAt).toBe('2026-08-01T00:10:00Z')
+  })
+
+  it('M-017：回看區間外的新資料仍會推進游標', async () => {
+    await offlineDb.syncMeta.put({ module: META_KEY, lastSyncedAt: '2026-08-01T00:10:00Z' })
+    fetchPage.mockResolvedValueOnce(page([item({ id: 4, updated_at: '2026-08-01T00:20:00Z' })]))
+    const { syncFromServer } = createPagedPullSync<Item>({
+      metaKey: META_KEY,
+      fetchPage,
+      applyItem,
+    })
+    await syncFromServer()
+    const meta = await offlineDb.syncMeta.get(META_KEY)
+    expect(meta?.lastSyncedAt).toBe('2026-08-01T00:20:00Z')
   })
 
   it('R-034：forceFull 的第一頁不帶 since／after_id，第二頁起才改用 keyset', async () => {
@@ -265,7 +311,7 @@ describe('createPagedPullSync', () => {
     expect(fetchPage).toHaveBeenCalledTimes(2)
     // 第一輪是插隊前就已經在跑的一般同步：沿用既有游標，不是 forceFull。
     expect(fetchPage).toHaveBeenNthCalledWith(1, {
-      since: '2026-01-01T00:00:00Z',
+      since: '2025-12-31T23:59:00.000Z',
       page: 1,
       per_page: 100,
     })

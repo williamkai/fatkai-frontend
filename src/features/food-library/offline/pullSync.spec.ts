@@ -150,7 +150,7 @@ describe('food-library syncFromServer', () => {
     await syncFromServer()
 
     expect(mocks.sync).toHaveBeenCalledWith({
-      since: '2026-07-25T00:00:00Z',
+      since: '2026-07-24T23:59:00.000Z',
       page: 1,
       per_page: 100,
     })

@@ -156,6 +156,19 @@ describe('food-library pushQueue', () => {
       expect((await offlineDb.foodCatalogMirror.get(draft.clientUuid))?.syncStatus).toBe('conflict')
     })
 
+    it('L-010：503 MODULE_UNAVAILABLE（模組維護中）不是斷線：草稿保持 pending 並往外拋，不回傳 network-down', async () => {
+      const error = new AppError({
+        message: '此模組維護中，請稍後再試',
+        code: 'MODULE_UNAVAILABLE',
+        status: 503,
+        handled: true,
+      })
+      mocks.create.mockRejectedValueOnce(error)
+      const draft = await createOfflineFood(INPUT)
+
+      await expect(pushFoodDraft(draft)).rejects.toBe(error)
+    })
+
     it('其他未預期錯誤直接往外拋，交由呼叫端處理', async () => {
       const error = new AppError({
         message: '未知錯誤',

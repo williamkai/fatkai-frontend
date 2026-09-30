@@ -67,6 +67,26 @@ export function runExclusive<T>(key: string, forceFull: boolean, fn: () => Promi
   return upgraded
 }
 
+/** 第一頁回看秒數（M-017）：後端 `updated_at` 是交易「開始」時間，較早開始、較晚提交的寫入會帶
+ *  比游標更舊的時間，嚴格 `updated_at > since` 永遠拉不到。每輪第一頁固定多回看這段時間，
+ *  本地寫入一律以 id 冪等 upsert（含 tombstone），重複收到同一筆不會產生重複列。 */
+export const PULL_SYNC_LOOKBACK_MS = 60_000
+
+/** 游標減去回看時間；無法解析的游標原樣回傳，交給後端判斷。 */
+function applyLookback(cursor: string | undefined): string | undefined {
+  if (cursor === undefined) return undefined
+  const ms = Date.parse(cursor)
+  if (Number.isNaN(ms)) return cursor
+  return new Date(ms - PULL_SYNC_LOOKBACK_MS).toISOString()
+}
+
+/** 取兩個游標較新者，避免回看讓游標倒退；以時間值比較，不依賴字串格式。 */
+function maxCursor(stored: string | undefined, latest: string | null): string | null {
+  if (stored === undefined) return latest
+  if (latest === null) return null
+  return Date.parse(latest) > Date.parse(stored) ? latest : stored
+}
+
 function repairMarkerKey(metaKey: string): string {
   return `${metaKey}::pullSyncRepairV1`
 }
@@ -99,7 +119,7 @@ export interface PagedPullSyncConfig<TItem extends { id: number; updated_at: str
   /** `offlineDb.syncMeta` 的游標鍵，同時也是互斥鎖與修復標記的鍵 */
   metaKey: string
   perPage?: number
-  /** 第一頁：`since` = 已存游標（或 undefined），不帶 `after_id`，走 offset 分頁；
+  /** 第一頁：`since` = 已存游標減 60 秒（M-017；或 undefined），不帶 `after_id`，走 offset 分頁；
    *  第二頁起：`since` / `after_id` = 上一頁最後一筆的 `updated_at` / `id`，`page` 固定 1（keyset，R-034）。 */
   fetchPage: (params: {
     since?: string
@@ -129,7 +149,7 @@ export function createPagedPullSync<TItem extends { id: number; updated_at: stri
     const since = forceFull ? undefined : await readCursor(config.metaKey)
     // 第一頁沿用已存游標；第二頁起改用 (updated_at, id) keyset，避免翻頁途中已讀資料被更新導致
     // offset 位移、後面的資料被永久跳過（後端 known-design §60）。
-    let requestSince = since
+    let requestSince = applyLookback(since)
     let afterId: number | undefined
     let latest: string | null = null
     let incomplete = false
@@ -167,8 +187,10 @@ export function createPagedPullSync<TItem extends { id: number; updated_at: stri
     if (incomplete) {
       throw new SyncIncompleteError(config.metaKey)
     }
-    if (latest !== null) {
-      await writeCursor(config.metaKey, latest)
+    // 回看後本輪見過的最大 updated_at 可能小於已存游標，取 max 避免游標倒退
+    const nextCursor = maxCursor(since, latest)
+    if (nextCursor !== null && nextCursor !== since) {
+      await writeCursor(config.metaKey, nextCursor)
     }
     // 這一輪等同一次完整重拉（不論是 forceFull 觸發還是本來游標就不存在），標記這個修復版本
     // 已完成，下次背景同步不用再對這個子資源重跑一次全量補漏。

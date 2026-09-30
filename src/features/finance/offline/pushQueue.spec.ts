@@ -637,6 +637,30 @@ describe('finance pushQueue: pushAccountDraft', () => {
     expect((await offlineDb.financeAccountMirror.get(draft.clientUuid))?.syncStatus).toBe('blocked')
   })
 
+  it('L-010：503 MODULE_UNAVAILABLE（模組維護中）不是斷線：草稿保持 pending 並往外拋，不回傳 network-down', async () => {
+    const draft = await createAccount({
+      name: '日常帳戶',
+      accountType: 'bank',
+      accountNature: 'asset',
+      currency: 'TWD',
+      initialBalance: 0,
+      note: null,
+      creditCardSettings: null,
+    })
+    const error = new AppError({
+      message: '此模組維護中，請稍後再試',
+      code: 'MODULE_UNAVAILABLE',
+      status: 503,
+      handled: true,
+    })
+    mocks.accountCreate.mockRejectedValueOnce(error)
+
+    await expect(pushAccountDraft(draft)).rejects.toBe(error)
+    expect((await offlineDb.financeAccountMirror.get(draft.clientUuid))?.syncStatus).toBe(
+      'pending_create',
+    )
+  })
+
   it('非預期例外（非 AppError 的網路/權限情境）：原樣往外拋，不吞例外', async () => {
     const draft = await createAccount({
       name: '日常帳戶',

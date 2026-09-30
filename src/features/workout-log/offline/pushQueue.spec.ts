@@ -184,7 +184,9 @@ describe('workout-log pushQueue', () => {
       expect(await pushWorkoutLogDraft(draft)).toBe('skip')
 
       expect(mocks.create).not.toHaveBeenCalled()
-      expect((await offlineDb.workoutSessionMirror.get(draft.clientUuid))?.syncStatus).toBe('pending_create')
+      expect((await offlineDb.workoutSessionMirror.get(draft.clientUuid))?.syncStatus).toBe(
+        'pending_create',
+      )
     })
 
     it('FE-L-SYNC-02：案例 B 補推動作時連不上伺服器，回傳 network-down 讓整批中止', async () => {
@@ -271,6 +273,19 @@ describe('workout-log pushQueue', () => {
 
       expect(await pushWorkoutLogDraft(row)).toBe('ok')
       expect(await offlineDb.workoutSessionMirror.get('c-del')).toBeUndefined()
+    })
+
+    it('L-010：503 MODULE_UNAVAILABLE（模組維護中）不是斷線：草稿保持 pending 並往外拋，不回傳 network-down', async () => {
+      const error = new AppError({
+        message: '此模組維護中，請稍後再試',
+        code: 'MODULE_UNAVAILABLE',
+        status: 503,
+        handled: true,
+      })
+      mocks.create.mockRejectedValueOnce(error)
+      const draft = await createDraft(INPUT)
+
+      await expect(pushWorkoutLogDraft(draft)).rejects.toBe(error)
     })
 
     it('其他未預期錯誤直接往外拋，交由呼叫端處理', async () => {
@@ -370,7 +385,9 @@ describe('workout-log pushQueue', () => {
       expect(result.networkDown).toBe(false)
       expect(result.notice).toContain('「自訂深蹲」')
       expect(result.notice).toContain('動作庫同步')
-      expect((await offlineDb.workoutSessionMirror.get(okDraft.clientUuid))?.syncStatus).toBe('synced')
+      expect((await offlineDb.workoutSessionMirror.get(okDraft.clientUuid))?.syncStatus).toBe(
+        'synced',
+      )
     })
 
     it('沒有待送出草稿時不呼叫任何 API', async () => {
