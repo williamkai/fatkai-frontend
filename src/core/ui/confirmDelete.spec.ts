@@ -109,6 +109,28 @@ describe('confirmAndDelete', () => {
     expect(mocks.showComposableApiErrorToast).not.toHaveBeenCalled()
   })
 
+  it('L-093：async onError 完成後才回傳；onError 自身 reject 時改走共用 toast、不外拋', async () => {
+    const error = new Error('Delete failed')
+    let recovered = false
+    const onError = vi.fn(async () => {
+      await Promise.resolve()
+      recovered = true
+    })
+
+    await confirmAndDelete(() => Promise.reject(error), { message: '確定刪除？', onError })
+    expect(recovered).toBe(true)
+
+    const recoveryError = new Error('local write failed')
+    await expect(
+      confirmAndDelete(() => Promise.reject(error), {
+        message: '確定刪除？',
+        errorFallback: '刪除失敗',
+        onError: () => Promise.reject(recoveryError),
+      }),
+    ).resolves.toBe(false)
+    expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(recoveryError, '刪除失敗')
+  })
+
   it('刪除失敗且沒有 onError 時交由共用 AppError feedback', async () => {
     const error = new Error('Delete failed')
 

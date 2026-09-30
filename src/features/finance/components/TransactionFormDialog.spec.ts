@@ -161,6 +161,22 @@ describe('TransactionFormDialog', () => {
     expect(wrapper.emitted('submit')?.[0]?.[1]).toBe(transaction.id)
   })
 
+  it('L-084：編輯時沒改時間就不送 transaction_at（保留含秒精度），改了才送', async () => {
+    const transaction = createFinanceTransaction({ transaction_at: '2026-07-25T04:30:45.123Z' })
+    const wrapper = mountDialog(transaction)
+    const model = formModel(wrapper)
+    model.merchant = '改店名'
+    await wrapper.get('[data-test="confirm"]').trigger('click')
+
+    const unchanged = wrapper.emitted('submit')?.[0]?.[0] as Record<string, unknown>
+    expect(unchanged).not.toHaveProperty('transaction_at')
+
+    model.transaction_at = '2026-07-26T12:30'
+    await wrapper.get('[data-test="confirm"]').trigger('click')
+    const changed = wrapper.emitted('submit')?.[1]?.[0] as Record<string, unknown>
+    expect(changed.transaction_at).toMatch(/^2026-07-26T\d{2}:30:00\.000Z$/)
+  })
+
   it('L-014：編輯時改了欄位但取消，再次開啟同一筆會還原成原始資料，不殘留未送出的修改', async () => {
     const transaction = createFinanceTransaction({ amount: '100' as never })
     const wrapper = mountDialog(transaction)

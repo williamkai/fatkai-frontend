@@ -14,7 +14,8 @@ export interface ConfirmAndDeleteOptions {
   errorFallback?: string
   messageBoxOptions?: Partial<ElMessageBoxOptions>
   afterSuccess?: () => void | Promise<void>
-  onError?: (err: unknown) => void
+  /** 可為 async：helper 會等它完成才回傳，避免「還在降級寫入」時就結束操作（L-093） */
+  onError?: (err: unknown) => unknown
 }
 
 /**
@@ -50,7 +51,12 @@ export async function confirmAndDelete(
   } catch (err: unknown) {
     if (err === 'cancel' || err === 'close') return false
     if (onError) {
-      onError(err)
+      try {
+        await onError(err)
+      } catch (recoveryError: unknown) {
+        // onError 自身失敗（例如降級寫本機也失敗）：改走預設錯誤回饋，避免 unhandled rejection
+        showComposableApiErrorToast(recoveryError, errorFallback)
+      }
     } else {
       showComposableApiErrorToast(err, errorFallback)
     }

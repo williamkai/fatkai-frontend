@@ -5,6 +5,8 @@ const props = defineProps<{
   category: CategoryItem
   /** 同 category_type 的所有分類（用於查找子分類完整資料） */
   allCategories: CategoryItem[]
+  /** 列表重新載入中：停用操作按鈕，避免遮罩下仍可用鍵盤觸發（L-097） */
+  disabled?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -65,6 +67,7 @@ const childItems = computed(() =>
         <el-button
           size="small"
           text
+          :disabled="disabled"
           :aria-label="`編輯分類「${category.name}」`"
           @click="emit('edit', category)"
         >
@@ -74,6 +77,7 @@ const childItems = computed(() =>
           size="small"
           text
           type="danger"
+          :disabled="disabled"
           :aria-label="`刪除分類「${category.name}」`"
           @click="emit('delete', category)"
         >
@@ -112,6 +116,7 @@ const childItems = computed(() =>
           <el-button
             size="small"
             text
+            :disabled="disabled"
             :aria-label="`編輯分類「${child.name}」`"
             @click="emit('edit', child)"
           >
@@ -121,6 +126,7 @@ const childItems = computed(() =>
             size="small"
             text
             type="danger"
+            :disabled="disabled"
             :aria-label="`刪除分類「${child.name}」`"
             @click="emit('delete', child)"
           >

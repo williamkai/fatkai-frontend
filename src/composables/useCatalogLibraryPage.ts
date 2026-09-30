@@ -175,16 +175,28 @@ export function useCatalogLibraryPage<
     return new Set(checks.filter((check) => !check.referenced).map((check) => check.clientUuid))
   }
 
+  // latest-wins：重疊的 refresh 只有最新一次可寫入結果與 loading（L-089）
+  let localRefreshGeneration = 0
   const refreshLocal = async (): Promise<void> => {
+    const generation = ++localRefreshGeneration
     localLoading.value = true
     try {
       const records = localQueryParams.keyword
         ? await sync.searchOffline(localQueryParams.keyword)
         : await sync.listOffline()
+      if (generation !== localRefreshGeneration) return
+      const deletable = await computeDeletableSet(records)
+      if (generation !== localRefreshGeneration) return
       localAllRecords.value = records
-      localDeletableSet.value = await computeDeletableSet(records)
+      localDeletableSet.value = deletable
+    } catch (error) {
+      // 本機儲存讀取失敗（例如 IndexedDB 不可用）：保留舊清單並明確提示，不讓 rejection 外漏（L-095）
+      if (generation === localRefreshGeneration) {
+        console.warn('[useCatalogLibraryPage] 本機資料讀取失敗', error)
+        ElMessage.error('本機資料讀取失敗，顯示的可能是舊資料，請稍後重試')
+      }
     } finally {
-      localLoading.value = false
+      if (generation === localRefreshGeneration) localLoading.value = false
     }
   }
 
@@ -445,7 +457,8 @@ export function useCatalogLibraryPage<
         }
       }
     } finally {
-      uploadingItemId.value = null
+      // 只清自己的標記：另一筆較晚開始的上傳仍在進行時不能被清掉（L-092）
+      if (uploadingItemId.value === id) uploadingItemId.value = null
     }
   }
 
@@ -463,7 +476,7 @@ export function useCatalogLibraryPage<
     try {
       await attachImage(created, file)
     } finally {
-      uploadingItemId.value = null
+      if (uploadingItemId.value === created.id) uploadingItemId.value = null
     }
   }
 

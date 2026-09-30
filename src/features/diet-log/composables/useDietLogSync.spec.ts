@@ -181,6 +181,26 @@ describe('useDietLogSync', () => {
     mocks.resolveFoodServerId.mockResolvedValue(30)
   })
 
+  it('L-088：草稿已寫入但待同步清單刷新失敗時仍回傳 UUID，草稿保留在本機', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const { state, unmount } = mountSync()
+    await flushPromises()
+
+    const where = vi.spyOn(offlineDb.dietLogMirror, 'where').mockImplementationOnce(() => {
+      throw new Error('storage read failed')
+    })
+    const clientUuid = await state.createOffline(INPUT_CASE_A)
+    where.mockRestore()
+
+    expect(clientUuid).toEqual(expect.any(String))
+    expect(await offlineDb.dietLogMirror.get(clientUuid)).toMatchObject({
+      syncStatus: 'pending_create',
+    })
+    expect(warn).toHaveBeenCalled()
+    warn.mockRestore()
+    unmount()
+  })
+
   it('createOffline 寫入本機草稿，同步成功後原地標成 synced（不刪除），並觸發 pull sync', async () => {
     const { state, unmount } = mountSync()
     await flushPromises()

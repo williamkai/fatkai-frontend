@@ -39,12 +39,17 @@ export function useFinanceCategoryPageFlow(): UseFinanceCategoryPageFlowReturn {
   const activeTab = ref<'expense' | 'income'>('expense')
   const isSubmitting = ref(false)
 
+  // 每次開啟 editor 遞增；提交收尾只關閉「自己發起」的 editor，避免關掉使用者之後另開的表單（L-097）
+  let dialogIntent = 0
+
   const openCreate = (): void => {
+    dialogIntent++
     editingItem.value = null
     showDialog.value = true
   }
 
   const openEdit = (item: CategoryItem): void => {
+    dialogIntent++
     editingItem.value = item
     showDialog.value = true
   }
@@ -55,6 +60,7 @@ export function useFinanceCategoryPageFlow(): UseFinanceCategoryPageFlowReturn {
   ): Promise<void> => {
     if (isSubmitting.value) return
 
+    const submitIntent = dialogIntent
     isSubmitting.value = true
     try {
       let success = false
@@ -65,8 +71,10 @@ export function useFinanceCategoryPageFlow(): UseFinanceCategoryPageFlowReturn {
       }
       if (success) {
         await fetchCategories()
-        showDialog.value = false
-        editingItem.value = null
+        if (submitIntent === dialogIntent) {
+          showDialog.value = false
+          editingItem.value = null
+        }
       }
     } finally {
       isSubmitting.value = false

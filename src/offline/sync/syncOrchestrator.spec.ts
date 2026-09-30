@@ -307,6 +307,32 @@ describe('checkAndSyncAllModules', () => {
     expect(mocks.pushWorkoutLog).toHaveBeenCalledTimes(1)
   })
 
+  it('M-002：checkpoint 成功後某模組 pull 因伺服器連不上失敗時標記伺服器不可用；一般錯誤不標記', async () => {
+    mocks.syncDietLog.mockRejectedValueOnce(
+      new AppError({ message: '服務不可用', code: 'SYS_UNAVAILABLE', status: 503, handled: true }),
+    )
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    mocks.getStatus.mockResolvedValueOnce(
+      statusResponse({
+        modules: [{ module: SystemModuleCode.DIET_LOG, latest_updated_at: '2026-07-30T00:00:00Z' }],
+      }),
+    )
+
+    await checkAndSyncAllModules()
+    expect(mocks.markServerUnavailable).toHaveBeenCalledTimes(1)
+
+    mocks.markServerUnavailable.mockClear()
+    mocks.syncDietLog.mockRejectedValueOnce(new Error('parse error'))
+    mocks.getStatus.mockResolvedValueOnce(
+      statusResponse({
+        modules: [{ module: SystemModuleCode.DIET_LOG, latest_updated_at: '2026-07-31T00:00:00Z' }],
+      }),
+    )
+    await checkAndSyncAllModules()
+    expect(mocks.markServerUnavailable).not.toHaveBeenCalled()
+    warn.mockRestore()
+  })
+
   it('M-029：目前沒有模組權限（撤權後）的模組不推送也不拉取，本機草稿保留', async () => {
     mocks.hasModule.mockImplementation((module) => module !== SystemModuleCode.DIET_LOG)
     mocks.getStatus.mockResolvedValueOnce(

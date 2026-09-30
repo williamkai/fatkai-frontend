@@ -140,6 +140,8 @@ async function syncModuleIfNeeded(item: SyncStatusItem): Promise<void> {
       }
     }
   } catch (error) {
+    // pull 階段伺服器連不上：降級 availability，讓 recovery timer 啟動（M-002 殘留路徑）
+    if (isServerUnreachable(error)) useServerAvailabilityStore().markServerUnavailable()
     console.warn(`[syncOrchestrator] 模組 ${item.module} 同步失敗`, error)
   }
 }

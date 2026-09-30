@@ -45,16 +45,20 @@ export function useWorkoutHistorySelector(
   const localLoading = ref(false)
   const localQueryParams = reactive<WorkoutLogQueryParams>({ page: 1, per_page: 10, keyword: '' })
 
+  // latest-wins：重疊 refresh 只讓最新一次寫入結果／loading（L-089）
+  let localRefreshGeneration = 0
   const refreshLocal = async (): Promise<void> => {
+    const generation = ++localRefreshGeneration
     localLoading.value = true
     try {
       const records = await listMirrorRecords()
+      if (generation !== localRefreshGeneration) return
       localAll.value = records
         .filter((record) => record.syncStatus !== 'pending_delete') // 使用者已刪除，不提供匯入
         .map(recordToItem)
         .sort((a, b) => b.start_time.localeCompare(a.start_time))
     } finally {
-      localLoading.value = false
+      if (generation === localRefreshGeneration) localLoading.value = false
     }
   }
 

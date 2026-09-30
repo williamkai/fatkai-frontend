@@ -113,15 +113,19 @@ export function useDietLogManagerFlow(
     order: 'desc',
   })
 
+  // latest-wins：舊查詢較晚回應時不覆蓋最新結果／loading（L-089）
+  let localRefreshGeneration = 0
   const refreshLocal = async (): Promise<void> => {
+    const generation = ++localRefreshGeneration
     localLoading.value = true
     try {
       const records = localQueryParams.keyword
         ? await foodSync.searchOffline(localQueryParams.keyword)
         : await foodSync.listOffline()
+      if (generation !== localRefreshGeneration) return
       localAllRecords.value = records
     } finally {
-      localLoading.value = false
+      if (generation === localRefreshGeneration) localLoading.value = false
     }
   }
 

@@ -238,12 +238,17 @@ const resetForm = () => {
   showOptional.value = false
 }
 
+/** 編輯表單只到分鐘精度；後端時間可能含秒（例如帳戶分割／關帳建立的轉帳） */
+function toLocalDateTimeInput(utcIso: string): string {
+  return `${formatUtcIsoToLocalYmd(utcIso)}T${formatUtcIsoToLocalHm(utcIso)}`
+}
+
 function populateFromEditData(newVal: typeof props.editData): void {
   if (newVal) {
     formData.account_id = newVal.account_id
     formData.transaction_type = newVal.transaction_type
     formData.amount = String(newVal.amount)
-    formData.transaction_at = `${formatUtcIsoToLocalYmd(newVal.transaction_at)}T${formatUtcIsoToLocalHm(newVal.transaction_at)}`
+    formData.transaction_at = toLocalDateTimeInput(newVal.transaction_at)
     formData.merchant = newVal.merchant ?? ''
     formData.description = newVal.description ?? ''
     formData.note = newVal.note ?? ''
@@ -285,10 +290,13 @@ const handleSubmit = async () => {
     if (isEditMode.value && props.editData?.id) {
       const updatePayload: UpdateTransactionData = {
         amount: String(formData.amount).trim(),
-        transaction_at: transactionAtUtc,
         merchant: formData.merchant,
         description: formData.description,
         note: formData.note,
+      }
+      // 時間欄位沒改就不送，避免把原本含秒的時間截斷成整分鐘（L-084）
+      if (formData.transaction_at !== toLocalDateTimeInput(props.editData.transaction_at)) {
+        updatePayload.transaction_at = transactionAtUtc
       }
       if (formData.category_id != null) {
         updatePayload.category_id = formData.category_id
