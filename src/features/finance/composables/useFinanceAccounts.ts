@@ -318,9 +318,18 @@ export function useFinanceAccounts(options?: UseFinanceAccountsOptions): UseFina
         )
         return false
       }
-      await closeLocalAccount(clientUuid)
-      // 比照後端 CloseFinanceAccountUseCase：關閉帳戶要連動移除掛在該帳戶下的未封存目標
-      await deleteLocalGoalsLinkedToAccount(clientUuid)
+      // 封存帳戶與連動移除目標必須同成同敗：分開寫入時，封存已寫入而目標清理 reject，
+      // 帳戶會從清單消失、目標卻殘留（L-011）
+      await offlineDb.transaction(
+        'rw',
+        offlineDb.financeAccountMirror,
+        offlineDb.financeGoalMirror,
+        async () => {
+          await closeLocalAccount(clientUuid)
+          // 比照後端 CloseFinanceAccountUseCase：關閉帳戶要連動移除掛在該帳戶下的未封存目標
+          await deleteLocalGoalsLinkedToAccount(clientUuid)
+        },
+      )
       ElMessage.success('帳戶已結束並封存（本機儲存，未同步）')
       return true
     }

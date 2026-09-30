@@ -10,6 +10,7 @@ import type {
   TransactionType,
   UpdateTransactionData,
 } from '../types'
+import { showUnexpectedErrorToast } from '@/core/ui/appErrorFeedback'
 import { buildBookableAccountOptions, type AccountSelectOption } from '../utils/accountHierarchy'
 import { useFinanceAccounts } from './useFinanceAccounts'
 import { useFinanceCategories } from './useFinanceCategories'
@@ -107,6 +108,9 @@ export function useFinanceTransactionPageFlow(): UseFinanceTransactionPageFlowRe
         showDialog.value = false
         editingItem.value = null
       }
+    } catch (error) {
+      // 本機查詢／寫入（IndexedDB）reject 等非預期錯誤：顯示失敗並保留 Dialog 供重試（L-011）
+      showUnexpectedErrorToast(error, '交易儲存失敗')
     } finally {
       isSubmitting.value = false
     }

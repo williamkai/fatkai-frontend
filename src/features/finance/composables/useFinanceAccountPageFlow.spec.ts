@@ -8,6 +8,7 @@ import {
 } from './useFinanceAccountPageFlow'
 
 const mocks = vi.hoisted(() => ({
+  showUnexpectedErrorToast: vi.fn(),
   closeAccount: vi.fn(),
   createAccount: vi.fn(),
   createChildAccountWithTransfer: vi.fn(),
@@ -17,6 +18,10 @@ const mocks = vi.hoisted(() => ({
   updateAccount: vi.fn(),
   useFinanceAccounts: vi.fn(),
   useFinancePrivacy: vi.fn(),
+}))
+
+vi.mock('@/core/ui/appErrorFeedback', () => ({
+  showUnexpectedErrorToast: mocks.showUnexpectedErrorToast,
 }))
 
 vi.mock('./useFinanceAccounts', () => ({
@@ -127,6 +132,20 @@ describe('useFinanceAccountPageFlow', () => {
 
     expect(state.showPartitionDialog.value).toBe(true)
     expect(state.parentForPartition.value).toStrictEqual(parentB)
+  })
+
+  it('L-011：updateAccount 遇到非預期錯誤（例如 IndexedDB reject）時顯示失敗、保留 Dialog 並解除 loading', async () => {
+    const error = new Error('QuotaExceededError')
+    mocks.updateAccount.mockRejectedValueOnce(error)
+    const account = createFinanceAccount()
+    const state = createFlow([account])
+    state.openEdit(account)
+
+    await state.handleAccountSubmit({ name: '重試名稱' }, account.id)
+
+    expect(mocks.showUnexpectedErrorToast).toHaveBeenCalledWith(error, '帳戶儲存失敗')
+    expect(state.showDialog.value).toBe(true)
+    expect(state.isSubmitting.value).toBe(false)
   })
 
   it('更新失敗時保留編輯目標與 Dialog 供重試', async () => {

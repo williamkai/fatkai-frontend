@@ -605,4 +605,30 @@ describe('useFinanceAccounts（Local-Only 模式）', () => {
     expect(await offlineDb.financeAccountMirror.get('c-1')).toMatchObject({ isClosed: true })
     unmount()
   })
+
+  it('L-011：封存與連動移除目標同成同敗——目標清理失敗時帳戶也不會被封存', async () => {
+    await offlineDb.financeAccountMirror.put(
+      accountMirrorRow({ clientUuid: 'c-1', serverId: null, syncStatus: 'pending_create' }),
+    )
+    await offlineDb.financeGoalMirror.put({
+      clientUuid: 'g-1',
+      serverId: null,
+      name: '旅遊基金',
+      targetAmount: 1000,
+      linkedAccountClientUuid: 'c-1',
+      targetDate: null,
+      note: null,
+      status: 'active',
+      syncStatus: 'pending_create',
+    })
+    const { state, unmount } = mountFinanceAccounts([], true)
+    vi.spyOn(offlineDb.financeGoalMirror, 'delete').mockRejectedValueOnce(new Error('QuotaExceeded'))
+
+    await expect(state.closeAccount(localIdFromClientUuid('c-1'))).rejects.toThrow('QuotaExceeded')
+
+    expect(await offlineDb.financeAccountMirror.get('c-1')).toMatchObject({ isClosed: false })
+    expect(await offlineDb.financeGoalMirror.get('g-1')).toBeDefined()
+    vi.restoreAllMocks()
+    unmount()
+  })
 })

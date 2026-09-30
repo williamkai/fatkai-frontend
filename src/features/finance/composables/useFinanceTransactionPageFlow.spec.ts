@@ -13,6 +13,7 @@ import {
 } from './useFinanceTransactionPageFlow'
 
 const mocks = vi.hoisted(() => ({
+  showUnexpectedErrorToast: vi.fn(),
   changePage: vi.fn(),
   createTransaction: vi.fn(),
   fetchData: vi.fn(),
@@ -22,6 +23,10 @@ const mocks = vi.hoisted(() => ({
   useFinanceAccounts: vi.fn(),
   useFinanceCategories: vi.fn(),
   useFinanceTransactions: vi.fn(),
+}))
+
+vi.mock('@/core/ui/appErrorFeedback', () => ({
+  showUnexpectedErrorToast: mocks.showUnexpectedErrorToast,
 }))
 
 vi.mock('./useFinanceAccounts', () => ({
@@ -129,6 +134,20 @@ describe('useFinanceTransactionPageFlow', () => {
     expect(uuids[1]).toBe(uuids[0])
     expect(uuids[2]).toEqual(expect.any(String))
     expect(uuids[2]).not.toBe(uuids[0])
+  })
+
+  it('L-011：updateTransaction 遇到非預期錯誤（例如 IndexedDB reject）時顯示失敗、保留 Dialog 並解除 loading', async () => {
+    const error = new Error('QuotaExceededError')
+    mocks.updateTransaction.mockRejectedValueOnce(error)
+    const transaction = createFinanceTransaction()
+    const state = createFlow()
+    state.openEdit(transaction)
+
+    await state.handleSubmit({ amount: '150' }, transaction.id)
+
+    expect(mocks.showUnexpectedErrorToast).toHaveBeenCalledWith(error, '交易儲存失敗')
+    expect(state.showDialog.value).toBe(true)
+    expect(state.isSubmitting.value).toBe(false)
   })
 
   it('更新失敗時保留交易與 Dialog 供重試', async () => {

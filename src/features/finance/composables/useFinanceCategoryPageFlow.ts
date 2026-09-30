@@ -1,6 +1,6 @@
 import type { ComputedRef, Ref } from 'vue'
 
-import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
+import { showComposableApiErrorToast, showUnexpectedErrorToast } from '@/core/ui/appErrorFeedback'
 import type { CategoryItem, CreateCategoryData, UpdateCategoryData } from '../types'
 import { useFinanceCategories } from './useFinanceCategories'
 
@@ -76,6 +76,8 @@ export function useFinanceCategoryPageFlow(): UseFinanceCategoryPageFlowReturn {
           editingItem.value = null
         }
       }
+    } catch (error) {
+      showUnexpectedErrorToast(error, '分類儲存失敗')
     } finally {
       isSubmitting.value = false
     }
@@ -100,7 +102,11 @@ export function useFinanceCategoryPageFlow(): UseFinanceCategoryPageFlowReturn {
       showComposableApiErrorToast(error, '刪除確認失敗')
       return
     }
-    await deleteCategory(item.id)
+    try {
+      await deleteCategory(item.id)
+    } catch (error) {
+      showUnexpectedErrorToast(error, '分類刪除失敗')
+    }
   }
 
   const topLevelExpense = computed(() =>

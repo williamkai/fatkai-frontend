@@ -14,6 +14,7 @@ import {
   sumFamilyBalancesByNature,
   type AccountSelectOption,
 } from '../utils/accountHierarchy'
+import { showUnexpectedErrorToast } from '@/core/ui/appErrorFeedback'
 import { useFinanceAccounts } from './useFinanceAccounts'
 import { useFinancePrivacy } from './useFinancePrivacy'
 
@@ -125,6 +126,9 @@ export function useFinanceAccountPageFlow(): UseFinanceAccountPageFlowReturn {
         showDialog.value = false
         editingItem.value = null
       }
+    } catch (error) {
+      // 本機儲存（IndexedDB）reject 等非預期錯誤：顯示失敗並保留 Dialog 供重試（L-011）
+      showUnexpectedErrorToast(error, '帳戶儲存失敗')
     } finally {
       isSubmitting.value = false
     }
@@ -148,6 +152,8 @@ export function useFinanceAccountPageFlow(): UseFinanceAccountPageFlowReturn {
         showPartitionDialog.value = false
         parentForPartition.value = null
       }
+    } catch (error) {
+      showUnexpectedErrorToast(error, '分割子帳失敗')
     } finally {
       isPartitionSubmitting.value = false
     }
@@ -203,6 +209,8 @@ export function useFinanceAccountPageFlow(): UseFinanceAccountPageFlowReturn {
         closingItem.value = null
         closeTransferTargetId.value = null
       }
+    } catch (error) {
+      showUnexpectedErrorToast(error, '結束封存失敗')
     } finally {
       isCloseSubmitting.value = false
     }

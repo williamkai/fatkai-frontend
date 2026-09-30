@@ -7,6 +7,10 @@ import { offlineDb } from '@/offline/storage/db'
 import type { BodyMetricMirrorRecord } from '@/features/body-metric/offline/types'
 import { useLocalMirrorLiveQuery } from './useLocalMirrorLiveQuery'
 
+const mocks = vi.hoisted(() => ({ error: vi.fn() }))
+
+vi.mock('element-plus', () => ({ ElMessage: { error: mocks.error } }))
+
 async function waitUntil(predicate: () => boolean, timeoutMs = 2000): Promise<void> {
   const deadline = Date.now() + timeoutMs
   while (!predicate()) {
@@ -84,6 +88,45 @@ describe('useLocalMirrorLiveQuery', () => {
 
     expect(onDisabled).toHaveBeenCalledTimes(1)
     expect(records.value).toEqual([])
+    wrapper.unmount()
+  })
+
+  it('L-011：本機讀取 reject 時顯示提示並暴露 error 狀態，retry 後恢復讀取', async () => {
+    const warn = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const records = ref<BodyMetricMirrorRecord[]>([])
+    let failNext = true
+    let captured: ReturnType<typeof useLocalMirrorLiveQuery> | null = null
+    const wrapper = mount(
+      defineComponent({
+        setup() {
+          captured = useLocalMirrorLiveQuery({
+            enabled: ref(true),
+            query: async () => {
+              if (failNext) throw new Error('IndexedDB read failed')
+              return offlineDb.bodyMetricMirror.toArray()
+            },
+            next: (value) => {
+              records.value = value
+            },
+            errorMessage: '[spec] 讀取本地鏡像失敗',
+            errorToast: '讀取本機資料失敗（spec）',
+          })
+          return () => h('div')
+        },
+      }),
+    )
+    await offlineDb.bodyMetricMirror.put(row('a'))
+    await waitUntil(() => captured?.error.value !== null)
+
+    expect(mocks.error).toHaveBeenCalledWith('讀取本機資料失敗（spec）')
+    expect(records.value).toEqual([])
+
+    failNext = false
+    captured!.retry()
+    await waitUntil(() => records.value.length === 1)
+
+    expect(captured!.error.value).toBeNull()
+    warn.mockRestore()
     wrapper.unmount()
   })
 
