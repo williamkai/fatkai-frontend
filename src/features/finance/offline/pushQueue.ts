@@ -57,6 +57,15 @@ import type {
   FinanceTransactionMirrorRecord,
 } from './types'
 
+/**
+ * 批次推送結果：networkDown＝曾連不上伺服器而中止；undelivered＝被伺服器拒絕或被擋下（skip／blocked）
+ * 而未送達的筆數。兩者都要回報給呼叫端，否則「全部同步成功」的提示會與實際狀態不符（M-008）。
+ */
+export interface FinancePushBatch {
+  networkDown: boolean
+  undelivered: number
+}
+
 export type AccountPushOutcome = 'ok' | 'skip' | 'network-down'
 
 function toCreditCardSettingsPayload(
@@ -156,24 +165,27 @@ export async function pushAccountDraft(
 
 /** 依序推送所有待送出的帳戶草稿；遇到斷線就整批中止，其餘留給下次同步重試。回傳是否曾遇到斷線，
  *  供呼叫端判斷要不要跳過緊接著注定失敗的 pull。 */
-export async function pushAllPendingAccounts(): Promise<{ networkDown: boolean }> {
+export async function pushAllPendingAccounts(): Promise<FinancePushBatch> {
   const pending = await listPending()
+  let undelivered = 0
   for (const draft of pending) {
     const outcome = await pushAccountDraft(draft)
-    if (outcome === 'network-down') return { networkDown: true }
+    if (outcome === 'network-down') return { networkDown: true, undelivered }
+    if (outcome === 'skip') undelivered += 1
   }
-  return { networkDown: false }
+  return { networkDown: false, undelivered }
 }
 
 /** 送出本機封存：後端 /close 之後帳戶不能再記帳，所以排在交易之後（見 pushAllPendingFinance）。
  *  404 代表已在其他裝置封存，視為完成；後端擋下的封存（例如仍有子帳戶）需要使用者處理，標成 blocked。 */
-export async function pushPendingAccountClosures(): Promise<{ networkDown: boolean }> {
+export async function pushPendingAccountClosures(): Promise<FinancePushBatch> {
   const pending = await listPendingClosures()
+  let undelivered = 0
   for (const draft of pending) {
     try {
       await financeAccountAPI.close(draft.serverId!, {})
     } catch (error) {
-      if (isServerUnreachable(error)) return { networkDown: true }
+      if (isServerUnreachable(error)) return { networkDown: true, undelivered }
       // 只把資料／業務或權限錯誤標成 blocked；401、429、500 等系統錯誤留待重試並中止佇列。
       if (
         error instanceof AppError &&
@@ -183,13 +195,14 @@ export async function pushPendingAccountClosures(): Promise<{ networkDown: boole
           error.status === 422)
       ) {
         await setStatus(draft.clientUuid, 'blocked')
+        undelivered += 1
         continue
       }
       if (!(error instanceof AppError && error.status === 404)) throw error
     }
     await markSyncedIfUnchanged(draft, draft.serverId!)
   }
-  return { networkDown: false }
+  return { networkDown: false, undelivered }
 }
 
 export type CategoryPushOutcome = 'ok' | 'skip' | 'network-down'
@@ -294,27 +307,31 @@ export async function pushCategoryDraft(
 /** 依序推送待送出的分類新增／修改；遇到斷線就整批中止，其餘留給下次同步重試。
  *  刪除另外由 pushPendingCategoryDeletions 處理：分類被交易／預算引用時後端會回 409，
  *  要等那些交易／預算的刪除先送出才行。 */
-export async function pushAllPendingCategories(): Promise<{ networkDown: boolean }> {
+export async function pushAllPendingCategories(): Promise<FinancePushBatch> {
   const pending = (await listPendingCategories()).filter(
     (draft) => draft.syncStatus !== 'pending_delete',
   )
+  let undelivered = 0
   for (const draft of pending) {
     const outcome = await pushCategoryDraft(draft)
-    if (outcome === 'network-down') return { networkDown: true }
+    if (outcome === 'network-down') return { networkDown: true, undelivered }
+    if (outcome === 'skip') undelivered += 1
   }
-  return { networkDown: false }
+  return { networkDown: false, undelivered }
 }
 
 /** 送出分類刪除，排在預算與交易之後（見 pushAllPendingFinance）。 */
-export async function pushPendingCategoryDeletions(): Promise<{ networkDown: boolean }> {
+export async function pushPendingCategoryDeletions(): Promise<FinancePushBatch> {
   const pending = (await listPendingCategories()).filter(
     (draft) => draft.syncStatus === 'pending_delete',
   )
+  let undelivered = 0
   for (const draft of pending) {
     const outcome = await pushCategoryDraft(draft)
-    if (outcome === 'network-down') return { networkDown: true }
+    if (outcome === 'network-down') return { networkDown: true, undelivered }
+    if (outcome === 'skip') undelivered += 1
   }
-  return { networkDown: false }
+  return { networkDown: false, undelivered }
 }
 
 /**
@@ -422,13 +439,15 @@ export async function pushBudgetDraft(
 }
 
 /** 依序推送所有待送出的預算草稿；遇到斷線就整批中止，其餘留給下次同步重試。 */
-export async function pushAllPendingBudgets(): Promise<{ networkDown: boolean }> {
+export async function pushAllPendingBudgets(): Promise<FinancePushBatch> {
   const pending = await listPendingBudgets()
+  let undelivered = 0
   for (const draft of pending) {
     const outcome = await pushBudgetDraft(draft)
-    if (outcome === 'network-down') return { networkDown: true }
+    if (outcome === 'network-down') return { networkDown: true, undelivered }
+    if (outcome === 'skip') undelivered += 1
   }
-  return { networkDown: false }
+  return { networkDown: false, undelivered }
 }
 
 /**
@@ -529,17 +548,19 @@ export async function pushGoalDraft(draft: FinanceGoalMirrorRecord): Promise<Goa
 
 /** 依序推送所有待送出的目標草稿；遇到斷線就整批中止，其餘留給下次同步重試。
  *  刪除排最前面：同一帳戶「刪舊目標、建新目標」時，後端的一帳戶一目標唯一限制才不會擋下建立。 */
-export async function pushAllPendingGoals(): Promise<{ networkDown: boolean }> {
+export async function pushAllPendingGoals(): Promise<FinancePushBatch> {
   const all = await listPendingGoals()
   const pending = [
     ...all.filter((draft) => draft.syncStatus === 'pending_delete'),
     ...all.filter((draft) => draft.syncStatus !== 'pending_delete'),
   ]
+  let undelivered = 0
   for (const draft of pending) {
     const outcome = await pushGoalDraft(draft)
-    if (outcome === 'network-down') return { networkDown: true }
+    if (outcome === 'network-down') return { networkDown: true, undelivered }
+    if (outcome === 'skip') undelivered += 1
   }
-  return { networkDown: false }
+  return { networkDown: false, undelivered }
 }
 
 export type TransactionPushOutcome = 'ok' | 'skip' | 'network-down'
@@ -649,13 +670,15 @@ export async function pushTransactionDraft(
 }
 
 /** 依序推送所有待送出的交易草稿；遇到斷線就整批中止，其餘留給下次同步重試。 */
-export async function pushAllPendingTransactions(): Promise<{ networkDown: boolean }> {
+export async function pushAllPendingTransactions(): Promise<FinancePushBatch> {
   const pending = await listPendingTransactions()
+  let undelivered = 0
   for (const draft of pending) {
     const outcome = await pushTransactionDraft(draft)
-    if (outcome === 'network-down') return { networkDown: true }
+    if (outcome === 'network-down') return { networkDown: true, undelivered }
+    if (outcome === 'skip') undelivered += 1
   }
-  return { networkDown: false }
+  return { networkDown: false, undelivered }
 }
 
 /** 依 FK 依賴順序（Account／Category → Budget／Goal → Transaction）推送全部 5 個子項目待送出的
@@ -665,7 +688,7 @@ export async function pushAllPendingTransactions(): Promise<{ networkDown: boole
  *  帳戶封存要等掛在它底下的交易先推上去。供 `syncOrchestrator.ts` 在 App 啟動／斷線恢復時呼叫，
  *  也供各頁「立即同步」與 `useFinanceAccessMode.ts::toggleSyncWithBackfill` 在切到同步、
  *  `backfillPushToServer()` 只處理全新紀錄後，補推已同步過但離線期間被改過/刪過的紀錄（見 M-FINANCE-03）。 */
-export async function pushAllPendingFinance(): Promise<{ networkDown: boolean }> {
+export async function pushAllPendingFinance(): Promise<FinancePushBatch & { notice?: string }> {
   const pushers = [
     pushAllPendingAccounts,
     pushAllPendingCategories,
@@ -675,9 +698,18 @@ export async function pushAllPendingFinance(): Promise<{ networkDown: boolean }>
     pushPendingCategoryDeletions,
     pushPendingAccountClosures,
   ]
+  let undelivered = 0
   for (const push of pushers) {
     const result = await push()
-    if (result.networkDown) return { networkDown: true }
+    undelivered += result.undelivered
+    if (result.networkDown) return { networkDown: true, undelivered, notice: undeliveredNotice(undelivered) }
   }
-  return { networkDown: false }
+  return { networkDown: false, undelivered, notice: undeliveredNotice(undelivered) }
+}
+
+/** 有未送達的異動時，給手動同步／切換同步顯示的說明；沒有就不帶（M-008） */
+function undeliveredNotice(undelivered: number): string | undefined {
+  return undelivered > 0
+    ? `有 ${undelivered} 筆異動未能送達伺服器（被伺服器拒絕或被擋下），請到對應頁面查看待同步項目`
+    : undefined
 }

@@ -5,6 +5,11 @@ import { useFinanceManualSync, type FinanceManualSyncEntry } from './useFinanceM
 const mocks = vi.hoisted(() => ({
   pushAllPendingFinance: vi.fn(),
   showComposableApiErrorToast: vi.fn(),
+  warning: vi.fn(),
+}))
+
+vi.mock('element-plus', () => ({
+  ElMessage: { warning: mocks.warning },
 }))
 
 vi.mock('../offline/pushQueue', () => ({
@@ -47,6 +52,21 @@ describe('useFinanceManualSync', () => {
 
     expect(calls).toEqual(['push', 'account', 'category', 'budget', 'goal', 'transaction'])
     expect(mocks.pushAllPendingFinance).toHaveBeenCalledTimes(1)
+  })
+
+  it('M-008：有異動未送達（被拒絕／被擋下）時顯示說明，仍繼續 pull', async () => {
+    mocks.pushAllPendingFinance.mockResolvedValue({
+      networkDown: false,
+      undelivered: 2,
+      notice: '有 2 筆異動未能送達伺服器（被伺服器拒絕或被擋下），請到對應頁面查看待同步項目',
+    })
+    const calls: string[] = []
+    const entries = [createEntry('account', calls)]
+
+    await useFinanceManualSync(entries, ref(true)).syncNow()
+
+    expect(mocks.warning).toHaveBeenCalledWith(expect.stringContaining('有 2 筆異動未能送達伺服器'))
+    expect(calls).toEqual(['account'])
   })
 
   it('整批 push 遇到斷線時不 pull 任一子項目', async () => {

@@ -685,7 +685,7 @@ describe('finance pushQueue: pushAllPendingAccounts／pushAllPendingCategories �
 
     const result = await pushAllPendingAccounts()
 
-    expect(result).toEqual({ networkDown: false })
+    expect(result).toMatchObject({ networkDown: false })
     expect(mocks.accountCreate).toHaveBeenCalledTimes(2)
     expect((await offlineDb.financeAccountMirror.get(a.clientUuid))?.syncStatus).toBe('synced')
     expect((await offlineDb.financeAccountMirror.get(b.clientUuid))?.syncStatus).toBe('synced')
@@ -714,7 +714,7 @@ describe('finance pushQueue: pushAllPendingAccounts／pushAllPendingCategories �
 
     const result = await pushAllPendingAccounts()
 
-    expect(result).toEqual({ networkDown: true })
+    expect(result).toMatchObject({ networkDown: true })
     expect(mocks.accountCreate).toHaveBeenCalledTimes(1)
   })
 
@@ -743,7 +743,7 @@ describe('finance pushQueue: pushAllPendingAccounts／pushAllPendingCategories �
 
     const result = await pushAllPendingCategories()
 
-    expect(result).toEqual({ networkDown: false })
+    expect(result).toMatchObject({ networkDown: false })
     expect(mocks.categoryCreate).toHaveBeenCalledTimes(2)
   })
 
@@ -772,7 +772,7 @@ describe('finance pushQueue: pushAllPendingAccounts／pushAllPendingCategories �
 
     const result = await pushAllPendingCategories()
 
-    expect(result).toEqual({ networkDown: false })
+    expect(result).toMatchObject({ networkDown: false, undelivered: 1 }) // 被擋下的那筆要計入未送達（M-008）
     expect(mocks.categoryCreate).toHaveBeenCalledTimes(2)
     const statuses = [
       (await offlineDb.financeCategoryMirror.get(first.clientUuid))?.syncStatus,
@@ -1046,7 +1046,7 @@ describe('finance pushQueue: pushAllPendingBudgets', () => {
 
     const result = await pushAllPendingBudgets()
 
-    expect(result).toEqual({ networkDown: true })
+    expect(result).toMatchObject({ networkDown: true })
     expect(mocks.budgetCreate).toHaveBeenCalledTimes(1)
   })
 })
@@ -1463,7 +1463,7 @@ describe('finance pushQueue: pushAllPendingGoals／pushAllPendingTransactions �
 
     const result = await pushAllPendingGoals()
 
-    expect(result).toEqual({ networkDown: true })
+    expect(result).toMatchObject({ networkDown: true })
   })
 
   it('pushAllPendingTransactions 依序推送多筆交易，全部成功', async () => {
@@ -1505,7 +1505,7 @@ describe('finance pushQueue: pushAllPendingGoals／pushAllPendingTransactions �
 
     const result = await pushAllPendingTransactions()
 
-    expect(result).toEqual({ networkDown: false })
+    expect(result).toMatchObject({ networkDown: false })
     expect(mocks.transactionCreate).toHaveBeenCalledTimes(2)
   })
 })
@@ -2013,7 +2013,7 @@ describe('finance pushQueue: pushAllPendingFinance 依 FK 依賴順序推送 5 �
   it('五個子項目都沒有待送出資料時：全部回傳成功，不呼叫任何 API', async () => {
     const result = await pushAllPendingFinance()
 
-    expect(result).toEqual({ networkDown: false })
+    expect(result).toMatchObject({ networkDown: false })
     expect(mocks.accountCreate).not.toHaveBeenCalled()
     expect(mocks.categoryCreate).not.toHaveBeenCalled()
     expect(mocks.budgetCreate).not.toHaveBeenCalled()
@@ -2044,7 +2044,7 @@ describe('finance pushQueue: pushAllPendingFinance 依 FK 依賴順序推送 5 �
 
     const result = await pushAllPendingFinance()
 
-    expect(result).toEqual({ networkDown: false })
+    expect(result).toMatchObject({ networkDown: false })
     expect((await offlineDb.financeCategoryMirror.get(category.clientUuid))?.syncStatus).toBe(
       'blocked',
     )
@@ -2075,7 +2075,7 @@ describe('finance pushQueue: pushAllPendingFinance 依 FK 依賴順序推送 5 �
 
     const result = await pushAllPendingFinance()
 
-    expect(result).toEqual({ networkDown: true })
+    expect(result).toMatchObject({ networkDown: true })
     expect(mocks.accountCreate).toHaveBeenCalledTimes(1)
     expect(mocks.categoryCreate).not.toHaveBeenCalled()
   })
@@ -2110,7 +2110,7 @@ describe('finance pushQueue: pushAllPendingFinance 依 FK 依賴順序推送 5 �
 
     const result = await pushAllPendingFinance()
 
-    expect(result).toEqual({ networkDown: true })
+    expect(result).toMatchObject({ networkDown: true })
     expect(mocks.transactionCreate).toHaveBeenCalledTimes(1)
   })
 })
@@ -2166,7 +2166,7 @@ describe('finance pushQueue: 封存／重新啟用帳戶與刪除順序', () => 
 
     const result = await pushAllPendingFinance()
 
-    expect(result).toEqual({ networkDown: false })
+    expect(result).toMatchObject({ networkDown: false })
     expect(mocks.accountClose).toHaveBeenCalledWith(5, {})
     expect(mocks.transactionCreate.mock.invocationCallOrder[0]).toBeLessThan(
       mocks.accountClose.mock.invocationCallOrder[0]!,
@@ -2213,7 +2213,7 @@ describe('finance pushQueue: 封存／重新啟用帳戶與刪除順序', () => 
 
     const result = await pushAllPendingFinance()
 
-    expect(result).toEqual({ networkDown: false })
+    expect(result).toMatchObject({ networkDown: false })
     expect(await getAccountByClientUuid(accountUuid)).toMatchObject({ syncStatus: 'synced' })
   })
 
@@ -2224,7 +2224,7 @@ describe('finance pushQueue: 封存／重新啟用帳戶與刪除順序', () => 
 
     const result = await pushPendingAccountClosures()
 
-    expect(result).toEqual({ networkDown: true })
+    expect(result).toMatchObject({ networkDown: true })
     expect(await getAccountByClientUuid(accountUuid)).toMatchObject({
       pendingClosedAction: 'close',
       syncStatus: 'pending_update',
@@ -2254,8 +2254,25 @@ describe('finance pushQueue: 封存／重新啟用帳戶與刪除順序', () => 
     await closeAccount(accountUuid)
     mocks.accountClose.mockRejectedValueOnce(draftValidationError(status))
 
-    expect(await pushPendingAccountClosures()).toEqual({ networkDown: false })
+    expect(await pushPendingAccountClosures()).toMatchObject({ networkDown: false, undelivered: 1 })
     expect(await getAccountByClientUuid(accountUuid)).toMatchObject({ syncStatus: 'blocked' })
+  })
+
+  it('M-008：pushAllPendingFinance 彙總未送達筆數並帶出說明；全部送達時不帶說明', async () => {
+    const accountUuid = await seedSyncedAccount()
+    await closeAccount(accountUuid)
+    mocks.accountClose.mockRejectedValueOnce(draftValidationError(422))
+
+    const blocked = await pushAllPendingFinance()
+
+    expect(blocked.networkDown).toBe(false)
+    expect(blocked.undelivered).toBeGreaterThanOrEqual(1)
+    expect(blocked.notice).toContain(`有 ${blocked.undelivered} 筆異動未能送達伺服器`)
+
+    await offlineDb.financeAccountMirror.clear()
+    const clean = await pushAllPendingFinance()
+    expect(clean).toMatchObject({ networkDown: false, undelivered: 0 })
+    expect(clean.notice).toBeUndefined()
   })
 
   it('離線刪掉預算、再刪它用到的分類：分類的刪除排在預算刪除之後送出', async () => {

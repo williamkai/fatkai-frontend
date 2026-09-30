@@ -132,6 +132,11 @@ async function syncModuleIfNeeded(item: SyncStatusItem): Promise<void> {
       useServerAvailabilityStore().markServerUnavailable()
       return
     }
+    const undelivered = (pushResult as { undelivered?: number } | undefined)?.undelivered ?? 0
+    if (undelivered > 0) {
+      // 背景同步不打擾使用者；未送達的草稿保留在本機待同步／blocked 狀態，下次手動同步或重試時再提示（M-008）
+      console.warn(`[syncOrchestrator] ${item.module} 有 ${undelivered} 筆異動未能送達伺服器`)
+    }
     for (const sub of entry.subs) {
       if (await needsFullResync(sub)) continue
       const latestUpdatedAt = resolveLatestUpdatedAt(item, sub)
