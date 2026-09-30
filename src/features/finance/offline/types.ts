@@ -74,6 +74,8 @@ export interface FinanceAccountMirrorRecord extends OfflineAccountInput {
    *  舊資料沒有這個欄位，一律視為 null。 */
   pendingClosedAction?: 'close' | 'reactivate' | null
   syncStatus: FinanceAccountSyncStatus
+  /** 本機版本：每次使用者意圖造成的本機寫入 +1，供推送／線上回應做 compare-and-set（見 offline/mirror/mirrorRevision.ts）；舊資料無此欄位視為 0 */
+  localRevision?: number
 }
 
 export interface OfflineCategoryInput {
@@ -96,6 +98,8 @@ export interface FinanceCategoryMirrorRecord extends OfflineCategoryInput {
   /** 系統分類一律視為已同步，不會進入待送出佇列——見 categoryRepository.ts::buildSeedRecords */
   isSystem: boolean
   syncStatus: FinanceCategorySyncStatus
+  /** 本機版本：每次使用者意圖造成的本機寫入 +1，供推送／線上回應做 compare-and-set（見 offline/mirror/mirrorRevision.ts）；舊資料無此欄位視為 0 */
+  localRevision?: number
   createdAt: string
   updatedAt: string
 }
@@ -116,6 +120,8 @@ export interface FinanceTransactionMirrorRecord extends OfflineTransactionInput 
   clientUuid: string
   serverId: number | null
   syncStatus: FinanceTransactionSyncStatus
+  /** 本機版本：每次使用者意圖造成的本機寫入 +1，供推送／線上回應做 compare-and-set（見 offline/mirror/mirrorRevision.ts）；舊資料無此欄位視為 0 */
+  localRevision?: number
 }
 
 export interface OfflineBudgetItemInput {
@@ -137,6 +143,8 @@ export interface FinanceBudgetMirrorRecord extends OfflineBudgetInput {
   clientUuid: string
   serverId: number | null
   syncStatus: FinanceBudgetSyncStatus
+  /** 本機版本：每次使用者意圖造成的本機寫入 +1，供推送／線上回應做 compare-and-set（見 offline/mirror/mirrorRevision.ts）；舊資料無此欄位視為 0 */
+  localRevision?: number
 }
 
 export interface OfflineGoalInput {
@@ -156,4 +164,6 @@ export interface FinanceGoalMirrorRecord extends OfflineGoalInput {
   serverId: number | null
   status: GoalStatus
   syncStatus: FinanceGoalSyncStatus
+  /** 本機版本：每次使用者意圖造成的本機寫入 +1，供推送／線上回應做 compare-and-set（見 offline/mirror/mirrorRevision.ts）；舊資料無此欄位視為 0 */
+  localRevision?: number
 }

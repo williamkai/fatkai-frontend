@@ -9,6 +9,7 @@ import {
   DuplicateLocalCategoryNameError,
   ensureSeeded as ensureLocalCategoriesSeeded,
   findParentRecord,
+  mirrorTable as categoryMirrorTable,
   hasReferences as localCategoryHasReferences,
   getByLocalId as getLocalCategoryByLocalId,
   removeRecord as removeLocalCategory,
@@ -16,6 +17,7 @@ import {
   upsertFromServer,
 } from '../offline/categoryRepository'
 import { toCategoryMirrorRecord } from '../offline/pullSync'
+import { applyOnlineResponse, beginOnlineMutation } from '@/offline/mirror/onlineMutation'
 import { localIdFromClientUuid } from '@/offline/storage/localId'
 import type { FinanceCategoryMirrorRecord } from '../offline/types'
 import type {
@@ -257,6 +259,10 @@ export function useFinanceCategories(
       serverId = resolved
     }
 
+    // 請求送出前領版本憑證：回應比使用者後續操作晚到時不會蓋掉較新的狀態（M-013、M-014）
+    const mutation = accessMode.shouldReadLocalMirror.value
+      ? await beginOnlineMutation(categoryMirrorTable, await resolveClientUuid(id))
+      : null
     try {
       const response = await financeCategoryAPI.update(serverId, data)
       if (!response.result || !response.data) {
@@ -265,7 +271,7 @@ export function useFinanceCategories(
       }
       ElMessage.success('分類更新成功')
       if (accessMode.shouldReadLocalMirror.value) {
-        await upsertFromServer(toCategoryMirrorRecord(response.data))
+        await applyOnlineResponse(categoryMirrorTable, mutation, toCategoryMirrorRecord(response.data))
       }
       return true
     } catch (error: unknown) {

@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppError } from '@/core/http/errors'
 import { offlineDb } from '@/offline/storage/db'
 import type { CreateDietLogData } from '../types'
-import { createDraft } from './mirrorRepository'
+import { createDraft, deleteDraft, updateDraft } from './mirrorRepository'
 import { pushAllPendingDietLogs, pushDietLogDraft } from './pushQueue'
 import type { DietLogMirrorRecord, OfflineDietLogInput } from './types'
 
@@ -88,6 +88,40 @@ describe('diet-log pushQueue', () => {
       const stored = await offlineDb.dietLogMirror.get(draft.clientUuid)
       expect(stored?.syncStatus).toBe('synced')
       expect(stored?.serverId).toBe(1)
+    })
+
+    it('M-003：推送 pending_create 期間使用者又改份數，成功回應只帶入身分欄位，保留較新的份數待再送', async () => {
+      const draft = await createDraft(INPUT)
+      mocks.create.mockImplementation(async () => {
+        await updateDraft(draft.clientUuid, {
+          recordAt: INPUT.recordAt,
+          mealType: INPUT.mealType,
+          servingCount: 4,
+        })
+        return { result: true, data: SERVER_RESPONSE }
+      })
+
+      expect(await pushDietLogDraft(draft)).toBe('ok')
+
+      expect(await offlineDb.dietLogMirror.get(draft.clientUuid)).toMatchObject({
+        serverId: 1,
+        servingCount: 4,
+        syncStatus: 'pending_update',
+      })
+    })
+
+    it('M-003：推送 pending_create 期間使用者刪除這筆從未同步的草稿，補刪伺服器剛建立的孤兒紀錄', async () => {
+      const draft = await createDraft(INPUT)
+      mocks.create.mockImplementation(async () => {
+        await deleteDraft(draft.clientUuid)
+        return { result: true, data: SERVER_RESPONSE }
+      })
+      mocks.delete.mockResolvedValue({ result: true, data: true })
+
+      expect(await pushDietLogDraft(draft)).toBe('ok')
+
+      expect(mocks.delete).toHaveBeenCalledWith(1)
+      expect(await offlineDb.dietLogMirror.get(draft.clientUuid)).toBeUndefined()
     })
 
     it('案例 B（foodClientUuid 尚未推送）：先解析食物 serverId 再建立', async () => {

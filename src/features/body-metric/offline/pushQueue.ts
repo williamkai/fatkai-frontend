@@ -5,12 +5,13 @@
 import { AppError, isServerUnreachable } from '@/core/http/errors'
 
 import { bodyMetricAPI } from '../api'
-import { listPending, markSynced, removeRecord, setDraftStatus } from './mirrorRepository'
+import { listPending, markSyncedIfUnchanged, removeRecord, setDraftStatus } from './mirrorRepository'
 import type { BodyMetricItem } from '../types'
 import type { BodyMetricMirrorRecord } from './types'
+import type { BodyMetricServerValues } from './mirrorRepository'
 
 /** 伺服器回應是權威資料：量測欄位（可能由舊紀錄繼承）與代謝快照整筆套用回鏡像（L-086） */
-function toMarkSyncedInput(data: BodyMetricItem): Parameters<typeof markSynced>[1] {
+function toMarkSyncedInput(data: BodyMetricItem): BodyMetricServerValues {
   return {
     serverId: data.id,
     weight: data.weight,
@@ -22,6 +23,15 @@ function toMarkSyncedInput(data: BodyMetricItem): Parameters<typeof markSynced>[
     targetCalories: data.target_calories,
     goalType: data.goal_type,
     calorieOffset: data.calorie_offset,
+  }
+}
+
+/** 補刪推送期間被使用者刪除的草稿在伺服器建立的孤兒紀錄；失敗只記錄，不影響這輪同步 */
+async function deleteOrphanedCreate(serverId: number): Promise<void> {
+  try {
+    await bodyMetricAPI.delete(serverId)
+  } catch (error) {
+    console.warn('[body-metric pushQueue] 補刪孤兒紀錄失敗', serverId, error)
   }
 }
 
@@ -41,7 +51,9 @@ export async function pushBodyMetricDraft(
         client_uuid: draft.clientUuid,
       })
       if (!res.result || !res.data) return 'skip'
-      await markSynced(draft.clientUuid, toMarkSyncedInput(res.data))
+      const outcome = await markSyncedIfUnchanged(draft, toMarkSyncedInput(res.data))
+      // 推送期間使用者把這筆從未同步的草稿刪掉了：伺服器剛建立的紀錄成了孤兒，補刪，否則下次 pull 會讓它復活
+      if (outcome === 'gone') await deleteOrphanedCreate(res.data.id)
       return 'ok'
     }
 
@@ -54,7 +66,7 @@ export async function pushBodyMetricDraft(
         activity_level: draft.activityLevel ?? undefined,
       })
       if (!res.result || !res.data) return 'skip'
-      await markSynced(draft.clientUuid, toMarkSyncedInput(res.data))
+      await markSyncedIfUnchanged(draft, toMarkSyncedInput(res.data))
       return 'ok'
     }
 

@@ -4,7 +4,11 @@
  */
 import { offlineDb } from '@/offline/storage/db'
 import { findByLocalId } from '@/offline/storage/localId'
-import { createMirrorTableHelpers } from '@/offline/mirror/createMirrorTableHelpers'
+import {
+  createMirrorTableHelpers,
+  type RevisionWriteOutcome,
+} from '@/offline/mirror/createMirrorTableHelpers'
+import { nextRevision } from '@/offline/mirror/mirrorRevision'
 
 import type {
   FinanceAccountMirrorRecord,
@@ -16,6 +20,9 @@ const tableHelpers = createMirrorTableHelpers<FinanceAccountMirrorRecord, Financ
   offlineDb.financeAccountMirror,
   'synced',
 )
+
+/** 線上直送更新的版本憑證與回應寫回（見 offline/mirror/onlineMutation.ts） */
+export const mirrorTable = tableHelpers
 
 export async function listAccounts(): Promise<FinanceAccountMirrorRecord[]> {
   return offlineDb.financeAccountMirror.toArray()
@@ -51,13 +58,23 @@ export const listPending = tableHelpers.listPending
 
 export const setStatus = tableHelpers.setStatus
 
-/** Push 成功後：原地把這筆標成 synced，帶入伺服器 id，不刪除——鏡像要永久留著 */
-export async function markSynced(clientUuid: string, serverId: number): Promise<void> {
-  await offlineDb.financeAccountMirror.update(clientUuid, {
-    serverId,
-    syncStatus: 'synced',
-    pendingClosedAction: null,
-  })
+/**
+ * Push 成功後：原地把這筆標成 synced，帶入伺服器 id，不刪除——鏡像要永久留著。
+ * 以送出當下的草稿做 compare-and-set（M-013）：等待 API 期間使用者又改名、改設定或封存，
+ * 只帶入 serverId，保留較新的本機內容與待送出的封存動作，狀態回到 pending_update 下一輪再送。
+ */
+export function markSyncedIfUnchanged(
+  pushed: FinanceAccountMirrorRecord,
+  serverId: number,
+): Promise<RevisionWriteOutcome> {
+  return tableHelpers.markSyncedIfRevisionUnchanged(
+    pushed,
+    { serverId, pendingClosedAction: null },
+    {
+      idPatch: { serverId },
+    supersededStatus: () => 'pending_update',
+    },
+  )
 }
 
 /** 建立成功但還有待送出的封存：先記下伺服器 id，維持 pending_update，等交易等依賴推完再呼叫 /close */
@@ -104,6 +121,7 @@ export async function createAccount(
     currentBalance: input.initialBalance,
     isClosed: false,
     syncStatus: 'pending_create',
+    localRevision: 1,
     ...input,
   }
   await offlineDb.financeAccountMirror.put(record)
@@ -129,6 +147,7 @@ export async function updateAccount(
         ? patch.creditCardSettings
         : existing.creditCardSettings,
     syncStatus: nextSyncStatus(existing),
+    localRevision: nextRevision(existing),
   }
   await offlineDb.financeAccountMirror.put(updated)
   return updated
@@ -145,6 +164,7 @@ export async function closeAccount(clientUuid: string): Promise<void> {
     isClosed: true,
     pendingClosedAction: existing.pendingClosedAction === 'reactivate' ? null : 'close',
     syncStatus: nextSyncStatus(existing),
+    localRevision: nextRevision(existing),
   })
 }
 
@@ -159,6 +179,7 @@ export async function reactivateAccount(clientUuid: string): Promise<void> {
     isClosed: false,
     pendingClosedAction: existing.pendingClosedAction === 'close' ? null : 'reactivate',
     syncStatus: nextSyncStatus(existing),
+    localRevision: nextRevision(existing),
   })
 }
 

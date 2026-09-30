@@ -5,10 +5,41 @@
 import { AppError, isServerUnreachable } from '@/core/http/errors'
 import { resolveFoodServerId } from '@/features/food-library/offline/pushQueue'
 import { dietLogAPI } from '../api'
-import { listPending, markSynced, removeRecord, setDraftStatus } from './mirrorRepository'
+import {
+  listPending,
+  markSyncedIfUnchanged,
+  removeRecord,
+  setDraftStatus,
+  type DietLogServerValues,
+} from './mirrorRepository'
+import type { DietLogItem } from '../types'
 import type { DietLogMirrorRecord } from './types'
 
 export type DietLogPushOutcome = 'ok' | 'skip' | 'network-down'
+
+function toServerValues(data: DietLogItem): DietLogServerValues {
+  return {
+    serverId: data.id,
+    foodServerId: data.food_item_id,
+    snapshotFoodName: data.snapshot_food_name,
+    snapshotBrand: data.snapshot_brand,
+    snapshotUnit: data.snapshot_unit,
+    loggedCalories: data.logged_calories,
+    loggedProtein: data.logged_protein,
+    loggedFat: data.logged_fat,
+    loggedCarbs: data.logged_carbs,
+    loggedSodium: data.logged_sodium,
+  }
+}
+
+/** 補刪推送期間被使用者刪除的草稿在伺服器建立的孤兒紀錄；失敗只記錄，不影響這輪同步 */
+async function deleteOrphanedCreate(serverId: number): Promise<void> {
+  try {
+    await dietLogAPI.delete(serverId)
+  } catch (error) {
+    console.warn('[diet-log pushQueue] 補刪孤兒紀錄失敗', serverId, error)
+  }
+}
 
 /** 案例 A：draft.foodServerId 已經有值，直接用；案例 B：draft.foodClientUuid 指向尚未推送的自訂食物，
  *  必要時先推送那筆食物取得 id，兩階段同步不能顛倒順序（見 offline/types.ts 的說明）。 */
@@ -32,18 +63,9 @@ export async function pushDietLogDraft(draft: DietLogMirrorRecord): Promise<Diet
         client_uuid: draft.clientUuid,
       })
       if (!res.result || !res.data) return 'skip'
-      await markSynced(draft.clientUuid, {
-        serverId: res.data.id,
-        foodServerId: res.data.food_item_id,
-        snapshotFoodName: res.data.snapshot_food_name,
-        snapshotBrand: res.data.snapshot_brand,
-        snapshotUnit: res.data.snapshot_unit,
-        loggedCalories: res.data.logged_calories,
-        loggedProtein: res.data.logged_protein,
-        loggedFat: res.data.logged_fat,
-        loggedCarbs: res.data.logged_carbs,
-        loggedSodium: res.data.logged_sodium,
-      })
+      const outcome = await markSyncedIfUnchanged(draft, toServerValues(res.data))
+      // 推送期間使用者把這筆從未同步的草稿刪掉了：伺服器剛建立的紀錄成了孤兒，補刪，否則下次 pull 會讓它復活
+      if (outcome === 'gone') await deleteOrphanedCreate(res.data.id)
       return 'ok'
     }
 
@@ -55,18 +77,7 @@ export async function pushDietLogDraft(draft: DietLogMirrorRecord): Promise<Diet
         record_at: draft.recordAt,
       })
       if (!res.result || !res.data) return 'skip'
-      await markSynced(draft.clientUuid, {
-        serverId: res.data.id,
-        foodServerId: res.data.food_item_id,
-        snapshotFoodName: res.data.snapshot_food_name,
-        snapshotBrand: res.data.snapshot_brand,
-        snapshotUnit: res.data.snapshot_unit,
-        loggedCalories: res.data.logged_calories,
-        loggedProtein: res.data.logged_protein,
-        loggedFat: res.data.logged_fat,
-        loggedCarbs: res.data.logged_carbs,
-        loggedSodium: res.data.logged_sodium,
-      })
+      await markSyncedIfUnchanged(draft, toServerValues(res.data))
       return 'ok'
     }
 

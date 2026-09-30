@@ -18,6 +18,7 @@ import { AppError, isServerUnreachable } from '@/core/http/errors'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import type { ApiResponse, PaginatedData, SystemModuleCode } from '@/core/types'
 import { CatalogSyncDisabledError } from '@/offline/mirror/catalogSyncDisabledError'
+import { nextRevision } from '@/offline/mirror/mirrorRevision'
 import { createMirrorTableHelpers } from '@/offline/mirror/createMirrorTableHelpers'
 import { createPagedPullSync, type ApplyItemOutcome } from '@/offline/sync/pullSyncCursor'
 import { findByLocalId } from '@/offline/storage/localId'
@@ -34,6 +35,8 @@ export interface CatalogMirrorRecord<S extends string> {
   imageUrl: string | null
   syncStatus: S
   updatedAt: string
+  /** 本機版本，見 offline/mirror/mirrorRevision.ts */
+  localRevision?: number
 }
 
 export type CatalogPushOutcome = 'ok' | 'skip' | 'network-down'
@@ -206,6 +209,7 @@ export function createCatalogOfflineStack<
       imageUrl: null,
       syncStatus: config.statuses.pendingCreate,
       updatedAt: new Date().toISOString(),
+      localRevision: 1,
       ...input,
     }) as unknown as TRecord
 
@@ -277,10 +281,16 @@ export function createCatalogOfflineStack<
   }
 
   const updateLocalFields = async (clientUuid: string, fields: Partial<TInput>): Promise<void> => {
-    await config.table.update(clientUuid, {
-      ...fields,
-      updatedAt: new Date().toISOString(),
-    } as never)
+    await config.table.db.transaction('rw', config.table, async () => {
+      const existing = await config.table.get(clientUuid)
+      if (!existing) return
+      // 使用者意圖造成的本機寫入：版本 +1，讓進行中的線上回應知道這一列又被改過（M-003）
+      await config.table.update(clientUuid, {
+        ...fields,
+        updatedAt: new Date().toISOString(),
+        localRevision: nextRevision(existing),
+      } as never)
+    })
   }
 
   const updateImageUrl = async (clientUuid: string, imageUrl: string): Promise<void> => {

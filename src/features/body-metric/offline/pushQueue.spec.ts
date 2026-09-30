@@ -6,7 +6,7 @@ import { AppError } from '@/core/http/errors'
 import { ActivityLevel } from '@/features/body-metric/types'
 import { offlineDb } from '@/offline/storage/db'
 import type { CreateBodyMetricData } from '../types'
-import { createDraft } from './mirrorRepository'
+import { createDraft, deleteDraft, updateDraft } from './mirrorRepository'
 import { pushAllPendingBodyMetric, pushBodyMetricDraft } from './pushQueue'
 import type { BodyMetricMirrorRecord, OfflineBodyMetricInput } from './types'
 
@@ -109,6 +109,50 @@ describe('body-metric pushQueue', () => {
         activityLevel: ActivityLevel.LIGHT,
         bodyFat: 18,
       })
+    })
+
+    it('M-003：推送 pending_create 期間使用者又編輯，成功回應只帶入 serverId，保留較新的本機內容待再送', async () => {
+      const draft = await createDraft(INPUT, null)
+      mocks.create.mockImplementation(async () => {
+        await updateDraft(draft.clientUuid, { ...INPUT, weight: 64 }, null) // 請求在途中的新編輯
+        return { result: true, data: SERVER_RESPONSE }
+      })
+
+      expect(await pushBodyMetricDraft(draft)).toBe('ok')
+
+      expect(await offlineDb.bodyMetricMirror.get(draft.clientUuid)).toMatchObject({
+        serverId: 1,
+        weight: 64,
+        syncStatus: 'pending_update',
+      })
+    })
+
+    it('M-003：推送 pending_update 期間使用者刪除這筆，回應不把它標回 synced，刪除意圖保留', async () => {
+      const synced = syncedRow({ clientUuid: 'c-upd', serverId: 20, localRevision: 2 })
+      await offlineDb.bodyMetricMirror.put({ ...synced, syncStatus: 'pending_update' })
+      const draft = (await offlineDb.bodyMetricMirror.get('c-upd'))!
+      mocks.update.mockImplementation(async () => {
+        await deleteDraft('c-upd')
+        return { result: true, data: { ...SERVER_RESPONSE, id: 20 } }
+      })
+
+      expect(await pushBodyMetricDraft(draft)).toBe('ok')
+
+      expect((await offlineDb.bodyMetricMirror.get('c-upd'))?.syncStatus).toBe('pending_delete')
+    })
+
+    it('M-003：推送 pending_create 期間使用者刪除這筆從未同步的草稿，補刪伺服器剛建立的孤兒紀錄', async () => {
+      const draft = await createDraft(INPUT, null)
+      mocks.create.mockImplementation(async () => {
+        await deleteDraft(draft.clientUuid)
+        return { result: true, data: SERVER_RESPONSE }
+      })
+      mocks.delete.mockResolvedValue({ result: true, data: true })
+
+      expect(await pushBodyMetricDraft(draft)).toBe('ok')
+
+      expect(mocks.delete).toHaveBeenCalledWith(1)
+      expect(await offlineDb.bodyMetricMirror.get(draft.clientUuid)).toBeUndefined()
     })
 
     it('result:false 回傳 skip，不拋例外', async () => {

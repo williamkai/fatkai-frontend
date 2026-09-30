@@ -4,7 +4,11 @@
  */
 import { offlineDb } from '@/offline/storage/db'
 import { findByLocalId } from '@/offline/storage/localId'
-import { createMirrorTableHelpers } from '@/offline/mirror/createMirrorTableHelpers'
+import {
+  createMirrorTableHelpers,
+  type RevisionWriteOutcome,
+} from '@/offline/mirror/createMirrorTableHelpers'
+import { nextRevision } from '@/offline/mirror/mirrorRevision'
 
 import { getCurrentPeriod } from './budgetPeriod'
 import { findParentRecord } from './categoryTree'
@@ -21,6 +25,9 @@ const tableHelpers = createMirrorTableHelpers<FinanceBudgetMirrorRecord, Finance
   offlineDb.financeBudgetMirror,
   'synced',
 )
+
+/** 線上直送更新的版本憑證與回應寫回（見 offline/mirror/onlineMutation.ts） */
+export const mirrorTable = tableHelpers
 
 export async function listBudgets(): Promise<FinanceBudgetMirrorRecord[]> {
   return offlineDb.financeBudgetMirror.toArray()
@@ -52,6 +59,7 @@ export async function createBudget(input: OfflineBudgetInput): Promise<FinanceBu
     clientUuid: crypto.randomUUID(),
     serverId: null,
     syncStatus: 'pending_create',
+    localRevision: 1,
     ...input,
   }
   await offlineDb.financeBudgetMirror.put(record)
@@ -82,6 +90,7 @@ export async function updateBudget(
     isActive: patch.isActive ?? existing.isActive,
     items: patch.items ?? existing.items,
     syncStatus: nextSyncStatus(existing),
+    localRevision: nextRevision(existing),
   }
   await offlineDb.financeBudgetMirror.put(updated)
   return updated
@@ -96,16 +105,34 @@ export async function deleteBudget(clientUuid: string): Promise<void> {
     await offlineDb.financeBudgetMirror.delete(clientUuid)
     return
   }
-  await offlineDb.financeBudgetMirror.update(clientUuid, { syncStatus: 'pending_delete' })
+  await offlineDb.financeBudgetMirror.update(clientUuid, {
+    syncStatus: 'pending_delete',
+    localRevision: nextRevision(existing),
+  })
 }
 
 export const listPending = tableHelpers.listPending
 
 export const setStatus = tableHelpers.setStatus
 
-/** Push 成功後：原地把這筆標成 synced，帶入伺服器 id，不刪除——鏡像要永久留著 */
-export async function markSynced(clientUuid: string, serverId: number): Promise<void> {
-  await offlineDb.financeBudgetMirror.update(clientUuid, { serverId, syncStatus: 'synced' })
+/**
+ * Push 成功後：原地把這筆標成 synced，帶入伺服器 id，不刪除——鏡像要永久留著。
+ * 以送出當下的草稿做 compare-and-set（M-013）：等待 API 期間使用者又編輯或刪除，只帶入 serverId，
+ * 保留較新的本機內容與待送出狀態。
+ */
+export function markSyncedIfUnchanged(
+  pushed: FinanceBudgetMirrorRecord,
+  serverId: number,
+): Promise<RevisionWriteOutcome> {
+  return tableHelpers.markSyncedIfRevisionUnchanged(
+    pushed,
+    { serverId },
+    {
+      idPatch: { serverId },
+    supersededStatus: (current) =>
+      current.syncStatus === 'pending_delete' ? 'pending_delete' : 'pending_update',
+    },
+  )
 }
 
 /** Pull sync／線上直送成功後直接映射寫入用：整列覆蓋 */

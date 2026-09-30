@@ -9,7 +9,7 @@ import {
   isExerciseReferencedLocally,
   listMirrorRecords,
   listPending,
-  markSynced,
+  markSyncedIfUnchanged,
   removeRecord,
   setDraftStatus,
   updateDraft,
@@ -114,10 +114,35 @@ describe('workout-log mirrorRepository', () => {
     await expect(deleteDraft('missing')).resolves.toBe(false)
   })
 
+  it('M-003：建立、編輯、刪除各使 localRevision +1；推送期間又被編輯時只帶入 serverId，保留較新的 sets', async () => {
+    const draft = await createDraft(INPUT)
+    expect(draft.localRevision).toBe(1)
+    const edited = await updateDraft(draft.clientUuid, { ...INPUT, title: '推送中的新標題' })
+    expect(edited?.localRevision).toBe(2)
+
+    const outcome = await markSyncedIfUnchanged(draft, {
+      serverId: 88,
+      title: '舊標題的伺服器版本',
+      note: null,
+      startTime: INPUT.startTime,
+      endTime: INPUT.endTime,
+      sets: [],
+    })
+
+    expect(outcome).toBe('superseded')
+    expect(await offlineDb.workoutSessionMirror.get(draft.clientUuid)).toMatchObject({
+      serverId: 88,
+      title: '推送中的新標題',
+      syncStatus: 'pending_update',
+    })
+    await deleteDraft(draft.clientUuid)
+    expect((await offlineDb.workoutSessionMirror.get(draft.clientUuid))?.localRevision).toBe(3)
+  })
+
   it('markSynced 原地把草稿標成 synced，帶入伺服器權威的場次與 sets，不刪除該列', async () => {
     const draft = await createDraft(INPUT)
 
-    await markSynced(draft.clientUuid, {
+    await markSyncedIfUnchanged(draft, {
       serverId: 99,
       title: '伺服器標題',
       note: '伺服器備註',
@@ -189,14 +214,14 @@ describe('workout-log mirrorRepository', () => {
       expect(await isExerciseReferencedLocally('exercise-draft-1')).toBe(false)
     })
 
-    it('動作推送成功後 markSynced 會把整包 sets 換成伺服器回應（exerciseClientUuid 一律 null），之後不再視為被引用', async () => {
+    it('動作推送成功後 markSyncedIfUnchanged 會把整包 sets 換成伺服器回應（exerciseClientUuid 一律 null），之後不再視為被引用', async () => {
       const draft = await createDraft({
         ...INPUT,
         sets: setWithExercise('exercise-draft-1'),
       })
       expect(await isExerciseReferencedLocally('exercise-draft-1')).toBe(true)
 
-      await markSynced(draft.clientUuid, {
+      await markSyncedIfUnchanged(draft, {
         serverId: 99,
         title: '伺服器標題',
         note: null,

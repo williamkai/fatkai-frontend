@@ -7,7 +7,11 @@
  */
 import { findByLocalId, localIdFromClientUuid } from '@/offline/storage/localId'
 import { offlineDb } from '@/offline/storage/db'
-import { createMirrorTableHelpers } from '@/offline/mirror/createMirrorTableHelpers'
+import {
+  createMirrorTableHelpers,
+  type RevisionWriteOutcome,
+} from '@/offline/mirror/createMirrorTableHelpers'
+import { nextRevision } from '@/offline/mirror/mirrorRevision'
 import { financeCategoryAPI } from '../api/categories'
 import { hasCategoryReference as hasBudgetCategoryReference } from './budgetRepository'
 import { findParentRecord } from './categoryTree'
@@ -24,6 +28,9 @@ const tableHelpers = createMirrorTableHelpers<
   FinanceCategoryMirrorRecord,
   FinanceCategorySyncStatus
 >(offlineDb.financeCategoryMirror, 'synced')
+
+/** 線上直送更新的版本憑證與回應寫回（見 offline/mirror/onlineMutation.ts） */
+export const mirrorTable = tableHelpers
 
 /** 打 listDefaults() 拿伺服器真正的系統分類；失敗（真的離線、或伺服器暫時不可用）回傳 null。 */
 async function fetchRealSystemCategories(): Promise<FinanceCategoryMirrorRecord[] | null> {
@@ -223,6 +230,8 @@ async function assertNoSameLevelDuplicate(
     (record) =>
       record.clientUuid !== excludeClientUuid &&
       !record.isSystem &&
+      // 離線備援內建清單（fallback seed）本質上就是系統分類，後端允許個人分類與系統分類同名
+      !isUnresolvedFallbackSeed(record) &&
       record.syncStatus !== 'pending_delete' &&
       record.categoryType === candidate.categoryType &&
       record.name.trim() === name &&
@@ -241,6 +250,7 @@ export async function createCategory(
     serverId: null,
     isSystem: false,
     syncStatus: 'pending_create',
+    localRevision: 1,
     createdAt: now,
     updatedAt: now,
     ...input,
@@ -265,6 +275,7 @@ export async function updateCategory(
     color: patch.color !== undefined ? patch.color : existing.color,
     sortOrder: patch.sortOrder ?? existing.sortOrder,
     syncStatus: nextSyncStatus(existing),
+    localRevision: nextRevision(existing),
     updatedAt: new Date().toISOString(),
   }
   await offlineDb.financeCategoryMirror.put(updated)
@@ -302,17 +313,23 @@ export async function deleteCategory(clientUuid: string): Promise<void> {
     await offlineDb.financeCategoryMirror.delete(clientUuid)
     return
   }
-  await offlineDb.financeCategoryMirror.update(clientUuid, { syncStatus: 'pending_delete' })
+  await offlineDb.financeCategoryMirror.update(clientUuid, {
+    syncStatus: 'pending_delete',
+    localRevision: nextRevision(existing),
+  })
 }
 
 export const listPending = tableHelpers.listPending
 
 export const setStatus = tableHelpers.setStatus
 
-/** Push 成功後：原地把這筆標成 synced，帶入伺服器權威值（含解析後的 parentServerId，清空
- *  parentClientUuid），不刪除——鏡像要永久留著 */
-export async function markSynced(
-  clientUuid: string,
+/**
+ * Push 成功後：原地把這筆標成 synced，帶入伺服器權威值（含解析後的 parentServerId，清空
+ * parentClientUuid），不刪除——鏡像要永久留著。以送出當下的草稿做 compare-and-set：等待 API 期間
+ * 使用者又改名或刪除，只帶入 serverId，保留較新的本機內容，狀態回到待送出（M-013）。
+ */
+export function markSyncedIfUnchanged(
+  pushed: FinanceCategoryMirrorRecord,
   server: {
     serverId: number
     sortOrder: number
@@ -320,16 +337,23 @@ export async function markSynced(
     createdAt: string
     updatedAt: string
   },
-): Promise<void> {
-  await offlineDb.financeCategoryMirror.update(clientUuid, {
-    serverId: server.serverId,
-    sortOrder: server.sortOrder,
-    parentServerId: server.parentServerId,
-    parentClientUuid: null,
-    createdAt: server.createdAt,
-    updatedAt: server.updatedAt,
-    syncStatus: 'synced',
-  })
+): Promise<RevisionWriteOutcome> {
+  return tableHelpers.markSyncedIfRevisionUnchanged(
+    pushed,
+    {
+      serverId: server.serverId,
+      sortOrder: server.sortOrder,
+      parentServerId: server.parentServerId,
+      parentClientUuid: null,
+      createdAt: server.createdAt,
+      updatedAt: server.updatedAt,
+    },
+    {
+      idPatch: { serverId: server.serverId },
+    supersededStatus: (current) =>
+      current.syncStatus === 'pending_delete' ? 'pending_delete' : 'pending_update',
+    },
+  )
 }
 
 /** Pull sync／線上直送成功後直接映射寫入用：整列覆蓋 */

@@ -19,7 +19,8 @@ import {
 } from '@/features/exercise-library/offline/pushQueue'
 import { useServerAvailabilityStore } from '@/stores/serverAvailability'
 import { workoutLogAPI } from '../api'
-import { removeRecord, upsertFromServer } from '../offline/mirrorRepository'
+import { mirrorTable, removeRecord, upsertFromServer } from '../offline/mirrorRepository'
+import { applyOnlineResponse, beginOnlineMutation } from '@/offline/mirror/onlineMutation'
 import { toMirrorRecord } from '../offline/pullSync'
 import type { OfflineWorkoutSessionInput, WorkoutSessionMirrorRecord } from '../offline/types'
 import type {
@@ -471,6 +472,10 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
         updatePayload = { ...data, sets: resolvedSets }
       }
 
+      // 請求送出前領版本憑證：回應比使用者後續操作晚到時不會蓋掉較新的狀態（M-003、M-014）
+      const mutation = shouldUseLocalMirror.value
+        ? await beginOnlineMutation(mirrorTable, await resolveSessionClientUuid(id))
+        : null
       const response = await workoutLogAPI.update(id, updatePayload)
       if (!response.result || !response.data) {
         ElMessage.error(response.message || '更新失敗')
@@ -478,7 +483,7 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
       }
       ElMessage.success('更新成功！🎉')
       if (shouldUseLocalMirror.value) {
-        await upsertFromServer(toMirrorRecord(response.data))
+        await applyOnlineResponse(mirrorTable, mutation, toMirrorRecord(response.data))
       }
       await fetchWorkoutLogs()
       return true

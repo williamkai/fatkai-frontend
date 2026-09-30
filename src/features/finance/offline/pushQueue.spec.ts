@@ -1626,8 +1626,10 @@ describe('finance pushQueue: pushTransactionDraft', () => {
 
       const pushing = pushTransactionDraft(draft)
       await vi.waitFor(() => expect(mocks.transactionCreate).toHaveBeenCalled())
+      // 模擬使用者在請求途中刪除：刪除是使用者意圖，localRevision 一併 +1（真實路徑見 deleteTransaction）
       await offlineDb.financeTransactionMirror.update(draft.clientUuid, {
         syncStatus: 'pending_delete',
+        localRevision: (draft.localRevision ?? 0) + 1,
       })
       resolveCreate({ result: true, data: { id: 100 } })
       await pushing

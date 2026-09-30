@@ -5,7 +5,11 @@
  */
 import { offlineDb } from '@/offline/storage/db'
 import { createDraftDeleteHelper } from '@/offline/mirror/createDraftDeleteHelper'
-import { createMirrorTableHelpers } from '@/offline/mirror/createMirrorTableHelpers'
+import {
+  createMirrorTableHelpers,
+  type RevisionWriteOutcome,
+} from '@/offline/mirror/createMirrorTableHelpers'
+import { nextRevision } from '@/offline/mirror/mirrorRevision'
 
 import type { DietLogMirrorRecord, DietLogSyncStatus, OfflineDietLogInput } from './types'
 
@@ -18,6 +22,7 @@ export async function createDraft(
     clientUuid,
     serverId: null,
     syncStatus: 'pending_create',
+    localRevision: 1,
     ...input,
   }
   await offlineDb.dietLogMirror.put(record)
@@ -48,6 +53,7 @@ export async function updateDraft(
     loggedCarbs: input.loggedCarbs ?? existing.loggedCarbs,
     loggedSodium: input.loggedSodium ?? existing.loggedSodium,
     syncStatus: existing.serverId == null ? 'pending_create' : 'pending_update',
+    localRevision: nextRevision(existing),
   }
   await offlineDb.dietLogMirror.put(updated)
   return updated
@@ -57,6 +63,9 @@ const tableHelpers = createMirrorTableHelpers<DietLogMirrorRecord, DietLogSyncSt
   offlineDb.dietLogMirror,
   'synced',
 )
+
+/** 線上直送更新的版本憑證與回應寫回（見 offline/mirror/onlineMutation.ts） */
+export const mirrorTable = tableHelpers
 
 export const deleteDraft = createDraftDeleteHelper<DietLogMirrorRecord, DietLogSyncStatus>(
   offlineDb.dietLogMirror,
@@ -70,36 +79,41 @@ export const removeRecord = tableHelpers.removeRecord
 
 export const setDraftStatus = tableHelpers.setStatus
 
-/** Push 成功後：原地標成 synced，帶入伺服器權威的快照/營養素值，不刪除——鏡像要永久留著 */
-export async function markSynced(
-  clientUuid: string,
-  server: {
-    serverId: number
-    foodServerId: number | null
-    snapshotFoodName: string
-    snapshotBrand: string | null
-    snapshotUnit: string | null
-    loggedCalories: number
-    loggedProtein: number
-    loggedFat: number
-    loggedCarbs: number
-    loggedSodium: number
-  },
-): Promise<void> {
-  await offlineDb.dietLogMirror.update(clientUuid, {
-    serverId: server.serverId,
-    foodServerId: server.foodServerId,
-    foodClientUuid: null,
-    snapshotFoodName: server.snapshotFoodName,
-    snapshotBrand: server.snapshotBrand,
-    snapshotUnit: server.snapshotUnit,
-    loggedCalories: server.loggedCalories,
-    loggedProtein: server.loggedProtein,
-    loggedFat: server.loggedFat,
-    loggedCarbs: server.loggedCarbs,
-    loggedSodium: server.loggedSodium,
-    syncStatus: 'synced',
-  })
+export type DietLogServerValues = {
+  serverId: number
+  foodServerId: number | null
+  snapshotFoodName: string
+  snapshotBrand: string | null
+  snapshotUnit: string | null
+  loggedCalories: number
+  loggedProtein: number
+  loggedFat: number
+  loggedCarbs: number
+  loggedSodium: number
+}
+
+/**
+ * Push 成功後：原地標成 synced，帶入伺服器權威的快照/營養素值，不刪除——鏡像要永久留著。
+ * 以送出當下的草稿做 compare-and-set（M-003）：等待 API 期間使用者又編輯或刪除，只帶入身分欄位
+ * （serverId、食物改存 foodServerId），保留較新的本機份數／餐別與 pending 狀態，下一輪再送。
+ */
+export function markSyncedIfUnchanged(
+  pushed: DietLogMirrorRecord,
+  server: DietLogServerValues,
+): Promise<RevisionWriteOutcome> {
+  return tableHelpers.markSyncedIfRevisionUnchanged(
+    pushed,
+    { ...server, foodClientUuid: null },
+    {
+      idPatch: {
+        serverId: server.serverId,
+        foodServerId: server.foodServerId,
+        foodClientUuid: null,
+      },
+      supersededStatus: (current) =>
+        current.syncStatus === 'pending_delete' ? 'pending_delete' : 'pending_update',
+    },
+  )
 }
 
 /** Pull sync 用：把伺服器抓回來的一筆寫進鏡像（新增或覆蓋），一律標成 synced */

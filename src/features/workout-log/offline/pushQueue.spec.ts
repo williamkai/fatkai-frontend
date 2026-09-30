@@ -7,7 +7,7 @@ import { CatalogSyncDisabledError } from '@/offline/mirror/catalogSyncDisabledEr
 import { SystemModuleCode } from '@/core/types'
 import { offlineDb } from '@/offline/storage/db'
 import type { CreateWorkoutLogData } from '../types'
-import { createDraft } from './mirrorRepository'
+import { createDraft, deleteDraft, updateDraft } from './mirrorRepository'
 import { pushAllPendingWorkoutLogs, pushWorkoutLogDraft } from './pushQueue'
 import type { OfflineWorkoutSessionInput, WorkoutSessionMirrorRecord } from './types'
 
@@ -111,6 +111,36 @@ describe('workout-log pushQueue', () => {
       expect(mocks.create).toHaveBeenCalledWith(
         expect.objectContaining({ sets: [expect.objectContaining({ rpe: null })] }),
       )
+    })
+
+    it('M-003：推送 pending_create 期間使用者又改標題，成功回應只帶入 serverId，保留較新內容待再送', async () => {
+      const draft = await createDraft(INPUT)
+      mocks.create.mockImplementation(async () => {
+        await updateDraft(draft.clientUuid, { ...INPUT, title: '推送中的新標題' })
+        return { result: true, data: SERVER_RESPONSE }
+      })
+
+      expect(await pushWorkoutLogDraft(draft)).toBe('ok')
+
+      expect(await offlineDb.workoutSessionMirror.get(draft.clientUuid)).toMatchObject({
+        serverId: 1,
+        title: '推送中的新標題',
+        syncStatus: 'pending_update',
+      })
+    })
+
+    it('M-003：推送 pending_create 期間使用者刪除這筆從未同步的草稿，補刪伺服器剛建立的孤兒場次', async () => {
+      const draft = await createDraft(INPUT)
+      mocks.create.mockImplementation(async () => {
+        await deleteDraft(draft.clientUuid)
+        return { result: true, data: SERVER_RESPONSE }
+      })
+      mocks.delete.mockResolvedValue({ result: true, data: true })
+
+      expect(await pushWorkoutLogDraft(draft)).toBe('ok')
+
+      expect(mocks.delete).toHaveBeenCalledWith(1)
+      expect(await offlineDb.workoutSessionMirror.get(draft.clientUuid)).toBeUndefined()
     })
 
     it('案例 B（exerciseClientUuid 尚未推送）：先解析動作 serverId 再建立', async () => {

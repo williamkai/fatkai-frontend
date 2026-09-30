@@ -574,6 +574,25 @@ describe('useFinanceCategories（Local-Only 模式，本機建立分類）', () 
     unmount()
   })
 
+  it('M-025：個人分類可以與系統分類（含離線備援內建清單）同名，不算同層重名', async () => {
+    await offlineDb.financeCategoryMirror.put(
+      categoryMirrorRow({
+        clientUuid: 'fallback-seed',
+        serverId: null,
+        name: '交通',
+        categoryType: 'expense',
+        syncStatus: 'synced',
+      }),
+    )
+    const { state, unmount } = mountCategories()
+    await waitUntil(() => state.allCategories.value.length > 0)
+
+    await expect(state.createCategory({ name: '交通', category_type: 'expense' })).resolves.toBe(true)
+
+    expect(mocks.error).not.toHaveBeenCalled()
+    unmount()
+  })
+
   it('M-025：Local-Only 改名成同層已存在的名稱會被擋下，原分類不變', async () => {
     const { state, unmount } = mountCategories()
     await state.createCategory({ name: '交通', category_type: 'expense' })

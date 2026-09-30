@@ -5,11 +5,13 @@ import { toTpeCalendarDateYmd } from '@/core/utils/date'
 import { confirmAndDelete } from '@/core/ui/confirmDelete'
 import { AppError } from '@/core/http/errors'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
+import { applyOnlineResponse, beginOnlineMutation } from '@/offline/mirror/onlineMutation'
 import { financeAccountAPI, financeTransactionAPI } from '../api'
 import {
   getByClientUuid as getLocalAccount,
   getByLocalId as getLocalAccountByLocalId,
   reactivateAccount as reactivateLocalAccount,
+  setBalance as setLocalAccountBalance,
   upsertFromServer as upsertAccountFromServer,
 } from '../offline/accountRepository'
 import {
@@ -25,6 +27,7 @@ import {
   createTransaction as createLocalTransaction,
   deleteTransaction as deleteLocalTransaction,
   getByLocalId as getLocalTransactionByLocalId,
+  mirrorTable as transactionMirrorTable,
   removeRecord as removeLocalTransaction,
   updateTransaction as updateLocalTransaction,
   upsertFromServer as upsertTransactionFromServer,
@@ -165,7 +168,14 @@ async function refreshAccountBalance(accountId: number): Promise<void> {
   try {
     const res = await financeAccountAPI.getById(accountId)
     if (res.result) {
-      await upsertAccountFromServer(toAccountMirrorRecord(res.data))
+      const account = toAccountMirrorRecord(res.data)
+      // 只更新餘額：整列覆蓋會把本機尚未推送的改名、信用卡設定等編輯蓋掉（M-013）；
+      // 本機鏡像還沒有這個帳戶才整列寫入
+      if (await getLocalAccount(account.clientUuid)) {
+        await setLocalAccountBalance(account.clientUuid, account.currentBalance)
+      } else {
+        await upsertAccountFromServer(account)
+      }
     }
   } catch {
     // 餘額刷新失敗不影響本次交易寫入結果，下次同步循環會自然補上正確餘額
@@ -470,6 +480,13 @@ export function useFinanceTransactions(
       }
     }
 
+    // 請求送出前領版本憑證：回應比使用者後續操作晚到時不會蓋掉較新的狀態（M-013、M-014）
+    const mutation = accessMode.shouldReadLocalMirror.value
+      ? await beginOnlineMutation(
+          transactionMirrorTable,
+          (await resolveTransactionRecord(id))?.clientUuid,
+        )
+      : null
     try {
       const response = await financeTransactionAPI.update(serverId, payload)
       if (!response.result || !response.data) {
@@ -479,7 +496,7 @@ export function useFinanceTransactions(
       ElMessage.success('交易更新成功')
       if (accessMode.shouldReadLocalMirror.value) {
         const record = await toTransactionMirrorRecord(response.data)
-        if (record) await upsertTransactionFromServer(record)
+        if (record) await applyOnlineResponse(transactionMirrorTable, mutation, record)
         await refreshAccountBalance(response.data.account_id)
         if (response.data.transfer_account_id != null) {
           await refreshAccountBalance(response.data.transfer_account_id)

@@ -8,7 +8,7 @@ import { CatalogSyncDisabledError } from '@/offline/mirror/catalogSyncDisabledEr
 import { workoutLogAPI } from '../api'
 import type { CreateWorkoutSetData } from '../types'
 import { normalizeRpe } from '../utils/normalizeRpe'
-import { listPending, markSynced, removeRecord, setDraftStatus } from './mirrorRepository'
+import { listPending, markSyncedIfUnchanged, removeRecord, setDraftStatus } from './mirrorRepository'
 import type { OfflineWorkoutSessionInput, WorkoutSessionMirrorRecord } from './types'
 
 export type WorkoutLogPushOutcome = 'ok' | 'skip' | 'network-down'
@@ -80,6 +80,15 @@ function toMarkSyncedInput(
   }
 }
 
+/** 補刪推送期間被使用者刪除的草稿在伺服器建立的孤兒場次；失敗只記錄，不影響這輪同步 */
+async function deleteOrphanedCreate(serverId: number): Promise<void> {
+  try {
+    await workoutLogAPI.delete(serverId)
+  } catch (error) {
+    console.warn('[workout-log pushQueue] 補刪孤兒場次失敗', serverId, error)
+  }
+}
+
 export async function pushWorkoutLogDraft(
   draft: WorkoutSessionMirrorRecord,
 ): Promise<WorkoutLogPushOutcome> {
@@ -98,7 +107,9 @@ export async function pushWorkoutLogDraft(
         client_uuid: draft.clientUuid,
       })
       if (!res.result || !res.data) return 'skip'
-      await markSynced(draft.clientUuid, toMarkSyncedInput(res.data.id, res.data))
+      const outcome = await markSyncedIfUnchanged(draft, toMarkSyncedInput(res.data.id, res.data))
+      // 推送期間使用者把這筆從未同步的草稿刪掉了：伺服器剛建立的場次成了孤兒，補刪，否則下次 pull 會讓它復活
+      if (outcome === 'gone') await deleteOrphanedCreate(res.data.id)
       return 'ok'
     }
 
@@ -115,7 +126,7 @@ export async function pushWorkoutLogDraft(
         sets,
       })
       if (!res.result || !res.data) return 'skip'
-      await markSynced(draft.clientUuid, toMarkSyncedInput(res.data.id, res.data))
+      await markSyncedIfUnchanged(draft, toMarkSyncedInput(res.data.id, res.data))
       return 'ok'
     }
 

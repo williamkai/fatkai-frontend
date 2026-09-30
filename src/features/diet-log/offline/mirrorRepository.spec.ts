@@ -8,7 +8,7 @@ import {
   deleteDraft,
   isFoodReferencedLocally,
   listPending,
-  markSynced,
+  markSyncedIfUnchanged,
   removeRecord,
   setDraftStatus,
   updateDraft,
@@ -146,10 +146,45 @@ describe('diet-log mirrorRepository', () => {
     await expect(deleteDraft('missing')).resolves.toBe(false)
   })
 
+  it('M-003：建立、編輯、刪除各使 localRevision +1；推送期間又被編輯時只帶入身分欄位，保留較新的份數', async () => {
+    const draft = await createDraft({ ...INPUT, foodServerId: null, foodClientUuid: 'food-draft-2' })
+    expect(draft.localRevision).toBe(1)
+    const edited = await updateDraft(draft.clientUuid, {
+      recordAt: INPUT.recordAt,
+      mealType: INPUT.mealType,
+      servingCount: 5,
+    })
+    expect(edited?.localRevision).toBe(2)
+
+    const outcome = await markSyncedIfUnchanged(draft, {
+      serverId: 70,
+      foodServerId: 3,
+      snapshotFoodName: '雞胸肉',
+      snapshotBrand: null,
+      snapshotUnit: '份',
+      loggedCalories: 165,
+      loggedProtein: 31,
+      loggedFat: 3.6,
+      loggedCarbs: 0,
+      loggedSodium: 74,
+    })
+
+    expect(outcome).toBe('superseded')
+    expect(await offlineDb.dietLogMirror.get(draft.clientUuid)).toMatchObject({
+      serverId: 70,
+      foodServerId: 3,
+      foodClientUuid: null,
+      servingCount: 5,
+      syncStatus: 'pending_update',
+    })
+    await deleteDraft(draft.clientUuid)
+    expect((await offlineDb.dietLogMirror.get(draft.clientUuid))?.localRevision).toBe(3)
+  })
+
   it('markSynced 原地把草稿標成 synced，帶入伺服器權威快照與營養素，不刪除該列', async () => {
     const draft = await createDraft(INPUT)
 
-    await markSynced(draft.clientUuid, {
+    await markSyncedIfUnchanged(draft, {
       serverId: 99,
       foodServerId: 3,
       snapshotFoodName: '雞胸肉（伺服器版本）',
@@ -221,7 +256,7 @@ describe('diet-log mirrorRepository', () => {
       })
       expect(await isFoodReferencedLocally('food-draft-1')).toBe(true)
 
-      await markSynced(draft.clientUuid, {
+      await markSyncedIfUnchanged(draft, {
         serverId: 99,
         foodServerId: 3,
         snapshotFoodName: '雞胸肉',

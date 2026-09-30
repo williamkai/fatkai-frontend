@@ -364,6 +364,74 @@ describe('useFinanceAccounts（已同步 + 本地優先讀取偏好開啟，例�
     unmount()
   })
 
+  describe('M-013／M-014：線上更新的延遲回應不可蓋掉較新的狀態，也不可讓已刪除的列復活', () => {
+    function deferredUpdate(): { resolve: (name: string) => void } {
+      let resolveResponse: (value: unknown) => void = () => undefined
+      mocks.update.mockReturnValueOnce(
+        new Promise((resolve) => {
+          resolveResponse = resolve
+        }),
+      )
+      return {
+        resolve: (name: string) =>
+          resolveResponse({
+            result: true,
+            data: createFinanceAccount({ id: 9, client_uuid: 'c-9', name }),
+          }),
+      }
+    }
+
+    it('更新回應等待期間這一列被刪除：回應晚到時不會把列寫回鏡像', async () => {
+      await offlineDb.financeAccountMirror.put(accountMirrorRow({ clientUuid: 'c-9', serverId: 9 }))
+      const response = deferredUpdate()
+      const { state, unmount } = mountFinanceAccounts()
+
+      const updating = state.updateAccount(localIdFromClientUuid('c-9'), { name: '舊請求的名稱' })
+      await vi.waitFor(() => expect(mocks.update).toHaveBeenCalled())
+      await offlineDb.financeAccountMirror.delete('c-9')
+      response.resolve('舊請求的名稱')
+      await updating
+
+      expect(await offlineDb.financeAccountMirror.get('c-9')).toBeUndefined()
+      unmount()
+    })
+
+    it('更新請求尚未回應時又送出封存：更新的回應晚到不會把已封存的帳戶寫回成使用中', async () => {
+      await offlineDb.financeAccountMirror.put(accountMirrorRow({ clientUuid: 'c-9', serverId: 9 }))
+      const response = deferredUpdate()
+      mocks.close.mockResolvedValue({ result: true, data: null })
+      const { state, unmount } = mountFinanceAccounts()
+
+      const updating = state.updateAccount(localIdFromClientUuid('c-9'), { name: '舊請求的名稱' })
+      await vi.waitFor(() => expect(mocks.update).toHaveBeenCalled())
+      await state.closeAccount(localIdFromClientUuid('c-9'))
+      response.resolve('舊請求的名稱')
+      await updating
+
+      expect(await offlineDb.financeAccountMirror.get('c-9')).toMatchObject({ isClosed: true })
+      unmount()
+    })
+
+    it('兩個更新請求亂序回應：較舊請求的回應不會蓋掉較新請求的結果', async () => {
+      await offlineDb.financeAccountMirror.put(accountMirrorRow({ clientUuid: 'c-9', serverId: 9 }))
+      const first = deferredUpdate()
+      const second = deferredUpdate()
+      const { state, unmount } = mountFinanceAccounts()
+
+      const firstUpdate = state.updateAccount(localIdFromClientUuid('c-9'), { name: '第一次' })
+      await vi.waitFor(() => expect(mocks.update).toHaveBeenCalledTimes(1))
+      const secondUpdate = state.updateAccount(localIdFromClientUuid('c-9'), { name: '第二次' })
+      await vi.waitFor(() => expect(mocks.update).toHaveBeenCalledTimes(2))
+      second.resolve('第二次')
+      await secondUpdate
+      first.resolve('第一次')
+      await firstUpdate
+
+      expect((await offlineDb.financeAccountMirror.get('c-9'))?.name).toBe('第二次')
+      unmount()
+    })
+  })
+
   describe('M-010：鏡像模式下的合成 id 必須全部換成伺服器 id 才能打 API', () => {
     it('封存並轉移餘額：轉入帳戶的合成 id 也要換回伺服器 id', async () => {
       await offlineDb.financeAccountMirror.put(accountMirrorRow({ clientUuid: 'c-9', serverId: 9 }))

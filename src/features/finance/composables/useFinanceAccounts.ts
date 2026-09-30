@@ -7,6 +7,7 @@ import {
   closeAccount as closeLocalAccount,
   createAccount as createLocalAccount,
   getByLocalId as getLocalAccountByLocalId,
+  mirrorTable as accountMirrorTable,
   nameExists as localNameExists,
   reactivateAccount as reactivateLocalAccount,
   setClosedFromServer,
@@ -15,6 +16,7 @@ import {
 } from '../offline/accountRepository'
 import { deleteGoalsLinkedToAccount as deleteLocalGoalsLinkedToAccount } from '../offline/goalRepository'
 import { syncGoalFromServer, toMirrorRecord } from '../offline/pullSync'
+import { applyOnlineResponse, beginOnlineMutation } from '@/offline/mirror/onlineMutation'
 import { localIdFromClientUuid } from '@/offline/storage/localId'
 import type { FinanceAccountMirrorRecord } from '../offline/types'
 import type {
@@ -275,6 +277,10 @@ export function useFinanceAccounts(options?: UseFinanceAccountsOptions): UseFina
       serverId = resolved
     }
 
+    // 請求送出前領版本憑證：回應比使用者後續操作晚到時不會蓋掉較新的狀態（M-013、M-014）
+    const mutation = accessMode.shouldReadLocalMirror.value
+      ? await beginOnlineMutation(accountMirrorTable, await resolveClientUuid(id))
+      : null
     try {
       const response = await financeAccountAPI.update(serverId, data)
       if (!response.result || !response.data) {
@@ -283,7 +289,7 @@ export function useFinanceAccounts(options?: UseFinanceAccountsOptions): UseFina
       }
       ElMessage.success('帳戶更新成功')
       if (accessMode.shouldReadLocalMirror.value) {
-        await upsertFromServer(toMirrorRecord(response.data))
+        await applyOnlineResponse(accountMirrorTable, mutation, toMirrorRecord(response.data))
       }
       return true
     } catch (error: unknown) {
@@ -335,6 +341,11 @@ export function useFinanceAccounts(options?: UseFinanceAccountsOptions): UseFina
       serverTransferToId = resolvedTarget
     }
 
+    // 封存也領版本憑證：使本帳戶「較早送出、尚未回應」的更新請求的回應被判為過期，
+    // 不會在封存成功後把 isClosed 寫回 false（M-014）
+    if (accessMode.shouldReadLocalMirror.value) {
+      await beginOnlineMutation(accountMirrorTable, await resolveClientUuid(id))
+    }
     try {
       const response = await financeAccountAPI.close(serverId, {
         transfer_to_account_id: serverTransferToId,
@@ -390,6 +401,9 @@ export function useFinanceAccounts(options?: UseFinanceAccountsOptions): UseFina
       serverId = resolved
     }
 
+    const mutation = accessMode.shouldReadLocalMirror.value
+      ? await beginOnlineMutation(accountMirrorTable, await resolveClientUuid(id))
+      : null
     try {
       const response = await financeAccountAPI.reactivate(serverId)
       if (!response.result) {
@@ -398,7 +412,7 @@ export function useFinanceAccounts(options?: UseFinanceAccountsOptions): UseFina
       }
       ElMessage.success('帳戶已重新啟用')
       if (accessMode.shouldReadLocalMirror.value && response.data) {
-        await upsertFromServer(toMirrorRecord(response.data))
+        await applyOnlineResponse(accountMirrorTable, mutation, toMirrorRecord(response.data))
       }
       await fetchData()
       return true

@@ -15,7 +15,12 @@ import type {
   CreateBodyMetricData,
   UpdateBodyMetricData,
 } from '../types'
-import { removeRecord, upsertFromServer } from '../offline/mirrorRepository'
+import { mirrorTable, removeRecord } from '../offline/mirrorRepository'
+import {
+  applyOnlineResponse,
+  beginOnlineMutation,
+  type OnlineMutationHandle,
+} from '@/offline/mirror/onlineMutation'
 import { toMirrorRecord } from '../offline/pullSync'
 import type { BodyMetricMirrorRecord, OfflineBodyMetricInput } from '../offline/types'
 import { useBodyMetric } from './useBodyMetric'
@@ -179,10 +184,14 @@ export function useBodyMetricPage(): UseBodyMetricPageReturn {
 
   /** 線上直送寫入成功後，create/update API 回應本身就是權威資料，直接映射寫入本機鏡像即可，
    *  不需要再打一次 /sync 整批拉回來；非本地優先模式則維持原本重抓列表的行為。 */
-  const applyOnlineWriteResult = async (item: BodyMetricItem | null): Promise<void> => {
+  const applyOnlineWriteResult = async (
+    item: BodyMetricItem | null,
+    mutation: OnlineMutationHandle | null = null,
+  ): Promise<void> => {
     if (!item) return
     if (shouldUseLocalMirror.value) {
-      await upsertFromServer(toMirrorRecord(item))
+      // 編輯有版本憑證：回應晚到時不蓋掉較新的本機狀態、不讓已刪除的列復活（M-013、M-014）
+      await applyOnlineResponse(mirrorTable, mutation, toMirrorRecord(item))
       return
     }
     await historyCtx.fetchBodyMetrics()
@@ -231,12 +240,16 @@ export function useBodyMetricPage(): UseBodyMetricPageReturn {
               },
             }
           : undefined
+        const mutation =
+          editingItem.value && shouldUseLocalMirror.value
+            ? await beginOnlineMutation(mirrorTable, editingClientUuid.value)
+            : null
         const savedItem = editingItem.value
           ? await historyCtx.updateMetric(editingItem.value.id, data, mutationOptions)
           : await historyCtx.createMetric(data as CreateBodyMetricData, mutationOptions)
 
         if (savedItem) {
-          await applyOnlineWriteResult(savedItem)
+          await applyOnlineWriteResult(savedItem, mutation)
           isDialogVisible.value = false
           return
         }

@@ -500,6 +500,84 @@ describe('useFinanceTransactions（已同步 + 本地優先讀取偏好開啟，
     unmount()
   })
 
+  it('M-014：交易更新回應等待期間這筆被刪除，回應晚到時不會讓它復活', async () => {
+    await offlineDb.financeTransactionMirror.put(
+      transactionMirrorRow({ clientUuid: 'tx-9', serverId: 9 }),
+    )
+    let resolveResponse: (value: unknown) => void = () => undefined
+    mocks.update.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveResponse = resolve
+      }),
+    )
+    const { state, unmount } = mountFinanceTransactions()
+
+    const updating = state.updateTransaction(localIdFromClientUuid('tx-9'), { amount: '200' })
+    await vi.waitFor(() => expect(mocks.update).toHaveBeenCalled())
+    await offlineDb.financeTransactionMirror.delete('tx-9')
+    resolveResponse({
+      result: true,
+      data: createFinanceTransaction({
+        id: 9,
+        client_uuid: 'tx-9',
+        account_id: 7,
+        category_id: null,
+        category: null,
+        amount: 200,
+      }),
+    })
+    await updating
+
+    expect(await offlineDb.financeTransactionMirror.get('tx-9')).toBeUndefined()
+    unmount()
+  })
+
+  it('M-013：交易寫入後刷新帳戶餘額只更新餘額，不蓋掉帳戶尚未推送的本機編輯', async () => {
+    await offlineDb.financeAccountMirror.put(
+      accountMirrorRow({
+        clientUuid: 'acc-1',
+        serverId: 7,
+        name: '本機改過的名字',
+        currentBalance: 100,
+        syncStatus: 'pending_update',
+      }),
+    )
+    mocks.create.mockResolvedValue({
+      result: true,
+      data: createFinanceTransaction({
+        id: 9,
+        client_uuid: 'server-created-2',
+        account_id: 7,
+        category_id: null,
+        category: null,
+      }),
+    })
+    mocks.getById.mockResolvedValue({
+      result: true,
+      data: {
+        ...createFinanceAccount(),
+        id: 7,
+        client_uuid: 'acc-1',
+        name: '伺服器舊名字',
+        current_balance: 880,
+      },
+    })
+    const { state, unmount } = mountFinanceTransactions()
+
+    await state.createTransaction({
+      ...createTransactionPayload(),
+      account_id: localIdFromClientUuid('acc-1'),
+      category_id: undefined,
+    })
+
+    expect(await offlineDb.financeAccountMirror.get('acc-1')).toMatchObject({
+      name: '本機改過的名字',
+      currentBalance: 880,
+      syncStatus: 'pending_update',
+    })
+    unmount()
+  })
+
   it('刪除成功後直接從本機鏡像移除，並刷新涉及帳戶的最新餘額', async () => {
     await offlineDb.financeTransactionMirror.put(
       transactionMirrorRow({ clientUuid: 'tx-9', serverId: 9 }),

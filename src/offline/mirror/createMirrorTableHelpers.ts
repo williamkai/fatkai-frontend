@@ -8,7 +8,11 @@
  */
 import type { Table, UpdateSpec } from 'dexie'
 
+import { currentRevision, nextRevision, type RevisionedRow } from '@/offline/mirror/mirrorRevision'
 import type { ApplyItemOutcome } from '@/offline/sync/pullSyncCursor'
+
+/** compare-and-set 的結果：applied＝已寫入；superseded＝等待期間這一列又被改過，未覆寫；gone＝這一列已不存在 */
+export type RevisionWriteOutcome = 'applied' | 'superseded' | 'gone'
 
 export interface MirrorTableHelpers<T, S extends string> {
   /** 非 synced 狀態的列，供 push queue 與「待同步 N 筆」badge 使用 */
@@ -18,6 +22,27 @@ export interface MirrorTableHelpers<T, S extends string> {
    *  剛被這台裝置自己打 API 打成功」的情境使用，那個 syncStatus 本來就是呼叫端剛決定好的權威值。 */
   upsertFromServer: (record: T) => Promise<void>
   removeRecord: (clientUuid: string) => Promise<void>
+  /**
+   * 線上直送（不經草稿）開始前呼叫：把這一列的 localRevision +1 並回傳新版本，作為這次請求的「版本憑證」。
+   * 同一列之後又有別的本機寫入或線上請求時版本會再前進，舊請求的回應就會被 applyIfCurrent 判為過期。
+   * 這一列不存在（例如只存在於伺服器、尚未進本機鏡像）回傳 null。
+   */
+  beginMutation: (clientUuid: string) => Promise<number | null>
+  /**
+   * 線上直送成功後寫回伺服器回應：只在版本仍是 beginMutation 回傳的值時才整列覆蓋（並保留該版本），
+   * 版本已前進（等待期間又編輯／刪除）或列已不存在就不寫，避免延遲回應把較新的狀態蓋掉或讓已刪除的列復活。
+   */
+  applyIfCurrent: (clientUuid: string, revision: number, record: T) => Promise<RevisionWriteOutcome>
+  /**
+   * 推送成功後標記同步，以送出當下的草稿快照做 compare-and-set：版本相符才套用 `serverPatch` 並標成
+   * `syncedStatus`；版本已前進代表等待期間使用者又改過，只帶入 `idPatch`（伺服器 id 等身分欄位），
+   * 保留較新的本機內容，狀態交給呼叫端決定的 `supersededStatus`（通常是 pending_update 或維持 pending_delete）。
+   */
+  markSyncedIfRevisionUnchanged: (
+    pushed: T,
+    serverPatch: Partial<T>,
+    options: { idPatch: Partial<T>; supersededStatus: (current: T) => S },
+  ) => Promise<RevisionWriteOutcome>
   /**
    * Pull sync 逐筆套用專用（見 sync/pullSyncCursor.ts 的 createPagedPullSync）：本機該筆若非 synced 狀態
    * （pending_create/pending_update/pending_delete/conflict/blocked，代表使用者有尚未上傳的
@@ -32,7 +57,7 @@ export interface MirrorTableHelpers<T, S extends string> {
   ) => Promise<ApplyItemOutcome>
 }
 
-export function createMirrorTableHelpers<T extends { syncStatus: S }, S extends string>(
+export function createMirrorTableHelpers<T extends { syncStatus: S } & RevisionedRow, S extends string>(
   table: Table<T, string>,
   syncedStatus: S,
 ): MirrorTableHelpers<T, S> {
@@ -58,6 +83,40 @@ export function createMirrorTableHelpers<T extends { syncStatus: S }, S extends 
     removeRecord: async (clientUuid) => {
       await table.delete(clientUuid)
     },
+    beginMutation: (clientUuid) =>
+      table.db.transaction('rw', table, async () => {
+        const existing = await table.get(clientUuid)
+        if (!existing) return null
+        const revision = nextRevision(existing)
+        await table.update(clientUuid, { localRevision: revision } as unknown as UpdateSpec<T>)
+        return revision
+      }),
+    applyIfCurrent: (clientUuid, revision, record) =>
+      table.db.transaction('rw', table, async (): Promise<RevisionWriteOutcome> => {
+        const current = await table.get(clientUuid)
+        if (!current) return 'gone'
+        if (currentRevision(current) !== revision) return 'superseded'
+        await table.put({ ...record, localRevision: revision })
+        return 'applied'
+      }),
+    markSyncedIfRevisionUnchanged: (pushed, serverPatch, options) =>
+      table.db.transaction('rw', table, async (): Promise<RevisionWriteOutcome> => {
+        const clientUuid = (pushed as unknown as { clientUuid: string }).clientUuid
+        const current = await table.get(clientUuid)
+        if (!current) return 'gone'
+        if (currentRevision(current) !== currentRevision(pushed)) {
+          await table.update(clientUuid, {
+            ...options.idPatch,
+            syncStatus: options.supersededStatus(current),
+          } as unknown as UpdateSpec<T>)
+          return 'superseded'
+        }
+        await table.update(clientUuid, {
+          ...serverPatch,
+          syncStatus: syncedStatus,
+        } as unknown as UpdateSpec<T>)
+        return 'applied'
+      }),
     applyServerItem: async (clientUuid, deletedAt, buildRecord) => {
       const existing = await table.get(clientUuid)
       if (existing && existing.syncStatus !== syncedStatus) {

@@ -21,25 +21,25 @@ import {
   listPending,
   listPendingClosures,
   markCreatedPendingClose,
-  markSynced,
+  markSyncedIfUnchanged,
   setStatus,
 } from './accountRepository'
 import {
   getByClientUuid as getCategoryByClientUuid,
   listPending as listPendingCategories,
-  markSynced as markCategorySynced,
+  markSyncedIfUnchanged as markCategorySyncedIfUnchanged,
   removeRecord as removeCategoryRecord,
   setStatus as setCategoryStatus,
 } from './categoryRepository'
 import {
   listPending as listPendingBudgets,
-  markSynced as markBudgetSynced,
+  markSyncedIfUnchanged as markBudgetSyncedIfUnchanged,
   removeRecord as removeBudgetRecord,
   setStatus as setBudgetStatus,
 } from './budgetRepository'
 import {
   listPending as listPendingGoals,
-  markSynced as markGoalSynced,
+  markSyncedIfUnchanged as markGoalSyncedIfUnchanged,
   removeRecord as removeGoalRecord,
   setStatus as setGoalStatus,
 } from './goalRepository'
@@ -89,7 +89,7 @@ export async function pushAccountDraft(
       if (draft.pendingClosedAction === 'close') {
         await markCreatedPendingClose(draft.clientUuid, res.data.id)
       } else {
-        await markSynced(draft.clientUuid, res.data.id)
+        await markSyncedIfUnchanged(draft, res.data.id)
       }
       return 'ok'
     }
@@ -127,7 +127,7 @@ export async function pushAccountDraft(
 
       const res = await patchFields()
       if (!res.result || !res.data) return 'skip'
-      await markSynced(draft.clientUuid, res.data.id)
+      await markSyncedIfUnchanged(draft, res.data.id)
       return 'ok'
     }
 
@@ -187,7 +187,7 @@ export async function pushPendingAccountClosures(): Promise<{ networkDown: boole
       }
       if (!(error instanceof AppError && error.status === 404)) throw error
     }
-    await markSynced(draft.clientUuid, draft.serverId!)
+    await markSyncedIfUnchanged(draft, draft.serverId!)
   }
   return { networkDown: false }
 }
@@ -217,7 +217,7 @@ export async function pushCategoryDraft(
         client_uuid: draft.clientUuid,
       })
       if (!res.result || !res.data) return 'skip'
-      await markCategorySynced(draft.clientUuid, {
+      await markCategorySyncedIfUnchanged(draft, {
         serverId: res.data.id,
         sortOrder: res.data.sort_order,
         parentServerId: res.data.parent_id,
@@ -236,7 +236,7 @@ export async function pushCategoryDraft(
         sort_order: draft.sortOrder,
       })
       if (!res.result || !res.data) return 'skip'
-      await markCategorySynced(draft.clientUuid, {
+      await markCategorySyncedIfUnchanged(draft, {
         serverId: res.data.id,
         sortOrder: res.data.sort_order,
         parentServerId: res.data.parent_id,
@@ -359,7 +359,7 @@ export async function pushBudgetDraft(
         client_uuid: draft.clientUuid,
       })
       if (!res.result || !res.data) return 'skip'
-      await markBudgetSynced(draft.clientUuid, res.data.id)
+      await markBudgetSyncedIfUnchanged(draft, res.data.id)
       return 'ok'
     }
 
@@ -375,7 +375,7 @@ export async function pushBudgetDraft(
         items,
       })
       if (!res.result || !res.data) return 'skip'
-      await markBudgetSynced(draft.clientUuid, res.data.id)
+      await markBudgetSyncedIfUnchanged(draft, res.data.id)
       return 'ok'
     }
 
@@ -461,7 +461,7 @@ export async function pushGoalDraft(draft: FinanceGoalMirrorRecord): Promise<Goa
         const archiveRes = await financeGoalAPI.update(res.data.id, { status: 'archived' })
         if (!archiveRes.result) return 'skip'
       }
-      await markGoalSynced(draft.clientUuid, res.data.id)
+      await markGoalSyncedIfUnchanged(draft, res.data.id)
       return 'ok'
     }
 
@@ -478,7 +478,7 @@ export async function pushGoalDraft(draft: FinanceGoalMirrorRecord): Promise<Goa
         status: draft.status,
       })
       if (!res.result || !res.data) return 'skip'
-      await markGoalSynced(draft.clientUuid, res.data.id)
+      await markGoalSyncedIfUnchanged(draft, res.data.id)
       return 'ok'
     }
 

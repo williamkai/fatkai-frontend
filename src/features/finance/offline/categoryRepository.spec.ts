@@ -9,7 +9,7 @@ import {
   ensureSeeded,
   hasReferences,
   listCategories,
-  markSynced,
+  markSyncedIfUnchanged,
   resolveDisplayParentId,
   updateCategory,
 } from './categoryRepository'
@@ -289,7 +289,7 @@ describe('ensureSeeded', () => {
   })
 })
 
-describe('updateCategory／markSynced：sort_order 與欄位對齊', () => {
+describe('updateCategory／markSyncedIfUnchanged：sort_order 與欄位對齊', () => {
   beforeEach(async () => {
     await offlineDb.financeCategoryMirror.clear()
   })
@@ -323,7 +323,7 @@ describe('updateCategory／markSynced：sort_order 與欄位對齊', () => {
     }
   })
 
-  it('markSynced 寫入完整伺服器權威值（sortOrder／parentServerId／createdAt／updatedAt），並清空 parentClientUuid', async () => {
+  it('markSyncedIfUnchanged 寫入完整伺服器權威值（sortOrder／parentServerId／createdAt／updatedAt），並清空 parentClientUuid', async () => {
     const draft = await createCategory({
       name: '外食',
       categoryType: 'expense',
@@ -334,7 +334,7 @@ describe('updateCategory／markSynced：sort_order 與欄位對齊', () => {
       parentClientUuid: 'parent-draft-uuid',
     })
 
-    await markSynced(draft.clientUuid, {
+    await markSyncedIfUnchanged(draft, {
       serverId: 88,
       sortOrder: 3,
       parentServerId: 12,

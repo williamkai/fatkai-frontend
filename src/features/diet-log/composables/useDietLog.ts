@@ -30,7 +30,8 @@ import {
   selectDayRecords,
   type MacroRatioPreference,
 } from '../offline/dashboardCompute'
-import { removeRecord, upsertFromServer } from '../offline/mirrorRepository'
+import { mirrorTable, removeRecord, upsertFromServer } from '../offline/mirrorRepository'
+import { applyOnlineResponse, beginOnlineMutation } from '@/offline/mirror/onlineMutation'
 import {
   calculateOfflineDietNutrients,
   scaleOfflineDietNutrients,
@@ -355,6 +356,10 @@ export function useDietLog(): UseDietLogReturn {
       return
     }
 
+    // 請求送出前領版本憑證：回應比使用者後續操作晚到時不會蓋掉較新的狀態（M-003、M-014）
+    const mutation = shouldUseLocalMirror.value
+      ? await beginOnlineMutation(mirrorTable, await resolveLogClientUuid(id))
+      : null
     try {
       const response = await dietLogAPI.update(id, data)
       if (!response.result || !response.data) {
@@ -363,7 +368,7 @@ export function useDietLog(): UseDietLogReturn {
       }
       ElMessage.success('更新成功')
       if (shouldUseLocalMirror.value) {
-        await upsertFromServer(toMirrorRecord(response.data))
+        await applyOnlineResponse(mirrorTable, mutation, toMirrorRecord(response.data))
       }
       await fetchDietData()
     } catch (error) {

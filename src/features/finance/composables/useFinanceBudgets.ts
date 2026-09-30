@@ -9,6 +9,7 @@ import {
   createBudget as createLocalBudget,
   deleteBudget as deleteLocalBudget,
   getByLocalId as getLocalBudgetByLocalId,
+  mirrorTable as budgetMirrorTable,
   removeRecord as removeLocalBudget,
   updateBudget as updateLocalBudget,
   upsertFromServer,
@@ -19,6 +20,7 @@ import {
   listCategories as listLocalCategories,
 } from '../offline/categoryRepository'
 import { toBudgetMirrorRecord } from '../offline/pullSync'
+import { applyOnlineResponse, beginOnlineMutation } from '@/offline/mirror/onlineMutation'
 import { localIdFromClientUuid } from '@/offline/storage/localId'
 import type {
   FinanceBudgetMirrorRecord,
@@ -407,6 +409,10 @@ export function useFinanceBudgets(options?: UseFinanceBudgetsOptions): UseFinanc
       }
     }
 
+    // 請求送出前領版本憑證：回應比使用者後續操作晚到時不會蓋掉較新的狀態（M-013、M-014）
+    const mutation = accessMode.shouldReadLocalMirror.value
+      ? await beginOnlineMutation(budgetMirrorTable, await resolveClientUuid(id))
+      : null
     try {
       const response = await financeBudgetAPI.update(serverId, payload)
       if (!response.result || !response.data) {
@@ -415,7 +421,11 @@ export function useFinanceBudgets(options?: UseFinanceBudgetsOptions): UseFinanc
       }
       ElMessage.success('預算更新成功')
       if (accessMode.shouldReadLocalMirror.value) {
-        await upsertFromServer(await toBudgetMirrorRecord(response.data))
+        await applyOnlineResponse(
+          budgetMirrorTable,
+          mutation,
+          await toBudgetMirrorRecord(response.data),
+        )
       } else {
         await fetchData()
       }

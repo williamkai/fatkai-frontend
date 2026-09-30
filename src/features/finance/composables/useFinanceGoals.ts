@@ -19,10 +19,12 @@ import {
   getByLocalId as getLocalGoalByLocalId,
   removeRecord as removeLocalGoal,
   updateGoal as updateLocalGoal,
+  mirrorTable as goalMirrorTable,
   upsertFromServer,
 } from '../offline/goalRepository'
 import { computeGoalProgressPercentage } from '../offline/linkedGoalSync'
 import { toGoalMirrorRecord } from '../offline/pullSync'
+import { applyOnlineResponse, beginOnlineMutation } from '@/offline/mirror/onlineMutation'
 import { localIdFromClientUuid } from '@/offline/storage/localId'
 import type { FinanceGoalMirrorRecord } from '../offline/types'
 import type { CreateGoalData, GoalItem, GoalQueryParams, UpdateGoalData } from '../types'
@@ -311,6 +313,10 @@ export function useFinanceGoals(options?: UseFinanceGoalsOptions): UseFinanceGoa
       }
     }
 
+    // 請求送出前領版本憑證：回應比使用者後續操作晚到時不會蓋掉較新的狀態（M-013、M-014）
+    const mutation = accessMode.shouldReadLocalMirror.value
+      ? await beginOnlineMutation(goalMirrorTable, await resolveClientUuid(id))
+      : null
     try {
       const response = await financeGoalAPI.update(serverId, payload)
       if (!response.result) {
@@ -320,7 +326,7 @@ export function useFinanceGoals(options?: UseFinanceGoalsOptions): UseFinanceGoa
       ElMessage.success('目標更新成功')
       if (accessMode.shouldReadLocalMirror.value && response.data) {
         const record = await toGoalMirrorRecord(response.data)
-        if (record) await upsertFromServer(record)
+        if (record) await applyOnlineResponse(goalMirrorTable, mutation, record)
       } else {
         await fetchData()
       }
@@ -354,6 +360,9 @@ export function useFinanceGoals(options?: UseFinanceGoalsOptions): UseFinanceGoa
       serverId = record.serverId
     }
 
+    const mutation = accessMode.shouldReadLocalMirror.value
+      ? await beginOnlineMutation(goalMirrorTable, await resolveClientUuid(id))
+      : null
     try {
       const response = await financeGoalAPI.update(serverId, { status: 'archived' })
       if (!response.result) {
@@ -363,7 +372,7 @@ export function useFinanceGoals(options?: UseFinanceGoalsOptions): UseFinanceGoa
       ElMessage.success('目標已結束並封存')
       if (accessMode.shouldReadLocalMirror.value && response.data) {
         const record = await toGoalMirrorRecord(response.data)
-        if (record) await upsertFromServer(record)
+        if (record) await applyOnlineResponse(goalMirrorTable, mutation, record)
       } else {
         await fetchData()
       }
