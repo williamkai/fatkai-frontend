@@ -123,6 +123,11 @@ async function upgradeFallbackSeed(realCategories: FinanceCategoryMirrorRecord[]
     const match = realByKey.get(`${fallback.categoryType}:${fallback.name}`)
     if (match) {
       await repointCategoryReferences(fallback.clientUuid, match.clientUuid)
+      // 使用者在 fallback 父分類底下建立的子分類，父層一併改指向新的系統分類，否則升級後子分類會失去
+      // 父分類、顯示為頂層，回填時也會被建成 root（M-018）
+      await offlineDb.financeCategoryMirror
+        .filter((child) => child.parentClientUuid === fallback.clientUuid)
+        .modify({ parentClientUuid: match.clientUuid })
       await offlineDb.financeCategoryMirror.delete(fallback.clientUuid)
     } else {
       await offlineDb.financeCategoryMirror.update(fallback.clientUuid, {

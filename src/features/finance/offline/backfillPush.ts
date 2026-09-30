@@ -120,9 +120,11 @@ export async function backfillPushToServer(): Promise<BackfillResult> {
     // 保險網：categoryRepository.ts 的 ensureSeeded 正常會直接種子真正的系統分類（serverId 一開始就有值），
     // 這裡只在「使用者第一次用 Finance 剛好離線、退回內建清單」這個情境才會真的用到——名稱＋類型
     // 對得上系統分類的話，直接改指向系統分類的真正 id，不重複建立一筆個人分類。
-    const matchedSystemId = systemCategoryIdByKey.get(
-      categoryKey(category.categoryType, category.name),
-    )
+    // 只有 root 才可能合併到系統分類（系統分類都是 root）；自訂子分類即使與系統 root 同類型同名，
+    // 也不能併進去，否則子分類語意消失、其交易會以 root 分類建立（M-019）。子分類走下面按父層比對既有分類的邏輯。
+    const matchedSystemId = isRootCategory(category)
+      ? systemCategoryIdByKey.get(categoryKey(category.categoryType, category.name))
+      : undefined
     if (matchedSystemId != null) {
       await offlineDb.financeCategoryMirror.update(category.clientUuid, {
         serverId: matchedSystemId,

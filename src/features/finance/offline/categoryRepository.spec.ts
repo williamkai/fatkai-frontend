@@ -14,6 +14,7 @@ import {
   updateCategory,
 } from './categoryRepository'
 import { DEFAULT_CATEGORIES } from './defaultCategories'
+import { findParentRecord } from './categoryTree'
 import type { FinanceCategoryMirrorRecord, FinanceTransactionMirrorRecord } from './types'
 
 const mocks = vi.hoisted(() => ({
@@ -267,6 +268,35 @@ describe('ensureSeeded', () => {
 
     const budgets = await offlineDb.financeBudgetMirror.toArray()
     expect(budgets[0]?.items[0]?.categoryClientUuid).toBe(realFood.clientUuid)
+  })
+
+  it('M-018：升級 fallback 父分類時，掛在它底下的自訂子分類改指向新的系統分類，不會變成頂層', async () => {
+    mocks.listDefaults.mockRejectedValue(new Error('network down'))
+    await ensureSeeded()
+    const fallbackFood = (await listCategories()).find((c) => c.name === '餐飲')
+    if (!fallbackFood) throw new Error('fallback 餐飲分類不存在')
+    const child = await createCategory({
+      name: '外食',
+      categoryType: 'expense',
+      icon: null,
+      color: null,
+      sortOrder: 0,
+      parentServerId: null,
+      parentClientUuid: fallbackFood.clientUuid,
+    })
+
+    mocks.listDefaults.mockResolvedValue({
+      result: true,
+      data: [{ id: 10, name: '餐飲', category_type: 'expense', icon: '🍜', color: '#FF7043' }],
+    })
+    await ensureSeeded()
+
+    const records = await listCategories()
+    const realFood = records.find((c) => c.name === '餐飲')
+    if (!realFood) throw new Error('升級後的真正系統分類不存在')
+    const storedChild = records.find((c) => c.clientUuid === child.clientUuid)
+    expect(storedChild?.parentClientUuid).toBe(realFood.clientUuid)
+    expect(findParentRecord(storedChild!, records)?.clientUuid).toBe(realFood.clientUuid)
   })
 
   it('重試成功後：對不上名稱的 fallback 分類（使用者已改名）保留，轉成待推送的個人自訂分類', async () => {

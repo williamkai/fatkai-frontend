@@ -288,6 +288,43 @@ describe('backfillPushToServer', () => {
     expect(result.failed).toBe(0)
   })
 
+  it('M-019：自訂子分類與系統 root 同類型同名時不可併進系統分類，仍以父層建立子分類', async () => {
+    const parent = await createCategory(categoryInput({ name: '孝親費', categoryType: 'expense' }))
+    const child = await createCategory({
+      ...categoryInput({ name: '餐飲', categoryType: 'expense' }),
+      parentClientUuid: parent.clientUuid,
+    })
+    mocks.categoryListDefaults.mockResolvedValue({
+      result: true,
+      data: [
+        {
+          id: 42,
+          name: '餐飲',
+          category_type: 'expense',
+          icon: '🍜',
+          color: '#FF7043',
+          sort_order: 0,
+          parent_id: null,
+          created_at: '2026-01-01T00:00:00Z',
+          updated_at: '2026-01-01T00:00:00Z',
+        },
+      ],
+    })
+    mocks.categoryCreate
+      .mockResolvedValueOnce({ result: true, data: { id: 501 } }) // 父分類「孝親費」
+      .mockResolvedValueOnce({ result: true, data: { id: 502 } }) // 子分類「餐飲」
+
+    const result = await backfillPushToServer()
+
+    expect(mocks.categoryCreate).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ name: '餐飲', parent_id: 501 }),
+    )
+    const stored = await offlineDb.financeCategoryMirror.get(child.clientUuid)
+    expect(stored).toMatchObject({ serverId: 502, isSystem: false })
+    expect(result.failed).toBe(0)
+  })
+
   it('父分類先於子分類推送，子分類建立時會帶上父分類真正的伺服器 id（parent_id）', async () => {
     const parent = await createCategory(categoryInput({ name: '孝親費', categoryType: 'expense' }))
     await createCategory({

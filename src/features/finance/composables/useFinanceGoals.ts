@@ -11,14 +11,13 @@ import {
 import {
   archiveGoal as archiveLocalGoal,
   assertBindable,
-  assertNoActiveGoalOnAccount,
-  createGoal as createLocalGoal,
+  createGoalExclusively,
   deleteGoal as deleteLocalGoal,
   deriveDisplay,
   getByClientUuid as getLocalGoal,
   getByLocalId as getLocalGoalByLocalId,
   removeRecord as removeLocalGoal,
-  updateGoal as updateLocalGoal,
+  updateGoalExclusively,
   mirrorTable as goalMirrorTable,
   upsertFromServer,
 } from '../offline/goalRepository'
@@ -205,8 +204,8 @@ export function useFinanceGoals(options?: UseFinanceGoalsOptions): UseFinanceGoa
         const account = await getLocalAccount(accountClientUuid)
         if (!account) throw new Error('找不到該帳戶')
         assertBindable(account)
-        await assertNoActiveGoalOnAccount(accountClientUuid)
-        await createLocalGoal({
+        // 唯一性檢查與寫入在同一個 Dexie transaction 內（跨分頁也不會各自通過檢查後一起寫入，M-022）
+        await createGoalExclusively({
           name: data.name,
           targetAmount: Number(data.target_amount),
           linkedAccountClientUuid: accountClientUuid,
@@ -273,10 +272,9 @@ export function useFinanceGoals(options?: UseFinanceGoalsOptions): UseFinanceGoa
         const unarchiving = existing.status === 'archived' && nextStatus !== 'archived'
         if (data.linked_account_id !== undefined || unarchiving) {
           assertBindable(account)
-          await assertNoActiveGoalOnAccount(linkedAccountClientUuid, clientUuid)
         }
 
-        await updateLocalGoal(clientUuid, {
+        await updateGoalExclusively(clientUuid, {
           name: data.name,
           targetAmount: data.target_amount !== undefined ? Number(data.target_amount) : undefined,
           linkedAccountClientUuid:
