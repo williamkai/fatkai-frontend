@@ -146,7 +146,7 @@ const balanceColor = computed(() => {
 
         <template v-if="!isMonthlyLoading && monthlyReport">
           <!-- 月度摘要卡 -->
-          <div class="grid grid-cols-3 gap-4 mb-6">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 mb-6">
             <BaseCard :hoverable="false" class="!p-4 text-center">
               <p class="text-xs text-gray-400 dark:text-zinc-500 mb-1">本月收入</p>
               <p class="text-xl font-black text-green-600 dark:text-green-400 tabular-nums">

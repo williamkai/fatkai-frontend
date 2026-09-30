@@ -356,6 +356,12 @@ export function useCatalogLibraryPage<
           ElMessage.info(messages.syncedDuringConfirm)
           return false
         }
+        // 對話框顯示期間也可能有新的紀錄開始引用它（M-004）：以刪除當下的引用狀態為準，而不是開啟時的快取
+        if (await options.isReferencedLocally(item.client_uuid)) {
+          ElMessage.info(messages.cannotDeleteLocally)
+          await refreshLocal()
+          return false
+        }
         await options.removeByClientUuid(item.client_uuid)
         await refreshLocal()
         return true

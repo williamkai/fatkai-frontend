@@ -1,5 +1,23 @@
 <script setup lang="ts">
+import { usePageSeo } from '@/seo/usePageSeo'
+
 const { note, isLoading, toc, goBack, handleTocJump } = usePublicNoteDetailPageFlow()
+
+const SEO_DESCRIPTION_MAX_LENGTH = 120
+
+// 文章載入後以實際標題／內文摘要覆蓋路由預設的「公開文章」（L-047 的純前端部分；爬蟲是否執行 JS
+// 取決於對方，完整預渲染見 known-design）。後註冊的 head entry 優先，文章未載入時退回路由預設。
+usePageSeo({
+  title: () => note.value?.title,
+  description: () => {
+    const plain = note.value?.content
+      ?.replace(/```[\s\S]*?```/g, ' ')
+      .replace(/[#>*`_~\-\[\]()!|]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+    return plain ? plain.slice(0, SEO_DESCRIPTION_MAX_LENGTH) : undefined
+  },
+})
 </script>
 
 <template>

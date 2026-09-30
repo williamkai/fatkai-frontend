@@ -1,3 +1,4 @@
+import { roundHalfUp } from '@/core/utils/numeric'
 import { useLocalMirrorLiveQuery } from '@/offline/mirror/useLocalMirrorLiveQuery'
 
 import { offlineDb } from '@/offline/storage/db'
@@ -10,6 +11,7 @@ import {
   mirrorTable as accountMirrorTable,
   nameExists as localNameExists,
   reactivateAccount as reactivateLocalAccount,
+  setBalance,
   setClosedFromServer,
   updateAccount as updateLocalAccount,
   upsertFromServer,
@@ -55,8 +57,25 @@ export interface UseFinanceAccountsReturn {
 }
 
 /** Local-Only 帳戶沒有真的 server id，畫面 id 用 clientUuid 雜湊出的穩定負數合成 id 頂替 */
-function mirrorToItem(record: FinanceAccountMirrorRecord): AccountItem {
+export function mirrorAccountToItem(
+  record: FinanceAccountMirrorRecord,
+  activeRecords: FinanceAccountMirrorRecord[] = [],
+): AccountItem {
   const id = localIdFromClientUuid(record.clientUuid)
+  // 階層由同一批鏡像推導（M-015）：同步模式拉回的子帳保留 parentServerId，父帳才不會被當成葉子
+  // 而讓 leaf 選單（目標綁定）誤收父帳、family_balance 漏算子帳。Local-Only 帳戶沒有階層，天然是平的。
+  const childRecords =
+    record.serverId == null
+      ? []
+      : activeRecords.filter((child) => child.parentServerId === record.serverId)
+  const parentRecord =
+    record.parentServerId == null
+      ? undefined
+      : activeRecords.find((candidate) => candidate.serverId === record.parentServerId)
+  const childrenBalanceSum = childRecords.reduce(
+    (sum, child) => roundHalfUp(sum + child.currentBalance, 2),
+    0,
+  )
   return {
     id,
     client_uuid: record.clientUuid,
@@ -76,19 +95,23 @@ function mirrorToItem(record: FinanceAccountMirrorRecord): AccountItem {
           default_payment_account_id: null,
         }
       : null,
-    // v1 Local-Only 不支援帳戶階層，每一筆都是獨立的葉子帳戶
-    parent_id: null,
-    is_leaf: true,
+    parent_id: parentRecord ? localIdFromClientUuid(parentRecord.clientUuid) : null,
+    is_leaf: childRecords.length === 0,
     is_bookable: !record.isClosed,
-    children_balance_sum: 0,
-    family_balance: record.currentBalance,
-    children: [],
+    children_balance_sum: childrenBalanceSum,
+    family_balance: roundHalfUp(record.currentBalance + childrenBalanceSum, 2),
+    children: childRecords.map((child) => ({
+      id: localIdFromClientUuid(child.clientUuid),
+      name: child.name,
+      account_type: child.accountType,
+      currency: child.currency,
+    })),
     created_at: '',
     updated_at: '',
   }
 }
 
-/** AccountItem.id 是本機合成負數 id（見 mirrorToItem）時，反查回本地鏡像那筆完整記錄 */
+/** AccountItem.id 是本機合成負數 id（見 mirrorAccountToItem）時，反查回本地鏡像那筆完整記錄 */
 async function resolveAccountRecord(id: number): Promise<FinanceAccountMirrorRecord | null> {
   return (await getLocalAccountByLocalId(id)) ?? null
 }
@@ -101,6 +124,31 @@ async function resolveClientUuid(id: number): Promise<string | null> {
  *  的伺服器 id；還沒推送過（serverId 為 null）就回傳 null，呼叫端要擋下不能打 API。 */
 async function resolveServerId(id: number): Promise<number | null> {
   return (await resolveAccountRecord(id))?.serverId ?? null
+}
+
+/** 分割成功後把新子帳寫進鏡像，並以伺服器回傳的父帳餘額更新（撥款會改變父帳餘額）。
+ *  寫入失敗有回饋但不影響分割結果；父帳餘額抓取失敗時下次 pull 會補上（M-015）。 */
+async function mirrorPartitionResult(
+  child: AccountItem | undefined,
+  parentServerId: number,
+  parentLocalId: number,
+): Promise<void> {
+  if (child) {
+    await writeMirrorAfterRemoteSuccess(() =>
+      applyOnlineResponse(accountMirrorTable, null, toMirrorRecord(child)),
+    )
+  }
+  try {
+    const parentResponse = await financeAccountAPI.getById(parentServerId)
+    const parent = parentResponse.data
+    if (!parentResponse.result || !parent) return
+    const clientUuid = await resolveClientUuid(parentLocalId)
+    if (clientUuid) {
+      await writeMirrorAfterRemoteSuccess(() => setBalance(clientUuid, parent.current_balance))
+    }
+  } catch (refreshError) {
+    console.warn('[useFinanceAccounts] 分割後更新父帳餘額失敗，稍後背景同步會補上', refreshError)
+  }
 }
 
 export function useFinanceAccounts(options?: UseFinanceAccountsOptions): UseFinanceAccountsReturn {
@@ -127,11 +175,11 @@ export function useFinanceAccounts(options?: UseFinanceAccountsOptions): UseFina
 
   // 已封存的帳戶不列入畫面顯示：對齊線上模式（後端一般 list/get 端點本來就過濾掉已封存帳戶，
   // 只有 PWA mirror sync 端點才回傳），也符合封存對話框自己的文案「封存後帳戶會從列表隱藏」
-  // （見 M-08 code review）。v1 Local-Only 不支援帳戶階層，這裡過濾掉的一定是「已封存」，
-  // 不會誤傷有子帳戶的父帳容器（本模式沒有這種帳戶）。
-  const localList = computed(() =>
-    mirrorRecords.value.filter((record) => !record.isClosed).map((record) => mirrorToItem(record)),
-  )
+  // （見 M-08 code review）。父子關係只在未封存的帳戶之間推導（M-015）。
+  const localList = computed(() => {
+    const active = mirrorRecords.value.filter((record) => !record.isClosed)
+    return active.map((record) => mirrorAccountToItem(record, active))
+  })
 
   const {
     list: onlineList,
@@ -231,6 +279,9 @@ export function useFinanceAccounts(options?: UseFinanceAccountsOptions): UseFina
         return false
       }
       ElMessage.success(hasAllocate ? '子帳建立並撥款成功' : '子帳建立成功')
+      if (accessMode.shouldReadLocalMirror.value) {
+        await mirrorPartitionResult(response.data, parentServerId, data.parent.id)
+      }
       return true
     } catch (error: unknown) {
       showComposableApiErrorToast(error, '子帳分割失敗')

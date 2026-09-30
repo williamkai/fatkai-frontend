@@ -77,6 +77,7 @@ export function toMirrorRecord(item: AccountItem): FinanceAccountMirrorRecord {
           paymentDueDay: item.credit_card_settings.payment_due_day,
         }
       : null,
+    parentServerId: item.parent_id ?? null,
     // create/update 等一般回應不會是已封存帳戶；pull sync 的 deleted_at 由 applyAccountItem 另外處理。
     isClosed: false,
     syncStatus: 'synced',

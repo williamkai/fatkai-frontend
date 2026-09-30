@@ -48,6 +48,7 @@ const mocks = vi.hoisted(() => ({
   create: vi.fn(),
   error: vi.fn(),
   fetchData: vi.fn(),
+  getById: vi.fn(),
   partition: vi.fn(),
   showComposableApiErrorToast: vi.fn(),
   success: vi.fn(),
@@ -74,6 +75,7 @@ vi.mock('../api', () => ({
     close: mocks.close,
     create: mocks.create,
     delete: vi.fn(),
+    getById: mocks.getById,
     list: vi.fn(),
     partition: mocks.partition,
     update: mocks.update,
@@ -510,6 +512,78 @@ describe('useFinanceAccounts（已同步 + 本地優先讀取偏好開啟，例�
       ).resolves.toBe(true)
 
       expect(mocks.partition).toHaveBeenCalledWith(7, expect.anything())
+      unmount()
+    })
+
+    it('M-015：分割成功後子帳寫入鏡像、父帳餘額更新，清單立即呈現父子階層', async () => {
+      await offlineDb.financeAccountMirror.put(
+        accountMirrorRow({ clientUuid: 'c-7', serverId: 7, currentBalance: 1000 }),
+      )
+      mocks.partition.mockResolvedValue({
+        result: true,
+        data: createFinanceAccount({
+          id: 8,
+          client_uuid: 'c-8',
+          name: '旅遊基金',
+          parent_id: 7,
+          current_balance: 300,
+        }),
+      })
+      mocks.getById.mockResolvedValue({
+        result: true,
+        data: createFinanceAccount({ id: 7, client_uuid: 'c-7', current_balance: 700 }),
+      })
+      const parentLocalId = localIdFromClientUuid('c-7')
+      const { state, unmount } = mountFinanceAccounts([], true)
+      await waitUntil(() => state.list.value.length > 0)
+
+      await expect(
+        state.createChildAccountWithTransfer({
+          parent: createFinanceAccount({ id: parentLocalId }),
+          name: '旅遊基金',
+          allocateAmount: '300',
+        }),
+      ).resolves.toBe(true)
+      await waitUntil(
+        () =>
+          state.list.value.length === 2 &&
+          state.list.value.find((item) => item.client_uuid === 'c-7')?.current_balance === 700,
+      )
+
+      const parent = state.list.value.find((item) => item.client_uuid === 'c-7')
+      const child = state.list.value.find((item) => item.client_uuid === 'c-8')
+      expect(parent?.is_leaf).toBe(false)
+      expect(parent?.current_balance).toBe(700)
+      expect(parent?.children_balance_sum).toBe(300)
+      expect(parent?.family_balance).toBe(1000)
+      expect(parent?.children.map((c) => c.name)).toEqual(['旅遊基金'])
+      expect(child?.parent_id).toBe(parentLocalId)
+      expect(state.leafAccounts.value.map((item) => item.client_uuid)).toEqual(['c-8'])
+      unmount()
+    })
+
+    it('M-015：已封存的子帳不計入父帳的 children／family_balance，父帳回到葉子', async () => {
+      await offlineDb.financeAccountMirror.put(
+        accountMirrorRow({ clientUuid: 'c-7', serverId: 7, currentBalance: 500 }),
+      )
+      await offlineDb.financeAccountMirror.put(
+        accountMirrorRow({
+          clientUuid: 'c-8',
+          serverId: 8,
+          parentServerId: 7,
+          currentBalance: 300,
+          isClosed: true,
+        }),
+      )
+      const { state, unmount } = mountFinanceAccounts([], true)
+
+      await waitUntil(() => state.list.value.length > 0)
+
+      const parent = state.list.value[0]
+      expect(state.list.value).toHaveLength(1)
+      expect(parent?.is_leaf).toBe(true)
+      expect(parent?.family_balance).toBe(500)
+      expect(parent?.children).toEqual([])
       unmount()
     })
 

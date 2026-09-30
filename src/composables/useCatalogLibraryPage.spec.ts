@@ -489,6 +489,19 @@ describe('useCatalogLibraryPage：本機優先模式的刪除', () => {
     expect(page.deps.removeByClientUuid).not.toHaveBeenCalled()
   })
 
+  it('M-004：確認期間有紀錄開始引用它，刪除前重新檢查引用就不刪，顯示 cannotDeleteLocally', async () => {
+    const page = mountPage([createRecord({ clientUuid: 'uuid-1', serverId: null })])
+    await flushPromises()
+    expect(page.state.localDeleteVisibility('uuid-1')).toBe(true)
+    page.deps.isReferencedLocally.mockResolvedValue(true)
+
+    const ok = await page.state.handleDelete(localIdOf('uuid-1'))
+
+    expect(ok).toBe(false)
+    expect(mocks.messageInfo).toHaveBeenCalledWith(MESSAGES.cannotDeleteLocally)
+    expect(page.deps.removeByClientUuid).not.toHaveBeenCalled()
+  })
+
   it('已同步項目改用真正 serverId 走線上刪除，成功才一併刪本機列', async () => {
     const page = mountPage([createRecord({ clientUuid: 'uuid-1', serverId: 44 })])
     await flushPromises()
