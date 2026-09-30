@@ -24,6 +24,7 @@ import {
 } from '../offline/goalRepository'
 import { computeGoalProgressPercentage } from '../offline/linkedGoalSync'
 import { toGoalMirrorRecord } from '../offline/pullSync'
+import { writeMirrorAfterRemoteSuccess } from '@/offline/mirror/mirrorWriteFeedback'
 import { applyOnlineResponse, beginOnlineMutation } from '@/offline/mirror/onlineMutation'
 import { localIdFromClientUuid } from '@/offline/storage/localId'
 import type { FinanceGoalMirrorRecord } from '../offline/types'
@@ -239,7 +240,7 @@ export function useFinanceGoals(options?: UseFinanceGoalsOptions): UseFinanceGoa
       ElMessage.success('目標新增成功')
       if (accessMode.shouldReadLocalMirror.value && response.data) {
         const record = await toGoalMirrorRecord(response.data)
-        if (record) await upsertFromServer(record)
+        if (record) await writeMirrorAfterRemoteSuccess(() => upsertFromServer(record))
       } else {
         await fetchData()
       }
@@ -326,7 +327,11 @@ export function useFinanceGoals(options?: UseFinanceGoalsOptions): UseFinanceGoa
       ElMessage.success('目標更新成功')
       if (accessMode.shouldReadLocalMirror.value && response.data) {
         const record = await toGoalMirrorRecord(response.data)
-        if (record) await applyOnlineResponse(goalMirrorTable, mutation, record)
+        if (record) {
+          await writeMirrorAfterRemoteSuccess(() =>
+            applyOnlineResponse(goalMirrorTable, mutation, record),
+          )
+        }
       } else {
         await fetchData()
       }
@@ -372,7 +377,11 @@ export function useFinanceGoals(options?: UseFinanceGoalsOptions): UseFinanceGoa
       ElMessage.success('目標已結束並封存')
       if (accessMode.shouldReadLocalMirror.value && response.data) {
         const record = await toGoalMirrorRecord(response.data)
-        if (record) await applyOnlineResponse(goalMirrorTable, mutation, record)
+        if (record) {
+          await writeMirrorAfterRemoteSuccess(() =>
+            applyOnlineResponse(goalMirrorTable, mutation, record),
+          )
+        }
       } else {
         await fetchData()
       }
@@ -421,7 +430,7 @@ export function useFinanceGoals(options?: UseFinanceGoalsOptions): UseFinanceGoa
           return false
         }
         if (clientUuidForRemoval) {
-          await removeLocalGoal(clientUuidForRemoval)
+          await writeMirrorAfterRemoteSuccess(() => removeLocalGoal(clientUuidForRemoval))
         }
         await fetchData()
         await fetchGoalsForBinding()

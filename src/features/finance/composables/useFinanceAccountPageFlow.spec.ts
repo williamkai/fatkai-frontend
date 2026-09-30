@@ -93,6 +93,42 @@ describe('useFinanceAccountPageFlow', () => {
     expect(state.isSubmitting.value).toBe(false)
   })
 
+  it('M-014：編輯送出期間使用者關閉並對別的帳戶開新表單，舊請求成功不能關掉新 Dialog', async () => {
+    const deferred = createDeferred<boolean>()
+    mocks.updateAccount.mockReturnValue(deferred.promise)
+    const first = createFinanceAccount({ id: 1 })
+    const second = createFinanceAccount({ id: 2, name: '另一個帳戶' })
+    const state = createFlow([first, second])
+    state.openEdit(first)
+
+    const submitting = state.handleAccountSubmit({ name: '舊請求' }, first.id)
+    state.showDialog.value = false // 使用者按 X 關閉
+    state.openEdit(second) // 再對另一個帳戶開新表單
+    deferred.resolve(true)
+    await submitting
+
+    expect(state.showDialog.value).toBe(true)
+    expect(state.editingItem.value).toStrictEqual(second)
+  })
+
+  it('M-014：分割子帳送出期間使用者關閉並對別的父帳重開，舊請求成功不能清掉新 Dialog 的父帳', async () => {
+    const deferred = createDeferred<boolean>()
+    mocks.createChildAccountWithTransfer.mockReturnValue(deferred.promise)
+    const parentA = createFinanceAccount({ id: 7, is_leaf: false })
+    const parentB = createFinanceAccount({ id: 8, is_leaf: false, name: '父帳 B' })
+    const state = createFlow([parentA, parentB])
+    state.openPartition(parentA)
+
+    const submitting = state.handlePartitionSubmit({ name: '子帳 A', note: '', allocateAmount: '0' })
+    state.showPartitionDialog.value = false
+    state.openPartition(parentB)
+    deferred.resolve(true)
+    await submitting
+
+    expect(state.showPartitionDialog.value).toBe(true)
+    expect(state.parentForPartition.value).toStrictEqual(parentB)
+  })
+
   it('更新失敗時保留編輯目標與 Dialog 供重試', async () => {
     mocks.updateAccount.mockResolvedValueOnce(false)
     const account = createFinanceAccount()

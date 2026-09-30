@@ -17,6 +17,7 @@ import {
   upsertFromServer,
 } from '../offline/categoryRepository'
 import { toCategoryMirrorRecord } from '../offline/pullSync'
+import { writeMirrorAfterRemoteSuccess } from '@/offline/mirror/mirrorWriteFeedback'
 import { applyOnlineResponse, beginOnlineMutation } from '@/offline/mirror/onlineMutation'
 import { localIdFromClientUuid } from '@/offline/storage/localId'
 import type { FinanceCategoryMirrorRecord } from '../offline/types'
@@ -203,7 +204,9 @@ export function useFinanceCategories(
       }
       ElMessage.success('分類新增成功')
       if (accessMode.shouldReadLocalMirror.value) {
-        await upsertFromServer(toCategoryMirrorRecord(response.data))
+        await writeMirrorAfterRemoteSuccess(() =>
+          upsertFromServer(toCategoryMirrorRecord(response.data)),
+        )
       }
       return true
     } catch (error: unknown) {
@@ -271,7 +274,10 @@ export function useFinanceCategories(
       }
       ElMessage.success('分類更新成功')
       if (accessMode.shouldReadLocalMirror.value) {
-        await applyOnlineResponse(categoryMirrorTable, mutation, toCategoryMirrorRecord(response.data))
+        const record = toCategoryMirrorRecord(response.data)
+        await writeMirrorAfterRemoteSuccess(() =>
+          applyOnlineResponse(categoryMirrorTable, mutation, record),
+        )
       }
       return true
     } catch (error: unknown) {
@@ -316,7 +322,7 @@ export function useFinanceCategories(
       }
       ElMessage.success('分類刪除成功')
       if (clientUuidForRemoval) {
-        await removeLocalCategory(clientUuidForRemoval)
+        await writeMirrorAfterRemoteSuccess(() => removeLocalCategory(clientUuidForRemoval))
       }
       await fetchCategories()
       return true

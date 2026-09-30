@@ -20,6 +20,7 @@ import {
   listCategories as listLocalCategories,
 } from '../offline/categoryRepository'
 import { toBudgetMirrorRecord } from '../offline/pullSync'
+import { writeMirrorAfterRemoteSuccess } from '@/offline/mirror/mirrorWriteFeedback'
 import { applyOnlineResponse, beginOnlineMutation } from '@/offline/mirror/onlineMutation'
 import { localIdFromClientUuid } from '@/offline/storage/localId'
 import type {
@@ -347,7 +348,9 @@ export function useFinanceBudgets(options?: UseFinanceBudgetsOptions): UseFinanc
       }
       ElMessage.success('預算新增成功')
       if (accessMode.shouldReadLocalMirror.value) {
-        await upsertFromServer(await toBudgetMirrorRecord(response.data))
+        await writeMirrorAfterRemoteSuccess(async () =>
+          upsertFromServer(await toBudgetMirrorRecord(response.data)),
+        )
       } else {
         await fetchData()
       }
@@ -421,10 +424,8 @@ export function useFinanceBudgets(options?: UseFinanceBudgetsOptions): UseFinanc
       }
       ElMessage.success('預算更新成功')
       if (accessMode.shouldReadLocalMirror.value) {
-        await applyOnlineResponse(
-          budgetMirrorTable,
-          mutation,
-          await toBudgetMirrorRecord(response.data),
+        await writeMirrorAfterRemoteSuccess(async () =>
+          applyOnlineResponse(budgetMirrorTable, mutation, await toBudgetMirrorRecord(response.data)),
         )
       } else {
         await fetchData()
@@ -472,7 +473,7 @@ export function useFinanceBudgets(options?: UseFinanceBudgetsOptions): UseFinanc
           return false
         }
         if (clientUuidForRemoval) {
-          await removeLocalBudget(clientUuidForRemoval)
+          await writeMirrorAfterRemoteSuccess(() => removeLocalBudget(clientUuidForRemoval))
         }
         await fetchData()
       },

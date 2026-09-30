@@ -113,6 +113,24 @@ describe('useFinanceTransactionPageFlow', () => {
     expect(state.isSubmitting.value).toBe(false)
   })
 
+  it('M-013：新增表單失敗後重送沿用同一個 client_uuid，成功或重新開啟才換新', async () => {
+    mocks.createTransaction.mockResolvedValueOnce(false).mockResolvedValue(true)
+    const state = createFlow()
+    state.openCreate()
+    const payload = createTransactionPayload()
+
+    await state.handleSubmit(payload) // 失敗：表單維持開啟
+    await state.handleSubmit(payload) // 重試成功
+    state.openCreate() // 重新開啟
+    await state.handleSubmit(payload)
+
+    const uuids = mocks.createTransaction.mock.calls.map((call) => call[0].client_uuid)
+    expect(uuids[0]).toEqual(expect.any(String))
+    expect(uuids[1]).toBe(uuids[0])
+    expect(uuids[2]).toEqual(expect.any(String))
+    expect(uuids[2]).not.toBe(uuids[0])
+  })
+
   it('更新失敗時保留交易與 Dialog 供重試', async () => {
     mocks.updateTransaction.mockResolvedValueOnce(false)
     const transaction = createFinanceTransaction()

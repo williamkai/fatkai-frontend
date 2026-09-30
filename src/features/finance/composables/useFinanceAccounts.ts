@@ -16,6 +16,7 @@ import {
 } from '../offline/accountRepository'
 import { deleteGoalsLinkedToAccount as deleteLocalGoalsLinkedToAccount } from '../offline/goalRepository'
 import { syncGoalFromServer, toMirrorRecord } from '../offline/pullSync'
+import { writeMirrorAfterRemoteSuccess } from '@/offline/mirror/mirrorWriteFeedback'
 import { applyOnlineResponse, beginOnlineMutation } from '@/offline/mirror/onlineMutation'
 import { localIdFromClientUuid } from '@/offline/storage/localId'
 import type { FinanceAccountMirrorRecord } from '../offline/types'
@@ -191,7 +192,7 @@ export function useFinanceAccounts(options?: UseFinanceAccountsOptions): UseFina
       // create API 回應本身就是權威資料，本地優先讀取模式下直接映射寫入本機鏡像，
       // 不用再多打一次 /sync 整批拉回來。
       if (accessMode.shouldReadLocalMirror.value) {
-        await upsertFromServer(toMirrorRecord(response.data))
+        await writeMirrorAfterRemoteSuccess(() => upsertFromServer(toMirrorRecord(response.data)))
       }
       return true
     } catch (error: unknown) {
@@ -289,7 +290,10 @@ export function useFinanceAccounts(options?: UseFinanceAccountsOptions): UseFina
       }
       ElMessage.success('帳戶更新成功')
       if (accessMode.shouldReadLocalMirror.value) {
-        await applyOnlineResponse(accountMirrorTable, mutation, toMirrorRecord(response.data))
+        const record = toMirrorRecord(response.data)
+        await writeMirrorAfterRemoteSuccess(() =>
+          applyOnlineResponse(accountMirrorTable, mutation, record),
+        )
       }
       return true
     } catch (error: unknown) {
@@ -356,8 +360,10 @@ export function useFinanceAccounts(options?: UseFinanceAccountsOptions): UseFina
       }
       ElMessage.success('帳戶已結束並封存')
       if (accessMode.shouldReadLocalMirror.value) {
-        const clientUuid = await resolveClientUuid(id)
-        if (clientUuid) await setClosedFromServer(clientUuid, true)
+        await writeMirrorAfterRemoteSuccess(async () => {
+          const clientUuid = await resolveClientUuid(id)
+          if (clientUuid) await setClosedFromServer(clientUuid, true)
+        })
         // 後端關帳會連動軟刪綁定此帳戶的 active／completed Goal（回傳 deleted_at tombstone）；
         // 立刻拉一次 Goal，避免舊目標留在清單直到下次背景 pull（L-085）。失敗不影響關帳結果。
         try {
@@ -412,7 +418,10 @@ export function useFinanceAccounts(options?: UseFinanceAccountsOptions): UseFina
       }
       ElMessage.success('帳戶已重新啟用')
       if (accessMode.shouldReadLocalMirror.value && response.data) {
-        await applyOnlineResponse(accountMirrorTable, mutation, toMirrorRecord(response.data))
+        const record = toMirrorRecord(response.data)
+        await writeMirrorAfterRemoteSuccess(() =>
+          applyOnlineResponse(accountMirrorTable, mutation, record),
+        )
       }
       await fetchData()
       return true

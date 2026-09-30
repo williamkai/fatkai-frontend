@@ -364,6 +364,23 @@ describe('useFinanceAccounts（已同步 + 本地優先讀取偏好開啟，例�
     unmount()
   })
 
+  it('M-013：API 新增成功但本機鏡像寫入 reject：仍回傳成功並提示稍後同步，不讓使用者重送', async () => {
+    mocks.create.mockResolvedValue({
+      result: true,
+      data: createFinanceAccount({ id: 9, client_uuid: 'server-created-2' }),
+    })
+    vi.spyOn(offlineDb.financeAccountMirror, 'put').mockRejectedValueOnce(new Error('QuotaExceeded'))
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const { state, unmount } = mountFinanceAccounts()
+
+    await expect(state.createAccount(createAccountPayload())).resolves.toBe(true)
+
+    expect(mocks.warning).toHaveBeenCalledWith('已儲存，但本機資料尚未更新，稍後同步後會顯示')
+    expect(mocks.showComposableApiErrorToast).not.toHaveBeenCalled()
+    vi.restoreAllMocks()
+    unmount()
+  })
+
   describe('M-013／M-014：線上更新的延遲回應不可蓋掉較新的狀態，也不可讓已刪除的列復活', () => {
     function deferredUpdate(): { resolve: (name: string) => void } {
       let resolveResponse: (value: unknown) => void = () => undefined

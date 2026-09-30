@@ -32,6 +32,7 @@ const mocks = vi.hoisted(() => ({
   success: vi.fn(),
   update: vi.fn(),
   useBaseList: vi.fn(),
+  warning: vi.fn(),
   // 純物件（非 Vue ref）：mount 前設定初始值即可，見 useLocalMirrorPreference.spec.ts 的同類註解。
   shouldUseLocalMirror: { value: false },
 }))
@@ -72,6 +73,7 @@ vi.mock('element-plus', () => ({
   ElMessage: {
     error: mocks.error,
     success: mocks.success,
+    warning: mocks.warning,
   },
   ElMessageBox: {
     confirm: mocks.confirm,
@@ -497,6 +499,35 @@ describe('useFinanceTransactions（已同步 + 本地優先讀取偏好開啟，
 
     expect(mocks.update).toHaveBeenCalledWith(9, { amount: '200' })
     expect((await offlineDb.financeTransactionMirror.get('tx-9'))?.amount).toBe(200)
+    unmount()
+  })
+
+  it('M-013：交易新增成功但帳戶餘額刷新失敗：仍回傳成功，並提示餘額尚未更新', async () => {
+    mocks.create.mockResolvedValue({
+      result: true,
+      data: createFinanceTransaction({
+        id: 9,
+        client_uuid: 'server-created-3',
+        account_id: 7,
+        category_id: null,
+        category: null,
+      }),
+    })
+    mocks.getById.mockRejectedValue(new Error('network'))
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const { state, unmount } = mountFinanceTransactions()
+
+    await expect(
+      state.createTransaction({
+        ...createTransactionPayload(),
+        account_id: localIdFromClientUuid('acc-1'),
+        category_id: undefined,
+      }),
+    ).resolves.toBe(true)
+
+    expect(mocks.warning).toHaveBeenCalledWith('交易已儲存，但帳戶餘額尚未更新，稍後同步後會修正')
+    expect(await offlineDb.financeTransactionMirror.get('server-created-3')).toBeDefined()
+    vi.restoreAllMocks()
     unmount()
   })
 

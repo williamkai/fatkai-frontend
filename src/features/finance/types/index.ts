@@ -245,7 +245,10 @@ export interface CreateTransactionData {
   description?: string
   note?: string
   transfer_account_id?: number | null
-  /** 僅 Local-Only 回填推送時提供，供後端做 client_uuid 冪等建立；一般線上路徑不送此欄位 */
+  /**
+   * 供後端以 client_uuid 做冪等建立：Local-Only 回填推送，以及線上「新增交易」表單——同一次開啟的表單
+   * 失敗後重送沿用同一個 UUID，不會重複建立交易（M-013）。
+   */
   client_uuid?: string
 }
 
