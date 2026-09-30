@@ -11,11 +11,13 @@
  * stack 成員，原本的匯入路徑與函式名稱都不用改。
  */
 import { computed, ref, type ComputedRef, type Ref } from 'vue'
+import { getActivePinia } from 'pinia'
 import type { Table } from 'dexie'
 
 import { AppError, isServerUnreachable } from '@/core/http/errors'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import type { ApiResponse, PaginatedData, SystemModuleCode } from '@/core/types'
+import { CatalogSyncDisabledError } from '@/offline/mirror/catalogSyncDisabledError'
 import { createMirrorTableHelpers } from '@/offline/mirror/createMirrorTableHelpers'
 import { createPagedPullSync, type ApplyItemOutcome } from '@/offline/sync/pullSyncCursor'
 import { findByLocalId } from '@/offline/storage/localId'
@@ -93,6 +95,12 @@ export interface CatalogOfflineConfig<
   matchesSearch: (record: TRecord, normalizedKeyword: string) => boolean
   /** 同步失敗 toast 文字，如「食物庫同步失敗，請稍後再試」 */
   syncErrorMessage: string
+  /**
+   * 為了解析別的紀錄（訓練／飲食）的依賴而推送尚未同步的草稿時，若這個模組的同步開關是關閉的，
+   * 是否拒絕推送並拋出 CatalogSyncDisabledError，而不是偷偷呼叫建立 API（M-030）。
+   * 預設 false（維持原行為）；目前只有動作庫開啟——建立動作會產生全站可見的公開項目。
+   */
+  blockDependencyPushWhenSyncDisabled?: boolean
 }
 
 export interface UseCatalogSyncReturn<TRecord, TInput> {
@@ -340,8 +348,21 @@ export function createCatalogOfflineStack<
     return outcome
   }
 
-  const resolveServerId = (clientUuid: string): Promise<number | null> =>
-    resolveServerIdByClientUuid(clientUuid, getByClientUuid, pushDraftOrThrowIfUnreachable)
+  /** 沒有作用中的 pinia（純函式環境、單元測試）時視為允許，維持原本行為。 */
+  const isDependencyPushAllowed = (): boolean => {
+    if (!config.blockDependencyPushWhenSyncDisabled) return true
+    if (!getActivePinia()) return true
+    return useSyncSettingsStore().isSyncEnabled(config.module)
+  }
+
+  const resolveServerId = async (clientUuid: string): Promise<number | null> => {
+    const record = await getByClientUuid(clientUuid)
+    if (record && record.serverId == null && !isDependencyPushAllowed()) {
+      const name = (record as { name?: unknown }).name
+      throw new CatalogSyncDisabledError(config.module, typeof name === 'string' ? name : '未命名項目')
+    }
+    return resolveServerIdByClientUuid(clientUuid, getByClientUuid, pushDraftOrThrowIfUnreachable)
+  }
 
   const pushAllPending = async (): Promise<void> => {
     const pending = await tableHelpers.listPending()

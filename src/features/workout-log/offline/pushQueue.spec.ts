@@ -3,6 +3,8 @@ import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AppError } from '@/core/http/errors'
+import { CatalogSyncDisabledError } from '@/offline/mirror/catalogSyncDisabledError'
+import { SystemModuleCode } from '@/core/types'
 import { offlineDb } from '@/offline/storage/db'
 import type { CreateWorkoutLogData } from '../types'
 import { createDraft } from './mirrorRepository'
@@ -138,6 +140,21 @@ describe('workout-log pushQueue', () => {
 
       expect(await pushWorkoutLogDraft(draft)).toBe('skip')
       expect(mocks.create).not.toHaveBeenCalled()
+    })
+
+    it('M-030：依賴的自訂動作尚未同步且動作庫同步已關閉：不建立訓練、不上傳動作，草稿維持待同步', async () => {
+      mocks.resolveExerciseServerId.mockRejectedValue(
+        new CatalogSyncDisabledError(SystemModuleCode.EXERCISE_LIB, '自訂深蹲'),
+      )
+      const draft = await createDraft({
+        ...INPUT,
+        sets: [{ ...INPUT.sets[0]!, exerciseServerId: null, exerciseClientUuid: 'ex-c1' }],
+      })
+
+      expect(await pushWorkoutLogDraft(draft)).toBe('skip')
+
+      expect(mocks.create).not.toHaveBeenCalled()
+      expect((await offlineDb.workoutSessionMirror.get(draft.clientUuid))?.syncStatus).toBe('pending_create')
     })
 
     it('FE-L-SYNC-02：案例 B 補推動作時連不上伺服器，回傳 network-down 讓整批中止', async () => {
@@ -306,6 +323,25 @@ describe('workout-log pushQueue', () => {
         )
       },
     )
+
+    it('M-030：有訓練被未同步動作擋下時，回傳 notice 供手動同步提示，其餘草稿照常推送', async () => {
+      mocks.resolveExerciseServerId.mockRejectedValue(
+        new CatalogSyncDisabledError(SystemModuleCode.EXERCISE_LIB, '自訂深蹲'),
+      )
+      mocks.create.mockResolvedValue({ result: true, data: SERVER_RESPONSE })
+      await createDraft({
+        ...INPUT,
+        sets: [{ ...INPUT.sets[0]!, exerciseServerId: null, exerciseClientUuid: 'ex-c1' }],
+      })
+      const okDraft = await createDraft(INPUT)
+
+      const result = await pushAllPendingWorkoutLogs()
+
+      expect(result.networkDown).toBe(false)
+      expect(result.notice).toContain('「自訂深蹲」')
+      expect(result.notice).toContain('動作庫同步')
+      expect((await offlineDb.workoutSessionMirror.get(okDraft.clientUuid))?.syncStatus).toBe('synced')
+    })
 
     it('沒有待送出草稿時不呼叫任何 API', async () => {
       const result = await pushAllPendingWorkoutLogs()

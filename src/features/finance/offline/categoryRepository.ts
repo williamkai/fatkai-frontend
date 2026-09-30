@@ -185,9 +185,56 @@ function nextSyncStatus(
   return existing.serverId == null ? 'pending_create' : 'pending_update'
 }
 
+/** 本機分類同一層已有相同名稱（M-025）：比照後端 uq_finance_category_user_root／user_child 的鍵
+ *  （父層、名稱、收支類型），避免之後回補或同步時才被後端 409 擋下。 */
+export class DuplicateLocalCategoryNameError extends Error {
+  constructor(name: string) {
+    super(`同一層已有名為「${name}」的分類`)
+    this.name = 'DuplicateLocalCategoryNameError'
+  }
+}
+
+/** 解析輸入或既有列的父層身分：同層比對用父分類的 clientUuid（沒有父層為 null）。 */
+function parentIdentity(
+  parentClientUuid: string | null,
+  parentServerId: number | null,
+  allRecords: FinanceCategoryMirrorRecord[],
+): string | null {
+  if (parentClientUuid) return parentClientUuid
+  if (parentServerId != null) {
+    return allRecords.find((candidate) => candidate.serverId === parentServerId)?.clientUuid ?? null
+  }
+  return null
+}
+
+async function assertNoSameLevelDuplicate(
+  candidate: {
+    name: string
+    categoryType: FinanceCategoryMirrorRecord['categoryType']
+    parentClientUuid: string | null
+    parentServerId: number | null
+  },
+  excludeClientUuid?: string,
+): Promise<void> {
+  const all = await offlineDb.financeCategoryMirror.toArray()
+  const parent = parentIdentity(candidate.parentClientUuid, candidate.parentServerId, all)
+  const name = candidate.name.trim()
+  const duplicate = all.some(
+    (record) =>
+      record.clientUuid !== excludeClientUuid &&
+      !record.isSystem &&
+      record.syncStatus !== 'pending_delete' &&
+      record.categoryType === candidate.categoryType &&
+      record.name.trim() === name &&
+      parentIdentity(record.parentClientUuid, record.parentServerId, all) === parent,
+  )
+  if (duplicate) throw new DuplicateLocalCategoryNameError(name)
+}
+
 export async function createCategory(
   input: OfflineCategoryInput,
 ): Promise<FinanceCategoryMirrorRecord> {
+  await assertNoSameLevelDuplicate(input)
   const now = new Date().toISOString()
   const record: FinanceCategoryMirrorRecord = {
     clientUuid: crypto.randomUUID(),
@@ -208,6 +255,9 @@ export async function updateCategory(
 ): Promise<FinanceCategoryMirrorRecord | null> {
   const existing = await getByClientUuid(clientUuid)
   if (!existing) return null
+  if (patch.name !== undefined && patch.name.trim() !== existing.name.trim()) {
+    await assertNoSameLevelDuplicate({ ...existing, name: patch.name }, clientUuid)
+  }
   const updated: FinanceCategoryMirrorRecord = {
     ...existing,
     name: patch.name ?? existing.name,

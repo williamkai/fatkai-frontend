@@ -32,7 +32,8 @@ export interface UseMirrorSyncPwaGatedConfig<T extends MirrorSyncRecord, S exten
   module: SystemModuleCode
   listPending: () => Promise<T[]>
   setStatus: (clientUuid: string, syncStatus: S) => Promise<void>
-  pushAllPending: () => Promise<{ networkDown: boolean }>
+  /** notice：推送被擋下等需要讓使用者知道的說明，手動同步時以 warning 提示（背景同步不提示） */
+  pushAllPending: () => Promise<{ networkDown: boolean; notice?: string }>
   syncFromServer: () => Promise<void>
 }
 
@@ -91,7 +92,9 @@ export function useMirrorSyncPwaGated<T extends MirrorSyncRecord, S extends stri
       // 蓋掉剛推上去、鏡像裡還沒反映的內容。離線就別白費一次注定失敗的 pull。
       let networkDown = false
       try {
-        networkDown = (await config.pushAllPending()).networkDown
+        const pushResult = await config.pushAllPending()
+        networkDown = pushResult.networkDown
+        if (pushResult.notice) ElMessage.warning(pushResult.notice)
       } catch (error) {
         showComposableApiErrorToast(error, '同步失敗，請稍後再試')
       }

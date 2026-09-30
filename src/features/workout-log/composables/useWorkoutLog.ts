@@ -5,6 +5,7 @@ import { HISTORY_RANGE_MAX_ITEMS, HISTORY_RANGE_PAGE_SIZE } from '@/core/utils/p
 import { offlineDb } from '@/offline/storage/db'
 import { localIdFromClientUuid } from '@/offline/storage/localId'
 import { useIsPwaStandalone } from '@/core/device/useIsPwaStandalone'
+import { CatalogSyncDisabledError } from '@/offline/mirror/catalogSyncDisabledError'
 import { useModuleSyncMode } from '@/offline/mode/useModuleSyncMode'
 import { isServerUnreachable } from '@/core/http/errors'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
@@ -104,6 +105,11 @@ export function recordToItem(record: WorkoutSessionMirrorRecord): WorkoutLogItem
     })),
     updated_at: '',
   }
+}
+
+/** 訓練依賴尚未同步的自訂動作、而動作庫同步已關閉時的提示（M-030） */
+function unsyncedExerciseMessage(error: CatalogSyncDisabledError, outcome: string): string {
+  return `這場訓練用到尚未同步的動作「${error.itemName}」，動作庫同步已關閉，${outcome}；請開啟動作庫同步或改用已同步的動作`
 }
 
 export function useWorkoutLog(): UseWorkoutLogReturn {
@@ -391,6 +397,12 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
       await fetchWorkoutLogs()
       return true
     } catch (error) {
+      if (error instanceof CatalogSyncDisabledError) {
+        // 動作庫同步已關閉，不代為上傳尚未同步的自訂動作（建立動作會產生公開項目）：先存本機草稿並說明（M-030）
+        const ok = await createLocalDraft(data)
+        if (ok) ElMessage.warning(unsyncedExerciseMessage(error, '已先存在本機'))
+        return ok
+      }
       if (isPwaStandalone.value && isServerUnreachable(error)) {
         serverAvailabilityStore.markServerUnavailable()
         const ok = await createLocalDraft(data)
@@ -476,6 +488,10 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
         const ok = await updateLocalDraft(id, data)
         if (ok) ElMessage.warning('目前連不上伺服器，已先存在本機，恢復連線後自動同步')
         return ok
+      }
+      if (error instanceof CatalogSyncDisabledError) {
+        ElMessage.warning(unsyncedExerciseMessage(error, '本次更新未送出'))
+        return false
       }
       showComposableApiErrorToast(error, '更新失敗')
       return false

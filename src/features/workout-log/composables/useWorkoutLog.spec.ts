@@ -6,6 +6,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { offlineDb } from '@/offline/storage/db'
 import { localIdFromClientUuid } from '@/offline/storage/localId'
 import { AppError } from '@/core/http/errors'
+import { SystemModuleCode } from '@/core/types'
+import { CatalogSyncDisabledError } from '@/offline/mirror/catalogSyncDisabledError'
 import type { ExerciseCatalogMirrorRecord } from '@/features/exercise-library/offline/types'
 import type { WorkoutSessionMirrorRecord } from '../offline/types'
 import type { CreateWorkoutLogData, WorkoutLogItem } from '../types'
@@ -511,6 +513,48 @@ describe('useWorkoutLog', () => {
       ...payload,
       sets: [{ exercise_id: 77, weight: 100, reps: 5 }],
     })
+    unmount()
+  })
+
+  it('M-030：動作庫同步已關閉、訓練用到未同步的自訂動作：createLog 改存本機草稿並說明，updateLog 不送出並提示', async () => {
+    const clientUuid = 'exercise-client-uuid-3'
+    const localId = localIdFromClientUuid(clientUuid)
+    mocks.listOffline.mockResolvedValue([
+      {
+        clientUuid,
+        serverId: null,
+        isPublic: true,
+        creatorId: 1,
+        parentId: null,
+        imageUrl: null,
+        syncStatus: 'pending_create',
+        name: '自訂深蹲',
+        part: '腿',
+        exerciseType: null,
+        description: null,
+      },
+    ])
+    mocks.resolveExerciseServerId.mockRejectedValue(
+      new CatalogSyncDisabledError(SystemModuleCode.EXERCISE_LIB, '自訂深蹲'),
+    )
+    const { state, unmount } = mountWorkoutLog()
+    await flushPromises()
+    const payload = {
+      title: '訓練',
+      start_time: '2026-07-25T04:00:00Z',
+      sets: [{ exercise_id: localId, weight: 100, reps: 5 }],
+    }
+
+    await expect(state.createLog(payload)).resolves.toBe(true)
+    expect(mocks.create).not.toHaveBeenCalled()
+    expect(mocks.createOffline).toHaveBeenCalledTimes(1)
+    expect(mocks.warning).toHaveBeenCalledWith(expect.stringContaining('「自訂深蹲」'))
+    expect(mocks.showComposableApiErrorToast).not.toHaveBeenCalled()
+
+    mocks.warning.mockClear()
+    await expect(state.updateLog(9, payload)).resolves.toBe(false)
+    expect(mocks.update).not.toHaveBeenCalled()
+    expect(mocks.warning).toHaveBeenCalledWith(expect.stringContaining('動作庫同步'))
     unmount()
   })
 

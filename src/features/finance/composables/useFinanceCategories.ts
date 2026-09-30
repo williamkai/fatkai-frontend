@@ -6,6 +6,7 @@ import { financeCategoryAPI } from '../api'
 import {
   createCategory as createLocalCategory,
   deleteCategory as deleteLocalCategory,
+  DuplicateLocalCategoryNameError,
   ensureSeeded as ensureLocalCategoriesSeeded,
   findParentRecord,
   hasReferences as localCategoryHasReferences,
@@ -157,15 +158,23 @@ export function useFinanceCategories(
         data.parent_id != null
           ? mirrorRecords.value.find((r) => localIdFromClientUuid(r.clientUuid) === data.parent_id)
           : undefined
-      await createLocalCategory({
-        name: data.name,
-        categoryType: data.category_type,
-        icon: data.icon ?? null,
-        color: data.color ?? null,
-        sortOrder: data.sort_order ?? 0,
-        parentServerId: null,
-        parentClientUuid: parentRecord?.clientUuid ?? null,
-      })
+      try {
+        await createLocalCategory({
+          name: data.name,
+          categoryType: data.category_type,
+          icon: data.icon ?? null,
+          color: data.color ?? null,
+          sortOrder: data.sort_order ?? 0,
+          parentServerId: null,
+          parentClientUuid: parentRecord?.clientUuid ?? null,
+        })
+      } catch (error) {
+        if (error instanceof DuplicateLocalCategoryNameError) {
+          ElMessage.error(error.message)
+          return false
+        }
+        throw error
+      }
       ElMessage.success('分類新增成功（本機儲存，未同步）')
       return true
     }
@@ -202,19 +211,37 @@ export function useFinanceCategories(
   }
 
   const updateCategory = async (id: number, data: UpdateCategoryData): Promise<boolean> => {
-    if (accessMode.isLocalOnly.value) {
+    // 還沒推送過（serverId 為 null：待同步或被後端擋下變成 blocked）的草稿沒有伺服器 id 可打 PATCH，
+    // 一律改本機草稿；編輯後狀態回到待同步，使用者才能修正名稱衝突後重新送出（M-025）。
+    const record =
+      accessMode.shouldReadLocalMirror.value && !accessMode.isLocalOnly.value
+        ? await resolveCategoryRecord(id)
+        : null
+    if (accessMode.isLocalOnly.value || (record && record.serverId == null)) {
       const clientUuid = await resolveClientUuid(id)
       if (!clientUuid) {
         ElMessage.error('找不到該分類')
         return false
       }
-      await updateLocalCategory(clientUuid, {
-        name: data.name,
-        icon: data.icon,
-        color: data.color,
-        sortOrder: data.sort_order,
-      })
-      ElMessage.success('分類更新成功（本機儲存，未同步）')
+      try {
+        await updateLocalCategory(clientUuid, {
+          name: data.name,
+          icon: data.icon,
+          color: data.color,
+          sortOrder: data.sort_order,
+        })
+      } catch (error) {
+        if (error instanceof DuplicateLocalCategoryNameError) {
+          ElMessage.error(error.message)
+          return false
+        }
+        throw error
+      }
+      ElMessage.success(
+        accessMode.isLocalOnly.value
+          ? '分類更新成功（本機儲存，未同步）'
+          : '分類已更新（本機儲存，稍後同步）',
+      )
       return true
     }
 

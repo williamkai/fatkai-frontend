@@ -242,6 +242,14 @@ export function sumBalanceAfterLastBody(daily: InsightsDailyPoint[], lastBodyDat
   return total
 }
 
+/** 對齊 `_has_unknown_extension_intake`：延伸區（day > lastBodyDate）是否有任何一天沒有可用攝取 */
+export function hasUnknownExtensionIntake(
+  daily: InsightsDailyPoint[],
+  lastBodyDate: string,
+): boolean {
+  return daily.some((point) => point.target_date > lastBodyDate && point.consumed_kcal === null)
+}
+
 /** 對齊 `_projected_weight_from_balance`：錨定體重 + 熱量差換算體重變化（7700 kcal/kg） */
 export function projectedWeightFromBalance(anchorWeight: number, balanceKcal: number): number {
   return roundHalfUp(anchorWeight + balanceKcal / KCAL_PER_KG_FAT, 2)
@@ -292,10 +300,13 @@ export function accumulateDayBalance(
   let projectedWeightKg: number | null = null
   if (ctx.window.canComputeEnergy) {
     if (lastBodyDate !== null && day > lastBodyDate && ctx.lastMeasuredWeight !== null) {
-      projectedWeightKg = projectedWeightFromBalance(
-        ctx.lastMeasuredWeight,
-        nextCumBalanceAfterLastBody,
-      )
+      // 延伸區該日沒有可用攝取：未知攝取不可當成零熱量差，不輸出投影（對齊後端 L-072）
+      if (consumedKcal !== null) {
+        projectedWeightKg = projectedWeightFromBalance(
+          ctx.lastMeasuredWeight,
+          nextCumBalanceAfterLastBody,
+        )
+      }
     } else if (ctx.startWeight !== null) {
       projectedWeightKg = projectedWeightFromBalance(ctx.startWeight, nextCumBalanceVsMaintenance)
     }
@@ -509,10 +520,12 @@ export function summarizeWeight(
   if (!first || !last) return null
 
   const lastMeasured = last.weight
-  const projectedWeight =
-    window.daysAfterLastBody > 0
-      ? projectedWeightFromBalance(lastMeasured, sumBalanceAfterLastBody(daily, last.recordDate))
-      : lastMeasured
+  let projectedWeight: number | null = lastMeasured
+  if (window.daysAfterLastBody > 0) {
+    projectedWeight = hasUnknownExtensionIntake(daily, last.recordDate)
+      ? null // 延伸區有攝取未知的日子：不輸出數值投影（對齊後端 L-072）
+      : projectedWeightFromBalance(lastMeasured, sumBalanceAfterLastBody(daily, last.recordDate))
+  }
 
   const measuredSpanDays = getInclusiveCalendarDaySpan(first.recordDate, last.recordDate) - 1
   const fullSpanDays = getInclusiveCalendarDaySpan(first.recordDate, window.effectiveEnd) - 1
@@ -524,7 +537,8 @@ export function summarizeWeight(
     last_measured_weight_kg: last.weight,
     measured_change_kg: roundHalfUp(last.weight - first.weight, 2),
     projected_weight_kg: projectedWeight,
-    projected_change_kg: roundHalfUp(projectedWeight - first.weight, 2),
+    projected_change_kg:
+      projectedWeight === null ? null : roundHalfUp(projectedWeight - first.weight, 2),
     measured_span_days: measuredSpanDays,
     full_span_days: fullSpanDays,
   }
@@ -811,26 +825,30 @@ export function buildProgressRatio(
   goalType: BodyGoalType,
   targetWeightKg: number,
   weight: InsightsWeightSummary,
+  projectedWeightKg: number,
 ): number | null {
   if (goalType === 'cut' && weight.start_weight_kg > targetWeightKg) {
     const denom = weight.start_weight_kg - targetWeightKg
-    return roundHalfUp((weight.start_weight_kg - weight.projected_weight_kg) / denom, 4)
+    return roundHalfUp((weight.start_weight_kg - projectedWeightKg) / denom, 4)
   }
   if (goalType === 'bulk' && weight.start_weight_kg < targetWeightKg) {
     const denom = targetWeightKg - weight.start_weight_kg
-    return roundHalfUp((weight.projected_weight_kg - weight.start_weight_kg) / denom, 4)
+    return roundHalfUp((projectedWeightKg - weight.start_weight_kg) / denom, 4)
   }
   return null
 }
 
 /** 對齊 `_build_rates`：實測與能量推估兩軌的週變化率（kg/週），未四捨五入的原始值 */
-export function buildRates(weight: InsightsWeightSummary): [number | null, number | null] {
+export function buildRates(
+  weight: InsightsWeightSummary,
+  projectedChangeKg: number,
+): [number | null, number | null] {
   const rateWeight =
     weight.measured_span_days > 0
       ? weight.measured_change_kg / (weight.measured_span_days / 7)
       : null
   const rateEnergy =
-    weight.full_span_days > 0 ? weight.projected_change_kg / (weight.full_span_days / 7) : null
+    weight.full_span_days > 0 ? projectedChangeKg / (weight.full_span_days / 7) : null
   return [rateWeight, rateEnergy]
 }
 
@@ -906,18 +924,21 @@ export function buildGoalProjectionExtension(
 
 /**
  * 對齊 `_build_goal_progress`：目標體重進度、週變化率、預估達標週數／日期。
- * 前提：profile 有 targetWeightKg 且 weight 摘要可算。
+ * 前提：profile 有 targetWeightKg 且 weight 摘要可算。延伸區攝取未知、體重無投影時回傳 null（L-072）。
  */
 export function buildGoalProgress(
   goalType: BodyGoalType,
   targetWeightKg: number,
   weight: InsightsWeightSummary,
   window: EffectiveWindow,
-): InsightsGoalProgress {
-  const remaining = remainingKg(goalType, targetWeightKg, weight.projected_weight_kg)
-  const status = goalStatus(goalType, targetWeightKg, weight.projected_weight_kg)
-  const progressRatio = buildProgressRatio(goalType, targetWeightKg, weight)
-  const [rateWeight, rateEnergy] = buildRates(weight)
+): InsightsGoalProgress | null {
+  const projectedWeightKg = weight.projected_weight_kg
+  const projectedChangeKg = weight.projected_change_kg
+  if (projectedWeightKg === null || projectedChangeKg === null) return null
+  const remaining = remainingKg(goalType, targetWeightKg, projectedWeightKg)
+  const status = goalStatus(goalType, targetWeightKg, projectedWeightKg)
+  const progressRatio = buildProgressRatio(goalType, targetWeightKg, weight, projectedWeightKg)
+  const [rateWeight, rateEnergy] = buildRates(weight, projectedChangeKg)
 
   const [etaWeeksWeight, etaWeeksEnergy, etaDateFromWeight, etaDateFromEnergy] = buildEta(
     goalType,
@@ -925,7 +946,7 @@ export function buildGoalProgress(
     rateWeight,
     rateEnergy,
     status,
-    weight.projected_weight_kg,
+    projectedWeightKg,
     targetWeightKg,
     window.effectiveEnd,
   )
@@ -934,7 +955,7 @@ export function buildGoalProgress(
     targetWeightKg,
     status,
     rateEnergy,
-    weight.projected_weight_kg,
+    projectedWeightKg,
     window,
     etaDateFromWeight,
     etaDateFromEnergy,
@@ -945,7 +966,7 @@ export function buildGoalProgress(
     target_weight_kg: targetWeightKg,
     start_weight_kg: weight.start_weight_kg,
     last_measured_weight_kg: weight.last_measured_weight_kg,
-    projected_weight_kg: weight.projected_weight_kg,
+    projected_weight_kg: projectedWeightKg,
     remaining_kg: remaining,
     progress_ratio: progressRatio,
     rate_from_weight_kg_per_week: rateWeight !== null ? roundHalfUp(rateWeight, 4) : null,
