@@ -12,11 +12,13 @@ import type {
   WorkoutSyncStatus,
 } from './types'
 
+/** 帶入 clientUuid 時以同一個主鍵覆寫（put），同一次建立重送不會多出第二筆草稿（L-091） */
 export async function createDraft(
   input: OfflineWorkoutSessionInput,
+  clientUuid: string = crypto.randomUUID(),
 ): Promise<WorkoutSessionMirrorRecord> {
   const record: WorkoutSessionMirrorRecord = {
-    clientUuid: crypto.randomUUID(),
+    clientUuid,
     serverId: null,
     syncStatus: 'pending_create',
     ...input,

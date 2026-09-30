@@ -196,7 +196,15 @@ export function useDietLog(): UseDietLogReturn {
     )
   }
 
-  const createBatchLog = async (data: BatchCreateDietLogData): Promise<boolean> => {
+  const createBatchLog = async (input: BatchCreateDietLogData): Promise<boolean> => {
+    // 每筆都帶 client_uuid：線上送出、離線降級與使用者重試共用同一組，後端才能逐筆冪等去重（L-087）
+    const data: BatchCreateDietLogData = {
+      ...input,
+      items: input.items.map((item) => ({
+        ...item,
+        client_uuid: item.client_uuid ?? crypto.randomUUID(),
+      })),
+    }
     if (data.items.length === 0) {
       ElMessage.warning('請至少加入一筆食物')
       return false
@@ -227,6 +235,7 @@ export function useDietLog(): UseDietLogReturn {
             mealType: item.meal_type,
             servingCount: item.serving_count,
             food,
+            clientUuid: item.client_uuid,
           })
           createdDraftIds.push(draftId)
         }

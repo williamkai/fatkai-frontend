@@ -303,6 +303,59 @@ describe('useWorkoutLog', () => {
     unmount()
   })
 
+  it('L-083：新增失敗後在同一個表單重試，沿用同一個 client_uuid；成功或重新開啟才換新', async () => {
+    mocks.create
+      .mockRejectedValueOnce(new Error('response lost'))
+      .mockResolvedValueOnce({ result: true, data: createLog() })
+      .mockResolvedValueOnce({ result: true, data: createLog() })
+    const { state, unmount } = mountWorkoutLog()
+    await flushPromises()
+    state.startWorkout()
+
+    await state.handleSessionSubmit(createPayload()) // 失敗：表單維持開啟
+    await state.handleSessionSubmit(createPayload()) // 重試成功
+    state.startWorkout() // 重新開啟新表單
+    await state.handleSessionSubmit(createPayload())
+
+    const [first, retry, next] = mocks.create.mock.calls.map(
+      (call) => (call[0] as CreateWorkoutLogData).client_uuid,
+    )
+    expect(first).toEqual(expect.any(String))
+    expect(retry).toBe(first)
+    expect(next).toEqual(expect.any(String))
+    expect(next).not.toBe(first)
+    unmount()
+  })
+
+  it('L-083：線上送出連不上伺服器降級成本機草稿時，草稿沿用同一個 client_uuid', async () => {
+    mocks.create.mockRejectedValueOnce(
+      new AppError({ message: '無法連線到伺服器', code: 'UNKNOWN', status: 0, handled: true }),
+    )
+    const { state, unmount } = mountWorkoutLog()
+    await flushPromises()
+
+    await state.createLog(createPayload())
+
+    const sentUuid = (mocks.create.mock.calls[0]?.[0] as CreateWorkoutLogData).client_uuid
+    expect(sentUuid).toEqual(expect.any(String))
+    expect(mocks.createOffline).toHaveBeenCalledWith(expect.anything(), sentUuid)
+    unmount()
+  })
+
+  it('L-091：本機草稿寫入失敗時顯示錯誤並回傳 false', async () => {
+    mocks.shouldUseOnlinePath.value = false
+    const error = new Error('IndexedDB quota')
+    mocks.createOffline.mockRejectedValueOnce(error)
+    const { state, unmount } = mountWorkoutLog()
+    await flushPromises()
+
+    await expect(state.createLog(createPayload())).resolves.toBe(false)
+
+    expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(error, '本機儲存失敗')
+    expect(mocks.success).not.toHaveBeenCalled()
+    unmount()
+  })
+
   it('M-006：舊場次送出等待期間使用者關閉並開了新場次，舊送出成功不能把新場次的 Manager 關掉', async () => {
     const deferred = createDeferred<unknown>()
     mocks.create.mockReturnValue(deferred.promise)
@@ -449,6 +502,7 @@ describe('useWorkoutLog', () => {
     await expect(state.createLog(payload)).resolves.toBe(true)
     expect(mocks.create).toHaveBeenCalledWith({
       ...payload,
+      client_uuid: expect.any(String),
       sets: [{ exercise_id: 77, weight: 100, reps: 5 }],
     })
 
@@ -752,6 +806,7 @@ describe('useWorkoutLog（本機優先分支：shouldUseLocalMirror = true）', 
           }),
         ],
       }),
+      expect.any(String),
     )
     expect(mocks.create).not.toHaveBeenCalled()
     unmount()
@@ -789,6 +844,7 @@ describe('useWorkoutLog（本機優先分支：shouldUseLocalMirror = true）', 
           expect.objectContaining({ exerciseServerId: null, exerciseClientUuid: 'ex-custom' }),
         ],
       }),
+      expect.any(String),
     )
     unmount()
   })

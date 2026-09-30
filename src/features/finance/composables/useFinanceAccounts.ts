@@ -14,7 +14,7 @@ import {
   upsertFromServer,
 } from '../offline/accountRepository'
 import { deleteGoalsLinkedToAccount as deleteLocalGoalsLinkedToAccount } from '../offline/goalRepository'
-import { toMirrorRecord } from '../offline/pullSync'
+import { syncGoalFromServer, toMirrorRecord } from '../offline/pullSync'
 import { localIdFromClientUuid } from '@/offline/storage/localId'
 import type { FinanceAccountMirrorRecord } from '../offline/types'
 import type {
@@ -347,6 +347,13 @@ export function useFinanceAccounts(options?: UseFinanceAccountsOptions): UseFina
       if (accessMode.shouldReadLocalMirror.value) {
         const clientUuid = await resolveClientUuid(id)
         if (clientUuid) await setClosedFromServer(clientUuid, true)
+        // 後端關帳會連動軟刪綁定此帳戶的 active／completed Goal（回傳 deleted_at tombstone）；
+        // 立刻拉一次 Goal，避免舊目標留在清單直到下次背景 pull（L-085）。失敗不影響關帳結果。
+        try {
+          await syncGoalFromServer()
+        } catch (syncError) {
+          console.warn('[useFinanceAccounts] 關帳後同步 Goal 失敗，稍後背景同步會補上', syncError)
+        }
       }
       await fetchData()
       return true

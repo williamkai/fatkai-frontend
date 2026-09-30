@@ -24,6 +24,8 @@ export interface UseDietLogSyncReturn extends UseMirrorSyncPwaGatedReturn<DietLo
     mealType: MealType
     servingCount: number
     food: FoodCatalogMirrorRecord
+    /** 指定時草稿沿用此 UUID（同一筆紀錄重送不會產生第二筆草稿） */
+    clientUuid?: string
   }) => Promise<string>
   updateOffline: (
     clientUuid: string,
@@ -51,6 +53,7 @@ export function useDietLogSync(): UseDietLogSyncReturn {
     mealType,
     servingCount,
     food,
+    clientUuid,
   }) => {
     const nutrients = calculateOfflineDietNutrients(food, servingCount)
     const input: OfflineDietLogInput = {
@@ -64,7 +67,7 @@ export function useDietLogSync(): UseDietLogSyncReturn {
       snapshotUnit: food.servingUnit,
       ...nutrients,
     }
-    const draft = await createDraft(input)
+    const draft = await createDraft(input, clientUuid)
     try {
       await base.refreshDrafts()
     } catch (error) {

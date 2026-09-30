@@ -355,6 +355,7 @@ export function useDietLogManagerFlow(
         serving_count: item.serving_count,
         meal_type: activeMealType.value,
         record_at: item.record_at,
+        client_uuid: item.client_uuid,
       }))
 
       const success = await createBatchLog({ items: submitItems })

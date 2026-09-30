@@ -9,9 +9,13 @@ import { createMirrorTableHelpers } from '@/offline/mirror/createMirrorTableHelp
 
 import type { DietLogMirrorRecord, DietLogSyncStatus, OfflineDietLogInput } from './types'
 
-export async function createDraft(input: OfflineDietLogInput): Promise<DietLogMirrorRecord> {
+/** 帶入 clientUuid 時以同一個主鍵覆寫（put），同一筆紀錄重送不會多出第二筆草稿（L-087） */
+export async function createDraft(
+  input: OfflineDietLogInput,
+  clientUuid: string = crypto.randomUUID(),
+): Promise<DietLogMirrorRecord> {
   const record: DietLogMirrorRecord = {
-    clientUuid: crypto.randomUUID(),
+    clientUuid,
     serverId: null,
     syncStatus: 'pending_create',
     ...input,

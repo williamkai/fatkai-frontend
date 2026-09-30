@@ -6,7 +6,24 @@ import { AppError, isServerUnreachable } from '@/core/http/errors'
 
 import { bodyMetricAPI } from '../api'
 import { listPending, markSynced, removeRecord, setDraftStatus } from './mirrorRepository'
+import type { BodyMetricItem } from '../types'
 import type { BodyMetricMirrorRecord } from './types'
+
+/** 伺服器回應是權威資料：量測欄位（可能由舊紀錄繼承）與代謝快照整筆套用回鏡像（L-086） */
+function toMarkSyncedInput(data: BodyMetricItem): Parameters<typeof markSynced>[1] {
+  return {
+    serverId: data.id,
+    weight: data.weight,
+    height: data.height,
+    bodyFat: data.body_fat,
+    activityLevel: data.activity_level,
+    bmr: data.bmr,
+    tdee: data.tdee,
+    targetCalories: data.target_calories,
+    goalType: data.goal_type,
+    calorieOffset: data.calorie_offset,
+  }
+}
 
 export type BodyMetricPushOutcome = 'ok' | 'skip' | 'network-down'
 
@@ -24,14 +41,7 @@ export async function pushBodyMetricDraft(
         client_uuid: draft.clientUuid,
       })
       if (!res.result || !res.data) return 'skip'
-      await markSynced(draft.clientUuid, {
-        serverId: res.data.id,
-        bmr: res.data.bmr,
-        tdee: res.data.tdee,
-        targetCalories: res.data.target_calories,
-        goalType: res.data.goal_type,
-        calorieOffset: res.data.calorie_offset,
-      })
+      await markSynced(draft.clientUuid, toMarkSyncedInput(res.data))
       return 'ok'
     }
 
@@ -44,14 +54,7 @@ export async function pushBodyMetricDraft(
         activity_level: draft.activityLevel ?? undefined,
       })
       if (!res.result || !res.data) return 'skip'
-      await markSynced(draft.clientUuid, {
-        serverId: res.data.id,
-        bmr: res.data.bmr,
-        tdee: res.data.tdee,
-        targetCalories: res.data.target_calories,
-        goalType: res.data.goal_type,
-        calorieOffset: res.data.calorie_offset,
-      })
+      await markSynced(draft.clientUuid, toMarkSyncedInput(res.data))
       return 'ok'
     }
 

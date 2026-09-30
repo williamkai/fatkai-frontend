@@ -10,7 +10,7 @@ import { AppError } from '@/core/http/errors'
 import { SystemModuleCode } from '@/core/types'
 import type { FoodCatalogMirrorRecord } from '@/features/food-library/offline/types'
 import type { DietLogMirrorRecord } from '../offline/types'
-import type { DailyDietDashboard, DietLogItem } from '../types'
+import type { BatchCreateDietLogData, DailyDietDashboard, DietLogItem } from '../types'
 import { useDietLog, type UseDietLogReturn } from './useDietLog'
 
 const mocks = vi.hoisted(() => ({
@@ -362,6 +362,30 @@ describe('useDietLog', () => {
     unmount()
   })
 
+  it('L-087：批次每筆都帶 client_uuid；連不上伺服器降級草稿時沿用同一組，basket 項目已有的 UUID 不被覆寫', async () => {
+    const record = { clientUuid: 'food-client-uuid-1', serverId: 10, name: '雞胸肉' }
+    mocks.listOffline.mockResolvedValue([record])
+    mocks.createBatch.mockRejectedValueOnce(
+      new AppError({ message: '無法連線到伺服器', code: 'UNKNOWN', status: 0, handled: true }),
+    )
+    const { state, unmount } = mountDietLog()
+    await flushPromises()
+
+    await state.createBatchLog({
+      items: [
+        { food_item_id: 10, serving_count: 1, meal_type: 'breakfast', client_uuid: 'basket-uuid-1' },
+        { food_item_id: 10, serving_count: 2, meal_type: 'breakfast' },
+      ],
+    })
+
+    const sent = (mocks.createBatch.mock.calls[0]?.[0] as BatchCreateDietLogData).items
+    expect(sent[0]?.client_uuid).toBe('basket-uuid-1')
+    expect(sent[1]?.client_uuid).toEqual(expect.any(String))
+    const draftUuids = mocks.createOffline.mock.calls.map((call) => call[0].clientUuid)
+    expect(draftUuids).toEqual(sent.map((item) => item.client_uuid))
+    unmount()
+  })
+
   it('非 PWA 裝置：連不上伺服器時不 fallback 寫本機，維持顯示錯誤', async () => {
     isPwaStandaloneRef.value = false
     mocks.createBatch.mockRejectedValueOnce(
@@ -420,7 +444,14 @@ describe('useDietLog', () => {
     expect(ok).toBe(true)
     expect(mocks.resolveFoodServerId).toHaveBeenCalledWith(clientUuid)
     expect(mocks.createBatch).toHaveBeenCalledWith({
-      items: [{ food_item_id: 88, serving_count: 1, meal_type: 'breakfast' }],
+      items: [
+        {
+          food_item_id: 88,
+          serving_count: 1,
+          meal_type: 'breakfast',
+          client_uuid: expect.any(String),
+        },
+      ],
     })
     unmount()
   })

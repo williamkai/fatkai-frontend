@@ -141,11 +141,36 @@ describe('AccountFormDialog', () => {
           credit_limit: '80000',
           billing_day: 5,
           payment_due_day: 20,
-          default_payment_account_id: null,
         },
       },
       9,
     ])
+  })
+
+  it('L-082：編輯信用卡帳戶時未修改預設繳款帳戶，payload 不帶 default_payment_account_id（避免清掉伺服器值）', async () => {
+    const account = createFinanceAccount({
+      id: 9,
+      account_type: 'credit_card',
+      account_nature: 'liability',
+      credit_card_settings: {
+        id: 1,
+        credit_limit: 50000,
+        billing_day: 5,
+        payment_due_day: 20,
+        default_payment_account_id: 33,
+      },
+    })
+    const wrapper = mountDialog({ modelValue: true, editData: account })
+    formModel(wrapper).note = '只改備註'
+    await wrapper.get('[data-test="confirm"]').trigger('click')
+
+    const [payload] = wrapper.emitted('submit')?.[0] ?? []
+    expect(payload).toEqual({
+      name: account.name,
+      note: '只改備註',
+      credit_card_settings: { credit_limit: '50000', billing_day: 5, payment_due_day: 20 },
+    })
+    expect(payload).not.toHaveProperty('credit_card_settings.default_payment_account_id')
   })
 
   it('編輯尚未建立 settings 的信用卡帳戶時，顯示空白表單供補填', () => {

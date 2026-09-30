@@ -117,6 +117,10 @@ describe('mirrorRepository', () => {
 
     await markSynced(draft.clientUuid, {
       serverId: 99,
+      weight: 70,
+      height: 175,
+      bodyFat: 18,
+      activityLevel: ActivityLevel.MODERATE,
       bmr: 1650,
       tdee: 2500,
       targetCalories: 2000,

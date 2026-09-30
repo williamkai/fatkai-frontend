@@ -183,6 +183,19 @@ describe('useWorkoutLogSync', () => {
     mocks.resolveExerciseServerId.mockResolvedValue(30)
   })
 
+  it('L-091：帶同一個 clientUuid 重送 createOffline 只會有一筆草稿', async () => {
+    const { state, unmount } = mountSync()
+    await flushPromises()
+
+    await state.createOffline(INPUT_CASE_A, 'fixed-client-uuid')
+    await state.createOffline(INPUT_CASE_A, 'fixed-client-uuid')
+    await flushPromises()
+
+    const rows = await offlineDb.workoutSessionMirror.toArray()
+    expect(rows.map((row) => row.clientUuid)).toEqual(['fixed-client-uuid'])
+    unmount()
+  })
+
   it('createOffline 寫入本機草稿，同步成功後原地標成 synced（不刪除），並觸發 pull sync', async () => {
     const { state, unmount } = mountSync()
     await flushPromises()

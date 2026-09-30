@@ -43,6 +43,7 @@ function accountMirrorRow(
 }
 
 const mocks = vi.hoisted(() => ({
+  syncGoalFromServer: vi.fn(),
   close: vi.fn(),
   create: vi.fn(),
   error: vi.fn(),
@@ -77,6 +78,11 @@ vi.mock('../api', () => ({
     partition: mocks.partition,
     update: mocks.update,
   },
+}))
+
+vi.mock('../offline/pullSync', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../offline/pullSync')>()),
+  syncGoalFromServer: mocks.syncGoalFromServer,
 }))
 
 vi.mock('@/core/ui/appErrorFeedback', () => ({
@@ -142,6 +148,7 @@ describe('useFinanceAccounts', () => {
     } as never)
     useSyncSettingsStore().setSyncEnabled(SystemModuleCode.FINANCE, true)
     mocks.close.mockResolvedValue({ result: true, data: undefined })
+    mocks.syncGoalFromServer.mockResolvedValue(undefined)
     mocks.create.mockResolvedValue({ result: true, data: createFinanceAccount() })
     mocks.fetchData.mockResolvedValue(undefined)
     mocks.partition.mockResolvedValue({ result: true, data: createFinanceAccount() })
@@ -371,6 +378,20 @@ describe('useFinanceAccounts（已同步 + 本地優先讀取偏好開啟，例�
       ).resolves.toBe(true)
 
       expect(mocks.close).toHaveBeenCalledWith(9, { transfer_to_account_id: 12 })
+      unmount()
+    })
+
+    it('L-085：鏡像模式關帳成功後立刻拉一次 Goal；拉取失敗不影響關帳結果', async () => {
+      await offlineDb.financeAccountMirror.put(accountMirrorRow({ clientUuid: 'c-9', serverId: 9 }))
+      mocks.close.mockResolvedValue({ result: true, data: null })
+      const { state, unmount } = mountFinanceAccounts()
+
+      await expect(state.closeAccount(localIdFromClientUuid('c-9'))).resolves.toBe(true)
+      expect(mocks.syncGoalFromServer).toHaveBeenCalledTimes(1)
+
+      await offlineDb.financeAccountMirror.put(accountMirrorRow({ clientUuid: 'c-10', serverId: 10 }))
+      mocks.syncGoalFromServer.mockRejectedValueOnce(new Error('goal sync down'))
+      await expect(state.closeAccount(localIdFromClientUuid('c-10'))).resolves.toBe(true)
       unmount()
     })
 

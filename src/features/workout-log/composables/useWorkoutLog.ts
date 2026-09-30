@@ -349,12 +349,19 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
 
   /** 離線分支與「線上直送失敗時降級」共用 */
   const createLocalDraft = async (data: CreateWorkoutLogData): Promise<boolean> => {
-    const offlineInput = await toOfflineInput(data)
-    await workoutSync.createOffline(offlineInput)
-    return true
+    try {
+      const offlineInput = await toOfflineInput(data)
+      await workoutSync.createOffline(offlineInput, data.client_uuid)
+      return true
+    } catch (error) {
+      showComposableApiErrorToast(error, '本機儲存失敗')
+      return false
+    }
   }
 
-  const createLog = async (data: CreateWorkoutLogData): Promise<boolean> => {
+  const createLog = async (input: CreateWorkoutLogData): Promise<boolean> => {
+    // 同一次建立的線上送出、離線降級與使用者重試必須共用同一個 client_uuid（L-083、L-091）
+    const data: CreateWorkoutLogData = { ...input, client_uuid: input.client_uuid ?? crypto.randomUUID() }
     if (!workoutSync.shouldUseOnlinePath.value) {
       const ok = await createLocalDraft(data)
       if (ok) ElMessage.success('訓練紀錄已儲存（本機儲存，未同步）')
@@ -558,10 +565,13 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
   // Manager 是共用、持續掛載的：每次開啟／關閉都算一個新的「場次世代」。送出等待期間若世代變了
   // （使用者關閉並開了新場次），舊送出的結果不能關掉新場次的表單（M-006）
   let sessionGeneration = 0
+  // 「新增」表單每次開啟對應一個穩定的 client_uuid：送出失敗後按重試仍是同一筆，成功或重新開啟才換新（L-083）
+  let pendingCreateClientUuid: string | null = null
   watch(
     isSessionManagerOpen,
     () => {
       sessionGeneration += 1
+      pendingCreateClientUuid = null
     },
     { flush: 'sync' }, // 同步計數：送出當下擷取的世代必須已包含剛剛的開啟動作
   )
@@ -576,7 +586,9 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
       if (editingLog.value) {
         isSuccess = await updateLog(editingLog.value.id, data)
       } else {
-        isSuccess = await createLog(data)
+        pendingCreateClientUuid ??= crypto.randomUUID()
+        isSuccess = await createLog({ ...data, client_uuid: pendingCreateClientUuid })
+        if (isSuccess) pendingCreateClientUuid = null
       }
 
       if (!isSuccess) return

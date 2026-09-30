@@ -34,6 +34,11 @@ const INPUT: OfflineBodyMetricInput = {
 
 const SERVER_RESPONSE = {
   id: 1,
+  record_date: '2026-07-31',
+  weight: 70,
+  height: 175,
+  body_fat: 18,
+  activity_level: ActivityLevel.MODERATE,
   bmr: 1650,
   tdee: 2550,
   goal_type: 'cut',
@@ -81,6 +86,29 @@ describe('body-metric pushQueue', () => {
       expect(stored?.syncStatus).toBe('synced')
       expect(stored?.serverId).toBe(1)
       expect(stored?.targetCalories).toBe(2050)
+    })
+
+    it('L-086：離線建立省略 height／activity_level 時，push 成功後套用後端繼承並回傳的權威值', async () => {
+      mocks.create.mockResolvedValue({
+        result: true,
+        data: {
+          ...SERVER_RESPONSE,
+          weight: 69.5,
+          height: 172,
+          activity_level: ActivityLevel.LIGHT,
+        },
+      })
+      const draft = await createDraft({ ...INPUT, height: null, activityLevel: null }, null)
+
+      expect(await pushBodyMetricDraft(draft)).toBe('ok')
+      const stored = await offlineDb.bodyMetricMirror.get(draft.clientUuid)
+      expect(stored).toMatchObject({
+        syncStatus: 'synced',
+        weight: 69.5,
+        height: 172,
+        activityLevel: ActivityLevel.LIGHT,
+        bodyFat: 18,
+      })
     })
 
     it('result:false 回傳 skip，不拋例外', async () => {

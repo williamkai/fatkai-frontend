@@ -95,6 +95,11 @@ export async function markSynced(
   clientUuid: string,
   server: {
     serverId: number
+    /** 後端會繼承舊紀錄的 height／activity_level 並重算快照，回應的量測欄位才是權威值（L-086） */
+    weight: number
+    height: number | null
+    bodyFat: number | null
+    activityLevel: BodyMetricMirrorRecord['activityLevel']
     bmr: number | null
     tdee: number | null
     targetCalories: number | null
@@ -104,6 +109,10 @@ export async function markSynced(
 ): Promise<void> {
   await offlineDb.bodyMetricMirror.update(clientUuid, {
     serverId: server.serverId,
+    weight: server.weight,
+    height: server.height,
+    bodyFat: server.bodyFat,
+    activityLevel: server.activityLevel,
     bmr: server.bmr,
     tdee: server.tdee,
     targetCalories: server.targetCalories,

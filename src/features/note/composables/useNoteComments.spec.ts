@@ -288,6 +288,62 @@ describe('useNoteComments', () => {
     unmount()
   })
 
+  it('L-090：等待 REST snapshot 期間收到即時事件，過期 snapshot 不套用並重抓，不會把事件造成的變更蓋回舊狀態', async () => {
+    const staleSnapshot = [{ comment: createComment({ id: 1, content: '舊內容' }), replies: [] }]
+    const freshSnapshot = [{ comment: createComment({ id: 1, content: '新內容' }), replies: [] }]
+    let resolveStale: (value: unknown) => void = () => {}
+    mocks.commentList
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveStale = resolve
+          }),
+      )
+      .mockResolvedValueOnce({ result: true, data: { items: freshSnapshot, total: 1 } })
+    const { state, unmount } = mountNoteComments()
+    await flushPromises() // 初次 fetchComments 已送出，snapshot 尚未回來
+
+    MockWebSocket.instances[0]!.triggerMessage({
+      event: 'comment_updated',
+      data: {
+        id: 1,
+        note_id: 10,
+        content: '新內容',
+        is_deleted: false,
+        updated_at: '2026-08-02T00:00:00Z',
+      },
+    })
+    resolveStale({ result: true, data: { items: staleSnapshot, total: 1 } })
+    await flushPromises()
+
+    expect(mocks.commentList).toHaveBeenCalledTimes(2)
+    expect(state.threads.value[0]?.comment.content).toBe('新內容')
+    expect(state.isLoading.value).toBe(false)
+    unmount()
+  })
+
+  it('L-090：即時事件持續打斷 snapshot 時，重抓次數有上限，之後接受當次結果', async () => {
+    const snapshot = [{ comment: createComment({ id: 1 }), replies: [] }]
+    mocks.commentList.mockResolvedValueOnce({ result: true, data: { items: [], total: 0 } })
+    const { state, unmount } = mountNoteComments()
+    await flushPromises() // 掛載時的初次 fetch 與 socket 建立完成
+    mocks.commentList.mockClear()
+    mocks.commentList.mockImplementation(async () => {
+      MockWebSocket.instances[0]!.triggerMessage({
+        event: 'comment_updated',
+        data: { id: 99, note_id: 10, content: 'x', is_deleted: false, updated_at: '2026-08-02T00:00:00Z' },
+      })
+      return { result: true, data: { items: snapshot, total: 1 } }
+    })
+
+    await state.fetchComments()
+
+    expect(mocks.commentList).toHaveBeenCalledTimes(4) // 1 次初抓 + 3 次重抓
+    expect(state.threads.value).toEqual(snapshot)
+    expect(state.isLoading.value).toBe(false)
+    unmount()
+  })
+
   it('comment_updated／comment_deleted 推播會就地更新目前頁面已載入的留言內容', async () => {
     const original = createComment({ id: 400, content: '原始內容' })
     mocks.commentList.mockResolvedValue({
