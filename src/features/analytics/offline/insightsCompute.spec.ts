@@ -798,7 +798,11 @@ describe('L-072：延伸區攝取未知時不輸出投影', () => {
   })
 
   it('buildGoalProgress：weight 無投影時回傳 null', () => {
-    const weight = { ...summarizeWeightFixture(), projected_weight_kg: null, projected_change_kg: null }
+    const weight = {
+      ...summarizeWeightFixture(),
+      projected_weight_kg: null,
+      projected_change_kg: null,
+    }
     const window = {
       ...resolveEffectiveWindow('2026-07-01', '2026-07-15', []),
       effectiveEnd: '2026-07-15',
@@ -1042,6 +1046,50 @@ describe('buildTdeeCalibration', () => {
     expect(calibration?.locf_bmr_kcal).toBe(1600)
     // recordedDays=9, measuredSpanDays=9 → coverage=1.0；recordedDays<14 所以不到 high，medium 門檻 recordedDays>=7 且 coverage>=0.5 成立
     expect(calibration?.confidence).toBe('medium')
+  })
+})
+
+describe('buildTdeeCalibration：熱量目標 offset（對齊後端 S2）', () => {
+  it('公式準確且有 −500 offset 時，差異為 0，不誤判為高於公式', () => {
+    const window = {
+      ...resolveEffectiveWindow('2026-07-01', '2026-07-10', []),
+      canCompareWeight: true,
+    }
+    const weight = {
+      ...summarizeWeightFixture(),
+      first_body_date: '2026-07-01',
+      last_body_date: '2026-07-10',
+      measured_change_kg: 0,
+      measured_span_days: 9,
+    }
+    // 公式 TDEE 2500、目標 2000（offset −500），實際吃 2500 且體重不變 → 實際消耗 = 公式
+    const daily = Array.from({ length: 9 }, (_, i) =>
+      dailyPoint({
+        target_date: `2026-07-0${i + 1}`,
+        target_kcal: 2000,
+        formula_tdee_kcal: 2500,
+        consumed_kcal: 2500,
+        consumed_source: 'recorded' as const,
+      }),
+    )
+    const locf = new Map([
+      [
+        '2026-07-10',
+        {
+          targetKcal: 2000,
+          formulaTdeeKcal: 2500,
+          targetBodyRecordDate: '2026-07-10',
+          bmrKcal: 1600,
+        },
+      ],
+    ])
+
+    const calibration = buildTdeeCalibration(window, weight, daily, locf)
+
+    expect(calibration?.formula_tdee_per_day).toBe(2500)
+    expect(calibration?.actual_tdee_per_day).toBe(2500)
+    expect(calibration?.tdee_delta_per_day).toBe(0)
+    expect(calibration?.calibration_note_code).not.toBe('TDEE_HIGHER_THAN_FORMULA')
   })
 })
 

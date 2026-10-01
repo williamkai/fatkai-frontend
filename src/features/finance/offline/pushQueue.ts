@@ -15,7 +15,7 @@ import {
   financeGoalAPI,
   financeTransactionAPI,
 } from '../api'
-import type { BudgetItemCreate, CreditCardSettingsCreate } from '../types'
+import type { BudgetItemCreate, CategoryItem, CreditCardSettingsCreate } from '../types'
 import {
   getByClientUuid as getAccountByClientUuid,
   listPending,
@@ -283,6 +283,15 @@ export async function pushCategoryDraft(
       return 'ok'
     }
     if (isServerUnreachable(error)) return 'network-down'
+    // 建立撞到同層同名的既有分類（409）：本機草稿與伺服器分類是同一個分類，直接合併，不要卡成 blocked（M-025）
+    if (
+      error instanceof AppError &&
+      error.status === 409 &&
+      draft.syncStatus === 'pending_create' &&
+      (await mergeIntoExistingCategory(draft))
+    ) {
+      return 'ok'
+    }
     // 草稿資料錯誤只跳過這筆；刪除意圖保留 pending_delete，避免 retryBlocked 將它改成更新。
     if (error instanceof AppError && (error.status === 400 || error.status === 422)) {
       if (draft.syncStatus !== 'pending_delete') {
@@ -318,6 +327,42 @@ export async function pushAllPendingCategories(): Promise<FinancePushBatch> {
     if (outcome === 'skip') undelivered += 1
   }
   return { networkDown: false, undelivered }
+}
+
+/**
+ * 建立分類撞到同層同名的 409 時，找出伺服器上的既有自訂分類並把本機草稿併入（M-025）。
+ * 後端 409 不帶既有分類 id，因此以名稱＋類型＋父層在分類清單中比對（與回填 backfillPush 相同的鍵）。
+ * 找不到、父分類尚未同步或清單讀取失敗時回傳 false，由呼叫端維持原本的 blocked 處理。
+ */
+async function mergeIntoExistingCategory(draft: FinanceCategoryMirrorRecord): Promise<boolean> {
+  let parentServerId: number | null = draft.parentServerId ?? null
+  if (draft.parentClientUuid) {
+    const parent = await getCategoryByClientUuid(draft.parentClientUuid)
+    if (parent?.serverId == null) return false
+    parentServerId = parent.serverId
+  }
+  let existing: CategoryItem | undefined
+  try {
+    const res = await financeCategoryAPI.list()
+    existing = res.data?.items.find(
+      (item) =>
+        !item.is_system &&
+        item.category_type === draft.categoryType &&
+        item.name === draft.name &&
+        (item.parent_id ?? null) === parentServerId,
+    )
+  } catch {
+    return false
+  }
+  if (!existing) return false
+  await markCategorySyncedIfUnchanged(draft, {
+    serverId: existing.id,
+    sortOrder: existing.sort_order,
+    parentServerId: existing.parent_id,
+    createdAt: existing.created_at,
+    updatedAt: existing.updated_at,
+  })
+  return true
 }
 
 /** 送出分類刪除，排在預算與交易之後（見 pushAllPendingFinance）。 */
@@ -702,7 +747,8 @@ export async function pushAllPendingFinance(): Promise<FinancePushBatch & { noti
   for (const push of pushers) {
     const result = await push()
     undelivered += result.undelivered
-    if (result.networkDown) return { networkDown: true, undelivered, notice: undeliveredNotice(undelivered) }
+    if (result.networkDown)
+      return { networkDown: true, undelivered, notice: undeliveredNotice(undelivered) }
   }
   return { networkDown: false, undelivered, notice: undeliveredNotice(undelivered) }
 }

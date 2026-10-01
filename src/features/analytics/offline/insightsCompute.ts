@@ -663,7 +663,13 @@ export function buildTdeeCalibration(
   if (spanTotals === null) return null
 
   const measuredSpanDays = weight.measured_span_days
-  const formulaTdeePerDay = roundHalfUp(spanTotals.totalTargetKcal / measuredSpanDays, 2)
+  // 比較基準是不含熱量目標 offset 的「公式 TDEE」（對齊後端 S2）：目標日均 = 公式 TDEE + offset，
+  // 直接拿目標日均比，有熱量目標的人即使公式準確也會被誤判為高於／低於公式。
+  // 缺少 offset 資訊時無法還原，退回目標日均。
+  const formulaTdeePerDay = roundHalfUp(
+    spanTotals.totalTargetKcal / measuredSpanDays - (spanTotals.offsetPerDay ?? 0),
+    2,
+  )
   const actualExpenditure =
     spanTotals.totalConsumedKcal - weight.measured_change_kg * KCAL_PER_KG_FAT
   const actualTdeePerDay = roundHalfUp(actualExpenditure / measuredSpanDays, 2)

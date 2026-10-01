@@ -41,6 +41,7 @@ const mocks = vi.hoisted(() => ({
   budgetUpdate: vi.fn(),
   budgetDelete: vi.fn().mockResolvedValue({ result: true, data: true }),
   categoryCreate: vi.fn(),
+  categoryList: vi.fn(),
   categoryUpdate: vi.fn(),
   goalCreate: vi.fn(),
   goalUpdate: vi.fn(),
@@ -63,6 +64,7 @@ vi.mock('../api', () => ({
     delete: mocks.budgetDelete,
   },
   financeCategoryAPI: {
+    list: mocks.categoryList,
     create: mocks.categoryCreate,
     update: mocks.categoryUpdate,
     delete: mocks.categoryDelete,
@@ -412,6 +414,57 @@ describe('finance pushQueue: pending_create 遇到 404（參照的關聯資源�
     expect(outcome).toBe('skip')
     const stored = await offlineDb.financeCategoryMirror.get(draft.clientUuid)
     expect(stored?.syncStatus).toBe('blocked')
+  })
+
+  it('M-025：建立撞到同層同名的既有分類（409）：併入伺服器既有分類並標成已同步', async () => {
+    const draft = await createCategory({
+      name: '外食',
+      categoryType: 'expense',
+      icon: null,
+      color: null,
+      sortOrder: 0,
+      parentServerId: null,
+      parentClientUuid: null,
+    })
+    mocks.categoryCreate.mockRejectedValueOnce(conflictError())
+    mocks.categoryList.mockResolvedValueOnce({
+      result: true,
+      data: {
+        items: [
+          // 同名但是系統分類：不可被當成合併目標
+          { ...RESPONSE_BASE, id: 5, name: '外食', category_type: 'expense', is_system: true },
+          { ...RESPONSE_BASE, id: 77, name: '外食', category_type: 'expense', is_system: false },
+        ],
+      },
+    })
+
+    const outcome = await pushCategoryDraft(draft)
+
+    expect(outcome).toBe('ok')
+    const stored = await offlineDb.financeCategoryMirror.get(draft.clientUuid)
+    expect(stored?.serverId).toBe(77)
+    expect(stored?.syncStatus).toBe('synced')
+  })
+
+  it('M-025：409 但伺服器清單找不到同名分類：維持 blocked，不誤合併', async () => {
+    const draft = await createCategory({
+      name: '外食',
+      categoryType: 'expense',
+      icon: null,
+      color: null,
+      sortOrder: 0,
+      parentServerId: null,
+      parentClientUuid: null,
+    })
+    mocks.categoryCreate.mockRejectedValueOnce(conflictError())
+    mocks.categoryList.mockResolvedValueOnce({ result: true, data: { items: [] } })
+
+    const outcome = await pushCategoryDraft(draft)
+
+    expect(outcome).toBe('skip')
+    expect((await offlineDb.financeCategoryMirror.get(draft.clientUuid))?.syncStatus).toBe(
+      'blocked',
+    )
   })
 
   it('交易建立時參照的分類已被其他裝置刪除（本機鏡像的 serverId 過期）：標成 blocked 而非無限靜默 skip', async () => {
