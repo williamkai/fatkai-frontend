@@ -84,6 +84,7 @@ function createUserDetail(overrides: Partial<UserDetail> = {}): UserDetail {
 describe('userDetailSession', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mocks.writeProfileSnapshot.mockResolvedValue(undefined)
     mocks.authStore.user = createUserInfo()
   })
 
@@ -217,5 +218,18 @@ describe('userDetailSession', () => {
     applyUserDetailToAuthStore(detail)
 
     expect(mocks.writeProfileSnapshot).toHaveBeenCalledWith('user-7', detail.profile)
+  })
+
+  it('L-079：離線 profile 快照寫入 reject（配額不足、私密模式等）時被接住並記錄警告，session merge 不受影響', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const failure = new Error('QuotaExceededError')
+    mocks.writeProfileSnapshot.mockRejectedValueOnce(failure)
+
+    applyUserDetailToAuthStore(createUserDetail())
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    expect(mocks.authStore.mergeSessionUser).toHaveBeenCalled()
+    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('profile'), failure)
+    warnSpy.mockRestore()
   })
 })

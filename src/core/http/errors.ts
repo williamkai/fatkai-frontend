@@ -10,6 +10,7 @@ export type ApiErrorCode =
   | 'RATE_LIMIT_EXCEEDED'
   | 'AUTH_LOGOUT_REVOCATION_FAILED'
   | 'SYS_UNAVAILABLE'
+  | 'MODULE_UNAVAILABLE'
   // `string & {}` 保留上列字面值的自動補全，同時仍接受後端新增的其他錯誤碼
   | (string & {})
 
@@ -37,6 +38,14 @@ const GATEWAY_DOWN_STATUSES = [502, 503, 504]
 export function isServerUnreachable(error: unknown): boolean {
   return (
     error instanceof AppError &&
+    !isModuleUnavailable(error) &&
     (error.status === 0 || GATEWAY_DOWN_STATUSES.includes(error.status))
   )
+}
+
+/** 該模組被 Admin 全域停用（ADR-0010）：後端回 503 `MODULE_UNAVAILABLE`。伺服器本身是通的，
+ *  只有這個模組暫停服務，所以不能當成「伺服器連不上」（否則整個 PWA 會誤入離線模式）；
+ *  推送佇列遇到時維持草稿為 pending、中止該模組本輪推送，模組恢復後下一輪自動重送。 */
+export function isModuleUnavailable(error: unknown): boolean {
+  return error instanceof AppError && error.status === 503 && error.code === 'MODULE_UNAVAILABLE'
 }

@@ -42,3 +42,17 @@ export function showComposableApiErrorToast(
   }
   return true
 }
+
+/**
+ * 非預期錯誤（例如 IndexedDB／Dexie reject 這類不是 AppError 的本機儲存錯誤）的回饋。
+ * `showComposableApiErrorToast` 只處理 AppError，raw Error 會被完全忽略，使用者看不到任何失敗提示；
+ * 這裡對非 AppError 一律顯示錯誤並記錄，AppError 則沿用既有的去重邏輯（L-011）。
+ */
+export function showUnexpectedErrorToast(error: unknown, fallbackMessage: string): void {
+  if (error instanceof AppError) {
+    showComposableApiErrorToast(error, fallbackMessage)
+    return
+  }
+  console.error(fallbackMessage, error)
+  ElMessage.error(`${fallbackMessage}（本機資料讀寫失敗，請稍後再試）`)
+}

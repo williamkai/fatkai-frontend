@@ -28,6 +28,11 @@ const handleSubmit = (): void => {
     ElMessage.warning('請至少選擇一位使用者')
     return
   }
+  // Select 的 multiple-limit 只擋手動選取；全選、貼上等路徑在提交邊界再驗一次（後端單次上限 100 位）
+  if (selectedUserIds.value.length > BULK_GRANT_MODULE_MAX_USERS) {
+    ElMessage.warning(`單次最多可開通 ${BULK_GRANT_MODULE_MAX_USERS} 位使用者`)
+    return
+  }
   emit('submit', selectedUserIds.value)
 }
 </script>
@@ -48,6 +53,7 @@ const handleSubmit = (): void => {
           <el-select
             v-model="selectedUserIds"
             multiple
+            :multiple-limit="BULK_GRANT_MODULE_MAX_USERS"
             filterable
             remote
             reserve-keyword

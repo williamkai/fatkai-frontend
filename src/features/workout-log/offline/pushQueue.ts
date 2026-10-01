@@ -4,12 +4,27 @@
  */
 import { AppError, isServerUnreachable } from '@/core/http/errors'
 import { resolveExerciseServerId } from '@/features/exercise-library/offline/pushQueue'
+import { CatalogSyncDisabledError } from '@/offline/mirror/catalogSyncDisabledError'
 import { workoutLogAPI } from '../api'
 import type { CreateWorkoutSetData } from '../types'
-import { listPending, markSynced, removeRecord, setDraftStatus } from './mirrorRepository'
+import { normalizeRpe } from '../utils/normalizeRpe'
+import {
+  listPending,
+  markSyncedIfUnchanged,
+  removeRecord,
+  setDraftStatus,
+} from './mirrorRepository'
 import type { OfflineWorkoutSessionInput, WorkoutSessionMirrorRecord } from './types'
 
 export type WorkoutLogPushOutcome = 'ok' | 'skip' | 'network-down'
+
+/** 推送被擋下的原因：依賴的自訂動作尚未同步、動作庫同步又是關閉的（M-030）；草稿維持待同步。 */
+const dependencyBlockedNames = new Map<string, string>()
+
+/** 單筆推送的結果附註：被依賴動作擋下時帶出動作名稱，供手動同步提示使用。 */
+export function getDependencyBlockedExerciseName(clientUuid: string): string | undefined {
+  return dependencyBlockedNames.get(clientUuid)
+}
 
 /** 案例 A/B 跟 DietLog 的食物引用是同一套設計，只是換成動作；見 offline/types.ts 的說明。
  *  任何一組解析失敗就整包放棄這次 push（session+sets 是不可切分單位），留給下次同步重試。 */
@@ -26,7 +41,7 @@ async function resolveSets(
       exercise_id: exerciseId,
       weight: set.weight,
       reps: set.reps,
-      rpe: set.rpe,
+      rpe: normalizeRpe(set.rpe),
       rest_seconds: set.restSeconds,
     })
   }
@@ -70,9 +85,19 @@ function toMarkSyncedInput(
   }
 }
 
+/** 補刪推送期間被使用者刪除的草稿在伺服器建立的孤兒場次；失敗只記錄，不影響這輪同步 */
+async function deleteOrphanedCreate(serverId: number): Promise<void> {
+  try {
+    await workoutLogAPI.delete(serverId)
+  } catch (error) {
+    console.warn('[workout-log pushQueue] 補刪孤兒場次失敗', serverId, error)
+  }
+}
+
 export async function pushWorkoutLogDraft(
   draft: WorkoutSessionMirrorRecord,
 ): Promise<WorkoutLogPushOutcome> {
+  dependencyBlockedNames.delete(draft.clientUuid)
   try {
     if (draft.syncStatus === 'pending_create') {
       const sets = await resolveSets(draft)
@@ -87,7 +112,9 @@ export async function pushWorkoutLogDraft(
         client_uuid: draft.clientUuid,
       })
       if (!res.result || !res.data) return 'skip'
-      await markSynced(draft.clientUuid, toMarkSyncedInput(res.data.id, res.data))
+      const outcome = await markSyncedIfUnchanged(draft, toMarkSyncedInput(res.data.id, res.data))
+      // 推送期間使用者把這筆從未同步的草稿刪掉了：伺服器剛建立的場次成了孤兒，補刪，否則下次 pull 會讓它復活
+      if (outcome === 'gone') await deleteOrphanedCreate(res.data.id)
       return 'ok'
     }
 
@@ -104,7 +131,7 @@ export async function pushWorkoutLogDraft(
         sets,
       })
       if (!res.result || !res.data) return 'skip'
-      await markSynced(draft.clientUuid, toMarkSyncedInput(res.data.id, res.data))
+      await markSyncedIfUnchanged(draft, toMarkSyncedInput(res.data.id, res.data))
       return 'ok'
     }
 
@@ -122,6 +149,11 @@ export async function pushWorkoutLogDraft(
 
     return 'skip'
   } catch (error) {
+    if (error instanceof CatalogSyncDisabledError) {
+      // 不代為上傳動作：草稿保持待同步，等使用者開啟動作庫同步或改用已同步的動作（M-030）
+      dependencyBlockedNames.set(draft.clientUuid, error.itemName)
+      return 'skip'
+    }
     if (
       error instanceof AppError &&
       error.status === 404 &&
@@ -131,8 +163,11 @@ export async function pushWorkoutLogDraft(
       return 'ok'
     }
     if (isServerUnreachable(error)) return 'network-down'
-    if (error instanceof AppError && (error.status === 400 || error.status === 422)) {
-      // 草稿資料錯誤只跳過這筆；刪除意圖保留 pending_delete，避免 retryBlocked 將它改成更新。
+    if (
+      error instanceof AppError &&
+      (error.status === 400 || error.status === 409 || error.status === 422)
+    ) {
+      // 草稿資料錯誤（409：client_uuid 撞到其他使用者的場次）只跳過這筆；刪除意圖保留 pending_delete，避免 retryBlocked 將它改成更新。
       if (draft.syncStatus !== 'pending_delete') {
         await setDraftStatus(draft.clientUuid, 'blocked')
       }
@@ -148,11 +183,22 @@ export async function pushWorkoutLogDraft(
 
 /** 依序推送所有待送出的草稿；遇到斷線就整批中止，其餘留給下次同步重試。回傳是否曾遇到斷線，
  *  供呼叫端判斷要不要跳過緊接著注定失敗的 pull。 */
-export async function pushAllPendingWorkoutLogs(): Promise<{ networkDown: boolean }> {
+export async function pushAllPendingWorkoutLogs(): Promise<{
+  networkDown: boolean
+  notice?: string
+}> {
   const pending = await listPending()
+  const blockedNames = new Set<string>()
   for (const draft of pending) {
     const outcome = await pushWorkoutLogDraft(draft)
     if (outcome === 'network-down') return { networkDown: true }
+    const blockedName = getDependencyBlockedExerciseName(draft.clientUuid)
+    if (blockedName !== undefined) blockedNames.add(blockedName)
   }
-  return { networkDown: false }
+  if (blockedNames.size === 0) return { networkDown: false }
+  const names = [...blockedNames].map((name) => `「${name}」`).join('、')
+  return {
+    networkDown: false,
+    notice: `有訓練用到尚未同步的動作${names}，因動作庫同步已關閉而未上傳；請開啟動作庫同步，或改用已同步的動作`,
+  }
 }

@@ -61,6 +61,7 @@ const mocks = vi.hoisted(() => ({
   confirmAndDelete: vi.fn(),
   messageSuccess: vi.fn(),
   messageInfo: vi.fn(),
+  messageError: vi.fn(),
 }))
 
 vi.mock('@/offline/mode/useModuleSyncMode', () => ({
@@ -83,7 +84,12 @@ vi.mock('@/core/ui/confirmDelete', () => ({
 }))
 
 vi.mock('element-plus', () => ({
-  ElMessage: { success: mocks.messageSuccess, info: mocks.messageInfo, error: vi.fn() },
+  ElMessage: {
+    success: mocks.messageSuccess,
+    info: mocks.messageInfo,
+    error: mocks.messageError,
+    warning: vi.fn(),
+  },
 }))
 
 function createRecord(overrides: Partial<TestRecord> = {}): TestRecord {
@@ -313,6 +319,50 @@ describe('useCatalogLibraryPage：本機優先模式的清單', () => {
     expect(page.online.handleSearch).not.toHaveBeenCalled()
   })
 
+  it('L-089：搜尋回應反序完成時，舊查詢不覆蓋最新結果，loading 直到最新查詢完成才解除', async () => {
+    const page = mountPage([
+      createRecord({ clientUuid: 'uuid-1', name: '雞胸肉' }),
+      createRecord({ clientUuid: 'uuid-2', name: '牛肉' }),
+    ])
+    await flushPromises()
+
+    const resolvers: Array<(records: TestRecord[]) => void> = []
+    page.sync.searchOffline.mockImplementation(
+      () => new Promise<TestRecord[]>((resolve) => resolvers.push(resolve)),
+    )
+    page.state.queryParams.keyword = '雞'
+    page.state.handleSearch()
+    page.state.queryParams.keyword = '牛'
+    page.state.handleSearch()
+    const [resolveOld, resolveNew] = resolvers
+    if (!resolveOld || !resolveNew) throw new Error('searches not started')
+
+    resolveOld([createRecord({ clientUuid: 'uuid-1', name: '雞胸肉' })])
+    await flushPromises()
+    expect(page.state.isLoading.value).toBe(true)
+    // 舊查詢的結果被丟棄：清單維持原狀，沒有被縮成只剩「雞胸肉」
+    expect(names(page.state)).toEqual(['雞胸肉', '牛肉'])
+
+    resolveNew([createRecord({ clientUuid: 'uuid-2', name: '牛肉' })])
+    await flushPromises()
+    expect(names(page.state)).toEqual(['牛肉'])
+    expect(page.state.isLoading.value).toBe(false)
+  })
+
+  it('L-095：本機讀取失敗時保留舊清單、只提示一次錯誤、loading 恢復且不外拋', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const page = mountPage([createRecord({ clientUuid: 'uuid-1', name: '雞胸肉' })])
+    await flushPromises()
+
+    page.sync.listOffline.mockRejectedValueOnce(new DOMException('boom', 'UnknownError'))
+    await expect(page.state.fetch()).resolves.toBeUndefined()
+
+    expect(names(page.state)).toEqual(['雞胸肉'])
+    expect(page.state.isLoading.value).toBe(false)
+    expect(mocks.messageError).toHaveBeenCalledTimes(1)
+    warnSpy.mockRestore()
+  })
+
   it('依 scope 篩選：smart 排除自己已 fork 過的公開來源', async () => {
     const page = mountPage([
       createRecord({
@@ -439,6 +489,19 @@ describe('useCatalogLibraryPage：本機優先模式的刪除', () => {
     expect(page.deps.removeByClientUuid).not.toHaveBeenCalled()
   })
 
+  it('M-004：確認期間有紀錄開始引用它，刪除前重新檢查引用就不刪，顯示 cannotDeleteLocally', async () => {
+    const page = mountPage([createRecord({ clientUuid: 'uuid-1', serverId: null })])
+    await flushPromises()
+    expect(page.state.localDeleteVisibility('uuid-1')).toBe(true)
+    page.deps.isReferencedLocally.mockResolvedValue(true)
+
+    const ok = await page.state.handleDelete(localIdOf('uuid-1'))
+
+    expect(ok).toBe(false)
+    expect(mocks.messageInfo).toHaveBeenCalledWith(MESSAGES.cannotDeleteLocally)
+    expect(page.deps.removeByClientUuid).not.toHaveBeenCalled()
+  })
+
   it('已同步項目改用真正 serverId 走線上刪除，成功才一併刪本機列', async () => {
     const page = mountPage([createRecord({ clientUuid: 'uuid-1', serverId: 44 })])
     await flushPromises()
@@ -552,6 +615,49 @@ describe('useCatalogLibraryPage：本機優先模式的圖片上傳', () => {
     expect(page.deps.uploadImage).toHaveBeenCalledWith(44, expect.any(File))
     expect(page.deps.updateImageUrl).toHaveBeenCalledWith('uuid-1', 'https://cdn.example/new.png')
     expect(uploading.value).toBeNull()
+  })
+
+  it('L-092：第一筆的本機鏡像收尾完成時，第二筆仍在上傳，uploadingItemId 不被清掉', async () => {
+    const page = mountPage([
+      createRecord({ clientUuid: 'uuid-1', serverId: 44 }),
+      createRecord({ clientUuid: 'uuid-2', serverId: 45 }),
+    ])
+    await flushPromises()
+
+    let releaseMirror: () => void = () => undefined
+    page.deps.updateImageUrl.mockImplementationOnce(
+      () => new Promise<void>((resolve) => (releaseMirror = resolve)),
+    )
+    let releaseSecond: (url: string) => void = () => undefined
+    page.deps.uploadImage
+      .mockResolvedValueOnce('https://cdn.example/1.png')
+      .mockImplementationOnce(() => new Promise<string>((resolve) => (releaseSecond = resolve)))
+
+    const first = page.state.handleUploadImage(localIdOf('uuid-1'), new File(['x'], 'a.png'))
+    await flushPromises() // 第一筆 API 完成，卡在本機鏡像
+    const second = page.state.handleUploadImage(localIdOf('uuid-2'), new File(['x'], 'b.png'))
+    releaseMirror()
+    await first
+
+    expect(page.state.uploadingItemId.value).toBe(localIdOf('uuid-2'))
+    releaseSecond('https://cdn.example/2.png')
+    await second
+    expect(page.state.uploadingItemId.value).toBeNull()
+  })
+
+  it('L-077：圖片上傳成功但本機鏡像更新失敗時不拋出，且仍解除上傳中狀態', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const page = mountPage([createRecord({ clientUuid: 'uuid-1', serverId: 44 })])
+    await flushPromises()
+    page.deps.updateImageUrl.mockRejectedValueOnce(new Error('QuotaExceededError'))
+
+    await expect(
+      page.state.handleUploadImage(localIdOf('uuid-1'), new File(['x'], 'a.png')),
+    ).resolves.toBeUndefined()
+
+    expect(page.state.uploadingItemId.value).toBeNull()
+    expect(warnSpy).toHaveBeenCalled()
+    warnSpy.mockRestore()
   })
 
   it('上傳失敗（沒有 url）不 patch 本機鏡像，且仍清除上傳中的 id', async () => {

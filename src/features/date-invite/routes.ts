@@ -37,13 +37,13 @@ const routes: RouteRecordRaw[] = [
 export default routes
 
 /**
- * 訪客端：免登入、靠 token 存取，不掛 MainLayout，比照 auth/routes.ts 的 GoogleCallback
+ * 訪客端：免登入、靠 token 存取（token 放在 URL fragment `#tk=`，見 utils/guestToken.ts），不掛 MainLayout，比照 auth/routes.ts 的 GoogleCallback
  * 不加 requiresAuth/requiresGuest；兩個 skip 旗標避免受邀者剛好也是本站使用者、
  * 但還沒填性別/同步偏好時被導去引導精靈，擋掉這個公開頁面。
  */
 export const dateInviteGuestRoutes: RouteRecordRaw[] = [
   {
-    path: '/date-invites/guest/:token',
+    path: '/date-invites/guest',
     name: 'DateInviteGuest',
     component: () => import('./views/DateInviteGuestView.vue'),
     meta: {

@@ -11,18 +11,20 @@ import {
 import {
   archiveGoal as archiveLocalGoal,
   assertBindable,
-  assertNoActiveGoalOnAccount,
-  createGoal as createLocalGoal,
+  createGoalExclusively,
   deleteGoal as deleteLocalGoal,
   deriveDisplay,
   getByClientUuid as getLocalGoal,
   getByLocalId as getLocalGoalByLocalId,
   removeRecord as removeLocalGoal,
-  updateGoal as updateLocalGoal,
+  updateGoalExclusively,
+  mirrorTable as goalMirrorTable,
   upsertFromServer,
 } from '../offline/goalRepository'
 import { computeGoalProgressPercentage } from '../offline/linkedGoalSync'
 import { toGoalMirrorRecord } from '../offline/pullSync'
+import { writeMirrorAfterRemoteSuccess } from '@/offline/mirror/mirrorWriteFeedback'
+import { applyOnlineResponse, beginOnlineMutation } from '@/offline/mirror/onlineMutation'
 import { localIdFromClientUuid } from '@/offline/storage/localId'
 import type { FinanceGoalMirrorRecord } from '../offline/types'
 import type { CreateGoalData, GoalItem, GoalQueryParams, UpdateGoalData } from '../types'
@@ -202,8 +204,8 @@ export function useFinanceGoals(options?: UseFinanceGoalsOptions): UseFinanceGoa
         const account = await getLocalAccount(accountClientUuid)
         if (!account) throw new Error('找不到該帳戶')
         assertBindable(account)
-        await assertNoActiveGoalOnAccount(accountClientUuid)
-        await createLocalGoal({
+        // 唯一性檢查與寫入在同一個 Dexie transaction 內（跨分頁也不會各自通過檢查後一起寫入，M-022）
+        await createGoalExclusively({
           name: data.name,
           targetAmount: Number(data.target_amount),
           linkedAccountClientUuid: accountClientUuid,
@@ -237,7 +239,7 @@ export function useFinanceGoals(options?: UseFinanceGoalsOptions): UseFinanceGoa
       ElMessage.success('目標新增成功')
       if (accessMode.shouldReadLocalMirror.value && response.data) {
         const record = await toGoalMirrorRecord(response.data)
-        if (record) await upsertFromServer(record)
+        if (record) await writeMirrorAfterRemoteSuccess(() => upsertFromServer(record))
       } else {
         await fetchData()
       }
@@ -270,10 +272,9 @@ export function useFinanceGoals(options?: UseFinanceGoalsOptions): UseFinanceGoa
         const unarchiving = existing.status === 'archived' && nextStatus !== 'archived'
         if (data.linked_account_id !== undefined || unarchiving) {
           assertBindable(account)
-          await assertNoActiveGoalOnAccount(linkedAccountClientUuid, clientUuid)
         }
 
-        await updateLocalGoal(clientUuid, {
+        await updateGoalExclusively(clientUuid, {
           name: data.name,
           targetAmount: data.target_amount !== undefined ? Number(data.target_amount) : undefined,
           linkedAccountClientUuid:
@@ -311,6 +312,10 @@ export function useFinanceGoals(options?: UseFinanceGoalsOptions): UseFinanceGoa
       }
     }
 
+    // 請求送出前領版本憑證：回應比使用者後續操作晚到時不會蓋掉較新的狀態（M-013、M-014）
+    const mutation = accessMode.shouldReadLocalMirror.value
+      ? await beginOnlineMutation(goalMirrorTable, await resolveClientUuid(id))
+      : null
     try {
       const response = await financeGoalAPI.update(serverId, payload)
       if (!response.result) {
@@ -320,7 +325,11 @@ export function useFinanceGoals(options?: UseFinanceGoalsOptions): UseFinanceGoa
       ElMessage.success('目標更新成功')
       if (accessMode.shouldReadLocalMirror.value && response.data) {
         const record = await toGoalMirrorRecord(response.data)
-        if (record) await upsertFromServer(record)
+        if (record) {
+          await writeMirrorAfterRemoteSuccess(() =>
+            applyOnlineResponse(goalMirrorTable, mutation, record),
+          )
+        }
       } else {
         await fetchData()
       }
@@ -354,6 +363,9 @@ export function useFinanceGoals(options?: UseFinanceGoalsOptions): UseFinanceGoa
       serverId = record.serverId
     }
 
+    const mutation = accessMode.shouldReadLocalMirror.value
+      ? await beginOnlineMutation(goalMirrorTable, await resolveClientUuid(id))
+      : null
     try {
       const response = await financeGoalAPI.update(serverId, { status: 'archived' })
       if (!response.result) {
@@ -363,7 +375,11 @@ export function useFinanceGoals(options?: UseFinanceGoalsOptions): UseFinanceGoa
       ElMessage.success('目標已結束並封存')
       if (accessMode.shouldReadLocalMirror.value && response.data) {
         const record = await toGoalMirrorRecord(response.data)
-        if (record) await upsertFromServer(record)
+        if (record) {
+          await writeMirrorAfterRemoteSuccess(() =>
+            applyOnlineResponse(goalMirrorTable, mutation, record),
+          )
+        }
       } else {
         await fetchData()
       }
@@ -412,7 +428,7 @@ export function useFinanceGoals(options?: UseFinanceGoalsOptions): UseFinanceGoa
           return false
         }
         if (clientUuidForRemoval) {
-          await removeLocalGoal(clientUuidForRemoval)
+          await writeMirrorAfterRemoteSuccess(() => removeLocalGoal(clientUuidForRemoval))
         }
         await fetchData()
         await fetchGoalsForBinding()

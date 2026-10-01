@@ -5,18 +5,22 @@ import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { dateInviteAPI } from '../api'
 import type {
   CreateGuestData,
+  DateInviteTimePeriod,
   FinalizeData,
   Invite,
   InviteLocationInput,
   UpdateInviteData,
   UpdateInviteLocationsData,
 } from '../types'
+import { buildGuestLink } from '../utils/guestToken'
 import { isAvailableRangeValid, isAwareIsoDateTime } from '../utils/inviteDateTime'
 
 export interface UseDateInviteDetailReturn {
   invite: Ref<Invite | null>
   isLoading: Ref<boolean>
   isSaving: Ref<boolean>
+  /** 載入邀請失敗（讓頁面顯示錯誤狀態與重試入口，不是空白頁） */
+  loadFailed: Ref<boolean>
   fetchInvite: () => Promise<void>
   addGuest: (data: CreateGuestData) => Promise<boolean>
   removeGuest: (guestId: number) => Promise<boolean>
@@ -25,19 +29,32 @@ export interface UseDateInviteDetailReturn {
   addInviteLocation: (data: InviteLocationInput) => Promise<boolean>
   removeInviteLocation: (inviteLocationId: number) => Promise<boolean>
   finalizeInvite: (data: FinalizeData) => Promise<boolean>
+  /** 定案表單送出：欄位未選齊時在這裡提示並回傳 false（回饋歸 composable，View 只傳表單狀態） */
+  submitFinalize: (form: FinalizeFormState) => Promise<boolean>
+  copyGuestLink: (token: string) => Promise<void>
+}
+
+export interface FinalizeFormState {
+  locationId: number | null
+  date: string | null
+  period: DateInviteTimePeriod | null
 }
 
 export function useDateInviteDetail(inviteId: number): UseDateInviteDetailReturn {
   const invite = ref<Invite | null>(null)
   const isLoading = ref(false)
   const isSaving = ref(false)
+  const loadFailed = ref(false)
 
   const fetchInvite = async (): Promise<void> => {
     isLoading.value = true
+    loadFailed.value = false
     try {
       const res = await dateInviteAPI.getById(inviteId)
       if (res.result) invite.value = res.data
+      else loadFailed.value = true
     } catch (error) {
+      loadFailed.value = true
       showComposableApiErrorToast(error, '載入任務失敗')
     } finally {
       isLoading.value = false
@@ -197,10 +214,33 @@ export function useDateInviteDetail(inviteId: number): UseDateInviteDetailReturn
 
   onMounted(() => fetchInvite())
 
+  const submitFinalize = async (form: FinalizeFormState): Promise<boolean> => {
+    if (!form.locationId || !form.date || !form.period) {
+      ElMessage.error('請選擇地點、日期與時段')
+      return false
+    }
+    return finalizeInvite({
+      location_id: form.locationId,
+      finalized_date: form.date,
+      finalized_period: form.period,
+    })
+  }
+
+  const copyGuestLink = async (token: string): Promise<void> => {
+    try {
+      await navigator.clipboard.writeText(buildGuestLink(window.location.origin, token))
+      ElMessage.success('連結已複製')
+    } catch {
+      // 剪貼簿權限被拒或環境不支援：提示使用者手動複製（不是需要上報的錯誤）
+      ElMessage.error('複製失敗，請手動複製')
+    }
+  }
+
   return {
     invite,
     isLoading,
     isSaving,
+    loadFailed,
     fetchInvite,
     addGuest,
     removeGuest,
@@ -209,5 +249,7 @@ export function useDateInviteDetail(inviteId: number): UseDateInviteDetailReturn
     addInviteLocation,
     removeInviteLocation,
     finalizeInvite,
+    submitFinalize,
+    copyGuestLink,
   }
 }

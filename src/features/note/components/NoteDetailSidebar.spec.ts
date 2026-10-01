@@ -125,4 +125,17 @@ describe('NoteDetailSidebar', () => {
     expect(closeButton.attributes('aria-expanded')).toBe('true')
     wrapper.unmount()
   })
+
+  it('L-057：手機選章節跳轉後自動關閉目錄面板（仍向父層 emit jump）', async () => {
+    const wrapper = mountSidebar()
+    await wrapper.get('button[aria-label="開啟筆記目錄"]').trigger('click')
+    expect(wrapper.find('button[aria-label="關閉筆記目錄"]').exists()).toBe(true)
+
+    await wrapper.findComponent(BaseTocListStub).get('.toc-jump').trigger('click')
+
+    expect(wrapper.emitted('jump')).toHaveLength(1)
+    expect(wrapper.find('button[aria-label="開啟筆記目錄"]').exists()).toBe(true)
+    expect(wrapper.find('button[aria-label="關閉筆記目錄"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
 })

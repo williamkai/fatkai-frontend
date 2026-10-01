@@ -13,6 +13,7 @@ import {
 } from './useFinanceTransactionPageFlow'
 
 const mocks = vi.hoisted(() => ({
+  showUnexpectedErrorToast: vi.fn(),
   changePage: vi.fn(),
   createTransaction: vi.fn(),
   fetchData: vi.fn(),
@@ -22,6 +23,10 @@ const mocks = vi.hoisted(() => ({
   useFinanceAccounts: vi.fn(),
   useFinanceCategories: vi.fn(),
   useFinanceTransactions: vi.fn(),
+}))
+
+vi.mock('@/core/ui/appErrorFeedback', () => ({
+  showUnexpectedErrorToast: mocks.showUnexpectedErrorToast,
 }))
 
 vi.mock('./useFinanceAccounts', () => ({
@@ -110,6 +115,38 @@ describe('useFinanceTransactionPageFlow', () => {
     expect(mocks.fetchData).toHaveBeenCalledTimes(1)
     expect(state.showDialog.value).toBe(false)
     expect(state.editingItem.value).toBeNull()
+    expect(state.isSubmitting.value).toBe(false)
+  })
+
+  it('M-013：新增表單失敗後重送沿用同一個 client_uuid，成功或重新開啟才換新', async () => {
+    mocks.createTransaction.mockResolvedValueOnce(false).mockResolvedValue(true)
+    const state = createFlow()
+    state.openCreate()
+    const payload = createTransactionPayload()
+
+    await state.handleSubmit(payload) // 失敗：表單維持開啟
+    await state.handleSubmit(payload) // 重試成功
+    state.openCreate() // 重新開啟
+    await state.handleSubmit(payload)
+
+    const uuids = mocks.createTransaction.mock.calls.map((call) => call[0].client_uuid)
+    expect(uuids[0]).toEqual(expect.any(String))
+    expect(uuids[1]).toBe(uuids[0])
+    expect(uuids[2]).toEqual(expect.any(String))
+    expect(uuids[2]).not.toBe(uuids[0])
+  })
+
+  it('L-011：updateTransaction 遇到非預期錯誤（例如 IndexedDB reject）時顯示失敗、保留 Dialog 並解除 loading', async () => {
+    const error = new Error('QuotaExceededError')
+    mocks.updateTransaction.mockRejectedValueOnce(error)
+    const transaction = createFinanceTransaction()
+    const state = createFlow()
+    state.openEdit(transaction)
+
+    await state.handleSubmit({ amount: '150' }, transaction.id)
+
+    expect(mocks.showUnexpectedErrorToast).toHaveBeenCalledWith(error, '交易儲存失敗')
+    expect(state.showDialog.value).toBe(true)
     expect(state.isSubmitting.value).toBe(false)
   })
 

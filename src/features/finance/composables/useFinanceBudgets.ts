@@ -9,6 +9,7 @@ import {
   createBudget as createLocalBudget,
   deleteBudget as deleteLocalBudget,
   getByLocalId as getLocalBudgetByLocalId,
+  mirrorTable as budgetMirrorTable,
   removeRecord as removeLocalBudget,
   updateBudget as updateLocalBudget,
   upsertFromServer,
@@ -19,6 +20,8 @@ import {
   listCategories as listLocalCategories,
 } from '../offline/categoryRepository'
 import { toBudgetMirrorRecord } from '../offline/pullSync'
+import { writeMirrorAfterRemoteSuccess } from '@/offline/mirror/mirrorWriteFeedback'
+import { applyOnlineResponse, beginOnlineMutation } from '@/offline/mirror/onlineMutation'
 import { localIdFromClientUuid } from '@/offline/storage/localId'
 import type {
   FinanceBudgetMirrorRecord,
@@ -76,6 +79,23 @@ async function resolveBudgetItems(
     const categoryClientUuid = await resolveCategoryClientUuid(item.category_id)
     if (!categoryClientUuid) throw new Error(`找不到分類 ID ${item.category_id}`)
     resolved.push({ categoryClientUuid, limitAmount: Number(item.limit_amount) })
+  }
+  return resolved
+}
+
+/** 鏡像模式（已同步但仍讀本機）下，畫面的分類 id 是合成 id；打 API 前要換回伺服器 id。
+ *  分類尚未推送（沒有 serverId）時擲出錯誤，呼叫端擋下不送（M-009）。 */
+async function toServerBudgetItems<T extends { category_id: number }>(
+  items: T[] | undefined,
+): Promise<T[] | undefined> {
+  if (!items) return undefined
+  const resolved: T[] = []
+  for (const item of items) {
+    const category = await getLocalCategoryByLocalId(item.category_id)
+    if (category?.serverId == null) {
+      throw new Error('預算的分類尚未完成同步，請稍後再試')
+    }
+    resolved.push({ ...item, category_id: category.serverId })
   }
   return resolved
 }
@@ -310,15 +330,27 @@ export function useFinanceBudgets(options?: UseFinanceBudgetsOptions): UseFinanc
       }
     }
 
+    let payload = data
+    if (accessMode.shouldReadLocalMirror.value) {
+      try {
+        payload = { ...data, items: (await toServerBudgetItems(data.items)) ?? data.items }
+      } catch (error) {
+        ElMessage.error(error instanceof Error ? error.message : '預算新增失敗')
+        return false
+      }
+    }
+
     try {
-      const response = await financeBudgetAPI.create(data)
+      const response = await financeBudgetAPI.create(payload)
       if (!response.result || !response.data) {
         ElMessage.error(response.message || '預算新增失敗')
         return false
       }
       ElMessage.success('預算新增成功')
       if (accessMode.shouldReadLocalMirror.value) {
-        await upsertFromServer(await toBudgetMirrorRecord(response.data))
+        await writeMirrorAfterRemoteSuccess(async () =>
+          upsertFromServer(await toBudgetMirrorRecord(response.data)),
+        )
       } else {
         await fetchData()
       }
@@ -370,15 +402,35 @@ export function useFinanceBudgets(options?: UseFinanceBudgetsOptions): UseFinanc
       serverId = record.serverId
     }
 
+    let payload = data
+    if (accessMode.shouldReadLocalMirror.value && data.items !== undefined) {
+      try {
+        payload = { ...data, items: await toServerBudgetItems(data.items) }
+      } catch (error) {
+        ElMessage.error(error instanceof Error ? error.message : '預算更新失敗')
+        return false
+      }
+    }
+
+    // 請求送出前領版本憑證：回應比使用者後續操作晚到時不會蓋掉較新的狀態（M-013、M-014）
+    const mutation = accessMode.shouldReadLocalMirror.value
+      ? await beginOnlineMutation(budgetMirrorTable, await resolveClientUuid(id))
+      : null
     try {
-      const response = await financeBudgetAPI.update(serverId, data)
+      const response = await financeBudgetAPI.update(serverId, payload)
       if (!response.result || !response.data) {
         ElMessage.error(response.message || '預算更新失敗')
         return false
       }
       ElMessage.success('預算更新成功')
       if (accessMode.shouldReadLocalMirror.value) {
-        await upsertFromServer(await toBudgetMirrorRecord(response.data))
+        await writeMirrorAfterRemoteSuccess(async () =>
+          applyOnlineResponse(
+            budgetMirrorTable,
+            mutation,
+            await toBudgetMirrorRecord(response.data),
+          ),
+        )
       } else {
         await fetchData()
       }
@@ -425,7 +477,7 @@ export function useFinanceBudgets(options?: UseFinanceBudgetsOptions): UseFinanc
           return false
         }
         if (clientUuidForRemoval) {
-          await removeLocalBudget(clientUuidForRemoval)
+          await writeMirrorAfterRemoteSuccess(() => removeLocalBudget(clientUuidForRemoval))
         }
         await fetchData()
       },

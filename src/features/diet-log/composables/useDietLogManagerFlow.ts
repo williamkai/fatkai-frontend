@@ -113,15 +113,19 @@ export function useDietLogManagerFlow(
     order: 'desc',
   })
 
+  // latest-wins：舊查詢較晚回應時不覆蓋最新結果／loading（L-089）
+  let localRefreshGeneration = 0
   const refreshLocal = async (): Promise<void> => {
+    const generation = ++localRefreshGeneration
     localLoading.value = true
     try {
       const records = localQueryParams.keyword
         ? await foodSync.searchOffline(localQueryParams.keyword)
         : await foodSync.listOffline()
+      if (generation !== localRefreshGeneration) return
       localAllRecords.value = records
     } finally {
-      localLoading.value = false
+      if (generation === localRefreshGeneration) localLoading.value = false
     }
   }
 
@@ -344,18 +348,30 @@ export function useDietLogManagerFlow(
 
     isSubmitting.value = true
     try {
-      const submitItems = basket.value.map((item) => ({
+      // 送出當下的快照：等待 API 期間使用者可能又加入或修改項目，成功後只能移除已送出的那些（M-005）
+      const submitted = [...basket.value]
+      const submitItems = submitted.map((item) => ({
         food_item_id: item.food_item_id,
         serving_count: item.serving_count,
         meal_type: activeMealType.value,
         record_at: item.record_at,
+        client_uuid: item.client_uuid,
       }))
 
       const success = await createBatchLog({ items: submitItems })
       if (success) {
         await onSuccess()
         isManagerVisible.value = false
-        clearBasket()
+        const unchanged =
+          basket.value.length === submitted.length &&
+          submitted.every((item, index) => basket.value[index] === item)
+        if (unchanged) {
+          clearBasket()
+        } else {
+          for (let index = basket.value.length - 1; index >= 0; index -= 1) {
+            if (submitted.includes(basket.value[index]!)) removeFromBasket(index)
+          }
+        }
       }
     } finally {
       isSubmitting.value = false

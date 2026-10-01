@@ -24,7 +24,7 @@ function createToc(): TocNode[] {
 }
 
 describe('BaseTocList', () => {
-  it('摺疊按鈕具動態名稱並 emit toggle', async () => {
+  it('摺疊按鈕具含標題的名稱並 emit toggle', async () => {
     const wrapper = mount(BaseTocList, {
       props: {
         processedToc: createToc(),
@@ -40,10 +40,32 @@ describe('BaseTocList', () => {
       },
     })
 
-    const toggle = wrapper.get('button[aria-label="收合父標題"]')
+    const toggle = wrapper.get('button[aria-label="摺疊或展開父標題"]')
     await toggle.trigger('click')
 
     expect(wrapper.emitted('toggle')?.[0]).toEqual([0])
+  })
+
+  it('L-050：摺疊按鈕以 aria-expanded 表達狀態（名稱維持固定的「摺疊」動作）', async () => {
+    const wrapper = mount(BaseTocList, {
+      props: {
+        processedToc: createToc(),
+        collapsedNodes: new Set<number>([0]),
+        activeIndex: 0,
+        isVisible: vi.fn(() => true),
+      },
+      global: {
+        stubs: {
+          ElIcon: defineComponent({ template: '<span><slot /></span>' }),
+          IEpArrowDown: true,
+        },
+      },
+    })
+
+    const toggle = wrapper.get('button[aria-expanded]')
+    expect(toggle.attributes('aria-expanded')).toBe('false')
+    await wrapper.setProps({ collapsedNodes: new Set<number>() })
+    expect(wrapper.get('button[aria-expanded]').attributes('aria-expanded')).toBe('true')
   })
 
   it('標題使用原生 button，可鍵盤聚焦並 emit 完整項目', async () => {

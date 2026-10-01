@@ -116,7 +116,7 @@ describe('CategoryFormDialog', () => {
     })
     const wrapper = mountDialog(editItem)
     const model = formModel(wrapper)
-    model.name = '早午餐'
+    model.name = '  早午餐  ' // L-013：送出前 trim
     model.icon = ''
     await wrapper.get('button[title="無顏色"]').trigger('click')
 

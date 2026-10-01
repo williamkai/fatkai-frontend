@@ -1,6 +1,7 @@
 import type { ComputedRef, Ref } from 'vue'
 
 import type { AccountItem, CreateGoalData, GoalItem, GoalStatus, UpdateGoalData } from '../types'
+import { showUnexpectedErrorToast } from '@/core/ui/appErrorFeedback'
 import { useFinanceAccounts } from './useFinanceAccounts'
 import { useFinanceGoals } from './useFinanceGoals'
 
@@ -78,6 +79,8 @@ export function useFinanceGoalPageFlow(): UseFinanceGoalPageFlowReturn {
         showDialog.value = false
         editingItem.value = null
       }
+    } catch (error) {
+      showUnexpectedErrorToast(error, '目標儲存失敗')
     } finally {
       isSubmitting.value = false
     }
@@ -89,6 +92,8 @@ export function useFinanceGoalPageFlow(): UseFinanceGoalPageFlowReturn {
     archivingGoalId.value = item.id
     try {
       await archiveGoal(item.id)
+    } catch (error) {
+      showUnexpectedErrorToast(error, '結束目標失敗')
     } finally {
       archivingGoalId.value = null
     }

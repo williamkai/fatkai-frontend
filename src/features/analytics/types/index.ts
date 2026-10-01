@@ -209,8 +209,9 @@ export interface InsightsWeightSummary {
   start_weight_kg: number
   last_measured_weight_kg: number
   measured_change_kg: number
-  projected_weight_kg: number
-  projected_change_kg: number
+  /** 延伸區有任何一天沒有可用攝取（無實記也無法補值）時為 null：未知攝取不可當成「體重不變」 */
+  projected_weight_kg: number | null
+  projected_change_kg: number | null
   measured_span_days: number
   full_span_days: number
 }

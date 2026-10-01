@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatDateLocal, formatUtcIsoToLocalYmd } from '@/core/utils/date'
+import { formatDateLocal, todayTpeYmd, toTpeCalendarDateYmd } from '@/core/utils/date'
 
 import type { WorkoutLogItem } from '../types'
 
@@ -22,7 +22,7 @@ const getDefaultSelectedDate = (anchor: Date): string => {
 
   const endOfWeek = new Date(startOfWeek)
   endOfWeek.setDate(startOfWeek.getDate() + 6)
-  const today = formatDateLocal(new Date())
+  const today = todayTpeYmd()
   const start = formatDateLocal(startOfWeek)
   const end = formatDateLocal(endOfWeek)
   return today >= start && today <= end ? today : start
@@ -40,7 +40,7 @@ const logsByLocalDate = computed(() => {
   const index = new Map<string, WorkoutLogItem[]>()
 
   for (const log of props.logs) {
-    const dateKey = formatUtcIsoToLocalYmd(log.start_time)
+    const dateKey = toTpeCalendarDateYmd(log.start_time)
 
     if (!dateKey) continue
 
@@ -79,7 +79,7 @@ const weeklyData = computed(() => {
 
     const dateStr = formatDateLocal(current)
     const dayLogs = logsByLocalDate.value.get(dateStr) ?? []
-    const isToday = dateStr === formatDateLocal(new Date())
+    const isToday = dateStr === todayTpeYmd()
 
     days.push({
       dateStr,

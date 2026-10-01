@@ -38,7 +38,9 @@ export function useFinanceManualSync(
     try {
       let networkDown = false
       try {
-        networkDown = (await pushAllPendingFinance()).networkDown
+        const pushResult = await pushAllPendingFinance()
+        networkDown = pushResult.networkDown
+        if (pushResult.notice) ElMessage.warning(pushResult.notice)
       } catch (error) {
         showComposableApiErrorToast(error, '同步失敗，請稍後再試')
       }

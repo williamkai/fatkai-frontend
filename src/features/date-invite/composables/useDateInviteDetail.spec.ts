@@ -112,6 +112,20 @@ describe('useDateInviteDetail', () => {
       expect(state.isLoading.value).toBe(false)
       unmount()
     })
+
+    it('L-024：載入失敗標記 loadFailed（頁面據此顯示重試入口）；重試成功後清除', async () => {
+      mocks.getById.mockRejectedValueOnce(new Error('network down'))
+      const { state, unmount } = mountDetail()
+      await flushPromises()
+      expect(state.loadFailed.value).toBe(true)
+
+      mocks.getById.mockResolvedValueOnce({ result: true, data: createInvite() })
+      await state.fetchInvite()
+
+      expect(state.loadFailed.value).toBe(false)
+      expect(state.invite.value).not.toBeNull()
+      unmount()
+    })
   })
 
   describe('updateInvite', () => {
@@ -369,6 +383,84 @@ describe('useDateInviteDetail', () => {
       const ok = await state.removeGuest(2)
 
       expect(ok).toBe(false)
+      unmount()
+    })
+  })
+
+  describe('submitFinalize（L-031：欄位驗證回饋歸 composable，不在 View）', () => {
+    it('未選齊地點／日期／時段：提示錯誤，不呼叫 API，回傳 false', async () => {
+      const { state, unmount } = mountDetail()
+      await flushPromises()
+
+      expect(
+        await state.submitFinalize({ locationId: null, date: '2026-10-11', period: 'evening' }),
+      ).toBe(false)
+      expect(await state.submitFinalize({ locationId: 5, date: null, period: 'evening' })).toBe(
+        false,
+      )
+      expect(await state.submitFinalize({ locationId: 5, date: '2026-10-11', period: null })).toBe(
+        false,
+      )
+
+      expect(mocks.error).toHaveBeenCalledWith('請選擇地點、日期與時段')
+      expect(mocks.finalize).not.toHaveBeenCalled()
+      unmount()
+    })
+
+    it('選齊後以 API payload 形狀呼叫定案', async () => {
+      mocks.finalize.mockResolvedValue({
+        result: true,
+        data: createInvite({ status: 'finalized' }),
+      })
+      const { state, unmount } = mountDetail()
+      await flushPromises()
+
+      const ok = await state.submitFinalize({
+        locationId: 5,
+        date: '2026-10-11',
+        period: 'evening',
+      })
+
+      expect(ok).toBe(true)
+      expect(mocks.finalize).toHaveBeenCalledWith(7, {
+        location_id: 5,
+        finalized_date: '2026-10-11',
+        finalized_period: 'evening',
+      })
+      unmount()
+    })
+  })
+
+  describe('copyGuestLink（L-031）', () => {
+    const writeText = vi.fn()
+
+    beforeEach(() => {
+      writeText.mockReset()
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
+    })
+
+    it('複製完整訪客連結（#tk=）並提示已複製', async () => {
+      writeText.mockResolvedValue(undefined)
+      const { state, unmount } = mountDetail()
+      await flushPromises()
+
+      await state.copyGuestLink('abc-token')
+
+      expect(writeText).toHaveBeenCalledWith(
+        `${window.location.origin}/date-invites/guest#tk=abc-token`,
+      )
+      expect(mocks.success).toHaveBeenCalledWith('連結已複製')
+      unmount()
+    })
+
+    it('複製失敗時提示手動複製', async () => {
+      writeText.mockRejectedValue(new Error('denied'))
+      const { state, unmount } = mountDetail()
+      await flushPromises()
+
+      await state.copyGuestLink('abc-token')
+
+      expect(mocks.error).toHaveBeenCalledWith('複製失敗，請手動複製')
       unmount()
     })
   })

@@ -12,6 +12,8 @@ const mocks = vi.hoisted(() => ({
   push: vi.fn(() => Promise.resolve()),
   completeSyncPreferenceOnboarding: vi.fn(),
   useModuleSyncMode: vi.fn(),
+  checkAndSyncAllModules: vi.fn(),
+  warning: vi.fn(),
 }))
 
 vi.mock('vue-router', () => ({
@@ -22,6 +24,14 @@ vi.mock('@/stores/localMirrorPreference', () => ({
   useLocalMirrorPreferenceStore: () => ({
     completeSyncPreferenceOnboarding: mocks.completeSyncPreferenceOnboarding,
   }),
+}))
+
+vi.mock('@/offline/sync/syncOrchestrator', () => ({
+  checkAndSyncAllModules: mocks.checkAndSyncAllModules,
+}))
+
+vi.mock('element-plus', () => ({
+  ElMessage: { warning: mocks.warning },
 }))
 
 vi.mock('@/offline/mode/useModuleSyncMode', () => ({
@@ -45,6 +55,7 @@ function mountComposable(): UseSyncPreferenceOnboardingReturn {
 describe('useSyncPreferenceOnboarding', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mocks.checkAndSyncAllModules.mockResolvedValue(undefined)
     mocks.useModuleSyncMode.mockImplementation((code: SystemModuleCode) => ({
       hasModulePermission: { value: code !== SystemModuleCode.FINANCE },
       isSyncEnabled: { value: false },
@@ -103,5 +114,31 @@ describe('useSyncPreferenceOnboarding', () => {
     expect(results[1]?.value.setSyncEnabled).toHaveBeenCalledWith(false)
     expect(results[2]?.value.setSyncEnabled).toHaveBeenCalledWith(false)
     expect(results[3]?.value.setSyncEnabled).toHaveBeenCalledWith(true)
+  })
+
+  it('M-002：完成設定後的初次同步檢查失敗時提示使用者（會自動重試，也可手動同步），仍導向 home', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    mocks.checkAndSyncAllModules.mockRejectedValueOnce(new Error('sync status unavailable'))
+    const { finish } = mountComposable()
+
+    finish()
+    await Promise.resolve()
+    await Promise.resolve()
+
+    expect(mocks.warning).toHaveBeenCalledWith(expect.stringContaining('初次同步'))
+    expect(warnSpy).toHaveBeenCalled()
+    expect(mocks.push).toHaveBeenCalledWith({ name: 'home' })
+    warnSpy.mockRestore()
+  })
+
+  it('初次同步檢查成功時不提示', async () => {
+    mocks.checkAndSyncAllModules.mockResolvedValueOnce(undefined)
+    const { finish } = mountComposable()
+
+    finish()
+    await Promise.resolve()
+    await Promise.resolve()
+
+    expect(mocks.warning).not.toHaveBeenCalled()
   })
 })

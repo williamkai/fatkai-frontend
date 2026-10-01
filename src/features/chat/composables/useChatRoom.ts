@@ -11,14 +11,16 @@
  * 前端必須等到收到這個事件才能打上述兩支 API（見 `handleRealtimeMessage`）。
  * 密碼比照後端設計，每次連線都要重新驗證，不在前端持久化。
  */
-import type { Ref } from 'vue'
+import type { ComputedRef, Ref } from 'vue'
 
+import { AppError } from '@/core/http/errors'
 import { buildWebSocketUrl } from '@/core/utils/url'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { confirmAndDelete } from '@/core/ui/confirmDelete'
 
 import { chatMessageAPI, chatRoomAPI } from '../api'
 import {
+  CHAT_MEMBER_PAGE_SIZE,
   CHAT_MESSAGE_EDIT_WINDOW_MINUTES,
   CHAT_MESSAGE_PAGE_SIZE,
   CHAT_WS_CLOSE_BANNED,
@@ -49,17 +51,23 @@ export interface UseChatRoomReturn {
   isLoadingOlder: Ref<boolean>
   isSettingName: Ref<boolean>
   isLoadingMembers: Ref<boolean>
+  isLoadingMoreMembers: Ref<boolean>
   isSubmittingEdit: Ref<boolean>
   isUpdatingRoom: Ref<boolean>
   isDeletingRoom: Ref<boolean>
+  /** 操作時發現聊天室已不存在（例如設定暱稱回 404），view 應導回聊天室列表 */
+  isRoomMissing: Ref<boolean>
   room: Ref<ChatRoomDetailRead | null>
   messages: Ref<ChatMessageRead[]>
   members: Ref<ChatRoomMemberRead[]>
+  membersTotal: Ref<number>
+  hasMoreMembers: ComputedRef<boolean>
   hasMoreHistory: Ref<boolean>
   newMessageTick: Ref<number>
   connectionState: Ref<ChatConnectionState>
   startConnecting: (password?: string) => Promise<void>
   loadOlderMessages: () => Promise<void>
+  loadMoreMembers: () => Promise<void>
   sendMessage: (content: string) => void
   updateMessage: (messageId: number, content: string) => Promise<boolean>
   deleteMessage: (messageId: number) => Promise<void>
@@ -81,13 +89,20 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
   const isLoadingOlder = ref(false)
   const isSettingName = ref(false)
   const isLoadingMembers = ref(false)
+  const isLoadingMoreMembers = ref(false)
   const isSubmittingEdit = ref(false)
   const isUpdatingRoom = ref(false)
   const isDeletingRoom = ref(false)
+  const isRoomMissing = ref(false)
 
   const room = ref<ChatRoomDetailRead | null>(null)
   const messages = ref<ChatMessageRead[]>([])
   const members = ref<ChatRoomMemberRead[]>([])
+  const membersTotal = ref(0)
+  // 已載入到第幾頁／後端共幾頁；member_list_changed 重新載入時會補齊到已展開的頁數
+  const loadedMemberPages = ref(1)
+  const memberTotalPages = ref(1)
+  const hasMoreMembers = computed(() => loadedMemberPages.value < memberTotalPages.value)
   const hasMoreHistory = ref(true)
   const connectionState = ref<ChatConnectionState>('idle')
   /** 只在收到「即時新訊息」時遞增；跟 loadOlderMessages() 的陣列變動區分開，view 層只靠這個決定要不要自動捲到底 */
@@ -120,6 +135,12 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
     }
   }
 
+  const probeSession = (): void => {
+    chatRoomAPI.getById(roomId).catch((error: unknown) => {
+      console.warn('[useChatRoom] 探測登入狀態失敗', error)
+    })
+  }
+
   const fetchLatestMessages = async (): Promise<void> => {
     isLoadingMessages.value = true
     try {
@@ -148,11 +169,34 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
     isLoadingMembers.value = true
     let isLatestRequest = false
     try {
-      const result = await membersGuard.run(() => chatRoomAPI.listMembers(roomId))
+      const result = await membersGuard.run(async (isStale) => {
+        // 從第 1 頁重抓到目前已展開的頁數，避免名單變動時把使用者已展開的頁面收回
+        const pagesToLoad = loadedMemberPages.value
+        const items: ChatRoomMemberRead[] = []
+        let total = 0
+        let totalPages = 1
+        let loaded = 0
+        for (let page = 1; page <= pagesToLoad; page++) {
+          const res = await chatRoomAPI.listMembers(roomId, {
+            page,
+            per_page: CHAT_MEMBER_PAGE_SIZE,
+          })
+          if (!res.result) return null
+          items.push(...res.data.items)
+          total = res.data.total
+          totalPages = res.data.total_pages
+          loaded = page
+          if (page >= totalPages || isStale()) break
+        }
+        return { items, total, totalPages, loaded }
+      })
       isLatestRequest = result.ok
       if (!result.ok) return
-      if (result.value.result) {
-        members.value = result.value.data
+      if (result.value) {
+        members.value = result.value.items
+        membersTotal.value = result.value.total
+        memberTotalPages.value = result.value.totalPages
+        loadedMemberPages.value = Math.max(1, result.value.loaded)
       }
     } catch (error) {
       // useAsyncGuard 只會把最新且仍掛載的請求錯誤重新拋出；過期請求不再回報。
@@ -160,6 +204,31 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
       showComposableApiErrorToast(error, '載入成員清單失敗')
     } finally {
       if (isLatestRequest) isLoadingMembers.value = false
+    }
+  }
+
+  const loadMoreMembers = async (): Promise<void> => {
+    if (!hasMoreMembers.value || isLoadingMembers.value || isLoadingMoreMembers.value) return
+    isLoadingMoreMembers.value = true
+    try {
+      const nextPage = loadedMemberPages.value + 1
+      // 與 fetchMembers 共用 guard：若期間收到 member_list_changed 重新載入，這次結果會被丟棄
+      const result = await membersGuard.run(() =>
+        chatRoomAPI.listMembers(roomId, { page: nextPage, per_page: CHAT_MEMBER_PAGE_SIZE }),
+      )
+      if (!result.ok || !result.value.result) return
+      const knownIds = new Set(members.value.map((member) => member.user_id))
+      members.value = [
+        ...members.value,
+        ...result.value.data.items.filter((member) => !knownIds.has(member.user_id)),
+      ]
+      membersTotal.value = result.value.data.total
+      memberTotalPages.value = result.value.data.total_pages
+      loadedMemberPages.value = nextPage
+    } catch (error) {
+      showComposableApiErrorToast(error, '載入更多成員失敗')
+    } finally {
+      isLoadingMoreMembers.value = false
     }
   }
 
@@ -284,6 +353,9 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
       } else if (event.code === 1008) {
         connectionState.value = wasConnecting ? 'password_required' : 'closed'
         ElMessage.error('無法連線到此聊天室')
+        // 已連線後被 1008 關閉，可能是閒置重驗時 token 已被撤銷（登出／權限變更）；
+        // 打一次需登入的 API，讓 request 攔截器在登入失效時導回登入頁
+        if (!wasConnecting) probeSession()
       } else if (event.code === 1013) {
         connectionState.value = 'closed'
         ElMessage.warning('連線人數已滿或操作過於頻繁，請稍後再試')
@@ -434,7 +506,12 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
       ElMessage.success('暱稱設定成功')
       return true
     } catch (error) {
-      showComposableApiErrorToast(error, '設定暱稱失敗')
+      if (error instanceof AppError && error.status === 404) {
+        ElMessage.error('聊天室已不存在')
+        isRoomMissing.value = true
+      } else {
+        showComposableApiErrorToast(error, '設定暱稱失敗')
+      }
       return false
     } finally {
       isSettingName.value = false
@@ -509,17 +586,22 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
     isLoadingOlder,
     isSettingName,
     isLoadingMembers,
+    isLoadingMoreMembers,
     isSubmittingEdit,
     isUpdatingRoom,
     isDeletingRoom,
+    isRoomMissing,
     room,
     messages,
     members,
+    membersTotal,
+    hasMoreMembers,
     hasMoreHistory,
     newMessageTick,
     connectionState,
     startConnecting,
     loadOlderMessages,
+    loadMoreMembers,
     sendMessage,
     updateMessage,
     deleteMessage,

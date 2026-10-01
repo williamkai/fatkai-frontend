@@ -18,17 +18,22 @@ const {
   isLoadingOlder,
   isSettingName,
   isLoadingMembers,
+  isLoadingMoreMembers,
   isSubmittingEdit,
   isUpdatingRoom,
   isDeletingRoom,
+  isRoomMissing,
   room,
   messages,
   members,
+  membersTotal,
+  hasMoreMembers,
   hasMoreHistory,
   connectionState,
   newMessageTick,
   startConnecting,
   loadOlderMessages,
+  loadMoreMembers,
   sendMessage,
   updateMessage,
   deleteMessage,
@@ -51,6 +56,11 @@ const messageListRef = ref<HTMLElement | null>(null)
 const goBack = (): void => {
   void router.push({ name: 'ChatRoomList' })
 }
+
+// 操作時發現聊天室已被刪除：導回聊天室列表
+watch(isRoomMissing, (missing) => {
+  if (missing) goBack()
+})
 
 // 非公開聊天室需要密碼時自動彈出對話框；密碼錯誤重試也會回到 'password_required' 而再次打開
 watch(connectionState, (state) => {
@@ -184,10 +194,14 @@ const handleScroll = async (): Promise<void> => {
         <ChatRoomMemberPanel
           :members="members"
           :is-loading="isLoadingMembers"
+          :total="membersTotal"
+          :has-more="hasMoreMembers"
+          :is-loading-more="isLoadingMoreMembers"
           :is-owner="room.is_owner"
           :online-user-ids="room.online_user_ids"
           @kick="kickMember"
           @unban="unbanMember"
+          @load-more="loadMoreMembers"
         />
 
         <div

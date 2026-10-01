@@ -24,7 +24,9 @@ export interface UseDietLogSyncReturn extends UseMirrorSyncPwaGatedReturn<DietLo
     mealType: MealType
     servingCount: number
     food: FoodCatalogMirrorRecord
-  }) => Promise<void>
+    /** 指定時草稿沿用此 UUID（同一筆紀錄重送不會產生第二筆草稿） */
+    clientUuid?: string
+  }) => Promise<string>
   updateOffline: (
     clientUuid: string,
     params: { recordAt: string; mealType: MealType; servingCount: number } & Partial<
@@ -51,6 +53,7 @@ export function useDietLogSync(): UseDietLogSyncReturn {
     mealType,
     servingCount,
     food,
+    clientUuid,
   }) => {
     const nutrients = calculateOfflineDietNutrients(food, servingCount)
     const input: OfflineDietLogInput = {
@@ -64,8 +67,14 @@ export function useDietLogSync(): UseDietLogSyncReturn {
       snapshotUnit: food.servingUnit,
       ...nutrients,
     }
-    await createDraft(input)
-    await base.refreshDrafts()
+    const draft = await createDraft(input, clientUuid)
+    try {
+      await base.refreshDrafts()
+    } catch (error) {
+      // 草稿已寫入本機：待同步清單刷新失敗不能讓呼叫端拿不到 UUID，否則批次 rollback 漏掉這筆孤兒草稿（L-088）
+      console.warn('[useDietLogSync] 草稿已儲存，但待同步清單刷新失敗', error)
+    }
+    return draft.clientUuid
   }
 
   const updateOffline: UseDietLogSyncReturn['updateOffline'] = async (clientUuid, params) => {

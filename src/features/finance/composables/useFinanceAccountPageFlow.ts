@@ -14,6 +14,7 @@ import {
   sumFamilyBalancesByNature,
   type AccountSelectOption,
 } from '../utils/accountHierarchy'
+import { showUnexpectedErrorToast } from '@/core/ui/appErrorFeedback'
 import { useFinanceAccounts } from './useFinanceAccounts'
 import { useFinancePrivacy } from './useFinancePrivacy'
 
@@ -76,17 +77,30 @@ export function useFinanceAccountPageFlow(): UseFinanceAccountPageFlowReturn {
   const isPartitionSubmitting = ref(false)
   const isCloseSubmitting = ref(false)
 
+  // 每次開啟／關閉對話框都算一個新的「世代」：送出等待期間使用者若關閉並重開（甚至對別的帳戶開新表單），
+  // 舊請求的成功 handler 不能關掉新對話框或清掉使用者剛輸入的內容（M-014）。flush: 'sync' 讓送出當下
+  // 擷取的世代已包含剛剛的開關動作。
+  let accountDialogGeneration = 0
+  let partitionDialogGeneration = 0
+  let closeDialogGeneration = 0
+  watch(showDialog, () => (accountDialogGeneration += 1), { flush: 'sync' })
+  watch(showPartitionDialog, () => (partitionDialogGeneration += 1), { flush: 'sync' })
+  watch(showCloseDialog, () => (closeDialogGeneration += 1), { flush: 'sync' })
+
   const openCreate = (): void => {
+    accountDialogGeneration += 1
     editingItem.value = null
     showDialog.value = true
   }
 
   const openEdit = (item: AccountItem): void => {
+    accountDialogGeneration += 1
     editingItem.value = item
     showDialog.value = true
   }
 
   const openPartition = (parent: AccountItem): void => {
+    partitionDialogGeneration += 1
     parentForPartition.value = parent
     showPartitionDialog.value = true
   }
@@ -98,6 +112,7 @@ export function useFinanceAccountPageFlow(): UseFinanceAccountPageFlowReturn {
     if (isSubmitting.value) return
 
     isSubmitting.value = true
+    const generation = accountDialogGeneration
     try {
       let success = false
       if (id !== undefined) {
@@ -107,9 +122,13 @@ export function useFinanceAccountPageFlow(): UseFinanceAccountPageFlowReturn {
       }
       if (success) {
         await fetchData()
+        if (generation !== accountDialogGeneration) return
         showDialog.value = false
         editingItem.value = null
       }
+    } catch (error) {
+      // 本機儲存（IndexedDB）reject 等非預期錯誤：顯示失敗並保留 Dialog 供重試（L-011）
+      showUnexpectedErrorToast(error, '帳戶儲存失敗')
     } finally {
       isSubmitting.value = false
     }
@@ -119,6 +138,7 @@ export function useFinanceAccountPageFlow(): UseFinanceAccountPageFlowReturn {
     if (!parentForPartition.value || isPartitionSubmitting.value) return
 
     isPartitionSubmitting.value = true
+    const generation = partitionDialogGeneration
     try {
       const success = await createChildAccountWithTransfer({
         parent: parentForPartition.value,
@@ -128,9 +148,12 @@ export function useFinanceAccountPageFlow(): UseFinanceAccountPageFlowReturn {
       })
       if (success) {
         await fetchData()
+        if (generation !== partitionDialogGeneration) return
         showPartitionDialog.value = false
         parentForPartition.value = null
       }
+    } catch (error) {
+      showUnexpectedErrorToast(error, '分割子帳失敗')
     } finally {
       isPartitionSubmitting.value = false
     }
@@ -163,6 +186,7 @@ export function useFinanceAccountPageFlow(): UseFinanceAccountPageFlowReturn {
   const showOptionalTransfer = computed(() => !isClosingChild.value && closingBalance.value > 0)
 
   const openClose = (item: AccountItem): void => {
+    closeDialogGeneration += 1
     closingItem.value = item
     closeTransferTargetId.value = null
     showCloseDialog.value = true
@@ -172,6 +196,7 @@ export function useFinanceAccountPageFlow(): UseFinanceAccountPageFlowReturn {
     if (!closingItem.value || isCloseSubmitting.value) return
 
     isCloseSubmitting.value = true
+    const generation = closeDialogGeneration
     try {
       const target =
         !isClosingChild.value && closeTransferTargetId.value != null
@@ -179,10 +204,13 @@ export function useFinanceAccountPageFlow(): UseFinanceAccountPageFlowReturn {
           : undefined
       const success = await closeAccount(closingItem.value.id, target)
       if (success) {
+        if (generation !== closeDialogGeneration) return
         showCloseDialog.value = false
         closingItem.value = null
         closeTransferTargetId.value = null
       }
+    } catch (error) {
+      showUnexpectedErrorToast(error, '結束封存失敗')
     } finally {
       isCloseSubmitting.value = false
     }

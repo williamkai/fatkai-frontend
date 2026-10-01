@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { FormInstance, FormRules } from 'element-plus'
 import { useResponsiveDatePickerPlacement } from '@/composables/useResponsiveDatePickerPlacement'
+import { useFormFieldErrors } from '../composables/useFormFieldErrors'
 import type { AccountItem, CreateGoalData, GoalItem, UpdateGoalData } from '../types'
 import {
   buildBindableGoalAccountOptions,
@@ -34,6 +35,7 @@ const accountOptions = computed(() =>
 const hasBindableAccounts = computed(() => accountOptions.value.length > 0)
 
 const formRef = ref<FormInstance>()
+const { onValidate, fieldAttrs, errorId, reset: resetFieldErrors } = useFormFieldErrors()
 const isEditMode = computed(() => !!props.editData)
 
 interface GoalFormState {
@@ -56,7 +58,7 @@ const formData = reactive<GoalFormState>(defaultForm())
 const editStatus = ref<'active' | 'completed' | 'archived'>('active')
 
 const rules: FormRules = {
-  name: [{ required: true, message: '請輸入目標名稱', trigger: 'blur' }],
+  name: [{ required: true, whitespace: true, message: '請輸入目標名稱', trigger: 'blur' }],
   target_amount: [
     { required: true, message: '請輸入目標金額', trigger: 'blur' },
     {
@@ -76,6 +78,8 @@ const linkedAccount = computed(() =>
 const resetForm = () => {
   Object.assign(formData, defaultForm())
   editStatus.value = 'active'
+  formRef.value?.clearValidate()
+  resetFieldErrors()
 }
 
 watch(
@@ -101,7 +105,7 @@ const handleSubmit = async () => {
     if (!valid) return
     if (isEditMode.value && props.editData?.id) {
       const updateData: UpdateGoalData = {
-        name: formData.name,
+        name: formData.name.trim(),
         target_amount: String(formData.target_amount).trim(),
         linked_account_id: formData.linked_account_id,
         target_date: formData.target_date || null,
@@ -111,7 +115,7 @@ const handleSubmit = async () => {
       emit('submit', updateData, props.editData.id)
     } else {
       const createData: CreateGoalData = {
-        name: formData.name,
+        name: formData.name.trim(),
         target_amount: String(formData.target_amount).trim(),
         linked_account_id: formData.linked_account_id,
         target_date: formData.target_date || undefined,
@@ -138,15 +142,36 @@ const handleClose = () => {
     @confirm="handleSubmit"
     @close="handleClose"
   >
-    <el-form ref="formRef" :model="formData" :rules="rules" label-position="top">
+    <el-form
+      ref="formRef"
+      :model="formData"
+      :rules="rules"
+      label-position="top"
+      @validate="onValidate"
+    >
       <el-form-item label="目標名稱" prop="name">
-        <el-input v-model="formData.name" placeholder="例如：緊急備用金" size="large" />
+        <el-input
+          v-model="formData.name"
+          placeholder="例如：緊急備用金"
+          size="large"
+          v-bind="fieldAttrs('name')"
+        />
+        <template #error="{ error }">
+          <div :id="errorId('name')" class="el-form-item__error">{{ error }}</div>
+        </template>
       </el-form-item>
 
       <el-form-item label="目標金額" prop="target_amount">
-        <el-input v-model="formData.target_amount" placeholder="0">
+        <el-input
+          v-model="formData.target_amount"
+          placeholder="0"
+          v-bind="fieldAttrs('target_amount')"
+        >
           <template #prefix>$</template>
         </el-input>
+        <template #error="{ error }">
+          <div :id="errorId('target_amount')" class="el-form-item__error">{{ error }}</div>
+        </template>
       </el-form-item>
 
       <el-form-item label="目標日期（選填）">
@@ -187,6 +212,7 @@ const handleClose = () => {
           class="w-full!"
           :disabled="!hasBindableAccounts"
           :empty-values="REQUIRED_ID_EMPTY_VALUES"
+          v-bind="fieldAttrs('linked_account_id')"
         >
           <el-option
             v-for="opt in accountOptions"
@@ -211,12 +237,22 @@ const handleClose = () => {
             的帳戶餘額。對此帳戶記帳或轉帳後，進度會自動更新。
           </p>
         </div>
+        <template #error="{ error }">
+          <div :id="errorId('linked_account_id')" class="el-form-item__error">{{ error }}</div>
+        </template>
       </el-form-item>
 
       <el-form-item v-if="isEditMode" label="目標狀態">
         <el-select v-model="editStatus" class="w-full!">
           <el-option label="進行中" value="active" />
-          <el-option label="已完成" value="completed" />
+          <!-- active／completed 依綁定帳戶餘額自動判定，只有 archived 可手動設定；
+               已完成的目標保留一個不可選的選項，讓目前狀態能正確顯示 -->
+          <el-option
+            v-if="editStatus === 'completed'"
+            label="已完成（依帳戶餘額自動判定）"
+            value="completed"
+            disabled
+          />
           <el-option label="已封存" value="archived" />
         </el-select>
       </el-form-item>

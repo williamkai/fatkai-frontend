@@ -16,6 +16,6 @@ export const pushSubscriptionAPI = {
   },
 
   unsubscribe: (endpoint: string) => {
-    return request.delete<boolean>('/v1/notifications/subscriptions', { params: { endpoint } })
+    return request.delete<boolean>('/v1/notifications/subscriptions', { data: { endpoint } })
   },
 }

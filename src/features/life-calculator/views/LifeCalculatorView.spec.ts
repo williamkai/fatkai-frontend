@@ -214,6 +214,19 @@ describe('LifeCalculatorView', () => {
     expect(wrapper.find('.overflow-x-auto').exists()).toBe(true)
   })
 
+  it('L-042：預計終點以本地年月日顯示（台灣時區不會因 UTC 轉換少一天）', async () => {
+    // 1990-01-01 出生 + 預設男性 77 歲 → 預計終點 2067-01-01（本地午夜）
+    vi.stubEnv('TZ', 'Asia/Taipei')
+    try {
+      const wrapper = mountView()
+      await nextTick()
+      expect(wrapper.text()).toContain('2067-01-01')
+      expect(wrapper.text()).not.toContain('2066-12-31')
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+
   it('點擊「回到現在」會呼叫 container.scrollTo', async () => {
     const wrapper = mountView()
     await nextTick()

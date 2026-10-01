@@ -12,6 +12,7 @@ import {
 import { useDateInviteDetail } from '../composables/useDateInviteDetail'
 import { useDateInviteEditor } from '../composables/useDateInviteEditor'
 import type { DateInviteTimePeriod, Guest, UpdateInviteData } from '../types'
+import { canRemoveGuest } from '../utils/guestRules'
 
 const route = useRoute()
 const router = useRouter()
@@ -25,13 +26,16 @@ const {
   invite,
   isLoading,
   isSaving,
+  loadFailed,
+  fetchInvite,
   addGuest,
   removeGuest,
   updateInvite,
   updateInviteLocations,
   addInviteLocation,
   removeInviteLocation,
-  finalizeInvite,
+  submitFinalize,
+  copyGuestLink,
 } = useDateInviteDetail(inviteId)
 // 候選地點的「新增」用同一支地點庫清單（跟建立任務時的下拉選項共用邏輯）
 const { locationOptions } = useDateInviteEditor()
@@ -40,19 +44,6 @@ const editDialogVisible = ref(false)
 async function handleUpdateInvite(data: UpdateInviteData): Promise<void> {
   const updated = await updateInvite(data)
   if (updated) editDialogVisible.value = false
-}
-
-function guestLink(token: string): string {
-  return `${window.location.origin}/date-invites/guest/${token}`
-}
-
-async function copyGuestLink(token: string): Promise<void> {
-  try {
-    await navigator.clipboard.writeText(guestLink(token))
-    ElMessage.success('連結已複製')
-  } catch {
-    ElMessage.error('複製失敗，請手動複製')
-  }
 }
 
 function guestLabel(guest: Guest): string {
@@ -98,14 +89,10 @@ function disabledFinalizeDate(date: Date): boolean {
 }
 
 async function handleFinalize(): Promise<void> {
-  if (!finalizeForm.locationId || !finalizeForm.date || !finalizeForm.period) {
-    ElMessage.error('請選擇地點、日期與時段')
-    return
-  }
-  await finalizeInvite({
-    location_id: finalizeForm.locationId,
-    finalized_date: finalizeForm.date,
-    finalized_period: finalizeForm.period,
+  await submitFinalize({
+    locationId: finalizeForm.locationId,
+    date: finalizeForm.date,
+    period: finalizeForm.period,
   })
 }
 </script>
@@ -114,7 +101,20 @@ async function handleFinalize(): Promise<void> {
   <div class="space-y-6 pb-10 relative min-h-100">
     <BaseLoading :active="isLoading" />
 
-    <template v-if="invite">
+    <template v-if="!invite && loadFailed && !isLoading">
+      <el-button link @click="goHome">
+        <el-icon class="mr-1"><i-ep-arrow-left /></el-icon>
+        返回約會邀請列表
+      </el-button>
+      <BaseEmptyState
+        title="載入失敗"
+        description="無法取得這個邀請的內容，請檢查網路後重試"
+        action-label="重新載入"
+        @action="fetchInvite"
+      />
+    </template>
+
+    <template v-else-if="invite">
       <el-button link @click="goHome">
         <el-icon class="mr-1"><i-ep-arrow-left /></el-icon>
         返回約會邀請列表
@@ -199,7 +199,17 @@ async function handleFinalize(): Promise<void> {
               </div>
               <div class="flex gap-2 shrink-0">
                 <el-button size="small" @click="copyGuestLink(guest.token)">複製連結</el-button>
-                <el-button size="small" type="danger" plain @click="removeGuest(guest.id)"
+                <el-button
+                  size="small"
+                  type="danger"
+                  plain
+                  :disabled="!canRemoveGuest(invite.status, guest.status)"
+                  :title="
+                    canRemoveGuest(invite.status, guest.status)
+                      ? undefined
+                      : '定案後不可移除已回覆或已確認的受邀者'
+                  "
+                  @click="removeGuest(guest.id)"
                   >移除</el-button
                 >
               </div>

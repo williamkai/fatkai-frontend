@@ -183,6 +183,19 @@ describe('useWorkoutLogSync', () => {
     mocks.resolveExerciseServerId.mockResolvedValue(30)
   })
 
+  it('L-091：帶同一個 clientUuid 重送 createOffline 只會有一筆草稿', async () => {
+    const { state, unmount } = mountSync()
+    await flushPromises()
+
+    await state.createOffline(INPUT_CASE_A, 'fixed-client-uuid')
+    await state.createOffline(INPUT_CASE_A, 'fixed-client-uuid')
+    await flushPromises()
+
+    const rows = await offlineDb.workoutSessionMirror.toArray()
+    expect(rows.map((row) => row.clientUuid)).toEqual(['fixed-client-uuid'])
+    unmount()
+  })
+
   it('createOffline 寫入本機草稿，同步成功後原地標成 synced（不刪除），並觸發 pull sync', async () => {
     const { state, unmount } = mountSync()
     await flushPromises()
@@ -290,6 +303,47 @@ describe('useWorkoutLogSync', () => {
 
     expect(mocks.create).toHaveBeenCalledTimes(2)
     expect(state.drafts.value).toHaveLength(0)
+    unmount()
+  })
+
+  it('M-029：撤權後即使同步偏好仍開啟，手動同步也不推送本機草稿、不拉取', async () => {
+    const { state, unmount } = mountSync()
+    await flushPromises()
+    await state.createOffline(INPUT_CASE_A)
+    mocks.syncFromServer.mockClear()
+    useAuthStore().mergeSessionUser({ active_modules: [] })
+
+    await state.syncNow()
+
+    expect(mocks.create).not.toHaveBeenCalled()
+    expect(mocks.syncFromServer).not.toHaveBeenCalled()
+    expect(state.drafts.value).toHaveLength(1) // 草稿保留在本機
+    unmount()
+  })
+
+  it('L-073：已同步紀錄的刪除被 403 擋下後，retryBlocked 仍重送刪除，不能轉成更新', async () => {
+    mocks.delete.mockRejectedValueOnce(
+      new AppError({ message: '權限不足', code: 'AUTH_ACCESS_DENIED', status: 403, handled: true }),
+    )
+    mocks.delete.mockResolvedValueOnce({ result: true, data: true })
+    const { state, unmount } = mountSync()
+    await flushPromises()
+    await offlineDb.workoutSessionMirror.put({
+      clientUuid: 'w-1',
+      serverId: 10,
+      ...INPUT_CASE_A,
+      syncStatus: 'pending_delete',
+    })
+    await state.refreshDrafts()
+
+    await state.syncNow()
+    expect(state.drafts.value[0]?.syncStatus).toBe('blocked')
+
+    await state.retryBlocked('w-1')
+
+    expect(mocks.delete).toHaveBeenCalledTimes(2)
+    expect(mocks.update).not.toHaveBeenCalled()
+    expect(await offlineDb.workoutSessionMirror.get('w-1')).toBeUndefined()
     unmount()
   })
 

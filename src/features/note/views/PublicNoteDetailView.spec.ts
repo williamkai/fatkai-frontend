@@ -9,11 +9,14 @@ const mocks = vi.hoisted(() => ({
   goBack: vi.fn(),
   handleTocJump: vi.fn(),
   usePublicNoteDetailPageFlow: vi.fn(),
+  usePageSeo: vi.fn(),
 }))
 
 vi.mock('../composables/usePublicNoteDetailPageFlow', () => ({
   usePublicNoteDetailPageFlow: mocks.usePublicNoteDetailPageFlow,
 }))
+
+vi.mock('@/seo/usePageSeo', () => ({ usePageSeo: mocks.usePageSeo }))
 
 const SidebarStub = defineComponent({
   name: 'NoteDetailSidebar',
@@ -71,6 +74,26 @@ function mountView(state: UsePublicNoteDetailPageFlowReturn): VueWrapper {
 }
 
 describe('PublicNoteDetailView', () => {
+  it('L-047：以文章標題與內文摘要覆蓋頁面 SEO，未載入時回到路由預設', () => {
+    const state = createState()
+    state.note.value = createPublicNoteRead({
+      title: '我的文章',
+      content: '# 標題\n\n這是 **內文** 第一段',
+    })
+    mountView(state)
+
+    const options = mocks.usePageSeo.mock.calls[0]?.[0] as {
+      title: () => string | undefined
+      description: () => string | undefined
+    }
+    expect(options.title()).toBe('我的文章')
+    expect(options.description()).toBe('標題 這是 內文 第一段')
+
+    state.note.value = null
+    expect(options.title()).toBeUndefined()
+    expect(options.description()).toBeUndefined()
+  })
+
   beforeEach(() => {
     vi.clearAllMocks()
   })

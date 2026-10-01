@@ -127,6 +127,19 @@ describe('useRegistrationFlow', () => {
     expect(resetTurnstile).not.toHaveBeenCalled()
   })
 
+  it.each(['close', 'cancel'] as const)(
+    'L-054：說明 Dialog 以 %s（X／Esc／點遮罩）關閉時仍前往登入頁，不停在已送出的註冊表單',
+    async (reason) => {
+      mocks.alert.mockRejectedValueOnce(reason)
+      const state = useRegistrationFlow()
+      fillValidForm(state)
+
+      await expect(state.submitRegister(createForm(), vi.fn())).resolves.toBeUndefined()
+
+      expect(mocks.push).toHaveBeenCalledWith('/login')
+    },
+  )
+
   it('註冊失敗時保留帳號與 Email，清除密碼並重設 Turnstile', async () => {
     mocks.register.mockResolvedValueOnce(false)
     const state = useRegistrationFlow()

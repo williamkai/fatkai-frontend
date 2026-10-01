@@ -8,7 +8,7 @@ import {
   createDraft,
   deleteDraft,
   listPending,
-  markSynced,
+  markSyncedIfUnchanged,
   removeRecord,
   setDraftStatus,
   updateDraft,
@@ -112,11 +112,46 @@ describe('mirrorRepository', () => {
     expect(stored?.syncStatus).toBe('pending_delete')
   })
 
+  it('M-003：建立、編輯、刪除各使 localRevision +1；推送期間又被編輯時 markSyncedIfUnchanged 只帶入 serverId', async () => {
+    const draft = await createDraft(INPUT, PROFILE)
+    expect(draft.localRevision).toBe(1)
+
+    const edited = await updateDraft(draft.clientUuid, { ...INPUT, weight: 66 }, PROFILE)
+    expect(edited?.localRevision).toBe(2)
+
+    const outcome = await markSyncedIfUnchanged(draft, {
+      serverId: 77,
+      weight: 70,
+      height: 175,
+      bodyFat: 18,
+      activityLevel: ActivityLevel.MODERATE,
+      bmr: 1650,
+      tdee: 2500,
+      targetCalories: 2000,
+      goalType: 'cut',
+      calorieOffset: -300,
+    })
+
+    expect(outcome).toBe('superseded')
+    expect(await offlineDb.bodyMetricMirror.get(draft.clientUuid)).toMatchObject({
+      serverId: 77,
+      weight: 66,
+      syncStatus: 'pending_update',
+      localRevision: 2,
+    })
+    await deleteDraft(draft.clientUuid)
+    expect((await offlineDb.bodyMetricMirror.get(draft.clientUuid))?.localRevision).toBe(3)
+  })
+
   it('markSynced 原地把草稿標成 synced 並帶入伺服器權威值，不刪除該列', async () => {
     const draft = await createDraft(INPUT, PROFILE)
 
-    await markSynced(draft.clientUuid, {
+    await markSyncedIfUnchanged(draft, {
       serverId: 99,
+      weight: 70,
+      height: 175,
+      bodyFat: 18,
+      activityLevel: ActivityLevel.MODERATE,
       bmr: 1650,
       tdee: 2500,
       targetCalories: 2000,

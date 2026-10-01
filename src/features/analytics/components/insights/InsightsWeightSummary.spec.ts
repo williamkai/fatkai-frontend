@@ -33,6 +33,23 @@ describe('InsightsWeightSummary', () => {
     expect(wrapper.text()).toContain('69.00 kg')
   })
 
+  it('L-072：後端回 projected 為 null（延伸區攝取未知）時顯示破折號與資料不足說明，不渲染 null', () => {
+    const weight = {
+      ...createEnergyBalanceInsightsResponse().weight!,
+      projected_weight_kg: null,
+      projected_change_kg: null,
+    }
+    const wrapper = mount(InsightsWeightSummary, {
+      props: { weight, effectiveEndDate: '2026-07-31', estimatedChangeKg: null },
+      global: { stubs: { BaseCard: BaseCardStub } },
+    })
+
+    expect(wrapper.text()).toContain('區間末推估')
+    expect(wrapper.text()).toContain('最後實測後的攝取資料不足，無法推估體重')
+    expect(wrapper.text()).not.toContain('null')
+    expect(wrapper.text()).not.toContain('NaN')
+  })
+
   it('有效區間止於最後實測時隱藏延伸推估，未知理論值顯示破折號', () => {
     const response = createEnergyBalanceInsightsResponse()
     const wrapper = mount(InsightsWeightSummary, {

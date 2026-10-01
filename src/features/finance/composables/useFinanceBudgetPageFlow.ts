@@ -7,6 +7,7 @@ import type {
   CreateBudgetData,
   UpdateBudgetData,
 } from '../types'
+import { showUnexpectedErrorToast } from '@/core/ui/appErrorFeedback'
 import { useFinanceBudgets } from './useFinanceBudgets'
 import { useFinanceCategories } from './useFinanceCategories'
 
@@ -67,6 +68,8 @@ export function useFinanceBudgetPageFlow(): UseFinanceBudgetPageFlowReturn {
         showDialog.value = false
         editingItem.value = null
       }
+    } catch (error) {
+      showUnexpectedErrorToast(error, '預算儲存失敗')
     } finally {
       isSubmitting.value = false
     }

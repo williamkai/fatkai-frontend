@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h, nextTick, ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ChatConnectionState } from '../composables/useChatRoom'
@@ -77,7 +77,12 @@ interface RoomState {
   deleteMessage: typeof mocks.deleteMessage
   deleteRoom: typeof mocks.deleteRoom
   hasMoreHistory: ReturnType<typeof ref<boolean>>
+  hasMoreMembers: ReturnType<typeof ref<boolean>>
+  isLoadingMoreMembers: ReturnType<typeof ref<boolean>>
+  loadMoreMembers: ReturnType<typeof vi.fn>
+  membersTotal: ReturnType<typeof ref<number>>
   isDeletingRoom: ReturnType<typeof ref<boolean>>
+  isRoomMissing: ReturnType<typeof ref<boolean>>
   isLoadingMembers: ReturnType<typeof ref<boolean>>
   isLoadingMessages: ReturnType<typeof ref<boolean>>
   isLoadingOlder: ReturnType<typeof ref<boolean>>
@@ -108,7 +113,12 @@ function createRoomState(overrides: Partial<RoomState> = {}): RoomState {
     deleteMessage: mocks.deleteMessage,
     deleteRoom: mocks.deleteRoom,
     hasMoreHistory: ref(false),
+    hasMoreMembers: ref(false),
+    isLoadingMoreMembers: ref(false),
+    loadMoreMembers: vi.fn(),
+    membersTotal: ref(0),
     isDeletingRoom: ref(false),
+    isRoomMissing: ref(false),
     isLoadingMembers: ref(false),
     isLoadingMessages: ref(false),
     isLoadingOlder: ref(false),
@@ -166,13 +176,22 @@ const stubs = {
   }),
   ChatRoomMemberPanel: defineComponent({
     name: 'ChatRoomMemberPanel',
-    props: ['members', 'isLoading', 'isOwner', 'onlineUserIds'],
-    emits: ['kick', 'unban'],
+    props: [
+      'members',
+      'isLoading',
+      'isOwner',
+      'onlineUserIds',
+      'total',
+      'hasMore',
+      'isLoadingMore',
+    ],
+    emits: ['kick', 'unban', 'load-more'],
     setup(props, { emit }) {
       return () =>
         h('div', { 'data-test': 'member-panel' }, [
           h('button', { 'data-test': 'kick-member', onClick: () => emit('kick', 1) }),
           h('button', { 'data-test': 'unban-member', onClick: () => emit('unban', 1) }),
+          h('button', { 'data-test': 'load-more-members', onClick: () => emit('load-more') }),
         ])
     },
   }),
@@ -337,6 +356,30 @@ describe('ChatRoomView', () => {
 
     await wrapper.find('[data-test="unban-member"]').trigger('click')
     expect(mocks.unbanMember).toHaveBeenCalledWith(1)
+  })
+
+  it('成員面板收到 load-more 時呼叫 composable 的 loadMoreMembers，並傳入分頁狀態', async () => {
+    const state = createRoomState({ membersTotal: ref(45), hasMoreMembers: ref(true) })
+    mocks.useChatRoom.mockReturnValue(state)
+    const wrapper = mountView()
+
+    const panel = wrapper.findComponent({ name: 'ChatRoomMemberPanel' })
+    expect(panel.props('total')).toBe(45)
+    expect(panel.props('hasMore')).toBe(true)
+
+    await wrapper.find('[data-test="load-more-members"]').trigger('click')
+    expect(state.loadMoreMembers).toHaveBeenCalledTimes(1)
+  })
+
+  it('L-060：isRoomMissing 變 true 時導回聊天室列表', async () => {
+    const state = createRoomState()
+    mocks.useChatRoom.mockReturnValue(state)
+    mountView()
+
+    state.isRoomMissing.value = true
+    await flushPromises()
+
+    expect(mocks.push).toHaveBeenCalledWith({ name: 'ChatRoomList' })
   })
 
   it('given no my_display_name will show the nickname setup form instead of the message input', () => {

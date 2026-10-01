@@ -4,7 +4,11 @@
  */
 import { offlineDb } from '@/offline/storage/db'
 import { findByLocalId } from '@/offline/storage/localId'
-import { createMirrorTableHelpers } from '@/offline/mirror/createMirrorTableHelpers'
+import {
+  createMirrorTableHelpers,
+  type RevisionWriteOutcome,
+} from '@/offline/mirror/createMirrorTableHelpers'
+import { nextRevision } from '@/offline/mirror/mirrorRevision'
 
 import { getByClientUuid as getAccount, setBalance } from './accountRepository'
 import { applyCashflowDelta, applyStoredDelta } from './financeBalance'
@@ -19,6 +23,9 @@ const tableHelpers = createMirrorTableHelpers<
   FinanceTransactionMirrorRecord,
   FinanceTransactionSyncStatus
 >(offlineDb.financeTransactionMirror, 'synced')
+
+/** 線上直送更新的版本憑證與回應寫回（見 offline/mirror/onlineMutation.ts） */
+export const mirrorTable = tableHelpers
 
 export async function listTransactions(): Promise<FinanceTransactionMirrorRecord[]> {
   return offlineDb.financeTransactionMirror.toArray()
@@ -147,6 +154,7 @@ export async function createTransaction(
       clientUuid: crypto.randomUUID(),
       serverId: null,
       syncStatus: 'pending_create',
+      localRevision: 1,
       ...input,
     }
     await offlineDb.financeTransactionMirror.put(record)
@@ -180,6 +188,7 @@ export async function updateTransaction(
       ...existing,
       ...patch,
       syncStatus: nextSyncStatus(existing),
+      localRevision: nextRevision(existing),
     }
     await offlineDb.financeTransactionMirror.put(updated)
     return updated
@@ -197,7 +206,10 @@ export async function deleteTransaction(clientUuid: string): Promise<void> {
       await offlineDb.financeTransactionMirror.delete(clientUuid)
       return
     }
-    await offlineDb.financeTransactionMirror.update(clientUuid, { syncStatus: 'pending_delete' })
+    await offlineDb.financeTransactionMirror.update(clientUuid, {
+      syncStatus: 'pending_delete',
+      localRevision: nextRevision(existing),
+    })
   })
 }
 
@@ -208,6 +220,26 @@ export const setStatus = tableHelpers.setStatus
 /** Push 成功後：原地把這筆標成 synced，帶入伺服器 id，不刪除——鏡像要永久留著 */
 export async function markSynced(clientUuid: string, serverId: number): Promise<void> {
   await offlineDb.financeTransactionMirror.update(clientUuid, { serverId, syncStatus: 'synced' })
+}
+
+/**
+ * Push 成功後標記同步，以送出當下的草稿做 compare-and-set：等待 API 期間使用者若又編輯或刪除，
+ * 這次成功回應只帶入 serverId，保留較新的本機內容與 pending 狀態（刪除意圖維持 pending_delete，
+ * 下一輪再送），不蓋掉新編輯（M-023）。以 localRevision 判斷「是否被改過」，不再逐欄位比對。
+ */
+export function markSyncedIfUnchanged(
+  pushed: FinanceTransactionMirrorRecord,
+  serverId: number,
+): Promise<RevisionWriteOutcome> {
+  return tableHelpers.markSyncedIfRevisionUnchanged(
+    pushed,
+    { serverId },
+    {
+      idPatch: { serverId },
+      supersededStatus: (current) =>
+        current.syncStatus === 'pending_delete' ? 'pending_delete' : 'pending_update',
+    },
+  )
 }
 
 /** Pull sync／線上直送成功後直接映射寫入用：整列覆蓋 */

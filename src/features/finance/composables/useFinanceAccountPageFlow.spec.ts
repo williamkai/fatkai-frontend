@@ -8,6 +8,7 @@ import {
 } from './useFinanceAccountPageFlow'
 
 const mocks = vi.hoisted(() => ({
+  showUnexpectedErrorToast: vi.fn(),
   closeAccount: vi.fn(),
   createAccount: vi.fn(),
   createChildAccountWithTransfer: vi.fn(),
@@ -17,6 +18,10 @@ const mocks = vi.hoisted(() => ({
   updateAccount: vi.fn(),
   useFinanceAccounts: vi.fn(),
   useFinancePrivacy: vi.fn(),
+}))
+
+vi.mock('@/core/ui/appErrorFeedback', () => ({
+  showUnexpectedErrorToast: mocks.showUnexpectedErrorToast,
 }))
 
 vi.mock('./useFinanceAccounts', () => ({
@@ -90,6 +95,60 @@ describe('useFinanceAccountPageFlow', () => {
     expect(mocks.fetchData).toHaveBeenCalledTimes(1)
     expect(state.showDialog.value).toBe(false)
     expect(state.editingItem.value).toBeNull()
+    expect(state.isSubmitting.value).toBe(false)
+  })
+
+  it('M-014：編輯送出期間使用者關閉並對別的帳戶開新表單，舊請求成功不能關掉新 Dialog', async () => {
+    const deferred = createDeferred<boolean>()
+    mocks.updateAccount.mockReturnValue(deferred.promise)
+    const first = createFinanceAccount({ id: 1 })
+    const second = createFinanceAccount({ id: 2, name: '另一個帳戶' })
+    const state = createFlow([first, second])
+    state.openEdit(first)
+
+    const submitting = state.handleAccountSubmit({ name: '舊請求' }, first.id)
+    state.showDialog.value = false // 使用者按 X 關閉
+    state.openEdit(second) // 再對另一個帳戶開新表單
+    deferred.resolve(true)
+    await submitting
+
+    expect(state.showDialog.value).toBe(true)
+    expect(state.editingItem.value).toStrictEqual(second)
+  })
+
+  it('M-014：分割子帳送出期間使用者關閉並對別的父帳重開，舊請求成功不能清掉新 Dialog 的父帳', async () => {
+    const deferred = createDeferred<boolean>()
+    mocks.createChildAccountWithTransfer.mockReturnValue(deferred.promise)
+    const parentA = createFinanceAccount({ id: 7, is_leaf: false })
+    const parentB = createFinanceAccount({ id: 8, is_leaf: false, name: '父帳 B' })
+    const state = createFlow([parentA, parentB])
+    state.openPartition(parentA)
+
+    const submitting = state.handlePartitionSubmit({
+      name: '子帳 A',
+      note: '',
+      allocateAmount: '0',
+    })
+    state.showPartitionDialog.value = false
+    state.openPartition(parentB)
+    deferred.resolve(true)
+    await submitting
+
+    expect(state.showPartitionDialog.value).toBe(true)
+    expect(state.parentForPartition.value).toStrictEqual(parentB)
+  })
+
+  it('L-011：updateAccount 遇到非預期錯誤（例如 IndexedDB reject）時顯示失敗、保留 Dialog 並解除 loading', async () => {
+    const error = new Error('QuotaExceededError')
+    mocks.updateAccount.mockRejectedValueOnce(error)
+    const account = createFinanceAccount()
+    const state = createFlow([account])
+    state.openEdit(account)
+
+    await state.handleAccountSubmit({ name: '重試名稱' }, account.id)
+
+    expect(mocks.showUnexpectedErrorToast).toHaveBeenCalledWith(error, '帳戶儲存失敗')
+    expect(state.showDialog.value).toBe(true)
     expect(state.isSubmitting.value).toBe(false)
   })
 

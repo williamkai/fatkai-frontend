@@ -202,6 +202,27 @@ describe('useFinanceAccessMode（useModuleSyncMode(FINANCE) 的薄封裝）', ()
       expect(mocks.success).not.toHaveBeenCalled()
     })
 
+    it('M-008：補推時有異動被伺服器拒絕或擋下（未送達），不可顯示全部同步成功，要帶出未送達筆數', async () => {
+      loginWithFinancePermission()
+      mocks.backfillPushToServer.mockResolvedValue({
+        pushedAccounts: 1,
+        pushedCategories: 0,
+        pushedBudgets: 0,
+        pushedGoals: 0,
+        pushedTransactions: 0,
+        failed: 0,
+      })
+      mocks.pushAllPendingFinance.mockResolvedValue({ networkDown: false, undelivered: 2 })
+      const state = mountMode()
+
+      await state.toggleSyncWithBackfill(true)
+
+      expect(mocks.warning).toHaveBeenCalledWith(
+        '已推送 1 筆，0 筆失敗、2 筆異動未能送達伺服器（稍後可重新整理頁面再試一次）',
+      )
+      expect(mocks.success).not.toHaveBeenCalled()
+    })
+
     it('關閉同步不觸發回填', async () => {
       loginWithFinancePermission()
       const state = mountMode()

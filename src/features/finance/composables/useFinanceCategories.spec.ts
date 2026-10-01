@@ -351,6 +351,30 @@ describe('useFinanceCategories（已同步 + 本地優先讀取偏好開啟，�
     unmount()
   })
 
+  it('M-025：已同步模式下編輯被後端擋下（blocked）的本機草稿，改寫本機並回到待同步，不打 API', async () => {
+    await offlineDb.financeCategoryMirror.put(
+      categoryMirrorRow({
+        clientUuid: 'blocked-1',
+        serverId: null,
+        name: '餐飲',
+        syncStatus: 'blocked',
+      }),
+    )
+    const { state, unmount } = mountCategories()
+    await waitUntil(() => state.allCategories.value.length > 0)
+
+    await expect(
+      state.updateCategory(localIdFromClientUuid('blocked-1'), { name: '餐飲（本機）' }),
+    ).resolves.toBe(true)
+
+    expect(mocks.update).not.toHaveBeenCalled()
+    expect(await offlineDb.financeCategoryMirror.get('blocked-1')).toMatchObject({
+      name: '餐飲（本機）',
+      syncStatus: 'pending_create',
+    })
+    unmount()
+  })
+
   it('刪除成功後直接從本機鏡像移除', async () => {
     await offlineDb.financeCategoryMirror.put(categoryMirrorRow({ clientUuid: 'c-9', serverId: 9 }))
     mocks.delete.mockResolvedValue({ result: true, data: true })
@@ -528,6 +552,79 @@ describe('useFinanceCategories（Local-Only 模式，本機建立分類）', () 
 
     stored = await offlineDb.financeCategoryMirror.get(created.clientUuid)
     expect(stored?.color).toBeNull()
+    unmount()
+  })
+
+  it('M-025：Local-Only 建立同層同名分類會被擋下並提示；不同層或不同收支類型可同名', async () => {
+    await offlineDb.financeCategoryMirror.put(
+      categoryMirrorRow({
+        clientUuid: 'p-1',
+        serverId: null,
+        name: '飲食',
+        categoryType: 'expense',
+      }),
+    )
+    const { state, unmount } = mountCategories()
+    await waitUntil(() => state.allCategories.value.length > 0)
+    await expect(state.createCategory({ name: '娛樂', category_type: 'expense' })).resolves.toBe(
+      true,
+    )
+
+    await expect(state.createCategory({ name: ' 娛樂 ', category_type: 'expense' })).resolves.toBe(
+      false,
+    )
+    expect(mocks.error).toHaveBeenCalledWith('同一層已有名為「娛樂」的分類')
+    await expect(state.createCategory({ name: '娛樂', category_type: 'income' })).resolves.toBe(
+      true,
+    )
+    await expect(
+      state.createCategory({
+        name: '娛樂',
+        category_type: 'expense',
+        parent_id: localIdFromClientUuid('p-1'),
+      }),
+    ).resolves.toBe(true)
+
+    const names = (await offlineDb.financeCategoryMirror.toArray()).filter((c) => c.name === '娛樂')
+    expect(names).toHaveLength(3)
+    unmount()
+  })
+
+  it('M-025：個人分類可以與系統分類（含離線備援內建清單）同名，不算同層重名', async () => {
+    await offlineDb.financeCategoryMirror.put(
+      categoryMirrorRow({
+        clientUuid: 'fallback-seed',
+        serverId: null,
+        name: '交通',
+        categoryType: 'expense',
+        syncStatus: 'synced',
+      }),
+    )
+    const { state, unmount } = mountCategories()
+    await waitUntil(() => state.allCategories.value.length > 0)
+
+    await expect(state.createCategory({ name: '交通', category_type: 'expense' })).resolves.toBe(
+      true,
+    )
+
+    expect(mocks.error).not.toHaveBeenCalled()
+    unmount()
+  })
+
+  it('M-025：Local-Only 改名成同層已存在的名稱會被擋下，原分類不變', async () => {
+    const { state, unmount } = mountCategories()
+    await state.createCategory({ name: '交通', category_type: 'expense' })
+    await state.createCategory({ name: '餐飲', category_type: 'expense' })
+    const traffic = (await offlineDb.financeCategoryMirror.toArray()).find(
+      (c) => c.name === '交通',
+    )!
+
+    await expect(
+      state.updateCategory(localIdFromClientUuid(traffic.clientUuid), { name: '餐飲' }),
+    ).resolves.toBe(false)
+
+    expect(mocks.error).toHaveBeenCalledWith('同一層已有名為「餐飲」的分類')
+    expect((await offlineDb.financeCategoryMirror.get(traffic.clientUuid))?.name).toBe('交通')
     unmount()
   })
 

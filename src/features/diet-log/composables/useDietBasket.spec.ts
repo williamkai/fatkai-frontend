@@ -55,6 +55,20 @@ describe('useDietBasket', () => {
     vi.useRealTimers()
   })
 
+  it('L-087：每個 basket 項目加入時固定一個 client_uuid，同食物再加份數不換 UUID', () => {
+    const state = useDietBasket()
+
+    state.addToBasket(createFood({ id: 1 }), '2026-07-25')
+    state.addToBasket(createFood({ id: 2 }), '2026-07-25')
+    const [first, second] = state.basket.value.map((item) => item.client_uuid)
+    state.addToBasket(createFood({ id: 1 }), '2026-07-25')
+
+    expect(first).toEqual(expect.any(String))
+    expect(second).toEqual(expect.any(String))
+    expect(first).not.toBe(second)
+    expect(state.basket.value[0]?.client_uuid).toBe(first)
+  })
+
   it('首次加入建立 BasketItem、保留日期瞬時並計算預覽熱量', () => {
     const state = useDietBasket()
 

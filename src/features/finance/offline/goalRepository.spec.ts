@@ -7,12 +7,14 @@ import {
   assertBindable,
   assertNoActiveGoalOnAccount,
   createGoal,
+  createGoalExclusively,
   deleteGoal,
   deleteGoalsLinkedToAccount,
   deriveDisplay,
   getByClientUuid,
   listGoals,
   updateGoal,
+  updateGoalExclusively,
 } from './goalRepository'
 import type { FinanceAccountMirrorRecord, OfflineGoalInput } from './types'
 
@@ -208,5 +210,48 @@ describe('listGoals', () => {
     await createGoal(goalInput({ linkedAccountClientUuid: ACCOUNT_A }))
     await createGoal(goalInput({ linkedAccountClientUuid: ACCOUNT_B }))
     expect(await listGoals()).toHaveLength(2)
+  })
+})
+
+describe('M-022：帳戶唯一未封存目標的檢查與寫入是同一個 transaction', () => {
+  beforeEach(async () => {
+    await offlineDb.financeGoalMirror.clear()
+  })
+
+  it('兩個 caller 同時對同一帳戶建立目標：恰好一個成功，另一個被擋下，資料庫只有一筆', async () => {
+    const results = await Promise.allSettled([
+      createGoalExclusively(goalInput({ name: '目標 A' })),
+      createGoalExclusively(goalInput({ name: '目標 B' })),
+    ])
+
+    expect(results.map((result) => result.status).sort()).toEqual(['fulfilled', 'rejected'])
+    const rejected = results.find((result) => result.status === 'rejected')
+    expect((rejected as PromiseRejectedResult).reason.message).toContain('已有未封存的財務目標')
+    expect(await listGoals()).toHaveLength(1)
+  })
+
+  it('不同帳戶的目標可同時建立', async () => {
+    await Promise.all([
+      createGoalExclusively(goalInput({ linkedAccountClientUuid: ACCOUNT_A })),
+      createGoalExclusively(goalInput({ linkedAccountClientUuid: ACCOUNT_B })),
+    ])
+
+    expect(await listGoals()).toHaveLength(2)
+  })
+
+  it('兩個 caller 同時把各自的 archived 目標改回 active（同帳戶）：恰好一個成功', async () => {
+    const first = await createGoal(goalInput({ name: '舊目標 1' }))
+    await updateGoal(first.clientUuid, { status: 'archived' })
+    const second = await createGoal(goalInput({ name: '舊目標 2' }))
+    await updateGoal(second.clientUuid, { status: 'archived' })
+
+    const results = await Promise.allSettled([
+      updateGoalExclusively(first.clientUuid, { status: 'active' }),
+      updateGoalExclusively(second.clientUuid, { status: 'active' }),
+    ])
+
+    expect(results.map((result) => result.status).sort()).toEqual(['fulfilled', 'rejected'])
+    const goals = await listGoals()
+    expect(goals.filter((goal) => goal.status === 'active')).toHaveLength(1)
   })
 })

@@ -7,6 +7,10 @@ import type { AxiosError } from 'axios'
 import { isPwaStandaloneNow } from '@/core/device/useIsPwaStandalone'
 import { defaultMessageBoxAlertOptions } from '@/core/ui/messageBoxDefaults'
 
+/** 模組維護提示的節流間隔：背景同步會連續打多支 API，同一段時間只提示一次 */
+const MODULE_UNAVAILABLE_TOAST_INTERVAL_MS = 30_000
+let lastModuleUnavailableToastAt = 0
+
 export const SILENT_CODES = ['RES_NOT_FOUND', 'AUTH_TOKEN_EXPIRED', 'AUTH_FAILED'] as const
 
 type SilentCode = (typeof SILENT_CODES)[number]
@@ -42,9 +46,6 @@ export const handleError = (error: AxiosError<ApiResponse>): boolean => {
     case 'AUTH_ACCESS_DENIED':
       ElMessage.warning('權限不足，無法執行此操作')
       break
-    case 'AUTH_LOCKED':
-      ElMessage.warning('帳號已被鎖定，請聯絡管理員')
-      break
     case 'RES_CONFLICT':
     case 'USER_CONFLICT':
       ElMessage.warning(backendMessage)
@@ -58,6 +59,14 @@ export const handleError = (error: AxiosError<ApiResponse>): boolean => {
     case 'RATE_LIMIT_EXCEEDED':
       ElMessage.warning(backendMessage || '操作過於頻繁，請稍後再試')
       break
+    case 'MODULE_UNAVAILABLE': {
+      const now = Date.now()
+      if (now - lastModuleUnavailableToastAt >= MODULE_UNAVAILABLE_TOAST_INTERVAL_MS) {
+        lastModuleUnavailableToastAt = now
+        ElMessage.warning(backendMessage)
+      }
+      break
+    }
     case 'AUTH_LOGOUT_REVOCATION_FAILED':
     case 'SYS_UNAVAILABLE':
       ElMessage.error(backendMessage)

@@ -46,9 +46,9 @@ const FoodNameBrandStackStub = defineComponent({
   },
 })
 
-function mountItem() {
+function mountItem(overrides: Parameters<typeof createFood>[0] = {}) {
   return mount(FoodListItem, {
-    props: { food: createFood({ creator_id: 7 }) },
+    props: { food: createFood({ creator_id: 7, ...overrides }) },
     global: {
       components: { BaseImageUploadTrigger },
       stubs: {
@@ -84,11 +84,18 @@ describe('FoodListItem', () => {
     expect(wrapper.find('[data-test="delete"]').exists()).toBe(false)
   })
 
-  it('管理員可刪除其他使用者建立的食物', () => {
+  it('管理員可刪除其他使用者建立的公開 root 食物', () => {
     authMock.store.isAdmin = true
-    const wrapper = mountItem()
+    const wrapper = mountItem({ is_public: true, parent_id: null })
 
     expect(wrapper.find('[data-test="delete"]').exists()).toBe(true)
+  })
+
+  it('L-068：管理員對非公開 root（他人的私人 Fork）不顯示刪除（後端會回 403）', () => {
+    authMock.store.isAdmin = true
+    const wrapper = mountItem({ is_public: false, parent_id: 5 })
+
+    expect(wrapper.find('[data-test="delete"]').exists()).toBe(false)
   })
 
   describe('canUploadImage', () => {

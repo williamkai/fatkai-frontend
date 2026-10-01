@@ -6,8 +6,10 @@ import { financeCategoryAPI } from '../api'
 import {
   createCategory as createLocalCategory,
   deleteCategory as deleteLocalCategory,
+  DuplicateLocalCategoryNameError,
   ensureSeeded as ensureLocalCategoriesSeeded,
   findParentRecord,
+  mirrorTable as categoryMirrorTable,
   hasReferences as localCategoryHasReferences,
   getByLocalId as getLocalCategoryByLocalId,
   removeRecord as removeLocalCategory,
@@ -15,6 +17,8 @@ import {
   upsertFromServer,
 } from '../offline/categoryRepository'
 import { toCategoryMirrorRecord } from '../offline/pullSync'
+import { writeMirrorAfterRemoteSuccess } from '@/offline/mirror/mirrorWriteFeedback'
+import { applyOnlineResponse, beginOnlineMutation } from '@/offline/mirror/onlineMutation'
 import { localIdFromClientUuid } from '@/offline/storage/localId'
 import type { FinanceCategoryMirrorRecord } from '../offline/types'
 import type {
@@ -157,15 +161,23 @@ export function useFinanceCategories(
         data.parent_id != null
           ? mirrorRecords.value.find((r) => localIdFromClientUuid(r.clientUuid) === data.parent_id)
           : undefined
-      await createLocalCategory({
-        name: data.name,
-        categoryType: data.category_type,
-        icon: data.icon ?? null,
-        color: data.color ?? null,
-        sortOrder: data.sort_order ?? 0,
-        parentServerId: null,
-        parentClientUuid: parentRecord?.clientUuid ?? null,
-      })
+      try {
+        await createLocalCategory({
+          name: data.name,
+          categoryType: data.category_type,
+          icon: data.icon ?? null,
+          color: data.color ?? null,
+          sortOrder: data.sort_order ?? 0,
+          parentServerId: null,
+          parentClientUuid: parentRecord?.clientUuid ?? null,
+        })
+      } catch (error) {
+        if (error instanceof DuplicateLocalCategoryNameError) {
+          ElMessage.error(error.message)
+          return false
+        }
+        throw error
+      }
       ElMessage.success('分類新增成功（本機儲存，未同步）')
       return true
     }
@@ -192,7 +204,9 @@ export function useFinanceCategories(
       }
       ElMessage.success('分類新增成功')
       if (accessMode.shouldReadLocalMirror.value) {
-        await upsertFromServer(toCategoryMirrorRecord(response.data))
+        await writeMirrorAfterRemoteSuccess(() =>
+          upsertFromServer(toCategoryMirrorRecord(response.data)),
+        )
       }
       return true
     } catch (error: unknown) {
@@ -202,19 +216,37 @@ export function useFinanceCategories(
   }
 
   const updateCategory = async (id: number, data: UpdateCategoryData): Promise<boolean> => {
-    if (accessMode.isLocalOnly.value) {
+    // 還沒推送過（serverId 為 null：待同步或被後端擋下變成 blocked）的草稿沒有伺服器 id 可打 PATCH，
+    // 一律改本機草稿；編輯後狀態回到待同步，使用者才能修正名稱衝突後重新送出（M-025）。
+    const record =
+      accessMode.shouldReadLocalMirror.value && !accessMode.isLocalOnly.value
+        ? await resolveCategoryRecord(id)
+        : null
+    if (accessMode.isLocalOnly.value || (record && record.serverId == null)) {
       const clientUuid = await resolveClientUuid(id)
       if (!clientUuid) {
         ElMessage.error('找不到該分類')
         return false
       }
-      await updateLocalCategory(clientUuid, {
-        name: data.name,
-        icon: data.icon,
-        color: data.color,
-        sortOrder: data.sort_order,
-      })
-      ElMessage.success('分類更新成功（本機儲存，未同步）')
+      try {
+        await updateLocalCategory(clientUuid, {
+          name: data.name,
+          icon: data.icon,
+          color: data.color,
+          sortOrder: data.sort_order,
+        })
+      } catch (error) {
+        if (error instanceof DuplicateLocalCategoryNameError) {
+          ElMessage.error(error.message)
+          return false
+        }
+        throw error
+      }
+      ElMessage.success(
+        accessMode.isLocalOnly.value
+          ? '分類更新成功（本機儲存，未同步）'
+          : '分類已更新（本機儲存，稍後同步）',
+      )
       return true
     }
 
@@ -230,6 +262,10 @@ export function useFinanceCategories(
       serverId = resolved
     }
 
+    // 請求送出前領版本憑證：回應比使用者後續操作晚到時不會蓋掉較新的狀態（M-013、M-014）
+    const mutation = accessMode.shouldReadLocalMirror.value
+      ? await beginOnlineMutation(categoryMirrorTable, await resolveClientUuid(id))
+      : null
     try {
       const response = await financeCategoryAPI.update(serverId, data)
       if (!response.result || !response.data) {
@@ -238,7 +274,10 @@ export function useFinanceCategories(
       }
       ElMessage.success('分類更新成功')
       if (accessMode.shouldReadLocalMirror.value) {
-        await upsertFromServer(toCategoryMirrorRecord(response.data))
+        const record = toCategoryMirrorRecord(response.data)
+        await writeMirrorAfterRemoteSuccess(() =>
+          applyOnlineResponse(categoryMirrorTable, mutation, record),
+        )
       }
       return true
     } catch (error: unknown) {
@@ -283,7 +322,7 @@ export function useFinanceCategories(
       }
       ElMessage.success('分類刪除成功')
       if (clientUuidForRemoval) {
-        await removeLocalCategory(clientUuidForRemoval)
+        await writeMirrorAfterRemoteSuccess(() => removeLocalCategory(clientUuidForRemoval))
       }
       await fetchCategories()
       return true

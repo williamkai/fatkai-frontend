@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatUtcIsoToLocalYmd } from '@/core/utils/date'
+import { toTpeCalendarDateYmd } from '@/core/utils/date'
 
 import type { WorkoutLogItem } from '../types'
 
@@ -17,7 +17,7 @@ const emit = defineEmits<{
 const { today } = useReactiveToday()
 
 /**
- * 依使用者本地曆日建立訓練紀錄索引。
+ * 依台北曆日（與後端範圍篩選一致）建立訓練紀錄索引。
  *
  * props.logs 每次變動時只掃描一次，月份日期格與已選日期
  * 都直接透過 Map 取得紀錄。
@@ -26,7 +26,7 @@ const logsByLocalDate = computed(() => {
   const index = new Map<string, WorkoutLogItem[]>()
 
   for (const log of props.logs) {
-    const dateKey = formatUtcIsoToLocalYmd(log.start_time)
+    const dateKey = toTpeCalendarDateYmd(log.start_time)
 
     if (!dateKey) continue
 

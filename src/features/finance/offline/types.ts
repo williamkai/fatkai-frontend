@@ -61,19 +61,25 @@ export interface OfflineAccountInput {
 }
 
 /**
- * v1 Local-Only 範圍不含帳戶階層（parent/child、分割）——這塊牽涉 family_balance／leaf 驗證等
- * 較複雜的規則，多數人離線記帳用不到，先不做（見 README／功能文件的已知限制）。
+ * Local-Only 不支援建立帳戶階層（parent/child、分割）；但同步模式下從伺服器拉回的子帳會保留
+ * parentServerId，讀取時推導父子關係（M-015）。
  */
 export interface FinanceAccountMirrorRecord extends OfflineAccountInput {
   clientUuid: string
   serverId: number | null
   currentBalance: number
   isClosed: boolean
+  /** 父帳戶的伺服器 id（子帳才有；只由伺服器資料帶入）。讀取時由 useFinanceAccounts 在同一批鏡像中
+   *  反查父子關係，推導 children／is_leaf／family_balance（M-015）。舊資料沒有此欄位，視為無父帳。
+   *  非索引欄位，不需 Dexie 版本升級。 */
+  parentServerId?: number | null
   /** 本機封存／重新啟用後還沒送到伺服器的動作：後端用獨立的 `/close`、`/reactivate` 端點，不是一般 PATCH
    *  欄位，所以要另外記下來推送（見 pushQueue.ts）。離線內先封存再重新啟用會互相抵銷成 null。
    *  舊資料沒有這個欄位，一律視為 null。 */
   pendingClosedAction?: 'close' | 'reactivate' | null
   syncStatus: FinanceAccountSyncStatus
+  /** 本機版本：每次使用者意圖造成的本機寫入 +1，供推送／線上回應做 compare-and-set（見 offline/mirror/mirrorRevision.ts）；舊資料無此欄位視為 0 */
+  localRevision?: number
 }
 
 export interface OfflineCategoryInput {
@@ -96,6 +102,8 @@ export interface FinanceCategoryMirrorRecord extends OfflineCategoryInput {
   /** 系統分類一律視為已同步，不會進入待送出佇列——見 categoryRepository.ts::buildSeedRecords */
   isSystem: boolean
   syncStatus: FinanceCategorySyncStatus
+  /** 本機版本：每次使用者意圖造成的本機寫入 +1，供推送／線上回應做 compare-and-set（見 offline/mirror/mirrorRevision.ts）；舊資料無此欄位視為 0 */
+  localRevision?: number
   createdAt: string
   updatedAt: string
 }
@@ -116,6 +124,8 @@ export interface FinanceTransactionMirrorRecord extends OfflineTransactionInput 
   clientUuid: string
   serverId: number | null
   syncStatus: FinanceTransactionSyncStatus
+  /** 本機版本：每次使用者意圖造成的本機寫入 +1，供推送／線上回應做 compare-and-set（見 offline/mirror/mirrorRevision.ts）；舊資料無此欄位視為 0 */
+  localRevision?: number
 }
 
 export interface OfflineBudgetItemInput {
@@ -137,6 +147,8 @@ export interface FinanceBudgetMirrorRecord extends OfflineBudgetInput {
   clientUuid: string
   serverId: number | null
   syncStatus: FinanceBudgetSyncStatus
+  /** 本機版本：每次使用者意圖造成的本機寫入 +1，供推送／線上回應做 compare-and-set（見 offline/mirror/mirrorRevision.ts）；舊資料無此欄位視為 0 */
+  localRevision?: number
 }
 
 export interface OfflineGoalInput {
@@ -156,4 +168,6 @@ export interface FinanceGoalMirrorRecord extends OfflineGoalInput {
   serverId: number | null
   status: GoalStatus
   syncStatus: FinanceGoalSyncStatus
+  /** 本機版本：每次使用者意圖造成的本機寫入 +1，供推送／線上回應做 compare-and-set（見 offline/mirror/mirrorRevision.ts）；舊資料無此欄位視為 0 */
+  localRevision?: number
 }

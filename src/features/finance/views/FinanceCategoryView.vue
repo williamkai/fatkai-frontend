@@ -44,6 +44,7 @@ const {
                 <CategoryRow
                   :category="cat"
                   :all-categories="expenseCategories"
+                  :disabled="isLoading"
                   @edit="openEdit"
                   @delete="handleDelete"
                 />
@@ -61,6 +62,7 @@ const {
                 <CategoryRow
                   :category="cat"
                   :all-categories="incomeCategories"
+                  :disabled="isLoading"
                   @edit="openEdit"
                   @delete="handleDelete"
                 />

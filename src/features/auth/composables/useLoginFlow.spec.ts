@@ -213,6 +213,27 @@ describe('useLoginFlow', () => {
     expect(mocks.redirectAfterAuthLogin).not.toHaveBeenCalled()
   })
 
+  it('L-078：API 已成功、等待 owner 交接（wipe）期間仍視為送出中，重複送出被忽略且按鈕維持 loading', async () => {
+    mocks.login.mockResolvedValue(createTokenPayload())
+    const deferred = createDeferred<void>()
+    mocks.ensureLocalMirrorOwnership.mockReturnValue(deferred.promise)
+    const { state, unmount } = mountLoginFlow()
+    state.loginForm.username = 'william'
+    state.loginForm.password = 'secret'
+    state.turnstileToken.value = 'turnstile-token'
+
+    const first = state.submitLogin(createForm(), vi.fn())
+    await vi.waitFor(() => expect(mocks.ensureLocalMirrorOwnership).toHaveBeenCalled())
+    expect(state.isLoading.value).toBe(true) // useAuth 的 loading 此時已解除，仍要維持 loading
+    await state.submitLogin(createForm(), vi.fn())
+
+    expect(mocks.login).toHaveBeenCalledTimes(1)
+    deferred.resolve()
+    await first
+    expect(state.isLoading.value).toBe(false)
+    unmount()
+  })
+
   it('expired query 只提示一次並從網址移除旗標', () => {
     mocks.route.query = { expired: '1' }
     const { unmount } = mountLoginFlow()

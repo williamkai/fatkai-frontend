@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatDateLocal } from '@/core/utils/date'
+import { formatDateLocal, todayTpeYmd } from '@/core/utils/date'
 
 import type { ExerciseItem } from '@/features/exercise-library/types'
 import { unlockRestAlertAudio } from '../utils/restAlertSound'
@@ -102,7 +102,7 @@ watch(
         resetSession()
         title.value = props.defaultTitle || '日常訓練'
 
-        const todayStr = formatDateLocal(new Date())
+        const todayStr = todayTpeYmd()
         const targetDate = props.recordDate || todayStr
         const isPastOrFuture = targetDate !== todayStr
 

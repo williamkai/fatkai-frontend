@@ -264,6 +264,25 @@ describe('useWorkoutSession', () => {
     unmount()
   })
 
+  it('M-006：載入歷史尚未完成就 resetSession（關閉／開新場次），晚到的舊結果不會填進新場次', async () => {
+    let resolveLoad: (records: { serverId: number; imageUrl: string | null }[]) => void = () => {}
+    mocks.listOfflineByServerIds.mockImplementationOnce(
+      () => new Promise((resolve) => (resolveLoad = resolve)),
+    )
+    const { state, unmount } = mountWorkoutSession()
+    const log = createWorkoutLog({ title: '舊場次', sets: [createSet(1, 1, '深蹲', 1)] })
+
+    const pending = state.loadFromLog(log)
+    state.resetSession() // 使用者關閉並開了新的空白場次
+    state.title.value = '新場次'
+    resolveLoad([])
+    await pending
+
+    expect(state.title.value).toBe('新場次')
+    expect(state.activeExercises.value).toEqual([])
+    unmount()
+  })
+
   it('手動跨午夜 Session 產生正確 UTC payload 並移除內部 temp id', () => {
     const { state, unmount } = mountWorkoutSession()
     state.mode.value = 'manual'

@@ -5,12 +5,13 @@ import { HISTORY_RANGE_MAX_ITEMS, HISTORY_RANGE_PAGE_SIZE } from '@/core/utils/p
 import { offlineDb } from '@/offline/storage/db'
 import { localIdFromClientUuid } from '@/offline/storage/localId'
 import { useIsPwaStandalone } from '@/core/device/useIsPwaStandalone'
+import { CatalogSyncDisabledError } from '@/offline/mirror/catalogSyncDisabledError'
 import { useModuleSyncMode } from '@/offline/mode/useModuleSyncMode'
 import { isServerUnreachable } from '@/core/http/errors'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { confirmAndDelete } from '@/core/ui/confirmDelete'
 import { SystemModuleCode } from '@/core/types'
-import { formatDateLocal, formatUtcIsoToLocalYmd } from '@/core/utils/date'
+import { formatDateLocal, todayTpeYmd, toTpeCalendarDateYmd } from '@/core/utils/date'
 import { fetchPaginatedRange } from '@/core/utils/paginatedFetch'
 import {
   resolveExerciseByNumericId,
@@ -18,7 +19,8 @@ import {
 } from '@/features/exercise-library/offline/pushQueue'
 import { useServerAvailabilityStore } from '@/stores/serverAvailability'
 import { workoutLogAPI } from '../api'
-import { removeRecord, upsertFromServer } from '../offline/mirrorRepository'
+import { mirrorTable, removeRecord, upsertFromServer } from '../offline/mirrorRepository'
+import { applyOnlineResponse, beginOnlineMutation } from '@/offline/mirror/onlineMutation'
 import { toMirrorRecord } from '../offline/pullSync'
 import type { OfflineWorkoutSessionInput, WorkoutSessionMirrorRecord } from '../offline/types'
 import type {
@@ -106,6 +108,11 @@ export function recordToItem(record: WorkoutSessionMirrorRecord): WorkoutLogItem
   }
 }
 
+/** 訓練依賴尚未同步的自訂動作、而動作庫同步已關閉時的提示（M-030） */
+function unsyncedExerciseMessage(error: CatalogSyncDisabledError, outcome: string): string {
+  return `這場訓練用到尚未同步的動作「${error.itemName}」，動作庫同步已關閉，${outcome}；請開啟動作庫同步或改用已同步的動作`
+}
+
 export function useWorkoutLog(): UseWorkoutLogReturn {
   // 未同步的模組沒有伺服器資料可讀，一律強制走本地；已同步時才看全域裝置讀取偏好，見 useModuleSyncMode.ts
   const { shouldReadLocalMirror: shouldUseLocalMirror } = useModuleSyncMode(
@@ -121,7 +128,13 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
   const apiIsRangeIncomplete = ref(false)
 
   const viewMode = ref<ViewMode>('week')
-  const anchorDate = ref(new Date())
+  // 「今天」以台北曆日為準；anchorDate 只取年月日，用該日期的本地午夜表示
+  const [tpeYear, tpeMonth, tpeDay] = todayTpeYmd().split('-').map(Number) as [
+    number,
+    number,
+    number,
+  ]
+  const anchorDate = ref(new Date(tpeYear, tpeMonth - 1, tpeDay))
   const keyword = ref('')
 
   const dateRange = ref({ start: '', end: '' })
@@ -170,7 +183,7 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
       .map(recordToItem)
       .filter((item) => {
         if (start && end) {
-          const dateKey = formatUtcIsoToLocalYmd(item.start_time)
+          const dateKey = toTpeCalendarDateYmd(item.start_time)
           if (!dateKey || dateKey < start || dateKey > end) return false
         }
         if (kw) {
@@ -343,12 +356,22 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
 
   /** 離線分支與「線上直送失敗時降級」共用 */
   const createLocalDraft = async (data: CreateWorkoutLogData): Promise<boolean> => {
-    const offlineInput = await toOfflineInput(data)
-    await workoutSync.createOffline(offlineInput)
-    return true
+    try {
+      const offlineInput = await toOfflineInput(data)
+      await workoutSync.createOffline(offlineInput, data.client_uuid)
+      return true
+    } catch (error) {
+      showComposableApiErrorToast(error, '本機儲存失敗')
+      return false
+    }
   }
 
-  const createLog = async (data: CreateWorkoutLogData): Promise<boolean> => {
+  const createLog = async (input: CreateWorkoutLogData): Promise<boolean> => {
+    // 同一次建立的線上送出、離線降級與使用者重試必須共用同一個 client_uuid（L-083、L-091）
+    const data: CreateWorkoutLogData = {
+      ...input,
+      client_uuid: input.client_uuid ?? crypto.randomUUID(),
+    }
     if (!workoutSync.shouldUseOnlinePath.value) {
       const ok = await createLocalDraft(data)
       if (ok) ElMessage.success('訓練紀錄已儲存（本機儲存，未同步）')
@@ -378,6 +401,12 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
       await fetchWorkoutLogs()
       return true
     } catch (error) {
+      if (error instanceof CatalogSyncDisabledError) {
+        // 動作庫同步已關閉，不代為上傳尚未同步的自訂動作（建立動作會產生公開項目）：先存本機草稿並說明（M-030）
+        const ok = await createLocalDraft(data)
+        if (ok) ElMessage.warning(unsyncedExerciseMessage(error, '已先存在本機'))
+        return ok
+      }
       if (isPwaStandalone.value && isServerUnreachable(error)) {
         serverAvailabilityStore.markServerUnavailable()
         const ok = await createLocalDraft(data)
@@ -430,8 +459,8 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
     }
 
     try {
-      // data.sets：undefined 代表不動 sets；null 代表明確清空（沿用，不需要解析）；
-      // 陣列則逐筆解析 exercise_id 後才送出，比照離線分支已經在用的 resolveOnlineExerciseId。
+      // data.sets：undefined 或 null 都代表不動 sets（後端對 null 為 no-op，不是清空，不需要解析）；
+      // 陣列則逐筆解析 exercise_id 後才送出（後端為全量替換），比照離線分支已經在用的 resolveOnlineExerciseId。
       let updatePayload: UpdateWorkoutLogData = data
       if (data.sets) {
         const resolvedSets: CreateWorkoutSetData[] = []
@@ -446,6 +475,10 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
         updatePayload = { ...data, sets: resolvedSets }
       }
 
+      // 請求送出前領版本憑證：回應比使用者後續操作晚到時不會蓋掉較新的狀態（M-003、M-014）
+      const mutation = shouldUseLocalMirror.value
+        ? await beginOnlineMutation(mirrorTable, await resolveSessionClientUuid(id))
+        : null
       const response = await workoutLogAPI.update(id, updatePayload)
       if (!response.result || !response.data) {
         ElMessage.error(response.message || '更新失敗')
@@ -453,7 +486,7 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
       }
       ElMessage.success('更新成功！🎉')
       if (shouldUseLocalMirror.value) {
-        await upsertFromServer(toMirrorRecord(response.data))
+        await applyOnlineResponse(mirrorTable, mutation, toMirrorRecord(response.data))
       }
       await fetchWorkoutLogs()
       return true
@@ -463,6 +496,10 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
         const ok = await updateLocalDraft(id, data)
         if (ok) ElMessage.warning('目前連不上伺服器，已先存在本機，恢復連線後自動同步')
         return ok
+      }
+      if (error instanceof CatalogSyncDisabledError) {
+        ElMessage.warning(unsyncedExerciseMessage(error, '本次更新未送出'))
+        return false
       }
       showComposableApiErrorToast(error, '更新失敗')
       return false
@@ -549,19 +586,37 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
     isSessionManagerOpen.value = true
   }
 
+  // Manager 是共用、持續掛載的：每次開啟／關閉都算一個新的「場次世代」。送出等待期間若世代變了
+  // （使用者關閉並開了新場次），舊送出的結果不能關掉新場次的表單（M-006）
+  let sessionGeneration = 0
+  // 「新增」表單每次開啟對應一個穩定的 client_uuid：送出失敗後按重試仍是同一筆，成功或重新開啟才換新（L-083）
+  let pendingCreateClientUuid: string | null = null
+  watch(
+    isSessionManagerOpen,
+    () => {
+      sessionGeneration += 1
+      pendingCreateClientUuid = null
+    },
+    { flush: 'sync' }, // 同步計數：送出當下擷取的世代必須已包含剛剛的開啟動作
+  )
+
   const handleSessionSubmit = async (data: CreateWorkoutLogData): Promise<void> => {
     if (isSubmitting.value) return
 
     isSubmitting.value = true
+    const submittedGeneration = sessionGeneration
     try {
       let isSuccess = false
       if (editingLog.value) {
         isSuccess = await updateLog(editingLog.value.id, data)
       } else {
-        isSuccess = await createLog(data)
+        pendingCreateClientUuid ??= crypto.randomUUID()
+        isSuccess = await createLog({ ...data, client_uuid: pendingCreateClientUuid })
+        if (isSuccess) pendingCreateClientUuid = null
       }
 
       if (!isSuccess) return
+      if (submittedGeneration !== sessionGeneration) return
 
       isSessionManagerOpen.value = false
       editingLog.value = null

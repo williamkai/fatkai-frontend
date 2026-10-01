@@ -101,6 +101,38 @@ describe('useAdminTestEmail', () => {
     unmount()
   })
 
+  it('L-038：新一次寄送失敗（reject）時清掉上一次的成功結果，不同時顯示成功卡與錯誤', async () => {
+    mocks.send.mockResolvedValueOnce({ data: createResult(), result: true })
+    const { state, unmount } = mountAdminTestEmail()
+    await state.sendTestEmail('admin@example.com')
+    expect(state.lastResult.value).not.toBeNull()
+
+    mocks.send.mockRejectedValueOnce(new Error('network down'))
+    await state.sendTestEmail('admin@example.com')
+
+    expect(state.lastResult.value).toBeNull()
+    unmount()
+  })
+
+  it('L-038：新一次寄送進行中就清掉上一次的成功結果', async () => {
+    mocks.send.mockResolvedValueOnce({ data: createResult(), result: true })
+    const { state, unmount } = mountAdminTestEmail()
+    await state.sendTestEmail('admin@example.com')
+    let resolveSecond: (value: unknown) => void = () => undefined
+    mocks.send.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveSecond = resolve
+      }),
+    )
+
+    const pending = state.sendTestEmail('admin@example.com')
+
+    expect(state.lastResult.value).toBeNull()
+    resolveSecond({ message: '失敗', result: false })
+    await pending
+    unmount()
+  })
+
   it('API 拋出例外時委派 showComposableApiErrorToast', async () => {
     const error = new Error('network down')
     mocks.send.mockRejectedValueOnce(error)

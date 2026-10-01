@@ -13,8 +13,10 @@ export function resolveCatalogScopeClientUuids<TRecord extends CatalogScopeRecor
   scope: CatalogScope | undefined,
   currentUserId: number | undefined,
 ): Set<string> {
+  // 未同步（serverId 為 null）的本機草稿 creatorId 也是 null，一律屬我；已同步且 creatorId 為 null 的
+  // 公開項目是系統內建或原建立者已刪除，後端不算 mine，要留在公開集合（L-075）
   const isMineLocally = (record: CatalogScopeRecord): boolean =>
-    !record.isPublic || record.creatorId === null
+    !record.isPublic || (record.creatorId === null && record.serverId === null)
   const mineRecords = records.filter(isMineLocally)
   const forkedFromServerIds = new Set(
     mineRecords.map((record) => record.parentId).filter((id): id is number => id !== null),

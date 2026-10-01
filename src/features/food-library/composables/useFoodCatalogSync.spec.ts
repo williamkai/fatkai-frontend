@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppError } from '@/core/http/errors'
 import { offlineDb } from '@/offline/storage/db'
 import { SystemModuleCode } from '@/core/types'
+import { useAuthStore } from '@/stores/auth'
 import { useSyncSettingsStore } from '@/stores/syncSettings'
 import type { FoodCatalogMirrorRecord } from '../offline/types'
 import { useFoodCatalogSync, type UseFoodCatalogSyncReturn } from './useFoodCatalogSync'
@@ -104,6 +105,18 @@ describe('useFoodCatalogSync', () => {
     pinia.use(piniaPluginPersistedstate)
     setActivePinia(pinia)
     localStorage.clear()
+    // 手動同步有執行層權限閘門（M-029）：測同步機制本身時比照使用者仍有模組權限
+    useAuthStore().loginSuccess({
+      user: {
+        id: 1,
+        user_uuid: 'u-1',
+        username: 'demo',
+        role_name: 'user',
+        nickname: null,
+        gender: 'M',
+        active_modules: [SystemModuleCode.FOOD_LIB],
+      },
+    } as never)
 
     mocks.sync.mockResolvedValue({ result: true, data: { items: [] } })
   })

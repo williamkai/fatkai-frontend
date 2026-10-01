@@ -10,6 +10,7 @@ import type {
   TransactionType,
   UpdateTransactionData,
 } from '../types'
+import { showUnexpectedErrorToast } from '@/core/ui/appErrorFeedback'
 import { buildBookableAccountOptions, type AccountSelectOption } from '../utils/accountHierarchy'
 import { useFinanceAccounts } from './useFinanceAccounts'
 import { useFinanceCategories } from './useFinanceCategories'
@@ -67,14 +68,19 @@ export function useFinanceTransactionPageFlow(): UseFinanceTransactionPageFlowRe
   const showDialog = ref(false)
   const editingItem = ref<TransactionItem | null>(null)
   const isSubmitting = ref(false)
+  // 「新增」表單每次開啟對應一個穩定的 client_uuid：送出失敗或回應遺失後按重試仍是同一筆，
+  // 後端以它冪等去重；成功或重新開啟才換新（M-013）
+  let pendingCreateClientUuid: string | null = null
 
   const openCreate = (): void => {
     editingItem.value = null
+    pendingCreateClientUuid = crypto.randomUUID()
     showDialog.value = true
   }
 
   const openEdit = (item: TransactionItem): void => {
     editingItem.value = item
+    pendingCreateClientUuid = null
     showDialog.value = true
   }
 
@@ -90,13 +96,21 @@ export function useFinanceTransactionPageFlow(): UseFinanceTransactionPageFlowRe
       if (id !== undefined) {
         success = await updateTransaction(id, data as UpdateTransactionData)
       } else {
-        success = await createTransaction(data as CreateTransactionData)
+        pendingCreateClientUuid ??= crypto.randomUUID()
+        success = await createTransaction({
+          ...(data as CreateTransactionData),
+          client_uuid: pendingCreateClientUuid,
+        })
+        if (success) pendingCreateClientUuid = null
       }
       if (success) {
         await fetchData()
         showDialog.value = false
         editingItem.value = null
       }
+    } catch (error) {
+      // 本機查詢／寫入（IndexedDB）reject 等非預期錯誤：顯示失敗並保留 Dialog 供重試（L-011）
+      showUnexpectedErrorToast(error, '交易儲存失敗')
     } finally {
       isSubmitting.value = false
     }

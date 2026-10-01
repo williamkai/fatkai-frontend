@@ -39,6 +39,8 @@ export interface FoodSyncItem extends FoodItem {
 export interface FoodSyncParams {
   /** 上次同步游標（ISO 時間字串）；省略代表本機尚無目錄快取，取全部歷史 */
   since?: string
+  /** keyset 游標：與 since 併用，取 (updated_at, id) 大於此組合的資料（忽略 page） */
+  after_id?: number
   page?: number
   per_page?: number
 }

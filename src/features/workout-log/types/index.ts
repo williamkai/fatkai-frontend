@@ -39,6 +39,8 @@ export interface WorkoutLogSyncItem extends WorkoutLogItem {
 export interface WorkoutLogSyncParams {
   /** 上次同步游標（ISO 時間字串）；省略代表本機尚無本地鏡像，取全部歷史 */
   since?: string
+  /** keyset 游標：與 since 併用，取 (updated_at, id) 大於此組合的資料（忽略 page） */
+  after_id?: number
   page?: number
   per_page?: number
 }
@@ -58,7 +60,10 @@ export interface CreateWorkoutLogData {
   end_time?: string | null
   /** 訓練組數（最多 100 組，對齊後端 WORKOUT_SETS_MAX_PER_SESSION） */
   sets?: CreateWorkoutSetData[]
-  /** 僅離線 push queue 送出時提供，供後端做 client_uuid 冪等建立；線上路徑不送此欄位 */
+  /**
+   * 供後端以 (user, client_uuid) 做冪等建立：同一次「建立」的重試（回應遺失、離線降級、本機寫入後重試）
+   * 必須沿用同一個 UUID，才不會產生第二場。省略時 createLog 會在該次呼叫內自行產生並沿用。
+   */
   client_uuid?: string
 }
 

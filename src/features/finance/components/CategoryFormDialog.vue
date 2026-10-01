@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { FormInstance, FormRules } from 'element-plus'
+import { useFormFieldErrors } from '../composables/useFormFieldErrors'
 import type { CategoryItem, CategoryType, CreateCategoryData, UpdateCategoryData } from '../types'
 
 const props = defineProps<{
@@ -16,6 +17,7 @@ const emit = defineEmits<{
 }>()
 
 const formRef = ref<FormInstance>()
+const { onValidate, fieldAttrs, errorId, reset: resetFieldErrors } = useFormFieldErrors()
 const isEditMode = computed(() => !!props.editItem)
 
 interface FormState {
@@ -40,7 +42,7 @@ const formData = reactive<FormState>(defaultForm())
 
 const rules: FormRules = {
   category_type: [{ required: true, message: '請選擇分類類型', trigger: 'change' }],
-  name: [{ required: true, message: '請輸入分類名稱', trigger: 'blur' }],
+  name: [{ required: true, whitespace: true, message: '請輸入分類名稱', trigger: 'blur' }],
 }
 
 /** 同 category_type 的頂層分類（parent_id === null）供選擇父分類 */
@@ -61,6 +63,7 @@ watch(
 const resetForm = () => {
   Object.assign(formData, defaultForm())
   formRef.value?.clearValidate()
+  resetFieldErrors()
 }
 
 watch(
@@ -86,7 +89,7 @@ const handleSubmit = async () => {
     if (!valid) return
     if (isEditMode.value && props.editItem) {
       const data: UpdateCategoryData = {
-        name: formData.name,
+        name: formData.name.trim(),
         icon: formData.icon || undefined,
         color: formData.color || null,
         sort_order: formData.sort_order,
@@ -95,7 +98,7 @@ const handleSubmit = async () => {
     } else {
       const data: CreateCategoryData = {
         category_type: formData.category_type,
-        name: formData.name,
+        name: formData.name.trim(),
         icon: formData.icon || undefined,
         color: formData.color || undefined,
         parent_id: formData.parent_id ?? undefined,
@@ -146,7 +149,13 @@ const PRESET_COLORS = [
     @confirm="handleSubmit"
     @close="handleClose"
   >
-    <el-form ref="formRef" :model="formData" :rules="rules" label-position="top">
+    <el-form
+      ref="formRef"
+      :model="formData"
+      :rules="rules"
+      label-position="top"
+      @validate="onValidate"
+    >
       <!-- 分類類型（新增時才能選） -->
       <el-form-item label="分類類型" prop="category_type">
         <div class="flex gap-3 w-full">
@@ -173,7 +182,15 @@ const PRESET_COLORS = [
 
       <!-- 分類名稱 -->
       <el-form-item label="分類名稱" prop="name">
-        <el-input v-model="formData.name" placeholder="例如：外食、薪資" size="large" />
+        <el-input
+          v-model="formData.name"
+          placeholder="例如：外食、薪資"
+          size="large"
+          v-bind="fieldAttrs('name')"
+        />
+        <template #error="{ error }">
+          <div :id="errorId('name')" class="el-form-item__error">{{ error }}</div>
+        </template>
       </el-form-item>
 
       <!-- 父分類（新增時才能選，編輯時不可更動） -->

@@ -4,6 +4,8 @@ import type { Ref } from 'vue'
 import { MODULE_NAME_MAP } from '@/config/modules'
 import { useIsPwaStandalone } from '@/core/device/useIsPwaStandalone'
 import { SystemModuleCode } from '@/core/types'
+import { useAuthStore } from '@/stores/auth'
+import { useServerAvailabilityStore } from '@/stores/serverAvailability'
 import { useBodyMetricSync } from '@/features/body-metric/composables/useBodyMetricSync'
 import { useDietLogSync } from '@/features/diet-log/composables/useDietLogSync'
 import { useWorkoutLogSync } from '@/features/workout-log/composables/useWorkoutLogSync'
@@ -50,7 +52,11 @@ const MANUAL_SYNC_MAP: Partial<
 }
 
 const { isPwaStandalone } = useIsPwaStandalone()
+const authStore = useAuthStore()
 const syncSettingsStore = useSyncSettingsStore()
+const serverAvailabilityStore = useServerAvailabilityStore()
+// 沒有模組權限時同步入口一律停用（撤權後同步偏好仍可能是開啟；執行層另有閘門，這裡只是不誤導使用者）
+const hasPermission = (moduleCode: SystemModuleCode): boolean => authStore.hasModule(moduleCode)
 const financeAccessMode = useFinanceAccessMode()
 // Finance 底下 5 個子項目（帳戶/分類/預算/目標/交易）都已接上背景 push/pull 骨架。
 // 手動同步透過 aggregate composable 只 push 一次，再依 FK 順序 pull 各資源。
@@ -68,7 +74,9 @@ const financeSyncEntries = [
 ]
 const { isSyncing: isFinanceSyncing, syncNow: handleFinanceSyncNow } = useFinanceManualSync(
   financeSyncEntries,
-  financeAccessMode.isSyncEnabled,
+  computed(
+    () => financeAccessMode.isSyncEnabled.value && financeAccessMode.hasModulePermission.value,
+  ),
 )
 </script>
 
@@ -82,15 +90,29 @@ const { isSyncing: isFinanceSyncing, syncNow: handleFinanceSyncNow } = useFinanc
       <p class="text-xs text-gray-400 dark:text-zinc-500">
         關閉後，該模組在離線建立的紀錄仍會保留在本機，但不會自動或手動同步到伺服器，直到重新開啟。
       </p>
+      <p
+        v-if="!serverAvailabilityStore.isServerAvailable"
+        class="text-xs text-amber-600 dark:text-amber-400"
+      >
+        目前連不上伺服器，「立即同步」暫時停用；恢復連線後會自動重試同步。
+      </p>
       <ul class="space-y-3">
         <li
           v-for="moduleCode in SYNCABLE_MODULES"
           :key="moduleCode"
           class="flex items-center justify-between rounded-xl border border-gray-100 dark:border-zinc-700/50 px-4 py-3"
         >
-          <span class="text-sm font-bold text-gray-700 dark:text-gray-200">{{
-            MODULE_NAME_MAP[moduleCode]
-          }}</span>
+          <div>
+            <span class="text-sm font-bold text-gray-700 dark:text-gray-200">{{
+              MODULE_NAME_MAP[moduleCode]
+            }}</span>
+            <p
+              v-if="!hasPermission(moduleCode)"
+              class="mt-0.5 text-xs text-amber-600 dark:text-amber-400"
+            >
+              沒有此模組權限，資料只留在這台裝置，不會同步。
+            </p>
+          </div>
           <div class="flex items-center gap-2">
             <button
               v-if="MANUAL_SYNC_MAP[moduleCode]"
@@ -98,7 +120,9 @@ const { isSyncing: isFinanceSyncing, syncNow: handleFinanceSyncNow } = useFinanc
               :data-test="`sync-now-${moduleCode}`"
               class="text-xs font-bold px-2.5 py-1 rounded-lg bg-gray-50 dark:bg-zinc-800 text-gray-500 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
               :disabled="
+                !hasPermission(moduleCode) ||
                 !syncSettingsStore.isSyncEnabled(moduleCode) ||
+                !serverAvailabilityStore.isServerAvailable ||
                 !MANUAL_SYNC_MAP[moduleCode]!.isOnline.value ||
                 MANUAL_SYNC_MAP[moduleCode]!.isSyncing.value
               "
@@ -108,6 +132,7 @@ const { isSyncing: isFinanceSyncing, syncNow: handleFinanceSyncNow } = useFinanc
             </button>
             <el-switch
               :model-value="syncSettingsStore.isSyncEnabled(moduleCode)"
+              :disabled="!hasPermission(moduleCode)"
               :aria-label="`${MODULE_NAME_MAP[moduleCode]}離線同步開關`"
               @update:model-value="
                 (val) => syncSettingsStore.setSyncEnabled(moduleCode, Boolean(val))
@@ -127,11 +152,17 @@ const { isSyncing: isFinanceSyncing, syncNow: handleFinanceSyncNow } = useFinanc
           </div>
           <div class="flex items-center gap-2">
             <button
-              v-if="financeAccessMode.isSyncEnabled.value"
+              v-if="
+                financeAccessMode.isSyncEnabled.value && financeAccessMode.hasModulePermission.value
+              "
               type="button"
               data-test="sync-now-finance"
               class="text-xs font-bold px-2.5 py-1 rounded-lg bg-gray-50 dark:bg-zinc-800 text-gray-500 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-              :disabled="!financeAccountSync.isOnline.value || isFinanceSyncing"
+              :disabled="
+                !serverAvailabilityStore.isServerAvailable ||
+                !financeAccountSync.isOnline.value ||
+                isFinanceSyncing
+              "
               @click="handleFinanceSyncNow()"
             >
               {{ isFinanceSyncing ? '同步中...' : '立即同步' }}

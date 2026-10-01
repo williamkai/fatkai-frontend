@@ -8,8 +8,7 @@ export interface PublicArticleTag {
 /**
  * 公開文章（公開筆記）標籤快篩清單：純前端維護的編輯選單，不對應後端任何列舉或主檔 API
  * （公開筆記的 tags 是自由字串陣列，見 app/features/note/constants.py 與
- * NotePublicQueryParams.tag 精確比對）。首頁 HomePublicArticles 與 PublicNoteListView 的
- * 標籤快篩按鈕共用同一份清單。
+ * NotePublicQueryParams.tag 精確比對），供 PublicNoteListView 的標籤快篩按鈕使用。
  * 新增分類時，在這裡加一筆，並在對應的公開文章上貼上完全相同字串的標籤即可，
  * 不需要改後端或前端資料層。
  */

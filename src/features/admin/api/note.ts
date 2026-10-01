@@ -4,6 +4,7 @@ import type {
   AdminNoteListItem,
   AdminNotePendingQueryParams,
   AdminNotePublicQueryParams,
+  AdminNoteReviewDetail,
   AdminNoteReviewResult,
 } from '../types'
 
@@ -15,6 +16,11 @@ export const adminNoteAPI = {
 
   listPublic: (params?: AdminNotePublicQueryParams) => {
     return request.get<PaginatedData<AdminNoteListItem>>('/v1/admin/notes/public', { params })
+  },
+
+  /** 待審筆記全文與全部附件（僅 pending；非 pending 後端回錯誤） */
+  getPending: (id: number) => {
+    return request.get<AdminNoteReviewDetail>(`/v1/admin/notes/pending/${id}`)
   },
 
   approve: (id: number) => {

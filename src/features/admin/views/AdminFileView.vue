@@ -170,7 +170,11 @@ function handleMediaTypeChange(value: FileMediaType | 'all'): void {
           @clear="searchByKeyword"
         >
           <template #append>
-            <el-button :disabled="isLoading || isFileOperationInProgress" @click="searchByKeyword">
+            <el-button
+              aria-label="搜尋檔名"
+              :disabled="isLoading || isFileOperationInProgress"
+              @click="searchByKeyword"
+            >
               <el-icon><i-ep-search /></el-icon>
             </el-button>
           </template>

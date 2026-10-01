@@ -9,6 +9,7 @@ import {
 import { useExerciseCatalogSync } from '@/features/exercise-library/composables/useExerciseCatalogSync'
 import type { ExerciseItem } from '@/features/exercise-library/types'
 import type { CreateWorkoutLogData, SessionExerciseItem, WorkoutLogItem } from '../types'
+import { normalizeRpe } from '../utils/normalizeRpe'
 
 function countSessionSets(exercises: SessionExerciseItem[]): number {
   return exercises.reduce((sum, ex) => sum + ex.sets.length, 0)
@@ -238,6 +239,8 @@ export function useWorkoutSession(): UseWorkoutSessionReturn {
   }
 
   const resetSession = () => {
+    // 使進行中的 loadFromLog 失效：關閉／開新場次後，晚到的舊歷史資料不能填進新場次（M-006）
+    loadFromLogRequestId += 1
     stopTimer()
     title.value = '日常訓練'
     note.value = ''
@@ -283,7 +286,7 @@ export function useWorkoutSession(): UseWorkoutSessionReturn {
           exercise_id: ex.exercise_id,
           weight: s.weight,
           reps: s.reps,
-          rpe: s.rpe,
+          rpe: normalizeRpe(s.rpe),
           rest_seconds: s.rest_seconds,
         })
       })

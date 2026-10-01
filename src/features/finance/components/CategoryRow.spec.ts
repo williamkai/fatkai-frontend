@@ -63,6 +63,27 @@ describe('CategoryRow', () => {
     expect(wrapper.emitted('edit')?.[0]).toEqual([child])
   })
 
+  it('L-097：disabled 時父分類與子分類的編輯／刪除按鈕都停用', () => {
+    const parent = createFinanceCategory({ id: 1, name: '餐飲' })
+    const child = createFinanceCategory({ id: 2, name: '早餐', parent_id: 1 })
+    const wrapper = mount(CategoryRow, {
+      props: { category: parent, allCategories: [parent, child], disabled: true },
+      global: {
+        stubs: {
+          ElButton: ElButtonStub,
+          ElIcon: SlotStub,
+          ElTag: SlotStub,
+          'i-ep-delete': true,
+          'i-ep-edit': true,
+        },
+      },
+    })
+
+    const buttons = wrapper.findAll('button')
+    expect(buttons).toHaveLength(4)
+    for (const button of buttons) expect(button.attributes('disabled')).toBeDefined()
+  })
+
   it('系統分類及系統子分類不顯示修改操作', () => {
     const parent = createFinanceCategory({ id: 1, name: '系統支出', is_system: true })
     const child = createFinanceCategory({

@@ -33,7 +33,7 @@ const emit = defineEmits<{
 
     <div class="pl-2">
       <h4 class="font-bold text-gray-800 dark:text-white truncate text-sm">
-        {{ log.title }}
+        {{ log.title || '未命名訓練' }}
       </h4>
 
       <div class="mt-1 flex justify-between items-end">

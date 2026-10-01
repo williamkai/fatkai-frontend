@@ -175,7 +175,10 @@ const rules: FormRules = {
           callback()
           return
         }
-        if (value == null) callback(new Error('請選擇分類'))
+        // 分類已被刪除（id 不在目前選項）時同樣視為未選，避免送出後由後端拒絕或變成無分類
+        const exists =
+          value != null && availableCategories.value.some((category) => category.id === value)
+        if (!exists) callback(new Error('請選擇分類'))
         else callback()
       },
       trigger: 'change',
@@ -235,25 +238,37 @@ const resetForm = () => {
   showOptional.value = false
 }
 
+/** 編輯表單只到分鐘精度；後端時間可能含秒（例如帳戶分割／關帳建立的轉帳） */
+function toLocalDateTimeInput(utcIso: string): string {
+  return `${formatUtcIsoToLocalYmd(utcIso)}T${formatUtcIsoToLocalHm(utcIso)}`
+}
+
+function populateFromEditData(newVal: typeof props.editData): void {
+  if (newVal) {
+    formData.account_id = newVal.account_id
+    formData.transaction_type = newVal.transaction_type
+    formData.amount = String(newVal.amount)
+    formData.transaction_at = toLocalDateTimeInput(newVal.transaction_at)
+    formData.merchant = newVal.merchant ?? ''
+    formData.description = newVal.description ?? ''
+    formData.note = newVal.note ?? ''
+    formData.category_id = newVal.category_id
+    formData.transfer_account_id = newVal.transfer_account_id
+    showOptional.value = hasOptionalFields(newVal)
+  } else {
+    resetForm()
+  }
+}
+
+watch(() => props.editData, populateFromEditData, { immediate: true })
+
+// 每次從關閉轉為開啟都依目前 editData 重建表單：列表沒換物件時（重開同一筆）editData watcher 不會觸發，
+// 上次取消的未送出修改會殘留（L-014）
 watch(
-  () => props.editData,
-  (newVal) => {
-    if (newVal) {
-      formData.account_id = newVal.account_id
-      formData.transaction_type = newVal.transaction_type
-      formData.amount = String(newVal.amount)
-      formData.transaction_at = `${formatUtcIsoToLocalYmd(newVal.transaction_at)}T${formatUtcIsoToLocalHm(newVal.transaction_at)}`
-      formData.merchant = newVal.merchant ?? ''
-      formData.description = newVal.description ?? ''
-      formData.note = newVal.note ?? ''
-      formData.category_id = newVal.category_id
-      formData.transfer_account_id = newVal.transfer_account_id
-      showOptional.value = hasOptionalFields(newVal)
-    } else {
-      resetForm()
-    }
+  () => props.modelValue,
+  (open) => {
+    if (open) populateFromEditData(props.editData)
   },
-  { immediate: true },
 )
 
 const selectTransactionType = (type: TransactionType): void => {
@@ -275,10 +290,13 @@ const handleSubmit = async () => {
     if (isEditMode.value && props.editData?.id) {
       const updatePayload: UpdateTransactionData = {
         amount: String(formData.amount).trim(),
-        transaction_at: transactionAtUtc,
         merchant: formData.merchant,
         description: formData.description,
         note: formData.note,
+      }
+      // 時間欄位沒改就不送，避免把原本含秒的時間截斷成整分鐘（L-084）
+      if (formData.transaction_at !== toLocalDateTimeInput(props.editData.transaction_at)) {
+        updatePayload.transaction_at = transactionAtUtc
       }
       if (formData.category_id != null) {
         updatePayload.category_id = formData.category_id
@@ -311,7 +329,13 @@ const handleClose = () => {
     @confirm="handleSubmit"
     @close="handleClose"
   >
-    <el-form ref="formRef" :model="formData" :rules="rules" label-position="top">
+    <el-form
+      ref="formRef"
+      :model="formData"
+      :rules="rules"
+      :disabled="loading"
+      label-position="top"
+    >
       <!-- 交易類型 -->
       <el-form-item label="交易類型" prop="transaction_type">
         <div class="flex gap-2 w-full flex-wrap">
@@ -342,6 +366,7 @@ const handleClose = () => {
         <el-form-item
           label="帳戶"
           prop="account_id"
+          required
           :class="isTransfer ? 'col-span-1' : 'col-span-2'"
         >
           <el-select
@@ -390,7 +415,7 @@ const handleClose = () => {
         </el-form-item>
 
         <!-- 轉入帳戶（僅轉帳模式） -->
-        <el-form-item v-if="isTransfer" label="轉入帳戶" prop="transfer_account_id">
+        <el-form-item v-if="isTransfer" label="轉入帳戶" prop="transfer_account_id" required>
           <el-select
             v-model="formData.transfer_account_id"
             placeholder="選擇轉入帳戶"
@@ -479,7 +504,7 @@ const handleClose = () => {
       </el-form-item>
 
       <!-- 分類（收入/支出必填；轉帳/調整不顯示） -->
-      <el-form-item v-if="!isTransfer && !isAdjustment" label="分類" prop="category_id">
+      <el-form-item v-if="!isTransfer && !isAdjustment" label="分類" prop="category_id" required>
         <el-select v-model="formData.category_id" placeholder="選擇分類" class="w-full!" clearable>
           <el-option
             v-for="cat in availableCategories"

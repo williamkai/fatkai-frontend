@@ -52,7 +52,7 @@ function createGuestViewData(overrides: Partial<GuestViewData> = {}): GuestViewD
   }
 }
 
-function mountGuestView(token = 'token-abc'): {
+function mountGuestView(token: string | null = 'token-abc'): {
   state: UseDateInviteGuestViewReturn
   unmount: () => void
 } {
@@ -75,6 +75,43 @@ describe('useDateInviteGuestView', () => {
     mocks.getView.mockResolvedValue({ result: true, data: createGuestViewData() })
   })
 
+  describe('submitAttend（L-031：欄位驗證回饋歸 composable，不在 View）', () => {
+    it('未選地點或沒有時段：提示錯誤，不呼叫 API，回傳 false', async () => {
+      const { state, unmount } = mountGuestView('token-abc')
+      await flushPromises()
+
+      expect(
+        await state.submitAttend({
+          locationId: null,
+          timeSlots: [{ date: '2026-10-11', period: 'evening' }],
+          message: null,
+        }),
+      ).toBe(false)
+      expect(await state.submitAttend({ locationId: 5, timeSlots: [], message: null })).toBe(false)
+
+      expect(mocks.error).toHaveBeenCalledWith('請選擇地點與至少一個時段')
+      expect(mocks.submitResponse).not.toHaveBeenCalled()
+      unmount()
+    })
+
+    it('選齊後以出席 payload 送出', async () => {
+      mocks.submitResponse.mockResolvedValue({ result: true, data: createGuestViewData() })
+      const { state, unmount } = mountGuestView('token-abc')
+      await flushPromises()
+      const slots = [{ date: '2026-10-11', period: 'evening' as const }]
+
+      await state.submitAttend({ locationId: 5, timeSlots: slots, message: '好' })
+
+      expect(mocks.submitResponse).toHaveBeenCalledWith('token-abc', {
+        attending: true,
+        selected_location_id: 5,
+        selected_time_slots: slots,
+        message: '好',
+      })
+      unmount()
+    })
+  })
+
   describe('fetchView（掛載時自動觸發）', () => {
     it('成功：以 token 取得訪客視圖', async () => {
       const { state, unmount } = mountGuestView('token-abc')
@@ -87,12 +124,45 @@ describe('useDateInviteGuestView', () => {
       unmount()
     })
 
+    it('沒有 token（連結缺少 #tk=）：直接視為連結無效，不呼叫 API', async () => {
+      const { state, unmount } = mountGuestView(null)
+      await flushPromises()
+
+      expect(mocks.getView).not.toHaveBeenCalled()
+      expect(state.notFound.value).toBe(true)
+      expect(await state.submitResponse({ attending: true, selected_location_id: 1 })).toBe(false)
+      expect(await state.submitRsvp({ attending: true })).toBe(false)
+      expect(mocks.submitResponse).not.toHaveBeenCalled()
+      expect(mocks.rsvp).not.toHaveBeenCalled()
+      unmount()
+    })
+
     it('回應 result:false 時不寫入 viewData', async () => {
       mocks.getView.mockResolvedValue({ result: false, message: '找不到' })
       const { state, unmount } = mountGuestView()
       await flushPromises()
 
       expect(state.viewData.value).toBeNull()
+      unmount()
+    })
+
+    it('L-030：非 404 的載入失敗標記 loadFailed（連結有效但暫時載入不到，頁面顯示重試）；404 與成功不標記', async () => {
+      mocks.getView.mockRejectedValueOnce(new Error('network down'))
+      const { state, unmount } = mountGuestView()
+      await flushPromises()
+      expect(state.loadFailed.value).toBe(true)
+      expect(state.notFound.value).toBe(false)
+
+      mocks.getView.mockResolvedValueOnce({ result: true, data: createGuestViewData() })
+      await state.fetchView()
+      expect(state.loadFailed.value).toBe(false)
+
+      mocks.getView.mockRejectedValueOnce(
+        new AppError({ message: '找不到', code: 'RES_NOT_FOUND', status: 404, handled: true }),
+      )
+      await state.fetchView()
+      expect(state.loadFailed.value).toBe(false)
+      expect(state.notFound.value).toBe(true)
       unmount()
     })
 

@@ -4,7 +4,11 @@
  */
 import { offlineDb } from '@/offline/storage/db'
 import { createDraftDeleteHelper } from '@/offline/mirror/createDraftDeleteHelper'
-import { createMirrorTableHelpers } from '@/offline/mirror/createMirrorTableHelpers'
+import {
+  createMirrorTableHelpers,
+  type RevisionWriteOutcome,
+} from '@/offline/mirror/createMirrorTableHelpers'
+import { nextRevision } from '@/offline/mirror/mirrorRevision'
 
 import type {
   OfflineWorkoutSessionInput,
@@ -12,13 +16,16 @@ import type {
   WorkoutSyncStatus,
 } from './types'
 
+/** 帶入 clientUuid 時以同一個主鍵覆寫（put），同一次建立重送不會多出第二筆草稿（L-091） */
 export async function createDraft(
   input: OfflineWorkoutSessionInput,
+  clientUuid: string = crypto.randomUUID(),
 ): Promise<WorkoutSessionMirrorRecord> {
   const record: WorkoutSessionMirrorRecord = {
-    clientUuid: crypto.randomUUID(),
+    clientUuid,
     serverId: null,
     syncStatus: 'pending_create',
+    localRevision: 1,
     ...input,
   }
   await offlineDb.workoutSessionMirror.put(record)
@@ -37,6 +44,7 @@ export async function updateDraft(
     ...existing,
     ...input,
     syncStatus: existing.serverId == null ? 'pending_create' : 'pending_update',
+    localRevision: nextRevision(existing),
   }
   await offlineDb.workoutSessionMirror.put(updated)
   return updated
@@ -46,6 +54,9 @@ const tableHelpers = createMirrorTableHelpers<WorkoutSessionMirrorRecord, Workou
   offlineDb.workoutSessionMirror,
   'synced',
 )
+
+/** 線上直送更新的版本憑證與回應寫回（見 offline/mirror/onlineMutation.ts） */
+export const mirrorTable = tableHelpers
 
 export const deleteDraft = createDraftDeleteHelper<WorkoutSessionMirrorRecord, WorkoutSyncStatus>(
   offlineDb.workoutSessionMirror,
@@ -63,20 +74,31 @@ export const removeRecord = tableHelpers.removeRecord
 
 export const setDraftStatus = tableHelpers.setStatus
 
-/** Push 成功後：原地標成 synced，帶入伺服器權威的場次與 sets，不刪除——鏡像要永久留著 */
-export async function markSynced(
-  clientUuid: string,
+/**
+ * Push 成功後：原地標成 synced，帶入伺服器權威的場次與 sets，不刪除——鏡像要永久留著。
+ * 以送出當下的草稿做 compare-and-set（M-003）：等待 API 期間使用者又編輯或刪除，只帶入 serverId，
+ * 保留較新的本機內容與 pending 狀態（刪除意圖維持 pending_delete），下一輪再送。
+ */
+export function markSyncedIfUnchanged(
+  pushed: WorkoutSessionMirrorRecord,
   server: { serverId: number } & OfflineWorkoutSessionInput,
-): Promise<void> {
-  await offlineDb.workoutSessionMirror.update(clientUuid, {
-    serverId: server.serverId,
-    title: server.title,
-    note: server.note,
-    startTime: server.startTime,
-    endTime: server.endTime,
-    sets: server.sets,
-    syncStatus: 'synced',
-  })
+): Promise<RevisionWriteOutcome> {
+  return tableHelpers.markSyncedIfRevisionUnchanged(
+    pushed,
+    {
+      serverId: server.serverId,
+      title: server.title,
+      note: server.note,
+      startTime: server.startTime,
+      endTime: server.endTime,
+      sets: server.sets,
+    },
+    {
+      idPatch: { serverId: server.serverId },
+      supersededStatus: (current) =>
+        current.syncStatus === 'pending_delete' ? 'pending_delete' : 'pending_update',
+    },
+  )
 }
 
 /** Pull sync 用：把伺服器抓回來的一筆寫進鏡像（新增或覆蓋），一律標成 synced */
@@ -87,7 +109,7 @@ export const applyServerItem = tableHelpers.applyServerItem
 
 /**
  * 供 exercise-library 判斷「這筆本機未推送的自訂動作能不能直接刪除」用：動作一旦推送成功，
- * markSynced() 會把整包 sets 換成伺服器回應（exerciseClientUuid 一律變 null，改存
+ * markSyncedIfUnchanged() 會把整包 sets 換成伺服器回應（exerciseClientUuid 一律變 null，改存
  * exerciseServerId），所以還留著非 null exerciseClientUuid 的場次，一定是還沒推送、
  * 真的在用這個動作。sets 是巢狀陣列沒建索引，全表掃描即可，不用為此加 Dexie schema migration。
  */

@@ -66,5 +66,7 @@ export function applyUserDetailToAuthStore(data: UserDetail): void {
   authStore.mergeSessionUser(patch)
 
   // 離線 BMR/TDEE 計算用的 profile 快取；best-effort 寫入，不阻塞 session merge
-  void writeProfileSnapshot(data.user_uuid, data.profile)
+  writeProfileSnapshot(data.user_uuid, data.profile).catch((error: unknown) => {
+    console.warn('[userDetailSession] 離線 profile 快照寫入失敗', error)
+  })
 }

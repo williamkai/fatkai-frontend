@@ -11,6 +11,7 @@ import { mirrorTransactionToItem } from '../offline/transactionMapper'
 import type { FinanceDashboard } from '../types'
 import { useFinanceAccessMode } from './useFinanceAccessMode'
 import { mirrorToSummary } from './useFinanceBudgets'
+import { mirrorAccountToItem } from './useFinanceAccounts'
 import { mirrorToItem as mirrorToGoalItem } from './useFinanceGoals'
 
 export interface UseFinanceDashboardReturn {
@@ -107,26 +108,7 @@ async function buildLocalDashboard(): Promise<FinanceDashboard> {
     monthly_income: monthlyIncome,
     monthly_expense: monthlyExpense,
     monthly_balance: monthlyIncome - monthlyExpense,
-    accounts: accounts.map((account) => ({
-      id: localIdFromClientUuid(account.clientUuid),
-      client_uuid: account.clientUuid,
-      name: account.name,
-      account_type: account.accountType,
-      account_nature: account.accountNature,
-      currency: account.currency,
-      initial_balance: account.initialBalance,
-      current_balance: account.currentBalance,
-      note: account.note,
-      credit_card_settings: null,
-      parent_id: null,
-      is_leaf: true,
-      is_bookable: !account.isClosed,
-      children_balance_sum: 0,
-      family_balance: account.currentBalance,
-      children: [],
-      created_at: '',
-      updated_at: '',
-    })),
+    accounts: accounts.map((account) => mirrorAccountToItem(account, accounts)),
     recent_transactions: recentTransactions,
     active_budgets: activeBudgets,
     active_goals: activeGoals,

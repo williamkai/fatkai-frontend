@@ -37,13 +37,15 @@
 - **讀取分流**：`useModuleSyncMode(moduleCode)` 回傳 `shouldReadLocalMirror`——沒有模組權限、或（僅限 PWA standalone 裝置）使用者手動關閉同步時強制讀本地；已同步時才看裝置的全域讀取偏好（`useLocalMirrorPreference`）。畫面（views/composables）一律用這個旗標在「本地 Dexie 查詢」與「原本的線上 API」之間切換，兩條路徑並存、互不影響。`mode` 本身的三態判斷細節見下方獨立條目。
 - **背景同步**：全站唯一自動觸發點是 `syncOrchestrator.ts::checkAndSyncAllModules()`，由 `useAppBootstrapSync.ts` 在 App 啟動、連線恢復、登入狀態由否轉是這三個時機各觸發一次。流程是「先 push 本機待送出的草稿 → 打一次 `/v1/sync/status` checkpoint → 只對游標落後且使用者開啟同步的模組才 pull」。各模組頁面不再各自於 `onMounted` 重複觸發。**`MODULE_SYNC_TABLE` 六個模組（體態/飲食/健身/食物庫/動作庫/記帳）現在全部都有 `requiresPwaStandalone: true`**：非 PWA standalone 裝置一律整批跳過，完全不寫入本地 Dexie。
 - **建立/更新/刪除的寫入路徑**（跟上面的「讀取分流」是不同的程式碼路徑，各自獨立）：體態/飲食/健身三個模組各自的 `useXxxSync.ts` 有一個獨立的 `shouldUseOnlinePath`，原本只看 `isOnline && isSyncEnabled`（斷線或關掉同步開關就直接寫本地 Dexie 草稿，跟 `useModuleSyncMode` 完全無關）。現在改成：**非 PWA standalone 裝置一律強制 `shouldUseOnlinePath = true`**，不管 `isOnline`/`isSyncEnabled` 是什麼值，一律嘗試打 API；真的斷線就讓 API 呼叫本身失敗、顯示錯誤，不 fallback 寫本地。**PWA standalone 裝置**：`shouldUseOnlinePath` 額外多看 `serverAvailabilityStore.isServerAvailable`（見下方「伺服器不可用降級」），三個模組的建立/更新/刪除（`useDietLog.ts`／`useWorkoutLog.ts`／`useBodyMetric.ts`）在線上直送失敗時，若判定是「連不上伺服器」（見下方），一律降級改寫本機草稿、跳「目前連不上伺服器，已先存在本機，恢復連線後自動同步」的警告，不再是單純顯示錯誤、資料哪裡都沒存到。記帳理財（Finance）不需要另外處理——它的建立/更新/刪除從一開始就只看 `useFinanceAccessMode().isLocalOnly`（即 `useModuleSyncMode` 的 `mode`），已經被下面這條規則涵蓋。
+- **Pull sync 游標（`offline/sync/pullSyncCursor.ts::createPagedPullSync`）**：整輪成功才保存游標；第一頁以 `since = 已存游標 − 60 秒`（`PULL_SYNC_LOOKBACK_MS`）向後端查，第二頁起改用 `(updated_at, id)` keyset（`since`＋`after_id`，`page=1`，後端 known-design §60）；保存游標取 `max(舊游標, 本輪最大 updated_at)`，不因回看而倒退。回看是因為後端 `updated_at` 是交易開始時間，較早開始、較晚提交的寫入會帶比游標更舊的時間（後端 known-design §64，M-017）；因此每個子資源的 `applyItem` 必須以 id 冪等 upsert（含已刪除 tombstone），重複收到同一筆不會產生重複列。
 - **伺服器不可用降級**（`stores/serverAvailability.ts`，2026-08-09 補上）：起因是「網路正常但伺服器暫時掛了（例如維護重啟）」這種情境過去沒有被正確處理——舊版只有體態紀錄有 `onNetworkDown` fallback，且只認 `AppError.status===0`（axios 完全沒收到回應），飲食/健身紀錄完全沒有這層 fallback，線上直送失敗就只顯示錯誤、資料不會落地在任何地方；就算落地了，畫面讀取（`shouldReadLocalMirror`）跟寫入（`shouldUseOnlinePath`）是兩條互不相干的判斷，寫入 fallback 成功也不保證畫面看得到剛寫入的本機資料。現在的設計：
   - `core/http/errors.ts::isServerUnreachable(error)` 統一判斷「連不上伺服器」：`status===0`（完全沒收到回應）或 `502/503/504`（閘道回報後端不可用，常見於後端行程掛掉但前面還有 reverse proxy／雲端平台閘道擋著的情況）。
+  - **例外：503 `MODULE_UNAVAILABLE`（Admin 全域停用某模組，後端 ADR-0010）不算連不上伺服器**——伺服器是通的，只有該模組暫停服務，所以 `isServerUnreachable()` 會排除它（`isModuleUnavailable()`），不會讓整個 PWA 進入離線模式；各模組 pushQueue 遇到時保持草稿 pending 並往外拋，`syncOrchestrator` 以模組為單位 try/catch，只停該模組、其他模組照常同步，模組恢復後下一輪自動重送。
   - `stores/serverAvailability.ts` 是全站共用的單一訊號（Pinia store，不持久化），任一模組偵測到 `isServerUnreachable()` 就呼叫 `markServerUnavailable()`，讓其餘模組（不只是偵測到的那個）一起降級，不用各自也踩到一次失敗才反應過來。
   - 讀取分流（`useModuleSyncMode.ts` 的 `shouldReadLocalMirror`）與寫入路徑（各模組 `shouldUseOnlinePath`）都吃這個訊號：伺服器不可用時 PWA 裝置暫時強制讀本機鏡像，跟寫入 fallback 寫進去的本機草稿在畫面上是同一份資料，不會出現「寫進去但畫面沒變化」的落差。
-  - 恢復：`syncOrchestrator.ts::checkAndSyncAllModules()` 只要打得通 `/v1/sync/status` checkpoint（不管業務 `result` 是什麼）就呼叫 `markServerAvailable()`；`useAppBootstrapSync.ts` 在偵測到降級時額外啟動一個 15 秒的背景重試迴圈（呼叫同一支 `checkAndSyncAllModules()`），打通的那一刻自動停止，不用使用者重新整理或手動按「立即同步」。
+  - 恢復：`syncOrchestrator.ts::checkAndSyncAllModules()` 只要打得通 `/v1/sync/status` checkpoint（不管業務 `result` 是什麼）就呼叫 `markServerAvailable()`；`useAppBootstrapSync.ts` 在偵測到降級時額外啟動一個 10 分鐘（`SERVER_RECOVERY_RETRY_INTERVAL_MS = 600000`）的背景重試迴圈（呼叫同一支 `checkAndSyncAllModules()`），打通的那一刻自動停止，不用使用者重新整理或手動按「立即同步」。
 - **`useModuleSyncMode(moduleCode)` 的 `mode` 三態判斷**：非 PWA standalone 裝置只要有模組權限，`mode` 一律強制是 `synced`，完全不看 `syncSettingsStore` 的同步開關——本機儲存（Dexie）只有已安裝 PWA 才有正當理由持有，讓一般分頁切成本機模式只會讀到背景同步從未寫入過的空表，或讓既有伺服器資料在畫面上憑空消失——包括 Finance 在內，pull-sync（見下方「切換到同步時」段落）目前只在 `checkAndSyncAllModules()` 觸發時對 PWA standalone 裝置執行，非 PWA 分頁本來就碰不到。對應地，`SyncSettingsForm.vue`（`/user/profile` 設定頁）在非 PWA 分頁完全不顯示各模組的同步開關與「立即同步」按鈕，改顯示說明文字，避免使用者手動切換一個沒有作用、甚至會弄壞畫面的選項。
-- **PWA Onboarding**：`features/onboarding/useSyncPreferenceOnboarding.ts` 只詢問 4 個模組（體態/飲食/健身/記帳）要不要同步；食物庫/動作庫是公開 Wiki 目錄快取，同步開關預設一律開啟、不獨立詢問使用者（見該檔案 `ASKED_MODULES` 註解）。維持 `useIsPwaStandalone.ts` 開頭記載的架構原則：本機儲存只有 PWA 才需要，一般瀏覽器分頁不管是背景同步還是建立/更新/刪除，一律不寫入本地 Dexie。
+- **PWA Onboarding**：`features/onboarding/composables/useSyncPreferenceOnboarding.ts` 只詢問 4 個模組（體態/飲食/健身/記帳）要不要同步；食物庫/動作庫是公開 Wiki 目錄快取，同步開關預設一律開啟、不獨立詢問使用者（見該檔案 `ASKED_MODULES` 註解）。維持 `useIsPwaStandalone.ts` 開頭記載的架構原則：本機儲存只有 PWA 才需要，一般瀏覽器分頁不管是背景同步還是建立/更新/刪除，一律不寫入本地 Dexie。
 
 ## 四、各模組現況
 
@@ -79,7 +81,7 @@
 
 | 模式 | 條件 | 行為 |
 |---|---|---|
-| `local_only_forced` | 沒有記帳理財模組權限（多數帳號的預設狀態） | 資料只存這台裝置，完全不打後端 API |
+| `local_only_forced` | 沒有記帳理財模組權限（多數帳號的預設狀態） | 資料只存這台裝置，不送出任何個人財務資料到後端；唯一例外是首次建立本機分類時讀取公開的系統預設分類（`financeCategoryAPI.listDefaults()`，全域資料、不含個人內容）當作 seed |
 | `local_only_by_choice` | **僅限 PWA standalone 裝置**：有權限，且在設定頁把同步關掉 | 跟上面資料層行為完全一樣，只有文案不同 |
 | `synced` | 有權限，且開啟同步；**或裝置不是 PWA standalone**（此時無視同步開關，一律視為已同步） | **等於今天線上版本原本的行為，一行程式碼都沒改** |
 
@@ -91,7 +93,7 @@
 
 **推送順序與封存**：`pushAllPendingFinance()` 依「帳戶 → 分類（新增／修改）→ 預算 → 目標（刪除先於建立）→ 交易 → 分類刪除 → 帳戶封存」送出——分類刪除要等引用它的預算／交易先刪掉（否則後端回 409），帳戶封存要等掛在它底下的交易先推上去（封存後的帳戶不能再記帳）。本機封存／重新啟用帳戶記在 `pendingClosedAction`，推送時改呼叫後端獨立的 `/close`、`/reactivate`（不是一般 PATCH），離線內先封存再重新啟用會互相抵銷；各頁「立即同步」也一律走 `pushAllPendingFinance()`，確保順序不受目前所在頁面影響。Pull sync 收到已封存的帳戶（`deleted_at` 非 null）時保留那一列並標成 `isClosed`，不整列刪除——後端交易列表仍會列出已封存帳戶的歷史交易，本機刪掉帳戶會讓這些交易從畫面消失；帳戶清單與儀表板自行濾掉 `isClosed`。
 
-**路由變更**：`src/features/finance/routes.ts` 的 `requiredModule: SystemModuleCode.FINANCE` 仍然保留，但加了 `allowPwaLocalOnlyFallback: true`——`navigationGuard.ts` 在沒有模組權限時，只對「已安裝 PWA standalone」的裝置放行走本機模式，一般瀏覽器分頁沒有模組權限一律導回首頁。`src/core/navigation/menuConfig.ts`（`useSiteFeatureMenu.ts` 消費）的導覽入口可見性用同一條 `isPwaStandalone` 判斷，兩邊行為一致。也就是說：只有已安裝 PWA 才會出現「完全沒有記帳權限也能進去用本機模式」的情況；一般瀏覽器分頁沒有權限的人，跟改動前一樣進不去。
+**路由變更**：`src/features/finance/routes.ts` 的 `requiredModule: SystemModuleCode.FINANCE` 仍然保留，但加了 `allowPwaLocalOnlyFallback: true`——`navigationGuard.ts` 在沒有模組權限時，只對「已安裝 PWA standalone」的裝置放行走本機模式，一般瀏覽器分頁沒有模組權限一律導回首頁。`src/config/navigation/menuConfig.ts`（`useSiteFeatureMenu.ts` 消費）的導覽入口可見性用同一條 `isPwaStandalone` 判斷，兩邊行為一致。也就是說：只有已安裝 PWA 才會出現「完全沒有記帳權限也能進去用本機模式」的情況；一般瀏覽器分頁沒有權限的人，跟改動前一樣進不去。
 
 ### 4.6 統計分析（本機計算）
 

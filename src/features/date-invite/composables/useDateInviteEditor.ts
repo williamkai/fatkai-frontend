@@ -10,7 +10,11 @@ export interface UseDateInviteEditorReturn {
   isLoadingOptions: Ref<boolean>
   isSaving: Ref<boolean>
   fetchLocationOptions: () => Promise<void>
-  createInvite: (data: CreateInviteData) => Promise<Invite | null>
+  /** isCuteStepsValid：可愛風格的對話步驟編輯器目前是否有效（由 View 讀取元件狀態後傳入） */
+  createInvite: (
+    data: CreateInviteData,
+    options?: { isCuteStepsValid?: boolean },
+  ) => Promise<Invite | null>
 }
 
 export function useDateInviteEditor(): UseDateInviteEditorReturn {
@@ -30,8 +34,19 @@ export function useDateInviteEditor(): UseDateInviteEditorReturn {
     }
   }
 
-  const createInvite = async (data: CreateInviteData): Promise<Invite | null> => {
+  const createInvite = async (
+    data: CreateInviteData,
+    options: { isCuteStepsValid?: boolean } = {},
+  ): Promise<Invite | null> => {
     if (isSaving.value) return null
+    if (data.locations.length === 0) {
+      ElMessage.error('請至少勾選一個候選地點')
+      return null
+    }
+    if (data.style === 'cute' && options.isCuteStepsValid === false) {
+      ElMessage.error('請完成可愛風格的對話步驟設定')
+      return null
+    }
     if (
       !isAwareIsoDateTime(data.available_start_at) ||
       !isAwareIsoDateTime(data.available_end_at)
@@ -47,9 +62,16 @@ export function useDateInviteEditor(): UseDateInviteEditorReturn {
       ElMessage.error('可赴約結束時間必須晚於開始時間')
       return null
     }
+    // 同一地點重複會被後端以 422 拒絕；UI 的勾選本來就不會重複，這裡是防禦性去重（保留第一筆）
+    const seenLocationIds = new Set<number>()
+    const locations = data.locations.filter((item) => {
+      if (seenLocationIds.has(item.location_id)) return false
+      seenLocationIds.add(item.location_id)
+      return true
+    })
     isSaving.value = true
     try {
-      const res = await dateInviteAPI.create(data)
+      const res = await dateInviteAPI.create({ ...data, locations })
       if (!res.result) {
         ElMessage.error(res.message || '建立失敗')
         return null

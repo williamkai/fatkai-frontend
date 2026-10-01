@@ -145,6 +145,9 @@ async function handleSubmit(): Promise<void> {
           />
         </el-form-item>
       </div>
+      <p class="-mt-2 mb-3 text-xs text-gray-400">
+        已有訪客回覆的時段不可被排除在新的可赴約區間之外。
+      </p>
 
       <p class="text-xs text-gray-400">候選地點與受邀者不會因這次修改而變更。</p>
     </el-form>

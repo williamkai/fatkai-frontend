@@ -59,6 +59,7 @@ const isPrivate = computed(() => !props.exercise.is_public)
 const canDelete = useCatalogCanDelete(
   () => props.localDeletable,
   () => props.exercise.creator_id,
+  () => props.exercise.is_public && props.exercise.parent_id === null,
 )
 </script>
 

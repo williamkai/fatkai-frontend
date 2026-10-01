@@ -6,6 +6,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { offlineDb } from '@/offline/storage/db'
 import { localIdFromClientUuid } from '@/offline/storage/localId'
 import { AppError } from '@/core/http/errors'
+import { SystemModuleCode } from '@/core/types'
+import { CatalogSyncDisabledError } from '@/offline/mirror/catalogSyncDisabledError'
 import type { ExerciseCatalogMirrorRecord } from '@/features/exercise-library/offline/types'
 import type { WorkoutSessionMirrorRecord } from '../offline/types'
 import type { CreateWorkoutLogData, WorkoutLogItem } from '../types'
@@ -303,6 +305,79 @@ describe('useWorkoutLog', () => {
     unmount()
   })
 
+  it('L-083：新增失敗後在同一個表單重試，沿用同一個 client_uuid；成功或重新開啟才換新', async () => {
+    mocks.create
+      .mockRejectedValueOnce(new Error('response lost'))
+      .mockResolvedValueOnce({ result: true, data: createLog() })
+      .mockResolvedValueOnce({ result: true, data: createLog() })
+    const { state, unmount } = mountWorkoutLog()
+    await flushPromises()
+    state.startWorkout()
+
+    await state.handleSessionSubmit(createPayload()) // 失敗：表單維持開啟
+    await state.handleSessionSubmit(createPayload()) // 重試成功
+    state.startWorkout() // 重新開啟新表單
+    await state.handleSessionSubmit(createPayload())
+
+    const [first, retry, next] = mocks.create.mock.calls.map(
+      (call) => (call[0] as CreateWorkoutLogData).client_uuid,
+    )
+    expect(first).toEqual(expect.any(String))
+    expect(retry).toBe(first)
+    expect(next).toEqual(expect.any(String))
+    expect(next).not.toBe(first)
+    unmount()
+  })
+
+  it('L-083：線上送出連不上伺服器降級成本機草稿時，草稿沿用同一個 client_uuid', async () => {
+    mocks.create.mockRejectedValueOnce(
+      new AppError({ message: '無法連線到伺服器', code: 'UNKNOWN', status: 0, handled: true }),
+    )
+    const { state, unmount } = mountWorkoutLog()
+    await flushPromises()
+
+    await state.createLog(createPayload())
+
+    const sentUuid = (mocks.create.mock.calls[0]?.[0] as CreateWorkoutLogData).client_uuid
+    expect(sentUuid).toEqual(expect.any(String))
+    expect(mocks.createOffline).toHaveBeenCalledWith(expect.anything(), sentUuid)
+    unmount()
+  })
+
+  it('L-091：本機草稿寫入失敗時顯示錯誤並回傳 false', async () => {
+    mocks.shouldUseOnlinePath.value = false
+    const error = new Error('IndexedDB quota')
+    mocks.createOffline.mockRejectedValueOnce(error)
+    const { state, unmount } = mountWorkoutLog()
+    await flushPromises()
+
+    await expect(state.createLog(createPayload())).resolves.toBe(false)
+
+    expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(error, '本機儲存失敗')
+    expect(mocks.success).not.toHaveBeenCalled()
+    unmount()
+  })
+
+  it('M-006：舊場次送出等待期間使用者關閉並開了新場次，舊送出成功不能把新場次的 Manager 關掉', async () => {
+    const deferred = createDeferred<unknown>()
+    mocks.create.mockReturnValue(deferred.promise)
+    const { state, unmount } = mountWorkoutLog()
+    await flushPromises()
+    state.startWorkout()
+
+    const submitting = state.handleSessionSubmit(createPayload())
+    await flushPromises()
+    state.isSessionManagerOpen.value = false // 使用者關閉
+    await flushPromises()
+    state.handleQuickCreate('2026-07-25') // 再開新場次（有未保存內容）
+    await flushPromises()
+    deferred.resolve({ result: true, data: createLog() })
+    await submitting
+
+    expect(state.isSessionManagerOpen.value).toBe(true)
+    unmount()
+  })
+
   it('更新失敗時保留 Manager 與 editing log 供重試', async () => {
     const error = new Error('Update failed')
     mocks.update.mockRejectedValueOnce(error)
@@ -429,6 +504,7 @@ describe('useWorkoutLog', () => {
     await expect(state.createLog(payload)).resolves.toBe(true)
     expect(mocks.create).toHaveBeenCalledWith({
       ...payload,
+      client_uuid: expect.any(String),
       sets: [{ exercise_id: 77, weight: 100, reps: 5 }],
     })
 
@@ -437,6 +513,48 @@ describe('useWorkoutLog', () => {
       ...payload,
       sets: [{ exercise_id: 77, weight: 100, reps: 5 }],
     })
+    unmount()
+  })
+
+  it('M-030：動作庫同步已關閉、訓練用到未同步的自訂動作：createLog 改存本機草稿並說明，updateLog 不送出並提示', async () => {
+    const clientUuid = 'exercise-client-uuid-3'
+    const localId = localIdFromClientUuid(clientUuid)
+    mocks.listOffline.mockResolvedValue([
+      {
+        clientUuid,
+        serverId: null,
+        isPublic: true,
+        creatorId: 1,
+        parentId: null,
+        imageUrl: null,
+        syncStatus: 'pending_create',
+        name: '自訂深蹲',
+        part: '腿',
+        exerciseType: null,
+        description: null,
+      },
+    ])
+    mocks.resolveExerciseServerId.mockRejectedValue(
+      new CatalogSyncDisabledError(SystemModuleCode.EXERCISE_LIB, '自訂深蹲'),
+    )
+    const { state, unmount } = mountWorkoutLog()
+    await flushPromises()
+    const payload = {
+      title: '訓練',
+      start_time: '2026-07-25T04:00:00Z',
+      sets: [{ exercise_id: localId, weight: 100, reps: 5 }],
+    }
+
+    await expect(state.createLog(payload)).resolves.toBe(true)
+    expect(mocks.create).not.toHaveBeenCalled()
+    expect(mocks.createOffline).toHaveBeenCalledTimes(1)
+    expect(mocks.warning).toHaveBeenCalledWith(expect.stringContaining('「自訂深蹲」'))
+    expect(mocks.showComposableApiErrorToast).not.toHaveBeenCalled()
+
+    mocks.warning.mockClear()
+    await expect(state.updateLog(9, payload)).resolves.toBe(false)
+    expect(mocks.update).not.toHaveBeenCalled()
+    expect(mocks.warning).toHaveBeenCalledWith(expect.stringContaining('動作庫同步'))
     unmount()
   })
 
@@ -732,6 +850,7 @@ describe('useWorkoutLog（本機優先分支：shouldUseLocalMirror = true）', 
           }),
         ],
       }),
+      expect.any(String),
     )
     expect(mocks.create).not.toHaveBeenCalled()
     unmount()
@@ -769,6 +888,7 @@ describe('useWorkoutLog（本機優先分支：shouldUseLocalMirror = true）', 
           expect.objectContaining({ exerciseServerId: null, exerciseClientUuid: 'ex-custom' }),
         ],
       }),
+      expect.any(String),
     )
     unmount()
   })

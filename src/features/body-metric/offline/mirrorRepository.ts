@@ -8,7 +8,11 @@
 import type { ProfileSnapshotRecord } from '@/offline/storage/db'
 import { offlineDb } from '@/offline/storage/db'
 import { createDraftDeleteHelper } from '@/offline/mirror/createDraftDeleteHelper'
-import { createMirrorTableHelpers } from '@/offline/mirror/createMirrorTableHelpers'
+import {
+  createMirrorTableHelpers,
+  type RevisionWriteOutcome,
+} from '@/offline/mirror/createMirrorTableHelpers'
+import { nextRevision } from '@/offline/mirror/mirrorRevision'
 
 import { calculateOfflineBmr } from './bmrCalculator'
 import type { BodyMetricMirrorRecord, BodyMetricSyncStatus, OfflineBodyMetricInput } from './types'
@@ -44,6 +48,7 @@ export async function createDraft(
     goalType: null,
     calorieOffset: null,
     syncStatus: 'pending_create',
+    localRevision: 1,
     ...computeBmrFields(input, profile),
   }
   await offlineDb.bodyMetricMirror.put(record)
@@ -67,6 +72,7 @@ export async function updateDraft(
     bodyFat: input.bodyFat,
     activityLevel: input.activityLevel,
     syncStatus: existing.serverId == null ? 'pending_create' : 'pending_update',
+    localRevision: nextRevision(existing),
     ...computeBmrFields(input, profile),
   }
   await offlineDb.bodyMetricMirror.put(updated)
@@ -77,6 +83,9 @@ const tableHelpers = createMirrorTableHelpers<BodyMetricMirrorRecord, BodyMetric
   offlineDb.bodyMetricMirror,
   'synced',
 )
+
+/** 線上直送更新的版本憑證與回應寫回（見 offline/mirror/onlineMutation.ts） */
+export const mirrorTable = tableHelpers
 
 export const deleteDraft = createDraftDeleteHelper<BodyMetricMirrorRecord, BodyMetricSyncStatus>(
   offlineDb.bodyMetricMirror,
@@ -90,26 +99,33 @@ export const removeRecord = tableHelpers.removeRecord
 
 export const setDraftStatus = tableHelpers.setStatus
 
-/** Push 成功後：原地把這筆標成 synced，帶入伺服器權威值，不刪除——鏡像要永久留著 */
-export async function markSynced(
-  clientUuid: string,
-  server: {
-    serverId: number
-    bmr: number | null
-    tdee: number | null
-    targetCalories: number | null
-    goalType: BodyMetricMirrorRecord['goalType']
-    calorieOffset: number | null
-  },
-): Promise<void> {
-  await offlineDb.bodyMetricMirror.update(clientUuid, {
-    serverId: server.serverId,
-    bmr: server.bmr,
-    tdee: server.tdee,
-    targetCalories: server.targetCalories,
-    goalType: server.goalType,
-    calorieOffset: server.calorieOffset,
-    syncStatus: 'synced',
+export type BodyMetricServerValues = {
+  serverId: number
+  /** 後端會繼承舊紀錄的 height／activity_level 並重算快照，回應的量測欄位才是權威值（L-086） */
+  weight: number
+  height: number | null
+  bodyFat: number | null
+  activityLevel: BodyMetricMirrorRecord['activityLevel']
+  bmr: number | null
+  tdee: number | null
+  targetCalories: number | null
+  goalType: BodyMetricMirrorRecord['goalType']
+  calorieOffset: number | null
+}
+
+/**
+ * Push 成功後：原地把這筆標成 synced，帶入伺服器權威值，不刪除——鏡像要永久留著。
+ * 以送出當下的草稿做 compare-and-set（M-003）：等待 API 期間使用者又編輯或刪除，只帶入 serverId，
+ * 保留較新的本機內容與 pending 狀態（刪除意圖維持 pending_delete），下一輪再送。
+ */
+export function markSyncedIfUnchanged(
+  pushed: BodyMetricMirrorRecord,
+  server: BodyMetricServerValues,
+): Promise<RevisionWriteOutcome> {
+  return tableHelpers.markSyncedIfRevisionUnchanged(pushed, server, {
+    idPatch: { serverId: server.serverId },
+    supersededStatus: (current) =>
+      current.syncStatus === 'pending_delete' ? 'pending_delete' : 'pending_update',
   })
 }
 

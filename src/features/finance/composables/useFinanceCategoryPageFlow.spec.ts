@@ -106,6 +106,26 @@ describe('useFinanceCategoryPageFlow', () => {
     expect(state.isSubmitting.value).toBe(false)
   })
 
+  it('L-097：提交後刷新期間另開編輯，舊提交收尾不關閉、不清掉新的 editor', async () => {
+    const refresh = createDeferred<undefined>()
+    mocks.fetchCategories.mockReturnValue(refresh.promise)
+    const target = createFinanceCategory({ id: 5, name: '早餐' })
+    const state = createFlow([target])
+    state.openCreate()
+
+    const submit = state.handleSubmit({ name: '交通', category_type: 'expense' as const })
+    await Promise.resolve()
+    state.showDialog.value = false // 使用者關閉原表單
+    state.openEdit(target) // 再開另一個 editor
+    state.showDialog.value = true
+    refresh.resolve(undefined)
+    await submit
+
+    expect(state.showDialog.value).toBe(true)
+    expect(state.editingItem.value).toEqual(target)
+    expect(state.isSubmitting.value).toBe(false)
+  })
+
   it('含子分類的分類直接擋下並提示先刪除子分類（後端有子分類時一律拒絕刪除）', async () => {
     const parent = createFinanceCategory({ id: 1, name: '餐飲' })
     const child = createFinanceCategory({ id: 2, parent_id: 1 })

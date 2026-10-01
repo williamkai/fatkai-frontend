@@ -175,16 +175,28 @@ export function useCatalogLibraryPage<
     return new Set(checks.filter((check) => !check.referenced).map((check) => check.clientUuid))
   }
 
+  // latest-wins：重疊的 refresh 只有最新一次可寫入結果與 loading（L-089）
+  let localRefreshGeneration = 0
   const refreshLocal = async (): Promise<void> => {
+    const generation = ++localRefreshGeneration
     localLoading.value = true
     try {
       const records = localQueryParams.keyword
         ? await sync.searchOffline(localQueryParams.keyword)
         : await sync.listOffline()
+      if (generation !== localRefreshGeneration) return
+      const deletable = await computeDeletableSet(records)
+      if (generation !== localRefreshGeneration) return
       localAllRecords.value = records
-      localDeletableSet.value = await computeDeletableSet(records)
+      localDeletableSet.value = deletable
+    } catch (error) {
+      // 本機儲存讀取失敗（例如 IndexedDB 不可用）：保留舊清單並明確提示，不讓 rejection 外漏（L-095）
+      if (generation === localRefreshGeneration) {
+        console.warn('[useCatalogLibraryPage] 本機資料讀取失敗', error)
+        ElMessage.error('本機資料讀取失敗，顯示的可能是舊資料，請稍後重試')
+      }
     } finally {
-      localLoading.value = false
+      if (generation === localRefreshGeneration) localLoading.value = false
     }
   }
 
@@ -344,6 +356,12 @@ export function useCatalogLibraryPage<
           ElMessage.info(messages.syncedDuringConfirm)
           return false
         }
+        // 對話框顯示期間也可能有新的紀錄開始引用它（M-004）：以刪除當下的引用狀態為準，而不是開啟時的快取
+        if (await options.isReferencedLocally(item.client_uuid)) {
+          ElMessage.info(messages.cannotDeleteLocally)
+          await refreshLocal()
+          return false
+        }
         await options.removeByClientUuid(item.client_uuid)
         await refreshLocal()
         return true
@@ -434,11 +452,19 @@ export function useCatalogLibraryPage<
       if (record?.serverId == null) return
       const url = await uploadImage(record.serverId, file)
       if (url) {
-        await options.updateImageUrl(record.clientUuid, url)
-        await refreshLocal()
+        // 圖片已上傳成功：本機鏡像寫入失敗（例如 IndexedDB 配額不足）不能讓整個操作拋出，
+        // 提示後下次同步會收斂（L-077）
+        try {
+          await options.updateImageUrl(record.clientUuid, url)
+          await refreshLocal()
+        } catch (mirrorError) {
+          console.warn('[useCatalogLibraryPage] 圖片已上傳，但本機鏡像更新失敗', mirrorError)
+          ElMessage.warning('圖片已上傳，但本機資料尚未更新，同步後會顯示')
+        }
       }
     } finally {
-      uploadingItemId.value = null
+      // 只清自己的標記：另一筆較晚開始的上傳仍在進行時不能被清掉（L-092）
+      if (uploadingItemId.value === id) uploadingItemId.value = null
     }
   }
 
@@ -456,7 +482,7 @@ export function useCatalogLibraryPage<
     try {
       await attachImage(created, file)
     } finally {
-      uploadingItemId.value = null
+      if (uploadingItemId.value === created.id) uploadingItemId.value = null
     }
   }
 

@@ -336,9 +336,11 @@ describe('syncFromServer（Account）', () => {
     await syncFromServer()
 
     expect(mocks.accountSync).toHaveBeenCalledTimes(2)
+    // R-034：第二頁起改用上一頁最後一筆的 (updated_at, id) keyset，page 固定 1
     expect(mocks.accountSync).toHaveBeenNthCalledWith(2, {
-      since: undefined,
-      page: 2,
+      since: '2026-01-01T00:00:00Z',
+      after_id: 99,
+      page: 1,
       per_page: 100,
     })
   })

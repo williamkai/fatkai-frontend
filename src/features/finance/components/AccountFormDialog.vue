@@ -39,6 +39,27 @@ const toEditableCreditCardSettings = (
   default_payment_account_id: settings?.default_payment_account_id ?? null,
 })
 
+/**
+ * 編輯時只送「有提供的欄位」：預設繳款帳戶目前沒有對應的表單欄位，沒被修改就不送。
+ * 後端 PATCH 對 credit_card_settings 只更新有提供的欄位、明確 null 才清除，
+ * 所以漏送不會動到伺服器上（可能由其他裝置或 API 設定）的 default_payment_account_id（L-082）。
+ */
+const toEditSettingsPayload = (
+  current: CreditCardSettingsCreate,
+  originalDefaultPaymentAccountId: number | null,
+): CreditCardSettingsCreate => {
+  const payload: CreditCardSettingsCreate = {
+    credit_limit: current.credit_limit,
+    billing_day: current.billing_day,
+    payment_due_day: current.payment_due_day,
+  }
+  const currentDefault = current.default_payment_account_id ?? null
+  if (currentDefault !== originalDefaultPaymentAccountId) {
+    payload.default_payment_account_id = currentDefault
+  }
+  return payload
+}
+
 /** 非信用卡不預建 settings，避免整包 spread 誤送後端 */
 const defaultForm = (): CreateAccountData => ({
   name: '',
@@ -53,7 +74,7 @@ const defaultForm = (): CreateAccountData => ({
 const formData = reactive<CreateAccountData>(defaultForm())
 
 const rules: FormRules = {
-  name: [{ required: true, message: '請輸入帳戶名稱', trigger: 'blur' }],
+  name: [{ required: true, whitespace: true, message: '請輸入帳戶名稱', trigger: 'blur' }],
   account_type: [{ required: true, message: '請選擇帳戶類型', trigger: 'change' }],
   currency: [{ required: true, message: '請輸入幣別', trigger: 'blur' }],
 }
@@ -112,16 +133,19 @@ const handleSubmit = async () => {
     if (!valid) return
     if (isEditMode.value && props.editData?.id) {
       const data: UpdateAccountData = {
-        name: formData.name,
+        name: formData.name.trim(),
         note: formData.note,
       }
       if (formData.account_type === 'credit_card' && formData.credit_card_settings) {
-        data.credit_card_settings = formData.credit_card_settings
+        data.credit_card_settings = toEditSettingsPayload(
+          formData.credit_card_settings,
+          props.editData.credit_card_settings?.default_payment_account_id ?? null,
+        )
       }
       emit('submit', data, props.editData.id)
     } else {
       const payload: CreateAccountData = {
-        name: formData.name,
+        name: formData.name.trim(),
         account_type: formData.account_type,
         account_nature: formData.account_nature,
         currency: formData.currency,

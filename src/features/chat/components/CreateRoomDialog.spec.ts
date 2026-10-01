@@ -79,4 +79,20 @@ describe('CreateRoomDialog', () => {
     const wrapper = mountDialog({ isSubmitting: true })
     expect(wrapper.get('[data-test="confirm"]').attributes('disabled')).toBeDefined()
   })
+
+  it('L-061：密碼超過 72 UTF-8 bytes（中文 25 字）時不送出', async () => {
+    const wrapper = mountDialog()
+    await wrapper.find('input[type="text"]').setValue('我的房間')
+    await wrapper.find('input[type="password"]').setValue('密'.repeat(25))
+    await wrapper.get('[data-test="confirm"]').trigger('click')
+    expect(wrapper.emitted('submit')).toBeUndefined()
+  })
+
+  it('L-061：中文 24 字（剛好 72 bytes）可送出，不會被舊的字元數上限擋下', async () => {
+    const wrapper = mountDialog()
+    await wrapper.find('input[type="text"]').setValue('我的房間')
+    await wrapper.find('input[type="password"]').setValue('密'.repeat(24))
+    await wrapper.get('[data-test="confirm"]').trigger('click')
+    expect(wrapper.emitted('submit')).toHaveLength(1)
+  })
 })

@@ -43,10 +43,12 @@ function accountMirrorRow(
 }
 
 const mocks = vi.hoisted(() => ({
+  syncGoalFromServer: vi.fn(),
   close: vi.fn(),
   create: vi.fn(),
   error: vi.fn(),
   fetchData: vi.fn(),
+  getById: vi.fn(),
   partition: vi.fn(),
   showComposableApiErrorToast: vi.fn(),
   success: vi.fn(),
@@ -73,10 +75,16 @@ vi.mock('../api', () => ({
     close: mocks.close,
     create: mocks.create,
     delete: vi.fn(),
+    getById: mocks.getById,
     list: vi.fn(),
     partition: mocks.partition,
     update: mocks.update,
   },
+}))
+
+vi.mock('../offline/pullSync', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../offline/pullSync')>()),
+  syncGoalFromServer: mocks.syncGoalFromServer,
 }))
 
 vi.mock('@/core/ui/appErrorFeedback', () => ({
@@ -142,6 +150,7 @@ describe('useFinanceAccounts', () => {
     } as never)
     useSyncSettingsStore().setSyncEnabled(SystemModuleCode.FINANCE, true)
     mocks.close.mockResolvedValue({ result: true, data: undefined })
+    mocks.syncGoalFromServer.mockResolvedValue(undefined)
     mocks.create.mockResolvedValue({ result: true, data: createFinanceAccount() })
     mocks.fetchData.mockResolvedValue(undefined)
     mocks.partition.mockResolvedValue({ result: true, data: createFinanceAccount() })
@@ -357,6 +366,254 @@ describe('useFinanceAccounts（已同步 + 本地優先讀取偏好開啟，例�
     unmount()
   })
 
+  it('M-013：API 新增成功但本機鏡像寫入 reject：仍回傳成功並提示稍後同步，不讓使用者重送', async () => {
+    mocks.create.mockResolvedValue({
+      result: true,
+      data: createFinanceAccount({ id: 9, client_uuid: 'server-created-2' }),
+    })
+    vi.spyOn(offlineDb.financeAccountMirror, 'put').mockRejectedValueOnce(
+      new Error('QuotaExceeded'),
+    )
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const { state, unmount } = mountFinanceAccounts()
+
+    await expect(state.createAccount(createAccountPayload())).resolves.toBe(true)
+
+    expect(mocks.warning).toHaveBeenCalledWith('已儲存，但本機資料尚未更新，稍後同步後會顯示')
+    expect(mocks.showComposableApiErrorToast).not.toHaveBeenCalled()
+    vi.restoreAllMocks()
+    unmount()
+  })
+
+  describe('M-013／M-014：線上更新的延遲回應不可蓋掉較新的狀態，也不可讓已刪除的列復活', () => {
+    function deferredUpdate(): { resolve: (name: string) => void } {
+      let resolveResponse: (value: unknown) => void = () => undefined
+      mocks.update.mockReturnValueOnce(
+        new Promise((resolve) => {
+          resolveResponse = resolve
+        }),
+      )
+      return {
+        resolve: (name: string) =>
+          resolveResponse({
+            result: true,
+            data: createFinanceAccount({ id: 9, client_uuid: 'c-9', name }),
+          }),
+      }
+    }
+
+    it('更新回應等待期間這一列被刪除：回應晚到時不會把列寫回鏡像', async () => {
+      await offlineDb.financeAccountMirror.put(accountMirrorRow({ clientUuid: 'c-9', serverId: 9 }))
+      const response = deferredUpdate()
+      const { state, unmount } = mountFinanceAccounts()
+
+      const updating = state.updateAccount(localIdFromClientUuid('c-9'), { name: '舊請求的名稱' })
+      await vi.waitFor(() => expect(mocks.update).toHaveBeenCalled())
+      await offlineDb.financeAccountMirror.delete('c-9')
+      response.resolve('舊請求的名稱')
+      await updating
+
+      expect(await offlineDb.financeAccountMirror.get('c-9')).toBeUndefined()
+      unmount()
+    })
+
+    it('更新請求尚未回應時又送出封存：更新的回應晚到不會把已封存的帳戶寫回成使用中', async () => {
+      await offlineDb.financeAccountMirror.put(accountMirrorRow({ clientUuid: 'c-9', serverId: 9 }))
+      const response = deferredUpdate()
+      mocks.close.mockResolvedValue({ result: true, data: null })
+      const { state, unmount } = mountFinanceAccounts()
+
+      const updating = state.updateAccount(localIdFromClientUuid('c-9'), { name: '舊請求的名稱' })
+      await vi.waitFor(() => expect(mocks.update).toHaveBeenCalled())
+      await state.closeAccount(localIdFromClientUuid('c-9'))
+      response.resolve('舊請求的名稱')
+      await updating
+
+      expect(await offlineDb.financeAccountMirror.get('c-9')).toMatchObject({ isClosed: true })
+      unmount()
+    })
+
+    it('兩個更新請求亂序回應：較舊請求的回應不會蓋掉較新請求的結果', async () => {
+      await offlineDb.financeAccountMirror.put(accountMirrorRow({ clientUuid: 'c-9', serverId: 9 }))
+      const first = deferredUpdate()
+      const second = deferredUpdate()
+      const { state, unmount } = mountFinanceAccounts()
+
+      const firstUpdate = state.updateAccount(localIdFromClientUuid('c-9'), { name: '第一次' })
+      await vi.waitFor(() => expect(mocks.update).toHaveBeenCalledTimes(1))
+      const secondUpdate = state.updateAccount(localIdFromClientUuid('c-9'), { name: '第二次' })
+      await vi.waitFor(() => expect(mocks.update).toHaveBeenCalledTimes(2))
+      second.resolve('第二次')
+      await secondUpdate
+      first.resolve('第一次')
+      await firstUpdate
+
+      expect((await offlineDb.financeAccountMirror.get('c-9'))?.name).toBe('第二次')
+      unmount()
+    })
+  })
+
+  describe('M-010：鏡像模式下的合成 id 必須全部換成伺服器 id 才能打 API', () => {
+    it('封存並轉移餘額：轉入帳戶的合成 id 也要換回伺服器 id', async () => {
+      await offlineDb.financeAccountMirror.put(accountMirrorRow({ clientUuid: 'c-9', serverId: 9 }))
+      await offlineDb.financeAccountMirror.put(
+        accountMirrorRow({ clientUuid: 'c-12', serverId: 12, name: '轉入帳戶' }),
+      )
+      mocks.close.mockResolvedValue({ result: true, data: null })
+      const { state, unmount } = mountFinanceAccounts()
+
+      await expect(
+        state.closeAccount(localIdFromClientUuid('c-9'), localIdFromClientUuid('c-12')),
+      ).resolves.toBe(true)
+
+      expect(mocks.close).toHaveBeenCalledWith(9, { transfer_to_account_id: 12 })
+      unmount()
+    })
+
+    it('L-085：鏡像模式關帳成功後立刻拉一次 Goal；拉取失敗不影響關帳結果', async () => {
+      await offlineDb.financeAccountMirror.put(accountMirrorRow({ clientUuid: 'c-9', serverId: 9 }))
+      mocks.close.mockResolvedValue({ result: true, data: null })
+      const { state, unmount } = mountFinanceAccounts()
+
+      await expect(state.closeAccount(localIdFromClientUuid('c-9'))).resolves.toBe(true)
+      expect(mocks.syncGoalFromServer).toHaveBeenCalledTimes(1)
+
+      await offlineDb.financeAccountMirror.put(
+        accountMirrorRow({ clientUuid: 'c-10', serverId: 10 }),
+      )
+      mocks.syncGoalFromServer.mockRejectedValueOnce(new Error('goal sync down'))
+      await expect(state.closeAccount(localIdFromClientUuid('c-10'))).resolves.toBe(true)
+      unmount()
+    })
+
+    it('封存轉移的目標帳戶尚未同步（無伺服器 id）：回傳 false 且不打 API', async () => {
+      await offlineDb.financeAccountMirror.put(accountMirrorRow({ clientUuid: 'c-9', serverId: 9 }))
+      await offlineDb.financeAccountMirror.put(
+        accountMirrorRow({ clientUuid: 'c-new', serverId: null, name: '尚未同步' }),
+      )
+      const { state, unmount } = mountFinanceAccounts()
+
+      await expect(
+        state.closeAccount(localIdFromClientUuid('c-9'), localIdFromClientUuid('c-new')),
+      ).resolves.toBe(false)
+
+      expect(mocks.close).not.toHaveBeenCalled()
+      expect(mocks.error).toHaveBeenCalled()
+      unmount()
+    })
+
+    it('子帳分割：父帳戶的合成 id 要換回伺服器 id', async () => {
+      await offlineDb.financeAccountMirror.put(accountMirrorRow({ clientUuid: 'c-7', serverId: 7 }))
+      const parent = createFinanceAccount({ id: localIdFromClientUuid('c-7'), is_leaf: false })
+      const { state, unmount } = mountFinanceAccounts()
+
+      await expect(
+        state.createChildAccountWithTransfer({
+          parent,
+          name: '旅遊基金',
+          allocateAmount: '0',
+        }),
+      ).resolves.toBe(true)
+
+      expect(mocks.partition).toHaveBeenCalledWith(7, expect.anything())
+      unmount()
+    })
+
+    it('M-015：分割成功後子帳寫入鏡像、父帳餘額更新，清單立即呈現父子階層', async () => {
+      await offlineDb.financeAccountMirror.put(
+        accountMirrorRow({ clientUuid: 'c-7', serverId: 7, currentBalance: 1000 }),
+      )
+      mocks.partition.mockResolvedValue({
+        result: true,
+        data: createFinanceAccount({
+          id: 8,
+          client_uuid: 'c-8',
+          name: '旅遊基金',
+          parent_id: 7,
+          current_balance: 300,
+        }),
+      })
+      mocks.getById.mockResolvedValue({
+        result: true,
+        data: createFinanceAccount({ id: 7, client_uuid: 'c-7', current_balance: 700 }),
+      })
+      const parentLocalId = localIdFromClientUuid('c-7')
+      const { state, unmount } = mountFinanceAccounts([], true)
+      await waitUntil(() => state.list.value.length > 0)
+
+      await expect(
+        state.createChildAccountWithTransfer({
+          parent: createFinanceAccount({ id: parentLocalId }),
+          name: '旅遊基金',
+          allocateAmount: '300',
+        }),
+      ).resolves.toBe(true)
+      await waitUntil(
+        () =>
+          state.list.value.length === 2 &&
+          state.list.value.find((item) => item.client_uuid === 'c-7')?.current_balance === 700,
+      )
+
+      const parent = state.list.value.find((item) => item.client_uuid === 'c-7')
+      const child = state.list.value.find((item) => item.client_uuid === 'c-8')
+      expect(parent?.is_leaf).toBe(false)
+      expect(parent?.current_balance).toBe(700)
+      expect(parent?.children_balance_sum).toBe(300)
+      expect(parent?.family_balance).toBe(1000)
+      expect(parent?.children.map((c) => c.name)).toEqual(['旅遊基金'])
+      expect(child?.parent_id).toBe(parentLocalId)
+      expect(state.leafAccounts.value.map((item) => item.client_uuid)).toEqual(['c-8'])
+      unmount()
+    })
+
+    it('M-015：已封存的子帳不計入父帳的 children／family_balance，父帳回到葉子', async () => {
+      await offlineDb.financeAccountMirror.put(
+        accountMirrorRow({ clientUuid: 'c-7', serverId: 7, currentBalance: 500 }),
+      )
+      await offlineDb.financeAccountMirror.put(
+        accountMirrorRow({
+          clientUuid: 'c-8',
+          serverId: 8,
+          parentServerId: 7,
+          currentBalance: 300,
+          isClosed: true,
+        }),
+      )
+      const { state, unmount } = mountFinanceAccounts([], true)
+
+      await waitUntil(() => state.list.value.length > 0)
+
+      const parent = state.list.value[0]
+      expect(state.list.value).toHaveLength(1)
+      expect(parent?.is_leaf).toBe(true)
+      expect(parent?.family_balance).toBe(500)
+      expect(parent?.children).toEqual([])
+      unmount()
+    })
+
+    it('子帳分割：父帳戶尚未同步（無伺服器 id）：回傳 false 且不打 API', async () => {
+      await offlineDb.financeAccountMirror.put(
+        accountMirrorRow({ clientUuid: 'c-new', serverId: null }),
+      )
+      const parent = createFinanceAccount({
+        id: localIdFromClientUuid('c-new'),
+        is_leaf: false,
+      })
+      const { state, unmount } = mountFinanceAccounts()
+
+      await expect(
+        state.createChildAccountWithTransfer({
+          parent,
+          name: '旅遊基金',
+          allocateAmount: '0',
+        }),
+      ).resolves.toBe(false)
+
+      expect(mocks.partition).not.toHaveBeenCalled()
+      unmount()
+    })
+  })
+
   it('更新時若合成 id 對應不到已同步的本地帳戶，回傳 false 且不打 API', async () => {
     const { state, unmount } = mountFinanceAccounts()
 
@@ -424,6 +681,34 @@ describe('useFinanceAccounts（Local-Only 模式）', () => {
     await expect(state.closeAccount(closingId)).resolves.toBe(true)
 
     expect(await offlineDb.financeAccountMirror.get('c-1')).toMatchObject({ isClosed: true })
+    unmount()
+  })
+
+  it('L-011：封存與連動移除目標同成同敗——目標清理失敗時帳戶也不會被封存', async () => {
+    await offlineDb.financeAccountMirror.put(
+      accountMirrorRow({ clientUuid: 'c-1', serverId: null, syncStatus: 'pending_create' }),
+    )
+    await offlineDb.financeGoalMirror.put({
+      clientUuid: 'g-1',
+      serverId: null,
+      name: '旅遊基金',
+      targetAmount: 1000,
+      linkedAccountClientUuid: 'c-1',
+      targetDate: null,
+      note: null,
+      status: 'active',
+      syncStatus: 'pending_create',
+    })
+    const { state, unmount } = mountFinanceAccounts([], true)
+    vi.spyOn(offlineDb.financeGoalMirror, 'delete').mockRejectedValueOnce(
+      new Error('QuotaExceeded'),
+    )
+
+    await expect(state.closeAccount(localIdFromClientUuid('c-1'))).rejects.toThrow('QuotaExceeded')
+
+    expect(await offlineDb.financeAccountMirror.get('c-1')).toMatchObject({ isClosed: false })
+    expect(await offlineDb.financeGoalMirror.get('g-1')).toBeDefined()
+    vi.restoreAllMocks()
     unmount()
   })
 })

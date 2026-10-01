@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils'
-import { defineComponent, h } from 'vue'
+import { defineComponent, h, nextTick } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import ExerciseListToolbar from './ExerciseListToolbar.vue'
 
@@ -70,22 +70,34 @@ describe('ExerciseListToolbar', () => {
     expect(wrapper.emitted('search')).toHaveLength(1)
   })
 
-  it('清空關鍵字時立即搜尋', () => {
+  it('清空關鍵字時立即搜尋', async () => {
     const wrapper = mountToolbar({ keyword: '深蹲' })
 
     wrapper.findComponent(BaseListToolbarStub).vm.$emit('update:keyword', '')
+    await nextTick()
 
     expect(wrapper.emitted('search')).toHaveLength(1)
   })
 
-  it('debounce 等待中按 Enter 只搜尋一次', () => {
+  it('L-005：清除按鈕同一個手勢先後觸發 update:keyword 與 search，只搜尋一次', async () => {
+    const wrapper = mountToolbar({ keyword: '深蹲' })
+    const toolbar = wrapper.findComponent(BaseListToolbarStub)
+
+    toolbar.vm.$emit('update:keyword', '')
+    toolbar.vm.$emit('search')
+    await nextTick()
+
+    expect(wrapper.emitted('search')).toHaveLength(1)
+  })
+
+  it('debounce 等待中按 Enter 只搜尋一次', async () => {
     vi.useFakeTimers()
     const wrapper = mountToolbar()
     const toolbar = wrapper.findComponent(BaseListToolbarStub)
 
     toolbar.vm.$emit('update:keyword', '深蹲')
     toolbar.vm.$emit('search')
-    vi.advanceTimersByTime(500)
+    await vi.advanceTimersByTimeAsync(500)
 
     expect(wrapper.emitted('search')).toHaveLength(1)
   })
@@ -108,6 +120,7 @@ describe('ExerciseListToolbar', () => {
   it('排序欄位與方向更新後觸發 search，icon button 有 accessible name', async () => {
     const wrapper = mountToolbar()
     wrapper.findComponent(ElSelectStub).vm.$emit('update:modelValue', 'name')
+    await nextTick() // 兩個獨立的使用者操作，不在同一個同步回合
     await wrapper.get('button[aria-label="切換排序方向"]').trigger('click')
 
     expect(wrapper.emitted('update:sortBy')).toEqual([['name']])

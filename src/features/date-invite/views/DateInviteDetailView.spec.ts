@@ -11,6 +11,8 @@ const mocks = vi.hoisted(() => ({
   addInviteLocation: vi.fn(),
   error: vi.fn(),
   finalizeInvite: vi.fn(),
+  submitFinalize: vi.fn(),
+  copyGuestLink: vi.fn(),
   prompt: vi.fn(),
   push: vi.fn(),
   removeGuest: vi.fn(),
@@ -177,11 +179,27 @@ function createGuest(overrides: Partial<Guest> = {}): Guest {
   }
 }
 
+const BaseEmptyStateStub = defineComponent({
+  name: 'BaseEmptyState',
+  props: { title: String, description: String, actionLabel: String },
+  emits: ['action'],
+  setup(props, { emit }) {
+    return () =>
+      h('div', [
+        h('p', props.title),
+        props.actionLabel
+          ? h('button', { onClick: () => emit('action') }, props.actionLabel)
+          : null,
+      ])
+  },
+})
+
 function mountView(): ReturnType<typeof mount> {
   return mount(DateInviteDetailView, {
     global: {
       stubs: {
         BaseCard: PassthroughStub,
+        BaseEmptyState: BaseEmptyStateStub,
         BaseLoading: true,
         BasePageHeader: PassthroughStub,
         DateInviteEditDialog: DateInviteEditDialogStub,
@@ -209,6 +227,8 @@ function useDetailState(invite: Invite): void {
     addGuest: mocks.addGuest,
     addInviteLocation: mocks.addInviteLocation,
     finalizeInvite: mocks.finalizeInvite,
+    submitFinalize: mocks.submitFinalize,
+    copyGuestLink: mocks.copyGuestLink,
     invite: ref(invite),
     isLoading: ref(false),
     isSaving: ref(false),
@@ -230,6 +250,25 @@ describe('DateInviteDetailView', () => {
       createInvite: vi.fn(),
     })
     useDetailState(createInvite())
+  })
+
+  it('L-024：載入失敗（invite 為 null）時顯示錯誤狀態，可重試並返回列表，不是空白頁', async () => {
+    const fetchInvite = vi.fn()
+    mocks.useDateInviteDetail.mockReturnValue({
+      invite: ref(null),
+      isLoading: ref(false),
+      isSaving: ref(false),
+      loadFailed: ref(true),
+      fetchInvite,
+    })
+    const wrapper = mountView()
+
+    expect(wrapper.text()).toContain('載入失敗')
+    const buttons = wrapper.findAll('button')
+    await buttons.find((b) => b.text() === '重新載入')?.trigger('click')
+    expect(fetchInvite).toHaveBeenCalledTimes(1)
+    await buttons.find((b) => b.text().includes('返回約會邀請列表'))?.trigger('click')
+    expect(mocks.push).toHaveBeenCalledWith({ name: 'DateInviteHome' })
   })
 
   it('沿用詳情資料開啟 Dialog，儲存時只呼叫 update，不切換路由', async () => {
@@ -363,6 +402,43 @@ describe('DateInviteDetailView', () => {
       expect(wrapper.text()).toContain('2026-10-10 晚上；')
     })
 
+    it('Q-004：定案後已回覆或已確認的受邀者不可移除（按鈕停用）；其餘狀態照常', () => {
+      useDetailState(
+        createInvite('finalized', {
+          guests: [
+            createGuest({ id: 1, status: 'responded' }),
+            createGuest({ id: 2, status: 'confirmed' }),
+            createGuest({ id: 3, status: 'pending' }),
+            createGuest({ id: 4, status: 'withdrawn' }),
+          ],
+        }),
+      )
+      const wrapper = mountView()
+      const removeButtons = wrapper.findAll('button').filter((b) => b.text() === '移除')
+
+      expect(removeButtons.map((b) => b.attributes('disabled') !== undefined)).toEqual([
+        true,
+        true,
+        false,
+        false,
+      ])
+    })
+
+    it('Q-004：收集回覆中（open）時所有受邀者都可移除', () => {
+      useDetailState(
+        createInvite('open', {
+          guests: [
+            createGuest({ id: 1, status: 'responded' }),
+            createGuest({ id: 2, status: 'confirmed' }),
+          ],
+        }),
+      )
+      const wrapper = mountView()
+      const removeButtons = wrapper.findAll('button').filter((b) => b.text() === '移除')
+
+      expect(removeButtons.every((b) => b.attributes('disabled') === undefined)).toBe(true)
+    })
+
     it('已回覆但沒有時段時顯示「未選時段」，找不到地點時顯示「未知地點」', () => {
       useDetailState(
         createInvite('open', {
@@ -405,31 +481,14 @@ describe('DateInviteDetailView', () => {
       expect(wrapper.text()).toContain('選擇：未選擇')
     })
 
-    it('點擊「複製連結」成功時提示已複製，並複製完整訪客連結', async () => {
-      mocks.writeText.mockResolvedValue(undefined)
+    it('點擊「複製連結」委派 composable copyGuestLink（提示與剪貼簿邏輯在 composable）', async () => {
       useDetailState(createInvite('open', { guests: [createGuest({ token: 'abc-token' })] }))
       const wrapper = mountView()
 
       const copyButton = wrapper.findAll('button').find((b) => b.text() === '複製連結')
       await copyButton?.trigger('click')
-      await wrapper.vm.$nextTick()
 
-      expect(mocks.writeText).toHaveBeenCalledWith(
-        `${window.location.origin}/date-invites/guest/abc-token`,
-      )
-      expect(mocks.success).toHaveBeenCalledWith('連結已複製')
-    })
-
-    it('點擊「複製連結」失敗時提示手動複製', async () => {
-      mocks.writeText.mockRejectedValue(new Error('denied'))
-      useDetailState(createInvite('open', { guests: [createGuest()] }))
-      const wrapper = mountView()
-
-      const copyButton = wrapper.findAll('button').find((b) => b.text() === '複製連結')
-      await copyButton?.trigger('click')
-      await wrapper.vm.$nextTick()
-
-      expect(mocks.error).toHaveBeenCalledWith('複製失敗，請手動複製')
+      expect(mocks.copyGuestLink).toHaveBeenCalledWith('abc-token')
     })
 
     it('點擊「移除」呼叫 removeGuest', async () => {
@@ -500,15 +559,18 @@ describe('DateInviteDetailView', () => {
       expect(disabledDate(new Date('2026-10-13T00:00:00'))).toBe(true)
     })
 
-    it('未選齊地點／日期／時段時送出提示錯誤，不呼叫 finalizeInvite', async () => {
+    it('未選齊時送出仍委派 submitFinalize（驗證與提示在 composable），帶上目前表單狀態', async () => {
       useDetailState(createInvite('open', { locations: [createInviteLocation({ id: 1 })] }))
       const wrapper = mountView()
 
       const submitButton = wrapper.findAll('button').find((b) => b.text() === '送出定案')
       await submitButton?.trigger('click')
 
-      expect(mocks.error).toHaveBeenCalledWith('請選擇地點、日期與時段')
-      expect(mocks.finalizeInvite).not.toHaveBeenCalled()
+      expect(mocks.submitFinalize).toHaveBeenCalledWith({
+        locationId: null,
+        date: null,
+        period: null,
+      })
     })
 
     it('選齊地點／日期／時段後送出定案', async () => {
@@ -523,10 +585,10 @@ describe('DateInviteDetailView', () => {
       const submitButton = wrapper.findAll('button').find((b) => b.text() === '送出定案')
       await submitButton?.trigger('click')
 
-      expect(mocks.finalizeInvite).toHaveBeenCalledWith({
-        location_id: 1,
-        finalized_date: '2026-10-11',
-        finalized_period: 'evening',
+      expect(mocks.submitFinalize).toHaveBeenCalledWith({
+        locationId: 1,
+        date: '2026-10-11',
+        period: 'evening',
       })
     })
   })

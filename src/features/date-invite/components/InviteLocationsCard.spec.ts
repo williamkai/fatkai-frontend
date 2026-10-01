@@ -364,6 +364,22 @@ describe('InviteLocationsCard', () => {
     expect(onRemove).toHaveBeenCalledWith(1)
   })
 
+  it('L-026：移除候選地點按鈕有含地點名稱的 accessible name', () => {
+    const wrapper = mountCard({
+      locations: [
+        createInviteLocation({ id: 1, location: createLocation({ name: '公園' }) }),
+        createInviteLocation({ id: 2, location: createLocation({ name: '咖啡廳' }) }),
+      ],
+      editable: true,
+      onSave: vi.fn(),
+    })
+
+    const labels = wrapper
+      .findAll('[data-test="remove-location"]')
+      .map((button) => button.attributes('aria-label'))
+    expect(labels).toEqual(['移除候選地點：公園', '移除候選地點：咖啡廳'])
+  })
+
   it('editable=false 時不顯示新增／移除入口', () => {
     const wrapper = mountCard({
       locations: [createInviteLocation({ id: 1 })],

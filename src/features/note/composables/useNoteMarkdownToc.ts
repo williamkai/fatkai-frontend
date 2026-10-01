@@ -15,17 +15,30 @@ export function useNoteMarkdownToc(): UseNoteMarkdownTocReturn {
   const toc = ref<BaseTocItem[]>([])
 
   const extractFromMarkdown = (content: string): void => {
-    const contentWithoutCode = content.replace(/```[\s\S]*?```/g, '')
-    const regex = /^(#{1,6})\s+(.+)$/gm
     const headings: BaseTocItem[] = []
-    let match: RegExpExecArray | null
-
-    while ((match = regex.exec(contentWithoutCode)) !== null) {
-      if (match[1] && match[2]) {
-        headings.push({
-          level: match[1].length,
-          text: match[2].trim(),
-        })
+    // 依 CommonMark 逐行處理 fenced code block：反引號或 tilde 皆可，結束圍欄需同字元且不短於開頭，
+    // 未關閉的圍欄一路延伸到文件結尾；圍欄內的 `#` 開頭行不是標題（Vditor 也不會渲染成 heading）
+    let fence: { char: string; length: number } | null = null
+    for (const line of content.split('\n')) {
+      const fenceMatch = /^ {0,3}(`{3,}|~{3,})/.exec(line)
+      if (fence) {
+        if (
+          fenceMatch?.[1] &&
+          fenceMatch[1][0] === fence.char &&
+          fenceMatch[1].length >= fence.length &&
+          line.trim() === fenceMatch[1]
+        ) {
+          fence = null
+        }
+        continue
+      }
+      if (fenceMatch?.[1]) {
+        fence = { char: fenceMatch[1][0]!, length: fenceMatch[1].length }
+        continue
+      }
+      const headingMatch = /^(#{1,6})\s+(.+)$/.exec(line)
+      if (headingMatch?.[1] && headingMatch[2]) {
+        headings.push({ level: headingMatch[1].length, text: headingMatch[2].trim() })
       }
     }
     toc.value = headings

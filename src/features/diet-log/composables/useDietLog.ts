@@ -30,8 +30,12 @@ import {
   selectDayRecords,
   type MacroRatioPreference,
 } from '../offline/dashboardCompute'
-import { removeRecord, upsertFromServer } from '../offline/mirrorRepository'
-import { calculateOfflineDietNutrients } from '../offline/nutritionCalculator'
+import { mirrorTable, removeRecord, upsertFromServer } from '../offline/mirrorRepository'
+import { applyOnlineResponse, beginOnlineMutation } from '@/offline/mirror/onlineMutation'
+import {
+  calculateOfflineDietNutrients,
+  scaleOfflineDietNutrients,
+} from '../offline/nutritionCalculator'
 import { toMirrorRecord } from '../offline/pullSync'
 import { useDietLogSync } from './useDietLogSync'
 import type { DietLogMirrorRecord } from '../offline/types'
@@ -193,7 +197,15 @@ export function useDietLog(): UseDietLogReturn {
     )
   }
 
-  const createBatchLog = async (data: BatchCreateDietLogData): Promise<boolean> => {
+  const createBatchLog = async (input: BatchCreateDietLogData): Promise<boolean> => {
+    // 每筆都帶 client_uuid：線上送出、離線降級與使用者重試共用同一組，後端才能逐筆冪等去重（L-087）
+    const data: BatchCreateDietLogData = {
+      ...input,
+      items: input.items.map((item) => ({
+        ...item,
+        client_uuid: item.client_uuid ?? crypto.randomUUID(),
+      })),
+    }
     if (data.items.length === 0) {
       ElMessage.warning('請至少加入一筆食物')
       return false
@@ -214,13 +226,31 @@ export function useDietLog(): UseDietLogReturn {
         }
         resolved.push({ item, food })
       }
-      for (const { item, food } of resolved) {
-        await dietSync.createOffline({
-          recordAt: item.record_at ?? new Date().toISOString(),
-          mealType: item.meal_type,
-          servingCount: item.serving_count,
-          food,
-        })
+      // 逐筆寫入本機草稿沒有跨筆交易：中途失敗（例如 IndexedDB 配額不足）時，還原本次已存入的草稿，
+      // 避免使用者看到部分紀錄、重試又重複建立（M-027）
+      const createdDraftIds: string[] = []
+      try {
+        for (const { item, food } of resolved) {
+          const draftId = await dietSync.createOffline({
+            recordAt: item.record_at ?? new Date().toISOString(),
+            mealType: item.meal_type,
+            servingCount: item.serving_count,
+            food,
+            clientUuid: item.client_uuid,
+          })
+          createdDraftIds.push(draftId)
+        }
+      } catch (error) {
+        console.warn('[useDietLog] 離線批次建立失敗，還原已存入的草稿', error)
+        for (const draftId of createdDraftIds) {
+          try {
+            await dietSync.deleteOffline(draftId)
+          } catch (rollbackError) {
+            console.warn('[useDietLog] 還原草稿失敗', draftId, rollbackError)
+          }
+        }
+        ElMessage.error('離線儲存失敗，請重試（本次已存入的紀錄已還原）')
+        return false
       }
       return true
     }
@@ -250,8 +280,15 @@ export function useDietLog(): UseDietLogReturn {
       ElMessage.success('成功記錄飲食！')
       // create API 回應本身就是權威資料，本地優先模式直接映射寫入本機鏡像，不用再打一次 /sync。
       if (shouldUseLocalMirror.value) {
-        for (const item of res.data) {
-          await upsertFromServer(toMirrorRecord(item))
+        // 伺服器已建立成功：本機鏡像寫入失敗不能回報成「新增失敗」（使用者重送會重複建立），
+        // 改為提示本機尚未更新，下次同步會收斂（M-026）
+        try {
+          for (const item of res.data) {
+            await upsertFromServer(toMirrorRecord(item))
+          }
+        } catch (mirrorError) {
+          console.warn('[useDietLog] 批次新增已成功，但本機鏡像更新失敗', mirrorError)
+          ElMessage.warning('紀錄已新增，但本機資料尚未更新，稍後同步後會顯示')
         }
       }
       return true
@@ -286,7 +323,23 @@ export function useDietLog(): UseDietLogReturn {
       let nutrients: ReturnType<typeof calculateOfflineDietNutrients> | undefined
       if (nextServingCount !== existing.servingCount) {
         const food = await resolveFoodForRecord(existing)
-        if (food) nutrients = calculateOfflineDietNutrients(food, nextServingCount)
+        if (food) {
+          nutrients = calculateOfflineDietNutrients(food, nextServingCount)
+        } else {
+          // 找不到食物列（食物已被刪除，food_item_id 為 null）：依份數比例縮放既有快照（M-028）
+          nutrients =
+            scaleOfflineDietNutrients(
+              {
+                loggedCalories: existing.loggedCalories,
+                loggedProtein: existing.loggedProtein,
+                loggedFat: existing.loggedFat,
+                loggedCarbs: existing.loggedCarbs,
+                loggedSodium: existing.loggedSodium,
+              },
+              existing.servingCount,
+              nextServingCount,
+            ) ?? undefined
+        }
       }
       await dietSync.updateOffline(clientUuid, {
         recordAt: data.record_at ?? existing.recordAt,
@@ -303,6 +356,10 @@ export function useDietLog(): UseDietLogReturn {
       return
     }
 
+    // 請求送出前領版本憑證：回應比使用者後續操作晚到時不會蓋掉較新的狀態（M-003、M-014）
+    const mutation = shouldUseLocalMirror.value
+      ? await beginOnlineMutation(mirrorTable, await resolveLogClientUuid(id))
+      : null
     try {
       const response = await dietLogAPI.update(id, data)
       if (!response.result || !response.data) {
@@ -311,7 +368,7 @@ export function useDietLog(): UseDietLogReturn {
       }
       ElMessage.success('更新成功')
       if (shouldUseLocalMirror.value) {
-        await upsertFromServer(toMirrorRecord(response.data))
+        await applyOnlineResponse(mirrorTable, mutation, toMirrorRecord(response.data))
       }
       await fetchDietData()
     } catch (error) {

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ref } from 'vue'
+import { mount } from '@vue/test-utils'
+import { defineComponent, h, ref } from 'vue'
 import { usePersonLifeStats } from './usePersonLifeStats'
 
 describe('usePersonLifeStats', () => {
@@ -118,5 +119,70 @@ describe('usePersonLifeStats', () => {
 
     expect(totalUnitsAsYear).toBe(1)
     expect(totalUnitsAsMonth).toBeGreaterThan(totalUnitsAsYear ?? 0)
+  })
+
+  describe('L-043：跨日後自動更新（掛載在元件內時）', () => {
+    function mountStats(): {
+      daysLived: () => number | undefined
+      unmount: () => void
+    } {
+      let captured: ReturnType<typeof usePersonLifeStats> | null = null
+      const wrapper = mount(
+        defineComponent({
+          setup() {
+            captured = usePersonLifeStats(
+              ref({ birthday: '2020-01-01', expectedAge: 80 }),
+              ref('month'),
+            )
+            return () => h('div')
+          },
+        }),
+      )
+      const state = captured as unknown as ReturnType<typeof usePersonLifeStats>
+      return { daysLived: () => state.stats.value?.daysLived, unmount: () => wrapper.unmount() }
+    }
+
+    it('停留在頁面跨過午夜後，已經歷天數會前進，不需重新整理', () => {
+      vi.stubEnv('TZ', 'Asia/Taipei')
+      vi.useFakeTimers()
+      vi.setSystemTime(new Date(2020, 0, 2, 23, 59, 30))
+      const { daysLived, unmount } = mountStats()
+      expect(daysLived()).toBe(1)
+
+      vi.setSystemTime(new Date(2020, 0, 3, 0, 0, 30))
+      vi.advanceTimersByTime(60_000)
+
+      expect(daysLived()).toBe(2)
+      unmount()
+    })
+
+    it('切回前景（visibilitychange）時立即校正休眠期間跨過的日期', () => {
+      vi.stubEnv('TZ', 'Asia/Taipei')
+      vi.useFakeTimers()
+      vi.setSystemTime(new Date(2020, 0, 2, 12, 0, 0))
+      const { daysLived, unmount } = mountStats()
+
+      vi.setSystemTime(new Date(2020, 0, 5, 12, 0, 0)) // 休眠期間計時器沒跑
+      document.dispatchEvent(new Event('visibilitychange'))
+
+      expect(daysLived()).toBe(4)
+      unmount()
+    })
+
+    it('卸載後清除計時器與事件監聽，不再更新', () => {
+      vi.stubEnv('TZ', 'Asia/Taipei')
+      vi.useFakeTimers()
+      vi.setSystemTime(new Date(2020, 0, 2, 12, 0, 0))
+      const { daysLived, unmount } = mountStats()
+      expect(daysLived()).toBe(1)
+      unmount()
+
+      vi.setSystemTime(new Date(2020, 0, 6, 12, 0, 0))
+      vi.advanceTimersByTime(120_000)
+      document.dispatchEvent(new Event('visibilitychange'))
+
+      expect(daysLived()).toBe(1)
+      expect(vi.getTimerCount()).toBe(0)
+    })
   })
 })

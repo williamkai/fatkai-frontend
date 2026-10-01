@@ -219,6 +219,7 @@ export function useAdminFile(): UseAdminFileReturn {
     isPurging.value = true
 
     try {
+      let failedFiles: string[] = []
       await confirmAndDelete(
         async () => {
           const response = await adminFileAPI.purgeOrphans()
@@ -226,13 +227,20 @@ export function useAdminFile(): UseAdminFileReturn {
             ElMessage.error(response.message || '孤兒檔案清除失敗')
             return false
           }
+          failedFiles = response.data?.failed_files ?? []
           return true
         },
         {
           message:
             '確定要清除全系統所有孤兒檔案？此操作與目前列表篩選無關，清除後無法復原。素材庫檔案不受影響。',
           successMessage: '孤兒檔案清除完成',
-          afterSuccess: () => fetchData(),
+          afterSuccess: async () => {
+            // DB 已刪除但磁碟殘留的檔案不會再出現在列表，必須提醒管理員手動清理
+            if (failedFiles.length > 0) {
+              ElMessage.warning(`有 ${failedFiles.length} 個檔案刪除失敗，請聯絡管理員手動清理`)
+            }
+            await fetchData()
+          },
         },
       )
     } finally {

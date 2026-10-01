@@ -757,6 +757,61 @@ describe('summarizeWeight', () => {
   })
 })
 
+describe('L-072：延伸區攝取未知時不輸出投影', () => {
+  const bodyLogs = [
+    bodyRow({ clientUuid: 'a', recordDate: '2026-07-01', weight: 72 }),
+    bodyRow({ clientUuid: 'b', recordDate: '2026-07-10', weight: 70 }),
+  ]
+
+  it('summarizeWeight：延伸區有 consumed 為 null 的日子 → projected 為 null，實測變化保留', () => {
+    const window = resolveEffectiveWindow('2026-07-01', '2026-07-15', bodyLogs)
+    const daily = [
+      dailyPoint({ target_date: '2026-07-12', consumed_kcal: null, formula_tdee_kcal: 2000 }),
+      dailyPoint({ target_date: '2026-07-13', consumed_kcal: null, formula_tdee_kcal: 2000 }),
+    ]
+
+    const weight = summarizeWeight(window, daily, bodyLogs)
+
+    expect(weight?.projected_weight_kg).toBeNull()
+    expect(weight?.projected_change_kg).toBeNull()
+    expect(weight?.measured_change_kg).toBe(-2)
+  })
+
+  it('accumulateDayBalance：延伸區當日 consumed 為 null → projected 為 null', () => {
+    const ctx = {
+      consumedMaps: {
+        consumedByDate: new Map<string, number>(),
+        avgConsumedKcal: null,
+        dietRecordedDays: 0,
+        dietImputedDays: 0,
+      },
+      bodyByDate: new Map<string, BodyMetricMirrorRecord>(),
+      window: { ...resolveEffectiveWindow('2026-07-01', '2026-07-31', []), canComputeEnergy: true },
+      lastBodyDate: '2026-07-15',
+      startWeight: 70,
+      lastMeasuredWeight: 68,
+    }
+
+    const [projected] = accumulateDayBalance('2026-07-20', null, 2000, ctx, 0, 0)
+
+    expect(projected).toBeNull()
+  })
+
+  it('buildGoalProgress：weight 無投影時回傳 null', () => {
+    const weight = {
+      ...summarizeWeightFixture(),
+      projected_weight_kg: null,
+      projected_change_kg: null,
+    }
+    const window = {
+      ...resolveEffectiveWindow('2026-07-01', '2026-07-15', []),
+      effectiveEnd: '2026-07-15',
+    }
+
+    expect(buildGoalProgress('cut', 65, weight, window)).toBeNull()
+  })
+})
+
 describe('summarizeReference', () => {
   it('estimated_change_kg = total_balance_vs_maintenance_kcal / 7700，delta 跟 projected_change 比較', () => {
     const energy = summarizeEnergy([
@@ -994,6 +1049,50 @@ describe('buildTdeeCalibration', () => {
   })
 })
 
+describe('buildTdeeCalibration：熱量目標 offset（對齊後端 S2）', () => {
+  it('公式準確且有 −500 offset 時，差異為 0，不誤判為高於公式', () => {
+    const window = {
+      ...resolveEffectiveWindow('2026-07-01', '2026-07-10', []),
+      canCompareWeight: true,
+    }
+    const weight = {
+      ...summarizeWeightFixture(),
+      first_body_date: '2026-07-01',
+      last_body_date: '2026-07-10',
+      measured_change_kg: 0,
+      measured_span_days: 9,
+    }
+    // 公式 TDEE 2500、目標 2000（offset −500），實際吃 2500 且體重不變 → 實際消耗 = 公式
+    const daily = Array.from({ length: 9 }, (_, i) =>
+      dailyPoint({
+        target_date: `2026-07-0${i + 1}`,
+        target_kcal: 2000,
+        formula_tdee_kcal: 2500,
+        consumed_kcal: 2500,
+        consumed_source: 'recorded' as const,
+      }),
+    )
+    const locf = new Map([
+      [
+        '2026-07-10',
+        {
+          targetKcal: 2000,
+          formulaTdeeKcal: 2500,
+          targetBodyRecordDate: '2026-07-10',
+          bmrKcal: 1600,
+        },
+      ],
+    ])
+
+    const calibration = buildTdeeCalibration(window, weight, daily, locf)
+
+    expect(calibration?.formula_tdee_per_day).toBe(2500)
+    expect(calibration?.actual_tdee_per_day).toBe(2500)
+    expect(calibration?.tdee_delta_per_day).toBe(0)
+    expect(calibration?.calibration_note_code).not.toBe('TDEE_HIGHER_THAN_FORMULA')
+  })
+})
+
 describe('applyCalibratedTargetToDaily', () => {
   it('把校正後目標寫入每一筆 daily，不改動原陣列', () => {
     const daily = [
@@ -1114,23 +1213,23 @@ describe('buildProgressRatio', () => {
   const weight = summarizeWeightFixture() // start=72, projected=70
 
   it('cut 且 start > target 時計算進度比例', () => {
-    expect(buildProgressRatio('cut', 65, weight)).toBe(roundHalfUp((72 - 70) / (72 - 65), 4))
+    expect(buildProgressRatio('cut', 65, weight, 70)).toBe(roundHalfUp((72 - 70) / (72 - 65), 4))
   })
 
   it('bulk 且 start < target 時計算進度比例', () => {
-    expect(buildProgressRatio('bulk', 75, weight)).toBe(roundHalfUp((70 - 72) / (75 - 72), 4))
+    expect(buildProgressRatio('bulk', 75, weight, 70)).toBe(roundHalfUp((70 - 72) / (75 - 72), 4))
   })
 
   it('方向不符或 maintain 時回傳 null', () => {
-    expect(buildProgressRatio('cut', 80, weight)).toBeNull() // start(72) 不大於 target(80)
-    expect(buildProgressRatio('maintain', 70, weight)).toBeNull()
+    expect(buildProgressRatio('cut', 80, weight, 70)).toBeNull() // start(72) 不大於 target(80)
+    expect(buildProgressRatio('maintain', 70, weight, 70)).toBeNull()
   })
 })
 
 describe('buildRates', () => {
   it('span_days <= 0 時對應速率為 null', () => {
     const weight = { ...summarizeWeightFixture(), measured_span_days: 0, full_span_days: 0 }
-    expect(buildRates(weight)).toEqual([null, null])
+    expect(buildRates(weight, 0)).toEqual([null, null])
   })
 
   it('happy path：變化量 / (天數/7)', () => {
@@ -1141,7 +1240,7 @@ describe('buildRates', () => {
       projected_change_kg: -2,
       full_span_days: 14,
     }
-    const [rateWeight, rateEnergy] = buildRates(weight)
+    const [rateWeight, rateEnergy] = buildRates(weight, -2)
     expect(rateWeight).toBe(-1)
     expect(rateEnergy).toBe(-1)
   })
@@ -1259,12 +1358,13 @@ describe('buildGoalProgress', () => {
 
     const progress = buildGoalProgress('cut', 65, weight, window)
 
-    expect(progress.goal_status).toBe('in_progress')
-    expect(progress.remaining_kg).toBe(3) // 68 - 65
-    expect(progress.rate_from_weight_kg_per_week).toBe(roundHalfUp(-2 / (7 / 7), 4))
-    expect(progress.rate_from_energy_kg_per_week).toBe(roundHalfUp(-4 / (14 / 7), 4))
-    expect(progress.eta_weeks_from_weight).not.toBeNull()
-    expect(progress.projection_extension?.length).toBeGreaterThan(0)
+    expect(progress).not.toBeNull()
+    expect(progress?.goal_status).toBe('in_progress')
+    expect(progress?.remaining_kg).toBe(3) // 68 - 65
+    expect(progress?.rate_from_weight_kg_per_week).toBe(roundHalfUp(-2 / (7 / 7), 4))
+    expect(progress?.rate_from_energy_kg_per_week).toBe(roundHalfUp(-4 / (14 / 7), 4))
+    expect(progress?.eta_weeks_from_weight).not.toBeNull()
+    expect(progress?.projection_extension?.length).toBeGreaterThan(0)
   })
 })
 

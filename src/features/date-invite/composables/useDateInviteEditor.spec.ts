@@ -158,6 +158,51 @@ describe('useDateInviteEditor', () => {
       unmount()
     })
 
+    it('L-031：沒有任何候選地點時提示錯誤，不呼叫 API（驗證回饋歸 composable）', async () => {
+      const { state, unmount } = mountEditor()
+      await flushPromises()
+
+      expect(await state.createInvite({ ...payload, locations: [] })).toBeNull()
+
+      expect(mocks.error).toHaveBeenCalledWith('請至少勾選一個候選地點')
+      expect(mocks.create).not.toHaveBeenCalled()
+      unmount()
+    })
+
+    it('L-031：可愛風格但對話步驟未完成（isCuteStepsValid=false）時提示錯誤，不呼叫 API', async () => {
+      const { state, unmount } = mountEditor()
+      await flushPromises()
+
+      expect(
+        await state.createInvite({ ...payload, style: 'cute' }, { isCuteStepsValid: false }),
+      ).toBeNull()
+
+      expect(mocks.error).toHaveBeenCalledWith('請完成可愛風格的對話步驟設定')
+      expect(mocks.create).not.toHaveBeenCalled()
+      unmount()
+    })
+
+    it('M-008：locations 內重複的 location_id 送出前去重（保留第一筆），避免後端 422', async () => {
+      mocks.create.mockResolvedValue({ result: true, data: createInvite() })
+      const { state, unmount } = mountEditor()
+      await flushPromises()
+
+      await state.createInvite({
+        ...payload,
+        locations: [
+          { location_id: 1, custom_message: '第一筆' },
+          { location_id: 2 },
+          { location_id: 1, custom_message: '重複' },
+        ],
+      })
+
+      expect(mocks.create).toHaveBeenCalledWith({
+        ...payload,
+        locations: [{ location_id: 1, custom_message: '第一筆' }, { location_id: 2 }],
+      })
+      unmount()
+    })
+
     it('失敗（result:false）：提示錯誤訊息，回傳 null', async () => {
       mocks.create.mockResolvedValue({ result: false, message: '標題重複' })
       const { state, unmount } = mountEditor()

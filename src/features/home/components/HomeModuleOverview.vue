@@ -40,12 +40,12 @@ const moduleSections = computed(() =>
       <h2
         class="text-2xl sm:text-3xl xl:text-4xl font-black tracking-tight text-gray-950 dark:text-white"
       >
-        基本功能導覽
+        所有功能
       </h2>
       <p
         class="text-sm sm:text-base md:text-lg text-gray-600 dark:text-gray-400 max-w-2xl xl:max-w-3xl mx-auto leading-relaxed"
       >
-        以下依用途分類，想看完整操作說明可以點進
+        以下依用途分類，點卡片看該功能的操作說明，也可以直接看完整的
         <RouterLink
           :to="{ name: 'Guide' }"
           class="text-indigo-600 dark:text-indigo-400 font-bold hover:underline"
@@ -76,9 +76,10 @@ const moduleSections = computed(() =>
 
         <ul class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
           <li v-for="row in block.items" :key="row.code">
-            <BaseCard
-              hoverable
-              class="h-full flex flex-col p-6! gap-3 bg-white dark:bg-zinc-900/80 rounded-3xl border border-gray-100 dark:border-zinc-800 shadow-sm transition-all duration-300"
+            <RouterLink
+              :to="row.guideLink"
+              :aria-label="`${row.title}：前往指南`"
+              class="group h-full flex flex-col p-6 gap-3 bg-white dark:bg-zinc-900/80 rounded-3xl border border-gray-100 dark:border-zinc-800 shadow-sm hover:shadow-xl hover:-translate-y-1 hover:border-indigo-200 dark:hover:border-indigo-900 transition-all duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500"
             >
               <div class="flex items-start gap-4">
                 <img
@@ -102,15 +103,15 @@ const moduleSections = computed(() =>
               </div>
               <div
                 class="mt-auto pt-4 flex justify-end border-t border-gray-50 dark:border-zinc-800/50"
+                aria-hidden="true"
               >
-                <RouterLink
-                  :to="row.guideLink"
-                  class="text-xs sm:text-sm font-semibold text-gray-500 dark:text-gray-500 hover:text-indigo-600 dark:hover:text-indigo-400 flex items-center gap-1"
+                <span
+                  class="text-xs sm:text-sm font-semibold text-gray-500 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors"
                 >
-                  前往導覽
-                </RouterLink>
+                  前往指南 →
+                </span>
               </div>
-            </BaseCard>
+            </RouterLink>
           </li>
         </ul>
       </section>

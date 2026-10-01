@@ -136,6 +136,19 @@ describe('useFinanceReports', () => {
     unmount()
   })
 
+  it('L-019：預設年月以台北曆日為準，不受裝置時區影響（月份交界）', async () => {
+    vi.stubEnv('TZ', 'America/Los_Angeles')
+    vi.setSystemTime(new Date('2026-08-31T20:00:00Z')) // 台北 09-01；洛杉磯 08-31
+    const { state, unmount } = mountReports()
+    await flushPromises()
+
+    expect(state.selectedYear.value).toBe(2026)
+    expect(state.selectedMonth.value).toBe(9)
+    expect(mocks.getMonthly).toHaveBeenCalledWith({ year: 2026, month: 9 })
+    unmount()
+    vi.unstubAllEnvs()
+  })
+
   it('年月與趨勢期間變更會各自重新載入', async () => {
     const { state, unmount } = mountReports()
     await flushPromises()
@@ -188,6 +201,23 @@ describe('useFinanceReports', () => {
 
     expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(monthlyError, '月報表載入失敗')
     expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(trendError, '趨勢報表載入失敗')
+    unmount()
+  })
+
+  it('L-020：先成功、改篩選後失敗時清掉舊報表，不把舊區間的數字顯示在新選取值下', async () => {
+    const { state, unmount } = mountReports()
+    await flushPromises()
+    expect(state.monthlyReport.value).not.toBeNull()
+    expect(state.trendReport.value).not.toBeNull()
+
+    mocks.getMonthly.mockRejectedValueOnce(new Error('monthly failed'))
+    mocks.getTrend.mockRejectedValueOnce(new Error('trend failed'))
+    state.selectedMonth.value = 8
+    state.trendMonths.value = 12
+    await flushPromises()
+
+    expect(state.monthlyReport.value).toBeNull()
+    expect(state.trendReport.value).toBeNull()
     unmount()
   })
 

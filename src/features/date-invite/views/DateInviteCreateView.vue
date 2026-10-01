@@ -71,21 +71,7 @@ watch(
 const handleSubmit = async (): Promise<void> => {
   if (isSaving.value || !formRef.value) return
   await formRef.value.validate(async (valid) => {
-    if (!valid || !formData.startDate || !formData.endDate || formData.locations.length === 0) {
-      if (formData.locations.length === 0) {
-        ElMessage.error('請至少勾選一個候選地點')
-      }
-      return
-    }
-    if (
-      formData.style === 'cute' &&
-      cuteStepsEditorRef.value &&
-      !cuteStepsEditorRef.value.isValid
-    ) {
-      ElMessage.error('請完成可愛風格的對話步驟設定')
-      return
-    }
-
+    if (!valid || !formData.startDate || !formData.endDate) return
     const availableStartAt = encodeTpeDayBoundary(formData.startDate, 'start')
     const availableEndAt = encodeTpeDayBoundary(formData.endDate, 'end')
     const expiresAt = new Date(
@@ -94,15 +80,18 @@ const handleSubmit = async (): Promise<void> => {
     const styleExtra: DateInviteStyleExtra | null =
       formData.style === 'cute' ? formData.cuteStyleExtra : null
 
-    const created = await createInvite({
-      title: formData.title,
-      available_start_at: availableStartAt,
-      available_end_at: availableEndAt,
-      expires_at: expiresAt,
-      locations: formData.locations,
-      style: formData.style,
-      style_extra: styleExtra,
-    })
+    const created = await createInvite(
+      {
+        title: formData.title,
+        available_start_at: availableStartAt,
+        available_end_at: availableEndAt,
+        expires_at: expiresAt,
+        locations: formData.locations,
+        style: formData.style,
+        style_extra: styleExtra,
+      },
+      { isCuteStepsValid: cuteStepsEditorRef.value?.isValid ?? true },
+    )
     if (created) {
       void router.push({ name: 'DateInviteDetail', params: { id: created.id } })
     }

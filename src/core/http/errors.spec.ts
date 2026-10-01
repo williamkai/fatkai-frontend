@@ -1,0 +1,34 @@
+import { describe, expect, it } from 'vitest'
+import { AppError, isModuleUnavailable, isServerUnreachable } from './errors'
+
+function makeError(status: number, code: string): AppError {
+  return new AppError({ message: 'msg', code, status, handled: true })
+}
+
+describe('isServerUnreachable', () => {
+  it.each([0, 502, 503, 504])('status %i 且非模組維護碼：視為連不上伺服器', (status) => {
+    expect(isServerUnreachable(makeError(status, 'UNKNOWN'))).toBe(true)
+  })
+
+  it('503 SYS_UNAVAILABLE（整體服務不可用）仍視為連不上伺服器', () => {
+    expect(isServerUnreachable(makeError(503, 'SYS_UNAVAILABLE'))).toBe(true)
+  })
+
+  it('503 MODULE_UNAVAILABLE（單一模組被停用）不是連不上伺服器，避免整個 PWA 誤入離線模式', () => {
+    expect(isServerUnreachable(makeError(503, 'MODULE_UNAVAILABLE'))).toBe(false)
+  })
+
+  it('非 AppError 與一般業務錯誤不算連不上伺服器', () => {
+    expect(isServerUnreachable(new Error('x'))).toBe(false)
+    expect(isServerUnreachable(makeError(422, 'VALIDATION_ERROR'))).toBe(false)
+  })
+})
+
+describe('isModuleUnavailable', () => {
+  it('只在 503 且 code 為 MODULE_UNAVAILABLE 時為 true', () => {
+    expect(isModuleUnavailable(makeError(503, 'MODULE_UNAVAILABLE'))).toBe(true)
+    expect(isModuleUnavailable(makeError(503, 'SYS_UNAVAILABLE'))).toBe(false)
+    expect(isModuleUnavailable(makeError(403, 'MODULE_UNAVAILABLE'))).toBe(false)
+    expect(isModuleUnavailable(new Error('x'))).toBe(false)
+  })
+})

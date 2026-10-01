@@ -5,7 +5,11 @@
  */
 import { offlineDb } from '@/offline/storage/db'
 import { findByLocalId } from '@/offline/storage/localId'
-import { createMirrorTableHelpers } from '@/offline/mirror/createMirrorTableHelpers'
+import {
+  createMirrorTableHelpers,
+  type RevisionWriteOutcome,
+} from '@/offline/mirror/createMirrorTableHelpers'
+import { nextRevision } from '@/offline/mirror/mirrorRevision'
 
 import { buildLinkedGoalSyncUpdate, type LinkedGoalSyncUpdate } from './linkedGoalSync'
 import type {
@@ -19,6 +23,9 @@ const tableHelpers = createMirrorTableHelpers<FinanceGoalMirrorRecord, FinanceGo
   offlineDb.financeGoalMirror,
   'synced',
 )
+
+/** 線上直送更新的版本憑證與回應寫回（見 offline/mirror/onlineMutation.ts） */
+export const mirrorTable = tableHelpers
 
 export async function listGoals(): Promise<FinanceGoalMirrorRecord[]> {
   return offlineDb.financeGoalMirror.toArray()
@@ -59,6 +66,41 @@ export async function assertNoActiveGoalOnAccount(
   if (conflict) throw new Error('此帳戶已有未封存的財務目標，請先封存後再操作')
 }
 
+/**
+ * 「帳戶唯一未封存目標」的檢查與寫入必須在同一個 Dexie rw transaction 內：IndexedDB 會把重疊的 rw
+ * transaction 依序執行（跨分頁也成立），兩個分頁同時對同一帳戶建立目標時，第二個一定看得到第一個
+ * 已寫入的列而被擋下，不會各自通過檢查後一起寫入（M-022）。
+ */
+export function createGoalExclusively(input: OfflineGoalInput): Promise<FinanceGoalMirrorRecord> {
+  return offlineDb.transaction('rw', offlineDb.financeGoalMirror, async () => {
+    await assertNoActiveGoalOnAccount(input.linkedAccountClientUuid)
+    return createGoal(input)
+  })
+}
+
+/**
+ * 更新目標時若會讓它重新佔用帳戶（換綁帳戶，或由 archived 改回 active／completed），
+ * 同樣在同一個 transaction 內檢查唯一性再寫入（M-022）。
+ */
+export function updateGoalExclusively(
+  clientUuid: string,
+  patch: GoalUpdatePatch,
+): Promise<FinanceGoalMirrorRecord | null> {
+  return offlineDb.transaction('rw', offlineDb.financeGoalMirror, async () => {
+    const existing = await getByClientUuid(clientUuid)
+    if (!existing) return null
+    const nextAccount = patch.linkedAccountClientUuid ?? existing.linkedAccountClientUuid
+    const nextStatus = patch.status ?? existing.status
+    const reoccupies =
+      patch.linkedAccountClientUuid !== undefined ||
+      (existing.status === 'archived' && nextStatus !== 'archived')
+    if (reoccupies && nextStatus !== 'archived') {
+      await assertNoActiveGoalOnAccount(nextAccount, clientUuid)
+    }
+    return updateGoal(clientUuid, patch)
+  })
+}
+
 /** 已經有 serverId（同步過）的欄位更新才標記 pending_update；還沒同步過就維持 pending_create，
  *  比照 body-metric/offline/mirrorRepository.ts 的 updateDraft 判斷邏輯。 */
 function nextSyncStatus(existing: FinanceGoalMirrorRecord): FinanceGoalMirrorRecord['syncStatus'] {
@@ -71,6 +113,7 @@ export async function createGoal(input: OfflineGoalInput): Promise<FinanceGoalMi
     serverId: null,
     status: 'active',
     syncStatus: 'pending_create',
+    localRevision: 1,
     ...input,
   }
   await offlineDb.financeGoalMirror.put(record)
@@ -101,6 +144,7 @@ export async function updateGoal(
     note: patch.note !== undefined ? patch.note : existing.note,
     status: patch.status ?? existing.status,
     syncStatus: nextSyncStatus(existing),
+    localRevision: nextRevision(existing),
   }
   await offlineDb.financeGoalMirror.put(updated)
   return updated
@@ -119,16 +163,34 @@ export async function deleteGoal(clientUuid: string): Promise<void> {
     await offlineDb.financeGoalMirror.delete(clientUuid)
     return
   }
-  await offlineDb.financeGoalMirror.update(clientUuid, { syncStatus: 'pending_delete' })
+  await offlineDb.financeGoalMirror.update(clientUuid, {
+    syncStatus: 'pending_delete',
+    localRevision: nextRevision(existing),
+  })
 }
 
 export const listPending = tableHelpers.listPending
 
 export const setStatus = tableHelpers.setStatus
 
-/** Push 成功後：原地把這筆標成 synced，帶入伺服器 id，不刪除——鏡像要永久留著 */
-export async function markSynced(clientUuid: string, serverId: number): Promise<void> {
-  await offlineDb.financeGoalMirror.update(clientUuid, { serverId, syncStatus: 'synced' })
+/**
+ * Push 成功後：原地把這筆標成 synced，帶入伺服器 id，不刪除——鏡像要永久留著。
+ * 以送出當下的草稿做 compare-and-set（M-013）：等待 API 期間使用者又編輯或刪除，只帶入 serverId，
+ * 保留較新的本機內容與待送出狀態。
+ */
+export function markSyncedIfUnchanged(
+  pushed: FinanceGoalMirrorRecord,
+  serverId: number,
+): Promise<RevisionWriteOutcome> {
+  return tableHelpers.markSyncedIfRevisionUnchanged(
+    pushed,
+    { serverId },
+    {
+      idPatch: { serverId },
+      supersededStatus: (current) =>
+        current.syncStatus === 'pending_delete' ? 'pending_delete' : 'pending_update',
+    },
+  )
 }
 
 /** Pull sync／線上直送成功後直接映射寫入用：整列覆蓋 */

@@ -40,6 +40,8 @@ const {
 // ★ 重要變更：接收整個 item 並往上拋
 const handleJump = (item: TocNode): void => {
   emit('jump', item)
+  // 手機的目錄面板選完章節就關閉，否則面板會一直蓋在內文上；桌機的目錄不受 isMenuOpen 影響
+  isMenuOpen.value = false
 }
 
 const scrollToTop = (): void => {

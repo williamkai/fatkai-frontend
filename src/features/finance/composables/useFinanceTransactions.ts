@@ -5,11 +5,14 @@ import { toTpeCalendarDateYmd } from '@/core/utils/date'
 import { confirmAndDelete } from '@/core/ui/confirmDelete'
 import { AppError } from '@/core/http/errors'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
+import { writeMirrorAfterRemoteSuccess } from '@/offline/mirror/mirrorWriteFeedback'
+import { applyOnlineResponse, beginOnlineMutation } from '@/offline/mirror/onlineMutation'
 import { financeAccountAPI, financeTransactionAPI } from '../api'
 import {
   getByClientUuid as getLocalAccount,
   getByLocalId as getLocalAccountByLocalId,
   reactivateAccount as reactivateLocalAccount,
+  setBalance as setLocalAccountBalance,
   upsertFromServer as upsertAccountFromServer,
 } from '../offline/accountRepository'
 import {
@@ -17,6 +20,7 @@ import {
   getByLocalId as getLocalCategoryByLocalId,
 } from '../offline/categoryRepository'
 import {
+  syncFromServer as syncAccountFromServer,
   toMirrorRecord as toAccountMirrorRecord,
   toTransactionMirrorRecord,
 } from '../offline/pullSync'
@@ -25,6 +29,7 @@ import {
   createTransaction as createLocalTransaction,
   deleteTransaction as deleteLocalTransaction,
   getByLocalId as getLocalTransactionByLocalId,
+  mirrorTable as transactionMirrorTable,
   removeRecord as removeLocalTransaction,
   updateTransaction as updateLocalTransaction,
   upsertFromServer as upsertTransactionFromServer,
@@ -165,10 +170,22 @@ async function refreshAccountBalance(accountId: number): Promise<void> {
   try {
     const res = await financeAccountAPI.getById(accountId)
     if (res.result) {
-      await upsertAccountFromServer(toAccountMirrorRecord(res.data))
+      const account = toAccountMirrorRecord(res.data)
+      // 只更新餘額：整列覆蓋會把本機尚未推送的改名、信用卡設定等編輯蓋掉（M-013）；
+      // 本機鏡像還沒有這個帳戶才整列寫入
+      if (await getLocalAccount(account.clientUuid)) {
+        await setLocalAccountBalance(account.clientUuid, account.currentBalance)
+      } else {
+        await upsertAccountFromServer(account)
+      }
+    } else {
+      throw new Error(res.message || '帳戶餘額查詢失敗')
     }
-  } catch {
-    // 餘額刷新失敗不影響本次交易寫入結果，下次同步循環會自然補上正確餘額
+  } catch (error) {
+    // 交易本身已成功，不回報失敗；但餘額快照沒刷新要讓使用者知道，並立刻排一次帳戶 pull 修復（M-013）
+    console.warn('[useFinanceTransactions] 帳戶餘額刷新失敗，改以帳戶 pull 修復', error)
+    ElMessage.warning('交易已儲存，但帳戶餘額尚未更新，稍後同步後會修正')
+    void syncAccountFromServer().catch(() => undefined)
   }
 }
 
@@ -323,7 +340,9 @@ export function useFinanceTransactions(
     accessMode.shouldReadLocalMirror.value ? resolveAccountServerId(accountId) : accountId
   const syncReactivatedAccount = async (account: AccountItem): Promise<void> => {
     if (accessMode.shouldReadLocalMirror.value) {
-      await upsertAccountFromServer(toAccountMirrorRecord(account))
+      await writeMirrorAfterRemoteSuccess(() =>
+        upsertAccountFromServer(toAccountMirrorRecord(account)),
+      )
     }
   }
 
@@ -401,12 +420,14 @@ export function useFinanceTransactions(
       }
       ElMessage.success('交易新增成功')
       if (accessMode.shouldReadLocalMirror.value) {
-        const record = await toTransactionMirrorRecord(response.data)
-        if (record) await upsertTransactionFromServer(record)
-        await refreshAccountBalance(response.data.account_id)
-        if (response.data.transfer_account_id != null) {
-          await refreshAccountBalance(response.data.transfer_account_id)
-        }
+        await writeMirrorAfterRemoteSuccess(async () => {
+          const record = await toTransactionMirrorRecord(response.data)
+          if (record) await upsertTransactionFromServer(record)
+          await refreshAccountBalance(response.data.account_id)
+          if (response.data.transfer_account_id != null) {
+            await refreshAccountBalance(response.data.transfer_account_id)
+          }
+        })
       }
       return true
     } catch (error: unknown) {
@@ -470,6 +491,13 @@ export function useFinanceTransactions(
       }
     }
 
+    // 請求送出前領版本憑證：回應比使用者後續操作晚到時不會蓋掉較新的狀態（M-013、M-014）
+    const mutation = accessMode.shouldReadLocalMirror.value
+      ? await beginOnlineMutation(
+          transactionMirrorTable,
+          (await resolveTransactionRecord(id))?.clientUuid,
+        )
+      : null
     try {
       const response = await financeTransactionAPI.update(serverId, payload)
       if (!response.result || !response.data) {
@@ -478,12 +506,14 @@ export function useFinanceTransactions(
       }
       ElMessage.success('交易更新成功')
       if (accessMode.shouldReadLocalMirror.value) {
-        const record = await toTransactionMirrorRecord(response.data)
-        if (record) await upsertTransactionFromServer(record)
-        await refreshAccountBalance(response.data.account_id)
-        if (response.data.transfer_account_id != null) {
-          await refreshAccountBalance(response.data.transfer_account_id)
-        }
+        await writeMirrorAfterRemoteSuccess(async () => {
+          const record = await toTransactionMirrorRecord(response.data)
+          if (record) await applyOnlineResponse(transactionMirrorTable, mutation, record)
+          await refreshAccountBalance(response.data.account_id)
+          if (response.data.transfer_account_id != null) {
+            await refreshAccountBalance(response.data.transfer_account_id)
+          }
+        })
       }
       return true
     } catch (error: unknown) {
@@ -546,15 +576,18 @@ export function useFinanceTransactions(
           return false
         }
         if (cleanupRecord) {
-          await removeLocalTransaction(cleanupRecord.clientUuid)
-          const account = await getLocalAccount(cleanupRecord.accountClientUuid)
-          if (account?.serverId != null) await refreshAccountBalance(account.serverId)
-          if (cleanupRecord.transferAccountClientUuid) {
-            const transferAccount = await getLocalAccount(cleanupRecord.transferAccountClientUuid)
-            if (transferAccount?.serverId != null) {
-              await refreshAccountBalance(transferAccount.serverId)
+          const removed = cleanupRecord
+          await writeMirrorAfterRemoteSuccess(async () => {
+            await removeLocalTransaction(removed.clientUuid)
+            const account = await getLocalAccount(removed.accountClientUuid)
+            if (account?.serverId != null) await refreshAccountBalance(account.serverId)
+            if (removed.transferAccountClientUuid) {
+              const transferAccount = await getLocalAccount(removed.transferAccountClientUuid)
+              if (transferAccount?.serverId != null) {
+                await refreshAccountBalance(transferAccount.serverId)
+              }
             }
-          }
+          })
         }
         await fetchData()
       },

@@ -91,6 +91,17 @@ describe('WorkoutLogMonthly', () => {
     expect(wrapper.emitted('delete')?.[0]).toEqual([100])
   })
 
+  it('L-070：訓練紀錄依台北曆日分組，不受裝置時區影響（與後端範圍篩選一致）', () => {
+    vi.stubEnv('TZ', 'America/Los_Angeles')
+    vi.setSystemTime(new Date('2026-09-01T02:00:00Z')) // 台北 09-01；洛杉磯 08-31
+    const log = createWorkoutLog({ start_time: '2026-09-01T02:00:00Z' })
+    const wrapper = mountMonthly(new Date(2026, 8, 15), [log])
+
+    expect(wrapper.find('button[aria-label="2026-09-01，1 筆訓練紀錄"]').exists()).toBe(true)
+    expect(wrapper.find('button[aria-label="2026-08-31，1 筆訓練紀錄"]').exists()).toBe(false)
+    vi.unstubAllEnvs()
+  })
+
   it('切換到非本月時預選該月一日', async () => {
     const wrapper = mountMonthly()
     await wrapper.setProps({ anchorDate: new Date(2026, 5, 15), logs: [] })

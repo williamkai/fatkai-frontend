@@ -42,4 +42,6 @@ export interface WorkoutSessionMirrorRecord extends OfflineWorkoutSessionInput {
   clientUuid: string
   serverId: number | null
   syncStatus: WorkoutSyncStatus
+  /** 本機版本：每次使用者意圖造成的本機寫入 +1，供推送／線上回應做 compare-and-set（見 offline/mirror/mirrorRevision.ts）；舊資料無此欄位視為 0 */
+  localRevision?: number
 }

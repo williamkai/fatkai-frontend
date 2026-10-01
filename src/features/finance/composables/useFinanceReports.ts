@@ -1,4 +1,4 @@
-import { toTpeCalendarDateYmd } from '@/core/utils/date'
+import { todayTpeYmd, toTpeCalendarDateYmd } from '@/core/utils/date'
 import { localIdFromClientUuid } from '@/offline/storage/localId'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { financeReportAPI } from '../api'
@@ -162,13 +162,14 @@ async function buildLocalTrendReport(monthsCount: number): Promise<TrendReport> 
 
 export function useFinanceReports(): UseFinanceReportsReturn {
   const accessMode = useFinanceAccessMode()
-  const now = new Date()
+  // 「這個月」以台北曆日為準（與本機鏡像的月份篩選、後端一致），不受裝置時區影響
+  const [tpeYear, tpeMonth] = todayTpeYmd().split('-').map(Number) as [number, number]
   const monthlyReport = ref<MonthlyReport | null>(null)
   const trendReport = ref<TrendReport | null>(null)
   const isMonthlyLoading = ref(false)
   const isTrendLoading = ref(false)
-  const selectedYear = ref(now.getFullYear())
-  const selectedMonth = ref(now.getMonth() + 1)
+  const selectedYear = ref(tpeYear)
+  const selectedMonth = ref(tpeMonth)
   const trendMonths = ref(6)
 
   const monthlyGuard = useAsyncGuard()
@@ -194,6 +195,8 @@ export function useFinanceReports(): UseFinanceReportsReturn {
       if (!apiResult.ok) return
       if (apiResult.value.result) monthlyReport.value = apiResult.value.data
     } catch (error: unknown) {
+      // 失敗時清掉舊報表：畫面只依「報表是否存在」顯示，保留舊資料會把舊區間的數字顯示在新選取值下
+      monthlyReport.value = null
       showComposableApiErrorToast(error, '月報表載入失敗')
     } finally {
       if (current) isMonthlyLoading.value = false
@@ -218,6 +221,7 @@ export function useFinanceReports(): UseFinanceReportsReturn {
       if (!apiResult.ok) return
       if (apiResult.value.result) trendReport.value = apiResult.value.data
     } catch (error: unknown) {
+      trendReport.value = null
       showComposableApiErrorToast(error, '趨勢報表載入失敗')
     } finally {
       if (current) isTrendLoading.value = false

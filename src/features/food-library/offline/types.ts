@@ -42,6 +42,8 @@ export interface FoodCatalogMirrorRecord extends OfflineFoodInput {
   parentId: number | null
   imageUrl: string | null
   syncStatus: FoodCatalogSyncStatus
+  /** 本機版本：每次使用者意圖造成的本機寫入 +1，供推送／線上回應做 compare-and-set（見 offline/mirror/mirrorRevision.ts）；舊資料無此欄位視為 0 */
+  localRevision?: number
   /** 供本機優先模式排序（最近更新）用；pull sync 寫入伺服器權威值，本機新建/編輯寫入操作當下的
    *  時間。舊資料（本次上線前就存在、還沒被下一次 pull/push/patch 覆蓋過）可能缺這個欄位，
    *  排序時當最舊處理，見 useFoodLibraryPage.ts 的排序邏輯。 */

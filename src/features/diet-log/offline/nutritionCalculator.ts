@@ -33,3 +33,24 @@ export function calculateOfflineDietNutrients(
     loggedSodium: roundHalfUp((food.sodium ?? 0) * servingCount, 0),
   }
 }
+
+/**
+ * 食物列已不存在（例如食物被刪除後 `food_item_id` 變成 null）時，離線改份數無法重新以食物計算；
+ * 改依新舊份數比例縮放現有的營養快照，精度與 HALF_UP 規則同 {@link calculateOfflineDietNutrients}。
+ * 舊份數不是正數時無法推算比例，回傳 null。
+ */
+export function scaleOfflineDietNutrients(
+  logged: OfflineDietNutrientsResult,
+  oldServingCount: number,
+  newServingCount: number,
+): OfflineDietNutrientsResult | null {
+  if (!(oldServingCount > 0)) return null
+  const ratio = newServingCount / oldServingCount
+  return {
+    loggedCalories: roundHalfUp(logged.loggedCalories * ratio, 1),
+    loggedProtein: roundHalfUp(logged.loggedProtein * ratio, 2),
+    loggedFat: roundHalfUp(logged.loggedFat * ratio, 2),
+    loggedCarbs: roundHalfUp(logged.loggedCarbs * ratio, 2),
+    loggedSodium: roundHalfUp(logged.loggedSodium * ratio, 0),
+  }
+}

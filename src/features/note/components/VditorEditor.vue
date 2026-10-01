@@ -91,6 +91,27 @@ const vditorRef = ref<HTMLDivElement | null>(null)
 const vditorInstance = ref<Vditor | null>(null)
 const isMounted = ref(false)
 const isVditorReady = ref(false)
+const isLoadFailed = ref(false)
+/** Vditor 靜態資源（CDN）載入逾時：after 一直沒觸發時顯示失敗與重試（M-001） */
+const VDITOR_READY_TIMEOUT_MS = 20_000
+let readyTimer: ReturnType<typeof setTimeout> | null = null
+
+const clearReadyTimer = (): void => {
+  if (readyTimer) clearTimeout(readyTimer)
+  readyTimer = null
+}
+
+const destroyInstance = (): void => {
+  const inst = vditorInstance.value
+  if (!inst) return
+  try {
+    inst.destroy()
+  } catch (e) {
+    console.warn('Vditor destroy failed:', e)
+  } finally {
+    vditorInstance.value = null
+  }
+}
 const editorHeight = ref(clampEditorHeight(props.initialEditorHeight))
 const pendingUploadCount = ref(0)
 
@@ -162,6 +183,13 @@ const handleImageUpload = async (files: File[]): Promise<string | null> => {
 const initVditor = (): void => {
   if (!isMounted.value || !vditorRef.value) return
 
+  isLoadFailed.value = false
+  clearReadyTimer()
+  readyTimer = setTimeout(() => {
+    readyTimer = null
+    if (!isVditorReady.value && isMounted.value) isLoadFailed.value = true
+  }, VDITOR_READY_TIMEOUT_MS)
+
   vditorInstance.value = new Vditor(vditorRef.value, {
     cdn: VDITOR_ASSET_CDN,
     height: editorHeight.value,
@@ -193,6 +221,13 @@ const initVditor = (): void => {
     },
     theme: themeStore.isDark ? 'dark' : 'classic',
     after: () => {
+      clearReadyTimer()
+      // 初始化完成前元件就已卸載：此時才能安全 destroy（半初始化狀態 destroy 會殘留）（L-001）
+      if (!isMounted.value) {
+        destroyInstance()
+        return
+      }
+      isLoadFailed.value = false
       isVditorReady.value = true
       applyEditorHeightToVditor()
       applyVditorTheme()
@@ -211,17 +246,18 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   isMounted.value = false
+  clearReadyTimer()
 
-  if (vditorInstance.value) {
-    try {
-      vditorInstance.value.destroy()
-    } catch (e) {
-      console.warn('Vditor destroy failed:', e)
-    } finally {
-      vditorInstance.value = null
-    }
-  }
+  // 尚未 ready 的實例交給 after 回呼在完成後銷毀
+  if (isVditorReady.value) destroyInstance()
 })
+
+const retryInit = (): void => {
+  destroyInstance()
+  isVditorReady.value = false
+  vditorRef.value?.replaceChildren()
+  initVditor()
+}
 
 watch(
   () => props.modelValue,
@@ -285,6 +321,11 @@ watch(
         />
       </div>
     </div>
+
+    <el-alert v-if="isLoadFailed" type="error" :closable="false" class="mb-2">
+      <template #title>編輯器載入失敗，請檢查網路後重試</template>
+      <el-button data-test="vditor-retry" size="small" @click="retryInit">重新載入編輯器</el-button>
+    </el-alert>
 
     <div ref="vditorRef" class="w-full"></div>
   </div>

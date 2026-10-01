@@ -7,7 +7,11 @@
  */
 import { findByLocalId, localIdFromClientUuid } from '@/offline/storage/localId'
 import { offlineDb } from '@/offline/storage/db'
-import { createMirrorTableHelpers } from '@/offline/mirror/createMirrorTableHelpers'
+import {
+  createMirrorTableHelpers,
+  type RevisionWriteOutcome,
+} from '@/offline/mirror/createMirrorTableHelpers'
+import { nextRevision } from '@/offline/mirror/mirrorRevision'
 import { financeCategoryAPI } from '../api/categories'
 import { hasCategoryReference as hasBudgetCategoryReference } from './budgetRepository'
 import { findParentRecord } from './categoryTree'
@@ -24,6 +28,9 @@ const tableHelpers = createMirrorTableHelpers<
   FinanceCategoryMirrorRecord,
   FinanceCategorySyncStatus
 >(offlineDb.financeCategoryMirror, 'synced')
+
+/** 線上直送更新的版本憑證與回應寫回（見 offline/mirror/onlineMutation.ts） */
+export const mirrorTable = tableHelpers
 
 /** 打 listDefaults() 拿伺服器真正的系統分類；失敗（真的離線、或伺服器暫時不可用）回傳 null。 */
 async function fetchRealSystemCategories(): Promise<FinanceCategoryMirrorRecord[] | null> {
@@ -116,6 +123,11 @@ async function upgradeFallbackSeed(realCategories: FinanceCategoryMirrorRecord[]
     const match = realByKey.get(`${fallback.categoryType}:${fallback.name}`)
     if (match) {
       await repointCategoryReferences(fallback.clientUuid, match.clientUuid)
+      // 使用者在 fallback 父分類底下建立的子分類，父層一併改指向新的系統分類，否則升級後子分類會失去
+      // 父分類、顯示為頂層，回填時也會被建成 root（M-018）
+      await offlineDb.financeCategoryMirror
+        .filter((child) => child.parentClientUuid === fallback.clientUuid)
+        .modify({ parentClientUuid: match.clientUuid })
       await offlineDb.financeCategoryMirror.delete(fallback.clientUuid)
     } else {
       await offlineDb.financeCategoryMirror.update(fallback.clientUuid, {
@@ -185,15 +197,65 @@ function nextSyncStatus(
   return existing.serverId == null ? 'pending_create' : 'pending_update'
 }
 
+/** 本機分類同一層已有相同名稱（M-025）：比照後端 uq_finance_category_user_root／user_child 的鍵
+ *  （父層、名稱、收支類型），避免之後回補或同步時才被後端 409 擋下。 */
+export class DuplicateLocalCategoryNameError extends Error {
+  constructor(name: string) {
+    super(`同一層已有名為「${name}」的分類`)
+    this.name = 'DuplicateLocalCategoryNameError'
+  }
+}
+
+/** 解析輸入或既有列的父層身分：同層比對用父分類的 clientUuid（沒有父層為 null）。 */
+function parentIdentity(
+  parentClientUuid: string | null,
+  parentServerId: number | null,
+  allRecords: FinanceCategoryMirrorRecord[],
+): string | null {
+  if (parentClientUuid) return parentClientUuid
+  if (parentServerId != null) {
+    return allRecords.find((candidate) => candidate.serverId === parentServerId)?.clientUuid ?? null
+  }
+  return null
+}
+
+async function assertNoSameLevelDuplicate(
+  candidate: {
+    name: string
+    categoryType: FinanceCategoryMirrorRecord['categoryType']
+    parentClientUuid: string | null
+    parentServerId: number | null
+  },
+  excludeClientUuid?: string,
+): Promise<void> {
+  const all = await offlineDb.financeCategoryMirror.toArray()
+  const parent = parentIdentity(candidate.parentClientUuid, candidate.parentServerId, all)
+  const name = candidate.name.trim()
+  const duplicate = all.some(
+    (record) =>
+      record.clientUuid !== excludeClientUuid &&
+      !record.isSystem &&
+      // 離線備援內建清單（fallback seed）本質上就是系統分類，後端允許個人分類與系統分類同名
+      !isUnresolvedFallbackSeed(record) &&
+      record.syncStatus !== 'pending_delete' &&
+      record.categoryType === candidate.categoryType &&
+      record.name.trim() === name &&
+      parentIdentity(record.parentClientUuid, record.parentServerId, all) === parent,
+  )
+  if (duplicate) throw new DuplicateLocalCategoryNameError(name)
+}
+
 export async function createCategory(
   input: OfflineCategoryInput,
 ): Promise<FinanceCategoryMirrorRecord> {
+  await assertNoSameLevelDuplicate(input)
   const now = new Date().toISOString()
   const record: FinanceCategoryMirrorRecord = {
     clientUuid: crypto.randomUUID(),
     serverId: null,
     isSystem: false,
     syncStatus: 'pending_create',
+    localRevision: 1,
     createdAt: now,
     updatedAt: now,
     ...input,
@@ -208,6 +270,9 @@ export async function updateCategory(
 ): Promise<FinanceCategoryMirrorRecord | null> {
   const existing = await getByClientUuid(clientUuid)
   if (!existing) return null
+  if (patch.name !== undefined && patch.name.trim() !== existing.name.trim()) {
+    await assertNoSameLevelDuplicate({ ...existing, name: patch.name }, clientUuid)
+  }
   const updated: FinanceCategoryMirrorRecord = {
     ...existing,
     name: patch.name ?? existing.name,
@@ -215,6 +280,7 @@ export async function updateCategory(
     color: patch.color !== undefined ? patch.color : existing.color,
     sortOrder: patch.sortOrder ?? existing.sortOrder,
     syncStatus: nextSyncStatus(existing),
+    localRevision: nextRevision(existing),
     updatedAt: new Date().toISOString(),
   }
   await offlineDb.financeCategoryMirror.put(updated)
@@ -252,17 +318,23 @@ export async function deleteCategory(clientUuid: string): Promise<void> {
     await offlineDb.financeCategoryMirror.delete(clientUuid)
     return
   }
-  await offlineDb.financeCategoryMirror.update(clientUuid, { syncStatus: 'pending_delete' })
+  await offlineDb.financeCategoryMirror.update(clientUuid, {
+    syncStatus: 'pending_delete',
+    localRevision: nextRevision(existing),
+  })
 }
 
 export const listPending = tableHelpers.listPending
 
 export const setStatus = tableHelpers.setStatus
 
-/** Push 成功後：原地把這筆標成 synced，帶入伺服器權威值（含解析後的 parentServerId，清空
- *  parentClientUuid），不刪除——鏡像要永久留著 */
-export async function markSynced(
-  clientUuid: string,
+/**
+ * Push 成功後：原地把這筆標成 synced，帶入伺服器權威值（含解析後的 parentServerId，清空
+ * parentClientUuid），不刪除——鏡像要永久留著。以送出當下的草稿做 compare-and-set：等待 API 期間
+ * 使用者又改名或刪除，只帶入 serverId，保留較新的本機內容，狀態回到待送出（M-013）。
+ */
+export function markSyncedIfUnchanged(
+  pushed: FinanceCategoryMirrorRecord,
   server: {
     serverId: number
     sortOrder: number
@@ -270,16 +342,23 @@ export async function markSynced(
     createdAt: string
     updatedAt: string
   },
-): Promise<void> {
-  await offlineDb.financeCategoryMirror.update(clientUuid, {
-    serverId: server.serverId,
-    sortOrder: server.sortOrder,
-    parentServerId: server.parentServerId,
-    parentClientUuid: null,
-    createdAt: server.createdAt,
-    updatedAt: server.updatedAt,
-    syncStatus: 'synced',
-  })
+): Promise<RevisionWriteOutcome> {
+  return tableHelpers.markSyncedIfRevisionUnchanged(
+    pushed,
+    {
+      serverId: server.serverId,
+      sortOrder: server.sortOrder,
+      parentServerId: server.parentServerId,
+      parentClientUuid: null,
+      createdAt: server.createdAt,
+      updatedAt: server.updatedAt,
+    },
+    {
+      idPatch: { serverId: server.serverId },
+      supersededStatus: (current) =>
+        current.syncStatus === 'pending_delete' ? 'pending_delete' : 'pending_update',
+    },
+  )
 }
 
 /** Pull sync／線上直送成功後直接映射寫入用：整列覆蓋 */

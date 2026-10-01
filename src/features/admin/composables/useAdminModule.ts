@@ -97,7 +97,11 @@ export function useAdminModule(options?: UseAdminModuleOptions): UseAdminModuleR
     }
   }
 
+  // 開啟編輯時的啟用狀態，用來判斷這次送出是不是「由啟用改為停用」
+  let moduleWasActive = false
+
   const openModuleEdit = (item: SystemModuleItem): void => {
+    moduleWasActive = item.is_active
     moduleForm.id = item.id
     moduleForm.code = item.code
     moduleForm.name = item.name
@@ -115,6 +119,18 @@ export function useAdminModule(options?: UseAdminModuleOptions): UseAdminModuleR
     }
     isSavingModule.value = true
     try {
+      // 停用會讓所有已授權的一般使用者立即無法使用（Admin 除外，ADR-0010），送出前先確認
+      if (moduleWasActive && !moduleForm.is_active) {
+        try {
+          await ElMessageBox.confirm(
+            '停用後所有一般使用者立即無法使用此模組（Admin 除外）；授權會保留，重新啟用即恢復。確定要停用嗎？',
+            '確認停用模組',
+            { type: 'warning' },
+          )
+        } catch {
+          return
+        }
+      }
       const isSuccess = await updateModule(moduleForm.id, {
         name: moduleForm.name,
         description: moduleForm.description,

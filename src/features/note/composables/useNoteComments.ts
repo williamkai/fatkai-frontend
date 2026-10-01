@@ -34,6 +34,9 @@ export interface UseNoteCommentsReturn {
   isMine: (commentId: number) => boolean
 }
 
+/** snapshot 被即時事件打斷時最多重抓幾次，超過就接受當次結果 */
+const MAX_SNAPSHOT_RETRIES = 3
+
 export function useNoteComments(noteId: number): UseNoteCommentsReturn {
   const authStore = useAuthStore()
 
@@ -45,6 +48,8 @@ export function useNoteComments(noteId: number): UseNoteCommentsReturn {
   const myCommentIds = ref<Set<number>>(new Set())
   let socket: WebSocket | null = null
   const guard = useAsyncGuard()
+  /** 已處理的即時事件數；REST snapshot 發出前後比對，判斷 snapshot 是否可能已過期（L-090） */
+  let realtimeEventCount = 0
 
   const fetchMyCommentIds = async (): Promise<void> => {
     if (!authStore.isLoggedIn) {
@@ -67,18 +72,25 @@ export function useNoteComments(noteId: number): UseNoteCommentsReturn {
     // 覆寫較新那次已經套用的 threads/total，比照 useAnalyticsDiet.ts 等既有 useAsyncGuard 用法。
     let current = true
     try {
-      const result = await guard.run(() =>
-        Promise.all([
-          commentAPI.list(noteId, { page: page.value, per_page: COMMENT_PAGE_SIZE }),
-          fetchMyCommentIds(),
-        ]),
-      )
-      current = result.ok
-      if (!result.ok) return
-      const [listRes] = result.value
-      if (listRes.result) {
-        threads.value = listRes.data.items
-        total.value = listRes.data.total
+      for (let attempt = 0; attempt <= MAX_SNAPSHOT_RETRIES; attempt += 1) {
+        const eventsAtStart = realtimeEventCount
+        const result = await guard.run(() =>
+          Promise.all([
+            commentAPI.list(noteId, { page: page.value, per_page: COMMENT_PAGE_SIZE }),
+            fetchMyCommentIds(),
+          ]),
+        )
+        current = result.ok
+        if (!result.ok) return
+        // 等待 snapshot 期間又收到即時事件：這份 snapshot 可能早於事件、套用會把事件造成的變更蓋回舊狀態
+        // （WS 事件已直接改過 threads，L-090）。丟棄並重抓；連續被事件打斷超過上限才接受，避免忙碌房間永遠載不出來。
+        if (realtimeEventCount !== eventsAtStart && attempt < MAX_SNAPSHOT_RETRIES) continue
+        const [listRes] = result.value
+        if (listRes.result) {
+          threads.value = listRes.data.items
+          total.value = listRes.data.total
+        }
+        return
       }
     } catch (error) {
       threads.value = []
@@ -219,6 +231,7 @@ export function useNoteComments(noteId: number): UseNoteCommentsReturn {
       console.warn('[useNoteComments] 收到無法解析的即時訊息', error)
       return
     }
+    realtimeEventCount += 1
     // event 值對應後端 CommentEventType 的三個字串；comment_created 帶完整 CommentRead，
     // comment_updated／comment_deleted 只帶局部異動的 CommentPatch（見 types/index.ts）。
     if (parsed.event === 'comment_created') {
@@ -237,13 +250,23 @@ export function useNoteComments(noteId: number): UseNoteCommentsReturn {
     socket.onmessage = (event: MessageEvent<string>) => handleRealtimeMessage(event.data)
     socket.onerror = () => {
       // 即時更新是錦上添花的次要功能，斷線不影響既有的分頁/建立/編輯/刪除流程，安靜降級即可。
-      // 注意：這裡沒有處理 onclose／後端各種 close code（rate limit、房間額滿等），
-      // 前端目前無法區分「正常關閉」跟「被拒絕連線」，只能統一安靜降級。
+      // 其他關閉碼（rate limit 1013 等）無法區分「正常關閉」跟「被拒絕連線」，統一安靜降級。
       console.warn('[useNoteComments] WebSocket 連線發生錯誤，即時更新暫時無法使用')
+    }
+    // 後端在筆記轉私人／下架／刪除（或筆記不存在、不可留言）時以 1008 關閉連線；
+    // 其餘關閉碼維持安靜降級。
+    socket.onclose = (event: CloseEvent) => {
+      if (event.code !== 1008) return
+      if (socket) {
+        socket.onmessage = null
+        socket = null
+      }
+      ElMessage.info('此筆記已不再公開')
     }
   }
 
   const disconnectRealtime = (): void => {
+    if (socket) socket.onclose = null // 主動關閉不需要 onclose 的提示
     socket?.close()
     socket = null
   }

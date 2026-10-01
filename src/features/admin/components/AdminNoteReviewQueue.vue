@@ -3,15 +3,24 @@ import { useAdminNoteReview } from '../composables/useAdminNoteReview'
 
 const {
   isLoading,
+  isLoadingDetail,
   isReviewing,
   reviewingNoteId,
   list,
   total,
   queryParams,
   changePage,
+  detail,
+  isDetailVisible,
+  openDetail,
+  closeDetail,
   approveNote,
   rejectNote,
 } = useAdminNoteReview()
+
+const handleDetailVisibility = (visible: boolean): void => {
+  if (!visible) closeDetail()
+}
 </script>
 
 <template>
@@ -70,9 +79,19 @@ const {
           </template>
         </el-table-column>
 
-        <el-table-column label="操作" width="120" align="right">
+        <el-table-column label="操作" width="160" align="right">
           <template #default="{ row }">
             <div class="flex items-center justify-end gap-1">
+              <button
+                type="button"
+                :disabled="isLoadingDetail"
+                @click="openDetail(row.id)"
+                class="p-1.5 rounded-lg text-gray-400 hover:text-indigo-500 transition-colors disabled:cursor-not-allowed disabled:opacity-40"
+                title="查看全文"
+                :aria-label="`查看《${row.title}》全文`"
+              >
+                <el-icon><i-ep-view /></el-icon>
+              </button>
               <button
                 type="button"
                 :disabled="isReviewing"
@@ -107,6 +126,15 @@ const {
         description="所有公開申請都已處理完畢"
       />
     </div>
+
+    <AdminNoteReviewDetailDialog
+      :model-value="isDetailVisible"
+      :detail="detail"
+      :is-reviewing="isReviewing"
+      @update:model-value="handleDetailVisibility"
+      @approve="approveNote"
+      @reject="rejectNote"
+    />
 
     <BasePagination
       v-if="total > 0"

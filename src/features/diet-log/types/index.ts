@@ -44,6 +44,8 @@ export interface DietLogSyncItem extends DietLogItem {
 export interface DietLogSyncParams {
   /** 上次同步游標（ISO 時間字串）；省略代表本機尚無本地鏡像，取全部歷史 */
   since?: string
+  /** keyset 游標：與 since 併用，取 (updated_at, id) 大於此組合的資料（忽略 page） */
+  after_id?: number
   page?: number
   per_page?: number
 }
@@ -72,7 +74,10 @@ export interface CreateDietLogData {
   serving_count: number
   meal_type: MealType
   record_at?: string
-  /** 僅離線 push queue 送出時提供，供後端做 client_uuid 冪等建立；線上路徑不送此欄位 */
+  /**
+   * 供後端以 (user, client_uuid) 做冪等建立：同一筆紀錄的重試（回應遺失、離線降級）必須沿用同一個 UUID，
+   * 才不會重複建立。basket 項目在加入時就固定一個；省略時 createBatchLog 會在該次呼叫內自行產生並沿用。
+   */
   client_uuid?: string
 }
 

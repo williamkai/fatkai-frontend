@@ -113,6 +113,9 @@ const submitGrantBulk = async (userIds: number[]): Promise<void> => {
       </el-form-item>
       <el-form-item label="狀態">
         <el-switch v-model="moduleForm.is_active" active-text="啟用" inactive-text="停用" />
+        <p class="text-[10px] text-gray-400 mt-1 w-full">
+          停用後所有一般使用者立即無法使用此模組（Admin 除外），授權保留，重新啟用即恢復。
+        </p>
       </el-form-item>
     </el-form>
   </BaseFormDialog>

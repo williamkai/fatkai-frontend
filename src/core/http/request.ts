@@ -19,6 +19,19 @@ import { API_BASE_URL } from '@/core/utils/url'
 import { AppError } from './errors'
 import { handleError } from './handlingErrors'
 
+/**
+ * 換證失敗是否只是暫時性問題（5xx 或完全沒收到回應）。後端 refresh 會先查 DB 再佔用舊 JTI，
+ * DB 出錯回 500／503 時舊 refresh token 仍然有效，此時不該清 Cookie 強制登出，讓下一次請求再觸發換證。
+ * 4xx／業務失敗（憑證確實失效）與非 axios 錯誤仍視為換證失敗。
+ */
+function isTransientRefreshFailure(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false
+  const candidate = error as { isAxiosError?: boolean; response?: { status?: number } }
+  if (candidate.isAxiosError !== true) return false
+  const status = candidate.response?.status
+  return status === undefined || status >= 500
+}
+
 /** 與後端 Token／auth RefreshPayload 同形（含完整 UserInfo） */
 type RefreshResponse = RefreshPayload
 
@@ -185,6 +198,14 @@ class RequestHttp {
         } catch (refreshErr) {
           const pending = [...this.requestsQueue]
           this.requestsQueue = []
+          if (isTransientRefreshFailure(refreshErr)) {
+            // 保留 session：只讓這批請求失敗，舊 refresh token 仍有效，下一次請求會再觸發換證
+            const transientErr = this.toAppError(refreshErr as AxiosError<ApiResponse>)
+            pending.forEach(({ reject }) => {
+              reject(transientErr)
+            })
+            return Promise.reject(transientErr)
+          }
           pending.forEach(({ reject }) => {
             reject(refreshErr)
           })
@@ -216,10 +237,13 @@ class RequestHttp {
       // AUTH_TOKEN_INVALID：憑證本身無效（非過期），需先清除後端 session 再登出。
       // 與 AUTH_TOKEN_EXPIRED refresh 失敗路徑對齊，await logout 確保 HttpOnly Cookie 被後端清除。
       if (code === 'AUTH_TOKEN_INVALID') {
-        if (this.authHandlers?.onTokenInvalid) {
-          this.authHandlers.onTokenInvalid()
-        } else {
-          ElMessage.error('憑證無效，請重新登入')
+        // 同一波並行失效已在清除 session 時，不重複通知（避免連跳多則「憑證無效」提示）
+        if (!this.forcingReLoginPromise) {
+          if (this.authHandlers?.onTokenInvalid) {
+            this.authHandlers.onTokenInvalid()
+          } else {
+            ElMessage.error('憑證無效，請重新登入')
+          }
         }
         await this.clearServerSessionAndReLogin()
         return Promise.reject(
@@ -250,14 +274,18 @@ class RequestHttp {
       }
     }
 
+    return Promise.reject(this.toAppError(error))
+  }
+
+  /** 經 `handleError` 顯示全域提示後轉成 AppError；`handled` 告訴 composable 是否已有全域提示 */
+  private toAppError(error: AxiosError<ApiResponse>): AppError {
     const handled = handleError(error)
-    const appErr = new AppError({
+    return new AppError({
       message: error.response?.data?.message || error.message,
       code: error.response?.data?.code || 'UNKNOWN',
       status: error.response?.status || 0,
-      handled, // ← 關鍵：告訴 composable 是否已有全域提示
+      handled,
     })
-    return Promise.reject(appErr)
   }
 
   get<T>(url: string, config?: AxiosRequestConfig): Promise<ApiResponse<T>> {

@@ -8,6 +8,7 @@ import type { UseDateInviteGuestViewReturn } from '../composables/useDateInviteG
 import DateInviteGuestView from './DateInviteGuestView.vue'
 
 const mocks = vi.hoisted(() => ({
+  consumeGuestToken: vi.fn(() => 'test-token'),
   error: vi.fn(),
   useDateInviteGuestView: vi.fn(),
 }))
@@ -16,8 +17,8 @@ vi.mock('../composables/useDateInviteGuestView', () => ({
   useDateInviteGuestView: mocks.useDateInviteGuestView,
 }))
 
-vi.mock('vue-router', () => ({
-  useRoute: () => ({ params: { token: 'test-token' } }),
+vi.mock('../utils/guestToken', () => ({
+  consumeGuestToken: mocks.consumeGuestToken,
 }))
 
 vi.mock('element-plus', () => ({
@@ -33,9 +34,17 @@ const BaseCardStub = defineComponent({
 
 const BaseEmptyStateStub = defineComponent({
   name: 'BaseEmptyState',
-  props: { title: String, description: String },
-  setup(props) {
-    return () => h('div', { 'data-test': 'empty' }, [props.title, props.description])
+  props: { title: String, description: String, actionLabel: String },
+  emits: ['action'],
+  setup(props, { emit }) {
+    return () =>
+      h('div', { 'data-test': 'empty' }, [
+        props.title,
+        props.description,
+        props.actionLabel
+          ? h('button', { 'data-test': 'empty-action', onClick: () => emit('action') })
+          : null,
+      ])
   },
 })
 
@@ -119,8 +128,10 @@ function createState(
     isLoading: ref(false),
     isSubmitting: ref(false),
     notFound: ref(false),
+    loadFailed: ref(false),
     fetchView: vi.fn(async (): Promise<void> => undefined),
     submitResponse: vi.fn(async (): Promise<boolean> => true),
+    submitAttend: vi.fn(async (): Promise<boolean> => true),
     submitRsvp: vi.fn(async (): Promise<boolean> => true),
     ...overrides,
   }
@@ -141,6 +152,15 @@ describe('DateInviteGuestView', () => {
     const wrapper = mountView(state)
 
     expect(wrapper.get('[data-test="empty"]').text()).toContain('邀請連結無效')
+  })
+
+  it('L-030：連結有效但載入失敗時顯示錯誤狀態並可重試，不是空白頁', async () => {
+    const state = createState({ loadFailed: ref(true) })
+    const wrapper = mountView(state)
+
+    expect(wrapper.get('[data-test="empty"]').text()).toContain('載入失敗')
+    await wrapper.get('[data-test="empty-action"]').trigger('click')
+    expect(state.fetchView).toHaveBeenCalledTimes(1)
   })
 
   it('view 為 expired 時顯示邀請已過期的空狀態', () => {
@@ -233,7 +253,7 @@ describe('DateInviteGuestView', () => {
   })
 
   describe('一般表單（normal 風格）', () => {
-    it('未選地點或時段就送出時顯示錯誤提示，不呼叫 submitResponse', async () => {
+    it('未選地點或時段就送出仍委派 submitAttend（驗證與提示在 composable），帶上目前選擇', async () => {
       const state = createState()
       state.viewData.value = createGuestViewData({ view: 'form' })
       const wrapper = mountView(state)
@@ -241,8 +261,11 @@ describe('DateInviteGuestView', () => {
       const submitButton = wrapper.findAll('button').find((b) => b.text() === '送出')
       await submitButton?.trigger('click')
 
-      expect(mocks.error).toHaveBeenCalledWith('請選擇地點與至少一個時段')
-      expect(state.submitResponse).not.toHaveBeenCalled()
+      expect(state.submitAttend).toHaveBeenCalledWith({
+        locationId: null,
+        timeSlots: [],
+        message: null,
+      })
     })
 
     it('選好地點與時段後送出，帶上完整 payload', async () => {
@@ -258,10 +281,9 @@ describe('DateInviteGuestView', () => {
       const submitButton = wrapper.findAll('button').find((b) => b.text() === '送出')
       await submitButton?.trigger('click')
 
-      expect(state.submitResponse).toHaveBeenCalledWith({
-        attending: true,
-        selected_location_id: 3,
-        selected_time_slots: [{ date: '2026-10-10', period: 'evening' }],
+      expect(state.submitAttend).toHaveBeenCalledWith({
+        locationId: 3,
+        timeSlots: [{ date: '2026-10-10', period: 'evening' }],
         message: null,
       })
     })
@@ -391,10 +413,9 @@ describe('DateInviteGuestView', () => {
       const saveButton = wrapper.findAll('button').find((b) => b.text().trim() === '儲存')
       await saveButton?.trigger('click')
 
-      expect(state.submitResponse).toHaveBeenCalledWith({
-        attending: true,
-        selected_location_id: 1,
-        selected_time_slots: [{ date: '2026-10-10', period: 'evening' }],
+      expect(state.submitAttend).toHaveBeenCalledWith({
+        locationId: 1,
+        timeSlots: [{ date: '2026-10-10', period: 'evening' }],
         message: null,
       })
     })
@@ -439,10 +460,9 @@ describe('DateInviteGuestView', () => {
         expect(sendButton).toBeTruthy()
         await sendButton?.trigger('click')
 
-        expect(state.submitResponse).toHaveBeenCalledWith({
-          attending: true,
-          selected_location_id: 1,
-          selected_time_slots: [{ date: '2026-10-10', period: 'evening' }],
+        expect(state.submitAttend).toHaveBeenCalledWith({
+          locationId: 1,
+          timeSlots: [{ date: '2026-10-10', period: 'evening' }],
           message: null,
         })
       })
@@ -486,10 +506,9 @@ describe('DateInviteGuestView', () => {
         const sendButton = wrapper.findAll('button').find((b) => b.text() === '送出')
         await sendButton?.trigger('click')
 
-        expect(state.submitResponse).toHaveBeenCalledWith({
-          attending: true,
-          selected_location_id: 1,
-          selected_time_slots: [{ date: '2026-10-10', period: 'evening' }],
+        expect(state.submitAttend).toHaveBeenCalledWith({
+          locationId: 1,
+          timeSlots: [{ date: '2026-10-10', period: 'evening' }],
           message: '想去海邊',
         })
       })

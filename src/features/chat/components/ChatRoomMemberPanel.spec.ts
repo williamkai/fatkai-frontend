@@ -14,7 +14,15 @@ vi.mock('@/stores/auth', () => ({
 
 function mountPanel(props: Record<string, unknown>): ReturnType<typeof mount> {
   return mount(ChatRoomMemberPanel, {
-    props: { members: [], isLoading: false, isOwner: false, ...props },
+    props: {
+      members: [],
+      isLoading: false,
+      isOwner: false,
+      total: 0,
+      hasMore: false,
+      isLoadingMore: false,
+      ...props,
+    },
     global: {
       stubs: {
         ElIcon: true,
@@ -123,5 +131,63 @@ describe('ChatRoomMemberPanel', () => {
 
     await wrapper.get('button').trigger('click')
     expect(wrapper.find('.max-h-72').exists()).toBe(true)
+  })
+
+  it('還有下一頁時顯示「載入更多」，點擊觸發 load-more；沒有下一頁時不顯示', async () => {
+    const withMore = mountPanel({
+      members: [createChatRoomMember({ user_id: 2 })],
+      total: 45,
+      hasMore: true,
+    })
+    const loadMore = withMore.findAll('button').find((b) => b.text() === '載入更多')
+    expect(loadMore).toBeDefined()
+    await loadMore?.trigger('click')
+    expect(withMore.emitted('load-more')).toHaveLength(1)
+
+    const noMore = mountPanel({ members: [createChatRoomMember({ user_id: 2 })], total: 1 })
+    expect(noMore.findAll('button').some((b) => b.text() === '載入更多')).toBe(false)
+  })
+
+  it('載入更多進行中時按鈕停用，避免重複請求', () => {
+    const wrapper = mountPanel({
+      members: [createChatRoomMember({ user_id: 2 })],
+      total: 45,
+      hasMore: true,
+      isLoadingMore: true,
+    })
+    const loadMore = wrapper.findAll('button').find((b) => b.text().includes('載入'))
+    expect(loadMore?.attributes('disabled')).toBeDefined()
+  })
+
+  it('L-035：成員標題按鈕輸出 aria-expanded 並以 aria-controls 關聯成員區', async () => {
+    const wrapper = mountPanel({ members: [createChatRoomMember({ display_name: '小明' })] })
+    const toggle = wrapper.get('button')
+
+    expect(toggle.attributes('aria-expanded')).toBe('true')
+    const controlsId = toggle.attributes('aria-controls')
+    expect(controlsId).toBeTruthy()
+    expect(wrapper.find(`#${controlsId}`).exists()).toBe(true)
+
+    await toggle.trigger('click')
+    expect(wrapper.get('button').attributes('aria-expanded')).toBe('false')
+  })
+
+  it('非房主：標題人數使用後端 total（已載入筆數不足時仍顯示完整人數）', () => {
+    const wrapper = mountPanel({
+      members: [createChatRoomMember({ user_id: 2 })],
+      total: 45,
+      hasMore: true,
+    })
+    expect(wrapper.text()).toContain('成員（45）')
+  })
+
+  it('房主：total 含已封鎖成員，尚有下一頁時標題以「N+」表示不確定的下限', () => {
+    const wrapper = mountPanel({
+      isOwner: true,
+      members: [createChatRoomMember({ user_id: 2 }), createChatRoomMember({ user_id: 3 })],
+      total: 45,
+      hasMore: true,
+    })
+    expect(wrapper.text()).toContain('成員（2+）')
   })
 })

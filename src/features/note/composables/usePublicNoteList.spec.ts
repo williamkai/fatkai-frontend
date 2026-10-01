@@ -83,4 +83,43 @@ describe('usePublicNoteList', () => {
     expect('handleDelete' in state).toBe(false)
     unmount()
   })
+
+  it('L-048：標籤與目前查詢相同時（Enter 後 blur）不重複發請求；標籤改變才重查並回到第 1 頁', async () => {
+    const { state, unmount } = mountPublicNoteList()
+    await flushPromises()
+    mocks.publicList.mockClear()
+
+    state.handleTagFilter(' 讀書 ') // Enter
+    state.handleTagFilter(' 讀書 ') // 接著 blur：同一個標籤
+    await flushPromises()
+
+    expect(mocks.publicList).toHaveBeenCalledTimes(1)
+    expect(mocks.publicList).toHaveBeenLastCalledWith({
+      page: 1,
+      per_page: 12,
+      keyword: '',
+      tag: '讀書',
+    })
+
+    state.queryParams.page = 3
+    state.handleTagFilter('旅遊')
+    await flushPromises()
+    expect(mocks.publicList).toHaveBeenCalledTimes(2)
+    expect(mocks.publicList).toHaveBeenLastCalledWith(
+      expect.objectContaining({ page: 1, tag: '旅遊' }),
+    )
+    unmount()
+  })
+
+  it('L-048：沒有標籤時對空白輸入 blur 不發請求', async () => {
+    const { state, unmount } = mountPublicNoteList()
+    await flushPromises()
+    mocks.publicList.mockClear()
+
+    state.handleTagFilter('   ')
+    await flushPromises()
+
+    expect(mocks.publicList).not.toHaveBeenCalled()
+    unmount()
+  })
 })
