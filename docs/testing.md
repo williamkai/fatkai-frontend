@@ -46,11 +46,11 @@ Spec 與來源檔放在同一目錄，命名為 `<source>.spec.ts`。Fixtures �
 |---:|---:|---:|---:|
 | 88% | 81% | 79% | 90% |
 
-2026-07-25 baseline（269 files／1,103 tests）：
+2026-10-01 baseline（461 files／3,358 tests）：
 
 | Statements | Branches | Functions | Lines |
 |---:|---:|---:|---:|
-| 89.12% | 82.10% | 80.40% | 90.89% |
+| 89.06% | 82.04% | 82.96% | 90.59% |
 
 門檻刻意低於目前 baseline，目的是先阻止明顯倒退。每完成一個高風險批次，應重跑 `npm run test:coverage`，確認數字後再小幅提高門檻。
 
@@ -160,11 +160,11 @@ Spec 與來源檔放在同一目錄，命名為 `<source>.spec.ts`。Fixtures �
 
 ## 最終驗證
 
-2026-07-25 已完成下列 gate：
+2026-10-01（v0.38.0 發版前）已完成下列 gate：
 
 | Gate | 結果 |
 |---|---|
-| `npm run test:coverage` | 269 files／1,103 tests 全數通過；S 89.12%／B 82.10%／F 80.40%／L 90.89% |
+| `npm run test:coverage` | 461 files／3,358 tests 全數通過；S 89.06%／B 82.04%／F 82.96%／L 90.59% |
 | `npm run type-check` | 通過；須與 Vite build 依序執行，避免兩者同時更新 auto-import 宣告造成假失敗 |
 | `npm exec -- eslint .` | 全專案非修正式 lint 通過 |
 | `VITE_API_BASE_URL= npm run build-only` | production build 與 PWA 產物通過；僅保留已知 chunk size／Browserslist 資料提示 |
