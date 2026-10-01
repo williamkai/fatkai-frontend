@@ -45,7 +45,7 @@
   - 讀取分流（`useModuleSyncMode.ts` 的 `shouldReadLocalMirror`）與寫入路徑（各模組 `shouldUseOnlinePath`）都吃這個訊號：伺服器不可用時 PWA 裝置暫時強制讀本機鏡像，跟寫入 fallback 寫進去的本機草稿在畫面上是同一份資料，不會出現「寫進去但畫面沒變化」的落差。
   - 恢復：`syncOrchestrator.ts::checkAndSyncAllModules()` 只要打得通 `/v1/sync/status` checkpoint（不管業務 `result` 是什麼）就呼叫 `markServerAvailable()`；`useAppBootstrapSync.ts` 在偵測到降級時額外啟動一個 10 分鐘（`SERVER_RECOVERY_RETRY_INTERVAL_MS = 600000`）的背景重試迴圈（呼叫同一支 `checkAndSyncAllModules()`），打通的那一刻自動停止，不用使用者重新整理或手動按「立即同步」。
 - **`useModuleSyncMode(moduleCode)` 的 `mode` 三態判斷**：非 PWA standalone 裝置只要有模組權限，`mode` 一律強制是 `synced`，完全不看 `syncSettingsStore` 的同步開關——本機儲存（Dexie）只有已安裝 PWA 才有正當理由持有，讓一般分頁切成本機模式只會讀到背景同步從未寫入過的空表，或讓既有伺服器資料在畫面上憑空消失——包括 Finance 在內，pull-sync（見下方「切換到同步時」段落）目前只在 `checkAndSyncAllModules()` 觸發時對 PWA standalone 裝置執行，非 PWA 分頁本來就碰不到。對應地，`SyncSettingsForm.vue`（`/user/profile` 設定頁）在非 PWA 分頁完全不顯示各模組的同步開關與「立即同步」按鈕，改顯示說明文字，避免使用者手動切換一個沒有作用、甚至會弄壞畫面的選項。
-- **PWA Onboarding**：`features/onboarding/useSyncPreferenceOnboarding.ts` 只詢問 4 個模組（體態/飲食/健身/記帳）要不要同步；食物庫/動作庫是公開 Wiki 目錄快取，同步開關預設一律開啟、不獨立詢問使用者（見該檔案 `ASKED_MODULES` 註解）。維持 `useIsPwaStandalone.ts` 開頭記載的架構原則：本機儲存只有 PWA 才需要，一般瀏覽器分頁不管是背景同步還是建立/更新/刪除，一律不寫入本地 Dexie。
+- **PWA Onboarding**：`features/onboarding/composables/useSyncPreferenceOnboarding.ts` 只詢問 4 個模組（體態/飲食/健身/記帳）要不要同步；食物庫/動作庫是公開 Wiki 目錄快取，同步開關預設一律開啟、不獨立詢問使用者（見該檔案 `ASKED_MODULES` 註解）。維持 `useIsPwaStandalone.ts` 開頭記載的架構原則：本機儲存只有 PWA 才需要，一般瀏覽器分頁不管是背景同步還是建立/更新/刪除，一律不寫入本地 Dexie。
 
 ## 四、各模組現況
 
@@ -93,7 +93,7 @@
 
 **推送順序與封存**：`pushAllPendingFinance()` 依「帳戶 → 分類（新增／修改）→ 預算 → 目標（刪除先於建立）→ 交易 → 分類刪除 → 帳戶封存」送出——分類刪除要等引用它的預算／交易先刪掉（否則後端回 409），帳戶封存要等掛在它底下的交易先推上去（封存後的帳戶不能再記帳）。本機封存／重新啟用帳戶記在 `pendingClosedAction`，推送時改呼叫後端獨立的 `/close`、`/reactivate`（不是一般 PATCH），離線內先封存再重新啟用會互相抵銷；各頁「立即同步」也一律走 `pushAllPendingFinance()`，確保順序不受目前所在頁面影響。Pull sync 收到已封存的帳戶（`deleted_at` 非 null）時保留那一列並標成 `isClosed`，不整列刪除——後端交易列表仍會列出已封存帳戶的歷史交易，本機刪掉帳戶會讓這些交易從畫面消失；帳戶清單與儀表板自行濾掉 `isClosed`。
 
-**路由變更**：`src/features/finance/routes.ts` 的 `requiredModule: SystemModuleCode.FINANCE` 仍然保留，但加了 `allowPwaLocalOnlyFallback: true`——`navigationGuard.ts` 在沒有模組權限時，只對「已安裝 PWA standalone」的裝置放行走本機模式，一般瀏覽器分頁沒有模組權限一律導回首頁。`src/core/navigation/menuConfig.ts`（`useSiteFeatureMenu.ts` 消費）的導覽入口可見性用同一條 `isPwaStandalone` 判斷，兩邊行為一致。也就是說：只有已安裝 PWA 才會出現「完全沒有記帳權限也能進去用本機模式」的情況；一般瀏覽器分頁沒有權限的人，跟改動前一樣進不去。
+**路由變更**：`src/features/finance/routes.ts` 的 `requiredModule: SystemModuleCode.FINANCE` 仍然保留，但加了 `allowPwaLocalOnlyFallback: true`——`navigationGuard.ts` 在沒有模組權限時，只對「已安裝 PWA standalone」的裝置放行走本機模式，一般瀏覽器分頁沒有模組權限一律導回首頁。`src/config/navigation/menuConfig.ts`（`useSiteFeatureMenu.ts` 消費）的導覽入口可見性用同一條 `isPwaStandalone` 判斷，兩邊行為一致。也就是說：只有已安裝 PWA 才會出現「完全沒有記帳權限也能進去用本機模式」的情況；一般瀏覽器分頁沒有權限的人，跟改動前一樣進不去。
 
 ### 4.6 統計分析（本機計算）
 
