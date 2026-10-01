@@ -43,7 +43,7 @@
   - **例外：503 `MODULE_UNAVAILABLE`（Admin 全域停用某模組，後端 ADR-0010）不算連不上伺服器**——伺服器是通的，只有該模組暫停服務，所以 `isServerUnreachable()` 會排除它（`isModuleUnavailable()`），不會讓整個 PWA 進入離線模式；各模組 pushQueue 遇到時保持草稿 pending 並往外拋，`syncOrchestrator` 以模組為單位 try/catch，只停該模組、其他模組照常同步，模組恢復後下一輪自動重送。
   - `stores/serverAvailability.ts` 是全站共用的單一訊號（Pinia store，不持久化），任一模組偵測到 `isServerUnreachable()` 就呼叫 `markServerUnavailable()`，讓其餘模組（不只是偵測到的那個）一起降級，不用各自也踩到一次失敗才反應過來。
   - 讀取分流（`useModuleSyncMode.ts` 的 `shouldReadLocalMirror`）與寫入路徑（各模組 `shouldUseOnlinePath`）都吃這個訊號：伺服器不可用時 PWA 裝置暫時強制讀本機鏡像，跟寫入 fallback 寫進去的本機草稿在畫面上是同一份資料，不會出現「寫進去但畫面沒變化」的落差。
-  - 恢復：`syncOrchestrator.ts::checkAndSyncAllModules()` 只要打得通 `/v1/sync/status` checkpoint（不管業務 `result` 是什麼）就呼叫 `markServerAvailable()`；`useAppBootstrapSync.ts` 在偵測到降級時額外啟動一個 15 秒的背景重試迴圈（呼叫同一支 `checkAndSyncAllModules()`），打通的那一刻自動停止，不用使用者重新整理或手動按「立即同步」。
+  - 恢復：`syncOrchestrator.ts::checkAndSyncAllModules()` 只要打得通 `/v1/sync/status` checkpoint（不管業務 `result` 是什麼）就呼叫 `markServerAvailable()`；`useAppBootstrapSync.ts` 在偵測到降級時額外啟動一個 10 分鐘（`SERVER_RECOVERY_RETRY_INTERVAL_MS = 600000`）的背景重試迴圈（呼叫同一支 `checkAndSyncAllModules()`），打通的那一刻自動停止，不用使用者重新整理或手動按「立即同步」。
 - **`useModuleSyncMode(moduleCode)` 的 `mode` 三態判斷**：非 PWA standalone 裝置只要有模組權限，`mode` 一律強制是 `synced`，完全不看 `syncSettingsStore` 的同步開關——本機儲存（Dexie）只有已安裝 PWA 才有正當理由持有，讓一般分頁切成本機模式只會讀到背景同步從未寫入過的空表，或讓既有伺服器資料在畫面上憑空消失——包括 Finance 在內，pull-sync（見下方「切換到同步時」段落）目前只在 `checkAndSyncAllModules()` 觸發時對 PWA standalone 裝置執行，非 PWA 分頁本來就碰不到。對應地，`SyncSettingsForm.vue`（`/user/profile` 設定頁）在非 PWA 分頁完全不顯示各模組的同步開關與「立即同步」按鈕，改顯示說明文字，避免使用者手動切換一個沒有作用、甚至會弄壞畫面的選項。
 - **PWA Onboarding**：`features/onboarding/useSyncPreferenceOnboarding.ts` 只詢問 4 個模組（體態/飲食/健身/記帳）要不要同步；食物庫/動作庫是公開 Wiki 目錄快取，同步開關預設一律開啟、不獨立詢問使用者（見該檔案 `ASKED_MODULES` 註解）。維持 `useIsPwaStandalone.ts` 開頭記載的架構原則：本機儲存只有 PWA 才需要，一般瀏覽器分頁不管是背景同步還是建立/更新/刪除，一律不寫入本地 Dexie。
 
@@ -81,7 +81,7 @@
 
 | 模式 | 條件 | 行為 |
 |---|---|---|
-| `local_only_forced` | 沒有記帳理財模組權限（多數帳號的預設狀態） | 資料只存這台裝置，完全不打後端 API |
+| `local_only_forced` | 沒有記帳理財模組權限（多數帳號的預設狀態） | 資料只存這台裝置，不送出任何個人財務資料到後端；唯一例外是首次建立本機分類時讀取公開的系統預設分類（`financeCategoryAPI.listDefaults()`，全域資料、不含個人內容）當作 seed |
 | `local_only_by_choice` | **僅限 PWA standalone 裝置**：有權限，且在設定頁把同步關掉 | 跟上面資料層行為完全一樣，只有文案不同 |
 | `synced` | 有權限，且開啟同步；**或裝置不是 PWA standalone**（此時無視同步開關，一律視為已同步） | **等於今天線上版本原本的行為，一行程式碼都沒改** |
 
