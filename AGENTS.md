@@ -11,41 +11,41 @@ Agent-facing rules stay in English to save tokens. User-facing responses and dur
 
 ## Agent Tool Adapters
 
-| Tool | Entry point | Rule |
-|---|---|---|
-| Codex and other `AGENTS.md` agents | `AGENTS.md`, `.agents/skills/` | Read this file directly; load project skills on demand. |
-| Claude Code | `CLAUDE.md`, `.claude/commands/` | Imports this file; commands only activate shared workflows. |
-| Cursor | `AGENTS.md`, `.agents/skills/`, `.cursor/rules/`, `.cursor/commands/` | Shared skills plus activation metadata and thin commands. |
-| GitHub Copilot | `.github/copilot-instructions.md`, `.agents/skills/` | Thin repository adapter plus shared project skills. |
+| Tool                               | Entry point                                                           | Rule                                                        |
+| ---------------------------------- | --------------------------------------------------------------------- | ----------------------------------------------------------- |
+| Codex and other `AGENTS.md` agents | `AGENTS.md`, `.agents/skills/`                                        | Read this file directly; load project skills on demand.     |
+| Claude Code                        | `CLAUDE.md`, `.claude/commands/`                                      | Imports this file; commands only activate shared workflows. |
+| Cursor                             | `AGENTS.md`, `.agents/skills/`, `.cursor/rules/`, `.cursor/commands/` | Shared skills plus activation metadata and thin commands.   |
+| GitHub Copilot                     | `.github/copilot-instructions.md`, `.agents/skills/`                  | Thin repository adapter plus shared project skills.         |
 
 Never duplicate shared rules in an adapter. Update `AGENTS.md` or the canonical playbook once.
 
 ## Reference Index
 
-| Topic | Location |
-|---|---|
-| Directory responsibilities, `core/` and `config/` file tables, Base component list, auth flow, change-impact table | `README.md` |
-| Vite auto-import config | `vite.config.ts` header comment + `README.md` → "Vite Auto-Imports" |
-| Domain language / ubiquitous language | `CONTEXT.md` |
-| PWA offline sync pilot (BodyMetricLog v0) — read before touching offline/local-storage/sync work | `docs/pwa-offline-sync-pilot.md` |
-| Offline/local-first rollout status across all modules (what's wired to UI vs. data-layer only, per-module conflict handling, Finance Local-Only scope) | `docs/offline-sync-status.md` |
-| Local Mirror sync design (supersedes v0's read-model/retention assumptions) — read before building the permanent local-mirror/pull-sync work | `docs/local-mirror-sync-design.md` (+ Chinese working notes: `docs/local-mirror-sync-design.zh-TW.md`) |
-| Commit message SOP | `docs/agent-playbooks/commit-message.md` |
-| Release SOP | `docs/agent-playbooks/release.md` |
-| Code review SOP | `docs/agent-playbooks/review-process.md` |
-| Deep code review skill | `.agents/skills/deep-code-review/SKILL.md` |
-| Task modes (`/feature`, `/api`, `/debug`, `/doc`, `/deep-review`) | `docs/agent-playbooks/task-modes.md` |
-| Pre-merge check | `npm run type-check` (`vue-tsc --build`, same as production build) |
+| Topic                                                                                                                                                  | Location                                                                                               |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| Directory responsibilities, `core/` and `config/` file tables, Base component list, auth flow, change-impact table                                     | `README.md`                                                                                            |
+| Vite auto-import config                                                                                                                                | `vite.config.ts` header comment + `README.md` → "Vite Auto-Imports"                                    |
+| Domain language / ubiquitous language                                                                                                                  | `CONTEXT.md`                                                                                           |
+| PWA offline sync pilot (BodyMetricLog v0) — read before touching offline/local-storage/sync work                                                       | `docs/pwa-offline-sync-pilot.md`                                                                       |
+| Offline/local-first rollout status across all modules (what's wired to UI vs. data-layer only, per-module conflict handling, Finance Local-Only scope) | `docs/offline-sync-status.md`                                                                          |
+| Local Mirror sync design (supersedes v0's read-model/retention assumptions) — read before building the permanent local-mirror/pull-sync work           | `docs/local-mirror-sync-design.md` (+ Chinese working notes: `docs/local-mirror-sync-design.zh-TW.md`) |
+| Commit message SOP                                                                                                                                     | `docs/agent-playbooks/commit-message.md`                                                               |
+| Release SOP                                                                                                                                            | `docs/agent-playbooks/release.md`                                                                      |
+| Code review SOP                                                                                                                                        | `docs/agent-playbooks/review-process.md`                                                               |
+| Deep code review skill                                                                                                                                 | `.agents/skills/deep-code-review/SKILL.md`                                                             |
+| Task modes (`/feature`, `/api`, `/debug`, `/doc`, `/deep-review`)                                                                                      | `docs/agent-playbooks/task-modes.md`                                                                   |
+| Pre-merge check                                                                                                                                        | `npm run type-check` (`vue-tsc --build`, same as production build)                                     |
 
 ## Documentation Authority (for review / new features)
 
-| Tier | Source | Use |
-|---|---|---|
-| Required reading | root `README.md`, `CONTEXT.md`, this file, source code | architecture, terminology, current rules |
-| Reference | `docs/code-review/current.md` | unresolved findings and continuation point; cleared once fixed, no historical reports kept |
-| Reference | `docs/code-review/optimization-backlog.md` | non-bug optimization candidates deferred during folder-by-folder review; decided together later |
-| Reference | `docs/decisions/known-design-decisions.md` | intentional designs, deferred items, easy-to-misjudge exceptions |
-| Reference | `docs/learning/` | personal learning notes, may be outdated; code changes follow this file instead |
+| Tier             | Source                                                 | Use                                                                                             |
+| ---------------- | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| Required reading | root `README.md`, `CONTEXT.md`, this file, source code | architecture, terminology, current rules                                                        |
+| Reference        | `docs/code-review/current.md`                          | unresolved findings and continuation point; cleared once fixed, no historical reports kept      |
+| Reference        | `docs/code-review/optimization-backlog.md`             | non-bug optimization candidates deferred during folder-by-folder review; decided together later |
+| Reference        | `docs/decisions/known-design-decisions.md`             | intentional designs, deferred items, easy-to-misjudge exceptions                                |
+| Reference        | `docs/learning/`                                       | personal learning notes, may be outdated; code changes follow this file instead                 |
 
 Every finding must cite a `file:line` the agent actually read.
 
@@ -84,14 +84,14 @@ Every finding must cite a `file:line` the agent actually read.
 
 ## Naming Conventions
 
-| Item | Rule | Example |
-|---|---|---|
-| Folders | kebab-case | `food-library/`, `workout-log/`, `session/` |
-| Vue component files | PascalCase | `FoodCard.vue` |
-| Shared Base components | `Base` prefix + PascalCase; template tag matches filename | `BasePageHeader.vue` → `<BasePageHeader>` |
-| Composables / stores / general TypeScript files | camelCase | `useFoodList.ts`, `noteReader.ts`, `formatFinanceAmount.ts` |
-| Composable exported functions | `use<Feature><Action>` | `useFoodList`, `useWorkoutSession` |
-| API objects | `<feature>API` | `foodItemAPI` |
+| Item                                            | Rule                                                      | Example                                                     |
+| ----------------------------------------------- | --------------------------------------------------------- | ----------------------------------------------------------- |
+| Folders                                         | kebab-case                                                | `food-library/`, `workout-log/`, `session/`                 |
+| Vue component files                             | PascalCase                                                | `FoodCard.vue`                                              |
+| Shared Base components                          | `Base` prefix + PascalCase; template tag matches filename | `BasePageHeader.vue` → `<BasePageHeader>`                   |
+| Composables / stores / general TypeScript files | camelCase                                                 | `useFoodList.ts`, `noteReader.ts`, `formatFinanceAmount.ts` |
+| Composable exported functions                   | `use<Feature><Action>`                                    | `useFoodList`, `useWorkoutSession`                          |
+| API objects                                     | `<feature>API`                                            | `foodItemAPI`                                               |
 
 ### Base Component Naming (common pitfall)
 
@@ -112,12 +112,12 @@ Files under `components/Base/` use the **filename as the template tag**, always 
 
 ### Layer Responsibilities
 
-| Layer | Responsibility | What it must NOT do |
-|---|---|---|
-| `api/index.ts` | HTTP calls only | No `ElMessage`, no business logic |
-| `composables/` | State + business logic, calls api layer | No direct DOM access |
-| `views/` | Page assembly only | No business logic, no api calls |
-| `components/` | UI presentation — props in, emits out | No api calls, no `ElMessage` (except form-level sync validation warnings) |
+| Layer          | Responsibility                          | What it must NOT do                                                       |
+| -------------- | --------------------------------------- | ------------------------------------------------------------------------- |
+| `api/index.ts` | HTTP calls only                         | No `ElMessage`, no business logic                                         |
+| `composables/` | State + business logic, calls api layer | No direct DOM access                                                      |
+| `views/`       | Page assembly only                      | No business logic, no api calls                                           |
+| `components/`  | UI presentation — props in, emits out   | No api calls, no `ElMessage` (except form-level sync validation warnings) |
 
 ### Feature Folder Structure
 
@@ -296,6 +296,7 @@ onUnmounted(() => { if (timer) clearInterval(timer) })
 A child emitting an event AND showing `ElMessage`, while the parent also shows `ElMessage` on the same event = two toasts for one action.
 
 **Rule:** Only one layer owns feedback per action.
+
 - Child component: emit only, no `ElMessage`.
 - Parent composable: show `ElMessage`.
 
