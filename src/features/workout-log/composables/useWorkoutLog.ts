@@ -459,8 +459,8 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
     }
 
     try {
-      // data.sets：undefined 代表不動 sets；null 代表明確清空（沿用，不需要解析）；
-      // 陣列則逐筆解析 exercise_id 後才送出，比照離線分支已經在用的 resolveOnlineExerciseId。
+      // data.sets：undefined 或 null 都代表不動 sets（後端對 null 為 no-op，不是清空，不需要解析）；
+      // 陣列則逐筆解析 exercise_id 後才送出（後端為全量替換），比照離線分支已經在用的 resolveOnlineExerciseId。
       let updatePayload: UpdateWorkoutLogData = data
       if (data.sets) {
         const resolvedSets: CreateWorkoutSetData[] = []
