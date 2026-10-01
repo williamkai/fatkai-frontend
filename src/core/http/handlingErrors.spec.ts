@@ -114,7 +114,6 @@ describe('handleError', () => {
 
   it.each([
     ['AUTH_ACCESS_DENIED', 'warning', '權限不足，無法執行此操作'],
-    ['AUTH_LOCKED', 'warning', '帳號已被鎖定，請聯絡管理員'],
     ['RES_CONFLICT', 'warning', 'Backend message'],
     ['USER_CONFLICT', 'warning', 'Backend message'],
     ['BIZ_RULE_VIOLATION', 'error', 'Backend message'],

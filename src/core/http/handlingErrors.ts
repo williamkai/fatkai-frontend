@@ -46,9 +46,6 @@ export const handleError = (error: AxiosError<ApiResponse>): boolean => {
     case 'AUTH_ACCESS_DENIED':
       ElMessage.warning('權限不足，無法執行此操作')
       break
-    case 'AUTH_LOCKED':
-      ElMessage.warning('帳號已被鎖定，請聯絡管理員')
-      break
     case 'RES_CONFLICT':
     case 'USER_CONFLICT':
       ElMessage.warning(backendMessage)
