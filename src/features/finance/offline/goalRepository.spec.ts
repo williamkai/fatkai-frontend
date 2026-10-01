@@ -213,7 +213,6 @@ describe('listGoals', () => {
   })
 })
 
-
 describe('M-022：帳戶唯一未封存目標的檢查與寫入是同一個 transaction', () => {
   beforeEach(async () => {
     await offlineDb.financeGoalMirror.clear()

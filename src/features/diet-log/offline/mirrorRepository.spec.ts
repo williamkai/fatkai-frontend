@@ -147,7 +147,11 @@ describe('diet-log mirrorRepository', () => {
   })
 
   it('M-003：建立、編輯、刪除各使 localRevision +1；推送期間又被編輯時只帶入身分欄位，保留較新的份數', async () => {
-    const draft = await createDraft({ ...INPUT, foodServerId: null, foodClientUuid: 'food-draft-2' })
+    const draft = await createDraft({
+      ...INPUT,
+      foodServerId: null,
+      foodClientUuid: 'food-draft-2',
+    })
     expect(draft.localRevision).toBe(1)
     const edited = await updateDraft(draft.clientUuid, {
       recordAt: INPUT.recordAt,

@@ -129,8 +129,8 @@ export function markSyncedIfUnchanged(
     { serverId },
     {
       idPatch: { serverId },
-    supersededStatus: (current) =>
-      current.syncStatus === 'pending_delete' ? 'pending_delete' : 'pending_update',
+      supersededStatus: (current) =>
+        current.syncStatus === 'pending_delete' ? 'pending_delete' : 'pending_update',
     },
   )
 }

@@ -374,7 +374,9 @@ describe('createCatalogOfflineStack', () => {
       expect((error as CatalogSyncDisabledError).itemName).toBe(INPUT.name)
       expect(viaNumericId).toBeInstanceOf(CatalogSyncDisabledError)
       expect(mocks.create).not.toHaveBeenCalled()
-      expect((await offlineDb.foodCatalogMirror.get(draft.clientUuid))?.syncStatus).toBe('pending_create')
+      expect((await offlineDb.foodCatalogMirror.get(draft.clientUuid))?.syncStatus).toBe(
+        'pending_create',
+      )
     })
 
     it('M-030：旗標開啟但模組同步開啟、或已有 serverId 時，照常解析；旗標未開時即使同步關閉也維持原行為', async () => {

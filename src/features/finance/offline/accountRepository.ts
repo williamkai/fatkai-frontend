@@ -72,7 +72,7 @@ export function markSyncedIfUnchanged(
     { serverId, pendingClosedAction: null },
     {
       idPatch: { serverId },
-    supersededStatus: () => 'pending_update',
+      supersededStatus: () => 'pending_update',
     },
   )
 }

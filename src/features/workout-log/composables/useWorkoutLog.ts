@@ -368,7 +368,10 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
 
   const createLog = async (input: CreateWorkoutLogData): Promise<boolean> => {
     // 同一次建立的線上送出、離線降級與使用者重試必須共用同一個 client_uuid（L-083、L-091）
-    const data: CreateWorkoutLogData = { ...input, client_uuid: input.client_uuid ?? crypto.randomUUID() }
+    const data: CreateWorkoutLogData = {
+      ...input,
+      client_uuid: input.client_uuid ?? crypto.randomUUID(),
+    }
     if (!workoutSync.shouldUseOnlinePath.value) {
       const ok = await createLocalDraft(data)
       if (ok) ElMessage.success('訓練紀錄已儲存（本機儲存，未同步）')

@@ -3,7 +3,10 @@ import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import { offlineDb } from '@/offline/storage/db'
-import type { BodyMetricMirrorRecord, BodyMetricSyncStatus } from '@/features/body-metric/offline/types'
+import type {
+  BodyMetricMirrorRecord,
+  BodyMetricSyncStatus,
+} from '@/features/body-metric/offline/types'
 import { createMirrorTableHelpers } from './createMirrorTableHelpers'
 
 const helpers = createMirrorTableHelpers<BodyMetricMirrorRecord, BodyMetricSyncStatus>(
@@ -66,8 +69,16 @@ describe('createMirrorTableHelpers：localRevision compare-and-set', () => {
       const first = (await helpers.beginMutation('c-1'))!
       const second = (await helpers.beginMutation('c-1'))!
 
-      const secondOutcome = await helpers.applyIfCurrent('c-1', second, row({ serverId: 9, weight: 68 }))
-      const firstOutcome = await helpers.applyIfCurrent('c-1', first, row({ serverId: 9, weight: 71 }))
+      const secondOutcome = await helpers.applyIfCurrent(
+        'c-1',
+        second,
+        row({ serverId: 9, weight: 68 }),
+      )
+      const firstOutcome = await helpers.applyIfCurrent(
+        'c-1',
+        first,
+        row({ serverId: 9, weight: 71 }),
+      )
 
       expect(secondOutcome).toBe('applied')
       expect(firstOutcome).toBe('superseded')
@@ -79,7 +90,11 @@ describe('createMirrorTableHelpers：localRevision compare-and-set', () => {
       const revision = (await helpers.beginMutation('c-1'))!
       await helpers.removeRecord('c-1')
 
-      const outcome = await helpers.applyIfCurrent('c-1', revision, row({ serverId: 9, weight: 69 }))
+      const outcome = await helpers.applyIfCurrent(
+        'c-1',
+        revision,
+        row({ serverId: 9, weight: 69 }),
+      )
 
       expect(outcome).toBe('gone')
       expect(await offlineDb.bodyMetricMirror.get('c-1')).toBeUndefined()
@@ -97,7 +112,11 @@ describe('createMirrorTableHelpers：localRevision compare-and-set', () => {
       const pushed = row({ localRevision: 3 })
       await offlineDb.bodyMetricMirror.put(pushed)
 
-      const outcome = await helpers.markSyncedIfRevisionUnchanged(pushed, { serverId: 55, bmr: 1600 }, options)
+      const outcome = await helpers.markSyncedIfRevisionUnchanged(
+        pushed,
+        { serverId: 55, bmr: 1600 },
+        options,
+      )
 
       expect(outcome).toBe('applied')
       expect(await offlineDb.bodyMetricMirror.get('c-1')).toMatchObject({
@@ -112,7 +131,11 @@ describe('createMirrorTableHelpers：localRevision compare-and-set', () => {
       const pushed = row({ localRevision: 3, weight: 70 })
       await offlineDb.bodyMetricMirror.put({ ...pushed, weight: 66, localRevision: 4 }) // 推送中的新編輯
 
-      const outcome = await helpers.markSyncedIfRevisionUnchanged(pushed, { serverId: 55, bmr: 1600 }, options)
+      const outcome = await helpers.markSyncedIfRevisionUnchanged(
+        pushed,
+        { serverId: 55, bmr: 1600 },
+        options,
+      )
 
       expect(outcome).toBe('superseded')
       expect(await offlineDb.bodyMetricMirror.get('c-1')).toMatchObject({
@@ -126,7 +149,11 @@ describe('createMirrorTableHelpers：localRevision compare-and-set', () => {
 
     it('推送期間使用者刪除（已 serverId 的列被標 pending_delete）：保留刪除意圖', async () => {
       const pushed = row({ serverId: 55, localRevision: 3, syncStatus: 'pending_update' })
-      await offlineDb.bodyMetricMirror.put({ ...pushed, syncStatus: 'pending_delete', localRevision: 4 })
+      await offlineDb.bodyMetricMirror.put({
+        ...pushed,
+        syncStatus: 'pending_delete',
+        localRevision: 4,
+      })
 
       const outcome = await helpers.markSyncedIfRevisionUnchanged(pushed, { bmr: 1600 }, options)
 

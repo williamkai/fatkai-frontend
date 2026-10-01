@@ -57,10 +57,10 @@ export interface MirrorTableHelpers<T, S extends string> {
   ) => Promise<ApplyItemOutcome>
 }
 
-export function createMirrorTableHelpers<T extends { syncStatus: S } & RevisionedRow, S extends string>(
-  table: Table<T, string>,
-  syncedStatus: S,
-): MirrorTableHelpers<T, S> {
+export function createMirrorTableHelpers<
+  T extends { syncStatus: S } & RevisionedRow,
+  S extends string,
+>(table: Table<T, string>, syncedStatus: S): MirrorTableHelpers<T, S> {
   return {
     listPending: () => table.where('syncStatus').notEqual(syncedStatus).toArray(),
     setStatus: async (clientUuid, syncStatus) => {

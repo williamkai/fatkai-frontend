@@ -124,7 +124,11 @@ describe('useFinanceAccountPageFlow', () => {
     const state = createFlow([parentA, parentB])
     state.openPartition(parentA)
 
-    const submitting = state.handlePartitionSubmit({ name: '子帳 A', note: '', allocateAmount: '0' })
+    const submitting = state.handlePartitionSubmit({
+      name: '子帳 A',
+      note: '',
+      allocateAmount: '0',
+    })
     state.showPartitionDialog.value = false
     state.openPartition(parentB)
     deferred.resolve(true)

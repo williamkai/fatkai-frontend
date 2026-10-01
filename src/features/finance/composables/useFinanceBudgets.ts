@@ -425,7 +425,11 @@ export function useFinanceBudgets(options?: UseFinanceBudgetsOptions): UseFinanc
       ElMessage.success('預算更新成功')
       if (accessMode.shouldReadLocalMirror.value) {
         await writeMirrorAfterRemoteSuccess(async () =>
-          applyOnlineResponse(budgetMirrorTable, mutation, await toBudgetMirrorRecord(response.data)),
+          applyOnlineResponse(
+            budgetMirrorTable,
+            mutation,
+            await toBudgetMirrorRecord(response.data),
+          ),
         )
       } else {
         await fetchData()

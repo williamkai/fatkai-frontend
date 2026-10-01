@@ -246,7 +246,9 @@ describe('Finance localRevision compare-and-set', () => {
         syncStatus: 'pending_update',
       })
       await deleteTransaction(draft.clientUuid)
-      expect((await offlineDb.financeTransactionMirror.get(draft.clientUuid))?.localRevision).toBe(3)
+      expect((await offlineDb.financeTransactionMirror.get(draft.clientUuid))?.localRevision).toBe(
+        3,
+      )
     })
   })
 })

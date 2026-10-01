@@ -373,7 +373,12 @@ describe('useDietLog', () => {
 
     await state.createBatchLog({
       items: [
-        { food_item_id: 10, serving_count: 1, meal_type: 'breakfast', client_uuid: 'basket-uuid-1' },
+        {
+          food_item_id: 10,
+          serving_count: 1,
+          meal_type: 'breakfast',
+          client_uuid: 'basket-uuid-1',
+        },
         { food_item_id: 10, serving_count: 2, meal_type: 'breakfast' },
       ],
     })

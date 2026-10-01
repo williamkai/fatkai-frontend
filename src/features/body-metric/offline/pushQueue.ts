@@ -5,7 +5,12 @@
 import { AppError, isServerUnreachable } from '@/core/http/errors'
 
 import { bodyMetricAPI } from '../api'
-import { listPending, markSyncedIfUnchanged, removeRecord, setDraftStatus } from './mirrorRepository'
+import {
+  listPending,
+  markSyncedIfUnchanged,
+  removeRecord,
+  setDraftStatus,
+} from './mirrorRepository'
 import type { BodyMetricItem } from '../types'
 import type { BodyMetricMirrorRecord } from './types'
 import type { BodyMetricServerValues } from './mirrorRepository'

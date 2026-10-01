@@ -331,7 +331,13 @@ describe('useNoteComments', () => {
     mocks.commentList.mockImplementation(async () => {
       MockWebSocket.instances[0]!.triggerMessage({
         event: 'comment_updated',
-        data: { id: 99, note_id: 10, content: 'x', is_deleted: false, updated_at: '2026-08-02T00:00:00Z' },
+        data: {
+          id: 99,
+          note_id: 10,
+          content: 'x',
+          is_deleted: false,
+          updated_at: '2026-08-02T00:00:00Z',
+        },
       })
       return { result: true, data: { items: snapshot, total: 1 } }
     })

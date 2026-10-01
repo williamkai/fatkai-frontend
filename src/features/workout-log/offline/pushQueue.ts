@@ -8,7 +8,12 @@ import { CatalogSyncDisabledError } from '@/offline/mirror/catalogSyncDisabledEr
 import { workoutLogAPI } from '../api'
 import type { CreateWorkoutSetData } from '../types'
 import { normalizeRpe } from '../utils/normalizeRpe'
-import { listPending, markSyncedIfUnchanged, removeRecord, setDraftStatus } from './mirrorRepository'
+import {
+  listPending,
+  markSyncedIfUnchanged,
+  removeRecord,
+  setDraftStatus,
+} from './mirrorRepository'
 import type { OfflineWorkoutSessionInput, WorkoutSessionMirrorRecord } from './types'
 
 export type WorkoutLogPushOutcome = 'ok' | 'skip' | 'network-down'
@@ -178,7 +183,10 @@ export async function pushWorkoutLogDraft(
 
 /** 依序推送所有待送出的草稿；遇到斷線就整批中止，其餘留給下次同步重試。回傳是否曾遇到斷線，
  *  供呼叫端判斷要不要跳過緊接著注定失敗的 pull。 */
-export async function pushAllPendingWorkoutLogs(): Promise<{ networkDown: boolean; notice?: string }> {
+export async function pushAllPendingWorkoutLogs(): Promise<{
+  networkDown: boolean
+  notice?: string
+}> {
   const pending = await listPending()
   const blockedNames = new Set<string>()
   for (const draft of pending) {

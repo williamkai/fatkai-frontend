@@ -2,7 +2,10 @@ import 'fake-indexeddb/auto'
 
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import type { BodyMetricMirrorRecord, BodyMetricSyncStatus } from '@/features/body-metric/offline/types'
+import type {
+  BodyMetricMirrorRecord,
+  BodyMetricSyncStatus,
+} from '@/features/body-metric/offline/types'
 import { offlineDb } from '@/offline/storage/db'
 import { createMirrorTableHelpers } from './createMirrorTableHelpers'
 import { applyOnlineResponse, beginOnlineMutation } from './onlineMutation'

@@ -369,7 +369,10 @@ export function createCatalogOfflineStack<
     const record = await getByClientUuid(clientUuid)
     if (record && record.serverId == null && !isDependencyPushAllowed()) {
       const name = (record as { name?: unknown }).name
-      throw new CatalogSyncDisabledError(config.module, typeof name === 'string' ? name : '未命名項目')
+      throw new CatalogSyncDisabledError(
+        config.module,
+        typeof name === 'string' ? name : '未命名項目',
+      )
     }
     return resolveServerIdByClientUuid(clientUuid, getByClientUuid, pushDraftOrThrowIfUnreachable)
   }

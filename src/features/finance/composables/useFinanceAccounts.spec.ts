@@ -371,7 +371,9 @@ describe('useFinanceAccounts（已同步 + 本地優先讀取偏好開啟，例�
       result: true,
       data: createFinanceAccount({ id: 9, client_uuid: 'server-created-2' }),
     })
-    vi.spyOn(offlineDb.financeAccountMirror, 'put').mockRejectedValueOnce(new Error('QuotaExceeded'))
+    vi.spyOn(offlineDb.financeAccountMirror, 'put').mockRejectedValueOnce(
+      new Error('QuotaExceeded'),
+    )
     vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     const { state, unmount } = mountFinanceAccounts()
 
@@ -476,7 +478,9 @@ describe('useFinanceAccounts（已同步 + 本地優先讀取偏好開啟，例�
       await expect(state.closeAccount(localIdFromClientUuid('c-9'))).resolves.toBe(true)
       expect(mocks.syncGoalFromServer).toHaveBeenCalledTimes(1)
 
-      await offlineDb.financeAccountMirror.put(accountMirrorRow({ clientUuid: 'c-10', serverId: 10 }))
+      await offlineDb.financeAccountMirror.put(
+        accountMirrorRow({ clientUuid: 'c-10', serverId: 10 }),
+      )
       mocks.syncGoalFromServer.mockRejectedValueOnce(new Error('goal sync down'))
       await expect(state.closeAccount(localIdFromClientUuid('c-10'))).resolves.toBe(true)
       unmount()
@@ -696,7 +700,9 @@ describe('useFinanceAccounts（Local-Only 模式）', () => {
       syncStatus: 'pending_create',
     })
     const { state, unmount } = mountFinanceAccounts([], true)
-    vi.spyOn(offlineDb.financeGoalMirror, 'delete').mockRejectedValueOnce(new Error('QuotaExceeded'))
+    vi.spyOn(offlineDb.financeGoalMirror, 'delete').mockRejectedValueOnce(
+      new Error('QuotaExceeded'),
+    )
 
     await expect(state.closeAccount(localIdFromClientUuid('c-1'))).rejects.toThrow('QuotaExceeded')
 

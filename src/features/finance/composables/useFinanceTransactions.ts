@@ -178,8 +178,7 @@ async function refreshAccountBalance(accountId: number): Promise<void> {
       } else {
         await upsertAccountFromServer(account)
       }
-    }
-    else {
+    } else {
       throw new Error(res.message || '帳戶餘額查詢失敗')
     }
   } catch (error) {
