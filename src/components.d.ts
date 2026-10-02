@@ -24,6 +24,7 @@ declare module 'vue' {
     AdminModuleAudit: typeof import('./features/admin/components/AdminModuleAudit.vue')['default']
     AdminModuleSetting: typeof import('./features/admin/components/AdminModuleSetting.vue')['default']
     AdminNotePublicList: typeof import('./features/admin/components/AdminNotePublicList.vue')['default']
+    AdminNoteReviewDetailDialog: typeof import('./features/admin/components/AdminNoteReviewDetailDialog.vue')['default']
     AdminNoteReviewQueue: typeof import('./features/admin/components/AdminNoteReviewQueue.vue')['default']
     AnalyticsModuleTabs: typeof import('./features/analytics/components/shared/AnalyticsModuleTabs.vue')['default']
     AnalyticsSegmentedControl: typeof import('./features/analytics/components/AnalyticsSegmentedControl.vue')['default']

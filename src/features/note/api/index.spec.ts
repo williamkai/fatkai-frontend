@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { SystemModuleCode } from '@/core/types'
 import type { NoteCreate, NotePublicQueryParams, NoteQueryParams, NoteUpdate } from '../types'
 import { noteAPI } from './index'
 
@@ -70,5 +71,17 @@ describe('noteAPI', () => {
 
     expect(mocks.get).toHaveBeenCalledWith('/v1/notes/public/', { params })
     expect(mocks.get).toHaveBeenCalledWith('/v1/notes/public/12')
+  })
+
+  it('publicGuides 以 type 查詢導覽文章 endpoint', () => {
+    noteAPI.publicGuides(SystemModuleCode.DIET_LOG)
+    noteAPI.publicGuides('OVERVIEW')
+
+    expect(mocks.get).toHaveBeenNthCalledWith(1, '/v1/notes/public/guides', {
+      params: { type: 'DIET_LOG' },
+    })
+    expect(mocks.get).toHaveBeenNthCalledWith(2, '/v1/notes/public/guides', {
+      params: { type: 'OVERVIEW' },
+    })
   })
 })

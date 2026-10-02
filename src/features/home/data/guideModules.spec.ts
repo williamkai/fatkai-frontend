@@ -11,11 +11,22 @@ import {
 } from './guideModules'
 
 describe('guideModules', () => {
-  it('模組代碼唯一且每個首頁項目都有圖示、分類、入口與指南連結', () => {
+  it('涵蓋所有系統模組且代碼唯一，每個項目都有圖示、分類與簡介', () => {
     const codes = GUIDE_MODULES.map(({ code }) => code)
 
     expect(new Set(codes).size).toBe(codes.length)
-    expect(codes).toEqual([
+    expect([...codes].sort()).toEqual(Object.values(SystemModuleCode).sort())
+    GUIDE_MODULES.forEach((module) => {
+      expect(GUIDE_MODULE_ICONS[module.code]).toMatch(/^\/images\//)
+      expect(GUIDE_MODULE_CATEGORY_LABEL[module.category]).toBeTruthy()
+      expect(module.summary).toBeTruthy()
+    })
+  })
+
+  it('手寫過說明的模組排在最前面且保留原順序，其餘模組自動補在後面', () => {
+    const codes = GUIDE_MODULES.map(({ code }) => code)
+
+    expect(codes.slice(0, 6)).toEqual([
       SystemModuleCode.DIET_LOG,
       SystemModuleCode.FOOD_LIB,
       SystemModuleCode.EXERCISE_LIB,
@@ -23,11 +34,15 @@ describe('guideModules', () => {
       SystemModuleCode.BODY_METRIC,
       SystemModuleCode.NOTE,
     ])
-    GUIDE_MODULES.forEach((module) => {
-      expect(GUIDE_MODULE_ICONS[module.code]).toMatch(/^\/images\//)
-      expect(GUIDE_MODULE_CATEGORY_LABEL[module.category]).toBeTruthy()
+    const finance = GUIDE_MODULES.find(({ code }) => code === SystemModuleCode.FINANCE)
+    expect(finance).toMatchObject({ category: 'other', routePath: null, bullets: [] })
+    expect(finance?.guideLink).toBeUndefined()
+  })
+
+  it('手寫過說明的模組都有入口與指南連結', () => {
+    GUIDE_MODULES.slice(0, 6).forEach((module) => {
       expect(module.routePath).toMatch(/^\//)
-      expect(module.guideLink.name).toBeTruthy()
+      expect(module.guideLink?.name).toBeTruthy()
       expect(module.bullets.length).toBeGreaterThan(0)
     })
   })

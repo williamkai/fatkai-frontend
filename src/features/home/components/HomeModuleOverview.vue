@@ -1,11 +1,15 @@
 <script setup lang="ts">
 import { MODULE_NAME_MAP } from '@/config/modules'
+import type { SystemModuleCode } from '@/core/types'
+import type { RouteLocationRaw } from 'vue-router'
 import {
   GUIDE_MODULES,
   GUIDE_MODULE_CATEGORY_LABEL,
   GUIDE_MODULE_ICONS,
   type GuideModuleCategory,
 } from '../data/guideModules'
+
+const { isNavigating, navigateToGuide } = useGuideNavigation()
 
 const CATEGORY_ORDER: GuideModuleCategory[] = ['records', 'libraries', 'other']
 
@@ -29,6 +33,17 @@ const moduleSections = computed(() =>
     })),
   })),
 )
+
+/** 左鍵點擊才查導覽文章再轉跳；帶修飾鍵（新分頁等）時交給瀏覽器，走 href 備援（有寫死指南頁就是該頁，否則是總指南） */
+const handleCardClick = (
+  event: MouseEvent,
+  code: SystemModuleCode,
+  fallback: RouteLocationRaw | null,
+): void => {
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+  event.preventDefault()
+  void navigateToGuide(code, fallback)
+}
 </script>
 
 <template>
@@ -76,41 +91,45 @@ const moduleSections = computed(() =>
 
         <ul class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
           <li v-for="row in block.items" :key="row.code">
-            <RouterLink
-              :to="row.guideLink"
-              :aria-label="`${row.title}：前往指南`"
-              class="group h-full flex flex-col p-6 gap-3 bg-white dark:bg-zinc-900/80 rounded-3xl border border-gray-100 dark:border-zinc-800 shadow-sm hover:shadow-xl hover:-translate-y-1 hover:border-indigo-200 dark:hover:border-indigo-900 transition-all duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500"
-            >
-              <div class="flex items-start gap-4">
-                <img
-                  :src="row.icon"
-                  alt=""
-                  class="w-10 h-10 sm:w-11 sm:h-11 shrink-0 object-contain"
-                  width="44"
-                  height="44"
-                  aria-hidden="true"
-                />
-                <div class="min-w-0">
-                  <h4 class="text-base font-bold text-gray-950 dark:text-white leading-snug">
-                    {{ row.title }}
-                  </h4>
-                  <p
-                    class="text-sm text-gray-600 dark:text-gray-400 mt-2 leading-relaxed line-clamp-3"
-                  >
-                    {{ row.summary }}
-                  </p>
-                </div>
-              </div>
-              <div
-                class="mt-auto pt-4 flex justify-end border-t border-gray-50 dark:border-zinc-800/50"
-                aria-hidden="true"
+            <RouterLink v-slot="{ href }" :to="row.guideLink ?? { name: 'Guide' }" custom>
+              <a
+                :href="href"
+                :aria-label="`${row.title}：前往指南`"
+                :aria-busy="isNavigating"
+                class="group h-full flex flex-col p-6 gap-3 bg-white dark:bg-zinc-900/80 rounded-3xl border border-gray-100 dark:border-zinc-800 shadow-sm hover:shadow-xl hover:-translate-y-1 hover:border-indigo-200 dark:hover:border-indigo-900 transition-all duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500"
+                @click="handleCardClick($event, row.code, row.guideLink ?? null)"
               >
-                <span
-                  class="text-xs sm:text-sm font-semibold text-gray-500 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors"
+                <div class="flex items-start gap-4">
+                  <img
+                    :src="row.icon"
+                    alt=""
+                    class="w-10 h-10 sm:w-11 sm:h-11 shrink-0 object-contain"
+                    width="44"
+                    height="44"
+                    aria-hidden="true"
+                  />
+                  <div class="min-w-0">
+                    <h4 class="text-base font-bold text-gray-950 dark:text-white leading-snug">
+                      {{ row.title }}
+                    </h4>
+                    <p
+                      class="text-sm text-gray-600 dark:text-gray-400 mt-2 leading-relaxed line-clamp-3"
+                    >
+                      {{ row.summary }}
+                    </p>
+                  </div>
+                </div>
+                <div
+                  class="mt-auto pt-4 flex justify-end border-t border-gray-50 dark:border-zinc-800/50"
+                  aria-hidden="true"
                 >
-                  前往指南 →
-                </span>
-              </div>
+                  <span
+                    class="text-xs sm:text-sm font-semibold text-gray-500 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors"
+                  >
+                    前往指南 →
+                  </span>
+                </div>
+              </a>
             </RouterLink>
           </li>
         </ul>

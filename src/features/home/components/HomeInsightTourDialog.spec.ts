@@ -1,9 +1,25 @@
 import { mount, RouterLinkStub } from '@vue/test-utils'
-import { defineComponent, h } from 'vue'
-import { describe, expect, it } from 'vitest'
+import { defineComponent, h, ref } from 'vue'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { createPublicNoteRead } from '@/features/note/test/fixtures'
+import type { NotePublicRead } from '@/features/note/types'
 
 import type { DataInsight } from '../data/insightTours'
 import HomeInsightTourDialog from './HomeInsightTourDialog.vue'
+
+const guideMocks = vi.hoisted(() => ({
+  loadGuideNotes: vi.fn(),
+}))
+const guideNotes = ref<NotePublicRead[]>([])
+
+vi.mock('@/features/note/composables/usePublicGuideNotes', () => ({
+  usePublicGuideNotes: () => ({
+    guideNotes,
+    isLoading: ref(false),
+    loadGuideNotes: guideMocks.loadGuideNotes,
+  }),
+}))
 
 const DialogStub = defineComponent({
   props: { modelValue: { type: Boolean, required: true } },
@@ -50,6 +66,11 @@ const clickNext = async (wrapper: ReturnType<typeof mountDialog>): Promise<void>
 }
 
 describe('HomeInsightTourDialog', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    guideNotes.value = []
+  })
+
   it('從第一步開始，下一步切換內容，沒有截圖時顯示佔位', async () => {
     const wrapper = mountDialog(insight())
 
@@ -111,5 +132,42 @@ describe('HomeInsightTourDialog', () => {
 
     expect(wrapper.findComponent(RouterLinkStub).exists()).toBe(false)
     expect(wrapper.text()).toContain('完整指南撰寫中')
+  })
+
+  it('開啟彈窗時依 guideType 載入導覽文章，沒有 guideType 則不載入', async () => {
+    const wrapper = mount(HomeInsightTourDialog, {
+      props: { visible: false, insight: { ...insight(), guideType: 'WEIGHT_ENERGY_ANALYSIS' } },
+      global: { stubs: { ElDialog: DialogStub, ElImage: ImageStub, ElIcon: true } },
+    })
+    expect(guideMocks.loadGuideNotes).not.toHaveBeenCalled()
+
+    await wrapper.setProps({ visible: true })
+    expect(guideMocks.loadGuideNotes).toHaveBeenCalledWith('WEIGHT_ENERGY_ANALYSIS')
+
+    await wrapper.setProps({ visible: false, insight: insight() })
+    await wrapper.setProps({ visible: true })
+    expect(guideMocks.loadGuideNotes).toHaveBeenCalledTimes(1)
+  })
+
+  it('最後一步有導覽文章時轉跳第一篇文章，優先於 guideRoute', async () => {
+    guideNotes.value = [createPublicNoteRead({ id: 31 }), createPublicNoteRead({ id: 32 })]
+    const wrapper = mountDialog(insight({ name: 'guide-diet' }))
+    await clickNext(wrapper)
+
+    expect(wrapper.getComponent(RouterLinkStub).props('to')).toEqual({
+      name: 'PublicNoteDetail',
+      params: { id: 31 },
+    })
+  })
+
+  it('沒有 guideRoute 但有導覽文章時仍顯示完整指南連結', async () => {
+    guideNotes.value = [createPublicNoteRead({ id: 31 })]
+    const wrapper = mountDialog(insight())
+    await clickNext(wrapper)
+
+    expect(wrapper.getComponent(RouterLinkStub).props('to')).toEqual({
+      name: 'PublicNoteDetail',
+      params: { id: 31 },
+    })
   })
 })

@@ -1,3 +1,5 @@
+import type { SystemModuleCode } from '@/core/types'
+
 /** 使用者可寫入的可見性；對齊後端 NoteCreate/NoteUpdate 的 Literal["private","public"]。 */
 export type NoteVisibility = 'private' | 'public'
 
@@ -86,6 +88,19 @@ export interface NotePublicRead {
   updated_at: string
   images: NotePublicFileRead[]
 }
+
+/**
+ * 情境導覽主題（跨模組的使用情境）；對齊後端 app/use_cases/note/constants.py 的 GuideTopic，
+ * 新增值時兩邊同步。值不得與 SystemModuleCode 撞名。
+ */
+export type NoteGuideTopic =
+  | 'OVERVIEW'
+  | 'WEIGHT_ENERGY_ANALYSIS'
+  | 'WORKOUT_PROGRESS'
+  | 'SPENDING_ANALYSIS'
+
+/** 公開導覽文章類型：模組說明（系統模組代碼）或情境導覽（主題）；對齊後端 NoteGuideParams.type */
+export type NoteGuideType = SystemModuleCode | NoteGuideTopic
 
 export interface NotePublicQueryParams {
   keyword?: string

@@ -7,6 +7,7 @@ import type {
   CommentThreadRead,
   CommentUpdate,
   NoteCreate,
+  NoteGuideType,
   NoteListRead,
   NotePublicListRead,
   NotePublicQueryParams,
@@ -43,6 +44,11 @@ export const noteAPI = {
 
   publicGetById: (id: number) => {
     return request.get<NotePublicRead>(`/v1/notes/public/${id}`)
+  },
+
+  /** 站方撰寫的公開導覽文章；該類型尚無文章時回空陣列（非 404） */
+  publicGuides: (type: NoteGuideType) => {
+    return request.get<NotePublicRead[]>('/v1/notes/public/guides', { params: { type } })
   },
 }
 
