@@ -17,15 +17,19 @@ export interface GuideModuleEntry {
   summary: string
   bullets: readonly string[]
   category: GuideModuleCategory
-  guideLink: { name: string; hash?: string }
+  /** 前端寫死的指南頁；缺省表示尚無寫死內容，只能依賴後端導覽文章 */
+  guideLink?: { name: string; hash?: string }
 }
+
+/** 手寫的補充資料：除 code 外全部選填，沒補的欄位使用預設值（見 GUIDE_MODULES） */
+type GuideModuleDetail = Pick<GuideModuleEntry, 'code'> & Partial<Omit<GuideModuleEntry, 'code'>>
+
+const DEFAULT_GUIDE_MODULE_SUMMARY = '這個模組的導覽介紹還在撰寫中。'
 
 /**
  * 首頁／指南卡片用圖示（與 MODULE_NAME_MAP 分開，僅供視覺區隔）。
- * FINANCE 暫沿用 FILES 圖示、GUIDE_MODULES 暫缺 FINANCE／FILES／CHAT 條目：
- * 刻意延後，待首頁導覽改版時一併補上專屬圖示與指南內容，非遺漏。CHAT 只用於
- * 「建立聊天室」這個動作（見 config/modules.ts），不是進頁門檻，跟其他
- * 條目性質不同，不放進本頁指南清單。
+ * FINANCE 暫沿用 FILES 圖示，待補專屬圖示。GUIDE_MODULES 由 SystemModuleCode 自動產生
+ * （含 CHAT；CHAT 只用於「建立聊天室」這個動作而非進頁門檻，導覽說明由後端導覽文章提供）。
  */
 export const GUIDE_MODULE_ICONS: Record<SystemModuleCode, string> = {
   [SystemModuleCode.DIET_LOG]: '/images/diet/bento.png',
@@ -35,14 +39,17 @@ export const GUIDE_MODULE_ICONS: Record<SystemModuleCode, string> = {
   [SystemModuleCode.EXERCISE_LIB]: '/images/library/ExerciseLib.png',
   [SystemModuleCode.NOTE]: '/images/note/note.png',
   [SystemModuleCode.FILES]: '/images/file/file.png',
-  [SystemModuleCode.FINANCE]: '/images/file/file.png',
+  [SystemModuleCode.FINANCE]: '/images/finance/transactions.png',
   [SystemModuleCode.CHAT]: '/images/chat/chat.png',
   [SystemModuleCode.DATE_INVITE]: '/images/date/date.png',
   [SystemModuleCode.IMAGE_TOON]: '/images/Image-conversion/changer.png',
 }
 
-/** 網站功能指南：各模組說明（顯示名稱請用 MODULE_NAME_MAP[code]） */
-export const GUIDE_MODULES: readonly GuideModuleEntry[] = [
+/**
+ * 各模組手寫的說明資料（顯示名稱請用 MODULE_NAME_MAP[code]）。
+ * 只列有內容可補的模組，順序即首頁各分類內的顯示順序；其餘模組由 GUIDE_MODULES 自動補上。
+ */
+const GUIDE_MODULE_DETAILS: readonly GuideModuleDetail[] = [
   {
     code: SystemModuleCode.DIET_LOG,
     routePath: '/diet-log',
@@ -100,7 +107,36 @@ export const GUIDE_MODULES: readonly GuideModuleEntry[] = [
     ],
     guideLink: { name: 'guide-note' },
   },
+  {
+    code: SystemModuleCode.FILES,
+    category: 'other',
+    summary: '圖片上傳與保存；目前主要供筆記內文貼圖使用，獨立的檔案管理介面尚未全面開放。',
+    guideLink: { name: 'guide-file' },
+  },
 ]
+
+/**
+ * 網站功能指南：所有系統模組（顯示名稱請用 MODULE_NAME_MAP[code]）。
+ * 由 SystemModuleCode 自動產生，新增模組時卡片自動出現；手寫資料見 GUIDE_MODULE_DETAILS，
+ * 沒補的模組歸「其他工具」並顯示預設簡介，導覽內容改由後端公開導覽文章提供。
+ */
+export const GUIDE_MODULES: readonly GuideModuleEntry[] = (() => {
+  const detailedCodes = GUIDE_MODULE_DETAILS.map(({ code }) => code)
+  const remainingCodes = Object.values(SystemModuleCode).filter(
+    (code) => !detailedCodes.includes(code),
+  )
+  return [...detailedCodes, ...remainingCodes].map((code) => {
+    const detail = GUIDE_MODULE_DETAILS.find((item) => item.code === code)
+    return {
+      routePath: null,
+      summary: DEFAULT_GUIDE_MODULE_SUMMARY,
+      bullets: [],
+      category: 'other',
+      ...detail,
+      code,
+    }
+  })
+})()
 
 /** 側欄「其他指南」：跨頁切換（不參與捲動索引，與本頁目錄分開） */
 export const guideHubLinks: readonly { text: string; path: string }[] = [

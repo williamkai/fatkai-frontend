@@ -50,6 +50,7 @@ declare global {
   const mapStores: typeof import('pinia').mapStores
   const mapWritableState: typeof import('pinia').mapWritableState
   const markRaw: typeof import('vue').markRaw
+  const mirrorAccountToItem: typeof import('./features/finance/composables/useFinanceAccounts').mirrorAccountToItem
   const mirrorToItem: typeof import('./features/finance/composables/useFinanceGoals').mirrorToItem
   const mirrorToSummary: typeof import('./features/finance/composables/useFinanceBudgets').mirrorToSummary
   const nextTick: typeof import('vue').nextTick
@@ -83,6 +84,7 @@ declare global {
   const refreshTokenIfSessionDriftedOnUserDetail: typeof import('./features/user/composables/userDetailSession').refreshTokenIfSessionDriftedOnUserDetail
   const resolveComponent: typeof import('vue').resolveComponent
   const resolveDietSearchKeywords: typeof import('./features/user/composables/userPreferencesSession').resolveDietSearchKeywords
+  const resolveGuideTarget: typeof import('./features/home/composables/useGuideNavigation').resolveGuideTarget
   const resolveNoteTagShortcuts: typeof import('./features/user/composables/userPreferencesSession').resolveNoteTagShortcuts
   const setActivePinia: typeof import('pinia').setActivePinia
   const setMapStoreSuffix: typeof import('pinia').setMapStoreSuffix
@@ -134,6 +136,7 @@ declare global {
   const useCatalogUploadPermission: typeof import('./composables/useCatalogUploadPermission').useCatalogUploadPermission
   const useChatRoom: typeof import('./features/chat/composables/useChatRoom').useChatRoom
   const useChatRoomList: typeof import('./features/chat/composables/useChatRoomList').useChatRoomList
+  const useCrossTabIdentityGuard: typeof import('./composables/useCrossTabIdentityGuard').useCrossTabIdentityGuard
   const useCssModule: typeof import('vue').useCssModule
   const useCssVars: typeof import('vue').useCssVars
   const useDateInviteDetail: typeof import('./features/date-invite/composables/useDateInviteDetail').useDateInviteDetail
@@ -178,7 +181,9 @@ declare global {
   const useFoodImageUpload: typeof import('./features/food-library/composables/useFoodImageUpload').useFoodImageUpload
   const useFoodLibraryPage: typeof import('./features/food-library/composables/useFoodLibraryPage').useFoodLibraryPage
   const useFoodList: typeof import('./features/food-library/composables/useFoodList').useFoodList
+  const useFormFieldErrors: typeof import('./features/finance/composables/useFormFieldErrors').useFormFieldErrors
   const useGoogleCallbackFlow: typeof import('./features/auth/composables/useGoogleCallbackFlow').useGoogleCallbackFlow
+  const useGuideNavigation: typeof import('./features/home/composables/useGuideNavigation').useGuideNavigation
   const useGuidePageFlow: typeof import('./features/home/composables/useGuidePageFlow').useGuidePageFlow
   const useHomeHubSections: typeof import('./features/home/composables/useHomeHubSections').useHomeHubSections
   const useId: typeof import('vue').useId
@@ -207,6 +212,7 @@ declare global {
   const useOnboardingBodyStep: typeof import('./features/onboarding/composables/useOnboardingWizard').useOnboardingBodyStep
   const useOnboardingProfileWizard: typeof import('./features/onboarding/composables/useOnboardingWizard').useOnboardingProfileWizard
   const usePersonLifeStats: typeof import('./features/life-calculator/composables/usePersonLifeStats').usePersonLifeStats
+  const usePublicGuideNotes: typeof import('./features/note/composables/usePublicGuideNotes').usePublicGuideNotes
   const usePublicNote: typeof import('./features/note/composables/usePublicNote').usePublicNote
   const usePublicNoteDetailPageFlow: typeof import('./features/note/composables/usePublicNoteDetailPageFlow').usePublicNoteDetailPageFlow
   const usePublicNoteList: typeof import('./features/note/composables/usePublicNoteList').usePublicNoteList
@@ -437,13 +443,19 @@ declare global {
   export type { UseChatRoomListReturn } from './features/chat/composables/useChatRoomList'
   import('./features/chat/composables/useChatRoomList')
   // @ts-ignore
-  export type { UseDateInviteDetailReturn } from './features/date-invite/composables/useDateInviteDetail'
+  export type {
+    UseDateInviteDetailReturn,
+    FinalizeFormState,
+  } from './features/date-invite/composables/useDateInviteDetail'
   import('./features/date-invite/composables/useDateInviteDetail')
   // @ts-ignore
   export type { UseDateInviteEditorReturn } from './features/date-invite/composables/useDateInviteEditor'
   import('./features/date-invite/composables/useDateInviteEditor')
   // @ts-ignore
-  export type { UseDateInviteGuestViewReturn } from './features/date-invite/composables/useDateInviteGuestView'
+  export type {
+    GuestAttendForm,
+    UseDateInviteGuestViewReturn,
+  } from './features/date-invite/composables/useDateInviteGuestView'
   import('./features/date-invite/composables/useDateInviteGuestView')
   // @ts-ignore
   export type { UseDateInviteListReturn } from './features/date-invite/composables/useDateInviteList'
@@ -571,6 +583,12 @@ declare global {
   import('./features/finance/composables/useFinanceTransactions')
   // @ts-ignore
   export type {
+    FormFieldA11yAttrs,
+    UseFormFieldErrorsReturn,
+  } from './features/finance/composables/useFormFieldErrors'
+  import('./features/finance/composables/useFormFieldErrors')
+  // @ts-ignore
+  export type {
     UseMirrorSyncLocalOnlyConfig,
     UseMirrorSyncLocalOnlyReturn,
     MirrorSyncRecord,
@@ -591,6 +609,9 @@ declare global {
     UseFoodListReturn,
   } from './features/food-library/composables/useFoodList'
   import('./features/food-library/composables/useFoodList')
+  // @ts-ignore
+  export type { UseGuideNavigationReturn } from './features/home/composables/useGuideNavigation'
+  import('./features/home/composables/useGuideNavigation')
   // @ts-ignore
   export type { UseGuidePageFlowReturn } from './features/home/composables/useGuidePageFlow'
   import('./features/home/composables/useGuidePageFlow')
@@ -660,6 +681,12 @@ declare global {
   // @ts-ignore
   export type { UseNoteUploadReturn } from './features/note/composables/useNoteUpload'
   import('./features/note/composables/useNoteUpload')
+  // @ts-ignore
+  export type {
+    LoadGuideNotesOptions,
+    UsePublicGuideNotesReturn,
+  } from './features/note/composables/usePublicGuideNotes'
+  import('./features/note/composables/usePublicGuideNotes')
   // @ts-ignore
   export type { UsePublicNoteReturn } from './features/note/composables/usePublicNote'
   import('./features/note/composables/usePublicNote')

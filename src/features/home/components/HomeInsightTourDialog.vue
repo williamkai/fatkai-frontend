@@ -1,11 +1,13 @@
 <script setup lang="ts">
 /**
  * 首頁數據洞察卡片的小型導覽：截圖 + 說明分步驟輪播，左右箭頭／鍵盤 ←→／手機左右滑切換。
- * 最後一步顯示「看完整指南」（insight.guideRoute），沒有時改顯示撰寫中提示。
+ * 開啟時依 insight.guideType 向後端取站方導覽文章；最後一步「看完整指南」優先轉跳第一篇文章，
+ * 沒有文章或讀取失敗時退回前端寫死的 insight.guideRoute，兩者皆無則顯示撰寫中提示。
  * 截圖點擊放大沿用食物庫等處的 el-image 預覽；預覽開啟時暫停 ←→ 換步與 Esc 關閉彈窗，
  * 避免在預覽後方偷偷換步或一次關掉兩層。
  */
 import { useMediaQuery } from '@/core/device/useMediaQuery'
+import type { RouteLocationRaw } from 'vue-router'
 import type { DataInsight } from '../data/insightTours'
 
 const props = defineProps<{
@@ -22,6 +24,7 @@ const SWIPE_THRESHOLD_PX = 40
 const isMobile = useMediaQuery('(max-width: 639px)')
 const currentIndex = ref(0)
 const isPreviewOpen = ref(false)
+const { guideNotes, isLoading: isGuideLoading, loadGuideNotes } = usePublicGuideNotes()
 
 const dialogVisible = computed<boolean>({
   get: () => props.visible,
@@ -32,6 +35,10 @@ const steps = computed(() => props.insight?.steps ?? [])
 const currentStep = computed(() => steps.value[currentIndex.value] ?? null)
 const isFirst = computed(() => currentIndex.value === 0)
 const isLast = computed(() => currentIndex.value >= steps.value.length - 1)
+
+const guideTarget = computed<RouteLocationRaw | null>(() =>
+  resolveGuideTarget(guideNotes.value, props.insight?.guideRoute ?? null),
+)
 
 const preloadImage = (index: number): void => {
   const src = steps.value[index]?.image
@@ -53,6 +60,10 @@ watch(
     currentIndex.value = 0
     isPreviewOpen.value = false
     preloadImage(1)
+    if (props.insight?.guideType) {
+      // 失敗時最後一步已有備援呈現（寫死指南或「撰寫中」），開啟彈窗當下不另外打擾
+      void loadGuideNotes(props.insight.guideType, { errorMessage: null })
+    } else guideNotes.value = []
   },
 )
 
@@ -198,9 +209,16 @@ const handleTouchEnd = (event: TouchEvent): void => {
 
         <div class="flex items-center justify-end sm:min-w-32">
           <template v-if="isLast">
+            <span
+              v-if="isGuideLoading"
+              class="text-xs font-bold text-gray-400 dark:text-gray-500"
+              role="status"
+            >
+              讀取指南中…
+            </span>
             <RouterLink
-              v-if="insight.guideRoute"
-              :to="insight.guideRoute"
+              v-else-if="guideTarget"
+              :to="guideTarget"
               class="inline-flex items-center gap-1 rounded-full bg-indigo-600 px-4 py-2 text-sm font-bold text-white hover:bg-indigo-700 transition-colors"
               @click="dialogVisible = false"
             >

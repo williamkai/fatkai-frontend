@@ -19,17 +19,22 @@ const BaseCardStub = defineComponent({
   template: '<div><slot /></div>',
 })
 
-function mountCard(showDelete = true, visibility: NoteVisibilityState = 'public'): VueWrapper {
+function mountCard(
+  showDelete = true,
+  visibility: NoteVisibilityState = 'public',
+  options: { hideGuideTags?: boolean; tags?: string[] } = {},
+): VueWrapper {
   return mount(NoteCard, {
     props: {
       note: createNoteListRead({
         title: '鍵盤筆記',
         cover_image_url: '/cover.png',
-        tags: ['一', '二', '三'],
+        tags: options.tags ?? ['一', '二', '三'],
         visibility,
       }),
       to: { name: 'NoteDetail', params: { id: 1 } },
       showDelete,
+      hideGuideTags: options.hideGuideTags,
     },
     global: {
       stubs: {
@@ -51,6 +56,18 @@ describe('NoteCard', () => {
     expect(wrapper.text()).toContain('#一')
     expect(wrapper.text()).toContain('...')
     expect(wrapper.get('img').attributes('alt')).toBe('鍵盤筆記封面')
+  })
+
+  it('hideGuideTags 時隱藏導覽內部標籤，其餘標籤與「...」判斷以可見標籤計算', () => {
+    const tags = ['guide:DIET_LOG', '一', '二']
+
+    const hidden = mountCard(true, 'public', { hideGuideTags: true, tags })
+    const shown = mountCard(true, 'public', { tags })
+
+    expect(hidden.text()).toContain('#一')
+    expect(hidden.text()).not.toContain('guide:DIET_LOG')
+    expect(hidden.text()).not.toContain('...')
+    expect(shown.text()).toContain('#guide:DIET_LOG')
   })
 
   it('卡片是連到指定路由的真實連結，具備可辨識名稱（讓 ctrl/cmd+click 能原生開新分頁）', () => {
