@@ -53,7 +53,7 @@ describe('imageTransformAPI', () => {
     expect(body.get('guidance_scale')).toBe('7.5')
     expect(body.get('seed')).toBe('42')
     expect(body.has('style')).toBe(false)
-    expect(config).toEqual({ timeout: 120_000, headers: { 'Content-Type': 'multipart/form-data' } })
+    expect(config).toEqual({ timeout: 300_000, headers: { 'Content-Type': 'multipart/form-data' } })
   })
 
   it('create 只送有帶值的參數，省略的交給後端沿用風格預設', () => {
