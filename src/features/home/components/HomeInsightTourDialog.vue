@@ -24,7 +24,7 @@ const SWIPE_THRESHOLD_PX = 40
 const isMobile = useMediaQuery('(max-width: 639px)')
 const currentIndex = ref(0)
 const isPreviewOpen = ref(false)
-const { guideNotes, loadGuideNotes } = usePublicGuideNotes()
+const { guideNotes, isLoading: isGuideLoading, loadGuideNotes } = usePublicGuideNotes()
 
 const dialogVisible = computed<boolean>({
   get: () => props.visible,
@@ -60,8 +60,10 @@ watch(
     currentIndex.value = 0
     isPreviewOpen.value = false
     preloadImage(1)
-    if (props.insight?.guideType) void loadGuideNotes(props.insight.guideType)
-    else guideNotes.value = []
+    if (props.insight?.guideType) {
+      // 失敗時最後一步已有備援呈現（寫死指南或「撰寫中」），開啟彈窗當下不另外打擾
+      void loadGuideNotes(props.insight.guideType, { errorMessage: null })
+    } else guideNotes.value = []
   },
 )
 
@@ -207,8 +209,15 @@ const handleTouchEnd = (event: TouchEvent): void => {
 
         <div class="flex items-center justify-end sm:min-w-32">
           <template v-if="isLast">
+            <span
+              v-if="isGuideLoading"
+              class="text-xs font-bold text-gray-400 dark:text-gray-500"
+              role="status"
+            >
+              讀取指南中…
+            </span>
             <RouterLink
-              v-if="guideTarget"
+              v-else-if="guideTarget"
               :to="guideTarget"
               class="inline-flex items-center gap-1 rounded-full bg-indigo-600 px-4 py-2 text-sm font-bold text-white hover:bg-indigo-700 transition-colors"
               @click="dialogVisible = false"

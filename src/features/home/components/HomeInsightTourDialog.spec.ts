@@ -12,11 +12,12 @@ const guideMocks = vi.hoisted(() => ({
   loadGuideNotes: vi.fn(),
 }))
 const guideNotes = ref<NotePublicRead[]>([])
+const isGuideLoading = ref(false)
 
 vi.mock('@/features/note/composables/usePublicGuideNotes', () => ({
   usePublicGuideNotes: () => ({
     guideNotes,
-    isLoading: ref(false),
+    isLoading: isGuideLoading,
     loadGuideNotes: guideMocks.loadGuideNotes,
   }),
 }))
@@ -69,6 +70,7 @@ describe('HomeInsightTourDialog', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     guideNotes.value = []
+    isGuideLoading.value = false
   })
 
   it('從第一步開始，下一步切換內容，沒有截圖時顯示佔位', async () => {
@@ -142,7 +144,9 @@ describe('HomeInsightTourDialog', () => {
     expect(guideMocks.loadGuideNotes).not.toHaveBeenCalled()
 
     await wrapper.setProps({ visible: true })
-    expect(guideMocks.loadGuideNotes).toHaveBeenCalledWith('WEIGHT_ENERGY_ANALYSIS')
+    expect(guideMocks.loadGuideNotes).toHaveBeenCalledWith('WEIGHT_ENERGY_ANALYSIS', {
+      errorMessage: null,
+    })
 
     await wrapper.setProps({ visible: false, insight: insight() })
     await wrapper.setProps({ visible: true })
@@ -169,5 +173,14 @@ describe('HomeInsightTourDialog', () => {
       name: 'PublicNoteDetail',
       params: { id: 31 },
     })
+  })
+
+  it('導覽文章讀取中，最後一步顯示讀取提示而不是連結，避免誤跳到備援頁', async () => {
+    isGuideLoading.value = true
+    const wrapper = mountDialog(insight({ name: 'guide-diet' }))
+    await clickNext(wrapper)
+
+    expect(wrapper.text()).toContain('讀取指南中…')
+    expect(wrapper.findComponent(RouterLinkStub).exists()).toBe(false)
   })
 })

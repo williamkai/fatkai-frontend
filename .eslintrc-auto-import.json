@@ -43,6 +43,7 @@
     "GuideModuleCtaKind": true,
     "InjectionKey": true,
     "LifeCalculatorStats": true,
+    "LoadGuideNotesOptions": true,
     "LocalMirrorPreference": true,
     "MaybeRef": true,
     "MaybeRefOrGetter": true,

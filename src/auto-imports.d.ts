@@ -682,7 +682,10 @@ declare global {
   export type { UseNoteUploadReturn } from './features/note/composables/useNoteUpload'
   import('./features/note/composables/useNoteUpload')
   // @ts-ignore
-  export type { UsePublicGuideNotesReturn } from './features/note/composables/usePublicGuideNotes'
+  export type {
+    LoadGuideNotesOptions,
+    UsePublicGuideNotesReturn,
+  } from './features/note/composables/usePublicGuideNotes'
   import('./features/note/composables/usePublicGuideNotes')
   // @ts-ignore
   export type { UsePublicNoteReturn } from './features/note/composables/usePublicNote'

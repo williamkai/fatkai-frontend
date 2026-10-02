@@ -110,6 +110,24 @@ describe('PublicNoteDetailView', () => {
     expect(sidebar.props('showEditActions')).toBe(false)
   })
 
+  it('隱藏導覽文章的內部標籤，其餘標籤照常顯示', () => {
+    const state = createState()
+    state.note.value = createPublicNoteRead({ tags: ['guide:DIET_LOG', '飲食'] })
+    const wrapper = mountView(state)
+
+    expect(wrapper.text()).toContain('#飲食')
+    expect(wrapper.text()).not.toContain('guide:DIET_LOG')
+  })
+
+  it('標籤全是導覽內部標籤時不顯示任何標籤', () => {
+    const state = createState()
+    state.note.value = createPublicNoteRead({ tags: ['guide:OVERVIEW'] })
+    const wrapper = mountView(state)
+
+    expect(wrapper.text()).not.toContain('guide:')
+    expect(wrapper.text()).not.toContain('#OVERVIEW')
+  })
+
   it('頁首與 sidebar 返回、TOC jump 均委派 page flow', async () => {
     const state = createState()
     const wrapper = mountView(state)

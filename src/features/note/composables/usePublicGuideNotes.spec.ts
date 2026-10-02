@@ -75,24 +75,36 @@ describe('usePublicGuideNotes', () => {
     expect(state.guideNotes.value.map((note) => note.id)).toEqual([5])
   })
 
-  it('請求失敗時清空文章、顯示提示，且不暫存失敗結果', async () => {
+  it('請求失敗時回傳 null、清空文章並提示，且不暫存失敗結果', async () => {
     const error = new Error('boom')
     mocks.publicGuides.mockRejectedValueOnce(error)
     const state = usePublicGuideNotes()
 
-    await state.loadGuideNotes(SystemModuleCode.BODY_METRIC)
+    await expect(state.loadGuideNotes(SystemModuleCode.BODY_METRIC)).resolves.toBeNull()
 
     expect(state.guideNotes.value).toEqual([])
     expect(state.isLoading.value).toBe(false)
-    expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(
-      error,
-      '讀取最新導覽失敗，已改用內建指南',
-      { variant: 'warning' },
-    )
+    expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(error, '讀取導覽失敗', {
+      variant: 'warning',
+    })
 
     mocks.publicGuides.mockResolvedValueOnce(createResponse([createPublicNoteRead({ id: 9 })]))
     await state.loadGuideNotes(SystemModuleCode.BODY_METRIC)
     expect(state.guideNotes.value.map((note) => note.id)).toEqual([9])
+  })
+
+  it('可自訂失敗提示文字，errorMessage 為 null 時不提示但仍回傳 null', async () => {
+    mocks.publicGuides.mockRejectedValue(new Error('boom'))
+    const state = usePublicGuideNotes()
+
+    await state.loadGuideNotes('OVERVIEW', { errorMessage: '自訂提示' })
+    expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(expect.any(Error), '自訂提示', {
+      variant: 'warning',
+    })
+
+    mocks.showComposableApiErrorToast.mockClear()
+    await expect(state.loadGuideNotes('OVERVIEW', { errorMessage: null })).resolves.toBeNull()
+    expect(mocks.showComposableApiErrorToast).not.toHaveBeenCalled()
   })
 
   it('快速切換類型時，舊請求的回應不會覆蓋最新類型的結果', async () => {

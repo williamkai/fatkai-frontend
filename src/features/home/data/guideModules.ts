@@ -28,10 +28,8 @@ const DEFAULT_GUIDE_MODULE_SUMMARY = '這個模組的導覽介紹還在撰寫中
 
 /**
  * 首頁／指南卡片用圖示（與 MODULE_NAME_MAP 分開，僅供視覺區隔）。
- * FINANCE 暫沿用 FILES 圖示、GUIDE_MODULES 暫缺 FINANCE／FILES／CHAT 條目：
- * 刻意延後，待首頁導覽改版時一併補上專屬圖示與指南內容，非遺漏。CHAT 只用於
- * 「建立聊天室」這個動作（見 config/modules.ts），不是進頁門檻，跟其他
- * 條目性質不同，不放進本頁指南清單。
+ * FINANCE 暫沿用 FILES 圖示，待補專屬圖示。GUIDE_MODULES 由 SystemModuleCode 自動產生
+ * （含 CHAT；CHAT 只用於「建立聊天室」這個動作而非進頁門檻，導覽說明由後端導覽文章提供）。
  */
 export const GUIDE_MODULE_ICONS: Record<SystemModuleCode, string> = {
   [SystemModuleCode.DIET_LOG]: '/images/diet/bento.png',
@@ -111,6 +109,8 @@ const GUIDE_MODULE_DETAILS: readonly GuideModuleDetail[] = [
   },
   {
     code: SystemModuleCode.FILES,
+    category: 'other',
+    summary: '圖片上傳與保存；目前主要供筆記內文貼圖使用，獨立的檔案管理介面尚未全面開放。',
     guideLink: { name: 'guide-file' },
   },
 ]

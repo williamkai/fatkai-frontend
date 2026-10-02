@@ -88,7 +88,7 @@ describe('HomeModuleOverview', () => {
     await cardLink(wrapper, '飲食紀錄模組').trigger('click')
     await flushPromises()
 
-    expect(mocks.loadGuideNotes).toHaveBeenCalledWith(SystemModuleCode.DIET_LOG)
+    expect(mocks.loadGuideNotes).toHaveBeenCalledWith(SystemModuleCode.DIET_LOG, expect.anything())
     expect(router.currentRoute.value.fullPath).toBe('/articles/31')
   })
 
@@ -124,7 +124,7 @@ describe('HomeModuleOverview', () => {
     await cardLink(wrapper, '財務記帳模組').trigger('click')
     await flushPromises()
 
-    expect(mocks.loadGuideNotes).toHaveBeenCalledWith(SystemModuleCode.FINANCE)
+    expect(mocks.loadGuideNotes).toHaveBeenCalledWith(SystemModuleCode.FINANCE, expect.anything())
     expect(mocks.info).toHaveBeenCalledWith('這個模組的導覽介紹還在撰寫中')
     expect(router.currentRoute.value.path).toBe('/')
   })
@@ -138,5 +138,54 @@ describe('HomeModuleOverview', () => {
 
     expect(router.currentRoute.value.fullPath).toBe('/articles/77')
     expect(mocks.info).not.toHaveBeenCalled()
+  })
+
+  it('讀取導覽失敗且有寫死指南頁時，以失敗提示文字查詢並退回寫死頁', async () => {
+    mocks.loadGuideNotes.mockResolvedValue(null)
+    const { wrapper, router } = await mountOverview()
+
+    await cardLink(wrapper, '飲食紀錄模組').trigger('click')
+    await flushPromises()
+
+    expect(mocks.loadGuideNotes).toHaveBeenCalledWith(SystemModuleCode.DIET_LOG, {
+      errorMessage: '讀取最新導覽失敗，已改用內建指南',
+    })
+    expect(router.currentRoute.value.name).toBe('guide-diet')
+  })
+
+  it('讀取導覽失敗且沒有寫死指南頁時，留在原頁且不重複提示「撰寫中」', async () => {
+    mocks.loadGuideNotes.mockResolvedValue(null)
+    const { wrapper, router } = await mountOverview()
+
+    await cardLink(wrapper, '財務記帳模組').trigger('click')
+    await flushPromises()
+
+    expect(mocks.loadGuideNotes).toHaveBeenCalledWith(SystemModuleCode.FINANCE, {
+      errorMessage: '讀取導覽失敗，請稍後再試',
+    })
+    expect(mocks.info).not.toHaveBeenCalled()
+    expect(router.currentRoute.value.path).toBe('/')
+  })
+
+  it('查詢期間該卡片顯示載入狀態，其他卡片不受影響，結束後恢復', async () => {
+    let resolveLoad: (value: never[]) => void = () => undefined
+    mocks.loadGuideNotes.mockReturnValue(
+      new Promise<never[]>((resolve) => {
+        resolveLoad = resolve
+      }),
+    )
+    const { wrapper } = await mountOverview()
+    const card = cardLink(wrapper, '飲食紀錄模組')
+
+    await card.trigger('click')
+
+    expect(card.attributes('aria-busy')).toBe('true')
+    expect(card.text()).toContain('查詢導覽中…')
+    expect(cardLink(wrapper, '食物資料庫模組').attributes('aria-busy')).toBe('false')
+
+    resolveLoad([])
+    await flushPromises()
+    expect(card.attributes('aria-busy')).toBe('false')
+    expect(card.text()).toContain('前往指南 →')
   })
 })

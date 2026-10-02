@@ -111,6 +111,7 @@ const clearTagFilter = (): void => handleChipClick('')
       <ul v-else class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
         <li v-for="note in notes" :key="note.id">
           <NoteCard
+            hide-guide-tags
             :note="note"
             :to="{ name: 'PublicNoteDetail', params: { id: note.id } }"
             :show-delete="false"

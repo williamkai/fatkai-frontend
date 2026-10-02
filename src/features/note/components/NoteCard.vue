@@ -2,19 +2,26 @@
 import type { RouteLocationRaw } from 'vue-router'
 import { NOTE_VISIBILITY_STATE_META } from '../constants/noteVisibility'
 import type { NoteListRead, NotePublicListRead } from '../types'
+import { getPublicDisplayTags } from '../utils/noteTags'
 
 const props = withDefaults(
   defineProps<{
     note: NoteListRead | NotePublicListRead
     to: RouteLocationRaw
     showDelete?: boolean
+    /** 公開列表使用：隱藏導覽文章的內部標籤（guide:*） */
+    hideGuideTags?: boolean
   }>(),
-  { showDelete: true },
+  { showDelete: true, hideGuideTags: false },
 )
 
 const emit = defineEmits<{
   (e: 'delete', note: NoteListRead | NotePublicListRead): void
 }>()
+
+const displayTags = computed<string[]>(() =>
+  props.hideGuideTags ? getPublicDisplayTags(props.note.tags) : (props.note.tags ?? []),
+)
 </script>
 
 <template>
@@ -59,15 +66,13 @@ const emit = defineEmits<{
           >
             <div class="flex gap-1 overflow-hidden">
               <span
-                v-for="tag in note.tags?.slice(0, 2)"
+                v-for="tag in displayTags.slice(0, 2)"
                 :key="tag"
                 class="text-[10px] bg-gray-100 dark:bg-zinc-800 text-gray-500 px-2 py-0.5 rounded-md font-bold whitespace-nowrap"
               >
                 #{{ tag.trim() }}
               </span>
-              <span v-if="note.tags && note.tags.length > 2" class="text-[10px] text-gray-400">
-                ...
-              </span>
+              <span v-if="displayTags.length > 2" class="text-[10px] text-gray-400"> ... </span>
             </div>
             <span class="text-[10px] text-gray-400 shrink-0">
               {{ note.updated_at.split('T')[0] }}

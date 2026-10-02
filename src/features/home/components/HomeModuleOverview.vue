@@ -9,7 +9,7 @@ import {
   type GuideModuleCategory,
 } from '../data/guideModules'
 
-const { isNavigating, navigateToGuide } = useGuideNavigation()
+const { pendingType, navigateToGuide } = useGuideNavigation()
 
 const CATEGORY_ORDER: GuideModuleCategory[] = ['records', 'libraries', 'other']
 
@@ -95,7 +95,8 @@ const handleCardClick = (
               <a
                 :href="href"
                 :aria-label="`${row.title}：前往指南`"
-                :aria-busy="isNavigating"
+                :aria-busy="pendingType === row.code"
+                :class="{ 'opacity-70 cursor-progress': pendingType === row.code }"
                 class="group h-full flex flex-col p-6 gap-3 bg-white dark:bg-zinc-900/80 rounded-3xl border border-gray-100 dark:border-zinc-800 shadow-sm hover:shadow-xl hover:-translate-y-1 hover:border-indigo-200 dark:hover:border-indigo-900 transition-all duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500"
                 @click="handleCardClick($event, row.code, row.guideLink ?? null)"
               >
@@ -126,7 +127,7 @@ const handleCardClick = (
                   <span
                     class="text-xs sm:text-sm font-semibold text-gray-500 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors"
                   >
-                    前往指南 →
+                    {{ pendingType === row.code ? '查詢導覽中…' : '前往指南 →' }}
                   </span>
                 </div>
               </a>

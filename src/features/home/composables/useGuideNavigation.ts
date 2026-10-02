@@ -12,34 +12,42 @@ export function resolveGuideTarget(
 }
 
 export interface UseGuideNavigationReturn {
-  isNavigating: Ref<boolean>
+  /** 正在查詢導覽文章的類型；沒有進行中的查詢為 null（供卡片顯示載入狀態） */
+  pendingType: Ref<NoteGuideType | null>
   navigateToGuide: (type: NoteGuideType, fallback: RouteLocationRaw | null) => Promise<void>
 }
 
-/** 點擊時才查導覽文章再轉跳；文章不存在或讀取失敗就走備援路徑，連備援都沒有則提示尚未撰寫 */
+/**
+ * 點擊時才查導覽文章再轉跳：優先文章，其次備援路徑；
+ * 讀取失敗時依有無備援給出對應提示，文章與備援都沒有（查詢成功）則提示尚未撰寫。
+ */
 export function useGuideNavigation(): UseGuideNavigationReturn {
   const router = useRouter()
   const { loadGuideNotes } = usePublicGuideNotes()
-  const isNavigating = ref(false)
+  const pendingType = ref<NoteGuideType | null>(null)
 
   const navigateToGuide = async (
     type: NoteGuideType,
     fallback: RouteLocationRaw | null,
   ): Promise<void> => {
-    if (isNavigating.value) return
-    isNavigating.value = true
+    if (pendingType.value !== null) return
+    pendingType.value = type
     try {
-      const notes = await loadGuideNotes(type)
-      const target = resolveGuideTarget(notes, fallback)
+      const notes = await loadGuideNotes(type, {
+        errorMessage: fallback ? '讀取最新導覽失敗，已改用內建指南' : '讀取導覽失敗，請稍後再試',
+      })
+      // 讀取失敗已在 loadGuideNotes 提示；沒有備援就留在原頁，不再重複提示「撰寫中」
+      if (notes === null && !fallback) return
+      const target = resolveGuideTarget(notes ?? [], fallback)
       if (!target) {
         ElMessage.info('這個模組的導覽介紹還在撰寫中')
         return
       }
       await router.push(target)
     } finally {
-      isNavigating.value = false
+      pendingType.value = null
     }
   }
 
-  return { isNavigating, navigateToGuide }
+  return { pendingType, navigateToGuide }
 }
