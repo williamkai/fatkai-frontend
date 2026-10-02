@@ -1,3 +1,6 @@
+import { AppError } from '@/core/http/errors'
+import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
+import { isStaleChunkLoadError } from '@/core/utils/staleChunkLoad'
 import type { RouteLocationRaw } from 'vue-router'
 import type { NoteGuideType, NotePublicRead } from '@/features/note/types'
 
@@ -44,6 +47,15 @@ export function useGuideNavigation(): UseGuideNavigationReturn {
         return
       }
       await router.push(target)
+    } catch (error: unknown) {
+      // 全域 router.onError 已啟動整頁復原，不再疊加提示。
+      if (isStaleChunkLoadError(error)) return
+      if (error instanceof AppError) {
+        showComposableApiErrorToast(error, '無法開啟導覽，請稍後再試')
+      } else {
+        console.error('導覽跳轉失敗', error)
+        ElMessage.error('無法開啟導覽，請稍後再試')
+      }
     } finally {
       pendingType.value = null
     }

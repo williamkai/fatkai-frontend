@@ -107,6 +107,15 @@ describe('NoteDetailView', () => {
     expect(state.goBack).toHaveBeenCalledTimes(2)
   })
 
+  it('null tags 不阻斷筆記內容顯示', () => {
+    const state = createState()
+    state.note.value = createNoteRead({ tags: null })
+    const wrapper = mountView(state)
+    expect(wrapper.text()).toContain('測試筆記')
+    expect(wrapper.get('[data-test="preview"]').text()).toBe(state.note.value.content)
+    expect(wrapper.text()).not.toContain('#Vue')
+  })
+
   it('載入成功顯示標題、visibility、tags、preview 與 sidebar', () => {
     const state = createState()
     const wrapper = mountView(state)

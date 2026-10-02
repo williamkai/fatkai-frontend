@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAuthStore } from '@/stores/auth'
 
 import { COMMENT_PAGE_SIZE } from '../constants/comment'
-import type { CommentRead } from '../types'
+import type { CommentEvent, CommentRead } from '../types'
 import { useNoteComments, type UseNoteCommentsReturn } from './useNoteComments'
 
 const mocks = vi.hoisted(() => ({
@@ -85,6 +85,7 @@ function createComment(overrides: Partial<CommentRead> = {}): CommentRead {
     parent_comment_id: null,
     is_anonymous: false,
     is_deleted: false,
+    author_uuid: 'user-public-uuid',
     author_nickname: '訪客',
     content: '留言內容',
     created_at: '2026-08-01T00:00:00Z',
@@ -349,6 +350,44 @@ describe('useNoteComments', () => {
     expect(state.isLoading.value).toBe(false)
     unmount()
   })
+
+  it.each([false, true])(
+    '一般／匿名留言的完整 create／update 與 delete patch 都能套用（匿名=%s）',
+    async (anonymous) => {
+      mocks.commentList.mockResolvedValue({ result: true, data: { items: [], total: 0 } })
+      const { state, unmount } = mountNoteComments()
+      await flushPromises()
+      const comment = createComment({
+        is_anonymous: anonymous,
+        author_uuid: anonymous ? null : 'user-public-uuid',
+        author_nickname: anonymous ? null : '訪客',
+      })
+      const events: CommentEvent[] = [
+        { event: 'comment_created', data: comment },
+        {
+          event: 'comment_updated',
+          data: { ...comment, content: '更新內容', updated_at: 'later' },
+        },
+        {
+          event: 'comment_deleted',
+          data: { id: 1, note_id: 10, content: null, is_deleted: true, updated_at: 'latest' },
+        },
+      ]
+      const socket = MockWebSocket.instances[0]!
+      socket.triggerMessage(events[0])
+      expect(state.threads.value[0]?.comment.author_uuid).toBe(comment.author_uuid)
+      socket.triggerMessage(events[1])
+      expect(state.threads.value[0]?.comment.content).toBe('更新內容')
+      socket.triggerMessage(events[2])
+      expect(state.threads.value[0]?.comment).toEqual({
+        ...comment,
+        content: null,
+        is_deleted: true,
+        updated_at: 'latest',
+      })
+      unmount()
+    },
+  )
 
   it('comment_updated／comment_deleted 推播會就地更新目前頁面已載入的留言內容', async () => {
     const original = createComment({ id: 400, content: '原始內容' })

@@ -166,7 +166,7 @@ const GUIDE_INTRO_SCROLL_TOC: BaseTocItem[] = [
   { level: 2, text: '系統使用規範', path: '/guide', hash: '#rules' },
   { level: 2, text: '資料庫類：食物／動作', path: '/guide', hash: '#guide-module-database' },
   { level: 2, text: '紀錄類：飲食／健身／體態紀錄', path: '/guide', hash: '#guide-module-records' },
-  { level: 2, text: '筆記與檔案', path: '/guide', hash: '#guide-module-other' },
+  { level: 2, text: '其他工具', path: '/guide', hash: '#guide-module-other' },
   { level: 2, text: '註冊與信箱驗證', path: '/guide', hash: '#registration' },
   { level: 2, text: '申請模組', path: '/guide', hash: '#account' },
   { level: 3, text: '帳戶設定：基本資料', path: '/guide', hash: '#account-profile' },

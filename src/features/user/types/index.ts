@@ -1,3 +1,5 @@
+import type { ModuleAccessStatus as CoreModuleAccessStatus } from '@/core/types'
+
 export type BodyGoalType = 'cut' | 'maintain' | 'bulk'
 
 export const GOAL_TYPE_LABEL: Record<BodyGoalType, string> = {
@@ -56,7 +58,7 @@ export interface UserDetail {
   profile: UserProfile | null
 }
 
-export type ModuleAccessStatus = 'pending' | 'active' | 'rejected' | 'revoked'
+export type ModuleAccessStatus = `${CoreModuleAccessStatus}`
 
 export interface AvailableModule {
   code: string

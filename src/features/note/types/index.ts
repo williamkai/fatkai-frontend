@@ -35,7 +35,7 @@ export interface NoteRead {
   id: number
   title: string
   content: string
-  tags: string[]
+  tags: string[] | null
   visibility: NoteVisibilityState
   created_at: string
   updated_at: string
@@ -117,6 +117,7 @@ export interface CommentRead {
   is_anonymous: boolean
   is_deleted: boolean
   author_nickname: string | null
+  author_uuid: string | null
   content: string | null
   created_at: string
   updated_at: string
@@ -150,7 +151,7 @@ export interface CommentQueryParams {
  */
 export type CommentEventType = 'comment_created' | 'comment_updated' | 'comment_deleted'
 
-/** comment_updated／comment_deleted 共用；對齊後端 CommentPatch（comment_schema.py） */
+/** comment_deleted 使用；對齊後端 CommentPatch（comment_schema.py） */
 export interface CommentPatch {
   id: number
   note_id: number
@@ -160,11 +161,9 @@ export interface CommentPatch {
 }
 
 /**
- * WebSocket 推播信封；comment_created 的 data 是完整 CommentRead，其餘是 CommentPatch。
- * 這個型別只在 useNoteComments.ts 的 handleRealtimeMessage() 裡被用來 JSON.parse 之後斷言，
- * 實際跑不跑得起來完全靠開發者手動保證跟後端一致，執行期沒有任何驗證（不像 REST 有 Pydantic 擋）。
+ * WebSocket 推播信封；create／update 帶完整 CommentRead，delete 帶 CommentPatch。
+ * JSON.parse 後的型別斷言僅供編譯器縮窄，執行期不驗證 payload 欄位。
  */
-export interface CommentEvent {
-  event: CommentEventType
-  data: CommentRead | CommentPatch
-}
+export type CommentEvent =
+  | { event: 'comment_created' | 'comment_updated'; data: CommentRead }
+  | { event: 'comment_deleted'; data: CommentPatch }

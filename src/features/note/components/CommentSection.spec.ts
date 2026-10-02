@@ -33,6 +33,7 @@ function createComment(overrides: Partial<CommentRead> = {}): CommentRead {
     parent_comment_id: null,
     is_anonymous: false,
     is_deleted: false,
+    author_uuid: 'user-public-uuid',
     author_nickname: '小明',
     content: '留言內容',
     created_at: '2026-08-01T00:00:00Z',

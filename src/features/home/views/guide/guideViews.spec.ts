@@ -177,6 +177,15 @@ describe('Home guide article views', () => {
     },
   )
 
+  it('其他工具的備援段落涵蓋筆記、檔案、財務、聊天室、約會邀請與圖片轉換', () => {
+    const wrapper = mountGuide(GuideIntroView)
+    const section = wrapper.get('#guide-module-other')
+    for (const name of ['筆記', '檔案', '財務', '聊天室', '約會邀請', '圖片轉換']) {
+      expect(section.text()).toContain(name)
+    }
+    expect(section.get('h2').text()).toBe('其他工具')
+  })
+
   it('Intro 依登入狀態顯示正確帳戶 CTA，File／Note 互相提供導覽連結', () => {
     const guestIntro = mountGuide(GuideIntroView)
     expect(guestIntro.findAllComponents(RouterLinkStub).map((link) => link.props('to'))).toContain(
