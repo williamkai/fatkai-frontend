@@ -1,5 +1,5 @@
 import request from '@/core/http/request'
-import type { PaginatedData } from '@/core/types'
+import type { ApiResponse, PaginatedData } from '@/core/types'
 import type {
   CreateImageTransformData,
   ImageTransformListParams,
@@ -14,6 +14,8 @@ export const imageTransformAPI = {
   list: (params?: ImageTransformListParams) =>
     request.get<PaginatedData<ImageTransformRead>>('/v1/image-transforms', { params }),
   getById: (id: number) => request.get<ImageTransformRead>(`/v1/image-transforms/${id}`),
+  delete: (id: number): Promise<ApiResponse<boolean>> =>
+    request.delete<boolean>(`/v1/image-transforms/${id}`),
   getOptions: () => request.get<ImageTransformOptions>('/v1/image-transforms/options'),
   create: ({ file, style_id, strength, steps, guidance_scale, seed }: CreateImageTransformData) => {
     const formData = new FormData()

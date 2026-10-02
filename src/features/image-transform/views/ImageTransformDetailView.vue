@@ -14,8 +14,16 @@ const route = useRoute()
 const router = useRouter()
 const jobId = Number(route.params.id)
 
-const { job, isLoading, notFound, isPollInterrupted, isRefreshing, refreshJob } =
-  useImageTransformDetail(jobId)
+const {
+  job,
+  isLoading,
+  notFound,
+  isPollInterrupted,
+  isRefreshing,
+  refreshJob,
+  isDeleting,
+  handleDelete,
+} = useImageTransformDetail(jobId)
 
 const createdAtLabel = computed(() =>
   job.value
@@ -48,6 +56,17 @@ function goHome(): void {
 function convertAgain(): void {
   if (!presetQuery.value) return
   void router.push({ name: 'ImageTransformHome', query: presetQuery.value })
+}
+
+// 刪除請求等待期間若已離開本頁，回應不應再把使用者導回列表
+let isDisposed = false
+onBeforeUnmount(() => {
+  isDisposed = true
+})
+
+async function deleteJob(): Promise<void> {
+  const deleted = await handleDelete()
+  if (deleted && !isDisposed) void router.replace({ name: 'ImageTransformHome' })
 }
 </script>
 
@@ -82,7 +101,20 @@ function convertAgain(): void {
               {{ IMAGE_TRANSFORM_STATUS_LABEL[job.status] }}
             </el-tag>
           </div>
-          <span class="text-sm text-gray-400">{{ createdAtLabel }}</span>
+          <div class="flex items-center gap-3">
+            <span class="text-sm text-gray-400">{{ createdAtLabel }}</span>
+            <el-button
+              type="danger"
+              plain
+              :loading="isDeleting"
+              :disabled="job.status === 'pending'"
+              :aria-label="`刪除轉換紀錄 #${job.id}`"
+              :title="job.status === 'pending' ? '請等待轉換完成或失敗後再刪除' : undefined"
+              @click="deleteJob"
+            >
+              刪除紀錄
+            </el-button>
+          </div>
         </div>
 
         <dl v-if="paramItems.length" class="grid grid-cols-2 gap-3 sm:grid-cols-4">

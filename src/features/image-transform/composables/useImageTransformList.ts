@@ -2,7 +2,7 @@ import type { ComputedRef, Ref } from 'vue'
 
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { imageTransformAPI } from '../api'
-import { MAX_PENDING_IMAGE_TRANSFORMS } from '../constants'
+import { IMAGE_TRANSFORM_DELETE_CONFIRM, MAX_PENDING_IMAGE_TRANSFORMS } from '../constants'
 import type { ImageTransformListParams, ImageTransformRead } from '../types'
 import { useImageTransformPoller } from './useImageTransformPoller'
 
@@ -12,6 +12,8 @@ export interface UseImageTransformListReturn {
   queryParams: ImageTransformListParams
   isLoading: Ref<boolean>
   fetchData: () => Promise<void>
+  deletingId: Ref<number | null>
+  handleDelete: (id: number) => Promise<boolean>
   /**
    * 已知同時處理中的數量已達上限。列表新到舊排序，pending 只會出現在最前面，
    * 所以只有在第 1 頁時才算得準；其他頁一律回 false，最終仍以後端 400 為準。
@@ -20,10 +22,34 @@ export interface UseImageTransformListReturn {
 }
 
 export function useImageTransformList(): UseImageTransformListReturn {
-  const { list, total, queryParams, isLoading, fetchData } = useBaseList<
-    ImageTransformRead,
-    ImageTransformListParams
-  >(imageTransformAPI, { page: 1, per_page: 20 })
+  const {
+    list,
+    total,
+    queryParams,
+    isLoading,
+    fetchData,
+    changePage,
+    handleDelete: deleteJob,
+  } = useBaseList<ImageTransformRead, ImageTransformListParams>(imageTransformAPI, {
+    page: 1,
+    per_page: 20,
+  })
+
+  const deletingId = ref<number | null>(null)
+  const handleDelete = async (id: number): Promise<boolean> => {
+    const job = list.value.find((item) => item.id === id)
+    if (!job || job.status === 'pending' || deletingId.value !== null) return false
+    const page = queryParams.page ?? 1
+    const isLastOnPage = list.value.length === 1
+    deletingId.value = id
+    try {
+      const deleted = await deleteJob(id, IMAGE_TRANSFORM_DELETE_CONFIRM)
+      if (deleted && isLastOnPage && page > 1 && queryParams.page === page) changePage(page - 1)
+      return deleted
+    } finally {
+      deletingId.value = null
+    }
+  }
 
   const pendingIds = (): number[] =>
     list.value.filter((item) => item.status === 'pending').map((item) => item.id)
@@ -63,5 +89,14 @@ export function useImageTransformList(): UseImageTransformListReturn {
     void fetchData()
   })
 
-  return { list, total, queryParams, isLoading, fetchData, isPendingLimitReached }
+  return {
+    list,
+    total,
+    queryParams,
+    isLoading,
+    fetchData,
+    deletingId,
+    handleDelete,
+    isPendingLimitReached,
+  }
 }

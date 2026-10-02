@@ -2,7 +2,9 @@ import type { Ref } from 'vue'
 
 import { AppError } from '@/core/http/errors'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
+import { confirmAndDelete } from '@/core/ui/confirmDelete'
 import { imageTransformAPI } from '../api'
+import { IMAGE_TRANSFORM_DELETE_CONFIRM } from '../constants'
 import type { ImageTransformRead } from '../types'
 import { useImageTransformPoller } from './useImageTransformPoller'
 
@@ -18,6 +20,8 @@ export interface UseImageTransformDetailReturn {
   fetchJob: () => Promise<void>
   /** 手動重新整理：輪詢中就立刻補查一次（不重設退避），輪詢已中斷則重新載入並恢復輪詢 */
   refreshJob: () => Promise<void>
+  isDeleting: Ref<boolean>
+  handleDelete: () => Promise<boolean>
 }
 
 function isNotFoundError(error: unknown): boolean {
@@ -30,6 +34,7 @@ export function useImageTransformDetail(jobId: number): UseImageTransformDetailR
   const notFound = ref(false)
   const isPollInterrupted = ref(false)
   const isRefreshing = ref(false)
+  const isDeleting = ref(false)
 
   /** 讀一次並更新狀態；回傳 Job 是否仍為 pending（出錯時為 false） */
   const loadOnce = async (): Promise<boolean> => {
@@ -83,6 +88,32 @@ export function useImageTransformDetail(jobId: number): UseImageTransformDetailR
     }
   }
 
+  const handleDelete = async (): Promise<boolean> => {
+    if (!job.value || job.value.status === 'pending' || isDeleting.value) return false
+    isDeleting.value = true
+    try {
+      return await confirmAndDelete(
+        async (): Promise<boolean> => {
+          const response = await imageTransformAPI.delete(jobId)
+          if (!response.result || response.data !== true) {
+            ElMessage.error(response.message || '刪除失敗')
+            return false
+          }
+          return true
+        },
+        {
+          message: IMAGE_TRANSFORM_DELETE_CONFIRM,
+          afterSuccess: (): void => {
+            stop()
+            job.value = null
+          },
+        },
+      )
+    } finally {
+      isDeleting.value = false
+    }
+  }
+
   onMounted(() => {
     void fetchJob()
   })
@@ -96,5 +127,7 @@ export function useImageTransformDetail(jobId: number): UseImageTransformDetailR
     isRefreshing,
     fetchJob,
     refreshJob,
+    isDeleting,
+    handleDelete,
   }
 }

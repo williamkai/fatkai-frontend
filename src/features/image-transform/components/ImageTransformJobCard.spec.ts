@@ -2,6 +2,7 @@ import { mount } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import { describe, expect, it } from 'vitest'
 import { createJob } from '../test/fixtures'
+import type { ImageTransformRead } from '../types'
 import ImageTransformJobCard from './ImageTransformJobCard.vue'
 
 const BaseCardStub = defineComponent({
@@ -12,13 +13,20 @@ const BaseCardStub = defineComponent({
   },
 })
 
-function mountCard(): ReturnType<typeof mount> {
+function mountCard(
+  jobOverrides: Partial<ImageTransformRead> = {},
+  extraProps: { isDeleting?: boolean; deleteDisabled?: boolean } = {},
+): ReturnType<typeof mount> {
   return mount(ImageTransformJobCard, {
-    props: { job: createJob({ id: 7 }) },
+    props: { job: createJob({ id: 7, ...jobOverrides }), ...extraProps },
     global: {
       stubs: {
         BaseCard: BaseCardStub,
         ElTag: true,
+        ElButton: {
+          props: ['disabled', 'loading'],
+          template: '<button :disabled="disabled || loading"><slot /></button>',
+        },
         ImageTransformPicture: true,
       },
     },
@@ -43,4 +51,43 @@ describe('ImageTransformJobCard', () => {
 
     expect(wrapper.emitted('open')).toEqual([[7], [7], [7]])
   })
+
+  it.each(['succeeded', 'failed'] as const)(
+    '%s 的刪除按鈕只觸發 delete，不會開啟紀錄',
+    async (status) => {
+      const wrapper = mountCard({ status })
+      const button = wrapper.get('button')
+
+      await button.trigger('click')
+      await button.trigger('keydown.enter')
+      await button.trigger('keydown.space')
+
+      expect(button.attributes('aria-label')).toBe('刪除轉換紀錄 #7')
+      expect(wrapper.emitted('delete')).toEqual([[7]])
+      expect(wrapper.emitted('open')).toBeUndefined()
+      expect(wrapper.get('[role="button"]').find('button').exists()).toBe(false)
+    },
+  )
+
+  it('處理中的 Job 停用刪除並顯示原因', async () => {
+    const wrapper = mountCard()
+
+    await wrapper.get('button').trigger('click')
+
+    expect(wrapper.get('button').attributes('disabled')).toBeDefined()
+    expect(wrapper.text()).toContain('處理中，暫不可刪除')
+    expect(wrapper.emitted('delete')).toBeUndefined()
+  })
+
+  it.each([{ isDeleting: true }, { deleteDisabled: true }])(
+    '刪除操作進行中不接受重複點擊：%j',
+    async (extraProps) => {
+      const wrapper = mountCard({ status: 'succeeded' }, extraProps)
+
+      await wrapper.get('button').trigger('click')
+
+      expect(wrapper.get('button').attributes('disabled')).toBeDefined()
+      expect(wrapper.emitted('delete')).toBeUndefined()
+    },
+  )
 })

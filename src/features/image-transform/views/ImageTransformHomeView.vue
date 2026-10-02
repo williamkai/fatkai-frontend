@@ -5,8 +5,16 @@ import { parsePresetQuery } from '../utils/jobPreset'
 
 const route = useRoute()
 const router = useRouter()
-const { list, total, queryParams, isLoading, fetchData, isPendingLimitReached } =
-  useImageTransformList()
+const {
+  list,
+  total,
+  queryParams,
+  isLoading,
+  fetchData,
+  deletingId,
+  handleDelete,
+  isPendingLimitReached,
+} = useImageTransformList()
 // 從詳情頁「用相同設定再轉一次」回來時，query 帶著上次的風格與參數
 const preset = parsePresetQuery(route.query)
 const {
@@ -80,7 +88,13 @@ async function handleSubmit(): Promise<void> {
 
         <ul v-else class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4">
           <li v-for="job in list" :key="job.id">
-            <ImageTransformJobCard :job="job" @open="goDetail" />
+            <ImageTransformJobCard
+              :job="job"
+              :is-deleting="deletingId === job.id"
+              :delete-disabled="deletingId !== null"
+              @open="goDetail"
+              @delete="handleDelete"
+            />
           </li>
         </ul>
 

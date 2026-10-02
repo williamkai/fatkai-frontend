@@ -4,10 +4,11 @@ import { imageTransformAPI } from './index'
 const mocks = vi.hoisted(() => ({
   get: vi.fn(),
   post: vi.fn(),
+  delete: vi.fn(),
 }))
 
 vi.mock('@/core/http/request', () => ({
-  default: { get: mocks.get, post: mocks.post },
+  default: { get: mocks.get, post: mocks.post, delete: mocks.delete },
 }))
 
 describe('imageTransformAPI', () => {
@@ -25,6 +26,14 @@ describe('imageTransformAPI', () => {
   it('getById 打單筆路徑', () => {
     void imageTransformAPI.getById(12)
     expect(mocks.get).toHaveBeenCalledWith('/v1/image-transforms/12')
+  })
+
+  it('delete 呼叫 Job 刪除路徑並回傳布林結果', async () => {
+    const response = { result: true, data: true }
+    mocks.delete.mockResolvedValue(response)
+
+    expect(await imageTransformAPI.delete(12)).toEqual(response)
+    expect(mocks.delete).toHaveBeenCalledWith('/v1/image-transforms/12')
   })
 
   it('getOptions 打選項路徑', () => {
