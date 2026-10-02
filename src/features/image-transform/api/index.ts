@@ -7,6 +7,9 @@ import type {
   ImageTransformRead,
 } from '../types'
 
+/** 上傳 multipart 的逾時（含手機慢網路上傳 10 MB 圖片），逾時後由全域錯誤處理提示 */
+export const UPLOAD_TIMEOUT_MS = 120_000
+
 export const imageTransformAPI = {
   list: (params?: ImageTransformListParams) =>
     request.get<PaginatedData<ImageTransformRead>>('/v1/image-transforms', { params }),
@@ -24,8 +27,9 @@ export const imageTransformAPI = {
 
     // 必須蓋掉 request 預設的 application/json，否則 axios 會把 FormData 轉成 JSON；
     // 瀏覽器環境下 axios 遇到 FormData 會移除這個值，改由瀏覽器自動帶上 boundary（同 fileAPI.upload）
+    // 不可設 timeout: 0：手機網路上傳卡住時請求永遠不結束，按鈕會一直轉圈；改給有限逾時讓使用者能重試
     return request.post<ImageTransformRead>('/v1/image-transforms', formData, {
-      timeout: 0,
+      timeout: UPLOAD_TIMEOUT_MS,
       headers: { 'Content-Type': 'multipart/form-data' },
     })
   },

@@ -186,8 +186,17 @@ export function useImageTransformCreate(
     if (!file || selectedStyleId === null || isSubmitting.value) return null
     isSubmitting.value = true
     try {
+      // 先把檔案讀進記憶體：Android 相簿／相機的檔案是延遲讀取的 content URI，
+      // 放太久或在上傳途中才讀可能失敗並卡住請求；這裡讀不到就立刻提示，不進入上傳
+      let payload: File
+      try {
+        payload = new File([await file.arrayBuffer()], file.name, { type: file.type })
+      } catch {
+        ElMessage.error('讀取圖片失敗，請重新選擇圖片')
+        return null
+      }
       const res = await imageTransformAPI.create({
-        file,
+        file: payload,
         style_id: selectedStyleId,
         ...changedParams(),
       })
