@@ -60,7 +60,7 @@ const handleCardClick = (
       <p
         class="text-sm sm:text-base md:text-lg text-gray-600 dark:text-gray-400 max-w-2xl xl:max-w-3xl mx-auto leading-relaxed"
       >
-        以下依用途分類，點卡片看該功能的操作說明，也可以直接看完整的
+        以下依用途分類，點卡片查看該功能的操作說明；想先了解整體概念，可以看
         <RouterLink
           :to="{ name: 'Guide' }"
           class="text-indigo-600 dark:text-indigo-400 font-bold hover:underline"

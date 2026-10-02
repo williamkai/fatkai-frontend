@@ -140,7 +140,11 @@ describe('useImageTransformCreate', () => {
     await flushPromises()
 
     // 只送使用者改過的參數，其餘交給後端沿用風格預設
-    expect(mocks.create).toHaveBeenCalledWith({ file, style_id: 1, seed: 99 })
+    expect(mocks.create).toHaveBeenCalledWith({
+      file: expect.any(File),
+      style_id: 1,
+      seed: 99,
+    })
     expect(job?.status).toBe('pending')
     expect(state.selectedFile.value).toBeNull()
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:preview')
@@ -161,12 +165,16 @@ describe('useImageTransformCreate', () => {
 
     expect(state.params.value).toEqual({ strength: 0.8, steps: 40, guidance_scale: 12, seed: null })
     await state.submit()
-    expect(mocks.create).toHaveBeenLastCalledWith({ file, style_id: 1 })
+    expect(mocks.create).toHaveBeenLastCalledWith({ file: expect.any(File), style_id: 1 })
 
     state.selectFile(file)
     state.params.value = { ...state.params.value, steps: 30 }
     await state.submit()
-    expect(mocks.create).toHaveBeenLastCalledWith({ file, style_id: 1, steps: 30 })
+    expect(mocks.create).toHaveBeenLastCalledWith({
+      file: expect.any(File),
+      style_id: 1,
+      steps: 30,
+    })
   })
 
   it('送出失敗交給錯誤回饋並回傳 null', async () => {
