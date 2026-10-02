@@ -7,8 +7,8 @@ import type {
   ImageTransformRead,
 } from '../types'
 
-/** 上傳 multipart 的逾時（含手機慢網路上傳 10 MB 圖片），逾時後由全域錯誤處理提示 */
-export const UPLOAD_TIMEOUT_MS = 120_000
+/** 上傳 multipart 的逾時（含手機慢網路上傳最大 50 MB 的原圖），逾時後由全域錯誤處理提示 */
+export const UPLOAD_TIMEOUT_MS = 300_000
 
 export const imageTransformAPI = {
   list: (params?: ImageTransformListParams) =>

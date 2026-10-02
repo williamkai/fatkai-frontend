@@ -152,7 +152,7 @@ function onDrop(event: DragEvent): void {
       >
         <el-icon :size="28"><i-ep-upload /></el-icon>
         <span>點擊或拖曳圖片到這裡</span>
-        <span class="text-xs">JPG／PNG／GIF／WebP，最大 10 MB</span>
+        <span class="text-xs">JPG／PNG／GIF／WebP，最大 50 MB</span>
       </button>
     </section>
 

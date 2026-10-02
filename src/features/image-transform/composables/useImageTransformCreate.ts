@@ -4,6 +4,7 @@ import { AppError } from '@/core/http/errors'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { validateImageUpload } from '@/core/utils/imageUpload'
 import { imageTransformAPI } from '../api'
+import { MAX_IMAGE_TRANSFORM_SOURCE_BYTES } from '../constants'
 import type {
   CreateImageTransformData,
   ImageTransformLimits,
@@ -164,8 +165,8 @@ export function useImageTransformCreate(
   }
 
   const selectFile = (file: File): void => {
-    // 先擋掉格式／大小明顯不合規的檔案（對齊後端 10 MB 與 JPG/PNG/GIF/WebP），實際內容仍由後端判定
-    const validationError = validateImageUpload(file)
+    // 先擋掉格式／大小明顯不合規的檔案（對齊後端 50 MB（原圖專用上限）與 JPG/PNG/GIF/WebP），實際內容仍由後端判定
+    const validationError = validateImageUpload(file, MAX_IMAGE_TRANSFORM_SOURCE_BYTES)
     if (validationError) {
       ElMessage.warning(validationError)
       return
