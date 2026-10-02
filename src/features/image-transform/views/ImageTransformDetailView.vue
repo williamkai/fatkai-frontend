@@ -58,8 +58,15 @@ function convertAgain(): void {
   void router.push({ name: 'ImageTransformHome', query: presetQuery.value })
 }
 
+// 刪除請求等待期間若已離開本頁，回應不應再把使用者導回列表
+let isDisposed = false
+onBeforeUnmount(() => {
+  isDisposed = true
+})
+
 async function deleteJob(): Promise<void> {
-  if (await handleDelete()) void router.replace({ name: 'ImageTransformHome' })
+  const deleted = await handleDelete()
+  if (deleted && !isDisposed) void router.replace({ name: 'ImageTransformHome' })
 }
 </script>
 

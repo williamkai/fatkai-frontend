@@ -71,6 +71,23 @@ describe('ImageTransformDetailView 刪除導頁', () => {
     wrapper.unmount()
   })
 
+  it('刪除等待期間已離開詳情頁時，回應回來不再導頁', async () => {
+    let resolveDelete: (value: boolean) => void = () => {}
+    mocks.handleDelete.mockReturnValue(
+      new Promise<boolean>((resolve) => {
+        resolveDelete = resolve
+      }),
+    )
+    const wrapper = mountView()
+
+    await wrapper.get('button[aria-label="刪除轉換紀錄 #12"]').trigger('click')
+    wrapper.unmount()
+    resolveDelete(true)
+    await flushPromises()
+
+    expect(mocks.replace).not.toHaveBeenCalled()
+  })
+
   it('取消或刪除失敗時留在詳情頁', async () => {
     mocks.handleDelete.mockResolvedValue(false)
     const wrapper = mountView()
