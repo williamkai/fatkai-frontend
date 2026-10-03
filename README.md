@@ -288,20 +288,35 @@ MainLayout 負責一般功能路由；AdminLayout 負責後台路由；onboardin
 
 ## 指令與環境變數
 
-| 指令                           | 用途                                          |
-| ------------------------------ | --------------------------------------------- |
-| `npm run dev`                  | 帶 HMR 的開發伺服器，port 3000                |
-| `npm run type-check`           | `vue-tsc --build`，與正式環境的型別檢查一致   |
-| `npm test`                     | Vitest watch 模式                             |
-| `npm run test:run`             | 跑一次全部 Vitest 測試                        |
-| `npm run test:coverage`        | 跑全部測試並套用 `src/` 完整 V8 coverage 門檻 |
-| `npm exec -- vue-tsc --noEmit` | 快速、不落地檔案的型別掃描                    |
-| `npm run lint`                 | ESLint 並自動修正                             |
-| `npm exec -- eslint .`         | 不落地檔案的 ESLint 檢查                      |
-| `npm run format`               | 對 `src/` 跑 Prettier                         |
-| `npm run build`                | 型別檢查加正式建置                            |
-| `npm run build-only`           | 不跑型別檢查的 Vite build                     |
-| `npm run preview`              | 預覽 `dist/`                                  |
+| 指令                              | 用途                                                            |
+| --------------------------------- | --------------------------------------------------------------- |
+| `npm run dev`                     | 帶 HMR 的開發伺服器，port 3000                                  |
+| `npm run type-check`              | `vue-tsc --build`，與正式環境的型別檢查一致                     |
+| `npm test`                        | Vitest watch 模式                                               |
+| `npm run test:run`                | 跑一次全部 Vitest 測試                                          |
+| `npm run test:coverage`           | 跑全部測試並套用 `src/` 完整 V8 coverage 門檻                   |
+| `npm exec -- vue-tsc --noEmit`    | 快速、不落地檔案的型別掃描                                      |
+| `npm run lint`                    | ESLint 並自動修正                                               |
+| `npm exec -- eslint .`            | 不落地檔案的 ESLint 檢查                                        |
+| `npm run format`                  | 對 `src/` 跑 Prettier                                           |
+| `npm run build`                   | 型別檢查加正式建置                                              |
+| `npm run build-only`              | 不跑型別檢查的 Vite build                                       |
+| `npm run preview`                 | 預覽 `dist/`                                                    |
+| `npm run gen:api-types -- <spec>` | 由後端 OpenAPI 規格產生 `src/core/types/generated/openapi.d.ts` |
+
+### 由後端 OpenAPI 產生型別
+
+型別只在開發期使用（`import type`），不會進入打包結果。後端改了 API 欄位後：
+
+```sh
+# 後端 repo：離線匯出規格（不需啟動伺服器或資料庫）
+make openapi-export out=/tmp/openapi.json
+# 前端 repo：產生型別並提交 openapi.d.ts
+npm run gen:api-types -- /tmp/openapi.json
+npm run type-check   # 欄位不一致會在這裡直接報錯
+```
+
+目前只有 body-metric 的回應型別（`BodyMetricItem`、`BodyMetricSyncItem`、`ActivityLevel`）改用產生型別；其他 feature 仍是手寫，逐步遷移。
 
 完整測試分層、coverage 契約、已保護工作流與優先缺口請見 [`docs/testing.md`](docs/testing.md)。
 
@@ -343,6 +358,7 @@ npm run build
 | Analytics 子領域                | 對應的元件資料夾、Tab、模組可見度                                                   |
 | `index.html` metadata           | 產品品牌與部署網域                                                                  |
 | TypeScript paths                | Vite alias 是否仍一致                                                               |
+| 後端 API 欄位或列舉異動         | 重新產生 `openapi.d.ts` 並跑 `npm run type-check`                                   |
 | `package.json` 版本號           | Vite 會自動注入 `VITE_APP_VERSION`，不用再手動改一次                                |
 
 ## IDE
