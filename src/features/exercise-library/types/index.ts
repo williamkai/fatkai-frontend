@@ -1,4 +1,4 @@
-export type ExerciseScope = 'all' | 'mine' | 'smart'
+export type ExerciseScope = 'all' | 'mine' | 'smart' | 'public' | 'unused_public'
 
 export interface ExerciseItem {
   id: number
@@ -66,4 +66,5 @@ export interface ExerciseQueryParams {
   scope?: ExerciseScope
   sort_by?: 'updated_at' | 'created_at' | 'name' | 'part' | 'exercise_type'
   order?: 'asc' | 'desc'
+  mine_first?: boolean
 }

@@ -40,17 +40,17 @@ describe('FoodListToolbar', () => {
   it('切換範圍時更新 scope 並立即搜尋', async () => {
     const wrapper = mountToolbar()
 
-    await wrapper.get('button').trigger('click')
+    wrapper.findAllComponents(ElSelectStub)[0]!.vm.$emit('update:modelValue', 'unused_public')
     await flushPromises()
 
-    expect(wrapper.emitted('update:scope')).toEqual([['mine']])
+    expect(wrapper.emitted('update:scope')).toEqual([['unused_public']])
     expect(wrapper.emitted('search')).toHaveLength(1)
   })
 
   it('切換排序方向時更新 order 並立即搜尋', async () => {
     const wrapper = mountToolbar()
 
-    await wrapper.findAll('button')[1]?.trigger('click')
+    await wrapper.get('button').trigger('click')
     await flushPromises()
 
     expect(wrapper.emitted('update:order')).toEqual([['asc']])
@@ -59,19 +59,17 @@ describe('FoodListToolbar', () => {
 
   it('L-056：排序方向按鈕有名稱，並隨方向切換反映目前排序', async () => {
     const wrapper = mountToolbar()
-    const button = wrapper.findAll('button')[1]!
+    const button = wrapper.get('button')
 
     expect(button.attributes('aria-label')).toBe('切換排序方向（目前：由高到低）')
     await wrapper.setProps({ order: 'asc' })
-    expect(wrapper.findAll('button')[1]!.attributes('aria-label')).toBe(
-      '切換排序方向（目前：由低到高）',
-    )
+    expect(wrapper.get('button').attributes('aria-label')).toBe('切換排序方向（目前：由低到高）')
   })
 
   it('選擇排序欄位時傳出新欄位並立即搜尋', async () => {
     const wrapper = mountToolbar()
 
-    wrapper.findComponent(ElSelectStub).vm.$emit('update:modelValue', 'calories')
+    wrapper.findAllComponents(ElSelectStub)[1]!.vm.$emit('update:modelValue', 'calories')
     await flushPromises()
 
     expect(wrapper.emitted('update:sortBy')).toEqual([['calories']])

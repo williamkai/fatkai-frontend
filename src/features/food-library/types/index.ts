@@ -1,4 +1,4 @@
-export type FoodScope = 'all' | 'mine' | 'smart'
+export type FoodScope = 'all' | 'mine' | 'smart' | 'public' | 'unused_public'
 
 export interface FoodItem {
   id: number
@@ -105,4 +105,5 @@ export interface FoodQueryParams {
   scope?: FoodScope
   sort_by?: 'updated_at' | 'created_at' | 'calories' | 'protein' | 'fat' | 'carbohydrates'
   order?: 'asc' | 'desc'
+  mine_first?: boolean
 }

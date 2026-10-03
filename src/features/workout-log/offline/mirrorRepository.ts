@@ -119,3 +119,17 @@ export async function isExerciseReferencedLocally(exerciseClientUuid: string): P
     .first()
   return match !== undefined
 }
+
+/** 本機訓練紀錄已引用過的動作伺服器 id（略過待刪除的場次），供動作庫「尚未使用過的公開」範圍判斷 */
+export async function listUsedExerciseServerIds(): Promise<Set<number>> {
+  const sessions = await offlineDb.workoutSessionMirror
+    .filter((record) => record.syncStatus !== 'pending_delete')
+    .toArray()
+  const ids = new Set<number>()
+  for (const session of sessions) {
+    for (const set of session.sets) {
+      if (set.exerciseServerId !== null) ids.add(set.exerciseServerId)
+    }
+  }
+  return ids
+}

@@ -134,3 +134,11 @@ export async function isFoodReferencedLocally(foodClientUuid: string): Promise<b
     .first()
   return match !== undefined
 }
+
+/** 本機飲食紀錄已引用過的食物伺服器 id（略過待刪除的紀錄），供食物庫「尚未使用過的公開」範圍判斷 */
+export async function listUsedFoodServerIds(): Promise<Set<number>> {
+  const records = await offlineDb.dietLogMirror
+    .filter((record) => record.syncStatus !== 'pending_delete' && record.foodServerId !== null)
+    .toArray()
+  return new Set(records.map((record) => record.foodServerId as number))
+}

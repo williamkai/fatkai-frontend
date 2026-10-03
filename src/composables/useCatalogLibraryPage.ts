@@ -15,6 +15,7 @@ import {
   type CatalogScope,
   type CatalogScopeRecord,
 } from '@/offline/mirror/catalogScope'
+import { sortCatalogLocalList } from '@/offline/mirror/catalogLocalList'
 import type { UseCatalogSyncReturn } from '@/offline/mirror/createCatalogOfflineStack'
 
 export interface CatalogLibraryItem {
@@ -33,6 +34,8 @@ export interface CatalogLibraryQuery {
   scope?: CatalogScope
   sort_by?: string
   order?: 'asc' | 'desc'
+  /** 自己建立的項目固定排最前面；未帶視為 true（對齊後端預設），public／unused_public 範圍無效 */
+  mine_first?: boolean
 }
 
 /** 各 feature 線上清單 composable（useFoodList／useExerciseList）統一欄位名稱後的形狀 */
@@ -96,8 +99,14 @@ export interface UseCatalogLibraryPageOptions<
   isReferencedLocally: (clientUuid: string) => Promise<boolean>
   /** feature 自己支援的本機排序欄位回傳升冪比較函式；其餘（含 updated_at）回傳 null 走 updated_at 排序 */
   localComparator: (sortBy: TQuery['sort_by']) => ((a: TItem, b: TItem) => number) | null
+  /** 有關鍵字且為預設的最近更新排序時，名稱完全符合 > 開頭符合 > 包含 > 其他優先（對齊後端食物庫） */
+  keywordRelevance?: boolean
+  /** unused_public 範圍用：本機紀錄（如飲食紀錄）已引用過的伺服器 id；未提供視為都沒用過 */
+  listUsedServerIds?: () => Promise<Set<number>>
   createImageUpload: (list: ComputedRef<TItem[]>) => UseCatalogImageUploadReturn
   messages: CatalogLibraryMessages
+  /** 掛載時自動讀取第一頁；預設 true。嵌入頁（飲食紀錄抽屜、動作挑選抽屜）設 false，開啟時才自己呼叫 fetch */
+  autoFetch?: boolean
 }
 
 export interface UseCatalogLibraryPageReturn<TItem, TQuery, TCreate> {
@@ -106,6 +115,8 @@ export interface UseCatalogLibraryPageReturn<TItem, TQuery, TCreate> {
   totalItems: ComputedRef<number>
   queryParams: TQuery
   fetch: () => Promise<void>
+  /** 清空目前顯示的清單（線上清單與本機載入結果），供抽屜關閉後避免下次開啟閃現舊資料 */
+  clearList: () => void
   handleSearch: () => void
   changePage: (page: number) => void
   handleDelete: (id: number) => Promise<boolean | void>
@@ -161,6 +172,9 @@ export function useCatalogLibraryPage<
   }) as TQuery
   /** 從未推送過（serverId===null）且沒有本機紀錄在用的 clientUuid 集合，見 isLocallyDeletable 說明 */
   const localDeletableSet = ref<Set<string>>(new Set())
+  const localUsedServerIds = ref<Set<number>>(new Set())
+  /** 目前 localAllRecords 是用哪個關鍵字查出來的；相關度要跟著資料走，不能跟著輸入框，否則查詢進行中清單會先被新關鍵字重排 */
+  const localLoadedKeyword = ref('')
 
   /** 只有從未推送過的項目才可能允許本機刪除；已同步過的目錄項目本質是唯讀 wiki 內容，
    *  刪除一律要走線上（有 creator/admin 權限與衝突處理），不在離線功能範圍內 */
@@ -181,14 +195,18 @@ export function useCatalogLibraryPage<
     const generation = ++localRefreshGeneration
     localLoading.value = true
     try {
-      const records = localQueryParams.keyword
-        ? await sync.searchOffline(localQueryParams.keyword)
+      const queriedKeyword = localQueryParams.keyword ?? ''
+      const records = queriedKeyword
+        ? await sync.searchOffline(queriedKeyword)
         : await sync.listOffline()
       if (generation !== localRefreshGeneration) return
       const deletable = await computeDeletableSet(records)
+      const used = options.listUsedServerIds ? await options.listUsedServerIds() : new Set<number>()
       if (generation !== localRefreshGeneration) return
       localAllRecords.value = records
       localDeletableSet.value = deletable
+      localUsedServerIds.value = used
+      localLoadedKeyword.value = queriedKeyword
     } catch (error) {
       // 本機儲存讀取失敗（例如 IndexedDB 不可用）：保留舊清單並明確提示，不讓 rejection 外漏（L-095）
       if (generation === localRefreshGeneration) {
@@ -220,22 +238,27 @@ export function useCatalogLibraryPage<
       localAllRecords.value,
       localQueryParams.scope,
       authStore.user?.id,
+      localUsedServerIds.value,
     ),
   )
 
-  /** feature 未支援的排序欄位退回 updated_at；updated_at 可能因為是舊資料（排序功能上線前就存在、
-   *  還沒被下一次 pull/push/patch 覆蓋過）而缺值，當最舊（空字串）處理，不對排序造成例外 */
-  const sortLocalList = (list: TItem[]): TItem[] => {
-    const direction = localQueryParams.order === 'asc' ? 1 : -1
-    const compare = options.localComparator(localQueryParams.sort_by)
-    if (compare) return [...list].sort((a, b) => compare(a, b) * direction)
-    return [...list].sort((a, b) => {
-      const av = a.updated_at || ''
-      const bv = b.updated_at || ''
-      if (av === bv) return 0
-      return (av > bv ? 1 : -1) * direction
+  const localRecordByClientUuid = computed(
+    () => new Map(localAllRecords.value.map((record) => [record.clientUuid, record])),
+  )
+
+  const sortLocalList = (list: TItem[]): TItem[] =>
+    sortCatalogLocalList(list, {
+      recordByClientUuid: localRecordByClientUuid.value,
+      currentUserId: authStore.user?.id,
+      scope: localQueryParams.scope,
+      order: localQueryParams.order,
+      mineFirst: localQueryParams.mine_first,
+      compare: options.localComparator(localQueryParams.sort_by),
+      isDefaultSort:
+        localQueryParams.sort_by === undefined || localQueryParams.sort_by === 'updated_at',
+      loadedKeyword: localLoadedKeyword.value,
+      enableRelevance: !!options.keywordRelevance,
     })
-  }
 
   const scopedLocalList = computed<TItem[]>(() =>
     sortLocalList(localAll.value.filter((item) => scopedClientUuids.value.has(item.client_uuid))),
@@ -486,9 +509,16 @@ export function useCatalogLibraryPage<
     }
   }
 
-  onMounted(() => {
-    void fetch()
-  })
+  const clearList = (): void => {
+    localAllRecords.value = []
+    online.list.value = []
+  }
+
+  if (options.autoFetch !== false) {
+    onMounted(() => {
+      void fetch()
+    })
+  }
 
   return {
     isLoading,
@@ -496,6 +526,7 @@ export function useCatalogLibraryPage<
     totalItems,
     queryParams,
     fetch,
+    clearList,
     handleSearch,
     changePage,
     handleDelete,

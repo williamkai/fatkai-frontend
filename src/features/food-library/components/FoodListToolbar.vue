@@ -35,7 +35,11 @@ const SCOPE_CONFIG: Record<FoodScope, { label: string; placeholder: string }> = 
   smart: { label: '✨ 智慧', placeholder: '搜尋食物...' },
   mine: { label: '👤 我的', placeholder: '搜尋我的自訂食物...' },
   all: { label: '🌐 全部', placeholder: '搜尋全部...' },
+  public: { label: '📖 僅公開', placeholder: '搜尋公開食物...' },
+  unused_public: { label: '🆕 未用過', placeholder: '搜尋我還沒用過的公開食物...' },
 }
+
+const SCOPE_OPTIONS: FoodScope[] = ['smart', 'mine', 'all', 'public', 'unused_public']
 
 const { schedule, flush } = useDebouncedCallback(() => {
   emit('search')
@@ -62,10 +66,8 @@ const handleKeywordChipClick = (keyword: string) => {
   triggerSearch(true)
 }
 
-const handleToggleScope = () => {
-  const scopes: FoodScope[] = ['smart', 'mine', 'all']
-  const idx = scopes.indexOf(props.scope)
-  emit('update:scope', scopes[(idx + 1) % 3] as FoodScope)
+const handleScopeChange = (val: FoodScope) => {
+  emit('update:scope', val)
   triggerSearch(true)
 }
 
@@ -91,18 +93,20 @@ const handleToggleOrder = () => {
     @search="triggerSearch(true)"
   >
     <template #search-append>
-      <button
-        type="button"
-        class="text-xs font-bold px-3 py-1.5 rounded-lg transition-all active:scale-95"
-        :class="
-          scope === 'mine'
-            ? 'bg-indigo-100 text-indigo-700'
-            : 'bg-gray-50 dark:bg-zinc-800 text-gray-500 hover:bg-gray-100'
-        "
-        @click="handleToggleScope"
+      <el-select
+        :model-value="scope"
+        style="width: 112px"
+        size="small"
+        aria-label="搜尋範圍"
+        @update:model-value="handleScopeChange"
       >
-        {{ SCOPE_CONFIG[scope].label }}
-      </button>
+        <el-option
+          v-for="option in SCOPE_OPTIONS"
+          :key="option"
+          :label="SCOPE_CONFIG[option].label"
+          :value="option"
+        />
+      </el-select>
     </template>
 
     <template #actions>

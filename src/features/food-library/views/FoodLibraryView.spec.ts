@@ -42,6 +42,7 @@ const FoodListItemStub = defineComponent({
 
 function createFoodListState(): UseFoodLibraryPageReturn {
   return {
+    clearList: vi.fn(),
     isLoading: ref(false),
     foodList: ref([]),
     totalItems: ref(0),

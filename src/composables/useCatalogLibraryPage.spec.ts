@@ -177,7 +177,7 @@ interface Mounted {
   }
 }
 
-function mountPage(records: TestRecord[] = []): Mounted {
+function mountPage(records: TestRecord[] = [], extra: { autoFetch?: boolean } = {}): Mounted {
   const online = createOnline()
   const sync = createSync(records)
   const deps: Mounted['deps'] = {
@@ -196,6 +196,7 @@ function mountPage(records: TestRecord[] = []): Mounted {
       setup() {
         captured = useCatalogLibraryPage<TestItem, TestRecord, TestInput, TestQuery, TestCreate>({
           moduleCode: SystemModuleCode.FOOD_LIB,
+          autoFetch: extra.autoFetch,
           online,
           sync,
           getByClientUuid: deps.getByClientUuid,
@@ -204,6 +205,7 @@ function mountPage(records: TestRecord[] = []): Mounted {
           mirrorToItem,
           toOfflineFields: (data) => ({ name: data.name.trim(), score: data.score }),
           isReferencedLocally: deps.isReferencedLocally,
+          keywordRelevance: true,
           localComparator: (sortBy) => (sortBy === 'score' ? (a, b) => a.score - b.score : null),
           createImageUpload: () => ({
             isUploading: ref(false),
@@ -295,6 +297,22 @@ describe('useCatalogLibraryPage：線上模式', () => {
 describe('useCatalogLibraryPage：本機優先模式的清單', () => {
   beforeEach(() => {
     mocks.shouldUseLocalMirror.value = true
+  })
+
+  it('autoFetch 為 false 時掛載不讀取；clearList 清空本機載入結果', async () => {
+    const page = mountPage([createRecord({ clientUuid: 'uuid-1', name: '雞胸肉' })], {
+      autoFetch: false,
+    })
+    await flushPromises()
+    expect(page.sync.listOffline).not.toHaveBeenCalled()
+    expect(names(page.state)).toEqual([])
+
+    await page.state.fetch()
+    expect(names(page.state)).toEqual(['雞胸肉'])
+
+    page.state.clearList()
+    expect(names(page.state)).toEqual([])
+    expect(page.online.list.value).toEqual([])
   })
 
   it('掛載時讀本機目錄，不打線上 API；關鍵字搜尋改用 searchOffline 並回到第 1 頁', async () => {
@@ -420,6 +438,43 @@ describe('useCatalogLibraryPage：本機優先模式的清單', () => {
     page.state.queryParams.sort_by = 'updated_at'
     page.state.queryParams.order = 'asc'
     expect(names(page.state)).toEqual(['B', 'A', 'C'])
+  })
+
+  it('本機排序對齊後端：我的優先 → 關鍵字相關度 → updated_at → id；mine_first=false 則不置頂', async () => {
+    mocks.authUser.id = 5
+    const page = mountPage([
+      createRecord({
+        clientUuid: 'uuid-1',
+        serverId: 1,
+        name: '我的炸雞',
+        isPublic: false,
+        creatorId: 5,
+      }),
+      createRecord({ clientUuid: 'uuid-2', serverId: 2, name: '雞', isPublic: true, creatorId: 1 }),
+      createRecord({
+        clientUuid: 'uuid-3',
+        serverId: 3,
+        name: '炸雞',
+        isPublic: true,
+        creatorId: 1,
+      }),
+    ])
+    await flushPromises()
+
+    expect(names(page.state)).toEqual(['我的炸雞', '炸雞', '雞'])
+
+    page.state.queryParams.mine_first = false
+    expect(names(page.state)).toEqual(['炸雞', '雞', '我的炸雞'])
+
+    page.state.queryParams.mine_first = true
+    page.state.queryParams.keyword = '雞'
+    page.state.handleSearch()
+    await flushPromises()
+    expect(names(page.state)).toEqual(['我的炸雞', '雞', '炸雞'])
+
+    page.state.queryParams.scope = 'public'
+    await flushPromises()
+    expect(names(page.state)).toEqual(['雞', '炸雞'])
   })
 
   it('本機分頁依 per_page 切片，changePage 不打線上 API', async () => {
