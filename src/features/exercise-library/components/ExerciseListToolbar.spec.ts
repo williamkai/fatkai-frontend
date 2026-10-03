@@ -102,24 +102,22 @@ describe('ExerciseListToolbar', () => {
     expect(wrapper.emitted('search')).toHaveLength(1)
   })
 
-  it('scope 依 smart → mine → all → smart 循環並立即搜尋', async () => {
-    const smart = mountToolbar({ scope: 'smart' })
-    await smart.findAll('button')[0]!.trigger('click')
-    expect(smart.emitted('update:scope')).toEqual([['mine']])
-    expect(smart.emitted('search')).toHaveLength(1)
+  it('從下拉選單選擇 scope 會更新 scope 並立即搜尋（含僅公開、未用過）', async () => {
+    const wrapper = mountToolbar({ scope: 'smart' })
+    const scopeSelect = wrapper.findAllComponents(ElSelectStub)[0]!
 
-    const mine = mountToolbar({ scope: 'mine' })
-    await mine.findAll('button')[0]!.trigger('click')
-    expect(mine.emitted('update:scope')).toEqual([['all']])
+    scopeSelect.vm.$emit('update:modelValue', 'unused_public')
+    await nextTick()
+    scopeSelect.vm.$emit('update:modelValue', 'public')
+    await nextTick()
 
-    const all = mountToolbar({ scope: 'all' })
-    await all.findAll('button')[0]!.trigger('click')
-    expect(all.emitted('update:scope')).toEqual([['smart']])
+    expect(wrapper.emitted('update:scope')).toEqual([['unused_public'], ['public']])
+    expect(wrapper.emitted('search')).toHaveLength(2)
   })
 
   it('排序欄位與方向更新後觸發 search，icon button 有 accessible name', async () => {
     const wrapper = mountToolbar()
-    wrapper.findComponent(ElSelectStub).vm.$emit('update:modelValue', 'name')
+    wrapper.findAllComponents(ElSelectStub)[1]!.vm.$emit('update:modelValue', 'name')
     await nextTick() // 兩個獨立的使用者操作，不在同一個同步回合
     await wrapper.get('button[aria-label="切換排序方向"]').trigger('click')
 

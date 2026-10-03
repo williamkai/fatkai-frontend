@@ -1,4 +1,4 @@
-export type CatalogScope = 'mine' | 'all' | 'smart'
+export type CatalogScope = 'mine' | 'all' | 'smart' | 'public' | 'unused_public'
 
 export interface CatalogScopeRecord {
   clientUuid: string
@@ -12,6 +12,8 @@ export function resolveCatalogScopeClientUuids<TRecord extends CatalogScopeRecor
   records: readonly TRecord[],
   scope: CatalogScope | undefined,
   currentUserId: number | undefined,
+  /** 本機紀錄（飲食）已引用過的伺服器 id；只有 unused_public 會用到 */
+  usedServerIds: ReadonlySet<number> = new Set(),
 ): Set<string> {
   // 未同步（serverId 為 null）的本機草稿 creatorId 也是 null，一律屬我；已同步且 creatorId 為 null 的
   // 公開項目是系統內建或原建立者已刪除，後端不算 mine，要留在公開集合（L-075）
@@ -29,6 +31,25 @@ export function resolveCatalogScopeClientUuids<TRecord extends CatalogScopeRecor
       (record) => record.isPublic && record.creatorId === currentUserId && notYetForkedByMe(record),
     )
     return new Set([...mineRecords, ...myPublicNotForked].map((record) => record.clientUuid))
+  }
+
+  if (scope === 'public') {
+    return new Set(records.filter((record) => record.isPublic).map((record) => record.clientUuid))
+  }
+
+  // 對齊後端 unused_public：公開、我沒 Fork 過、我的紀錄也沒直接引用過
+  if (scope === 'unused_public') {
+    return new Set(
+      records
+        .filter(
+          (record) =>
+            record.isPublic &&
+            !isMineLocally(record) &&
+            notYetForkedByMe(record) &&
+            (record.serverId === null || !usedServerIds.has(record.serverId)),
+        )
+        .map((record) => record.clientUuid),
+    )
   }
 
   if (scope === 'all') {

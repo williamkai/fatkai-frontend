@@ -22,6 +22,21 @@ describe('resolveCatalogScopeClientUuids', () => {
     expect([...resolveCatalogScopeClientUuids(records, scope, 5)].sort()).toEqual(expected.sort())
   })
 
+  it('public：只回公開項目（含自己建立的），不含私人', () => {
+    expect([...resolveCatalogScopeClientUuids(records, 'public', 5)].sort()).toEqual(
+      ['forked-source', 'other-public', 'my-old-public', 'draft-mine'].sort(),
+    )
+  })
+
+  it('unused_public：排除已 fork 與本機紀錄已引用過的公開來源', () => {
+    expect([...resolveCatalogScopeClientUuids(records, 'unused_public', 5, new Set([60]))]).toEqual(
+      ['my-old-public'],
+    )
+    expect([...resolveCatalogScopeClientUuids(records, 'unused_public', 5)].sort()).toEqual(
+      ['other-public', 'my-old-public'].sort(),
+    )
+  })
+
   it('缺少目前使用者 id 時不把舊的自建公開項目誤認為 mine', () => {
     expect([...resolveCatalogScopeClientUuids(records, 'mine', undefined)].sort()).toEqual(
       ['my-fork', 'draft-mine'].sort(),

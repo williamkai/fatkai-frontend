@@ -607,6 +607,44 @@ describe('checkAndSyncAllModules', () => {
     expect(mocks.syncFinanceGoal).not.toHaveBeenCalled()
   })
 
+  it('FINANCE：排在前面的子項目（Goal）同步失敗時，不擋住後面的 Transaction', async () => {
+    const behind = '2026-07-20T00:00:00Z'
+    const newer = '2026-08-01T00:00:00Z'
+    await offlineDb.syncMeta.bulkPut([
+      { module: 'financeAccount', lastSyncedAt: behind },
+      { module: 'financeCategory', lastSyncedAt: behind },
+      { module: 'financeBudget', lastSyncedAt: behind },
+      { module: 'financeGoal', lastSyncedAt: behind },
+      { module: 'financeTransaction', lastSyncedAt: behind },
+    ])
+    mocks.syncFinanceGoal.mockRejectedValueOnce(new Error('goal unresolved'))
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    mocks.getStatus.mockResolvedValueOnce(
+      statusResponse({
+        modules: [
+          {
+            module: SystemModuleCode.FINANCE,
+            latest_updated_at: newer,
+            sub_items: financeSubItems({
+              account: newer,
+              category: newer,
+              budget: newer,
+              goal: newer,
+              transaction: newer,
+            }),
+          },
+        ],
+      }),
+    )
+
+    await checkAndSyncAllModules()
+
+    expect(mocks.syncFinanceGoal).toHaveBeenCalledTimes(1)
+    expect(mocks.syncFinanceTransaction).toHaveBeenCalledTimes(1)
+    expect(mocks.markServerUnavailable).not.toHaveBeenCalled()
+    warn.mockRestore()
+  })
+
   it('FINANCE：sub_items 缺失（例如舊版後端還沒部署）時安全退化成不拉，不會誤判成需要同步', async () => {
     await offlineDb.syncMeta.bulkPut([
       { module: 'financeTransaction', lastSyncedAt: '2026-07-20T00:00:00Z' },

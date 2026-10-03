@@ -88,6 +88,7 @@ vi.mock('../offline/mirrorRepository', () => ({
 
 vi.mock('@/features/diet-log/offline/mirrorRepository', () => ({
   isFoodReferencedLocally: mocks.isFoodReferencedLocally,
+  listUsedFoodServerIds: async () => new Set<number>(),
 }))
 
 vi.mock('@/core/ui/confirmDelete', () => ({

@@ -1,12 +1,16 @@
 /**
  * 動作庫管理頁（ExerciseLibraryView）專用：本機優先讀取分流交給共用的 useCatalogLibraryPage，
  * 這裡只帶入動作特有的欄位映射、排序欄位、引用檢查與提示文字。
- * useExerciseList 本身維持純線上行為不變（ExerciseSelectorDrawer 等既有消費者仍直接使用它）。
+ * useExerciseList 本身維持純線上行為不變；訓練動作挑選（useExerciseSelector）以 autoFetch: false
+ * 直接重用本 composable，與動作庫頁共用同一套本機優先、scope、排序邏輯。
  */
 import type { ComputedRef, Ref } from 'vue'
 
 import { SystemModuleCode } from '@/core/types'
-import { isExerciseReferencedLocally } from '@/features/workout-log/offline/mirrorRepository'
+import {
+  isExerciseReferencedLocally,
+  listUsedExerciseServerIds,
+} from '@/features/workout-log/offline/mirrorRepository'
 import { getByClientUuid, removeByClientUuid, updateImageUrl } from '../offline/mirrorRepository'
 import { mirrorToExerciseItem } from '../offline/mirrorToItem'
 import type { OfflineExerciseInput } from '../offline/types'
@@ -29,6 +33,8 @@ export interface UseExerciseLibraryPageReturn {
   totalItems: Ref<number>
   queryParams: ExerciseQueryParams
   fetchExercises: () => Promise<void>
+  /** 清空目前顯示的清單，供嵌入的抽屜關閉後使用 */
+  clearList: () => void
   handleSearch: () => void
   changePage: (page: number) => void
   handleDelete: (id: number) => Promise<boolean | void>
@@ -65,12 +71,20 @@ export interface UseExerciseLibraryPageReturn {
   uploadingExerciseId: Ref<number | null>
   handleUploadImage: (id: number, file: File) => Promise<void>
 }
-export function useExerciseLibraryPage(): UseExerciseLibraryPageReturn {
+export interface UseExerciseLibraryPageOptions {
+  /** 掛載時自動讀取第一頁；預設 true。動作挑選抽屜等嵌入頁設 false，開啟時才讀取 */
+  autoFetch?: boolean
+}
+
+export function useExerciseLibraryPage(
+  options?: UseExerciseLibraryPageOptions,
+): UseExerciseLibraryPageReturn {
   const exerciseSync = useExerciseCatalogSync()
   const onlineList = useExerciseList()
 
   const page = useCatalogLibraryPage({
     moduleCode: SystemModuleCode.EXERCISE_LIB,
+    autoFetch: options?.autoFetch,
     online: {
       list: onlineList.exerciseList,
       totalItems: onlineList.totalItems,
@@ -94,6 +108,8 @@ export function useExerciseLibraryPage(): UseExerciseLibraryPageReturn {
     mirrorToItem: mirrorToExerciseItem,
     toOfflineFields: toOfflineExerciseFields,
     isReferencedLocally: isExerciseReferencedLocally,
+    listUsedServerIds: listUsedExerciseServerIds,
+    keywordRelevance: true,
     // 對照 ExerciseListToolbar.vue 實際會送出的 sort_by（updated_at／name／part）；型別上允許但
     // UI 沒開放的 created_at／exercise_type 本機沒有對應排序邏輯，一律退回 updated_at
     localComparator: (sortBy) =>
@@ -121,6 +137,7 @@ export function useExerciseLibraryPage(): UseExerciseLibraryPageReturn {
     totalItems: page.totalItems,
     queryParams: page.queryParams,
     fetchExercises: page.fetch,
+    clearList: page.clearList,
     handleSearch: page.handleSearch,
     changePage: page.changePage,
     handleDelete: page.handleDelete,

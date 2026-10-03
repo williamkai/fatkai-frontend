@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   addToBasket: vi.fn(),
   changePage: vi.fn(),
   clearBasket: vi.fn(),
+  clearList: vi.fn(),
   ensureLoaded: vi.fn(),
   fetchFoods: vi.fn(),
   flush: vi.fn(),
@@ -20,19 +21,14 @@ const mocks = vi.hoisted(() => ({
   updateBasketServing: vi.fn(),
   useDebouncedCallback: vi.fn(),
   useDietBasket: vi.fn(),
-  useFoodList: vi.fn(),
+  useFoodLibraryPage: vi.fn(),
   useUserPreferences: vi.fn(),
-  // 純物件（非 Vue ref）：mount 前設定初始值即可，見 useLocalMirrorPreference.spec.ts 的同類註解。
-  // 這份測試檔專測「已同步」讀寫路徑；本機分支另有獨立 describe 覆蓋。
-  shouldUseLocalMirror: { value: false },
-  searchOffline: vi.fn(),
-  listOffline: vi.fn(),
-  createOffline: vi.fn(),
-  uploadImage: vi.fn(),
 }))
 
-vi.mock('@/features/food-library/composables/useFoodList', () => ({
-  useFoodList: mocks.useFoodList,
+// 本機優先／線上分流、scope、排序、分頁、新增都屬於 useFoodLibraryPage（與食物庫頁共用，
+// 由 useFoodLibraryPage.spec.ts／useCatalogLibraryPage.spec.ts 覆蓋）；這裡只驗證抽屜與購物車流程
+vi.mock('@/features/food-library/composables/useFoodLibraryPage', () => ({
+  useFoodLibraryPage: mocks.useFoodLibraryPage,
 }))
 
 vi.mock('@/features/user/composables/useUserPreferences', () => ({
@@ -45,38 +41,6 @@ vi.mock('@/composables/useDebouncedCallback', () => ({
 
 vi.mock('./useDietBasket', () => ({
   useDietBasket: mocks.useDietBasket,
-}))
-
-vi.mock('@/offline/mode/useModuleSyncMode', () => ({
-  useModuleSyncMode: () => ({
-    shouldReadLocalMirror: mocks.shouldUseLocalMirror,
-    // 這份測試的新增一律走本機草稿；本機優先模式下的線上優先新增見 useCatalogLocalFirstCreate.spec.ts
-    mode: { value: 'local_only_by_choice' },
-  }),
-}))
-
-vi.mock('@/stores/serverAvailability', () => ({
-  useServerAvailabilityStore: () => ({ isServerAvailable: true, markServerUnavailable: vi.fn() }),
-}))
-
-vi.mock('@/stores/auth', () => ({
-  useAuthStore: () => ({ user: { id: 1 }, hasModule: () => true }),
-}))
-
-vi.mock('@/features/food-library/composables/useFoodImageUpload', () => ({
-  useFoodImageUpload: () => ({
-    uploadImage: mocks.uploadImage,
-    isUploading: { value: false },
-    isOnline: { value: true },
-  }),
-}))
-
-vi.mock('@/features/food-library/composables/useFoodCatalogSync', () => ({
-  useFoodCatalogSync: () => ({
-    searchOffline: mocks.searchOffline,
-    listOffline: mocks.listOffline,
-    createOffline: mocks.createOffline,
-  }),
 }))
 
 interface Deferred<T> {
@@ -166,13 +130,18 @@ function mountManager(
     removeFromBasket: mocks.removeFromBasket,
     updateBasketServing: mocks.updateBasketServing,
   })
-  mocks.useFoodList.mockReturnValue({
+  mocks.clearList.mockImplementation(() => {
+    foodList.value = []
+  })
+  mocks.useFoodLibraryPage.mockReturnValue({
+    canAttachImageOnCreate: computed(() => true),
     changePage: mocks.changePage,
+    clearList: mocks.clearList,
     fetchFoods: mocks.fetchFoods,
     foodList,
     handleSearch: mocks.handleSearch,
-    isFormSubmitting: ref(false),
-    isLoading: ref(false),
+    isFormSubmitting: computed(() => false),
+    isLoading: computed(() => false),
     openCreate: mocks.openCreate,
     queryParams: reactive({
       keyword: '',
@@ -182,7 +151,7 @@ function mountManager(
     }),
     showFormDialog: ref(false),
     submitForm: mocks.submitForm,
-    totalItems: ref(0),
+    totalItems: computed(() => 0),
   })
   mocks.useUserPreferences.mockReturnValue({
     dietSearchKeywords: computed(() => ['雞胸', '地瓜']),
@@ -220,13 +189,10 @@ describe('useDietLogManagerFlow', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.useFakeTimers()
-    mocks.shouldUseLocalMirror.value = false
     mocks.ensureLoaded.mockResolvedValue(undefined)
     mocks.fetchFoods.mockResolvedValue(undefined)
     mocks.handleSearch.mockResolvedValue(undefined)
     mocks.submitForm.mockResolvedValue(undefined)
-    mocks.searchOffline.mockResolvedValue([])
-    mocks.listOffline.mockResolvedValue([])
   })
 
   afterEach(() => {
@@ -389,197 +355,27 @@ describe('useDietLogManagerFlow', () => {
     expect(mocks.addToBasket).toHaveBeenCalledWith(food, '2026-07-25')
     expect(manager.state.isBasketExpanded.value).toBe(true)
     expect(mocks.openCreate).toHaveBeenCalledTimes(1)
-    expect(mocks.submitForm).toHaveBeenCalledWith(payload)
+    expect(mocks.submitForm).toHaveBeenCalledWith(payload, undefined)
     manager.unmount()
   })
 
-  it('自訂新增時附的圖片會在建立成功後上傳到公開根項目，並重抓清單', async () => {
-    mocks.submitForm.mockResolvedValue(createFood({ id: 88, parent_id: 87 }))
-    mocks.uploadImage.mockResolvedValue('/v1/files/public/a.png')
+  it('以 autoFetch: false 建立食物庫頁狀態，掛載時不打 API', () => {
     const manager = mountManager(vi.fn().mockResolvedValue(true))
-    await flushPromises()
-    mocks.fetchFoods.mockClear()
+
+    expect(mocks.useFoodLibraryPage).toHaveBeenCalledWith({ autoFetch: false })
+    expect(mocks.fetchFoods).not.toHaveBeenCalled()
+    manager.unmount()
+  })
+
+  it('自訂新增的圖片原樣交給 submitForm，由食物庫頁處理綁圖與本機草稿分流', async () => {
+    const manager = mountManager(vi.fn().mockResolvedValue(true))
     const file = new File(['x'], 'a.png', { type: 'image/png' })
+    const payload = { name: '地瓜', calories: 100 } as CreateFoodData
 
     expect(manager.state.canAttachFoodImage.value).toBe(true)
-    await manager.state.submitFoodForm({ name: '地瓜', calories: 100 } as CreateFoodData, file)
+    await manager.state.submitFoodForm(payload, file)
 
-    expect(mocks.uploadImage).toHaveBeenCalledWith(87, file)
-    expect(mocks.fetchFoods).toHaveBeenCalledTimes(1)
-    manager.unmount()
-  })
-})
-
-describe('useDietLogManagerFlow（shouldUseLocalMirror = true：本機優先分流）', () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-    vi.useFakeTimers()
-    mocks.shouldUseLocalMirror.value = true
-    mocks.ensureLoaded.mockResolvedValue(undefined)
-    mocks.fetchFoods.mockResolvedValue(undefined)
-    mocks.handleSearch.mockResolvedValue(undefined)
-    mocks.submitForm.mockResolvedValue(undefined)
-    mocks.searchOffline.mockResolvedValue([])
-    mocks.listOffline.mockResolvedValue([])
-  })
-
-  afterEach(() => {
-    vi.useRealTimers()
-  })
-
-  it('開啟時查本地目錄快取（listOffline），不呼叫線上 fetchFoods', async () => {
-    mocks.listOffline.mockResolvedValue([
-      {
-        clientUuid: 'food-1',
-        serverId: 20,
-        name: '雞胸肉',
-        brand: null,
-        description: null,
-        servingAmount: 100,
-        servingUnit: 'g',
-        totalServings: 1,
-        calories: 165,
-        protein: 31,
-        fat: 3.6,
-        carbohydrates: 0,
-        saturatedFat: null,
-        transFat: null,
-        sugar: null,
-        fiber: null,
-        sodium: 74,
-        isPublic: true,
-        creatorId: null,
-        parentId: null,
-        imageUrl: null,
-        syncStatus: 'synced',
-      },
-    ])
-    const manager = mountManager(vi.fn().mockResolvedValue(true))
-
-    manager.state.openAddDialog('breakfast')
-    await flushPromises()
-
-    expect(mocks.listOffline).toHaveBeenCalledTimes(1)
-    expect(mocks.fetchFoods).not.toHaveBeenCalled()
-    expect(manager.state.foodList.value.map((f) => f.name)).toEqual(['雞胸肉'])
-    manager.unmount()
-  })
-
-  it('建立自訂食物時改呼叫 createOffline（本機儲存，未同步），不打線上 API', async () => {
-    mocks.createOffline.mockResolvedValue({
-      clientUuid: 'food-new',
-      serverId: null,
-      name: '地瓜',
-      brand: null,
-      description: null,
-      servingAmount: 1,
-      servingUnit: 'g',
-      totalServings: 1,
-      calories: 100,
-      protein: 2,
-      fat: 0,
-      carbohydrates: 24,
-      saturatedFat: null,
-      transFat: null,
-      sugar: null,
-      fiber: null,
-      sodium: null,
-      isPublic: true,
-      creatorId: null,
-      parentId: null,
-      imageUrl: null,
-      syncStatus: 'pending_create',
-    })
-    const manager = mountManager(vi.fn().mockResolvedValue(true))
-    const payload: CreateFoodData = {
-      name: '地瓜',
-      calories: 100,
-      protein: 2,
-      fat: 0,
-      carbohydrates: 24,
-    }
-
-    await manager.state.submitFoodForm(payload, new File(['x'], 'a.png', { type: 'image/png' }))
-
-    // 本機草稿沒有伺服器 id，不能附圖
-    expect(manager.state.canAttachFoodImage.value).toBe(false)
-    expect(mocks.uploadImage).not.toHaveBeenCalled()
-    expect(mocks.createOffline).toHaveBeenCalledWith(
-      expect.objectContaining({
-        name: '地瓜',
-        calories: 100,
-        protein: 2,
-        fat: 0,
-        carbohydrates: 24,
-        servingAmount: 1,
-        servingUnit: 'g',
-        totalServings: 1,
-      }),
-    )
-    expect(mocks.submitForm).not.toHaveBeenCalled()
-    manager.unmount()
-  })
-
-  it('本機優先模式預設排序比照食物庫：updated_at desc（最近更新在前）', async () => {
-    mocks.listOffline.mockResolvedValue([
-      {
-        clientUuid: 'food-older',
-        serverId: 20,
-        name: '舊資料',
-        brand: null,
-        description: null,
-        servingAmount: 100,
-        servingUnit: 'g',
-        totalServings: 1,
-        calories: 100,
-        protein: 10,
-        fat: 1,
-        carbohydrates: 5,
-        saturatedFat: null,
-        transFat: null,
-        sugar: null,
-        fiber: null,
-        sodium: null,
-        isPublic: true,
-        creatorId: null,
-        parentId: null,
-        imageUrl: null,
-        syncStatus: 'synced',
-        updatedAt: '2026-01-01T00:00:00Z',
-      },
-      {
-        clientUuid: 'food-newer',
-        serverId: 21,
-        name: '新資料',
-        brand: null,
-        description: null,
-        servingAmount: 100,
-        servingUnit: 'g',
-        totalServings: 1,
-        calories: 100,
-        protein: 10,
-        fat: 1,
-        carbohydrates: 5,
-        saturatedFat: null,
-        transFat: null,
-        sugar: null,
-        fiber: null,
-        sodium: null,
-        isPublic: true,
-        creatorId: null,
-        parentId: null,
-        imageUrl: null,
-        syncStatus: 'synced',
-        updatedAt: '2026-07-01T00:00:00Z',
-      },
-    ])
-    const manager = mountManager(vi.fn().mockResolvedValue(true))
-
-    manager.state.openAddDialog('breakfast')
-    await flushPromises()
-
-    expect(manager.state.queryParams).toMatchObject({ sort_by: 'updated_at', order: 'desc' })
-    expect(manager.state.foodList.value.map((f) => f.name)).toEqual(['新資料', '舊資料'])
+    expect(mocks.submitForm).toHaveBeenCalledWith(payload, file)
     manager.unmount()
   })
 })

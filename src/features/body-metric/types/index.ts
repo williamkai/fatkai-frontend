@@ -1,39 +1,27 @@
-import type { BodyGoalType } from '@/features/user/types'
+import type { components } from '@/core/types/generated/openapi'
 import type { BodyMetricSyncStatus } from '../offline/types'
 
-/** 活動量等級（對齊後端 activity_level，BMR→TDEE 係數依此換算） */
-export enum ActivityLevel {
-  SEDENTARY = 'sedentary',
-  LIGHT = 'light',
-  MODERATE = 'moderate',
-  ACTIVE = 'active',
-  VERY_ACTIVE = 'very_active',
-}
+/** 活動量等級（對齊後端 activity_level，BMR→TDEE 係數依此換算）。
+ *  型別來自後端 OpenAPI；後端新增或移除等級時，下方常數的 satisfies 與 Record<ActivityLevel, …> 會直接報錯 */
+export type ActivityLevel = components['schemas']['ActivityLevel']
+
+export const ActivityLevel = {
+  SEDENTARY: 'sedentary',
+  LIGHT: 'light',
+  MODERATE: 'moderate',
+  ACTIVE: 'active',
+  VERY_ACTIVE: 'very_active',
+} as const satisfies Record<string, ActivityLevel>
 
 export type ViewMode = 'week' | 'month' | 'custom'
 
-export interface BodyMetricItem {
-  id: number
-  /** 每筆紀錄的穩定身分，不管線上線下建立都保證有（見 SyncUUIDMixin），本地鏡像拿它當主鍵 */
-  client_uuid: string
-  record_date: string
-  weight: number
-  height: number | null
-  body_fat: number | null
-  activity_level: ActivityLevel | null
-  bmr: number | null
-  tdee: number | null
-  goal_type: BodyGoalType
-  calorie_offset: number
-  target_calories: number | null
-  /** 供 Pull sync 判斷「有沒有更新」的游標欄位 */
-  updated_at: string
-}
+/** 回應型別由後端 OpenAPI 自動產生（`npm run gen:api-types`），後端欄位異動時型別檢查會直接報錯 */
+type Schemas = components['schemas']
+
+export type BodyMetricItem = Schemas['BodyMetricRead']
 
 /** `GET /v1/body-metrics/sync` 專用：多帶 deleted_at，非 null 代表這筆已被刪除 */
-export interface BodyMetricSyncItem extends BodyMetricItem {
-  deleted_at: string | null
-}
+export type BodyMetricSyncItem = Schemas['BodyMetricSyncRead']
 
 export interface BodyMetricSyncParams {
   /** 上次同步游標（ISO 時間字串）；省略代表本機尚無鏡像，取全部歷史 */

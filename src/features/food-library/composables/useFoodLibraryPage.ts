@@ -1,12 +1,16 @@
 /**
  * 食物庫管理頁（FoodLibraryView）專用：本機優先讀取分流交給共用的 useCatalogLibraryPage，
  * 這裡只帶入食物特有的欄位映射、排序欄位、引用檢查與提示文字。
- * useFoodList 本身維持純線上行為不變（useDietLogManagerFlow 等既有消費者仍直接使用它）。
+ * useFoodList 本身維持純線上行為不變；飲食紀錄新增框（useDietLogManagerFlow）以 autoFetch: false
+ * 直接重用本 composable，與食物庫頁共用同一套本機優先、scope、排序邏輯。
  */
 import type { ComputedRef, Ref } from 'vue'
 
 import { SystemModuleCode } from '@/core/types'
-import { isFoodReferencedLocally } from '@/features/diet-log/offline/mirrorRepository'
+import {
+  isFoodReferencedLocally,
+  listUsedFoodServerIds,
+} from '@/features/diet-log/offline/mirrorRepository'
 import { getByClientUuid, removeByClientUuid, updateImageUrl } from '../offline/mirrorRepository'
 import { mirrorToFoodItem } from '../offline/mirrorToItem'
 import type { OfflineFoodInput } from '../offline/types'
@@ -40,6 +44,8 @@ export interface UseFoodLibraryPageReturn {
   totalItems: Ref<number>
   queryParams: FoodQueryParams
   fetchFoods: () => Promise<void>
+  /** 清空目前顯示的清單，供嵌入的抽屜關閉後使用 */
+  clearList: () => void
   handleSearch: () => void
   changePage: (page: number) => void
   /** 使用者在「飲食紀錄搜尋捷徑」設定的關鍵字，食物庫沿用同一份偏好供快速點選查詢 */
@@ -79,13 +85,19 @@ export interface UseFoodLibraryPageReturn {
   handleUploadImage: (id: number, file: File) => Promise<void>
 }
 
-export function useFoodLibraryPage(): UseFoodLibraryPageReturn {
+export interface UseFoodLibraryPageOptions {
+  /** 掛載時自動讀取第一頁；預設 true。飲食紀錄抽屜等嵌入頁設 false，開啟時才讀取 */
+  autoFetch?: boolean
+}
+
+export function useFoodLibraryPage(options?: UseFoodLibraryPageOptions): UseFoodLibraryPageReturn {
   const foodSync = useFoodCatalogSync()
   const { dietSearchKeywords, ensureLoaded: ensurePreferencesLoaded } = useUserPreferences()
   const onlineList = useFoodList()
 
   const page = useCatalogLibraryPage({
     moduleCode: SystemModuleCode.FOOD_LIB,
+    autoFetch: options?.autoFetch,
     online: {
       list: onlineList.foodList,
       totalItems: onlineList.totalItems,
@@ -109,6 +121,8 @@ export function useFoodLibraryPage(): UseFoodLibraryPageReturn {
     mirrorToItem: mirrorToFoodItem,
     toOfflineFields: toOfflineFoodFields,
     isReferencedLocally: isFoodReferencedLocally,
+    listUsedServerIds: listUsedFoodServerIds,
+    keywordRelevance: true,
     // 對照 FoodListToolbar.vue 實際會送出的 sort_by（updated_at／calories／protein）；
     // fat／carbohydrates 本機鏡像本來就有欄位一併支援，created_at 本機沒有對應資料，退回 updated_at
     localComparator: (sortBy) =>
@@ -138,6 +152,7 @@ export function useFoodLibraryPage(): UseFoodLibraryPageReturn {
     totalItems: page.totalItems,
     queryParams: page.queryParams,
     fetchFoods: page.fetch,
+    clearList: page.clearList,
     handleSearch: page.handleSearch,
     changePage: page.changePage,
     dietSearchKeywords,

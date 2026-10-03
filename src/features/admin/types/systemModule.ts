@@ -1,3 +1,5 @@
+import type { ModuleAccessStatus } from '@/core/types'
+
 export interface SystemModuleItem {
   id: number
   code: string
@@ -10,7 +12,7 @@ export interface UserModuleAccessItem {
   id: number
   user_id: number
   module_id: number
-  status: 'active' | 'pending' | 'rejected' | 'revoked'
+  status: `${ModuleAccessStatus}`
   admin_note: string | null
   created_at: string
   updated_at: string

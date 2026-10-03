@@ -1,6 +1,6 @@
 {
   "name": "williamkai-vue-frontend",
-  "version": "0.40.0",
+  "version": "0.41.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -9,6 +9,8 @@
     "dev": "vite",
     "build": "npm run type-check && npm run build-only",
     "sync:vditor-assets": "node scripts/syncVditorAssets.mjs",
+    "diagrams:deps": "node scripts/genDependencyDiagrams.mjs",
+    "gen:api-types": "openapi-typescript --output src/core/types/generated/openapi.d.ts",
     "generate:pwa-assets": "pwa-assets-generator && cd pwa-assets && mv favicon.ico pwa-64x64.png pwa-192x192.png pwa-512x512.png maskable-icon-512x512.png apple-touch-icon-180x180.png ../public/",
     "preview": "vite preview",
     "build-only": "vite build",
@@ -51,6 +53,7 @@
     "jiti": "^2.6.1",
     "jsdom": "^29.1.1",
     "npm-run-all2": "^8.0.4",
+    "openapi-typescript": "^7.13.0",
     "prettier": "3.8.1",
     "sass": "^1.97.3",
     "tailwindcss": "^4.1.18",

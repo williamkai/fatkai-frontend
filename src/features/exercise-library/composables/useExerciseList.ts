@@ -2,7 +2,12 @@ import type { Ref } from 'vue'
 
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { exerciseAPI } from '../api'
-import type { CreateExerciseData, ExerciseItem, ExerciseQueryParams } from '../types'
+import type {
+  CreateExerciseData,
+  ExerciseItem,
+  ExerciseQueryParams,
+  UpdateExerciseData,
+} from '../types'
 
 export interface UseExerciseListOptions {
   /**
@@ -22,7 +27,7 @@ export interface UseExerciseListReturn {
   changePage: (page: number) => void
   /** 成功回傳建立結果（後端「建立即分支」回傳的是使用者自己的私人 fork），失敗回傳 null */
   createExercise: (data: CreateExerciseData) => Promise<ExerciseItem | null>
-  updateExercise: (id: number, data: Partial<CreateExerciseData>) => Promise<boolean>
+  updateExercise: (id: number, data: UpdateExerciseData) => Promise<boolean>
   handleDelete: (id: number) => Promise<boolean | void>
   showFormDialog: Ref<boolean>
   editingItem: Ref<ExerciseItem | null>
@@ -71,10 +76,7 @@ export function useExerciseList(options?: UseExerciseListOptions): UseExerciseLi
     }
   }
 
-  const updateExercise = async (
-    id: number,
-    data: Partial<CreateExerciseData>,
-  ): Promise<boolean> => {
+  const updateExercise = async (id: number, data: UpdateExerciseData): Promise<boolean> => {
     try {
       const response = await exerciseAPI.update(id, data)
       if (!response.result) {

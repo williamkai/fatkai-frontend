@@ -224,20 +224,19 @@ export function useNoteComments(noteId: number): UseNoteCommentsReturn {
   const handleRealtimeMessage = (raw: string): void => {
     let parsed: CommentEvent
     try {
-      // raw 是純字串，後端只保證它是合法 JSON、格式符合 CommentEvent，這裡仍要 try/catch，
-      // 因為 WS 傳輸本身不像 REST 有 Pydantic 在後端就擋掉格式錯誤，前端要自己防禦。
+      // 這裡只處理 JSON 語法錯誤；型別斷言不會驗證執行期 payload 欄位。
       parsed = JSON.parse(raw) as CommentEvent
     } catch (error) {
       console.warn('[useNoteComments] 收到無法解析的即時訊息', error)
       return
     }
     realtimeEventCount += 1
-    // event 值對應後端 CommentEventType 的三個字串；comment_created 帶完整 CommentRead，
-    // comment_updated／comment_deleted 只帶局部異動的 CommentPatch（見 types/index.ts）。
+    // create／update 帶完整 CommentRead；delete 帶局部 CommentPatch。
+    // update 只套用畫面需要的共同欄位，保留既有即時更新行為。
     if (parsed.event === 'comment_created') {
-      handleCreated(parsed.data as CommentRead)
+      handleCreated(parsed.data)
     } else {
-      handlePatch(parsed.data as CommentPatch)
+      handlePatch(parsed.data)
     }
   }
 

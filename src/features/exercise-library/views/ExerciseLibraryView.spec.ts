@@ -70,6 +70,7 @@ const BasePaginationStub = defineComponent({
 
 function createExerciseListState(): UseExerciseLibraryPageReturn {
   return {
+    clearList: vi.fn(),
     isLoading: ref(false),
     exerciseList: ref([]),
     totalItems: ref(0),

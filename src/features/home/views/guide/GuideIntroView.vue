@@ -117,7 +117,7 @@ const { profileModulesHref } = useSiteGuideModuleCta()
 
     <section id="guide-module-other" class="space-y-4 sm:space-y-5 scroll-mt-28">
       <h2 class="text-xl sm:text-2xl font-black text-gray-900 dark:text-white text-center">
-        筆記與檔案
+        其他工具
       </h2>
       <BaseCard
         class="border border-indigo-200/90 bg-gradient-to-b from-indigo-50/90 to-white p-5 sm:p-6! dark:border-indigo-900/45 dark:from-indigo-950/25 dark:to-zinc-900/85"
@@ -131,6 +131,27 @@ const { profileModulesHref } = useSiteGuideModuleCta()
           </p>
           <p class="m-0 text-gray-600 dark:text-gray-400">
             詳細操作見側欄「筆記功能導覽」「檔案模組說明」；獨立檔案管理介面可能仍以筆記貼圖為主使用情境，以站上實際入口為準。
+          </p>
+          <ul class="m-0 list-disc space-y-2 pl-5">
+            <li>
+              <strong>財務</strong
+              >：管理帳戶、收支、轉帳與儲蓄目標；一般瀏覽器需開通財務模組，也可在已安裝的 PWA
+              使用本機模式。
+            </li>
+            <li>
+              <strong>聊天室</strong>：登入後可參與聊天室、傳送訊息；建立聊天室另需開通聊天室模組。
+            </li>
+            <li>
+              <strong>約會邀請</strong
+              >：開通模組後建立邀請、安排日期與地點；受邀者可透過分享連結填寫回覆。
+            </li>
+            <li>
+              <strong>圖片轉換</strong
+              >：開通模組後上傳圖片、選擇風格並查看轉換結果；此功能需要網路連線。
+            </li>
+          </ul>
+          <p class="m-0 text-gray-600 dark:text-gray-400">
+            各工具的最新說明優先顯示站方導覽文章；沒有文章時可先參考本段，實際可用功能以模組廣場與站上入口為準。
           </p>
         </div>
       </BaseCard>

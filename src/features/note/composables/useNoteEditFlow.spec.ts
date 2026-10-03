@@ -117,6 +117,17 @@ describe('useNoteEditFlow', () => {
     unmount()
   })
 
+  it('編輯模式載入 null tags 時使用空表單，儲存明確送出空陣列', async () => {
+    mocks.route.params = reactive({ id: '9' })
+    mocks.getNote.mockResolvedValueOnce(createNoteRead({ id: 9, tags: null }))
+    const { state, unmount } = mountNoteEditFlow()
+    await flushPromises()
+    expect(state.form.tags).toBe('')
+    await state.handleSave()
+    expect(mocks.updateNote).toHaveBeenCalledWith(9, expect.objectContaining({ tags: [] }))
+    unmount()
+  })
+
   it('編輯模式載入既有資料並以同一 ID 更新', async () => {
     mocks.route.params = reactive({ id: '9' })
     mocks.getNote.mockResolvedValueOnce(

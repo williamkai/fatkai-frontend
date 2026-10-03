@@ -52,7 +52,19 @@ const SCOPE_CONFIG: Record<ExerciseScope, { label: string; desc: string; placeho
     desc: '搜尋：包含原始資料的所有結果',
     placeholder: '搜尋完整資料庫...',
   },
+  public: {
+    label: '📖 僅公開',
+    desc: '只顯示公開資料庫的動作',
+    placeholder: '搜尋公開動作...',
+  },
+  unused_public: {
+    label: '🆕 未用過',
+    desc: '公開動作中，我還沒 Fork 也沒練過的',
+    placeholder: '搜尋我還沒用過的公開動作...',
+  },
 }
+
+const SCOPE_OPTIONS: ExerciseScope[] = ['smart', 'mine', 'all', 'public', 'unused_public']
 
 // 比照食物庫：輸入時 debounce 自動搜尋；其他操作用 flush 立即搜尋並取消等待中的那次，避免重複查詢。
 const { schedule, flush: searchNow } = useDebouncedCallback(() => {
@@ -77,12 +89,8 @@ const handleChipClick = (partValue: string): void => {
   searchNow()
 }
 
-const handleToggleScope = (): void => {
-  const scopes: ExerciseScope[] = ['smart', 'mine', 'all']
-  const currentIdx = scopes.indexOf(props.scope || 'smart')
-  const next = scopes[(currentIdx + 1) % 3] as ExerciseScope
-
-  emit('update:scope', next)
+const handleScopeChange = (val: ExerciseScope): void => {
+  emit('update:scope', val)
   searchNow()
 }
 
@@ -109,20 +117,20 @@ const handleToggleOrder = (): void => {
     @search="searchNow"
   >
     <template #search-append>
-      <el-tooltip :content="SCOPE_CONFIG[scope || 'smart'].desc" placement="top" :show-after="500">
-        <button
-          type="button"
-          class="text-xs font-bold px-2 py-1 rounded transition-colors whitespace-nowrap"
-          :class="
-            scope === 'mine'
-              ? 'bg-orange-100 text-orange-700'
-              : 'text-gray-500 hover:bg-gray-200 dark:hover:bg-zinc-700'
-          "
-          @click="handleToggleScope"
-        >
-          {{ SCOPE_CONFIG[scope || 'smart'].label }}
-        </button>
-      </el-tooltip>
+      <el-select
+        :model-value="scope || 'smart'"
+        style="width: 112px"
+        size="small"
+        aria-label="搜尋範圍"
+        @update:model-value="handleScopeChange"
+      >
+        <el-option
+          v-for="option in SCOPE_OPTIONS"
+          :key="option"
+          :label="SCOPE_CONFIG[option].label"
+          :value="option"
+        />
+      </el-select>
     </template>
 
     <template #actions>

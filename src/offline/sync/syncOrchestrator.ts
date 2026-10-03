@@ -102,6 +102,21 @@ function warnIfMissingRegistration(module: SystemModuleCode): void {
   )
 }
 
+/** 單一子項目的 pull。非連線類失敗只記錄、不往外拋，避免排在前面的子項目（例如 Finance 的 Goal）
+ *  卡住後讓排在後面的子項目（Transaction）整輪都拉不到；伺服器連不上則往外拋，後面的必然也會失敗。 */
+async function pullSubIfNeeded(item: SyncStatusItem, sub: ModuleSyncSub): Promise<void> {
+  try {
+    if (await needsFullResync(sub)) return
+    const latestUpdatedAt = resolveLatestUpdatedAt(item, sub)
+    if (await needsSyncSub(sub.metaKey, latestUpdatedAt)) {
+      await sub.syncFromServer()
+    }
+  } catch (error) {
+    if (isServerUnreachable(error)) throw error
+    console.warn(`[syncOrchestrator] 子項目 ${sub.metaKey} 同步失敗，繼續處理其餘子項目`, error)
+  }
+}
+
 async function syncModuleIfNeeded(item: SyncStatusItem): Promise<void> {
   const entry = moduleSyncRegistry[item.module]
   if (!entry) {
@@ -138,11 +153,7 @@ async function syncModuleIfNeeded(item: SyncStatusItem): Promise<void> {
       console.warn(`[syncOrchestrator] ${item.module} 有 ${undelivered} 筆異動未能送達伺服器`)
     }
     for (const sub of entry.subs) {
-      if (await needsFullResync(sub)) continue
-      const latestUpdatedAt = resolveLatestUpdatedAt(item, sub)
-      if (await needsSyncSub(sub.metaKey, latestUpdatedAt)) {
-        await sub.syncFromServer()
-      }
+      await pullSubIfNeeded(item, sub)
     }
   } catch (error) {
     // pull 階段伺服器連不上：降級 availability，讓 recovery timer 啟動（M-002 殘留路徑）

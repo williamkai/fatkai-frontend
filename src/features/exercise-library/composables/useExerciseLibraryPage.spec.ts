@@ -57,6 +57,7 @@ vi.mock('../offline/mirrorRepository', () => ({
 
 vi.mock('@/features/workout-log/offline/mirrorRepository', () => ({
   isExerciseReferencedLocally: mocks.isExerciseReferencedLocally,
+  listUsedExerciseServerIds: async () => new Set<number>(),
 }))
 
 vi.mock('@/core/ui/confirmDelete', () => ({

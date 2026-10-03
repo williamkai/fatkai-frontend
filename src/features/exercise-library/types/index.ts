@@ -1,4 +1,4 @@
-export type ExerciseScope = 'all' | 'mine' | 'smart'
+export type ExerciseScope = 'all' | 'mine' | 'smart' | 'public' | 'unused_public'
 
 export interface ExerciseItem {
   id: number
@@ -36,7 +36,7 @@ export interface CreateExerciseData {
   part?: string
   exercise_type?: string
   description?: string
-  /** 僅離線 push queue 送出時提供，供後端做 client_uuid 冪等建立；線上路徑不送此欄位 */
+  /** 穩定的建立識別碼；線上建立與離線 push 重試沿用同一 UUID，供後端冪等處理 */
   client_uuid?: string
 }
 
@@ -66,4 +66,5 @@ export interface ExerciseQueryParams {
   scope?: ExerciseScope
   sort_by?: 'updated_at' | 'created_at' | 'name' | 'part' | 'exercise_type'
   order?: 'asc' | 'desc'
+  mine_first?: boolean
 }
