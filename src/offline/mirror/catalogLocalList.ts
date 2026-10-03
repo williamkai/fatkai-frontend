@@ -28,12 +28,15 @@ export interface CatalogLocalSortOptions<TItem> {
   enableRelevance: boolean
 }
 
-/** 未同步草稿 creatorId 為 null 且屬我；已同步且 creatorId 為 null 是系統內建或原建立者已刪，不算我的 */
+/** 私人項目只有本人看得到，一律算我的（與 catalogScope 的 isMineLocally 一致，不依賴可能尚未就緒的
+ *  使用者 id）；公開項目看 creatorId。未同步草稿 creatorId 為 null 且屬我；已同步且 creatorId 為 null
+ *  是系統內建或原建立者已刪，不算我的 */
 export function isMineRecord(
   record: CatalogScopeRecord | undefined,
   currentUserId: number | undefined,
 ): boolean {
   if (!record) return false
+  if (!record.isPublic) return true
   return (
     (currentUserId !== undefined && record.creatorId === currentUserId) ||
     (record.creatorId === null && record.serverId === null)

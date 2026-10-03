@@ -177,7 +177,10 @@ interface Mounted {
   }
 }
 
-function mountPage(records: TestRecord[] = [], extra: { autoFetch?: boolean } = {}): Mounted {
+function mountPage(
+  records: TestRecord[] = [],
+  extra: { autoFetch?: boolean; listUsedServerIds?: () => Promise<Set<number>> } = {},
+): Mounted {
   const online = createOnline()
   const sync = createSync(records)
   const deps: Mounted['deps'] = {
@@ -197,6 +200,7 @@ function mountPage(records: TestRecord[] = [], extra: { autoFetch?: boolean } = 
         captured = useCatalogLibraryPage<TestItem, TestRecord, TestInput, TestQuery, TestCreate>({
           moduleCode: SystemModuleCode.FOOD_LIB,
           autoFetch: extra.autoFetch,
+          listUsedServerIds: extra.listUsedServerIds,
           online,
           sync,
           getByClientUuid: deps.getByClientUuid,
@@ -297,6 +301,23 @@ describe('useCatalogLibraryPage：線上模式', () => {
 describe('useCatalogLibraryPage：本機優先模式的清單', () => {
   beforeEach(() => {
     mocks.shouldUseLocalMirror.value = true
+  })
+
+  it('listUsedServerIds 只在 unused_public 範圍才讀取，已被本機紀錄引用的不算未用過', async () => {
+    const listUsed = vi.fn(async () => new Set<number>([10]))
+    const page = mountPage(
+      [createRecord({ clientUuid: 'uuid-1', name: '雞胸肉', isPublic: true, creatorId: 1 })],
+      { listUsedServerIds: listUsed },
+    )
+    await flushPromises()
+    expect(listUsed).not.toHaveBeenCalled()
+    expect(names(page.state)).toEqual(['雞胸肉'])
+
+    page.state.queryParams.scope = 'unused_public'
+    page.state.handleSearch()
+    await flushPromises()
+    expect(listUsed).toHaveBeenCalledTimes(1)
+    expect(names(page.state)).toEqual([])
   })
 
   it('autoFetch 為 false 時掛載不讀取；clearList 清空本機載入結果', async () => {

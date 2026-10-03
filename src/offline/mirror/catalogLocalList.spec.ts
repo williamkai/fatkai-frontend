@@ -105,6 +105,8 @@ describe('isMineRecord', () => {
   it('我建立的、未同步草稿算我的；系統內建（已同步且 creatorId 為 null）不算', () => {
     const byId = new Map(records.map((r) => [r.clientUuid, r]))
     expect(isMineRecord(byId.get('mine'), 5)).toBe(true)
+    // 私人項目不依賴 currentUserId（使用者 id 可能尚未就緒）
+    expect(isMineRecord(byId.get('mine'), undefined)).toBe(true)
     expect(isMineRecord(byId.get('draft'), 5)).toBe(true)
     expect(isMineRecord(byId.get('system'), 5)).toBe(false)
     expect(isMineRecord(byId.get('other-a'), undefined)).toBe(false)

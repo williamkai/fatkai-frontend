@@ -201,7 +201,12 @@ export function useCatalogLibraryPage<
         : await sync.listOffline()
       if (generation !== localRefreshGeneration) return
       const deletable = await computeDeletableSet(records)
-      const used = options.listUsedServerIds ? await options.listUsedServerIds() : new Set<number>()
+      // 只有 unused_public 需要「已使用」集合；其餘範圍不額外掃描飲食／訓練紀錄鏡像，
+      // 也避免它讀取失敗時連帶讓一般清單載入失敗
+      const used =
+        localQueryParams.scope === 'unused_public' && options.listUsedServerIds
+          ? await options.listUsedServerIds()
+          : new Set<number>()
       if (generation !== localRefreshGeneration) return
       localAllRecords.value = records
       localDeletableSet.value = deletable
