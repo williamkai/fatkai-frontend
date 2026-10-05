@@ -1,0 +1,4001 @@
+[
+  {
+    "name": "loss_with_gaps",
+    "start": "2026-07-01",
+    "end": "2026-09-28",
+    "target": "72",
+    "records": [
+      ["2026-06-01", "81.43"],
+      ["2026-06-02", "81.19"],
+      ["2026-06-03", "81.76"],
+      ["2026-06-05", "80.9"],
+      ["2026-06-06", "80.9"],
+      ["2026-06-08", "82.43"],
+      ["2026-06-11", "82.48"],
+      ["2026-06-12", "81.2"],
+      ["2026-06-13", "80.36"],
+      ["2026-06-14", "80.83"],
+      ["2026-06-17", "81.78"],
+      ["2026-06-19", "81.25"],
+      ["2026-06-20", "80.98"],
+      ["2026-06-24", "80.43"],
+      ["2026-06-25", "80.71"],
+      ["2026-06-26", "80.01"],
+      ["2026-06-27", "80.82"],
+      ["2026-06-29", "80.3"],
+      ["2026-06-30", "80.67"],
+      ["2026-07-01", "81.16"],
+      ["2026-07-03", "80.53"],
+      ["2026-07-05", "78.81"],
+      ["2026-07-06", "80.33"],
+      ["2026-07-07", "80.51"],
+      ["2026-07-08", "80.04"],
+      ["2026-07-09", "79.72"],
+      ["2026-07-10", "80.22"],
+      ["2026-07-11", "79.34"],
+      ["2026-07-12", "78.36"],
+      ["2026-07-13", "79.58"],
+      ["2026-07-14", "79.9"],
+      ["2026-07-15", "78.87"],
+      ["2026-07-16", "78.0"],
+      ["2026-07-17", "78.25"],
+      ["2026-07-20", "77.95"],
+      ["2026-07-22", "79.45"],
+      ["2026-07-24", "78.6"],
+      ["2026-07-25", "79.12"],
+      ["2026-07-26", "77.86"],
+      ["2026-07-27", "77.97"],
+      ["2026-07-28", "79.22"],
+      ["2026-08-02", "78.06"],
+      ["2026-08-03", "76.7"],
+      ["2026-08-04", "77.43"],
+      ["2026-08-05", "78.65"],
+      ["2026-08-06", "77.61"],
+      ["2026-08-07", "77.9"],
+      ["2026-08-09", "77.99"],
+      ["2026-08-10", "77.96"],
+      ["2026-08-11", "77.01"],
+      ["2026-08-13", "76.13"],
+      ["2026-08-17", "75.83"],
+      ["2026-08-21", "75.49"],
+      ["2026-08-22", "76.71"],
+      ["2026-08-24", "75.98"],
+      ["2026-08-25", "75.42"],
+      ["2026-08-26", "77.26"],
+      ["2026-08-27", "76.07"],
+      ["2026-08-30", "75.38"],
+      ["2026-08-31", "75.09"],
+      ["2026-09-02", "75.75"],
+      ["2026-09-04", "74.51"],
+      ["2026-09-05", "76.53"],
+      ["2026-09-06", "75.84"],
+      ["2026-09-07", "75.05"],
+      ["2026-09-09", "75.27"],
+      ["2026-09-10", "74.76"],
+      ["2026-09-12", "76.06"],
+      ["2026-09-13", "75.59"],
+      ["2026-09-14", "75.38"],
+      ["2026-09-16", "74.39"],
+      ["2026-09-19", "73.97"],
+      ["2026-09-20", "75.43"],
+      ["2026-09-21", "75.32"],
+      ["2026-09-22", "75.29"],
+      ["2026-09-23", "73.61"],
+      ["2026-09-27", "74.82"],
+      ["2026-09-28", "73.82"]
+    ],
+    "expected": {
+      "daily": [
+        {
+          "record_date": "2026-07-01",
+          "weight": 81.16,
+          "avg_7d": 80.61,
+          "low_confidence": false,
+          "trend": 81.02,
+          "deviation": 0.16,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-02",
+          "weight": null,
+          "avg_7d": 80.59,
+          "low_confidence": false,
+          "trend": 81.02,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-03",
+          "weight": 80.53,
+          "avg_7d": 80.7,
+          "low_confidence": false,
+          "trend": 80.97,
+          "deviation": -0.49,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-04",
+          "weight": null,
+          "avg_7d": 80.67,
+          "low_confidence": false,
+          "trend": 80.97,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-05",
+          "weight": 78.81,
+          "avg_7d": 80.29,
+          "low_confidence": false,
+          "trend": 80.75,
+          "deviation": -2.16,
+          "flag": "likely_water_fluctuation"
+        },
+        {
+          "record_date": "2026-07-06",
+          "weight": 80.33,
+          "avg_7d": 80.3,
+          "low_confidence": false,
+          "trend": 80.71,
+          "deviation": -0.42,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-07",
+          "weight": 80.51,
+          "avg_7d": 80.27,
+          "low_confidence": false,
+          "trend": 80.69,
+          "deviation": -0.2,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-08",
+          "weight": 80.04,
+          "avg_7d": 80.04,
+          "low_confidence": false,
+          "trend": 80.63,
+          "deviation": -0.65,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-09",
+          "weight": 79.72,
+          "avg_7d": 79.99,
+          "low_confidence": false,
+          "trend": 80.53,
+          "deviation": -0.91,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-10",
+          "weight": 80.22,
+          "avg_7d": 79.94,
+          "low_confidence": false,
+          "trend": 80.5,
+          "deviation": -0.31,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-11",
+          "weight": 79.34,
+          "avg_7d": 79.85,
+          "low_confidence": false,
+          "trend": 80.39,
+          "deviation": -1.16,
+          "flag": "likely_water_fluctuation"
+        },
+        {
+          "record_date": "2026-07-12",
+          "weight": 78.36,
+          "avg_7d": 79.79,
+          "low_confidence": false,
+          "trend": 80.18,
+          "deviation": -2.03,
+          "flag": "likely_water_fluctuation"
+        },
+        {
+          "record_date": "2026-07-13",
+          "weight": 79.58,
+          "avg_7d": 79.68,
+          "low_confidence": false,
+          "trend": 80.12,
+          "deviation": -0.6,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-14",
+          "weight": 79.9,
+          "avg_7d": 79.59,
+          "low_confidence": false,
+          "trend": 80.1,
+          "deviation": -0.22,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-15",
+          "weight": 78.87,
+          "avg_7d": 79.43,
+          "low_confidence": false,
+          "trend": 79.98,
+          "deviation": -1.23,
+          "flag": "likely_water_fluctuation"
+        },
+        {
+          "record_date": "2026-07-16",
+          "weight": 78.0,
+          "avg_7d": 79.18,
+          "low_confidence": false,
+          "trend": 79.78,
+          "deviation": -1.98,
+          "flag": "likely_water_fluctuation"
+        },
+        {
+          "record_date": "2026-07-17",
+          "weight": 78.25,
+          "avg_7d": 78.9,
+          "low_confidence": false,
+          "trend": 79.63,
+          "deviation": -1.53,
+          "flag": "likely_water_fluctuation"
+        },
+        {
+          "record_date": "2026-07-18",
+          "weight": null,
+          "avg_7d": 78.83,
+          "low_confidence": false,
+          "trend": 79.63,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-19",
+          "weight": null,
+          "avg_7d": 78.92,
+          "low_confidence": false,
+          "trend": 79.63,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-20",
+          "weight": 77.95,
+          "avg_7d": 78.59,
+          "low_confidence": false,
+          "trend": 79.46,
+          "deviation": -1.68,
+          "flag": "likely_water_fluctuation"
+        },
+        {
+          "record_date": "2026-07-21",
+          "weight": null,
+          "avg_7d": 78.27,
+          "low_confidence": false,
+          "trend": 79.46,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-22",
+          "weight": 79.45,
+          "avg_7d": 78.41,
+          "low_confidence": false,
+          "trend": 79.46,
+          "deviation": -0.01,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-23",
+          "weight": null,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": 79.46,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-24",
+          "weight": 78.6,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": 79.37,
+          "deviation": -0.86,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-25",
+          "weight": 79.12,
+          "avg_7d": 78.78,
+          "low_confidence": false,
+          "trend": 79.35,
+          "deviation": -0.25,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-26",
+          "weight": 77.86,
+          "avg_7d": 78.6,
+          "low_confidence": false,
+          "trend": 79.2,
+          "deviation": -1.49,
+          "flag": "likely_water_fluctuation"
+        },
+        {
+          "record_date": "2026-07-27",
+          "weight": 77.97,
+          "avg_7d": 78.6,
+          "low_confidence": false,
+          "trend": 79.08,
+          "deviation": -1.23,
+          "flag": "likely_water_fluctuation"
+        },
+        {
+          "record_date": "2026-07-28",
+          "weight": 79.22,
+          "avg_7d": 78.7,
+          "low_confidence": false,
+          "trend": 79.09,
+          "deviation": 0.14,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-29",
+          "weight": null,
+          "avg_7d": 78.55,
+          "low_confidence": false,
+          "trend": 79.09,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-30",
+          "weight": null,
+          "avg_7d": 78.55,
+          "low_confidence": false,
+          "trend": 79.09,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-31",
+          "weight": null,
+          "avg_7d": 78.54,
+          "low_confidence": false,
+          "trend": 79.09,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-08-01",
+          "weight": null,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": 79.09,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-08-02",
+          "weight": 78.06,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": 78.99,
+          "deviation": -1.03,
+          "flag": "likely_water_fluctuation"
+        },
+        {
+          "record_date": "2026-08-03",
+          "weight": 76.7,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": 78.76,
+          "deviation": -2.29,
+          "flag": "likely_water_fluctuation"
+        },
+        {
+          "record_date": "2026-08-04",
+          "weight": 77.43,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": 78.63,
+          "deviation": -1.33,
+          "flag": "likely_water_fluctuation"
+        },
+        {
+          "record_date": "2026-08-05",
+          "weight": 78.65,
+          "avg_7d": 77.71,
+          "low_confidence": false,
+          "trend": 78.63,
+          "deviation": 0.02,
+          "flag": null
+        },
+        {
+          "record_date": "2026-08-06",
+          "weight": 77.61,
+          "avg_7d": 77.69,
+          "low_confidence": false,
+          "trend": 78.53,
+          "deviation": -1.02,
+          "flag": "likely_water_fluctuation"
+        },
+        {
+          "record_date": "2026-08-07",
+          "weight": 77.9,
+          "avg_7d": 77.73,
+          "low_confidence": false,
+          "trend": 78.46,
+          "deviation": -0.63,
+          "flag": null
+        },
+        {
+          "record_date": "2026-08-08",
+          "weight": null,
+          "avg_7d": 77.73,
+          "low_confidence": false,
+          "trend": 78.46,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-08-09",
+          "weight": 77.99,
+          "avg_7d": 77.71,
+          "low_confidence": false,
+          "trend": 78.42,
+          "deviation": -0.47,
+          "flag": null
+        },
+        {
+          "record_date": "2026-08-10",
+          "weight": 77.96,
+          "avg_7d": 77.92,
+          "low_confidence": false,
+          "trend": 78.37,
+          "deviation": -0.46,
+          "flag": null
+        },
+        {
+          "record_date": "2026-08-11",
+          "weight": 77.01,
+          "avg_7d": 77.85,
+          "low_confidence": false,
+          "trend": 78.23,
+          "deviation": -1.36,
+          "flag": "likely_water_fluctuation"
+        },
+        {
+          "record_date": "2026-08-12",
+          "weight": null,
+          "avg_7d": 77.69,
+          "low_confidence": false,
+          "trend": 78.23,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-08-13",
+          "weight": 76.13,
+          "avg_7d": 77.4,
+          "low_confidence": false,
+          "trend": 78.02,
+          "deviation": -2.1,
+          "flag": "likely_water_fluctuation"
+        },
+        {
+          "record_date": "2026-08-14",
+          "weight": null,
+          "avg_7d": 77.27,
+          "low_confidence": false,
+          "trend": 78.02,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-08-15",
+          "weight": null,
+          "avg_7d": 77.27,
+          "low_confidence": false,
+          "trend": 78.02,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-08-16",
+          "weight": null,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": 78.02,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-08-17",
+          "weight": 75.83,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": 77.8,
+          "deviation": -2.19,
+          "flag": "likely_water_fluctuation"
+        },
+        {
+          "record_date": "2026-08-18",
+          "weight": null,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": 77.8,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-08-19",
+          "weight": null,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": 77.8,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-08-20",
+          "weight": null,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": 77.8,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-08-21",
+          "weight": 75.49,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": 77.57,
+          "deviation": -2.31,
+          "flag": "likely_water_fluctuation"
+        },
+        {
+          "record_date": "2026-08-22",
+          "weight": 76.71,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": 77.49,
+          "deviation": -0.86,
+          "flag": null
+        },
+        {
+          "record_date": "2026-08-23",
+          "weight": null,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": 77.49,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-08-24",
+          "weight": 75.98,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": 77.34,
+          "deviation": -1.51,
+          "flag": "likely_water_fluctuation"
+        },
+        {
+          "record_date": "2026-08-25",
+          "weight": 75.42,
+          "avg_7d": 75.9,
+          "low_confidence": false,
+          "trend": 77.14,
+          "deviation": -1.92,
+          "flag": "likely_water_fluctuation"
+        },
+        {
+          "record_date": "2026-08-26",
+          "weight": 77.26,
+          "avg_7d": 76.17,
+          "low_confidence": false,
+          "trend": 77.16,
+          "deviation": 0.12,
+          "flag": null
+        },
+        {
+          "record_date": "2026-08-27",
+          "weight": 76.07,
+          "avg_7d": 76.16,
+          "low_confidence": false,
+          "trend": 77.05,
+          "deviation": -1.09,
+          "flag": "likely_water_fluctuation"
+        },
+        {
+          "record_date": "2026-08-28",
+          "weight": null,
+          "avg_7d": 76.29,
+          "low_confidence": false,
+          "trend": 77.05,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-08-29",
+          "weight": null,
+          "avg_7d": 76.18,
+          "low_confidence": false,
+          "trend": 77.05,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-08-30",
+          "weight": 75.38,
+          "avg_7d": 76.02,
+          "low_confidence": false,
+          "trend": 76.88,
+          "deviation": -1.67,
+          "flag": "likely_water_fluctuation"
+        },
+        {
+          "record_date": "2026-08-31",
+          "weight": 75.09,
+          "avg_7d": 75.84,
+          "low_confidence": false,
+          "trend": 76.7,
+          "deviation": -1.79,
+          "flag": "likely_water_fluctuation"
+        },
+        {
+          "record_date": "2026-09-01",
+          "weight": null,
+          "avg_7d": 75.95,
+          "low_confidence": false,
+          "trend": 76.7,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-09-02",
+          "weight": 75.75,
+          "avg_7d": 75.57,
+          "low_confidence": false,
+          "trend": 76.61,
+          "deviation": -0.95,
+          "flag": null
+        },
+        {
+          "record_date": "2026-09-03",
+          "weight": null,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": 76.61,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-09-04",
+          "weight": 74.51,
+          "avg_7d": 75.18,
+          "low_confidence": false,
+          "trend": 76.4,
+          "deviation": -2.1,
+          "flag": "likely_water_fluctuation"
+        },
+        {
+          "record_date": "2026-09-05",
+          "weight": 76.53,
+          "avg_7d": 75.45,
+          "low_confidence": false,
+          "trend": 76.41,
+          "deviation": 0.13,
+          "flag": null
+        },
+        {
+          "record_date": "2026-09-06",
+          "weight": 75.84,
+          "avg_7d": 75.54,
+          "low_confidence": false,
+          "trend": 76.35,
+          "deviation": -0.57,
+          "flag": null
+        },
+        {
+          "record_date": "2026-09-07",
+          "weight": 75.05,
+          "avg_7d": 75.54,
+          "low_confidence": false,
+          "trend": 76.22,
+          "deviation": -1.3,
+          "flag": "likely_water_fluctuation"
+        },
+        {
+          "record_date": "2026-09-08",
+          "weight": null,
+          "avg_7d": 75.54,
+          "low_confidence": false,
+          "trend": 76.22,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-09-09",
+          "weight": 75.27,
+          "avg_7d": 75.44,
+          "low_confidence": false,
+          "trend": 76.13,
+          "deviation": -0.95,
+          "flag": null
+        },
+        {
+          "record_date": "2026-09-10",
+          "weight": 74.76,
+          "avg_7d": 75.33,
+          "low_confidence": false,
+          "trend": 75.99,
+          "deviation": -1.37,
+          "flag": "likely_water_fluctuation"
+        },
+        {
+          "record_date": "2026-09-11",
+          "weight": null,
+          "avg_7d": 75.49,
+          "low_confidence": false,
+          "trend": 75.99,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-09-12",
+          "weight": 76.06,
+          "avg_7d": 75.4,
+          "low_confidence": false,
+          "trend": 76.0,
+          "deviation": 0.07,
+          "flag": null
+        },
+        {
+          "record_date": "2026-09-13",
+          "weight": 75.59,
+          "avg_7d": 75.35,
+          "low_confidence": false,
+          "trend": 75.96,
+          "deviation": -0.41,
+          "flag": null
+        },
+        {
+          "record_date": "2026-09-14",
+          "weight": 75.38,
+          "avg_7d": 75.41,
+          "low_confidence": false,
+          "trend": 75.9,
+          "deviation": -0.58,
+          "flag": null
+        },
+        {
+          "record_date": "2026-09-15",
+          "weight": null,
+          "avg_7d": 75.41,
+          "low_confidence": false,
+          "trend": 75.9,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-09-16",
+          "weight": 74.39,
+          "avg_7d": 75.24,
+          "low_confidence": false,
+          "trend": 75.75,
+          "deviation": -1.51,
+          "flag": "likely_water_fluctuation"
+        },
+        {
+          "record_date": "2026-09-17",
+          "weight": null,
+          "avg_7d": 75.36,
+          "low_confidence": false,
+          "trend": 75.75,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-09-18",
+          "weight": null,
+          "avg_7d": 75.36,
+          "low_confidence": false,
+          "trend": 75.75,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-09-19",
+          "weight": 73.97,
+          "avg_7d": 74.83,
+          "low_confidence": false,
+          "trend": 75.57,
+          "deviation": -1.78,
+          "flag": "likely_water_fluctuation"
+        },
+        {
+          "record_date": "2026-09-20",
+          "weight": 75.43,
+          "avg_7d": 74.79,
+          "low_confidence": false,
+          "trend": 75.56,
+          "deviation": -0.14,
+          "flag": null
+        },
+        {
+          "record_date": "2026-09-21",
+          "weight": 75.32,
+          "avg_7d": 74.78,
+          "low_confidence": false,
+          "trend": 75.53,
+          "deviation": -0.24,
+          "flag": null
+        },
+        {
+          "record_date": "2026-09-22",
+          "weight": 75.29,
+          "avg_7d": 74.88,
+          "low_confidence": false,
+          "trend": 75.51,
+          "deviation": -0.24,
+          "flag": null
+        },
+        {
+          "record_date": "2026-09-23",
+          "weight": 73.61,
+          "avg_7d": 74.72,
+          "low_confidence": false,
+          "trend": 75.32,
+          "deviation": -1.9,
+          "flag": "likely_water_fluctuation"
+        },
+        {
+          "record_date": "2026-09-24",
+          "weight": null,
+          "avg_7d": 74.72,
+          "low_confidence": false,
+          "trend": 75.32,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-09-25",
+          "weight": null,
+          "avg_7d": 74.72,
+          "low_confidence": false,
+          "trend": 75.32,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-09-26",
+          "weight": null,
+          "avg_7d": 74.91,
+          "low_confidence": false,
+          "trend": 75.32,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-09-27",
+          "weight": 74.82,
+          "avg_7d": 74.76,
+          "low_confidence": false,
+          "trend": 75.27,
+          "deviation": -0.5,
+          "flag": null
+        },
+        {
+          "record_date": "2026-09-28",
+          "weight": 73.82,
+          "avg_7d": 74.39,
+          "low_confidence": false,
+          "trend": 75.12,
+          "deviation": -1.45,
+          "flag": "likely_water_fluctuation"
+        }
+      ],
+      "weekly": [
+        {
+          "week_start": "2026-06-29",
+          "avg": 80.29,
+          "min": 78.81,
+          "max": 81.16,
+          "count": 5,
+          "change_kg": -0.2,
+          "change_pct": -0.25,
+          "low_confidence": false
+        },
+        {
+          "week_start": "2026-07-06",
+          "avg": 79.79,
+          "min": 78.36,
+          "max": 80.51,
+          "count": 7,
+          "change_kg": -0.51,
+          "change_pct": -0.63,
+          "low_confidence": false
+        },
+        {
+          "week_start": "2026-07-13",
+          "avg": 78.92,
+          "min": 78.0,
+          "max": 79.9,
+          "count": 5,
+          "change_kg": -0.87,
+          "change_pct": -1.09,
+          "low_confidence": false
+        },
+        {
+          "week_start": "2026-07-20",
+          "avg": 78.6,
+          "min": 77.86,
+          "max": 79.45,
+          "count": 5,
+          "change_kg": -0.32,
+          "change_pct": -0.41,
+          "low_confidence": false
+        },
+        {
+          "week_start": "2026-07-27",
+          "avg": 78.42,
+          "min": 77.97,
+          "max": 79.22,
+          "count": 3,
+          "change_kg": -0.18,
+          "change_pct": -0.23,
+          "low_confidence": true
+        },
+        {
+          "week_start": "2026-08-03",
+          "avg": 77.71,
+          "min": 76.7,
+          "max": 78.65,
+          "count": 6,
+          "change_kg": -0.7,
+          "change_pct": -0.9,
+          "low_confidence": false
+        },
+        {
+          "week_start": "2026-08-10",
+          "avg": 77.03,
+          "min": 76.13,
+          "max": 77.96,
+          "count": 3,
+          "change_kg": -0.68,
+          "change_pct": -0.88,
+          "low_confidence": true
+        },
+        {
+          "week_start": "2026-08-17",
+          "avg": 76.01,
+          "min": 75.49,
+          "max": 76.71,
+          "count": 3,
+          "change_kg": -1.02,
+          "change_pct": -1.33,
+          "low_confidence": true
+        },
+        {
+          "week_start": "2026-08-24",
+          "avg": 76.02,
+          "min": 75.38,
+          "max": 77.26,
+          "count": 5,
+          "change_kg": 0.01,
+          "change_pct": 0.02,
+          "low_confidence": false
+        },
+        {
+          "week_start": "2026-08-31",
+          "avg": 75.54,
+          "min": 74.51,
+          "max": 76.53,
+          "count": 5,
+          "change_kg": -0.48,
+          "change_pct": -0.63,
+          "low_confidence": false
+        },
+        {
+          "week_start": "2026-09-07",
+          "avg": 75.35,
+          "min": 74.76,
+          "max": 76.06,
+          "count": 5,
+          "change_kg": -0.2,
+          "change_pct": -0.26,
+          "low_confidence": false
+        },
+        {
+          "week_start": "2026-09-14",
+          "avg": 74.79,
+          "min": 73.97,
+          "max": 75.43,
+          "count": 4,
+          "change_kg": -0.55,
+          "change_pct": -0.73,
+          "low_confidence": false
+        },
+        {
+          "week_start": "2026-09-21",
+          "avg": 74.76,
+          "min": 73.61,
+          "max": 75.32,
+          "count": 4,
+          "change_kg": -0.03,
+          "change_pct": -0.04,
+          "low_confidence": false
+        },
+        {
+          "week_start": "2026-09-28",
+          "avg": 73.82,
+          "min": 73.82,
+          "max": 73.82,
+          "count": 1,
+          "change_kg": -0.94,
+          "change_pct": -1.26,
+          "low_confidence": true
+        }
+      ],
+      "current": {
+        "trend_weight": 75.12,
+        "avg_7d": 74.39,
+        "rate_14d_kg_per_week": 0.24,
+        "rate_28d_kg_per_week": 0.37,
+        "rate_pct_per_week": 0.5,
+        "rate_class": "slow",
+        "is_plateau": false
+      },
+      "goal": {
+        "target": 72.0,
+        "remaining_kg": 3.12,
+        "eta_earliest": "2026-11-16",
+        "eta_latest": "2026-12-10",
+        "reason": null
+      }
+    }
+  },
+  {
+    "name": "gain_goal",
+    "start": "2026-06-01",
+    "end": "2026-07-30",
+    "target": "66",
+    "records": [
+      ["2026-06-01", "60.09"],
+      ["2026-06-03", "60.26"],
+      ["2026-06-05", "59.91"],
+      ["2026-06-07", "60.34"],
+      ["2026-06-09", "60.57"],
+      ["2026-06-11", "60.57"],
+      ["2026-06-13", "60.63"],
+      ["2026-06-15", "60.55"],
+      ["2026-06-17", "60.45"],
+      ["2026-06-19", "60.89"],
+      ["2026-06-21", "60.7"],
+      ["2026-06-23", "61.06"],
+      ["2026-06-25", "61.24"],
+      ["2026-06-27", "60.98"],
+      ["2026-06-29", "61.06"],
+      ["2026-07-01", "61.47"],
+      ["2026-07-03", "61.41"],
+      ["2026-07-05", "61.16"],
+      ["2026-07-07", "61.22"],
+      ["2026-07-09", "61.31"],
+      ["2026-07-11", "61.84"],
+      ["2026-07-12", "61.82"],
+      ["2026-07-13", "61.47"],
+      ["2026-07-14", "61.92"],
+      ["2026-07-15", "62.05"],
+      ["2026-07-16", "61.89"],
+      ["2026-07-17", "61.75"],
+      ["2026-07-18", "61.91"],
+      ["2026-07-19", "61.7"],
+      ["2026-07-20", "61.67"],
+      ["2026-07-21", "62.28"],
+      ["2026-07-22", "62.13"],
+      ["2026-07-23", "62.1"],
+      ["2026-07-24", "62.38"],
+      ["2026-07-25", "62.12"],
+      ["2026-07-26", "62.42"],
+      ["2026-07-27", "62.44"],
+      ["2026-07-28", "62.11"],
+      ["2026-07-29", "62.17"],
+      ["2026-07-30", "62.24"]
+    ],
+    "expected": {
+      "daily": [
+        {
+          "record_date": "2026-06-01",
+          "weight": 60.09,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": 60.09,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-02",
+          "weight": null,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": 60.09,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-03",
+          "weight": 60.26,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": 60.11,
+          "deviation": 0.17,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-04",
+          "weight": null,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": 60.11,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-05",
+          "weight": 59.91,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": 60.09,
+          "deviation": -0.2,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-06",
+          "weight": null,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": 60.09,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-07",
+          "weight": 60.34,
+          "avg_7d": 60.15,
+          "low_confidence": false,
+          "trend": 60.11,
+          "deviation": 0.25,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-08",
+          "weight": null,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": 60.11,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-09",
+          "weight": 60.57,
+          "avg_7d": 60.27,
+          "low_confidence": false,
+          "trend": 60.16,
+          "deviation": 0.46,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-10",
+          "weight": null,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": 60.16,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-11",
+          "weight": 60.57,
+          "avg_7d": 60.35,
+          "low_confidence": false,
+          "trend": 60.2,
+          "deviation": 0.41,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-12",
+          "weight": null,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": 60.2,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-13",
+          "weight": 60.63,
+          "avg_7d": 60.53,
+          "low_confidence": false,
+          "trend": 60.24,
+          "deviation": 0.43,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-14",
+          "weight": null,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": 60.24,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-15",
+          "weight": 60.55,
+          "avg_7d": 60.58,
+          "low_confidence": false,
+          "trend": 60.27,
+          "deviation": 0.31,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-16",
+          "weight": null,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": 60.27,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-17",
+          "weight": 60.45,
+          "avg_7d": 60.55,
+          "low_confidence": false,
+          "trend": 60.29,
+          "deviation": 0.18,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-18",
+          "weight": null,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": 60.29,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-19",
+          "weight": 60.89,
+          "avg_7d": 60.63,
+          "low_confidence": false,
+          "trend": 60.35,
+          "deviation": 0.6,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-20",
+          "weight": null,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": 60.35,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-21",
+          "weight": 60.7,
+          "avg_7d": 60.65,
+          "low_confidence": false,
+          "trend": 60.39,
+          "deviation": 0.35,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-22",
+          "weight": null,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": 60.39,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-23",
+          "weight": 61.06,
+          "avg_7d": 60.78,
+          "low_confidence": false,
+          "trend": 60.45,
+          "deviation": 0.67,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-24",
+          "weight": null,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": 60.45,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-25",
+          "weight": 61.24,
+          "avg_7d": 60.97,
+          "low_confidence": false,
+          "trend": 60.53,
+          "deviation": 0.79,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-26",
+          "weight": null,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": 60.53,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-27",
+          "weight": 60.98,
+          "avg_7d": 61.0,
+          "low_confidence": false,
+          "trend": 60.58,
+          "deviation": 0.45,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-28",
+          "weight": null,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": 60.58,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-29",
+          "weight": 61.06,
+          "avg_7d": 61.09,
+          "low_confidence": false,
+          "trend": 60.63,
+          "deviation": 0.48,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-30",
+          "weight": null,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": 60.63,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-01",
+          "weight": 61.47,
+          "avg_7d": 61.19,
+          "low_confidence": false,
+          "trend": 60.71,
+          "deviation": 0.84,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-02",
+          "weight": null,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": 60.71,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-03",
+          "weight": 61.41,
+          "avg_7d": 61.23,
+          "low_confidence": false,
+          "trend": 60.78,
+          "deviation": 0.7,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-04",
+          "weight": null,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": 60.78,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-05",
+          "weight": 61.16,
+          "avg_7d": 61.28,
+          "low_confidence": false,
+          "trend": 60.82,
+          "deviation": 0.38,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-06",
+          "weight": null,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": 60.82,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-07",
+          "weight": 61.22,
+          "avg_7d": 61.32,
+          "low_confidence": false,
+          "trend": 60.86,
+          "deviation": 0.4,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-08",
+          "weight": null,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": 60.86,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-09",
+          "weight": 61.31,
+          "avg_7d": 61.28,
+          "low_confidence": false,
+          "trend": 60.9,
+          "deviation": 0.45,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-10",
+          "weight": null,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": 60.9,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-11",
+          "weight": 61.84,
+          "avg_7d": 61.38,
+          "low_confidence": false,
+          "trend": 61.0,
+          "deviation": 0.94,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-12",
+          "weight": 61.82,
+          "avg_7d": 61.55,
+          "low_confidence": false,
+          "trend": 61.08,
+          "deviation": 0.82,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-13",
+          "weight": 61.47,
+          "avg_7d": 61.53,
+          "low_confidence": false,
+          "trend": 61.12,
+          "deviation": 0.39,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-14",
+          "weight": 61.92,
+          "avg_7d": 61.67,
+          "low_confidence": false,
+          "trend": 61.2,
+          "deviation": 0.8,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-15",
+          "weight": 62.05,
+          "avg_7d": 61.74,
+          "low_confidence": false,
+          "trend": 61.28,
+          "deviation": 0.85,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-16",
+          "weight": 61.89,
+          "avg_7d": 61.83,
+          "low_confidence": false,
+          "trend": 61.34,
+          "deviation": 0.61,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-17",
+          "weight": 61.75,
+          "avg_7d": 61.82,
+          "low_confidence": false,
+          "trend": 61.38,
+          "deviation": 0.41,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-18",
+          "weight": 61.91,
+          "avg_7d": 61.83,
+          "low_confidence": false,
+          "trend": 61.44,
+          "deviation": 0.53,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-19",
+          "weight": 61.7,
+          "avg_7d": 61.81,
+          "low_confidence": false,
+          "trend": 61.46,
+          "deviation": 0.26,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-20",
+          "weight": 61.67,
+          "avg_7d": 61.84,
+          "low_confidence": false,
+          "trend": 61.48,
+          "deviation": 0.21,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-21",
+          "weight": 62.28,
+          "avg_7d": 61.89,
+          "low_confidence": false,
+          "trend": 61.56,
+          "deviation": 0.8,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-22",
+          "weight": 62.13,
+          "avg_7d": 61.9,
+          "low_confidence": false,
+          "trend": 61.62,
+          "deviation": 0.57,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-23",
+          "weight": 62.1,
+          "avg_7d": 61.93,
+          "low_confidence": false,
+          "trend": 61.67,
+          "deviation": 0.48,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-24",
+          "weight": 62.38,
+          "avg_7d": 62.02,
+          "low_confidence": false,
+          "trend": 61.74,
+          "deviation": 0.71,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-25",
+          "weight": 62.12,
+          "avg_7d": 62.05,
+          "low_confidence": false,
+          "trend": 61.78,
+          "deviation": 0.38,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-26",
+          "weight": 62.42,
+          "avg_7d": 62.16,
+          "low_confidence": false,
+          "trend": 61.84,
+          "deviation": 0.64,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-27",
+          "weight": 62.44,
+          "avg_7d": 62.27,
+          "low_confidence": false,
+          "trend": 61.9,
+          "deviation": 0.6,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-28",
+          "weight": 62.11,
+          "avg_7d": 62.24,
+          "low_confidence": false,
+          "trend": 61.92,
+          "deviation": 0.21,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-29",
+          "weight": 62.17,
+          "avg_7d": 62.25,
+          "low_confidence": false,
+          "trend": 61.95,
+          "deviation": 0.25,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-30",
+          "weight": 62.24,
+          "avg_7d": 62.27,
+          "low_confidence": false,
+          "trend": 61.98,
+          "deviation": 0.29,
+          "flag": null
+        }
+      ],
+      "weekly": [
+        {
+          "week_start": "2026-06-01",
+          "avg": 60.15,
+          "min": 59.91,
+          "max": 60.34,
+          "count": 4,
+          "change_kg": null,
+          "change_pct": null,
+          "low_confidence": false
+        },
+        {
+          "week_start": "2026-06-08",
+          "avg": 60.59,
+          "min": 60.57,
+          "max": 60.63,
+          "count": 3,
+          "change_kg": 0.44,
+          "change_pct": 0.73,
+          "low_confidence": true
+        },
+        {
+          "week_start": "2026-06-15",
+          "avg": 60.65,
+          "min": 60.45,
+          "max": 60.89,
+          "count": 4,
+          "change_kg": 0.06,
+          "change_pct": 0.09,
+          "low_confidence": false
+        },
+        {
+          "week_start": "2026-06-22",
+          "avg": 61.09,
+          "min": 60.98,
+          "max": 61.24,
+          "count": 3,
+          "change_kg": 0.45,
+          "change_pct": 0.74,
+          "low_confidence": true
+        },
+        {
+          "week_start": "2026-06-29",
+          "avg": 61.28,
+          "min": 61.06,
+          "max": 61.47,
+          "count": 4,
+          "change_kg": 0.18,
+          "change_pct": 0.3,
+          "low_confidence": false
+        },
+        {
+          "week_start": "2026-07-06",
+          "avg": 61.55,
+          "min": 61.22,
+          "max": 61.84,
+          "count": 4,
+          "change_kg": 0.27,
+          "change_pct": 0.44,
+          "low_confidence": false
+        },
+        {
+          "week_start": "2026-07-13",
+          "avg": 61.81,
+          "min": 61.47,
+          "max": 62.05,
+          "count": 7,
+          "change_kg": 0.27,
+          "change_pct": 0.43,
+          "low_confidence": false
+        },
+        {
+          "week_start": "2026-07-20",
+          "avg": 62.16,
+          "min": 61.67,
+          "max": 62.42,
+          "count": 7,
+          "change_kg": 0.34,
+          "change_pct": 0.56,
+          "low_confidence": false
+        },
+        {
+          "week_start": "2026-07-27",
+          "avg": 62.24,
+          "min": 62.11,
+          "max": 62.44,
+          "count": 4,
+          "change_kg": 0.08,
+          "change_pct": 0.13,
+          "low_confidence": false
+        }
+      ],
+      "current": {
+        "trend_weight": 61.98,
+        "avg_7d": 62.27,
+        "rate_14d_kg_per_week": -0.3,
+        "rate_28d_kg_per_week": -0.29,
+        "rate_pct_per_week": -0.47,
+        "rate_class": "gaining",
+        "is_plateau": true
+      },
+      "goal": {
+        "target": 66.0,
+        "remaining_kg": -4.02,
+        "eta_earliest": "2026-10-19",
+        "eta_latest": "2026-11-28",
+        "reason": null
+      }
+    }
+  },
+  {
+    "name": "plateau",
+    "start": "2026-06-11",
+    "end": "2026-07-30",
+    "target": "65",
+    "records": [
+      ["2026-06-01", "69.95"],
+      ["2026-06-02", "70.02"],
+      ["2026-06-03", "69.95"],
+      ["2026-06-04", "69.98"],
+      ["2026-06-05", "69.93"],
+      ["2026-06-06", "70.08"],
+      ["2026-06-07", "69.97"],
+      ["2026-06-08", "69.99"],
+      ["2026-06-09", "70.02"],
+      ["2026-06-10", "70.08"],
+      ["2026-06-11", "69.98"],
+      ["2026-06-12", "70.08"],
+      ["2026-06-13", "70.0"],
+      ["2026-06-14", "70.01"],
+      ["2026-06-15", "70.0"],
+      ["2026-06-16", "69.9"],
+      ["2026-06-17", "69.99"],
+      ["2026-06-18", "69.94"],
+      ["2026-06-19", "69.9"],
+      ["2026-06-20", "70.06"],
+      ["2026-06-21", "69.93"],
+      ["2026-06-22", "69.99"],
+      ["2026-06-23", "70.05"],
+      ["2026-06-24", "70.01"],
+      ["2026-06-25", "69.97"],
+      ["2026-06-26", "70.0"],
+      ["2026-06-27", "70.01"],
+      ["2026-06-28", "70.06"],
+      ["2026-06-29", "69.92"],
+      ["2026-06-30", "70.01"],
+      ["2026-07-01", "69.95"],
+      ["2026-07-02", "69.96"],
+      ["2026-07-03", "70.05"],
+      ["2026-07-04", "70.0"],
+      ["2026-07-05", "70.01"],
+      ["2026-07-06", "70.05"],
+      ["2026-07-07", "70.08"],
+      ["2026-07-08", "69.99"],
+      ["2026-07-09", "70.02"],
+      ["2026-07-10", "70.0"],
+      ["2026-07-11", "70.0"],
+      ["2026-07-12", "70.04"],
+      ["2026-07-13", "69.99"],
+      ["2026-07-14", "70.01"],
+      ["2026-07-15", "70.0"],
+      ["2026-07-16", "70.09"],
+      ["2026-07-17", "70.04"],
+      ["2026-07-18", "70.08"],
+      ["2026-07-19", "70.09"],
+      ["2026-07-20", "69.95"],
+      ["2026-07-21", "70.01"],
+      ["2026-07-22", "70.09"],
+      ["2026-07-23", "70.07"],
+      ["2026-07-24", "69.93"],
+      ["2026-07-25", "69.92"],
+      ["2026-07-26", "69.99"],
+      ["2026-07-27", "69.91"],
+      ["2026-07-28", "69.95"],
+      ["2026-07-29", "69.91"],
+      ["2026-07-30", "70.03"]
+    ],
+    "expected": {
+      "daily": [
+        {
+          "record_date": "2026-06-11",
+          "weight": 69.98,
+          "avg_7d": 70.01,
+          "low_confidence": false,
+          "trend": 69.99,
+          "deviation": -0.01,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-12",
+          "weight": 70.08,
+          "avg_7d": 70.03,
+          "low_confidence": false,
+          "trend": 69.99,
+          "deviation": 0.09,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-13",
+          "weight": 70.0,
+          "avg_7d": 70.02,
+          "low_confidence": false,
+          "trend": 70.0,
+          "deviation": 0.01,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-14",
+          "weight": 70.01,
+          "avg_7d": 70.02,
+          "low_confidence": false,
+          "trend": 70.0,
+          "deviation": 0.01,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-15",
+          "weight": 70.0,
+          "avg_7d": 70.02,
+          "low_confidence": false,
+          "trend": 70.0,
+          "deviation": 0.0,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-16",
+          "weight": 69.9,
+          "avg_7d": 70.01,
+          "low_confidence": false,
+          "trend": 69.99,
+          "deviation": -0.1,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-17",
+          "weight": 69.99,
+          "avg_7d": 69.99,
+          "low_confidence": false,
+          "trend": 69.99,
+          "deviation": 0.0,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-18",
+          "weight": 69.94,
+          "avg_7d": 69.99,
+          "low_confidence": false,
+          "trend": 69.98,
+          "deviation": -0.05,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-19",
+          "weight": 69.9,
+          "avg_7d": 69.96,
+          "low_confidence": false,
+          "trend": 69.97,
+          "deviation": -0.08,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-20",
+          "weight": 70.06,
+          "avg_7d": 69.97,
+          "low_confidence": false,
+          "trend": 69.98,
+          "deviation": 0.09,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-21",
+          "weight": 69.93,
+          "avg_7d": 69.96,
+          "low_confidence": false,
+          "trend": 69.98,
+          "deviation": -0.05,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-22",
+          "weight": 69.99,
+          "avg_7d": 69.96,
+          "low_confidence": false,
+          "trend": 69.98,
+          "deviation": 0.01,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-23",
+          "weight": 70.05,
+          "avg_7d": 69.98,
+          "low_confidence": false,
+          "trend": 69.99,
+          "deviation": 0.07,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-24",
+          "weight": 70.01,
+          "avg_7d": 69.98,
+          "low_confidence": false,
+          "trend": 69.99,
+          "deviation": 0.02,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-25",
+          "weight": 69.97,
+          "avg_7d": 69.99,
+          "low_confidence": false,
+          "trend": 69.99,
+          "deviation": -0.02,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-26",
+          "weight": 70.0,
+          "avg_7d": 70.0,
+          "low_confidence": false,
+          "trend": 69.99,
+          "deviation": 0.01,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-27",
+          "weight": 70.01,
+          "avg_7d": 69.99,
+          "low_confidence": false,
+          "trend": 69.99,
+          "deviation": 0.02,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-28",
+          "weight": 70.06,
+          "avg_7d": 70.01,
+          "low_confidence": false,
+          "trend": 70.0,
+          "deviation": 0.07,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-29",
+          "weight": 69.92,
+          "avg_7d": 70.0,
+          "low_confidence": false,
+          "trend": 69.99,
+          "deviation": -0.08,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-30",
+          "weight": 70.01,
+          "avg_7d": 70.0,
+          "low_confidence": false,
+          "trend": 69.99,
+          "deviation": 0.02,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-01",
+          "weight": 69.95,
+          "avg_7d": 69.99,
+          "low_confidence": false,
+          "trend": 69.99,
+          "deviation": -0.04,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-02",
+          "weight": 69.96,
+          "avg_7d": 69.99,
+          "low_confidence": false,
+          "trend": 69.98,
+          "deviation": -0.03,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-03",
+          "weight": 70.05,
+          "avg_7d": 69.99,
+          "low_confidence": false,
+          "trend": 69.99,
+          "deviation": 0.07,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-04",
+          "weight": 70.0,
+          "avg_7d": 69.99,
+          "low_confidence": false,
+          "trend": 69.99,
+          "deviation": 0.01,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-05",
+          "weight": 70.01,
+          "avg_7d": 69.99,
+          "low_confidence": false,
+          "trend": 69.99,
+          "deviation": 0.02,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-06",
+          "weight": 70.05,
+          "avg_7d": 70.0,
+          "low_confidence": false,
+          "trend": 70.0,
+          "deviation": 0.06,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-07",
+          "weight": 70.08,
+          "avg_7d": 70.01,
+          "low_confidence": false,
+          "trend": 70.01,
+          "deviation": 0.08,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-08",
+          "weight": 69.99,
+          "avg_7d": 70.02,
+          "low_confidence": false,
+          "trend": 70.01,
+          "deviation": -0.02,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-09",
+          "weight": 70.02,
+          "avg_7d": 70.03,
+          "low_confidence": false,
+          "trend": 70.01,
+          "deviation": 0.01,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-10",
+          "weight": 70.0,
+          "avg_7d": 70.02,
+          "low_confidence": false,
+          "trend": 70.01,
+          "deviation": -0.01,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-11",
+          "weight": 70.0,
+          "avg_7d": 70.02,
+          "low_confidence": false,
+          "trend": 70.01,
+          "deviation": -0.01,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-12",
+          "weight": 70.04,
+          "avg_7d": 70.03,
+          "low_confidence": false,
+          "trend": 70.01,
+          "deviation": 0.03,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-13",
+          "weight": 69.99,
+          "avg_7d": 70.02,
+          "low_confidence": false,
+          "trend": 70.01,
+          "deviation": -0.02,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-14",
+          "weight": 70.01,
+          "avg_7d": 70.01,
+          "low_confidence": false,
+          "trend": 70.01,
+          "deviation": 0.0,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-15",
+          "weight": 70.0,
+          "avg_7d": 70.01,
+          "low_confidence": false,
+          "trend": 70.01,
+          "deviation": -0.01,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-16",
+          "weight": 70.09,
+          "avg_7d": 70.02,
+          "low_confidence": false,
+          "trend": 70.02,
+          "deviation": 0.08,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-17",
+          "weight": 70.04,
+          "avg_7d": 70.02,
+          "low_confidence": false,
+          "trend": 70.02,
+          "deviation": 0.02,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-18",
+          "weight": 70.08,
+          "avg_7d": 70.04,
+          "low_confidence": false,
+          "trend": 70.02,
+          "deviation": 0.06,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-19",
+          "weight": 70.09,
+          "avg_7d": 70.04,
+          "low_confidence": false,
+          "trend": 70.03,
+          "deviation": 0.07,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-20",
+          "weight": 69.95,
+          "avg_7d": 70.04,
+          "low_confidence": false,
+          "trend": 70.02,
+          "deviation": -0.08,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-21",
+          "weight": 70.01,
+          "avg_7d": 70.04,
+          "low_confidence": false,
+          "trend": 70.02,
+          "deviation": -0.01,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-22",
+          "weight": 70.09,
+          "avg_7d": 70.05,
+          "low_confidence": false,
+          "trend": 70.03,
+          "deviation": 0.07,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-23",
+          "weight": 70.07,
+          "avg_7d": 70.05,
+          "low_confidence": false,
+          "trend": 70.03,
+          "deviation": 0.04,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-24",
+          "weight": 69.93,
+          "avg_7d": 70.03,
+          "low_confidence": false,
+          "trend": 70.02,
+          "deviation": -0.1,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-25",
+          "weight": 69.92,
+          "avg_7d": 70.01,
+          "low_confidence": false,
+          "trend": 70.01,
+          "deviation": -0.1,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-26",
+          "weight": 69.99,
+          "avg_7d": 69.99,
+          "low_confidence": false,
+          "trend": 70.01,
+          "deviation": -0.02,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-27",
+          "weight": 69.91,
+          "avg_7d": 69.99,
+          "low_confidence": false,
+          "trend": 70.0,
+          "deviation": -0.1,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-28",
+          "weight": 69.95,
+          "avg_7d": 69.98,
+          "low_confidence": false,
+          "trend": 69.99,
+          "deviation": -0.05,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-29",
+          "weight": 69.91,
+          "avg_7d": 69.95,
+          "low_confidence": false,
+          "trend": 69.99,
+          "deviation": -0.08,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-30",
+          "weight": 70.03,
+          "avg_7d": 69.95,
+          "low_confidence": false,
+          "trend": 69.99,
+          "deviation": 0.04,
+          "flag": null
+        }
+      ],
+      "weekly": [
+        {
+          "week_start": "2026-06-08",
+          "avg": 70.02,
+          "min": 69.98,
+          "max": 70.08,
+          "count": 7,
+          "change_kg": 0.04,
+          "change_pct": 0.06,
+          "low_confidence": false
+        },
+        {
+          "week_start": "2026-06-15",
+          "avg": 69.96,
+          "min": 69.9,
+          "max": 70.06,
+          "count": 7,
+          "change_kg": -0.06,
+          "change_pct": -0.09,
+          "low_confidence": false
+        },
+        {
+          "week_start": "2026-06-22",
+          "avg": 70.01,
+          "min": 69.97,
+          "max": 70.06,
+          "count": 7,
+          "change_kg": 0.05,
+          "change_pct": 0.08,
+          "low_confidence": false
+        },
+        {
+          "week_start": "2026-06-29",
+          "avg": 69.99,
+          "min": 69.92,
+          "max": 70.05,
+          "count": 7,
+          "change_kg": -0.03,
+          "change_pct": -0.04,
+          "low_confidence": false
+        },
+        {
+          "week_start": "2026-07-06",
+          "avg": 70.03,
+          "min": 69.99,
+          "max": 70.08,
+          "count": 7,
+          "change_kg": 0.04,
+          "change_pct": 0.06,
+          "low_confidence": false
+        },
+        {
+          "week_start": "2026-07-13",
+          "avg": 70.04,
+          "min": 69.99,
+          "max": 70.09,
+          "count": 7,
+          "change_kg": 0.02,
+          "change_pct": 0.02,
+          "low_confidence": false
+        },
+        {
+          "week_start": "2026-07-20",
+          "avg": 69.99,
+          "min": 69.92,
+          "max": 70.09,
+          "count": 7,
+          "change_kg": -0.05,
+          "change_pct": -0.07,
+          "low_confidence": false
+        },
+        {
+          "week_start": "2026-07-27",
+          "avg": 69.95,
+          "min": 69.91,
+          "max": 70.03,
+          "count": 4,
+          "change_kg": -0.04,
+          "change_pct": -0.06,
+          "low_confidence": false
+        }
+      ],
+      "current": {
+        "trend_weight": 69.99,
+        "avg_7d": 69.95,
+        "rate_14d_kg_per_week": 0.07,
+        "rate_28d_kg_per_week": 0.02,
+        "rate_pct_per_week": 0.03,
+        "rate_class": "very_slow",
+        "is_plateau": true
+      },
+      "goal": {
+        "target": 65.0,
+        "remaining_kg": 4.99,
+        "eta_earliest": "2030-12-29",
+        "eta_latest": "2033-03-15",
+        "reason": null
+      }
+    }
+  },
+  {
+    "name": "sparse",
+    "start": "2026-06-01",
+    "end": "2026-06-15",
+    "target": "65",
+    "records": [
+      ["2026-06-01", "70.0"],
+      ["2026-06-06", "69.5"],
+      ["2026-06-10", "69.1"]
+    ],
+    "expected": {
+      "daily": [
+        {
+          "record_date": "2026-06-01",
+          "weight": 70.0,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": 70.0,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-02",
+          "weight": null,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": 70.0,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-03",
+          "weight": null,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": 70.0,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-04",
+          "weight": null,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": 70.0,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-05",
+          "weight": null,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": 70.0,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-06",
+          "weight": 69.5,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": 69.95,
+          "deviation": -0.5,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-07",
+          "weight": null,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": 69.95,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-08",
+          "weight": null,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": 69.95,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-09",
+          "weight": null,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": 69.95,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-10",
+          "weight": 69.1,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": 69.87,
+          "deviation": -0.85,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-11",
+          "weight": null,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": 69.87,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-12",
+          "weight": null,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": 69.87,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-13",
+          "weight": null,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": 69.87,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-14",
+          "weight": null,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": 69.87,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-15",
+          "weight": null,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": 69.87,
+          "deviation": null,
+          "flag": null
+        }
+      ],
+      "weekly": [
+        {
+          "week_start": "2026-06-01",
+          "avg": 69.75,
+          "min": 69.5,
+          "max": 70.0,
+          "count": 2,
+          "change_kg": null,
+          "change_pct": null,
+          "low_confidence": true
+        },
+        {
+          "week_start": "2026-06-08",
+          "avg": 69.1,
+          "min": 69.1,
+          "max": 69.1,
+          "count": 1,
+          "change_kg": -0.65,
+          "change_pct": -0.93,
+          "low_confidence": true
+        }
+      ],
+      "current": {
+        "trend_weight": 69.87,
+        "avg_7d": null,
+        "rate_14d_kg_per_week": null,
+        "rate_28d_kg_per_week": null,
+        "rate_pct_per_week": null,
+        "rate_class": null,
+        "is_plateau": false
+      },
+      "goal": {
+        "target": 65.0,
+        "remaining_kg": 4.87,
+        "eta_earliest": null,
+        "eta_latest": null,
+        "reason": "insufficient_data"
+      }
+    }
+  },
+  {
+    "name": "wrong_direction",
+    "start": "2026-06-01",
+    "end": "2026-07-05",
+    "target": "65",
+    "records": [
+      ["2026-06-01", "70.0"],
+      ["2026-06-02", "70.1"],
+      ["2026-06-03", "70.2"],
+      ["2026-06-04", "70.3"],
+      ["2026-06-05", "70.4"],
+      ["2026-06-06", "70.5"],
+      ["2026-06-07", "70.6"],
+      ["2026-06-08", "70.7"],
+      ["2026-06-09", "70.8"],
+      ["2026-06-10", "70.9"],
+      ["2026-06-11", "71.0"],
+      ["2026-06-12", "71.1"],
+      ["2026-06-13", "71.2"],
+      ["2026-06-14", "71.3"],
+      ["2026-06-15", "71.4"],
+      ["2026-06-16", "71.5"],
+      ["2026-06-17", "71.6"],
+      ["2026-06-18", "71.7"],
+      ["2026-06-19", "71.8"],
+      ["2026-06-20", "71.9"],
+      ["2026-06-21", "72.0"],
+      ["2026-06-22", "72.1"],
+      ["2026-06-23", "72.2"],
+      ["2026-06-24", "72.3"],
+      ["2026-06-25", "72.4"],
+      ["2026-06-26", "72.5"],
+      ["2026-06-27", "72.6"],
+      ["2026-06-28", "72.7"],
+      ["2026-06-29", "72.8"],
+      ["2026-06-30", "72.9"],
+      ["2026-07-01", "73.0"],
+      ["2026-07-02", "73.1"],
+      ["2026-07-03", "73.2"],
+      ["2026-07-04", "73.3"],
+      ["2026-07-05", "73.4"]
+    ],
+    "expected": {
+      "daily": [
+        {
+          "record_date": "2026-06-01",
+          "weight": 70.0,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": 70.0,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-02",
+          "weight": 70.1,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": 70.01,
+          "deviation": 0.1,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-03",
+          "weight": 70.2,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": 70.03,
+          "deviation": 0.19,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-04",
+          "weight": 70.3,
+          "avg_7d": 70.15,
+          "low_confidence": false,
+          "trend": 70.06,
+          "deviation": 0.27,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-05",
+          "weight": 70.4,
+          "avg_7d": 70.2,
+          "low_confidence": false,
+          "trend": 70.09,
+          "deviation": 0.34,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-06",
+          "weight": 70.5,
+          "avg_7d": 70.25,
+          "low_confidence": false,
+          "trend": 70.13,
+          "deviation": 0.41,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-07",
+          "weight": 70.6,
+          "avg_7d": 70.3,
+          "low_confidence": false,
+          "trend": 70.18,
+          "deviation": 0.47,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-08",
+          "weight": 70.7,
+          "avg_7d": 70.4,
+          "low_confidence": false,
+          "trend": 70.23,
+          "deviation": 0.52,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-09",
+          "weight": 70.8,
+          "avg_7d": 70.5,
+          "low_confidence": false,
+          "trend": 70.29,
+          "deviation": 0.57,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-10",
+          "weight": 70.9,
+          "avg_7d": 70.6,
+          "low_confidence": false,
+          "trend": 70.35,
+          "deviation": 0.61,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-11",
+          "weight": 71.0,
+          "avg_7d": 70.7,
+          "low_confidence": false,
+          "trend": 70.41,
+          "deviation": 0.65,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-12",
+          "weight": 71.1,
+          "avg_7d": 70.8,
+          "low_confidence": false,
+          "trend": 70.48,
+          "deviation": 0.69,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-13",
+          "weight": 71.2,
+          "avg_7d": 70.9,
+          "low_confidence": false,
+          "trend": 70.55,
+          "deviation": 0.72,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-14",
+          "weight": 71.3,
+          "avg_7d": 71.0,
+          "low_confidence": false,
+          "trend": 70.63,
+          "deviation": 0.75,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-15",
+          "weight": 71.4,
+          "avg_7d": 71.1,
+          "low_confidence": false,
+          "trend": 70.71,
+          "deviation": 0.77,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-16",
+          "weight": 71.5,
+          "avg_7d": 71.2,
+          "low_confidence": false,
+          "trend": 70.79,
+          "deviation": 0.79,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-17",
+          "weight": 71.6,
+          "avg_7d": 71.3,
+          "low_confidence": false,
+          "trend": 70.87,
+          "deviation": 0.81,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-18",
+          "weight": 71.7,
+          "avg_7d": 71.4,
+          "low_confidence": false,
+          "trend": 70.95,
+          "deviation": 0.83,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-19",
+          "weight": 71.8,
+          "avg_7d": 71.5,
+          "low_confidence": false,
+          "trend": 71.04,
+          "deviation": 0.85,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-20",
+          "weight": 71.9,
+          "avg_7d": 71.6,
+          "low_confidence": false,
+          "trend": 71.12,
+          "deviation": 0.86,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-21",
+          "weight": 72.0,
+          "avg_7d": 71.7,
+          "low_confidence": false,
+          "trend": 71.21,
+          "deviation": 0.88,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-22",
+          "weight": 72.1,
+          "avg_7d": 71.8,
+          "low_confidence": false,
+          "trend": 71.3,
+          "deviation": 0.89,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-23",
+          "weight": 72.2,
+          "avg_7d": 71.9,
+          "low_confidence": false,
+          "trend": 71.39,
+          "deviation": 0.9,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-24",
+          "weight": 72.3,
+          "avg_7d": 72.0,
+          "low_confidence": false,
+          "trend": 71.48,
+          "deviation": 0.91,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-25",
+          "weight": 72.4,
+          "avg_7d": 72.1,
+          "low_confidence": false,
+          "trend": 71.57,
+          "deviation": 0.92,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-26",
+          "weight": 72.5,
+          "avg_7d": 72.2,
+          "low_confidence": false,
+          "trend": 71.66,
+          "deviation": 0.93,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-27",
+          "weight": 72.6,
+          "avg_7d": 72.3,
+          "low_confidence": false,
+          "trend": 71.76,
+          "deviation": 0.94,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-28",
+          "weight": 72.7,
+          "avg_7d": 72.4,
+          "low_confidence": false,
+          "trend": 71.85,
+          "deviation": 0.94,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-29",
+          "weight": 72.8,
+          "avg_7d": 72.5,
+          "low_confidence": false,
+          "trend": 71.95,
+          "deviation": 0.95,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-30",
+          "weight": 72.9,
+          "avg_7d": 72.6,
+          "low_confidence": false,
+          "trend": 72.04,
+          "deviation": 0.95,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-01",
+          "weight": 73.0,
+          "avg_7d": 72.7,
+          "low_confidence": false,
+          "trend": 72.14,
+          "deviation": 0.96,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-02",
+          "weight": 73.1,
+          "avg_7d": 72.8,
+          "low_confidence": false,
+          "trend": 72.23,
+          "deviation": 0.96,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-03",
+          "weight": 73.2,
+          "avg_7d": 72.9,
+          "low_confidence": false,
+          "trend": 72.33,
+          "deviation": 0.97,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-04",
+          "weight": 73.3,
+          "avg_7d": 73.0,
+          "low_confidence": false,
+          "trend": 72.43,
+          "deviation": 0.97,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-05",
+          "weight": 73.4,
+          "avg_7d": 73.1,
+          "low_confidence": false,
+          "trend": 72.53,
+          "deviation": 0.97,
+          "flag": null
+        }
+      ],
+      "weekly": [
+        {
+          "week_start": "2026-06-01",
+          "avg": 70.3,
+          "min": 70.0,
+          "max": 70.6,
+          "count": 7,
+          "change_kg": null,
+          "change_pct": null,
+          "low_confidence": false
+        },
+        {
+          "week_start": "2026-06-08",
+          "avg": 71.0,
+          "min": 70.7,
+          "max": 71.3,
+          "count": 7,
+          "change_kg": 0.7,
+          "change_pct": 1.0,
+          "low_confidence": false
+        },
+        {
+          "week_start": "2026-06-15",
+          "avg": 71.7,
+          "min": 71.4,
+          "max": 72.0,
+          "count": 7,
+          "change_kg": 0.7,
+          "change_pct": 0.99,
+          "low_confidence": false
+        },
+        {
+          "week_start": "2026-06-22",
+          "avg": 72.4,
+          "min": 72.1,
+          "max": 72.7,
+          "count": 7,
+          "change_kg": 0.7,
+          "change_pct": 0.98,
+          "low_confidence": false
+        },
+        {
+          "week_start": "2026-06-29",
+          "avg": 73.1,
+          "min": 72.8,
+          "max": 73.4,
+          "count": 7,
+          "change_kg": 0.7,
+          "change_pct": 0.97,
+          "low_confidence": false
+        }
+      ],
+      "current": {
+        "trend_weight": 72.53,
+        "avg_7d": 73.1,
+        "rate_14d_kg_per_week": -0.7,
+        "rate_28d_kg_per_week": -0.7,
+        "rate_pct_per_week": -0.97,
+        "rate_class": "gaining",
+        "is_plateau": true
+      },
+      "goal": {
+        "target": 65.0,
+        "remaining_kg": 7.53,
+        "eta_earliest": null,
+        "eta_latest": null,
+        "reason": "wrong_direction"
+      }
+    }
+  },
+  {
+    "name": "no_target",
+    "start": "2026-06-01",
+    "end": "2026-07-05",
+    "target": null,
+    "records": [
+      ["2026-06-01", "70.0"],
+      ["2026-06-02", "70.1"],
+      ["2026-06-03", "70.2"],
+      ["2026-06-04", "70.3"],
+      ["2026-06-05", "70.4"],
+      ["2026-06-06", "70.5"],
+      ["2026-06-07", "70.6"],
+      ["2026-06-08", "70.7"],
+      ["2026-06-09", "70.8"],
+      ["2026-06-10", "70.9"],
+      ["2026-06-11", "71.0"],
+      ["2026-06-12", "71.1"],
+      ["2026-06-13", "71.2"],
+      ["2026-06-14", "71.3"],
+      ["2026-06-15", "71.4"],
+      ["2026-06-16", "71.5"],
+      ["2026-06-17", "71.6"],
+      ["2026-06-18", "71.7"],
+      ["2026-06-19", "71.8"],
+      ["2026-06-20", "71.9"],
+      ["2026-06-21", "72.0"],
+      ["2026-06-22", "72.1"],
+      ["2026-06-23", "72.2"],
+      ["2026-06-24", "72.3"],
+      ["2026-06-25", "72.4"],
+      ["2026-06-26", "72.5"],
+      ["2026-06-27", "72.6"],
+      ["2026-06-28", "72.7"],
+      ["2026-06-29", "72.8"],
+      ["2026-06-30", "72.9"],
+      ["2026-07-01", "73.0"],
+      ["2026-07-02", "73.1"],
+      ["2026-07-03", "73.2"],
+      ["2026-07-04", "73.3"],
+      ["2026-07-05", "73.4"]
+    ],
+    "expected": {
+      "daily": [
+        {
+          "record_date": "2026-06-01",
+          "weight": 70.0,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": 70.0,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-02",
+          "weight": 70.1,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": 70.01,
+          "deviation": 0.1,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-03",
+          "weight": 70.2,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": 70.03,
+          "deviation": 0.19,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-04",
+          "weight": 70.3,
+          "avg_7d": 70.15,
+          "low_confidence": false,
+          "trend": 70.06,
+          "deviation": 0.27,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-05",
+          "weight": 70.4,
+          "avg_7d": 70.2,
+          "low_confidence": false,
+          "trend": 70.09,
+          "deviation": 0.34,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-06",
+          "weight": 70.5,
+          "avg_7d": 70.25,
+          "low_confidence": false,
+          "trend": 70.13,
+          "deviation": 0.41,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-07",
+          "weight": 70.6,
+          "avg_7d": 70.3,
+          "low_confidence": false,
+          "trend": 70.18,
+          "deviation": 0.47,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-08",
+          "weight": 70.7,
+          "avg_7d": 70.4,
+          "low_confidence": false,
+          "trend": 70.23,
+          "deviation": 0.52,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-09",
+          "weight": 70.8,
+          "avg_7d": 70.5,
+          "low_confidence": false,
+          "trend": 70.29,
+          "deviation": 0.57,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-10",
+          "weight": 70.9,
+          "avg_7d": 70.6,
+          "low_confidence": false,
+          "trend": 70.35,
+          "deviation": 0.61,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-11",
+          "weight": 71.0,
+          "avg_7d": 70.7,
+          "low_confidence": false,
+          "trend": 70.41,
+          "deviation": 0.65,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-12",
+          "weight": 71.1,
+          "avg_7d": 70.8,
+          "low_confidence": false,
+          "trend": 70.48,
+          "deviation": 0.69,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-13",
+          "weight": 71.2,
+          "avg_7d": 70.9,
+          "low_confidence": false,
+          "trend": 70.55,
+          "deviation": 0.72,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-14",
+          "weight": 71.3,
+          "avg_7d": 71.0,
+          "low_confidence": false,
+          "trend": 70.63,
+          "deviation": 0.75,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-15",
+          "weight": 71.4,
+          "avg_7d": 71.1,
+          "low_confidence": false,
+          "trend": 70.71,
+          "deviation": 0.77,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-16",
+          "weight": 71.5,
+          "avg_7d": 71.2,
+          "low_confidence": false,
+          "trend": 70.79,
+          "deviation": 0.79,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-17",
+          "weight": 71.6,
+          "avg_7d": 71.3,
+          "low_confidence": false,
+          "trend": 70.87,
+          "deviation": 0.81,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-18",
+          "weight": 71.7,
+          "avg_7d": 71.4,
+          "low_confidence": false,
+          "trend": 70.95,
+          "deviation": 0.83,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-19",
+          "weight": 71.8,
+          "avg_7d": 71.5,
+          "low_confidence": false,
+          "trend": 71.04,
+          "deviation": 0.85,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-20",
+          "weight": 71.9,
+          "avg_7d": 71.6,
+          "low_confidence": false,
+          "trend": 71.12,
+          "deviation": 0.86,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-21",
+          "weight": 72.0,
+          "avg_7d": 71.7,
+          "low_confidence": false,
+          "trend": 71.21,
+          "deviation": 0.88,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-22",
+          "weight": 72.1,
+          "avg_7d": 71.8,
+          "low_confidence": false,
+          "trend": 71.3,
+          "deviation": 0.89,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-23",
+          "weight": 72.2,
+          "avg_7d": 71.9,
+          "low_confidence": false,
+          "trend": 71.39,
+          "deviation": 0.9,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-24",
+          "weight": 72.3,
+          "avg_7d": 72.0,
+          "low_confidence": false,
+          "trend": 71.48,
+          "deviation": 0.91,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-25",
+          "weight": 72.4,
+          "avg_7d": 72.1,
+          "low_confidence": false,
+          "trend": 71.57,
+          "deviation": 0.92,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-26",
+          "weight": 72.5,
+          "avg_7d": 72.2,
+          "low_confidence": false,
+          "trend": 71.66,
+          "deviation": 0.93,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-27",
+          "weight": 72.6,
+          "avg_7d": 72.3,
+          "low_confidence": false,
+          "trend": 71.76,
+          "deviation": 0.94,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-28",
+          "weight": 72.7,
+          "avg_7d": 72.4,
+          "low_confidence": false,
+          "trend": 71.85,
+          "deviation": 0.94,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-29",
+          "weight": 72.8,
+          "avg_7d": 72.5,
+          "low_confidence": false,
+          "trend": 71.95,
+          "deviation": 0.95,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-30",
+          "weight": 72.9,
+          "avg_7d": 72.6,
+          "low_confidence": false,
+          "trend": 72.04,
+          "deviation": 0.95,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-01",
+          "weight": 73.0,
+          "avg_7d": 72.7,
+          "low_confidence": false,
+          "trend": 72.14,
+          "deviation": 0.96,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-02",
+          "weight": 73.1,
+          "avg_7d": 72.8,
+          "low_confidence": false,
+          "trend": 72.23,
+          "deviation": 0.96,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-03",
+          "weight": 73.2,
+          "avg_7d": 72.9,
+          "low_confidence": false,
+          "trend": 72.33,
+          "deviation": 0.97,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-04",
+          "weight": 73.3,
+          "avg_7d": 73.0,
+          "low_confidence": false,
+          "trend": 72.43,
+          "deviation": 0.97,
+          "flag": null
+        },
+        {
+          "record_date": "2026-07-05",
+          "weight": 73.4,
+          "avg_7d": 73.1,
+          "low_confidence": false,
+          "trend": 72.53,
+          "deviation": 0.97,
+          "flag": null
+        }
+      ],
+      "weekly": [
+        {
+          "week_start": "2026-06-01",
+          "avg": 70.3,
+          "min": 70.0,
+          "max": 70.6,
+          "count": 7,
+          "change_kg": null,
+          "change_pct": null,
+          "low_confidence": false
+        },
+        {
+          "week_start": "2026-06-08",
+          "avg": 71.0,
+          "min": 70.7,
+          "max": 71.3,
+          "count": 7,
+          "change_kg": 0.7,
+          "change_pct": 1.0,
+          "low_confidence": false
+        },
+        {
+          "week_start": "2026-06-15",
+          "avg": 71.7,
+          "min": 71.4,
+          "max": 72.0,
+          "count": 7,
+          "change_kg": 0.7,
+          "change_pct": 0.99,
+          "low_confidence": false
+        },
+        {
+          "week_start": "2026-06-22",
+          "avg": 72.4,
+          "min": 72.1,
+          "max": 72.7,
+          "count": 7,
+          "change_kg": 0.7,
+          "change_pct": 0.98,
+          "low_confidence": false
+        },
+        {
+          "week_start": "2026-06-29",
+          "avg": 73.1,
+          "min": 72.8,
+          "max": 73.4,
+          "count": 7,
+          "change_kg": 0.7,
+          "change_pct": 0.97,
+          "low_confidence": false
+        }
+      ],
+      "current": {
+        "trend_weight": 72.53,
+        "avg_7d": 73.1,
+        "rate_14d_kg_per_week": -0.7,
+        "rate_28d_kg_per_week": -0.7,
+        "rate_pct_per_week": -0.97,
+        "rate_class": "gaining",
+        "is_plateau": true
+      },
+      "goal": null
+    }
+  },
+  {
+    "name": "goal_reached",
+    "start": "2026-06-01",
+    "end": "2026-06-30",
+    "target": "65",
+    "records": [
+      ["2026-06-01", "65"],
+      ["2026-06-02", "65"],
+      ["2026-06-03", "65"],
+      ["2026-06-04", "65"],
+      ["2026-06-05", "65"],
+      ["2026-06-06", "65"],
+      ["2026-06-07", "65"],
+      ["2026-06-08", "65"],
+      ["2026-06-09", "65"],
+      ["2026-06-10", "65"],
+      ["2026-06-11", "65"],
+      ["2026-06-12", "65"],
+      ["2026-06-13", "65"],
+      ["2026-06-14", "65"],
+      ["2026-06-15", "65"],
+      ["2026-06-16", "65"],
+      ["2026-06-17", "65"],
+      ["2026-06-18", "65"],
+      ["2026-06-19", "65"],
+      ["2026-06-20", "65"],
+      ["2026-06-21", "65"],
+      ["2026-06-22", "65"],
+      ["2026-06-23", "65"],
+      ["2026-06-24", "65"],
+      ["2026-06-25", "65"],
+      ["2026-06-26", "65"],
+      ["2026-06-27", "65"],
+      ["2026-06-28", "65"],
+      ["2026-06-29", "65"],
+      ["2026-06-30", "65"]
+    ],
+    "expected": {
+      "daily": [
+        {
+          "record_date": "2026-06-01",
+          "weight": 65.0,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": 65.0,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-02",
+          "weight": 65.0,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": 65.0,
+          "deviation": 0.0,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-03",
+          "weight": 65.0,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": 65.0,
+          "deviation": 0.0,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-04",
+          "weight": 65.0,
+          "avg_7d": 65.0,
+          "low_confidence": false,
+          "trend": 65.0,
+          "deviation": 0.0,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-05",
+          "weight": 65.0,
+          "avg_7d": 65.0,
+          "low_confidence": false,
+          "trend": 65.0,
+          "deviation": 0.0,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-06",
+          "weight": 65.0,
+          "avg_7d": 65.0,
+          "low_confidence": false,
+          "trend": 65.0,
+          "deviation": 0.0,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-07",
+          "weight": 65.0,
+          "avg_7d": 65.0,
+          "low_confidence": false,
+          "trend": 65.0,
+          "deviation": 0.0,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-08",
+          "weight": 65.0,
+          "avg_7d": 65.0,
+          "low_confidence": false,
+          "trend": 65.0,
+          "deviation": 0.0,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-09",
+          "weight": 65.0,
+          "avg_7d": 65.0,
+          "low_confidence": false,
+          "trend": 65.0,
+          "deviation": 0.0,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-10",
+          "weight": 65.0,
+          "avg_7d": 65.0,
+          "low_confidence": false,
+          "trend": 65.0,
+          "deviation": 0.0,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-11",
+          "weight": 65.0,
+          "avg_7d": 65.0,
+          "low_confidence": false,
+          "trend": 65.0,
+          "deviation": 0.0,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-12",
+          "weight": 65.0,
+          "avg_7d": 65.0,
+          "low_confidence": false,
+          "trend": 65.0,
+          "deviation": 0.0,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-13",
+          "weight": 65.0,
+          "avg_7d": 65.0,
+          "low_confidence": false,
+          "trend": 65.0,
+          "deviation": 0.0,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-14",
+          "weight": 65.0,
+          "avg_7d": 65.0,
+          "low_confidence": false,
+          "trend": 65.0,
+          "deviation": 0.0,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-15",
+          "weight": 65.0,
+          "avg_7d": 65.0,
+          "low_confidence": false,
+          "trend": 65.0,
+          "deviation": 0.0,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-16",
+          "weight": 65.0,
+          "avg_7d": 65.0,
+          "low_confidence": false,
+          "trend": 65.0,
+          "deviation": 0.0,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-17",
+          "weight": 65.0,
+          "avg_7d": 65.0,
+          "low_confidence": false,
+          "trend": 65.0,
+          "deviation": 0.0,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-18",
+          "weight": 65.0,
+          "avg_7d": 65.0,
+          "low_confidence": false,
+          "trend": 65.0,
+          "deviation": 0.0,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-19",
+          "weight": 65.0,
+          "avg_7d": 65.0,
+          "low_confidence": false,
+          "trend": 65.0,
+          "deviation": 0.0,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-20",
+          "weight": 65.0,
+          "avg_7d": 65.0,
+          "low_confidence": false,
+          "trend": 65.0,
+          "deviation": 0.0,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-21",
+          "weight": 65.0,
+          "avg_7d": 65.0,
+          "low_confidence": false,
+          "trend": 65.0,
+          "deviation": 0.0,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-22",
+          "weight": 65.0,
+          "avg_7d": 65.0,
+          "low_confidence": false,
+          "trend": 65.0,
+          "deviation": 0.0,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-23",
+          "weight": 65.0,
+          "avg_7d": 65.0,
+          "low_confidence": false,
+          "trend": 65.0,
+          "deviation": 0.0,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-24",
+          "weight": 65.0,
+          "avg_7d": 65.0,
+          "low_confidence": false,
+          "trend": 65.0,
+          "deviation": 0.0,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-25",
+          "weight": 65.0,
+          "avg_7d": 65.0,
+          "low_confidence": false,
+          "trend": 65.0,
+          "deviation": 0.0,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-26",
+          "weight": 65.0,
+          "avg_7d": 65.0,
+          "low_confidence": false,
+          "trend": 65.0,
+          "deviation": 0.0,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-27",
+          "weight": 65.0,
+          "avg_7d": 65.0,
+          "low_confidence": false,
+          "trend": 65.0,
+          "deviation": 0.0,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-28",
+          "weight": 65.0,
+          "avg_7d": 65.0,
+          "low_confidence": false,
+          "trend": 65.0,
+          "deviation": 0.0,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-29",
+          "weight": 65.0,
+          "avg_7d": 65.0,
+          "low_confidence": false,
+          "trend": 65.0,
+          "deviation": 0.0,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-30",
+          "weight": 65.0,
+          "avg_7d": 65.0,
+          "low_confidence": false,
+          "trend": 65.0,
+          "deviation": 0.0,
+          "flag": null
+        }
+      ],
+      "weekly": [
+        {
+          "week_start": "2026-06-01",
+          "avg": 65.0,
+          "min": 65.0,
+          "max": 65.0,
+          "count": 7,
+          "change_kg": null,
+          "change_pct": null,
+          "low_confidence": false
+        },
+        {
+          "week_start": "2026-06-08",
+          "avg": 65.0,
+          "min": 65.0,
+          "max": 65.0,
+          "count": 7,
+          "change_kg": 0.0,
+          "change_pct": 0.0,
+          "low_confidence": false
+        },
+        {
+          "week_start": "2026-06-15",
+          "avg": 65.0,
+          "min": 65.0,
+          "max": 65.0,
+          "count": 7,
+          "change_kg": 0.0,
+          "change_pct": 0.0,
+          "low_confidence": false
+        },
+        {
+          "week_start": "2026-06-22",
+          "avg": 65.0,
+          "min": 65.0,
+          "max": 65.0,
+          "count": 7,
+          "change_kg": 0.0,
+          "change_pct": 0.0,
+          "low_confidence": false
+        },
+        {
+          "week_start": "2026-06-29",
+          "avg": 65.0,
+          "min": 65.0,
+          "max": 65.0,
+          "count": 2,
+          "change_kg": 0.0,
+          "change_pct": 0.0,
+          "low_confidence": true
+        }
+      ],
+      "current": {
+        "trend_weight": 65.0,
+        "avg_7d": 65.0,
+        "rate_14d_kg_per_week": 0.0,
+        "rate_28d_kg_per_week": 0.0,
+        "rate_pct_per_week": 0.0,
+        "rate_class": "very_slow",
+        "is_plateau": true
+      },
+      "goal": {
+        "target": 65.0,
+        "remaining_kg": 0.0,
+        "eta_earliest": null,
+        "eta_latest": null,
+        "reason": "goal_reached"
+      }
+    }
+  },
+  {
+    "name": "half_boundary",
+    "start": "2026-06-01",
+    "end": "2026-06-07",
+    "target": "68",
+    "records": [
+      ["2026-06-01", "70"],
+      ["2026-06-02", "70.05"],
+      ["2026-06-03", "70.1"],
+      ["2026-06-04", "69.95"],
+      ["2026-06-05", "70.2"]
+    ],
+    "expected": {
+      "daily": [
+        {
+          "record_date": "2026-06-01",
+          "weight": 70.0,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": 70.0,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-02",
+          "weight": 70.05,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": 70.01,
+          "deviation": 0.05,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-03",
+          "weight": 70.1,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": 70.01,
+          "deviation": 0.1,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-04",
+          "weight": 69.95,
+          "avg_7d": 70.03,
+          "low_confidence": false,
+          "trend": 70.01,
+          "deviation": -0.06,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-05",
+          "weight": 70.2,
+          "avg_7d": 70.06,
+          "low_confidence": false,
+          "trend": 70.03,
+          "deviation": 0.19,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-06",
+          "weight": null,
+          "avg_7d": 70.06,
+          "low_confidence": false,
+          "trend": 70.03,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-07",
+          "weight": null,
+          "avg_7d": 70.06,
+          "low_confidence": false,
+          "trend": 70.03,
+          "deviation": null,
+          "flag": null
+        }
+      ],
+      "weekly": [
+        {
+          "week_start": "2026-06-01",
+          "avg": 70.06,
+          "min": 69.95,
+          "max": 70.2,
+          "count": 5,
+          "change_kg": null,
+          "change_pct": null,
+          "low_confidence": false
+        }
+      ],
+      "current": {
+        "trend_weight": 70.03,
+        "avg_7d": 70.06,
+        "rate_14d_kg_per_week": -0.21,
+        "rate_28d_kg_per_week": -0.21,
+        "rate_pct_per_week": -0.3,
+        "rate_class": "gaining",
+        "is_plateau": false
+      },
+      "goal": {
+        "target": 68.0,
+        "remaining_kg": 2.03,
+        "eta_earliest": null,
+        "eta_latest": null,
+        "reason": "wrong_direction"
+      }
+    }
+  },
+  {
+    "name": "empty",
+    "start": "2026-06-01",
+    "end": "2026-06-07",
+    "target": "68",
+    "records": [],
+    "expected": {
+      "daily": [
+        {
+          "record_date": "2026-06-01",
+          "weight": null,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": null,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-02",
+          "weight": null,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": null,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-03",
+          "weight": null,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": null,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-04",
+          "weight": null,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": null,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-05",
+          "weight": null,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": null,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-06",
+          "weight": null,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": null,
+          "deviation": null,
+          "flag": null
+        },
+        {
+          "record_date": "2026-06-07",
+          "weight": null,
+          "avg_7d": null,
+          "low_confidence": true,
+          "trend": null,
+          "deviation": null,
+          "flag": null
+        }
+      ],
+      "weekly": [],
+      "current": {
+        "trend_weight": null,
+        "avg_7d": null,
+        "rate_14d_kg_per_week": null,
+        "rate_28d_kg_per_week": null,
+        "rate_pct_per_week": null,
+        "rate_class": null,
+        "is_plateau": false
+      },
+      "goal": {
+        "target": 68.0,
+        "remaining_kg": null,
+        "eta_earliest": null,
+        "eta_latest": null,
+        "reason": "no_trend_weight"
+      }
+    }
+  }
+]

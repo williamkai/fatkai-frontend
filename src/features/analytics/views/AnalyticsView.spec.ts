@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { SystemModuleCode } from '@/core/types'
 import type { UseAnalyticsDietReturn } from '../composables/useAnalyticsDiet'
 import type { UseAnalyticsInsightsReturn } from '../composables/useAnalyticsInsights'
+import type { UseAnalyticsWeightTrendReturn } from '../composables/useAnalyticsWeightTrend'
 import type { UseAnalyticsWorkoutReturn } from '../composables/useAnalyticsWorkout'
 import type { AnalyticsDataTab, ExerciseTrendChartModel } from '../types'
 import type { MonthInRange } from '../utils/dietAnalyticsRange'
@@ -13,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   activeModules: new Set<SystemModuleCode>(),
   useAnalyticsDiet: vi.fn(),
   useAnalyticsInsights: vi.fn(),
+  useAnalyticsWeightTrend: vi.fn(),
   useAnalyticsWorkout: vi.fn(),
 }))
 
@@ -22,6 +24,10 @@ vi.mock('../composables/useAnalyticsDiet', () => ({
 
 vi.mock('../composables/useAnalyticsInsights', () => ({
   useAnalyticsInsights: mocks.useAnalyticsInsights,
+}))
+
+vi.mock('../composables/useAnalyticsWeightTrend', () => ({
+  useAnalyticsWeightTrend: mocks.useAnalyticsWeightTrend,
 }))
 
 vi.mock('../composables/useAnalyticsWorkout', () => ({
@@ -166,11 +172,27 @@ function createInsightsState(): UseAnalyticsInsightsReturn {
   }
 }
 
+function createWeightTrendState(): UseAnalyticsWeightTrendReturn {
+  return {
+    filters: ref({ startDate: '2026-07-01', endDate: '2026-07-31' }),
+    data: ref(null),
+    isLoading: ref(false),
+    hasFetched: ref(false),
+    hasPendingFilterChange: computed(() => false),
+    hasData: computed(() => false),
+    fetchData: vi.fn(async (): Promise<void> => undefined),
+    updateFilters: vi.fn(),
+    applyPresetDays: vi.fn(async (): Promise<void> => undefined),
+    resetFilters: vi.fn(async (): Promise<void> => undefined),
+  }
+}
+
 interface MountedAnalyticsView {
   wrapper: VueWrapper
   workout: UseAnalyticsWorkoutReturn
   diet: UseAnalyticsDietReturn
   insights: UseAnalyticsInsightsReturn
+  weightTrend: UseAnalyticsWeightTrendReturn
 }
 
 function mountView(): MountedAnalyticsView {
@@ -180,6 +202,8 @@ function mountView(): MountedAnalyticsView {
   mocks.useAnalyticsWorkout.mockReturnValue(workout)
   mocks.useAnalyticsDiet.mockReturnValue(diet)
   mocks.useAnalyticsInsights.mockReturnValue(insights)
+  const weightTrend = createWeightTrendState()
+  mocks.useAnalyticsWeightTrend.mockReturnValue(weightTrend)
 
   const wrapper = mount(AnalyticsView, {
     global: {
@@ -207,6 +231,7 @@ function mountView(): MountedAnalyticsView {
         InsightsVerdictBanner: true,
         InsightsWeightChart: true,
         InsightsWeightSummary: true,
+        WeightTrendPanel: true,
         WorkoutAnalyticsExerciseTable: true,
         WorkoutAnalyticsSummary: true,
         WorkoutAnalyticsToolbar: true,
@@ -214,7 +239,7 @@ function mountView(): MountedAnalyticsView {
       },
     },
   })
-  return { wrapper, workout, diet, insights }
+  return { wrapper, workout, diet, insights, weightTrend }
 }
 
 describe('AnalyticsView', () => {
@@ -277,5 +302,25 @@ describe('AnalyticsView', () => {
     expect(workout.fetchDashboard).not.toHaveBeenCalled()
     expect(diet.fetchData).not.toHaveBeenCalled()
     expect(insights.fetchData).not.toHaveBeenCalled()
+  })
+
+  it('體重趨勢只需要 BODY_METRIC：只有該模組時自動切過去並首次載入，之後不重複載入', async () => {
+    mocks.activeModules.add(SystemModuleCode.BODY_METRIC)
+
+    const { wrapper, weightTrend } = mountView()
+    await flushPromises()
+
+    expect(wrapper.findComponent(AnalyticsModuleTabsStub).props('modelValue')).toBe('weightTrend')
+    expect(wrapper.get('[data-test="tab-insights"]').attributes('disabled')).toBeDefined()
+    expect(weightTrend.fetchData).toHaveBeenCalledTimes(1)
+  })
+
+  it('沒有 BODY_METRIC 時體重趨勢 tab 停用且不載入', async () => {
+    mocks.activeModules.add(SystemModuleCode.DIET_LOG)
+    const { wrapper, weightTrend } = mountView()
+    await flushPromises()
+
+    expect(wrapper.get('[data-test="tab-weightTrend"]').attributes('disabled')).toBeDefined()
+    expect(weightTrend.fetchData).not.toHaveBeenCalled()
   })
 })
