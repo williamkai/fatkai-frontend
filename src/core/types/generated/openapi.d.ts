@@ -1142,6 +1142,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/body-metrics/trend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 體重趨勢分析
+         * @description ## 功能說明
+         *     由後端計算體重的平滑趨勢與統計，讓前端避開單日波動（水分、鹽分、排便）造成的誤判；原始資料請用搜尋 API。
+         *
+         *     - **daily**：區間內每個曆日一筆。`avg_7d` 為含當日往前 7 個曆日的平均，有效筆數不足 4 筆為 `null`
+         *       且 `low_confidence=true`；
+         *       `trend` 為 EWMA（α=0.1），缺紀錄日沿用前一日；`deviation` = 當日體重 − 前一日趨勢，
+         *       絕對值超過 1.0 kg 時 `flag=likely_water_fluctuation`。
+         *     - **weekly**：週一為起點的平均／最低／最高／筆數，與上週平均的差（kg、%）；
+         *       不足 4 筆為 `low_confidence`；上週無紀錄時差值為 `null`。
+         *     - **current**：以 `end_date` 為基準。`rate_*` 為每日體重線性回歸斜率換算（**減重為正、增重為負**），
+         *       `rate_class` 依 28 日 %/週分類（very_slow < 0.25、slow < 0.5、moderate ≤ 1.0、fast > 1.0、gaining < 0）。
+         *       `is_plateau` 僅在今日 7 日平均 ≥ 21 天前 7 日平均 − 0.2 kg 時為 `true`，資料不足 21 天一律 `false`。
+         *     - **goal**：目標體重取 `target_weight_kg` 參數，未填則用個人檔案；皆無時為 `null`。依 28 日回歸速度 ±20% 給出日期範圍，
+         *       方向不符（例如目標減重但體重上升）或資料不足時不給日期並回傳 `reason`。
+         *       與 `GET /insights/energy-balance` 的 `goal_progress` 不同：本處僅依體重回歸，不含熱量資料。
+         *
+         *     查詢區間最長 366 個曆日；系統會自動往前多讀 28 天資料作為視窗，不影響回傳範圍。
+         */
+        get: operations["get_weight_trend_v1_body_metrics_trend_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/body-metrics/{log_id}": {
         parameters: {
             query?: never;
@@ -7630,6 +7666,12 @@ export interface components {
             target_date?: string | null;
         };
         /**
+         * GoalEtaReason
+         * @description 無法給出目標預估的原因。
+         * @enum {string}
+         */
+        GoalEtaReason: "no_trend_weight" | "insufficient_data" | "wrong_direction" | "goal_reached";
+        /**
          * GoalRead
          * @description [回傳格式] 財務目標詳細資訊
          */
@@ -13752,6 +13794,32 @@ export interface components {
              */
             result: boolean;
         };
+        /** ResponseSchema[WeightTrendResponse] */
+        ResponseSchema_WeightTrendResponse_: {
+            /**
+             * Code
+             * @description 業務狀態碼 (例如: USER_NOT_FOUND)
+             * @default SUCCESS
+             */
+            code: string;
+            /** @description 實際資料內容 (可能是物件、列表或 Null) */
+            data?: components["schemas"]["WeightTrendResponse"] | null;
+            /**
+             * Message
+             * @description 對開發者友善的除錯訊息
+             * @default Success
+             * @example Success
+             * @example 找不到資源
+             */
+            message: string;
+            /**
+             * Result
+             * @description 執行結果狀態
+             * @default true
+             * @example true
+             */
+            result: boolean;
+        };
         /** ResponseSchema[WorkoutDashboardResponse] */
         ResponseSchema_WorkoutDashboardResponse_: {
             /**
@@ -15224,6 +15292,183 @@ export interface components {
              * @description 43字元base64url Email驗證token
              */
             token: string;
+        };
+        /**
+         * WeightDayFlag
+         * @description 單日體重標註。
+         * @enum {string}
+         */
+        WeightDayFlag: "likely_water_fluctuation";
+        /**
+         * WeightRateClass
+         * @description 體重變化速度分類（依 %體重/週；gaining 代表體重上升）。
+         * @enum {string}
+         */
+        WeightRateClass: "gaining" | "very_slow" | "slow" | "moderate" | "fast";
+        /**
+         * WeightTrendCurrent
+         * @description 以 end_date 為基準的目前狀態；資料不足的欄位為 null。
+         */
+        WeightTrendCurrent: {
+            /**
+             * Avg 7D
+             * @description 7 日平均 (kg)
+             */
+            avg_7d: number | null;
+            /**
+             * Is Plateau
+             * @description 今日 7 日平均 ≥ 21 天前 7 日平均 − 0.2 kg；資料不足 21 天一律 false
+             */
+            is_plateau: boolean;
+            /**
+             * Rate 14D Kg Per Week
+             * @description 近 14 日回歸速度 (kg/週)；減重為正、增重為負
+             */
+            rate_14d_kg_per_week: number | null;
+            /**
+             * Rate 28D Kg Per Week
+             * @description 近 28 日回歸速度 (kg/週)；減重為正、增重為負
+             */
+            rate_28d_kg_per_week: number | null;
+            /** @description 依 rate_pct_per_week 分類 */
+            rate_class: components["schemas"]["WeightRateClass"] | null;
+            /**
+             * Rate Pct Per Week
+             * @description 28 日速度佔趨勢體重 %/週；減重為正
+             */
+            rate_pct_per_week: number | null;
+            /**
+             * Trend Weight
+             * @description 趨勢體重 (kg)
+             */
+            trend_weight: number | null;
+        };
+        /**
+         * WeightTrendDaily
+         * @description 區間內每個曆日一筆（無紀錄日 weight 為 null，trend 沿用前一日）。
+         */
+        WeightTrendDaily: {
+            /**
+             * Avg 7D
+             * @description 含當日往前 7 個曆日的平均 (kg)；有效筆數不足 4 筆為 null
+             */
+            avg_7d: number | null;
+            /**
+             * Deviation
+             * @description 當日體重 − 前一日趨勢 (kg)；無法計算為 null
+             */
+            deviation: number | null;
+            /** @description |deviation| 超過 1.0 kg 時為 likely_water_fluctuation */
+            flag: components["schemas"]["WeightDayFlag"] | null;
+            /**
+             * Low Confidence
+             * @description 7 日視窗有效筆數不足 4 筆
+             */
+            low_confidence: boolean;
+            /**
+             * Record Date
+             * Format: date
+             * @description 曆日
+             */
+            record_date: string;
+            /**
+             * Trend
+             * @description EWMA 趨勢體重 (kg)；首筆紀錄前為 null
+             */
+            trend: number | null;
+            /**
+             * Weight
+             * @description 當日實測體重 (kg)，無紀錄為 null
+             */
+            weight: number | null;
+        };
+        /**
+         * WeightTrendGoal
+         * @description 目標預估；reason 非 null 時不給日期。
+         */
+        WeightTrendGoal: {
+            /**
+             * Eta Earliest
+             * @description 以速度 +20% 估算的最早達標日
+             */
+            eta_earliest: string | null;
+            /**
+             * Eta Latest
+             * @description 以速度 −20% 估算的最晚達標日
+             */
+            eta_latest: string | null;
+            /** @description 無法預估的原因 */
+            reason: components["schemas"]["GoalEtaReason"] | null;
+            /**
+             * Remaining Kg
+             * @description 趨勢體重 − 目標；正為待減、負為待增
+             */
+            remaining_kg: number | null;
+            /**
+             * Target
+             * @description 目標體重 (kg)
+             */
+            target: number;
+        };
+        /**
+         * WeightTrendResponse
+         * @description 體重趨勢分析回應。
+         */
+        WeightTrendResponse: {
+            current: components["schemas"]["WeightTrendCurrent"];
+            /** Daily */
+            daily: components["schemas"]["WeightTrendDaily"][];
+            /** @description 無目標體重時為 null */
+            goal: components["schemas"]["WeightTrendGoal"] | null;
+            /** Weekly */
+            weekly: components["schemas"]["WeightTrendWeekly"][];
+        };
+        /**
+         * WeightTrendWeekly
+         * @description 每週統計（週一為起點）。
+         */
+        WeightTrendWeekly: {
+            /**
+             * Avg
+             * @description 週平均 (kg)
+             */
+            avg: number;
+            /**
+             * Change Kg
+             * @description 與上週平均的差 (kg)；上週無紀錄為 null
+             */
+            change_kg: number | null;
+            /**
+             * Change Pct
+             * @description 與上週平均的差 (%)；上週無紀錄為 null
+             */
+            change_pct: number | null;
+            /**
+             * Count
+             * @description 該週紀錄筆數（整週，含查詢起日之前的同週資料）
+             */
+            count: number;
+            /**
+             * Low Confidence
+             * @description 該週紀錄不足 4 筆
+             */
+            low_confidence: boolean;
+            /**
+             * Max
+             * @description 週最高 (kg)
+             */
+            max: number;
+            /**
+             * Min
+             * @description 週最低 (kg)
+             */
+            min: number;
+            /**
+             * Week Start
+             * Format: date
+             * @description 該週週一
+             */
+            week_start: string;
         };
         /**
          * WorkoutAggregationParams
@@ -20147,6 +20392,100 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PageResponseSchema_BodyMetricSyncRead_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    get_weight_trend_v1_body_metrics_trend_get: {
+        parameters: {
+            query: {
+                start_date: string;
+                end_date: string;
+                target_weight_kg?: number | string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_WeightTrendResponse_"];
                 };
             };
             /** @description 憑證已過期或無效 (認證失敗) */
