@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { formatDateLocal, todayTpeYmd } from '@/core/utils/date'
 
+import type { WorkoutDraft } from '@/features/coaching/types'
 import type { ExerciseItem } from '@/features/exercise-library/types'
 import { unlockRestAlertAudio } from '../utils/restAlertSound'
 import type { CreateWorkoutLogData, WorkoutLogItem, SessionSet } from '../types'
@@ -34,6 +35,7 @@ const {
   removeExercise,
   loadFromLog,
   importFromHistory,
+  importFromCoachDraft,
   startTimer,
   stopTimer,
   resetSession,
@@ -80,6 +82,7 @@ const handleAdjustRestTime = (seconds: number): void => {
 
 const showExerciseSelector = ref(false)
 const showHistorySelector = ref(false)
+const showCoachSelector = ref(false)
 
 watch(
   () => props.visible,
@@ -149,6 +152,11 @@ const handleAddExercise = (ex: ExerciseItem): void => {
 const handleImportHistory = (log: WorkoutLogItem): void => {
   void importFromHistory(log)
   showHistorySelector.value = false
+}
+
+const handleImportCoachDraft = (draft: WorkoutDraft): void => {
+  importFromCoachDraft(draft)
+  showCoachSelector.value = false
 }
 
 const handleSubmit = (): void => {
@@ -226,7 +234,7 @@ const handleClose = (): void => emit('update:visible', false)
           <p v-if="mode === 'live'" class="text-xs mt-2 opacity-60">計時中...</p>
         </div>
 
-        <div class="grid grid-cols-2 gap-3">
+        <div class="grid grid-cols-3 gap-2 sm:gap-3">
           <button
             type="button"
             @click="showHistorySelector = true"
@@ -234,6 +242,16 @@ const handleClose = (): void => emit('update:visible', false)
           >
             <el-icon><i-ep-download /></el-icon>
             <span>匯入紀錄</span>
+          </button>
+
+          <button
+            type="button"
+            data-test="open-coach-selector"
+            @click="showCoachSelector = true"
+            class="py-4 rounded-2xl bg-orange-50 dark:bg-orange-900/20 border-2 border-orange-100 dark:border-orange-900/50 text-orange-600 dark:text-orange-400 font-bold hover:bg-orange-100 dark:hover:bg-orange-900/40 transition-all flex items-center justify-center gap-2 active:scale-[0.98]"
+          >
+            <el-icon><i-ep-notebook /></el-icon>
+            <span>教練課表</span>
           </button>
 
           <button
@@ -295,6 +313,7 @@ const handleClose = (): void => emit('update:visible', false)
 
       <ExerciseSelectorDrawer v-model:visible="showExerciseSelector" @select="handleAddExercise" />
       <WorkoutHistorySelector v-model:visible="showHistorySelector" @select="handleImportHistory" />
+      <CoachTrainingSelector v-model:visible="showCoachSelector" @select="handleImportCoachDraft" />
     </div>
   </el-drawer>
 </template>

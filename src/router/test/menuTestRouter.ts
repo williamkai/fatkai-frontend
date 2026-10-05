@@ -6,6 +6,7 @@ import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 
 import analyticsRoutes from '@/features/analytics/routes'
 import bodymetricRoutes from '@/features/body-metric/routes'
+import coachingRoutes from '@/features/coaching/routes'
 import chatRoutes from '@/features/chat/routes'
 import dateInviteRoutes from '@/features/date-invite/routes'
 import dietLogRoutes from '@/features/diet-log/routes'
@@ -32,6 +33,7 @@ export function createMenuTestRouter(): Router {
           ...exerciseLibraryRoutes,
           ...dietLogRoutes,
           ...workoutLogRoutes,
+          ...coachingRoutes,
           ...bodymetricRoutes,
           ...noteRoutes,
           ...financeRoutes,

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { UserInfo } from '../types'
 import { redirectAfterAuthLogin } from './redirectAfterAuthLogin'
 
@@ -28,6 +28,20 @@ describe('redirectAfterAuthLogin', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.push.mockResolvedValue(undefined)
+  })
+
+  afterEach(() => {
+    window.sessionStorage.clear()
+  })
+
+  it('有等待處理的教練邀請 token 時導回邀請頁（優先於首頁與 onboarding）', () => {
+    window.sessionStorage.setItem('coaching:join-token', 'tok-abc')
+
+    redirectAfterAuthLogin(createUser('male'))
+    redirectAfterAuthLogin(createUser(null))
+
+    expect(mocks.push).toHaveBeenNthCalledWith(1, { path: '/coaching/join' })
+    expect(mocks.push).toHaveBeenNthCalledWith(2, { path: '/coaching/join' })
   })
 
   it('基本資料已有性別時只以站內 route name 導向首頁', () => {

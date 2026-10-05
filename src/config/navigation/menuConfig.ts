@@ -52,6 +52,11 @@ export const menuItemRegistry = {
     path: '/workout-log',
     icon: '/images/workout-log/WorkoutLog.png',
   },
+  coaching: {
+    name: '教練指導',
+    path: '/coaching',
+    icon: '/images/workout-log/WorkoutLog.png',
+  },
   bodyMetric: {
     name: '體態紀錄',
     path: '/body-metric',
@@ -108,7 +113,15 @@ export const desktopNavGroups: MenuGroupDef[] = [
   { name: '統計分析', itemKeys: ['analyticsOverview'] },
   {
     name: '更多',
-    itemKeys: ['guide', 'about', 'chat', 'lifeCalculator', 'dateInvite', 'imageTransform'],
+    itemKeys: [
+      'guide',
+      'about',
+      'chat',
+      'lifeCalculator',
+      'dateInvite',
+      'imageTransform',
+      'coaching',
+    ],
   },
   { name: '紀錄', itemKeys: ['dietLog', 'workoutLog', 'bodyMetric'] },
   { name: '資料庫', itemKeys: ['foodLibrary', 'exerciseLibrary'] },
@@ -142,6 +155,7 @@ export const bottomTabGroups: MenuGroupDef[] = [
       'lifeCalculator',
       'dateInvite',
       'imageTransform',
+      'coaching',
     ],
   },
 ]

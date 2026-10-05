@@ -41,4 +41,5 @@ export enum SystemModuleCode {
   CHAT = 'CHAT',
   DATE_INVITE = 'DATE_INVITE',
   IMAGE_TOON = 'IMAGE_TOON',
+  FITNESS_COACHING = 'FITNESS_COACHING',
 }

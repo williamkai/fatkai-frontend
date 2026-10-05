@@ -43,6 +43,7 @@ export const GUIDE_MODULE_ICONS: Record<SystemModuleCode, string> = {
   [SystemModuleCode.CHAT]: '/images/chat/chat.png',
   [SystemModuleCode.DATE_INVITE]: '/images/date/date.png',
   [SystemModuleCode.IMAGE_TOON]: '/images/Image-conversion/changer.png',
+  [SystemModuleCode.FITNESS_COACHING]: '/images/workout-log/WorkoutLog.png',
 }
 
 /**
