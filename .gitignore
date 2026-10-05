@@ -45,3 +45,8 @@ __screenshots__/
 repomix-output.xml
 frontend-context.json
 dev-dist/*
+
+# unplugin-auto-import / unplugin-vue-components 自動產生，每次 dev/build 都會改寫
+# 已追蹤反而導致本機 git pull 常因此類「本地變更」卡住；改為忽略，首次 clone 執行 dev 或 build 即會自動產生
+src/auto-imports.d.ts
+src/components.d.ts
