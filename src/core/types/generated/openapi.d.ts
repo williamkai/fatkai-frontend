@@ -1453,6 +1453,576 @@ export interface paths {
         patch: operations["update_message_v1_chat_rooms__room_id__messages__message_id__patch"];
         trace?: never;
     };
+    "/v1/coaching/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 列出我發出的邀請
+         * @description ## 功能說明
+         *     分頁列出本人發出的邀請（預設每頁 20、最多 100），可依 `status` 篩選。
+         *     狀態由欄位推導：已接受 → 已撤銷 → 已到期 → 待接受；回應不含原 token。
+         *
+         *     ## 權限
+         *     正常登入即可，不要求教練模組（教練模組被撤銷後仍可查看與撤銷自己的邀請）。
+         */
+        get: operations["list_invitations_v1_coaching_invitations_get"];
+        put?: never;
+        /**
+         * 教練建立私人邀請
+         * @description ## 功能說明
+         *     教練建立一份單次使用、7 天有效、不指定收件人的私人邀請。回應的 `token` **只出現這一次**
+         *     （資料庫只存雜湊），遺失請撤銷後重建。
+         *
+         *     ## 分享方式
+         *     前端將 token 放在 URL fragment（`#tk=...`）分享，不要放進 query；學員登入後再以 body 送到
+         *     `POST /coaching/invitations/preview`、`POST /coaching/invitations/accept`。連結被轉傳時，
+         *     第一位同意的人成立關係。
+         *
+         *     ## 模組權限
+         *     須持有 **FITNESS_COACHING** 模組（管理員免檢）。維護中回 503。
+         */
+        post: operations["create_invitation_v1_coaching_invitations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/coaching/invitations/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 同意並接受邀請
+         * @description ## 功能說明
+         *     學員帶 token 與預覽時看到的 `consent_version` 接受邀請；沒有教練第二次確認，成功即成立關係並消耗邀請。
+         *     接受時會重新檢查：邀請有效、教練帳號與教練模組當下仍有資格、不是自己、同意版本一致。
+         *
+         *     ## 重送與衝突
+         *     - 同一人重送已成功的接受：回原關係目前狀態（不復活已解除的關係）。
+         *     - 另一人使用已被用掉的 token：404（不揭露接受者）。
+         *     - 同一位教練已與你有有效關係：409，邀請保持未消耗。
+         *
+         *     ## 權限
+         *     正常登入即可，學員不需任何教練模組。教練模組維護中回 503。
+         */
+        post: operations["accept_invitation_v1_coaching_invitations_accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/coaching/invitations/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 預覽邀請與同意內容
+         * @description ## 功能說明
+         *     學員登入後以 body 送出 token，取得教練的最少辨識資訊、到期時間與同意內容（`consent_version`、
+         *     `consent_items`）。不消耗邀請；預覽成功不代表接受時仍有效。
+         *
+         *     ## 同意內容
+         *     同意文案會明確說明：教練可看到你**全部**訓練紀錄歷史（含綁定前）以及標題與備註，
+         *     看不到體態、飲食與私人筆記。
+         *
+         *     ## 權限
+         *     正常登入即可，學員不需任何教練模組。教練模組維護中回 503。
+         */
+        post: operations["preview_invitation_v1_coaching_invitations_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/coaching/invitations/{invitation_id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 撤銷我發出的邀請
+         * @description ## 功能說明
+         *     撤銷本人尚未被接受的邀請；重複撤銷回原狀態（冪等）。邀請已被接受時回 409，請改為解除關係。
+         *     別人的邀請一律視為不存在（404）。
+         */
+        post: operations["revoke_invitation_v1_coaching_invitations__invitation_id__revoke_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/coaching/my-training": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 查詢我某天或某週的教練課表
+         * @description ## 功能說明
+         *     `date` 查某一天（預設今天），`week_of` 查該日期所在週（週一到週日）；兩者只能擇一，否則 400。
+         *     回應固定是 `days[]`，每天再依教練列出 `entries[]`；動作附名稱、部位、圖片與可用狀態。
+         *
+         *     ## 解析規則（D4c）
+         *     對每一位**有效關係**的教練分別解析：該日有**特別安排**就整天取代並標示 `source=override`（`note` 為教練說明）；
+         *     否則取**週期計畫**對應的星期（`source=program`，內容為空代表休息）；沒有任何安排為 `source=none`。
+         *     日期以臺北曆日計，預設今天。關係解除後立即不再出現。
+         *
+         *     ## 授權
+         *     只需登入並持有 **WORKOUT_LOG**（管理員免檢）；學員不需要任何教練模組，也不檢查教練目前是否仍持有教練模組。
+         *     純讀取，沒有寫入副作用。
+         */
+        get: operations["get_my_training_v1_coaching_my_training_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/coaching/my-training/workout-draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 取得可帶入訓練編輯器的課表預填
+         * @description ## 功能說明
+         *     指定 `relationship_id`，依 `date`（預設今天）解析出要帶入的那一份課表，轉成預填組。
+         *     帶 `program_weekday`（1–7）則直接取週期計畫的那個星期，忽略該日的特別安排。
+         *
+         *     ## 匯入契約
+         *     預填的是**目標**，不是已完成的成果；前端帶入後學員可自行編輯，保存時走既有 `POST /workout-logs/`，
+         *     Public Exercise 由既有規則自動 Fork。已被刪除的動作不會出現在 `sets`，名稱列在 `unavailable_exercises`，需重新選擇。
+         *     本 API 不建立任何 Fork 或紀錄，也不追蹤來源或完成度。
+         *
+         *     ## 解析規則（D4c）
+         *     對每一位**有效關係**的教練分別解析：該日有**特別安排**就整天取代並標示 `source=override`（`note` 為教練說明）；
+         *     否則取**週期計畫**對應的星期（`source=program`，內容為空代表休息）；沒有任何安排為 `source=none`。
+         *     日期以臺北曆日計，預設今天。關係解除後立即不再出現。
+         *
+         *     ## 授權
+         *     只需登入並持有 **WORKOUT_LOG**（管理員免檢）；學員不需要任何教練模組，也不檢查教練目前是否仍持有教練模組。
+         *     純讀取，沒有寫入副作用。
+         */
+        get: operations["get_workout_draft_v1_coaching_my_training_workout_draft_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/coaching/overrides/{override_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 取得特別安排詳情
+         * @description ## 功能說明
+         *     取得單筆特別安排與組數目標（動作附名稱與可用狀態）。需持有 **FITNESS_COACHING**（管理員免檢）。
+         *
+         *     ## 特別安排
+         *     某段關係、某個臺北曆日的課表，**整天取代**週期計畫該天（不是加在後面；要加動作請複製原內容再加）。
+         *     同一關係同一日期最多一筆有效；日期必須是今天以後。內容的 `note` 就是說明為何特別安排的備註，學員端會顯示。
+         *     操作者必須是這段**有效**關係的教練（否則 404）。
+         */
+        get: operations["get_override_v1_coaching_overrides__override_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * 刪除特別安排
+         * @description ## 功能說明
+         *     教練隨時可刪除；刪除後該日回到週期計畫。需持有 **FITNESS_COACHING**（管理員免檢）。
+         *
+         *     ## 特別安排
+         *     某段關係、某個臺北曆日的課表，**整天取代**週期計畫該天（不是加在後面；要加動作請複製原內容再加）。
+         *     同一關係同一日期最多一筆有效；日期必須是今天以後。內容的 `note` 就是說明為何特別安排的備註，學員端會顯示。
+         *     操作者必須是這段**有效**關係的教練（否則 404）。
+         */
+        delete: operations["delete_override_v1_coaching_overrides__override_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * 修改特別安排
+         * @description ## 功能說明
+         *     可改日期（須今天以後、不得與其他特別安排重複）與／或整份取代內容。日期已過的特別安排不可修改（400），但可以刪除。
+         *     需持有 **FITNESS_COACHING** 與 **EXERCISE_LIB**（管理員免檢）。
+         *
+         *     ## 特別安排
+         *     某段關係、某個臺北曆日的課表，**整天取代**週期計畫該天（不是加在後面；要加動作請複製原內容再加）。
+         *     同一關係同一日期最多一筆有效；日期必須是今天以後。內容的 `note` 就是說明為何特別安排的備註，學員端會顯示。
+         *     操作者必須是這段**有效**關係的教練（否則 404）。
+         */
+        patch: operations["update_override_v1_coaching_overrides__override_id__patch"];
+        trace?: never;
+    };
+    "/v1/coaching/relationships": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 列出我參與的指導關係
+         * @description ## 功能說明
+         *     分頁列出本人參與的關係（預設每頁 20、最多 100）。`as=coach` 只列我是教練的關係，
+         *     `as=trainee` 只列我是學員的關係，不帶則兩個方向都列；`state=active|ended` 篩選有效或已解除。
+         *     每筆只附對方的最少公開身分（`user_uuid`、`nickname`），不附任何訓練資料。
+         *
+         *     ## 權限
+         *     正常登入即可，不要求任何教練模組。
+         */
+        get: operations["list_relationships_v1_coaching_relationships_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/coaching/relationships/{relationship_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 取得單一指導關係
+         * @description ## 功能說明
+         *     關係當事人取得基本資料、對方最少身分與同意內容。不附 Workout Log。
+         *     不是當事人一律視為不存在（404）。
+         */
+        get: operations["get_relationship_v1_coaching_relationships__relationship_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/coaching/relationships/{relationship_id}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 解除指導關係
+         * @description ## 功能說明
+         *     教練或學員任一方皆可解除（「取消關注」等同解除）。解除是永久的，重新綁定需要新的邀請與同意；
+         *     重複解除回原狀態（冪等，保留首次解除時間與解除者）。不會刪除任何人的訓練紀錄。
+         *
+         *     ## 權限
+         *     正常登入即可，教練模組被撤銷或維護中仍可解除。
+         */
+        post: operations["end_relationship_v1_coaching_relationships__relationship_id__end_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/coaching/relationships/{relationship_id}/overrides": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 列出關係的特別安排
+         * @description ## 功能說明
+         *     分頁列出這段關係的特別安排摘要（預設每頁 20、最多 100，依日期由近到遠），可用 `from_date` 只看某日之後。
+         *     需持有 **FITNESS_COACHING**（管理員免檢）。
+         *
+         *     ## 特別安排
+         *     某段關係、某個臺北曆日的課表，**整天取代**週期計畫該天（不是加在後面；要加動作請複製原內容再加）。
+         *     同一關係同一日期最多一筆有效；日期必須是今天以後。內容的 `note` 就是說明為何特別安排的備註，學員端會顯示。
+         *     操作者必須是這段**有效**關係的教練（否則 404）。
+         */
+        get: operations["list_overrides_v1_coaching_relationships__relationship_id__overrides_get"];
+        put?: never;
+        /**
+         * 建立特別安排
+         * @description ## 功能說明
+         *     內容來源三擇一：直接帶 `content`、`from_template_id`（複製模板快照）、`from_program_weekday`（複製目前計畫的某個星期）。
+         *     該日已有特別安排回 409。需持有 **FITNESS_COACHING** 與 **EXERCISE_LIB**（管理員免檢）。
+         *
+         *     ## 特別安排
+         *     某段關係、某個臺北曆日的課表，**整天取代**週期計畫該天（不是加在後面；要加動作請複製原內容再加）。
+         *     同一關係同一日期最多一筆有效；日期必須是今天以後。內容的 `note` 就是說明為何特別安排的備註，學員端會顯示。
+         *     操作者必須是這段**有效**關係的教練（否則 404）。
+         */
+        post: operations["create_override_v1_coaching_relationships__relationship_id__overrides_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/coaching/relationships/{relationship_id}/program": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 取得學員的週期計畫
+         * @description ## 功能說明
+         *     教練取得這段關係目前啟用中的計畫（只列有內容的星期，動作附名稱與可用狀態）；尚未建立回 404。
+         *     需持有 **FITNESS_COACHING**（管理員免檢）。
+         *
+         *     ## 週期計畫
+         *     一段指導關係同時最多一個啟用中的計畫，週一到週日七格（ISO 星期：週一=1…週日=7），
+         *     每格自己保存內容；沒列出的星期或空內容代表休息，只放 `note` 可表示有氧等文字安排。
+         *     格子內容可直接帶入，或用 `from_template_id` 從自己的模板庫**複製快照**。
+         *
+         *     ## 授權
+         *     操作者必須是這段**有效**關係的教練；關係不存在、不是你擔任教練或已解除一律 404。
+         *     關係解除後計畫立即失效。
+         */
+        get: operations["get_program_v1_coaching_relationships__relationship_id__program_get"];
+        /**
+         * 建立或取代學員的週期計畫
+         * @description ## 功能說明
+         *     `PUT` 建立計畫；已有啟用中的計畫則整份取代（舊的軟刪除、版本從 1 重新開始），重送結果相同。
+         *     需持有 **FITNESS_COACHING** 與 **EXERCISE_LIB**（管理員免檢）。
+         *
+         *     ## 週期計畫
+         *     一段指導關係同時最多一個啟用中的計畫，週一到週日七格（ISO 星期：週一=1…週日=7），
+         *     每格自己保存內容；沒列出的星期或空內容代表休息，只放 `note` 可表示有氧等文字安排。
+         *     格子內容可直接帶入，或用 `from_template_id` 從自己的模板庫**複製快照**。
+         *
+         *     ## 授權
+         *     操作者必須是這段**有效**關係的教練；關係不存在、不是你擔任教練或已解除一律 404。
+         *     關係解除後計畫立即失效。
+         */
+        put: operations["replace_program_v1_coaching_relationships__relationship_id__program_put"];
+        post?: never;
+        /**
+         * 刪除學員的週期計畫
+         * @description ## 功能說明
+         *     教練隨時可刪除（只做刪除，不做暫停）；刪除後學員不再取得這份計畫，已保存的本人 Workout Log 不受影響。
+         *     需持有 **FITNESS_COACHING**（管理員免檢）。
+         *
+         *     ## 週期計畫
+         *     一段指導關係同時最多一個啟用中的計畫，週一到週日七格（ISO 星期：週一=1…週日=7），
+         *     每格自己保存內容；沒列出的星期或空內容代表休息，只放 `note` 可表示有氧等文字安排。
+         *     格子內容可直接帶入，或用 `from_template_id` 從自己的模板庫**複製快照**。
+         *
+         *     ## 授權
+         *     操作者必須是這段**有效**關係的教練；關係不存在、不是你擔任教練或已解除一律 404。
+         *     關係解除後計畫立即失效。
+         */
+        delete: operations["delete_program_v1_coaching_relationships__relationship_id__program_delete"];
+        options?: never;
+        head?: never;
+        /**
+         * 逐格調整學員的週期計畫
+         * @description ## 功能說明
+         *     只替換列出的星期（整格取代，包含次數與重量等目標）；空內容代表把那天改為休息。
+         *     必須帶 `expected_version`，不符回 409，成功後版本加 1。需持有 **FITNESS_COACHING** 與 **EXERCISE_LIB**（管理員免檢）。
+         *
+         *     ## 週期計畫
+         *     一段指導關係同時最多一個啟用中的計畫，週一到週日七格（ISO 星期：週一=1…週日=7），
+         *     每格自己保存內容；沒列出的星期或空內容代表休息，只放 `note` 可表示有氧等文字安排。
+         *     格子內容可直接帶入，或用 `from_template_id` 從自己的模板庫**複製快照**。
+         *
+         *     ## 授權
+         *     操作者必須是這段**有效**關係的教練；關係不存在、不是你擔任教練或已解除一律 404。
+         *     關係解除後計畫立即失效。
+         */
+        patch: operations["patch_program_v1_coaching_relationships__relationship_id__program_patch"];
+        trace?: never;
+    };
+    "/v1/coaching/relationships/{relationship_id}/workout-logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 教練查看學員的訓練紀錄列表
+         * @description ## 功能說明
+         *     以有效指導關係為授權，分頁列出該學員的訓練紀錄（預設每頁 20、最多 100，依開始時間新到舊）。
+         *     可用 `start_date`／`end_date`（臺北曆日）與 `keyword` 篩選；總筆數與搜尋結果都在同一授權範圍內計算。
+         *
+         *     ## 分享範圍（D3）
+         *     教練可讀學員**全部**訓練紀錄歷史（含綁定之前建立的），且 `title` 與 `note` 都會分享，`keyword` 可搜尋這兩個欄位。
+         *     體態紀錄、飲食紀錄與私人筆記不開放。回應是教練專用 DTO，不含 `user_id`、`client_uuid`，
+         *     動作只帶名稱、部位與圖片（動作是學員自己的 Fork，教練不能引用其 id）。
+         *
+         *     ## 授權
+         *     - 須持有 **FITNESS_COACHING** 與 **WORKOUT_LOG** 模組（管理員免檢，但仍須是這段有效關係的教練）。
+         *     - 學員 id 一律由關係取得，不接受用戶端傳入。
+         *     - 關係不存在、不是你擔任教練、或已解除，一律 404；學員帳號停用或失去 WORKOUT_LOG 回 403。
+         */
+        get: operations["list_trainee_workout_logs_v1_coaching_relationships__relationship_id__workout_logs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/coaching/relationships/{relationship_id}/workout-logs/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 教練查看學員的單筆訓練紀錄
+         * @description ## 功能說明
+         *     取得該學員的單筆訓練紀錄；紀錄必須屬於關係中的學員且未刪除，否則 404。
+         *
+         *     ## 分享範圍（D3）
+         *     教練可讀學員**全部**訓練紀錄歷史（含綁定之前建立的），且 `title` 與 `note` 都會分享，`keyword` 可搜尋這兩個欄位。
+         *     體態紀錄、飲食紀錄與私人筆記不開放。回應是教練專用 DTO，不含 `user_id`、`client_uuid`，
+         *     動作只帶名稱、部位與圖片（動作是學員自己的 Fork，教練不能引用其 id）。
+         *
+         *     ## 授權
+         *     - 須持有 **FITNESS_COACHING** 與 **WORKOUT_LOG** 模組（管理員免檢，但仍須是這段有效關係的教練）。
+         *     - 學員 id 一律由關係取得，不接受用戶端傳入。
+         *     - 關係不存在、不是你擔任教練、或已解除，一律 404；學員帳號停用或失去 WORKOUT_LOG 回 403。
+         */
+        get: operations["get_trainee_workout_log_v1_coaching_relationships__relationship_id__workout_logs__session_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/coaching/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 列出我的訓練模板
+         * @description ## 功能說明
+         *     分頁列出自己的模板（預設每頁 20、最多 100，依更新時間新到舊），可用 `keyword` 搜尋標題。
+         *     列表只含摘要（標題、備註、版本、組數），詳情請用 `GET /coaching/templates/{id}`。
+         *
+         *     ## 模組權限
+         *     須持有 **FITNESS_COACHING**（管理員免檢）。
+         */
+        get: operations["list_templates_v1_coaching_templates_get"];
+        put?: never;
+        /**
+         * 建立訓練模板
+         * @description ## 功能說明
+         *     在自己的模板庫建立模板，跨學員重用；模板只有教練本人可見。之後複製到計畫或特別安排的內容是**快照**，
+         *     模板日後修改或刪除都不影響已複製的內容。
+         *
+         *     ## 內容結構
+         *     `title`、`note`（最多 200 字）與依序的 `sets`；每組是**目標**：`exercise_id`、`reps` 必填，
+         *     `weight`、`rpe`（1–10）、`rest_seconds`、`note` 選填。動作只能是存活的 **Public Exercise**
+         *     （教練的 Private Exercise 或他人的 Fork 會被拒絕，400）。組數上限與單次訓練相同（100）。
+         *
+         *     ## 模組權限
+         *     須持有 **FITNESS_COACHING** 與 **EXERCISE_LIB**（管理員免檢）。
+         */
+        post: operations["create_template_v1_coaching_templates_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/coaching/templates/{template_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 取得訓練模板詳情
+         * @description ## 功能說明
+         *     取得自己的模板與組數目標，動作附名稱、部位與圖片；動作已被刪除時 `exercise_available=false`。
+         *     別人的模板一律視為不存在（404）。
+         *
+         *     ## 模組權限
+         *     須持有 **FITNESS_COACHING**（管理員免檢）。
+         */
+        get: operations["get_template_v1_coaching_templates__template_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * 刪除訓練模板
+         * @description ## 功能說明
+         *     軟刪除自己的模板。已複製到週期計畫或特別安排的內容是快照，不受影響，所以隨時可以刪除。
+         *
+         *     ## 模組權限
+         *     須持有 **FITNESS_COACHING**（管理員免檢）。
+         */
+        delete: operations["delete_template_v1_coaching_templates__template_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * 修改訓練模板
+         * @description ## 功能說明
+         *     有帶的欄位才修改；`sets` 一旦提供就**全量替換**。必須帶 `expected_version`（呼叫端看到的內容版本），
+         *     與目前版本不符回 409，成功後版本加 1。
+         *
+         *     ## 內容結構
+         *     `title`、`note`（最多 200 字）與依序的 `sets`；每組是**目標**：`exercise_id`、`reps` 必填，
+         *     `weight`、`rpe`（1–10）、`rest_seconds`、`note` 選填。動作只能是存活的 **Public Exercise**
+         *     （教練的 Private Exercise 或他人的 Fork 會被拒絕，400）。組數上限與單次訓練相同（100）。
+         *
+         *     ## 模組權限
+         *     須持有 **FITNESS_COACHING** 與 **EXERCISE_LIB**（管理員免檢）。
+         */
+        patch: operations["update_template_v1_coaching_templates__template_id__patch"];
+        trace?: never;
+    };
     "/v1/date-invites/": {
         parameters: {
             query?: never;
@@ -5982,6 +6552,19 @@ export interface components {
          */
         ConsumedSource: "recorded" | "imputed";
         /**
+         * CounterpartRead
+         * @description 關係或邀請中的對方最少公開身分。
+         */
+        CounterpartRead: {
+            /** Nickname */
+            nickname: string | null;
+            /**
+             * User Uuid
+             * Format: uuid
+             */
+            user_uuid: string;
+        };
+        /**
          * CreditCardSettingsCreate
          * @description [子組件] 信用卡帳戶專屬設定（建立 / 更新時可選填）
          */
@@ -6589,6 +7172,30 @@ export interface components {
              * @description 新的攝取份數（超過 2 位小數時四捨五入）
              */
             serving_count?: (number | string) | null;
+        };
+        /**
+         * DraftSetRead
+         * @description 可帶入訓練編輯器的預填組；目標不是實際成果，exercise_id 為 Public Exercise（儲存時由既有 Fork 規則處理）。
+         */
+        DraftSetRead: {
+            /** Exercise Id */
+            exercise_id: number;
+            /** Exercise Image Url */
+            exercise_image_url: string | null;
+            /** Exercise Name */
+            exercise_name: string | null;
+            /** Exercise Part */
+            exercise_part: string | null;
+            /** Note */
+            note: string | null;
+            /** Reps */
+            reps: number;
+            /** Rest Seconds */
+            rest_seconds: number | null;
+            /** Rpe */
+            rpe: number | null;
+            /** Weight */
+            weight: number | null;
         };
         /**
          * EnergyBalanceInsightsResponse
@@ -8673,6 +9280,122 @@ export interface components {
             start_weight_kg: number;
         };
         /**
+         * InvitationAcceptBody
+         * @description 接受邀請；必須帶預覽時看到的同意版本，文案更新後須重新確認。
+         */
+        InvitationAcceptBody: {
+            /**
+             * Consent Version
+             * @description 學員看到並同意的同意文案版本
+             */
+            consent_version: number;
+            /**
+             * Token
+             * @description 邀請 token
+             */
+            token: string;
+        };
+        /**
+         * InvitationCreated
+         * @description 建立邀請的回應；token 只出現這一次，遺失請撤銷後重建。
+         */
+        InvitationCreated: {
+            /** Accepted At */
+            accepted_at: string | null;
+            /** Consent Version */
+            consent_version: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Id */
+            id: number;
+            /**
+             * Relationship Id
+             * @description 接受後成立的指導關係ID；未接受為 null
+             */
+            relationship_id: number | null;
+            /** Revoked At */
+            revoked_at: string | null;
+            /** @description 由欄位推導：accepted → revoked → expired → pending */
+            status: components["schemas"]["InvitationStatus"];
+            /**
+             * Token
+             * @description 一次性分享 token，請放在 URL fragment 分享，不要放進 query
+             */
+            token: string;
+        };
+        /**
+         * InvitationPreviewRead
+         * @description 預覽邀請：不消耗邀請，只讓學員決定是否同意。
+         */
+        InvitationPreviewRead: {
+            coach: components["schemas"]["CounterpartRead"];
+            /** Consent Items */
+            consent_items: string[];
+            /** Consent Version */
+            consent_version: number;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+        };
+        /**
+         * InvitationRead
+         * @description 教練自己的邀請（不含 token，原 token 只在建立時顯示一次）。
+         */
+        InvitationRead: {
+            /** Accepted At */
+            accepted_at: string | null;
+            /** Consent Version */
+            consent_version: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Id */
+            id: number;
+            /**
+             * Relationship Id
+             * @description 接受後成立的指導關係ID；未接受為 null
+             */
+            relationship_id: number | null;
+            /** Revoked At */
+            revoked_at: string | null;
+            /** @description 由欄位推導：accepted → revoked → expired → pending */
+            status: components["schemas"]["InvitationStatus"];
+        };
+        /**
+         * InvitationStatus
+         * @description 邀請狀態（由欄位推導，不落資料庫）；判斷順序為 accepted → revoked → expired → pending。
+         * @enum {string}
+         */
+        InvitationStatus: "pending" | "accepted" | "revoked" | "expired";
+        /**
+         * InvitationTokenBody
+         * @description 預覽邀請；token 走 body，不進 URL 與日誌。
+         */
+        InvitationTokenBody: {
+            /**
+             * Token
+             * @description 邀請 token
+             */
+            token: string;
+        };
+        /**
          * InviteCreate
          * @description [建立請求] 建立約會邀請任務
          */
@@ -9641,7 +10364,7 @@ export interface components {
          * @description 系統模組代碼 (對應 system_modules.code，值必須與資料庫完全一致)
          * @enum {string}
          */
-        ModuleCode: "EXERCISE_LIB" | "FOOD_LIB" | "BODY_METRIC" | "DIET_LOG" | "WORKOUT_LOG" | "FILES" | "NOTE" | "FINANCE" | "CHAT" | "DATE_INVITE" | "IMAGE_TOON";
+        ModuleCode: "EXERCISE_LIB" | "FOOD_LIB" | "BODY_METRIC" | "DIET_LOG" | "WORKOUT_LOG" | "FILES" | "NOTE" | "FINANCE" | "CHAT" | "DATE_INVITE" | "IMAGE_TOON" | "FITNESS_COACHING";
         /**
          * MonthTrendItem
          * @description 月趨勢折線圖的單月資料點
@@ -9713,6 +10436,58 @@ export interface components {
              * @description 年份
              */
             year: number;
+        };
+        /** MyTrainingDayRead */
+        MyTrainingDayRead: {
+            /** Entries */
+            entries: components["schemas"]["MyTrainingEntryRead"][];
+            /**
+             * Training Date
+             * Format: date
+             */
+            training_date: string;
+            /** Weekday */
+            weekday: number;
+        };
+        /**
+         * MyTrainingEntryRead
+         * @description 學員在某天、某位教練下的訓練。source=override 表示「教練特別安排」（note 為說明）；
+         *     source=program 且內容為空代表休息；source=none 代表這位教練沒有任何安排。
+         */
+        MyTrainingEntryRead: {
+            coach: components["schemas"]["CounterpartRead"];
+            /** Note */
+            note: string | null;
+            /** Override Id */
+            override_id: number | null;
+            /** Program Id */
+            program_id: number | null;
+            /** Relationship Id */
+            relationship_id: number;
+            /** Sets */
+            sets: components["schemas"]["TrainingSetRead"][];
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "override" | "program" | "none";
+            /** Title */
+            title: string | null;
+        };
+        /** MyTrainingRead */
+        MyTrainingRead: {
+            /** Days */
+            days: components["schemas"]["MyTrainingDayRead"][];
+            /**
+             * End Date
+             * Format: date
+             */
+            end_date: string;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
         };
         /**
          * NoteAdminReviewDetailRead
@@ -10181,6 +10956,94 @@ export interface components {
             fat: components["schemas"]["MacroDetail"];
             /** @description 蛋白質狀態 */
             protein: components["schemas"]["MacroDetail"];
+        };
+        /**
+         * OverrideCreate
+         * @description 建立特別安排：日期須為今天以後；內容三擇一（直接帶、模板、計畫某星期）。內容的 note 即說明備註。
+         */
+        OverrideCreate: {
+            content?: components["schemas"]["TrainingContentInput"] | null;
+            /**
+             * From Program Weekday
+             * @description 複製目前週期計畫的某個星期
+             */
+            from_program_weekday?: number | null;
+            /** From Template Id */
+            from_template_id?: number | null;
+            /**
+             * Override Date
+             * Format: date
+             * @description 臺北曆日，須為今天以後
+             */
+            override_date: string;
+        };
+        /** OverrideRead */
+        OverrideRead: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Id */
+            id: number;
+            /** Note */
+            note: string | null;
+            /**
+             * Override Date
+             * Format: date
+             */
+            override_date: string;
+            /** Relationship Id */
+            relationship_id: number;
+            /** Sets */
+            sets: components["schemas"]["TrainingSetRead"][];
+            /** Title */
+            title: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** OverrideSummaryRead */
+        OverrideSummaryRead: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Id */
+            id: number;
+            /** Note */
+            note: string | null;
+            /**
+             * Override Date
+             * Format: date
+             */
+            override_date: string;
+            /** Relationship Id */
+            relationship_id: number;
+            /** Set Count */
+            set_count: number;
+            /** Title */
+            title: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * OverrideUpdate
+         * @description 修改特別安排：改日期（須今天以後）與／或整份取代內容。
+         */
+        OverrideUpdate: {
+            content?: components["schemas"]["TrainingContentInput"];
+            /**
+             * Override Date
+             * Format: date
+             */
+            override_date?: string;
         };
         /** PageData[AccountRead] */
         PageData_AccountRead_: {
@@ -10886,6 +11749,38 @@ export interface components {
              */
             total_pages: number;
         };
+        /** PageData[InvitationRead] */
+        PageData_InvitationRead_: {
+            /**
+             * Items
+             * @description 該頁的資料列表
+             */
+            items: components["schemas"]["InvitationRead"][];
+            /**
+             * Page
+             * @description 當前頁碼
+             * @example 1
+             */
+            page: number;
+            /**
+             * Per Page
+             * @description 每頁顯示筆數
+             * @example 20
+             */
+            per_page: number;
+            /**
+             * Total
+             * @description 符合條件的總筆數
+             * @example 100
+             */
+            total: number;
+            /**
+             * Total Pages
+             * @description 總頁數
+             * @example 5
+             */
+            total_pages: number;
+        };
         /** PageData[InviteListRead] */
         PageData_InviteListRead_: {
             /**
@@ -11117,6 +12012,134 @@ export interface components {
              * @description 該頁的資料列表
              */
             items: components["schemas"]["NotePublicListRead"][];
+            /**
+             * Page
+             * @description 當前頁碼
+             * @example 1
+             */
+            page: number;
+            /**
+             * Per Page
+             * @description 每頁顯示筆數
+             * @example 20
+             */
+            per_page: number;
+            /**
+             * Total
+             * @description 符合條件的總筆數
+             * @example 100
+             */
+            total: number;
+            /**
+             * Total Pages
+             * @description 總頁數
+             * @example 5
+             */
+            total_pages: number;
+        };
+        /** PageData[OverrideSummaryRead] */
+        PageData_OverrideSummaryRead_: {
+            /**
+             * Items
+             * @description 該頁的資料列表
+             */
+            items: components["schemas"]["OverrideSummaryRead"][];
+            /**
+             * Page
+             * @description 當前頁碼
+             * @example 1
+             */
+            page: number;
+            /**
+             * Per Page
+             * @description 每頁顯示筆數
+             * @example 20
+             */
+            per_page: number;
+            /**
+             * Total
+             * @description 符合條件的總筆數
+             * @example 100
+             */
+            total: number;
+            /**
+             * Total Pages
+             * @description 總頁數
+             * @example 5
+             */
+            total_pages: number;
+        };
+        /** PageData[RelationshipSummaryRead] */
+        PageData_RelationshipSummaryRead_: {
+            /**
+             * Items
+             * @description 該頁的資料列表
+             */
+            items: components["schemas"]["RelationshipSummaryRead"][];
+            /**
+             * Page
+             * @description 當前頁碼
+             * @example 1
+             */
+            page: number;
+            /**
+             * Per Page
+             * @description 每頁顯示筆數
+             * @example 20
+             */
+            per_page: number;
+            /**
+             * Total
+             * @description 符合條件的總筆數
+             * @example 100
+             */
+            total: number;
+            /**
+             * Total Pages
+             * @description 總頁數
+             * @example 5
+             */
+            total_pages: number;
+        };
+        /** PageData[TemplateSummaryRead] */
+        PageData_TemplateSummaryRead_: {
+            /**
+             * Items
+             * @description 該頁的資料列表
+             */
+            items: components["schemas"]["TemplateSummaryRead"][];
+            /**
+             * Page
+             * @description 當前頁碼
+             * @example 1
+             */
+            page: number;
+            /**
+             * Per Page
+             * @description 每頁顯示筆數
+             * @example 20
+             */
+            per_page: number;
+            /**
+             * Total
+             * @description 符合條件的總筆數
+             * @example 100
+             */
+            total: number;
+            /**
+             * Total Pages
+             * @description 總頁數
+             * @example 5
+             */
+            total_pages: number;
+        };
+        /** PageData[TraineeWorkoutSessionRead] */
+        PageData_TraineeWorkoutSessionRead_: {
+            /**
+             * Items
+             * @description 該頁的資料列表
+             */
+            items: components["schemas"]["TraineeWorkoutSessionRead"][];
             /**
              * Page
              * @description 當前頁碼
@@ -11906,6 +12929,32 @@ export interface components {
              */
             result: boolean;
         };
+        /** PageResponseSchema[InvitationRead] */
+        PageResponseSchema_InvitationRead_: {
+            /**
+             * Code
+             * @description 業務狀態碼 (例如: USER_NOT_FOUND)
+             * @default SUCCESS
+             */
+            code: string;
+            /** @description 實際資料內容 (可能是物件、列表或 Null) */
+            data?: components["schemas"]["PageData_InvitationRead_"] | null;
+            /**
+             * Message
+             * @description 對開發者友善的除錯訊息
+             * @default Success
+             * @example Success
+             * @example 找不到資源
+             */
+            message: string;
+            /**
+             * Result
+             * @description 執行結果狀態
+             * @default true
+             * @example true
+             */
+            result: boolean;
+        };
         /** PageResponseSchema[InviteListRead] */
         PageResponseSchema_InviteListRead_: {
             /**
@@ -12114,6 +13163,110 @@ export interface components {
              */
             result: boolean;
         };
+        /** PageResponseSchema[OverrideSummaryRead] */
+        PageResponseSchema_OverrideSummaryRead_: {
+            /**
+             * Code
+             * @description 業務狀態碼 (例如: USER_NOT_FOUND)
+             * @default SUCCESS
+             */
+            code: string;
+            /** @description 實際資料內容 (可能是物件、列表或 Null) */
+            data?: components["schemas"]["PageData_OverrideSummaryRead_"] | null;
+            /**
+             * Message
+             * @description 對開發者友善的除錯訊息
+             * @default Success
+             * @example Success
+             * @example 找不到資源
+             */
+            message: string;
+            /**
+             * Result
+             * @description 執行結果狀態
+             * @default true
+             * @example true
+             */
+            result: boolean;
+        };
+        /** PageResponseSchema[RelationshipSummaryRead] */
+        PageResponseSchema_RelationshipSummaryRead_: {
+            /**
+             * Code
+             * @description 業務狀態碼 (例如: USER_NOT_FOUND)
+             * @default SUCCESS
+             */
+            code: string;
+            /** @description 實際資料內容 (可能是物件、列表或 Null) */
+            data?: components["schemas"]["PageData_RelationshipSummaryRead_"] | null;
+            /**
+             * Message
+             * @description 對開發者友善的除錯訊息
+             * @default Success
+             * @example Success
+             * @example 找不到資源
+             */
+            message: string;
+            /**
+             * Result
+             * @description 執行結果狀態
+             * @default true
+             * @example true
+             */
+            result: boolean;
+        };
+        /** PageResponseSchema[TemplateSummaryRead] */
+        PageResponseSchema_TemplateSummaryRead_: {
+            /**
+             * Code
+             * @description 業務狀態碼 (例如: USER_NOT_FOUND)
+             * @default SUCCESS
+             */
+            code: string;
+            /** @description 實際資料內容 (可能是物件、列表或 Null) */
+            data?: components["schemas"]["PageData_TemplateSummaryRead_"] | null;
+            /**
+             * Message
+             * @description 對開發者友善的除錯訊息
+             * @default Success
+             * @example Success
+             * @example 找不到資源
+             */
+            message: string;
+            /**
+             * Result
+             * @description 執行結果狀態
+             * @default true
+             * @example true
+             */
+            result: boolean;
+        };
+        /** PageResponseSchema[TraineeWorkoutSessionRead] */
+        PageResponseSchema_TraineeWorkoutSessionRead_: {
+            /**
+             * Code
+             * @description 業務狀態碼 (例如: USER_NOT_FOUND)
+             * @default SUCCESS
+             */
+            code: string;
+            /** @description 實際資料內容 (可能是物件、列表或 Null) */
+            data?: components["schemas"]["PageData_TraineeWorkoutSessionRead_"] | null;
+            /**
+             * Message
+             * @description 對開發者友善的除錯訊息
+             * @default Success
+             * @example Success
+             * @example 找不到資源
+             */
+            message: string;
+            /**
+             * Result
+             * @description 執行結果狀態
+             * @default true
+             * @example true
+             */
+            result: boolean;
+        };
         /** PageResponseSchema[TransactionRead] */
         PageResponseSchema_TransactionRead_: {
             /**
@@ -12287,6 +13440,86 @@ export interface components {
             part_name: string | null;
         };
         /**
+         * ProgramDayInput
+         * @description 計畫的某一天：直接帶內容，或 from_template_id 從模板庫複製快照，兩者擇一。
+         */
+        ProgramDayInput: {
+            /** @description 直接帶入的內容；空內容代表休息 */
+            content?: components["schemas"]["TrainingContentInput"] | null;
+            /**
+             * From Template Id
+             * @description 從自己的模板庫複製（快照）
+             */
+            from_template_id?: number | null;
+            /**
+             * Weekday
+             * @description ISO 星期：週一=1…週日=7
+             */
+            weekday: number;
+        };
+        /** ProgramDayRead */
+        ProgramDayRead: {
+            /** Note */
+            note: string | null;
+            /** Sets */
+            sets: components["schemas"]["TrainingSetRead"][];
+            /** Title */
+            title: string | null;
+            /** Weekday */
+            weekday: number;
+        };
+        /**
+         * ProgramPatch
+         * @description 逐格調整：只替換列出的星期；空內容代表把那天改為休息。必須帶 expected_version，不符回 409。
+         */
+        ProgramPatch: {
+            /**
+             * Days
+             * @description 有內容的星期，每個星期最多一格
+             */
+            days: components["schemas"]["ProgramDayInput"][];
+            /**
+             * Expected Version
+             * @description 呼叫端看到的計畫內容版本
+             */
+            expected_version: number;
+        };
+        /**
+         * ProgramRead
+         * @description 週期計畫；days 只列有內容的星期，沒列出的星期是休息。
+         */
+        ProgramRead: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Days */
+            days: components["schemas"]["ProgramDayRead"][];
+            /** Id */
+            id: number;
+            /** Relationship Id */
+            relationship_id: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Version */
+            version: number;
+        };
+        /**
+         * ProgramReplace
+         * @description 建立或取代整份週期計畫；未列出的星期代表休息。
+         */
+        ProgramReplace: {
+            /**
+             * Days
+             * @description 有內容的星期，每個星期最多一格
+             */
+            days: components["schemas"]["ProgramDayInput"][];
+        };
+        /**
          * PurgeOrphansResponse
          * @description 清除孤兒檔案的回傳格式
          */
@@ -12365,6 +13598,73 @@ export interface components {
              * @description 訂閱來源瀏覽器 User-Agent
              */
             user_agent: string | null;
+        };
+        /**
+         * RelationshipDetailRead
+         * @description 單一關係：附同意內容；不附任何 Workout Log。
+         */
+        RelationshipDetailRead: {
+            /** Consent Items */
+            consent_items: string[];
+            /** Consent Version */
+            consent_version: number;
+            counterpart: components["schemas"]["CounterpartRead"];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Ended At */
+            ended_at: string | null;
+            /** Id */
+            id: number;
+            /** Is Active */
+            is_active: boolean;
+            my_role: components["schemas"]["RelationshipRole"];
+        };
+        /** RelationshipRead */
+        RelationshipRead: {
+            /** Consent Version */
+            consent_version: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Ended At */
+            ended_at: string | null;
+            /** Id */
+            id: number;
+        };
+        /**
+         * RelationshipRole
+         * @description 列出關係時，請求者站在哪一方。
+         * @enum {string}
+         */
+        RelationshipRole: "coach" | "trainee";
+        /**
+         * RelationshipState
+         * @description 關係篩選：有效或已解除。
+         * @enum {string}
+         */
+        RelationshipState: "active" | "ended";
+        /** RelationshipSummaryRead */
+        RelationshipSummaryRead: {
+            /** Consent Version */
+            consent_version: number;
+            counterpart: components["schemas"]["CounterpartRead"];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Ended At */
+            ended_at: string | null;
+            /** Id */
+            id: number;
+            /** Is Active */
+            is_active: boolean;
+            my_role: components["schemas"]["RelationshipRole"];
         };
         /**
          * ResendVerificationRequest
@@ -13245,6 +14545,84 @@ export interface components {
              */
             result: boolean;
         };
+        /** ResponseSchema[InvitationCreated] */
+        ResponseSchema_InvitationCreated_: {
+            /**
+             * Code
+             * @description 業務狀態碼 (例如: USER_NOT_FOUND)
+             * @default SUCCESS
+             */
+            code: string;
+            /** @description 實際資料內容 (可能是物件、列表或 Null) */
+            data?: components["schemas"]["InvitationCreated"] | null;
+            /**
+             * Message
+             * @description 對開發者友善的除錯訊息
+             * @default Success
+             * @example Success
+             * @example 找不到資源
+             */
+            message: string;
+            /**
+             * Result
+             * @description 執行結果狀態
+             * @default true
+             * @example true
+             */
+            result: boolean;
+        };
+        /** ResponseSchema[InvitationPreviewRead] */
+        ResponseSchema_InvitationPreviewRead_: {
+            /**
+             * Code
+             * @description 業務狀態碼 (例如: USER_NOT_FOUND)
+             * @default SUCCESS
+             */
+            code: string;
+            /** @description 實際資料內容 (可能是物件、列表或 Null) */
+            data?: components["schemas"]["InvitationPreviewRead"] | null;
+            /**
+             * Message
+             * @description 對開發者友善的除錯訊息
+             * @default Success
+             * @example Success
+             * @example 找不到資源
+             */
+            message: string;
+            /**
+             * Result
+             * @description 執行結果狀態
+             * @default true
+             * @example true
+             */
+            result: boolean;
+        };
+        /** ResponseSchema[InvitationRead] */
+        ResponseSchema_InvitationRead_: {
+            /**
+             * Code
+             * @description 業務狀態碼 (例如: USER_NOT_FOUND)
+             * @default SUCCESS
+             */
+            code: string;
+            /** @description 實際資料內容 (可能是物件、列表或 Null) */
+            data?: components["schemas"]["InvitationRead"] | null;
+            /**
+             * Message
+             * @description 對開發者友善的除錯訊息
+             * @default Success
+             * @example Success
+             * @example 找不到資源
+             */
+            message: string;
+            /**
+             * Result
+             * @description 執行結果狀態
+             * @default true
+             * @example true
+             */
+            result: boolean;
+        };
         /** ResponseSchema[InviteRead] */
         ResponseSchema_InviteRead_: {
             /**
@@ -13427,6 +14805,32 @@ export interface components {
              */
             result: boolean;
         };
+        /** ResponseSchema[MyTrainingRead] */
+        ResponseSchema_MyTrainingRead_: {
+            /**
+             * Code
+             * @description 業務狀態碼 (例如: USER_NOT_FOUND)
+             * @default SUCCESS
+             */
+            code: string;
+            /** @description 實際資料內容 (可能是物件、列表或 Null) */
+            data?: components["schemas"]["MyTrainingRead"] | null;
+            /**
+             * Message
+             * @description 對開發者友善的除錯訊息
+             * @default Success
+             * @example Success
+             * @example 找不到資源
+             */
+            message: string;
+            /**
+             * Result
+             * @description 執行結果狀態
+             * @default true
+             * @example true
+             */
+            result: boolean;
+        };
         /** ResponseSchema[NoneType] */
         ResponseSchema_NoneType_: {
             /**
@@ -13534,6 +14938,58 @@ export interface components {
              */
             result: boolean;
         };
+        /** ResponseSchema[OverrideRead] */
+        ResponseSchema_OverrideRead_: {
+            /**
+             * Code
+             * @description 業務狀態碼 (例如: USER_NOT_FOUND)
+             * @default SUCCESS
+             */
+            code: string;
+            /** @description 實際資料內容 (可能是物件、列表或 Null) */
+            data?: components["schemas"]["OverrideRead"] | null;
+            /**
+             * Message
+             * @description 對開發者友善的除錯訊息
+             * @default Success
+             * @example Success
+             * @example 找不到資源
+             */
+            message: string;
+            /**
+             * Result
+             * @description 執行結果狀態
+             * @default true
+             * @example true
+             */
+            result: boolean;
+        };
+        /** ResponseSchema[ProgramRead] */
+        ResponseSchema_ProgramRead_: {
+            /**
+             * Code
+             * @description 業務狀態碼 (例如: USER_NOT_FOUND)
+             * @default SUCCESS
+             */
+            code: string;
+            /** @description 實際資料內容 (可能是物件、列表或 Null) */
+            data?: components["schemas"]["ProgramRead"] | null;
+            /**
+             * Message
+             * @description 對開發者友善的除錯訊息
+             * @default Success
+             * @example Success
+             * @example 找不到資源
+             */
+            message: string;
+            /**
+             * Result
+             * @description 執行結果狀態
+             * @default true
+             * @example true
+             */
+            result: boolean;
+        };
         /** ResponseSchema[PurgeOrphansResponse] */
         ResponseSchema_PurgeOrphansResponse_: {
             /**
@@ -13586,6 +15042,58 @@ export interface components {
              */
             result: boolean;
         };
+        /** ResponseSchema[RelationshipDetailRead] */
+        ResponseSchema_RelationshipDetailRead_: {
+            /**
+             * Code
+             * @description 業務狀態碼 (例如: USER_NOT_FOUND)
+             * @default SUCCESS
+             */
+            code: string;
+            /** @description 實際資料內容 (可能是物件、列表或 Null) */
+            data?: components["schemas"]["RelationshipDetailRead"] | null;
+            /**
+             * Message
+             * @description 對開發者友善的除錯訊息
+             * @default Success
+             * @example Success
+             * @example 找不到資源
+             */
+            message: string;
+            /**
+             * Result
+             * @description 執行結果狀態
+             * @default true
+             * @example true
+             */
+            result: boolean;
+        };
+        /** ResponseSchema[RelationshipRead] */
+        ResponseSchema_RelationshipRead_: {
+            /**
+             * Code
+             * @description 業務狀態碼 (例如: USER_NOT_FOUND)
+             * @default SUCCESS
+             */
+            code: string;
+            /** @description 實際資料內容 (可能是物件、列表或 Null) */
+            data?: components["schemas"]["RelationshipRead"] | null;
+            /**
+             * Message
+             * @description 對開發者友善的除錯訊息
+             * @default Success
+             * @example Success
+             * @example 找不到資源
+             */
+            message: string;
+            /**
+             * Result
+             * @description 執行結果狀態
+             * @default true
+             * @example true
+             */
+            result: boolean;
+        };
         /** ResponseSchema[SyncStatusResponse] */
         ResponseSchema_SyncStatusResponse_: {
             /**
@@ -13622,6 +15130,58 @@ export interface components {
             code: string;
             /** @description 實際資料內容 (可能是物件、列表或 Null) */
             data?: components["schemas"]["SystemModuleRead"] | null;
+            /**
+             * Message
+             * @description 對開發者友善的除錯訊息
+             * @default Success
+             * @example Success
+             * @example 找不到資源
+             */
+            message: string;
+            /**
+             * Result
+             * @description 執行結果狀態
+             * @default true
+             * @example true
+             */
+            result: boolean;
+        };
+        /** ResponseSchema[TemplateRead] */
+        ResponseSchema_TemplateRead_: {
+            /**
+             * Code
+             * @description 業務狀態碼 (例如: USER_NOT_FOUND)
+             * @default SUCCESS
+             */
+            code: string;
+            /** @description 實際資料內容 (可能是物件、列表或 Null) */
+            data?: components["schemas"]["TemplateRead"] | null;
+            /**
+             * Message
+             * @description 對開發者友善的除錯訊息
+             * @default Success
+             * @example Success
+             * @example 找不到資源
+             */
+            message: string;
+            /**
+             * Result
+             * @description 執行結果狀態
+             * @default true
+             * @example true
+             */
+            result: boolean;
+        };
+        /** ResponseSchema[TraineeWorkoutSessionRead] */
+        ResponseSchema_TraineeWorkoutSessionRead_: {
+            /**
+             * Code
+             * @description 業務狀態碼 (例如: USER_NOT_FOUND)
+             * @default SUCCESS
+             */
+            code: string;
+            /** @description 實際資料內容 (可能是物件、列表或 Null) */
+            data?: components["schemas"]["TraineeWorkoutSessionRead"] | null;
             /**
              * Message
              * @description 對開發者友善的除錯訊息
@@ -13830,6 +15390,32 @@ export interface components {
             code: string;
             /** @description 實際資料內容 (可能是物件、列表或 Null) */
             data?: components["schemas"]["WorkoutDashboardResponse"] | null;
+            /**
+             * Message
+             * @description 對開發者友善的除錯訊息
+             * @default Success
+             * @example Success
+             * @example 找不到資源
+             */
+            message: string;
+            /**
+             * Result
+             * @description 執行結果狀態
+             * @default true
+             * @example true
+             */
+            result: boolean;
+        };
+        /** ResponseSchema[WorkoutDraftRead] */
+        ResponseSchema_WorkoutDraftRead_: {
+            /**
+             * Code
+             * @description 業務狀態碼 (例如: USER_NOT_FOUND)
+             * @default SUCCESS
+             */
+            code: string;
+            /** @description 實際資料內容 (可能是物件、列表或 Null) */
+            data?: components["schemas"]["WorkoutDraftRead"] | null;
             /**
              * Message
              * @description 對開發者友善的除錯訊息
@@ -14478,6 +16064,99 @@ export interface components {
             name?: string;
         };
         /**
+         * TemplateCreate
+         * @description 建立模板：內容欄位即模板內容。
+         */
+        TemplateCreate: {
+            /**
+             * Note
+             * @description 備註（最多 200 字）
+             */
+            note?: string | null;
+            /**
+             * Sets
+             * @description 依序的組數目標（最多 100 組，與單次訓練上限一致）
+             */
+            sets?: components["schemas"]["TrainingSetInput"][];
+            /**
+             * Title
+             * @description 標題
+             */
+            title?: string | null;
+        };
+        /** TemplateRead */
+        TemplateRead: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Id */
+            id: number;
+            /** Note */
+            note: string | null;
+            /** Sets */
+            sets: components["schemas"]["TrainingSetRead"][];
+            /** Title */
+            title: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Version */
+            version: number;
+        };
+        /** TemplateSummaryRead */
+        TemplateSummaryRead: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Id */
+            id: number;
+            /** Note */
+            note: string | null;
+            /** Set Count */
+            set_count: number;
+            /** Title */
+            title: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Version */
+            version: number;
+        };
+        /**
+         * TemplateUpdate
+         * @description 修改模板；有帶的欄位才修改，sets 帶了就全量替換。必須帶 expected_version，不符回 409。
+         */
+        TemplateUpdate: {
+            /**
+             * Expected Version
+             * @description 呼叫端看到的模板內容版本
+             */
+            expected_version: number;
+            /**
+             * Note
+             * @description 備註（最多 200 字）
+             */
+            note?: string | null;
+            /**
+             * Sets
+             * @description 若提供則全量替換組數
+             */
+            sets?: components["schemas"]["TrainingSetInput"][];
+            /**
+             * Title
+             * @description 標題
+             */
+            title?: string | null;
+        };
+        /**
          * TimeSlotInput
          * @description 複選時段的單一元素（提交用）
          */
@@ -14502,6 +16181,140 @@ export interface components {
              */
             date: string;
             period: components["schemas"]["DateInviteTimePeriod"];
+        };
+        /**
+         * TraineeWorkoutSessionRead
+         * @description 教練讀取學員的 Workout Log 專用 DTO（D3：含 title 與 note）。
+         *
+         *     刻意不含 user_id、client_uuid、updated_at 與刪除狀態，不回傳學員完整本人 DTO 後再假定前端會隱藏。
+         */
+        TraineeWorkoutSessionRead: {
+            /** Duration Minutes */
+            duration_minutes: number | null;
+            /** End Time */
+            end_time: string | null;
+            /** Id */
+            id: number;
+            /** Note */
+            note: string | null;
+            /** Sets */
+            sets: components["schemas"]["TraineeWorkoutSetRead"][];
+            /**
+             * Start Time
+             * Format: date-time
+             */
+            start_time: string;
+            /** Title */
+            title: string | null;
+            /** Total Volume */
+            total_volume: number;
+        };
+        /**
+         * TraineeWorkoutSetRead
+         * @description 教練可見的組數欄位；不含組數／動作 id（動作是學員自己的 Fork，教練無法引用）。
+         */
+        TraineeWorkoutSetRead: {
+            /** Exercise Image Url */
+            exercise_image_url: string | null;
+            /** Exercise Name */
+            exercise_name: string | null;
+            /** Exercise Part */
+            exercise_part: string | null;
+            /** Reps */
+            reps: number;
+            /** Rest Seconds */
+            rest_seconds: number | null;
+            /** Rpe */
+            rpe: number | null;
+            /** Set Order */
+            set_order: number;
+            /** Weight */
+            weight: number;
+        };
+        /**
+         * TrainingContentInput
+         * @description 課表內容：標題、備註與依序排列的組數目標。沒有標題、備註也沒有組數代表休息。
+         */
+        TrainingContentInput: {
+            /**
+             * Note
+             * @description 備註（最多 200 字）
+             */
+            note?: string | null;
+            /**
+             * Sets
+             * @description 依序的組數目標（最多 100 組，與單次訓練上限一致）
+             */
+            sets?: components["schemas"]["TrainingSetInput"][];
+            /**
+             * Title
+             * @description 標題
+             */
+            title?: string | null;
+        };
+        /**
+         * TrainingSetInput
+         * @description 一組的「目標」（不是實際成果）；欄位對齊 WorkoutSet，次數必填，其餘選填。
+         */
+        TrainingSetInput: {
+            /**
+             * Exercise Id
+             * @description 動作 ID，只能是 Public Exercise
+             */
+            exercise_id: number;
+            /**
+             * Note
+             * @description 這一組的備註
+             */
+            note?: string | null;
+            /**
+             * Reps
+             * @description 目標次數
+             */
+            reps: number;
+            /**
+             * Rest Seconds
+             * @description 目標組間休息秒數
+             */
+            rest_seconds?: number | null;
+            /**
+             * Rpe
+             * @description 目標 RPE (1-10)
+             */
+            rpe?: (number | string) | null;
+            /**
+             * Weight
+             * @description 目標重量 (kg)
+             */
+            weight?: (number | string) | null;
+        };
+        /**
+         * TrainingSetRead
+         * @description 一組目標，附動作顯示資料；動作已被刪除時 exercise_available=false，匯入時會被略過。
+         */
+        TrainingSetRead: {
+            /** Exercise Available */
+            exercise_available: boolean;
+            /** Exercise Id */
+            exercise_id: number;
+            /** Exercise Image Url */
+            exercise_image_url: string | null;
+            /** Exercise Name */
+            exercise_name: string | null;
+            /** Exercise Part */
+            exercise_part: string | null;
+            /** Note */
+            note: string | null;
+            /** Reps */
+            reps: number;
+            /** Rest Seconds */
+            rest_seconds: number | null;
+            /** Rpe */
+            rpe: number | null;
+            /** Set Order */
+            set_order: number;
+            /** Weight */
+            weight: number | null;
         };
         /**
          * TransactionCreate
@@ -15532,6 +17345,32 @@ export interface components {
              * @description 查詢起始日期
              */
             start_date: string;
+        };
+        /** WorkoutDraftRead */
+        WorkoutDraftRead: {
+            /** Note */
+            note: string | null;
+            /** Relationship Id */
+            relationship_id: number;
+            /** Sets */
+            sets: components["schemas"]["DraftSetRead"][];
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "override" | "program" | "none";
+            /** Title */
+            title: string | null;
+            /**
+             * Training Date
+             * Format: date
+             */
+            training_date: string;
+            /**
+             * Unavailable Exercises
+             * @description 已被刪除而略過的動作名稱，需由學員重新選擇
+             */
+            unavailable_exercises: string[];
         };
         /**
          * WorkoutFilterMetadataResponse
@@ -21971,6 +23810,2996 @@ export interface operations {
                      * @example {
                      *       "code": "RATE_LIMIT_EXCEEDED",
                      *       "message": "請求過於頻繁，請稍後再試",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    list_invitations_v1_coaching_invitations_get: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["InvitationStatus"] | null;
+                page?: number;
+                per_page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageResponseSchema_InvitationRead_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    create_invitation_v1_coaching_invitations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_InvitationCreated_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    accept_invitation_v1_coaching_invitations_accept_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvitationAcceptBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_RelationshipDetailRead_"];
+                };
+            };
+            /** @description 不可接受自己發出的邀請 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "BIZ_RULE_VIOLATION",
+                     *       "message": "違反業務規則",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 邀請連結無效（未知、已撤銷、已過期、已被他人使用或教練已失去資格，一律同一回應） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 同意版本已更新，或你已與這位教練綁定 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RES_CONFLICT",
+                     *       "message": "資源衝突",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 請求過於頻繁 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RATE_LIMIT_EXCEEDED",
+                     *       "message": "請求過於頻繁，請稍後再試",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 教練模組維護中 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "SYS_UNAVAILABLE",
+                     *       "message": "服務暫時無法使用，請稍後再試",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    preview_invitation_v1_coaching_invitations_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvitationTokenBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_InvitationPreviewRead_"];
+                };
+            };
+            /** @description 不可接受自己發出的邀請 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "BIZ_RULE_VIOLATION",
+                     *       "message": "違反業務規則",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 邀請連結無效（未知、已撤銷、已過期、已被他人使用或教練已失去資格，一律同一回應） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 同意版本已更新，或你已與這位教練綁定 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RES_CONFLICT",
+                     *       "message": "資源衝突",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 請求過於頻繁 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RATE_LIMIT_EXCEEDED",
+                     *       "message": "請求過於頻繁，請稍後再試",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 教練模組維護中 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "SYS_UNAVAILABLE",
+                     *       "message": "服務暫時無法使用，請稍後再試",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    revoke_invitation_v1_coaching_invitations__invitation_id__revoke_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invitation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_InvitationRead_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資源不存在或不屬於本人 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RES_NOT_FOUND",
+                     *       "message": "資源不存在",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 狀態衝突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RES_CONFLICT",
+                     *       "message": "資源衝突",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    get_my_training_v1_coaching_my_training_get: {
+        parameters: {
+            query?: {
+                /** @description 查某一天（臺北曆日），預設今天 */
+                date?: string | null;
+                /** @description 查該日期所在的週（週一到週日），與 date 擇一 */
+                week_of?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_MyTrainingRead_"];
+                };
+            };
+            /** @description 違反業務規則（例如動作不是存活的 Public Exercise、日期早於今天） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "BIZ_RULE_VIOLATION",
+                     *       "message": "違反業務規則",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    get_workout_draft_v1_coaching_my_training_workout_draft_get: {
+        parameters: {
+            query: {
+                /** @description 要帶入哪位教練的課表（指導關係 ID） */
+                relationship_id: number;
+                /** @description 依哪一天解析，預設今天 */
+                date?: string | null;
+                /** @description 直接取週期計畫的某個星期（ISO，週一=1），忽略特別安排 */
+                program_weekday?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_WorkoutDraftRead_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資源不存在或不屬於本人 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RES_NOT_FOUND",
+                     *       "message": "資源不存在",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    get_override_v1_coaching_overrides__override_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                override_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_OverrideRead_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資源不存在或不屬於本人 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RES_NOT_FOUND",
+                     *       "message": "資源不存在",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    delete_override_v1_coaching_overrides__override_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                override_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_bool_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資源不存在或不屬於本人 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RES_NOT_FOUND",
+                     *       "message": "資源不存在",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    update_override_v1_coaching_overrides__override_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                override_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OverrideUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_OverrideRead_"];
+                };
+            };
+            /** @description 違反業務規則（例如動作不是存活的 Public Exercise、日期早於今天） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "BIZ_RULE_VIOLATION",
+                     *       "message": "違反業務規則",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資源不存在或不屬於本人 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RES_NOT_FOUND",
+                     *       "message": "資源不存在",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 內容版本衝突（expected_version 不符）或日期重複 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RES_CONFLICT",
+                     *       "message": "資源衝突",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    list_relationships_v1_coaching_relationships_get: {
+        parameters: {
+            query?: {
+                /** @description coach：我是教練；trainee：我是學員；不帶則兩個方向都列 */
+                as?: components["schemas"]["RelationshipRole"] | null;
+                /** @description active 有效、ended 已解除；不帶則全部 */
+                state?: components["schemas"]["RelationshipState"] | null;
+                /** @description 當前頁碼 (從 1 開始) */
+                page?: number;
+                /** @description 每頁筆數 (最大 100) */
+                per_page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageResponseSchema_RelationshipSummaryRead_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    get_relationship_v1_coaching_relationships__relationship_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                relationship_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_RelationshipDetailRead_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資源不存在或不屬於本人 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RES_NOT_FOUND",
+                     *       "message": "資源不存在",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    end_relationship_v1_coaching_relationships__relationship_id__end_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                relationship_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_RelationshipRead_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資源不存在或不屬於本人 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RES_NOT_FOUND",
+                     *       "message": "資源不存在",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    list_overrides_v1_coaching_relationships__relationship_id__overrides_get: {
+        parameters: {
+            query?: {
+                from_date?: string | null;
+                page?: number;
+                per_page?: number;
+            };
+            header?: never;
+            path: {
+                relationship_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageResponseSchema_OverrideSummaryRead_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資源不存在或不屬於本人 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RES_NOT_FOUND",
+                     *       "message": "資源不存在",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    create_override_v1_coaching_relationships__relationship_id__overrides_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                relationship_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OverrideCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_OverrideRead_"];
+                };
+            };
+            /** @description 違反業務規則（例如動作不是存活的 Public Exercise、日期早於今天） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "BIZ_RULE_VIOLATION",
+                     *       "message": "違反業務規則",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資源不存在或不屬於本人 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RES_NOT_FOUND",
+                     *       "message": "資源不存在",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 內容版本衝突（expected_version 不符）或日期重複 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RES_CONFLICT",
+                     *       "message": "資源衝突",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    get_program_v1_coaching_relationships__relationship_id__program_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                relationship_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_ProgramRead_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資源不存在或不屬於本人 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RES_NOT_FOUND",
+                     *       "message": "資源不存在",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    replace_program_v1_coaching_relationships__relationship_id__program_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                relationship_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProgramReplace"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_ProgramRead_"];
+                };
+            };
+            /** @description 違反業務規則（例如動作不是存活的 Public Exercise、日期早於今天） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "BIZ_RULE_VIOLATION",
+                     *       "message": "違反業務規則",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資源不存在或不屬於本人 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RES_NOT_FOUND",
+                     *       "message": "資源不存在",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 內容版本衝突（expected_version 不符）或日期重複 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RES_CONFLICT",
+                     *       "message": "資源衝突",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    delete_program_v1_coaching_relationships__relationship_id__program_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                relationship_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_bool_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資源不存在或不屬於本人 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RES_NOT_FOUND",
+                     *       "message": "資源不存在",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    patch_program_v1_coaching_relationships__relationship_id__program_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                relationship_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProgramPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_ProgramRead_"];
+                };
+            };
+            /** @description 違反業務規則（例如動作不是存活的 Public Exercise、日期早於今天） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "BIZ_RULE_VIOLATION",
+                     *       "message": "違反業務規則",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資源不存在或不屬於本人 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RES_NOT_FOUND",
+                     *       "message": "資源不存在",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 內容版本衝突（expected_version 不符）或日期重複 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RES_CONFLICT",
+                     *       "message": "資源衝突",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    list_trainee_workout_logs_v1_coaching_relationships__relationship_id__workout_logs_get: {
+        parameters: {
+            query?: {
+                keyword?: string | null;
+                start_date?: string | null;
+                end_date?: string | null;
+                page?: number;
+                per_page?: number;
+            };
+            header?: never;
+            path: {
+                relationship_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageResponseSchema_TraineeWorkoutSessionRead_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資源不存在或不屬於本人 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RES_NOT_FOUND",
+                     *       "message": "資源不存在",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    get_trainee_workout_log_v1_coaching_relationships__relationship_id__workout_logs__session_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                relationship_id: number;
+                session_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_TraineeWorkoutSessionRead_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資源不存在或不屬於本人 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RES_NOT_FOUND",
+                     *       "message": "資源不存在",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    list_templates_v1_coaching_templates_get: {
+        parameters: {
+            query?: {
+                keyword?: string | null;
+                page?: number;
+                per_page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageResponseSchema_TemplateSummaryRead_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    create_template_v1_coaching_templates_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TemplateCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_TemplateRead_"];
+                };
+            };
+            /** @description 違反業務規則（例如動作不是存活的 Public Exercise、日期早於今天） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "BIZ_RULE_VIOLATION",
+                     *       "message": "違反業務規則",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資源不存在或不屬於本人 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RES_NOT_FOUND",
+                     *       "message": "資源不存在",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 內容版本衝突（expected_version 不符）或日期重複 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RES_CONFLICT",
+                     *       "message": "資源衝突",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    get_template_v1_coaching_templates__template_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_TemplateRead_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資源不存在或不屬於本人 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RES_NOT_FOUND",
+                     *       "message": "資源不存在",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    delete_template_v1_coaching_templates__template_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_bool_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資源不存在或不屬於本人 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RES_NOT_FOUND",
+                     *       "message": "資源不存在",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    update_template_v1_coaching_templates__template_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TemplateUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_TemplateRead_"];
+                };
+            };
+            /** @description 違反業務規則（例如動作不是存活的 Public Exercise、日期早於今天） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "BIZ_RULE_VIOLATION",
+                     *       "message": "違反業務規則",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資源不存在或不屬於本人 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RES_NOT_FOUND",
+                     *       "message": "資源不存在",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 內容版本衝突（expected_version 不符）或日期重複 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RES_CONFLICT",
+                     *       "message": "資源衝突",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
                      *       "result": false
                      *     }
                      */
