@@ -1476,6 +1476,7 @@ export interface paths {
          * @description ## 功能說明
          *     教練建立一份單次使用、7 天有效、不指定收件人的私人邀請。回應的 `token` **只出現這一次**
          *     （資料庫只存雜湊），遺失請撤銷後重建。
+         *     每位教練同時最多 20 份待接受的邀請，超過回 409，請先撤銷不需要的邀請。
          *
          *     ## 分享方式
          *     前端將 token 放在 URL fragment（`#tk=...`）分享，不要放進 query；學員登入後再以 body 送到
@@ -23951,6 +23952,22 @@ export interface operations {
                      * @example {
                      *       "code": "AUTH_ACCESS_DENIED",
                      *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 狀態衝突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RES_CONFLICT",
+                     *       "message": "資源衝突",
                      *       "result": false
                      *     }
                      */
