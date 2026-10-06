@@ -1,6 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { defineComponent, h, reactive, ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import BaseSelectorDrawer from '@/components/Base/BaseSelectorDrawer.vue'
 import { createWorkoutLog } from '../test/fixtures'
 import WorkoutHistorySelector from './WorkoutHistorySelector.vue'
 
@@ -49,6 +50,7 @@ function mountSelector(): ReturnType<typeof mount> {
   return mount(WorkoutHistorySelector, {
     props: { visible: true },
     global: {
+      components: { BaseSelectorDrawer },
       stubs: {
         ElDrawer: DrawerStub,
         ElIcon: true,
