@@ -61,8 +61,12 @@ export function sortCatalogLocalList<TItem extends CatalogLocalSortItem>(
   const keyword = options.loadedKeyword.trim().toLowerCase()
   const useRelevance = options.enableRelevance && options.isDefaultSort && keyword !== ''
 
-  const isMine = (item: TItem): boolean =>
-    isMineRecord(options.recordByClientUuid.get(item.client_uuid), options.currentUserId)
+  // 對齊後端 `desc(creator_id == user_id).nulls_last()`：我的(2) > 他人(1) > 系統內建／建立者已刪(0)
+  const mineTier = (item: TItem): number => {
+    const record = options.recordByClientUuid.get(item.client_uuid)
+    if (isMineRecord(record, options.currentUserId)) return 2
+    return record?.creatorId === null ? 0 : 1
+  }
   // updated_at 可能因為是舊資料而缺值，當最舊（空字串）處理
   const updatedAt = (item: TItem): string => item.updated_at || ''
   const compareUpdatedAt = (a: TItem, b: TItem): number => {
@@ -76,7 +80,7 @@ export function sortCatalogLocalList<TItem extends CatalogLocalSortItem>(
 
   return [...list].sort((a, b) => {
     if (mineFirst) {
-      const diff = Number(isMine(b)) - Number(isMine(a))
+      const diff = mineTier(b) - mineTier(a)
       if (diff !== 0) return diff
     }
     if (useRelevance) {
