@@ -1770,7 +1770,7 @@ export interface paths {
         /**
          * 列出關係的特別安排
          * @description ## 功能說明
-         *     分頁列出這段關係的特別安排摘要（預設每頁 20、最多 100，依日期由近到遠），可用 `from_date` 只看某日之後。
+         *     分頁列出這段關係的特別安排摘要（預設每頁 20、最多 100，依日期由舊到新），可用 `from_date` 只看某日之後。
          *     需持有 **FITNESS_COACHING**（管理員免檢）。
          *
          *     ## 特別安排
@@ -1824,7 +1824,7 @@ export interface paths {
         /**
          * 建立或取代學員的週期計畫
          * @description ## 功能說明
-         *     `PUT` 建立計畫；已有啟用中的計畫則整份取代（舊的軟刪除、版本從 1 重新開始），重送結果相同。
+         *     `PUT` 建立計畫；已有啟用中的計畫則整份取代（舊的軟刪除、版本號延續舊計畫並加 1），重送結果相同。
          *     需持有 **FITNESS_COACHING** 與 **EXERCISE_LIB**（管理員免檢）。
          *
          *     ## 週期計畫
@@ -23993,12 +23993,19 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            /** @description 教練模組維護中 */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "code": "SYS_UNAVAILABLE",
+                     *       "message": "服務暫時無法使用，請稍後再試",
+                     *       "result": false
+                     *     }
+                     */
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
