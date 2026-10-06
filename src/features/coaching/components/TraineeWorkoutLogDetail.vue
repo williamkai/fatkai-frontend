@@ -139,5 +139,3 @@ const groups = computed<TraineeExerciseGroup[]>(() => groupTraineeExercises(prop
     </div>
   </el-drawer>
 </template>
-
-<style src="../styles/coaching.css"></style>

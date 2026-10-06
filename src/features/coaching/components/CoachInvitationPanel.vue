@@ -229,5 +229,3 @@ const handleCreate = async (): Promise<void> => {
     </BaseCard>
   </div>
 </template>
-
-<style src="../styles/coaching.css"></style>

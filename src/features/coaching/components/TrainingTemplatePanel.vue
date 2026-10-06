@@ -116,5 +116,3 @@ const handleSave = async (): Promise<void> => {
     />
   </div>
 </template>
-
-<style src="../styles/coaching.css"></style>

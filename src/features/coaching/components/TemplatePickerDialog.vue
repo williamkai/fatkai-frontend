@@ -86,5 +86,3 @@ const handleSelect = (templateId: number): void => {
     </div>
   </el-dialog>
 </template>
-
-<style src="../styles/coaching.css"></style>

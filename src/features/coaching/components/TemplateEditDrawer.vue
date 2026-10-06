@@ -54,5 +54,3 @@ const content = defineModel<EditableContent>('content', { required: true })
     </template>
   </el-drawer>
 </template>
-
-<style src="../styles/coaching.css"></style>

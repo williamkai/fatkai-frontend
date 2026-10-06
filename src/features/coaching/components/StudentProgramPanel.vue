@@ -127,5 +127,3 @@ const clearDay = (): void => {
     <TemplatePickerDialog v-model:visible="showTemplatePicker" @select="handleTemplateSelect" />
   </div>
 </template>
-
-<style src="../styles/coaching.css"></style>

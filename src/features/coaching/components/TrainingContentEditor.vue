@@ -258,5 +258,3 @@ const removeExercise = (exerciseIndex: number): void => {
     <ExerciseSelectorDrawer v-model:visible="showExerciseSelector" @select="handleAddExercise" />
   </div>
 </template>
-
-<style src="../styles/coaching.css"></style>
