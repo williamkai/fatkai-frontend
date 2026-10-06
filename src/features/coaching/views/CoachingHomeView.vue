@@ -6,7 +6,8 @@ import CoachInvitationPanel from '../components/CoachInvitationPanel.vue'
 import TrainingTemplatePanel from '../components/TrainingTemplatePanel.vue'
 
 const { isCoach, canUseTemplates, applyStatus, isApplying, applyForCoach } = useCoachingAccess()
-const roleTab = ref<RelationshipRole>('coach')
+// 非教練預設落在「我的教練」，否則學員接受邀請後會先看到「成為教練」申請卡
+const roleTab = ref<RelationshipRole>(isCoach.value ? 'coach' : 'trainee')
 const coachTab = ref<'students' | 'invitations' | 'templates'>('students')
 </script>
 

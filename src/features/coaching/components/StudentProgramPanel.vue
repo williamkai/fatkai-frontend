@@ -26,8 +26,10 @@ const selectedWeekday = ref<number>(1)
 const showTemplatePicker = ref(false)
 
 const handleTemplateSelect = async (templateId: number): Promise<void> => {
+  // 載入模板期間使用者可能切換星期；內容要套在點選當下的那一天
+  const weekday = selectedWeekday.value
   const content = await loadTemplateContent(templateId)
-  if (content) setDayContent(selectedWeekday.value, content)
+  if (content) setDayContent(weekday, content)
 }
 
 const clearDay = (): void => {

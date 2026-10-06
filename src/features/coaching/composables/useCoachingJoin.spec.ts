@@ -61,6 +61,9 @@ function mountJoin(token: string | null = 'tok-abc'): {
 const notFoundError = (): AppError =>
   new AppError({ message: '邀請連結無效', code: 'RES_NOT_FOUND', status: 404, handled: false })
 
+const appError = (code: string, status: number): AppError =>
+  new AppError({ message: code, code, status, handled: false })
+
 describe('useCoachingJoin', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -133,6 +136,34 @@ describe('useCoachingJoin', () => {
     expect(state.notFound.value).toBe(true)
     expect(state.preview.value).toBeNull()
     expect(mocks.clearJoinToken).toHaveBeenCalled()
+    unmount()
+  })
+
+  it('預覽回 BIZ_RULE_VIOLATION 代表是自己的邀請：專屬狀態、不顯示載入失敗也不彈錯誤', async () => {
+    mocks.preview.mockRejectedValue(appError('BIZ_RULE_VIOLATION', 400))
+    const { state, unmount } = mountJoin()
+
+    await state.fetchPreview()
+
+    expect(state.isOwnInvitation.value).toBe(true)
+    expect(state.loadFailed.value).toBe(false)
+    expect(mocks.showComposableApiErrorToast).not.toHaveBeenCalled()
+    expect(mocks.clearJoinToken).toHaveBeenCalledTimes(1)
+    unmount()
+  })
+
+  it('接受時回 RES_CONFLICT（同意版本已更新）會重新取得預覽並顯示新內容', async () => {
+    const { state, unmount } = mountJoin()
+    await state.fetchPreview()
+    const updated = { ...previewData, consent_version: 2, consent_items: ['新的同意內容'] }
+    mocks.accept.mockRejectedValue(appError('RES_CONFLICT', 409))
+    mocks.preview.mockResolvedValue({ result: true, data: updated })
+
+    const ok = await state.accept()
+
+    expect(ok).toBe(false)
+    expect(mocks.preview).toHaveBeenCalledTimes(2)
+    expect(state.preview.value?.consent_version).toBe(2)
     unmount()
   })
 })

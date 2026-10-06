@@ -4,6 +4,7 @@ import { createApp } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { SystemModuleCode, UserRole } from '@/core/types'
 import type { TokenPayload, UserInfo } from '@/features/auth/types'
+import { hasPendingJoinToken } from '@/features/coaching/utils/joinToken'
 import { useAuthStore } from './auth'
 
 const mocks = vi.hoisted(() => ({
@@ -15,6 +16,7 @@ vi.mock('@/features/user/composables/userPreferencesSession', () => ({
 }))
 
 const AUTH_STORAGE_KEY = 'william-auth-store'
+const JOIN_TOKEN_STORAGE_KEY = 'coaching:join-token'
 
 function createUser(overrides: Partial<UserInfo> = {}): UserInfo {
   return {
@@ -127,6 +129,16 @@ describe('useAuthStore', () => {
     expect(JSON.parse(localStorage.getItem(AUTH_STORAGE_KEY) ?? 'null') as unknown).toEqual({
       user: persistedUser,
     })
+  })
+
+  it('logout 一併清掉尚未處理的教練邀請 token', () => {
+    const store = useAuthStore(pinia)
+    store.loginSuccess(createTokenPayload())
+    window.sessionStorage.setItem(JOIN_TOKEN_STORAGE_KEY, 'pending-token')
+
+    store.logout()
+
+    expect(hasPendingJoinToken()).toBe(false)
   })
 
   it('logout 清空使用者與偏好 session，並恢復訪客 getter', () => {

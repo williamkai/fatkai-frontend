@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { toTpeCalendarDateYmd } from '@/core/utils/date'
 import { INVITATION_STATUS_LABEL, INVITATION_STATUS_TAG_TYPE } from '../constants'
 import { useCoachInvitations } from '../composables/useCoachInvitations'
 import type { InvitationStatus } from '../types'
@@ -32,7 +33,8 @@ const emptyTitle = computed((): string =>
     : '目前沒有邀請紀錄',
 )
 
-const formatDate = (iso: string): string => iso.slice(0, 10)
+/** 後端回 UTC 瞬時；以臺北曆日顯示，避免 00:00–08:00 建立的紀錄顯示成前一天 */
+const formatDate = (iso: string): string => toTpeCalendarDateYmd(iso)
 
 const showCreate = ref(false)
 const openCreate = (): void => {

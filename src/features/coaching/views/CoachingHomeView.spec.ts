@@ -212,6 +212,74 @@ describe('CoachingHomeView', () => {
     wrapper.unmount()
   })
 
+  it('關係開始日以臺北曆日顯示：UTC 前一日 20:30 是臺北隔日', async () => {
+    mocks.relationships.mockResolvedValue({
+      result: true,
+      data: {
+        items: [
+          {
+            id: 9,
+            my_role: 'coach',
+            is_active: true,
+            counterpart: { user_uuid: 'late', nickname: '深夜學員' },
+            created_at: '2026-10-05T20:30:00Z',
+            ended_at: null,
+            consent_version: 1,
+          },
+        ],
+        total: 1,
+      },
+    })
+    const wrapper = mountHome()
+    await flushPromises()
+
+    expect(wrapper.get('[data-test="relationship-card"]').text()).toContain('2026-10-06 開始')
+    wrapper.unmount()
+  })
+
+  it('邀請的建立日、有效期限與接受日以臺北曆日顯示', async () => {
+    mocks.invitations.mockResolvedValue({
+      result: true,
+      data: {
+        items: [
+          {
+            id: 4,
+            status: 'accepted',
+            consent_version: 1,
+            created_at: '2026-10-05T20:30:00Z',
+            expires_at: '2026-10-12T16:30:00Z',
+            accepted_at: '2026-10-06T17:00:00Z',
+            revoked_at: null,
+            relationship_id: 8,
+          },
+        ],
+        total: 1,
+      },
+    })
+    const wrapper = mountHome()
+    await flushPromises()
+    await selectTab(wrapper, '我的學員')
+    await selectTab(wrapper, '邀請學員')
+
+    const text = wrapper.text()
+    expect(text).toContain('建立日期 2026-10-06')
+    expect(text).toContain('有效期限 2026-10-13')
+    expect(text).toContain('接受日期 2026-10-07')
+    wrapper.unmount()
+  })
+
+  it('非教練預設開啟我的教練，不先顯示成為教練的申請卡', async () => {
+    isCoach.value = false
+    const wrapper = mountHome()
+    await flushPromises()
+
+    expect(wrapper.get('[data-test="coaching-role-tabs"] [aria-selected="true"]').text()).toBe(
+      '我的教練',
+    )
+    expect(mocks.relationships).toHaveBeenLastCalledWith(expect.objectContaining({ as: 'trainee' }))
+    wrapper.unmount()
+  })
+
   it('沒有動作庫權限不載入模板；教練權限移除後不保留教練工具', async () => {
     canUseTemplates.value = false
     const wrapper = mountHome()

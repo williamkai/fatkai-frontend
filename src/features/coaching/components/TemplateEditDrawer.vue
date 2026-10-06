@@ -45,6 +45,7 @@ const content = defineModel<EditableContent>('content', { required: true })
             round
             data-test="template-save"
             :loading="isSaving"
+            :disabled="isLoading"
             @click="emit('save')"
           >
             {{ isEditing ? '儲存變更' : '建立模板' }}

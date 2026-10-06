@@ -8,8 +8,17 @@ const token = consumeJoinToken()
 const router = useRouter()
 const authStore = useAuthStore()
 
-const { preview, accepted, isLoading, isAccepting, notFound, loadFailed, fetchPreview, accept } =
-  useCoachingJoin(token)
+const {
+  preview,
+  accepted,
+  isLoading,
+  isAccepting,
+  notFound,
+  isOwnInvitation,
+  loadFailed,
+  fetchPreview,
+  accept,
+} = useCoachingJoin(token)
 
 const agreed = ref(false)
 
@@ -47,6 +56,14 @@ const goCoaching = (): void => {
       v-if="token === null || notFound"
       title="邀請連結無效"
       description="這個連結可能已被撤銷、過期或已被使用，請跟邀請你的教練重新索取"
+    />
+
+    <BaseEmptyState
+      v-else-if="isOwnInvitation"
+      title="這是你自己發出的邀請"
+      description="邀請連結要交給學員，由學員登入後接受；你無法接受自己發出的邀請"
+      action-label="回到我的教練"
+      @action="goCoaching"
     />
 
     <BaseCard v-else-if="!authStore.isLoggedIn">

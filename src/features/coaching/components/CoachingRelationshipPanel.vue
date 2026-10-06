@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { toTpeCalendarDateYmd } from '@/core/utils/date'
 import { SystemModuleCode } from '@/core/types'
 import type { RelationshipRole } from '../types'
 import { useCoachingRelationships } from '../composables/useCoachingRelationships'
@@ -12,7 +13,8 @@ const router = useRouter()
 const openStudent = (relationshipId: number): void => {
   void router.push({ name: 'CoachingStudent', params: { relationshipId } })
 }
-const formatDate = (iso: string): string => iso.slice(0, 10)
+/** 後端回 UTC 瞬時；以臺北曆日顯示，避免 00:00–08:00 建立的紀錄顯示成前一天 */
+const formatDate = (iso: string): string => toTpeCalendarDateYmd(iso)
 </script>
 
 <template>
