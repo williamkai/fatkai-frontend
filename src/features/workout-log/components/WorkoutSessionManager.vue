@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { formatDateLocal, todayTpeYmd } from '@/core/utils/date'
 
+import type { WorkoutDraft } from '@/features/coaching/types'
 import type { ExerciseItem } from '@/features/exercise-library/types'
 import { unlockRestAlertAudio } from '../utils/restAlertSound'
 import type { CreateWorkoutLogData, WorkoutLogItem, SessionSet } from '../types'
@@ -34,6 +35,7 @@ const {
   removeExercise,
   loadFromLog,
   importFromHistory,
+  importFromCoachDraft,
   startTimer,
   stopTimer,
   resetSession,
@@ -80,6 +82,7 @@ const handleAdjustRestTime = (seconds: number): void => {
 
 const showExerciseSelector = ref(false)
 const showHistorySelector = ref(false)
+const showCoachSelector = ref(false)
 
 watch(
   () => props.visible,
@@ -151,6 +154,11 @@ const handleImportHistory = (log: WorkoutLogItem): void => {
   showHistorySelector.value = false
 }
 
+const handleImportCoachDraft = (draft: WorkoutDraft): void => {
+  importFromCoachDraft(draft)
+  showCoachSelector.value = false
+}
+
 const handleSubmit = (): void => {
   const payload = preparePayload()
   if (!payload) return
@@ -220,28 +228,38 @@ const handleClose = (): void => emit('update:visible', false)
           @remove-set="(setIdx: number) => removeSet(index, setIdx)"
         />
 
-        <div v-if="activeExercises.length === 0" class="py-12 text-center text-gray-400">
+        <div v-if="activeExercises.length === 0" class="py-8 text-center text-gray-400">
           <div class="text-4xl mb-2 opacity-30">🏋️</div>
           <p>尚未加入任何動作</p>
           <p v-if="mode === 'live'" class="text-xs mt-2 opacity-60">計時中...</p>
         </div>
 
-        <div class="grid grid-cols-2 gap-3">
+        <div class="grid grid-cols-3 gap-2 sm:gap-3">
           <button
             type="button"
             @click="showHistorySelector = true"
-            class="py-4 rounded-2xl bg-indigo-50 dark:bg-indigo-900/20 border-2 border-indigo-100 dark:border-indigo-900/50 text-indigo-600 dark:text-indigo-400 font-bold hover:bg-indigo-100 dark:hover:bg-indigo-900/40 transition-all flex items-center justify-center gap-2 active:scale-[0.98]"
+            class="min-w-0 px-1 py-3 sm:py-4 text-xs sm:text-base whitespace-nowrap rounded-2xl bg-indigo-50 dark:bg-indigo-900/20 border-2 border-indigo-100 dark:border-indigo-900/50 text-indigo-600 dark:text-indigo-400 font-bold hover:bg-indigo-100 dark:hover:bg-indigo-900/40 transition-all flex items-center justify-center gap-1 sm:gap-2 active:scale-[0.98]"
           >
-            <el-icon><i-ep-download /></el-icon>
+            <el-icon class="shrink-0"><i-ep-download /></el-icon>
             <span>匯入紀錄</span>
           </button>
 
           <button
             type="button"
-            @click="showExerciseSelector = true"
-            class="py-4 rounded-2xl bg-gray-100 dark:bg-zinc-800 border-2 border-gray-200 dark:border-zinc-700 text-gray-600 dark:text-gray-300 font-bold hover:bg-gray-200 dark:hover:bg-zinc-700/80 transition-all flex items-center justify-center gap-2 active:scale-[0.98]"
+            data-test="open-coach-selector"
+            @click="showCoachSelector = true"
+            class="min-w-0 px-1 py-3 sm:py-4 text-xs sm:text-base whitespace-nowrap rounded-2xl bg-orange-50 dark:bg-orange-900/20 border-2 border-orange-100 dark:border-orange-900/50 text-orange-600 dark:text-orange-400 font-bold hover:bg-orange-100 dark:hover:bg-orange-900/40 transition-all flex items-center justify-center gap-1 sm:gap-2 active:scale-[0.98]"
           >
-            <el-icon><i-ep-plus /></el-icon>
+            <el-icon class="shrink-0"><i-ep-notebook /></el-icon>
+            <span>教練課表</span>
+          </button>
+
+          <button
+            type="button"
+            @click="showExerciseSelector = true"
+            class="min-w-0 px-1 py-3 sm:py-4 text-xs sm:text-base whitespace-nowrap rounded-2xl bg-gray-100 dark:bg-zinc-800 border-2 border-gray-200 dark:border-zinc-700 text-gray-600 dark:text-gray-300 font-bold hover:bg-gray-200 dark:hover:bg-zinc-700/80 transition-all flex items-center justify-center gap-1 sm:gap-2 active:scale-[0.98]"
+          >
+            <el-icon class="shrink-0"><i-ep-plus /></el-icon>
             <span>新增動作</span>
           </button>
         </div>
@@ -295,6 +313,7 @@ const handleClose = (): void => emit('update:visible', false)
 
       <ExerciseSelectorDrawer v-model:visible="showExerciseSelector" @select="handleAddExercise" />
       <WorkoutHistorySelector v-model:visible="showHistorySelector" @select="handleImportHistory" />
+      <CoachTrainingSelector v-model:visible="showCoachSelector" @select="handleImportCoachDraft" />
     </div>
   </el-drawer>
 </template>

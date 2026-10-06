@@ -52,7 +52,7 @@ const clearKeyword = (): void => {
       class="bg-white/80 dark:bg-zinc-800/80 backdrop-blur-md rounded-4xl p-2 shadow-sm border border-gray-100 dark:border-zinc-700/50"
     >
       <div class="flex flex-col md:flex-row gap-2">
-        <div class="flex-1 group relative">
+        <div class="min-w-0 flex-1 group relative">
           <div
             class="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-indigo-500 transition-colors"
           >
@@ -107,16 +107,18 @@ const clearKeyword = (): void => {
             type="button"
             aria-label="上一個訓練日期區間"
             @click="emit('navigate', -1)"
-            class="w-10 h-10 flex items-center justify-center rounded-xl bg-white dark:bg-zinc-800 text-gray-400 hover:text-indigo-600 shadow-sm active:scale-95 transition-all"
+            class="shrink-0 w-10 h-10 flex items-center justify-center rounded-xl bg-white dark:bg-zinc-800 text-gray-400 hover:text-indigo-600 shadow-sm active:scale-95 transition-all"
           >
             <el-icon><i-ep-arrow-left /></el-icon>
           </button>
 
-          <div class="flex flex-col items-center">
+          <div class="min-w-0 flex flex-col items-center px-1 text-center">
             <span class="text-[9px] text-gray-400 font-black uppercase tracking-[0.2em] mb-0.5"
               >Time Range</span
             >
-            <span class="font-mono font-black text-gray-700 dark:text-gray-300 text-xs md:text-sm">
+            <span
+              class="break-words font-mono font-black text-gray-700 dark:text-gray-300 text-[10px] sm:text-xs md:text-sm"
+            >
               {{ displayDateRange }}
             </span>
           </div>
@@ -125,7 +127,7 @@ const clearKeyword = (): void => {
             type="button"
             aria-label="下一個訓練日期區間"
             @click="emit('navigate', 1)"
-            class="w-10 h-10 flex items-center justify-center rounded-xl bg-white dark:bg-zinc-800 text-gray-400 hover:text-indigo-600 shadow-sm active:scale-95 transition-all"
+            class="shrink-0 w-10 h-10 flex items-center justify-center rounded-xl bg-white dark:bg-zinc-800 text-gray-400 hover:text-indigo-600 shadow-sm active:scale-95 transition-all"
           >
             <el-icon><i-ep-arrow-right /></el-icon>
           </button>

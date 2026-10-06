@@ -21,6 +21,7 @@ const canViewInsights = computed(
     authStore.hasModule(SystemModuleCode.BODY_METRIC) &&
     authStore.hasModule(SystemModuleCode.DIET_LOG),
 )
+const canViewWeightTrend = computed(() => authStore.hasModule(SystemModuleCode.BODY_METRIC))
 
 const {
   filters,
@@ -77,6 +78,19 @@ const {
   resetFilters: insightsResetFilters,
 } = useAnalyticsInsights()
 
+const {
+  filters: weightTrendFilters,
+  data: weightTrendData,
+  isLoading: weightTrendIsLoading,
+  hasPendingFilterChange: weightTrendHasPendingFilterChange,
+  hasData: weightTrendHasData,
+  hasFetched: weightTrendHasFetched,
+  fetchData: weightTrendFetchData,
+  updateFilters: weightTrendUpdateFilters,
+  applyPresetDays: weightTrendApplyPresetDays,
+  resetFilters: weightTrendResetFilters,
+} = useAnalyticsWeightTrend()
+
 const dietMonthChartMode = ref<DietMonthChartMode>('calories')
 
 const dietSelectedMonthBucket = computed((): DietAnalyticsMonthBucket | null => {
@@ -90,6 +104,7 @@ const tabButtons = computed<Array<{ key: AnalyticsDataTab; label: string; enable
     { key: 'workout', label: '健身分析', enabled: canViewWorkoutCard.value },
     { key: 'diet', label: '飲食分析', enabled: canViewDietCard.value },
     { key: 'insights', label: '綜合分析', enabled: canViewInsights.value },
+    { key: 'weightTrend', label: '體重趨勢', enabled: canViewWeightTrend.value },
   ],
 )
 
@@ -117,6 +132,9 @@ watch(
     if (tab === 'insights' && canViewInsights.value && !insightsHasFetched.value) {
       void insightsFetchData()
     }
+    if (tab === 'weightTrend' && canViewWeightTrend.value && !weightTrendHasFetched.value) {
+      void weightTrendFetchData()
+    }
   },
   { immediate: true },
 )
@@ -126,7 +144,7 @@ watch(
   <div class="max-w-6xl mx-auto space-y-5 pb-24">
     <BasePageHeader
       title="統計分析"
-      subtitle="健身、飲食與綜合熱量平衡"
+      subtitle="健身、飲食、綜合熱量平衡與體重趨勢"
       icon="/images/analytics/datagovernance.png"
       theme="indigo"
       layout="center"
@@ -398,6 +416,32 @@ watch(
           </div>
         </div>
       </template>
+    </template>
+
+    <template v-else-if="activeTab === 'weightTrend'">
+      <BaseCard v-if="!canViewWeightTrend">
+        <BaseEmptyState
+          icon="🔒"
+          title="尚未開通體重趨勢"
+          description="需要開通體態紀錄模組，才能檢視體重趨勢。"
+        />
+      </BaseCard>
+
+      <WeightTrendPanel
+        v-else
+        :start-date="weightTrendFilters.startDate"
+        :end-date="weightTrendFilters.endDate"
+        :data="weightTrendData"
+        :is-loading="weightTrendIsLoading"
+        :has-pending-filter-change="weightTrendHasPendingFilterChange"
+        :has-data="weightTrendHasData"
+        :has-fetched="weightTrendHasFetched"
+        @update:start-date="weightTrendUpdateFilters({ startDate: $event })"
+        @update:end-date="weightTrendUpdateFilters({ endDate: $event })"
+        @preset="weightTrendApplyPresetDays"
+        @search="weightTrendFetchData"
+        @reset="weightTrendResetFilters"
+      />
     </template>
   </div>
 </template>

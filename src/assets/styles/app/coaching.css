@@ -1,0 +1,125 @@
+/* Feature-local surfaces also apply to overlays teleported to body. */
+.coaching-drawer,
+.coaching-dialog,
+.coaching-editor,
+.coaching-panel {
+  --coaching-surface: #ffffff;
+  --coaching-muted: #f9fafb;
+  --coaching-border: #e5e7eb;
+  --coaching-text: #111827;
+  --coaching-secondary: #6b7280;
+  --el-mask-color: rgb(249 250 251 / 85%);
+  color: var(--coaching-text);
+}
+
+.dark .coaching-drawer,
+.dark .coaching-dialog,
+.dark .coaching-editor,
+.dark .coaching-panel {
+  --coaching-surface: var(--ui-zinc-900);
+  --coaching-muted: #09090b;
+  --coaching-border: var(--ui-zinc-700);
+  --coaching-text: var(--ui-zinc-100);
+  --coaching-secondary: var(--ui-zinc-400);
+  --el-mask-color: rgb(9 9 11 / 85%);
+}
+
+.coaching-drawer.el-drawer {
+  background: var(--coaching-surface);
+  color: var(--coaching-text);
+}
+
+/* Dialog background is owned by .app-custom-dialog (same surface values, !important). */
+.coaching-dialog.el-dialog {
+  color: var(--coaching-text);
+}
+
+.coaching-drawer .el-drawer__header {
+  margin-bottom: 0;
+  padding: 24px 20px 20px;
+  border-bottom: 1px solid var(--coaching-border);
+  color: var(--coaching-text);
+}
+
+.coaching-drawer .el-drawer__title {
+  font-size: 1.125rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.coaching-drawer .el-drawer__close-btn,
+.coaching-dialog .el-dialog__headerbtn {
+  color: var(--coaching-secondary);
+}
+
+.coaching-drawer .el-drawer__body {
+  padding: 20px 16px;
+  background: var(--coaching-muted);
+}
+
+.coaching-drawer .el-drawer__footer {
+  padding: 16px 20px max(16px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--coaching-border);
+  background: var(--coaching-surface);
+}
+
+/* Input/textarea backgrounds come from element-plus defaults (light) and global form.css (dark). */
+.coaching-editor .el-input__count,
+.coaching-editor .el-input__count-inner,
+.coaching-editor .el-textarea .el-input__count {
+  background-color: var(--coaching-surface);
+  color: var(--coaching-text);
+}
+
+.coaching-editor .el-textarea__inner {
+  color: var(--coaching-text);
+}
+
+.coaching-editor .el-input__inner {
+  color: var(--coaching-text);
+}
+
+.coaching-editor .el-input-number {
+  width: 100%;
+  min-width: 0;
+}
+
+.coaching-editor .el-input-number .el-input__inner {
+  text-align: center;
+}
+
+.coaching-editor .el-input-number__increase,
+.coaching-editor .el-input-number__decrease {
+  background: var(--coaching-surface);
+  border-color: var(--coaching-border);
+  color: var(--coaching-secondary);
+}
+
+.coaching-editor .el-input-number__increase:hover,
+.coaching-editor .el-input-number__decrease:hover {
+  color: var(--ui-indigo-500);
+}
+
+.coaching-editor .el-button + .el-button {
+  margin-left: 0;
+}
+
+/* Template and override cards share one responsive action layout. */
+.coaching-action-card .coaching-card-actions {
+  position: static;
+  opacity: 1;
+  transform: none;
+}
+
+@media (min-width: 768px) and (hover: hover) and (pointer: fine) {
+  .coaching-action-card .coaching-card-actions {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .coaching-action-card:hover .coaching-card-actions,
+  .coaching-action-card:focus-within .coaching-card-actions {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}

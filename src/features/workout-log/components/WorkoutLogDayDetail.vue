@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import { formatWorkoutDurationLine } from '../composables/workoutDuration'
-import { formatWorkoutSetLine, groupSetsByExercise } from '../composables/workoutSetDisplay'
+import {
+  formatWorkoutSetLine,
+  getWorkoutExerciseIcon,
+  groupSetsByExercise,
+} from '../composables/workoutSetDisplay'
+import { isIconImageUrlString } from '@/core/utils/iconDisplay'
 import type { WorkoutLogItem } from '../types'
 
 const props = defineProps<{
@@ -129,12 +134,55 @@ const getExerciseCount = (log: WorkoutLogItem): number => {
           <div v-if="log.sets.length === 0" class="mt-2 text-xs text-gray-400">尚無組數紀錄</div>
 
           <div v-else class="mt-2 space-y-3">
-            <div v-for="group in groupSetsByExercise(log.sets)" :key="group.exerciseId">
-              <p class="text-xs font-bold text-gray-700 dark:text-zinc-300">
-                {{ group.name }}
-                <span v-if="group.part" class="font-normal text-gray-400">· {{ group.part }}</span>
-              </p>
-              <div class="mt-1 flex flex-wrap gap-1.5">
+            <div
+              v-for="group in groupSetsByExercise(log.sets)"
+              :key="group.exerciseId"
+              class="overflow-hidden rounded-2xl border border-gray-100 bg-white dark:border-zinc-700 dark:bg-zinc-900/40"
+            >
+              <div
+                class="flex items-center gap-3 border-b border-gray-100 bg-indigo-50/30 p-3 dark:border-zinc-700 dark:bg-indigo-950/20"
+              >
+                <div
+                  class="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white text-2xl dark:bg-zinc-800"
+                >
+                  <el-image
+                    v-if="isIconImageUrlString(getWorkoutExerciseIcon(group))"
+                    :src="getWorkoutExerciseIcon(group)"
+                    :preview-src-list="[getWorkoutExerciseIcon(group)]"
+                    preview-teleported
+                    loading="lazy"
+                    decoding="async"
+                    fit="contain"
+                    :alt="group.name"
+                    class="h-full w-full p-1"
+                  >
+                    <template #placeholder
+                      ><span
+                        class="block h-full w-full animate-pulse bg-indigo-100 dark:bg-indigo-900/40"
+                    /></template>
+                    <template #error
+                      ><span class="flex h-full w-full items-center justify-center"
+                        >💪</span
+                      ></template
+                    >
+                  </el-image>
+                  <span v-else>{{ getWorkoutExerciseIcon(group) }}</span>
+                </div>
+                <div class="min-w-0">
+                  <p class="break-words text-sm font-bold text-gray-700 dark:text-zinc-200">
+                    {{ group.name }}
+                  </p>
+                  <div class="mt-1 flex flex-wrap items-center gap-2 text-xs">
+                    <span
+                      v-if="group.part"
+                      class="rounded-lg bg-indigo-100 px-2 py-0.5 font-bold text-indigo-600 dark:bg-indigo-950 dark:text-indigo-300"
+                      >{{ group.part }}</span
+                    >
+                    <span class="text-gray-400">{{ group.sets.length }} 組</span>
+                  </div>
+                </div>
+              </div>
+              <div class="flex flex-wrap gap-1.5 p-3">
                 <span
                   v-for="set in group.sets"
                   :key="set.id"

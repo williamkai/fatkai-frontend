@@ -1,13 +1,13 @@
 {
   "name": "williamkai-vue-frontend",
-  "version": "0.41.0",
+  "version": "0.42.0",
   "private": true,
   "type": "module",
   "scripts": {
     "predev": "npm run sync:vditor-assets",
     "prebuild": "npm run sync:vditor-assets",
     "dev": "vite",
-    "build": "npm run type-check && npm run build-only",
+    "build": "npm run build-only && npm run type-check",
     "sync:vditor-assets": "node scripts/syncVditorAssets.mjs",
     "diagrams:deps": "node scripts/genDependencyDiagrams.mjs",
     "gen:api-types": "openapi-typescript --output src/core/types/generated/openapi.d.ts",

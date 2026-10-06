@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { createWorkoutSet } from '../test/fixtures'
-import { formatWorkoutSetLine, groupSetsByExercise } from './workoutSetDisplay'
+import {
+  formatWorkoutSetLine,
+  getWorkoutExerciseIcon,
+  groupSetsByExercise,
+} from './workoutSetDisplay'
+import { resolveApiUrl } from '@/core/utils/url'
 
 describe('workoutSetDisplay', () => {
   it('格式化重量、次數與可選 RPE，並保留合法零值', () => {
@@ -37,5 +42,25 @@ describe('workoutSetDisplay', () => {
       name: '未知動作',
       part: null,
     })
+  })
+
+  it('線上動作圖片解析 API 路徑，同組較後的圖片資訊也能補齊', () => {
+    const groups = groupSetsByExercise([
+      createWorkoutSet({ id: 1, set_order: 1, exercise_image_url: null }),
+      createWorkoutSet({ id: 2, set_order: 2, exercise_image_url: '/v1/files/public/squat.png' }),
+    ])
+    const group = groups[0]
+    if (!group) throw new Error('Missing exercise group')
+    expect(group.imageUrl).toBe('/v1/files/public/squat.png')
+    expect(getWorkoutExerciseIcon(group)).toBe(resolveApiUrl('/v1/files/public/squat.png'))
+  })
+
+  it('離線與舊紀錄沒有圖片時，使用本地部位圖示且不拼接 API 網域', () => {
+    const group = groupSetsByExercise([
+      createWorkoutSet({ exercise_part: '腿', exercise_image_url: undefined }),
+    ])[0]
+    if (!group) throw new Error('Missing exercise group')
+    expect(group.imageUrl).toBeNull()
+    expect(getWorkoutExerciseIcon(group)).toBe('/images/library/exercise/legs-2.png')
   })
 })

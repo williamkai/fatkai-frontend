@@ -1,0 +1,19 @@
+/* =============================================
+   Element Plus：Pagination（background 樣式的明暗色）
+   所有 <el-pagination background> 與 BasePagination 共用；
+   active 頁碼顏色由 BasePagination 的 theme 另行決定。
+   ============================================= */
+.el-pagination.is-background .btn-prev,
+.el-pagination.is-background .btn-next,
+.el-pagination.is-background .el-pager li:not(.is-active) {
+  background-color: #ffffff !important;
+  border: 1px solid var(--ui-zinc-200) !important;
+}
+
+.dark .el-pagination.is-background .btn-prev,
+.dark .el-pagination.is-background .btn-next,
+.dark .el-pagination.is-background .el-pager li:not(.is-active) {
+  background-color: var(--ui-zinc-800) !important;
+  border-color: var(--ui-zinc-700) !important;
+  color: var(--ui-zinc-400) !important;
+}

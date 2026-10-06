@@ -27,6 +27,7 @@ export const MODULE_NAME_MAP: Record<SystemModuleCode, string> = {
   [SystemModuleCode.CHAT]: '聊天室建立模組',
   [SystemModuleCode.DATE_INVITE]: '約會邀請模組',
   [SystemModuleCode.IMAGE_TOON]: '圖片轉換模組',
+  [SystemModuleCode.FITNESS_COACHING]: '教練工具模組',
 }
 
 /**

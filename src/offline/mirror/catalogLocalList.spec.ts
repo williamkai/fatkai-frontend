@@ -44,8 +44,8 @@ function sort(overrides: Partial<CatalogLocalSortOptions<Item>> = {}): string[] 
 }
 
 describe('sortCatalogLocalList（對齊後端 apply_order）', () => {
-  it('預設：我的優先，其餘 updated_at 新到舊，同時間以伺服器 id 由大到小', () => {
-    expect(sort()).toEqual(['我的炸雞', '雞湯', '雞', '炸雞'])
+  it('預設：我的 > 他人 > 系統內建（creatorId 為 null），同層 updated_at 新到舊，同時間以伺服器 id 由大到小', () => {
+    expect(sort()).toEqual(['我的炸雞', '雞', '炸雞', '雞湯'])
   })
 
   it('mine_first=false：不置頂，全部依 updated_at', () => {
@@ -57,12 +57,12 @@ describe('sortCatalogLocalList（對齊後端 apply_order）', () => {
     expect(sort({ scope: 'unused_public' })).toEqual(['雞湯', '雞', '炸雞', '我的炸雞'])
   })
 
-  it('預設排序且有關鍵字：完全符合 > 開頭符合 > 包含，放在我的優先之後', () => {
+  it('預設排序且有關鍵字：完全符合 > 開頭符合 > 包含，放在我的優先之後；系統內建仍排最後', () => {
     expect(sort({ loadedKeyword: '雞', enableRelevance: true })).toEqual([
       '我的炸雞',
       '雞',
-      '雞湯',
       '炸雞',
+      '雞湯',
     ])
   })
 

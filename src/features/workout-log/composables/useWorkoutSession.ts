@@ -1,15 +1,20 @@
 import type { ComputedRef, Ref } from 'vue'
 
-import { WORKOUT_SETS_MAX_PER_SESSION } from '@/features/workout-log/constants'
+import {
+  WORKOUT_NOTE_MAX_LENGTH,
+  WORKOUT_SETS_MAX_PER_SESSION,
+} from '@/features/workout-log/constants'
 import {
   encodeDateToApiIsoUtc,
   encodeLocalYmdAndTimeToApiIsoUtc,
   resolveManualEndDateYmd,
 } from '@/core/utils/date'
 import { useExerciseCatalogSync } from '@/features/exercise-library/composables/useExerciseCatalogSync'
+import type { WorkoutDraft } from '@/features/coaching/types'
 import type { ExerciseItem } from '@/features/exercise-library/types'
 import type { CreateWorkoutLogData, SessionExerciseItem, WorkoutLogItem } from '../types'
 import { normalizeRpe } from '../utils/normalizeRpe'
+import { buildCoachRestNoteLines } from '../utils/coachRestNote'
 
 function countSessionSets(exercises: SessionExerciseItem[]): number {
   return exercises.reduce((sum, ex) => sum + ex.sets.length, 0)
@@ -33,6 +38,7 @@ export interface UseWorkoutSessionReturn {
   removeExercise: (index: number) => void
   loadFromLog: (log: WorkoutLogItem, isImport?: boolean) => Promise<void>
   importFromHistory: (log: WorkoutLogItem) => Promise<void>
+  importFromCoachDraft: (draft: WorkoutDraft) => void
   startTimer: () => void
   stopTimer: () => void
   resetSession: () => void
@@ -213,6 +219,61 @@ export function useWorkoutSession(): UseWorkoutSessionReturn {
     ElMessage.success('歷史課表匯入成功')
   }
 
+  /**
+   * 教練課表是「目標」不是成果：只預填動作、組數與目標重量／次數／RPE，組間休息歸零（比照歷史匯入），
+   * 建議組休寫入學員備註，其他教練備註不自動寫入。追加到現有動作後面，可混合多份；動作 id 為 Public Exercise，
+   * 儲存時由後端既有 Fork 規則處理。
+   */
+  const importFromCoachDraft = (draft: WorkoutDraft): void => {
+    if (totalSetCount.value + draft.sets.length > WORKOUT_SETS_MAX_PER_SESSION) {
+      ElMessage.warning(`單次訓練最多 ${WORKOUT_SETS_MAX_PER_SESSION} 組，匯入後將超過上限`)
+      return
+    }
+    const existingLines = new Set(note.value.split('\n'))
+    const restLines = buildCoachRestNoteLines(draft.sets).filter((line) => !existingLines.has(line))
+    const mergedNote = [note.value, ...restLines].filter((line) => line !== '').join('\n')
+    if ([...mergedNote].length > WORKOUT_NOTE_MAX_LENGTH) {
+      ElMessage.warning(`匯入後備註將超過 ${WORKOUT_NOTE_MAX_LENGTH} 字，請先縮短備註再匯入`)
+      return
+    }
+    if (draft.title && (title.value === '日常訓練' || title.value === '')) {
+      title.value = draft.title
+    }
+
+    const groups = new Map<number, SessionExerciseItem>()
+    draft.sets.forEach((set) => {
+      let group = groups.get(set.exercise_id)
+      if (!group) {
+        group = {
+          _tempId: nextTempId(),
+          exercise_id: set.exercise_id,
+          name: set.exercise_name,
+          part: set.exercise_part ?? '',
+          image_url: set.exercise_image_url,
+          sets: [],
+        }
+        groups.set(set.exercise_id, group)
+      }
+      group.sets.push({
+        _tempId: nextTempId(),
+        exercise_id: set.exercise_id,
+        weight: set.weight ?? 0,
+        reps: set.reps,
+        rpe: set.rpe ?? 8,
+        rest_seconds: 0,
+      })
+    })
+    activeExercises.value.push(...groups.values())
+    note.value = mergedNote
+
+    if (draft.unavailable_exercises.length > 0) {
+      ElMessage.warning(
+        `已略過不可用的動作：${draft.unavailable_exercises.join('、')}，請自行重新選擇`,
+      )
+    }
+    ElMessage.success('教練課表匯入成功')
+  }
+
   const syncLiveDurationFromWallClock = (): void => {
     if (!liveStartTime.value) {
       liveDuration.value = 0
@@ -335,6 +396,7 @@ export function useWorkoutSession(): UseWorkoutSessionReturn {
     removeExercise,
     loadFromLog,
     importFromHistory,
+    importFromCoachDraft,
     startTimer,
     stopTimer,
     resetSession,

@@ -4,6 +4,7 @@
  */
 import { ROLE_NAME_MAP } from '@/config/modules'
 import { SystemModuleCode, UserRole } from '@/core/types'
+import { clearJoinToken } from '@/features/coaching/utils/joinToken'
 import { clearPreferencesSession } from '@/features/user/composables/userPreferencesSession'
 
 import type { TokenPayload, UserInfo } from '@/features/auth/types'
@@ -56,6 +57,8 @@ export const useAuthStore = defineStore(
     const logout = () => {
       user.value = null
       clearPreferencesSession()
+      // 未處理的教練邀請 token 屬於上一個登入狀態，登出後不再帶到下一次登入
+      clearJoinToken()
     }
 
     /** 將後端當下身分／模組併入 session（例如 GET /v1/users/me 成功後），不中斷登入狀態 */

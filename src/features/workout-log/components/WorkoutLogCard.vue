@@ -1,7 +1,13 @@
 <script setup lang="ts">
 import type { WorkoutLogItem } from '../types'
+import { isIconImageUrlString } from '@/core/utils/iconDisplay'
+import {
+  getWorkoutExerciseIcon,
+  groupSetsByExercise,
+  type WorkoutExerciseGroup,
+} from '../composables/workoutSetDisplay'
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     log: WorkoutLogItem
     /** 匯入歷史等唯讀情境可關閉刪除鍵，避免渲染出無作用的按鈕 */
@@ -11,6 +17,8 @@ withDefaults(
     showDelete: true,
   },
 )
+
+const exercises = computed<WorkoutExerciseGroup[]>(() => groupSetsByExercise(props.log.sets))
 
 const emit = defineEmits<{
   (e: 'click'): void
@@ -38,7 +46,7 @@ const emit = defineEmits<{
 
       <div class="mt-1 flex justify-between items-end">
         <div class="text-xs text-gray-400">
-          <p>{{ log.sets.length }} Sets</p>
+          <p>{{ exercises.length }} 動作 · {{ log.sets.length }} 組</p>
         </div>
 
         <button
@@ -51,6 +59,37 @@ const emit = defineEmits<{
         >
           <el-icon><i-ep-delete /></el-icon>
         </button>
+      </div>
+
+      <div v-if="exercises.length" class="mt-2 flex flex-wrap gap-1.5">
+        <div
+          v-for="exercise in exercises.slice(0, 3)"
+          :key="exercise.exerciseId"
+          class="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-indigo-50 text-lg dark:bg-indigo-950/40"
+        >
+          <el-image
+            v-if="isIconImageUrlString(getWorkoutExerciseIcon(exercise))"
+            :src="getWorkoutExerciseIcon(exercise)"
+            loading="lazy"
+            decoding="async"
+            fit="contain"
+            alt=""
+            class="h-full w-full p-0.5"
+          >
+            <template #placeholder
+              ><span class="block h-full w-full animate-pulse bg-indigo-100 dark:bg-indigo-900/40"
+            /></template>
+            <template #error
+              ><span class="flex h-full w-full items-center justify-center">💪</span></template
+            >
+          </el-image>
+          <span v-else>{{ getWorkoutExerciseIcon(exercise) }}</span>
+        </div>
+        <span
+          v-if="exercises.length > 3"
+          class="flex h-8 items-center text-[10px] font-bold text-gray-400"
+          >+{{ exercises.length - 3 }}</span
+        >
       </div>
     </div>
   </div>

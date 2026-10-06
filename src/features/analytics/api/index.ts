@@ -8,6 +8,8 @@ import type {
   DietAnalyticsResponse,
   EnergyBalanceInsightsParams,
   EnergyBalanceInsightsResponse,
+  WeightTrendParams,
+  WeightTrendResponse,
 } from '../types'
 
 export const analyticsAPI = {
@@ -27,5 +29,8 @@ export const analyticsAPI = {
   },
   getEnergyBalanceInsights: (params: EnergyBalanceInsightsParams) => {
     return request.get<EnergyBalanceInsightsResponse>('/v1/insights/energy-balance', { params })
+  },
+  getWeightTrend: (params: WeightTrendParams) => {
+    return request.get<WeightTrendResponse>('/v1/body-metrics/trend', { params })
   },
 }

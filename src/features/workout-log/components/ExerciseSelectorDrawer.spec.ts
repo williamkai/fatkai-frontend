@@ -96,9 +96,9 @@ function createState(
   }
 }
 
-function mountDrawer(visible = false): ReturnType<typeof mount> {
+function mountDrawer(visible = false, publicOnly = false): ReturnType<typeof mount> {
   return mount(ExerciseSelectorDrawer, {
-    props: { visible },
+    props: { visible, publicOnly },
     global: {
       stubs: {
         BaseListItem: ListItemStub,
@@ -135,6 +135,12 @@ describe('ExerciseSelectorDrawer', () => {
 
     await wrapper.get('[data-test="page"]').trigger('click')
     expect(mocks.changePage).toHaveBeenCalledWith(2)
+  })
+
+  it('publicOnly 時仍保留自訂新增入口與表單', () => {
+    const wrapper = mountDrawer(true, true)
+    expect(wrapper.text()).toContain('自定義')
+    expect(wrapper.find('[data-test="submit-form"]').exists()).toBe(true)
   })
 
   it('不顯示切換動作範圍的按鈕：新增到訓練任務一律鎖定智慧範圍', () => {

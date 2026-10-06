@@ -22,6 +22,7 @@
 | 飲食紀錄／健身紀錄離線讀寫，含 Fork 邏輯                   | 🟢 完成並已接上畫面                   | `useDietLog.ts` / `useDietLogManagerFlow.ts` / `useWorkoutLog.ts` 同上                                                                                |
 | 記帳理財本機模式（隱私）                                   | 🟢 完成並已接上畫面                   | 三態控制，見 4.5                                                                                                                                      |
 | 統計分析（本機計算）                                       | 🟢 完成                               | `analytics/offline/insightsCompute.ts` 等，逐函式對照後端 use case，本地優先裝置不必打 API                                                            |
+| 體重趨勢（本機計算）                                       | 🟢 完成                               | `analytics/offline/weightTrendCompute.ts`，逐函式對照後端 `weight_trend.py`／`get_weight_trend.py`；只依賴體態鏡像，本地優先裝置不打 API              |
 | 離線韌性（斷線降級、恢復後補同步）                         | 🟢 完成，**僅限 PWA standalone 裝置** | 全模組統一由 `syncOrchestrator.ts` + `useAppBootstrapSync.ts` 觸發；一般瀏覽器分頁斷線時直接讓 API 呼叫失敗顯示錯誤，不降級寫本地，見「三、架構總覽」 |
 | 「網路正常但伺服器掛了」的降級（跟純粹斷線是兩種不同情境） | 🟢 完成，**僅限 PWA standalone 裝置** | `stores/serverAvailability.ts` 全站共用訊號，體態/飲食/健身三個模組的建立/更新/刪除一致處理，見「三、架構總覽」與「五、伺服器不可用降級」             |
 | 效能（本機資料不重打 API）                                 | 🟢 完成                               | `shouldReadLocalMirror` 為真時，畫面一律讀 Dexie 本地鏡像，不打 API                                                                                   |
@@ -98,6 +99,17 @@
 ### 4.6 統計分析（本機計算）
 
 `analytics/offline/insightsCompute.ts` 逐函式對照後端 `app/use_cases/insights/get_energy_balance_insights.py`（LOCF 快照、兩段式錨定推估體重、TDEE 校正信心分級、goal_progress／verdict 規則）；`diet-log/offline` 另有 `analyticsCompute`／`dashboardCompute` 對齊後端飲食分析與日報表。`useAnalyticsInsights`／`useAnalyticsWorkout`／`useAnalyticsDiet` 已接上本機分流，相關模組皆可讀本地時直接算，不呼叫線上 API。
+
+### 4.6.1 體重趨勢（本機計算）
+
+`analytics/offline/weightTrendCompute.ts` 對照後端 `app/features/health/utils/weight_trend.py`（7 日平均、EWMA、回歸速度、分類、停滯、波動、週統計、ETA）與 `app/use_cases/health/get_weight_trend.py`（組裝與四捨五入）。`useAnalyticsWeightTrend` 在體態模組 `shouldReadLocalMirror` 為真時由 `bodyMetricMirror` 本機算，否則打 `GET /v1/body-metrics/trend`；兩條路徑輸出同一形狀，元件不分辨來源。
+
+- **以後端為準，前端用測試對齊**：`test/weightTrendGolden.json` 是用後端 `GetWeightTrendUseCase` 實際跑出的輸入／輸出，`weightTrendCompute.spec.ts` 逐筆比對（含 EWMA 落在 .xx5 的捨入邊界）。**後端改 `weight_trend.py` 的常數或規則時，必須重新產生這份黃金資料並同步前端常數**，否則本機與線上結果會分歧。
+- **數值**：後端 Decimal、前端 number；輸出與門檻比較前先捨入 10 位去浮點雜訊，最後用 `roundHalfUp` 到 2 位。
+- **序列範圍**：後端只撈 `[start − 28 天, end]` 建序列（EWMA 從該區間第一筆起遞推），本機用同一範圍，不看更早資料。
+- **同日多列**：後端每日一筆（唯一索引）。本機鏡像可能同日兩列（離線補登撞到伺服器已有紀錄，推送 409 變 `conflict`），取已在伺服器的列（`serverId` 非 null），再比 `localRevision`；`pending_delete` 排除。
+- **鏡像完整性**：結果只在第一次完整 pull 完成後才與線上一致；第一次同步未跑完前，鏡像可能缺較早紀錄。
+- **目標體重**：取 `profileSnapshot.targetWeightKg`，第一版不支援畫面覆寫。
 
 ### 4.7 統一設定介面（`SyncSettingsForm.vue`）
 

@@ -11,9 +11,14 @@ const exerciseListIcon = (ex: ExerciseItem) =>
   ex.image_url ? resolveApiUrl(ex.image_url) : resolveExercisePartIcon(ex.part)
 const exerciseListIconIsImage = (ex: ExerciseItem) => isIconImageUrlString(exerciseListIcon(ex))
 
-const props = defineProps<{
-  visible: boolean
-}>()
+const props = withDefaults(
+  defineProps<{
+    visible: boolean
+    /** 只列公開動作（教練課表／模板只能引用公開動作）；自訂新增照常可用，新建動作會連同公開根項目一起建立 */
+    publicOnly?: boolean
+  }>(),
+  { publicOnly: false },
+)
 
 const emit = defineEmits<{
   (e: 'update:visible', val: boolean): void
@@ -34,7 +39,9 @@ const {
   onKeywordInput,
   handleChipClick,
   triggerSearch,
-} = useExerciseSelector(toRef(props, 'visible'))
+} = useExerciseSelector(toRef(props, 'visible'), {
+  publicOnly: props.publicOnly,
+})
 
 const BODY_PARTS = [
   { label: '全部', value: '' },
@@ -100,7 +107,7 @@ const close = (): void => {
           </BaseListToolbar>
         </div>
 
-        <div class="flex gap-2 overflow-x-auto pb-3 no-scrollbar">
+        <div class="flex gap-2 overflow-x-auto px-5 pb-3 no-scrollbar">
           <button
             v-for="part in BODY_PARTS"
             :key="part.label"
@@ -149,6 +156,8 @@ const close = (): void => {
                   <img
                     v-if="exerciseListIconIsImage(ex)"
                     :src="exerciseListIcon(ex)"
+                    loading="lazy"
+                    decoding="async"
                     alt=""
                     class="h-full w-full object-contain p-0.5"
                   />

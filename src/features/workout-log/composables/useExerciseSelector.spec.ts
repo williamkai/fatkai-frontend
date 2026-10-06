@@ -60,13 +60,13 @@ interface MountedSelector {
   unmount: () => void
 }
 
-function mountSelector(initialVisible = false): MountedSelector {
+function mountSelector(initialVisible = false, publicOnly = false): MountedSelector {
   const visible = ref(initialVisible)
   let captured: UseExerciseSelectorReturn | null = null
   const wrapper = mount(
     defineComponent({
       setup() {
-        captured = useExerciseSelector(visible)
+        captured = useExerciseSelector(visible, { publicOnly })
         return () => h('div')
       },
     }),
@@ -105,6 +105,18 @@ describe('useExerciseSelector', () => {
     await flushPromises()
 
     expect(selector.state.queryParams).toMatchObject({ keyword: '', page: 1, scope: 'smart' })
+    expect(mocks.fetchExercises).toHaveBeenCalledTimes(1)
+    selector.unmount()
+  })
+
+  it('publicOnly 時開啟改用 public scope，只列公開動作', async () => {
+    mocks.useExerciseLibraryPage.mockReturnValue(createPageState({ scope: 'smart' }))
+    const selector = mountSelector(false, true)
+
+    selector.visible.value = true
+    await flushPromises()
+
+    expect(selector.state.queryParams.scope).toBe('public')
     expect(mocks.fetchExercises).toHaveBeenCalledTimes(1)
     selector.unmount()
   })

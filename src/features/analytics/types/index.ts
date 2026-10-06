@@ -1,3 +1,4 @@
+import type { components } from '@/core/types/generated/openapi'
 import type { BodyGoalType } from '@/features/user/types'
 
 export interface AnalyticsExerciseOption {
@@ -109,7 +110,7 @@ export interface SummaryPartGroup {
   exercises: SummaryPivotExercise[]
 }
 
-export type AnalyticsDataTab = 'workout' | 'diet' | 'insights'
+export type AnalyticsDataTab = 'workout' | 'diet' | 'insights' | 'weightTrend'
 
 // ─── 飲食分析 ─────────────────────────────────────────────────────────────────
 
@@ -307,3 +308,22 @@ export interface EnergyBalanceInsightsResponse {
   verdict: InsightsVerdict
   daily: InsightsDailyPoint[]
 }
+
+// ─── 體重趨勢（GET /v1/body-metrics/trend）────────────────────────────────────
+
+/** 回應型別由後端 OpenAPI 自動產生（`npm run gen:api-types`），後端欄位異動時型別檢查會直接報錯 */
+type Schemas = components['schemas']
+
+export interface WeightTrendParams {
+  start_date: string
+  end_date: string
+}
+
+export type WeightTrendDayFlag = Schemas['WeightDayFlag']
+export type WeightTrendRateClass = Schemas['WeightRateClass']
+export type WeightTrendGoalReason = Schemas['GoalEtaReason']
+export type WeightTrendDaily = Schemas['WeightTrendDaily']
+export type WeightTrendWeekly = Schemas['WeightTrendWeekly']
+export type WeightTrendCurrent = Schemas['WeightTrendCurrent']
+export type WeightTrendGoal = Schemas['WeightTrendGoal']
+export type WeightTrendResponse = Schemas['WeightTrendResponse']
