@@ -2,7 +2,7 @@ import type { Ref } from 'vue'
 
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { coachingInvitationAPI } from '../api'
-import type { Invitation, InvitationQueryParams } from '../types'
+import type { Invitation, InvitationQueryParams, InvitationStatus } from '../types'
 import { buildJoinLink } from '../utils/joinToken'
 
 export interface UseCoachInvitationsReturn {
@@ -15,6 +15,7 @@ export interface UseCoachInvitationsReturn {
   createdLink: Ref<string | null>
   fetchData: () => Promise<void>
   changePage: (page: number) => void
+  changeStatus: (status: InvitationStatus | 'all') => void
   createInvitation: () => Promise<boolean>
   copyLink: () => Promise<void>
   dismissLink: () => void
@@ -23,10 +24,17 @@ export interface UseCoachInvitationsReturn {
 
 /** 教練的私人邀請：單次使用、7 天期限、不指定收件人；遺失連結就撤銷後重建。 */
 export function useCoachInvitations(): UseCoachInvitationsReturn {
-  const { isLoading, list, total, queryParams, fetchData, changePage } = useBaseList<
+  const { isLoading, list, total, queryParams, fetchData, changePage, handleSearch } = useBaseList<
     Invitation,
     InvitationQueryParams
-  >(coachingInvitationAPI, { page: 1, per_page: 10 })
+  >(coachingInvitationAPI, { page: 1, per_page: 10, status: 'accepted' })
+
+  const changeStatus = (status: InvitationStatus | 'all'): void => {
+    const nextStatus = status === 'all' ? undefined : status
+    if (queryParams.status === nextStatus) return
+    queryParams.status = nextStatus
+    handleSearch()
+  }
 
   const isCreating = ref(false)
   const createdLink = ref<string | null>(null)
@@ -103,6 +111,7 @@ export function useCoachInvitations(): UseCoachInvitationsReturn {
     createdLink,
     fetchData,
     changePage,
+    changeStatus,
     createInvitation,
     copyLink,
     dismissLink,

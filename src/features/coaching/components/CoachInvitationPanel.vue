@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { INVITATION_STATUS_LABEL, INVITATION_STATUS_TAG_TYPE } from '../constants'
 import { useCoachInvitations } from '../composables/useCoachInvitations'
+import type { InvitationStatus } from '../types'
 
 const {
   isLoading,
@@ -11,11 +12,25 @@ const {
   createdLink,
   fetchData,
   changePage,
+  changeStatus,
   createInvitation,
   copyLink,
   dismissLink,
   revokeInvitation,
 } = useCoachInvitations()
+
+const statusOptions: { value: InvitationStatus | 'all'; label: string }[] = [
+  { value: 'accepted', label: INVITATION_STATUS_LABEL.accepted },
+  { value: 'pending', label: INVITATION_STATUS_LABEL.pending },
+  { value: 'revoked', label: INVITATION_STATUS_LABEL.revoked },
+  { value: 'expired', label: INVITATION_STATUS_LABEL.expired },
+  { value: 'all', label: '全部' },
+]
+const emptyTitle = computed((): string =>
+  queryParams.status
+    ? `目前沒有${INVITATION_STATUS_LABEL[queryParams.status]}的邀請`
+    : '目前沒有邀請紀錄',
+)
 
 const formatDate = (iso: string): string => iso.slice(0, 10)
 
@@ -54,6 +69,24 @@ const handleCreate = async (): Promise<void> => {
         </p>
       </div>
 
+      <div class="flex flex-wrap justify-center gap-2" role="group" aria-label="邀請狀態篩選">
+        <button
+          v-for="option in statusOptions"
+          :key="option.value"
+          type="button"
+          :aria-pressed="(queryParams.status ?? 'all') === option.value"
+          class="rounded-full border px-4 py-1.5 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500"
+          :class="
+            (queryParams.status ?? 'all') === option.value
+              ? 'border-indigo-600 bg-indigo-600 text-white shadow-md shadow-indigo-500/20'
+              : 'border-gray-200 bg-white text-gray-600 hover:border-indigo-400 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300'
+          "
+          @click="changeStatus(option.value)"
+        >
+          {{ option.label }}
+        </button>
+      </div>
+
       <div v-if="list.length > 0" class="grid gap-4 sm:grid-cols-2" v-loading="isLoading">
         <BaseCard v-for="item in list" :key="item.id" data-test="invitation-row" class="space-y-3">
           <div class="flex items-center justify-between gap-2">
@@ -83,8 +116,8 @@ const handleCreate = async (): Promise<void> => {
       </div>
       <BaseEmptyState
         v-else-if="!isLoading"
-        title="還沒有發出過邀請"
-        description="建立邀請連結，分享給想指導的學員"
+        :title="emptyTitle"
+        description="可切換狀態查看其他邀請，或建立連結分享給學員"
         action-label="立即建立"
         @action="openCreate"
       />
