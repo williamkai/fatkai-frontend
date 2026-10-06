@@ -6,9 +6,16 @@ import CoachingStudentView from './CoachingStudentView.vue'
 import type { RelationshipDetail } from '../types'
 import type { ApiResponse } from '@/core/types'
 
-const mocks = vi.hoisted(() => ({ get: vi.fn(), error: vi.fn(), feedback: vi.fn() }))
+const mocks = vi.hoisted(() => ({
+  get: vi.fn(),
+  error: vi.fn(),
+  feedback: vi.fn(),
+  missingModules: new Set<string>(),
+}))
 vi.mock('../api', () => ({ coachingRelationshipAPI: { get: mocks.get } }))
-vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ hasModule: () => true }) }))
+vi.mock('@/stores/auth', () => ({
+  useAuthStore: () => ({ hasModule: (code: string) => !mocks.missingModules.has(code) }),
+}))
 vi.mock('element-plus', () => ({ ElMessage: { error: mocks.error } }))
 vi.mock('@/core/ui/appErrorFeedback', () => ({ showComposableApiErrorToast: mocks.feedback }))
 
@@ -50,7 +57,7 @@ async function mountStudent(): Promise<{ wrapper: VueWrapper; router: Router }> 
         BaseEmptyState: { props: ['title'], template: '<p>{{ title }}</p>' },
         ElButton: { template: '<button><slot /></button>' },
         ElTabs: { name: 'ElTabs', props: ['modelValue'], template: '<div><slot /></div>' },
-        ElTabPane: true,
+        ElTabPane: { name: 'ElTabPane', props: ['label', 'disabled'], template: '<i />' },
         ElIcon: true,
         'i-ep-arrow-left': true,
         StudentLogsPanel: panel,
@@ -66,6 +73,7 @@ async function mountStudent(): Promise<{ wrapper: VueWrapper; router: Router }> 
 describe('CoachingStudentView', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mocks.missingModules.clear()
     mocks.get.mockImplementation((id: number) =>
       Promise.resolve({ result: true, data: relationship(id) }),
     )
@@ -87,6 +95,23 @@ describe('CoachingStudentView', () => {
       wrapper.unmount()
     },
   )
+
+  it('沒有動作庫模組：課表分頁禁用並說明原因，不掛載編輯面板；仍可看訓練紀錄', async () => {
+    mocks.missingModules.add('EXERCISE_LIB')
+    const { wrapper } = await mountStudent()
+    const tabs = wrapper.getComponent({ name: 'ElTabs' })
+    tabs.vm.$emit('update:modelValue', 'program')
+    await flushPromises()
+
+    expect(wrapper.get('[data-test="student-no-exercise-lib"]').text()).toContain('動作庫')
+    expect(wrapper.find('[data-test="student-panel"]').exists()).toBe(false)
+    const disabledTabs = wrapper
+      .findAllComponents({ name: 'ElTabPane' })
+      .filter((pane) => pane.props('disabled') === true)
+      .map((pane) => pane.props('label'))
+    expect(disabledTabs).toEqual(['每週課表', '指定日期安排'])
+    wrapper.unmount()
+  })
 
   it('快速切換後，較晚回來的上一位學員資料不能覆蓋目前畫面', async () => {
     let finishFirst: (response: ApiResponse<RelationshipDetail>) => void = () => {

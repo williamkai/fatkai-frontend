@@ -15,7 +15,10 @@ const {
 } = useCoachingStudent(computed(() => route.params.relationshipId))
 
 // 讀學員訓練紀錄需要教練 Module 與 WORKOUT_LOG；沒有 WORKOUT_LOG 的教練仍可安排課表
-const canReadLogs = useAuthStore().hasModule(SystemModuleCode.WORKOUT_LOG)
+const authStore = useAuthStore()
+const canReadLogs = authStore.hasModule(SystemModuleCode.WORKOUT_LOG)
+// 後端寫入每週課表與指定日期安排需要 FITNESS_COACHING 加 EXERCISE_LIB（選動作需要動作庫）
+const canEditTraining = authStore.hasModule(SystemModuleCode.EXERCISE_LIB)
 const activeTab = ref<'logs' | 'program' | 'overrides'>(canReadLogs ? 'logs' : 'program')
 
 const goBack = (): void => {
@@ -77,9 +80,16 @@ const goBack = (): void => {
         data-test="student-tabs"
       >
         <el-tab-pane v-if="canReadLogs" label="訓練紀錄" name="logs" />
-        <el-tab-pane label="每週課表" name="program" />
-        <el-tab-pane label="指定日期安排" name="overrides" />
+        <el-tab-pane label="每週課表" name="program" :disabled="!canEditTraining" />
+        <el-tab-pane label="指定日期安排" name="overrides" :disabled="!canEditTraining" />
       </el-tabs>
+      <p
+        v-if="!canEditTraining"
+        class="text-center text-xs text-gray-500 dark:text-gray-400"
+        data-test="student-no-exercise-lib"
+      >
+        安排每週課表與指定日期需開通動作庫模組。
+      </p>
 
       <StudentLogsPanel
         v-if="activeTab === 'logs' && relationshipId !== null"
@@ -87,12 +97,12 @@ const goBack = (): void => {
         :relationship-id="relationshipId"
       />
       <StudentProgramPanel
-        v-else-if="activeTab === 'program' && relationshipId !== null"
+        v-else-if="activeTab === 'program' && canEditTraining && relationshipId !== null"
         :key="`program-${relationshipId}`"
         :relationship-id="relationshipId"
       />
       <StudentOverridePanel
-        v-else-if="relationshipId !== null"
+        v-else-if="activeTab === 'overrides' && canEditTraining && relationshipId !== null"
         :key="`overrides-${relationshipId}`"
         :relationship-id="relationshipId"
       />
