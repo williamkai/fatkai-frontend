@@ -255,6 +255,10 @@ const removeExercise = (exerciseIndex: number): void => {
       <slot name="actions" />
     </div>
 
-    <ExerciseSelectorDrawer v-model:visible="showExerciseSelector" @select="handleAddExercise" />
+    <ExerciseSelectorDrawer
+      v-model:visible="showExerciseSelector"
+      public-only
+      @select="handleAddExercise"
+    />
   </div>
 </template>

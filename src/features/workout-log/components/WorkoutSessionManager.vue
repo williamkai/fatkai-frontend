@@ -228,7 +228,7 @@ const handleClose = (): void => emit('update:visible', false)
           @remove-set="(setIdx: number) => removeSet(index, setIdx)"
         />
 
-        <div v-if="activeExercises.length === 0" class="py-12 text-center text-gray-400">
+        <div v-if="activeExercises.length === 0" class="py-8 text-center text-gray-400">
           <div class="text-4xl mb-2 opacity-30">🏋️</div>
           <p>尚未加入任何動作</p>
           <p v-if="mode === 'live'" class="text-xs mt-2 opacity-60">計時中...</p>

@@ -132,6 +132,7 @@
     "UseExerciseLibraryPageReturn": true,
     "UseExerciseListOptions": true,
     "UseExerciseListReturn": true,
+    "UseExerciseSelectorOptions": true,
     "UseExerciseSelectorReturn": true,
     "UseFinanceAccessModeReturn": true,
     "UseFinanceAccountPageFlowReturn": true,
