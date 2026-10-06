@@ -435,6 +435,7 @@ watch(
         :is-loading="weightTrendIsLoading"
         :has-pending-filter-change="weightTrendHasPendingFilterChange"
         :has-data="weightTrendHasData"
+        :has-fetched="weightTrendHasFetched"
         @update:start-date="weightTrendUpdateFilters({ startDate: $event })"
         @update:end-date="weightTrendUpdateFilters({ endDate: $event })"
         @preset="weightTrendApplyPresetDays"

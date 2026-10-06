@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { BodyMetricMirrorRecord } from '@/features/body-metric/offline/types'
+import type { BodyGoalType } from '@/features/user/types'
 import golden from '../test/weightTrendGolden.json'
 import type { WeightTrendResponse } from '../types'
 import {
@@ -55,7 +56,10 @@ function mirror(
 describe('與後端黃金資料一致（fatkai-api GetWeightTrendUseCase 實際輸出）', () => {
   it.each(golden)('$name', (c) => {
     const records = c.records.map(([date, weight]) => mirror(date as string, Number(weight)))
-    const profile = { targetWeightKg: c.target === null ? null : Number(c.target) }
+    const profile = {
+      targetWeightKg: c.target === null ? null : Number(c.target),
+      goalType: c.goal_type as BodyGoalType,
+    }
     const actual = computeWeightTrend(records, profile, c.start, c.end)
     // JSON 往返：-0 與 0 在 JSON 等價，與 API 回應一致
     expect(JSON.parse(JSON.stringify(actual)) as WeightTrendResponse).toEqual(c.expected)
@@ -199,6 +203,15 @@ describe('estimateGoalEta', () => {
   it('無速度與已達標', () => {
     expect(estimateGoalEta(70, 65, null, today).reason).toBe('insufficient_data')
     expect(estimateGoalEta(65, 65, 0.3, today).reason).toBe('goal_reached')
+  })
+
+  it('依目標類型越過目標視為達成；沒有方向（null／maintain）時維持 wrong_direction', () => {
+    expect(estimateGoalEta(64.2, 65, 0.3, today, 'cut').reason).toBe('goal_reached')
+    expect(estimateGoalEta(64.2, 65, null, today, 'cut').reason).toBe('goal_reached')
+    expect(estimateGoalEta(66, 65, -0.3, today, 'bulk').reason).toBe('goal_reached')
+    expect(estimateGoalEta(64.2, 65, 0.3, today, null).reason).toBe('wrong_direction')
+    expect(estimateGoalEta(64.2, 65, 0.3, today, 'maintain').reason).toBe('wrong_direction')
+    expect(estimateGoalEta(70, 65, 0.5, today, 'cut').reason).toBeNull()
   })
   it('增重目標且正在增重', () => {
     const eta = estimateGoalEta(70, 73, -0.3, today)

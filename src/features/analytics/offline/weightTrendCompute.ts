@@ -9,6 +9,7 @@
  * 後端只撈 [start_date − 28 天, end_date] 的紀錄建序列（EWMA 從該區間第一筆起遞推、週統計也只看
  * 這個序列），本機必須用同一個範圍，否則 trend 會因為多看了更早的資料而與線上不同。
  */
+import type { BodyGoalType } from '@/features/user/types'
 import { addDaysToYmd } from '@/core/utils/date'
 import { roundHalfUp } from '@/core/utils/numeric'
 import type { BodyMetricMirrorRecord } from '@/features/body-metric/offline/types'
@@ -46,6 +47,8 @@ export type WeightSeries = Map<string, number>
 
 export interface WeightTrendProfileSnapshot {
   targetWeightKg: number | null
+  /** 個人檔案的目標類型；沒有（或 maintain）時只認「剛好等於目標」才算達成 */
+  goalType?: BodyGoalType | null
 }
 
 /** 去除浮點雜訊（10 位），再供比較／最終捨入使用 */
@@ -222,15 +225,23 @@ function dateAfterWeeks(today: string, weeks: number): string {
   return addDaysToYmd(today, roundHalfUp(clean(weeks * DAYS_PER_WEEK), 0))
 }
 
+/** remaining = 趨勢體重 - 目標；cut 要往下、bulk 要往上，越過目標即視為達成（對照後端 `_is_overshot`） */
+function isOvershot(remaining: number, goalType: BodyGoalType | null): boolean {
+  if (goalType === 'cut') return clean(remaining) <= 0
+  if (goalType === 'bulk') return clean(remaining) >= 0
+  return false
+}
+
 /** 以回歸速度 ±20% 預估達標日期範圍；方向不符或資料不足時回傳原因 */
 export function estimateGoalEta(
   trendWeight: number,
   target: number,
   lossRateKgPerWeek: number | null,
   today: string,
+  goalType: BodyGoalType | null = null,
 ): GoalEta {
   const remaining = trendWeight - target
-  if (clean(remaining) === 0) {
+  if (clean(remaining) === 0 || isOvershot(remaining, goalType)) {
     return { remainingKg: remaining, etaEarliest: null, etaLatest: null, reason: 'goal_reached' }
   }
   if (lossRateKgPerWeek === null) {
@@ -306,6 +317,7 @@ function buildCurrent(
 
 function buildGoal(
   target: number | null,
+  goalType: BodyGoalType | null,
   trendWeight: number | null,
   weights: WeightSeries,
   end: string,
@@ -321,7 +333,7 @@ function buildGoal(
     }
   }
   const rate28 = regressionLossRateKgPerWeek(weights, end, LONG_RATE_DAYS)
-  const eta = estimateGoalEta(trendWeight, target, rate28, end)
+  const eta = estimateGoalEta(trendWeight, target, rate28, end, goalType)
   return {
     target,
     remaining_kg: round2(eta.remainingKg),
@@ -375,6 +387,12 @@ export function computeWeightTrend(
     daily: buildDaily(weights, trend, startDate, endDate),
     weekly: weeklyStats(weights, startDate, endDate),
     current: buildCurrent(weights, trendAtEnd, endDate),
-    goal: buildGoal(profile?.targetWeightKg ?? null, trendAtEnd, weights, endDate),
+    goal: buildGoal(
+      profile?.targetWeightKg ?? null,
+      profile?.goalType ?? null,
+      trendAtEnd,
+      weights,
+      endDate,
+    ),
   }
 }

@@ -9,7 +9,7 @@ import { useAnalyticsWeightTrend } from './useAnalyticsWeightTrend'
 
 const mocks = vi.hoisted(() => ({
   getWeightTrend: vi.fn(),
-  showComposableApiErrorToast: vi.fn(),
+  showUnexpectedErrorToast: vi.fn(),
   warning: vi.fn(),
   readProfileSnapshot: vi.fn(),
   bodyMetricLocal: { value: false },
@@ -20,7 +20,7 @@ vi.mock('../api', () => ({
 }))
 
 vi.mock('@/core/ui/appErrorFeedback', () => ({
-  showComposableApiErrorToast: mocks.showComposableApiErrorToast,
+  showUnexpectedErrorToast: mocks.showUnexpectedErrorToast,
 }))
 
 vi.mock('element-plus', () => ({
@@ -148,7 +148,19 @@ describe('useAnalyticsWeightTrend', () => {
     await state.fetchData()
 
     expect(state.data.value).toBeNull()
-    expect(mocks.showComposableApiErrorToast).toHaveBeenCalledTimes(1)
+    expect(mocks.showUnexpectedErrorToast).toHaveBeenCalledTimes(1)
+  })
+
+  it('本機計算丟出非 AppError 的例外時清空資料並提示，不靜默', async () => {
+    mocks.bodyMetricLocal.value = true
+    mocks.readProfileSnapshot.mockRejectedValueOnce(new Error('IndexedDB 讀取失敗'))
+    const state = useAnalyticsWeightTrend()
+    state.filters.value = { startDate: '2026-07-01', endDate: '2026-07-31' }
+
+    await state.fetchData()
+
+    expect(state.data.value).toBeNull()
+    expect(mocks.showUnexpectedErrorToast).toHaveBeenCalledTimes(1)
   })
 
   it('日期變更標示 pending；超長區間不送 API', async () => {

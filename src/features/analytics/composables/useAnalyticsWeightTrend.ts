@@ -1,12 +1,12 @@
 import { offlineDb } from '@/offline/storage/db'
 import { readProfileSnapshot } from '@/offline/storage/profileSnapshotCache'
 import { useModuleSyncMode } from '@/offline/mode/useModuleSyncMode'
-import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
+import { showUnexpectedErrorToast } from '@/core/ui/appErrorFeedback'
 import { SystemModuleCode } from '@/core/types'
 import { addDaysToYmd, formatDateLocal } from '@/core/utils/date'
 import { useAuthStore } from '@/stores/auth'
 import { analyticsAPI } from '../api'
-import { computeWeightTrend } from '../offline/weightTrendCompute'
+import { computeWeightTrend, type WeightTrendProfileSnapshot } from '../offline/weightTrendCompute'
 import type { WeightTrendResponse } from '../types'
 import { warnIfAnalyticsRangeTooLong } from '../utils/analyticsDateRange'
 
@@ -75,7 +75,12 @@ export function useAnalyticsWeightTrend(): UseAnalyticsWeightTrendReturn {
               kind: 'local' as const,
               payload: computeWeightTrend(
                 records,
-                snapshot ? { targetWeightKg: snapshot.targetWeightKg } : null,
+                snapshot
+                  ? {
+                      targetWeightKg: snapshot.targetWeightKg,
+                      goalType: snapshot.goalType as WeightTrendProfileSnapshot['goalType'],
+                    }
+                  : null,
                 startDate,
                 endDate,
               ),
@@ -110,7 +115,8 @@ export function useAnalyticsWeightTrend(): UseAnalyticsWeightTrendReturn {
     } catch (error) {
       data.value = null
       appliedQuery.value = null
-      showComposableApiErrorToast(error, '載入體重趨勢失敗，請稍後再試')
+      // 本機計算路徑的例外（IndexedDB 讀取、計算）不是 AppError，也必須讓使用者看到失敗
+      showUnexpectedErrorToast(error, '載入體重趨勢失敗，請稍後再試')
     }
   }
 
