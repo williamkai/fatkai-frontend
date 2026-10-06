@@ -17,7 +17,7 @@ export interface UseTrainingTemplatesReturn {
 
 /**
  * 教練的模板庫列表。模板只有擁有者可見，內容是複製快照的來源，
- * 因此刪除不會影響已複製到學員計畫或特別安排的內容。
+ * 因此刪除不會影響已複製到學員計畫或指定日期安排的內容。
  */
 export function useTrainingTemplates(options?: {
   /** 選擇器等情境需要在開啟時才載入 */

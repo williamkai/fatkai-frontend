@@ -53,12 +53,21 @@ const triggerRest = (set: SessionSet): void => {
           <el-image
             v-if="isDisplayImageUrl"
             :src="displayIcon"
+            loading="lazy"
+            decoding="async"
             :preview-src-list="[displayIcon]"
             preview-teleported
             fit="contain"
             alt=""
             class="h-full w-full p-0.5"
-          />
+          >
+            <template #placeholder
+              ><span class="block h-full w-full animate-pulse bg-indigo-100 dark:bg-indigo-900/40"
+            /></template>
+            <template #error
+              ><span class="flex h-full w-full items-center justify-center">💪</span></template
+            >
+          </el-image>
           <span v-else>{{ displayIcon }}</span>
         </div>
         <span class="text-base sm:text-lg font-bold text-gray-800 dark:text-white truncate">{{

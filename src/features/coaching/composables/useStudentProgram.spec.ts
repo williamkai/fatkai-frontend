@@ -75,7 +75,7 @@ function mountProgram(): { state: UseStudentProgramReturn; unmount: () => void }
 }
 
 const notFound = (): AppError =>
-  new AppError({ message: '尚未建立週期計畫', code: 'RES_NOT_FOUND', status: 404, handled: false })
+  new AppError({ message: '尚未建立每週課表', code: 'RES_NOT_FOUND', status: 404, handled: false })
 
 describe('useStudentProgram', () => {
   beforeEach(() => {

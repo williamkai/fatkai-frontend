@@ -7,7 +7,7 @@ const routes: RouteRecordRaw[] = [
     path: 'coaching',
     name: 'Coaching',
     component: () => import('./views/CoachingHomeView.vue'),
-    meta: { title: '教練指導', requiresAuth: true },
+    meta: { title: '教練中心', requiresAuth: true },
   },
   // 教練端：模板庫（使用動作庫選動作，故另需 EXERCISE_LIB）
   {
@@ -15,7 +15,7 @@ const routes: RouteRecordRaw[] = [
     name: 'CoachingTemplates',
     component: () => import('./views/CoachingTemplatesView.vue'),
     meta: {
-      title: '訓練模板庫',
+      title: '課表模板庫',
       requiresAuth: true,
       requiredModulesAll: [SystemModuleCode.FITNESS_COACHING, SystemModuleCode.EXERCISE_LIB],
     },
@@ -26,7 +26,7 @@ const routes: RouteRecordRaw[] = [
     name: 'CoachingStudent',
     component: () => import('./views/CoachingStudentView.vue'),
     meta: {
-      title: '學員訓練紀錄',
+      title: '學員訓練管理',
       requiresAuth: true,
       requiredModule: SystemModuleCode.FITNESS_COACHING,
     },

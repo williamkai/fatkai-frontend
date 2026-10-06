@@ -19,7 +19,7 @@ export interface UseStudentOverridesReturn {
   list: Ref<OverrideSummary[]>
   total: Ref<number>
   queryParams: OverrideQueryParams
-  /** 正在編輯的特別安排 id；新增為 null */
+  /** 正在編輯的指定日期安排 id；新增為 null */
   editingId: Ref<number | null>
   overrideDate: Ref<string>
   content: Ref<EditableContent>
@@ -28,15 +28,15 @@ export interface UseStudentOverridesReturn {
   changePage: (page: number) => void
   startCreate: () => void
   startEdit: (summary: OverrideSummary) => Promise<boolean>
-  /** 複製週期計畫某一天的內容到編輯器（快照；那天休息則為空內容） */
+  /** 複製每週課表某一天的內容到編輯器（快照；那天休息則為空內容） */
   copyFromProgramDay: (weekday: number) => Promise<boolean>
   save: () => Promise<boolean>
   deleteOverride: (summary: OverrideSummary) => Promise<boolean>
 }
 
 /**
- * 某段關係的特別安排：某個臺北曆日、整天取代週期計畫（不是加在後面），只能設在今天以後。
- * 日期、備註由教練說明為何特別安排，學員端會顯示。
+ * 某段關係的指定日期安排：某個臺北曆日、整天取代每週課表（不是加在後面），只能設在今天以後。
+ * 日期、備註由教練說明為何指定日期安排，學員端會顯示。
  */
 export function useStudentOverrides(relationshipId: number): UseStudentOverridesReturn {
   const { isLoading, list, total, queryParams, fetchData, changePage } = useBaseList<
@@ -64,7 +64,7 @@ export function useStudentOverrides(relationshipId: number): UseStudentOverrides
     try {
       const res = await trainingOverrideAPI.getById(summary.id)
       if (!res.result) {
-        ElMessage.error(res.message || '載入特別安排失敗')
+        ElMessage.error(res.message || '載入指定日期安排失敗')
         return false
       }
       editingId.value = res.data.id
@@ -72,7 +72,7 @@ export function useStudentOverrides(relationshipId: number): UseStudentOverrides
       content.value = toEditableContent(res.data)
       return true
     } catch (error) {
-      showComposableApiErrorToast(error, '載入特別安排失敗')
+      showComposableApiErrorToast(error, '載入指定日期安排失敗')
       return false
     } finally {
       isLoadingDetail.value = false
@@ -83,7 +83,7 @@ export function useStudentOverrides(relationshipId: number): UseStudentOverrides
     try {
       const res = await trainingProgramAPI.get(relationshipId)
       if (!res.result) {
-        ElMessage.error(res.message || '載入週期計畫失敗')
+        ElMessage.error(res.message || '載入每週課表失敗')
         return false
       }
       const day = res.data.days.find((d) => d.weekday === weekday)
@@ -91,17 +91,17 @@ export function useStudentOverrides(relationshipId: number): UseStudentOverrides
       return true
     } catch (error) {
       if (error instanceof AppError && error.code === 'RES_NOT_FOUND') {
-        ElMessage.warning('這位學員還沒有週期計畫')
+        ElMessage.warning('這位學員還沒有每週課表')
         return false
       }
-      showComposableApiErrorToast(error, '載入週期計畫失敗')
+      showComposableApiErrorToast(error, '載入每週課表失敗')
       return false
     }
   }
 
   const validate = (): boolean => {
     if (overrideDate.value < todayTpeYmd()) {
-      ElMessage.warning('特別安排的日期必須是今天以後')
+      ElMessage.warning('指定日期安排的日期必須是今天以後')
       return false
     }
     if (hasUnavailableExercise(content.value)) {
@@ -131,14 +131,14 @@ export function useStudentOverrides(relationshipId: number): UseStudentOverrides
               content: input,
             })
       if (!res.result) {
-        ElMessage.error(res.message || '儲存特別安排失敗')
+        ElMessage.error(res.message || '儲存指定日期安排失敗')
         return false
       }
-      ElMessage.success('已儲存特別安排')
+      ElMessage.success('已儲存指定日期安排')
       await fetchData()
       return true
     } catch (error) {
-      showComposableApiErrorToast(error, '儲存特別安排失敗')
+      showComposableApiErrorToast(error, '儲存指定日期安排失敗')
       return false
     } finally {
       isSaving.value = false
@@ -151,9 +151,9 @@ export function useStudentOverrides(relationshipId: number): UseStudentOverrides
         await trainingOverrideAPI.delete(summary.id)
       },
       {
-        message: `刪除後 ${summary.override_date} 會回到週期計畫的安排。確定要刪除嗎？`,
-        successMessage: '已刪除特別安排',
-        errorFallback: '刪除特別安排失敗',
+        message: `刪除後 ${summary.override_date} 會回到每週課表的安排。確定要刪除嗎？`,
+        successMessage: '已刪除指定日期安排',
+        errorFallback: '刪除指定日期安排失敗',
         afterSuccess: fetchData,
       },
     )

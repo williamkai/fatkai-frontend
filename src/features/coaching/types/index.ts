@@ -42,7 +42,7 @@ export interface MyTrainingQuery {
 export interface WorkoutDraftQuery {
   relationship_id: number
   date?: string
-  /** 直接取週期計畫的某個星期（ISO，週一=1），忽略特別安排 */
+  /** 直接取每週課表的某個星期（ISO，週一=1），忽略指定日期安排 */
   program_weekday?: number
 }
 
@@ -84,7 +84,7 @@ export interface TemplateQueryParams {
 }
 
 export interface OverrideQueryParams {
-  /** 只列出這個日期（含）之後的特別安排 */
+  /** 只列出這個日期（含）之後的指定日期安排 */
   from_date?: string
   page?: number
   per_page?: number
@@ -106,6 +106,8 @@ export interface EditableExercise {
   exercise_id: number
   name: string
   part: string | null
+  /** 僅供編輯器顯示與預覽，不包含在儲存課表的 payload。 */
+  image_url: string | null
   /** 動作已被刪除或不可用：後端會拒絕儲存，需移除 */
   unavailable: boolean
   sets: EditableSet[]
@@ -117,7 +119,7 @@ export interface EditableContent {
   exercises: EditableExercise[]
 }
 
-/** 後端回傳的課表內容（模板、計畫某天、特別安排共用形狀） */
+/** 後端回傳的課表內容（模板、計畫某天、指定日期安排共用形狀） */
 export interface TrainingContentLike {
   title: string | null
   note: string | null

@@ -80,7 +80,7 @@ export const trainingTemplateAPI = {
   delete: (id: number) => request.delete<boolean>(`/v1/coaching/templates/${id}`),
 }
 
-/** 週期計畫是單例資源：一段關係同時最多一個啟用中的計畫，PUT 建立或整份取代 */
+/** 每週課表是單例資源：一段關係同時最多一個啟用中的計畫，PUT 建立或整份取代 */
 export const trainingProgramAPI = {
   get: (relationshipId: number) =>
     request.get<ProgramRead>(`/v1/coaching/relationships/${relationshipId}/program`),

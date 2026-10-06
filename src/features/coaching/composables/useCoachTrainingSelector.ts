@@ -23,7 +23,7 @@ export interface UseCoachTrainingSelectorReturn {
 
 /**
  * 訓練頁「教練課表」選擇器：開啟時預設查今天所在的週，可切換同週其他天或前後週。
- * 後端解析「特別安排優先、否則週期計畫」，前端只負責呈現與選擇；選定後再取預填內容。
+ * 後端解析「指定日期安排優先、否則每週課表」，前端只負責呈現與選擇；選定後再取預填內容。
  */
 export function useCoachTrainingSelector(isVisible: Ref<boolean>): UseCoachTrainingSelectorReturn {
   const isLoading = ref(false)

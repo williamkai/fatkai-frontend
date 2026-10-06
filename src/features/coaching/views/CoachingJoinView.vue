@@ -83,7 +83,7 @@ const goCoaching = (): void => {
 
     <BaseCard v-else-if="preview">
       <div class="space-y-5">
-        <p class="text-base dark:text-white">
+        <p class="text-center text-base dark:text-white">
           <span class="font-bold">{{ coachName }}</span> 邀請你成為學員
         </p>
 
@@ -94,7 +94,9 @@ const goCoaching = (): void => {
           </ul>
         </div>
 
-        <el-checkbox v-model="agreed" data-test="join-agree">我已閱讀並同意以上內容</el-checkbox>
+        <div class="flex justify-center">
+          <el-checkbox v-model="agreed" data-test="join-agree">我已閱讀並同意以上內容</el-checkbox>
+        </div>
 
         <el-button
           type="primary"

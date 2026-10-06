@@ -6,6 +6,7 @@ import { SystemModuleCode } from '@/core/types'
 export interface UseCoachingAccessReturn {
   /** 是否持有教練 Module（管理員視為持有） */
   isCoach: ComputedRef<boolean>
+  canUseTemplates: ComputedRef<boolean>
   /** 教練 Module 的申請狀態；尚未載入完成為 null */
   applyStatus: ComputedRef<string | null>
   isLoadingModules: Ref<boolean>
@@ -22,6 +23,9 @@ export function useCoachingAccess(): UseCoachingAccessReturn {
   const { modules, isLoadingModules, applyingModuleCode, applyModule } = useUserModule()
 
   const isCoach = computed(() => authStore.hasModule(SystemModuleCode.FITNESS_COACHING))
+  const canUseTemplates = computed<boolean>(
+    () => isCoach.value && authStore.hasModule(SystemModuleCode.EXERCISE_LIB),
+  )
   const applyStatus = computed(
     () =>
       modules.value.find((m) => m.code === SystemModuleCode.FITNESS_COACHING)?.current_status ??
@@ -35,5 +39,5 @@ export function useCoachingAccess(): UseCoachingAccessReturn {
       MODULE_NAME_MAP[SystemModuleCode.FITNESS_COACHING],
     )
 
-  return { isCoach, applyStatus, isLoadingModules, isApplying, applyForCoach }
+  return { isCoach, canUseTemplates, applyStatus, isLoadingModules, isApplying, applyForCoach }
 }

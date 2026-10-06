@@ -1,4 +1,6 @@
 import type { WorkoutSetItem } from '../types'
+import { resolveApiUrl } from '@/core/utils/url'
+import { resolveExercisePartIcon } from '@/features/exercise-library/constants/exercisePartIcons'
 
 /** 單組動作顯示文字（例如「45kg × 10 @RPE 8」）；只用到 weight/reps/rpe，型別放寬供健身儀表板本地計算重用 */
 export function formatWorkoutSetLine(set: Pick<WorkoutSetItem, 'weight' | 'reps' | 'rpe'>): string {
@@ -10,6 +12,7 @@ export interface WorkoutExerciseGroup {
   exerciseId: number
   name: string
   part: string | null
+  imageUrl: string | null
   sets: WorkoutSetItem[]
 }
 
@@ -28,10 +31,18 @@ export function groupSetsByExercise(sets: WorkoutSetItem[]): WorkoutExerciseGrou
         exerciseId: set.exercise_id,
         name: set.exercise_name ?? '未知動作',
         part: set.exercise_part,
+        imageUrl: set.exercise_image_url ?? null,
         sets: [],
       })
     }
-    groups.get(set.exercise_id)!.sets.push(set)
+    const group = groups.get(set.exercise_id)!
+    if (!group.imageUrl && set.exercise_image_url) group.imageUrl = set.exercise_image_url
+    group.sets.push(set)
   }
   return Array.from(groups.values())
+}
+
+/** 原圖網址只做解析，不額外呼叫 API；離線／舊紀錄沒有圖片時使用本地部位圖示。 */
+export function getWorkoutExerciseIcon(group: WorkoutExerciseGroup): string {
+  return group.imageUrl ? resolveApiUrl(group.imageUrl) : resolveExercisePartIcon(group.part)
 }

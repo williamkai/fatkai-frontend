@@ -149,6 +149,8 @@ const close = (): void => {
                   <img
                     v-if="exerciseListIconIsImage(ex)"
                     :src="exerciseListIcon(ex)"
+                    loading="lazy"
+                    decoding="async"
                     alt=""
                     class="h-full w-full object-contain p-0.5"
                   />

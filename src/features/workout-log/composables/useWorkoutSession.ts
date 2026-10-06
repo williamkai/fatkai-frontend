@@ -1,6 +1,9 @@
 import type { ComputedRef, Ref } from 'vue'
 
-import { WORKOUT_SETS_MAX_PER_SESSION } from '@/features/workout-log/constants'
+import {
+  WORKOUT_NOTE_MAX_LENGTH,
+  WORKOUT_SETS_MAX_PER_SESSION,
+} from '@/features/workout-log/constants'
 import {
   encodeDateToApiIsoUtc,
   encodeLocalYmdAndTimeToApiIsoUtc,
@@ -11,6 +14,7 @@ import type { WorkoutDraft } from '@/features/coaching/types'
 import type { ExerciseItem } from '@/features/exercise-library/types'
 import type { CreateWorkoutLogData, SessionExerciseItem, WorkoutLogItem } from '../types'
 import { normalizeRpe } from '../utils/normalizeRpe'
+import { buildCoachRestNoteLines } from '../utils/coachRestNote'
 
 function countSessionSets(exercises: SessionExerciseItem[]): number {
   return exercises.reduce((sum, ex) => sum + ex.sets.length, 0)
@@ -217,12 +221,19 @@ export function useWorkoutSession(): UseWorkoutSessionReturn {
 
   /**
    * 教練課表是「目標」不是成果：只預填動作、組數與目標重量／次數／RPE，組間休息歸零（比照歷史匯入），
-   * 教練的備註不寫進學員自己的訓練紀錄。追加到現有動作後面，可混合多份；動作 id 為 Public Exercise，
+   * 建議組休寫入學員備註，其他教練備註不自動寫入。追加到現有動作後面，可混合多份；動作 id 為 Public Exercise，
    * 儲存時由後端既有 Fork 規則處理。
    */
   const importFromCoachDraft = (draft: WorkoutDraft): void => {
     if (totalSetCount.value + draft.sets.length > WORKOUT_SETS_MAX_PER_SESSION) {
       ElMessage.warning(`單次訓練最多 ${WORKOUT_SETS_MAX_PER_SESSION} 組，匯入後將超過上限`)
+      return
+    }
+    const existingLines = new Set(note.value.split('\n'))
+    const restLines = buildCoachRestNoteLines(draft.sets).filter((line) => !existingLines.has(line))
+    const mergedNote = [note.value, ...restLines].filter((line) => line !== '').join('\n')
+    if ([...mergedNote].length > WORKOUT_NOTE_MAX_LENGTH) {
+      ElMessage.warning(`匯入後備註將超過 ${WORKOUT_NOTE_MAX_LENGTH} 字，請先縮短備註再匯入`)
       return
     }
     if (draft.title && (title.value === '日常訓練' || title.value === '')) {
@@ -253,6 +264,7 @@ export function useWorkoutSession(): UseWorkoutSessionReturn {
       })
     })
     activeExercises.value.push(...groups.values())
+    note.value = mergedNote
 
     if (draft.unavailable_exercises.length > 0) {
       ElMessage.warning(

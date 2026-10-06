@@ -5,6 +5,7 @@ import {
   addExerciseToContent,
   addSetToExercise,
   countSets,
+  createEditableSet,
   emptyEditableContent,
   hasUnavailableExercise,
   isEmptyContent,
@@ -49,6 +50,17 @@ describe('resolvePublicExerciseId', () => {
 })
 
 describe('toEditableContent', () => {
+  it('重新開啟課表時保留動作圖片，儲存時不將顯示用圖片送入組數 payload', () => {
+    const content = toEditableContent({
+      title: '推日',
+      note: null,
+      sets: [trainingSet({ exercise_image_url: '/v1/files/public/bench.png' })],
+    })
+    expect(content.exercises[0]?.image_url).toBe('/v1/files/public/bench.png')
+    expect(toContentInput(content).sets?.[0]).not.toHaveProperty('image_url')
+    expect(toContentInput(content).sets?.[0]).not.toHaveProperty('exercise_image_url')
+  })
+
   it('依第一次出現順序把同一動作的組數歸在一起，並依 set_order 排序', () => {
     const content = toEditableContent({
       title: '推',
@@ -104,6 +116,26 @@ describe('toContentInput', () => {
 })
 
 describe('編輯操作', () => {
+  it('選擇新動作時保留代表圖片，沒有圖片時保留 null 供畫面使用部位圖示', () => {
+    const content = emptyEditableContent()
+    addExerciseToContent(content, { ...benchPress, image_url: '/v1/files/public/bench.png' })
+    addExerciseToContent(content, benchPress)
+    expect(content.exercises.map((exercise) => exercise.image_url)).toEqual([
+      '/v1/files/public/bench.png',
+      null,
+    ])
+  })
+
+  it('新動作的目標有初始值，既有課表的空值不因新增一組被覆蓋', () => {
+    const initial = createEditableSet()
+    expect([initial.weight, initial.reps, initial.rpe, initial.rest_seconds]).toEqual([
+      10, 8, 8, 90,
+    ])
+    const previous = { ...initial, weight: null, rpe: null, rest_seconds: null }
+    const copied = createEditableSet(previous)
+    expect([copied.weight, copied.rpe, copied.rest_seconds]).toEqual([null, null, null])
+  })
+
   it('新增動作時預設一組；私人動作拒絕；超過組數上限拒絕', () => {
     const content = emptyEditableContent()
     expect(addExerciseToContent(content, benchPress)).toBe('added')

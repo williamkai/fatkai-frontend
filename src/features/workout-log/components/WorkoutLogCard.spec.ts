@@ -12,7 +12,7 @@ describe('WorkoutLogCard', () => {
     const card = wrapper.get('[role="button"]')
 
     expect(card.attributes('aria-label')).toBe('開啟 腿部訓練')
-    expect(wrapper.text()).toContain('1 Sets')
+    expect(wrapper.text()).toContain('1 動作 · 1 組')
     await card.trigger('click')
     await card.trigger('keydown.enter')
     await card.trigger('keydown.space')

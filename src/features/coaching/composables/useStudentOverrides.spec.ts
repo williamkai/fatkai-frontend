@@ -62,7 +62,7 @@ describe('useStudentOverrides', () => {
     vi.useRealTimers()
   })
 
-  it('列表只查今天（含）以後的特別安排', async () => {
+  it('列表只查今天（含）以後的指定日期安排', async () => {
     const { unmount } = mountOverrides()
     await flushPromises()
     expect(mocks.list).toHaveBeenCalledWith(5, expect.objectContaining({ from_date: '2026-10-05' }))
@@ -77,7 +77,7 @@ describe('useStudentOverrides', () => {
 
     expect(await state.save()).toBe(false)
     expect(mocks.create).not.toHaveBeenCalled()
-    expect(mocks.warning).toHaveBeenCalledWith('特別安排的日期必須是今天以後')
+    expect(mocks.warning).toHaveBeenCalledWith('指定日期安排的日期必須是今天以後')
     unmount()
   })
 
@@ -105,7 +105,7 @@ describe('useStudentOverrides', () => {
     unmount()
   })
 
-  it('從週期計畫複製某天；那天休息則為空內容；沒有計畫時提示', async () => {
+  it('從每週課表複製某天；那天休息則為空內容；沒有計畫時提示', async () => {
     mocks.getProgram.mockResolvedValueOnce({
       result: true,
       data: {
@@ -143,7 +143,7 @@ describe('useStudentOverrides', () => {
       new AppError({ message: 'x', code: 'RES_NOT_FOUND', status: 404, handled: false }),
     )
     expect(await state.copyFromProgramDay(3)).toBe(false)
-    expect(mocks.warning).toHaveBeenCalledWith('這位學員還沒有週期計畫')
+    expect(mocks.warning).toHaveBeenCalledWith('這位學員還沒有每週課表')
     unmount()
   })
 })

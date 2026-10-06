@@ -48,7 +48,7 @@ const dayLabel = (date: string): string => date.slice(5).replace('-', '/')
     append-to-body
     class="w-full! md:w-125! left-auto! right-0! rounded-tl-3xl! rounded-l-2xl! no-header-drawer bg-gray-50! dark:bg-zinc-950!"
   >
-    <div class="flex flex-col h-full bg-gray-50 dark:bg-zinc-950">
+    <div class="flex flex-col h-full bg-gray-50 text-gray-800 dark:bg-zinc-950 dark:text-zinc-100">
       <div
         class="flex-none bg-white dark:bg-zinc-900 border-b border-gray-100 dark:border-zinc-800 z-20"
       >
@@ -83,10 +83,11 @@ const dayLabel = (date: string): string => date.slice(5).replace('-', '/')
               :key="day.training_date"
               type="button"
               data-test="coach-day"
+              :aria-pressed="day.training_date === selectedDate"
               :class="[
                 'rounded-xl py-1.5 text-center transition-colors',
                 day.training_date === selectedDate
-                  ? 'bg-orange-500 text-white'
+                  ? 'bg-indigo-600 text-white dark:bg-indigo-500'
                   : 'bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-gray-300',
               ]"
               @click="selectDate(day.training_date)"
@@ -112,7 +113,7 @@ const dayLabel = (date: string): string => date.slice(5).replace('-', '/')
       <div class="flex-1 overflow-y-auto px-4 py-4 custom-scrollbar">
         <div v-if="isLoading" class="flex flex-col items-center justify-center py-12 space-y-4">
           <div
-            class="animate-spin w-8 h-8 border-4 border-orange-200 border-t-orange-600 rounded-full"
+            class="animate-spin w-8 h-8 border-4 border-indigo-200 border-t-indigo-600 dark:border-indigo-900 dark:border-t-indigo-400 rounded-full"
           ></div>
           <p class="text-xs text-gray-400 animate-pulse">讀取教練課表中...</p>
         </div>
@@ -132,7 +133,7 @@ const dayLabel = (date: string): string => date.slice(5).replace('-', '/')
             type="button"
             data-test="coach-entry"
             :disabled="isPickingDraft"
-            class="w-full text-left rounded-2xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 p-4 hover:border-orange-500 active:scale-[0.98] transition-all disabled:opacity-60"
+            class="w-full text-left rounded-2xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 p-4 hover:border-indigo-500 active:scale-[0.98] transition-all disabled:opacity-60"
             @click="handleSelect(entry)"
           >
             <div class="flex items-center justify-between gap-2">
@@ -141,9 +142,9 @@ const dayLabel = (date: string): string => date.slice(5).replace('-', '/')
               </span>
               <span
                 v-if="entry.source === 'override'"
-                class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-100 text-orange-600 dark:bg-orange-900/30 dark:text-orange-300"
+                class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-600 dark:bg-indigo-900/30 dark:text-indigo-300"
               >
-                教練特別安排
+                指定日期安排
               </span>
             </div>
             <p class="font-bold mt-1 dark:text-white">{{ entry.title || '教練課表' }}</p>

@@ -53,9 +53,9 @@ export const menuItemRegistry = {
     icon: '/images/workout-log/WorkoutLog.png',
   },
   coaching: {
-    name: '教練指導',
+    name: '教練中心',
     path: '/coaching',
-    icon: '/images/workout-log/WorkoutLog.png',
+    icon: '/images/fitness-coaching/coach.png',
   },
   bodyMetric: {
     name: '體態紀錄',

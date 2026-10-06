@@ -12,6 +12,9 @@ let nextId = 1
 const newId = (): number => nextId++
 
 const DEFAULT_REPS = 8
+const DEFAULT_WEIGHT = 10
+const DEFAULT_RPE = 8
+const DEFAULT_REST_SECONDS = 90
 
 export const TRAINING_NOTE_MAX_LENGTH = 200
 export const TRAINING_TITLE_MAX_LENGTH = 100
@@ -20,9 +23,9 @@ export function createEditableSet(previous?: EditableSet): EditableSet {
   return {
     _id: newId(),
     reps: previous?.reps ?? DEFAULT_REPS,
-    weight: previous?.weight ?? null,
-    rpe: previous?.rpe ?? null,
-    rest_seconds: previous?.rest_seconds ?? null,
+    weight: previous ? previous.weight : DEFAULT_WEIGHT,
+    rpe: previous ? previous.rpe : DEFAULT_RPE,
+    rest_seconds: previous ? previous.rest_seconds : DEFAULT_REST_SECONDS,
     note: '',
   }
 }
@@ -52,6 +55,7 @@ export function toEditableContent(content: TrainingContentLike): EditableContent
         exercise_id: set.exercise_id,
         name: set.exercise_name ?? '（已刪除的動作）',
         part: set.exercise_part,
+        image_url: set.exercise_image_url,
         unavailable: !set.exercise_available,
         sets: [],
       }
@@ -99,6 +103,7 @@ export interface PublicExerciseCandidate {
   id: number
   name: string
   part: string | null
+  image_url?: string | null
   is_public: boolean
   parent_id: number | null
 }
@@ -124,6 +129,7 @@ export function addExerciseToContent(
     exercise_id: publicId,
     name: exercise.name,
     part: exercise.part,
+    image_url: exercise.image_url ?? null,
     unavailable: false,
     sets: [createEditableSet()],
   })

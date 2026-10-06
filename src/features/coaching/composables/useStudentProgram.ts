@@ -44,7 +44,7 @@ function snapshotOf(days: Record<number, EditableContent>): string {
 }
 
 /**
- * 某段關係的週期計畫（週一到週日七格）。一段關係同時最多一個啟用中的計畫：
+ * 某段關係的每週課表（週一到週日七格）。一段關係同時最多一個啟用中的計畫：
  * 尚未建立時用 PUT 建立；已存在則以 PATCH + expected_version 逐格調整，其他裝置已改過時後端回 409。
  */
 export function useStudentProgram(relationshipId: number): UseStudentProgramReturn {
@@ -71,12 +71,12 @@ export function useStudentProgram(relationshipId: number): UseStudentProgramRetu
       if (res.result) applyProgram(res.data)
       else loadFailed.value = true
     } catch (error) {
-      // 404：這段關係還沒有週期計畫（關係本身的有效性已由學員頁確認），不是錯誤
+      // 404：這段關係還沒有每週課表（關係本身的有效性已由學員頁確認），不是錯誤
       if (error instanceof AppError && error.code === 'RES_NOT_FOUND') {
         applyProgram(null)
       } else {
         loadFailed.value = true
-        showComposableApiErrorToast(error, '載入週期計畫失敗')
+        showComposableApiErrorToast(error, '載入每週課表失敗')
       }
     } finally {
       isLoading.value = false
@@ -120,14 +120,14 @@ export function useStudentProgram(relationshipId: number): UseStudentProgramRetu
           })
         : await trainingProgramAPI.replace(relationshipId, { days: buildDays(false) })
       if (!res.result) {
-        ElMessage.error(res.message || '儲存週期計畫失敗')
+        ElMessage.error(res.message || '儲存每週課表失敗')
         return false
       }
       applyProgram(res.data)
-      ElMessage.success('已儲存週期計畫')
+      ElMessage.success('已儲存每週課表')
       return true
     } catch (error) {
-      showComposableApiErrorToast(error, '儲存週期計畫失敗')
+      showComposableApiErrorToast(error, '儲存每週課表失敗')
       return false
     } finally {
       isSaving.value = false
@@ -140,9 +140,9 @@ export function useStudentProgram(relationshipId: number): UseStudentProgramRetu
         await trainingProgramAPI.delete(relationshipId)
       },
       {
-        message: '刪除後學員將不再看到這份週期計畫（已匯入的訓練紀錄不受影響）。確定要刪除嗎？',
-        successMessage: '已刪除週期計畫',
-        errorFallback: '刪除週期計畫失敗',
+        message: '刪除後學員將不再看到這份每週課表（已匯入的訓練紀錄不受影響）。確定要刪除嗎？',
+        successMessage: '已刪除每週課表',
+        errorFallback: '刪除每週課表失敗',
         afterSuccess: () => applyProgram(null),
       },
     )

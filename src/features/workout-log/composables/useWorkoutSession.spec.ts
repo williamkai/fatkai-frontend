@@ -1,7 +1,10 @@
 import { mount } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { WORKOUT_SETS_MAX_PER_SESSION } from '@/features/workout-log/constants'
+import {
+  WORKOUT_NOTE_MAX_LENGTH,
+  WORKOUT_SETS_MAX_PER_SESSION,
+} from '@/features/workout-log/constants'
 import type { ExerciseItem } from '@/features/exercise-library/types'
 import type { WorkoutDraft } from '@/features/coaching/types'
 import type { SessionSet, WorkoutLogItem } from '../types'
@@ -387,7 +390,7 @@ describe('useWorkoutSession', () => {
     expect(second.state.liveDuration.value).toBe(0)
   })
   describe('importFromCoachDraft', () => {
-    it('依動作分組追加預填組：目標轉成可編輯的組，組間休息歸零，教練備註不進學員紀錄', () => {
+    it('依動作分組追加目標，建議組休寫進備註、實際組休歸零，其他教練備註不匯入', () => {
       const { state, unmount } = mountWorkoutSession()
       state.resetSession()
       state.importFromCoachDraft(createDraft())
@@ -400,8 +403,59 @@ describe('useWorkoutSession', () => {
         [0, 6, 8, 0],
       ])
       expect(state.title.value).toBe('推日')
-      expect(state.note.value).toBe('')
+      expect(state.note.value).toBe('【教練建議組休】臥推：120 秒\n【教練建議組休】肩推：120 秒')
+      expect(state.preparePayload()?.sets?.every((set) => set.rest_seconds === 0)).toBe(true)
       expect(mocks.success).toHaveBeenCalledWith('教練課表匯入成功')
+      unmount()
+    })
+
+    it('各組建議不同時標示組號，未指定的組不補值，0 秒保留', () => {
+      const { state, unmount } = mountWorkoutSession()
+      const set = createDraft().sets[0]!
+      state.importFromCoachDraft(
+        createDraft({
+          sets: [
+            { ...set, rest_seconds: 90 },
+            { ...set, rest_seconds: null },
+            { ...set, rest_seconds: 60 },
+            { ...set, rest_seconds: 0 },
+          ],
+        }),
+      )
+      expect(state.note.value).toBe(
+        '【教練建議組休】臥推：第 1 組 90 秒；第 3 組 60 秒；第 4 組 0 秒',
+      )
+      expect(state.activeExercises.value[0]?.sets.every((item) => item.rest_seconds === 0)).toBe(
+        true,
+      )
+      unmount()
+    })
+
+    it('保留學員筆記，重複匯入不重複追加相同建議；未設定組休不加備註', () => {
+      const { state, unmount } = mountWorkoutSession()
+      state.note.value = '今天狀態很好'
+      const draft = createDraft()
+      state.importFromCoachDraft(draft)
+      state.importFromCoachDraft(draft)
+      expect(state.note.value).toBe(
+        '今天狀態很好\n【教練建議組休】臥推：120 秒\n【教練建議組休】肩推：120 秒',
+      )
+      const noteBefore = state.note.value
+      state.importFromCoachDraft(createDraft({ sets: [{ ...draft.sets[0]!, rest_seconds: null }] }))
+      expect(state.note.value).toBe(noteBefore)
+      unmount()
+    })
+
+    it('建議組休讓備註超出後端上限時，不部分修改課表或截斷學員笔記', () => {
+      const { state, unmount } = mountWorkoutSession()
+      state.note.value = '原'.repeat(WORKOUT_NOTE_MAX_LENGTH)
+      const titleBefore = state.title.value
+      state.importFromCoachDraft(createDraft())
+      expect(state.note.value).toBe('原'.repeat(WORKOUT_NOTE_MAX_LENGTH))
+      expect(state.title.value).toBe(titleBefore)
+      expect(state.activeExercises.value).toEqual([])
+      expect(mocks.warning).toHaveBeenCalledWith(expect.stringContaining('備註將超過'))
+      expect(mocks.success).not.toHaveBeenCalled()
       unmount()
     })
 

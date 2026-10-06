@@ -11,22 +11,17 @@ export interface UseCoachingRelationshipsReturn {
   queryParams: RelationshipQueryParams
   fetchData: () => Promise<void>
   changePage: (page: number) => void
-  setRole: (role: RelationshipRole) => void
   endRelationship: (item: RelationshipSummary) => Promise<boolean>
 }
 
 /** 我的教練／我的學員（有效關係）；解除任一方皆可，解除後教練無法再讀資料，重新綁定需新邀請。 */
-export function useCoachingRelationships(): UseCoachingRelationshipsReturn {
+export function useCoachingRelationships(
+  role: RelationshipRole = 'trainee',
+): UseCoachingRelationshipsReturn {
   const { isLoading, list, total, queryParams, fetchData, changePage } = useBaseList<
     RelationshipSummary,
     RelationshipQueryParams
-  >(coachingRelationshipAPI, { as: 'trainee', state: 'active', page: 1, per_page: 20 })
-
-  const setRole = (role: RelationshipRole): void => {
-    queryParams.as = role
-    queryParams.page = 1
-    void fetchData()
-  }
+  >(coachingRelationshipAPI, { as: role, state: 'active', page: 1, per_page: 20 })
 
   const endRelationship = (item: RelationshipSummary): Promise<boolean> => {
     const name = item.counterpart.nickname || '對方'
@@ -51,5 +46,5 @@ export function useCoachingRelationships(): UseCoachingRelationshipsReturn {
 
   onMounted(() => void fetchData())
 
-  return { isLoading, list, total, queryParams, fetchData, changePage, setRole, endRelationship }
+  return { isLoading, list, total, queryParams, fetchData, changePage, endRelationship }
 }

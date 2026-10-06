@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { formatUtcIsoToLocalYmd } from '@/core/utils/date'
+import WorkoutLogToolbar from '@/features/workout-log/components/WorkoutLogToolbar.vue'
+import StudentWorkoutCalendar from './StudentWorkoutCalendar.vue'
+import TraineeWorkoutLogCard from './TraineeWorkoutLogCard.vue'
 import type { TraineeWorkoutSession } from '../types'
 import { useTraineeWorkoutLogs } from '../composables/useTraineeWorkoutLogs'
 
@@ -7,8 +9,21 @@ const props = defineProps<{
   relationshipId: number
 }>()
 
-const { isLoading, list, total, queryParams, dateRange, handleSearch, changePage } =
-  useTraineeWorkoutLogs(props.relationshipId)
+const {
+  isLoading,
+  list,
+  total,
+  queryParams,
+  viewMode,
+  anchorDate,
+  dateRange,
+  logDays,
+  isRangeIncomplete,
+  navigateDate,
+  handleDateRangeUpdate,
+  handleSearch,
+  changePage,
+} = useTraineeWorkoutLogs(props.relationshipId)
 
 const selectedLog = ref<TraineeWorkoutSession | null>(null)
 const detailVisible = ref(false)
@@ -20,54 +35,79 @@ const openDetail = (log: TraineeWorkoutSession): void => {
 </script>
 
 <template>
-  <div class="space-y-4" data-test="student-logs-panel">
-    <div class="flex flex-col sm:flex-row gap-3">
-      <el-input
-        v-model="queryParams.keyword"
-        placeholder="搜尋標題或備註"
-        clearable
-        data-test="student-keyword"
-        @keyup.enter="handleSearch"
-        @clear="handleSearch"
-      />
-      <el-date-picker
-        v-model="dateRange"
-        type="daterange"
-        value-format="YYYY-MM-DD"
-        start-placeholder="開始日期"
-        end-placeholder="結束日期"
-        class="w-full!"
-      />
+  <div class="min-w-0 space-y-4" data-test="student-logs-panel">
+    <WorkoutLogToolbar
+      :view-mode="viewMode"
+      :keyword="queryParams.keyword ?? ''"
+      :anchor-date="anchorDate"
+      :date-range="dateRange"
+      @update:view-mode="viewMode = $event"
+      @update:keyword="queryParams.keyword = $event"
+      @update:date-range="handleDateRangeUpdate"
+      @navigate="navigateDate"
+      @search="handleSearch"
+    />
+
+    <div class="flex flex-wrap items-center justify-between gap-2 px-1">
+      <p class="text-xs text-gray-500 dark:text-gray-400" aria-live="polite">
+        <template v-if="isLoading">正在查詢訓練紀錄…</template>
+        <template v-else
+          >此區間共 {{ total }} 筆<template v-if="viewMode === 'custom'">
+            · 本頁 {{ list.length }} 筆</template
+          ></template
+        >
+      </p>
     </div>
+
+    <p
+      v-if="!isLoading && isRangeIncomplete"
+      class="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
+    >
+      此區間紀錄較多，月曆／週覽僅顯示已載入的
+      {{ list.length }} 筆。請用自訂日期縮小範圍，查看完整紀錄。
+    </p>
 
     <div class="relative min-h-40">
       <BaseLoading :active="isLoading" text="讀取中..." theme="orange" />
 
       <BaseEmptyState
-        v-if="!isLoading && list.length === 0"
+        v-if="!isLoading && viewMode === 'custom' && list.length === 0"
         title="找不到訓練紀錄"
         description="學員可能還沒有紀錄，或換個關鍵字／日期範圍試試"
       />
 
-      <div v-else class="space-y-3">
-        <button
-          v-for="log in list"
-          :key="log.id"
-          type="button"
-          data-test="student-log"
-          class="w-full text-left rounded-2xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 p-4 hover:border-orange-500 transition-colors"
-          @click="openDetail(log)"
-        >
-          <p class="font-bold dark:text-white">{{ log.title || '未命名訓練' }}</p>
-          <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">
-            {{ formatUtcIsoToLocalYmd(log.start_time) }} · {{ log.sets.length }} 組 ·
-            {{ log.total_volume }} kg
-          </p>
-          <p v-if="log.note" class="text-xs text-gray-400 mt-1 truncate">{{ log.note }}</p>
-        </button>
+      <StudentWorkoutCalendar
+        v-else-if="!isLoading && viewMode !== 'custom'"
+        :view-mode="viewMode"
+        :date-range="dateRange"
+        :log-days="logDays"
+        :is-range-incomplete="isRangeIncomplete"
+        @open="openDetail"
+      />
+
+      <div v-else-if="!isLoading" class="space-y-5">
+        <section v-for="day in logDays" :key="day.date" class="space-y-2">
+          <h3
+            class="flex items-center gap-2 px-1 text-sm font-bold text-gray-600 dark:text-gray-300"
+          >
+            <el-icon class="text-orange-500"><i-ep-calendar /></el-icon>
+            {{ day.date || '日期不明' }}
+          </h3>
+          <div class="grid gap-3 sm:grid-cols-2">
+            <TraineeWorkoutLogCard
+              v-for="log in day.logs"
+              :key="log.id"
+              :log="log"
+              @open="openDetail"
+            />
+          </div>
+        </section>
       </div>
 
-      <div v-if="total > (queryParams.per_page ?? 10)" class="flex justify-center pt-6">
+      <div
+        v-if="!isLoading && viewMode === 'custom' && total > (queryParams.per_page ?? 10)"
+        class="flex justify-center pt-6"
+      >
         <el-pagination
           layout="prev, pager, next"
           small
