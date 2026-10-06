@@ -7,6 +7,7 @@ export interface TraineeExerciseGroup {
   key: string
   name: string
   part: string | null
+  imageUrl: string | null
   image: string
   isImage: boolean
   sets: TraineeWorkoutSet[]
@@ -25,6 +26,7 @@ export function groupTraineeExercises(sets: TraineeWorkoutSet[]): TraineeExercis
       key,
       name,
       part: set.exercise_part,
+      imageUrl: set.exercise_image_url,
       image,
       isImage: isIconImageUrlString(image),
       sets: [],

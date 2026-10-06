@@ -24,9 +24,13 @@
   --el-mask-color: rgb(9 9 11 / 85%);
 }
 
-.coaching-drawer.el-drawer,
-.coaching-dialog.el-dialog {
+.coaching-drawer.el-drawer {
   background: var(--coaching-surface);
+  color: var(--coaching-text);
+}
+
+/* Dialog background is owned by .app-custom-dialog (same surface values, !important). */
+.coaching-dialog.el-dialog {
   color: var(--coaching-text);
 }
 
@@ -59,8 +63,7 @@
   background: var(--coaching-surface);
 }
 
-.coaching-editor .el-input__wrapper,
-.coaching-editor .el-textarea__inner,
+/* Input/textarea backgrounds come from element-plus defaults (light) and global form.css (dark). */
 .coaching-editor .el-input__count,
 .coaching-editor .el-input__count-inner,
 .coaching-editor .el-textarea .el-input__count {
@@ -68,8 +71,11 @@
   color: var(--coaching-text);
 }
 
-.coaching-editor .el-input__inner,
 .coaching-editor .el-textarea__inner {
+  color: var(--coaching-text);
+}
+
+.coaching-editor .el-input__inner {
   color: var(--coaching-text);
 }
 

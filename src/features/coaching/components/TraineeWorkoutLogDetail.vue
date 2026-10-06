@@ -2,6 +2,7 @@
 import { toTpeCalendarDateYmd } from '@/core/utils/date'
 import type { TraineeWorkoutSession } from '../types'
 import TrainingExerciseHeader from './TrainingExerciseHeader.vue'
+import TrainingExerciseImage from './TrainingExerciseImage.vue'
 import {
   groupTraineeExercises,
   type TraineeExerciseGroup,
@@ -77,32 +78,11 @@ const groups = computed<TraineeExerciseGroup[]>(() => groupTraineeExercises(prop
           :set-count="group.sets.length"
         >
           <template #image>
-            <div
-              class="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-white text-3xl ring-1 ring-gray-100 dark:bg-zinc-800 dark:ring-zinc-700"
-            >
-              <el-image
-                v-if="group.isImage"
-                :src="group.image"
-                loading="lazy"
-                decoding="async"
-                :preview-src-list="[group.image]"
-                preview-teleported
-                fit="contain"
-                :alt="group.name"
-                class="h-full w-full p-1"
-              >
-                <template #placeholder
-                  ><span
-                    class="block h-full w-full animate-pulse bg-indigo-50 dark:bg-indigo-900/40"
-                /></template>
-                <template #error
-                  ><span class="flex h-full w-full items-center justify-center text-3xl"
-                    >💪</span
-                  ></template
-                >
-              </el-image>
-              <span v-else>{{ group.image }}</span>
-            </div>
+            <TrainingExerciseImage
+              :name="group.name"
+              :part="group.part"
+              :image-url="group.imageUrl"
+            />
           </template>
         </TrainingExerciseHeader>
         <div class="p-3">
