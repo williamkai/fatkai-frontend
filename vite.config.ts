@@ -32,6 +32,7 @@ import { defineConfig, loadEnv } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import vueDevTools from 'vite-plugin-vue-devtools'
 import packageJson from './package.json'
+import { guestInviteOgPlugin } from './scripts/guestInviteOgPage'
 
 export default defineConfig(({ command, mode }) => {
   if (command === 'build' && mode === 'production') {
@@ -52,6 +53,8 @@ export default defineConfig(({ command, mode }) => {
       // 僅開發伺服器載入，production build 不帶入 devtools
       ...(command === 'serve' ? [vueDevTools()] : []),
       tailwindcss(),
+      // 訪客邀請頁專屬 OG 靜態頁（LINE 爬蟲不執行 JS），見 scripts/guestInviteOgPage.ts
+      guestInviteOgPlugin(),
 
       AutoImport({
         imports: [
