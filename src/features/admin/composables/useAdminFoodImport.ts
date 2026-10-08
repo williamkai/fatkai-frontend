@@ -158,6 +158,13 @@ export function useAdminFoodImport(): UseAdminFoodImportReturn {
     loadFile,
     clearFile,
     runDryRun: () => run(true),
-    apply: () => run(false),
+    apply: async () => {
+      // 「先試跑通過才能正式匯入」的防線放在這裡，不只靠畫面按鈕的 disabled
+      if (!canApply.value) {
+        ElMessage.warning('請先試跑並確認沒有問題，才能正式匯入')
+        return
+      }
+      await run(false)
+    },
   }
 }

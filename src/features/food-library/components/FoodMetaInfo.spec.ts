@@ -45,4 +45,12 @@ describe('FoodMetaInfo', () => {
 
     expect(text).toContain('咖啡因 ≤0mg')
   })
+
+  it('API 尚未回傳 allergens／vendors 時不丟例外，過敏原顯示未提供', () => {
+    const legacy = createFood()
+    delete (legacy as Partial<typeof legacy>).allergens
+    const text = mount(FoodMetaInfo, { props: { food: legacy } }).text()
+
+    expect(text).toContain('未提供')
+  })
 })

@@ -75,4 +75,91 @@ describe('FoodListToolbar', () => {
     expect(wrapper.emitted('update:sortBy')).toEqual([['calories']])
     expect(wrapper.emitted('search')).toHaveLength(1)
   })
+
+  describe('廠商／通路／分類篩選', () => {
+    const vendors = [
+      {
+        id: 1,
+        code: 'fm',
+        name: '全家',
+        channel: 'convenience_store',
+        channel_label: '超商',
+        sort_order: 1,
+        is_active: true,
+      },
+      {
+        id: 2,
+        code: 'mc',
+        name: '麥當勞',
+        channel: 'fast_food',
+        channel_label: '速食',
+        sort_order: 2,
+        is_active: true,
+      },
+    ]
+    const BottomToolbarStub = defineComponent({
+      name: 'BaseListToolbar',
+      setup(_, { slots }) {
+        return () => h('div', [slots['search-append']?.(), slots.actions?.(), slots.bottom?.()])
+      },
+    })
+    const mountWithFilters = (props: Record<string, unknown> = {}) =>
+      mount(FoodListToolbar, {
+        props: {
+          scope: 'smart',
+          order: 'desc',
+          vendors,
+          channelOptions: [{ value: 'convenience_store', label: '超商' }],
+          ...props,
+        },
+        global: {
+          stubs: { BaseListToolbar: BottomToolbarStub, ElSelect: ElSelectStub, ElOption: true },
+        },
+      })
+    const selectByLabel = (wrapper: ReturnType<typeof mountWithFilters>, label: string) =>
+      wrapper
+        .findAllComponents(ElSelectStub)
+        .find((select) => select.attributes('aria-label') === label)!
+
+    it('沒有任何清單時整列篩選隱藏', () => {
+      const wrapper = mount(FoodListToolbar, {
+        props: { scope: 'smart', order: 'desc' },
+        global: {
+          stubs: { BaseListToolbar: BottomToolbarStub, ElSelect: ElSelectStub, ElOption: true },
+        },
+      })
+      expect(
+        wrapper.findAllComponents(ElSelectStub).map((s) => s.attributes('aria-label')),
+      ).not.toContain('依廠商篩選')
+    })
+
+    it('選通路時 emit 並立即搜尋；已選廠商不屬於該通路則一併清除', async () => {
+      const wrapper = mountWithFilters({ vendorId: 2 })
+
+      selectByLabel(wrapper, '依通路篩選').vm.$emit('update:modelValue', 'convenience_store')
+      await flushPromises()
+
+      expect(wrapper.emitted('update:channel')).toEqual([['convenience_store']])
+      expect(wrapper.emitted('update:vendorId')).toEqual([[undefined]])
+      expect(wrapper.emitted('search')).toHaveLength(1)
+    })
+
+    it('已選廠商屬於新通路時保留廠商', async () => {
+      const wrapper = mountWithFilters({ vendorId: 1 })
+
+      selectByLabel(wrapper, '依通路篩選').vm.$emit('update:modelValue', 'convenience_store')
+      await flushPromises()
+
+      expect(wrapper.emitted('update:vendorId')).toBeUndefined()
+    })
+
+    it('清除分類（空字串）送出 undefined，而不是空字串', async () => {
+      const wrapper = mountWithFilters({ categoryId: 3 })
+
+      selectByLabel(wrapper, '依分類篩選').vm.$emit('update:modelValue', '')
+      await flushPromises()
+
+      expect(wrapper.emitted('update:categoryId')).toEqual([[undefined]])
+    })
+  })
 })

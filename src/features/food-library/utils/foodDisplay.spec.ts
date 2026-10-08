@@ -46,3 +46,15 @@ describe('foodSourceText', () => {
     expect(foodSourceText({ source_label: null, vendors: [], brand: null })).toBe('')
   })
 })
+
+describe('缺欄位容錯（前端先於後端上線、舊快取）', () => {
+  it('allergens 缺值視為未知，絕不顯示成沒有', () => {
+    expect(describeAllergens(undefined as unknown as null, {})).toEqual({ kind: 'unknown' })
+  })
+
+  it('vendors 缺值時 foodSourceText 不丟例外', () => {
+    expect(foodSourceText({ source_label: null, vendors: undefined as never, brand: '統一' })).toBe(
+      '統一',
+    )
+  })
+})

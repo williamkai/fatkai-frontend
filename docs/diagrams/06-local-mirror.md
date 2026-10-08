@@ -5,6 +5,7 @@
 這份補充[第 5 層](./05-cross-cutting.md) §4、§5 沒展開的**資料列層級**機制。第 5 層回答「什麼時候同步」，這份回答「一筆資料在本機長什麼樣、怎麼和伺服器對齊」。各 feature 的離線差異見 [body-metric](./features/body-metric.md)（參考實作）及其他 feature 文件。
 
 ## 概觀
+
 - 全站只有一個 Dexie 實例（`offlineDb`），所有鏡像表都沒有 `userId` 欄位；換使用者時整批清空（見[第 5 層](./05-cross-cutting.md) §1 的 `ensureLocalMirrorOwnership`）。
 - 每筆鏡像資料用 **`clientUuid`** 當主鍵，伺服器 id（`serverId`）可能為 `null`（尚未推送成功過）。同一筆資料從建立到刪除，`clientUuid` 全程不變。
 - 共用元件：`createMirrorTableHelpers`（表層 CRUD 與 compare-and-set）、`createPagedPullSync`（分頁游標）、`useMirrorSyncPwaGated`（composable 骨架）、`onlineMutation`（線上直送的版本憑證）。每個 feature 自己提供 `mirrorRepository`、`pullSync`、`pushQueue`、`registerSync`。
@@ -44,19 +45,19 @@ stateDiagram-v2
 
 `pushQueue` 逐筆處理草稿，依 HTTP 結果決定下一步。以 body-metric 為例：
 
-| 情境 | 結果 | 本機動作 |
-|---|---|---|
-| `pending_create` 成功 | `ok` | 以伺服器回應為權威值標成 `synced`（compare-and-set） |
-| 推送期間使用者把該筆從未同步的草稿刪了（`gone`） | `ok` | 補刪伺服器剛建立的孤兒紀錄，否則下次 pull 會讓它復活 |
-| `pending_update` 沒有 `serverId` | `skip` | 不動 |
-| `pending_delete` 沒有 `serverId` | `ok` | 直接移除本機列，不呼叫 API |
-| `pending_update`／`pending_delete` 收到 404 | `ok` | 視為別台已刪，移除本機列 |
-| 連不上伺服器 | `network-down` | 整批中止，其餘留給下次 |
-| 400／422 | `skip` | 非刪除 → `blocked`；刪除 → 維持 `pending_delete` |
-| 409 | `skip` | `conflict` |
-| 403 | `skip` | `blocked` |
-| 其他錯誤 | 重新拋出 | 由呼叫端的 catch 處理 |
-| 2xx 但 `result: false` | `skip` | 保留本機意圖 |
+| 情境                                             | 結果           | 本機動作                                             |
+| ------------------------------------------------ | -------------- | ---------------------------------------------------- |
+| `pending_create` 成功                            | `ok`           | 以伺服器回應為權威值標成 `synced`（compare-and-set） |
+| 推送期間使用者把該筆從未同步的草稿刪了（`gone`） | `ok`           | 補刪伺服器剛建立的孤兒紀錄，否則下次 pull 會讓它復活 |
+| `pending_update` 沒有 `serverId`                 | `skip`         | 不動                                                 |
+| `pending_delete` 沒有 `serverId`                 | `ok`           | 直接移除本機列，不呼叫 API                           |
+| `pending_update`／`pending_delete` 收到 404      | `ok`           | 視為別台已刪，移除本機列                             |
+| 連不上伺服器                                     | `network-down` | 整批中止，其餘留給下次                               |
+| 400／422                                         | `skip`         | 非刪除 → `blocked`；刪除 → 維持 `pending_delete`     |
+| 409                                              | `skip`         | `conflict`                                           |
+| 403                                              | `skip`         | `blocked`                                            |
+| 其他錯誤                                         | 重新拋出       | 由呼叫端的 catch 處理                                |
+| 2xx 但 `result: false`                           | `skip`         | 保留本機意圖                                         |
 
 `pushAllPending` 回傳 `{ networkDown }`；呼叫端（orchestrator 或手動同步）遇到 `networkDown` 會 `markServerUnavailable()` 並**跳過**接下來注定失敗的 pull。
 
@@ -117,25 +118,25 @@ flowchart TB
     mark -- 是 --> rep["標記修復版本完成<br/>（{metaKey}::pullSyncRepairV1）"]
 ```
 
-| 設計 | 原因 |
-|---|---|
-| 整輪成功才保存游標 | 原本每頁成功就推進游標，中斷重試會永久跳過同一批次裡同 `updated_at` 但尚未下載的資料（M-FS-01） |
-| 第一頁回看 60 秒 | 後端 `updated_at` 是交易**開始**時間，較早開始、較晚提交的寫入會帶比游標更舊的時間，嚴格 `>` 永遠拉不到（M-017）。本地寫入以 id 冪等 upsert（含 tombstone），重複收到不會產生重複列 |
-| 第二頁起 keyset（`updated_at` + `id`） | 避免翻頁途中已讀資料被更新、offset 位移導致後面資料被跳過（後端 known-design §60） |
-| 游標取 max | 回看後本輪見過的最大時間可能小於已存游標，避免游標倒退 |
-| `applyServerItem` 遇本機有非 `synced` 草稿就跳過 | Pull（尤其是整輪重拉）不能蓋掉尚未送出的草稿；跳過會讓本輪「不完整」，草稿送出後下輪再拉 |
-| `deleted_at` 不為 null → 刪除本機列 | 伺服器的刪除以 tombstone 形式出現在 `/sync` |
-| 互斥鎖（`runExclusive`） | 手動同步與背景 orchestrator 呼叫同一個匯出的 `syncFromServer`，天然共用同一把鎖。只防同一個 JS 環境內的重入，**防不了多分頁**（已知且接受的限制） |
-| 舊裝置補漏（A4） | 每個子資源有一次性的 `pullSyncRepairV1` 標記；尚未完成且沒有待送草稿時，orchestrator 強制整輪重拉一次 |
+| 設計                                             | 原因                                                                                                                                                                                |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 整輪成功才保存游標                               | 原本每頁成功就推進游標，中斷重試會永久跳過同一批次裡同 `updated_at` 但尚未下載的資料（M-FS-01）                                                                                     |
+| 第一頁回看 60 秒                                 | 後端 `updated_at` 是交易**開始**時間，較早開始、較晚提交的寫入會帶比游標更舊的時間，嚴格 `>` 永遠拉不到（M-017）。本地寫入以 id 冪等 upsert（含 tombstone），重複收到不會產生重複列 |
+| 第二頁起 keyset（`updated_at` + `id`）           | 避免翻頁途中已讀資料被更新、offset 位移導致後面資料被跳過（後端 known-design §60）                                                                                                  |
+| 游標取 max                                       | 回看後本輪見過的最大時間可能小於已存游標，避免游標倒退                                                                                                                              |
+| `applyServerItem` 遇本機有非 `synced` 草稿就跳過 | Pull（尤其是整輪重拉）不能蓋掉尚未送出的草稿；跳過會讓本輪「不完整」，草稿送出後下輪再拉                                                                                            |
+| `deleted_at` 不為 null → 刪除本機列              | 伺服器的刪除以 tombstone 形式出現在 `/sync`                                                                                                                                         |
+| 互斥鎖（`runExclusive`）                         | 手動同步與背景 orchestrator 呼叫同一個匯出的 `syncFromServer`，天然共用同一把鎖。只防同一個 JS 環境內的重入，**防不了多分頁**（已知且接受的限制）                                   |
+| 舊裝置補漏（A4）                                 | 每個子資源有一次性的 `pullSyncRepairV1` 標記；尚未完成且沒有待送草稿時，orchestrator 強制整輪重拉一次                                                                               |
 
 ## 5. 三層「要不要走本機」的判斷
 
 同一個問題在三個層級各有一個函式，容易混淆：
 
-| 問題 | 函式 | 依據 |
-|---|---|---|
-| 這個模組在這台裝置是哪一態？ | `useModuleSyncMode(code).mode` | 模組權限 ∩ PWA standalone ∩ 同步開關（見[第 5 層](./05-cross-cutting.md) §4） |
-| 畫面該讀本機鏡像還是打 API？ | `shouldReadLocalMirror` | `isLocalOnly` ∨ 裝置偏好 ∨（PWA 且有權限且 API 目前連不上） |
+| 問題                              | 函式                                          | 依據                                                                                                                          |
+| --------------------------------- | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| 這個模組在這台裝置是哪一態？      | `useModuleSyncMode(code).mode`                | 模組權限 ∩ PWA standalone ∩ 同步開關（見[第 5 層](./05-cross-cutting.md) §4）                                                 |
+| 畫面該讀本機鏡像還是打 API？      | `shouldReadLocalMirror`                       | `isLocalOnly` ∨ 裝置偏好 ∨（PWA 且有權限且 API 目前連不上）                                                                   |
 | 這次寫入該直送 API 還是先存本機？ | `useMirrorSyncPwaGated().shouldUseOnlinePath` | 非 PWA：**一律 `true`**（斷線就讓 API 失敗顯示錯誤，不 fallback 寫本機）；PWA：`isOnline ∧ isSyncEnabled ∧ isServerAvailable` |
 
 重點：**讀與寫分開判斷**。例如 body-metric 在 `shouldReadLocalMirror` 為真時讀鏡像，但寫入仍走 `shouldUseOnlinePath` 決定的線上路徑，成功後再把回應寫回鏡像（`applyOnlineResponse`）；連線失敗時 PWA 才降級存本機草稿。
@@ -172,14 +173,14 @@ sequenceDiagram
 
 食物庫與動作庫的鏡像與前述「個人紀錄」不同：它是**公開 wiki 目錄的本機快取**（所有公開項目 + 自己的私人項目），加上「離線手打自訂項目」的 push queue。兩者用 `createCatalogOfflineStack` 組裝，差異只剩欄位映射、API、模組代碼與提示文字。
 
-| 差異 | 個人紀錄（body-metric…） | 目錄（food／exercise） |
-|---|---|---|
-| 內容 | 自己的紀錄 | 全站公開項目 + 自己的私人／Fork |
+| 差異             | 個人紀錄（body-metric…）                                                    | 目錄（food／exercise）                                                                                          |
+| ---------------- | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| 內容             | 自己的紀錄                                                                  | 全站公開項目 + 自己的私人／Fork                                                                                 |
 | 本機可產生的狀態 | `pending_create`／`pending_update`／`pending_delete`／`conflict`／`blocked` | 只有 `pending_create`（離線手打）、`synced`、`conflict`、`blocked`；**沒有** `pending_update`／`pending_delete` |
-| 編輯 | 本機草稿或鏡像列原地標記 | 已同步項目一律走線上（共筆 wiki 內容）；本機草稿（`pending_create`）直接改欄位 |
-| 刪除 | 標 `pending_delete` 待推送 | 已同步項目一律走線上；只有「從未推送且沒有本機紀錄引用」的草稿可本機直接刪 |
-| 離線挑選既有項目 | – | 不需新增任何列，直接用挑到的 `serverId` 建立飲食／訓練紀錄，伺服器建立當下自動 Fork |
-| Pull sync 範圍 | 自己的紀錄 | 所有 Public + 自己的 Private（含已刪除） |
+| 編輯             | 本機草稿或鏡像列原地標記                                                    | 已同步項目一律走線上（共筆 wiki 內容）；本機草稿（`pending_create`）直接改欄位                                  |
+| 刪除             | 標 `pending_delete` 待推送                                                  | 已同步項目一律走線上；只有「從未推送且沒有本機紀錄引用」的草稿可本機直接刪                                      |
+| 離線挑選既有項目 | –                                                                           | 不需新增任何列，直接用挑到的 `serverId` 建立飲食／訓練紀錄，伺服器建立當下自動 Fork                             |
+| Pull sync 範圍   | 自己的紀錄                                                                  | 所有 Public + 自己的 Private（含已刪除）                                                                        |
 
 ```mermaid
 flowchart TB
@@ -205,11 +206,13 @@ flowchart TB
 - **非 PWA 分頁不執行目錄 pull**：`shouldUseOnlinePath = isPwaStandalone ∧ isOnline ∧ isSyncEnabled`，避免把伺服器資料寫進非 PWA 分頁的 Dexie（與 personal 紀錄的 `useMirrorSyncPwaGated` 不同：後者非 PWA 時 `shouldUseOnlinePath` 為 `true`，這裡為 `false`）。
 
 ## 觀察
+
 - 同一套機制被 10 個子資源重用，但 `createDraft`／`updateDraft`／`markSynced` 刻意**不泛化**：它們內嵌各模組的業務計算（BMR、營養素快照、sets 整包替換），泛化只增加間接層（`createMirrorTableHelpers.ts` 註解）。
 - finance 使用 `useMirrorSyncLocalOnly`（與 `useMirrorSyncPwaGated` 有意拆開的另一個 factory），行為差異見 [finance 功能流程](./features/finance.md)。
 - 圖中「別台已刪」依 pushQueue 註解推得；後端是否確實對已刪除資源回 404 見後端文件。
 
 ## 待確認
+
 - 除 body-metric 外，其他 feature 的 `pushQueue` 錯誤對照表未逐一核對，表格以 body-metric 為準。
 - `createDraftDeleteHelper` 的內部細節未讀；`createCatalogOfflineStack` 讀完整份，但 `resolveServerIdByClientUuid`、`findByLocalId`、`catalogScope`（smart／scope 篩選）只看到呼叫處。
 - `blockedFrom` 在 UI 如何呈現與手動重試入口，屬各 feature 畫面，未讀。

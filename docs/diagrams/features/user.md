@@ -1,6 +1,7 @@
 # user 功能流程
 
 來源檔案：
+
 - `src/features/user/routes.ts`
 - `src/features/user/api/index.ts`
 - `src/features/user/composables/useUserProfile.ts`
@@ -14,6 +15,7 @@
 - `src/stores/auth.ts`
 
 ## 概觀
+
 使用者自我管理：個人資料、模組廣場（申請開通模組）、偏好設定（飲食搜尋關鍵字、筆記標籤快篩）、推播與離線同步開關。
 路由：`/user/profile`（`requiresAuth`、`skipGenderGate`），單一頁面 `UserProfileView`，用 `el-tabs` 分成「基本資料」「模組廣場」「偏好設定」三個分頁，可由 `?tab=profile|modules|preferences` 指定。「偏好設定」分頁內嵌 `notification` 的推播開關與 `SyncSettingsForm`（離線同步）。
 API：`GET /v1/users/me`、`PATCH /v1/users/me`、`GET /v1/users/modules`、`POST /v1/users/modules/{code}/apply`。
@@ -87,11 +89,11 @@ flowchart LR
     api --> done
 ```
 
-| 層級 | 位置 | 清除時機 |
-|---|---|---|
-| 記憶體 | `preferencesState`（模組層 `ref`）+ `loadedForUserUuid` | 登出（`authStore.logout()` → `clearPreferencesSession()`）、`ensureLoaded` 發現未登入 |
-| localStorage | `user_preferences:{user_uuid}` | 同上，只清「前一位載入者」的 key；移除失敗只記錄，不中斷登出 |
-| localStorage | `user_modules:{user_uuid}`（模組廣場清單） | 登出**不會**清（`clearPreferencesSession` 只處理偏好設定），以 `user_uuid` 隔離 |
+| 層級         | 位置                                                    | 清除時機                                                                              |
+| ------------ | ------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| 記憶體       | `preferencesState`（模組層 `ref`）+ `loadedForUserUuid` | 登出（`authStore.logout()` → `clearPreferencesSession()`）、`ensureLoaded` 發現未登入 |
+| localStorage | `user_preferences:{user_uuid}`                          | 同上，只清「前一位載入者」的 key；移除失敗只記錄，不中斷登出                          |
+| localStorage | `user_modules:{user_uuid}`（模組廣場清單）              | 登出**不會**清（`clearPreferencesSession` 只處理偏好設定），以 `user_uuid` 隔離       |
 
 - 記憶體必須屬於**同一位**使用者才算命中，避免切換帳號後沿用前一位的偏好。
 - 有快取時，即使這次 bootstrap 剛好連不上，也不浪費上次成功同步寫入的快取。
@@ -151,10 +153,12 @@ sequenceDiagram
 - `applyingModuleCode` 同一時間只允許一個申請進行。
 
 ## 觀察
+
 - `user` 的 `session` 檔案（`userDetailSession`、`userPreferencesSession`）以**模組層級單例**保存記憶體狀態，不是 Pinia store，也不在 `stores/` 目錄；它們被 `auth` store 反向 import（`clearPreferencesSession`），這是第 3 層依賴圖中 `stores → feature composables` 那條邊的來源。
 - 文件宣稱的「大頭貼、密碼」在 `user/api` 看不到對應端點，見待確認。
 
 ## 待確認
+
 - `README.md` 與 `docs/FEATURES.md` 提到大頭貼與密碼功能，但 `src/features/user` 內只有 `types/index.ts` 出現 password／avatar 關鍵字，沒有對應的 API 呼叫或畫面；其他 feature 是否提供未搜尋。
 - `UserProfileForm.vue`、`UserModuleSquare.vue`、`UserDietSearchKeywordsForm.vue`、`UserNoteTagShortcutsForm.vue`、`SyncSettingsForm.vue` 的畫面細節未讀；`SyncSettingsForm` 的邏輯屬離線子系統，見[第 5 層](../05-cross-cutting.md) §4。
 - `useDietGoalHints`、`useDietSearchKeywordsEditor`、`useNoteTagShortcutsEditor` 只讀了檔名與 `userPreferencesSession` 中對應的 normalize 函式，編輯器本身的儲存流程（是否呼叫 `PATCH /v1/users/me`）未讀。

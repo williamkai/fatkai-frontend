@@ -211,4 +211,82 @@ describe('FoodFormDialog：新增時附代表圖片', () => {
       false,
     )
   })
+
+  describe('廠商、分類與過敏原序列化', () => {
+    async function submitWith(
+      wrapper: ReturnType<typeof mountDialog>,
+    ): Promise<Record<string, unknown>> {
+      wrapper.findComponent(BaseFormDialogStub).vm.$emit('confirm')
+      await flushPromises()
+      return wrapper.emitted('submit')![0]![0] as Record<string, unknown>
+    }
+    type DialogVm = { allergenMode: string; allergenCodes: string[] }
+
+    it('過敏原「未知」送 null，不是空陣列（null 絕不能變成安全）', async () => {
+      const wrapper = mountDialog()
+      expect((await submitWith(wrapper)).allergens).toBeNull()
+    })
+
+    it('過敏原「確認沒有」送 []', async () => {
+      const wrapper = mountDialog()
+      ;(wrapper.vm as unknown as DialogVm).allergenMode = 'none'
+      expect((await submitWith(wrapper)).allergens).toEqual([])
+    })
+
+    it('過敏原「有以下」送勾選的代碼', async () => {
+      const wrapper = mountDialog()
+      const vm = wrapper.vm as unknown as DialogVm
+      vm.allergenMode = 'listed'
+      vm.allergenCodes = ['milk', 'egg']
+      expect((await submitWith(wrapper)).allergens).toEqual(['milk', 'egg'])
+    })
+
+    it('選「有以下」但一個都沒勾，視為未知（null），不誤送成「確認沒有」', async () => {
+      const wrapper = mountDialog()
+      ;(wrapper.vm as unknown as DialogVm).allergenMode = 'listed'
+      expect((await submitWith(wrapper)).allergens).toBeNull()
+    })
+
+    it('編輯時依食物現況還原三態：null→未知、[]→確認沒有、有值→列出', async () => {
+      const unknown = mountDialog(createFood({ allergens: null }))
+      expect((unknown.vm as unknown as DialogVm).allergenMode).toBe('unknown')
+
+      const none = mountDialog(createFood({ allergens: [] }))
+      expect((none.vm as unknown as DialogVm).allergenMode).toBe('none')
+
+      const listed = mountDialog(createFood({ allergens: ['soy'] }))
+      const vm = listed.vm as unknown as DialogVm
+      expect(vm.allergenMode).toBe('listed')
+      expect(vm.allergenCodes).toEqual(['soy'])
+    })
+
+    it('編輯時帶出廠商、分類、咖啡因，並原樣送回', async () => {
+      const wrapper = mountDialog(
+        createFood({
+          vendors: [
+            { id: 1, name: '全家' },
+            { id: 2, name: '7-11' },
+          ],
+          category_id: 4,
+          caffeine: 20,
+        }),
+      )
+
+      expect(await submitWith(wrapper)).toMatchObject({
+        vendor_ids: [1, 2],
+        category_id: 4,
+        caffeine: 20,
+      })
+    })
+
+    it('新增時預設不指定廠商與分類', async () => {
+      const wrapper = mountDialog()
+
+      expect(await submitWith(wrapper)).toMatchObject({
+        vendor_ids: [],
+        category_id: null,
+        caffeine: null,
+      })
+    })
+  })
 })

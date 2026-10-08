@@ -1,6 +1,7 @@
 # life-calculator 功能流程
 
 來源檔案：
+
 - `src/features/life-calculator/routes.ts`
 - `src/features/life-calculator/api/index.ts`
 - `src/features/life-calculator/constants.ts`
@@ -13,6 +14,7 @@
 - `src/features/life-calculator/views/LifeCalculatorView.vue`（grep：選取的人）
 
 ## 概觀
+
 人生計算器：為「追蹤對象」（自己或他人）依生日與預計壽命畫出一條由小格子組成的時間軸，並把人生目標標在對應的格子上。路由 `/life-calculator`，`requiresAuth`，**沒有 `requiredModule`**（任何登入者可用）。
 API（`/v1/life-calculator/…`）：追蹤對象 `people/` 的 `GET`（不分頁）、`POST`、`PATCH /:id`、`DELETE /:id`；目標 `goals/` 的 `GET`（分頁）、`POST`、`PATCH /:id`、`DELETE /:id`。
 所有「人生已過／剩餘」的計算在**前端**完成，後端只存追蹤對象與目標。沒有離線功能。
@@ -33,11 +35,11 @@ flowchart TB
     st --> cells["unitCells：每格 { isPast: index < unitsLived }"]
 ```
 
-| 粒度 | 一格 | 排版（`LIFE_CALCULATOR_GRID_CONFIG`） |
-|---|---|---|
-| `week` | 7 天 | 48 列、格 5px、間距 1px |
-| `month`（預設） | 365.25 ÷ 12 天 | 12 列、格 7px、間距 3px |
-| `year` | 365.25 天 | 5 列、格 20px、間距 4px |
+| 粒度            | 一格           | 排版（`LIFE_CALCULATOR_GRID_CONFIG`） |
+| --------------- | -------------- | ------------------------------------- |
+| `week`          | 7 天           | 48 列、格 5px、間距 1px               |
+| `month`（預設） | 365.25 ÷ 12 天 | 12 列、格 7px、間距 3px               |
+| `year`          | 365.25 天      | 5 列、格 20px、間距 4px               |
 
 - 月與年用平均日數換算，因為這是視覺化格子，不需要對齊月曆邊界。
 - 格子由上到下、再由左到右填，view 用 `grid-auto-flow: column`。
@@ -48,10 +50,10 @@ flowchart TB
 
 追蹤對象未填 `expected_age` 時，依性別使用簡化的出生時平均餘命：
 
-| 性別 | 預設 |
-|---|---|
-| 男（M） | 77 歲 |
-| 女（F） | 84 歲 |
+| 性別       | 預設  |
+| ---------- | ----- |
+| 男（M）    | 77 歲 |
+| 女（F）    | 84 歲 |
 | 其他／未填 | 81 歲 |
 
 出處為內政部 113 年（2024）簡易生命表（國人平均壽命 80.77 歲，男 77.42、女 84.30）；常數註解寫明這是「出生時平均餘命」的簡化預設，不是依目前年齡查表的精確版本（年紀愈大、實際剩餘年數通常比這個數字高），使用者可在表單手動覆寫。表單會即時顯示「不填則預設 N 歲（依性別平均餘命）」。
@@ -70,10 +72,10 @@ flowchart TB
 
 量化進度（目標有 `target_quantity` 與 `current_quantity` 才有）：
 
-| 值 | 公式 |
-|---|---|
-| 百分比 | `min(round(目前 ÷ 目標 × 1000) ÷ 10, 100)` |
-| 剩餘量 | `max(目標 − 目前, 0)` |
+| 值       | 公式                                                                                                |
+| -------- | --------------------------------------------------------------------------------------------------- |
+| 百分比   | `min(round(目前 ÷ 目標 × 1000) ÷ 10, 100)`                                                          |
+| 剩餘量   | `max(目標 − 目前, 0)`                                                                               |
 | 每週配速 | 有目標日期且剩餘量 > 0 且剩餘天數 > 0 時 `ceil(剩餘量 ÷ (剩餘天數 ÷ 7))`，否則 `null`（算不出配速） |
 
 - 沒有量化欄位的目標回傳 `null`，卡片改顯示單純倒數：`daysUntil` → 「還有 N 天」「就是今天」「已過期 N 天」。
@@ -112,11 +114,13 @@ sequenceDiagram
 - 刪除追蹤對象與目標都走 `confirmAndDelete`（目標用 `useBaseList` 的 `handleDelete`，確認文案「確定要刪除「標題」嗎？」）。
 
 ## 觀察
+
 - 這個 feature 的日期全部用**瀏覽器本地時區**計算（`new Date(y, m-1, d)`、`setHours(0,0,0,0)`），沒有使用 `core/utils/date` 的台北曆日輔助函式（例如 workout-log 用的 `todayTpeYmd`）；對台灣使用者沒有差異，但海外時區下「今天」可能與其他模組不同。
 - `goalUnitIndex` 用 `new Date('YYYY-MM-DD')`（依 ECMAScript 規格會被當成 **UTC 午夜**）解析生日與目標日，而 `usePersonLifeStats` 的 `parseLocalDateOnly` 用**本地午夜**；兩者在 UTC 以外的時區會差最多幾小時，經 `Math.round(÷ unitMs)` 後在週粒度可能於邊界落到相鄰格子。程式碼註解宣稱「跟 `usePersonLifeStats` 用同一套換算」，指的是粒度換算，兩者的日期解析方式並不相同；是否造成實際錯位未驗證。
 - 生日欄位對後端來說是日期字串；前端沒有把它轉成時間點上傳，所以沒有時區儲存問題。
 
 ## 待確認
+
 - `LifeCalculatorView.vue` 的版面、時間軸格子元件與提示（hover 顯示目標）的實作未讀；只用 grep 確認選取對象邏輯。
 - `types/index.ts` 的 `LifeCalculatorPerson`、`LifeGoal` 欄位（例如 `note`、`category`）未讀。
 - 追蹤對象是否有數量上限、是否能設定「自己」，前端沒有看到。

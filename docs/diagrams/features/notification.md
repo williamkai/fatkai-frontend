@@ -1,6 +1,7 @@
 # notification 功能流程
 
 來源檔案：
+
 - `src/features/notification/api/index.ts`
 - `src/features/notification/composables/usePushNotifications.ts`
 - `src/features/notification/types/index.ts`
@@ -10,6 +11,7 @@
 - `vite.config.ts`（`workbox.importScripts`）
 
 ## 概觀
+
 Web Push 訂閱開關：向瀏覽器 `PushManager` 申請訂閱，把訂閱資訊交給後端保存，讓使用者沒開著頁面時也能收到聊天室新訊息推播。長連線由瀏覽器／作業系統的推播服務維護，前端只負責「申請」與「取消申請」，不自己開連線。
 **沒有獨立路由**：元件內嵌在 `/user/profile`（`UserProfileView.vue`）。
 API：`GET /v1/options/`（取 `notification.vapid_public_key`）、`POST /v1/notifications/subscriptions`、`DELETE /v1/notifications/subscriptions`（body 帶 `endpoint`）。
@@ -117,11 +119,13 @@ sequenceDiagram
 - `push-sw.js` 是純 classic script（不能 import／export）；dev 模式的 module Service Worker 不支援 `importScripts`，測推播要 `npm run build` + `npm run preview`（`vite.config.ts` 註解）。
 
 ## 觀察
+
 - 文案寫死「聊天室推播通知」；feature 名稱是 `notification`，但目前實際只服務聊天室。
 - 登出時若無法確認訂閱已清除，會跳確認框「推播訂閱尚未清除」讓使用者決定要不要仍登出。
 - 前端沒有「通知清單」或已讀狀態，推播的內容與觸發條件完全由後端決定。
 - `GET /v1/options/` 的回應只宣告 `notification` 子集，其餘欄位（程式碼註解提到 finance）不在此 feature。
 
 ## 待確認
+
 - `NotificationSettingsForm.vue` 只用 grep 確認它呼叫 `usePushNotifications()`，開關的畫面行為與 `permission` 為 `denied` 時的引導文案未讀。
 - 推播 payload 的欄位只依 `push-sw.js` 讀取的 `title`、`body`、`url` 描述，後端實際格式未對照。

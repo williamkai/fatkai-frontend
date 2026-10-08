@@ -1,6 +1,7 @@
 # date-invite 功能流程
 
 來源檔案：
+
 - `src/features/date-invite/routes.ts`
 - `src/features/date-invite/api/index.ts`
 - `src/features/date-invite/constants.ts`
@@ -13,19 +14,21 @@
 - `README.md`
 
 ## 概觀
+
 約會邀請任務：主辦人（登入使用者）建立邀請、挑候選地點與可赴約時間、加入受邀者並取得專屬連結；**受邀者免登入**，靠連結中的 token 回覆。需要 `DATE_INVITE` 模組。
 路由：
 
-| 路徑 | name | 存取 |
-|---|---|---|
-| `/date-invites` | `DateInviteHome` | `requiresAuth` + `DATE_INVITE`（MainLayout；頁籤：邀請列表、地點庫） |
-| `/date-invites/create` | – | 同上 |
-| `/date-invites/:id` | – | 同上 |
-| `/date-invites/guest` | `DateInviteGuest` | **不掛 MainLayout、不要求登入**；`skipGenderGate` + `skipSyncPreferenceGate` |
+| 路徑                   | name              | 存取                                                                         |
+| ---------------------- | ----------------- | ---------------------------------------------------------------------------- |
+| `/date-invites`        | `DateInviteHome`  | `requiresAuth` + `DATE_INVITE`（MainLayout；頁籤：邀請列表、地點庫）         |
+| `/date-invites/create` | –                 | 同上                                                                         |
+| `/date-invites/:id`    | –                 | 同上                                                                         |
+| `/date-invites/guest`  | `DateInviteGuest` | **不掛 MainLayout、不要求登入**；`skipGenderGate` + `skipSyncPreferenceGate` |
 
 訪客頁的兩個 skip 旗標是為了「受邀者剛好也是本站使用者、但還沒填性別／同步偏好」時，不被導去新手精靈而擋掉這個公開頁面（`routes.ts` 註解；守衛規則見[第 2 層](../02-routes-and-guards.md)）。訪客路由匯出自 `dateInviteGuestRoutes`，在 `router/index.ts` 與其他頂層路由並列。
 
 API（`/v1/date-invites/…`）：
+
 - 地點庫：`locations/` 的 `GET`、`POST`、`PATCH /:id`、`DELETE /:id`
 - 邀請：`GET`、`POST`、`GET /:id`、`PATCH /:id`、`DELETE /:id`、`POST /:id/guests`、`DELETE /:id/guests/:guestId`、`POST /:id/finalize`
 - 候選地點：`PATCH /:id/locations`、`POST /:id/locations`、`DELETE /:id/locations/:inviteLocationId`
@@ -33,12 +36,12 @@ API（`/v1/date-invites/…`）：
 
 ## 1. 狀態
 
-| 邀請狀態 | 文案 | 受邀者狀態 | 文案 |
-|---|---|---|---|
-| `open` | 收集回覆中 | `pending` | 尚未填寫 |
-| `finalized` | 已定案 | `responded` | 已填寫 |
-| | | `confirmed` | 確認出席 |
-| | | `withdrawn` | 不參加 |
+| 邀請狀態    | 文案       | 受邀者狀態  | 文案     |
+| ----------- | ---------- | ----------- | -------- |
+| `open`      | 收集回覆中 | `pending`   | 尚未填寫 |
+| `finalized` | 已定案     | `responded` | 已填寫   |
+|             |            | `confirmed` | 確認出席 |
+|             |            | `withdrawn` | 不參加   |
 
 ```mermaid
 stateDiagram-v2
@@ -86,14 +89,14 @@ flowchart TB
 
 `useDateInviteDetail` 以單一邀請 id 為中心，所有寫入成功後都重抓邀請：
 
-| 動作 | API | 前置檢查 |
-|---|---|---|
-| 新增受邀者 | `POST /:id/guests` | – |
-| 移除受邀者 | `DELETE /:id/guests/:guestId` | `confirmAndDelete`；定案後的限制見上 |
-| 更新邀請 | `PATCH /:id` | 時間須含時區、結束晚於開始（未改的欄位用現有值比對） |
-| 更新／新增／移除候選地點 | `PATCH`／`POST`／`DELETE …/locations…` | 移除用 `confirmAndDelete` |
-| 定案 | `POST /:id/finalize` | `submitFinalize`：地點、日期、時段都要選，否則「請選擇地點、日期與時段」 |
-| 複製訪客連結 | – | `buildGuestLink(origin, token)` 寫入剪貼簿 |
+| 動作                     | API                                    | 前置檢查                                                                 |
+| ------------------------ | -------------------------------------- | ------------------------------------------------------------------------ |
+| 新增受邀者               | `POST /:id/guests`                     | –                                                                        |
+| 移除受邀者               | `DELETE /:id/guests/:guestId`          | `confirmAndDelete`；定案後的限制見上                                     |
+| 更新邀請                 | `PATCH /:id`                           | 時間須含時區、結束晚於開始（未改的欄位用現有值比對）                     |
+| 更新／新增／移除候選地點 | `PATCH`／`POST`／`DELETE …/locations…` | 移除用 `confirmAndDelete`                                                |
+| 定案                     | `POST /:id/finalize`                   | `submitFinalize`：地點、日期、時段都要選，否則「請選擇地點、日期與時段」 |
+| 複製訪客連結             | –                                      | `buildGuestLink(origin, token)` 寫入剪貼簿                               |
 
 - 載入失敗用 `loadFailed` 旗標，與一般錯誤分開，頁面顯示重試入口。
 
@@ -152,11 +155,13 @@ flowchart TB
 - 回覆與 RSVP 的回應都是完整 `GuestViewData`，直接覆寫畫面狀態，不再另外重抓。
 
 ## 觀察
+
 - date-invite 是唯一**在登入 App 內產生、卻給未登入者使用的公開頁面**，所以它的守衛 meta、token 傳遞方式、XSS 面（`style_extra` 文字由主辦人輸入、受邀者端渲染）比一般頁面特殊；`style_extra` 的文字最終怎麼渲染（是否 `v-html`）未讀。
 - 前端的所有「先檢查」（時區、起訖、地點數量、受邀者移除限制）都只是提早提示，後端同樣會擋。
 - 約會邀請的資料量小、不接離線同步，也不像聊天室有即時推播；主辦人要重新整理才會看到受邀者的回覆（程式碼中沒看到輪詢或 WebSocket）。
 
 ## 待確認
+
 - `DateInviteHomeView`、`DateInviteListView`、`DateLocationListView`、`DateInviteDetailView` 與各元件（`TimeSlotPicker`、`CuteStepsEditor` 等）的畫面行為未讀。
 - `types/index.ts` 的 `Invite`、`GuestViewData`、`DateInviteCuteStyleExtra` 完整欄位未讀；`finalized_period` 與 `TimeSlot` 的關係只依常數推斷。
 - `useDateInviteList.ts`、`useDateLocationList.ts` 只讀了行數，列表篩選與地點庫 CRUD 流程未畫圖。

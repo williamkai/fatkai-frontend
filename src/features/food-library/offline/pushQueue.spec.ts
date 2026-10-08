@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AppError } from '@/core/http/errors'
 import { offlineDb } from '@/offline/storage/db'
-import { createOfflineFood } from './mirrorRepository'
+import { createOfflineFood, setStatus, updateLocalFields } from './mirrorRepository'
 import { pushAllPendingFood, pushFoodDraft, resolveFoodServerId } from './pushQueue'
 import type { FoodCatalogMirrorRecord, OfflineFoodInput } from './types'
 
@@ -211,6 +211,35 @@ describe('food-library pushQueue', () => {
           allergens: null,
         }),
       )
+    })
+
+    it('conflict 草稿在使用者編輯內容後會重新排入推送（例如改掉被停用的廠商）', async () => {
+      mocks.create.mockResolvedValue({
+        result: true,
+        data: { id: 7, is_public: true, parent_id: null, updated_at: '2026-10-08T00:00:00Z' },
+      })
+      const draft = await createOfflineFood({ ...INPUT, vendors: [{ id: 9, name: '停用廠商' }] })
+      await setStatus(draft.clientUuid, 'conflict')
+
+      await pushAllPendingFood()
+      expect(mocks.create).not.toHaveBeenCalled()
+
+      await updateLocalFields(draft.clientUuid, { vendors: [] })
+      await pushAllPendingFood()
+
+      expect(mocks.create).toHaveBeenCalledTimes(1)
+      expect((await offlineDb.foodCatalogMirror.get(draft.clientUuid))?.syncStatus).toBe('synced')
+    })
+
+    it('blocked（403 沒權限）草稿編輯內容不會自動重送', async () => {
+      const draft = await createOfflineFood(INPUT)
+      await setStatus(draft.clientUuid, 'blocked')
+
+      await updateLocalFields(draft.clientUuid, { name: '改名' })
+      await pushAllPendingFood()
+
+      expect(mocks.create).not.toHaveBeenCalled()
+      expect((await offlineDb.foodCatalogMirror.get(draft.clientUuid))?.syncStatus).toBe('blocked')
     })
 
     it('L-010：503 MODULE_UNAVAILABLE（模組維護中）不是斷線：草稿保持 pending 並往外拋，不回傳 network-down', async () => {

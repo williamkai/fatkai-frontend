@@ -1,6 +1,7 @@
 # workout-log 功能流程
 
 來源檔案：
+
 - `src/features/workout-log/routes.ts`
 - `src/features/workout-log/api/index.ts`
 - `src/features/workout-log/composables/useWorkoutLog.ts`（函式清單、`createLog`、`handleSessionSubmit` 及其前後段落）
@@ -12,6 +13,7 @@
 - `src/offline/mirror/catalogSyncDisabledError.ts`（僅被引用處）
 
 ## 概觀
+
 訓練場次記錄：一個場次（Session）含多個動作、每個動作多組（Set）。路由 `/workout-log`，`requiresAuth` + `requiredModulesAll: [WORKOUT_LOG, EXERCISE_LIB]`（兩個都要）。
 API（`/v1/workout-logs/`）：`POST`、`GET`（列表）、`GET /sync`、`PATCH /:id`、`DELETE /:id`。
 `routes.ts` 以 side-effect import 註冊同步進入點。個人紀錄型鏡像的一般機制見[第 6 層](../06-local-mirror.md)，飲食紀錄的對照版本見 [diet-log](./diet-log.md)。
@@ -34,11 +36,11 @@ flowchart TB
 
 `useWorkoutSession.mode`：
 
-| 模式 | 說明 | 時間來源 |
-|---|---|---|
-| `live` | 即時訓練：按開始後每秒用牆上時鐘校正已進行秒數 | 開始＝`liveStartTime`；結束＝送出當下 |
-| `manual` | 補登：手動指定日期與起訖時間 | `manualDate`＋`manualStartTime`／`manualEndTime`；結束時間早於開始時自動算成隔天（`resolveManualEndDateYmd`） |
-| `edit` | 編輯既有場次：`loadFromLog` 載入 | 沿用原場次 |
+| 模式     | 說明                                           | 時間來源                                                                                                      |
+| -------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `live`   | 即時訓練：按開始後每秒用牆上時鐘校正已進行秒數 | 開始＝`liveStartTime`；結束＝送出當下                                                                         |
+| `manual` | 補登：手動指定日期與起訖時間                   | `manualDate`＋`manualStartTime`／`manualEndTime`；結束時間早於開始時自動算成隔天（`resolveManualEndDateYmd`） |
+| `edit`   | 編輯既有場次：`loadFromLog` 載入               | 沿用原場次                                                                                                    |
 
 ```mermaid
 sequenceDiagram
@@ -124,13 +126,13 @@ flowchart TB
 
 與 [body-metric](./body-metric.md) 的推送結果對照（[第 6 層](../06-local-mirror.md) §2）大致相同，workout-log 特有：
 
-| 項目 | workout-log |
-|---|---|
-| 同步單位 | **Session 連同其 sets 是單一不可切分單位**：更新時整包刪除重建 sets（set 的 server id 本來就不穩定），離線建立／編輯都是整包覆蓋 sets 陣列，不對單一組數做逐筆 diff |
-| 解析動作 | `resolveSets`：案例 A 用 `exerciseServerId`；案例 B 用 `exerciseClientUuid` 並先 `resolveExerciseServerId`。**任何一組解析失敗就整包放棄這次推送**，留待下輪 |
-| 400／**409**／422 | 非刪除 → `blocked`；刪除 → 維持 `pending_delete`。註解：409 是「`client_uuid` 撞到其他使用者的場次」，視為草稿資料錯誤而非衝突 |
-| 動作庫同步被關 | `CatalogSyncDisabledError` → `skip`，草稿維持待同步，並記下動作名稱 |
-| 手動同步提示 | `pushAllPending` 回傳 `notice`：「有訓練用到尚未同步的動作「X」，因動作庫同步已關閉而未上傳；請開啟動作庫同步，或改用已同步的動作」 |
+| 項目              | workout-log                                                                                                                                                         |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 同步單位          | **Session 連同其 sets 是單一不可切分單位**：更新時整包刪除重建 sets（set 的 server id 本來就不穩定），離線建立／編輯都是整包覆蓋 sets 陣列，不對單一組數做逐筆 diff |
+| 解析動作          | `resolveSets`：案例 A 用 `exerciseServerId`；案例 B 用 `exerciseClientUuid` 並先 `resolveExerciseServerId`。**任何一組解析失敗就整包放棄這次推送**，留待下輪        |
+| 400／**409**／422 | 非刪除 → `blocked`；刪除 → 維持 `pending_delete`。註解：409 是「`client_uuid` 撞到其他使用者的場次」，視為草稿資料錯誤而非衝突                                      |
+| 動作庫同步被關    | `CatalogSyncDisabledError` → `skip`，草稿維持待同步，並記下動作名稱                                                                                                 |
+| 手動同步提示      | `pushAllPending` 回傳 `notice`：「有訓練用到尚未同步的動作「X」，因動作庫同步已關閉而未上傳；請開啟動作庫同步，或改用已同步的動作」                                 |
 
 ## 6. 讀取
 
@@ -140,11 +142,13 @@ flowchart TB
 - 切到本機模式時 `loading` 一律 `false`。
 
 ## 觀察
+
 - `workout-log` 與 `exercise-library` 雙向依賴（15 條與 1 條），與 `diet-log` ↔ `food-library` 是同一個形狀，見第 3 層。
 - `diet-log` 的推送遇 409 沒有處理分支，`workout-log` 則明確把 409 歸為 `blocked`；兩份 `pushQueue` 在錯誤分類上並不一致。
 - 休息計時與即時訓練計時都用 `setInterval`，各自在 `onBeforeUnmount` 清除（`useRestTimer`、`useWorkoutSession` 第 316 行）；`useWorkoutSession` 另在重設場次時 `stopTimer()`。
 
 ## 待確認
+
 - `WorkoutLogView.vue`、`WorkoutSessionManager.vue`、`WorkoutSessionExercise.vue`、日／週／月元件、`session/` 子目錄的畫面行為未讀。
 - `useExerciseSelector`（動作挑選抽屜）與 `useWorkoutHistorySelector` 只讀了檔名與行數，流程依其用途推斷，未畫圖。
 - `WORKOUT_SETS_MAX_PER_SESSION` 與其他常數值（`constants/index.ts`）未讀。

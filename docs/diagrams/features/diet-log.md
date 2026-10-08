@@ -1,6 +1,7 @@
 # diet-log 功能流程
 
 來源檔案：
+
 - `src/features/diet-log/routes.ts`
 - `src/features/diet-log/api/index.ts`
 - `src/features/diet-log/composables/useDietLog.ts`（`createBatchLog`、dashboard 與鏡像讀取分流段落）
@@ -12,6 +13,7 @@
 - `README.md`
 
 ## 概觀
+
 每日飲食紀錄：依餐別（早餐、午餐…）記錄吃了什麼，顯示當日營養儀表板。
 路由 `/diet-log`，`requiresAuth` + `requiredModulesAll: [DIET_LOG, BODY_METRIC, FOOD_LIB]`（三個都要）。
 API（`/v1/diet-logs/`）：`POST`、`POST /batch`、`GET`（列表）、`GET /summary`、`GET /dashboard`（`target_date`）、`GET /sync`、`PATCH /:id`、`DELETE /:id`。
@@ -129,12 +131,12 @@ flowchart TB
 
 與 body-metric 的 `pushQueue` 對照（[第 6 層](../06-local-mirror.md) §2）相同，差異：
 
-| 項目 | diet-log |
-|---|---|
-| 建立 payload | `food_item_id`（已解析）、`serving_count`、`meal_type`、`record_at`、`client_uuid` |
-| 更新 payload | `serving_count`、`meal_type`、`record_at`（**不能改食物**） |
-| 伺服器權威值 | `serverId`、`foodServerId`、食物快照（名稱／品牌／單位）、四種營養素與鈉 |
-| 409 | **沒有處理**：與 body-metric 不同，這份 `pushQueue` 沒有 `409 → conflict` 分支，會落到最後的 `throw error` |
+| 項目         | diet-log                                                                                                   |
+| ------------ | ---------------------------------------------------------------------------------------------------------- |
+| 建立 payload | `food_item_id`（已解析）、`serving_count`、`meal_type`、`record_at`、`client_uuid`                         |
+| 更新 payload | `serving_count`、`meal_type`、`record_at`（**不能改食物**）                                                |
+| 伺服器權威值 | `serverId`、`foodServerId`、食物快照（名稱／品牌／單位）、四種營養素與鈉                                   |
+| 409          | **沒有處理**：與 body-metric 不同，這份 `pushQueue` 沒有 `409 → conflict` 分支，會落到最後的 `throw error` |
 
 > 409 一項是比對 `diet-log/offline/pushQueue.ts` 與 `body-metric/offline/pushQueue.ts` 得到的差異；後端是否會對飲食紀錄回 409 未查，見待確認。
 
@@ -164,11 +166,13 @@ flowchart TB
 - 本機降級更新時，營養素以現有食物快照重算（`resolveFoodForRecord`）。
 
 ## 觀察
+
 - `useDietLogManagerFlow` 與 `food-library` 的 `useCatalogLibraryPage` 有大量重複的本機分流程式碼；`useCatalogLibraryPage` 的檔頭註解說兩個 feature 的頁面實作已收斂（CAT-OPT-03），但飲食紀錄的抽屜沒有跟進。
 - `diet-log` 同時依賴 `food-library`（14 條 import）、`body-metric`（1 條）與 `analytics`（1 條 type-only），是依賴最重的 feature 之一，見第 3 層。
 - 批次上限 `DIET_LOG_BATCH_MAX_ITEMS` 同時限制籃子與送出，兩處各自檢查。
 
 ## 待確認
+
 - `DietLogView.vue`、`DietLogManager.vue`、`DietLogMealGroup.vue`、`DietLogChart.vue`、`DietLogSummary.vue` 的畫面行為未讀。
 - `DIET_LOG_BATCH_MAX_ITEMS` 的值（`constants/index.ts`）未讀。
 - 後端是否會對 `POST /v1/diet-logs/` 回 409，以及飲食紀錄推送遇 409 的實際行為未查；`pushQueue.ts` 沒有處理，推測落入 `throw`，由 `useMirrorSyncPwaGated` 的 catch 顯示錯誤。

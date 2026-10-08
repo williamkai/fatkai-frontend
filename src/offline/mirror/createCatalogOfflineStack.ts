@@ -288,9 +288,14 @@ export function createCatalogOfflineStack<
     await config.table.db.transaction('rw', config.table, async () => {
       const existing = await config.table.get(clientUuid)
       if (!existing) return
-      // 使用者意圖造成的本機寫入：版本 +1，讓進行中的線上回應知道這一列又被改過（M-003）
+      // 使用者意圖造成的本機寫入：版本 +1，讓進行中的線上回應知道這一列又被改過（M-003）。
+      // conflict 的草稿（例如引用的廠商被停用、或撞名）使用者改內容就是在處理衝突，重新排入推送；
+      // blocked（沒權限）改內容也不會變可行，維持原狀。
       await config.table.update(clientUuid, {
         ...fields,
+        ...(existing.syncStatus === config.statuses.conflict
+          ? { syncStatus: config.statuses.pendingCreate }
+          : {}),
         updatedAt: new Date().toISOString(),
         localRevision: nextRevision(existing),
       } as never)

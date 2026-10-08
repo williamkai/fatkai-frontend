@@ -1,6 +1,7 @@
 # chat 功能流程
 
 來源檔案：
+
 - `src/features/chat/routes.ts`
 - `src/features/chat/api/index.ts`
 - `src/features/chat/constants/index.ts`
@@ -12,6 +13,7 @@
 - `src/core/utils/url.ts`
 
 ## 概觀
+
 聊天室：REST 管理房間、成員、歷史訊息；WebSocket 收發即時訊息與事件。
 路由：`/chat`（列表）、`/chat/:roomId`（房間），在 MainLayout 下，只要求登入（`requiresAuth`），沒有 `requiredModule`；建立聊天室需 `CHAT` 模組（`README.md`），該檢查不在路由 meta。
 WebSocket：`/v1/chat/rooms/{roomId}/ws[?password=…]`，經 `buildWebSocketUrl` 把 `http(s)` 換成 `ws(s)`。
@@ -114,14 +116,14 @@ stateDiagram-v2
     banned --> [*]
 ```
 
-| close code | 結果與提示 |
-|---|---|
-| 4001 `CHAT_WS_CLOSE_BANNED` | `banned`，「您已被移出此聊天室」 |
-| 4002 `CHAT_WS_CLOSE_PASSWORD_INCORRECT` | `password_required`，「密碼錯誤」（對話框再次打開） |
-| 1008 | 連線中：`password_required`；已連線：`closed`，並呼叫 `probeSession()` 打一次需登入的 API，讓攔截器在 token 已被撤銷時導回登入頁 |
-| 1013 | `closed`，「連線人數已滿或操作過於頻繁，請稍後再試」 |
-| 1001 | `closed`，「此聊天室已被房主刪除」 |
-| 1000 或其他 | `closed`；非 1000 且非連線中時提示「已離開聊天室」 |
+| close code                              | 結果與提示                                                                                                                       |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| 4001 `CHAT_WS_CLOSE_BANNED`             | `banned`，「您已被移出此聊天室」                                                                                                 |
+| 4002 `CHAT_WS_CLOSE_PASSWORD_INCORRECT` | `password_required`，「密碼錯誤」（對話框再次打開）                                                                              |
+| 1008                                    | 連線中：`password_required`；已連線：`closed`，並呼叫 `probeSession()` 打一次需登入的 API，讓攔截器在 token 已被撤銷時導回登入頁 |
+| 1013                                    | `closed`，「連線人數已滿或操作過於頻繁，請稍後再試」                                                                             |
+| 1001                                    | `closed`，「此聊天室已被房主刪除」                                                                                               |
+| 1000 或其他                             | `closed`；非 1000 且非連線中時提示「已離開聊天室」                                                                               |
 
 - 元件卸載時 `disconnect()` 先清掉 `onclose`、`onmessage`，再 `close(1000)`；帶 1000 是因為不帶代碼時瀏覽器會收到 1005，會被 `onclose` 當成非正常關閉。
 - 密碼放在 WS URL 的 query string（瀏覽器原生 `WebSocket` 不能帶自訂 header）。程式碼註解標明這是已知風險並刻意接受，後端以 nginx `no_query` log format 緩解 origin access log，瀏覽器歷史與中介層紀錄尚未處理。
@@ -129,23 +131,25 @@ stateDiagram-v2
 
 ## 5. 房主與成員動作
 
-| 動作 | API | 回饋 |
-|---|---|---|
-| 建立房間 | `POST /v1/chat/rooms` | 成功後重新 `fetchData` 列表 |
-| 修改房間設定 | `PATCH /v1/chat/rooms/:id` | 成功後本機更新 `room.name` |
-| 刪除房間（房主） | `DELETE /v1/chat/rooms/:id` | `confirmAndDelete`；導回列表由 `ChatRoomView` 負責 |
-| 設定自己的暱稱 | `PATCH /v1/chat/rooms/:id/me` | 404 → `isRoomMissing`，view 導回列表 |
-| 踢人 | `DELETE /v1/chat/rooms/:id/members/:userId` | 等 `member_list_changed` 廣播 |
-| 解除封鎖 | `POST /v1/chat/rooms/:id/members/:userId/unban` | 等 `member_list_changed` 廣播 |
-| 編輯訊息 | `PATCH /v1/chat/rooms/:id/messages/:messageId` | 等 `message_updated` 廣播 |
-| 刪除訊息 | `DELETE /v1/chat/rooms/:id/messages/:messageId` | 等 `message_deleted` 廣播 |
+| 動作             | API                                             | 回饋                                               |
+| ---------------- | ----------------------------------------------- | -------------------------------------------------- |
+| 建立房間         | `POST /v1/chat/rooms`                           | 成功後重新 `fetchData` 列表                        |
+| 修改房間設定     | `PATCH /v1/chat/rooms/:id`                      | 成功後本機更新 `room.name`                         |
+| 刪除房間（房主） | `DELETE /v1/chat/rooms/:id`                     | `confirmAndDelete`；導回列表由 `ChatRoomView` 負責 |
+| 設定自己的暱稱   | `PATCH /v1/chat/rooms/:id/me`                   | 404 → `isRoomMissing`，view 導回列表               |
+| 踢人             | `DELETE /v1/chat/rooms/:id/members/:userId`     | 等 `member_list_changed` 廣播                      |
+| 解除封鎖         | `POST /v1/chat/rooms/:id/members/:userId/unban` | 等 `member_list_changed` 廣播                      |
+| 編輯訊息         | `PATCH /v1/chat/rooms/:id/messages/:messageId`  | 等 `message_updated` 廣播                          |
+| 刪除訊息         | `DELETE /v1/chat/rooms/:id/messages/:messageId` | 等 `message_deleted` 廣播                          |
 
 ## 觀察
+
 - 設定暱稱需要人工互動，`setDisplayName` 的註解說明它一定晚於 `joined` 抵達，因此保底的 `fetchInitialRoomData()` 正常情況下是 no-op。
 - 聊天推播（Web Push）與房間 WebSocket 是兩條獨立管道；離開房間後的通知靠 `notification` feature（見[該文件](./notification.md)的訂閱流程，若已完成）與 `public/push-sw.js`。
 - `constants/index.ts` 的欄位長度與 close code 都標註「對齊後端 `app/features/chat/constants.py`」，後端改值時前端要手動同步。
 
 ## 待確認
+
 - `ChatRoomView.vue` 只用 grep 看了密碼對話框與 `startConnecting` 相關行，其餘畫面行為（捲動到底、成員面板開關）未讀。
 - `probeSession()` 的實作未讀，圖中描述依註解「打一次需登入的 API」。
 - 後端 WebSocket 的閒置重驗、連線人數上限與頻率限制邏輯見後端 `features/chat.md`，前端只看得到 1008／1013 結果。

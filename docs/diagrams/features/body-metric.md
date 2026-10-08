@@ -1,6 +1,7 @@
 # body-metric 功能流程
 
 來源檔案：
+
 - `src/features/body-metric/routes.ts`
 - `src/features/body-metric/api/index.ts`
 - `src/features/body-metric/composables/useBodyMetricPage.ts`
@@ -12,6 +13,7 @@
 - `README.md`
 
 ## 概觀
+
 體態紀錄：體重、身高、體脂、活動量，後端算 BMR、TDEE、目標熱量。路由 `/body-metric`，`requiresAuth` + `requiredModule: BODY_METRIC`。
 API（`/v1/body-metrics/`）：`POST`、`GET`（列表）、`GET /sync`（Pull sync 游標分頁，含已刪除）、`GET /latest`（`as_of_date`）、`PATCH /:id`、`DELETE /:id`。
 **這是 Local Mirror 的參考實作**（`README.md` 稱 `features/body-metric/offline/` 為參考）。本文件只講 body-metric 特有的部分；一般機制（列狀態、推送結果、版本憑證、拉取游標）見[第 6 層](../06-local-mirror.md)。
@@ -32,12 +34,12 @@ flowchart TB
     entries2 --> view
 ```
 
-| 項目 | 本機鏡像模式 | 線上模式 |
-|---|---|---|
-| 圖表資料 | liveQuery 即時，Pull／Push 結果自動反映，不需手動 refetch | `setDateRange` + `fetchBodyMetrics`（區間上限內分頁抓齊，超過上限提示「請縮小日期範圍」） |
-| 摘要（最新一筆） | 前端 LOCF：`selectedDate`（含）以前最新的一筆，排除 `pending_delete` | `GET /latest?as_of_date=…`（伺服器算同一套 LOCF 語意） |
-| loading 旗標 | 一律 `false`（同步狀態只由「待同步列」呈現） | 取自 `useBodyMetric` |
-| 切回線上 | `onDisabled`：補抓目前圖表區間與摘要，避免畫面停在從未抓過的線上資料 | – |
+| 項目             | 本機鏡像模式                                                         | 線上模式                                                                                  |
+| ---------------- | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| 圖表資料         | liveQuery 即時，Pull／Push 結果自動反映，不需手動 refetch            | `setDateRange` + `fetchBodyMetrics`（區間上限內分頁抓齊，超過上限提示「請縮小日期範圍」） |
+| 摘要（最新一筆） | 前端 LOCF：`selectedDate`（含）以前最新的一筆，排除 `pending_delete` | `GET /latest?as_of_date=…`（伺服器算同一套 LOCF 語意）                                    |
+| loading 旗標     | 一律 `false`（同步狀態只由「待同步列」呈現）                         | 取自 `useBodyMetric`                                                                      |
+| 切回線上         | `onDisabled`：補抓目前圖表區間與摘要，避免畫面停在從未抓過的線上資料 | –                                                                                         |
 
 - 尚未同步的草稿沒有 `goalType`／`calorieOffset`，摘要卡用中性預設 `maintain`、`0` 頂替顯示。
 - `useBodyMetric` 與 `useBodyMetricSync` 同時被 `useBodyMetricPage` 組合；`useBodyMetric({ fetchListOnMount: false })` 避免掛載就抓列表。
@@ -114,11 +116,13 @@ flowchart LR
 - 「待同步 N 筆」badge 來自 `pendingCount`；`blocked` 的列由 `retryBlocked(clientUuid)` 重試：有 `blockedFrom` 就重送刪除，沒有 `serverId` 回 `pending_create`，否則 `pending_update`。
 
 ## 觀察
+
 - 一筆資料同時有三種身分：`clientUuid`（鏡像主鍵、全程不變）、`serverId`（可為 `null`）、畫面哨兵 `id = 0`。畫面層用 `id === 0` 判斷「從未同步」，容易在新增程式碼時誤把 `0` 當成真正的伺服器 id。
 - `useBodyMetricPage` 約 380 行，是讀路徑分流、寫路徑分流、降級策略的交會點，閱讀成本高。
 - `onboarding` 的體態步驟直接呼叫 `bodyMetricAPI.create`（線上），不走這裡的離線寫入路徑（見 [onboarding 功能流程](./onboarding.md) §3）。
 
 ## 待確認
+
 - `BodyMetricFormDialog`、`BodyMetricHistoryBoard`、`BodyMetricTrendChart` 等元件的畫面細節未讀。
 - `useBodyMetric.ts` 只讀了函式清單與 grep 出的行，區間上限常數 `HISTORY_RANGE_MAX_ITEMS` 的值未讀。
 - `types/index.ts` 的 `BodyMetricItem` 欄位只依 composable 用到的部分描述。

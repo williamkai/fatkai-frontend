@@ -152,10 +152,10 @@ watch(
       formData.sugar = newVal.sugar
       formData.fiber = newVal.fiber
 
-      formData.vendor_ids = newVal.vendors.map((vendor) => vendor.id)
+      formData.vendor_ids = (newVal.vendors ?? []).map((vendor) => vendor.id)
       formData.category_id = newVal.category_id
       formData.caffeine = newVal.caffeine
-      if (newVal.allergens === null) {
+      if (newVal.allergens == null) {
         allergenMode.value = 'unknown'
         allergenCodes.value = []
       } else if (newVal.allergens.length === 0) {

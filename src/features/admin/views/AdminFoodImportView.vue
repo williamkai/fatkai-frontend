@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useAdminFoodImport } from '../composables/useAdminFoodImport'
+import { describeImportEffects } from '../utils/foodImportSummary'
 import type { FoodImportStatus } from '../types'
 
 const { loadedFile, options, isRunning, result, canApply, loadFile, clearFile, runDryRun, apply } =
@@ -45,9 +46,18 @@ const handleApply = async (): Promise<void> => {
   if (!file) return
   try {
     await ElMessageBox.confirm(
-      `將把「${file.fileName}」的 ${file.items.length} 筆資料正式匯入廠商 ${file.vendorCode}。後端全有或全無，失敗不會寫入任何資料。`,
+      [
+        `將把「${file.fileName}」的 ${file.items.length} 筆資料正式匯入廠商 ${file.vendorCode}。`,
+        ...describeImportEffects(options, result.value).map((line) => `・${line}`),
+        '後端全有或全無，失敗不會寫入任何資料。',
+      ].join('\n'),
       '確認正式匯入',
-      { confirmButtonText: '正式匯入', cancelButtonText: '取消', type: 'warning' },
+      {
+        confirmButtonText: '正式匯入',
+        cancelButtonText: '取消',
+        type: 'warning',
+        customStyle: { whiteSpace: 'pre-line' },
+      },
     )
   } catch {
     return

@@ -152,15 +152,40 @@ describe('useAdminFoodImport', () => {
     expect(state.canApply.value).toBe(false)
   })
 
-  it('API 丟錯時交給共用錯誤提示，不寫入結果', async () => {
+  it('正式匯入 API 丟錯時交給共用錯誤提示，不覆寫試跑結果', async () => {
     const error = new Error('boom')
-    mocks.importFood.mockRejectedValueOnce(error)
+    mocks.importFood
+      .mockResolvedValueOnce({ result: true, data: result() })
+      .mockRejectedValueOnce(error)
+    const state = useAdminFoodImport()
+    await state.loadFile(jsonFile(validBody))
+
+    await state.runDryRun()
+    await state.apply()
+
+    expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(error, '匯入失敗，整批未寫入')
+    // 失敗不覆寫結果：畫面仍顯示最近一次成功的試跑報告
+    expect(state.result.value?.dry_run).toBe(true)
+  })
+
+  it('未試跑通過就直接呼叫 apply 不會送出 API（防護不只靠畫面按鈕）', async () => {
     const state = useAdminFoodImport()
     await state.loadFile(jsonFile(validBody))
 
     await state.apply()
 
-    expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(error, '匯入失敗，整批未寫入')
-    expect(state.result.value).toBeNull()
+    expect(mocks.importFood).not.toHaveBeenCalled()
+  })
+
+  it('試跑有失敗項目時直接呼叫 apply 同樣不送出', async () => {
+    mocks.importFood.mockResolvedValueOnce({ result: true, data: result({ failed: 1 }) })
+    const state = useAdminFoodImport()
+    await state.loadFile(jsonFile(validBody))
+    await state.runDryRun()
+    mocks.importFood.mockClear()
+
+    await state.apply()
+
+    expect(mocks.importFood).not.toHaveBeenCalled()
   })
 })

@@ -82,13 +82,13 @@ sequenceDiagram
     end
 ```
 
-| 情境 | 前端行為 |
-|---|---|
-| `AUTH_TOKEN_EXPIRED` 且尚未重試 | 進入換證流程；同時只有一個換證請求，其餘排隊，成功後以回傳的 `UserInfo` 取代 Pinia user 並重送 |
-| `AUTH_TOKEN_EXPIRED` 但已重試過 | 視為換到的憑證立刻又失效（極窄邊界），強制登出並導回登入 |
-| `AUTH_TOKEN_INVALID` | 憑證本身無效：提示「憑證無效，請重新登入」（同一波並行失效只提示一次）→ 清伺服器 session → 登出 |
-| `AUTH_FAILED` 且 HTTP 401 | Cookie 全失效（無 refresh）：清伺服器 session → 登出。**例外**：`/v1/auth/login`、`/v1/users/register`、`/v1/auth/verify-email`、`/v1/auth/resend-verification`、`/v1/auth/google/callback` 的 `AUTH_FAILED` 是預期業務錯誤，不清 session |
-| 其他錯誤 | 轉成 `AppError` 並經 `handleError` 顯示全域提示 |
+| 情境                            | 前端行為                                                                                                                                                                                                                                  |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AUTH_TOKEN_EXPIRED` 且尚未重試 | 進入換證流程；同時只有一個換證請求，其餘排隊，成功後以回傳的 `UserInfo` 取代 Pinia user 並重送                                                                                                                                            |
+| `AUTH_TOKEN_EXPIRED` 但已重試過 | 視為換到的憑證立刻又失效（極窄邊界），強制登出並導回登入                                                                                                                                                                                  |
+| `AUTH_TOKEN_INVALID`            | 憑證本身無效：提示「憑證無效，請重新登入」（同一波並行失效只提示一次）→ 清伺服器 session → 登出                                                                                                                                           |
+| `AUTH_FAILED` 且 HTTP 401       | Cookie 全失效（無 refresh）：清伺服器 session → 登出。**例外**：`/v1/auth/login`、`/v1/users/register`、`/v1/auth/verify-email`、`/v1/auth/resend-verification`、`/v1/auth/google/callback` 的 `AUTH_FAILED` 是預期業務錯誤，不清 session |
+| 其他錯誤                        | 轉成 `AppError` 並經 `handleError` 顯示全域提示                                                                                                                                                                                           |
 
 同一波並行的強制登出共用一個 `forcingReLoginPromise`；用 `finally` 重置，下一次新 session 才能再觸發。
 
@@ -205,25 +205,25 @@ sequenceDiagram
     SW->>SW: showNotification；點擊時開啟或聚焦對應頁面
 ```
 
-| WebSocket close | 前端狀態與提示 |
-|---|---|
-| 4001（`CHAT_WS_CLOSE_BANNED`） | `banned`，「您已被移出此聊天室」 |
-| 4002（`CHAT_WS_CLOSE_PASSWORD_INCORRECT`） | `password_required`，「密碼錯誤」 |
-| 1008 | 連線中 → `password_required`；已連線 → `closed`，並探測 session（可能是 token 被撤銷） |
-| 1013 | `closed`，「連線人數已滿或操作過於頻繁」 |
-| 1001 | `closed`，「此聊天室已被房主刪除」 |
-| 1000 或其他 | `closed`；非 1000 且非連線中時提示「已離開聊天室」 |
+| WebSocket close                            | 前端狀態與提示                                                                         |
+| ------------------------------------------ | -------------------------------------------------------------------------------------- |
+| 4001（`CHAT_WS_CLOSE_BANNED`）             | `banned`，「您已被移出此聊天室」                                                       |
+| 4002（`CHAT_WS_CLOSE_PASSWORD_INCORRECT`） | `password_required`，「密碼錯誤」                                                      |
+| 1008                                       | 連線中 → `password_required`；已連線 → `closed`，並探測 session（可能是 token 被撤銷） |
+| 1013                                       | `closed`，「連線人數已滿或操作過於頻繁」                                               |
+| 1001                                       | `closed`，「此聊天室已被房主刪除」                                                     |
+| 1000 或其他                                | `closed`；非 1000 且非連線中時提示「已離開聊天室」                                     |
 
 聊天室密碼放在 WebSocket URL 的 query string，是程式碼註解中明講的「已知風險並刻意接受」（瀏覽器原生 `WebSocket` 無法帶自訂 header）；決策紀錄在後端 repo 的 `docs/decisions/known-design-decisions.md`。
 
 ## 7. 前端專屬防護
 
-| 機制 | 做什麼 | 位置 |
-|---|---|---|
-| 跨分頁身分防護 | 監聽 `storage` 事件；別的分頁讓 `william-auth-store` 的 `user_uuid` 變成不同使用者（或登出），本分頁 `window.location.reload()`，讓守衛依最新身分重導 | `useCrossTabIdentityGuard.ts` |
-| 舊 chunk 防護 | PWA `autoUpdate` 讓新 SW 立即接管，已開分頁的懶載入路由仍對舊雜湊檔名發 fetch；`router.onError` 以關鍵字辨識 `dynamically imported module` 類錯誤並整頁重新載入 | `router/index.ts` |
-| 最新結果保護 | `useBaseList` 的 `fetchGen`：快速換頁／搜尋時丟棄過期回應 | `useBaseList.ts` |
-| 離線 session 保留 | `syncPersistedSession` 失敗時保留 persisted 快取，不登出 | `main.ts` |
+| 機制              | 做什麼                                                                                                                                                          | 位置                          |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| 跨分頁身分防護    | 監聽 `storage` 事件；別的分頁讓 `william-auth-store` 的 `user_uuid` 變成不同使用者（或登出），本分頁 `window.location.reload()`，讓守衛依最新身分重導           | `useCrossTabIdentityGuard.ts` |
+| 舊 chunk 防護     | PWA `autoUpdate` 讓新 SW 立即接管，已開分頁的懶載入路由仍對舊雜湊檔名發 fetch；`router.onError` 以關鍵字辨識 `dynamically imported module` 類錯誤並整頁重新載入 | `router/index.ts`             |
+| 最新結果保護      | `useBaseList` 的 `fetchGen`：快速換頁／搜尋時丟棄過期回應                                                                                                       | `useBaseList.ts`              |
+| 離線 session 保留 | `syncPersistedSession` 失敗時保留 persisted 快取，不登出                                                                                                        | `main.ts`                     |
 
 ## 觀察
 

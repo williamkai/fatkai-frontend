@@ -190,7 +190,7 @@ const handleSyncImages = async (id: number): Promise<void> => {
                 <!-- null 是未知，不是沒有；與 [] 分開顯示 -->
                 <p class="mt-0.5 text-xs text-gray-500 dark:text-zinc-400">
                   過敏原：{{
-                    row.allergens === null
+                    row.allergens == null
                       ? '未提供'
                       : row.allergens.length === 0
                         ? '來源標示無'

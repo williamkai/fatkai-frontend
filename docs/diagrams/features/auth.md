@@ -1,6 +1,7 @@
 # auth 功能流程
 
 來源檔案：
+
 - `README.md`
 - `src/features/auth/routes.ts`
 - `src/features/auth/api/index.ts`
@@ -18,6 +19,7 @@
 - `src/offline/storage/localMirrorOwnership.ts`
 
 ## 概觀
+
 登入、註冊、Email 驗證、重發驗證信、Google OAuth、登出。路由都掛在 `AuthLayout`：`/login`、`/register`、`/resend-verification` 為 `requiresGuest`；`/verify` 與 `/auth/google/callback` 不限登入狀態（`/auth/google/callback` 另有 `skipGenderGate`）。
 憑證只在 HttpOnly Cookie；Pinia 的 `auth` store 只持久化 `user`（localStorage key `william-auth-store`），不保存 JWT。
 API：`POST /v1/auth/login`、`/v1/auth/refresh`、`/v1/users/register`、`/v1/auth/verify-email`、`/v1/auth/resend-verification`、`/v1/auth/logout`、`GET /v1/auth/google/login`、`POST /v1/auth/google/callback`。
@@ -125,24 +127,26 @@ sequenceDiagram
 
 登入 → callback 流程見[第 5 層](../05-cross-cutting.md) §1。獨有的檢查如下：
 
-| 位置 | 檢查 |
-|---|---|
-| `useAuth.googleLogin` | `authorization_url` 的 origin 必須是 `https://accounts.google.com`，否則「Google 登入失敗：驗證位址異常」，不跳轉 |
-| `useAuth.googleLogin` | 跳轉前把 `state` 存進 `sessionStorage['google_oauth_state']` |
-| `useGoogleCallbackFlow` | 缺 `code` 或 `state`、或與 `sessionStorage` 的 `state` 不一致 → 顯示錯誤，清掉 storage，2 秒後回 `/login` |
-| `useGoogleCallbackFlow` | `route.query` 值可能是陣列，只接受單一字串，其餘視為缺少參數 |
-| `useGoogleCallbackFlow` | 後端失敗 → 「Google 登入失敗，請重新嘗試」，2 秒後回 `/login`；元件卸載時清掉 `setTimeout` |
+| 位置                    | 檢查                                                                                                              |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `useAuth.googleLogin`   | `authorization_url` 的 origin 必須是 `https://accounts.google.com`，否則「Google 登入失敗：驗證位址異常」，不跳轉 |
+| `useAuth.googleLogin`   | 跳轉前把 `state` 存進 `sessionStorage['google_oauth_state']`                                                      |
+| `useGoogleCallbackFlow` | 缺 `code` 或 `state`、或與 `sessionStorage` 的 `state` 不一致 → 顯示錯誤，清掉 storage，2 秒後回 `/login`         |
+| `useGoogleCallbackFlow` | `route.query` 值可能是陣列，只接受單一字串，其餘視為缺少參數                                                      |
+| `useGoogleCallbackFlow` | 後端失敗 → 「Google 登入失敗，請重新嘗試」，2 秒後回 `/login`；元件卸載時清掉 `setTimeout`                        |
 
 ## 6. 登入頁的過期提示
 
 `request.ts` 在強制登出時導向 `/login?expired=1`。`useLoginFlow` 掛載時若 `route.query.expired === '1'` 顯示 warning「登入已過期，請重新登入」，並 `router.replace` 清掉 query。
 
 ## 觀察
+
 - `useAsyncGuard`（`guard.run`／`guard.alive`）貫穿登入、驗證、Google callback：元件在非同步期間卸載時，不再導頁或更新狀態（登入流程的 M-02 註解：避免使用者已離開登入頁後被強制導回）。
 - `redirectAfterAuthLogin` 直接 `import router from '@/router'`，不用 `useRouter()`，因為在 `await` 之後呼叫 `useRouter()` 會失效（函式註解）。
 - `useAuth` 內部呼叫 `usePushNotifications()`，所以 `auth` 依賴 `notification`（第 3 層依賴表中的 `auth → notification`）。
 
 ## 待確認
+
 - `LoginView.vue`、`RegisterView.vue`、`VerifyEmailView.vue`、`GoogleCallbackView.vue`、`TurnstileField` 元件的畫面細節未讀；`TurnstileField` 如何重置 widget 只依 `turnstileFieldRef.value?.reset()` 推斷。
 - `auth` store 的 `mergeSessionUser` 呼叫端未搜尋。
 - `userDetailSession`（`refreshTokenIfSessionDriftedOnUserDetail`）在 session 與伺服器角色／模組不一致時的換證行為屬 `user` feature，見 [user 功能流程](./user.md) §2。
