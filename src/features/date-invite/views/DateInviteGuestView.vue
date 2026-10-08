@@ -167,6 +167,7 @@ async function handleDecline(): Promise<void> {
         :title="viewData.title || '約會邀請'"
         icon="/images/date/date.png"
         layout="center"
+        theme="indigo"
       />
 
       <!-- 定案前：cute 風格對話式表單 -->
