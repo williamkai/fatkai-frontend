@@ -59,6 +59,16 @@ describe('useAdminFoodImport', () => {
     expect(state.loadedFile.value?.items).toHaveLength(1)
   })
 
+  it('檔案超過 900KB 時不載入並提示過大', async () => {
+    const state = useAdminFoodImport()
+    const oversized = jsonFile({ ...validBody, padding: 'x'.repeat(900 * 1024) })
+
+    await state.loadFile(oversized)
+
+    expect(state.loadedFile.value).toBeNull()
+    expect(mocks.warning).toHaveBeenCalledWith(expect.stringContaining('檔案過大'))
+  })
+
   it.each([
     ['不是 JSON', '{oops', '不是有效的 JSON'],
     ['缺 vendor_code', { items: validBody.items }, '缺少 vendor_code'],

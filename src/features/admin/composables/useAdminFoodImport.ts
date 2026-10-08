@@ -13,8 +13,8 @@ import type { FoodImportItem, FoodImportOptions, FoodImportResult } from '../typ
 
 /** 後端單一請求上限 */
 export const FOOD_IMPORT_MAX_ITEMS = 500
-/** 前端先擋掉明顯錯誤的大檔（500 筆約幾百 KB；後端 nginx 預設請求上限 1MB） */
-const MAX_FILE_BYTES = 1024 * 1024
+/** 前端先擋掉會被 nginx 以 413 截斷的大檔（500 筆約 280KB；nginx 請求上限 1MB，預留選項欄位的餘量） */
+const MAX_FILE_BYTES = 900 * 1024
 
 export interface LoadedImportFile {
   fileName: string
@@ -90,9 +90,11 @@ export function useAdminFoodImport(): UseAdminFoodImportReturn {
   const loadFile = async (file: File): Promise<void> => {
     result.value = null
     dryRunPassedKey.value = null
-    if (file.size > MAX_FILE_BYTES * 4) {
+    if (file.size > MAX_FILE_BYTES) {
       loadedFile.value = null
-      ElMessage.warning('檔案過大，請使用腳本產生的分批檔（每檔最多 500 筆）')
+      ElMessage.warning(
+        '檔案過大（超過 900KB，後端 nginx 請求上限 1MB），請使用腳本產生的分批檔（每檔最多 500 筆）',
+      )
       return
     }
     const parsed = parseImportFile(await file.text())
