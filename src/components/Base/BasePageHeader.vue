@@ -46,6 +46,15 @@ const THEME_MAP = {
 
 type Theme = keyof typeof THEME_MAP
 
+interface TitleSegment {
+  text: string
+  isEmoji: boolean
+}
+
+// emoji 必須整組保留：含變體選擇符、膚色、ZWJ 組合、國旗、按鍵與旗幟 tag。
+const EMOJI_TITLE_PATTERN =
+  /(\p{Regional_Indicator}{2}|[#*0-9]\uFE0F?\u20E3|\p{Extended_Pictographic}[\uFE0E\uFE0F\p{Emoji_Modifier}]*(?:\u200D\p{Extended_Pictographic}[\uFE0E\uFE0F\p{Emoji_Modifier}]*)*(?:[\u{E0020}-\u{E007E}]+\u{E007F})?)/u
+
 const props = withDefaults(
   defineProps<{
     title: string
@@ -70,6 +79,14 @@ const isImageUrl = computed(() => isIconImageUrlString(props.icon))
 
 // theme 型別已限定為 THEME_MAP 的 key，不需要 fallback
 const themeClasses = computed(() => THEME_MAP[props.theme])
+
+// split 的捕獲群組落在奇數索引；只替一般文字套漸層，emoji 使用原生顯示。
+const titleSegments = computed<TitleSegment[]>(() =>
+  props.title
+    .split(EMOJI_TITLE_PATTERN)
+    .map((text: string, index: number): TitleSegment => ({ text, isEmoji: index % 2 === 1 }))
+    .filter((segment: TitleSegment): boolean => segment.text.length > 0),
+)
 </script>
 
 <template>
@@ -110,13 +127,21 @@ const themeClasses = computed(() => THEME_MAP[props.theme])
       <div>
         <h1
           class="font-black tracking-tight text-gray-900 dark:text-white"
-          :class="[
-            layout === 'center'
-              ? `text-2xl sm:text-3xl md:text-4xl bg-clip-text text-transparent bg-linear-to-br ${themeClasses.gradient}`
-              : 'text-2xl',
-          ]"
+          :class="layout === 'center' ? 'text-2xl sm:text-3xl md:text-4xl' : 'text-2xl'"
         >
-          {{ title }}
+          <template v-if="layout === 'center'">
+            <span
+              v-for="(segment, index) in titleSegments"
+              :key="index"
+              :class="
+                segment.isEmoji
+                  ? ''
+                  : `bg-clip-text text-transparent bg-linear-to-br ${themeClasses.gradient}`
+              "
+              >{{ segment.text }}</span
+            >
+          </template>
+          <template v-else>{{ title }}</template>
         </h1>
 
         <p
