@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   syncDietLog: vi.fn(),
   syncExerciseCatalog: vi.fn(),
   syncFoodCatalog: vi.fn(),
+  refreshFoodReference: vi.fn(async (): Promise<void> => undefined),
   syncWorkoutLog: vi.fn(),
   syncFinanceAccount: vi.fn(),
   syncFinanceCategory: vi.fn(),
@@ -96,6 +97,7 @@ function registerAllModulesForTest(): void {
       },
     ],
     pushPending: mocks.pushFoodCatalog,
+    refreshReference: mocks.refreshFoodReference,
     requiresPwaStandalone: true,
   })
   registerModuleSync(SystemModuleCode.EXERCISE_LIB, {
@@ -434,6 +436,36 @@ describe('checkAndSyncAllModules', () => {
     await checkAndSyncAllModules()
 
     expect(mocks.syncFoodCatalog).toHaveBeenCalledTimes(1)
+  })
+
+  it('模組有參考清單（食物廠商／分類）：不論游標是否落後，每次同步檢查都整份重抓', async () => {
+    await offlineDb.syncMeta.put({ module: 'foodCatalog', lastSyncedAt: '2026-07-30T00:00:00Z' })
+    mocks.getStatus.mockResolvedValueOnce(
+      statusResponse({
+        modules: [{ module: SystemModuleCode.FOOD_LIB, latest_updated_at: '2026-07-30T00:00:00Z' }],
+      }),
+    )
+
+    await checkAndSyncAllModules()
+
+    expect(mocks.syncFoodCatalog).not.toHaveBeenCalled()
+    expect(mocks.refreshFoodReference).toHaveBeenCalledTimes(1)
+  })
+
+  it('參考清單更新失敗只記錄，不影響食物同步與其他模組', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    await offlineDb.syncMeta.put({ module: 'foodCatalog', lastSyncedAt: '2026-07-25T00:00:00Z' })
+    mocks.refreshFoodReference.mockRejectedValueOnce(new Error('boom'))
+    mocks.getStatus.mockResolvedValueOnce(
+      statusResponse({
+        modules: [{ module: SystemModuleCode.FOOD_LIB, latest_updated_at: '2026-07-30T00:00:00Z' }],
+      }),
+    )
+
+    await expect(checkAndSyncAllModules()).resolves.toBeUndefined()
+
+    expect(mocks.syncFoodCatalog).toHaveBeenCalledTimes(1)
+    warn.mockRestore()
   })
 
   it('非 PWA standalone 裝置：連 checkpoint API 都不打，所有模組的背景同步整批跳過（不寫入本地 Dexie），本機儲存只有 PWA 才合理擁有', async () => {

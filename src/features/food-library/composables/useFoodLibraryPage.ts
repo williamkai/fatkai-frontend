@@ -13,12 +13,33 @@ import {
 } from '@/features/diet-log/offline/mirrorRepository'
 import { getByClientUuid, removeByClientUuid, updateImageUrl } from '../offline/mirrorRepository'
 import { mirrorToFoodItem } from '../offline/mirrorToItem'
+import { matchesFoodFilters } from '../offline/foodFilters'
+import { syncProgress } from '../offline/pullSync'
 import type { OfflineFoodInput } from '../offline/types'
-import type { CreateFoodData, FoodItem, FoodQueryParams } from '../types'
+import type {
+  CreateFoodData,
+  FoodCategory,
+  FoodItem,
+  FoodOptionItem,
+  FoodQueryParams,
+  FoodVendor,
+} from '../types'
 
 /** CreateFoodData（表單/API 契約，snake_case）→ OfflineFoodInput（本機鏡像欄位，camelCase）
  *  的共用映射，本機新建／本機草稿編輯／線上編輯成功後 patch 本機快取三處共用 */
-function toOfflineFoodFields(data: CreateFoodData): OfflineFoodInput {
+function toOfflineFoodFields(
+  data: CreateFoodData,
+  vendors: readonly FoodVendor[],
+  categories: readonly FoodCategory[],
+): OfflineFoodInput {
+  // 廠商／分類名稱隨食物內嵌存放；清單裡找不到的 id（已停用）略過，下次 pull 會由伺服器值覆蓋
+  const vendorById = new Map(vendors.map((vendor) => [vendor.id, vendor]))
+  const selectedVendors = (data.vendor_ids ?? []).flatMap((id) => {
+    const vendor = vendorById.get(id)
+    return vendor ? [{ id: vendor.id, name: vendor.name }] : []
+  })
+  const category =
+    data.category_id != null ? categories.find((item) => item.id === data.category_id) : undefined
   return {
     name: data.name,
     brand: data.brand ?? null,
@@ -35,6 +56,11 @@ function toOfflineFoodFields(data: CreateFoodData): OfflineFoodInput {
     sugar: data.sugar ?? null,
     fiber: data.fiber ?? null,
     sodium: data.sodium ?? null,
+    vendors: selectedVendors,
+    categoryId: data.category_id ?? null,
+    categoryName: category?.name ?? null,
+    caffeine: data.caffeine ?? null,
+    allergens: data.allergens ?? null,
   }
 }
 
@@ -83,6 +109,14 @@ export interface UseFoodLibraryPageReturn {
   /** 目前正在上傳圖片的 food.id；不是這筆就顯示成靜態上傳圖示，是這筆才顯示上傳中動畫 */
   uploadingFoodId: Ref<number | null>
   handleUploadImage: (id: number, file: File) => Promise<void>
+  /** 篩選與表單選單用的廠商／分類／通路／過敏原清單 */
+  vendors: Ref<FoodVendor[]>
+  categories: Ref<FoodCategory[]>
+  channelOptions: Ref<FoodOptionItem[]>
+  allergenOptions: Ref<FoodOptionItem[]>
+  allergenLabels: ComputedRef<Record<string, string>>
+  /** 首次全量同步（多頁）的進度；沒在同步為 null */
+  syncProgress: Ref<{ loaded: number; total: number } | null>
 }
 
 export interface UseFoodLibraryPageOptions {
@@ -94,6 +128,9 @@ export function useFoodLibraryPage(options?: UseFoodLibraryPageOptions): UseFood
   const foodSync = useFoodCatalogSync()
   const { dietSearchKeywords, ensureLoaded: ensurePreferencesLoaded } = useUserPreferences()
   const onlineList = useFoodList()
+  // 讀取來源跟著 page 的本機優先判斷走；page 在下面才建立，所以以函式延後取值
+  let readLocal: () => boolean = () => false
+  const reference = useFoodReferenceData(() => readLocal())
 
   const page = useCatalogLibraryPage({
     moduleCode: SystemModuleCode.FOOD_LIB,
@@ -119,7 +156,10 @@ export function useFoodLibraryPage(options?: UseFoodLibraryPageOptions): UseFood
     removeByClientUuid,
     updateImageUrl,
     mirrorToItem: mirrorToFoodItem,
-    toOfflineFields: toOfflineFoodFields,
+    toOfflineFields: (data) =>
+      toOfflineFoodFields(data, reference.vendors.value, reference.categories.value),
+    localFilter: (record, query) =>
+      matchesFoodFilters(record, query, reference.vendorChannelMap.value),
     isReferencedLocally: isFoodReferencedLocally,
     listUsedServerIds: listUsedFoodServerIds,
     keywordRelevance: true,
@@ -142,9 +182,20 @@ export function useFoodLibraryPage(options?: UseFoodLibraryPageOptions): UseFood
     },
   })
 
+  readLocal = () => page.shouldReadLocalMirror.value
+
   onMounted(() => {
     void ensurePreferencesLoaded()
+    // 嵌入頁（autoFetch: false，如飲食紀錄抽屜）沒有篩選與表單，不需要這些清單
+    if (options?.autoFetch !== false) void reference.load()
   })
+  // 本機／線上模式切換（斷線、關閉同步）時改從另一個來源重讀
+  watch(
+    () => page.shouldReadLocalMirror.value,
+    () => {
+      if (options?.autoFetch !== false) void reference.load()
+    },
+  )
 
   return {
     isLoading: page.isLoading,
@@ -175,5 +226,11 @@ export function useFoodLibraryPage(options?: UseFoodLibraryPageOptions): UseFood
     isUploadingImage: page.isUploadingImage,
     uploadingFoodId: page.uploadingItemId,
     handleUploadImage: page.handleUploadImage,
+    vendors: reference.vendors,
+    categories: reference.categories,
+    channelOptions: reference.channelOptions,
+    allergenOptions: reference.allergenOptions,
+    allergenLabels: reference.allergenLabels,
+    syncProgress,
   }
 }

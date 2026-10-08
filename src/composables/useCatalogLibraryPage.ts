@@ -99,6 +99,9 @@ export interface UseCatalogLibraryPageOptions<
   isReferencedLocally: (clientUuid: string) => Promise<boolean>
   /** feature 自己支援的本機排序欄位回傳升冪比較函式；其餘（含 updated_at）回傳 null 走 updated_at 排序 */
   localComparator: (sortBy: TQuery['sort_by']) => ((a: TItem, b: TItem) => number) | null
+  /** 本機優先模式下 scope 之外的額外篩選（如食物庫的廠商／通路／分類），對齊線上 API 的同名查詢參數；
+   *  回傳 false 的列不顯示。函式內讀取的響應式資料（如廠商清單）變動時清單會自動重算。 */
+  localFilter?: (record: TRecord, query: TQuery) => boolean
   /** 有關鍵字且為預設的最近更新排序時，名稱完全符合 > 開頭符合 > 包含 > 其他優先（對齊後端食物庫） */
   keywordRelevance?: boolean
   /** unused_public 範圍用：本機紀錄（如飲食紀錄）已引用過的伺服器 id；未提供視為都沒用過 */
@@ -265,8 +268,18 @@ export function useCatalogLibraryPage<
       enableRelevance: !!options.keywordRelevance,
     })
 
+  const passesLocalFilter = (item: TItem): boolean => {
+    if (!options.localFilter) return true
+    const record = localRecordByClientUuid.value.get(item.client_uuid)
+    return record ? options.localFilter(record, localQueryParams) : true
+  }
+
   const scopedLocalList = computed<TItem[]>(() =>
-    sortLocalList(localAll.value.filter((item) => scopedClientUuids.value.has(item.client_uuid))),
+    sortLocalList(
+      localAll.value.filter(
+        (item) => scopedClientUuids.value.has(item.client_uuid) && passesLocalFilter(item),
+      ),
+    ),
   )
 
   const localTotalItems = computed(() => scopedLocalList.value.length)

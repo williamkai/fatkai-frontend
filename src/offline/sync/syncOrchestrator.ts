@@ -42,6 +42,9 @@ export interface ModuleSyncEntry {
    *  （通常是交易，異動最頻繁）就連帶把其餘幾乎不動的表也重新整批拉一次。 */
   subs: ModuleSyncSub[]
   pushPending: () => Promise<unknown>
+  /** 沒有游標的小型參考清單（如食物廠商／分類）：每次同步檢查、所有子項目 pull 完成後整份重抓取代。
+   *  失敗只記錄（連不上伺服器除外），不影響已完成的食物同步。 */
+  refreshReference?: () => Promise<void>
   /** 不受游標是否落後影響、每次同步檢查都該嘗試的自我修復（目前僅 Finance 分類斷鏈修復使用）：
    *  游標已追上伺服器的裝置永遠不會進到 syncFromServer()，若修復邏輯只藏在裡面就永遠碰不到。 */
   ensureRepaired?: () => Promise<void>
@@ -117,6 +120,16 @@ async function pullSubIfNeeded(item: SyncStatusItem, sub: ModuleSyncSub): Promis
   }
 }
 
+async function refreshReferenceIfAny(entry: ModuleSyncEntry): Promise<void> {
+  if (!entry.refreshReference) return
+  try {
+    await entry.refreshReference()
+  } catch (error) {
+    if (isServerUnreachable(error)) throw error
+    console.warn('[syncOrchestrator] 參考清單更新失敗，保留既有本地資料', error)
+  }
+}
+
 async function syncModuleIfNeeded(item: SyncStatusItem): Promise<void> {
   const entry = moduleSyncRegistry[item.module]
   if (!entry) {
@@ -155,6 +168,7 @@ async function syncModuleIfNeeded(item: SyncStatusItem): Promise<void> {
     for (const sub of entry.subs) {
       await pullSubIfNeeded(item, sub)
     }
+    await refreshReferenceIfAny(entry)
   } catch (error) {
     // pull 階段伺服器連不上：降級 availability，讓 recovery timer 啟動（M-002 殘留路徑）
     if (isServerUnreachable(error)) useServerAvailabilityStore().markServerUnavailable()

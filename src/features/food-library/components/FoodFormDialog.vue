@@ -2,7 +2,7 @@
 import { NUTRITION_INPUT } from '@/config/inputPrecision'
 import { validateImageUpload } from '@/core/utils/imageUpload'
 import type { FormInstance, FormRules } from 'element-plus'
-import type { CreateFoodData, FoodItem } from '../types'
+import type { CreateFoodData, FoodCategory, FoodItem, FoodOptionItem, FoodVendor } from '../types'
 
 const props = withDefaults(
   defineProps<{
@@ -11,9 +11,25 @@ const props = withDefaults(
     loading?: boolean
     /** 新增模式下是否顯示代表圖片欄位（需有上傳權限且走線上建立，由頁面 composable 判斷） */
     canAttachImage?: boolean
+    /** 啟用中的廠商／分類／過敏原清單（選單用；停用的不能再被選為新值） */
+    vendors?: FoodVendor[]
+    categories?: FoodCategory[]
+    allergenOptions?: FoodOptionItem[]
   }>(),
-  { loading: false, canAttachImage: false },
+  {
+    loading: false,
+    canAttachImage: false,
+    vendors: () => [],
+    categories: () => [],
+    allergenOptions: () => [],
+  },
 )
+
+/** 後端單筆食物最多 10 個廠商 */
+const MAX_VENDORS = 10
+
+/** 過敏原三態：unknown 不傳／改回未知（null），none 傳 []，listed 傳勾選的代碼 */
+type AllergenMode = 'unknown' | 'none' | 'listed'
 
 const emit = defineEmits<{
   (e: 'update:modelValue', val: boolean): void
@@ -37,6 +53,30 @@ const handleImageSelect = (file: File): void => {
   imageFile.value = file
 }
 
+const allergenMode = ref<AllergenMode>('unknown')
+const allergenCodes = ref<string[]>([])
+
+// 編輯時，食物原本掛的廠商可能已被停用：保留在選項裡（標示已停用）讓使用者能取消勾選，
+// 否則整組取代送出時後端會因停用廠商回 400
+const vendorOptions = computed(() => {
+  const activeIds = new Set(props.vendors.map((vendor) => vendor.id))
+  const inactive = (props.editData?.vendors ?? [])
+    .filter((vendor) => !activeIds.has(vendor.id))
+    .map((vendor) => ({ id: vendor.id, name: `${vendor.name}（已停用）` }))
+  return [...props.vendors.map((vendor) => ({ id: vendor.id, name: vendor.name })), ...inactive]
+})
+const categoryOptions = computed(() => {
+  const edit = props.editData
+  const missing =
+    edit?.category_id != null && !props.categories.some((item) => item.id === edit.category_id)
+  return missing
+    ? [
+        ...props.categories,
+        { id: edit.category_id!, name: `${edit.category_name ?? ''}（已停用）` },
+      ]
+    : props.categories
+})
+
 const formData = reactive<CreateFoodData>({
   name: '',
   brand: '',
@@ -53,6 +93,9 @@ const formData = reactive<CreateFoodData>({
   sodium: null,
   saturated_fat: null,
   trans_fat: null,
+  vendor_ids: [],
+  category_id: null,
+  caffeine: null,
 })
 
 const rules = reactive<FormRules>({
@@ -79,6 +122,11 @@ const resetForm = () => {
   formData.sodium = null
   formData.saturated_fat = null
   formData.trans_fat = null
+  formData.vendor_ids = []
+  formData.category_id = null
+  formData.caffeine = null
+  allergenMode.value = 'unknown'
+  allergenCodes.value = []
   showAdvanced.value = false
 }
 
@@ -104,13 +152,28 @@ watch(
       formData.sugar = newVal.sugar
       formData.fiber = newVal.fiber
 
+      formData.vendor_ids = newVal.vendors.map((vendor) => vendor.id)
+      formData.category_id = newVal.category_id
+      formData.caffeine = newVal.caffeine
+      if (newVal.allergens === null) {
+        allergenMode.value = 'unknown'
+        allergenCodes.value = []
+      } else if (newVal.allergens.length === 0) {
+        allergenMode.value = 'none'
+        allergenCodes.value = []
+      } else {
+        allergenMode.value = 'listed'
+        allergenCodes.value = [...newVal.allergens]
+      }
+
       // 依這筆資料決定展開與否，避免上一筆的展開狀態殘留到下一筆
       showAdvanced.value =
         newVal.sodium != null ||
         newVal.sugar != null ||
         newVal.fiber != null ||
         newVal.saturated_fat != null ||
-        newVal.trans_fat != null
+        newVal.trans_fat != null ||
+        newVal.caffeine != null
     } else {
       resetForm()
     }
@@ -122,7 +185,18 @@ const handleSubmit = async (): Promise<void> => {
   if (props.loading || !formRef.value) return
   await formRef.value.validate((valid) => {
     if (!valid) return
-    emit('submit', { ...formData }, showImageField.value ? imageFile.value : null)
+    // 「列出」模式但一個都沒勾，等同使用者沒有提供資訊，視為未知，不能誤送成「確認沒有」
+    const allergens =
+      allergenMode.value === 'none'
+        ? []
+        : allergenMode.value === 'listed' && allergenCodes.value.length > 0
+          ? [...allergenCodes.value]
+          : null
+    emit(
+      'submit',
+      { ...formData, vendor_ids: [...(formData.vendor_ids ?? [])], allergens },
+      showImageField.value ? imageFile.value : null,
+    )
   })
 }
 
@@ -167,6 +241,42 @@ const handleDialogClose = () => {
         </el-form-item>
         <el-form-item label="描述 (選填)" prop="description">
           <el-input v-model="formData.description" placeholder="例如：去皮、無油煎" />
+        </el-form-item>
+        <el-form-item label="廠商 (選填，可多選)" class="col-span-2">
+          <el-select
+            v-model="formData.vendor_ids"
+            multiple
+            filterable
+            collapse-tags
+            collapse-tags-tooltip
+            :multiple-limit="MAX_VENDORS"
+            placeholder="在哪裡買得到，例如：全家、7-11"
+            class="w-full"
+          >
+            <el-option
+              v-for="vendor in vendorOptions"
+              :key="vendor.id"
+              :label="vendor.name"
+              :value="vendor.id"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="分類 (選填)" class="col-span-2">
+          <el-select
+            v-model="formData.category_id"
+            clearable
+            filterable
+            :value-on-clear="null"
+            placeholder="例如：飯糰壽司、飲料"
+            class="w-full"
+          >
+            <el-option
+              v-for="category in categoryOptions"
+              :key="category.id"
+              :label="category.name"
+              :value="category.id"
+            />
+          </el-select>
         </el-form-item>
       </div>
 
@@ -296,6 +406,16 @@ const handleDialogClose = () => {
               class="w-full!"
             />
           </el-form-item>
+          <el-form-item label="咖啡因 (mg / 每份)">
+            <el-input-number
+              v-model="formData.caffeine"
+              :min="0"
+              :value-on-clear="null"
+              v-bind="NUTRITION_INPUT.macros"
+              :controls="false"
+              class="w-full!"
+            />
+          </el-form-item>
           <div class="col-span-2 border-t my-1"></div>
           <el-form-item label="飽和脂肪">
             <el-input-number
@@ -316,6 +436,33 @@ const handleDialogClose = () => {
               :controls="false"
               class="w-full!"
             />
+          </el-form-item>
+          <div class="col-span-2 border-t my-1"></div>
+          <el-form-item label="過敏原" class="col-span-2">
+            <div class="w-full space-y-2">
+              <!-- 未知與「確認沒有」意義不同：未知代表來源沒提供，不是安全 -->
+              <el-radio-group v-model="allergenMode" size="small">
+                <el-radio-button label="未知" value="unknown" />
+                <el-radio-button label="確認沒有" value="none" />
+                <el-radio-button label="有以下過敏原" value="listed" />
+              </el-radio-group>
+              <el-select
+                v-if="allergenMode === 'listed'"
+                v-model="allergenCodes"
+                multiple
+                collapse-tags
+                collapse-tags-tooltip
+                placeholder="選擇含有的過敏原"
+                class="w-full"
+              >
+                <el-option
+                  v-for="option in allergenOptions"
+                  :key="option.value"
+                  :label="option.label"
+                  :value="option.value"
+                />
+              </el-select>
+            </div>
           </el-form-item>
         </div>
       </div>

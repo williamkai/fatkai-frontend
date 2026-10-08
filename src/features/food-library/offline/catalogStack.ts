@@ -48,6 +48,11 @@ export const foodCatalogStack = createCatalogOfflineStack<
     sugar: draft.sugar,
     fiber: draft.fiber,
     sodium: draft.sodium,
+    // 2026-10 前建立的草稿沒有這些欄位（升級時草稿會被保留），一律用預設值
+    vendor_ids: (draft.vendors ?? []).map((vendor) => vendor.id),
+    category_id: draft.categoryId ?? null,
+    caffeine: draft.caffeine ?? null,
+    allergens: draft.allergens ?? null,
     client_uuid: draft.clientUuid,
   }),
   toMirrorRecord: (item) => ({
@@ -72,10 +77,21 @@ export const foodCatalogStack = createCatalogOfflineStack<
     creatorId: item.creator_id,
     parentId: item.parent_id,
     imageUrl: item.image_url ?? null,
+    vendors: item.vendors,
+    categoryId: item.category_id,
+    categoryName: item.category_name,
+    manufacturer: item.manufacturer,
+    caffeine: item.caffeine,
+    allergens: item.allergens,
+    sourceLabel: item.source_label,
     updatedAt: item.updated_at,
   }),
   matchesSearch: (record, keyword) =>
     record.name.toLowerCase().includes(keyword) ||
-    (record.brand ?? '').toLowerCase().includes(keyword),
+    (record.brand ?? '').toLowerCase().includes(keyword) ||
+    // 後端 keyword 也會比對廠商名稱（搜「全家」找得到全家商品），離線行為要一致
+    (record.vendors ?? []).some((vendor) => vendor.name.toLowerCase().includes(keyword)),
+  // 首次全量同步約 2,400 筆，用後端上限減少往返次數
+  perPage: 200,
   syncErrorMessage: '食物庫同步失敗，請稍後再試',
 })

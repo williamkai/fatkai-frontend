@@ -9,7 +9,12 @@ import Dexie, { type Table } from 'dexie'
 
 import type { BodyMetricMirrorRecord } from '@/features/body-metric/offline/types'
 import type { DietLogMirrorRecord } from '@/features/diet-log/offline/types'
-import type { FoodCatalogMirrorRecord } from '@/features/food-library/offline/types'
+import type {
+  FoodCatalogMirrorRecord,
+  FoodCategoryMirrorRecord,
+  FoodOptionMirrorRecord,
+  FoodVendorMirrorRecord,
+} from '@/features/food-library/offline/types'
 import type { ExerciseCatalogMirrorRecord } from '@/features/exercise-library/offline/types'
 import type { WorkoutSessionMirrorRecord } from '@/features/workout-log/offline/types'
 import type {
@@ -49,6 +54,9 @@ export class AppOfflineDatabase extends Dexie {
   bodyMetricMirror!: Table<BodyMetricMirrorRecord, string>
   syncMeta!: Table<SyncMetaRecord, string>
   foodCatalogMirror!: Table<FoodCatalogMirrorRecord, string>
+  foodVendorMirror!: Table<FoodVendorMirrorRecord, number>
+  foodCategoryMirror!: Table<FoodCategoryMirrorRecord, number>
+  foodOptionMirror!: Table<FoodOptionMirrorRecord, string>
   exerciseCatalogMirror!: Table<ExerciseCatalogMirrorRecord, string>
   dietLogMirror!: Table<DietLogMirrorRecord, string>
   workoutSessionMirror!: Table<WorkoutSessionMirrorRecord, string>
@@ -114,10 +122,31 @@ export class AppOfflineDatabase extends Dexie {
       finance_budget_mirror: 'clientUuid, serverId, syncStatus, isActive',
       finance_goal_mirror: 'clientUuid, serverId, syncStatus, linkedAccountClientUuid, status',
     })
+    // v6：食物新增廠商／分類／過敏原／咖啡因（見後端 food-vendor-catalog-frontend.md）。
+    // 1) 新增廠商、分類、營養選項三張參考表（無游標，連線時整份取代）。
+    // 2) 舊裝置的食物鏡像沒有 vendors／category_name／allergens，且伺服器 updated_at 沒變就不會被
+    //    增量同步更新，所以升級時清掉「已同步」的食物列與同步游標／修復標記，強制完整重新同步一次。
+    //    離線手打、尚未推上伺服器的草稿（serverId 為 null）是使用者資料，必須保留。
+    this.version(6)
+      .stores({
+        food_vendor_mirror: 'id',
+        food_category_mirror: 'id',
+        food_option_mirror: 'kind',
+      })
+      .upgrade(async (tx) => {
+        await tx
+          .table('food_catalog_mirror')
+          .filter((row: FoodCatalogMirrorRecord) => row.serverId !== null)
+          .delete()
+        await tx.table('sync_meta').bulkDelete(['foodCatalog', 'foodCatalog::pullSyncRepairV1'])
+      })
     this.profileSnapshot = this.table('profile_snapshot')
     this.bodyMetricMirror = this.table('body_metric_mirror')
     this.syncMeta = this.table('sync_meta')
     this.foodCatalogMirror = this.table('food_catalog_mirror')
+    this.foodVendorMirror = this.table('food_vendor_mirror')
+    this.foodCategoryMirror = this.table('food_category_mirror')
+    this.foodOptionMirror = this.table('food_option_mirror')
     this.exerciseCatalogMirror = this.table('exercise_catalog_mirror')
     this.dietLogMirror = this.table('diet_log_mirror')
     this.workoutSessionMirror = this.table('workout_session_mirror')

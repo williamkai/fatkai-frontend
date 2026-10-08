@@ -2,6 +2,7 @@
 import { isIconImageUrlString } from '@/core/utils/iconDisplay'
 import { resolveApiUrl } from '@/core/utils/url'
 
+import { foodSourceText } from '../utils/foodDisplay'
 import type { FoodItem } from '../types'
 
 const DEFAULT_FOOD_ICON = '/images/library/healthy-food.png'
@@ -22,6 +23,8 @@ const props = withDefaults(
     /** 目前這一筆是不是正在上傳中的那一筆；true 時把上傳圖示換成轉圈動畫，比照 Admin
      *  後臺上傳中的視覺回饋，避免手機上選完圖片後畫面完全沒反應、無從判斷是否卡住 */
     isUploadingThisImage?: boolean
+    /** 過敏原代碼 → 中文標籤，由頁面取自 /v1/options/ */
+    allergenLabels?: Record<string, string>
   }>(),
   {
     // Vue 對 optional boolean prop 完全沒傳時預設會 coerce 成 false，不是 undefined；
@@ -30,9 +33,11 @@ const props = withDefaults(
     canUploadImage: false,
     isUploadingImage: false,
     isUploadingThisImage: false,
+    allergenLabels: () => ({}),
   },
 )
 
+const sourceText = computed(() => foodSourceText(props.food))
 const displayIcon = computed(() => {
   return props.food.image_url ? resolveApiUrl(props.food.image_url) : DEFAULT_FOOD_ICON
 })
@@ -72,7 +77,12 @@ const caloriesColor = (cal: number) => {
           fit="cover"
           alt=""
           class="h-full w-full"
-        />
+        >
+          <!-- 外部圖片載入失敗（換路徑、防盜連結、離線）時退回預設圖示 -->
+          <template #error>
+            <img :src="DEFAULT_FOOD_ICON" alt="" class="h-full w-full object-cover" />
+          </template>
+        </el-image>
         <span v-else>{{ displayIcon }}</span>
 
         <BaseImageUploadTrigger
@@ -90,10 +100,15 @@ const caloriesColor = (cal: number) => {
          比照 ExerciseListItem.vue 同一套 grid-cols-12 響應式慣例，避免全部擠在同一行 -->
     <div class="grid grid-cols-12 gap-2 sm:gap-4 sm:items-center">
       <div class="col-span-12 sm:col-span-6 min-w-0">
-        <FoodNameBrandStack :name="food.name" :brand="food.brand" name-min-height-class="min-h-9" />
+        <FoodNameBrandStack
+          :name="food.name"
+          :brand="sourceText || null"
+          name-min-height-class="min-h-9"
+        />
         <p class="text-xs text-gray-400 mt-0.5">
           {{ food.serving_amount }}{{ food.serving_unit }} / 份
         </p>
+        <FoodMetaInfo :food="food" :allergen-labels="allergenLabels" class="mt-1" />
       </div>
 
       <div class="col-span-6 sm:col-span-2 sm:text-right">

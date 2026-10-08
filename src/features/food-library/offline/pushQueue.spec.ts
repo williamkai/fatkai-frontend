@@ -21,6 +21,11 @@ vi.mock('../api', () => ({
 const INPUT: OfflineFoodInput = {
   name: '自製便當',
   brand: null,
+  vendors: [],
+  categoryId: null,
+  categoryName: null,
+  caffeine: null,
+  allergens: null,
   description: null,
   servingAmount: 1,
   servingUnit: '份',
@@ -42,6 +47,11 @@ function syncedRow(overrides: Partial<FoodCatalogMirrorRecord> = {}): FoodCatalo
     serverId: 20,
     name: '雞胸肉',
     brand: null,
+    vendors: [],
+    categoryId: null,
+    categoryName: null,
+    caffeine: null,
+    allergens: null,
     description: null,
     servingAmount: 100,
     servingUnit: 'g',
@@ -154,6 +164,53 @@ describe('food-library pushQueue', () => {
 
       expect(await pushFoodDraft(draft)).toBe('skip')
       expect((await offlineDb.foodCatalogMirror.get(draft.clientUuid))?.syncStatus).toBe('conflict')
+    })
+
+    it('400 BIZ_RULE_VIOLATION（廠商或分類在離線期間被停用）標記 conflict，不靜默丟棄', async () => {
+      mocks.create.mockRejectedValueOnce(
+        new AppError({
+          message: '找不到指定的廠商，或該廠商已停用',
+          code: 'BIZ_RULE_VIOLATION',
+          status: 400,
+          handled: true,
+        }),
+      )
+      const draft = await createOfflineFood({
+        ...INPUT,
+        vendors: [{ id: 9, name: '已停用廠商' }],
+      })
+
+      expect(await pushFoodDraft(draft)).toBe('skip')
+      const row = await offlineDb.foodCatalogMirror.get(draft.clientUuid)
+      expect(row?.syncStatus).toBe('conflict')
+      expect(row?.vendors).toEqual([{ id: 9, name: '已停用廠商' }])
+    })
+
+    it('push 時帶上廠商、分類、咖啡因、過敏原（未知維持 null，不誤送成空陣列）', async () => {
+      mocks.create.mockResolvedValueOnce({
+        result: true,
+        data: { id: 5, is_public: true, parent_id: null, updated_at: '2026-10-08T00:00:00Z' },
+      })
+      const draft = await createOfflineFood({
+        ...INPUT,
+        vendors: [
+          { id: 1, name: '全家' },
+          { id: 2, name: '7-11' },
+        ],
+        categoryId: 3,
+        caffeine: 80,
+      })
+
+      await pushFoodDraft(draft)
+
+      expect(mocks.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          vendor_ids: [1, 2],
+          category_id: 3,
+          caffeine: 80,
+          allergens: null,
+        }),
+      )
     })
 
     it('L-010：503 MODULE_UNAVAILABLE（模組維護中）不是斷線：草稿保持 pending 並往外拋，不回傳 network-down', async () => {
