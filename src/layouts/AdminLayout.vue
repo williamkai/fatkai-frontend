@@ -22,6 +22,8 @@ const ADMIN_NAV_ITEMS: readonly { to: string; icon: string; label: string }[] = 
   { to: '/admin/files', icon: '🗂️', label: '檔案管理' },
   { to: '/admin/notes/pending', icon: '📝', label: '筆記管理' },
   { to: '/admin/foods', icon: '🍎', label: '食物庫管理' },
+  { to: '/admin/food-catalog', icon: '🏪', label: '食物廠商與分類' },
+  { to: '/admin/food-import', icon: '📥', label: '食物匯入' },
   { to: '/admin/exercises', icon: '🏋️‍♂️', label: '動作庫管理' },
   { to: '/admin/image-transform', icon: '🎨', label: '圖片轉換風格' },
   { to: '/admin/test-email', icon: '📮', label: '測試信件' },

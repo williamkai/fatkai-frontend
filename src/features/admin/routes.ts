@@ -32,6 +32,18 @@ const routes: RouteRecordRaw[] = [
     meta: { title: '食物庫管理' },
   },
   {
+    path: 'food-catalog',
+    name: 'admin-food-catalog',
+    component: () => import('./views/AdminFoodCatalogView.vue'),
+    meta: { title: '食物廠商與分類' },
+  },
+  {
+    path: 'food-import',
+    name: 'admin-food-import',
+    component: () => import('./views/AdminFoodImportView.vue'),
+    meta: { title: '食物匯入' },
+  },
+  {
     path: 'exercises',
     name: 'admin-exercises',
     component: () => import('./views/AdminExerciseView.vue'),

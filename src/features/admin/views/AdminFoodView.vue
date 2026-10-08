@@ -101,7 +101,7 @@ const handleSyncImages = async (id: number): Promise<void> => {
       :sort-by="queryParams.sort_by ?? 'updated_at'"
       :order="queryParams.order ?? 'desc'"
       :sort-options="foodSortOptions"
-      placeholder="搜尋食物名稱與品牌..."
+      placeholder="搜尋食物名稱、品牌與廠商..."
       @update:keyword="queryParams.keyword = $event"
       @update:is-public="queryParams.is_public = $event"
       @update:creator-id="queryParams.creator_id = $event"
@@ -177,8 +177,25 @@ const handleSyncImages = async (id: number): Promise<void> => {
                   {{ row.name }}
                 </p>
 
-                <p v-if="row.brand" class="mt-0.5 text-xs text-gray-500 dark:text-zinc-400">
-                  品牌：{{ row.brand }}
+                <p v-if="row.source_label" class="mt-0.5 text-xs text-gray-500 dark:text-zinc-400">
+                  來源：{{ row.source_label }}
+                </p>
+                <p
+                  v-if="row.category_name || row.caffeine != null"
+                  class="mt-0.5 text-xs text-gray-500 dark:text-zinc-400"
+                >
+                  <span v-if="row.category_name">分類：{{ row.category_name }}</span>
+                  <span v-if="row.caffeine != null">　咖啡因 ≤{{ row.caffeine }}mg</span>
+                </p>
+                <!-- null 是未知，不是沒有；與 [] 分開顯示 -->
+                <p class="mt-0.5 text-xs text-gray-500 dark:text-zinc-400">
+                  過敏原：{{
+                    row.allergens === null
+                      ? '未提供'
+                      : row.allergens.length === 0
+                        ? '來源標示無'
+                        : row.allergens.join('、')
+                  }}
                 </p>
               </div>
 
