@@ -31,7 +31,7 @@ defineOptions({ inheritAttrs: false })
     <div
       class="bg-white dark:bg-zinc-800 p-2 rounded-2xl shadow-sm border border-gray-100 dark:border-zinc-700 flex flex-col md:flex-row gap-3 items-start md:items-center transition-colors"
     >
-      <div class="flex-1 w-full md:w-auto">
+      <div class="flex-1 w-full md:w-auto min-w-0">
         <div
           class="flex items-center bg-gray-50 dark:bg-zinc-900/50 rounded-xl border border-gray-200 dark:border-zinc-700 px-1.5 py-1.5 transition-all focus-within:ring-2 focus-within:ring-indigo-500/20 focus-within:border-indigo-500"
         >
@@ -49,7 +49,7 @@ defineOptions({ inheritAttrs: false })
             type="text"
             aria-label="搜尋關鍵字"
             :placeholder="placeholder"
-            class="flex-1 bg-transparent border-none outline-none text-sm text-gray-700 dark:text-gray-200 placeholder-gray-400 min-w-25 px-2"
+            class="flex-1 bg-transparent border-none outline-none text-sm text-gray-700 dark:text-gray-200 placeholder-gray-400 min-w-0 px-2"
             @input="emit('update:keyword', ($event.target as HTMLInputElement).value)"
             @keyup.enter="emit('search')"
           />
@@ -75,7 +75,7 @@ defineOptions({ inheritAttrs: false })
 
       <div
         v-if="$slots.actions || showViewMode"
-        class="flex items-center gap-3 w-full md:w-auto justify-end"
+        class="flex items-center gap-3 w-full md:w-auto md:flex-none justify-end"
       >
         <slot name="actions" />
         <div
