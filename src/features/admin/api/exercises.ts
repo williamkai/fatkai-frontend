@@ -4,6 +4,7 @@ import type {
   AdminExerciseFileUploadItem,
   AdminExerciseItem,
   AdminExerciseQueryParams,
+  ExerciseImageBulkSyncResult,
   ExerciseImageSyncResult,
 } from '../types'
 
@@ -25,5 +26,10 @@ export const adminExercisesAPI = {
   },
   syncForkImages: (id: number) => {
     return request.post<ExerciseImageSyncResult>(`/v1/admin/exercises/${id}/image/sync-forks`)
+  },
+  bulkSyncForkImages: (dryRun: boolean) => {
+    return request.post<ExerciseImageBulkSyncResult>('/v1/admin/exercises/image/sync-forks', null, {
+      params: { dry_run: dryRun },
+    })
   },
 }

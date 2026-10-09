@@ -54,6 +54,14 @@ describe('adminFoodItemsAPI', () => {
     })
   })
 
+  it('bulkSyncForkImages 以 dry_run query 呼叫批量同步 endpoint', () => {
+    adminFoodItemsAPI.bulkSyncForkImages(true)
+
+    expect(mocks.post).toHaveBeenCalledWith('/v1/admin/food-items/image/sync-forks', null, {
+      params: { dry_run: true },
+    })
+  })
+
   it('syncForkImages 呼叫指定公開食物的同步 endpoint', () => {
     adminFoodItemsAPI.syncForkImages(5)
 

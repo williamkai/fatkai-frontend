@@ -10,6 +10,9 @@ const mocks = vi.hoisted(() => ({
   showComposableApiErrorToast: vi.fn(),
   success: vi.fn(),
   syncForkImages: vi.fn(),
+  bulkSyncForkImages: vi.fn(),
+  confirm: vi.fn(),
+  info: vi.fn(),
   upload: vi.fn(),
   useBaseList: vi.fn(),
   warning: vi.fn(),
@@ -23,6 +26,7 @@ vi.mock('../api/fooditems', () => ({
   adminFoodItemsAPI: {
     list: vi.fn(),
     syncForkImages: mocks.syncForkImages,
+    bulkSyncForkImages: mocks.bulkSyncForkImages,
     upload: mocks.upload,
   },
 }))
@@ -34,8 +38,12 @@ vi.mock('@/core/ui/appErrorFeedback', () => ({
 vi.mock('element-plus', () => ({
   ElMessage: {
     error: mocks.error,
+    info: mocks.info,
     success: mocks.success,
     warning: mocks.warning,
+  },
+  ElMessageBox: {
+    confirm: mocks.confirm,
   },
 }))
 
@@ -161,6 +169,39 @@ describe('useAdminFood', () => {
     await expect(state.uploadImage(5, oversized)).resolves.toBeNull()
     expect(mocks.warning).toHaveBeenCalledWith('圖片大小超過限制（最大 10 MB）')
     expect(mocks.upload).not.toHaveBeenCalled()
+    unmount()
+  })
+
+  it('批量同步先預覽，確認後才實際寫入', async () => {
+    mocks.bulkSyncForkImages
+      .mockResolvedValueOnce({ data: { dry_run: true, updated_count: 3 }, result: true })
+      .mockResolvedValueOnce({ data: { dry_run: false, updated_count: 3 }, result: true })
+    mocks.confirm.mockResolvedValue('confirm')
+    const { state, unmount } = mountAdminFood()
+
+    await state.bulkSyncImages('食物')
+
+    expect(mocks.bulkSyncForkImages).toHaveBeenNthCalledWith(1, true)
+    expect(mocks.bulkSyncForkImages).toHaveBeenNthCalledWith(2, false)
+    expect(mocks.success).toHaveBeenCalledWith('批量同步完成！已更新 3 個 Fork 的圖片')
+    expect(state.isSyncing.value).toBe(false)
+    unmount()
+  })
+
+  it('批量同步取消確認或無缺口時不寫入', async () => {
+    mocks.bulkSyncForkImages
+      .mockResolvedValueOnce({ data: { dry_run: true, updated_count: 2 }, result: true })
+      .mockResolvedValueOnce({ data: { dry_run: true, updated_count: 0 }, result: true })
+    mocks.confirm.mockRejectedValue('cancel')
+    const { state, unmount } = mountAdminFood()
+
+    await state.bulkSyncImages('食物')
+    await state.bulkSyncImages('食物')
+
+    expect(mocks.bulkSyncForkImages).toHaveBeenCalledTimes(2)
+    expect(mocks.bulkSyncForkImages).not.toHaveBeenCalledWith(false)
+    expect(mocks.info).toHaveBeenCalledWith('沒有需要同步的食物圖片')
+    expect(state.isSyncing.value).toBe(false)
     unmount()
   })
 })

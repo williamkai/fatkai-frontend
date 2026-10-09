@@ -4,6 +4,7 @@ import type {
   AdminFoodItem,
   AdminFoodItemFileUploadItem,
   AdminFoodItemQueryParams,
+  FoodImageBulkSyncResult,
   FoodImageSyncResult,
 } from '../types'
 
@@ -36,5 +37,14 @@ export const adminFoodItemsAPI = {
    */
   syncForkImages: (id: number) => {
     return request.post<FoodImageSyncResult>(`/v1/admin/food-items/${id}/image/sync-forks`)
+  },
+
+  /**
+   * 批量同步全部 Public FoodItem 代表圖片（檔案與外部網址）至空白 Fork；dryRun 僅預覽
+   */
+  bulkSyncForkImages: (dryRun: boolean) => {
+    return request.post<FoodImageBulkSyncResult>('/v1/admin/food-items/image/sync-forks', null, {
+      params: { dry_run: dryRun },
+    })
   },
 }

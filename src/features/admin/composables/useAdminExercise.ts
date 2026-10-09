@@ -16,6 +16,7 @@ export interface UseAdminExerciseReturn {
   changePage: (page: number) => void
   uploadImage: (id: number, file: File) => Promise<string | null>
   syncImages: (id: number) => Promise<void>
+  bulkSyncImages: (label: string) => Promise<void>
 }
 
 export function useAdminExercise(): UseAdminExerciseReturn {
@@ -37,7 +38,7 @@ export function useAdminExercise(): UseAdminExerciseReturn {
     order: 'desc',
   })
 
-  const { isUploading, isSyncing, uploadImage, syncImages } = useAdminImageUpload(
+  const { isUploading, isSyncing, uploadImage, syncImages, bulkSyncImages } = useAdminImageUpload(
     adminExercisesAPI,
     exerciseList,
   )
@@ -58,5 +59,6 @@ export function useAdminExercise(): UseAdminExerciseReturn {
     changePage,
     uploadImage,
     syncImages,
+    bulkSyncImages,
   }
 }
