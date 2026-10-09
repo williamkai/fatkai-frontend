@@ -34,7 +34,7 @@ export interface CatalogLibraryQuery {
   scope?: CatalogScope
   sort_by?: string
   order?: 'asc' | 'desc'
-  /** 自己建立的項目固定排最前面；未帶視為 true（對齊後端預設），public／unused_public 範圍無效 */
+  /** 預設 true；smart 僅優先私人／草稿，all／mine 優先自己建立的項目，public／unused_public 無效 */
   mine_first?: boolean
 }
 
