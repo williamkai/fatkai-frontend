@@ -103,63 +103,97 @@ describe('FoodListToolbar', () => {
         return () => h('div', [slots['search-append']?.(), slots.actions?.(), slots.bottom?.()])
       },
     })
+    const DrawerStub = defineComponent({
+      name: 'FoodFilterDrawer',
+      props: { visible: Boolean },
+      emits: ['update:visible', 'apply'],
+      setup() {
+        return () => h('div')
+      },
+    })
+    const categories = [{ id: 3, code: 'drink', name: '飲料', sort_order: 1, is_active: true }]
     const mountWithFilters = (props: Record<string, unknown> = {}) =>
       mount(FoodListToolbar, {
         props: {
           scope: 'smart',
           order: 'desc',
           vendors,
+          categories,
           channelOptions: [{ value: 'convenience_store', label: '超商' }],
           ...props,
         },
         global: {
-          stubs: { BaseListToolbar: BottomToolbarStub, ElSelect: ElSelectStub, ElOption: true },
+          stubs: {
+            BaseListToolbar: BottomToolbarStub,
+            FoodFilterDrawer: DrawerStub,
+            ElSelect: ElSelectStub,
+            ElOption: true,
+          },
         },
       })
-    const selectByLabel = (wrapper: ReturnType<typeof mountWithFilters>, label: string) =>
-      wrapper
-        .findAllComponents(ElSelectStub)
-        .find((select) => select.attributes('aria-label') === label)!
+    const drawerOf = (wrapper: ReturnType<typeof mountWithFilters>) =>
+      wrapper.findComponent(DrawerStub)
 
-    it('沒有任何清單時整列篩選隱藏', () => {
+    it('沒有任何清單時不顯示篩選按鈕', () => {
       const wrapper = mount(FoodListToolbar, {
         props: { scope: 'smart', order: 'desc' },
         global: {
-          stubs: { BaseListToolbar: BottomToolbarStub, ElSelect: ElSelectStub, ElOption: true },
+          stubs: {
+            BaseListToolbar: BottomToolbarStub,
+            FoodFilterDrawer: DrawerStub,
+            ElSelect: ElSelectStub,
+          },
         },
       })
-      expect(
-        wrapper.findAllComponents(ElSelectStub).map((s) => s.attributes('aria-label')),
-      ).not.toContain('依廠商篩選')
+      expect(wrapper.find('[aria-label="開啟篩選"]').exists()).toBe(false)
     })
 
-    it('選通路時 emit 並立即搜尋；已選廠商不屬於該通路則一併清除', async () => {
+    it('點篩選按鈕開啟抽屜', async () => {
+      const wrapper = mountWithFilters()
+
+      await wrapper.get('[aria-label="開啟篩選"]').trigger('click')
+
+      expect(drawerOf(wrapper).props('visible')).toBe(true)
+    })
+
+    it('已套用的篩選顯示為標籤與數量，點標籤移除並立即搜尋', async () => {
+      const wrapper = mountWithFilters({ vendorId: 1, categoryId: 3 })
+
+      expect(wrapper.get('[aria-label="開啟篩選"]').text()).toContain('2')
+      await wrapper.get('[aria-label="移除篩選：全家"]').trigger('click')
+      await flushPromises()
+
+      expect(wrapper.emitted('update:vendorId')).toEqual([[undefined]])
+      expect(wrapper.emitted('search')).toHaveLength(1)
+      expect(wrapper.find('[aria-label="移除篩選：飲料"]').exists()).toBe(true)
+    })
+
+    it('抽屜按套用：一次送出三個條件，只搜尋一次', async () => {
       const wrapper = mountWithFilters({ vendorId: 2 })
 
-      selectByLabel(wrapper, '依通路篩選').vm.$emit('update:modelValue', 'convenience_store')
+      drawerOf(wrapper).vm.$emit('apply', {
+        channel: 'convenience_store',
+        vendorId: 1,
+        categoryId: 3,
+      })
       await flushPromises()
 
       expect(wrapper.emitted('update:channel')).toEqual([['convenience_store']])
-      expect(wrapper.emitted('update:vendorId')).toEqual([[undefined]])
+      expect(wrapper.emitted('update:vendorId')).toEqual([[1]])
+      expect(wrapper.emitted('update:categoryId')).toEqual([[3]])
       expect(wrapper.emitted('search')).toHaveLength(1)
     })
 
-    it('已選廠商屬於新通路時保留廠商', async () => {
-      const wrapper = mountWithFilters({ vendorId: 1 })
+    it('套用空的篩選會清掉全部條件，且只搜尋一次', async () => {
+      const wrapper = mountWithFilters({ channel: 'convenience_store', vendorId: 1, categoryId: 3 })
 
-      selectByLabel(wrapper, '依通路篩選').vm.$emit('update:modelValue', 'convenience_store')
+      drawerOf(wrapper).vm.$emit('apply', {})
       await flushPromises()
 
-      expect(wrapper.emitted('update:vendorId')).toBeUndefined()
-    })
-
-    it('清除分類（空字串）送出 undefined，而不是空字串', async () => {
-      const wrapper = mountWithFilters({ categoryId: 3 })
-
-      selectByLabel(wrapper, '依分類篩選').vm.$emit('update:modelValue', '')
-      await flushPromises()
-
+      expect(wrapper.emitted('update:channel')).toEqual([[undefined]])
+      expect(wrapper.emitted('update:vendorId')).toEqual([[undefined]])
       expect(wrapper.emitted('update:categoryId')).toEqual([[undefined]])
+      expect(wrapper.emitted('search')).toHaveLength(1)
     })
   })
 })

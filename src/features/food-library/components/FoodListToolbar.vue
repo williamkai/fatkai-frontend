@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { FoodCategory, FoodOptionItem, FoodScope, FoodVendor } from '../types'
+import type { FoodFilterSelection } from './FoodFilterDrawer.vue'
 
 interface Props {
   keyword?: string
@@ -87,25 +88,47 @@ const handleScopeChange = (val: FoodScope) => {
   triggerSearch(true)
 }
 
-// 選了通路就只列出該通路的廠商
-const vendorOptions = computed(() =>
-  props.channel
-    ? props.vendors.filter((vendor) => vendor.channel === props.channel)
-    : props.vendors,
-)
 const showFilters = computed(
   () => props.vendors.length > 0 || props.categories.length > 0 || props.channelOptions.length > 0,
 )
 
-const handleChannelChange = (val: string | undefined) => {
-  emit('update:channel', val || undefined)
-  // 已選的廠商不屬於新通路時一併清掉，避免篩出必然為空的組合
-  const selectedVendor = props.vendors.find((vendor) => vendor.id === props.vendorId)
-  if (val && selectedVendor && selectedVendor.channel !== val) {
-    emit('update:vendorId', undefined)
-  }
-  triggerSearch(true)
+const filterDrawerVisible = ref(false)
+
+interface ActiveFilter {
+  key: string
+  label: string
+  clear: () => void
 }
+
+// 已套用的篩選，顯示成可一鍵移除的標籤
+const activeFilters = computed<ActiveFilter[]>(() => {
+  const filters: ActiveFilter[] = []
+  const channelLabel = props.channelOptions.find((option) => option.value === props.channel)?.label
+  if (props.channel) {
+    filters.push({
+      key: 'channel',
+      label: channelLabel ?? props.channel,
+      clear: () => handleChannelChange(undefined),
+    })
+  }
+  const vendor = props.vendors.find((item) => item.id === props.vendorId)
+  if (props.vendorId !== undefined) {
+    filters.push({
+      key: 'vendor',
+      label: vendor?.name ?? '廠商',
+      clear: () => handleVendorChange(undefined),
+    })
+  }
+  const category = props.categories.find((item) => item.id === props.categoryId)
+  if (props.categoryId !== undefined) {
+    filters.push({
+      key: 'category',
+      label: category?.name ?? '分類',
+      clear: () => handleCategoryChange(undefined),
+    })
+  }
+  return filters
+})
 
 const handleVendorChange = (val: number | undefined) => {
   emit('update:vendorId', val || undefined)
@@ -114,6 +137,19 @@ const handleVendorChange = (val: number | undefined) => {
 
 const handleCategoryChange = (val: number | undefined) => {
   emit('update:categoryId', val || undefined)
+  triggerSearch(true)
+}
+
+// 抽屜按「套用」才一次送出三個條件，只打一次 API
+const handleApplyFilters = (selection: FoodFilterSelection) => {
+  emit('update:channel', selection.channel)
+  emit('update:vendorId', selection.vendorId)
+  emit('update:categoryId', selection.categoryId)
+  triggerSearch(true)
+}
+
+const handleChannelChange = (val: string | undefined) => {
+  emit('update:channel', val || undefined)
   triggerSearch(true)
 }
 
@@ -156,6 +192,26 @@ const handleToggleOrder = () => {
     </template>
 
     <template #actions>
+      <button
+        v-if="showFilters"
+        type="button"
+        class="relative flex-none flex items-center justify-center gap-1.5 h-9 w-9 xl:w-auto xl:px-3 rounded-xl text-sm font-bold border shadow-sm transition-all active:scale-95"
+        :class="
+          activeFilters.length > 0
+            ? 'bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 border-indigo-200 dark:border-indigo-500/30'
+            : 'bg-white dark:bg-zinc-800 text-gray-500 border-gray-100 dark:border-zinc-700'
+        "
+        aria-label="開啟篩選"
+        @click="filterDrawerVisible = true"
+      >
+        <el-icon><i-ep-filter /></el-icon>
+        <span class="hidden xl:inline">篩選</span>
+        <span
+          v-if="activeFilters.length > 0"
+          class="absolute -top-1.5 -right-1.5 min-w-4 h-4 px-1 rounded-full bg-indigo-600 text-white text-[10px] leading-4 text-center"
+          >{{ activeFilters.length }}</span
+        >
+      </button>
       <div
         class="flex items-center bg-white dark:bg-zinc-800 border border-gray-100 dark:border-zinc-700 rounded-xl p-0.5 shadow-sm"
       >
@@ -192,58 +248,19 @@ const handleToggleOrder = () => {
       </div>
     </template>
 
-    <template v-if="showFilters || dietSearchKeywords.length > 0" #bottom>
-      <div v-if="showFilters" class="flex flex-wrap gap-2 mb-2">
-        <el-select
-          :model-value="channel"
-          clearable
-          placeholder="通路"
-          size="small"
-          style="width: 112px"
-          aria-label="依通路篩選"
-          @update:model-value="handleChannelChange"
+    <template v-if="activeFilters.length > 0 || dietSearchKeywords.length > 0" #bottom>
+      <div v-if="activeFilters.length > 0" class="flex gap-2 overflow-x-auto no-scrollbar mb-2">
+        <button
+          v-for="filter in activeFilters"
+          :key="filter.key"
+          type="button"
+          class="flex-none flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold bg-indigo-600 text-white active:scale-95"
+          :aria-label="`移除篩選：${filter.label}`"
+          @click="filter.clear()"
         >
-          <el-option
-            v-for="option in channelOptions"
-            :key="option.value"
-            :label="option.label"
-            :value="option.value"
-          />
-        </el-select>
-        <el-select
-          :model-value="vendorId"
-          clearable
-          filterable
-          placeholder="廠商"
-          size="small"
-          style="width: 128px"
-          aria-label="依廠商篩選"
-          @update:model-value="handleVendorChange"
-        >
-          <el-option
-            v-for="vendor in vendorOptions"
-            :key="vendor.id"
-            :label="vendor.name"
-            :value="vendor.id"
-          />
-        </el-select>
-        <el-select
-          :model-value="categoryId"
-          clearable
-          filterable
-          placeholder="分類"
-          size="small"
-          style="width: 128px"
-          aria-label="依分類篩選"
-          @update:model-value="handleCategoryChange"
-        >
-          <el-option
-            v-for="category in categories"
-            :key="category.id"
-            :label="category.name"
-            :value="category.id"
-          />
-        </el-select>
+          {{ filter.label }}
+          <el-icon class="text-[10px]"><i-ep-close /></el-icon>
+        </button>
       </div>
       <div v-if="dietSearchKeywords.length > 0" class="flex gap-2 overflow-x-auto no-scrollbar">
         <button
@@ -263,6 +280,17 @@ const handleToggleOrder = () => {
       </div>
     </template>
   </BaseListToolbar>
+
+  <FoodFilterDrawer
+    v-model:visible="filterDrawerVisible"
+    :channel="channel"
+    :vendor-id="vendorId"
+    :category-id="categoryId"
+    :vendors="vendors"
+    :channel-options="channelOptions"
+    :categories="categories"
+    @apply="handleApplyFilters"
+  />
 </template>
 
 <style scoped>
