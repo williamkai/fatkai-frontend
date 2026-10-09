@@ -2,6 +2,7 @@
 import { isIconImageUrlString } from '@/core/utils/iconDisplay'
 import { resolveApiUrl } from '@/core/utils/url'
 
+import { foodSourceText } from '../utils/foodDisplay'
 import type { FoodItem } from '../types'
 
 const DEFAULT_FOOD_ICON = '/images/library/healthy-food.png'
@@ -22,6 +23,8 @@ const props = withDefaults(
     /** 目前這一筆是不是正在上傳中的那一筆；true 時把上傳圖示換成轉圈動畫，比照 Admin
      *  後臺上傳中的視覺回饋，避免手機上選完圖片後畫面完全沒反應、無從判斷是否卡住 */
     isUploadingThisImage?: boolean
+    /** 過敏原代碼 → 中文標籤，由頁面取自 /v1/options/ */
+    allergenLabels?: Record<string, string>
   }>(),
   {
     // Vue 對 optional boolean prop 完全沒傳時預設會 coerce 成 false，不是 undefined；
@@ -30,6 +33,7 @@ const props = withDefaults(
     canUploadImage: false,
     isUploadingImage: false,
     isUploadingThisImage: false,
+    allergenLabels: () => ({}),
   },
 )
 
@@ -46,6 +50,7 @@ const emit = defineEmits<{
   (e: 'upload-image', file: File): void
 }>()
 
+const sourceText = computed(() => foodSourceText(props.food))
 const isPrivate = computed(() => !props.food.is_public)
 const canDelete = useCatalogCanDelete(
   () => props.localDeletable,
@@ -86,7 +91,12 @@ const macroCalorieBarWidth = computed(() => {
           fit="cover"
           alt=""
           class="w-full h-full"
-        />
+        >
+          <!-- 外部圖片（如全家）可能換路徑、被防盜連結或離線時載入失敗：退回預設圖示，不報錯 -->
+          <template #error>
+            <img :src="DEFAULT_FOOD_ICON" alt="" class="w-full h-full object-cover" />
+          </template>
+        </el-image>
         <div v-else class="w-full h-full flex items-center justify-center text-4xl">
           {{ displayIcon }}
         </div>
@@ -101,15 +111,8 @@ const macroCalorieBarWidth = computed(() => {
         />
       </div>
 
-      <!-- brand / private 標籤放在區塊右上角 -->
+      <!-- private 標籤放在區塊左上角 -->
       <div class="absolute top-2 left-1 flex items-start gap-2">
-        <span
-          v-if="food.brand"
-          class="bg-white/80 dark:bg-black/40 backdrop-blur-md text-gray-600 dark:text-gray-200 px-2 py-0.5 rounded text-[10px] font-bold tracking-wider shadow-sm truncate max-w-30"
-        >
-          {{ food.brand }}
-        </span>
-
         <span
           v-if="isPrivate"
           class="bg-white/80 dark:bg-black/40 backdrop-blur-md text-gray-600 dark:text-gray-200 px-2 py-0.5 rounded text-[10px] font-bold flex items-center gap-1 shadow-sm"
@@ -126,9 +129,18 @@ const macroCalorieBarWidth = computed(() => {
           :name="food.name"
           tag-class="font-bold text-gray-900 dark:text-gray-100 text-lg leading-tight"
         />
+        <!-- 來源（廠商｜品牌）直接用後端的 source_label，第二行淡色小字 -->
+        <p
+          v-if="sourceText"
+          class="text-xs text-gray-400 font-medium mt-1 truncate"
+          :title="sourceText"
+        >
+          {{ sourceText }}
+        </p>
         <p class="text-xs text-gray-400 font-medium mt-1 truncate">
           一份：{{ food.serving_amount }}{{ food.serving_unit }}
         </p>
+        <FoodMetaInfo :food="food" :allergen-labels="allergenLabels" class="mt-2" />
       </div>
 
       <div class="flex items-end gap-1 mb-4">

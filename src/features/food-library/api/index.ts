@@ -3,10 +3,13 @@ import type { PaginatedData } from '@/core/types'
 import type {
   CreateFoodData,
   FoodImageUploadResult,
+  FoodCategory,
   FoodItem,
+  FoodNutritionOptions,
   FoodQueryParams,
   FoodSyncItem,
   FoodSyncParams,
+  FoodVendor,
   UpdateFoodData,
 } from '../types'
 
@@ -53,4 +56,19 @@ export const foodItemAPI = {
       },
     })
   },
+}
+
+/** 啟用中的廠商清單（不分頁），選單與篩選用 */
+export const foodVendorAPI = {
+  list: () => request.get<FoodVendor[]>('/v1/food-vendors/'),
+}
+
+/** 啟用中的分類清單（不分頁），選單與篩選用 */
+export const foodCategoryAPI = {
+  list: () => request.get<FoodCategory[]>('/v1/food-categories/'),
+}
+
+export const foodNutritionOptionsAPI = {
+  /** `/v1/options/` 回傳整包 app 選項，這裡只取 nutrition 子集 */
+  get: () => request.get<{ nutrition: FoodNutritionOptions }>('/v1/options/'),
 }

@@ -1,6 +1,7 @@
 # note 功能流程
 
 來源檔案：
+
 - `src/features/note/routes.ts`
 - `src/features/note/api/index.ts`
 - `src/features/note/composables/useNoteEditFlow.ts`
@@ -16,16 +17,17 @@
 - `README.md`
 
 ## 概觀
+
 Markdown 筆記：Vditor 編輯器、標籤、私人／公開可見性，公開筆記可留言（即時更新）。
 路由：
 
-| 路徑 | name | 元件 | 說明 |
-|---|---|---|---|
-| `/note` | `NoteList` | `NoteListView` | 筆記清單（`NoteLayout` 巢狀） |
-| `/note/create` | `NoteCreate` | `NoteEditView` | 新增 |
-| `/note/:id` | `NoteDetail` | `NoteDetailView` | 查看 |
-| `/note/:id/edit` | `NoteEdit` | `NoteEditView` | 編輯 |
-| `/articles`、`/articles/:id` | – | `PublicNoteListView`／`PublicNoteDetailView` | **公開文章，路由定義在 `home/routes.ts`**，不需登入 |
+| 路徑                         | name         | 元件                                         | 說明                                                |
+| ---------------------------- | ------------ | -------------------------------------------- | --------------------------------------------------- |
+| `/note`                      | `NoteList`   | `NoteListView`                               | 筆記清單（`NoteLayout` 巢狀）                       |
+| `/note/create`               | `NoteCreate` | `NoteEditView`                               | 新增                                                |
+| `/note/:id`                  | `NoteDetail` | `NoteDetailView`                             | 查看                                                |
+| `/note/:id/edit`             | `NoteEdit`   | `NoteEditView`                               | 編輯                                                |
+| `/articles`、`/articles/:id` | –            | `PublicNoteListView`／`PublicNoteDetailView` | **公開文章，路由定義在 `home/routes.ts`**，不需登入 |
 
 `/note*` 父層：`requiresAuth` + `requiredModule: NOTE`。**筆記模組沒有離線功能**（`README.md`）。
 API（`/v1/notes/`）：`POST`、`GET`、`GET /:id`、`PATCH /:id`、`DELETE /:id`；公開：`GET /public/`、`GET /public/:id`、`GET /public/guides?type=`；留言：`GET|POST /:noteId/comments`、`GET /:noteId/comments/mine`、`PATCH|DELETE /:noteId/comments/:commentId`；WebSocket：`/v1/notes/:noteId/ws`。
@@ -86,12 +88,12 @@ sequenceDiagram
 
 圖片上傳的安全處理：
 
-| 風險 | 處理 |
-|---|---|
-| 檔名是不可信任輸入 | `sanitizeMarkdownImageAltText`：移除副檔名、控制字元、HTML 與 Markdown 結構字元（`\ [ ] ( ) < > " ' \` &`），合併空白，限制 120 字，空則用「上傳圖片」 |
-| 後端回傳的 URL 可能是 `javascript:`、`data:`、`blob:` | `resolveSafeImageUrl`：只接受 `http:`／`https:`，並把括號編碼成 `%28`／`%29`，避免破壞 Markdown destination |
-| 錯誤顯示 | 由 Vditor handler 回傳並顯示 inline tip；此處**不再 `ElMessage` 錯誤**，避免一次操作兩份回饋（成功仍有 `ElMessage.success`） |
-| 沒有 FILES 模組 | 「貼圖／上傳圖片需先開通檔案模組（FILES）」 |
+| 風險                                                  | 處理                                                                                                                                                   |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 檔名是不可信任輸入                                    | `sanitizeMarkdownImageAltText`：移除副檔名、控制字元、HTML 與 Markdown 結構字元（`\ [ ] ( ) < > " ' \` &`），合併空白，限制 120 字，空則用「上傳圖片」 |
+| 後端回傳的 URL 可能是 `javascript:`、`data:`、`blob:` | `resolveSafeImageUrl`：只接受 `http:`／`https:`，並把括號編碼成 `%28`／`%29`，避免破壞 Markdown destination                                            |
+| 錯誤顯示                                              | 由 Vditor handler 回傳並顯示 inline tip；此處**不再 `ElMessage` 錯誤**，避免一次操作兩份回饋（成功仍有 `ElMessage.success`）                           |
+| 沒有 FILES 模組                                       | 「貼圖／上傳圖片需先開通檔案模組（FILES）」                                                                                                            |
 
 - Vditor 執行期資源由本專案 `public/vditor` 發布，不依賴第三方 CDN（`vditorAssets.ts` 註解）；`npm run dev`／`build` 前由 `sync:vditor-assets` 從 `node_modules` 複製，且因約 23 MB 被排除在 Service Worker 預快取外（見[第 0 層](../00-system-context.md)）。
 
@@ -141,11 +143,11 @@ sequenceDiagram
 
 即時事件處理：
 
-| 事件 | 行為 |
-|---|---|
-| `comment_created` 頂層留言 | `id` 已存在則忽略（自己剛送出的）；否則 `total + 1`，**只在目前正在最後一頁**時才插入畫面 |
-| `comment_created` 回覆 | 父留言在目前頁面才掛上；不在就忽略 |
-| `comment_updated`／`comment_deleted` | 找得到才改 `content`、`is_deleted`、`updated_at`；不在目前頁面忽略 |
+| 事件                                 | 行為                                                                                      |
+| ------------------------------------ | ----------------------------------------------------------------------------------------- |
+| `comment_created` 頂層留言           | `id` 已存在則忽略（自己剛送出的）；否則 `total + 1`，**只在目前正在最後一頁**時才插入畫面 |
+| `comment_created` 回覆               | 父留言在目前頁面才掛上；不在就忽略                                                        |
+| `comment_updated`／`comment_deleted` | 找得到才改 `content`、`is_deleted`、`updated_at`；不在目前頁面忽略                        |
 
 **snapshot 與即時事件的競態**（L-090）：REST snapshot 等待期間若又收到即時事件，這份 snapshot 可能早於事件、套用會把事件造成的變更蓋回舊狀態。做法：
 
@@ -164,11 +166,13 @@ flowchart TB
 - 元件卸載時 `disconnectRealtime`：先清 `onclose`（主動關閉不需提示）再 `close()`，避免後端 hub 連線清單卡著。
 
 ## 觀察
+
 - 筆記留言的 WebSocket 與聊天室 WebSocket 設計**刻意不同**：聊天室 `send` 訊息、有 `joined` 事件、有多種自訂 close code 與重新驗證；留言 WS 單向通知、無密碼、close code 只認 1008。兩者共用 `buildWebSocketUrl` 與 `handled` 式的「次要功能安靜降級」原則。
 - `useNoteComments` 是 `AGENTS.md`「Complex non-list logic：自訂 composable」規則的實例（註解明講「非標準 `useBaseList` 列表」）。
 - 圖片上傳的 Markdown 組裝在前端完成，並以檔名清理與 URL scheme 白名單防範 XSS／Markdown 注入，是 note 最重要的安全邊界；上傳 API 本身屬 `file` feature（見 [file 功能流程](./file.md)）。
 
 ## 待確認
+
 - `NoteListView`、`NoteDetailView`、`NoteEditView`、`NoteLayout`、`VditorEditor`、`VditorPreview`、`CommentSection` 等的畫面行為未讀；留言是否要求登入／是否有 `NOTE` 模組才可留言未確認。
 - `useNote.ts`、`useNoteList.ts`、`usePublicNoteList.ts`、`usePublicNote.ts` 只讀了檔名與行數；列表搜尋、標籤篩選與分頁參數未畫圖。
 - `NoteGuideTopic` 與 `NoteGuideType` 的完整值，以及首頁如何使用導覽文章，屬 `home`。

@@ -96,6 +96,8 @@ export interface CatalogOfflineConfig<
   toMirrorRecord: (item: TSyncItem) => Omit<TRecord, 'syncStatus'>
   /** 離線關鍵字搜尋要比對哪些欄位；keyword 已經過 trim + toLowerCase */
   matchesSearch: (record: TRecord, normalizedKeyword: string) => boolean
+  /** Pull sync 每頁筆數；預設 100。首次全量同步量大的目錄（食物庫）可調到後端上限。 */
+  perPage?: number
   /** 同步失敗 toast 文字，如「食物庫同步失敗，請稍後再試」 */
   syncErrorMessage: string
   /**
@@ -164,6 +166,8 @@ export interface CatalogOfflineStack<TRecord extends { syncStatus: string }, TIn
   pushAllPending: () => Promise<void>
   syncModuleKey: string
   syncFromServer: () => Promise<void>
+  /** 目前這輪 pull 的進度（loaded／total）；沒在同步或只有一頁時為 null，供首次大量同步顯示進度 */
+  syncProgress: Ref<{ loaded: number; total: number } | null>
   /** 忽略目前游標，強制從頭全量重拉一次；供 A4 舊裝置補漏使用，見 syncOrchestrator.ts。 */
   runFullResync: () => Promise<void>
   useCatalogSync: () => UseCatalogSyncReturn<TRecord, TInput>
@@ -284,9 +288,14 @@ export function createCatalogOfflineStack<
     await config.table.db.transaction('rw', config.table, async () => {
       const existing = await config.table.get(clientUuid)
       if (!existing) return
-      // 使用者意圖造成的本機寫入：版本 +1，讓進行中的線上回應知道這一列又被改過（M-003）
+      // 使用者意圖造成的本機寫入：版本 +1，讓進行中的線上回應知道這一列又被改過（M-003）。
+      // conflict 的草稿（例如引用的廠商被停用、或撞名）使用者改內容就是在處理衝突，重新排入推送；
+      // blocked（沒權限）改內容也不會變可行，維持原狀。
       await config.table.update(clientUuid, {
         ...fields,
+        ...(existing.syncStatus === config.statuses.conflict
+          ? { syncStatus: config.statuses.pendingCreate }
+          : {}),
         updatedAt: new Date().toISOString(),
         localRevision: nextRevision(existing),
       } as never)
@@ -319,6 +328,16 @@ export function createCatalogOfflineStack<
       }
       // 建立即分支上線後，同名同關鍵欄位的手打項目會改成自動 fork，正常情況不會再收到 409；
       // 保留這個分支給真正意外的衝突（例如伺服器端另有其他唯一性規則）。
+      // 引用的關聯項目在離線期間被停用或刪除（如食物的廠商／分類，後端回 400 BIZ_RULE_VIOLATION）：
+      // 標成衝突留在本機，不要靜默丟棄，也不要讓整批 push 卡在這一筆。
+      if (
+        error instanceof AppError &&
+        error.status === 400 &&
+        error.code === 'BIZ_RULE_VIOLATION'
+      ) {
+        await tableHelpers.setStatus(draft.clientUuid, config.statuses.conflict)
+        return 'skip'
+      }
       if (error instanceof AppError && error.status === 409) {
         await tableHelpers.setStatus(draft.clientUuid, config.statuses.conflict)
         return 'skip'
@@ -409,16 +428,33 @@ export function createCatalogOfflineStack<
   /** 依游標分頁抓到抓完為止；公開目錄資料量可能不小，同一套邏輯處理首次全量同步與例行增量同步。
    *  整輪成功才保存完成游標、manual sync 與背景 orchestrator 互斥鎖、舊裝置一次性補漏，皆由
    *  createPagedPullSync 統一處理，見 pullSyncCursor.ts 開頭說明。 */
+  const perPage = config.perPage ?? PER_PAGE
+  const syncProgress = ref<{ loaded: number; total: number } | null>(null)
   const pagedPullSync = createPagedPullSync<TSyncItem>({
     metaKey: config.syncModuleKey,
-    perPage: PER_PAGE,
+    perPage,
+    onProgress: (progress) => {
+      syncProgress.value = progress.loaded < progress.total ? progress : null
+    },
     // 包一層箭頭函式，不要直接傳 config.api.sync：避免 module 載入當下就讀取屬性值，見
     // body-metric/offline/pullSync.ts 同一處的說明。
     fetchPage: (params) => config.api.sync(params),
     applyItem,
   })
-  const syncFromServer = pagedPullSync.syncFromServer
-  const runFullResync = (): Promise<void> => pagedPullSync.syncFromServer({ forceFull: true })
+  const syncFromServer = async (): Promise<void> => {
+    try {
+      await pagedPullSync.syncFromServer()
+    } finally {
+      syncProgress.value = null
+    }
+  }
+  const runFullResync = async (): Promise<void> => {
+    try {
+      await pagedPullSync.syncFromServer({ forceFull: true })
+    } finally {
+      syncProgress.value = null
+    }
+  }
 
   function useCatalogSync(): UseCatalogSyncReturn<TRecord, TInput> {
     const { isOnline } = useOnlineStatus()
@@ -494,6 +530,7 @@ export function createCatalogOfflineStack<
     pushAllPending,
     syncModuleKey: config.syncModuleKey,
     syncFromServer,
+    syncProgress,
     runFullResync,
     useCatalogSync,
   }

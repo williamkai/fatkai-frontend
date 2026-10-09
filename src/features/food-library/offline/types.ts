@@ -1,3 +1,5 @@
+import type { FoodVendorBrief } from '../types'
+
 /**
  * `synced` 涵蓋兩種來源：Pull sync 從伺服器抓回來的（公開 wiki 項目、或自己的私人/Fork），
  * 以及本機手打自訂食物 push 成功後轉正的列。`pending_create` 只會發生在離線手打自訂食物
@@ -27,6 +29,13 @@ export interface OfflineFoodInput {
   sugar: number | null
   fiber: number | null
   sodium: number | null
+  /** 廠商名稱隨食物內嵌存放，離線顯示不必再查廠商表；vendors 與 vendorIds 由 vendors 推得 */
+  vendors: FoodVendorBrief[]
+  categoryId: number | null
+  categoryName: string | null
+  caffeine: number | null
+  /** `null` = 未知；`[]` = 確認沒有 */
+  allergens: string[] | null
 }
 
 /**
@@ -41,6 +50,9 @@ export interface FoodCatalogMirrorRecord extends OfflineFoodInput {
   creatorId: number | null
   parentId: number | null
   imageUrl: string | null
+  /** 後端算好的來源顯示文字；本機草稿沒有（null） */
+  sourceLabel?: string | null
+  manufacturer?: string | null
   syncStatus: FoodCatalogSyncStatus
   /** 本機版本：每次使用者意圖造成的本機寫入 +1，供推送／線上回應做 compare-and-set（見 offline/mirror/mirrorRevision.ts）；舊資料無此欄位視為 0 */
   localRevision?: number
@@ -48,4 +60,30 @@ export interface FoodCatalogMirrorRecord extends OfflineFoodInput {
    *  時間。舊資料（本次上線前就存在、還沒被下一次 pull/push/patch 覆蓋過）可能缺這個欄位，
    *  排序時當最舊處理，見 useFoodLibraryPage.ts 的排序邏輯。 */
   updatedAt: string
+}
+
+/**
+ * Dexie `food_vendor_mirror`／`food_category_mirror`：廠商與分類清單鏡像，只供下拉選單與篩選使用
+ * （食物顯示用內嵌的 vendors／category_name）。沒有同步游標，連線同步時整份重抓、整份取代。
+ */
+export interface FoodVendorMirrorRecord {
+  id: number
+  code: string
+  name: string
+  channel: string
+  channelLabel: string
+  sortOrder: number
+}
+
+export interface FoodCategoryMirrorRecord {
+  id: number
+  code: string
+  name: string
+  sortOrder: number
+}
+
+/** Dexie `food_option_mirror`：過敏原／通路的中文標籤（`GET /v1/options/` 的 nutrition），整份取代 */
+export interface FoodOptionMirrorRecord {
+  kind: 'allergens' | 'vendor_channels'
+  items: { value: string; label: string }[]
 }

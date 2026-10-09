@@ -66,15 +66,15 @@ flowchart TB
     sw -.->|"push／notificationclick"| vue
 ```
 
-| 儲存位置 | 內容 | 來源 |
-|---|---|---|
-| Cookie（HttpOnly） | `access_token`、`refresh_token`；前端從不讀取或儲存 JWT 字串 | `README.md`、`request.ts` |
-| localStorage | Pinia 持久化：`auth`（只存 `user`，key 為 `william-auth-store`）、`theme`（`theme`）、`syncSettings`（`enabledModules`）、`localMirrorPreference`（`preference`、`hasCompletedSyncPreferenceOnboarding`） | 各 store 的 `persist.pick` |
+| 儲存位置                 | 內容                                                                                                                                                                                                                                                                             | 來源                                                                                                                                       |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Cookie（HttpOnly）       | `access_token`、`refresh_token`；前端從不讀取或儲存 JWT 字串                                                                                                                                                                                                                     | `README.md`、`request.ts`                                                                                                                  |
+| localStorage             | Pinia 持久化：`auth`（只存 `user`，key 為 `william-auth-store`）、`theme`（`theme`）、`syncSettings`（`enabledModules`）、`localMirrorPreference`（`preference`、`hasCompletedSyncPreferenceOnboarding`）                                                                        | 各 store 的 `persist.pick`                                                                                                                 |
 | localStorage（非 Pinia） | `william-local-mirror-owner`（上次是誰的本機資料，登出不清）、`user_preferences:{user_uuid}`（偏好設定快取，登出清）、`user_modules:{user_uuid}`（模組廣場清單快取，登出不清）、`finance_amount_hidden`（財務金額隱藏開關）、`life_calculator_granularity`（人生計算器格子粒度） | `localMirrorOwnership.ts`、`userPreferencesSession.ts`、`userModulesSession.ts`、`useFinancePrivacy.ts`、`useLifeCalculatorGranularity.ts` |
-| sessionStorage | `google_oauth_state`（OAuth state）、`date-invite:guest-token`（訪客 token，僅該分頁） | `useAuth.ts`、`guestToken.ts` |
-| IndexedDB | Dexie 單例 `offlineDb`：各模組的 Local Mirror、`sync_meta` 游標、`profile_snapshot` 等 | `offline/storage/db.ts` |
-| Cache Storage | Workbox 預快取的前端靜態資源；`vditor/**` 因約 23 MB 被排除，改為功能使用時從同源載入 | `vite.config.ts` |
-| 記憶體 | `useServerAvailabilityStore`（API 連不連得上），**不持久化**，重新整理後一律先假設可連上 | `serverAvailability.ts` |
+| sessionStorage           | `google_oauth_state`（OAuth state）、`date-invite:guest-token`（訪客 token，僅該分頁）                                                                                                                                                                                           | `useAuth.ts`、`guestToken.ts`                                                                                                              |
+| IndexedDB                | Dexie 單例 `offlineDb`：各模組的 Local Mirror、`sync_meta` 游標、`profile_snapshot` 等                                                                                                                                                                                           | `offline/storage/db.ts`                                                                                                                    |
+| Cache Storage            | Workbox 預快取的前端靜態資源；`vditor/**` 因約 23 MB 被排除，改為功能使用時從同源載入                                                                                                                                                                                            | `vite.config.ts`                                                                                                                           |
+| 記憶體                   | `useServerAvailabilityStore`（API 連不連得上），**不持久化**，重新整理後一律先假設可連上                                                                                                                                                                                         | `serverAvailability.ts`                                                                                                                    |
 
 ## 3. 啟動順序
 
@@ -107,14 +107,14 @@ sequenceDiagram
 
 ## 4. 建置與環境
 
-| 項目 | 內容 |
-|---|---|
-| 開發伺服器 | Vite，port 3000；`VITE_API_BASE_URL` 未設時 fallback `http://localhost:8000` |
-| 正式建置 | `VITE_API_BASE_URL` **必填**，同源 proxy 請明確設成空字串，否則 `vite build` 直接失敗 |
-| WebSocket 位址 | `buildWebSocketUrl()` 把 API base 的 `http` 換成 `ws`（`https` → `wss`） |
-| PWA | `vite-plugin-pwa`，`registerType: 'autoUpdate'`，manifest 名稱 "Kai Studio"，`display: standalone` |
-| 推播 | `push-sw.js` 以 `workbox.importScripts` 掛進 SW；dev 模式的 module SW 不支援，要測推播需 `npm run build` + `npm run preview` |
-| 型別檢查 | `vue-tsc --build`，`npm run build` 會先跑 |
+| 項目           | 內容                                                                                                                         |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| 開發伺服器     | Vite，port 3000；`VITE_API_BASE_URL` 未設時 fallback `http://localhost:8000`                                                 |
+| 正式建置       | `VITE_API_BASE_URL` **必填**，同源 proxy 請明確設成空字串，否則 `vite build` 直接失敗                                        |
+| WebSocket 位址 | `buildWebSocketUrl()` 把 API base 的 `http` 換成 `ws`（`https` → `wss`）                                                     |
+| PWA            | `vite-plugin-pwa`，`registerType: 'autoUpdate'`，manifest 名稱 "Kai Studio"，`display: standalone`                           |
+| 推播           | `push-sw.js` 以 `workbox.importScripts` 掛進 SW；dev 模式的 module SW 不支援，要測推播需 `npm run build` + `npm run preview` |
+| 型別檢查       | `vue-tsc --build`，`npm run build` 會先跑                                                                                    |
 
 ## 觀察
 

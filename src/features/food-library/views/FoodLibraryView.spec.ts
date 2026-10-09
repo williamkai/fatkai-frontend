@@ -77,6 +77,12 @@ function createFoodListState(): UseFoodLibraryPageReturn {
     isUploadingImage: ref(false),
     uploadingFoodId: ref(null),
     handleUploadImage: vi.fn(async () => undefined),
+    vendors: ref([]),
+    categories: ref([]),
+    channelOptions: ref([]),
+    allergenOptions: ref([]),
+    allergenLabels: computed(() => ({})),
+    syncProgress: ref(null),
   }
 }
 

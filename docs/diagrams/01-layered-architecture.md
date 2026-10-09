@@ -81,14 +81,14 @@ flowchart TB
     core -. "唯一例外：<br/>request.ts 的 type-only RefreshPayload" .-> feats
 ```
 
-| 層 | 規則 | 出處 |
-|---|---|---|
-| `core/` | 純基礎設施，不得 import `stores/`、`features/`、`config/`；app-wide 領域 enum（`UserRole`、`SystemModuleCode`、`ModuleAccessStatus`）是刻意例外（known-design §30） | `AGENTS.md` |
-| `config/` | 認識業務但只放靜態資料與純函式；有 `ref`／生命週期的邏輯放 `composables/` | `AGENTS.md` |
-| `offline/` | 可依賴 `stores/`；對 `features/` 只允許 type-only import，feature 透過自己的 `offline/registerSync.ts` 反向註冊 | `AGENTS.md`、`syncOrchestrator.ts` |
-| `composables/`（全站） | 至少兩個**不同** feature 用到才能放進來 | `AGENTS.md` |
-| `components/Base/` | 至少兩個不同 feature 的 template 用到才能放；`Base*` 的 props 只控外觀，業務內容走 `<slot />` | `AGENTS.md` |
-| `router/` | `index.ts` 做路由組裝與 `beforeEach`；`navigationGuard.ts` 是不觸發 UI 的純函式 | `AGENTS.md`、`router/index.ts` |
+| 層                     | 規則                                                                                                                                                                | 出處                               |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| `core/`                | 純基礎設施，不得 import `stores/`、`features/`、`config/`；app-wide 領域 enum（`UserRole`、`SystemModuleCode`、`ModuleAccessStatus`）是刻意例外（known-design §30） | `AGENTS.md`                        |
+| `config/`              | 認識業務但只放靜態資料與純函式；有 `ref`／生命週期的邏輯放 `composables/`                                                                                           | `AGENTS.md`                        |
+| `offline/`             | 可依賴 `stores/`；對 `features/` 只允許 type-only import，feature 透過自己的 `offline/registerSync.ts` 反向註冊                                                     | `AGENTS.md`、`syncOrchestrator.ts` |
+| `composables/`（全站） | 至少兩個**不同** feature 用到才能放進來                                                                                                                             | `AGENTS.md`                        |
+| `components/Base/`     | 至少兩個不同 feature 的 template 用到才能放；`Base*` 的 props 只控外觀，業務內容走 `<slot />`                                                                       | `AGENTS.md`                        |
+| `router/`              | `index.ts` 做路由組裝與 `beforeEach`；`navigationGuard.ts` 是不觸發 UI 的純函式                                                                                     | `AGENTS.md`、`router/index.ts`     |
 
 ## 3. feature 內部結構
 
@@ -145,12 +145,12 @@ sequenceDiagram
 
 `vite.config.ts` 自動匯入下列項目，因此很多符號沒有 import 語句，[第 3 層](./dependencies/README.md)的依賴圖看不到它們：
 
-| 自動匯入 | 範圍 |
-|---|---|
-| API | Vue Composition API、Vue Router 輔助函式、Pinia 輔助函式、`ElMessage`、`ElMessageBox` |
-| 具名匯出 | `src/composables/**`、`src/features/**/composables`、`src/stores/**` |
-| 元件 | `src/components`、各 feature 元件資料夾、`layouts` |
-| 圖示 | `<i-ep-*>`（Element Plus Iconify 圖示集） |
+| 自動匯入 | 範圍                                                                                  |
+| -------- | ------------------------------------------------------------------------------------- |
+| API      | Vue Composition API、Vue Router 輔助函式、Pinia 輔助函式、`ElMessage`、`ElMessageBox` |
+| 具名匯出 | `src/composables/**`、`src/features/**/composables`、`src/stores/**`                  |
+| 元件     | `src/components`、各 feature 元件資料夾、`layouts`                                    |
+| 圖示     | `<i-ep-*>`（Element Plus Iconify 圖示集）                                             |
 
 型別、`@/core/*`、feature `api`、feature `types`，以及上述目錄以外的檔案仍須手動 import。
 

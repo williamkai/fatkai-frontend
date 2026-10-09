@@ -24,6 +24,13 @@ function syncItem(overrides: Partial<FoodSyncItem> = {}): FoodSyncItem {
     display_title: '雞胸肉',
     name: '雞胸肉',
     brand: null,
+    vendors: [],
+    category_id: null,
+    category_name: null,
+    manufacturer: null,
+    source_label: null,
+    caffeine: null,
+    allergens: null,
     description: null,
     image_url: null,
     serving_amount: 100,
@@ -50,7 +57,7 @@ function syncItem(overrides: Partial<FoodSyncItem> = {}): FoodSyncItem {
 function pageResponse(items: FoodSyncItem[], overrides: Record<string, unknown> = {}) {
   return {
     result: true,
-    data: { items, total: items.length, page: 1, per_page: 100, total_pages: 1, ...overrides },
+    data: { items, total: items.length, page: 1, per_page: 200, total_pages: 1, ...overrides },
   }
 }
 
@@ -66,7 +73,7 @@ describe('food-library syncFromServer', () => {
 
     await syncFromServer()
 
-    expect(mocks.sync).toHaveBeenCalledWith({ since: undefined, page: 1, per_page: 100 })
+    expect(mocks.sync).toHaveBeenCalledWith({ since: undefined, page: 1, per_page: 200 })
     const record = await offlineDb.foodCatalogMirror.get('c-1')
     expect(record?.syncStatus).toBe('synced')
     expect(record?.serverId).toBe(1)
@@ -82,6 +89,11 @@ describe('food-library syncFromServer', () => {
       serverId: 1,
       name: '雞胸肉',
       brand: null,
+      vendors: [],
+      categoryId: null,
+      categoryName: null,
+      caffeine: null,
+      allergens: null,
       description: null,
       servingAmount: 100,
       servingUnit: 'g',
@@ -114,7 +126,7 @@ describe('food-library syncFromServer', () => {
   })
 
   it('分頁抓到抓完為止：滿頁繼續下一頁，短頁停止', async () => {
-    const fullPage = Array.from({ length: 100 }, (_, i) =>
+    const fullPage = Array.from({ length: 200 }, (_, i) =>
       syncItem({
         client_uuid: `c-${i}`,
         id: i,
@@ -133,12 +145,12 @@ describe('food-library syncFromServer', () => {
     expect(mocks.sync).toHaveBeenCalledTimes(2)
     // R-034：第二頁起改用上一頁最後一筆的 (updated_at, id) keyset，page 固定 1
     expect(mocks.sync).toHaveBeenNthCalledWith(2, {
-      since: '2026-07-30T00:00:99Z',
-      after_id: 99,
+      since: '2026-07-30T00:00:199Z',
+      after_id: 199,
       page: 1,
-      per_page: 100,
+      per_page: 200,
     })
-    expect(await offlineDb.foodCatalogMirror.count()).toBe(101)
+    expect(await offlineDb.foodCatalogMirror.count()).toBe(201)
     const meta = await offlineDb.syncMeta.get('foodCatalog')
     expect(meta?.lastSyncedAt).toBe('2026-07-31T00:00:00Z')
   })
@@ -152,7 +164,7 @@ describe('food-library syncFromServer', () => {
     expect(mocks.sync).toHaveBeenCalledWith({
       since: '2026-07-24T23:59:00.000Z',
       page: 1,
-      per_page: 100,
+      per_page: 200,
     })
   })
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { FoodScope } from '../types'
+import type { FoodCategory, FoodOptionItem, FoodScope, FoodVendor } from '../types'
 
 interface Props {
   keyword?: string
@@ -10,6 +10,13 @@ interface Props {
   showViewMode?: boolean
   /** 使用者在「飲食紀錄搜尋捷徑」設定的關鍵字，供食物庫沿用同一份偏好快速點選查詢 */
   dietSearchKeywords?: string[]
+  /** 篩選：廠商／通路類型／分類；三者可並用。清單都沒載入時整列隱藏 */
+  vendorId?: number
+  channel?: string
+  categoryId?: number
+  vendors?: FoodVendor[]
+  channelOptions?: FoodOptionItem[]
+  categories?: FoodCategory[]
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -20,6 +27,12 @@ const props = withDefaults(defineProps<Props>(), {
   viewMode: 'list',
   showViewMode: true,
   dietSearchKeywords: () => [],
+  vendorId: undefined,
+  channel: undefined,
+  categoryId: undefined,
+  vendors: () => [],
+  channelOptions: () => [],
+  categories: () => [],
 })
 
 const emit = defineEmits<{
@@ -28,6 +41,9 @@ const emit = defineEmits<{
   (e: 'update:sortBy', val: string): void
   (e: 'update:order', val: string): void
   (e: 'update:viewMode', mode: 'grid' | 'list'): void
+  (e: 'update:vendorId', val: number | undefined): void
+  (e: 'update:channel', val: string | undefined): void
+  (e: 'update:categoryId', val: number | undefined): void
   (e: 'search'): void
 }>()
 
@@ -68,6 +84,36 @@ const handleKeywordChipClick = (keyword: string) => {
 
 const handleScopeChange = (val: FoodScope) => {
   emit('update:scope', val)
+  triggerSearch(true)
+}
+
+// 選了通路就只列出該通路的廠商
+const vendorOptions = computed(() =>
+  props.channel
+    ? props.vendors.filter((vendor) => vendor.channel === props.channel)
+    : props.vendors,
+)
+const showFilters = computed(
+  () => props.vendors.length > 0 || props.categories.length > 0 || props.channelOptions.length > 0,
+)
+
+const handleChannelChange = (val: string | undefined) => {
+  emit('update:channel', val || undefined)
+  // 已選的廠商不屬於新通路時一併清掉，避免篩出必然為空的組合
+  const selectedVendor = props.vendors.find((vendor) => vendor.id === props.vendorId)
+  if (val && selectedVendor && selectedVendor.channel !== val) {
+    emit('update:vendorId', undefined)
+  }
+  triggerSearch(true)
+}
+
+const handleVendorChange = (val: number | undefined) => {
+  emit('update:vendorId', val || undefined)
+  triggerSearch(true)
+}
+
+const handleCategoryChange = (val: number | undefined) => {
+  emit('update:categoryId', val || undefined)
   triggerSearch(true)
 }
 
@@ -146,8 +192,60 @@ const handleToggleOrder = () => {
       </div>
     </template>
 
-    <template v-if="dietSearchKeywords.length > 0" #bottom>
-      <div class="flex gap-2 overflow-x-auto no-scrollbar">
+    <template v-if="showFilters || dietSearchKeywords.length > 0" #bottom>
+      <div v-if="showFilters" class="flex flex-wrap gap-2 mb-2">
+        <el-select
+          :model-value="channel"
+          clearable
+          placeholder="通路"
+          size="small"
+          style="width: 112px"
+          aria-label="依通路篩選"
+          @update:model-value="handleChannelChange"
+        >
+          <el-option
+            v-for="option in channelOptions"
+            :key="option.value"
+            :label="option.label"
+            :value="option.value"
+          />
+        </el-select>
+        <el-select
+          :model-value="vendorId"
+          clearable
+          filterable
+          placeholder="廠商"
+          size="small"
+          style="width: 128px"
+          aria-label="依廠商篩選"
+          @update:model-value="handleVendorChange"
+        >
+          <el-option
+            v-for="vendor in vendorOptions"
+            :key="vendor.id"
+            :label="vendor.name"
+            :value="vendor.id"
+          />
+        </el-select>
+        <el-select
+          :model-value="categoryId"
+          clearable
+          filterable
+          placeholder="分類"
+          size="small"
+          style="width: 128px"
+          aria-label="依分類篩選"
+          @update:model-value="handleCategoryChange"
+        >
+          <el-option
+            v-for="category in categories"
+            :key="category.id"
+            :label="category.name"
+            :value="category.id"
+          />
+        </el-select>
+      </div>
+      <div v-if="dietSearchKeywords.length > 0" class="flex gap-2 overflow-x-auto no-scrollbar">
         <button
           v-for="dietKeyword in dietSearchKeywords"
           :key="dietKeyword"

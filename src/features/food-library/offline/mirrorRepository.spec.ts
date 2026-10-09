@@ -20,6 +20,11 @@ import type { FoodCatalogMirrorRecord, OfflineFoodInput } from './types'
 const INPUT: OfflineFoodInput = {
   name: '自製便當',
   brand: null,
+  vendors: [],
+  categoryId: null,
+  categoryName: null,
+  caffeine: null,
+  allergens: null,
   description: null,
   servingAmount: 1,
   servingUnit: '份',
@@ -41,6 +46,11 @@ function serverRow(overrides: Partial<FoodCatalogMirrorRecord> = {}): FoodCatalo
     serverId: 20,
     name: '雞胸肉',
     brand: null,
+    vendors: [],
+    categoryId: null,
+    categoryName: null,
+    caffeine: null,
+    allergens: null,
     description: null,
     servingAmount: 100,
     servingUnit: 'g',
@@ -97,6 +107,23 @@ describe('food-library mirrorRepository', () => {
     expect((await searchCatalog('quaker')).map((r) => r.clientUuid)).toEqual(['c-2'])
     expect(await searchCatalog('')).toHaveLength(2)
     expect(await searchCatalog('不存在的關鍵字')).toHaveLength(0)
+  })
+
+  it('searchCatalog 也比對廠商名稱（搜「全家」找得到全家商品），與後端 keyword 行為一致', async () => {
+    await upsertFromServer(
+      serverRow({ clientUuid: 'c-1', name: '飯糰', vendors: [{ id: 1, name: '全家' }] }),
+    )
+    await upsertFromServer(
+      serverRow({ clientUuid: 'c-2', name: '飯糰', vendors: [{ id: 2, name: '7-11' }] }),
+    )
+    // 升級前建立的草稿沒有 vendors 欄位，不能讓搜尋拋錯
+    await upsertFromServer({
+      ...serverRow({ clientUuid: 'c-3', name: '便當' }),
+      vendors: undefined,
+    } as never)
+
+    expect((await searchCatalog('全家')).map((r) => r.clientUuid)).toEqual(['c-1'])
+    expect((await searchCatalog('便當')).map((r) => r.clientUuid)).toEqual(['c-3'])
   })
 
   it('getByClientUuid 找得到回傳該筆，找不到回傳 undefined', async () => {

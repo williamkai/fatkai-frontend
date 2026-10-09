@@ -1,4 +1,5 @@
 <!-- 此檔由 scripts/genDependencyDiagrams.mjs 產生，請勿手動修改；重跑：npm run diagrams:deps -->
+
 # 第 3 層：依賴關係圖與規則檢查
 
 由 `scripts/genDependencyDiagrams.mjs` 解析 `src/` 內所有非測試檔的 import 產生。線上的數字是 import 語句數量，不是呼叫次數。
@@ -157,49 +158,49 @@ flowchart LR
     f_workout_log -->|15| f_exercise_library
 ```
 
-| 來源 feature | 目標 feature | import 數 | 其中 type-only |
-|---|---|---|---|
-| admin | exercise-library | 1 | 1 |
-| admin | food-library | 1 | 1 |
-| admin | image-transform | 3 | 1 |
-| analytics | body-metric | 1 | 1 |
-| analytics | diet-log | 3 | 1 |
-| analytics | user | 3 | 2 |
-| analytics | workout-log | 1 | 0 |
-| auth | notification | 1 | 0 |
-| body-metric | user | 4 | 3 |
-| diet-log | analytics | 1 | 1 |
-| diet-log | body-metric | 1 | 1 |
-| diet-log | food-library | 14 | 6 |
-| exercise-library | workout-log | 1 | 0 |
-| food-library | diet-log | 1 | 0 |
-| home | note | 4 | 2 |
-| note | file | 1 | 0 |
-| onboarding | body-metric | 3 | 1 |
-| onboarding | user | 6 | 2 |
-| user | auth | 2 | 1 |
-| user | body-metric | 1 | 0 |
-| user | diet-log | 1 | 0 |
-| user | exercise-library | 1 | 0 |
-| user | finance | 7 | 0 |
-| user | food-library | 1 | 0 |
-| user | workout-log | 1 | 0 |
-| workout-log | analytics | 1 | 1 |
-| workout-log | exercise-library | 15 | 6 |
+| 來源 feature     | 目標 feature     | import 數 | 其中 type-only |
+| ---------------- | ---------------- | --------- | -------------- |
+| admin            | exercise-library | 1         | 1              |
+| admin            | food-library     | 1         | 1              |
+| admin            | image-transform  | 3         | 1              |
+| analytics        | body-metric      | 1         | 1              |
+| analytics        | diet-log         | 3         | 1              |
+| analytics        | user             | 3         | 2              |
+| analytics        | workout-log      | 1         | 0              |
+| auth             | notification     | 1         | 0              |
+| body-metric      | user             | 4         | 3              |
+| diet-log         | analytics        | 1         | 1              |
+| diet-log         | body-metric      | 1         | 1              |
+| diet-log         | food-library     | 14        | 6              |
+| exercise-library | workout-log      | 1         | 0              |
+| food-library     | diet-log         | 1         | 0              |
+| home             | note             | 4         | 2              |
+| note             | file             | 1         | 0              |
+| onboarding       | body-metric      | 3         | 1              |
+| onboarding       | user             | 6         | 2              |
+| user             | auth             | 2         | 1              |
+| user             | body-metric      | 1         | 0              |
+| user             | diet-log         | 1         | 0              |
+| user             | exercise-library | 1         | 0              |
+| user             | finance          | 7         | 0              |
+| user             | food-library     | 1         | 0              |
+| user             | workout-log      | 1         | 0              |
+| workout-log      | analytics        | 1         | 1              |
+| workout-log      | exercise-library | 15        | 6              |
 
 ## 3. 規則檢查
 
 R1–R5 出處為 `AGENTS.md`／`README.md` 的分層契約，命中即違規。R6、R7 標「參考」：專案規則沒有明文禁止，只列出來方便看耦合。
 
-| 規則 | 說明 | 命中數 |
-|---|---|---|
-| R1 | core 不得 import stores／features／config（例外：request.ts 的 type-only RefreshPayload） | 0 |
-| R2 | views 不得直接 import api 或 core/http/request | 0 |
-| R3 | components 不得直接 import api 或 core/http/request | 0 |
-| R4 | api 層不得 import composables／components／views／stores | 0 |
-| R5 | offline（App 層）對 feature 只允許 type-only import | 0 |
-| R6 | （參考）共用 composables／components import 特定 feature（type-only 除外） | 2 |
-| R7 | （參考）feature 之間非 type-only 的互相 import | 49 |
+| 規則 | 說明                                                                                      | 命中數 |
+| ---- | ----------------------------------------------------------------------------------------- | ------ |
+| R1   | core 不得 import stores／features／config（例外：request.ts 的 type-only RefreshPayload） | 0      |
+| R2   | views 不得直接 import api 或 core/http/request                                            | 0      |
+| R3   | components 不得直接 import api 或 core/http/request                                       | 0      |
+| R4   | api 層不得 import composables／components／views／stores                                  | 0      |
+| R5   | offline（App 層）對 feature 只允許 type-only import                                       | 0      |
+| R6   | （參考）共用 composables／components import 特定 feature（type-only 除外）                | 2      |
+| R7   | （參考）feature 之間非 type-only 的互相 import                                            | 49     |
 
 ### R6 明細
 

@@ -1,6 +1,7 @@
 # home 功能流程
 
 來源檔案：
+
 - `src/features/home/routes.ts`
 - `src/features/home/composables/useHomeHubSections.ts`
 - `src/features/home/composables/useSiteGuide.ts`
@@ -12,17 +13,18 @@
 - `README.md`
 
 ## 概觀
+
 公開入口與說明：首頁、功能總覽（Hub）、關於、公開文章、新手指南。**不需登入**，全部在 MainLayout 下。`home` 沒有 `api/`：資料是靜態內容（`data/`）加上 `note` feature 的公開導覽／文章 API。
 
-| 路徑 | name | 元件 | 說明 |
-|---|---|---|---|
-| `/` | `home` | `HomeView` | 品牌歡迎頁，登入與否都顯示 |
-| `/hub` | `hub` | `HubView` | 功能入口（依登入／權限分組） |
-| `/about` | `about` | `AboutView` | 關於 |
-| `/articles` | `PublicNoteList` | `note` 的 `PublicNoteListView` | 公開文章列表 |
-| `/articles/:id` | `PublicNoteDetail` | `note` 的 `PublicNoteDetailView` | 公開文章內容（含留言，見 [note 功能流程](./note.md) §5） |
-| `/guide` | `Guide` | `GuideView`（Layout 容器）→ `GuideIntroView` | 新手上路與規範 |
-| `/guide/diet`、`workout`、`body-metric`、`food-lib`、`exercise-lib`、`note`、`file` | `guide-*` | `Guide*View` | 各模組指南（寫死的頁面） |
+| 路徑                                                                                | name               | 元件                                         | 說明                                                     |
+| ----------------------------------------------------------------------------------- | ------------------ | -------------------------------------------- | -------------------------------------------------------- |
+| `/`                                                                                 | `home`             | `HomeView`                                   | 品牌歡迎頁，登入與否都顯示                               |
+| `/hub`                                                                              | `hub`              | `HubView`                                    | 功能入口（依登入／權限分組）                             |
+| `/about`                                                                            | `about`            | `AboutView`                                  | 關於                                                     |
+| `/articles`                                                                         | `PublicNoteList`   | `note` 的 `PublicNoteListView`               | 公開文章列表                                             |
+| `/articles/:id`                                                                     | `PublicNoteDetail` | `note` 的 `PublicNoteDetailView`             | 公開文章內容（含留言，見 [note 功能流程](./note.md) §5） |
+| `/guide`                                                                            | `Guide`            | `GuideView`（Layout 容器）→ `GuideIntroView` | 新手上路與規範                                           |
+| `/guide/diet`、`workout`、`body-metric`、`food-lib`、`exercise-lib`、`note`、`file` | `guide-*`          | `Guide*View`                                 | 各模組指南（寫死的頁面）                                 |
 
 `/articles*` 的路由定義在 `home` 而元件在 `note`，所以 `home → note` 有 4 條 import（第 3 層）。
 
@@ -40,12 +42,12 @@ flowchart TB
     hub --> f["flatLinks：不含 children 且不是 '/' 的葉項目（訪客看到的平面清單）"]
 ```
 
-| 分組 | 順序 |
-|---|---|
-| 紀錄 | 0 |
-| 資料庫 | 1 |
-| 筆記/文章 | 2 |
-| 理財 | 3 |
+| 分組             | 順序                                                      |
+| ---------------- | --------------------------------------------------------- |
+| 紀錄             | 0                                                         |
+| 資料庫           | 1                                                         |
+| 筆記/文章        | 2                                                         |
+| 理財             | 3                                                         |
 | 其他未列出的分組 | `1000 + 原順序`（排在所有已設定分組之後，彼此維持原順序） |
 
 - 這份排序**只影響 Hub 分頁**，不動 `useSiteFeatureMenu()`；Header 與 BottomTabBar 仍照原順序與分組。要調 Hub 順序改 `HUB_GROUP_ORDER`。
@@ -102,11 +104,13 @@ flowchart TB
 > 導覽彈窗內「有文章就轉跳、否則備援」的細節是依 `insightTours.ts` 檔頭註解整理，`HomeInsightTourDialog.vue` 未讀。
 
 ## 觀察
+
 - `home` 是前端中**最像內容網站**的 feature：沒有 API、沒有 store，核心是靜態資料與導覽樹；因此圖片與文案修改不需要動 composable。
 - Hub 分組順序、指南模組清單、洞察卡片三份資料分別寫在 `useHomeHubSections.ts`、`guideModules.ts`、`insightTours.ts`，加入新模組時需要同時檢查三處（`SystemModuleCode` 新增時 `GUIDE_MODULES` 會自動出現，但 `GUIDE_MODULE_ICONS` 是 `Record<SystemModuleCode, string>`，缺漏會在型別檢查時被抓到）。
 - `FINANCE` 的指南圖示暫沿用 `FILES` 圖示（註解：待補專屬圖示）。
 
 ## 待確認
+
 - `HomeHero`、`HomeDataInsights`、`HomeModuleOverview`、`HomePwaOffline`、`HomeDomainMigrationNotice`、`HomeInsightTourDialog`、`HomeHub`、`GuideHubPanel`、`AboutView`（343 行）的畫面行為未讀。
 - `HomeDomainMigrationNotice` 的顯示條件與是否使用 `localStorage` 記住關閉狀態，我只 grep 過 `api|request|localStorage|sessionStorage` 且無命中，仍未讀全文。
 - `useGuideNavigation.ts` 的內容未讀（53 行）。

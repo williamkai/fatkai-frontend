@@ -1,6 +1,7 @@
 # food-library 功能流程
 
 來源檔案：
+
 - `src/features/food-library/routes.ts`
 - `src/features/food-library/api/index.ts`
 - `src/features/food-library/composables/useFoodLibraryPage.ts`
@@ -14,6 +15,7 @@
 - `README.md`
 
 ## 概觀
+
 食物資料庫：公開食物 Wiki、建立根項目、個人 Fork。路由 `/food-library`，`requiresAuth` + `requiredModule: FOOD_LIB`。
 API（`/v1/food-items/`）：`POST`、`GET`（列表）、`GET /sync`（所有 Public + 自己的 Private，含已刪除）、`GET /:id`、`PATCH /:id`、`DELETE /:id`、`PATCH /:id/image`（multipart，逾時 120 秒）。
 **建立即分支**：使用者新增食物時，後端回傳的是使用者自己的**私人 Fork**；代表圖片則綁到**公開根項目**（`parentId ?? serverId`）。
@@ -48,13 +50,13 @@ flowchart LR
     m -- 否 --> on["useFoodList.fetchFoods<br/>GET /v1/food-items/（scope、sort、分頁由伺服器處理）"]
 ```
 
-| 項目 | 本機模式 | 線上模式 |
-|---|---|---|
-| 預設查詢 | `scope: 'smart'`、每頁 12 筆 | `scope: 'smart'`、`sort_by: updated_at`、`order: desc` |
-| 搜尋 | 名稱或品牌包含關鍵字（轉小寫） | 伺服器 |
-| 可用排序欄位 | `updated_at`、`calories`、`protein`、`fat`、`carbohydrates`；`created_at` 本機沒有對應資料，退回 `updated_at` | 伺服器 |
-| 舊資料 `updated_at` 缺值 | 當最舊（空字串）處理 | – |
-| 請求保護 | `localRefreshGeneration` latest-wins；讀取失敗保留舊清單並提示（L-089、L-095） | `useBaseList` 的 `fetchGen` |
+| 項目                     | 本機模式                                                                                                      | 線上模式                                               |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| 預設查詢                 | `scope: 'smart'`、每頁 12 筆                                                                                  | `scope: 'smart'`、`sort_by: updated_at`、`order: desc` |
+| 搜尋                     | 名稱或品牌包含關鍵字（轉小寫）                                                                                | 伺服器                                                 |
+| 可用排序欄位             | `updated_at`、`calories`、`protein`、`fat`、`carbohydrates`；`created_at` 本機沒有對應資料，退回 `updated_at` | 伺服器                                                 |
+| 舊資料 `updated_at` 缺值 | 當最舊（空字串）處理                                                                                          | –                                                      |
+| 請求保護                 | `localRefreshGeneration` latest-wins；讀取失敗保留舊清單並提示（L-089、L-095）                                | `useBaseList` 的 `fetchGen`                            |
 
 - `smart` scope 要排除「已 Fork 過的公開來源」，需要真實的 `serverId`／`parentId`，所以本機模式保留原始 record 而不是只留映射後的 item（`item.id` 是合成值）。
 - 切換模式時查詢參數物件用 `useModeSwitchedReactive` 在本機與線上兩份之間切換。
@@ -150,10 +152,12 @@ flowchart TB
 - 食物庫同步失敗文案：「食物庫同步失敗，請稍後再試」。
 
 ## 觀察
+
 - 同一頁的「新增、編輯、刪除、上傳」四個動作都各有「本機草稿／已同步」兩條路，判斷依據是**這一筆有沒有 `serverId`**，而不是整頁的讀取模式。這是閱讀 `useCatalogLibraryPage` 時最容易漏掉的原則。
 - `diet-log` 與 `food-library` 互相依賴：`food-library → diet-log`（引用檢查，1 條）、`diet-log → food-library`（14 條，見第 3 層），耦合度高。
 
 ## 待確認
+
 - `FoodLibraryView.vue`、`FoodCard`、`FoodFormDialog`、`FoodListToolbar` 的畫面行為未讀；`localDeleteVisibility` 如何影響卡片刪除按鈕只依 composable 註解。
 - `catalogScope.ts` 中 `smart`／其他 scope 的完整規則未讀，只知道 `smart` 會排除已 Fork 的公開來源。
 - `mirrorToFoodItem` 的映射細節（含合成 id 的產生）未讀。

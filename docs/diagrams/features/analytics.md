@@ -1,6 +1,7 @@
 # analytics 功能流程
 
 來源檔案：
+
 - `src/features/analytics/routes.ts`
 - `src/features/analytics/api/index.ts`
 - `src/features/analytics/views/AnalyticsView.vue`（開頭至分頁切換段）
@@ -14,14 +15,15 @@
 - `README.md`
 
 ## 概觀
+
 依模組彙整圖表與統計。路由 `/analytics`，`requiresAuth` + `requiredModulesAny: [DIET_LOG, WORKOUT_LOG]`（任一即可）。**只有一條路由與一個 `AnalyticsView`**，元件依 `workout/`、`diet/`、`insights/`、`shared/` 分組，是 `README.md` 刻意記錄的 feature 結構例外。
 API（四支）：
 
-| 分頁 | API |
-|---|---|
-| 訓練 | `POST /v1/workout-logs/dashboard`、`GET` 篩選中繼資料 |
-| 飲食 | `GET /v1/diet-logs/analytics` |
-| 綜合分析（insights） | `GET /v1/insights/energy-balance` |
+| 分頁                 | API                                                   |
+| -------------------- | ----------------------------------------------------- |
+| 訓練                 | `POST /v1/workout-logs/dashboard`、`GET` 篩選中繼資料 |
+| 飲食                 | `GET /v1/diet-logs/analytics`                         |
+| 綜合分析（insights） | `GET /v1/insights/energy-balance`                     |
 
 `analytics` 自己沒有資料表與鏡像：它**讀**別的 feature 的鏡像（`bodyMetricMirror`、`dietLogMirror`、`workoutSessionMirror`、`exerciseCatalogMirror`）並在本機算出與 API 同形狀的結果。因此與 `diet-log`、`workout-log`、`body-metric`、`user` 都有 import 關係（第 3 層依賴表）。
 
@@ -61,10 +63,10 @@ flowchart TB
     ok -- 否 --> apply
 ```
 
-| 分頁 | 本機條件 | 本機資料來源 | 本機 compute |
-|---|---|---|---|
-| 飲食 | `DIET_LOG` 讀本機 | `dietLogMirror` | `diet-log/offline/analyticsCompute.ts`（port 自後端 `DietLogService.get_diet_log_analytics`） |
-| 訓練 | `WORKOUT_LOG` 讀本機 | `workoutSessionMirror` + `exerciseCatalogMirror` | `workout-log/offline/dashboardCompute.ts`（`buildWorkoutFilterMetadata` 等，port 自後端 `get_workout_dashboard.py`） |
+| 分頁     | 本機條件                                 | 本機資料來源                                              | 本機 compute                                                                                                           |
+| -------- | ---------------------------------------- | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| 飲食     | `DIET_LOG` 讀本機                        | `dietLogMirror`                                           | `diet-log/offline/analyticsCompute.ts`（port 自後端 `DietLogService.get_diet_log_analytics`）                          |
+| 訓練     | `WORKOUT_LOG` 讀本機                     | `workoutSessionMirror` + `exerciseCatalogMirror`          | `workout-log/offline/dashboardCompute.ts`（`buildWorkoutFilterMetadata` 等，port 自後端 `get_workout_dashboard.py`）   |
 | 綜合分析 | **`BODY_METRIC` 與 `DIET_LOG` 都**讀本機 | `bodyMetricMirror` + `dietLogMirror` + `profile_snapshot` | `analytics/offline/insightsCompute.ts`（`computeEnergyBalanceInsights`，port 自後端 `get_energy_balance_insights.py`） |
 
 - **兩份鏡像同源才走本機**：綜合分析只在兩個模組都讀本機鏡像時才用本機計算，否則走 API，避免兩邊同步狀態分歧時讀到不保證即時的鏡像。
@@ -94,11 +96,11 @@ flowchart TB
 
 名詞對照（與後端 docstring 一致）：
 
-| 名詞 | 意義 |
-|---|---|
-| LOCF | 某天若沒有新體態，目標熱量沿用最近一筆快照 |
-| recorded／adjusted | 熱量雙軌：`recorded` 只算有真實飲食紀錄的日子，`adjusted` 含缺日補值 |
-| `balance_kcal` | 當日攝取 − 當日計畫目標，供遵從度與 verdict，**不用於體重推估** |
+| 名詞                  | 意義                                                                                |
+| --------------------- | ----------------------------------------------------------------------------------- |
+| LOCF                  | 某天若沒有新體態，目標熱量沿用最近一筆快照                                          |
+| recorded／adjusted    | 熱量雙軌：`recorded` 只算有真實飲食紀錄的日子，`adjusted` 含缺日補值                |
+| `balance_kcal`        | 當日攝取 − 當日計畫目標，供遵從度與 verdict，**不用於體重推估**                     |
 | `projected_weight_kg` | 錨定推估：最後一筆體態之前以 `start_weight` 為錨點，之後改用 `last_measured_weight` |
 
 - 畫面只在 `meta.can_compute_energy && energy.adjusted` 時顯示熱量圖；有 `weight` 才顯示體重圖。
@@ -113,12 +115,14 @@ flowchart TB
 - `resetFilters` 回到「年初～今天」並立刻重新查詢。
 
 ## 觀察
+
 - `analytics` 沒有自己的離線儲存，但有一份約 1100 行的 `insightsCompute.ts`，是前端中最大的「後端規則移植」。後端改動熱量平衡、TDEE 校準、verdict 規則時，前端必須同步，否則本機模式與 API 模式結果會不同。
 - 三個本機 compute 都在**被讀取的 feature** 內（`diet-log`、`workout-log`）或 `analytics/offline/`，而不是集中在 `analytics`；理由是各自註解說的：只需要該 feature 自己的資料，與後端 use case 的放置位置對應。
 - 訓練分頁的本機模式只看 `WORKOUT_LOG` 的 `shouldReadLocalMirror`，卻同時讀 `exerciseCatalogMirror`（動作名稱與部位）；與綜合分析的「兩模組都要」閘門不同，沒有檢查 `EXERCISE_LIB`。路由本身不需要 `EXERCISE_LIB`，但 `workout-log` 路由需要。
 - 查詢區間 365 天的限制在前端 `warnIfAnalyticsRangeTooLong` 擋下；後端上限是否相同未查。
 
 ## 待確認
+
 - `AnalyticsView.vue` 的圖表元件（ApexCharts 設定）、月曆元件、訓練分頁的明細表與趨勢圖行為未讀。
 - `useAnalyticsWorkout.ts`（528 行）只讀了分流相關 grep 行；`minWeightThresholds`、`selectedSummaryKey`、`trendMetricMode` 等狀態的互動未畫圖。
 - `insightsCompute.ts` 約 1100 行只讀了檔頭與函式清單，ETA、TDEE 校準、`clampProjectedTowardTarget` 等規則未逐行核對，與後端的一致性未驗證。

@@ -130,6 +130,9 @@ export interface PagedPullSyncConfig<TItem extends { id: number; updated_at: str
   /** 套用單筆項目；回傳非 'applied' 代表本輪不完整（本機有未上傳草稿、或依賴的其他資源尚未
    *  同步到本機），不會因此中斷分頁，但整輪結束後不會保存游標，下次會整輪重試。 */
   applyItem: (item: TItem) => Promise<ApplyItemOutcome>
+  /** 每頁套用完呼叫一次（loaded：本輪已處理筆數；total：第一頁回報的總筆數）。首次全量同步量大
+   *  （食物庫約 2,400 筆）時供 UI 顯示進度；整輪結束後由呼叫端自行清除進度。 */
+  onProgress?: (progress: { loaded: number; total: number }) => void
 }
 
 export interface PagedPullSync {
@@ -153,6 +156,8 @@ export function createPagedPullSync<TItem extends { id: number; updated_at: stri
     let afterId: number | undefined
     let latest: string | null = null
     let incomplete = false
+    let loaded = 0
+    let total = 0
 
     for (;;) {
       const res = await config.fetchPage({
@@ -167,6 +172,7 @@ export function createPagedPullSync<TItem extends { id: number; updated_at: stri
       }
 
       const items = res.data.items
+      if (total === 0) total = res.data.total
       for (const item of items) {
         const outcome = await config.applyItem(item)
         if (outcome !== 'applied') {
@@ -177,6 +183,9 @@ export function createPagedPullSync<TItem extends { id: number; updated_at: stri
           latest = item.updated_at
         }
       }
+
+      loaded += items.length
+      config.onProgress?.({ loaded, total })
 
       if (items.length < perPage) break
       const last = items[items.length - 1]!

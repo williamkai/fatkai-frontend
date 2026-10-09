@@ -7,9 +7,12 @@ import { SystemModuleCode } from '@/core/types'
 import { listPending } from './mirrorRepository'
 import { SYNC_MODULE_KEY, runFullResync, syncFromServer } from './pullSync'
 import { pushAllPendingFood } from './pushQueue'
+import { refreshReferenceMirror } from './referenceData'
 
 registerModuleSync(SystemModuleCode.FOOD_LIB, {
   subs: [{ metaKey: SYNC_MODULE_KEY, syncFromServer, listPending, runFullResync }],
   pushPending: pushAllPendingFood,
+  // 廠商／分類沒有游標，每次同步檢查都整份重抓；放在食物 pull 之後（見 syncOrchestrator）
+  refreshReference: refreshReferenceMirror,
   requiresPwaStandalone: true,
 })

@@ -23,6 +23,7 @@ const {
   changePage,
   uploadImage,
   syncImages,
+  bulkSyncImages,
 } = useAdminFood()
 
 const fileInputRef = ref<HTMLInputElement | null>(null)
@@ -101,7 +102,7 @@ const handleSyncImages = async (id: number): Promise<void> => {
       :sort-by="queryParams.sort_by ?? 'updated_at'"
       :order="queryParams.order ?? 'desc'"
       :sort-options="foodSortOptions"
-      placeholder="搜尋食物名稱與品牌..."
+      placeholder="搜尋食物名稱、品牌與廠商..."
       @update:keyword="queryParams.keyword = $event"
       @update:is-public="queryParams.is_public = $event"
       @update:creator-id="queryParams.creator_id = $event"
@@ -118,6 +119,16 @@ const handleSyncImages = async (id: number): Promise<void> => {
       <p class="text-xs text-gray-500 dark:text-zinc-400">
         公開項目可上傳代表圖片，並同步到尚未設定圖片的私人 Fork。
       </p>
+
+      <el-button
+        type="warning"
+        size="small"
+        :disabled="isUploading || isSyncing"
+        :loading="isSyncing && currentSyncId === null"
+        @click="bulkSyncImages('食物')"
+      >
+        批量同步全部公開食物圖片
+      </el-button>
     </div>
 
     <div
@@ -177,8 +188,25 @@ const handleSyncImages = async (id: number): Promise<void> => {
                   {{ row.name }}
                 </p>
 
-                <p v-if="row.brand" class="mt-0.5 text-xs text-gray-500 dark:text-zinc-400">
-                  品牌：{{ row.brand }}
+                <p v-if="row.source_label" class="mt-0.5 text-xs text-gray-500 dark:text-zinc-400">
+                  來源：{{ row.source_label }}
+                </p>
+                <p
+                  v-if="row.category_name || row.caffeine != null"
+                  class="mt-0.5 text-xs text-gray-500 dark:text-zinc-400"
+                >
+                  <span v-if="row.category_name">分類：{{ row.category_name }}</span>
+                  <span v-if="row.caffeine != null">　咖啡因 ≤{{ row.caffeine }}mg</span>
+                </p>
+                <!-- null 是未知，不是沒有；與 [] 分開顯示 -->
+                <p class="mt-0.5 text-xs text-gray-500 dark:text-zinc-400">
+                  過敏原：{{
+                    row.allergens == null
+                      ? '未提供'
+                      : row.allergens.length === 0
+                        ? '來源標示無'
+                        : row.allergens.join('、')
+                  }}
                 </p>
               </div>
 

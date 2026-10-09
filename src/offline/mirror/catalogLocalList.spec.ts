@@ -19,6 +19,7 @@ const records: CatalogScopeRecord[] = [
   { clientUuid: 'other-b', serverId: 3, isPublic: true, creatorId: 1, parentId: null },
   { clientUuid: 'system', serverId: 4, isPublic: true, creatorId: null, parentId: null },
   { clientUuid: 'draft', serverId: null, isPublic: true, creatorId: null, parentId: null },
+  { clientUuid: 'own-public', serverId: 5, isPublic: true, creatorId: 5, parentId: null },
 ]
 
 const items: Item[] = [
@@ -28,11 +29,14 @@ const items: Item[] = [
   { client_uuid: 'system', name: '雞湯', updated_at: '2026-01-03' },
 ]
 
-function sort(overrides: Partial<CatalogLocalSortOptions<Item>> = {}): string[] {
-  return sortCatalogLocalList(items, {
+function sort(
+  overrides: Partial<CatalogLocalSortOptions<Item>> = {},
+  list: readonly Item[] = items,
+): string[] {
+  return sortCatalogLocalList(list, {
     recordByClientUuid: new Map(records.map((r) => [r.clientUuid, r])),
     currentUserId: 5,
-    scope: 'smart',
+    scope: 'all',
     order: 'desc',
     mineFirst: undefined,
     compare: null,
@@ -44,8 +48,77 @@ function sort(overrides: Partial<CatalogLocalSortOptions<Item>> = {}): string[] 
 }
 
 describe('sortCatalogLocalList（對齊後端 apply_order）', () => {
-  it('預設：我的 > 他人 > 系統內建（creatorId 為 null），同層 updated_at 新到舊，同時間以伺服器 id 由大到小', () => {
+  it('all：我的 > 他人 > 系統內建（creatorId 為 null），同層 updated_at 新到舊，同時間以伺服器 id 由大到小', () => {
     expect(sort()).toEqual(['我的炸雞', '雞', '炸雞', '雞湯'])
+  })
+
+  it('smart：私人優先；自己匯入、他人與系統 Public 一律依更新時間排序', (): void => {
+    const imported = {
+      client_uuid: 'own-public',
+      name: '匯入雞',
+      updated_at: '2026-01-04',
+    }
+    expect(sort({ scope: 'smart' }, [...items, imported])).toEqual([
+      '我的炸雞',
+      '匯入雞',
+      '雞湯',
+      '雞',
+      '炸雞',
+    ])
+    expect(sort({ scope: 'smart', order: 'asc' }, [...items, imported])).toEqual([
+      '我的炸雞',
+      '炸雞',
+      '雞',
+      '雞湯',
+      '匯入雞',
+    ])
+    expect(sort({ scope: 'smart', mineFirst: false }, [...items, imported])).toEqual([
+      '匯入雞',
+      '雞湯',
+      '雞',
+      '炸雞',
+      '我的炸雞',
+    ])
+  })
+
+  it('smart：公開項目相關度不受建立者或 NULL 分層影響', (): void => {
+    expect(sort({ scope: 'smart', loadedKeyword: '雞', enableRelevance: true })).toEqual([
+      '我的炸雞',
+      '雞',
+      '雞湯',
+      '炸雞',
+    ])
+  })
+
+  it('smart：未同步草稿維持在私人組，使用者 id 尚未就緒時也相同', (): void => {
+    const draft = {
+      client_uuid: 'draft',
+      name: '草稿雞',
+      updated_at: '2026-01-04',
+    }
+    expect(sort({ scope: 'smart', currentUserId: undefined }, [...items, draft])).toEqual([
+      '草稿雞',
+      '我的炸雞',
+      '雞湯',
+      '雞',
+      '炸雞',
+    ])
+  })
+
+  it('all／mine：自己建立的 Public 維持建立者優先', (): void => {
+    const own = {
+      client_uuid: 'own-public',
+      name: '匯入雞',
+      updated_at: '2026-01-04',
+    }
+    expect(sort({ scope: 'all' }, [...items, own])).toEqual([
+      '匯入雞',
+      '我的炸雞',
+      '雞',
+      '炸雞',
+      '雞湯',
+    ])
+    expect(sort({ scope: 'mine' }, [items[1]!, own])).toEqual(['匯入雞', '我的炸雞'])
   })
 
   it('mine_first=false：不置頂，全部依 updated_at', () => {

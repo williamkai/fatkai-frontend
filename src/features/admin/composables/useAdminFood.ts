@@ -16,6 +16,7 @@ export interface UseAdminFoodReturn {
   changePage: (page: number) => void
   uploadImage: (id: number, file: File) => Promise<string | null>
   syncImages: (id: number) => Promise<void>
+  bulkSyncImages: (label: string) => Promise<void>
 }
 
 export function useAdminFood(): UseAdminFoodReturn {
@@ -37,7 +38,7 @@ export function useAdminFood(): UseAdminFoodReturn {
     order: 'desc',
   })
 
-  const { isUploading, isSyncing, uploadImage, syncImages } = useAdminImageUpload(
+  const { isUploading, isSyncing, uploadImage, syncImages, bulkSyncImages } = useAdminImageUpload(
     adminFoodItemsAPI,
     foodList,
   )
@@ -58,5 +59,6 @@ export function useAdminFood(): UseAdminFoodReturn {
     changePage,
     uploadImage,
     syncImages,
+    bulkSyncImages,
   }
 }

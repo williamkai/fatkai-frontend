@@ -1,6 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h, reactive, ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { AppError } from '@/core/http/errors'
 import { createAdminFood } from '../test/fixtures'
 import { useAdminFood, type UseAdminFoodReturn } from './useAdminFood'
 
@@ -10,6 +11,9 @@ const mocks = vi.hoisted(() => ({
   showComposableApiErrorToast: vi.fn(),
   success: vi.fn(),
   syncForkImages: vi.fn(),
+  bulkSyncForkImages: vi.fn(),
+  confirm: vi.fn(),
+  info: vi.fn(),
   upload: vi.fn(),
   useBaseList: vi.fn(),
   warning: vi.fn(),
@@ -23,6 +27,7 @@ vi.mock('../api/fooditems', () => ({
   adminFoodItemsAPI: {
     list: vi.fn(),
     syncForkImages: mocks.syncForkImages,
+    bulkSyncForkImages: mocks.bulkSyncForkImages,
     upload: mocks.upload,
   },
 }))
@@ -34,8 +39,12 @@ vi.mock('@/core/ui/appErrorFeedback', () => ({
 vi.mock('element-plus', () => ({
   ElMessage: {
     error: mocks.error,
+    info: mocks.info,
     success: mocks.success,
     warning: mocks.warning,
+  },
+  ElMessageBox: {
+    confirm: mocks.confirm,
   },
 }))
 
@@ -161,6 +170,54 @@ describe('useAdminFood', () => {
     await expect(state.uploadImage(5, oversized)).resolves.toBeNull()
     expect(mocks.warning).toHaveBeenCalledWith('圖片大小超過限制（最大 10 MB）')
     expect(mocks.upload).not.toHaveBeenCalled()
+    unmount()
+  })
+
+  it('批量同步先預覽，確認後才實際寫入', async () => {
+    mocks.bulkSyncForkImages
+      .mockResolvedValueOnce({ data: { dry_run: true, updated_count: 3 }, result: true })
+      .mockResolvedValueOnce({ data: { dry_run: false, updated_count: 3 }, result: true })
+    mocks.confirm.mockResolvedValue('confirm')
+    const { state, unmount } = mountAdminFood()
+
+    await state.bulkSyncImages('食物')
+
+    expect(mocks.bulkSyncForkImages).toHaveBeenNthCalledWith(1, true)
+    expect(mocks.bulkSyncForkImages).toHaveBeenNthCalledWith(2, false)
+    expect(mocks.success).toHaveBeenCalledWith('批量同步完成！已更新 3 個 Fork 的圖片')
+    expect(state.isSyncing.value).toBe(false)
+    unmount()
+  })
+
+  it('批量同步逾時或斷線時提示結果未確定，並釋放同步狀態', async () => {
+    const error = new AppError({ message: 'timeout', code: 'UNKNOWN', status: 0, handled: false })
+    mocks.bulkSyncForkImages.mockRejectedValueOnce(error)
+    const { state, unmount } = mountAdminFood()
+
+    await state.bulkSyncImages('食物')
+
+    expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(
+      error,
+      '連線逾時或中斷，批量同步結果未確定，請重新預覽確認',
+    )
+    expect(state.isSyncing.value).toBe(false)
+    unmount()
+  })
+
+  it('批量同步取消確認或無缺口時不寫入', async () => {
+    mocks.bulkSyncForkImages
+      .mockResolvedValueOnce({ data: { dry_run: true, updated_count: 2 }, result: true })
+      .mockResolvedValueOnce({ data: { dry_run: true, updated_count: 0 }, result: true })
+    mocks.confirm.mockRejectedValue('cancel')
+    const { state, unmount } = mountAdminFood()
+
+    await state.bulkSyncImages('食物')
+    await state.bulkSyncImages('食物')
+
+    expect(mocks.bulkSyncForkImages).toHaveBeenCalledTimes(2)
+    expect(mocks.bulkSyncForkImages).not.toHaveBeenCalledWith(false)
+    expect(mocks.info).toHaveBeenCalledWith('沒有需要同步的食物圖片')
+    expect(state.isSyncing.value).toBe(false)
     unmount()
   })
 })

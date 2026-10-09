@@ -1,6 +1,7 @@
 # admin 功能流程
 
 來源檔案：
+
 - `src/features/admin/routes.ts`
 - `src/features/admin/api/*.ts`（端點清單）
 - `src/features/admin/composables/useAdminNoteReview.ts`
@@ -15,20 +16,23 @@
 - `README.md`
 
 ## 概觀
+
 管理員後台：使用者、角色、模組權限與申請審核、素材庫檔案、食物／動作公開項目、圖片轉換風格與試跑、筆記審核、測試信件。
 路由：`/admin` → `AdminLayout`，`redirect` 到 `/admin/users`；父層 `requiresAuth` + `allowedRoles: [ADMIN]`，各子路由只有 `title`。
 
-| 子路由 | name | 導覽標籤 |
-|---|---|---|
-| `users` | `admin-users` | 使用者管理 |
-| `modules` | `admin-modules` | 模組與審核 |
-| `roles` | `admin-roles` | 角色與權限 |
-| `files` | `admin-files` | 檔案管理 |
-| `notes/pending` | `admin-notes-pending` | 筆記管理 |
-| `foods` | `admin-foods` | 食物庫管理 |
-| `exercises` | `admin-exercises` | 動作庫管理 |
-| `image-transform` | `admin-image-transform` | 圖片轉換風格 |
-| `test-email` | `admin-test-email` | 測試信件 |
+| 子路由            | name                    | 導覽標籤               |
+| ----------------- | ----------------------- | ---------------------- |
+| `users`           | `admin-users`           | 使用者管理             |
+| `modules`         | `admin-modules`         | 模組與審核             |
+| `roles`           | `admin-roles`           | 角色與權限             |
+| `files`           | `admin-files`           | 檔案管理               |
+| `notes/pending`   | `admin-notes-pending`   | 筆記管理               |
+| `foods`           | `admin-foods`           | 食物庫管理             |
+| `food-catalog`    | `admin-food-catalog`    | 食物廠商與分類         |
+| `food-import`     | `admin-food-import`     | 食物匯入（選 JSON 檔） |
+| `exercises`       | `admin-exercises`       | 動作庫管理             |
+| `image-transform` | `admin-image-transform` | 圖片轉換風格           |
+| `test-email`      | `admin-test-email`      | 測試信件               |
 
 所有 API 都在 `/v1/admin/…`。前端守衛只做顯示層把關（角色白名單）；真正的授權由後端每支 API 把關（見[第 2 層](../02-routes-and-guards.md)）。
 admin 管理的資料大多定義在別的 feature：`admin → exercise-library`（1，type-only）、`admin → food-library`（1，type-only）、`admin → image-transform`（3），見第 3 層。
@@ -126,11 +130,13 @@ sequenceDiagram
 `POST /v1/admin/email/test-send`（`useAdminTestEmail`）：送測試信驗證 Resend 設定。送信是否成功的畫面行為未讀。
 
 ## 觀察
+
 - admin 的 composable 幾乎都遵守 `useBaseList` + `useAsyncGuard` + `showComposableApiErrorToast`，只有少數操作（核准、停權、檔案刪除）自己加了「同一時間只允許一個操作」的 `is*InProgress` 守門，避免連點。
 - 後台沒有任何離線或 PWA 特殊處理；`AdminLayout` 的導覽是寫死的 `ADMIN_NAV_ITEMS` 陣列，不像一般站走 `config/navigation/menuConfig.ts`，新增後台頁面要同時改 `routes.ts` 與這個陣列。
 - admin 的「角色與權限」只有列表與 `PATCH`，前端沒有新增或刪除角色的 API。
 
 ## 待確認
+
 - 各 View 與元件（`AdminUserView`、`AdminModuleView`、`AdminRoleView`、`AdminNoteReviewView`、`AdminFileView`）的畫面細節未讀。
 - `takedown` 後筆記的狀態、測試信件的回饋畫面未讀。
 - `AdminNotePublicList` 與 `AdminNoteReviewQueue` 在同一路由 `notes/pending` 下如何切換（分頁或並排）未讀。

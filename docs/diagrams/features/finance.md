@@ -1,6 +1,7 @@
 # finance 功能流程
 
 來源檔案：
+
 - `src/features/finance/routes.ts`
 - `src/features/finance/api/*.ts`（僅端點清單）
 - `src/features/finance/composables/useFinanceAccessMode.ts`
@@ -15,6 +16,7 @@
 - `src/offline/mode/useModuleSyncMode.ts`、`src/offline/sync/syncOrchestrator.ts`
 
 ## 概觀
+
 記帳理財：帳戶、分類、交易、預算、目標、報表，以及一個儀表板。路由 `/finance`（單一頁面，頁內分頁：儀表板、帳戶、分類、交易、預算、目標、報表），`requiresAuth` + `requiredModule: FINANCE` + **`allowPwaLocalOnlyFallback: true`**。
 API（`/v1/finance/…`）：`accounts`（含 `close`、`reactivate`、`partition`）、`categories`（含 `category-defaults`）、`transactions`、`budgets`（含 `summaries`）、`goals`、`dashboard`、`reports/monthly`、`reports/trend`。五個資源各有 `/sync` 端點（帳戶、分類、交易、預算、目標）。
 **這是唯一採用「Local-Only」模式的 feature**：多數帳號沒有 `FINANCE` 權限（不在預設模組內），已安裝 PWA 的裝置仍可純本機記帳。其他離線 feature 的 Local Mirror 見[第 6 層](../06-local-mirror.md)；這份只講 Finance 與它們不同的地方。
@@ -31,11 +33,11 @@ stateDiagram-v2
     local_only_forced --> synced: 取得模組權限並開啟同步
 ```
 
-| 模式 | 資料位置 | 後端 API | 畫面橫幅 |
-|---|---|---|---|
-| `local_only_forced` | 只在本機 Dexie | 完全不打 | 「目前資料只存在這台裝置，不會上傳到伺服器。沒有記帳理財模組權限，若想跨裝置同步，請先申請權限。」 |
-| `local_only_by_choice` | 只在本機 Dexie | 完全不打 | 「…你已有模組權限，可至設定頁隨時開啟同步。」 |
-| `synced` | 線上為主，PWA 並維持本機鏡像 | 照常 | 無 |
+| 模式                   | 資料位置                     | 後端 API | 畫面橫幅                                                                                           |
+| ---------------------- | ---------------------------- | -------- | -------------------------------------------------------------------------------------------------- |
+| `local_only_forced`    | 只在本機 Dexie               | 完全不打 | 「目前資料只存在這台裝置，不會上傳到伺服器。沒有記帳理財模組權限，若想跨裝置同步，請先申請權限。」 |
+| `local_only_by_choice` | 只在本機 Dexie               | 完全不打 | 「…你已有模組權限，可至設定頁隨時開啟同步。」                                                      |
+| `synced`               | 線上為主，PWA 並維持本機鏡像 | 照常     | 無                                                                                                 |
 
 - 路由守衛：沒有 `FINANCE` 權限時，**只有 PWA standalone 才放行**（`allowPwaLocalOnlyFallback && isPwaStandalone`）；一般瀏覽器分頁仍被擋下，走「先申請模組」流程（`routes.ts` 註解）。
 - `shouldReadLocalMirror` 為真代表畫面讀本機鏡像：Local-Only，或已同步但裝置偏好讀本機（PWA）。五個子資源都接上這個旗標。
@@ -75,13 +77,13 @@ sequenceDiagram
 
 ## 3. 五個子資源的狀態與推送順序
 
-| 子資源 | 狀態集合 | 說明 |
-|---|---|---|
-| Account | `synced`、`pending_create`、`pending_update`、`blocked` | **不支援真正刪除**（只有 `close`／`reactivate`），所以沒有 `pending_delete` |
-| Category | 加上 `pending_delete` | |
-| Budget | 同 Category | 預算連同 items 是不可切分單位 |
-| Goal | 同 Category | |
-| Transaction | 同 Category | |
+| 子資源      | 狀態集合                                                | 說明                                                                        |
+| ----------- | ------------------------------------------------------- | --------------------------------------------------------------------------- |
+| Account     | `synced`、`pending_create`、`pending_update`、`blocked` | **不支援真正刪除**（只有 `close`／`reactivate`），所以沒有 `pending_delete` |
+| Category    | 加上 `pending_delete`                                   |                                                                             |
+| Budget      | 同 Category                                             | 預算連同 items 是不可切分單位                                               |
+| Goal        | 同 Category                                             |                                                                             |
+| Transaction | 同 Category                                             |                                                                             |
 
 沒有 `conflict` 狀態；與 body-metric 的 `conflict` 相比，Finance 只有 `blocked`（403）。
 
@@ -93,14 +95,14 @@ flowchart LR
     c --> b["3 預算"] --> g["4 目標<br/>（刪除排最前面）"] --> t["5 交易"] --> cd["6 分類刪除"] --> ac["7 帳戶封存"]
 ```
 
-| 順序規則 | 原因 |
-|---|---|
-| 分類刪除排在預算與交易之後 | 分類被交易／預算引用時後端回 409，要等引用它們的刪除先送出 |
-| 帳戶封存排在交易之後 | 後端 `/close` 之後帳戶不能再記帳，掛在它底下的交易要先推上去 |
-| 目標：刪除排最前面 | 同一帳戶「刪舊目標、建新目標」時，後端「一帳戶一目標」的唯一限制才不會擋下建立 |
+| 順序規則                           | 原因                                                                                               |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------- |
+| 分類刪除排在預算與交易之後         | 分類被交易／預算引用時後端回 409，要等引用它們的刪除先送出                                         |
+| 帳戶封存排在交易之後               | 後端 `/close` 之後帳戶不能再記帳，掛在它底下的交易要先推上去                                       |
+| 目標：刪除排最前面                 | 同一帳戶「刪舊目標、建新目標」時，後端「一帳戶一目標」的唯一限制才不會擋下建立                     |
 | Budget／Transaction 引用分類或帳戶 | 用 `resolveCategoryServerId`／`resolveAccountServerId`：沒有 `serverId` 就立刻推送一次，兩階段解析 |
-| 任一筆解析失敗 | 預算連同 items 整包放棄這次推送 |
-| 分類建立撞 409（同層同名） | 找伺服器上既有的自訂分類併入（M-025）；找不到或父分類尚未同步則 `blocked` |
+| 任一筆解析失敗                     | 預算連同 items 整包放棄這次推送                                                                    |
+| 分類建立撞 409（同層同名）         | 找伺服器上既有的自訂分類併入（M-025）；找不到或父分類尚未同步則 `blocked`                          |
 
 - 回傳 `{ networkDown, undelivered }`：`undelivered` 是被拒絕或被擋下而未送達的筆數，供「立即同步」與切換同步時回報。
 - 註冊：`registerModuleSync(FINANCE, …)` 一個模組、**五個 `subs`**，各自的 `metaKey` 與 `subResourceKey`（`account`／`category`／`budget`／`goal`／`transaction`），因此某一張表變動（通常是交易，最頻繁）不會連帶把幾乎不動的表也整批重拉。另掛 `ensureRepaired: ensureCategoryLinksRepaired`（分類斷鏈修復，每次檢查都嘗試，不看游標）。
@@ -150,12 +152,12 @@ flowchart LR
 
 ## 5. 讀取：儀表板、報表、清單
 
-| 畫面 | 本機模式 | 線上模式 |
-|---|---|---|
-| 交易清單 | `useLocalMirrorLiveQuery` 即時，前端過濾與分頁（`LOCAL_PER_PAGE`） | API 分頁 |
-| 儀表板 | `buildLocalDashboard`：未封存帳戶、排除 `pending_delete` 的交易／預算／目標；淨值＝資產 − 負債；「本月」用 Asia/Taipei 曆日判斷（對照後端 `_month_range(TPE_TZ)`） | `GET /dashboard/` |
-| 月報表／趨勢 | `buildLocalMonthlyReport`、`buildLocalTrendReport`，比照後端 `GetFinanceReportUseCase` | `GET /reports/monthly`、`/trend` |
-| 目標進度 | **每次讀取從連結帳戶的即時餘額重新推導** `current_amount` 與 `status`（`buildLinkedGoalSyncUpdate`），不寫回 Dexie；`archived` 是使用者手動設定，不會被自動推翻 | 伺服器算 |
+| 畫面         | 本機模式                                                                                                                                                           | 線上模式                         |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------- |
+| 交易清單     | `useLocalMirrorLiveQuery` 即時，前端過濾與分頁（`LOCAL_PER_PAGE`）                                                                                                 | API 分頁                         |
+| 儀表板       | `buildLocalDashboard`：未封存帳戶、排除 `pending_delete` 的交易／預算／目標；淨值＝資產 − 負債；「本月」用 Asia/Taipei 曆日判斷（對照後端 `_month_range(TPE_TZ)`） | `GET /dashboard/`                |
+| 月報表／趨勢 | `buildLocalMonthlyReport`、`buildLocalTrendReport`，比照後端 `GetFinanceReportUseCase`                                                                             | `GET /reports/monthly`、`/trend` |
+| 目標進度     | **每次讀取從連結帳戶的即時餘額重新推導** `current_amount` 與 `status`（`buildLinkedGoalSyncUpdate`），不寫回 Dexie；`archived` 是使用者手動設定，不會被自動推翻    | 伺服器算                         |
 
 目標狀態推導：
 
@@ -194,11 +196,13 @@ flowchart TB
 `useFinancePrivacy`：金額顯示全域開關，`localStorage['finance_amount_hidden']`；**預設隱藏**（只有明確寫成 `'false'` 才顯示），顯示時把金額字串換成 `****`。任何顯示金額的元件都引入它即可統一控制。
 
 ## 觀察
+
 - Finance 的 `useMirrorSyncLocalOnly` 與其他 feature 的 `useMirrorSyncPwaGated` 是**有意拆開的兩個 factory**：斷線判斷策略與回傳介面形狀不同，硬塞一個 config 需要太多 optional 欄位。Local-Only 的 `shouldUseOnlinePath` 只有 `isOnline ∧ !isLocalOnly`，沒有「非 PWA 一律為 `true`」那條。
 - 「前端自己算餘額」與「前端自己算儀表板／報表」是 Finance 風險最高的移植：`financeBalance.ts`、`buildLocalDashboard`、`buildLocalMonthlyReport` 都需要與後端 `finance_transaction_service.py`、`GetFinanceReportUseCase` 長期保持一致，後端改規則時前端要同步。
 - Finance 與其他 Local Mirror 模組的狀態集合不同（無 `conflict`，Account 無 `pending_delete`），在新增通用 UI 時不能假設統一的 `SyncStatus` union。
 
 ## 待確認
+
 - 各分頁 View（`FinanceAccountView`、`FinanceBudgetView` 等）與表單對話框的畫面行為、`FinancePageTabs` 的分頁清單只讀了 `FinanceView.vue` 開頭。
 - `backfillPush.ts`、`pullSync.ts` 只讀開頭註解；回填的「兩輪分類」與 pull 的 `ensureCategoryLinksRepaired` 內部細節未逐行核對。
 - 預算的週期計算（`budgetPeriod.ts`）、預算 items 的結構、信用卡設定（`creditCardSettings`）未讀。

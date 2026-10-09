@@ -266,6 +266,54 @@ export interface paths {
         patch: operations["update_file_purpose_v1_admin_files__file_id__patch"];
         trace?: never;
     };
+    "/v1/admin/food-categories/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * [Admin] 查詢食物分類
+         * @description 回傳全部食物分類（含已停用），受限靜態集合，不分頁。
+         */
+        get: operations["list_food_categories_v1_admin_food_categories__get"];
+        put?: never;
+        /**
+         * [Admin] 建立食物分類
+         * @description 建立食物分類。`code` 為穩定代碼，建立後不可修改；`code` 與 `name`（不分大小寫）不可重複。
+         */
+        post: operations["create_food_category_v1_admin_food_categories__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/food-categories/{category_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * [Admin] 刪除食物分類
+         * @description 軟刪除。仍有食物使用時拒絕，請改為停用。
+         */
+        delete: operations["delete_food_category_v1_admin_food_categories__category_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * [Admin] 更新食物分類
+         * @description 更新名稱、排序或啟用狀態（`code` 不可改）。停用後不可再被食物選用，既有食物不受影響。
+         */
+        patch: operations["update_food_category_v1_admin_food_categories__category_id__patch"];
+        trace?: never;
+    };
     "/v1/admin/food-items/": {
         parameters: {
             query?: never;
@@ -282,6 +330,49 @@ export interface paths {
         get: operations["list_food_items_v1_admin_food_items__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/food-items/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * [Admin] 匯入廠商食物資料
+         * @description 把已正規化的廠商商品批次匯入為 Public FoodItem。僅接受 JSON；
+         *     廠商原始格式（如全家 `CMNO`、`NOTE`）須先由 `scripts/` 離線轉換。
+         *
+         *     ## 規則
+         *     - 單一請求只針對一個廠商（`vendor_code`），最多 500 筆；廠商與每個 `category_code` 必須已存在且啟用。
+         *     - **全有或全無**：預檢全部項目，任何一筆有問題就一筆都不寫入，並在錯誤的 `data` 回報所有問題項目（含 `index` 與原因）。
+         *     - `dry_run=true` 回傳同樣的逐筆報告但不寫入；即使有問題也回 200，方便預覽。
+         *     - 商品身分為 `(廠商, vendor_product_code, manufacturer)`，重送同一份資料不會重複建立。
+         *
+         *     ## 兩種寫入模式
+         *     - **新建**（預設）：建立 Public FoodItem 並新增此廠商的關聯。
+         *     - **連結既有食物**：項目帶 `link_to_food_item_id`（經人工比對確認為同一商品）時，**不建立食物**，
+         *       只為該食物新增此廠商的關聯；
+         *       食物的名稱與營養素完全不動。該食物必須是 Public root，且尚未有此廠商的關聯。
+         *
+         *     ## 重新匯入
+         *     - 身分已存在時由 `on_existing` 決定：`skip`（預設）略過；`update` 只更新來源擁有的欄位
+         *       （營養素、份量、分類、咖啡因、過敏原、圖片網址、廠商原始分類），**絕不改名稱、品牌與描述**。
+         *     - `update` 預設略過已被人工編輯（`last_editor_id` 非空）的項目；`include_edited=true` 才一併更新。
+         *     - 匯入不會寫入 `last_editor_id`。
+         *     - 預設不會變動任何 Private Fork。`update_forks=true`（需搭配 `update`）才會把同樣的變更套用到 Fork：
+         *       只改「欄位值仍與更新前的公開值相同」的欄位，使用者自己調整過的欄位不動；
+         *       飲食紀錄的快照永遠不動。結果會回報 `forks_updated`。
+         *     - 新建項目與既有 Public root 同名同品牌時視為衝突，需改名、排除或改用連結。
+         */
+        post: operations["import_food_catalog_v1_admin_food_items_import_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -333,6 +424,54 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/food-vendors/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * [Admin] 查詢食物廠商
+         * @description 回傳全部食物廠商（含已停用），受限靜態集合，不分頁。
+         */
+        get: operations["list_food_vendors_v1_admin_food_vendors__get"];
+        put?: never;
+        /**
+         * [Admin] 建立食物廠商
+         * @description 建立食物廠商。`code` 為穩定代碼，建立後不可修改；`code` 與 `name`（不分大小寫）不可重複。
+         */
+        post: operations["create_food_vendor_v1_admin_food_vendors__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/food-vendors/{vendor_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * [Admin] 刪除食物廠商
+         * @description 軟刪除。仍有食物使用時拒絕，請改為停用。
+         */
+        delete: operations["delete_food_vendor_v1_admin_food_vendors__vendor_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * [Admin] 更新食物廠商
+         * @description 更新名稱、排序或啟用狀態（`code` 不可改）。停用後不可再被食物選用，既有食物不受影響。
+         */
+        patch: operations["update_food_vendor_v1_admin_food_vendors__vendor_id__patch"];
         trace?: never;
     };
     "/v1/admin/image-transform/models": {
@@ -2724,7 +2863,8 @@ export interface paths {
          *         - 預設依 `updated_at` 排序。
          *         - 有 `keyword` 且 `sort_by=updated_at` 時，先依相關度：
          *           名稱完全符合 > 開頭符合 > 包含 > 僅部位／類型符合；選擇其他欄位排序時不套用相關度。
-         *     - **自己優先** (`mine_first`)：預設 `true`，自己建立的項目固定排在最前面，其餘依排序參數；
+         *     - **自己優先** (`mine_first`)：預設 `true`；`smart` 僅將自己的 Private Exercise（包含 Fork）排在最前面，
+         *       Public Exercise 不論建立者是誰，一律依排序參數排列。`all`／`mine` 則優先自己建立的項目；
          *       設為 `false` 則全部混合排序。`public`／`unused_public` 範圍不套用。
          *
          *     ## 分頁說明
@@ -3677,6 +3817,28 @@ export interface paths {
         patch: operations["update_transaction_v1_finance_transactions__tx_id__patch"];
         trace?: never;
     };
+    "/v1/food-categories/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 查詢食物分類清單
+         * @description 回傳所有啟用中的食物分類（受限靜態集合，不分頁），依 `sort_order`、`id` 排序。
+         *
+         *     建立或編輯 Public FoodItem 時，`category_id` 只能從此清單選擇。
+         */
+        get: operations["list_food_categories_v1_food_categories__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/food-items/": {
         parameters: {
             query?: never;
@@ -3690,7 +3852,7 @@ export interface paths {
          *     搜尋食物資料庫，支援關鍵字、範圍篩選與多種排序方式。
          *
          *     ## 篩選參數說明
-         *     - **關鍵字** (`keyword`)：同時搜尋「食物名稱」與「品牌」。
+         *     - **關鍵字** (`keyword`)：同時搜尋「食物名稱」、「品牌」與「廠商名稱」。
          *     - **搜尋範圍** (`scope`)：
          *         - `all` (預設)：所有 Public FoodItem，加上自己的 Private FoodItem（單純聯集，不排除已 Fork 的來源）。
          *         - `mine`：自己的 Private FoodItem（包含 Fork），加上自己建立、但尚未被自己 Fork 的 Public FoodItem。
@@ -3702,7 +3864,8 @@ export interface paths {
          *         - 預設依 `updated_at` 排序。
          *         - 有 `keyword` 且 `sort_by=updated_at` 時，先依相關度：
          *           名稱完全符合 > 開頭符合 > 包含 > 僅品牌符合；選擇營養素排序時不套用相關度。
-         *     - **自己優先** (`mine_first`)：預設 `true`，自己建立的項目固定排在最前面，其餘依排序參數；
+         *     - **自己優先** (`mine_first`)：預設 `true`；`smart` 僅將自己的 Private FoodItem（包含 Fork）排在最前面，
+         *       Public FoodItem 不論建立者是誰，一律依排序參數排列。`all`／`mine` 則優先自己建立的項目；
          *       設為 `false` 則全部混合排序。`public`／`unused_public` 範圍不套用。
          *
          *     ## 分頁說明
@@ -3840,6 +4003,28 @@ export interface paths {
          *       不會覆寫公開根或其他 User 仍在共用的那個共享 FileResource。
          */
         patch: operations["patch_food_image_v1_food_items__food_id__image_patch"];
+        trace?: never;
+    };
+    "/v1/food-vendors/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 查詢食物廠商清單
+         * @description 回傳所有啟用中的食物廠商（受限靜態集合，不分頁），依 `sort_order`、`id` 排序。
+         *
+         *     建立或編輯 Public FoodItem 時，`vendor_id` 只能從此清單選擇。
+         */
+        get: operations["list_food_vendors_v1_food_vendors__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/image-transforms": {
@@ -4498,11 +4683,13 @@ export interface paths {
         /**
          * 取得全站靜態選項
          * @description ## 功能說明
-         *     回傳各業務模組的靜態選項（目前含 `finance`、`notification`），供前端表單、下拉選單與推播訂閱使用。
+         *     回傳各業務模組的靜態選項（目前含 `finance`、`notification`、`nutrition`），供前端表單、下拉選單與推播訂閱使用。
          *     值列表來自後端 `shared.constants`，新增 enum 後前端無需改常數即可取得最新選項。
          *
          *     ## 回應結構
          *     - `finance`：帳戶類型、帳戶性質、分類類型、交易類型、預算週期、目標狀態等
+         *     - `nutrition`：`vendor_channels`（廠商通路類型）與 `allergens`（過敏原），每項為 `{value, label}`，
+         *       `value` 是 API 傳遞的代碼、`label` 是中文顯示名稱；`FoodRead.allergens` 與廠商的 `channel` 都是這裡的 `value`
          *     - `notification`：`vapid_public_key` 為前端訂閱 Web Push 時的 `applicationServerKey`；
          *       為 `null` 代表後端未設定 VAPID，推播功能尚未啟用
          */
@@ -5258,12 +5445,19 @@ export interface components {
             to_email: string;
         };
         /**
+         * Allergen
+         * @description 食品過敏原代碼 (對應 food_items.allergens 陣列元素)；DB 存英文代碼，不存來源中文標示
+         * @enum {string}
+         */
+        Allergen: "milk" | "egg" | "gluten" | "soy" | "sesame" | "nut_seed" | "peanut" | "fish" | "crustacean" | "mollusc" | "mango" | "kiwi" | "sulfite";
+        /**
          * AppOptionsRead
          * @description 全站靜態選項彙總（各 feature 的 options 子集）
          */
         AppOptionsRead: {
             finance: components["schemas"]["FinanceOptionsRead"];
             notification: components["schemas"]["NotificationOptionsRead"];
+            nutrition: components["schemas"]["NutritionOptionsRead"];
         };
         /**
          * AuthSessionRead
@@ -7667,16 +7861,108 @@ export interface components {
          */
         FinanceTransactionType: "income" | "expense" | "transfer" | "adjustment_add" | "adjustment_sub";
         /**
+         * FoodCategoryCreate
+         * @description [Admin 建立請求] 新增食物分類
+         */
+        FoodCategoryCreate: {
+            /**
+             * Code
+             * @description 穩定代碼（小寫英數與底線，建立後不可改）
+             * @example rice_roll
+             */
+            code: string;
+            /**
+             * Is Active
+             * @description 是否啟用
+             * @default true
+             */
+            is_active: boolean;
+            /**
+             * Name
+             * @description 顯示名稱
+             * @example 飯糰壽司
+             */
+            name: string;
+            /**
+             * Sort Order
+             * @description 顯示排序（小到大）
+             * @default 0
+             */
+            sort_order: number;
+        };
+        /**
+         * FoodCategoryRead
+         * @description [回傳格式] 食物分類
+         */
+        FoodCategoryRead: {
+            /**
+             * Code
+             * @description 穩定代碼
+             */
+            code: string;
+            /**
+             * Id
+             * @description 分類 ID
+             */
+            id: number;
+            /**
+             * Is Active
+             * @description 是否啟用
+             */
+            is_active: boolean;
+            /**
+             * Name
+             * @description 顯示名稱
+             */
+            name: string;
+            /**
+             * Sort Order
+             * @description 顯示排序
+             */
+            sort_order: number;
+        };
+        /**
+         * FoodCategoryUpdate
+         * @description [Admin 更新請求] 修改食物分類（全選填；代碼不可改）
+         */
+        FoodCategoryUpdate: {
+            /**
+             * Is Active
+             * @description 是否啟用；停用後不可再被食物選用，既有食物不受影響
+             */
+            is_active?: boolean;
+            /**
+             * Name
+             * @description 顯示名稱
+             */
+            name?: string;
+            /**
+             * Sort Order
+             * @description 顯示排序（小到大）
+             */
+            sort_order?: number;
+        };
+        /**
          * FoodCreate
          * @description [建立請求] 新增食物資料
          */
         FoodCreate: {
             /**
+             * Allergens
+             * @description 過敏原代碼；未提供代表未知，空陣列代表已確認無
+             */
+            allergens?: components["schemas"]["Allergen"][] | null;
+            /**
              * Brand
-             * @description 品牌名稱
+             * @description 商品品牌（不是販售通路）
              * @example 桂格
              */
             brand?: string | null;
+            /**
+             * Caffeine
+             * @description 咖啡因 (mg)
+             */
+            caffeine?: (number | string) | null;
             /**
              * Calories
              * @description 熱量 (kcal)
@@ -7689,6 +7975,11 @@ export interface components {
              * @example 67
              */
             carbohydrates: number | string;
+            /**
+             * Category Id
+             * @description 食物分類 ID（需為啟用中的分類）
+             */
+            category_id?: number | null;
             /**
              * Client Uuid
              * Format: uuid
@@ -7764,6 +8055,11 @@ export interface components {
              * @description 反式脂肪 (g)
              */
             trans_fat?: (number | string) | null;
+            /**
+             * Vendor Ids
+             * @description 在哪些廠商買得到（需為啟用中的廠商；未提供代表不指定）
+             */
+            vendor_ids?: number[] | null;
         };
         /**
          * FoodImageSyncResult
@@ -7777,15 +8073,280 @@ export interface components {
             updated_count: number;
         };
         /**
+         * FoodImportItem
+         * @description [匯入項目] 已正規化的廠商商品，由離線腳本產生；API 不認識廠商原始格式
+         */
+        FoodImportItem: {
+            /**
+             * Allergens
+             * @description 過敏原代碼；null=未知，空陣列=來源標示無過敏原
+             */
+            allergens?: components["schemas"]["Allergen"][] | null;
+            /**
+             * Brand
+             * @description 商品品牌（不是販售通路）
+             */
+            brand?: string | null;
+            /**
+             * Caffeine
+             * @description 咖啡因 (mg)
+             */
+            caffeine?: (number | string) | null;
+            /**
+             * Calories
+             * @description 熱量 (kcal)
+             */
+            calories: number | string;
+            /**
+             * Carbohydrates
+             * @description 碳水總量 (g)
+             */
+            carbohydrates: number | string;
+            /**
+             * Category Code
+             * @description 食物分類代碼（須已存在且啟用）
+             */
+            category_code: string;
+            /**
+             * External Image Url
+             * @description 廠商託管的圖片網址（僅限 https）
+             */
+            external_image_url?: string | null;
+            /**
+             * Fat
+             * @description 脂肪總量 (g)
+             */
+            fat: number | string;
+            /**
+             * Fiber
+             * @description 膳食纖維 (g)
+             */
+            fiber?: (number | string) | null;
+            /**
+             * Link To Food Item Id
+             * @description 人工確認為同一商品的既有 Public FoodItem ID；有值時不建立新食物，只新增此廠商的關聯
+             */
+            link_to_food_item_id?: number | null;
+            /**
+             * Manufacturer
+             * @description 製造商名稱（資訊欄位，不參與商品身分）
+             */
+            manufacturer?: string | null;
+            /**
+             * Name
+             * @description 食物名稱（已人工整理，同廠商需可辨識）
+             */
+            name: string;
+            /**
+             * Protein
+             * @description 蛋白質 (g)
+             */
+            protein: number | string;
+            /**
+             * Saturated Fat
+             * @description 飽和脂肪 (g)
+             */
+            saturated_fat?: (number | string) | null;
+            /**
+             * Serving Amount
+             * @description 每份數量
+             */
+            serving_amount: number | string;
+            /**
+             * Serving Unit
+             * @description 單位
+             */
+            serving_unit: string;
+            /**
+             * Sodium
+             * @description 鈉 (mg)
+             */
+            sodium?: (number | string) | null;
+            /**
+             * Sugar
+             * @description 糖 (g)
+             */
+            sugar?: (number | string) | null;
+            /**
+             * Total Servings
+             * @description 包裝總份數
+             */
+            total_servings: number | string;
+            /**
+             * Trans Fat
+             * @description 反式脂肪 (g)
+             */
+            trans_fat?: (number | string) | null;
+            /**
+             * Vendor Category Raw
+             * @description 廠商原始分類名稱
+             */
+            vendor_category_raw?: string | null;
+            /**
+             * Vendor Product Code
+             * @description 廠商商品代碼（如全家 CMNO）
+             */
+            vendor_product_code: string;
+        };
+        /**
+         * FoodImportItemResult
+         * @description [匯入結果] 單筆處理結果
+         */
+        FoodImportItemResult: {
+            /**
+             * Food Item Id
+             * @description 對應的 Public FoodItem ID（新建立者於寫入後才有；連結者為被連結的食物）
+             */
+            food_item_id: number | null;
+            /**
+             * Forks Updated
+             * @description 一併更新的 Private Fork 數量（需 update_forks）
+             * @default 0
+             */
+            forks_updated: number;
+            /**
+             * Index
+             * @description 項目在請求 items 中的位置（從 0 開始）
+             */
+            index: number;
+            /**
+             * Name
+             * @description 食物名稱
+             */
+            name: string;
+            /**
+             * Reason
+             * @description 略過或失敗的原因
+             */
+            reason: string | null;
+            /** @description 處理結果 */
+            status: components["schemas"]["FoodImportStatus"];
+            /**
+             * Vendor Product Code
+             * @description 廠商商品代碼
+             */
+            vendor_product_code: string;
+        };
+        /**
+         * FoodImportRequest
+         * @description [匯入請求] 單一廠商、最多 500 筆、全有或全無
+         */
+        FoodImportRequest: {
+            /**
+             * Dry Run
+             * @description 只回報結果，不寫入資料庫
+             * @default false
+             */
+            dry_run: boolean;
+            /**
+             * Include Edited
+             * @description update 時是否連已被人工編輯過（last_editor_id 非空）的項目一併更新
+             * @default false
+             */
+            include_edited: boolean;
+            /**
+             * Items
+             * @description 匯入項目
+             */
+            items: components["schemas"]["FoodImportItem"][];
+            /**
+             * On Existing
+             * @description 身分已存在時：skip=略過；update=僅更新來源擁有的欄位（名稱、品牌、描述除非指定 update_brand）
+             * @default skip
+             * @enum {string}
+             */
+            on_existing: "skip" | "update";
+            /**
+             * Update Brand
+             * @description update 時，項目有填 brand 的食物改用項目的 name 與 brand（補寫品牌並去掉名稱中的品牌前綴）；改名後名稱＋品牌與其他公開食物衝突則該筆失敗。搭配 update_forks 時，未調整過的 Fork 一併跟著改；飲食紀錄快照永遠不動。需搭配 on_existing=update
+             * @default false
+             */
+            update_brand: boolean;
+            /**
+             * Update Forks
+             * @description 更新食物時，是否把同樣的變更套用到它的 Private Fork：只改「欄位值仍與更新前的公開值相同」的欄位，使用者自己調整過的欄位不動；飲食紀錄快照永遠不動。需搭配 on_existing=update
+             * @default false
+             */
+            update_forks: boolean;
+            /**
+             * Vendor Code
+             * @description 廠商穩定代碼（須已存在且啟用）
+             */
+            vendor_code: string;
+        };
+        /**
+         * FoodImportResult
+         * @description [匯入結果] 彙總與逐筆結果
+         */
+        FoodImportResult: {
+            /**
+             * Created
+             * @description 新建立筆數
+             */
+            created: number;
+            /**
+             * Dry Run
+             * @description 是否為試跑
+             */
+            dry_run: boolean;
+            /**
+             * Failed
+             * @description 失敗筆數；非試跑時有任何失敗則整批不寫入
+             */
+            failed: number;
+            /**
+             * Forks Updated
+             * @description 一併更新的 Private Fork 總數
+             * @default 0
+             */
+            forks_updated: number;
+            /**
+             * Items
+             * @description 逐筆結果
+             */
+            items: components["schemas"]["FoodImportItemResult"][];
+            /**
+             * Linked
+             * @description 連結到既有食物（只新增廠商關聯）的筆數
+             */
+            linked: number;
+            /**
+             * Skipped
+             * @description 略過筆數
+             */
+            skipped: number;
+            /**
+             * Updated
+             * @description 更新筆數
+             */
+            updated: number;
+        };
+        /**
+         * FoodImportStatus
+         * @description 匯入單筆結果狀態
+         * @enum {string}
+         */
+        FoodImportStatus: "created" | "linked" | "updated" | "skipped" | "failed";
+        /**
          * FoodRead
          * @description [回傳格式] 食物資料與營養素
          */
         FoodRead: {
             /**
+             * Allergens
+             * @description 過敏原代碼；null=未知（不可視為安全），空陣列=來源標示無過敏原
+             */
+            allergens: components["schemas"]["Allergen"][] | null;
+            /**
              * Brand
-             * @description 品牌名稱
+             * @description 商品品牌（不是販售通路）
              */
             brand: string | null;
+            /**
+             * Caffeine
+             * @description 咖啡因 (mg)
+             */
+            caffeine: number | null;
             /**
              * Calories
              * @description 熱量 (kcal)
@@ -7796,6 +8357,16 @@ export interface components {
              * @description 碳水總量 (g)
              */
             carbohydrates: number;
+            /**
+             * Category Id
+             * @description 食物分類 ID
+             */
+            category_id: number | null;
+            /**
+             * Category Name
+             * @description 食物分類名稱
+             */
+            category_name: string | null;
             /**
              * Client Uuid
              * Format: uuid
@@ -7840,6 +8411,11 @@ export interface components {
              */
             is_public: boolean;
             /**
+             * Manufacturer
+             * @description 製造商名稱
+             */
+            manufacturer: string | null;
+            /**
              * Name
              * @description 食物名稱
              */
@@ -7875,6 +8451,11 @@ export interface components {
              */
             sodium: number | null;
             /**
+             * Source Label
+             * @description 統一的來源顯示文字（廠商與品牌）。
+             */
+            readonly source_label: string | null;
+            /**
              * Sugar
              * @description 糖 (g)
              */
@@ -7895,6 +8476,11 @@ export interface components {
              * @description 最後更新時間 (UTC)，供 PWA 本地鏡像同步游標使用
              */
             updated_at: string;
+            /**
+             * Vendors
+             * @description 在哪些廠商買得到
+             */
+            vendors: components["schemas"]["FoodVendorBrief"][];
         };
         /**
          * FoodSyncRead
@@ -7902,10 +8488,20 @@ export interface components {
          */
         FoodSyncRead: {
             /**
+             * Allergens
+             * @description 過敏原代碼；null=未知（不可視為安全），空陣列=來源標示無過敏原
+             */
+            allergens: components["schemas"]["Allergen"][] | null;
+            /**
              * Brand
-             * @description 品牌名稱
+             * @description 商品品牌（不是販售通路）
              */
             brand: string | null;
+            /**
+             * Caffeine
+             * @description 咖啡因 (mg)
+             */
+            caffeine: number | null;
             /**
              * Calories
              * @description 熱量 (kcal)
@@ -7916,6 +8512,16 @@ export interface components {
              * @description 碳水總量 (g)
              */
             carbohydrates: number;
+            /**
+             * Category Id
+             * @description 食物分類 ID
+             */
+            category_id: number | null;
+            /**
+             * Category Name
+             * @description 食物分類名稱
+             */
+            category_name: string | null;
             /**
              * Client Uuid
              * Format: uuid
@@ -7965,6 +8571,11 @@ export interface components {
              */
             is_public: boolean;
             /**
+             * Manufacturer
+             * @description 製造商名稱
+             */
+            manufacturer: string | null;
+            /**
              * Name
              * @description 食物名稱
              */
@@ -8000,6 +8611,11 @@ export interface components {
              */
             sodium: number | null;
             /**
+             * Source Label
+             * @description 統一的來源顯示文字（廠商與品牌）。
+             */
+            readonly source_label: string | null;
+            /**
              * Sugar
              * @description 糖 (g)
              */
@@ -8020,6 +8636,11 @@ export interface components {
              * @description 最後更新時間 (UTC)，供 PWA 本地鏡像同步游標使用
              */
             updated_at: string;
+            /**
+             * Vendors
+             * @description 在哪些廠商買得到
+             */
+            vendors: components["schemas"]["FoodVendorBrief"][];
         };
         /**
          * FoodUpdate
@@ -8027,10 +8648,20 @@ export interface components {
          */
         FoodUpdate: {
             /**
+             * Allergens
+             * @description 過敏原代碼；null 代表改回未知，空陣列代表已確認無
+             */
+            allergens?: components["schemas"]["Allergen"][] | null;
+            /**
              * Brand
-             * @description 品牌名稱
+             * @description 商品品牌（不是販售通路）
              */
             brand?: string | null;
+            /**
+             * Caffeine
+             * @description 咖啡因 (mg)
+             */
+            caffeine?: (number | string) | null;
             /**
              * Calories
              * @description 熱量 (kcal)
@@ -8041,6 +8672,11 @@ export interface components {
              * @description 碳水總量 (g)
              */
             carbohydrates?: number | string;
+            /**
+             * Category Id
+             * @description 食物分類 ID；明確傳 null 代表清除
+             */
+            category_id?: number | null;
             /**
              * Description
              * @description 食物描述或備註
@@ -8101,6 +8737,117 @@ export interface components {
              * @description 反式脂肪 (g)
              */
             trans_fat?: (number | string) | null;
+            /**
+             * Vendor Ids
+             * @description 在哪些廠商買得到，整組取代；空陣列代表清除
+             */
+            vendor_ids?: number[];
+        };
+        /**
+         * FoodVendorBrief
+         * @description [回傳格式] 食物所屬廠商的精簡資訊
+         */
+        FoodVendorBrief: {
+            /**
+             * Id
+             * @description 廠商 ID
+             */
+            id: number;
+            /**
+             * Name
+             * @description 顯示名稱
+             */
+            name: string;
+        };
+        /**
+         * FoodVendorCreate
+         * @description [Admin 建立請求] 新增食物廠商
+         */
+        FoodVendorCreate: {
+            /** @description 通路類型 */
+            channel: components["schemas"]["VendorChannel"];
+            /**
+             * Code
+             * @description 穩定代碼（小寫英數與底線，建立後不可改）
+             * @example family_mart
+             */
+            code: string;
+            /**
+             * Is Active
+             * @description 是否啟用
+             * @default true
+             */
+            is_active: boolean;
+            /**
+             * Name
+             * @description 顯示名稱
+             * @example 全家
+             */
+            name: string;
+            /**
+             * Sort Order
+             * @description 顯示排序（小到大）
+             * @default 0
+             */
+            sort_order: number;
+        };
+        /**
+         * FoodVendorRead
+         * @description [回傳格式] 食物廠商
+         */
+        FoodVendorRead: {
+            /** @description 通路類型 */
+            channel: components["schemas"]["VendorChannel"];
+            /** Channel Label */
+            readonly channel_label: string;
+            /**
+             * Code
+             * @description 穩定代碼
+             */
+            code: string;
+            /**
+             * Id
+             * @description 廠商 ID
+             */
+            id: number;
+            /**
+             * Is Active
+             * @description 是否啟用
+             */
+            is_active: boolean;
+            /**
+             * Name
+             * @description 顯示名稱
+             */
+            name: string;
+            /**
+             * Sort Order
+             * @description 顯示排序
+             */
+            sort_order: number;
+        };
+        /**
+         * FoodVendorUpdate
+         * @description [Admin 更新請求] 修改食物廠商（全選填；代碼不可改）
+         */
+        FoodVendorUpdate: {
+            /** @description 通路類型 */
+            channel?: components["schemas"]["VendorChannel"];
+            /**
+             * Is Active
+             * @description 是否啟用；停用後不可再被食物選用，既有食物不受影響
+             */
+            is_active?: boolean;
+            /**
+             * Name
+             * @description 顯示名稱
+             */
+            name?: string;
+            /**
+             * Sort Order
+             * @description 顯示排序（小到大）
+             */
+            sort_order?: number;
         };
         /**
          * Gender
@@ -10943,6 +11690,26 @@ export interface components {
              * @description 建議調整間距
              */
             step: number;
+        };
+        /**
+         * NutritionOptionItem
+         * @description 單一選項：value 為存入資料庫與 API 傳遞的代碼，label 為中文顯示名稱。
+         */
+        NutritionOptionItem: {
+            /** Label */
+            label: string;
+            /** Value */
+            value: string;
+        };
+        /**
+         * NutritionOptionsRead
+         * @description 營養模組靜態選項（對應 shared.constants 的 VendorChannel、Allergen）
+         */
+        NutritionOptionsRead: {
+            /** Allergens */
+            allergens: components["schemas"]["NutritionOptionItem"][];
+            /** Vendor Channels */
+            vendor_channels: components["schemas"]["NutritionOptionItem"][];
         };
         /**
          * NutritionTargetComparison
@@ -14286,6 +15053,32 @@ export interface components {
              */
             result: boolean;
         };
+        /** ResponseSchema[FoodCategoryRead] */
+        ResponseSchema_FoodCategoryRead_: {
+            /**
+             * Code
+             * @description 業務狀態碼 (例如: USER_NOT_FOUND)
+             * @default SUCCESS
+             */
+            code: string;
+            /** @description 實際資料內容 (可能是物件、列表或 Null) */
+            data?: components["schemas"]["FoodCategoryRead"] | null;
+            /**
+             * Message
+             * @description 對開發者友善的除錯訊息
+             * @default Success
+             * @example Success
+             * @example 找不到資源
+             */
+            message: string;
+            /**
+             * Result
+             * @description 執行結果狀態
+             * @default true
+             * @example true
+             */
+            result: boolean;
+        };
         /** ResponseSchema[FoodImageSyncResult] */
         ResponseSchema_FoodImageSyncResult_: {
             /**
@@ -14312,6 +15105,32 @@ export interface components {
              */
             result: boolean;
         };
+        /** ResponseSchema[FoodImportResult] */
+        ResponseSchema_FoodImportResult_: {
+            /**
+             * Code
+             * @description 業務狀態碼 (例如: USER_NOT_FOUND)
+             * @default SUCCESS
+             */
+            code: string;
+            /** @description 實際資料內容 (可能是物件、列表或 Null) */
+            data?: components["schemas"]["FoodImportResult"] | null;
+            /**
+             * Message
+             * @description 對開發者友善的除錯訊息
+             * @default Success
+             * @example Success
+             * @example 找不到資源
+             */
+            message: string;
+            /**
+             * Result
+             * @description 執行結果狀態
+             * @default true
+             * @example true
+             */
+            result: boolean;
+        };
         /** ResponseSchema[FoodRead] */
         ResponseSchema_FoodRead_: {
             /**
@@ -14322,6 +15141,32 @@ export interface components {
             code: string;
             /** @description 實際資料內容 (可能是物件、列表或 Null) */
             data?: components["schemas"]["FoodRead"] | null;
+            /**
+             * Message
+             * @description 對開發者友善的除錯訊息
+             * @default Success
+             * @example Success
+             * @example 找不到資源
+             */
+            message: string;
+            /**
+             * Result
+             * @description 執行結果狀態
+             * @default true
+             * @example true
+             */
+            result: boolean;
+        };
+        /** ResponseSchema[FoodVendorRead] */
+        ResponseSchema_FoodVendorRead_: {
+            /**
+             * Code
+             * @description 業務狀態碼 (例如: USER_NOT_FOUND)
+             * @default SUCCESS
+             */
+            code: string;
+            /** @description 實際資料內容 (可能是物件、列表或 Null) */
+            data?: components["schemas"]["FoodVendorRead"] | null;
             /**
              * Message
              * @description 對開發者友善的除錯訊息
@@ -15674,6 +16519,64 @@ export interface components {
              * @description 實際資料內容 (可能是物件、列表或 Null)
              */
             data?: components["schemas"]["DietLogRead"][] | null;
+            /**
+             * Message
+             * @description 對開發者友善的除錯訊息
+             * @default Success
+             * @example Success
+             * @example 找不到資源
+             */
+            message: string;
+            /**
+             * Result
+             * @description 執行結果狀態
+             * @default true
+             * @example true
+             */
+            result: boolean;
+        };
+        /** ResponseSchema[list[FoodCategoryRead]] */
+        ResponseSchema_list_FoodCategoryRead__: {
+            /**
+             * Code
+             * @description 業務狀態碼 (例如: USER_NOT_FOUND)
+             * @default SUCCESS
+             */
+            code: string;
+            /**
+             * Data
+             * @description 實際資料內容 (可能是物件、列表或 Null)
+             */
+            data?: components["schemas"]["FoodCategoryRead"][] | null;
+            /**
+             * Message
+             * @description 對開發者友善的除錯訊息
+             * @default Success
+             * @example Success
+             * @example 找不到資源
+             */
+            message: string;
+            /**
+             * Result
+             * @description 執行結果狀態
+             * @default true
+             * @example true
+             */
+            result: boolean;
+        };
+        /** ResponseSchema[list[FoodVendorRead]] */
+        ResponseSchema_list_FoodVendorRead__: {
+            /**
+             * Code
+             * @description 業務狀態碼 (例如: USER_NOT_FOUND)
+             * @default SUCCESS
+             */
+            code: string;
+            /**
+             * Data
+             * @description 實際資料內容 (可能是物件、列表或 Null)
+             */
+            data?: components["schemas"]["FoodVendorRead"][] | null;
             /**
              * Message
              * @description 對開發者友善的除錯訊息
@@ -17096,6 +17999,12 @@ export interface components {
             /** Error Type */
             type: string;
         };
+        /**
+         * VendorChannel
+         * @description 食物廠商通路類型 (對應 food_vendors.channel)；新增值需部署，新增廠商不需要
+         * @enum {string}
+         */
+        VendorChannel: "convenience_store" | "supermarket" | "restaurant" | "street_food" | "home_cooked" | "other";
         /**
          * VerifyEmailRequest
          * @description [Email 驗證] 用戶點擊驗證信後，前端把 token 送到此 API。
@@ -18568,6 +19477,378 @@ export interface operations {
             };
         };
     };
+    list_food_categories_v1_admin_food_categories__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_list_FoodCategoryRead__"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    create_food_category_v1_admin_food_categories__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FoodCategoryCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_FoodCategoryRead_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 代碼或名稱重複 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    delete_food_category_v1_admin_food_categories__category_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                category_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_bool_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 找不到分類 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 仍被食物使用 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    update_food_category_v1_admin_food_categories__category_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                category_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FoodCategoryUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_FoodCategoryRead_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 找不到分類 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 名稱重複 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
     list_food_items_v1_admin_food_items__get: {
         parameters: {
             query?: {
@@ -18616,6 +19897,127 @@ export interface operations {
                      *       "result": false
                      *     }
                      */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    import_food_catalog_v1_admin_food_items_import_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FoodImportRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_FoodImportResult_"];
+                };
+            };
+            /** @description 預檢有問題，整批未寫入（`data` 為逐筆報告） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 找不到廠商 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 並行寫入造成唯一性衝突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
@@ -18836,6 +20238,378 @@ export interface operations {
             };
             /** @description 找不到食物 */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    list_food_vendors_v1_admin_food_vendors__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_list_FoodVendorRead__"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    create_food_vendor_v1_admin_food_vendors__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FoodVendorCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_FoodVendorRead_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 代碼或名稱重複 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    delete_food_vendor_v1_admin_food_vendors__vendor_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vendor_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_bool_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 找不到廠商 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 仍被食物使用 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    update_food_vendor_v1_admin_food_vendors__vendor_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vendor_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FoodVendorUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_FoodVendorRead_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 找不到廠商 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 名稱重複 */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -35083,11 +36857,104 @@ export interface operations {
             };
         };
     };
+    list_food_categories_v1_food_categories__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_list_FoodCategoryRead__"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
     search_foods_v1_food_items__get: {
         parameters: {
             query?: {
                 keyword?: string | null;
                 scope?: components["schemas"]["SearchScope"];
+                vendor_id?: number | null;
+                channel?: components["schemas"]["VendorChannel"] | null;
+                category_id?: number | null;
                 page?: number;
                 per_page?: number;
                 sort_by?: "updated_at" | "created_at" | "calories" | "protein" | "fat" | "carbohydrates";
@@ -35731,6 +37598,96 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    list_food_vendors_v1_food_vendors__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_list_FoodVendorRead__"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };

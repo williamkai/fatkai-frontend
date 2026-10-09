@@ -23,6 +23,7 @@ const {
   changePage,
   uploadImage,
   syncImages,
+  bulkSyncImages,
 } = useAdminExercise()
 
 const fileInputRef = ref<HTMLInputElement | null>(null)
@@ -118,6 +119,16 @@ const handleSyncImages = async (id: number): Promise<void> => {
       <p class="text-xs text-gray-500 dark:text-zinc-400">
         公開項目可上傳代表圖片，並同步到尚未設定圖片的私人 Fork。
       </p>
+
+      <el-button
+        type="warning"
+        size="small"
+        :disabled="isUploading || isSyncing"
+        :loading="isSyncing && currentSyncId === null"
+        @click="bulkSyncImages('動作')"
+      >
+        批量同步全部公開動作圖片
+      </el-button>
     </div>
 
     <div

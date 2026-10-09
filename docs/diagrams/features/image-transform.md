@@ -1,6 +1,7 @@
 # image-transform 功能流程
 
 來源檔案：
+
 - `src/features/image-transform/routes.ts`
 - `src/features/image-transform/api/index.ts`
 - `src/features/image-transform/constants.ts`
@@ -14,6 +15,7 @@
 - `README.md`
 
 ## 概觀
+
 上傳圖片建立非同步轉換任務（Job），輪詢狀態，比較原圖與結果圖。需要 `IMAGE_TOON` 模組；**線上限定，不接離線同步**（`README.md`）。
 路由：`/image-transforms`（上傳 + 列表）、`/image-transforms/:id`（詳情），都在 MainLayout 下，`requiresAuth` + `requiredModule: IMAGE_TOON`。
 API 全在 `/v1/image-transforms`：`GET`（列表）、`GET /options`、`GET /:id`、`POST`（multipart）、`DELETE /:id`。
@@ -78,12 +80,12 @@ stateDiagram-v2
     輪詢中_慢 --> 停止: 元件卸載
 ```
 
-| 項目 | 值 |
-|---|---|
-| 前 30 秒間隔 | 5 秒（`POLL_INTERVAL_MS`） |
-| 30 秒後間隔 | 25 秒（`POLL_BACKOFF_INTERVAL_MS`） |
-| 排程方式 | `setTimeout` 串接，上一次 `tick` 結束才排下一次，不重疊 |
-| 手動重新整理 | `runNow()`：輪詢中立刻補查一次，不重設退避計時 |
+| 項目         | 值                                                      |
+| ------------ | ------------------------------------------------------- |
+| 前 30 秒間隔 | 5 秒（`POLL_INTERVAL_MS`）                              |
+| 30 秒後間隔  | 25 秒（`POLL_BACKOFF_INTERVAL_MS`）                     |
+| 排程方式     | `setTimeout` 串接，上一次 `tick` 結束才排下一次，不重疊 |
+| 手動重新整理 | `runNow()`：輪詢中立刻補查一次，不重設退避計時          |
 
 - 回到頁面時是「立即補跑一次再繼續」，退避計時 `startedAt` 不會重設（`start()` 才設）。
 - 狀態圖中的「暫停」是程式行為的描述（`isPolling` 仍為 true、只是清掉計時器），程式碼沒有獨立的暫停狀態變數。
@@ -146,10 +148,12 @@ sequenceDiagram
 - `isPendingLimitReached` 只在第 1 頁算得準（列表新到舊，`pending` 只會出現在最前面），其他頁一律 `false`，最終仍以後端 400 為準。
 
 ## 觀察
+
 - 刪除確認文案寫明「未被使用的原圖與結果圖也會一併刪除；已被其他內容使用的圖片會保留」，對應後端 known-design §63 的快照圖片決議（後端 `git log` 有 `docs(known-design): 補記刪除圖片轉換紀錄路徑沿用 §63 快照圖片決議`）。
 - 輪詢錯誤只中斷輪詢、不清掉已顯示的 Job，改由 `isPollInterrupted` 讓畫面提供手動重新整理。
 
 ## 待確認
+
 - `ImageTransformUploadForm.vue`、`ImageTransformCompare.vue`、`ImageTransformJobCard.vue` 的互動細節未讀，圖中的「進階設定」與比較功能只依 composable 與 prop 名稱推斷。
 - 後端實際的 Redis Stream 任務流程見後端 `features/image_transform.md`，前端看不到；Job 失敗原因欄位（`failed` 時顯示什麼）未讀 `types/index.ts`。
 - `types/index.ts` 的 `ImageTransformRead`、`ImageTransformOptions` 欄位只依 composable 用到的部分描述。

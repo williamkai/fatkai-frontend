@@ -27,6 +27,14 @@ export function mirrorToFoodItem(record: FoodCatalogMirrorRecord): FoodItem {
     is_public: record.isPublic,
     creator_id: record.creatorId,
     parent_id: record.parentId,
+    // 升級前建立的本機草稿沒有下列欄位，補預設值；allergens 缺值是「未知」(null)，不是「沒有」
+    vendors: record.vendors ?? [],
+    category_id: record.categoryId ?? null,
+    category_name: record.categoryName ?? null,
+    manufacturer: record.manufacturer ?? null,
+    source_label: record.sourceLabel ?? null,
+    caffeine: record.caffeine ?? null,
+    allergens: record.allergens ?? null,
     updated_at: record.updatedAt,
   }
 }

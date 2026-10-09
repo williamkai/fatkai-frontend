@@ -13,6 +13,11 @@ function createFoodRecord(
     serverId: 20,
     name: '雞胸肉',
     brand: null,
+    vendors: [],
+    categoryId: null,
+    categoryName: null,
+    caffeine: null,
+    allergens: null,
     description: null,
     servingAmount: 100,
     servingUnit: 'g',
@@ -127,6 +132,13 @@ function createFood(overrides: Partial<FoodItem> = {}): FoodItem {
     display_title: '雞胸肉',
     name: '雞胸肉',
     brand: null,
+    vendors: [],
+    category_id: null,
+    category_name: null,
+    manufacturer: null,
+    source_label: null,
+    caffeine: null,
+    allergens: null,
     description: null,
     image_url: null,
     serving_amount: 100,
@@ -579,6 +591,48 @@ describe('useFoodLibraryPage（shouldReadLocalMirror = true：離線瀏覽本機
       ['draft-mine', 'private-mine', 'public-other'].sort(),
     )
 
+    page.unmount()
+  })
+
+  it('smart：同一建立者大量公開資料較新時，私人 Fork 仍在第一頁', async (): Promise<void> => {
+    mocks.authUser.id = 5
+    const imported = Array.from(
+      { length: 25 },
+      (_: unknown, index: number): FoodCatalogMirrorRecord =>
+        createFoodRecord({
+          clientUuid: `imported-${index}`,
+          serverId: 200 + index,
+          creatorId: 5,
+          updatedAt: '2026-01-03T00:00:00Z',
+        }),
+    )
+    mocks.listOffline.mockResolvedValue([
+      ...imported,
+      createFoodRecord({
+        clientUuid: 'my-fork',
+        serverId: 101,
+        isPublic: false,
+        creatorId: 5,
+        parentId: 50,
+        updatedAt: '2026-01-01T00:00:00Z',
+      }),
+      createFoodRecord({
+        clientUuid: 'forked-source',
+        serverId: 50,
+        creatorId: 5,
+      }),
+    ])
+    const page = mountPage()
+    await flushPromises()
+
+    expect(page.state.totalItems.value).toBe(26)
+    expect(page.state.foodList.value[0]!.client_uuid).toBe('my-fork')
+    expect(page.state.foodList.value).toHaveLength(12)
+    page.state.changePage(2)
+    expect(page.state.foodList.value[0]!.client_uuid).toBe('imported-13')
+    page.state.queryParams.mine_first = false
+    page.state.changePage(1)
+    expect(page.state.foodList.value[0]!.client_uuid).toBe('imported-24')
     page.unmount()
   })
 

@@ -24,3 +24,10 @@ export interface ExerciseImageSyncResult {
   /** 本次補上代表圖片的 Private Fork 數量 */
   updated_count: number
 }
+
+export interface ExerciseImageBulkSyncResult {
+  /** true 代表僅預覽，未寫入任何資料 */
+  dry_run: boolean
+  /** 本次（或預覽時將會）補上代表圖片的 Private Fork 數量 */
+  updated_count: number
+}

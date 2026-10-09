@@ -25,6 +25,12 @@ const {
   isUploadingImage,
   uploadingFoodId,
   handleUploadImage,
+  vendors,
+  categories,
+  channelOptions,
+  allergenOptions,
+  allergenLabels,
+  syncProgress,
 } = useFoodLibraryPage()
 
 const viewMode = ref<'grid' | 'list'>('grid')
@@ -62,13 +68,28 @@ const viewMode = ref<'grid' | 'list'>('grid')
       </button>
     </div>
 
+    <!-- 首次全量同步約 2,400 筆、分多頁下載，顯示進度避免使用者以為卡住 -->
+    <p
+      v-if="syncProgress"
+      role="status"
+      class="text-xs text-indigo-600 dark:text-indigo-300 font-medium"
+    >
+      正在下載食物資料：{{ syncProgress.loaded }} / {{ syncProgress.total }}
+    </p>
+
     <FoodListToolbar
       v-model:keyword="queryParams.keyword"
       v-model:scope="queryParams.scope"
       v-model:sort-by="queryParams.sort_by"
       v-model:order="queryParams.order"
+      v-model:vendor-id="queryParams.vendor_id"
+      v-model:channel="queryParams.channel"
+      v-model:category-id="queryParams.category_id"
       v-model:view-mode="viewMode"
       :diet-search-keywords="dietSearchKeywords"
+      :vendors="vendors"
+      :categories="categories"
+      :channel-options="channelOptions"
       @search="handleSearch"
     />
 
@@ -96,6 +117,7 @@ const viewMode = ref<'grid' | 'list'>('grid')
           <li v-for="food in foodList" :key="food.id">
             <FoodCard
               :food="food"
+              :allergen-labels="allergenLabels"
               :local-deletable="localDeleteVisibility(food.client_uuid)"
               :can-upload-image="canUploadImage(food.client_uuid)"
               :is-uploading-image="isUploadingImage"
@@ -114,6 +136,7 @@ const viewMode = ref<'grid' | 'list'>('grid')
           <li v-for="food in foodList" :key="food.id">
             <FoodListItem
               :food="food"
+              :allergen-labels="allergenLabels"
               :local-deletable="localDeleteVisibility(food.client_uuid)"
               :can-upload-image="canUploadImage(food.client_uuid)"
               :is-uploading-image="isUploadingImage"
@@ -140,6 +163,9 @@ const viewMode = ref<'grid' | 'list'>('grid')
       :edit-data="editingFood"
       :loading="isFormSubmitting"
       :can-attach-image="canAttachImageOnCreate"
+      :vendors="vendors"
+      :categories="categories"
+      :allergen-options="allergenOptions"
       @submit="submitForm"
     />
 

@@ -17,7 +17,7 @@ export interface CatalogLocalSortOptions<TItem> {
   currentUserId: number | undefined
   scope: CatalogScope | undefined
   order: 'asc' | 'desc' | undefined
-  /** 未帶視為 true（對齊後端預設）；public／unused_public 範圍一律無效 */
+  /** 未帶視為 true；smart 僅優先私人 Fork／未同步草稿，public／unused_public 範圍無效 */
   mineFirst: boolean | undefined
   /** feature 自己支援的排序欄位比較函式（升冪）；null 代表走 updated_at */
   compare: ((a: TItem, b: TItem) => number) | null
@@ -61,9 +61,16 @@ export function sortCatalogLocalList<TItem extends CatalogLocalSortItem>(
   const keyword = options.loadedKeyword.trim().toLowerCase()
   const useRelevance = options.enableRelevance && options.isDefaultSort && keyword !== ''
 
-  // 對齊後端 `desc(creator_id == user_id).nulls_last()`：我的(2) > 他人(1) > 系統內建／建立者已刪(0)
+  // SMART 只分私人／草稿與公開兩組；ALL／MINE 保留建立者優先與 NULL 排最後。
   const mineTier = (item: TItem): number => {
     const record = options.recordByClientUuid.get(item.client_uuid)
+    if (options.scope === 'smart') {
+      // 未同步草稿代表待建立的私人 Fork；已同步 Public 不因建立者而提前。
+      const isPrivateOrDraft =
+        record !== undefined &&
+        (!record.isPublic || (record.creatorId === null && record.serverId === null))
+      return isPrivateOrDraft ? 1 : 0
+    }
     if (isMineRecord(record, options.currentUserId)) return 2
     return record?.creatorId === null ? 0 : 1
   }

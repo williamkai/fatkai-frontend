@@ -54,6 +54,15 @@ describe('adminExercisesAPI', () => {
     })
   })
 
+  it('bulkSyncForkImages 以 dry_run query 呼叫批量同步 endpoint，並放寬逾時', () => {
+    adminExercisesAPI.bulkSyncForkImages(false)
+
+    expect(mocks.post).toHaveBeenCalledWith('/v1/admin/exercises/image/sync-forks', null, {
+      params: { dry_run: false },
+      timeout: 60000,
+    })
+  })
+
   it('syncForkImages 呼叫指定公開動作的同步 endpoint', () => {
     adminExercisesAPI.syncForkImages(3)
 

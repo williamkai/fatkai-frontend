@@ -9,6 +9,11 @@ function record(overrides: Partial<FoodCatalogMirrorRecord> = {}): FoodCatalogMi
     serverId: 20,
     name: '雞胸肉',
     brand: null,
+    vendors: [],
+    categoryId: null,
+    categoryName: null,
+    caffeine: null,
+    allergens: null,
     description: null,
     servingAmount: 100,
     servingUnit: 'g',
@@ -71,6 +76,39 @@ describe('mirrorToFoodItem', () => {
       parent_id: null,
       image_url: null,
       updated_at: '2026-01-01T00:00:00Z',
+    })
+  })
+
+  it('升級前建立的本機草稿缺新欄位時補預設值；過敏原缺值是「未知」(null)，不是「沒有」', () => {
+    const legacy = { ...record(), vendors: undefined, allergens: undefined, categoryId: undefined }
+
+    const item = mirrorToFoodItem(legacy as unknown as FoodCatalogMirrorRecord)
+
+    expect(item.vendors).toEqual([])
+    expect(item.allergens).toBeNull()
+    expect(item.category_id).toBeNull()
+    expect(item.source_label).toBeNull()
+  })
+
+  it('帶出廠商、分類、咖啡因、過敏原與後端算好的 source_label', () => {
+    const item = mirrorToFoodItem(
+      record({
+        vendors: [{ id: 1, name: '全家' }],
+        categoryId: 4,
+        categoryName: '飲料',
+        caffeine: 20,
+        allergens: [],
+        sourceLabel: '全家｜統一',
+      }),
+    )
+
+    expect(item).toMatchObject({
+      vendors: [{ id: 1, name: '全家' }],
+      category_id: 4,
+      category_name: '飲料',
+      caffeine: 20,
+      allergens: [],
+      source_label: '全家｜統一',
     })
   })
 })

@@ -1,6 +1,7 @@
 # onboarding 功能流程
 
 來源檔案：
+
 - `src/features/onboarding/routes.ts`
 - `src/features/onboarding/composables/useOnboardingWizard.ts`
 - `src/features/onboarding/composables/useSyncPreferenceOnboarding.ts`
@@ -10,13 +11,14 @@
 - `README.md`
 
 ## 概觀
+
 新使用者的初次設定：個人資料精靈 → 體態設定 →（僅 PWA standalone）逐模組同步偏好。路由 `/welcome-profile`，掛 `BlankLayout`，父層 `requiresAuth`，子路由都有 `skipGenderGate`：
 
-| 路徑 | name | 說明 |
-|---|---|---|
-| `/welcome-profile/intro` | `OnboardingIntro` | 歡迎頁 |
-| `/welcome-profile/profile` | `OnboardingProfile` | 基本資料精靈（4 步） |
-| `/welcome-profile/body` | `OnboardingBody` | 體態設定 |
+| 路徑                               | name                       | 說明                                    |
+| ---------------------------------- | -------------------------- | --------------------------------------- |
+| `/welcome-profile/intro`           | `OnboardingIntro`          | 歡迎頁                                  |
+| `/welcome-profile/profile`         | `OnboardingProfile`        | 基本資料精靈（4 步）                    |
+| `/welcome-profile/body`            | `OnboardingBody`           | 體態設定                                |
 | `/welcome-profile/sync-preference` | `OnboardingSyncPreference` | 同步設定；另有 `skipSyncPreferenceGate` |
 
 `/welcome-profile` 本身 `redirect` 到 `OnboardingIntro`。
@@ -58,11 +60,11 @@ stateDiagram-v2
 
 > 步驟 0 的內容（畫面標題）未讀 `OnboardingProfileWizardView.vue`；只確認步驟 1 是性別與生日、步驟 2 是飲食目標、步驟 3 是營養素比例（`validateCurrentProfileStep`）。
 
-| 驗證 | 規則 |
-|---|---|
-| 步驟 1 | 性別、生日必填 |
+| 驗證   | 規則                                                                                                                         |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| 步驟 1 | 性別、生日必填                                                                                                               |
 | 步驟 2 | 飲食目標必選；熱量調整為整數且介於 -2000～2000 kcal（對齊後端 `UserProfileUpdate.calorie_offset`）；目標體重必填且 20–300 kg |
-| 步驟 3 | 碳水／蛋白質／脂肪比例總和必須為 100% |
+| 步驟 3 | 碳水／蛋白質／脂肪比例總和必須為 100%                                                                                        |
 
 ```mermaid
 sequenceDiagram
@@ -149,11 +151,13 @@ flowchart LR
 - 體態步驟結束後是 `router.push({ name: 'home' })`，由守衛接手把 PWA 使用者再導去同步精靈；非 PWA 使用者直接到首頁。這條銜接是依守衛規則推得，沒有在 onboarding 程式內顯式處理。
 
 ## 觀察
+
 - `onboarding` 同時依賴 `user`（API、session、型別）與 `body-metric`（API、型別），見第 3 層的 feature 依賴表（`onboarding → user` 6 條、`onboarding → body-metric` 3 條）。
 - `useOnboardingProfileWizard` 與 `user` 的 `useUserProfile` 的表單預設值與載入邏輯重複（欄位預設 50／20／30、`maintain`），差別在精靈會依目標套預設熱量調整，並以步驟驗證取代單次儲存驗證。
 - 精靈期間（性別尚未設定）能存取的頁面只有 `skipGenderGate` 的少數路由，使用者無法繞過精靈去其他頁面。
 
 ## 待確認
+
 - `OnboardingProfileWizardView.vue`、`OnboardingBodyView.vue`、`OnboardingIntroView.vue`、`OnboardingSyncPreferenceView.vue` 的畫面行為未讀，步驟 0 的內容未確認。
 - `OnboardingBodyView.vue` 第 14 行有 `router.push({ name: 'OnboardingProfile' })`，推測是「上一步」按鈕，沒有確認。
 - 非 PWA 裝置完成精靈後是否永遠不會進同步偏好頁，依 `navigationGuard.ts` 的 `isPwaStandalone` 條件推得。

@@ -58,29 +58,29 @@ flowchart LR
 
 `✓` 為 meta 明確寫出。`模組` 欄的 `∧` 代表 `requiredModulesAll`（全部都要）、`∨` 代表 `requiredModulesAny`（任一個即可）。管理員（`UserRole.ADMIN`）在 `hasModule` 內一律視為擁有所有模組。
 
-| 路由 | 登入 | 僅訪客 | 模組 | 略過守衛旗標 |
-|---|---|---|---|---|
-| `/`、`/hub`、`/about`、`/articles*`、`/guide/*` | | | | |
-| `/login`、`/register`、`/resend-verification` | | ✓ | | |
-| `/verify` | | | | |
-| `/auth/google/callback` | | | | `skipGenderGate` |
-| `/welcome-profile/intro`、`/profile`、`/body` | ✓（父層） | | | `skipGenderGate` |
-| `/welcome-profile/sync-preference` | ✓（父層） | | | `skipGenderGate`、`skipSyncPreferenceGate` |
-| `/user/profile` | ✓ | | | `skipGenderGate` |
-| `/analytics` | ✓ | | ∨ `DIET_LOG`、`WORKOUT_LOG` | |
-| `/body-metric` | ✓ | | `BODY_METRIC` | |
-| `/food-library` | ✓ | | `FOOD_LIB` | |
-| `/exercise-library` | ✓ | | `EXERCISE_LIB` | |
-| `/diet-log` | ✓ | | ∧ `DIET_LOG`、`BODY_METRIC`、`FOOD_LIB` | |
-| `/workout-log` | ✓ | | ∧ `WORKOUT_LOG`、`EXERCISE_LIB` | |
-| `/note*` | ✓ | | `NOTE` | |
-| `/finance` | ✓ | | `FINANCE` | `allowPwaLocalOnlyFallback`（PWA standalone 沒權限也放行） |
-| `/chat`、`/chat/:roomId` | ✓ | | 無（建立聊天室需 `CHAT`，由後端／畫面判斷） | |
-| `/life-calculator` | ✓ | | | |
-| `/date-invites`、`/create`、`/:id` | ✓ | | `DATE_INVITE` | |
-| `/date-invites/guest` | | | | `skipGenderGate`、`skipSyncPreferenceGate` |
-| `/image-transforms*` | ✓ | | `IMAGE_TOON` | |
-| `/admin/*` | ✓（父層） | | | `allowedRoles: [ADMIN]`（父層） |
+| 路由                                            | 登入      | 僅訪客 | 模組                                        | 略過守衛旗標                                               |
+| ----------------------------------------------- | --------- | ------ | ------------------------------------------- | ---------------------------------------------------------- |
+| `/`、`/hub`、`/about`、`/articles*`、`/guide/*` |           |        |                                             |                                                            |
+| `/login`、`/register`、`/resend-verification`   |           | ✓      |                                             |                                                            |
+| `/verify`                                       |           |        |                                             |                                                            |
+| `/auth/google/callback`                         |           |        |                                             | `skipGenderGate`                                           |
+| `/welcome-profile/intro`、`/profile`、`/body`   | ✓（父層） |        |                                             | `skipGenderGate`                                           |
+| `/welcome-profile/sync-preference`              | ✓（父層） |        |                                             | `skipGenderGate`、`skipSyncPreferenceGate`                 |
+| `/user/profile`                                 | ✓         |        |                                             | `skipGenderGate`                                           |
+| `/analytics`                                    | ✓         |        | ∨ `DIET_LOG`、`WORKOUT_LOG`                 |                                                            |
+| `/body-metric`                                  | ✓         |        | `BODY_METRIC`                               |                                                            |
+| `/food-library`                                 | ✓         |        | `FOOD_LIB`                                  |                                                            |
+| `/exercise-library`                             | ✓         |        | `EXERCISE_LIB`                              |                                                            |
+| `/diet-log`                                     | ✓         |        | ∧ `DIET_LOG`、`BODY_METRIC`、`FOOD_LIB`     |                                                            |
+| `/workout-log`                                  | ✓         |        | ∧ `WORKOUT_LOG`、`EXERCISE_LIB`             |                                                            |
+| `/note*`                                        | ✓         |        | `NOTE`                                      |                                                            |
+| `/finance`                                      | ✓         |        | `FINANCE`                                   | `allowPwaLocalOnlyFallback`（PWA standalone 沒權限也放行） |
+| `/chat`、`/chat/:roomId`                        | ✓         |        | 無（建立聊天室需 `CHAT`，由後端／畫面判斷） |                                                            |
+| `/life-calculator`                              | ✓         |        |                                             |                                                            |
+| `/date-invites`、`/create`、`/:id`              | ✓         |        | `DATE_INVITE`                               |                                                            |
+| `/date-invites/guest`                           |           |        |                                             | `skipGenderGate`、`skipSyncPreferenceGate`                 |
+| `/image-transforms*`                            | ✓         |        | `IMAGE_TOON`                                |                                                            |
+| `/admin/*`                                      | ✓（父層） |        |                                             | `allowedRoles: [ADMIN]`（父層）                            |
 
 ## 3. 守衛決策流程
 

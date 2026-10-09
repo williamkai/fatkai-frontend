@@ -54,6 +54,16 @@ describe('adminFoodItemsAPI', () => {
     })
   })
 
+  it('bulkSyncForkImages 以 dry_run query 呼叫批量同步 endpoint，並放寬逾時', () => {
+    adminFoodItemsAPI.bulkSyncForkImages(true)
+
+    // 全表掃描＋更新可能超過預設 10 秒，逾時會讓前端誤報失敗但後端其實已提交
+    expect(mocks.post).toHaveBeenCalledWith('/v1/admin/food-items/image/sync-forks', null, {
+      params: { dry_run: true },
+      timeout: 60000,
+    })
+  })
+
   it('syncForkImages 呼叫指定公開食物的同步 endpoint', () => {
     adminFoodItemsAPI.syncForkImages(5)
 
