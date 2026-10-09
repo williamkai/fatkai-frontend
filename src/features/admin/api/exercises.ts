@@ -8,6 +8,9 @@ import type {
   ExerciseImageSyncResult,
 } from '../types'
 
+/** 批量同步要掃描全部公開項目的 Fork，可能超過預設 10 秒；逾時會讓前端誤報失敗但後端其實已提交 */
+const BULK_SYNC_TIMEOUT_MS = 60000
+
 export const adminExercisesAPI = {
   list: (params?: AdminExerciseQueryParams) => {
     return request.get<PaginatedData<AdminExerciseItem>>('/v1/admin/exercises/', { params })
@@ -30,6 +33,7 @@ export const adminExercisesAPI = {
   bulkSyncForkImages: (dryRun: boolean) => {
     return request.post<ExerciseImageBulkSyncResult>('/v1/admin/exercises/image/sync-forks', null, {
       params: { dry_run: dryRun },
+      timeout: BULK_SYNC_TIMEOUT_MS,
     })
   },
 }

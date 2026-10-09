@@ -1,6 +1,7 @@
 import type { Ref } from 'vue'
 
 import type { ApiResponse } from '@/core/types'
+import { isServerUnreachable } from '@/core/http/errors'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 
 const IMAGE_OPERATION_IN_PROGRESS_MSG = '目前有圖片操作進行中，請稍後再試'
@@ -106,7 +107,12 @@ export function useAdminImageUpload<
         ElMessage.error(res.message || '批量同步失敗')
       }
     } catch (error: unknown) {
-      showComposableApiErrorToast(error, '批量同步失敗')
+      showComposableApiErrorToast(
+        error,
+        isServerUnreachable(error)
+          ? '連線逾時或中斷，批量同步結果未確定，請重新預覽確認'
+          : '批量同步失敗',
+      )
     } finally {
       isSyncing.value = false
     }

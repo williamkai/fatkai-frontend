@@ -1,6 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h, reactive, ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { AppError } from '@/core/http/errors'
 import { createAdminFood } from '../test/fixtures'
 import { useAdminFood, type UseAdminFoodReturn } from './useAdminFood'
 
@@ -184,6 +185,21 @@ describe('useAdminFood', () => {
     expect(mocks.bulkSyncForkImages).toHaveBeenNthCalledWith(1, true)
     expect(mocks.bulkSyncForkImages).toHaveBeenNthCalledWith(2, false)
     expect(mocks.success).toHaveBeenCalledWith('批量同步完成！已更新 3 個 Fork 的圖片')
+    expect(state.isSyncing.value).toBe(false)
+    unmount()
+  })
+
+  it('批量同步逾時或斷線時提示結果未確定，並釋放同步狀態', async () => {
+    const error = new AppError({ message: 'timeout', code: 'UNKNOWN', status: 0, handled: false })
+    mocks.bulkSyncForkImages.mockRejectedValueOnce(error)
+    const { state, unmount } = mountAdminFood()
+
+    await state.bulkSyncImages('食物')
+
+    expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(
+      error,
+      '連線逾時或中斷，批量同步結果未確定，請重新預覽確認',
+    )
     expect(state.isSyncing.value).toBe(false)
     unmount()
   })

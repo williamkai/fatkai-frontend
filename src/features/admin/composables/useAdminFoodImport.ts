@@ -6,6 +6,7 @@
  */
 import type { ComputedRef, Ref } from 'vue'
 
+import { isServerUnreachable } from '@/core/http/errors'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 
 import { adminFoodImportAPI } from '../api'
@@ -145,7 +146,11 @@ export function useAdminFoodImport(): UseAdminFoodImportReturn {
         ElMessage.success('匯入完成')
       }
     } catch (error: unknown) {
-      showComposableApiErrorToast(error, dryRun ? '試跑失敗' : '匯入失敗，整批未寫入')
+      // 逾時或斷線時伺服器可能已提交，不能宣稱「整批未寫入」
+      const applyFailure = isServerUnreachable(error)
+        ? '連線逾時或中斷，匯入結果未確定，請重新試跑確認'
+        : '匯入失敗，整批未寫入'
+      showComposableApiErrorToast(error, dryRun ? '試跑失敗' : applyFailure)
     } finally {
       isRunning.value = false
     }

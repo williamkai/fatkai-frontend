@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { AppError } from '@/core/http/errors'
+
 import type { FoodImportResult } from '../types'
 import { useAdminFoodImport } from './useAdminFoodImport'
 
@@ -176,6 +178,23 @@ describe('useAdminFoodImport', () => {
     expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(error, '匯入失敗，整批未寫入')
     // 失敗不覆寫結果：畫面仍顯示最近一次成功的試跑報告
     expect(state.result.value?.dry_run).toBe(true)
+  })
+
+  it('正式匯入逾時或斷線時不宣稱「整批未寫入」，因為伺服器可能已提交', async () => {
+    const error = new AppError({ message: 'timeout', code: 'UNKNOWN', status: 0, handled: false })
+    mocks.importFood
+      .mockResolvedValueOnce({ result: true, data: result() })
+      .mockRejectedValueOnce(error)
+    const state = useAdminFoodImport()
+    await state.loadFile(jsonFile(validBody))
+
+    await state.runDryRun()
+    await state.apply()
+
+    expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(
+      error,
+      '連線逾時或中斷，匯入結果未確定，請重新試跑確認',
+    )
   })
 
   it('未試跑通過就直接呼叫 apply 不會送出 API（防護不只靠畫面按鈕）', async () => {

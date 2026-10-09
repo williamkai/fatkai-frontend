@@ -8,6 +8,9 @@ import type {
   FoodImageSyncResult,
 } from '../types'
 
+/** 批量同步要掃描全部公開項目的 Fork，可能超過預設 10 秒；逾時會讓前端誤報失敗但後端其實已提交 */
+const BULK_SYNC_TIMEOUT_MS = 60000
+
 export const adminFoodItemsAPI = {
   list: (params?: AdminFoodItemQueryParams) => {
     return request.get<PaginatedData<AdminFoodItem>>('/v1/admin/food-items/', { params })
@@ -45,6 +48,7 @@ export const adminFoodItemsAPI = {
   bulkSyncForkImages: (dryRun: boolean) => {
     return request.post<FoodImageBulkSyncResult>('/v1/admin/food-items/image/sync-forks', null, {
       params: { dry_run: dryRun },
+      timeout: BULK_SYNC_TIMEOUT_MS,
     })
   },
 }
