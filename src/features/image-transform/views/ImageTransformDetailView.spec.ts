@@ -114,4 +114,51 @@ describe('ImageTransformDetailView 刪除導頁', () => {
     expect(mocks.handleDelete).not.toHaveBeenCalled()
     wrapper.unmount()
   })
+
+  it('找不到紀錄時顯示空狀態而非詳情', () => {
+    mocks.useDetail.mockReturnValue({
+      ...mocks.useDetail(),
+      job: ref(null),
+      notFound: ref(true),
+    })
+    const wrapper = mountView()
+
+    expect(wrapper.findComponent({ name: 'BaseEmptyState' }).exists()).toBe(true)
+    expect(wrapper.find('button[aria-label="刪除轉換紀錄 #12"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('處理中可手動重新整理，且仍在處理中不提供「再轉一次」', async () => {
+    const refreshJob = vi.fn()
+    mocks.useDetail.mockReturnValue({
+      ...mocks.useDetail(),
+      job: ref(createJob({ status: 'pending' })),
+      refreshJob,
+    })
+    const wrapper = mountView()
+
+    const refresh = wrapper.findAll('button').find((button) => button.text().includes('重新整理'))
+    await refresh?.trigger('click')
+
+    expect(refreshJob).toHaveBeenCalledOnce()
+    expect(wrapper.text()).not.toContain('用相同設定再轉一次')
+    wrapper.unmount()
+  })
+
+  it('成功的紀錄可帶著原風格與參數回首頁再轉一次', async () => {
+    mocks.useDetail.mockReturnValue({
+      ...mocks.useDetail(),
+      job: ref(createJob({ status: 'succeeded', result_url: '/v1/files/public/result.jpg' })),
+    })
+    const wrapper = mountView()
+
+    const again = wrapper.findAll('button').find((button) => button.text().includes('再轉一次'))
+    await again?.trigger('click')
+
+    expect(mocks.push).toHaveBeenCalledWith({
+      name: 'ImageTransformHome',
+      query: expect.objectContaining({ style_id: '1', steps: '25', seed: '123456' }),
+    })
+    wrapper.unmount()
+  })
 })
