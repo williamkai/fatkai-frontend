@@ -61,7 +61,9 @@ const { stats, unitCells } = usePersonLifeStats(personLifeInput, granularity)
 // ── 人生目標清單（先於格子區塊宣告，因為要標記到格子上） ─────────
 const {
   goals,
+  markerGoals,
   fetchGoals,
+  fetchMarkerGoals,
   total: goalsTotal,
   isLoading: isGoalsLoading,
   isSaving: isGoalSaving,
@@ -78,13 +80,22 @@ const goalUnitMarkers = computed<Map<number, LifeGoal[]>>(() => {
   const person = selectedPerson.value
   if (!person) return new Map()
   return buildGoalUnitMarkers(
-    goals.value,
+    markerGoals.value,
     person.id,
     person.birthday,
     granularity.value,
     stats.value?.totalUnits ?? 0,
   )
 })
+
+// 時間軸標記與下方清單的篩選脫鉤：依選中對象另外取回全部目標
+watch(
+  () => selectedPerson.value?.id ?? null,
+  (personId) => {
+    void fetchMarkerGoals(personId)
+  },
+  { immediate: true },
+)
 
 interface DisplayCell {
   isPast: boolean

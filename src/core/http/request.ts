@@ -206,12 +206,14 @@ class RequestHttp {
             })
             return Promise.reject(transientErr)
           }
+          // 換證 4xx 代表 session 已失效：統一包成 AppError（已由導向登入頁處理），避免呼叫端誤判為本機錯誤
+          const sessionEndedErr = this.toSessionEndedError(refreshErr)
           pending.forEach(({ reject }) => {
-            reject(refreshErr)
+            reject(sessionEndedErr)
           })
           await this.clearServerSessionAndReLogin()
 
-          return Promise.reject(refreshErr)
+          return Promise.reject(sessionEndedErr)
         } finally {
           this.isRefreshing = false
         }
@@ -278,6 +280,17 @@ class RequestHttp {
   }
 
   /** 經 `handleError` 顯示全域提示後轉成 AppError；`handled` 告訴 composable 是否已有全域提示 */
+  private toSessionEndedError(error: unknown): AppError {
+    if (error instanceof AppError) return error
+    const axiosErr = error as AxiosError<ApiResponse>
+    return new AppError({
+      message: axiosErr.response?.data?.message || '登入已過期，請重新登入',
+      code: axiosErr.response?.data?.code || 'AUTH_REFRESH_FAILED',
+      status: axiosErr.response?.status || 401,
+      handled: true,
+    })
+  }
+
   private toAppError(error: AxiosError<ApiResponse>): AppError {
     const handled = handleError(error)
     return new AppError({

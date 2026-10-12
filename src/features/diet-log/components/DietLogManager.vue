@@ -3,15 +3,14 @@
 import { NUTRITION_INPUT } from '@/config/inputPrecision'
 import { DIET_LOG_BATCH_MAX_ITEMS } from '@/features/diet-log/constants'
 import { isIconImageUrlString } from '@/core/utils/iconDisplay'
-import { resolveApiUrl } from '@/core/utils/url'
 import { formatCalories, previewLoggedCalories } from '@/features/diet-log/utils/nutrition'
+import {
+  fallbackToDefaultFoodIcon,
+  foodDisplayIcon,
+} from '@/features/food-library/utils/foodDisplay'
 import type { FoodItem, FoodQueryParams, CreateFoodData } from '@/features/food-library/types'
 import type { BasketItem } from '../types'
 
-/** 同 FoodCard.vue／FoodListItem.vue 的慣例：沒有上傳圖片時退回預設食物圖示 */
-const FOOD_ICON_FALLBACK = '/images/library/healthy-food.png'
-const foodDisplayIcon = (imageUrl: string | null | undefined): string =>
-  imageUrl ? resolveApiUrl(imageUrl) : FOOD_ICON_FALLBACK
 const isFoodImageUrl = (imageUrl: string | null | undefined): boolean =>
   isIconImageUrlString(foodDisplayIcon(imageUrl))
 
@@ -167,6 +166,7 @@ const toggleBasketExpanded = (): void => {
                 :src="foodDisplayIcon(food.image_url)"
                 alt=""
                 class="h-full w-full object-cover"
+                @error="fallbackToDefaultFoodIcon"
               />
               <span v-else class="text-2xl">{{ foodDisplayIcon(food.image_url) }}</span>
             </div>
@@ -292,6 +292,7 @@ const toggleBasketExpanded = (): void => {
                     :src="foodDisplayIcon(item.image_url)"
                     alt=""
                     class="h-full w-full object-cover"
+                    @error="fallbackToDefaultFoodIcon"
                   />
                   <span v-else class="text-lg">{{ foodDisplayIcon(item.image_url) }}</span>
                 </div>

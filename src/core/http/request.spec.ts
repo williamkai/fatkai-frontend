@@ -279,10 +279,13 @@ describe('core HTTP request', () => {
     const settledRequests = Promise.allSettled([firstRequest, secondRequest])
     refreshResponse.reject(refreshError)
 
-    await expect(settledRequests).resolves.toEqual([
-      { reason: refreshError, status: 'rejected' },
-      { reason: refreshError, status: 'rejected' },
-    ])
+    const results = await settledRequests
+    for (const result of results) {
+      expect(result.status).toBe('rejected')
+      const reason = (result as PromiseRejectedResult).reason
+      // N7：換證失敗統一包成已處理的 AppError，而非原始錯誤
+      expect(reason).toMatchObject({ code: 'AUTH_REFRESH_FAILED', handled: true, status: 401 })
+    }
     expect(mocks.authTransport.post).toHaveBeenCalledTimes(2)
     expect(mocks.authTransport.post).toHaveBeenNthCalledWith(1, '/v1/auth/refresh', {})
     expect(mocks.authTransport.post).toHaveBeenNthCalledWith(2, '/v1/auth/logout', {})

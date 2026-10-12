@@ -1,6 +1,12 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
-import { describeAllergens, foodSourceText } from './foodDisplay'
+import {
+  DEFAULT_FOOD_ICON,
+  describeAllergens,
+  fallbackToDefaultFoodIcon,
+  foodDisplayIcon,
+  foodSourceText,
+} from './foodDisplay'
 
 describe('describeAllergens', () => {
   const labels = { milk: '牛奶', egg: '蛋' }
@@ -56,5 +62,24 @@ describe('缺欄位容錯（前端先於後端上線、舊快取）', () => {
     expect(foodSourceText({ source_label: null, vendors: undefined as never, brand: '統一' })).toBe(
       '統一',
     )
+  })
+})
+
+describe('foodDisplayIcon／fallbackToDefaultFoodIcon（N41）', () => {
+  it('沒有圖片網址時退回預設食物圖示', () => {
+    expect(foodDisplayIcon(null)).toBe(DEFAULT_FOOD_ICON)
+    expect(foodDisplayIcon(undefined)).toBe(DEFAULT_FOOD_ICON)
+  })
+
+  it('外部圖片載入失敗時把 src 換成預設圖示，預設圖也失敗時不再改動', () => {
+    const img = document.createElement('img')
+    img.setAttribute('src', 'https://example.com/broken.png')
+
+    fallbackToDefaultFoodIcon({ target: img } as unknown as Event)
+    expect(img.getAttribute('src')).toBe(DEFAULT_FOOD_ICON)
+
+    const setter = vi.spyOn(img, 'src', 'set')
+    fallbackToDefaultFoodIcon({ target: img } as unknown as Event)
+    expect(setter).not.toHaveBeenCalled()
   })
 })

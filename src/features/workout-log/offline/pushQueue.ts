@@ -26,6 +26,9 @@ export function getDependencyBlockedExerciseName(clientUuid: string): string | u
   return dependencyBlockedNames.get(clientUuid)
 }
 
+/** 草稿的組沒有任何可解析的動作引用（server id 與 clientUuid 皆空）：重試也不可能成功，需使用者重選動作（S30）。 */
+class UnresolvableExerciseReferenceError extends Error {}
+
 /** 案例 A/B 跟 DietLog 的食物引用是同一套設計，只是換成動作；見 offline/types.ts 的說明。
  *  任何一組解析失敗就整包放棄這次 push（session+sets 是不可切分單位），留給下次同步重試。 */
 async function resolveSets(
@@ -33,6 +36,9 @@ async function resolveSets(
 ): Promise<CreateWorkoutSetData[] | null> {
   const resolved: CreateWorkoutSetData[] = []
   for (const set of draft.sets) {
+    if (set.exerciseServerId == null && !set.exerciseClientUuid) {
+      throw new UnresolvableExerciseReferenceError('訓練組的動作引用已失效')
+    }
     const exerciseId =
       set.exerciseServerId ??
       (set.exerciseClientUuid ? await resolveExerciseServerId(set.exerciseClientUuid) : null)
@@ -149,6 +155,11 @@ export async function pushWorkoutLogDraft(
 
     return 'skip'
   } catch (error) {
+    if (error instanceof UnresolvableExerciseReferenceError) {
+      // 永遠無法解析的動作引用：標成 blocked 讓使用者看見並編輯後重試，而非停在待同步重複 skip（S30）
+      if (draft.syncStatus !== 'pending_delete') await setDraftStatus(draft.clientUuid, 'blocked')
+      return 'skip'
+    }
     if (error instanceof CatalogSyncDisabledError) {
       // 不代為上傳動作：草稿保持待同步，等使用者開啟動作庫同步或改用已同步的動作（M-030）
       dependencyBlockedNames.set(draft.clientUuid, error.itemName)

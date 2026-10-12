@@ -172,6 +172,21 @@ describe('workout-log pushQueue', () => {
       expect(mocks.create).not.toHaveBeenCalled()
     })
 
+    it('S30：組內動作的 server id 與 clientUuid 皆空：標成 blocked，不呼叫建立 API，也不再停在待同步', async () => {
+      const draft = await createDraft({
+        ...INPUT,
+        sets: [{ ...INPUT.sets[0]!, exerciseServerId: null, exerciseClientUuid: null }],
+      })
+
+      expect(await pushWorkoutLogDraft(draft)).toBe('skip')
+
+      expect(mocks.create).not.toHaveBeenCalled()
+      expect(mocks.resolveExerciseServerId).not.toHaveBeenCalled()
+      expect((await offlineDb.workoutSessionMirror.get(draft.clientUuid))?.syncStatus).toBe(
+        'blocked',
+      )
+    })
+
     it('M-030：依賴的自訂動作尚未同步且動作庫同步已關閉：不建立訓練、不上傳動作，草稿維持待同步', async () => {
       mocks.resolveExerciseServerId.mockRejectedValue(
         new CatalogSyncDisabledError(SystemModuleCode.EXERCISE_LIB, '自訂深蹲'),
