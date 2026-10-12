@@ -1,5 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
+import Schema, { type Rules } from 'async-validator'
 import { describe, expect, it } from 'vitest'
 import type { ExerciseItem } from '../types'
 import { createExercise } from '../test/fixtures'
@@ -21,6 +22,7 @@ const BaseFormDialogStub = defineComponent({
 
 const ElFormStub = defineComponent({
   name: 'ElForm',
+  props: { model: { type: Object, required: true }, rules: { type: Object, required: true } },
   setup(_, { expose, slots }) {
     expose({
       validate: (callback: (valid: boolean) => void): void => callback(true),
@@ -111,5 +113,18 @@ describe('ExerciseFormDialog', () => {
     loadingWrapper.findComponent(BaseFormDialogStub).vm.$emit('confirm')
     await flushPromises()
     expect(loadingWrapper.emitted('submit')).toBeUndefined()
+  })
+})
+
+describe('ExerciseFormDialog：輸入契約', () => {
+  it('超長名稱不能通過表單驗證', async () => {
+    const wrapper = mountDialog(createExercise({ name: '名'.repeat(101) }))
+    const form = wrapper.findComponent(ElFormStub)
+    await expect(
+      new Schema(form.props('rules') as Rules).validate(form.props('model')),
+    ).rejects.toMatchObject({
+      fields: { name: expect.any(Array) },
+    })
+    wrapper.unmount()
   })
 })

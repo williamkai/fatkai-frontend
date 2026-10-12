@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computeProgressPercent } from '../utils/progressPercent'
 import type { BudgetItem, BudgetSummaryRead } from '../types'
 import { formatFinanceCurrency } from '../utils/formatFinanceAmount'
 
@@ -20,7 +21,7 @@ const spentAmount = computed(() => Number(props.summary?.total_spent ?? 0))
 const limitAmount = computed(() => Number(props.summary?.total_limit ?? 0))
 const percentage = computed(() => {
   if (!limitAmount.value) return 0
-  return Math.min(Math.round((spentAmount.value / limitAmount.value) * 100), 100)
+  return computeProgressPercent(spentAmount.value, limitAmount.value)
 })
 const isOverBudget = computed(() => props.summary?.is_over_total ?? false)
 
@@ -46,7 +47,7 @@ const summaryItems = computed(() => props.summary?.items ?? [])
 <template>
   <BaseCard v-if="displayBudget" class="group relative">
     <BaseCardActions
-      class="absolute top-3 right-3 opacity-0 group-hover:opacity-100 transition-opacity"
+      class="absolute top-3 right-3 transition-opacity"
       @edit="emit('edit', displayBudget.id)"
       @delete="emit('delete', displayBudget.id)"
     />

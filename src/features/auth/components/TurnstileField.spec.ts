@@ -63,7 +63,7 @@ describe('TurnstileField', () => {
     })
     await flushPromises()
 
-    expect(wrapper.get('[role="alert"]').text()).toContain('未設定')
+    expect(wrapper.get('[role="alert"]').text()).toContain('人機驗證暫時無法使用')
     expect(wrapper.emitted('update:modelValue')).toEqual([['']])
     expect(mocks.loadTurnstileScript).not.toHaveBeenCalled()
   })

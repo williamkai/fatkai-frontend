@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { buildDietMonthBucketMap } from '../../utils/dietMonthBucketMap'
+
 import type { ApexOptions } from 'apexcharts'
 import type { AnalyticsSegmentedControlOption } from '../AnalyticsSegmentedControl.vue'
 import type {
@@ -40,13 +42,7 @@ const props = defineProps<{
 const monthChartMode = defineModel<DietMonthChartMode>('monthChartMode', { required: true })
 const chartMode = defineModel<DietChartMode>('chartMode', { required: true })
 
-const monthBucketMap = computed(() => {
-  const map = new Map<string, DietAnalyticsMonthBucket>()
-  for (const bucket of props.byMonth) {
-    map.set(`${bucket.year}-${bucket.month}`, bucket)
-  }
-  return map
-})
+const monthBucketMap = computed(() => buildDietMonthBucketMap(props.byMonth))
 
 type MonthlyAverageField = Extract<
   keyof DietAnalyticsMonthBucket,

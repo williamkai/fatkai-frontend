@@ -1,5 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
+import Schema, { type Rules } from 'async-validator'
 import { describe, expect, it, vi } from 'vitest'
 import type { FoodItem } from '../types'
 import { createFood } from '../test/fixtures'
@@ -28,6 +29,7 @@ const BaseFormDialogStub = defineComponent({
 
 const ElFormStub = defineComponent({
   name: 'ElForm',
+  props: { model: { type: Object, required: true }, rules: { type: Object, required: true } },
   setup(_, { expose, slots }) {
     expose({
       validate: (callback: (valid: boolean) => void) => callback(true),
@@ -289,4 +291,29 @@ describe('FoodFormDialog：新增時附代表圖片', () => {
       })
     })
   })
+})
+
+describe('FoodFormDialog：輸入契約', () => {
+  it('超長名稱不能通過表單驗證', async () => {
+    const wrapper = mountDialog(createFood({ name: '名'.repeat(101) }))
+    const form = wrapper.findComponent(ElFormStub)
+    await expect(
+      new Schema(form.props('rules') as Rules).validate(form.props('model')),
+    ).rejects.toMatchObject({
+      fields: { name: expect.any(Array) },
+    })
+    wrapper.unmount()
+  })
+  it.each(['protein', 'fat', 'carbohydrates', 'total_servings'] as const)(
+    '%s 清空不能通過驗證',
+    async (field) => {
+      const wrapper = mountDialog(createFood({ name: '有效食物' }))
+      const form = wrapper.findComponent(ElFormStub)
+      const data = { ...form.props('model'), [field]: null }
+      await expect(new Schema(form.props('rules') as Rules).validate(data)).rejects.toMatchObject({
+        fields: { [field]: expect.any(Array) },
+      })
+      wrapper.unmount()
+    },
+  )
 })

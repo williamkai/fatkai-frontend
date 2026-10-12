@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { FormInstance, FormRules } from 'element-plus'
-import { LIFE_GOAL_STATUS_OPTIONS } from '../constants'
+import { LIFE_GOAL_QUANTITY_MAX, LIFE_GOAL_STATUS_OPTIONS } from '../constants'
 import type {
   CreateLifeGoalData,
   LifeCalculatorPerson,
@@ -196,6 +196,8 @@ const handleClose = (): void => {
         <el-form-item label="目標數量">
           <el-input-number
             v-model="formData.target_quantity"
+            :precision="0"
+            :max="LIFE_GOAL_QUANTITY_MAX"
             :min="1"
             placeholder="例如 10000"
             class="w-full!"
@@ -211,6 +213,8 @@ const handleClose = (): void => {
         <el-form-item label="目前累積量">
           <el-input-number
             v-model="formData.current_quantity"
+            :precision="0"
+            :max="LIFE_GOAL_QUANTITY_MAX"
             :min="0"
             placeholder="0"
             class="w-full!"
@@ -219,6 +223,8 @@ const handleClose = (): void => {
         <el-form-item label="卡片快速加減量的步進值">
           <el-input-number
             v-model="formData.quantity_step"
+            :precision="0"
+            :max="LIFE_GOAL_QUANTITY_MAX"
             :min="1"
             placeholder="1"
             class="w-full!"

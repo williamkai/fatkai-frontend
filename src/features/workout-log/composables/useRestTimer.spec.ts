@@ -93,6 +93,25 @@ describe('useRestTimer', () => {
     state.unmount()
   })
 
+  it('S29：背景計時器未執行時，回到前景依實際時間校正並只提醒一次', () => {
+    const timer = mountRestTimer()
+    const start = Date.now()
+    timer.state.startRest(90)
+    vi.setSystemTime(start + 45000)
+    document.dispatchEvent(new Event('visibilitychange'))
+    expect(timer.state.timeLeft.value).toBe(45)
+    timer.state.addTime(30)
+    vi.setSystemTime(start + 130000)
+    document.dispatchEvent(new Event('visibilitychange'))
+    expect(timer.state.timeLeft.value).toBe(0)
+    expect(timer.state.isRunning.value).toBe(false)
+    document.dispatchEvent(new Event('visibilitychange'))
+    expect(mocks.notifyRestComplete).toHaveBeenCalledTimes(1)
+    timer.unmount()
+    document.dispatchEvent(new Event('visibilitychange'))
+    expect(mocks.notifyRestComplete).toHaveBeenCalledTimes(1)
+  })
+
   it('stopRest 與卸載都會清除 interval，之後不再通知', () => {
     const stopped = mountRestTimer()
     stopped.state.startRest(2)

@@ -5,15 +5,24 @@
  * 公開筆記可用 `click A call ...` 夾帶點擊即執行的 JS。Vditor 只會渲染 `.language-mermaid`
  * 元素，因此在 transform 階段移除該 class，讓區塊以純文字顯示、不載入 mermaid。
  */
-const MERMAID_CLASS = 'language-mermaid'
-const DISABLED_CLASS = 'language-mermaid-disabled'
-
-export function disableMermaidBlocks(html: string): string {
+function disableBlocks(html: string, languages: string[]): string {
   const template = document.createElement('template')
   template.innerHTML = html
-  template.content.querySelectorAll(`.${MERMAID_CLASS}`).forEach((element) => {
-    element.classList.remove(MERMAID_CLASS)
-    element.classList.add(DISABLED_CLASS)
-  })
+  for (const language of languages) {
+    const className = `language-${language}`
+    template.content.querySelectorAll(`.${className}`).forEach((element) => {
+      element.classList.remove(className)
+      element.classList.add(`${className}-disabled`)
+    })
+  }
   return template.innerHTML
+}
+
+export function disableMermaidBlocks(html: string): string {
+  return disableBlocks(html, ['mermaid'])
+}
+
+/** Mermaid 不執行點擊腳本，PlantUML 不將原文傳到第三方；兩者改顯示程式碼。 */
+export function disableExternalDiagramBlocks(html: string): string {
+  return disableBlocks(html, ['mermaid', 'plantuml'])
 }

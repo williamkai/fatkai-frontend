@@ -8,6 +8,8 @@ import { useNoteEditFlow, type UseNoteEditFlowReturn } from './useNoteEditFlow'
 
 const mocks = vi.hoisted(() => ({
   back: vi.fn(),
+  confirm: vi.fn(),
+  onBeforeRouteLeave: vi.fn(),
   createNote: vi.fn(),
   getNote: vi.fn(),
   push: vi.fn(),
@@ -25,6 +27,7 @@ vi.mock('./useNote', () => ({
 }))
 
 vi.mock('vue-router', () => ({
+  onBeforeRouteLeave: mocks.onBeforeRouteLeave,
   useRoute: () => mocks.route,
   useRouter: () => ({
     back: mocks.back,
@@ -33,6 +36,7 @@ vi.mock('vue-router', () => ({
 }))
 
 vi.mock('element-plus', () => ({
+  ElMessageBox: { confirm: mocks.confirm },
   ElMessage: {
     success: mocks.success,
     warning: mocks.warning,
@@ -77,6 +81,7 @@ function mountNoteEditFlow(): MountedNoteEditFlow {
 describe('useNoteEditFlow', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mocks.confirm.mockResolvedValue('confirm')
     mocks.route.params = reactive({})
     const useNoteState: UseNoteReturn = {
       createNote: mocks.createNote,
@@ -274,5 +279,38 @@ describe('useNoteEditFlow', () => {
     await request
 
     expect(mocks.push).not.toHaveBeenCalled()
+  })
+  it('未修改不確認，修改後取消離開並攔截重新整理，卸載解除監聽', async () => {
+    const { state, unmount } = mountNoteEditFlow()
+    const leave = mocks.onBeforeRouteLeave.mock.calls[0]![0] as () => Promise<boolean>
+    expect(await leave()).toBe(true)
+    expect(mocks.confirm).not.toHaveBeenCalled()
+    state.form.content = '尚未儲存的全文'
+    mocks.confirm.mockRejectedValueOnce('cancel')
+    expect(await leave()).toBe(false)
+    const event = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(event)
+    expect(event.defaultPrevented).toBe(true)
+    expect(await leave()).toBe(true)
+    unmount()
+    const after = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(after)
+    expect(after.defaultPrevented).toBe(false)
+  })
+
+  it('儲存失敗保留離開確認，成功後不再提示', async () => {
+    const { state, unmount } = mountNoteEditFlow()
+    const leave = mocks.onBeforeRouteLeave.mock.calls[0]![0] as () => Promise<boolean>
+    state.form.title = '標題'
+    state.form.content = '全文'
+    mocks.createNote.mockResolvedValueOnce(null)
+    await state.handleSave()
+    mocks.confirm.mockRejectedValueOnce('close')
+    expect(await leave()).toBe(false)
+    await state.handleSave()
+    mocks.confirm.mockClear()
+    expect(await leave()).toBe(true)
+    expect(mocks.confirm).not.toHaveBeenCalled()
+    unmount()
   })
 })

@@ -11,6 +11,7 @@ const {
   goToEdit,
   confirmDelete,
   handleTocJump,
+  setRenderedHeadings,
 } = useNoteDetailPageFlow()
 </script>
 
@@ -85,7 +86,7 @@ const {
           </p>
         </header>
 
-        <VditorPreview :content="note.content" />
+        <VditorPreview :content="note.content" @headings-ready="setRenderedHeadings" />
       </article>
 
       <aside class="w-full shrink-0 lg:w-62">

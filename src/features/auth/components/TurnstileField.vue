@@ -57,6 +57,7 @@ function teardownWidget(): void {
 
 async function initializeWidget(): Promise<void> {
   if (!resolvedSiteKey.value) {
+    console.warn('[Turnstile] 未設定 VITE_TURNSTILE_SITE_KEY')
     teardownWidget()
     emit('update:modelValue', '')
     return
@@ -121,7 +122,7 @@ onUnmounted(() => {
 <template>
   <div class="turnstile-container">
     <div v-if="!resolvedSiteKey" class="error-text" role="alert">
-      未設定 VITE_TURNSTILE_SITE_KEY，無法顯示人機驗證。
+      人機驗證暫時無法使用，請稍後再試。
     </div>
     <div v-else-if="loadError" class="error-text" role="alert">
       <p>{{ loadError }}</p>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { disableMermaidBlocks } from './disableMermaidBlocks'
+import { disableExternalDiagramBlocks, disableMermaidBlocks } from './disableMermaidBlocks'
 
 describe('disableMermaidBlocks', () => {
   it('移除 language-mermaid class，避免 Vditor 以 loose 模式渲染', () => {
@@ -26,5 +26,17 @@ describe('disableMermaidBlocks', () => {
   it('不含 Mermaid 的內容維持不變', () => {
     const html = '<h1>標題</h1><pre><code class="language-ts">x</code></pre>'
     expect(disableMermaidBlocks(html)).toBe(html)
+  })
+  it('停用 PlantUML 的渲染 class 並保留原文，避免內文外送', () => {
+    const result = disableExternalDiagramBlocks(
+      '<pre><code class="language-plantuml">@startuml A -&gt; B @enduml</code></pre>',
+    )
+    const container = document.createElement('div')
+    container.innerHTML = result
+    expect(container.querySelector('.language-plantuml')).toBeNull()
+    expect(container.querySelector('.language-plantuml-disabled')?.textContent).toContain(
+      '@startuml',
+    )
+    expect(container.querySelector('object')).toBeNull()
   })
 })

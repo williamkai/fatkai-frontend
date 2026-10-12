@@ -286,10 +286,10 @@ describe('WorkoutSessionManager', () => {
     manual.unmount()
   })
 
-  it('編輯既有紀錄時載入資料並以本地時間初始化', async () => {
+  it('編輯既有紀錄時載入資料並以台北時間保留秒數', async () => {
     const log = createWorkoutLog({
-      end_time: new Date(2026, 6, 25, 11).toISOString(),
-      start_time: new Date(2026, 6, 25, 10).toISOString(),
+      end_time: '2026-07-25T03:00:07Z',
+      start_time: '2026-07-25T02:00:03Z',
     })
     const wrapper = mountManager({ editData: log })
     await wrapper.setProps({ visible: true })
@@ -298,8 +298,15 @@ describe('WorkoutSessionManager', () => {
     expect(mocks.stopTimer).toHaveBeenCalled()
     expect(mocks.loadFromLog).toHaveBeenCalledWith(log)
     expect(sessionState.manualDate.value).toBe('2026-07-25')
-    expect(sessionState.manualStartTime.value).toBe('10:00')
-    expect(sessionState.manualEndTime.value).toBe('11:00')
+    expect(sessionState.manualStartTime.value).toBe('10:00:03')
+    expect(sessionState.manualEndTime.value).toBe('11:00:07')
+  })
+
+  it('S27：編輯沒有 end_time 的紀錄維持空值，不預填現在', async () => {
+    const wrapper = mountManager({ editData: createWorkoutLog({ end_time: null }) })
+    await wrapper.setProps({ visible: true })
+    expect(sessionState.manualEndTime.value).toBe('')
+    wrapper.unmount()
   })
 
   it('WorkoutSessionExercise 的 :key 綁定使用穩定的 exercise._tempId，而非陣列 index', () => {

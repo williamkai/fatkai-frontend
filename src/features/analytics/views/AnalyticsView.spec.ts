@@ -112,6 +112,7 @@ function createWorkoutState(): UseAnalyticsWorkoutReturn {
     exerciseTrendCharts: computed(() => []),
     summaryPartGroups: computed(() => []),
     minWeightThresholds: ref({}),
+    hasError: computed(() => false),
     isLoading: computed(() => false),
     hasDashboardData: computed(() => false),
     selectedSummaryKey: ref(''),
@@ -258,7 +259,7 @@ describe('AnalyticsView', () => {
     expect(diet.fetchData).toHaveBeenCalledTimes(1)
   })
 
-  it('所有 Module 可用時維持 Workout；切到 Diet／Insights 才各載入一次', async () => {
+  it('所有 Module 可用時維持 Workout；失敗的 Diet 再切回會重試', async () => {
     mocks.activeModules.add(SystemModuleCode.WORKOUT_LOG)
     mocks.activeModules.add(SystemModuleCode.DIET_LOG)
     mocks.activeModules.add(SystemModuleCode.BODY_METRIC)
@@ -274,12 +275,14 @@ describe('AnalyticsView', () => {
     expect(diet.fetchData).toHaveBeenCalledTimes(1)
 
     diet.hasFetched.value = true
+    await wrapper.vm.$nextTick()
+    expect(wrapper.text()).toContain('飲食分析載入失敗')
     await wrapper.get('[data-test="tab-workout"]').trigger('click')
     await wrapper.get('[data-test="tab-diet"]').trigger('click')
     await wrapper.get('[data-test="tab-insights"]').trigger('click')
     await flushPromises()
 
-    expect(diet.fetchData).toHaveBeenCalledTimes(1)
+    expect(diet.fetchData).toHaveBeenCalledTimes(2)
     expect(insights.fetchData).toHaveBeenCalledTimes(1)
   })
 

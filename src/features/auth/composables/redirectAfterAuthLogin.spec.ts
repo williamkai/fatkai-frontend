@@ -4,11 +4,13 @@ import { redirectAfterAuthLogin } from './redirectAfterAuthLogin'
 
 const mocks = vi.hoisted(() => ({
   push: vi.fn(),
+  replace: vi.fn(),
 }))
 
 vi.mock('@/router', () => ({
   default: {
     push: mocks.push,
+    replace: mocks.replace,
   },
 }))
 
@@ -28,6 +30,7 @@ describe('redirectAfterAuthLogin', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.push.mockResolvedValue(undefined)
+    mocks.replace.mockResolvedValue(undefined)
   })
 
   afterEach(() => {
@@ -67,5 +70,10 @@ describe('redirectAfterAuthLogin', () => {
 
     expect(consoleErrorSpy).toHaveBeenCalledWith('[redirectAfterAuthLogin] 導向失敗', error)
     consoleErrorSpy.mockRestore()
+  })
+  it('Google callback 導向以 replace 移除一次性 code 的歷史紀錄', () => {
+    redirectAfterAuthLogin(createUser('male'), true)
+    expect(mocks.replace).toHaveBeenCalledWith({ name: 'home' })
+    expect(mocks.push).not.toHaveBeenCalled()
   })
 })

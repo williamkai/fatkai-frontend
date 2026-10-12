@@ -8,7 +8,7 @@ export interface BottomNavSheetAction {
   tone?: 'default' | 'danger'
 }
 
-defineProps<{
+const props = defineProps<{
   visible: boolean
   title: string
   items: MenuLeafItem[]
@@ -18,6 +18,35 @@ defineProps<{
 const emit = defineEmits<{
   (e: 'close'): void
 }>()
+
+const sheetRef = ref<HTMLElement | null>(null)
+let previousFocus: HTMLElement | null = null
+
+watch(
+  () => props.visible,
+  async (visible): Promise<void> => {
+    if (!visible) {
+      previousFocus?.focus()
+      previousFocus = null
+      return
+    }
+    previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    await nextTick()
+    sheetRef.value?.querySelector<HTMLElement>('a, button')?.focus()
+    if (!sheetRef.value?.contains(document.activeElement)) sheetRef.value?.focus()
+  },
+  { immediate: true },
+)
+
+const handleEscape = (event: KeyboardEvent): void => {
+  if (props.visible && event.key === 'Escape') {
+    event.preventDefault()
+    emit('close')
+  }
+}
+
+onMounted(() => document.addEventListener('keydown', handleEscape))
+onUnmounted(() => document.removeEventListener('keydown', handleEscape))
 
 const handleAction = (action: BottomNavSheetAction): void => {
   emit('close')
@@ -36,11 +65,22 @@ const handleAction = (action: BottomNavSheetAction): void => {
         @click="emit('close')"
       />
       <div
+        id="bottom-nav-sheet"
+        ref="sheetRef"
+        role="dialog"
+        aria-modal="false"
+        aria-labelledby="bottom-nav-sheet-title"
+        tabindex="-1"
         class="fixed inset-x-0 mx-auto max-w-md rounded-t-3xl bg-white p-5 pb-6 shadow-2xl dark:bg-zinc-900"
         style="bottom: calc(var(--site-bottom-nav-height) + env(safe-area-inset-bottom))"
       >
         <div class="mx-auto mb-4 h-1.5 w-10 rounded-full bg-gray-200 dark:bg-zinc-700" />
-        <h3 class="mb-3 px-1 text-sm font-bold text-gray-400 dark:text-zinc-400">{{ title }}</h3>
+        <h3
+          id="bottom-nav-sheet-title"
+          class="mb-3 px-1 text-sm font-bold text-gray-500 dark:text-zinc-400"
+        >
+          {{ title }}
+        </h3>
 
         <div v-if="items.length > 0" class="grid grid-cols-3 gap-3">
           <RouterLink

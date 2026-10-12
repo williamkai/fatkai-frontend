@@ -21,7 +21,7 @@ import type { BodyMetricMirrorRecord, OfflineBodyMetricInput } from '../offline/
 export interface UseBodyMetricSyncReturn extends UseMirrorSyncPwaGatedReturn<BodyMetricMirrorRecord> {
   /** mount 時載入一次的 profile 快照（gender/birthday/goalType/calorieOffset），供離線表單即時預覽使用 */
   profileSnapshot: Ref<ProfileSnapshotRecord | null>
-  createOffline: (input: OfflineBodyMetricInput) => Promise<void>
+  createOffline: (input: OfflineBodyMetricInput, clientUuid?: string) => Promise<void>
   /** 回傳本機鏡像是否有這筆並已更新；false 代表沒有寫入任何東西（呼叫端不可顯示已排隊） */
   updateOffline: (clientUuid: string, input: OfflineBodyMetricInput) => Promise<boolean>
   deleteOffline: (clientUuid: string) => Promise<boolean>
@@ -44,8 +44,11 @@ export function useBodyMetricSync(): UseBodyMetricSyncReturn {
     profileSnapshot.value = userUuid ? await readProfileSnapshot(userUuid) : null
   }
 
-  const createOffline = async (input: OfflineBodyMetricInput): Promise<void> => {
-    await createDraft(input, profileSnapshot.value)
+  const createOffline = async (
+    input: OfflineBodyMetricInput,
+    clientUuid?: string,
+  ): Promise<void> => {
+    await createDraft(input, profileSnapshot.value, clientUuid)
     await base.refreshDrafts()
   }
 

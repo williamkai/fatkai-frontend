@@ -61,6 +61,7 @@ const { stats, unitCells } = usePersonLifeStats(personLifeInput, granularity)
 // ── 人生目標清單（先於格子區塊宣告，因為要標記到格子上） ─────────
 const {
   goals,
+  fetchGoals,
   total: goalsTotal,
   isLoading: isGoalsLoading,
   isSaving: isGoalSaving,
@@ -179,7 +180,7 @@ async function handlePersonSubmit(
 }
 
 async function handleDeletePerson(person: LifeCalculatorPerson): Promise<void> {
-  await deletePerson(person)
+  if (await deletePerson(person)) await fetchGoals()
 }
 
 // ── 人生目標表單 ─────────────────────────────────────────────

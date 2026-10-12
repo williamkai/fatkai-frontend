@@ -14,9 +14,7 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <div
-    class="flex justify-end gap-2 transition-opacity duration-200 opacity-100 md:opacity-0 md:group-hover:opacity-100"
-  >
+  <div class="flex justify-end gap-2 transition-opacity duration-200 opacity-100">
     <button
       type="button"
       aria-label="編輯"

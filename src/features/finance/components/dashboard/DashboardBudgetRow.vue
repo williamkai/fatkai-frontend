@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computeProgressPercent } from '../../utils/progressPercent'
 import type { BudgetSummaryRead } from '../../types'
 import { formatFinanceCurrency } from '../../utils/formatFinanceAmount'
 
@@ -8,7 +9,7 @@ defineProps<{
 
 const { maskAmount } = useFinancePrivacy()
 
-const getProgressColor = (summary: BudgetSummaryRead) => {
+const getProgressColor = (summary: BudgetSummaryRead): string => {
   if (summary.is_over_total) return '#ef4444'
   const pct = summary.total_limit
     ? (Number(summary.total_spent) / Number(summary.total_limit)) * 100
@@ -17,12 +18,9 @@ const getProgressColor = (summary: BudgetSummaryRead) => {
   return '#10b981'
 }
 
-const getPercentage = (summary: BudgetSummaryRead) => {
+const getPercentage = (summary: BudgetSummaryRead): number => {
   if (!summary.total_limit) return 0
-  return Math.min(
-    Math.round((Number(summary.total_spent) / Number(summary.total_limit)) * 100),
-    100,
-  )
+  return computeProgressPercent(Number(summary.total_spent), Number(summary.total_limit))
 }
 </script>
 

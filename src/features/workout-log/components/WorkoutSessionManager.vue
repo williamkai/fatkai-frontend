@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatDateLocal, todayTpeYmd } from '@/core/utils/date'
+import { formatUtcIsoToTpeHms, toTpeCalendarDateYmd, todayTpeYmd } from '@/core/utils/date'
 
 import type { WorkoutDraft } from '@/features/coaching/types'
 import type { ExerciseItem } from '@/features/exercise-library/types'
@@ -95,12 +95,11 @@ watch(
         stopTimer()
         void loadFromLog(props.editData)
 
-        const start = new Date(props.editData.start_time)
-        const end = props.editData.end_time ? new Date(props.editData.end_time) : new Date()
-
-        manualDate.value = formatDateLocal(start)
-        manualStartTime.value = start.toTimeString().slice(0, 5)
-        manualEndTime.value = end.toTimeString().slice(0, 5)
+        manualDate.value = toTpeCalendarDateYmd(props.editData.start_time)
+        manualStartTime.value = formatUtcIsoToTpeHms(props.editData.start_time)
+        manualEndTime.value = props.editData.end_time
+          ? formatUtcIsoToTpeHms(props.editData.end_time)
+          : ''
       } else {
         resetSession()
         title.value = props.defaultTitle || '日常訓練'
@@ -132,10 +131,10 @@ const toggleMode = (): void => {
     stopTimer()
     mode.value = 'manual'
     const now = new Date()
-    manualDate.value = formatDateLocal(now)
+    manualDate.value = todayTpeYmd()
     const start = liveStartTime.value || now
-    manualStartTime.value = start.toTimeString().slice(0, 5)
-    manualEndTime.value = now.toTimeString().slice(0, 5)
+    manualStartTime.value = formatUtcIsoToTpeHms(start.toISOString())
+    manualEndTime.value = formatUtcIsoToTpeHms(now.toISOString())
   } else if (mode.value === 'manual') {
     mode.value = 'live'
     liveStartTime.value = new Date()

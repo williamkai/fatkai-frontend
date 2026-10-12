@@ -56,6 +56,14 @@ function createGoal(overrides: Partial<GoalItem> = {}): GoalItem {
 }
 
 describe('accountHierarchy', () => {
+  it('加總小數餘額後維持兩位金額精度', () => {
+    const accounts = [
+      createAccount({ family_balance: 0.1 }),
+      createAccount({ id: 2, family_balance: 0.2 }),
+    ]
+    expect(sumFamilyBalancesByNature(accounts, 'asset')).toBe(0.3)
+  })
+
   it('記帳下拉保留可記帳的父帳與子帳，排除關閉帳戶', () => {
     const accounts = [
       createAccount({ id: 1, name: '台新銀行', is_leaf: false }),

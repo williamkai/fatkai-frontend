@@ -11,7 +11,7 @@ import {
 } from './usePublicNoteDetailPageFlow'
 
 const mocks = vi.hoisted(() => ({
-  extractFromMarkdown: vi.fn(),
+  setRenderedHeadings: vi.fn(),
   getPublicNote: vi.fn(),
   push: vi.fn(),
   route: {
@@ -82,7 +82,7 @@ describe('usePublicNoteDetailPageFlow', () => {
     }
     mocks.usePublicNote.mockReturnValue(usePublicNoteState)
     mocks.useNoteMarkdownToc.mockReturnValue({
-      extractFromMarkdown: mocks.extractFromMarkdown,
+      setRenderedHeadings: mocks.setRenderedHeadings,
       scrollToHeading: mocks.scrollToHeading,
       toc: ref([]),
     })
@@ -97,7 +97,7 @@ describe('usePublicNoteDetailPageFlow', () => {
 
     expect(mocks.getPublicNote).toHaveBeenCalledWith(12)
     expect(state.note.value).toEqual(note)
-    expect(mocks.extractFromMarkdown).toHaveBeenCalledWith(note.content)
+    expect(mocks.setRenderedHeadings).not.toHaveBeenCalled()
     expect(mocks.push).not.toHaveBeenCalled()
     unmount()
   })
@@ -138,7 +138,7 @@ describe('usePublicNoteDetailPageFlow', () => {
     await flushPromises()
 
     expect(state.note.value).toMatchObject({ id: 13, title: '最新公開筆記' })
-    expect(mocks.extractFromMarkdown).toHaveBeenCalledTimes(1)
+    expect(mocks.setRenderedHeadings).not.toHaveBeenCalled()
     unmount()
   })
 

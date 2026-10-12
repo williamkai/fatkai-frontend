@@ -22,7 +22,14 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
-  const targetUrl = event.notification.data && event.notification.data.url ? event.notification.data.url : '/'
+  const rawTarget = event.notification.data && event.notification.data.url ? event.notification.data.url : '/'
+  let targetUrl = new URL('/', self.location.origin).href
+  try {
+    const parsed = new URL(rawTarget, self.location.origin)
+    if (parsed.origin === self.location.origin) targetUrl = parsed.href
+  } catch {
+    // 通知內容的網址無效時，安全退回本站首頁。
+  }
   // 用完整 URL 建構、比對 pathname 是否精確相等，避免 /chat/1 誤判成 /chat/10 已經開著（字串
   // includes() 會有子字串誤判問題）。
   const targetPath = new URL(targetUrl, self.location.origin).pathname

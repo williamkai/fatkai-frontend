@@ -60,7 +60,7 @@ const expenseDonutColors = computed((): string[] =>
 
 const expenseCenterFormatter = computed(() => {
   void amountHidden.value
-  const total = expenseDonutSeries.value.reduce((a, b) => a + b, 0)
+  const total = monthlyReport.value?.total_expense ?? 0
   return () => maskAmount(formatFinanceCurrency('$', total))
 })
 
@@ -78,7 +78,7 @@ const incomeDonutColors = computed((): string[] =>
 )
 const incomeCenterFormatter = computed(() => {
   void amountHidden.value
-  const total = incomeDonutSeries.value.reduce((a, b) => a + b, 0)
+  const total = monthlyReport.value?.total_income ?? 0
   return () => maskAmount(formatFinanceCurrency('$', total))
 })
 

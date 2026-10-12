@@ -40,7 +40,7 @@ export const handleError = (error: AxiosError<ApiResponse>): boolean => {
     return false
   }
 
-  console.warn(`[API Error] ${status} | ${backendCode}`, data)
+  console.warn(`[API Error] ${status} | ${backendCode}`)
 
   switch (backendCode) {
     case 'AUTH_ACCESS_DENIED':

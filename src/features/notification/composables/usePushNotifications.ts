@@ -42,8 +42,12 @@ function reportUnexpectedError(error: unknown, fallbackMessage: string): void {
  *  超過會被 schema 驗證以 422 擋下；user_agent 只是辨識裝置用的附註，截斷不影響推播 */
 const PUSH_USER_AGENT_MAX_LENGTH = 255
 
-export function usePushNotifications(): UsePushNotificationsReturn {
-  const isSupported = ref(false)
+export function usePushNotifications(
+  options: { refreshOnMount?: boolean } = {},
+): UsePushNotificationsReturn {
+  const isSupported = ref(
+    'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window,
+  )
   const isSubscribed = ref(false)
   const isLoading = ref(false)
   const permission = ref<NotificationPermission>('default')
@@ -184,14 +188,15 @@ export function usePushNotifications(): UsePushNotificationsReturn {
     }
   }
 
-  onMounted(() => {
-    isSupported.value =
-      'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window
-    refreshState().catch((error: unknown) => {
-      // 無法取得目前訂閱狀態（例如 service worker 尚未就緒）：維持預設未訂閱，使用者仍可手動操作
-      console.warn('[usePushNotifications] 讀取目前推播訂閱狀態失敗', error)
+  if (options.refreshOnMount !== false)
+    onMounted(() => {
+      isSupported.value =
+        'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window
+      refreshState().catch((error: unknown) => {
+        // 無法取得目前訂閱狀態（例如 service worker 尚未就緒）：維持預設未訂閱，使用者仍可手動操作
+        console.warn('[usePushNotifications] 讀取目前推播訂閱狀態失敗', error)
+      })
     })
-  })
 
   return { isSupported, isSubscribed, isLoading, permission, enable, disable }
 }

@@ -22,6 +22,8 @@ describe('BaseImagePickField', () => {
     const wrapper = mountField({ modelValue: null })
     const file = new File(['x'], 'a.png', { type: 'image/png' })
     const input = wrapper.get('input[type="file"]')
+    expect(input.attributes('tabindex')).toBe('-1')
+    expect(input.attributes('aria-hidden')).toBe('true')
     Object.defineProperty(input.element, 'files', { value: [file] })
 
     await input.trigger('change')

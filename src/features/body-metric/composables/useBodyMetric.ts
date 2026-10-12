@@ -4,7 +4,7 @@ import { HISTORY_RANGE_MAX_ITEMS, HISTORY_RANGE_PAGE_SIZE } from '@/core/utils/p
 import { isServerUnreachable } from '@/core/http/errors'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { confirmAndDelete } from '@/core/ui/confirmDelete'
-import { formatDateLocal } from '@/core/utils/date'
+import { todayTpeYmd } from '@/core/utils/date'
 import { fetchPaginatedRange } from '@/core/utils/paginatedFetch'
 import { useServerAvailabilityStore } from '@/stores/serverAvailability'
 import { bodyMetricAPI } from '../api'
@@ -65,12 +65,12 @@ export function useBodyMetric(options?: UseBodyMetricOptions): UseBodyMetricRetu
   const isRangeIncomplete = ref(false)
 
   const queryParams = reactive<{ start_date: string; end_date: string }>({
-    start_date: formatDateLocal(),
-    end_date: formatDateLocal(),
+    start_date: todayTpeYmd(),
+    end_date: todayTpeYmd(),
   })
   const latestItem = ref<BodyMetricItem | null>(null)
   const queryLatestParams = reactive<BodyMetricLatestParams>({
-    as_of_date: formatDateLocal(),
+    as_of_date: todayTpeYmd(),
   })
 
   const listGuard = useAsyncGuard()

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import type { FormInstance, FormRules } from 'element-plus'
+import type { FormInstance } from 'element-plus'
+import { createRegistrationRules } from '../utils/registrationRules'
 import TurnstileField from '../components/TurnstileField.vue'
 
 const { isLoading, registerForm, turnstileToken, submitRegister } = useRegistrationFlow()
@@ -7,42 +8,7 @@ const { isLoading, registerForm, turnstileToken, submitRegister } = useRegistrat
 const formRef = ref<FormInstance>()
 const turnstileFieldRef = ref<InstanceType<typeof TurnstileField> | null>(null)
 
-const rules = reactive<FormRules>({
-  username: [{ required: true, message: '請輸入帳號', trigger: 'blur' }],
-  email: [
-    { required: true, message: '請輸入 Email', trigger: 'blur' },
-    { type: 'email', message: '請輸入有效的 Email 格式', trigger: ['blur', 'change'] },
-  ],
-  password: [
-    { required: true, message: '請輸入密碼', trigger: 'blur' },
-    { min: 8, message: '密碼長度至少需要 8 個字元', trigger: 'blur' },
-    {
-      validator: (_rule: unknown, value: string, callback: (e?: Error) => void) => {
-        if (!value) return callback()
-        if (!/[A-Z]/.test(value)) return callback(new Error('密碼需包含至少一個大寫字母'))
-        if (!/[a-z]/.test(value)) return callback(new Error('密碼需包含至少一個小寫字母'))
-        if (!/[0-9]/.test(value)) return callback(new Error('密碼需包含至少一個數字'))
-        callback()
-      },
-      trigger: 'blur',
-    },
-  ],
-  confirmPassword: [
-    {
-      required: true,
-      trigger: 'blur',
-      validator: (_rule, value, callback) => {
-        if (value === '') {
-          callback(new Error('請再次輸入密碼'))
-        } else if (value !== registerForm.password) {
-          callback(new Error('兩次輸入的密碼不一致！'))
-        } else {
-          callback()
-        }
-      },
-    },
-  ],
-})
+const rules = createRegistrationRules(() => registerForm.password)
 
 const handleSubmit = (): void => {
   void submitRegister(formRef.value, () => turnstileFieldRef.value?.reset())
@@ -79,6 +45,7 @@ const handleSubmit = (): void => {
               id="register-username"
               v-model="registerForm.username"
               name="username"
+              :maxlength="50"
               size="large"
               placeholder="請輸入欲建立的帳號"
               autocomplete="username"
@@ -102,6 +69,7 @@ const handleSubmit = (): void => {
               id="register-email"
               v-model="registerForm.email"
               name="email"
+              :maxlength="100"
               size="large"
               placeholder="example@email.com"
               autocomplete="email"

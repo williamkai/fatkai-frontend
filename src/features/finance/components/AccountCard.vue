@@ -48,7 +48,7 @@ const availableCredit = computed((): number | null => {
     "
   >
     <BaseCardActions
-      class="absolute top-3 right-3 opacity-0 group-hover:opacity-100 transition-opacity"
+      class="absolute top-3 right-3 transition-opacity"
       @edit="emit('edit', account)"
       @delete="emit('close', account)"
     />

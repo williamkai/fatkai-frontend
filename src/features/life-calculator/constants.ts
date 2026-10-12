@@ -64,3 +64,6 @@ export const LIFE_GOAL_STATUS_OPTIONS: {
   { value: 'in_progress', label: '進行中', tagType: 'warning' },
   { value: 'done', label: '已完成', tagType: 'success' },
 ]
+
+/** 對齊後端 PostgreSQL int32 的量化欄位上限。 */
+export const LIFE_GOAL_QUANTITY_MAX = 2_147_483_647

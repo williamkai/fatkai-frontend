@@ -53,8 +53,8 @@ export interface UseWorkoutLogReturn {
   fetchWorkoutLogs: () => Promise<void>
   navigateDate: (direction: -1 | 1) => void
   createLog: (data: CreateWorkoutLogData) => Promise<boolean>
-  updateLog: (id: number, data: UpdateWorkoutLogData) => Promise<boolean>
-  deleteLog: (id: number) => Promise<boolean>
+  updateLog: (id: number, data: UpdateWorkoutLogData, clientUuid?: string) => Promise<boolean>
+  deleteLog: (id: number, clientUuid?: string) => Promise<boolean>
   isSessionManagerOpen: Ref<boolean>
   isSubmitting: Ref<boolean>
   editingLog: Ref<WorkoutLogItem | null>
@@ -348,11 +348,14 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
     }
   }
 
-  /** WorkoutLogItem.id 是本機合成負數 id 時，反查回 clientUuid */
-  async function resolveSessionClientUuid(id: number): Promise<string | null> {
+  /** 以穩定 clientUuid 優先定位；背景同步取得 serverId 後，舊合成 id 仍是同一列的別名。 */
+  async function resolveSessionClientUuid(id: number, clientUuid?: string): Promise<string | null> {
     return (
-      mirrorRecords.value.find((r) => (r.serverId ?? localIdFromClientUuid(r.clientUuid)) === id)
-        ?.clientUuid ?? null
+      mirrorRecords.value.find((record) =>
+        clientUuid
+          ? record.clientUuid === clientUuid
+          : record.serverId === id || localIdFromClientUuid(record.clientUuid) === id,
+      )?.clientUuid ?? null
     )
   }
 
@@ -421,8 +424,12 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
   }
 
   /** 離線分支與「線上直送失敗時降級」共用 */
-  const updateLocalDraft = async (id: number, data: UpdateWorkoutLogData): Promise<boolean> => {
-    const clientUuid = await resolveSessionClientUuid(id)
+  const updateLocalDraft = async (
+    id: number,
+    data: UpdateWorkoutLogData,
+    identity?: string,
+  ): Promise<boolean> => {
+    const clientUuid = await resolveSessionClientUuid(id, identity)
     const existing = clientUuid
       ? mirrorRecords.value.find((r) => r.clientUuid === clientUuid)
       : undefined
@@ -451,11 +458,15 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
     return true
   }
 
-  const updateLog = async (id: number, data: UpdateWorkoutLogData): Promise<boolean> => {
+  const updateLog = async (
+    id: number,
+    data: UpdateWorkoutLogData,
+    clientUuid?: string,
+  ): Promise<boolean> => {
     const neverSynced = id < 0
 
     if (!workoutSync.shouldUseOnlinePath.value || neverSynced) {
-      const ok = await updateLocalDraft(id, data)
+      const ok = await updateLocalDraft(id, data, clientUuid)
       if (ok) ElMessage.success('訓練紀錄已更新（本機儲存，未同步）')
       return ok
     }
@@ -479,7 +490,7 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
 
       // 請求送出前領版本憑證：回應比使用者後續操作晚到時不會蓋掉較新的狀態（M-003、M-014）
       const mutation = shouldUseLocalMirror.value
-        ? await beginOnlineMutation(mirrorTable, await resolveSessionClientUuid(id))
+        ? await beginOnlineMutation(mirrorTable, await resolveSessionClientUuid(id, clientUuid))
         : null
       const response = await workoutLogAPI.update(id, updatePayload)
       if (!response.result || !response.data) {
@@ -495,7 +506,7 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
     } catch (error) {
       if (isPwaStandalone.value && isServerUnreachable(error)) {
         serverAvailabilityStore.markServerUnavailable()
-        const ok = await updateLocalDraft(id, data)
+        const ok = await updateLocalDraft(id, data, clientUuid)
         if (ok) ElMessage.warning('目前連不上伺服器，已先存在本機，恢復連線後自動同步')
         return ok
       }
@@ -508,13 +519,13 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
     }
   }
 
-  const deleteLog = async (id: number): Promise<boolean> => {
+  const deleteLog = async (id: number, identity?: string): Promise<boolean> => {
     const neverSynced = id < 0
 
     if (!workoutSync.shouldUseOnlinePath.value || neverSynced) {
       return confirmAndDelete(
         async () => {
-          const clientUuid = await resolveSessionClientUuid(id)
+          const clientUuid = await resolveSessionClientUuid(id, identity)
           if (!clientUuid) return false
           await workoutSync.deleteOffline(clientUuid)
           return true
@@ -542,7 +553,7 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
         successMessage: '已刪除',
         afterSuccess: async () => {
           if (shouldUseLocalMirror.value) {
-            const clientUuid = await resolveSessionClientUuid(id)
+            const clientUuid = await resolveSessionClientUuid(id, identity)
             if (clientUuid) await removeRecord(clientUuid)
           }
           await fetchWorkoutLogs()
@@ -550,7 +561,7 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
         onError: async (err) => {
           if (isPwaStandalone.value && isServerUnreachable(err)) {
             serverAvailabilityStore.markServerUnavailable()
-            const clientUuid = await resolveSessionClientUuid(id)
+            const clientUuid = await resolveSessionClientUuid(id, identity)
             if (clientUuid) {
               await workoutSync.deleteOffline(clientUuid)
               ElMessage.warning('目前連不上伺服器，已排入待同步刪除')
@@ -571,7 +582,7 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
 
   const startWorkout = (): void => {
     editingLog.value = null
-    targetDate.value = formatDateLocal()
+    targetDate.value = todayTpeYmd()
     defaultTitle.value = '日常訓練'
     isSessionManagerOpen.value = true
   }
@@ -610,7 +621,7 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
     try {
       let isSuccess = false
       if (editingLog.value) {
-        isSuccess = await updateLog(editingLog.value.id, data)
+        isSuccess = await updateLog(editingLog.value.id, data, editingLog.value.client_uuid)
       } else {
         pendingCreateClientUuid ??= crypto.randomUUID()
         isSuccess = await createLog({ ...data, client_uuid: pendingCreateClientUuid })

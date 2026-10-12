@@ -7,7 +7,7 @@
  * 改顯示簡單歡迎詞，交由頂部導覽列負責（見下方 lg:hidden／hidden lg:flex 兩塊）。
  */
 import { useHomeHubSections } from '../composables/useHomeHubSections'
-import { FALLBACK_NAV_ICON } from '@/config/navigation/menuConfig'
+import HomeHubLinkCard from './HomeHubLinkCard.vue'
 
 const authStore = useAuthStore()
 const links = useSiteFeatureMenu()
@@ -28,9 +28,6 @@ watch(
 const activeGroup = computed(
   () => groups.value.find((group) => group.name === activeGroupName.value) ?? null,
 )
-
-const cardClass =
-  'flex flex-col gap-3 rounded-3xl bg-linear-to-br from-indigo-50 to-white p-5 shadow-sm ring-1 ring-black/[0.04] transition-transform hover:-translate-y-0.5 dark:from-indigo-950/40 dark:to-zinc-900 dark:ring-white/[0.06]'
 
 const tabClass = (active: boolean): string =>
   [
@@ -54,18 +51,7 @@ const tabClass = (active: boolean): string =>
       v-if="flatLinks.length > 0 && groups.length === 0"
       class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 lg:hidden"
     >
-      <RouterLink v-for="item in flatLinks" :key="item.path" :to="item.path" :class="cardClass">
-        <img
-          :src="item.icon ?? FALLBACK_NAV_ICON"
-          class="h-8 w-8 text-indigo-600 dark:text-indigo-400"
-        />
-        <div>
-          <p class="text-base font-extrabold text-gray-900 dark:text-white">{{ item.name }}</p>
-          <p v-if="item.subtitle" class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-            {{ item.subtitle }}
-          </p>
-        </div>
-      </RouterLink>
+      <HomeHubLinkCard v-for="item in flatLinks" :key="item.path" :item="item" />
     </div>
 
     <template v-if="groups.length > 0">
@@ -75,6 +61,7 @@ const tabClass = (active: boolean): string =>
           :key="group.name"
           type="button"
           :class="tabClass(group.name === activeGroupName)"
+          :aria-pressed="group.name === activeGroupName"
           @click="activeGroupName = group.name"
         >
           {{ group.name }}
@@ -85,23 +72,7 @@ const tabClass = (active: boolean): string =>
         v-if="activeGroup"
         class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 lg:hidden"
       >
-        <RouterLink
-          v-for="item in activeGroup.children"
-          :key="item.path"
-          :to="item.path"
-          :class="cardClass"
-        >
-          <img
-            :src="item.icon ?? FALLBACK_NAV_ICON"
-            class="h-8 w-8 text-indigo-600 dark:text-indigo-400"
-          />
-          <div>
-            <p class="text-base font-extrabold text-gray-900 dark:text-white">{{ item.name }}</p>
-            <p v-if="item.subtitle" class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-              {{ item.subtitle }}
-            </p>
-          </div>
-        </RouterLink>
+        <HomeHubLinkCard v-for="item in activeGroup.children" :key="item.path" :item="item" />
       </div>
     </template>
   </div>

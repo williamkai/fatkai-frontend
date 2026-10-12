@@ -48,6 +48,7 @@ function createState(): UsePublicNoteDetailPageFlowReturn {
   return {
     goBack: mocks.goBack,
     handleTocJump: mocks.handleTocJump,
+    setRenderedHeadings: vi.fn(),
     isLoading: ref(false),
     note: ref(createPublicNoteRead()),
     toc: ref([{ level: 2, text: '公開標題' }]),

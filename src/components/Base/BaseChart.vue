@@ -10,6 +10,7 @@ const props = withDefaults(
   defineProps<{
     type?: 'line' | 'area' | 'bar' | 'radar' | 'heatmap' | 'rangeArea'
     height?: string | number
+    ariaLabel?: string
     series: ApexOptions['series']
     categories?: string[] | number[]
     options?: ApexOptions
@@ -204,7 +205,7 @@ const finalOptions = computed<ApexOptions>(() => {
 </script>
 
 <template>
-  <div class="w-full">
+  <div class="w-full" role="img" :aria-label="ariaLabel ?? '資料圖表'">
     <VueApexCharts
       :key="String(themeStore.isDark)"
       :type="type"

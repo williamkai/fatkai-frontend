@@ -20,11 +20,6 @@ const fmtKg = (val: number): string => `${val > 0 ? '+' : ''}${val.toFixed(2)}`
 /** 延伸區攝取未知時後端不給投影（null），畫面顯示破折號而不是編造「體重不變」 */
 const fmtKgNullable = (val: number | null): string => (val === null ? '—' : `${fmtKg(val)} kg`)
 
-const fmtKgOptional = (val: number | null): string => {
-  if (val === null) return '—'
-  return `${fmtKg(val)} kg`
-}
-
 const showProjectedEnd = computed(() => props.weight.last_body_date < props.effectiveEndDate)
 
 const projectedEndText = computed(() => props.weight.projected_weight_kg?.toFixed(2) ?? null)
@@ -77,7 +72,7 @@ const projectedEndText = computed(() => props.weight.projected_weight_kg?.toFixe
         <div>
           <p :class="INSIGHTS_LABEL_CLASS">理論變化</p>
           <p :class="[INSIGHTS_METRIC_CLASS, 'text-indigo-600 dark:text-indigo-400']">
-            {{ fmtKgOptional(estimatedChangeKg) }}
+            {{ fmtKgNullable(estimatedChangeKg) }}
           </p>
         </div>
       </div>

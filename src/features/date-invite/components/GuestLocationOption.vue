@@ -13,6 +13,7 @@ defineProps<{
       v-if="option.location.image_url"
       :src="option.location.image_url"
       alt=""
+      referrerpolicy="no-referrer"
       class="h-14 w-14 rounded-lg object-cover border border-gray-200 dark:border-zinc-700 shrink-0"
     />
     <div class="min-w-0 flex-1">

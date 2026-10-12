@@ -236,6 +236,7 @@ describe('useAnalyticsWorkout', () => {
 
     expect(state.metadata.value).toEqual(createWorkoutMetadata())
     expect(state.dashboard.value).toBeNull()
+    expect(state.hasError.value).toBe(true)
     expect(state.isLoading.value).toBe(false)
     expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(
       dashboardError,

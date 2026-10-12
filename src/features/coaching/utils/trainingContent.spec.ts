@@ -61,7 +61,7 @@ describe('toEditableContent', () => {
     expect(toContentInput(content).sets?.[0]).not.toHaveProperty('exercise_image_url')
   })
 
-  it('依第一次出現順序把同一動作的組數歸在一起，並依 set_order 排序', () => {
+  it('依 set_order 排序，只合併相鄰的同一動作', () => {
     const content = toEditableContent({
       title: '推',
       note: null,
@@ -72,8 +72,9 @@ describe('toEditableContent', () => {
       ],
     })
     expect(content.title).toBe('推')
-    expect(content.exercises.map((e) => e.exercise_id)).toEqual([10, 11])
-    expect(content.exercises[0]?.sets.map((s) => s.reps)).toEqual([8, 6])
+    expect(content.exercises.map((e) => e.exercise_id)).toEqual([10, 11, 10])
+    expect(content.exercises[0]?.sets.map((s) => s.reps)).toEqual([8])
+    expect(content.exercises[2]?.sets.map((s) => s.reps)).toEqual([6])
   })
 
   it('動作已被刪除時標示 unavailable', () => {
@@ -102,8 +103,8 @@ describe('toContentInput', () => {
     const input = toContentInput(content)
     expect(input.title).toBeNull()
     expect(input.note).toBeNull()
-    // 同動作歸組後攤平：10, 10, 11
-    expect(input.sets?.map((s) => s.exercise_id)).toEqual([10, 10, 11])
+    // N32：A、B、A 儲存後仍保持原始組順序
+    expect(input.sets?.map((s) => s.exercise_id)).toEqual([10, 11, 10])
   })
 
   it('組備註去除空白，空字串送 null', () => {

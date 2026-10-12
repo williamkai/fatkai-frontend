@@ -34,3 +34,42 @@ export function roundHalfUp(value: number, places = 2): number {
   const padded = roundedText.padStart(places + 1, '0')
   return Number(`${sign}${padded.slice(0, -places)}.${padded.slice(-places)}`)
 }
+
+/** number 的最短十進位表示轉成整數係數與小數位數，含科學記號。 */
+function decimalParts(value: number): { digits: bigint; places: number } {
+  const [coefficient = '0', exponent = '0'] = Math.abs(value).toString().split('e')
+  const [integer = '0', fraction = ''] = coefficient.split('.')
+  return { digits: BigInt(`${integer}${fraction}`), places: fraction.length - Number(exponent) }
+}
+
+/** 先做精確十進位乘除再 HALF_UP；不先產生浮點乘積或份數比例。 */
+export function multiplyDivideRoundHalfUp(
+  value: number,
+  multiplier: number,
+  divisor: number,
+  places = 2,
+): number {
+  if (
+    ![value, multiplier, divisor].every(Number.isFinite) ||
+    divisor === 0 ||
+    !Number.isInteger(places)
+  ) {
+    throw new RangeError('十進位運算需要有限數值、非零除數與整數小數位數')
+  }
+  const left = decimalParts(value)
+  const right = decimalParts(multiplier)
+  const denominator = decimalParts(divisor)
+  const shift = places + denominator.places - left.places - right.places
+  const numerator = left.digits * right.digits * (shift >= 0 ? 10n ** BigInt(shift) : 1n)
+  const denominatorDigits = denominator.digits * (shift < 0 ? 10n ** BigInt(-shift) : 1n)
+  const quotient = numerator / denominatorDigits
+  const remainder = numerator % denominatorDigits
+  const rounded = quotient + (remainder * 2n >= denominatorDigits ? 1n : 0n)
+  const negative = Math.sign(value) * Math.sign(multiplier) * Math.sign(divisor) < 0
+  return Number(`${negative ? '-' : ''}${rounded}e${-places}`)
+}
+
+/** 小數乘小數後四捨五入，對齊後端 Decimal 乘法。 */
+export function multiplyRoundHalfUp(value: number, multiplier: number, places = 2): number {
+  return multiplyDivideRoundHalfUp(value, multiplier, 1, places)
+}

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { WORKOUT_REPS_MAX } from '../constants'
 import { WORKOUT_INPUT } from '@/config/inputPrecision'
 import { isIconImageUrlString } from '@/core/utils/iconDisplay'
 import { resolveApiUrl } from '@/core/utils/url'
@@ -118,6 +119,7 @@ const triggerRest = (set: SessionSet): void => {
                 v-model="set.weight"
                 :aria-label="`${exercise.name || '動作'}第 ${idx + 1} 組重量`"
                 :min="0"
+                :value-on-clear="0"
                 v-bind="WORKOUT_INPUT.weight"
                 :controls="false"
                 class="w-full! workout-set-input"
@@ -131,6 +133,8 @@ const triggerRest = (set: SessionSet): void => {
                 type="number"
                 :aria-label="`${exercise.name || '動作'}第 ${idx + 1} 組次數`"
                 min="1"
+                step="1"
+                :max="WORKOUT_REPS_MAX"
                 class="w-full text-center bg-gray-50 dark:bg-zinc-800 rounded-lg py-1.5 font-bold text-gray-800 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white dark:focus:bg-zinc-900 transition-all placeholder-gray-300"
                 placeholder="1"
               />

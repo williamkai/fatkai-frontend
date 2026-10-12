@@ -57,6 +57,8 @@ function onFileChange(event: Event): void {
       type="file"
       accept="image/jpeg,image/png,image/gif,image/webp"
       class="sr-only"
+      tabindex="-1"
+      aria-hidden="true"
       @change="onFileChange"
     />
     <button
@@ -83,7 +85,7 @@ function onFileChange(event: Event): void {
           移除
         </button>
       </template>
-      <p v-else class="text-gray-400">{{ hint }}</p>
+      <p v-else class="text-gray-500 dark:text-gray-400">{{ hint }}</p>
     </div>
   </div>
 </template>

@@ -2,7 +2,7 @@
 import { useResponsiveDatePickerPlacement } from '@/composables/useResponsiveDatePickerPlacement'
 import { BODY_METRIC_INPUT } from '@/config/inputPrecision'
 import type { ProfileSnapshotRecord } from '@/offline/storage/db'
-import { formatDateLocal } from '@/core/utils/date'
+import { todayTpeYmd } from '@/core/utils/date'
 
 import { ActivityLevel } from '@/features/body-metric/types'
 import { calculateOfflineBmr } from '../offline/bmrCalculator'
@@ -64,7 +64,7 @@ const initForm = (data?: BodyMetricItem | null) => {
   } else {
     // 新增模式 → 用父層日期（沒有才 fallback 今天），其餘欄位帶入最新一筆（LOCF）供直接調整，
     // 減少每次都要重填身高／活動量；沒有歷史資料（第一次填寫）才會是空值。
-    form.record_date = props.defaultDate || formatDateLocal()
+    form.record_date = props.defaultDate || todayTpeYmd()
     form.weight = props.latestItem?.weight ?? 0
     form.height = props.latestItem?.height ?? null
     form.body_fat = props.latestItem?.body_fat ?? null
@@ -111,7 +111,7 @@ const offlinePreview = computed(() => {
     weight: form.weight,
     height: form.height ?? null,
     activityLevel: form.activity_level ?? null,
-    recordDate: form.record_date || formatDateLocal(),
+    recordDate: form.record_date || todayTpeYmd(),
     gender: props.profileSnapshot?.gender ?? null,
     birthday: props.profileSnapshot?.birthday ?? null,
     calorieOffset: props.profileSnapshot?.calorieOffset ?? null,

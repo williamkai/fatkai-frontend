@@ -3,6 +3,8 @@ import {
   addDaysToYmd,
   clampYmdRangeOnChange,
   encodeDateToApiIsoUtc,
+  encodeTpeYmdAndTimeToApiIsoUtc,
+  formatUtcIsoToTpeHms,
   encodeLocalYmdAndTimeToApiIsoUtc,
   formatDateLocal,
   formatTimeLocal,
@@ -128,6 +130,17 @@ describe('todayTpeYmd', () => {
 
     expect(formatDateLocal(new Date())).toBe('2026-08-31')
     expect(todayTpeYmd()).toBe('2026-09-01')
+  })
+
+  it('S27：跨裝置時區仍以台北鐘面編碼，保留秒數且拒絕錯誤曆日', () => {
+    vi.stubEnv('TZ', 'America/Los_Angeles')
+    expect(formatUtcIsoToTpeHms('2026-09-01T02:03:04Z')).toBe('10:03:04')
+    expect(encodeTpeYmdAndTimeToApiIsoUtc('2026-09-01', '10:03:04')).toBe(
+      '2026-09-01T02:03:04.000Z',
+    )
+    expect(encodeTpeYmdAndTimeToApiIsoUtc('2026-09-01', '10:03')).toBe('2026-09-01T02:03:00.000Z')
+    expect(() => encodeTpeYmdAndTimeToApiIsoUtc('2026-02-30', '10:00')).toThrow()
+    expect(() => encodeTpeYmdAndTimeToApiIsoUtc('2026-09-01', '24:00')).toThrow()
   })
 
   it('台北跨日邊界：UTC 15:59 仍是當日，16:00 進入隔日', () => {

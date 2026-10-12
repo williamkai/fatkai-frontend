@@ -10,7 +10,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/chat/:roomId',
     name: 'ChatRoomDetail',
-    component: () => import('./views/ChatRoomView.vue'),
+    component: () => import('./views/ChatRoomRouteView.vue'),
     meta: { title: '聊天室', requiresAuth: true },
   },
 ]

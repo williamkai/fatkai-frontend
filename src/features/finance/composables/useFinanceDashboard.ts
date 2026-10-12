@@ -1,3 +1,4 @@
+import { roundHalfUp } from '@/core/utils/numeric'
 import { toTpeCalendarDateYmd } from '@/core/utils/date'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { financeDashboardAPI } from '../api'
@@ -104,10 +105,10 @@ async function buildLocalDashboard(): Promise<FinanceDashboard> {
   )
 
   return {
-    net_worth: netWorth,
-    monthly_income: monthlyIncome,
-    monthly_expense: monthlyExpense,
-    monthly_balance: monthlyIncome - monthlyExpense,
+    net_worth: roundHalfUp(netWorth, 2),
+    monthly_income: roundHalfUp(monthlyIncome, 2),
+    monthly_expense: roundHalfUp(monthlyExpense, 2),
+    monthly_balance: roundHalfUp(monthlyIncome - monthlyExpense, 2),
     accounts: accounts.map((account) => mirrorAccountToItem(account, accounts)),
     recent_transactions: recentTransactions,
     active_budgets: activeBudgets,

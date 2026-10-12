@@ -932,6 +932,22 @@ describe('useWorkoutLog（本機優先分支：shouldUseLocalMirror = true）', 
     unmount()
   })
 
+  it('S24：編輯期間背景同步取得 serverId，舊負數 id 仍能更新及刪除同一列', async () => {
+    await offlineDb.workoutSessionMirror.put(mirrorRow())
+    const { state, unmount } = mountWorkoutLog()
+    await waitUntil(() => state.logs.value.length > 0)
+    const log = state.logs.value[0]!
+    state.openEditSession(log)
+    await offlineDb.workoutSessionMirror.update('session-1', { serverId: 42, syncStatus: 'synced' })
+    await waitUntil(() => state.logs.value[0]?.id === 42)
+    await state.handleSessionSubmit(createPayload())
+    expect(mocks.updateOffline).toHaveBeenCalledWith('session-1', expect.any(Object))
+    expect(state.isSessionManagerOpen.value).toBe(false)
+    expect(await state.deleteLog(log.id)).toBe(true)
+    expect(mocks.deleteOffline).toHaveBeenCalledWith('session-1')
+    unmount()
+  })
+
   it('shouldUseLocalMirror 與 shouldUseOnlinePath 同時為 true：線上直送成功後直接把 API 回應寫入本機鏡像，不打 /sync', async () => {
     // PWA 安裝＋同步開啟＋有網路的最常見狀態：讀走本機鏡像，寫卻直送 API，兩者互相獨立。
     mocks.shouldUseOnlinePath.value = true

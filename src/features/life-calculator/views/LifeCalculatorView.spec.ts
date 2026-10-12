@@ -419,4 +419,17 @@ describe('LifeCalculatorView', () => {
     expect(wrapper.text()).not.toContain('已經歷')
     expect(wrapper.find('.overflow-x-auto').exists()).toBe(false)
   })
+  it.each([true, false])(
+    '刪除對象結果 %s：只在成功後重載目標以取得解除綁定的 person_id',
+    async (deleted) => {
+      mocks.deletePerson.mockResolvedValueOnce(deleted)
+      const wrapper = mountView()
+      await nextTick()
+      const button = wrapper.findAll('el-button').find((item) => item.text() === '刪除')
+      await button!.trigger('click')
+      await Promise.resolve()
+      expect(goalsState.fetchGoals).toHaveBeenCalledTimes(deleted ? 1 : 0)
+      wrapper.unmount()
+    },
+  )
 })

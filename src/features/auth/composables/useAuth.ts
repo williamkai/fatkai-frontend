@@ -28,7 +28,7 @@ export interface UseAuthReturn {
 
 export function useAuth(): UseAuthReturn {
   const isLoading = ref(false)
-  const pushNotifications = usePushNotifications()
+  const pushNotifications = usePushNotifications({ refreshOnMount: false })
 
   const login = async (data: LoginData) => {
     isLoading.value = true

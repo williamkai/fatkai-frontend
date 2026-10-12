@@ -7,7 +7,7 @@ import { useIsPwaStandalone } from '@/core/device/useIsPwaStandalone'
 import { useModuleSyncMode } from '@/offline/mode/useModuleSyncMode'
 import { confirmAndDelete } from '@/core/ui/confirmDelete'
 import { SystemModuleCode } from '@/core/types'
-import { formatDateLocal } from '@/core/utils/date'
+import { todayTpeYmd } from '@/core/utils/date'
 import type { BodyGoalType } from '@/features/user/types'
 import type {
   BodyMetricItem,
@@ -75,7 +75,7 @@ export function useBodyMetricPage(): UseBodyMetricPageReturn {
     SystemModuleCode.BODY_METRIC,
   )
 
-  const selectedDate = ref(formatDateLocal())
+  const selectedDate = ref(todayTpeYmd())
   const currentChartRange = ref({ start: '', end: '' })
 
   const handleChartRangeChange = async (range: { start: string; end: string }): Promise<void> => {
@@ -225,6 +225,9 @@ export function useBodyMetricPage(): UseBodyMetricPageReturn {
   const handleSubmit = async (data: CreateBodyMetricData | UpdateBodyMetricData): Promise<void> => {
     if (isFormSubmitting.value) return
     isFormSubmitting.value = true
+    const createClientUuid = editingItem.value
+      ? undefined
+      : (('client_uuid' in data ? data.client_uuid : undefined) ?? crypto.randomUUID())
     try {
       // 這筆從沒推送成功過（沒有伺服器 id）：伺服器上沒有對應資源可 PATCH，不管線上線下都只能先存本機。
       const neverSynced = editingItem.value?.id === NEVER_SYNCED_ID
@@ -246,7 +249,10 @@ export function useBodyMetricPage(): UseBodyMetricPageReturn {
             : null
         const savedItem = editingItem.value
           ? await historyCtx.updateMetric(editingItem.value.id, data, mutationOptions)
-          : await historyCtx.createMetric(data as CreateBodyMetricData, mutationOptions)
+          : await historyCtx.createMetric(
+              { ...data, client_uuid: createClientUuid } as CreateBodyMetricData,
+              mutationOptions,
+            )
 
         if (savedItem) {
           await applyOnlineWriteResult(savedItem, mutation)
@@ -268,7 +274,7 @@ export function useBodyMetricPage(): UseBodyMetricPageReturn {
               return
             }
           } else {
-            await syncCtx.createOffline(fallbackInput)
+            await syncCtx.createOffline(fallbackInput, createClientUuid)
           }
           ElMessage.warning('目前連不上伺服器，已先存在本機，恢復連線後自動同步')
           isDialogVisible.value = false
@@ -287,7 +293,7 @@ export function useBodyMetricPage(): UseBodyMetricPageReturn {
       if (editingClientUuid.value) {
         await syncCtx.updateOffline(editingClientUuid.value, offlineInput)
       } else {
-        await syncCtx.createOffline(offlineInput)
+        await syncCtx.createOffline(offlineInput, createClientUuid)
       }
       isDialogVisible.value = false
     } finally {

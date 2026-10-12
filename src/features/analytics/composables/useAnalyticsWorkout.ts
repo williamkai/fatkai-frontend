@@ -64,6 +64,7 @@ export interface UseAnalyticsWorkoutReturn {
   exerciseTrendCharts: ComputedRef<ExerciseTrendChartModel[]>
   summaryPartGroups: ComputedRef<SummaryPartGroup[]>
   minWeightThresholds: Ref<ExerciseThresholdMap>
+  hasError: ComputedRef<boolean>
   isLoading: ComputedRef<boolean>
   hasDashboardData: ComputedRef<boolean>
   selectedSummaryKey: Ref<string>
@@ -86,6 +87,9 @@ export function useAnalyticsWorkout(): UseAnalyticsWorkoutReturn {
   const { shouldReadLocalMirror: shouldUseLocalMirror } = useModuleSyncMode(
     SystemModuleCode.WORKOUT_LOG,
   )
+  const metadataError = ref(false)
+  const dashboardError = ref(false)
+  const hasError = computed(() => metadataError.value || dashboardError.value)
   const loadingMetadata = ref(false)
   const loadingDashboard = ref(false)
   const metadata = ref<AnalyticsWorkoutFilterMetadataResponse | null>(null)
@@ -320,6 +324,7 @@ export function useAnalyticsWorkout(): UseAnalyticsWorkoutReturn {
     if (!warnIfAnalyticsRangeTooLong(startDate, endDate)) {
       return
     }
+    metadataError.value = false
     loadingMetadata.value = true
     try {
       const result = await metadataGuard.run(
@@ -359,6 +364,7 @@ export function useAnalyticsWorkout(): UseAnalyticsWorkoutReturn {
       }
       metadata.value = response.data
     } catch (error) {
+      metadataError.value = true
       metadata.value = null
       showComposableApiErrorToast(error, '載入篩選資料失敗，請稍後再試')
     }
@@ -369,6 +375,7 @@ export function useAnalyticsWorkout(): UseAnalyticsWorkoutReturn {
     if (!warnIfAnalyticsRangeTooLong(startDate, endDate)) {
       return
     }
+    dashboardError.value = false
     loadingDashboard.value = true
     try {
       const payload = buildDashboardParams(filters.value, minWeightThresholds.value)
@@ -398,6 +405,7 @@ export function useAnalyticsWorkout(): UseAnalyticsWorkoutReturn {
       }
       dashboard.value = response.data
     } catch (error) {
+      dashboardError.value = true
       dashboard.value = null
       showComposableApiErrorToast(error, '載入健身分析資料失敗，請稍後再試')
     }
@@ -421,6 +429,7 @@ export function useAnalyticsWorkout(): UseAnalyticsWorkoutReturn {
     exerciseTrendCharts,
     summaryPartGroups,
     minWeightThresholds,
+    hasError,
     isLoading,
     hasDashboardData,
     selectedSummaryKey,

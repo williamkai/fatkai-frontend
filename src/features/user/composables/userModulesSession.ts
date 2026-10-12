@@ -27,3 +27,12 @@ export function writeModulesCache(userUuid: string, modules: AvailableModule[]):
     console.warn('[user] 寫入模組清單快取失敗', error)
   }
 }
+
+/** 模組狀態僅是快取；登出清除目前帳號，失敗記錄但不中斷 session 清理。 */
+export function clearModulesCache(userUuid: string): void {
+  try {
+    localStorage.removeItem(buildCacheKey(userUuid))
+  } catch (error: unknown) {
+    console.warn('[user] 清除模組清單快取失敗', error)
+  }
+}

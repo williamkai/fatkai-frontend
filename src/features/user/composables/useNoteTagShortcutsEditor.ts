@@ -2,15 +2,8 @@ import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { NOTE_TAG_SHORTCUT_MAX, NOTE_TAG_SHORTCUT_MAX_LEN } from '../constants/noteTagShortcuts'
 
 import { userAPI } from '../api'
-import {
-  applyUserDetailToAuthStore,
-  refreshTokenIfSessionDriftedOnUserDetail,
-} from './userDetailSession'
-import {
-  normalizeNoteTagShortcuts,
-  preferencesState,
-  syncFromUserDetail,
-} from './userPreferencesSession'
+import { appendPreferenceEntry, applyPreferencesResponse } from './preferenceEditorHelpers'
+import { normalizeNoteTagShortcuts, preferencesState } from './userPreferencesSession'
 import { useUserPreferences } from './useUserPreferences'
 
 export interface UseNoteTagShortcutsEditorReturn {
@@ -31,23 +24,13 @@ export function useNoteTagShortcutsEditor(): UseNoteTagShortcutsEditorReturn {
     editableTags.value = preferencesState.value?.note?.tag_shortcuts?.filter((t) => t.trim()) ?? []
   }
 
-  const addEditableTag = (tags: string[], raw: string): string[] | null => {
-    const tag = raw.trim()
-    if (!tag) return null
-    if (tag.length > NOTE_TAG_SHORTCUT_MAX_LEN) {
-      ElMessage.warning(`標籤不可超過 ${NOTE_TAG_SHORTCUT_MAX_LEN} 字`)
-      return null
-    }
-    if (tags.includes(tag)) {
-      ElMessage.warning('此標籤已存在')
-      return null
-    }
-    if (tags.length >= NOTE_TAG_SHORTCUT_MAX) {
-      ElMessage.warning(`最多 ${NOTE_TAG_SHORTCUT_MAX} 個標籤快篩`)
-      return null
-    }
-    return [...tags, tag]
-  }
+  const addEditableTag = (tags: string[], raw: string): string[] | null =>
+    appendPreferenceEntry(tags, raw, {
+      maxLength: NOTE_TAG_SHORTCUT_MAX_LEN,
+      maxItems: NOTE_TAG_SHORTCUT_MAX,
+      label: '標籤',
+      listLabel: '標籤快篩',
+    })
 
   const saveNoteTagShortcuts = async (tags: string[]): Promise<boolean> => {
     if (isSaving.value) return false
@@ -58,9 +41,7 @@ export function useNoteTagShortcutsEditor(): UseNoteTagShortcutsEditorReturn {
         preferences: { note: { tag_shortcuts: normalized } },
       })
       if (res.result && res.data) {
-        await refreshTokenIfSessionDriftedOnUserDetail(res.data)
-        applyUserDetailToAuthStore(res.data)
-        syncFromUserDetail(res.data)
+        await applyPreferencesResponse(res.data)
         editableTags.value = [...normalized]
         ElMessage.success('標籤快篩已儲存')
         return true

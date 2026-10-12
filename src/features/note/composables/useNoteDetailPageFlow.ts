@@ -1,5 +1,6 @@
 import type { ComputedRef, Ref } from 'vue'
 
+import type { NotePreviewHeadings } from '../types/notePreview'
 import type { BaseTocItem, TocNode } from '@/composables/useAppToc'
 
 import { NOTE_VISIBILITY_STATE_META } from '../constants/noteVisibility'
@@ -25,6 +26,7 @@ export interface UseNoteDetailPageFlowReturn {
   goToEdit: () => void
   confirmDelete: () => Promise<void>
   handleTocJump: (item: TocNode) => void
+  setRenderedHeadings: (headings: NotePreviewHeadings) => void
 }
 
 export function useNoteDetailPageFlow(): UseNoteDetailPageFlowReturn {
@@ -35,7 +37,7 @@ export function useNoteDetailPageFlow(): UseNoteDetailPageFlowReturn {
   const loadError = ref<string | null>(null)
 
   const { isLoading, getNote, deleteNote } = useNote()
-  const { toc, extractFromMarkdown, scrollToHeading } = useNoteMarkdownToc()
+  const { toc, setRenderedHeadings, scrollToHeading } = useNoteMarkdownToc()
   const guard = useAsyncGuard()
 
   const fetchNoteData = async (routeParam: unknown): Promise<void> => {
@@ -62,7 +64,6 @@ export function useNoteDetailPageFlow(): UseNoteDetailPageFlowReturn {
     }
 
     note.value = result.value.data
-    extractFromMarkdown(result.value.data.content)
   }
 
   const goBack = (): void => {
@@ -135,5 +136,6 @@ export function useNoteDetailPageFlow(): UseNoteDetailPageFlowReturn {
     goToEdit,
     confirmDelete,
     handleTocJump,
+    setRenderedHeadings,
   }
 }

@@ -1,3 +1,4 @@
+import { roundHalfUp } from '@/core/utils/numeric'
 import type { AccountItem, GoalItem } from '../types'
 
 /** 可記帳／轉帳的帳戶（父帳與子帳皆可） */
@@ -81,7 +82,8 @@ export function sumFamilyBalancesByNature(
   accounts: AccountItem[],
   nature: 'asset' | 'liability',
 ): number {
-  return filterRootAccounts(accounts)
+  const total = filterRootAccounts(accounts)
     .filter((a) => a.account_nature === nature)
     .reduce((sum, a) => sum + Number(a.family_balance), 0)
+  return roundHalfUp(total, 2)
 }

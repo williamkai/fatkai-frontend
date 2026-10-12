@@ -67,7 +67,7 @@ watch(
 const tabClass = (active: boolean): string =>
   [
     'flex flex-1 flex-col items-center justify-center gap-0.5 py-2.5 text-[11px] font-bold transition-colors',
-    active ? 'text-indigo-600 dark:text-indigo-400' : 'text-gray-400 dark:text-zinc-400',
+    active ? 'text-indigo-600 dark:text-indigo-400' : 'text-gray-500 dark:text-zinc-400',
   ].join(' ')
 </script>
 
@@ -93,6 +93,7 @@ const tabClass = (active: boolean): string =>
         type="button"
         :class="tabClass(openGroupName === group.name)"
         :aria-expanded="openGroupName === group.name"
+        aria-controls="bottom-nav-sheet"
         @click="toggleSheet(group.name)"
       >
         <img

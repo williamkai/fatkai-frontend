@@ -69,11 +69,14 @@ const handleSubmit = (): void => {
               :value="user.id"
             />
           </el-select>
-          <el-button :loading="isSelectingAll" @click="handleSelectAll">全選目前使用者</el-button>
+          <el-button :loading="isSelectingAll" @click="handleSelectAll"
+            >選取前 {{ BULK_GRANT_MODULE_MAX_USERS }} 位使用者</el-button
+          >
         </div>
       </el-form-item>
     </el-form>
     <p class="text-xs text-gray-500 dark:text-gray-400">
+      批量選取僅載入前 {{ BULK_GRANT_MODULE_MAX_USERS }} 位使用者；其他使用者請用搜尋加入。
       單次最多可開通給
       {{ BULK_GRANT_MODULE_MAX_USERS }}
       位使用者；不影響之後新註冊的使用者（新使用者的預設模組由系統另外設定）。

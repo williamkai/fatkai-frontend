@@ -17,7 +17,10 @@ const mocks = vi.hoisted(() => ({
   },
   useAuth: vi.fn(),
   warning: vi.fn(),
+  errorToast: vi.fn(),
 }))
+
+vi.mock('@/core/ui/appErrorFeedback', () => ({ showComposableApiErrorToast: mocks.errorToast }))
 
 vi.mock('./useAuth', () => ({
   useAuth: mocks.useAuth,
@@ -117,6 +120,7 @@ function mountLoginFlow(): MountedLoginFlow {
 describe('useLoginFlow', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mocks.ensureLocalMirrorOwnership.mockResolvedValue(undefined)
     mocks.route.query = {}
     mocks.useAuth.mockReturnValue({
       googleLogin: mocks.googleLogin,
@@ -240,6 +244,26 @@ describe('useLoginFlow', () => {
 
     expect(mocks.warning).toHaveBeenCalledWith('登入已過期，請重新登入')
     expect(mocks.replace).toHaveBeenCalledWith({ path: '/login', query: {} })
+    unmount()
+  })
+  it('本機 owner 交接失敗時阻擋狀態更新、重設驗證並允許重試', async () => {
+    const failure = new Error('storage blocked')
+    mocks.login.mockResolvedValue(createTokenPayload())
+    mocks.ensureLocalMirrorOwnership.mockRejectedValueOnce(failure)
+    const { state, unmount } = mountLoginFlow()
+    state.loginForm.password = 'secret'
+    state.turnstileToken.value = 'token'
+    const reset = vi.fn()
+    await expect(state.submitLogin(createForm(), reset)).resolves.toBeUndefined()
+    expect(mocks.loginSuccess).not.toHaveBeenCalled()
+    expect(mocks.errorToast).toHaveBeenCalledWith(failure, '無法準備本機資料，請稍後重新登入')
+    expect(state.loginForm.password).toBe('')
+    expect(state.turnstileToken.value).toBe('')
+    expect(reset).toHaveBeenCalledOnce()
+    expect(state.isLoading.value).toBe(false)
+    state.turnstileToken.value = 'new-token'
+    await state.submitLogin(createForm(), reset)
+    expect(mocks.loginSuccess).toHaveBeenCalledOnce()
     unmount()
   })
 })

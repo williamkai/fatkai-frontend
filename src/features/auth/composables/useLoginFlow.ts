@@ -1,6 +1,7 @@
 import type { FormInstance } from 'element-plus'
 import type { Ref } from 'vue'
 
+import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { ensureLocalMirrorOwnership } from '@/offline/storage/localMirrorOwnership'
 import type { LoginData } from '../types'
 import { redirectAfterAuthLogin } from './redirectAfterAuthLogin'
@@ -63,7 +64,16 @@ export function useLoginFlow(): UseLoginFlowReturn {
           // 換帳號清空必須先跑完，isLoggedIn 才能翻成 true——否則 useAppBootstrapSync.ts 的
           // watch(isLoggedIn) 會在 wipe 完成前就觸發背景同步，可能把舊使用者殘留的本機草稿
           // 推送到新登入的帳號（見 docs/code-review 曾記錄的 F01 競態）。
-          await ensureLocalMirrorOwnership(data.user.user_uuid)
+          try {
+            await ensureLocalMirrorOwnership(data.user.user_uuid)
+          } catch (error: unknown) {
+            if (!guard.alive()) return
+            showComposableApiErrorToast(error, '無法準備本機資料，請稍後重新登入')
+            loginForm.password = ''
+            turnstileToken.value = ''
+            onTurnstileReset()
+            return
+          }
           // 元件可能在上面這段非同步清空跑完前就卸載（例如點了「還沒有帳號？點此註冊」導到別頁）；
           // 沒有這個判斷會在使用者已經離開登入頁後才強制把畫面導回登入後頁面（見 M-02 code review）。
           if (!guard.alive()) return

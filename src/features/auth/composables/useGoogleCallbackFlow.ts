@@ -59,10 +59,19 @@ export function useGoogleCallbackFlow(): UseGoogleCallbackFlowReturn {
 
     if (data) {
       // 換帳號清空必須先跑完，isLoggedIn 才能翻成 true——理由同 useLoginFlow.ts。
-      await ensureLocalMirrorOwnership(data.user.user_uuid)
+      try {
+        await ensureLocalMirrorOwnership(data.user.user_uuid)
+      } catch (error: unknown) {
+        console.warn('[GoogleCallback] 無法準備本機資料', error)
+        if (!guard.alive()) return
+        isError.value = true
+        statusMessage.value = '無法準備本機資料，請稍後重新登入'
+        scheduleLoginRedirect()
+        return
+      }
       if (!guard.alive()) return
       authStore.loginSuccess(data)
-      redirectAfterAuthLogin(data.user)
+      redirectAfterAuthLogin(data.user, true)
     } else {
       isError.value = true
       statusMessage.value = 'Google 登入失敗，請重新嘗試'

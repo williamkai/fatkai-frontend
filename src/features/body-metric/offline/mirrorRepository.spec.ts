@@ -58,6 +58,13 @@ function serverRow(overrides: Partial<BodyMetricMirrorRecord> = {}): BodyMetricM
 }
 
 describe('mirrorRepository', () => {
+  it('回應遺失降級時沿用線上建立的 clientUuid', async () => {
+    const id = '7fe45f31-bd88-4f10-a122-52ba8c9d97a2'
+    const draft = await createDraft(INPUT, PROFILE, id)
+    expect(draft.clientUuid).toBe(id)
+    expect((await offlineDb.bodyMetricMirror.get(id))?.syncStatus).toBe('pending_create')
+  })
+
   beforeEach(async () => {
     await offlineDb.bodyMetricMirror.clear()
   })

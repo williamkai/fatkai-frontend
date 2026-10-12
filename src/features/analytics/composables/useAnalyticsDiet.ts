@@ -1,3 +1,4 @@
+import { buildDietMonthBucketMap } from '../utils/dietMonthBucketMap'
 import type { ComputedRef, Ref } from 'vue'
 import { offlineDb } from '@/offline/storage/db'
 import { useModuleSyncMode } from '@/offline/mode/useModuleSyncMode'
@@ -14,11 +15,7 @@ import type {
 } from '../types'
 import { getYearStart, warnIfAnalyticsRangeTooLong } from '../utils/analyticsDateRange'
 import type { MonthInRange } from '../utils/dietAnalyticsRange'
-import {
-  getMonthsInDateRange,
-  isMonthInRangeList,
-  spansMultipleYears,
-} from '../utils/dietAnalyticsRange'
+import { getMonthsInDateRange, spansMultipleYears } from '../utils/dietAnalyticsRange'
 
 interface DietAnalyticsFilters {
   startDate: string
@@ -93,13 +90,7 @@ export function useAnalyticsDiet(): UseAnalyticsDietReturn {
   const hasData = computed(() => Boolean(data.value && data.value.daily.length > 0))
 
   // key = "year-month"，方便 MonthStrip 快速查
-  const monthBucketMap = computed(() => {
-    const map = new Map<string, DietAnalyticsMonthBucket>()
-    for (const b of data.value?.by_month ?? []) {
-      map.set(`${b.year}-${b.month}`, b)
-    }
-    return map
-  })
+  const monthBucketMap = computed(() => buildDietMonthBucketMap(data.value?.by_month ?? []))
 
   // 依選月過濾每日資料（null = 全部）
   const dailyForSelectedMonth = computed<DietAnalyticsDailyRow[]>(() => {
@@ -156,13 +147,12 @@ export function useAnalyticsDiet(): UseAnalyticsDietReturn {
       if (!result.ok) return
 
       if (result.value.kind === 'local') {
-        const computed = computeDietAnalytics(result.value.records, startDate, endDate)
-        data.value = computed
+        const localAnalytics = computeDietAnalytics(result.value.records, startDate, endDate)
+        data.value = localAnalytics
         appliedQuery.value = {
-          startDate: computed.meta.start_date,
-          endDate: computed.meta.end_date,
+          startDate: localAnalytics.meta.start_date,
+          endDate: localAnalytics.meta.end_date,
         }
-        clearInvalidSelectedMonth()
         return
       }
 
@@ -176,19 +166,10 @@ export function useAnalyticsDiet(): UseAnalyticsDietReturn {
         startDate: response.data.meta.start_date,
         endDate: response.data.meta.end_date,
       }
-      clearInvalidSelectedMonth()
     } catch (error) {
       data.value = null
       appliedQuery.value = null
       showComposableApiErrorToast(error, '載入飲食分析資料失敗，請稍後再試')
-    }
-  }
-
-  const clearInvalidSelectedMonth = () => {
-    if (!selectedMonth.value) return
-    const { year, month } = selectedMonth.value
-    if (!isMonthInRangeList(monthsInRange.value, year, month)) {
-      selectedMonth.value = null
     }
   }
 

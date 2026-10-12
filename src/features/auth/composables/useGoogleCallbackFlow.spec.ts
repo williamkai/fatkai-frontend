@@ -86,6 +86,7 @@ describe('useGoogleCallbackFlow', () => {
     vi.useFakeTimers()
     vi.clearAllMocks()
     sessionStorage.clear()
+    mocks.ensureLocalMirrorOwnership.mockResolvedValue(undefined)
     mocks.route.query = {}
     mocks.useAuth.mockReturnValue({
       googleCallback: mocks.googleCallback,
@@ -112,7 +113,7 @@ describe('useGoogleCallbackFlow', () => {
     expect(mocks.googleCallback).toHaveBeenCalledWith('authorization-code', 'expected-state')
     expect(mocks.loginSuccess).toHaveBeenCalledWith(payload)
     expect(mocks.ensureLocalMirrorOwnership).toHaveBeenCalledWith(payload.user.user_uuid)
-    expect(mocks.redirectAfterAuthLogin).toHaveBeenCalledWith(payload.user)
+    expect(mocks.redirectAfterAuthLogin).toHaveBeenCalledWith(payload.user, true)
     expect(state.isError.value).toBe(false)
     expect(mocks.replace).not.toHaveBeenCalled()
     unmount()
@@ -168,5 +169,22 @@ describe('useGoogleCallbackFlow', () => {
 
     await vi.advanceTimersByTimeAsync(2000)
     expect(mocks.replace).not.toHaveBeenCalled()
+  })
+  it('本機 owner 交接失敗時呈現錯誤並導回登入，不建立前端 session', async () => {
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    sessionStorage.setItem('google_oauth_state', 'expected-state')
+    mocks.route.query = { code: 'code', state: 'expected-state' }
+    mocks.googleCallback.mockResolvedValue(createTokenPayload())
+    mocks.ensureLocalMirrorOwnership.mockRejectedValueOnce(new Error('storage blocked'))
+    const { state, unmount } = mountGoogleCallbackFlow()
+    await flushPromises()
+    expect(state.isError.value).toBe(true)
+    expect(state.statusMessage.value).toContain('無法準備本機資料')
+    expect(mocks.loginSuccess).not.toHaveBeenCalled()
+    expect(mocks.redirectAfterAuthLogin).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(mocks.replace).toHaveBeenCalledWith('/login')
+    unmount()
+    warning.mockRestore()
   })
 })
