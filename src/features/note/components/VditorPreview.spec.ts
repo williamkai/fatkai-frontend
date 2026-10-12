@@ -94,6 +94,17 @@ describe('VditorPreview', () => {
     wrapper.unmount()
   })
 
+  it('傳入 transform 以停用 Mermaid 區塊', async () => {
+    const wrapper = mountPreview('```mermaid\ngraph TD\n```')
+    await flushPromises()
+
+    const options = mocks.preview.mock.calls[0]?.[2] as { transform: (html: string) => string }
+    expect(options.transform('<div class="language-mermaid">x</div>')).not.toContain(
+      'class="language-mermaid"',
+    )
+    wrapper.unmount()
+  })
+
   it('空內容清空 host 且不呼叫 Vditor', async () => {
     const wrapper = mountPreview('')
     await flushPromises()

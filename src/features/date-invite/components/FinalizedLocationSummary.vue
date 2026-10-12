@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Location } from '../types'
+import { safeHttpUrl } from '../utils/safeHttpUrl'
 
 defineProps<{
   location: Location | null
@@ -18,8 +19,8 @@ defineProps<{
       <p class="font-bold">{{ location.name }}</p>
       <p v-if="location.address" class="text-sm text-gray-400">{{ location.address }}</p>
       <a
-        v-if="location.map_url"
-        :href="location.map_url"
+        v-if="safeHttpUrl(location.map_url)"
+        :href="safeHttpUrl(location.map_url)"
         target="_blank"
         rel="noopener"
         class="text-sm text-indigo-500 underline"

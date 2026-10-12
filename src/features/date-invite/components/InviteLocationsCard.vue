@@ -6,6 +6,7 @@ import type {
   Location,
   UpdateInviteLocationsData,
 } from '../types'
+import { safeHttpUrl } from '../utils/safeHttpUrl'
 
 const props = defineProps<{
   locations: InviteLocationRead[]
@@ -180,8 +181,8 @@ async function handleSave(): Promise<void> {
               {{ loc.location.address }}
             </p>
             <a
-              v-if="loc.location.map_url"
-              :href="loc.location.map_url"
+              v-if="safeHttpUrl(loc.location.map_url)"
+              :href="safeHttpUrl(loc.location.map_url)"
               target="_blank"
               rel="noopener noreferrer"
               class="inline-flex items-center gap-1 text-xs text-indigo-500 hover:underline mt-1"

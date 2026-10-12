@@ -67,6 +67,16 @@ describe('BodyMetricChartToolbar', () => {
     ])
   })
 
+  it('1/31 往後切月顯示完整 2 月，不溢位到 3 月', async () => {
+    vi.setSystemTime(new Date(2026, 0, 31, 12))
+    const wrapper = mountToolbar()
+
+    await wrapper.get('button[aria-label="下一個日期區間"]').trigger('click')
+    expect(wrapper.emitted('range-change')?.slice(-1)[0]).toEqual([
+      { end: '2026-02-28', start: '2026-02-01' },
+    ])
+  })
+
   it('週模式計算週一至週日，自訂模式提供具名稱日期欄位', async () => {
     const wrapper = mountToolbar()
     const week = wrapper.findAll('button').find((button) => button.text() === '本週')

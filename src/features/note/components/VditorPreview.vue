@@ -6,6 +6,7 @@ import { useThemeStore } from '@/stores/theme'
 import { NOTE_CONTENT_LINE_HEIGHT } from '../constants/noteReaderFont'
 import { VDITOR_ASSET_CDN, VDITOR_EMOJI_PATH } from '../constants/vditorAssets'
 import { getVditorCodeHighlightStyle } from '../constants/vditorHighlightTheme'
+import { disableMermaidBlocks } from '../utils/disableMermaidBlocks'
 
 const props = defineProps<{
   content: string
@@ -49,6 +50,8 @@ const renderPreview = async (): Promise<void> => {
       Vditor.preview(renderTarget, props.content, {
         cdn: VDITOR_ASSET_CDN,
         emojiPath: VDITOR_EMOJI_PATH,
+        // vditor 的 Mermaid 寫死 securityLevel: loose（可執行 click 指令），公開內容一律停用
+        transform: disableMermaidBlocks,
         mode: themeStore.isDark ? 'dark' : 'light',
         theme: {
           current: themeStore.isDark ? 'dark' : 'light',

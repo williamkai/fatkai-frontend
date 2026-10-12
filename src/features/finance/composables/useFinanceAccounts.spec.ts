@@ -684,6 +684,33 @@ describe('useFinanceAccounts（Local-Only 模式）', () => {
     unmount()
   })
 
+  it('Local-Only 新增帳戶：初始餘額含千分位或非法格式時拒絕入庫，不寫入 NaN', async () => {
+    const { state, unmount } = mountFinanceAccounts([], true)
+
+    for (const bad of ['1,000', 'Infinity', '1e3', '10.005']) {
+      await expect(
+        state.createAccount({ name: `帳戶${bad}`, account_type: 'bank', initial_balance: bad }),
+      ).resolves.toBe(false)
+    }
+
+    expect(mocks.error).toHaveBeenCalledWith(expect.stringContaining('金額格式不正確'))
+    expect(await offlineDb.financeAccountMirror.count()).toBe(0)
+    unmount()
+  })
+
+  it('Local-Only 新增帳戶：合法金額正常入庫', async () => {
+    const { state, unmount } = mountFinanceAccounts([], true)
+
+    await expect(
+      state.createAccount({ name: '現金', account_type: 'cash', initial_balance: '1000.5' }),
+    ).resolves.toBe(true)
+
+    const rows = await offlineDb.financeAccountMirror.toArray()
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({ initialBalance: 1000.5 })
+    unmount()
+  })
+
   it('L-011：封存與連動移除目標同成同敗——目標清理失敗時帳戶也不會被封存', async () => {
     await offlineDb.financeAccountMirror.put(
       accountMirrorRow({ clientUuid: 'c-1', serverId: null, syncStatus: 'pending_create' }),

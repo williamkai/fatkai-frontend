@@ -693,6 +693,23 @@ describe('useWorkoutLog', () => {
     unmount()
   })
 
+  it('月檢視在 1/31 往後切月不會溢位跳過 2 月', async () => {
+    const { state, unmount } = mountWorkoutLog()
+    await flushPromises()
+    state.viewMode.value = 'month'
+    state.anchorDate.value = new Date(2026, 0, 31)
+    await flushPromises()
+
+    state.navigateDate(1)
+    expect(state.anchorDate.value.getFullYear()).toBe(2026)
+    expect(state.anchorDate.value.getMonth()).toBe(1)
+
+    state.anchorDate.value = new Date(2026, 2, 31)
+    state.navigateDate(-1)
+    expect(state.anchorDate.value.getMonth()).toBe(1)
+    unmount()
+  })
+
   it('quick create 與 start/edit 初始化 Manager 狀態', async () => {
     const { state, unmount } = mountWorkoutLog()
     await flushPromises()

@@ -293,6 +293,8 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
     if (viewMode.value === 'week') {
       d.setDate(d.getDate() + direction * 7)
     } else if (viewMode.value === 'month') {
+      // 先移到月初，避免 1/31 往後切月時溢位跳到 3 月
+      d.setDate(1)
       d.setMonth(d.getMonth() + direction)
     }
     anchorDate.value = d

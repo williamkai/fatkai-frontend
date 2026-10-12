@@ -28,6 +28,7 @@ import type {
   CreateAccountData,
   UpdateAccountData,
 } from '../types'
+import { parseFinanceAmount } from '../utils/positiveAmountValidator'
 import { filterBookableAccounts, filterLeafAccounts } from '../utils/accountHierarchy'
 import { useFinanceAccessMode } from './useFinanceAccessMode'
 
@@ -151,6 +152,13 @@ async function mirrorPartitionResult(
   }
 }
 
+/** 解析 Local-Only 信用額度：空值回傳 null、格式不合回傳 undefined、合法值正規化至 2 位小數 */
+function parseLocalCreditLimit(value: string | null | undefined): number | null | undefined {
+  if (value === null || value === undefined || String(value).trim() === '') return null
+  const parsed = parseFinanceAmount(value)
+  return parsed === null ? undefined : roundHalfUp(parsed, 2)
+}
+
 export function useFinanceAccounts(options?: UseFinanceAccountsOptions): UseFinanceAccountsReturn {
   const accessMode = useFinanceAccessMode()
 
@@ -208,19 +216,24 @@ export function useFinanceAccounts(options?: UseFinanceAccountsOptions): UseFina
         ElMessage.error(`已有名稱為「${data.name}」的帳戶`)
         return false
       }
+      const initialBalance = parseFinanceAmount(data.initial_balance ?? '0', {
+        allowNegative: true,
+      })
+      const creditLimit = parseLocalCreditLimit(data.credit_card_settings?.credit_limit)
+      if (initialBalance === null || creditLimit === undefined) {
+        ElMessage.error('金額格式不正確（最多 2 位小數，不可含逗號）')
+        return false
+      }
       await createLocalAccount({
         name: data.name,
         accountType: data.account_type,
         accountNature: data.account_nature ?? 'asset',
         currency: data.currency ?? 'TWD',
-        initialBalance: Number(data.initial_balance ?? '0'),
+        initialBalance: roundHalfUp(initialBalance, 2),
         note: data.note ?? null,
         creditCardSettings: data.credit_card_settings
           ? {
-              creditLimit:
-                data.credit_card_settings.credit_limit != null
-                  ? Number(data.credit_card_settings.credit_limit)
-                  : null,
+              creditLimit,
               billingDay: data.credit_card_settings.billing_day ?? null,
               paymentDueDay: data.credit_card_settings.payment_due_day ?? null,
             }
@@ -296,6 +309,11 @@ export function useFinanceAccounts(options?: UseFinanceAccountsOptions): UseFina
         ElMessage.error('找不到該帳戶')
         return false
       }
+      const creditLimit = parseLocalCreditLimit(data.credit_card_settings?.credit_limit)
+      if (creditLimit === undefined) {
+        ElMessage.error('金額格式不正確（最多 2 位小數，不可含逗號）')
+        return false
+      }
       await updateLocalAccount(clientUuid, {
         name: data.name,
         note: data.note,
@@ -304,10 +322,7 @@ export function useFinanceAccounts(options?: UseFinanceAccountsOptions): UseFina
             ? null
             : data.credit_card_settings
               ? {
-                  creditLimit:
-                    data.credit_card_settings.credit_limit != null
-                      ? Number(data.credit_card_settings.credit_limit)
-                      : null,
+                  creditLimit,
                   billingDay: data.credit_card_settings.billing_day ?? null,
                   paymentDueDay: data.credit_card_settings.payment_due_day ?? null,
                 }

@@ -406,4 +406,25 @@ describe('InviteLocationsCard', () => {
     expect(removeButtons[0]?.attributes('disabled')).toBeDefined()
     expect(removeButtons[1]?.attributes('disabled')).toBeDefined()
   })
+
+  it('map_url 為 javascript: 時不渲染連結，http(s) 才渲染', () => {
+    const wrapper = mountCard({
+      locations: [
+        createInviteLocation({
+          id: 1,
+          location: createLocation({ map_url: 'javascript:alert(1)' }),
+        }),
+        createInviteLocation({
+          id: 2,
+          sort_order: 1,
+          location: createLocation({ map_url: 'https://maps.example.com/1' }),
+        }),
+      ],
+      editable: false,
+      onSave: vi.fn(),
+    })
+
+    const hrefs = wrapper.findAll('a').map((a) => a.attributes('href'))
+    expect(hrefs).toEqual(['https://maps.example.com/1'])
+  })
 })

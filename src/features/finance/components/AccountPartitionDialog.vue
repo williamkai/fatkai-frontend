@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { FormInstance, FormRules } from 'element-plus'
 import type { AccountItem, AccountPartitionSubmitPayload } from '../types'
+import { parseFinanceAmount } from '../utils/positiveAmountValidator'
 import { FINANCE_AMOUNT_WITH_CENTS, formatFinanceCurrency } from '../utils/formatFinanceAmount'
 
 const props = defineProps<{
@@ -45,9 +46,10 @@ const rules: FormRules = {
           callback()
           return
         }
-        const num = Number(value)
-        if (Number.isNaN(num) || num < 0) {
-          callback(new Error('撥款金額須為 0 或正數'))
+        // 格式（最多 2 位小數、不含逗號／科學記號）與上限共用 parseFinanceAmount
+        const num = parseFinanceAmount(value)
+        if (num === null) {
+          callback(new Error('撥款金額格式不正確（0 或正數，最多 2 位小數，不可超過上限）'))
           return
         }
         if (num > 0 && num > parentBalance.value) {

@@ -52,7 +52,11 @@ const chartRangeLabel = computed(() => {
 const navigateChart = (dir: -1 | 1) => {
   const d = new Date(chartAnchorDate.value)
   if (viewMode.value === 'week') d.setDate(d.getDate() + dir * 7)
-  else if (viewMode.value === 'month') d.setMonth(d.getMonth() + dir)
+  else if (viewMode.value === 'month') {
+    // 先移到月初，避免 1/31 往後切月時溢位跳到 3 月
+    d.setDate(1)
+    d.setMonth(d.getMonth() + dir)
+  }
   chartAnchorDate.value = d
 }
 
