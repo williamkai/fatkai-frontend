@@ -28,8 +28,6 @@ function createRegistrationState(): UseRegistrationFlowReturn {
     registerForm: reactive({
       username: '',
       email: '',
-      password: '',
-      confirmPassword: '',
     }),
     turnstileToken: ref(''),
     submitRegister: mocks.submitRegister,
@@ -69,13 +67,20 @@ describe('RegisterView', () => {
   it.each([
     ['register-username', 'username', '帳號'],
     ['register-email', 'email', '電子信箱'],
-    ['register-password', 'password', '密碼'],
-    ['register-confirm-password', 'confirmPassword', '確認密碼'],
   ])('%s 的 label、id 與 name 正確關聯', (id, name, label) => {
     const wrapper = mountView(createRegistrationState())
 
     expect(wrapper.get(`label[for="${id}"]`).text()).toBe(label)
     expect(wrapper.get(`#${id}`).attributes('name')).toBe(name)
+  })
+
+  it('S3：註冊頁不再有密碼欄位（密碼於驗證信連結頁由本人設定）', () => {
+    const wrapper = mountView(createRegistrationState())
+
+    expect(wrapper.find('input[type="password"]').exists()).toBe(false)
+    expect(wrapper.find('#register-password').exists()).toBe(false)
+    expect(wrapper.find('#register-confirm-password').exists()).toBe(false)
+    expect(wrapper.text()).toContain('設定登入密碼')
   })
 
   it('submit 委派 registration flow 且 reset callback 連到 TurnstileField', async () => {

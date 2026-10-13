@@ -8,7 +8,7 @@
 - `src/features/auth/composables/useAuth.ts`
 - `src/features/auth/composables/useLoginFlow.ts`
 - `src/features/auth/composables/useRegistrationFlow.ts`
-- `src/features/auth/composables/useEmailVerification.ts`
+- `src/features/auth/composables/useCompleteRegistration.ts`
 - `src/features/auth/composables/useResendVerificationFlow.ts`
 - `src/features/auth/composables/useGoogleCallbackFlow.ts`
 - `src/features/auth/composables/redirectAfterAuthLogin.ts`
@@ -22,10 +22,10 @@
 
 登入、註冊、Email 驗證、重發驗證信、Google OAuth、登出。路由都掛在 `AuthLayout`：`/login`、`/register`、`/resend-verification` 為 `requiresGuest`；`/verify` 與 `/auth/google/callback` 不限登入狀態（`/auth/google/callback` 另有 `skipGenderGate`）。
 憑證只在 HttpOnly Cookie；Pinia 的 `auth` store 只持久化 `user`（localStorage key `william-auth-store`），不保存 JWT。
-API：`POST /v1/auth/login`、`/v1/auth/refresh`、`/v1/users/register`、`/v1/auth/verify-email`、`/v1/auth/resend-verification`、`/v1/auth/logout`、`GET /v1/auth/google/login`、`POST /v1/auth/google/callback`。
+API：`POST /v1/auth/login`、`/v1/auth/refresh`、`/v1/users/register`、`/v1/auth/complete-registration`、`/v1/auth/resend-verification`、`/v1/auth/logout`、`GET /v1/auth/google/login`、`POST /v1/auth/google/callback`。
 換證與強制登出的攔截器流程見[第 5 層](../05-cross-cutting.md) §2；帳密與 Google 登入的共通尾段（ownership → `loginSuccess` → 導頁）見同文件 §1。這份只補各流程獨有的部分。
 
-## 1. 註冊與 Email 驗證
+## 1. 註冊與 Email 驗證（驗證後由本人設定密碼）
 
 ```mermaid
 sequenceDiagram
@@ -34,32 +34,41 @@ sequenceDiagram
     participant A as useAuth
     participant BE as 後端
     participant M as 使用者信箱
-    participant V as useEmailVerification
+    participant C as useCompleteRegistration
 
-    U->>R: 填表單 + 完成 Turnstile
+    U->>R: 填帳號、信箱 + 完成 Turnstile（沒有密碼欄位）
     R->>R: 表單驗證；沒有 turnstileToken → warning「請先完成人機驗證」
-    R->>A: register({ username, email, password, turnstile_token })
+    R->>A: register({ username, email, turnstile_token })
     A->>BE: POST /v1/users/register
     alt 失敗
-        R->>R: 清空密碼與確認密碼，重置 Turnstile
+        R->>R: 重置 Turnstile
     else 成功
-        R-->>U: 對話框「註冊成功，已發送驗證信」
+        R-->>U: 對話框「已寄驗證信，請點連結並設定登入密碼」
         Note over R: 對話框怎麼關閉都前往 /login
         BE-->>M: 驗證信（含 token 連結）
     end
-    U->>V: 點信中連結 → /verify?token=…
-    V->>V: 沒有 token → error「無效的驗證連結：缺少驗證碼」
-    V->>BE: POST /v1/auth/verify-email { token }
+    U->>C: 點信中連結 → /verify?token=…
+    C->>C: 沒有 token → invalid-link「無效的驗證連結：缺少驗證碼」
+    C-->>U: 顯示「設定登入密碼」表單（進頁面不會自動呼叫 API）
+    U->>C: 輸入並確認密碼
+    C->>A: completeRegistration({ token, password })
+    A->>BE: POST /v1/auth/complete-registration
     alt 成功
-        V-->>U: 「驗證成功」並倒數 5 秒後 router.push /login
-    else 失敗
-        V-->>U: 「連結可能已過期或伺服器發生錯誤」
+        C-->>U: 「註冊完成」並倒數 5 秒後 router.push /login
+    else 401 連結無效或已過期
+        C-->>U: invalid-link，提供「重新發送驗證信」
+    else 409 信箱或帳號已被使用
+        C-->>U: rejected，顯示後端說明，無法重試
+    else 422 密碼不符規則 或 連線／伺服器暫時失敗
+        C-->>U: 留在表單，保留已輸入的密碼並顯示原因
     end
 ```
 
-- 註冊成功**沒有 `loginSuccess`**：帳號要先驗證信箱才能登入，註冊後一律導向 `/login`。
-- `verifyEmail` 刻意不用 `showComposableApiErrorToast`，成功／失敗畫面由 `VerifyEmailView` 呈現，只 `console.warn`，避免重複提示。
-- `/verify` 刻意不加 `requiresGuest`：已登入的人（例如另一個帳號）點連結也要能完成驗證。
+- 註冊成功**沒有 `loginSuccess`**：帳號要先驗證信箱並設定密碼才能登入，註冊後一律導向 `/login`。
+- 為什麼密碼不在註冊時設定（S3）：驗證信只證明「信箱主人點了連結」。若密碼由發起註冊的人在註冊時決定，他人可用你的 Email 預先建立「密碼由他設定」的帳號，你點了驗證信就替他完成。現在密碼一律由持有連結的本人在連結頁設定。
+- `completeRegistration` 刻意不用 `showComposableApiErrorToast`，結果畫面由 `CompleteRegistrationView` 呈現，只 `console.warn`，避免重複提示；回傳 `CompleteRegistrationResult`（success／invalid-link／rejected／retryable）。
+- `/verify` 刻意不加 `requiresGuest`：已登入的人（例如另一個帳號）點連結也要能完成註冊。
+- `request.ts` 的 `AUTH_FAILED_SKIP_SESSION_RESET_SUFFIXES` 含 `/v1/auth/complete-registration`：連結無效的 401 是預期業務錯誤，不清既有 session。
 
 ## 2. 重發驗證信
 
@@ -147,7 +156,7 @@ sequenceDiagram
 
 ## 待確認
 
-- `LoginView.vue`、`RegisterView.vue`、`VerifyEmailView.vue`、`GoogleCallbackView.vue`、`TurnstileField` 元件的畫面細節未讀；`TurnstileField` 如何重置 widget 只依 `turnstileFieldRef.value?.reset()` 推斷。
+- `LoginView.vue`、`RegisterView.vue`、`CompleteRegistrationView.vue`、`GoogleCallbackView.vue`、`TurnstileField` 元件的畫面細節未讀；`TurnstileField` 如何重置 widget 只依 `turnstileFieldRef.value?.reset()` 推斷。
 - `auth` store 的 `mergeSessionUser` 呼叫端未搜尋。
 - `userDetailSession`（`refreshTokenIfSessionDriftedOnUserDetail`）在 session 與伺服器角色／模組不一致時的換證行為屬 `user` feature，見 [user 功能流程](./user.md) §2。
 - 後端各錯誤碼（例如帳號停用、Turnstile 失敗）的前端文案由 `handleError` 與後端 `message` 決定，沒有逐一列出。

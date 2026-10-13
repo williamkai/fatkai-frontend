@@ -3,8 +3,8 @@ import type {
   GoogleCallbackData,
   LoginData,
   RegisterData,
+  CompleteRegistrationData,
   ResendVerificationData,
-  VerifyEmailData,
 } from '../types'
 import { authAPI } from './index'
 
@@ -47,11 +47,10 @@ describe('authAPI', () => {
     })
   })
 
-  it('register 傳送註冊與人機驗證資料', () => {
+  it('register 只傳送帳號、信箱與人機驗證資料（不含密碼，S3）', () => {
     const payload: RegisterData = {
       username: 'william',
       email: 'william@example.com',
-      password: 'SafePassword1',
       turnstile_token: 'turnstile-token',
     }
 
@@ -60,17 +59,20 @@ describe('authAPI', () => {
     expect(mocks.post).toHaveBeenCalledWith('/v1/users/register', payload)
   })
 
-  it('verifyEmail 與 resendVerification 使用正確 endpoint', () => {
-    const verifyPayload: VerifyEmailData = { token: 'verify-token' }
+  it('completeRegistration 與 resendVerification 使用正確 endpoint', () => {
+    const verifyPayload: CompleteRegistrationData = {
+      token: 'verify-token',
+      password: 'SafePassword1',
+    }
     const resendPayload: ResendVerificationData = {
       email: 'william@example.com',
       turnstile_token: 'turnstile-token',
     }
 
-    authAPI.verifyEmail(verifyPayload)
+    authAPI.completeRegistration(verifyPayload)
     authAPI.resendVerification(resendPayload)
 
-    expect(mocks.post).toHaveBeenNthCalledWith(1, '/v1/auth/verify-email', verifyPayload)
+    expect(mocks.post).toHaveBeenNthCalledWith(1, '/v1/auth/complete-registration', verifyPayload)
     expect(mocks.post).toHaveBeenNthCalledWith(2, '/v1/auth/resend-verification', resendPayload)
   })
 

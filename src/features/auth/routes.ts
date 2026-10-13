@@ -36,10 +36,10 @@ const routes: RouteRecordRaw[] = [
     children: [
       {
         path: '',
-        name: 'VerifyEmail',
-        component: () => import('./views/VerifyEmailView.vue'),
-        // 不加 requiresGuest：驗證只依信中的 token，已登入（例如另一個帳號）的人點連結也要能完成驗證
-        meta: { title: '信箱驗證' },
+        name: 'CompleteRegistration',
+        component: () => import('./views/CompleteRegistrationView.vue'),
+        // 不加 requiresGuest：只依信中的 token，已登入（例如另一個帳號）的人點連結也要能完成註冊
+        meta: { title: '驗證信箱並設定密碼' },
       },
     ],
   },

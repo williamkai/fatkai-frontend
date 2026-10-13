@@ -8,7 +8,7 @@ const { isLoading, registerForm, turnstileToken, submitRegister } = useRegistrat
 const formRef = ref<FormInstance>()
 const turnstileFieldRef = ref<InstanceType<typeof TurnstileField> | null>(null)
 
-const rules = createRegistrationRules(() => registerForm.password)
+const rules = createRegistrationRules()
 
 const handleSubmit = (): void => {
   void submitRegister(formRef.value, () => turnstileFieldRef.value?.reset())
@@ -25,6 +25,9 @@ const handleSubmit = (): void => {
           建立新帳號
         </h2>
         <p class="text-sm text-gray-500 dark:text-gray-400">加入 Kai Studio，開始管理你的生活</p>
+        <p class="mt-2 text-xs text-gray-400 dark:text-gray-500">
+          送出後我們會寄驗證信到你的信箱，點擊信中連結後再設定登入密碼。
+        </p>
       </div>
 
       <el-form
@@ -77,56 +80,6 @@ const handleSubmit = (): void => {
             >
               <template #prefix
                 ><el-icon><i-ep-message /></el-icon
-              ></template>
-            </el-input>
-          </el-form-item>
-        </div>
-
-        <div class="space-y-2">
-          <label
-            for="register-password"
-            class="text-sm font-bold text-gray-700 dark:text-gray-300 ml-1"
-            >密碼</label
-          >
-          <el-form-item prop="password" class="mb-0!">
-            <el-input
-              id="register-password"
-              v-model="registerForm.password"
-              name="password"
-              type="password"
-              size="large"
-              placeholder="至少 8 碼，需含大小寫字母與數字"
-              show-password
-              autocomplete="new-password"
-              class="custom-input app-form-input-auth app-form-input-focus-emerald"
-            >
-              <template #prefix
-                ><el-icon><i-ep-lock /></el-icon
-              ></template>
-            </el-input>
-          </el-form-item>
-        </div>
-
-        <div class="space-y-2">
-          <label
-            for="register-confirm-password"
-            class="text-sm font-bold text-gray-700 dark:text-gray-300 ml-1"
-            >確認密碼</label
-          >
-          <el-form-item prop="confirmPassword" class="mb-0!">
-            <el-input
-              id="register-confirm-password"
-              v-model="registerForm.confirmPassword"
-              name="confirmPassword"
-              type="password"
-              size="large"
-              placeholder="請再次輸入密碼"
-              show-password
-              autocomplete="new-password"
-              class="custom-input app-form-input-auth app-form-input-focus-emerald"
-            >
-              <template #prefix
-                ><el-icon><i-ep-circle-check /></el-icon
               ></template>
             </el-input>
           </el-form-item>

@@ -59,6 +59,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/exercises/image/sync-forks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * [Admin] 批量同步全部 Public Exercise 代表圖片至空白 Fork
+         * @description 掃描全部 Public Exercise，把代表圖片（shared live image）補給其底下 `image_file_id IS NULL` 的 Private Fork；
+         *     以單一 SQL 完成並只 commit 一次。
+         *
+         *     - 已有圖片的 Fork 不會被重新指派；沒有代表圖片的 Public Exercise 會被略過，不會報錯。
+         *     - `dry_run=true` 只回傳將更新的 Fork 數，不寫入。
+         *     - 重複執行是安全的，只會處理仍為空白的 Fork。
+         */
+        post: operations["bulk_sync_exercise_images_to_forks_v1_admin_exercises_image_sync_forks_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/exercises/{exercise_id}/image": {
         parameters: {
             query?: never;
@@ -336,6 +361,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/food-items/image/sync-forks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * [Admin] 批量同步全部 Public FoodItem 代表圖片至空白 Fork
+         * @description 掃描全部 Public FoodItem，把代表圖片補給其底下欄位為空的 Private Fork；以單一 SQL 完成並只 commit 一次。
+         *
+         *     - `image_file_id` 與 `external_image_url` 各自只補空值，已有值的 Fork 欄位不會被覆蓋。
+         *     - 沒有任何代表圖片的 Public FoodItem 會被略過，不會報錯。
+         *     - `dry_run=true` 只回傳統計（缺檔案圖、缺外部圖、將更新的 Fork 數），不寫入。
+         *     - 重複執行是安全的，只會處理仍為空白的 Fork。
+         */
+        post: operations["bulk_sync_food_item_images_to_forks_v1_admin_food_items_image_sync_forks_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/food-items/import": {
         parameters: {
             query?: never;
@@ -354,18 +404,23 @@ export interface paths {
          *     - 單一請求只針對一個廠商（`vendor_code`），最多 500 筆；廠商與每個 `category_code` 必須已存在且啟用。
          *     - **全有或全無**：預檢全部項目，任何一筆有問題就一筆都不寫入，並在錯誤的 `data` 回報所有問題項目（含 `index` 與原因）。
          *     - `dry_run=true` 回傳同樣的逐筆報告但不寫入；即使有問題也回 200，方便預覽。
-         *     - 商品身分為 `(廠商, vendor_product_code, manufacturer)`，重送同一份資料不會重複建立。
+         *     - 商品身分為 `(廠商, vendor_product_code)`；名稱與製造商不參與身分，改名後重送仍對應同一商品。
          *
          *     ## 兩種寫入模式
          *     - **新建**（預設）：建立 Public FoodItem 並新增此廠商的關聯。
          *     - **連結既有食物**：項目帶 `link_to_food_item_id`（經人工比對確認為同一商品）時，**不建立食物**，
-         *       只為該食物新增此廠商的關聯；
-         *       食物的名稱與營養素完全不動。該食物必須是 Public root，且尚未有此廠商的關聯。
+         *       只新增廠商關聯，或替遷移留下的無商品代碼關聯補上代碼（認領）。目標必須是未刪除的 Public root。
+         *       單純連結保留名稱與營養；搭配 `on_existing=update` 可依下列規則更新來源欄位。
+         *       同廠商同代碼依 `on_existing` 處理；目標已有其他代碼、或代碼屬於另一食物時回報失敗。
          *
          *     ## 重新匯入
          *     - 身分已存在時由 `on_existing` 決定：`skip`（預設）略過；`update` 只更新來源擁有的欄位
-         *       （營養素、份量、分類、咖啡因、過敏原、圖片網址、廠商原始分類），**絕不改名稱、品牌與描述**。
+         *       （營養素、份量、分類、咖啡因、過敏原、圖片網址、廠商原始分類）。預設保留名稱與品牌。
          *     - `update` 預設略過已被人工編輯（`last_editor_id` 非空）的項目；`include_edited=true` 才一併更新。
+         *     - `update_brand=true` 且項目品牌非空時，也更新 `name` 與 `brand`；改名衝突則該筆失敗。
+         *       人工編輯過的項目仍需 `include_edited=true`；新連結可建立，但來源欄位仍受人工編輯保護。
+         *     - `description` 不覆蓋；`manufacturer` 只在新建時寫入。
+         *     - `include_edited`、`update_brand`、`update_forks` 預設皆為 `false`，啟用時須搭配 `on_existing=update`。
          *     - 匯入不會寫入 `last_editor_id`。
          *     - 預設不會變動任何 Private Fork。`update_forks=true`（需搭配 `update`）才會把同樣的變更套用到 Fork：
          *       只改「欄位值仍與更新前的公開值相同」的欄位，使用者自己調整過的欄位不動；
@@ -414,9 +469,10 @@ export interface paths {
         put?: never;
         /**
          * [Admin] 同步 Public FoodItem 代表圖片至空白 Fork
-         * @description 把 Public FoodItem 的shared live image批次指派給 `image_file_id IS NULL` 的既有 Private Fork。
+         * @description 把 Public FoodItem 的shared live image批次指派給 `image_file_id IS NULL` 的既有 Private Fork，
+         *     並把 `external_image_url` 補給該欄位為空的 Private Fork（兩個欄位各自只補空值）。
          *
-         *     已有圖片的 Private Fork 不會被重新指派；重複執行時只會處理仍為空白的 Fork。
+         *     已有值的欄位不會被覆蓋；重複執行時只會處理仍為空白的 Fork。
          *     完成指派後，未來Admin替換同一FileResource時，該Fork會立即看到最新圖片。
          */
         post: operations["sync_food_item_image_to_forks_v1_admin_food_items__food_id__image_sync_forks_post"];
@@ -1042,6 +1098,34 @@ export interface paths {
         patch: operations["update_user_status_v1_admin_users__user_id__status_patch"];
         trace?: never;
     };
+    "/v1/auth/complete-registration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * [一般] 完成註冊（驗證信箱並設定密碼）
+         * @description ## 功能說明
+         *     使用者點擊驗證信後，前端會顯示設定密碼的表單，
+         *     並把系統產生的43字元base64url token與使用者**本人**設定的密碼一起傳到此API；
+         *     系統驗證 token 後建立已啟用的帳號（`is_active=true`），密碼雜湊後寫入。
+         *
+         *     驗證信只證明信箱所有權，所以密碼一律在這一步由持有連結的本人設定，註冊 API 不接收密碼。
+         *
+         *     密碼規則：至少8碼、需含大小寫字母與數字、UTF-8編碼最多72 bytes。
+         *     Production proxy對一般request body設1 MB上限；超過時會在FastAPI解析JSON前回413。
+         */
+        post: operations["complete_registration_v1_auth_complete_registration_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/google/callback": {
         parameters: {
             query?: never;
@@ -1169,28 +1253,6 @@ export interface paths {
          *     避免前端或攻擊者藉由回應外觀（含寄信故障時的 500）枚舉帳號狀態。
          */
         post: operations["resend_verification_v1_auth_resend_verification_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/auth/verify-email": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * [一般] 驗證信箱
-         * @description ## 功能說明
-         *     使用者點擊驗證信後，前端會把系統產生的43字元base64url token傳到此API；系統會將對應帳號標記為啟用。
-         *     Production proxy對一般request body設1 MB上限；超過時會在FastAPI解析JSON前回413。
-         */
-        post: operations["verify_email_v1_auth_verify_email_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3970,8 +4032,10 @@ export interface paths {
          *     ## 欄位省略與 null
          *     - 省略的欄位不變更。
          *     - `name`、`serving_amount`、`serving_unit`、`total_servings`、`calories`、`protein`、`fat`、`carbohydrates`
-         *       送 `null` 回 `422`。
+         *       與 `vendor_ids` 送 `null` 回 `422`。
          *     - `brand`、`description`、`sodium`、`sugar`、`fiber`、`saturated_fat`、`trans_fat` 送 `null` 會清除該值。
+         *     - `vendor_ids` 省略不變、陣列整組取代、`[]` 清空；`category_id=null` 清除分類。
+         *     - `allergens=null` 表示未知，`[]` 表示已確認無過敏原；`caffeine=null` 表示未知。
          */
         patch: operations["update_food_v1_food_items__food_id__patch"];
         trace?: never;
@@ -4016,7 +4080,8 @@ export interface paths {
          * 查詢食物廠商清單
          * @description 回傳所有啟用中的食物廠商（受限靜態集合，不分頁），依 `sort_order`、`id` 排序。
          *
-         *     建立或編輯 Public FoodItem 時，`vendor_id` 只能從此清單選擇。
+         *     建立或編輯 Public FoodItem 時，`vendor_ids` 可從此清單選擇（最多 10 個）。
+         *     編輯時可保留既有的停用廠商；新選入的廠商必須啟用。
          */
         get: operations["list_food_vendors_v1_food_vendors__get"];
         put?: never;
@@ -4059,7 +4124,7 @@ export interface paths {
          *     ## 參數限制
          *     - `style_id`：`GET /image-transforms/options` 回傳的啟用中風格；不存在或已停用回 404。
          *     - 可調整參數的範圍見 `GET /image-transforms/options` 的 `limits`，超出範圍回 422。
-         *     - 原圖格式與大小限制同 `/files/upload`（JPG／PNG／GIF／WebP，最大 10 MB）。
+         *     - 原圖支援 JPG／PNG／GIF／WebP，最大 50 MB；一般 `/files/upload` 上限仍為 10 MB。
          *     - 每位使用者同時最多 3 筆 `pending` 的 Job。
          *
          *     ## 模組權限
@@ -4651,6 +4716,8 @@ export interface paths {
          *     瀏覽器／PWA 呼叫 `PushManager.subscribe()` 取得訂閱資訊後，原樣轉送給後端保存，
          *     後續有新訊息等事件時，後端會透過此訂閱端點推播通知，即使頁面未開啟也能收到。
          *
+         *     每位使用者最多保留 10 個訂閱（裝置），超過時淘汰最舊的；此端點有寫入頻率限制，超過回 `429`。
+         *
          *     `endpoint` 全站唯一：同一裝置重新訂閱（金鑰輪替）或換帳號登入時，會直接覆寫既有紀錄的歸屬。
          *
          *     ## VAPID 公鑰
@@ -4844,12 +4911,14 @@ export interface paths {
          * @description ## 功能說明
          *     開放給外部使用者的註冊接口。
          *
-         *     註冊成功後：
-         *     1. 註冊資料會暫存在 Redis，尚不會建立 `User` 資料列。
+         *     此 API **只收 username 與 email，不收密碼**。送出後：
+         *     1. 註冊資料（email、username）會暫存在 Redis，尚不會建立 `User` 資料列。
          *     2. 系統會寄送 email 驗證信。
-         *     3. 使用者完成驗證後，系統才會建立已啟用的帳號（`is_active=true`）。
+         *     3. 信箱主人點擊連結後，在連結頁自行設定密碼並呼叫 `POST /v1/auth/complete-registration`，
+         *        系統才會建立已啟用的帳號（`is_active=true`）。
          *
          *     建帳完成後，系統會賦予 `user`（一般會員）權限，並清除 pending registration。
+         *     密碼不在註冊時由發起人決定，是為了避免他人以你的 Email 預先建立「密碼由他設定」的帳號。
          *
          *     ## 限制條件
          *     1. **Username**: 必須唯一。
@@ -6741,6 +6810,25 @@ export interface components {
             content: string;
         };
         /**
+         * CompleteRegistrationRequest
+         * @description [完成註冊] 使用者點擊驗證信後，在同一頁設定密碼；前端把 token 與密碼一起送到此 API。
+         *
+         *     驗證信只證明「信箱主人點了連結」，因此密碼必須在這一步由本人設定，不可在註冊時由發起人預先決定。
+         */
+        CompleteRegistrationRequest: {
+            /**
+             * Password
+             * @description 登入密碼（至少8碼，需含大小寫字母與數字，UTF-8編碼最多72 bytes）
+             * @example Secret123
+             */
+            password: string;
+            /**
+             * Token
+             * @description 43字元base64url Email驗證token
+             */
+            token: string;
+        };
+        /**
          * ConsumedSource
          * @description 飲食攝取來源：實際紀錄或缺日平均補值。
          * @enum {string}
@@ -7453,6 +7541,22 @@ export interface components {
             part?: string | null;
         };
         /**
+         * ExerciseImageBulkSyncResult
+         * @description 全部 Public Exercise 代表圖片批量同步結果。
+         */
+        ExerciseImageBulkSyncResult: {
+            /**
+             * Dry Run
+             * @description 是否僅預覽；true 時未寫入任何資料
+             */
+            dry_run: boolean;
+            /**
+             * Updated Count
+             * @description 本次（或預覽時將會）補上代表圖片的 Private Fork 數量
+             */
+            updated_count: number;
+        };
+        /**
          * ExerciseImageSyncResult
          * @description Public Exercise 代表圖片同步結果。
          */
@@ -8062,13 +8166,39 @@ export interface components {
             vendor_ids?: number[] | null;
         };
         /**
+         * FoodImageBulkSyncResult
+         * @description 全部 Public FoodItem 代表圖片批量同步結果。
+         */
+        FoodImageBulkSyncResult: {
+            /**
+             * Dry Run
+             * @description 是否僅預覽；true 時未寫入任何資料
+             */
+            dry_run: boolean;
+            /**
+             * External Image Count
+             * @description 缺外部圖片網址、可補上的 Private Fork 數量
+             */
+            external_image_count: number;
+            /**
+             * File Image Count
+             * @description 缺自有圖片、可補上的 Private Fork 數量
+             */
+            file_image_count: number;
+            /**
+             * Updated Count
+             * @description 本次（或預覽時將會）被更新的 Private Fork 數量
+             */
+            updated_count: number;
+        };
+        /**
          * FoodImageSyncResult
          * @description Public FoodItem 代表圖片同步結果。
          */
         FoodImageSyncResult: {
             /**
              * Updated Count
-             * @description 本次補上代表圖片的 Private Fork 數量
+             * @description 本次補上代表圖片（檔案或外部網址）的 Private Fork 數量
              */
             updated_count: number;
         };
@@ -10168,7 +10298,7 @@ export interface components {
             expires_at: string;
             /**
              * Locations
-             * @description 候選地點清單
+             * @description 候選地點清單（最多 20 個）
              */
             locations: components["schemas"]["InviteLocationInput"][];
             /**
@@ -10178,7 +10308,7 @@ export interface components {
             style: components["schemas"]["DateInviteStyle"];
             /**
              * Style Extra
-             * @description 風格專屬的額外參數，結構依 style 而定（例如 cute 風格的對話式問題設定）
+             * @description 風格專屬的額外參數，UTF-8 JSON 最多 16384 bytes（例如 cute 風格的對話式問題設定）
              */
             style_extra?: {
                 [key: string]: unknown;
@@ -10366,7 +10496,7 @@ export interface components {
             style?: components["schemas"]["DateInviteStyle"];
             /**
              * Style Extra
-             * @description 風格專屬的額外參數，結構依 style 而定；可傳 null 清空
+             * @description 風格專屬的額外參數，UTF-8 JSON 最多 16384 bytes；可傳 null 清空
              */
             style_extra?: {
                 [key: string]: unknown;
@@ -14897,6 +15027,32 @@ export interface components {
              */
             result: boolean;
         };
+        /** ResponseSchema[ExerciseImageBulkSyncResult] */
+        ResponseSchema_ExerciseImageBulkSyncResult_: {
+            /**
+             * Code
+             * @description 業務狀態碼 (例如: USER_NOT_FOUND)
+             * @default SUCCESS
+             */
+            code: string;
+            /** @description 實際資料內容 (可能是物件、列表或 Null) */
+            data?: components["schemas"]["ExerciseImageBulkSyncResult"] | null;
+            /**
+             * Message
+             * @description 對開發者友善的除錯訊息
+             * @default Success
+             * @example Success
+             * @example 找不到資源
+             */
+            message: string;
+            /**
+             * Result
+             * @description 執行結果狀態
+             * @default true
+             * @example true
+             */
+            result: boolean;
+        };
         /** ResponseSchema[ExerciseImageSyncResult] */
         ResponseSchema_ExerciseImageSyncResult_: {
             /**
@@ -15063,6 +15219,32 @@ export interface components {
             code: string;
             /** @description 實際資料內容 (可能是物件、列表或 Null) */
             data?: components["schemas"]["FoodCategoryRead"] | null;
+            /**
+             * Message
+             * @description 對開發者友善的除錯訊息
+             * @default Success
+             * @example Success
+             * @example 找不到資源
+             */
+            message: string;
+            /**
+             * Result
+             * @description 執行結果狀態
+             * @default true
+             * @example true
+             */
+            result: boolean;
+        };
+        /** ResponseSchema[FoodImageBulkSyncResult] */
+        ResponseSchema_FoodImageBulkSyncResult_: {
+            /**
+             * Code
+             * @description 業務狀態碼 (例如: USER_NOT_FOUND)
+             * @default SUCCESS
+             */
+            code: string;
+            /** @description 實際資料內容 (可能是物件、列表或 Null) */
+            data?: components["schemas"]["FoodImageBulkSyncResult"] | null;
             /**
              * Message
              * @description 對開發者友善的除錯訊息
@@ -17266,7 +17448,7 @@ export interface components {
             /**
              * Transaction At
              * Format: date-time
-             * @description 交易時間
+             * @description 交易時間，須含時區
              */
             transaction_at: string;
             /**
@@ -17483,7 +17665,7 @@ export interface components {
             /**
              * Transaction At
              * Format: date-time
-             * @description 交易時間
+             * @description 交易時間，須含時區
              */
             transaction_at?: string;
         };
@@ -17498,7 +17680,10 @@ export interface components {
              */
             months: components["schemas"]["MonthTrendItem"][];
         };
-        /** UserCreate */
+        /**
+         * UserCreate
+         * @description [註冊請求] 只收帳號與信箱；密碼在信箱驗證成功後由使用者本人於同一頁設定（見 CompleteRegistrationRequest）。
+         */
         UserCreate: {
             /**
              * Email
@@ -17507,12 +17692,6 @@ export interface components {
              * @example kai@example.com
              */
             email: string;
-            /**
-             * Password
-             * @description 登入密碼（至少8碼，需含大小寫字母與數字，UTF-8編碼最多72 bytes）
-             * @example Secret123
-             */
-            password: string;
             /**
              * Turnstile Token
              * @description Cloudflare Turnstile 一次性 token
@@ -18006,17 +18185,6 @@ export interface components {
          */
         VendorChannel: "convenience_store" | "supermarket" | "restaurant" | "street_food" | "home_cooked" | "other";
         /**
-         * VerifyEmailRequest
-         * @description [Email 驗證] 用戶點擊驗證信後，前端把 token 送到此 API。
-         */
-        VerifyEmailRequest: {
-            /**
-             * Token
-             * @description 43字元base64url Email驗證token
-             */
-            token: string;
-        };
-        /**
          * WeightDayFlag
          * @description 單日體重標註。
          * @enum {string}
@@ -18317,7 +18485,7 @@ export interface components {
             client_uuid?: string;
             /**
              * End Time
-             * @description 結束時間
+             * @description 結束時間，須含時區
              */
             end_time?: string | null;
             /**
@@ -18334,7 +18502,7 @@ export interface components {
             /**
              * Start Time
              * Format: date-time
-             * @description 開始時間
+             * @description 開始時間，須含時區
              */
             start_time: string;
             /**
@@ -18486,7 +18654,7 @@ export interface components {
         WorkoutSessionUpdate: {
             /**
              * End Time
-             * @description 結束時間
+             * @description 結束時間，須含時區
              */
             end_time?: string | null;
             /**
@@ -18502,7 +18670,7 @@ export interface components {
             /**
              * Start Time
              * Format: date-time
-             * @description 開始時間
+             * @description 開始時間，須含時區
              */
             start_time?: string;
             /**
@@ -18790,6 +18958,99 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PageResponseSchema_ExerciseRead_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    bulk_sync_exercise_images_to_forks_v1_admin_exercises_image_sync_forks_post: {
+        parameters: {
+            query?: {
+                /** @description true 時僅預覽統計，不寫入 */
+                dry_run?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_ExerciseImageBulkSyncResult_"];
                 };
             };
             /** @description 憑證已過期或無效 (認證失敗) */
@@ -19947,6 +20208,99 @@ export interface operations {
             };
         };
     };
+    bulk_sync_food_item_images_to_forks_v1_admin_food_items_image_sync_forks_post: {
+        parameters: {
+            query?: {
+                /** @description true 時僅預覽統計，不寫入 */
+                dry_run?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_FoodImageBulkSyncResult_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
     import_food_catalog_v1_admin_food_items_import_post: {
         parameters: {
             query?: never;
@@ -20202,7 +20556,7 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_FoodImageSyncResult_"];
                 };
             };
-            /** @description 公開食物尚無代表圖片 */
+            /** @description 公開食物尚無代表圖片（自有圖片與外部圖片網址皆為空） */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -23107,6 +23461,116 @@ export interface operations {
             };
         };
     };
+    complete_registration_v1_auth_complete_registration_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompleteRegistrationRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_dict_str__str__"];
+                };
+            };
+            /** @description 驗證失敗（token 不存在、過期或已使用；已使用的 token 消耗後同樣查無資料） */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 帳號建立時使用者名稱或 Email 已被使用（含期間改以其他方式完成註冊、或與其他請求競態） */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description Request body超過production proxy的1 MB上限 */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 驗證嘗試次數超過限制 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RATE_LIMIT_EXCEEDED",
+                     *       "message": "請求過於頻繁，請稍後再試",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 系統設定錯誤：找不到預設角色 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
     google_callback_v1_auth_google_callback_post: {
         parameters: {
             query?: never;
@@ -23541,116 +24005,6 @@ export interface operations {
                 };
             };
             /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ResponseSchema_Any_"];
-                };
-            };
-            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ResponseSchema_Any_"];
-                };
-            };
-        };
-    };
-    verify_email_v1_auth_verify_email_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["VerifyEmailRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ResponseSchema_dict_str__str__"];
-                };
-            };
-            /** @description 驗證失敗（token 不存在、過期或已使用；已使用的 token 消耗後同樣查無資料） */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ResponseSchema_Any_"];
-                };
-            };
-            /** @description 帳號建立時使用者名稱或 Email 與其他請求競態衝突 */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ResponseSchema_Any_"];
-                };
-            };
-            /** @description Request body超過production proxy的1 MB上限 */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description 資料格式錯誤 (Validation Error) */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VALIDATION_ERROR",
-                     *       "data": [
-                     *         {
-                     *           "input": {},
-                     *           "loc": [
-                     *             "body",
-                     *             "name"
-                     *           ],
-                     *           "msg": "Field required",
-                     *           "type": "missing"
-                     *         }
-                     *       ],
-                     *       "message": "參數驗證失敗: name: Field required",
-                     *       "result": false
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ResponseSchema_Any_"];
-                };
-            };
-            /** @description 驗證嘗試次數超過限制 */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "RATE_LIMIT_EXCEEDED",
-                     *       "message": "請求過於頻繁，請稍後再試",
-                     *       "result": false
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ResponseSchema_Any_"];
-                };
-            };
-            /** @description 系統設定錯誤：找不到預設角色 */
             500: {
                 headers: {
                     [name: string]: unknown;
@@ -37070,6 +37424,15 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_FoodRead_"];
                 };
             };
+            /** @description 廠商或分類不存在或已停用 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
             /** @description 憑證已過期或無效 (認證失敗) */
             401: {
                 headers: {
@@ -37456,6 +37819,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ResponseSchema_FoodRead_"];
+                };
+            };
+            /** @description 廠商或分類不存在或已停用 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
             /** @description 憑證已過期或無效 (認證失敗) */
@@ -37853,7 +38225,7 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_ImageTransformRead_"];
                 };
             };
-            /** @description 圖片格式不符或同時處理中的 Job 已達上限 */
+            /** @description 圖片格式不符、原圖過大或同時處理中的 Job 已達上限 */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -40307,6 +40679,22 @@ export interface operations {
                      *         }
                      *       ],
                      *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 訂閱寫入次數超過限制 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RATE_LIMIT_EXCEEDED",
+                     *       "message": "請求過於頻繁，請稍後再試",
                      *       "result": false
                      *     }
                      */

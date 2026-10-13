@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import type { InputInstance } from 'element-plus'
 
-import { CHAT_ROOM_PASSWORD_MIN_LENGTH } from '../constants'
-
 const props = withDefaults(
   defineProps<{
     modelValue: boolean
@@ -33,8 +31,9 @@ const focusPasswordInput = (): void => {
 }
 
 const handleConfirm = (): void => {
-  if (password.value.length < CHAT_ROOM_PASSWORD_MIN_LENGTH) {
-    ElMessage.warning(`密碼至少需要 ${CHAT_ROOM_PASSWORD_MIN_LENGTH} 個字元`)
+  // 只檢查有輸入：新密碼最短 8 字，但既有房間可能仍是舊的較短密碼，不能在這裡擋下（S17）
+  if (!password.value) {
+    ElMessage.warning('請輸入密碼')
     return
   }
   emit('submit', password.value)

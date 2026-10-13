@@ -547,7 +547,7 @@ describe('core HTTP request', () => {
   it.each([
     '/v1/auth/login',
     'https://api.example.test/v1/users/register',
-    '/prefix/v1/auth/verify-email',
+    '/prefix/v1/auth/complete-registration',
     '/v1/auth/resend-verification',
     '/v1/auth/google/callback',
   ])('預期的認證業務端點回 AUTH_FAILED 時不清除既有 session：%s', async (url) => {

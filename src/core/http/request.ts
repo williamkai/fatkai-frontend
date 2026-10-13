@@ -63,7 +63,7 @@ type QueuedRetry = {
 const AUTH_FAILED_SKIP_SESSION_RESET_SUFFIXES = [
   '/v1/auth/login',
   '/v1/users/register',
-  '/v1/auth/verify-email',
+  '/v1/auth/complete-registration',
   '/v1/auth/resend-verification',
   '/v1/auth/google/callback',
 ] as const

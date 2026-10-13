@@ -93,11 +93,14 @@ flowchart TB
     ev -- message_deleted --> md["改寫該訊息的 content／is_deleted／updated_at"]
     ev -- member_list_changed --> ml["fetchMembers（重抓到目前已展開頁數）"]
     ev -- online_count_changed --> oc["更新 room.online_count／online_user_ids"]
-    ev -- error --> er["ElMessage.warning，不中斷連線"]
+    ev -- message_ack --> ack["settlePendingSend：這次送出已寫入，丟棄暫存內容"]
+    ev -- error --> er["ElMessage.warning，不中斷連線；帶 client_id 則還原那次送出的內容"]
 ```
 
 - 編輯、刪除訊息與踢人、解封都走 **REST**，成功後**不手動改本機狀態**，而是等後端經 WebSocket 廣播回來（自己的操作也會收到），統一由上面的 handler 套用，避免與 WS 版本打架。
-- 發送訊息走 WebSocket：`socket.send(JSON.stringify({ content }))`；`connectionState` 不是 `open` 時直接提示「尚未連線，無法送出訊息」。
+- 發送訊息走 WebSocket，帶隨機 `client_id`：`socket.send(JSON.stringify({ content, client_id }))`；`sendMessage` 回傳 `false`（`connectionState` 不是 `open`，提示「尚未連線，無法送出訊息」，或 `socket.send` 丟出例外）時輸入框不清空。
+- 送出確認（S36）：送出後把內容暫存在 `pendingSends`（key＝`client_id`）。收到 `message_ack` 才算成功並丟棄暫存；收到帶同一 `client_id` 的 `error`（發言太快、尚未設定暱稱等）、等待超過 `CHAT_SEND_ACK_TIMEOUT_MS`（10 秒）或連線中斷時，呼叫 `onFailed(content)`，房間頁據此呼叫 `ChatMessageInput.restore()` 把內容放回輸入框（使用者已在打新內容時接在前面，不覆蓋）。離開頁面（`disconnect`）只清計時器，不還原。
+- 編輯訊息：`ChatMessageItem` 的 `submitUpdate` 回傳 `Promise<boolean>`，成功才關閉編輯框，失敗（例如超過可編輯時限）保留編輯內容。
 - 訊息編輯按鈕只在「自己的訊息、未刪除、建立後 60 分鐘內」顯示（`CHAT_MESSAGE_EDIT_WINDOW_MINUTES`），僅為提前隱藏，實際仍以後端為準。刪除則自己的訊息或房主／admin 可刪（不限時間）。
 
 ## 4. 連線狀態與關閉處理
@@ -108,6 +111,7 @@ stateDiagram-v2
     idle --> connecting: connect()
     connecting --> open: onopen
     connecting --> password_required: close 4002，或 1008（連線中）
+    connecting --> closed: close 4003（密碼錯誤次數過多）
     connecting --> banned: close 4001
     open --> banned: close 4001
     open --> closed: close 1008／1013／1001／1000／其他
@@ -120,6 +124,7 @@ stateDiagram-v2
 | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | 4001 `CHAT_WS_CLOSE_BANNED`             | `banned`，「您已被移出此聊天室」                                                                                                 |
 | 4002 `CHAT_WS_CLOSE_PASSWORD_INCORRECT` | `password_required`，「密碼錯誤」（對話框再次打開）                                                                              |
+| 4003 `CHAT_WS_CLOSE_PASSWORD_LOCKED`    | `closed`，「密碼錯誤次數過多，請 15 分鐘後再試」（不再彈出密碼對話框，避免邀請注定被拒絕的嘗試）                                 |
 | 1008                                    | 連線中：`password_required`；已連線：`closed`，並呼叫 `probeSession()` 打一次需登入的 API，讓攔截器在 token 已被撤銷時導回登入頁 |
 | 1013                                    | `closed`，「連線人數已滿或操作過於頻繁，請稍後再試」                                                                             |
 | 1001                                    | `closed`，「此聊天室已被房主刪除」                                                                                               |

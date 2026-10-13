@@ -10,12 +10,13 @@ const props = withDefaults(
     canEdit?: boolean
     canDelete?: boolean
     isSubmitting?: boolean
+    /** 儲存編輯：resolve true 才關閉編輯框；false 保留編輯內容讓使用者修正或重試（S36） */
+    submitUpdate: (content: string) => Promise<boolean>
   }>(),
   { canEdit: false, canDelete: false, isSubmitting: false },
 )
 
 const emit = defineEmits<{
-  (e: 'update', content: string): void
   (e: 'delete'): void
 }>()
 
@@ -35,9 +36,10 @@ const cancelEdit = (): void => {
   isEditing.value = false
 }
 
-const submitEdit = (content: string): void => {
-  emit('update', content)
-  isEditing.value = false
+const submitEdit = async (content: string): Promise<boolean> => {
+  const ok = await props.submitUpdate(content)
+  if (ok) isEditing.value = false
+  return ok
 }
 </script>
 
@@ -58,7 +60,7 @@ const submitEdit = (content: string): void => {
         :initial-content="message.content ?? ''"
         :disabled="isSubmitting"
         class="w-full"
-        @send="submitEdit"
+        :on-submit="submitEdit"
         @cancel="cancelEdit"
       />
 

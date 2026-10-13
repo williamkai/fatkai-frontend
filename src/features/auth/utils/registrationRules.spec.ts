@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { FormItemRule } from 'element-plus'
-import { createRegistrationRules } from './registrationRules'
+import { createRegistrationRules, createSetPasswordRules } from './registrationRules'
 
 const valid = {
   username: 'tester',
@@ -28,7 +28,7 @@ async function validateRule(rule: FormItemRule, value: string): Promise<void> {
 
 async function validate(overrides: Partial<typeof valid>): Promise<true> {
   const data = { ...valid, ...overrides }
-  const rules = createRegistrationRules(() => data.password)
+  const rules = { ...createRegistrationRules(), ...createSetPasswordRules(() => data.password) }
   for (const field of Object.keys(data) as (keyof typeof data)[]) {
     for (const rule of [rules[field]].flat() as FormItemRule[])
       await validateRule(rule, data[field])
@@ -37,6 +37,13 @@ async function validate(overrides: Partial<typeof valid>): Promise<true> {
 }
 
 describe('registrationRules', () => {
+  it('註冊表單只有帳號與信箱規則，密碼規則改在設定密碼頁（S3）', () => {
+    expect(Object.keys(createRegistrationRules()).sort()).toEqual(['email', 'username'])
+    expect(Object.keys(createSetPasswordRules(() => '')).sort()).toEqual([
+      'confirmPassword',
+      'password',
+    ])
+  })
   it.each(['ab', 'x'.repeat(51)])('拒絕帳號長度 %s', async (username) => {
     await expect(validate({ username })).rejects.toBeDefined()
   })

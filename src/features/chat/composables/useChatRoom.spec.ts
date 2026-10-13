@@ -2,12 +2,17 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import piniaPluginPersistedstate from 'pinia-plugin-persistedstate'
 import { defineComponent, h } from 'vue'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AppError } from '@/core/http/errors'
 import { useAuthStore } from '@/stores/auth'
 
-import { CHAT_WS_CLOSE_BANNED, CHAT_WS_CLOSE_PASSWORD_INCORRECT } from '../constants'
+import {
+  CHAT_SEND_ACK_TIMEOUT_MS,
+  CHAT_WS_CLOSE_BANNED,
+  CHAT_WS_CLOSE_PASSWORD_INCORRECT,
+  CHAT_WS_CLOSE_PASSWORD_LOCKED,
+} from '../constants'
 import type { ChatMessageRead, ChatRoomDetailRead, ChatRoomMemberRead } from '../types'
 import { useChatRoom, type UseChatRoomReturn } from './useChatRoom'
 
@@ -84,7 +89,13 @@ class MockWebSocket {
     MockWebSocket.instances.push(this)
   }
 
-  send(): void {}
+  sent: string[] = []
+  sendError: Error | null = null
+
+  send(data: string): void {
+    if (this.sendError) throw this.sendError
+    this.sent.push(data)
+  }
 
   close(code?: number): void {
     this.closeCalls += 1
@@ -329,6 +340,18 @@ describe('useChatRoom', () => {
 
     expect(state.connectionState.value).toBe('closed')
     expect(mocks.error).toHaveBeenCalledWith('無法連線到此聊天室')
+    unmount()
+  })
+
+  it('S17：收到密碼錯誤次數過多（自訂 4003）：不再彈出密碼對話框（closed），並提示 15 分鐘後再試', async () => {
+    const { state, unmount } = mountChatRoom()
+    await flushPromises()
+    const socket = MockWebSocket.instances[0]!
+
+    socket.triggerClose(CHAT_WS_CLOSE_PASSWORD_LOCKED)
+
+    expect(state.connectionState.value).toBe('closed')
+    expect(mocks.error).toHaveBeenCalledWith('密碼錯誤次數過多，請 15 分鐘後再試')
     unmount()
   })
 
@@ -738,19 +761,149 @@ describe('useChatRoom', () => {
     unmount()
   })
 
-  it('sendMessage：已連線時透過 socket 送出；未連線時只提示警告', async () => {
-    const { state, unmount } = mountChatRoom()
-    await flushPromises()
-    const socket = MockWebSocket.instances[0]!
+  describe('sendMessage 與 message_ack（S36）', () => {
+    beforeEach(() => {
+      vi.useFakeTimers()
+    })
 
-    state.sendMessage('尚未連線')
-    expect(mocks.warning).toHaveBeenCalledWith('尚未連線，無法送出訊息')
+    afterEach(() => {
+      vi.useRealTimers()
+    })
 
-    socket.triggerOpen()
-    const sendSpy = vi.spyOn(socket, 'send')
-    state.sendMessage('哈囉')
-    expect(sendSpy).toHaveBeenCalledWith(JSON.stringify({ content: '哈囉' }))
-    unmount()
+    async function openedRoom() {
+      const mounted = mountChatRoom()
+      await flushPromises()
+      const socket = MockWebSocket.instances[0]!
+      socket.triggerOpen()
+      return { ...mounted, socket }
+    }
+
+    const clientIdOf = (socket: MockWebSocket, index = 0): string =>
+      (JSON.parse(socket.sent[index]!) as { client_id: string }).client_id
+
+    it('未連線：回傳 false 並提示警告，不送出也不留下待確認項目', async () => {
+      const { state, unmount } = mountChatRoom()
+      await flushPromises()
+      const onFailed = vi.fn()
+
+      expect(state.sendMessage('尚未連線', onFailed)).toBe(false)
+
+      expect(mocks.warning).toHaveBeenCalledWith('尚未連線，無法送出訊息')
+      await vi.advanceTimersByTimeAsync(CHAT_SEND_ACK_TIMEOUT_MS)
+      expect(onFailed).not.toHaveBeenCalled()
+      unmount()
+    })
+
+    it('已連線：帶 client_id 送出並回傳 true；收到對應的 message_ack 後不再視為失敗', async () => {
+      const { state, socket, unmount } = await openedRoom()
+      const onFailed = vi.fn()
+
+      expect(state.sendMessage('哈囉', onFailed)).toBe(true)
+
+      expect(JSON.parse(socket.sent[0]!)).toEqual({
+        content: '哈囉',
+        client_id: expect.any(String),
+      })
+      socket.triggerMessage({ event: 'message_ack', data: { client_id: clientIdOf(socket) } })
+      await vi.advanceTimersByTimeAsync(CHAT_SEND_ACK_TIMEOUT_MS)
+
+      expect(onFailed).not.toHaveBeenCalled()
+      unmount()
+    })
+
+    it('socket.send 丟出例外：回傳 false 並提示，輸入不該被清空', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+      const { state, socket, unmount } = await openedRoom()
+      socket.sendError = new Error('InvalidStateError')
+
+      expect(state.sendMessage('哈囉', vi.fn())).toBe(false)
+
+      expect(mocks.error).toHaveBeenCalledWith('訊息送出失敗，請稍後再試')
+      warn.mockRestore()
+      unmount()
+    })
+
+    it('被伺服器拒絕（error 事件帶 client_id）：提示原因並把那次的內容還原', async () => {
+      const { state, socket, unmount } = await openedRoom()
+      const onFailed = vi.fn()
+      state.sendMessage('太快了', onFailed)
+
+      socket.triggerMessage({
+        event: 'error',
+        data: { message: '發言太快，請稍後再試', client_id: clientIdOf(socket) },
+      })
+
+      expect(mocks.warning).toHaveBeenCalledWith('發言太快，請稍後再試')
+      expect(onFailed).toHaveBeenCalledExactlyOnceWith('太快了')
+      unmount()
+    })
+
+    it('連續送出兩則、第二則被拒絕：只還原被拒絕的那一則', async () => {
+      const { state, socket, unmount } = await openedRoom()
+      const first = vi.fn()
+      const second = vi.fn()
+      state.sendMessage('第一則', first)
+      state.sendMessage('第二則', second)
+
+      socket.triggerMessage({ event: 'message_ack', data: { client_id: clientIdOf(socket, 0) } })
+      socket.triggerMessage({
+        event: 'error',
+        data: { message: '發言太快，請稍後再試', client_id: clientIdOf(socket, 1) },
+      })
+
+      expect(first).not.toHaveBeenCalled()
+      expect(second).toHaveBeenCalledExactlyOnceWith('第二則')
+      unmount()
+    })
+
+    it('error 事件沒有 client_id（例如其他情境）：只提示，不還原任何內容', async () => {
+      const { state, socket, unmount } = await openedRoom()
+      const onFailed = vi.fn()
+      state.sendMessage('hi', onFailed)
+
+      socket.triggerMessage({ event: 'error', data: { message: '訊息格式錯誤' } })
+
+      expect(mocks.warning).toHaveBeenCalledWith('訊息格式錯誤')
+      expect(onFailed).not.toHaveBeenCalled()
+      unmount()
+    })
+
+    it('逾時沒收到確認：提示並還原內容，且之後遲到的 ack 不會造成重複處理', async () => {
+      const { state, socket, unmount } = await openedRoom()
+      const onFailed = vi.fn()
+      state.sendMessage('逾時', onFailed)
+      const clientId = clientIdOf(socket)
+
+      await vi.advanceTimersByTimeAsync(CHAT_SEND_ACK_TIMEOUT_MS)
+
+      expect(onFailed).toHaveBeenCalledExactlyOnceWith('逾時')
+      expect(mocks.warning).toHaveBeenCalledWith(expect.stringContaining('沒有收到確認'))
+      socket.triggerMessage({ event: 'message_ack', data: { client_id: clientId } })
+      expect(onFailed).toHaveBeenCalledTimes(1)
+      unmount()
+    })
+
+    it('連線中斷時尚未確認的訊息：還原內容讓使用者決定是否重送', async () => {
+      const { state, socket, unmount } = await openedRoom()
+      const onFailed = vi.fn()
+      state.sendMessage('斷線前送出', onFailed)
+
+      socket.triggerClose(1006)
+
+      expect(onFailed).toHaveBeenCalledExactlyOnceWith('斷線前送出')
+      unmount()
+    })
+
+    it('離開頁面（unmount）：清掉計時器，不再還原或提示', async () => {
+      const { state, unmount } = await openedRoom()
+      const onFailed = vi.fn()
+      state.sendMessage('離開前送出', onFailed)
+
+      unmount()
+      await vi.advanceTimersByTimeAsync(CHAT_SEND_ACK_TIMEOUT_MS)
+
+      expect(onFailed).not.toHaveBeenCalled()
+    })
   })
 
   it('loadOlderMessages：沒有更多歷史／已在載入中／清單為空時直接跳過', async () => {

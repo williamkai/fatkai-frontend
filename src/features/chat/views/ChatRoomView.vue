@@ -52,6 +52,11 @@ const editRoomDialogVisible = ref(false)
 const nameInput = ref('')
 const isEditingName = ref(false)
 const messageListRef = ref<HTMLElement | null>(null)
+const messageInputRef = ref<InstanceType<typeof ChatMessageInput> | null>(null)
+
+// 送出被拒絕、逾時或連線中斷時，把那次的內容放回輸入框（S36）
+const handleSend = (content: string): boolean =>
+  sendMessage(content, (failed) => messageInputRef.value?.restore(failed))
 
 const goBack = (): void => {
   void router.push({ name: 'ChatRoomList' })
@@ -232,7 +237,7 @@ const handleScroll = async (): Promise<void> => {
               :can-edit="canEditMessage(message)"
               :can-delete="canDeleteMessage(message)"
               :is-submitting="isSubmittingEdit"
-              @update="(content) => updateMessage(message.id, content)"
+              :submit-update="(content) => updateMessage(message.id, content)"
               @delete="() => deleteMessage(message.id)"
             />
           </div>
@@ -282,7 +287,11 @@ const handleScroll = async (): Promise<void> => {
                   修改
                 </button>
               </div>
-              <ChatMessageInput :disabled="connectionState !== 'open'" @send="sendMessage" />
+              <ChatMessageInput
+                ref="messageInputRef"
+                :disabled="connectionState !== 'open'"
+                :on-submit="handleSend"
+              />
             </template>
           </div>
         </div>

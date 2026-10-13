@@ -9,8 +9,6 @@ export interface UseRegistrationFlowReturn {
   registerForm: {
     username: string
     email: string
-    password: string
-    confirmPassword: string
   }
   turnstileToken: Ref<string>
   submitRegister: (formRef: FormInstance | undefined, onTurnstileReset: () => void) => Promise<void>
@@ -23,8 +21,6 @@ export function useRegistrationFlow(): UseRegistrationFlowReturn {
   const registerForm = reactive({
     username: '',
     email: '',
-    password: '',
-    confirmPassword: '',
   })
   const turnstileToken = ref('')
 
@@ -45,14 +41,13 @@ export function useRegistrationFlow(): UseRegistrationFlowReturn {
       const submitData: RegisterData = {
         username: registerForm.username,
         email: registerForm.email,
-        password: registerForm.password,
         turnstile_token: turnstileToken.value,
       }
 
       const success = await register(submitData)
       if (success) {
         await ElMessageBox.alert(
-          '我們已經發送了一封驗證信到您的電子信箱，請點擊信中的連結來開通您的帳號。',
+          '我們已經發送了一封驗證信到您的電子信箱，請點擊信中的連結，並在開啟的頁面設定登入密碼來開通帳號。',
           '🎉 註冊成功',
           {
             confirmButtonText: '我知道了，前往登入頁',
@@ -65,8 +60,6 @@ export function useRegistrationFlow(): UseRegistrationFlowReturn {
           .catch(() => undefined)
         void router.push('/login')
       } else {
-        registerForm.password = ''
-        registerForm.confirmPassword = ''
         onTurnstileReset()
       }
     })

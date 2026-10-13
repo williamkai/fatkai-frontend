@@ -87,7 +87,7 @@ sequenceDiagram
 | `AUTH_TOKEN_EXPIRED` 且尚未重試 | 進入換證流程；同時只有一個換證請求，其餘排隊，成功後以回傳的 `UserInfo` 取代 Pinia user 並重送                                                                                                                                            |
 | `AUTH_TOKEN_EXPIRED` 但已重試過 | 視為換到的憑證立刻又失效（極窄邊界），強制登出並導回登入                                                                                                                                                                                  |
 | `AUTH_TOKEN_INVALID`            | 憑證本身無效：提示「憑證無效，請重新登入」（同一波並行失效只提示一次）→ 清伺服器 session → 登出                                                                                                                                           |
-| `AUTH_FAILED` 且 HTTP 401       | Cookie 全失效（無 refresh）：清伺服器 session → 登出。**例外**：`/v1/auth/login`、`/v1/users/register`、`/v1/auth/verify-email`、`/v1/auth/resend-verification`、`/v1/auth/google/callback` 的 `AUTH_FAILED` 是預期業務錯誤，不清 session |
+| `AUTH_FAILED` 且 HTTP 401       | Cookie 全失效（無 refresh）：清伺服器 session → 登出。**例外**：`/v1/auth/login`、`/v1/users/register`、`/v1/auth/complete-registration`、`/v1/auth/resend-verification`、`/v1/auth/google/callback` 的 `AUTH_FAILED` 是預期業務錯誤，不清 session |
 | 其他錯誤                        | 轉成 `AppError` 並經 `handleError` 顯示全域提示                                                                                                                                                                                           |
 
 同一波並行的強制登出共用一個 `forcingReLoginPromise`；用 `finally` 重置，下一次新 session 才能再觸發。

@@ -91,6 +91,7 @@ export type ChatEventType =
   | 'message_deleted'
   | 'member_list_changed'
   | 'online_count_changed'
+  | 'message_ack'
   | 'error'
 
 /** online_count_changed 的 data 形狀；對齊後端 ChatRoomOnlineCountChanged */
@@ -105,7 +106,9 @@ export interface ChatRoomOnlineCountChanged {
  * 歷史訊息／成員清單這類要求「成員資格已存在」的 REST API，不能靠 WS onopen 判斷）；
  * message_created／message_updated → ChatMessageRead；message_deleted → ChatMessagePatch；
  * member_list_changed → 空物件（僅通知前端重新拉成員清單）；
- * online_count_changed → ChatRoomOnlineCountChanged；error → { message }
+ * online_count_changed → ChatRoomOnlineCountChanged；
+ * message_ack → { client_id }（只回給送出者，表示該次送出已寫入）；
+ * error → { message, client_id? }（只回給觸發的連線；帶 client_id 代表是該次送出被拒絕）
  */
 export interface ChatEvent {
   event: ChatEventType
@@ -113,6 +116,7 @@ export interface ChatEvent {
     | ChatMessageRead
     | ChatMessagePatch
     | ChatRoomOnlineCountChanged
-    | { message: string }
+    | { message: string; client_id?: string }
+    | { client_id: string }
     | Record<string, never>
 }
