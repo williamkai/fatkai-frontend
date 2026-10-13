@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useResponsiveDatePickerPlacement } from '@/composables/useResponsiveDatePickerPlacement'
+import { WORKOUT_NOTE_MAX_LENGTH, WORKOUT_TITLE_MAX_LENGTH } from '../../constants'
 import type { RestAlertMode } from '../../composables/useRestAlertPreference'
 
 const title = defineModel<string>('title', { required: true })
@@ -71,6 +72,7 @@ const endTimePickerModel = computed({
         id="workout-session-title"
         v-model="title"
         type="text"
+        :maxlength="WORKOUT_TITLE_MAX_LENGTH"
         class="w-full text-xl font-black bg-transparent border-none outline-none placeholder-gray-300 dark:text-white mb-2"
         placeholder="輸入訓練標題..."
       />
@@ -251,6 +253,7 @@ const endTimePickerModel = computed({
         id="workout-session-note"
         v-model="note"
         rows="2"
+        :maxlength="WORKOUT_NOTE_MAX_LENGTH"
         class="w-full text-sm bg-gray-50 dark:bg-zinc-800 rounded-xl p-3 border-none outline-none resize-none dark:text-gray-300 mt-1"
         placeholder="寫點筆記... (狀態、心情)"
       ></textarea>

@@ -29,6 +29,33 @@ describe('usePersonLifeStats', () => {
     expect(stats.value?.daysLived).toBe(1)
   })
 
+  it('N39：時間刷新使 stats 重算、但格數不變時，unitCells 維持同一個陣列', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(2026, 5, 15, 12, 0, 0))
+    let captured: ReturnType<typeof usePersonLifeStats> | null = null
+    const wrapper = mount(
+      defineComponent({
+        setup() {
+          captured = usePersonLifeStats(
+            ref({ birthday: '1990-01-01', expectedAge: 80 }),
+            ref('year'),
+          )
+          return () => h('div')
+        },
+      }),
+    )
+    const state = captured as unknown as ReturnType<typeof usePersonLifeStats>
+    const cellsBefore = state.unitCells.value
+    const statsBefore = state.stats.value
+
+    vi.setSystemTime(new Date(2026, 5, 16, 12, 0, 0))
+    document.dispatchEvent(new Event('visibilitychange'))
+
+    expect(state.stats.value).not.toBe(statsBefore)
+    expect(state.unitCells.value).toBe(cellsBefore)
+    wrapper.unmount()
+  })
+
   it('birthday 為無法解析的日期字串時 stats 為 null', () => {
     const { stats } = usePersonLifeStats(
       ref({ birthday: 'not-a-date', expectedAge: 80 }),

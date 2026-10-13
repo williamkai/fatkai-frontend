@@ -205,4 +205,15 @@ describe('LifeGoalFormDialog', () => {
     await editWrapper.get('[data-test="close"]').trigger('click')
     expect(formModel(editWrapper).title).toBe('修改中的標題')
   })
+  it('量化欄位限制整數精度與 int32 上限', () => {
+    const wrapper = mountDialog({
+      editItem: createLifeGoal({ target_quantity: 100, current_quantity: 5, quantity_step: 1 }),
+    })
+    const inputs = wrapper.findAllComponents(ElInputNumberStub)
+    expect(inputs).toHaveLength(3)
+    for (const input of inputs) {
+      expect(input.attributes('precision')).toBe('0')
+      expect(input.props('max')).toBe(2_147_483_647)
+    }
+  })
 })

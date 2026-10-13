@@ -1,3 +1,4 @@
+import { roundProgressPercent } from '../utils/progressPercent'
 import type { ComputedRef, Ref } from 'vue'
 
 import type { AccountItem, CreateGoalData, GoalItem, GoalStatus, UpdateGoalData } from '../types'
@@ -115,7 +116,7 @@ export function useFinanceGoalPageFlow(): UseFinanceGoalPageFlowReturn {
   const totalProgress = computed(() => {
     if (list.value.length === 0) return 0
     const sum = list.value.reduce((acc, g) => acc + g.progress_percentage, 0)
-    return Math.round(sum / list.value.length)
+    return roundProgressPercent(sum / list.value.length)
   })
 
   return {

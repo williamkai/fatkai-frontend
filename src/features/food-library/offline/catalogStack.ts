@@ -8,7 +8,7 @@ import { createCatalogOfflineStack } from '@/offline/mirror/createCatalogOffline
 import { offlineDb } from '@/offline/storage/db'
 import { SystemModuleCode } from '@/core/types'
 import { foodItemAPI } from '../api'
-import type { CreateFoodData, FoodItem, FoodSyncItem } from '../types'
+import type { CreateFoodData, FoodItem, FoodSyncItem, UpdateFoodData } from '../types'
 import type { FoodCatalogMirrorRecord, FoodCatalogSyncStatus, OfflineFoodInput } from './types'
 
 export const foodCatalogStack = createCatalogOfflineStack<
@@ -16,6 +16,7 @@ export const foodCatalogStack = createCatalogOfflineStack<
   OfflineFoodInput,
   FoodSyncItem,
   CreateFoodData,
+  UpdateFoodData,
   FoodItem,
   FoodCatalogSyncStatus
 >({
@@ -30,6 +31,7 @@ export const foodCatalogStack = createCatalogOfflineStack<
   },
   api: {
     create: foodItemAPI.create,
+    update: foodItemAPI.update,
     sync: foodItemAPI.sync,
   },
   toApiCreateData: (draft) => ({
@@ -54,6 +56,28 @@ export const foodCatalogStack = createCatalogOfflineStack<
     caffeine: draft.caffeine ?? null,
     allergens: draft.allergens ?? null,
     client_uuid: draft.clientUuid,
+  }),
+  // 推送期間又被編輯的草稿補送最新內容：欄位與 create 相同，只是沒有 client_uuid
+  toApiUpdateData: (draft) => ({
+    name: draft.name,
+    brand: draft.brand ?? undefined,
+    description: draft.description ?? undefined,
+    serving_amount: draft.servingAmount,
+    serving_unit: draft.servingUnit,
+    total_servings: draft.totalServings,
+    calories: draft.calories,
+    protein: draft.protein,
+    fat: draft.fat,
+    carbohydrates: draft.carbohydrates,
+    saturated_fat: draft.saturatedFat,
+    trans_fat: draft.transFat,
+    sugar: draft.sugar,
+    fiber: draft.fiber,
+    sodium: draft.sodium,
+    vendor_ids: (draft.vendors ?? []).map((vendor) => vendor.id),
+    category_id: draft.categoryId ?? null,
+    caffeine: draft.caffeine ?? null,
+    allergens: draft.allergens ?? null,
   }),
   toMirrorRecord: (item) => ({
     clientUuid: item.client_uuid,

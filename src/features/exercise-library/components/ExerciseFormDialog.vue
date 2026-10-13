@@ -45,9 +45,26 @@ const formData = reactive<CreateExerciseData>({
 const PART_OPTIONS = ['胸', '背', '腿', '肩', '手', '核心', '全身', '有氧']
 const TYPE_OPTIONS = ['槓鈴', '啞鈴', '機械', '自重', '繩索', '其他']
 
+const NAME_MAX_LENGTH = 100
+const TYPE_MAX_LENGTH = 50
+const DESCRIPTION_MAX_LENGTH = 1000
+
 const rules = reactive<FormRules>({
-  name: [{ required: true, message: '請輸入動作名稱', trigger: 'blur' }],
+  name: [
+    { required: true, whitespace: true, message: '請輸入動作名稱', trigger: 'blur' },
+    { max: NAME_MAX_LENGTH, message: `動作名稱最多 ${NAME_MAX_LENGTH} 字`, trigger: 'blur' },
+  ],
   part: [{ required: true, message: '請選擇訓練部位', trigger: 'change' }],
+  exercise_type: [
+    { max: TYPE_MAX_LENGTH, message: `器材類型最多 ${TYPE_MAX_LENGTH} 字`, trigger: 'change' },
+  ],
+  description: [
+    {
+      max: DESCRIPTION_MAX_LENGTH,
+      message: `描述最多 ${DESCRIPTION_MAX_LENGTH} 字`,
+      trigger: 'blur',
+    },
+  ],
 })
 
 const resetForm = (): void => {
@@ -105,7 +122,12 @@ const handleDialogClose = (): void => {
         新增後將進入<strong>公開資料庫</strong>（Wiki），其他登入使用者可檢視與編輯。私人副本僅在健身紀錄引用公開來源時由系統自動產生。
       </p>
       <el-form-item label="動作名稱" prop="name">
-        <el-input v-model="formData.name" placeholder="例如：平板槓鈴臥推" size="large" />
+        <el-input
+          :maxlength="NAME_MAX_LENGTH"
+          v-model="formData.name"
+          placeholder="例如：平板槓鈴臥推"
+          size="large"
+        />
       </el-form-item>
 
       <el-form-item v-if="showImageField" label="代表圖片（選填）">
@@ -142,6 +164,7 @@ const handleDialogClose = (): void => {
         <el-input
           v-model="formData.description"
           type="textarea"
+          :maxlength="DESCRIPTION_MAX_LENGTH"
           :rows="3"
           placeholder="例如：握距與肩同寬，注意手肘角度..."
         />

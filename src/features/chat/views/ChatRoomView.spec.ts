@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   kickMember: vi.fn(),
   loadOlderMessages: vi.fn(),
   push: vi.fn(),
+  restoreInput: vi.fn(),
   sendMessage: vi.fn(),
   setDisplayName: vi.fn(),
   startConnecting: vi.fn(),
@@ -151,25 +152,29 @@ const stubs = {
   ElIcon: true,
   ChatMessageInput: defineComponent({
     name: 'ChatMessageInput',
-    props: { disabled: Boolean },
-    emits: ['send'],
-    setup(props, { emit }) {
+    props: { disabled: Boolean, onSubmit: { type: Function, required: true } },
+    setup(props, { expose }) {
+      // 真實元件透過 expose 提供 restore()，房間頁在送出被拒絕時呼叫它還原內容
+      expose({ restore: mocks.restoreInput })
       return () =>
         h('button', {
           'data-test': 'send-message',
           disabled: props.disabled,
-          onClick: () => emit('send', '新訊息'),
+          onClick: () => (props.onSubmit as (content: string) => unknown)('新訊息'),
         })
     },
   }),
   ChatMessageItem: defineComponent({
     name: 'ChatMessageItem',
-    props: ['message', 'isOwn', 'canEdit', 'canDelete', 'isSubmitting'],
-    emits: ['update', 'delete'],
+    props: ['message', 'isOwn', 'canEdit', 'canDelete', 'isSubmitting', 'submitUpdate'],
+    emits: ['delete'],
     setup(props, { emit }) {
       return () =>
         h('div', { 'data-test': `message-${(props.message as ChatMessageRead).id}` }, [
-          h('button', { 'data-test': 'msg-update', onClick: () => emit('update', '改過了') }),
+          h('button', {
+            'data-test': 'msg-update',
+            onClick: () => (props.submitUpdate as (content: string) => unknown)('改過了'),
+          }),
           h('button', { 'data-test': 'msg-delete', onClick: () => emit('delete') }),
         ])
     },
@@ -454,7 +459,19 @@ describe('ChatRoomView', () => {
 
     await wrapper.find('[data-test="send-message"]').trigger('click')
 
-    expect(mocks.sendMessage).toHaveBeenCalledWith('新訊息')
+    expect(mocks.sendMessage).toHaveBeenCalledWith('新訊息', expect.any(Function))
+  })
+
+  it('S36：送出被拒絕時，房間頁把內容還原到輸入框；sendMessage 的回傳值決定輸入框是否清空', async () => {
+    mocks.sendMessage.mockImplementationOnce((content: string, onFailed: (c: string) => void) => {
+      onFailed(content)
+      return true
+    })
+    const wrapper = mountView()
+
+    await wrapper.find('[data-test="send-message"]').trigger('click')
+
+    expect(mocks.restoreInput).toHaveBeenCalledWith('新訊息')
   })
 
   it('given room.is_owner is true will show the edit-room button and dialog flow', async () => {

@@ -2,11 +2,15 @@ import type { ComputedRef, Ref } from 'vue'
 
 import {
   WORKOUT_NOTE_MAX_LENGTH,
+  WORKOUT_TITLE_MAX_LENGTH,
+  WORKOUT_REPS_MAX,
   WORKOUT_SETS_MAX_PER_SESSION,
 } from '@/features/workout-log/constants'
 import {
   encodeDateToApiIsoUtc,
-  encodeLocalYmdAndTimeToApiIsoUtc,
+  encodeTpeYmdAndTimeToApiIsoUtc,
+  toTpeCalendarDateYmd,
+  formatUtcIsoToTpeHms,
   resolveManualEndDateYmd,
 } from '@/core/utils/date'
 import { useExerciseCatalogSync } from '@/features/exercise-library/composables/useExerciseCatalogSync'
@@ -93,6 +97,7 @@ export function useWorkoutSession(): UseWorkoutSessionReturn {
   const manualDate = ref('')
   const manualStartTime = ref('')
   const manualEndTime = ref('')
+  let originalTimes: Pick<WorkoutLogItem, 'start_time' | 'end_time'> | null = null
 
   const liveDuration = ref(0)
   const liveStartTime = ref<Date | null>(null)
@@ -168,6 +173,7 @@ export function useWorkoutSession(): UseWorkoutSessionReturn {
     const localImageUrlByExerciseId = await fetchLocalImageUrlMap(exerciseIdsMissingApiImage)
 
     if (requestId !== loadFromLogRequestId) return
+    if (!isImport) originalTimes = { start_time: log.start_time, end_time: log.end_time }
 
     if (!isImport || title.value === '日常訓練' || title.value === '') {
       title.value = log.title ?? ''
@@ -176,24 +182,26 @@ export function useWorkoutSession(): UseWorkoutSessionReturn {
       note.value = log.note ?? ''
     }
 
-    const groups = new Map<number, SessionExerciseItem>()
+    const groups: SessionExerciseItem[] = []
     sortedSets.forEach((set) => {
       const exId = set.exercise_id
-      if (!groups.has(exId)) {
+      let group = groups[groups.length - 1]
+      if (!group || group.exercise_id !== exId) {
         const imageUrl =
           set.exercise_image_url !== undefined
             ? set.exercise_image_url
             : (localImageUrlByExerciseId.get(exId) ?? null)
-        groups.set(exId, {
+        group = {
           _tempId: nextTempId(),
           exercise_id: exId,
           name: set.exercise_name,
           part: set.exercise_part ?? '',
           image_url: imageUrl,
           sets: [],
-        })
+        }
+        groups.push(group)
       }
-      groups.get(exId)?.sets.push({
+      group.sets.push({
         ...set,
         _tempId: nextTempId(),
         exercise_id: exId,
@@ -201,7 +209,7 @@ export function useWorkoutSession(): UseWorkoutSessionReturn {
       })
     })
 
-    const converted = Array.from(groups.values())
+    const converted = groups
 
     if (isImport) {
       activeExercises.value.push(...converted)
@@ -240,10 +248,10 @@ export function useWorkoutSession(): UseWorkoutSessionReturn {
       title.value = draft.title
     }
 
-    const groups = new Map<number, SessionExerciseItem>()
+    const groups: SessionExerciseItem[] = []
     draft.sets.forEach((set) => {
-      let group = groups.get(set.exercise_id)
-      if (!group) {
+      let group = groups[groups.length - 1]
+      if (!group || group.exercise_id !== set.exercise_id) {
         group = {
           _tempId: nextTempId(),
           exercise_id: set.exercise_id,
@@ -252,7 +260,7 @@ export function useWorkoutSession(): UseWorkoutSessionReturn {
           image_url: set.exercise_image_url,
           sets: [],
         }
-        groups.set(set.exercise_id, group)
+        groups.push(group)
       }
       group.sets.push({
         _tempId: nextTempId(),
@@ -263,7 +271,7 @@ export function useWorkoutSession(): UseWorkoutSessionReturn {
         rest_seconds: 0,
       })
     })
-    activeExercises.value.push(...groups.values())
+    activeExercises.value.push(...groups)
     note.value = mergedNote
 
     if (draft.unavailable_exercises.length > 0) {
@@ -309,11 +317,20 @@ export function useWorkoutSession(): UseWorkoutSessionReturn {
     liveDuration.value = 0
     liveStartTime.value = null
     mode.value = 'live'
+    originalTimes = null
   }
 
   const preparePayload = (): CreateWorkoutLogData | null => {
+    if ([...title.value].length > WORKOUT_TITLE_MAX_LENGTH) {
+      ElMessage.warning(`標題最多 ${WORKOUT_TITLE_MAX_LENGTH} 字`)
+      return null
+    }
+    if ([...note.value].length > WORKOUT_NOTE_MAX_LENGTH) {
+      ElMessage.warning(`筆記最多 ${WORKOUT_NOTE_MAX_LENGTH} 字`)
+      return null
+    }
     let finalStartStr = ''
-    let finalEndStr = ''
+    let finalEndStr: string | null = null
 
     if (mode.value === 'live') {
       const start = liveStartTime.value || new Date()
@@ -325,7 +342,7 @@ export function useWorkoutSession(): UseWorkoutSessionReturn {
       if (!manualDate.value || !manualStartTime.value) return null
 
       try {
-        finalStartStr = encodeLocalYmdAndTimeToApiIsoUtc(manualDate.value, manualStartTime.value)
+        finalStartStr = encodeTpeYmdAndTimeToApiIsoUtc(manualDate.value, manualStartTime.value)
 
         const endTimeStr = manualEndTime.value || manualStartTime.value
         const endDateYmd = resolveManualEndDateYmd(
@@ -333,7 +350,25 @@ export function useWorkoutSession(): UseWorkoutSessionReturn {
           manualStartTime.value,
           endTimeStr,
         )
-        finalEndStr = encodeLocalYmdAndTimeToApiIsoUtc(endDateYmd, endTimeStr)
+        if (mode.value !== 'edit' || manualEndTime.value) {
+          finalEndStr = encodeTpeYmdAndTimeToApiIsoUtc(endDateYmd, endTimeStr)
+        }
+        if (mode.value === 'edit' && originalTimes) {
+          const dateUnchanged = manualDate.value === toTpeCalendarDateYmd(originalTimes.start_time)
+          if (
+            dateUnchanged &&
+            manualStartTime.value === formatUtcIsoToTpeHms(originalTimes.start_time)
+          ) {
+            finalStartStr = originalTimes.start_time
+          }
+          if (
+            dateUnchanged &&
+            originalTimes.end_time &&
+            manualEndTime.value === formatUtcIsoToTpeHms(originalTimes.end_time)
+          ) {
+            finalEndStr = originalTimes.end_time
+          }
+        }
       } catch {
         ElMessage.warning('日期或時間格式無效，請重新輸入')
         return null
@@ -345,7 +380,7 @@ export function useWorkoutSession(): UseWorkoutSessionReturn {
       ex.sets.forEach((s) => {
         allSets.push({
           exercise_id: ex.exercise_id,
-          weight: s.weight,
+          weight: s.weight ?? 0,
           reps: s.reps,
           rpe: normalizeRpe(s.rpe),
           rest_seconds: s.rest_seconds,
@@ -357,8 +392,14 @@ export function useWorkoutSession(): UseWorkoutSessionReturn {
       ElMessage.warning('請至少加入一組動作')
       return null
     }
-    if (allSets.some((s) => s.reps <= 0)) {
-      ElMessage.warning('每組次數須大於 0')
+    if (
+      allSets.some((s) => !Number.isInteger(s.reps) || s.reps <= 0 || s.reps > WORKOUT_REPS_MAX)
+    ) {
+      ElMessage.warning(`每組次數須為 1～${WORKOUT_REPS_MAX} 的整數`)
+      return null
+    }
+    if (allSets.some((s) => !Number.isFinite(s.weight) || s.weight! < 0)) {
+      ElMessage.warning('每組重量須為大於或等於 0 的數字')
       return null
     }
     if (allSets.length > WORKOUT_SETS_MAX_PER_SESSION) {

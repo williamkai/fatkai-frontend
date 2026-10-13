@@ -1,5 +1,6 @@
 import type { Ref } from 'vue'
 
+import type { NotePreviewHeadings } from '../types/notePreview'
 import type { BaseTocItem, TocNode } from '@/composables/useAppToc'
 import type { NotePublicRead } from '../types'
 import { parseNoteRouteId } from '../utils/noteRouteParam'
@@ -12,6 +13,7 @@ export interface UsePublicNoteDetailPageFlowReturn {
   toc: Ref<BaseTocItem[]>
   goBack: () => void
   handleTocJump: (item: TocNode) => void
+  setRenderedHeadings: (headings: NotePreviewHeadings) => void
 }
 
 export function usePublicNoteDetailPageFlow(): UsePublicNoteDetailPageFlowReturn {
@@ -20,7 +22,7 @@ export function usePublicNoteDetailPageFlow(): UsePublicNoteDetailPageFlowReturn
 
   const note = ref<NotePublicRead | null>(null)
   const { isLoading, getPublicNote } = usePublicNote()
-  const { toc, extractFromMarkdown, scrollToHeading } = useNoteMarkdownToc()
+  const { toc, setRenderedHeadings, scrollToHeading } = useNoteMarkdownToc()
   const guard = useAsyncGuard()
 
   const fetchNoteData = async (routeParam: unknown): Promise<void> => {
@@ -42,7 +44,6 @@ export function usePublicNoteDetailPageFlow(): UsePublicNoteDetailPageFlowReturn
 
     if (result.value.data) {
       note.value = result.value.data
-      extractFromMarkdown(result.value.data.content)
     } else {
       void router.push({ name: 'PublicNoteList' })
     }
@@ -70,5 +71,6 @@ export function usePublicNoteDetailPageFlow(): UsePublicNoteDetailPageFlowReturn
     toc,
     goBack,
     handleTocJump,
+    setRenderedHeadings,
   }
 }

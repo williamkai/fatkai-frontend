@@ -6,7 +6,7 @@ import type {
   ResendVerificationData,
   TokenPayload,
   UserInfo,
-  VerifyEmailData,
+  CompleteRegistrationData,
 } from '../types'
 import { useAuth } from './useAuth'
 
@@ -23,7 +23,7 @@ const mocks = vi.hoisted(() => ({
   storeLogout: vi.fn(),
   error: vi.fn(),
   success: vi.fn(),
-  verifyEmail: vi.fn(),
+  completeRegistration: vi.fn(),
 }))
 
 vi.mock('../api', () => ({
@@ -34,7 +34,7 @@ vi.mock('../api', () => ({
     logout: mocks.logout,
     register: mocks.register,
     resendVerification: mocks.resendVerification,
-    verifyEmail: mocks.verifyEmail,
+    completeRegistration: mocks.completeRegistration,
   },
 }))
 
@@ -113,12 +113,12 @@ const loginData: LoginData = {
 const registerData: RegisterData = {
   username: 'william',
   email: 'william@example.com',
-  password: 'SafePassword1',
   turnstile_token: 'turnstile-token',
 }
 
-const verifyEmailData: VerifyEmailData = {
+const completeRegistrationData: CompleteRegistrationData = {
   token: 'verify-token',
+  password: 'SafePassword1',
 }
 
 const resendVerificationData: ResendVerificationData = {
@@ -317,35 +317,69 @@ describe('useAuth', () => {
     expect(auth.isLoading.value).toBe(false)
   })
 
-  it('信箱驗證失敗只由結果頁呈現，不額外顯示 toast', async () => {
+  it('完成註冊失敗只由結果頁呈現，不額外顯示 toast；依狀態碼分類結果', async () => {
     const warning = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
-    const error = new AppError({
-      message: 'Verification expired',
-      code: 'AUTH_TOKEN_EXPIRED',
-      status: 400,
-      handled: false,
-    })
-    mocks.verifyEmail.mockRejectedValueOnce(error)
+    const failWith = (status: number, code: string, message: string): AppError =>
+      new AppError({ message, code, status, handled: false })
     const auth = useAuth()
 
-    await expect(auth.verifyEmail(verifyEmailData)).resolves.toBe(false)
+    mocks.completeRegistration.mockRejectedValueOnce(
+      failWith(401, 'AUTH_FAILED', '驗證連結無效或已過期'),
+    )
+    await expect(auth.completeRegistration(completeRegistrationData)).resolves.toEqual({
+      status: 'invalid-link',
+      message: '驗證連結無效或已過期',
+    })
+
+    mocks.completeRegistration.mockRejectedValueOnce(
+      failWith(409, 'RES_CONFLICT', '此 Email 已完成註冊，請直接登入'),
+    )
+    await expect(auth.completeRegistration(completeRegistrationData)).resolves.toEqual({
+      status: 'rejected',
+      message: '此 Email 已完成註冊，請直接登入',
+    })
+
+    mocks.completeRegistration.mockRejectedValueOnce(
+      failWith(422, 'VALIDATION_ERROR', '密碼必須包含至少一個大寫字母'),
+    )
+    await expect(auth.completeRegistration(completeRegistrationData)).resolves.toEqual({
+      status: 'retryable',
+      message: '密碼必須包含至少一個大寫字母',
+    })
 
     expect(warning).toHaveBeenCalledWith(
-      '[verifyEmail]',
-      'AUTH_TOKEN_EXPIRED',
-      'Verification expired',
-      { handled: false },
+      '[completeRegistration]',
+      'AUTH_FAILED',
+      '驗證連結無效或已過期',
+      {
+        handled: false,
+      },
     )
     expect(mocks.showComposableApiErrorToast).not.toHaveBeenCalled()
     expect(auth.isLoading.value).toBe(false)
     warning.mockRestore()
   })
 
-  it('信箱驗證成功回傳 true 且不產生重複 feedback', async () => {
-    mocks.verifyEmail.mockResolvedValueOnce({ result: true, data: {} })
+  it('完成註冊遇到非 AppError 的例外：視為可重試，保留表單', async () => {
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    mocks.completeRegistration.mockRejectedValueOnce(new Error('boom'))
     const auth = useAuth()
 
-    await expect(auth.verifyEmail(verifyEmailData)).resolves.toBe(true)
+    await expect(auth.completeRegistration(completeRegistrationData)).resolves.toEqual({
+      status: 'retryable',
+      message: '完成註冊失敗，請稍後再試',
+    })
+    expect(auth.isLoading.value).toBe(false)
+    warning.mockRestore()
+  })
+
+  it('完成註冊成功回傳 success 且不產生重複 feedback', async () => {
+    mocks.completeRegistration.mockResolvedValueOnce({ result: true, data: {} })
+    const auth = useAuth()
+
+    await expect(auth.completeRegistration(completeRegistrationData)).resolves.toEqual({
+      status: 'success',
+    })
 
     expect(mocks.success).not.toHaveBeenCalled()
     expect(mocks.showComposableApiErrorToast).not.toHaveBeenCalled()
@@ -375,7 +409,7 @@ describe('useAuth', () => {
     mocks.login.mockResolvedValueOnce(failed)
     mocks.logout.mockResolvedValueOnce(failed)
     mocks.register.mockResolvedValueOnce(failed)
-    mocks.verifyEmail.mockResolvedValueOnce({ ...failed, code: 'VERIFY_REJECTED' })
+    mocks.completeRegistration.mockResolvedValueOnce({ ...failed, code: 'VERIFY_REJECTED' })
     mocks.resendVerification.mockResolvedValueOnce(failed)
     mocks.googleLogin.mockResolvedValueOnce(failed)
     mocks.googleCallback.mockResolvedValueOnce(failed)
@@ -384,13 +418,16 @@ describe('useAuth', () => {
     await expect(auth.login(loginData)).resolves.toBeNull()
     await auth.logout()
     await expect(auth.register(registerData)).resolves.toBe(false)
-    await expect(auth.verifyEmail(verifyEmailData)).resolves.toBe(false)
+    await expect(auth.completeRegistration(completeRegistrationData)).resolves.toEqual({
+      status: 'retryable',
+      message: '業務拒絕',
+    })
     await expect(auth.resendVerification(resendVerificationData)).resolves.toBe(false)
     await auth.googleLogin()
     await expect(auth.googleCallback('code', 'state')).resolves.toBeNull()
 
     expect(mocks.error).toHaveBeenCalledTimes(6)
-    expect(warning).toHaveBeenCalledWith('[verifyEmail]', 'VERIFY_REJECTED', '業務拒絕')
+    expect(warning).toHaveBeenCalledWith('[completeRegistration]', 'VERIFY_REJECTED', '業務拒絕')
     expect(mocks.storeLogout).not.toHaveBeenCalled()
     expect(sessionStorage.getItem('google_oauth_state')).toBeNull()
     expect(mocks.success).not.toHaveBeenCalled()

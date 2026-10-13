@@ -76,7 +76,9 @@ interface GoalsState {
   changePage: typeof mocks.changeGoalsPage
   createGoal: typeof mocks.createGoal
   fetchGoals: ReturnType<typeof vi.fn>
+  fetchMarkerGoals: ReturnType<typeof vi.fn>
   goals: ReturnType<typeof ref<LifeGoal[]>>
+  markerGoals: ReturnType<typeof ref<LifeGoal[]>>
   handleDelete: typeof mocks.handleDeleteGoal
   handleSearch: typeof mocks.handleSearch
   isLoading: ReturnType<typeof ref<boolean>>
@@ -104,7 +106,9 @@ function createGoalsState(goals: LifeGoal[] = [createGoal()]): GoalsState {
     changePage: mocks.changeGoalsPage,
     createGoal: mocks.createGoal,
     fetchGoals: vi.fn(),
+    fetchMarkerGoals: vi.fn(),
     goals: ref(goals),
+    markerGoals: ref(goals),
     handleDelete: mocks.handleDeleteGoal,
     handleSearch: mocks.handleSearch,
     isLoading: ref(false),
@@ -248,6 +252,15 @@ describe('LifeCalculatorView', () => {
     expect(mocks.alert).toHaveBeenCalledWith('學會彈鋼琴', '1 個目標到期', {
       confirmButtonText: '關閉',
     })
+  })
+
+  it('S32：時間軸標記取自獨立的 markerGoals，清單被篩選成空也不會消失', async () => {
+    goalsState.goals.value = []
+    const wrapper = mountView()
+    await nextTick()
+
+    expect(wrapper.find('[title="學會彈鋼琴"]').exists()).toBe(true)
+    expect(goalsState.fetchMarkerGoals).toHaveBeenCalledWith(1)
   })
 
   it('切換追蹤對象、開啟編輯與刪除都委派給 composable', async () => {
@@ -419,4 +432,17 @@ describe('LifeCalculatorView', () => {
     expect(wrapper.text()).not.toContain('已經歷')
     expect(wrapper.find('.overflow-x-auto').exists()).toBe(false)
   })
+  it.each([true, false])(
+    '刪除對象結果 %s：只在成功後重載目標以取得解除綁定的 person_id',
+    async (deleted) => {
+      mocks.deletePerson.mockResolvedValueOnce(deleted)
+      const wrapper = mountView()
+      await nextTick()
+      const button = wrapper.findAll('el-button').find((item) => item.text() === '刪除')
+      await button!.trigger('click')
+      await Promise.resolve()
+      expect(goalsState.fetchGoals).toHaveBeenCalledTimes(deleted ? 1 : 0)
+      wrapper.unmount()
+    },
+  )
 })

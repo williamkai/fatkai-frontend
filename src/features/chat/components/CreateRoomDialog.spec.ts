@@ -23,10 +23,10 @@ describe('CreateRoomDialog', () => {
     expect(wrapper.emitted('submit')).toBeUndefined()
   })
 
-  it('非公開房間密碼不足最小長度時不送出', async () => {
+  it('S17：非公開房間密碼不足最小長度（8 字元）時不送出', async () => {
     const wrapper = mountDialog()
     await wrapper.find('input[type="text"]').setValue('我的房間')
-    await wrapper.find('input[type="password"]').setValue('123')
+    await wrapper.find('input[type="password"]').setValue('1234567')
     await wrapper.get('[data-test="confirm"]').trigger('click')
     expect(wrapper.emitted('submit')).toBeUndefined()
   })
@@ -34,11 +34,11 @@ describe('CreateRoomDialog', () => {
   it('非公開房間輸入合法房名與密碼即送出，password 為明確字串', async () => {
     const wrapper = mountDialog()
     await wrapper.find('input[type="text"]').setValue('我的房間')
-    await wrapper.find('input[type="password"]').setValue('1234')
+    await wrapper.find('input[type="password"]').setValue('12345678')
     await wrapper.get('[data-test="confirm"]').trigger('click')
 
     expect(wrapper.emitted('submit')?.[0]).toEqual([
-      { name: '我的房間', is_public: false, password: '1234' },
+      { name: '我的房間', is_public: false, password: '12345678' },
     ])
   })
 

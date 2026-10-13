@@ -93,13 +93,12 @@ export function usePersonLifeStats(
     }
   })
 
-  const unitCells = computed<UnitCell[]>(() => {
-    const current = stats.value
-    if (!current) return []
-    return Array.from({ length: current.totalUnits }, (_, index) => ({
-      isPast: index < current.unitsLived,
-    }))
-  })
+  // 拆成原始值 computed：每分鐘 stats 重算時，只要格數沒變就不會重建上千個格子物件（N39）
+  const totalUnits = computed(() => stats.value?.totalUnits ?? 0)
+  const unitsLived = computed(() => stats.value?.unitsLived ?? 0)
+  const unitCells = computed<UnitCell[]>(() =>
+    Array.from({ length: totalUnits.value }, (_, index) => ({ isPast: index < unitsLived.value })),
+  )
 
   return { stats, unitCells }
 }

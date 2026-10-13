@@ -36,6 +36,14 @@ interface TooltipWithFormatter {
 }
 
 describe('BaseChart', () => {
+  it('允許使用端提供文字摘要給螢幕閱讀器', () => {
+    const wrapper = mount(BaseChart, {
+      props: { series: [{ name: '收入', data: [1] }], ariaLabel: '收入一元' },
+    })
+    expect(wrapper.attributes('role')).toBe('img')
+    expect(wrapper.attributes('aria-label')).toBe('收入一元')
+  })
+
   beforeEach(() => {
     mocks.isDark = false
   })

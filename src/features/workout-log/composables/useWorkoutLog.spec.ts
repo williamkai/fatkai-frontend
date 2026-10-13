@@ -693,6 +693,23 @@ describe('useWorkoutLog', () => {
     unmount()
   })
 
+  it('月檢視在 1/31 往後切月不會溢位跳過 2 月', async () => {
+    const { state, unmount } = mountWorkoutLog()
+    await flushPromises()
+    state.viewMode.value = 'month'
+    state.anchorDate.value = new Date(2026, 0, 31)
+    await flushPromises()
+
+    state.navigateDate(1)
+    expect(state.anchorDate.value.getFullYear()).toBe(2026)
+    expect(state.anchorDate.value.getMonth()).toBe(1)
+
+    state.anchorDate.value = new Date(2026, 2, 31)
+    state.navigateDate(-1)
+    expect(state.anchorDate.value.getMonth()).toBe(1)
+    unmount()
+  })
+
   it('quick create 與 start/edit 初始化 Manager 狀態', async () => {
     const { state, unmount } = mountWorkoutLog()
     await flushPromises()
@@ -912,6 +929,22 @@ describe('useWorkoutLog（本機優先分支：shouldUseLocalMirror = true）', 
     expect(deleted).toBe(true)
     expect(mocks.deleteOffline).toHaveBeenCalledWith('session-1')
     expect(mocks.delete).not.toHaveBeenCalled()
+    unmount()
+  })
+
+  it('S24：編輯期間背景同步取得 serverId，舊負數 id 仍能更新及刪除同一列', async () => {
+    await offlineDb.workoutSessionMirror.put(mirrorRow())
+    const { state, unmount } = mountWorkoutLog()
+    await waitUntil(() => state.logs.value.length > 0)
+    const log = state.logs.value[0]!
+    state.openEditSession(log)
+    await offlineDb.workoutSessionMirror.update('session-1', { serverId: 42, syncStatus: 'synced' })
+    await waitUntil(() => state.logs.value[0]?.id === 42)
+    await state.handleSessionSubmit(createPayload())
+    expect(mocks.updateOffline).toHaveBeenCalledWith('session-1', expect.any(Object))
+    expect(state.isSessionManagerOpen.value).toBe(false)
+    expect(await state.deleteLog(log.id)).toBe(true)
+    expect(mocks.deleteOffline).toHaveBeenCalledWith('session-1')
     unmount()
   })
 

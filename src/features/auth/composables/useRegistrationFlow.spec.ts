@@ -58,8 +58,6 @@ function createForm(valid = true): FormInstance {
 function fillValidForm(state: UseRegistrationFlowReturn): void {
   state.registerForm.username = 'william'
   state.registerForm.email = 'william@example.com'
-  state.registerForm.password = 'SafePassword1'
-  state.registerForm.confirmPassword = 'SafePassword1'
   state.turnstileToken.value = 'turnstile-token'
 }
 
@@ -111,12 +109,12 @@ describe('useRegistrationFlow', () => {
     const payload: RegisterData = {
       username: 'william',
       email: 'william@example.com',
-      password: 'SafePassword1',
       turnstile_token: 'turnstile-token',
     }
     expect(mocks.register).toHaveBeenCalledWith(payload)
+    expect(mocks.register.mock.calls[0]?.[0]).not.toHaveProperty('password')
     expect(mocks.alert).toHaveBeenCalledWith(
-      expect.stringContaining('驗證信'),
+      expect.stringContaining('設定登入密碼'),
       '🎉 註冊成功',
       expect.objectContaining({
         confirmButtonText: '我知道了，前往登入頁',
@@ -140,7 +138,7 @@ describe('useRegistrationFlow', () => {
     },
   )
 
-  it('註冊失敗時保留帳號與 Email，清除密碼並重設 Turnstile', async () => {
+  it('註冊失敗時保留帳號與 Email 並重設 Turnstile', async () => {
     mocks.register.mockResolvedValueOnce(false)
     const state = useRegistrationFlow()
     fillValidForm(state)
@@ -150,8 +148,6 @@ describe('useRegistrationFlow', () => {
 
     expect(state.registerForm.username).toBe('william')
     expect(state.registerForm.email).toBe('william@example.com')
-    expect(state.registerForm.password).toBe('')
-    expect(state.registerForm.confirmPassword).toBe('')
     expect(resetTurnstile).toHaveBeenCalledTimes(1)
     expect(mocks.alert).not.toHaveBeenCalled()
   })

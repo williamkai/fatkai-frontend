@@ -130,4 +130,22 @@ describe('UserProfileForm', () => {
     expect(savingButton.text()).toBe('儲存中...')
     expect(savingButton.attributes('disabled')).toBeDefined()
   })
+  it('限制暱稱長度與熱量缺口，營養素總和不顯示浮點長小數', () => {
+    const state = createProfileState()
+    state.profileForm.carbs_ratio = 0.1
+    state.profileForm.protein_ratio = 0.2
+    state.profileForm.fat_ratio = 0
+    const wrapper = mountForm(state)
+    expect(wrapper.text()).toContain('當前總和: 0.3%')
+    expect(wrapper.text()).not.toContain('0.30000000000000004')
+    const nickname = wrapper
+      .findAll('el-input-stub')
+      .find((item) => item.attributes('placeholder') === '系統中顯示的名稱')
+    expect(nickname?.attributes('maxlength')).toBe('50')
+    const offset = wrapper
+      .findAll('el-input-number-stub')
+      .find((item) => item.attributes('step') === '50')
+    expect(offset?.attributes('min')).toBe('-2000')
+    expect(offset?.attributes('max')).toBe('2000')
+  })
 })

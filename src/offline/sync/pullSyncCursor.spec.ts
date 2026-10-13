@@ -203,6 +203,41 @@ describe('createPagedPullSync', () => {
     expect(await offlineDb.syncMeta.get(META_KEY)).toBeUndefined()
   })
 
+  it('S7：本機 conflict／blocked 列被略過不擋游標：整輪不拋錯，游標推進到本輪最新一筆', async () => {
+    fetchPage.mockResolvedValueOnce(
+      page([
+        item({ client_uuid: 'c-1', updated_at: '2026-08-01T00:00:00Z' }),
+        item({ id: 2, client_uuid: 'c-conflict', updated_at: '2026-08-03T00:00:00Z' }),
+      ]),
+    )
+    applyItem.mockResolvedValueOnce('applied').mockResolvedValueOnce('skipped-local-conflict')
+
+    const { syncFromServer } = createPagedPullSync<Item>({
+      metaKey: META_KEY,
+      fetchPage,
+      applyItem,
+    })
+
+    await expect(syncFromServer()).resolves.toBeUndefined()
+    expect((await offlineDb.syncMeta.get(META_KEY))?.lastSyncedAt).toBe('2026-08-03T00:00:00Z')
+  })
+
+  it('S7：同一輪同時有待送出（pending）與衝突（conflict）列：pending 仍擋游標', async () => {
+    fetchPage.mockResolvedValueOnce(page([item(), item({ id: 2, client_uuid: 'c-2' })]))
+    applyItem
+      .mockResolvedValueOnce('skipped-local-conflict')
+      .mockResolvedValueOnce('skipped-local-pending')
+
+    const { syncFromServer } = createPagedPullSync<Item>({
+      metaKey: META_KEY,
+      fetchPage,
+      applyItem,
+    })
+
+    await expect(syncFromServer()).rejects.toBeInstanceOf(SyncIncompleteError)
+    expect(await offlineDb.syncMeta.get(META_KEY)).toBeUndefined()
+  })
+
   it('tombstone 與一般資料具有相同 updated_at：同一頁內都正常套用，游標推進到該時間', async () => {
     const sameTime = '2026-08-01T00:00:00Z'
     fetchPage.mockResolvedValueOnce(

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { buildDietMonthBucketMap } from '../../utils/dietMonthBucketMap'
+
 import type { DietAnalyticsMonthBucket } from '../../types'
 import type { MonthInRange } from '../../utils/dietAnalyticsRange'
 
@@ -28,13 +30,7 @@ const emit = defineEmits<{
 
 const isAllSelected = computed(() => props.selectedMonth === null)
 
-const monthBucketMap = computed(() => {
-  const map = new Map<string, DietAnalyticsMonthBucket>()
-  for (const bucket of props.byMonth) {
-    map.set(`${bucket.year}-${bucket.month}`, bucket)
-  }
-  return map
-})
+const monthBucketMap = computed(() => buildDietMonthBucketMap(props.byMonth))
 
 const getMonthBucket = (item: MonthInRange): DietAnalyticsMonthBucket | undefined => {
   return monthBucketMap.value.get(item.key)
@@ -92,6 +88,7 @@ const handleMonthClick = (item: MonthInRange) => {
       <button
         type="button"
         :class="[CHIP_BASE_CLASS, isAllSelected ? getActiveChipClass() : getInactiveChipClass()]"
+        :aria-pressed="isAllSelected"
         @click="emit('clear')"
       >
         {{ ALL_CHIP_LABEL }}
@@ -103,6 +100,7 @@ const handleMonthClick = (item: MonthInRange) => {
         type="button"
         :disabled="!hasRecord(item)"
         :class="[CHIP_BASE_CLASS, ...getMonthChipClass(item)]"
+        :aria-pressed="isMonthSelected(item)"
         @click="handleMonthClick(item)"
       >
         {{ getMonthChipLabel(item) }}

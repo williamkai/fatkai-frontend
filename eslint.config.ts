@@ -31,6 +31,8 @@ export default defineConfigWithVueTs(
   {
     name: 'app/gradual-warnings',
     rules: {
+      '@typescript-eslint/no-explicit-any': 'error',
+      'vue/no-v-html': 'warn',
       'no-console': ['warn', { allow: ['warn', 'error', 'log'] }],
     },
   },

@@ -1,3 +1,4 @@
+import { roundHalfUp } from '@/core/utils/numeric'
 import type { ComputedRef, Ref } from 'vue'
 
 import type {
@@ -227,7 +228,7 @@ export function useFinanceAccountPageFlow(): UseFinanceAccountPageFlowReturn {
 
   const totalAssets = computed(() => sumFamilyBalancesByNature(list.value, 'asset'))
   const totalLiabilities = computed(() => sumFamilyBalancesByNature(list.value, 'liability'))
-  const netWorth = computed(() => totalAssets.value - totalLiabilities.value)
+  const netWorth = computed(() => roundHalfUp(totalAssets.value - totalLiabilities.value, 2))
 
   return {
     list,

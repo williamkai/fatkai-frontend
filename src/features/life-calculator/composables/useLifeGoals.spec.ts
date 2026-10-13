@@ -140,4 +140,48 @@ describe('useLifeGoals', () => {
       expect(goal.current_quantity).toBe(6)
     })
   })
+
+  describe('fetchMarkerGoals（S32）', () => {
+    it('不帶狀態篩選、逐頁取完指定對象的全部目標', async () => {
+      mocks.list
+        .mockResolvedValueOnce({
+          result: true,
+          data: {
+            items: [createGoal({ id: 1 })],
+            total: 2,
+            page: 1,
+            per_page: 100,
+            total_pages: 2,
+          },
+        })
+        .mockResolvedValueOnce({
+          result: true,
+          data: {
+            items: [createGoal({ id: 2 })],
+            total: 2,
+            page: 2,
+            per_page: 100,
+            total_pages: 2,
+          },
+        })
+      const state = useLifeGoals()
+      mocks.list.mockClear()
+
+      await state.fetchMarkerGoals(7)
+
+      expect(mocks.list).toHaveBeenNthCalledWith(1, { person_id: 7, page: 1, per_page: 100 })
+      expect(mocks.list).toHaveBeenNthCalledWith(2, { person_id: 7, page: 2, per_page: 100 })
+      expect(state.markerGoals.value.map((goal) => goal.id)).toEqual([1, 2])
+    })
+
+    it('沒有選中對象時清空標記且不呼叫 API', async () => {
+      const state = useLifeGoals()
+      mocks.list.mockClear()
+
+      await state.fetchMarkerGoals(null)
+
+      expect(mocks.list).not.toHaveBeenCalled()
+      expect(state.markerGoals.value).toEqual([])
+    })
+  })
 })

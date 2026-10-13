@@ -1,6 +1,30 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 describe('useFinancePrivacy', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it('本機儲存無法讀取時仍能載入並預設遮罩金額', async () => {
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new DOMException('blocked', 'SecurityError')
+    })
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const { useFinancePrivacy } = await import('./useFinancePrivacy')
+    expect(useFinancePrivacy().amountHidden.value).toBe(true)
+    expect(warning).toHaveBeenCalledOnce()
+  })
+
+  it('本機儲存寫入失敗時退回遮罩而不拋出未處理例外', async () => {
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('quota', 'QuotaExceededError')
+    })
+    const { useFinancePrivacy } = await import('./useFinancePrivacy')
+    const state = useFinancePrivacy()
+    state.toggleAmountHidden()
+    expect(state.amountHidden.value).toBe(true)
+    expect(warning).toHaveBeenCalledOnce()
+  })
+
   beforeEach(() => {
     localStorage.clear()
     vi.resetModules()

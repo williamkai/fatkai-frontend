@@ -56,6 +56,7 @@ const buttonClass = (option: AnalyticsSegmentedControlOption): string => {
       :key="option.value"
       type="button"
       :disabled="option.disabled"
+      :aria-pressed="modelValue === option.value"
       :class="buttonClass(option)"
       @click="handleClick(option)"
     >

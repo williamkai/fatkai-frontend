@@ -21,7 +21,7 @@ const emit = defineEmits<{
 }>()
 
 const editingId = ref<number | null>(null)
-const tempServing = ref<number>(1)
+const tempServing = ref<number | null>(1)
 
 const addLog = (): void => {
   if (!props.loading) emit('add')
@@ -38,6 +38,8 @@ const startEdit = (item: DietLogItem): void => {
 }
 
 const confirmEdit = (): void => {
+  if (tempServing.value === null || !Number.isFinite(tempServing.value) || tempServing.value <= 0)
+    return
   if (!props.loading && editingId.value !== null) {
     emit('update', editingId.value, tempServing.value)
     editingId.value = null

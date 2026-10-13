@@ -24,8 +24,21 @@ const mocks = vi.hoisted(() => ({
   useFinanceManualSync: vi.fn(),
   // 純物件（非 Vue ref）：mount 前設定初始值即可，見 useLocalMirrorPreference.spec.ts 的同類註解。
   isPwaStandalone: { value: true },
+  summarizeUnsyncedLocalData: vi.fn(),
+  checkPersistentStorage: vi.fn(),
+  requestPersistentStorage: vi.fn(),
 }))
 
+vi.mock('@/offline/storage/localMirrorOwnership', () => ({
+  summarizeUnsyncedLocalData: mocks.summarizeUnsyncedLocalData,
+}))
+// 共用狀態用真的 ref，才能測「檢查後出現警告」；檢查與要求兩個動作各自可控
+const persistentStorageState = vi.hoisted(() => ({ current: { value: null as string | null } }))
+vi.mock('@/offline/storage/persistentStorage', () => ({
+  usePersistentStorageStatus: () => persistentStorageState.current,
+  checkPersistentStorage: mocks.checkPersistentStorage,
+  requestPersistentStorage: mocks.requestPersistentStorage,
+}))
 vi.mock('@/offline/mode/useLocalMirrorPreference', () => ({
   useLocalMirrorPreference: () => ({ shouldUseLocalMirror: { value: false } }),
 }))
@@ -379,5 +392,55 @@ describe('SyncSettingsForm', () => {
     useServerAvailabilityStore().markServerAvailable()
     await flushPromises()
     expect(button().attributes('disabled')).toBeUndefined()
+  })
+
+  describe('持久儲存警告（S10）', () => {
+    beforeEach(() => {
+      persistentStorageState.current = ref<string | null>(null) as never
+      mocks.summarizeUnsyncedLocalData.mockResolvedValue({ total: 0 })
+      mocks.checkPersistentStorage.mockImplementation(async () => {
+        persistentStorageState.current.value = 'not-persisted'
+        return 'not-persisted'
+      })
+      mocks.requestPersistentStorage.mockImplementation(async () => {
+        persistentStorageState.current.value = 'persisted'
+        return 'persisted'
+      })
+    })
+
+    it('有未同步資料且瀏覽器沒給持久儲存：顯示警告與筆數，按鈕要求後警告消失', async () => {
+      mocks.summarizeUnsyncedLocalData.mockResolvedValue({ total: 4 })
+      const wrapper = mountForm()
+      await flushPromises()
+
+      const warning = wrapper.find('[data-test="persistent-storage-warning"]')
+      expect(warning.exists()).toBe(true)
+      expect(warning.text()).toContain('4')
+
+      await wrapper.find('[data-test="request-persistent-storage"]').trigger('click')
+      await flushPromises()
+
+      expect(mocks.requestPersistentStorage).toHaveBeenCalledOnce()
+      expect(wrapper.find('[data-test="persistent-storage-warning"]').exists()).toBe(false)
+    })
+
+    it('沒有未同步資料：即使沒有持久儲存也不顯示警告', async () => {
+      const wrapper = mountForm()
+      await flushPromises()
+
+      expect(wrapper.find('[data-test="persistent-storage-warning"]').exists()).toBe(false)
+    })
+
+    it('已取得持久儲存：不顯示警告', async () => {
+      mocks.summarizeUnsyncedLocalData.mockResolvedValue({ total: 4 })
+      mocks.checkPersistentStorage.mockImplementation(async () => {
+        persistentStorageState.current.value = 'persisted'
+        return 'persisted'
+      })
+      const wrapper = mountForm()
+      await flushPromises()
+
+      expect(wrapper.find('[data-test="persistent-storage-warning"]').exists()).toBe(false)
+    })
   })
 })

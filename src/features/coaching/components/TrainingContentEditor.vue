@@ -7,12 +7,11 @@ import TrainingExerciseHeader from './TrainingExerciseHeader.vue'
 import {
   TRAINING_NOTE_MAX_LENGTH,
   TRAINING_TITLE_MAX_LENGTH,
-  addExerciseToContent,
   addSetToExercise,
   countSets,
   removeSetFromExercise,
 } from '../utils/trainingContent'
-import { resolveServerExercise } from '../utils/resolveServerExercise'
+import { useAddTrainingExercise } from '../composables/useAddTrainingExercise'
 
 /**
  * 課表內容編輯器（模板、計畫某天、指定日期安排共用）：標題、備註、動作與各組目標。
@@ -25,22 +24,10 @@ const showExerciseSelector = ref(false)
 const setCount = computed(() => countSets(content.value))
 const isFull = computed(() => setCount.value >= WORKOUT_SETS_MAX_PER_SESSION)
 
+const { addExercise } = useAddTrainingExercise()
+
 const handleAddExercise = async (exercise: ExerciseItem): Promise<void> => {
-  const resolved = await resolveServerExercise(exercise)
-  if (resolved.status === 'unsynced') {
-    ElMessage.warning('這個動作尚未同步到伺服器，請連線並同步後再加入課表')
-    return
-  }
-  const result = addExerciseToContent(content.value, resolved.exercise)
-  if (result === 'private') {
-    ElMessage.warning('這是私人動作，課表只能使用公開動作')
-    return
-  }
-  if (result === 'full') {
-    ElMessage.warning(`課表最多 ${WORKOUT_SETS_MAX_PER_SESSION} 組`)
-    return
-  }
-  showExerciseSelector.value = false
+  if (await addExercise(content.value, exercise)) showExerciseSelector.value = false
 }
 
 const handleAddSet = (exerciseIndex: number): void => {

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { FormInstance, FormRules } from 'element-plus'
 import { ACCOUNT_TYPE_OPTIONS } from '../constants/accountType'
+import { createAmountFormatValidator } from '../utils/positiveAmountValidator'
 import type {
   AccountItem,
   CreateAccountData,
@@ -77,6 +78,22 @@ const rules: FormRules = {
   name: [{ required: true, whitespace: true, message: '請輸入帳戶名稱', trigger: 'blur' }],
   account_type: [{ required: true, message: '請選擇帳戶類型', trigger: 'change' }],
   currency: [{ required: true, message: '請輸入幣別', trigger: 'blur' }],
+  initial_balance: [
+    {
+      validator: createAmountFormatValidator('請輸入有效金額（最多 2 位小數，不可含逗號）', {
+        allowNegative: true,
+      }),
+      trigger: 'blur',
+    },
+  ],
+  'credit_card_settings.credit_limit': [
+    {
+      validator: createAmountFormatValidator('請輸入有效金額（最多 2 位小數，不可含逗號）', {
+        allowEmpty: true,
+      }),
+      trigger: 'blur',
+    },
+  ],
 }
 
 const accountTypeOptions = ACCOUNT_TYPE_OPTIONS
@@ -241,7 +258,7 @@ const dialogTitle = computed(() => (isEditMode.value ? '編輯帳戶' : '新增�
           信用額度僅供參考，可用額度 = 信用額度 − 欠款；欠款由交易自動累計
         </p>
         <div class="grid grid-cols-3 gap-3">
-          <el-form-item label="信用額度">
+          <el-form-item label="信用額度" prop="credit_card_settings.credit_limit">
             <el-input v-model="formData.credit_card_settings.credit_limit" placeholder="0">
               <template #prefix>$</template>
             </el-input>

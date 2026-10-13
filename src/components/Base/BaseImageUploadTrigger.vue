@@ -55,6 +55,8 @@ const onFileChange = (event: Event): void => {
       type="file"
       accept="image/*"
       class="sr-only"
+      tabindex="-1"
+      aria-hidden="true"
       @change="onFileChange"
       @click.stop
     />
@@ -70,7 +72,7 @@ const onFileChange = (event: Event): void => {
         rounded ? 'rounded-full' : '',
         loading
           ? 'bg-black/40 text-white'
-          : 'bg-black/0 hover:bg-black/40 text-transparent hover:text-white',
+          : 'bg-black/20 text-white hover:bg-black/40 focus-visible:bg-black/40 focus-visible:outline-2 focus-visible:outline-indigo-600',
       ]"
     >
       <el-icon v-if="loading" :class="[overlayIconClass, 'is-loading']"><i-ep-loading /></el-icon>
@@ -83,8 +85,7 @@ const onFileChange = (event: Event): void => {
       :title="label"
       :disabled="disabled"
       @click.stop="triggerUpload"
-      class="absolute bottom-1 right-1 z-10 p-1.5 bg-white/90 dark:bg-zinc-800/90 text-gray-600 dark:text-gray-300 rounded-full shadow-sm hover:shadow-md hover:text-indigo-600 dark:hover:text-indigo-400 border border-gray-100 dark:border-zinc-700 transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
-      :class="loading ? 'opacity-100' : 'opacity-100 md:opacity-0 md:group-hover:opacity-100'"
+      class="absolute bottom-1 right-1 z-10 p-1.5 bg-white/90 dark:bg-zinc-800/90 text-gray-600 dark:text-gray-300 rounded-full shadow-sm hover:shadow-md hover:text-indigo-600 dark:hover:text-indigo-400 border border-gray-100 dark:border-zinc-700 transition-all active:scale-95 opacity-100 disabled:opacity-50 disabled:cursor-not-allowed"
     >
       <el-icon v-if="loading" class="text-sm is-loading"><i-ep-loading /></el-icon>
       <el-icon v-else class="text-sm"><i-ep-upload /></el-icon>

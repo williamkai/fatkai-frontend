@@ -11,11 +11,14 @@ import type {
 
 export interface UseLifeGoalsReturn {
   goals: Ref<LifeGoal[]>
+  /** 時間軸標記用：選中對象的全部目標，與清單的狀態篩選／分頁脫鉤 */
+  markerGoals: Ref<LifeGoal[]>
   total: Ref<number>
   isLoading: Ref<boolean>
   isSaving: Ref<boolean>
   queryParams: LifeGoalQueryParams
   fetchGoals: () => Promise<void>
+  fetchMarkerGoals: (personId: number | null) => Promise<void>
   handleSearch: () => void
   changePage: (page: number) => void
   createGoal: (data: CreateLifeGoalData) => Promise<boolean>
@@ -23,6 +26,9 @@ export interface UseLifeGoalsReturn {
   updateGoalQuantity: (goal: LifeGoal, nextQuantity: number) => Promise<void>
   handleDelete: (goal: LifeGoal) => Promise<void>
 }
+
+const MARKER_PAGE_SIZE = 100
+const MARKER_MAX_PAGES = 10
 
 export function useLifeGoals(): UseLifeGoalsReturn {
   const {
@@ -41,6 +47,37 @@ export function useLifeGoals(): UseLifeGoalsReturn {
 
   const isSaving = ref(false)
 
+  const markerGoals = ref<LifeGoal[]>([])
+  let markerPersonId: number | null = null
+  let markerRequestSeq = 0
+
+  /** 取回指定對象全部目標（不帶狀態篩選、逐頁取完，上限 MARKER_MAX_PAGES 頁），供時間軸標記使用。 */
+  const fetchMarkerGoals = async (personId: number | null): Promise<void> => {
+    markerPersonId = personId
+    const seq = ++markerRequestSeq
+    if (personId === null) {
+      markerGoals.value = []
+      return
+    }
+    try {
+      const collected: LifeGoal[] = []
+      for (let page = 1; page <= MARKER_MAX_PAGES; page++) {
+        const res = await lifeGoalAPI.list({
+          person_id: personId,
+          page,
+          per_page: MARKER_PAGE_SIZE,
+        })
+        if (!res.result || !res.data) break
+        collected.push(...res.data.items)
+        if (page >= res.data.total_pages) break
+      }
+      // 對象切換期間回來的舊回應直接丟棄
+      if (seq === markerRequestSeq) markerGoals.value = collected
+    } catch (error) {
+      showComposableApiErrorToast(error, '載入時間軸目標失敗')
+    }
+  }
+
   const createGoal = async (data: CreateLifeGoalData): Promise<boolean> => {
     if (isSaving.value) return false
     isSaving.value = true
@@ -51,7 +88,7 @@ export function useLifeGoals(): UseLifeGoalsReturn {
         return false
       }
       ElMessage.success('目標新增成功')
-      await fetchGoals()
+      await Promise.all([fetchGoals(), fetchMarkerGoals(markerPersonId)])
       return true
     } catch (error) {
       showComposableApiErrorToast(error, '新增失敗')
@@ -71,7 +108,7 @@ export function useLifeGoals(): UseLifeGoalsReturn {
         return false
       }
       ElMessage.success('變更已儲存')
-      await fetchGoals()
+      await Promise.all([fetchGoals(), fetchMarkerGoals(markerPersonId)])
       return true
     } catch (error) {
       showComposableApiErrorToast(error, '更新失敗')
@@ -110,6 +147,7 @@ export function useLifeGoals(): UseLifeGoalsReturn {
     await baseDelete(goal.id, `確定要刪除「${goal.title}」嗎？`, (err: unknown) => {
       showComposableApiErrorToast(err, '刪除失敗')
     })
+    await fetchMarkerGoals(markerPersonId)
   }
 
   onMounted(() => {
@@ -118,11 +156,13 @@ export function useLifeGoals(): UseLifeGoalsReturn {
 
   return {
     goals,
+    markerGoals,
     total,
     isLoading,
     isSaving,
     queryParams,
     fetchGoals,
+    fetchMarkerGoals,
     handleSearch,
     changePage,
     createGoal,

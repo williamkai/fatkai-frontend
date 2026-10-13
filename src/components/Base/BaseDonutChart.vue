@@ -6,6 +6,7 @@ import { CHART_SERIES_COLORS, chartLabelColor } from './chartTheme'
 
 const props = withDefaults(
   defineProps<{
+    ariaLabel?: string
     series: number[]
     labels: string[]
     colors?: string[]
@@ -90,7 +91,7 @@ const finalOptions = computed<ApexOptions>(() => {
 </script>
 
 <template>
-  <div class="w-full">
+  <div class="w-full" role="img" :aria-label="ariaLabel ?? '資料圖表'">
     <VueApexCharts
       :key="String(themeStore.isDark)"
       type="donut"

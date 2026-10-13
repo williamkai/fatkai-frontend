@@ -16,10 +16,10 @@ const {
 
 // 讀學員訓練紀錄需要教練 Module 與 WORKOUT_LOG；沒有 WORKOUT_LOG 的教練仍可安排課表
 const authStore = useAuthStore()
-const canReadLogs = authStore.hasModule(SystemModuleCode.WORKOUT_LOG)
+const canReadLogs = computed(() => authStore.hasModule(SystemModuleCode.WORKOUT_LOG))
 // 後端寫入每週課表與指定日期安排需要 FITNESS_COACHING 加 EXERCISE_LIB（選動作需要動作庫）
-const canEditTraining = authStore.hasModule(SystemModuleCode.EXERCISE_LIB)
-const activeTab = ref<'logs' | 'program' | 'overrides'>(canReadLogs ? 'logs' : 'program')
+const canEditTraining = computed(() => authStore.hasModule(SystemModuleCode.EXERCISE_LIB))
+const activeTab = ref<'logs' | 'program' | 'overrides'>(canReadLogs.value ? 'logs' : 'program')
 
 const goBack = (): void => {
   void router.push('/coaching')

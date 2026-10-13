@@ -54,7 +54,9 @@ describe('DashboardBudgetRow', () => {
 
     expect(wrapper.text()).toContain('$18,000 / $20,000')
     expect(wrapper.get('[data-test="progress"]').attributes('data-percentage')).toBe('90')
-    expect(wrapper.get('[data-test="progress"]').attributes('data-color')).toBe('#f59e0b')
+    expect(wrapper.get('[data-test="progress"]').attributes('data-color')).toBe(
+      'var(--status-warning)',
+    )
   })
 
   it('無上限不顯示進度；隱藏模式不洩漏支出與上限', () => {

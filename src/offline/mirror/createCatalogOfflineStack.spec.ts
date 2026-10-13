@@ -33,6 +33,7 @@ const TEST_SYNC_MODULE_KEY = 'stackFactoryTest'
 
 const mocks = vi.hoisted(() => ({
   create: vi.fn(),
+  update: vi.fn(),
   sync: vi.fn(),
 }))
 
@@ -53,6 +54,7 @@ function buildStack(extra: { blockDependencyPushWhenSyncDisabled?: boolean } = {
     OfflineFoodInput,
     FoodSyncItem,
     { name: string; client_uuid: string },
+    { name: string },
     { id: number; is_public: boolean; parent_id: number | null; updated_at: string },
     FoodCatalogMirrorRecord['syncStatus']
   >({
@@ -67,9 +69,11 @@ function buildStack(extra: { blockDependencyPushWhenSyncDisabled?: boolean } = {
     },
     api: {
       create: mocks.create,
+      update: mocks.update,
       sync: mocks.sync,
     },
     toApiCreateData: (draft) => ({ name: draft.name, client_uuid: draft.clientUuid }),
+    toApiUpdateData: (draft) => ({ name: draft.name }),
     toMirrorRecord: (item) => ({
       clientUuid: item.client_uuid,
       serverId: item.id,
@@ -285,6 +289,134 @@ describe('createCatalogOfflineStack', () => {
         isPublic: false,
         parentId: 7,
         updatedAt: '2026-03-02T00:00:00Z',
+      })
+    })
+
+    describe('推送期間又被編輯（S9）', () => {
+      const SERVER_FIRST = {
+        result: true,
+        data: { id: 42, is_public: true, parent_id: null, updated_at: '2026-03-02T00:00:00Z' },
+      }
+      const SERVER_SECOND = {
+        result: true,
+        data: { id: 42, is_public: true, parent_id: null, updated_at: '2026-03-02T00:00:09Z' },
+      }
+
+      it('create 回應回來前草稿被編輯：保留較新內容、記下 serverId、維持待送出，並立刻以 update 補送', async () => {
+        const stack = buildStack()
+        const draft = await stack.createOfflineRecord(INPUT)
+        mocks.create.mockImplementation(async () => {
+          // 模擬請求在途時使用者編輯了這筆草稿
+          await stack.updateLocalFields(draft.clientUuid, { name: '編輯後的名稱' })
+          return SERVER_FIRST
+        })
+        mocks.update.mockResolvedValue(SERVER_SECOND)
+
+        const outcome = await stack.pushDraft(draft)
+
+        expect(outcome).toBe('ok')
+        expect(mocks.create).toHaveBeenCalledTimes(1)
+        expect(mocks.create).toHaveBeenCalledWith({
+          name: '測試草稿',
+          client_uuid: draft.clientUuid,
+        })
+        expect(mocks.update).toHaveBeenCalledTimes(1)
+        expect(mocks.update).toHaveBeenCalledWith(42, { name: '編輯後的名稱' })
+        const stored = await offlineDb.foodCatalogMirror.get(draft.clientUuid)
+        expect(stored).toMatchObject({
+          syncStatus: 'synced',
+          serverId: 42,
+          name: '編輯後的名稱',
+          updatedAt: '2026-03-02T00:00:09Z',
+        })
+      })
+
+      it('update 補送時又被編輯：最多補送有限次數，未送完的內容仍留在本機並維持待送出', async () => {
+        const stack = buildStack()
+        const draft = await stack.createOfflineRecord(INPUT)
+        let edits = 0
+        const editWhileInFlight = async () => {
+          edits += 1
+          await stack.updateLocalFields(draft.clientUuid, { name: `第 ${edits} 次編輯` })
+          return SERVER_FIRST
+        }
+        mocks.create.mockImplementation(editWhileInFlight)
+        mocks.update.mockImplementation(editWhileInFlight)
+
+        const outcome = await stack.pushDraft(draft)
+
+        expect(outcome).toBe('ok')
+        // 1 次 create ＋ 2 次 update 補送後停止，交給下一輪背景同步
+        expect(mocks.create).toHaveBeenCalledTimes(1)
+        expect(mocks.update).toHaveBeenCalledTimes(2)
+        const stored = await offlineDb.foodCatalogMirror.get(draft.clientUuid)
+        expect(stored).toMatchObject({ syncStatus: 'pending_create', serverId: 42 })
+        expect(stored?.name).toBe('第 3 次編輯')
+      })
+
+      it('已有 serverId 的待送出草稿（上一輪未補完）直接走 update，不再 create', async () => {
+        const stack = buildStack()
+        const draft = await stack.createOfflineRecord(INPUT)
+        await offlineDb.foodCatalogMirror.update(draft.clientUuid, { serverId: 42 })
+        mocks.update.mockResolvedValue(SERVER_SECOND)
+
+        const stored = await offlineDb.foodCatalogMirror.get(draft.clientUuid)
+        const outcome = await stack.pushDraft(stored!)
+
+        expect(outcome).toBe('ok')
+        expect(mocks.create).not.toHaveBeenCalled()
+        expect(mocks.update).toHaveBeenCalledWith(42, { name: '測試草稿' })
+        expect((await offlineDb.foodCatalogMirror.get(draft.clientUuid))?.syncStatus).toBe('synced')
+      })
+
+      it('補送 update 撞到 409（同名衝突）標記 conflict，內容保留給使用者處理', async () => {
+        const stack = buildStack()
+        const draft = await stack.createOfflineRecord(INPUT)
+        await offlineDb.foodCatalogMirror.update(draft.clientUuid, { serverId: 42 })
+        mocks.update.mockRejectedValueOnce(
+          new AppError({ message: '衝突', code: 'CONFLICT', status: 409, handled: true }),
+        )
+
+        const stored = await offlineDb.foodCatalogMirror.get(draft.clientUuid)
+        expect(await stack.pushDraft(stored!)).toBe('skip')
+        expect((await offlineDb.foodCatalogMirror.get(draft.clientUuid))?.syncStatus).toBe(
+          'conflict',
+        )
+      })
+
+      it('regression：推送期間的編輯不會被後續 pull 以伺服器舊內容覆蓋', async () => {
+        const stack = buildStack()
+        const draft = await stack.createOfflineRecord(INPUT)
+        mocks.create.mockImplementation(async () => {
+          await stack.updateLocalFields(draft.clientUuid, { name: '編輯後的名稱' })
+          return SERVER_FIRST
+        })
+        // 補送 update 暫時連不上：本機維持待送出（含 serverId）
+        mocks.update.mockRejectedValueOnce(
+          new AppError({ message: '斷線', code: 'NETWORK', status: 0, handled: true }),
+        )
+        expect(await stack.pushDraft(draft)).toBe('network-down')
+
+        // 這時 pull 取回伺服器舊內容：本機仍是 pending_create，必須被略過而不是覆蓋
+        mocks.sync.mockResolvedValue({
+          result: true,
+          data: {
+            items: [
+              syncItem({
+                id: 42,
+                client_uuid: draft.clientUuid,
+                name: '伺服器舊內容',
+                updated_at: '2026-03-02T00:00:00Z',
+              }),
+            ],
+            total: 1,
+            page: 1,
+            per_page: 100,
+          },
+        })
+        await stack.syncFromServer().catch(() => undefined)
+
+        expect((await offlineDb.foodCatalogMirror.get(draft.clientUuid))?.name).toBe('編輯後的名稱')
       })
     })
 

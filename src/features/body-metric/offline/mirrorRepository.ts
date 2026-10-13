@@ -36,9 +36,10 @@ function computeBmrFields(
 export async function createDraft(
   input: OfflineBodyMetricInput,
   profile: ProfileSnapshotRecord | null,
+  clientUuid?: string,
 ): Promise<BodyMetricMirrorRecord> {
   const record: BodyMetricMirrorRecord = {
-    clientUuid: crypto.randomUUID(),
+    clientUuid: clientUuid ?? crypto.randomUUID(),
     serverId: null,
     recordDate: input.recordDate,
     weight: input.weight,

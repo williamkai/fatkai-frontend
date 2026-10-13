@@ -1,5 +1,10 @@
 <script setup lang="ts">
 import { useResponsiveDatePickerPlacement } from '@/composables/useResponsiveDatePickerPlacement'
+import {
+  PROFILE_CALORIE_OFFSET_MIN,
+  PROFILE_CALORIE_OFFSET_MAX,
+  PROFILE_NICKNAME_MAX_LENGTH,
+} from '../constants/profileLimits'
 import { isMacroRatioTotalValid, sumMacroRatios } from '../utils/macroRatios'
 
 const authStore = useAuthStore()
@@ -24,7 +29,11 @@ const { calorieOffsetHint, targetWeightHint } = useDietGoalHints(() => profileFo
         </el-form-item>
 
         <el-form-item label="顯示暱稱 (Nickname)">
-          <el-input v-model="profileForm.nickname" placeholder="系統中顯示的名稱" />
+          <el-input
+            v-model="profileForm.nickname"
+            :maxlength="PROFILE_NICKNAME_MAX_LENGTH"
+            placeholder="系統中顯示的名稱"
+          />
         </el-form-item>
 
         <div class="grid grid-cols-2 gap-4">
@@ -95,6 +104,8 @@ const { calorieOffsetHint, targetWeightHint } = useDietGoalHints(() => profileFo
             <el-form-item label="熱量缺口 (kcal)">
               <el-input-number
                 v-model="profileForm.calorie_offset"
+                :min="PROFILE_CALORIE_OFFSET_MIN"
+                :max="PROFILE_CALORIE_OFFSET_MAX"
                 :step="50"
                 controls-position="right"
                 class="w-full!"
@@ -175,7 +186,7 @@ const { calorieOffsetHint, targetWeightHint } = useDietGoalHints(() => profileFo
               :class="isMacrosValid ? 'text-emerald-500 font-bold' : 'text-red-500 font-bold'"
               class="text-center"
             >
-              當前總和: {{ macrosTotal }}%
+              當前總和: {{ Number(macrosTotal.toFixed(1)) }}%
             </span>
             <span v-show="!isMacrosValid" class="text-red-500 text-center">
               請調整至 100% 才可儲存

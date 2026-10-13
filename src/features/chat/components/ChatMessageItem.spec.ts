@@ -1,27 +1,44 @@
 import { mount } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
-import { describe, expect, it } from 'vitest'
+import { flushPromises } from '@vue/test-utils'
+import { describe, expect, it, vi } from 'vitest'
 import { createChatMessage } from '../test/fixtures'
 import ChatMessageItem from './ChatMessageItem.vue'
 
 const ChatMessageInputStub = defineComponent({
   name: 'ChatMessageInput',
-  props: { mode: String, initialContent: String, disabled: Boolean },
-  emits: ['send', 'cancel'],
+  props: {
+    mode: String,
+    initialContent: String,
+    disabled: Boolean,
+    onSubmit: { type: Function, required: true },
+  },
+  emits: ['cancel'],
   setup(props, { emit }) {
     return () =>
       h('div', [
-        h('button', { 'data-test': 'send', onClick: () => emit('send', '編輯後的內容') }, 'send'),
+        h(
+          'button',
+          {
+            'data-test': 'send',
+            onClick: () => (props.onSubmit as (content: string) => unknown)('編輯後的內容'),
+          },
+          'send',
+        ),
         h('button', { 'data-test': 'cancel', onClick: () => emit('cancel') }, 'cancel'),
       ])
   },
 })
 
+const submitOk = vi.fn(async () => true)
+
 function mountItem(
-  props: InstanceType<typeof ChatMessageItem>['$props'],
+  props: Omit<InstanceType<typeof ChatMessageItem>['$props'], 'submitUpdate'> & {
+    submitUpdate?: (content: string) => Promise<boolean>
+  },
 ): ReturnType<typeof mount> {
   return mount(ChatMessageItem, {
-    props,
+    props: { submitUpdate: submitOk, ...props },
     global: { stubs: { ChatMessageInput: ChatMessageInputStub } },
   })
 }
@@ -90,18 +107,42 @@ describe('ChatMessageItem', () => {
     expect(neither.text()).not.toContain('刪除')
   })
 
-  it('點編輯進入編輯狀態並改用 ChatMessageInput；送出後呼叫 update 並離開編輯狀態，取消則直接離開', async () => {
-    const wrapper = mountItem({ message: createChatMessage(), isOwn: true, canEdit: true })
+  it('點編輯進入編輯狀態並改用 ChatMessageInput；儲存成功才離開編輯狀態，取消則直接離開', async () => {
+    const submitUpdate = vi.fn(async () => true)
+    const wrapper = mountItem({
+      message: createChatMessage(),
+      isOwn: true,
+      canEdit: true,
+      submitUpdate,
+    })
 
     await wrapper.get('button.hover\\:text-indigo-600').trigger('click')
     expect(wrapper.findComponent(ChatMessageInputStub).exists()).toBe(true)
 
     await wrapper.get('[data-test="send"]').trigger('click')
-    expect(wrapper.emitted('update')?.[0]).toEqual(['編輯後的內容'])
+    await flushPromises()
+    expect(submitUpdate).toHaveBeenCalledWith('編輯後的內容')
     expect(wrapper.findComponent(ChatMessageInputStub).exists()).toBe(false)
 
     await wrapper.get('button.hover\\:text-indigo-600').trigger('click')
     await wrapper.get('[data-test="cancel"]').trigger('click')
     expect(wrapper.findComponent(ChatMessageInputStub).exists()).toBe(false)
+  })
+
+  it('S36：儲存被拒絕（例如超過可編輯時限）時保留編輯框與內容，不關閉', async () => {
+    const submitUpdate = vi.fn(async () => false)
+    const wrapper = mountItem({
+      message: createChatMessage(),
+      isOwn: true,
+      canEdit: true,
+      submitUpdate,
+    })
+
+    await wrapper.get('button.hover\\:text-indigo-600').trigger('click')
+    await wrapper.get('[data-test="send"]').trigger('click')
+    await flushPromises()
+
+    expect(submitUpdate).toHaveBeenCalledTimes(1)
+    expect(wrapper.findComponent(ChatMessageInputStub).exists()).toBe(true)
   })
 })

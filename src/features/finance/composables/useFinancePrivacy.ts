@@ -7,7 +7,16 @@ import type { Ref } from 'vue'
 const STORAGE_KEY = 'finance_amount_hidden'
 
 // 預設隱藏：只有明確設定為 'false' 才顯示
-const amountHidden = ref<boolean>(localStorage.getItem(STORAGE_KEY) !== 'false')
+function readAmountHidden(): boolean {
+  try {
+    return localStorage.getItem(STORAGE_KEY) !== 'false'
+  } catch (error: unknown) {
+    console.warn('無法讀取財務金額顯示偏好', error)
+    return true
+  }
+}
+
+const amountHidden = ref<boolean>(readAmountHidden())
 
 export interface UseFinancePrivacyReturn {
   amountHidden: Ref<boolean>
@@ -18,7 +27,12 @@ export interface UseFinancePrivacyReturn {
 export function useFinancePrivacy(): UseFinancePrivacyReturn {
   const toggleAmountHidden = (): void => {
     amountHidden.value = !amountHidden.value
-    localStorage.setItem(STORAGE_KEY, String(amountHidden.value))
+    try {
+      localStorage.setItem(STORAGE_KEY, String(amountHidden.value))
+    } catch (error: unknown) {
+      amountHidden.value = true
+      console.warn('無法儲存財務金額顯示偏好', error)
+    }
   }
 
   /** 將金額格式化字串根據隱藏狀態回傳顯示值 */

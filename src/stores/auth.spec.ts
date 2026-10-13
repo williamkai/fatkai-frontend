@@ -145,9 +145,11 @@ describe('useAuthStore', () => {
     const store = useAuthStore(pinia)
     store.loginSuccess(createTokenPayload())
 
+    localStorage.setItem('user_modules:user-uuid-7', '[{}]')
     store.logout()
     store.$persist()
 
+    expect(localStorage.getItem('user_modules:user-uuid-7')).toBeNull()
     expect(store.user).toBeNull()
     expect(store.isLoggedIn).toBe(false)
     expect(store.isAdmin).toBe(false)

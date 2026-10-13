@@ -29,6 +29,7 @@ const {
   summary,
   summaryPartGroups,
   minWeightThresholds,
+  hasError: workoutHasError,
   isLoading,
   hasDashboardData,
   selectedSummaryKey,
@@ -126,10 +127,15 @@ watchEffect(() => {
 watch(
   activeTab,
   (tab) => {
-    if (tab === 'diet' && canViewDietCard.value && !dietHasFetched.value) {
+    if (tab === 'workout' && canViewWorkoutCard.value && workoutHasError.value) void applyFilters()
+    if (tab === 'diet' && canViewDietCard.value && (!dietHasFetched.value || !dietData.value)) {
       void dietFetchData()
     }
-    if (tab === 'insights' && canViewInsights.value && !insightsHasFetched.value) {
+    if (
+      tab === 'insights' &&
+      canViewInsights.value &&
+      (!insightsHasFetched.value || !insightsData.value)
+    ) {
       void insightsFetchData()
     }
     if (tab === 'weightTrend' && canViewWeightTrend.value && !weightTrendHasFetched.value) {
@@ -186,7 +192,14 @@ watch(
         <div class="relative min-h-50">
           <BaseLoading :active="isLoading" text="計算健身分析資料中..." theme="indigo" />
 
-          <div v-if="!isLoading" class="space-y-4">
+          <BaseCard v-if="!isLoading && workoutHasError">
+            <BaseEmptyState
+              title="健身分析載入失敗"
+              action-label="重新載入"
+              @action="applyFilters"
+            />
+          </BaseCard>
+          <div v-if="!isLoading && !workoutHasError" class="space-y-4">
             <WorkoutAnalyticsSummary
               v-model:selected-summary-key="selectedSummaryKey"
               :summary="summary"
@@ -213,6 +226,7 @@ watch(
                   :key="mode.key"
                   type="button"
                   class="px-3 py-1.5 rounded-lg text-sm font-bold border transition-all"
+                  :aria-pressed="detailViewMode === mode.key"
                   :class="
                     detailViewMode === mode.key
                       ? 'bg-indigo-600 text-white border-indigo-600'
@@ -271,7 +285,14 @@ watch(
           <BaseLoading :active="dietIsLoading" text="計算飲食分析資料中..." theme="indigo" />
 
           <div v-if="!dietIsLoading" class="space-y-4">
-            <BaseCard v-if="!dietHasData">
+            <BaseCard v-if="dietHasFetched && !dietData">
+              <BaseEmptyState
+                title="飲食分析載入失敗"
+                action-label="重新載入"
+                @action="dietFetchData"
+              />
+            </BaseCard>
+            <BaseCard v-else-if="!dietHasData">
               <BaseEmptyState
                 icon="🍽️"
                 title="目前沒有符合條件的飲食紀錄"
@@ -351,6 +372,13 @@ watch(
         <div class="relative min-h-50">
           <BaseLoading :active="insightsIsLoading" text="計算綜合分析資料中..." theme="indigo" />
 
+          <BaseCard v-if="!insightsIsLoading && insightsHasFetched && !insightsData">
+            <BaseEmptyState
+              title="綜合分析載入失敗"
+              action-label="重新載入"
+              @action="insightsFetchData"
+            />
+          </BaseCard>
           <div v-if="!insightsIsLoading && insightsData" class="space-y-4">
             <InsightsVerdictBanner
               :status="insightsData.verdict.status"

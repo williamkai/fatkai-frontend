@@ -30,7 +30,7 @@ const InputNumberStub = defineComponent({
   inheritAttrs: false,
   props: { modelValue: { type: Number, required: true } },
   emits: {
-    'update:modelValue': (value: number): boolean => value > 0,
+    'update:modelValue': (value: number | null): boolean => value === null || value > 0,
   },
   setup(props, { attrs, emit }) {
     return () =>
@@ -107,6 +107,15 @@ describe('DietLogMealGroup', () => {
 
     expect(wrapper.emitted('update')?.[0]).toEqual([1, 2.5])
     expect(wrapper.emitted('delete')?.[0]).toEqual([1])
+  })
+
+  it('N40：清空份數不送出更新，保留編輯狀態供重新輸入', async () => {
+    const wrapper = mountGroup()
+    await wrapper.get('[data-test="edit-action"]').trigger('click')
+    wrapper.findComponent(InputNumberStub).vm.$emit('update:modelValue', null)
+    await wrapper.get('button[aria-label="確認更新 雞胸肉"]').trigger('click')
+    expect(wrapper.emitted('update')).toBeUndefined()
+    expect(wrapper.find('[data-test="serving-input"]').exists()).toBe(true)
   })
 
   it('載入期間阻擋新增、編輯與刪除事件', async () => {

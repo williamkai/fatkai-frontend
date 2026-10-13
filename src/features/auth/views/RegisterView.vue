@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import type { FormInstance, FormRules } from 'element-plus'
+import type { FormInstance } from 'element-plus'
+import { createRegistrationRules } from '../utils/registrationRules'
 import TurnstileField from '../components/TurnstileField.vue'
 
 const { isLoading, registerForm, turnstileToken, submitRegister } = useRegistrationFlow()
@@ -7,42 +8,7 @@ const { isLoading, registerForm, turnstileToken, submitRegister } = useRegistrat
 const formRef = ref<FormInstance>()
 const turnstileFieldRef = ref<InstanceType<typeof TurnstileField> | null>(null)
 
-const rules = reactive<FormRules>({
-  username: [{ required: true, message: '請輸入帳號', trigger: 'blur' }],
-  email: [
-    { required: true, message: '請輸入 Email', trigger: 'blur' },
-    { type: 'email', message: '請輸入有效的 Email 格式', trigger: ['blur', 'change'] },
-  ],
-  password: [
-    { required: true, message: '請輸入密碼', trigger: 'blur' },
-    { min: 8, message: '密碼長度至少需要 8 個字元', trigger: 'blur' },
-    {
-      validator: (_rule: unknown, value: string, callback: (e?: Error) => void) => {
-        if (!value) return callback()
-        if (!/[A-Z]/.test(value)) return callback(new Error('密碼需包含至少一個大寫字母'))
-        if (!/[a-z]/.test(value)) return callback(new Error('密碼需包含至少一個小寫字母'))
-        if (!/[0-9]/.test(value)) return callback(new Error('密碼需包含至少一個數字'))
-        callback()
-      },
-      trigger: 'blur',
-    },
-  ],
-  confirmPassword: [
-    {
-      required: true,
-      trigger: 'blur',
-      validator: (_rule, value, callback) => {
-        if (value === '') {
-          callback(new Error('請再次輸入密碼'))
-        } else if (value !== registerForm.password) {
-          callback(new Error('兩次輸入的密碼不一致！'))
-        } else {
-          callback()
-        }
-      },
-    },
-  ],
-})
+const rules = createRegistrationRules()
 
 const handleSubmit = (): void => {
   void submitRegister(formRef.value, () => turnstileFieldRef.value?.reset())
@@ -59,6 +25,9 @@ const handleSubmit = (): void => {
           建立新帳號
         </h2>
         <p class="text-sm text-gray-500 dark:text-gray-400">加入 Kai Studio，開始管理你的生活</p>
+        <p class="mt-2 text-xs text-gray-400 dark:text-gray-500">
+          送出後我們會寄驗證信到你的信箱，點擊信中連結後再設定登入密碼。
+        </p>
       </div>
 
       <el-form
@@ -79,6 +48,7 @@ const handleSubmit = (): void => {
               id="register-username"
               v-model="registerForm.username"
               name="username"
+              :maxlength="50"
               size="large"
               placeholder="請輸入欲建立的帳號"
               autocomplete="username"
@@ -102,6 +72,7 @@ const handleSubmit = (): void => {
               id="register-email"
               v-model="registerForm.email"
               name="email"
+              :maxlength="100"
               size="large"
               placeholder="example@email.com"
               autocomplete="email"
@@ -109,56 +80,6 @@ const handleSubmit = (): void => {
             >
               <template #prefix
                 ><el-icon><i-ep-message /></el-icon
-              ></template>
-            </el-input>
-          </el-form-item>
-        </div>
-
-        <div class="space-y-2">
-          <label
-            for="register-password"
-            class="text-sm font-bold text-gray-700 dark:text-gray-300 ml-1"
-            >密碼</label
-          >
-          <el-form-item prop="password" class="mb-0!">
-            <el-input
-              id="register-password"
-              v-model="registerForm.password"
-              name="password"
-              type="password"
-              size="large"
-              placeholder="至少 8 碼，需含大小寫字母與數字"
-              show-password
-              autocomplete="new-password"
-              class="custom-input app-form-input-auth app-form-input-focus-emerald"
-            >
-              <template #prefix
-                ><el-icon><i-ep-lock /></el-icon
-              ></template>
-            </el-input>
-          </el-form-item>
-        </div>
-
-        <div class="space-y-2">
-          <label
-            for="register-confirm-password"
-            class="text-sm font-bold text-gray-700 dark:text-gray-300 ml-1"
-            >確認密碼</label
-          >
-          <el-form-item prop="confirmPassword" class="mb-0!">
-            <el-input
-              id="register-confirm-password"
-              v-model="registerForm.confirmPassword"
-              name="confirmPassword"
-              type="password"
-              size="large"
-              placeholder="請再次輸入密碼"
-              show-password
-              autocomplete="new-password"
-              class="custom-input app-form-input-auth app-form-input-focus-emerald"
-            >
-              <template #prefix
-                ><el-icon><i-ep-circle-check /></el-icon
               ></template>
             </el-input>
           </el-form-item>

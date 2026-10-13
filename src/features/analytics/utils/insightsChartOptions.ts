@@ -1,4 +1,5 @@
 import type { ApexAxisChartSeries, ApexOptions, ApexYAxis } from 'apexcharts'
+import { CHART_ACCENT_COLORS, themedColor } from '@/components/Base/chartTheme'
 import {
   INSIGHTS_CHART_SERIES_BMR_FLOOR,
   INSIGHTS_CHART_SERIES_CALIBRATED,
@@ -518,8 +519,8 @@ export function buildWeightChartModel(
     : undefined
   const annotations = mergeChartAnnotations(projectedAnnotation, goalAnnotation)
 
-  const measuredColor = isDark ? '#34d399' : '#10b981'
-  const projectedColor = isDark ? '#818cf8' : '#6366f1'
+  const measuredColor = themedColor(CHART_ACCENT_COLORS.success, isDark)
+  const projectedColor = themedColor(CHART_ACCENT_COLORS.primary, isDark)
 
   const options: ApexOptions = {
     chart: {

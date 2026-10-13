@@ -109,12 +109,12 @@ interface Mounted {
   unmount: () => void
 }
 
-function mountUsePushNotifications(): Mounted {
+function mountUsePushNotifications(options: { refreshOnMount?: boolean } = {}): Mounted {
   let captured: UsePushNotificationsReturn | null = null
   const wrapper = mount(
     defineComponent({
       setup() {
-        captured = usePushNotifications()
+        captured = usePushNotifications(options)
         return () => h('div')
       },
     }),
@@ -424,6 +424,17 @@ describe('usePushNotifications', () => {
     expect(serviceWorker.getRegistration).toHaveBeenCalledOnce()
     expect(mocks.unsubscribe).not.toHaveBeenCalled()
     expect(mocks.warning).not.toHaveBeenCalled()
+    unmount()
+  })
+  it('登入頁只需要登出清理能力時，不在掛載時查詢推播但仍能取消訂閱', async () => {
+    const subscription = fakeSubscription()
+    const { pushManager } = stubPushSupport({ existingSubscription: subscription })
+    mocks.unsubscribe.mockResolvedValueOnce({ result: true })
+    const { state, unmount } = mountUsePushNotifications({ refreshOnMount: false })
+    await flushPromises()
+    expect(pushManager.getSubscription).not.toHaveBeenCalled()
+    await expect(state.disable({ showFeedback: false })).resolves.toBe(true)
+    expect(subscription.unsubscribe).toHaveBeenCalledOnce()
     unmount()
   })
 })

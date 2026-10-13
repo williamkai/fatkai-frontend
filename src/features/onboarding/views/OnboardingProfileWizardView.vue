@@ -322,7 +322,7 @@ const presetButtonClass = (id: DietMacroPresetId): string => {
               <span
                 :class="isMacrosValid ? 'font-bold text-emerald-600' : 'font-bold text-red-600'"
               >
-                當前總和: {{ macrosTotal }}%
+                當前總和: {{ Number(macrosTotal.toFixed(1)) }}%
               </span>
 
               <span v-show="!isMacrosValid" class="text-center text-red-600">

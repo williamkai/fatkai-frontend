@@ -38,7 +38,7 @@ export interface CreateBodyMetricData {
   height?: number | null
   body_fat?: number | null
   activity_level?: ActivityLevel
-  /** 僅離線 push queue 送出時提供，供後端做 client_uuid 冪等建立；線上路徑不送此欄位 */
+  /** 線上建立與離線降級共用同一 UUID，讓後端以 client_uuid 冪等吸收回應遺失後的重送 */
   client_uuid?: string
 }
 

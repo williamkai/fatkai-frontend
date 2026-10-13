@@ -37,6 +37,7 @@ describe('BodyMetricChartToolbar', () => {
 
   afterEach(() => {
     vi.useRealTimers()
+    vi.unstubAllEnvs()
   })
 
   function mountToolbar(): ReturnType<typeof mount> {
@@ -51,6 +52,16 @@ describe('BodyMetricChartToolbar', () => {
     })
   }
 
+  it('S27：裝置日期仍在前一月時，預設圖表使用台北本月', () => {
+    vi.stubEnv('TZ', 'America/Los_Angeles')
+    vi.setSystemTime(new Date('2026-09-01T02:00:00Z'))
+    const wrapper = mountToolbar()
+    expect(wrapper.emitted('range-change')?.[0]).toEqual([
+      { start: '2026-09-01', end: '2026-09-30' },
+    ])
+    wrapper.unmount()
+  })
+
   it('掛載立即送出本月範圍，前後切換維持完整月份', async () => {
     const wrapper = mountToolbar()
 
@@ -64,6 +75,16 @@ describe('BodyMetricChartToolbar', () => {
     await wrapper.get('button[aria-label="下一個日期區間"]').trigger('click')
     expect(wrapper.emitted('range-change')?.[2]).toEqual([
       { end: '2026-07-31', start: '2026-07-01' },
+    ])
+  })
+
+  it('1/31 往後切月顯示完整 2 月，不溢位到 3 月', async () => {
+    vi.setSystemTime(new Date(2026, 0, 31, 12))
+    const wrapper = mountToolbar()
+
+    await wrapper.get('button[aria-label="下一個日期區間"]').trigger('click')
+    expect(wrapper.emitted('range-change')?.slice(-1)[0]).toEqual([
+      { end: '2026-02-28', start: '2026-02-01' },
     ])
   })
 

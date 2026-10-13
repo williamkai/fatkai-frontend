@@ -27,6 +27,10 @@ const props = withDefaults(
 
 /** 後端單筆食物最多 10 個廠商 */
 const MAX_VENDORS = 10
+const NAME_MAX_LENGTH = 100
+const BRAND_MAX_LENGTH = 50
+const SERVING_UNIT_MAX_LENGTH = 20
+const DESCRIPTION_MAX_LENGTH = 1000
 
 /** 過敏原三態：unknown 不傳／改回未知（null），none 傳 []，listed 傳勾選的代碼 */
 type AllergenMode = 'unknown' | 'none' | 'listed'
@@ -99,10 +103,36 @@ const formData = reactive<CreateFoodData>({
 })
 
 const rules = reactive<FormRules>({
-  name: [{ required: true, message: '請輸入名稱', trigger: 'blur' }],
+  name: [
+    { required: true, whitespace: true, message: '請輸入名稱', trigger: 'blur' },
+    { max: NAME_MAX_LENGTH, message: `名稱最多 ${NAME_MAX_LENGTH} 字`, trigger: 'blur' },
+  ],
+  brand: [{ max: BRAND_MAX_LENGTH, message: `品牌最多 ${BRAND_MAX_LENGTH} 字`, trigger: 'blur' }],
+  description: [
+    {
+      max: DESCRIPTION_MAX_LENGTH,
+      message: `描述最多 ${DESCRIPTION_MAX_LENGTH} 字`,
+      trigger: 'blur',
+    },
+  ],
+  protein: [{ required: true, type: 'number', min: 0, message: '請輸入非負數', trigger: 'blur' }],
+  fat: [{ required: true, type: 'number', min: 0, message: '請輸入非負數', trigger: 'blur' }],
+  carbohydrates: [
+    { required: true, type: 'number', min: 0, message: '請輸入非負數', trigger: 'blur' },
+  ],
+  total_servings: [
+    { required: true, type: 'number', min: 0.01, message: '請輸入大於 0 的份數', trigger: 'blur' },
+  ],
   calories: [{ required: true, message: '必填', trigger: 'blur' }],
   serving_amount: [{ required: true, message: '必填', trigger: 'blur' }],
-  serving_unit: [{ required: true, message: '必填', trigger: 'blur' }],
+  serving_unit: [
+    { required: true, whitespace: true, message: '必填', trigger: 'blur' },
+    {
+      max: SERVING_UNIT_MAX_LENGTH,
+      message: `單位最多 ${SERVING_UNIT_MAX_LENGTH} 字`,
+      trigger: 'blur',
+    },
+  ],
 })
 
 const resetForm = () => {
@@ -226,7 +256,12 @@ const handleDialogClose = () => {
       </p>
       <div class="grid grid-cols-2 gap-4">
         <el-form-item label="食物名稱" prop="name" class="col-span-2">
-          <el-input v-model="formData.name" placeholder="例如：香煎雞胸肉" size="large" />
+          <el-input
+            :maxlength="NAME_MAX_LENGTH"
+            v-model="formData.name"
+            placeholder="例如：香煎雞胸肉"
+            size="large"
+          />
         </el-form-item>
         <el-form-item v-if="showImageField" label="代表圖片（選填）" class="col-span-2">
           <BaseImagePickField
@@ -237,10 +272,18 @@ const handleDialogClose = () => {
           />
         </el-form-item>
         <el-form-item label="品牌 (選填)" prop="brand">
-          <el-input v-model="formData.brand" placeholder="例如：Costco" />
+          <el-input
+            :maxlength="BRAND_MAX_LENGTH"
+            v-model="formData.brand"
+            placeholder="例如：Costco"
+          />
         </el-form-item>
         <el-form-item label="描述 (選填)" prop="description">
-          <el-input v-model="formData.description" placeholder="例如：去皮、無油煎" />
+          <el-input
+            :maxlength="DESCRIPTION_MAX_LENGTH"
+            v-model="formData.description"
+            placeholder="例如：去皮、無油煎"
+          />
         </el-form-item>
         <el-form-item label="廠商 (選填，可多選)" class="col-span-2">
           <el-select
@@ -295,7 +338,11 @@ const handleDialogClose = () => {
             />
           </el-form-item>
           <el-form-item label="單位" prop="serving_unit" class="col-span-1">
-            <el-input v-model="formData.serving_unit" placeholder="g" />
+            <el-input
+              :maxlength="SERVING_UNIT_MAX_LENGTH"
+              v-model="formData.serving_unit"
+              placeholder="g"
+            />
           </el-form-item>
           <el-form-item label="包裝含份數" prop="total_servings" class="col-span-1">
             <el-input-number

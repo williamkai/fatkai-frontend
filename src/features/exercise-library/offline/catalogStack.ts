@@ -6,7 +6,12 @@ import { createCatalogOfflineStack } from '@/offline/mirror/createCatalogOffline
 import { offlineDb } from '@/offline/storage/db'
 import { SystemModuleCode } from '@/core/types'
 import { exerciseAPI } from '../api'
-import type { CreateExerciseData, ExerciseItem, ExerciseSyncItem } from '../types'
+import type {
+  CreateExerciseData,
+  ExerciseItem,
+  ExerciseSyncItem,
+  UpdateExerciseData,
+} from '../types'
 import type {
   ExerciseCatalogMirrorRecord,
   ExerciseCatalogSyncStatus,
@@ -18,6 +23,7 @@ export const exerciseCatalogStack = createCatalogOfflineStack<
   OfflineExerciseInput,
   ExerciseSyncItem,
   CreateExerciseData,
+  UpdateExerciseData,
   ExerciseItem,
   ExerciseCatalogSyncStatus
 >({
@@ -32,6 +38,7 @@ export const exerciseCatalogStack = createCatalogOfflineStack<
   },
   api: {
     create: exerciseAPI.create,
+    update: exerciseAPI.update,
     sync: exerciseAPI.sync,
   },
   toApiCreateData: (draft) => ({
@@ -40,6 +47,13 @@ export const exerciseCatalogStack = createCatalogOfflineStack<
     exercise_type: draft.exerciseType ?? undefined,
     description: draft.description ?? undefined,
     client_uuid: draft.clientUuid,
+  }),
+  // 推送期間又被編輯的草稿補送最新內容：欄位與 create 相同，只是沒有 client_uuid
+  toApiUpdateData: (draft) => ({
+    name: draft.name,
+    part: draft.part ?? undefined,
+    exercise_type: draft.exerciseType ?? undefined,
+    description: draft.description ?? undefined,
   }),
   toMirrorRecord: (item) => ({
     clientUuid: item.client_uuid,

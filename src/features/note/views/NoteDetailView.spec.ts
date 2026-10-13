@@ -51,6 +51,7 @@ function createState(): UseNoteDetailPageFlowReturn {
     goBack: mocks.goBack,
     goToEdit: mocks.goToEdit,
     handleTocJump: mocks.handleTocJump,
+    setRenderedHeadings: vi.fn(),
     isLoading: ref(false),
     loadError: ref(null),
     note,

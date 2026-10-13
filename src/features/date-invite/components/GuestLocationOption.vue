@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { GuestInviteLocation } from '../types'
+import { safeHttpUrl } from '../utils/safeHttpUrl'
 
 defineProps<{
   option: GuestInviteLocation
@@ -12,6 +13,7 @@ defineProps<{
       v-if="option.location.image_url"
       :src="option.location.image_url"
       alt=""
+      referrerpolicy="no-referrer"
       class="h-14 w-14 rounded-lg object-cover border border-gray-200 dark:border-zinc-700 shrink-0"
     />
     <div class="min-w-0 flex-1">
@@ -20,8 +22,8 @@ defineProps<{
         {{ option.location.address }}
       </p>
       <a
-        v-if="option.location.map_url"
-        :href="option.location.map_url"
+        v-if="safeHttpUrl(option.location.map_url)"
+        :href="safeHttpUrl(option.location.map_url)"
         target="_blank"
         rel="noopener noreferrer"
         class="inline-flex items-center gap-1 text-xs text-indigo-500 hover:underline mt-1"

@@ -51,6 +51,14 @@ interface DonutFormatters {
 }
 
 describe('BaseDonutChart', () => {
+  it('允許使用端提供文字摘要給螢幕閱讀器', () => {
+    const wrapper = mount(BaseDonutChart, {
+      props: { series: [1], labels: ['收入'], ariaLabel: '收入一元' },
+    })
+    expect(wrapper.attributes('role')).toBe('img')
+    expect(wrapper.attributes('aria-label')).toBe('收入一元')
+  })
+
   beforeEach(() => {
     mocks.isDark = false
   })

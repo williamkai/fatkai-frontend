@@ -8,6 +8,7 @@ import {
 
 const mocks = vi.hoisted(() => ({
   checkAndSyncAllModules: vi.fn(),
+  ensurePersistentStorageForLocalData: vi.fn(),
 }))
 
 const authStoreMock = reactive({ isLoggedIn: false })
@@ -29,6 +30,10 @@ vi.mock('@/stores/serverAvailability', () => ({
       return isServerAvailableRef.value
     },
   }),
+}))
+
+vi.mock('@/offline/storage/ensurePersistentStorageForLocalData', () => ({
+  ensurePersistentStorageForLocalData: mocks.ensurePersistentStorageForLocalData,
 }))
 
 vi.mock('@/offline/sync/syncOrchestrator', () => ({
@@ -55,6 +60,7 @@ describe('useAppBootstrapSync', () => {
     isServerAvailableRef = ref(true)
     authStoreMock.isLoggedIn = false
     mocks.checkAndSyncAllModules.mockResolvedValue(undefined)
+    mocks.ensurePersistentStorageForLocalData.mockResolvedValue(null)
   })
 
   afterEach(() => {
@@ -125,5 +131,35 @@ describe('useAppBootstrapSync', () => {
     await vi.advanceTimersByTimeAsync(SERVER_RECOVERY_RETRY_INTERVAL_MS * 2)
 
     expect(mocks.checkAndSyncAllModules).not.toHaveBeenCalled()
+  })
+
+  it('S10：已登入時啟動就檢查持久儲存；未登入不檢查；登入後（由否轉是）再檢查一次', async () => {
+    const first = mountBootstrap()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(mocks.ensurePersistentStorageForLocalData).not.toHaveBeenCalled()
+
+    authStoreMock.isLoggedIn = true
+    await vi.advanceTimersByTimeAsync(0)
+    expect(mocks.ensurePersistentStorageForLocalData).toHaveBeenCalledTimes(1)
+    first.unmount()
+
+    const second = mountBootstrap()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(mocks.ensurePersistentStorageForLocalData).toHaveBeenCalledTimes(2)
+    second.unmount()
+  })
+
+  it('S10：持久儲存檢查失敗只記錄警告，不影響同步檢查', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    authStoreMock.isLoggedIn = true
+    mocks.ensurePersistentStorageForLocalData.mockRejectedValue(new Error('idb blocked'))
+
+    const { unmount } = mountBootstrap()
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(mocks.checkAndSyncAllModules).toHaveBeenCalledTimes(1)
+    expect(warn).toHaveBeenCalledWith('[bootstrapSync] 持久儲存檢查失敗', expect.any(Error))
+    unmount()
+    warn.mockRestore()
   })
 })

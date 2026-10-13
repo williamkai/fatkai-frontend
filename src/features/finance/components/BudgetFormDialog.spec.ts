@@ -150,6 +150,30 @@ describe('BudgetFormDialog', () => {
     expect(wrapper.emitted('submit')).toBeUndefined()
   })
 
+  it('分類金額超過上限或含非法格式時警告且不送出', async () => {
+    for (const bad of ['1000000000000', '1,000', '1e3', '10.005']) {
+      const wrapper = mountDialog()
+      budgetModel(wrapper).name = '無效預算'
+      await wrapper
+        .findAll('button')
+        .find((button) => button.text().includes('新增分類'))
+        ?.trigger('click')
+      wrapper
+        .findAllComponents(ElSelectStub)
+        .find((select) => select.props('placeholder') === '選擇支出分類')
+        ?.vm.$emit('update:modelValue', 3)
+      wrapper
+        .findAllComponents(ElInputStub)
+        .find((input) => input.props('placeholder') === '金額上限')
+        ?.vm.$emit('update:modelValue', bad)
+      await nextTick()
+      await wrapper.get('[data-test="confirm"]').trigger('click')
+
+      expect(wrapper.emitted('validation-error')).toBeDefined()
+      expect(wrapper.emitted('submit')).toBeUndefined()
+    }
+  })
+
   it('編輯時空總上限送 null，供後端清除既有值', async () => {
     const budget = createFinanceBudget({ total_limit_amount: null, items: [] })
     const wrapper = mountDialog(budget)

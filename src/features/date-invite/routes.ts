@@ -25,7 +25,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/date-invites/:id',
     name: 'DateInviteDetail',
-    component: () => import('./views/DateInviteDetailView.vue'),
+    component: () => import('./views/DateInviteDetailRouteView.vue'),
     meta: {
       title: '約會邀請詳情',
       requiresAuth: true,

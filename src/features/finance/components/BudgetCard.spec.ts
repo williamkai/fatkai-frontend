@@ -92,7 +92,9 @@ describe('BudgetCard', () => {
     expect(wrapper.text()).toContain('餐飲')
     expect(wrapper.text()).toContain('2026-07-01 ~ 2026-07-31')
     expect(wrapper.get('[data-test="progress"]').attributes('data-percentage')).toBe('30')
-    expect(wrapper.get('[data-test="progress"]').attributes('data-color')).toBe('#10b981')
+    expect(wrapper.get('[data-test="progress"]').attributes('data-color')).toBe(
+      'var(--status-success)',
+    )
 
     await wrapper.get('[data-test="edit"]').trigger('click')
     await wrapper.get('[data-test="delete"]').trigger('click')
@@ -110,7 +112,9 @@ describe('BudgetCard', () => {
     })
 
     expect(wrapper.get('[data-test="progress"]').attributes('data-percentage')).toBe('100')
-    expect(wrapper.get('[data-test="progress"]').attributes('data-color')).toBe('#ef4444')
+    expect(wrapper.get('[data-test="progress"]').attributes('data-color')).toBe(
+      'var(--status-danger)',
+    )
     expect(wrapper.text()).toContain('超支 $5,000')
   })
 

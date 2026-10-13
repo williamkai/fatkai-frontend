@@ -145,7 +145,8 @@ export default defineConfig(({ command, mode }) => {
     },
 
     server: {
-      host: '0.0.0.0',
+      // 預設只綁 localhost；不對同網段開放 dev server（含 Vue devtools 外掛）。需要手機連電腦實測時
+      // 再臨時使用 `npm run dev -- --host`
       port: 3000,
     },
   }

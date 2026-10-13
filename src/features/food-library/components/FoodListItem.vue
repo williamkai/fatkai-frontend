@@ -1,11 +1,8 @@
 <script setup lang="ts">
 import { isIconImageUrlString } from '@/core/utils/iconDisplay'
-import { resolveApiUrl } from '@/core/utils/url'
 
-import { foodSourceText } from '../utils/foodDisplay'
+import { DEFAULT_FOOD_ICON, foodDisplayIcon, foodSourceText } from '../utils/foodDisplay'
 import type { FoodItem } from '../types'
-
-const DEFAULT_FOOD_ICON = '/images/library/healthy-food.png'
 
 const props = withDefaults(
   defineProps<{
@@ -39,7 +36,7 @@ const props = withDefaults(
 
 const sourceText = computed(() => foodSourceText(props.food))
 const displayIcon = computed(() => {
-  return props.food.image_url ? resolveApiUrl(props.food.image_url) : DEFAULT_FOOD_ICON
+  return foodDisplayIcon(props.food.image_url)
 })
 const isIconImageUrl = computed(() => isIconImageUrlString(displayIcon.value))
 const hasCustomImage = computed(() => !!props.food.image_url)

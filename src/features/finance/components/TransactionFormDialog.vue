@@ -21,6 +21,7 @@ import {
   filterBookableAccounts,
   type AccountSelectOption,
 } from '../utils/accountHierarchy'
+import { TRANSACTION_TYPE_ACCENT_COLORS } from '../constants/transactionType'
 import { FINANCE_AMOUNT_WITH_CENTS, formatFinanceCurrency } from '../utils/formatFinanceAmount'
 import { createPositiveAmountValidator } from '../utils/positiveAmountValidator'
 import { createRequiredIdValidator, REQUIRED_ID_EMPTY_VALUES } from '../utils/requiredIdValidator'
@@ -215,11 +216,19 @@ const availableCategories = computed(() => {
 })
 
 const transactionTypeOptions: { label: string; value: TransactionType; color: string }[] = [
-  { label: '支出', value: 'expense', color: '#ef4444' },
-  { label: '收入', value: 'income', color: '#10b981' },
-  { label: '轉帳', value: 'transfer', color: '#3b82f6' },
-  { label: '調整增加', value: 'adjustment_add', color: '#14b8a6' },
-  { label: '調整減少', value: 'adjustment_sub', color: '#f97316' },
+  { label: '支出', value: 'expense', color: TRANSACTION_TYPE_ACCENT_COLORS.expense },
+  { label: '收入', value: 'income', color: TRANSACTION_TYPE_ACCENT_COLORS.income },
+  { label: '轉帳', value: 'transfer', color: TRANSACTION_TYPE_ACCENT_COLORS.transfer },
+  {
+    label: '調整增加',
+    value: 'adjustment_add',
+    color: TRANSACTION_TYPE_ACCENT_COLORS.adjustment_add,
+  },
+  {
+    label: '調整減少',
+    value: 'adjustment_sub',
+    color: TRANSACTION_TYPE_ACCENT_COLORS.adjustment_sub,
+  },
 ]
 
 const showOptional = ref(false)

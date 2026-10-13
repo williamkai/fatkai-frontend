@@ -113,7 +113,14 @@ async function markRepairCompleted(metaKey: string): Promise<void> {
   })
 }
 
-export type ApplyItemOutcome = 'applied' | 'skipped-local-pending' | 'skipped-unresolved'
+/** `skipped-local-pending`：本機有等待自動送出的草稿（pending_*），這輪跳過、下輪重試，擋住游標；
+ *  `skipped-local-conflict`：本機列被伺服器拒絕（conflict／blocked），需要使用者介入，不是暫時狀態，
+ *  不擋游標，避免一筆衝突讓整輪同步永遠重拉（S7）；`skipped-unresolved`：依賴的其他資源尚未同步。 */
+export type ApplyItemOutcome =
+  | 'applied'
+  | 'skipped-local-pending'
+  | 'skipped-local-conflict'
+  | 'skipped-unresolved'
 
 export interface PagedPullSyncConfig<TItem extends { id: number; updated_at: string }> {
   /** `offlineDb.syncMeta` 的游標鍵，同時也是互斥鎖與修復標記的鍵 */
@@ -127,8 +134,9 @@ export interface PagedPullSyncConfig<TItem extends { id: number; updated_at: str
     page: number
     per_page: number
   }) => Promise<ApiResponse<PaginatedData<TItem>>>
-  /** 套用單筆項目；回傳非 'applied' 代表本輪不完整（本機有未上傳草稿、或依賴的其他資源尚未
-   *  同步到本機），不會因此中斷分頁，但整輪結束後不會保存游標，下次會整輪重試。 */
+  /** 套用單筆項目；回傳 'skipped-local-pending'／'skipped-unresolved' 代表本輪不完整（本機有等待
+   *  送出的草稿、或依賴的其他資源尚未同步到本機），不會因此中斷分頁，但整輪結束後不會保存游標，
+   *  下次會整輪重試。'skipped-local-conflict'（待使用者處理的衝突）視為這一筆已處理，不擋游標。 */
   applyItem: (item: TItem) => Promise<ApplyItemOutcome>
   /** 每頁套用完呼叫一次（loaded：本輪已處理筆數；total：第一頁回報的總筆數）。首次全量同步量大
    *  （食物庫約 2,400 筆）時供 UI 顯示進度；整輪結束後由呼叫端自行清除進度。 */
@@ -175,7 +183,7 @@ export function createPagedPullSync<TItem extends { id: number; updated_at: stri
       if (total === 0) total = res.data.total
       for (const item of items) {
         const outcome = await config.applyItem(item)
-        if (outcome !== 'applied') {
+        if (outcome === 'skipped-local-pending' || outcome === 'skipped-unresolved') {
           incomplete = true
           continue
         }

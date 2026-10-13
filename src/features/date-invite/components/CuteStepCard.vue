@@ -28,6 +28,7 @@ defineProps<{
       v-if="step.image_url"
       :src="step.image_url"
       alt=""
+      referrerpolicy="no-referrer"
       class="w-full max-h-48 object-cover rounded-xl mb-3"
     />
 

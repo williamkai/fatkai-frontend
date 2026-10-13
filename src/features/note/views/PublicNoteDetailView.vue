@@ -2,7 +2,8 @@
 import { usePageSeo } from '@/seo/usePageSeo'
 import { getPublicDisplayTags } from '../utils/noteTags'
 
-const { note, isLoading, toc, goBack, handleTocJump } = usePublicNoteDetailPageFlow()
+const { note, isLoading, toc, goBack, handleTocJump, setRenderedHeadings } =
+  usePublicNoteDetailPageFlow()
 
 const SEO_DESCRIPTION_MAX_LENGTH = 120
 
@@ -71,7 +72,7 @@ usePageSeo({
           </div>
         </header>
 
-        <VditorPreview :content="note.content" />
+        <VditorPreview :content="note.content" @headings-ready="setRenderedHeadings" />
 
         <!-- 這個元件掛載時會自動開一條 WebSocket 連線監聽這篇筆記的留言即時更新，
              離開這個頁面（元件卸載）時自動關閉；串接細節見 CommentSection.vue -> useNoteComments.ts -->

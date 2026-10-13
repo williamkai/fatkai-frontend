@@ -6,7 +6,7 @@ import type {
   RegisterData,
   ResendVerificationData,
   TokenPayload,
-  VerifyEmailData,
+  CompleteRegistrationData,
   GoogleLoginUrlResponse,
   GoogleCallbackData,
 } from '../types'
@@ -23,8 +23,8 @@ export const authAPI = {
   register: (data: RegisterData) => {
     return request.post<Record<string, string>>('/v1/users/register', data)
   },
-  verifyEmail: (data: VerifyEmailData) => {
-    return request.post<Record<string, string>>('/v1/auth/verify-email', data)
+  completeRegistration: (data: CompleteRegistrationData) => {
+    return request.post<Record<string, string>>('/v1/auth/complete-registration', data)
   },
   resendVerification: (data: ResendVerificationData) => {
     return request.post<Record<string, string>>('/v1/auth/resend-verification', data)

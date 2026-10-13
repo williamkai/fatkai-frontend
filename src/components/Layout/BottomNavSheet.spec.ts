@@ -40,6 +40,27 @@ function click(selector: string): void {
 }
 
 describe('BottomNavSheet', () => {
+  it('開啟時聚焦內容，Escape 關閉後還原觸發按鈕焦點', async () => {
+    const trigger = document.createElement('button')
+    document.body.appendChild(trigger)
+    trigger.focus()
+    const wrapper = mountSheet({
+      visible: false,
+      title: '紀錄',
+      items: [{ name: '飲食', path: '/diet-log' }],
+    })
+    await wrapper.setProps({ visible: true })
+    await nextTick()
+    const dialog = document.body.querySelector<HTMLElement>('[role="dialog"]')
+    expect(dialog?.getAttribute('aria-modal')).toBe('false')
+    expect(dialog?.contains(document.activeElement)).toBe(true)
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    expect(wrapper.emitted('close')).toHaveLength(1)
+    await wrapper.setProps({ visible: false })
+    expect(document.activeElement).toBe(trigger)
+    trigger.remove()
+  })
+
   it('visible 為 false 時不渲染內容', () => {
     mountSheet({ visible: false, title: '更多', items: [] })
 

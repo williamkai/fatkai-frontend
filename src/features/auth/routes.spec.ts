@@ -12,7 +12,7 @@ function findRoute(name: string): { meta?: Record<string, unknown> } | undefined
 
 describe('auth routes', () => {
   it('L-002：信箱驗證連結不受目前登入狀態擋住（已登入的人點驗證信連結不會被導走）', () => {
-    const verify = findRoute('VerifyEmail')
+    const verify = findRoute('CompleteRegistration')
     expect(verify).toBeDefined()
     expect(verify?.meta?.requiresGuest).toBeUndefined()
   })

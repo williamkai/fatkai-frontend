@@ -67,8 +67,10 @@ describe('BaseImageUploadTrigger', () => {
       },
       { global: { stubs: { ElIcon: true, IEpUpload: true, IEpLoading: true } } },
     )
-    const input = wrapper.get('input[type="file"]').element as HTMLInputElement
-    const clickSpy = vi.spyOn(input, 'click')
+    const input = wrapper.get('input[type="file"]')
+    expect(input.attributes('tabindex')).toBe('-1')
+    expect(input.attributes('aria-hidden')).toBe('true')
+    const clickSpy = vi.spyOn(input.element as HTMLInputElement, 'click')
 
     await wrapper.get('button').trigger('click')
 
@@ -79,6 +81,8 @@ describe('BaseImageUploadTrigger', () => {
   it('選到檔案 emit select 並清空 input，讓同一個檔案可以再選一次；取消選檔不 emit', async () => {
     const wrapper = mountTrigger({ variant: 'card', hasImage: false })
     const input = wrapper.get('input[type="file"]')
+    expect(input.attributes('tabindex')).toBe('-1')
+    expect(input.attributes('aria-hidden')).toBe('true')
     const file = new File(['bytes'], 'photo.png', { type: 'image/png' })
     Object.defineProperty(input.element, 'files', { value: [file], configurable: true })
 
@@ -110,7 +114,7 @@ describe('BaseImageUploadTrigger', () => {
 
     const idle = mountTrigger({ variant: 'card', hasImage: true })
     expect(idle.get('button').attributes('disabled')).toBeUndefined()
-    expect(idle.get('button').classes()).toContain('md:opacity-0')
+    expect(idle.get('button').classes()).not.toContain('md:opacity-0')
     expect(idle.find('i-ep-upload-stub').exists()).toBe(true)
   })
 })

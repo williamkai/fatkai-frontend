@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { roundProgressPercent } from '../utils/progressPercent'
+
 import type { GoalItem, GoalStatus } from '../types'
 import { formatFinanceCurrency, subtractFinanceAmounts } from '../utils/formatFinanceAmount'
 
@@ -17,10 +19,10 @@ const { maskAmount } = useFinancePrivacy()
 
 const progressColor = computed(() => {
   const p = props.goal.progress_percentage
-  if (p >= 100) return '#10b981'
-  if (p >= 60) return '#6366f1'
-  if (p >= 30) return '#f59e0b'
-  return '#9ca3af'
+  if (p >= 100) return 'var(--status-success)'
+  if (p >= 60) return 'var(--status-primary)'
+  if (p >= 30) return 'var(--status-warning)'
+  return 'var(--status-muted)'
 })
 
 const formattedCurrent = computed(() =>
@@ -62,7 +64,7 @@ const statusInfo = computed(() => STATUS_MAP[props.goal.status])
 <template>
   <BaseCard class="group relative flex flex-col items-center text-center">
     <BaseCardActions
-      class="absolute top-3 right-3 opacity-0 group-hover:opacity-100 transition-opacity"
+      class="absolute top-3 right-3 transition-opacity"
       @edit="emit('edit', goal)"
       @delete="emit('delete', goal.id)"
     />
@@ -89,7 +91,7 @@ const statusInfo = computed(() => STATUS_MAP[props.goal.status])
       <template #default>
         <div class="text-center leading-tight">
           <div class="text-lg font-black" :style="{ color: progressColor }">
-            {{ Math.round(goal.progress_percentage) }}%
+            {{ roundProgressPercent(goal.progress_percentage) }}%
           </div>
           <div class="text-xs text-gray-400 dark:text-zinc-500">達成率</div>
         </div>

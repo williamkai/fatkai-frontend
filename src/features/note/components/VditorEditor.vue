@@ -6,6 +6,7 @@ import 'vditor/dist/index.css'
 import { useNoteUpload } from '../composables/useNoteUpload'
 import { NOTE_CONTENT_LINE_HEIGHT } from '../constants/noteReaderFont'
 import { VDITOR_ASSET_CDN, VDITOR_EMOJI_PATH } from '../constants/vditorAssets'
+import { disableExternalDiagramBlocks } from '../utils/disableMermaidBlocks'
 import { getVditorCodeHighlightStyle } from '../constants/vditorHighlightTheme'
 
 /** 與 Vditor 預設工具列一致，但移除內建全螢幕（避免與版面／z-index 衝突） */
@@ -214,6 +215,7 @@ const initVditor = (): void => {
       ) => string | Promise<string> | Promise<null> | null,
     },
     preview: {
+      transform: disableExternalDiagramBlocks,
       hljs: {
         style: getVditorCodeHighlightStyle(themeStore.isDark),
         lineNumber: true,

@@ -1,4 +1,4 @@
-import { roundHalfUp } from '@/core/utils/numeric'
+import { roundHalfUp, multiplyRoundHalfUp, multiplyDivideRoundHalfUp } from '@/core/utils/numeric'
 
 /**
  * 離線建立飲食紀錄時的本機營養素試算，比照後端 DietLogService._calculate_nutrients 的公式
@@ -25,12 +25,13 @@ export function calculateOfflineDietNutrients(
   food: OfflineDietNutrientsInput,
   servingCount: number,
 ): OfflineDietNutrientsResult {
+  const serving = roundHalfUp(servingCount, 2)
   return {
-    loggedCalories: roundHalfUp(food.calories * servingCount, 1),
-    loggedProtein: roundHalfUp(food.protein * servingCount, 2),
-    loggedFat: roundHalfUp(food.fat * servingCount, 2),
-    loggedCarbs: roundHalfUp(food.carbohydrates * servingCount, 2),
-    loggedSodium: roundHalfUp((food.sodium ?? 0) * servingCount, 0),
+    loggedCalories: multiplyRoundHalfUp(food.calories, serving, 1),
+    loggedProtein: multiplyRoundHalfUp(food.protein, serving, 2),
+    loggedFat: multiplyRoundHalfUp(food.fat, serving, 2),
+    loggedCarbs: multiplyRoundHalfUp(food.carbohydrates, serving, 2),
+    loggedSodium: multiplyRoundHalfUp(food.sodium ?? 0, serving, 0),
   }
 }
 
@@ -45,12 +46,12 @@ export function scaleOfflineDietNutrients(
   newServingCount: number,
 ): OfflineDietNutrientsResult | null {
   if (!(oldServingCount > 0)) return null
-  const ratio = newServingCount / oldServingCount
+  const serving = roundHalfUp(newServingCount, 2)
   return {
-    loggedCalories: roundHalfUp(logged.loggedCalories * ratio, 1),
-    loggedProtein: roundHalfUp(logged.loggedProtein * ratio, 2),
-    loggedFat: roundHalfUp(logged.loggedFat * ratio, 2),
-    loggedCarbs: roundHalfUp(logged.loggedCarbs * ratio, 2),
-    loggedSodium: roundHalfUp(logged.loggedSodium * ratio, 0),
+    loggedCalories: multiplyDivideRoundHalfUp(logged.loggedCalories, serving, oldServingCount, 1),
+    loggedProtein: multiplyDivideRoundHalfUp(logged.loggedProtein, serving, oldServingCount, 2),
+    loggedFat: multiplyDivideRoundHalfUp(logged.loggedFat, serving, oldServingCount, 2),
+    loggedCarbs: multiplyDivideRoundHalfUp(logged.loggedCarbs, serving, oldServingCount, 2),
+    loggedSodium: multiplyDivideRoundHalfUp(logged.loggedSodium, serving, oldServingCount, 0),
   }
 }

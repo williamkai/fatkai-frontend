@@ -67,18 +67,21 @@ export function validateGenerationParams(params: GenerationParams): string | nul
   if (params.loras.length > limits.maxLoras) return `LoRA 最多 ${limits.maxLoras} 個`
   if (params.loras.some((lora) => !lora.file)) return '請為每個 LoRA 選擇檔案，或移除空白列'
   if (params.loras.some((lora) => !isInRange(lora.scale, limits.loraScale))) {
-    return 'LoRA 權重需介於 0～2'
+    return `LoRA 權重需介於 ${limits.loraScale.min}～${limits.loraScale.max}`
   }
   const prompt = params.prompt.trim()
-  if (!prompt || prompt.length > limits.promptMaxLength) return 'Prompt 需為 1～1000 字'
-  if (params.negative_prompt.length > limits.promptMaxLength) return 'Negative prompt 最多 1000 字'
+  if (!prompt || prompt.length > limits.promptMaxLength)
+    return `Prompt 需為 1～${limits.promptMaxLength} 字`
+  if (params.negative_prompt.length > limits.promptMaxLength)
+    return `Negative prompt 最多 ${limits.promptMaxLength} 字`
   if (!(params.strength > 0 && params.strength <= 1)) return '轉換強度需大於 0 且不超過 1'
   if (!Number.isInteger(params.steps) || !isInRange(params.steps, limits.steps)) {
-    return '步數需為 1～100 的整數'
+    return `步數需為 ${limits.steps.min}～${limits.steps.max} 的整數`
   }
-  if (!isInRange(params.guidance_scale, limits.guidanceScale)) return '風格引導需介於 0～30'
+  if (!isInRange(params.guidance_scale, limits.guidanceScale))
+    return `風格引導需介於 ${limits.guidanceScale.min}～${limits.guidanceScale.max}`
   if (!isInRange(params.size, limits.size) || params.size % limits.size.step !== 0) {
-    return '輸出尺寸需為 256～1024 且為 8 的倍數'
+    return `輸出尺寸需為 ${limits.size.min}～${limits.size.max} 且為 ${limits.size.step} 的倍數`
   }
   return null
 }
@@ -100,10 +103,11 @@ export function validateStyleFields(
     return '代碼需以小寫英文開頭，只能包含小寫英數與底線，長度 2～30'
   }
   const name = values.name.trim()
-  if (!name || name.length > limits.nameMaxLength) return '名稱需為 1～50 字'
-  if (values.description.length > limits.descriptionMaxLength) return '說明最多 200 字'
+  if (!name || name.length > limits.nameMaxLength) return `名稱需為 1～${limits.nameMaxLength} 字`
+  if (values.description.length > limits.descriptionMaxLength)
+    return `說明最多 ${limits.descriptionMaxLength} 字`
   if (!Number.isInteger(values.sort_order) || !isInRange(values.sort_order, limits.sortOrder)) {
-    return '排序需為 0～9999 的整數'
+    return `排序需為 ${limits.sortOrder.min}～${limits.sortOrder.max} 的整數`
   }
   return null
 }

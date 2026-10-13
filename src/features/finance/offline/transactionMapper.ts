@@ -2,18 +2,34 @@ import { localIdFromClientUuid } from '@/offline/storage/localId'
 import type { TransactionItem } from '../types'
 import { getByClientUuid as getLocalAccount } from './accountRepository'
 import { getByClientUuid as getLocalCategory } from './categoryRepository'
-import type { FinanceTransactionMirrorRecord } from './types'
+import type {
+  FinanceAccountMirrorRecord,
+  FinanceCategoryMirrorRecord,
+  FinanceTransactionMirrorRecord,
+} from './types'
+
+export interface FinanceTransactionLookup {
+  accounts: ReadonlyMap<string, FinanceAccountMirrorRecord>
+  categories: ReadonlyMap<string, FinanceCategoryMirrorRecord>
+}
 
 export async function mirrorTransactionToItem(
   record: FinanceTransactionMirrorRecord,
+  lookup?: FinanceTransactionLookup,
 ): Promise<TransactionItem | null> {
-  const account = await getLocalAccount(record.accountClientUuid)
+  const account = lookup
+    ? lookup.accounts.get(record.accountClientUuid)
+    : await getLocalAccount(record.accountClientUuid)
   if (!account) return null
   const category = record.categoryClientUuid
-    ? await getLocalCategory(record.categoryClientUuid)
+    ? lookup
+      ? lookup.categories.get(record.categoryClientUuid)
+      : await getLocalCategory(record.categoryClientUuid)
     : undefined
   const transferAccount = record.transferAccountClientUuid
-    ? await getLocalAccount(record.transferAccountClientUuid)
+    ? lookup
+      ? lookup.accounts.get(record.transferAccountClientUuid)
+      : await getLocalAccount(record.transferAccountClientUuid)
     : undefined
 
   return {
@@ -53,4 +69,18 @@ export async function mirrorTransactionToItem(
     created_at: '',
     updated_at: '',
   }
+}
+
+/** 列表已讀入關聯表時共用同一份快照，不再逐筆查詢 IndexedDB。 */
+export async function mirrorTransactionsToItems(
+  records: FinanceTransactionMirrorRecord[],
+  accounts: FinanceAccountMirrorRecord[],
+  categories: FinanceCategoryMirrorRecord[],
+): Promise<TransactionItem[]> {
+  const lookup: FinanceTransactionLookup = {
+    accounts: new Map(accounts.map((account) => [account.clientUuid, account])),
+    categories: new Map(categories.map((category) => [category.clientUuid, category])),
+  }
+  const mapped = await Promise.all(records.map((record) => mirrorTransactionToItem(record, lookup)))
+  return mapped.filter((item): item is TransactionItem => item !== null)
 }

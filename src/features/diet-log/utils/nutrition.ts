@@ -1,4 +1,4 @@
-import { roundHalfUp } from '@/core/utils/numeric'
+import { roundHalfUp, multiplyRoundHalfUp } from '@/core/utils/numeric'
 
 export { roundHalfUp } from '@/core/utils/numeric'
 
@@ -16,7 +16,7 @@ export function previewLoggedCalories(
   servingCount: number,
 ): number {
   const serving = roundHalfUp(servingCount, PLACES_SERVING)
-  return roundHalfUp(foodCaloriesPerServing * serving, PLACES_CALORIES)
+  return multiplyRoundHalfUp(foodCaloriesPerServing, serving, PLACES_CALORIES)
 }
 
 /** 顯示熱量（1 位小數，對齊 logged_calories） */

@@ -57,4 +57,13 @@ describe('GuestLocationOption', () => {
     expect(link.attributes('href')).toBe('https://maps.example.com/1')
     expect(link.attributes('target')).toBe('_blank')
   })
+
+  it('map_url 非 http/https（javascript:）時不渲染地圖連結', () => {
+    const option = createOption({
+      location: createLocation({ map_url: 'javascript:alert(1)' }),
+    })
+    const wrapper = mount(GuestLocationOption, { props: { option } })
+
+    expect(wrapper.find('a').exists()).toBe(false)
+  })
 })

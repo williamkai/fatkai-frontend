@@ -3,6 +3,7 @@
  * `app/features/health/services/body_metric_service.py`（見 docs/pwa-offline-sync-pilot.md）。
  * 年齡採標準「以生日為界的整數歲」演算法——此為移植假設，未逐行對照後端 Python 原始碼。
  */
+import { roundHalfUp, multiplyRoundHalfUp } from '@/core/utils/numeric'
 import { ActivityLevel } from '@/features/body-metric/types'
 
 export interface CalculateOfflineBmrInput {
@@ -29,7 +30,7 @@ const ACTIVITY_MULTIPLIER: Record<ActivityLevel, number> = {
   [ActivityLevel.VERY_ACTIVE]: 1.9,
 }
 
-const round2 = (value: number): number => Math.round(value * 100) / 100
+const round2 = (value: number): number => roundHalfUp(value, 2)
 
 /** `YYYY-MM-DD` 生日與紀錄日之間，以生日為界的整數歲（floor） */
 function calculateAge(birthday: string, recordDate: string): number {
@@ -73,8 +74,8 @@ export function calculateOfflineBmr(input: CalculateOfflineBmrInput): OfflineBmr
       : 10 * roundedWeight + 6.25 * roundedHeight - 5 * age - 161
   const bmr = round2(bmrRaw)
 
-  const tdee = round2(bmr * ACTIVITY_MULTIPLIER[activityLevel])
-  const targetCalories = Math.round(Math.max(tdee + calorieOffset, bmr))
+  const tdee = multiplyRoundHalfUp(bmr, ACTIVITY_MULTIPLIER[activityLevel], 2)
+  const targetCalories = roundHalfUp(Math.max(tdee + calorieOffset, bmr), 0)
 
   return { bmr, tdee, targetCalories }
 }

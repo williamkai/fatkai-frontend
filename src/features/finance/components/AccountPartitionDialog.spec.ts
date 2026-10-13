@@ -81,9 +81,24 @@ describe('AccountPartitionDialog', () => {
     validator({}, '1001', (error?: string | Error): void => void errors.push(error), {}, {})
     validator({}, '1000', (error?: string | Error): void => void errors.push(error), {}, {})
 
-    expect(String(errors[0])).toContain('0 或正數')
+    expect(String(errors[0])).toContain('格式不正確')
     expect(String(errors[1])).toContain('不可超過')
     expect(errors[2]).toBeUndefined()
+  })
+
+  it('撥款 validator 拒絕千分位、科學記號、3 位小數與超過金額上限', () => {
+    const wrapper = mountDialog(createFinanceAccount({ current_balance: 1000 }))
+    const rules = wrapper.getComponent({ name: 'ElForm' }).props('rules') as FormRules
+    const allocateRules = rules.allocateAmount
+    const allocateRule = Array.isArray(allocateRules) ? allocateRules[0] : allocateRules
+    const validator = allocateRule?.validator
+    if (typeof validator !== 'function') throw new Error('Allocate validator is missing')
+
+    for (const bad of ['1,000', '1e2', '10.005', 'Infinity', '1000000000000']) {
+      let result: string | Error | undefined
+      validator({}, bad, (error?: string | Error): void => void (result = error), {}, {})
+      expect(String(result)).toContain('格式不正確')
+    }
   })
 
   it('沒有父帳或 loading 時不送出', async () => {

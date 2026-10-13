@@ -171,3 +171,46 @@ describe('createMirrorTableHelpers：localRevision compare-and-set', () => {
     })
   })
 })
+
+describe('createMirrorTableHelpers：applyServerItem 對本機非 synced 列的處理（S7）', () => {
+  beforeEach(async () => {
+    await offlineDb.bodyMetricMirror.clear()
+  })
+
+  const build = () => row({ serverId: 9, weight: 99, syncStatus: 'synced' })
+
+  it.each(['pending_create', 'pending_update', 'pending_delete'] as const)(
+    '%s：等待自動送出，回傳 skipped-local-pending 且不覆寫',
+    async (status) => {
+      await offlineDb.bodyMetricMirror.put(row({ serverId: 9, weight: 70, syncStatus: status }))
+
+      expect(await helpers.applyServerItem('c-1', null, async () => build())).toBe(
+        'skipped-local-pending',
+      )
+      expect((await offlineDb.bodyMetricMirror.get('c-1'))?.weight).toBe(70)
+    },
+  )
+
+  it.each(['conflict', 'blocked'] as const)(
+    '%s：被伺服器拒絕、待使用者處理，回傳 skipped-local-conflict 且不覆寫也不刪除',
+    async (status) => {
+      await offlineDb.bodyMetricMirror.put(row({ serverId: 9, weight: 70, syncStatus: status }))
+
+      expect(await helpers.applyServerItem('c-1', null, async () => build())).toBe(
+        'skipped-local-conflict',
+      )
+      // 伺服器端的刪除（tombstone）同樣不能刪掉使用者還沒處理的本機內容
+      expect(await helpers.applyServerItem('c-1', '2026-08-01T00:00:00Z', async () => null)).toBe(
+        'skipped-local-conflict',
+      )
+      expect((await offlineDb.bodyMetricMirror.get('c-1'))?.weight).toBe(70)
+    },
+  )
+
+  it('synced 列仍照常被伺服器內容覆寫', async () => {
+    await offlineDb.bodyMetricMirror.put(row({ serverId: 9, weight: 70, syncStatus: 'synced' }))
+
+    expect(await helpers.applyServerItem('c-1', null, async () => build())).toBe('applied')
+    expect((await offlineDb.bodyMetricMirror.get('c-1'))?.weight).toBe(99)
+  })
+})

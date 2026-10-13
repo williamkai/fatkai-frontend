@@ -85,7 +85,7 @@ vi.mock('@/core/ui/confirmDelete', () => ({
 }))
 
 vi.mock('@/core/utils/date', () => ({
-  formatDateLocal: (): string => '2026-07-25',
+  todayTpeYmd: (): string => '2026-07-25',
 }))
 
 vi.mock('element-plus', () => ({
@@ -332,7 +332,7 @@ describe('useBodyMetricPage', () => {
     await state.handleSubmit(payload)
 
     expect(mocks.createMetric).toHaveBeenCalledWith(
-      payload,
+      expect.objectContaining({ ...payload, client_uuid: expect.any(String) }),
       expect.objectContaining({ onNetworkDown: expect.any(Function) }),
     )
     expect(state.isDialogVisible.value).toBe(false)
@@ -530,6 +530,9 @@ describe('useBodyMetricPage', () => {
     )
 
     const created = state.sortedChartItems.value.find((e) => e.syncStatus === 'pending_create')
+    const onlinePayload = mocks.createMetric.mock.calls[0]?.[0] as CreateBodyMetricData
+    expect(onlinePayload.client_uuid).toBeTruthy()
+    expect(created?.clientUuid).toBe(onlinePayload.client_uuid)
     expect(created?.item.height).toBeNull()
     expect(state.isDialogVisible.value).toBe(false)
     unmount()

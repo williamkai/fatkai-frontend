@@ -9,17 +9,27 @@ import type {
   RegisterData,
   ResendVerificationData,
   TokenPayload,
-  VerifyEmailData,
+  CompleteRegistrationData,
 } from '../types'
 
 /** Google OAuth 授權頁的合法來源；防止後端回應被竄改或遭 MITM 置換為釣魚網址 */
 const GOOGLE_OAUTH_ORIGIN = 'https://accounts.google.com'
 
+/** 完成註冊的結果：讓設定密碼頁決定是顯示成功、失效連結、無法再試的錯誤，或保留表單讓使用者重試 */
+export type CompleteRegistrationResult =
+  | { status: 'success' }
+  /** 連結無效、已過期或已使用（401） */
+  | { status: 'invalid-link'; message: string }
+  /** 帳號或信箱已被使用等無法靠重試解決的拒絕（409） */
+  | { status: 'rejected'; message: string }
+  /** 密碼不符規則（422）、連線或伺服器暫時失敗：保留表單讓使用者修正或重試 */
+  | { status: 'retryable'; message: string }
+
 export interface UseAuthReturn {
   isLoading: Ref<boolean>
   login: (data: LoginData) => Promise<TokenPayload | null>
   register: (data: RegisterData) => Promise<boolean>
-  verifyEmail: (data: VerifyEmailData) => Promise<boolean>
+  completeRegistration: (data: CompleteRegistrationData) => Promise<CompleteRegistrationResult>
   resendVerification: (data: ResendVerificationData) => Promise<boolean>
   logout: () => Promise<void>
   googleLogin: () => Promise<void>
@@ -28,7 +38,7 @@ export interface UseAuthReturn {
 
 export function useAuth(): UseAuthReturn {
   const isLoading = ref(false)
-  const pushNotifications = usePushNotifications()
+  const pushNotifications = usePushNotifications({ refreshOnMount: false })
 
   const login = async (data: LoginData) => {
     isLoading.value = true
@@ -105,24 +115,32 @@ export function useAuth(): UseAuthReturn {
     }
   }
 
-  const verifyEmail = async (data: VerifyEmailData) => {
+  const completeRegistration = async (
+    data: CompleteRegistrationData,
+  ): Promise<CompleteRegistrationResult> => {
     isLoading.value = true
     try {
-      const res = await authAPI.verifyEmail(data)
+      const res = await authAPI.completeRegistration(data)
       if (!res.result) {
-        console.warn('[verifyEmail]', res.code ?? 'API_RESULT_FALSE', res.message ?? '信箱驗證失敗')
-        return false
+        console.warn(
+          '[completeRegistration]',
+          res.code ?? 'API_RESULT_FALSE',
+          res.message ?? '完成註冊失敗',
+        )
+        return { status: 'retryable', message: res.message || '完成註冊失敗，請稍後再試' }
       }
-      // 成功／失敗畫面由 VerifyEmailView 呈現，避免與 ElMessage 重複
-      return true
+      // 成功／失敗畫面由 CompleteRegistrationView 呈現，避免與 ElMessage 重複
+      return { status: 'success' }
     } catch (error: unknown) {
-      // 刻意不用 showComposableApiErrorToast：成功／失敗畫面由 VerifyEmailView 呈現，避免重複 toast
-      if (error instanceof AppError) {
-        console.warn('[verifyEmail]', error.code, error.message, { handled: error.handled })
-      } else {
-        console.warn('[verifyEmail] 未預期錯誤', error)
+      // 刻意不用 showComposableApiErrorToast：結果畫面由 CompleteRegistrationView 呈現，避免重複 toast
+      if (!(error instanceof AppError)) {
+        console.warn('[completeRegistration] 未預期錯誤', error)
+        return { status: 'retryable', message: '完成註冊失敗，請稍後再試' }
       }
-      return false
+      console.warn('[completeRegistration]', error.code, error.message, { handled: error.handled })
+      if (error.status === 401) return { status: 'invalid-link', message: error.message }
+      if (error.status === 409) return { status: 'rejected', message: error.message }
+      return { status: 'retryable', message: error.message }
     } finally {
       isLoading.value = false
     }
@@ -199,7 +217,7 @@ export function useAuth(): UseAuthReturn {
     isLoading,
     login,
     register,
-    verifyEmail,
+    completeRegistration,
     resendVerification,
     logout,
     googleLogin,

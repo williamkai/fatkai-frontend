@@ -72,6 +72,28 @@ export const toTpeCalendarDateYmd = (iso: string): string => {
 /** 目前的 Asia/Taipei 曆日 YYYY-MM-DD；「今天」的判斷與後端一致，不受裝置時區影響。 */
 export const todayTpeYmd = (): string => toTpeCalendarDateYmd(new Date().toISOString())
 
+/** UTC ISO 瞬時以台北鐘面顯示，保留秒數供訓練編輯。 */
+export function formatUtcIsoToTpeHms(iso: string): string {
+  const date = parseUtcIsoToDate(iso)
+  if (!date) return ''
+  const shifted = new Date(date.getTime() + 8 * 60 * 60 * 1000)
+  return [shifted.getUTCHours(), shifted.getUTCMinutes(), shifted.getUTCSeconds()]
+    .map((value: number): string => String(value).padStart(2, '0'))
+    .join(':')
+}
+
+/** 台北曆日與鐘面轉成 UTC ISO；拒絕不存在的日期和時間。 */
+export function encodeTpeYmdAndTimeToApiIsoUtc(dateYmd: string, timeHmOrHms: string): string {
+  const match = /^(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(timeHmOrHms.trim())
+  const dateMs = parseYmdToUtcMs(dateYmd)
+  if (!match || !Number.isFinite(dateMs)) throw new Error('無效的台北日期或時間格式')
+  const hours = Number(match[1])
+  const minutes = Number(match[2])
+  const seconds = Number(match[3] ?? 0)
+  if (hours > 23 || minutes > 59 || seconds > 59) throw new Error('無效的台北時間範圍')
+  return new Date(dateMs + ((hours - 8) * 3600 + minutes * 60 + seconds) * 1000).toISOString()
+}
+
 /**
  * 以本地曆日 `YYYY-MM-DD` 與鐘面 `HH:mm` 或 `HH:mm:ss` 組成本地瞬時，再輸出為 UTC ISO 字串。
  * 使用曆元建構子，避免無時區字串在各引擎 `Date.parse` 行為不一致。

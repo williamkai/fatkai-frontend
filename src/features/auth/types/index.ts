@@ -28,15 +28,17 @@ export interface LoginData {
   turnstile_token: string
 }
 
+/** 註冊請求只收帳號與信箱；密碼在信箱驗證成功後由本人於驗證連結頁設定（見 CompleteRegistrationData） */
 export interface RegisterData {
   username: string
   email: string
-  password: string
   turnstile_token: string
 }
 
-export interface VerifyEmailData {
+/** 驗證信連結頁：token 與使用者本人設定的密碼 */
+export interface CompleteRegistrationData {
   token: string
+  password: string
 }
 
 export interface ResendVerificationData {

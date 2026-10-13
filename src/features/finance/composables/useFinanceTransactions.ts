@@ -34,7 +34,7 @@ import {
   updateTransaction as updateLocalTransaction,
   upsertFromServer as upsertTransactionFromServer,
 } from '../offline/transactionRepository'
-import { mirrorTransactionToItem } from '../offline/transactionMapper'
+import { mirrorTransactionsToItems } from '../offline/transactionMapper'
 import type { FinanceAccountMirrorRecord, FinanceTransactionMirrorRecord } from '../offline/types'
 import type {
   AccountItem,
@@ -226,17 +226,24 @@ export function useFinanceTransactions(
     enabled: accessMode.shouldReadLocalMirror,
     query: async () => {
       const transactions = await offlineDb.financeTransactionMirror.toArray()
-      await offlineDb.financeAccountMirror.toArray()
-      await offlineDb.financeCategoryMirror.toArray()
+      const accounts = await offlineDb.financeAccountMirror.toArray()
+      const categories = await offlineDb.financeCategoryMirror.toArray()
       // 已同步過的紀錄刪除時只標記 pending_delete（見 transactionRepository.ts::deleteTransaction），
       // 真正的刪除要等推送成功才發生；畫面清單要排除掉，不然「刪除」看起來成功了但資料還在。
-      return transactions.filter((tx) => tx.syncStatus !== 'pending_delete')
+      return {
+        transactions: transactions.filter((tx) => tx.syncStatus !== 'pending_delete'),
+        accounts,
+        categories,
+      }
     },
     next: (records) => {
       void mirrorGuard
         .run(async () => {
-          const mapped = await Promise.all(records.map((r) => mirrorTransactionToItem(r)))
-          return mapped.filter((item): item is TransactionItem => item !== null)
+          return mirrorTransactionsToItems(
+            records.transactions,
+            records.accounts,
+            records.categories,
+          )
         })
         .then((result) => {
           if (!result.ok) return

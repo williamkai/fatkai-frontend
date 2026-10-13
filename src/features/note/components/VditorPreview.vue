@@ -1,15 +1,40 @@
 <script setup lang="ts">
 import Vditor from 'vditor'
+import type { NotePreviewHeadings } from '../types/notePreview'
 import 'vditor/dist/index.css'
 import { useNoteReaderStore } from '../stores/noteReader'
 import { useThemeStore } from '@/stores/theme'
 import { NOTE_CONTENT_LINE_HEIGHT } from '../constants/noteReaderFont'
 import { VDITOR_ASSET_CDN, VDITOR_EMOJI_PATH } from '../constants/vditorAssets'
 import { getVditorCodeHighlightStyle } from '../constants/vditorHighlightTheme'
+import { disableExternalDiagramBlocks } from '../utils/disableMermaidBlocks'
 
 const props = defineProps<{
   content: string
 }>()
+
+const emit = defineEmits<{ 'headings-ready': [headings: NotePreviewHeadings] }>()
+let renderedHeadings: HTMLElement[] = []
+const scrollToHeading = (index: number): void => {
+  const target = renderedHeadings[index]
+  if (!target) return
+  window.scrollTo({
+    top: target.getBoundingClientRect().top + window.scrollY - 100,
+    behavior: 'smooth',
+  })
+}
+const publishHeadings = (root: HTMLElement | null): void => {
+  renderedHeadings = root
+    ? Array.from(root.querySelectorAll<HTMLElement>('h1, h2, h3, h4, h5, h6'))
+    : []
+  emit('headings-ready', {
+    items: renderedHeadings.map((heading) => ({
+      level: Number(heading.tagName.slice(1)),
+      text: heading.textContent?.trim() ?? '',
+    })),
+    scrollToHeading,
+  })
+}
 
 const previewRef = ref<HTMLDivElement | null>(null)
 const themeStore = useThemeStore()
@@ -31,6 +56,7 @@ const renderPreview = async (): Promise<void> => {
 
   previewLoadError.value = null
   host.replaceChildren()
+  publishHeadings(null)
   if (!props.content) {
     isPreviewRendering.value = false
     return
@@ -49,6 +75,8 @@ const renderPreview = async (): Promise<void> => {
       Vditor.preview(renderTarget, props.content, {
         cdn: VDITOR_ASSET_CDN,
         emojiPath: VDITOR_EMOJI_PATH,
+        // Mermaid 的 loose 允許點擊腳本；PlantUML 會外送原文，因此均以程式碼顯示
+        transform: disableExternalDiagramBlocks,
         mode: themeStore.isDark ? 'dark' : 'light',
         theme: {
           current: themeStore.isDark ? 'dark' : 'light',
@@ -60,6 +88,7 @@ const renderPreview = async (): Promise<void> => {
       }),
     )
     stale = !result.ok || previewRef.value !== host
+    if (!stale) publishHeadings(renderTarget)
   } catch (error) {
     stale = previewRef.value !== host
     if (!stale) {

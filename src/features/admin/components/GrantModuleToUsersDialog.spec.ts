@@ -78,6 +78,7 @@ describe('GrantModuleToUsersDialog', () => {
   it('L-081：Select 設定人數上限，與後端單次 100 位一致', () => {
     const wrapper = mountDialog()
 
+    expect(wrapper.text()).toContain('批量選取僅載入前 100 位使用者')
     expect(wrapper.get('[data-test="select"]').attributes('data-limit')).toBe(
       String(BULK_GRANT_MODULE_MAX_USERS),
     )

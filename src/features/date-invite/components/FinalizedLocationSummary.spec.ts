@@ -44,4 +44,11 @@ describe('FinalizedLocationSummary', () => {
     expect(wrapper.get('img').attributes('src')).toBe('https://example.com/img.jpg')
     expect(wrapper.get('a').attributes('href')).toBe('https://maps.example.com/1')
   })
+
+  it('map_url 非 http/https（javascript:）時不渲染地圖連結', () => {
+    const location = createLocation({ map_url: 'javascript:alert(1)' })
+    const wrapper = mount(FinalizedLocationSummary, { props: { location } })
+
+    expect(wrapper.find('a').exists()).toBe(false)
+  })
 })

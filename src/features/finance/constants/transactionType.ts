@@ -49,3 +49,15 @@ export const TRANSACTION_AMOUNT_SIGN: Record<TransactionType, '' | '+' | '-'> = 
   adjustment_add: '+',
   adjustment_sub: '-',
 }
+
+/**
+ * 交易類型選擇器的強調色。必須是 6 位十六進位：表單會在後面附加 `18` 當作半透明底色
+ * （`${color}18`），無法改成 CSS 變數；集中在這裡讓色碼有單一來源。
+ */
+export const TRANSACTION_TYPE_ACCENT_COLORS: Record<TransactionType, string> = {
+  expense: '#ef4444',
+  income: '#10b981',
+  transfer: '#3b82f6',
+  adjustment_add: '#14b8a6',
+  adjustment_sub: '#f97316',
+}

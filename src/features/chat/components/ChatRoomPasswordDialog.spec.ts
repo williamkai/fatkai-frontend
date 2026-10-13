@@ -11,14 +11,13 @@ function mountDialog(props: Record<string, unknown> = {}): ReturnType<typeof mou
 }
 
 describe('ChatRoomPasswordDialog', () => {
-  it('密碼長度不足時不送出', async () => {
+  it('沒有輸入密碼時不送出', async () => {
     const wrapper = mountDialog()
-    await wrapper.get('input').setValue('12')
     await wrapper.get('[data-test="confirm"]').trigger('click')
     expect(wrapper.emitted('submit')).toBeUndefined()
   })
 
-  it('密碼長度足夠時送出密碼內容', async () => {
+  it('S17：進房不套用新密碼的最短長度——既有房間可能仍是 4 字元的舊密碼，輸入後要能送出', async () => {
     const wrapper = mountDialog()
     await wrapper.get('input').setValue('1234')
     await wrapper.get('[data-test="confirm"]').trigger('click')

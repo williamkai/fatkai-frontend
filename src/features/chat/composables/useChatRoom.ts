@@ -23,8 +23,10 @@ import {
   CHAT_MEMBER_PAGE_SIZE,
   CHAT_MESSAGE_EDIT_WINDOW_MINUTES,
   CHAT_MESSAGE_PAGE_SIZE,
+  CHAT_SEND_ACK_TIMEOUT_MS,
   CHAT_WS_CLOSE_BANNED,
   CHAT_WS_CLOSE_PASSWORD_INCORRECT,
+  CHAT_WS_CLOSE_PASSWORD_LOCKED,
 } from '../constants'
 import { consumePendingRoomPassword } from './pendingRoomPassword'
 import type {
@@ -68,7 +70,12 @@ export interface UseChatRoomReturn {
   startConnecting: (password?: string) => Promise<void>
   loadOlderMessages: () => Promise<void>
   loadMoreMembers: () => Promise<void>
-  sendMessage: (content: string) => void
+  /**
+   * 送出新訊息。回傳 false 代表沒有送出（尚未連線或 socket 傳送失敗），呼叫端不應清空輸入；
+   * 回傳 true 只代表已送到 WebSocket，後端確認（message_ack）才算成功：被拒絕（發言太快、尚未設定暱稱）、
+   * 逾時或連線中斷時呼叫 onFailed(content)，讓呼叫端把內容還原到輸入框（S36）。
+   */
+  sendMessage: (content: string, onFailed: (content: string) => void) => boolean
   updateMessage: (messageId: number, content: string) => Promise<boolean>
   deleteMessage: (messageId: number) => Promise<void>
   updateRoom: (data: ChatRoomUpdate) => Promise<boolean>
@@ -109,6 +116,11 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
   const newMessageTick = ref(0)
 
   let socket: WebSocket | null = null
+  // 已送出、尚未收到 message_ack 的訊息（key＝client_id）；收到 ack 才算成功，被拒絕／逾時／斷線就還原輸入
+  const pendingSends = new Map<
+    string,
+    { content: string; onFailed: (content: string) => void; timer: ReturnType<typeof setTimeout> }
+  >()
   // 確保「暱稱設定成功後補拉一次」只會在真正剛加入（第一次拿到暱稱）時觸發一次，
   // 之後修改暱稱、或 member_list_changed 之類的重新整理都不會重複觸發。
   let hasFetchedInitialRoomData = false
@@ -282,6 +294,31 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
     target.updated_at = patch.updated_at
   }
 
+  const settlePendingSend = (
+    clientId: string,
+  ): { content: string; onFailed: (content: string) => void } | null => {
+    const pending = pendingSends.get(clientId)
+    if (!pending) return null
+    clearTimeout(pending.timer)
+    pendingSends.delete(clientId)
+    return pending
+  }
+
+  const failPendingSend = (clientId: string): void => {
+    const pending = settlePendingSend(clientId)
+    if (pending) pending.onFailed(pending.content)
+  }
+
+  /** 連線結束時尚未確認的訊息：無法得知是否已寫入，一律還原到輸入框讓使用者決定要不要重送 */
+  const failAllPendingSends = (): void => {
+    for (const clientId of [...pendingSends.keys()]) failPendingSend(clientId)
+  }
+
+  const discardAllPendingSends = (): void => {
+    for (const pending of pendingSends.values()) clearTimeout(pending.timer)
+    pendingSends.clear()
+  }
+
   const handleRealtimeMessage = (raw: string): void => {
     let parsed: ChatEvent
     try {
@@ -318,8 +355,15 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
       }
       return
     }
-    // error 事件只提示、不中斷連線（例如發言太快、尚未設定暱稱）
-    ElMessage.warning((parsed.data as { message: string }).message)
+    if (parsed.event === 'message_ack') {
+      settlePendingSend((parsed.data as { client_id: string }).client_id)
+      return
+    }
+    // error 事件只提示、不中斷連線（例如發言太快、尚未設定暱稱）；帶 client_id 代表是某次送出被拒絕，
+    // 把那次的內容還原給使用者，不讓剛打的字消失
+    const errorData = parsed.data as { message: string; client_id?: string }
+    ElMessage.warning(errorData.message)
+    if (errorData.client_id) failPendingSend(errorData.client_id)
   }
 
   const connect = (password?: string): void => {
@@ -343,6 +387,7 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
     socket.onclose = (event: CloseEvent) => {
       socket = null
       const wasConnecting = connectionState.value === 'connecting'
+      failAllPendingSends()
 
       if (event.code === CHAT_WS_CLOSE_BANNED) {
         connectionState.value = 'banned'
@@ -350,6 +395,11 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
       } else if (event.code === CHAT_WS_CLOSE_PASSWORD_INCORRECT) {
         connectionState.value = 'password_required'
         ElMessage.error('密碼錯誤')
+      } else if (event.code === CHAT_WS_CLOSE_PASSWORD_LOCKED) {
+        // 密碼錯誤次數過多被暫時鎖定：不回到 password_required（那會立刻再彈出密碼對話框，
+        // 邀請使用者做注定被拒絕的嘗試），改為 closed，等鎖定解除後使用者自行重新進房
+        connectionState.value = 'closed'
+        ElMessage.error('密碼錯誤次數過多，請 15 分鐘後再試')
       } else if (event.code === 1008) {
         connectionState.value = wasConnecting ? 'password_required' : 'closed'
         ElMessage.error('無法連線到此聊天室')
@@ -375,6 +425,8 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
    *  別的頁面上跳提示；帶 1000 正常關閉——不帶代碼時後端 websockets 會原樣回傳空的關閉訊框，
    *  瀏覽器收到的是 1005，會被上面的 onclose 當成非正常關閉。後端不看關閉代碼，清理流程不變。 */
   const disconnect = (): void => {
+    // 使用者離開頁面：輸入框已不存在，不需要還原，只清掉計時器
+    discardAllPendingSends()
     if (!socket) return
     socket.onclose = null
     socket.onmessage = null
@@ -398,12 +450,26 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
     connect(password)
   }
 
-  const sendMessage = (content: string): void => {
+  const sendMessage = (content: string, onFailed: (content: string) => void): boolean => {
     if (!socket || connectionState.value !== 'open') {
       ElMessage.warning('尚未連線，無法送出訊息')
-      return
+      return false
     }
-    socket.send(JSON.stringify({ content }))
+    const clientId = crypto.randomUUID()
+    try {
+      socket.send(JSON.stringify({ content, client_id: clientId }))
+    } catch (error) {
+      console.warn('[useChatRoom] WebSocket 送出失敗', error)
+      ElMessage.error('訊息送出失敗，請稍後再試')
+      return false
+    }
+    const timer = setTimeout(() => {
+      if (!pendingSends.has(clientId)) return
+      ElMessage.warning('訊息送出後沒有收到確認，內容已還原，請確認連線後重送')
+      failPendingSend(clientId)
+    }, CHAT_SEND_ACK_TIMEOUT_MS)
+    pendingSends.set(clientId, { content, onFailed, timer })
+    return true
   }
 
   const updateMessage = async (messageId: number, content: string): Promise<boolean> => {

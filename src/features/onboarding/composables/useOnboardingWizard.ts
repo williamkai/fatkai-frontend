@@ -1,5 +1,9 @@
 import type { ComputedRef, Ref } from 'vue'
 
+import {
+  PROFILE_CALORIE_OFFSET_MIN,
+  PROFILE_CALORIE_OFFSET_MAX,
+} from '@/features/user/constants/profileLimits'
 import { ActivityLevel } from '@/features/body-metric/types'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { formatDateLocal } from '@/core/utils/date'
@@ -20,8 +24,8 @@ import { DIET_MACRO_PRESETS, type DietMacroPresetId } from '../constants/dietMac
 export const ONBOARDING_PROFILE_STEP_COUNT = 4
 
 /** 必須與後端 UserProfileUpdate.calorie_offset 的限制一致 */
-export const ONBOARDING_CALORIE_OFFSET_MIN = -2000
-export const ONBOARDING_CALORIE_OFFSET_MAX = 2000
+export const ONBOARDING_CALORIE_OFFSET_MIN = PROFILE_CALORIE_OFFSET_MIN
+export const ONBOARDING_CALORIE_OFFSET_MAX = PROFILE_CALORIE_OFFSET_MAX
 
 const DEFAULT_CALORIE_OFFSET_BY_GOAL: Record<BodyGoalType, number> = {
   cut: -250,

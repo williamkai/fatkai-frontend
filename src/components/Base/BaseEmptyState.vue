@@ -37,7 +37,9 @@ const isIconImageUrl = computed(() => isIconImageUrlString(props.icon))
       <span v-else class="text-4xl">{{ icon }}</span>
     </div>
     <p class="font-bold text-lg text-gray-600 dark:text-gray-300">{{ title }}</p>
-    <p v-if="description" class="text-sm text-gray-400 mt-1">{{ description }}</p>
+    <p v-if="description" class="text-sm text-gray-500 dark:text-gray-400 mt-1">
+      {{ description }}
+    </p>
 
     <button
       v-if="actionLabel"

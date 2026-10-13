@@ -2,6 +2,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { nextTick, reactive } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import VditorPreview from './VditorPreview.vue'
+import type { NotePreviewHeadings } from '../types/notePreview'
 
 const mocks = vi.hoisted(() => ({
   preview: vi.fn(),
@@ -90,6 +91,17 @@ describe('VditorPreview', () => {
     expect(wrapper.get('.markdown-body').attributes('aria-busy')).toBe('false')
     expect(wrapper.get('.markdown-body').attributes('style')).toContain(
       '--note-content-font-size: 1.15rem',
+    )
+    wrapper.unmount()
+  })
+
+  it('傳入 transform 以停用 Mermaid 區塊', async () => {
+    const wrapper = mountPreview('```mermaid\ngraph TD\n```')
+    await flushPromises()
+
+    const options = mocks.preview.mock.calls[0]?.[2] as { transform: (html: string) => string }
+    expect(options.transform('<div class="language-mermaid">x</div>')).not.toContain(
+      'class="language-mermaid"',
     )
     wrapper.unmount()
   })
@@ -184,5 +196,27 @@ describe('VditorPreview', () => {
     await flushPromises()
 
     expect(mocks.warn).not.toHaveBeenCalled()
+  })
+  it('TOC 從實際 DOM 擷取 Setext、HTML 與內嵌格式標題，只捲動自己的預覽', async () => {
+    mocks.preview.mockImplementationOnce(async (target: HTMLElement): Promise<void> => {
+      target.innerHTML =
+        '<h1>Setext</h1><h2>HTML <em>格式</em></h2><pre><code># 假標題</code></pre>'
+    })
+    const wrapper = mountPreview('Setext\n===\n<h2>HTML <em>格式</em></h2>')
+    await flushPromises()
+    const updates = wrapper.emitted('headings-ready')!
+    const headings = updates[updates.length - 1]![0] as NotePreviewHeadings
+    expect(headings.items).toEqual([
+      { level: 1, text: 'Setext' },
+      { level: 2, text: 'HTML 格式' },
+    ])
+    const target = wrapper.get('h2').element
+    vi.spyOn(target, 'getBoundingClientRect').mockReturnValue({ top: 300 } as DOMRect)
+    const scroll = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
+    headings.scrollToHeading(1)
+    expect(scroll).toHaveBeenCalledWith({ top: 200 + window.scrollY, behavior: 'smooth' })
+    headings.scrollToHeading(999)
+    expect(scroll).toHaveBeenCalledOnce()
+    wrapper.unmount()
   })
 })

@@ -1,4 +1,6 @@
 import type { ComputedRef, Ref } from 'vue'
+import { onBeforeRouteLeave } from 'vue-router'
+import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 
 import type { NoteVisibility, NoteVisibilityState } from '../types'
 import { parseNoteRouteId } from '../utils/noteRouteParam'
@@ -61,6 +63,34 @@ export function useNoteEditFlow(): UseNoteEditFlowReturn {
     visibility: 'private',
   })
   const currentVisibilityState = ref<NoteVisibilityState>('private')
+  const savedSnapshot = ref(JSON.stringify(form))
+  const hasUnsavedChanges = computed(
+    () => isReady.value && JSON.stringify(form) !== savedSnapshot.value,
+  )
+
+  onBeforeRouteLeave(async (): Promise<boolean> => {
+    if (!hasUnsavedChanges.value) return true
+    try {
+      await ElMessageBox.confirm('筆記有尚未儲存的變更，確定要放棄並離開嗎？', '尚未儲存', {
+        confirmButtonText: '放棄並離開',
+        cancelButtonText: '繼續編輯',
+        type: 'warning',
+      })
+      return true
+    } catch (error: unknown) {
+      if (error !== 'cancel' && error !== 'close')
+        showComposableApiErrorToast(error, '無法確認離開，請稍後再試')
+      return false
+    }
+  })
+
+  const preventUnsavedUnload = (event: BeforeUnloadEvent): void => {
+    if (!hasUnsavedChanges.value) return
+    event.preventDefault()
+    event.returnValue = ''
+  }
+  onMounted(() => window.addEventListener('beforeunload', preventUnsavedUnload))
+  onUnmounted(() => window.removeEventListener('beforeunload', preventUnsavedUnload))
 
   const loadInitialData = async (): Promise<void> => {
     if (!hasEditRouteParam) return
@@ -77,6 +107,7 @@ export function useNoteEditFlow(): UseNoteEditFlowReturn {
       form.tags = Array.isArray(data.tags) ? data.tags.join(', ') : ''
       currentVisibilityState.value = data.visibility ?? 'private'
       form.visibility = toEditableVisibility(currentVisibilityState.value)
+      savedSnapshot.value = JSON.stringify(form)
       isReady.value = true
     } else {
       router.back()
@@ -103,6 +134,7 @@ export function useNoteEditFlow(): UseNoteEditFlowReturn {
             .filter((t) => t !== '')
         : []
 
+    const savingSnapshot = JSON.stringify(form)
     if (isEditMode.value && noteId) {
       const result = await saveGuard.run(() =>
         updateNote(noteId, {
@@ -113,6 +145,7 @@ export function useNoteEditFlow(): UseNoteEditFlowReturn {
         }),
       )
       if (result.ok && result.value) {
+        savedSnapshot.value = savingSnapshot
         void router.push({ name: 'NoteDetail', params: { id: noteId } })
       }
     } else {
@@ -125,6 +158,7 @@ export function useNoteEditFlow(): UseNoteEditFlowReturn {
         }),
       )
       if (result.ok && result.value) {
+        savedSnapshot.value = savingSnapshot
         void router.push({ name: 'NoteDetail', params: { id: result.value.id } })
       }
     }

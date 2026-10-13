@@ -230,6 +230,24 @@ describe('useWorkoutSession', () => {
     unmount()
   })
 
+  it('N32：歷史與教練 A、B、A 順序重新載入後仍是三張動作卡', async () => {
+    const { state, unmount } = mountWorkoutSession()
+    await state.loadFromLog(
+      createWorkoutLog({
+        sets: [createSet(1, 1, 'A', 1), createSet(2, 2, 'B', 2), createSet(3, 1, 'A', 3)],
+      }),
+    )
+    expect(state.activeExercises.value.map((exercise) => exercise.exercise_id)).toEqual([1, 2, 1])
+    expect(state.preparePayload()?.sets?.map((set) => set.exercise_id)).toEqual([1, 2, 1])
+    state.resetSession()
+    const set = createDraft().sets[0]!
+    state.importFromCoachDraft(createDraft({ sets: [set, { ...set, exercise_id: 11 }, set] }))
+    expect(state.activeExercises.value.map((exercise) => exercise.exercise_id)).toEqual([
+      10, 11, 10,
+    ])
+    unmount()
+  })
+
   it('exercise_image_url 由後端 API 提供時優先採用，且不觸發本地目錄快取查詢', async () => {
     const { state, unmount } = mountWorkoutSession()
     const log = createWorkoutLog({
@@ -343,6 +361,18 @@ describe('useWorkoutSession', () => {
     unmount()
   })
 
+  it('S27：只改訓練內容保留原始秒數、毫秒與空白結束時間', async () => {
+    const { state, unmount } = mountWorkoutSession()
+    const log = createWorkoutLog({ start_time: '2026-07-25T04:00:07.123Z', end_time: null })
+    await state.loadFromLog(log)
+    state.mode.value = 'edit'
+    state.manualDate.value = '2026-07-25'
+    state.manualStartTime.value = '12:00:07'
+    state.manualEndTime.value = ''
+    expect(state.preparePayload()).toMatchObject({ start_time: log.start_time, end_time: null })
+    unmount()
+  })
+
   it('缺少手動時間、沒有動作或 reps<=0 時拒絕 payload', () => {
     const { state, unmount } = mountWorkoutSession()
     state.mode.value = 'manual'
@@ -356,7 +386,29 @@ describe('useWorkoutSession', () => {
     state.addExercise(createExercise())
     state.activeExercises.value[0]!.sets[0]!.reps = 0
     expect(state.preparePayload()).toBeNull()
-    expect(mocks.warning).toHaveBeenCalledWith('每組次數須大於 0')
+    expect(mocks.warning).toHaveBeenCalledWith(expect.stringContaining('每組次數須為'))
+    unmount()
+  })
+
+  it('S23：長標題、長筆記與非整數次數都拒絕送出，清空重量沿用 0', () => {
+    const { state, unmount } = mountWorkoutSession()
+    state.addExercise(createExercise())
+    state.title.value = '題'.repeat(101)
+    expect(state.preparePayload()).toBeNull()
+    state.title.value = '有效標題'
+    state.note.value = '註'.repeat(1001)
+    expect(state.preparePayload()).toBeNull()
+    state.note.value = ''
+    const set = state.activeExercises.value[0]!.sets[0]!
+    for (const reps of [2.5, Number.NaN, 2147483648]) {
+      set.reps = reps
+      expect(state.preparePayload()).toBeNull()
+    }
+    set.reps = 1
+    Object.assign(set, { weight: null })
+    expect(state.preparePayload()?.sets?.[0]?.weight).toBe(0)
+    set.weight = -1
+    expect(state.preparePayload()).toBeNull()
     unmount()
   })
 

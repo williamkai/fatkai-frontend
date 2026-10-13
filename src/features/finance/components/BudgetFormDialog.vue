@@ -8,7 +8,7 @@ import type {
   CreateBudgetData,
   UpdateBudgetData,
 } from '../types'
-import { createPositiveAmountValidator } from '../utils/positiveAmountValidator'
+import { createPositiveAmountValidator, parseFinanceAmount } from '../utils/positiveAmountValidator'
 
 const props = defineProps<{
   modelValue: boolean
@@ -187,9 +187,7 @@ const handleSubmit = async () => {
 
     // 驗證 items：有 category 則 limit_amount 必填且須為正數
     const hasInvalidRow = itemRows.value.some(
-      (r) =>
-        r.category_id &&
-        (!r.limit_amount || Number.isNaN(Number(r.limit_amount)) || Number(r.limit_amount) <= 0),
+      (r) => r.category_id && (parseFinanceAmount(r.limit_amount) ?? 0) <= 0,
     )
     if (hasInvalidRow) {
       emit('validation-error', '每個分類預算項目都必須填入有效的正數金額')

@@ -9,7 +9,7 @@ import { useNoteDetailPageFlow, type UseNoteDetailPageFlowReturn } from './useNo
 
 const mocks = vi.hoisted(() => ({
   deleteNote: vi.fn(),
-  extractFromMarkdown: vi.fn(),
+  setRenderedHeadings: vi.fn(),
   getNote: vi.fn(),
   push: vi.fn(),
   route: {
@@ -94,7 +94,7 @@ describe('useNoteDetailPageFlow', () => {
     }
     mocks.useNote.mockReturnValue(useNoteState)
     mocks.useNoteMarkdownToc.mockReturnValue({
-      extractFromMarkdown: mocks.extractFromMarkdown,
+      setRenderedHeadings: mocks.setRenderedHeadings,
       scrollToHeading: mocks.scrollToHeading,
       toc: ref([]),
     })
@@ -113,7 +113,7 @@ describe('useNoteDetailPageFlow', () => {
     expect(state.loadError.value).toBeNull()
     expect(state.visibilityLabel.value).toBe('公開')
     expect(state.visibilityHint.value).toBe('')
-    expect(mocks.extractFromMarkdown).toHaveBeenCalledWith(note.content)
+    expect(mocks.setRenderedHeadings).not.toHaveBeenCalled()
     unmount()
   })
 
@@ -148,7 +148,7 @@ describe('useNoteDetailPageFlow', () => {
 
     expect(state.note.value).toBeNull()
     expect(state.loadError.value).toContain('可能不存在')
-    expect(mocks.extractFromMarkdown).not.toHaveBeenCalled()
+    expect(mocks.setRenderedHeadings).not.toHaveBeenCalled()
     unmount()
   })
 
@@ -167,8 +167,7 @@ describe('useNoteDetailPageFlow', () => {
     await flushPromises()
 
     expect(state.note.value).toMatchObject({ id: 10, title: '最新筆記' })
-    expect(mocks.extractFromMarkdown).toHaveBeenCalledTimes(1)
-    expect(mocks.extractFromMarkdown).toHaveBeenCalledWith('# 標題\n\n內容')
+    expect(mocks.setRenderedHeadings).not.toHaveBeenCalled()
     unmount()
   })
 
@@ -215,6 +214,6 @@ describe('useNoteDetailPageFlow', () => {
     await flushPromises()
 
     expect(state.note.value).toBeNull()
-    expect(mocks.extractFromMarkdown).not.toHaveBeenCalled()
+    expect(mocks.setRenderedHeadings).not.toHaveBeenCalled()
   })
 })

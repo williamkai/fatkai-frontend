@@ -43,13 +43,13 @@ export function isEmptyContent(content: EditableContent): boolean {
   return content.title.trim() === '' && content.note.trim() === '' && content.exercises.length === 0
 }
 
-/** 後端內容 → 編輯狀態：同一動作的各組歸在一起（依第一次出現的順序），保持組數順序 */
+/** 後端內容 → 編輯狀態：只合併相鄰的相同動作，保留原始組數順序 */
 export function toEditableContent(content: TrainingContentLike): EditableContent {
-  const groups = new Map<number, EditableExercise>()
+  const groups: EditableExercise[] = []
   const sorted = [...content.sets].sort((a, b) => a.set_order - b.set_order)
   for (const set of sorted) {
-    let group = groups.get(set.exercise_id)
-    if (!group) {
+    let group = groups[groups.length - 1]
+    if (!group || group.exercise_id !== set.exercise_id) {
       group = {
         _id: newId(),
         exercise_id: set.exercise_id,
@@ -59,7 +59,7 @@ export function toEditableContent(content: TrainingContentLike): EditableContent
         unavailable: !set.exercise_available,
         sets: [],
       }
-      groups.set(set.exercise_id, group)
+      groups.push(group)
     }
     group.sets.push({
       _id: newId(),
@@ -73,7 +73,7 @@ export function toEditableContent(content: TrainingContentLike): EditableContent
   return {
     title: content.title ?? '',
     note: content.note ?? '',
-    exercises: [...groups.values()],
+    exercises: groups,
   }
 }
 

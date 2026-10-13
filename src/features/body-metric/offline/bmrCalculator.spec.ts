@@ -20,6 +20,19 @@ describe('calculateOfflineBmr', () => {
     expect(result.targetCalories).toBe(2048)
   })
 
+  it('N33：體重小數半位以 HALF_UP 捨入，不受 Math.round 的浮點誤差影響', () => {
+    const input = {
+      weight: 70.005,
+      height: 175,
+      gender: 'M' as const,
+      birthday: '1994-08-20',
+      recordDate: '2026-07-31',
+      activityLevel: ActivityLevel.MODERATE,
+      calorieOffset: 0,
+    }
+    expect(calculateOfflineBmr(input)).toEqual(calculateOfflineBmr({ ...input, weight: 70.01 }))
+  })
+
   it('女性／其他：套用 -161 公式', () => {
     const result = calculateOfflineBmr({
       weight: 70,

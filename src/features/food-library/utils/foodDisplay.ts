@@ -1,4 +1,19 @@
+import { resolveApiUrl } from '@/core/utils/url'
 import type { FoodItem } from '../types'
+
+export const DEFAULT_FOOD_ICON = '/images/library/healthy-food.png'
+
+/** 有上傳／外部圖片就解析成可用網址，否則退回預設食物圖示。 */
+export function foodDisplayIcon(imageUrl: string | null | undefined): string {
+  return imageUrl ? resolveApiUrl(imageUrl) : DEFAULT_FOOD_ICON
+}
+
+/** `<img @error>` 用：外部圖片失效時改顯示預設圖示；預設圖也失敗時不再重試，避免無限觸發。 */
+export function fallbackToDefaultFoodIcon(event: Event): void {
+  const img = event.target as HTMLImageElement | null
+  if (!img || img.getAttribute('src') === DEFAULT_FOOD_ICON) return
+  img.src = DEFAULT_FOOD_ICON
+}
 
 /**
  * 來源顯示文字：以後端算好的 `source_label` 為準，不自己組。
