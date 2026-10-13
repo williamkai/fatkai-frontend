@@ -3,6 +3,7 @@ import type { Ref } from 'vue'
 
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { ensureLocalMirrorOwnership } from '@/offline/storage/localMirrorOwnership'
+import { abortLoginAfterCancelledAccountSwitch, confirmLocalDataWipe } from './accountSwitchGuard'
 import type { LoginData } from '../types'
 import { redirectAfterAuthLogin } from './redirectAfterAuthLogin'
 import { useAuth } from './useAuth'
@@ -64,11 +65,20 @@ export function useLoginFlow(): UseLoginFlowReturn {
           // 換帳號清空必須先跑完，isLoggedIn 才能翻成 true——否則 useAppBootstrapSync.ts 的
           // watch(isLoggedIn) 會在 wipe 完成前就觸發背景同步，可能把舊使用者殘留的本機草稿
           // 推送到新登入的帳號（見 docs/code-review 曾記錄的 F01 競態）。
+          let ownership: Awaited<ReturnType<typeof ensureLocalMirrorOwnership>>
           try {
-            await ensureLocalMirrorOwnership(data.user.user_uuid)
+            ownership = await ensureLocalMirrorOwnership(data.user.user_uuid, confirmLocalDataWipe)
           } catch (error: unknown) {
             if (!guard.alive()) return
             showComposableApiErrorToast(error, '無法準備本機資料，請稍後重新登入')
+            loginForm.password = ''
+            turnstileToken.value = ''
+            onTurnstileReset()
+            return
+          }
+          if (ownership === 'cancelled') {
+            // 換帳號但使用者不願清掉前一位的本機資料：撤銷剛建立的 session，留在登入頁
+            await abortLoginAfterCancelledAccountSwitch()
             loginForm.password = ''
             turnstileToken.value = ''
             onTurnstileReset()

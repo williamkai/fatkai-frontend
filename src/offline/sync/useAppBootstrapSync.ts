@@ -11,6 +11,7 @@ import { onMounted, onUnmounted, watch } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { useServerAvailabilityStore } from '@/stores/serverAvailability'
 import { useOnlineStatus } from '@/core/device/useOnlineStatus'
+import { ensurePersistentStorageForLocalData } from '@/offline/storage/ensurePersistentStorageForLocalData'
 import { checkAndSyncAllModules } from '@/offline/sync/syncOrchestrator'
 
 /** 網路正常但伺服器連不上（見 stores/serverAvailability.ts）時的背景重試間隔；打得通的那一刻
@@ -29,14 +30,28 @@ export function useAppBootstrapSync(): void {
     })
   }
 
-  onMounted(runCheck)
+  /** 本機有尚未同步的資料時要求持久儲存（S10）；失敗只記錄，不影響同步 */
+  const runPersistentStorageCheck = (): void => {
+    if (!authStore.isLoggedIn) return
+    void ensurePersistentStorageForLocalData().catch((error) => {
+      console.warn('[bootstrapSync] 持久儲存檢查失敗', error)
+    })
+  }
+
+  onMounted(() => {
+    runCheck()
+    runPersistentStorageCheck()
+  })
   watch(isOnline, (online) => {
     if (online) runCheck()
   })
   watch(
     () => authStore.isLoggedIn,
     (loggedIn, wasLoggedIn) => {
-      if (loggedIn && !wasLoggedIn) runCheck()
+      if (loggedIn && !wasLoggedIn) {
+        runCheck()
+        runPersistentStorageCheck()
+      }
     },
   )
 

@@ -65,6 +65,7 @@ export interface CatalogOfflineConfig<
     updated_at: string
   },
   TCreateData,
+  TUpdateData,
   TCreateResponse extends {
     id: number
     is_public: boolean
@@ -82,6 +83,8 @@ export interface CatalogOfflineConfig<
   statuses: CatalogSyncStatuses<S>
   api: {
     create: (data: TCreateData) => Promise<ApiResponse<TCreateResponse>>
+    /** 推送期間又被編輯的草稿（已有伺服器 id、仍待送出）補送最新內容用；後端 PATCH 為原地更新 */
+    update: (id: number, data: TUpdateData) => Promise<ApiResponse<TCreateResponse>>
     /** 依 updated_at 游標分頁取得異動（所有 Public + 自己的 Private，含已刪除） */
     sync: (params: {
       since?: string
@@ -92,6 +95,8 @@ export interface CatalogOfflineConfig<
   }
   /** 本機草稿 → API create payload */
   toApiCreateData: (draft: TRecord) => TCreateData
+  /** 本機草稿 → API update payload（補送推送期間的編輯；不含 client_uuid） */
+  toApiUpdateData: (draft: TRecord) => TUpdateData
   /** Pull sync 回應項目 → 本機鏡像列欄位（不含 syncStatus，一律由這裡統一補上 synced） */
   toMirrorRecord: (item: TSyncItem) => Omit<TRecord, 'syncStatus'>
   /** 離線關鍵字搜尋要比對哪些欄位；keyword 已經過 trim + toLowerCase */
@@ -174,6 +179,8 @@ export interface CatalogOfflineStack<TRecord extends { syncStatus: string }, TIn
 }
 
 const PER_PAGE = 100
+/** 一次推送內，因回應回來時又被編輯而補送的最多次數；超過就留待下一輪背景同步 */
+const MAX_SUPERSEDED_REPUSH = 3
 
 export function createCatalogOfflineStack<
   TRecord extends CatalogMirrorRecord<S>,
@@ -185,6 +192,7 @@ export function createCatalogOfflineStack<
     updated_at: string
   },
   TCreateData,
+  TUpdateData,
   TCreateResponse extends {
     id: number
     is_public: boolean
@@ -193,7 +201,7 @@ export function createCatalogOfflineStack<
   },
   S extends string,
 >(
-  config: CatalogOfflineConfig<TRecord, TSyncItem, TCreateData, TCreateResponse, S>,
+  config: CatalogOfflineConfig<TRecord, TSyncItem, TCreateData, TUpdateData, TCreateResponse, S>,
 ): CatalogOfflineStack<TRecord, TInput> {
   const tableHelpers = createMirrorTableHelpers<TRecord, S>(config.table, config.statuses.synced)
   // 同一筆 clientUuid 的併發推送鎖：背景自動同步（syncOrchestrator.ts）與使用者操作觸發的
@@ -309,16 +317,42 @@ export function createCatalogOfflineStack<
     } as never)
   }
 
+  /** 推送一次：沒有伺服器 id 就 create；已有（推送期間又被編輯、補送最新內容）就 update。
+   *  成功後以送出當下的草稿快照做 compare-and-set（M-003）：回應回來時若這一列又被改過，
+   *  只記下伺服器 id、維持待送出，回傳 'superseded' 讓呼叫端補送，不能標成 synced 讓下一輪 pull 用伺服器舊內容覆蓋。 */
+  const pushOnce = async (draft: TRecord): Promise<CatalogPushOutcome | 'superseded'> => {
+    const res =
+      draft.serverId != null
+        ? await config.api.update(draft.serverId, config.toApiUpdateData(draft))
+        : await config.api.create(config.toApiCreateData(draft))
+    if (!res.result || !res.data) return 'skip'
+    const identity = {
+      serverId: res.data.id,
+      isPublic: res.data.is_public,
+      parentId: res.data.parent_id,
+    }
+    const written = await tableHelpers.markSyncedIfRevisionUnchanged(
+      draft,
+      { ...identity, updatedAt: res.data.updated_at } as Partial<TRecord>,
+      {
+        idPatch: identity as Partial<TRecord>,
+        supersededStatus: () => config.statuses.pendingCreate,
+      },
+    )
+    return written === 'superseded' ? 'superseded' : 'ok'
+  }
+
   const attemptPushDraft = async (draft: TRecord): Promise<CatalogPushOutcome> => {
     try {
-      const res = await config.api.create(config.toApiCreateData(draft))
-      if (!res.result || !res.data) return 'skip'
-      await markSynced(draft.clientUuid, {
-        serverId: res.data.id,
-        isPublic: res.data.is_public,
-        parentId: res.data.parent_id,
-        updatedAt: res.data.updated_at,
-      })
+      let current = draft
+      for (let attempt = 0; attempt < MAX_SUPERSEDED_REPUSH; attempt += 1) {
+        const outcome = await pushOnce(current)
+        if (outcome !== 'superseded') return outcome
+        const latest = await getByClientUuid(draft.clientUuid)
+        if (!latest || latest.syncStatus !== config.statuses.pendingCreate) return 'ok'
+        current = latest
+      }
+      // 使用者一直在改：先放著，下一輪背景同步再補送（本機內容已保留，不會遺失）
       return 'ok'
     } catch (error) {
       if (error instanceof AppError && error.status === 0) return 'network-down'
@@ -327,7 +361,7 @@ export function createCatalogOfflineStack<
         return 'skip'
       }
       // 建立即分支上線後，同名同關鍵欄位的手打項目會改成自動 fork，正常情況不會再收到 409；
-      // 保留這個分支給真正意外的衝突（例如伺服器端另有其他唯一性規則）。
+      // 保留這個分支給真正意外的衝突（例如伺服器端另有其他唯一性規則，或補送更新時撞到同名）。
       // 引用的關聯項目在離線期間被停用或刪除（如食物的廠商／分類，後端回 400 BIZ_RULE_VIOLATION）：
       // 標成衝突留在本機，不要靜默丟棄，也不要讓整批 push 卡在這一筆。
       if (

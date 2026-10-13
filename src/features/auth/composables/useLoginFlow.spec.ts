@@ -6,6 +6,8 @@ import type { TokenPayload, UserInfo } from '../types'
 import { useLoginFlow, type UseLoginFlowReturn } from './useLoginFlow'
 
 const mocks = vi.hoisted(() => ({
+  abortLoginAfterCancelledAccountSwitch: vi.fn(),
+  confirmLocalDataWipe: vi.fn(),
   ensureLocalMirrorOwnership: vi.fn(),
   googleLogin: vi.fn(),
   login: vi.fn(),
@@ -32,6 +34,11 @@ vi.mock('./redirectAfterAuthLogin', () => ({
 
 vi.mock('@/offline/storage/localMirrorOwnership', () => ({
   ensureLocalMirrorOwnership: mocks.ensureLocalMirrorOwnership,
+}))
+
+vi.mock('./accountSwitchGuard', () => ({
+  abortLoginAfterCancelledAccountSwitch: mocks.abortLoginAfterCancelledAccountSwitch,
+  confirmLocalDataWipe: mocks.confirmLocalDataWipe,
 }))
 
 vi.mock('@/stores/auth', () => ({
@@ -120,7 +127,8 @@ function mountLoginFlow(): MountedLoginFlow {
 describe('useLoginFlow', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    mocks.ensureLocalMirrorOwnership.mockResolvedValue(undefined)
+    mocks.ensureLocalMirrorOwnership.mockResolvedValue('ready')
+    mocks.abortLoginAfterCancelledAccountSwitch.mockResolvedValue(undefined)
     mocks.route.query = {}
     mocks.useAuth.mockReturnValue({
       googleLogin: mocks.googleLogin,
@@ -146,7 +154,10 @@ describe('useLoginFlow', () => {
       turnstile_token: 'turnstile-token',
     })
     expect(mocks.loginSuccess).toHaveBeenCalledWith(payload)
-    expect(mocks.ensureLocalMirrorOwnership).toHaveBeenCalledWith(payload.user.user_uuid)
+    expect(mocks.ensureLocalMirrorOwnership).toHaveBeenCalledWith(
+      payload.user.user_uuid,
+      mocks.confirmLocalDataWipe,
+    )
     expect(mocks.redirectAfterAuthLogin).toHaveBeenCalledWith(payload.user)
     expect(resetTurnstile).not.toHaveBeenCalled()
     unmount()
@@ -264,6 +275,26 @@ describe('useLoginFlow', () => {
     state.turnstileToken.value = 'new-token'
     await state.submitLogin(createForm(), reset)
     expect(mocks.loginSuccess).toHaveBeenCalledOnce()
+    unmount()
+  })
+
+  it('S8：換帳號時使用者取消清除本機資料：撤銷剛建立的 session、不更新 auth store 也不導頁，允許重試', async () => {
+    mocks.login.mockResolvedValue(createTokenPayload())
+    mocks.ensureLocalMirrorOwnership.mockResolvedValueOnce('cancelled')
+    const { state, unmount } = mountLoginFlow()
+    state.loginForm.password = 'secret'
+    state.turnstileToken.value = 'token'
+    const reset = vi.fn()
+
+    await state.submitLogin(createForm(), reset)
+
+    expect(mocks.abortLoginAfterCancelledAccountSwitch).toHaveBeenCalledOnce()
+    expect(mocks.loginSuccess).not.toHaveBeenCalled()
+    expect(mocks.redirectAfterAuthLogin).not.toHaveBeenCalled()
+    expect(state.loginForm.password).toBe('')
+    expect(state.turnstileToken.value).toBe('')
+    expect(reset).toHaveBeenCalledOnce()
+    expect(state.isLoading.value).toBe(false)
     unmount()
   })
 })

@@ -1,6 +1,7 @@
 import type { Ref } from 'vue'
 
 import { ensureLocalMirrorOwnership } from '@/offline/storage/localMirrorOwnership'
+import { abortLoginAfterCancelledAccountSwitch, confirmLocalDataWipe } from './accountSwitchGuard'
 import { redirectAfterAuthLogin } from './redirectAfterAuthLogin'
 import { useAuth } from './useAuth'
 
@@ -59,13 +60,23 @@ export function useGoogleCallbackFlow(): UseGoogleCallbackFlowReturn {
 
     if (data) {
       // 換帳號清空必須先跑完，isLoggedIn 才能翻成 true——理由同 useLoginFlow.ts。
+      let ownership: Awaited<ReturnType<typeof ensureLocalMirrorOwnership>>
       try {
-        await ensureLocalMirrorOwnership(data.user.user_uuid)
+        ownership = await ensureLocalMirrorOwnership(data.user.user_uuid, confirmLocalDataWipe)
       } catch (error: unknown) {
         console.warn('[GoogleCallback] 無法準備本機資料', error)
         if (!guard.alive()) return
         isError.value = true
         statusMessage.value = '無法準備本機資料，請稍後重新登入'
+        scheduleLoginRedirect()
+        return
+      }
+      if (ownership === 'cancelled') {
+        // 換帳號但使用者不願清掉前一位的本機資料：撤銷剛建立的 session，回登入頁
+        await abortLoginAfterCancelledAccountSwitch()
+        if (!guard.alive()) return
+        isError.value = true
+        statusMessage.value = '已取消登入，這台裝置上的資料保持不變'
         scheduleLoginRedirect()
         return
       }

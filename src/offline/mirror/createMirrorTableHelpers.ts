@@ -11,6 +11,9 @@ import type { Table, UpdateSpec } from 'dexie'
 import { currentRevision, nextRevision, type RevisionedRow } from '@/offline/mirror/mirrorRevision'
 import type { ApplyItemOutcome } from '@/offline/sync/pullSyncCursor'
 
+/** 被伺服器拒絕、需要使用者介入的本機狀態（各模組共用這兩個字面值） */
+const USER_ACTION_STATUSES: ReadonlySet<string> = new Set(['conflict', 'blocked'])
+
 /** compare-and-set 的結果：applied＝已寫入；superseded＝等待期間這一列又被改過，未覆寫；gone＝這一列已不存在 */
 export type RevisionWriteOutcome = 'applied' | 'superseded' | 'gone'
 
@@ -46,8 +49,9 @@ export interface MirrorTableHelpers<T, S extends string> {
   /**
    * Pull sync 逐筆套用專用（見 sync/pullSyncCursor.ts 的 createPagedPullSync）：本機該筆若非 synced 狀態
    * （pending_create/pending_update/pending_delete/conflict/blocked，代表使用者有尚未上傳的
-   * 本機異動），一律跳過覆寫／刪除、回傳 `'skipped-local-pending'`，避免 Pull sync（尤其是
-   * A4 的舊裝置補漏整輪重拉）蓋掉還沒送出的草稿。`buildRecord` 供 Finance 反查
+   * 本機異動），一律跳過覆寫／刪除，避免 Pull sync（尤其是 A4 的舊裝置補漏整輪重拉）蓋掉還沒送出
+   * 的草稿。等待自動送出的 pending_* 回傳 `'skipped-local-pending'`（擋住游標，下輪重試）；被伺服器
+   * 拒絕、待使用者處理的 conflict／blocked 回傳 `'skipped-local-conflict'`（不擋游標，S7）。`buildRecord` 供 Finance 反查
    * account/category 等依賴，查不到就回傳 null、視為 `'skipped-unresolved'`。
    */
   applyServerItem: (
@@ -120,7 +124,11 @@ export function createMirrorTableHelpers<
     applyServerItem: async (clientUuid, deletedAt, buildRecord) => {
       const existing = await table.get(clientUuid)
       if (existing && existing.syncStatus !== syncedStatus) {
-        return 'skipped-local-pending'
+        // conflict／blocked 是被伺服器拒絕、等使用者處理的狀態，不是暫時的待送出：回報不同結果，
+        // 讓游標不被這一筆卡住（S7）；本機內容一樣不覆寫
+        return USER_ACTION_STATUSES.has(existing.syncStatus)
+          ? 'skipped-local-conflict'
+          : 'skipped-local-pending'
       }
       if (deletedAt !== null) {
         await table.delete(clientUuid)

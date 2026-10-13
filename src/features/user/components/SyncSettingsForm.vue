@@ -5,6 +5,12 @@ import { MODULE_NAME_MAP } from '@/config/modules'
 import { useIsPwaStandalone } from '@/core/device/useIsPwaStandalone'
 import { SystemModuleCode } from '@/core/types'
 import { useAuthStore } from '@/stores/auth'
+import {
+  checkPersistentStorage,
+  requestPersistentStorage,
+  usePersistentStorageStatus,
+} from '@/offline/storage/persistentStorage'
+import { summarizeUnsyncedLocalData } from '@/offline/storage/localMirrorOwnership'
 import { useServerAvailabilityStore } from '@/stores/serverAvailability'
 import { useBodyMetricSync } from '@/features/body-metric/composables/useBodyMetricSync'
 import { useDietLogSync } from '@/features/diet-log/composables/useDietLogSync'
@@ -52,6 +58,26 @@ const MANUAL_SYNC_MAP: Partial<
 }
 
 const { isPwaStandalone } = useIsPwaStandalone()
+
+// S10：Local-Only／尚未同步的資料只存在這台裝置；沒有取得持久儲存時，瀏覽器可能在空間不足時整批清掉
+const persistentStorageStatus = usePersistentStorageStatus()
+const unsyncedLocalCount = ref(0)
+const showPersistentStorageWarning = computed(
+  () => persistentStorageStatus.value === 'not-persisted' && unsyncedLocalCount.value > 0,
+)
+const refreshPersistentStorageState = async (): Promise<void> => {
+  unsyncedLocalCount.value = (await summarizeUnsyncedLocalData()).total
+  await checkPersistentStorage()
+}
+const handleRequestPersistentStorage = async (): Promise<void> => {
+  await requestPersistentStorage()
+}
+onMounted(() => {
+  if (!isPwaStandalone.value) return
+  void refreshPersistentStorageState().catch((error) => {
+    console.warn('[SyncSettingsForm] 無法檢查持久儲存狀態', error)
+  })
+})
 const authStore = useAuthStore()
 const syncSettingsStore = useSyncSettingsStore()
 const serverAvailabilityStore = useServerAvailabilityStore()
@@ -96,6 +122,25 @@ const { isSyncing: isFinanceSyncing, syncNow: handleFinanceSyncNow } = useFinanc
       >
         目前連不上伺服器，「立即同步」暫時停用；恢復連線後會自動重試同步。
       </p>
+      <div
+        v-if="showPersistentStorageWarning"
+        data-test="persistent-storage-warning"
+        class="rounded-xl border border-amber-200 dark:border-amber-700/50 bg-amber-50 dark:bg-amber-900/10 px-4 py-3 space-y-2"
+      >
+        <p class="text-xs text-amber-700 dark:text-amber-300">
+          這台裝置上有 {{ unsyncedLocalCount }}
+          筆尚未同步或僅存在本機的資料（例如記帳理財），但瀏覽器尚未允許「持久儲存」：裝置空間不足時，
+          瀏覽器可能直接清除這些資料，且無法復原。
+        </p>
+        <button
+          type="button"
+          data-test="request-persistent-storage"
+          class="text-xs font-bold px-2.5 py-1 rounded-lg bg-white dark:bg-zinc-800 text-amber-700 dark:text-amber-300 hover:bg-amber-100 transition-colors"
+          @click="handleRequestPersistentStorage()"
+        >
+          要求持久儲存
+        </button>
+      </div>
       <ul class="space-y-3">
         <li
           v-for="moduleCode in SYNCABLE_MODULES"
