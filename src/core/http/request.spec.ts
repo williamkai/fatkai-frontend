@@ -162,6 +162,8 @@ describe('core HTTP request', () => {
   let request: RequestModule['default']
 
   beforeEach(async () => {
+    // 跨分頁換證互斥會在 localStorage 記錄最近一次換證時間；每個案例都要從乾淨狀態開始（S6）
+    localStorage.clear()
     vi.resetAllMocks()
     mocks.handleError.mockReturnValue(true)
     mocks.axiosCreate.mockReturnValueOnce(mocks.service).mockReturnValueOnce(mocks.authTransport)
@@ -194,6 +196,80 @@ describe('core HTTP request', () => {
     })
 
     expect(getResponseSuccessHandler()(response)).toBe(response)
+  })
+
+  describe('跨分頁換證互斥（S6）', () => {
+    const LAST_REFRESH_KEY = 'william-last-token-refresh-at'
+
+    it('別的分頁剛換證成功：不再呼叫 /refresh（舊 JTI 已被用掉會被判失效而登出），直接重送原請求', async () => {
+      localStorage.setItem(LAST_REFRESH_KEY, String(Date.now()))
+      const retryResponse = createAxiosResponse<ApiResponse>({ data: null, result: true })
+      const onRefreshSuccess = vi.fn<(data: RefreshPayload) => void>()
+      const onAuthFail = vi.fn<() => void>()
+      mocks.service.mockResolvedValue(retryResponse)
+      request.setAuthHandlers({ onAuthFail, onRefreshSuccess })
+      const config = createRequestConfig('/v1/private/other-tab-refreshed')
+
+      await expect(
+        getResponseErrorHandler()(createApiError('AUTH_TOKEN_EXPIRED', config)),
+      ).resolves.toBe(retryResponse)
+
+      expect(mocks.authTransport.post).not.toHaveBeenCalled()
+      expect(mocks.service).toHaveBeenCalledTimes(1)
+      expect(onRefreshSuccess).not.toHaveBeenCalled()
+      expect(onAuthFail).not.toHaveBeenCalled()
+    })
+
+    it('換證時間已超過界線（真的又過期）：照常換證', async () => {
+      localStorage.setItem(LAST_REFRESH_KEY, String(Date.now() - 60_000))
+      const retryResponse = createAxiosResponse<ApiResponse>({ data: null, result: true })
+      const onRefreshSuccess = vi.fn<(data: RefreshPayload) => void>()
+      mocks.authTransport.post.mockResolvedValueOnce(
+        createAxiosResponse<ApiResponse<RefreshPayload>>({ data: refreshPayload, result: true }),
+      )
+      mocks.service.mockResolvedValue(retryResponse)
+      request.setAuthHandlers({ onAuthFail: vi.fn(), onRefreshSuccess })
+
+      await getResponseErrorHandler()(
+        createApiError('AUTH_TOKEN_EXPIRED', createRequestConfig('/v1/private/stale')),
+      )
+
+      expect(mocks.authTransport.post).toHaveBeenCalledTimes(1)
+      expect(onRefreshSuccess).toHaveBeenCalledWith(refreshPayload)
+    })
+
+    it('換證成功後記錄時間，讓排在後面的分頁看得到', async () => {
+      mocks.authTransport.post.mockResolvedValueOnce(
+        createAxiosResponse<ApiResponse<RefreshPayload>>({ data: refreshPayload, result: true }),
+      )
+      mocks.service.mockResolvedValue(
+        createAxiosResponse<ApiResponse>({ data: null, result: true }),
+      )
+      request.setAuthHandlers({ onAuthFail: vi.fn(), onRefreshSuccess: vi.fn() })
+      const before = Date.now()
+
+      await getResponseErrorHandler()(
+        createApiError('AUTH_TOKEN_EXPIRED', createRequestConfig('/v1/private/mark')),
+      )
+
+      expect(Number(localStorage.getItem(LAST_REFRESH_KEY))).toBeGreaterThanOrEqual(before)
+    })
+
+    it('換證失敗（401）不記錄時間，後到的分頁仍會自己判斷', async () => {
+      mocks.authTransport.post.mockRejectedValueOnce(
+        createApiError('AUTH_FAILED', createRequestConfig('/v1/auth/refresh'), 401),
+      )
+      mocks.service.mockResolvedValue(
+        createAxiosResponse<ApiResponse>({ data: null, result: true }),
+      )
+      request.setAuthHandlers({ onAuthFail: vi.fn(), onRefreshSuccess: vi.fn() })
+
+      await getResponseErrorHandler()(
+        createApiError('AUTH_TOKEN_EXPIRED', createRequestConfig('/v1/private/failed')),
+      ).catch(() => undefined)
+
+      expect(localStorage.getItem(LAST_REFRESH_KEY)).toBeNull()
+    })
   })
 
   it('並行過期請求只換證一次，更新 user 後清除舊 Authorization 並重試全部請求', async () => {

@@ -68,6 +68,10 @@ sequenceDiagram
     X->>API: 請求 A、B、C
     API-->>I: 401 AUTH_TOKEN_EXPIRED（A、B、C）
     I->>I: A 設 _retry 並開始換證<br/>B、C 進 requestsQueue 等待
+    I->>I: navigator.locks 跨分頁排他鎖（S6）
+    alt 別的分頁 10 秒內剛換證成功
+        I->>API: 不呼叫 refresh，Cookie 已是新的，直接重送 A、B、C
+    else 需要換證
     I->>T: POST /v1/auth/refresh
     alt 換證成功
         T-->>I: 新 UserInfo（Cookie 已由 Set-Cookie 更新）
@@ -80,15 +84,17 @@ sequenceDiagram
         I->>T: POST /v1/auth/logout（失敗也繼續）
         I->>S: onAuthFail → logout() → /login?expired=1
     end
+    end
 ```
 
-| 情境                            | 前端行為                                                                                                                                                                                                                                  |
-| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `AUTH_TOKEN_EXPIRED` 且尚未重試 | 進入換證流程；同時只有一個換證請求，其餘排隊，成功後以回傳的 `UserInfo` 取代 Pinia user 並重送                                                                                                                                            |
-| `AUTH_TOKEN_EXPIRED` 但已重試過 | 視為換到的憑證立刻又失效（極窄邊界），強制登出並導回登入                                                                                                                                                                                  |
-| `AUTH_TOKEN_INVALID`            | 憑證本身無效：提示「憑證無效，請重新登入」（同一波並行失效只提示一次）→ 清伺服器 session → 登出                                                                                                                                           |
-| `AUTH_FAILED` 且 HTTP 401       | Cookie 全失效（無 refresh）：清伺服器 session → 登出。**例外**：`/v1/auth/login`、`/v1/users/register`、`/v1/auth/complete-registration`、`/v1/auth/resend-verification`、`/v1/auth/google/callback` 的 `AUTH_FAILED` 是預期業務錯誤，不清 session |
-| 其他錯誤                        | 轉成 `AppError` 並經 `handleError` 顯示全域提示                                                                                                                                                                                           |
+| 情境                            | 前端行為                                                                                                                                                                                                                                                                               |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AUTH_TOKEN_EXPIRED` 且尚未重試 | 進入換證流程；同時只有一個換證請求，其餘排隊，成功後以回傳的 `UserInfo` 取代 Pinia user 並重送                                                                                                                                                                                         |
+| 跨分頁換證（S6）                | 後端每個 refresh token 只能用一次。多個分頁同時到期時，`navigator.locks`（鎖名 `fatkai-auth-refresh`）讓換證排隊；拿到鎖後若 `localStorage` 的 `william-last-token-refresh-at` 在 10 秒內，代表別的分頁剛換成功，直接重送原請求而不再 `POST /refresh`。沒有 Web Locks 時退回單分頁行為 |
+| `AUTH_TOKEN_EXPIRED` 但已重試過 | 視為換到的憑證立刻又失效（極窄邊界），強制登出並導回登入                                                                                                                                                                                                                               |
+| `AUTH_TOKEN_INVALID`            | 憑證本身無效：提示「憑證無效，請重新登入」（同一波並行失效只提示一次）→ 清伺服器 session → 登出                                                                                                                                                                                        |
+| `AUTH_FAILED` 且 HTTP 401       | Cookie 全失效（無 refresh）：清伺服器 session → 登出。**例外**：`/v1/auth/login`、`/v1/users/register`、`/v1/auth/complete-registration`、`/v1/auth/resend-verification`、`/v1/auth/google/callback` 的 `AUTH_FAILED` 是預期業務錯誤，不清 session                                     |
+| 其他錯誤                        | 轉成 `AppError` 並經 `handleError` 顯示全域提示                                                                                                                                                                                                                                        |
 
 同一波並行的強制登出共用一個 `forcingReLoginPromise`；用 `finally` 重置，下一次新 session 才能再觸發。
 

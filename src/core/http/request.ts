@@ -16,6 +16,11 @@ import axios from 'axios'
 
 import { API_BASE_URL } from '@/core/utils/url'
 
+import {
+  markTokenRefreshed,
+  runWithCrossTabRefreshLock,
+  wasTokenRefreshedRecently,
+} from './crossTabRefreshLock'
 import { AppError } from './errors'
 import { handleError } from './handlingErrors'
 
@@ -148,6 +153,32 @@ class RequestHttp {
     return this.forcingReLoginPromise
   }
 
+  /**
+   * 在跨分頁鎖內呼叫：若別的分頁在極短時間內已換證成功就不再換證（後端每個 refresh token 只能用一次，
+   * 重送只會被當成失效而登出）；否則換證並記錄時間讓排在後面的分頁看得到。
+   */
+  private async refreshUnlessAnotherTabJustDid(
+    status: number | undefined,
+  ): Promise<RefreshResponse | null> {
+    if (wasTokenRefreshedRecently()) return null
+
+    const { data: res } = await this.authTransport.post<ApiResponse<RefreshResponse>>(
+      '/v1/auth/refresh',
+      {},
+    )
+    const newData = res.data
+    if (!res.result || !newData) {
+      throw new AppError({
+        message: res.message || '換證失敗，請重新登入',
+        code: res.code || 'AUTH_REFRESH_FAILED',
+        status: status || 401,
+        handled: true,
+      })
+    }
+    markTokenRefreshed()
+    return newData
+  }
+
   private async handleResponseError(error: AxiosError<ApiResponse>): Promise<AxiosResponse> {
     const config = error.config as InternalAxiosRequestConfig & { _retry?: boolean }
 
@@ -168,21 +199,11 @@ class RequestHttp {
         this.isRefreshing = true
 
         try {
-          const { data: res } = await this.authTransport.post<ApiResponse<RefreshResponse>>(
-            '/v1/auth/refresh',
-            {},
+          // 跨分頁互斥（S6）：其他分頁剛換證成功時回傳 null，Cookie 已是新的，直接重送原請求即可
+          const newData = await runWithCrossTabRefreshLock(() =>
+            this.refreshUnlessAnotherTabJustDid(error.response?.status),
           )
-
-          const newData = res.data
-          if (!res.result || !newData) {
-            throw new AppError({
-              message: res.message || '換證失敗，請重新登入',
-              code: res.code || 'AUTH_REFRESH_FAILED',
-              status: error.response?.status || 401,
-              handled: true,
-            })
-          }
-          if (this.authHandlers) {
+          if (newData && this.authHandlers) {
             this.authHandlers.onRefreshSuccess(newData)
           }
 
