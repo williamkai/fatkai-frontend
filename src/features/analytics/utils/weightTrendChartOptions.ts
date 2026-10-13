@@ -1,4 +1,5 @@
 import type { ApexAxisChartSeries, ApexOptions } from 'apexcharts'
+import { CHART_ACCENT_COLORS, themedColor } from '@/components/Base/chartTheme'
 import type { WeightTrendDaily, WeightTrendWeekly } from '../types'
 import { WEIGHT_TREND_FLAG_LABELS } from '../constants/weightTrendLabels'
 import { formatInsightsShortDate, shouldShowYearInInsightsDates } from './insightsDateFormat'
@@ -51,9 +52,9 @@ export function buildWeightTrendChartModel(
     { emptyFallback: WEIGHT_Y_FALLBACK, floorAtZero: false },
   )
 
-  const trendColor = isDark ? '#818cf8' : '#6366f1'
-  const measuredColor = isDark ? '#6ee7b7' : '#34d399'
-  const flagColor = isDark ? '#fbbf24' : '#f59e0b'
+  const trendColor = themedColor(CHART_ACCENT_COLORS.primary, isDark)
+  const measuredColor = themedColor(CHART_ACCENT_COLORS.measured, isDark)
+  const flagColor = themedColor(CHART_ACCENT_COLORS.warning, isDark)
 
   const options: ApexOptions = {
     chart: { type: 'line', animations: { enabled: false } },
@@ -112,7 +113,7 @@ export function buildWeightTrendWeeklyChartModel(
   const useYear = shouldShowYearInInsightsDates(dates)
   const categories = dates.map((d) => formatInsightsShortDate(d, useYear))
   const data = weekly.map((w) => w.change_kg)
-  const color = isDark ? '#818cf8' : '#6366f1'
+  const color = themedColor(CHART_ACCENT_COLORS.primary, isDark)
 
   return {
     categories,

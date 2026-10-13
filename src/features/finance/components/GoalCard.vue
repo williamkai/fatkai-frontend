@@ -19,10 +19,10 @@ const { maskAmount } = useFinancePrivacy()
 
 const progressColor = computed(() => {
   const p = props.goal.progress_percentage
-  if (p >= 100) return '#10b981'
-  if (p >= 60) return '#6366f1'
-  if (p >= 30) return '#f59e0b'
-  return '#9ca3af'
+  if (p >= 100) return 'var(--status-success)'
+  if (p >= 60) return 'var(--status-primary)'
+  if (p >= 30) return 'var(--status-warning)'
+  return 'var(--status-muted)'
 })
 
 const formattedCurrent = computed(() =>

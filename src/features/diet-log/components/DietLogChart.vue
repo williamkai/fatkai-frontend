@@ -1,5 +1,15 @@
 <script setup lang="ts">
+import {
+  CHART_MACRO_COLORS,
+  CHART_MEAL_COLORS,
+  CHART_STATUS_COLORS,
+  chartRemainderColor,
+} from '@/components/Base/chartTheme'
 import type { DailyDietDashboard } from '../types'
+
+// 模板需要可變陣列（BaseDonutChart 的 colors prop 型別），從單一來源展開
+const MEAL_CHART_COLORS = [...CHART_MEAL_COLORS]
+const MACRO_CHART_COLORS = [...CHART_MACRO_COLORS]
 
 const props = defineProps<{
   dashboard: DailyDietDashboard | null
@@ -65,10 +75,10 @@ const calorieColors = computed(() => {
   const tdee = props.dashboard?.nutrition_target_comparison
   if (!tdee) return []
 
-  const remainingColor = themeStore.isDark ? '#52525b' : '#e5e7eb'
-  const remainingColorNormal = themeStore.isDark ? '#3f3f46' : '#e0e7ff'
+  const isExcess = tdee.calories.is_excess
+  const remainder = chartRemainderColor(themeStore.isDark, isExcess)
 
-  return tdee.calories.is_excess ? ['#ef4444', remainingColor] : ['#6366f1', remainingColorNormal]
+  return [isExcess ? CHART_STATUS_COLORS.danger : CHART_STATUS_COLORS.primary, remainder]
 })
 
 const calorieCenterLabel = computed(() => {
@@ -213,7 +223,7 @@ const excessCaloriesAbs = computed(() => {
           <BaseDonutChart
             :series="mealSeries"
             :labels="['早餐', '午餐', '晚餐', '點心']"
-            :colors="['#fb923c', '#22c55e', '#6366f1', '#f472b6']"
+            :colors="MEAL_CHART_COLORS"
             center-label="總攝取"
             :center-formatter="mealCenterFormatter"
             :value-formatter="formatKcal"
@@ -230,7 +240,7 @@ const excessCaloriesAbs = computed(() => {
           <BaseDonutChart
             :series="macroSeries"
             :labels="['蛋白質', '脂肪', '碳水']"
-            :colors="['#10b981', '#f59e0b', '#6366f1']"
+            :colors="MACRO_CHART_COLORS"
             center-label="總熱量"
             :center-formatter="macroCenterFormatter"
             :value-formatter="formatKcal"

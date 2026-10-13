@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { FormInstance, FormRules } from 'element-plus'
 import { useFormFieldErrors } from '../composables/useFormFieldErrors'
+import { FINANCE_CATEGORY_PRESET_COLORS } from '../constants/categoryColors'
 import type { CategoryItem, CategoryType, CreateCategoryData, UpdateCategoryData } from '../types'
 
 const props = defineProps<{
@@ -118,24 +119,7 @@ const categoryTypeOptions: { label: string; value: CategoryType; icon: string }[
   { label: '收入', value: 'income', icon: '💰' },
 ]
 
-const PRESET_COLORS = [
-  '#EF4444',
-  '#F97316',
-  '#EAB308',
-  '#22C55E',
-  '#14B8A6',
-  '#3B82F6',
-  '#8B5CF6',
-  '#EC4899',
-  '#6B7280',
-  '#78716C',
-  '#0EA5E9',
-  '#A3E635',
-  '#F43F5E',
-  '#FB923C',
-  '#FBBF24',
-  '#34D399',
-] as const
+const PRESET_COLORS = FINANCE_CATEGORY_PRESET_COLORS
 </script>
 
 <template>

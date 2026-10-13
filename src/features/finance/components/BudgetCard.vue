@@ -36,9 +36,9 @@ const periodLabel = computed(() =>
 )
 
 const progressColor = computed(() => {
-  if (isOverBudget.value) return '#ef4444'
-  if (percentage.value >= 80) return '#f59e0b'
-  return '#10b981'
+  if (isOverBudget.value) return 'var(--status-danger)'
+  if (percentage.value >= 80) return 'var(--status-warning)'
+  return 'var(--status-success)'
 })
 
 const summaryItems = computed(() => props.summary?.items ?? [])
@@ -132,7 +132,7 @@ const summaryItems = computed(() => props.summary?.items ?? [])
             :style="
               item.category.color
                 ? `background-color: ${item.category.color}`
-                : 'background-color: #10b981'
+                : 'background-color: var(--status-success)'
             "
           ></div>
           <span class="text-xs text-gray-600 dark:text-zinc-400 flex-1 truncate">

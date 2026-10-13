@@ -1,12 +1,6 @@
 <script setup lang="ts">
+/** 每個主題色對應 tokens.css 的 `--accent-<theme>`；新增主題只需加 token 與這裡的型別 */
 type ThemeColor = 'indigo' | 'orange' | 'blue' | 'green'
-
-const THEME_CLASS: Record<ThemeColor, string> = {
-  indigo: 'pagination-indigo',
-  orange: 'pagination-orange',
-  blue: 'pagination-blue',
-  green: 'pagination-green',
-}
 
 const props = withDefaults(
   defineProps<{
@@ -31,7 +25,8 @@ const handleCurrentChange = (val: number): void => {
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }
 
-const activeColorClass = computed(() => THEME_CLASS[props.theme])
+// 只設一個變數，樣式規則不再依主題各寫一份
+const themeStyle = computed(() => ({ '--pagination-active': `var(--accent-${props.theme})` }))
 </script>
 
 <template>
@@ -52,25 +47,13 @@ const activeColorClass = computed(() => THEME_CLASS[props.theme])
       :current-page="currentPage"
       @current-change="handleCurrentChange"
       class="custom-pagination"
-      :class="activeColorClass"
+      :style="themeStyle"
     />
   </div>
 </template>
 
 <style scoped>
-:deep(.pagination-indigo.el-pagination.is-background .el-pager li.is-active) {
-  background-color: #4f46e5 !important;
-}
-
-:deep(.pagination-orange.el-pagination.is-background .el-pager li.is-active) {
-  background-color: #ea580c !important;
-}
-
-:deep(.pagination-blue.el-pagination.is-background .el-pager li.is-active) {
-  background-color: #2563eb !important;
-}
-
-:deep(.pagination-green.el-pagination.is-background .el-pager li.is-active) {
-  background-color: #16a34a !important;
+:deep(.el-pagination.is-background .el-pager li.is-active) {
+  background-color: var(--pagination-active) !important;
 }
 </style>

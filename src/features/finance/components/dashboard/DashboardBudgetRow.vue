@@ -10,12 +10,12 @@ defineProps<{
 const { maskAmount } = useFinancePrivacy()
 
 const getProgressColor = (summary: BudgetSummaryRead): string => {
-  if (summary.is_over_total) return '#ef4444'
+  if (summary.is_over_total) return 'var(--status-danger)'
   const pct = summary.total_limit
     ? (Number(summary.total_spent) / Number(summary.total_limit)) * 100
     : 0
-  if (pct >= 80) return '#f59e0b'
-  return '#10b981'
+  if (pct >= 80) return 'var(--status-warning)'
+  return 'var(--status-success)'
 }
 
 const getPercentage = (summary: BudgetSummaryRead): number => {

@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import type { ApexOptions } from 'apexcharts'
 import { todayTpeYmd } from '@/core/utils/date'
+import {
+  CHART_CATEGORY_FALLBACK_COLORS,
+  CHART_FLOW_COLORS,
+  CHART_STATUS_COLORS,
+} from '@/components/Base/chartTheme'
 import { formatFinanceCurrency } from '../utils/formatFinanceAmount'
 
 const {
@@ -37,19 +42,12 @@ const expenseDonutSeries = computed(() =>
 const expenseDonutLabels = computed(() =>
   (monthlyReport.value?.expense_breakdown ?? []).map((item) => item.category_name),
 )
-const CHART_DEFAULT_COLORS = [
-  '#10b981',
-  '#6366f1',
-  '#f59e0b',
-  '#ef4444',
-  '#8b5cf6',
-  '#3b82f6',
-  '#f43f5e',
-] as const
-
 const pickChartColor = (color: string | null, index: number): string => {
   if (color) return color
-  return CHART_DEFAULT_COLORS[index % CHART_DEFAULT_COLORS.length] ?? '#10b981'
+  return (
+    CHART_CATEGORY_FALLBACK_COLORS[index % CHART_CATEGORY_FALLBACK_COLORS.length] ??
+    CHART_STATUS_COLORS.success
+  )
 }
 
 const expenseDonutColors = computed((): string[] =>
@@ -104,7 +102,7 @@ const trendSeries = computed<ApexOptions['series']>(() => [
 const hasTrendData = computed(() => (trendReport.value?.months?.length ?? 0) > 0)
 
 const trendChartOptions = computed<ApexOptions>(() => ({
-  colors: ['#10b981', '#ef4444', '#6366f1'],
+  colors: [...CHART_FLOW_COLORS],
   yaxis: {
     labels: {
       formatter: chartAmountFormatter.value,
@@ -194,7 +192,7 @@ const balanceColor = computed(() => {
                       :style="
                         item.category_color
                           ? `background-color: ${item.category_color}`
-                          : 'background-color: #10b981'
+                          : 'background-color: var(--status-success)'
                       "
                     />
                     <span class="text-xs text-gray-600 dark:text-zinc-400 flex-1 truncate">
@@ -241,7 +239,7 @@ const balanceColor = computed(() => {
                       :style="
                         item.category_color
                           ? `background-color: ${item.category_color}`
-                          : 'background-color: #10b981'
+                          : 'background-color: var(--status-success)'
                       "
                     />
                     <span class="text-xs text-gray-600 dark:text-zinc-400 flex-1 truncate">

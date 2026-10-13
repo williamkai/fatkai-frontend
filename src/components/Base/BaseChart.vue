@@ -2,7 +2,12 @@
 import VueApexCharts from 'vue3-apexcharts'
 import type { ApexOptions, ApexYAxis } from 'apexcharts'
 
-import { CHART_SERIES_COLORS, chartLabelColor } from './chartTheme'
+import {
+  CHART_AXIS_TICK_COLOR,
+  CHART_SERIES_COLORS,
+  chartGridColor,
+  chartLabelColor,
+} from './chartTheme'
 
 const themeStore = useThemeStore()
 
@@ -22,9 +27,6 @@ const props = withDefaults(
     options: () => ({}),
   },
 )
-
-/** 軸刻度文字（與網頁次要文字對齊） */
-const AXIS_TICK_COLOR = '#9ca3af'
 
 /** 軸標題與圖例文字色 */
 const labelColor = computed(() => chartLabelColor(themeStore.isDark))
@@ -100,7 +102,7 @@ const defaultOptions = computed<ApexOptions>(() => {
     theme: { mode: isDark ? 'dark' : 'light' },
     colors: [...CHART_SERIES_COLORS],
     grid: {
-      borderColor: isDark ? '#3f3f46' : '#f3f4f6',
+      borderColor: chartGridColor(isDark),
       strokeDashArray: 4,
       xaxis: { lines: { show: false } },
       yaxis: { lines: { show: true } },
@@ -114,10 +116,10 @@ const defaultOptions = computed<ApexOptions>(() => {
       categories: props.categories?.length ? props.categories : undefined,
       axisBorder: { show: false },
       axisTicks: { show: false },
-      labels: { style: { colors: AXIS_TICK_COLOR } },
+      labels: { style: { colors: CHART_AXIS_TICK_COLOR } },
     },
     yaxis: {
-      labels: { style: { colors: AXIS_TICK_COLOR } },
+      labels: { style: { colors: CHART_AXIS_TICK_COLOR } },
     },
     tooltip: {
       theme: isDark ? 'dark' : 'light',
