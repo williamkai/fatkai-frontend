@@ -3,7 +3,7 @@ import type { FoodVendorBrief } from '../types'
 /**
  * `synced` 涵蓋兩種來源：Pull sync 從伺服器抓回來的（公開 wiki 項目、或自己的私人/Fork），
  * 以及本機手打自訂食物 push 成功後轉正的列。`pending_create` 只會發生在離線手打自訂食物
- * （案例 B，見 local-mirror-sync-design.zh-TW.md §5）——離線挑選既有公開/私人食物（案例 A）
+ * （案例 B，見 docs/local-mirror-sync-design.md §四）——離線挑選既有公開/私人食物（案例 A）
  * 不需要在這張表新增任何列，直接用挑選到的 serverId 建立 DietLog/WorkoutSet 即可，
  * 伺服器會在建立當下自動處理 Fork。編輯既有項目一律走線上（synced 項目本質是共筆 wiki 內容，
  * 見 useFoodLibraryPage.ts::submitForm）或本機草稿直接改欄位（pending_create，見

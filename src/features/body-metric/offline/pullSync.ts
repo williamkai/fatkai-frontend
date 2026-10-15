@@ -1,7 +1,7 @@
 /**
  * Pull sync：把伺服器上有異動（含已刪除）的紀錄分頁抓回來，寫進本地鏡像。整輪（所有分頁）都成功
  * 才保存完成游標，失敗保留原游標、下次整輪重試——見 offline/sync/pullSyncCursor.ts 開頭說明與
- * docs/local-mirror-sync-design.md 的「Pull sync 端點怎麼應付第一次同步資料量很大」。
+ * docs/local-mirror-sync-design.md §一「拉取」。
  */
 import { createPagedPullSync, type ApplyItemOutcome } from '@/offline/sync/pullSyncCursor'
 import { bodyMetricAPI } from '../api'

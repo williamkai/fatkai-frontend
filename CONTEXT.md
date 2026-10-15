@@ -85,11 +85,11 @@ Avoid: synced module, online module.
 
 **Local-Only Module**
 
-A Module whose data is deliberately never sent to the backend unless the user
-requests a separate, permission-gated backup capability; the device is the only
-copy. Not yet designed — a future decision point (candidate: Finance), out of
-scope for the current Body Metric work. Switching devices means the data is
-genuinely absent there, not a bug.
+A Module operating with device-only data; the device holds the only copy.
+Finance supports this mode when module access is absent or sync is disabled on
+an installed PWA. Enabling sync requires module access and pushes existing local
+data to the server. Export/import backup remains a separate planned capability.
+Switching devices does not transfer Local-Only data.
 
 Avoid: local module, private module (Note already uses "private" for a different
 visibility concept).
@@ -104,9 +104,10 @@ Avoid: local cache, offline store.
 
 **Sync State**
 
-A per-record flag on a Local Mirror row: `synced` (matches the server) or
-`dirty` (locally changed, not yet pushed). Replaces the v0 pilot's approach of
-deleting a record from local storage once it syncs.
+The per-record `syncStatus` on a Local Mirror row: `synced`, pending operations
+(`pending_create`, `pending_update`, `pending_delete`), or `conflict`/`blocked`
+requiring user action. Features use the applicable subset. Synced rows remain in
+the mirror; the early design's `dirty` flag is not an implementation field.
 
 Avoid: draft status (the v0 pilot's narrower, since-superseded term).
 

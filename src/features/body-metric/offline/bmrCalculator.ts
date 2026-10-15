@@ -1,6 +1,6 @@
 /**
  * 離線 BMR/TDEE/目標熱量計算，逐字移植自 fatkai-api
- * `app/features/health/services/body_metric_service.py`（見 docs/pwa-offline-sync-pilot.md）。
+ * `app/features/health/services/body_metric_service.py`（見 docs/local-mirror-sync-design.md §三）。
  * 年齡採標準「以生日為界的整數歲」演算法——此為移植假設，未逐行對照後端 Python 原始碼。
  */
 import { roundHalfUp, multiplyRoundHalfUp } from '@/core/utils/numeric'

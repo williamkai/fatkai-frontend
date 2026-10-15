@@ -9,7 +9,7 @@ export type DietLogSyncStatus =
   | 'blocked'
 
 /**
- * 離線建立飲食紀錄時，食物引用剛好只有以下兩種情況之一（見 local-mirror-sync-design.zh-TW.md §5，
+ * 離線建立飲食紀錄時，食物引用剛好只有以下兩種情況之一（見 docs/local-mirror-sync-design.md §四，
  * 已對照後端 `_fork_food` 驗算過）：
  * - 案例 A：離線挑選既有公開/私人食物 → `foodServerId` 有值，`foodClientUuid` 為 null。
  *   Push 時直接用這個 id 建立 DietLog，伺服器會在建立當下自動處理 Fork，不需要另外同步食物本身。
