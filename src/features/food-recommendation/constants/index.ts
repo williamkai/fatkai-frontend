@@ -1,4 +1,10 @@
-import type { FoodRecommendationRequest, RangeDefault, RangeMode, RangeNutrient } from '../types'
+import type {
+  FoodRecommendationRequest,
+  RangeDefault,
+  RangeMode,
+  RangeNutrient,
+  TemplatePresetDefinition,
+} from '../types'
 
 /**
  * 骨架頁用的固定預設範圍：只買 1 樣與兩樣搭配，熱量與蛋白質設範圍。
@@ -43,3 +49,24 @@ export const RANGE_MODE_LABELS: Record<RangeMode, string> = {
   cap: '不超過',
   none: '不限制',
 }
+
+const STAPLE_CODES = ['main_meal', 'rice_roll', 'bread_sandwich', 'hot_food']
+const SIDE_CODES = ['side_dish', 'egg', 'fresh_salad']
+const BEVERAGE_CODES = ['beverage', 'dairy']
+
+/** 搭配方式的預設選項；以 Category `code`（穩定）定義，執行時才解析成 `id` */
+export const TEMPLATE_PRESETS: ReadonlyArray<TemplatePresetDefinition> = [
+  { key: 'single', label: '只買 1 樣', slots: [[]] },
+  { key: 'staple_beverage', label: '主食＋飲料', slots: [STAPLE_CODES, BEVERAGE_CODES] },
+  {
+    key: 'staple_side_beverage',
+    label: '主食＋小菜＋飲料',
+    slots: [STAPLE_CODES, SIDE_CODES, BEVERAGE_CODES],
+  },
+]
+
+/** 預設勾選的搭配方式 */
+export const DEFAULT_TEMPLATE_KEYS: ReadonlyArray<string> = ['single', 'staple_beverage']
+
+/** 後端 `templates` 一次最多 3 個 */
+export const MAX_SELECTED_TEMPLATES = 3

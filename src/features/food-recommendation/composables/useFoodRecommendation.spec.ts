@@ -10,6 +10,8 @@ const mocks = vi.hoisted(() => ({
   error: vi.fn(),
   hasModule: vi.fn(),
   useDietLog: vi.fn(),
+  categories: [] as Array<{ id: number; code: string }>,
+  load: vi.fn(),
 }))
 
 /** 只填 remaining，其餘欄位測試用不到 */
@@ -39,12 +41,16 @@ vi.mock('../api', () => ({ foodRecommendationAPI: { recommend: mocks.recommend }
 vi.mock('element-plus', () => ({ ElMessage: { error: mocks.error } }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ hasModule: mocks.hasModule }) }))
 vi.mock('@/features/diet-log/composables/useDietLog', () => ({ useDietLog: mocks.useDietLog }))
+vi.mock('@/features/food-library/composables/useFoodReferenceData', () => ({
+  useFoodReferenceData: () => ({ categories: ref(mocks.categories), load: mocks.load }),
+}))
 vi.mock('@/core/ui/appErrorFeedback', () => ({ showComposableApiErrorToast: mocks.toast }))
 
 describe('useFoodRecommendation', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.hasModule.mockReturnValue(false)
+    mocks.categories = []
   })
 
   it('search 以範圍區的輸入呼叫 API 並保存結果', async () => {
@@ -59,6 +65,7 @@ describe('useFoodRecommendation', () => {
     expect(mocks.recommend).toHaveBeenCalledWith({
       ...DEFAULT_RECOMMENDATION_REQUEST,
       nutrient_ranges: { calories: { min: 500, max: 700 } },
+      templates: [{ slots: [{}] }],
     })
     expect(result.value).toEqual(data)
     expect(isLoading.value).toBe(false)
@@ -183,6 +190,69 @@ describe('useFoodRecommendation', () => {
       await search()
 
       expect(rangeErrors.value.protein).toBe('下限不可大於上限')
+      expect(mocks.recommend).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('搭配方式', () => {
+    const fullCategories = [
+      'main_meal',
+      'rice_roll',
+      'bread_sandwich',
+      'hot_food',
+      'side_dish',
+      'egg',
+      'fresh_salad',
+      'beverage',
+      'dairy',
+    ].map((code, index) => ({ id: index + 1, code }))
+
+    it('分類載入後預設勾「只買 1 樣」與「主食＋飲料」，搜尋帶出對應 Template', async () => {
+      mocks.categories = fullCategories
+      mocks.recommend.mockResolvedValue({ result: true, data: makeResult() })
+      const { selectedTemplateKeys, search } = useFoodRecommendation()
+
+      expect(selectedTemplateKeys.value).toEqual(['single', 'staple_beverage'])
+      await search()
+
+      expect(mocks.recommend.mock.calls[0]?.[0].templates).toEqual([
+        { slots: [{}] },
+        { slots: [{ category_ids: [1, 2, 3, 4] }, { category_ids: [8, 9] }] },
+      ])
+    })
+
+    it('勾滿 3 個後 isTemplateLimitReached 為 true，且不再接受新增', () => {
+      mocks.categories = fullCategories
+      const { selectedTemplateKeys, isTemplateLimitReached, toggleTemplate } =
+        useFoodRecommendation()
+
+      toggleTemplate('staple_side_beverage', true)
+      expect(selectedTemplateKeys.value).toHaveLength(3)
+      expect(isTemplateLimitReached.value).toBe(true)
+
+      toggleTemplate('single', false)
+      expect(isTemplateLimitReached.value).toBe(false)
+      expect(selectedTemplateKeys.value).toEqual(['staple_beverage', 'staple_side_beverage'])
+    })
+
+    it('預設選項缺分類而隱藏時，不計入勾選也不送出', async () => {
+      mocks.categories = [{ id: 1, code: 'main_meal' }]
+      mocks.recommend.mockResolvedValue({ result: true, data: makeResult() })
+      const { templatePresets, selectedTemplateKeys, search } = useFoodRecommendation()
+
+      expect(templatePresets.value.map((preset) => preset.key)).toEqual(['single'])
+      expect(selectedTemplateKeys.value).toEqual(['single'])
+      await search()
+
+      expect(mocks.recommend.mock.calls[0]?.[0].templates).toEqual([{ slots: [{}] }])
+    })
+
+    it('一個都沒勾時不送出請求', async () => {
+      const { toggleTemplate, search } = useFoodRecommendation()
+      toggleTemplate('single', false)
+
+      await search()
+
       expect(mocks.recommend).not.toHaveBeenCalled()
     })
   })

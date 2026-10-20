@@ -3,9 +3,17 @@ import type { ComputedRef, Ref } from 'vue'
 import { SystemModuleCode } from '@/core/types'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { useDietLog } from '@/features/diet-log/composables/useDietLog'
+import { useFoodReferenceData } from '@/features/food-library/composables/useFoodReferenceData'
 import { useAuthStore } from '@/stores/auth'
 import { foodRecommendationAPI } from '../api'
-import { DEFAULT_RECOMMENDATION_REQUEST, RANGE_DEFAULTS, RANGE_NUTRIENTS } from '../constants'
+import {
+  DEFAULT_RECOMMENDATION_REQUEST,
+  DEFAULT_TEMPLATE_KEYS,
+  MAX_SELECTED_TEMPLATES,
+  RANGE_DEFAULTS,
+  RANGE_NUTRIENTS,
+  TEMPLATE_PRESETS,
+} from '../constants'
 import type {
   FoodRecommendationRequest,
   FoodRecommendationResult,
@@ -13,8 +21,10 @@ import type {
   RangeMode,
   RangeNutrient,
   RemainingAmounts,
+  ResolvedTemplatePreset,
 } from '../types'
 import { buildNutrientRanges, computeRange } from '../utils/range'
+import { resolveTemplatePresets } from '../utils/templates'
 
 export interface UseFoodRecommendationReturn {
   /** 最近一次成功的搜尋結果；尚未搜尋或搜尋失敗時為 null */
@@ -30,6 +40,13 @@ export interface UseFoodRecommendationReturn {
   depletedNutrients: ComputedRef<Record<RangeNutrient, boolean>>
   setRangeMode: (nutrient: RangeNutrient, mode: RangeMode) => void
   setRangeBound: (nutrient: RangeNutrient, bound: 'min' | 'max', value: number | null) => void
+  /** 目前分類資料下可用的搭配方式（缺分類的選項已隱藏） */
+  templatePresets: ComputedRef<ResolvedTemplatePreset[]>
+  /** 已勾選且仍可用的搭配方式 key */
+  selectedTemplateKeys: ComputedRef<string[]>
+  /** 已勾滿上限，其餘未勾選項目應禁用 */
+  isTemplateLimitReached: ComputedRef<boolean>
+  toggleTemplate: (key: string, checked: boolean) => void
   search: () => Promise<void>
 }
 
@@ -112,6 +129,33 @@ export function useFoodRecommendation(): UseFoodRecommendationReturn {
     editedNutrients.add(nutrient)
   }
 
+  // 搭配方式：分類資料沿用食物參考資料；此頁為線上限定，不讀本機鏡像
+  const reference = useFoodReferenceData(() => false)
+  const templatePresets = computed(() =>
+    resolveTemplatePresets(TEMPLATE_PRESETS, reference.categories.value),
+  )
+  const checkedTemplateKeys = ref<string[]>([...DEFAULT_TEMPLATE_KEYS])
+  const selectedTemplateKeys = computed(() =>
+    templatePresets.value
+      .map((preset) => preset.key)
+      .filter((key) => checkedTemplateKeys.value.includes(key)),
+  )
+  const isTemplateLimitReached = computed(
+    () => selectedTemplateKeys.value.length >= MAX_SELECTED_TEMPLATES,
+  )
+
+  const toggleTemplate = (key: string, checked: boolean): void => {
+    const others = checkedTemplateKeys.value.filter((k) => k !== key)
+    if (!checked) {
+      checkedTemplateKeys.value = others
+      return
+    }
+    if (isTemplateLimitReached.value) return
+    checkedTemplateKeys.value = [...others, key]
+  }
+
+  onMounted(() => reference.load())
+
   const builtRanges = computed(() => buildNutrientRanges(rangeInputs.value))
   const rangeErrors = computed(() => builtRanges.value.errors)
 
@@ -127,11 +171,15 @@ export function useFoodRecommendation(): UseFoodRecommendationReturn {
   const search = async (): Promise<void> => {
     if (isLoading.value) return
     if (Object.keys(rangeErrors.value).length > 0) return
+    if (selectedTemplateKeys.value.length === 0) return
     isLoading.value = true
     try {
       const body: FoodRecommendationRequest = {
         ...DEFAULT_RECOMMENDATION_REQUEST,
         nutrient_ranges: builtRanges.value.ranges,
+        templates: templatePresets.value
+          .filter((preset) => selectedTemplateKeys.value.includes(preset.key))
+          .map((preset) => preset.template),
       }
       const res = await foodRecommendationAPI.recommend(body)
       if (!res.result || !res.data) {
@@ -156,6 +204,10 @@ export function useFoodRecommendation(): UseFoodRecommendationReturn {
     depletedNutrients,
     setRangeMode,
     setRangeBound,
+    templatePresets,
+    selectedTemplateKeys,
+    isTemplateLimitReached,
+    toggleTemplate,
     search,
   }
 }
