@@ -87,3 +87,6 @@ export const SLOW_SEARCH_HINT_MS = 3000
 
 /** 推薦請求的單次 timeout（request 預設 10 秒不夠，搜尋條件多時較久） */
 export const RECOMMEND_TIMEOUT_MS = 20000
+
+/** 429 後搜尋與換一批的冷卻秒數 */
+export const RATE_LIMIT_COOLDOWN_SECONDS = 15

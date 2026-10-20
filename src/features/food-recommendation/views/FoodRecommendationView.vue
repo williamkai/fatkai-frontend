@@ -8,6 +8,10 @@ const {
   request,
   isLoading,
   isSlowSearch,
+  isRateLimited,
+  rateLimitRemaining,
+  isModuleDisabled,
+  isOffline,
   rangeInputs,
   rangeErrors,
   depletedNutrients,
@@ -58,13 +62,32 @@ function templateLabel(templateIndex: number): string {
 </script>
 
 <template>
-  <div class="space-y-6 pb-10">
+  <div v-if="isModuleDisabled" class="space-y-6 pb-10">
     <BasePageHeader
       title="食物推薦"
       subtitle="找出接近你設定營養範圍的搭配"
       icon="/images/library/healthy-food.png"
       theme="indigo"
       layout="center"
+    />
+    <BaseEmptyState title="推薦功能暫時停用" description="請稍後再回來看看" />
+  </div>
+
+  <div v-else class="space-y-6 pb-10">
+    <BasePageHeader
+      title="食物推薦"
+      subtitle="找出接近你設定營養範圍的搭配"
+      icon="/images/library/healthy-food.png"
+      theme="indigo"
+      layout="center"
+    />
+
+    <el-alert
+      v-if="isOffline"
+      type="warning"
+      title="目前離線，連線後才能搜尋推薦"
+      :closable="false"
+      show-icon
     />
 
     <RecommendationRangeEditor
@@ -101,12 +124,22 @@ function templateLabel(templateIndex: number): string {
       <el-button
         type="primary"
         :loading="isLoading"
-        :disabled="isLoading || hasRangeError || selectedTemplateKeys.length === 0"
+        :disabled="
+          isLoading ||
+          isOffline ||
+          isRateLimited ||
+          hasRangeError ||
+          selectedTemplateKeys.length === 0
+        "
         @click="search"
       >
-        搜尋搭配
+        {{ isRateLimited ? `請稍候 ${rateLimitRemaining} 秒` : '搜尋搭配' }}
       </el-button>
     </div>
+
+    <p v-if="isRateLimited" class="text-center text-sm text-slate-500" aria-live="polite">
+      請求太頻繁，請稍後再試
+    </p>
 
     <div v-if="canShuffle" class="flex items-center justify-center gap-2">
       <el-button :disabled="isLoading || !canGoPrevious" @click="goPrevious">上一批</el-button>
@@ -114,7 +147,13 @@ function templateLabel(templateIndex: number): string {
         第 {{ historyPosition.current }} / {{ historyPosition.total }} 批
       </span>
       <el-button :disabled="isLoading || !canGoNext" @click="goNext">下一批</el-button>
-      <el-button type="primary" plain :loading="isLoading" :disabled="isLoading" @click="shuffle">
+      <el-button
+        type="primary"
+        plain
+        :loading="isLoading"
+        :disabled="isLoading || isOffline || isRateLimited"
+        @click="shuffle"
+      >
         換一批
       </el-button>
     </div>

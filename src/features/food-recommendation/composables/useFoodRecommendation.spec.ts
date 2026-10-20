@@ -1,7 +1,12 @@
 import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, nextTick, ref } from 'vue'
-import { DEFAULT_RECOMMENDATION_REQUEST, SLOW_SEARCH_HINT_MS } from '../constants'
+import { defineComponent, nextTick, reactive, ref } from 'vue'
+import { AppError } from '@/core/http/errors'
+import {
+  DEFAULT_RECOMMENDATION_REQUEST,
+  RATE_LIMIT_COOLDOWN_SECONDS,
+  SLOW_SEARCH_HINT_MS,
+} from '../constants'
 import { makeCard, makeResult } from '../test/fixtures'
 import { useFoodRecommendation } from './useFoodRecommendation'
 
@@ -15,6 +20,8 @@ const mocks = vi.hoisted(() => ({
   vendors: [] as Array<{ id: number; name: string; channel: string; sort_order: number }>,
   channelOptions: [] as Array<{ value: string; label: string }>,
   load: vi.fn(),
+  isOnline: { value: true },
+  serverStore: { isServerAvailable: true, markServerUnavailable: vi.fn() },
 }))
 
 /** 只填 remaining，其餘欄位測試用不到 */
@@ -53,6 +60,21 @@ vi.mock('@/features/food-library/composables/useFoodReferenceData', () => ({
     load: mocks.load,
   }),
 }))
+vi.mock('@/core/device/useOnlineStatus', async () => {
+  const { toRef } = await import('vue')
+  mocks.isOnline = reactive({ value: true })
+  return { useOnlineStatus: () => ({ isOnline: toRef(mocks.isOnline, 'value') }) }
+})
+vi.mock('@/stores/serverAvailability', async () => {
+  const { reactive: r } = await import('vue')
+  mocks.serverStore = r({
+    isServerAvailable: true,
+    markServerUnavailable: vi.fn(() => {
+      mocks.serverStore.isServerAvailable = false
+    }),
+  })
+  return { useServerAvailabilityStore: () => mocks.serverStore }
+})
 vi.mock('@/core/ui/appErrorFeedback', () => ({ showComposableApiErrorToast: mocks.toast }))
 
 describe('useFoodRecommendation', () => {
@@ -60,6 +82,8 @@ describe('useFoodRecommendation', () => {
     vi.clearAllMocks()
     mocks.hasModule.mockReturnValue(false)
     mocks.categories = []
+    mocks.isOnline.value = true
+    mocks.serverStore.isServerAvailable = true
   })
 
   it('search 以範圍區的輸入呼叫 API 並保存結果', async () => {
@@ -567,6 +591,123 @@ describe('useFoodRecommendation', () => {
       )
 
       void search()
+      expect(vi.getTimerCount()).toBe(1)
+      wrapper.unmount()
+
+      expect(vi.getTimerCount()).toBe(0)
+    })
+  })
+
+  describe('限流、停用與離線', () => {
+    const appError = (status: number, code: string) =>
+      new AppError({ message: 'x', code, status, handled: true })
+
+    afterEach(() => vi.useRealTimers())
+
+    it('429 後進入冷卻，搜尋與換一批皆被擋下，倒數結束恢復', async () => {
+      vi.useFakeTimers()
+      mocks.recommend.mockResolvedValueOnce({ result: true, data: makeResult() })
+      const rec = useFoodRecommendation()
+      await rec.search()
+      mocks.recommend.mockRejectedValueOnce(appError(429, 'RATE_LIMIT_EXCEEDED'))
+      await rec.shuffle()
+
+      expect(rec.isRateLimited.value).toBe(true)
+      expect(rec.rateLimitRemaining.value).toBe(RATE_LIMIT_COOLDOWN_SECONDS)
+      expect(mocks.toast).not.toHaveBeenCalled()
+
+      mocks.recommend.mockClear()
+      await rec.search()
+      await rec.shuffle()
+      expect(mocks.recommend).not.toHaveBeenCalled()
+
+      vi.advanceTimersByTime((RATE_LIMIT_COOLDOWN_SECONDS - 1) * 1000)
+      expect(rec.rateLimitRemaining.value).toBe(1)
+      expect(rec.isRateLimited.value).toBe(true)
+      vi.advanceTimersByTime(1000)
+      expect(rec.isRateLimited.value).toBe(false)
+      expect(vi.getTimerCount()).toBe(0)
+
+      mocks.recommend.mockResolvedValueOnce({ result: true, data: makeResult() })
+      await rec.search()
+      expect(mocks.recommend).toHaveBeenCalledTimes(1)
+    })
+
+    it('503 MODULE_UNAVAILABLE 標記功能停用，不視為離線', async () => {
+      mocks.recommend.mockRejectedValue(appError(503, 'MODULE_UNAVAILABLE'))
+      const rec = useFoodRecommendation()
+
+      await rec.search()
+
+      expect(rec.isModuleDisabled.value).toBe(true)
+      expect(rec.isOffline.value).toBe(false)
+      expect(mocks.serverStore.markServerUnavailable).not.toHaveBeenCalled()
+    })
+
+    it('422 走既有錯誤提示，不進冷卻也不停用', async () => {
+      const error = appError(422, 'VALIDATION_ERROR')
+      mocks.recommend.mockRejectedValue(error)
+      const rec = useFoodRecommendation()
+
+      await rec.search()
+
+      expect(mocks.toast).toHaveBeenCalledWith(error, '搜尋搭配失敗')
+      expect(rec.isRateLimited.value).toBe(false)
+      expect(rec.isModuleDisabled.value).toBe(false)
+    })
+
+    it('瀏覽器離線時 isOffline 為 true，search 與 shuffle 不發請求，範圍仍可調整', async () => {
+      mocks.isOnline.value = false
+      const rec = useFoodRecommendation()
+
+      await rec.search()
+      await rec.shuffle()
+      rec.setRangeBound('calories', 'min', 123)
+
+      expect(rec.isOffline.value).toBe(true)
+      expect(mocks.recommend).not.toHaveBeenCalled()
+      expect(rec.rangeInputs.value.calories.min).toBe(123)
+    })
+
+    it('伺服器連不上（502／504／status 0）標記伺服器不可用並視同離線', async () => {
+      mocks.recommend.mockRejectedValue(appError(0, 'UNKNOWN'))
+      const rec = useFoodRecommendation()
+
+      await rec.search()
+
+      expect(mocks.serverStore.markServerUnavailable).toHaveBeenCalled()
+      expect(rec.isOffline.value).toBe(true)
+      mocks.recommend.mockClear()
+      await rec.search()
+      expect(mocks.recommend).not.toHaveBeenCalled()
+    })
+
+    it('恢復連線後 isOffline 變 false，且不自動搜尋', async () => {
+      mocks.isOnline.value = false
+      const rec = useFoodRecommendation()
+      await nextTick()
+
+      mocks.isOnline.value = true
+      await nextTick()
+
+      expect(rec.isOffline.value).toBe(false)
+      expect(mocks.recommend).not.toHaveBeenCalled()
+    })
+
+    it('卸載時清除冷卻計時器', async () => {
+      vi.useFakeTimers()
+      mocks.recommend.mockRejectedValue(appError(429, 'RATE_LIMIT_EXCEEDED'))
+      let search: () => Promise<void> = async () => {}
+      const wrapper = mount(
+        defineComponent({
+          setup() {
+            search = useFoodRecommendation().search
+            return () => null
+          },
+        }),
+      )
+
+      await search()
       expect(vi.getTimerCount()).toBe(1)
       wrapper.unmount()
 
