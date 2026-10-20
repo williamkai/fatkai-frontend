@@ -21,6 +21,9 @@ const {
   selectedTemplateKeys,
   isTemplateLimitReached,
   toggleTemplate,
+  savePreference,
+  isSavingPreference,
+  canSavePreference,
   filterSelection,
   allergenOptions,
   channelOptions,
@@ -119,6 +122,24 @@ function templateLabel(templateIndex: number): string {
       @toggle-channel="toggleChannel"
       @toggle-category="toggleExcludedCategory"
     />
+
+    <div class="flex flex-col items-center gap-1">
+      <el-button
+        plain
+        :loading="isSavingPreference"
+        :disabled="!canSavePreference"
+        @click="savePreference"
+      >
+        儲存為我的預設
+      </el-button>
+      <p class="text-xs text-slate-500">
+        {{
+          isOffline
+            ? '離線時無法儲存，連線後再試'
+            : '記住目前的範圍模式、容許值與篩選；今天的剩餘量與數值不會被記錄'
+        }}
+      </p>
+    </div>
 
     <div class="flex justify-center">
       <el-button

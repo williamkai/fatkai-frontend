@@ -4080,24 +4080,46 @@ export interface paths {
         put?: never;
         /**
          * 取得食物推薦
-         * @description 無狀態、唯讀的食物推薦；不讀取飲食紀錄，也不寫入資料庫。呼叫端提供營養素範圍、搭配方式與篩選條件，
-         *     回傳推薦搭配（Recommendation Bundle）與候選池（Recommendation Pool）。
+         * @description 無狀態、唯讀的食物推薦；不讀取飲食紀錄，也不寫入資料庫。呼叫端提供營養素範圍，
+         *     回傳推薦搭配（Recommendation Bundle）。
          *
-         *     **目前回傳固定的範例資料**（結構與最終契約一致，`warnings` 會註明），供前端先行對接。
+         *     **目前支援範圍**
+         *     - 最多 3 個 `templates`，每個 Template 最多 3 個 `slots`；超過回 422。
+         *     - `pools` 目前固定回空陣列，候選池於後續版本提供。
          *
          *     **請求**
          *     - `nutrient_ranges`：`calories`／`protein`／`fat`／`carbohydrates` 各有 `min`／`max`，皆可省略；未設定即不限制。
-         *       範圍針對整組搭配的**整包**營養素加總，`min` 大於 `max` 回 422。
-         *     - `templates`：1～3 個搭配方式；每個含 1～3 個 `slots`，Slot 的 `category_ids` 為可選的食物分類篩選（空＝不限）。
-         *     - `filters`：分類、廠商、通路的包含／排除各清單最多 10 個。
-         *       `exclude_allergens` 不受此限，可一次排除全部過敏原；過敏原未知的食物排除過敏原時一律排除。
-         *     - `bundle_count`（預設 5、最大 10）、`pool_size`（預設 20、最大 50）。
-         *     - `seed`：可省略；省略時後端產生並隨回應回傳。傳入舊值可重現同一批，換新值即「換一批」。
+         *       範圍針對**整包**營養素（每份 × 包裝總份數；熱量取 1 位、三大營養素取 2 位小數，四捨五入），邊界含等於，
+         *       `min` 大於 `max` 回 422。
+         *     - `bundle_count`（預設 5、最大 10）：**每個 Template 各自**最多回傳這麼多組，總組數最多為 Template 數 × `bundle_count`；
+         *       每組以 `template_index` 標示所屬 Template。`pool_size（預設 20、最大 50，目前尚未使用）。
+         *     - `seed`：可省略；省略時後端產生並隨回應回傳。相同候選資料、相同請求與相同 `seed` 必得相同搭配；
+         *       換新 `seed` 允許得到不同搭配（不保證一定不同）。
+         *
+         *     **篩選**
+         *     - `filters` 與 Slot 的 `category_ids` 皆生效；Category、Vendor、Vendor Channel 可包含或排除。
+         *       Slot 與 `filters.category_ids` 同時指定時取交集；指定 Vendor／Channel 時，只推薦該廠商／通路（啟用中）販售的食物。
+         *     - `exclude_allergens`：宣告含該過敏原的食物排除；過敏原為 null（未知）的食物一律排除，
+         *       被排除的數量寫在 `warnings`。沒有排除過敏原的請求不受此規則影響。
+         *
+         *     **候選與排序**
+         *     - 候選只含 Public 食物，且至少有一個啟用中、未刪除的 Vendor 關聯；Fork、私人與軟刪除食物不納入。
+         *     - 先以整包營養素過濾範圍，再評分（越低越好，只計有設範圍的營養素；蛋白質權重 2，其餘 1）：
+         *       雙邊皆設時為與區間中心的相對偏差（中心 0、邊緣 1；`min` 等於 `max` 為 0）；
+         *       **單邊只設一個界限時，以該界限為錨點，偏好「接近界限」**（偏差 = |值 − 界限| / 界限，界限為 0 時為 0），
+         *       不會持續追求更多蛋白質或更少脂肪；兩邊都未設則不計分。
+         *     - 取分數最低的前 30%（⌈N × 30%⌉，至少 1 個，N 為整組搭配落在所有範圍內的數量）為候選帶，
+         *       以 `seed` 在帶內抽樣；候選帶只建立一次，湊不滿組數時不重算，改以 `warnings` 說明。
+         *       各搭配互不相同，組內食物不重複；單 Slot 時每個食物至多出現一次，多 Slot 時同一 Template 的各組搭配間
+         *       同一食物最多出現 2 次。
+         *     - 多 Slot 採窮舉加剪枝：每個 Slot 進入窮舉的候選最多 40 個，超過時以 `seed` 抽樣縮小（不報錯，`warnings` 會提示）；
+         *       單 Slot 不受此上限。Slot 的 `category_ids` 各自生效。
          *
          *     **回應**
          *     - 食物卡同時帶整包（`package_nutrition`）與每份（`serving_nutrition`）營養素及 `total_servings`。
-         *     - `bundles[].totals` 由後端以 Decimal 加總；`pools` 依 `template_index`＋`slot_index` 分組，其動態加總由前端負責。
-         *     - 找不到合格搭配時仍回 200，`bundles` 為空並以 `warnings` 說明。前端文案請勿承諾「現在一定買得到」。
+         *     - `bundles[].totals` 由後端以 Decimal 加總整組各食物的整包營養素；`items` 依 Slot 順序排列。
+         *     - 多個 Template 時，各 Template 的 `warnings` 會加上「Template N：」前綴。
+         *     - 沒有任何食物落在所有範圍內時仍回 200，`bundles` 為空並以 `warnings` 說明。前端文案請勿承諾「現在一定買得到」。
          *
          *     須持有 **FOOD_RECOMMENDATION** 模組（管理員免檢），不需要 FOOD_LIB 或 DIET_LOG。
          *     每個 IP 每分鐘最多 10 次，超過回 429；模組被全域停用時回 503。
@@ -4891,6 +4913,21 @@ export interface paths {
          *     可選欄位 `preferences` 用於 UI 偏好（如飲食紀錄搜尋捷徑）：
          *     - 未送 `preferences` 時，既有偏好不變。
          *     - `preferences.diet_log.search_keywords` 為**整包替換**（前端送完整有序列表）。
+         *     - `preferences.food_recommendation` 為食物推薦的「我的預設」，由使用者明確儲存，不含每日絕對值 `min`／`max`：
+         *       - 省略的欄位代表不變；明確 `null` 與未知欄位回 422。
+         *       - 清單 `exclude_allergens`、`exclude_category_ids`、`vendor_ids`、`channels` 為**整包替換**，清空請送空陣列。
+         *       - `calories`、`protein`、`fat`、`carbohydrates` 各為**整組替換**，不與既有設定逐欄合併。
+         *       - 營養素容許值是相對於前端算出的剩餘量的偏移量，`mode` 為
+         *         `target`（達標）、`max_only`（只設上限）、`unlimited`（不限制）：
+         *         - 熱量 `calories`：單位為**百分比（%，0～100，1 位小數）**，
+         *           欄位 `lower_tolerance_pct`、`upper_tolerance_pct`；
+         *           `min = 剩餘量 × (1 − lower/100)`、`max = 剩餘量 × (1 + upper/100)`。
+         *         - 蛋白質 `protein`、脂肪 `fat`、碳水 `carbohydrates`：單位為**公克（g，0～500，1 位小數）**，
+         *           欄位 `lower_tolerance_g`、`upper_tolerance_g`；
+         *           `min = 剩餘量 − lower`、`max = 剩餘量 + upper`。
+         *         - `target` 必須同時提供下限與上限；`max_only` 只可提供上限；`unlimited` 不可提供容許值。
+         *       - 清單上限：`exclude_category_ids`、`vendor_ids`、`channels` 最多 10 項；
+         *         `exclude_allergens` 上限為 `Allergen` 成員數（與推薦端點一致）。重複項目去重並保留首次順序。
          */
         patch: operations["update_me_v1_users_me_patch"];
         trace?: never;
@@ -6269,6 +6306,42 @@ export interface components {
              * @example 400
              */
             min?: (number | string) | null;
+        };
+        /**
+         * CaloriesRangePreference
+         * @description 熱量預設容許值（單位：百分比 %，相對於前端算出的剩餘量；非每日絕對值）
+         */
+        "CaloriesRangePreference-Input": {
+            /**
+             * Lower Tolerance Pct
+             * @description target 專用：可低於剩餘量的百分比（%，0～100，1 位小數）；min＝剩餘量×(1−值/100)
+             */
+            lower_tolerance_pct?: number | string | null;
+            /** @description target＝達標（下限與上限）；max_only＝只設上限；unlimited＝不限制 */
+            mode: components["schemas"]["NutrientRangeMode"];
+            /**
+             * Upper Tolerance Pct
+             * @description target／max_only 用：可高於剩餘量的百分比（%，0～100，1 位小數）；max＝剩餘量×(1+值/100)
+             */
+            upper_tolerance_pct?: number | string | null;
+        };
+        /**
+         * CaloriesRangePreference
+         * @description 熱量預設容許值（單位：百分比 %，相對於前端算出的剩餘量；非每日絕對值）
+         */
+        "CaloriesRangePreference-Output": {
+            /**
+             * Lower Tolerance Pct
+             * @description target 專用：可低於剩餘量的百分比（%，0～100，1 位小數）；min＝剩餘量×(1−值/100)
+             */
+            lower_tolerance_pct: number | null;
+            /** @description target＝達標（下限與上限）；max_only＝只設上限；unlimited＝不限制 */
+            mode: components["schemas"]["NutrientRangeMode"];
+            /**
+             * Upper Tolerance Pct
+             * @description target／max_only 用：可高於剩餘量的百分比（%，0～100，1 位小數）；max＝剩餘量×(1+值/100)
+             */
+            upper_tolerance_pct: number | null;
         };
         /**
          * CategoryBreakdownItem
@@ -8680,6 +8753,68 @@ export interface components {
              * @description 在哪些廠商買得到
              */
             vendors: components["schemas"]["FoodVendorBrief"][];
+        };
+        /** FoodRecommendationPreferences */
+        FoodRecommendationPreferences: {
+            /** @description 熱量容許值（百分比 %） */
+            calories: components["schemas"]["CaloriesRangePreference-Output"] | null;
+            /** @description 碳水容許值（公克 g） */
+            carbohydrates: components["schemas"]["MacroRangePreference-Output"] | null;
+            /**
+             * Channels
+             * @description 預設包含的 Vendor Channel 代碼
+             */
+            channels: components["schemas"]["VendorChannel"][];
+            /**
+             * Exclude Allergens
+             * @description 預設排除的過敏原代碼
+             */
+            exclude_allergens: components["schemas"]["Allergen"][];
+            /**
+             * Exclude Category Ids
+             * @description 預設排除的 Food Category id
+             */
+            exclude_category_ids: number[];
+            /** @description 脂肪容許值（公克 g） */
+            fat: components["schemas"]["MacroRangePreference-Output"] | null;
+            /** @description 蛋白質容許值（公克 g） */
+            protein: components["schemas"]["MacroRangePreference-Output"] | null;
+            /**
+             * Vendor Ids
+             * @description 預設包含的 Vendor id
+             */
+            vendor_ids: number[];
+        };
+        /** FoodRecommendationPreferencesPatch */
+        FoodRecommendationPreferencesPatch: {
+            /** @description 熱量容許值（百分比 %；整組替換，不與既有設定逐欄合併） */
+            calories?: components["schemas"]["CaloriesRangePreference-Input"];
+            /** @description 碳水容許值（公克 g；整組替換） */
+            carbohydrates?: components["schemas"]["MacroRangePreference-Input"];
+            /**
+             * Channels
+             * @description 預設包含的 Vendor Channel 代碼（整包替換，最多 10 個）
+             */
+            channels?: components["schemas"]["VendorChannel"][];
+            /**
+             * Exclude Allergens
+             * @description 預設排除的過敏原代碼（整包替換，最多 13 個）
+             */
+            exclude_allergens?: components["schemas"]["Allergen"][];
+            /**
+             * Exclude Category Ids
+             * @description 預設排除的 Food Category id（整包替換，最多 10 個）
+             */
+            exclude_category_ids?: number[];
+            /** @description 脂肪容許值（公克 g；整組替換） */
+            fat?: components["schemas"]["MacroRangePreference-Input"];
+            /** @description 蛋白質容許值（公克 g；整組替換） */
+            protein?: components["schemas"]["MacroRangePreference-Input"];
+            /**
+             * Vendor Ids
+             * @description 預設包含的 Vendor id（整包替換，最多 10 個）
+             */
+            vendor_ids?: number[];
         };
         /**
          * FoodRecommendationRequest
@@ -11217,6 +11352,42 @@ export interface components {
             min?: (number | string) | null;
         };
         /**
+         * MacroRangePreference
+         * @description 蛋白質／脂肪／碳水預設容許值（單位：公克 g，與剩餘量相加減；非每日絕對值）
+         */
+        "MacroRangePreference-Input": {
+            /**
+             * Lower Tolerance G
+             * @description target 專用：可低於剩餘量的公克數（g，0～500，1 位小數）；min＝剩餘量−值
+             */
+            lower_tolerance_g?: number | string | null;
+            /** @description target＝達標（下限與上限）；max_only＝只設上限；unlimited＝不限制 */
+            mode: components["schemas"]["NutrientRangeMode"];
+            /**
+             * Upper Tolerance G
+             * @description target／max_only 用：可高於剩餘量的公克數（g，0～500，1 位小數）；max＝剩餘量＋值
+             */
+            upper_tolerance_g?: number | string | null;
+        };
+        /**
+         * MacroRangePreference
+         * @description 蛋白質／脂肪／碳水預設容許值（單位：公克 g，與剩餘量相加減；非每日絕對值）
+         */
+        "MacroRangePreference-Output": {
+            /**
+             * Lower Tolerance G
+             * @description target 專用：可低於剩餘量的公克數（g，0～500，1 位小數）；min＝剩餘量−值
+             */
+            lower_tolerance_g: number | null;
+            /** @description target＝達標（下限與上限）；max_only＝只設上限；unlimited＝不限制 */
+            mode: components["schemas"]["NutrientRangeMode"];
+            /**
+             * Upper Tolerance G
+             * @description target／max_only 用：可高於剩餘量的公克數（g，0～500，1 位小數）；max＝剩餘量＋值
+             */
+            upper_tolerance_g: number | null;
+        };
+        /**
          * MacroRatio
          * @description 當日三大營養素熱量比例（圓餅圖用）
          */
@@ -11992,6 +12163,12 @@ export interface components {
              */
             protein: number;
         };
+        /**
+         * NutrientRangeMode
+         * @description 食物推薦營養素範圍模式（與前端 Range Mode 對應）
+         * @enum {string}
+         */
+        NutrientRangeMode: "target" | "max_only" | "unlimited";
         /**
          * NutrientRanges
          * @description [請求] Nutrient Range 集合；未設定的營養素完全不受限制
@@ -18197,6 +18374,8 @@ export interface components {
         UserPreferences: {
             /** @description 飲食紀錄模組偏好 */
             diet_log: components["schemas"]["DietLogPreferences"] | null;
+            /** @description 食物推薦預設值 */
+            food_recommendation: components["schemas"]["FoodRecommendationPreferences"] | null;
             /** @description 筆記模組偏好 */
             note: components["schemas"]["NotePreferences"] | null;
             /**
@@ -18210,6 +18389,8 @@ export interface components {
         UserPreferencesPatch: {
             /** @description 飲食紀錄模組偏好（partial） */
             diet_log?: components["schemas"]["DietLogPreferencesPatch"];
+            /** @description 食物推薦預設值（partial） */
+            food_recommendation?: components["schemas"]["FoodRecommendationPreferencesPatch"];
             /** @description 筆記模組偏好（partial） */
             note?: components["schemas"]["NotePreferencesPatch"];
         };
@@ -38395,7 +38576,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description 食物推薦結果（目前為固定範例） */
+            /** @description 食物推薦結果 */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -38427,95 +38608,20 @@ export interface operations {
                      *                 "serving_unit": "g",
                      *                 "source_label": "全家｜全家",
                      *                 "total_servings": 1
-                     *               },
-                     *               {
-                     *                 "food_id": 2,
-                     *                 "name": "無糖豆漿",
-                     *                 "package_nutrition": {
-                     *                   "calories": 140,
-                     *                   "carbohydrates": 4,
-                     *                   "fat": 7,
-                     *                   "protein": 12
-                     *                 },
-                     *                 "serving_amount": 300,
-                     *                 "serving_nutrition": {
-                     *                   "calories": 70,
-                     *                   "carbohydrates": 2,
-                     *                   "fat": 3.5,
-                     *                   "protein": 6
-                     *                 },
-                     *                 "serving_unit": "g",
-                     *                 "source_label": "全家｜全家",
-                     *                 "total_servings": 2
                      *               }
                      *             ],
                      *             "template_index": 0,
                      *             "totals": {
-                     *               "calories": 320,
-                     *               "carbohydrates": 36,
-                     *               "fat": 10.2,
-                     *               "protein": 18.5
+                     *               "calories": 180,
+                     *               "carbohydrates": 32,
+                     *               "fat": 3.2,
+                     *               "protein": 6.5
                      *             }
                      *           }
                      *         ],
-                     *         "pools": [
-                     *           {
-                     *             "items": [
-                     *               {
-                     *                 "food_id": 1,
-                     *                 "name": "鮪魚飯糰",
-                     *                 "package_nutrition": {
-                     *                   "calories": 180,
-                     *                   "carbohydrates": 32,
-                     *                   "fat": 3.2,
-                     *                   "protein": 6.5
-                     *                 },
-                     *                 "serving_amount": 120,
-                     *                 "serving_nutrition": {
-                     *                   "calories": 180,
-                     *                   "carbohydrates": 32,
-                     *                   "fat": 3.2,
-                     *                   "protein": 6.5
-                     *                 },
-                     *                 "serving_unit": "g",
-                     *                 "source_label": "全家｜全家",
-                     *                 "total_servings": 1
-                     *               }
-                     *             ],
-                     *             "slot_index": 0,
-                     *             "template_index": 0
-                     *           },
-                     *           {
-                     *             "items": [
-                     *               {
-                     *                 "food_id": 2,
-                     *                 "name": "無糖豆漿",
-                     *                 "package_nutrition": {
-                     *                   "calories": 140,
-                     *                   "carbohydrates": 4,
-                     *                   "fat": 7,
-                     *                   "protein": 12
-                     *                 },
-                     *                 "serving_amount": 300,
-                     *                 "serving_nutrition": {
-                     *                   "calories": 70,
-                     *                   "carbohydrates": 2,
-                     *                   "fat": 3.5,
-                     *                   "protein": 6
-                     *                 },
-                     *                 "serving_unit": "g",
-                     *                 "source_label": "全家｜全家",
-                     *                 "total_servings": 2
-                     *               }
-                     *             ],
-                     *             "slot_index": 1,
-                     *             "template_index": 0
-                     *           }
-                     *         ],
+                     *         "pools": [],
                      *         "seed": 1234567,
-                     *         "warnings": [
-                     *           "目前為固定範例資料，尚未依請求條件運算"
-                     *         ]
+                     *         "warnings": []
                      *       },
                      *       "message": "Success",
                      *       "result": true

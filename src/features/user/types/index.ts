@@ -1,3 +1,4 @@
+import type { components } from '@/core/types/generated/openapi'
 import type { ModuleAccessStatus as CoreModuleAccessStatus } from '@/core/types'
 
 export type BodyGoalType = 'cut' | 'maintain' | 'bulk'
@@ -31,13 +32,20 @@ export interface NotePreferences {
   tag_shortcuts?: string[]
 }
 
+export type FoodRecommendationPreferences =
+  components['schemas']['FoodRecommendationPreferences']
+export type FoodRecommendationPreferencesPatch =
+  components['schemas']['FoodRecommendationPreferencesPatch']
+
 export interface UserPreferences {
   version?: number
+  food_recommendation?: FoodRecommendationPreferences | null
   diet_log?: DietLogPreferences | null
   note?: NotePreferences | null
 }
 
 export interface UserPreferencesPatch {
+  food_recommendation?: FoodRecommendationPreferencesPatch
   diet_log?: {
     search_keywords?: string[]
   }

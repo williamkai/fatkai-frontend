@@ -4,7 +4,7 @@ import {
   DIET_SEARCH_KEYWORD_MAX_LEN,
 } from '../constants/dietSearchKeywords'
 import { NOTE_TAG_SHORTCUT_MAX, NOTE_TAG_SHORTCUT_MAX_LEN } from '../constants/noteTagShortcuts'
-import type { UserDetail, UserPreferences } from '../types'
+import type { FoodRecommendationPreferences, UserDetail, UserPreferences } from '../types'
 
 export const preferencesState = ref<UserPreferences | null>(null)
 
@@ -33,6 +33,13 @@ export function resolveDietSearchKeywords(prefs: UserPreferences | null | undefi
 /** 筆記標籤快篩沒有通用預設值，使用者未自訂時回傳空陣列（呼叫端據此隱藏快篩列）。 */
 export function resolveNoteTagShortcuts(prefs: UserPreferences | null | undefined): string[] {
   return prefs?.note?.tag_shortcuts?.filter((tag) => tag.trim()) ?? []
+}
+
+/** 食物推薦的「我的預設」；從未儲存過為 null（呼叫端沿用內建預設）。 */
+export function resolveFoodRecommendation(
+  prefs: UserPreferences | null | undefined,
+): FoodRecommendationPreferences | null {
+  return prefs?.food_recommendation ?? null
 }
 
 export function readPreferencesCache(userUuid: string): UserPreferences | null {
