@@ -29,7 +29,15 @@ const {
   toggleChannel,
   toggleExcludedCategory,
   search,
+  selection,
+  selectionSummary,
+  toggleSelected,
+  addBundleToSelection,
+  removeSelected,
+  setQuantity,
 } = useFoodRecommendation()
+
+const selectedIds = computed(() => new Set(selection.value.map((entry) => entry.card.food_id)))
 
 const hasRangeError = computed(() => Object.keys(rangeErrors.value).length > 0)
 
@@ -116,6 +124,7 @@ function templateLabel(templateIndex: number): string {
             :key="index"
             :bundle="bundle"
             :title="templateLabel(bundle.template_index)"
+            @add-bundle="addBundleToSelection(bundle.items)"
           />
         </div>
       </section>
@@ -131,12 +140,24 @@ function templateLabel(templateIndex: number): string {
                 v-for="card in pool.items"
                 :key="card.food_id"
                 :card="card"
+                selectable
+                :selected="selectedIds.has(card.food_id)"
+                @toggle="toggleSelected"
               />
             </div>
           </div>
         </div>
       </section>
     </template>
+
+    <RecommendationSelection
+      :items="selection"
+      :summary="selectionSummary"
+      @update:quantity="setQuantity"
+      @remove="removeSelected"
+    />
+
+    <RecommendationSummaryBar :summary="selectionSummary" />
 
     <footer class="space-y-1 text-center text-xs text-slate-500">
       <p>{{ AVAILABILITY_NOTICE }}</p>

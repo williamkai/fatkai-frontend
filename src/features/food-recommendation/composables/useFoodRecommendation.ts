@@ -25,13 +25,23 @@ import type {
   RangeInputs,
   RangeMode,
   RangeNutrient,
+  RecommendationFoodCard,
   RemainingAmounts,
   ResolvedTemplatePreset,
+  SelectionItem,
+  SelectionSummary,
   VendorChannel,
   VendorChannelGroup,
 } from '../types'
 import { buildFilters, groupVendorsByChannel, toggleLimited } from '../utils/filters'
 import { buildNutrientRanges, computeRange } from '../utils/range'
+import {
+  addBundleToSelection,
+  removeFromSelection,
+  setSelectionQuantity,
+  summarizeSelection,
+  toggleInSelection,
+} from '../utils/selection'
 import { resolveTemplatePresets } from '../utils/templates'
 
 export interface UseFoodRecommendationReturn {
@@ -70,6 +80,13 @@ export interface UseFoodRecommendationReturn {
   toggleChannel: (value: VendorChannel, checked: boolean) => void
   toggleExcludedCategory: (id: number, checked: boolean) => void
   search: () => Promise<void>
+  /** Selection：存食物卡快照，換批不清空；超標只提示不阻擋 */
+  selection: Ref<SelectionItem[]>
+  selectionSummary: ComputedRef<SelectionSummary>
+  toggleSelected: (card: RecommendationFoodCard) => void
+  addBundleToSelection: (cards: readonly RecommendationFoodCard[]) => void
+  removeSelected: (foodId: number) => void
+  setQuantity: (foodId: number, quantity: number) => void
 }
 
 const EMPTY_REMAINING: RemainingAmounts = {
@@ -236,6 +253,23 @@ export function useFoodRecommendation(): UseFoodRecommendationReturn {
   const builtRanges = computed(() => buildNutrientRanges(rangeInputs.value))
   const rangeErrors = computed(() => builtRanges.value.errors)
 
+  const selection = ref<SelectionItem[]>([])
+  const selectionSummary = computed(() =>
+    summarizeSelection(selection.value, builtRanges.value.ranges),
+  )
+  const toggleSelected = (card: RecommendationFoodCard): void => {
+    selection.value = toggleInSelection(selection.value, card)
+  }
+  const addBundle = (cards: readonly RecommendationFoodCard[]): void => {
+    selection.value = addBundleToSelection(selection.value, cards)
+  }
+  const removeSelected = (foodId: number): void => {
+    selection.value = removeFromSelection(selection.value, foodId)
+  }
+  const setQuantity = (foodId: number, quantity: number): void => {
+    selection.value = setSelectionQuantity(selection.value, foodId, quantity)
+  }
+
   const depletedNutrients = computed(() => {
     const flags = { calories: false, protein: false, fat: false, carbohydrates: false }
     for (const { key } of RANGE_NUTRIENTS) {
@@ -299,5 +333,11 @@ export function useFoodRecommendation(): UseFoodRecommendationReturn {
     toggleChannel,
     toggleExcludedCategory,
     search,
+    selection,
+    selectionSummary,
+    toggleSelected,
+    addBundleToSelection: addBundle,
+    removeSelected,
+    setQuantity,
   }
 }

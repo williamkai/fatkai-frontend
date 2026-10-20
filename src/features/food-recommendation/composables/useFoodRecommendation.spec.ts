@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import { DEFAULT_RECOMMENDATION_REQUEST } from '../constants'
-import { makeResult } from '../test/fixtures'
+import { makeCard, makeResult } from '../test/fixtures'
 import { useFoodRecommendation } from './useFoodRecommendation'
 
 const mocks = vi.hoisted(() => ({
@@ -333,6 +333,43 @@ describe('useFoodRecommendation', () => {
       ])
       mocks.vendors = []
       mocks.channelOptions = []
+    })
+  })
+  describe('Selection', () => {
+    it('加入、移除、改數量，摘要隨範圍即時更新，超標不阻擋', () => {
+      const {
+        selection,
+        selectionSummary,
+        toggleSelected,
+        setQuantity,
+        setRangeBound,
+        removeSelected,
+      } = useFoodRecommendation()
+      const a = makeCard(1)
+      const b = makeCard(2)
+      setRangeBound('calories', 'max', 400)
+
+      toggleSelected(a)
+      toggleSelected(b)
+      expect(selectionSummary.value.totals.calories).toBe(600)
+      expect(selectionSummary.value.nutrients.calories.gapText).toBe('超出 200kcal')
+
+      setQuantity(1, 0.5)
+      expect(selectionSummary.value.totals.calories).toBe(450)
+
+      toggleSelected(a)
+      removeSelected(2)
+      expect(selection.value).toEqual([])
+    })
+
+    it('Bundle 整組加入；換批（重新搜尋）不清空 Selection', async () => {
+      mocks.recommend.mockResolvedValue({ result: true, data: makeResult() })
+      const { selection, addBundleToSelection, search } = useFoodRecommendation()
+      addBundleToSelection([makeCard(1), makeCard(2)])
+
+      await search()
+
+      expect(selection.value.map((entry) => entry.card.food_id)).toEqual([1, 2])
     })
   })
 })
