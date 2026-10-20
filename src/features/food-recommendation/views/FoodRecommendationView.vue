@@ -7,6 +7,7 @@ const {
   result,
   request,
   isLoading,
+  isSlowSearch,
   rangeInputs,
   rangeErrors,
   depletedNutrients,
@@ -118,23 +119,31 @@ function templateLabel(templateIndex: number): string {
       </el-button>
     </div>
 
-    <template v-if="result">
-      <section v-if="result.warnings.length > 0" class="space-y-1" aria-label="提示">
-        <p
+    <section v-if="isLoading" class="space-y-3" aria-busy="true" aria-label="搜尋中">
+      <el-skeleton animated :rows="4" />
+      <p v-if="isSlowSearch" class="text-center text-sm text-slate-500" aria-live="polite">
+        搜尋條件較多，請稍候
+      </p>
+    </section>
+
+    <template v-else-if="result">
+      <section v-if="result.warnings.length > 0" class="space-y-2" aria-label="提示">
+        <el-alert
           v-for="(warning, index) in result.warnings"
           :key="index"
-          class="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800"
-        >
-          {{ warning }}
-        </p>
+          type="info"
+          :title="warning"
+          :closable="false"
+          show-icon
+        />
       </section>
 
       <section class="space-y-3" aria-label="推薦搭配">
         <h2 class="text-lg font-bold text-slate-800">推薦搭配</h2>
         <BaseEmptyState
           v-if="result.bundles.length === 0"
-          title="沒有找到符合範圍的搭配"
-          description="仍可從下方候選池自行組合"
+          title="找不到完全符合的搭配"
+          description="你可以從下方候選自己組合，或放寬範圍"
         />
         <div v-else class="grid gap-4 md:grid-cols-2">
           <RecommendationBundleCard
