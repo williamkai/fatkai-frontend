@@ -73,3 +73,8 @@ export const MAX_SELECTED_TEMPLATES = 3
 
 /** 後端 `filters` 各清單（Vendor、Channel、Category）一次最多 10 個；過敏原不受此限 */
 export const MAX_FILTER_ITEMS = 10
+
+/** Selection 數量以「包」為單位：步進 0.5、範圍 0.5～5 */
+export const SELECTION_QUANTITY_STEP = 0.5
+export const SELECTION_QUANTITY_MIN = 0.5
+export const SELECTION_QUANTITY_MAX = 5

@@ -79,3 +79,31 @@ export interface VendorChannelGroup {
   label: string
   vendors: Array<{ id: number; name: string }>
 }
+
+/** Selection 的一列：存食物卡快照（換批不受影響）與包數 */
+export interface SelectionItem {
+  card: RecommendationFoodCard
+  quantity: number
+}
+
+/** 營養素相對 Nutrient Range 的狀態：不足、在範圍內、超標、未設範圍 */
+export type NutrientStatus = 'below' | 'within' | 'above' | 'unset'
+
+export interface NutrientSummary {
+  total: number
+  status: NutrientStatus
+  /** 有範圍才有：「還差 8g」、「超出 8g」、「在範圍內」；未設範圍為 null */
+  gapText: string | null
+}
+
+export interface SelectionRowSummary {
+  foodId: number
+  quantity: number
+  subtotal: NutrientAmounts
+}
+
+export interface SelectionSummary {
+  rows: SelectionRowSummary[]
+  totals: NutrientAmounts
+  nutrients: Record<RangeNutrient, NutrientSummary>
+}
