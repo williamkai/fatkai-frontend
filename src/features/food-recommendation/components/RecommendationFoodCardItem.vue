@@ -21,7 +21,7 @@ defineProps<{
     </div>
     <RecommendationNutrients :nutrients="card.package_nutrition" />
     <p class="text-xs text-slate-500">
-      整包含 {{ card.total_servings }} 份（每份 {{ card.serving_amount }} {{ card.serving_unit }}）
+      1 包（{{ card.total_servings }} 份，每份 {{ card.serving_amount }} {{ card.serving_unit }}）
     </p>
   </div>
 </template>
