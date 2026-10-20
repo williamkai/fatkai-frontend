@@ -72,6 +72,77 @@ percentage. The backend derives BMR, TDEE, and target calories.
 
 Avoid: weight record, body indicator, health metric.
 
+### Food Recommendation
+
+Terms shared with the backend (`fatkai-api` `CONTEXT.md`); reuse these names and do
+not invent synonyms.
+
+**Food Recommendation**
+
+A stateless, read-only request that answers "which vendor Food Items should I buy
+to land inside these Nutrient Ranges". It needs a connection and never writes to a
+Diet Log.
+
+Avoid: meal plan, suggestion.
+
+**Nutrient Range**
+
+An optional lower and/or upper bound, in absolute units, on one nutrient of a whole
+Recommendation Bundle. A nutrient without a range is unconstrained.
+
+Avoid: target, tolerance (those describe how the range was derived, not the range).
+
+**Range Mode**
+
+How the UI pre-fills one nutrient's Nutrient Range from the day's remaining amount:
+`達標` (both bounds around the remaining amount), `不超過` (upper bound only), or
+`不限制` (no range). The user can still edit the resulting bounds.
+
+Avoid: goal type, tolerance mode.
+
+**Bundle Template**
+
+An ordered list of up to three Slots describing the shape of one Recommendation
+Bundle, such as one item or a staple plus a beverage. A Slot may carry a Food
+Category filter.
+
+Avoid: meal structure, role.
+
+**Recommendation Bundle**
+
+One combination of Food Items, one per Slot, whose summed Package Nutrition
+satisfies every Nutrient Range.
+
+**Recommendation Pool**
+
+The candidates returned beside the Bundles, grouped by Slot, for the user to combine
+freely. A Pool item need not satisfy any range by itself.
+
+**Package Nutrition**
+
+A Food Item's nutrition for the whole purchasable package (per-serving nutrition ×
+`total_servings`). Recommendations always speak in Package Nutrition.
+
+Avoid: per-serving nutrition (when speaking of a recommendation).
+
+**Selection**
+
+The temporary list of Food Items a user picks on the Food Recommendation page, each
+with a package quantity; the page sums its Package Nutrition live against the
+Nutrient Ranges. Lives only on that page. It is not a Basket and never writes to a
+Diet Log.
+
+Avoid: cart (and do not call it Basket, which belongs to Diet Log).
+
+**Recommendation Preference**
+
+The user's saved defaults for Food Recommendation: Range Mode tolerances and default
+filters (allergen, Category, Vendor exclusions). Written only when the user
+explicitly saves; one-off adjustments on the page are never persisted. Stored in the
+user's backend preferences.
+
+Avoid: last-used settings (nothing is remembered automatically).
+
 ### Offline & Local Storage
 
 **Cloud-Synced Module**
