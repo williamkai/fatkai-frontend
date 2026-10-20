@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, nextTick, reactive, ref } from 'vue'
 import { AppError } from '@/core/http/errors'
@@ -7,11 +7,17 @@ import {
   RATE_LIMIT_COOLDOWN_SECONDS,
   SLOW_SEARCH_HINT_MS,
 } from '../constants'
+import type { FoodRecommendationPreferences } from '@/features/user/types'
 import { makeCard, makeResult } from '../test/fixtures'
 import { useFoodRecommendation } from './useFoodRecommendation'
 
 const mocks = vi.hoisted(() => ({
   recommend: vi.fn(),
+  updateMe: vi.fn(),
+  applyPreferencesResponse: vi.fn(),
+  ensureLoaded: vi.fn(),
+  success: vi.fn(),
+  storedPreference: { value: null as FoodRecommendationPreferences | null },
   toast: vi.fn(),
   error: vi.fn(),
   hasModule: vi.fn(),
@@ -48,7 +54,21 @@ function makeDashboard(remaining: {
 }
 
 vi.mock('../api', () => ({ foodRecommendationAPI: { recommend: mocks.recommend } }))
-vi.mock('element-plus', () => ({ ElMessage: { error: mocks.error } }))
+vi.mock('element-plus', () => ({ ElMessage: { error: mocks.error, success: mocks.success } }))
+vi.mock('@/features/user/api', () => ({ userAPI: { updateMe: mocks.updateMe } }))
+vi.mock('@/features/user/composables/preferenceEditorHelpers', () => ({
+  applyPreferencesResponse: mocks.applyPreferencesResponse,
+}))
+vi.mock('@/features/user/composables/useUserPreferences', async () => {
+  const { reactive: r, toRef } = await import('vue')
+  mocks.storedPreference = r({ value: null as FoodRecommendationPreferences | null })
+  return {
+    useUserPreferences: () => ({
+      ensureLoaded: mocks.ensureLoaded,
+      foodRecommendation: toRef(mocks.storedPreference, 'value'),
+    }),
+  }
+})
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ hasModule: mocks.hasModule }) }))
 vi.mock('@/features/diet-log/composables/useDietLog', () => ({ useDietLog: mocks.useDietLog }))
 vi.mock('@/features/food-library/composables/useFoodReferenceData', () => ({
@@ -81,6 +101,10 @@ describe('useFoodRecommendation', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.hasModule.mockReturnValue(false)
+    mocks.storedPreference.value = null
+    mocks.ensureLoaded.mockResolvedValue(undefined)
+    mocks.load.mockResolvedValue(undefined)
+    mocks.applyPreferencesResponse.mockResolvedValue(undefined)
     mocks.categories = []
     mocks.isOnline.value = true
     mocks.serverStore.isServerAvailable = true
@@ -712,6 +736,153 @@ describe('useFoodRecommendation', () => {
       wrapper.unmount()
 
       expect(vi.getTimerCount()).toBe(0)
+    })
+  })
+  describe('Recommendation Preference', () => {
+    const stored: FoodRecommendationPreferences = {
+      calories: { mode: 'target', lower_tolerance_pct: 10, upper_tolerance_pct: 30 },
+      protein: { mode: 'unlimited', lower_tolerance_g: null, upper_tolerance_g: null },
+      fat: { mode: 'target', lower_tolerance_g: 3, upper_tolerance_g: 7 },
+      carbohydrates: null,
+      exclude_allergens: ['milk'],
+      exclude_category_ids: [3, 98],
+      vendor_ids: [1, 99],
+      channels: ['convenience_store'],
+    }
+
+    function mountComposable(): {
+      api: ReturnType<typeof useFoodRecommendation>
+      flush: () => Promise<void>
+    } {
+      let api!: ReturnType<typeof useFoodRecommendation>
+      mount(
+        defineComponent({
+          setup() {
+            api = useFoodRecommendation()
+            return () => null
+          },
+        }),
+      )
+      return {
+        api,
+        flush: async () => {
+          await flushPromises()
+        },
+      }
+    }
+
+    it('進頁面以儲存的預設預填模式、容許值與篩選，並移除已不存在的 Vendor／Category', async () => {
+      mocks.storedPreference.value = stored
+      mocks.categories = [{ id: 3, code: 'a' }]
+      mocks.vendors = [{ id: 1, name: 'A', channel: 'convenience_store', sort_order: 1 }]
+      mocks.hasModule.mockReturnValue(true)
+      mocks.useDietLog.mockReturnValue({
+        dashboard: ref(makeDashboard({ calories: 1000, protein: 40, fat: 50, carbs: 100 })),
+      })
+      const { api, flush } = mountComposable()
+      await flush()
+
+      expect(mocks.ensureLoaded).toHaveBeenCalled()
+      // 熱量 −10%／+30%；脂肪 −3g／+7g；蛋白質不限制；碳水無偏好沿用內建「不超過」
+      expect(api.rangeInputs.value.calories).toEqual({ mode: 'target', min: 900, max: 1300 })
+      expect(api.rangeInputs.value.fat).toEqual({ mode: 'target', min: 47, max: 57 })
+      expect(api.rangeInputs.value.protein).toEqual({ mode: 'none', min: null, max: null })
+      expect(api.rangeInputs.value.carbohydrates).toEqual({ mode: 'cap', min: null, max: 100 })
+      expect(api.filterSelection.value).toEqual({
+        excludeAllergens: ['milk'],
+        excludeCategoryIds: [3],
+        vendorIds: [1],
+        channels: ['convenience_store'],
+      })
+    })
+
+    it('沒有儲存的預設時沿用內建預設', async () => {
+      const { api, flush } = mountComposable()
+      await flush()
+
+      expect(api.rangeInputs.value.calories.mode).toBe('target')
+      expect(api.rangeInputs.value.fat.mode).toBe('cap')
+      expect(api.filterSelection.value.excludeAllergens).toEqual([])
+    })
+
+    it('儲存只送模式、容許值與篩選清單（不含 min／max），成功後有回饋並以回應為新預設', async () => {
+      const response = { profile: { preferences: { food_recommendation: stored } } }
+      mocks.updateMe.mockResolvedValue({ result: true, data: response })
+      const { api, flush } = mountComposable()
+      await flush()
+      api.setRangeMode('protein', 'none')
+      api.toggleAllergen('egg', true)
+
+      await api.savePreference()
+
+      const sent = mocks.updateMe.mock.calls[0]?.[0].preferences.food_recommendation
+      expect(sent?.protein).toEqual({ mode: 'unlimited' })
+      expect(sent?.exclude_allergens).toEqual(['egg'])
+      expect(sent?.calories).toEqual({
+        mode: 'target',
+        lower_tolerance_pct: 20,
+        upper_tolerance_pct: 20,
+      })
+      expect(JSON.stringify(sent)).not.toMatch(/"(min|max)"/)
+      expect(mocks.applyPreferencesResponse).toHaveBeenCalledWith(response)
+      expect(mocks.success).toHaveBeenCalled()
+      expect(api.isSavingPreference.value).toBe(false)
+      expect(api.rangeInputs.value.protein.mode).toBe('none')
+    })
+
+    it('臨時調整（改範圍、篩選）不會呼叫儲存', async () => {
+      const { api, flush } = mountComposable()
+      await flush()
+
+      api.setRangeBound('calories', 'min', 500)
+      api.setRangeMode('fat', 'none')
+      api.toggleVendor(1, true)
+
+      expect(mocks.updateMe).not.toHaveBeenCalled()
+    })
+
+    it('儲存失敗時顯示錯誤、不顯示成功並結束儲存中', async () => {
+      mocks.updateMe.mockRejectedValue(new Error('boom'))
+      const { api, flush } = mountComposable()
+      await flush()
+
+      await api.savePreference()
+
+      expect(mocks.toast).toHaveBeenCalledWith(expect.any(Error), '儲存預設失敗')
+      expect(mocks.success).not.toHaveBeenCalled()
+      expect(api.isSavingPreference.value).toBe(false)
+    })
+
+    it('後端回 result=false 時顯示後端訊息', async () => {
+      mocks.updateMe.mockResolvedValue({ result: false, message: '不行', data: null })
+      const { api } = mountComposable()
+
+      await api.savePreference()
+
+      expect(mocks.error).toHaveBeenCalledWith('不行')
+      expect(mocks.success).not.toHaveBeenCalled()
+    })
+
+    it('離線時不能儲存（按鈕停用、不送請求），但仍以快取的預設預填', async () => {
+      mocks.storedPreference.value = stored
+      mocks.isOnline.value = false
+      const { api, flush } = mountComposable()
+      await flush()
+
+      expect(api.canSavePreference.value).toBe(false)
+      await api.savePreference()
+
+      expect(mocks.updateMe).not.toHaveBeenCalled()
+      expect(api.rangeInputs.value.protein.mode).toBe('none')
+    })
+
+    it('範圍有驗證錯誤時不能儲存', async () => {
+      const { api, flush } = mountComposable()
+      await flush()
+      api.setRangeBound('calories', 'min', 900)
+      api.setRangeBound('calories', 'max', 100)
+
+      expect(api.canSavePreference.value).toBe(false)
     })
   })
 })

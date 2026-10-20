@@ -1,6 +1,7 @@
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 
 import { userAPI } from '../api'
+import type { FoodRecommendationPreferences } from '../types'
 import {
   applyUserDetailToAuthStore,
   refreshTokenIfSessionDriftedOnUserDetail,
@@ -10,6 +11,7 @@ import {
   hasPreferencesSession,
   preferencesState,
   resolveDietSearchKeywords,
+  resolveFoodRecommendation,
   resolveNoteTagShortcuts,
   syncFromUserDetail,
   tryLoadPreferencesFromCache,
@@ -18,6 +20,7 @@ import {
 export interface UseUserPreferencesReturn {
   dietSearchKeywords: ComputedRef<string[]>
   noteTagShortcuts: ComputedRef<string[]>
+  foodRecommendation: ComputedRef<FoodRecommendationPreferences | null>
   isLoading: Ref<boolean>
   ensureLoaded: () => Promise<void>
 }
@@ -27,6 +30,8 @@ export function useUserPreferences(): UseUserPreferencesReturn {
 
   const dietSearchKeywords = computed(() => resolveDietSearchKeywords(preferencesState.value))
   const noteTagShortcuts = computed(() => resolveNoteTagShortcuts(preferencesState.value))
+
+  const foodRecommendation = computed(() => resolveFoodRecommendation(preferencesState.value))
 
   const ensureLoaded = async (): Promise<void> => {
     const authStore = useAuthStore()
@@ -56,6 +61,7 @@ export function useUserPreferences(): UseUserPreferencesReturn {
   return {
     dietSearchKeywords,
     noteTagShortcuts,
+    foodRecommendation,
     isLoading,
     ensureLoaded,
   }

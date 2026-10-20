@@ -8,6 +8,9 @@ import { SystemModuleCode } from '@/core/types'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { useDietLog } from '@/features/diet-log/composables/useDietLog'
 import { useFoodReferenceData } from '@/features/food-library/composables/useFoodReferenceData'
+import { applyPreferencesResponse } from '@/features/user/composables/preferenceEditorHelpers'
+import { useUserPreferences } from '@/features/user/composables/useUserPreferences'
+import { userAPI } from '@/features/user/api'
 import { useAuthStore } from '@/stores/auth'
 import { useServerAvailabilityStore } from '@/stores/serverAvailability'
 import { foodRecommendationAPI } from '../api'
@@ -16,7 +19,6 @@ import {
   DEFAULT_TEMPLATE_KEYS,
   MAX_FILTER_ITEMS,
   MAX_SELECTED_TEMPLATES,
-  RANGE_DEFAULTS,
   RATE_LIMIT_COOLDOWN_SECONDS,
   RANGE_NUTRIENTS,
   SLOW_SEARCH_HINT_MS,
@@ -27,9 +29,11 @@ import type {
   FilterSelection,
   FoodRecommendationRequest,
   FoodRecommendationResult,
+  RangeDefaults,
   RangeInputs,
   RangeMode,
   RangeNutrient,
+  RangeTolerance,
   RecommendationFoodCard,
   RecommendationHistory,
   RemainingAmounts,
@@ -49,6 +53,13 @@ import {
   pushHistory,
 } from '../utils/history'
 import { buildFilters, groupVendorsByChannel, toggleLimited } from '../utils/filters'
+import {
+  buildPreferencePatch,
+  filterSelectionFromPreference,
+  pruneFilterSelection,
+  resolveRangeDefaults,
+  toleranceFor,
+} from '../utils/preferences'
 import { buildNutrientRanges, computeRange } from '../utils/range'
 import {
   addBundleToSelection,
@@ -90,6 +101,11 @@ export interface UseFoodRecommendationReturn {
   /** 已勾滿上限，其餘未勾選項目應禁用 */
   isTemplateLimitReached: ComputedRef<boolean>
   toggleTemplate: (key: string, checked: boolean) => void
+  /** 儲存為我的預設：只存 Range Mode、容許值與篩選清單，不存 min／max；需連線 */
+  savePreference: () => Promise<void>
+  isSavingPreference: Ref<boolean>
+  /** 離線、儲存中或範圍有驗證錯誤時為 false，畫面據此停用「儲存為我的預設」 */
+  canSavePreference: ComputedRef<boolean>
   /** 過敏原（排除）、Vendor（只包含）、Channel（只包含）、Category（排除）的勾選 */
   filterSelection: Ref<FilterSelection>
   allergenOptions: Ref<FoodOptionItem[]>
@@ -131,12 +147,12 @@ const EMPTY_REMAINING: RemainingAmounts = {
   carbohydrates: null,
 }
 
-function createInitialInputs(): RangeInputs {
+function createInitialInputs(defaults: RangeDefaults): RangeInputs {
   return {
-    calories: { mode: RANGE_DEFAULTS.calories.mode, min: null, max: null },
-    protein: { mode: RANGE_DEFAULTS.protein.mode, min: null, max: null },
-    fat: { mode: RANGE_DEFAULTS.fat.mode, min: null, max: null },
-    carbohydrates: { mode: RANGE_DEFAULTS.carbohydrates.mode, min: null, max: null },
+    calories: { mode: defaults.calories.mode, min: null, max: null },
+    protein: { mode: defaults.protein.mode, min: null, max: null },
+    fat: { mode: defaults.fat.mode, min: null, max: null },
+    carbohydrates: { mode: defaults.carbohydrates.mode, min: null, max: null },
   }
 }
 
@@ -196,7 +212,13 @@ export function useFoodRecommendation(): UseFoodRecommendationReturn {
     }
   })
 
-  const rangeInputs = ref<RangeInputs>(createInitialInputs())
+  // 有儲存的「我的預設」時以它為準；沒有（或尚未載入）時是內建預設
+  const userPreferences = useUserPreferences()
+  const rangeDefaults = ref<RangeDefaults>(resolveRangeDefaults(null))
+  const toleranceOf = (nutrient: RangeNutrient, mode: RangeMode): RangeTolerance =>
+    toleranceFor(rangeDefaults.value, nutrient, mode)
+
+  const rangeInputs = ref<RangeInputs>(createInitialInputs(rangeDefaults.value))
   // 使用者手改過 min／max 的營養素，剩餘量更新時不再覆蓋
   const editedNutrients = new Set<RangeNutrient>()
 
@@ -205,7 +227,7 @@ export function useFoodRecommendation(): UseFoodRecommendationReturn {
     const { min, max } = computeRange(
       remaining.value[nutrient],
       input.mode,
-      RANGE_DEFAULTS[nutrient].tolerance,
+      toleranceOf(nutrient, input.mode),
     )
     input.min = min
     input.max = max
@@ -316,7 +338,29 @@ export function useFoodRecommendation(): UseFoodRecommendationReturn {
     )
   }
 
-  onMounted(() => reference.load())
+  const applyStoredPreference = (): void => {
+    const stored = userPreferences.foodRecommendation.value
+    if (!stored) return
+    rangeDefaults.value = resolveRangeDefaults(stored)
+    for (const { key } of RANGE_NUTRIENTS) {
+      rangeInputs.value[key].mode = rangeDefaults.value[key].mode
+      editedNutrients.delete(key)
+      prefill(key)
+    }
+    filterSelection.value = filterSelectionFromPreference(stored)
+  }
+
+  // 偏好讀取走既有偏好快取（離線可讀）；Vendor／Category 等參考資料到齊後，再移除預設裡已不存在的項目
+  onMounted(async () => {
+    const referenceLoading = reference.load()
+    await userPreferences.ensureLoaded()
+    applyStoredPreference()
+    await referenceLoading
+    filterSelection.value = pruneFilterSelection(filterSelection.value, {
+      vendorIds: reference.vendors.value.map(({ id }) => id),
+      categoryIds: reference.categories.value.map(({ id }) => id),
+    })
+  })
 
   const builtRanges = computed(() => buildNutrientRanges(rangeInputs.value))
   const rangeErrors = computed(() => builtRanges.value.errors)
@@ -408,6 +452,46 @@ export function useFoodRecommendation(): UseFoodRecommendationReturn {
     }
   }
 
+  const isSavingPreference = ref(false)
+  const canSavePreference = computed(
+    () =>
+      !isOffline.value && !isSavingPreference.value && Object.keys(rangeErrors.value).length === 0,
+  )
+
+  const savePreference = async (): Promise<void> => {
+    if (!canSavePreference.value) return
+    isSavingPreference.value = true
+    try {
+      const tolerances = {} as Record<RangeNutrient, RangeTolerance>
+      for (const { key } of RANGE_NUTRIENTS) {
+        tolerances[key] = toleranceOf(key, rangeInputs.value[key].mode)
+      }
+      const res = await userAPI.updateMe({
+        preferences: {
+          food_recommendation: buildPreferencePatch({
+            inputs: rangeInputs.value,
+            filters: filterSelection.value,
+            remaining: remaining.value,
+            edited: editedNutrients,
+            tolerances,
+          }),
+        },
+      })
+      if (!res.result || !res.data) {
+        ElMessage.error(res.message || '儲存預設失敗')
+        return
+      }
+      await applyPreferencesResponse(res.data)
+      rangeDefaults.value = resolveRangeDefaults(res.data.profile?.preferences?.food_recommendation)
+      editedNutrients.clear()
+      ElMessage.success('已儲存為你的預設')
+    } catch (error) {
+      showComposableApiErrorToast(error, '儲存預設失敗')
+    } finally {
+      isSavingPreference.value = false
+    }
+  }
+
   const search = async (): Promise<void> => {
     if (Object.keys(rangeErrors.value).length > 0) return
     if (selectedTemplateKeys.value.length === 0) return
@@ -444,6 +528,9 @@ export function useFoodRecommendation(): UseFoodRecommendationReturn {
     selectedTemplateKeys,
     isTemplateLimitReached,
     toggleTemplate,
+    savePreference,
+    isSavingPreference,
+    canSavePreference,
     filterSelection,
     allergenOptions: reference.allergenOptions,
     channelOptions: reference.channelOptions,

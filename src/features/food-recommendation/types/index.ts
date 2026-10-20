@@ -119,3 +119,9 @@ export interface RecommendationHistory {
   entries: HistoryEntry[]
   index: number
 }
+
+export type FoodRecommendationPreferences = Schemas['FoodRecommendationPreferences']
+export type FoodRecommendationPreferencesPatch = Schemas['FoodRecommendationPreferencesPatch']
+
+/** 四個營養素的預設 Range Mode 與容許值（內建預設，或被「我的預設」覆蓋後的結果） */
+export type RangeDefaults = Record<RangeNutrient, RangeDefault>

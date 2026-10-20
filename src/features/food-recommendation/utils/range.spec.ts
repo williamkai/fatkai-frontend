@@ -39,8 +39,15 @@ describe('computeRange', () => {
       name: '不超過：只有 max',
       remaining: 30,
       mode: 'cap',
-      tolerance: protein,
+      tolerance: { unit: 'absolute', below: 0, above: 0 },
       expected: { min: null, max: 30, isDepleted: false },
+    },
+    {
+      name: '不超過＋上限容許值（我的預設）：剩餘 30g、+5g → max 35',
+      remaining: 30,
+      mode: 'cap',
+      tolerance: { unit: 'absolute', below: 0, above: 5 },
+      expected: { min: null, max: 35, isDepleted: false },
     },
     {
       name: '不限制：兩端皆省略',
@@ -67,7 +74,7 @@ describe('computeRange', () => {
       name: '不超過：剩餘量為負 → max 夾 0',
       remaining: -10,
       mode: 'cap',
-      tolerance: protein,
+      tolerance: { unit: 'absolute', below: 0, above: 0 },
       expected: { min: null, max: 0, isDepleted: true },
     },
     {

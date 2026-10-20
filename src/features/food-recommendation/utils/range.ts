@@ -27,10 +27,10 @@ export function computeRange(
 
   const isDepleted = remaining <= 0
   const base = Math.max(remaining, 0)
-  if (mode === 'cap') return { min: null, max: Math.round(base), isDepleted }
+  const above = tolerance.unit === 'percent' ? base * tolerance.above : tolerance.above
+  if (mode === 'cap') return { min: null, max: Math.round(base + above), isDepleted }
 
   const below = tolerance.unit === 'percent' ? base * tolerance.below : tolerance.below
-  const above = tolerance.unit === 'percent' ? base * tolerance.above : tolerance.above
   return {
     min: Math.max(Math.round(base - below), 0),
     max: Math.round(base + above),
