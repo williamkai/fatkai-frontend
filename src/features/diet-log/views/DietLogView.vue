@@ -46,6 +46,8 @@ const {
   onSuccess: fetchDietData,
 })
 
+const { canRecommend } = useFoodRecommendationEntry()
+
 const MEAL_ORDER: MealType[] = [
   MEAL_TYPE.BREAKFAST,
   MEAL_TYPE.LUNCH,
@@ -98,6 +100,16 @@ const handleUpdate = async (id: number, servingCount: number) => {
       >
         {{ isSyncing ? '同步中…' : '立即同步' }}
       </button>
+    </div>
+
+    <div v-if="canRecommend" class="flex justify-end">
+      <RouterLink
+        to="/food-recommendation"
+        data-test="food-recommendation-entry"
+        class="rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white hover:bg-blue-700"
+      >
+        幫我推薦
+      </RouterLink>
     </div>
 
     <DietLogSummary v-model="selectedDate" :dashboard="dashboard" :loading="loading" />
