@@ -313,6 +313,7 @@
     "refreshTokenIfSessionDriftedOnUserDetail": true,
     "resolveComponent": true,
     "resolveDietSearchKeywords": true,
+    "resolveFoodRecommendation": true,
     "resolveGuideTarget": true,
     "resolveNoteTagShortcuts": true,
     "setActivePinia": true,
