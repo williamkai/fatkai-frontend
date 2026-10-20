@@ -60,3 +60,22 @@ export interface ResolvedTemplatePreset {
   label: string
   template: Schemas['BundleTemplate']
 }
+
+export type RecommendationFilters = Schemas['RecommendationFilters']
+export type Allergen = Schemas['Allergen']
+export type VendorChannel = Schemas['VendorChannel']
+
+/** 篩選區的勾選狀態；過敏原、Category 為排除，Vendor、Channel 為只包含 */
+export interface FilterSelection {
+  excludeAllergens: Allergen[]
+  vendorIds: number[]
+  channels: VendorChannel[]
+  excludeCategoryIds: number[]
+}
+
+/** Vendor 選單的一個 Channel 分組 */
+export interface VendorChannelGroup {
+  channel: string
+  label: string
+  vendors: Array<{ id: number; name: string }>
+}

@@ -11,6 +11,8 @@ const mocks = vi.hoisted(() => ({
   hasModule: vi.fn(),
   useDietLog: vi.fn(),
   categories: [] as Array<{ id: number; code: string }>,
+  vendors: [] as Array<{ id: number; name: string; channel: string; sort_order: number }>,
+  channelOptions: [] as Array<{ value: string; label: string }>,
   load: vi.fn(),
 }))
 
@@ -42,7 +44,13 @@ vi.mock('element-plus', () => ({ ElMessage: { error: mocks.error } }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ hasModule: mocks.hasModule }) }))
 vi.mock('@/features/diet-log/composables/useDietLog', () => ({ useDietLog: mocks.useDietLog }))
 vi.mock('@/features/food-library/composables/useFoodReferenceData', () => ({
-  useFoodReferenceData: () => ({ categories: ref(mocks.categories), load: mocks.load }),
+  useFoodReferenceData: () => ({
+    categories: ref(mocks.categories),
+    vendors: ref(mocks.vendors),
+    channelOptions: ref(mocks.channelOptions),
+    allergenOptions: ref([]),
+    load: mocks.load,
+  }),
 }))
 vi.mock('@/core/ui/appErrorFeedback', () => ({ showComposableApiErrorToast: mocks.toast }))
 
@@ -254,6 +262,77 @@ describe('useFoodRecommendation', () => {
       await search()
 
       expect(mocks.recommend).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('篩選區', () => {
+    beforeEach(() => {
+      mocks.recommend.mockResolvedValue({ result: true, data: makeResult() })
+    })
+
+    it('沒勾任何篩選時請求不帶 filters', async () => {
+      const { search } = useFoodRecommendation()
+      await search()
+      expect(mocks.recommend.mock.calls[0]?.[0].filters).toBeUndefined()
+    })
+
+    it('四組篩選對應到後端欄位：過敏原與 Category 排除、Vendor 與 Channel 只包含', async () => {
+      const rec = useFoodRecommendation()
+      rec.toggleAllergen('milk', true)
+      rec.toggleVendor(3, true)
+      rec.toggleChannel('supermarket', true)
+      rec.toggleExcludedCategory(9, true)
+
+      await rec.search()
+
+      expect(mocks.recommend.mock.calls[0]?.[0].filters).toEqual({
+        exclude_allergens: ['milk'],
+        vendor_ids: [3],
+        channels: ['supermarket'],
+        exclude_category_ids: [9],
+      })
+    })
+
+    it('Vendor、Channel、Category 各自上限 10，選滿後不再新增；過敏原不受限', () => {
+      const rec = useFoodRecommendation()
+      for (let i = 1; i <= 12; i++) {
+        rec.toggleVendor(i, true)
+        rec.toggleExcludedCategory(i, true)
+      }
+      const channels = ['convenience_store', 'supermarket', 'restaurant', 'street_food'] as const
+      channels.forEach((c) => rec.toggleChannel(c, true))
+      const allergens = [
+        'milk',
+        'egg',
+        'gluten',
+        'soy',
+        'sesame',
+        'nut_seed',
+        'peanut',
+        'fish',
+      ] as const
+      allergens.forEach((a) => rec.toggleAllergen(a, true))
+
+      expect(rec.filterSelection.value.vendorIds).toHaveLength(10)
+      expect(rec.isVendorLimitReached.value).toBe(true)
+      expect(rec.filterSelection.value.excludeCategoryIds).toHaveLength(10)
+      expect(rec.isCategoryLimitReached.value).toBe(true)
+      expect(rec.isChannelLimitReached.value).toBe(false)
+      expect(rec.filterSelection.value.excludeAllergens).toHaveLength(8)
+
+      rec.toggleVendor(1, false)
+      expect(rec.isVendorLimitReached.value).toBe(false)
+    })
+
+    it('Vendor 依 Channel 分組', () => {
+      mocks.channelOptions = [{ value: 'convenience_store', label: '便利商店' }]
+      mocks.vendors = [{ id: 1, name: '全家', channel: 'convenience_store', sort_order: 1 }]
+      const { vendorGroups } = useFoodRecommendation()
+      expect(vendorGroups.value).toEqual([
+        { channel: 'convenience_store', label: '便利商店', vendors: [{ id: 1, name: '全家' }] },
+      ])
+      mocks.vendors = []
+      mocks.channelOptions = []
     })
   })
 })
