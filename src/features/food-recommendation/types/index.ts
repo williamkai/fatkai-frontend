@@ -46,3 +46,17 @@ export type RangeInputs = Record<RangeNutrient, RangeInput>
 
 /** 四個營養素的剩餘量；`null` 代表沒有目標資料 */
 export type RemainingAmounts = Record<RangeNutrient, number | null>
+
+/** Template 預設選項的定義：每個 Slot 以 Food Category `code` 群組表示，空陣列代表該位置不限分類 */
+export interface TemplatePresetDefinition {
+  key: string
+  label: string
+  slots: ReadonlyArray<ReadonlyArray<string>>
+}
+
+/** 已解析成 Category `id`、可直接送後端的預設選項 */
+export interface ResolvedTemplatePreset {
+  key: string
+  label: string
+  template: Schemas['BundleTemplate']
+}

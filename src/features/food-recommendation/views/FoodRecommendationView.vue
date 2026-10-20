@@ -12,6 +12,10 @@ const {
   depletedNutrients,
   setRangeMode,
   setRangeBound,
+  templatePresets,
+  selectedTemplateKeys,
+  isTemplateLimitReached,
+  toggleTemplate,
   search,
 } = useFoodRecommendation()
 
@@ -43,11 +47,18 @@ function templateLabel(templateIndex: number): string {
       @update:bound="setRangeBound"
     />
 
+    <RecommendationTemplatePicker
+      :presets="templatePresets"
+      :selected-keys="selectedTemplateKeys"
+      :limit-reached="isTemplateLimitReached"
+      @toggle="toggleTemplate"
+    />
+
     <div class="flex justify-center">
       <el-button
         type="primary"
         :loading="isLoading"
-        :disabled="isLoading || hasRangeError"
+        :disabled="isLoading || hasRangeError || selectedTemplateKeys.length === 0"
         @click="search"
       >
         搜尋搭配
