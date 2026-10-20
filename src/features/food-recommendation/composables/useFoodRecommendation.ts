@@ -15,6 +15,7 @@ import {
   MAX_SELECTED_TEMPLATES,
   RANGE_DEFAULTS,
   RANGE_NUTRIENTS,
+  SLOW_SEARCH_HINT_MS,
   TEMPLATE_PRESETS,
 } from '../constants'
 import type {
@@ -60,6 +61,8 @@ export interface UseFoodRecommendationReturn {
   /** 產生 result 的那次請求，畫面用它對應 template_index */
   request: Ref<FoodRecommendationRequest>
   isLoading: Ref<boolean>
+  /** 搜尋超過 3 秒仍未回應，畫面補「搜尋條件較多，請稍候」 */
+  isSlowSearch: Ref<boolean>
   /** 四個營養素目前的 Range Mode 與可編輯的 min／max */
   rangeInputs: Ref<RangeInputs>
   /** 下限大於上限等前端驗證錯誤；非空時 `search` 不會送出請求 */
@@ -129,6 +132,14 @@ export function useFoodRecommendation(): UseFoodRecommendationReturn {
   const result = ref<FoodRecommendationResult | null>(null)
   const request = ref<FoodRecommendationRequest>(DEFAULT_RECOMMENDATION_REQUEST)
   const isLoading = ref(false)
+  const isSlowSearch = ref(false)
+  let slowTimer: ReturnType<typeof setTimeout> | null = null
+  const clearSlowTimer = (): void => {
+    if (slowTimer) clearTimeout(slowTimer)
+    slowTimer = null
+    isSlowSearch.value = false
+  }
+  onUnmounted(clearSlowTimer)
 
   // 沒有 DIET_LOG（或缺 BODY_METRIC，後端 dashboard 兩者皆要求）就不呼叫，剩餘量維持空白由使用者手填
   const authStore = useAuthStore()
@@ -335,6 +346,7 @@ export function useFoodRecommendation(): UseFoodRecommendationReturn {
   const fetchBatch = async (body: FoodRecommendationRequest): Promise<void> => {
     if (isLoading.value) return
     isLoading.value = true
+    slowTimer = setTimeout(() => (isSlowSearch.value = true), SLOW_SEARCH_HINT_MS)
     try {
       const res = await foodRecommendationAPI.recommend(body)
       if (!res.result || !res.data) {
@@ -346,6 +358,7 @@ export function useFoodRecommendation(): UseFoodRecommendationReturn {
     } catch (error) {
       showComposableApiErrorToast(error, '搜尋搭配失敗')
     } finally {
+      clearSlowTimer()
       isLoading.value = false
     }
   }
@@ -372,6 +385,7 @@ export function useFoodRecommendation(): UseFoodRecommendationReturn {
     result,
     request,
     isLoading,
+    isSlowSearch,
     rangeInputs,
     rangeErrors,
     depletedNutrients,

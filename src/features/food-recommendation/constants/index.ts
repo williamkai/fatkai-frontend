@@ -81,3 +81,9 @@ export const SELECTION_QUANTITY_MAX = 5
 
 /** 歷史堆疊最多保存的批數，超過丟最舊的 */
 export const MAX_HISTORY_ENTRIES = 10
+
+/** 搜尋超過此時間補「搜尋條件較多，請稍候」 */
+export const SLOW_SEARCH_HINT_MS = 3000
+
+/** 推薦請求的單次 timeout（request 預設 10 秒不夠，搜尋條件多時較久） */
+export const RECOMMEND_TIMEOUT_MS = 20000

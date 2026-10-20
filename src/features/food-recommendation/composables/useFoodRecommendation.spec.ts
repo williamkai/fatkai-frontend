@@ -1,6 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { nextTick, ref } from 'vue'
-import { DEFAULT_RECOMMENDATION_REQUEST } from '../constants'
+import { mount } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { defineComponent, nextTick, ref } from 'vue'
+import { DEFAULT_RECOMMENDATION_REQUEST, SLOW_SEARCH_HINT_MS } from '../constants'
 import { makeCard, makeResult } from '../test/fixtures'
 import { useFoodRecommendation } from './useFoodRecommendation'
 
@@ -462,6 +463,114 @@ describe('useFoodRecommendation', () => {
 
       expect(rec.result.value?.seed).toBe(1)
       expect(rec.canGoPrevious.value).toBe(false)
+    })
+  })
+
+  describe('載入與結果狀態', () => {
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('搜尋超過 3 秒才標記 isSlowSearch，結束後復原', async () => {
+      vi.useFakeTimers()
+      let resolve: (value: unknown) => void = () => {}
+      mocks.recommend.mockReturnValue(new Promise((r) => (resolve = r)))
+      const { isSlowSearch, search } = useFoodRecommendation()
+
+      const pending = search()
+      await vi.advanceTimersByTimeAsync(SLOW_SEARCH_HINT_MS - 1)
+      expect(isSlowSearch.value).toBe(false)
+      await vi.advanceTimersByTimeAsync(1)
+      expect(isSlowSearch.value).toBe(true)
+
+      resolve({ result: true, data: makeResult() })
+      await pending
+      expect(isSlowSearch.value).toBe(false)
+    })
+
+    it('3 秒內完成時不會留下計時器', async () => {
+      vi.useFakeTimers()
+      mocks.recommend.mockResolvedValue({ result: true, data: makeResult() })
+      const { isSlowSearch, search } = useFoodRecommendation()
+
+      await search()
+
+      expect(vi.getTimerCount()).toBe(0)
+      expect(isSlowSearch.value).toBe(false)
+    })
+
+    it('請求失敗時也清除計時器', async () => {
+      vi.useFakeTimers()
+      mocks.recommend.mockRejectedValue(new Error('boom'))
+      const { isSlowSearch, search } = useFoodRecommendation()
+
+      await search()
+
+      expect(vi.getTimerCount()).toBe(0)
+      expect(isSlowSearch.value).toBe(false)
+    })
+
+    it('換一批同樣不會並發，且同樣顯示慢速提示', async () => {
+      vi.useFakeTimers()
+      mocks.recommend.mockResolvedValueOnce({ result: true, data: makeResult() })
+      const rec = useFoodRecommendation()
+      await rec.search()
+      let resolve: (value: unknown) => void = () => {}
+      mocks.recommend.mockReturnValue(new Promise((r) => (resolve = r)))
+
+      const pending = rec.shuffle()
+      await rec.shuffle()
+      await vi.advanceTimersByTimeAsync(SLOW_SEARCH_HINT_MS)
+      expect(rec.isSlowSearch.value).toBe(true)
+      resolve({ result: true, data: makeResult() })
+      await pending
+
+      expect(mocks.recommend).toHaveBeenCalledTimes(2)
+    })
+
+    it('搜尋失敗時維持目前批次與歷史', async () => {
+      mocks.recommend.mockResolvedValueOnce({ result: true, data: makeResult() })
+      const rec = useFoodRecommendation()
+      await rec.search()
+      const before = rec.result.value
+      mocks.recommend.mockResolvedValueOnce({ result: false, message: '失敗', data: null })
+      await rec.search()
+
+      expect(rec.result.value).toStrictEqual(before)
+      expect(rec.historyPosition.value).toEqual({ current: 1, total: 1 })
+    })
+
+    it('200 但 bundles 為空時仍保存結果與 Pool，warnings 原樣保留', async () => {
+      const base = makeResult()
+      const data = { ...base, bundles: [], warnings: ['搜尋已截斷'] }
+      mocks.recommend.mockResolvedValue({ result: true, data })
+      const { result, search } = useFoodRecommendation()
+
+      await search()
+
+      expect(result.value?.bundles).toEqual([])
+      expect(result.value?.pools).toEqual(base.pools)
+      expect(result.value?.warnings).toEqual(['搜尋已截斷'])
+    })
+
+    it('卸載時清除進行中的計時器', async () => {
+      vi.useFakeTimers()
+      mocks.recommend.mockReturnValue(new Promise(() => {}))
+      let search: () => Promise<void> = async () => {}
+      const wrapper = mount(
+        defineComponent({
+          setup() {
+            search = useFoodRecommendation().search
+            return () => null
+          },
+        }),
+      )
+
+      void search()
+      expect(vi.getTimerCount()).toBe(1)
+      wrapper.unmount()
+
+      expect(vi.getTimerCount()).toBe(0)
     })
   })
 })
