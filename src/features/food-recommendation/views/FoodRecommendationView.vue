@@ -29,6 +29,13 @@ const {
   toggleChannel,
   toggleExcludedCategory,
   search,
+  shuffle,
+  goPrevious,
+  goNext,
+  canShuffle,
+  canGoPrevious,
+  canGoNext,
+  historyPosition,
   selection,
   selectionSummary,
   toggleSelected,
@@ -97,6 +104,17 @@ function templateLabel(templateIndex: number): string {
         @click="search"
       >
         搜尋搭配
+      </el-button>
+    </div>
+
+    <div v-if="canShuffle" class="flex items-center justify-center gap-2">
+      <el-button :disabled="isLoading || !canGoPrevious" @click="goPrevious">上一批</el-button>
+      <span class="text-sm text-slate-500" aria-live="polite">
+        第 {{ historyPosition.current }} / {{ historyPosition.total }} 批
+      </span>
+      <el-button :disabled="isLoading || !canGoNext" @click="goNext">下一批</el-button>
+      <el-button type="primary" plain :loading="isLoading" :disabled="isLoading" @click="shuffle">
+        換一批
       </el-button>
     </div>
 

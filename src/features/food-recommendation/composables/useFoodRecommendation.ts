@@ -26,6 +26,7 @@ import type {
   RangeMode,
   RangeNutrient,
   RecommendationFoodCard,
+  RecommendationHistory,
   RemainingAmounts,
   ResolvedTemplatePreset,
   SelectionItem,
@@ -33,6 +34,15 @@ import type {
   VendorChannel,
   VendorChannelGroup,
 } from '../types'
+import {
+  canGoNext as historyCanGoNext,
+  canGoPrevious as historyCanGoPrevious,
+  createHistory,
+  currentEntry,
+  goNext as historyGoNext,
+  goPrevious as historyGoPrevious,
+  pushHistory,
+} from '../utils/history'
 import { buildFilters, groupVendorsByChannel, toggleLimited } from '../utils/filters'
 import { buildNutrientRanges, computeRange } from '../utils/range'
 import {
@@ -80,6 +90,16 @@ export interface UseFoodRecommendationReturn {
   toggleChannel: (value: VendorChannel, checked: boolean) => void
   toggleExcludedCategory: (id: number, checked: boolean) => void
   search: () => Promise<void>
+  /** 換一批：沿用目前批次的請求且不帶 seed，由後端產生新的；新批次推入歷史 */
+  shuffle: () => Promise<void>
+  /** 上一批／下一批只取記憶體快取，不重打 API */
+  goPrevious: () => void
+  goNext: () => void
+  canShuffle: ComputedRef<boolean>
+  canGoPrevious: ComputedRef<boolean>
+  canGoNext: ComputedRef<boolean>
+  /** 目前批次在歷史中的位置（從 1 起算）與總批數，無歷史時皆為 0 */
+  historyPosition: ComputedRef<{ current: number; total: number }>
   /** Selection：存食物卡快照，換批不清空；超標只提示不阻擋 */
   selection: Ref<SelectionItem[]>
   selectionSummary: ComputedRef<SelectionSummary>
@@ -279,32 +299,73 @@ export function useFoodRecommendation(): UseFoodRecommendationReturn {
     return flags
   })
 
-  const search = async (): Promise<void> => {
+  // 歷史堆疊只存記憶體；seed 由後端產生並隨 result 保存，前端不自己產生
+  const history = ref<RecommendationHistory>(createHistory())
+  const showCurrent = (): void => {
+    const entry = currentEntry(history.value)
+    if (!entry) return
+    request.value = entry.request
+    result.value = entry.result
+  }
+  const canGoPrevious = computed(() => historyCanGoPrevious(history.value))
+  const canGoNext = computed(() => historyCanGoNext(history.value))
+  const canShuffle = computed(() => currentEntry(history.value) !== null)
+  const historyPosition = computed(() => ({
+    current: history.value.index + 1,
+    total: history.value.entries.length,
+  }))
+  const goPrevious = (): void => {
+    history.value = historyGoPrevious(history.value)
+    showCurrent()
+  }
+  const goNext = (): void => {
+    history.value = historyGoNext(history.value)
+    showCurrent()
+  }
+
+  // 使用者改動範圍、搭配方式或篩選後，舊歷史不再對應目前條件
+  watch(
+    [rangeInputs, checkedTemplateKeys, filterSelection],
+    () => (history.value = createHistory()),
+    {
+      deep: true,
+    },
+  )
+
+  const fetchBatch = async (body: FoodRecommendationRequest): Promise<void> => {
     if (isLoading.value) return
-    if (Object.keys(rangeErrors.value).length > 0) return
-    if (selectedTemplateKeys.value.length === 0) return
     isLoading.value = true
     try {
-      const body: FoodRecommendationRequest = {
-        ...DEFAULT_RECOMMENDATION_REQUEST,
-        nutrient_ranges: builtRanges.value.ranges,
-        templates: templatePresets.value
-          .filter((preset) => selectedTemplateKeys.value.includes(preset.key))
-          .map((preset) => preset.template),
-        filters: buildFilters(filterSelection.value),
-      }
       const res = await foodRecommendationAPI.recommend(body)
       if (!res.result || !res.data) {
         ElMessage.error(res.message || '搜尋搭配失敗')
         return
       }
-      request.value = body
-      result.value = res.data
+      history.value = pushHistory(history.value, { request: body, result: res.data })
+      showCurrent()
     } catch (error) {
       showComposableApiErrorToast(error, '搜尋搭配失敗')
     } finally {
       isLoading.value = false
     }
+  }
+
+  const search = async (): Promise<void> => {
+    if (Object.keys(rangeErrors.value).length > 0) return
+    if (selectedTemplateKeys.value.length === 0) return
+    await fetchBatch({
+      ...DEFAULT_RECOMMENDATION_REQUEST,
+      nutrient_ranges: builtRanges.value.ranges,
+      templates: templatePresets.value
+        .filter((preset) => selectedTemplateKeys.value.includes(preset.key))
+        .map((preset) => preset.template),
+      filters: buildFilters(filterSelection.value),
+    })
+  }
+
+  const shuffle = async (): Promise<void> => {
+    const entry = currentEntry(history.value)
+    if (entry) await fetchBatch(entry.request)
   }
 
   return {
@@ -333,6 +394,13 @@ export function useFoodRecommendation(): UseFoodRecommendationReturn {
     toggleChannel,
     toggleExcludedCategory,
     search,
+    shuffle,
+    goPrevious,
+    goNext,
+    canShuffle,
+    canGoPrevious,
+    canGoNext,
+    historyPosition,
     selection,
     selectionSummary,
     toggleSelected,

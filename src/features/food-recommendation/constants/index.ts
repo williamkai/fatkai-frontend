@@ -78,3 +78,6 @@ export const MAX_FILTER_ITEMS = 10
 export const SELECTION_QUANTITY_STEP = 0.5
 export const SELECTION_QUANTITY_MIN = 0.5
 export const SELECTION_QUANTITY_MAX = 5
+
+/** 歷史堆疊最多保存的批數，超過丟最舊的 */
+export const MAX_HISTORY_ENTRIES = 10
