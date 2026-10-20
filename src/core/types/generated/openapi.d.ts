@@ -4069,6 +4069,46 @@ export interface paths {
         patch: operations["patch_food_image_v1_food_items__food_id__image_patch"];
         trace?: never;
     };
+    "/v1/food-recommendations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 取得食物推薦
+         * @description 無狀態、唯讀的食物推薦；不讀取飲食紀錄，也不寫入資料庫。呼叫端提供營養素範圍、搭配方式與篩選條件，
+         *     回傳推薦搭配（Recommendation Bundle）與候選池（Recommendation Pool）。
+         *
+         *     **目前回傳固定的範例資料**（結構與最終契約一致，`warnings` 會註明），供前端先行對接。
+         *
+         *     **請求**
+         *     - `nutrient_ranges`：`calories`／`protein`／`fat`／`carbohydrates` 各有 `min`／`max`，皆可省略；未設定即不限制。
+         *       範圍針對整組搭配的**整包**營養素加總，`min` 大於 `max` 回 422。
+         *     - `templates`：1～3 個搭配方式；每個含 1～3 個 `slots`，Slot 的 `category_ids` 為可選的食物分類篩選（空＝不限）。
+         *     - `filters`：分類、廠商、通路的包含／排除各清單最多 10 個。
+         *       `exclude_allergens` 不受此限，可一次排除全部過敏原；過敏原未知的食物排除過敏原時一律排除。
+         *     - `bundle_count`（預設 5、最大 10）、`pool_size`（預設 20、最大 50）。
+         *     - `seed`：可省略；省略時後端產生並隨回應回傳。傳入舊值可重現同一批，換新值即「換一批」。
+         *
+         *     **回應**
+         *     - 食物卡同時帶整包（`package_nutrition`）與每份（`serving_nutrition`）營養素及 `total_servings`。
+         *     - `bundles[].totals` 由後端以 Decimal 加總；`pools` 依 `template_index`＋`slot_index` 分組，其動態加總由前端負責。
+         *     - 找不到合格搭配時仍回 200，`bundles` 為空並以 `warnings` 說明。前端文案請勿承諾「現在一定買得到」。
+         *
+         *     須持有 **FOOD_RECOMMENDATION** 模組（管理員免檢），不需要 FOOD_LIB 或 DIET_LOG。
+         *     每個 IP 每分鐘最多 10 次，超過回 429；模組被全域停用時回 503。
+         */
+        post: operations["recommend_food_v1_food_recommendations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/food-vendors/": {
         parameters: {
             query?: never;
@@ -6200,6 +6240,35 @@ export interface components {
              * @description 總預算上限（省略 = 不變更；null = 清除上限）
              */
             total_limit_amount?: (number | string) | null;
+        };
+        /**
+         * BundleTemplate
+         * @description [請求] Bundle Template：Slot 的有序清單，描述一組搭配的形狀（例如主食加飲料）
+         */
+        BundleTemplate: {
+            /**
+             * Slots
+             * @description 位置清單（1～3 個）
+             */
+            slots: components["schemas"]["RecommendationSlot"][];
+        };
+        /**
+         * CaloriesRange
+         * @description [請求] 熱量範圍（kcal，整組 Bundle 的整包加總；min / max 皆可省略，省略即不限制）
+         */
+        CaloriesRange: {
+            /**
+             * Max
+             * @description 上限 (kcal)；省略代表不設上限
+             * @example 700
+             */
+            max?: (number | string) | null;
+            /**
+             * Min
+             * @description 下限 (kcal)；省略代表不設下限
+             * @example 400
+             */
+            min?: (number | string) | null;
         };
         /**
          * CategoryBreakdownItem
@@ -8611,6 +8680,64 @@ export interface components {
              * @description 在哪些廠商買得到
              */
             vendors: components["schemas"]["FoodVendorBrief"][];
+        };
+        /**
+         * FoodRecommendationRequest
+         * @description [請求] 食物推薦：無狀態、唯讀，由呼叫端提供營養素範圍、搭配方式與篩選條件
+         */
+        FoodRecommendationRequest: {
+            /**
+             * Bundle Count
+             * @description 推薦搭配組數
+             * @default 5
+             */
+            bundle_count: number;
+            /** @description 候選食物篩選 */
+            filters?: components["schemas"]["RecommendationFilters"];
+            /** @description 營養素範圍 */
+            nutrient_ranges?: components["schemas"]["NutrientRanges"];
+            /**
+             * Pool Size
+             * @description 每個 Slot 的候選池大小
+             * @default 20
+             */
+            pool_size: number;
+            /**
+             * Seed
+             * @description 隨機種子；省略時由後端產生並隨回應回傳，傳入舊值可重現同一批結果
+             */
+            seed?: number | null;
+            /**
+             * Templates
+             * @description 搭配方式（Bundle Template，1～3 個）
+             */
+            templates: components["schemas"]["BundleTemplate"][];
+        };
+        /**
+         * FoodRecommendationResult
+         * @description [回應] 食物推薦結果
+         */
+        FoodRecommendationResult: {
+            /**
+             * Bundles
+             * @description 推薦搭配；找不到時為空陣列
+             */
+            bundles: components["schemas"]["RecommendationBundle"][];
+            /**
+             * Pools
+             * @description 候選池，依 Template 與 Slot 分組
+             */
+            pools: components["schemas"]["RecommendationPool"][];
+            /**
+             * Seed
+             * @description 本次使用的隨機種子；傳回同值可重現同一批結果
+             */
+            seed: number;
+            /**
+             * Warnings
+             * @description 提示訊息（例如找不到合格搭配、搜尋被截斷）
+             */
+            warnings: string[];
         };
         /**
          * FoodSyncRead
@@ -11072,6 +11199,24 @@ export interface components {
             target: number;
         };
         /**
+         * MacroRange
+         * @description [請求] 三大營養素範圍（g，整組 Bundle 的整包加總；min / max 皆可省略，省略即不限制）
+         */
+        MacroRange: {
+            /**
+             * Max
+             * @description 上限 (g)；省略代表不設上限
+             * @example 60
+             */
+            max?: (number | string) | null;
+            /**
+             * Min
+             * @description 下限 (g)；省略代表不設下限
+             * @example 30
+             */
+            min?: (number | string) | null;
+        };
+        /**
          * MacroRatio
          * @description 當日三大營養素熱量比例（圓餅圖用）
          */
@@ -11242,7 +11387,7 @@ export interface components {
          * @description 系統模組代碼 (對應 system_modules.code，值必須與資料庫完全一致)
          * @enum {string}
          */
-        ModuleCode: "EXERCISE_LIB" | "FOOD_LIB" | "BODY_METRIC" | "DIET_LOG" | "WORKOUT_LOG" | "FILES" | "NOTE" | "FINANCE" | "CHAT" | "DATE_INVITE" | "IMAGE_TOON" | "FITNESS_COACHING";
+        ModuleCode: "EXERCISE_LIB" | "FOOD_LIB" | "BODY_METRIC" | "DIET_LOG" | "WORKOUT_LOG" | "FILES" | "NOTE" | "FINANCE" | "CHAT" | "DATE_INVITE" | "IMAGE_TOON" | "FITNESS_COACHING" | "FOOD_RECOMMENDATION";
         /**
          * MonthTrendItem
          * @description 月趨勢折線圖的單月資料點
@@ -11820,6 +11965,46 @@ export interface components {
              * @description 建議調整間距
              */
             step: number;
+        };
+        /**
+         * NutrientAmounts
+         * @description [回應] 四種營養素的數值（熱量 kcal；蛋白質、脂肪、碳水 g）
+         */
+        NutrientAmounts: {
+            /**
+             * Calories
+             * @description 熱量 (kcal)
+             */
+            calories: number;
+            /**
+             * Carbohydrates
+             * @description 碳水 (g)
+             */
+            carbohydrates: number;
+            /**
+             * Fat
+             * @description 脂肪 (g)
+             */
+            fat: number;
+            /**
+             * Protein
+             * @description 蛋白質 (g)
+             */
+            protein: number;
+        };
+        /**
+         * NutrientRanges
+         * @description [請求] Nutrient Range 集合；未設定的營養素完全不受限制
+         */
+        NutrientRanges: {
+            /** @description 熱量範圍 */
+            calories?: components["schemas"]["CaloriesRange"] | null;
+            /** @description 碳水範圍 */
+            carbohydrates?: components["schemas"]["MacroRange"] | null;
+            /** @description 脂肪範圍 */
+            fat?: components["schemas"]["MacroRange"] | null;
+            /** @description 蛋白質範圍 */
+            protein?: components["schemas"]["MacroRange"] | null;
         };
         /**
          * NutritionOptionItem
@@ -14498,6 +14683,157 @@ export interface components {
             user_agent: string | null;
         };
         /**
+         * RecommendationBundle
+         * @description [回應] Recommendation Bundle：保證落在所有營養素範圍內的一組搭配
+         */
+        RecommendationBundle: {
+            /**
+             * Items
+             * @description 依 Slot 順序排列的食物卡
+             */
+            items: components["schemas"]["RecommendationFoodCard"][];
+            /**
+             * Template Index
+             * @description 對應請求 templates 的索引（從 0 起算）
+             */
+            template_index: number;
+            /** @description 整組搭配的整包營養素加總 */
+            totals: components["schemas"]["NutrientAmounts"];
+        };
+        /**
+         * RecommendationFilters
+         * @description [請求] 候選食物篩選；各清單最多 10 個，空陣列代表不篩選
+         */
+        RecommendationFilters: {
+            /**
+             * Category Ids
+             * @description 只推薦這些食物分類
+             */
+            category_ids?: number[];
+            /**
+             * Channels
+             * @description 只推薦這些通路類型的食物
+             */
+            channels?: components["schemas"]["VendorChannel"][];
+            /**
+             * Exclude Allergens
+             * @description 排除含這些過敏原的食物（可一次排除全部過敏原）；過敏原未知（null）的食物一律排除
+             */
+            exclude_allergens?: components["schemas"]["Allergen"][];
+            /**
+             * Exclude Category Ids
+             * @description 排除這些食物分類
+             */
+            exclude_category_ids?: number[];
+            /**
+             * Exclude Channels
+             * @description 排除這些通路類型的食物
+             */
+            exclude_channels?: components["schemas"]["VendorChannel"][];
+            /**
+             * Exclude Vendor Ids
+             * @description 排除這些廠商販售的食物
+             */
+            exclude_vendor_ids?: number[];
+            /**
+             * Vendor Ids
+             * @description 只推薦這些廠商販售的食物
+             */
+            vendor_ids?: number[];
+        };
+        /**
+         * RecommendationFoodCard
+         * @description [回應] 食物卡：自帶顯示資訊，前端不必再查食物 API
+         */
+        RecommendationFoodCard: {
+            /**
+             * Allergens
+             * @description 過敏原代碼；null=未知，空陣列=來源標示無過敏原
+             */
+            allergens: components["schemas"]["Allergen"][] | null;
+            /**
+             * Category Id
+             * @description 食物分類 ID
+             */
+            category_id: number | null;
+            /**
+             * Category Name
+             * @description 食物分類名稱
+             */
+            category_name: string | null;
+            /**
+             * Food Id
+             * @description 食物 ID
+             */
+            food_id: number;
+            /**
+             * Image Url
+             * @description 代表圖片網址
+             */
+            image_url: string | null;
+            /**
+             * Name
+             * @description 食物名稱
+             */
+            name: string;
+            /** @description 整包營養素（Package Nutrition = 每份 × 總份數） */
+            package_nutrition: components["schemas"]["NutrientAmounts"];
+            /**
+             * Serving Amount
+             * @description 每份數量
+             */
+            serving_amount: number;
+            /** @description 每份營養素，供只吃一部分時自行換算 */
+            serving_nutrition: components["schemas"]["NutrientAmounts"];
+            /**
+             * Serving Unit
+             * @description 份量單位
+             */
+            serving_unit: string;
+            /**
+             * Source Label
+             * @description 來源標示（廠商與品牌）
+             */
+            source_label: string | null;
+            /**
+             * Total Servings
+             * @description 包裝總份數
+             */
+            total_servings: number;
+        };
+        /**
+         * RecommendationPool
+         * @description [回應] Recommendation Pool：某個 Template 的某個 Slot 的候選食物（不要求單項達標）
+         */
+        RecommendationPool: {
+            /**
+             * Items
+             * @description 候選食物卡；已剔除單品就超過任一 max 者
+             */
+            items: components["schemas"]["RecommendationFoodCard"][];
+            /**
+             * Slot Index
+             * @description 對應該 Template slots 的索引（從 0 起算）
+             */
+            slot_index: number;
+            /**
+             * Template Index
+             * @description 對應請求 templates 的索引（從 0 起算）
+             */
+            template_index: number;
+        };
+        /**
+         * RecommendationSlot
+         * @description [請求] Bundle Template 的一個位置（Slot）；每組 Bundle 在此位置放一個食物
+         */
+        RecommendationSlot: {
+            /**
+             * Category Ids
+             * @description 此位置只從這些食物分類選（最多 10 個）；空陣列代表不限分類
+             */
+            category_ids?: number[];
+        };
+        /**
          * RelationshipDetailRead
          * @description 單一關係：附同意內容；不附任何 Workout Log。
          */
@@ -15323,6 +15659,32 @@ export interface components {
             code: string;
             /** @description 實際資料內容 (可能是物件、列表或 Null) */
             data?: components["schemas"]["FoodRead"] | null;
+            /**
+             * Message
+             * @description 對開發者友善的除錯訊息
+             * @default Success
+             * @example Success
+             * @example 找不到資源
+             */
+            message: string;
+            /**
+             * Result
+             * @description 執行結果狀態
+             * @default true
+             * @example true
+             */
+            result: boolean;
+        };
+        /** ResponseSchema[FoodRecommendationResult] */
+        ResponseSchema_FoodRecommendationResult_: {
+            /**
+             * Code
+             * @description 業務狀態碼 (例如: USER_NOT_FOUND)
+             * @default SUCCESS
+             */
+            code: string;
+            /** @description 實際資料內容 (可能是物件、列表或 Null) */
+            data?: components["schemas"]["FoodRecommendationResult"] | null;
             /**
              * Message
              * @description 對開發者友善的除錯訊息
@@ -37994,6 +38356,218 @@ export interface operations {
                      *         }
                      *       ],
                      *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    recommend_food_v1_food_recommendations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FoodRecommendationRequest"];
+            };
+        };
+        responses: {
+            /** @description 食物推薦結果（目前為固定範例） */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "SUCCESS",
+                     *       "data": {
+                     *         "bundles": [
+                     *           {
+                     *             "items": [
+                     *               {
+                     *                 "food_id": 1,
+                     *                 "name": "鮪魚飯糰",
+                     *                 "package_nutrition": {
+                     *                   "calories": 180,
+                     *                   "carbohydrates": 32,
+                     *                   "fat": 3.2,
+                     *                   "protein": 6.5
+                     *                 },
+                     *                 "serving_amount": 120,
+                     *                 "serving_nutrition": {
+                     *                   "calories": 180,
+                     *                   "carbohydrates": 32,
+                     *                   "fat": 3.2,
+                     *                   "protein": 6.5
+                     *                 },
+                     *                 "serving_unit": "g",
+                     *                 "source_label": "全家｜全家",
+                     *                 "total_servings": 1
+                     *               },
+                     *               {
+                     *                 "food_id": 2,
+                     *                 "name": "無糖豆漿",
+                     *                 "package_nutrition": {
+                     *                   "calories": 140,
+                     *                   "carbohydrates": 4,
+                     *                   "fat": 7,
+                     *                   "protein": 12
+                     *                 },
+                     *                 "serving_amount": 300,
+                     *                 "serving_nutrition": {
+                     *                   "calories": 70,
+                     *                   "carbohydrates": 2,
+                     *                   "fat": 3.5,
+                     *                   "protein": 6
+                     *                 },
+                     *                 "serving_unit": "g",
+                     *                 "source_label": "全家｜全家",
+                     *                 "total_servings": 2
+                     *               }
+                     *             ],
+                     *             "template_index": 0,
+                     *             "totals": {
+                     *               "calories": 320,
+                     *               "carbohydrates": 36,
+                     *               "fat": 10.2,
+                     *               "protein": 18.5
+                     *             }
+                     *           }
+                     *         ],
+                     *         "pools": [
+                     *           {
+                     *             "items": [
+                     *               {
+                     *                 "food_id": 1,
+                     *                 "name": "鮪魚飯糰",
+                     *                 "package_nutrition": {
+                     *                   "calories": 180,
+                     *                   "carbohydrates": 32,
+                     *                   "fat": 3.2,
+                     *                   "protein": 6.5
+                     *                 },
+                     *                 "serving_amount": 120,
+                     *                 "serving_nutrition": {
+                     *                   "calories": 180,
+                     *                   "carbohydrates": 32,
+                     *                   "fat": 3.2,
+                     *                   "protein": 6.5
+                     *                 },
+                     *                 "serving_unit": "g",
+                     *                 "source_label": "全家｜全家",
+                     *                 "total_servings": 1
+                     *               }
+                     *             ],
+                     *             "slot_index": 0,
+                     *             "template_index": 0
+                     *           },
+                     *           {
+                     *             "items": [
+                     *               {
+                     *                 "food_id": 2,
+                     *                 "name": "無糖豆漿",
+                     *                 "package_nutrition": {
+                     *                   "calories": 140,
+                     *                   "carbohydrates": 4,
+                     *                   "fat": 7,
+                     *                   "protein": 12
+                     *                 },
+                     *                 "serving_amount": 300,
+                     *                 "serving_nutrition": {
+                     *                   "calories": 70,
+                     *                   "carbohydrates": 2,
+                     *                   "fat": 3.5,
+                     *                   "protein": 6
+                     *                 },
+                     *                 "serving_unit": "g",
+                     *                 "source_label": "全家｜全家",
+                     *                 "total_servings": 2
+                     *               }
+                     *             ],
+                     *             "slot_index": 1,
+                     *             "template_index": 0
+                     *           }
+                     *         ],
+                     *         "seed": 1234567,
+                     *         "warnings": [
+                     *           "目前為固定範例資料，尚未依請求條件運算"
+                     *         ]
+                     *       },
+                     *       "message": "Success",
+                     *       "result": true
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_FoodRecommendationResult_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description 呼叫次數超過限制 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RATE_LIMIT_EXCEEDED",
+                     *       "message": "請求過於頻繁，請稍後再試",
                      *       "result": false
                      *     }
                      */
