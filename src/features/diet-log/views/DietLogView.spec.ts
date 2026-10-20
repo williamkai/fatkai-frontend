@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils'
+import { mount, RouterLinkStub } from '@vue/test-utils'
 import { computed, defineComponent, h, reactive, ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BatchCreateDietLogData, MealType } from '../types'
@@ -21,6 +21,7 @@ const mocks = vi.hoisted(() => ({
   submitFoodForm: vi.fn(),
   updateBasketServing: vi.fn(),
   updateLog: vi.fn(),
+  canRecommend: { value: false },
   useDietLogManagerFlow: vi.fn(),
 }))
 
@@ -42,6 +43,12 @@ vi.mock('../composables/useDietLogManagerFlow', () => ({
     recordDate: { value: string }
     onSuccess: () => void | Promise<void>
   }) => mocks.useDietLogManagerFlow(options),
+}))
+
+vi.mock('../composables/useFoodRecommendationEntry', () => ({
+  useFoodRecommendationEntry: () => ({
+    canRecommend: computed(() => mocks.canRecommend.value),
+  }),
 }))
 
 const SummaryStub = defineComponent({
@@ -173,6 +180,7 @@ function mountView(): ReturnType<typeof mount> {
         DietLogManager: ManagerStub,
         DietLogMealGroup: MealGroupStub,
         DietLogSummary: SummaryStub,
+        RouterLink: RouterLinkStub,
       },
     },
   })
@@ -181,6 +189,7 @@ function mountView(): ReturnType<typeof mount> {
 describe('DietLogView', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mocks.canRecommend.value = false
     mocks.createBatchLog.mockResolvedValue(true)
     mocks.useDietLogManagerFlow.mockReturnValue(managerState())
   })
@@ -225,5 +234,17 @@ describe('DietLogView', () => {
       onSuccess: mocks.fetchDietData,
       recordDate: expect.objectContaining({ value: '2026-07-25' }),
     })
+  })
+
+  it('擁有食物推薦模組時顯示「幫我推薦」並導向推薦頁', () => {
+    mocks.canRecommend.value = true
+    const entry = mountView().findComponent(RouterLinkStub)
+
+    expect(entry.text()).toBe('幫我推薦')
+    expect(entry.props('to')).toBe('/food-recommendation')
+  })
+
+  it('沒有食物推薦模組時不顯示「幫我推薦」', () => {
+    expect(mountView().find('[data-test="food-recommendation-entry"]').exists()).toBe(false)
   })
 })
