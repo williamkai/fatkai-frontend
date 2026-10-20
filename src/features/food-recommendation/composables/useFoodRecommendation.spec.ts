@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { ref } from 'vue'
+import { nextTick, ref } from 'vue'
 import { DEFAULT_RECOMMENDATION_REQUEST } from '../constants'
 import { makeCard, makeResult } from '../test/fixtures'
 import { useFoodRecommendation } from './useFoodRecommendation'
@@ -370,6 +370,98 @@ describe('useFoodRecommendation', () => {
       await search()
 
       expect(selection.value.map((entry) => entry.card.food_id)).toEqual([1, 2])
+    })
+  })
+  describe('換一批與歷史堆疊', () => {
+    const respond = (...seeds: number[]): void => {
+      for (const seed of seeds) {
+        mocks.recommend.mockResolvedValueOnce({ result: true, data: makeResult({ seed }) })
+      }
+    }
+
+    it('換一批送出不含 seed 的相同條件，新回應推入歷史', async () => {
+      respond(1, 2)
+      const rec = useFoodRecommendation()
+      await rec.search()
+      await rec.shuffle()
+
+      expect(mocks.recommend).toHaveBeenCalledTimes(2)
+      const [firstBody, secondBody] = mocks.recommend.mock.calls.map(([body]) => body)
+      expect(secondBody).toEqual(firstBody)
+      expect(secondBody).not.toHaveProperty('seed')
+      expect(rec.result.value?.seed).toBe(2)
+      expect(rec.canGoPrevious.value).toBe(true)
+    })
+
+    it('上一批、下一批取快取，不發任何請求', async () => {
+      respond(1, 2)
+      const rec = useFoodRecommendation()
+      await rec.search()
+      await rec.shuffle()
+
+      rec.goPrevious()
+      expect(rec.result.value?.seed).toBe(1)
+      rec.goNext()
+      expect(rec.result.value?.seed).toBe(2)
+      expect(mocks.recommend).toHaveBeenCalledTimes(2)
+    })
+
+    it('在中間換一批會截斷其後的項目', async () => {
+      respond(1, 2, 3)
+      const rec = useFoodRecommendation()
+      await rec.search()
+      await rec.shuffle()
+      rec.goPrevious()
+      await rec.shuffle()
+
+      expect(rec.result.value?.seed).toBe(3)
+      expect(rec.canGoNext.value).toBe(false)
+      rec.goPrevious()
+      expect(rec.result.value?.seed).toBe(1)
+    })
+
+    it('改動範圍、搭配方式或篩選時清空歷史', async () => {
+      const changes: Array<(rec: ReturnType<typeof useFoodRecommendation>) => void> = [
+        (rec) => rec.setRangeBound('calories', 'max', 900),
+        (rec) => rec.setRangeMode('fat', 'none'),
+        (rec) => rec.toggleTemplate('single', false),
+        (rec) => rec.toggleVendor(1, true),
+      ]
+      for (const change of changes) {
+        respond(1, 2)
+        const rec = useFoodRecommendation()
+        await rec.search()
+        await rec.shuffle()
+        expect(rec.canGoPrevious.value).toBe(true)
+
+        change(rec)
+        await nextTick()
+
+        expect(rec.canGoPrevious.value).toBe(false)
+        expect(rec.canShuffle.value).toBe(false)
+      }
+    })
+
+    it('換批不清空 Selection', async () => {
+      respond(1, 2)
+      const rec = useFoodRecommendation()
+      rec.toggleSelected(makeCard(1))
+      await rec.search()
+      await rec.shuffle()
+      rec.goPrevious()
+
+      expect(rec.selection.value.map((entry) => entry.card.food_id)).toEqual([1])
+    })
+
+    it('換一批失敗時維持目前批次與歷史', async () => {
+      respond(1)
+      const rec = useFoodRecommendation()
+      await rec.search()
+      mocks.recommend.mockRejectedValueOnce(new Error('boom'))
+      await rec.shuffle()
+
+      expect(rec.result.value?.seed).toBe(1)
+      expect(rec.canGoPrevious.value).toBe(false)
     })
   })
 })

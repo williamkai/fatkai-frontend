@@ -107,3 +107,15 @@ export interface SelectionSummary {
   totals: NutrientAmounts
   nutrients: Record<RangeNutrient, NutrientSummary>
 }
+
+/** 歷史堆疊的一批：產生結果的請求與回應；`seed` 在 result 內，僅隨項目保存 */
+export interface HistoryEntry {
+  request: FoodRecommendationRequest
+  result: FoodRecommendationResult
+}
+
+/** 推薦歷史堆疊：`index` 指向目前顯示的批次，空堆疊為 -1 */
+export interface RecommendationHistory {
+  entries: HistoryEntry[]
+  index: number
+}
