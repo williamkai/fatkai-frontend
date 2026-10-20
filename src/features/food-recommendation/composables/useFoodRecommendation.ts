@@ -2,11 +2,14 @@ import type { ComputedRef, Ref } from 'vue'
 
 import type { FoodOptionItem } from '@/features/food-library/types'
 
+import { useOnlineStatus } from '@/core/device/useOnlineStatus'
+import { AppError, isModuleUnavailable, isServerUnreachable } from '@/core/http/errors'
 import { SystemModuleCode } from '@/core/types'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { useDietLog } from '@/features/diet-log/composables/useDietLog'
 import { useFoodReferenceData } from '@/features/food-library/composables/useFoodReferenceData'
 import { useAuthStore } from '@/stores/auth'
+import { useServerAvailabilityStore } from '@/stores/serverAvailability'
 import { foodRecommendationAPI } from '../api'
 import {
   DEFAULT_RECOMMENDATION_REQUEST,
@@ -14,6 +17,7 @@ import {
   MAX_FILTER_ITEMS,
   MAX_SELECTED_TEMPLATES,
   RANGE_DEFAULTS,
+  RATE_LIMIT_COOLDOWN_SECONDS,
   RANGE_NUTRIENTS,
   SLOW_SEARCH_HINT_MS,
   TEMPLATE_PRESETS,
@@ -63,6 +67,14 @@ export interface UseFoodRecommendationReturn {
   isLoading: Ref<boolean>
   /** 搜尋超過 3 秒仍未回應，畫面補「搜尋條件較多，請稍候」 */
   isSlowSearch: Ref<boolean>
+  /** 429 冷卻中：搜尋與換一批皆不送出 */
+  isRateLimited: ComputedRef<boolean>
+  /** 冷卻剩餘秒數，未冷卻為 0 */
+  rateLimitRemaining: Ref<number>
+  /** 503 MODULE_UNAVAILABLE：Admin 全域停用，畫面整頁改顯示停用說明 */
+  isModuleDisabled: Ref<boolean>
+  /** 瀏覽器離線或伺服器連不上：畫面顯示橫幅，搜尋停用；恢復後不自動搜尋 */
+  isOffline: ComputedRef<boolean>
   /** 四個營養素目前的 Range Mode 與可編輯的 min／max */
   rangeInputs: Ref<RangeInputs>
   /** 下限大於上限等前端驗證錯誤；非空時 `search` 不會送出請求 */
@@ -140,6 +152,31 @@ export function useFoodRecommendation(): UseFoodRecommendationReturn {
     isSlowSearch.value = false
   }
   onUnmounted(clearSlowTimer)
+
+  // 429 冷卻：每秒倒數，歸零即停止
+  const rateLimitRemaining = ref(0)
+  const isRateLimited = computed(() => rateLimitRemaining.value > 0)
+  let cooldownTimer: ReturnType<typeof setInterval> | null = null
+  const clearCooldownTimer = (): void => {
+    if (cooldownTimer) clearInterval(cooldownTimer)
+    cooldownTimer = null
+  }
+  const startCooldown = (): void => {
+    clearCooldownTimer()
+    rateLimitRemaining.value = RATE_LIMIT_COOLDOWN_SECONDS
+    cooldownTimer = setInterval(() => {
+      rateLimitRemaining.value -= 1
+      if (rateLimitRemaining.value <= 0) clearCooldownTimer()
+    }, 1000)
+  }
+  onUnmounted(clearCooldownTimer)
+
+  const isModuleDisabled = ref(false)
+
+  // 線上限定模組：離線判斷沿用全站訊號，不建 offline/、不寫 Dexie
+  const { isOnline } = useOnlineStatus()
+  const serverAvailabilityStore = useServerAvailabilityStore()
+  const isOffline = computed(() => !isOnline.value || !serverAvailabilityStore.isServerAvailable)
 
   // 沒有 DIET_LOG（或缺 BODY_METRIC，後端 dashboard 兩者皆要求）就不呼叫，剩餘量維持空白由使用者手填
   const authStore = useAuthStore()
@@ -344,7 +381,7 @@ export function useFoodRecommendation(): UseFoodRecommendationReturn {
   )
 
   const fetchBatch = async (body: FoodRecommendationRequest): Promise<void> => {
-    if (isLoading.value) return
+    if (isLoading.value || isRateLimited.value || isOffline.value) return
     isLoading.value = true
     slowTimer = setTimeout(() => (isSlowSearch.value = true), SLOW_SEARCH_HINT_MS)
     try {
@@ -356,7 +393,15 @@ export function useFoodRecommendation(): UseFoodRecommendationReturn {
       history.value = pushHistory(history.value, { request: body, result: res.data })
       showCurrent()
     } catch (error) {
-      showComposableApiErrorToast(error, '搜尋搭配失敗')
+      if (isModuleUnavailable(error)) {
+        isModuleDisabled.value = true
+      } else if (isServerUnreachable(error)) {
+        serverAvailabilityStore.markServerUnavailable()
+      } else if (error instanceof AppError && error.code === 'RATE_LIMIT_EXCEEDED') {
+        startCooldown()
+      } else {
+        showComposableApiErrorToast(error, '搜尋搭配失敗')
+      }
     } finally {
       clearSlowTimer()
       isLoading.value = false
@@ -386,6 +431,10 @@ export function useFoodRecommendation(): UseFoodRecommendationReturn {
     request,
     isLoading,
     isSlowSearch,
+    isRateLimited,
+    rateLimitRemaining,
+    isModuleDisabled,
+    isOffline,
     rangeInputs,
     rangeErrors,
     depletedNutrients,
