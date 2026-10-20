@@ -70,3 +70,6 @@ export const DEFAULT_TEMPLATE_KEYS: ReadonlyArray<string> = ['single', 'staple_b
 
 /** 後端 `templates` 一次最多 3 個 */
 export const MAX_SELECTED_TEMPLATES = 3
+
+/** 後端 `filters` 各清單（Vendor、Channel、Category）一次最多 10 個；過敏原不受此限 */
+export const MAX_FILTER_ITEMS = 10

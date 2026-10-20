@@ -16,6 +16,18 @@ const {
   selectedTemplateKeys,
   isTemplateLimitReached,
   toggleTemplate,
+  filterSelection,
+  allergenOptions,
+  channelOptions,
+  categoryOptions,
+  vendorGroups,
+  isVendorLimitReached,
+  isChannelLimitReached,
+  isCategoryLimitReached,
+  toggleAllergen,
+  toggleVendor,
+  toggleChannel,
+  toggleExcludedCategory,
   search,
 } = useFoodRecommendation()
 
@@ -52,6 +64,21 @@ function templateLabel(templateIndex: number): string {
       :selected-keys="selectedTemplateKeys"
       :limit-reached="isTemplateLimitReached"
       @toggle="toggleTemplate"
+    />
+
+    <RecommendationFilters
+      :selection="filterSelection"
+      :allergen-options="allergenOptions"
+      :channel-options="channelOptions"
+      :category-options="categoryOptions"
+      :vendor-groups="vendorGroups"
+      :vendor-limit-reached="isVendorLimitReached"
+      :channel-limit-reached="isChannelLimitReached"
+      :category-limit-reached="isCategoryLimitReached"
+      @toggle-allergen="toggleAllergen"
+      @toggle-vendor="toggleVendor"
+      @toggle-channel="toggleChannel"
+      @toggle-category="toggleExcludedCategory"
     />
 
     <div class="flex justify-center">

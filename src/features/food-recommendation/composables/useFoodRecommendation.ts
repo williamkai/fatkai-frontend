@@ -1,5 +1,7 @@
 import type { ComputedRef, Ref } from 'vue'
 
+import type { FoodOptionItem } from '@/features/food-library/types'
+
 import { SystemModuleCode } from '@/core/types'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { useDietLog } from '@/features/diet-log/composables/useDietLog'
@@ -9,12 +11,15 @@ import { foodRecommendationAPI } from '../api'
 import {
   DEFAULT_RECOMMENDATION_REQUEST,
   DEFAULT_TEMPLATE_KEYS,
+  MAX_FILTER_ITEMS,
   MAX_SELECTED_TEMPLATES,
   RANGE_DEFAULTS,
   RANGE_NUTRIENTS,
   TEMPLATE_PRESETS,
 } from '../constants'
 import type {
+  Allergen,
+  FilterSelection,
   FoodRecommendationRequest,
   FoodRecommendationResult,
   RangeInputs,
@@ -22,7 +27,10 @@ import type {
   RangeNutrient,
   RemainingAmounts,
   ResolvedTemplatePreset,
+  VendorChannel,
+  VendorChannelGroup,
 } from '../types'
+import { buildFilters, groupVendorsByChannel, toggleLimited } from '../utils/filters'
 import { buildNutrientRanges, computeRange } from '../utils/range'
 import { resolveTemplatePresets } from '../utils/templates'
 
@@ -47,6 +55,20 @@ export interface UseFoodRecommendationReturn {
   /** 已勾滿上限，其餘未勾選項目應禁用 */
   isTemplateLimitReached: ComputedRef<boolean>
   toggleTemplate: (key: string, checked: boolean) => void
+  /** 過敏原（排除）、Vendor（只包含）、Channel（只包含）、Category（排除）的勾選 */
+  filterSelection: Ref<FilterSelection>
+  allergenOptions: Ref<FoodOptionItem[]>
+  channelOptions: Ref<FoodOptionItem[]>
+  categoryOptions: ComputedRef<Array<{ id: number; name: string }>>
+  vendorGroups: ComputedRef<VendorChannelGroup[]>
+  /** Vendor、Channel、Category 各自是否已勾滿上限，其餘未勾選項目應禁用 */
+  isVendorLimitReached: ComputedRef<boolean>
+  isChannelLimitReached: ComputedRef<boolean>
+  isCategoryLimitReached: ComputedRef<boolean>
+  toggleAllergen: (value: Allergen, checked: boolean) => void
+  toggleVendor: (id: number, checked: boolean) => void
+  toggleChannel: (value: VendorChannel, checked: boolean) => void
+  toggleExcludedCategory: (id: number, checked: boolean) => void
   search: () => Promise<void>
 }
 
@@ -154,6 +176,61 @@ export function useFoodRecommendation(): UseFoodRecommendationReturn {
     checkedTemplateKeys.value = [...others, key]
   }
 
+  // 篩選：選項沿用食物參考資料。過敏原不設上限（後端上限即 Allergen 成員數）
+  const filterSelection = ref<FilterSelection>({
+    excludeAllergens: [],
+    vendorIds: [],
+    channels: [],
+    excludeCategoryIds: [],
+  })
+  const vendorGroups = computed(() =>
+    groupVendorsByChannel(reference.vendors.value, reference.channelOptions.value),
+  )
+  const categoryOptions = computed(() =>
+    reference.categories.value.map(({ id, name }) => ({ id, name })),
+  )
+  const isVendorLimitReached = computed(
+    () => filterSelection.value.vendorIds.length >= MAX_FILTER_ITEMS,
+  )
+  const isChannelLimitReached = computed(
+    () => filterSelection.value.channels.length >= MAX_FILTER_ITEMS,
+  )
+  const isCategoryLimitReached = computed(
+    () => filterSelection.value.excludeCategoryIds.length >= MAX_FILTER_ITEMS,
+  )
+  const toggleAllergen = (value: Allergen, checked: boolean): void => {
+    filterSelection.value.excludeAllergens = toggleLimited(
+      filterSelection.value.excludeAllergens,
+      value,
+      checked,
+      Number.MAX_SAFE_INTEGER,
+    )
+  }
+  const toggleVendor = (id: number, checked: boolean): void => {
+    filterSelection.value.vendorIds = toggleLimited(
+      filterSelection.value.vendorIds,
+      id,
+      checked,
+      MAX_FILTER_ITEMS,
+    )
+  }
+  const toggleChannel = (value: VendorChannel, checked: boolean): void => {
+    filterSelection.value.channels = toggleLimited(
+      filterSelection.value.channels,
+      value,
+      checked,
+      MAX_FILTER_ITEMS,
+    )
+  }
+  const toggleExcludedCategory = (id: number, checked: boolean): void => {
+    filterSelection.value.excludeCategoryIds = toggleLimited(
+      filterSelection.value.excludeCategoryIds,
+      id,
+      checked,
+      MAX_FILTER_ITEMS,
+    )
+  }
+
   onMounted(() => reference.load())
 
   const builtRanges = computed(() => buildNutrientRanges(rangeInputs.value))
@@ -180,6 +257,7 @@ export function useFoodRecommendation(): UseFoodRecommendationReturn {
         templates: templatePresets.value
           .filter((preset) => selectedTemplateKeys.value.includes(preset.key))
           .map((preset) => preset.template),
+        filters: buildFilters(filterSelection.value),
       }
       const res = await foodRecommendationAPI.recommend(body)
       if (!res.result || !res.data) {
@@ -208,6 +286,18 @@ export function useFoodRecommendation(): UseFoodRecommendationReturn {
     selectedTemplateKeys,
     isTemplateLimitReached,
     toggleTemplate,
+    filterSelection,
+    allergenOptions: reference.allergenOptions,
+    channelOptions: reference.channelOptions,
+    categoryOptions,
+    vendorGroups,
+    isVendorLimitReached,
+    isChannelLimitReached,
+    isCategoryLimitReached,
+    toggleAllergen,
+    toggleVendor,
+    toggleChannel,
+    toggleExcludedCategory,
     search,
   }
 }
