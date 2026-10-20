@@ -1,0 +1,83 @@
+<script setup lang="ts">
+import { AVAILABILITY_NOTICE, DISCLAIMER_NOTICE } from '../constants'
+import { useFoodRecommendation } from '../composables/useFoodRecommendation'
+import { groupPoolsByTemplate } from '../utils/pools'
+
+const { result, request, isLoading, search } = useFoodRecommendation()
+
+const templatePools = computed(() => groupPoolsByTemplate(result.value?.pools ?? []))
+
+function templateLabel(templateIndex: number): string {
+  const slotCount = request.value.templates[templateIndex]?.slots.length ?? 0
+  return `搭配 ${templateIndex + 1} · ${slotCount} 樣`
+}
+</script>
+
+<template>
+  <div class="space-y-6 pb-10">
+    <BasePageHeader
+      title="食物推薦"
+      subtitle="找出接近你設定營養範圍的搭配"
+      icon="/images/library/healthy-food.png"
+      theme="indigo"
+      layout="center"
+    />
+
+    <div class="flex justify-center">
+      <el-button type="primary" :loading="isLoading" :disabled="isLoading" @click="search">
+        搜尋搭配
+      </el-button>
+    </div>
+
+    <template v-if="result">
+      <section v-if="result.warnings.length > 0" class="space-y-1" aria-label="提示">
+        <p
+          v-for="(warning, index) in result.warnings"
+          :key="index"
+          class="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800"
+        >
+          {{ warning }}
+        </p>
+      </section>
+
+      <section class="space-y-3" aria-label="推薦搭配">
+        <h2 class="text-lg font-bold text-slate-800">推薦搭配</h2>
+        <BaseEmptyState
+          v-if="result.bundles.length === 0"
+          title="沒有找到符合範圍的搭配"
+          description="仍可從下方候選池自行組合"
+        />
+        <div v-else class="grid gap-4 md:grid-cols-2">
+          <RecommendationBundleCard
+            v-for="(bundle, index) in result.bundles"
+            :key="index"
+            :bundle="bundle"
+            :title="templateLabel(bundle.template_index)"
+          />
+        </div>
+      </section>
+
+      <section class="space-y-4" aria-label="候選池">
+        <h2 class="text-lg font-bold text-slate-800">候選池</h2>
+        <div v-for="group in templatePools" :key="group.templateIndex" class="space-y-3">
+          <h3 class="font-bold text-slate-700">{{ templateLabel(group.templateIndex) }}</h3>
+          <div v-for="pool in group.slots" :key="pool.slot_index" class="space-y-2">
+            <p class="text-sm font-bold text-slate-500">位置 {{ pool.slot_index + 1 }}</p>
+            <div class="grid gap-3 md:grid-cols-2">
+              <RecommendationFoodCardItem
+                v-for="card in pool.items"
+                :key="card.food_id"
+                :card="card"
+              />
+            </div>
+          </div>
+        </div>
+      </section>
+    </template>
+
+    <footer class="space-y-1 text-center text-xs text-slate-500">
+      <p>{{ AVAILABILITY_NOTICE }}</p>
+      <p>{{ DISCLAIMER_NOTICE }}</p>
+    </footer>
+  </div>
+</template>
