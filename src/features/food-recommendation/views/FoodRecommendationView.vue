@@ -3,7 +3,19 @@ import { AVAILABILITY_NOTICE, DISCLAIMER_NOTICE } from '../constants'
 import { useFoodRecommendation } from '../composables/useFoodRecommendation'
 import { groupPoolsByTemplate } from '../utils/pools'
 
-const { result, request, isLoading, search } = useFoodRecommendation()
+const {
+  result,
+  request,
+  isLoading,
+  rangeInputs,
+  rangeErrors,
+  depletedNutrients,
+  setRangeMode,
+  setRangeBound,
+  search,
+} = useFoodRecommendation()
+
+const hasRangeError = computed(() => Object.keys(rangeErrors.value).length > 0)
 
 const templatePools = computed(() => groupPoolsByTemplate(result.value?.pools ?? []))
 
@@ -23,8 +35,21 @@ function templateLabel(templateIndex: number): string {
       layout="center"
     />
 
+    <RecommendationRangeEditor
+      :inputs="rangeInputs"
+      :errors="rangeErrors"
+      :depleted="depletedNutrients"
+      @update:mode="setRangeMode"
+      @update:bound="setRangeBound"
+    />
+
     <div class="flex justify-center">
-      <el-button type="primary" :loading="isLoading" :disabled="isLoading" @click="search">
+      <el-button
+        type="primary"
+        :loading="isLoading"
+        :disabled="isLoading || hasRangeError"
+        @click="search"
+      >
         搜尋搭配
       </el-button>
     </div>
