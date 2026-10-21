@@ -56,7 +56,8 @@ export interface UserPreferencesPatch {
 export interface UserDetail {
   id: number
   user_uuid: string
-  username: string
+  /** Google 登入使用者可能沒有 username（後端 `username: str | None`） */
+  username: string | null
   email: string
   is_active: boolean
   role_name: string

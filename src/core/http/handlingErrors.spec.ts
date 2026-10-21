@@ -93,6 +93,27 @@ describe('handleError', () => {
     expect(mocks.warning).not.toHaveBeenCalled()
   })
 
+  it('並行請求同時離線失敗時，連線失敗對話框開啟期間只彈一個，關閉後可再彈', async () => {
+    let closeAlert: () => void = () => undefined
+    mocks.alert.mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        closeAlert = resolve
+      }),
+    )
+
+    expect(handleError(createOfflineError())).toBe(true)
+    expect(handleError(createOfflineError())).toBe(true)
+    expect(mocks.alert).toHaveBeenCalledTimes(1)
+
+    closeAlert()
+    await Promise.resolve()
+    await Promise.resolve()
+    await Promise.resolve()
+
+    handleError(createOfflineError())
+    expect(mocks.alert).toHaveBeenCalledTimes(2)
+  })
+
   it('PWA standalone 離線錯誤不跳封鎖式 alert，交回未處理讓呼叫端自行顯示降級提示', () => {
     mocks.isPwaStandaloneNow.mockReturnValue(true)
 

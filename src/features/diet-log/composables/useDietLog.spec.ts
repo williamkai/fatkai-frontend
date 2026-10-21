@@ -86,7 +86,7 @@ vi.mock('element-plus', () => ({
 
 vi.mock('@/core/utils/date', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/core/utils/date')>()
-  return { ...actual, formatDateLocal: (): string => '2026-07-25' }
+  return { ...actual, todayTpeYmd: (): string => '2026-07-25' }
 })
 
 vi.mock('@/offline/mode/useModuleSyncMode', () => ({

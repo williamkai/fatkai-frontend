@@ -377,7 +377,7 @@ export interface GoalItem {
   target_amount: number
   current_amount: number
   linked_account_id: number
-  linked_account: AccountBriefRead
+  linked_account: AccountBriefRead | null
   target_date: string | null
   status: GoalStatus
   note: string | null

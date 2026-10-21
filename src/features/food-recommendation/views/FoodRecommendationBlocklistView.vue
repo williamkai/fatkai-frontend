@@ -74,11 +74,12 @@ const {
             @change="toggleSelected(item.food_id)"
           />
           <img
+            loading="lazy"
+            decoding="async"
             v-if="item.image_url"
             :src="item.image_url"
             :alt="item.name"
             class="h-12 w-12 shrink-0 rounded-xl object-cover"
-            loading="lazy"
           />
           <div class="min-w-0 flex-1">
             <p class="truncate font-bold text-slate-800 dark:text-gray-100">{{ item.name }}</p>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { addDaysToYmd } from '@/core/utils/date'
+import { addDaysToYmd, formatTpeYmdLabel } from '@/core/utils/date'
 import { useResponsiveDatePickerPlacement } from '@/composables/useResponsiveDatePickerPlacement'
 import type { DailyDietDashboard, MacroDetail } from '../types'
 
@@ -19,21 +19,7 @@ const changeDate = (days: number) => {
 
 const { pickerPlacement, pickerPopperOptions } = useResponsiveDatePickerPlacement()
 
-const displayDate = computed(() => {
-  const today = new Date()
-  const [year, month, day] = props.modelValue.split('-')
-  const current = new Date(Number(year), Number(month) - 1, Number(day))
-  const isSameDay = (d1: Date, d2: Date) =>
-    d1.getFullYear() === d2.getFullYear() &&
-    d1.getMonth() === d2.getMonth() &&
-    d1.getDate() === d2.getDate()
-  if (isSameDay(current, today)) return '今天'
-  const yesterday = new Date(today)
-  yesterday.setDate(today.getDate() - 1)
-  if (isSameDay(current, yesterday)) return '昨天'
-  const weekDay = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'][current.getDay()]
-  return `${current.getMonth() + 1}月${current.getDate()}日 (${weekDay})`
-})
+const displayDate = computed(() => formatTpeYmdLabel(props.modelValue))
 
 // 熱量進度條：有 TDEE 才顯示真實比例，否則不顯示
 const calorieProgress = computed(() => {

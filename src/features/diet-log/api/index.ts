@@ -3,7 +3,6 @@ import type { PaginatedData } from '@/core/types'
 import type {
   BatchCreateDietLogData,
   CreateDietLogData,
-  DailySummary,
   DietLogItem,
   DietLogQueryParams,
   DietLogSyncItem,
@@ -31,10 +30,6 @@ export const dietLogAPI = {
 
   list: (params: DietLogQueryParams) => {
     return request.get<PaginatedData<DietLogItem>>('/v1/diet-logs/', { params })
-  },
-
-  getSummary: (params: DietLogQueryParams) => {
-    return request.get<PaginatedData<DailySummary>>('/v1/diet-logs/summary', { params })
   },
 
   update: (id: number, data: UpdateDietLogData) => {

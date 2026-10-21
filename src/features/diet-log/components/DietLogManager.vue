@@ -164,6 +164,8 @@ const toggleBasketExpanded = (): void => {
               class="w-14 h-14 rounded-xl bg-gray-50 dark:bg-zinc-800 flex items-center justify-center overflow-hidden shrink-0"
             >
               <img
+                loading="lazy"
+                decoding="async"
                 v-if="isFoodImageUrl(food.image_url)"
                 :src="foodDisplayIcon(food.image_url)"
                 alt=""
@@ -291,6 +293,8 @@ const toggleBasketExpanded = (): void => {
                   class="w-10 h-10 rounded-lg bg-gray-50 dark:bg-zinc-800 flex items-center justify-center overflow-hidden shrink-0"
                 >
                   <img
+                    loading="lazy"
+                    decoding="async"
                     v-if="isFoodImageUrl(item.image_url)"
                     :src="foodDisplayIcon(item.image_url)"
                     alt=""

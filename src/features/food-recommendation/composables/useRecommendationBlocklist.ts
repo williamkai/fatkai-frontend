@@ -27,13 +27,26 @@ export interface UseRecommendationBlocklistReturn {
 }
 
 export function useRecommendationBlocklist(): UseRecommendationBlocklistReturn {
-  const { list, total, queryParams, isLoading, fetchData, changePage } = useBaseList<
-    BlocklistItem,
-    BlocklistQueryParams
-  >({ list: recommendationBlocklistAPI.list }, { page: 1, per_page: BLOCKLIST_PAGE_SIZE })
+  const {
+    list,
+    total,
+    queryParams,
+    isLoading,
+    fetchData,
+    changePage: changeListPage,
+  } = useBaseList<BlocklistItem, BlocklistQueryParams>(
+    { list: recommendationBlocklistAPI.list },
+    { page: 1, per_page: BLOCKLIST_PAGE_SIZE },
+  )
 
   const selectedIds = ref<number[]>([])
   const isRemoving = ref(false)
+
+  /** 勾選只在當頁有意義：換頁時清空，避免「全選」或批次移出誤動到看不見的項目 */
+  function changePage(page: number): void {
+    selectedIds.value = []
+    changeListPage(page)
+  }
 
   const isSelected = (foodId: number): boolean => selectedIds.value.includes(foodId)
 

@@ -1,7 +1,7 @@
 import type { ComputedRef, Ref } from 'vue'
 
 import { DIET_LOG_BATCH_MAX_ITEMS } from '@/features/diet-log/constants'
-import { encodeLocalYmdAndTimeToApiIsoUtc, formatTimeLocal } from '@/core/utils/date'
+import { encodeTpeYmdAndTimeToApiIsoUtc, nowTpeHm } from '@/core/utils/date'
 import { multiplyRoundHalfUp, roundHalfUp } from '@/core/utils/numeric'
 import { previewLoggedCalories } from '@/features/diet-log/utils/nutrition'
 import type { FoodItem } from '@/features/food-library/types'
@@ -34,7 +34,7 @@ export function useDietBasket(): UseDietBasketReturn {
       ElMessage.warning(`單次最多加入 ${DIET_LOG_BATCH_MAX_ITEMS} 種食物`)
       return
     }
-    const timeStr = formatTimeLocal(new Date())
+    const timeStr = nowTpeHm()
     basket.value.push({
       food_item_id: food.id,
       name: food.name,
@@ -46,7 +46,7 @@ export function useDietBasket(): UseDietBasketReturn {
       unit: food.serving_unit,
       image_url: food.image_url ?? null,
       serving_count: 1,
-      record_at: encodeLocalYmdAndTimeToApiIsoUtc(date, timeStr),
+      record_at: encodeTpeYmdAndTimeToApiIsoUtc(date, timeStr),
       // 每個 basket 項目一個穩定 UUID：送出失敗重試、離線降級都沿用，後端才能冪等去重（L-087）
       client_uuid: crypto.randomUUID(),
     })

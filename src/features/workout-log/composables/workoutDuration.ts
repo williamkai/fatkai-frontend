@@ -1,4 +1,4 @@
-import { formatUtcIsoToLocalHm } from '@/core/utils/date'
+import { formatUtcIsoToTpeHm } from '@/core/utils/date'
 import type { WorkoutLogItem } from '../types'
 
 /**
@@ -48,6 +48,6 @@ export function formatWorkoutDurationLine(log: WorkoutLogItem): string {
   if (minutes !== null) {
     return formatDurationMinutesLabel(minutes)
   }
-  const startClock = formatUtcIsoToLocalHm(log.start_time)
+  const startClock = formatUtcIsoToTpeHm(log.start_time)
   return startClock ? `${startClock} 開始` : '—'
 }

@@ -151,8 +151,8 @@ const { calorieOffsetHint, targetWeightHint } = useDietGoalHints(() => profileFo
                 v-model="profileForm.carbs_ratio"
                 :min="0"
                 :max="100"
-                :step="0.1"
-                :precision="1"
+                :step="1"
+                :precision="0"
                 controls-position="right"
                 class="w-full!"
               />
@@ -162,8 +162,8 @@ const { calorieOffsetHint, targetWeightHint } = useDietGoalHints(() => profileFo
                 v-model="profileForm.protein_ratio"
                 :min="0"
                 :max="100"
-                :step="0.1"
-                :precision="1"
+                :step="1"
+                :precision="0"
                 controls-position="right"
                 class="w-full!"
               />
@@ -173,8 +173,8 @@ const { calorieOffsetHint, targetWeightHint } = useDietGoalHints(() => profileFo
                 v-model="profileForm.fat_ratio"
                 :min="0"
                 :max="100"
-                :step="0.1"
-                :precision="1"
+                :step="1"
+                :precision="0"
                 controls-position="right"
                 class="w-full!"
               />

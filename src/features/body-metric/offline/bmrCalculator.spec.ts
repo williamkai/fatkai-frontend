@@ -33,6 +33,20 @@ describe('calculateOfflineBmr', () => {
     expect(calculateOfflineBmr(input)).toEqual(calculateOfflineBmr({ ...input, weight: 70.01 }))
   })
 
+  it('身高×6.25 出現三位小數平手時以精確十進位 HALF_UP（浮點會得到 1389.07）', () => {
+    const result = calculateOfflineBmr({
+      weight: 59.62,
+      height: 150.06,
+      gender: 'M',
+      birthday: '1996-01-01',
+      recordDate: '2026-10-21',
+      activityLevel: ActivityLevel.SEDENTARY,
+      calorieOffset: 0,
+    })
+
+    expect(result.bmr).toBe(1389.08)
+  })
+
   it('女性／其他：套用 -161 公式', () => {
     const result = calculateOfflineBmr({
       weight: 70,

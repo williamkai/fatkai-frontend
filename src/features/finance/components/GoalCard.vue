@@ -131,7 +131,7 @@ const statusInfo = computed(() => STATUS_MAP[props.goal.status])
     </div>
 
     <!-- 綁定帳戶 -->
-    <div class="w-full mt-2 flex items-center gap-1.5">
+    <div v-if="goal.linked_account" class="w-full mt-2 flex items-center gap-1.5">
       <el-icon class="text-green-500 text-xs"><i-ep-link /></el-icon>
       <span class="text-xs text-green-600 dark:text-green-400 font-medium">{{
         goal.linked_account.name

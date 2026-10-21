@@ -65,9 +65,10 @@ describe('BodyMetricSummary', () => {
     expect(wrapper.find('[aria-label="摘要日期"]').exists()).toBe(true)
   })
 
-  it('date-only 日期以裝置本地曆日判斷今天標籤', () => {
+  it('date-only 日期以台北曆日判斷今天標籤，不受裝置時區影響', () => {
     vi.stubEnv('TZ', 'America/Los_Angeles')
-    vi.setSystemTime(new Date(2026, 6, 25, 12, 0, 0))
+    // 台北 2026-07-25 03:00，洛杉磯仍是 07-24
+    vi.setSystemTime(new Date('2026-07-24T19:00:00Z'))
 
     const wrapper = mountSummary(null, '2026-07-25')
 

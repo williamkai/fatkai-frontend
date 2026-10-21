@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   changePage: vi.fn(),
   createTransaction: vi.fn(),
   fetchData: vi.fn(),
+  refetchAccounts: vi.fn(),
   handleDelete: vi.fn(),
   handleSearch: vi.fn(),
   updateTransaction: vi.fn(),
@@ -70,6 +71,7 @@ function createFlow(
     updateTransaction: mocks.updateTransaction,
   })
   mocks.useFinanceAccounts.mockReturnValue({
+    fetchData: mocks.refetchAccounts,
     list: ref([
       createFinanceAccount({ id: 1, is_leaf: false }),
       createFinanceAccount({ id: 2, parent_id: 1 }),
@@ -93,6 +95,7 @@ describe('useFinanceTransactionPageFlow', () => {
     vi.clearAllMocks()
     mocks.createTransaction.mockResolvedValue(true)
     mocks.fetchData.mockResolvedValue(undefined)
+    mocks.refetchAccounts.mockResolvedValue(undefined)
     mocks.handleDelete.mockResolvedValue(undefined)
     mocks.updateTransaction.mockResolvedValue(true)
   })
@@ -113,6 +116,7 @@ describe('useFinanceTransactionPageFlow', () => {
     await Promise.all([first, second])
 
     expect(mocks.fetchData).toHaveBeenCalledTimes(1)
+    expect(mocks.refetchAccounts).toHaveBeenCalledTimes(1)
     expect(state.showDialog.value).toBe(false)
     expect(state.editingItem.value).toBeNull()
     expect(state.isSubmitting.value).toBe(false)

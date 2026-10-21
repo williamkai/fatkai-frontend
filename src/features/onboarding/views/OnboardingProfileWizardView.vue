@@ -280,8 +280,8 @@ const presetButtonClass = (id: DietMacroPresetId): string => {
                   aria-label="碳水比例（百分比）"
                   :min="0"
                   :max="100"
-                  :step="0.1"
-                  :precision="1"
+                  :step="1"
+                  :precision="0"
                   controls-position="right"
                   class="w-full!"
                 />
@@ -295,8 +295,8 @@ const presetButtonClass = (id: DietMacroPresetId): string => {
                   aria-label="蛋白質比例（百分比）"
                   :min="0"
                   :max="100"
-                  :step="0.1"
-                  :precision="1"
+                  :step="1"
+                  :precision="0"
                   controls-position="right"
                   class="w-full!"
                 />
@@ -310,8 +310,8 @@ const presetButtonClass = (id: DietMacroPresetId): string => {
                   aria-label="脂肪比例（百分比）"
                   :min="0"
                   :max="100"
-                  :step="0.1"
-                  :precision="1"
+                  :step="1"
+                  :precision="0"
                   controls-position="right"
                   class="w-full!"
                 />

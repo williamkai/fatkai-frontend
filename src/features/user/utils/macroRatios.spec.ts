@@ -15,15 +15,14 @@ describe('isMacroRatioTotalValid', () => {
     expect(isMacroRatioTotalValid({ carbs_ratio: 40, protein_ratio: 30, fat_ratio: 30 })).toBe(true)
   })
 
-  it('浮點誤差在容許範圍內仍視為合法（回歸：曾經因嚴格 ===100 被誤擋）', () => {
-    // 0.1 在 IEEE 754 下無法精確表示，1/3 * 3 也會有精度誤差
+  it('後端為 int：任一欄為小數或 null 皆不合法，即使總和為 100', () => {
     expect(
-      isMacroRatioTotalValid({ carbs_ratio: 0.1 + 0.2, protein_ratio: 0, fat_ratio: 99.7 }),
-    ).toBe(true)
-    const third = 100 / 3
-    expect(
-      isMacroRatioTotalValid({ carbs_ratio: third, protein_ratio: third, fat_ratio: third }),
-    ).toBe(true)
+      isMacroRatioTotalValid({ carbs_ratio: 33.3, protein_ratio: 33.3, fat_ratio: 33.4 }),
+    ).toBe(false)
+    expect(isMacroRatioTotalValid({ carbs_ratio: null, protein_ratio: 50, fat_ratio: 50 })).toBe(
+      false,
+    )
+    expect(isMacroRatioTotalValid({ carbs_ratio: 50, protein_ratio: 50 })).toBe(false)
   })
 
   it('明顯超出容許範圍時仍視為不合法', () => {

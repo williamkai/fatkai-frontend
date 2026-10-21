@@ -1,3 +1,4 @@
+import { tpeWallClockAsLocalDate } from '@/core/utils/date'
 import type { LifeGoal } from '../types'
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000
@@ -6,7 +7,8 @@ const MS_PER_DAY = 24 * 60 * 60 * 1000
 export function daysUntil(dateStr: string): number {
   const parts = dateStr.split('-')
   const target = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]))
-  const now = new Date()
+  // 「今天」以台北曆日為準
+  const now = tpeWallClockAsLocalDate()
   now.setHours(0, 0, 0, 0)
   return Math.round((target.getTime() - now.getTime()) / MS_PER_DAY)
 }

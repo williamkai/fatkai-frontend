@@ -84,6 +84,18 @@ describe('useRecommendationBlocklist', () => {
     expect(api.selectedIds.value).toEqual([])
   })
 
+  it('換頁時清空勾選，避免批次移出動到看不見的項目', async () => {
+    mocks.list.mockResolvedValue(page([item(1), item(2)]))
+    const api = await setup()
+    api.toggleSelectAll()
+    expect(api.selectedIds.value).toEqual([1, 2])
+
+    api.changePage(2)
+    await flushPromises()
+
+    expect(api.selectedIds.value).toEqual([])
+  })
+
   it('單筆移出走單筆 API，確認後重新載入', async () => {
     mocks.list.mockResolvedValue(page([item(1), item(2)]))
     mocks.remove.mockResolvedValue({ result: true, data: true })

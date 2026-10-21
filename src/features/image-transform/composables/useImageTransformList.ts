@@ -28,7 +28,6 @@ export function useImageTransformList(): UseImageTransformListReturn {
     queryParams,
     isLoading,
     fetchData,
-    changePage,
     handleDelete: deleteJob,
   } = useBaseList<ImageTransformRead, ImageTransformListParams>(imageTransformAPI, {
     page: 1,
@@ -39,13 +38,10 @@ export function useImageTransformList(): UseImageTransformListReturn {
   const handleDelete = async (id: number): Promise<boolean> => {
     const job = list.value.find((item) => item.id === id)
     if (!job || job.status === 'pending' || deletingId.value !== null) return false
-    const page = queryParams.page ?? 1
-    const isLastOnPage = list.value.length === 1
     deletingId.value = id
     try {
-      const deleted = await deleteJob(id, IMAGE_TRANSFORM_DELETE_CONFIRM)
-      if (deleted && isLastOnPage && page > 1 && queryParams.page === page) changePage(page - 1)
-      return deleted
+      // 刪除當頁最後一筆時退回上一頁由 useBaseList 處理
+      return await deleteJob(id, IMAGE_TRANSFORM_DELETE_CONFIRM)
     } finally {
       deletingId.value = null
     }

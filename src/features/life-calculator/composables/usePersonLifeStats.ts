@@ -1,6 +1,7 @@
 import { getCurrentInstance, onUnmounted, ref, computed } from 'vue'
 import type { ComputedRef, Ref } from 'vue'
 
+import { tpeWallClockAsLocalDate } from '@/core/utils/date'
 import { GRANULARITY_DAYS, type LifeCalculatorGranularity } from '../constants'
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000
@@ -50,9 +51,11 @@ export function usePersonLifeStats(
   granularity: Ref<LifeCalculatorGranularity>,
 ): UsePersonLifeStatsReturn {
   // Date.now() 不是響應式來源：用 nowMs 承載並定時／切回前景時刷新，stats 才會在跨日後重新計算
-  const nowMs = ref(Date.now())
+  // 以台北鐘面換成本地欄位的 Date 比較（生日是曆日，與裝置時區無關）
+  const tpeNowMs = (): number => tpeWallClockAsLocalDate().getTime()
+  const nowMs = ref(tpeNowMs())
   const refreshNow = (): void => {
-    nowMs.value = Date.now()
+    nowMs.value = tpeNowMs()
   }
   // 純計算（測試等）可能在元件外呼叫：只有在元件內才建立計時器並在卸載時清除
   if (getCurrentInstance()) {

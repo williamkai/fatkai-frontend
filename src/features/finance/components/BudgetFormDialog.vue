@@ -264,6 +264,7 @@ const handleClose = () => {
             v-model="formData.billing_start_day"
             :min="1"
             :max="billingStartMax"
+            :precision="0"
             :controls="false"
             class="w-full!"
             placeholder="1"

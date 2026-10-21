@@ -2,11 +2,11 @@
 import type { FormInstance, FormRules } from 'element-plus'
 import { useResponsiveDatePickerPlacement } from '@/composables/useResponsiveDatePickerPlacement'
 import {
-  encodeLocalYmdAndTimeToApiIsoUtc,
-  formatDateLocal,
-  formatTimeLocal,
-  formatUtcIsoToLocalHm,
-  formatUtcIsoToLocalYmd,
+  encodeTpeYmdAndTimeToApiIsoUtc,
+  nowTpeHm,
+  todayTpeYmd,
+  formatUtcIsoToTpeHm,
+  formatUtcIsoToTpeYmd,
 } from '@/core/utils/date'
 import type {
   AccountItem,
@@ -49,7 +49,7 @@ const defaultForm = (): CreateTransactionData => ({
   account_id: 0,
   transaction_type: 'expense',
   amount: '0',
-  transaction_at: `${formatDateLocal()}T${formatTimeLocal()}`,
+  transaction_at: `${todayTpeYmd()}T${nowTpeHm()}`,
   merchant: '',
   description: '',
   note: '',
@@ -66,7 +66,7 @@ const transactionDateModel = computed({
     return datePart || undefined
   },
   set: (v: string | undefined) => {
-    const timePart = formData.transaction_at.split('T')[1] ?? formatTimeLocal()
+    const timePart = formData.transaction_at.split('T')[1] ?? nowTpeHm()
     formData.transaction_at = v ? `${v}T${timePart}` : ''
   },
 })
@@ -77,7 +77,7 @@ const transactionTimeModel = computed({
     return timePart || undefined
   },
   set: (v: string | undefined) => {
-    const datePart = formData.transaction_at.split('T')[0] ?? formatDateLocal()
+    const datePart = formData.transaction_at.split('T')[0] ?? todayTpeYmd()
     formData.transaction_at = v ? `${datePart}T${v}` : ''
   },
 })
@@ -249,7 +249,7 @@ const resetForm = () => {
 
 /** 編輯表單只到分鐘精度；後端時間可能含秒（例如帳戶分割／關帳建立的轉帳） */
 function toLocalDateTimeInput(utcIso: string): string {
-  return `${formatUtcIsoToLocalYmd(utcIso)}T${formatUtcIsoToLocalHm(utcIso)}`
+  return `${formatUtcIsoToTpeYmd(utcIso)}T${formatUtcIsoToTpeHm(utcIso)}`
 }
 
 function populateFromEditData(newVal: typeof props.editData): void {
@@ -294,7 +294,7 @@ const handleSubmit = async () => {
     if (!valid) return
     // el-date-picker 回傳本地時間字串（YYYY-MM-DDTHH:mm），提交前轉成 UTC ISO
     const [datePart, timePart] = formData.transaction_at.split('T') as [string, string]
-    const transactionAtUtc = encodeLocalYmdAndTimeToApiIsoUtc(datePart, timePart)
+    const transactionAtUtc = encodeTpeYmdAndTimeToApiIsoUtc(datePart, timePart)
 
     if (isEditMode.value && props.editData?.id) {
       const updatePayload: UpdateTransactionData = {

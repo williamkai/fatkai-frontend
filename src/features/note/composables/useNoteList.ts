@@ -11,6 +11,7 @@ export interface UseNoteListOptions {
 
 export interface UseNoteListReturn {
   isLoading: Ref<boolean>
+  loadError: Ref<boolean>
   notes: Ref<NoteListRead[]>
   total: Ref<number>
   queryParams: NoteQueryParams
@@ -32,6 +33,7 @@ export function useNoteList(options?: UseNoteListOptions): UseNoteListReturn {
     changePage,
     handleDelete: baseDelete,
     isLoading,
+    loadError,
   } = useBaseList<NoteListRead, NoteQueryParams>(noteAPI, {
     page: 1,
     per_page: 12,
@@ -67,6 +69,7 @@ export function useNoteList(options?: UseNoteListOptions): UseNoteListReturn {
 
   return {
     isLoading,
+    loadError,
     notes,
     total,
     queryParams,

@@ -123,9 +123,17 @@ export async function pushDietLogDraft(draft: DietLogMirrorRecord): Promise<Diet
  *  供呼叫端判斷要不要跳過緊接著注定失敗的 pull。 */
 export async function pushAllPendingDietLogs(): Promise<{ networkDown: boolean }> {
   const pending = await listPending()
+  let firstError: unknown
   for (const draft of pending) {
-    const outcome = await pushDietLogDraft(draft)
-    if (outcome === 'network-down') return { networkDown: true }
+    try {
+      const outcome = await pushDietLogDraft(draft)
+      if (outcome === 'network-down') return { networkDown: true }
+    } catch (error) {
+      // 單筆未預期錯誤（409／確定性 5xx 等）不可擋住後面的草稿；該筆維持 pending，
+      // 本輪結束後再丟出第一個錯誤，讓呼叫端照舊記錄。
+      firstError ??= error
+    }
   }
+  if (firstError !== undefined) throw firstError
   return { networkDown: false }
 }

@@ -276,6 +276,16 @@ function start() { timer = setInterval(() => { ... }, 1000) }
 onUnmounted(() => { if (timer) clearInterval(timer) })
 ```
 
+## Date & Time (Asia/Taipei everywhere)
+
+Matches the backend `app/utils/date_utils.py`. All calendar days are **Taipei** days, regardless of the user's device timezone (the user travels but wants Taiwan time).
+
+- Calendar day / "today" / range ends / default record date: `todayTpeYmd()`. Instant → calendar day: `toTpeCalendarDateYmd` / `formatUtcIsoToTpeYmd`.
+- Instants (`timestamptz`) travel as UTC ISO; show them in Taipei clock with `formatUtcIsoToTpeHm` / `formatUtcIsoToTpeDateTime`. "Now" clock: `nowTpeHm()`.
+- User-entered date + time is Taipei wall-clock: encode with `encodeTpeYmdAndTimeToApiIsoUtc`.
+- ❌ Never derive "today" or a clock from the device zone: `new Date().getDate()/getFullYear()`, `toLocale*String()` on instants, `formatDateLocal()` with no argument (it requires a Date and is only for calendar math on dates built from y/m/d, e.g. date-picker values).
+- Duration math and timers (`Date.now()` differences) are fine.
+
 ## Authentication & HTTP (applies to `auth/`, `core/http/`, `stores/auth*`)
 
 ### Strategy: HttpOnly Cookie (no token in JS)

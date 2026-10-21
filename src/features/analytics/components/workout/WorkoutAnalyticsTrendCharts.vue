@@ -55,6 +55,7 @@ const chartOptions = computed<ApexOptions>(() => {
       </div>
       <div v-else class="space-y-3">
         <BaseChart
+          aria-label="訓練重量與容量趨勢圖"
           type="line"
           :height="280"
           :categories="chart.categories"

@@ -36,6 +36,8 @@ const displayTags = computed<string[]>(() =>
           class="h-32 w-full overflow-hidden border-b border-gray-100 dark:border-zinc-800"
         >
           <img
+            loading="lazy"
+            decoding="async"
             :src="note.cover_image_url"
             class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
             :alt="`${note.title}封面`"

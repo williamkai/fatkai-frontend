@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useResponsiveDatePickerPlacement } from '@/composables/useResponsiveDatePickerPlacement'
-import { formatDateLocal, toTpeCalendarDateYmd } from '@/core/utils/date'
+import { formatDateLocal, todayTpeYmd } from '@/core/utils/date'
 import type { FormInstance, FormRules } from 'element-plus'
 import CuteStepsEditor from '../components/CuteStepsEditor.vue'
 import LocationMultiSelect from '../components/LocationMultiSelect.vue'
@@ -50,7 +50,7 @@ const rules: FormRules = {
 
 /** 可赴約區間不可早於今天：只是給邀約用的日期範圍，過去日期沒有意義 */
 function disabledStartDate(date: Date): boolean {
-  return formatDateLocal(date) < toTpeCalendarDateYmd(new Date().toISOString())
+  return formatDateLocal(date) < todayTpeYmd()
 }
 
 function disabledEndDate(date: Date): boolean {

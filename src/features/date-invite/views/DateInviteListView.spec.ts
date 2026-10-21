@@ -80,6 +80,7 @@ function createState(): UseDateInviteListReturn {
     total: ref(0),
     queryParams: { page: 1, per_page: 20 },
     isLoading: ref(false),
+    loadError: ref(false),
     fetchData: vi.fn(async (): Promise<void> => undefined),
     handleSearch: vi.fn(),
     changePage: vi.fn(),

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatUtcIsoToLocalHm, formatUtcIsoToLocalYmd } from '@/core/utils/date'
+import { formatUtcIsoToTpeHm, formatUtcIsoToTpeYmd } from '@/core/utils/date'
 import { useAdminImageTransformModels } from '../composables/useAdminImageTransformModels'
 import { useAdminImageTransformStyles } from '../composables/useAdminImageTransformStyles'
 import { useAdminImageTransformTrial } from '../composables/useAdminImageTransformTrial'
@@ -55,7 +55,7 @@ function onCopySourceChange(styleId: number | null): void {
 }
 const inventoryUpdatedLabel = computed(() => {
   const updatedAt = inventory.value?.updated_at
-  return updatedAt ? `${formatUtcIsoToLocalYmd(updatedAt)} ${formatUtcIsoToLocalHm(updatedAt)}` : ''
+  return updatedAt ? `${formatUtcIsoToTpeYmd(updatedAt)} ${formatUtcIsoToTpeHm(updatedAt)}` : ''
 })
 
 function saveTrialAsStyle(): void {

@@ -1,7 +1,7 @@
 import { offlineDb } from '@/offline/storage/db'
 import { useModuleSyncMode } from '@/offline/mode/useModuleSyncMode'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
-import { formatDateLocal } from '@/core/utils/date'
+import { todayTpeYmd } from '@/core/utils/date'
 import { SystemModuleCode } from '@/core/types'
 import {
   buildWorkoutFilterMetadata,
@@ -98,7 +98,7 @@ export function useAnalyticsWorkout(): UseAnalyticsWorkoutReturn {
   const dashboard = ref<AnalyticsWorkoutDashboardResponse | null>(null)
   const filters = ref<WorkoutAnalyticsFiltersState>({
     startDate: getYearStart(),
-    endDate: formatDateLocal(),
+    endDate: todayTpeYmd(),
     sessionTitles: [],
     exerciseParts: [],
     exerciseIds: [],
@@ -309,7 +309,7 @@ export function useAnalyticsWorkout(): UseAnalyticsWorkoutReturn {
   const resetFilters = async () => {
     filters.value = {
       startDate: getYearStart(),
-      endDate: formatDateLocal(),
+      endDate: todayTpeYmd(),
       sessionTitles: [],
       exerciseParts: [],
       exerciseIds: [],

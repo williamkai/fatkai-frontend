@@ -6,7 +6,7 @@ import {
 } from '@/features/user/constants/profileLimits'
 import { ActivityLevel } from '@/features/body-metric/types'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
-import { formatDateLocal } from '@/core/utils/date'
+import { todayTpeYmd } from '@/core/utils/date'
 import { bodyMetricAPI } from '@/features/body-metric/api'
 import type { CreateBodyMetricData } from '@/features/body-metric/types'
 import { userAPI } from '@/features/user/api'
@@ -429,7 +429,7 @@ export function useOnboardingBodyStep(): UseOnboardingBodyStepReturn {
   const guard = useAsyncGuard()
 
   const bodyForm = reactive<CreateBodyMetricData>({
-    record_date: formatDateLocal(),
+    record_date: todayTpeYmd(),
     weight: 0,
     height: undefined,
     body_fat: undefined,

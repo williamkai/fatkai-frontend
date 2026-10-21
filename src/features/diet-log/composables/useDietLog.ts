@@ -12,7 +12,7 @@ import { isServerUnreachable } from '@/core/http/errors'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { confirmAndDelete } from '@/core/ui/confirmDelete'
 import { SystemModuleCode } from '@/core/types'
-import { formatDateLocal } from '@/core/utils/date'
+import { todayTpeYmd } from '@/core/utils/date'
 import type { BodyMetricMirrorRecord } from '@/features/body-metric/offline/types'
 import { useFoodCatalogSync } from '@/features/food-library/composables/useFoodCatalogSync'
 import { getByClientUuid as getFoodByClientUuid } from '@/features/food-library/offline/mirrorRepository'
@@ -81,7 +81,7 @@ export function useDietLog(): UseDietLogReturn {
 
   const apiLoading = ref(false)
   const apiDashboard = ref<DailyDietDashboard | null>(null)
-  const selectedDate = ref<string>(formatDateLocal())
+  const selectedDate = ref<string>(todayTpeYmd())
 
   const fetchGuard = useAsyncGuard()
 

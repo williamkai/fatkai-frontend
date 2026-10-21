@@ -188,7 +188,6 @@ describe('useImageTransformList', () => {
   it('刪除第 2 頁最後一筆時透過 BaseList 回到上一頁', async () => {
     mocks.list
       .mockResolvedValueOnce(listResponse([createJob({ id: 7, status: 'failed' })]))
-      .mockResolvedValueOnce(listResponse([]))
       .mockResolvedValueOnce(listResponse([createJob({ id: 8, status: 'succeeded' })]))
     const { state, unmount } = mountList()
     await flushPromises()
@@ -199,7 +198,7 @@ describe('useImageTransformList', () => {
 
     expect(state.queryParams.page).toBe(1)
     expect(state.list.value[0]?.id).toBe(8)
-    expect(mocks.list).toHaveBeenCalledTimes(3)
+    expect(mocks.list).toHaveBeenCalledTimes(2)
     unmount()
   })
 })

@@ -1,13 +1,13 @@
-import { getInclusiveCalendarDaySpan } from '@/core/utils/date'
+import { getInclusiveCalendarDaySpan, todayTpeYmd } from '@/core/utils/date'
 
 export { getInclusiveCalendarDaySpan }
 
 /** 分析頁查詢區間上限（曆日數，含首尾） */
 export const MAX_ANALYTICS_CALENDAR_DAYS = 365
 
-/** 分析頁預設區間起日：當年 1 月 1 日（本地曆日 YYYY-MM-DD） */
+/** 分析頁預設區間起日：台北當年 1 月 1 日（YYYY-MM-DD） */
 export function getYearStart(): string {
-  return `${new Date().getFullYear()}-01-01`
+  return `${todayTpeYmd().slice(0, 4)}-01-01`
 }
 
 /** 查詢區間是否在允許的曆日上限內（含首尾） */

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useResponsiveDatePickerPlacement } from '@/composables/useResponsiveDatePickerPlacement'
-import { formatDateLocal, toTpeCalendarDateYmd } from '@/core/utils/date'
+import { formatDateLocal, toTpeCalendarDateYmd, todayTpeYmd } from '@/core/utils/date'
 import type { FormInstance, FormRules } from 'element-plus'
 import type { Invite, UpdateInviteData } from '../types'
 import { encodeTpeDayBoundary } from '../utils/inviteDateTime'
@@ -68,7 +68,7 @@ watch(
 )
 
 function disabledStartDate(date: Date): boolean {
-  return formatDateLocal(date) < toTpeCalendarDateYmd(new Date().toISOString())
+  return formatDateLocal(date) < todayTpeYmd()
 }
 
 function disabledEndDate(date: Date): boolean {

@@ -213,8 +213,13 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
     const start = (customListPage.value - 1) * CUSTOM_LOG_LIST_PAGE_SIZE
     return logs.value.slice(start, start + CUSTOM_LOG_LIST_PAGE_SIZE)
   })
-  watch(logs, () => {
+  // 條件變動才回第 1 頁；背景同步（liveQuery）更新 logs 時保留目前頁碼，只在超出總頁數時收斂
+  watch([dateRange, keyword, viewMode], () => {
     customListPage.value = 1
+  })
+  watch(logs, (next) => {
+    const maxPage = Math.max(1, Math.ceil(next.length / CUSTOM_LOG_LIST_PAGE_SIZE))
+    if (customListPage.value > maxPage) customListPage.value = maxPage
   })
 
   const fetchWorkoutLogs = async (): Promise<void> => {

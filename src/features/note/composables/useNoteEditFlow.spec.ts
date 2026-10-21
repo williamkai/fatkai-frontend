@@ -205,6 +205,23 @@ describe('useNoteEditFlow', () => {
     unmount()
   })
 
+  it('標籤超過後端上限（20 個／單一 50 字）時前端先擋下，不送出 API', async () => {
+    const { state, unmount } = mountNoteEditFlow()
+    await flushPromises()
+    state.form.title = '標題'
+    state.form.content = '內容'
+
+    state.form.tags = Array.from({ length: 21 }, (_, i) => `t${i}`).join(',')
+    await state.handleSave()
+    expect(mocks.warning).toHaveBeenCalledWith('標籤最多 20 個')
+
+    state.form.tags = 'a'.repeat(51)
+    await state.handleSave()
+    expect(mocks.warning).toHaveBeenCalledWith('單一標籤最長 50 字')
+    expect(mocks.createNote).not.toHaveBeenCalled()
+    unmount()
+  })
+
   it('編輯模式在資料載入前 isReady 為 false，載入完成後才變 true', async () => {
     mocks.route.params = reactive({ id: '9' })
     const deferred = createDeferred<NoteRead | null>()

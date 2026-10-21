@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatUtcIsoToTpeDateTime } from '@/core/utils/date'
 const {
   note,
   isLoading,
@@ -67,7 +68,7 @@ const {
               <el-icon class="mr-1">
                 <i-ep-calendar />
               </el-icon>
-              更新於 {{ new Date(note.updated_at).toLocaleString() }}
+              更新於 {{ formatUtcIsoToTpeDateTime(note.updated_at) }}
             </span>
 
             <div v-if="note.tags" class="flex flex-wrap gap-2">

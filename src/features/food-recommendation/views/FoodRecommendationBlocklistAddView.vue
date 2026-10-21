@@ -102,6 +102,8 @@ const isFoodImageUrl = (imageUrl: string | null | undefined): boolean =>
             class="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-gray-50 dark:bg-zinc-800"
           >
             <img
+              loading="lazy"
+              decoding="async"
               v-if="isFoodImageUrl(food.image_url)"
               :src="foodDisplayIcon(food.image_url)"
               alt=""

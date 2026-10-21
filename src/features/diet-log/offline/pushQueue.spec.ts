@@ -310,6 +310,30 @@ describe('diet-log pushQueue', () => {
       expect((await offlineDb.dietLogMirror.get(valid.clientUuid))?.syncStatus).toBe('synced')
     })
 
+    it('單筆遇到未預期錯誤（500）不擋住後面的草稿，該筆維持 pending 且最後仍丟出錯誤', async () => {
+      const failing = await createDraft({ ...INPUT, recordAt: '2026-07-25T04:00:00Z' })
+      const valid = await createDraft({ ...INPUT, recordAt: '2026-07-25T12:00:00Z' })
+      const error = new AppError({
+        message: '伺服器錯誤',
+        code: 'INTERNAL_SERVER_ERROR',
+        status: 500,
+        handled: true,
+      })
+      mocks.create.mockImplementation((payload: CreateDietLogData) =>
+        payload.record_at === failing.recordAt
+          ? Promise.reject(error)
+          : Promise.resolve({ result: true, data: { ...SERVER_RESPONSE, id: 2 } }),
+      )
+
+      await expect(pushAllPendingDietLogs()).rejects.toBe(error)
+
+      expect(mocks.create).toHaveBeenCalledTimes(2)
+      expect((await offlineDb.dietLogMirror.get(failing.clientUuid))?.syncStatus).toBe(
+        'pending_create',
+      )
+      expect((await offlineDb.dietLogMirror.get(valid.clientUuid))?.syncStatus).toBe('synced')
+    })
+
     it('沒有待送出草稿時不呼叫任何 API', async () => {
       const result = await pushAllPendingDietLogs()
 

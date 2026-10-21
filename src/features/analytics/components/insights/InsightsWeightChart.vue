@@ -45,6 +45,7 @@ const showEtaHint = computed(
       description="至少需要 2 個有效體重或推估資料點才能顯示走勢。"
     />
     <BaseChart
+      aria-label="體重與預測趨勢圖"
       v-else
       :key="`weight-${chartModel.categories.length}-${hasEnoughPoints}`"
       type="line"

@@ -5,6 +5,7 @@ import type { NoteVisibilityState } from '../types'
 const router = useRouter()
 const {
   isLoading,
+  loadError,
   notes,
   total,
   queryParams,
@@ -114,7 +115,14 @@ const handleAction = (): void => {
       <BaseLoading :active="isLoading" />
 
       <BaseEmptyState
-        v-if="!isLoading && notes.length === 0"
+        v-if="!isLoading && loadError"
+        title="載入失敗"
+        description="筆記暫時無法載入，請檢查網路後再試一次"
+        action-label="重新載入"
+        @action="fetchNotes"
+      />
+      <BaseEmptyState
+        v-else-if="!isLoading && notes.length === 0"
         title="還沒有任何筆記"
         description="點擊上方按鈕開始撰寫你的第一則靈感"
         action-label="立即撰寫第一則筆記"

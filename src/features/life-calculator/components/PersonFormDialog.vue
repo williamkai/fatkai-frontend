@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { FormInstance, FormRules } from 'element-plus'
+import { formatDateLocal, todayTpeYmd } from '@/core/utils/date'
 import { GENDER_OPTIONS, getDefaultExpectedAge } from '../constants'
 import type {
   CreateLifeCalculatorPersonData,
@@ -100,7 +101,7 @@ const handleClose = (): void => {
 }
 
 /** 生日不可晚於今天（後端 schema 同樣會擋，這裡先在 UI 層擋掉無意義的未來日期） */
-const disableFutureDate = (day: Date): boolean => day.getTime() > Date.now()
+const disableFutureDate = (day: Date): boolean => formatDateLocal(day) > todayTpeYmd()
 </script>
 
 <template>
@@ -151,6 +152,7 @@ const disableFutureDate = (day: Date): boolean => day.getTime() > Date.now()
           v-model="formData.expected_age"
           :min="1"
           :max="150"
+          :precision="0"
           :placeholder="expectedAgePlaceholder"
           controls-position="right"
           class="w-full!"

@@ -4,7 +4,7 @@ import type { FoodOptionItem } from '@/features/food-library/types'
 
 import { useOnlineStatus } from '@/core/device/useOnlineStatus'
 import { AppError, isModuleUnavailable, isServerUnreachable } from '@/core/http/errors'
-import { encodeLocalYmdAndTimeToApiIsoUtc, formatTimeLocal } from '@/core/utils/date'
+import { encodeTpeYmdAndTimeToApiIsoUtc, nowTpeHm } from '@/core/utils/date'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import type {
   BatchCreateDietLogData,
@@ -402,10 +402,7 @@ export function useFoodRecommendation(
     if (isCommitting.value || selection.value.length === 0) return false
     isCommitting.value = true
     try {
-      const recordAt = encodeLocalYmdAndTimeToApiIsoUtc(
-        options.recordDate.value,
-        formatTimeLocal(new Date()),
-      )
+      const recordAt = encodeTpeYmdAndTimeToApiIsoUtc(options.recordDate.value, nowTpeHm())
       const items = selection.value.map(({ card, quantity }) => {
         const clientUuid = clientUuids.get(card.food_id) ?? crypto.randomUUID()
         clientUuids.set(card.food_id, clientUuid)
@@ -462,11 +459,18 @@ export function useFoodRecommendation(
   }
 
   // 使用者改動範圍、搭配方式或篩選後，舊歷史不再對應目前條件
+  // conditionVersion 讓搜尋進行中改條件的舊回應被丟棄，避免用舊條件的結果／request 蓋掉新條件的歷史
+  let conditionVersion = 0
   watch(
     [rangeInputs, checkedTemplateKeys, filterSelection],
-    () => (history.value = createHistory()),
+    () => {
+      conditionVersion += 1
+      history.value = createHistory()
+    },
     {
       deep: true,
+      // sync：條件一變就立刻作廢在途請求；若等到 pre-flush，剛改完立刻按搜尋的請求會被誤判為舊條件
+      flush: 'sync',
     },
   )
 
@@ -474,8 +478,10 @@ export function useFoodRecommendation(
     if (isLoading.value || isRateLimited.value || isOffline.value) return
     isLoading.value = true
     slowTimer = setTimeout(() => (isSlowSearch.value = true), SLOW_SEARCH_HINT_MS)
+    const versionAtRequest = conditionVersion
     try {
       const res = await foodRecommendationAPI.recommend(body)
+      if (versionAtRequest !== conditionVersion) return
       if (!res.result || !res.data) {
         ElMessage.error(res.message || '搜尋搭配失敗')
         return

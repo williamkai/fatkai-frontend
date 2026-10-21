@@ -19,6 +19,8 @@ export interface BaseApi<T, P> {
 
 export interface UseBaseListReturn<T, P extends BasePaginationParams> {
   isLoading: Ref<boolean>
+  /** 最近一次載入失敗（已由 toast 提示）；view 以此區分「載入失敗」與「沒有資料」並提供重試 */
+  loadError: Ref<boolean>
   list: Ref<T[]>
   total: Ref<number>
   queryParams: P
@@ -37,6 +39,7 @@ export function useBaseList<T, P extends BasePaginationParams>(
   initialParams: P,
 ): UseBaseListReturn<T, P> {
   const isLoading = ref(false)
+  const loadError = ref(false)
   // 泛型 T 經 ref 會被 UnwrapRef 放寬，需斷言才能對齊 UseBaseListReturn
   const list = ref([]) as Ref<T[]>
   const total = ref(0)
@@ -56,11 +59,16 @@ export function useBaseList<T, P extends BasePaginationParams>(
       if (res.result) {
         list.value = res.data.items
         total.value = res.data.total
+        loadError.value = false
+      } else {
+        loadError.value = true
+        ElMessage.error(res.message || '載入失敗')
       }
     } catch (error: unknown) {
       if (gen !== fetchGen) return
       list.value = []
       total.value = 0
+      loadError.value = true
       showComposableApiErrorToast(error, '載入失敗', { silentCodes: ['RES_NOT_FOUND'] })
     } finally {
       if (gen === fetchGen) isLoading.value = false
@@ -101,6 +109,10 @@ export function useBaseList<T, P extends BasePaginationParams>(
         title: '警告',
         successMessage: '刪除成功',
         afterSuccess: () => {
+          // 刪掉當頁最後一筆時退回上一頁，避免停在空頁
+          if (list.value.length <= 1 && queryParams.page !== undefined && queryParams.page > 1) {
+            queryParams.page -= 1
+          }
           void fetchData()
         },
         onError,
@@ -110,6 +122,7 @@ export function useBaseList<T, P extends BasePaginationParams>(
 
   return {
     isLoading,
+    loadError,
     list,
     total,
     queryParams,

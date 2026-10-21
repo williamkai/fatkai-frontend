@@ -56,12 +56,14 @@ export function useFinanceTransactionPageFlow(): UseFinanceTransactionPageFlowRe
     fetchData,
     handleSearch,
     changePage,
-    handleDelete,
+    handleDelete: deleteTransaction,
     createTransaction,
     updateTransaction,
   } = useFinanceTransactions({ fetchListOnMount: true })
 
-  const { list: accounts } = useFinanceAccounts({ fetchListOnMount: true })
+  const { list: accounts, fetchData: refetchAccounts } = useFinanceAccounts({
+    fetchListOnMount: true,
+  })
   const accountFilterOptions = computed(() => buildBookableAccountOptions(accounts.value))
   const { incomeCategories, expenseCategories } = useFinanceCategories({ fetchListOnMount: true })
 
@@ -104,7 +106,8 @@ export function useFinanceTransactionPageFlow(): UseFinanceTransactionPageFlowRe
         if (success) pendingCreateClientUuid = null
       }
       if (success) {
-        await fetchData()
+        // 交易會改變帳戶餘額：線上模式一併重抓帳戶，避免表單與篩選器顯示過期的 current_balance
+        await Promise.all([fetchData(), refetchAccounts()])
         showDialog.value = false
         editingItem.value = null
       }
@@ -114,6 +117,11 @@ export function useFinanceTransactionPageFlow(): UseFinanceTransactionPageFlowRe
     } finally {
       isSubmitting.value = false
     }
+  }
+
+  const handleDelete = async (id: number): Promise<void> => {
+    await deleteTransaction(id)
+    await refetchAccounts()
   }
 
   const transactionTypeFilterOptions: TransactionTypeFilterOption[] = [

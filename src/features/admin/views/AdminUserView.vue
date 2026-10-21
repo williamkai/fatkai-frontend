@@ -5,6 +5,8 @@ import type { AdminUserItem } from '../types'
 
 const {
   isLoading,
+  loadError,
+  fetchData,
   isSaving,
   userList,
   totalItems,
@@ -174,7 +176,14 @@ const submitGrantBulk = async (moduleCode: string): Promise<void> => {
       </el-table>
 
       <BaseEmptyState
-        v-if="!isLoading && userList.length === 0"
+        v-if="!isLoading && loadError"
+        title="載入失敗"
+        description="使用者清單暫時無法載入，請稍後再試一次"
+        action-label="重新載入"
+        @action="fetchData"
+      />
+      <BaseEmptyState
+        v-else-if="!isLoading && userList.length === 0"
         title="沒有符合條件的使用者"
         description="請調整搜尋條件後再試一次"
       />

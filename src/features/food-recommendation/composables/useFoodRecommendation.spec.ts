@@ -170,6 +170,21 @@ describe('useFoodRecommendation', () => {
     expect(mocks.recommend).toHaveBeenCalledTimes(1)
   })
 
+  it('搜尋進行中改了條件，舊條件的回應被丟棄而不寫入結果與歷史', async () => {
+    let resolve: (value: unknown) => void = () => {}
+    mocks.recommend.mockReturnValue(new Promise((r) => (resolve = r)))
+    const { result, isLoading, setRangeBound, search } = useFoodRecommendation(makeOptions())
+
+    const pending = search()
+    setRangeBound('calories', 'min', 500)
+    await nextTick()
+    resolve({ result: true, data: makeResult() })
+    await pending
+
+    expect(result.value).toBeNull()
+    expect(isLoading.value).toBe(false)
+  })
+
   describe('範圍區', () => {
     function mountWithDietLog(remaining: Parameters<typeof makeDashboard>[0]) {
       return useFoodRecommendation(makeOptions(makeDashboard(remaining)))

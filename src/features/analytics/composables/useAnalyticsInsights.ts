@@ -3,7 +3,7 @@ import { readProfileSnapshot } from '@/offline/storage/profileSnapshotCache'
 import { useModuleSyncMode } from '@/offline/mode/useModuleSyncMode'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { SystemModuleCode } from '@/core/types'
-import { formatDateLocal } from '@/core/utils/date'
+import { todayTpeYmd } from '@/core/utils/date'
 import { computeEnergyBalanceInsights } from '../offline/insightsCompute'
 import type { InsightsProfileSnapshot } from '../offline/insightsCompute'
 import { useAuthStore } from '@/stores/auth'
@@ -54,7 +54,7 @@ export function useAnalyticsInsights(): UseAnalyticsInsightsReturn {
 
   const filters = ref<InsightsAnalyticsFilters>({
     startDate: getYearStart(),
-    endDate: formatDateLocal(),
+    endDate: todayTpeYmd(),
   })
 
   const appliedQuery = ref<AppliedInsightsQuery | null>(null)
@@ -175,7 +175,7 @@ export function useAnalyticsInsights(): UseAnalyticsInsightsReturn {
   const resetFilters = async () => {
     filters.value = {
       startDate: getYearStart(),
-      endDate: formatDateLocal(),
+      endDate: todayTpeYmd(),
     }
     await fetchData()
   }

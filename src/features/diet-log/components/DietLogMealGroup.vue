@@ -58,6 +58,8 @@ const confirmEdit = (): void => {
           :class="`w-8 h-8 rounded-xl ${color} bg-opacity-20 flex items-center justify-center text-lg overflow-hidden shrink-0`"
         >
           <img
+            loading="lazy"
+            decoding="async"
             v-if="isMealIconImageUrl"
             :src="icon"
             alt=""
