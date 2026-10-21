@@ -9,7 +9,7 @@ import {
   foodDisplayIcon,
 } from '@/features/food-library/utils/foodDisplay'
 import type { FoodItem, FoodQueryParams, CreateFoodData } from '@/features/food-library/types'
-import type { BasketItem } from '../types'
+import type { BasketComparisonRow, BasketItem } from '../types'
 
 const isFoodImageUrl = (imageUrl: string | null | undefined): boolean =>
   isIconImageUrlString(foodDisplayIcon(imageUrl))
@@ -24,6 +24,8 @@ const props = defineProps<{
   basket: BasketItem[]
   isBasketFull: boolean
   basketTotalCalories: number
+  /** 已吃 + 購物籃對照當日目標；沒有目標資料為 null，不顯示對照 */
+  basketComparison: BasketComparisonRow[] | null
   isBasketExpanded: boolean
   isSubmitting: boolean
   showFormDialog: boolean
@@ -269,6 +271,7 @@ const toggleBasketExpanded = (): void => {
             v-show="isBasketExpanded"
             class="transition-all duration-300 ease-in-out"
           >
+            <DietLogBasketComparison v-if="basketComparison" :rows="basketComparison" />
             <ul class="overflow-y-auto p-4 space-y-3 custom-scrollbar max-h-[30vh]">
               <li
                 v-for="(item, idx) in basket"

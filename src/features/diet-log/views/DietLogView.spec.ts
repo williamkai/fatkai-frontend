@@ -41,6 +41,7 @@ vi.mock('../composables/useDietLogManagerFlow', () => ({
   useDietLogManagerFlow: (options: {
     createBatchLog: (data: BatchCreateDietLogData) => Promise<boolean>
     recordDate: { value: string }
+    dashboard: { value: unknown }
     onSuccess: () => void | Promise<void>
   }) => mocks.useDietLogManagerFlow(options),
 }))
@@ -144,6 +145,7 @@ function managerState(): Record<string, unknown> {
   return {
     basket: ref([]),
     basketTotalCalories: ref(0),
+    basketComparison: ref(null),
     changePage: mocks.changePage,
     dietSearchKeywords: ref(['雞胸']),
     foodList: ref([]),
@@ -242,6 +244,7 @@ describe('DietLogView', () => {
     expect(mocks.useDietLogManagerFlow).toHaveBeenCalledWith({
       createBatchLog: mocks.createBatchLog,
       onSuccess: mocks.fetchDietData,
+      dashboard: expect.anything(),
       recordDate: expect.objectContaining({ value: '2026-07-25' }),
     })
   })

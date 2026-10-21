@@ -111,6 +111,9 @@ export function createBasketItem(overrides: Partial<BasketItem> = {}): BasketIte
   return {
     brand: '測試品牌',
     calories: 120,
+    protein: 20,
+    fat: 2,
+    carbohydrates: 3,
     food_item_id: 10,
     name: '雞胸肉',
     record_at: '2026-07-25T04:00:00Z',

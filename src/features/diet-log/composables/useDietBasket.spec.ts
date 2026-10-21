@@ -87,6 +87,9 @@ describe('useDietBasket', () => {
       name: '雞胸肉',
       serving_count: 1,
       calories: 123.45,
+      protein: 20,
+      fat: 2,
+      carbohydrates: 3,
       unit: 'g',
       image_url: '/media/food/chicken.png',
     })
@@ -94,6 +97,23 @@ describe('useDietBasket', () => {
       '2026-07-25T04:05:00.000Z',
     )
     expect(state.basketTotalCalories.value).toBe(123.5)
+  })
+
+  it('basketTotals 依份數合計熱量與三大營養素', () => {
+    const state = useDietBasket()
+    state.addToBasket(createFood(), '2026-07-25')
+    state.addToBasket(
+      createFood({ id: 2, calories: 100, protein: 5, fat: 1, carbohydrates: 10 }),
+      '2026-07-25',
+    )
+    state.updateBasketServing(0, 2)
+
+    expect(state.basketTotals.value).toEqual({
+      calories: 346.9,
+      protein: 45,
+      fat: 5,
+      carbohydrates: 16,
+    })
   })
 
   it('重複食物只增加份數並使用 grouping success', () => {
@@ -120,6 +140,9 @@ describe('useDietBasket', () => {
       name: `食物 ${index + 1}`,
       brand: null,
       calories: 10,
+      protein: 1,
+      fat: 1,
+      carbohydrates: 1,
       unit: 'g',
       serving_count: 1,
       record_at: '2026-07-25T04:05:00Z',

@@ -65,8 +65,40 @@ export interface BasketItem extends Omit<CreateDietLogData, 'meal_type'> {
   name: string
   brand?: string | null
   calories: number
+  protein: number
+  fat: number
+  carbohydrates: number
   unit: string
   image_url?: string | null
+}
+
+/** 購物籃內所有項目（已乘份數）的營養合計 */
+export interface BasketNutrientTotals {
+  calories: number
+  protein: number
+  fat: number
+  carbohydrates: number
+}
+
+export type BasketComparisonKey = 'calories' | 'protein' | 'fat' | 'carbs'
+
+/** 購物籃對照儀表板的一列：已吃 + 購物籃 vs 目標 */
+export interface BasketComparisonRow {
+  key: BasketComparisonKey
+  label: string
+  unit: string
+  target: number
+  consumed: number
+  basket: number
+  projected: number
+  /** 已吃佔目標比例（0–1，供進度條） */
+  consumedRatio: number
+  /** 購物籃佔目標比例（0–1，接在已吃之後；總和超過 1 時被截斷） */
+  basketRatio: number
+  /** 加入後是否超過目標；目標為 0 時不判斷 */
+  isOver: boolean
+  /** 「還剩 120」／「超出 30」 */
+  gapText: string
 }
 
 export interface CreateDietLogData {

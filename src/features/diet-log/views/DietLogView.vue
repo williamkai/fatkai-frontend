@@ -26,6 +26,7 @@ const {
   basket,
   isBasketFull,
   basketTotalCalories,
+  basketComparison,
   isBasketExpanded,
   isSubmitting,
   showFormDialog,
@@ -43,6 +44,7 @@ const {
 } = useDietLogManagerFlow({
   createBatchLog,
   recordDate: selectedDate,
+  dashboard,
   onSuccess: fetchDietData,
 })
 
@@ -152,6 +154,7 @@ const handleUpdate = async (id: number, servingCount: number) => {
       :basket="basket"
       :is-basket-full="isBasketFull"
       :basket-total-calories="basketTotalCalories"
+      :basket-comparison="basketComparison"
       :is-submitting="isSubmitting"
       :is-form-submitting="isFormSubmitting"
       :can-attach-food-image="canAttachFoodImage"
