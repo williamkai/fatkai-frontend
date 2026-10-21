@@ -33,7 +33,7 @@ export function toggleInSelection(
   if (items.some((entry) => entry.card.food_id === card.food_id)) {
     return removeFromSelection(items, card.food_id)
   }
-  return [...items, { card, quantity: 1 }]
+  return [...items, { card, quantity: clampQuantity(card.quantity) }]
 }
 
 export function removeFromSelection(
@@ -43,7 +43,7 @@ export function removeFromSelection(
   return items.filter((entry) => entry.card.food_id !== foodId)
 }
 
-/** Bundle 整組加入；已在 Selection 的食物保留原數量 */
+/** Bundle 整組加入，數量採後端建議的購買包數；已在 Selection 的食物保留原數量 */
 export function addBundleToSelection(
   items: readonly SelectionItem[],
   cards: readonly RecommendationFoodCard[],
@@ -51,7 +51,7 @@ export function addBundleToSelection(
   const next = [...items]
   for (const card of cards) {
     if (!next.some((entry) => entry.card.food_id === card.food_id)) {
-      next.push({ card, quantity: 1 })
+      next.push({ card, quantity: clampQuantity(card.quantity) })
     }
   }
   return next

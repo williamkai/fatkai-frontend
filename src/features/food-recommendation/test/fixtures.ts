@@ -15,6 +15,7 @@ export function makeCard(
     serving_amount: 100,
     serving_unit: 'g',
     total_servings: 2,
+    quantity: 1,
     serving_nutrition: { calories: 150, protein: 7.5, fat: 4, carbohydrates: 20 },
     package_nutrition: { calories: 300, protein: 15, fat: 8, carbohydrates: 40 },
     ...overrides,

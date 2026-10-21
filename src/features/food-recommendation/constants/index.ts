@@ -7,6 +7,12 @@ import type {
 } from '../types'
 
 /**
+ * 每個食物最多建議買幾包（後端上限 3）。後端只在買 1 包湊不滿組數時才會建議多包，
+ * 因此預設送出上限即可，不必讓使用者另外設定。
+ */
+export const MAX_PURCHASE_QUANTITY = 3
+
+/**
  * 骨架頁用的固定預設範圍：只買 1 樣與兩樣搭配，熱量與蛋白質設範圍。
  * 範圍、搭配方式與篩選改由使用者調整的部分屬後續切片。
  */
@@ -18,7 +24,14 @@ export const DEFAULT_RECOMMENDATION_REQUEST: FoodRecommendationRequest = {
   templates: [{ slots: [{}] }, { slots: [{}, {}] }],
   bundle_count: 5,
   pool_size: 20,
+  max_quantity: MAX_PURCHASE_QUANTITY,
 }
+
+/** 推薦黑名單一次批次新增或移除的上限，對齊後端 `RECOMMEND_BLOCKLIST_BATCH_MAX` */
+export const BLOCKLIST_BATCH_MAX = 50
+
+/** 推薦黑名單頁每頁筆數 */
+export const BLOCKLIST_PAGE_SIZE = 20
 
 /** known-design §44 規定的固定文案 */
 export const AVAILABILITY_NOTICE = '推薦來自商品資料庫，實際販售情況以門市為準'

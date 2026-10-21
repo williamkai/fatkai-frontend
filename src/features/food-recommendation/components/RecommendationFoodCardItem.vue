@@ -6,10 +6,15 @@ const props = defineProps<{
   /** 可點選加入／移除 Selection（候選池使用） */
   selectable?: boolean
   selected?: boolean
+  /** 顯示「不再推薦」標記按鈕 */
+  blockable?: boolean
+  /** 已標記為不再推薦（尚未送出） */
+  marked?: boolean
 }>()
 
 const emit = defineEmits<{
   (e: 'toggle', card: RecommendationFoodCard): void
+  (e: 'toggle-block', card: RecommendationFoodCard): void
 }>()
 
 function onToggle(): void {
@@ -53,8 +58,25 @@ function onToggle(): void {
       </div>
     </div>
     <RecommendationNutrients :nutrients="card.package_nutrition" />
+    <button
+      v-if="blockable"
+      type="button"
+      :aria-pressed="!!marked"
+      :data-test="`block-mark-${card.food_id}`"
+      class="rounded-full border px-3 py-1 text-xs font-bold transition-colors"
+      :class="
+        marked
+          ? 'border-rose-500 bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-300'
+          : 'border-slate-200 text-slate-500 hover:border-rose-300 hover:text-rose-500 dark:border-zinc-700 dark:text-gray-400'
+      "
+      @click.stop="emit('toggle-block', card)"
+      @keydown.enter.stop
+      @keydown.space.stop
+    >
+      {{ marked ? '已標記不再推薦' : '不再推薦這個' }}
+    </button>
     <p class="text-xs text-slate-500 dark:text-gray-400">
-      1 包（{{ card.total_servings }} 份，每份 {{ card.serving_amount }} {{ card.serving_unit }}）
+      每包 {{ card.total_servings }} 份，每份 {{ card.serving_amount }} {{ card.serving_unit }}
     </p>
   </div>
 </template>

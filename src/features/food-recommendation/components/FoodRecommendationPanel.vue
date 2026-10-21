@@ -5,8 +5,11 @@ import type {
   DailyDietDashboard,
   MealType,
 } from '@/features/diet-log/types'
+import { useRouter } from 'vue-router'
 import { AVAILABILITY_NOTICE, DISCLAIMER_NOTICE, RANGE_NUTRIENTS } from '../constants'
 import { useFoodRecommendation } from '../composables/useFoodRecommendation'
+import { useRecommendationBlockMarks } from '../composables/useRecommendationBlockMarks'
+import type { RecommendationBundle } from '../types'
 import { summarizeRanges } from '../utils/format'
 import { groupPoolsByTemplate } from '../utils/pools'
 
@@ -80,6 +83,26 @@ const {
   onSaved: () => emit('saved'),
 })
 
+const router = useRouter()
+const {
+  markedIds,
+  blockedIds,
+  isSubmitting: isBlocking,
+  isOffline: isBlockOffline,
+  toggleMark,
+  clearMarks,
+  submitMarks,
+} = useRecommendationBlockMarks()
+
+/** 搭配中只要有一樣已加入黑名單，整組就不再顯示 */
+const isBundleVisible = (bundle: RecommendationBundle): boolean =>
+  bundle.items.every((item) => !blockedIds.value.has(item.food_id))
+
+function goToBlocklist(): void {
+  emit('close')
+  void router.push({ name: 'FoodRecommendationBlocklist' })
+}
+
 const selectedIds = computed(() => new Set(selection.value.map((entry) => entry.card.food_id)))
 const hasRangeError = computed(() => Object.keys(rangeErrors.value).length > 0)
 const templatePools = computed(() => groupPoolsByTemplate(result.value?.pools ?? []))
@@ -95,8 +118,9 @@ const templateTabs = computed(() =>
   request.value.templates.map((template, templateIndex) => ({
     templateIndex,
     label: `${template.slots.length} 樣`,
-    bundleCount: (result.value?.bundles ?? []).filter((b) => b.template_index === templateIndex)
-      .length,
+    bundleCount: (result.value?.bundles ?? []).filter(
+      (b) => b.template_index === templateIndex && isBundleVisible(b),
+    ).length,
   })),
 )
 const activeTemplateIndex = ref(0)
@@ -106,10 +130,17 @@ watch(result, (value) => {
   if (!value) activeTemplateIndex.value = 0
 })
 const activeBundles = computed(() =>
-  (result.value?.bundles ?? []).filter((b) => b.template_index === activeTemplateIndex.value),
+  (result.value?.bundles ?? []).filter(
+    (b) => b.template_index === activeTemplateIndex.value && isBundleVisible(b),
+  ),
 )
-const activeSlots = computed(
-  () => templatePools.value.find((g) => g.templateIndex === activeTemplateIndex.value)?.slots ?? [],
+const activeSlots = computed(() =>
+  (templatePools.value.find((g) => g.templateIndex === activeTemplateIndex.value)?.slots ?? []).map(
+    (pool) => ({
+      ...pool,
+      items: pool.items.filter((card) => !blockedIds.value.has(card.food_id)),
+    }),
+  ),
 )
 
 async function onSearch(): Promise<void> {
@@ -136,7 +167,15 @@ async function onCommit(): Promise<void> {
         <el-icon class="text-xl text-gray-500"><i-ep-close /></el-icon>
       </button>
       <h2 class="text-lg font-bold dark:text-white">幫我推薦 · {{ mealLabel }}</h2>
-      <span class="w-8" aria-hidden="true"></span>
+      <button
+        type="button"
+        aria-label="管理推薦黑名單"
+        class="-mr-2 rounded-full p-2 text-gray-500 transition-colors hover:bg-gray-100 dark:hover:bg-zinc-800"
+        data-test="open-blocklist"
+        @click="goToBlocklist"
+      >
+        <el-icon class="text-xl"><i-ep-hide /></el-icon>
+      </button>
     </header>
 
     <BaseEmptyState
@@ -338,7 +377,9 @@ async function onCommit(): Promise<void> {
                 :key="index"
                 :bundle="bundle"
                 :title="`組合 ${index + 1}`"
+                :marked-ids="markedIds"
                 @add-bundle="addBundleToSelection(bundle.items)"
+                @toggle-block="toggleMark"
               />
             </div>
           </section>
@@ -359,7 +400,10 @@ async function onCommit(): Promise<void> {
                   :card="card"
                   selectable
                   :selected="selectedIds.has(card.food_id)"
+                  blockable
+                  :marked="markedIds.includes(card.food_id)"
                   @toggle="toggleSelected"
+                  @toggle-block="toggleMark"
                 />
               </div>
             </div>
@@ -370,6 +414,29 @@ async function onCommit(): Promise<void> {
           <p>{{ AVAILABILITY_NOTICE }}</p>
           <p>{{ DISCLAIMER_NOTICE }}</p>
         </footer>
+      </div>
+
+      <div
+        v-if="markedIds.length > 0"
+        class="flex flex-none flex-wrap items-center justify-between gap-2 border-t border-rose-100 bg-rose-50 px-4 py-2 dark:border-rose-900/50 dark:bg-rose-950/30"
+        role="status"
+        data-test="block-bar"
+      >
+        <span class="text-sm font-bold text-rose-700 dark:text-rose-300">
+          已標記 {{ markedIds.length }} 樣不再推薦
+        </span>
+        <span class="flex items-center gap-2">
+          <el-button size="small" :disabled="isBlocking" @click="clearMarks">取消標記</el-button>
+          <el-button
+            size="small"
+            type="danger"
+            :loading="isBlocking"
+            :disabled="isBlockOffline"
+            @click="submitMarks"
+          >
+            {{ isBlockOffline ? '離線無法加入' : '加入黑名單' }}
+          </el-button>
+        </span>
       </div>
 
       <div

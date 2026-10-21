@@ -10,6 +10,15 @@ export type RecommendationPool = Schemas['RecommendationPool']
 export type RecommendationFoodCard = Schemas['RecommendationFoodCard']
 export type NutrientAmounts = Schemas['NutrientAmounts']
 
+export type BlocklistItem = Schemas['BlocklistItemRead']
+export type BlocklistBatchResult = Schemas['BlocklistBatchResult']
+
+/** 黑名單列表查詢參數；`page` 必填，供 useBaseList 的分頁使用 */
+export interface BlocklistQueryParams {
+  page: number
+  per_page: number
+}
+
 /** 同一個 Template 底下、依 slot_index 排序的 Recommendation Pool */
 export interface TemplatePools {
   templateIndex: number

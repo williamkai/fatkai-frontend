@@ -4085,14 +4085,13 @@ export interface paths {
          *
          *     **目前支援範圍**
          *     - 最多 3 個 `templates`，每個 Template 最多 3 個 `slots`；超過回 422。
-         *     - `pools` 目前固定回空陣列，候選池於後續版本提供。
          *
          *     **請求**
          *     - `nutrient_ranges`：`calories`／`protein`／`fat`／`carbohydrates` 各有 `min`／`max`，皆可省略；未設定即不限制。
          *       範圍針對**整包**營養素（每份 × 包裝總份數；熱量取 1 位、三大營養素取 2 位小數，四捨五入），邊界含等於，
          *       `min` 大於 `max` 回 422。
          *     - `bundle_count`（預設 5、最大 10）：**每個 Template 各自**最多回傳這麼多組，總組數最多為 Template 數 × `bundle_count`；
-         *       每組以 `template_index` 標示所屬 Template。`pool_size（預設 20、最大 50，目前尚未使用）。
+         *       每組以 `template_index` 標示所屬 Template。`pool_size`（預設 20、最大 50）：每個 Slot 的候選池大小。
          *     - `seed`：可省略；省略時後端產生並隨回應回傳。相同候選資料、相同請求與相同 `seed` 必得相同搭配；
          *       換新 `seed` 允許得到不同搭配（不保證一定不同）。
          *
@@ -4117,15 +4116,129 @@ export interface paths {
          *
          *     **回應**
          *     - 食物卡同時帶整包（`package_nutrition`）與每份（`serving_nutrition`）營養素及 `total_servings`。
+         *     - `max_quantity`（預設 1、最大 3）：每個食物最多購買幾包。預設只買 1 包；只有買 1 包湊不滿 `bundle_count` 組時，
+         *       才會嘗試 2 包以上（例如單包 200 kcal、要求 400 kcal 時推薦買 2 包）。食物卡 `quantity` 為建議購買包數，
+         *       `package_nutrition` 仍是單包；`totals` 已計入購買包數。
          *     - `bundles[].totals` 由後端以 Decimal 加總整組各食物的整包營養素；`items` 依 Slot 順序排列。
-         *     - 多個 Template 時，各 Template 的 `warnings` 會加上「Template N：」前綴。
-         *     - 沒有任何食物落在所有範圍內時仍回 200，`bundles` 為空並以 `warnings` 說明。前端文案請勿承諾「現在一定買得到」。
+         *     - `pools`（Recommendation Pool）依 `(template_index, slot_index)` 分組（序號從 0 起算），每組最多 `pool_size` 個食物卡，
+         *       供前端自行搭配：只剔除「單品整包就超過任一 `max`」的食物，**不要求單品達標 `min`**；
+         *       仍須符合該 Slot 的 `category_ids` 與全域 `filters`
+         *       （含過敏原排除）。Pool 以 `seed` 另用獨立亂數抽樣，相同候選資料、請求與 `seed` 得到相同 Pool，且不影響 `bundles`。
+         *       多 Slot 的 40 候選上限只限制窮舉，Pool 從全部合格食物中抽取。
+         *     - 多個 Template 時，各 Template 的 `warnings` 會加上「Template N：」前綴（N 從 0 起算，對應 `template_index`）；
+         *       單一 Template 平常不加前綴，但找不到任何搭配時一定會指出 Template。
+         *     - 沒有任何搭配落在所有範圍內時仍回 200，`bundles` 為空並以 `warnings` 指出是哪個 Template；此時 `pools` 照常回傳。
+         *       Pool 與 `bundles` 共用同一個運算逾時，逾時只回已完成的 Slot 群組並加截斷提示。前端文案請勿承諾「現在一定買得到」。
+         *
+         *     候選會自動排除目前使用者「推薦黑名單」內的食物（見 `/food-recommendations/blocklist`），`bundles` 與 `pools` 皆適用。
          *
          *     須持有 **FOOD_RECOMMENDATION** 模組（管理員免檢），不需要 FOOD_LIB 或 DIET_LOG。
          *     每個 IP 每分鐘最多 10 次，超過回 429；模組被全域停用時回 503。
          */
         post: operations["recommend_food_v1_food_recommendations_post"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/food-recommendations/blocklist": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 查詢推薦黑名單
+         * @description 列出目前使用者的推薦黑名單（最新加入在前，分頁；`per_page` 預設 20、最大 100）。
+         *     每筆自帶食物名稱、品牌、圖片與分類，供黑名單頁面直接顯示。
+         *
+         *     須持有 **FOOD_RECOMMENDATION** 模組（管理員免檢）；模組被全域停用時回 503。黑名單只影響食物推薦。
+         */
+        get: operations["list_blocklist_v1_food_recommendations_blocklist_get"];
+        put?: never;
+        /**
+         * 加入推薦黑名單
+         * @description 將一個 Public 食物加入黑名單，之後的食物推薦不會再出現它（`bundles` 與 `pools` 皆排除）。
+         *     重複加入視為成功（冪等）。食物不存在、已下架或不是 Public 食物時回 404。
+         *
+         *     須持有 **FOOD_RECOMMENDATION** 模組（管理員免檢）；模組被全域停用時回 503。黑名單只影響食物推薦。
+         */
+        post: operations["add_to_blocklist_v1_food_recommendations_blocklist_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/food-recommendations/blocklist/batch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 批次加入推薦黑名單
+         * @description 一次把多個 Public 食物加入黑名單（1～50 個，重複的 ID 自動去除），省去逐筆呼叫。
+         *
+         *     - **全有或全無**：只要有任何一個食物不存在、已下架或不是 Public，整批不寫入並回 404，訊息列出有問題的 ID。
+         *     - 已在黑名單內的食物略過（冪等），`affected_count` 只計實際新增的筆數。
+         *
+         *     須持有 **FOOD_RECOMMENDATION** 模組（管理員免檢）；模組被全域停用時回 503。黑名單只影響食物推薦。
+         */
+        post: operations["add_many_to_blocklist_v1_food_recommendations_blocklist_batch_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/food-recommendations/blocklist/batch-remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 批次移出推薦黑名單
+         * @description 一次把多個食物從黑名單移除（1～50 個，重複的 ID 自動去除）。
+         *     使用 POST 而非 DELETE，因為 DELETE 帶請求本文在部分代理與客戶端不被支援。
+         *
+         *     不在黑名單內的食物直接略過，不報錯（冪等）；`affected_count` 只計實際移除的筆數。
+         *
+         *     須持有 **FOOD_RECOMMENDATION** 模組（管理員免檢）；模組被全域停用時回 503。黑名單只影響食物推薦。
+         */
+        post: operations["remove_many_from_blocklist_v1_food_recommendations_blocklist_batch_remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/food-recommendations/blocklist/{food_item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * 移出推薦黑名單
+         * @description 把食物從黑名單移除，之後的推薦可能再次出現它。食物不在黑名單內時回 404。
+         *
+         *     須持有 **FOOD_RECOMMENDATION** 模組（管理員免檢）；模組被全域停用時回 503。黑名單只影響食物推薦。
+         */
+        delete: operations["remove_from_blocklist_v1_food_recommendations_blocklist__food_item_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -5635,6 +5748,77 @@ export interface components {
              * Name
              * @description 模組名稱
              * @example 飲食紀錄
+             */
+            name: string;
+        };
+        /**
+         * BlocklistAddRequest
+         * @description [請求] 將一個 Public 食物加入推薦黑名單
+         */
+        BlocklistAddRequest: {
+            /**
+             * Food Item Id
+             * @description 要從推薦中排除的食物 ID（必須是 Public 食物）
+             * @example 123
+             */
+            food_item_id: number;
+        };
+        /**
+         * BlocklistBatchRequest
+         * @description [請求] 批次加入或移除推薦黑名單
+         */
+        BlocklistBatchRequest: {
+            /**
+             * Food Item Ids
+             * @description 食物 ID 清單（1～50 個，重複的會自動去除）
+             */
+            food_item_ids: number[];
+        };
+        /**
+         * BlocklistBatchResult
+         * @description [回應] 批次操作結果
+         */
+        BlocklistBatchResult: {
+            /**
+             * Affected Count
+             * @description 實際新增（或移除）的筆數；已存在（或本來就不在）的不計
+             */
+            affected_count: number;
+        };
+        /**
+         * BlocklistItemRead
+         * @description [回應] 推薦黑名單項目：自帶顯示資訊，供黑名單頁面使用
+         */
+        BlocklistItemRead: {
+            /**
+             * Blocked At
+             * Format: date-time
+             * @description 加入黑名單的時間
+             */
+            blocked_at: string;
+            /**
+             * Brand
+             * @description 品牌
+             */
+            brand: string | null;
+            /**
+             * Category Name
+             * @description 食物分類名稱
+             */
+            category_name: string | null;
+            /**
+             * Food Id
+             * @description 食物 ID
+             */
+            food_id: number;
+            /**
+             * Image Url
+             * @description 代表圖片網址
+             */
+            image_url: string | null;
+            /**
+             * Name
+             * @description 食物名稱
              */
             name: string;
         };
@@ -8829,6 +9013,12 @@ export interface components {
             bundle_count: number;
             /** @description 候選食物篩選 */
             filters?: components["schemas"]["RecommendationFilters"];
+            /**
+             * Max Quantity
+             * @description 每個食物最多購買幾包；預設 1。僅在只買 1 包湊不滿 bundle_count 組時，才會嘗試買 2 包以上
+             * @default 1
+             */
+            max_quantity: number;
             /** @description 營養素範圍 */
             nutrient_ranges?: components["schemas"]["NutrientRanges"];
             /**
@@ -12369,6 +12559,38 @@ export interface components {
              */
             total_pages: number;
         };
+        /** PageData[BlocklistItemRead] */
+        PageData_BlocklistItemRead_: {
+            /**
+             * Items
+             * @description 該頁的資料列表
+             */
+            items: components["schemas"]["BlocklistItemRead"][];
+            /**
+             * Page
+             * @description 當前頁碼
+             * @example 1
+             */
+            page: number;
+            /**
+             * Per Page
+             * @description 每頁顯示筆數
+             * @example 20
+             */
+            per_page: number;
+            /**
+             * Total
+             * @description 符合條件的總筆數
+             * @example 100
+             */
+            total: number;
+            /**
+             * Total Pages
+             * @description 總頁數
+             * @example 5
+             */
+            total_pages: number;
+        };
         /** PageData[BodyMetricRead] */
         PageData_BodyMetricRead_: {
             /**
@@ -13669,6 +13891,32 @@ export interface components {
              */
             result: boolean;
         };
+        /** PageResponseSchema[BlocklistItemRead] */
+        PageResponseSchema_BlocklistItemRead_: {
+            /**
+             * Code
+             * @description 業務狀態碼 (例如: USER_NOT_FOUND)
+             * @default SUCCESS
+             */
+            code: string;
+            /** @description 實際資料內容 (可能是物件、列表或 Null) */
+            data?: components["schemas"]["PageData_BlocklistItemRead_"] | null;
+            /**
+             * Message
+             * @description 對開發者友善的除錯訊息
+             * @default Success
+             * @example Success
+             * @example 找不到資源
+             */
+            message: string;
+            /**
+             * Result
+             * @description 執行結果狀態
+             * @default true
+             * @example true
+             */
+            result: boolean;
+        };
         /** PageResponseSchema[BodyMetricRead] */
         PageResponseSchema_BodyMetricRead_: {
             /**
@@ -14953,8 +15201,13 @@ export interface components {
              * @description 食物名稱
              */
             name: string;
-            /** @description 整包營養素（Package Nutrition = 每份 × 總份數） */
+            /** @description 單包的整包營養素（Package Nutrition = 每份 × 總份數）；購買總量為其 × quantity */
             package_nutrition: components["schemas"]["NutrientAmounts"];
+            /**
+             * Quantity
+             * @description 建議購買包數（Purchase Quantity）；Bundle 的 totals 已計入
+             */
+            quantity: number;
             /**
              * Serving Amount
              * @description 每份數量
@@ -14974,7 +15227,7 @@ export interface components {
             source_label: string | null;
             /**
              * Total Servings
-             * @description 包裝總份數
+             * @description 包裝總份數（單包）
              */
             total_servings: number;
         };
@@ -15212,6 +15465,32 @@ export interface components {
             code: string;
             /** @description 實際資料內容 (可能是物件、列表或 Null) */
             data?: components["schemas"]["AuthSessionRead"] | null;
+            /**
+             * Message
+             * @description 對開發者友善的除錯訊息
+             * @default Success
+             * @example Success
+             * @example 找不到資源
+             */
+            message: string;
+            /**
+             * Result
+             * @description 執行結果狀態
+             * @default true
+             * @example true
+             */
+            result: boolean;
+        };
+        /** ResponseSchema[BlocklistBatchResult] */
+        ResponseSchema_BlocklistBatchResult_: {
+            /**
+             * Code
+             * @description 業務狀態碼 (例如: USER_NOT_FOUND)
+             * @default SUCCESS
+             */
+            code: string;
+            /** @description 實際資料內容 (可能是物件、列表或 Null) */
+            data?: components["schemas"]["BlocklistBatchResult"] | null;
             /**
              * Message
              * @description 對開發者友善的除錯訊息
@@ -38598,6 +38877,7 @@ export interface operations {
                      *                   "fat": 3.2,
                      *                   "protein": 6.5
                      *                 },
+                     *                 "quantity": 1,
                      *                 "serving_amount": 120,
                      *                 "serving_nutrition": {
                      *                   "calories": 180,
@@ -38619,7 +38899,35 @@ export interface operations {
                      *             }
                      *           }
                      *         ],
-                     *         "pools": [],
+                     *         "pools": [
+                     *           {
+                     *             "items": [
+                     *               {
+                     *                 "food_id": 1,
+                     *                 "name": "鮪魚飯糰",
+                     *                 "package_nutrition": {
+                     *                   "calories": 180,
+                     *                   "carbohydrates": 32,
+                     *                   "fat": 3.2,
+                     *                   "protein": 6.5
+                     *                 },
+                     *                 "quantity": 1,
+                     *                 "serving_amount": 120,
+                     *                 "serving_nutrition": {
+                     *                   "calories": 180,
+                     *                   "carbohydrates": 32,
+                     *                   "fat": 3.2,
+                     *                   "protein": 6.5
+                     *                 },
+                     *                 "serving_unit": "g",
+                     *                 "source_label": "全家｜全家",
+                     *                 "total_servings": 1
+                     *               }
+                     *             ],
+                     *             "slot_index": 0,
+                     *             "template_index": 0
+                     *           }
+                     *         ],
                      *         "seed": 1234567,
                      *         "warnings": []
                      *       },
@@ -38674,6 +38982,521 @@ export interface operations {
                      * @example {
                      *       "code": "RATE_LIMIT_EXCEEDED",
                      *       "message": "請求過於頻繁，請稍後再試",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    list_blocklist_v1_food_recommendations_blocklist_get: {
+        parameters: {
+            query?: {
+                page?: number;
+                per_page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageResponseSchema_BlocklistItemRead_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    add_to_blocklist_v1_food_recommendations_blocklist_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BlocklistAddRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_bool_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 找不到可加入黑名單的食物 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RES_NOT_FOUND",
+                     *       "message": "資源不存在",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    add_many_to_blocklist_v1_food_recommendations_blocklist_batch_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BlocklistBatchRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_BlocklistBatchResult_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 清單中有找不到可加入黑名單的食物 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RES_NOT_FOUND",
+                     *       "message": "資源不存在",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    remove_many_from_blocklist_v1_food_recommendations_blocklist_batch_remove_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BlocklistBatchRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_BlocklistBatchResult_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    remove_from_blocklist_v1_food_recommendations_blocklist__food_item_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                food_item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_bool_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 此食物不在推薦黑名單內 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RES_NOT_FOUND",
+                     *       "message": "資源不存在",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
                      *       "result": false
                      *     }
                      */

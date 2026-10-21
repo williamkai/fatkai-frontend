@@ -205,6 +205,11 @@ describe('Selection 操作', () => {
     expect(removeFromSelection(items, 1)).toEqual([{ card: b, quantity: 2 }])
   })
 
+  it('addBundleToSelection：數量採後端建議的購買包數', () => {
+    const doubled = makeCard(3, { quantity: 2 })
+    expect(addBundleToSelection([], [doubled])).toEqual([{ card: doubled, quantity: 2 }])
+  })
+
   it('addBundleToSelection：整組加入，已存在者保留原數量', () => {
     const items = [{ card: a, quantity: 2.5 }]
     expect(addBundleToSelection(items, [a, b])).toEqual([

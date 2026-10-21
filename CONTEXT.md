@@ -118,6 +118,25 @@ satisfies every Nutrient Range.
 The candidates returned beside the Bundles, grouped by Slot, for the user to combine
 freely. A Pool item need not satisfy any range by itself.
 
+**Recommendation Blocklist**
+
+The user's own list of Public Food Items that Food Recommendation never returns to
+them, such as a chilled raw egg nobody treats as a convenience-store meal. The user
+marks foods "不再推薦這個" on recommendation cards and submits all marks in one batch,
+and manages the list on its own page (`/food-recommendation/blocklist`) where entries
+can also be removed one by one or in a batch. It only affects recommendation, never
+food search or Diet Log.
+
+Avoid: blacklist, hidden food.
+
+**Purchase Quantity**
+
+How many packages of one Food Item a Recommendation Bundle item asks the user to buy
+(`quantity` on the food card, default 1). The backend suggests more than one package
+only when single packages cannot fill the requested number of Bundles. A card's
+Package Nutrition stays that of one package; the Bundle totals already count every
+purchased package. A Selection starts from this quantity.
+
 **Package Nutrition**
 
 A Food Item's nutrition for the whole purchasable package (per-serving nutrition ×
