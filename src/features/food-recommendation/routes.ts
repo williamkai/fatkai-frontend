@@ -12,6 +12,16 @@ const routes: RouteRecordRaw[] = [
       requiredModule: SystemModuleCode.FOOD_RECOMMENDATION,
     },
   },
+  {
+    path: 'food-recommendation/blocklist/add',
+    name: 'FoodRecommendationBlocklistAdd',
+    component: () => import('./views/FoodRecommendationBlocklistAddView.vue'),
+    meta: {
+      title: '新增推薦黑名單',
+      requiresAuth: true,
+      requiredModule: SystemModuleCode.FOOD_RECOMMENDATION,
+    },
+  },
 ]
 
 export default routes

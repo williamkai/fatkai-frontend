@@ -124,7 +124,9 @@ The user's own list of Public Food Items that Food Recommendation never returns 
 them, such as a chilled raw egg nobody treats as a convenience-store meal. The user
 marks foods "不再推薦這個" on recommendation cards and submits all marks in one batch,
 and manages the list on its own page (`/food-recommendation/blocklist`) where entries
-can also be removed one by one or in a batch. It only affects recommendation, never
+can also be removed one by one or in a batch. Foods can also be searched and added directly
+on a second page (`/food-recommendation/blocklist/add`). Leaving the recommendation drawer
+for the blocklist page asks for confirmation when picks or marks would be lost. It only affects recommendation, never
 food search or Diet Log.
 
 Avoid: blacklist, hidden food.

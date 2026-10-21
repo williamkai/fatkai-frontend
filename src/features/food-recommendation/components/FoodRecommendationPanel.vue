@@ -5,7 +5,6 @@ import type {
   DailyDietDashboard,
   MealType,
 } from '@/features/diet-log/types'
-import { useRouter } from 'vue-router'
 import { AVAILABILITY_NOTICE, DISCLAIMER_NOTICE, RANGE_NUTRIENTS } from '../constants'
 import { useFoodRecommendation } from '../composables/useFoodRecommendation'
 import { useRecommendationBlockMarks } from '../composables/useRecommendationBlockMarks'
@@ -83,7 +82,6 @@ const {
   onSaved: () => emit('saved'),
 })
 
-const router = useRouter()
 const {
   markedIds,
   blockedIds,
@@ -98,9 +96,12 @@ const {
 const isBundleVisible = (bundle: RecommendationBundle): boolean =>
   bundle.items.every((item) => !blockedIds.value.has(item.food_id))
 
-function goToBlocklist(): void {
-  emit('close')
-  void router.push({ name: 'FoodRecommendationBlocklist' })
+const { goToBlocklist: confirmGoToBlocklist } = useBlocklistNavigation(
+  () => selection.value.length > 0 || markedIds.value.length > 0,
+)
+
+async function goToBlocklist(): Promise<void> {
+  if (await confirmGoToBlocklist()) emit('close')
 }
 
 const selectedIds = computed(() => new Set(selection.value.map((entry) => entry.card.food_id)))

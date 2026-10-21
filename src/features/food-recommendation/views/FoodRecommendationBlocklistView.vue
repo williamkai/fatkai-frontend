@@ -24,17 +24,28 @@ const {
     <BasePageHeader
       title="推薦黑名單"
       subtitle="加入黑名單的食物不會再出現在食物推薦中，不影響食物搜尋與飲食紀錄"
-      icon="/images/library/healthy-food.png"
+      icon="/images/food-recommendation/blocklist.png"
       theme="indigo"
       layout="center"
     />
 
     <BaseLoading :active="isLoading && list.length === 0" theme="indigo" />
 
+    <div class="flex justify-end">
+      <RouterLink
+        :to="{ name: 'FoodRecommendationBlocklistAdd' }"
+        data-test="open-blocklist-add"
+        class="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-bold text-white hover:bg-indigo-700"
+      >
+        新增黑名單
+      </RouterLink>
+    </div>
+
     <BaseEmptyState
       v-if="!isLoading && list.length === 0"
+      icon="/images/food-recommendation/blocklist.png"
       title="黑名單是空的"
-      description="在「幫我推薦」的結果裡，點食物卡上的「不再推薦這個」就能加進來"
+      description="在「幫我推薦」的結果點「不再推薦這個」，或按上方「新增黑名單」搜尋食物加入"
     />
 
     <template v-if="list.length > 0">

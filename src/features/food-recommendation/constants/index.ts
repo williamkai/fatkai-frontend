@@ -33,6 +33,9 @@ export const BLOCKLIST_BATCH_MAX = 50
 /** 推薦黑名單頁每頁筆數 */
 export const BLOCKLIST_PAGE_SIZE = 20
 
+/** 「新增黑名單」頁搜尋食物的每頁筆數 */
+export const BLOCKLIST_SEARCH_PAGE_SIZE = 12
+
 /** known-design §44 規定的固定文案 */
 export const AVAILABILITY_NOTICE = '推薦來自商品資料庫，實際販售情況以門市為準'
 export const DISCLAIMER_NOTICE = '營養資訊僅供參考，不構成醫療或營養建議'

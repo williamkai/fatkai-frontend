@@ -74,6 +74,12 @@ export const menuItemRegistry = {
     icon: '/images/library/ExerciseLib.png',
     subtitle: '瀏覽與建立動作',
   },
+  recommendationBlocklist: {
+    name: '推薦黑名單',
+    path: '/food-recommendation/blocklist',
+    icon: '/images/food-recommendation/blocklist.png',
+    subtitle: '管理不再推薦的食物',
+  },
   myNote: {
     name: '我的筆記',
     path: '/note',
@@ -124,7 +130,7 @@ export const desktopNavGroups: MenuGroupDef[] = [
     ],
   },
   { name: '紀錄', itemKeys: ['dietLog', 'workoutLog', 'bodyMetric'] },
-  { name: '資料庫', itemKeys: ['foodLibrary', 'exerciseLibrary'] },
+  { name: '資料庫', itemKeys: ['foodLibrary', 'exerciseLibrary', 'recommendationBlocklist'] },
   { name: '筆記/文章', itemKeys: ['myNote', 'publicArticles'] },
   { name: '理財', itemKeys: ['finance'] },
 ]
@@ -139,7 +145,7 @@ export const bottomTabGroups: MenuGroupDef[] = [
   {
     name: '資料庫',
     icon: '/images/nav/book-shelf.png',
-    itemKeys: ['foodLibrary', 'exerciseLibrary'],
+    itemKeys: ['foodLibrary', 'exerciseLibrary', 'recommendationBlocklist'],
   },
   { name: '筆記/文章', icon: '/images/note/note.png', itemKeys: ['myNote', 'publicArticles'] },
   {
