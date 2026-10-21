@@ -32,8 +32,7 @@ export interface NotePreferences {
   tag_shortcuts?: string[]
 }
 
-export type FoodRecommendationPreferences =
-  components['schemas']['FoodRecommendationPreferences']
+export type FoodRecommendationPreferences = components['schemas']['FoodRecommendationPreferences']
 export type FoodRecommendationPreferencesPatch =
   components['schemas']['FoodRecommendationPreferencesPatch']
 
