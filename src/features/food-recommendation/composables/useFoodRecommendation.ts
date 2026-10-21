@@ -4,14 +4,17 @@ import type { FoodOptionItem } from '@/features/food-library/types'
 
 import { useOnlineStatus } from '@/core/device/useOnlineStatus'
 import { AppError, isModuleUnavailable, isServerUnreachable } from '@/core/http/errors'
-import { SystemModuleCode } from '@/core/types'
+import { encodeLocalYmdAndTimeToApiIsoUtc, formatTimeLocal } from '@/core/utils/date'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
-import { useDietLog } from '@/features/diet-log/composables/useDietLog'
+import type {
+  BatchCreateDietLogData,
+  DailyDietDashboard,
+  MealType,
+} from '@/features/diet-log/types'
 import { useFoodReferenceData } from '@/features/food-library/composables/useFoodReferenceData'
 import { applyPreferencesResponse } from '@/features/user/composables/preferenceEditorHelpers'
 import { useUserPreferences } from '@/features/user/composables/useUserPreferences'
 import { userAPI } from '@/features/user/api'
-import { useAuthStore } from '@/stores/auth'
 import { useServerAvailabilityStore } from '@/stores/serverAvailability'
 import { foodRecommendationAPI } from '../api'
 import {
@@ -69,6 +72,18 @@ import {
   toggleInSelection,
 } from '../utils/selection'
 import { resolveTemplatePresets } from '../utils/templates'
+
+export interface UseFoodRecommendationOptions {
+  /** 飲食紀錄頁目前所選日期的 dashboard，剩餘量由它換算；沒有資料時欄位留空可手填 */
+  dashboard: Readonly<Ref<DailyDietDashboard | null>>
+  /** 確認記錄時寫入的餐別 */
+  mealType: Readonly<Ref<MealType>>
+  /** 確認記錄時寫入的日期（YYYY-MM-DD） */
+  recordDate: Readonly<Ref<string>>
+  createBatchLog: (data: BatchCreateDietLogData) => Promise<boolean>
+  /** 記錄成功後呼叫（刷新飲食紀錄頁） */
+  onSaved: () => void | Promise<void>
+}
 
 export interface UseFoodRecommendationReturn {
   /** 最近一次成功的搜尋結果；尚未搜尋或搜尋失敗時為 null */
@@ -138,6 +153,9 @@ export interface UseFoodRecommendationReturn {
   addBundleToSelection: (cards: readonly RecommendationFoodCard[]) => void
   removeSelected: (foodId: number) => void
   setQuantity: (foodId: number, quantity: number) => void
+  /** 把 Selection 寫進飲食紀錄（1 包＝1 份）；成功回 true 並清空 Selection，回饋由 createBatchLog 負責 */
+  commitSelection: () => Promise<boolean>
+  isCommitting: Ref<boolean>
 }
 
 const EMPTY_REMAINING: RemainingAmounts = {
@@ -156,7 +174,9 @@ function createInitialInputs(defaults: RangeDefaults): RangeInputs {
   }
 }
 
-export function useFoodRecommendation(): UseFoodRecommendationReturn {
+export function useFoodRecommendation(
+  options: UseFoodRecommendationOptions,
+): UseFoodRecommendationReturn {
   const result = ref<FoodRecommendationResult | null>(null)
   const request = ref<FoodRecommendationRequest>(DEFAULT_RECOMMENDATION_REQUEST)
   const isLoading = ref(false)
@@ -194,15 +214,8 @@ export function useFoodRecommendation(): UseFoodRecommendationReturn {
   const serverAvailabilityStore = useServerAvailabilityStore()
   const isOffline = computed(() => !isOnline.value || !serverAvailabilityStore.isServerAvailable)
 
-  // 沒有 DIET_LOG（或缺 BODY_METRIC，後端 dashboard 兩者皆要求）就不呼叫，剩餘量維持空白由使用者手填
-  const authStore = useAuthStore()
-  const canReadRemaining =
-    authStore.hasModule(SystemModuleCode.DIET_LOG) &&
-    authStore.hasModule(SystemModuleCode.BODY_METRIC)
-  const dietLog = canReadRemaining ? useDietLog() : null
-
   const remaining = computed<RemainingAmounts>(() => {
-    const comparison = dietLog?.dashboard.value?.nutrition_target_comparison
+    const comparison = options.dashboard.value?.nutrition_target_comparison
     if (!comparison) return EMPTY_REMAINING
     return {
       calories: comparison.calories.remaining,
@@ -382,6 +395,39 @@ export function useFoodRecommendation(): UseFoodRecommendationReturn {
     selection.value = setSelectionQuantity(selection.value, foodId, quantity)
   }
 
+  // 同一個食物的 client_uuid 在重試間沿用，後端才能冪等去重；成功後清掉
+  const isCommitting = ref(false)
+  const clientUuids = new Map<number, string>()
+  const commitSelection = async (): Promise<boolean> => {
+    if (isCommitting.value || selection.value.length === 0) return false
+    isCommitting.value = true
+    try {
+      const recordAt = encodeLocalYmdAndTimeToApiIsoUtc(
+        options.recordDate.value,
+        formatTimeLocal(new Date()),
+      )
+      const items = selection.value.map(({ card, quantity }) => {
+        const clientUuid = clientUuids.get(card.food_id) ?? crypto.randomUUID()
+        clientUuids.set(card.food_id, clientUuid)
+        return {
+          food_item_id: card.food_id,
+          serving_count: quantity,
+          meal_type: options.mealType.value,
+          record_at: recordAt,
+          client_uuid: clientUuid,
+        }
+      })
+      const success = await options.createBatchLog({ items })
+      if (!success) return false
+      clientUuids.clear()
+      selection.value = []
+      await options.onSaved()
+      return true
+    } finally {
+      isCommitting.value = false
+    }
+  }
+
   const depletedNutrients = computed(() => {
     const flags = { calories: false, protein: false, fat: false, carbohydrates: false }
     for (const { key } of RANGE_NUTRIENTS) {
@@ -557,5 +603,7 @@ export function useFoodRecommendation(): UseFoodRecommendationReturn {
     addBundleToSelection: addBundle,
     removeSelected,
     setQuantity,
+    commitSelection,
+    isCommitting,
   }
 }

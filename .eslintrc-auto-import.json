@@ -172,6 +172,7 @@
     "UseFoodListOptions": true,
     "UseFoodListReturn": true,
     "UseFoodRecommendationEntryReturn": true,
+    "UseFoodRecommendationOptions": true,
     "UseFoodRecommendationReturn": true,
     "UseFoodReferenceDataReturn": true,
     "UseFormFieldErrorsReturn": true,

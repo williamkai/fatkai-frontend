@@ -47,6 +47,12 @@ const {
 })
 
 const { canRecommend } = useFoodRecommendationEntry()
+const isRecommendVisible = ref(false)
+const recommendMealType = ref<MealType>(MEAL_TYPE.BREAKFAST)
+const openRecommend = (mealType: MealType): void => {
+  recommendMealType.value = mealType
+  isRecommendVisible.value = true
+}
 
 const MEAL_ORDER: MealType[] = [
   MEAL_TYPE.BREAKFAST,
@@ -102,16 +108,6 @@ const handleUpdate = async (id: number, servingCount: number) => {
       </button>
     </div>
 
-    <div v-if="canRecommend" class="flex justify-end">
-      <RouterLink
-        to="/food-recommendation"
-        data-test="food-recommendation-entry"
-        class="rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white hover:bg-blue-700"
-      >
-        幫我推薦
-      </RouterLink>
-    </div>
-
     <DietLogSummary v-model="selectedDate" :dashboard="dashboard" :loading="loading" />
     <DietLogChart :dashboard="dashboard" />
     <div class="relative min-h-50 space-y-6">
@@ -125,11 +121,24 @@ const handleUpdate = async (id: number, servingCount: number) => {
         :icon="MEAL_UI[group.meal_type].icon"
         :color="MEAL_UI[group.meal_type].color"
         :loading="loading"
+        :can-recommend="canRecommend"
         @add="openAddDialog(group.meal_type as MealType)"
+        @recommend="openRecommend(group.meal_type as MealType)"
         @delete="deleteLog"
         @update="handleUpdate"
       />
     </div>
+
+    <FoodRecommendationDrawer
+      v-if="canRecommend"
+      v-model:visible="isRecommendVisible"
+      :meal-type="recommendMealType"
+      :meal-label="MEAL_TYPE_LABEL[recommendMealType]"
+      :record-date="selectedDate"
+      :dashboard="dashboard"
+      :create-batch-log="createBatchLog"
+      @saved="fetchDietData"
+    />
 
     <DietLogManager
       v-model:visible="isManagerVisible"

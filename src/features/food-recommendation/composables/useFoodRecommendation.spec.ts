@@ -20,8 +20,8 @@ const mocks = vi.hoisted(() => ({
   storedPreference: { value: null as FoodRecommendationPreferences | null },
   toast: vi.fn(),
   error: vi.fn(),
-  hasModule: vi.fn(),
-  useDietLog: vi.fn(),
+  createBatchLog: vi.fn(),
+  onSaved: vi.fn(),
   categories: [] as Array<{ id: number; code: string }>,
   vendors: [] as Array<{ id: number; name: string; channel: string; sort_order: number }>,
   channelOptions: [] as Array<{ value: string; label: string }>,
@@ -53,6 +53,16 @@ function makeDashboard(remaining: {
   }
 }
 
+function makeOptions(dashboard?: ReturnType<typeof makeDashboard>) {
+  return {
+    dashboard: ref(dashboard ?? null) as never,
+    mealType: ref('lunch' as const),
+    recordDate: ref('2026-07-25'),
+    createBatchLog: mocks.createBatchLog,
+    onSaved: mocks.onSaved,
+  }
+}
+
 vi.mock('../api', () => ({ foodRecommendationAPI: { recommend: mocks.recommend } }))
 vi.mock('element-plus', () => ({ ElMessage: { error: mocks.error, success: mocks.success } }))
 vi.mock('@/features/user/api', () => ({ userAPI: { updateMe: mocks.updateMe } }))
@@ -69,8 +79,6 @@ vi.mock('@/features/user/composables/useUserPreferences', async () => {
     }),
   }
 })
-vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ hasModule: mocks.hasModule }) }))
-vi.mock('@/features/diet-log/composables/useDietLog', () => ({ useDietLog: mocks.useDietLog }))
 vi.mock('@/features/food-library/composables/useFoodReferenceData', () => ({
   useFoodReferenceData: () => ({
     categories: ref(mocks.categories),
@@ -100,7 +108,7 @@ vi.mock('@/core/ui/appErrorFeedback', () => ({ showComposableApiErrorToast: mock
 describe('useFoodRecommendation', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    mocks.hasModule.mockReturnValue(false)
+    mocks.createBatchLog.mockResolvedValue(true)
     mocks.storedPreference.value = null
     mocks.ensureLoaded.mockResolvedValue(undefined)
     mocks.load.mockResolvedValue(undefined)
@@ -113,7 +121,7 @@ describe('useFoodRecommendation', () => {
   it('search 以範圍區的輸入呼叫 API 並保存結果', async () => {
     const data = makeResult()
     mocks.recommend.mockResolvedValue({ result: true, data })
-    const { result, isLoading, setRangeBound, search } = useFoodRecommendation()
+    const { result, isLoading, setRangeBound, search } = useFoodRecommendation(makeOptions())
     setRangeBound('calories', 'min', 500)
     setRangeBound('calories', 'max', 700)
 
@@ -130,7 +138,7 @@ describe('useFoodRecommendation', () => {
 
   it('後端回 result=false 時顯示訊息且不保存結果', async () => {
     mocks.recommend.mockResolvedValue({ result: false, message: '失敗了', data: null })
-    const { result, search } = useFoodRecommendation()
+    const { result, search } = useFoodRecommendation(makeOptions())
 
     await search()
 
@@ -141,7 +149,7 @@ describe('useFoodRecommendation', () => {
   it('請求拋錯時交給 composable 錯誤回饋並結束載入', async () => {
     const error = new Error('boom')
     mocks.recommend.mockRejectedValue(error)
-    const { isLoading, search } = useFoodRecommendation()
+    const { isLoading, search } = useFoodRecommendation(makeOptions())
 
     await search()
 
@@ -152,7 +160,7 @@ describe('useFoodRecommendation', () => {
   it('載入中重複呼叫不會並發送出', async () => {
     let resolve: (value: unknown) => void = () => {}
     mocks.recommend.mockReturnValue(new Promise((r) => (resolve = r)))
-    const { search } = useFoodRecommendation()
+    const { search } = useFoodRecommendation(makeOptions())
 
     const first = search()
     await search()
@@ -164,15 +172,12 @@ describe('useFoodRecommendation', () => {
 
   describe('範圍區', () => {
     function mountWithDietLog(remaining: Parameters<typeof makeDashboard>[0]) {
-      mocks.hasModule.mockReturnValue(true)
-      mocks.useDietLog.mockReturnValue({ dashboard: ref(makeDashboard(remaining)) })
-      return useFoodRecommendation()
+      return useFoodRecommendation(makeOptions(makeDashboard(remaining)))
     }
 
-    it('沒有 DIET_LOG 時不讀取飲食紀錄，欄位留空可手填', () => {
-      const { rangeInputs } = useFoodRecommendation()
+    it('沒有 dashboard 時欄位留空可手填', () => {
+      const { rangeInputs } = useFoodRecommendation(makeOptions())
 
-      expect(mocks.useDietLog).not.toHaveBeenCalled()
       expect(rangeInputs.value.calories).toEqual({ mode: 'target', min: null, max: null })
     })
 
@@ -240,7 +245,7 @@ describe('useFoodRecommendation', () => {
     })
 
     it('下限大於上限時回報錯誤且不送出請求', async () => {
-      const { rangeErrors, setRangeBound, search } = useFoodRecommendation()
+      const { rangeErrors, setRangeBound, search } = useFoodRecommendation(makeOptions())
       setRangeBound('protein', 'min', 50)
       setRangeBound('protein', 'max', 30)
 
@@ -267,7 +272,7 @@ describe('useFoodRecommendation', () => {
     it('分類載入後預設勾「只買 1 樣」與「主食＋飲料」，搜尋帶出對應 Template', async () => {
       mocks.categories = fullCategories
       mocks.recommend.mockResolvedValue({ result: true, data: makeResult() })
-      const { selectedTemplateKeys, search } = useFoodRecommendation()
+      const { selectedTemplateKeys, search } = useFoodRecommendation(makeOptions())
 
       expect(selectedTemplateKeys.value).toEqual(['single', 'staple_beverage'])
       await search()
@@ -281,7 +286,7 @@ describe('useFoodRecommendation', () => {
     it('勾滿 3 個後 isTemplateLimitReached 為 true，且不再接受新增', () => {
       mocks.categories = fullCategories
       const { selectedTemplateKeys, isTemplateLimitReached, toggleTemplate } =
-        useFoodRecommendation()
+        useFoodRecommendation(makeOptions())
 
       toggleTemplate('staple_side_beverage', true)
       expect(selectedTemplateKeys.value).toHaveLength(3)
@@ -295,7 +300,7 @@ describe('useFoodRecommendation', () => {
     it('預設選項缺分類而隱藏時，不計入勾選也不送出', async () => {
       mocks.categories = [{ id: 1, code: 'main_meal' }]
       mocks.recommend.mockResolvedValue({ result: true, data: makeResult() })
-      const { templatePresets, selectedTemplateKeys, search } = useFoodRecommendation()
+      const { templatePresets, selectedTemplateKeys, search } = useFoodRecommendation(makeOptions())
 
       expect(templatePresets.value.map((preset) => preset.key)).toEqual(['single'])
       expect(selectedTemplateKeys.value).toEqual(['single'])
@@ -305,7 +310,7 @@ describe('useFoodRecommendation', () => {
     })
 
     it('一個都沒勾時不送出請求', async () => {
-      const { toggleTemplate, search } = useFoodRecommendation()
+      const { toggleTemplate, search } = useFoodRecommendation(makeOptions())
       toggleTemplate('single', false)
 
       await search()
@@ -320,13 +325,13 @@ describe('useFoodRecommendation', () => {
     })
 
     it('沒勾任何篩選時請求不帶 filters', async () => {
-      const { search } = useFoodRecommendation()
+      const { search } = useFoodRecommendation(makeOptions())
       await search()
       expect(mocks.recommend.mock.calls[0]?.[0].filters).toBeUndefined()
     })
 
     it('四組篩選對應到後端欄位：過敏原與 Category 排除、Vendor 與 Channel 只包含', async () => {
-      const rec = useFoodRecommendation()
+      const rec = useFoodRecommendation(makeOptions())
       rec.toggleAllergen('milk', true)
       rec.toggleVendor(3, true)
       rec.toggleChannel('supermarket', true)
@@ -343,7 +348,7 @@ describe('useFoodRecommendation', () => {
     })
 
     it('Vendor、Channel、Category 各自上限 10，選滿後不再新增；過敏原不受限', () => {
-      const rec = useFoodRecommendation()
+      const rec = useFoodRecommendation(makeOptions())
       for (let i = 1; i <= 12; i++) {
         rec.toggleVendor(i, true)
         rec.toggleExcludedCategory(i, true)
@@ -376,7 +381,7 @@ describe('useFoodRecommendation', () => {
     it('Vendor 依 Channel 分組', () => {
       mocks.channelOptions = [{ value: 'convenience_store', label: '便利商店' }]
       mocks.vendors = [{ id: 1, name: '全家', channel: 'convenience_store', sort_order: 1 }]
-      const { vendorGroups } = useFoodRecommendation()
+      const { vendorGroups } = useFoodRecommendation(makeOptions())
       expect(vendorGroups.value).toEqual([
         { channel: 'convenience_store', label: '便利商店', vendors: [{ id: 1, name: '全家' }] },
       ])
@@ -384,6 +389,46 @@ describe('useFoodRecommendation', () => {
       mocks.channelOptions = []
     })
   })
+  describe('確認記錄', () => {
+    it('把 Selection 以 1 包＝1 份寫進指定餐別與日期，成功後清空並通知刷新', async () => {
+      const { selection, addBundleToSelection, setQuantity, commitSelection } =
+        useFoodRecommendation(makeOptions())
+      addBundleToSelection([makeCard(1), makeCard(2)])
+      setQuantity(2, 1.5)
+
+      const ok = await commitSelection()
+
+      expect(ok).toBe(true)
+      const sent = mocks.createBatchLog.mock.calls[0]?.[0].items
+      expect(sent).toHaveLength(2)
+      expect(sent[0]).toMatchObject({ food_item_id: 1, serving_count: 1, meal_type: 'lunch' })
+      expect(sent[1]).toMatchObject({ food_item_id: 2, serving_count: 1.5, meal_type: 'lunch' })
+      expect(selection.value).toEqual([])
+      expect(mocks.onSaved).toHaveBeenCalled()
+    })
+
+    it('失敗時保留 Selection，重試沿用同一組 client_uuid', async () => {
+      mocks.createBatchLog.mockResolvedValueOnce(false)
+      const { selection, toggleSelected, commitSelection } = useFoodRecommendation(makeOptions())
+      toggleSelected(makeCard(1))
+
+      expect(await commitSelection()).toBe(false)
+      expect(selection.value).toHaveLength(1)
+      expect(mocks.onSaved).not.toHaveBeenCalled()
+
+      await commitSelection()
+      const [first, second] = mocks.createBatchLog.mock.calls.map((c) => c[0].items[0].client_uuid)
+      expect(first).toBe(second)
+    })
+
+    it('Selection 為空時不送出', async () => {
+      const { commitSelection } = useFoodRecommendation(makeOptions())
+
+      expect(await commitSelection()).toBe(false)
+      expect(mocks.createBatchLog).not.toHaveBeenCalled()
+    })
+  })
+
   describe('Selection', () => {
     it('加入、移除、改數量，摘要隨範圍即時更新，超標不阻擋', () => {
       const {
@@ -393,7 +438,7 @@ describe('useFoodRecommendation', () => {
         setQuantity,
         setRangeBound,
         removeSelected,
-      } = useFoodRecommendation()
+      } = useFoodRecommendation(makeOptions())
       const a = makeCard(1)
       const b = makeCard(2)
       setRangeBound('calories', 'max', 400)
@@ -413,7 +458,7 @@ describe('useFoodRecommendation', () => {
 
     it('Bundle 整組加入；換批（重新搜尋）不清空 Selection', async () => {
       mocks.recommend.mockResolvedValue({ result: true, data: makeResult() })
-      const { selection, addBundleToSelection, search } = useFoodRecommendation()
+      const { selection, addBundleToSelection, search } = useFoodRecommendation(makeOptions())
       addBundleToSelection([makeCard(1), makeCard(2)])
 
       await search()
@@ -430,7 +475,7 @@ describe('useFoodRecommendation', () => {
 
     it('換一批送出不含 seed 的相同條件，新回應推入歷史', async () => {
       respond(1, 2)
-      const rec = useFoodRecommendation()
+      const rec = useFoodRecommendation(makeOptions())
       await rec.search()
       await rec.shuffle()
 
@@ -444,7 +489,7 @@ describe('useFoodRecommendation', () => {
 
     it('上一批、下一批取快取，不發任何請求', async () => {
       respond(1, 2)
-      const rec = useFoodRecommendation()
+      const rec = useFoodRecommendation(makeOptions())
       await rec.search()
       await rec.shuffle()
 
@@ -457,7 +502,7 @@ describe('useFoodRecommendation', () => {
 
     it('在中間換一批會截斷其後的項目', async () => {
       respond(1, 2, 3)
-      const rec = useFoodRecommendation()
+      const rec = useFoodRecommendation(makeOptions())
       await rec.search()
       await rec.shuffle()
       rec.goPrevious()
@@ -478,7 +523,7 @@ describe('useFoodRecommendation', () => {
       ]
       for (const change of changes) {
         respond(1, 2)
-        const rec = useFoodRecommendation()
+        const rec = useFoodRecommendation(makeOptions())
         await rec.search()
         await rec.shuffle()
         expect(rec.canGoPrevious.value).toBe(true)
@@ -493,7 +538,7 @@ describe('useFoodRecommendation', () => {
 
     it('換批不清空 Selection', async () => {
       respond(1, 2)
-      const rec = useFoodRecommendation()
+      const rec = useFoodRecommendation(makeOptions())
       rec.toggleSelected(makeCard(1))
       await rec.search()
       await rec.shuffle()
@@ -504,7 +549,7 @@ describe('useFoodRecommendation', () => {
 
     it('換一批失敗時維持目前批次與歷史', async () => {
       respond(1)
-      const rec = useFoodRecommendation()
+      const rec = useFoodRecommendation(makeOptions())
       await rec.search()
       mocks.recommend.mockRejectedValueOnce(new Error('boom'))
       await rec.shuffle()
@@ -523,7 +568,7 @@ describe('useFoodRecommendation', () => {
       vi.useFakeTimers()
       let resolve: (value: unknown) => void = () => {}
       mocks.recommend.mockReturnValue(new Promise((r) => (resolve = r)))
-      const { isSlowSearch, search } = useFoodRecommendation()
+      const { isSlowSearch, search } = useFoodRecommendation(makeOptions())
 
       const pending = search()
       await vi.advanceTimersByTimeAsync(SLOW_SEARCH_HINT_MS - 1)
@@ -539,7 +584,7 @@ describe('useFoodRecommendation', () => {
     it('3 秒內完成時不會留下計時器', async () => {
       vi.useFakeTimers()
       mocks.recommend.mockResolvedValue({ result: true, data: makeResult() })
-      const { isSlowSearch, search } = useFoodRecommendation()
+      const { isSlowSearch, search } = useFoodRecommendation(makeOptions())
 
       await search()
 
@@ -550,7 +595,7 @@ describe('useFoodRecommendation', () => {
     it('請求失敗時也清除計時器', async () => {
       vi.useFakeTimers()
       mocks.recommend.mockRejectedValue(new Error('boom'))
-      const { isSlowSearch, search } = useFoodRecommendation()
+      const { isSlowSearch, search } = useFoodRecommendation(makeOptions())
 
       await search()
 
@@ -561,7 +606,7 @@ describe('useFoodRecommendation', () => {
     it('換一批同樣不會並發，且同樣顯示慢速提示', async () => {
       vi.useFakeTimers()
       mocks.recommend.mockResolvedValueOnce({ result: true, data: makeResult() })
-      const rec = useFoodRecommendation()
+      const rec = useFoodRecommendation(makeOptions())
       await rec.search()
       let resolve: (value: unknown) => void = () => {}
       mocks.recommend.mockReturnValue(new Promise((r) => (resolve = r)))
@@ -578,7 +623,7 @@ describe('useFoodRecommendation', () => {
 
     it('搜尋失敗時維持目前批次與歷史', async () => {
       mocks.recommend.mockResolvedValueOnce({ result: true, data: makeResult() })
-      const rec = useFoodRecommendation()
+      const rec = useFoodRecommendation(makeOptions())
       await rec.search()
       const before = rec.result.value
       mocks.recommend.mockResolvedValueOnce({ result: false, message: '失敗', data: null })
@@ -592,7 +637,7 @@ describe('useFoodRecommendation', () => {
       const base = makeResult()
       const data = { ...base, bundles: [], warnings: ['搜尋已截斷'] }
       mocks.recommend.mockResolvedValue({ result: true, data })
-      const { result, search } = useFoodRecommendation()
+      const { result, search } = useFoodRecommendation(makeOptions())
 
       await search()
 
@@ -608,7 +653,7 @@ describe('useFoodRecommendation', () => {
       const wrapper = mount(
         defineComponent({
           setup() {
-            search = useFoodRecommendation().search
+            search = useFoodRecommendation(makeOptions()).search
             return () => null
           },
         }),
@@ -631,7 +676,7 @@ describe('useFoodRecommendation', () => {
     it('429 後進入冷卻，搜尋與換一批皆被擋下，倒數結束恢復', async () => {
       vi.useFakeTimers()
       mocks.recommend.mockResolvedValueOnce({ result: true, data: makeResult() })
-      const rec = useFoodRecommendation()
+      const rec = useFoodRecommendation(makeOptions())
       await rec.search()
       mocks.recommend.mockRejectedValueOnce(appError(429, 'RATE_LIMIT_EXCEEDED'))
       await rec.shuffle()
@@ -659,7 +704,7 @@ describe('useFoodRecommendation', () => {
 
     it('503 MODULE_UNAVAILABLE 標記功能停用，不視為離線', async () => {
       mocks.recommend.mockRejectedValue(appError(503, 'MODULE_UNAVAILABLE'))
-      const rec = useFoodRecommendation()
+      const rec = useFoodRecommendation(makeOptions())
 
       await rec.search()
 
@@ -671,7 +716,7 @@ describe('useFoodRecommendation', () => {
     it('422 走既有錯誤提示，不進冷卻也不停用', async () => {
       const error = appError(422, 'VALIDATION_ERROR')
       mocks.recommend.mockRejectedValue(error)
-      const rec = useFoodRecommendation()
+      const rec = useFoodRecommendation(makeOptions())
 
       await rec.search()
 
@@ -682,7 +727,7 @@ describe('useFoodRecommendation', () => {
 
     it('瀏覽器離線時 isOffline 為 true，search 與 shuffle 不發請求，範圍仍可調整', async () => {
       mocks.isOnline.value = false
-      const rec = useFoodRecommendation()
+      const rec = useFoodRecommendation(makeOptions())
 
       await rec.search()
       await rec.shuffle()
@@ -695,7 +740,7 @@ describe('useFoodRecommendation', () => {
 
     it('伺服器連不上（502／504／status 0）標記伺服器不可用並視同離線', async () => {
       mocks.recommend.mockRejectedValue(appError(0, 'UNKNOWN'))
-      const rec = useFoodRecommendation()
+      const rec = useFoodRecommendation(makeOptions())
 
       await rec.search()
 
@@ -708,7 +753,7 @@ describe('useFoodRecommendation', () => {
 
     it('恢復連線後 isOffline 變 false，且不自動搜尋', async () => {
       mocks.isOnline.value = false
-      const rec = useFoodRecommendation()
+      const rec = useFoodRecommendation(makeOptions())
       await nextTick()
 
       mocks.isOnline.value = true
@@ -725,7 +770,7 @@ describe('useFoodRecommendation', () => {
       const wrapper = mount(
         defineComponent({
           setup() {
-            search = useFoodRecommendation().search
+            search = useFoodRecommendation(makeOptions()).search
             return () => null
           },
         }),
@@ -750,7 +795,7 @@ describe('useFoodRecommendation', () => {
       channels: ['convenience_store'],
     }
 
-    function mountComposable(): {
+    function mountComposable(dashboard?: ReturnType<typeof makeDashboard>): {
       api: ReturnType<typeof useFoodRecommendation>
       flush: () => Promise<void>
     } {
@@ -758,7 +803,7 @@ describe('useFoodRecommendation', () => {
       mount(
         defineComponent({
           setup() {
-            api = useFoodRecommendation()
+            api = useFoodRecommendation(makeOptions(dashboard))
             return () => null
           },
         }),
@@ -775,11 +820,9 @@ describe('useFoodRecommendation', () => {
       mocks.storedPreference.value = stored
       mocks.categories = [{ id: 3, code: 'a' }]
       mocks.vendors = [{ id: 1, name: 'A', channel: 'convenience_store', sort_order: 1 }]
-      mocks.hasModule.mockReturnValue(true)
-      mocks.useDietLog.mockReturnValue({
-        dashboard: ref(makeDashboard({ calories: 1000, protein: 40, fat: 50, carbs: 100 })),
-      })
-      const { api, flush } = mountComposable()
+      const { api, flush } = mountComposable(
+        makeDashboard({ calories: 1000, protein: 40, fat: 50, carbs: 100 }),
+      )
       await flush()
 
       expect(mocks.ensureLoaded).toHaveBeenCalled()

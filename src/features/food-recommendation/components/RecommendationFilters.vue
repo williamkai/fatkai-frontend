@@ -32,12 +32,14 @@ const isCategoryDisabled = (id: number): boolean =>
 </script>
 
 <template>
-  <section class="space-y-4 rounded-2xl bg-white p-4 shadow-sm" aria-label="篩選">
-    <h2 class="text-lg font-bold text-slate-800">篩選</h2>
+  <section class="space-y-4 rounded-2xl bg-white dark:bg-zinc-900 p-4 shadow-sm" aria-label="篩選">
+    <h2 class="text-lg font-bold text-slate-800 dark:text-gray-100">篩選</h2>
 
     <div class="space-y-1" data-testid="allergen-filter">
-      <h3 class="font-bold text-slate-700">排除過敏原</h3>
-      <p class="text-xs text-slate-500">依資料庫標示排除；過敏原資料不明的食物也會被排除</p>
+      <h3 class="font-bold text-slate-700 dark:text-gray-200">排除過敏原</h3>
+      <p class="text-xs text-slate-500 dark:text-gray-400">
+        依資料庫標示排除；過敏原資料不明的食物也會被排除
+      </p>
       <div class="flex flex-wrap gap-x-4 gap-y-1">
         <el-checkbox
           v-for="option in allergenOptions"
@@ -53,13 +55,15 @@ const isCategoryDisabled = (id: number): boolean =>
     </div>
 
     <div class="space-y-2" data-testid="vendor-filter">
-      <h3 class="font-bold text-slate-700">只看這些 Vendor</h3>
-      <p class="text-xs text-slate-500">最多 {{ MAX_FILTER_ITEMS }} 個，不勾代表不限制</p>
-      <p v-if="vendorLimitReached" class="text-xs text-amber-600">
+      <h3 class="font-bold text-slate-700 dark:text-gray-200">只看這些 Vendor</h3>
+      <p class="text-xs text-slate-500 dark:text-gray-400">
+        最多 {{ MAX_FILTER_ITEMS }} 個，不勾代表不限制
+      </p>
+      <p v-if="vendorLimitReached" class="text-xs text-amber-600 dark:text-amber-400">
         已選滿 {{ MAX_FILTER_ITEMS }} 個，取消其中一個才能再選
       </p>
       <div v-for="group in vendorGroups" :key="group.channel" class="space-y-1">
-        <p class="text-sm font-bold text-slate-500">{{ group.label }}</p>
+        <p class="text-sm font-bold text-slate-500 dark:text-gray-400">{{ group.label }}</p>
         <div class="flex flex-wrap gap-x-4 gap-y-1">
           <el-checkbox
             v-for="vendor in group.vendors"
@@ -78,9 +82,11 @@ const isCategoryDisabled = (id: number): boolean =>
       <el-collapse-item title="進階篩選" name="advanced">
         <div class="space-y-4">
           <div class="space-y-1" data-testid="channel-filter">
-            <h3 class="font-bold text-slate-700">只看這些通路</h3>
-            <p class="text-xs text-slate-500">最多 {{ MAX_FILTER_ITEMS }} 個，不勾代表不限制</p>
-            <p v-if="channelLimitReached" class="text-xs text-amber-600">
+            <h3 class="font-bold text-slate-700 dark:text-gray-200">只看這些通路</h3>
+            <p class="text-xs text-slate-500 dark:text-gray-400">
+              最多 {{ MAX_FILTER_ITEMS }} 個，不勾代表不限制
+            </p>
+            <p v-if="channelLimitReached" class="text-xs text-amber-600 dark:text-amber-400">
               已選滿 {{ MAX_FILTER_ITEMS }} 個，取消其中一個才能再選
             </p>
             <div class="flex flex-wrap gap-x-4 gap-y-1">
@@ -100,9 +106,9 @@ const isCategoryDisabled = (id: number): boolean =>
           </div>
 
           <div class="space-y-1" data-testid="category-filter">
-            <h3 class="font-bold text-slate-700">排除這些分類</h3>
-            <p class="text-xs text-slate-500">最多 {{ MAX_FILTER_ITEMS }} 個</p>
-            <p v-if="categoryLimitReached" class="text-xs text-amber-600">
+            <h3 class="font-bold text-slate-700 dark:text-gray-200">排除這些分類</h3>
+            <p class="text-xs text-slate-500 dark:text-gray-400">最多 {{ MAX_FILTER_ITEMS }} 個</p>
+            <p v-if="categoryLimitReached" class="text-xs text-amber-600 dark:text-amber-400">
               已選滿 {{ MAX_FILTER_ITEMS }} 個，取消其中一個才能再選
             </p>
             <div class="flex flex-wrap gap-x-4 gap-y-1">

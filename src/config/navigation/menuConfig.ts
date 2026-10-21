@@ -47,11 +47,6 @@ export const menuItemRegistry = {
     path: '/diet-log',
     icon: '/images/diet/bento.png',
   },
-  foodRecommendation: {
-    name: '食物推薦',
-    path: '/food-recommendation',
-    icon: '/images/library/healthy-food.png',
-  },
   workoutLog: {
     name: '健身紀錄',
     path: '/workout-log',
@@ -128,7 +123,7 @@ export const desktopNavGroups: MenuGroupDef[] = [
       'coaching',
     ],
   },
-  { name: '紀錄', itemKeys: ['dietLog', 'foodRecommendation', 'workoutLog', 'bodyMetric'] },
+  { name: '紀錄', itemKeys: ['dietLog', 'workoutLog', 'bodyMetric'] },
   { name: '資料庫', itemKeys: ['foodLibrary', 'exerciseLibrary'] },
   { name: '筆記/文章', itemKeys: ['myNote', 'publicArticles'] },
   { name: '理財', itemKeys: ['finance'] },
@@ -139,7 +134,7 @@ export const bottomTabGroups: MenuGroupDef[] = [
   {
     name: '紀錄',
     icon: '/images/nav/data-report.png',
-    itemKeys: ['dietLog', 'foodRecommendation', 'workoutLog', 'bodyMetric'],
+    itemKeys: ['dietLog', 'workoutLog', 'bodyMetric'],
   },
   {
     name: '資料庫',

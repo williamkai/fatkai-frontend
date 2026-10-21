@@ -1,4 +1,4 @@
-import { mount, RouterLinkStub } from '@vue/test-utils'
+import { mount } from '@vue/test-utils'
 import { computed, defineComponent, h, reactive, ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BatchCreateDietLogData, MealType } from '../types'
@@ -170,6 +170,16 @@ function managerState(): Record<string, unknown> {
   }
 }
 
+const DrawerStub = defineComponent({
+  name: 'FoodRecommendationDrawer',
+  props: {
+    visible: { type: Boolean, required: true },
+    mealType: { type: String, required: true },
+    recordDate: { type: String, required: true },
+  },
+  setup: () => () => h('div'),
+})
+
 function mountView(): ReturnType<typeof mount> {
   return mount(DietLogView, {
     global: {
@@ -180,7 +190,7 @@ function mountView(): ReturnType<typeof mount> {
         DietLogManager: ManagerStub,
         DietLogMealGroup: MealGroupStub,
         DietLogSummary: SummaryStub,
-        RouterLink: RouterLinkStub,
+        FoodRecommendationDrawer: DrawerStub,
       },
     },
   })
@@ -236,15 +246,20 @@ describe('DietLogView', () => {
     })
   })
 
-  it('擁有食物推薦模組時顯示「幫我推薦」並導向推薦頁', () => {
+  it('擁有食物推薦模組時各餐可開啟推薦抽屜並帶入該餐', async () => {
     mocks.canRecommend.value = true
-    const entry = mountView().findComponent(RouterLinkStub)
+    const wrapper = mountView()
+    const drawer = wrapper.findComponent({ name: 'FoodRecommendationDrawer' })
+    expect(drawer.props('visible')).toBe(false)
 
-    expect(entry.text()).toBe('幫我推薦')
-    expect(entry.props('to')).toBe('/food-recommendation')
+    await wrapper.findAllComponents(MealGroupStub)[1]!.vm.$emit('recommend')
+
+    expect(drawer.props('visible')).toBe(true)
+    expect(drawer.props('mealType')).toBe('lunch')
+    expect(drawer.props('recordDate')).toBe('2026-07-25')
   })
 
-  it('沒有食物推薦模組時不顯示「幫我推薦」', () => {
-    expect(mountView().find('[data-test="food-recommendation-entry"]').exists()).toBe(false)
+  it('沒有食物推薦模組時不掛載推薦抽屜', () => {
+    expect(mountView().findComponent({ name: 'FoodRecommendationDrawer' }).exists()).toBe(false)
   })
 })

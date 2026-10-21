@@ -28,7 +28,7 @@ function onQuantity(foodId: number, value: number | undefined): void {
 
 <template>
   <section class="space-y-2" aria-label="已選擇">
-    <h2 class="text-lg font-bold text-slate-800">已選擇</h2>
+    <h2 class="text-lg font-bold text-slate-800 dark:text-gray-100">已選擇</h2>
     <BaseEmptyState
       v-if="items.length === 0"
       title="還沒有選擇任何食物"
@@ -38,10 +38,12 @@ function onQuantity(foodId: number, value: number | undefined): void {
       <li
         v-for="entry in items"
         :key="entry.card.food_id"
-        class="rounded-2xl border border-slate-200 bg-white p-3 space-y-2"
+        class="rounded-2xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-3 space-y-2"
       >
         <div class="flex items-start justify-between gap-2">
-          <p class="min-w-0 truncate font-bold text-slate-800">{{ entry.card.name }}</p>
+          <p class="min-w-0 truncate font-bold text-slate-800 dark:text-gray-100">
+            {{ entry.card.name }}
+          </p>
           <el-button size="small" text type="danger" @click="emit('remove', entry.card.food_id)">
             移除
           </el-button>
@@ -60,9 +62,9 @@ function onQuantity(foodId: number, value: number | undefined): void {
               (value: number | undefined) => onQuantity(entry.card.food_id, value)
             "
           />
-          <span class="text-sm text-slate-500">包</span>
+          <span class="text-sm text-slate-500 dark:text-gray-400">包</span>
         </div>
-        <p v-if="subtotalOf(entry.card.food_id)" class="text-xs text-slate-600">
+        <p v-if="subtotalOf(entry.card.food_id)" class="text-xs text-slate-600 dark:text-gray-300">
           小計：{{ formatAmount(subtotalOf(entry.card.food_id)!.subtotal.calories) }} kcal · 蛋白質
           {{ formatAmount(subtotalOf(entry.card.food_id)!.subtotal.protein) }} g · 脂肪
           {{ formatAmount(subtotalOf(entry.card.food_id)!.subtotal.fat) }} g · 碳水

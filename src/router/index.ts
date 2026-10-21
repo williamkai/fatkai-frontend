@@ -24,7 +24,6 @@ import dateInviteRoutes, { dateInviteGuestRoutes } from '@/features/date-invite/
 import dietLogRoutes from '@/features/diet-log/routes'
 import exerciseLibraryRoutes from '@/features/exercise-library/routes'
 import foodLibraryRoutes from '@/features/food-library/routes'
-import foodRecommendationRoutes from '@/features/food-recommendation/routes'
 import homeRoutes from '@/features/home/routes'
 import imageTransformRoutes from '@/features/image-transform/routes'
 import lifeCalculatorRoutes from '@/features/life-calculator/routes'
@@ -66,7 +65,6 @@ const router = createRouter({
         ...foodLibraryRoutes,
         ...exerciseLibraryRoutes,
         ...dietLogRoutes,
-        ...foodRecommendationRoutes,
         ...workoutLogRoutes,
         ...coachingRoutes,
         ...bodymetricRoutes,

@@ -18,14 +18,14 @@ const STATUS_COLOR: Record<NutrientStatus, string> = {
 
 <template>
   <div
-    class="sticky bottom-0 z-10 rounded-2xl border border-slate-200 bg-white/95 p-3 shadow-lg backdrop-blur"
+    class="sticky bottom-0 z-10 rounded-2xl border border-slate-200 dark:border-zinc-700 bg-white/95 dark:bg-zinc-900/95 p-3 shadow-lg backdrop-blur"
     role="region"
     aria-label="Selection 摘要"
   >
     <dl class="grid grid-cols-2 gap-2 text-center text-xs md:grid-cols-4">
       <div v-for="{ key, label, unit } in RANGE_NUTRIENTS" :key="key">
-        <dt class="text-slate-500">{{ label }}</dt>
-        <dd class="text-base font-bold text-slate-800">
+        <dt class="text-slate-500 dark:text-gray-400">{{ label }}</dt>
+        <dd class="text-base font-bold text-slate-800 dark:text-gray-100">
           {{ formatAmount(summary.nutrients[key].total) }} {{ unit }}
         </dd>
         <dd

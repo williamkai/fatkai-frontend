@@ -19,9 +19,11 @@ function onToggle(): void {
 
 <template>
   <div
-    class="rounded-2xl border bg-white p-3 space-y-2"
+    class="rounded-2xl border bg-white dark:bg-zinc-900 p-3 space-y-2"
     :class="[
-      selected ? 'border-indigo-500 ring-2 ring-indigo-200' : 'border-slate-200',
+      selected
+        ? 'border-indigo-500 ring-2 ring-indigo-200 dark:ring-indigo-800'
+        : 'border-slate-200 dark:border-zinc-700',
       selectable ? 'cursor-pointer' : '',
     ]"
     :role="selectable ? 'button' : undefined"
@@ -33,22 +35,25 @@ function onToggle(): void {
   >
     <div class="flex items-start justify-between gap-2">
       <div class="min-w-0">
-        <p class="font-bold text-slate-800 truncate">{{ card.name }}</p>
-        <p v-if="card.source_label" class="text-xs text-slate-500 truncate">
+        <p class="font-bold text-slate-800 dark:text-gray-100 truncate">{{ card.name }}</p>
+        <p v-if="card.source_label" class="text-xs text-slate-500 dark:text-gray-400 truncate">
           {{ card.source_label }}
         </p>
       </div>
       <div class="shrink-0 text-right">
-        <span v-if="card.category_name" class="block text-xs text-slate-500">
+        <span v-if="card.category_name" class="block text-xs text-slate-500 dark:text-gray-400">
           {{ card.category_name }}
         </span>
-        <span v-if="selectable" class="block text-xs font-bold text-indigo-600">
+        <span
+          v-if="selectable"
+          class="block text-xs font-bold text-indigo-600 dark:text-indigo-400"
+        >
           {{ selected ? '已加入' : '點一下加入' }}
         </span>
       </div>
     </div>
     <RecommendationNutrients :nutrients="card.package_nutrition" />
-    <p class="text-xs text-slate-500">
+    <p class="text-xs text-slate-500 dark:text-gray-400">
       1 包（{{ card.total_servings }} 份，每份 {{ card.serving_amount }} {{ card.serving_unit }}）
     </p>
   </div>

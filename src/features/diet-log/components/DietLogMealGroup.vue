@@ -10,12 +10,15 @@ const props = defineProps<{
   icon: string
   color: string
   loading: boolean
+  /** 顯示該餐的「推薦」入口（有食物推薦模組才給） */
+  canRecommend?: boolean
 }>()
 
 const isMealIconImageUrl = computed(() => isIconImageUrlString(props.icon))
 
 const emit = defineEmits<{
   (e: 'add'): void
+  (e: 'recommend'): void
   (e: 'delete', id: number): void
   (e: 'update', id: number, servingCount: number): void
 }>()
@@ -70,6 +73,19 @@ const confirmEdit = (): void => {
           共
           {{ formatCalories(items.reduce((sum, i) => sum + i.logged_calories, 0)) }} kcal
         </div>
+
+        <button
+          v-if="canRecommend"
+          type="button"
+          :aria-label="`推薦${title}`"
+          :disabled="loading"
+          data-test="meal-recommend"
+          @click="emit('recommend')"
+          class="text-xs font-bold text-amber-600 bg-amber-50 dark:bg-amber-900/30 dark:text-amber-400 px-2 py-1.5 rounded-lg hover:bg-amber-100 transition-colors flex items-center gap-1"
+        >
+          <el-icon><i-ep-magic-stick /></el-icon>
+          <span class="hidden sm:inline">推薦</span>
+        </button>
 
         <button
           type="button"
