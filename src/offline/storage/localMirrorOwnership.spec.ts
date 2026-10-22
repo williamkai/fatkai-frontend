@@ -56,12 +56,37 @@ describe('ensureLocalMirrorOwnership', () => {
     setActivePinia(pinia)
   })
 
-  it('本機沒有任何登入紀錄時（第一次使用）不清空，只記錄這次的使用者', async () => {
+  it('擁有者標記為 null 但 Dexie 已有資料：視為未知擁有者，未同步資料需確認，取消則不動', async () => {
+    await seedUnsyncedFinanceAccount()
+    const confirmWipe = vi.fn(async () => false)
+
+    const result = await ensureLocalMirrorOwnership('user-b', confirmWipe)
+
+    expect(result).toBe('cancelled')
+    expect(confirmWipe).toHaveBeenCalledWith({ total: 1 })
+    expect(await offlineDb.financeAccountMirror.count()).toBe(1)
+    expect(localStorage.getItem('william-local-mirror-owner')).toBeNull()
+  })
+
+  it('擁有者標記為 null 但 Dexie 有已同步資料：直接清空並改記新使用者', async () => {
     await seedOneRow()
 
-    await ensureLocalMirrorOwnership('user-a')
+    const result = await ensureLocalMirrorOwnership(
+      'user-b',
+      vi.fn(async () => false),
+    )
 
-    expect(await offlineDb.bodyMetricMirror.count()).toBe(1)
+    expect(result).toBe('ready')
+    expect(await offlineDb.bodyMetricMirror.count()).toBe(0)
+    expect(localStorage.getItem('william-local-mirror-owner')).toBe('user-b')
+  })
+
+  it('本機沒有任何登入紀錄且本機為空（第一次使用）：只記錄這次的使用者，不詢問', async () => {
+    const confirmWipe = vi.fn(async () => false)
+
+    expect(await ensureLocalMirrorOwnership('user-a', confirmWipe)).toBe('ready')
+
+    expect(confirmWipe).not.toHaveBeenCalled()
     expect(localStorage.getItem('william-local-mirror-owner')).toBe('user-a')
   })
 
@@ -167,15 +192,13 @@ describe('ensureLocalMirrorOwnership', () => {
       expect(await offlineDb.bodyMetricMirror.count()).toBe(0)
     })
 
-    it('同一個使用者重新登入、或第一次使用：不詢問', async () => {
-      await seedUnsyncedFinanceAccount()
+    it('同一個使用者重新登入、或第一次使用（本機為空）：不詢問', async () => {
       const confirmWipe = vi.fn(async () => false)
 
       expect(await ensureLocalMirrorOwnership('user-a', confirmWipe)).toBe('ready')
       expect(await ensureLocalMirrorOwnership('user-a', confirmWipe)).toBe('ready')
 
       expect(confirmWipe).not.toHaveBeenCalled()
-      expect(await offlineDb.financeAccountMirror.count()).toBe(1)
     })
   })
 })

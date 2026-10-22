@@ -31,6 +31,13 @@ async function wipeLocalMirror(): Promise<void> {
   })
 }
 
+async function isLocalMirrorEmpty(): Promise<boolean> {
+  for (const table of offlineDb.tables) {
+    if ((await table.count()) > 0) return false
+  }
+  return true
+}
+
 /** 統計所有鏡像表中尚未同步的列（有 syncStatus 索引、且不是 synced 的列）。 */
 export async function summarizeUnsyncedLocalData(): Promise<UnsyncedLocalDataSummary> {
   let total = 0
@@ -53,7 +60,9 @@ export async function ensureLocalMirrorOwnership(
   confirmWipe?: ConfirmLocalDataWipe,
 ): Promise<LocalMirrorOwnershipResult> {
   const lastOwner = localStorage.getItem(OWNER_STORAGE_KEY)
-  if (lastOwner !== null && lastOwner !== userUuid) {
+  // lastOwner 為 null 但 Dexie 已有資料：擁有者未知（舊版升級／標記被單獨清除），視同換帳號處理
+  const unknownOwnerWithData = lastOwner === null && !(await isLocalMirrorEmpty())
+  if ((lastOwner !== null && lastOwner !== userUuid) || unknownOwnerWithData) {
     if (confirmWipe) {
       const summary = await summarizeUnsyncedLocalData()
       if (summary.total > 0 && !(await confirmWipe(summary))) return 'cancelled'
