@@ -4,8 +4,6 @@
  */
 import { AppError, isServerUnreachable } from '@/core/http/errors'
 import { resolveExerciseServerId } from '@/features/exercise-library/offline/pushQueue'
-import { CatalogSyncDisabledError } from '@/offline/mirror/catalogSyncDisabledError'
-import { attachPushNotice } from '@/offline/mirror/pushNotice'
 import { workoutLogAPI } from '../api'
 import type { CreateWorkoutSetData } from '../types'
 import { normalizeRpe } from '../utils/normalizeRpe'
@@ -18,14 +16,6 @@ import {
 import type { OfflineWorkoutSessionInput, WorkoutSessionMirrorRecord } from './types'
 
 export type WorkoutLogPushOutcome = 'ok' | 'skip' | 'network-down'
-
-/** 推送被擋下的原因：依賴的自訂動作尚未同步、動作庫同步又是關閉的（M-030）；草稿維持待同步。 */
-const dependencyBlockedNames = new Map<string, string>()
-
-/** 單筆推送的結果附註：被依賴動作擋下時帶出動作名稱，供手動同步提示使用。 */
-export function getDependencyBlockedExerciseName(clientUuid: string): string | undefined {
-  return dependencyBlockedNames.get(clientUuid)
-}
 
 /** 草稿的組沒有任何可解析的動作引用（server id 與 clientUuid 皆空）：重試也不可能成功，需使用者重選動作（S30）。 */
 class UnresolvableExerciseReferenceError extends Error {}
@@ -104,7 +94,6 @@ async function deleteOrphanedCreate(serverId: number): Promise<void> {
 export async function pushWorkoutLogDraft(
   draft: WorkoutSessionMirrorRecord,
 ): Promise<WorkoutLogPushOutcome> {
-  dependencyBlockedNames.delete(draft.clientUuid)
   try {
     if (draft.syncStatus === 'pending_create') {
       const sets = await resolveSets(draft)
@@ -161,11 +150,6 @@ export async function pushWorkoutLogDraft(
       if (draft.syncStatus !== 'pending_delete') await setDraftStatus(draft.clientUuid, 'blocked')
       return 'skip'
     }
-    if (error instanceof CatalogSyncDisabledError) {
-      // 不代為上傳動作：草稿保持待同步，等使用者開啟動作庫同步或改用已同步的動作（M-030）
-      dependencyBlockedNames.set(draft.clientUuid, error.itemName)
-      return 'skip'
-    }
     if (
       error instanceof AppError &&
       error.status === 404 &&
@@ -204,12 +188,8 @@ export async function pushWorkoutLogDraft(
 
 /** 依序推送所有待送出的草稿；遇到斷線就整批中止，其餘留給下次同步重試。回傳是否曾遇到斷線，
  *  供呼叫端判斷要不要跳過緊接著注定失敗的 pull。 */
-export async function pushAllPendingWorkoutLogs(): Promise<{
-  networkDown: boolean
-  notice?: string
-}> {
+export async function pushAllPendingWorkoutLogs(): Promise<{ networkDown: boolean }> {
   const pending = await listPending()
-  const blockedNames = new Set<string>()
   let firstError: unknown
   for (const draft of pending) {
     try {
@@ -219,19 +199,7 @@ export async function pushAllPendingWorkoutLogs(): Promise<{
       // 單筆未預期錯誤不可擋住後面的草稿；該筆維持 pending，本輪結束後再丟出第一個錯誤（F-C06）。
       firstError ??= error
     }
-    const blockedName = getDependencyBlockedExerciseName(draft.clientUuid)
-    if (blockedName !== undefined) blockedNames.add(blockedName)
   }
-  const notice = buildBlockedNotice(blockedNames)
-  // 有錯誤時 notice 也不能丟：掛在錯誤上，由呼叫端（useMirrorSyncPwaGated）取出提示
-  if (firstError !== undefined) {
-    throw notice === undefined ? firstError : attachPushNotice(firstError, notice)
-  }
-  return notice === undefined ? { networkDown: false } : { networkDown: false, notice }
-}
-
-function buildBlockedNotice(blockedNames: Set<string>): string | undefined {
-  if (blockedNames.size === 0) return undefined
-  const names = [...blockedNames].map((name) => `「${name}」`).join('、')
-  return `有訓練用到尚未同步的動作${names}，因動作庫同步已關閉而未上傳；請開啟動作庫同步，或改用已同步的動作`
+  if (firstError !== undefined) throw firstError
+  return { networkDown: false }
 }

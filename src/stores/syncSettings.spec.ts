@@ -53,12 +53,40 @@ describe('useSyncSettingsStore', () => {
   it('resetToDefaults 可把已變更的設定還原成初始預設值', () => {
     const store = useSyncSettingsStore(pinia)
     store.setSyncEnabled(SystemModuleCode.BODY_METRIC, true)
-    store.setSyncEnabled(SystemModuleCode.FOOD_LIB, false)
 
     store.resetToDefaults()
 
     expect(store.isSyncEnabled(SystemModuleCode.BODY_METRIC)).toBe(false)
     expect(store.isSyncEnabled(SystemModuleCode.FOOD_LIB)).toBe(true)
+  })
+
+  it('CAT-SW 回歸：persist 舊值為 false 的食物庫／動作庫，hydrate 後仍強制回傳 true', () => {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        enabledModules: {
+          [SystemModuleCode.FOOD_LIB]: false,
+          [SystemModuleCode.EXERCISE_LIB]: false,
+          [SystemModuleCode.BODY_METRIC]: true,
+        },
+      }),
+    )
+    const store = useSyncSettingsStore(pinia)
+
+    expect(store.isSyncEnabled(SystemModuleCode.FOOD_LIB)).toBe(true)
+    expect(store.isSyncEnabled(SystemModuleCode.EXERCISE_LIB)).toBe(true)
+    expect(store.isSyncEnabled(SystemModuleCode.BODY_METRIC)).toBe(true)
+  })
+
+  it('CAT-SW：setSyncEnabled 不得把食物庫／動作庫關閉', () => {
+    const store = useSyncSettingsStore(pinia)
+
+    store.setSyncEnabled(SystemModuleCode.FOOD_LIB, false)
+    store.setSyncEnabled(SystemModuleCode.EXERCISE_LIB, false)
+
+    expect(store.isSyncEnabled(SystemModuleCode.FOOD_LIB)).toBe(true)
+    expect(store.isSyncEnabled(SystemModuleCode.EXERCISE_LIB)).toBe(true)
+    expect(store.enabledModules[SystemModuleCode.FOOD_LIB]).toBe(true)
   })
 
   it('只 persist enabledModules 並可在新 Pinia hydrate', async () => {

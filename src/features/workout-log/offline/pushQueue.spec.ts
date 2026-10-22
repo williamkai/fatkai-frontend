@@ -3,12 +3,9 @@ import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AppError } from '@/core/http/errors'
-import { CatalogSyncDisabledError } from '@/offline/mirror/catalogSyncDisabledError'
-import { SystemModuleCode } from '@/core/types'
 import { offlineDb } from '@/offline/storage/db'
 import type { CreateWorkoutLogData } from '../types'
 import { createDraft, deleteDraft, updateDraft } from './mirrorRepository'
-import { getPushNotice } from '@/offline/mirror/pushNotice'
 import { pushAllPendingWorkoutLogs, pushWorkoutLogDraft } from './pushQueue'
 import type { OfflineWorkoutSessionInput, WorkoutSessionMirrorRecord } from './types'
 
@@ -185,23 +182,6 @@ describe('workout-log pushQueue', () => {
       expect(mocks.resolveExerciseServerId).not.toHaveBeenCalled()
       expect((await offlineDb.workoutSessionMirror.get(draft.clientUuid))?.syncStatus).toBe(
         'blocked',
-      )
-    })
-
-    it('M-030：依賴的自訂動作尚未同步且動作庫同步已關閉：不建立訓練、不上傳動作，草稿維持待同步', async () => {
-      mocks.resolveExerciseServerId.mockRejectedValue(
-        new CatalogSyncDisabledError(SystemModuleCode.EXERCISE_LIB, '自訂深蹲'),
-      )
-      const draft = await createDraft({
-        ...INPUT,
-        sets: [{ ...INPUT.sets[0]!, exerciseServerId: null, exerciseClientUuid: 'ex-c1' }],
-      })
-
-      expect(await pushWorkoutLogDraft(draft)).toBe('skip')
-
-      expect(mocks.create).not.toHaveBeenCalled()
-      expect((await offlineDb.workoutSessionMirror.get(draft.clientUuid))?.syncStatus).toBe(
-        'pending_create',
       )
     })
 
@@ -385,27 +365,6 @@ describe('workout-log pushQueue', () => {
       },
     )
 
-    it('M-030：有訓練被未同步動作擋下時，回傳 notice 供手動同步提示，其餘草稿照常推送', async () => {
-      mocks.resolveExerciseServerId.mockRejectedValue(
-        new CatalogSyncDisabledError(SystemModuleCode.EXERCISE_LIB, '自訂深蹲'),
-      )
-      mocks.create.mockResolvedValue({ result: true, data: SERVER_RESPONSE })
-      await createDraft({
-        ...INPUT,
-        sets: [{ ...INPUT.sets[0]!, exerciseServerId: null, exerciseClientUuid: 'ex-c1' }],
-      })
-      const okDraft = await createDraft(INPUT)
-
-      const result = await pushAllPendingWorkoutLogs()
-
-      expect(result.networkDown).toBe(false)
-      expect(result.notice).toContain('「自訂深蹲」')
-      expect(result.notice).toContain('動作庫同步')
-      expect((await offlineDb.workoutSessionMirror.get(okDraft.clientUuid))?.syncStatus).toBe(
-        'synced',
-      )
-    })
-
     it('F-C06：單筆未預期錯誤不擋後面的草稿，該筆維持 pending，迴圈結束後丟出第一個錯誤', async () => {
       const failing = await createDraft({ ...INPUT, title: '會失敗' })
       const later = await createDraft({ ...INPUT, title: '後面的場次' })
@@ -425,23 +384,6 @@ describe('workout-log pushQueue', () => {
       expect((await offlineDb.workoutSessionMirror.get(later.clientUuid))?.syncStatus).toBe(
         'synced',
       )
-    })
-
-    it('F-C06：有未預期錯誤時，動作庫同步關閉的 notice 仍掛在丟出的錯誤上', async () => {
-      mocks.resolveExerciseServerId.mockRejectedValue(
-        new CatalogSyncDisabledError(SystemModuleCode.EXERCISE_LIB, '自訂深蹲'),
-      )
-      const boom = new AppError({ message: '伺服器錯誤', code: 'UNKNOWN', status: 500, handled: true })
-      mocks.create.mockRejectedValue(boom)
-      await createDraft({
-        ...INPUT,
-        sets: [{ ...INPUT.sets[0]!, exerciseServerId: null, exerciseClientUuid: 'ex-c1' }],
-      })
-      await createDraft(INPUT)
-
-      await expect(pushAllPendingWorkoutLogs()).rejects.toBe(boom)
-
-      expect(getPushNotice(boom)).toContain('「自訂深蹲」')
     })
 
     it('F-C06：pending_create 遇 404（動作已被刪除）標成 blocked，不擋後面的草稿', async () => {

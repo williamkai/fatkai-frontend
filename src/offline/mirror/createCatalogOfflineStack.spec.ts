@@ -19,7 +19,6 @@ import {
   createCatalogOfflineStack,
   type UseCatalogSyncReturn,
 } from '@/offline/mirror/createCatalogOfflineStack'
-import { CatalogSyncDisabledError } from '@/offline/mirror/catalogSyncDisabledError'
 import { localIdFromClientUuid } from '@/offline/storage/localId'
 import { offlineDb } from '@/offline/storage/db'
 
@@ -48,7 +47,7 @@ vi.mock('@/core/device/useIsPwaStandalone', () => ({
   useIsPwaStandalone: () => ({ isPwaStandalone: isPwaStandaloneRef }),
 }))
 
-function buildStack(extra: { blockDependencyPushWhenSyncDisabled?: boolean } = {}) {
+function buildStack() {
   return createCatalogOfflineStack<
     FoodCatalogMirrorRecord,
     OfflineFoodInput,
@@ -105,7 +104,6 @@ function buildStack(extra: { blockDependencyPushWhenSyncDisabled?: boolean } = {
     }),
     matchesSearch: (record, keyword) => record.name.toLowerCase().includes(keyword),
     syncErrorMessage: 'stack-test 同步失敗',
-    ...extra,
   })
 }
 
@@ -508,47 +506,6 @@ describe('createCatalogOfflineStack', () => {
       expect(await stack.resolveServerId(pending.clientUuid)).toBe(88)
     })
 
-    it('M-030：blockDependencyPushWhenSyncDisabled 開啟且模組同步關閉時，不代為上傳尚未同步的草稿，改拋 CatalogSyncDisabledError', async () => {
-      setActivePinia(createPinia())
-      const stack = buildStack({ blockDependencyPushWhenSyncDisabled: true })
-      const draft = await stack.createOfflineRecord(INPUT)
-      useSyncSettingsStore().setSyncEnabled(SystemModuleCode.FOOD_LIB, false)
-
-      const error = await stack.resolveServerId(draft.clientUuid).catch((e: unknown) => e)
-      const viaNumericId = await stack
-        .resolveOnlineNumericId(localIdFromClientUuid(draft.clientUuid))
-        .catch((e: unknown) => e)
-
-      expect(error).toBeInstanceOf(CatalogSyncDisabledError)
-      expect((error as CatalogSyncDisabledError).itemName).toBe(INPUT.name)
-      expect(viaNumericId).toBeInstanceOf(CatalogSyncDisabledError)
-      expect(mocks.create).not.toHaveBeenCalled()
-      expect((await offlineDb.foodCatalogMirror.get(draft.clientUuid))?.syncStatus).toBe(
-        'pending_create',
-      )
-    })
-
-    it('M-030：旗標開啟但模組同步開啟、或已有 serverId 時，照常解析；旗標未開時即使同步關閉也維持原行為', async () => {
-      setActivePinia(createPinia())
-      const blocking = buildStack({ blockDependencyPushWhenSyncDisabled: true })
-      const plain = buildStack()
-      const synced = await blocking.createOfflineRecord(INPUT)
-      await offlineDb.foodCatalogMirror.update(synced.clientUuid, { serverId: 5 })
-      const pendingForBlocking = await blocking.createOfflineRecord(INPUT)
-      const pendingForPlain = await plain.createOfflineRecord(INPUT)
-      mocks.create.mockResolvedValue({
-        result: true,
-        data: { id: 91, is_public: true, parent_id: null, updated_at: '2026-03-03T00:00:00Z' },
-      })
-
-      useSyncSettingsStore().setSyncEnabled(SystemModuleCode.FOOD_LIB, false)
-      expect(await blocking.resolveServerId(synced.clientUuid)).toBe(5) // 已同步者不受影響
-      expect(await plain.resolveServerId(pendingForPlain.clientUuid)).toBe(91) // 未開旗標：原行為
-
-      useSyncSettingsStore().setSyncEnabled(SystemModuleCode.FOOD_LIB, true)
-      expect(await blocking.resolveServerId(pendingForBlocking.clientUuid)).toBe(91)
-    })
-
     it('FE-L-SYNC-02 回歸：推送草稿時伺服器完全沒回應，resolveServerId 拋出「連不上」而非回傳 null', async () => {
       const stack = buildStack()
       const draft = await stack.createOfflineRecord(INPUT)
@@ -691,12 +648,16 @@ describe('createCatalogOfflineStack', () => {
       return { state: captured, unmount: () => wrapper.unmount() }
     }
 
-    it('shouldUseOnlinePath 需要 PWA standalone 且開啟同步開關才成立', async () => {
+    it('shouldUseOnlinePath 需要 PWA standalone；目錄沒有同步開關，舊 persist 的關閉值也不影響', async () => {
       const stack = buildStack()
       const { state, unmount } = mountSync(stack)
       await flushPromises()
 
-      useSyncSettingsStore().setSyncEnabled(SystemModuleCode.FOOD_LIB, false)
+      useSyncSettingsStore().enabledModules[SystemModuleCode.FOOD_LIB] = false
+      await flushPromises()
+      expect(state.shouldUseOnlinePath.value).toBe(true)
+
+      isPwaStandaloneRef.value = false
       await flushPromises()
       expect(state.shouldUseOnlinePath.value).toBe(false)
 

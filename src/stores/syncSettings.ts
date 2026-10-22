@@ -20,15 +20,23 @@ function defaultEnabledModules(): Partial<Record<SystemModuleCode, boolean>> {
   }
 }
 
+/** 食物庫／動作庫是 Wiki 公開協作目錄（後端 ADR-0003），沒有同步開關：一律視為開啟（CAT-SW）。 */
+const ALWAYS_SYNCED_MODULES: ReadonlySet<SystemModuleCode> = new Set([
+  SystemModuleCode.FOOD_LIB,
+  SystemModuleCode.EXERCISE_LIB,
+])
+
 export const useSyncSettingsStore = defineStore(
   'syncSettings',
   () => {
     const enabledModules = ref<Partial<Record<SystemModuleCode, boolean>>>(defaultEnabledModules())
 
+    // 即使 persist 舊值為 false（舊版曾可手動關閉），目錄模組讀取時也強制回傳 true
     const isSyncEnabled = (moduleCode: SystemModuleCode): boolean =>
-      enabledModules.value[moduleCode] ?? true
+      ALWAYS_SYNCED_MODULES.has(moduleCode) || (enabledModules.value[moduleCode] ?? true)
 
     const setSyncEnabled = (moduleCode: SystemModuleCode, enabled: boolean): void => {
+      if (ALWAYS_SYNCED_MODULES.has(moduleCode)) return
       enabledModules.value[moduleCode] = enabled
     }
 
