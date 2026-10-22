@@ -16,6 +16,8 @@ export interface UseFinanceGoalPageFlowReturn {
   goalsForBinding: Ref<GoalItem[]>
   accounts: Ref<AccountItem[]>
   isLoading: Ref<boolean>
+  loadError: Ref<boolean>
+  fetchData: () => Promise<void>
   showDialog: Ref<boolean>
   editingItem: Ref<GoalItem | null>
   isSubmitting: Ref<boolean>
@@ -35,6 +37,7 @@ export function useFinanceGoalPageFlow(): UseFinanceGoalPageFlowReturn {
     list,
     goalsForBinding,
     isLoading,
+    loadError,
     queryParams,
     fetchData,
     createGoal,
@@ -124,6 +127,8 @@ export function useFinanceGoalPageFlow(): UseFinanceGoalPageFlowReturn {
     goalsForBinding,
     accounts,
     isLoading,
+    loadError,
+    fetchData,
     showDialog,
     editingItem,
     isSubmitting,

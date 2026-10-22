@@ -4,6 +4,8 @@ import { FINANCE_AMOUNT_WITH_CENTS, formatFinanceCurrency } from '../utils/forma
 const {
   list,
   isLoading,
+  loadError,
+  fetchData,
   amountHidden,
   maskAmount,
   showDialog,
@@ -100,8 +102,9 @@ const {
     <div class="relative min-h-75">
       <BaseLoading :active="isLoading" text="載入帳戶中..." theme="green" />
 
+      <BaseLoadError v-if="!isLoading && loadError" @retry="fetchData" />
       <BaseEmptyState
-        v-if="!isLoading && list.length === 0"
+        v-else-if="!isLoading && list.length === 0"
         icon="🏦"
         title="尚未建立任何帳戶"
         description="新增帳戶以開始記錄財務狀況"

@@ -9,8 +9,17 @@ import type { ChatRoomCreate, ChatRoomListItemRead } from '../types'
 
 const router = useRouter()
 const authStore = useAuthStore()
-const { isLoading, list, total, queryParams, isCreating, createRoom, changePage } =
-  useChatRoomList()
+const {
+  isLoading,
+  loadError,
+  fetchData,
+  list,
+  total,
+  queryParams,
+  isCreating,
+  createRoom,
+  changePage,
+} = useChatRoomList()
 
 /** 只擋「建立聊天室」這個動作；瀏覽/加入既有聊天室不受影響，見 config/modules.ts 的 MODULE_PAGE_DEPENDENCY_HINTS 說明 */
 const canCreateRoom = computed(() => authStore.hasModule(SystemModuleCode.CHAT))
@@ -60,8 +69,9 @@ const handleCreate = async (payload: ChatRoomCreate): Promise<void> => {
     <div class="relative min-h-100">
       <BaseLoading :active="isLoading" />
 
+      <BaseLoadError v-if="!isLoading && loadError" @retry="fetchData" />
       <BaseEmptyState
-        v-if="!isLoading && list.length === 0 && canCreateRoom"
+        v-else-if="!isLoading && list.length === 0 && canCreateRoom"
         title="還沒有任何聊天室"
         description="點擊右下角按鈕建立第一個聊天室"
         action-label="建立聊天室"

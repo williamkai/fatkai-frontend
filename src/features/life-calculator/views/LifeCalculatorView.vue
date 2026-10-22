@@ -66,6 +66,7 @@ const {
   fetchMarkerGoals,
   total: goalsTotal,
   isLoading: isGoalsLoading,
+  loadError: goalsLoadError,
   isSaving: isGoalSaving,
   queryParams,
   handleSearch,
@@ -426,6 +427,7 @@ function goalStatusOption(
       <div v-if="isGoalsLoading" class="text-center text-sm text-gray-400 dark:text-gray-500">
         載入中…
       </div>
+      <BaseLoadError v-else-if="goalsLoadError" @retry="fetchGoals" />
       <div
         v-else-if="goals.length === 0"
         class="text-center text-sm text-gray-400 dark:text-gray-500"

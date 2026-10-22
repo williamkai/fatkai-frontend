@@ -8,6 +8,8 @@ import { useRecommendationBlocklistSearch } from '../composables/useRecommendati
 
 const {
   isLoading,
+  loadError,
+  fetchData,
   foodList,
   total,
   queryParams,
@@ -83,6 +85,7 @@ const isFoodImageUrl = (imageUrl: string | null | undefined): boolean =>
       description="找到不想再被推薦的食物，按「加入黑名單」即可"
     />
 
+    <BaseLoadError v-else-if="!isLoading && loadError" @retry="fetchData" />
     <BaseEmptyState
       v-else-if="!isLoading && foodList.length === 0"
       icon="/images/food-recommendation/blocklist.png"

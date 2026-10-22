@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { UsePublicNoteListReturn } from '../composables/usePublicNoteList'
 import { PUBLIC_ARTICLE_TAGS } from '../constants/publicArticleTags'
 import { createPublicNoteListRead } from '../test/fixtures'
+import BaseLoadError from '@/components/Base/BaseLoadError.vue'
 import PublicNoteListView from './PublicNoteListView.vue'
 
 const mocks = vi.hoisted(() => ({
@@ -72,6 +73,7 @@ function createState(): UsePublicNoteListReturn {
     handleSearch: vi.fn(),
     handleTagFilter: vi.fn(),
     isLoading: ref(false),
+    loadError: ref(false),
     notes: ref([]),
     queryParams: {
       keyword: '',
@@ -91,6 +93,7 @@ function mountView(state: UsePublicNoteListReturn): VueWrapper {
           template: '<div data-test="empty-public">empty</div>',
         }),
         BaseListToolbar: ListToolbarStub,
+        BaseLoadError,
         BaseLoading: true,
         BasePageHeader: true,
         BasePagination: PaginationStub,
@@ -110,6 +113,17 @@ describe('PublicNoteListView', () => {
 
     expect(wrapper.find('[data-test="empty-public"]').exists()).toBe(true)
     expect(wrapper.find('[data-test="public-page"]').exists()).toBe(false)
+  })
+
+  it('載入失敗時顯示載入失敗區塊而非空狀態，重新載入會呼叫 fetchNotes', async () => {
+    const state = createState()
+    state.loadError.value = true
+    const wrapper = mountView(state)
+
+    expect(wrapper.find('[data-test="empty-public"]').exists()).toBe(false)
+    await wrapper.getComponent(BaseLoadError).get('button').trigger('click')
+
+    expect(state.fetchNotes).toHaveBeenCalledOnce()
   })
 
   it('公開卡片禁止刪除、連到 public detail 路由，有資料時顯示分頁', async () => {

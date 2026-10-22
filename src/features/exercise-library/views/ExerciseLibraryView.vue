@@ -1,6 +1,8 @@
 <script setup lang="ts">
 const {
   isLoading,
+  loadError,
+  fetchExercises,
   exerciseList,
   totalItems,
   queryParams,
@@ -73,8 +75,9 @@ const viewMode = ref<'grid' | 'list'>('grid')
     <div class="relative min-h-75">
       <BaseLoading :active="isLoading" text="搜尋動作中..." theme="orange" />
 
+      <BaseLoadError v-if="!isLoading && loadError" @retry="fetchExercises" />
       <BaseEmptyState
-        v-if="!isLoading && exerciseList.length === 0"
+        v-else-if="!isLoading && exerciseList.length === 0"
         icon="🏋️‍♂️"
         title="找不到相關動作"
         description="您可以調整搜尋關鍵字，或是直接新增一個"

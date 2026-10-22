@@ -5,7 +5,7 @@ import type { RelationshipRole } from '../types'
 import { useCoachingRelationships } from '../composables/useCoachingRelationships'
 
 const props = defineProps<{ role: RelationshipRole }>()
-const { isLoading, list, total, queryParams, fetchData, changePage, endRelationship } =
+const { isLoading, loadError, list, total, queryParams, fetchData, changePage, endRelationship } =
   useCoachingRelationships(props.role)
 const authStore = useAuthStore()
 const canGuide = computed<boolean>(() => authStore.hasModule(SystemModuleCode.FITNESS_COACHING))
@@ -41,8 +41,9 @@ const formatDate = (iso: string): string => toTpeCalendarDateYmd(iso)
     </div>
     <div class="relative min-h-40">
       <BaseLoading :active="isLoading" text="讀取中..." theme="orange" />
+      <BaseLoadError v-if="!isLoading && loadError" @retry="fetchData" />
       <BaseEmptyState
-        v-if="!isLoading && list.length === 0"
+        v-else-if="!isLoading && list.length === 0"
         :title="role === 'trainee' ? '還沒有教練' : '還沒有學員'"
         :description="
           role === 'trainee'

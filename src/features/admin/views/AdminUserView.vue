@@ -175,12 +175,10 @@ const submitGrantBulk = async (moduleCode: string): Promise<void> => {
         </el-table-column>
       </el-table>
 
-      <BaseEmptyState
+      <BaseLoadError
         v-if="!isLoading && loadError"
-        title="載入失敗"
-        description="使用者清單暫時無法載入，請稍後再試一次"
-        action-label="重新載入"
-        @action="fetchData"
+        message="使用者清單暫時無法載入，請稍後再試一次"
+        @retry="fetchData"
       />
       <BaseEmptyState
         v-else-if="!isLoading && userList.length === 0"

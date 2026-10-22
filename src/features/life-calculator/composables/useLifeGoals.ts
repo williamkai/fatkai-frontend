@@ -15,6 +15,7 @@ export interface UseLifeGoalsReturn {
   markerGoals: Ref<LifeGoal[]>
   total: Ref<number>
   isLoading: Ref<boolean>
+  loadError: Ref<boolean>
   isSaving: Ref<boolean>
   queryParams: LifeGoalQueryParams
   fetchGoals: () => Promise<void>
@@ -40,6 +41,7 @@ export function useLifeGoals(): UseLifeGoalsReturn {
     changePage,
     handleDelete: baseDelete,
     isLoading,
+    loadError,
   } = useBaseList<LifeGoal, LifeGoalQueryParams>(lifeGoalAPI, {
     page: 1,
     per_page: 50,
@@ -159,6 +161,7 @@ export function useLifeGoals(): UseLifeGoalsReturn {
     markerGoals,
     total,
     isLoading,
+    loadError,
     isSaving,
     queryParams,
     fetchGoals,

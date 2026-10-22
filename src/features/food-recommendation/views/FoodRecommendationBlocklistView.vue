@@ -4,6 +4,8 @@ import { useRecommendationBlocklist } from '../composables/useRecommendationBloc
 
 const {
   isLoading,
+  loadError,
+  fetchData,
   list,
   total,
   queryParams,
@@ -41,8 +43,9 @@ const {
       </RouterLink>
     </div>
 
+    <BaseLoadError v-if="!isLoading && loadError" @retry="fetchData" />
     <BaseEmptyState
-      v-if="!isLoading && list.length === 0"
+      v-else-if="!isLoading && list.length === 0"
       icon="/images/food-recommendation/blocklist.png"
       title="黑名單是空的"
       description="在「幫我推薦」的結果點「不再推薦這個」，或按上方「新增黑名單」搜尋食物加入"

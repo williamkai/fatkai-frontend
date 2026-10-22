@@ -13,6 +13,8 @@ const {
   activeSummaries,
   inactiveBudgets,
   totalBudgetLoading,
+  loadError,
+  fetchData,
 } = useFinanceBudgetPageFlow()
 </script>
 
@@ -21,8 +23,9 @@ const {
     <div class="relative min-h-75">
       <BaseLoading :active="totalBudgetLoading" text="載入預算中..." theme="green" />
 
+      <BaseLoadError v-if="!totalBudgetLoading && loadError" @retry="fetchData" />
       <BaseEmptyState
-        v-if="!totalBudgetLoading && list.length === 0"
+        v-else-if="!totalBudgetLoading && list.length === 0"
         icon="📊"
         title="尚未建立任何預算"
         description="設定預算可以幫助您控管每月支出"

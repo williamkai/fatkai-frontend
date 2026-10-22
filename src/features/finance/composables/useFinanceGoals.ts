@@ -38,6 +38,7 @@ export interface UseFinanceGoalsReturn {
   list: Ref<GoalItem[]>
   goalsForBinding: Ref<GoalItem[]>
   isLoading: Ref<boolean>
+  loadError: Ref<boolean>
   queryParams: GoalQueryParams
   fetchData: () => Promise<void>
   fetchGoalsForBinding: () => Promise<void>
@@ -149,6 +150,7 @@ export function useFinanceGoals(options?: UseFinanceGoalsOptions): UseFinanceGoa
   const {
     list: onlineList,
     isLoading: onlineLoading,
+    loadError: onlineLoadError,
     queryParams: onlineQueryParams,
     fetchData: onlineFetch,
   } = useBaseList<GoalItem, GoalQueryParams>(financeGoalAPI, {
@@ -173,6 +175,10 @@ export function useFinanceGoals(options?: UseFinanceGoalsOptions): UseFinanceGoa
 
   const list = computed(() =>
     accessMode.shouldReadLocalMirror.value ? mirrorList.value : onlineList.value,
+  )
+  // 本地鏡像讀取不打 API，無載入失敗狀態
+  const loadError = computed(() =>
+    accessMode.shouldReadLocalMirror.value ? false : onlineLoadError.value,
   )
   const isLoading = computed(() =>
     accessMode.shouldReadLocalMirror.value ? !isMirrorReady.value : onlineLoading.value,
@@ -454,6 +460,7 @@ export function useFinanceGoals(options?: UseFinanceGoalsOptions): UseFinanceGoa
     list,
     goalsForBinding,
     isLoading,
+    loadError,
     queryParams,
     fetchData,
     fetchGoalsForBinding,

@@ -5,7 +5,8 @@ import { useDateInviteList } from '../composables/useDateInviteList'
 import type { InviteListItem } from '../types'
 
 const router = useRouter()
-const { list, total, queryParams, isLoading, fetchData, handleDelete } = useDateInviteList()
+const { list, total, queryParams, isLoading, loadError, fetchData, handleDelete } =
+  useDateInviteList()
 
 function statusTagType(status: InviteListItem['status']): 'warning' | 'success' {
   return status === 'finalized' ? 'success' : 'warning'
@@ -25,8 +26,9 @@ function goDetail(id: number): void {
     <div class="relative min-h-100">
       <BaseLoading :active="isLoading" />
 
+      <BaseLoadError v-if="!isLoading && loadError" @retry="fetchData" />
       <BaseEmptyState
-        v-if="!isLoading && list.length === 0"
+        v-else-if="!isLoading && list.length === 0"
         title="還沒有任何約會邀請"
         description="建立第一個約會邀請任務，產生連結給朋友"
         action-label="立即建立"

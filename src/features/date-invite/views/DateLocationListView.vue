@@ -8,6 +8,7 @@ const {
   total,
   queryParams,
   isLoading,
+  loadError,
   isSaving,
   fetchData,
   handleDelete,
@@ -44,8 +45,9 @@ async function handleSubmit(
     <div class="relative min-h-100">
       <BaseLoading :active="isLoading" />
 
+      <BaseLoadError v-if="!isLoading && loadError" @retry="fetchData" />
       <BaseEmptyState
-        v-if="!isLoading && list.length === 0"
+        v-else-if="!isLoading && list.length === 0"
         title="還沒有任何地點"
         description="先建立常用地點，之後建立約會邀請時可以直接勾選"
         action-label="新增第一個地點"

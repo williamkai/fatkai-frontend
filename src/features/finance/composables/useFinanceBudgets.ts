@@ -49,6 +49,7 @@ export interface UseFinanceBudgetsReturn {
   list: Ref<BudgetItem[]>
   summaries: Ref<BudgetSummaryRead[]>
   isLoading: Ref<boolean>
+  loadError: Ref<boolean>
   isSummaryLoading: Ref<boolean>
   fetchData: () => Promise<void>
   fetchSummaries: () => Promise<void>
@@ -266,6 +267,7 @@ export function useFinanceBudgets(options?: UseFinanceBudgetsOptions): UseFinanc
   const {
     list: onlineList,
     isLoading: onlineLoading,
+    loadError: onlineLoadError,
     fetchData: onlineFetch,
   } = useBaseList<BudgetItem, BudgetQueryParams>(financeBudgetAPI, { page: 1, per_page: 100 })
 
@@ -288,6 +290,10 @@ export function useFinanceBudgets(options?: UseFinanceBudgetsOptions): UseFinanc
 
   const list = computed(() =>
     accessMode.shouldReadLocalMirror.value ? mirrorList.value : onlineList.value,
+  )
+  // 本地鏡像讀取不打 API，無載入失敗狀態
+  const loadError = computed(() =>
+    accessMode.shouldReadLocalMirror.value ? false : onlineLoadError.value,
   )
   const isLoading = computed(() =>
     accessMode.shouldReadLocalMirror.value ? !isMirrorReady.value : onlineLoading.value,
@@ -503,6 +509,7 @@ export function useFinanceBudgets(options?: UseFinanceBudgetsOptions): UseFinanc
     list,
     summaries,
     isLoading,
+    loadError,
     isSummaryLoading,
     fetchData,
     fetchSummaries,

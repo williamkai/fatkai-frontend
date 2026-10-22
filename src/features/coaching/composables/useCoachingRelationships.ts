@@ -6,6 +6,7 @@ import type { RelationshipQueryParams, RelationshipRole, RelationshipSummary } f
 
 export interface UseCoachingRelationshipsReturn {
   isLoading: Ref<boolean>
+  loadError: Ref<boolean>
   list: Ref<RelationshipSummary[]>
   total: Ref<number>
   queryParams: RelationshipQueryParams
@@ -18,7 +19,7 @@ export interface UseCoachingRelationshipsReturn {
 export function useCoachingRelationships(
   role: RelationshipRole = 'trainee',
 ): UseCoachingRelationshipsReturn {
-  const { isLoading, list, total, queryParams, fetchData, changePage } = useBaseList<
+  const { isLoading, loadError, list, total, queryParams, fetchData, changePage } = useBaseList<
     RelationshipSummary,
     RelationshipQueryParams
   >(coachingRelationshipAPI, { as: role, state: 'active', page: 1, per_page: 20 })
@@ -46,5 +47,5 @@ export function useCoachingRelationships(
 
   onMounted(() => void fetchData())
 
-  return { isLoading, list, total, queryParams, fetchData, changePage, endRelationship }
+  return { isLoading, loadError, list, total, queryParams, fetchData, changePage, endRelationship }
 }

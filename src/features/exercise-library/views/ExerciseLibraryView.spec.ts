@@ -72,6 +72,7 @@ function createExerciseListState(): UseExerciseLibraryPageReturn {
   return {
     clearList: vi.fn(),
     isLoading: ref(false),
+    loadError: ref(false),
     exerciseList: ref([]),
     totalItems: ref(0),
     queryParams: {

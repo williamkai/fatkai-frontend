@@ -198,6 +198,7 @@ export interface UseFinanceTransactionsReturn {
   list: Ref<TransactionItem[]>
   total: Ref<number>
   isLoading: Ref<boolean>
+  loadError: Ref<boolean>
   queryParams: TransactionQueryParams
   fetchData: () => Promise<void>
   handleSearch: () => void
@@ -302,6 +303,7 @@ export function useFinanceTransactions(
     handleSearch: onlineHandleSearch,
     changePage: onlineChangePage,
     isLoading: onlineLoading,
+    loadError: onlineLoadError,
   } = useBaseList<TransactionItem, TransactionQueryParams>(financeTransactionAPI, {
     page: 1,
     per_page: 20,
@@ -312,6 +314,10 @@ export function useFinanceTransactions(
   )
   const total = computed(() =>
     accessMode.shouldReadLocalMirror.value ? mirrorTotal.value : onlineTotal.value,
+  )
+  // 本地鏡像讀取不打 API，無載入失敗狀態
+  const loadError = computed(() =>
+    accessMode.shouldReadLocalMirror.value ? false : onlineLoadError.value,
   )
   const isLoading = computed(() =>
     accessMode.shouldReadLocalMirror.value ? !isMirrorReady.value : onlineLoading.value,
@@ -626,6 +632,7 @@ export function useFinanceTransactions(
     list,
     total,
     isLoading,
+    loadError,
     queryParams,
     fetchData,
     handleSearch,

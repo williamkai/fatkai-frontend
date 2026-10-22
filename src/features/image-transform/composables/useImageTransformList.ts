@@ -11,6 +11,7 @@ export interface UseImageTransformListReturn {
   total: Ref<number>
   queryParams: ImageTransformListParams
   isLoading: Ref<boolean>
+  loadError: Ref<boolean>
   fetchData: () => Promise<void>
   deletingId: Ref<number | null>
   handleDelete: (id: number) => Promise<boolean>
@@ -27,6 +28,7 @@ export function useImageTransformList(): UseImageTransformListReturn {
     total,
     queryParams,
     isLoading,
+    loadError,
     fetchData,
     handleDelete: deleteJob,
   } = useBaseList<ImageTransformRead, ImageTransformListParams>(imageTransformAPI, {
@@ -90,6 +92,7 @@ export function useImageTransformList(): UseImageTransformListReturn {
     total,
     queryParams,
     isLoading,
+    loadError,
     fetchData,
     deletingId,
     handleDelete,

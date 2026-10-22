@@ -12,6 +12,8 @@ const props = defineProps<{
 
 const {
   isLoading,
+  loadError,
+  fetchData,
   list,
   total,
   queryParams,
@@ -79,7 +81,8 @@ const handleSave = async (): Promise<void> => {
     <div class="relative min-h-24">
       <BaseLoading :active="isLoading" text="讀取中..." theme="orange" />
 
-      <p v-if="!isLoading && list.length === 0" class="text-center text-sm text-gray-400 py-6">
+      <BaseLoadError v-if="!isLoading && loadError" @retry="fetchData" />
+      <p v-else-if="!isLoading && list.length === 0" class="text-center text-sm text-gray-400 py-6">
         今天以後沒有指定日期安排
       </p>
 

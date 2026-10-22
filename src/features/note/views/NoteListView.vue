@@ -114,12 +114,10 @@ const handleAction = (): void => {
     <div class="relative min-h-100">
       <BaseLoading :active="isLoading" />
 
-      <BaseEmptyState
+      <BaseLoadError
         v-if="!isLoading && loadError"
-        title="載入失敗"
-        description="筆記暫時無法載入，請檢查網路後再試一次"
-        action-label="重新載入"
-        @action="fetchNotes"
+        message="筆記暫時無法載入，請檢查網路後再試一次"
+        @retry="fetchNotes"
       />
       <BaseEmptyState
         v-else-if="!isLoading && notes.length === 0"

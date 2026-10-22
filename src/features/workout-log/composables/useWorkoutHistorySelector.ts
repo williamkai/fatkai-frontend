@@ -9,6 +9,7 @@ import { recordToItem } from './useWorkoutLog'
 
 export interface UseWorkoutHistorySelectorReturn {
   isLoading: Ref<boolean>
+  loadError: Ref<boolean>
   historyLogs: Ref<WorkoutLogItem[]>
   totalItems: Ref<number>
   queryParams: WorkoutLogQueryParams
@@ -30,6 +31,7 @@ export function useWorkoutHistorySelector(
 
   const {
     isLoading: onlineIsLoading,
+    loadError: onlineLoadError,
     list: onlineHistoryLogs,
     total: onlineTotalItems,
     queryParams: onlineQueryParams,
@@ -77,6 +79,8 @@ export function useWorkoutHistorySelector(
     return localFiltered.value.slice(start, start + perPage)
   })
 
+  // 本地鏡像讀取不打 API，無載入失敗狀態
+  const loadError = computed(() => (shouldUseLocalMirror.value ? false : onlineLoadError.value))
   const isLoading = computed(() =>
     shouldUseLocalMirror.value ? localLoading.value : onlineIsLoading.value,
   )
@@ -145,6 +149,7 @@ export function useWorkoutHistorySelector(
 
   return {
     isLoading,
+    loadError,
     historyLogs,
     totalItems,
     queryParams,

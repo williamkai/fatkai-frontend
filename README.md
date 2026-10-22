@@ -253,6 +253,7 @@ MainLayout 負責一般功能路由；AdminLayout 負責後台路由；onboardin
 | `BasePagination`         | `useBaseList` 的分頁元件                                                                                                       |
 | `BaseLoading`            | 載入中狀態                                                                                                                     |
 | `BaseEmptyState`         | 空狀態畫面                                                                                                                     |
+| `BaseLoadError`          | 列表載入失敗畫面（含重新載入）                                                                                                |
 | `BaseTocList`            | 目錄列表                                                                                                                       |
 | `BaseChart`              | 折線圖與長條圖（配色見同目錄 `chartTheme.ts`）                                                                                 |
 | `BaseDonutChart`         | 甜甜圈圖；數值單位由呼叫端的 `value-formatter` 決定                                                                            |

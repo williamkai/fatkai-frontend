@@ -44,6 +44,7 @@ function createFoodListState(): UseFoodLibraryPageReturn {
   return {
     clearList: vi.fn(),
     isLoading: ref(false),
+    loadError: ref(false),
     foodList: ref([]),
     totalItems: ref(0),
     queryParams: {

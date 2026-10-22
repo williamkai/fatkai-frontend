@@ -3,6 +3,8 @@ const {
   incomeCategories,
   expenseCategories,
   isLoading,
+  loadError,
+  fetchCategories,
   showDialog,
   editingItem,
   activeTab,
@@ -22,8 +24,9 @@ const {
     <div class="relative min-h-75">
       <BaseLoading :active="isLoading" text="載入分類中..." theme="green" />
 
+      <BaseLoadError v-if="!isLoading && loadError" @retry="fetchCategories" />
       <BaseEmptyState
-        v-if="!isLoading && totalCount === 0"
+        v-else-if="!isLoading && totalCount === 0"
         icon="🗂️"
         title="尚無任何分類"
         description="新增自訂分類以便記帳時快速選擇"

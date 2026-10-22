@@ -1,6 +1,8 @@
 <script setup lang="ts">
 const {
   isLoading,
+  loadError,
+  fetchFoods,
   foodList,
   totalItems,
   queryParams,
@@ -96,8 +98,9 @@ const viewMode = ref<'grid' | 'list'>('grid')
     <div class="relative min-h-75">
       <BaseLoading :active="isLoading" text="載入美味中..." theme="indigo" />
 
+      <BaseLoadError v-if="!isLoading && loadError" @retry="fetchFoods" />
       <BaseEmptyState
-        v-if="!isLoading && foodList.length === 0"
+        v-else-if="!isLoading && foodList.length === 0"
         icon="/images/library/healthy-food.png"
         title="找不到相關食物"
         description="您可以調整搜尋條件，或是建立新的食物資料"

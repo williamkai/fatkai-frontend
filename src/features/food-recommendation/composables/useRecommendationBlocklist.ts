@@ -8,6 +8,8 @@ import type { BlocklistItem, BlocklistQueryParams } from '../types'
 
 export interface UseRecommendationBlocklistReturn {
   isLoading: Ref<boolean>
+  loadError: Ref<boolean>
+  fetchData: () => Promise<void>
   list: Ref<BlocklistItem[]>
   total: Ref<number>
   queryParams: BlocklistQueryParams
@@ -32,6 +34,7 @@ export function useRecommendationBlocklist(): UseRecommendationBlocklistReturn {
     total,
     queryParams,
     isLoading,
+    loadError,
     fetchData,
     changePage: changeListPage,
   } = useBaseList<BlocklistItem, BlocklistQueryParams>(
@@ -115,6 +118,8 @@ export function useRecommendationBlocklist(): UseRecommendationBlocklistReturn {
 
   return {
     isLoading,
+    loadError,
+    fetchData,
     list,
     total,
     queryParams,

@@ -9,6 +9,8 @@ export interface UseFinanceCategoryPageFlowReturn {
   incomeCategories: ComputedRef<CategoryItem[]>
   expenseCategories: ComputedRef<CategoryItem[]>
   isLoading: Ref<boolean>
+  loadError: Ref<boolean>
+  fetchCategories: () => Promise<void>
   showDialog: Ref<boolean>
   editingItem: Ref<CategoryItem | null>
   activeTab: Ref<'expense' | 'income'>
@@ -28,6 +30,7 @@ export function useFinanceCategoryPageFlow(): UseFinanceCategoryPageFlowReturn {
     incomeCategories,
     expenseCategories,
     isLoading,
+    loadError,
     fetchCategories,
     createCategory,
     updateCategory,
@@ -120,6 +123,8 @@ export function useFinanceCategoryPageFlow(): UseFinanceCategoryPageFlowReturn {
     incomeCategories,
     expenseCategories,
     isLoading,
+    loadError,
+    fetchCategories,
     showDialog,
     editingItem,
     activeTab,

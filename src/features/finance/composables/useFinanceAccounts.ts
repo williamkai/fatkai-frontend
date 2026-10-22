@@ -49,6 +49,7 @@ export interface UseFinanceAccountsReturn {
   leafAccounts: ComputedRef<AccountItem[]>
   bookableAccounts: ComputedRef<AccountItem[]>
   isLoading: Ref<boolean>
+  loadError: Ref<boolean>
   fetchData: () => Promise<void>
   createAccount: (data: CreateAccountData) => Promise<boolean>
   createChildAccountWithTransfer: (data: CreateChildAccountWithTransferData) => Promise<boolean>
@@ -192,11 +193,16 @@ export function useFinanceAccounts(options?: UseFinanceAccountsOptions): UseFina
   const {
     list: onlineList,
     isLoading: onlineLoading,
+    loadError: onlineLoadError,
     fetchData: onlineFetch,
   } = useBaseList<AccountItem, AccountQueryParams>(financeAccountAPI, { page: 1, per_page: 100 })
 
   const list = computed(() =>
     accessMode.shouldReadLocalMirror.value ? localList.value : onlineList.value,
+  )
+  // 本地鏡像讀取不打 API，無載入失敗狀態
+  const loadError = computed(() =>
+    accessMode.shouldReadLocalMirror.value ? false : onlineLoadError.value,
   )
   const isLoading = computed(() =>
     accessMode.shouldReadLocalMirror.value ? false : onlineLoading.value,
@@ -515,6 +521,7 @@ export function useFinanceAccounts(options?: UseFinanceAccountsOptions): UseFina
     leafAccounts,
     bookableAccounts,
     isLoading,
+    loadError,
     fetchData,
     createAccount,
     createChildAccountWithTransfer,

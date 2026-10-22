@@ -10,7 +10,7 @@ const emit = defineEmits<{
   (e: 'select', templateId: number): void
 }>()
 
-const { isLoading, list, total, queryParams, fetchData, handleSearch, changePage } =
+const { isLoading, loadError, list, total, queryParams, fetchData, handleSearch, changePage } =
   useTrainingTemplates({ autoFetch: false })
 
 watch(
@@ -68,7 +68,8 @@ const handleSelect = (templateId: number): void => {
           ><i-ep-arrow-right
         /></el-icon>
       </button>
-      <p v-if="!isLoading && list.length === 0" class="text-center text-sm text-gray-400 py-4">
+      <BaseLoadError v-if="!isLoading && loadError" @retry="fetchData" />
+      <p v-else-if="!isLoading && list.length === 0" class="text-center text-sm text-gray-400 py-4">
         課表模板庫是空的
       </p>
 

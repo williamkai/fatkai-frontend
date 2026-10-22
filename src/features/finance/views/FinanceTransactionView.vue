@@ -3,6 +3,8 @@ const {
   list,
   total,
   isLoading,
+  loadError,
+  fetchData,
   queryParams,
   handleSearch,
   changePage,
@@ -93,8 +95,9 @@ const {
     <div class="relative min-h-75">
       <BaseLoading :active="isLoading" text="載入交易中..." theme="green" />
 
+      <BaseLoadError v-if="!isLoading && loadError" @retry="fetchData" />
       <BaseEmptyState
-        v-if="!isLoading && list.length === 0"
+        v-else-if="!isLoading && list.length === 0"
         icon="📋"
         title="沒有符合條件的交易記錄"
         description="試著新增第一筆交易，或調整篩選條件"
