@@ -406,7 +406,14 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
       }
       ElMessage.success('訓練紀錄已儲存！💪')
       if (shouldUseLocalMirror.value) {
-        await upsertFromServer(toMirrorRecord(response.data))
+        // 伺服器已建立成功：本機鏡像寫入失敗不能回報成「儲存失敗」（使用者重送會重複建立），
+        // 改為提示本機尚未更新，下次同步會收斂（FE-36，比照 useDietLog）
+        try {
+          await upsertFromServer(toMirrorRecord(response.data))
+        } catch (mirrorError) {
+          console.warn('[useWorkoutLog] 新增已成功，但本機鏡像更新失敗', mirrorError)
+          ElMessage.warning('訓練紀錄已儲存，但本機資料尚未更新，稍後同步後會顯示')
+        }
       }
       await fetchWorkoutLogs()
       return true
@@ -609,11 +616,14 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
   let sessionGeneration = 0
   // 「新增」表單每次開啟對應一個穩定的 client_uuid：送出失敗後按重試仍是同一筆，成功或重新開啟才換新（L-083）
   let pendingCreateClientUuid: string | null = null
+  // 內容改變後必須換新 uuid，否則後端按舊 uuid 去重會吃掉修改（FE-37）
+  let pendingCreatePayloadKey: string | null = null
   watch(
     isSessionManagerOpen,
     () => {
       sessionGeneration += 1
       pendingCreateClientUuid = null
+      pendingCreatePayloadKey = null
     },
     { flush: 'sync' }, // 同步計數：送出當下擷取的世代必須已包含剛剛的開啟動作
   )
@@ -628,9 +638,16 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
       if (editingLog.value) {
         isSuccess = await updateLog(editingLog.value.id, data, editingLog.value.client_uuid)
       } else {
-        pendingCreateClientUuid ??= crypto.randomUUID()
+        const payloadKey = JSON.stringify({ ...data, client_uuid: undefined })
+        if (!pendingCreateClientUuid || payloadKey !== pendingCreatePayloadKey) {
+          pendingCreateClientUuid = crypto.randomUUID()
+          pendingCreatePayloadKey = payloadKey
+        }
         isSuccess = await createLog({ ...data, client_uuid: pendingCreateClientUuid })
-        if (isSuccess) pendingCreateClientUuid = null
+        if (isSuccess) {
+          pendingCreateClientUuid = null
+          pendingCreatePayloadKey = null
+        }
       }
 
       if (!isSuccess) return

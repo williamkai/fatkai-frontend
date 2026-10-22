@@ -8,7 +8,7 @@ import { useModuleSyncMode } from '@/offline/mode/useModuleSyncMode'
 import { confirmAndDelete } from '@/core/ui/confirmDelete'
 import { SystemModuleCode } from '@/core/types'
 import { todayTpeYmd } from '@/core/utils/date'
-import type { BodyGoalType } from '@/features/user/types'
+import type { BodyGoalType } from '@/features/body-metric/types'
 import type {
   BodyMetricItem,
   BodyMetricListEntry,
@@ -202,9 +202,13 @@ export function useBodyMetricPage(): UseBodyMetricPageReturn {
   const editingClientUuid = ref<string | null>(null)
   const isFormSubmitting = ref(false)
 
+  // 「新增」表單開啟期間重試共用同一個 client_uuid，成功或重新開啟才換新（FE-38）
+  let pendingCreateClientUuid: string | null = null
+
   const openDialog = (entry?: BodyMetricListEntry): void => {
     editingItem.value = entry?.item ?? null
     editingClientUuid.value = entry?.clientUuid ?? null
+    pendingCreateClientUuid = null
     isDialogVisible.value = true
   }
 
@@ -225,9 +229,11 @@ export function useBodyMetricPage(): UseBodyMetricPageReturn {
   const handleSubmit = async (data: CreateBodyMetricData | UpdateBodyMetricData): Promise<void> => {
     if (isFormSubmitting.value) return
     isFormSubmitting.value = true
-    const createClientUuid = editingItem.value
-      ? undefined
-      : (('client_uuid' in data ? data.client_uuid : undefined) ?? crypto.randomUUID())
+    if (!editingItem.value) {
+      pendingCreateClientUuid ??=
+        ('client_uuid' in data ? data.client_uuid : undefined) ?? crypto.randomUUID()
+    }
+    const createClientUuid = editingItem.value ? undefined : (pendingCreateClientUuid ?? undefined)
     try {
       // 這筆從沒推送成功過（沒有伺服器 id）：伺服器上沒有對應資源可 PATCH，不管線上線下都只能先存本機。
       const neverSynced = editingItem.value?.id === NEVER_SYNCED_ID
@@ -297,6 +303,7 @@ export function useBodyMetricPage(): UseBodyMetricPageReturn {
       }
       isDialogVisible.value = false
     } finally {
+      if (!isDialogVisible.value) pendingCreateClientUuid = null
       isFormSubmitting.value = false
     }
   }
