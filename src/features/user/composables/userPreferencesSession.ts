@@ -68,16 +68,21 @@ export function syncFromUserDetail(detail: UserDetail): void {
   writePreferencesCache(detail.user_uuid, prefs)
 }
 
-/** 記憶體狀態一定先清掉；storage 移除失敗只記錄，不能中斷登出，也不能讓下一位使用者沿用記憶體偏好。 */
-export function clearPreferencesSession(): void {
-  const previousUserUuid = loadedForUserUuid
+/**
+ * 記憶體狀態一定先清掉；storage 移除失敗只記錄，不能中斷登出，也不能讓下一位使用者沿用記憶體偏好。
+ * 整頁重載後偏好可能尚未載入（記憶體為空），呼叫端應傳入目前登入者 user_uuid，才能移除其 localStorage 快取。
+ */
+export function clearPreferencesSession(userUuid?: string | null): void {
+  const loadedUuid = loadedForUserUuid
   preferencesState.value = null
   loadedForUserUuid = null
-  if (!previousUserUuid) return
-  try {
-    localStorage.removeItem(buildCacheKey(previousUserUuid))
-  } catch (error) {
-    console.warn('[user] 清除偏好設定快取失敗', error)
+  for (const uuid of new Set([loadedUuid, userUuid])) {
+    if (!uuid) continue
+    try {
+      localStorage.removeItem(buildCacheKey(uuid))
+    } catch (error) {
+      console.warn('[user] 清除偏好設定快取失敗', error)
+    }
   }
 }
 

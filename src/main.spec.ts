@@ -28,6 +28,7 @@ const mocks = vi.hoisted(() => {
     createHead: vi.fn(() => head),
     createPinia: vi.fn(() => pinia),
     error: vi.fn(),
+    unsubscribeBrowserPushOnly: vi.fn(() => Promise.resolve()),
     getMe: vi.fn(),
     head,
     persistedstate: Symbol('persistedstate'),
@@ -67,6 +68,9 @@ vi.mock('./App.vue', () => ({ default: { name: 'AppStub' } }))
 vi.mock('./router', () => ({ default: mocks.router }))
 vi.mock('@/core/http/request', () => ({
   default: { setAuthHandlers: mocks.setAuthHandlers },
+}))
+vi.mock('@/features/notification/composables/browserPushUnsubscribe', () => ({
+  unsubscribeBrowserPushOnly: mocks.unsubscribeBrowserPushOnly,
 }))
 vi.mock('@/features/user/api', () => ({
   userAPI: { getMe: mocks.getMe },
@@ -208,5 +212,20 @@ describe('application bootstrap', () => {
 
     expect(mocks.authStore.refreshSuccess).toHaveBeenCalledWith(user)
     expect(mocks.authStore.logout).toHaveBeenCalledTimes(1)
+  })
+
+  it('被動登出先取消瀏覽器端推播訂閱再導向 /login?expired=1', async () => {
+    const location = { href: '' }
+    vi.stubGlobal('location', location)
+    await importMainAndWaitForMount()
+
+    await mocks.authHandlers?.onAuthFail?.()
+
+    expect(mocks.unsubscribeBrowserPushOnly).toHaveBeenCalledTimes(1)
+    expect(mocks.authStore.logout.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.unsubscribeBrowserPushOnly.mock.invocationCallOrder[0]!,
+    )
+    expect(location.href).toBe('/login?expired=1')
+    vi.unstubAllGlobals()
   })
 })

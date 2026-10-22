@@ -59,7 +59,7 @@ export const useAuthStore = defineStore(
       const previousUserUuid = user.value?.user_uuid
       user.value = null
       if (previousUserUuid) clearModulesCache(previousUserUuid)
-      clearPreferencesSession()
+      clearPreferencesSession(previousUserUuid)
       // 未處理的教練邀請 token 屬於上一個登入狀態，登出後不再帶到下一次登入
       clearJoinToken()
     }

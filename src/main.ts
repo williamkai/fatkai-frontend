@@ -10,6 +10,7 @@ import './assets/main.css'
 import router from './router'
 
 import request from '@/core/http/request'
+import { unsubscribeBrowserPushOnly } from '@/features/notification/composables/browserPushUnsubscribe'
 import { userAPI } from '@/features/user/api'
 import {
   applyUserDetailToAuthStore,
@@ -35,8 +36,10 @@ request.setAuthHandlers({
   onRefreshSuccess: (data) => {
     authStore.refreshSuccess(data.user)
   },
-  onAuthFail: () => {
+  onAuthFail: async () => {
     authStore.logout()
+    // 被動登出已無有效憑證：只取消瀏覽器端推播訂閱（不打後端，不會拋出，有逾時上限），避免前一位使用者的推播繼續彈到這台裝置
+    await unsubscribeBrowserPushOnly()
     window.location.href = '/login?expired=1'
   },
 })

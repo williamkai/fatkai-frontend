@@ -43,7 +43,7 @@ type RefreshResponse = RefreshPayload
 
 export interface AuthHandlers {
   onRefreshSuccess: (data: RefreshResponse) => void
-  onAuthFail: () => void
+  onAuthFail: () => void | Promise<void>
 }
 
 /** 避免舊 Bearer 蓋過 Cookie（防禦性） */
@@ -140,7 +140,7 @@ class RequestHttp {
         console.warn('[request] 清除失效的伺服器 session 失敗，仍繼續清除前端 session', error)
       }
       if (this.authHandlers) {
-        this.authHandlers.onAuthFail()
+        await this.authHandlers.onAuthFail()
       } else {
         window.location.href = '/login?expired=1'
       }

@@ -157,6 +157,7 @@ describe('useAuthStore', () => {
     expect(store.displayName).toBe('未登入')
     expect(store.hasModule(SystemModuleCode.FOOD_LIB)).toBe(false)
     expect(mocks.clearPreferencesSession).toHaveBeenCalledTimes(1)
+    expect(mocks.clearPreferencesSession).toHaveBeenCalledWith('user-uuid-7')
     expect(JSON.parse(localStorage.getItem(AUTH_STORAGE_KEY) ?? 'null') as unknown).toEqual({
       user: null,
     })

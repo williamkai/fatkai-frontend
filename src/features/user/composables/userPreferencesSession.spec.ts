@@ -170,6 +170,25 @@ describe('userPreferencesSession', () => {
     expect(getLoadedForUserUuid()).toBe('user-8')
   })
 
+  it('整頁重載後記憶體為空時，依傳入 uuid 仍移除 localStorage 快取', () => {
+    localStorage.setItem('user_preferences:user-7', JSON.stringify({ version: 3 }))
+    expect(getLoadedForUserUuid()).toBeNull()
+
+    clearPreferencesSession('user-7')
+
+    expect(readPreferencesCache('user-7')).toBeNull()
+  })
+
+  it('傳入 uuid 時 localStorage 移除失敗只記 warn，不中斷', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
+      throw new DOMException('blocked', 'SecurityError')
+    })
+
+    expect(() => clearPreferencesSession('user-7')).not.toThrow()
+    expect(warn).toHaveBeenCalled()
+  })
+
   it('尚未載入任何使用者時呼叫 clear 不應噴錯', () => {
     expect(() => clearPreferencesSession()).not.toThrow()
   })
