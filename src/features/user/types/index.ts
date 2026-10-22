@@ -83,11 +83,11 @@ export interface UpdateProfileData {
   gender?: 'M' | 'F' | 'O' | null
   birthday?: string | null
   avatar_url?: string | null
-  carbs_ratio?: number | null
-  protein_ratio?: number | null
-  fat_ratio?: number | null
-  goal_type?: BodyGoalType | null
-  calorie_offset?: number | null
+  carbs_ratio?: number
+  protein_ratio?: number
+  fat_ratio?: number
+  goal_type?: BodyGoalType
+  calorie_offset?: number
   target_weight_kg?: number | null
   preferences?: UserPreferencesPatch
 }

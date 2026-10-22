@@ -50,8 +50,8 @@ export interface NoteCreate {
 }
 
 export interface NoteUpdate {
-  title?: string | null
-  content?: string | null
+  title?: string
+  content?: string
   tags?: string[]
   visibility?: NoteVisibility
 }
