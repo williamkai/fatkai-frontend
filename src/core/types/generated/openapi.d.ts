@@ -1204,7 +1204,9 @@ export interface paths {
          * [公開] 使用者登出
          * @description ## 功能說明
          *     從 HttpOnly Cookie 取得 token，將 access／refresh JTI 加入 Redis 黑名單後才清除 Cookie。
-         *     refresh Cookie 存在時一定一併撤銷；不接受 body 或 `Authorization` header 傳入 token。
+         *     refresh Cookie 存在時一定一併撤銷。
+         *     只剩 access Cookie（refresh 已遺失或過期）時仍撤銷 access JTI 並清除 Cookie，回 200，避免使用者卡在無法登出的狀態。
+         *     不接受 body 或 `Authorization` header 傳入 token。
          *
          *     Redis 撤銷失敗時回 503，Cookie 不會被清除，前端應提示使用者重試。
          */
@@ -9957,11 +9959,6 @@ export interface components {
          * @enum {string}
          */
         GuideTopic: "OVERVIEW" | "WEIGHT_ENERGY_ANALYSIS" | "WORKOUT_PROGRESS" | "SPENDING_ANALYSIS";
-        /** HTTPValidationError */
-        HTTPValidationError: {
-            /** Detail */
-            detail?: components["schemas"]["ValidationError"][];
-        };
         /** ImageTransformLimits */
         ImageTransformLimits: {
             guidance_scale: components["schemas"]["NumberRange"];
@@ -18987,19 +18984,6 @@ export interface components {
              */
             role_id?: number;
         };
-        /** ValidationError */
-        ValidationError: {
-            /** Context */
-            ctx?: Record<string, never>;
-            /** Input */
-            input?: unknown;
-            /** Location */
-            loc: (string | number)[];
-            /** Message */
-            msg: string;
-            /** Error Type */
-            type: string;
-        };
         /**
          * VendorChannel
          * @description 食物廠商通路類型 (對應 food_vendors.channel)；新增值需部署，新增廠商不需要
@@ -19385,7 +19369,7 @@ export interface components {
              * Total Volume
              * @description 總訓練量 (kg × reps)，由已載入的組數即時計算
              */
-            readonly total_volume: string;
+            readonly total_volume: number;
             /**
              * Updated At
              * Format: date-time
@@ -19454,7 +19438,7 @@ export interface components {
              * Total Volume
              * @description 總訓練量 (kg × reps)，由已載入的組數即時計算
              */
-            readonly total_volume: string;
+            readonly total_volume: number;
             /**
              * Updated At
              * Format: date-time
@@ -19711,13 +19695,31 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description 資料格式錯誤 (Validation Error) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
             /** @description 測試信寄送次數超過限制 */
@@ -20220,13 +20222,31 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description 資料格式錯誤 (Validation Error) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
             /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
@@ -20368,13 +20388,31 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description 資料格式錯誤 (Validation Error) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
             /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
@@ -20444,13 +20482,31 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description 資料格式錯誤 (Validation Error) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
             /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
@@ -20531,13 +20587,31 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description 資料格式錯誤 (Validation Error) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
             /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
@@ -20789,13 +20863,31 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description 資料格式錯誤 (Validation Error) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
             /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
@@ -21697,13 +21789,31 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description 資料格式錯誤 (Validation Error) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
             /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
@@ -23479,13 +23589,31 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description 資料格式錯誤 (Validation Error) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
             /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
@@ -23571,13 +23699,31 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description 資料格式錯誤 (Validation Error) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
             /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
@@ -23663,13 +23809,31 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description 資料格式錯誤 (Validation Error) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
             /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
@@ -23930,13 +24094,31 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description 資料格式錯誤 (Validation Error) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
             /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
@@ -24669,15 +24851,6 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_dict_str__str__"];
                 };
             };
-            /** @description 只帶 access_token、缺少 refresh_token 時無法安全登出 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ResponseSchema_Any_"];
-                };
-            };
             /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
             500: {
                 headers: {
@@ -24729,6 +24902,22 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 換發請求過於頻繁（每 IP 每分鐘 30 次） */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RATE_LIMIT_EXCEEDED",
+                     *       "message": "請求過於頻繁，請稍後再試",
+                     *       "result": false
+                     *     }
+                     */
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
@@ -25261,7 +25450,7 @@ export interface operations {
             query: {
                 start_date: string;
                 end_date: string;
-                target_weight_kg?: number | string | null;
+                target_weight_kg?: (number | string) | null;
             };
             header?: never;
             path?: never;
@@ -30569,13 +30758,31 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description 資料格式錯誤 (Validation Error) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
             /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
@@ -30764,13 +30971,31 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description 資料格式錯誤 (Validation Error) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
             /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
@@ -30854,13 +31079,31 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description 資料格式錯誤 (Validation Error) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
             /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
@@ -31313,13 +31556,31 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description 資料格式錯誤 (Validation Error) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
             /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
@@ -31676,13 +31937,31 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description 資料格式錯誤 (Validation Error) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
             /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
@@ -38963,13 +39242,31 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description 資料格式錯誤 (Validation Error) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
             /** @description 呼叫次數超過限制 */
@@ -40261,13 +40558,31 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description 資料格式錯誤 (Validation Error) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
             /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
@@ -40330,13 +40645,31 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description 資料格式錯誤 (Validation Error) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
             /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
@@ -40391,13 +40724,31 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description 資料格式錯誤 (Validation Error) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
             /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
@@ -40458,13 +40809,31 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description 資料格式錯誤 (Validation Error) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
             /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
@@ -40538,13 +40907,31 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description 資料格式錯誤 (Validation Error) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
             /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
@@ -40654,13 +41041,31 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description 資料格式錯誤 (Validation Error) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
             /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
@@ -40715,13 +41120,31 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description 資料格式錯誤 (Validation Error) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
             /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
@@ -40782,13 +41205,31 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description 資料格式錯誤 (Validation Error) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
             /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
@@ -40853,13 +41294,31 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description 資料格式錯誤 (Validation Error) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
             /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */

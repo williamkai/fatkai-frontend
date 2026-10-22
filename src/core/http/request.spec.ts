@@ -397,7 +397,7 @@ describe('core HTTP request', () => {
       return createApiError('SYS_UNAVAILABLE', createRequestConfig('/v1/auth/refresh'), status)
     }
 
-    it.each([500, 503, null] as const)(
+    it.each([429, 500, 503, null] as const)(
       'refresh 回 %s：拒絕請求與 queue，但不呼叫 logout、不觸發 onAuthFail，舊 refresh token 留待下次重試',
       async (status) => {
         const onAuthFail = vi.fn<() => void>()
@@ -537,32 +537,43 @@ describe('core HTTP request', () => {
     })
 
     // 不能再打一次 /v1/auth/refresh（isRefreshing 分支只給 !config._retry 的請求走）；
-    // 應直接走跟 AUTH_TOKEN_INVALID／AUTH_FAILED 一致的強制登出路徑。
+    // 應直接走跟 AUTH_FAILED 一致的強制登出路徑。
     expect(mocks.authTransport.post).toHaveBeenCalledWith('/v1/auth/logout', {})
     expect(onAuthFail).toHaveBeenCalledTimes(1)
     expect(onRefreshSuccess).not.toHaveBeenCalled()
     expect(mocks.handleError).not.toHaveBeenCalled()
   })
 
+  it('後端從不拋出的 AUTH_TOKEN_INVALID 不再有專屬強制登出分支，走一般錯誤處理', async () => {
+    const onAuthFail = vi.fn<() => void>()
+    request.setAuthHandlers({ onAuthFail, onRefreshSuccess: vi.fn<(data: RefreshPayload) => void>() })
+
+    await getResponseErrorHandler()(
+      createApiError('AUTH_TOKEN_INVALID', createRequestConfig('/v1/private/legacy')),
+    ).catch(() => undefined)
+
+    expect(mocks.authTransport.post).not.toHaveBeenCalledWith('/v1/auth/logout', {})
+    expect(onAuthFail).not.toHaveBeenCalled()
+  })
+
   it('同一波並行認證失效共用一次 logout，完成後新 session 仍能再次清除', async () => {
     const firstLogout = createDeferred<AxiosResponse<ApiResponse<null>>>()
     const onRefreshSuccess = vi.fn<(data: RefreshPayload) => void>()
     const onAuthFail = vi.fn<() => void>()
-    const onTokenInvalid = vi.fn<() => void>()
     mocks.authTransport.post.mockReturnValueOnce(firstLogout.promise).mockResolvedValue(
       createAxiosResponse<ApiResponse<null>>({
         data: null,
         result: true,
       }),
     )
-    request.setAuthHandlers({ onAuthFail, onRefreshSuccess, onTokenInvalid })
+    request.setAuthHandlers({ onAuthFail, onRefreshSuccess })
     const handleResponseError = getResponseErrorHandler()
 
     const first = handleResponseError(
-      createApiError('AUTH_TOKEN_INVALID', createRequestConfig('/v1/private/first')),
+      createApiError('AUTH_FAILED', createRequestConfig('/v1/private/first')),
     )
     const concurrent = handleResponseError(
-      createApiError('AUTH_TOKEN_INVALID', createRequestConfig('/v1/private/concurrent')),
+      createApiError('AUTH_FAILED', createRequestConfig('/v1/private/concurrent')),
     )
 
     expect(mocks.authTransport.post).toHaveBeenCalledTimes(1)
@@ -576,22 +587,19 @@ describe('core HTTP request', () => {
       expect.objectContaining({ status: 'rejected' }),
       expect.objectContaining({ status: 'rejected' }),
     ])
-    // L-080：同一波並行失效只通知一次（不重複跳「憑證無效」toast）
-    expect(onTokenInvalid).toHaveBeenCalledTimes(1)
     expect(onAuthFail).toHaveBeenCalledTimes(1)
 
     await expect(
       handleResponseError(
-        createApiError('AUTH_TOKEN_INVALID', createRequestConfig('/v1/private/new-session')),
+        createApiError('AUTH_FAILED', createRequestConfig('/v1/private/new-session')),
       ),
     ).rejects.toMatchObject({
-      code: 'AUTH_TOKEN_INVALID',
+      code: 'AUTH_FAILED',
       handled: true,
       status: 401,
     })
     expect(mocks.authTransport.post).toHaveBeenCalledTimes(2)
     expect(onAuthFail).toHaveBeenCalledTimes(2)
-    expect(onTokenInvalid).toHaveBeenCalledTimes(2) // 新 session 的失效仍會再通知一次
   })
 
   it('logout transport 失敗時仍清除前端 session，並記錄可診斷警告', async () => {

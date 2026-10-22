@@ -13,7 +13,14 @@ let lastModuleUnavailableToastAt = 0
 /** 「連線失敗」對話框開啟中：並行請求同時失敗時只疊一個，避免使用者要逐個關閉 */
 let isNetworkAlertOpen = false
 
-export const SILENT_CODES = ['RES_NOT_FOUND', 'AUTH_TOKEN_EXPIRED', 'AUTH_FAILED'] as const
+// FINANCE_ACCOUNT_ARCHIVED：財務交易 composable 會跳確認對話框引導重新啟用帳戶，全域不再重複跳 toast；
+// 沒有對話框可用的路徑仍由 showComposableApiErrorToast 補上單一 toast。
+export const SILENT_CODES = [
+  'RES_NOT_FOUND',
+  'AUTH_TOKEN_EXPIRED',
+  'AUTH_FAILED',
+  'FINANCE_ACCOUNT_ARCHIVED',
+] as const
 
 type SilentCode = (typeof SILENT_CODES)[number]
 /**

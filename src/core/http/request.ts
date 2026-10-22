@@ -34,7 +34,8 @@ function isTransientRefreshFailure(error: unknown): boolean {
   const candidate = error as { isAxiosError?: boolean; response?: { status?: number } }
   if (candidate.isAxiosError !== true) return false
   const status = candidate.response?.status
-  return status === undefined || status >= 500
+  // 429：換證被限流（每 IP 每分鐘），session 本身未失效，不可當成登出
+  return status === undefined || status === 429 || status >= 500
 }
 
 /** 與後端 Token／auth RefreshPayload 同形（含完整 UserInfo） */
@@ -43,8 +44,6 @@ type RefreshResponse = RefreshPayload
 export interface AuthHandlers {
   onRefreshSuccess: (data: RefreshResponse) => void
   onAuthFail: () => void
-  /** AUTH_TOKEN_INVALID：憑證本身無效時的通知（UI 提示責任由外部承擔，不在 HTTP 層） */
-  onTokenInvalid?: () => void
 }
 
 /** 避免舊 Bearer 蓋過 Cookie（防禦性） */
@@ -242,7 +241,7 @@ class RequestHttp {
 
       // 重試過一次仍收到 AUTH_TOKEN_EXPIRED：極窄的邊界情境（例如 refresh 讀取 DB 到重試請求
       // 驗證的極短時間窗內，剛好被管理員異動同一使用者的權限），代表這次 refresh 換到的憑證
-      // 立刻又失效了。比照 AUTH_TOKEN_INVALID／AUTH_FAILED 明確強制重新登入，不落到下面
+      // 立刻又失效了。比照 AUTH_FAILED 明確強制重新登入，不落到下面
       // SILENT_CODES 的通用靜默處理，避免使用者卡在模糊的失敗畫面卻沒有導回登入頁的路徑
       // （見 L-03 code review）。
       if (code === 'AUTH_TOKEN_EXPIRED' && config._retry) {
@@ -251,28 +250,6 @@ class RequestHttp {
           new AppError({
             message: error.response?.data?.message || '登入已過期，請重新登入',
             code: 'AUTH_TOKEN_EXPIRED',
-            status: error.response?.status || 401,
-            handled: true,
-          }),
-        )
-      }
-
-      // AUTH_TOKEN_INVALID：憑證本身無效（非過期），需先清除後端 session 再登出。
-      // 與 AUTH_TOKEN_EXPIRED refresh 失敗路徑對齊，await logout 確保 HttpOnly Cookie 被後端清除。
-      if (code === 'AUTH_TOKEN_INVALID') {
-        // 同一波並行失效已在清除 session 時，不重複通知（避免連跳多則「憑證無效」提示）
-        if (!this.forcingReLoginPromise) {
-          if (this.authHandlers?.onTokenInvalid) {
-            this.authHandlers.onTokenInvalid()
-          } else {
-            ElMessage.error('憑證無效，請重新登入')
-          }
-        }
-        await this.clearServerSessionAndReLogin()
-        return Promise.reject(
-          new AppError({
-            message: error.response?.data?.message || '憑證無效，請重新登入',
-            code: 'AUTH_TOKEN_INVALID',
             status: error.response?.status || 401,
             handled: true,
           }),

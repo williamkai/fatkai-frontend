@@ -10,8 +10,28 @@ describe('isServerUnreachable', () => {
     expect(isServerUnreachable(makeError(status, 'UNKNOWN'))).toBe(true)
   })
 
-  it('503 SYS_UNAVAILABLE（整體服務不可用）仍視為連不上伺服器', () => {
-    expect(isServerUnreachable(makeError(503, 'SYS_UNAVAILABLE'))).toBe(true)
+  it.each(['SYS_UNAVAILABLE', 'SYS_REDIS_UNAVAILABLE'])('503 %s（整體服務不可用）仍視為連不上伺服器', (code) => {
+    expect(isServerUnreachable(makeError(503, code))).toBe(true)
+  })
+
+  it.each([
+    'AUTH_GOOGLE_UNAVAILABLE',
+    'AUTH_TURNSTILE_UNAVAILABLE',
+    'SYS_FILE_STORAGE_UNAVAILABLE',
+    'AUTH_LOGOUT_REVOCATION_FAILED',
+    'AUTH_EPOCH_SYNC_FAILED',
+  ])(
+    '503 %s（單一功能不可用）不是連不上伺服器，避免整站誤降級離線',
+    (code) => {
+      expect(isServerUnreachable(makeError(503, code))).toBe(false)
+    },
+  )
+
+  it('502／504 即使帶單一功能 code 仍視為閘道故障', () => {
+    expect(isServerUnreachable(makeError(502, 'AUTH_GOOGLE_UNAVAILABLE'))).toBe(true)
+    expect(isServerUnreachable(makeError(504, 'SYS_FILE_STORAGE_UNAVAILABLE'))).toBe(true)
+    expect(isServerUnreachable(makeError(502, 'AUTH_LOGOUT_REVOCATION_FAILED'))).toBe(true)
+    expect(isServerUnreachable(makeError(504, 'AUTH_EPOCH_SYNC_FAILED'))).toBe(true)
   })
 
   it('503 MODULE_UNAVAILABLE（單一模組被停用）不是連不上伺服器，避免整個 PWA 誤入離線模式', () => {

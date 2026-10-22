@@ -198,17 +198,15 @@ describe('application bootstrap', () => {
     warn.mockRestore()
   })
 
-  it('auth handlers 更新使用者、顯示憑證錯誤並在認證失敗清除 session', async () => {
+  it('auth handlers 更新使用者並在認證失敗清除 session', async () => {
     await importMainAndWaitForMount()
     const handlers = mocks.authHandlers
     expect(handlers).not.toBeNull()
 
     handlers?.onRefreshSuccess?.({ user })
-    handlers?.onTokenInvalid?.()
     handlers?.onAuthFail?.()
 
     expect(mocks.authStore.refreshSuccess).toHaveBeenCalledWith(user)
-    expect(mocks.error).toHaveBeenCalledWith('憑證無效，請重新登入')
     expect(mocks.authStore.logout).toHaveBeenCalledTimes(1)
   })
 })

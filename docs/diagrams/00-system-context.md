@@ -90,7 +90,7 @@ sequenceDiagram
 
     M->>P: createPinia() + persistedstate 外掛
     M->>M: app.use(pinia)、app.use(head)
-    M->>M: request.setAuthHandlers(<br/>onRefreshSuccess／onTokenInvalid／onAuthFail)
+    M->>M: request.setAuthHandlers(<br/>onRefreshSuccess／onAuthFail)
     M->>R: app.use(router)
     M->>A: app.mount('#app')
     Note over P,R: 路由守衛只讀 persisted 快取的<br/>isLoggedIn／hasModule 等同步值

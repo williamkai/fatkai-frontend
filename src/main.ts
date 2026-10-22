@@ -35,9 +35,6 @@ request.setAuthHandlers({
   onRefreshSuccess: (data) => {
     authStore.refreshSuccess(data.user)
   },
-  onTokenInvalid: () => {
-    ElMessage.error('憑證無效，請重新登入')
-  },
   onAuthFail: () => {
     authStore.logout()
     window.location.href = '/login?expired=1'
