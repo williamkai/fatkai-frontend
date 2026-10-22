@@ -132,6 +132,7 @@ function createOnline() {
     changePage: vi.fn<(page: number) => void>(),
     handleDelete: vi.fn<(id: number) => Promise<boolean | void>>().mockResolvedValue(true),
     isLoading: ref(false),
+    loadError: ref(false),
     showFormDialog: ref(false),
     editingItem: ref<TestItem | null>(null) as Ref<TestItem | null>,
     isFormSubmitting: ref(false),

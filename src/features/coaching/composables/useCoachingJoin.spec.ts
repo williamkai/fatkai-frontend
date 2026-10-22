@@ -17,7 +17,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../api', () => ({
   coachingInvitationAPI: { accept: mocks.accept, preview: mocks.preview },
 }))
-vi.mock('../utils/joinToken', () => ({ clearJoinToken: mocks.clearJoinToken }))
+vi.mock('@/core/utils/joinToken', () => ({ clearJoinToken: mocks.clearJoinToken }))
 vi.mock('@/core/ui/appErrorFeedback', () => ({
   showComposableApiErrorToast: mocks.showComposableApiErrorToast,
 }))

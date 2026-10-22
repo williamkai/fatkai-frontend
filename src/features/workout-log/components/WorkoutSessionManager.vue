@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { formatUtcIsoToTpeHms, toTpeCalendarDateYmd, todayTpeYmd } from '@/core/utils/date'
 
-import type { WorkoutDraft } from '@/features/coaching/types'
+import type { WorkoutDraft } from '@/features/workout-log/types'
 import type { ExerciseItem } from '@/features/exercise-library/types'
 import { unlockRestAlertAudio } from '../utils/restAlertSound'
 import type { CreateWorkoutLogData, WorkoutLogItem, SessionSet } from '../types'

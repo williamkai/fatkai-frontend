@@ -4,7 +4,7 @@ import { createApp } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { SystemModuleCode, UserRole } from '@/core/types'
 import type { TokenPayload, UserInfo } from '@/features/auth/types'
-import { hasPendingJoinToken } from '@/features/coaching/utils/joinToken'
+import { hasPendingJoinToken } from '@/core/utils/joinToken'
 import { useAuthStore } from './auth'
 
 const mocks = vi.hoisted(() => ({

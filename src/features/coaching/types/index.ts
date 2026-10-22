@@ -20,8 +20,8 @@ export type MyTraining = Schemas['MyTrainingRead']
 export type MyTrainingDay = Schemas['MyTrainingDayRead']
 export type MyTrainingEntry = Schemas['MyTrainingEntryRead']
 export type TrainingSet = Schemas['TrainingSetRead']
-export type WorkoutDraft = Schemas['WorkoutDraftRead']
-export type DraftSet = Schemas['DraftSetRead']
+// 教練草稿型別由 workout-log 持有（workout-log 匯入草稿時使用），此處 re-export 避免 features 互相循環
+export type { WorkoutDraft, DraftSet } from '@/features/workout-log/types'
 export type TrainingSource = MyTrainingEntry['source']
 
 export interface RelationshipQueryParams {

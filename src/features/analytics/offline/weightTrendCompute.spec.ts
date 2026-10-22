@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { BodyMetricMirrorRecord } from '@/features/body-metric/offline/types'
-import type { BodyGoalType } from '@/features/user/types'
+import type { BodyGoalType } from '@/features/body-metric/types'
 import golden from '../test/weightTrendGolden.json'
 import type { WeightTrendResponse } from '../types'
 import {

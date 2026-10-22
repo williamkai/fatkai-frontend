@@ -1,3 +1,9 @@
+import type { components } from '@/core/types/generated/openapi'
+
+/** 教練訓練草稿（後端 OpenAPI 型別），供匯入教練草稿成訓練場次；coaching/types re-export */
+export type WorkoutDraft = components['schemas']['WorkoutDraftRead']
+export type DraftSet = components['schemas']['DraftSetRead']
+
 export type ViewMode = 'week' | 'month' | 'custom'
 
 export interface WorkoutSetItem {

@@ -2,7 +2,7 @@
 import { addDaysToYmd, formatTpeYmdLabel } from '@/core/utils/date'
 import { useResponsiveDatePickerPlacement } from '@/composables/useResponsiveDatePickerPlacement'
 import type { BodyMetricItem } from '../types'
-import { GOAL_TYPE_LABEL } from '@/features/user/types'
+import { GOAL_TYPE_LABEL } from '@/features/body-metric/types'
 
 const props = defineProps<{
   modelValue: string

@@ -121,24 +121,3 @@ export const upsertFromServer = tableHelpers.upsertFromServer
 
 /** Pull sync 逐筆套用用：本機有未上傳的草稿時跳過覆寫／刪除，見 createMirrorTableHelpers.ts。 */
 export const applyServerItem = tableHelpers.applyServerItem
-
-/**
- * 供 food-library 判斷「這筆本機未推送的自訂食物能不能直接刪除」用：食物一旦推送成功，
- * markSynced() 會把參照它的飲食紀錄的 foodClientUuid 清成 null（改存 foodServerId），
- * 所以還留著非 null foodClientUuid 的紀錄，一定是還沒推送、真的在用這筆食物。
- * foodClientUuid 沒有建索引（用量小，全表掃描即可，不用為此加 Dexie schema migration）。
- */
-export async function isFoodReferencedLocally(foodClientUuid: string): Promise<boolean> {
-  const match = await offlineDb.dietLogMirror
-    .filter((record) => record.foodClientUuid === foodClientUuid)
-    .first()
-  return match !== undefined
-}
-
-/** 本機飲食紀錄已引用過的食物伺服器 id（略過待刪除的紀錄），供食物庫「尚未使用過的公開」範圍判斷 */
-export async function listUsedFoodServerIds(): Promise<Set<number>> {
-  const records = await offlineDb.dietLogMirror
-    .filter((record) => record.syncStatus !== 'pending_delete' && record.foodServerId !== null)
-    .toArray()
-  return new Set(records.map((record) => record.foodServerId as number))
-}

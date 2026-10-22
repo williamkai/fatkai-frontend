@@ -1,13 +1,10 @@
 import type { components } from '@/core/types/generated/openapi'
 import type { ModuleAccessStatus as CoreModuleAccessStatus } from '@/core/types'
 
-export type BodyGoalType = 'cut' | 'maintain' | 'bulk'
-
-export const GOAL_TYPE_LABEL: Record<BodyGoalType, string> = {
-  cut: '減脂',
-  maintain: '維持',
-  bulk: '增肌',
-}
+// 體態目標型別屬 body-metric（身體數據）領域；此處 re-export 供 user／onboarding 沿用既有 import 路徑
+export { GOAL_TYPE_LABEL } from '@/features/body-metric/types'
+import type { BodyGoalType } from '@/features/body-metric/types'
+export type { BodyGoalType }
 
 export interface UserProfile {
   nickname: string | null

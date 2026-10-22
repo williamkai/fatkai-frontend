@@ -48,6 +48,7 @@ export interface CatalogLibraryOnlineList<TItem, TQuery, TCreate> {
   changePage: (page: number) => void
   handleDelete: (id: number) => Promise<boolean | void>
   isLoading: Ref<boolean>
+  loadError: Ref<boolean>
   showFormDialog: Ref<boolean>
   editingItem: Ref<TItem | null>
   isFormSubmitting: Ref<boolean>
@@ -114,6 +115,8 @@ export interface UseCatalogLibraryPageOptions<
 
 export interface UseCatalogLibraryPageReturn<TItem, TQuery, TCreate> {
   isLoading: ComputedRef<boolean>
+  /** 僅線上讀取模式可能為 true；本地鏡像不打 API */
+  loadError: ComputedRef<boolean>
   list: ComputedRef<TItem[]>
   totalItems: ComputedRef<number>
   queryParams: TQuery
@@ -333,6 +336,7 @@ export function useCatalogLibraryPage<
   const isLoading = computed(() =>
     shouldUseLocalMirror.value ? localLoading.value : online.isLoading.value,
   )
+  const loadError = computed(() => (shouldUseLocalMirror.value ? false : online.loadError.value))
   const isFormSubmitting = computed(() =>
     shouldUseLocalMirror.value ? localFormSubmitting.value : online.isFormSubmitting.value,
   )
@@ -540,6 +544,7 @@ export function useCatalogLibraryPage<
 
   return {
     isLoading,
+    loadError,
     list,
     totalItems,
     queryParams,

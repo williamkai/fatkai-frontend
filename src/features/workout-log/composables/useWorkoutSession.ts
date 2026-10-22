@@ -14,7 +14,7 @@ import {
   resolveManualEndDateYmd,
 } from '@/core/utils/date'
 import { useExerciseCatalogSync } from '@/features/exercise-library/composables/useExerciseCatalogSync'
-import type { WorkoutDraft } from '@/features/coaching/types'
+import type { WorkoutDraft } from '@/features/workout-log/types'
 import type { ExerciseItem } from '@/features/exercise-library/types'
 import type { CreateWorkoutLogData, SessionExerciseItem, WorkoutLogItem } from '../types'
 import { normalizeRpe } from '../utils/normalizeRpe'

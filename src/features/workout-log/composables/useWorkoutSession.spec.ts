@@ -6,7 +6,7 @@ import {
   WORKOUT_SETS_MAX_PER_SESSION,
 } from '@/features/workout-log/constants'
 import type { ExerciseItem } from '@/features/exercise-library/types'
-import type { WorkoutDraft } from '@/features/coaching/types'
+import type { WorkoutDraft } from '@/features/workout-log/types'
 import type { SessionSet, WorkoutLogItem } from '../types'
 import { useWorkoutSession, type UseWorkoutSessionReturn } from './useWorkoutSession'
 

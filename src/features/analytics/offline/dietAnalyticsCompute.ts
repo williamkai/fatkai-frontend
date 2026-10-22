@@ -11,8 +11,8 @@ import type {
   DietAnalyticsRangeMeta,
   DietAnalyticsResponse,
   DietAnalyticsStats,
-} from '@/features/analytics/types'
-import type { DietLogMirrorRecord } from './types'
+} from '../types'
+import type { DietLogMirrorRecord } from '@/features/diet-log/offline/types'
 
 function selectRecordsInRange(
   records: DietLogMirrorRecord[],

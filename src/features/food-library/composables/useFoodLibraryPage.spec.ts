@@ -91,7 +91,7 @@ vi.mock('../offline/mirrorRepository', () => ({
   updateImageUrl: mocks.updateImageUrl,
 }))
 
-vi.mock('@/features/diet-log/offline/mirrorRepository', () => ({
+vi.mock('@/offline/mirror/catalogReferences', () => ({
   isFoodReferencedLocally: mocks.isFoodReferencedLocally,
   listUsedFoodServerIds: async () => new Set<number>(),
 }))

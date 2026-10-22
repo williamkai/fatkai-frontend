@@ -1,5 +1,4 @@
-import type { ActivityLevel } from '@/features/body-metric/types'
-import type { BodyGoalType } from '@/features/user/types'
+import type { ActivityLevel, BodyGoalType } from '../types'
 
 /**
  * `synced` 是本地鏡像（`docs/local-mirror-sync-design.md`）新增的終態：這筆紀錄目前跟伺服器一致，

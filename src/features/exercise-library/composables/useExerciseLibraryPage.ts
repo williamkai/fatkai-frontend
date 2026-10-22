@@ -10,7 +10,7 @@ import { SystemModuleCode } from '@/core/types'
 import {
   isExerciseReferencedLocally,
   listUsedExerciseServerIds,
-} from '@/features/workout-log/offline/mirrorRepository'
+} from '@/offline/mirror/catalogReferences'
 import { getByClientUuid, removeByClientUuid, updateImageUrl } from '../offline/mirrorRepository'
 import { mirrorToExerciseItem } from '../offline/mirrorToItem'
 import type { OfflineExerciseInput } from '../offline/types'
@@ -29,6 +29,7 @@ function toOfflineExerciseFields(data: CreateExerciseData): OfflineExerciseInput
 
 export interface UseExerciseLibraryPageReturn {
   isLoading: Ref<boolean>
+  loadError: Ref<boolean>
   exerciseList: Ref<ExerciseItem[]>
   totalItems: Ref<number>
   queryParams: ExerciseQueryParams
@@ -94,6 +95,7 @@ export function useExerciseLibraryPage(
       changePage: onlineList.changePage,
       handleDelete: onlineList.handleDelete,
       isLoading: onlineList.isLoading,
+      loadError: onlineList.loadError,
       showFormDialog: onlineList.showFormDialog,
       editingItem: onlineList.editingItem,
       isFormSubmitting: onlineList.isFormSubmitting,
@@ -133,6 +135,7 @@ export function useExerciseLibraryPage(
 
   return {
     isLoading: page.isLoading,
+    loadError: page.loadError,
     exerciseList: page.list,
     totalItems: page.totalItems,
     queryParams: page.queryParams,

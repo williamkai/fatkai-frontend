@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { GOAL_TYPE_LABEL } from '@/features/user/types'
+import { GOAL_TYPE_LABEL } from '@/features/body-metric/types'
 import {
   INSIGHTS_BODY_CLASS,
   INSIGHTS_LABEL_CLASS,

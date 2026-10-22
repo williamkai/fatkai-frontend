@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useCoachingJoin } from '../composables/useCoachingJoin'
-import { consumeJoinToken } from '../utils/joinToken'
+import { consumeJoinToken } from '@/core/utils/joinToken'
 
 // token 來自 URL fragment（#tk=），讀完即清除並暫存於 sessionStorage；缺少 token 視同連結無效
 const token = consumeJoinToken()

@@ -8,7 +8,7 @@
  * 資料流（對照後端 execute）：
  *   body_in_query（查詢區間內體態，依 recordDate 升冪）→ 有效區間、實測體重、weight 摘要
  *   body_for_locf（迄日以前全部體態，依 recordDate 升冪）→ LOCF → 每日 target_kcal
- *   飲食日加總（buildDailyRows，來自 diet-log/offline/analyticsCompute.ts）→ 每日 consumed
+ *   飲食日加總（buildDailyRows，來自 analytics/offline/dietAnalyticsCompute.ts）→ 每日 consumed
  *   合併 → daily[] → energy / weight / reference / verdict / goal_progress / tdee_calibration
  *
  * 名詞對照（跟後端 docstring 一致）：
@@ -20,8 +20,8 @@
 import { addDaysToYmd, getInclusiveCalendarDaySpan } from '@/core/utils/date'
 import { roundHalfUp } from '@/core/utils/numeric'
 import type { BodyMetricMirrorRecord } from '@/features/body-metric/offline/types'
-import type { BodyGoalType } from '@/features/user/types'
-import { buildDailyRows } from '@/features/diet-log/offline/analyticsCompute'
+import type { BodyGoalType } from '@/features/body-metric/types'
+import { buildDailyRows } from './dietAnalyticsCompute'
 import type { DietLogMirrorRecord } from '@/features/diet-log/offline/types'
 import type {
   ConsumedSource,
@@ -189,7 +189,7 @@ export function buildLocfSeries(
 
 /**
  * 對齊 `_build_consumed_maps`：把飲食日加總列轉成「日期 → 總攝取」並算平均。
- * `dietDailyRows` 由 `buildDailyRows`（diet-log/offline/analyticsCompute.ts）取得，
+ * `dietDailyRows` 由 `buildDailyRows`（analytics/offline/dietAnalyticsCompute.ts）取得，
  * 跟飲食分析（區間）共用同一份「依台北曆日分組加總」邏輯。
  */
 export function buildConsumedMaps(

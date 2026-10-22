@@ -9,7 +9,7 @@
  * 後端只撈 [start_date − 28 天, end_date] 的紀錄建序列（EWMA 從該區間第一筆起遞推、週統計也只看
  * 這個序列），本機必須用同一個範圍，否則 trend 會因為多看了更早的資料而與線上不同。
  */
-import type { BodyGoalType } from '@/features/user/types'
+import type { BodyGoalType } from '@/features/body-metric/types'
 import { addDaysToYmd } from '@/core/utils/date'
 import { roundHalfUp } from '@/core/utils/numeric'
 import type { BodyMetricMirrorRecord } from '@/features/body-metric/offline/types'

@@ -18,7 +18,8 @@
     "test": "vitest",
     "test:run": "vitest run",
     "test:coverage": "vitest run --coverage",
-    "lint": "eslint . --fix --cache",
+    "lint": "eslint . --fix --cache && npm run lint:cycles",
+    "lint:cycles": "node scripts/checkFeatureCycles.mjs",
     "format": "prettier --write --experimental-cli src/"
   },
   "dependencies": {

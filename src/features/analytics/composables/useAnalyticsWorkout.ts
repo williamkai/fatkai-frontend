@@ -6,7 +6,7 @@ import { SystemModuleCode } from '@/core/types'
 import {
   buildWorkoutFilterMetadata,
   computeWorkoutDashboard,
-} from '@/features/workout-log/offline/dashboardCompute'
+} from '../offline/workoutDashboardCompute'
 import { analyticsAPI } from '../api'
 import type {
   ExerciseTrendChartModel,

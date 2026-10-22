@@ -4,7 +4,7 @@
  */
 import { ROLE_NAME_MAP } from '@/config/modules'
 import { SystemModuleCode, UserRole } from '@/core/types'
-import { clearJoinToken } from '@/features/coaching/utils/joinToken'
+import { clearJoinToken } from '@/core/utils/joinToken'
 import { clearModulesCache } from '@/features/user/composables/userModulesSession'
 import { clearPreferencesSession } from '@/features/user/composables/userPreferencesSession'
 

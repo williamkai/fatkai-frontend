@@ -5,7 +5,7 @@ import { useModuleSyncMode } from '@/offline/mode/useModuleSyncMode'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { SystemModuleCode } from '@/core/types'
 import { todayTpeYmd } from '@/core/utils/date'
-import { computeDietAnalytics } from '@/features/diet-log/offline/analyticsCompute'
+import { computeDietAnalytics } from '../offline/dietAnalyticsCompute'
 import { analyticsAPI } from '../api'
 import type {
   DietAnalyticsDailyRow,
