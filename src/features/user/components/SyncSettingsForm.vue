@@ -2,6 +2,7 @@
 import type { Ref } from 'vue'
 
 import { MODULE_NAME_MAP } from '@/config/modules'
+import { LOCAL_ONLY_NOTICE_ITEMS, LOCAL_ONLY_NOTICE_TITLE } from '@/config/localOnlyNotice'
 import { useIsPwaStandalone } from '@/core/device/useIsPwaStandalone'
 import { SystemModuleCode } from '@/core/types'
 import { useAuthStore } from '@/stores/auth'
@@ -15,8 +16,6 @@ import { useServerAvailabilityStore } from '@/stores/serverAvailability'
 import { useBodyMetricSync } from '@/features/body-metric/composables/useBodyMetricSync'
 import { useDietLogSync } from '@/features/diet-log/composables/useDietLogSync'
 import { useWorkoutLogSync } from '@/features/workout-log/composables/useWorkoutLogSync'
-import { useFoodCatalogSync } from '@/features/food-library/composables/useFoodCatalogSync'
-import { useExerciseCatalogSync } from '@/features/exercise-library/composables/useExerciseCatalogSync'
 import { useFinanceAccessMode } from '@/features/finance/composables/useFinanceAccessMode'
 import { useFinanceAccountSync } from '@/features/finance/composables/useFinanceAccountSync'
 import { useFinanceCategorySync } from '@/features/finance/composables/useFinanceCategorySync'
@@ -24,6 +23,8 @@ import { useFinanceBudgetSync } from '@/features/finance/composables/useFinanceB
 import { useFinanceGoalSync } from '@/features/finance/composables/useFinanceGoalSync'
 import { useFinanceTransactionSync } from '@/features/finance/composables/useFinanceTransactionSync'
 import { useFinanceManualSync } from '@/features/finance/composables/useFinanceManualSync'
+import { useGlobalSync } from '../composables/useGlobalSync'
+import GlobalSyncButton from './GlobalSyncButton.vue'
 
 /** 已完整接上本地優先讀寫的模組。背景自動同步（App 啟動／斷線恢復時 push + 有更新才 pull）
  * 統一由 syncOrchestrator.ts 負責，開關開啟只代表「允許同步」，不會在這個表單掛載時自動觸發。
@@ -34,15 +35,11 @@ const SYNCABLE_MODULES: SystemModuleCode[] = [
   SystemModuleCode.BODY_METRIC,
   SystemModuleCode.DIET_LOG,
   SystemModuleCode.WORKOUT_LOG,
-  SystemModuleCode.FOOD_LIB,
-  SystemModuleCode.EXERCISE_LIB,
 ]
 
 const bodyMetricSync = useBodyMetricSync()
 const dietLogSync = useDietLogSync()
 const workoutLogSync = useWorkoutLogSync()
-const foodSync = useFoodCatalogSync()
-const exerciseSync = useExerciseCatalogSync()
 
 const MANUAL_SYNC_MAP: Partial<
   Record<
@@ -53,11 +50,10 @@ const MANUAL_SYNC_MAP: Partial<
   [SystemModuleCode.BODY_METRIC]: bodyMetricSync,
   [SystemModuleCode.DIET_LOG]: dietLogSync,
   [SystemModuleCode.WORKOUT_LOG]: workoutLogSync,
-  [SystemModuleCode.FOOD_LIB]: foodSync,
-  [SystemModuleCode.EXERCISE_LIB]: exerciseSync,
 }
 
 const { isPwaStandalone } = useIsPwaStandalone()
+const { syncNow: syncAllModulesNow } = useGlobalSync()
 
 // S10：Local-Only／尚未同步的資料只存在這台裝置；沒有取得持久儲存時，瀏覽器可能在空間不足時整批清掉
 const persistentStorageStatus = usePersistentStorageStatus()
@@ -81,6 +77,12 @@ onMounted(() => {
 const authStore = useAuthStore()
 const syncSettingsStore = useSyncSettingsStore()
 const serverAvailabilityStore = useServerAvailabilityStore()
+// 由關閉切為開啟時立即同步一次（結果訊息由 useGlobalSync 負責）；關閉方向不觸發。Finance 有自己的回填流程，不走這裡。
+const handleModuleSyncToggle = (moduleCode: SystemModuleCode, enabled: boolean): void => {
+  const wasEnabled = syncSettingsStore.isSyncEnabled(moduleCode)
+  syncSettingsStore.setSyncEnabled(moduleCode, enabled)
+  if (enabled && !wasEnabled) void syncAllModulesNow()
+}
 // 沒有模組權限時同步入口一律停用（撤權後同步偏好仍可能是開啟；執行層另有閘門，這裡只是不誤導使用者）
 const hasPermission = (moduleCode: SystemModuleCode): boolean => authStore.hasModule(moduleCode)
 const financeAccessMode = useFinanceAccessMode()
@@ -116,6 +118,15 @@ const { isSyncing: isFinanceSyncing, syncNow: handleFinanceSyncNow } = useFinanc
       <p class="text-xs text-gray-400 dark:text-zinc-500">
         關閉後，該模組在離線建立的紀錄仍會保留在本機，但不會自動或手動同步到伺服器，直到重新開啟。
       </p>
+      <details
+        data-test="local-only-notice"
+        class="text-xs text-gray-500 dark:text-zinc-400"
+      >
+        <summary class="cursor-pointer font-bold">{{ LOCAL_ONLY_NOTICE_TITLE }}</summary>
+        <ul class="mt-1 list-disc space-y-0.5 pl-5">
+          <li v-for="item in LOCAL_ONLY_NOTICE_ITEMS" :key="item">{{ item }}</li>
+        </ul>
+      </details>
       <p
         v-if="!serverAvailabilityStore.isServerAvailable"
         class="text-xs text-amber-600 dark:text-amber-400"
@@ -141,6 +152,7 @@ const { isSyncing: isFinanceSyncing, syncNow: handleFinanceSyncNow } = useFinanc
           要求持久儲存
         </button>
       </div>
+      <GlobalSyncButton />
       <ul class="space-y-3">
         <li
           v-for="moduleCode in SYNCABLE_MODULES"
@@ -179,9 +191,7 @@ const { isSyncing: isFinanceSyncing, syncNow: handleFinanceSyncNow } = useFinanc
               :model-value="syncSettingsStore.isSyncEnabled(moduleCode)"
               :disabled="!hasPermission(moduleCode)"
               :aria-label="`${MODULE_NAME_MAP[moduleCode]}離線同步開關`"
-              @update:model-value="
-                (val) => syncSettingsStore.setSyncEnabled(moduleCode, Boolean(val))
-              "
+              @update:model-value="(val) => handleModuleSyncToggle(moduleCode, Boolean(val))"
             />
           </div>
         </li>

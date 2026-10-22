@@ -88,6 +88,12 @@ describe('OnboardingSyncPreferenceView', () => {
     expect(wrapper.text()).toContain('健身紀錄模組')
     expect(wrapper.text()).toContain('財務記帳模組')
     expect(wrapper.text()).toContain('需先申請此模組權限才能開啟同步')
+    const notice = wrapper.find('[data-test="local-only-notice"]')
+    expect(notice.exists()).toBe(true)
+    expect(notice.text()).toContain('目前沒有備份功能')
+    expect(notice.text()).toContain('教練看不到')
+    expect(notice.text()).toContain('自訂食物與自訂動作仍會以公開項目上傳')
+    expect(notice.text()).toContain('綜合分析可能不完整')
 
     const switches = wrapper.findAll('[data-test="switch"]')
     expect(switches).toHaveLength(4)
