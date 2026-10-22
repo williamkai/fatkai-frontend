@@ -4289,7 +4289,8 @@ export interface paths {
          * @description ## 功能說明
          *     以 `multipart/form-data` 上傳原圖並指定 `style_id`，建立一筆 `pending` 的圖片轉換 Job。
          *     可另外指定 `strength`、`steps`、`guidance_scale`、`seed` 覆寫風格預設值；省略則沿用預設，
-         *     `seed` 在風格預設也未指定時隨機決定。實際使用的參數會存在 Job 上（回應的 `params`）。
+         *     `seed` 在風格預設也未指定時隨機決定。實際使用的使用者可調整參數（四項）會存在 Job 上（回應的 `params`），
+         *     完整風格配方不對外公開。
          *     原圖與 Job 寫入成功後才排入背景 worker 佇列；worker 以 CPU 逐筆處理，完成時間不固定。
          *
          *     ## 💡 取得結果
@@ -10022,7 +10023,7 @@ export interface components {
              * @description 是否為管理員試跑
              */
             is_trial: boolean;
-            /** @description 實際使用的參數；舊資料為 null */
+            /** @description 使用者可調整的實際參數（轉換強度、步數、提示詞貼合度、seed）；舊資料為 null */
             params: components["schemas"]["UserParams"] | null;
             /**
              * Result Url
