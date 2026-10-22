@@ -12,6 +12,7 @@ import {
   CHAT_WS_CLOSE_BANNED,
   CHAT_WS_CLOSE_PASSWORD_INCORRECT,
   CHAT_WS_CLOSE_PASSWORD_LOCKED,
+  CHAT_WS_RECONNECT_MAX_ATTEMPTS,
 } from '../constants'
 import type { ChatMessageRead, ChatRoomDetailRead, ChatRoomMemberRead } from '../types'
 import { useChatRoom, type UseChatRoomReturn } from './useChatRoom'
@@ -1167,5 +1168,207 @@ describe('useChatRoom', () => {
     unmount()
 
     expect(socket.closeCalls).toBe(1)
+  })
+
+  describe('自動重連（CHAT-RECONNECT）', () => {
+    const openRoom = async (): Promise<{
+      state: UseChatRoomReturn
+      unmount: () => void
+      socket: MockWebSocket
+    }> => {
+      const mounted = mountChatRoom()
+      await flushPromises()
+      const socket = MockWebSocket.instances[0]!
+      socket.triggerOpen()
+      socket.triggerMessage({ event: 'joined', data: {} })
+      await flushPromises()
+      vi.useFakeTimers() // flushPromises 依賴真實計時器，所以之後才切換
+      return { ...mounted, socket }
+    }
+
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it.each([1005, 1006, 1011, 1012])('可重連碼 %i：進 reconnecting 並於 1 秒後重連', async (code) => {
+      const { state, unmount, socket } = await openRoom()
+      socket.triggerClose(code)
+
+      expect(state.connectionState.value).toBe('reconnecting')
+      expect(mocks.info).not.toHaveBeenCalled()
+      expect(MockWebSocket.instances).toHaveLength(1)
+      vi.advanceTimersByTime(999)
+      expect(MockWebSocket.instances).toHaveLength(1)
+      vi.advanceTimersByTime(1)
+      expect(MockWebSocket.instances).toHaveLength(2)
+      unmount()
+    })
+
+    it('退避時間指數成長並以 30 秒封頂', async () => {
+      const { unmount, socket } = await openRoom()
+      socket.triggerClose(1006)
+      const expected = [1000, 2000, 4000, 8000, 16000]
+      for (const [index, delay] of expected.entries()) {
+        vi.advanceTimersByTime(delay - 1)
+        expect(MockWebSocket.instances).toHaveLength(index + 1)
+        vi.advanceTimersByTime(1)
+        expect(MockWebSocket.instances).toHaveLength(index + 2)
+        MockWebSocket.instances[index + 1]!.triggerClose(1006)
+      }
+      vi.advanceTimersByTime(29_999)
+      expect(MockWebSocket.instances).toHaveLength(6)
+      vi.advanceTimersByTime(1)
+      expect(MockWebSocket.instances).toHaveLength(7)
+      unmount()
+    })
+
+    it.each([
+      [CHAT_WS_CLOSE_BANNED, 'banned'],
+      [CHAT_WS_CLOSE_PASSWORD_INCORRECT, 'password_required'],
+      [CHAT_WS_CLOSE_PASSWORD_LOCKED, 'closed'],
+      [1001, 'closed'],
+      [1008, 'closed'],
+      [1013, 'closed'],
+      [1000, 'closed'],
+    ])('不可重連碼 %i：不重連，狀態 %s', async (code, expectedState) => {
+      const { state, unmount, socket } = await openRoom()
+      socket.triggerClose(code)
+      vi.advanceTimersByTime(60_000)
+
+      expect(state.connectionState.value).toBe(expectedState)
+      expect(MockWebSocket.instances).toHaveLength(1)
+      unmount()
+    })
+
+    it('超過次數上限：停止重連，進 closed 並提示已離開聊天室', async () => {
+      const { state, unmount, socket } = await openRoom()
+      socket.triggerClose(1006)
+      for (let i = 1; i <= CHAT_WS_RECONNECT_MAX_ATTEMPTS; i++) {
+        vi.advanceTimersByTime(30_000)
+        MockWebSocket.instances[i]!.triggerClose(1006)
+      }
+
+      expect(MockWebSocket.instances).toHaveLength(CHAT_WS_RECONNECT_MAX_ATTEMPTS + 1)
+      expect(state.connectionState.value).toBe('closed')
+      expect(mocks.info).toHaveBeenCalledWith('已離開聊天室')
+      vi.advanceTimersByTime(60_000)
+      expect(MockWebSocket.instances).toHaveLength(CHAT_WS_RECONNECT_MAX_ATTEMPTS + 1)
+      unmount()
+    })
+
+    it('握手階段就失敗（從未 open）：不自動重連', async () => {
+      const { state, unmount } = mountChatRoom()
+      await flushPromises()
+      vi.useFakeTimers()
+      MockWebSocket.instances[0]!.triggerClose(1006)
+      vi.advanceTimersByTime(60_000)
+
+      expect(state.connectionState.value).toBe('closed')
+      expect(MockWebSocket.instances).toHaveLength(1)
+      unmount()
+    })
+
+    it('重連成功後 joined 事件會重拉歷史與成員，且不重複插入已存在訊息', async () => {
+      mocks.listMessages.mockResolvedValue({ result: true, data: [createMessage({ id: 1 })] })
+      const { state, unmount, socket } = await openRoom()
+      expect(mocks.listMessages).toHaveBeenCalledTimes(1)
+      expect(mocks.listMembers).toHaveBeenCalledTimes(1)
+
+      socket.triggerClose(1006)
+      vi.advanceTimersByTime(1000)
+      const next = MockWebSocket.instances[1]!
+      next.triggerOpen()
+      expect(state.connectionState.value).toBe('open')
+      next.triggerMessage({ event: 'joined', data: {} })
+      next.triggerMessage({ event: 'message_created', data: createMessage({ id: 1 }) })
+      await flushPromises()
+
+      expect(mocks.listMessages).toHaveBeenCalledTimes(2)
+      expect(mocks.listMembers).toHaveBeenCalledTimes(2)
+      expect(state.messages.value.map((item) => item.id)).toEqual([1])
+      unmount()
+    })
+
+    it('重連沿用記憶體中的密碼', async () => {
+      mocks.getById.mockResolvedValue({ result: true, data: createRoom({ is_public: false }) })
+      mocks.consumePendingRoomPassword.mockReturnValue('secret')
+      const { unmount, socket } = await openRoom()
+      socket.triggerClose(1006)
+      vi.advanceTimersByTime(1000)
+
+      expect(MockWebSocket.instances[1]!.url).toContain('password=secret')
+      unmount()
+    })
+
+    it('斷線時未確認的 pendingSends 仍還原到輸入框', async () => {
+      const { state, unmount, socket } = await openRoom()
+      const onFailed = vi.fn()
+      state.sendMessage('hello', onFailed)
+      socket.triggerClose(1006)
+
+      expect(onFailed).toHaveBeenCalledWith('hello')
+      unmount()
+    })
+
+    it('連續 connect（重新送出密碼）只留一條連線：舊 socket 被拆除並關閉', async () => {
+      mocks.getById.mockResolvedValue({ result: true, data: createRoom({ is_public: false }) })
+      mocks.consumePendingRoomPassword.mockReturnValue('pw')
+      const { state, unmount, socket } = await openRoom()
+      await state.startConnecting('pw2')
+
+      expect(socket.closeCodes).toEqual([1000])
+      expect(socket.onclose).toBeNull()
+      expect(MockWebSocket.instances).toHaveLength(2)
+      socket.triggerClose(1006) // 舊 socket 遲到事件不得影響狀態
+      expect(state.connectionState.value).toBe('connecting')
+      unmount()
+    })
+
+    it('卸載時取消待執行的重連計時器', async () => {
+      const { unmount, socket } = await openRoom()
+      socket.triggerClose(1006)
+      unmount()
+      vi.advanceTimersByTime(60_000)
+
+      expect(MockWebSocket.instances).toHaveLength(1)
+      expect(vi.getTimerCount()).toBe(0)
+    })
+
+    it('回前景：重連等待中立即重連', async () => {
+      const { state, unmount, socket } = await openRoom()
+      socket.triggerClose(1006)
+      document.dispatchEvent(new Event('visibilitychange'))
+
+      expect(MockWebSocket.instances).toHaveLength(2)
+      expect(state.connectionState.value).toBe('reconnecting')
+      vi.advanceTimersByTime(60_000)
+      expect(MockWebSocket.instances).toHaveLength(2) // 舊計時器已取消
+      unmount()
+    })
+
+    it('回前景：次數用盡的 closed 再試一次；最終性關閉碼的 closed 不重試', async () => {
+      const { state, unmount, socket } = await openRoom()
+      socket.triggerClose(1006)
+      for (let i = 1; i <= CHAT_WS_RECONNECT_MAX_ATTEMPTS; i++) {
+        vi.advanceTimersByTime(30_000)
+        MockWebSocket.instances[i]!.triggerClose(1006)
+      }
+      const before = MockWebSocket.instances.length
+      document.dispatchEvent(new Event('visibilitychange'))
+      expect(MockWebSocket.instances).toHaveLength(before + 1)
+      MockWebSocket.instances[before]!.triggerClose(1006)
+      expect(state.connectionState.value).toBe('closed')
+      expect(MockWebSocket.instances).toHaveLength(before + 1)
+      unmount()
+    })
+
+    it('回前景：1001 房間被刪的 closed 不重連', async () => {
+      const { unmount, socket } = await openRoom()
+      socket.triggerClose(1001)
+      document.dispatchEvent(new Event('visibilitychange'))
+
+      expect(MockWebSocket.instances).toHaveLength(1)
+      unmount()
+    })
   })
 })

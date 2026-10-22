@@ -27,6 +27,10 @@ import {
   CHAT_WS_CLOSE_BANNED,
   CHAT_WS_CLOSE_PASSWORD_INCORRECT,
   CHAT_WS_CLOSE_PASSWORD_LOCKED,
+  CHAT_WS_RECONNECT_BASE_DELAY_MS,
+  CHAT_WS_RECONNECT_MAX_ATTEMPTS,
+  CHAT_WS_RECONNECT_MAX_DELAY_MS,
+  CHAT_WS_RECONNECTABLE_CLOSE_CODES,
 } from '../constants'
 import { consumePendingRoomPassword } from './pendingRoomPassword'
 import type {
@@ -42,6 +46,8 @@ import type {
 export type ChatConnectionState =
   | 'idle'
   | 'connecting'
+  /** 已連線後意外斷線，退避等待或重連中；超過次數上限才進 closed */
+  | 'reconnecting'
   | 'open'
   | 'closed'
   | 'password_required'
@@ -116,6 +122,14 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
   const newMessageTick = ref(0)
 
   let socket: WebSocket | null = null
+  // 重連用：密碼只留在記憶體（不持久化），重連時沿用；4002 時清除
+  let lastPassword: string | undefined
+  let reconnectTimer: ReturnType<typeof setTimeout> | null = null
+  let reconnectAttempts = 0
+  // 本次連線是否曾經 open：握手階段就失敗（Origin 不符等）不自動重連
+  let hasEverOpened = false
+  // 重連次數用盡進 closed 後為 true，回到前景時可再試一次
+  let canResumeOnForeground = false
   // 已送出、尚未收到 message_ack 的訊息（key＝client_id）；收到 ack 才算成功，被拒絕／逾時／斷線就還原輸入
   const pendingSends = new Map<
     string,
@@ -328,6 +342,7 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
       return
     }
     if (parsed.event === 'joined') {
+      reconnectAttempts = 0 // 確認真正加入成功才歸零，避免 accept 後立刻被關閉造成無限重連
       fetchInitialRoomData()
       return
     }
@@ -366,8 +381,70 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
     if (errorData.client_id) failPendingSend(errorData.client_id)
   }
 
-  const connect = (password?: string): void => {
-    connectionState.value = 'connecting'
+  const clearReconnectTimer = (): void => {
+    if (reconnectTimer === null) return
+    clearTimeout(reconnectTimer)
+    reconnectTimer = null
+  }
+
+  /** 拆掉現有 socket 的處理器並關閉，之後它遲到的事件不會再影響狀態（避免雙連線／重複送密碼） */
+  const teardownSocket = (): void => {
+    if (!socket) return
+    socket.onopen = null
+    socket.onmessage = null
+    socket.onerror = null
+    socket.onclose = null
+    socket.close(1000)
+    socket = null
+  }
+
+  const scheduleReconnect = (): void => {
+    if (reconnectAttempts >= CHAT_WS_RECONNECT_MAX_ATTEMPTS) {
+      connectionState.value = 'closed'
+      canResumeOnForeground = true
+      ElMessage.info('已離開聊天室')
+      return
+    }
+    const delay = Math.min(
+      CHAT_WS_RECONNECT_BASE_DELAY_MS * 2 ** reconnectAttempts,
+      CHAT_WS_RECONNECT_MAX_DELAY_MS,
+    )
+    reconnectAttempts += 1
+    connectionState.value = 'reconnecting'
+    clearReconnectTimer()
+    reconnectTimer = setTimeout(() => {
+      reconnectTimer = null
+      connect(lastPassword, true)
+    }, delay)
+  }
+
+  /** App 回到前景：退避等待中就立刻重連；次數用盡後的 closed 再試一次（不重置次數上限） */
+  const handleVisibilityChange = (): void => {
+    if (document.visibilityState !== 'visible') return
+    if (reconnectTimer !== null) {
+      clearReconnectTimer()
+      connect(lastPassword, true)
+    } else if (connectionState.value === 'closed' && canResumeOnForeground && !socket) {
+      connect(lastPassword, true)
+    }
+  }
+
+  const connect = (password?: string, isReconnect = false): void => {
+    clearReconnectTimer()
+    if (socket) {
+      teardownSocket()
+      failAllPendingSends()
+    }
+    canResumeOnForeground = false
+    if (!isReconnect) {
+      reconnectAttempts = 0
+      hasEverOpened = false
+      lastPassword = password
+    } else {
+      // 重連後的 joined 事件要重新拉歷史訊息與成員（upsertMessage／fetchLatestMessages 以 id 去重）
+      hasFetchedInitialRoomData = false
+    }
+    connectionState.value = isReconnect ? 'reconnecting' : 'connecting'
     // 密碼放在 WS URL query string：瀏覽器原生 WebSocket API 不支援自訂 header，沒有其他管道
     // 能在 handshake 階段夾帶密碼。已知風險並刻意接受，不在這個 release 重新設計協議（會牽動
     // 後端同步改動）：後端已針對 origin server access log 曝光面用 nginx no_query log format
@@ -377,6 +454,7 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
     socket = new WebSocket(buildWebSocketUrl(`/v1/chat/rooms/${roomId}/ws${query}`))
 
     socket.onopen = () => {
+      hasEverOpened = true
       connectionState.value = 'open'
       // 歷史訊息／成員清單改成收到 joined 事件才拉，見檔案開頭說明；onopen 只負責畫面狀態切換。
     }
@@ -393,6 +471,7 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
         connectionState.value = 'banned'
         ElMessage.error('您已被移出此聊天室')
       } else if (event.code === CHAT_WS_CLOSE_PASSWORD_INCORRECT) {
+        lastPassword = undefined
         connectionState.value = 'password_required'
         ElMessage.error('密碼錯誤')
       } else if (event.code === CHAT_WS_CLOSE_PASSWORD_LOCKED) {
@@ -412,6 +491,12 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
       } else if (event.code === 1001) {
         connectionState.value = 'closed'
         ElMessage.info('此聊天室已被房主刪除')
+      } else if (
+        CHAT_WS_RECONNECTABLE_CLOSE_CODES.has(event.code) &&
+        !wasConnecting &&
+        hasEverOpened
+      ) {
+        scheduleReconnect()
       } else {
         connectionState.value = 'closed'
         if (event.code !== 1000 && !wasConnecting) {
@@ -430,6 +515,7 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
   const disconnect = (): void => {
     // 使用者離開頁面：輸入框已不存在，不需要還原，只清掉計時器
     discardAllPendingSends()
+    clearReconnectTimer()
     if (!socket) return
     socket.onclose = null
     socket.onmessage = null
@@ -642,10 +728,12 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
   }
 
   onMounted(() => {
+    document.addEventListener('visibilitychange', handleVisibilityChange)
     void startConnecting(consumePendingRoomPassword(roomId))
   })
 
   onUnmounted(() => {
+    document.removeEventListener('visibilitychange', handleVisibilityChange)
     disconnect()
   })
 
