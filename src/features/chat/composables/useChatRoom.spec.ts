@@ -317,6 +317,18 @@ describe('useChatRoom', () => {
     expect(mocks.info).not.toHaveBeenCalled()
   })
 
+  it('尚在 connecting 階段握手失敗（1006）：轉為 closed 並提示無法連線', async () => {
+    const { state, unmount } = mountChatRoom()
+    await flushPromises()
+    const socket = MockWebSocket.instances[0]!
+
+    socket.triggerClose(1006)
+
+    expect(state.connectionState.value).toBe('closed')
+    expect(mocks.error).toHaveBeenCalledWith('無法連線到聊天室，請稍後再試')
+    unmount()
+  })
+
   it('尚在 connecting 階段就收到 1008：轉為 password_required 並提示無法連線', async () => {
     const { state, unmount } = mountChatRoom()
     await flushPromises()

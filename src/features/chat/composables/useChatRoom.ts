@@ -416,6 +416,9 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
         connectionState.value = 'closed'
         if (event.code !== 1000 && !wasConnecting) {
           ElMessage.info('已離開聊天室')
+        } else if (event.code !== 1000 && wasConnecting) {
+          // 握手被拒（例如 Origin 不符）或網路中斷時瀏覽器只給 1006，沒有自訂關閉碼
+          ElMessage.error('無法連線到聊天室，請稍後再試')
         }
       }
     }

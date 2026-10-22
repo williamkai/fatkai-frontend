@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { defineComponent, h, ref } from 'vue'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Guest, Invite, InviteLocationRead, UpdateInviteData } from '../types'
 import { ElRadioButtonStub, ElRadioGroupStub } from '../test/componentStubs'
 import { createLocation } from '../test/fixtures'
@@ -546,17 +546,38 @@ describe('DateInviteDetailView', () => {
       expect(wrapper.findAll('button').some((b) => b.text() === '送出定案')).toBe(false)
     })
 
-    it('可赴約區間外的日期停用', () => {
-      useDetailState(createInvite('open'))
-      const wrapper = mountView()
+    describe('定案日選擇限制', () => {
+      beforeEach(() => {
+        vi.useFakeTimers()
+        vi.setSystemTime(new Date('2026-10-01T04:00:00Z'))
+      })
+      afterEach(() => {
+        vi.useRealTimers()
+      })
 
-      const disabledDate = wrapper.findComponent(ElDatePickerStub).props('disabledDate') as (
-        date: Date,
-      ) => boolean
+      function getDisabledDate(): (date: Date) => boolean {
+        useDetailState(createInvite('open'))
+        const wrapper = mountView()
+        return wrapper.findComponent(ElDatePickerStub).props('disabledDate') as (
+          date: Date,
+        ) => boolean
+      }
 
-      expect(disabledDate(new Date('2026-10-09T00:00:00'))).toBe(true)
-      expect(disabledDate(new Date('2026-10-11T00:00:00'))).toBe(false)
-      expect(disabledDate(new Date('2026-10-13T00:00:00'))).toBe(true)
+      it('可赴約區間外的日期停用', () => {
+        const disabledDate = getDisabledDate()
+
+        expect(disabledDate(new Date('2026-10-09T00:00:00'))).toBe(true)
+        expect(disabledDate(new Date('2026-10-11T00:00:00'))).toBe(false)
+        expect(disabledDate(new Date('2026-10-13T00:00:00'))).toBe(true)
+      })
+
+      it('早於（台北）今天的日期停用，即使仍在可赴約區間內', () => {
+        vi.setSystemTime(new Date('2026-10-11T04:00:00Z'))
+        const disabledDate = getDisabledDate()
+
+        expect(disabledDate(new Date('2026-10-10T00:00:00'))).toBe(true)
+        expect(disabledDate(new Date('2026-10-11T00:00:00'))).toBe(false)
+      })
     })
 
     it('未選齊時送出仍委派 submitFinalize（驗證與提示在 composable），帶上目前表單狀態', async () => {
