@@ -92,6 +92,13 @@ const {
   submitMarks,
 } = useRecommendationBlockMarks()
 
+// 已選入選單的食物之後才被標記黑名單：從選單移除，避免仍被記錄進飲食紀錄
+watch(blockedIds, (blocked) => {
+  for (const entry of selection.value) {
+    if (blocked.has(entry.card.food_id)) removeSelected(entry.card.food_id)
+  }
+})
+
 /** 搭配中只要有一樣已加入黑名單，整組就不再顯示 */
 const isBundleVisible = (bundle: RecommendationBundle): boolean =>
   bundle.items.every((item) => !blockedIds.value.has(item.food_id))

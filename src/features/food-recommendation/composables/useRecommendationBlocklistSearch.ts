@@ -11,6 +11,8 @@ import { BLOCKLIST_SEARCH_PAGE_SIZE } from '../constants'
 
 export interface UseRecommendationBlocklistSearchReturn {
   isLoading: Ref<boolean>
+  loadError: Ref<boolean>
+  fetchData: () => Promise<void>
   foodList: Ref<FoodItem[]>
   total: Ref<number>
   queryParams: FoodQueryParams
@@ -38,14 +40,33 @@ export function useRecommendationBlocklistSearch(): UseRecommendationBlocklistSe
     total,
     queryParams,
     isLoading,
+    loadError,
     fetchData,
     changePage,
-  } = useBaseList<FoodItem, FoodQueryParams>(foodItemAPI, {
-    page: 1,
-    per_page: BLOCKLIST_SEARCH_PAGE_SIZE,
-    keyword: '',
-    scope: 'public',
-  })
+  } = useBaseList<FoodItem, FoodQueryParams>(
+    {
+      // 關鍵字為空時不打 API、直接回空頁：呼叫 fetchData 會讓 useBaseList 的 latest-wins 丟棄在途舊請求並重置 isLoading
+      list: async (params) =>
+        (params.keyword ?? '').trim() === ''
+          ? {
+              result: true,
+              data: {
+                items: [],
+                total: 0,
+                page: 1,
+                per_page: BLOCKLIST_SEARCH_PAGE_SIZE,
+                total_pages: 0,
+              },
+            }
+          : foodItemAPI.list(params),
+    },
+    {
+      page: 1,
+      per_page: BLOCKLIST_SEARCH_PAGE_SIZE,
+      keyword: '',
+      scope: 'public',
+    },
+  )
 
   const hasKeyword = computed(
     () => (queryParams.keyword ?? '').trim() !== '',
@@ -53,11 +74,6 @@ export function useRecommendationBlocklistSearch(): UseRecommendationBlocklistSe
 
   const { schedule, flush } = useDebouncedCallback(() => {
     queryParams.page = 1
-    if (!hasKeyword.value) {
-      foodList.value = []
-      total.value = 0
-      return
-    }
     void fetchData()
   })
 
@@ -95,6 +111,8 @@ export function useRecommendationBlocklistSearch(): UseRecommendationBlocklistSe
 
   return {
     isLoading,
+    loadError,
+    fetchData,
     foodList,
     total,
     queryParams,

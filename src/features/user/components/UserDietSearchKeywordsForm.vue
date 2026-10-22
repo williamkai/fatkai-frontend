@@ -9,6 +9,7 @@ const canEdit = computed(() => authStore.hasModule(SystemModuleCode.DIET_LOG))
 const {
   editableKeywords,
   isSaving,
+  loadFailed,
   ensureLoaded,
   loadEditableFromState,
   addEditableKeyword,
@@ -102,10 +103,14 @@ const handleReset = async (): Promise<void> => {
       </button>
     </div>
 
+    <p v-if="loadFailed" class="text-xs text-red-500 text-center mb-3">
+      偏好設定載入失敗，暫時無法儲存；請重新整理後再試
+    </p>
+
     <div class="flex flex-wrap justify-center gap-3">
       <button
         type="button"
-        :disabled="isSaving"
+        :disabled="isSaving || loadFailed"
         class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl transition-all disabled:opacity-50"
         @click="handleSave"
       >
@@ -113,7 +118,7 @@ const handleReset = async (): Promise<void> => {
       </button>
       <button
         type="button"
-        :disabled="isSaving"
+        :disabled="isSaving || loadFailed"
         class="px-5 py-2.5 bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-gray-300 font-bold rounded-xl hover:bg-gray-200 dark:hover:bg-zinc-700 transition-all disabled:opacity-50"
         @click="handleReset"
       >

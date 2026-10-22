@@ -17,7 +17,7 @@ const mocks = vi.hoisted(() => ({
   applyPreferencesResponse: vi.fn(),
   ensureLoaded: vi.fn(),
   success: vi.fn(),
-  storedPreference: { value: null as FoodRecommendationPreferences | null },
+  storedPreference: { value: null as FoodRecommendationPreferences | null, loadFailed: false },
   toast: vi.fn(),
   error: vi.fn(),
   createBatchLog: vi.fn(),
@@ -71,10 +71,14 @@ vi.mock('@/features/user/composables/preferenceEditorHelpers', () => ({
 }))
 vi.mock('@/features/user/composables/useUserPreferences', async () => {
   const { reactive: r, toRef } = await import('vue')
-  mocks.storedPreference = r({ value: null as FoodRecommendationPreferences | null })
+  mocks.storedPreference = r({
+    value: null as FoodRecommendationPreferences | null,
+    loadFailed: false,
+  })
   return {
     useUserPreferences: () => ({
       ensureLoaded: mocks.ensureLoaded,
+      loadFailed: toRef(mocks.storedPreference, 'loadFailed'),
       foodRecommendation: toRef(mocks.storedPreference, 'value'),
     }),
   }
@@ -110,6 +114,7 @@ describe('useFoodRecommendation', () => {
     vi.clearAllMocks()
     mocks.createBatchLog.mockResolvedValue(true)
     mocks.storedPreference.value = null
+    mocks.storedPreference.loadFailed = false
     mocks.ensureLoaded.mockResolvedValue(undefined)
     mocks.load.mockResolvedValue(undefined)
     mocks.applyPreferencesResponse.mockResolvedValue(undefined)
@@ -886,6 +891,31 @@ describe('useFoodRecommendation', () => {
       expect(mocks.success).toHaveBeenCalled()
       expect(api.isSavingPreference.value).toBe(false)
       expect(api.rangeInputs.value.protein.mode).toBe('none')
+    })
+
+    it('偏好載入完成前使用者已改過篩選／範圍：載入結果不覆蓋他的改動', async () => {
+      mocks.storedPreference.value = stored
+      let release: () => void = () => {}
+      mocks.ensureLoaded.mockImplementation(() => new Promise<void>((r) => (release = r)))
+      const { api, flush } = mountComposable()
+      await flush()
+
+      api.toggleAllergen('egg', true)
+      release()
+      await flush()
+
+      expect(api.filterSelection.value.excludeAllergens).toEqual(['egg'])
+      expect(api.rangeInputs.value.calories.mode).not.toBe('unlimited')
+    })
+
+    it('偏好載入失敗時停用儲存，避免以空偏好覆蓋既有設定', async () => {
+      mocks.storedPreference.loadFailed = true
+      const { api, flush } = mountComposable()
+      await flush()
+
+      expect(api.canSavePreference.value).toBe(false)
+      await api.savePreference()
+      expect(mocks.updateMe).not.toHaveBeenCalled()
     })
 
     it('臨時調整（改範圍、篩選）不會呼叫儲存', async () => {

@@ -51,6 +51,29 @@ describe('useRecommendationBlocklistSearch', () => {
     expect(search.foodList.value).toHaveLength(1)
   })
 
+  it('清除關鍵字時在途舊請求不會回填，且 isLoading 立即復原', async () => {
+    let resolveOld: (v: unknown) => void = () => {}
+    mocks.list.mockImplementationOnce(() => new Promise((r) => (resolveOld = r)))
+    const search = useRecommendationBlocklistSearch()
+    search.onKeywordInput('蛋')
+    await vi.advanceTimersByTimeAsync(600)
+    expect(search.isLoading.value).toBe(true)
+
+    search.clearKeyword()
+    await flushPromises()
+    expect(search.isLoading.value).toBe(false)
+
+    resolveOld({
+      result: true,
+      data: { items: [food(9)], total: 1, page: 1, per_page: 12, total_pages: 1 },
+    })
+    await flushPromises()
+
+    expect(search.foodList.value).toEqual([])
+    expect(search.total.value).toBe(0)
+    expect(mocks.list).toHaveBeenCalledOnce()
+  })
+
   it('清除關鍵字會清空結果且不再查詢', async () => {
     const search = useRecommendationBlocklistSearch()
     search.onKeywordInput('蛋')

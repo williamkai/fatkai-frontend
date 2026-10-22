@@ -256,7 +256,11 @@ export function useFoodRecommendation(
     { immediate: true },
   )
 
+  // 偏好載入期間使用者若已手動動過範圍／篩選，載入完成後不覆蓋他的改動
+  let isFilterTouched = false
+
   const setRangeMode = (nutrient: RangeNutrient, mode: RangeMode): void => {
+    isFilterTouched = true
     rangeInputs.value[nutrient].mode = mode
     editedNutrients.delete(nutrient)
     prefill(nutrient)
@@ -267,6 +271,7 @@ export function useFoodRecommendation(
     bound: 'min' | 'max',
     value: number | null,
   ): void => {
+    isFilterTouched = true
     rangeInputs.value[nutrient][bound] = value
     editedNutrients.add(nutrient)
   }
@@ -319,6 +324,7 @@ export function useFoodRecommendation(
     () => filterSelection.value.excludeCategoryIds.length >= MAX_FILTER_ITEMS,
   )
   const toggleAllergen = (value: Allergen, checked: boolean): void => {
+    isFilterTouched = true
     filterSelection.value.excludeAllergens = toggleLimited(
       filterSelection.value.excludeAllergens,
       value,
@@ -327,6 +333,7 @@ export function useFoodRecommendation(
     )
   }
   const toggleVendor = (id: number, checked: boolean): void => {
+    isFilterTouched = true
     filterSelection.value.vendorIds = toggleLimited(
       filterSelection.value.vendorIds,
       id,
@@ -335,6 +342,7 @@ export function useFoodRecommendation(
     )
   }
   const toggleChannel = (value: VendorChannel, checked: boolean): void => {
+    isFilterTouched = true
     filterSelection.value.channels = toggleLimited(
       filterSelection.value.channels,
       value,
@@ -343,6 +351,7 @@ export function useFoodRecommendation(
     )
   }
   const toggleExcludedCategory = (id: number, checked: boolean): void => {
+    isFilterTouched = true
     filterSelection.value.excludeCategoryIds = toggleLimited(
       filterSelection.value.excludeCategoryIds,
       id,
@@ -366,8 +375,9 @@ export function useFoodRecommendation(
   // 偏好讀取走既有偏好快取（離線可讀）；Vendor／Category 等參考資料到齊後，再移除預設裡已不存在的項目
   onMounted(async () => {
     const referenceLoading = reference.load()
+    isFilterTouched = false
     await userPreferences.ensureLoaded()
-    applyStoredPreference()
+    if (!isFilterTouched) applyStoredPreference()
     await referenceLoading
     filterSelection.value = pruneFilterSelection(filterSelection.value, {
       vendorIds: reference.vendors.value.map(({ id }) => id),
@@ -507,7 +517,10 @@ export function useFoodRecommendation(
   const isSavingPreference = ref(false)
   const canSavePreference = computed(
     () =>
-      !isOffline.value && !isSavingPreference.value && Object.keys(rangeErrors.value).length === 0,
+      !isOffline.value &&
+      !userPreferences.loadFailed.value &&
+      !isSavingPreference.value &&
+      Object.keys(rangeErrors.value).length === 0,
   )
 
   const savePreference = async (): Promise<void> => {

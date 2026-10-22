@@ -13,6 +13,8 @@ import { useUserPreferences } from './useUserPreferences'
 export interface UseDietSearchKeywordsEditorReturn {
   editableKeywords: Ref<string[]>
   isSaving: Ref<boolean>
+  /** 偏好載入失敗：停用儲存，避免以空偏好覆蓋既有設定 */
+  loadFailed: Ref<boolean>
   ensureLoaded: () => Promise<void>
   loadEditableFromState: () => void
   addEditableKeyword: (keywords: string[], raw: string) => string[] | null
@@ -21,7 +23,7 @@ export interface UseDietSearchKeywordsEditorReturn {
 }
 
 export function useDietSearchKeywordsEditor(): UseDietSearchKeywordsEditorReturn {
-  const { ensureLoaded } = useUserPreferences()
+  const { ensureLoaded, loadFailed } = useUserPreferences()
   const isSaving = ref(false)
   const editableKeywords = ref<string[]>([])
 
@@ -39,7 +41,7 @@ export function useDietSearchKeywordsEditor(): UseDietSearchKeywordsEditorReturn
     })
 
   const saveDietSearchKeywords = async (keywords: string[]): Promise<boolean> => {
-    if (isSaving.value) return false
+    if (isSaving.value || loadFailed.value) return false
     const normalized = normalizeDietSearchKeywords(keywords)
     if (normalized.length === 0) {
       ElMessage.warning('請至少保留一個搜尋捷徑，或使用恢復預設')
@@ -67,7 +69,7 @@ export function useDietSearchKeywordsEditor(): UseDietSearchKeywordsEditorReturn
   }
 
   const clearDietSearchKeywords = async (): Promise<boolean> => {
-    if (isSaving.value) return false
+    if (isSaving.value || loadFailed.value) return false
     isSaving.value = true
     try {
       const res = await userAPI.updateMe({
@@ -92,6 +94,7 @@ export function useDietSearchKeywordsEditor(): UseDietSearchKeywordsEditorReturn
   return {
     editableKeywords,
     isSaving,
+    loadFailed,
     ensureLoaded,
     loadEditableFromState,
     addEditableKeyword,
