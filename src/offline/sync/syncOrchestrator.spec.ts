@@ -174,8 +174,8 @@ function registerAllModulesForTest(): void {
         runFullResync: mocks.runFullResync,
       },
     ],
-    // 比照 finance/offline/registerSync.ts::pushAllPendingFinance：依序推送，任一 networkDown
-    // 就 short-circuit，不繼續推送其餘子項目。
+    // 比照 finance/offline/pushQueue.ts::pushAllPendingFinance：依序推送，任一 networkDown
+    // 就 short-circuit，不繼續推送其餘子項目；各資源 undelivered 累加後一併回傳（M-008）。
     pushPending: async () => {
       const pushers = [
         mocks.pushFinanceAccount,
@@ -184,11 +184,13 @@ function registerAllModulesForTest(): void {
         mocks.pushFinanceGoal,
         mocks.pushFinanceTransaction,
       ]
+      let undelivered = 0
       for (const push of pushers) {
         const result = await push()
-        if (result.networkDown) return { networkDown: true }
+        undelivered += result.undelivered ?? 0
+        if (result.networkDown) return { networkDown: true, undelivered }
       }
-      return { networkDown: false }
+      return { networkDown: false, undelivered }
     },
     ensureRepaired: mocks.ensureFinanceCategoryLinksRepaired,
     requiresPwaStandalone: true,
@@ -271,12 +273,12 @@ describe('checkAndSyncAllModules', () => {
     expect(mocks.syncDietLog).not.toHaveBeenCalled()
   })
 
-  it('M-002：checkpoint API 因伺服器連不上失敗時標記伺服器不可用（讓 recovery timer 啟動），並把錯誤往外拋', async () => {
+  it('M-002：checkpoint API 因伺服器連不上失敗時標記伺服器不可用（讓 recovery timer 啟動），並回報 unreachable', async () => {
     mocks.getStatus.mockRejectedValueOnce(
       new AppError({ message: '服務不可用', code: 'SYS_UNAVAILABLE', status: 503, handled: true }),
     )
 
-    await expect(checkAndSyncAllModules()).rejects.toMatchObject({ status: 503 })
+    await expect(checkAndSyncAllModules()).resolves.toMatchObject({ status: 'unreachable' })
 
     expect(mocks.markServerUnavailable).toHaveBeenCalledTimes(1)
   })
@@ -418,7 +420,7 @@ describe('checkAndSyncAllModules', () => {
       }),
     )
 
-    await expect(checkAndSyncAllModules()).resolves.toBeUndefined()
+    await expect(checkAndSyncAllModules()).resolves.toMatchObject({ status: 'ok' })
 
     expect(warn).toHaveBeenCalled()
     expect(mocks.syncDietLog).not.toHaveBeenCalled()
@@ -462,7 +464,7 @@ describe('checkAndSyncAllModules', () => {
       }),
     )
 
-    await expect(checkAndSyncAllModules()).resolves.toBeUndefined()
+    await expect(checkAndSyncAllModules()).resolves.toMatchObject({ status: 'ok' })
 
     expect(mocks.syncFoodCatalog).toHaveBeenCalledTimes(1)
     warn.mockRestore()
@@ -718,7 +720,7 @@ describe('checkAndSyncAllModules', () => {
   it('result:false 時安靜停止，不丟例外', async () => {
     mocks.getStatus.mockResolvedValueOnce({ result: false, data: null })
 
-    await expect(checkAndSyncAllModules()).resolves.toBeUndefined()
+    await expect(checkAndSyncAllModules()).resolves.toMatchObject({ status: 'skipped' })
     expect(mocks.syncBodyMetric).not.toHaveBeenCalled()
   })
 
@@ -744,6 +746,95 @@ describe('checkAndSyncAllModules', () => {
     mocks.getStatus.mockResolvedValueOnce(statusResponse({ modules: [] }))
     await checkAndSyncAllModules()
     expect(mocks.getStatus).toHaveBeenCalledTimes(2)
+  })
+
+  describe('結果物件（GLOBAL-SYNC／M-008）', () => {
+    const dietOnly = (): ReturnType<typeof statusResponse> =>
+      statusResponse({
+        modules: [{ module: SystemModuleCode.DIET_LOG, latest_updated_at: '2026-07-30T00:00:00Z' }],
+      })
+
+    it('全部順利：status ok、undelivered 0、failedModules 空', async () => {
+      mocks.getStatus.mockResolvedValueOnce(dietOnly())
+
+      await expect(checkAndSyncAllModules()).resolves.toEqual({
+        status: 'ok',
+        undelivered: 0,
+        failedModules: [],
+      })
+    })
+
+    it('未登入或 result:false：status skipped', async () => {
+      mocks.isLoggedIn = false
+      await expect(checkAndSyncAllModules()).resolves.toMatchObject({ status: 'skipped' })
+
+      mocks.isLoggedIn = true
+      mocks.getStatus.mockResolvedValueOnce({ result: false, data: null })
+      await expect(checkAndSyncAllModules()).resolves.toMatchObject({ status: 'skipped' })
+    })
+
+    it('push 回報 networkDown：status unreachable，不誤報 ok', async () => {
+      mocks.pushDietLog.mockResolvedValueOnce({ networkDown: true })
+      mocks.getStatus.mockResolvedValueOnce(dietOnly())
+
+      await expect(checkAndSyncAllModules()).resolves.toMatchObject({ status: 'unreachable' })
+    })
+
+    it('pull 階段伺服器連不上：status unreachable', async () => {
+      mocks.syncDietLog.mockRejectedValueOnce(
+        new AppError({ message: '逾時', code: 'SYS_UNAVAILABLE', status: 503, handled: true }),
+      )
+      mocks.getStatus.mockResolvedValueOnce(dietOnly())
+
+      await expect(checkAndSyncAllModules()).resolves.toMatchObject({ status: 'unreachable' })
+    })
+
+    it('各模組 push 的 undelivered 累加，並列入 failedModules', async () => {
+      mocks.pushDietLog.mockResolvedValueOnce({ networkDown: false, undelivered: 2 })
+      mocks.pushBodyMetric.mockResolvedValueOnce({ networkDown: false, undelivered: 3 })
+      mocks.getStatus.mockResolvedValueOnce(
+        statusResponse({
+          modules: [
+            { module: SystemModuleCode.DIET_LOG, latest_updated_at: null },
+            { module: SystemModuleCode.BODY_METRIC, latest_updated_at: null },
+            { module: SystemModuleCode.WORKOUT_LOG, latest_updated_at: null },
+          ],
+        }),
+      )
+
+      await expect(checkAndSyncAllModules()).resolves.toEqual({
+        status: 'ok',
+        undelivered: 5,
+        failedModules: [SystemModuleCode.DIET_LOG, SystemModuleCode.BODY_METRIC],
+      })
+    })
+
+    it('FINANCE 各資源 push 有未送達：全域 undelivered 累加且 failedModules 含 FINANCE', async () => {
+      mocks.pushFinanceAccount.mockResolvedValueOnce({ networkDown: false, undelivered: 1 })
+      mocks.pushFinanceTransaction.mockResolvedValueOnce({ networkDown: false, undelivered: 2 })
+      mocks.getStatus.mockResolvedValueOnce(
+        statusResponse({
+          modules: [{ module: SystemModuleCode.FINANCE, latest_updated_at: null }],
+        }),
+      )
+
+      await expect(checkAndSyncAllModules()).resolves.toEqual({
+        status: 'ok',
+        undelivered: 3,
+        failedModules: [SystemModuleCode.FINANCE],
+      })
+    })
+
+    it('模組同步拋出非連線錯誤：列入 failedModules，整體仍 ok', async () => {
+      mocks.pushDietLog.mockRejectedValueOnce(new Error('boom'))
+      mocks.getStatus.mockResolvedValueOnce(dietOnly())
+
+      await expect(checkAndSyncAllModules()).resolves.toEqual({
+        status: 'ok',
+        undelivered: 0,
+        failedModules: [SystemModuleCode.DIET_LOG],
+      })
+    })
   })
 
   describe('A4 舊裝置一次性補漏', () => {

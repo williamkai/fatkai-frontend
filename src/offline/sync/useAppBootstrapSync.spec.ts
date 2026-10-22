@@ -2,11 +2,13 @@ import { mount } from '@vue/test-utils'
 import { defineComponent, h, reactive, ref, type Ref } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  FOREGROUND_SYNC_MIN_INTERVAL_MS,
   SERVER_RECOVERY_RETRY_INTERVAL_MS,
   useAppBootstrapSync,
 } from '@/offline/sync/useAppBootstrapSync'
 
 const mocks = vi.hoisted(() => ({
+  isPwaStandalone: true,
   checkAndSyncAllModules: vi.fn(),
   ensurePersistentStorageForLocalData: vi.fn(),
 }))
@@ -18,6 +20,10 @@ let isServerAvailableRef: Ref<boolean> = ref(true)
 
 vi.mock('@/core/device/useOnlineStatus', () => ({
   useOnlineStatus: () => ({ isOnline: isOnlineRef }),
+}))
+
+vi.mock('@/core/device/useIsPwaStandalone', () => ({
+  isPwaStandaloneNow: () => mocks.isPwaStandalone,
 }))
 
 vi.mock('@/stores/auth', () => ({
@@ -59,6 +65,7 @@ describe('useAppBootstrapSync', () => {
     isOnlineRef = ref(true)
     isServerAvailableRef = ref(true)
     authStoreMock.isLoggedIn = false
+    mocks.isPwaStandalone = true
     mocks.checkAndSyncAllModules.mockResolvedValue(undefined)
     mocks.ensurePersistentStorageForLocalData.mockResolvedValue(null)
   })
@@ -161,5 +168,58 @@ describe('useAppBootstrapSync', () => {
     expect(warn).toHaveBeenCalledWith('[bootstrapSync] 持久儲存檢查失敗', expect.any(Error))
     unmount()
     warn.mockRestore()
+  })
+  describe('回前景自動同步', () => {
+    const setVisibility = (state: 'visible' | 'hidden'): void => {
+      Object.defineProperty(document, 'visibilityState', { value: state, configurable: true })
+      document.dispatchEvent(new Event('visibilitychange'))
+    }
+
+    it('登入且 PWA：回前景觸發同步；5 分鐘內再次回前景不觸發，超過後再觸發', () => {
+      authStoreMock.isLoggedIn = true
+      const { unmount } = mountBootstrap()
+      mocks.checkAndSyncAllModules.mockClear()
+
+      setVisibility('visible')
+      expect(mocks.checkAndSyncAllModules).toHaveBeenCalledTimes(1)
+
+      vi.advanceTimersByTime(FOREGROUND_SYNC_MIN_INTERVAL_MS - 1000)
+      setVisibility('visible')
+      expect(mocks.checkAndSyncAllModules).toHaveBeenCalledTimes(1)
+
+      vi.advanceTimersByTime(2000)
+      setVisibility('visible')
+      expect(mocks.checkAndSyncAllModules).toHaveBeenCalledTimes(2)
+      unmount()
+    })
+
+    it('hidden、未登入、非 PWA 都不觸發', () => {
+      const { unmount } = mountBootstrap()
+      mocks.checkAndSyncAllModules.mockClear()
+
+      authStoreMock.isLoggedIn = true
+      setVisibility('hidden')
+      expect(mocks.checkAndSyncAllModules).not.toHaveBeenCalled()
+
+      authStoreMock.isLoggedIn = false
+      setVisibility('visible')
+      expect(mocks.checkAndSyncAllModules).not.toHaveBeenCalled()
+
+      authStoreMock.isLoggedIn = true
+      mocks.isPwaStandalone = false
+      setVisibility('visible')
+      expect(mocks.checkAndSyncAllModules).not.toHaveBeenCalled()
+      unmount()
+    })
+
+    it('卸載後移除監聽', () => {
+      authStoreMock.isLoggedIn = true
+      const { unmount } = mountBootstrap()
+      unmount()
+      mocks.checkAndSyncAllModules.mockClear()
+
+      setVisibility('visible')
+      expect(mocks.checkAndSyncAllModules).not.toHaveBeenCalled()
+    })
   })
 })
