@@ -165,7 +165,7 @@ export async function pushAccountDraft(
 
 /**
  * 逐筆隔離推送：單筆未預期錯誤（409／確定性 5xx 等）不擋住後面的草稿，該筆維持 pending；
- * 迴圈結束後才 rethrow 第一個錯誤，讓呼叫端照舊記錄。斷線則整批中止。
+ * 迴圈結束後才 rethrow 第一個錯誤，讓呼叫端照舊記錄。斷線則整批中止並回傳 networkDown（不 rethrow 先前錯誤）。
  * 與 diet-log 的 pushAllPendingDietLogs 同一套語意。
  */
 async function pushDraftsIsolated<T>(
@@ -178,7 +178,11 @@ async function pushDraftsIsolated<T>(
     try {
       const outcome = await push(draft)
       if (outcome === 'network-down') {
-        if (firstError !== undefined) throw firstError
+        // 斷線訊號優先：先前的單筆錯誤只記錄，不 rethrow 蓋掉 networkDown，
+        // 否則呼叫端（syncOrchestrator）不會 markServerUnavailable
+        if (firstError !== undefined) {
+          console.warn('[financePushQueue] 斷線前已有單筆推送錯誤', firstError)
+        }
         return { networkDown: true, undelivered }
       }
       if (outcome === 'skip') undelivered += 1
@@ -737,12 +741,23 @@ export async function pushAllPendingFinance(): Promise<FinancePushBatch & { noti
     pushPendingAccountClosures,
   ]
   let undelivered = 0
+  let firstError: unknown
   for (const push of pushers) {
-    const result = await push()
-    undelivered += result.undelivered
-    if (result.networkDown)
-      return { networkDown: true, undelivered, notice: undeliveredNotice(undelivered) }
+    try {
+      const result = await push()
+      undelivered += result.undelivered
+      if (result.networkDown) {
+        if (firstError !== undefined) {
+          console.warn('[financePushQueue] 斷線前已有階段推送錯誤', firstError)
+        }
+        return { networkDown: true, undelivered, notice: undeliveredNotice(undelivered) }
+      }
+    } catch (error) {
+      // 該階段失敗不擋後續階段；FK 相依的後續草稿解析不到 serverId 時會 skip，不會誤送
+      firstError ??= error
+    }
   }
+  if (firstError !== undefined) throw firstError
   return { networkDown: false, undelivered, notice: undeliveredNotice(undelivered) }
 }
 

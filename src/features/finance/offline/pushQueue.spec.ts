@@ -2571,4 +2571,74 @@ describe('finance pushQueue: 批次推送逐筆隔離（單筆未預期錯誤不
 
     expect(mocks.accountCreate).toHaveBeenCalledTimes(3)
   })
+
+  it('M1：先有單筆錯誤、之後遇到斷線時，仍回傳 networkDown:true 與 undelivered，不 rethrow 蓋掉斷線訊號', async () => {
+    await createAccount({ name: 'A', ...ACCOUNT_INPUT })
+    await createAccount({ name: 'B', ...ACCOUNT_INPUT })
+    mocks.accountCreate
+      .mockRejectedValueOnce(new Error('boom'))
+      .mockRejectedValueOnce(networkDownError())
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+    const result = await pushAllPendingAccounts()
+
+    expect(result).toEqual({ networkDown: true, undelivered: 1 })
+    warn.mockRestore()
+  })
+
+  it('M2：帳戶階段拋錯時，分類／預算／目標／交易階段仍被呼叫，全部跑完後才 rethrow 第一個錯誤', async () => {
+    const account = await createAccount({ name: 'A', ...ACCOUNT_INPUT })
+    await createCategory({ name: 'C', categoryType: 'expense', parentClientUuid: null } as never)
+    await createBudget({
+      name: 'B',
+      periodType: 'monthly',
+      billingStartDay: 1,
+      totalLimitAmount: null,
+      isActive: true,
+      items: [],
+    })
+    await createGoal({
+      name: 'G',
+      targetAmount: 1000,
+      linkedAccountClientUuid: account.clientUuid,
+      targetDate: null,
+      note: null,
+    })
+    await createTransaction({
+      accountClientUuid: account.clientUuid,
+      categoryClientUuid: null,
+      transactionType: 'expense',
+      amount: 100,
+      transactionAt: '2026-08-16T00:00:00Z',
+      merchant: null,
+      description: null,
+      note: null,
+      transferAccountClientUuid: null,
+    })
+    const boom = new Error('account boom')
+    mocks.accountCreate.mockRejectedValueOnce(boom)
+    mocks.categoryCreate.mockResolvedValueOnce({ result: true, data: { id: 5, ...RESPONSE_BASE } })
+    mocks.budgetCreate.mockResolvedValueOnce({ result: true, data: { id: 6 } })
+
+    await expect(pushAllPendingFinance()).rejects.toBe(boom)
+
+    expect(mocks.categoryCreate).toHaveBeenCalledTimes(1)
+    expect(mocks.budgetCreate).toHaveBeenCalledTimes(1)
+    // FK 相依：帳戶沒有 serverId，目標／交易應 skip 而非誤送
+    expect(mocks.goalCreate).not.toHaveBeenCalled()
+    expect(mocks.transactionCreate).not.toHaveBeenCalled()
+  })
+
+  it('M2：前階段失敗後的階段遇到斷線，仍立即回傳 networkDown', async () => {
+    await createAccount({ name: 'A', ...ACCOUNT_INPUT })
+    await createCategory({ name: 'C', categoryType: 'expense', parentClientUuid: null } as never)
+    mocks.accountCreate.mockRejectedValueOnce(new Error('boom'))
+    mocks.categoryCreate.mockRejectedValueOnce(networkDownError())
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+    const result = await pushAllPendingFinance()
+
+    expect(result.networkDown).toBe(true)
+    warn.mockRestore()
+  })
 })
