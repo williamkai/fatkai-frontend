@@ -29,6 +29,8 @@ export default defineConfig({
     },
   },
   test: {
+    // 專案日期以台北為準；固定測試時區，避免部分測試依賴開發機本地時區而在其他機器失敗
+    env: { TZ: 'Asia/Taipei' },
     coverage: {
       provider: 'v8',
       reportsDirectory: 'coverage',

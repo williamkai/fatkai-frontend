@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatUtcIsoToLocalHm, formatUtcIsoToLocalYmd } from '@/core/utils/date'
+import { formatUtcIsoToTpeHm, formatUtcIsoToTpeYmd } from '@/core/utils/date'
 import { resolveApiUrl } from '@/core/utils/url'
 import {
   IMAGE_TRANSFORM_PARAM_LABEL,
@@ -27,7 +27,7 @@ const {
 
 const createdAtLabel = computed(() =>
   job.value
-    ? `${formatUtcIsoToLocalYmd(job.value.created_at)} ${formatUtcIsoToLocalHm(job.value.created_at)}`
+    ? `${formatUtcIsoToTpeYmd(job.value.created_at)} ${formatUtcIsoToTpeHm(job.value.created_at)}`
     : '',
 )
 const styleLabel = computed(() => (job.value ? getJobStyleLabel(job.value) : ''))

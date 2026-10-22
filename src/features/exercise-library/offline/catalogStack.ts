@@ -68,8 +68,6 @@ export const exerciseCatalogStack = createCatalogOfflineStack<
     imageUrl: item.image_url ?? null,
     updatedAt: item.updated_at,
   }),
-  // 訓練依賴尚未同步的自訂動作時，動作庫同步關閉就不代為上傳（建立動作會產生公開項目，M-030）
-  blockDependencyPushWhenSyncDisabled: true,
   matchesSearch: (record, keyword) =>
     record.name.toLowerCase().includes(keyword) ||
     (record.part ?? '').toLowerCase().includes(keyword) ||

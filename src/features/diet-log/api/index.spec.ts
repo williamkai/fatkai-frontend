@@ -39,22 +39,22 @@ describe('dietLogAPI', () => {
     expect(mocks.post).toHaveBeenNthCalledWith(2, '/v1/diet-logs/batch', batch)
   })
 
-  it.each([
-    ['list', '/v1/diet-logs/'],
-    ['getSummary', '/v1/diet-logs/summary'],
-  ] as const)('%s 傳送日期、餐別與分頁條件', (method, endpoint) => {
-    const params = {
-      start_date: '2026-07-01',
-      end_date: '2026-07-31',
-      meal_type: 'dinner' as const,
-      page: 2,
-      per_page: 20,
-    }
+  it.each([['list', '/v1/diet-logs/']] as const)(
+    '%s 傳送日期、餐別與分頁條件',
+    (method, endpoint) => {
+      const params = {
+        start_date: '2026-07-01',
+        end_date: '2026-07-31',
+        meal_type: 'dinner' as const,
+        page: 2,
+        per_page: 20,
+      }
 
-    dietLogAPI[method](params)
+      dietLogAPI[method](params)
 
-    expect(mocks.get).toHaveBeenCalledWith(endpoint, { params })
-  })
+      expect(mocks.get).toHaveBeenCalledWith(endpoint, { params })
+    },
+  )
 
   it('update 與 delete 使用指定 Diet Log endpoint', () => {
     const payload: UpdateDietLogData = {

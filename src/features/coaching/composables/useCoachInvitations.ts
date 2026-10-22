@@ -3,10 +3,11 @@ import type { Ref } from 'vue'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { coachingInvitationAPI } from '../api'
 import type { Invitation, InvitationQueryParams, InvitationStatus } from '../types'
-import { buildJoinLink } from '../utils/joinToken'
+import { buildJoinLink } from '@/core/utils/joinToken'
 
 export interface UseCoachInvitationsReturn {
   isLoading: Ref<boolean>
+  loadError: Ref<boolean>
   isCreating: Ref<boolean>
   list: Ref<Invitation[]>
   total: Ref<number>
@@ -24,10 +25,12 @@ export interface UseCoachInvitationsReturn {
 
 /** 教練的私人邀請：單次使用、7 天期限、不指定收件人；遺失連結就撤銷後重建。 */
 export function useCoachInvitations(): UseCoachInvitationsReturn {
-  const { isLoading, list, total, queryParams, fetchData, changePage, handleSearch } = useBaseList<
-    Invitation,
-    InvitationQueryParams
-  >(coachingInvitationAPI, { page: 1, per_page: 10, status: 'accepted' })
+  const { isLoading, loadError, list, total, queryParams, fetchData, changePage, handleSearch } =
+    useBaseList<Invitation, InvitationQueryParams>(coachingInvitationAPI, {
+      page: 1,
+      per_page: 10,
+      status: 'accepted',
+    })
 
   const changeStatus = (status: InvitationStatus | 'all'): void => {
     const nextStatus = status === 'all' ? undefined : status
@@ -104,6 +107,7 @@ export function useCoachInvitations(): UseCoachInvitationsReturn {
 
   return {
     isLoading,
+    loadError,
     isCreating,
     list,
     total,

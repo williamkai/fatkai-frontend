@@ -75,9 +75,10 @@ describe('DietLogSummary', () => {
     expect(progress.attributes('aria-valuemax')).toBe('2000')
   })
 
-  it('以本地曆日判斷飲食摘要的今天標籤', () => {
+  it('以台北曆日判斷飲食摘要的今天標籤，不受裝置時區影響', () => {
     vi.stubEnv('TZ', 'America/Los_Angeles')
-    vi.setSystemTime(new Date(2026, 6, 25, 12, 0, 0))
+    // 台北 2026-07-25 03:00，洛杉磯仍是 07-24
+    vi.setSystemTime(new Date('2026-07-24T19:00:00Z'))
 
     const wrapper = mountSummary({ modelValue: '2026-07-25' })
 

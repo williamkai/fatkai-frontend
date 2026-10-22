@@ -14,6 +14,7 @@ export interface UseFoodListOptions {
 
 export interface UseFoodListReturn {
   isLoading: Ref<boolean>
+  loadError: Ref<boolean>
   foodList: Ref<FoodItem[]>
   totalItems: Ref<number>
   queryParams: FoodQueryParams
@@ -43,6 +44,7 @@ export function useFoodList(options?: UseFoodListOptions): UseFoodListReturn {
     changePage,
     handleDelete: baseDelete,
     isLoading,
+    loadError,
   } = useBaseList<FoodItem, FoodQueryParams>(foodItemAPI, {
     page: 1,
     per_page: 12,
@@ -131,6 +133,7 @@ export function useFoodList(options?: UseFoodListOptions): UseFoodListReturn {
 
   return {
     isLoading,
+    loadError,
     foodList,
     totalItems,
     queryParams,

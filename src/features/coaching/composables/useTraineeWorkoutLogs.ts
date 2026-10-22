@@ -20,6 +20,7 @@ export interface TraineeLogDay {
 
 export interface UseTraineeWorkoutLogsReturn {
   isLoading: Ref<boolean>
+  loadError: Ref<boolean>
   list: Ref<TraineeWorkoutSession[]>
   total: Ref<number>
   queryParams: TraineeLogQueryParams
@@ -103,19 +104,17 @@ export function useTraineeWorkoutLogs(relationshipId: number): UseTraineeWorkout
       },
     }
   }
-  const { isLoading, list, total, queryParams, fetchData, handleSearch, changePage } = useBaseList<
-    TraineeWorkoutSession,
-    TraineeLogQueryParams
-  >(
-    { list: loadLogs },
-    {
-      page: 1,
-      per_page: 10,
-      keyword: '',
-      start_date: initialRange.start,
-      end_date: initialRange.end,
-    },
-  )
+  const { isLoading, loadError, list, total, queryParams, fetchData, handleSearch, changePage } =
+    useBaseList<TraineeWorkoutSession, TraineeLogQueryParams>(
+      { list: loadLogs },
+      {
+        page: 1,
+        per_page: 10,
+        keyword: '',
+        start_date: initialRange.start,
+        end_date: initialRange.end,
+      },
+    )
 
   const dateRange = computed<YmdDateRange>(() => ({
     start: queryParams.start_date ?? '',
@@ -175,6 +174,7 @@ export function useTraineeWorkoutLogs(relationshipId: number): UseTraineeWorkout
 
   return {
     isLoading,
+    loadError,
     list,
     total,
     queryParams,

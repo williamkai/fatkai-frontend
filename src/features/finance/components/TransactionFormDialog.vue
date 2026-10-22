@@ -2,11 +2,11 @@
 import type { FormInstance, FormRules } from 'element-plus'
 import { useResponsiveDatePickerPlacement } from '@/composables/useResponsiveDatePickerPlacement'
 import {
-  encodeLocalYmdAndTimeToApiIsoUtc,
-  formatDateLocal,
-  formatTimeLocal,
-  formatUtcIsoToLocalHm,
-  formatUtcIsoToLocalYmd,
+  encodeTpeYmdAndTimeToApiIsoUtc,
+  nowTpeHm,
+  todayTpeYmd,
+  formatUtcIsoToTpeHm,
+  formatUtcIsoToTpeYmd,
 } from '@/core/utils/date'
 import type {
   AccountItem,
@@ -25,6 +25,8 @@ import { TRANSACTION_TYPE_ACCENT_COLORS } from '../constants/transactionType'
 import { FINANCE_AMOUNT_WITH_CENTS, formatFinanceCurrency } from '../utils/formatFinanceAmount'
 import { createPositiveAmountValidator } from '../utils/positiveAmountValidator'
 import { createRequiredIdValidator, REQUIRED_ID_EMPTY_VALUES } from '../utils/requiredIdValidator'
+import { maxLengthRule } from '../utils/maxLengthRule'
+import { FINANCE_MERCHANT_MAX_LENGTH, FINANCE_TRANSACTION_TEXT_MAX_LENGTH } from '../constants'
 
 const props = defineProps<{
   modelValue: boolean
@@ -49,7 +51,7 @@ const defaultForm = (): CreateTransactionData => ({
   account_id: 0,
   transaction_type: 'expense',
   amount: '0',
-  transaction_at: `${formatDateLocal()}T${formatTimeLocal()}`,
+  transaction_at: `${todayTpeYmd()}T${nowTpeHm()}`,
   merchant: '',
   description: '',
   note: '',
@@ -66,7 +68,7 @@ const transactionDateModel = computed({
     return datePart || undefined
   },
   set: (v: string | undefined) => {
-    const timePart = formData.transaction_at.split('T')[1] ?? formatTimeLocal()
+    const timePart = formData.transaction_at.split('T')[1] ?? nowTpeHm()
     formData.transaction_at = v ? `${v}T${timePart}` : ''
   },
 })
@@ -77,7 +79,7 @@ const transactionTimeModel = computed({
     return timePart || undefined
   },
   set: (v: string | undefined) => {
-    const datePart = formData.transaction_at.split('T')[0] ?? formatDateLocal()
+    const datePart = formData.transaction_at.split('T')[0] ?? todayTpeYmd()
     formData.transaction_at = v ? `${datePart}T${v}` : ''
   },
 })
@@ -148,6 +150,9 @@ const selectedAccountBalance = computed(() => {
 })
 
 const rules: FormRules = {
+  merchant: [maxLengthRule('商家/對象', FINANCE_MERCHANT_MAX_LENGTH)],
+  description: [maxLengthRule('描述', FINANCE_TRANSACTION_TEXT_MAX_LENGTH)],
+  note: [maxLengthRule('備註', FINANCE_TRANSACTION_TEXT_MAX_LENGTH)],
   account_id: [{ validator: createRequiredIdValidator('請選擇帳戶'), trigger: 'change' }],
   amount: [
     { required: true, message: '請輸入金額', trigger: 'blur' },
@@ -249,7 +254,7 @@ const resetForm = () => {
 
 /** 編輯表單只到分鐘精度；後端時間可能含秒（例如帳戶分割／關帳建立的轉帳） */
 function toLocalDateTimeInput(utcIso: string): string {
-  return `${formatUtcIsoToLocalYmd(utcIso)}T${formatUtcIsoToLocalHm(utcIso)}`
+  return `${formatUtcIsoToTpeYmd(utcIso)}T${formatUtcIsoToTpeHm(utcIso)}`
 }
 
 function populateFromEditData(newVal: typeof props.editData): void {
@@ -294,7 +299,7 @@ const handleSubmit = async () => {
     if (!valid) return
     // el-date-picker 回傳本地時間字串（YYYY-MM-DDTHH:mm），提交前轉成 UTC ISO
     const [datePart, timePart] = formData.transaction_at.split('T') as [string, string]
-    const transactionAtUtc = encodeLocalYmdAndTimeToApiIsoUtc(datePart, timePart)
+    const transactionAtUtc = encodeTpeYmdAndTimeToApiIsoUtc(datePart, timePart)
 
     if (isEditMode.value && props.editData?.id) {
       const updatePayload: UpdateTransactionData = {
@@ -545,14 +550,14 @@ const handleClose = () => {
           class="p-4 rounded-xl border border-gray-100 dark:border-zinc-700 bg-white dark:bg-zinc-800 space-y-1"
         >
           <div class="grid grid-cols-2 gap-3 min-w-0">
-            <el-form-item label="商家/對象（選填）" class="min-w-0!">
+            <el-form-item label="商家/對象（選填）" prop="merchant" class="min-w-0!">
               <el-input v-model="formData.merchant" placeholder="例如：全聯" />
             </el-form-item>
-            <el-form-item label="描述（選填）" class="min-w-0!">
+            <el-form-item label="描述（選填）" prop="description" class="min-w-0!">
               <el-input v-model="formData.description" placeholder="例如：早餐" />
             </el-form-item>
           </div>
-          <el-form-item label="備註（選填）">
+          <el-form-item label="備註（選填）" prop="note">
             <el-input v-model="formData.note" type="textarea" :rows="2" placeholder="其他備註..." />
           </el-form-item>
         </div>

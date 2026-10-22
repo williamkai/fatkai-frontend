@@ -58,6 +58,7 @@ function createEditorState(): UseDietSearchKeywordsEditorReturn {
   return {
     editableKeywords,
     isSaving: ref(false),
+    loadFailed: ref(false),
     ensureLoaded: vi.fn(async (): Promise<void> => undefined),
     loadEditableFromState: vi.fn(),
     addEditableKeyword: vi.fn((keywords: string[], raw: string): string[] | null => {

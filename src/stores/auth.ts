@@ -4,7 +4,7 @@
  */
 import { ROLE_NAME_MAP } from '@/config/modules'
 import { SystemModuleCode, UserRole } from '@/core/types'
-import { clearJoinToken } from '@/features/coaching/utils/joinToken'
+import { clearJoinToken } from '@/core/utils/joinToken'
 import { clearModulesCache } from '@/features/user/composables/userModulesSession'
 import { clearPreferencesSession } from '@/features/user/composables/userPreferencesSession'
 
@@ -59,7 +59,7 @@ export const useAuthStore = defineStore(
       const previousUserUuid = user.value?.user_uuid
       user.value = null
       if (previousUserUuid) clearModulesCache(previousUserUuid)
-      clearPreferencesSession()
+      clearPreferencesSession(previousUserUuid)
       // 未處理的教練邀請 token 屬於上一個登入狀態，登出後不再帶到下一次登入
       clearJoinToken()
     }

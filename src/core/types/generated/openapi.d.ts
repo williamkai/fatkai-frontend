@@ -1204,7 +1204,9 @@ export interface paths {
          * [公開] 使用者登出
          * @description ## 功能說明
          *     從 HttpOnly Cookie 取得 token，將 access／refresh JTI 加入 Redis 黑名單後才清除 Cookie。
-         *     refresh Cookie 存在時一定一併撤銷；不接受 body 或 `Authorization` header 傳入 token。
+         *     refresh Cookie 存在時一定一併撤銷。
+         *     只剩 access Cookie（refresh 已遺失或過期）時仍撤銷 access JTI 並清除 Cookie，回 200，避免使用者卡在無法登出的狀態。
+         *     不接受 body 或 `Authorization` header 傳入 token。
          *
          *     Redis 撤銷失敗時回 503，Cookie 不會被清除，前端應提示使用者重試。
          */
@@ -4069,6 +4071,181 @@ export interface paths {
         patch: operations["patch_food_image_v1_food_items__food_id__image_patch"];
         trace?: never;
     };
+    "/v1/food-recommendations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 取得食物推薦
+         * @description 無狀態、唯讀的食物推薦；不讀取飲食紀錄，也不寫入資料庫。呼叫端提供營養素範圍，
+         *     回傳推薦搭配（Recommendation Bundle）。
+         *
+         *     **目前支援範圍**
+         *     - 最多 3 個 `templates`，每個 Template 最多 3 個 `slots`；超過回 422。
+         *
+         *     **請求**
+         *     - `nutrient_ranges`：`calories`／`protein`／`fat`／`carbohydrates` 各有 `min`／`max`，皆可省略；未設定即不限制。
+         *       範圍針對**整包**營養素（每份 × 包裝總份數；熱量取 1 位、三大營養素取 2 位小數，四捨五入），邊界含等於，
+         *       `min` 大於 `max` 回 422。
+         *     - `bundle_count`（預設 5、最大 10）：**每個 Template 各自**最多回傳這麼多組，總組數最多為 Template 數 × `bundle_count`；
+         *       每組以 `template_index` 標示所屬 Template。`pool_size`（預設 20、最大 50）：每個 Slot 的候選池大小。
+         *     - `seed`：可省略；省略時後端產生並隨回應回傳。相同候選資料、相同請求與相同 `seed` 必得相同搭配；
+         *       換新 `seed` 允許得到不同搭配（不保證一定不同）。
+         *
+         *     **篩選**
+         *     - `filters` 與 Slot 的 `category_ids` 皆生效；Category、Vendor、Vendor Channel 可包含或排除。
+         *       Slot 與 `filters.category_ids` 同時指定時取交集；指定 Vendor／Channel 時，只推薦該廠商／通路（啟用中）販售的食物。
+         *     - `exclude_allergens`：宣告含該過敏原的食物排除；過敏原為 null（未知）的食物一律排除，
+         *       被排除的數量寫在 `warnings`。沒有排除過敏原的請求不受此規則影響。
+         *
+         *     **候選與排序**
+         *     - 候選只含 Public 食物，且至少有一個啟用中、未刪除的 Vendor 關聯；Fork、私人與軟刪除食物不納入。
+         *     - 先以整包營養素過濾範圍，再評分（越低越好，只計有設範圍的營養素；蛋白質權重 2，其餘 1）：
+         *       雙邊皆設時為與區間中心的相對偏差（中心 0、邊緣 1；`min` 等於 `max` 為 0）；
+         *       **單邊只設一個界限時，以該界限為錨點，偏好「接近界限」**（偏差 = |值 − 界限| / 界限，界限為 0 時為 0），
+         *       不會持續追求更多蛋白質或更少脂肪；兩邊都未設則不計分。
+         *     - 取分數最低的前 30%（⌈N × 30%⌉，至少 1 個，N 為整組搭配落在所有範圍內的數量）為候選帶，
+         *       以 `seed` 在帶內抽樣；候選帶只建立一次，湊不滿組數時不重算，改以 `warnings` 說明。
+         *       各搭配互不相同，組內食物不重複；單 Slot 時每個食物至多出現一次，多 Slot 時同一 Template 的各組搭配間
+         *       同一食物最多出現 2 次。
+         *     - 多 Slot 採窮舉加剪枝：每個 Slot 進入窮舉的候選最多 40 個，超過時以 `seed` 抽樣縮小（不報錯，`warnings` 會提示）；
+         *       單 Slot 不受此上限。Slot 的 `category_ids` 各自生效。
+         *
+         *     **回應**
+         *     - 食物卡同時帶整包（`package_nutrition`）與每份（`serving_nutrition`）營養素及 `total_servings`。
+         *     - `max_quantity`（預設 1、最大 3）：每個食物最多購買幾包。預設只買 1 包；只有買 1 包湊不滿 `bundle_count` 組時，
+         *       才會嘗試 2 包以上（例如單包 200 kcal、要求 400 kcal 時推薦買 2 包）。食物卡 `quantity` 為建議購買包數，
+         *       `package_nutrition` 仍是單包；`totals` 已計入購買包數。
+         *     - `bundles[].totals` 由後端以 Decimal 加總整組各食物的整包營養素；`items` 依 Slot 順序排列。
+         *     - `pools`（Recommendation Pool）依 `(template_index, slot_index)` 分組（序號從 0 起算），每組最多 `pool_size` 個食物卡，
+         *       供前端自行搭配：只剔除「單品整包就超過任一 `max`」的食物，**不要求單品達標 `min`**；
+         *       仍須符合該 Slot 的 `category_ids` 與全域 `filters`
+         *       （含過敏原排除）。Pool 以 `seed` 另用獨立亂數抽樣，相同候選資料、請求與 `seed` 得到相同 Pool，且不影響 `bundles`。
+         *       多 Slot 的 40 候選上限只限制窮舉，Pool 從全部合格食物中抽取。
+         *     - 多個 Template 時，各 Template 的 `warnings` 會加上「Template N：」前綴（N 從 0 起算，對應 `template_index`）；
+         *       單一 Template 平常不加前綴，但找不到任何搭配時一定會指出 Template。
+         *     - 沒有任何搭配落在所有範圍內時仍回 200，`bundles` 為空並以 `warnings` 指出是哪個 Template；此時 `pools` 照常回傳。
+         *       Pool 與 `bundles` 共用同一個運算逾時，逾時只回已完成的 Slot 群組並加截斷提示。前端文案請勿承諾「現在一定買得到」。
+         *
+         *     候選會自動排除目前使用者「推薦黑名單」內的食物（見 `/food-recommendations/blocklist`），`bundles` 與 `pools` 皆適用。
+         *
+         *     須持有 **FOOD_RECOMMENDATION** 模組（管理員免檢），不需要 FOOD_LIB 或 DIET_LOG。
+         *     每個 IP 每分鐘最多 10 次，超過回 429；模組被全域停用時回 503。
+         */
+        post: operations["recommend_food_v1_food_recommendations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/food-recommendations/blocklist": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 查詢推薦黑名單
+         * @description 列出目前使用者的推薦黑名單（最新加入在前，分頁；`per_page` 預設 20、最大 100）。
+         *     每筆自帶食物名稱、品牌、圖片與分類，供黑名單頁面直接顯示。
+         *
+         *     須持有 **FOOD_RECOMMENDATION** 模組（管理員免檢）；模組被全域停用時回 503。黑名單只影響食物推薦。
+         */
+        get: operations["list_blocklist_v1_food_recommendations_blocklist_get"];
+        put?: never;
+        /**
+         * 加入推薦黑名單
+         * @description 將一個 Public 食物加入黑名單，之後的食物推薦不會再出現它（`bundles` 與 `pools` 皆排除）。
+         *     重複加入視為成功（冪等）。食物不存在、已下架或不是 Public 食物時回 404。
+         *
+         *     須持有 **FOOD_RECOMMENDATION** 模組（管理員免檢）；模組被全域停用時回 503。黑名單只影響食物推薦。
+         */
+        post: operations["add_to_blocklist_v1_food_recommendations_blocklist_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/food-recommendations/blocklist/batch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 批次加入推薦黑名單
+         * @description 一次把多個 Public 食物加入黑名單（1～50 個，重複的 ID 自動去除），省去逐筆呼叫。
+         *
+         *     - **全有或全無**：只要有任何一個食物不存在、已下架或不是 Public，整批不寫入並回 404，訊息列出有問題的 ID。
+         *     - 已在黑名單內的食物略過（冪等），`affected_count` 只計實際新增的筆數。
+         *
+         *     須持有 **FOOD_RECOMMENDATION** 模組（管理員免檢）；模組被全域停用時回 503。黑名單只影響食物推薦。
+         */
+        post: operations["add_many_to_blocklist_v1_food_recommendations_blocklist_batch_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/food-recommendations/blocklist/batch-remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 批次移出推薦黑名單
+         * @description 一次把多個食物從黑名單移除（1～50 個，重複的 ID 自動去除）。
+         *     使用 POST 而非 DELETE，因為 DELETE 帶請求本文在部分代理與客戶端不被支援。
+         *
+         *     不在黑名單內的食物直接略過，不報錯（冪等）；`affected_count` 只計實際移除的筆數。
+         *
+         *     須持有 **FOOD_RECOMMENDATION** 模組（管理員免檢）；模組被全域停用時回 503。黑名單只影響食物推薦。
+         */
+        post: operations["remove_many_from_blocklist_v1_food_recommendations_blocklist_batch_remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/food-recommendations/blocklist/{food_item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * 移出推薦黑名單
+         * @description 把食物從黑名單移除，之後的推薦可能再次出現它。食物不在黑名單內時回 404。
+         *
+         *     須持有 **FOOD_RECOMMENDATION** 模組（管理員免檢）；模組被全域停用時回 503。黑名單只影響食物推薦。
+         */
+        delete: operations["remove_from_blocklist_v1_food_recommendations_blocklist__food_item_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/food-vendors/": {
         parameters: {
             query?: never;
@@ -4112,7 +4289,8 @@ export interface paths {
          * @description ## 功能說明
          *     以 `multipart/form-data` 上傳原圖並指定 `style_id`，建立一筆 `pending` 的圖片轉換 Job。
          *     可另外指定 `strength`、`steps`、`guidance_scale`、`seed` 覆寫風格預設值；省略則沿用預設，
-         *     `seed` 在風格預設也未指定時隨機決定。實際使用的參數會存在 Job 上（回應的 `params`）。
+         *     `seed` 在風格預設也未指定時隨機決定。實際使用的使用者可調整參數（四項）會存在 Job 上（回應的 `params`），
+         *     完整風格配方不對外公開。
          *     原圖與 Job 寫入成功後才排入背景 worker 佇列；worker 以 CPU 逐筆處理，完成時間不固定。
          *
          *     ## 💡 取得結果
@@ -4851,6 +5029,21 @@ export interface paths {
          *     可選欄位 `preferences` 用於 UI 偏好（如飲食紀錄搜尋捷徑）：
          *     - 未送 `preferences` 時，既有偏好不變。
          *     - `preferences.diet_log.search_keywords` 為**整包替換**（前端送完整有序列表）。
+         *     - `preferences.food_recommendation` 為食物推薦的「我的預設」，由使用者明確儲存，不含每日絕對值 `min`／`max`：
+         *       - 省略的欄位代表不變；明確 `null` 與未知欄位回 422。
+         *       - 清單 `exclude_allergens`、`exclude_category_ids`、`vendor_ids`、`channels` 為**整包替換**，清空請送空陣列。
+         *       - `calories`、`protein`、`fat`、`carbohydrates` 各為**整組替換**，不與既有設定逐欄合併。
+         *       - 營養素容許值是相對於前端算出的剩餘量的偏移量，`mode` 為
+         *         `target`（達標）、`max_only`（只設上限）、`unlimited`（不限制）：
+         *         - 熱量 `calories`：單位為**百分比（%，0～100，1 位小數）**，
+         *           欄位 `lower_tolerance_pct`、`upper_tolerance_pct`；
+         *           `min = 剩餘量 × (1 − lower/100)`、`max = 剩餘量 × (1 + upper/100)`。
+         *         - 蛋白質 `protein`、脂肪 `fat`、碳水 `carbohydrates`：單位為**公克（g，0～500，1 位小數）**，
+         *           欄位 `lower_tolerance_g`、`upper_tolerance_g`；
+         *           `min = 剩餘量 − lower`、`max = 剩餘量 + upper`。
+         *         - `target` 必須同時提供下限與上限；`max_only` 只可提供上限；`unlimited` 不可提供容許值。
+         *       - 清單上限：`exclude_category_ids`、`vendor_ids`、`channels` 最多 10 項；
+         *         `exclude_allergens` 上限為 `Allergen` 成員數（與推薦端點一致）。重複項目去重並保留首次順序。
          */
         patch: operations["update_me_v1_users_me_patch"];
         trace?: never;
@@ -5562,6 +5755,77 @@ export interface components {
             name: string;
         };
         /**
+         * BlocklistAddRequest
+         * @description [請求] 將一個 Public 食物加入推薦黑名單
+         */
+        BlocklistAddRequest: {
+            /**
+             * Food Item Id
+             * @description 要從推薦中排除的食物 ID（必須是 Public 食物）
+             * @example 123
+             */
+            food_item_id: number;
+        };
+        /**
+         * BlocklistBatchRequest
+         * @description [請求] 批次加入或移除推薦黑名單
+         */
+        BlocklistBatchRequest: {
+            /**
+             * Food Item Ids
+             * @description 食物 ID 清單（1～50 個，重複的會自動去除）
+             */
+            food_item_ids: number[];
+        };
+        /**
+         * BlocklistBatchResult
+         * @description [回應] 批次操作結果
+         */
+        BlocklistBatchResult: {
+            /**
+             * Affected Count
+             * @description 實際新增（或移除）的筆數；已存在（或本來就不在）的不計
+             */
+            affected_count: number;
+        };
+        /**
+         * BlocklistItemRead
+         * @description [回應] 推薦黑名單項目：自帶顯示資訊，供黑名單頁面使用
+         */
+        BlocklistItemRead: {
+            /**
+             * Blocked At
+             * Format: date-time
+             * @description 加入黑名單的時間
+             */
+            blocked_at: string;
+            /**
+             * Brand
+             * @description 品牌
+             */
+            brand: string | null;
+            /**
+             * Category Name
+             * @description 食物分類名稱
+             */
+            category_name: string | null;
+            /**
+             * Food Id
+             * @description 食物 ID
+             */
+            food_id: number;
+            /**
+             * Image Url
+             * @description 代表圖片網址
+             */
+            image_url: string | null;
+            /**
+             * Name
+             * @description 食物名稱
+             */
+            name: string;
+        };
+        /**
          * BodyGoalType
          * @description 飲食目標類型 (對應 user_profiles.goal_type / body_metric_logs.goal_type)
          * @enum {string}
@@ -6200,6 +6464,71 @@ export interface components {
              * @description 總預算上限（省略 = 不變更；null = 清除上限）
              */
             total_limit_amount?: (number | string) | null;
+        };
+        /**
+         * BundleTemplate
+         * @description [請求] Bundle Template：Slot 的有序清單，描述一組搭配的形狀（例如主食加飲料）
+         */
+        BundleTemplate: {
+            /**
+             * Slots
+             * @description 位置清單（1～3 個）
+             */
+            slots: components["schemas"]["RecommendationSlot"][];
+        };
+        /**
+         * CaloriesRange
+         * @description [請求] 熱量範圍（kcal，整組 Bundle 的整包加總；min / max 皆可省略，省略即不限制）
+         */
+        CaloriesRange: {
+            /**
+             * Max
+             * @description 上限 (kcal)；省略代表不設上限
+             * @example 700
+             */
+            max?: (number | string) | null;
+            /**
+             * Min
+             * @description 下限 (kcal)；省略代表不設下限
+             * @example 400
+             */
+            min?: (number | string) | null;
+        };
+        /**
+         * CaloriesRangePreference
+         * @description 熱量預設容許值（單位：百分比 %，相對於前端算出的剩餘量；非每日絕對值）
+         */
+        "CaloriesRangePreference-Input": {
+            /**
+             * Lower Tolerance Pct
+             * @description target 專用：可低於剩餘量的百分比（%，0～100，1 位小數）；min＝剩餘量×(1−值/100)
+             */
+            lower_tolerance_pct?: number | string | null;
+            /** @description target＝達標（下限與上限）；max_only＝只設上限；unlimited＝不限制 */
+            mode: components["schemas"]["NutrientRangeMode"];
+            /**
+             * Upper Tolerance Pct
+             * @description target／max_only 用：可高於剩餘量的百分比（%，0～100，1 位小數）；max＝剩餘量×(1+值/100)
+             */
+            upper_tolerance_pct?: number | string | null;
+        };
+        /**
+         * CaloriesRangePreference
+         * @description 熱量預設容許值（單位：百分比 %，相對於前端算出的剩餘量；非每日絕對值）
+         */
+        "CaloriesRangePreference-Output": {
+            /**
+             * Lower Tolerance Pct
+             * @description target 專用：可低於剩餘量的百分比（%，0～100，1 位小數）；min＝剩餘量×(1−值/100)
+             */
+            lower_tolerance_pct: number | null;
+            /** @description target＝達標（下限與上限）；max_only＝只設上限；unlimited＝不限制 */
+            mode: components["schemas"]["NutrientRangeMode"];
+            /**
+             * Upper Tolerance Pct
+             * @description target／max_only 用：可高於剩餘量的百分比（%，0～100，1 位小數）；max＝剩餘量×(1+值/100)
+             */
+            upper_tolerance_pct: number | null;
         };
         /**
          * CategoryBreakdownItem
@@ -8612,6 +8941,132 @@ export interface components {
              */
             vendors: components["schemas"]["FoodVendorBrief"][];
         };
+        /** FoodRecommendationPreferences */
+        FoodRecommendationPreferences: {
+            /** @description 熱量容許值（百分比 %） */
+            calories: components["schemas"]["CaloriesRangePreference-Output"] | null;
+            /** @description 碳水容許值（公克 g） */
+            carbohydrates: components["schemas"]["MacroRangePreference-Output"] | null;
+            /**
+             * Channels
+             * @description 預設包含的 Vendor Channel 代碼
+             */
+            channels: components["schemas"]["VendorChannel"][];
+            /**
+             * Exclude Allergens
+             * @description 預設排除的過敏原代碼
+             */
+            exclude_allergens: components["schemas"]["Allergen"][];
+            /**
+             * Exclude Category Ids
+             * @description 預設排除的 Food Category id
+             */
+            exclude_category_ids: number[];
+            /** @description 脂肪容許值（公克 g） */
+            fat: components["schemas"]["MacroRangePreference-Output"] | null;
+            /** @description 蛋白質容許值（公克 g） */
+            protein: components["schemas"]["MacroRangePreference-Output"] | null;
+            /**
+             * Vendor Ids
+             * @description 預設包含的 Vendor id
+             */
+            vendor_ids: number[];
+        };
+        /** FoodRecommendationPreferencesPatch */
+        FoodRecommendationPreferencesPatch: {
+            /** @description 熱量容許值（百分比 %；整組替換，不與既有設定逐欄合併） */
+            calories?: components["schemas"]["CaloriesRangePreference-Input"];
+            /** @description 碳水容許值（公克 g；整組替換） */
+            carbohydrates?: components["schemas"]["MacroRangePreference-Input"];
+            /**
+             * Channels
+             * @description 預設包含的 Vendor Channel 代碼（整包替換，最多 10 個）
+             */
+            channels?: components["schemas"]["VendorChannel"][];
+            /**
+             * Exclude Allergens
+             * @description 預設排除的過敏原代碼（整包替換，最多 13 個）
+             */
+            exclude_allergens?: components["schemas"]["Allergen"][];
+            /**
+             * Exclude Category Ids
+             * @description 預設排除的 Food Category id（整包替換，最多 10 個）
+             */
+            exclude_category_ids?: number[];
+            /** @description 脂肪容許值（公克 g；整組替換） */
+            fat?: components["schemas"]["MacroRangePreference-Input"];
+            /** @description 蛋白質容許值（公克 g；整組替換） */
+            protein?: components["schemas"]["MacroRangePreference-Input"];
+            /**
+             * Vendor Ids
+             * @description 預設包含的 Vendor id（整包替換，最多 10 個）
+             */
+            vendor_ids?: number[];
+        };
+        /**
+         * FoodRecommendationRequest
+         * @description [請求] 食物推薦：無狀態、唯讀，由呼叫端提供營養素範圍、搭配方式與篩選條件
+         */
+        FoodRecommendationRequest: {
+            /**
+             * Bundle Count
+             * @description 推薦搭配組數
+             * @default 5
+             */
+            bundle_count: number;
+            /** @description 候選食物篩選 */
+            filters?: components["schemas"]["RecommendationFilters"];
+            /**
+             * Max Quantity
+             * @description 每個食物最多購買幾包；預設 1。僅在只買 1 包湊不滿 bundle_count 組時，才會嘗試買 2 包以上
+             * @default 1
+             */
+            max_quantity: number;
+            /** @description 營養素範圍 */
+            nutrient_ranges?: components["schemas"]["NutrientRanges"];
+            /**
+             * Pool Size
+             * @description 每個 Slot 的候選池大小
+             * @default 20
+             */
+            pool_size: number;
+            /**
+             * Seed
+             * @description 隨機種子；省略時由後端產生並隨回應回傳，傳入舊值可重現同一批結果
+             */
+            seed?: number | null;
+            /**
+             * Templates
+             * @description 搭配方式（Bundle Template，1～3 個）
+             */
+            templates: components["schemas"]["BundleTemplate"][];
+        };
+        /**
+         * FoodRecommendationResult
+         * @description [回應] 食物推薦結果
+         */
+        FoodRecommendationResult: {
+            /**
+             * Bundles
+             * @description 推薦搭配；找不到時為空陣列
+             */
+            bundles: components["schemas"]["RecommendationBundle"][];
+            /**
+             * Pools
+             * @description 候選池，依 Template 與 Slot 分組
+             */
+            pools: components["schemas"]["RecommendationPool"][];
+            /**
+             * Seed
+             * @description 本次使用的隨機種子；傳回同值可重現同一批結果
+             */
+            seed: number;
+            /**
+             * Warnings
+             * @description 提示訊息（例如找不到合格搭配、搜尋被截斷）
+             */
+            warnings: string[];
+        };
         /**
          * FoodSyncRead
          * @description [回傳格式] 增量同步專用；額外帶 deleted_at 讓裝置得知伺服器端的刪除。
@@ -9505,11 +9960,6 @@ export interface components {
          * @enum {string}
          */
         GuideTopic: "OVERVIEW" | "WEIGHT_ENERGY_ANALYSIS" | "WORKOUT_PROGRESS" | "SPENDING_ANALYSIS";
-        /** HTTPValidationError */
-        HTTPValidationError: {
-            /** Detail */
-            detail?: components["schemas"]["ValidationError"][];
-        };
         /** ImageTransformLimits */
         ImageTransformLimits: {
             guidance_scale: components["schemas"]["NumberRange"];
@@ -9573,7 +10023,7 @@ export interface components {
              * @description 是否為管理員試跑
              */
             is_trial: boolean;
-            /** @description 實際使用的參數；舊資料為 null */
+            /** @description 使用者可調整的實際參數（轉換強度、步數、提示詞貼合度、seed）；舊資料為 null */
             params: components["schemas"]["UserParams"] | null;
             /**
              * Result Url
@@ -11072,6 +11522,60 @@ export interface components {
             target: number;
         };
         /**
+         * MacroRange
+         * @description [請求] 三大營養素範圍（g，整組 Bundle 的整包加總；min / max 皆可省略，省略即不限制）
+         */
+        MacroRange: {
+            /**
+             * Max
+             * @description 上限 (g)；省略代表不設上限
+             * @example 60
+             */
+            max?: (number | string) | null;
+            /**
+             * Min
+             * @description 下限 (g)；省略代表不設下限
+             * @example 30
+             */
+            min?: (number | string) | null;
+        };
+        /**
+         * MacroRangePreference
+         * @description 蛋白質／脂肪／碳水預設容許值（單位：公克 g，與剩餘量相加減；非每日絕對值）
+         */
+        "MacroRangePreference-Input": {
+            /**
+             * Lower Tolerance G
+             * @description target 專用：可低於剩餘量的公克數（g，0～500，1 位小數）；min＝剩餘量−值
+             */
+            lower_tolerance_g?: number | string | null;
+            /** @description target＝達標（下限與上限）；max_only＝只設上限；unlimited＝不限制 */
+            mode: components["schemas"]["NutrientRangeMode"];
+            /**
+             * Upper Tolerance G
+             * @description target／max_only 用：可高於剩餘量的公克數（g，0～500，1 位小數）；max＝剩餘量＋值
+             */
+            upper_tolerance_g?: number | string | null;
+        };
+        /**
+         * MacroRangePreference
+         * @description 蛋白質／脂肪／碳水預設容許值（單位：公克 g，與剩餘量相加減；非每日絕對值）
+         */
+        "MacroRangePreference-Output": {
+            /**
+             * Lower Tolerance G
+             * @description target 專用：可低於剩餘量的公克數（g，0～500，1 位小數）；min＝剩餘量−值
+             */
+            lower_tolerance_g: number | null;
+            /** @description target＝達標（下限與上限）；max_only＝只設上限；unlimited＝不限制 */
+            mode: components["schemas"]["NutrientRangeMode"];
+            /**
+             * Upper Tolerance G
+             * @description target／max_only 用：可高於剩餘量的公克數（g，0～500，1 位小數）；max＝剩餘量＋值
+             */
+            upper_tolerance_g: number | null;
+        };
+        /**
          * MacroRatio
          * @description 當日三大營養素熱量比例（圓餅圖用）
          */
@@ -11242,7 +11746,7 @@ export interface components {
          * @description 系統模組代碼 (對應 system_modules.code，值必須與資料庫完全一致)
          * @enum {string}
          */
-        ModuleCode: "EXERCISE_LIB" | "FOOD_LIB" | "BODY_METRIC" | "DIET_LOG" | "WORKOUT_LOG" | "FILES" | "NOTE" | "FINANCE" | "CHAT" | "DATE_INVITE" | "IMAGE_TOON" | "FITNESS_COACHING";
+        ModuleCode: "EXERCISE_LIB" | "FOOD_LIB" | "BODY_METRIC" | "DIET_LOG" | "WORKOUT_LOG" | "FILES" | "NOTE" | "FINANCE" | "CHAT" | "DATE_INVITE" | "IMAGE_TOON" | "FITNESS_COACHING" | "FOOD_RECOMMENDATION";
         /**
          * MonthTrendItem
          * @description 月趨勢折線圖的單月資料點
@@ -11822,6 +12326,52 @@ export interface components {
             step: number;
         };
         /**
+         * NutrientAmounts
+         * @description [回應] 四種營養素的數值（熱量 kcal；蛋白質、脂肪、碳水 g）
+         */
+        NutrientAmounts: {
+            /**
+             * Calories
+             * @description 熱量 (kcal)
+             */
+            calories: number;
+            /**
+             * Carbohydrates
+             * @description 碳水 (g)
+             */
+            carbohydrates: number;
+            /**
+             * Fat
+             * @description 脂肪 (g)
+             */
+            fat: number;
+            /**
+             * Protein
+             * @description 蛋白質 (g)
+             */
+            protein: number;
+        };
+        /**
+         * NutrientRangeMode
+         * @description 食物推薦營養素範圍模式（與前端 Range Mode 對應）
+         * @enum {string}
+         */
+        NutrientRangeMode: "target" | "max_only" | "unlimited";
+        /**
+         * NutrientRanges
+         * @description [請求] Nutrient Range 集合；未設定的營養素完全不受限制
+         */
+        NutrientRanges: {
+            /** @description 熱量範圍 */
+            calories?: components["schemas"]["CaloriesRange"] | null;
+            /** @description 碳水範圍 */
+            carbohydrates?: components["schemas"]["MacroRange"] | null;
+            /** @description 脂肪範圍 */
+            fat?: components["schemas"]["MacroRange"] | null;
+            /** @description 蛋白質範圍 */
+            protein?: components["schemas"]["MacroRange"] | null;
+        };
+        /**
          * NutritionOptionItem
          * @description 單一選項：value 為存入資料庫與 API 傳遞的代碼，label 為中文顯示名稱。
          */
@@ -11982,6 +12532,38 @@ export interface components {
              * @description 該頁的資料列表
              */
             items: components["schemas"]["AccountSyncRead"][];
+            /**
+             * Page
+             * @description 當前頁碼
+             * @example 1
+             */
+            page: number;
+            /**
+             * Per Page
+             * @description 每頁顯示筆數
+             * @example 20
+             */
+            per_page: number;
+            /**
+             * Total
+             * @description 符合條件的總筆數
+             * @example 100
+             */
+            total: number;
+            /**
+             * Total Pages
+             * @description 總頁數
+             * @example 5
+             */
+            total_pages: number;
+        };
+        /** PageData[BlocklistItemRead] */
+        PageData_BlocklistItemRead_: {
+            /**
+             * Items
+             * @description 該頁的資料列表
+             */
+            items: components["schemas"]["BlocklistItemRead"][];
             /**
              * Page
              * @description 當前頁碼
@@ -13307,6 +13889,32 @@ export interface components {
              */
             result: boolean;
         };
+        /** PageResponseSchema[BlocklistItemRead] */
+        PageResponseSchema_BlocklistItemRead_: {
+            /**
+             * Code
+             * @description 業務狀態碼 (例如: USER_NOT_FOUND)
+             * @default SUCCESS
+             */
+            code: string;
+            /** @description 實際資料內容 (可能是物件、列表或 Null) */
+            data?: components["schemas"]["PageData_BlocklistItemRead_"] | null;
+            /**
+             * Message
+             * @description 對開發者友善的除錯訊息
+             * @default Success
+             * @example Success
+             * @example 找不到資源
+             */
+            message: string;
+            /**
+             * Result
+             * @description 執行結果狀態
+             * @default true
+             * @example true
+             */
+            result: boolean;
+        };
         /** PageResponseSchema[BodyMetricRead] */
         PageResponseSchema_BodyMetricRead_: {
             /**
@@ -14498,6 +15106,162 @@ export interface components {
             user_agent: string | null;
         };
         /**
+         * RecommendationBundle
+         * @description [回應] Recommendation Bundle：保證落在所有營養素範圍內的一組搭配
+         */
+        RecommendationBundle: {
+            /**
+             * Items
+             * @description 依 Slot 順序排列的食物卡
+             */
+            items: components["schemas"]["RecommendationFoodCard"][];
+            /**
+             * Template Index
+             * @description 對應請求 templates 的索引（從 0 起算）
+             */
+            template_index: number;
+            /** @description 整組搭配的整包營養素加總 */
+            totals: components["schemas"]["NutrientAmounts"];
+        };
+        /**
+         * RecommendationFilters
+         * @description [請求] 候選食物篩選；各清單最多 10 個，空陣列代表不篩選
+         */
+        RecommendationFilters: {
+            /**
+             * Category Ids
+             * @description 只推薦這些食物分類
+             */
+            category_ids?: number[];
+            /**
+             * Channels
+             * @description 只推薦這些通路類型的食物
+             */
+            channels?: components["schemas"]["VendorChannel"][];
+            /**
+             * Exclude Allergens
+             * @description 排除含這些過敏原的食物（可一次排除全部過敏原）；過敏原未知（null）的食物一律排除
+             */
+            exclude_allergens?: components["schemas"]["Allergen"][];
+            /**
+             * Exclude Category Ids
+             * @description 排除這些食物分類
+             */
+            exclude_category_ids?: number[];
+            /**
+             * Exclude Channels
+             * @description 排除這些通路類型的食物
+             */
+            exclude_channels?: components["schemas"]["VendorChannel"][];
+            /**
+             * Exclude Vendor Ids
+             * @description 排除這些廠商販售的食物
+             */
+            exclude_vendor_ids?: number[];
+            /**
+             * Vendor Ids
+             * @description 只推薦這些廠商販售的食物
+             */
+            vendor_ids?: number[];
+        };
+        /**
+         * RecommendationFoodCard
+         * @description [回應] 食物卡：自帶顯示資訊，前端不必再查食物 API
+         */
+        RecommendationFoodCard: {
+            /**
+             * Allergens
+             * @description 過敏原代碼；null=未知，空陣列=來源標示無過敏原
+             */
+            allergens: components["schemas"]["Allergen"][] | null;
+            /**
+             * Category Id
+             * @description 食物分類 ID
+             */
+            category_id: number | null;
+            /**
+             * Category Name
+             * @description 食物分類名稱
+             */
+            category_name: string | null;
+            /**
+             * Food Id
+             * @description 食物 ID
+             */
+            food_id: number;
+            /**
+             * Image Url
+             * @description 代表圖片網址
+             */
+            image_url: string | null;
+            /**
+             * Name
+             * @description 食物名稱
+             */
+            name: string;
+            /** @description 單包的整包營養素（Package Nutrition = 每份 × 總份數）；購買總量為其 × quantity */
+            package_nutrition: components["schemas"]["NutrientAmounts"];
+            /**
+             * Quantity
+             * @description 建議購買包數（Purchase Quantity）；Bundle 的 totals 已計入
+             */
+            quantity: number;
+            /**
+             * Serving Amount
+             * @description 每份數量
+             */
+            serving_amount: number;
+            /** @description 每份營養素，供只吃一部分時自行換算 */
+            serving_nutrition: components["schemas"]["NutrientAmounts"];
+            /**
+             * Serving Unit
+             * @description 份量單位
+             */
+            serving_unit: string;
+            /**
+             * Source Label
+             * @description 來源標示（廠商與品牌）
+             */
+            source_label: string | null;
+            /**
+             * Total Servings
+             * @description 包裝總份數（單包）
+             */
+            total_servings: number;
+        };
+        /**
+         * RecommendationPool
+         * @description [回應] Recommendation Pool：某個 Template 的某個 Slot 的候選食物（不要求單項達標）
+         */
+        RecommendationPool: {
+            /**
+             * Items
+             * @description 候選食物卡；已剔除單品就超過任一 max 者
+             */
+            items: components["schemas"]["RecommendationFoodCard"][];
+            /**
+             * Slot Index
+             * @description 對應該 Template slots 的索引（從 0 起算）
+             */
+            slot_index: number;
+            /**
+             * Template Index
+             * @description 對應請求 templates 的索引（從 0 起算）
+             */
+            template_index: number;
+        };
+        /**
+         * RecommendationSlot
+         * @description [請求] Bundle Template 的一個位置（Slot）；每組 Bundle 在此位置放一個食物
+         */
+        RecommendationSlot: {
+            /**
+             * Category Ids
+             * @description 此位置只從這些食物分類選（最多 10 個）；空陣列代表不限分類
+             */
+            category_ids?: number[];
+        };
+        /**
          * RelationshipDetailRead
          * @description 單一關係：附同意內容；不附任何 Workout Log。
          */
@@ -14699,6 +15463,32 @@ export interface components {
             code: string;
             /** @description 實際資料內容 (可能是物件、列表或 Null) */
             data?: components["schemas"]["AuthSessionRead"] | null;
+            /**
+             * Message
+             * @description 對開發者友善的除錯訊息
+             * @default Success
+             * @example Success
+             * @example 找不到資源
+             */
+            message: string;
+            /**
+             * Result
+             * @description 執行結果狀態
+             * @default true
+             * @example true
+             */
+            result: boolean;
+        };
+        /** ResponseSchema[BlocklistBatchResult] */
+        ResponseSchema_BlocklistBatchResult_: {
+            /**
+             * Code
+             * @description 業務狀態碼 (例如: USER_NOT_FOUND)
+             * @default SUCCESS
+             */
+            code: string;
+            /** @description 實際資料內容 (可能是物件、列表或 Null) */
+            data?: components["schemas"]["BlocklistBatchResult"] | null;
             /**
              * Message
              * @description 對開發者友善的除錯訊息
@@ -15323,6 +16113,32 @@ export interface components {
             code: string;
             /** @description 實際資料內容 (可能是物件、列表或 Null) */
             data?: components["schemas"]["FoodRead"] | null;
+            /**
+             * Message
+             * @description 對開發者友善的除錯訊息
+             * @default Success
+             * @example Success
+             * @example 找不到資源
+             */
+            message: string;
+            /**
+             * Result
+             * @description 執行結果狀態
+             * @default true
+             * @example true
+             */
+            result: boolean;
+        };
+        /** ResponseSchema[FoodRecommendationResult] */
+        ResponseSchema_FoodRecommendationResult_: {
+            /**
+             * Code
+             * @description 業務狀態碼 (例如: USER_NOT_FOUND)
+             * @default SUCCESS
+             */
+            code: string;
+            /** @description 實際資料內容 (可能是物件、列表或 Null) */
+            data?: components["schemas"]["FoodRecommendationResult"] | null;
             /**
              * Message
              * @description 對開發者友善的除錯訊息
@@ -17835,6 +18651,8 @@ export interface components {
         UserPreferences: {
             /** @description 飲食紀錄模組偏好 */
             diet_log: components["schemas"]["DietLogPreferences"] | null;
+            /** @description 食物推薦預設值 */
+            food_recommendation: components["schemas"]["FoodRecommendationPreferences"] | null;
             /** @description 筆記模組偏好 */
             note: components["schemas"]["NotePreferences"] | null;
             /**
@@ -17848,6 +18666,8 @@ export interface components {
         UserPreferencesPatch: {
             /** @description 飲食紀錄模組偏好（partial） */
             diet_log?: components["schemas"]["DietLogPreferencesPatch"];
+            /** @description 食物推薦預設值（partial） */
+            food_recommendation?: components["schemas"]["FoodRecommendationPreferencesPatch"];
             /** @description 筆記模組偏好（partial） */
             note?: components["schemas"]["NotePreferencesPatch"];
         };
@@ -18164,19 +18984,6 @@ export interface components {
              * @example 2
              */
             role_id?: number;
-        };
-        /** ValidationError */
-        ValidationError: {
-            /** Context */
-            ctx?: Record<string, never>;
-            /** Input */
-            input?: unknown;
-            /** Location */
-            loc: (string | number)[];
-            /** Message */
-            msg: string;
-            /** Error Type */
-            type: string;
         };
         /**
          * VendorChannel
@@ -18563,7 +19370,7 @@ export interface components {
              * Total Volume
              * @description 總訓練量 (kg × reps)，由已載入的組數即時計算
              */
-            readonly total_volume: string;
+            readonly total_volume: number;
             /**
              * Updated At
              * Format: date-time
@@ -18632,7 +19439,7 @@ export interface components {
              * Total Volume
              * @description 總訓練量 (kg × reps)，由已載入的組數即時計算
              */
-            readonly total_volume: string;
+            readonly total_volume: number;
             /**
              * Updated At
              * Format: date-time
@@ -18889,13 +19696,31 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description 資料格式錯誤 (Validation Error) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
             /** @description 測試信寄送次數超過限制 */
@@ -19398,13 +20223,31 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description 資料格式錯誤 (Validation Error) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
             /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
@@ -19546,13 +20389,31 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description 資料格式錯誤 (Validation Error) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
             /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
@@ -19622,13 +20483,31 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description 資料格式錯誤 (Validation Error) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
             /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
@@ -19709,13 +20588,31 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description 資料格式錯誤 (Validation Error) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
             /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
@@ -19967,13 +20864,31 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description 資料格式錯誤 (Validation Error) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
             /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
@@ -20875,13 +21790,31 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description 資料格式錯誤 (Validation Error) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
             /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
@@ -22657,13 +23590,31 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description 資料格式錯誤 (Validation Error) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
             /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
@@ -22749,13 +23700,31 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description 資料格式錯誤 (Validation Error) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
             /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
@@ -22841,13 +23810,31 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description 資料格式錯誤 (Validation Error) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
             /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
@@ -23108,13 +24095,31 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description 資料格式錯誤 (Validation Error) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
             /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
@@ -23847,15 +24852,6 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_dict_str__str__"];
                 };
             };
-            /** @description 只帶 access_token、缺少 refresh_token 時無法安全登出 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ResponseSchema_Any_"];
-                };
-            };
             /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
             500: {
                 headers: {
@@ -23907,6 +24903,22 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 換發請求過於頻繁（每 IP 每分鐘 30 次） */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RATE_LIMIT_EXCEEDED",
+                     *       "message": "請求過於頻繁，請稍後再試",
+                     *       "result": false
+                     *     }
+                     */
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
@@ -24439,7 +25451,7 @@ export interface operations {
             query: {
                 start_date: string;
                 end_date: string;
-                target_weight_kg?: number | string | null;
+                target_weight_kg?: (number | string) | null;
             };
             header?: never;
             path?: never;
@@ -29747,13 +30759,31 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description 資料格式錯誤 (Validation Error) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
             /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
@@ -29942,13 +30972,31 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description 資料格式錯誤 (Validation Error) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
             /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
@@ -30032,13 +31080,31 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description 資料格式錯誤 (Validation Error) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
             /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
@@ -30491,13 +31557,31 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description 資料格式錯誤 (Validation Error) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
             /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
@@ -30854,13 +31938,31 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description 資料格式錯誤 (Validation Error) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
             /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
@@ -38020,6 +39122,705 @@ export interface operations {
             };
         };
     };
+    recommend_food_v1_food_recommendations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FoodRecommendationRequest"];
+            };
+        };
+        responses: {
+            /** @description 食物推薦結果 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "SUCCESS",
+                     *       "data": {
+                     *         "bundles": [
+                     *           {
+                     *             "items": [
+                     *               {
+                     *                 "food_id": 1,
+                     *                 "name": "鮪魚飯糰",
+                     *                 "package_nutrition": {
+                     *                   "calories": 180,
+                     *                   "carbohydrates": 32,
+                     *                   "fat": 3.2,
+                     *                   "protein": 6.5
+                     *                 },
+                     *                 "quantity": 1,
+                     *                 "serving_amount": 120,
+                     *                 "serving_nutrition": {
+                     *                   "calories": 180,
+                     *                   "carbohydrates": 32,
+                     *                   "fat": 3.2,
+                     *                   "protein": 6.5
+                     *                 },
+                     *                 "serving_unit": "g",
+                     *                 "source_label": "全家｜全家",
+                     *                 "total_servings": 1
+                     *               }
+                     *             ],
+                     *             "template_index": 0,
+                     *             "totals": {
+                     *               "calories": 180,
+                     *               "carbohydrates": 32,
+                     *               "fat": 3.2,
+                     *               "protein": 6.5
+                     *             }
+                     *           }
+                     *         ],
+                     *         "pools": [
+                     *           {
+                     *             "items": [
+                     *               {
+                     *                 "food_id": 1,
+                     *                 "name": "鮪魚飯糰",
+                     *                 "package_nutrition": {
+                     *                   "calories": 180,
+                     *                   "carbohydrates": 32,
+                     *                   "fat": 3.2,
+                     *                   "protein": 6.5
+                     *                 },
+                     *                 "quantity": 1,
+                     *                 "serving_amount": 120,
+                     *                 "serving_nutrition": {
+                     *                   "calories": 180,
+                     *                   "carbohydrates": 32,
+                     *                   "fat": 3.2,
+                     *                   "protein": 6.5
+                     *                 },
+                     *                 "serving_unit": "g",
+                     *                 "source_label": "全家｜全家",
+                     *                 "total_servings": 1
+                     *               }
+                     *             ],
+                     *             "slot_index": 0,
+                     *             "template_index": 0
+                     *           }
+                     *         ],
+                     *         "seed": 1234567,
+                     *         "warnings": []
+                     *       },
+                     *       "message": "Success",
+                     *       "result": true
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_FoodRecommendationResult_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 呼叫次數超過限制 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RATE_LIMIT_EXCEEDED",
+                     *       "message": "請求過於頻繁，請稍後再試",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    list_blocklist_v1_food_recommendations_blocklist_get: {
+        parameters: {
+            query?: {
+                page?: number;
+                per_page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageResponseSchema_BlocklistItemRead_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    add_to_blocklist_v1_food_recommendations_blocklist_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BlocklistAddRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_bool_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 找不到可加入黑名單的食物 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RES_NOT_FOUND",
+                     *       "message": "資源不存在",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    add_many_to_blocklist_v1_food_recommendations_blocklist_batch_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BlocklistBatchRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_BlocklistBatchResult_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 清單中有找不到可加入黑名單的食物 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RES_NOT_FOUND",
+                     *       "message": "資源不存在",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    remove_many_from_blocklist_v1_food_recommendations_blocklist_batch_remove_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BlocklistBatchRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_BlocklistBatchResult_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    remove_from_blocklist_v1_food_recommendations_blocklist__food_item_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                food_item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_bool_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 此食物不在推薦黑名單內 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RES_NOT_FOUND",
+                     *       "message": "資源不存在",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
     list_food_vendors_v1_food_vendors__get: {
         parameters: {
             query?: never;
@@ -38758,13 +40559,31 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description 資料格式錯誤 (Validation Error) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
             /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
@@ -38827,13 +40646,31 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description 資料格式錯誤 (Validation Error) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
             /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
@@ -38888,13 +40725,31 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description 資料格式錯誤 (Validation Error) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
             /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
@@ -38955,13 +40810,31 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description 資料格式錯誤 (Validation Error) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
             /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
@@ -39035,13 +40908,31 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description 資料格式錯誤 (Validation Error) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
             /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
@@ -39151,13 +41042,31 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description 資料格式錯誤 (Validation Error) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
             /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
@@ -39212,13 +41121,31 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description 資料格式錯誤 (Validation Error) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
             /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
@@ -39279,13 +41206,31 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description 資料格式錯誤 (Validation Error) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
             /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
@@ -39350,13 +41295,31 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description 資料格式錯誤 (Validation Error) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
             /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */

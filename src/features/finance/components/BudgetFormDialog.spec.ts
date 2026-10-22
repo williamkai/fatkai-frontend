@@ -17,6 +17,7 @@ import {
 import { createFinanceBudget, createFinanceCategory } from '../test/fixtures'
 import type { CreateBudgetData } from '../types'
 import BudgetFormDialog from './BudgetFormDialog.vue'
+import { expectMaxLengthRule } from '../test/maxLengthAssert'
 
 const parentCategory = createFinanceCategory({ id: 3, name: '餐飲' })
 const childCategory = createFinanceCategory({ id: 4, name: '早餐', parent_id: 3 })
@@ -190,5 +191,9 @@ describe('BudgetFormDialog', () => {
       }),
       budget.id,
     ])
+  })
+
+  it('C-X03-1：名稱 100 字上限（對齊後端 budget_schema）', () => {
+    expectMaxLengthRule(mountDialog(), 'name', 100)
   })
 })

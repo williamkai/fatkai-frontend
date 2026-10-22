@@ -3,7 +3,7 @@ import { readProfileSnapshot } from '@/offline/storage/profileSnapshotCache'
 import { useModuleSyncMode } from '@/offline/mode/useModuleSyncMode'
 import { showUnexpectedErrorToast } from '@/core/ui/appErrorFeedback'
 import { SystemModuleCode } from '@/core/types'
-import { addDaysToYmd, formatDateLocal } from '@/core/utils/date'
+import { addDaysToYmd, todayTpeYmd } from '@/core/utils/date'
 import { useAuthStore } from '@/stores/auth'
 import { analyticsAPI } from '../api'
 import { computeWeightTrend, type WeightTrendProfileSnapshot } from '../offline/weightTrendCompute'
@@ -32,7 +32,7 @@ export interface UseAnalyticsWeightTrendReturn {
 }
 
 function buildDefaultFilters(days = WEIGHT_TREND_DEFAULT_DAYS): WeightTrendFilters {
-  const endDate = formatDateLocal()
+  const endDate = todayTpeYmd()
   return { startDate: addDaysToYmd(endDate, -(days - 1)), endDate }
 }
 

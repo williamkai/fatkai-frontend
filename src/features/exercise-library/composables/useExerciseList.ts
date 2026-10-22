@@ -19,6 +19,7 @@ export interface UseExerciseListOptions {
 
 export interface UseExerciseListReturn {
   isLoading: Ref<boolean>
+  loadError: Ref<boolean>
   exerciseList: Ref<ExerciseItem[]>
   totalItems: Ref<number>
   queryParams: ExerciseQueryParams
@@ -48,6 +49,7 @@ export function useExerciseList(options?: UseExerciseListOptions): UseExerciseLi
     changePage,
     handleDelete: baseDelete,
     isLoading,
+    loadError,
   } = useBaseList<ExerciseItem, ExerciseQueryParams>(exerciseAPI, {
     page: 1,
     per_page: 12,
@@ -136,6 +138,7 @@ export function useExerciseList(options?: UseExerciseListOptions): UseExerciseLi
 
   return {
     isLoading,
+    loadError,
     exerciseList,
     totalItems,
     queryParams,

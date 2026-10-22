@@ -44,6 +44,7 @@ export const GUIDE_MODULE_ICONS: Record<SystemModuleCode, string> = {
   [SystemModuleCode.DATE_INVITE]: '/images/date/date.png',
   [SystemModuleCode.IMAGE_TOON]: '/images/Image-conversion/changer.png',
   [SystemModuleCode.FITNESS_COACHING]: '/images/workout-log/WorkoutLog.png',
+  [SystemModuleCode.FOOD_RECOMMENDATION]: '/images/library/healthy-food.png',
 }
 
 /**

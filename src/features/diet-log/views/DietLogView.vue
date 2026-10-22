@@ -26,6 +26,7 @@ const {
   basket,
   isBasketFull,
   basketTotalCalories,
+  basketComparison,
   isBasketExpanded,
   isSubmitting,
   showFormDialog,
@@ -43,8 +44,17 @@ const {
 } = useDietLogManagerFlow({
   createBatchLog,
   recordDate: selectedDate,
+  dashboard,
   onSuccess: fetchDietData,
 })
+
+const { canRecommend } = useFoodRecommendationEntry()
+const isRecommendVisible = ref(false)
+const recommendMealType = ref<MealType>(MEAL_TYPE.BREAKFAST)
+const openRecommend = (mealType: MealType): void => {
+  recommendMealType.value = mealType
+  isRecommendVisible.value = true
+}
 
 const MEAL_ORDER: MealType[] = [
   MEAL_TYPE.BREAKFAST,
@@ -113,11 +123,24 @@ const handleUpdate = async (id: number, servingCount: number) => {
         :icon="MEAL_UI[group.meal_type].icon"
         :color="MEAL_UI[group.meal_type].color"
         :loading="loading"
+        :can-recommend="canRecommend"
         @add="openAddDialog(group.meal_type as MealType)"
+        @recommend="openRecommend(group.meal_type as MealType)"
         @delete="deleteLog"
         @update="handleUpdate"
       />
     </div>
+
+    <FoodRecommendationDrawer
+      v-if="canRecommend"
+      v-model:visible="isRecommendVisible"
+      :meal-type="recommendMealType"
+      :meal-label="MEAL_TYPE_LABEL[recommendMealType]"
+      :record-date="selectedDate"
+      :dashboard="dashboard"
+      :create-batch-log="createBatchLog"
+      @saved="fetchDietData"
+    />
 
     <DietLogManager
       v-model:visible="isManagerVisible"
@@ -131,6 +154,7 @@ const handleUpdate = async (id: number, servingCount: number) => {
       :basket="basket"
       :is-basket-full="isBasketFull"
       :basket-total-calories="basketTotalCalories"
+      :basket-comparison="basketComparison"
       :is-submitting="isSubmitting"
       :is-form-submitting="isFormSubmitting"
       :can-attach-food-image="canAttachFoodImage"

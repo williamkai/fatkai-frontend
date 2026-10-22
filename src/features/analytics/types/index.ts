@@ -1,5 +1,5 @@
 import type { components } from '@/core/types/generated/openapi'
-import type { BodyGoalType } from '@/features/user/types'
+import type { BodyGoalType } from '@/features/body-metric/types'
 
 export interface AnalyticsExerciseOption {
   id: number

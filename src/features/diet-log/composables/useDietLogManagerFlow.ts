@@ -1,12 +1,21 @@
 import type { ComputedRef, Ref } from 'vue'
 
 import type { FoodItem, FoodQueryParams, CreateFoodData } from '@/features/food-library/types'
-import type { BasketItem, BatchCreateDietLogData, MealType } from '../types'
+import type {
+  BasketComparisonRow,
+  BasketItem,
+  BatchCreateDietLogData,
+  DailyDietDashboard,
+  MealType,
+} from '../types'
+import { buildBasketComparison } from '../utils/basketComparison'
 import { useDietBasket } from './useDietBasket'
 
 export interface UseDietLogManagerFlowOptions {
   createBatchLog: (data: BatchCreateDietLogData) => Promise<boolean>
   recordDate: Ref<string>
+  /** 所選日期的 dashboard，供購物籃對照目標；沒有資料時不顯示對照 */
+  dashboard: Ref<DailyDietDashboard | null>
   onSuccess: () => void | Promise<void>
 }
 
@@ -24,6 +33,8 @@ export interface UseDietLogManagerFlowReturn {
   basket: Ref<BasketItem[]>
   isBasketFull: ComputedRef<boolean>
   basketTotalCalories: ComputedRef<number>
+  /** 已吃 + 購物籃 vs 當日目標；沒有目標資料為 null */
+  basketComparison: ComputedRef<BasketComparisonRow[] | null>
   isBasketExpanded: Ref<boolean>
   isSubmitting: Ref<boolean>
   showFormDialog: Ref<boolean>
@@ -45,7 +56,7 @@ export interface UseDietLogManagerFlowReturn {
 export function useDietLogManagerFlow(
   options: UseDietLogManagerFlowOptions,
 ): UseDietLogManagerFlowReturn {
-  const { createBatchLog, recordDate, onSuccess } = options
+  const { createBatchLog, recordDate, dashboard, onSuccess } = options
 
   const isManagerVisible = ref(false)
   const activeMealType = ref<MealType>('breakfast')
@@ -77,7 +88,11 @@ export function useDietLogManagerFlow(
     updateBasketServing,
     clearBasket,
     basketTotalCalories,
+    basketTotals,
   } = useDietBasket()
+  const basketComparison = computed(() =>
+    buildBasketComparison(basketTotals.value, dashboard.value?.nutrition_target_comparison),
+  )
   const { dietSearchKeywords, ensureLoaded } = useUserPreferences()
 
   const isBasketExpanded = ref(true)
@@ -203,6 +218,7 @@ export function useDietLogManagerFlow(
     basket,
     isBasketFull,
     basketTotalCalories,
+    basketComparison,
     isBasketExpanded,
     isSubmitting,
     showFormDialog,

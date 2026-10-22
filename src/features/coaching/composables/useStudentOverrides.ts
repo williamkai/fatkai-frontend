@@ -16,6 +16,8 @@ import {
 
 export interface UseStudentOverridesReturn {
   isLoading: Ref<boolean>
+  loadError: Ref<boolean>
+  fetchData: () => Promise<void>
   list: Ref<OverrideSummary[]>
   total: Ref<number>
   queryParams: OverrideQueryParams
@@ -39,7 +41,7 @@ export interface UseStudentOverridesReturn {
  * 日期、備註由教練說明為何指定日期安排，學員端會顯示。
  */
 export function useStudentOverrides(relationshipId: number): UseStudentOverridesReturn {
-  const { isLoading, list, total, queryParams, fetchData, changePage } = useBaseList<
+  const { isLoading, loadError, list, total, queryParams, fetchData, changePage } = useBaseList<
     OverrideSummary,
     OverrideQueryParams
   >(
@@ -162,6 +164,8 @@ export function useStudentOverrides(relationshipId: number): UseStudentOverrides
 
   return {
     isLoading,
+    loadError,
+    fetchData,
     list,
     total,
     queryParams,

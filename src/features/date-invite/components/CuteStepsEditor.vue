@@ -94,6 +94,7 @@ function moveDeclineStep(index: number, offset: -1 | 1): void {
                 size="small"
                 circle
                 :disabled="index === 0"
+                :aria-label="`第 ${index + 1} 步上移`"
                 @click="moveMainStep(index, -1)"
               >
                 <el-icon><i-ep-arrow-up /></el-icon>
@@ -102,6 +103,7 @@ function moveDeclineStep(index: number, offset: -1 | 1): void {
                 size="small"
                 circle
                 :disabled="index === mainSteps.length - 1"
+                :aria-label="`第 ${index + 1} 步下移`"
                 @click="moveMainStep(index, 1)"
               >
                 <el-icon><i-ep-arrow-down /></el-icon>
@@ -112,6 +114,7 @@ function moveDeclineStep(index: number, offset: -1 | 1): void {
                 type="danger"
                 plain
                 :disabled="mainSteps.length <= 1"
+                :aria-label="`刪除第 ${index + 1} 步`"
                 @click="removeMainStep(index)"
               >
                 <el-icon><i-ep-delete /></el-icon>
@@ -181,6 +184,7 @@ function moveDeclineStep(index: number, offset: -1 | 1): void {
                 size="small"
                 circle
                 :disabled="index === 0"
+                :aria-label="`挽留第 ${index + 1} 次上移`"
                 @click="moveDeclineStep(index, -1)"
               >
                 <el-icon><i-ep-arrow-up /></el-icon>
@@ -189,11 +193,19 @@ function moveDeclineStep(index: number, offset: -1 | 1): void {
                 size="small"
                 circle
                 :disabled="index === declineSteps.length - 1"
+                :aria-label="`挽留第 ${index + 1} 次下移`"
                 @click="moveDeclineStep(index, 1)"
               >
                 <el-icon><i-ep-arrow-down /></el-icon>
               </el-button>
-              <el-button size="small" circle type="danger" plain @click="removeDeclineStep(index)">
+              <el-button
+                size="small"
+                circle
+                type="danger"
+                plain
+                :aria-label="`刪除挽留第 ${index + 1} 次`"
+                @click="removeDeclineStep(index)"
+              >
                 <el-icon><i-ep-delete /></el-icon>
               </el-button>
             </div>

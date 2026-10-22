@@ -4,8 +4,8 @@ import { offlineDb } from '@/offline/storage/db'
 import { useModuleSyncMode } from '@/offline/mode/useModuleSyncMode'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { SystemModuleCode } from '@/core/types'
-import { formatDateLocal } from '@/core/utils/date'
-import { computeDietAnalytics } from '@/features/diet-log/offline/analyticsCompute'
+import { todayTpeYmd } from '@/core/utils/date'
+import { computeDietAnalytics } from '../offline/dietAnalyticsCompute'
 import { analyticsAPI } from '../api'
 import type {
   DietAnalyticsDailyRow,
@@ -63,7 +63,7 @@ export function useAnalyticsDiet(): UseAnalyticsDietReturn {
 
   const filters = ref<DietAnalyticsFilters>({
     startDate: getYearStart(),
-    endDate: formatDateLocal(),
+    endDate: todayTpeYmd(),
   })
 
   /** 僅在 fetchData 成功後更新，與 API 回傳區間一致 */
@@ -180,7 +180,7 @@ export function useAnalyticsDiet(): UseAnalyticsDietReturn {
   const resetFilters = async () => {
     filters.value = {
       startDate: getYearStart(),
-      endDate: formatDateLocal(),
+      endDate: todayTpeYmd(),
     }
     await fetchData()
   }

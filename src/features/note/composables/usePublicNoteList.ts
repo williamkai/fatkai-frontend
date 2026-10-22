@@ -3,6 +3,7 @@ import type { NotePublicListRead, NotePublicQueryParams } from '../types'
 
 export interface UsePublicNoteListReturn {
   isLoading: Ref<boolean>
+  loadError: Ref<boolean>
   notes: Ref<NotePublicListRead[]>
   total: Ref<number>
   queryParams: NotePublicQueryParams
@@ -26,6 +27,7 @@ export function usePublicNoteList(options?: UsePublicNoteListOptions): UsePublic
     handleSearch,
     changePage,
     isLoading,
+    loadError,
   } = useBaseList<NotePublicListRead, NotePublicQueryParams>(
     { list: noteAPI.publicList },
     {
@@ -51,6 +53,7 @@ export function usePublicNoteList(options?: UsePublicNoteListOptions): UsePublic
 
   return {
     isLoading,
+    loadError,
     notes,
     total,
     queryParams,

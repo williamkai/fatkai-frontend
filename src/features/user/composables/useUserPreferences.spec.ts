@@ -185,6 +185,19 @@ describe('useUserPreferences', () => {
     await preferences.ensureLoaded()
 
     expect(preferences.isLoading.value).toBe(false)
+    expect(preferences.loadFailed.value).toBe(true)
     expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(error, '載入偏好設定失敗')
+  })
+
+  it('回應 result=false 時標記 loadFailed；之後成功載入會復原', async () => {
+    mocks.getMe.mockResolvedValueOnce({ result: false, data: null })
+    const preferences = useUserPreferences()
+
+    await preferences.ensureLoaded()
+    expect(preferences.loadFailed.value).toBe(true)
+
+    mocks.getMe.mockResolvedValueOnce({ result: true, data: createUserDetail() })
+    await preferences.ensureLoaded()
+    expect(preferences.loadFailed.value).toBe(false)
   })
 })

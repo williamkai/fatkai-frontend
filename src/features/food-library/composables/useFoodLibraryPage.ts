@@ -7,10 +7,7 @@
 import type { ComputedRef, Ref } from 'vue'
 
 import { SystemModuleCode } from '@/core/types'
-import {
-  isFoodReferencedLocally,
-  listUsedFoodServerIds,
-} from '@/features/diet-log/offline/mirrorRepository'
+import { isFoodReferencedLocally, listUsedFoodServerIds } from '@/offline/mirror/catalogReferences'
 import { getByClientUuid, removeByClientUuid, updateImageUrl } from '../offline/mirrorRepository'
 import { mirrorToFoodItem } from '../offline/mirrorToItem'
 import { matchesFoodFilters } from '../offline/foodFilters'
@@ -66,6 +63,7 @@ function toOfflineFoodFields(
 
 export interface UseFoodLibraryPageReturn {
   isLoading: Ref<boolean>
+  loadError: Ref<boolean>
   foodList: Ref<FoodItem[]>
   totalItems: Ref<number>
   queryParams: FoodQueryParams
@@ -144,6 +142,7 @@ export function useFoodLibraryPage(options?: UseFoodLibraryPageOptions): UseFood
       changePage: onlineList.changePage,
       handleDelete: onlineList.handleDelete,
       isLoading: onlineList.isLoading,
+      loadError: onlineList.loadError,
       showFormDialog: onlineList.showFormDialog,
       editingItem: onlineList.editingFood,
       isFormSubmitting: onlineList.isFormSubmitting,
@@ -199,6 +198,7 @@ export function useFoodLibraryPage(options?: UseFoodLibraryPageOptions): UseFood
 
   return {
     isLoading: page.isLoading,
+    loadError: page.loadError,
     foodList: page.list,
     totalItems: page.totalItems,
     queryParams: page.queryParams,

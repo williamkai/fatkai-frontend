@@ -35,6 +35,11 @@ export function roundHalfUp(value: number, places = 2): number {
   return Number(`${sign}${padded.slice(0, -places)}.${padded.slice(-places)}`)
 }
 
+/** 去除浮點雜訊（捨入到 10 位），供比較與最終 HALF_UP 捨入前使用（對照後端 Decimal 精確運算）。 */
+export function cleanFloat(value: number): number {
+  return roundHalfUp(value, 10)
+}
+
 /** number 的最短十進位表示轉成整數係數與小數位數，含科學記號。 */
 function decimalParts(value: number): { digits: bigint; places: number } {
   const [coefficient = '0', exponent = '0'] = Math.abs(value).toString().split('e')

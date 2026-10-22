@@ -6,6 +6,7 @@ import type { InvitationStatus } from '../types'
 
 const {
   isLoading,
+  loadError,
   isCreating,
   list,
   total,
@@ -89,7 +90,8 @@ const handleCreate = async (): Promise<void> => {
         </button>
       </div>
 
-      <div v-if="list.length > 0" class="grid gap-4 sm:grid-cols-2" v-loading="isLoading">
+      <BaseLoadError v-if="!isLoading && loadError" @retry="fetchData" />
+      <div v-else-if="list.length > 0" class="grid gap-4 sm:grid-cols-2" v-loading="isLoading">
         <BaseCard v-for="item in list" :key="item.id" data-test="invitation-row" class="space-y-3">
           <div class="flex items-center justify-between gap-2">
             <h4 class="font-bold dark:text-white">學員邀請 #{{ item.id }}</h4>

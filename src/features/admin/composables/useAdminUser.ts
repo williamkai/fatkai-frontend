@@ -23,6 +23,7 @@ export interface AdminUserEditForm {
 
 export interface UseAdminUserReturn {
   isLoading: Ref<boolean>
+  loadError: Ref<boolean>
   isSaving: Ref<boolean>
   userList: Ref<AdminUserItem[]>
   totalItems: Ref<number>
@@ -52,6 +53,7 @@ export function useAdminUser(): UseAdminUserReturn {
 
   const {
     isLoading,
+    loadError,
     list: userList,
     total: totalItems,
     queryParams,
@@ -187,6 +189,7 @@ export function useAdminUser(): UseAdminUserReturn {
 
   return {
     isLoading,
+    loadError,
     isSaving,
     userList,
     totalItems,

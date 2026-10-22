@@ -28,6 +28,7 @@ const mocks = vi.hoisted(() => {
     createHead: vi.fn(() => head),
     createPinia: vi.fn(() => pinia),
     error: vi.fn(),
+    unsubscribeBrowserPushOnly: vi.fn(() => Promise.resolve()),
     getMe: vi.fn(),
     head,
     persistedstate: Symbol('persistedstate'),
@@ -67,6 +68,9 @@ vi.mock('./App.vue', () => ({ default: { name: 'AppStub' } }))
 vi.mock('./router', () => ({ default: mocks.router }))
 vi.mock('@/core/http/request', () => ({
   default: { setAuthHandlers: mocks.setAuthHandlers },
+}))
+vi.mock('@/features/notification/composables/browserPushUnsubscribe', () => ({
+  unsubscribeBrowserPushOnly: mocks.unsubscribeBrowserPushOnly,
 }))
 vi.mock('@/features/user/api', () => ({
   userAPI: { getMe: mocks.getMe },
@@ -198,17 +202,51 @@ describe('application bootstrap', () => {
     warn.mockRestore()
   })
 
-  it('auth handlers 更新使用者、顯示憑證錯誤並在認證失敗清除 session', async () => {
+  it('auth handlers 更新使用者並在認證失敗清除 session', async () => {
     await importMainAndWaitForMount()
     const handlers = mocks.authHandlers
     expect(handlers).not.toBeNull()
 
     handlers?.onRefreshSuccess?.({ user })
-    handlers?.onTokenInvalid?.()
     handlers?.onAuthFail?.()
 
     expect(mocks.authStore.refreshSuccess).toHaveBeenCalledWith(user)
-    expect(mocks.error).toHaveBeenCalledWith('憑證無效，請重新登入')
     expect(mocks.authStore.logout).toHaveBeenCalledTimes(1)
+  })
+
+  it('被動登出先取消瀏覽器端推播訂閱再導向 /login?expired=1', async () => {
+    const location = { href: '' }
+    vi.stubGlobal('location', location)
+    await importMainAndWaitForMount()
+
+    await mocks.authHandlers?.onAuthFail?.()
+
+    expect(mocks.unsubscribeBrowserPushOnly).toHaveBeenCalledTimes(1)
+    expect(mocks.authStore.logout.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.unsubscribeBrowserPushOnly.mock.invocationCallOrder[0]!,
+    )
+    expect(location.href).toBe('/login?expired=1')
+    vi.unstubAllGlobals()
+  })
+
+  it('L2：logout 或取消訂閱拋錯時仍一定導向 /login?expired=1', async () => {
+    const location = { href: '' }
+    vi.stubGlobal('location', location)
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    await importMainAndWaitForMount()
+
+    mocks.authStore.logout.mockImplementationOnce(() => {
+      throw new Error('logout boom')
+    })
+    await mocks.authHandlers?.onAuthFail?.()
+    expect(location.href).toBe('/login?expired=1')
+
+    location.href = ''
+    mocks.unsubscribeBrowserPushOnly.mockRejectedValueOnce(new Error('unsub boom'))
+    await mocks.authHandlers?.onAuthFail?.()
+    expect(location.href).toBe('/login?expired=1')
+
+    warn.mockRestore()
+    vi.unstubAllGlobals()
   })
 })

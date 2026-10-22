@@ -1,10 +1,16 @@
 /**
- * 日期／時間字串工具（本地時區），供紀錄表單、顯示格式等使用。
+ * 日期／時間工具。專案日期規則（與後端 `app/utils/date_utils.py` 一致）：
+ * - 曆日（record_date、「今天」、區間起訖、預算週期）一律是台北（Asia/Taipei）曆日，不看裝置時區。
+ * - 時間點（`timestamptz`）以 UTC ISO 傳輸；顯示時換成台北鐘面（`formatUtcIsoToTpe*`）。
+ * - 使用者輸入的「日期＋時間」視為台北鐘面，以 `encodeTpeYmdAndTimeToApiIsoUtc` 轉 UTC。
+ * - 禁止用裝置時區取得「現在」的曆日或鐘面（`new Date().getDate()`、`toLocale*String()` 等）。
+ *   需要「現在」請用 `todayTpeYmd()`、`nowTpeHm()`。
  */
 /**
- * 取得本地日期的 YYYY-MM-DD 字串
+ * 把「以 y/m/d 建構的 Date」（日曆元件值、曆日運算的載體）格式化為 YYYY-MM-DD。
+ * 只用於曆日運算；不可傳入 `new Date()` 當作「今天」（請用 `todayTpeYmd()`），所以不提供預設值。
  */
-export const formatDateLocal = (date: Date = new Date()): string => {
+export const formatDateLocal = (date: Date): string => {
   const year = date.getFullYear()
   const month = String(date.getMonth() + 1).padStart(2, '0')
   const day = String(date.getDate()).padStart(2, '0')
@@ -12,16 +18,7 @@ export const formatDateLocal = (date: Date = new Date()): string => {
 }
 
 /**
- * 取得本地時間的 HH:MM 字串
- */
-export const formatTimeLocal = (date: Date = new Date()): string => {
-  const hours = String(date.getHours()).padStart(2, '0')
-  const minutes = String(date.getMinutes()).padStart(2, '0')
-  return `${hours}:${minutes}`
-}
-
-/**
- * 將本地瞬時編為 RFC 3339 UTC（`...Z`），供 API body（如 `timestamptz`）使用。
+ * 將時間點（瞬時）編為 RFC 3339 UTC（`...Z`），供 API body（如 `timestamptz`）使用。
  */
 export const encodeDateToApiIsoUtc = (date: Date): string => {
   return date.toISOString()
@@ -38,24 +35,8 @@ export const parseUtcIsoToDate = (iso: string): Date | null => {
 }
 
 /**
- * 將 UTC ISO 瞬時格式化為使用者本地的 YYYY-MM-DD（列表／行事曆分組用）。
- */
-export const formatUtcIsoToLocalYmd = (iso: string): string => {
-  const d = parseUtcIsoToDate(iso)
-  return d ? formatDateLocal(d) : ''
-}
-
-/**
- * 將 UTC ISO 瞬時格式化為使用者本地的 HH:mm。
- */
-export const formatUtcIsoToLocalHm = (iso: string): string => {
-  const d = parseUtcIsoToDate(iso)
-  return d ? formatTimeLocal(d) : ''
-}
-
-/**
  * 將 UTC ISO 瞬時格式化為 Asia/Taipei 曆日 YYYY-MM-DD（跟後端 `timestamptz_to_tpe_calendar_date`
- * 同語意，用於飲食/健身儀表板本地分組與比對，與 `formatUtcIsoToLocalYmd` 的裝置本地時區不同）。
+ * 同語意，用於飲食/健身儀表板本地分組與比對，與 `formatUtcIsoToTpeYmd` 的裝置本地時區不同）。
  * Taipei 固定 UTC+8、無 DST，位移 8 小時後讀 UTC 曆面即可，不需要時區函式庫。
  */
 export const toTpeCalendarDateYmd = (iso: string): string => {
@@ -72,6 +53,9 @@ export const toTpeCalendarDateYmd = (iso: string): string => {
 /** 目前的 Asia/Taipei 曆日 YYYY-MM-DD；「今天」的判斷與後端一致，不受裝置時區影響。 */
 export const todayTpeYmd = (): string => toTpeCalendarDateYmd(new Date().toISOString())
 
+/** 日期選擇器 `disabled-date` 用：晚於台北今天的曆日（與後端生日不得為未來一致）。 */
+export const isAfterTpeToday = (day: Date): boolean => formatDateLocal(day) > todayTpeYmd()
+
 /** UTC ISO 瞬時以台北鐘面顯示，保留秒數供訓練編輯。 */
 export function formatUtcIsoToTpeHms(iso: string): string {
   const date = parseUtcIsoToDate(iso)
@@ -80,6 +64,40 @@ export function formatUtcIsoToTpeHms(iso: string): string {
   return [shifted.getUTCHours(), shifted.getUTCMinutes(), shifted.getUTCSeconds()]
     .map((value: number): string => String(value).padStart(2, '0'))
     .join(':')
+}
+
+/** UTC ISO 瞬時以台北鐘面顯示 HH:mm。 */
+export function formatUtcIsoToTpeHm(iso: string): string {
+  const hms = formatUtcIsoToTpeHms(iso)
+  return hms ? hms.slice(0, 5) : ''
+}
+
+/** UTC ISO 瞬時換成台北曆日 YYYY-MM-DD（顯示用，語意同 `toTpeCalendarDateYmd`）。 */
+export const formatUtcIsoToTpeYmd = (iso: string): string => toTpeCalendarDateYmd(iso)
+
+/** UTC ISO 瞬時以台北時間顯示 `YYYY-MM-DD HH:mm`；無效值回傳空字串。 */
+export function formatUtcIsoToTpeDateTime(iso: string): string {
+  const ymd = formatUtcIsoToTpeYmd(iso)
+  return ymd ? `${ymd} ${formatUtcIsoToTpeHm(iso)}` : ''
+}
+
+/** 目前台北鐘面 HH:mm，與 `todayTpeYmd()` 搭配作為「現在」的預設日期時間。 */
+export const nowTpeHm = (): string => formatUtcIsoToTpeHm(new Date().toISOString())
+
+/**
+ * 把台北鐘面的現在（或指定瞬時）轉成「以本地欄位表示同一鐘面」的 Date，
+ * 供只能用 Date 運算的曆日計算使用（例如生日距今天數）；此 Date 的 getTime() 不是真實瞬時。
+ */
+export function tpeWallClockAsLocalDate(ms: number = Date.now()): Date {
+  const shifted = new Date(ms + 8 * 60 * 60 * 1000)
+  return new Date(
+    shifted.getUTCFullYear(),
+    shifted.getUTCMonth(),
+    shifted.getUTCDate(),
+    shifted.getUTCHours(),
+    shifted.getUTCMinutes(),
+    shifted.getUTCSeconds(),
+  )
 }
 
 /** 台北曆日與鐘面轉成 UTC ISO；拒絕不存在的日期和時間。 */
@@ -92,54 +110,6 @@ export function encodeTpeYmdAndTimeToApiIsoUtc(dateYmd: string, timeHmOrHms: str
   const seconds = Number(match[3] ?? 0)
   if (hours > 23 || minutes > 59 || seconds > 59) throw new Error('無效的台北時間範圍')
   return new Date(dateMs + ((hours - 8) * 3600 + minutes * 60 + seconds) * 1000).toISOString()
-}
-
-/**
- * 以本地曆日 `YYYY-MM-DD` 與鐘面 `HH:mm` 或 `HH:mm:ss` 組成本地瞬時，再輸出為 UTC ISO 字串。
- * 使用曆元建構子，避免無時區字串在各引擎 `Date.parse` 行為不一致。
- */
-export const encodeLocalYmdAndTimeToApiIsoUtc = (dateYmd: string, timeHmOrHms: string): string => {
-  const [yStr, moStr, dStr] = dateYmd.split('-')
-  const y = Number.parseInt(yStr ?? '', 10)
-  const mo = Number.parseInt(moStr ?? '', 10)
-  const d = Number.parseInt(dStr ?? '', 10)
-  const trimmed = timeHmOrHms.trim()
-  const fullTime = trimmed.length === 5 ? `${trimmed}:00` : trimmed
-  const parts = fullTime.split(':')
-  const hStr = parts[0]
-  const mStr = parts[1]
-  const sStr = parts[2] ?? '0'
-  const h = Number.parseInt(hStr ?? '', 10)
-  const mi = Number.parseInt(mStr ?? '', 10)
-  const s = Number.parseInt(String(sStr).slice(0, 2), 10)
-  if (
-    Number.isNaN(y) ||
-    Number.isNaN(mo) ||
-    Number.isNaN(d) ||
-    Number.isNaN(h) ||
-    Number.isNaN(mi) ||
-    Number.isNaN(s)
-  ) {
-    throw new Error('無效的本地日期或時間格式')
-  }
-  if (mo < 1 || mo > 12) throw new Error(`無效的月份：${mo}`)
-  if (d < 1 || d > 31) throw new Error(`無效的日期：${d}`)
-  if (h < 0 || h > 23) throw new Error(`無效的小時：${h}`)
-  if (mi < 0 || mi > 59) throw new Error(`無效的分鐘：${mi}`)
-  if (s < 0 || s > 59) throw new Error(`無效的秒數：${s}`)
-  const local = new Date(y, mo - 1, d, h, mi, s)
-  if (
-    Number.isNaN(local.getTime()) ||
-    local.getFullYear() !== y ||
-    local.getMonth() !== mo - 1 ||
-    local.getDate() !== d ||
-    local.getHours() !== h ||
-    local.getMinutes() !== mi ||
-    local.getSeconds() !== s
-  ) {
-    throw new Error('無效的本地日期時間組合')
-  }
-  return local.toISOString()
 }
 
 /**
@@ -241,4 +211,19 @@ export const resolveManualEndDateYmd = (
   if (Number.isNaN(startMin) || Number.isNaN(endMin)) return sessionDateYmd
   if (endMin < startMin) return addDaysToYmd(sessionDateYmd, 1)
   return sessionDateYmd
+}
+
+/**
+ * 台北曆日 YYYY-MM-DD 的顯示標籤：今天／昨天，其餘為「M月D日 (週X)」。
+ * 「今天」以 Asia/Taipei 判斷，不受裝置時區影響（與後端、日誌頁其餘邏輯一致）。
+ */
+export const formatTpeYmdLabel = (ymd: string): string => {
+  const today = todayTpeYmd()
+  if (ymd === today) return '今天'
+  if (ymd === addDaysToYmd(today, -1)) return '昨天'
+  const [year, month, day] = ymd.split('-').map(Number)
+  const weekDay = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'][
+    new Date(year ?? 0, (month ?? 1) - 1, day ?? 1).getDay()
+  ]
+  return `${month}月${day}日 (${weekDay})`
 }

@@ -6,7 +6,7 @@ import { checkAndSyncAllModules } from '@/offline/sync/syncOrchestrator'
 import { SystemModuleCode } from '@/core/types'
 import { useLocalMirrorPreferenceStore } from '@/stores/localMirrorPreference'
 
-/** 只問這 4 個有本地優先讀寫機制的模組；FOOD_LIB/EXERCISE_LIB 目錄快取永遠背景同步，不獨立詢問 */
+/** 只問這 4 個有本地優先讀寫機制的模組；食物庫／動作庫沒有使用者同步開關，永遠背景同步（公開 Wiki 目錄快取），不獨立詢問 */
 const ASKED_MODULES: SystemModuleCode[] = [
   SystemModuleCode.BODY_METRIC,
   SystemModuleCode.DIET_LOG,

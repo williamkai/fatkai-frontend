@@ -13,6 +13,7 @@ const REVIEW_OPERATION_IN_PROGRESS_MSG = '目前有審核操作進行中，請�
 
 export interface UseAdminNoteReviewReturn {
   isLoading: Ref<boolean>
+  loadError: Ref<boolean>
   isReviewing: Ref<boolean>
   reviewingNoteId: Ref<number | null>
   list: Ref<AdminNoteListItem[]>
@@ -39,7 +40,7 @@ export function useAdminNoteReview(): UseAdminNoteReviewReturn {
   const detailGuard = useAsyncGuard()
   const reviewingNoteId = ref<number | null>(null)
 
-  const { isLoading, list, total, queryParams, fetchData, changePage } = useBaseList<
+  const { isLoading, loadError, list, total, queryParams, fetchData, changePage } = useBaseList<
     AdminNoteListItem,
     AdminNotePendingQueryParams
   >(adminNoteAPI, { page: 1, per_page: 20 })
@@ -125,6 +126,7 @@ export function useAdminNoteReview(): UseAdminNoteReviewReturn {
 
   return {
     isLoading,
+    loadError,
     isReviewing,
     reviewingNoteId,
     list,

@@ -1,7 +1,7 @@
 /**
  * 本地鏡像儲存偏好：裝置層級的全域設定（不是每個模組各自一個開關），修正 PWA 偵測誤判用。
  * `auto`（預設）：依 useIsPwaStandalone 偵測結果決定；`local`/`cloud` 是手動 override。
- * 見 docs/local-mirror-sync-design.md 的「manual override setting」決策。
+ * 見 docs/local-mirror-sync-design.md §一「讀取與寫入分流」。
  */
 export type LocalMirrorPreference = 'auto' | 'local' | 'cloud'
 

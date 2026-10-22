@@ -201,7 +201,6 @@ flowchart TB
 
 - **每筆 `clientUuid` 一把推送鎖**（`inFlightPushes`）：背景同步與使用者操作（例如把剛離線建立的項目拿去記飲食）可能同時對同一筆未推送草稿呼叫 `pushDraft`；後端雖有冪等，仍避免多打一次 API。
 - **`resolveServerId`**：飲食／訓練紀錄引用目錄項目時，若項目還沒有 `serverId` 就先推送它。斷線時**拋出「連不上伺服器」而不是回傳 `null`**（`null` 代表「真的解析不到」），呼叫端才能改存本機草稿而不是誤報找不到。
-- **`blockDependencyPushWhenSyncDisabled`**：只有動作庫開啟。因為建立動作會產生全站可見的公開項目，若動作庫同步開關是關的，為了解析訓練紀錄的依賴而推送草稿會被拒絕並拋 `CatalogSyncDisabledError`，不偷偷呼叫建立 API（M-030）。
 - **數字 id 的兩種來源**：畫面上的 `item.id` 在本機優先模式是 `localIdFromClientUuid` 產生的**負數合成 id**；正數才是真正的伺服器 id。`resolveByNumericId`／`resolveOnlineNumericId` 負責換回。
 - **非 PWA 分頁不執行目錄 pull**：`shouldUseOnlinePath = isPwaStandalone ∧ isOnline ∧ isSyncEnabled`，避免把伺服器資料寫進非 PWA 分頁的 Dexie（與 personal 紀錄的 `useMirrorSyncPwaGated` 不同：後者非 PWA 時 `shouldUseOnlinePath` 為 `true`，這裡為 `false`）。
 

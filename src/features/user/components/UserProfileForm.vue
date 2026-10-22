@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useResponsiveDatePickerPlacement } from '@/composables/useResponsiveDatePickerPlacement'
+import { isAfterTpeToday } from '@/core/utils/date'
 import {
   PROFILE_CALORIE_OFFSET_MIN,
   PROFILE_CALORIE_OFFSET_MAX,
@@ -66,6 +67,7 @@ const { calorieOffsetHint, targetWeightHint } = useDietGoalHints(() => profileFo
                 value-format="YYYY-MM-DD"
                 :clearable="true"
                 :editable="false"
+                :disabled-date="isAfterTpeToday"
                 :placement="pickerPlacement"
                 :teleported="true"
                 :popper-options="pickerPopperOptions"
@@ -151,8 +153,8 @@ const { calorieOffsetHint, targetWeightHint } = useDietGoalHints(() => profileFo
                 v-model="profileForm.carbs_ratio"
                 :min="0"
                 :max="100"
-                :step="0.1"
-                :precision="1"
+                :step="1"
+                :precision="0"
                 controls-position="right"
                 class="w-full!"
               />
@@ -162,8 +164,8 @@ const { calorieOffsetHint, targetWeightHint } = useDietGoalHints(() => profileFo
                 v-model="profileForm.protein_ratio"
                 :min="0"
                 :max="100"
-                :step="0.1"
-                :precision="1"
+                :step="1"
+                :precision="0"
                 controls-position="right"
                 class="w-full!"
               />
@@ -173,8 +175,8 @@ const { calorieOffsetHint, targetWeightHint } = useDietGoalHints(() => profileFo
                 v-model="profileForm.fat_ratio"
                 :min="0"
                 :max="100"
-                :step="0.1"
-                :precision="1"
+                :step="1"
+                :precision="0"
                 controls-position="right"
                 class="w-full!"
               />

@@ -14,6 +14,8 @@ const foodSortOptions: { label: string; value: AdminFoodSortBy }[] = [
 
 const {
   isLoading,
+  loadError,
+  fetchData,
   isUploading,
   isSyncing,
   foodList,
@@ -291,8 +293,9 @@ const handleSyncImages = async (id: number): Promise<void> => {
         </el-table-column>
       </el-table>
 
+      <BaseLoadError v-if="!isLoading && loadError" @retry="fetchData" />
       <BaseEmptyState
-        v-if="!isLoading && foodList.length === 0"
+        v-else-if="!isLoading && foodList.length === 0"
         title="沒有任何食物"
         description="目前沒有符合篩選條件的食物資料"
       />

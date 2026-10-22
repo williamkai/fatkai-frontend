@@ -98,6 +98,9 @@ function createBasketItem(overrides: Partial<BasketItem> = {}): BasketItem {
     name: '雞胸肉',
     brand: null,
     calories: 120,
+    protein: 20,
+    fat: 2,
+    carbohydrates: 3,
     unit: 'g',
     serving_count: 1.5,
     record_at: '2026-07-25T04:00:00Z',
@@ -177,6 +180,7 @@ function mountManager(
         captured = useDietLogManagerFlow({
           createBatchLog,
           recordDate: ref('2026-07-25'),
+          dashboard: ref(null),
           onSuccess,
         })
         return () => h('div')

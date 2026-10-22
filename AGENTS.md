@@ -27,9 +27,8 @@ Never duplicate shared rules in an adapter. Update `AGENTS.md` or the canonical 
 | Directory responsibilities, `core/` and `config/` file tables, Base component list, auth flow, change-impact table                                     | `README.md`                                                                                            |
 | Vite auto-import config                                                                                                                                | `vite.config.ts` header comment + `README.md` → "Vite Auto-Imports"                                    |
 | Domain language / ubiquitous language                                                                                                                  | `CONTEXT.md`                                                                                           |
-| PWA offline sync pilot (BodyMetricLog v0) — read before touching offline/local-storage/sync work                                                       | `docs/pwa-offline-sync-pilot.md`                                                                       |
-| Offline/local-first rollout status across all modules (what's wired to UI vs. data-layer only, per-module conflict handling, Finance Local-Only scope) | `docs/offline-sync-status.md`                                                                          |
-| Local Mirror sync design (supersedes v0's read-model/retention assumptions) — read before building the permanent local-mirror/pull-sync work           | `docs/local-mirror-sync-design.md` (+ Chinese working notes: `docs/local-mirror-sync-design.zh-TW.md`) |
+| Offline module scope, UI behavior, conflicts, and Finance Local-Only — read before offline/local-storage/sync changes | `docs/offline-sync-status.md` |
+| Local Mirror decisions, storage responsibilities, BMR calculation, and dependent pushes — read before changing mirror/pull-sync design | `docs/local-mirror-sync-design.md` |
 | Commit message SOP                                                                                                                                     | `docs/agent-playbooks/commit-message.md`                                                               |
 | Release SOP                                                                                                                                            | `docs/agent-playbooks/release.md`                                                                      |
 | Code review SOP                                                                                                                                        | `docs/agent-playbooks/review-process.md`                                                               |
@@ -276,6 +275,16 @@ let timer: ReturnType<typeof setInterval> | null = null
 function start() { timer = setInterval(() => { ... }, 1000) }
 onUnmounted(() => { if (timer) clearInterval(timer) })
 ```
+
+## Date & Time (Asia/Taipei everywhere)
+
+Matches the backend `app/utils/date_utils.py`. All calendar days are **Taipei** days, regardless of the user's device timezone (the user travels but wants Taiwan time).
+
+- Calendar day / "today" / range ends / default record date: `todayTpeYmd()`. Instant → calendar day: `toTpeCalendarDateYmd` / `formatUtcIsoToTpeYmd`.
+- Instants (`timestamptz`) travel as UTC ISO; show them in Taipei clock with `formatUtcIsoToTpeHm` / `formatUtcIsoToTpeDateTime`. "Now" clock: `nowTpeHm()`.
+- User-entered date + time is Taipei wall-clock: encode with `encodeTpeYmdAndTimeToApiIsoUtc`.
+- ❌ Never derive "today" or a clock from the device zone: `new Date().getDate()/getFullYear()`, `toLocale*String()` on instants, `formatDateLocal()` with no argument (it requires a Date and is only for calendar math on dates built from y/m/d, e.g. date-picker values).
+- Duration math and timers (`Date.now()` differences) are fine.
 
 ## Authentication & HTTP (applies to `auth/`, `core/http/`, `stores/auth*`)
 

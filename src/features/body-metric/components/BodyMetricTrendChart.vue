@@ -117,6 +117,7 @@ const chartOptions = computed<ApexOptions>(() => {
     </div>
 
     <BaseChart
+      aria-label="體態指標趨勢圖"
       :key="chartKey"
       type="line"
       height="280"

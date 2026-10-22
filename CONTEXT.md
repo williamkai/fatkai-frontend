@@ -72,6 +72,98 @@ percentage. The backend derives BMR, TDEE, and target calories.
 
 Avoid: weight record, body indicator, health metric.
 
+### Food Recommendation
+
+Terms shared with the backend (`fatkai-api` `CONTEXT.md`); reuse these names and do
+not invent synonyms.
+
+**Food Recommendation**
+
+A stateless, read-only request that answers "which vendor Food Items should I buy
+to land inside these Nutrient Ranges". It needs a connection and never writes to a
+Diet Log.
+
+Avoid: meal plan, suggestion.
+
+**Nutrient Range**
+
+An optional lower and/or upper bound, in absolute units, on one nutrient of a whole
+Recommendation Bundle. A nutrient without a range is unconstrained.
+
+Avoid: target, tolerance (those describe how the range was derived, not the range).
+
+**Range Mode**
+
+How the UI pre-fills one nutrient's Nutrient Range from the day's remaining amount:
+`達標` (both bounds around the remaining amount), `不超過` (upper bound only), or
+`不限制` (no range). The user can still edit the resulting bounds.
+
+Avoid: goal type, tolerance mode.
+
+**Bundle Template**
+
+An ordered list of up to three Slots describing the shape of one Recommendation
+Bundle, such as one item or a staple plus a beverage. A Slot may carry a Food
+Category filter.
+
+Avoid: meal structure, role.
+
+**Recommendation Bundle**
+
+One combination of Food Items, one per Slot, whose summed Package Nutrition
+satisfies every Nutrient Range.
+
+**Recommendation Pool**
+
+The candidates returned beside the Bundles, grouped by Slot, for the user to combine
+freely. A Pool item need not satisfy any range by itself.
+
+**Recommendation Blocklist**
+
+The user's own list of Public Food Items that Food Recommendation never returns to
+them, such as a chilled raw egg nobody treats as a convenience-store meal. The user
+marks foods "不再推薦這個" on recommendation cards and submits all marks in one batch,
+and manages the list on its own page (`/food-recommendation/blocklist`) where entries
+can also be removed one by one or in a batch. Foods can also be searched and added directly
+on a second page (`/food-recommendation/blocklist/add`). Leaving the recommendation drawer
+for the blocklist page asks for confirmation when picks or marks would be lost. It only affects recommendation, never
+food search or Diet Log.
+
+Avoid: blacklist, hidden food.
+
+**Purchase Quantity**
+
+How many packages of one Food Item a Recommendation Bundle item asks the user to buy
+(`quantity` on the food card, default 1). The backend suggests more than one package
+only when single packages cannot fill the requested number of Bundles. A card's
+Package Nutrition stays that of one package; the Bundle totals already count every
+purchased package. A Selection starts from this quantity.
+
+**Package Nutrition**
+
+A Food Item's nutrition for the whole purchasable package (per-serving nutrition ×
+`total_servings`). Recommendations always speak in Package Nutrition.
+
+Avoid: per-serving nutrition (when speaking of a recommendation).
+
+**Selection**
+
+The temporary list of Food Items a user picks on the Food Recommendation page, each
+with a package quantity; the page sums its Package Nutrition live against the
+Nutrient Ranges. Lives only on that page. It is not a Basket and never writes to a
+Diet Log.
+
+Avoid: cart (and do not call it Basket, which belongs to Diet Log).
+
+**Recommendation Preference**
+
+The user's saved defaults for Food Recommendation: Range Mode tolerances and default
+filters (allergen, Category, Vendor exclusions). Written only when the user
+explicitly saves; one-off adjustments on the page are never persisted. Stored in the
+user's backend preferences.
+
+Avoid: last-used settings (nothing is remembered automatically).
+
 ### Offline & Local Storage
 
 **Cloud-Synced Module**
@@ -85,11 +177,11 @@ Avoid: synced module, online module.
 
 **Local-Only Module**
 
-A Module whose data is deliberately never sent to the backend unless the user
-requests a separate, permission-gated backup capability; the device is the only
-copy. Not yet designed — a future decision point (candidate: Finance), out of
-scope for the current Body Metric work. Switching devices means the data is
-genuinely absent there, not a bug.
+A Module operating with device-only data; the device holds the only copy.
+Finance supports this mode when module access is absent or sync is disabled on
+an installed PWA. Enabling sync requires module access and pushes existing local
+data to the server. Export/import backup remains a separate planned capability.
+Switching devices does not transfer Local-Only data.
 
 Avoid: local module, private module (Note already uses "private" for a different
 visibility concept).
@@ -104,9 +196,10 @@ Avoid: local cache, offline store.
 
 **Sync State**
 
-A per-record flag on a Local Mirror row: `synced` (matches the server) or
-`dirty` (locally changed, not yet pushed). Replaces the v0 pilot's approach of
-deleting a record from local storage once it syncs.
+The per-record `syncStatus` on a Local Mirror row: `synced`, pending operations
+(`pending_create`, `pending_update`, `pending_delete`), or `conflict`/`blocked`
+requiring user action. Features use the applicable subset. Synced rows remain in
+the mirror; the early design's `dirty` flag is not an implementation field.
 
 Avoid: draft status (the v0 pilot's narrower, since-superseded term).
 

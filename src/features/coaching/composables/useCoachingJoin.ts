@@ -4,7 +4,7 @@ import { AppError } from '@/core/http/errors'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { coachingInvitationAPI } from '../api'
 import type { InvitationPreview, RelationshipDetail } from '../types'
-import { clearJoinToken } from '../utils/joinToken'
+import { clearJoinToken } from '@/core/utils/joinToken'
 
 export interface UseCoachingJoinReturn {
   preview: Ref<InvitationPreview | null>

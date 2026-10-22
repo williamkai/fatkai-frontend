@@ -9,6 +9,7 @@ const TAKEDOWN_OPERATION_IN_PROGRESS_MSG = '目前有下架操作進行中，請
 
 export interface UseAdminNotePublicReturn {
   isLoading: Ref<boolean>
+  loadError: Ref<boolean>
   isTakingDown: Ref<boolean>
   takingDownNoteId: Ref<number | null>
   list: Ref<AdminNoteListItem[]>
@@ -24,10 +25,11 @@ export function useAdminNotePublic(): UseAdminNotePublicReturn {
   const isTakingDown = ref(false)
   const takingDownNoteId = ref<number | null>(null)
 
-  const { isLoading, list, total, queryParams, fetchData, handleSearch, changePage } = useBaseList<
-    AdminNoteListItem,
-    AdminNotePublicQueryParams
-  >({ list: adminNoteAPI.listPublic }, { page: 1, per_page: 20, keyword: '' })
+  const { isLoading, loadError, list, total, queryParams, fetchData, handleSearch, changePage } =
+    useBaseList<AdminNoteListItem, AdminNotePublicQueryParams>(
+      { list: adminNoteAPI.listPublic },
+      { page: 1, per_page: 20, keyword: '' },
+    )
 
   const takeDownNote = async (id: number): Promise<void> => {
     if (isTakingDown.value) {
@@ -69,6 +71,7 @@ export function useAdminNotePublic(): UseAdminNotePublicReturn {
 
   return {
     isLoading,
+    loadError,
     isTakingDown,
     takingDownNoteId,
     list,

@@ -6,6 +6,7 @@ import { useAdminImageUpload } from './useAdminImageUpload'
 
 export interface UseAdminExerciseReturn {
   isLoading: Ref<boolean>
+  loadError: Ref<boolean>
   isUploading: Ref<boolean>
   isSyncing: Ref<boolean>
   exerciseList: Ref<AdminExerciseItem[]>
@@ -28,6 +29,7 @@ export function useAdminExercise(): UseAdminExerciseReturn {
     handleSearch,
     changePage,
     isLoading,
+    loadError,
   } = useBaseList<AdminExerciseItem, AdminExerciseQueryParams>(adminExercisesAPI, {
     page: 1,
     per_page: 10,
@@ -49,6 +51,7 @@ export function useAdminExercise(): UseAdminExerciseReturn {
 
   return {
     isLoading,
+    loadError,
     isUploading,
     isSyncing,
     exerciseList,

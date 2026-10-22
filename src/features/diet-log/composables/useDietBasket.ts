@@ -1,10 +1,11 @@
 import type { ComputedRef, Ref } from 'vue'
 
 import { DIET_LOG_BATCH_MAX_ITEMS } from '@/features/diet-log/constants'
-import { encodeLocalYmdAndTimeToApiIsoUtc, formatTimeLocal } from '@/core/utils/date'
+import { encodeTpeYmdAndTimeToApiIsoUtc, nowTpeHm } from '@/core/utils/date'
+import { multiplyRoundHalfUp, roundHalfUp } from '@/core/utils/numeric'
 import { previewLoggedCalories } from '@/features/diet-log/utils/nutrition'
 import type { FoodItem } from '@/features/food-library/types'
-import type { BasketItem } from '../types'
+import type { BasketItem, BasketNutrientTotals } from '../types'
 
 export interface UseDietBasketReturn {
   basket: Ref<BasketItem[]>
@@ -14,6 +15,7 @@ export interface UseDietBasketReturn {
   updateBasketServing: (index: number, servingCount: number) => void
   clearBasket: () => void
   basketTotalCalories: ComputedRef<number>
+  basketTotals: ComputedRef<BasketNutrientTotals>
 }
 
 export function useDietBasket(): UseDietBasketReturn {
@@ -32,16 +34,19 @@ export function useDietBasket(): UseDietBasketReturn {
       ElMessage.warning(`單次最多加入 ${DIET_LOG_BATCH_MAX_ITEMS} 種食物`)
       return
     }
-    const timeStr = formatTimeLocal(new Date())
+    const timeStr = nowTpeHm()
     basket.value.push({
       food_item_id: food.id,
       name: food.name,
       brand: food.brand ?? null,
       calories: food.calories,
+      protein: food.protein,
+      fat: food.fat,
+      carbohydrates: food.carbohydrates,
       unit: food.serving_unit,
       image_url: food.image_url ?? null,
       serving_count: 1,
-      record_at: encodeLocalYmdAndTimeToApiIsoUtc(date, timeStr),
+      record_at: encodeTpeYmdAndTimeToApiIsoUtc(date, timeStr),
       // 每個 basket 項目一個穩定 UUID：送出失敗重試、離線降級都沿用，後端才能冪等去重（L-087）
       client_uuid: crypto.randomUUID(),
     })
@@ -70,6 +75,24 @@ export function useDietBasket(): UseDietBasketReturn {
     )
   })
 
+  /** 三大營養素與熱量一樣先 round 份數 2 位，每項各 round 1 位後加總（對齊 logged_* 的四捨五入） */
+  const basketTotals = computed<BasketNutrientTotals>(() => {
+    const totals: BasketNutrientTotals = { calories: 0, protein: 0, fat: 0, carbohydrates: 0 }
+    for (const item of basket.value) {
+      const serving = roundHalfUp(item.serving_count, 2)
+      totals.calories += previewLoggedCalories(item.calories, item.serving_count)
+      totals.protein += multiplyRoundHalfUp(item.protein, serving, 1)
+      totals.fat += multiplyRoundHalfUp(item.fat, serving, 1)
+      totals.carbohydrates += multiplyRoundHalfUp(item.carbohydrates, serving, 1)
+    }
+    return {
+      calories: roundHalfUp(totals.calories, 1),
+      protein: roundHalfUp(totals.protein, 1),
+      fat: roundHalfUp(totals.fat, 1),
+      carbohydrates: roundHalfUp(totals.carbohydrates, 1),
+    }
+  })
+
   return {
     basket,
     isBasketFull,
@@ -78,5 +101,6 @@ export function useDietBasket(): UseDietBasketReturn {
     updateBasketServing,
     clearBasket,
     basketTotalCalories,
+    basketTotals,
   }
 }

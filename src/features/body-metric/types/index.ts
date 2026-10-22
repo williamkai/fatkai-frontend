@@ -1,6 +1,14 @@
 import type { components } from '@/core/types/generated/openapi'
 import type { BodyMetricSyncStatus } from '../offline/types'
 
+export type BodyGoalType = 'cut' | 'maintain' | 'bulk'
+
+export const GOAL_TYPE_LABEL: Record<BodyGoalType, string> = {
+  cut: '減脂',
+  maintain: '維持',
+  bulk: '增肌',
+}
+
 /** 活動量等級（對齊後端 activity_level，BMR→TDEE 係數依此換算）。
  *  型別來自後端 OpenAPI；後端新增或移除等級時，下方常數的 satisfies 與 Record<ActivityLevel, …> 會直接報錯 */
 export type ActivityLevel = components['schemas']['ActivityLevel']

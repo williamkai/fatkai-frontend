@@ -86,7 +86,7 @@ vi.mock('element-plus', () => ({
 
 vi.mock('@/core/utils/date', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/core/utils/date')>()
-  return { ...actual, formatDateLocal: (): string => '2026-07-25' }
+  return { ...actual, todayTpeYmd: (): string => '2026-07-25' }
 })
 
 vi.mock('@/offline/mode/useModuleSyncMode', () => ({
@@ -823,6 +823,47 @@ describe('useDietLog（本機優先分支：shouldUseLocalMirror = true）', () 
     )
 
     // 用的是 bm-1 的 2000 kcal：protein_target = 2000*20/100/4 = 100g
+    expect(state.dashboard.value?.nutrition_target_comparison?.protein.target).toBe(100)
+    unmount()
+  })
+
+  it('體態快照同日兩列時，伺服器那筆（serverId 非 null）勝出', async () => {
+    await offlineDb.dietLogMirror.put(mirrorRow())
+    const base = {
+      weight: 70,
+      height: 175,
+      bodyFat: null,
+      activityLevel: null,
+      bmr: 1650,
+      goalType: 'maintain' as const,
+      calorieOffset: 0,
+      recordDate: '2026-07-20',
+    }
+    await offlineDb.bodyMetricMirror.bulkPut([
+      {
+        ...base,
+        clientUuid: 'bm-local',
+        serverId: null,
+        tdee: 4000,
+        targetCalories: 4000,
+        syncStatus: 'conflict',
+      },
+      {
+        ...base,
+        clientUuid: 'bm-server',
+        serverId: 5,
+        tdee: 2000,
+        targetCalories: 2000,
+        syncStatus: 'synced',
+      },
+    ])
+    const { state, unmount } = mountDietLog()
+
+    await waitUntil(
+      () => state.dashboard.value !== null && state.dashboard.value.meal_groups.length > 0,
+    )
+
+    // 伺服器那筆 2000 kcal：protein_target = 100g（本地 4000 會是 200g）
     expect(state.dashboard.value?.nutrition_target_comparison?.protein.target).toBe(100)
     unmount()
   })

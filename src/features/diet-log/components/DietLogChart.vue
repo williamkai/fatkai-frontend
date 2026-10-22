@@ -204,6 +204,7 @@ const excessCaloriesAbs = computed(() => {
           </p>
 
           <BaseDonutChart
+            aria-label="今日熱量進度圖"
             :series="calorieSeries"
             :labels="['已攝取', '剩餘']"
             :colors="calorieColors"
@@ -221,6 +222,7 @@ const excessCaloriesAbs = computed(() => {
           </p>
 
           <BaseDonutChart
+            aria-label="各餐熱量分布圖"
             :series="mealSeries"
             :labels="['早餐', '午餐', '晚餐', '點心']"
             :colors="MEAL_CHART_COLORS"
@@ -238,6 +240,7 @@ const excessCaloriesAbs = computed(() => {
           </p>
 
           <BaseDonutChart
+            aria-label="營養素比例圖"
             :series="macroSeries"
             :labels="['蛋白質', '脂肪', '碳水']"
             :colors="MACRO_CHART_COLORS"

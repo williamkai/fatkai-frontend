@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { LOCAL_ONLY_NOTICE_ITEMS, LOCAL_ONLY_NOTICE_TITLE } from '@/config/localOnlyNotice'
 import { SystemModuleCode } from '@/core/types'
 import { useSyncPreferenceOnboarding } from '../composables/useSyncPreferenceOnboarding'
 
@@ -22,7 +23,7 @@ const MODULE_HINTS: Partial<Record<SystemModuleCode, string>> = {
         </h1>
         <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">
           偵測到你是以
-          App（PWA）方式使用，可以逐模組選擇「本地」或「同步」，之後也能在設定頁隨時調整。
+          App（PWA）方式使用，可以逐模組選擇「不同步（只存這台裝置）」或「同步」，之後也能在設定頁隨時調整。
         </p>
       </div>
 
@@ -30,7 +31,7 @@ const MODULE_HINTS: Partial<Record<SystemModuleCode, string>> = {
         class="mt-6 rounded-xl border border-gray-100 bg-gray-50/80 px-4 py-3 text-xs text-gray-500 dark:border-zinc-700 dark:bg-zinc-800/50 dark:text-zinc-400"
       >
         <p>
-          <strong class="text-gray-700 dark:text-gray-300">本地</strong
+          <strong class="text-gray-700 dark:text-gray-300">不同步</strong
           >：資料只留在這台裝置，換裝置或用網頁版登入看不到。
         </p>
         <p class="mt-1">
@@ -40,6 +41,14 @@ const MODULE_HINTS: Partial<Record<SystemModuleCode, string>> = {
         <p class="mt-1">
           食物／動作資料庫（公開項目）不受這裡的選擇影響，一律會背景同步下載，離線也能查詢與挑選。
         </p>
+        <details data-test="local-only-notice" class="mt-2">
+          <summary class="cursor-pointer font-bold text-gray-700 dark:text-gray-300">
+            {{ LOCAL_ONLY_NOTICE_TITLE }}
+          </summary>
+          <ul class="mt-1 list-disc space-y-0.5 pl-5">
+            <li v-for="item in LOCAL_ONLY_NOTICE_ITEMS" :key="item">{{ item }}</li>
+          </ul>
+        </details>
       </div>
 
       <ul class="mt-6 space-y-3 text-left text-sm text-gray-700 dark:text-gray-300">
@@ -54,7 +63,8 @@ const MODULE_HINTS: Partial<Record<SystemModuleCode, string>> = {
               :model-value="module.isSyncEnabled.value"
               :disabled="!module.hasModulePermission.value"
               :active-text="'同步'"
-              :inactive-text="'本地'"
+              :inactive-text="'不同步'"
+              :width="80"
               inline-prompt
               :aria-label="`${module.label}同步開關`"
               @update:model-value="(val) => module.setSyncEnabled(Boolean(val))"

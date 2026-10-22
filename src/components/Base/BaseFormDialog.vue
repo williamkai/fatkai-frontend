@@ -7,7 +7,7 @@ const emit = defineEmits<{
   (e: 'opened'): void
 }>()
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     modelValue: boolean
     title: string
@@ -15,18 +15,26 @@ withDefaults(
     confirmText?: string
     cancelText?: string
     width?: string | number
+    /** 明確指定時優先於 dirty；未指定則依 dirty 決定 */
     closeOnClickModal?: boolean
     closeOnPressEscape?: boolean
+    /** 表單內容是否已被修改。false（確定未修改）時允許 Esc／點遮罩關閉；未提供或 true 維持防誤關（FE-53） */
+    dirty?: boolean
   }>(),
   {
     loading: false,
     confirmText: '確認',
     cancelText: '取消',
     width: '500px',
-    closeOnClickModal: false,
-    closeOnPressEscape: false,
+    closeOnClickModal: undefined,
+    closeOnPressEscape: undefined,
+    dirty: undefined,
   },
 )
+
+const allowDismiss = computed<boolean>(() => props.dirty === false)
+const canClickModal = computed<boolean>(() => props.closeOnClickModal ?? allowDismiss.value)
+const canPressEscape = computed<boolean>(() => props.closeOnPressEscape ?? allowDismiss.value)
 
 const handleClose = (): void => {
   emit('cancel')
@@ -39,8 +47,8 @@ const handleClose = (): void => {
     :model-value="modelValue"
     :title="title"
     :width="width"
-    :close-on-click-modal="closeOnClickModal"
-    :close-on-press-escape="closeOnPressEscape"
+    :close-on-click-modal="canClickModal"
+    :close-on-press-escape="canPressEscape"
     align-center
     center
     destroy-on-close

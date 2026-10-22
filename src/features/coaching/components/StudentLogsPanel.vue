@@ -11,6 +11,8 @@ const props = defineProps<{
 
 const {
   isLoading,
+  loadError,
+  fetchData,
   list,
   total,
   queryParams,
@@ -70,8 +72,9 @@ const openDetail = (log: TraineeWorkoutSession): void => {
     <div class="relative min-h-40">
       <BaseLoading :active="isLoading" text="讀取中..." theme="orange" />
 
+      <BaseLoadError v-if="!isLoading && loadError" @retry="fetchData" />
       <BaseEmptyState
-        v-if="!isLoading && viewMode === 'custom' && list.length === 0"
+        v-else-if="!isLoading && viewMode === 'custom' && list.length === 0"
         title="找不到訓練紀錄"
         description="學員可能還沒有紀錄，或換個關鍵字／日期範圍試試"
       />

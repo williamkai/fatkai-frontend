@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatUtcIsoToLocalHm } from '@/core/utils/date'
+import { formatUtcIsoToTpeHm } from '@/core/utils/date'
 import ChatMessageInput from './ChatMessageInput.vue'
 import type { ChatMessageRead } from '../types'
 
@@ -22,7 +22,7 @@ const emit = defineEmits<{
 
 const isEditing = ref(false)
 
-const displayTime = computed((): string => formatUtcIsoToLocalHm(props.message.created_at))
+const displayTime = computed((): string => formatUtcIsoToTpeHm(props.message.created_at))
 
 const isEdited = computed((): boolean => {
   return !props.message.is_deleted && props.message.updated_at !== props.message.created_at

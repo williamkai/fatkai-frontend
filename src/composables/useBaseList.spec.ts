@@ -194,4 +194,47 @@ describe('useBaseList', () => {
 
     expect(result).toBe(false)
   })
+
+  it('載入失敗時 loadError 為 true，下一次成功載入後恢復 false', async () => {
+    const list = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('Network unavailable'))
+      .mockResolvedValueOnce(createPageResponse([{ id: 1, name: '雞胸肉' }], 1))
+    const state = useBaseList(createListApi(list), { page: 1, keyword: '' })
+
+    await state.fetchData()
+    expect(state.loadError.value).toBe(true)
+
+    await state.fetchData()
+    expect(state.loadError.value).toBe(false)
+  })
+
+  it('HTTP 2xx 但 result false 時提示錯誤並標記 loadError，不靜默', async () => {
+    const list = vi.fn(() =>
+      Promise.resolve({ result: false, message: '服務暫停' } as unknown as ApiResponse<
+        PaginatedData<TestItem>
+      >),
+    )
+    const state = useBaseList(createListApi(list), { page: 1, keyword: '' })
+
+    await state.fetchData()
+
+    expect(state.loadError.value).toBe(true)
+    expect(errorMessageMock).toHaveBeenCalledWith('服務暫停')
+  })
+
+  it('刪除當頁最後一筆（page > 1）時退回上一頁再載入', async () => {
+    const list = vi
+      .fn()
+      .mockResolvedValueOnce(createPageResponse([{ id: 13, name: '最後一筆' }], 13))
+      .mockResolvedValue(createPageResponse([{ id: 1, name: '第一頁' }], 12))
+    const deleteItem = vi.fn(() => Promise.resolve({ data: true, result: true }))
+    const state = useBaseList({ list, delete: deleteItem }, { page: 2, keyword: '' })
+    await state.fetchData()
+
+    await state.handleDelete(13)
+
+    expect(state.queryParams.page).toBe(1)
+    expect(list).toHaveBeenLastCalledWith({ page: 1, keyword: '' })
+  })
 })

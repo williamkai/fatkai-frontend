@@ -93,6 +93,27 @@ describe('handleError', () => {
     expect(mocks.warning).not.toHaveBeenCalled()
   })
 
+  it('並行請求同時離線失敗時，連線失敗對話框開啟期間只彈一個，關閉後可再彈', async () => {
+    let closeAlert: () => void = () => undefined
+    mocks.alert.mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        closeAlert = resolve
+      }),
+    )
+
+    expect(handleError(createOfflineError())).toBe(true)
+    expect(handleError(createOfflineError())).toBe(true)
+    expect(mocks.alert).toHaveBeenCalledTimes(1)
+
+    closeAlert()
+    await Promise.resolve()
+    await Promise.resolve()
+    await Promise.resolve()
+
+    handleError(createOfflineError())
+    expect(mocks.alert).toHaveBeenCalledTimes(2)
+  })
+
   it('PWA standalone 離線錯誤不跳封鎖式 alert，交回未處理讓呼叫端自行顯示降級提示', () => {
     mocks.isPwaStandaloneNow.mockReturnValue(true)
 
@@ -110,6 +131,13 @@ describe('handleError', () => {
     expect(mocks.error).not.toHaveBeenCalled()
     expect(mocks.warning).not.toHaveBeenCalled()
     expect(warnSpy).not.toHaveBeenCalled()
+  })
+
+  it('C2：FINANCE_ACCOUNT_ARCHIVED 不跳全域 toast（由 composable 以確認對話框引導重新啟用）', () => {
+    expect(handleError(createAxiosError('FINANCE_ACCOUNT_ARCHIVED', '帳戶已封存', 409))).toBe(false)
+
+    expect(mocks.error).not.toHaveBeenCalled()
+    expect(mocks.warning).not.toHaveBeenCalled()
   })
 
   it.each([

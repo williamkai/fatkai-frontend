@@ -72,6 +72,7 @@ const canDelete = useCatalogCanDelete(
       >
         <el-image
           v-if="isIconImageUrl"
+          lazy
           :src="displayIcon"
           :preview-src-list="[displayIcon]"
           preview-teleported

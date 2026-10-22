@@ -1,6 +1,6 @@
 /**
  * 離線 BMR/TDEE/目標熱量計算，逐字移植自 fatkai-api
- * `app/features/health/services/body_metric_service.py`（見 docs/pwa-offline-sync-pilot.md）。
+ * `app/features/health/services/body_metric_service.py`（見 docs/local-mirror-sync-design.md §三）。
  * 年齡採標準「以生日為界的整數歲」演算法——此為移植假設，未逐行對照後端 Python 原始碼。
  */
 import { roundHalfUp, multiplyRoundHalfUp } from '@/core/utils/numeric'
@@ -50,6 +50,19 @@ function calculateAge(birthday: string, recordDate: string): number {
   return age
 }
 
+/**
+ * Mifflin-St Jeor：10×體重 + 6.25×身高 − 5×年齡 + 常數，對齊後端 Decimal 運算。
+ * 體重／身高已是 2 位小數，改以 1e-4 為單位的整數計算再 HALF_UP 到 2 位，
+ * 避免 `6.25 * 150.06` 這類浮點乘積讓三位小數平手值落到下界（差 0.01）。
+ */
+function calculateBmrExact(weight: number, height: number, age: number, constant: number): number {
+  const weightCents = Math.round(weight * 100)
+  const heightCents = Math.round(height * 100)
+  const scaled = 1000 * weightCents + 625 * heightCents + (constant - 5 * age) * 10000
+  const absCents = Math.floor((Math.abs(scaled) + 50) / 100)
+  return (Math.sign(scaled) * absCents) / 100
+}
+
 /** 缺資料（gender／birthday／height／activityLevel／calorieOffset 任一為 null）時回傳全 null，非例外 */
 export function calculateOfflineBmr(input: CalculateOfflineBmrInput): OfflineBmrResult {
   const { weight, height, gender, birthday, recordDate, activityLevel, calorieOffset } = input
@@ -68,11 +81,7 @@ export function calculateOfflineBmr(input: CalculateOfflineBmrInput): OfflineBmr
   const roundedHeight = round2(height)
   const age = calculateAge(birthday, recordDate)
 
-  const bmrRaw =
-    gender === 'M'
-      ? 10 * roundedWeight + 6.25 * roundedHeight - 5 * age + 5
-      : 10 * roundedWeight + 6.25 * roundedHeight - 5 * age - 161
-  const bmr = round2(bmrRaw)
+  const bmr = calculateBmrExact(roundedWeight, roundedHeight, age, gender === 'M' ? 5 : -161)
 
   const tdee = multiplyRoundHalfUp(bmr, ACTIVITY_MULTIPLIER[activityLevel], 2)
   const targetCalories = roundHalfUp(Math.max(tdee + calorieOffset, bmr), 0)

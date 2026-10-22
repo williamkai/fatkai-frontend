@@ -76,7 +76,7 @@ function existingCategoryKey(categoryType: string, name: string, parentId: numbe
 async function loadExistingCategoryIdByKey(): Promise<Map<string, number>> {
   const map = new Map<string, number>()
   try {
-    const res = await financeCategoryAPI.list()
+    const res = await financeCategoryAPI.listAll()
     if (res.result && res.data) {
       for (const item of res.data.items) {
         map.set(existingCategoryKey(item.category_type, item.name, item.parent_id), item.id)

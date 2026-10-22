@@ -47,6 +47,7 @@ npm run dev
 | `exercise-library` | `EXERCISE_LIB`                        | 公開動作 Wiki、根項目建立、個人 Fork                                           |
 | `diet-log`         | `DIET_LOG`、`BODY_METRIC`、`FOOD_LIB` | 每日飲食紀錄、籃子、營養統計                                                   |
 | `workout-log`      | `WORKOUT_LOG`、`EXERCISE_LIB`         | 訓練場次、組數、歷史紀錄                                                       |
+| `coaching`         | 學員端已登入；教練操作需 `FITNESS_COACHING` | 教練／學員關係、邀請、課表模板、每週課表、指定日期安排；線上限定 |
 | `body-metric`      | `BODY_METRIC`                         | 體態紀錄、BMR、TDEE、熱量目標                                                  |
 | `note`             | `NOTE`                                | Vditor 筆記、標籤、公開／私人可見度                                            |
 | `file`             | `FILES`                               | 檔案上傳                                                                       |
@@ -189,7 +190,7 @@ useModuleSyncMode(moduleCode)         # 每模組三態：local_only_forced | lo
 
 - `useLocalMirrorPreference` 依 `useIsPwaStandalone` 加上 `'auto' | 'local' | 'cloud'` 的手動覆寫值，決定裝置層級的 `shouldUseLocalMirror`（目前透過新手引導 UI 實際能設到的只有 `'auto'`）；非 PWA 的一般瀏覽器分頁一律回退成連線優先。
 - `useSyncSettingsStore` 保存每個模組各自的同步開關；`SyncSettingsForm.vue` 是唯一涵蓋所有模組的設定介面。
-- 各 feature 自己的 `offline/` 資料夾（參考實作見 `docs/pwa-offline-sync-pilot.md` 裡的 `features/body-metric/offline/`）各自擁有：`types.ts`（mirror 資料列形狀）、`mirrorRepository.ts`（Dexie CRUD）、`pullSync.ts`（依游標追趕 `GET .../sync`）、`pushQueue.ts`（把本機未同步的資料列送上伺服器，用 `client_uuid` 保證冪等）。
+- 各 feature 自己的 `offline/` 資料夾（參考實作見 `src/features/body-metric/offline/`，設計見 `docs/local-mirror-sync-design.md`）各自擁有：`types.ts`（mirror 資料列形狀）、`mirrorRepository.ts`（Dexie CRUD）、`pullSync.ts`（依游標追趕 `GET .../sync`）、`pushQueue.ts`（把本機未同步的資料列送上伺服器，用 `client_uuid` 保證冪等）。
 - 已經接上畫面（本機優先讀取，寫入時離線也能優雅降級）：體態紀錄、飲食紀錄、健身紀錄、食物資料庫、動作資料庫。
 - 財務記帳用的是完全不同的 **Local-Only** 模式，而不是 Local Mirror：`local_only_forced`（沒有模組權限——多數帳號的預設狀態；`finance/routes.ts` 仍保留 `requiredModule: FINANCE`，但搭配 `allowPwaLocalOnlyFallback: true`，已安裝 PWA 的裝置靠 `auth.isPwaStandalone` 豁免放行，一般瀏覽器分頁則沒有這個豁免、仍會被擋下）、`local_only_by_choice`（有權限但同步開關關閉）、`synced`（跟離線工作展開前的線上行為完全相同）。切到 `synced` 這個動作本身只會觸發一次單向的本機→伺服器回填推送，不含下載；PWA standalone 裝置在 `synced` 狀態下，`checkAndSyncAllModules()`（App 啟動／斷線恢復）之後仍會對五個子資源做游標分頁 pull-sync，讓本機鏡像跟著伺服器異動更新。完整範圍與已知限制見 `docs/offline-sync-status.md`。
 - 筆記模組沒有離線功能。
@@ -252,6 +253,7 @@ MainLayout 負責一般功能路由；AdminLayout 負責後台路由；onboardin
 | `BasePagination`         | `useBaseList` 的分頁元件                                                                                                       |
 | `BaseLoading`            | 載入中狀態                                                                                                                     |
 | `BaseEmptyState`         | 空狀態畫面                                                                                                                     |
+| `BaseLoadError`          | 列表載入失敗畫面（含重新載入）                                                                                                |
 | `BaseTocList`            | 目錄列表                                                                                                                       |
 | `BaseChart`              | 折線圖與長條圖（配色見同目錄 `chartTheme.ts`）                                                                                 |
 | `BaseDonutChart`         | 甜甜圈圖；數值單位由呼叫端的 `value-formatter` 決定                                                                            |

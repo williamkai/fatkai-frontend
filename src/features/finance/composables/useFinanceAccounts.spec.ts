@@ -698,6 +698,18 @@ describe('useFinanceAccounts（Local-Only 模式）', () => {
     unmount()
   })
 
+  it('F-C04：Local-Only 新增帳戶拒絕負的初始餘額，不入庫', async () => {
+    const { state, unmount } = mountFinanceAccounts([], true)
+
+    await expect(
+      state.createAccount({ name: '負餘額', account_type: 'bank', initial_balance: '-100' }),
+    ).resolves.toBe(false)
+
+    expect(mocks.error).toHaveBeenCalledWith(expect.stringContaining('金額格式不正確'))
+    expect(await offlineDb.financeAccountMirror.count()).toBe(0)
+    unmount()
+  })
+
   it('Local-Only 新增帳戶：合法金額正常入庫', async () => {
     const { state, unmount } = mountFinanceAccounts([], true)
 

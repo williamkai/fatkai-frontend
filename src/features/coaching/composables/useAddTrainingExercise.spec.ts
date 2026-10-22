@@ -1,8 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { SystemModuleCode } from '@/core/types'
 import { AppError } from '@/core/http/errors'
 import type { ExerciseItem } from '@/features/exercise-library/types'
-import { CatalogSyncDisabledError } from '@/offline/mirror/catalogSyncDisabledError'
 import type { EditableContent } from '../types'
 import { useAddTrainingExercise } from './useAddTrainingExercise'
 
@@ -47,14 +45,6 @@ describe('useAddTrainingExercise', () => {
     mocks.resolveServerExercise.mockResolvedValue({ status: 'unsynced' })
     await expect(useAddTrainingExercise().addExercise(content, exercise)).resolves.toBe(false)
     expect(mocks.warning).toHaveBeenCalledWith(expect.stringContaining('尚未同步'))
-  })
-
-  it('S25：動作庫同步關閉時不拋出未處理 rejection，改為提示', async () => {
-    mocks.resolveServerExercise.mockRejectedValue(
-      new CatalogSyncDisabledError(SystemModuleCode.EXERCISE_LIB, '自訂動作'),
-    )
-    await expect(useAddTrainingExercise().addExercise(content, exercise)).resolves.toBe(false)
-    expect(mocks.warning).toHaveBeenCalledWith(expect.stringContaining('自訂動作'))
   })
 
   it('S25：連不上伺服器時提示恢復連線', async () => {

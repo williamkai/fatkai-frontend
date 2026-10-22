@@ -15,6 +15,7 @@ import { useDietSearchKeywordsEditor } from './useDietSearchKeywordsEditor'
 const mocks = vi.hoisted(() => ({
   applyUserDetailToAuthStore: vi.fn(),
   ensureLoaded: vi.fn(),
+  loadFailed: { value: false },
   error: vi.fn(),
   refreshTokenIfSessionDriftedOnUserDetail: vi.fn(),
   showComposableApiErrorToast: vi.fn(),
@@ -37,6 +38,7 @@ vi.mock('./userDetailSession', () => ({
 vi.mock('./useUserPreferences', () => ({
   useUserPreferences: () => ({
     dietSearchKeywords: { value: [] },
+    loadFailed: mocks.loadFailed,
     ensureLoaded: mocks.ensureLoaded,
     isLoading: { value: false },
   }),
@@ -106,6 +108,16 @@ describe('useDietSearchKeywordsEditor', () => {
       result: true,
       data: createUserDetail(['雞胸肉', '乳清']),
     })
+  })
+
+  it('偏好載入失敗時不送出儲存與恢復預設', async () => {
+    mocks.loadFailed.value = true
+    const editor = useDietSearchKeywordsEditor()
+
+    expect(await editor.saveDietSearchKeywords(['雞胸肉'])).toBe(false)
+    expect(await editor.clearDietSearchKeywords()).toBe(false)
+    expect(mocks.updateMe).not.toHaveBeenCalled()
+    mocks.loadFailed.value = false
   })
 
   it('沿用 preferences 的自訂值，沒有自訂值時改用預設捷徑副本', () => {

@@ -2,6 +2,8 @@ import { mount, type Stubs } from '@vue/test-utils'
 import { defineComponent, h, reactive } from 'vue'
 import { describe, expect, it } from 'vitest'
 import type { FoodQueryParams } from '@/features/food-library/types'
+import DietLogBasketComparison from './DietLogBasketComparison.vue'
+import type { BasketComparisonRow } from '../types'
 import { createBasketItem, createDietFood } from '../test/fixtures'
 import DietLogManager from './DietLogManager.vue'
 
@@ -85,6 +87,7 @@ function mountManager(
     isLoading?: boolean
     queryParams?: FoodQueryParams
     totalItems?: number
+    basketComparison?: BasketComparisonRow[] | null
     stubs?: Stubs
   } = {},
 ): ReturnType<typeof mount> {
@@ -92,6 +95,7 @@ function mountManager(
     props: {
       basket: options.basket ?? [],
       basketTotalCalories: 180,
+      basketComparison: options.basketComparison ?? null,
       dietSearchKeywords: ['雞胸', '地瓜'],
       foodList: options.foodList ?? [createDietFood()],
       isBasketExpanded: options.isBasketExpanded ?? true,
@@ -106,6 +110,7 @@ function mountManager(
       visible: true,
     },
     global: {
+      components: { DietLogBasketComparison },
       stubs: {
         ElDrawer: DrawerStub,
         ElIcon: true,
@@ -171,6 +176,36 @@ describe('DietLogManager', () => {
     expect(wrapper.emitted('update:isBasketExpanded')?.[0]).toEqual([false])
     expect(wrapper.emitted('remove-from-basket')?.[0]).toEqual([0])
     expect(wrapper.emitted('batch-save')).toHaveLength(1)
+  })
+
+  it('有目標資料時顯示營養對照並標示超標，沒有時不顯示', () => {
+    const row = (key: 'calories' | 'protein', isOver: boolean): BasketComparisonRow => ({
+      key,
+      label: key === 'calories' ? '熱量' : '蛋白質',
+      unit: key === 'calories' ? 'kcal' : 'g',
+      target: 100,
+      consumed: 60,
+      basket: 50,
+      projected: 110,
+      consumedRatio: 0.6,
+      basketRatio: 0.4,
+      isOver,
+      gapText: isOver ? '超出 10' : '還剩 10',
+    })
+    const wrapper = mountManager({
+      basket: [createBasketItem()],
+      basketComparison: [row('calories', false), row('protein', true)],
+    })
+
+    expect(wrapper.find('[data-test="comparison-calories"]').text()).toContain('還剩 10')
+    expect(wrapper.find('[data-test="comparison-protein"] [data-status="over"]').exists()).toBe(
+      true,
+    )
+    expect(
+      mountManager({ basket: [createBasketItem()] })
+        .find('[data-test="comparison-calories"]')
+        .exists(),
+    ).toBe(false)
   })
 
   it('調整 Basket 份數只 emit 事件，不直接改寫 basket prop', async () => {

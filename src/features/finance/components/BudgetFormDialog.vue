@@ -9,6 +9,8 @@ import type {
   UpdateBudgetData,
 } from '../types'
 import { createPositiveAmountValidator, parseFinanceAmount } from '../utils/positiveAmountValidator'
+import { maxLengthRule } from '../utils/maxLengthRule'
+import { FINANCE_NAME_MAX_LENGTH } from '../constants'
 
 const props = defineProps<{
   modelValue: boolean
@@ -129,7 +131,10 @@ const hasOverlappingBudgetCategories = (categoryIds: number[]): boolean => {
 }
 
 const rules: FormRules = {
-  name: [{ required: true, whitespace: true, message: '請輸入預算名稱', trigger: 'blur' }],
+  name: [
+    { required: true, whitespace: true, message: '請輸入預算名稱', trigger: 'blur' },
+    maxLengthRule('預算名稱', FINANCE_NAME_MAX_LENGTH),
+  ],
   period_type: [{ required: true, message: '請選擇週期類型', trigger: 'change' }],
   total_limit_amount: [
     {
@@ -264,6 +269,7 @@ const handleClose = () => {
             v-model="formData.billing_start_day"
             :min="1"
             :max="billingStartMax"
+            :precision="0"
             :controls="false"
             class="w-full!"
             placeholder="1"

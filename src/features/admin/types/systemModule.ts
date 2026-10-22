@@ -23,9 +23,9 @@ export interface UserModuleAccessItem {
 }
 
 export interface UpdateSystemModuleData {
-  name?: string | null
+  name?: string
   description?: string | null
-  is_active?: boolean | null
+  is_active?: boolean
 }
 
 export interface AccessLogQueryParams {

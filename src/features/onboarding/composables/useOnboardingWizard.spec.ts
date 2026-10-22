@@ -13,6 +13,9 @@ import {
 const mocks = vi.hoisted(() => ({
   applyUserDetailToAuthStore: vi.fn(),
   bodyCreate: vi.fn(),
+  createDraft: vi.fn(),
+  isLocalOnly: { value: false },
+  readProfileSnapshot: vi.fn(),
   error: vi.fn(),
   getMe: vi.fn(),
   push: vi.fn(),
@@ -35,6 +38,22 @@ vi.mock('@/features/body-metric/api', () => ({
   bodyMetricAPI: {
     create: mocks.bodyCreate,
   },
+}))
+
+vi.mock('@/offline/mode/useModuleSyncMode', () => ({
+  useModuleSyncMode: () => ({ isLocalOnly: mocks.isLocalOnly }),
+}))
+
+vi.mock('@/features/body-metric/offline/mirrorRepository', () => ({
+  createDraft: mocks.createDraft,
+}))
+
+vi.mock('@/offline/storage/profileSnapshotCache', () => ({
+  readProfileSnapshot: mocks.readProfileSnapshot,
+}))
+
+vi.mock('@/stores/auth', () => ({
+  useAuthStore: () => ({ user: { user_uuid: 'user-7' } }),
 }))
 
 vi.mock('@/features/user/composables/userDetailSession', () => ({
@@ -303,7 +322,8 @@ describe('useOnboardingProfileWizard', () => {
       await flushPromises()
       makeProfileValid(state)
       state.profileStep.value = 2
-      state.profileForm.calorie_offset = calorieOffset
+      // el-input-number 清空時會是 null；payload 型別不允許 null，故此處以斷言模擬 UI 狀態
+      state.profileForm.calorie_offset = calorieOffset as number
       state.profileForm.target_weight_kg = targetWeight
 
       await expect(state.goNextProfileStep()).resolves.toBe(false)
@@ -426,6 +446,44 @@ describe('useOnboardingBodyStep', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.push.mockResolvedValue(undefined)
+    mocks.isLocalOnly.value = false
+    mocks.createDraft.mockResolvedValue({})
+    mocks.readProfileSnapshot.mockResolvedValue({ gender: 'M', birthday: '1990-01-01' })
+  })
+
+  it('體態模組為 Local-Only 時只寫本機草稿，不呼叫 API，成功後前往首頁', async () => {
+    mocks.isLocalOnly.value = true
+    const { state, unmount } = mountBodyStep()
+    makeBodyFormValid(state)
+
+    await state.submitBodyAndGoHome()
+
+    expect(mocks.bodyCreate).not.toHaveBeenCalled()
+    expect(mocks.readProfileSnapshot).toHaveBeenCalledWith('user-7')
+    expect(mocks.createDraft).toHaveBeenCalledWith(
+      expect.objectContaining({ weight: 70, height: 175, activityLevel: ActivityLevel.MODERATE }),
+      { gender: 'M', birthday: '1990-01-01' },
+      expect.any(String),
+    )
+    expect(mocks.success).toHaveBeenCalledWith('體態資料已先存在本機')
+    expect(mocks.push).toHaveBeenCalledWith({ name: 'home' })
+    unmount()
+  })
+
+  it('Local-Only 寫入失敗後重試沿用同一個 client_uuid', async () => {
+    mocks.isLocalOnly.value = true
+    mocks.createDraft.mockRejectedValueOnce(new Error('idb'))
+    const { state, unmount } = mountBodyStep()
+    makeBodyFormValid(state)
+
+    await state.submitBodyAndGoHome()
+    await state.submitBodyAndGoHome()
+
+    const uuids = mocks.createDraft.mock.calls.map((c) => c[2])
+    expect(uuids[0]).toBe(uuids[1])
+    expect(mocks.showComposableApiErrorToast).toHaveBeenCalledTimes(1)
+    expect(mocks.push).toHaveBeenCalledTimes(1)
+    unmount()
   })
 
   it.each([0, -1, Number.NaN, Number.POSITIVE_INFINITY])(

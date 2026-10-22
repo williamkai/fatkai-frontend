@@ -6,6 +6,8 @@ import type { AdminFileItem, FileBoundStatus, FileMediaType } from '../types'
 
 const {
   isLoading,
+  loadError,
+  fetchData,
   isPurging,
   isDeleting,
   isUploading,
@@ -208,8 +210,9 @@ function handleMediaTypeChange(value: FileMediaType | 'all'): void {
         />
       </div>
 
+      <BaseLoadError v-if="!isLoading && loadError" @retry="fetchData" />
       <BaseEmptyState
-        v-if="!isLoading && list.length === 0"
+        v-else-if="!isLoading && list.length === 0"
         title="沒有任何檔案"
         description="目前沒有符合篩選條件的檔案，可直接上傳新的素材"
       />

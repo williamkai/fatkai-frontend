@@ -130,19 +130,39 @@ async function refreshReferenceIfAny(entry: ModuleSyncEntry): Promise<void> {
   }
 }
 
-async function syncModuleIfNeeded(item: SyncStatusItem): Promise<void> {
+/** 整輪同步的結果。status：ok＝checkpoint 打得通且流程跑完；skipped＝未登入／非 PWA／checkpoint
+ *  業務失敗而沒有實際同步；unreachable＝伺服器連不上（checkpoint、push 或 pull 任一階段），
+ *  不得當成全部成功。undelivered＝各模組 push 回報未送達的筆數總和；failedModules＝有未送達
+ *  草稿或同步過程拋出非連線類錯誤的模組（M-008）。 */
+export interface CheckAndSyncResult {
+  status: 'ok' | 'skipped' | 'unreachable'
+  undelivered: number
+  failedModules: SystemModuleCode[]
+}
+
+interface ModuleSyncOutcome {
+  /** 這個模組是否真的跑過 push/pull 流程（被關閉、無權限、未註冊、非 PWA 而跳過者為 false） */
+  executed: boolean
+  undelivered: number
+  failed: boolean
+  unreachable: boolean
+}
+
+const SKIPPED_OUTCOME: ModuleSyncOutcome = { executed: false, undelivered: 0, failed: false, unreachable: false }
+
+async function syncModuleIfNeeded(item: SyncStatusItem): Promise<ModuleSyncOutcome> {
   const entry = moduleSyncRegistry[item.module]
   if (!entry) {
     warnIfMissingRegistration(item.module)
-    return
+    return SKIPPED_OUTCOME
   }
-  if (entry.requiresPwaStandalone && !isPwaStandaloneNow()) return
+  if (entry.requiresPwaStandalone && !isPwaStandaloneNow()) return SKIPPED_OUTCOME
 
   const syncSettingsStore = useSyncSettingsStore()
-  if (!syncSettingsStore.isSyncEnabled(item.module)) return
+  if (!syncSettingsStore.isSyncEnabled(item.module)) return SKIPPED_OUTCOME
   // 執行層權限閘門（M-029）：同步偏好會持久化，撤權後仍可能是開啟；沒有這個模組的權限時資料只留本機，
   // 不推送也不拉取（不能只靠 UI 隱藏入口）
-  if (!useAuthStore().hasModule(item.module)) return
+  if (!useAuthStore().hasModule(item.module)) return SKIPPED_OUTCOME
 
   try {
     // 自我修復不看游標是否落後，每次都嘗試一次；游標已追上伺服器的裝置永遠不會走到下面的
@@ -158,7 +178,7 @@ async function syncModuleIfNeeded(item: SyncStatusItem): Promise<void> {
       (pushResult as { networkDown?: boolean }).networkDown === true
     ) {
       useServerAvailabilityStore().markServerUnavailable()
-      return
+      return { executed: true, undelivered: 0, failed: false, unreachable: true }
     }
     const undelivered = (pushResult as { undelivered?: number } | undefined)?.undelivered ?? 0
     if (undelivered > 0) {
@@ -169,10 +189,13 @@ async function syncModuleIfNeeded(item: SyncStatusItem): Promise<void> {
       await pullSubIfNeeded(item, sub)
     }
     await refreshReferenceIfAny(entry)
+    return { executed: true, undelivered, failed: undelivered > 0, unreachable: false }
   } catch (error) {
     // pull 階段伺服器連不上：降級 availability，讓 recovery timer 啟動（M-002 殘留路徑）
-    if (isServerUnreachable(error)) useServerAvailabilityStore().markServerUnavailable()
+    const unreachable = isServerUnreachable(error)
+    if (unreachable) useServerAvailabilityStore().markServerUnavailable()
     console.warn(`[syncOrchestrator] 模組 ${item.module} 同步失敗`, error)
+    return { executed: true, undelivered: 0, failed: !unreachable, unreachable }
   }
 }
 
@@ -189,37 +212,77 @@ function hasPwaIndependentModule(): boolean {
  *  增量的風險，見 M-07 code review。比照 request.ts::forcingReLoginPromise 的單例 promise
  *  模式：同一時間只跑一次，其餘呼叫共用同一個 promise；用 finally（而非只在失敗時）重置，
  *  確保下一次呼叫一定能拿到全新的檢查結果，不會因為上一次失敗就卡住不重試。 */
-let inFlightCheck: Promise<void> | null = null
+let inFlightCheck: Promise<CheckAndSyncResult> | null = null
 
-/** 未登入時略過（避免對 checkpoint 端點打出必然失敗的 401）；非 PWA 裝置且沒有不需要 PWA 的模組時
- *  也略過（見 hasPwaIndependentModule 的說明） */
-export async function checkAndSyncAllModules(): Promise<void> {
-  if (inFlightCheck) return inFlightCheck
+export interface CheckAndSyncOptions {
+  /** 已有一輪同步進行中時，不共用它的結果，改為等它結束後另外完整再跑一輪（最多排隊一輪，
+   *  多個呼叫共用該排隊輪）。用於使用者剛開啟某模組同步開關：進行中的那一輪可能已跳過該模組。 */
+  rerunIfBusy?: boolean
+}
+
+/** 排隊中的下一輪（見 CheckAndSyncOptions.rerunIfBusy）；開跑時清空 */
+let queuedRerun: Promise<CheckAndSyncResult> | null = null
+
+function startCheck(): Promise<CheckAndSyncResult> {
   inFlightCheck = runCheckAndSyncAllModules().finally(() => {
     inFlightCheck = null
   })
   return inFlightCheck
 }
 
-async function runCheckAndSyncAllModules(): Promise<void> {
+/** 未登入時略過（避免對 checkpoint 端點打出必然失敗的 401）；非 PWA 裝置且沒有不需要 PWA 的模組時
+ *  也略過（見 hasPwaIndependentModule 的說明） */
+export function checkAndSyncAllModules(
+  options: CheckAndSyncOptions = {},
+): Promise<CheckAndSyncResult> {
+  const current = inFlightCheck
+  if (!current) return startCheck()
+  if (!options.rerunIfBusy) return current
+  if (queuedRerun) return queuedRerun
+  queuedRerun = current
+    .catch(() => undefined)
+    .then(() => {
+      queuedRerun = null
+      // 等待期間若已有別的呼叫開跑新的一輪，它是在開關變更之後才開始，直接共用即可
+      return inFlightCheck ?? startCheck()
+    })
+  return queuedRerun
+}
+
+async function runCheckAndSyncAllModules(): Promise<CheckAndSyncResult> {
   const authStore = useAuthStore()
-  if (!authStore.isLoggedIn) return
-  if (!isPwaStandaloneNow() && !hasPwaIndependentModule()) return
+  if (!authStore.isLoggedIn) return skippedResult()
+  if (!isPwaStandaloneNow() && !hasPwaIndependentModule()) return skippedResult()
 
   let res: Awaited<ReturnType<typeof syncStatusAPI.getStatus>>
   try {
     res = await syncStatusAPI.getStatus()
   } catch (error) {
     // 啟動時伺服器暫時連不上：標記不可用，讓 useAppBootstrapSync 的 recovery timer 開始重試（M-002）
-    if (isServerUnreachable(error)) useServerAvailabilityStore().markServerUnavailable()
-    throw error
+    if (!isServerUnreachable(error)) throw error
+    useServerAvailabilityStore().markServerUnavailable()
+    return { status: 'unreachable', undelivered: 0, failedModules: [] }
   }
   // 打得到這支 checkpoint API 就代表伺服器連得上（見 stores/serverAvailability.ts）；不管業務結果
   // res.result 是什麼，HTTP 往返本身沒有拋出例外就足以證明連線恢復，讓其餘模組跟著切回線上路徑。
   useServerAvailabilityStore().markServerAvailable()
-  if (!res.result || !res.data) return
+  if (!res.result || !res.data) return skippedResult()
 
+  const result: CheckAndSyncResult = { status: 'ok', undelivered: 0, failedModules: [] }
+  let executedModules = 0
   for (const item of res.data.modules) {
-    await syncModuleIfNeeded(item)
+    const outcome = await syncModuleIfNeeded(item)
+    if (outcome.executed) executedModules += 1
+    result.undelivered += outcome.undelivered
+    if (outcome.failed) result.failedModules.push(item.module)
+    // 任一階段伺服器連不上都如實回報，不誤報成功；其餘模組照常處理（維持既有行為）
+    if (outcome.unreachable) result.status = 'unreachable'
   }
+  // 沒有任何模組實際執行（同步全關、無權限、未註冊、非 PWA）不能回報成功，否則 UI 會顯示「同步完成」
+  if (executedModules === 0) return skippedResult()
+  return result
+}
+
+function skippedResult(): CheckAndSyncResult {
+  return { status: 'skipped', undelivered: 0, failedModules: [] }
 }

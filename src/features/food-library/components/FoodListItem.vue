@@ -68,6 +68,7 @@ const caloriesColor = (cal: number) => {
       >
         <el-image
           v-if="isIconImageUrl"
+          lazy
           :src="displayIcon"
           :preview-src-list="[displayIcon]"
           preview-teleported

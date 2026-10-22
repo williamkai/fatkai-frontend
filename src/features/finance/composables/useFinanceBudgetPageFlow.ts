@@ -25,11 +25,22 @@ export interface UseFinanceBudgetPageFlowReturn {
   activeSummaries: ComputedRef<BudgetSummaryRead[]>
   inactiveBudgets: ComputedRef<BudgetItem[]>
   totalBudgetLoading: ComputedRef<boolean>
+  loadError: Ref<boolean>
+  fetchData: () => Promise<void>
 }
 
 export function useFinanceBudgetPageFlow(): UseFinanceBudgetPageFlowReturn {
-  const { list, summaries, isLoading, isSummaryLoading, createBudget, updateBudget, handleDelete } =
-    useFinanceBudgets({ fetchListOnMount: true })
+  const {
+    list,
+    summaries,
+    isLoading,
+    loadError,
+    fetchData,
+    isSummaryLoading,
+    createBudget,
+    updateBudget,
+    handleDelete,
+  } = useFinanceBudgets({ fetchListOnMount: true })
   const { expenseCategories } = useFinanceCategories({ fetchListOnMount: true })
 
   const showDialog = ref(false)
@@ -97,5 +108,7 @@ export function useFinanceBudgetPageFlow(): UseFinanceBudgetPageFlowReturn {
     activeSummaries,
     inactiveBudgets,
     totalBudgetLoading,
+    loadError,
+    fetchData,
   }
 }

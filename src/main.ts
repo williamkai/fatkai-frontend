@@ -10,6 +10,7 @@ import './assets/main.css'
 import router from './router'
 
 import request from '@/core/http/request'
+import { unsubscribeBrowserPushOnly } from '@/features/notification/composables/browserPushUnsubscribe'
 import { userAPI } from '@/features/user/api'
 import {
   applyUserDetailToAuthStore,
@@ -35,12 +36,17 @@ request.setAuthHandlers({
   onRefreshSuccess: (data) => {
     authStore.refreshSuccess(data.user)
   },
-  onTokenInvalid: () => {
-    ElMessage.error('憑證無效，請重新登入')
-  },
-  onAuthFail: () => {
-    authStore.logout()
-    window.location.href = '/login?expired=1'
+  onAuthFail: async () => {
+    try {
+      authStore.logout()
+      // 被動登出已無有效憑證：只取消瀏覽器端推播訂閱（不打後端，不會拋出，有逾時上限），避免前一位使用者的推播繼續彈到這台裝置
+      await unsubscribeBrowserPushOnly()
+    } catch (error) {
+      console.warn('[bootstrap] 被動登出清理失敗，仍導向登入頁', error)
+    } finally {
+      // 無論清理是否成功都必須離開受保護頁面
+      window.location.href = '/login?expired=1'
+    }
   },
 })
 // ---------------------------------------------

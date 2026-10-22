@@ -10,6 +10,7 @@ const {
   total,
   queryParams,
   isLoading,
+  loadError,
   fetchData,
   deletingId,
   handleDelete,
@@ -80,8 +81,9 @@ async function handleSubmit(): Promise<void> {
       <div class="relative min-h-40">
         <BaseLoading :active="isLoading" />
 
+        <BaseLoadError v-if="!isLoading && loadError" @retry="fetchData" />
         <BaseEmptyState
-          v-if="!isLoading && list.length === 0"
+          v-else-if="!isLoading && list.length === 0"
           title="還沒有任何轉換紀錄"
           description="上傳第一張圖片開始轉換"
         />

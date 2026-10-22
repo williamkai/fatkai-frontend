@@ -3,6 +3,8 @@ import { useAdminNotePublic } from '../composables/useAdminNotePublic'
 
 const {
   isLoading,
+  loadError,
+  fetchData,
   isTakingDown,
   takingDownNoteId,
   list,
@@ -97,8 +99,9 @@ const {
         </el-table-column>
       </el-table>
 
+      <BaseLoadError v-if="!isLoading && loadError" @retry="fetchData" />
       <BaseEmptyState
-        v-if="!isLoading && list.length === 0"
+        v-else-if="!isLoading && list.length === 0"
         title="沒有找到公開筆記"
         description="調整關鍵字後再試一次，或目前全站尚無公開筆記"
       />

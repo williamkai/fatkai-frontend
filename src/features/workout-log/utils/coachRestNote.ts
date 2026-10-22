@@ -1,4 +1,4 @@
-import type { DraftSet } from '@/features/coaching/types'
+import type { DraftSet } from '../types'
 
 /** 建議組休只轉成備註，不當作學員已完成的實際組休。 */
 export function buildCoachRestNoteLines(sets: DraftSet[]): string[] {

@@ -6,8 +6,13 @@ import {
 } from '@/features/user/constants/profileLimits'
 import { ActivityLevel } from '@/features/body-metric/types'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
-import { formatDateLocal } from '@/core/utils/date'
+import { todayTpeYmd } from '@/core/utils/date'
+import { SystemModuleCode } from '@/core/types'
 import { bodyMetricAPI } from '@/features/body-metric/api'
+import { createDraft } from '@/features/body-metric/offline/mirrorRepository'
+import { useModuleSyncMode } from '@/offline/mode/useModuleSyncMode'
+import { readProfileSnapshot } from '@/offline/storage/profileSnapshotCache'
+import { useAuthStore } from '@/stores/auth'
 import type { CreateBodyMetricData } from '@/features/body-metric/types'
 import { userAPI } from '@/features/user/api'
 import { useDietGoalHints } from '@/features/user/composables/useDietGoalHints'
@@ -427,9 +432,32 @@ export function useOnboardingBodyStep(): UseOnboardingBodyStepReturn {
   const router = useRouter()
   const isSubmitting = ref(false)
   const guard = useAsyncGuard()
+  const authStore = useAuthStore()
+  // 體態模組為 Local-Only（PWA 且關閉同步）時第一筆體態不可上傳，改寫本機草稿
+  const { isLocalOnly } = useModuleSyncMode(SystemModuleCode.BODY_METRIC)
+  // 寫入失敗重試沿用同一個 client_uuid，createDraft 是 put，不會重複建立
+  let localClientUuid: string | null = null
+
+  /** 重用 body-metric 本機建立路徑；profile 快照在送出當下才讀，確保 BMR 用的是剛存好的性別／生日 */
+  const saveLocalDraft = async (): Promise<void> => {
+    localClientUuid ??= crypto.randomUUID()
+    const userUuid = authStore.user?.user_uuid
+    const snapshot = userUuid ? await readProfileSnapshot(userUuid) : null
+    await createDraft(
+      {
+        recordDate: bodyForm.record_date ?? todayTpeYmd(),
+        weight: bodyForm.weight,
+        height: bodyForm.height ?? null,
+        bodyFat: bodyForm.body_fat ?? null,
+        activityLevel: bodyForm.activity_level ?? null,
+      },
+      snapshot,
+      localClientUuid,
+    )
+  }
 
   const bodyForm = reactive<CreateBodyMetricData>({
-    record_date: formatDateLocal(),
+    record_date: todayTpeYmd(),
     weight: 0,
     height: undefined,
     body_fat: undefined,
@@ -459,6 +487,14 @@ export function useOnboardingBodyStep(): UseOnboardingBodyStepReturn {
     isSubmitting.value = true
 
     try {
+      if (isLocalOnly.value) {
+        const saved = await guard.run(saveLocalDraft)
+        if (!saved.ok) return
+        ElMessage.success('體態資料已先存在本機')
+        await router.push({ name: 'home' })
+        return
+      }
+
       const result = await guard.run(() => bodyMetricAPI.create({ ...bodyForm }))
       if (!result.ok) return
       const res = result.value

@@ -28,6 +28,7 @@ const hasEnoughPoints = computed(() => chartModel.value.measuredPointCount >= 2)
       description="區間內至少需要 2 筆體重紀錄才能顯示走勢。"
     />
     <BaseChart
+      aria-label="體重趨勢圖"
       v-else
       :key="`trend-${chartModel.categories.length}`"
       type="line"

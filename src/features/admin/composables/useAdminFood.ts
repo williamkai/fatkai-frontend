@@ -6,6 +6,7 @@ import { useAdminImageUpload } from './useAdminImageUpload'
 
 export interface UseAdminFoodReturn {
   isLoading: Ref<boolean>
+  loadError: Ref<boolean>
   isUploading: Ref<boolean>
   isSyncing: Ref<boolean>
   foodList: Ref<AdminFoodItem[]>
@@ -28,6 +29,7 @@ export function useAdminFood(): UseAdminFoodReturn {
     handleSearch,
     changePage,
     isLoading,
+    loadError,
   } = useBaseList<AdminFoodItem, AdminFoodItemQueryParams>(adminFoodItemsAPI, {
     page: 1,
     per_page: 10,
@@ -49,6 +51,7 @@ export function useAdminFood(): UseAdminFoodReturn {
 
   return {
     isLoading,
+    loadError,
     isUploading,
     isSyncing,
     foodList,

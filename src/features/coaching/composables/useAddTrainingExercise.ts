@@ -1,6 +1,5 @@
 import type { ExerciseItem } from '@/features/exercise-library/types'
 import { WORKOUT_SETS_MAX_PER_SESSION } from '@/features/workout-log/constants'
-import { CatalogSyncDisabledError } from '@/offline/mirror/catalogSyncDisabledError'
 import { isServerUnreachable } from '@/core/http/errors'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import type { EditableContent } from '../types'
@@ -14,7 +13,7 @@ export interface UseAddTrainingExerciseReturn {
 
 /**
  * 課表加入動作的業務流程：先把本機鏡像動作換成伺服器 Public id，再檢查私人動作與組數上限。
- * 解析失敗（動作庫同步關閉、連不上伺服器等）一律在此回饋，元件只看成功與否。
+ * 解析失敗（連不上伺服器等）一律在此回饋，元件只看成功與否。
  */
 export function useAddTrainingExercise(): UseAddTrainingExerciseReturn {
   async function addExercise(content: EditableContent, exercise: ExerciseItem): Promise<boolean> {
@@ -35,11 +34,7 @@ export function useAddTrainingExercise(): UseAddTrainingExerciseReturn {
       }
       return true
     } catch (error: unknown) {
-      if (error instanceof CatalogSyncDisabledError) {
-        ElMessage.warning(
-          `動作「${error.itemName}」尚未同步到伺服器，動作庫同步已關閉；請開啟動作庫同步後再加入課表`,
-        )
-      } else if (isServerUnreachable(error)) {
+      if (isServerUnreachable(error)) {
         ElMessage.warning('目前連不上伺服器，無法確認動作，請恢復連線後再加入課表')
       } else {
         showComposableApiErrorToast(error, '加入動作失敗')

@@ -2,9 +2,10 @@
 /**
  * 全站頁尾：版權、站內導覽與聯絡方式（MainLayout 使用；AuthLayout 刻意不放）。
  */
+import { todayTpeYmd } from '@/core/utils/date'
 import { GITHUB_MARK_IMAGE_SRC, SITE_CONTACT, SITE_SEO } from '@/config/site'
 
-const CURRENT_YEAR = new Date().getFullYear()
+const CURRENT_YEAR = todayTpeYmd().slice(0, 4)
 </script>
 
 <template>

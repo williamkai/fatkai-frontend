@@ -121,6 +121,7 @@ const ElRadioButtonStub = defineComponent({
 
 function createState(): UseNoteListReturn {
   return {
+    loadError: ref(false),
     changePage: vi.fn(),
     fetchNotes: vi.fn(async (): Promise<void> => undefined),
     handleDelete: vi.fn(),

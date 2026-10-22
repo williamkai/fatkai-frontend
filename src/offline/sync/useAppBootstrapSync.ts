@@ -10,25 +10,29 @@
 import { onMounted, onUnmounted, watch } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { useServerAvailabilityStore } from '@/stores/serverAvailability'
+import { isPwaStandaloneNow } from '@/core/device/useIsPwaStandalone'
 import { useOnlineStatus } from '@/core/device/useOnlineStatus'
 import { ensurePersistentStorageForLocalData } from '@/offline/storage/ensurePersistentStorageForLocalData'
-import { checkAndSyncAllModules } from '@/offline/sync/syncOrchestrator'
+import { checkAndSyncAllModules, type CheckAndSyncResult } from '@/offline/sync/syncOrchestrator'
 
 /** 網路正常但伺服器連不上（見 stores/serverAvailability.ts）時的背景重試間隔；打得通的那一刻
  *  syncOrchestrator.ts::checkAndSyncAllModules() 會自己呼叫 markServerAvailable()，讓下面的
  *  watch 停掉這個計時器，不用等 App 重新整理或使用者手動按「立即同步」。 */
 export const SERVER_RECOVERY_RETRY_INTERVAL_MS = 600000
 
+/** 回前景自動同步的最小間隔（5 分鐘）：避免頻繁切換 App 時每次都打 checkpoint API */
+export const FOREGROUND_SYNC_MIN_INTERVAL_MS = 300000
+
 export function useAppBootstrapSync(): void {
   const { isOnline } = useOnlineStatus()
   const authStore = useAuthStore()
   const serverAvailabilityStore = useServerAvailabilityStore()
 
-  const runCheck = (): void => {
-    void checkAndSyncAllModules().catch((error) => {
+  const runCheck = (): Promise<CheckAndSyncResult | undefined> =>
+    checkAndSyncAllModules().catch((error) => {
       console.warn('[bootstrapSync] 同步檢查失敗，稍後可透過各模組頁面手動同步', error)
+      return undefined
     })
-  }
 
   /** 本機有尚未同步的資料時要求持久儲存（S10）；失敗只記錄，不影響同步 */
   const runPersistentStorageCheck = (): void => {
@@ -38,18 +42,40 @@ export function useAppBootstrapSync(): void {
     })
   }
 
+  // 回前景自動同步：僅登入且 PWA standalone；與上次回前景同步至少間隔 FOREGROUND_SYNC_MIN_INTERVAL_MS。
+  // 並發由 checkAndSyncAllModules 內部的 inFlightCheck 共用同一個 promise，不會重複執行。
+  let lastForegroundSyncAt: number | null = null
+  const handleVisibilityChange = (): void => {
+    if (document.visibilityState !== 'visible') return
+    if (!authStore.isLoggedIn || !isPwaStandaloneNow()) return
+    const now = Date.now()
+    if (
+      lastForegroundSyncAt !== null &&
+      now - lastForegroundSyncAt < FOREGROUND_SYNC_MIN_INTERVAL_MS
+    )
+      return
+    lastForegroundSyncAt = now
+    void runCheck().then((result) => {
+      // 伺服器連不上時不消耗節流額度，下次回前景可立即重試；skipped／ok 照常節流
+      if (result?.status === 'unreachable' && lastForegroundSyncAt === now) {
+        lastForegroundSyncAt = null
+      }
+    })
+  }
+  document.addEventListener('visibilitychange', handleVisibilityChange)
+
   onMounted(() => {
-    runCheck()
+    void runCheck()
     runPersistentStorageCheck()
   })
   watch(isOnline, (online) => {
-    if (online) runCheck()
+    if (online) void runCheck()
   })
   watch(
     () => authStore.isLoggedIn,
     (loggedIn, wasLoggedIn) => {
       if (loggedIn && !wasLoggedIn) {
-        runCheck()
+        void runCheck()
         runPersistentStorageCheck()
       }
     },
@@ -67,10 +93,11 @@ export function useAppBootstrapSync(): void {
         return
       }
       if (recoveryTimer) return
-      recoveryTimer = setInterval(runCheck, SERVER_RECOVERY_RETRY_INTERVAL_MS)
+      recoveryTimer = setInterval(() => void runCheck(), SERVER_RECOVERY_RETRY_INTERVAL_MS)
     },
   )
   onUnmounted(() => {
+    document.removeEventListener('visibilitychange', handleVisibilityChange)
     if (recoveryTimer) clearInterval(recoveryTimer)
   })
 }

@@ -37,6 +37,17 @@ export function useGoogleCallbackFlow(): UseGoogleCallbackFlowReturn {
     const state = asSingleQueryString(route.query.state)
     const savedState = sessionStorage.getItem('google_oauth_state')
 
+    // 使用者在 Google 同意畫面取消（error=access_denied）或 Google 回報其他錯誤：不會帶 code
+    const oauthError = asSingleQueryString(route.query.error)
+    if (oauthError) {
+      sessionStorage.removeItem('google_oauth_state')
+      isError.value = true
+      statusMessage.value =
+        oauthError === 'access_denied' ? '已取消 Google 登入' : 'Google 登入失敗，請重新嘗試'
+      scheduleLoginRedirect()
+      return
+    }
+
     if (!code || !state) {
       isError.value = true
       statusMessage.value = '缺少必要參數，請重新嘗試登入'
@@ -73,10 +84,12 @@ export function useGoogleCallbackFlow(): UseGoogleCallbackFlowReturn {
       }
       if (ownership === 'cancelled') {
         // 換帳號但使用者不願清掉前一位的本機資料：撤銷剛建立的 session，回登入頁
-        await abortLoginAfterCancelledAccountSwitch()
+        const revoked = await abortLoginAfterCancelledAccountSwitch()
         if (!guard.alive()) return
         isError.value = true
-        statusMessage.value = '已取消登入，這台裝置上的資料保持不變'
+        statusMessage.value = revoked
+          ? '已取消登入，這台裝置上的資料保持不變'
+          : '無法取消登入，請回到登入頁後重新登入'
         scheduleLoginRedirect()
         return
       }

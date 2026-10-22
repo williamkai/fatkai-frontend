@@ -10,9 +10,8 @@ const emit = defineEmits<{
   (e: 'select', log: WorkoutLogItem): void
 }>()
 
-const { isLoading, historyLogs, totalItems, queryParams, changePage } = useWorkoutHistorySelector(
-  toRef(props, 'visible'),
-)
+const { isLoading, loadError, historyLogs, totalItems, queryParams, fetchHistory, changePage } =
+  useWorkoutHistorySelector(toRef(props, 'visible'))
 
 const handleSelect = (log: WorkoutLogItem): void => {
   emit('select', log)
@@ -58,6 +57,8 @@ const close = (): void => emit('update:visible', false)
       ></div>
       <p class="text-xs text-gray-400 animate-pulse">讀取歷史紀錄中...</p>
     </div>
+
+    <BaseLoadError v-else-if="loadError" @retry="fetchHistory" />
 
     <div v-else-if="historyLogs.length > 0" class="space-y-3">
       <WorkoutLogCard

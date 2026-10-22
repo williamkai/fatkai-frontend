@@ -186,6 +186,10 @@ const handleScroll = async (): Promise<void> => {
         <template v-if="connectionState === 'connecting' || connectionState === 'idle'">
           <BaseLoading active />
         </template>
+        <template v-else-if="connectionState === 'reconnecting'">
+          <BaseLoading active />
+          <p class="text-sm text-gray-500 dark:text-gray-400">連線中斷，正在重新連線…</p>
+        </template>
         <template v-else>
           <p class="text-sm text-gray-500 dark:text-gray-400">
             已中斷連線，請重新整理頁面再試一次。

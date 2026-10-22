@@ -36,6 +36,7 @@ export interface UseAdminModuleReturn {
   submitModuleAndClose: () => Promise<void>
   accessLogs: Ref<UserModuleAccessItem[]>
   isLoadingLogs: Ref<boolean>
+  loadErrorLogs: Ref<boolean>
   isSavingAccess: Ref<boolean>
   totalLogs: Ref<number>
   logParams: AccessLogQueryParams
@@ -158,6 +159,7 @@ export function useAdminModule(options?: UseAdminModuleOptions): UseAdminModuleR
     list: accessLogs,
     total: totalLogs,
     isLoading: isLoadingLogs,
+    loadError: loadErrorLogs,
     queryParams: logParams,
     fetchData: fetchAccessLogs,
     handleSearch: searchAccessLogs,
@@ -278,6 +280,7 @@ export function useAdminModule(options?: UseAdminModuleOptions): UseAdminModuleR
     // 審核
     accessLogs,
     isLoadingLogs,
+    loadErrorLogs,
     isSavingAccess,
     totalLogs,
     logParams,

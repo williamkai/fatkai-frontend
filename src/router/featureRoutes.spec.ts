@@ -11,6 +11,7 @@ import dietLogRoutes from '@/features/diet-log/routes'
 import exerciseLibraryRoutes from '@/features/exercise-library/routes'
 import financeRoutes from '@/features/finance/routes'
 import foodLibraryRoutes from '@/features/food-library/routes'
+import foodRecommendationRoutes from '@/features/food-recommendation/routes'
 import homeRoutes from '@/features/home/routes'
 import imageTransformRoutes from '@/features/image-transform/routes'
 import lifeCalculatorRoutes from '@/features/life-calculator/routes'
@@ -33,6 +34,7 @@ const featureRoutes: Record<string, RouteRecordRaw[]> = {
   exerciseLibrary: exerciseLibraryRoutes,
   finance: financeRoutes,
   foodLibrary: foodLibraryRoutes,
+  foodRecommendation: foodRecommendationRoutes,
   home: homeRoutes,
   imageTransform: imageTransformRoutes,
   lifeCalculator: lifeCalculatorRoutes,

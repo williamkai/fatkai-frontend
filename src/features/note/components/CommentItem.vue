@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatUtcIsoToLocalHm, formatUtcIsoToLocalYmd } from '@/core/utils/date'
+import { formatUtcIsoToTpeHm, formatUtcIsoToTpeYmd } from '@/core/utils/date'
 import CommentForm from './CommentForm.vue'
 import type { CommentRead } from '../types'
 
@@ -27,8 +27,8 @@ const displayName = computed((): string => {
 })
 
 const displayTime = computed((): string => {
-  const ymd = formatUtcIsoToLocalYmd(props.comment.created_at)
-  const hm = formatUtcIsoToLocalHm(props.comment.created_at)
+  const ymd = formatUtcIsoToTpeYmd(props.comment.created_at)
+  const hm = formatUtcIsoToTpeHm(props.comment.created_at)
   return ymd ? `${ymd} ${hm}` : ''
 })
 
@@ -37,8 +37,8 @@ const isEdited = computed((): boolean => {
 })
 
 const displayUpdatedTime = computed((): string => {
-  const ymd = formatUtcIsoToLocalYmd(props.comment.updated_at)
-  const hm = formatUtcIsoToLocalHm(props.comment.updated_at)
+  const ymd = formatUtcIsoToTpeYmd(props.comment.updated_at)
+  const hm = formatUtcIsoToTpeHm(props.comment.updated_at)
   return ymd ? `${ymd} ${hm}` : ''
 })
 

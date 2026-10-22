@@ -10,6 +10,8 @@ self.addEventListener('push', (event) => {
   } catch {
     return
   }
+  // data.json() 可能是 null／非物件；沒有標題就不顯示，避免 TypeError
+  if (!payload || typeof payload.title !== 'string') return
   event.waitUntil(
     self.registration.showNotification(payload.title, {
       body: payload.body,
@@ -22,7 +24,8 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
-  const rawTarget = event.notification.data && event.notification.data.url ? event.notification.data.url : '/'
+  const rawTarget =
+    event.notification.data && event.notification.data.url ? event.notification.data.url : '/'
   let targetUrl = new URL('/', self.location.origin).href
   try {
     const parsed = new URL(rawTarget, self.location.origin)

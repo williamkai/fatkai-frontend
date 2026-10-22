@@ -145,6 +145,15 @@ describe('OnboardingProfileWizardView', () => {
     expect(gender.get('[name="birthday"]').attributes('aria-label')).toBe('生日')
   })
 
+  it('F-C05：生日選擇器停用台北今天之後的日期', () => {
+    const wrapper = mountView(createState({ profileStep: 1 }))
+    const picker = wrapper.findComponent({ name: 'ElDatePicker' })
+    const disabledDate = picker.vm.$attrs['disabled-date'] as (d: Date) => boolean
+    expect(typeof disabledDate).toBe('function')
+    expect(disabledDate(new Date(2999, 0, 1))).toBe(true)
+    expect(disabledDate(new Date(2000, 0, 1))).toBe(false)
+  })
+
   it('飲食目標欄位有用途名稱，選擇變更交給 setGoalType 並呈現方向提醒', () => {
     const wrapper = mountView(createState({ profileStep: 2 }))
     const goalSelect = wrapper.findAllComponents({ name: 'ElSelect' })[0]

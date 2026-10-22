@@ -5,7 +5,6 @@ import { HISTORY_RANGE_MAX_ITEMS, HISTORY_RANGE_PAGE_SIZE } from '@/core/utils/p
 import { offlineDb } from '@/offline/storage/db'
 import { localIdFromClientUuid } from '@/offline/storage/localId'
 import { useIsPwaStandalone } from '@/core/device/useIsPwaStandalone'
-import { CatalogSyncDisabledError } from '@/offline/mirror/catalogSyncDisabledError'
 import { useModuleSyncMode } from '@/offline/mode/useModuleSyncMode'
 import { isServerUnreachable } from '@/core/http/errors'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
@@ -108,11 +107,6 @@ export function recordToItem(record: WorkoutSessionMirrorRecord): WorkoutLogItem
   }
 }
 
-/** 訓練依賴尚未同步的自訂動作、而動作庫同步已關閉時的提示（M-030） */
-function unsyncedExerciseMessage(error: CatalogSyncDisabledError, outcome: string): string {
-  return `這場訓練用到尚未同步的動作「${error.itemName}」，動作庫同步已關閉，${outcome}；請開啟動作庫同步或改用已同步的動作`
-}
-
 export function useWorkoutLog(): UseWorkoutLogReturn {
   // 未同步的模組沒有伺服器資料可讀，一律強制走本地；已同步時才看全域裝置讀取偏好，見 useModuleSyncMode.ts
   const { shouldReadLocalMirror: shouldUseLocalMirror } = useModuleSyncMode(
@@ -213,8 +207,13 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
     const start = (customListPage.value - 1) * CUSTOM_LOG_LIST_PAGE_SIZE
     return logs.value.slice(start, start + CUSTOM_LOG_LIST_PAGE_SIZE)
   })
-  watch(logs, () => {
+  // 條件變動才回第 1 頁；背景同步（liveQuery）更新 logs 時保留目前頁碼，只在超出總頁數時收斂
+  watch([dateRange, keyword, viewMode], () => {
     customListPage.value = 1
+  })
+  watch(logs, (next) => {
+    const maxPage = Math.max(1, Math.ceil(next.length / CUSTOM_LOG_LIST_PAGE_SIZE))
+    if (customListPage.value > maxPage) customListPage.value = maxPage
   })
 
   const fetchWorkoutLogs = async (): Promise<void> => {
@@ -401,17 +400,18 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
       }
       ElMessage.success('訓練紀錄已儲存！💪')
       if (shouldUseLocalMirror.value) {
-        await upsertFromServer(toMirrorRecord(response.data))
+        // 伺服器已建立成功：本機鏡像寫入失敗不能回報成「儲存失敗」（使用者重送會重複建立），
+        // 改為提示本機尚未更新，下次同步會收斂（FE-36，比照 useDietLog）
+        try {
+          await upsertFromServer(toMirrorRecord(response.data))
+        } catch (mirrorError) {
+          console.warn('[useWorkoutLog] 新增已成功，但本機鏡像更新失敗', mirrorError)
+          ElMessage.warning('訓練紀錄已儲存，但本機資料尚未更新，稍後同步後會顯示')
+        }
       }
       await fetchWorkoutLogs()
       return true
     } catch (error) {
-      if (error instanceof CatalogSyncDisabledError) {
-        // 動作庫同步已關閉，不代為上傳尚未同步的自訂動作（建立動作會產生公開項目）：先存本機草稿並說明（M-030）
-        const ok = await createLocalDraft(data)
-        if (ok) ElMessage.warning(unsyncedExerciseMessage(error, '已先存在本機'))
-        return ok
-      }
       if (isPwaStandalone.value && isServerUnreachable(error)) {
         serverAvailabilityStore.markServerUnavailable()
         const ok = await createLocalDraft(data)
@@ -510,10 +510,6 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
         if (ok) ElMessage.warning('目前連不上伺服器，已先存在本機，恢復連線後自動同步')
         return ok
       }
-      if (error instanceof CatalogSyncDisabledError) {
-        ElMessage.warning(unsyncedExerciseMessage(error, '本次更新未送出'))
-        return false
-      }
       showComposableApiErrorToast(error, '更新失敗')
       return false
     }
@@ -604,11 +600,14 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
   let sessionGeneration = 0
   // 「新增」表單每次開啟對應一個穩定的 client_uuid：送出失敗後按重試仍是同一筆，成功或重新開啟才換新（L-083）
   let pendingCreateClientUuid: string | null = null
+  // 內容改變後必須換新 uuid，否則後端按舊 uuid 去重會吃掉修改（FE-37）
+  let pendingCreatePayloadKey: string | null = null
   watch(
     isSessionManagerOpen,
     () => {
       sessionGeneration += 1
       pendingCreateClientUuid = null
+      pendingCreatePayloadKey = null
     },
     { flush: 'sync' }, // 同步計數：送出當下擷取的世代必須已包含剛剛的開啟動作
   )
@@ -623,9 +622,16 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
       if (editingLog.value) {
         isSuccess = await updateLog(editingLog.value.id, data, editingLog.value.client_uuid)
       } else {
-        pendingCreateClientUuid ??= crypto.randomUUID()
+        const payloadKey = JSON.stringify({ ...data, client_uuid: undefined })
+        if (!pendingCreateClientUuid || payloadKey !== pendingCreatePayloadKey) {
+          pendingCreateClientUuid = crypto.randomUUID()
+          pendingCreatePayloadKey = payloadKey
+        }
         isSuccess = await createLog({ ...data, client_uuid: pendingCreateClientUuid })
-        if (isSuccess) pendingCreateClientUuid = null
+        if (isSuccess) {
+          pendingCreateClientUuid = null
+          pendingCreatePayloadKey = null
+        }
       }
 
       if (!isSuccess) return

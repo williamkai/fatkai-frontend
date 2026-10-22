@@ -25,6 +25,8 @@ export interface UseFinanceTransactionPageFlowReturn {
   list: Ref<TransactionItem[]>
   total: Ref<number>
   isLoading: Ref<boolean>
+  loadError: Ref<boolean>
+  fetchData: () => Promise<void>
   queryParams: TransactionQueryParams
   handleSearch: () => void
   changePage: (page: number) => void
@@ -52,16 +54,19 @@ export function useFinanceTransactionPageFlow(): UseFinanceTransactionPageFlowRe
     list,
     total,
     isLoading,
+    loadError,
     queryParams,
     fetchData,
     handleSearch,
     changePage,
-    handleDelete,
+    handleDelete: deleteTransaction,
     createTransaction,
     updateTransaction,
   } = useFinanceTransactions({ fetchListOnMount: true })
 
-  const { list: accounts } = useFinanceAccounts({ fetchListOnMount: true })
+  const { list: accounts, fetchData: refetchAccounts } = useFinanceAccounts({
+    fetchListOnMount: true,
+  })
   const accountFilterOptions = computed(() => buildBookableAccountOptions(accounts.value))
   const { incomeCategories, expenseCategories } = useFinanceCategories({ fetchListOnMount: true })
 
@@ -71,10 +76,13 @@ export function useFinanceTransactionPageFlow(): UseFinanceTransactionPageFlowRe
   // 「新增」表單每次開啟對應一個穩定的 client_uuid：送出失敗或回應遺失後按重試仍是同一筆，
   // 後端以它冪等去重；成功或重新開啟才換新（M-013）
   let pendingCreateClientUuid: string | null = null
+  // 內容改變後必須換新 uuid，否則後端按舊 uuid 去重會吃掉修改（FE-37）
+  let pendingCreatePayloadKey: string | null = null
 
   const openCreate = (): void => {
     editingItem.value = null
     pendingCreateClientUuid = crypto.randomUUID()
+    pendingCreatePayloadKey = null
     showDialog.value = true
   }
 
@@ -96,15 +104,26 @@ export function useFinanceTransactionPageFlow(): UseFinanceTransactionPageFlowRe
       if (id !== undefined) {
         success = await updateTransaction(id, data as UpdateTransactionData)
       } else {
-        pendingCreateClientUuid ??= crypto.randomUUID()
+        const payloadKey = JSON.stringify({ ...data, client_uuid: undefined })
+        if (
+          !pendingCreateClientUuid ||
+          (pendingCreatePayloadKey !== null && payloadKey !== pendingCreatePayloadKey)
+        ) {
+          pendingCreateClientUuid = crypto.randomUUID()
+        }
+        pendingCreatePayloadKey = payloadKey
         success = await createTransaction({
           ...(data as CreateTransactionData),
           client_uuid: pendingCreateClientUuid,
         })
-        if (success) pendingCreateClientUuid = null
+        if (success) {
+          pendingCreateClientUuid = null
+          pendingCreatePayloadKey = null
+        }
       }
       if (success) {
-        await fetchData()
+        // 交易會改變帳戶餘額：線上模式一併重抓帳戶，避免表單與篩選器顯示過期的 current_balance
+        await Promise.all([fetchData(), refetchAccounts()])
         showDialog.value = false
         editingItem.value = null
       }
@@ -114,6 +133,11 @@ export function useFinanceTransactionPageFlow(): UseFinanceTransactionPageFlowRe
     } finally {
       isSubmitting.value = false
     }
+  }
+
+  const handleDelete = async (id: number): Promise<void> => {
+    await deleteTransaction(id)
+    await refetchAccounts()
   }
 
   const transactionTypeFilterOptions: TransactionTypeFilterOption[] = [
@@ -153,6 +177,8 @@ export function useFinanceTransactionPageFlow(): UseFinanceTransactionPageFlowRe
     list,
     total,
     isLoading,
+    loadError,
+    fetchData,
     queryParams,
     handleSearch,
     changePage,

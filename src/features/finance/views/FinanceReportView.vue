@@ -172,6 +172,7 @@ const balanceColor = computed(() => {
               <h3 class="text-sm font-bold text-gray-600 dark:text-zinc-300 mb-4">支出分類</h3>
               <div v-if="expenseDonutSeries.length > 0">
                 <BaseDonutChart
+                  aria-label="支出分類圓餅圖"
                   :series="expenseDonutSeries"
                   :labels="expenseDonutLabels"
                   :colors="expenseDonutColors"
@@ -220,6 +221,7 @@ const balanceColor = computed(() => {
               <h3 class="text-sm font-bold text-gray-600 dark:text-zinc-300 mb-4">收入分類</h3>
               <div v-if="incomeDonutSeries.length > 0">
                 <BaseDonutChart
+                  aria-label="收入分類圓餅圖"
                   :series="incomeDonutSeries"
                   :labels="incomeDonutLabels"
                   :colors="incomeDonutColors"
@@ -300,6 +302,7 @@ const balanceColor = computed(() => {
           <BaseLoading :active="isTrendLoading" text="載入趨勢中..." theme="green" />
           <div v-if="!isTrendLoading && hasTrendData">
             <BaseChart
+              aria-label="收支趨勢圖"
               type="area"
               :height="300"
               :series="trendSeries"

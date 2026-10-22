@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { BodyMetricMirrorRecord } from '@/features/body-metric/offline/types'
-import type { BodyGoalType } from '@/features/user/types'
+import type { BodyGoalType } from '@/features/body-metric/types'
 import golden from '../test/weightTrendGolden.json'
 import type { WeightTrendResponse } from '../types'
 import {
@@ -212,6 +212,24 @@ describe('estimateGoalEta', () => {
     expect(estimateGoalEta(64.2, 65, 0.3, today, null).reason).toBe('wrong_direction')
     expect(estimateGoalEta(64.2, 65, 0.3, today, 'maintain').reason).toBe('wrong_direction')
     expect(estimateGoalEta(70, 65, 0.5, today, 'cut').reason).toBeNull()
+  })
+  it('斜率趨近 0 使預估日期溢位時視為資料不足，不輸出 NaN 日期（對照後端 33c3bfc）', () => {
+    for (const rate of [1e-6, 1e-9, 3e-11]) {
+      const eta = estimateGoalEta(70, 65, rate, today)
+      expect(eta.reason).toBe('insufficient_data')
+      expect(eta.etaEarliest).toBeNull()
+      expect(eta.etaLatest).toBeNull()
+      expect(eta.remainingKg).toBe(5)
+    }
+  })
+  it('斜率剛好 0 或浮點雜訊等級（乘積 clean 後為 0）仍是 wrong_direction，不加絕對值門檻', () => {
+    expect(estimateGoalEta(70, 65, 0, today).reason).toBe('wrong_direction')
+    expect(estimateGoalEta(70, 65, 1e-17, today).reason).toBe('wrong_direction')
+  })
+  it('預估日期仍在後端 date 上限（9999 年）內時照常輸出', () => {
+    const eta = estimateGoalEta(70, 65, 1e-4, today)
+    expect(eta.reason).toBeNull()
+    expect(eta.etaLatest).toMatch(/^\d{4}-\d{2}-\d{2}$/)
   })
   it('增重目標且正在增重', () => {
     const eta = estimateGoalEta(70, 73, -0.3, today)

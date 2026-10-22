@@ -39,6 +39,7 @@ export interface UseFinanceCategoriesReturn {
   incomeCategories: ComputedRef<CategoryItem[]>
   expenseCategories: ComputedRef<CategoryItem[]>
   isLoading: Ref<boolean>
+  loadError: Ref<boolean>
   fetchCategories: () => Promise<void>
   createCategory: (data: CreateCategoryData) => Promise<boolean>
   updateCategory: (id: number, data: UpdateCategoryData) => Promise<boolean>
@@ -130,11 +131,19 @@ export function useFinanceCategories(
   const {
     list: onlineCategories,
     isLoading: onlineLoading,
+    loadError: onlineLoadError,
     fetchData: onlineFetch,
-  } = useBaseList<CategoryItem, CategoryQueryParams>(financeCategoryAPI, { page: 1, per_page: 100 })
+  } = useBaseList<CategoryItem, CategoryQueryParams>(
+    { ...financeCategoryAPI, list: financeCategoryAPI.listAll },
+    { page: 1, per_page: 100 },
+  )
 
   const allCategories = computed(() =>
     accessMode.shouldReadLocalMirror.value ? localCategories.value : onlineCategories.value,
+  )
+  // 本地鏡像讀取不打 API，無載入失敗狀態
+  const loadError = computed(() =>
+    accessMode.shouldReadLocalMirror.value ? false : onlineLoadError.value,
   )
   const isLoading = computed(() =>
     accessMode.shouldReadLocalMirror.value ? false : onlineLoading.value,
@@ -343,6 +352,7 @@ export function useFinanceCategories(
     incomeCategories,
     expenseCategories,
     isLoading,
+    loadError,
     fetchCategories,
     createCategory,
     updateCategory,

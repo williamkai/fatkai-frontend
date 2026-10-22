@@ -14,8 +14,6 @@ const mocks = vi.hoisted(() => ({
   useBodyMetricSync: vi.fn(),
   useDietLogSync: vi.fn(),
   useWorkoutLogSync: vi.fn(),
-  useFoodCatalogSync: vi.fn(),
-  useExerciseCatalogSync: vi.fn(),
   useFinanceAccountSync: vi.fn(),
   useFinanceCategorySync: vi.fn(),
   useFinanceBudgetSync: vi.fn(),
@@ -27,6 +25,11 @@ const mocks = vi.hoisted(() => ({
   summarizeUnsyncedLocalData: vi.fn(),
   checkPersistentStorage: vi.fn(),
   requestPersistentStorage: vi.fn(),
+  globalSyncNow: vi.fn(async () => undefined),
+}))
+
+vi.mock('../composables/useGlobalSync', () => ({
+  useGlobalSync: () => ({ isSyncing: ref(false), syncNow: mocks.globalSyncNow }),
 }))
 
 vi.mock('@/offline/storage/localMirrorOwnership', () => ({
@@ -48,7 +51,7 @@ vi.mock('@/core/device/useIsPwaStandalone', () => ({
   useIsPwaStandalone: () => ({ isPwaStandalone: ref(mocks.isPwaStandalone.value) }),
 }))
 
-// 五個模組都有手動「立即同步」按鈕，表單這裡都會用到回傳值（isOnline/isSyncing/syncNow），直接 mock
+// 三個模組（加 Finance）都有手動「立即同步」按鈕，表單這裡都會用到回傳值（isOnline/isSyncing/syncNow），直接 mock
 // 掉避免真的走 Dexie/API；背景自動同步已經統一移到 syncOrchestrator.ts，這裡不用再模擬自動觸發。
 vi.mock('@/features/body-metric/composables/useBodyMetricSync', () => ({
   useBodyMetricSync: mocks.useBodyMetricSync,
@@ -58,12 +61,6 @@ vi.mock('@/features/diet-log/composables/useDietLogSync', () => ({
 }))
 vi.mock('@/features/workout-log/composables/useWorkoutLogSync', () => ({
   useWorkoutLogSync: mocks.useWorkoutLogSync,
-}))
-vi.mock('@/features/food-library/composables/useFoodCatalogSync', () => ({
-  useFoodCatalogSync: mocks.useFoodCatalogSync,
-}))
-vi.mock('@/features/exercise-library/composables/useExerciseCatalogSync', () => ({
-  useExerciseCatalogSync: mocks.useExerciseCatalogSync,
 }))
 vi.mock('@/features/finance/composables/useFinanceAccountSync', () => ({
   useFinanceAccountSync: mocks.useFinanceAccountSync,
@@ -137,8 +134,6 @@ const SYNCABLE = [
   SystemModuleCode.BODY_METRIC,
   SystemModuleCode.DIET_LOG,
   SystemModuleCode.WORKOUT_LOG,
-  SystemModuleCode.FOOD_LIB,
-  SystemModuleCode.EXERCISE_LIB,
 ]
 
 describe('SyncSettingsForm', () => {
@@ -150,13 +145,11 @@ describe('SyncSettingsForm', () => {
     pinia.use(piniaPluginPersistedstate)
     createApp({ render: () => null }).use(pinia)
     setActivePinia(pinia)
-    loginWithModules(SYNCABLE) // 預設已有五個可同步模組的權限（無權限案例另測）
+    loginWithModules(SYNCABLE) // 預設已有三個可同步模組的權限（無權限案例另測）
 
     mocks.useBodyMetricSync.mockReturnValue(createManualSyncState())
     mocks.useDietLogSync.mockReturnValue(createManualSyncState())
     mocks.useWorkoutLogSync.mockReturnValue(createManualSyncState())
-    mocks.useFoodCatalogSync.mockReturnValue(createManualSyncState())
-    mocks.useExerciseCatalogSync.mockReturnValue(createManualSyncState())
     mocks.useFinanceAccountSync.mockReturnValue(createManualSyncState())
     mocks.useFinanceCategorySync.mockReturnValue(createManualSyncState())
     mocks.useFinanceBudgetSync.mockReturnValue(createManualSyncState())
@@ -165,22 +158,24 @@ describe('SyncSettingsForm', () => {
     mocks.useFinanceManualSync.mockReturnValue(createManualSyncState())
   })
 
-  it('顯示體態／飲食／健身／食物庫／動作庫五個模組的同步開關，體態／飲食／健身預設關閉（要先在同步偏好精靈選過），食物庫／動作庫預設開啟', () => {
+  it('顯示體態／飲食／健身三個模組的同步開關（預設關閉，要先在同步偏好精靈選過），不顯示食物庫／動作庫（CAT-SW）', () => {
     const wrapper = mountForm()
 
     expect(wrapper.text()).toContain('體態紀錄模組')
     expect(wrapper.text()).toContain('飲食紀錄模組')
     expect(wrapper.text()).toContain('健身紀錄模組')
-    expect(wrapper.text()).toContain('食物資料庫模組')
-    expect(wrapper.text()).toContain('動作資料庫模組')
+    expect(wrapper.text()).not.toContain('食物資料庫模組')
+    expect(wrapper.text()).not.toContain('動作資料庫模組')
     const switches = wrapper.findAll('[data-test="switch"]')
-    // 5 個可同步模組 + Finance，共 6 個開關
-    expect(switches).toHaveLength(6)
+    // 3 個可同步模組 + Finance，共 4 個開關
+    expect(switches).toHaveLength(4)
     expect(switches[0]?.attributes('data-value')).toBe('false') // 體態
     expect(switches[1]?.attributes('data-value')).toBe('false') // 飲食紀錄
     expect(switches[2]?.attributes('data-value')).toBe('false') // 健身紀錄
-    expect(switches[3]?.attributes('data-value')).toBe('true') // 食物庫
-    expect(switches[4]?.attributes('data-value')).toBe('true') // 動作庫
+    expect(wrapper.find(`[data-test="sync-now-${SystemModuleCode.FOOD_LIB}"]`).exists()).toBe(false)
+    expect(wrapper.find(`[data-test="sync-now-${SystemModuleCode.EXERCISE_LIB}"]`).exists()).toBe(
+      false,
+    )
   })
 
   it('切換飲食紀錄開關會更新 syncSettings store', async () => {
@@ -192,6 +187,30 @@ describe('SyncSettingsForm', () => {
     expect(store.isSyncEnabled(SystemModuleCode.DIET_LOG)).toBe(true)
   })
 
+  it('模組同步由關閉切為開啟後立即觸發一次全域同步；切回關閉不觸發', async () => {
+    const wrapper = mountForm()
+    const store = useSyncSettingsStore()
+
+    await wrapper.findAll('[data-test="switch"]')[1]?.trigger('click')
+    expect(store.isSyncEnabled(SystemModuleCode.DIET_LOG)).toBe(true)
+    expect(mocks.globalSyncNow).toHaveBeenCalledTimes(1)
+    expect(mocks.globalSyncNow).toHaveBeenCalledWith({ rerunIfBusy: true })
+
+    await wrapper.findAll('[data-test="switch"]')[1]?.trigger('click')
+    expect(store.isSyncEnabled(SystemModuleCode.DIET_LOG)).toBe(false)
+    expect(mocks.globalSyncNow).toHaveBeenCalledTimes(1)
+  })
+
+  it('PWA 顯示可折疊的「不同步」說明，涵蓋遺失風險、教練、公開上傳與綜合分析', () => {
+    const notice = mountForm().find('[data-test="local-only-notice"]')
+
+    expect(notice.element.tagName).toBe('DETAILS')
+    expect(notice.text()).toContain('目前沒有備份功能')
+    expect(notice.text()).toContain('教練看不到')
+    expect(notice.text()).toContain('自訂食物與自訂動作仍會以公開項目上傳')
+    expect(notice.text()).toContain('綜合分析可能不完整')
+  })
+
   it('切換健身紀錄開關會更新 syncSettings store', async () => {
     const wrapper = mountForm()
     const store = useSyncSettingsStore()
@@ -201,17 +220,15 @@ describe('SyncSettingsForm', () => {
     expect(store.isSyncEnabled(SystemModuleCode.WORKOUT_LOG)).toBe(true)
   })
 
-  it('掛載表單時會取得五個模組的 sync composable 實例（提供手動立即同步按鈕使用）', () => {
+  it('掛載表單時會取得三個模組的 sync composable 實例（提供手動立即同步按鈕使用）', () => {
     mountForm()
 
     expect(mocks.useBodyMetricSync).toHaveBeenCalledTimes(1)
     expect(mocks.useDietLogSync).toHaveBeenCalledTimes(1)
     expect(mocks.useWorkoutLogSync).toHaveBeenCalledTimes(1)
-    expect(mocks.useFoodCatalogSync).toHaveBeenCalledTimes(1)
-    expect(mocks.useExerciseCatalogSync).toHaveBeenCalledTimes(1)
   })
 
-  it('五個模組都渲染「立即同步」按鈕', () => {
+  it('三個模組都渲染「立即同步」按鈕', () => {
     const wrapper = mountForm()
 
     expect(wrapper.find(`[data-test="sync-now-${SystemModuleCode.BODY_METRIC}"]`).exists()).toBe(
@@ -219,10 +236,6 @@ describe('SyncSettingsForm', () => {
     )
     expect(wrapper.find(`[data-test="sync-now-${SystemModuleCode.DIET_LOG}"]`).exists()).toBe(true)
     expect(wrapper.find(`[data-test="sync-now-${SystemModuleCode.WORKOUT_LOG}"]`).exists()).toBe(
-      true,
-    )
-    expect(wrapper.find(`[data-test="sync-now-${SystemModuleCode.FOOD_LIB}"]`).exists()).toBe(true)
-    expect(wrapper.find(`[data-test="sync-now-${SystemModuleCode.EXERCISE_LIB}"]`).exists()).toBe(
       true,
     )
   })
@@ -248,26 +261,6 @@ describe('SyncSettingsForm', () => {
     await wrapper.get(`[data-test="sync-now-${SystemModuleCode.WORKOUT_LOG}"]`).trigger('click')
 
     expect(workoutSyncState.syncNow).toHaveBeenCalledTimes(1)
-  })
-
-  it('點擊食物庫「立即同步」按鈕會呼叫對應的 syncNow', async () => {
-    const foodSyncState = createManualSyncState()
-    mocks.useFoodCatalogSync.mockReturnValue(foodSyncState)
-    const wrapper = mountForm()
-
-    await wrapper.get(`[data-test="sync-now-${SystemModuleCode.FOOD_LIB}"]`).trigger('click')
-
-    expect(foodSyncState.syncNow).toHaveBeenCalledTimes(1)
-  })
-
-  it('食物庫離線時「立即同步」按鈕停用', () => {
-    const foodSyncState = createManualSyncState()
-    foodSyncState.isOnline.value = false
-    mocks.useFoodCatalogSync.mockReturnValue(foodSyncState)
-    const wrapper = mountForm()
-
-    const button = wrapper.get(`[data-test="sync-now-${SystemModuleCode.FOOD_LIB}"]`)
-    expect(button.attributes('disabled')).toBeDefined()
   })
 
   it('記帳理財同步關閉時不顯示「立即同步」按鈕（預設關閉）', () => {
@@ -353,7 +346,7 @@ describe('SyncSettingsForm', () => {
 
   describe('M-029：沒有模組權限時不能同步（撤權後偏好仍可能是開啟）', () => {
     it('沒有該模組權限：同步開關與「立即同步」都停用，並說明資料只留在本機', () => {
-      loginWithModules([SystemModuleCode.FOOD_LIB, SystemModuleCode.EXERCISE_LIB])
+      loginWithModules([SystemModuleCode.BODY_METRIC])
       useSyncSettingsStore().setSyncEnabled(SystemModuleCode.DIET_LOG, true) // 撤權前開啟的偏好
       const wrapper = mountForm()
 
@@ -362,10 +355,8 @@ describe('SyncSettingsForm', () => {
       ).toBeDefined()
       expect(wrapper.findAll('[data-test="switch"]')[1]?.attributes('disabled')).toBeDefined()
       expect(wrapper.text()).toContain('沒有此模組權限')
-      // 有權限的模組不受影響
-      expect(
-        wrapper.get(`[data-test="sync-now-${SystemModuleCode.FOOD_LIB}"]`).attributes('disabled'),
-      ).toBeUndefined()
+      // 有權限的模組不受影響（體態沒開同步，立即同步仍因偏好關閉而停用；這裡只確認開關可操作）
+      expect(wrapper.findAll('[data-test="switch"]')[0]?.attributes('disabled')).toBeUndefined()
     })
 
     it('沒有記帳理財權限時，即使偏好仍開啟也不顯示 Finance「立即同步」', () => {

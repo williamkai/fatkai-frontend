@@ -94,7 +94,7 @@ describe('useGoogleCallbackFlow', () => {
     vi.clearAllMocks()
     sessionStorage.clear()
     mocks.ensureLocalMirrorOwnership.mockResolvedValue('ready')
-    mocks.abortLoginAfterCancelledAccountSwitch.mockResolvedValue(undefined)
+    mocks.abortLoginAfterCancelledAccountSwitch.mockResolvedValue(true)
     mocks.route.query = {}
     mocks.useAuth.mockReturnValue({
       googleCallback: mocks.googleCallback,
@@ -170,6 +170,25 @@ describe('useGoogleCallbackFlow', () => {
     unmount()
   })
 
+  it.each([
+    ['access_denied', '已取消 Google 登入'],
+    ['server_error', 'Google 登入失敗，請重新嘗試'],
+  ])('Google 回傳 error=%s 時顯示對應提示、清除 state 並導回登入頁', async (error, message) => {
+    sessionStorage.setItem('google_oauth_state', 'expected-state')
+    mocks.route.query = { error, state: 'expected-state' }
+    const { state, unmount } = mountGoogleCallbackFlow()
+
+    await flushPromises()
+
+    expect(state.statusMessage.value).toBe(message)
+    expect(sessionStorage.getItem('google_oauth_state')).toBeNull()
+    expect(mocks.googleCallback).not.toHaveBeenCalled()
+
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(mocks.replace).toHaveBeenCalledWith('/login')
+    unmount()
+  })
+
   it('元件在延遲導向前卸載時會清除 timer', async () => {
     mocks.route.query = {}
     const { state, unmount } = mountGoogleCallbackFlow()
@@ -213,6 +232,24 @@ describe('useGoogleCallbackFlow', () => {
     expect(mocks.redirectAfterAuthLogin).not.toHaveBeenCalled()
     expect(state.isError.value).toBe(true)
     expect(state.statusMessage.value).toContain('已取消登入')
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(mocks.replace).toHaveBeenCalledWith('/login')
+    unmount()
+  })
+
+  it('F-C07：撤銷 session 失敗時仍顯示失敗訊息並導回登入，不卡在載入', async () => {
+    sessionStorage.setItem('google_oauth_state', 'expected-state')
+    mocks.route.query = { code: 'code', state: 'expected-state' }
+    mocks.googleCallback.mockResolvedValue(createTokenPayload())
+    mocks.ensureLocalMirrorOwnership.mockResolvedValueOnce('cancelled')
+    mocks.abortLoginAfterCancelledAccountSwitch.mockResolvedValueOnce(false)
+    const { state, unmount } = mountGoogleCallbackFlow()
+
+    await flushPromises()
+
+    expect(mocks.loginSuccess).not.toHaveBeenCalled()
+    expect(state.isError.value).toBe(true)
+    expect(state.statusMessage.value).toContain('無法取消登入')
     await vi.advanceTimersByTimeAsync(2000)
     expect(mocks.replace).toHaveBeenCalledWith('/login')
     unmount()

@@ -9,8 +9,12 @@ export type ApiErrorCode =
   | 'VALIDATION_ERROR'
   | 'RATE_LIMIT_EXCEEDED'
   | 'AUTH_LOGOUT_REVOCATION_FAILED'
+  | 'AUTH_EPOCH_SYNC_FAILED'
   | 'SYS_UNAVAILABLE'
   | 'MODULE_UNAVAILABLE'
+  | 'AUTH_GOOGLE_UNAVAILABLE'
+  | 'AUTH_TURNSTILE_UNAVAILABLE'
+  | 'SYS_FILE_STORAGE_UNAVAILABLE'
   // `string & {}` 保留上列字面值的自動補全，同時仍接受後端新增的其他錯誤碼
   | (string & {})
 
@@ -32,6 +36,20 @@ export class AppError extends Error {
  *  跟 status===0（完全沒收到回應）同樣代表「連不上真正的伺服器」，只是這種情況 axios 有收到回應。 */
 const GATEWAY_DOWN_STATUSES = [502, 503, 504]
 
+/** 後端單一功能不可用的 503 code（Google OAuth／Turnstile／檔案儲存／登出撤銷／權限快取同步）：伺服器本身是通的，
+ *  只有該功能暫停，不可觸發整站離線降級（見 fatkai-api app/core/exceptions/types.py）。 */
+const SINGLE_FEATURE_UNAVAILABLE_CODES: readonly string[] = [
+  'AUTH_GOOGLE_UNAVAILABLE',
+  'AUTH_TURNSTILE_UNAVAILABLE',
+  'SYS_FILE_STORAGE_UNAVAILABLE',
+  'AUTH_LOGOUT_REVOCATION_FAILED',
+  'AUTH_EPOCH_SYNC_FAILED',
+]
+
+function isSingleFeatureUnavailable(error: AppError): boolean {
+  return error.status === 503 && SINGLE_FEATURE_UNAVAILABLE_CODES.includes(error.code)
+}
+
 /** 判斷這個錯誤是不是「伺服器連不上」：完全沒收到回應（DNS 失敗／連線被拒絕／逾時，status 0），
  *  或收到閘道回報的服務不可用。供離線降級判斷（offline/mode/useModuleSyncMode.ts 的讀取分流、
  *  各 Cloud-Synced 模組寫入路徑的斷線 fallback）共用，避免同一個判斷條件在多處各自維護一份。 */
@@ -39,6 +57,7 @@ export function isServerUnreachable(error: unknown): boolean {
   return (
     error instanceof AppError &&
     !isModuleUnavailable(error) &&
+    !isSingleFeatureUnavailable(error) &&
     (error.status === 0 || GATEWAY_DOWN_STATUSES.includes(error.status))
   )
 }

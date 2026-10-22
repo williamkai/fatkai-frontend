@@ -3,8 +3,17 @@ import type { TemplateSummary } from '../types'
 import { useTemplateForm } from '../composables/useTemplateForm'
 import { useTrainingTemplates } from '../composables/useTrainingTemplates'
 
-const { isLoading, list, total, queryParams, fetchData, handleSearch, changePage, deleteTemplate } =
-  useTrainingTemplates()
+const {
+  isLoading,
+  loadError,
+  list,
+  total,
+  queryParams,
+  fetchData,
+  handleSearch,
+  changePage,
+  deleteTemplate,
+} = useTrainingTemplates()
 const { content, editingId, isLoadingDetail, isSaving, startCreate, startEdit, save } =
   useTemplateForm()
 
@@ -65,8 +74,9 @@ const handleSave = async (): Promise<void> => {
     <div class="relative min-h-40">
       <BaseLoading :active="isLoading" text="讀取中..." theme="orange" />
 
+      <BaseLoadError v-if="!isLoading && loadError" @retry="fetchData" />
       <BaseEmptyState
-        v-if="!isLoading && list.length === 0"
+        v-else-if="!isLoading && list.length === 0"
         title="還沒有模板"
         description="模板只有你看得到，可以重複複製到不同學員的每週課表或指定日期安排"
       />

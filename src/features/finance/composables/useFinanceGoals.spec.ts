@@ -52,7 +52,7 @@ vi.mock('../api', () => ({
   financeGoalAPI: {
     create: mocks.create,
     delete: mocks.delete,
-    list: mocks.list,
+    listAll: mocks.list,
     update: mocks.update,
   },
 }))

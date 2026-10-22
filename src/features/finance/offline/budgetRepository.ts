@@ -224,6 +224,17 @@ export function computeSummary(
     }
   })
 
+  // 比照後端：無分類明細但有總上限時，總上限涵蓋該期全部 expense（含無分類），不能回報 0
+  if (items.length === 0 && budget.totalLimitAmount != null) {
+    totalSpentRaw = transactions
+      .filter((tx) => {
+        if (tx.transactionType !== 'expense') return false
+        const txMs = new Date(tx.transactionAt).getTime()
+        return txMs >= startMs && txMs < endMs
+      })
+      .reduce((sum, tx) => sum + tx.amount, 0)
+  }
+
   const totalLimit = budget.totalLimitAmount
   const totalRemaining = totalLimit != null ? roundHalfUp(totalLimit - totalSpentRaw, 2) : null
 

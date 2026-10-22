@@ -185,6 +185,7 @@ const trendTitle = computed(() => {
         description="請調整日期範圍後重新查詢。"
       />
       <BaseChart
+        aria-label="各月飲食熱量長條圖"
         v-else
         type="bar"
         :height="220"
@@ -219,6 +220,7 @@ const trendTitle = computed(() => {
       />
       <div v-else class="space-y-2">
         <BaseChart
+          aria-label="飲食熱量趨勢圖"
           type="line"
           :height="260"
           :categories="trendChart.categories"

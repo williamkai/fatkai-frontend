@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { buildDailyRows, computeDietAnalytics } from './analyticsCompute'
-import type { DietLogMirrorRecord } from './types'
+import { buildDailyRows, computeDietAnalytics } from './dietAnalyticsCompute'
+import type { DietLogMirrorRecord } from '@/features/diet-log/offline/types'
 
 function mirrorRow(overrides: Partial<DietLogMirrorRecord> = {}): DietLogMirrorRecord {
   return {

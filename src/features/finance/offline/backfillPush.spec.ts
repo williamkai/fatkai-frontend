@@ -25,7 +25,7 @@ vi.mock('../api', () => ({
   financeBudgetAPI: { create: mocks.budgetCreate },
   financeCategoryAPI: {
     create: mocks.categoryCreate,
-    list: mocks.categoryList,
+    listAll: mocks.categoryList,
     listDefaults: mocks.categoryListDefaults,
   },
   financeGoalAPI: { create: mocks.goalCreate, update: mocks.goalUpdate },

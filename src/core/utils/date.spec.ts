@@ -4,26 +4,28 @@ import {
   clampYmdRangeOnChange,
   encodeDateToApiIsoUtc,
   encodeTpeYmdAndTimeToApiIsoUtc,
+  formatTpeYmdLabel,
   formatUtcIsoToTpeHms,
-  encodeLocalYmdAndTimeToApiIsoUtc,
   formatDateLocal,
-  formatTimeLocal,
-  formatUtcIsoToLocalHm,
-  formatUtcIsoToLocalYmd,
+  formatUtcIsoToTpeDateTime,
+  formatUtcIsoToTpeHm,
+  formatUtcIsoToTpeYmd,
+  nowTpeHm,
+  tpeWallClockAsLocalDate,
   parseUtcIsoToDate,
   getInclusiveCalendarDaySpan,
   resolveManualEndDateYmd,
   timeHHmmToMinutes,
   toTpeCalendarDateYmd,
   todayTpeYmd,
+  isAfterTpeToday,
 } from './date'
 
 describe('date utils', () => {
-  it('以本地欄位格式化日期與時間', () => {
+  it('以本地欄位格式化日曆元件的曆日', () => {
     const date = new Date(2026, 0, 2, 3, 4, 5)
 
     expect(formatDateLocal(date)).toBe('2026-01-02')
-    expect(formatTimeLocal(date)).toBe('03:04')
   })
 
   it('API UTC ISO encode／parse 保留同一瞬時，無效或空值回傳 null', () => {
@@ -36,12 +38,16 @@ describe('date utils', () => {
     expect(parseUtcIsoToDate('not-a-date')).toBeNull()
   })
 
-  it('UTC ISO 以本地日曆與時間顯示，不使用 UTC 字串前綴判定日期', () => {
-    const local = new Date(2026, 0, 2, 3, 4, 5)
-    const iso = local.toISOString()
+  it('UTC ISO 一律以台北日曆與鐘面顯示，與裝置時區無關', () => {
+    vi.stubEnv('TZ', 'America/Los_Angeles')
+    // UTC 16:30 → 台北隔天 00:30
+    const iso = '2026-07-25T16:30:00Z'
 
-    expect(formatUtcIsoToLocalYmd(iso)).toBe('2026-01-02')
-    expect(formatUtcIsoToLocalHm(iso)).toBe('03:04')
+    expect(formatUtcIsoToTpeYmd(iso)).toBe('2026-07-26')
+    expect(formatUtcIsoToTpeHm(iso)).toBe('00:30')
+    expect(formatUtcIsoToTpeDateTime(iso)).toBe('2026-07-26 00:30')
+    expect(formatUtcIsoToTpeDateTime('not-a-date')).toBe('')
+    vi.unstubAllEnvs()
   })
 
   it('toTpeCalendarDateYmd 固定用 Asia/Taipei（UTC+8）曆日，跟裝置本地時區無關', () => {
@@ -57,27 +63,6 @@ describe('date utils', () => {
     expect(getInclusiveCalendarDaySpan('2026-03-08', '2026-03-09')).toBe(2)
     expect(getInclusiveCalendarDaySpan('2026-01-01', '2026-12-31')).toBe(365)
     expect(getInclusiveCalendarDaySpan('not-a-date', '2026-03-01')).toBeNaN()
-  })
-
-  it('本地曆日與鐘面正確編碼為 UTC ISO，支援 HH:mm 與帶秒格式', () => {
-    const expected = new Date(2026, 6, 25, 9, 8, 7).toISOString()
-
-    expect(encodeLocalYmdAndTimeToApiIsoUtc('2026-07-25', '09:08:07')).toBe(expected)
-    expect(encodeLocalYmdAndTimeToApiIsoUtc('2026-07-25', '09:08')).toBe(
-      new Date(2026, 6, 25, 9, 8, 0).toISOString(),
-    )
-  })
-
-  it.each([
-    ['格式缺失', 'invalid', '09:00', '無效的本地日期或時間格式'],
-    ['月份超界', '2026-13-01', '09:00', '無效的月份'],
-    ['日期超界', '2026-01-32', '09:00', '無效的日期'],
-    ['小時超界', '2026-01-01', '24:00', '無效的小時'],
-    ['分鐘超界', '2026-01-01', '09:60', '無效的分鐘'],
-    ['秒數超界', '2026-01-01', '09:00:60', '無效的秒數'],
-    ['不存在曆日', '2026-02-31', '09:00', '無效的本地日期時間組合'],
-  ])('%s 會拒絕而不讓 Date 自動 rollover', (_name, ymd, time, message) => {
-    expect(() => encodeLocalYmdAndTimeToApiIsoUtc(ymd, time)).toThrow(message)
   })
 
   it('HH:mm 轉分鐘會取前五碼並拒絕格式或範圍錯誤', () => {
@@ -116,6 +101,23 @@ describe('date utils', () => {
   })
 })
 
+describe('isAfterTpeToday', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllEnvs()
+  })
+
+  it('以台北今天為界：明天起為未來，今天與過去可選（F-C05）', () => {
+    vi.stubEnv('TZ', 'America/Los_Angeles')
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-09-01T02:00:00Z'))
+
+    expect(isAfterTpeToday(new Date(2026, 8, 2))).toBe(true)
+    expect(isAfterTpeToday(new Date(2026, 8, 1))).toBe(false)
+    expect(isAfterTpeToday(new Date(2026, 7, 31))).toBe(false)
+  })
+})
+
 describe('todayTpeYmd', () => {
   afterEach(() => {
     vi.useRealTimers()
@@ -128,8 +130,12 @@ describe('todayTpeYmd', () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date('2026-09-01T02:00:00Z'))
 
-    expect(formatDateLocal(new Date())).toBe('2026-08-31')
     expect(todayTpeYmd()).toBe('2026-09-01')
+    expect(nowTpeHm()).toBe('10:00')
+    const wall = tpeWallClockAsLocalDate()
+    expect([wall.getFullYear(), wall.getMonth() + 1, wall.getDate(), wall.getHours()]).toEqual([
+      2026, 9, 1, 10,
+    ])
   })
 
   it('S27：跨裝置時區仍以台北鐘面編碼，保留秒數且拒絕錯誤曆日', () => {
@@ -149,5 +155,15 @@ describe('todayTpeYmd', () => {
     expect(todayTpeYmd()).toBe('2026-09-01')
     vi.setSystemTime(new Date('2026-09-01T16:00:00Z'))
     expect(todayTpeYmd()).toBe('2026-09-02')
+  })
+
+  it('formatTpeYmdLabel：今天／昨天以台北日期判斷，不受裝置時區影響', () => {
+    vi.stubEnv('TZ', 'America/Chicago')
+    vi.useFakeTimers()
+    // 台北 2026-10-22 03:00，裝置（UTC-5）仍是 10-21
+    vi.setSystemTime(new Date('2026-10-21T19:00:00Z'))
+    expect(formatTpeYmdLabel('2026-10-22')).toBe('今天')
+    expect(formatTpeYmdLabel('2026-10-21')).toBe('昨天')
+    expect(formatTpeYmdLabel('2026-10-19')).toBe('10月19日 (週一)')
   })
 })

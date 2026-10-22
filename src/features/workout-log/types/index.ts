@@ -1,3 +1,9 @@
+import type { components } from '@/core/types/generated/openapi'
+
+/** 教練訓練草稿（後端 OpenAPI 型別），供匯入教練草稿成訓練場次；coaching/types re-export */
+export type WorkoutDraft = components['schemas']['WorkoutDraftRead']
+export type DraftSet = components['schemas']['DraftSetRead']
+
 export type ViewMode = 'week' | 'month' | 'custom'
 
 export interface WorkoutSetItem {
@@ -70,7 +76,7 @@ export interface CreateWorkoutLogData {
 export interface UpdateWorkoutLogData {
   title?: string | null
   note?: string | null
-  start_time?: string | null
+  start_time?: string
   end_time?: string | null
   /** 全量替換組數時最多 100 組（對齊後端 WORKOUT_SETS_MAX_PER_SESSION） */
   sets?: CreateWorkoutSetData[] | null

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatDateLocal, toTpeCalendarDateYmd } from '@/core/utils/date'
+import { formatDateLocal, toTpeCalendarDateYmd, todayTpeYmd } from '@/core/utils/date'
 import GuestStatusTag from '../components/GuestStatusTag.vue'
 import DateInviteEditDialog from '../components/DateInviteEditDialog.vue'
 import InviteLocationsCard from '../components/InviteLocationsCard.vue'
@@ -85,7 +85,14 @@ function disabledFinalizeDate(date: Date): boolean {
   const startYmd = toTpeCalendarDateYmd(invite.value.available_start_at)
   const endYmd = toTpeCalendarDateYmd(invite.value.available_end_at)
   const selectedYmd = formatDateLocal(date)
-  return !startYmd || !endYmd || selectedYmd < startYmd || selectedYmd > endYmd
+  // 後端：定案日不可早於（台北）今天
+  return (
+    !startYmd ||
+    !endYmd ||
+    selectedYmd < startYmd ||
+    selectedYmd > endYmd ||
+    selectedYmd < todayTpeYmd()
+  )
 }
 
 async function handleFinalize(): Promise<void> {

@@ -4,7 +4,7 @@ import { createApp } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { SystemModuleCode, UserRole } from '@/core/types'
 import type { TokenPayload, UserInfo } from '@/features/auth/types'
-import { hasPendingJoinToken } from '@/features/coaching/utils/joinToken'
+import { hasPendingJoinToken } from '@/core/utils/joinToken'
 import { useAuthStore } from './auth'
 
 const mocks = vi.hoisted(() => ({
@@ -157,6 +157,7 @@ describe('useAuthStore', () => {
     expect(store.displayName).toBe('未登入')
     expect(store.hasModule(SystemModuleCode.FOOD_LIB)).toBe(false)
     expect(mocks.clearPreferencesSession).toHaveBeenCalledTimes(1)
+    expect(mocks.clearPreferencesSession).toHaveBeenCalledWith('user-uuid-7')
     expect(JSON.parse(localStorage.getItem(AUTH_STORAGE_KEY) ?? 'null') as unknown).toEqual({
       user: null,
     })

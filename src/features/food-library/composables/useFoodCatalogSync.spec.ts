@@ -10,7 +10,6 @@ import { AppError } from '@/core/http/errors'
 import { offlineDb } from '@/offline/storage/db'
 import { SystemModuleCode } from '@/core/types'
 import { useAuthStore } from '@/stores/auth'
-import { useSyncSettingsStore } from '@/stores/syncSettings'
 import type { FoodCatalogMirrorRecord } from '../offline/types'
 import { useFoodCatalogSync, type UseFoodCatalogSyncReturn } from './useFoodCatalogSync'
 
@@ -206,17 +205,6 @@ describe('useFoodCatalogSync', () => {
 
   it('離線時 syncNow 為 no-op', async () => {
     isOnlineRef.value = false
-    const { state, unmount } = mountSync()
-    await flushPromises()
-
-    await state.syncNow()
-
-    expect(mocks.sync).not.toHaveBeenCalled()
-    unmount()
-  })
-
-  it('關閉該模組同步開關時 syncNow 為 no-op', async () => {
-    useSyncSettingsStore().setSyncEnabled(SystemModuleCode.FOOD_LIB, false)
     const { state, unmount } = mountSync()
     await flushPromises()
 

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatUtcIsoToTpeDateTime } from '@/core/utils/date'
 import { usePageSeo } from '@/seo/usePageSeo'
 import { getPublicDisplayTags } from '../utils/noteTags'
 
@@ -58,7 +59,7 @@ usePageSeo({
             <span v-if="note.author_nickname">作者：{{ note.author_nickname }}</span>
             <span class="flex items-center">
               <el-icon class="mr-1"><i-ep-calendar /></el-icon>
-              更新於 {{ new Date(note.updated_at).toLocaleString() }}
+              更新於 {{ formatUtcIsoToTpeDateTime(note.updated_at) }}
             </span>
             <div v-if="displayTags.length" class="flex flex-wrap gap-2">
               <span

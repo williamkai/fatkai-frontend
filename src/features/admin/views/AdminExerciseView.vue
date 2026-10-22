@@ -14,6 +14,8 @@ const exerciseSortOptions: { label: string; value: AdminExerciseSortBy }[] = [
 
 const {
   isLoading,
+  loadError,
+  fetchData,
   isUploading,
   isSyncing,
   exerciseList,
@@ -266,8 +268,9 @@ const handleSyncImages = async (id: number): Promise<void> => {
         </el-table-column>
       </el-table>
 
+      <BaseLoadError v-if="!isLoading && loadError" @retry="fetchData" />
       <BaseEmptyState
-        v-if="!isLoading && exerciseList.length === 0"
+        v-else-if="!isLoading && exerciseList.length === 0"
         title="沒有任何動作"
         description="目前沒有符合篩選條件的動作資料"
       />

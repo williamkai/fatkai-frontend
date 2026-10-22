@@ -1,6 +1,6 @@
 /**
  * 偵測裝置是否以「已安裝 PWA」（standalone display-mode）執行，供 Local Mirror 相關判斷使用。
- * 見 docs/local-mirror-sync-design.md：「Which devices get a Local Mirror」——只有已安裝 PWA
+ * 見 docs/local-mirror-sync-design.md §一「裝置範圍」——只有已安裝 PWA
  * 才需要本地鏡像／pull sync 的儲存與流量開銷，一般瀏覽器分頁維持既有的 API-primary 行為。
  */
 import type { Ref } from 'vue'

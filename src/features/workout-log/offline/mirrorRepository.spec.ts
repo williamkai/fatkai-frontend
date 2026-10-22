@@ -2,11 +2,11 @@ import 'fake-indexeddb/auto'
 
 import { beforeEach, describe, expect, it } from 'vitest'
 
+import { isExerciseReferencedLocally } from '@/offline/mirror/catalogReferences'
 import { offlineDb } from '@/offline/storage/db'
 import {
   createDraft,
   deleteDraft,
-  isExerciseReferencedLocally,
   listMirrorRecords,
   listPending,
   markSyncedIfUnchanged,

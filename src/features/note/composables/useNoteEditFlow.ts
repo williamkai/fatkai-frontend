@@ -2,6 +2,11 @@ import type { ComputedRef, Ref } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 
+import {
+  NOTE_CONTENT_MAX_LENGTH,
+  NOTE_TAG_MAX_ITEMS,
+  NOTE_TAG_MAX_LENGTH,
+} from '../constants/noteLimits'
 import type { NoteVisibility, NoteVisibilityState } from '../types'
 import { parseNoteRouteId } from '../utils/noteRouteParam'
 import { useNote } from './useNote'
@@ -133,6 +138,20 @@ export function useNoteEditFlow(): UseNoteEditFlowReturn {
             .map((t) => t.trim())
             .filter((t) => t !== '')
         : []
+
+    // 對齊後端 note_schema 限制（content ≤ 250000、tags ≤ 20 個且每個 ≤ 50），避免送出後才 422
+    if (form.content.length > NOTE_CONTENT_MAX_LENGTH) {
+      ElMessage.warning(`內容過長（上限 ${NOTE_CONTENT_MAX_LENGTH} 字）`)
+      return
+    }
+    if (formattedTags.length > NOTE_TAG_MAX_ITEMS) {
+      ElMessage.warning(`標籤最多 ${NOTE_TAG_MAX_ITEMS} 個`)
+      return
+    }
+    if (formattedTags.some((tag) => tag.length > NOTE_TAG_MAX_LENGTH)) {
+      ElMessage.warning(`單一標籤最長 ${NOTE_TAG_MAX_LENGTH} 字`)
+      return
+    }
 
     const savingSnapshot = JSON.stringify(form)
     if (isEditMode.value && noteId) {

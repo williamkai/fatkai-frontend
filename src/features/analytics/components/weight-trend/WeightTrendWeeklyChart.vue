@@ -28,6 +28,7 @@ const hasData = computed(() => chartModel.value.comparablePointCount >= 1)
       description="需要連續兩週都有體重紀錄才能比較週變化。"
     />
     <BaseChart
+      aria-label="每週體重變化圖"
       v-else
       :key="`weekly-${chartModel.categories.length}`"
       type="bar"

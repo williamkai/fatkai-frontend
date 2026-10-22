@@ -22,6 +22,8 @@ import { useFinancePrivacy } from './useFinancePrivacy'
 export interface UseFinanceAccountPageFlowReturn {
   list: Ref<AccountItem[]>
   isLoading: Ref<boolean>
+  loadError: Ref<boolean>
+  fetchData: () => Promise<void>
   amountHidden: Ref<boolean>
   maskAmount: (formatted: string) => string
   showDialog: Ref<boolean>
@@ -59,6 +61,7 @@ export function useFinanceAccountPageFlow(): UseFinanceAccountPageFlowReturn {
   const {
     list,
     isLoading,
+    loadError,
     fetchData,
     createAccount,
     createChildAccountWithTransfer,
@@ -233,6 +236,8 @@ export function useFinanceAccountPageFlow(): UseFinanceAccountPageFlowReturn {
   return {
     list,
     isLoading,
+    loadError,
+    fetchData,
     amountHidden,
     maskAmount,
     showDialog,

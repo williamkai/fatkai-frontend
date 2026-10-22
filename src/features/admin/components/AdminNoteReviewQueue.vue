@@ -3,6 +3,8 @@ import { useAdminNoteReview } from '../composables/useAdminNoteReview'
 
 const {
   isLoading,
+  loadError,
+  fetchData,
   isLoadingDetail,
   isReviewing,
   reviewingNoteId,
@@ -120,8 +122,9 @@ const handleDetailVisibility = (visible: boolean): void => {
         </el-table-column>
       </el-table>
 
+      <BaseLoadError v-if="!isLoading && loadError" @retry="fetchData" />
       <BaseEmptyState
-        v-if="!isLoading && list.length === 0"
+        v-else-if="!isLoading && list.length === 0"
         title="目前沒有待審核的筆記"
         description="所有公開申請都已處理完畢"
       />

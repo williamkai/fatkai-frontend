@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useResponsiveDatePickerPlacement } from '@/composables/useResponsiveDatePickerPlacement'
+import { isAfterTpeToday } from '@/core/utils/date'
 import type { BodyGoalType } from '@/features/user/types'
 
 import {
@@ -142,6 +143,7 @@ const presetButtonClass = (id: DietMacroPresetId): string => {
                   value-format="YYYY-MM-DD"
                   :clearable="false"
                   :editable="false"
+                  :disabled-date="isAfterTpeToday"
                   :placement="pickerPlacement"
                   :teleported="true"
                   :popper-options="pickerPopperOptions"
@@ -280,8 +282,8 @@ const presetButtonClass = (id: DietMacroPresetId): string => {
                   aria-label="碳水比例（百分比）"
                   :min="0"
                   :max="100"
-                  :step="0.1"
-                  :precision="1"
+                  :step="1"
+                  :precision="0"
                   controls-position="right"
                   class="w-full!"
                 />
@@ -295,8 +297,8 @@ const presetButtonClass = (id: DietMacroPresetId): string => {
                   aria-label="蛋白質比例（百分比）"
                   :min="0"
                   :max="100"
-                  :step="0.1"
-                  :precision="1"
+                  :step="1"
+                  :precision="0"
                   controls-position="right"
                   class="w-full!"
                 />
@@ -310,8 +312,8 @@ const presetButtonClass = (id: DietMacroPresetId): string => {
                   aria-label="脂肪比例（百分比）"
                   :min="0"
                   :max="100"
-                  :step="0.1"
-                  :precision="1"
+                  :step="1"
+                  :precision="0"
                   controls-position="right"
                   class="w-full!"
                 />

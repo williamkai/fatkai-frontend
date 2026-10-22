@@ -8,7 +8,7 @@
  * 資料流（對照後端 execute）：
  *   body_in_query（查詢區間內體態，依 recordDate 升冪）→ 有效區間、實測體重、weight 摘要
  *   body_for_locf（迄日以前全部體態，依 recordDate 升冪）→ LOCF → 每日 target_kcal
- *   飲食日加總（buildDailyRows，來自 diet-log/offline/analyticsCompute.ts）→ 每日 consumed
+ *   飲食日加總（buildDailyRows，來自 analytics/offline/dietAnalyticsCompute.ts）→ 每日 consumed
  *   合併 → daily[] → energy / weight / reference / verdict / goal_progress / tdee_calibration
  *
  * 名詞對照（跟後端 docstring 一致）：
@@ -18,10 +18,11 @@
  *   projected_weight_kg：錨定推估，last_body 前用 start_weight 當錨點、之後改用 last_measured_weight。
  */
 import { addDaysToYmd, getInclusiveCalendarDaySpan } from '@/core/utils/date'
-import { roundHalfUp } from '@/core/utils/numeric'
+import { cleanFloat as clean, roundHalfUp } from '@/core/utils/numeric'
+import { dedupeBodyMetricByDate } from '@/features/body-metric/offline/dedupeByDate'
 import type { BodyMetricMirrorRecord } from '@/features/body-metric/offline/types'
-import type { BodyGoalType } from '@/features/user/types'
-import { buildDailyRows } from '@/features/diet-log/offline/analyticsCompute'
+import type { BodyGoalType } from '@/features/body-metric/types'
+import { buildDailyRows } from './dietAnalyticsCompute'
 import type { DietLogMirrorRecord } from '@/features/diet-log/offline/types'
 import type {
   ConsumedSource,
@@ -189,7 +190,7 @@ export function buildLocfSeries(
 
 /**
  * 對齊 `_build_consumed_maps`：把飲食日加總列轉成「日期 → 總攝取」並算平均。
- * `dietDailyRows` 由 `buildDailyRows`（diet-log/offline/analyticsCompute.ts）取得，
+ * `dietDailyRows` 由 `buildDailyRows`（analytics/offline/dietAnalyticsCompute.ts）取得，
  * 跟飲食分析（區間）共用同一份「依台北曆日分組加總」邏輯。
  */
 export function buildConsumedMaps(
@@ -207,7 +208,7 @@ export function buildConsumedMaps(
   const avgConsumedKcal =
     recordedValues.length > 0
       ? roundHalfUp(
-          recordedValues.reduce((sum, value) => sum + value, 0) / recordedValues.length,
+          clean(recordedValues.reduce((sum, value) => sum + value, 0) / recordedValues.length),
           2,
         )
       : null
@@ -252,7 +253,7 @@ export function hasUnknownExtensionIntake(
 
 /** 對齊 `_projected_weight_from_balance`：錨定體重 + 熱量差換算體重變化（7700 kcal/kg） */
 export function projectedWeightFromBalance(anchorWeight: number, balanceKcal: number): number {
-  return roundHalfUp(anchorWeight + balanceKcal / KCAL_PER_KG_FAT, 2)
+  return roundHalfUp(clean(anchorWeight + balanceKcal / KCAL_PER_KG_FAT), 2)
 }
 
 /**
@@ -489,10 +490,13 @@ export function summarizeEnergyTrack(
     total_consumed_kcal: roundHalfUp(totalConsumed, 2),
     total_target_kcal: roundHalfUp(totalTarget, 2),
     total_balance_kcal: roundHalfUp(totalBalance, 2),
-    avg_balance_per_day: roundHalfUp(totalBalance / daysIncluded, 2),
+    avg_balance_per_day: roundHalfUp(clean(totalBalance / daysIncluded), 2),
     total_maintenance_kcal: roundHalfUp(totalMaintenance, 2),
     total_balance_vs_maintenance_kcal: roundHalfUp(totalBalanceVsMaintenance, 2),
-    avg_balance_vs_maintenance_per_day: roundHalfUp(totalBalanceVsMaintenance / daysIncluded, 2),
+    avg_balance_vs_maintenance_per_day: roundHalfUp(
+      clean(totalBalanceVsMaintenance / daysIncluded),
+      2,
+    ),
   }
 }
 
@@ -535,10 +539,10 @@ export function summarizeWeight(
     last_body_date: last.recordDate,
     start_weight_kg: first.weight,
     last_measured_weight_kg: last.weight,
-    measured_change_kg: roundHalfUp(last.weight - first.weight, 2),
+    measured_change_kg: roundHalfUp(clean(last.weight - first.weight), 2),
     projected_weight_kg: projectedWeight,
     projected_change_kg:
-      projectedWeight === null ? null : roundHalfUp(projectedWeight - first.weight, 2),
+      projectedWeight === null ? null : roundHalfUp(clean(projectedWeight - first.weight), 2),
     measured_span_days: measuredSpanDays,
     full_span_days: fullSpanDays,
   }
@@ -711,9 +715,9 @@ export function remainingKg(
   targetWeightKg: number,
   projectedWeightKg: number,
 ): number {
-  if (goalType === 'cut') return roundHalfUp(projectedWeightKg - targetWeightKg, 2)
-  if (goalType === 'bulk') return roundHalfUp(targetWeightKg - projectedWeightKg, 2)
-  return roundHalfUp(Math.abs(projectedWeightKg - targetWeightKg), 2)
+  if (goalType === 'cut') return roundHalfUp(clean(projectedWeightKg - targetWeightKg), 2)
+  if (goalType === 'bulk') return roundHalfUp(clean(targetWeightKg - projectedWeightKg), 2)
+  return roundHalfUp(clean(Math.abs(projectedWeightKg - targetWeightKg)), 2)
 }
 
 /** 對齊 `_goal_status`：是否已達目標體重（依推估終點體重判斷） */
@@ -722,10 +726,10 @@ export function goalStatus(
   targetWeightKg: number,
   projectedWeightKg: number,
 ): InsightsGoalStatus {
-  if (goalType === 'cut' && projectedWeightKg <= targetWeightKg) return 'reached'
-  if (goalType === 'bulk' && projectedWeightKg >= targetWeightKg) return 'reached'
-  if (goalType === 'maintain' && Math.abs(projectedWeightKg - targetWeightKg) < 0.1)
-    return 'reached'
+  const diff = clean(projectedWeightKg - targetWeightKg)
+  if (goalType === 'cut' && diff <= 0) return 'reached'
+  if (goalType === 'bulk' && diff >= 0) return 'reached'
+  if (goalType === 'maintain' && Math.abs(diff) < 0.1) return 'reached'
   return 'in_progress'
 }
 
@@ -1046,10 +1050,6 @@ export interface InsightsProfileSnapshot {
   targetWeightKg: number | null
 }
 
-function sortBodyLogsAsc(records: BodyMetricMirrorRecord[]): BodyMetricMirrorRecord[] {
-  return [...records].sort((a, b) => a.recordDate.localeCompare(b.recordDate))
-}
-
 /**
  * 對齊 `execute`：串起 `_load_daily_series`（讀體態/飲食、LOCF、逐日資料）與
  * `_summarize_daily_series`（energy/weight/reference/goal_progress/tdee_calibration/verdict）兩階段。
@@ -1065,10 +1065,8 @@ export function computeEnergyBalanceInsights(
 ): EnergyBalanceInsightsResponse {
   const goalType: BodyGoalType = profile?.goalType ?? 'maintain'
 
-  // 待同步刪除的體態紀錄使用者已經刪掉，不參與計算
-  const sortedBodyLogs = sortBodyLogsAsc(
-    bodyMetricRecords.filter((record) => record.syncStatus !== 'pending_delete'),
-  )
+  // 排除待同步刪除、同日去重（優先 serverId，與體重趨勢／後端每日一筆一致）後依日期升冪
+  const sortedBodyLogs = dedupeBodyMetricByDate(bodyMetricRecords)
   const bodyLogsInQuery = sortedBodyLogs.filter(
     (r) => r.recordDate >= startDate && r.recordDate <= endDate,
   )

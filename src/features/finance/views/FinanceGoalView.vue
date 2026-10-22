@@ -4,6 +4,8 @@ const {
   goalsForBinding,
   accounts,
   isLoading,
+  loadError,
+  fetchData,
   showDialog,
   editingItem,
   isSubmitting,
@@ -66,8 +68,9 @@ const {
     <div class="relative min-h-75">
       <BaseLoading :active="isLoading" text="載入目標中..." theme="green" />
 
+      <BaseLoadError v-if="!isLoading && loadError" @retry="fetchData" />
       <BaseEmptyState
-        v-if="!isLoading && list.length === 0"
+        v-else-if="!isLoading && list.length === 0"
         icon="🎯"
         title="尚未設定儲蓄目標"
         description="設定一個目標，讓存錢變得更有動力"

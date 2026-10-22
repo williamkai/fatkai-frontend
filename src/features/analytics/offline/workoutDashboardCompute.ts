@@ -17,9 +17,9 @@ import type {
   AnalyticsWorkoutDashboardResponse,
   AnalyticsWorkoutFilterMetadataResponse,
   AnalyticsWorkoutSetDetail,
-} from '@/features/analytics/types'
-import { formatWorkoutSetLine } from '../composables/workoutSetDisplay'
-import type { WorkoutSessionMirrorRecord } from './types'
+} from '../types'
+import { formatWorkoutSetLine } from '@/features/workout-log/composables/workoutSetDisplay'
+import type { WorkoutSessionMirrorRecord } from '@/features/workout-log/offline/types'
 
 const UNCLASSIFIED_PART = '其他'
 

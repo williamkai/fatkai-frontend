@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatUtcIsoToLocalYmd } from '@/core/utils/date'
+import { formatUtcIsoToTpeYmd } from '@/core/utils/date'
 import { TRANSACTION_AMOUNT_SIGN, TRANSACTION_TYPE_DISPLAY_MAP } from '../constants/transactionType'
 import type { TransactionItem } from '../types'
 import { formatFinanceCurrency } from '../utils/formatFinanceAmount'
@@ -13,7 +13,7 @@ const formatTransactionAmount = (tx: TransactionItem) => {
 }
 
 const formatDate = (dateStr: string) => {
-  const ymd = formatUtcIsoToLocalYmd(dateStr)
+  const ymd = formatUtcIsoToTpeYmd(dateStr)
   if (!ymd) return ''
   const [, month, day] = ymd.split('-')
   return `${Number(month)}/${Number(day)}`

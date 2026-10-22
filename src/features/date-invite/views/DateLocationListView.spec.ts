@@ -94,6 +94,7 @@ function createState(): UseDateLocationListReturn {
     total: ref(0),
     queryParams: { page: 1, per_page: 20 },
     isLoading: ref(false),
+    loadError: ref(false),
     isSaving: ref(false),
     fetchData: vi.fn(async (): Promise<void> => undefined),
     handleSearch: vi.fn(),

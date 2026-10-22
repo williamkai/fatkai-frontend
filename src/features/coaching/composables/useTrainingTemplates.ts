@@ -6,6 +6,7 @@ import type { TemplateQueryParams, TemplateSummary } from '../types'
 
 export interface UseTrainingTemplatesReturn {
   isLoading: Ref<boolean>
+  loadError: Ref<boolean>
   list: Ref<TemplateSummary[]>
   total: Ref<number>
   queryParams: TemplateQueryParams
@@ -23,10 +24,12 @@ export function useTrainingTemplates(options?: {
   /** 選擇器等情境需要在開啟時才載入 */
   autoFetch?: boolean
 }): UseTrainingTemplatesReturn {
-  const { isLoading, list, total, queryParams, fetchData, handleSearch, changePage } = useBaseList<
-    TemplateSummary,
-    TemplateQueryParams
-  >(trainingTemplateAPI, { page: 1, per_page: 10, keyword: '' })
+  const { isLoading, loadError, list, total, queryParams, fetchData, handleSearch, changePage } =
+    useBaseList<TemplateSummary, TemplateQueryParams>(trainingTemplateAPI, {
+      page: 1,
+      per_page: 10,
+      keyword: '',
+    })
 
   const deleteTemplate = (template: TemplateSummary): Promise<boolean> =>
     confirmAndDelete(
@@ -45,6 +48,7 @@ export function useTrainingTemplates(options?: {
 
   return {
     isLoading,
+    loadError,
     list,
     total,
     queryParams,

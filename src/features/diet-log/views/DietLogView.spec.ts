@@ -21,6 +21,7 @@ const mocks = vi.hoisted(() => ({
   submitFoodForm: vi.fn(),
   updateBasketServing: vi.fn(),
   updateLog: vi.fn(),
+  canRecommend: { value: false },
   useDietLogManagerFlow: vi.fn(),
 }))
 
@@ -40,8 +41,15 @@ vi.mock('../composables/useDietLogManagerFlow', () => ({
   useDietLogManagerFlow: (options: {
     createBatchLog: (data: BatchCreateDietLogData) => Promise<boolean>
     recordDate: { value: string }
+    dashboard: { value: unknown }
     onSuccess: () => void | Promise<void>
   }) => mocks.useDietLogManagerFlow(options),
+}))
+
+vi.mock('../composables/useFoodRecommendationEntry', () => ({
+  useFoodRecommendationEntry: () => ({
+    canRecommend: computed(() => mocks.canRecommend.value),
+  }),
 }))
 
 const SummaryStub = defineComponent({
@@ -137,6 +145,7 @@ function managerState(): Record<string, unknown> {
   return {
     basket: ref([]),
     basketTotalCalories: ref(0),
+    basketComparison: ref(null),
     changePage: mocks.changePage,
     dietSearchKeywords: ref(['雞胸']),
     foodList: ref([]),
@@ -163,6 +172,16 @@ function managerState(): Record<string, unknown> {
   }
 }
 
+const DrawerStub = defineComponent({
+  name: 'FoodRecommendationDrawer',
+  props: {
+    visible: { type: Boolean, required: true },
+    mealType: { type: String, required: true },
+    recordDate: { type: String, required: true },
+  },
+  setup: () => () => h('div'),
+})
+
 function mountView(): ReturnType<typeof mount> {
   return mount(DietLogView, {
     global: {
@@ -173,6 +192,7 @@ function mountView(): ReturnType<typeof mount> {
         DietLogManager: ManagerStub,
         DietLogMealGroup: MealGroupStub,
         DietLogSummary: SummaryStub,
+        FoodRecommendationDrawer: DrawerStub,
       },
     },
   })
@@ -181,6 +201,7 @@ function mountView(): ReturnType<typeof mount> {
 describe('DietLogView', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mocks.canRecommend.value = false
     mocks.createBatchLog.mockResolvedValue(true)
     mocks.useDietLogManagerFlow.mockReturnValue(managerState())
   })
@@ -223,7 +244,25 @@ describe('DietLogView', () => {
     expect(mocks.useDietLogManagerFlow).toHaveBeenCalledWith({
       createBatchLog: mocks.createBatchLog,
       onSuccess: mocks.fetchDietData,
+      dashboard: expect.anything(),
       recordDate: expect.objectContaining({ value: '2026-07-25' }),
     })
+  })
+
+  it('擁有食物推薦模組時各餐可開啟推薦抽屜並帶入該餐', async () => {
+    mocks.canRecommend.value = true
+    const wrapper = mountView()
+    const drawer = wrapper.findComponent({ name: 'FoodRecommendationDrawer' })
+    expect(drawer.props('visible')).toBe(false)
+
+    await wrapper.findAllComponents(MealGroupStub)[1]!.vm.$emit('recommend')
+
+    expect(drawer.props('visible')).toBe(true)
+    expect(drawer.props('mealType')).toBe('lunch')
+    expect(drawer.props('recordDate')).toBe('2026-07-25')
+  })
+
+  it('沒有食物推薦模組時不掛載推薦抽屜', () => {
+    expect(mountView().findComponent({ name: 'FoodRecommendationDrawer' }).exists()).toBe(false)
   })
 })

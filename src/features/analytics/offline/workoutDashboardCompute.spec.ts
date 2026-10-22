@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { localIdFromClientUuid } from '@/offline/storage/localId'
 import type { ExerciseCatalogMirrorRecord } from '@/features/exercise-library/offline/types'
-import type { AnalyticsWorkoutAggregationParams } from '@/features/analytics/types'
-import { buildWorkoutFilterMetadata, computeWorkoutDashboard } from './dashboardCompute'
-import type { WorkoutSessionMirrorRecord } from './types'
+import type { AnalyticsWorkoutAggregationParams } from '../types'
+import { buildWorkoutFilterMetadata, computeWorkoutDashboard } from './workoutDashboardCompute'
+import type { WorkoutSessionMirrorRecord } from '@/features/workout-log/offline/types'
 
 function set(
   overrides: Partial<WorkoutSessionMirrorRecord['sets'][number]> = {},

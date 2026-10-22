@@ -4,6 +4,7 @@ import type { UserModuleAccessItem } from '../types'
 const {
   accessLogs,
   isLoadingLogs,
+  loadErrorLogs,
   isSavingAccess,
   totalLogs,
   logParams,
@@ -45,7 +46,8 @@ const revokeTitle = (status: UserModuleAccessItem['status']): string =>
       </el-radio-group>
     </div>
 
-    <el-table :data="accessLogs" style="width: 100%">
+    <BaseLoadError v-if="!isLoadingLogs && loadErrorLogs" @retry="fetchAccessLogs" />
+    <el-table v-else :data="accessLogs" style="width: 100%">
       <el-table-column label="使用者" min-width="150">
         <template #default="{ row }">
           <div class="flex flex-col">

@@ -2,11 +2,11 @@ import 'fake-indexeddb/auto'
 
 import { beforeEach, describe, expect, it } from 'vitest'
 
+import { isFoodReferencedLocally } from '@/offline/mirror/catalogReferences'
 import { offlineDb } from '@/offline/storage/db'
 import {
   createDraft,
   deleteDraft,
-  isFoodReferencedLocally,
   listPending,
   markSyncedIfUnchanged,
   removeRecord,

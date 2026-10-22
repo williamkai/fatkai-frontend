@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatUtcIsoToLocalHm, formatUtcIsoToLocalYmd } from '@/core/utils/date'
+import { formatUtcIsoToTpeHm, formatUtcIsoToTpeYmd } from '@/core/utils/date'
 import { IMAGE_TRANSFORM_STATUS_LABEL, IMAGE_TRANSFORM_STATUS_TAG_TYPE } from '../constants'
 import type { ImageTransformRead } from '../types'
 import { getJobStyleLabel } from '../utils/jobPreset'
@@ -20,7 +20,7 @@ const thumbnailUrl = computed(() => props.job.result_url ?? props.job.source_url
 const styleLabel = computed(() => getJobStyleLabel(props.job))
 const createdAtLabel = computed(
   () =>
-    `${formatUtcIsoToLocalYmd(props.job.created_at)} ${formatUtcIsoToLocalHm(props.job.created_at)}`,
+    `${formatUtcIsoToTpeYmd(props.job.created_at)} ${formatUtcIsoToTpeHm(props.job.created_at)}`,
 )
 </script>
 

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { NOTE_TITLE_MAX_LENGTH } from '../constants/noteLimits'
 import { NOTE_VISIBILITY_OPTIONS, NOTE_VISIBILITY_STATE_META } from '../constants/noteVisibility'
 
 const {
@@ -72,6 +73,7 @@ const visibilityStatusHint = computed(() => {
           id="note-title"
           v-model="form.title"
           name="title"
+          :maxlength="NOTE_TITLE_MAX_LENGTH"
           placeholder="在此輸入震撼人心的標題..."
           class="huge-title-input"
           autofocus

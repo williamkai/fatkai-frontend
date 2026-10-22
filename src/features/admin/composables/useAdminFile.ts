@@ -23,6 +23,7 @@ const ATTACHMENT_DELETE_CONFIRM_MSG = '確定要刪除此檔案？此操作無�
 
 export interface UseAdminFileReturn {
   isLoading: Ref<boolean>
+  loadError: Ref<boolean>
   isPurging: Ref<boolean>
   isDeleting: Ref<boolean>
   isUploading: Ref<boolean>
@@ -56,6 +57,7 @@ export function useAdminFile(): UseAdminFileReturn {
 
   const {
     isLoading,
+    loadError,
     list,
     total,
     queryParams,
@@ -254,6 +256,7 @@ export function useAdminFile(): UseAdminFileReturn {
 
   return {
     isLoading,
+    loadError,
     isPurging,
     isDeleting,
     isUploading,

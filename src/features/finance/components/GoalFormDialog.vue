@@ -10,6 +10,8 @@ import {
 } from '../utils/accountHierarchy'
 import { createPositiveAmountValidator } from '../utils/positiveAmountValidator'
 import { createRequiredIdValidator, REQUIRED_ID_EMPTY_VALUES } from '../utils/requiredIdValidator'
+import { maxLengthRule } from '../utils/maxLengthRule'
+import { FINANCE_NAME_MAX_LENGTH, FINANCE_NOTE_MAX_LENGTH } from '../constants'
 
 const { pickerPlacement, pickerPopperOptions } = useResponsiveDatePickerPlacement()
 
@@ -58,7 +60,11 @@ const formData = reactive<GoalFormState>(defaultForm())
 const editStatus = ref<'active' | 'completed' | 'archived'>('active')
 
 const rules: FormRules = {
-  name: [{ required: true, whitespace: true, message: '請輸入目標名稱', trigger: 'blur' }],
+  name: [
+    { required: true, whitespace: true, message: '請輸入目標名稱', trigger: 'blur' },
+    maxLengthRule('目標名稱', FINANCE_NAME_MAX_LENGTH),
+  ],
+  note: [maxLengthRule('備註', FINANCE_NOTE_MAX_LENGTH)],
   target_amount: [
     { required: true, message: '請輸入目標金額', trigger: 'blur' },
     {
@@ -257,7 +263,7 @@ const handleClose = () => {
         </el-select>
       </el-form-item>
 
-      <el-form-item label="備註（選填）">
+      <el-form-item label="備註（選填）" prop="note">
         <el-input
           v-model="formData.note"
           type="textarea"

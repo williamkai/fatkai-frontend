@@ -7,10 +7,19 @@ const route = useRoute()
 /** 從網址帶入固定標籤（例如導覽頁連到 /articles?tag=xxx），只在進頁當下讀取一次作為初始篩選 */
 const initialTag = typeof route.query.tag === 'string' ? route.query.tag : undefined
 
-const { isLoading, notes, total, queryParams, handleSearch, handleTagFilter, changePage } =
-  usePublicNoteList({
-    tag: initialTag,
-  })
+const {
+  isLoading,
+  loadError,
+  notes,
+  total,
+  queryParams,
+  handleSearch,
+  handleTagFilter,
+  changePage,
+  fetchNotes,
+} = usePublicNoteList({
+  tag: initialTag,
+})
 
 const tagInput = ref(queryParams.tag ?? '')
 
@@ -102,8 +111,9 @@ const clearTagFilter = (): void => handleChipClick('')
     <div class="relative min-h-100">
       <BaseLoading :active="isLoading" />
 
+      <BaseLoadError v-if="!isLoading && loadError" @retry="fetchNotes" />
       <BaseEmptyState
-        v-if="!isLoading && notes.length === 0"
+        v-else-if="!isLoading && notes.length === 0"
         title="尚無公開文章"
         description="目前還沒有人分享公開筆記"
       />

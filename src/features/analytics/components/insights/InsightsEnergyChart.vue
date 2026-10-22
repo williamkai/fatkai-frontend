@@ -67,6 +67,7 @@ const showMaintenanceBand = computed(() => hasMaintenanceBand(props.daily))
       description="至少需要 2 個有效熱量資料點才能顯示走勢。"
     />
     <BaseChart
+      aria-label="熱量趨勢圖"
       v-else
       :key="`energy-${chartModel.categories.length}-${dietGapRanges.length}-${canShow}-${goalReached}`"
       type="line"

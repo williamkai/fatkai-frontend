@@ -55,7 +55,7 @@ vi.mock('../offline/mirrorRepository', () => ({
   updateImageUrl: mocks.updateImageUrl,
 }))
 
-vi.mock('@/features/workout-log/offline/mirrorRepository', () => ({
+vi.mock('@/offline/mirror/catalogReferences', () => ({
   isExerciseReferencedLocally: mocks.isExerciseReferencedLocally,
   listUsedExerciseServerIds: async () => new Set<number>(),
 }))

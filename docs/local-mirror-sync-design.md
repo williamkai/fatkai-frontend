@@ -1,77 +1,66 @@
-# Local Mirror Sync Design — Cloud-Synced Modules (BodyMetricLog)
+# 本地鏡像同步設計
 
-> Traditional Chinese working notes for this same design session: `docs/local-mirror-sync-design.zh-TW.md` — includes a worked example (DietLog + FoodItem fork sync) not repeated here.
+本頁記錄現行 Local Mirror 的設計理由，合併原 v0 pilot 與中英文討論。模組支援範圍、同步時機與已知限制見 [離線現況](offline-sync-status.md)，資料列與流程圖見 [本機鏡像機制](diagrams/06-local-mirror.md)。名詞依 [CONTEXT.md](../CONTEXT.md)，舊方案與實作歷程由 Git 歷史查閱。
 
-**Status:** Architecture decisions finalized in a design session (frontend, cross-checked against the `fatkai-api` backend source on 2026-07-31). Not yet implemented. This doc supersedes the read-model and local-retention assumptions in `docs/pwa-offline-sync-pilot.md` (the v0 pilot) — see "Relationship to the v0 Pilot" at the bottom before touching either doc again.
+## 一、資料責任與設計取捨
 
-## Why This Exists
+| 面向 | 決定與理由 |
+| --- | --- |
+| 雲端同步模組 | 伺服器是權威，裝置保留最終一致的 Local Mirror。既有 REST API 與個人資料情境適合此模式；採 CRDT 或讓裝置成為唯一權威會需要另一套合併架構。 |
+| 本機限定模式 | Finance 已支援 Local-Only，資料只留在裝置；取得模組權限且使用者開啟同步後，才回填至伺服器。匯出／匯入備份仍是 [改善清單](code-review/optimization-backlog.md) 的 S10-B。 |
+| 裝置範圍 | 背景同步與離線寫入限 PWA standalone。一般瀏覽器分頁走 API，避免讓暫時分頁持有一份使用者未預期的個人資料副本。 |
+| 讀取與寫入分流 | `shouldReadLocalMirror` 決定讀取來源；`shouldUseOnlinePath` 決定寫入路徑，兩者分開。裝置讀取偏好有 `auto`／`local`／`cloud` 手動設定；它不會取消背景同步與離線寫入的 PWA 限制。 |
+| 保存範圍 | 保留完整歷史，成功同步後仍留在鏡像；只有待送佇列或已瀏覽區間的快取無法支援完整離線瀏覽。暫無自動淘汰與時間窗，資料量形成實際問題時再評估。 |
+| 本機識別 | 鏡像主鍵統一為 `clientUuid`，`serverId` 在首次推送前為 `null`。固定主鍵避免一筆紀錄在推送前後切換身分；API 寫入仍使用伺服器 id。 |
+| 同步單位 | 依模組管理同步權限與偏好，避免逐筆選擇造成換裝置後難以解釋的資料缺漏。Workout Session 與 Sets 視為一個整包。 |
+| 刪除 | 伺服器軟刪除，以 `deleted_at` tombstone 通知其他裝置；直接硬刪除會讓離線裝置無從得知資料已消失。 |
+| 更新衝突 | 個人紀錄採 last-write-wins；同日 Body Metric 重複建立的 409 留待使用者處理。跨裝置合併 UI 只在實際需求出現時重評，細節見離線現況的衝突表。 |
+| 拉取 | 每個資源使用同一支分頁 sync 端點處理首次與增量同步，逐頁寫入，畫面漸進更新；不另建首次同步 API，也不讓完整下載阻塞畫面。 |
 
-The v0 pilot shipped a local drafts table that only ever holds records still pending push — once a record syncs successfully, it's purged from local storage and reads fall back to hitting the API again. Testing on a real device surfaced two problems with that:
+## 二、儲存與同步責任
 
-1. **No offline browsing of already-synced history.** Only records created _while offline_ ever touch local storage; anything synced (including everything created while online) has zero local presence.
-2. **No cross-device story.** There was never a design for "this device has none of my history yet" beyond the narrow push-queue case.
+| 資料 | 責任與入口 |
+| --- | --- |
+| 鏡像表 | 單一 Dexie 實例在 `src/offline/storage/db.ts` 宣告 schema 與版本。各 feature 擁有 `offline/types.ts`、`mirrorRepository.ts`、`pullSync.ts`、`pushQueue.ts` 與 `registerSync.ts`，參考實作為 `src/features/body-metric/offline/`。 |
+| 個人資料快取 | `src/offline/storage/profileSnapshotCache.ts` 儲存最後成功取得的個人資料供離線計算與設定頁顯示；它是唯讀快取，不是待送佇列，不支援離線修改後回寫個人資料。 |
+| 同步與讀取偏好 | `src/stores/syncSettings.ts` 與 `src/stores/localMirrorPreference.ts` 保存裝置端偏好，不送給後端；模組權限仍由伺服器授權決定。 |
+| 帳號隔離 | `src/offline/storage/localMirrorOwnership.ts` 處理鏡像 owner 與換帳號清理；Finance Local-Only 資料也受此清理影響。跨分頁殘餘取捨見 known-design §34。 |
+| 排程與游標 | `src/offline/sync/syncOrchestrator.ts` 統一協調背景推送與拉取，`pullSyncCursor.ts` 處理分頁游標；時機、回看窗與伺服器不可用降級見離線現況 §三。 |
 
-This doc redesigns local storage for Cloud-Synced Modules so the device keeps a durable, permanent local copy — a **Local Mirror** — while the server stays authoritative. See `CONTEXT.md` → "Offline & Local Storage" for the canonical terms used below (`Cloud-Synced Module`, `Local-Only Module`, `Local Mirror`, `Sync State`).
+體態、飲食與健身紀錄的 `syncStatus` 為 `synced`、`pending_create`、`pending_update`、`pending_delete`、`conflict` 或 `blocked`。目錄型鏡像只使用適用的子集合；早期設計中的 `syncState: dirty` 並非現行欄位。
 
-## Scope
+- 尚無 `serverId` 的紀錄可直接修改或移除本機待送內容；推送建立使用 `client_uuid` 保證冪等，網路中斷後重送不會重複建立。
+- 推送成功後保留鏡像列；以本機 revision 保護推送期間的新編輯，避免舊回應覆蓋後來的修改。
+- 拉取包含刪除標記，以 `(updated_at, id)` 做 keyset 分頁；整輪完成才推進游標。首次追趕與日常增量共用此流程。
+- HTTP 403 是授權問題，不是斷線。`blocked`／`conflict` 的處理與重試界線依 [known-design §31、§42](decisions/known-design-decisions.md)；待刪除意圖須保留。
 
-**In scope:** the Local Mirror pattern for Cloud-Synced Modules, designed against BodyMetricLog as the concrete case.
+## 三、體態本機計算
 
-**Explicitly out of scope for this doc** (deferred, not designed here — don't solve these while implementing this):
+實作與測試：`src/features/body-metric/offline/bmrCalculator.ts`、`bmrCalculator.spec.ts`。公式源自後端 `app/features/health/services/body_metric_service.py`；變更算法時需同時核對兩端。
 
-- **Local-Only Module** design (candidate: a Finance privacy mode where data never reaches the server unless the user separately requests a backup permission). This has its own hard problem — a device with no Local Mirror data for a Local-Only Module must clearly tell the user "this data lives on your other device, not here," not show an empty/broken-looking screen. Needs its own design session when a real module needs it.
-- Rolling this pattern out to other Cloud-Synced Modules (Note, WorkoutLog, DietLog, Finance). Same shape applies once each is worth designing individually.
-- Optimistic-lock / merge UI for update conflicts (v1 uses last-write-wins — see below).
-- Local Mirror storage cap or eviction policy (v1 keeps full history forever — see below).
-- Pull sync trigger cadence (on every app open? after reconnect? periodic background timer?).
-- Migrating the already-shipped v0 code (`useBodyMetricSync.ts`, `draftsRepository.ts`, the `body_metric_drafts` table) onto the new Local Mirror table.
-
-## Architecture Decisions
-
-| Decision                                                            | Chosen                                                                                                                                                                                                                                                                       | Why not the alternative                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Sync model                                                          | **Local Mirror** — server is always authoritative; device keeps an eventually-consistent full copy.                                                                                                                                                                          | Rejected true local-first/CRDT: this app's backend is a normal REST API, not built for peer-to-peer merge; CRDT-style conflict-free replication is a different order of engineering effort with no real payoff for a single-owner personal-data app.                                                                                                                                                                                                                                                                                                                                                                                                   |
-| Module sync strategy                                                | Declared per **Module** (Cloud-Synced vs Local-Only), not per record and not a user toggle on individual entries.                                                                                                                                                            | A per-record choice creates cross-device inconsistency with no clean UX; per-module matches the existing `SystemModuleCode` mental model already in the app.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| Read model                                                          | **Local-first reads** — the UI always reads the Local Mirror; Pull sync updates the mirror in the background.                                                                                                                                                                | Rejected "API-primary, mirror as fallback": that only makes already-_viewed_ ranges available offline, not real offline browsing — doesn't solve the actual problem.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| Which devices get a Local Mirror                                    | Only devices detected as an **installed PWA** (`display-mode: standalone`), plus a manual override setting. Regular browser tabs keep today's API-primary behavior.                                                                                                          | A random desktop browser tab isn't a persistent "device" a user thinks of as holding their data, and doesn't need the storage/pull-sync overhead. The v0 pilot's cheap offline-write fallback (queue on connection failure) stays universal regardless of this — it's low-cost and helps everywhere.                                                                                                                                                                                                                                                                                                                                                   |
-| Local Mirror retention                                              | **Full history, kept forever.** No time-window, no eviction in v1.                                                                                                                                                                                                           | Chosen deliberately over a 90-day-style window despite the storage-growth downside, because the user wants complete offline history. Revisit only if a module's data volume (e.g., future DietLog) makes this a real problem — don't pre-optimize now.                                                                                                                                                                                                                                                                                                                                                                                                 |
-| Pull sync cursor                                                    | **`updated_at`** timestamp.                                                                                                                                                                                                                                                  | A dedicated global version counter (option considered) avoids clock-skew edge cases but requires the backend to maintain a sequence generator; unnecessary for this app's scale. `updated_at` already exists and is DB-maintained (see Backend Reality Check).                                                                                                                                                                                                                                                                                                                                                                                         |
-| Delete sync                                                         | **Soft delete** (`deleted_at`), included in pull sync results so devices learn about deletions that happened elsewhere.                                                                                                                                                      | A hard `DELETE` leaves no `updated_at` for the cursor to catch, so devices that were offline when the deletion happened would keep a zombie row forever with no way to learn otherwise.                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| Update conflict                                                     | **Last-write-wins.** No optimistic-lock check on PATCH.                                                                                                                                                                                                                      | Real two-device simultaneous edits of the same personal health record are rare; optimistic locking needs backend changes and a conflict-resolution UI for a case that's low-frequency and low-stakes here. Revisit if it turns out to bite in practice.                                                                                                                                                                                                                                                                                                                                                                                                |
-| Local Mirror row identity                                           | **`client_uuid`** as the Dexie primary key for every row, uniformly (not "id if pushed, uuid if not"). `id: number                                                                                                                                                           | null`stays a normal column,`null` until the first successful push.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | A mixed identity scheme (id for synced rows, uuid for pending ones) is exactly what made the v0 pilot's list-merging logic convoluted (see `mergedItems` dedup-by-serverId in `useBodyMetricPage.ts`). A single stable key removes that branching everywhere. String-key performance at this app's local (IndexedDB, low thousands of rows) scale is not a real cost — that concern applies to large-scale relational indexes, not a personal device's local table. |
-| Pull sync endpoint shape (initial catch-up vs. routine incremental) | **One paginated endpoint per module, called in a loop until exhausted.** No separate "first sync" API, no server-side "too much data, use a different endpoint" signaling.                                                                                                   | Each Cloud-Synced Module already has its own API surface (`/v1/body-metrics/`, future `/v1/diet-logs/`, …), so per-module separation already falls out of the existing architecture — nothing extra to design there. Within one module, reuse the exact pagination pattern this codebase already has (`src/core/utils/paginatedFetch.ts`'s `fetchPaginatedRange`, already used by `useBodyMetric.ts`'s history fetch). A uniform "page through until the last page is short" loop handles a 10,000-row first-time catch-up and a 0-row routine check identically — treating "initial sync" as a special case would be extra complexity for no benefit. |
-| Pull sync execution                                                 | **Background, non-blocking, progressive.** Each page gets written into the Local Mirror as it arrives; the UI (reading the mirror reactively per the read-model decision above) fills in progressively rather than blocking on a spinner until the entire catch-up finishes. | Blocking the UI on a full catch-up defeats the point of local-first reads for a new/returning device with a lot of ground to cover.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-
-## Backend Reality Check (`fatkai-api`, read 2026-07-31)
-
-Before assuming what needs backend work, the actual model code was read. All of the following **already exists today, no migration needed**:
-
-```python
-# app/features/health/models/body_metric_log.py
-class BodyMetricLog(Base, TimestampMixin, SoftDeleteMixin, SyncUUIDMixin):
+```text
+age = 紀錄日當天、以生日為界的整數歲
+weight、height 先以 roundHalfUp 捨入至 2 位
+bmr = roundHalfUp(10 × weight + 6.25 × height − 5 × age + 性別常數, 2)
+性別常數：M 為 5，其餘非 null 值為 −161
+活動係數：sedentary 1.2、light 1.375、moderate 1.55、active 1.725、very_active 1.9
+tdee = multiplyRoundHalfUp(bmr, 活動係數, 2)
+targetCalories = roundHalfUp(max(tdee + calorieOffset, bmr), 0)
 ```
 
-- `TimestampMixin` (`app/database/base.py`) — `created_at`/`updated_at`, DB-level `onupdate=func.now()`. This is exactly the pull-sync cursor field decided above.
-- `SoftDeleteMixin` — `deleted_at`, `soft_delete()`, `is_deleted`. `BodyMetricService.delete_log()` already calls `soft_delete()`, not a hard delete. Every existing repository query already calls `_filter_not_deleted()`.
-- `SyncUUIDMixin` — `client_uuid: UUID`, `nullable=False, unique=True, index=True`. Pre-existing rows were backfilled. `BodyMetricCreate.client_uuid` already defaults to a server-generated `uuid4()` when the client omits it — meaning **every row already has one today**, including ones created through the online path that never sends this field.
-- The same three mixins are applied to **Finance** (account/transaction/category/budget/goal), **DietLog**, **Note**, **Exercise**, **WorkoutSet**, **WorkoutSession**, and **FoodItem** — this was clearly built anticipating this exact pattern app-wide, not as a BodyMetricLog one-off.
+缺少 `gender`、`birthday`、`height`、`activityLevel` 或 `calorieOffset` 時，三個計算結果皆為 `null`。年齡算法是前端移植假設，原實作註解尚未記錄與後端逐行對照；不得將本頁視為新增的跨端驗證證據。
 
-**What's actually missing** (the real backend work, much smaller than initially assumed):
+## 四、飲食引用與兩階段推送
 
-1. `BodyMetricRead` (the API response schema, `app/features/health/schemas/body_metric_schema.py`) does not expose `client_uuid`, `created_at`, `updated_at`, or `deleted_at`. Add them — the columns already exist.
-2. No incremental "what changed since X" endpoint exists anywhere in the backend. This needs a new repository method that, unlike every existing query, must **not** call `_filter_not_deleted()` — it needs to return recently soft-deleted rows too (filtered by `updated_at > cursor`, ordered by `updated_at` with a tiebreaker for stable pagination, paginated).
+依 `src/features/diet-log/offline/types.ts` 與離線現況 §4.3，建立飲食草稿時就要記錄引用種類：
 
-## Frontend Shape (high level — not an implementation plan)
+- **案例 A：挑選已快取的公開／私人食物**。草稿帶 `foodServerId`，`foodClientUuid` 為 `null`。直接用伺服器 id 建立 Diet Log，公開項目的 Fork 由後端處理，無須先同步食物本身。因此目錄鏡像必須包含公開庫與自己的私人項目。
+- **案例 B：手打全新食物**。草稿帶 `foodClientUuid` 指向尚未推送的目錄草稿，`foodServerId` 為 `null`。先推送食物取得伺服器 id，再建立 Diet Log；兩階段順序不能顛倒。自訂食物沿用線上建立公開項目的語意，撞名時的私人 Fork 與欄位保留規則見離線現況 §4.2。
 
-- One Local Mirror Dexie table per Cloud-Synced Module, primary key `client_uuid`. Row shape mirrors the module's item type plus: `id: number | null`, `syncState: 'synced' | 'dirty'`, a pending-delete marker.
-- This table **replaces** v0's `body_metric_drafts` (pending-only queue) — one unified table instead of a separate queue that gets purged on success.
-- Read path: the module's list/detail composables read the Local Mirror reactively. A separate pull-sync routine keeps the mirror fresh in the background; the UI never branches on online/offline for reads.
-- Write path: unchanged in spirit from v0 — write locally first (`syncState: 'dirty'`), push immediately if online, otherwise push on reconnect. v0's push-queue mechanics (client_uuid idempotent create, 403/409 handling, sync toggle, connection-failure fallback) are expected to be reused, not rebuilt.
-- Local Mirror + Pull sync only run on devices where `window.matchMedia('(display-mode: standalone)')` (or equivalent) detects an installed PWA, with a manual override setting for cases detection gets wrong.
+本機營養值是推送前的預覽；真正快照在後端處理 Diet Log 建立時產生，成功後以回應更新鏡像。Workout Log 的自訂動作也需先解析對應的伺服器 id。
 
-## Relationship to `docs/pwa-offline-sync-pilot.md`
+## 五、維護界線
 
-The v0 pilot's push-queue building blocks remain valid and are expected to carry forward: client_uuid idempotent create, 403 permission-blocked handling, the sync-toggle store, `useOnlineStatus`, and the connection-failure-fallback added after testing. Two things v0 got wrong, found through real device testing, that this doc corrects:
-
-- v0 initially conflated the sync toggle with the online/offline path decision (toggling sync off while genuinely online still hit the API). Already fixed in code — see `shouldUseOnlinePath` in `useBodyMetricSync.ts` — and unaffected by this doc.
-- v0 treated "delete the local row once synced" as a safe simplification. It isn't, once offline _reading_ of already-synced history matters. This doc's permanent Local Mirror replaces that assumption.
+- 原 v0 的 `body_metric_drafts` 待送表已由 Dexie version 2 換成永久鏡像；維護 schema 時沿用 `db.ts` 的版本宣告，保留升級需要的歷史版本。
+- 圖片附件、Note 離線、儲存上限與備份各有獨立需求，現行支援範圍以離線現況為準；本頁不保留舊 pilot 的實作順序。
+- 新增資源先確認資料責任、引用依賴、授權與刪除語意，再接上共用推送／拉取機制；狀態與人工驗證續接只更新各自的現況文件。

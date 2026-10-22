@@ -26,36 +26,12 @@ API（`/v1/exercises/`）與食物庫結構相同：`POST`、`GET`、`GET /sync`
 | 後端可用 `sort_by`                    | –                                                                                | `updated_at`、`created_at`、`name`、`part`、`exercise_type`       |
 | 預設查詢                              | 每頁 12、`scope: smart`、`updated_at desc`                                       | 每頁 12、`scope: smart`、`updated_at` 排序                        |
 | 同步模組鍵                            | `foodCatalog`（`FOOD_LIB`）                                                      | `exerciseCatalog`（`EXERCISE_LIB`）                               |
-| `blockDependencyPushWhenSyncDisabled` | 預設（關）                                                                       | **開**（M-030）                                                   |
 | 本機引用檢查                          | `diet-log` 的 `isFoodReferencedLocally`                                          | `workout-log` 的 `isExerciseReferencedLocally`                    |
 | 同步失敗文案                          | 食物庫同步失敗                                                                   | 動作庫同步失敗                                                    |
 
-## 為什麼動作庫要擋依賴推送
+## 目錄沒有同步開關
 
-訓練紀錄引用一個尚未同步的離線手打動作時，會呼叫 `resolveServerId` 先把動作草稿推上去。建立動作會在後端產生**全站可見的公開項目**。若使用者已把「動作庫」同步開關關掉，這個副作用就違反了使用者的選擇。
-
-```mermaid
-sequenceDiagram
-    participant W as workout-log（記錄訓練）
-    participant S as exerciseCatalogStack
-    participant ST as syncSettings store
-    participant API as 後端
-
-    W->>S: resolveServerId(clientUuid)
-    S->>S: 這筆草稿 serverId 為 null？
-    S->>ST: isSyncEnabled(EXERCISE_LIB)
-    alt 同步開關關閉
-        S-->>W: 拋 CatalogSyncDisabledError(模組, 動作名稱)
-        Note over W: 呼叫端提示使用者並中止，<br/>不偷偷呼叫建立 API
-    else 開啟
-        S->>API: POST /v1/exercises/（帶 client_uuid，後端冪等）
-        API-->>S: serverId
-        S-->>W: serverId
-    end
-```
-
-- 沒有作用中的 Pinia（純函式環境、單元測試）時視為允許，維持原行為。
-- 食物庫沒有開這個旗標：預設 `false`，維持原行為。
+食物庫、動作庫是 Wiki 公開協作資料（後端 ADR-0003），`syncSettings` store 對這兩個模組的 `isSyncEnabled` 一律回傳 `true`（即使 persist 舊值為 `false`），`setSyncEnabled` 也不會寫入關閉值，設定頁（`SyncSettingsForm.vue`）不再提供它們的開關與「立即同步」按鈕（CAT-SW）。因此訓練紀錄引用尚未同步的離線手打動作時，`resolveServerId` 一律直接推送動作草稿（POST `/v1/exercises/`，帶 `client_uuid`，後端冪等），不再有「同步關閉而拒絕推送」的分支（原 M-030 已移除）。
 
 ## 觀察
 
@@ -65,5 +41,4 @@ sequenceDiagram
 ## 待確認
 
 - `ExerciseLibraryView.vue` 與元件（部位快篩、表單）的畫面行為未讀。
-- `CatalogSyncDisabledError` 的呼叫端（訓練紀錄）如何呈現給使用者，屬 `workout-log`，見 [workout-log 功能流程](./workout-log.md) §4。
 - 動作的 `part`、`exercise_type` 可選值是否為固定清單（`constants/`）未讀。
