@@ -122,9 +122,16 @@ export async function pushBodyMetricDraft(
  *  供呼叫端判斷要不要跳過緊接著注定失敗的 pull。 */
 export async function pushAllPendingBodyMetric(): Promise<{ networkDown: boolean }> {
   const pending = await listPending()
+  let firstError: unknown
   for (const draft of pending) {
-    const outcome = await pushBodyMetricDraft(draft)
-    if (outcome === 'network-down') return { networkDown: true }
+    try {
+      const outcome = await pushBodyMetricDraft(draft)
+      if (outcome === 'network-down') return { networkDown: true }
+    } catch (error) {
+      // 單筆未預期錯誤不可擋住後面的草稿；該筆維持 pending，本輪結束後再丟出第一個錯誤（F-C06）。
+      firstError ??= error
+    }
   }
+  if (firstError !== undefined) throw firstError
   return { networkDown: false }
 }

@@ -322,6 +322,25 @@ describe('body-metric pushQueue', () => {
       expect((await offlineDb.bodyMetricMirror.get(valid.clientUuid))?.syncStatus).toBe('synced')
     })
 
+    it('F-C06：單筆未預期錯誤不擋後面的草稿，該筆維持 pending，迴圈結束後丟出第一個錯誤', async () => {
+      const failing = await createDraft({ ...INPUT, recordDate: '2026-07-27' }, null)
+      const later = await createDraft({ ...INPUT, recordDate: '2026-07-28' }, null)
+      const boom = new AppError({ message: '伺服器錯誤', code: 'UNKNOWN', status: 500, handled: true })
+      mocks.create.mockImplementation((payload: CreateBodyMetricData) =>
+        payload.record_date === failing.recordDate
+          ? Promise.reject(boom)
+          : Promise.resolve({ result: true, data: { ...SERVER_RESPONSE, id: 2 } }),
+      )
+
+      await expect(pushAllPendingBodyMetric()).rejects.toBe(boom)
+
+      expect(mocks.create).toHaveBeenCalledTimes(2)
+      expect((await offlineDb.bodyMetricMirror.get(failing.clientUuid))?.syncStatus).toBe(
+        'pending_create',
+      )
+      expect((await offlineDb.bodyMetricMirror.get(later.clientUuid))?.syncStatus).toBe('synced')
+    })
+
     it('沒有待送出草稿時不呼叫任何 API', async () => {
       const result = await pushAllPendingBodyMetric()
 

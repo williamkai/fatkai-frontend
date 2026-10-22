@@ -5,6 +5,7 @@
 import { AppError, isServerUnreachable } from '@/core/http/errors'
 import { resolveExerciseServerId } from '@/features/exercise-library/offline/pushQueue'
 import { CatalogSyncDisabledError } from '@/offline/mirror/catalogSyncDisabledError'
+import { attachPushNotice } from '@/offline/mirror/pushNotice'
 import { workoutLogAPI } from '../api'
 import type { CreateWorkoutSetData } from '../types'
 import { normalizeRpe } from '../utils/normalizeRpe'
@@ -184,6 +185,15 @@ export async function pushWorkoutLogDraft(
       }
       return 'skip'
     }
+    if (
+      error instanceof AppError &&
+      error.status === 404 &&
+      draft.syncStatus === 'pending_create'
+    ) {
+      // 後端 create_session 對已刪除／不存在的動作回 404：重試不會成功，標成 blocked 讓使用者改動作（F-C06）
+      await setDraftStatus(draft.clientUuid, 'blocked')
+      return 'skip'
+    }
     if (error instanceof AppError && error.status === 403) {
       await setDraftStatus(draft.clientUuid, 'blocked')
       return 'skip'
@@ -200,16 +210,28 @@ export async function pushAllPendingWorkoutLogs(): Promise<{
 }> {
   const pending = await listPending()
   const blockedNames = new Set<string>()
+  let firstError: unknown
   for (const draft of pending) {
-    const outcome = await pushWorkoutLogDraft(draft)
-    if (outcome === 'network-down') return { networkDown: true }
+    try {
+      const outcome = await pushWorkoutLogDraft(draft)
+      if (outcome === 'network-down') return { networkDown: true }
+    } catch (error) {
+      // 單筆未預期錯誤不可擋住後面的草稿；該筆維持 pending，本輪結束後再丟出第一個錯誤（F-C06）。
+      firstError ??= error
+    }
     const blockedName = getDependencyBlockedExerciseName(draft.clientUuid)
     if (blockedName !== undefined) blockedNames.add(blockedName)
   }
-  if (blockedNames.size === 0) return { networkDown: false }
-  const names = [...blockedNames].map((name) => `「${name}」`).join('、')
-  return {
-    networkDown: false,
-    notice: `有訓練用到尚未同步的動作${names}，因動作庫同步已關閉而未上傳；請開啟動作庫同步，或改用已同步的動作`,
+  const notice = buildBlockedNotice(blockedNames)
+  // 有錯誤時 notice 也不能丟：掛在錯誤上，由呼叫端（useMirrorSyncPwaGated）取出提示
+  if (firstError !== undefined) {
+    throw notice === undefined ? firstError : attachPushNotice(firstError, notice)
   }
+  return notice === undefined ? { networkDown: false } : { networkDown: false, notice }
+}
+
+function buildBlockedNotice(blockedNames: Set<string>): string | undefined {
+  if (blockedNames.size === 0) return undefined
+  const names = [...blockedNames].map((name) => `「${name}」`).join('、')
+  return `有訓練用到尚未同步的動作${names}，因動作庫同步已關閉而未上傳；請開啟動作庫同步，或改用已同步的動作`
 }

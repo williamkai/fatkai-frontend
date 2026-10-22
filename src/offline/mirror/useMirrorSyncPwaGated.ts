@@ -15,6 +15,7 @@ import { useIsPwaStandalone } from '@/core/device/useIsPwaStandalone'
 import { useOnlineStatus } from '@/core/device/useOnlineStatus'
 import { isServerUnreachable } from '@/core/http/errors'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
+import { getPushNotice } from './pushNotice'
 import { useAuthStore } from '@/stores/auth'
 import { useServerAvailabilityStore } from '@/stores/serverAvailability'
 import { useSyncSettingsStore } from '@/stores/syncSettings'
@@ -97,6 +98,9 @@ export function useMirrorSyncPwaGated<T extends MirrorSyncRecord, S extends stri
         if (pushResult.notice) ElMessage.warning(pushResult.notice)
       } catch (error) {
         showComposableApiErrorToast(error, '同步失敗，請稍後再試')
+        // push 中途出錯時，被擋下草稿的附註仍要讓使用者知道
+        const notice = getPushNotice(error)
+        if (notice) ElMessage.warning(notice)
       }
       if (networkDown) serverAvailabilityStore.markServerUnavailable()
       if (!networkDown) {
