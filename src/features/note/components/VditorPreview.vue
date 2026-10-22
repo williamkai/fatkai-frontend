@@ -77,6 +77,8 @@ const renderPreview = async (): Promise<void> => {
         emojiPath: VDITOR_EMOJI_PATH,
         // Mermaid 的 loose 允許點擊腳本；PlantUML 會外送原文，因此均以程式碼顯示
         transform: disableExternalDiagramBlocks,
+        // 顯式開啟 HTML 淨化（vditor 預設亦為 true，見其 constants.ts MARKDOWN_OPTIONS），避免日後預設變動（FE-25）
+        markdown: { sanitize: true },
         mode: themeStore.isDark ? 'dark' : 'light',
         theme: {
           current: themeStore.isDark ? 'dark' : 'light',
