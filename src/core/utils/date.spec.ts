@@ -18,6 +18,7 @@ import {
   timeHHmmToMinutes,
   toTpeCalendarDateYmd,
   todayTpeYmd,
+  isAfterTpeToday,
 } from './date'
 
 describe('date utils', () => {
@@ -97,6 +98,23 @@ describe('date utils', () => {
     expect(resolveManualEndDateYmd('2026-07-25', '23:30', '00:30')).toBe('2026-07-26')
     expect(resolveManualEndDateYmd('2026-07-25', '09:00', '10:00')).toBe('2026-07-25')
     expect(resolveManualEndDateYmd('2026-07-25', 'invalid', '10:00')).toBe('2026-07-25')
+  })
+})
+
+describe('isAfterTpeToday', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllEnvs()
+  })
+
+  it('以台北今天為界：明天起為未來，今天與過去可選（F-C05）', () => {
+    vi.stubEnv('TZ', 'America/Los_Angeles')
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-09-01T02:00:00Z'))
+
+    expect(isAfterTpeToday(new Date(2026, 8, 2))).toBe(true)
+    expect(isAfterTpeToday(new Date(2026, 8, 1))).toBe(false)
+    expect(isAfterTpeToday(new Date(2026, 7, 31))).toBe(false)
   })
 })
 

@@ -53,6 +53,9 @@ export const toTpeCalendarDateYmd = (iso: string): string => {
 /** 目前的 Asia/Taipei 曆日 YYYY-MM-DD；「今天」的判斷與後端一致，不受裝置時區影響。 */
 export const todayTpeYmd = (): string => toTpeCalendarDateYmd(new Date().toISOString())
 
+/** 日期選擇器 `disabled-date` 用：晚於台北今天的曆日（與後端生日不得為未來一致）。 */
+export const isAfterTpeToday = (day: Date): boolean => formatDateLocal(day) > todayTpeYmd()
+
 /** UTC ISO 瞬時以台北鐘面顯示，保留秒數供訓練編輯。 */
 export function formatUtcIsoToTpeHms(iso: string): string {
   const date = parseUtcIsoToDate(iso)

@@ -128,7 +128,7 @@ describe('useLoginFlow', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.ensureLocalMirrorOwnership.mockResolvedValue('ready')
-    mocks.abortLoginAfterCancelledAccountSwitch.mockResolvedValue(undefined)
+    mocks.abortLoginAfterCancelledAccountSwitch.mockResolvedValue(true)
     mocks.route.query = {}
     mocks.useAuth.mockReturnValue({
       googleLogin: mocks.googleLogin,

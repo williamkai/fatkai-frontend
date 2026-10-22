@@ -94,6 +94,15 @@ describe('UserProfileForm', () => {
     mocks.saveProfile.mockResolvedValue(undefined)
   })
 
+  it('F-C05：生日選擇器停用台北今天之後的日期', () => {
+    const wrapper = mountForm(createProfileState())
+    const picker = wrapper.findComponent({ name: 'ElDatePicker' })
+    const disabledDate = (picker.vm.$attrs['disabled-date'] ?? picker.vm.$attrs.disabledDate) as (d: Date) => boolean
+    expect(typeof disabledDate).toBe('function')
+    expect(disabledDate(new Date(2999, 0, 1))).toBe(true)
+    expect(disabledDate(new Date(2000, 0, 1))).toBe(false)
+  })
+
   it('顯示登入帳號、目標提示與有效 macros 總和', () => {
     const wrapper = mountForm(createProfileState())
 

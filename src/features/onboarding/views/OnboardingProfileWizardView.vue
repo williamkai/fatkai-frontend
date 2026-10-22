@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useResponsiveDatePickerPlacement } from '@/composables/useResponsiveDatePickerPlacement'
+import { isAfterTpeToday } from '@/core/utils/date'
 import type { BodyGoalType } from '@/features/user/types'
 
 import {
@@ -142,6 +143,7 @@ const presetButtonClass = (id: DietMacroPresetId): string => {
                   value-format="YYYY-MM-DD"
                   :clearable="false"
                   :editable="false"
+                  :disabled-date="isAfterTpeToday"
                   :placement="pickerPlacement"
                   :teleported="true"
                   :popper-options="pickerPopperOptions"

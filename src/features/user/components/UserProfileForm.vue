@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useResponsiveDatePickerPlacement } from '@/composables/useResponsiveDatePickerPlacement'
+import { isAfterTpeToday } from '@/core/utils/date'
 import {
   PROFILE_CALORIE_OFFSET_MIN,
   PROFILE_CALORIE_OFFSET_MAX,
@@ -66,6 +67,7 @@ const { calorieOffsetHint, targetWeightHint } = useDietGoalHints(() => profileFo
                 value-format="YYYY-MM-DD"
                 :clearable="true"
                 :editable="false"
+                :disabled-date="isAfterTpeToday"
                 :placement="pickerPlacement"
                 :teleported="true"
                 :popper-options="pickerPopperOptions"
