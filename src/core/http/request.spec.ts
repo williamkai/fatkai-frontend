@@ -384,6 +384,37 @@ describe('core HTTP request', () => {
     expect(mocks.handleError).not.toHaveBeenCalled()
   })
 
+  it('L2：換證失敗後等待登出期間才進來的過期請求不會永久懸掛，會被拒絕', async () => {
+    const refreshResponse = createDeferred<AxiosResponse<ApiResponse<RefreshPayload>>>()
+    const logoutResponse = createDeferred<AxiosResponse<ApiResponse>>()
+    mocks.authTransport.post
+      .mockReturnValueOnce(refreshResponse.promise)
+      .mockReturnValueOnce(logoutResponse.promise)
+    request.setAuthHandlers({ onAuthFail: vi.fn(), onRefreshSuccess: vi.fn() })
+    const handleResponseError = getResponseErrorHandler()
+
+    const first = handleResponseError(
+      createApiError('AUTH_TOKEN_EXPIRED', createRequestConfig('/v1/private/first')),
+    )
+    const firstSettled = Promise.allSettled([first])
+    refreshResponse.reject(new Error('Refresh unavailable'))
+    await vi.waitFor(() => expect(mocks.authTransport.post).toHaveBeenCalledTimes(2))
+
+    // 此時正在等 logout／onAuthFail，isRefreshing 仍為 true；新的過期請求會被推入佇列
+    const late = handleResponseError(
+      createApiError('AUTH_TOKEN_EXPIRED', createRequestConfig('/v1/private/late')),
+    )
+    const lateSettled = Promise.allSettled([late])
+    logoutResponse.resolve(createAxiosResponse<ApiResponse>({ data: null, result: true }))
+
+    const [lateResult] = await Promise.race([
+      lateSettled,
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error('late request hung')), 500)),
+    ])
+    expect(lateResult.status).toBe('rejected')
+    await firstSettled
+  })
+
   describe('M-001：換證遇到暫時性失敗（5xx／網路錯誤）不強制登出', () => {
     function createRefreshFailure(status: number | null): AxiosError<ApiResponse> {
       if (status === null) {

@@ -231,7 +231,17 @@ class RequestHttp {
           pending.forEach(({ reject }) => {
             reject(sessionEndedErr)
           })
-          await this.clearServerSessionAndReLogin()
+          try {
+            await this.clearServerSessionAndReLogin()
+          } finally {
+            // 等待登出期間 isRefreshing 仍為 true，新進來的過期請求會被推入佇列；
+            // 這裡一併拒絕，避免它們永遠不 settle
+            const late = [...this.requestsQueue]
+            this.requestsQueue = []
+            late.forEach(({ reject }) => {
+              reject(sessionEndedErr)
+            })
+          }
 
           return Promise.reject(sessionEndedErr)
         } finally {

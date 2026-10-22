@@ -228,4 +228,25 @@ describe('application bootstrap', () => {
     expect(location.href).toBe('/login?expired=1')
     vi.unstubAllGlobals()
   })
+
+  it('L2：logout 或取消訂閱拋錯時仍一定導向 /login?expired=1', async () => {
+    const location = { href: '' }
+    vi.stubGlobal('location', location)
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    await importMainAndWaitForMount()
+
+    mocks.authStore.logout.mockImplementationOnce(() => {
+      throw new Error('logout boom')
+    })
+    await mocks.authHandlers?.onAuthFail?.()
+    expect(location.href).toBe('/login?expired=1')
+
+    location.href = ''
+    mocks.unsubscribeBrowserPushOnly.mockRejectedValueOnce(new Error('unsub boom'))
+    await mocks.authHandlers?.onAuthFail?.()
+    expect(location.href).toBe('/login?expired=1')
+
+    warn.mockRestore()
+    vi.unstubAllGlobals()
+  })
 })
