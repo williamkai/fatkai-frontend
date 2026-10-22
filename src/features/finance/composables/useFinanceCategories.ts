@@ -133,7 +133,10 @@ export function useFinanceCategories(
     isLoading: onlineLoading,
     loadError: onlineLoadError,
     fetchData: onlineFetch,
-  } = useBaseList<CategoryItem, CategoryQueryParams>(financeCategoryAPI, { page: 1, per_page: 100 })
+  } = useBaseList<CategoryItem, CategoryQueryParams>(
+    { ...financeCategoryAPI, list: financeCategoryAPI.listAll },
+    { page: 1, per_page: 100 },
+  )
 
   const allCategories = computed(() =>
     accessMode.shouldReadLocalMirror.value ? localCategories.value : onlineCategories.value,

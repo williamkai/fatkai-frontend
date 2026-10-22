@@ -14,6 +14,7 @@ import {
   SlotStub,
 } from '../test/componentStubs'
 import CategoryFormDialog from './CategoryFormDialog.vue'
+import { expectMaxLengthRule } from '../test/maxLengthAssert'
 
 interface CategoryFormState {
   category_type: CategoryType
@@ -147,5 +148,9 @@ describe('CategoryFormDialog', () => {
     await nextTick()
 
     expect(wrapper.emitted('submit')).toBeUndefined()
+  })
+
+  it('C-X03-1：名稱 100 字上限（對齊後端 category_schema）', () => {
+    expectMaxLengthRule(mountDialog(), 'name', 100)
   })
 })

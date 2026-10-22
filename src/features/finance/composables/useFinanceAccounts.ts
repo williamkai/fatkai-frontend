@@ -195,7 +195,10 @@ export function useFinanceAccounts(options?: UseFinanceAccountsOptions): UseFina
     isLoading: onlineLoading,
     loadError: onlineLoadError,
     fetchData: onlineFetch,
-  } = useBaseList<AccountItem, AccountQueryParams>(financeAccountAPI, { page: 1, per_page: 100 })
+  } = useBaseList<AccountItem, AccountQueryParams>(
+    { ...financeAccountAPI, list: financeAccountAPI.listAll },
+    { page: 1, per_page: 100 },
+  )
 
   const list = computed(() =>
     accessMode.shouldReadLocalMirror.value ? localList.value : onlineList.value,
@@ -223,7 +226,7 @@ export function useFinanceAccounts(options?: UseFinanceAccountsOptions): UseFina
         return false
       }
       const initialBalance = parseFinanceAmount(data.initial_balance ?? '0', {
-        allowNegative: true,
+        allowNegative: false,
       })
       const creditLimit = parseLocalCreditLimit(data.credit_card_settings?.credit_limit)
       if (initialBalance === null || creditLimit === undefined) {

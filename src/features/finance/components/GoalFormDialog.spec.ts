@@ -14,6 +14,7 @@ import {
   SlotStub,
 } from '../test/componentStubs'
 import GoalFormDialog from './GoalFormDialog.vue'
+import { expectMaxLengthRule } from '../test/maxLengthAssert'
 
 vi.mock('@/composables/useResponsiveDatePickerPlacement', () => ({
   useResponsiveDatePickerPlacement: () => ({
@@ -165,5 +166,12 @@ describe('GoalFormDialog', () => {
 
     expect(completed?.attributes('data-label')).toBe('已完成（依帳戶餘額自動判定）')
     expect(completed?.attributes('data-disabled')).toBe('true')
+  })
+
+  it('C-X03-1：名稱 100、備註 500 字上限（對齊後端 goal_schema）', () => {
+    const wrapper = mountDialog()
+
+    expectMaxLengthRule(wrapper, 'name', 100)
+    expectMaxLengthRule(wrapper, 'note', 500)
   })
 })

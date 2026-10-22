@@ -269,7 +269,10 @@ export function useFinanceBudgets(options?: UseFinanceBudgetsOptions): UseFinanc
     isLoading: onlineLoading,
     loadError: onlineLoadError,
     fetchData: onlineFetch,
-  } = useBaseList<BudgetItem, BudgetQueryParams>(financeBudgetAPI, { page: 1, per_page: 100 })
+  } = useBaseList<BudgetItem, BudgetQueryParams>(
+    { ...financeBudgetAPI, list: financeBudgetAPI.listAll },
+    { page: 1, per_page: 100 },
+  )
 
   const onlineSummaries = ref<BudgetSummaryRead[]>([])
   const isOnlineSummaryLoading = ref(false)

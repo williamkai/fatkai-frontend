@@ -64,7 +64,7 @@ vi.mock('../api', () => ({
     delete: mocks.budgetDelete,
   },
   financeCategoryAPI: {
-    list: mocks.categoryList,
+    listAll: mocks.categoryList,
     create: mocks.categoryCreate,
     update: mocks.categoryUpdate,
     delete: mocks.categoryDelete,
@@ -2425,5 +2425,150 @@ describe('finance pushQueue: 封存／重新啟用帳戶與刪除順序', () => 
     expect(mocks.goalDelete.mock.invocationCallOrder[0]).toBeLessThan(
       mocks.goalCreate.mock.invocationCallOrder[0]!,
     )
+  })
+})
+
+describe('finance pushQueue: 批次推送逐筆隔離（單筆未預期錯誤不擋後面）', () => {
+  const ACCOUNT_INPUT = {
+    accountType: 'bank',
+    accountNature: 'asset',
+    currency: 'TWD',
+    initialBalance: 0,
+    note: null,
+    creditCardSettings: null,
+  } as const
+
+  beforeEach(async () => {
+    vi.clearAllMocks()
+    // clearAllMocks 不清 Once 佇列；重置會被覆寫的 create mock，避免前面測試殘留影響呼叫次數
+    for (const m of [
+      mocks.accountCreate,
+      mocks.categoryCreate,
+      mocks.budgetCreate,
+      mocks.goalCreate,
+      mocks.transactionCreate,
+    ])
+      m.mockReset()
+    await offlineDb.financeAccountMirror.clear()
+    await offlineDb.financeCategoryMirror.clear()
+    await offlineDb.financeBudgetMirror.clear()
+    await offlineDb.financeGoalMirror.clear()
+    await offlineDb.financeTransactionMirror.clear()
+  })
+
+  it('帳戶：第一筆未預期錯誤，第二筆仍被推送，第一筆維持 pending，迴圈後才 rethrow', async () => {
+    const a = await createAccount({ name: 'A', ...ACCOUNT_INPUT })
+    const b = await createAccount({ name: 'B', ...ACCOUNT_INPUT })
+    const boom = new Error('boom')
+    mocks.accountCreate
+      .mockRejectedValueOnce(boom)
+      .mockResolvedValueOnce({ result: true, data: { id: 2 } })
+
+    await expect(pushAllPendingAccounts()).rejects.toBe(boom)
+
+    expect(mocks.accountCreate).toHaveBeenCalledTimes(2)
+    const stored = await offlineDb.financeAccountMirror.toArray()
+    const byUuid = new Map(stored.map((r) => [r.clientUuid, r.syncStatus]))
+    expect([byUuid.get(a.clientUuid), byUuid.get(b.clientUuid)].sort()).toEqual([
+      'pending_create',
+      'synced',
+    ])
+  })
+
+  it('分類：第一筆未預期錯誤，第二筆仍被推送並 rethrow 第一個錯誤', async () => {
+    await createCategory({ name: 'A', categoryType: 'expense', parentClientUuid: null } as never)
+    await createCategory({ name: 'B', categoryType: 'expense', parentClientUuid: null } as never)
+    const boom = new Error('boom')
+    mocks.categoryCreate
+      .mockRejectedValueOnce(boom)
+      .mockResolvedValueOnce({ result: true, data: { id: 2, ...RESPONSE_BASE } })
+
+    await expect(pushAllPendingCategories()).rejects.toBe(boom)
+
+    expect(mocks.categoryCreate).toHaveBeenCalledTimes(2)
+  })
+
+  it('預算：第一筆未預期錯誤，第二筆仍被推送並 rethrow', async () => {
+    for (const name of ['A', 'B']) {
+      await createBudget({
+        name,
+        periodType: 'monthly',
+        billingStartDay: 1,
+        totalLimitAmount: null,
+        isActive: true,
+        items: [],
+      })
+    }
+    const boom = new Error('boom')
+    mocks.budgetCreate
+      .mockRejectedValueOnce(boom)
+      .mockResolvedValueOnce({ result: true, data: { id: 2 } })
+
+    await expect(pushAllPendingBudgets()).rejects.toBe(boom)
+
+    expect(mocks.budgetCreate).toHaveBeenCalledTimes(2)
+  })
+
+  it('目標：第一筆未預期錯誤，第二筆仍被推送並 rethrow', async () => {
+    const account = await createAccount({ name: 'A', ...ACCOUNT_INPUT })
+    await offlineDb.financeAccountMirror.update(account.clientUuid, { serverId: 1 })
+    for (const name of ['G1', 'G2']) {
+      await createGoal({
+        name,
+        targetAmount: 1000,
+        linkedAccountClientUuid: account.clientUuid,
+        targetDate: null,
+        note: null,
+      })
+    }
+    const boom = new Error('boom')
+    mocks.goalCreate
+      .mockRejectedValueOnce(boom)
+      .mockResolvedValueOnce({ result: true, data: { id: 2 } })
+
+    await expect(pushAllPendingGoals()).rejects.toBe(boom)
+
+    expect(mocks.goalCreate).toHaveBeenCalledTimes(2)
+  })
+
+  it('交易：第一筆未預期錯誤，第二筆仍被推送並 rethrow', async () => {
+    const account = await createAccount({ name: 'A', ...ACCOUNT_INPUT })
+    await offlineDb.financeAccountMirror.update(account.clientUuid, { serverId: 1 })
+    for (const amount of [100, 200]) {
+      await createTransaction({
+        accountClientUuid: account.clientUuid,
+        categoryClientUuid: null,
+        transactionType: 'expense',
+        amount,
+        transactionAt: '2026-08-16T00:00:00Z',
+        merchant: null,
+        description: null,
+        note: null,
+        transferAccountClientUuid: null,
+      })
+    }
+    const boom = new Error('boom')
+    mocks.transactionCreate
+      .mockRejectedValueOnce(boom)
+      .mockResolvedValueOnce({ result: true, data: { id: 2 } })
+
+    await expect(pushAllPendingTransactions()).rejects.toBe(boom)
+
+    expect(mocks.transactionCreate).toHaveBeenCalledTimes(2)
+  })
+
+  it('帳戶：skip 與未預期錯誤混合時，undelivered 仍算入 skip（錯誤優先 rethrow）', async () => {
+    await createAccount({ name: 'A', ...ACCOUNT_INPUT })
+    await createAccount({ name: 'B', ...ACCOUNT_INPUT })
+    await createAccount({ name: 'C', ...ACCOUNT_INPUT })
+    const boom = new Error('boom')
+    mocks.accountCreate
+      .mockRejectedValueOnce(boom)
+      .mockRejectedValueOnce(forbiddenError())
+      .mockResolvedValueOnce({ result: true, data: { id: 3 } })
+
+    await expect(pushAllPendingAccounts()).rejects.toBe(boom)
+
+    expect(mocks.accountCreate).toHaveBeenCalledTimes(3)
   })
 })

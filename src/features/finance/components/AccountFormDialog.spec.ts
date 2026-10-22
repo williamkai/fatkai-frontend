@@ -1,5 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
+import type { FormRules } from 'element-plus'
 import { describe, expect, it } from 'vitest'
 import type { CreateAccountData } from '../types'
 import { createFinanceAccount } from '../test/fixtures'
@@ -12,6 +13,7 @@ import {
   SlotStub,
 } from '../test/componentStubs'
 import AccountFormDialog from './AccountFormDialog.vue'
+import { expectMaxLengthRule } from '../test/maxLengthAssert'
 
 function mountDialog(
   props: {
@@ -75,6 +77,24 @@ describe('AccountFormDialog', () => {
         },
       },
     ])
+  })
+
+  it('F-C04：初始餘額不可為負數（對齊後端 ge=0）', async () => {
+    const wrapper = mountDialog()
+    const rules = wrapper.getComponent({ name: 'ElForm' }).props('rules') as FormRules
+    const rule = Array.isArray(rules.initial_balance)
+      ? rules.initial_balance[0]
+      : rules.initial_balance
+    const validator = rule?.validator
+    if (typeof validator !== 'function') throw new Error('initial_balance validator is missing')
+    const errors: Array<string | Error | undefined> = []
+    const collect = (error?: string | Error): void => void errors.push(error)
+
+    validator({}, '-100', collect, {}, {})
+    validator({}, '100', collect, {}, {})
+
+    expect(errors[0]).toBeInstanceOf(Error)
+    expect(errors[1]).toBeUndefined()
   })
 
   it('切離信用卡會移除 settings，避免非信用卡誤送設定', async () => {
@@ -201,5 +221,12 @@ describe('AccountFormDialog', () => {
 
     await wrapper.get('[data-test="close"]').trigger('click')
     expect(wrapper.emitted('update:modelValue')?.[0]).toEqual([false])
+  })
+
+  it('C-X03-1：名稱 100、備註 500 字上限（對齊後端 account_schema）', () => {
+    const wrapper = mountDialog()
+
+    expectMaxLengthRule(wrapper, 'name', 100)
+    expectMaxLengthRule(wrapper, 'note', 500)
   })
 })

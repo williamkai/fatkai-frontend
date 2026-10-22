@@ -25,6 +25,8 @@ import { TRANSACTION_TYPE_ACCENT_COLORS } from '../constants/transactionType'
 import { FINANCE_AMOUNT_WITH_CENTS, formatFinanceCurrency } from '../utils/formatFinanceAmount'
 import { createPositiveAmountValidator } from '../utils/positiveAmountValidator'
 import { createRequiredIdValidator, REQUIRED_ID_EMPTY_VALUES } from '../utils/requiredIdValidator'
+import { maxLengthRule } from '../utils/maxLengthRule'
+import { FINANCE_MERCHANT_MAX_LENGTH, FINANCE_TRANSACTION_TEXT_MAX_LENGTH } from '../constants'
 
 const props = defineProps<{
   modelValue: boolean
@@ -148,6 +150,9 @@ const selectedAccountBalance = computed(() => {
 })
 
 const rules: FormRules = {
+  merchant: [maxLengthRule('商家/對象', FINANCE_MERCHANT_MAX_LENGTH)],
+  description: [maxLengthRule('描述', FINANCE_TRANSACTION_TEXT_MAX_LENGTH)],
+  note: [maxLengthRule('備註', FINANCE_TRANSACTION_TEXT_MAX_LENGTH)],
   account_id: [{ validator: createRequiredIdValidator('請選擇帳戶'), trigger: 'change' }],
   amount: [
     { required: true, message: '請輸入金額', trigger: 'blur' },
@@ -545,14 +550,14 @@ const handleClose = () => {
           class="p-4 rounded-xl border border-gray-100 dark:border-zinc-700 bg-white dark:bg-zinc-800 space-y-1"
         >
           <div class="grid grid-cols-2 gap-3 min-w-0">
-            <el-form-item label="商家/對象（選填）" class="min-w-0!">
+            <el-form-item label="商家/對象（選填）" prop="merchant" class="min-w-0!">
               <el-input v-model="formData.merchant" placeholder="例如：全聯" />
             </el-form-item>
-            <el-form-item label="描述（選填）" class="min-w-0!">
+            <el-form-item label="描述（選填）" prop="description" class="min-w-0!">
               <el-input v-model="formData.description" placeholder="例如：早餐" />
             </el-form-item>
           </div>
-          <el-form-item label="備註（選填）">
+          <el-form-item label="備註（選填）" prop="note">
             <el-input v-model="formData.note" type="textarea" :rows="2" placeholder="其他備註..." />
           </el-form-item>
         </div>

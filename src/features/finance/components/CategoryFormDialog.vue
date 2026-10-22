@@ -2,6 +2,8 @@
 import type { FormInstance, FormRules } from 'element-plus'
 import { useFormFieldErrors } from '../composables/useFormFieldErrors'
 import { FINANCE_CATEGORY_PRESET_COLORS } from '../constants/categoryColors'
+import { FINANCE_NAME_MAX_LENGTH } from '../constants'
+import { maxLengthRule } from '../utils/maxLengthRule'
 import type { CategoryItem, CategoryType, CreateCategoryData, UpdateCategoryData } from '../types'
 
 const props = defineProps<{
@@ -43,7 +45,10 @@ const formData = reactive<FormState>(defaultForm())
 
 const rules: FormRules = {
   category_type: [{ required: true, message: '請選擇分類類型', trigger: 'change' }],
-  name: [{ required: true, whitespace: true, message: '請輸入分類名稱', trigger: 'blur' }],
+  name: [
+    { required: true, whitespace: true, message: '請輸入分類名稱', trigger: 'blur' },
+    maxLengthRule('分類名稱', FINANCE_NAME_MAX_LENGTH),
+  ],
 }
 
 /** 同 category_type 的頂層分類（parent_id === null）供選擇父分類 */

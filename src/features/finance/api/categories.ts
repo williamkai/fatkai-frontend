@@ -1,6 +1,7 @@
 import request from '@/core/http/request'
 import type { PaginatedData } from '@/core/types'
 import { FINANCE_LOAD_ALL_PER_PAGE } from '../constants'
+import { listAllPages } from './listAllPages'
 import type {
   CategoryItem,
   CategoryQueryParams,
@@ -15,6 +16,11 @@ export const financeCategoryAPI = {
     return request.get<PaginatedData<CategoryItem>>('/v1/finance/categories/', {
       params: { per_page: FINANCE_LOAD_ALL_PER_PAGE, ...params },
     })
+  },
+
+  /** 載入全部：後端 per_page 上限 100，超過一頁時分頁取完（C-X03-2） */
+  listAll: (params?: CategoryQueryParams) => {
+    return listAllPages<CategoryItem, CategoryQueryParams>(financeCategoryAPI.list, params)
   },
 
   /** 本地鏡像 Pull sync 用：依 updated_at 游標分頁取得異動的自訂分類（含已刪除） */

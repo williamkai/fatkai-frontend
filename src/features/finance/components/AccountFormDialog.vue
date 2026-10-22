@@ -2,6 +2,8 @@
 import type { FormInstance, FormRules } from 'element-plus'
 import { ACCOUNT_TYPE_OPTIONS } from '../constants/accountType'
 import { createAmountFormatValidator } from '../utils/positiveAmountValidator'
+import { maxLengthRule } from '../utils/maxLengthRule'
+import { FINANCE_NAME_MAX_LENGTH, FINANCE_NOTE_MAX_LENGTH } from '../constants'
 import type {
   AccountItem,
   CreateAccountData,
@@ -75,13 +77,17 @@ const defaultForm = (): CreateAccountData => ({
 const formData = reactive<CreateAccountData>(defaultForm())
 
 const rules: FormRules = {
-  name: [{ required: true, whitespace: true, message: '請輸入帳戶名稱', trigger: 'blur' }],
+  name: [
+    { required: true, whitespace: true, message: '請輸入帳戶名稱', trigger: 'blur' },
+    maxLengthRule('帳戶名稱', FINANCE_NAME_MAX_LENGTH),
+  ],
+  note: [maxLengthRule('備註', FINANCE_NOTE_MAX_LENGTH)],
   account_type: [{ required: true, message: '請選擇帳戶類型', trigger: 'change' }],
   currency: [{ required: true, message: '請輸入幣別', trigger: 'blur' }],
   initial_balance: [
     {
       validator: createAmountFormatValidator('請輸入有效金額（最多 2 位小數，不可含逗號）', {
-        allowNegative: true,
+        allowNegative: false,
       }),
       trigger: 'blur',
     },
@@ -286,7 +292,7 @@ const dialogTitle = computed(() => (isEditMode.value ? '編輯帳戶' : '新增�
         </div>
       </div>
 
-      <el-form-item label="備註（選填）">
+      <el-form-item label="備註（選填）" prop="note">
         <el-input v-model="formData.note" placeholder="例如：日常消費用帳戶" />
       </el-form-item>
     </el-form>

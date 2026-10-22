@@ -153,11 +153,10 @@ export function useFinanceGoals(options?: UseFinanceGoalsOptions): UseFinanceGoa
     loadError: onlineLoadError,
     queryParams: onlineQueryParams,
     fetchData: onlineFetch,
-  } = useBaseList<GoalItem, GoalQueryParams>(financeGoalAPI, {
-    status: 'active',
-    page: 1,
-    per_page: 100,
-  })
+  } = useBaseList<GoalItem, GoalQueryParams>(
+    { ...financeGoalAPI, list: financeGoalAPI.listAll },
+    { status: 'active', page: 1, per_page: 100 },
+  )
 
   const onlineGoalsForBinding = ref<GoalItem[]>([])
   const bindingGuard = useAsyncGuard()
@@ -165,7 +164,7 @@ export function useFinanceGoals(options?: UseFinanceGoalsOptions): UseFinanceGoa
   /** 綁定帳戶用：不帶 status，取得全部目標以計算占用 */
   const fetchOnlineGoalsForBinding = async (): Promise<void> => {
     try {
-      const result = await bindingGuard.run(() => financeGoalAPI.list())
+      const result = await bindingGuard.run(() => financeGoalAPI.listAll())
       if (!result.ok) return
       if (result.value.result) onlineGoalsForBinding.value = result.value.data.items
     } catch (error: unknown) {

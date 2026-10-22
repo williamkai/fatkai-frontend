@@ -19,6 +19,7 @@ import {
   SlotStub,
 } from '../test/componentStubs'
 import TransactionFormDialog from './TransactionFormDialog.vue'
+import { expectMaxLengthRule } from '../test/maxLengthAssert'
 
 const mocks = vi.hoisted(() => ({
   amountHidden: false,
@@ -287,5 +288,13 @@ describe('TransactionFormDialog', () => {
     expect(wrapper.text()).not.toContain('5,000')
     await toggle.trigger('click')
     expect(mocks.toggleAmountHidden).toHaveBeenCalledTimes(1)
+  })
+
+  it('C-X03-1：商家 300、描述 1000、備註 1000 字上限（對齊後端 transaction_schema）', () => {
+    const wrapper = mountDialog()
+
+    expectMaxLengthRule(wrapper, 'merchant', 300)
+    expectMaxLengthRule(wrapper, 'description', 1000)
+    expectMaxLengthRule(wrapper, 'note', 1000)
   })
 })

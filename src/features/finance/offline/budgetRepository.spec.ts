@@ -172,6 +172,24 @@ describe('computeSummary', () => {
     expect(summary.isOverTotal).toBe(false)
   })
 
+  it('F-C01：無分類明細且有總上限時，totalSpent 為該期全部 expense（含無分類，排除 income 與期間外）', async () => {
+    const record = await createBudget(budgetInput({ totalLimitAmount: 10000, items: [] }))
+    const transactions = [
+      expenseTx({ amount: 1000, categoryClientUuid: CATEGORY_A }),
+      expenseTx({ amount: 1500, categoryClientUuid: CATEGORY_B }),
+      expenseTx({ amount: 500, categoryClientUuid: null }),
+      expenseTx({ amount: 999, transactionType: 'income' }),
+      expenseTx({ amount: 999, transactionAt: '2026-06-30T04:00:00.000Z' }),
+    ]
+
+    const summary = computeSummary(record, transactions, [], new Date('2026-07-25T04:00:00.000Z'))
+
+    expect(summary.items).toEqual([])
+    expect(summary.totalSpent).toBe(3000)
+    expect(summary.totalRemaining).toBe(7000)
+    expect(summary.isOverTotal).toBe(false)
+  })
+
   it('超支時 remaining 為負、isOverBudget/isOverTotal 為 true', async () => {
     const record = await createBudget(
       budgetInput({
