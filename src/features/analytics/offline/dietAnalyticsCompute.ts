@@ -4,7 +4,7 @@
  * 一樣形狀的區間飲食分析，不用打後端。
  */
 import { getInclusiveCalendarDaySpan, toTpeCalendarDateYmd } from '@/core/utils/date'
-import { roundHalfUp } from '@/core/utils/numeric'
+import { cleanFloat, roundHalfUp } from '@/core/utils/numeric'
 import type {
   DietAnalyticsDailyRow,
   DietAnalyticsMonthBucket,
@@ -29,7 +29,7 @@ function sumField(
   records: DietLogMirrorRecord[],
   selector: (r: DietLogMirrorRecord) => number,
 ): number {
-  return records.reduce((sum, record) => sum + selector(record), 0)
+  return cleanFloat(records.reduce((sum, record) => sum + selector(record), 0))
 }
 
 /**
@@ -80,7 +80,7 @@ export function buildDailyRows(records: DietLogMirrorRecord[]): DietAnalyticsDai
 
 function coverageRatio(loggedDays: number, calendarDays: number): number | null {
   if (calendarDays <= 0) return null
-  return roundHalfUp(loggedDays / calendarDays, 2)
+  return roundHalfUp(cleanFloat(loggedDays / calendarDays), 2)
 }
 
 function buildRangeMeta(
@@ -104,7 +104,7 @@ function average(
 ): number | null {
   if (daily.length === 0) return null
   const total = daily.reduce((sum, row) => sum + selector(row), 0)
-  return roundHalfUp(total / daily.length, 2)
+  return roundHalfUp(cleanFloat(total / daily.length), 2)
 }
 
 function buildStats(daily: DietAnalyticsDailyRow[]): DietAnalyticsStats {

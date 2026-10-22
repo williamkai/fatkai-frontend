@@ -11,7 +11,8 @@
  */
 import type { BodyGoalType } from '@/features/body-metric/types'
 import { addDaysToYmd } from '@/core/utils/date'
-import { roundHalfUp } from '@/core/utils/numeric'
+import { cleanFloat as clean, roundHalfUp } from '@/core/utils/numeric'
+import { dedupeBodyMetricByDate } from '@/features/body-metric/offline/dedupeByDate'
 import type { BodyMetricMirrorRecord } from '@/features/body-metric/offline/types'
 import type {
   WeightTrendCurrent,
@@ -49,11 +50,6 @@ export interface WeightTrendProfileSnapshot {
   targetWeightKg: number | null
   /** 個人檔案的目標類型；沒有（或 maintain）時只認「剛好等於目標」才算達成 */
   goalType?: BodyGoalType | null
-}
-
-/** 去除浮點雜訊（10 位），再供比較／最終捨入使用 */
-function clean(value: number): number {
-  return roundHalfUp(value, 10)
 }
 
 function round2(value: number): number {
@@ -221,8 +217,16 @@ interface GoalEta {
   reason: WeightTrendGoalReason | null
 }
 
-function dateAfterWeeks(today: string, weeks: number): string {
-  return addDaysToYmd(today, roundHalfUp(clean(weeks * DAYS_PER_WEEK), 0))
+/** 後端 `datetime.date` 的年份上限；超過視為溢位（對照後端 `_date_after_weeks` 的 OverflowError） */
+const MAX_ETA_YEAR = 9999
+
+/** 溢位（年份超過上限或日期無效，斜率趨近 0 時預估週數會大到失控）回傳 null，不輸出 NaN-NaN-NaN */
+function dateAfterWeeks(today: string, weeks: number): string | null {
+  const days = roundHalfUp(clean(weeks * DAYS_PER_WEEK), 0)
+  if (!Number.isFinite(days) || Math.abs(days) > 3_000_000) return null
+  const result = addDaysToYmd(today, days)
+  const year = Number(result.slice(0, 4))
+  return /^\d{4}-\d{2}-\d{2}$/.test(result) && year <= MAX_ETA_YEAR ? result : null
 }
 
 /** remaining = 趨勢體重 - 目標；cut 要往下、bulk 要往上，越過目標即視為達成（對照後端 `_is_overshot`） */
@@ -257,12 +261,18 @@ export function estimateGoalEta(
   }
   const fast = remaining / (lossRateKgPerWeek * (1 + ETA_SPEED_BAND))
   const slow = remaining / (lossRateKgPerWeek * (1 - ETA_SPEED_BAND))
-  return {
-    remainingKg: remaining,
-    etaEarliest: dateAfterWeeks(today, fast),
-    etaLatest: dateAfterWeeks(today, slow),
-    reason: null,
+  const etaEarliest = dateAfterWeeks(today, fast)
+  const etaLatest = dateAfterWeeks(today, slow)
+  if (etaEarliest === null || etaLatest === null) {
+    // 回歸斜率趨近 0 時預估日期溢位：視為無法預估（對照後端 33c3bfc），而非輸出壞日期
+    return {
+      remainingKg: remaining,
+      etaEarliest: null,
+      etaLatest: null,
+      reason: 'insufficient_data',
+    }
   }
+  return { remainingKg: remaining, etaEarliest, etaLatest, reason: null }
 }
 
 function buildDaily(
@@ -354,21 +364,8 @@ export function buildWeightSeries(
   fetchStart: string,
   end: string,
 ): WeightSeries {
-  const chosen = new Map<string, BodyMetricMirrorRecord>()
-  for (const record of records) {
-    if (record.syncStatus === 'pending_delete') continue
-    if (record.recordDate < fetchStart || record.recordDate > end) continue
-    const existing = chosen.get(record.recordDate)
-    if (!existing || isPreferred(record, existing)) chosen.set(record.recordDate, record)
-  }
-  return new Map([...chosen].map(([date, record]) => [date, record.weight]))
-}
-
-function isPreferred(candidate: BodyMetricMirrorRecord, existing: BodyMetricMirrorRecord): boolean {
-  const candidateOnServer = candidate.serverId !== null
-  const existingOnServer = existing.serverId !== null
-  if (candidateOnServer !== existingOnServer) return candidateOnServer
-  return (candidate.localRevision ?? 0) > (existing.localRevision ?? 0)
+  const inRange = records.filter((r) => r.recordDate >= fetchStart && r.recordDate <= end)
+  return new Map(dedupeBodyMetricByDate(inRange).map((r) => [r.recordDate, r.weight]))
 }
 
 /** 對照 `GetWeightTrendUseCase.execute`：目標體重取個人檔案快照（第一版不支援覆寫） */

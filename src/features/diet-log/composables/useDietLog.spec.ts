@@ -827,6 +827,47 @@ describe('useDietLog（本機優先分支：shouldUseLocalMirror = true）', () 
     unmount()
   })
 
+  it('體態快照同日兩列時，伺服器那筆（serverId 非 null）勝出', async () => {
+    await offlineDb.dietLogMirror.put(mirrorRow())
+    const base = {
+      weight: 70,
+      height: 175,
+      bodyFat: null,
+      activityLevel: null,
+      bmr: 1650,
+      goalType: 'maintain' as const,
+      calorieOffset: 0,
+      recordDate: '2026-07-20',
+    }
+    await offlineDb.bodyMetricMirror.bulkPut([
+      {
+        ...base,
+        clientUuid: 'bm-local',
+        serverId: null,
+        tdee: 4000,
+        targetCalories: 4000,
+        syncStatus: 'conflict',
+      },
+      {
+        ...base,
+        clientUuid: 'bm-server',
+        serverId: 5,
+        tdee: 2000,
+        targetCalories: 2000,
+        syncStatus: 'synced',
+      },
+    ])
+    const { state, unmount } = mountDietLog()
+
+    await waitUntil(
+      () => state.dashboard.value !== null && state.dashboard.value.meal_groups.length > 0,
+    )
+
+    // 伺服器那筆 2000 kcal：protein_target = 100g（本地 4000 會是 200g）
+    expect(state.dashboard.value?.nutrition_target_comparison?.protein.target).toBe(100)
+    unmount()
+  })
+
   it('DIET_LOG 本地但 BODY_METRIC 非本地：不讀本地體態鏡像，nutrition_target_comparison 為 null', async () => {
     mocks.bodyMetricLocal.value = false
     await offlineDb.dietLogMirror.put(mirrorRow())

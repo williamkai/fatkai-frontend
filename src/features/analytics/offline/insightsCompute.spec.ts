@@ -1133,6 +1133,11 @@ describe('goalStatus', () => {
     expect(goalStatus('maintain', 70, 70.05)).toBe('reached')
     expect(goalStatus('maintain', 70, 70.2)).toBe('in_progress')
   })
+
+  it('maintain：差距剛好 0.1（浮點 0.0999…）不算 reached，對齊後端 Decimal', () => {
+    expect(goalStatus('maintain', 70, 70.1)).toBe('in_progress')
+    expect(goalStatus('maintain', 70, 69.9)).toBe('in_progress')
+  })
 })
 
 describe('effectiveRateTowardGoalKgPerWeek', () => {
@@ -1605,6 +1610,29 @@ describe('computeEnergyBalanceInsights', () => {
     // 7/2, 7/4~7/7, 7/9, 7/10 沒有紀錄，用平均補值
     expect(result.meta.diet_imputed_days).toBeGreaterThan(0)
     expect(result.meta.diet_recorded_days).toBe(3)
+  })
+
+  it('同日兩列（本地 + 已在伺服器）只算一筆，伺服器那筆為準', () => {
+    const result = computeEnergyBalanceInsights(
+      [
+        bmRow({
+          clientUuid: 'local',
+          serverId: null,
+          recordDate: '2026-07-01',
+          weight: 75,
+          syncStatus: 'conflict',
+        }),
+        bmRow({ clientUuid: 'srv', serverId: 9, recordDate: '2026-07-01', weight: 70 }),
+        bmRow({ clientUuid: 'later', serverId: 10, recordDate: '2026-07-08', weight: 69 }),
+      ],
+      [],
+      { goalType: 'cut', targetWeightKg: 65 },
+      '2026-07-01',
+      '2026-07-10',
+    )
+
+    expect(result.meta.body_record_count).toBe(2)
+    expect(result.weight?.measured_change_kg).toBe(-1)
   })
 
   it('沒有 target_weight_kg 時 goal_progress 為 null', () => {

@@ -13,6 +13,7 @@ import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { confirmAndDelete } from '@/core/ui/confirmDelete'
 import { SystemModuleCode } from '@/core/types'
 import { todayTpeYmd } from '@/core/utils/date'
+import { dedupeBodyMetricByDate } from '@/features/body-metric/offline/dedupeByDate'
 import type { BodyMetricMirrorRecord } from '@/features/body-metric/offline/types'
 import { useFoodCatalogSync } from '@/features/food-library/composables/useFoodCatalogSync'
 import { getByClientUuid as getFoodByClientUuid } from '@/features/food-library/offline/mirrorRepository'
@@ -129,9 +130,9 @@ export function useDietLog(): UseDietLogReturn {
     if (!canUseLocalBodyMetric.value) return null
     const target = selectedDate.value
     let latest: BodyMetricMirrorRecord | null = null
-    for (const record of bodyMetricRecords.value) {
-      // 待同步刪除的體態紀錄使用者已經刪掉，不能再拿來當目標熱量來源
-      if (record.syncStatus === 'pending_delete' || record.recordDate > target) continue
+    // 排除待同步刪除，並同日去重（優先 serverId），與體重趨勢／洞察一致
+    for (const record of dedupeBodyMetricByDate(bodyMetricRecords.value)) {
+      if (record.recordDate > target) continue
       if (!latest || record.recordDate > latest.recordDate) latest = record
     }
     return latest ? { targetCalories: latest.targetCalories, tdee: latest.tdee } : null
