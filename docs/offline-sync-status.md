@@ -36,7 +36,7 @@
 各模組共用同一套機制，差異只在資料形狀（見「四、各模組現況」）：
 
 - **讀取分流**：`useModuleSyncMode(moduleCode)` 回傳 `shouldReadLocalMirror`——沒有模組權限、或（僅限 PWA standalone 裝置）使用者手動關閉同步時強制讀本地；已同步時才看裝置的全域讀取偏好（`useLocalMirrorPreference`）。畫面（views/composables）一律用這個旗標在「本地 Dexie 查詢」與「原本的線上 API」之間切換，兩條路徑並存、互不影響。`mode` 本身的三態判斷細節見下方獨立條目。
-- **背景同步**：全站唯一自動觸發點是 `syncOrchestrator.ts::checkAndSyncAllModules()`，由 `useAppBootstrapSync.ts` 在 App 啟動、連線恢復、登入狀態由否轉是這三個時機各觸發一次。流程是「先 push 本機待送出的草稿 → 打一次 `/v1/sync/status` checkpoint → 只對游標落後且使用者開啟同步的模組才 pull」。各模組頁面不再各自於 `onMounted` 重複觸發。**`MODULE_SYNC_TABLE` 六個模組（體態/飲食/健身/食物庫/動作庫/記帳）現在全部都有 `requiresPwaStandalone: true`**：非 PWA standalone 裝置一律整批跳過，完全不寫入本地 Dexie。
+- **背景同步**：全站唯一自動觸發點是 `syncOrchestrator.ts::checkAndSyncAllModules()`，由 `useAppBootstrapSync.ts` 在 App 啟動、連線恢復、登入狀態由否轉是這三個時機各觸發一次；另有 **App 回前景**（`visibilitychange` 轉 visible，僅登入且 PWA standalone，兩次自動同步至少間隔 `FOREGROUND_SYNC_MIN_INTERVAL_MS` = 5 分鐘）與設定頁同步區的**全域「立即同步全部」按鈕**（`GlobalSyncButton.vue` → `useGlobalSync.ts`，僅 PWA 且已登入顯示，各模組頁／設定頁原有的「立即同步」全部保留）。`checkAndSyncAllModules()` 回傳 `{status: 'ok'|'skipped'|'unreachable', undelivered, failedModules}`：連不上伺服器回 `unreachable`、各模組 push 未送達筆數累加，全域按鈕據此提示（成功／連不上／部分未送達附筆數），不誤報成功（M-008）。流程是「先 push 本機待送出的草稿 → 打一次 `/v1/sync/status` checkpoint → 只對游標落後且使用者開啟同步的模組才 pull」。各模組頁面不再各自於 `onMounted` 重複觸發。**`MODULE_SYNC_TABLE` 六個模組（體態/飲食/健身/食物庫/動作庫/記帳）現在全部都有 `requiresPwaStandalone: true`**：非 PWA standalone 裝置一律整批跳過，完全不寫入本地 Dexie。
 - **建立/更新/刪除的寫入路徑**（跟上面的「讀取分流」是不同的程式碼路徑，各自獨立）：體態/飲食/健身三個模組各自的 `useXxxSync.ts` 有一個獨立的 `shouldUseOnlinePath`，原本只看 `isOnline && isSyncEnabled`（斷線或關掉同步開關就直接寫本地 Dexie 草稿，跟 `useModuleSyncMode` 完全無關）。現在改成：**非 PWA standalone 裝置一律強制 `shouldUseOnlinePath = true`**，不管 `isOnline`/`isSyncEnabled` 是什麼值，一律嘗試打 API；真的斷線就讓 API 呼叫本身失敗、顯示錯誤，不 fallback 寫本地。**PWA standalone 裝置**：`shouldUseOnlinePath` 額外多看 `serverAvailabilityStore.isServerAvailable`（見下方「伺服器不可用降級」），三個模組的建立/更新/刪除（`useDietLog.ts`／`useWorkoutLog.ts`／`useBodyMetric.ts`）在線上直送失敗時，若判定是「連不上伺服器」（見下方），一律降級改寫本機草稿、跳「目前連不上伺服器，已先存在本機，恢復連線後自動同步」的警告，不再是單純顯示錯誤、資料哪裡都沒存到。記帳理財（Finance）不需要另外處理——它的建立/更新/刪除從一開始就只看 `useFinanceAccessMode().isLocalOnly`（即 `useModuleSyncMode` 的 `mode`），已經被下面這條規則涵蓋。
 - **Pull sync 游標（`offline/sync/pullSyncCursor.ts::createPagedPullSync`）**：整輪成功才保存游標；第一頁以 `since = 已存游標 − 60 秒`（`PULL_SYNC_LOOKBACK_MS`）向後端查，第二頁起改用 `(updated_at, id)` keyset（`since`＋`after_id`，`page=1`，後端 known-design §60）；保存游標取 `max(舊游標, 本輪最大 updated_at)`，不因回看而倒退。回看是因為後端 `updated_at` 是交易開始時間，較早開始、較晚提交的寫入會帶比游標更舊的時間（後端 known-design §64，M-017）；因此每個子資源的 `applyItem` 必須以 id 冪等 upsert（含已刪除 tombstone），重複收到同一筆不會產生重複列。
 - **伺服器不可用降級**（`stores/serverAvailability.ts`，2026-08-09 補上）：起因是「網路正常但伺服器暫時掛了（例如維護重啟）」這種情境過去沒有被正確處理——舊版只有體態紀錄有 `onNetworkDown` fallback，且只認 `AppError.status===0`（axios 完全沒收到回應），飲食/健身紀錄完全沒有這層 fallback，線上直送失敗就只顯示錯誤、資料不會落地在任何地方；就算落地了，畫面讀取（`shouldReadLocalMirror`）跟寫入（`shouldUseOnlinePath`）是兩條互不相干的判斷，寫入 fallback 成功也不保證畫面看得到剛寫入的本機資料。現在的設計：
@@ -46,7 +46,7 @@
   - 讀取分流（`useModuleSyncMode.ts` 的 `shouldReadLocalMirror`）與寫入路徑（各模組 `shouldUseOnlinePath`）都吃這個訊號：伺服器不可用時 PWA 裝置暫時強制讀本機鏡像，跟寫入 fallback 寫進去的本機草稿在畫面上是同一份資料，不會出現「寫進去但畫面沒變化」的落差。
   - 恢復：`syncOrchestrator.ts::checkAndSyncAllModules()` 只要打得通 `/v1/sync/status` checkpoint（不管業務 `result` 是什麼）就呼叫 `markServerAvailable()`；`useAppBootstrapSync.ts` 在偵測到降級時額外啟動一個 10 分鐘（`SERVER_RECOVERY_RETRY_INTERVAL_MS = 600000`）的背景重試迴圈（呼叫同一支 `checkAndSyncAllModules()`），打通的那一刻自動停止，不用使用者重新整理或手動按「立即同步」。
 - **`useModuleSyncMode(moduleCode)` 的 `mode` 三態判斷**：非 PWA standalone 裝置只要有模組權限，`mode` 一律強制是 `synced`，完全不看 `syncSettingsStore` 的同步開關——本機儲存（Dexie）只有已安裝 PWA 才有正當理由持有，讓一般分頁切成本機模式只會讀到背景同步從未寫入過的空表，或讓既有伺服器資料在畫面上憑空消失——包括 Finance 在內，pull-sync（見下方「切換到同步時」段落）目前只在 `checkAndSyncAllModules()` 觸發時對 PWA standalone 裝置執行，非 PWA 分頁本來就碰不到。對應地，`SyncSettingsForm.vue`（`/user/profile` 設定頁）在非 PWA 分頁完全不顯示各模組的同步開關與「立即同步」按鈕，改顯示說明文字，避免使用者手動切換一個沒有作用、甚至會弄壞畫面的選項。
-- **PWA Onboarding**：`features/onboarding/composables/useSyncPreferenceOnboarding.ts` 只詢問 4 個模組（體態/飲食/健身/記帳）要不要同步；食物庫/動作庫是公開 Wiki 目錄快取，同步開關預設一律開啟、不獨立詢問使用者（見該檔案 `ASKED_MODULES` 註解）。維持 `useIsPwaStandalone.ts` 開頭記載的架構原則：本機儲存只有 PWA 才需要，一般瀏覽器分頁不管是背景同步還是建立/更新/刪除，一律不寫入本地 Dexie。
+- **PWA Onboarding**：`features/onboarding/composables/useSyncPreferenceOnboarding.ts` 只詢問 4 個模組（體態/飲食/健身/記帳）要不要同步；食物庫／動作庫沒有使用者同步開關，永遠背景同步（公開 Wiki 目錄快取），不獨立詢問使用者（見該檔案 `ASKED_MODULES` 註解）。維持 `useIsPwaStandalone.ts` 開頭記載的架構原則：本機儲存只有 PWA 才需要，一般瀏覽器分頁不管是背景同步還是建立/更新/刪除，一律不寫入本地 Dexie。
 
 ## 四、各模組現況
 
@@ -115,7 +115,7 @@
 
 ### 4.7 統一設定介面（`SyncSettingsForm.vue`）
 
-涵蓋全部模組：體態/飲食/健身/食物庫/動作庫是同一種開關（`el-switch` + 「立即同步」按鈕）；記帳理財是特殊的三態控制（沒權限時顯示停用開關 + 提示訊息；有權限時是真正的開關，切到「同步」會觸發 4.5 的回填）。
+涵蓋體態/飲食/健身/記帳理財：體態/飲食/健身是同一種開關（`el-switch` + 「立即同步」按鈕）；食物庫/動作庫是 Wiki 公開協作目錄（後端 ADR-0003），沒有開關也沒有「立即同步」按鈕，`syncSettings` store 對它們一律視為開啟（舊版 persist 的關閉值也會被忽略，CAT-SW）；記帳理財是特殊的三態控制（沒權限時顯示停用開關 + 提示訊息；有權限時是真正的開關，切到「同步」會觸發 4.5 的回填）。
 
 ## 五、衝突處理邏輯
 

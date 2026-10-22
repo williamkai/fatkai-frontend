@@ -10,7 +10,6 @@
 - `src/features/workout-log/offline/types.ts`、`pushQueue.ts`
 - `src/features/workout-log/offline/dashboardCompute.ts`（僅開頭註解）
 - `src/features/exercise-library/offline/catalogStack.ts`（引用）
-- `src/offline/mirror/catalogSyncDisabledError.ts`（僅被引用處）
 
 ## 概觀
 
@@ -114,12 +113,10 @@ flowchart TB
     nf -- 是 --> e1["error「找不到該動作，請重新挑選」"]
     nf -- 否 --> api["POST /v1/workout-logs/"]
     api -- 成功 --> ok["success；本機優先模式 upsertFromServer；重抓列表"]
-    api -- "CatalogSyncDisabledError" --> csd["createLocalDraft<br/>warning：動作庫同步已關閉，未上傳該自訂動作"]
     api -- "PWA ∧ 連不上伺服器" --> dg["markServerUnavailable → createLocalDraft<br/>warning「已先存在本機」"]
     api -- 其他 --> er["顯示錯誤"]
 ```
 
-- **`CatalogSyncDisabledError` 分支**：訓練用到尚未同步的自訂動作，而動作庫同步又是關的；為避免替使用者建立全站可見的公開動作（M-030），改存本機草稿並說明，不是錯誤。
 - 更新同構（`updateLog`）：`id < 0`（從未同步）或不走線上時只改本機草稿；線上失敗且連不上伺服器時降級成 `pending_update`。刪除同理，降級成 `pending_delete`，提示「已排入待同步刪除」。
 
 ## 5. 推送
@@ -131,8 +128,6 @@ flowchart TB
 | 同步單位          | **Session 連同其 sets 是單一不可切分單位**：更新時整包刪除重建 sets（set 的 server id 本來就不穩定），離線建立／編輯都是整包覆蓋 sets 陣列，不對單一組數做逐筆 diff |
 | 解析動作          | `resolveSets`：案例 A 用 `exerciseServerId`；案例 B 用 `exerciseClientUuid` 並先 `resolveExerciseServerId`。**任何一組解析失敗就整包放棄這次推送**，留待下輪        |
 | 400／**409**／422 | 非刪除 → `blocked`；刪除 → 維持 `pending_delete`。註解：409 是「`client_uuid` 撞到其他使用者的場次」，視為草稿資料錯誤而非衝突                                      |
-| 動作庫同步被關    | `CatalogSyncDisabledError` → `skip`，草稿維持待同步，並記下動作名稱                                                                                                 |
-| 手動同步提示      | `pushAllPending` 回傳 `notice`：「有訓練用到尚未同步的動作「X」，因動作庫同步已關閉而未上傳；請開啟動作庫同步，或改用已同步的動作」                                 |
 
 ## 6. 讀取
 

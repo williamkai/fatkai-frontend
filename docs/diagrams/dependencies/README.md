@@ -238,7 +238,6 @@ R1–R5 出處為 `AGENTS.md`／`README.md` 的分層契約，命中即違規。
 - `features/onboarding/composables/useOnboardingWizard.ts → features/user/utils/macroRatios.ts`
 - `features/user/components/SyncSettingsForm.vue → features/body-metric/composables/useBodyMetricSync.ts`
 - `features/user/components/SyncSettingsForm.vue → features/diet-log/composables/useDietLogSync.ts`
-- `features/user/components/SyncSettingsForm.vue → features/exercise-library/composables/useExerciseCatalogSync.ts`
 - `features/user/components/SyncSettingsForm.vue → features/finance/composables/useFinanceAccessMode.ts`
 - `features/user/components/SyncSettingsForm.vue → features/finance/composables/useFinanceAccountSync.ts`
 - `features/user/components/SyncSettingsForm.vue → features/finance/composables/useFinanceBudgetSync.ts`
@@ -246,7 +245,6 @@ R1–R5 出處為 `AGENTS.md`／`README.md` 的分層契約，命中即違規。
 - `features/user/components/SyncSettingsForm.vue → features/finance/composables/useFinanceGoalSync.ts`
 - `features/user/components/SyncSettingsForm.vue → features/finance/composables/useFinanceManualSync.ts`
 - `features/user/components/SyncSettingsForm.vue → features/finance/composables/useFinanceTransactionSync.ts`
-- `features/user/components/SyncSettingsForm.vue → features/food-library/composables/useFoodCatalogSync.ts`
 - `features/user/components/SyncSettingsForm.vue → features/workout-log/composables/useWorkoutLogSync.ts`
 - `features/user/composables/userDetailSession.ts → features/auth/api/index.ts`
 - `features/workout-log/components/ExerciseSelectorDrawer.vue → features/exercise-library/constants/exercisePartIcons.ts`
