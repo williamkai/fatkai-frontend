@@ -193,6 +193,35 @@ describe('useAppBootstrapSync', () => {
       unmount()
     })
 
+    it('L1：回前景檢查結果為 unreachable 時不消耗節流額度，下次回前景可立即重試；ok 則照常節流', async () => {
+      authStoreMock.isLoggedIn = true
+      const { unmount } = mountBootstrap()
+      mocks.checkAndSyncAllModules.mockClear()
+
+      mocks.checkAndSyncAllModules.mockResolvedValueOnce({
+        status: 'unreachable',
+        undelivered: 0,
+        failedModules: [],
+      })
+      setVisibility('visible')
+      await vi.advanceTimersByTimeAsync(0)
+      expect(mocks.checkAndSyncAllModules).toHaveBeenCalledTimes(1)
+
+      mocks.checkAndSyncAllModules.mockResolvedValueOnce({
+        status: 'ok',
+        undelivered: 0,
+        failedModules: [],
+      })
+      setVisibility('visible')
+      await vi.advanceTimersByTimeAsync(0)
+      expect(mocks.checkAndSyncAllModules).toHaveBeenCalledTimes(2)
+
+      setVisibility('visible')
+      await vi.advanceTimersByTimeAsync(0)
+      expect(mocks.checkAndSyncAllModules).toHaveBeenCalledTimes(2)
+      unmount()
+    })
+
     it('hidden、未登入、非 PWA 都不觸發', () => {
       const { unmount } = mountBootstrap()
       mocks.checkAndSyncAllModules.mockClear()

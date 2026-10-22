@@ -81,7 +81,8 @@ const serverAvailabilityStore = useServerAvailabilityStore()
 const handleModuleSyncToggle = (moduleCode: SystemModuleCode, enabled: boolean): void => {
   const wasEnabled = syncSettingsStore.isSyncEnabled(moduleCode)
   syncSettingsStore.setSyncEnabled(moduleCode, enabled)
-  if (enabled && !wasEnabled) void syncAllModulesNow()
+  // rerunIfBusy：進行中的那一輪可能已跳過此模組，需另外完整再跑一輪
+  if (enabled && !wasEnabled) void syncAllModulesNow({ rerunIfBusy: true })
 }
 // 沒有模組權限時同步入口一律停用（撤權後同步偏好仍可能是開啟；執行層另有閘門，這裡只是不誤導使用者）
 const hasPermission = (moduleCode: SystemModuleCode): boolean => authStore.hasModule(moduleCode)

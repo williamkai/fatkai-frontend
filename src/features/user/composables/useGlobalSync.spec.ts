@@ -82,4 +82,26 @@ describe('useGlobalSync', () => {
     release({ status: 'ok', undelivered: 0, failedModules: [] })
     await first
   })
+
+  it('M4：帶 rerunIfBusy 時即使正在同步也會呼叫，並把選項傳給 checkAndSyncAllModules', async () => {
+    let release: (value: unknown) => void = () => undefined
+    mocks.checkAndSyncAllModules.mockReturnValueOnce(new Promise((resolve) => (release = resolve)))
+    mocks.checkAndSyncAllModules.mockResolvedValueOnce({
+      status: 'ok',
+      undelivered: 0,
+      failedModules: [],
+    })
+    const { syncNow, isSyncing } = useGlobalSync()
+
+    const first = syncNow()
+    await syncNow({ rerunIfBusy: true })
+
+    expect(mocks.checkAndSyncAllModules).toHaveBeenCalledTimes(2)
+    expect(mocks.checkAndSyncAllModules).toHaveBeenLastCalledWith({ rerunIfBusy: true })
+    expect(isSyncing.value).toBe(true)
+
+    release({ status: 'ok', undelivered: 0, failedModules: [] })
+    await first
+    expect(isSyncing.value).toBe(false)
+  })
 })

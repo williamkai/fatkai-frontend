@@ -748,6 +748,47 @@ describe('checkAndSyncAllModules', () => {
     expect(mocks.getStatus).toHaveBeenCalledTimes(2)
   })
 
+  describe('M4：rerunIfBusy 排隊再跑一輪', () => {
+    it('進行中時帶 rerunIfBusy 的呼叫等舊輪結束後另跑完整一輪（多個呼叫共用同一排隊輪），一般呼叫仍共用舊 promise', async () => {
+      let resolveFirst: (value: ReturnType<typeof statusResponse>) => void = () => undefined
+      mocks.getStatus.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveFirst = resolve
+          }),
+      )
+      mocks.getStatus.mockResolvedValueOnce(
+        statusResponse({
+          modules: [{ module: SystemModuleCode.DIET_LOG, latest_updated_at: null }],
+        }),
+      )
+
+      const first = checkAndSyncAllModules()
+      const plain = checkAndSyncAllModules()
+      const rerunA = checkAndSyncAllModules({ rerunIfBusy: true })
+      const rerunB = checkAndSyncAllModules({ rerunIfBusy: true })
+      expect(plain).toBe(first)
+      expect(mocks.getStatus).toHaveBeenCalledTimes(1)
+
+      resolveFirst(statusResponse({ modules: [] }))
+
+      const [firstResult, rerunAResult, rerunBResult] = await Promise.all([first, rerunA, rerunB])
+      expect(firstResult.status).toBe('skipped')
+      expect(mocks.getStatus).toHaveBeenCalledTimes(2)
+      expect(mocks.pushDietLog).toHaveBeenCalledTimes(1)
+      expect(rerunAResult.status).toBe('ok')
+      expect(rerunBResult).toBe(rerunAResult)
+    })
+
+    it('沒有進行中的同步時，rerunIfBusy 等同一般呼叫（只跑一輪）', async () => {
+      mocks.getStatus.mockResolvedValueOnce(statusResponse({ modules: [] }))
+
+      await checkAndSyncAllModules({ rerunIfBusy: true })
+
+      expect(mocks.getStatus).toHaveBeenCalledTimes(1)
+    })
+  })
+
   describe('結果物件（GLOBAL-SYNC／M-008）', () => {
     const dietOnly = (): ReturnType<typeof statusResponse> =>
       statusResponse({
@@ -762,6 +803,41 @@ describe('checkAndSyncAllModules', () => {
         undelivered: 0,
         failedModules: [],
       })
+    })
+
+    it('M5：所有模組都被跳過（同步全關／無權限／未註冊）時 status skipped，不誤報 ok', async () => {
+      mocks.isSyncEnabled.mockReturnValue(false)
+      mocks.getStatus.mockResolvedValueOnce(dietOnly())
+      await expect(checkAndSyncAllModules()).resolves.toMatchObject({ status: 'skipped' })
+
+      mocks.isSyncEnabled.mockReturnValue(true)
+      mocks.hasModule.mockReturnValue(false)
+      mocks.getStatus.mockResolvedValueOnce(dietOnly())
+      await expect(checkAndSyncAllModules()).resolves.toMatchObject({ status: 'skipped' })
+
+      mocks.hasModule.mockReturnValue(true)
+      mocks.getStatus.mockResolvedValueOnce(
+        statusResponse({
+          modules: [{ module: 'unknown_module' as SystemModuleCode, latest_updated_at: null }],
+        }),
+      )
+      await expect(checkAndSyncAllModules()).resolves.toMatchObject({ status: 'skipped' })
+    })
+
+    it('M5：只要有任一模組實際執行過就不是 skipped（其餘被跳過）', async () => {
+      mocks.isSyncEnabled.mockImplementation(
+        (module: SystemModuleCode) => module === SystemModuleCode.DIET_LOG,
+      )
+      mocks.getStatus.mockResolvedValueOnce(
+        statusResponse({
+          modules: [
+            { module: SystemModuleCode.BODY_METRIC, latest_updated_at: null },
+            { module: SystemModuleCode.DIET_LOG, latest_updated_at: null },
+          ],
+        }),
+      )
+
+      await expect(checkAndSyncAllModules()).resolves.toMatchObject({ status: 'ok' })
     })
 
     it('未登入或 result:false：status skipped', async () => {

@@ -194,6 +194,7 @@ describe('SyncSettingsForm', () => {
     await wrapper.findAll('[data-test="switch"]')[1]?.trigger('click')
     expect(store.isSyncEnabled(SystemModuleCode.DIET_LOG)).toBe(true)
     expect(mocks.globalSyncNow).toHaveBeenCalledTimes(1)
+    expect(mocks.globalSyncNow).toHaveBeenCalledWith({ rerunIfBusy: true })
 
     await wrapper.findAll('[data-test="switch"]')[1]?.trigger('click')
     expect(store.isSyncEnabled(SystemModuleCode.DIET_LOG)).toBe(false)
