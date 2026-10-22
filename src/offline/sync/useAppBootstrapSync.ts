@@ -49,7 +49,10 @@ export function useAppBootstrapSync(): void {
     if (document.visibilityState !== 'visible') return
     if (!authStore.isLoggedIn || !isPwaStandaloneNow()) return
     const now = Date.now()
-    if (lastForegroundSyncAt !== null && now - lastForegroundSyncAt < FOREGROUND_SYNC_MIN_INTERVAL_MS)
+    if (
+      lastForegroundSyncAt !== null &&
+      now - lastForegroundSyncAt < FOREGROUND_SYNC_MIN_INTERVAL_MS
+    )
       return
     lastForegroundSyncAt = now
     runCheck()

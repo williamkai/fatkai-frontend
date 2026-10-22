@@ -546,7 +546,10 @@ describe('core HTTP request', () => {
 
   it('後端從不拋出的 AUTH_TOKEN_INVALID 不再有專屬強制登出分支，走一般錯誤處理', async () => {
     const onAuthFail = vi.fn<() => void>()
-    request.setAuthHandlers({ onAuthFail, onRefreshSuccess: vi.fn<(data: RefreshPayload) => void>() })
+    request.setAuthHandlers({
+      onAuthFail,
+      onRefreshSuccess: vi.fn<(data: RefreshPayload) => void>(),
+    })
 
     await getResponseErrorHandler()(
       createApiError('AUTH_TOKEN_INVALID', createRequestConfig('/v1/private/legacy')),

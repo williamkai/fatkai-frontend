@@ -493,7 +493,10 @@ export function summarizeEnergyTrack(
     avg_balance_per_day: roundHalfUp(clean(totalBalance / daysIncluded), 2),
     total_maintenance_kcal: roundHalfUp(totalMaintenance, 2),
     total_balance_vs_maintenance_kcal: roundHalfUp(totalBalanceVsMaintenance, 2),
-    avg_balance_vs_maintenance_per_day: roundHalfUp(clean(totalBalanceVsMaintenance / daysIncluded), 2),
+    avg_balance_vs_maintenance_per_day: roundHalfUp(
+      clean(totalBalanceVsMaintenance / daysIncluded),
+      2,
+    ),
   }
 }
 

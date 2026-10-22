@@ -71,7 +71,9 @@ describe('accountSwitchGuard（S8）', () => {
     })
 
     it('請求 reject（網路／5xx）：不拋出，回傳 false 並顯示失敗訊息（F-C07）', async () => {
-      mocks.logout.mockRejectedValue(new AppError({ message: '伺服器忙碌', code: 'UNKNOWN', status: 500, handled: false }))
+      mocks.logout.mockRejectedValue(
+        new AppError({ message: '伺服器忙碌', code: 'UNKNOWN', status: 500, handled: false }),
+      )
 
       await expect(abortLoginAfterCancelledAccountSwitch()).resolves.toBe(false)
 

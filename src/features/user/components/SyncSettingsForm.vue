@@ -118,10 +118,7 @@ const { isSyncing: isFinanceSyncing, syncNow: handleFinanceSyncNow } = useFinanc
       <p class="text-xs text-gray-400 dark:text-zinc-500">
         關閉後，該模組在離線建立的紀錄仍會保留在本機，但不會自動或手動同步到伺服器，直到重新開啟。
       </p>
-      <details
-        data-test="local-only-notice"
-        class="text-xs text-gray-500 dark:text-zinc-400"
-      >
+      <details data-test="local-only-notice" class="text-xs text-gray-500 dark:text-zinc-400">
         <summary class="cursor-pointer font-bold">{{ LOCAL_ONLY_NOTICE_TITLE }}</summary>
         <ul class="mt-1 list-disc space-y-0.5 pl-5">
           <li v-for="item in LOCAL_ONLY_NOTICE_ITEMS" :key="item">{{ item }}</li>

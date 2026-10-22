@@ -1190,19 +1190,22 @@ describe('useChatRoom', () => {
       vi.useRealTimers()
     })
 
-    it.each([1005, 1006, 1011, 1012])('可重連碼 %i：進 reconnecting 並於 1 秒後重連', async (code) => {
-      const { state, unmount, socket } = await openRoom()
-      socket.triggerClose(code)
+    it.each([1005, 1006, 1011, 1012])(
+      '可重連碼 %i：進 reconnecting 並於 1 秒後重連',
+      async (code) => {
+        const { state, unmount, socket } = await openRoom()
+        socket.triggerClose(code)
 
-      expect(state.connectionState.value).toBe('reconnecting')
-      expect(mocks.info).not.toHaveBeenCalled()
-      expect(MockWebSocket.instances).toHaveLength(1)
-      vi.advanceTimersByTime(999)
-      expect(MockWebSocket.instances).toHaveLength(1)
-      vi.advanceTimersByTime(1)
-      expect(MockWebSocket.instances).toHaveLength(2)
-      unmount()
-    })
+        expect(state.connectionState.value).toBe('reconnecting')
+        expect(mocks.info).not.toHaveBeenCalled()
+        expect(MockWebSocket.instances).toHaveLength(1)
+        vi.advanceTimersByTime(999)
+        expect(MockWebSocket.instances).toHaveLength(1)
+        vi.advanceTimersByTime(1)
+        expect(MockWebSocket.instances).toHaveLength(2)
+        unmount()
+      },
+    )
 
     it('退避時間指數成長並以 30 秒封頂', async () => {
       const { unmount, socket } = await openRoom()

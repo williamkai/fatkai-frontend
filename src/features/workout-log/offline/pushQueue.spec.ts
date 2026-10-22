@@ -368,7 +368,12 @@ describe('workout-log pushQueue', () => {
     it('F-C06：單筆未預期錯誤不擋後面的草稿，該筆維持 pending，迴圈結束後丟出第一個錯誤', async () => {
       const failing = await createDraft({ ...INPUT, title: '會失敗' })
       const later = await createDraft({ ...INPUT, title: '後面的場次' })
-      const boom = new AppError({ message: '伺服器錯誤', code: 'UNKNOWN', status: 500, handled: true })
+      const boom = new AppError({
+        message: '伺服器錯誤',
+        code: 'UNKNOWN',
+        status: 500,
+        handled: true,
+      })
       mocks.create.mockImplementation((payload: CreateWorkoutLogData) =>
         payload.title === failing.title
           ? Promise.reject(boom)
@@ -392,7 +397,12 @@ describe('workout-log pushQueue', () => {
       mocks.create.mockImplementation((payload: CreateWorkoutLogData) =>
         payload.title === rejected.title
           ? Promise.reject(
-              new AppError({ message: '找不到動作', code: 'RES_NOT_FOUND', status: 404, handled: true }),
+              new AppError({
+                message: '找不到動作',
+                code: 'RES_NOT_FOUND',
+                status: 404,
+                handled: true,
+              }),
             )
           : Promise.resolve({ result: true, data: { ...SERVER_RESPONSE, id: 2 } }),
       )
