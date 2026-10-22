@@ -52,7 +52,7 @@ const entries = Object.entries(featureRoutes).flatMap(([feature, routes]) =>
   flatten(routes).map((route) => ({ feature, route })),
 )
 
-describe('各 feature routes.ts 結構不變式（S3）', () => {
+describe('各 feature routes.ts 結構不變式', () => {
   it('路由名稱全域唯一，避免 router.push({ name }) 導到錯的頁面', () => {
     const names = entries.map(({ route }) => route.name).filter((name) => name !== undefined)
     expect(names.length).toBeGreaterThan(0)

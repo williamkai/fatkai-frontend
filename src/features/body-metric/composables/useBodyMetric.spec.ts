@@ -286,7 +286,7 @@ describe('useBodyMetric', () => {
     expect(onNetworkDown).toHaveBeenCalledTimes(2)
     expect(mocks.markServerUnavailable).toHaveBeenCalledTimes(2)
     // 呼叫端（useBodyMetricPage）自己會在 onNetworkDown 後跳「已先存在本機」的警告，
-    // 這裡不能再跳一次錯誤 toast，否則同一次操作連續跳兩則矛盾訊息（見 F03 修復）。
+    // 這裡不能再跳一次錯誤 toast，否則同一次操作連續跳兩則矛盾訊息。
     expect(mocks.showComposableApiErrorToast).not.toHaveBeenCalled()
     unmount()
   })
@@ -341,7 +341,7 @@ describe('useBodyMetric', () => {
     expect(onNetworkDown).toHaveBeenCalledTimes(1)
     expect(mocks.markServerUnavailable).toHaveBeenCalledTimes(1)
     // 呼叫端（useBodyMetricPage）自己會在 onNetworkDown 後跳「已排入待同步刪除」的警告，
-    // 這裡不能再跳一次錯誤 toast，否則同一次操作連續跳兩則矛盾訊息（見 F03 修復）。
+    // 這裡不能再跳一次錯誤 toast，否則同一次操作連續跳兩則矛盾訊息。
     expect(mocks.showComposableApiErrorToast).not.toHaveBeenCalled()
     unmount()
   })

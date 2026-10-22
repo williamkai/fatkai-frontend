@@ -7,7 +7,7 @@ const props = withDefaults(
     initialContent?: string
     isSubmitting?: boolean
     /** 回傳是否送出成功；用 prop callback（而非 emit）是因為要拿到非同步結果才能決定要不要
-     *  清空輸入框，失敗（例如網路錯誤）時保留使用者剛打的內容，不強迫重打（見 L-02 code review）。 */
+     *  清空輸入框，失敗（例如網路錯誤）時保留使用者剛打的內容，不強迫重打。 */
     onSubmit: (payload: { content: string; isAnonymous: boolean }) => Promise<boolean>
   }>(),
   {

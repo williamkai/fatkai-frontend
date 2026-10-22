@@ -7,7 +7,7 @@ export interface UseDebouncedCallbackReturn {
   schedule: () => void
   /**
    * 取消 pending 並「在目前這個同步回合結束時」執行一次：同一個手勢在同一回合內多次呼叫（例如清除按鈕
-   * 同時觸發 update:keyword 與 search 兩個事件）只會查詢一次，且查詢讀到的是回合結束時的最新狀態（L-005）。
+   * 同時觸發 update:keyword 與 search 兩個事件）只會查詢一次，且查詢讀到的是回合結束時的最新狀態。
    */
   flush: () => void
   /** 只取消 pending，不執行 */

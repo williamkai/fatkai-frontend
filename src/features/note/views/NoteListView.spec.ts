@@ -201,7 +201,7 @@ describe('NoteListView', () => {
     expect(state.fetchNotes).toHaveBeenCalledTimes(1)
   })
 
-  it('標籤輸入框按 Enter 委派 handleTagFilter（L-CS-17）', async () => {
+  it('標籤輸入框按 Enter 委派 handleTagFilter', async () => {
     const state = createState()
     const wrapper = mountView(state)
 

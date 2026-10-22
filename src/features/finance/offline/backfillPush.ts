@@ -3,7 +3,7 @@
  * 依 FK 相依順序推送（分類／帳戶 → 交易，交易需要分類與帳戶的 serverId 才能建立）；分類本身
  * 又分兩輪——父分類一律先於子分類處理，子分類才查得到父分類真正的伺服器 id、正確送出 parent_id
  * （分類階層最多兩層，見 finance_category_service.py 的建立驗證）。
- * 推送靠後端這次補上的 client_uuid 冪等建立（Phase 3）——中途失敗、使用者重新觸發回填時，
+ * 推送靠後端這次補上的 client_uuid 冪等建立——中途失敗、使用者重新觸發回填時，
  * 已經推送成功的項目會直接被冪等回傳既有資源，不會重複建立。
  *
  * 分類撞名合併：分類沒有食物/動作庫那種「撞名即自動 Fork」的後端機制，本機分類若剛好跟使用者
@@ -121,7 +121,7 @@ export async function backfillPushToServer(): Promise<BackfillResult> {
     // 這裡只在「使用者第一次用 Finance 剛好離線、退回內建清單」這個情境才會真的用到——名稱＋類型
     // 對得上系統分類的話，直接改指向系統分類的真正 id，不重複建立一筆個人分類。
     // 只有 root 才可能合併到系統分類（系統分類都是 root）；自訂子分類即使與系統 root 同類型同名，
-    // 也不能併進去，否則子分類語意消失、其交易會以 root 分類建立（M-019）。子分類走下面按父層比對既有分類的邏輯。
+    // 也不能併進去，否則子分類語意消失、其交易會以 root 分類建立。子分類走下面按父層比對既有分類的邏輯。
     const matchedSystemId = isRootCategory(category)
       ? systemCategoryIdByKey.get(categoryKey(category.categoryType, category.name))
       : undefined
@@ -303,7 +303,7 @@ export async function backfillPushToServer(): Promise<BackfillResult> {
       ? categoryServerIdByClientUuid.get(tx.categoryClientUuid)
       : undefined
     // 交易有引用分類／轉入帳戶但對應的 server id 尚未取得：不可省略欄位直接送出（會變成無分類交易
-    // 或缺轉入帳戶），算失敗並保留 pending_create，下次回填再重試（M-011）
+    // 或缺轉入帳戶），算失敗並保留 pending_create，下次回填再重試
     if (tx.categoryClientUuid && categoryServerId == null) {
       result.failed += 1
       continue

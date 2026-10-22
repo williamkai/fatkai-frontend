@@ -129,7 +129,7 @@ describe('ChatMessageItem', () => {
     expect(wrapper.findComponent(ChatMessageInputStub).exists()).toBe(false)
   })
 
-  it('S36：儲存被拒絕（例如超過可編輯時限）時保留編輯框與內容，不關閉', async () => {
+  it('儲存被拒絕（例如超過可編輯時限）時保留編輯框與內容，不關閉', async () => {
     const submitUpdate = vi.fn(async () => false)
     const wrapper = mountItem({
       message: createChatMessage(),

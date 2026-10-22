@@ -15,7 +15,7 @@ import type { BodyMetricItem } from '../types'
 import type { BodyMetricMirrorRecord } from './types'
 import type { BodyMetricServerValues } from './mirrorRepository'
 
-/** 伺服器回應是權威資料：量測欄位（可能由舊紀錄繼承）與代謝快照整筆套用回鏡像（L-086） */
+/** 伺服器回應是權威資料：量測欄位（可能由舊紀錄繼承）與代謝快照整筆套用回鏡像 */
 function toMarkSyncedInput(data: BodyMetricItem): BodyMetricServerValues {
   return {
     serverId: data.id,
@@ -128,7 +128,7 @@ export async function pushAllPendingBodyMetric(): Promise<{ networkDown: boolean
       const outcome = await pushBodyMetricDraft(draft)
       if (outcome === 'network-down') return { networkDown: true }
     } catch (error) {
-      // 單筆未預期錯誤不可擋住後面的草稿；該筆維持 pending，本輪結束後再丟出第一個錯誤（F-C06）。
+      // 單筆未預期錯誤不可擋住後面的草稿；該筆維持 pending，本輪結束後再丟出第一個錯誤。
       firstError ??= error
     }
   }

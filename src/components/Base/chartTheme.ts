@@ -1,5 +1,5 @@
 /**
- * 圖表共用配色的單一來源（N12）。
+ * 圖表共用配色的單一來源。
  *
  * ApexCharts 在 JS 裡產生 SVG，吃不到 CSS 變數，所以圖表色用 JS 常數維護；其中語意狀態色與
  * `assets/styles/tokens.css` 的 `--status-*` 必須相同（chartTheme.spec.ts 會比對），避免卡片進度條

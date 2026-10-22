@@ -84,7 +84,7 @@ describe('usePublicNoteList', () => {
     unmount()
   })
 
-  it('L-048：標籤與目前查詢相同時（Enter 後 blur）不重複發請求；標籤改變才重查並回到第 1 頁', async () => {
+  it('標籤與目前查詢相同時（Enter 後 blur）不重複發請求；標籤改變才重查並回到第 1 頁', async () => {
     const { state, unmount } = mountPublicNoteList()
     await flushPromises()
     mocks.publicList.mockClear()
@@ -111,7 +111,7 @@ describe('usePublicNoteList', () => {
     unmount()
   })
 
-  it('L-048：沒有標籤時對空白輸入 blur 不發請求', async () => {
+  it('沒有標籤時對空白輸入 blur 不發請求', async () => {
     const { state, unmount } = mountPublicNoteList()
     await flushPromises()
     mocks.publicList.mockClear()

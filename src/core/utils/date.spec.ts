@@ -107,7 +107,7 @@ describe('isAfterTpeToday', () => {
     vi.unstubAllEnvs()
   })
 
-  it('以台北今天為界：明天起為未來，今天與過去可選（F-C05）', () => {
+  it('以台北今天為界：明天起為未來，今天與過去可選', () => {
     vi.stubEnv('TZ', 'America/Los_Angeles')
     vi.useFakeTimers()
     vi.setSystemTime(new Date('2026-09-01T02:00:00Z'))
@@ -124,7 +124,7 @@ describe('todayTpeYmd', () => {
     vi.unstubAllEnvs()
   })
 
-  it('以 Asia/Taipei 曆日為準，與裝置時區無關（L-066／L-019／L-070）', () => {
+  it('以 Asia/Taipei 曆日為準，與裝置時區無關', () => {
     // UTC 2026-09-01 02:00：台北 09-01 10:00；洛杉磯仍是 08-31 19:00
     vi.stubEnv('TZ', 'America/Los_Angeles')
     vi.useFakeTimers()
@@ -138,7 +138,7 @@ describe('todayTpeYmd', () => {
     ])
   })
 
-  it('S27：跨裝置時區仍以台北鐘面編碼，保留秒數且拒絕錯誤曆日', () => {
+  it('跨裝置時區仍以台北鐘面編碼，保留秒數且拒絕錯誤曆日', () => {
     vi.stubEnv('TZ', 'America/Los_Angeles')
     expect(formatUtcIsoToTpeHms('2026-09-01T02:03:04Z')).toBe('10:03:04')
     expect(encodeTpeYmdAndTimeToApiIsoUtc('2026-09-01', '10:03:04')).toBe(

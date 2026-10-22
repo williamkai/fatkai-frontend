@@ -162,7 +162,7 @@ describe('core HTTP request', () => {
   let request: RequestModule['default']
 
   beforeEach(async () => {
-    // 跨分頁換證互斥會在 localStorage 記錄最近一次換證時間；每個案例都要從乾淨狀態開始（S6）
+    // 跨分頁換證互斥會在 localStorage 記錄最近一次換證時間；每個案例都要從乾淨狀態開始
     localStorage.clear()
     vi.resetAllMocks()
     mocks.handleError.mockReturnValue(true)
@@ -198,7 +198,7 @@ describe('core HTTP request', () => {
     expect(getResponseSuccessHandler()(response)).toBe(response)
   })
 
-  describe('跨分頁換證互斥（S6）', () => {
+  describe('跨分頁換證互斥', () => {
     const LAST_REFRESH_KEY = 'william-last-token-refresh-at'
 
     it('別的分頁剛換證成功：不再呼叫 /refresh（舊 JTI 已被用掉會被判失效而登出），直接重送原請求', async () => {
@@ -359,7 +359,7 @@ describe('core HTTP request', () => {
     for (const result of results) {
       expect(result.status).toBe('rejected')
       const reason = (result as PromiseRejectedResult).reason
-      // N7：換證失敗統一包成已處理的 AppError，而非原始錯誤
+      // 換證失敗統一包成已處理的 AppError，而非原始錯誤
       expect(reason).toMatchObject({ code: 'AUTH_REFRESH_FAILED', handled: true, status: 401 })
     }
     expect(mocks.authTransport.post).toHaveBeenCalledTimes(2)
@@ -371,8 +371,8 @@ describe('core HTTP request', () => {
 
     // firstError.config._retry 在第一輪已被原地標成 true（同一個請求真的被重試過一次，
     // 而不是新的一次請求）；這裡模擬「重試後的那個請求也收到 AUTH_TOKEN_EXPIRED」——不會
-    // 再打一次 /v1/auth/refresh（見上面「不會再次換證」），但要比照 L-03 code review 的修復，
-    // 強制清一次 session，不能落到通用 handleError 靜默處理掉。
+    // 再打一次 /v1/auth/refresh（見上面「不會再次換證」），但必須強制清一次
+    // session，不能落到通用 handleError 靜默處理掉。
     await expect(handleResponseError(firstError)).rejects.toMatchObject({
       code: 'AUTH_TOKEN_EXPIRED',
       handled: true,
@@ -384,7 +384,7 @@ describe('core HTTP request', () => {
     expect(mocks.handleError).not.toHaveBeenCalled()
   })
 
-  it('L2：換證失敗後等待登出期間才進來的過期請求不會永久懸掛，會被拒絕', async () => {
+  it('換證失敗後等待登出期間才進來的過期請求不會永久懸掛，會被拒絕', async () => {
     const refreshResponse = createDeferred<AxiosResponse<ApiResponse<RefreshPayload>>>()
     const logoutResponse = createDeferred<AxiosResponse<ApiResponse>>()
     mocks.authTransport.post
@@ -415,7 +415,7 @@ describe('core HTTP request', () => {
     await firstSettled
   })
 
-  describe('M-001：換證遇到暫時性失敗（5xx／網路錯誤）不強制登出', () => {
+  describe('換證遇到暫時性失敗（5xx／網路錯誤）不強制登出', () => {
     function createRefreshFailure(status: number | null): AxiosError<ApiResponse> {
       if (status === null) {
         return {
@@ -521,7 +521,7 @@ describe('core HTTP request', () => {
       )
     request.setAuthHandlers({ onAuthFail, onRefreshSuccess })
 
-    // 後端從不回傳 status_code 欄位（見 L-CS-02），fallback status 改讀原始請求的 HTTP status（此處故意設為 403
+    // 後端從不回傳 status_code 欄位，fallback status 改讀原始請求的 HTTP status（此處故意設為 403
     // 以驗證確實讀自 error.response.status，而非硬編碼的 401 預設值）。
     await expect(
       getResponseErrorHandler()(
@@ -544,7 +544,7 @@ describe('core HTTP request', () => {
     expect(mocks.authTransport.post).toHaveBeenNthCalledWith(2, '/v1/auth/logout', {})
   })
 
-  it('重試過一次（_retry 已為 true）仍收到 AUTH_TOKEN_EXPIRED：強制清除 session 並導回登入，不落入靜默處理（L-03 迴歸測試）', async () => {
+  it('重試過一次（_retry 已為 true）仍收到 AUTH_TOKEN_EXPIRED：強制清除 session 並導回登入，不落入靜默處理', async () => {
     const onRefreshSuccess = vi.fn<(data: RefreshPayload) => void>()
     const onAuthFail = vi.fn<() => void>()
     mocks.authTransport.post.mockResolvedValue(

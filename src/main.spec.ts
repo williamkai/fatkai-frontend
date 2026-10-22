@@ -229,7 +229,7 @@ describe('application bootstrap', () => {
     vi.unstubAllGlobals()
   })
 
-  it('L2：logout 或取消訂閱拋錯時仍一定導向 /login?expired=1', async () => {
+  it('logout 或取消訂閱拋錯時仍一定導向 /login?expired=1', async () => {
     const location = { href: '' }
     vi.stubGlobal('location', location)
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)

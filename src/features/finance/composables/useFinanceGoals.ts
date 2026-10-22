@@ -209,7 +209,7 @@ export function useFinanceGoals(options?: UseFinanceGoalsOptions): UseFinanceGoa
         const account = await getLocalAccount(accountClientUuid)
         if (!account) throw new Error('找不到該帳戶')
         assertBindable(account)
-        // 唯一性檢查與寫入在同一個 Dexie transaction 內（跨分頁也不會各自通過檢查後一起寫入，M-022）
+        // 唯一性檢查與寫入在同一個 Dexie transaction 內（跨分頁也不會各自通過檢查後一起寫入）
         await createGoalExclusively({
           name: data.name,
           targetAmount: Number(data.target_amount),
@@ -317,7 +317,7 @@ export function useFinanceGoals(options?: UseFinanceGoalsOptions): UseFinanceGoa
       }
     }
 
-    // 請求送出前領版本憑證：回應比使用者後續操作晚到時不會蓋掉較新的狀態（M-013、M-014）
+    // 請求送出前領版本憑證：回應比使用者後續操作晚到時不會蓋掉較新的狀態
     const mutation = accessMode.shouldReadLocalMirror.value
       ? await beginOnlineMutation(goalMirrorTable, await resolveClientUuid(id))
       : null

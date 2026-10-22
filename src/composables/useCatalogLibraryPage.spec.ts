@@ -359,7 +359,7 @@ describe('useCatalogLibraryPage：本機優先模式的清單', () => {
     expect(page.online.handleSearch).not.toHaveBeenCalled()
   })
 
-  it('L-089：搜尋回應反序完成時，舊查詢不覆蓋最新結果，loading 直到最新查詢完成才解除', async () => {
+  it('搜尋回應反序完成時，舊查詢不覆蓋最新結果，loading 直到最新查詢完成才解除', async () => {
     const page = mountPage([
       createRecord({ clientUuid: 'uuid-1', name: '雞胸肉' }),
       createRecord({ clientUuid: 'uuid-2', name: '牛肉' }),
@@ -389,7 +389,7 @@ describe('useCatalogLibraryPage：本機優先模式的清單', () => {
     expect(page.state.isLoading.value).toBe(false)
   })
 
-  it('L-095：本機讀取失敗時保留舊清單、只提示一次錯誤、loading 恢復且不外拋', async () => {
+  it('本機讀取失敗時保留舊清單、只提示一次錯誤、loading 恢復且不外拋', async () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     const page = mountPage([createRecord({ clientUuid: 'uuid-1', name: '雞胸肉' })])
     await flushPromises()
@@ -566,7 +566,7 @@ describe('useCatalogLibraryPage：本機優先模式的刪除', () => {
     expect(page.deps.removeByClientUuid).not.toHaveBeenCalled()
   })
 
-  it('M-004：確認期間有紀錄開始引用它，刪除前重新檢查引用就不刪，顯示 cannotDeleteLocally', async () => {
+  it('確認期間有紀錄開始引用它，刪除前重新檢查引用就不刪，顯示 cannotDeleteLocally', async () => {
     const page = mountPage([createRecord({ clientUuid: 'uuid-1', serverId: null })])
     await flushPromises()
     expect(page.state.localDeleteVisibility('uuid-1')).toBe(true)
@@ -694,7 +694,7 @@ describe('useCatalogLibraryPage：本機優先模式的圖片上傳', () => {
     expect(uploading.value).toBeNull()
   })
 
-  it('L-092：第一筆的本機鏡像收尾完成時，第二筆仍在上傳，uploadingItemId 不被清掉', async () => {
+  it('第一筆的本機鏡像收尾完成時，第二筆仍在上傳，uploadingItemId 不被清掉', async () => {
     const page = mountPage([
       createRecord({ clientUuid: 'uuid-1', serverId: 44 }),
       createRecord({ clientUuid: 'uuid-2', serverId: 45 }),
@@ -722,7 +722,7 @@ describe('useCatalogLibraryPage：本機優先模式的圖片上傳', () => {
     expect(page.state.uploadingItemId.value).toBeNull()
   })
 
-  it('L-077：圖片上傳成功但本機鏡像更新失敗時不拋出，且仍解除上傳中狀態', async () => {
+  it('圖片上傳成功但本機鏡像更新失敗時不拋出，且仍解除上傳中狀態', async () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     const page = mountPage([createRecord({ clientUuid: 'uuid-1', serverId: 44 })])
     await flushPromises()

@@ -14,7 +14,7 @@ export interface ConfirmAndDeleteOptions {
   errorFallback?: string
   messageBoxOptions?: Partial<ElMessageBoxOptions>
   afterSuccess?: () => void | Promise<void>
-  /** 可為 async：helper 會等它完成才回傳，避免「還在降級寫入」時就結束操作（L-093） */
+  /** 可為 async：helper 會等它完成才回傳，避免「還在降級寫入」時就結束操作 */
   onError?: (err: unknown) => unknown
 }
 

@@ -1,7 +1,7 @@
 /**
  * 目錄型管理頁（食物庫／動作庫）共用的本機優先讀取分流：scope 篩選、本機排序分頁、本機刪除、
  * openEdit／submitForm 線上／本機分流、圖片上傳分流。兩個 feature 原本各有一份幾乎逐行相同的
- * 實作（CAT-OPT-03），修一個 bug 要改兩次；差異只剩欄位映射、排序欄位、引用檢查與提示文字，
+ * 實作，修一個 bug 要改兩次；差異只剩欄位映射、排序欄位、引用檢查與提示文字，
  * 由各 feature 的 use<Feature>LibraryPage 以設定物件帶入。
  */
 import type { ComputedRef, Ref } from 'vue'
@@ -195,7 +195,7 @@ export function useCatalogLibraryPage<
     return new Set(checks.filter((check) => !check.referenced).map((check) => check.clientUuid))
   }
 
-  // latest-wins：重疊的 refresh 只有最新一次可寫入結果與 loading（L-089）
+  // latest-wins：重疊的 refresh 只有最新一次可寫入結果與 loading
   let localRefreshGeneration = 0
   const refreshLocal = async (): Promise<void> => {
     const generation = ++localRefreshGeneration
@@ -219,7 +219,7 @@ export function useCatalogLibraryPage<
       localUsedServerIds.value = used
       localLoadedKeyword.value = queriedKeyword
     } catch (error) {
-      // 本機儲存讀取失敗（例如 IndexedDB 不可用）：保留舊清單並明確提示，不讓 rejection 外漏（L-095）
+      // 本機儲存讀取失敗（例如 IndexedDB 不可用）：保留舊清單並明確提示，不讓 rejection 外漏
       if (generation === localRefreshGeneration) {
         console.warn('[useCatalogLibraryPage] 本機資料讀取失敗', error)
         ElMessage.error('本機資料讀取失敗，顯示的可能是舊資料，請稍後重試')
@@ -401,7 +401,7 @@ export function useCatalogLibraryPage<
           ElMessage.info(messages.syncedDuringConfirm)
           return false
         }
-        // 對話框顯示期間也可能有新的紀錄開始引用它（M-004）：以刪除當下的引用狀態為準，而不是開啟時的快取
+        // 對話框顯示期間也可能有新的紀錄開始引用它：以刪除當下的引用狀態為準，而不是開啟時的快取
         if (await options.isReferencedLocally(item.client_uuid)) {
           ElMessage.info(messages.cannotDeleteLocally)
           await refreshLocal()
@@ -498,7 +498,7 @@ export function useCatalogLibraryPage<
       const url = await uploadImage(record.serverId, file)
       if (url) {
         // 圖片已上傳成功：本機鏡像寫入失敗（例如 IndexedDB 配額不足）不能讓整個操作拋出，
-        // 提示後下次同步會收斂（L-077）
+        // 提示後下次同步會收斂
         try {
           await options.updateImageUrl(record.clientUuid, url)
           await refreshLocal()
@@ -508,7 +508,7 @@ export function useCatalogLibraryPage<
         }
       }
     } finally {
-      // 只清自己的標記：另一筆較晚開始的上傳仍在進行時不能被清掉（L-092）
+      // 只清自己的標記：另一筆較晚開始的上傳仍在進行時不能被清掉
       if (uploadingItemId.value === id) uploadingItemId.value = null
     }
   }

@@ -109,7 +109,7 @@ describe('DietLogMealGroup', () => {
     expect(wrapper.emitted('delete')?.[0]).toEqual([1])
   })
 
-  it('N40：清空份數不送出更新，保留編輯狀態供重新輸入', async () => {
+  it('清空份數不送出更新，保留編輯狀態供重新輸入', async () => {
     const wrapper = mountGroup()
     await wrapper.get('[data-test="edit-action"]').trigger('click')
     wrapper.findComponent(InputNumberStub).vm.$emit('update:modelValue', null)

@@ -54,7 +54,7 @@ describe('useFinanceManualSync', () => {
     expect(mocks.pushAllPendingFinance).toHaveBeenCalledTimes(1)
   })
 
-  it('M-008：有異動未送達（被拒絕／被擋下）時顯示說明，仍繼續 pull', async () => {
+  it('有異動未送達（被拒絕／被擋下）時顯示說明，仍繼續 pull', async () => {
     mocks.pushAllPendingFinance.mockResolvedValue({
       networkDown: false,
       undelivered: 2,

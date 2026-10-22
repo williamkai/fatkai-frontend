@@ -344,7 +344,7 @@ describe('SyncSettingsForm', () => {
     expect(button.attributes('disabled')).toBeDefined()
   })
 
-  describe('M-029：沒有模組權限時不能同步（撤權後偏好仍可能是開啟）', () => {
+  describe('沒有模組權限時不能同步（撤權後偏好仍可能是開啟）', () => {
     it('沒有該模組權限：同步開關與「立即同步」都停用，並說明資料只留在本機', () => {
       loginWithModules([SystemModuleCode.BODY_METRIC])
       useSyncSettingsStore().setSyncEnabled(SystemModuleCode.DIET_LOG, true) // 撤權前開啟的偏好
@@ -368,7 +368,7 @@ describe('SyncSettingsForm', () => {
     })
   })
 
-  it('L-004：已知伺服器連不上時「立即同步」停用並說明會自動重試，恢復後可再按', async () => {
+  it('已知伺服器連不上時「立即同步」停用並說明會自動重試，恢復後可再按', async () => {
     useSyncSettingsStore().setSyncEnabled(SystemModuleCode.DIET_LOG, true)
     const wrapper = mountForm()
     const button = (): ReturnType<typeof wrapper.get> =>
@@ -385,7 +385,7 @@ describe('SyncSettingsForm', () => {
     expect(button().attributes('disabled')).toBeUndefined()
   })
 
-  describe('持久儲存警告（S10）', () => {
+  describe('持久儲存警告', () => {
     beforeEach(() => {
       persistentStorageState.current = ref<string | null>(null) as never
       mocks.summarizeUnsyncedLocalData.mockResolvedValue({ total: 0 })

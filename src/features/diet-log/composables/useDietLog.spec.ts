@@ -367,7 +367,7 @@ describe('useDietLog', () => {
     unmount()
   })
 
-  it('L-087：批次每筆都帶 client_uuid；連不上伺服器降級草稿時沿用同一組，basket 項目已有的 UUID 不被覆寫', async () => {
+  it('批次每筆都帶 client_uuid；連不上伺服器降級草稿時沿用同一組，basket 項目已有的 UUID 不被覆寫', async () => {
     const record = { clientUuid: 'food-client-uuid-1', serverId: 10, name: '雞胸肉' }
     mocks.listOffline.mockResolvedValue([record])
     mocks.createBatch.mockRejectedValueOnce(
@@ -520,7 +520,7 @@ describe('useDietLog', () => {
     unmount()
   })
 
-  it('FE-L-SYNC-02：補推未同步食物時連不上伺服器，降級存成本機草稿，不顯示找不到', async () => {
+  it('補推未同步食物時連不上伺服器，降級存成本機草稿，不顯示找不到', async () => {
     const clientUuid = 'food-client-uuid-3'
     const localId = localIdFromClientUuid(clientUuid)
     mocks.listOffline.mockResolvedValue([
@@ -950,7 +950,7 @@ describe('useDietLog（本機優先分支：shouldUseLocalMirror = true）', () 
     unmount()
   })
 
-  it('M-027：離線批次建立到一半失敗時，還原本次已存入的草稿並提示，不留下部分資料', async () => {
+  it('離線批次建立到一半失敗時，還原本次已存入的草稿並提示，不留下部分資料', async () => {
     mocks.listOffline.mockResolvedValue([
       {
         clientUuid: 'food-1',
@@ -1013,7 +1013,7 @@ describe('useDietLog（本機優先分支：shouldUseLocalMirror = true）', () 
     unmount()
   })
 
-  it('M-028：找不到食物列（食物已刪除）時離線改份數，依比例縮放營養快照而不是保留舊值', async () => {
+  it('找不到食物列（食物已刪除）時離線改份數，依比例縮放營養快照而不是保留舊值', async () => {
     mocks.shouldUseOnlinePath.value = true
     mocks.listOffline.mockResolvedValue([]) // 目錄裡已沒有這個食物
     await offlineDb.dietLogMirror.put(mirrorRow({ foodServerId: null, foodClientUuid: null }))
@@ -1200,7 +1200,7 @@ describe('useDietLog（本機優先分支：shouldUseLocalMirror = true）', () 
     unmount()
   })
 
-  it('M-026：伺服器已建立成功但本機鏡像寫入失敗：仍回傳 true，不報「新增失敗」，改提示稍後同步', async () => {
+  it('伺服器已建立成功但本機鏡像寫入失敗：仍回傳 true，不報「新增失敗」，改提示稍後同步', async () => {
     mocks.shouldUseOnlinePath.value = true
     const createdItem: DietLogItem = {
       id: 20,
@@ -1326,7 +1326,7 @@ describe('useDietLog（本機優先分支：shouldUseLocalMirror = true）', () 
     unmount()
   })
 
-  it('回傳 useDietLogSync 的 pendingCount／isSyncing／syncNow，供畫面顯示待同步狀態（M-04 迴歸測試）', async () => {
+  it('回傳 useDietLogSync 的 pendingCount／isSyncing／syncNow，供畫面顯示待同步狀態', async () => {
     mocks.pendingCount.value = 3
     mocks.isSyncing.value = true
     await offlineDb.dietLogMirror.clear()

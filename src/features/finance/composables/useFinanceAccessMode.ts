@@ -53,7 +53,7 @@ export function useFinanceAccessMode(): UseFinanceAccessModeReturn {
       // backfillPushToServer() 只處理「從沒推送過」的全新紀錄（serverId 為 null）；已經同步過但
       // 在 Local-Only 期間被改過/刪過的紀錄（pending_update／pending_delete）不在它的範圍內，
       // 要另外呼叫 pushAllPendingFinance() 補推，否則畫面顯示「已同步成功」但這些異動其實從未
-      // 送達伺服器（見 M-FINANCE-03）。
+      // 送達伺服器。
       const { networkDown, undelivered } = await pushAllPendingFinance()
       if (result.failed > 0 || networkDown || undelivered > 0) {
         const pushedTotal =
@@ -62,7 +62,7 @@ export function useFinanceAccessMode(): UseFinanceAccessModeReturn {
           result.pushedBudgets +
           result.pushedGoals +
           result.pushedTransactions
-        // 回填失敗、斷線與「被伺服器拒絕／被擋下而未送達」要分開呈現，否則會誤報全部同步成功（M-008）
+        // 回填失敗、斷線與「被伺服器拒絕／被擋下而未送達」要分開呈現，否則會誤報全部同步成功
         const notes = [`${result.failed} 筆失敗`]
         if (networkDown) notes.push('部分異動因斷線尚未送出')
         if (undelivered > 0) notes.push(`${undelivered} 筆異動未能送達伺服器`)

@@ -29,7 +29,7 @@ describe('usePersonLifeStats', () => {
     expect(stats.value?.daysLived).toBe(1)
   })
 
-  it('N39：時間刷新使 stats 重算、但格數不變時，unitCells 維持同一個陣列', () => {
+  it('時間刷新使 stats 重算、但格數不變時，unitCells 維持同一個陣列', () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date(2026, 5, 15, 12, 0, 0))
     let captured: ReturnType<typeof usePersonLifeStats> | null = null
@@ -148,7 +148,7 @@ describe('usePersonLifeStats', () => {
     expect(totalUnitsAsMonth).toBeGreaterThan(totalUnitsAsYear ?? 0)
   })
 
-  describe('L-043：跨日後自動更新（掛載在元件內時）', () => {
+  describe('跨日後自動更新（掛載在元件內時）', () => {
     function mountStats(): {
       daysLived: () => number | undefined
       unmount: () => void

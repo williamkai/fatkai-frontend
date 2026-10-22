@@ -20,7 +20,7 @@ describe('calculateOfflineBmr', () => {
     expect(result.targetCalories).toBe(2048)
   })
 
-  it('N33：體重小數半位以 HALF_UP 捨入，不受 Math.round 的浮點誤差影響', () => {
+  it('體重小數半位以 HALF_UP 捨入，不受 Math.round 的浮點誤差影響', () => {
     const input = {
       weight: 70.005,
       height: 175,

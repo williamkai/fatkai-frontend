@@ -8,7 +8,7 @@ export interface UseLocalMirrorLiveQueryOptions<T> {
   next: (value: T) => void
   /** 訂閱失敗時的 console 訊息 */
   errorMessage: string
-  /** 訂閱失敗時給使用者的提示；預設「讀取本機資料失敗，請重新整理頁面後再試」（L-011） */
+  /** 訂閱失敗時給使用者的提示；預設「讀取本機資料失敗，請重新整理頁面後再試」 */
   errorToast?: string
   /** 每次開始訂閱前執行（例如先種好系統分類） */
   onSubscribe?: () => void
@@ -17,7 +17,7 @@ export interface UseLocalMirrorLiveQueryOptions<T> {
 }
 
 /**
- * 依讀取模式管理本機鏡像的 liveQuery 訂閱（X-OPT-02）。原本各頁只在 mount 當下看一次模式，
+ * 依讀取模式管理本機鏡像的 liveQuery 訂閱。原本各頁只在 mount 當下看一次模式，
  * 頁面開著時模式從線上變本機（例如 PWA 使用 `cloud` 偏好時伺服器斷線），畫面會改讀一份從沒訂閱過的空陣列；
  * 這裡改成監聽模式，切換時同步訂閱／退訂，並在切回線上時通知呼叫端補抓。
  */

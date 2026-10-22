@@ -20,7 +20,7 @@ export const financeAccountAPI = {
     })
   },
 
-  /** 載入全部：後端 per_page 上限 100，超過一頁時分頁取完（C-X03-2） */
+  /** 載入全部：後端 per_page 上限 100，超過一頁時分頁取完 */
   listAll: (params?: AccountQueryParams) => {
     return listAllPages<AccountItem, AccountQueryParams>(financeAccountAPI.list, params)
   },

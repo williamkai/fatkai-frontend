@@ -34,7 +34,7 @@ function mountCard(
 }
 
 describe('ImageTransformJobCard', () => {
-  it('L-053：卡片是可聚焦、可用鍵盤啟動的按鈕（role=button、tabindex=0、有名稱）', () => {
+  it('卡片是可聚焦、可用鍵盤啟動的按鈕（role=button、tabindex=0、有名稱）', () => {
     const root = mountCard().get('[role="button"]')
 
     expect(root.attributes('tabindex')).toBe('0')

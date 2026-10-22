@@ -117,7 +117,7 @@ export const setStatus = tableHelpers.setStatus
 
 /**
  * Push 成功後：原地把這筆標成 synced，帶入伺服器 id，不刪除——鏡像要永久留著。
- * 以送出當下的草稿做 compare-and-set（M-013）：等待 API 期間使用者又編輯或刪除，只帶入 serverId，
+ * 以送出當下的草稿做 compare-and-set：等待 API 期間使用者又編輯或刪除，只帶入 serverId，
  * 保留較新的本機內容與待送出狀態。
  */
 export function markSyncedIfUnchanged(

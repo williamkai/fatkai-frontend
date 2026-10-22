@@ -93,7 +93,7 @@ const vditorInstance = ref<Vditor | null>(null)
 const isMounted = ref(false)
 const isVditorReady = ref(false)
 const isLoadFailed = ref(false)
-/** Vditor 靜態資源（CDN）載入逾時：after 一直沒觸發時顯示失敗與重試（M-001） */
+/** Vditor 靜態資源（CDN）載入逾時：after 一直沒觸發時顯示失敗與重試 */
 const VDITOR_READY_TIMEOUT_MS = 20_000
 let readyTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -224,7 +224,7 @@ const initVditor = (): void => {
     theme: themeStore.isDark ? 'dark' : 'classic',
     after: () => {
       clearReadyTimer()
-      // 初始化完成前元件就已卸載：此時才能安全 destroy（半初始化狀態 destroy 會殘留）（L-001）
+      // 初始化完成前元件就已卸載：此時才能安全 destroy（半初始化狀態 destroy 會殘留）
       if (!isMounted.value) {
         destroyInstance()
         return

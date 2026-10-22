@@ -189,7 +189,7 @@ describe('deleteGoalsLinkedToAccount', () => {
     await expect(deleteGoalsLinkedToAccount(ACCOUNT_A)).resolves.toBeUndefined()
   })
 
-  it('已同步過（有 serverId）的目標改標記 pending_delete，不整列硬刪除（M-FINANCE-02 迴歸測試）', async () => {
+  it('已同步過（有 serverId）的目標改標記 pending_delete，不整列硬刪除', async () => {
     const goalOnA = await createGoal(goalInput({ linkedAccountClientUuid: ACCOUNT_A }))
     await offlineDb.financeGoalMirror.update(goalOnA.clientUuid, {
       serverId: 9,
@@ -213,7 +213,7 @@ describe('listGoals', () => {
   })
 })
 
-describe('M-022：帳戶唯一未封存目標的檢查與寫入是同一個 transaction', () => {
+describe('帳戶唯一未封存目標的檢查與寫入是同一個 transaction', () => {
   beforeEach(async () => {
     await offlineDb.financeGoalMirror.clear()
   })

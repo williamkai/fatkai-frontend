@@ -174,7 +174,7 @@ describe('FinanceReportView', () => {
     expect(trendMonths.value).toBe(12)
   })
 
-  it('M-007：切換金額遮罩時圖表的 formatter／options 會換新，圖表才會重繪', async () => {
+  it('切換金額遮罩時圖表的 formatter／options 會換新，圖表才會重繪', async () => {
     setState(true)
     const wrapper = mountView()
     const donut = wrapper.findComponent({ name: 'BaseDonutChart' })

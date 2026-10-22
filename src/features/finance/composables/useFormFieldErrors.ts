@@ -19,7 +19,7 @@ export interface UseFormFieldErrorsReturn {
 
 /**
  * Element Plus 只顯示視覺錯誤文字，不會在輸入元件上設 aria-invalid／aria-describedby；
- * 這裡依 form 的 validate 事件補上，讓輔助技術取得欄位無效狀態與錯誤說明（L-096）。
+ * 這裡依 form 的 validate 事件補上，讓輔助技術取得欄位無效狀態與錯誤說明。
  */
 export function useFormFieldErrors(): UseFormFieldErrorsReturn {
   const uid = useId()

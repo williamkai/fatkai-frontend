@@ -226,7 +226,7 @@ export function useFinanceCategories(
 
   const updateCategory = async (id: number, data: UpdateCategoryData): Promise<boolean> => {
     // 還沒推送過（serverId 為 null：待同步或被後端擋下變成 blocked）的草稿沒有伺服器 id 可打 PATCH，
-    // 一律改本機草稿；編輯後狀態回到待同步，使用者才能修正名稱衝突後重新送出（M-025）。
+    // 一律改本機草稿；編輯後狀態回到待同步，使用者才能修正名稱衝突後重新送出。
     const record =
       accessMode.shouldReadLocalMirror.value && !accessMode.isLocalOnly.value
         ? await resolveCategoryRecord(id)
@@ -271,7 +271,7 @@ export function useFinanceCategories(
       serverId = resolved
     }
 
-    // 請求送出前領版本憑證：回應比使用者後續操作晚到時不會蓋掉較新的狀態（M-013、M-014）
+    // 請求送出前領版本憑證：回應比使用者後續操作晚到時不會蓋掉較新的狀態
     const mutation = accessMode.shouldReadLocalMirror.value
       ? await beginOnlineMutation(categoryMirrorTable, await resolveClientUuid(id))
       : null

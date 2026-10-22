@@ -270,7 +270,7 @@ describe('ensureSeeded', () => {
     expect(budgets[0]?.items[0]?.categoryClientUuid).toBe(realFood.clientUuid)
   })
 
-  it('M-018：升級 fallback 父分類時，掛在它底下的自訂子分類改指向新的系統分類，不會變成頂層', async () => {
+  it('升級 fallback 父分類時，掛在它底下的自訂子分類改指向新的系統分類，不會變成頂層', async () => {
     mocks.listDefaults.mockRejectedValue(new Error('network down'))
     await ensureSeeded()
     const fallbackFood = (await listCategories()).find((c) => c.name === '餐飲')

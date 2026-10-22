@@ -45,7 +45,7 @@ const toEditableCreditCardSettings = (
 /**
  * 編輯時只送「有提供的欄位」：預設繳款帳戶目前沒有對應的表單欄位，沒被修改就不送。
  * 後端 PATCH 對 credit_card_settings 只更新有提供的欄位、明確 null 才清除，
- * 所以漏送不會動到伺服器上（可能由其他裝置或 API 設定）的 default_payment_account_id（L-082）。
+ * 所以漏送不會動到伺服器上（可能由其他裝置或 API 設定）的 default_payment_account_id。
  */
 const toEditSettingsPayload = (
   current: CreditCardSettingsCreate,

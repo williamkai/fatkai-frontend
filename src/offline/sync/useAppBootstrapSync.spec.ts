@@ -140,7 +140,7 @@ describe('useAppBootstrapSync', () => {
     expect(mocks.checkAndSyncAllModules).not.toHaveBeenCalled()
   })
 
-  it('S10：已登入時啟動就檢查持久儲存；未登入不檢查；登入後（由否轉是）再檢查一次', async () => {
+  it('已登入時啟動就檢查持久儲存；未登入不檢查；登入後（由否轉是）再檢查一次', async () => {
     const first = mountBootstrap()
     await vi.advanceTimersByTimeAsync(0)
     expect(mocks.ensurePersistentStorageForLocalData).not.toHaveBeenCalled()
@@ -156,7 +156,7 @@ describe('useAppBootstrapSync', () => {
     second.unmount()
   })
 
-  it('S10：持久儲存檢查失敗只記錄警告，不影響同步檢查', async () => {
+  it('持久儲存檢查失敗只記錄警告，不影響同步檢查', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     authStoreMock.isLoggedIn = true
     mocks.ensurePersistentStorageForLocalData.mockRejectedValue(new Error('idb blocked'))
@@ -193,7 +193,7 @@ describe('useAppBootstrapSync', () => {
       unmount()
     })
 
-    it('L1：回前景檢查結果為 unreachable 時不消耗節流額度，下次回前景可立即重試；ok 則照常節流', async () => {
+    it('回前景檢查結果為 unreachable 時不消耗節流額度，下次回前景可立即重試；ok 則照常節流', async () => {
       authStoreMock.isLoggedIn = true
       const { unmount } = mountBootstrap()
       mocks.checkAndSyncAllModules.mockClear()

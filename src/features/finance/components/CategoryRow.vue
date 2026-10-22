@@ -5,7 +5,7 @@ const props = defineProps<{
   category: CategoryItem
   /** 同 category_type 的所有分類（用於查找子分類完整資料） */
   allCategories: CategoryItem[]
-  /** 列表重新載入中：停用操作按鈕，避免遮罩下仍可用鍵盤觸發（L-097） */
+  /** 列表重新載入中：停用操作按鈕，避免遮罩下仍可用鍵盤觸發 */
   disabled?: boolean
 }>()
 

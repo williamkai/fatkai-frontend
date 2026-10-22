@@ -101,7 +101,7 @@ describe('useAdminTestEmail', () => {
     unmount()
   })
 
-  it('L-038：新一次寄送失敗（reject）時清掉上一次的成功結果，不同時顯示成功卡與錯誤', async () => {
+  it('新一次寄送失敗（reject）時清掉上一次的成功結果，不同時顯示成功卡與錯誤', async () => {
     mocks.send.mockResolvedValueOnce({ data: createResult(), result: true })
     const { state, unmount } = mountAdminTestEmail()
     await state.sendTestEmail('admin@example.com')
@@ -114,7 +114,7 @@ describe('useAdminTestEmail', () => {
     unmount()
   })
 
-  it('L-038：新一次寄送進行中就清掉上一次的成功結果', async () => {
+  it('新一次寄送進行中就清掉上一次的成功結果', async () => {
     mocks.send.mockResolvedValueOnce({ data: createResult(), result: true })
     const { state, unmount } = mountAdminTestEmail()
     await state.sendTestEmail('admin@example.com')

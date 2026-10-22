@@ -318,7 +318,7 @@ describe('finance pushQueue: pushCategoryDraft 父分類解析', () => {
     )
   })
 
-  it('pending_delete 收到 2xx＋result:false：保留刪除意圖並回傳 skip（X-OPT-01）', async () => {
+  it('pending_delete 收到 2xx＋result:false：保留刪除意圖並回傳 skip', async () => {
     const draft = await createCategory({
       name: '外食',
       categoryType: 'expense',
@@ -389,7 +389,7 @@ describe('finance pushQueue: resolveCategoryServerId', () => {
   })
 })
 
-describe('finance pushQueue: pending_create 遇到 404（參照的關聯資源已被其他裝置刪除）（M-09 迴歸測試）', () => {
+describe('finance pushQueue: pending_create 遇到 404（參照的關聯資源已被其他裝置刪除）', () => {
   beforeEach(async () => {
     vi.clearAllMocks()
     await offlineDb.financeAccountMirror.clear()
@@ -416,7 +416,7 @@ describe('finance pushQueue: pending_create 遇到 404（參照的關聯資源�
     expect(stored?.syncStatus).toBe('blocked')
   })
 
-  it('M-025：建立撞到同層同名的既有分類（409）：併入伺服器既有分類並標成已同步', async () => {
+  it('建立撞到同層同名的既有分類（409）：併入伺服器既有分類並標成已同步', async () => {
     const draft = await createCategory({
       name: '外食',
       categoryType: 'expense',
@@ -446,7 +446,7 @@ describe('finance pushQueue: pending_create 遇到 404（參照的關聯資源�
     expect(stored?.syncStatus).toBe('synced')
   })
 
-  it('M-025：409 但伺服器清單找不到同名分類：維持 blocked，不誤合併', async () => {
+  it('409 但伺服器清單找不到同名分類：維持 blocked，不誤合併', async () => {
     const draft = await createCategory({
       name: '外食',
       categoryType: 'expense',
@@ -690,7 +690,7 @@ describe('finance pushQueue: pushAccountDraft', () => {
     expect((await offlineDb.financeAccountMirror.get(draft.clientUuid))?.syncStatus).toBe('blocked')
   })
 
-  it('L-010：503 MODULE_UNAVAILABLE（模組維護中）不是斷線：草稿保持 pending 並往外拋，不回傳 network-down', async () => {
+  it('503 MODULE_UNAVAILABLE（模組維護中）不是斷線：草稿保持 pending 並往外拋，不回傳 network-down', async () => {
     const draft = await createAccount({
       name: '日常帳戶',
       accountType: 'bank',
@@ -849,7 +849,7 @@ describe('finance pushQueue: pushAllPendingAccounts／pushAllPendingCategories �
 
     const result = await pushAllPendingCategories()
 
-    expect(result).toMatchObject({ networkDown: false, undelivered: 1 }) // 被擋下的那筆要計入未送達（M-008）
+    expect(result).toMatchObject({ networkDown: false, undelivered: 1 }) // 被擋下的那筆要計入未送達
     expect(mocks.categoryCreate).toHaveBeenCalledTimes(2)
     const statuses = [
       (await offlineDb.financeCategoryMirror.get(first.clientUuid))?.syncStatus,
@@ -979,7 +979,7 @@ describe('finance pushQueue: pushBudgetDraft', () => {
     expect(await offlineDb.financeBudgetMirror.get(draft.clientUuid)).toBeUndefined()
   })
 
-  it('pending_delete 收到 2xx＋result:false：保留本機紀錄並回傳 skip（X-OPT-01）', async () => {
+  it('pending_delete 收到 2xx＋result:false：保留本機紀錄並回傳 skip', async () => {
     const draft = await createBudget({
       name: '本月預算',
       periodType: 'monthly',
@@ -1209,7 +1209,7 @@ describe('finance pushQueue: pushGoalDraft', () => {
     expect((await offlineDb.financeGoalMirror.get(draft.clientUuid))?.serverId).toBe(66)
   })
 
-  describe('M-012：pending_create 的已封存目標', () => {
+  describe('pending_create 的已封存目標', () => {
     async function createArchivedDraft(): Promise<Awaited<ReturnType<typeof createGoal>>> {
       const account = await createAccount({
         name: '儲蓄帳戶',
@@ -1342,7 +1342,7 @@ describe('finance pushQueue: pushGoalDraft', () => {
     expect(await offlineDb.financeGoalMirror.get(draft.clientUuid)).toBeUndefined()
   })
 
-  it('pending_delete 收到 2xx＋result:false：保留本機紀錄並回傳 skip（X-OPT-01）', async () => {
+  it('pending_delete 收到 2xx＋result:false：保留本機紀錄並回傳 skip', async () => {
     const account = await createAccount({
       name: 'A',
       accountType: 'bank',
@@ -1637,7 +1637,7 @@ describe('finance pushQueue: pushTransactionDraft', () => {
     )
   })
 
-  describe('M-023：推送期間本機又被編輯（compare-and-set）', () => {
+  describe('推送期間本機又被編輯（compare-and-set）', () => {
     async function createDraftWithAccount(): Promise<
       Awaited<ReturnType<typeof createTransaction>>
     > {
@@ -1876,7 +1876,7 @@ describe('finance pushQueue: pushTransactionDraft', () => {
     expect(await offlineDb.financeTransactionMirror.get(draft.clientUuid)).toBeUndefined()
   })
 
-  it('pending_delete 收到 2xx＋result:false：保留本機紀錄並回傳 skip（X-OPT-01）', async () => {
+  it('pending_delete 收到 2xx＋result:false：保留本機紀錄並回傳 skip', async () => {
     const account = await createAccount({
       name: 'A',
       accountType: 'bank',
@@ -2335,7 +2335,7 @@ describe('finance pushQueue: 封存／重新啟用帳戶與刪除順序', () => 
     expect(await getAccountByClientUuid(accountUuid)).toMatchObject({ syncStatus: 'blocked' })
   })
 
-  it('M-008：pushAllPendingFinance 彙總未送達筆數並帶出說明；全部送達時不帶說明', async () => {
+  it('pushAllPendingFinance 彙總未送達筆數並帶出說明；全部送達時不帶說明', async () => {
     const accountUuid = await seedSyncedAccount()
     await closeAccount(accountUuid)
     mocks.accountClose.mockRejectedValueOnce(draftValidationError(422))
@@ -2572,7 +2572,7 @@ describe('finance pushQueue: 批次推送逐筆隔離（單筆未預期錯誤不
     expect(mocks.accountCreate).toHaveBeenCalledTimes(3)
   })
 
-  it('M1：先有單筆錯誤、之後遇到斷線時，仍回傳 networkDown:true 與 undelivered，不 rethrow 蓋掉斷線訊號', async () => {
+  it('先有單筆錯誤、之後遇到斷線時，仍回傳 networkDown:true 與 undelivered，不 rethrow 蓋掉斷線訊號', async () => {
     await createAccount({ name: 'A', ...ACCOUNT_INPUT })
     await createAccount({ name: 'B', ...ACCOUNT_INPUT })
     mocks.accountCreate
@@ -2586,7 +2586,7 @@ describe('finance pushQueue: 批次推送逐筆隔離（單筆未預期錯誤不
     warn.mockRestore()
   })
 
-  it('M2：帳戶階段拋錯時，分類／預算／目標／交易階段仍被呼叫，全部跑完後才 rethrow 第一個錯誤', async () => {
+  it('帳戶階段拋錯時，分類／預算／目標／交易階段仍被呼叫，全部跑完後才 rethrow 第一個錯誤', async () => {
     const account = await createAccount({ name: 'A', ...ACCOUNT_INPUT })
     await createCategory({ name: 'C', categoryType: 'expense', parentClientUuid: null } as never)
     await createBudget({
@@ -2629,7 +2629,7 @@ describe('finance pushQueue: 批次推送逐筆隔離（單筆未預期錯誤不
     expect(mocks.transactionCreate).not.toHaveBeenCalled()
   })
 
-  it('M2：前階段失敗後的階段遇到斷線，仍立即回傳 networkDown', async () => {
+  it('前階段失敗後的階段遇到斷線，仍立即回傳 networkDown', async () => {
     await createAccount({ name: 'A', ...ACCOUNT_INPUT })
     await createCategory({ name: 'C', categoryType: 'expense', parentClientUuid: null } as never)
     mocks.accountCreate.mockRejectedValueOnce(new Error('boom'))

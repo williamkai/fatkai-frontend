@@ -57,7 +57,7 @@ describe('useLifeGoals', () => {
     })
   })
 
-  describe('createGoal / updateGoal（M-LC-03）', () => {
+  describe('createGoal / updateGoal', () => {
     it('新增失敗（result:false）時顯示錯誤訊息，不靜默吞掉', async () => {
       mocks.create.mockResolvedValueOnce({ result: false, message: '目標已達上限' })
       const state = useLifeGoals()
@@ -89,7 +89,7 @@ describe('useLifeGoals', () => {
     })
   })
 
-  describe('updateGoalQuantity（M-LC-01）', () => {
+  describe('updateGoalQuantity', () => {
     it('同一目標的請求進行中時，忽略重複呼叫，避免較舊的失敗回滾蓋掉較新的成功結果', async () => {
       const goal = createGoal({ current_quantity: 5 })
       const state = useLifeGoals()
@@ -141,7 +141,7 @@ describe('useLifeGoals', () => {
     })
   })
 
-  describe('fetchMarkerGoals（S32）', () => {
+  describe('fetchMarkerGoals', () => {
     it('不帶狀態篩選、逐頁取完指定對象的全部目標', async () => {
       mocks.list
         .mockResolvedValueOnce({

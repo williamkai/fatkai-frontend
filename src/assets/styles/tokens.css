@@ -29,7 +29,7 @@
   --ui-indigo-500: #6366f1;
   --ui-indigo-600: #4f46e5;
 
-  /* 語意狀態色（N12）：進度條、預算、目標等「達成／警示／超出」的狀態顯示共用；
+  /* 語意狀態色：進度條、預算、目標等「達成／警示／超出」的狀態顯示共用；
      要整體調整（例如深色模式微調）只改這裡，不必逐檔找色碼 */
   --status-success: #10b981;
   --status-primary: #6366f1;
@@ -37,7 +37,7 @@
   --status-danger: #ef4444;
   --status-muted: #9ca3af;
 
-  /* 元件主題強調色（N12）：BasePagination 的 theme 參數對應 --accent-<theme> */
+  /* 元件主題強調色：BasePagination 的 theme 參數對應 --accent-<theme> */
   --accent-indigo: #4f46e5;
   --accent-orange: #ea580c;
   --accent-blue: #2563eb;

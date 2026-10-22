@@ -154,7 +154,7 @@ describe('DateInviteGuestView', () => {
     expect(wrapper.get('[data-test="empty"]').text()).toContain('邀請連結無效')
   })
 
-  it('L-030：連結有效但載入失敗時顯示錯誤狀態並可重試，不是空白頁', async () => {
+  it('連結有效但載入失敗時顯示錯誤狀態並可重試，不是空白頁', async () => {
     const state = createState({ loadFailed: ref(true) })
     const wrapper = mountView(state)
 

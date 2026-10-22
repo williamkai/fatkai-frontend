@@ -79,7 +79,7 @@ describe('AccountFormDialog', () => {
     ])
   })
 
-  it('F-C04：初始餘額不可為負數（對齊後端 ge=0）', async () => {
+  it('初始餘額不可為負數（對齊後端 ge=0）', async () => {
     const wrapper = mountDialog()
     const rules = wrapper.getComponent({ name: 'ElForm' }).props('rules') as FormRules
     const rule = Array.isArray(rules.initial_balance)
@@ -116,7 +116,7 @@ describe('AccountFormDialog', () => {
 
     expect(wrapper.get('[data-test="form-dialog"]').attributes('data-title')).toBe('編輯帳戶')
     expect(wrapper.text()).not.toContain('帳戶類型')
-    model.name = '  新帳戶  ' // L-013：送出前 trim
+    model.name = '  新帳戶  ' // 送出前 trim
     model.note = '新備註'
     await wrapper.get('[data-test="confirm"]').trigger('click')
 
@@ -167,7 +167,7 @@ describe('AccountFormDialog', () => {
     ])
   })
 
-  it('L-082：編輯信用卡帳戶時未修改預設繳款帳戶，payload 不帶 default_payment_account_id（避免清掉伺服器值）', async () => {
+  it('編輯信用卡帳戶時未修改預設繳款帳戶，payload 不帶 default_payment_account_id（避免清掉伺服器值）', async () => {
     const account = createFinanceAccount({
       id: 9,
       account_type: 'credit_card',
@@ -223,7 +223,7 @@ describe('AccountFormDialog', () => {
     expect(wrapper.emitted('update:modelValue')?.[0]).toEqual([false])
   })
 
-  it('C-X03-1：名稱 100、備註 500 字上限（對齊後端 account_schema）', () => {
+  it('名稱 100、備註 500 字上限（對齊後端 account_schema）', () => {
     const wrapper = mountDialog()
 
     expectMaxLengthRule(wrapper, 'name', 100)

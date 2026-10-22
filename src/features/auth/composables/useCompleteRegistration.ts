@@ -20,7 +20,7 @@ export interface UseCompleteRegistrationReturn {
 }
 
 /**
- * 驗證信連結頁（S3）：信箱主人點連結後在這裡自行設定密碼，才建立帳號。
+ * 驗證信連結頁：信箱主人點連結後在這裡自行設定密碼，才建立帳號。
  * 密碼不在註冊時由發起人預先決定，避免他人以別人的 Email 預先建立「密碼由他設定」的帳號。
  */
 export function useCompleteRegistration(): UseCompleteRegistrationReturn {

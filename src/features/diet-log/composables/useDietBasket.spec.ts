@@ -62,7 +62,7 @@ describe('useDietBasket', () => {
     vi.useRealTimers()
   })
 
-  it('L-087：每個 basket 項目加入時固定一個 client_uuid，同食物再加份數不換 UUID', () => {
+  it('每個 basket 項目加入時固定一個 client_uuid，同食物再加份數不換 UUID', () => {
     const state = useDietBasket()
 
     state.addToBasket(createFood({ id: 1 }), '2026-07-25')

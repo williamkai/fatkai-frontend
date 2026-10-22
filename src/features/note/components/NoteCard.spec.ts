@@ -78,7 +78,7 @@ describe('NoteCard', () => {
     expect(link.attributes('aria-label')).toBe('查看筆記：鍵盤筆記')
   })
 
-  it('L-052：刪除按鈕不在連結內（連結內含互動元素不合法），與連結同層', () => {
+  it('刪除按鈕不在連結內（連結內含互動元素不合法），與連結同層', () => {
     const wrapper = mountCard()
 
     expect(wrapper.get('a').find('button').exists()).toBe(false)

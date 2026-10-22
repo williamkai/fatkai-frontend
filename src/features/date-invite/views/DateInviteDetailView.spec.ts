@@ -252,7 +252,7 @@ describe('DateInviteDetailView', () => {
     useDetailState(createInvite())
   })
 
-  it('L-024：載入失敗（invite 為 null）時顯示錯誤狀態，可重試並返回列表，不是空白頁', async () => {
+  it('載入失敗（invite 為 null）時顯示錯誤狀態，可重試並返回列表，不是空白頁', async () => {
     const fetchInvite = vi.fn()
     mocks.useDateInviteDetail.mockReturnValue({
       invite: ref(null),
@@ -402,7 +402,7 @@ describe('DateInviteDetailView', () => {
       expect(wrapper.text()).toContain('2026-10-10 晚上；')
     })
 
-    it('Q-004：定案後已回覆或已確認的受邀者不可移除（按鈕停用）；其餘狀態照常', () => {
+    it('定案後已回覆或已確認的受邀者不可移除（按鈕停用）；其餘狀態照常', () => {
       useDetailState(
         createInvite('finalized', {
           guests: [
@@ -424,7 +424,7 @@ describe('DateInviteDetailView', () => {
       ])
     })
 
-    it('Q-004：收集回覆中（open）時所有受邀者都可移除', () => {
+    it('收集回覆中（open）時所有受邀者都可移除', () => {
       useDetailState(
         createInvite('open', {
           guests: [

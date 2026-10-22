@@ -252,7 +252,7 @@ describe('WorkoutLogView', () => {
     expect(mocks.deleteLog).toHaveBeenCalledWith(100)
   })
 
-  it('自訂清單超過一頁筆數時才顯示分頁，卡片只渲染 customPagedLogs（L02 回歸測試）', async () => {
+  it('自訂清單超過一頁筆數時才顯示分頁，卡片只渲染 customPagedLogs', async () => {
     const wrapper = mountView()
     state.viewMode.value = 'custom'
     await nextTick()

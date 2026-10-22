@@ -149,7 +149,7 @@ describe('transactionRepository', () => {
     expect((await getAccount(account.clientUuid))?.currentBalance).toBe(1000)
   })
 
-  it('delete：帳戶已封存時拋出錯誤，不回滾餘額也不刪除交易列（H-01 迴歸測試）', async () => {
+  it('delete：帳戶已封存時拋出錯誤，不回滾餘額也不刪除交易列', async () => {
     const account = await seedAccount()
     const tx = await createTransaction({
       accountClientUuid: account.clientUuid,

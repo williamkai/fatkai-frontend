@@ -9,7 +9,7 @@ export interface UseGlobalSyncReturn {
 }
 
 /** 全域「立即同步」：呼叫 checkAndSyncAllModules()（先推再拉、有 inFlightCheck 防重入），
- *  依結果物件提示；連不上伺服器不得誤報成功（M-008）。 */
+ *  依結果物件提示；連不上伺服器不得誤報成功。 */
 export function useGlobalSync(): UseGlobalSyncReturn {
   const isSyncing = ref(false)
   // 帶 rerunIfBusy 的呼叫可與進行中的呼叫並存，用計數維持 isSyncing 語意

@@ -63,7 +63,7 @@ function mountSync(isLocalOnly: Ref<boolean>): {
   return { state: captured, unmount: () => wrapper.unmount() }
 }
 
-describe('useMirrorSyncLocalOnly（Finance 五個 useXxxSync.ts 共用工廠，L-OPS-03 迴歸測試）', () => {
+describe('useMirrorSyncLocalOnly（Finance 五個 useXxxSync.ts 共用工廠）', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     isOnlineRef.value = true

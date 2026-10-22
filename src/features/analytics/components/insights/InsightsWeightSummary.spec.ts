@@ -33,7 +33,7 @@ describe('InsightsWeightSummary', () => {
     expect(wrapper.text()).toContain('69.00 kg')
   })
 
-  it('L-072：後端回 projected 為 null（延伸區攝取未知）時顯示破折號與資料不足說明，不渲染 null', () => {
+  it('後端回 projected 為 null（延伸區攝取未知）時顯示破折號與資料不足說明，不渲染 null', () => {
     const weight = {
       ...createEnergyBalanceInsightsResponse().weight!,
       projected_weight_kg: null,

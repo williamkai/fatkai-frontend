@@ -25,7 +25,7 @@ describe('WorkoutLogCard', () => {
       global: { stubs: { ElIcon: true } },
     })
 
-    expect(wrapper.get('h4').text()).toBe('未命名訓練') // L-008：可見標題也要有 fallback
+    expect(wrapper.get('h4').text()).toBe('未命名訓練') // 可見標題也要有 fallback
     await wrapper.get('button[aria-label="刪除 未命名訓練"]').trigger('click')
     expect(wrapper.emitted('delete')).toHaveLength(1)
     expect(wrapper.emitted('click')).toBeUndefined()

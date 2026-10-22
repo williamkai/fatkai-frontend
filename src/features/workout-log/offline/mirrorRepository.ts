@@ -16,7 +16,7 @@ import type {
   WorkoutSyncStatus,
 } from './types'
 
-/** 帶入 clientUuid 時以同一個主鍵覆寫（put），同一次建立重送不會多出第二筆草稿（L-091） */
+/** 帶入 clientUuid 時以同一個主鍵覆寫（put），同一次建立重送不會多出第二筆草稿 */
 export async function createDraft(
   input: OfflineWorkoutSessionInput,
   clientUuid: string = crypto.randomUUID(),
@@ -76,7 +76,7 @@ export const setDraftStatus = tableHelpers.setStatus
 
 /**
  * Push 成功後：原地標成 synced，帶入伺服器權威的場次與 sets，不刪除——鏡像要永久留著。
- * 以送出當下的草稿做 compare-and-set（M-003）：等待 API 期間使用者又編輯或刪除，只帶入 serverId，
+ * 以送出當下的草稿做 compare-and-set：等待 API 期間使用者又編輯或刪除，只帶入 serverId，
  * 保留較新的本機內容與 pending 狀態（刪除意圖維持 pending_delete），下一輪再送。
  */
 export function markSyncedIfUnchanged(

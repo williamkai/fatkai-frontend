@@ -145,7 +145,7 @@ describe('OnboardingProfileWizardView', () => {
     expect(gender.get('[name="birthday"]').attributes('aria-label')).toBe('生日')
   })
 
-  it('F-C05：生日選擇器停用台北今天之後的日期', () => {
+  it('生日選擇器停用台北今天之後的日期', () => {
     const wrapper = mountView(createState({ profileStep: 1 }))
     const picker = wrapper.findComponent({ name: 'ElDatePicker' })
     const disabledDate = picker.vm.$attrs['disabled-date'] as (d: Date) => boolean

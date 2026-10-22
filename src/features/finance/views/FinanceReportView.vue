@@ -20,7 +20,7 @@ const {
 const { amountHidden, maskAmount } = useFinancePrivacy()
 
 // 圖表 options／formatter 只在 options 物件換新時才會重繪；formatter 內呼叫 maskAmount 不會被
-// Vue 追蹤，切換金額遮罩時必須明確讀取 amountHidden，讓下列 computed 重新產生（M-007）
+// Vue 追蹤，切換金額遮罩時必須明確讀取 amountHidden，讓下列 computed 重新產生
 const chartAmountFormatter = computed(() => {
   void amountHidden.value
   return (val: number): string => maskAmount(formatFinanceCurrency('$', val))

@@ -91,7 +91,7 @@ describe('FoodListItem', () => {
     expect(wrapper.find('[data-test="delete"]').exists()).toBe(true)
   })
 
-  it('L-068：管理員對非公開 root（他人的私人 Fork）不顯示刪除（後端會回 403）', () => {
+  it('管理員對非公開 root（他人的私人 Fork）不顯示刪除（後端會回 403）', () => {
     authMock.store.isAdmin = true
     const wrapper = mountItem({ is_public: false, parent_id: 5 })
 

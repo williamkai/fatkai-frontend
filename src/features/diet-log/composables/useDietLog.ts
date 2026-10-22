@@ -56,7 +56,7 @@ export interface UseDietLogReturn {
   createBatchLog: (data: BatchCreateDietLogData) => Promise<boolean>
   deleteLog: (id: number) => Promise<boolean>
   /** 待同步（含卡住需使用者處理的 blocked）筆數，供畫面顯示「待同步 N 筆」與手動重試入口用，
-   *  比照 BodyMetricView.vue（見 M-04 code review：先前完全沒有接到畫面，同步失敗使用者看不到）。 */
+   *  比照 BodyMetricView.vue。 */
   pendingCount: ComputedRef<number>
   isSyncing: Ref<boolean>
   syncNow: () => Promise<void>
@@ -199,7 +199,7 @@ export function useDietLog(): UseDietLogReturn {
   }
 
   const createBatchLog = async (input: BatchCreateDietLogData): Promise<boolean> => {
-    // 每筆都帶 client_uuid：線上送出、離線降級與使用者重試共用同一組，後端才能逐筆冪等去重（L-087）
+    // 每筆都帶 client_uuid：線上送出、離線降級與使用者重試共用同一組，後端才能逐筆冪等去重
     const data: BatchCreateDietLogData = {
       ...input,
       items: input.items.map((item) => ({
@@ -228,7 +228,7 @@ export function useDietLog(): UseDietLogReturn {
         resolved.push({ item, food })
       }
       // 逐筆寫入本機草稿沒有跨筆交易：中途失敗（例如 IndexedDB 配額不足）時，還原本次已存入的草稿，
-      // 避免使用者看到部分紀錄、重試又重複建立（M-027）
+      // 避免使用者看到部分紀錄、重試又重複建立
       const createdDraftIds: string[] = []
       try {
         for (const { item, food } of resolved) {
@@ -282,7 +282,7 @@ export function useDietLog(): UseDietLogReturn {
       // create API 回應本身就是權威資料，本地優先模式直接映射寫入本機鏡像，不用再打一次 /sync。
       if (shouldUseLocalMirror.value) {
         // 伺服器已建立成功：本機鏡像寫入失敗不能回報成「新增失敗」（使用者重送會重複建立），
-        // 改為提示本機尚未更新，下次同步會收斂（M-026）
+        // 改為提示本機尚未更新，下次同步會收斂
         try {
           for (const item of res.data) {
             await upsertFromServer(toMirrorRecord(item))
@@ -327,7 +327,7 @@ export function useDietLog(): UseDietLogReturn {
         if (food) {
           nutrients = calculateOfflineDietNutrients(food, nextServingCount)
         } else {
-          // 找不到食物列（食物已被刪除，food_item_id 為 null）：依份數比例縮放既有快照（M-028）
+          // 找不到食物列（食物已被刪除，food_item_id 為 null）：依份數比例縮放既有快照
           nutrients =
             scaleOfflineDietNutrients(
               {
@@ -357,7 +357,7 @@ export function useDietLog(): UseDietLogReturn {
       return
     }
 
-    // 請求送出前領版本憑證：回應比使用者後續操作晚到時不會蓋掉較新的狀態（M-003、M-014）
+    // 請求送出前領版本憑證：回應比使用者後續操作晚到時不會蓋掉較新的狀態
     const mutation = shouldUseLocalMirror.value
       ? await beginOnlineMutation(mirrorTable, await resolveLogClientUuid(id))
       : null

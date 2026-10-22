@@ -1,7 +1,7 @@
 /**
  * 線上直送（不經本機草稿）更新已在本機鏡像裡的列時，回應可能比使用者後續的操作晚到：
- * 請求 A 在途中使用者又送了請求 B、或把這一列刪除，A 的延遲回應不能把較新的狀態蓋掉、也不能讓已刪除的列復活
- * （M-013、M-014）。做法是請求送出前先向鏡像表領一個「版本憑證」，回應回來時只在憑證仍是最新時才寫回。
+ * 請求 A 在途中使用者又送了請求 B、或把這一列刪除，A 的延遲回應不能把較新的狀態蓋掉、也不能讓已刪除的列復活。
+ * 做法是請求送出前先向鏡像表領一個「版本憑證」，回應回來時只在憑證仍是最新時才寫回。
  * 版本機制本身見 offline/mirror/mirrorRevision.ts 與 createMirrorTableHelpers.ts。
  */
 import type { MirrorTableHelpers } from '@/offline/mirror/createMirrorTableHelpers'

@@ -301,7 +301,7 @@ export function accumulateDayBalance(
   let projectedWeightKg: number | null = null
   if (ctx.window.canComputeEnergy) {
     if (lastBodyDate !== null && day > lastBodyDate && ctx.lastMeasuredWeight !== null) {
-      // 延伸區該日沒有可用攝取：未知攝取不可當成零熱量差，不輸出投影（對齊後端 L-072）
+      // 延伸區該日沒有可用攝取：未知攝取不可當成零熱量差，不輸出投影
       if (consumedKcal !== null) {
         projectedWeightKg = projectedWeightFromBalance(
           ctx.lastMeasuredWeight,
@@ -527,7 +527,7 @@ export function summarizeWeight(
   let projectedWeight: number | null = lastMeasured
   if (window.daysAfterLastBody > 0) {
     projectedWeight = hasUnknownExtensionIntake(daily, last.recordDate)
-      ? null // 延伸區有攝取未知的日子：不輸出數值投影（對齊後端 L-072）
+      ? null // 延伸區有攝取未知的日子：不輸出數值投影
       : projectedWeightFromBalance(lastMeasured, sumBalanceAfterLastBody(daily, last.recordDate))
   }
 
@@ -667,7 +667,7 @@ export function buildTdeeCalibration(
   if (spanTotals === null) return null
 
   const measuredSpanDays = weight.measured_span_days
-  // 比較基準是不含熱量目標 offset 的「公式 TDEE」（對齊後端 S2）：目標日均 = 公式 TDEE + offset，
+  // 比較基準是不含熱量目標 offset 的「公式 TDEE」：目標日均 = 公式 TDEE + offset，
   // 直接拿目標日均比，有熱量目標的人即使公式準確也會被誤判為高於／低於公式。
   // 缺少 offset 資訊時無法還原，退回目標日均。
   const formulaTdeePerDay = roundHalfUp(
@@ -934,7 +934,7 @@ export function buildGoalProjectionExtension(
 
 /**
  * 對齊 `_build_goal_progress`：目標體重進度、週變化率、預估達標週數／日期。
- * 前提：profile 有 targetWeightKg 且 weight 摘要可算。延伸區攝取未知、體重無投影時回傳 null（L-072）。
+ * 前提：profile 有 targetWeightKg 且 weight 摘要可算。延伸區攝取未知、體重無投影時回傳 null。
  */
 export function buildGoalProgress(
   goalType: BodyGoalType,

@@ -109,7 +109,7 @@ describe('useFoodCatalogSync', () => {
     pinia.use(piniaPluginPersistedstate)
     setActivePinia(pinia)
     localStorage.clear()
-    // 手動同步有執行層權限閘門（M-029）：測同步機制本身時比照使用者仍有模組權限
+    // 手動同步有執行層權限閘門：測同步機制本身時比照使用者仍有模組權限
     useAuthStore().loginSuccess({
       user: {
         id: 1,

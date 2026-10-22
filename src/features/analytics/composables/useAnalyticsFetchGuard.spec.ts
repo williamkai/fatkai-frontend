@@ -23,7 +23,7 @@ function mountGuard(): Mounted {
   return { state: captured, unmount: () => wrapper.unmount() }
 }
 
-describe('useAnalyticsFetchGuard（收斂三個 analytics composable 重複的 loading/hasFetched 收尾樣板，L-ANALYTICS-01 迴歸測試）', () => {
+describe('useAnalyticsFetchGuard（收斂三個 analytics composable 重複的 loading/hasFetched 收尾樣板）', () => {
   it('成功時回傳 { ok: true, value } 並呼叫 onSettle()', async () => {
     const { state, unmount } = mountGuard()
     const onSettle = vi.fn()

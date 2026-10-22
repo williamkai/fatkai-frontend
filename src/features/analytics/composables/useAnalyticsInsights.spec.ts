@@ -157,7 +157,7 @@ describe('useAnalyticsInsights', () => {
     )
   })
 
-  it('API 回 result:false 時清掉舊資料並顯示錯誤（AN-OPT-01）', async () => {
+  it('API 回 result:false 時清掉舊資料並顯示錯誤', async () => {
     const state = useAnalyticsInsights()
     await state.fetchData()
     mocks.getEnergyBalanceInsights.mockResolvedValueOnce({

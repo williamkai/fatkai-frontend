@@ -29,7 +29,7 @@ export interface ModuleSyncSub {
   subResourceKey?: string
   syncFromServer: () => Promise<void>
   /** 這個子資源目前非 synced 狀態的本機列（pending_create/update/delete、conflict、blocked）；
-   *  供 A4 舊裝置補漏判斷「有未送出草稿時先不強制整輪重拉」用。 */
+   *  供舊裝置補漏判斷「有未送出草稿時先不強制整輪重拉」用。 */
   listPending: () => Promise<unknown[]>
   /** 忽略目前游標，強制整輪重拉一次；由 createPagedPullSync/createCatalogOfflineStack 提供，
    *  成功時會一併保存新游標與這個修復版本的完成標記。 */
@@ -78,7 +78,7 @@ function resolveLatestUpdatedAt(item: SyncStatusItem, sub: ModuleSyncSub): strin
   return match?.latest_updated_at ?? null
 }
 
-/** A4 舊裝置補漏：這個子資源還沒完成過「pull sync 分頁游標」修復版本的一次性全量重拉時，判斷
+/** 舊裝置補漏：這個子資源還沒完成過「pull sync 分頁游標」修復版本的一次性全量重拉時，判斷
  *  必須早於下面的 needsSyncSub 時間比較——不能因為本機游標剛好等於伺服器最新時間就跳過補漏，
  *  修復判斷完全獨立於一般游標比對。有未送出的本機草稿時，這輪先不強制整輪重拉（保守延後，下次
  *  背景同步再檢查一次），但仍照舊往下走一般的 needsSyncSub 路徑，不影響既有增量同步。
@@ -133,7 +133,7 @@ async function refreshReferenceIfAny(entry: ModuleSyncEntry): Promise<void> {
 /** 整輪同步的結果。status：ok＝checkpoint 打得通且流程跑完；skipped＝未登入／非 PWA／checkpoint
  *  業務失敗而沒有實際同步；unreachable＝伺服器連不上（checkpoint、push 或 pull 任一階段），
  *  不得當成全部成功。undelivered＝各模組 push 回報未送達的筆數總和；failedModules＝有未送達
- *  草稿或同步過程拋出非連線類錯誤的模組（M-008）。 */
+ *  草稿或同步過程拋出非連線類錯誤的模組。 */
 export interface CheckAndSyncResult {
   status: 'ok' | 'skipped' | 'unreachable'
   undelivered: number
@@ -160,7 +160,7 @@ async function syncModuleIfNeeded(item: SyncStatusItem): Promise<ModuleSyncOutco
 
   const syncSettingsStore = useSyncSettingsStore()
   if (!syncSettingsStore.isSyncEnabled(item.module)) return SKIPPED_OUTCOME
-  // 執行層權限閘門（M-029）：同步偏好會持久化，撤權後仍可能是開啟；沒有這個模組的權限時資料只留本機，
+  // 執行層權限閘門：同步偏好會持久化，撤權後仍可能是開啟；沒有這個模組的權限時資料只留本機，
   // 不推送也不拉取（不能只靠 UI 隱藏入口）
   if (!useAuthStore().hasModule(item.module)) return SKIPPED_OUTCOME
 
@@ -171,7 +171,7 @@ async function syncModuleIfNeeded(item: SyncStatusItem): Promise<ModuleSyncOutco
     // 伺服器永遠權威：本機異動先推上去，才比對 checkpoint、有更新才拉，避免拉下來的舊資料
     // 蓋掉剛推上去、鏡像裡還沒反映的內容。
     const pushResult = await entry.pushPending()
-    // 推送回報連不上伺服器：標記不可用（讓既有的 recovery timer 啟動），並跳過注定失敗的 pull（M-002）
+    // 推送回報連不上伺服器：標記不可用（讓既有的 recovery timer 啟動），並跳過注定失敗的 pull
     if (
       typeof pushResult === 'object' &&
       pushResult !== null &&
@@ -182,7 +182,7 @@ async function syncModuleIfNeeded(item: SyncStatusItem): Promise<ModuleSyncOutco
     }
     const undelivered = (pushResult as { undelivered?: number } | undefined)?.undelivered ?? 0
     if (undelivered > 0) {
-      // 背景同步不打擾使用者；未送達的草稿保留在本機待同步／blocked 狀態，下次手動同步或重試時再提示（M-008）
+      // 背景同步不打擾使用者；未送達的草稿保留在本機待同步／blocked 狀態，下次手動同步或重試時再提示
       console.warn(`[syncOrchestrator] ${item.module} 有 ${undelivered} 筆異動未能送達伺服器`)
     }
     for (const sub of entry.subs) {
@@ -191,7 +191,7 @@ async function syncModuleIfNeeded(item: SyncStatusItem): Promise<ModuleSyncOutco
     await refreshReferenceIfAny(entry)
     return { executed: true, undelivered, failed: undelivered > 0, unreachable: false }
   } catch (error) {
-    // pull 階段伺服器連不上：降級 availability，讓 recovery timer 啟動（M-002 殘留路徑）
+    // pull 階段伺服器連不上：降級 availability，讓 recovery timer 啟動（殘留路徑）
     const unreachable = isServerUnreachable(error)
     if (unreachable) useServerAvailabilityStore().markServerUnavailable()
     console.warn(`[syncOrchestrator] 模組 ${item.module} 同步失敗`, error)
@@ -209,7 +209,7 @@ function hasPwaIndependentModule(): boolean {
  *  切換、背景重試計時器），另有 onboarding 流程獨立呼叫，短時間內可能並發呼叫本函式。
  *  併發執行本身不會造成資料重複建立（各模組 push 有 client_uuid 冪等保護），但會讓每個模組
  *  的 pull cursor（sync_meta）在並發的 syncFromServer() 之間交錯讀寫，有漏拉/重複拉一段
- *  增量的風險，見 M-07 code review。比照 request.ts::forcingReLoginPromise 的單例 promise
+ *  增量的風險。比照 request.ts::forcingReLoginPromise 的單例 promise
  *  模式：同一時間只跑一次，其餘呼叫共用同一個 promise；用 finally（而非只在失敗時）重置，
  *  確保下一次呼叫一定能拿到全新的檢查結果，不會因為上一次失敗就卡住不重試。 */
 let inFlightCheck: Promise<CheckAndSyncResult> | null = null
@@ -258,7 +258,7 @@ async function runCheckAndSyncAllModules(): Promise<CheckAndSyncResult> {
   try {
     res = await syncStatusAPI.getStatus()
   } catch (error) {
-    // 啟動時伺服器暫時連不上：標記不可用，讓 useAppBootstrapSync 的 recovery timer 開始重試（M-002）
+    // 啟動時伺服器暫時連不上：標記不可用，讓 useAppBootstrapSync 的 recovery timer 開始重試
     if (!isServerUnreachable(error)) throw error
     useServerAvailabilityStore().markServerUnavailable()
     return { status: 'unreachable', undelivered: 0, failedModules: [] }

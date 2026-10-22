@@ -82,7 +82,7 @@ export function useFinanceAccountPageFlow(): UseFinanceAccountPageFlowReturn {
   const isCloseSubmitting = ref(false)
 
   // 每次開啟／關閉對話框都算一個新的「世代」：送出等待期間使用者若關閉並重開（甚至對別的帳戶開新表單），
-  // 舊請求的成功 handler 不能關掉新對話框或清掉使用者剛輸入的內容（M-014）。flush: 'sync' 讓送出當下
+  // 舊請求的成功 handler 不能關掉新對話框或清掉使用者剛輸入的內容。flush: 'sync' 讓送出當下
   // 擷取的世代已包含剛剛的開關動作。
   let accountDialogGeneration = 0
   let partitionDialogGeneration = 0
@@ -131,7 +131,7 @@ export function useFinanceAccountPageFlow(): UseFinanceAccountPageFlowReturn {
         editingItem.value = null
       }
     } catch (error) {
-      // 本機儲存（IndexedDB）reject 等非預期錯誤：顯示失敗並保留 Dialog 供重試（L-011）
+      // 本機儲存（IndexedDB）reject 等非預期錯誤：顯示失敗並保留 Dialog 供重試
       showUnexpectedErrorToast(error, '帳戶儲存失敗')
     } finally {
       isSubmitting.value = false

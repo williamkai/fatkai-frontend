@@ -1,5 +1,5 @@
 /**
- * 跨分頁換證互斥（S6）。
+ * 跨分頁換證互斥。
  *
  * 同一個瀏覽器的所有分頁共用同一組 Cookie，但 request.ts 的 `isRefreshing`／`requestsQueue` 只在單一分頁的
  * 記憶體內有效。access token 到期時，多個分頁（或分頁加背景輪詢）各自送出 `/v1/auth/refresh`，後端

@@ -58,7 +58,7 @@ describe('BudgetFormDialog', () => {
   it('新增分類列後送出正規化的建立 payload', async () => {
     const wrapper = mountDialog()
     const model = budgetModel(wrapper)
-    model.name = '  餐飲預算  ' // L-013：送出前 trim
+    model.name = '  餐飲預算  ' // 送出前 trim
     model.total_limit_amount = ' 20000 '
     await wrapper
       .findAll('button')
@@ -193,7 +193,7 @@ describe('BudgetFormDialog', () => {
     ])
   })
 
-  it('C-X03-1：名稱 100 字上限（對齊後端 budget_schema）', () => {
+  it('名稱 100 字上限（對齊後端 budget_schema）', () => {
     expectMaxLengthRule(mountDialog(), 'name', 100)
   })
 })

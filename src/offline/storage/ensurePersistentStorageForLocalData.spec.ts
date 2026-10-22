@@ -18,7 +18,7 @@ vi.mock('@/offline/storage/persistentStorage', () => ({
   requestPersistentStorage: mocks.requestPersistentStorage,
 }))
 
-describe('ensurePersistentStorageForLocalData（S10）', () => {
+describe('ensurePersistentStorageForLocalData', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.requestPersistentStorage.mockResolvedValue('persisted')

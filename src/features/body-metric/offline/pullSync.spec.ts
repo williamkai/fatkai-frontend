@@ -111,7 +111,7 @@ describe('syncFromServer', () => {
     await syncFromServer()
 
     expect(mocks.sync).toHaveBeenCalledTimes(2)
-    // R-034：第二頁起改用上一頁最後一筆的 (updated_at, id) keyset，page 固定 1
+    // 第二頁起改用上一頁最後一筆的 (updated_at, id) keyset，page 固定 1
     expect(mocks.sync).toHaveBeenNthCalledWith(2, {
       since: '2026-07-30T00:00:99Z',
       after_id: 99,
@@ -174,13 +174,13 @@ describe('syncFromServer', () => {
     expect(await offlineDb.syncMeta.get('bodyMetric')).toBeUndefined()
   })
 
-  it('M-FS-01 回歸：101 筆相同 updated_at，第二頁第一次網路錯誤，重試後 101 筆全部存在、才推進游標', async () => {
+  it('101 筆相同 updated_at，第二頁第一次網路錯誤，重試後 101 筆全部存在、才推進游標', async () => {
     const sameUpdatedAt = '2026-08-01T00:00:00Z'
     const serverItems = Array.from({ length: 101 }, (_, i) =>
       syncItem({ client_uuid: `c-${i}`, id: i, updated_at: sameUpdatedAt }),
     )
     let failPage2Once = true
-    // API 替身真的依 since／page 篩選分頁，不能固定回傳預排頁面而掩蓋問題（見 M-FS-01 修復計畫 A1）。
+    // API 替身真的依 since／page 篩選分頁，不能固定回傳預排頁面而掩蓋問題。
     mocks.sync.mockImplementation(
       async ({
         since,
