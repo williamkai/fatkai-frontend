@@ -53,6 +53,13 @@ Every finding must cite a `file:line` the agent actually read.
 - Make minimal, targeted edits. Never rewrite an entire file for a task that only requires changing a few lines.
 - Run `npm run type-check` (`vue-tsc --build`, same as `build`) to verify types before finishing any task.
 
+## Branches, PRs and CI
+
+- Daily work: branch off `dev`, push, open a PR into `dev`. `.github/workflows/ci.yml` runs on PRs into `dev`/`main` and on pushes to `dev`/`main`: `npm run build` (includes type-check), `npx eslint .`, `npm run lint:cycles`, `npm run test:coverage`. Merge only on green.
+- Merging a PR never deploys. Pushing `main` is the production deploy (Cloudflare Pages builds and publishes immediately) and CI cannot stop it, so keep `dev` green and run the quality gate in `docs/agent-playbooks/release.md` before pushing `main`.
+- Tags and version bumps are made on the release commit during a release, never on a PR (a PR can only carry labels). The frontend tag does not trigger a deployment.
+- Coverage thresholds in `vitest.config.ts` may be raised but never lowered. Never skip, disable, or weaken a test to turn CI green. `npm run lint` uses `--fix`; CI runs `npx eslint .` without it.
+
 ## Type Safety
 
 - All props, emits, function parameters, and return values must have explicit TypeScript types.
