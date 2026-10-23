@@ -18,7 +18,7 @@ describe('goalProgress', () => {
     expect(daysUntil('2026-08-24')).toBe(-1)
   })
 
-  it('daysUntil 在負 UTC 偏移時區不會把今天算成昨天（M-LC-04 迴歸）', () => {
+  it('daysUntil 在負 UTC 偏移時區不會把今天算成昨天', () => {
     // UTC-5：本地 2026-08-25 10:00 換算成 UTC 是 2026-08-25 15:00，
     // 修復前的 bug 會用 new Date('2026-08-25') 解析成 UTC 午夜，
     // 再用本地時間 setHours(0,0,0,0) 歸零，結果被撥回 2026-08-24，導致誤判為已過期 1 天。

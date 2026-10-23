@@ -114,7 +114,7 @@ describe('GoalFormDialog', () => {
       goals: [goal],
     })
     const model = formModel(wrapper)
-    model.name = '  提高後目標  ' // L-013：送出前 trim
+    model.name = '  提高後目標  ' // 送出前 trim
     model.target_amount = '150000'
     const statusSelect = wrapper
       .findAllComponents(ElSelectStub)
@@ -136,7 +136,7 @@ describe('GoalFormDialog', () => {
     ])
   })
 
-  it('L-038：進行中的目標編輯時只能選「進行中／已封存」，沒有「已完成」選項', () => {
+  it('進行中的目標編輯時只能選「進行中／已封存」，沒有「已完成」選項', () => {
     const goal = createFinanceGoal({ id: 8, status: 'active' })
     const wrapper = mountDialog({
       editData: goal,
@@ -152,7 +152,7 @@ describe('GoalFormDialog', () => {
     expect(values).toEqual(['active', 'archived'])
   })
 
-  it('L-038：已完成的目標顯示「已完成（依帳戶餘額自動判定）」且不可手動選取', () => {
+  it('已完成的目標顯示「已完成（依帳戶餘額自動判定）」且不可手動選取', () => {
     const goal = createFinanceGoal({ id: 8, status: 'completed' })
     const wrapper = mountDialog({
       editData: goal,
@@ -168,7 +168,7 @@ describe('GoalFormDialog', () => {
     expect(completed?.attributes('data-disabled')).toBe('true')
   })
 
-  it('C-X03-1：名稱 100、備註 500 字上限（對齊後端 goal_schema）', () => {
+  it('名稱 100、備註 500 字上限（對齊後端 goal_schema）', () => {
     const wrapper = mountDialog()
 
     expectMaxLengthRule(wrapper, 'name', 100)

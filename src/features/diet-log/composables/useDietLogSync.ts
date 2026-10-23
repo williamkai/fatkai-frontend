@@ -71,7 +71,7 @@ export function useDietLogSync(): UseDietLogSyncReturn {
     try {
       await base.refreshDrafts()
     } catch (error) {
-      // 草稿已寫入本機：待同步清單刷新失敗不能讓呼叫端拿不到 UUID，否則批次 rollback 漏掉這筆孤兒草稿（L-088）
+      // 草稿已寫入本機：待同步清單刷新失敗不能讓呼叫端拿不到 UUID，否則批次 rollback 漏掉這筆孤兒草稿
       console.warn('[useDietLogSync] 草稿已儲存，但待同步清單刷新失敗', error)
     }
     return draft.clientUuid

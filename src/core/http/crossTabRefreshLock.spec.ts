@@ -22,7 +22,7 @@ function installFakeLocks(): { request: ReturnType<typeof vi.fn> } {
   return { request }
 }
 
-describe('crossTabRefreshLock（S6）', () => {
+describe('crossTabRefreshLock', () => {
   beforeEach(() => {
     localStorage.clear()
   })

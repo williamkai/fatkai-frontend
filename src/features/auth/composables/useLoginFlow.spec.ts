@@ -209,7 +209,7 @@ describe('useLoginFlow', () => {
     unmount()
   })
 
-  it('ensureLocalMirrorOwnership 完成前元件已卸載時，不再更新 auth store 或強制導頁（M-02 迴歸測試）', async () => {
+  it('ensureLocalMirrorOwnership 完成前元件已卸載時，不再更新 auth store 或強制導頁', async () => {
     const payload = createTokenPayload()
     mocks.login.mockResolvedValue(payload)
     const deferred = createDeferred<void>()
@@ -228,7 +228,7 @@ describe('useLoginFlow', () => {
     expect(mocks.redirectAfterAuthLogin).not.toHaveBeenCalled()
   })
 
-  it('L-078：API 已成功、等待 owner 交接（wipe）期間仍視為送出中，重複送出被忽略且按鈕維持 loading', async () => {
+  it('API 已成功、等待 owner 交接（wipe）期間仍視為送出中，重複送出被忽略且按鈕維持 loading', async () => {
     mocks.login.mockResolvedValue(createTokenPayload())
     const deferred = createDeferred<void>()
     mocks.ensureLocalMirrorOwnership.mockReturnValue(deferred.promise)
@@ -278,7 +278,7 @@ describe('useLoginFlow', () => {
     unmount()
   })
 
-  it('S8：換帳號時使用者取消清除本機資料：撤銷剛建立的 session、不更新 auth store 也不導頁，允許重試', async () => {
+  it('換帳號時使用者取消清除本機資料：撤銷剛建立的 session、不更新 auth store 也不導頁，允許重試', async () => {
     mocks.login.mockResolvedValue(createTokenPayload())
     mocks.ensureLocalMirrorOwnership.mockResolvedValueOnce('cancelled')
     const { state, unmount } = mountLoginFlow()

@@ -124,7 +124,7 @@ async function upgradeFallbackSeed(realCategories: FinanceCategoryMirrorRecord[]
     if (match) {
       await repointCategoryReferences(fallback.clientUuid, match.clientUuid)
       // 使用者在 fallback 父分類底下建立的子分類，父層一併改指向新的系統分類，否則升級後子分類會失去
-      // 父分類、顯示為頂層，回填時也會被建成 root（M-018）
+      // 父分類、顯示為頂層，回填時也會被建成 root
       await offlineDb.financeCategoryMirror
         .filter((child) => child.parentClientUuid === fallback.clientUuid)
         .modify({ parentClientUuid: match.clientUuid })
@@ -197,7 +197,7 @@ function nextSyncStatus(
   return existing.serverId == null ? 'pending_create' : 'pending_update'
 }
 
-/** 本機分類同一層已有相同名稱（M-025）：比照後端 uq_finance_category_user_root／user_child 的鍵
+/** 本機分類同一層已有相同名稱：比照後端 uq_finance_category_user_root／user_child 的鍵
  *  （父層、名稱、收支類型），避免之後回補或同步時才被後端 409 擋下。 */
 export class DuplicateLocalCategoryNameError extends Error {
   constructor(name: string) {
@@ -331,7 +331,7 @@ export const setStatus = tableHelpers.setStatus
 /**
  * Push 成功後：原地把這筆標成 synced，帶入伺服器權威值（含解析後的 parentServerId，清空
  * parentClientUuid），不刪除——鏡像要永久留著。以送出當下的草稿做 compare-and-set：等待 API 期間
- * 使用者又改名或刪除，只帶入 serverId，保留較新的本機內容，狀態回到待送出（M-013）。
+ * 使用者又改名或刪除，只帶入 serverId，保留較新的本機內容，狀態回到待送出。
  */
 export function markSyncedIfUnchanged(
   pushed: FinanceCategoryMirrorRecord,

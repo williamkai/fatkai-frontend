@@ -52,7 +52,7 @@ function mountSync(): Mounted {
   return { state: captured, unmount: () => wrapper.unmount() }
 }
 
-describe('useFinanceTransactionSync（薄封裝，接對 transactionRepository／pushAllPendingFinance／syncTransactionFromServer，L-OPS-03 迴歸測試）', () => {
+describe('useFinanceTransactionSync（薄封裝，接對 transactionRepository／pushAllPendingFinance／syncTransactionFromServer）', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     isLocalOnlyRef.value = false

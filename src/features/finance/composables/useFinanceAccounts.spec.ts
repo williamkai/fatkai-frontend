@@ -319,7 +319,7 @@ describe('useFinanceAccounts（已同步 + 本地優先讀取偏好開啟，例�
     unmount()
   })
 
-  it('已封存的帳戶不出現在畫面列表，對齊線上模式一般 list 端點的行為（M-08 迴歸測試）', async () => {
+  it('已封存的帳戶不出現在畫面列表，對齊線上模式一般 list 端點的行為', async () => {
     await offlineDb.financeAccountMirror.put(accountMirrorRow({ clientUuid: 'c-open' }))
     await offlineDb.financeAccountMirror.put(
       accountMirrorRow({ clientUuid: 'c-closed', name: '已封存帳戶', isClosed: true }),
@@ -366,7 +366,7 @@ describe('useFinanceAccounts（已同步 + 本地優先讀取偏好開啟，例�
     unmount()
   })
 
-  it('M-013：API 新增成功但本機鏡像寫入 reject：仍回傳成功並提示稍後同步，不讓使用者重送', async () => {
+  it('API 新增成功但本機鏡像寫入 reject：仍回傳成功並提示稍後同步，不讓使用者重送', async () => {
     mocks.create.mockResolvedValue({
       result: true,
       data: createFinanceAccount({ id: 9, client_uuid: 'server-created-2' }),
@@ -385,7 +385,7 @@ describe('useFinanceAccounts（已同步 + 本地優先讀取偏好開啟，例�
     unmount()
   })
 
-  describe('M-013／M-014：線上更新的延遲回應不可蓋掉較新的狀態，也不可讓已刪除的列復活', () => {
+  describe('線上更新的延遲回應不可蓋掉較新的狀態，也不可讓已刪除的列復活', () => {
     function deferredUpdate(): { resolve: (name: string) => void } {
       let resolveResponse: (value: unknown) => void = () => undefined
       mocks.update.mockReturnValueOnce(
@@ -453,7 +453,7 @@ describe('useFinanceAccounts（已同步 + 本地優先讀取偏好開啟，例�
     })
   })
 
-  describe('M-010：鏡像模式下的合成 id 必須全部換成伺服器 id 才能打 API', () => {
+  describe('鏡像模式下的合成 id 必須全部換成伺服器 id 才能打 API', () => {
     it('封存並轉移餘額：轉入帳戶的合成 id 也要換回伺服器 id', async () => {
       await offlineDb.financeAccountMirror.put(accountMirrorRow({ clientUuid: 'c-9', serverId: 9 }))
       await offlineDb.financeAccountMirror.put(
@@ -470,7 +470,7 @@ describe('useFinanceAccounts（已同步 + 本地優先讀取偏好開啟，例�
       unmount()
     })
 
-    it('L-085：鏡像模式關帳成功後立刻拉一次 Goal；拉取失敗不影響關帳結果', async () => {
+    it('鏡像模式關帳成功後立刻拉一次 Goal；拉取失敗不影響關帳結果', async () => {
       await offlineDb.financeAccountMirror.put(accountMirrorRow({ clientUuid: 'c-9', serverId: 9 }))
       mocks.close.mockResolvedValue({ result: true, data: null })
       const { state, unmount } = mountFinanceAccounts()
@@ -519,7 +519,7 @@ describe('useFinanceAccounts（已同步 + 本地優先讀取偏好開啟，例�
       unmount()
     })
 
-    it('M-015：分割成功後子帳寫入鏡像、父帳餘額更新，清單立即呈現父子階層', async () => {
+    it('分割成功後子帳寫入鏡像、父帳餘額更新，清單立即呈現父子階層', async () => {
       await offlineDb.financeAccountMirror.put(
         accountMirrorRow({ clientUuid: 'c-7', serverId: 7, currentBalance: 1000 }),
       )
@@ -566,7 +566,7 @@ describe('useFinanceAccounts（已同步 + 本地優先讀取偏好開啟，例�
       unmount()
     })
 
-    it('M-015：已封存的子帳不計入父帳的 children／family_balance，父帳回到葉子', async () => {
+    it('已封存的子帳不計入父帳的 children／family_balance，父帳回到葉子', async () => {
       await offlineDb.financeAccountMirror.put(
         accountMirrorRow({ clientUuid: 'c-7', serverId: 7, currentBalance: 500 }),
       )
@@ -645,7 +645,7 @@ describe('useFinanceAccounts（Local-Only 模式）', () => {
     useSyncSettingsStore().setSyncEnabled(SystemModuleCode.FINANCE, false)
   })
 
-  it('封存時若指定轉入帳戶，明確提示本機模式不支援，不悄悄跳過轉帳卻顯示成功（H-02 迴歸測試）', async () => {
+  it('封存時若指定轉入帳戶，明確提示本機模式不支援，不悄悄跳過轉帳卻顯示成功', async () => {
     await offlineDb.financeAccountMirror.put(
       accountMirrorRow({ clientUuid: 'c-1', serverId: null, syncStatus: 'pending_create' }),
     )
@@ -698,7 +698,7 @@ describe('useFinanceAccounts（Local-Only 模式）', () => {
     unmount()
   })
 
-  it('F-C04：Local-Only 新增帳戶拒絕負的初始餘額，不入庫', async () => {
+  it('Local-Only 新增帳戶拒絕負的初始餘額，不入庫', async () => {
     const { state, unmount } = mountFinanceAccounts([], true)
 
     await expect(
@@ -723,7 +723,7 @@ describe('useFinanceAccounts（Local-Only 模式）', () => {
     unmount()
   })
 
-  it('L-011：封存與連動移除目標同成同敗——目標清理失敗時帳戶也不會被封存', async () => {
+  it('封存與連動移除目標同成同敗——目標清理失敗時帳戶也不會被封存', async () => {
     await offlineDb.financeAccountMirror.put(
       accountMirrorRow({ clientUuid: 'c-1', serverId: null, syncStatus: 'pending_create' }),
     )

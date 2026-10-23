@@ -59,7 +59,7 @@ import type {
 
 /**
  * 批次推送結果：networkDown＝曾連不上伺服器而中止；undelivered＝被伺服器拒絕或被擋下（skip／blocked）
- * 而未送達的筆數。兩者都要回報給呼叫端，否則「全部同步成功」的提示會與實際狀態不符（M-008）。
+ * 而未送達的筆數。兩者都要回報給呼叫端，否則「全部同步成功」的提示會與實際狀態不符。
  */
 export interface FinancePushBatch {
   networkDown: boolean
@@ -310,7 +310,7 @@ export async function pushCategoryDraft(
       return 'ok'
     }
     if (isServerUnreachable(error)) return 'network-down'
-    // 建立撞到同層同名的既有分類（409）：本機草稿與伺服器分類是同一個分類，直接合併，不要卡成 blocked（M-025）
+    // 建立撞到同層同名的既有分類（409）：本機草稿與伺服器分類是同一個分類，直接合併，不要卡成 blocked
     if (
       error instanceof AppError &&
       error.status === 409 &&
@@ -332,7 +332,7 @@ export async function pushCategoryDraft(
     ) {
       // 403：權限不足；404（只會落在 pending_create，見上面的 update/delete 已提早處理）：
       // 參照的父分類已被其他裝置刪除；409：仍被交易/預算引用（刪除時）或名稱衝突（建立/更新時）——
-      // 都需要使用者手動處理，先標成 blocked 讓 retryBlocked 之後重試（見 M-09 code review）。
+      // 都需要使用者手動處理，先標成 blocked 讓 retryBlocked 之後重試。
       await setCategoryStatus(draft.clientUuid, 'blocked')
       return 'skip'
     }
@@ -351,7 +351,7 @@ export async function pushAllPendingCategories(): Promise<FinancePushBatch> {
 }
 
 /**
- * 建立分類撞到同層同名的 409 時，找出伺服器上的既有自訂分類並把本機草稿併入（M-025）。
+ * 建立分類撞到同層同名的 409 時，找出伺服器上的既有自訂分類並把本機草稿併入。
  * 後端 409 不帶既有分類 id，因此以名稱＋類型＋父層在分類清單中比對（與回填 backfillPush 相同的鍵）。
  * 找不到、父分類尚未同步或清單讀取失敗時回傳 false，由呼叫端維持原本的 blocked 處理。
  */
@@ -490,7 +490,7 @@ export async function pushBudgetDraft(
     if (error instanceof AppError && (error.status === 403 || error.status === 404)) {
       // 403：權限不足；404（只會落在 pending_create，見上面的 update/delete 已提早處理）：
       // items 參照的分類已被其他裝置刪除——都需要使用者手動處理，先標成 blocked 讓 retryBlocked
-      // 之後重試（見 M-09 code review）。
+      // 之後重試。
       await setBudgetStatus(draft.clientUuid, 'blocked')
       return 'skip'
     }
@@ -592,7 +592,7 @@ export async function pushGoalDraft(draft: FinanceGoalMirrorRecord): Promise<Goa
     ) {
       // 403：權限不足；404（只會落在 pending_create，見上面的 update/delete 已提早處理）：
       // 綁定的帳戶已被其他裝置刪除；409：綁定帳戶已有其他未封存目標——都需要使用者手動處理，
-      // 先標成 blocked 讓 retryBlocked 之後重試（見 M-09 code review）。
+      // 先標成 blocked 讓 retryBlocked 之後重試。
       await setGoalStatus(draft.clientUuid, 'blocked')
       return 'skip'
     }
@@ -709,7 +709,7 @@ export async function pushTransactionDraft(
       // 參照的帳戶／分類已被其他裝置刪除——`resolveAccountServerId`／`resolveCategoryServerId`
       // 只查本機鏡像，本機還沒拉到刪除前會回傳過期的 serverId，實際打 API 才會 404；
       // 409：交易涉及的帳戶已封存等業務衝突。都需要使用者手動處理（重新選擇），先標成 blocked
-      // 讓 retryBlocked 之後重試，不能無限靜默 skip 下去（見 M-09 code review）。
+      // 讓 retryBlocked 之後重試，不能無限靜默 skip 下去。
       await setTransactionStatus(draft.clientUuid, 'blocked')
       return 'skip'
     }
@@ -729,7 +729,7 @@ export async function pushAllPendingTransactions(): Promise<FinancePushBatch> {
  *  的 try 語意，這裡只是循序呼叫）。最後兩步反過來依賴：分類刪除要等引用它的預算／交易先刪掉，
  *  帳戶封存要等掛在它底下的交易先推上去。供 `syncOrchestrator.ts` 在 App 啟動／斷線恢復時呼叫，
  *  也供各頁「立即同步」與 `useFinanceAccessMode.ts::toggleSyncWithBackfill` 在切到同步、
- *  `backfillPushToServer()` 只處理全新紀錄後，補推已同步過但離線期間被改過/刪過的紀錄（見 M-FINANCE-03）。 */
+ *  `backfillPushToServer()` 只處理全新紀錄後，補推已同步過但離線期間被改過/刪過的紀錄。 */
 export async function pushAllPendingFinance(): Promise<FinancePushBatch & { notice?: string }> {
   const pushers = [
     pushAllPendingAccounts,
@@ -761,7 +761,7 @@ export async function pushAllPendingFinance(): Promise<FinancePushBatch & { noti
   return { networkDown: false, undelivered, notice: undeliveredNotice(undelivered) }
 }
 
-/** 有未送達的異動時，給手動同步／切換同步顯示的說明；沒有就不帶（M-008） */
+/** 有未送達的異動時，給手動同步／切換同步顯示的說明；沒有就不帶 */
 function undeliveredNotice(undelivered: number): string | undefined {
   return undelivered > 0
     ? `有 ${undelivered} 筆異動未能送達伺服器（被伺服器拒絕或被擋下），請到對應頁面查看待同步項目`

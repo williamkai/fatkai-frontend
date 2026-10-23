@@ -34,7 +34,7 @@ export function useAppBootstrapSync(): void {
       return undefined
     })
 
-  /** 本機有尚未同步的資料時要求持久儲存（S10）；失敗只記錄，不影響同步 */
+  /** 本機有尚未同步的資料時要求持久儲存；失敗只記錄，不影響同步 */
   const runPersistentStorageCheck = (): void => {
     if (!authStore.isLoggedIn) return
     void ensurePersistentStorageForLocalData().catch((error) => {

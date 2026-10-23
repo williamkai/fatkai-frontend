@@ -126,7 +126,7 @@ describe('useRegistrationFlow', () => {
   })
 
   it.each(['close', 'cancel'] as const)(
-    'L-054：說明 Dialog 以 %s（X／Esc／點遮罩）關閉時仍前往登入頁，不停在已送出的註冊表單',
+    '說明 Dialog 以 %s（X／Esc／點遮罩）關閉時仍前往登入頁，不停在已送出的註冊表單',
     async (reason) => {
       mocks.alert.mockRejectedValueOnce(reason)
       const state = useRegistrationFlow()

@@ -218,7 +218,7 @@ describe('LifeCalculatorView', () => {
     expect(wrapper.find('.overflow-x-auto').exists()).toBe(true)
   })
 
-  it('L-042：預計終點以本地年月日顯示（台灣時區不會因 UTC 轉換少一天）', async () => {
+  it('預計終點以本地年月日顯示（台灣時區不會因 UTC 轉換少一天）', async () => {
     // 1990-01-01 出生 + 預設男性 77 歲 → 預計終點 2067-01-01（本地午夜）
     vi.stubEnv('TZ', 'Asia/Taipei')
     try {
@@ -254,7 +254,7 @@ describe('LifeCalculatorView', () => {
     })
   })
 
-  it('S32：時間軸標記取自獨立的 markerGoals，清單被篩選成空也不會消失', async () => {
+  it('時間軸標記取自獨立的 markerGoals，清單被篩選成空也不會消失', async () => {
     goalsState.goals.value = []
     const wrapper = mountView()
     await nextTick()

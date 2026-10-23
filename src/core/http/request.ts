@@ -96,7 +96,7 @@ function shouldResetSessionOnAuthFailed(config: InternalAxiosRequestConfig): boo
  */
 class RequestHttp {
   private service: AxiosInstance
-  /** 攔截器側通道：無 response interceptor，避免 refresh 遞迴；沿用單例 timeout（M-R2-03） */
+  /** 攔截器側通道：無 response interceptor，避免 refresh 遞迴；沿用單例 timeout */
   private readonly authTransport: AxiosInstance
   private readonly baseURL: string
   private isRefreshing = false
@@ -136,7 +136,7 @@ class RequestHttp {
       try {
         await this.authTransport.post('/v1/auth/logout', {})
       } catch (error: unknown) {
-        // 與使用者主動 logout（M-R3-08 fail-closed）刻意不同：401/過期路徑優先離開受保護頁面，Redis 短暫故障時仍清前端。
+        // 與使用者主動 logout（fail-closed）刻意不同：401/過期路徑優先離開受保護頁面，Redis 短暫故障時仍清前端。
         console.warn('[request] 清除失效的伺服器 session 失敗，仍繼續清除前端 session', error)
       }
       if (this.authHandlers) {
@@ -198,7 +198,7 @@ class RequestHttp {
         this.isRefreshing = true
 
         try {
-          // 跨分頁互斥（S6）：其他分頁剛換證成功時回傳 null，Cookie 已是新的，直接重送原請求即可
+          // 跨分頁互斥：其他分頁剛換證成功時回傳 null，Cookie 已是新的，直接重送原請求即可
           const newData = await runWithCrossTabRefreshLock(() =>
             this.refreshUnlessAnotherTabJustDid(error.response?.status),
           )
@@ -252,8 +252,7 @@ class RequestHttp {
       // 重試過一次仍收到 AUTH_TOKEN_EXPIRED：極窄的邊界情境（例如 refresh 讀取 DB 到重試請求
       // 驗證的極短時間窗內，剛好被管理員異動同一使用者的權限），代表這次 refresh 換到的憑證
       // 立刻又失效了。比照 AUTH_FAILED 明確強制重新登入，不落到下面
-      // SILENT_CODES 的通用靜默處理，避免使用者卡在模糊的失敗畫面卻沒有導回登入頁的路徑
-      // （見 L-03 code review）。
+      // SILENT_CODES 的通用靜默處理，避免使用者卡在模糊的失敗畫面卻沒有導回登入頁的路徑。
       if (code === 'AUTH_TOKEN_EXPIRED' && config._retry) {
         await this.clearServerSessionAndReLogin()
         return Promise.reject(

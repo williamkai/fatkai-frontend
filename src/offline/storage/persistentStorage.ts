@@ -1,10 +1,10 @@
 /**
  * 持久儲存（navigator.storage.persist）：瀏覽器預設把 IndexedDB 視為「盡力而為」，裝置儲存空間吃緊時
  * 可以整批清掉。Local-Only 的財務資料「裝置是唯一副本」，被清掉就無法復原，所以在已安裝的 PWA 且
- * 本機有尚未同步的資料時主動要求持久儲存（S10）。
+ * 本機有尚未同步的資料時主動要求持久儲存。
  *
  * 這只能降低「被動消失」的機率：使用者手動清除網站資料、解除安裝 PWA、換機或遺失裝置仍會遺失，
- * 真正的保護是匯出備份（另列規劃，見 docs/code-review/optimization-backlog.md 的 S10-B）。
+ * 真正的保護是匯出備份（另列規劃）。
  */
 import { ref, type Ref } from 'vue'
 

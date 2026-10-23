@@ -9,7 +9,7 @@ import type { Table } from 'dexie'
  *
  * clientUuid 一律是 v4 UUID（前端 `crypto.randomUUID()`、後端 `uuid4`），前 48 bit 完全隨機，
  * 直接取作 id：1 萬筆資料撞號機率約五百萬分之一，且能反推回主鍵前綴走索引查詢（見 `findByLocalId`）。
- * 舊版 31-bit 字串雜湊已實際重現碰撞（NEW-ID-01），不再用於 UUID。
+ * 舊版 31-bit 字串雜湊已實際重現碰撞，不再用於 UUID。
  *
  * 原本只有 Finance 用（`features/finance/offline/localId.ts`），健身紀錄的動作庫是第二個使用者
  * 後搬到這裡共用。

@@ -43,7 +43,7 @@ describe('resolveCatalogScopeClientUuids', () => {
     )
   })
 
-  describe('L-075：creatorId 為 null 的已同步公開項目（系統內建、原建立者已刪除）屬公開集合，不是「我的」', () => {
+  describe('creatorId 為 null 的已同步公開項目（系統內建、原建立者已刪除）屬公開集合，不是「我的」', () => {
     const withSystemRow: CatalogScopeRecord[] = [
       ...records,
       {

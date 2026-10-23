@@ -103,7 +103,7 @@ describe('useNoteList', () => {
     })
   })
 
-  it('標籤篩選重設頁碼並帶入 tag 條件（L-CS-17）', async () => {
+  it('標籤篩選重設頁碼並帶入 tag 條件', async () => {
     const state = useNoteList()
     state.queryParams.page = 3
 
@@ -165,7 +165,7 @@ describe('useNoteList', () => {
     })
   })
 
-  it('L-051：標籤與目前查詢相同（Enter 後 blur）時不重複發請求', async () => {
+  it('標籤與目前查詢相同（Enter 後 blur）時不重複發請求', async () => {
     const state = useNoteList()
 
     state.handleTagFilter('讀書筆記') // Enter

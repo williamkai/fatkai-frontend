@@ -198,7 +198,7 @@ describe('useWorkoutHistorySelector', () => {
     })
   })
 
-  describe('模式在同一個元件實例存活期間翻轉（M02 迴歸測試）', () => {
+  describe('模式在同一個元件實例存活期間翻轉', () => {
     it('由線上翻轉為本地模式後，寫入 queryParams.keyword 要作用在本地清單，不能殘留在切換前的物件上', async () => {
       const localLog = createWorkoutLog({ title: '本機課表', start_time: '2024-01-01T00:00:00Z' })
       mocks.listMirrorRecords.mockResolvedValue([{ id: 'fake-mirror-record' }])

@@ -201,7 +201,7 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
   )
 
   // 自訂區間清單（非 week/month 卡片檢視）在畫面端分頁：logs 最多已載入 HISTORY_RANGE_MAX_ITEMS
-  // 筆到記憶體，一次全部渲染成 BaseCard 在手機上會卡頓，見 known-design 之外新增的 L02 修復。
+  // 筆到記憶體，一次全部渲染成 BaseCard 在手機上會卡頓。
   const customListPage = ref(1)
   const customPagedLogs = computed(() => {
     const start = (customListPage.value - 1) * CUSTOM_LOG_LIST_PAGE_SIZE
@@ -371,7 +371,7 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
   }
 
   const createLog = async (input: CreateWorkoutLogData): Promise<boolean> => {
-    // 同一次建立的線上送出、離線降級與使用者重試必須共用同一個 client_uuid（L-083、L-091）
+    // 同一次建立的線上送出、離線降級與使用者重試必須共用同一個 client_uuid
     const data: CreateWorkoutLogData = {
       ...input,
       client_uuid: input.client_uuid ?? crypto.randomUUID(),
@@ -401,7 +401,7 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
       ElMessage.success('訓練紀錄已儲存！💪')
       if (shouldUseLocalMirror.value) {
         // 伺服器已建立成功：本機鏡像寫入失敗不能回報成「儲存失敗」（使用者重送會重複建立），
-        // 改為提示本機尚未更新，下次同步會收斂（FE-36，比照 useDietLog）
+        // 改為提示本機尚未更新，下次同步會收斂（比照 useDietLog）
         try {
           await upsertFromServer(toMirrorRecord(response.data))
         } catch (mirrorError) {
@@ -488,7 +488,7 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
         updatePayload = { ...data, sets: resolvedSets }
       }
 
-      // 請求送出前領版本憑證：回應比使用者後續操作晚到時不會蓋掉較新的狀態（M-003、M-014）
+      // 請求送出前領版本憑證：回應比使用者後續操作晚到時不會蓋掉較新的狀態
       const mutation = shouldUseLocalMirror.value
         ? await beginOnlineMutation(mirrorTable, await resolveSessionClientUuid(id, clientUuid))
         : null
@@ -596,11 +596,11 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
   }
 
   // Manager 是共用、持續掛載的：每次開啟／關閉都算一個新的「場次世代」。送出等待期間若世代變了
-  // （使用者關閉並開了新場次），舊送出的結果不能關掉新場次的表單（M-006）
+  // （使用者關閉並開了新場次），舊送出的結果不能關掉新場次的表單
   let sessionGeneration = 0
-  // 「新增」表單每次開啟對應一個穩定的 client_uuid：送出失敗後按重試仍是同一筆，成功或重新開啟才換新（L-083）
+  // 「新增」表單每次開啟對應一個穩定的 client_uuid：送出失敗後按重試仍是同一筆，成功或重新開啟才換新
   let pendingCreateClientUuid: string | null = null
-  // 內容改變後必須換新 uuid，否則後端按舊 uuid 去重會吃掉修改（FE-37）
+  // 內容改變後必須換新 uuid，否則後端按舊 uuid 去重會吃掉修改
   let pendingCreatePayloadKey: string | null = null
   watch(
     isSessionManagerOpen,

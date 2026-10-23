@@ -36,7 +36,7 @@ import {
 } from './transactionRepository'
 
 /**
- * M-013：Finance 五個子資源的 localRevision。使用者意圖造成的本機寫入（建立／編輯／刪除／封存）各使版本 +1，
+ * Finance 五個子資源的 localRevision。使用者意圖造成的本機寫入（建立／編輯／刪除／封存）各使版本 +1，
  * 推送成功時以「送出當下的草稿」做 compare-and-set：版本已前進就只帶入 serverId，保留較新的本機內容。
  */
 describe('Finance localRevision compare-and-set', () => {

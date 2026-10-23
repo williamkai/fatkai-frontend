@@ -63,7 +63,7 @@ async function confirmReactivateAccounts(names: string[]): Promise<boolean> {
   }
 }
 
-/** 交易涉及的帳戶已封存（見 L-CS-04）：引導重新啟用相關帳戶，而非只顯示無法動作的錯誤。
+/** 交易涉及的帳戶已封存：引導重新啟用相關帳戶，而非只顯示無法動作的錯誤。
  *  讀本機鏡像時交易上的帳戶 id 是本機合成 id，`toServerId` 負責換回伺服器 id，`onReactivated`
  *  把重新啟用後的帳戶寫回本機鏡像。 */
 async function promptReactivateArchivedAccounts(
@@ -171,7 +171,7 @@ async function refreshAccountBalance(accountId: number): Promise<void> {
     const res = await financeAccountAPI.getById(accountId)
     if (res.result) {
       const account = toAccountMirrorRecord(res.data)
-      // 只更新餘額：整列覆蓋會把本機尚未推送的改名、信用卡設定等編輯蓋掉（M-013）；
+      // 只更新餘額：整列覆蓋會把本機尚未推送的改名、信用卡設定等編輯蓋掉；
       // 本機鏡像還沒有這個帳戶才整列寫入
       if (await getLocalAccount(account.clientUuid)) {
         await setLocalAccountBalance(account.clientUuid, account.currentBalance)
@@ -182,7 +182,7 @@ async function refreshAccountBalance(accountId: number): Promise<void> {
       throw new Error(res.message || '帳戶餘額查詢失敗')
     }
   } catch (error) {
-    // 交易本身已成功，不回報失敗；但餘額快照沒刷新要讓使用者知道，並立刻排一次帳戶 pull 修復（M-013）
+    // 交易本身已成功，不回報失敗；但餘額快照沒刷新要讓使用者知道，並立刻排一次帳戶 pull 修復
     console.warn('[useFinanceTransactions] 帳戶餘額刷新失敗，改以帳戶 pull 修復', error)
     ElMessage.warning('交易已儲存，但帳戶餘額尚未更新，稍後同步後會修正')
     void syncAccountFromServer().catch(() => undefined)
@@ -504,7 +504,7 @@ export function useFinanceTransactions(
       }
     }
 
-    // 請求送出前領版本憑證：回應比使用者後續操作晚到時不會蓋掉較新的狀態（M-013、M-014）
+    // 請求送出前領版本憑證：回應比使用者後續操作晚到時不會蓋掉較新的狀態
     const mutation = accessMode.shouldReadLocalMirror.value
       ? await beginOnlineMutation(
           transactionMirrorTable,

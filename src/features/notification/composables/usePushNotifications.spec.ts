@@ -145,7 +145,7 @@ describe('usePushNotifications', () => {
     unmount()
   })
 
-  it('不支援的瀏覽器：disable() 不得拋出例外或顯示任何錯誤提示（M-01 迴歸測試）', async () => {
+  it('不支援的瀏覽器：disable() 不得拋出例外或顯示任何錯誤提示', async () => {
     const { state, unmount } = mountUsePushNotifications()
     await flushPromises()
 
@@ -168,7 +168,7 @@ describe('usePushNotifications', () => {
     unmount()
   })
 
-  it('L-045：初始訂閱狀態查詢 reject 時被接住（unhandled rejection 會讓 vitest 失敗），記錄警告並維持未訂閱', async () => {
+  it('初始訂閱狀態查詢 reject 時被接住（unhandled rejection 會讓 vitest 失敗），記錄警告並維持未訂閱', async () => {
     const stub = stubPushSupport()
     stub.pushManager.getSubscription.mockRejectedValue(new Error('sw not ready'))
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
@@ -183,7 +183,7 @@ describe('usePushNotifications', () => {
     unmount()
   })
 
-  it('L-044：較早啟動的初始查詢較晚回來時，不覆蓋期間內 enable() 成功的最新狀態', async () => {
+  it('較早啟動的初始查詢較晚回來時，不覆蓋期間內 enable() 成功的最新狀態', async () => {
     const stub = stubPushSupport()
     let resolveInitial: (value: null) => void = () => undefined
     stub.pushManager.getSubscription.mockReturnValueOnce(

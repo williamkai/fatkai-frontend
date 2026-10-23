@@ -47,7 +47,7 @@ export function useWorkoutHistorySelector(
   const localLoading = ref(false)
   const localQueryParams = reactive<WorkoutLogQueryParams>({ page: 1, per_page: 10, keyword: '' })
 
-  // latest-wins：重疊 refresh 只讓最新一次寫入結果／loading（L-089）
+  // latest-wins：重疊 refresh 只讓最新一次寫入結果／loading
   let localRefreshGeneration = 0
   const refreshLocal = async (): Promise<void> => {
     const generation = ++localRefreshGeneration

@@ -25,7 +25,7 @@ export interface OfflineWorkoutSetInput {
 }
 
 /**
- * Session 連同其 sets 視為單一不可切分的同步單位（跟後端這次 Phase 1 補上冪等建立時的決策一致：
+ * Session 連同其 sets 視為單一不可切分的同步單位（跟後端這次補上冪等建立時的決策一致：
  * update_session 更新時整包刪除重建 sets，set 的 server id 本來就不穩定）。離線建立/編輯都是
  * 整包覆蓋 sets 陣列，不對單一組數做逐筆 diff 或獨立同步狀態。
  */

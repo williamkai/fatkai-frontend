@@ -245,7 +245,7 @@ describe('useAnalyticsWorkout', () => {
     unmount()
   })
 
-  it('metadata 與 dashboard 回 result:false 時清空並顯示錯誤（AN-OPT-01）', async () => {
+  it('metadata 與 dashboard 回 result:false 時清空並顯示錯誤', async () => {
     mocks.hasModule.mockReturnValue(false)
     mocks.getWorkoutFiltersMetadata.mockResolvedValueOnce({
       result: false,

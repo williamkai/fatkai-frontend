@@ -88,7 +88,7 @@ describe('body-metric pushQueue', () => {
       expect(stored?.targetCalories).toBe(2050)
     })
 
-    it('L-086：離線建立省略 height／activity_level 時，push 成功後套用後端繼承並回傳的權威值', async () => {
+    it('離線建立省略 height／activity_level 時，push 成功後套用後端繼承並回傳的權威值', async () => {
       mocks.create.mockResolvedValue({
         result: true,
         data: {
@@ -111,7 +111,7 @@ describe('body-metric pushQueue', () => {
       })
     })
 
-    it('M-003：推送 pending_create 期間使用者又編輯，成功回應只帶入 serverId，保留較新的本機內容待再送', async () => {
+    it('推送 pending_create 期間使用者又編輯，成功回應只帶入 serverId，保留較新的本機內容待再送', async () => {
       const draft = await createDraft(INPUT, null)
       mocks.create.mockImplementation(async () => {
         await updateDraft(draft.clientUuid, { ...INPUT, weight: 64 }, null) // 請求在途中的新編輯
@@ -127,7 +127,7 @@ describe('body-metric pushQueue', () => {
       })
     })
 
-    it('M-003：推送 pending_update 期間使用者刪除這筆，回應不把它標回 synced，刪除意圖保留', async () => {
+    it('推送 pending_update 期間使用者刪除這筆，回應不把它標回 synced，刪除意圖保留', async () => {
       const synced = syncedRow({ clientUuid: 'c-upd', serverId: 20, localRevision: 2 })
       await offlineDb.bodyMetricMirror.put({ ...synced, syncStatus: 'pending_update' })
       const draft = (await offlineDb.bodyMetricMirror.get('c-upd'))!
@@ -141,7 +141,7 @@ describe('body-metric pushQueue', () => {
       expect((await offlineDb.bodyMetricMirror.get('c-upd'))?.syncStatus).toBe('pending_delete')
     })
 
-    it('M-003：推送 pending_create 期間使用者刪除這筆從未同步的草稿，補刪伺服器剛建立的孤兒紀錄', async () => {
+    it('推送 pending_create 期間使用者刪除這筆從未同步的草稿，補刪伺服器剛建立的孤兒紀錄', async () => {
       const draft = await createDraft(INPUT, null)
       mocks.create.mockImplementation(async () => {
         await deleteDraft(draft.clientUuid)
@@ -225,7 +225,7 @@ describe('body-metric pushQueue', () => {
       )
     })
 
-    it('pending_delete 收到 2xx＋result:false：不刪本機紀錄，保留刪除意圖並回傳 skip（X-OPT-01）', async () => {
+    it('pending_delete 收到 2xx＋result:false：不刪本機紀錄，保留刪除意圖並回傳 skip', async () => {
       const row = syncedRow({ clientUuid: 'c-del-invalid', syncStatus: 'pending_delete' })
       await offlineDb.bodyMetricMirror.put(row)
       mocks.delete.mockResolvedValueOnce({ result: false, message: '後端拒絕刪除', data: null })
@@ -236,7 +236,7 @@ describe('body-metric pushQueue', () => {
       )
     })
 
-    it('L-010：503 MODULE_UNAVAILABLE（模組維護中）不是斷線：草稿保持 pending 並往外拋，不回傳 network-down', async () => {
+    it('503 MODULE_UNAVAILABLE（模組維護中）不是斷線：草稿保持 pending 並往外拋，不回傳 network-down', async () => {
       const error = new AppError({
         message: '此模組維護中，請稍後再試',
         code: 'MODULE_UNAVAILABLE',
@@ -322,7 +322,7 @@ describe('body-metric pushQueue', () => {
       expect((await offlineDb.bodyMetricMirror.get(valid.clientUuid))?.syncStatus).toBe('synced')
     })
 
-    it('F-C06：單筆未預期錯誤不擋後面的草稿，該筆維持 pending，迴圈結束後丟出第一個錯誤', async () => {
+    it('單筆未預期錯誤不擋後面的草稿，該筆維持 pending，迴圈結束後丟出第一個錯誤', async () => {
       const failing = await createDraft({ ...INPUT, recordDate: '2026-07-27' }, null)
       const later = await createDraft({ ...INPUT, recordDate: '2026-07-28' }, null)
       const boom = new AppError({

@@ -74,7 +74,7 @@ describe('RegisterView', () => {
     expect(wrapper.get(`#${id}`).attributes('name')).toBe(name)
   })
 
-  it('S3：註冊頁不再有密碼欄位（密碼於驗證信連結頁由本人設定）', () => {
+  it('註冊頁不再有密碼欄位（密碼於驗證信連結頁由本人設定）', () => {
     const wrapper = mountView(createRegistrationState())
 
     expect(wrapper.find('input[type="password"]').exists()).toBe(false)

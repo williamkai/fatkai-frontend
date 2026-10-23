@@ -114,7 +114,7 @@ describe('workout-log mirrorRepository', () => {
     await expect(deleteDraft('missing')).resolves.toBe(false)
   })
 
-  it('M-003：建立、編輯、刪除各使 localRevision +1；推送期間又被編輯時只帶入 serverId，保留較新的 sets', async () => {
+  it('建立、編輯、刪除各使 localRevision +1；推送期間又被編輯時只帶入 serverId，保留較新的 sets', async () => {
     const draft = await createDraft(INPUT)
     expect(draft.localRevision).toBe(1)
     const edited = await updateDraft(draft.clientUuid, { ...INPUT, title: '推送中的新標題' })

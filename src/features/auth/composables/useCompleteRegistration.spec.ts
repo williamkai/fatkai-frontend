@@ -65,7 +65,7 @@ function outcome(result: CompleteRegistrationResult): void {
   mocks.completeRegistration.mockResolvedValueOnce(result)
 }
 
-describe('useCompleteRegistration（S3：驗證信連結頁設定密碼）', () => {
+describe('useCompleteRegistration（驗證信連結頁設定密碼）', () => {
   beforeEach(() => {
     vi.useFakeTimers()
     vi.clearAllMocks()

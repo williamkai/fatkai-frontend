@@ -133,7 +133,7 @@ describe('handleError', () => {
     expect(warnSpy).not.toHaveBeenCalled()
   })
 
-  it('C2：FINANCE_ACCOUNT_ARCHIVED 不跳全域 toast（由 composable 以確認對話框引導重新啟用）', () => {
+  it('FINANCE_ACCOUNT_ARCHIVED 不跳全域 toast（由 composable 以確認對話框引導重新啟用）', () => {
     expect(handleError(createAxiosError('FINANCE_ACCOUNT_ARCHIVED', '帳戶已封存', 409))).toBe(false)
 
     expect(mocks.error).not.toHaveBeenCalled()

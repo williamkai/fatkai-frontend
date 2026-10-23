@@ -17,7 +17,7 @@ vi.mock('element-plus', () => ({
   ElMessageBox: { confirm: mocks.confirm },
 }))
 
-describe('accountSwitchGuard（S8）', () => {
+describe('accountSwitchGuard', () => {
   beforeEach(() => {
     vi.clearAllMocks()
   })
@@ -70,7 +70,7 @@ describe('accountSwitchGuard（S8）', () => {
       expect(mocks.info).not.toHaveBeenCalled()
     })
 
-    it('請求 reject（網路／5xx）：不拋出，回傳 false 並顯示失敗訊息（F-C07）', async () => {
+    it('請求 reject（網路／5xx）：不拋出，回傳 false 並顯示失敗訊息', async () => {
       mocks.logout.mockRejectedValue(
         new AppError({ message: '伺服器忙碌', code: 'UNKNOWN', status: 500, handled: false }),
       )

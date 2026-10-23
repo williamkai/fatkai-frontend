@@ -340,7 +340,7 @@ describe('useFinanceBudgets（已同步 + 本地優先讀取偏好開啟，例�
     unmount()
   })
 
-  it('pending_delete 的預算（已同步過但還沒真的推送刪除）不會出現在清單中（M-FINANCE-01 迴歸測試）', async () => {
+  it('pending_delete 的預算（已同步過但還沒真的推送刪除）不會出現在清單中', async () => {
     await offlineDb.financeBudgetMirror.put(budgetMirrorRow())
     await offlineDb.financeBudgetMirror.put(
       budgetMirrorRow({ clientUuid: 'b-deleted', syncStatus: 'pending_delete' }),
@@ -408,7 +408,7 @@ describe('useFinanceBudgets（已同步 + 本地優先讀取偏好開啟，例�
     unmount()
   })
 
-  it('M-009：新增預算時分類尚未同步（無伺服器 id）：不打 API 並提示', async () => {
+  it('新增預算時分類尚未同步（無伺服器 id）：不打 API 並提示', async () => {
     await offlineDb.financeCategoryMirror.put(
       categoryMirrorRow({ clientUuid: 'cat-new', serverId: null, syncStatus: 'pending_create' }),
     )
@@ -423,7 +423,7 @@ describe('useFinanceBudgets（已同步 + 本地優先讀取偏好開啟，例�
     unmount()
   })
 
-  it('M-009：更新預算明細時同樣把合成分類 id 換成伺服器 id', async () => {
+  it('更新預算明細時同樣把合成分類 id 換成伺服器 id', async () => {
     await offlineDb.financeBudgetMirror.put(budgetMirrorRow({ clientUuid: 'b-9', serverId: 9 }))
     mocks.update.mockResolvedValue({
       result: true,

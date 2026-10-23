@@ -106,7 +106,7 @@ describe('useFinanceCategoryPageFlow', () => {
     expect(state.isSubmitting.value).toBe(false)
   })
 
-  it('L-097：提交後刷新期間另開編輯，舊提交收尾不關閉、不清掉新的 editor', async () => {
+  it('提交後刷新期間另開編輯，舊提交收尾不關閉、不清掉新的 editor', async () => {
     const refresh = createDeferred<undefined>()
     mocks.fetchCategories.mockReturnValue(refresh.promise)
     const target = createFinanceCategory({ id: 5, name: '早餐' })

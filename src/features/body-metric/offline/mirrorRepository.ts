@@ -102,7 +102,7 @@ export const setDraftStatus = tableHelpers.setStatus
 
 export type BodyMetricServerValues = {
   serverId: number
-  /** 後端會繼承舊紀錄的 height／activity_level 並重算快照，回應的量測欄位才是權威值（L-086） */
+  /** 後端會繼承舊紀錄的 height／activity_level 並重算快照，回應的量測欄位才是權威值 */
   weight: number
   height: number | null
   bodyFat: number | null
@@ -116,7 +116,7 @@ export type BodyMetricServerValues = {
 
 /**
  * Push 成功後：原地把這筆標成 synced，帶入伺服器權威值，不刪除——鏡像要永久留著。
- * 以送出當下的草稿做 compare-and-set（M-003）：等待 API 期間使用者又編輯或刪除，只帶入 serverId，
+ * 以送出當下的草稿做 compare-and-set：等待 API 期間使用者又編輯或刪除，只帶入 serverId，
  * 保留較新的本機內容與 pending 狀態（刪除意圖維持 pending_delete），下一輪再送。
  */
 export function markSyncedIfUnchanged(

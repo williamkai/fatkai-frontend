@@ -17,7 +17,7 @@ describe('ChatRoomPasswordDialog', () => {
     expect(wrapper.emitted('submit')).toBeUndefined()
   })
 
-  it('S17：進房不套用新密碼的最短長度——既有房間可能仍是 4 字元的舊密碼，輸入後要能送出', async () => {
+  it('進房不套用新密碼的最短長度——既有房間可能仍是 4 字元的舊密碼，輸入後要能送出', async () => {
     const wrapper = mountDialog()
     await wrapper.get('input').setValue('1234')
     await wrapper.get('[data-test="confirm"]').trigger('click')

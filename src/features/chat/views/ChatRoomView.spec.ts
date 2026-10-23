@@ -376,7 +376,7 @@ describe('ChatRoomView', () => {
     expect(state.loadMoreMembers).toHaveBeenCalledTimes(1)
   })
 
-  it('L-060：isRoomMissing 變 true 時導回聊天室列表', async () => {
+  it('isRoomMissing 變 true 時導回聊天室列表', async () => {
     const state = createRoomState()
     mocks.useChatRoom.mockReturnValue(state)
     mountView()
@@ -462,7 +462,7 @@ describe('ChatRoomView', () => {
     expect(mocks.sendMessage).toHaveBeenCalledWith('新訊息', expect.any(Function))
   })
 
-  it('S36：送出被拒絕時，房間頁把內容還原到輸入框；sendMessage 的回傳值決定輸入框是否清空', async () => {
+  it('送出被拒絕時，房間頁把內容還原到輸入框；sendMessage 的回傳值決定輸入框是否清空', async () => {
     mocks.sendMessage.mockImplementationOnce((content: string, onFailed: (c: string) => void) => {
       onFailed(content)
       return true

@@ -11947,7 +11947,7 @@ export interface components {
             /**
              * Created At
              * Format: date-time
-             * @description 筆記建立時間；審核佇列依此排序，駁回後重新申請不會更新（L-049）
+             * @description 筆記建立時間；審核佇列依此排序，駁回後重新申請不會更新
              */
             created_at: string;
             /**
@@ -15069,7 +15069,7 @@ export interface components {
         };
         /**
          * PushSubscriptionDelete
-         * @description [取消訂閱請求] 以 endpoint 指定要移除的訂閱；放在 body 而非 URL，避免寫入 access log（L-065）
+         * @description [取消訂閱請求] 以 endpoint 指定要移除的訂閱；放在 body 而非 URL，避免寫入 access log
          */
         PushSubscriptionDelete: {
             /**

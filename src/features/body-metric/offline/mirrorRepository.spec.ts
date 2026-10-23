@@ -119,7 +119,7 @@ describe('mirrorRepository', () => {
     expect(stored?.syncStatus).toBe('pending_delete')
   })
 
-  it('M-003：建立、編輯、刪除各使 localRevision +1；推送期間又被編輯時 markSyncedIfUnchanged 只帶入 serverId', async () => {
+  it('建立、編輯、刪除各使 localRevision +1；推送期間又被編輯時 markSyncedIfUnchanged 只帶入 serverId', async () => {
     const draft = await createDraft(INPUT, PROFILE)
     expect(draft.localRevision).toBe(1)
 

@@ -79,7 +79,7 @@ describe('ExerciseListToolbar', () => {
     expect(wrapper.emitted('search')).toHaveLength(1)
   })
 
-  it('L-005：清除按鈕同一個手勢先後觸發 update:keyword 與 search，只搜尋一次', async () => {
+  it('清除按鈕同一個手勢先後觸發 update:keyword 與 search，只搜尋一次', async () => {
     const wrapper = mountToolbar({ keyword: '深蹲' })
     const toolbar = wrapper.findComponent(BaseListToolbarStub)
 

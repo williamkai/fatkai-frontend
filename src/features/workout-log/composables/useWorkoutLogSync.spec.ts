@@ -183,7 +183,7 @@ describe('useWorkoutLogSync', () => {
     mocks.resolveExerciseServerId.mockResolvedValue(30)
   })
 
-  it('L-091：帶同一個 clientUuid 重送 createOffline 只會有一筆草稿', async () => {
+  it('帶同一個 clientUuid 重送 createOffline 只會有一筆草稿', async () => {
     const { state, unmount } = mountSync()
     await flushPromises()
 
@@ -306,7 +306,7 @@ describe('useWorkoutLogSync', () => {
     unmount()
   })
 
-  it('M-029：撤權後即使同步偏好仍開啟，手動同步也不推送本機草稿、不拉取', async () => {
+  it('撤權後即使同步偏好仍開啟，手動同步也不推送本機草稿、不拉取', async () => {
     const { state, unmount } = mountSync()
     await flushPromises()
     await state.createOffline(INPUT_CASE_A)
@@ -321,7 +321,7 @@ describe('useWorkoutLogSync', () => {
     unmount()
   })
 
-  it('L-073：已同步紀錄的刪除被 403 擋下後，retryBlocked 仍重送刪除，不能轉成更新', async () => {
+  it('已同步紀錄的刪除被 403 擋下後，retryBlocked 仍重送刪除，不能轉成更新', async () => {
     mocks.delete.mockRejectedValueOnce(
       new AppError({ message: '權限不足', code: 'AUTH_ACCESS_DENIED', status: 403, handled: true }),
     )

@@ -124,7 +124,7 @@ describe('useCatalogLocalFirstCreate', () => {
     expect(deps.updateImageUrl).toHaveBeenCalledWith('uuid-new', 'https://cdn.example/a.png')
   })
 
-  it('L-077：圖片已上傳成功但本機鏡像更新失敗：建立仍回傳 true，不拋出，提示並記錄警告', async () => {
+  it('圖片已上傳成功但本機鏡像更新失敗：建立仍回傳 true，不拋出，提示並記錄警告', async () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     const { state, deps } = setup()
     deps.updateImageUrl.mockRejectedValueOnce(new Error('QuotaExceededError'))

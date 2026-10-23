@@ -27,7 +27,7 @@ async function typeAndSubmit(
 }
 
 describe('CommentForm', () => {
-  it('送出成功時清空輸入框（M-02／L-02 迴歸測試）', async () => {
+  it('送出成功時清空輸入框', async () => {
     const onSubmit = vi.fn().mockResolvedValue(true)
     const wrapper = mountForm(onSubmit)
 
@@ -38,7 +38,7 @@ describe('CommentForm', () => {
     expect((wrapper.find('textarea').element as HTMLTextAreaElement).value).toBe('')
   })
 
-  it('送出失敗時保留使用者剛打的內容，不強迫重打（L-02 迴歸測試）', async () => {
+  it('送出失敗時保留使用者剛打的內容，不強迫重打', async () => {
     const onSubmit = vi.fn().mockResolvedValue(false)
     const wrapper = mountForm(onSubmit)
 

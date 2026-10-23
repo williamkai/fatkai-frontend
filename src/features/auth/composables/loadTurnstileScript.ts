@@ -1,6 +1,6 @@
 /**
  * 僅載入一次 Cloudflare Turnstile api.js，供多個頁面共用。
- * 載入失敗時移除 DOM 中的 script，讓下次呼叫能真正重試（M-R2-02）。
+ * 載入失敗時移除 DOM 中的 script，讓下次呼叫能真正重試。
  */
 const SCRIPT_SRC = 'https://challenges.cloudflare.com/turnstile/v0/api.js'
 const LOAD_STATE_ATTR = 'data-turnstile-load-state'

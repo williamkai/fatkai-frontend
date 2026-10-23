@@ -152,7 +152,7 @@ describe('useAnalyticsDiet', () => {
     )
   })
 
-  it('API 回 result:false 時清掉舊資料並顯示錯誤，不默默沿用上一次結果（AN-OPT-01）', async () => {
+  it('API 回 result:false 時清掉舊資料並顯示錯誤，不默默沿用上一次結果', async () => {
     const state = useAnalyticsDiet()
     await state.fetchData()
     mocks.getDietAnalytics.mockResolvedValueOnce({ result: false, message: '後端拒絕', data: null })

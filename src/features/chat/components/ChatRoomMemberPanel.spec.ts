@@ -159,7 +159,7 @@ describe('ChatRoomMemberPanel', () => {
     expect(loadMore?.attributes('disabled')).toBeDefined()
   })
 
-  it('L-035：成員標題按鈕輸出 aria-expanded 並以 aria-controls 關聯成員區', async () => {
+  it('成員標題按鈕輸出 aria-expanded 並以 aria-controls 關聯成員區', async () => {
     const wrapper = mountPanel({ members: [createChatRoomMember({ display_name: '小明' })] })
     const toggle = wrapper.get('button')
 

@@ -61,7 +61,7 @@ describe('useLocalMirrorLiveQuery', () => {
     wrapper.unmount()
   })
 
-  it('頁面開著時從線上切到本機，會補上訂閱而不是停在空陣列（X-OPT-02）', async () => {
+  it('頁面開著時從線上切到本機，會補上訂閱而不是停在空陣列', async () => {
     await offlineDb.bodyMetricMirror.put(row('a'))
     const enabled = ref(false)
     const { records, onSubscribe, wrapper } = mountQuery(enabled)
@@ -91,7 +91,7 @@ describe('useLocalMirrorLiveQuery', () => {
     wrapper.unmount()
   })
 
-  it('L-011：本機讀取 reject 時顯示提示並暴露 error 狀態，retry 後恢復讀取', async () => {
+  it('本機讀取 reject 時顯示提示並暴露 error 狀態，retry 後恢復讀取', async () => {
     const warn = vi.spyOn(console, 'error').mockImplementation(() => undefined)
     const records = ref<BodyMetricMirrorRecord[]>([])
     let failNext = true

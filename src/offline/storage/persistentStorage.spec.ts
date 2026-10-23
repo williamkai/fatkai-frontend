@@ -16,7 +16,7 @@ function stubStorage(storage: Partial<FakeStorage> | undefined): void {
   vi.stubGlobal('navigator', { storage })
 }
 
-describe('persistentStorage（S10）', () => {
+describe('persistentStorage', () => {
   beforeEach(() => {
     resetPersistentStorageStatusForTest()
   })

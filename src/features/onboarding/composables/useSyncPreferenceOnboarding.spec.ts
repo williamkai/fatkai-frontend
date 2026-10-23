@@ -116,7 +116,7 @@ describe('useSyncPreferenceOnboarding', () => {
     expect(results[3]?.value.setSyncEnabled).toHaveBeenCalledWith(true)
   })
 
-  it('M-002：完成設定後的初次同步檢查失敗時提示使用者（會自動重試，也可手動同步），仍導向 home', async () => {
+  it('完成設定後的初次同步檢查失敗時提示使用者（會自動重試，也可手動同步），仍導向 home', async () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     mocks.checkAndSyncAllModules.mockRejectedValueOnce(new Error('sync status unavailable'))
     const { finish } = mountComposable()

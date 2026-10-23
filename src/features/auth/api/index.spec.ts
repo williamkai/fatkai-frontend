@@ -47,7 +47,7 @@ describe('authAPI', () => {
     })
   })
 
-  it('register 只傳送帳號、信箱與人機驗證資料（不含密碼，S3）', () => {
+  it('register 只傳送帳號、信箱與人機驗證資料（不含密碼）', () => {
     const payload: RegisterData = {
       username: 'william',
       email: 'william@example.com',

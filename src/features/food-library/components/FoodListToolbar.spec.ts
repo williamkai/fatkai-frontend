@@ -57,7 +57,7 @@ describe('FoodListToolbar', () => {
     expect(wrapper.emitted('search')).toHaveLength(1)
   })
 
-  it('L-056：排序方向按鈕有名稱，並隨方向切換反映目前排序', async () => {
+  it('排序方向按鈕有名稱，並隨方向切換反映目前排序', async () => {
     const wrapper = mountToolbar()
     const button = wrapper.get('button')
 

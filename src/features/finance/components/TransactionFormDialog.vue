@@ -277,7 +277,7 @@ function populateFromEditData(newVal: typeof props.editData): void {
 watch(() => props.editData, populateFromEditData, { immediate: true })
 
 // 每次從關閉轉為開啟都依目前 editData 重建表單：列表沒換物件時（重開同一筆）editData watcher 不會觸發，
-// 上次取消的未送出修改會殘留（L-014）
+// 上次取消的未送出修改會殘留
 watch(
   () => props.modelValue,
   (open) => {
@@ -308,7 +308,7 @@ const handleSubmit = async () => {
         description: formData.description,
         note: formData.note,
       }
-      // 時間欄位沒改就不送，避免把原本含秒的時間截斷成整分鐘（L-084）
+      // 時間欄位沒改就不送，避免把原本含秒的時間截斷成整分鐘
       if (formData.transaction_at !== toLocalDateTimeInput(props.editData.transaction_at)) {
         updatePayload.transaction_at = transactionAtUtc
       }

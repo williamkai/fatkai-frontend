@@ -19,7 +19,7 @@ describe('diet-log nutrition', () => {
     expect(previewLoggedCalories(123.45, 1.235)).toBe(153.1)
   })
 
-  it('S31：購物籃預覽半位乘法邊界採精確十進位結果', () => {
+  it('購物籃預覽半位乘法邊界採精確十進位結果', () => {
     expect(previewLoggedCalories(1.1, 1.5)).toBe(1.7)
   })
 

@@ -59,7 +59,7 @@ describe('BasePagination', () => {
 
     expect(wrapper.emitted('update:currentPage')?.[0]).toEqual([3])
     expect(wrapper.emitted('change')?.[0]).toEqual([3])
-    // N12：主題色改以單一 CSS 變數指向 tokens.css 的 --accent-<theme>，不再依主題各掛一個 class
+    // 主題色改以單一 CSS 變數指向 tokens.css 的 --accent-<theme>，不再依主題各掛一個 class
     expect(wrapper.get('button').attributes('style')).toContain(
       '--pagination-active: var(--accent-green)',
     )
@@ -67,7 +67,7 @@ describe('BasePagination', () => {
   })
 
   it.each(['indigo', 'orange', 'blue', 'green'] as const)(
-    'N12：theme=%s 對應 --accent-%s token（預設為 indigo）',
+    'theme=%s 對應 --accent-%s token（預設為 indigo）',
     (theme) => {
       const wrapper = mount(BasePagination, {
         props: { total: 30, pageSize: 12, currentPage: 1, theme },
@@ -78,7 +78,7 @@ describe('BasePagination', () => {
     },
   )
 
-  it('N12：未指定 theme 時使用 indigo', () => {
+  it('未指定 theme 時使用 indigo', () => {
     const wrapper = mount(BasePagination, {
       props: { total: 30, pageSize: 12, currentPage: 1 },
       global: { stubs: { ElPagination: PaginationStub } },

@@ -171,7 +171,7 @@ describe('useAdminFile', () => {
     unmount()
   })
 
-  it('L-027：孤兒清理有 failed_files 時顯示需人工清理的警告', async () => {
+  it('孤兒清理有 failed_files 時顯示需人工清理的警告', async () => {
     mocks.purgeOrphans.mockResolvedValue({
       data: { deleted_count: 3, failed_files: ['/uploads/a.png', '/uploads/b.png'] },
       result: true,
@@ -185,7 +185,7 @@ describe('useAdminFile', () => {
     unmount()
   })
 
-  it('L-027：failed_files 為空時不顯示警告', async () => {
+  it('failed_files 為空時不顯示警告', async () => {
     mocks.purgeOrphans.mockResolvedValue({
       data: { deleted_count: 3, failed_files: [] },
       result: true,

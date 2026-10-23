@@ -96,7 +96,7 @@ export function usePersonLifeStats(
     }
   })
 
-  // 拆成原始值 computed：每分鐘 stats 重算時，只要格數沒變就不會重建上千個格子物件（N39）
+  // 拆成原始值 computed：每分鐘 stats 重算時，只要格數沒變就不會重建上千個格子物件
   const totalUnits = computed(() => stats.value?.totalUnits ?? 0)
   const unitsLived = computed(() => stats.value?.unitsLived ?? 0)
   const unitCells = computed<UnitCell[]>(() =>

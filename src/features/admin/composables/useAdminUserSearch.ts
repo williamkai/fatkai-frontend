@@ -21,7 +21,7 @@ export function useAdminUserSearch(): UseAdminUserSearchReturn {
   const isSelectingAll = ref(false)
 
   // latest-wins：Element Plus remote method 每次輸入都會呼叫，較早的請求較晚回應時不能覆蓋較新的
-  // 選項、也不能提早結束 loading（M-024）。selectAllUsers 與搜尋共用同一個世代，以最後啟動者為準。
+  // 選項、也不能提早結束 loading。selectAllUsers 與搜尋共用同一個世代，以最後啟動者為準。
   let requestGeneration = 0
 
   const searchUsers = async (keyword: string): Promise<void> => {

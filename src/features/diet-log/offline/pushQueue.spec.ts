@@ -90,7 +90,7 @@ describe('diet-log pushQueue', () => {
       expect(stored?.serverId).toBe(1)
     })
 
-    it('M-003：推送 pending_create 期間使用者又改份數，成功回應只帶入身分欄位，保留較新的份數待再送', async () => {
+    it('推送 pending_create 期間使用者又改份數，成功回應只帶入身分欄位，保留較新的份數待再送', async () => {
       const draft = await createDraft(INPUT)
       mocks.create.mockImplementation(async () => {
         await updateDraft(draft.clientUuid, {
@@ -110,7 +110,7 @@ describe('diet-log pushQueue', () => {
       })
     })
 
-    it('M-003：推送 pending_create 期間使用者刪除這筆從未同步的草稿，補刪伺服器剛建立的孤兒紀錄', async () => {
+    it('推送 pending_create 期間使用者刪除這筆從未同步的草稿，補刪伺服器剛建立的孤兒紀錄', async () => {
       const draft = await createDraft(INPUT)
       mocks.create.mockImplementation(async () => {
         await deleteDraft(draft.clientUuid)
@@ -145,7 +145,7 @@ describe('diet-log pushQueue', () => {
       expect(mocks.create).not.toHaveBeenCalled()
     })
 
-    it('FE-L-SYNC-02：案例 B 補推食物時連不上伺服器，回傳 network-down 讓整批中止', async () => {
+    it('案例 B 補推食物時連不上伺服器，回傳 network-down 讓整批中止', async () => {
       mocks.resolveFoodServerId.mockRejectedValue(
         new AppError({ message: '無法連線到伺服器', code: 'UNKNOWN', status: 0, handled: true }),
       )
@@ -204,7 +204,7 @@ describe('diet-log pushQueue', () => {
       )
     })
 
-    it('pending_delete 收到 2xx＋result:false：不刪本機紀錄，保留刪除意圖並回傳 skip（X-OPT-01）', async () => {
+    it('pending_delete 收到 2xx＋result:false：不刪本機紀錄，保留刪除意圖並回傳 skip', async () => {
       const draft = syncedRow({ clientUuid: 'c-delete-invalid', syncStatus: 'pending_delete' })
       await offlineDb.dietLogMirror.put(draft)
       mocks.delete.mockResolvedValueOnce({ result: false, message: '後端拒絕刪除', data: null })
@@ -226,7 +226,7 @@ describe('diet-log pushQueue', () => {
       expect(await offlineDb.dietLogMirror.get('c-del')).toBeUndefined()
     })
 
-    it('L-010：503 MODULE_UNAVAILABLE（模組維護中）不是斷線：草稿保持 pending 並往外拋，不回傳 network-down', async () => {
+    it('503 MODULE_UNAVAILABLE（模組維護中）不是斷線：草稿保持 pending 並往外拋，不回傳 network-down', async () => {
       const error = new AppError({
         message: '此模組維護中，請稍後再試',
         code: 'MODULE_UNAVAILABLE',

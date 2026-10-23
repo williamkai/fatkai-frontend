@@ -137,7 +137,7 @@ describe('AdminFileView', () => {
     expect(mocks.deleteFile).toHaveBeenCalledWith(file)
   })
 
-  it('L-059：檔名搜尋按鈕（只有圖示）有 accessible name', () => {
+  it('檔名搜尋按鈕（只有圖示）有 accessible name', () => {
     setState()
     const wrapper = mountView()
 

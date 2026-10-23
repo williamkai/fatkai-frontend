@@ -55,7 +55,7 @@ const MANUAL_SYNC_MAP: Partial<
 const { isPwaStandalone } = useIsPwaStandalone()
 const { syncNow: syncAllModulesNow } = useGlobalSync()
 
-// S10：Local-Only／尚未同步的資料只存在這台裝置；沒有取得持久儲存時，瀏覽器可能在空間不足時整批清掉
+// Local-Only／尚未同步的資料只存在這台裝置；沒有取得持久儲存時，瀏覽器可能在空間不足時整批清掉
 const persistentStorageStatus = usePersistentStorageStatus()
 const unsyncedLocalCount = ref(0)
 const showPersistentStorageWarning = computed(

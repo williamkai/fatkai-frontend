@@ -125,7 +125,7 @@ describe('ensureLocalMirrorOwnership', () => {
     expect(mirrorPreference.hasCompletedSyncPreferenceOnboarding).toBe(false)
   })
 
-  describe('換帳號且前一位有未同步資料時先確認（S8）', () => {
+  describe('換帳號且前一位有未同步資料時先確認', () => {
     it('summarizeUnsyncedLocalData 統計所有鏡像表中非 synced 的列（pending／conflict／blocked），synced 不算', async () => {
       await seedOneRow()
       await offlineDb.bodyMetricMirror.put({

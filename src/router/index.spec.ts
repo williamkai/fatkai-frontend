@@ -218,7 +218,7 @@ describe('application router integration', () => {
   })
 })
 
-describe('isStaleChunkLoadError（M-OPS-01 迴歸測試：部署後懶載入路由指向舊版已消失 chunk 的偵測）', () => {
+describe('isStaleChunkLoadError（部署後懶載入路由指向舊版已消失 chunk 的偵測）', () => {
   it.each([
     'Failed to fetch dynamically imported module: https://example.com/assets/foo-abc123.js',
     'error loading dynamically imported module: https://example.com/assets/foo-abc123.js',

@@ -757,7 +757,7 @@ describe('summarizeWeight', () => {
   })
 })
 
-describe('L-072：延伸區攝取未知時不輸出投影', () => {
+describe('延伸區攝取未知時不輸出投影', () => {
   const bodyLogs = [
     bodyRow({ clientUuid: 'a', recordDate: '2026-07-01', weight: 72 }),
     bodyRow({ clientUuid: 'b', recordDate: '2026-07-10', weight: 70 }),
@@ -1049,7 +1049,7 @@ describe('buildTdeeCalibration', () => {
   })
 })
 
-describe('buildTdeeCalibration：熱量目標 offset（對齊後端 S2）', () => {
+describe('buildTdeeCalibration：熱量目標 offset', () => {
   it('公式準確且有 −500 offset 時，差異為 0，不誤判為高於公式', () => {
     const window = {
       ...resolveEffectiveWindow('2026-07-01', '2026-07-10', []),

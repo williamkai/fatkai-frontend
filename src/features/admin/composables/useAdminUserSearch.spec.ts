@@ -70,7 +70,7 @@ describe('useAdminUserSearch', () => {
     vi.clearAllMocks()
   })
 
-  it('M-024：較早的搜尋較晚回應時，不覆蓋較新搜尋的結果，也不提早結束 loading', async () => {
+  it('較早的搜尋較晚回應時，不覆蓋較新搜尋的結果，也不提早結束 loading', async () => {
     let resolveOlder: (value: unknown) => void = () => undefined
     let resolveNewer: (value: unknown) => void = () => undefined
     mocks.list
@@ -108,7 +108,7 @@ describe('useAdminUserSearch', () => {
     unmount()
   })
 
-  it('M-024：較早搜尋失敗（reject）不清空較新搜尋已套用的選項、也不跳過期的錯誤', async () => {
+  it('較早搜尋失敗（reject）不清空較新搜尋已套用的選項、也不跳過期的錯誤', async () => {
     let rejectOlder: (reason: unknown) => void = () => undefined
     mocks.list
       .mockReturnValueOnce(new Promise((_, reject) => (rejectOlder = reject)))
@@ -153,7 +153,7 @@ describe('useAdminUserSearch', () => {
     unmount()
   })
 
-  it('searchUsers 遇到未經全域處理的錯誤（靜默錯誤碼）時，補上一次錯誤提示而非靜默失敗（M-01 迴歸測試）', async () => {
+  it('searchUsers 遇到未經全域處理的錯誤（靜默錯誤碼）時，補上一次錯誤提示而非靜默失敗', async () => {
     const error = new AppError({ code: 'RES_NOT_FOUND', handled: false, message: '', status: 404 })
     mocks.list.mockRejectedValueOnce(error)
     const { state, unmount } = mountUseAdminUserSearch()

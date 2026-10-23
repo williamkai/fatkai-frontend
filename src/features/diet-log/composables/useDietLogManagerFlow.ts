@@ -162,7 +162,7 @@ export function useDietLogManagerFlow(
 
     isSubmitting.value = true
     try {
-      // 送出當下的快照：等待 API 期間使用者可能又加入或修改項目，成功後只能移除已送出的那些（M-005）
+      // 送出當下的快照：等待 API 期間使用者可能又加入或修改項目，成功後只能移除已送出的那些
       const submitted = [...basket.value]
       const submitItems = submitted.map((item) => ({
         food_item_id: item.food_item_id,

@@ -63,7 +63,7 @@ describe('CategoryRow', () => {
     expect(wrapper.emitted('edit')?.[0]).toEqual([child])
   })
 
-  it('L-097：disabled 時父分類與子分類的編輯／刪除按鈕都停用', () => {
+  it('disabled 時父分類與子分類的編輯／刪除按鈕都停用', () => {
     const parent = createFinanceCategory({ id: 1, name: '餐飲' })
     const child = createFinanceCategory({ id: 2, name: '早餐', parent_id: 1 })
     const wrapper = mount(CategoryRow, {

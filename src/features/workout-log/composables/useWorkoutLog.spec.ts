@@ -226,7 +226,7 @@ describe('useWorkoutLog', () => {
     unmount()
   })
 
-  it('自訂區間清單依 CUSTOM_LOG_LIST_PAGE_SIZE 分頁，logs 更新後頁碼重置（L02 回歸測試）', async () => {
+  it('自訂區間清單依 CUSTOM_LOG_LIST_PAGE_SIZE 分頁，logs 更新後頁碼重置', async () => {
     const manyLogs = Array.from({ length: 45 }, (_, i) => ({
       ...createLog(),
       id: i + 1,
@@ -303,7 +303,7 @@ describe('useWorkoutLog', () => {
     unmount()
   })
 
-  it('L-083：新增失敗後在同一個表單重試，沿用同一個 client_uuid；成功或重新開啟才換新', async () => {
+  it('新增失敗後在同一個表單重試，沿用同一個 client_uuid；成功或重新開啟才換新', async () => {
     mocks.create
       .mockRejectedValueOnce(new Error('response lost'))
       .mockResolvedValueOnce({ result: true, data: createLog() })
@@ -327,7 +327,7 @@ describe('useWorkoutLog', () => {
     unmount()
   })
 
-  it('L-083：線上送出連不上伺服器降級成本機草稿時，草稿沿用同一個 client_uuid', async () => {
+  it('線上送出連不上伺服器降級成本機草稿時，草稿沿用同一個 client_uuid', async () => {
     mocks.create.mockRejectedValueOnce(
       new AppError({ message: '無法連線到伺服器', code: 'UNKNOWN', status: 0, handled: true }),
     )
@@ -342,7 +342,7 @@ describe('useWorkoutLog', () => {
     unmount()
   })
 
-  it('L-091：本機草稿寫入失敗時顯示錯誤並回傳 false', async () => {
+  it('本機草稿寫入失敗時顯示錯誤並回傳 false', async () => {
     mocks.shouldUseOnlinePath.value = false
     const error = new Error('IndexedDB quota')
     mocks.createOffline.mockRejectedValueOnce(error)
@@ -356,7 +356,7 @@ describe('useWorkoutLog', () => {
     unmount()
   })
 
-  it('M-006：舊場次送出等待期間使用者關閉並開了新場次，舊送出成功不能把新場次的 Manager 關掉', async () => {
+  it('舊場次送出等待期間使用者關閉並開了新場次，舊送出成功不能把新場次的 Manager 關掉', async () => {
     const deferred = createDeferred<unknown>()
     mocks.create.mockReturnValue(deferred.promise)
     const { state, unmount } = mountWorkoutLog()
@@ -550,7 +550,7 @@ describe('useWorkoutLog', () => {
     unmount()
   })
 
-  it('FE-L-SYNC-02：createLog 補推未同步動作時連不上伺服器，降級存成本機草稿，不顯示找不到', async () => {
+  it('createLog 補推未同步動作時連不上伺服器，降級存成本機草稿，不顯示找不到', async () => {
     const clientUuid = 'exercise-client-uuid-3'
     const localId = localIdFromClientUuid(clientUuid)
     mocks.listOffline.mockResolvedValue([
@@ -888,7 +888,7 @@ describe('useWorkoutLog（本機優先分支：shouldUseLocalMirror = true）', 
     unmount()
   })
 
-  it('S24：編輯期間背景同步取得 serverId，舊負數 id 仍能更新及刪除同一列', async () => {
+  it('編輯期間背景同步取得 serverId，舊負數 id 仍能更新及刪除同一列', async () => {
     await offlineDb.workoutSessionMirror.put(mirrorRow())
     const { state, unmount } = mountWorkoutLog()
     await waitUntil(() => state.logs.value.length > 0)

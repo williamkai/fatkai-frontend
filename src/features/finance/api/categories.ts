@@ -18,7 +18,7 @@ export const financeCategoryAPI = {
     })
   },
 
-  /** 載入全部：後端 per_page 上限 100，超過一頁時分頁取完（C-X03-2） */
+  /** 載入全部：後端 per_page 上限 100，超過一頁時分頁取完 */
   listAll: (params?: CategoryQueryParams) => {
     return listAllPages<CategoryItem, CategoryQueryParams>(financeCategoryAPI.list, params)
   },

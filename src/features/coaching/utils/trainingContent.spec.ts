@@ -103,7 +103,7 @@ describe('toContentInput', () => {
     const input = toContentInput(content)
     expect(input.title).toBeNull()
     expect(input.note).toBeNull()
-    // N32：A、B、A 儲存後仍保持原始組順序
+    // A、B、A 儲存後仍保持原始組順序
     expect(input.sets?.map((s) => s.exercise_id)).toEqual([10, 11, 10])
   })
 

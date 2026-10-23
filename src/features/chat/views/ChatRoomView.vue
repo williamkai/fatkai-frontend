@@ -54,7 +54,7 @@ const isEditingName = ref(false)
 const messageListRef = ref<HTMLElement | null>(null)
 const messageInputRef = ref<InstanceType<typeof ChatMessageInput> | null>(null)
 
-// 送出被拒絕、逾時或連線中斷時，把那次的內容放回輸入框（S36）
+// 送出被拒絕、逾時或連線中斷時，把那次的內容放回輸入框
 const handleSend = (content: string): boolean =>
   sendMessage(content, (failed) => messageInputRef.value?.restore(failed))
 

@@ -64,7 +64,7 @@ export function mirrorAccountToItem(
   activeRecords: FinanceAccountMirrorRecord[] = [],
 ): AccountItem {
   const id = localIdFromClientUuid(record.clientUuid)
-  // 階層由同一批鏡像推導（M-015）：同步模式拉回的子帳保留 parentServerId，父帳才不會被當成葉子
+  // 階層由同一批鏡像推導：同步模式拉回的子帳保留 parentServerId，父帳才不會被當成葉子
   // 而讓 leaf 選單（目標綁定）誤收父帳、family_balance 漏算子帳。Local-Only 帳戶沒有階層，天然是平的。
   const childRecords =
     record.serverId == null
@@ -129,7 +129,7 @@ async function resolveServerId(id: number): Promise<number | null> {
 }
 
 /** 分割成功後把新子帳寫進鏡像，並以伺服器回傳的父帳餘額更新（撥款會改變父帳餘額）。
- *  寫入失敗有回饋但不影響分割結果；父帳餘額抓取失敗時下次 pull 會補上（M-015）。 */
+ *  寫入失敗有回饋但不影響分割結果；父帳餘額抓取失敗時下次 pull 會補上。 */
 async function mirrorPartitionResult(
   child: AccountItem | undefined,
   parentServerId: number,
@@ -183,8 +183,8 @@ export function useFinanceAccounts(options?: UseFinanceAccountsOptions): UseFina
   })
 
   // 已封存的帳戶不列入畫面顯示：對齊線上模式（後端一般 list/get 端點本來就過濾掉已封存帳戶，
-  // 只有 PWA mirror sync 端點才回傳），也符合封存對話框自己的文案「封存後帳戶會從列表隱藏」
-  // （見 M-08 code review）。父子關係只在未封存的帳戶之間推導（M-015）。
+  // 只有 PWA mirror sync 端點才回傳），也符合封存對話框自己的文案「封存後帳戶會從列表隱藏」。
+  // 父子關係只在未封存的帳戶之間推導。
   const localList = computed(() => {
     const active = mirrorRecords.value.filter((record) => !record.isClosed)
     return active.map((record) => mirrorAccountToItem(record, active))
@@ -278,7 +278,7 @@ export function useFinanceAccounts(options?: UseFinanceAccountsOptions): UseFina
       ElMessage.warning('本機模式尚不支援子帳戶分割，請先於設定頁開啟同步')
       return false
     }
-    // 鏡像模式下 parent.id 是合成 id，要換回伺服器 id；尚未同步就不能打 API（M-010）
+    // 鏡像模式下 parent.id 是合成 id，要換回伺服器 id；尚未同步就不能打 API
     let parentServerId = data.parent.id
     if (accessMode.shouldReadLocalMirror.value) {
       const resolvedParent = await resolveServerId(data.parent.id)
@@ -353,7 +353,7 @@ export function useFinanceAccounts(options?: UseFinanceAccountsOptions): UseFina
       serverId = resolved
     }
 
-    // 請求送出前領版本憑證：回應比使用者後續操作晚到時不會蓋掉較新的狀態（M-013、M-014）
+    // 請求送出前領版本憑證：回應比使用者後續操作晚到時不會蓋掉較新的狀態
     const mutation = accessMode.shouldReadLocalMirror.value
       ? await beginOnlineMutation(accountMirrorTable, await resolveClientUuid(id))
       : null
@@ -386,7 +386,7 @@ export function useFinanceAccounts(options?: UseFinanceAccountsOptions): UseFina
       }
       // 比照 createChildAccountWithTransfer：後端封存轉帳依帳戶性質有不同方向規則（資產可選填轉出、
       // 負債只能整併到另一個負債帳戶），v1 Local-Only 尚未實作對應的餘額移轉邏輯；與其悄悄不轉帳卻
-      // 顯示成功（見 H-02 code review），先明確告知不支援，避免使用者誤以為餘額已經轉移。
+      // 顯示成功，先明確告知不支援，避免使用者誤以為餘額已經轉移。
       if (transferToAccountId != null) {
         ElMessage.warning(
           '本機模式尚不支援封存時轉帳，請先於設定頁開啟同步，或先手動轉出餘額再封存',
@@ -394,7 +394,7 @@ export function useFinanceAccounts(options?: UseFinanceAccountsOptions): UseFina
         return false
       }
       // 封存帳戶與連動移除目標必須同成同敗：分開寫入時，封存已寫入而目標清理 reject，
-      // 帳戶會從清單消失、目標卻殘留（L-011）
+      // 帳戶會從清單消失、目標卻殘留
       await offlineDb.transaction(
         'rw',
         offlineDb.financeAccountMirror,
@@ -418,7 +418,7 @@ export function useFinanceAccounts(options?: UseFinanceAccountsOptions): UseFina
       }
       serverId = resolved
     }
-    // 轉入帳戶同樣是畫面的合成 id，要換回伺服器 id；尚未同步就不能打 API（M-010）
+    // 轉入帳戶同樣是畫面的合成 id，要換回伺服器 id；尚未同步就不能打 API
     let serverTransferToId = transferToAccountId
     if (accessMode.shouldReadLocalMirror.value && transferToAccountId != null) {
       const resolvedTarget = await resolveServerId(transferToAccountId)
@@ -430,7 +430,7 @@ export function useFinanceAccounts(options?: UseFinanceAccountsOptions): UseFina
     }
 
     // 封存也領版本憑證：使本帳戶「較早送出、尚未回應」的更新請求的回應被判為過期，
-    // 不會在封存成功後把 isClosed 寫回 false（M-014）
+    // 不會在封存成功後把 isClosed 寫回 false
     if (accessMode.shouldReadLocalMirror.value) {
       await beginOnlineMutation(accountMirrorTable, await resolveClientUuid(id))
     }
@@ -449,7 +449,7 @@ export function useFinanceAccounts(options?: UseFinanceAccountsOptions): UseFina
           if (clientUuid) await setClosedFromServer(clientUuid, true)
         })
         // 後端關帳會連動軟刪綁定此帳戶的 active／completed Goal（回傳 deleted_at tombstone）；
-        // 立刻拉一次 Goal，避免舊目標留在清單直到下次背景 pull（L-085）。失敗不影響關帳結果。
+        // 立刻拉一次 Goal，避免舊目標留在清單直到下次背景 pull。失敗不影響關帳結果。
         try {
           await syncGoalFromServer()
         } catch (syncError) {

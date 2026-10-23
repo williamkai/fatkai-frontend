@@ -19,7 +19,7 @@ export const financeBudgetAPI = {
     })
   },
 
-  /** 載入全部：後端 per_page 上限 100，超過一頁時分頁取完（C-X03-2） */
+  /** 載入全部：後端 per_page 上限 100，超過一頁時分頁取完 */
   listAll: (params?: BudgetQueryParams) => {
     return listAllPages<BudgetItem, BudgetQueryParams>(financeBudgetAPI.list, params)
   },

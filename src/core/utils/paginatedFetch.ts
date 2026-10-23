@@ -1,9 +1,9 @@
 /**
- * 依分頁 API 連續抓取區間資料，直到齊全或達上限（M-R2-20）。
+ * 依分頁 API 連續抓取區間資料，直到齊全或達上限。
  */
 import type { PaginatedData } from '@/core/types'
 
-/** 區間歷史（Workout／Body Metric）單次載入上限；後端 per_page 上限為 100（M-R2-20） */
+/** 區間歷史（Workout／Body Metric）單次載入上限；後端 per_page 上限為 100 */
 export const HISTORY_RANGE_PAGE_SIZE = 100
 export const HISTORY_RANGE_MAX_ITEMS = 500
 

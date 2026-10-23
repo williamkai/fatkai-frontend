@@ -299,7 +299,7 @@ describe('useFinanceDashboard（已同步 + 本地優先讀取偏好開啟，例
     unmount()
   })
 
-  it('pending_delete 的交易/預算/目標（已同步過但還沒真的推送刪除）不會算進儀表板（M-FINANCE-01 迴歸測試）', async () => {
+  it('pending_delete 的交易/預算/目標（已同步過但還沒真的推送刪除）不會算進儀表板', async () => {
     await offlineDb.financeTransactionMirror.put(transactionMirrorRow())
     await offlineDb.financeTransactionMirror.put(
       transactionMirrorRow({

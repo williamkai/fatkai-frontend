@@ -126,7 +126,7 @@ describe('NoteDetailSidebar', () => {
     wrapper.unmount()
   })
 
-  it('L-057：手機選章節跳轉後自動關閉目錄面板（仍向父層 emit jump）', async () => {
+  it('手機選章節跳轉後自動關閉目錄面板（仍向父層 emit jump）', async () => {
     const wrapper = mountSidebar()
     await wrapper.get('button[aria-label="開啟筆記目錄"]').trigger('click')
     expect(wrapper.find('button[aria-label="關閉筆記目錄"]').exists()).toBe(true)

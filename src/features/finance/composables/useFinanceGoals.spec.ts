@@ -326,7 +326,7 @@ describe('useFinanceGoals（已同步 + 本地優先讀取偏好開啟，例如 
     unmount()
   })
 
-  it('pending_delete 的目標（已同步過但還沒真的推送刪除）不會出現在清單中（M-FINANCE-01 迴歸測試）', async () => {
+  it('pending_delete 的目標（已同步過但還沒真的推送刪除）不會出現在清單中', async () => {
     await offlineDb.financeGoalMirror.put(goalMirrorRow())
     await offlineDb.financeGoalMirror.put(
       goalMirrorRow({ clientUuid: 'g-deleted', syncStatus: 'pending_delete' }),

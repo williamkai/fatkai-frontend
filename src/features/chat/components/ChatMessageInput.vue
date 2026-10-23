@@ -8,7 +8,7 @@ const props = withDefaults(
     disabled?: boolean
     /**
      * 送出動作：回傳（或 resolve）true 才算送出成功——create 模式此時清空輸入；回傳 false 保留內容，
-     * 讓送不出去（尚未連線、編輯被拒絕）時使用者打的字不會消失（S36）。比照 CommentForm 的 onSubmit。
+     * 讓送不出去（尚未連線、編輯被拒絕）時使用者打的字不會消失。比照 CommentForm 的 onSubmit。
      */
     onSubmit: (content: string) => boolean | Promise<boolean>
   }>(),

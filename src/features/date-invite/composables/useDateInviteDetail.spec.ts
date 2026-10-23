@@ -113,7 +113,7 @@ describe('useDateInviteDetail', () => {
       unmount()
     })
 
-    it('L-024：載入失敗標記 loadFailed（頁面據此顯示重試入口）；重試成功後清除', async () => {
+    it('載入失敗標記 loadFailed（頁面據此顯示重試入口）；重試成功後清除', async () => {
       mocks.getById.mockRejectedValueOnce(new Error('network down'))
       const { state, unmount } = mountDetail()
       await flushPromises()
@@ -387,7 +387,7 @@ describe('useDateInviteDetail', () => {
     })
   })
 
-  describe('submitFinalize（L-031：欄位驗證回饋歸 composable，不在 View）', () => {
+  describe('submitFinalize（欄位驗證回饋歸 composable，不在 View）', () => {
     it('未選齊地點／日期／時段：提示錯誤，不呼叫 API，回傳 false', async () => {
       const { state, unmount } = mountDetail()
       await flushPromises()
@@ -431,7 +431,7 @@ describe('useDateInviteDetail', () => {
     })
   })
 
-  describe('copyGuestLink（L-031）', () => {
+  describe('copyGuestLink', () => {
     const writeText = vi.fn()
 
     beforeEach(() => {

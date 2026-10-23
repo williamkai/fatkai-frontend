@@ -75,7 +75,7 @@ function mountView(state: UsePublicNoteDetailPageFlowReturn): VueWrapper {
 }
 
 describe('PublicNoteDetailView', () => {
-  it('L-047：以文章標題與內文摘要覆蓋頁面 SEO，未載入時回到路由預設', () => {
+  it('以文章標題與內文摘要覆蓋頁面 SEO，未載入時回到路由預設', () => {
     const state = createState()
     state.note.value = createPublicNoteRead({
       title: '我的文章',
