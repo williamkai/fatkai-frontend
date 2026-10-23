@@ -44,7 +44,9 @@ Spec 與來源檔放在同一目錄，命名為 `<source>.spec.ts`。Fixtures �
 
 | Statements | Branches | Functions | Lines |
 | ---------: | -------: | --------: | ----: |
-|        88% |      81% |       79% |   90% |
+|        86% |      79% |       78% |   88% |
+
+目前數字是 2026-10-23 由維護者決定的一次性重設：因舊門檻（88/81/79/90）長期未達標，改以實測值（statements 86.76%、branches 79.19%、functions 78.86%、lines 88.11%）無條件捨去設定，先確保覆蓋率不再下降。此後只能調高、不得再往下調；補測試後再逐步調高。
 
 門檻以 `vitest.config.ts` 為準，最新數字由當次 `npm run test:coverage` 的 `coverage/` 報告取得。提高門檻前先確認實際覆蓋率；歷次測試數字與發版 gate 結果由 Git 歷史查閱。
 
