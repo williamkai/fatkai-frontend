@@ -50,5 +50,6 @@ jobs:
       - name: Feature import cycles
         run: npm run lint:cycles
 
-      - name: Unit tests
-        run: npm run test:run
+      # 含覆蓋率門檻（vitest.config.ts thresholds）；test:run 不會檢查門檻
+      - name: Unit tests with coverage gate
+        run: npm run test:coverage
