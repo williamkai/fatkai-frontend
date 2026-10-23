@@ -79,9 +79,7 @@ not invent synonyms.
 
 **Food Recommendation**
 
-A stateless, read-only request that answers "which vendor Food Items should I buy
-to land inside these Nutrient Ranges". It needs a connection and never writes to a
-Diet Log.
+查詢「哪些 Food Items 的搭配能落在這些 Nutrient Ranges」的無狀態、唯讀請求，需要連線。推薦查詢本身不寫入 Diet Log；使用者可將結果加入 Selection，再明確確認記錄，由另一個寫入操作建立 Diet Log。
 
 Avoid: meal plan, suggestion.
 
@@ -148,10 +146,7 @@ Avoid: per-serving nutrition (when speaking of a recommendation).
 
 **Selection**
 
-The temporary list of Food Items a user picks on the Food Recommendation page, each
-with a package quantity; the page sums its Package Nutrition live against the
-Nutrient Ranges. Lives only on that page. It is not a Basket and never writes to a
-Diet Log.
+使用者在 Food Recommendation 頁面暫選的 Food Items 與各自的包數，頁面即時計算 Package Nutrition 並對照 Nutrient Ranges。Selection 只保存在當前頁面，與 Diet Log 的 Basket 分開；明確確認記錄後，所選項目可建立為指定日期及餐別的 Diet Log，成功才清空，失敗保留以供重試。
 
 Avoid: cart (and do not call it Basket, which belongs to Diet Log).
 
