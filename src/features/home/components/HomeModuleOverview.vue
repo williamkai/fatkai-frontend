@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import GuideLink from './GuideLink.vue'
 import { MODULE_NAME_MAP } from '@/config/modules'
 import type { SystemModuleCode } from '@/core/types'
 import type { RouteLocationRaw } from 'vue-router'
@@ -61,10 +62,11 @@ const handleCardClick = (
         class="text-sm sm:text-base md:text-lg text-gray-600 dark:text-gray-400 max-w-2xl xl:max-w-3xl mx-auto leading-relaxed"
       >
         以下依用途分類，點卡片查看該功能的操作說明；想先了解整體概念，可以看
-        <RouterLink
-          :to="{ name: 'Guide' }"
+        <GuideLink
+          type="OVERVIEW"
+          :fallback="{ name: 'Guide' }"
           class="text-indigo-600 dark:text-indigo-400 font-bold hover:underline"
-          >使用指南</RouterLink
+          >使用指南</GuideLink
         >。
       </p>
     </div>
@@ -82,10 +84,11 @@ const handleCardClick = (
             <span class="w-1 h-5 bg-indigo-500 rounded-full" aria-hidden="true"></span>
             {{ block.title }}
           </h3>
-          <RouterLink
-            :to="{ name: 'Guide', hash: GUIDE_MODULE_SECTION_HASH[block.category] }"
+          <GuideLink
+            type="OVERVIEW"
+            :fallback="{ name: 'Guide', hash: GUIDE_MODULE_SECTION_HASH[block.category] }"
             class="text-xs sm:text-sm font-semibold text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 shrink-0"
-            >前往使用指南看詳細說明 →</RouterLink
+            >前往使用指南看詳細說明 →</GuideLink
           >
         </div>
 

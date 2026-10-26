@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import NavLink from './NavLink.vue'
 /**
  * 手機寬度（< lg）底部導覽：取代原本 HeaderMobile 的漢堡選單。
  * 登入後的 tab 與抽屜內容直接由 config/navigation/menuConfig.ts 的 bottomTabGroups 產生，
@@ -13,6 +14,7 @@ import {
 } from '@/config/navigation/menuConfig'
 import { useMenuGroups } from '@/composables/useMenuGroups'
 import { useAuth } from '@/features/auth/composables/useAuth'
+import type { NoteGuideType } from '@/features/note/types'
 import type { BottomNavSheetAction } from './BottomNavSheet.vue'
 
 const route = useRoute()
@@ -26,10 +28,20 @@ const HOME_ICON = '/images/nav/house.png'
 const LOGIN_ICON = '/images/nav/caveman.png'
 
 /** 未登入的 tab：首頁 + registry 的公開項目 */
-const GUEST_TABS: readonly { label: string; to: string; icon: string }[] = [
+const GUEST_TABS: readonly {
+  label: string
+  to: string
+  icon: string
+  guideType?: NoteGuideType
+}[] = [
   { label: '首頁', to: '/', icon: HOME_ICON },
   ...[menuItemRegistry.guide, menuItemRegistry.about, menuItemRegistry.publicArticles].map(
-    (item) => ({ label: item.name, to: item.path, icon: item.icon }),
+    (item) => ({
+      label: item.name,
+      to: item.path,
+      icon: item.icon,
+      guideType: 'guideType' in item ? item.guideType : undefined,
+    }),
   ),
 ]
 
@@ -109,16 +121,17 @@ const tabClass = (active: boolean): string =>
 
     <!-- 未登入 -->
     <template v-else>
-      <RouterLink
+      <NavLink
         v-for="tab in GUEST_TABS"
         :key="tab.to"
         :to="tab.to"
+        :guide-type="tab.guideType"
         :class="tabClass(route.path === tab.to)"
         @click="closeSheet"
       >
         <img :src="tab.icon" alt="" class="h-5 w-5 object-contain" width="20" height="20" />
         <span>{{ tab.label }}</span>
-      </RouterLink>
+      </NavLink>
 
       <RouterLink to="/login" :class="tabClass(true)" @click="closeSheet">
         <img :src="LOGIN_ICON" alt="" class="h-5 w-5 object-contain" width="20" height="20" />

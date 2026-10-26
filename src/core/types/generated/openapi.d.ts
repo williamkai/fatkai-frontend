@@ -3599,7 +3599,7 @@ export interface paths {
          *     回傳全站共用的系統預設收支分類（`is_system=true`），只需要登入即可呼叫，**不需要 FINANCE 模組權限**。
          *
          *     ## 使用情境
-         *     供尚未開通財務記帳模組、只能使用 Local-Only 本機模式的裝置，種子本機分類表時對齊伺服器的系統預設分類
+         *     供尚未開通記帳理財模組、只能使用 Local-Only 本機模式的裝置，種子本機分類表時對齊伺服器的系統預設分類
          *     （名稱、圖示、顏色、真正的伺服器 id），避免之後真的開通同步時把本機預設分類當成新分類重複回填。
          */
         get: operations["list_category_defaults_v1_finance_category_defaults__get"];
@@ -4680,7 +4680,7 @@ export interface paths {
          *
          *     ## 查詢條件
          *     - **type**：兩類。模組說明用系統模組代碼（`ModuleCode`，例如 `DIET_LOG`），新增模組時自動支援；
-         *       情境導覽用主題（`OVERVIEW`、`WEIGHT_ENERGY_ANALYSIS`、`WORKOUT_PROGRESS`、`SPENDING_ANALYSIS`）。
+         *       情境導覽用主題（`OVERVIEW`、`WEIGHT_ENERGY_ANALYSIS`、`WORKOUT_PROGRESS`、`SPENDING_ANALYSIS`、`APP_INSTALL`）。
          *     - 後端固定篩選：`visibility=public`、作者為 admin 角色且帳號啟用、未刪除。
          *     - 標籤須包含 `guide:<type>`（例如 `guide:DIET_LOG`）。
          *     - 其他使用者即使加上相同標籤也不會出現。
@@ -9959,7 +9959,7 @@ export interface components {
          *     前端首頁「能幫你做什麼」卡片以此為 key：新增卡片時於此加一個值，並同步前端 NoteGuideTopic。
          * @enum {string}
          */
-        GuideTopic: "OVERVIEW" | "WEIGHT_ENERGY_ANALYSIS" | "WORKOUT_PROGRESS" | "SPENDING_ANALYSIS";
+        GuideTopic: "OVERVIEW" | "WEIGHT_ENERGY_ANALYSIS" | "WORKOUT_PROGRESS" | "SPENDING_ANALYSIS" | "APP_INSTALL";
         /** ImageTransformLimits */
         ImageTransformLimits: {
             guidance_scale: components["schemas"]["NumberRange"];

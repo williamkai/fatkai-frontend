@@ -101,10 +101,10 @@ const avatarLabel = (member: ChatRoomMemberRead): string => (member.display_name
                 <button
                   type="button"
                   class="text-xs text-gray-400 hover:text-red-500"
-                  :aria-label="`將 ${member.display_name ?? '此成員'} 移出聊天室`"
+                  :aria-label="`封鎖 ${member.display_name ?? '此成員'}（對方無法再加入，可隨時解除封鎖）`"
                   @click="emit('kick', member.user_id)"
                 >
-                  移除
+                  封鎖
                 </button>
               </template>
             </BaseListItem>

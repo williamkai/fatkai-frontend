@@ -183,7 +183,7 @@ const {
           帳戶：<strong>{{ closingItem.name }}</strong>
         </p>
         <p class="text-xs text-gray-500 dark:text-zinc-400">
-          封存後帳戶會從列表隱藏，歷史交易仍保留。
+          封存後帳戶會從列表隱藏，歷史交易仍保留；綁定這個帳戶的儲蓄目標也會一併移除。
         </p>
         <div class="rounded-xl p-3 bg-gray-50 dark:bg-zinc-700/40 text-sm">
           目前餘額：

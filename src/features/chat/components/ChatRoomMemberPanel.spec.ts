@@ -81,7 +81,9 @@ describe('ChatRoomMemberPanel', () => {
       members: [createChatRoomMember({ user_id: 2, display_name: '一般成員' })],
     })
 
-    const kickBtn = wrapper.get('button[aria-label="將 一般成員 移出聊天室"]')
+    const kickBtn = wrapper.get(
+      'button[aria-label="封鎖 一般成員（對方無法再加入，可隨時解除封鎖）"]',
+    )
     await kickBtn.trigger('click')
     expect(wrapper.emitted('kick')?.[0]).toEqual([2])
   })

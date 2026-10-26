@@ -23,7 +23,7 @@ export const MODULE_NAME_MAP: Record<SystemModuleCode, string> = {
   [SystemModuleCode.WORKOUT_LOG]: '健身紀錄模組',
   [SystemModuleCode.NOTE]: '筆記模組',
   [SystemModuleCode.FILES]: '檔案模組',
-  [SystemModuleCode.FINANCE]: '財務記帳模組',
+  [SystemModuleCode.FINANCE]: '記帳理財模組',
   [SystemModuleCode.CHAT]: '聊天室建立模組',
   [SystemModuleCode.DATE_INVITE]: '約會邀請模組',
   [SystemModuleCode.IMAGE_TOON]: '圖片轉換模組',

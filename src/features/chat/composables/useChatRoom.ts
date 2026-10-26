@@ -680,14 +680,15 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
       async () => {
         const res = await chatRoomAPI.kickMember(roomId, userId)
         if (!res.result) {
-          ElMessage.error(res.message || '移除成員失敗')
+          ElMessage.error(res.message || '封鎖成員失敗')
           return false
         }
         return true
       },
       {
-        message: '確定要將此成員移出聊天室嗎？',
-        successMessage: '已移除成員',
+        message:
+          '確定要封鎖此成員嗎？封鎖後對方無法再加入這個聊天室，你可以隨時在「已封鎖成員」解除封鎖。',
+        successMessage: '已封鎖成員',
       },
     )
   }

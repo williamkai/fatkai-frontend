@@ -1,10 +1,17 @@
 import { mount, RouterLinkStub } from '@vue/test-utils'
+import { defineComponent } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { SystemModuleCode } from '@/core/types'
 import HomeHub from './HomeHub.vue'
 import { createMenuTestRouter } from '@/router/test/menuTestRouter'
 
 const menuTestRouter = createMenuTestRouter()
+
+const GuideLinkStub = defineComponent({
+  name: 'GuideLink',
+  props: { type: { type: String, required: true }, fallback: { type: null, default: null } },
+  template: '<a><slot /></a>',
+})
 
 const mocks = vi.hoisted(() => ({
   isLoggedIn: false,
@@ -35,7 +42,7 @@ vi.mock('@/core/device/useIsPwaStandalone', () => ({
 
 function mountHub() {
   return mount(HomeHub, {
-    global: { stubs: { RouterLink: RouterLinkStub } },
+    global: { stubs: { RouterLink: RouterLinkStub, GuideLink: GuideLinkStub } },
   })
 }
 
@@ -49,7 +56,11 @@ describe('HomeHub', () => {
     const wrapper = mountHub()
     const targets = wrapper.findAllComponents(RouterLinkStub).map((link) => link.props('to'))
 
-    expect(targets).toEqual(['/articles', '/guide', '/about'])
+    expect(targets).toEqual(['/articles', '/about'])
+    // 使用指南改走 GuideLink：先查總覽導覽文章，失敗才退回 /guide
+    const guideLink = wrapper.findComponent({ name: 'GuideLink' })
+    expect(guideLink.props('type')).toBe('OVERVIEW')
+    expect(guideLink.props('fallback')).toBe('/guide')
   })
 
   it('登入後依已開通模組分組顯示卡片，並附上桌機專用的歡迎詞（lg 以上取代重複的導覽按鈕）', () => {

@@ -1,4 +1,5 @@
 import type { MenuGroupItem, MenuLeafItem } from '@/config/navigation/types'
+import type { NoteGuideType } from '@/features/note/types'
 
 /**
  * 導覽選單的單一事實來源。
@@ -21,6 +22,8 @@ export interface MenuItemDef {
   icon: string
   /** 首頁 hub 卡片副標題 */
   subtitle?: string
+  /** 點擊先查後端導覽文章，沒有文章或讀取失敗才退回 path */
+  guideType?: NoteGuideType
 }
 
 /** 選單項目沒有對應圖示時的通用備用圖（「更多」圖示），例如訪客選單的「首頁」 */
@@ -33,7 +36,12 @@ export const menuItemRegistry = {
     icon: '/images/analytics/datagovernance.png',
     subtitle: '用數據看見改變',
   },
-  guide: { name: '使用指南', path: '/guide', icon: '/images/nav/adventure.png' },
+  guide: {
+    name: '使用指南',
+    path: '/guide',
+    icon: '/images/nav/adventure.png',
+    guideType: 'OVERVIEW',
+  },
   about: { name: '關於', path: '/about', icon: '/images/nav/user-guide.png' },
   chat: { name: '聊天室', path: '/chat', icon: '/images/chat/chat.png' },
   lifeCalculator: {
@@ -172,8 +180,8 @@ export interface BuildMenuGroupsContext {
 }
 
 /** registry 項目轉成 UI 用的選單項目 */
-export function toMenuLeaf({ name, path, icon, subtitle }: MenuItemDef): MenuLeafItem {
-  return { name, path, icon, subtitle }
+export function toMenuLeaf({ name, path, icon, subtitle, guideType }: MenuItemDef): MenuLeafItem {
+  return { name, path, icon, subtitle, guideType }
 }
 
 /** 依權限過濾 registry 項目，組成指定介面的分群結果；沒有可見項目的分群會被整組拿掉。 */

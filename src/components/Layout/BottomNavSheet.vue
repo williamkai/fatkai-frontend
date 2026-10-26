@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import NavLink from './NavLink.vue'
 import { FALLBACK_NAV_ICON } from '@/config/navigation/menuConfig'
 import type { MenuLeafItem } from '@/config/navigation/types'
 
@@ -83,10 +84,11 @@ const handleAction = (action: BottomNavSheetAction): void => {
         </h3>
 
         <div v-if="items.length > 0" class="grid grid-cols-3 gap-3">
-          <RouterLink
+          <NavLink
             v-for="item in items"
             :key="item.path"
             :to="item.path"
+            :guide-type="item.guideType"
             class="flex aspect-square flex-col items-center justify-center gap-1.5 rounded-2xl bg-gray-50 p-2 text-center ring-1 ring-black/[0.04] transition-transform hover:-translate-y-0.5 dark:bg-zinc-800 dark:ring-white/[0.06]"
             @click="emit('close')"
           >
@@ -99,7 +101,7 @@ const handleAction = (action: BottomNavSheetAction): void => {
               height="24"
             />
             <span class="text-xs font-bold text-gray-700 dark:text-gray-200">{{ item.name }}</span>
-          </RouterLink>
+          </NavLink>
         </div>
 
         <div

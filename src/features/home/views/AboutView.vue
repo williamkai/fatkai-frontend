@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import GuideLink from '../components/GuideLink.vue'
 import { GITHUB_MARK_IMAGE_SRC, SITE_CONTACT } from '@/config/site'
 
 const techStack = [
@@ -101,7 +102,7 @@ const roadmap = [
     title: '筆記、檔案與財務',
     status: '已上線',
     color: 'text-emerald-600',
-    desc: 'Markdown 筆記（貼圖需檔案模組）、財務記帳與預算。',
+    desc: 'Markdown 筆記（貼圖需檔案模組）、記帳理財與預算。',
   },
 ]
 </script>
@@ -332,11 +333,12 @@ const roadmap = [
       class="text-center text-sm sm:text-base md:text-lg text-gray-500 dark:text-gray-400 max-w-2xl mx-auto leading-relaxed"
     >
       詳細操作說明與系統規範，請參閱
-      <RouterLink
-        to="/guide"
+      <GuideLink
+        type="OVERVIEW"
+        :fallback="{ name: 'Guide' }"
         class="text-indigo-600 dark:text-indigo-400 font-bold hover:underline"
       >
-        功能指南 </RouterLink
+        功能指南 </GuideLink
       >。
     </p>
   </div>

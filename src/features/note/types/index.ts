@@ -98,6 +98,7 @@ export type NoteGuideTopic =
   | 'WEIGHT_ENERGY_ANALYSIS'
   | 'WORKOUT_PROGRESS'
   | 'SPENDING_ANALYSIS'
+  | 'APP_INSTALL'
 
 /** 公開導覽文章類型：模組說明（系統模組代碼）或情境導覽（主題）；對齊後端 NoteGuideParams.type */
 export type NoteGuideType = SystemModuleCode | NoteGuideTopic
