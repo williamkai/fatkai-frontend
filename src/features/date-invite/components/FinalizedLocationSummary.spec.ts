@@ -42,7 +42,9 @@ describe('FinalizedLocationSummary', () => {
     expect(wrapper.text()).toContain('海邊')
     expect(wrapper.text()).toContain('某路 1 號')
     expect(wrapper.get('img').attributes('src')).toBe('https://example.com/img.jpg')
-    expect(wrapper.get('a').attributes('href')).toBe('https://maps.example.com/1')
+    expect(wrapper.find('a[href="https://maps.example.com/1"]').exists()).toBe(true)
+    // 縮圖外層連結：點開看完整原圖
+    expect(wrapper.get('a[href="https://example.com/img.jpg"]').attributes('target')).toBe('_blank')
   })
 
   it('map_url 非 http/https（javascript:）時不渲染地圖連結', () => {

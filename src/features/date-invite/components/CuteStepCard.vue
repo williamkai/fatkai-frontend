@@ -29,7 +29,7 @@ defineProps<{
       :src="step.image_url"
       alt=""
       referrerpolicy="no-referrer"
-      class="w-full max-h-48 object-cover rounded-xl mb-3"
+      class="w-full h-auto max-h-96 object-contain rounded-xl mb-3"
     />
 
     <p
