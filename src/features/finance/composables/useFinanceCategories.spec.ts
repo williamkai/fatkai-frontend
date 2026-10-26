@@ -264,7 +264,7 @@ describe('useFinanceCategories（已同步 + 本地優先讀取偏好開啟，�
     unmount()
   })
 
-  it('pending_delete 的分類（已同步過但還沒真的推送刪除）不會出現在清單中（M-FINANCE-01 迴歸測試）', async () => {
+  it('pending_delete 的分類（已同步過但還沒真的推送刪除）不會出現在清單中', async () => {
     await offlineDb.financeCategoryMirror.put(categoryMirrorRow())
     await offlineDb.financeCategoryMirror.put(
       categoryMirrorRow({ clientUuid: 'c-deleted', syncStatus: 'pending_delete' }),
@@ -351,7 +351,7 @@ describe('useFinanceCategories（已同步 + 本地優先讀取偏好開啟，�
     unmount()
   })
 
-  it('M-025：已同步模式下編輯被後端擋下（blocked）的本機草稿，改寫本機並回到待同步，不打 API', async () => {
+  it('已同步模式下編輯被後端擋下（blocked）的本機草稿，改寫本機並回到待同步，不打 API', async () => {
     await offlineDb.financeCategoryMirror.put(
       categoryMirrorRow({
         clientUuid: 'blocked-1',
@@ -555,7 +555,7 @@ describe('useFinanceCategories（Local-Only 模式，本機建立分類）', () 
     unmount()
   })
 
-  it('M-025：Local-Only 建立同層同名分類會被擋下並提示；不同層或不同收支類型可同名', async () => {
+  it('Local-Only 建立同層同名分類會被擋下並提示；不同層或不同收支類型可同名', async () => {
     await offlineDb.financeCategoryMirror.put(
       categoryMirrorRow({
         clientUuid: 'p-1',
@@ -590,7 +590,7 @@ describe('useFinanceCategories（Local-Only 模式，本機建立分類）', () 
     unmount()
   })
 
-  it('M-025：個人分類可以與系統分類（含離線備援內建清單）同名，不算同層重名', async () => {
+  it('個人分類可以與系統分類（含離線備援內建清單）同名，不算同層重名', async () => {
     await offlineDb.financeCategoryMirror.put(
       categoryMirrorRow({
         clientUuid: 'fallback-seed',
@@ -611,7 +611,7 @@ describe('useFinanceCategories（Local-Only 模式，本機建立分類）', () 
     unmount()
   })
 
-  it('M-025：Local-Only 改名成同層已存在的名稱會被擋下，原分類不變', async () => {
+  it('Local-Only 改名成同層已存在的名稱會被擋下，原分類不變', async () => {
     const { state, unmount } = mountCategories()
     await state.createCategory({ name: '交通', category_type: 'expense' })
     await state.createCategory({ name: '餐飲', category_type: 'expense' })

@@ -185,7 +185,7 @@ describe('useAdminNoteReview', () => {
     unmount()
   })
 
-  describe('查看全文（L-050）', () => {
+  describe('查看全文', () => {
     it('openDetail 取得待審筆記全文並開啟對話框', async () => {
       const detail = createAdminNoteReviewDetail({ id: 7, content: '# 全文' })
       mocks.getPending.mockResolvedValueOnce({ result: true, data: detail })

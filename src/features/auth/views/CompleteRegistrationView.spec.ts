@@ -58,7 +58,7 @@ function mountView(state: UseCompleteRegistrationReturn) {
   })
 }
 
-describe('CompleteRegistrationView（S3：驗證信連結頁設定密碼）', () => {
+describe('CompleteRegistrationView（驗證信連結頁設定密碼）', () => {
   beforeEach(() => {
     vi.clearAllMocks()
   })

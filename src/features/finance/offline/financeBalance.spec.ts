@@ -58,7 +58,7 @@ describe('applyStoredDelta', () => {
   })
 })
 
-describe('餘額捨入對齊後端 Decimal ROUND_HALF_UP（FIN-OPT-04）', () => {
+describe('餘額捨入對齊後端 Decimal ROUND_HALF_UP', () => {
   it('十進位半數進位，不受二進位浮點誤差影響', () => {
     expect(applyCashflowDelta(1, 'asset', 0.005)).toBe(1.01)
     expect(applyStoredDelta(1, 'asset', 0.005)).toBe(1.01)

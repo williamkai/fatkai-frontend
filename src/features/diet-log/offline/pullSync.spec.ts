@@ -118,7 +118,7 @@ describe('diet-log syncFromServer', () => {
     await syncFromServer()
 
     expect(mocks.sync).toHaveBeenCalledTimes(2)
-    // R-034：第二頁起改用上一頁最後一筆的 (updated_at, id) keyset，page 固定 1
+    // 第二頁起改用上一頁最後一筆的 (updated_at, id) keyset，page 固定 1
     expect(mocks.sync).toHaveBeenNthCalledWith(2, {
       since: '2026-07-30T00:00:99Z',
       after_id: 99,

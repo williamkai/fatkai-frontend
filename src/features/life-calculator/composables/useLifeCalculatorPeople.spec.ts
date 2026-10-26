@@ -33,7 +33,7 @@ vi.mock('element-plus', () => ({
   },
 }))
 
-describe('useLifeCalculatorPeople（M-LC-03）', () => {
+describe('useLifeCalculatorPeople', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.list.mockResolvedValue({ result: true, data: [] })

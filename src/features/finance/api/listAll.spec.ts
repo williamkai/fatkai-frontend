@@ -32,7 +32,7 @@ function installFakeBackend(totalItems: number): void {
   )
 }
 
-describe('finance API 載入全部（C-X03-2：後端 per_page 上限 100，超過需分頁取完）', () => {
+describe('finance API 載入全部（後端 per_page 上限 100，超過需分頁取完）', () => {
   beforeEach(() => {
     vi.clearAllMocks()
   })

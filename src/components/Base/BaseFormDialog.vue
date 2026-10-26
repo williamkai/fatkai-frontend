@@ -18,7 +18,7 @@ const props = withDefaults(
     /** 明確指定時優先於 dirty；未指定則依 dirty 決定 */
     closeOnClickModal?: boolean
     closeOnPressEscape?: boolean
-    /** 表單內容是否已被修改。false（確定未修改）時允許 Esc／點遮罩關閉；未提供或 true 維持防誤關（FE-53） */
+    /** 表單內容是否已被修改。false（確定未修改）時允許 Esc／點遮罩關閉；未提供或 true 維持防誤關 */
     dirty?: boolean
   }>(),
   {

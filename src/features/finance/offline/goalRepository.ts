@@ -69,7 +69,7 @@ export async function assertNoActiveGoalOnAccount(
 /**
  * 「帳戶唯一未封存目標」的檢查與寫入必須在同一個 Dexie rw transaction 內：IndexedDB 會把重疊的 rw
  * transaction 依序執行（跨分頁也成立），兩個分頁同時對同一帳戶建立目標時，第二個一定看得到第一個
- * 已寫入的列而被擋下，不會各自通過檢查後一起寫入（M-022）。
+ * 已寫入的列而被擋下，不會各自通過檢查後一起寫入。
  */
 export function createGoalExclusively(input: OfflineGoalInput): Promise<FinanceGoalMirrorRecord> {
   return offlineDb.transaction('rw', offlineDb.financeGoalMirror, async () => {
@@ -80,7 +80,7 @@ export function createGoalExclusively(input: OfflineGoalInput): Promise<FinanceG
 
 /**
  * 更新目標時若會讓它重新佔用帳戶（換綁帳戶，或由 archived 改回 active／completed），
- * 同樣在同一個 transaction 內檢查唯一性再寫入（M-022）。
+ * 同樣在同一個 transaction 內檢查唯一性再寫入。
  */
 export function updateGoalExclusively(
   clientUuid: string,
@@ -175,7 +175,7 @@ export const setStatus = tableHelpers.setStatus
 
 /**
  * Push 成功後：原地把這筆標成 synced，帶入伺服器 id，不刪除——鏡像要永久留著。
- * 以送出當下的草稿做 compare-and-set（M-013）：等待 API 期間使用者又編輯或刪除，只帶入 serverId，
+ * 以送出當下的草稿做 compare-and-set：等待 API 期間使用者又編輯或刪除，只帶入 serverId，
  * 保留較新的本機內容與待送出狀態。
  */
 export function markSyncedIfUnchanged(
@@ -203,7 +203,7 @@ export const applyServerItem = tableHelpers.applyServerItem
 
 /** 帳戶關閉時的 cascade：比照後端 CloseFinanceAccountUseCase 連動軟刪除掛在該帳戶下的未封存目標。
  *  重用 deleteGoal() 而非直接 delete()：已同步過的目標要標記 pending_delete 才會真的推送刪除到
- *  伺服器，否則下次 pull-sync 會把伺服器上還在的目標拉回本機（見 M-FINANCE-02）。 */
+ *  伺服器，否則下次 pull-sync 會把伺服器上還在的目標拉回本機。 */
 export async function deleteGoalsLinkedToAccount(accountClientUuid: string): Promise<void> {
   const goals = await listGoals()
   const linked = goals.filter((goal) => goal.linkedAccountClientUuid === accountClientUuid)

@@ -1,6 +1,5 @@
 /**
- * Pull sync 的分頁游標共用邏輯（M-FS-01 修復，見 docs/code-review/current.md「M-FS-01 修復提案與
- * 交接計畫」方案 A）：body-metric/diet-log/workout-log、food/exercise catalog、finance 五個子資源
+ * Pull sync 的分頁游標共用邏輯：body-metric/diet-log/workout-log、food/exercise catalog、finance 五個子資源
  * 共 10 個 Pull sync 子資源，原本各自逐行相同地「每頁成功就立刻保存完成游標」，中斷重試會用推進過的
  * 游標向後端查，永久跳過同一批次裡還沒下載到的同 updated_at 資料。這裡把「整輪成功才保存游標」＋
  * 「manual sync 與背景 orchestrator 共用同一把執行互斥鎖」＋「舊裝置一次性補漏」收斂成一份實作，
@@ -33,7 +32,7 @@ export class SyncIncompleteError extends AppError {
  *  `syncFromServer`，包在這裡面就天然共用同一把鎖，呼叫端不用改。只能防同一個 JS 執行環境內的
  *  重入，防不了多分頁／多視窗——這是本輪已知且接受的限制。
  *
- *  額外記錄 `forceFull`：若目前這輪不是 forceFull，但新呼叫要求 forceFull（A4 補漏），不能讓
+ *  額外記錄 `forceFull`：若目前這輪不是 forceFull，但新呼叫要求 forceFull（補漏），不能讓
  *  forceFull 請求直接搭一般那輪的便車——那樣 `since` 不會是 `undefined`，補漏完成標記永遠不會
  *  寫入。改為：先等目前這輪結束（不論成敗），再真的補跑一輪 forceFull；期間新進來的呼叫都指向
  *  這個「即將 forceFull」的 entry，不會插隊變成又一輪一般同步。 */
@@ -67,7 +66,7 @@ export function runExclusive<T>(key: string, forceFull: boolean, fn: () => Promi
   return upgraded
 }
 
-/** 第一頁回看秒數（M-017）：後端 `updated_at` 是交易「開始」時間，較早開始、較晚提交的寫入會帶
+/** 第一頁回看秒數：後端 `updated_at` 是交易「開始」時間，較早開始、較晚提交的寫入會帶
  *  比游標更舊的時間，嚴格 `updated_at > since` 永遠拉不到。每輪第一頁固定多回看這段時間，
  *  本地寫入一律以 id 冪等 upsert（含 tombstone），重複收到同一筆不會產生重複列。 */
 export const PULL_SYNC_LOOKBACK_MS = 60_000
@@ -115,7 +114,7 @@ async function markRepairCompleted(metaKey: string): Promise<void> {
 
 /** `skipped-local-pending`：本機有等待自動送出的草稿（pending_*），這輪跳過、下輪重試，擋住游標；
  *  `skipped-local-conflict`：本機列被伺服器拒絕（conflict／blocked），需要使用者介入，不是暫時狀態，
- *  不擋游標，避免一筆衝突讓整輪同步永遠重拉（S7）；`skipped-unresolved`：依賴的其他資源尚未同步。 */
+ *  不擋游標，避免一筆衝突讓整輪同步永遠重拉；`skipped-unresolved`：依賴的其他資源尚未同步。 */
 export type ApplyItemOutcome =
   | 'applied'
   | 'skipped-local-pending'
@@ -126,8 +125,8 @@ export interface PagedPullSyncConfig<TItem extends { id: number; updated_at: str
   /** `offlineDb.syncMeta` 的游標鍵，同時也是互斥鎖與修復標記的鍵 */
   metaKey: string
   perPage?: number
-  /** 第一頁：`since` = 已存游標減 60 秒（M-017；或 undefined），不帶 `after_id`，走 offset 分頁；
-   *  第二頁起：`since` / `after_id` = 上一頁最後一筆的 `updated_at` / `id`，`page` 固定 1（keyset，R-034）。 */
+  /** 第一頁：`since` = 已存游標減 60 秒（或 undefined），不帶 `after_id`，走 offset 分頁；
+   *  第二頁起：`since` / `after_id` = 上一頁最後一筆的 `updated_at` / `id`，`page` 固定 1（keyset）。 */
   fetchPage: (params: {
     since?: string
     after_id?: number
@@ -144,13 +143,12 @@ export interface PagedPullSyncConfig<TItem extends { id: number; updated_at: str
 }
 
 export interface PagedPullSync {
-  /** `forceFull: true` 忽略目前已存的游標，本輪固定 `since = undefined`，用於 A4 舊裝置補漏；
+  /** `forceFull: true` 忽略目前已存的游標，本輪固定 `since = undefined`，用於舊裝置補漏；
    *  一般呼叫（manual sync／orchestrator 判斷游標落後）省略即可。 */
   syncFromServer: (options?: { forceFull?: boolean }) => Promise<void>
 }
 
-/** 建立一個 Pull sync 子資源的分頁游標邏輯；行為見檔案開頭說明與
- *  docs/code-review/current.md「M-FS-01 修復提案與交接計畫」A2／A4／A5。 */
+/** 建立一個 Pull sync 子資源的分頁游標邏輯；行為見檔案開頭說明。 */
 export function createPagedPullSync<TItem extends { id: number; updated_at: string }>(
   config: PagedPullSyncConfig<TItem>,
 ): PagedPullSync {

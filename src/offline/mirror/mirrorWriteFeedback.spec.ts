@@ -18,7 +18,7 @@ describe('writeMirrorAfterRemoteSuccess', () => {
     expect(mocks.warning).not.toHaveBeenCalled()
   })
 
-  it('寫入 reject：不往外拋，回傳 false 並提示「已儲存、本機稍後同步」（M-013）', async () => {
+  it('寫入 reject：不往外拋，回傳 false 並提示「已儲存、本機稍後同步」', async () => {
     const write = vi.fn().mockRejectedValue(new Error('QuotaExceededError'))
 
     await expect(writeMirrorAfterRemoteSuccess(write)).resolves.toBe(false)

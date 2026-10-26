@@ -190,7 +190,7 @@ export function useBodyMetricPage(): UseBodyMetricPageReturn {
   ): Promise<void> => {
     if (!item) return
     if (shouldUseLocalMirror.value) {
-      // 編輯有版本憑證：回應晚到時不蓋掉較新的本機狀態、不讓已刪除的列復活（M-013、M-014）
+      // 編輯有版本憑證：回應晚到時不蓋掉較新的本機狀態、不讓已刪除的列復活
       await applyOnlineResponse(mirrorTable, mutation, toMirrorRecord(item))
       return
     }
@@ -202,7 +202,7 @@ export function useBodyMetricPage(): UseBodyMetricPageReturn {
   const editingClientUuid = ref<string | null>(null)
   const isFormSubmitting = ref(false)
 
-  // 「新增」表單開啟期間重試共用同一個 client_uuid，成功或重新開啟才換新（FE-38）
+  // 「新增」表單開啟期間重試共用同一個 client_uuid，成功或重新開啟才換新
   let pendingCreateClientUuid: string | null = null
 
   const openDialog = (entry?: BodyMetricListEntry): void => {
@@ -273,7 +273,7 @@ export function useBodyMetricPage(): UseBodyMetricPageReturn {
           if (editingClientUuid.value) {
             const queued = await syncCtx.updateOffline(editingClientUuid.value, fallbackInput)
             if (!queued) {
-              // 這筆由 API 顯示、尚未 pull 到本機鏡像：沒有寫入任何東西，保留表單讓使用者稍後重試（L-074）
+              // 這筆由 API 顯示、尚未 pull 到本機鏡像：沒有寫入任何東西，保留表單讓使用者稍後重試
               ElMessage.error(
                 '目前連不上伺服器，且這筆紀錄尚未同步到本機，無法先存本機，請稍後再試',
               )

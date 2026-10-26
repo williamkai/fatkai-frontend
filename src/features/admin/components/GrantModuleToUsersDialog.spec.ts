@@ -75,7 +75,7 @@ describe('GrantModuleToUsersDialog', () => {
     vi.clearAllMocks()
   })
 
-  it('L-081：Select 設定人數上限，與後端單次 100 位一致', () => {
+  it('Select 設定人數上限，與後端單次 100 位一致', () => {
     const wrapper = mountDialog()
 
     expect(wrapper.text()).toContain('批量選取僅載入前 100 位使用者')
@@ -84,7 +84,7 @@ describe('GrantModuleToUsersDialog', () => {
     )
   })
 
-  it('L-081：送出時超過上限被擋下並提示，不 emit submit', async () => {
+  it('送出時超過上限被擋下並提示，不 emit submit', async () => {
     const wrapper = mountDialog()
     await wrapper.get('[data-test="select"]').trigger('click') // 選了 101 位
     await wrapper.get('[data-test="confirm"]').trigger('click')

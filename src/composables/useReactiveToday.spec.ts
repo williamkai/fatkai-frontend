@@ -54,7 +54,7 @@ describe('useReactiveToday', () => {
     expect(today()).toBe('2026-07-25')
   })
 
-  it('L-066：以台北曆日為準，不受裝置時區影響（與後端 target_date 同語意）', () => {
+  it('以台北曆日為準，不受裝置時區影響（與後端 target_date 同語意）', () => {
     vi.stubEnv('TZ', 'America/Los_Angeles')
     vi.setSystemTime(new Date('2026-09-01T02:00:00Z')) // 台北 09-01；洛杉磯 08-31
     const { today, unmount } = mountReactiveToday(60_000)

@@ -146,7 +146,7 @@ describe('useNoteComments', () => {
     } as never)
   }
 
-  it('H-001：筆記被轉私人／下架／刪除，後端以 1008 關閉連線：提示已不再公開並停止即時更新', async () => {
+  it('筆記被轉私人／下架／刪除，後端以 1008 關閉連線：提示已不再公開並停止即時更新', async () => {
     mocks.commentList.mockResolvedValue({ result: true, data: { items: [], total: 0 } })
     const { unmount } = mountNoteComments()
     await flushPromises()
@@ -160,7 +160,7 @@ describe('useNoteComments', () => {
     unmount()
   })
 
-  it('H-001：其他關閉碼（例如正常關閉）不提示', async () => {
+  it('其他關閉碼（例如正常關閉）不提示', async () => {
     mocks.commentList.mockResolvedValue({ result: true, data: { items: [], total: 0 } })
     const { unmount } = mountNoteComments()
     await flushPromises()
@@ -171,7 +171,7 @@ describe('useNoteComments', () => {
     unmount()
   })
 
-  it('H-001：元件卸載主動關閉連線時不提示（先拆掉 onclose）', async () => {
+  it('元件卸載主動關閉連線時不提示（先拆掉 onclose）', async () => {
     mocks.commentList.mockResolvedValue({ result: true, data: { items: [], total: 0 } })
     const { unmount } = mountNoteComments()
     await flushPromises()
@@ -289,7 +289,7 @@ describe('useNoteComments', () => {
     unmount()
   })
 
-  it('L-090：等待 REST snapshot 期間收到即時事件，過期 snapshot 不套用並重抓，不會把事件造成的變更蓋回舊狀態', async () => {
+  it('等待 REST snapshot 期間收到即時事件，過期 snapshot 不套用並重抓，不會把事件造成的變更蓋回舊狀態', async () => {
     const staleSnapshot = [{ comment: createComment({ id: 1, content: '舊內容' }), replies: [] }]
     const freshSnapshot = [{ comment: createComment({ id: 1, content: '新內容' }), replies: [] }]
     let resolveStale: (value: unknown) => void = () => {}
@@ -323,7 +323,7 @@ describe('useNoteComments', () => {
     unmount()
   })
 
-  it('L-090：即時事件持續打斷 snapshot 時，重抓次數有上限，之後接受當次結果', async () => {
+  it('即時事件持續打斷 snapshot 時，重抓次數有上限，之後接受當次結果', async () => {
     const snapshot = [{ comment: createComment({ id: 1 }), replies: [] }]
     mocks.commentList.mockResolvedValueOnce({ result: true, data: { items: [], total: 0 } })
     const { state, unmount } = mountNoteComments()

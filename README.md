@@ -46,12 +46,13 @@ npm run dev
 | `food-library`     | `FOOD_LIB`                            | 公開食物 Wiki、根項目建立、個人 Fork                                           |
 | `exercise-library` | `EXERCISE_LIB`                        | 公開動作 Wiki、根項目建立、個人 Fork                                           |
 | `diet-log`         | `DIET_LOG`、`BODY_METRIC`、`FOOD_LIB` | 每日飲食紀錄、籃子、營養統計                                                   |
+| `food-recommendation` | 抽屜需 `FOOD_RECOMMENDATION` 與 Diet Log 路由權限；Blocklist 只需前者 | 推薦搭配、Selection 確認記錄、個人預設與黑名單 |
 | `workout-log`      | `WORKOUT_LOG`、`EXERCISE_LIB`         | 訓練場次、組數、歷史紀錄                                                       |
 | `coaching`         | 學員端已登入；教練操作需 `FITNESS_COACHING` | 教練／學員關係、邀請、課表模板、每週課表、指定日期安排；線上限定 |
 | `body-metric`      | `BODY_METRIC`                         | 體態紀錄、BMR、TDEE、熱量目標                                                  |
 | `note`             | `NOTE`                                | Vditor 筆記、標籤、公開／私人可見度                                            |
 | `file`             | `FILES`                               | 檔案上傳                                                                       |
-| `finance`          | `FINANCE`                             | 帳戶、交易、預算、儲蓄目標                                                     |
+| `finance`          | 網站需 `FINANCE`；PWA standalone 可免模組使用本機模式 | 帳戶、交易、預算、儲蓄目標、報表 |
 | `analytics`        | 任一相關健康模組                      | 依模組彙整圖表與統計                                                           |
 | `chat`             | 已登入（建立聊天室需 `CHAT`）         | 聊天室，有獨立路由                                                             |
 | `date-invite`      | `DATE_INVITE`（訪客頁免登入）         | 約會邀請任務、地點庫、訪客回覆頁                                               |
@@ -318,7 +319,7 @@ npm run gen:api-types -- /tmp/openapi.json
 npm run type-check   # 欄位不一致會在這裡直接報錯
 ```
 
-目前只有 body-metric 的回應型別（`BodyMetricItem`、`BodyMetricSyncItem`、`ActivityLevel`）改用產生型別；其他 feature 仍是手寫，逐步遷移。
+目前六個 Feature 的部分型別採用產生型別：Body Metric 的回應／同步資料與 ActivityLevel、Analytics 的 Weight Trend、Coaching 的多數回應與課表請求、Food Recommendation 的請求／回應與 Blocklist、User 的推薦偏好，以及 Workout Log 的 Coaching draft。其餘仍有手寫 DTO 與查詢參數，沿實際修改逐步遷移；生成檔需在後端契約變更後重新產生，型別檢查才會檢查更新後的契約。
 
 完整測試分層、coverage 契約、已保護工作流與優先缺口請見 [`docs/testing.md`](docs/testing.md)。
 

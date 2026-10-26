@@ -98,7 +98,7 @@ describe('useFinanceAccountPageFlow', () => {
     expect(state.isSubmitting.value).toBe(false)
   })
 
-  it('M-014：編輯送出期間使用者關閉並對別的帳戶開新表單，舊請求成功不能關掉新 Dialog', async () => {
+  it('編輯送出期間使用者關閉並對別的帳戶開新表單，舊請求成功不能關掉新 Dialog', async () => {
     const deferred = createDeferred<boolean>()
     mocks.updateAccount.mockReturnValue(deferred.promise)
     const first = createFinanceAccount({ id: 1 })
@@ -116,7 +116,7 @@ describe('useFinanceAccountPageFlow', () => {
     expect(state.editingItem.value).toStrictEqual(second)
   })
 
-  it('M-014：分割子帳送出期間使用者關閉並對別的父帳重開，舊請求成功不能清掉新 Dialog 的父帳', async () => {
+  it('分割子帳送出期間使用者關閉並對別的父帳重開，舊請求成功不能清掉新 Dialog 的父帳', async () => {
     const deferred = createDeferred<boolean>()
     mocks.createChildAccountWithTransfer.mockReturnValue(deferred.promise)
     const parentA = createFinanceAccount({ id: 7, is_leaf: false })
@@ -138,7 +138,7 @@ describe('useFinanceAccountPageFlow', () => {
     expect(state.parentForPartition.value).toStrictEqual(parentB)
   })
 
-  it('L-011：updateAccount 遇到非預期錯誤（例如 IndexedDB reject）時顯示失敗、保留 Dialog 並解除 loading', async () => {
+  it('updateAccount 遇到非預期錯誤（例如 IndexedDB reject）時顯示失敗、保留 Dialog 並解除 loading', async () => {
     const error = new Error('QuotaExceededError')
     mocks.updateAccount.mockRejectedValueOnce(error)
     const account = createFinanceAccount()

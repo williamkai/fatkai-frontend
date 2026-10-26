@@ -79,7 +79,7 @@ export interface UseChatRoomReturn {
   /**
    * 送出新訊息。回傳 false 代表沒有送出（尚未連線或 socket 傳送失敗），呼叫端不應清空輸入；
    * 回傳 true 只代表已送到 WebSocket，後端確認（message_ack）才算成功：被拒絕（發言太快、尚未設定暱稱）、
-   * 逾時或連線中斷時呼叫 onFailed(content)，讓呼叫端把內容還原到輸入框（S36）。
+   * 逾時或連線中斷時呼叫 onFailed(content)，讓呼叫端把內容還原到輸入框。
    */
   sendMessage: (content: string, onFailed: (content: string) => void) => boolean
   updateMessage: (messageId: number, content: string) => Promise<boolean>
@@ -175,7 +175,7 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
         // 後端回傳依 id 由新到舊，畫面要由舊到新顯示，故 reverse
         const history = [...res.data].reverse()
         // 這支 REST 呼叫在等待回應期間，WS 仍持續運作：若同時段有其他成員的 message_created
-        // 先透過 upsertMessage 進來，直接整批覆寫會把它蓋掉（見 M-05 code review；後端保證
+        // 先透過 upsertMessage 進來，直接整批覆寫會把它蓋掉（後端保證
         // commit 先於 publish，即時收到的訊息之後一定也會出現在歷史查詢裡，所以用 id 去重合併
         // 即可，不需要另外處理「歷史裡有、即時沒有」的情況）。
         const historyIds = new Set(history.map((item) => item.id))

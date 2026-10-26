@@ -37,7 +37,7 @@ async function validate(overrides: Partial<typeof valid>): Promise<true> {
 }
 
 describe('registrationRules', () => {
-  it('註冊表單只有帳號與信箱規則，密碼規則改在設定密碼頁（S3）', () => {
+  it('註冊表單只有帳號與信箱規則，密碼規則改在設定密碼頁', () => {
     expect(Object.keys(createRegistrationRules()).sort()).toEqual(['email', 'username'])
     expect(Object.keys(createSetPasswordRules(() => '')).sort()).toEqual([
       'confirmPassword',

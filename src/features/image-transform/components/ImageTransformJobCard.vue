@@ -26,7 +26,7 @@ const createdAtLabel = computed(
 
 <template>
   <BaseCard no-padding>
-    <!-- 開啟區域支援鍵盤（L-053）；刪除按鈕獨立放置，避免巢狀互動控制項 -->
+    <!-- 開啟區域支援鍵盤；刪除按鈕獨立放置，避免巢狀互動控制項 -->
     <div
       class="cursor-pointer focus-visible:outline-2 focus-visible:outline-indigo-500"
       role="button"

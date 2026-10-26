@@ -83,7 +83,7 @@ describe('useGlobalSync', () => {
     await first
   })
 
-  it('M4：帶 rerunIfBusy 時即使正在同步也會呼叫，並把選項傳給 checkAndSyncAllModules', async () => {
+  it('帶 rerunIfBusy 時即使正在同步也會呼叫，並把選項傳給 checkAndSyncAllModules', async () => {
     let release: (value: unknown) => void = () => undefined
     mocks.checkAndSyncAllModules.mockReturnValueOnce(new Promise((resolve) => (release = resolve)))
     mocks.checkAndSyncAllModules.mockResolvedValueOnce({

@@ -64,7 +64,7 @@ describe('createMirrorTableHelpers：localRevision compare-and-set', () => {
       })
     })
 
-    it('兩個重疊請求亂序回應：較舊請求的回應被判過期，較新的才套用（M-013／M-014）', async () => {
+    it('兩個重疊請求亂序回應：較舊請求的回應被判過期，較新的才套用', async () => {
       await offlineDb.bodyMetricMirror.put(row({ serverId: 9, syncStatus: 'synced' }))
       const first = (await helpers.beginMutation('c-1'))!
       const second = (await helpers.beginMutation('c-1'))!
@@ -127,7 +127,7 @@ describe('createMirrorTableHelpers：localRevision compare-and-set', () => {
       })
     })
 
-    it('推送期間使用者又編輯：只帶入 serverId，保留較新的本機內容並回到 pending_update（M-003）', async () => {
+    it('推送期間使用者又編輯：只帶入 serverId，保留較新的本機內容並回到 pending_update', async () => {
       const pushed = row({ localRevision: 3, weight: 70 })
       await offlineDb.bodyMetricMirror.put({ ...pushed, weight: 66, localRevision: 4 }) // 推送中的新編輯
 
@@ -172,7 +172,7 @@ describe('createMirrorTableHelpers：localRevision compare-and-set', () => {
   })
 })
 
-describe('createMirrorTableHelpers：applyServerItem 對本機非 synced 列的處理（S7）', () => {
+describe('createMirrorTableHelpers：applyServerItem 對本機非 synced 列的處理', () => {
   beforeEach(async () => {
     await offlineDb.bodyMetricMirror.clear()
   })

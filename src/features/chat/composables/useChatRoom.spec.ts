@@ -356,7 +356,7 @@ describe('useChatRoom', () => {
     unmount()
   })
 
-  it('S17：收到密碼錯誤次數過多（自訂 4003）：不再彈出密碼對話框（closed），並提示 15 分鐘後再試', async () => {
+  it('收到密碼錯誤次數過多（自訂 4003）：不再彈出密碼對話框（closed），並提示 15 分鐘後再試', async () => {
     const { state, unmount } = mountChatRoom()
     await flushPromises()
     const socket = MockWebSocket.instances[0]!
@@ -406,7 +406,7 @@ describe('useChatRoom', () => {
     unmount()
   })
 
-  it('regression（M-05）：join 期間先收到即時訊息、REST 歷史回應才到，不會被整批覆寫蓋掉', async () => {
+  it('regression：join 期間先收到即時訊息、REST 歷史回應才到，不會被整批覆寫蓋掉', async () => {
     const deferred = createDeferred<{ result: boolean; data: ChatMessageRead[] }>()
     mocks.listMessages.mockReturnValue(deferred.promise)
     const { state, unmount } = mountChatRoom()
@@ -429,7 +429,7 @@ describe('useChatRoom', () => {
     unmount()
   })
 
-  it('regression（M-06）：歷史訊息仍在載入時，即使已連線也不顯示「還沒有訊息」空狀態', async () => {
+  it('regression：歷史訊息仍在載入時，即使已連線也不顯示「還沒有訊息」空狀態', async () => {
     const deferred = createDeferred<{ result: boolean; data: ChatMessageRead[] }>()
     mocks.listMessages.mockReturnValue(deferred.promise)
     const { state, unmount } = mountChatRoom()
@@ -635,7 +635,7 @@ describe('useChatRoom', () => {
     unmount()
   })
 
-  it('L-060：設定暱稱時聊天室已被刪除（404）：提示聊天室已不存在並標記 isRoomMissing', async () => {
+  it('設定暱稱時聊天室已被刪除（404）：提示聊天室已不存在並標記 isRoomMissing', async () => {
     mocks.setDisplayName.mockRejectedValue(
       new AppError({
         message: '找不到該聊天室',
@@ -654,7 +654,7 @@ describe('useChatRoom', () => {
     unmount()
   })
 
-  it('L-060：其他錯誤不標記 isRoomMissing', async () => {
+  it('其他錯誤不標記 isRoomMissing', async () => {
     mocks.setDisplayName.mockRejectedValue(
       new AppError({ message: '伺服器錯誤', code: 'UNKNOWN', status: 500, handled: true }),
     )
@@ -667,7 +667,7 @@ describe('useChatRoom', () => {
     unmount()
   })
 
-  it('Q-014：已連線後被 1008 關閉，額外探測一次登入狀態（登入已撤銷時由 request 攔截器導回登入頁）', async () => {
+  it('已連線後被 1008 關閉，額外探測一次登入狀態（登入已撤銷時由 request 攔截器導回登入頁）', async () => {
     mountChatRoom()
     await flushPromises()
     const socket = MockWebSocket.instances[0]!
@@ -680,7 +680,7 @@ describe('useChatRoom', () => {
     expect(mocks.getById).toHaveBeenCalledWith(1)
   })
 
-  it('Q-014：連線階段（connecting）的 1008 不探測登入狀態', async () => {
+  it('連線階段（connecting）的 1008 不探測登入狀態', async () => {
     mountChatRoom()
     await flushPromises()
     const socket = MockWebSocket.instances[0]!
@@ -774,7 +774,7 @@ describe('useChatRoom', () => {
     unmount()
   })
 
-  describe('sendMessage 與 message_ack（S36）', () => {
+  describe('sendMessage 與 message_ack', () => {
     beforeEach(() => {
       vi.useFakeTimers()
     })

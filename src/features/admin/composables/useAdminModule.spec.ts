@@ -222,7 +222,7 @@ describe('useAdminModule', () => {
     unmount()
   })
 
-  it('L-010：由啟用改為停用前先確認；確認後才送出', async () => {
+  it('由啟用改為停用前先確認；確認後才送出', async () => {
     mocks.updateModule.mockResolvedValue({ data: createModule(), result: true })
     const { state, unmount } = mountAdminModule()
     state.openModuleEdit(createModule({ is_active: true }))
@@ -242,7 +242,7 @@ describe('useAdminModule', () => {
     unmount()
   })
 
-  it('L-010：停用確認取消時不送出、對話框維持開啟', async () => {
+  it('停用確認取消時不送出、對話框維持開啟', async () => {
     mocks.confirm.mockRejectedValueOnce('cancel')
     const { state, unmount } = mountAdminModule()
     state.openModuleEdit(createModule({ is_active: true }))
@@ -256,7 +256,7 @@ describe('useAdminModule', () => {
     unmount()
   })
 
-  it('L-010：原本就是停用、或重新啟用時不需要確認', async () => {
+  it('原本就是停用、或重新啟用時不需要確認', async () => {
     mocks.updateModule.mockResolvedValue({ data: createModule(), result: true })
     const { state, unmount } = mountAdminModule()
     state.openModuleEdit(createModule({ is_active: false }))

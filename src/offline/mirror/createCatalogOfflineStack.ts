@@ -165,7 +165,7 @@ export interface CatalogOfflineStack<TRecord extends { syncStatus: string }, TIn
   syncFromServer: () => Promise<void>
   /** 目前這輪 pull 的進度（loaded／total）；沒在同步或只有一頁時為 null，供首次大量同步顯示進度 */
   syncProgress: Ref<{ loaded: number; total: number } | null>
-  /** 忽略目前游標，強制從頭全量重拉一次；供 A4 舊裝置補漏使用，見 syncOrchestrator.ts。 */
+  /** 忽略目前游標，強制從頭全量重拉一次；供舊裝置補漏使用，見 syncOrchestrator.ts。 */
   runFullResync: () => Promise<void>
   useCatalogSync: () => UseCatalogSyncReturn<TRecord, TInput>
 }
@@ -200,7 +200,7 @@ export function createCatalogOfflineStack<
   // resolveServerId（例如把離線建立的項目立刻拿去記錄）可能對同一筆尚未推送的草稿同時呼叫
   // pushDraft，即使後端有 client_uuid 冪等保護、重複呼叫不會產生重複資料，仍會白白多打一次
   // API（finance transaction 情境下還會多鎖一次帳戶）。比照 request.ts::forcingReLoginPromise
-  // 的單例 promise 模式，鍵改成每筆 clientUuid 各自一個（見 L-04 code review）。
+  // 的單例 promise 模式，鍵改成每筆 clientUuid 各自一個。
   const inFlightPushes = new Map<string, Promise<CatalogPushOutcome>>()
 
   const buildDraft = (input: TInput): TRecord =>
@@ -288,7 +288,7 @@ export function createCatalogOfflineStack<
     await config.table.db.transaction('rw', config.table, async () => {
       const existing = await config.table.get(clientUuid)
       if (!existing) return
-      // 使用者意圖造成的本機寫入：版本 +1，讓進行中的線上回應知道這一列又被改過（M-003）。
+      // 使用者意圖造成的本機寫入：版本 +1，讓進行中的線上回應知道這一列又被改過。
       // conflict 的草稿（例如引用的廠商被停用、或撞名）使用者改內容就是在處理衝突，重新排入推送；
       // blocked（沒權限）改內容也不會變可行，維持原狀。
       await config.table.update(clientUuid, {
@@ -310,7 +310,7 @@ export function createCatalogOfflineStack<
   }
 
   /** 推送一次：沒有伺服器 id 就 create；已有（推送期間又被編輯、補送最新內容）就 update。
-   *  成功後以送出當下的草稿快照做 compare-and-set（M-003）：回應回來時若這一列又被改過，
+   *  成功後以送出當下的草稿快照做 compare-and-set：回應回來時若這一列又被改過，
    *  只記下伺服器 id、維持待送出，回傳 'superseded' 讓呼叫端補送，不能標成 synced 讓下一輪 pull 用伺服器舊內容覆蓋。 */
   const pushOnce = async (draft: TRecord): Promise<CatalogPushOutcome | 'superseded'> => {
     const res =
@@ -385,7 +385,7 @@ export function createCatalogOfflineStack<
     return operation
   }
 
-  /** 解析 serverId 專用的推送（FE-L-SYNC-02）：斷線時拋出「連不上伺服器」，不能回傳 null——
+  /** 解析 serverId 專用的推送：斷線時拋出「連不上伺服器」，不能回傳 null——
    *  null 代表「真的解析不到」（被拒絕或不存在），呼叫端（飲食／健身紀錄）會中止並提示找不到；
    *  拋出後呼叫端才會以 isServerUnreachable() 判斷、改存本機草稿。handled: true 避免非 PWA 分頁
    *  在全域 handleError 已提示連線失敗後重複跳 toast。背景 pushAllPending 仍用 pushDraft 的
@@ -484,7 +484,7 @@ export function createCatalogOfflineStack<
     const syncNow = async (): Promise<void> => {
       if (isSyncing.value) return
       if (!shouldUseOnlinePath.value) return
-      // 執行層權限閘門（M-029）：撤權後同步偏好仍可能是開啟，沒有模組權限時本機草稿保留、不送同步 API
+      // 執行層權限閘門：撤權後同步偏好仍可能是開啟，沒有模組權限時本機草稿保留、不送同步 API
       if (!authStore.hasModule(config.module)) return
 
       isSyncing.value = true

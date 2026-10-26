@@ -48,7 +48,7 @@ export function useNoteComments(noteId: number): UseNoteCommentsReturn {
   const myCommentIds = ref<Set<number>>(new Set())
   let socket: WebSocket | null = null
   const guard = useAsyncGuard()
-  /** 已處理的即時事件數；REST snapshot 發出前後比對，判斷 snapshot 是否可能已過期（L-090） */
+  /** 已處理的即時事件數；REST snapshot 發出前後比對，判斷 snapshot 是否可能已過期 */
   let realtimeEventCount = 0
 
   const fetchMyCommentIds = async (): Promise<void> => {
@@ -83,7 +83,7 @@ export function useNoteComments(noteId: number): UseNoteCommentsReturn {
         current = result.ok
         if (!result.ok) return
         // 等待 snapshot 期間又收到即時事件：這份 snapshot 可能早於事件、套用會把事件造成的變更蓋回舊狀態
-        // （WS 事件已直接改過 threads，L-090）。丟棄並重抓；連續被事件打斷超過上限才接受，避免忙碌房間永遠載不出來。
+        // （WS 事件已直接改過 threads）。丟棄並重抓；連續被事件打斷超過上限才接受，避免忙碌房間永遠載不出來。
         if (realtimeEventCount !== eventsAtStart && attempt < MAX_SNAPSHOT_RETRIES) continue
         const [listRes] = result.value
         if (listRes.result) {

@@ -72,7 +72,7 @@ describe('createPagedPullSync', () => {
     expect(meta?.lastSyncedAt).toBe(updatedAtOf(199))
   })
 
-  it('R-034：第一頁帶已存游標且不帶 after_id；第二頁起改用上一頁最後一筆的 (updated_at, id) keyset 並固定 page=1', async () => {
+  it('第一頁帶已存游標且不帶 after_id；第二頁起改用上一頁最後一筆的 (updated_at, id) keyset 並固定 page=1', async () => {
     await offlineDb.syncMeta.put({ module: META_KEY, lastSyncedAt: '2026-07-01T00:00:00Z' })
     fetchPage
       .mockResolvedValueOnce(
@@ -116,7 +116,7 @@ describe('createPagedPullSync', () => {
     })
   })
 
-  it('M-017：第一頁 since 為已存游標減 60 秒', async () => {
+  it('第一頁 since 為已存游標減 60 秒', async () => {
     await offlineDb.syncMeta.put({ module: META_KEY, lastSyncedAt: '2026-08-01T00:10:00Z' })
     fetchPage.mockResolvedValueOnce(page([]))
     const { syncFromServer } = createPagedPullSync<Item>({
@@ -132,7 +132,7 @@ describe('createPagedPullSync', () => {
     })
   })
 
-  it('M-017：回看 60 秒拉到重複資料時逐筆以 applyItem 冪等處理，游標不倒退', async () => {
+  it('回看 60 秒拉到重複資料時逐筆以 applyItem 冪等處理，游標不倒退', async () => {
     await offlineDb.syncMeta.put({ module: META_KEY, lastSyncedAt: '2026-08-01T00:10:00Z' })
     // 回看區間內的舊資料（早於已存游標）再度出現
     fetchPage.mockResolvedValueOnce(
@@ -149,7 +149,7 @@ describe('createPagedPullSync', () => {
     expect(meta?.lastSyncedAt).toBe('2026-08-01T00:10:00Z')
   })
 
-  it('M-017：回看區間外的新資料仍會推進游標', async () => {
+  it('回看區間外的新資料仍會推進游標', async () => {
     await offlineDb.syncMeta.put({ module: META_KEY, lastSyncedAt: '2026-08-01T00:10:00Z' })
     fetchPage.mockResolvedValueOnce(page([item({ id: 4, updated_at: '2026-08-01T00:20:00Z' })]))
     const { syncFromServer } = createPagedPullSync<Item>({
@@ -162,7 +162,7 @@ describe('createPagedPullSync', () => {
     expect(meta?.lastSyncedAt).toBe('2026-08-01T00:20:00Z')
   })
 
-  it('R-034：forceFull 的第一頁不帶 since／after_id，第二頁起才改用 keyset', async () => {
+  it('forceFull 的第一頁不帶 since／after_id，第二頁起才改用 keyset', async () => {
     fetchPage
       .mockResolvedValueOnce(
         page([
@@ -203,7 +203,7 @@ describe('createPagedPullSync', () => {
     expect(await offlineDb.syncMeta.get(META_KEY)).toBeUndefined()
   })
 
-  it('S7：本機 conflict／blocked 列被略過不擋游標：整輪不拋錯，游標推進到本輪最新一筆', async () => {
+  it('本機 conflict／blocked 列被略過不擋游標：整輪不拋錯，游標推進到本輪最新一筆', async () => {
     fetchPage.mockResolvedValueOnce(
       page([
         item({ client_uuid: 'c-1', updated_at: '2026-08-01T00:00:00Z' }),
@@ -222,7 +222,7 @@ describe('createPagedPullSync', () => {
     expect((await offlineDb.syncMeta.get(META_KEY))?.lastSyncedAt).toBe('2026-08-03T00:00:00Z')
   })
 
-  it('S7：同一輪同時有待送出（pending）與衝突（conflict）列：pending 仍擋游標', async () => {
+  it('同一輪同時有待送出（pending）與衝突（conflict）列：pending 仍擋游標', async () => {
     fetchPage.mockResolvedValueOnce(page([item(), item({ id: 2, client_uuid: 'c-2' })]))
     applyItem
       .mockResolvedValueOnce('skipped-local-conflict')
@@ -316,7 +316,7 @@ describe('createPagedPullSync', () => {
     expect(fetchPage).toHaveBeenCalledTimes(1)
   })
 
-  it('FE-L-SYNC-01 回歸：一般同步進行中時插入 forceFull 呼叫，不會搭便車跳過補漏，會在目前這輪結束後真的補跑一輪 forceFull', async () => {
+  it('一般同步進行中時插入 forceFull 呼叫，不會搭便車跳過補漏，會在目前這輪結束後真的補跑一輪 forceFull', async () => {
     // 先有既有游標，模擬「一般同步」跟「forceFull 補漏」在同一時間點是兩種不同 since 的情境；
     // 若 forceFull 呼叫直接搭一般那輪的便車，since 就不會變成 undefined，補漏標記也不會寫入。
     await offlineDb.syncMeta.put({ module: META_KEY, lastSyncedAt: '2026-01-01T00:00:00Z' })

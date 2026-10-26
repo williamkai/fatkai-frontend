@@ -93,7 +93,7 @@ describe('useRestTimer', () => {
     state.unmount()
   })
 
-  it('S29：背景計時器未執行時，回到前景依實際時間校正並只提醒一次', () => {
+  it('背景計時器未執行時，回到前景依實際時間校正並只提醒一次', () => {
     const timer = mountRestTimer()
     const start = Date.now()
     timer.state.startRest(90)

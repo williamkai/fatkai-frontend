@@ -213,7 +213,7 @@ describe('useFinanceTransactions', () => {
     unmount()
   })
 
-  it('更新遇帳戶封存衝突時，確認後重新啟用涉及帳戶並提示重試（L-CS-04）', async () => {
+  it('更新遇帳戶封存衝突時，確認後重新啟用涉及帳戶並提示重試', async () => {
     mocks.update.mockRejectedValueOnce(createArchivedAccountError())
     mocks.confirm.mockResolvedValueOnce(undefined)
     mocks.reactivate.mockResolvedValueOnce({ result: true, data: createFinanceTransaction() })
@@ -426,7 +426,7 @@ describe('useFinanceTransactions（已同步 + 本地優先讀取偏好開啟，
     unmount()
   })
 
-  it('pending_delete 的交易（已同步過但還沒真的推送刪除）不會出現在清單中（M-FINANCE-01 迴歸測試）', async () => {
+  it('pending_delete 的交易（已同步過但還沒真的推送刪除）不會出現在清單中', async () => {
     await offlineDb.financeTransactionMirror.put(transactionMirrorRow())
     await offlineDb.financeTransactionMirror.put(
       transactionMirrorRow({ clientUuid: 'tx-deleted', syncStatus: 'pending_delete' }),
@@ -502,7 +502,7 @@ describe('useFinanceTransactions（已同步 + 本地優先讀取偏好開啟，
     unmount()
   })
 
-  it('M-013：交易新增成功但帳戶餘額刷新失敗：仍回傳成功，並提示餘額尚未更新', async () => {
+  it('交易新增成功但帳戶餘額刷新失敗：仍回傳成功，並提示餘額尚未更新', async () => {
     mocks.create.mockResolvedValue({
       result: true,
       data: createFinanceTransaction({
@@ -531,7 +531,7 @@ describe('useFinanceTransactions（已同步 + 本地優先讀取偏好開啟，
     unmount()
   })
 
-  it('M-014：交易更新回應等待期間這筆被刪除，回應晚到時不會讓它復活', async () => {
+  it('交易更新回應等待期間這筆被刪除，回應晚到時不會讓它復活', async () => {
     await offlineDb.financeTransactionMirror.put(
       transactionMirrorRow({ clientUuid: 'tx-9', serverId: 9 }),
     )
@@ -563,7 +563,7 @@ describe('useFinanceTransactions（已同步 + 本地優先讀取偏好開啟，
     unmount()
   })
 
-  it('M-013：交易寫入後刷新帳戶餘額只更新餘額，不蓋掉帳戶尚未推送的本機編輯', async () => {
+  it('交易寫入後刷新帳戶餘額只更新餘額，不蓋掉帳戶尚未推送的本機編輯', async () => {
     await offlineDb.financeAccountMirror.put(
       accountMirrorRow({
         clientUuid: 'acc-1',
@@ -675,7 +675,7 @@ describe('useFinanceTransactions（Local-Only 模式）', () => {
     useSyncSettingsStore().setSyncEnabled(SystemModuleCode.FINANCE, false)
   })
 
-  it('舊雜湊會撞號的兩筆交易：依畫面 id 刪除的是正確那一筆（NEW-ID-01）', async () => {
+  it('舊雜湊會撞號的兩筆交易：依畫面 id 刪除的是正確那一筆', async () => {
     const first = 'a70fc76f-b867-442c-8ae1-90eb7b4cab43'
     const second = '6037e242-b105-4b9c-92e4-27706f783d64'
     await offlineDb.financeAccountMirror.put(accountMirrorRow({ serverId: null }))

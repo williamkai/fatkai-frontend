@@ -49,7 +49,7 @@ function mountSync(): Mounted {
   return { state: captured, unmount: () => wrapper.unmount() }
 }
 
-describe('useFinanceCategorySync（薄封裝，接對 categoryRepository／pushAllPendingFinance／syncCategoryFromServer，L-OPS-03 迴歸測試）', () => {
+describe('useFinanceCategorySync（薄封裝，接對 categoryRepository／pushAllPendingFinance／syncCategoryFromServer）', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     isLocalOnlyRef.value = false

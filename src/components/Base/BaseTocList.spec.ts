@@ -46,7 +46,7 @@ describe('BaseTocList', () => {
     expect(wrapper.emitted('toggle')?.[0]).toEqual([0])
   })
 
-  it('L-050：摺疊按鈕以 aria-expanded 表達狀態（名稱維持固定的「摺疊」動作）', async () => {
+  it('摺疊按鈕以 aria-expanded 表達狀態（名稱維持固定的「摺疊」動作）', async () => {
     const wrapper = mount(BaseTocList, {
       props: {
         processedToc: createToc(),

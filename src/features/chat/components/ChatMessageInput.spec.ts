@@ -32,7 +32,7 @@ describe('ChatMessageInput', () => {
     expect(inputValue(wrapper)).toBe('')
   })
 
-  it('S36：onSubmit 回 false（例如尚未連線）時保留輸入內容，打的字不會消失', async () => {
+  it('onSubmit 回 false（例如尚未連線）時保留輸入內容，打的字不會消失', async () => {
     const wrapper = mountInput({}, () => false)
 
     await wrapper.get('input').setValue('還沒送出的內容')
@@ -91,7 +91,7 @@ describe('ChatMessageInput', () => {
     expect(wrapper.get('input').attributes('disabled')).toBeUndefined()
   })
 
-  it('S36：restore() 把被拒絕的內容放回輸入框；使用者已在輸入新內容時接在前面，不覆蓋', async () => {
+  it('restore() 把被拒絕的內容放回輸入框；使用者已在輸入新內容時接在前面，不覆蓋', async () => {
     const wrapper = mountInput()
     const vm = wrapper.vm as unknown as { restore: (content: string) => void }
 

@@ -302,7 +302,7 @@ describe('WorkoutSessionManager', () => {
     expect(sessionState.manualEndTime.value).toBe('11:00:07')
   })
 
-  it('S27：編輯沒有 end_time 的紀錄維持空值，不預填現在', async () => {
+  it('編輯沒有 end_time 的紀錄維持空值，不預填現在', async () => {
     const wrapper = mountManager({ editData: createWorkoutLog({ end_time: null }) })
     await wrapper.setProps({ visible: true })
     expect(sessionState.manualEndTime.value).toBe('')

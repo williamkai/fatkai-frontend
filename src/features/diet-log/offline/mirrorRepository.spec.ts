@@ -146,7 +146,7 @@ describe('diet-log mirrorRepository', () => {
     await expect(deleteDraft('missing')).resolves.toBe(false)
   })
 
-  it('M-003：建立、編輯、刪除各使 localRevision +1；推送期間又被編輯時只帶入身分欄位，保留較新的份數', async () => {
+  it('建立、編輯、刪除各使 localRevision +1；推送期間又被編輯時只帶入身分欄位，保留較新的份數', async () => {
     const draft = await createDraft({
       ...INPUT,
       foodServerId: null,

@@ -52,7 +52,7 @@ describe('BodyMetricChartToolbar', () => {
     })
   }
 
-  it('S27：裝置日期仍在前一月時，預設圖表使用台北本月', () => {
+  it('裝置日期仍在前一月時，預設圖表使用台北本月', () => {
     vi.stubEnv('TZ', 'America/Los_Angeles')
     vi.setSystemTime(new Date('2026-09-01T02:00:00Z'))
     const wrapper = mountToolbar()

@@ -207,7 +207,7 @@ describe('useWorkoutSession', () => {
 
     await state.loadFromLog(log)
     // 回歸測試：改用 listOfflineByServerIds 依 serverId 索引查詢，只查缺圖片的 exercise id，
-    // 不再對整個本地目錄鏡像表做全表掃描（FE-DEBT-03）。
+    // 不再對整個本地目錄鏡像表做全表掃描。
     expect(mocks.listOfflineByServerIds).toHaveBeenCalledWith([1, 2])
     expect(state.activeExercises.value.map((exercise) => exercise.exercise_id)).toEqual([1, 2])
     expect(state.activeExercises.value[0]?.sets.map((set) => set.set_order)).toEqual([1, 2])
@@ -230,7 +230,7 @@ describe('useWorkoutSession', () => {
     unmount()
   })
 
-  it('N32：歷史與教練 A、B、A 順序重新載入後仍是三張動作卡', async () => {
+  it('歷史與教練 A、B、A 順序重新載入後仍是三張動作卡', async () => {
     const { state, unmount } = mountWorkoutSession()
     await state.loadFromLog(
       createWorkoutLog({
@@ -314,7 +314,7 @@ describe('useWorkoutSession', () => {
     unmount()
   })
 
-  it('M-006：載入歷史尚未完成就 resetSession（關閉／開新場次），晚到的舊結果不會填進新場次', async () => {
+  it('載入歷史尚未完成就 resetSession（關閉／開新場次），晚到的舊結果不會填進新場次', async () => {
     let resolveLoad: (records: { serverId: number; imageUrl: string | null }[]) => void = () => {}
     mocks.listOfflineByServerIds.mockImplementationOnce(
       () => new Promise((resolve) => (resolveLoad = resolve)),
@@ -361,7 +361,7 @@ describe('useWorkoutSession', () => {
     unmount()
   })
 
-  it('S27：只改訓練內容保留原始秒數、毫秒與空白結束時間', async () => {
+  it('只改訓練內容保留原始秒數、毫秒與空白結束時間', async () => {
     const { state, unmount } = mountWorkoutSession()
     const log = createWorkoutLog({ start_time: '2026-07-25T04:00:07.123Z', end_time: null })
     await state.loadFromLog(log)
@@ -390,7 +390,7 @@ describe('useWorkoutSession', () => {
     unmount()
   })
 
-  it('S23：長標題、長筆記與非整數次數都拒絕送出，清空重量沿用 0', () => {
+  it('長標題、長筆記與非整數次數都拒絕送出，清空重量沿用 0', () => {
     const { state, unmount } = mountWorkoutSession()
     state.addExercise(createExercise())
     state.title.value = '題'.repeat(101)

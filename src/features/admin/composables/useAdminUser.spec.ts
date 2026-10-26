@@ -163,7 +163,7 @@ describe('useAdminUser', () => {
     })
   })
 
-  it('掛載時載入 User 與 Role，並建立可選 Role labels（僅一般使用者，系統只允許唯一一名 admin，見 M-03）', async () => {
+  it('掛載時載入 User 與 Role，並建立可選 Role labels（僅一般使用者，系統只允許唯一一名 admin）', async () => {
     const { state, unmount } = mountAdminUser()
     await flushPromises()
 

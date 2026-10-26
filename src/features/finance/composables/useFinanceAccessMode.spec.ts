@@ -163,7 +163,7 @@ describe('useFinanceAccessMode（useModuleSyncMode(FINANCE) 的薄封裝）', ()
       expect(mocks.success).not.toHaveBeenCalled()
     })
 
-    it('回填成功後也會呼叫 pushAllPendingFinance() 補推已同步過但離線期間被改過/刪過的紀錄（M-FINANCE-03 迴歸測試）', async () => {
+    it('回填成功後也會呼叫 pushAllPendingFinance() 補推已同步過但離線期間被改過/刪過的紀錄', async () => {
       loginWithFinancePermission()
       mocks.backfillPushToServer.mockResolvedValue({
         pushedAccounts: 1,
@@ -202,7 +202,7 @@ describe('useFinanceAccessMode（useModuleSyncMode(FINANCE) 的薄封裝）', ()
       expect(mocks.success).not.toHaveBeenCalled()
     })
 
-    it('M-008：補推時有異動被伺服器拒絕或擋下（未送達），不可顯示全部同步成功，要帶出未送達筆數', async () => {
+    it('補推時有異動被伺服器拒絕或擋下（未送達），不可顯示全部同步成功，要帶出未送達筆數', async () => {
       loginWithFinancePermission()
       mocks.backfillPushToServer.mockResolvedValue({
         pushedAccounts: 1,

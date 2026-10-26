@@ -65,7 +65,7 @@ describe('缺欄位容錯（前端先於後端上線、舊快取）', () => {
   })
 })
 
-describe('foodDisplayIcon／fallbackToDefaultFoodIcon（N41）', () => {
+describe('foodDisplayIcon／fallbackToDefaultFoodIcon', () => {
   it('沒有圖片網址時退回預設食物圖示', () => {
     expect(foodDisplayIcon(null)).toBe(DEFAULT_FOOD_ICON)
     expect(foodDisplayIcon(undefined)).toBe(DEFAULT_FOOD_ICON)

@@ -53,9 +53,11 @@ describe('GuestLocationOption', () => {
     const img = wrapper.get('img')
     expect(img.attributes('src')).toBe('https://example.com/img.jpg')
 
-    const link = wrapper.get('a')
-    expect(link.attributes('href')).toBe('https://maps.example.com/1')
+    const link = wrapper.get('a[href="https://maps.example.com/1"]')
     expect(link.attributes('target')).toBe('_blank')
+
+    // 縮圖外層連結：點開看完整原圖
+    expect(wrapper.get('a[href="https://example.com/img.jpg"]').attributes('target')).toBe('_blank')
   })
 
   it('map_url 非 http/https（javascript:）時不渲染地圖連結', () => {

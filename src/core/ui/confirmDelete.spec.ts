@@ -109,7 +109,7 @@ describe('confirmAndDelete', () => {
     expect(mocks.showComposableApiErrorToast).not.toHaveBeenCalled()
   })
 
-  it('L-093：async onError 完成後才回傳；onError 自身 reject 時改走共用 toast、不外拋', async () => {
+  it('async onError 完成後才回傳；onError 自身 reject 時改走共用 toast、不外拋', async () => {
     const error = new Error('Delete failed')
     let recovered = false
     const onError = vi.fn(async () => {

@@ -23,7 +23,7 @@ function cssToken(name: string): string {
 // vitest 對 CSS 檔（含 ?raw）回傳空字串，直接讀檔才能比對 tokens.css 的實際內容
 const tokensCss = readFileSync(resolve(process.cwd(), 'src/assets/styles/tokens.css'), 'utf8')
 
-describe('chartTheme（N12）', () => {
+describe('chartTheme', () => {
   it('語意狀態色與 tokens.css 的 --status-* 相同，卡片進度條（CSS 變數）與圖表不會出現色差', () => {
     for (const [name, value] of Object.entries(CHART_STATUS_COLORS)) {
       expect(cssToken(`status-${name}`)).toBe(value)

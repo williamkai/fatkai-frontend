@@ -117,7 +117,7 @@ describe('CategoryFormDialog', () => {
     })
     const wrapper = mountDialog(editItem)
     const model = formModel(wrapper)
-    model.name = '  早午餐  ' // L-013：送出前 trim
+    model.name = '  早午餐  ' // 送出前 trim
     model.icon = ''
     await wrapper.get('button[title="無顏色"]').trigger('click')
 
@@ -150,7 +150,7 @@ describe('CategoryFormDialog', () => {
     expect(wrapper.emitted('submit')).toBeUndefined()
   })
 
-  it('C-X03-1：名稱 100 字上限（對齊後端 category_schema）', () => {
+  it('名稱 100 字上限（對齊後端 category_schema）', () => {
     expectMaxLengthRule(mountDialog(), 'name', 100)
   })
 })

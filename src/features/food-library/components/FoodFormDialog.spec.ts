@@ -94,7 +94,7 @@ describe('FoodFormDialog', () => {
     expect(wrapper.text()).not.toContain('收起詳細資訊')
   })
 
-  it('L-063：進階營養切換按鈕輸出 aria-expanded 並以 aria-controls 關聯內容區', async () => {
+  it('進階營養切換按鈕輸出 aria-expanded 並以 aria-controls 關聯內容區', async () => {
     const wrapper = mountDialog(createFood({ name: '鮭魚', sugar: 1.2 }))
     const toggle = wrapper.get('button[aria-controls]')
 

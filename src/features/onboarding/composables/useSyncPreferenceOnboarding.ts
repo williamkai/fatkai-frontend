@@ -70,7 +70,7 @@ export function useSyncPreferenceOnboarding(): UseSyncPreferenceOnboardingReturn
         error,
       )
       // 使用者已被導向首頁，只有 console 看不到失敗：提示一次。伺服器連不上時已標記不可用，
-      // 背景會自動重試；也可到「個人設定 → 同步」手動同步（M-002）
+      // 背景會自動重試；也可到「個人設定 → 同步」手動同步
       ElMessage.warning('初次同步沒有成功，稍後會自動重試，也可到個人設定手動同步')
     })
     void router.push({ name: 'home' })

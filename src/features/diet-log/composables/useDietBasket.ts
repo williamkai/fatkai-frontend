@@ -47,7 +47,7 @@ export function useDietBasket(): UseDietBasketReturn {
       image_url: food.image_url ?? null,
       serving_count: 1,
       record_at: encodeTpeYmdAndTimeToApiIsoUtc(date, timeStr),
-      // 每個 basket 項目一個穩定 UUID：送出失敗重試、離線降級都沿用，後端才能冪等去重（L-087）
+      // 每個 basket 項目一個穩定 UUID：送出失敗重試、離線降級都沿用，後端才能冪等去重
       client_uuid: crypto.randomUUID(),
     })
     if (navigator.vibrate) navigator.vibrate(50)

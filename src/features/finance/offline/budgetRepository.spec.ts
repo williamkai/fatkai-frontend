@@ -172,7 +172,7 @@ describe('computeSummary', () => {
     expect(summary.isOverTotal).toBe(false)
   })
 
-  it('F-C01：無分類明細且有總上限時，totalSpent 為該期全部 expense（含無分類，排除 income 與期間外）', async () => {
+  it('無分類明細且有總上限時，totalSpent 為該期全部 expense（含無分類，排除 income 與期間外）', async () => {
     const record = await createBudget(budgetInput({ totalLimitAmount: 10000, items: [] }))
     const transactions = [
       expenseTx({ amount: 1000, categoryClientUuid: CATEGORY_A }),

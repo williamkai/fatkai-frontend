@@ -225,7 +225,7 @@ export async function markSynced(clientUuid: string, serverId: number): Promise<
 /**
  * Push 成功後標記同步，以送出當下的草稿做 compare-and-set：等待 API 期間使用者若又編輯或刪除，
  * 這次成功回應只帶入 serverId，保留較新的本機內容與 pending 狀態（刪除意圖維持 pending_delete，
- * 下一輪再送），不蓋掉新編輯（M-023）。以 localRevision 判斷「是否被改過」，不再逐欄位比對。
+ * 下一輪再送），不蓋掉新編輯。以 localRevision 判斷「是否被改過」，不再逐欄位比對。
  */
 export function markSyncedIfUnchanged(
   pushed: FinanceTransactionMirrorRecord,

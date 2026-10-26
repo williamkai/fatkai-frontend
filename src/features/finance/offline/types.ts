@@ -62,7 +62,7 @@ export interface OfflineAccountInput {
 
 /**
  * Local-Only 不支援建立帳戶階層（parent/child、分割）；但同步模式下從伺服器拉回的子帳會保留
- * parentServerId，讀取時推導父子關係（M-015）。
+ * parentServerId，讀取時推導父子關係。
  */
 export interface FinanceAccountMirrorRecord extends OfflineAccountInput {
   clientUuid: string
@@ -70,7 +70,7 @@ export interface FinanceAccountMirrorRecord extends OfflineAccountInput {
   currentBalance: number
   isClosed: boolean
   /** 父帳戶的伺服器 id（子帳才有；只由伺服器資料帶入）。讀取時由 useFinanceAccounts 在同一批鏡像中
-   *  反查父子關係，推導 children／is_leaf／family_balance（M-015）。舊資料沒有此欄位，視為無父帳。
+   *  反查父子關係，推導 children／is_leaf／family_balance。舊資料沒有此欄位，視為無父帳。
    *  非索引欄位，不需 Dexie 版本升級。 */
   parentServerId?: number | null
   /** 本機封存／重新啟用後還沒送到伺服器的動作：後端用獨立的 `/close`、`/reactivate` 端點，不是一般 PATCH

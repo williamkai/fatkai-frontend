@@ -85,7 +85,7 @@ async function resolveBudgetItems(
 }
 
 /** 鏡像模式（已同步但仍讀本機）下，畫面的分類 id 是合成 id；打 API 前要換回伺服器 id。
- *  分類尚未推送（沒有 serverId）時擲出錯誤，呼叫端擋下不送（M-009）。 */
+ *  分類尚未推送（沒有 serverId）時擲出錯誤，呼叫端擋下不送。 */
 async function toServerBudgetItems<T extends { category_id: number }>(
   items: T[] | undefined,
 ): Promise<T[] | undefined> {
@@ -421,7 +421,7 @@ export function useFinanceBudgets(options?: UseFinanceBudgetsOptions): UseFinanc
       }
     }
 
-    // 請求送出前領版本憑證：回應比使用者後續操作晚到時不會蓋掉較新的狀態（M-013、M-014）
+    // 請求送出前領版本憑證：回應比使用者後續操作晚到時不會蓋掉較新的狀態
     const mutation = accessMode.shouldReadLocalMirror.value
       ? await beginOnlineMutation(budgetMirrorTable, await resolveClientUuid(id))
       : null

@@ -161,7 +161,7 @@ describe('backfillPushToServer', () => {
     expect(mocks.budgetCreate).not.toHaveBeenCalled()
   })
 
-  it('M-011：交易引用的分類回填失敗時，交易算 failed 且不送出（不可變成無分類交易）', async () => {
+  it('交易引用的分類回填失敗時，交易算 failed 且不送出（不可變成無分類交易）', async () => {
     const category = await createCategory(categoryInput({ name: '餐飲', categoryType: 'expense' }))
     const account = await createAccount(newAccountInput())
     await createTransaction({
@@ -188,7 +188,7 @@ describe('backfillPushToServer', () => {
     expect(tx?.serverId).toBeNull()
   })
 
-  it('M-011：沒有分類的交易（categoryClientUuid 為 null）照常送出且不帶 category_id', async () => {
+  it('沒有分類的交易（categoryClientUuid 為 null）照常送出且不帶 category_id', async () => {
     const account = await createAccount(newAccountInput())
     await createTransaction({
       accountClientUuid: account.clientUuid,
@@ -212,7 +212,7 @@ describe('backfillPushToServer', () => {
     )
   })
 
-  it('M-012：已封存目標的補 PATCH 回 result:false 時算 failed，不標成已同步', async () => {
+  it('已封存目標的補 PATCH 回 result:false 時算 failed，不標成已同步', async () => {
     const account = await createAccount(newAccountInput())
     const goal = await createGoal({
       name: '舊目標',
@@ -288,7 +288,7 @@ describe('backfillPushToServer', () => {
     expect(result.failed).toBe(0)
   })
 
-  it('M-019：自訂子分類與系統 root 同類型同名時不可併進系統分類，仍以父層建立子分類', async () => {
+  it('自訂子分類與系統 root 同類型同名時不可併進系統分類，仍以父層建立子分類', async () => {
     const parent = await createCategory(categoryInput({ name: '孝親費', categoryType: 'expense' }))
     const child = await createCategory({
       ...categoryInput({ name: '餐飲', categoryType: 'expense' }),

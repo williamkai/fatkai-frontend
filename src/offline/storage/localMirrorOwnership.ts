@@ -51,8 +51,8 @@ export async function summarizeUnsyncedLocalData(): Promise<UnsyncedLocalDataSum
 /**
  * 登入成功後呼叫（loginSuccess 觸發的當下，不含 refreshSuccess 續期）：跟上次不同使用者才整批重置。
  *
- * 換帳號且前一位在這台裝置還有未同步／僅存本機的資料時，若呼叫端提供 `confirmWipe`，先讓使用者確認
- * （S8）；回傳 false 就中止：不清空、不更新擁有者，結果為 'cancelled'，呼叫端須負責撤銷剛建立的登入。
+ * 換帳號且前一位在這台裝置還有未同步／僅存本機的資料時，若呼叫端提供 `confirmWipe`，先讓使用者確認；
+ * 回傳 false 就中止：不清空、不更新擁有者，結果為 'cancelled'，呼叫端須負責撤銷剛建立的登入。
  * 沒有提供 `confirmWipe` 時維持原行為，直接清空。
  */
 export async function ensureLocalMirrorOwnership(

@@ -186,7 +186,7 @@ describe('useDietLogSync', () => {
     mocks.resolveFoodServerId.mockResolvedValue(30)
   })
 
-  it('L-088：草稿已寫入但待同步清單刷新失敗時仍回傳 UUID，草稿保留在本機', async () => {
+  it('草稿已寫入但待同步清單刷新失敗時仍回傳 UUID，草稿保留在本機', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     const { state, unmount } = mountSync()
     await flushPromises()

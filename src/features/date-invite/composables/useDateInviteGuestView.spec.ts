@@ -75,7 +75,7 @@ describe('useDateInviteGuestView', () => {
     mocks.getView.mockResolvedValue({ result: true, data: createGuestViewData() })
   })
 
-  describe('submitAttend（L-031：欄位驗證回饋歸 composable，不在 View）', () => {
+  describe('submitAttend（欄位驗證回饋歸 composable，不在 View）', () => {
     it('未選地點或沒有時段：提示錯誤，不呼叫 API，回傳 false', async () => {
       const { state, unmount } = mountGuestView('token-abc')
       await flushPromises()
@@ -146,7 +146,7 @@ describe('useDateInviteGuestView', () => {
       unmount()
     })
 
-    it('L-030：非 404 的載入失敗標記 loadFailed（連結有效但暫時載入不到，頁面顯示重試）；404 與成功不標記', async () => {
+    it('非 404 的載入失敗標記 loadFailed（連結有效但暫時載入不到，頁面顯示重試）；404 與成功不標記', async () => {
       mocks.getView.mockRejectedValueOnce(new Error('network down'))
       const { state, unmount } = mountGuestView()
       await flushPromises()

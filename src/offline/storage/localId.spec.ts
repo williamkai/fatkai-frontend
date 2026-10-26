@@ -25,7 +25,7 @@ describe('localIdFromClientUuid', () => {
   })
 })
 
-describe('localIdFromClientUuid（UUID 48-bit 前綴，NEW-ID-01）', () => {
+describe('localIdFromClientUuid（UUID 48-bit 前綴）', () => {
   it('舊 32-bit hash 會撞號的兩個合法 UUID 得到不同 id', () => {
     expect(localIdFromClientUuid('a70fc76f-b867-442c-8ae1-90eb7b4cab43')).not.toBe(
       localIdFromClientUuid('6037e242-b105-4b9c-92e4-27706f783d64'),

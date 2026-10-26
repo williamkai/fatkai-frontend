@@ -5,7 +5,7 @@ import { FINANCE_LOAD_ALL_PER_PAGE } from '../constants'
 const MAX_PAGES = 100
 
 /**
- * 「載入全部」：後端 per_page 上限 100，超過一頁時依序取完所有頁再合併（C-X03-2）。
+ * 「載入全部」：後端 per_page 上限 100，超過一頁時依序取完所有頁再合併。
  * 呼叫端傳入的 page 會被忽略；第一頁失敗或 result:false 時原樣回傳，讓呼叫端照舊處理。
  */
 export async function listAllPages<T, P extends { page?: number; per_page?: number }>(

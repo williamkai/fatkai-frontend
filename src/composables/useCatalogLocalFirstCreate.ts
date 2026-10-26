@@ -82,7 +82,7 @@ export function useCatalogLocalFirstCreate<TRecord extends CatalogLocalFirstReco
         try {
           await options.updateImageUrl(record.clientUuid, url)
         } catch (mirrorError) {
-          // 項目與圖片都已在伺服器建立成功，本機鏡像更新失敗不能讓建立回報失敗（L-077）
+          // 項目與圖片都已在伺服器建立成功，本機鏡像更新失敗不能讓建立回報失敗
           console.warn('[useCatalogLocalFirstCreate] 圖片已上傳，但本機鏡像更新失敗', mirrorError)
           ElMessage.warning('圖片已上傳，但本機資料尚未更新，同步後會顯示')
         }

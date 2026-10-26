@@ -218,7 +218,7 @@ describe('useGoogleCallbackFlow', () => {
     warning.mockRestore()
   })
 
-  it('S8：換帳號時使用者取消清除本機資料：撤銷 session、不建立前端 session，顯示取消訊息並導回登入', async () => {
+  it('換帳號時使用者取消清除本機資料：撤銷 session、不建立前端 session，顯示取消訊息並導回登入', async () => {
     sessionStorage.setItem('google_oauth_state', 'expected-state')
     mocks.route.query = { code: 'code', state: 'expected-state' }
     mocks.googleCallback.mockResolvedValue(createTokenPayload())
@@ -237,7 +237,7 @@ describe('useGoogleCallbackFlow', () => {
     unmount()
   })
 
-  it('F-C07：撤銷 session 失敗時仍顯示失敗訊息並導回登入，不卡在載入', async () => {
+  it('撤銷 session 失敗時仍顯示失敗訊息並導回登入，不卡在載入', async () => {
     sessionStorage.setItem('google_oauth_state', 'expected-state')
     mocks.route.query = { code: 'code', state: 'expected-state' }
     mocks.googleCallback.mockResolvedValue(createTokenPayload())

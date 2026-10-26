@@ -49,7 +49,7 @@ describe('useDebouncedCallback', () => {
     expect(callback).toHaveBeenCalledTimes(1)
   })
 
-  it('L-005：同一個同步回合內多次 flush（例如清除手勢同時觸發兩個事件）只執行一次', async () => {
+  it('同一個同步回合內多次 flush（例如清除手勢同時觸發兩個事件）只執行一次', async () => {
     const callback = vi.fn()
     const { flush } = mountDebounced(callback)
 

@@ -101,7 +101,7 @@ describe('workout-log pushQueue', () => {
       expect(stored?.serverId).toBe(1)
     })
 
-    it('L-047：離線草稿存有 RPE 0（後端限 1–10）推送前改成 null，避免 422', async () => {
+    it('離線草稿存有 RPE 0（後端限 1–10）推送前改成 null，避免 422', async () => {
       mocks.create.mockResolvedValue({ result: true, data: SERVER_RESPONSE })
       const draft = await createDraft({ ...INPUT, sets: [{ ...INPUT.sets[0]!, rpe: 0 }] })
 
@@ -111,7 +111,7 @@ describe('workout-log pushQueue', () => {
       )
     })
 
-    it('M-003：推送 pending_create 期間使用者又改標題，成功回應只帶入 serverId，保留較新內容待再送', async () => {
+    it('推送 pending_create 期間使用者又改標題，成功回應只帶入 serverId，保留較新內容待再送', async () => {
       const draft = await createDraft(INPUT)
       mocks.create.mockImplementation(async () => {
         await updateDraft(draft.clientUuid, { ...INPUT, title: '推送中的新標題' })
@@ -127,7 +127,7 @@ describe('workout-log pushQueue', () => {
       })
     })
 
-    it('M-003：推送 pending_create 期間使用者刪除這筆從未同步的草稿，補刪伺服器剛建立的孤兒場次', async () => {
+    it('推送 pending_create 期間使用者刪除這筆從未同步的草稿，補刪伺服器剛建立的孤兒場次', async () => {
       const draft = await createDraft(INPUT)
       mocks.create.mockImplementation(async () => {
         await deleteDraft(draft.clientUuid)
@@ -170,7 +170,7 @@ describe('workout-log pushQueue', () => {
       expect(mocks.create).not.toHaveBeenCalled()
     })
 
-    it('S30：組內動作的 server id 與 clientUuid 皆空：標成 blocked，不呼叫建立 API，也不再停在待同步', async () => {
+    it('組內動作的 server id 與 clientUuid 皆空：標成 blocked，不呼叫建立 API，也不再停在待同步', async () => {
       const draft = await createDraft({
         ...INPUT,
         sets: [{ ...INPUT.sets[0]!, exerciseServerId: null, exerciseClientUuid: null }],
@@ -185,7 +185,7 @@ describe('workout-log pushQueue', () => {
       )
     })
 
-    it('FE-L-SYNC-02：案例 B 補推動作時連不上伺服器，回傳 network-down 讓整批中止', async () => {
+    it('案例 B 補推動作時連不上伺服器，回傳 network-down 讓整批中止', async () => {
       mocks.resolveExerciseServerId.mockRejectedValue(
         new AppError({ message: '無法連線到伺服器', code: 'UNKNOWN', status: 0, handled: true }),
       )
@@ -249,7 +249,7 @@ describe('workout-log pushQueue', () => {
       )
     })
 
-    it('pending_delete 收到 2xx＋result:false：不刪本機紀錄，保留刪除意圖並回傳 skip（X-OPT-01）', async () => {
+    it('pending_delete 收到 2xx＋result:false：不刪本機紀錄，保留刪除意圖並回傳 skip', async () => {
       const row = syncedRow({ clientUuid: 'c-del-invalid', syncStatus: 'pending_delete' })
       await offlineDb.workoutSessionMirror.put(row)
       mocks.delete.mockResolvedValueOnce({ result: false, message: '後端拒絕刪除', data: null })
@@ -271,7 +271,7 @@ describe('workout-log pushQueue', () => {
       expect(await offlineDb.workoutSessionMirror.get('c-del')).toBeUndefined()
     })
 
-    it('L-010：503 MODULE_UNAVAILABLE（模組維護中）不是斷線：草稿保持 pending 並往外拋，不回傳 network-down', async () => {
+    it('503 MODULE_UNAVAILABLE（模組維護中）不是斷線：草稿保持 pending 並往外拋，不回傳 network-down', async () => {
       const error = new AppError({
         message: '此模組維護中，請稍後再試',
         code: 'MODULE_UNAVAILABLE',
@@ -365,7 +365,7 @@ describe('workout-log pushQueue', () => {
       },
     )
 
-    it('F-C06：單筆未預期錯誤不擋後面的草稿，該筆維持 pending，迴圈結束後丟出第一個錯誤', async () => {
+    it('單筆未預期錯誤不擋後面的草稿，該筆維持 pending，迴圈結束後丟出第一個錯誤', async () => {
       const failing = await createDraft({ ...INPUT, title: '會失敗' })
       const later = await createDraft({ ...INPUT, title: '後面的場次' })
       const boom = new AppError({
@@ -391,7 +391,7 @@ describe('workout-log pushQueue', () => {
       )
     })
 
-    it('F-C06：pending_create 遇 404（動作已被刪除）標成 blocked，不擋後面的草稿', async () => {
+    it('pending_create 遇 404（動作已被刪除）標成 blocked，不擋後面的草稿', async () => {
       const rejected = await createDraft({ ...INPUT, title: '引用已刪動作' })
       const valid = await createDraft({ ...INPUT, title: '正常場次' })
       mocks.create.mockImplementation((payload: CreateWorkoutLogData) =>

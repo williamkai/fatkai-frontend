@@ -122,7 +122,7 @@ describe('useFinanceTransactionPageFlow', () => {
     expect(state.isSubmitting.value).toBe(false)
   })
 
-  it('M-013：新增表單失敗後重送沿用同一個 client_uuid，成功或重新開啟才換新', async () => {
+  it('新增表單失敗後重送沿用同一個 client_uuid，成功或重新開啟才換新', async () => {
     mocks.createTransaction.mockResolvedValueOnce(false).mockResolvedValue(true)
     const state = createFlow()
     state.openCreate()
@@ -140,7 +140,7 @@ describe('useFinanceTransactionPageFlow', () => {
     expect(uuids[2]).not.toBe(uuids[0])
   })
 
-  it('L-011：updateTransaction 遇到非預期錯誤（例如 IndexedDB reject）時顯示失敗、保留 Dialog 並解除 loading', async () => {
+  it('updateTransaction 遇到非預期錯誤（例如 IndexedDB reject）時顯示失敗、保留 Dialog 並解除 loading', async () => {
     const error = new Error('QuotaExceededError')
     mocks.updateTransaction.mockRejectedValueOnce(error)
     const transaction = createFinanceTransaction()

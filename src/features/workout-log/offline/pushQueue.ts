@@ -17,7 +17,7 @@ import type { OfflineWorkoutSessionInput, WorkoutSessionMirrorRecord } from './t
 
 export type WorkoutLogPushOutcome = 'ok' | 'skip' | 'network-down'
 
-/** 草稿的組沒有任何可解析的動作引用（server id 與 clientUuid 皆空）：重試也不可能成功，需使用者重選動作（S30）。 */
+/** 草稿的組沒有任何可解析的動作引用（server id 與 clientUuid 皆空）：重試也不可能成功，需使用者重選動作。 */
 class UnresolvableExerciseReferenceError extends Error {}
 
 /** 案例 A/B 跟 DietLog 的食物引用是同一套設計，只是換成動作；見 offline/types.ts 的說明。
@@ -146,7 +146,7 @@ export async function pushWorkoutLogDraft(
     return 'skip'
   } catch (error) {
     if (error instanceof UnresolvableExerciseReferenceError) {
-      // 永遠無法解析的動作引用：標成 blocked 讓使用者看見並編輯後重試，而非停在待同步重複 skip（S30）
+      // 永遠無法解析的動作引用：標成 blocked 讓使用者看見並編輯後重試，而非停在待同步重複 skip
       if (draft.syncStatus !== 'pending_delete') await setDraftStatus(draft.clientUuid, 'blocked')
       return 'skip'
     }
@@ -174,7 +174,7 @@ export async function pushWorkoutLogDraft(
       error.status === 404 &&
       draft.syncStatus === 'pending_create'
     ) {
-      // 後端 create_session 對已刪除／不存在的動作回 404：重試不會成功，標成 blocked 讓使用者改動作（F-C06）
+      // 後端 create_session 對已刪除／不存在的動作回 404：重試不會成功，標成 blocked 讓使用者改動作
       await setDraftStatus(draft.clientUuid, 'blocked')
       return 'skip'
     }
@@ -196,7 +196,7 @@ export async function pushAllPendingWorkoutLogs(): Promise<{ networkDown: boolea
       const outcome = await pushWorkoutLogDraft(draft)
       if (outcome === 'network-down') return { networkDown: true }
     } catch (error) {
-      // 單筆未預期錯誤不可擋住後面的草稿；該筆維持 pending，本輪結束後再丟出第一個錯誤（F-C06）。
+      // 單筆未預期錯誤不可擋住後面的草稿；該筆維持 pending，本輪結束後再丟出第一個錯誤。
       firstError ??= error
     }
   }

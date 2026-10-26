@@ -162,7 +162,7 @@ describe('TransactionFormDialog', () => {
     expect(wrapper.emitted('submit')?.[0]?.[1]).toBe(transaction.id)
   })
 
-  it('L-084：編輯時沒改時間就不送 transaction_at（保留含秒精度），改了才送', async () => {
+  it('編輯時沒改時間就不送 transaction_at（保留含秒精度），改了才送', async () => {
     const transaction = createFinanceTransaction({ transaction_at: '2026-07-25T04:30:45.123Z' })
     const wrapper = mountDialog(transaction)
     const model = formModel(wrapper)
@@ -178,7 +178,7 @@ describe('TransactionFormDialog', () => {
     expect(changed.transaction_at).toMatch(/^2026-07-26T\d{2}:30:00\.000Z$/)
   })
 
-  it('L-014：編輯時改了欄位但取消，再次開啟同一筆會還原成原始資料，不殘留未送出的修改', async () => {
+  it('編輯時改了欄位但取消，再次開啟同一筆會還原成原始資料，不殘留未送出的修改', async () => {
     const transaction = createFinanceTransaction({ amount: '100' as never })
     const wrapper = mountDialog(transaction)
     const model = formModel(wrapper)
@@ -190,7 +190,7 @@ describe('TransactionFormDialog', () => {
     expect(formModel(wrapper).amount).toBe(String(transaction.amount))
   })
 
-  it('L-016：分類 id 不在目前分類選項（例如已被刪除）時驗證失敗，不能送出', async () => {
+  it('分類 id 不在目前分類選項（例如已被刪除）時驗證失敗，不能送出', async () => {
     const wrapper = mountDialog()
     const rules = wrapper.getComponent({ name: 'ElForm' }).props('rules') as FormRules
     const categoryRules = rules.category_id
@@ -207,7 +207,7 @@ describe('TransactionFormDialog', () => {
     expect(String(errors[1])).toContain('請選擇分類')
   })
 
-  it('L-015：送出中整個表單停用，避免送出後欄位仍可修改；結束後恢復', async () => {
+  it('送出中整個表單停用，避免送出後欄位仍可修改；結束後恢復', async () => {
     const wrapper = mountDialog()
     expect(wrapper.getComponent({ name: 'ElForm' }).attributes('disabled')).not.toBe('true')
 
@@ -290,7 +290,7 @@ describe('TransactionFormDialog', () => {
     expect(mocks.toggleAmountHidden).toHaveBeenCalledTimes(1)
   })
 
-  it('C-X03-1：商家 300、描述 1000、備註 1000 字上限（對齊後端 transaction_schema）', () => {
+  it('商家 300、描述 1000、備註 1000 字上限（對齊後端 transaction_schema）', () => {
     const wrapper = mountDialog()
 
     expectMaxLengthRule(wrapper, 'merchant', 300)

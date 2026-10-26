@@ -47,7 +47,7 @@ describe('useAddTrainingExercise', () => {
     expect(mocks.warning).toHaveBeenCalledWith(expect.stringContaining('尚未同步'))
   })
 
-  it('S25：連不上伺服器時提示恢復連線', async () => {
+  it('連不上伺服器時提示恢復連線', async () => {
     mocks.resolveServerExercise.mockRejectedValue(
       new AppError({ message: 'Network Error', code: 'UNKNOWN', status: 0, handled: false }),
     )

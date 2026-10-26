@@ -303,7 +303,7 @@ describe('useDietLogManagerFlow', () => {
     manager.unmount()
   })
 
-  it('M-005：送出期間新加入籃子的項目，成功後只移除已送出的，不被一併清掉', async () => {
+  it('送出期間新加入籃子的項目，成功後只移除已送出的，不被一併清掉', async () => {
     const deferred = createDeferred<boolean>()
     const createBatchLog = vi.fn(() => deferred.promise)
     const manager = mountManager(createBatchLog, vi.fn().mockResolvedValue(undefined))

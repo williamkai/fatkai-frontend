@@ -42,7 +42,7 @@ export function useFinanceCategoryPageFlow(): UseFinanceCategoryPageFlowReturn {
   const activeTab = ref<'expense' | 'income'>('expense')
   const isSubmitting = ref(false)
 
-  // 每次開啟 editor 遞增；提交收尾只關閉「自己發起」的 editor，避免關掉使用者之後另開的表單（L-097）
+  // 每次開啟 editor 遞增；提交收尾只關閉「自己發起」的 editor，避免關掉使用者之後另開的表單
   let dialogIntent = 0
 
   const openCreate = (): void => {

@@ -302,7 +302,7 @@ describe('VditorEditor', () => {
     expect(mocks.warn).toHaveBeenCalledWith('Vditor destroy failed:', expect.any(Error))
   })
 
-  it('L-001：初始化尚未完成就卸載，不在半初始化狀態 destroy，等 after 觸發後才銷毀（且只銷毀一次）', async () => {
+  it('初始化尚未完成就卸載，不在半初始化狀態 destroy，等 after 觸發後才銷毀（且只銷毀一次）', async () => {
     mocks.deferAfter.value = true
     const wrapper = mountEditor()
     await flushPromises()
@@ -314,7 +314,7 @@ describe('VditorEditor', () => {
     expect(mocks.destroy).toHaveBeenCalledTimes(1)
   })
 
-  describe('M-001：編輯器資源載入逾時', () => {
+  describe('編輯器資源載入逾時', () => {
     beforeEach(() => {
       vi.useFakeTimers()
       mocks.deferAfter.value = true

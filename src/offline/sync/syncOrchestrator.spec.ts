@@ -175,7 +175,7 @@ function registerAllModulesForTest(): void {
       },
     ],
     // 比照 finance/offline/pushQueue.ts::pushAllPendingFinance：依序推送，任一 networkDown
-    // 就 short-circuit，不繼續推送其餘子項目；各資源 undelivered 累加後一併回傳（M-008）。
+    // 就 short-circuit，不繼續推送其餘子項目；各資源 undelivered 累加後一併回傳。
     pushPending: async () => {
       const pushers = [
         mocks.pushFinanceAccount,
@@ -198,7 +198,7 @@ function registerAllModulesForTest(): void {
 }
 registerAllModulesForTest()
 
-/** 這個 spec 檔的所有 metaKey；A4 舊裝置補漏標記格式見 pullSyncCursor.ts::repairMarkerKey。 */
+/** 這個 spec 檔的所有 metaKey；舊裝置補漏標記格式見 pullSyncCursor.ts::repairMarkerKey。 */
 const ALL_META_KEYS = [
   'bodyMetric',
   'foodCatalog',
@@ -212,9 +212,9 @@ const ALL_META_KEYS = [
   'financeTransaction',
 ]
 
-/** 預設把全部子資源標記成「已完成過一次 A4 補漏」，模擬已migrate過的裝置——本檔案既有的測試
+/** 預設把全部子資源標記成「已完成過一次補漏」，模擬已migrate過的裝置——本檔案既有的測試
  *  驗證的是拆分前就有的一般增量同步比對邏輯，不應該被新增的補漏機制打斷；只有下面專門測
- *  A4 補漏的案例才會排除特定 metaKey，模擬「這個子資源還沒補漏過」的舊裝置。 */
+ *  補漏的案例才會排除特定 metaKey，模擬「這個子資源還沒補漏過」的舊裝置。 */
 async function markAllReposRepaired(exclude: string[] = []): Promise<void> {
   const now = new Date().toISOString()
   await offlineDb.syncMeta.bulkPut(
@@ -273,7 +273,7 @@ describe('checkAndSyncAllModules', () => {
     expect(mocks.syncDietLog).not.toHaveBeenCalled()
   })
 
-  it('M-002：checkpoint API 因伺服器連不上失敗時標記伺服器不可用（讓 recovery timer 啟動），並回報 unreachable', async () => {
+  it('checkpoint API 因伺服器連不上失敗時標記伺服器不可用（讓 recovery timer 啟動），並回報 unreachable', async () => {
     mocks.getStatus.mockRejectedValueOnce(
       new AppError({ message: '服務不可用', code: 'SYS_UNAVAILABLE', status: 503, handled: true }),
     )
@@ -283,7 +283,7 @@ describe('checkAndSyncAllModules', () => {
     expect(mocks.markServerUnavailable).toHaveBeenCalledTimes(1)
   })
 
-  it('M-002：checkpoint API 的其他錯誤（例如 401）不標記伺服器不可用', async () => {
+  it('checkpoint API 的其他錯誤（例如 401）不標記伺服器不可用', async () => {
     mocks.getStatus.mockRejectedValueOnce(
       new AppError({ message: '未授權', code: 'AUTH_FAILED', status: 401, handled: true }),
     )
@@ -293,7 +293,7 @@ describe('checkAndSyncAllModules', () => {
     expect(mocks.markServerUnavailable).not.toHaveBeenCalled()
   })
 
-  it('M-002：某模組推送回報 networkDown 時標記伺服器不可用、跳過該模組注定失敗的 pull，其餘模組照常', async () => {
+  it('某模組推送回報 networkDown 時標記伺服器不可用、跳過該模組注定失敗的 pull，其餘模組照常', async () => {
     mocks.pushDietLog.mockResolvedValueOnce({ networkDown: true })
     mocks.getStatus.mockResolvedValueOnce(
       statusResponse({
@@ -311,7 +311,7 @@ describe('checkAndSyncAllModules', () => {
     expect(mocks.pushWorkoutLog).toHaveBeenCalledTimes(1)
   })
 
-  it('M-002：checkpoint 成功後某模組 pull 因伺服器連不上失敗時標記伺服器不可用；一般錯誤不標記', async () => {
+  it('checkpoint 成功後某模組 pull 因伺服器連不上失敗時標記伺服器不可用；一般錯誤不標記', async () => {
     mocks.syncDietLog.mockRejectedValueOnce(
       new AppError({ message: '服務不可用', code: 'SYS_UNAVAILABLE', status: 503, handled: true }),
     )
@@ -337,7 +337,7 @@ describe('checkAndSyncAllModules', () => {
     warn.mockRestore()
   })
 
-  it('M-029：目前沒有模組權限（撤權後）的模組不推送也不拉取，本機草稿保留', async () => {
+  it('目前沒有模組權限（撤權後）的模組不推送也不拉取，本機草稿保留', async () => {
     mocks.hasModule.mockImplementation((module) => module !== SystemModuleCode.DIET_LOG)
     mocks.getStatus.mockResolvedValueOnce(
       statusResponse({
@@ -724,7 +724,7 @@ describe('checkAndSyncAllModules', () => {
     expect(mocks.syncBodyMetric).not.toHaveBeenCalled()
   })
 
-  it('regression（M-07）：短時間內併發呼叫共用同一次檢查，不會併發打兩次 checkpoint API', async () => {
+  it('regression：短時間內併發呼叫共用同一次檢查，不會併發打兩次 checkpoint API', async () => {
     let resolveStatus: (value: ReturnType<typeof statusResponse>) => void = () => undefined
     mocks.getStatus.mockImplementationOnce(
       () =>
@@ -748,7 +748,7 @@ describe('checkAndSyncAllModules', () => {
     expect(mocks.getStatus).toHaveBeenCalledTimes(2)
   })
 
-  describe('M4：rerunIfBusy 排隊再跑一輪', () => {
+  describe('rerunIfBusy 排隊再跑一輪', () => {
     it('進行中時帶 rerunIfBusy 的呼叫等舊輪結束後另跑完整一輪（多個呼叫共用同一排隊輪），一般呼叫仍共用舊 promise', async () => {
       let resolveFirst: (value: ReturnType<typeof statusResponse>) => void = () => undefined
       mocks.getStatus.mockImplementationOnce(
@@ -789,7 +789,7 @@ describe('checkAndSyncAllModules', () => {
     })
   })
 
-  describe('結果物件（GLOBAL-SYNC／M-008）', () => {
+  describe('結果物件', () => {
     const dietOnly = (): ReturnType<typeof statusResponse> =>
       statusResponse({
         modules: [{ module: SystemModuleCode.DIET_LOG, latest_updated_at: '2026-07-30T00:00:00Z' }],
@@ -805,7 +805,7 @@ describe('checkAndSyncAllModules', () => {
       })
     })
 
-    it('M5：所有模組都被跳過（同步全關／無權限／未註冊）時 status skipped，不誤報 ok', async () => {
+    it('所有模組都被跳過（同步全關／無權限／未註冊）時 status skipped，不誤報 ok', async () => {
       mocks.isSyncEnabled.mockReturnValue(false)
       mocks.getStatus.mockResolvedValueOnce(dietOnly())
       await expect(checkAndSyncAllModules()).resolves.toMatchObject({ status: 'skipped' })
@@ -824,7 +824,7 @@ describe('checkAndSyncAllModules', () => {
       await expect(checkAndSyncAllModules()).resolves.toMatchObject({ status: 'skipped' })
     })
 
-    it('M5：只要有任一模組實際執行過就不是 skipped（其餘被跳過）', async () => {
+    it('只要有任一模組實際執行過就不是 skipped（其餘被跳過）', async () => {
       mocks.isSyncEnabled.mockImplementation(
         (module: SystemModuleCode) => module === SystemModuleCode.DIET_LOG,
       )
@@ -913,7 +913,7 @@ describe('checkAndSyncAllModules', () => {
     })
   })
 
-  describe('A4 舊裝置一次性補漏', () => {
+  describe('舊裝置一次性補漏', () => {
     it('尚未完成過補漏、且無本機待送出草稿：呼叫 runFullResync，不再額外跑一次一般 needsSyncSub 路徑', async () => {
       await markAllReposRepaired(['workoutLog'])
       // 游標已追上伺服器最新時間：若走一般比對邏輯不會觸發同步，藉此證明補漏判斷確實獨立於

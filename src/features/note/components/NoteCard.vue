@@ -25,7 +25,7 @@ const displayTags = computed<string[]>(() =>
 </script>
 
 <template>
-  <!-- 刪除按鈕與連結同層（連結內不可包含互動元素），以絕對定位疊在卡片右上角（L-052） -->
+  <!-- 刪除按鈕與連結同層（連結內不可包含互動元素），以絕對定位疊在卡片右上角 -->
   <div class="group relative">
     <RouterLink :to="props.to" class="block" :aria-label="`查看筆記：${note.title}`">
       <BaseCard

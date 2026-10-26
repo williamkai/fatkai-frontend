@@ -74,9 +74,9 @@ export function useFinanceTransactionPageFlow(): UseFinanceTransactionPageFlowRe
   const editingItem = ref<TransactionItem | null>(null)
   const isSubmitting = ref(false)
   // 「新增」表單每次開啟對應一個穩定的 client_uuid：送出失敗或回應遺失後按重試仍是同一筆，
-  // 後端以它冪等去重；成功或重新開啟才換新（M-013）
+  // 後端以它冪等去重；成功或重新開啟才換新
   let pendingCreateClientUuid: string | null = null
-  // 內容改變後必須換新 uuid，否則後端按舊 uuid 去重會吃掉修改（FE-37）
+  // 內容改變後必須換新 uuid，否則後端按舊 uuid 去重會吃掉修改
   let pendingCreatePayloadKey: string | null = null
 
   const openCreate = (): void => {
@@ -128,7 +128,7 @@ export function useFinanceTransactionPageFlow(): UseFinanceTransactionPageFlowRe
         editingItem.value = null
       }
     } catch (error) {
-      // 本機查詢／寫入（IndexedDB）reject 等非預期錯誤：顯示失敗並保留 Dialog 供重試（L-011）
+      // 本機查詢／寫入（IndexedDB）reject 等非預期錯誤：顯示失敗並保留 Dialog 供重試
       showUnexpectedErrorToast(error, '交易儲存失敗')
     } finally {
       isSubmitting.value = false

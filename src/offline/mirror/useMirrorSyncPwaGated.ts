@@ -83,7 +83,7 @@ export function useMirrorSyncPwaGated<T extends MirrorSyncRecord, S extends stri
   const syncNow = async (): Promise<void> => {
     if (isSyncing.value) return
     if (!shouldUseOnlinePath.value) return
-    // 執行層權限閘門（M-029）：撤權後同步偏好仍可能是開啟，沒有模組權限時本機草稿保留、不送同步 API
+    // 執行層權限閘門：撤權後同步偏好仍可能是開啟，沒有模組權限時本機草稿保留、不送同步 API
     if (!authStore.hasModule(config.module)) return
 
     isSyncing.value = true

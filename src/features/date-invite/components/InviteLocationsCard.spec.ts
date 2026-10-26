@@ -364,7 +364,7 @@ describe('InviteLocationsCard', () => {
     expect(onRemove).toHaveBeenCalledWith(1)
   })
 
-  it('L-026：移除候選地點按鈕有含地點名稱的 accessible name', () => {
+  it('移除候選地點按鈕有含地點名稱的 accessible name', () => {
     const wrapper = mountCard({
       locations: [
         createInviteLocation({ id: 1, location: createLocation({ name: '公園' }) }),

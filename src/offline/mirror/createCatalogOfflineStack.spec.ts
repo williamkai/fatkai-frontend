@@ -290,7 +290,7 @@ describe('createCatalogOfflineStack', () => {
       })
     })
 
-    describe('推送期間又被編輯（S9）', () => {
+    describe('推送期間又被編輯', () => {
       const SERVER_FIRST = {
         result: true,
         data: { id: 42, is_public: true, parent_id: null, updated_at: '2026-03-02T00:00:00Z' },
@@ -458,7 +458,7 @@ describe('createCatalogOfflineStack', () => {
       expect(await stack.pushDraft(networkDraft)).toBe('network-down')
     })
 
-    it('regression（L-04）：同一筆 clientUuid 併發呼叫 pushDraft 只會真的打一次 API', async () => {
+    it('regression：同一筆 clientUuid 併發呼叫 pushDraft 只會真的打一次 API', async () => {
       const stack = buildStack()
       const draft = await stack.createOfflineRecord(INPUT)
       let resolveCreate: (value: {
@@ -506,7 +506,7 @@ describe('createCatalogOfflineStack', () => {
       expect(await stack.resolveServerId(pending.clientUuid)).toBe(88)
     })
 
-    it('FE-L-SYNC-02 回歸：推送草稿時伺服器完全沒回應，resolveServerId 拋出「連不上」而非回傳 null', async () => {
+    it('推送草稿時伺服器完全沒回應，resolveServerId 拋出「連不上」而非回傳 null', async () => {
       const stack = buildStack()
       const draft = await stack.createOfflineRecord(INPUT)
       mocks.create.mockRejectedValue(
@@ -677,7 +677,7 @@ describe('createCatalogOfflineStack', () => {
       unmount()
     })
 
-    it('M-029：沒有模組權限時 syncNow 不推送也不拉取', async () => {
+    it('沒有模組權限時 syncNow 不推送也不拉取', async () => {
       const stack = buildStack()
       const { state, unmount } = mountSync(stack)
       await flushPromises()
@@ -708,7 +708,7 @@ describe('createCatalogOfflineStack', () => {
       unmount()
     })
 
-    it('listOfflineByServerIds 依 serverId 索引查詢，不做全表掃描（FE-DEBT-03 回歸測試）', async () => {
+    it('listOfflineByServerIds 依 serverId 索引查詢，不做全表掃描', async () => {
       const stack = buildStack()
       mocks.sync.mockResolvedValueOnce({
         result: true,
