@@ -37,7 +37,7 @@ vi.mock('../composables/useSyncPreferenceOnboarding', () => ({
       },
       {
         code: SystemModuleCode.FINANCE,
-        label: '財務記帳模組',
+        label: '記帳理財模組',
         hasModulePermission: ref(false),
         isSyncEnabled: ref(false),
         setSyncEnabled: mocks.setSyncEnabledFinance,
@@ -86,7 +86,7 @@ describe('OnboardingSyncPreferenceView', () => {
     expect(wrapper.text()).toContain('體態紀錄模組')
     expect(wrapper.text()).toContain('飲食紀錄模組')
     expect(wrapper.text()).toContain('健身紀錄模組')
-    expect(wrapper.text()).toContain('財務記帳模組')
+    expect(wrapper.text()).toContain('記帳理財模組')
     expect(wrapper.text()).toContain('需先申請此模組權限才能開啟同步')
     const notice = wrapper.find('[data-test="local-only-notice"]')
     expect(notice.exists()).toBe(true)

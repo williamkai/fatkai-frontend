@@ -1,5 +1,5 @@
 import { mount, RouterLinkStub } from '@vue/test-utils'
-import { ref } from 'vue'
+import { defineComponent, ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { SystemModuleCode, UserRole } from '@/core/types'
@@ -26,9 +26,15 @@ vi.mock('@/features/auth/composables/useAuth', () => ({
   useAuth: () => ({ googleLogin: mocks.googleLogin, isLoading: ref(false) }),
 }))
 
+const GuideLinkStub = defineComponent({
+  name: 'GuideLink',
+  props: { type: { type: String, required: true }, fallback: { type: Object, default: null } },
+  template: '<a><slot /></a>',
+})
+
 function mountHero() {
   return mount(HomeHero, {
-    global: { stubs: { RouterLink: RouterLinkStub } },
+    global: { stubs: { RouterLink: RouterLinkStub, GuideLink: GuideLinkStub } },
   })
 }
 
@@ -46,7 +52,9 @@ describe('HomeHero', () => {
 
     expect(targets).toContain('/register')
     expect(targets).toContain('/login')
-    expect(targets).toContainEqual({ name: 'Guide' })
+    const guideLink = wrapper.findComponent({ name: 'GuideLink' })
+    expect(guideLink.props('type')).toBe('OVERVIEW')
+    expect(guideLink.props('fallback')).toEqual({ name: 'Guide' })
     expect(wrapper.get('a[href="#features"]').text()).toContain('看看能幫你做什麼')
   })
 

@@ -19,9 +19,9 @@ const disabledTabs = computed<FinanceTab[]>(() => [])
 const bannerText = computed<string>(() => {
   switch (accessMode.mode.value) {
     case 'local_only_forced':
-      return '目前資料只存在這台裝置，不會上傳到伺服器。沒有記帳理財模組權限，若想跨裝置同步，請先申請權限。'
+      return '目前資料只存在這台裝置，不會上傳到伺服器。沒有記帳理財模組權限，若想跨裝置同步，請先申請權限。注意：清除瀏覽器資料或換裝置，資料將無法找回。'
     case 'local_only_by_choice':
-      return '目前資料只存在這台裝置，不會上傳到伺服器。你已有模組權限，可至設定頁隨時開啟同步。'
+      return '目前資料只存在這台裝置，不會上傳到伺服器。你已有模組權限，可至設定頁隨時開啟同步。注意：開啟同步前若清除瀏覽器資料或換裝置，資料將無法找回。'
     default:
       return ''
   }

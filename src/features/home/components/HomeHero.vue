@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import GuideLink from './GuideLink.vue'
 import { SystemModuleCode } from '@/core/types'
 
 const authStore = useAuthStore()
@@ -116,12 +117,13 @@ const appVersion = import.meta.env.VITE_APP_VERSION
         </button>
       </template>
 
-      <RouterLink
-        :to="{ name: 'Guide' }"
+      <GuideLink
+        type="OVERVIEW"
+        :fallback="{ name: 'Guide' }"
         class="flex justify-center items-center w-full sm:w-52 py-3.5 text-base bg-gray-100 hover:bg-gray-200 text-gray-800 rounded-xl font-semibold transition-all dark:bg-zinc-800 dark:text-gray-200 dark:hover:bg-zinc-700/80"
       >
         使用指南
-      </RouterLink>
+      </GuideLink>
     </div>
 
     <a

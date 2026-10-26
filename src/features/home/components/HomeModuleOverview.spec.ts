@@ -121,7 +121,7 @@ describe('HomeModuleOverview', () => {
   it('沒有導覽文章也沒有寫死指南頁時，留在原頁並提示尚未撰寫', async () => {
     const { wrapper, router } = await mountOverview()
 
-    await cardLink(wrapper, '財務記帳模組').trigger('click')
+    await cardLink(wrapper, '記帳理財模組').trigger('click')
     await flushPromises()
 
     expect(mocks.loadGuideNotes).toHaveBeenCalledWith(SystemModuleCode.FINANCE, expect.anything())
@@ -133,7 +133,7 @@ describe('HomeModuleOverview', () => {
     mocks.loadGuideNotes.mockResolvedValue([createPublicNoteRead({ id: 77 })])
     const { wrapper, router } = await mountOverview()
 
-    await cardLink(wrapper, '財務記帳模組').trigger('click')
+    await cardLink(wrapper, '記帳理財模組').trigger('click')
     await flushPromises()
 
     expect(router.currentRoute.value.fullPath).toBe('/articles/77')
@@ -157,7 +157,7 @@ describe('HomeModuleOverview', () => {
     mocks.loadGuideNotes.mockResolvedValue(null)
     const { wrapper, router } = await mountOverview()
 
-    await cardLink(wrapper, '財務記帳模組').trigger('click')
+    await cardLink(wrapper, '記帳理財模組').trigger('click')
     await flushPromises()
 
     expect(mocks.loadGuideNotes).toHaveBeenCalledWith(SystemModuleCode.FINANCE, {

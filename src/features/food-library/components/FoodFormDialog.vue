@@ -252,7 +252,7 @@ const handleDialogClose = () => {
         v-if="!isEditMode"
         class="mb-4 text-sm leading-relaxed text-amber-800 dark:text-amber-200/90 bg-amber-50 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/50 rounded-xl px-3 py-2.5"
       >
-        新增後將進入<strong>公開資料庫</strong>（Wiki），其他登入使用者可檢視與編輯。私人副本僅在飲食紀錄引用公開來源時由系統自動產生。
+        新增後將進入<strong>公開資料庫</strong>（Wiki），其他登入使用者可檢視與編輯。同時系統會自動為你建立一份私人副本，供飲食紀錄使用。
       </p>
       <div class="grid grid-cols-2 gap-4">
         <el-form-item label="食物名稱" prop="name" class="col-span-2">

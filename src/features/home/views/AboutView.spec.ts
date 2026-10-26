@@ -1,4 +1,4 @@
-import { mount, RouterLinkStub } from '@vue/test-utils'
+import { mount } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import { describe, expect, it } from 'vitest'
 
@@ -12,6 +12,12 @@ const BaseCardStub = defineComponent({
   },
 })
 
+const GuideLinkStub = defineComponent({
+  name: 'GuideLink',
+  props: { type: { type: String, required: true }, fallback: { type: Object, default: null } },
+  template: '<a><slot /></a>',
+})
+
 describe('AboutView', () => {
   it('呈現技術棧、四階段 roadmap、安全說明與安全外部聯絡連結', () => {
     const wrapper = mount(AboutView, {
@@ -19,7 +25,7 @@ describe('AboutView', () => {
         stubs: {
           BaseCard: BaseCardStub,
           ElIcon: true,
-          RouterLink: RouterLinkStub,
+          GuideLink: GuideLinkStub,
         },
       },
     })
@@ -36,6 +42,8 @@ describe('AboutView', () => {
       rel: 'noopener noreferrer',
       target: '_blank',
     })
-    expect(wrapper.findComponent(RouterLinkStub).props('to')).toBe('/guide')
+    const guideLink = wrapper.findComponent({ name: 'GuideLink' })
+    expect(guideLink.props('type')).toBe('OVERVIEW')
+    expect(guideLink.props('fallback')).toEqual({ name: 'Guide' })
   })
 })

@@ -112,7 +112,7 @@ const GUIDE_MODULE_DETAILS: readonly GuideModuleDetail[] = [
   {
     code: SystemModuleCode.FILES,
     category: 'other',
-    summary: '圖片上傳與保存；目前主要供筆記內文貼圖使用，獨立的檔案管理介面尚未全面開放。',
+    summary: '圖片上傳與保存；目前主要供筆記內文貼圖使用，尚未提供獨立的檔案管理頁面。',
     guideLink: { name: 'guide-file' },
   },
 ]

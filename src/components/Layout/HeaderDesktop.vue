@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import NavLink from './NavLink.vue'
 import type { MenuItem } from '@/config/navigation/types'
 import { useMediaQuery } from '@/core/device/useMediaQuery'
 import { useAuth } from '@/features/auth/composables/useAuth'
@@ -63,25 +64,27 @@ const primaryBtnClass =
                   :key="child.path"
                   class="rounded-lg! hover:bg-blue-500/10! dark:hover:bg-zinc-700! transition-colors"
                 >
-                  <RouterLink
+                  <NavLink
                     :to="child.path"
+                    :guide-type="child.guideType"
                     class="block w-full py-1 font-bold text-gray-700 dark:text-gray-200"
                   >
                     {{ child.name }}
-                  </RouterLink>
+                  </NavLink>
                 </el-dropdown-item>
               </el-dropdown-menu>
             </template>
           </el-dropdown>
 
-          <RouterLink
+          <NavLink
             v-else
             :to="link.path"
+            :guide-type="link.guideType"
             :class="navLinkClass"
             active-class="!opacity-100 bg-blue-500/10 text-blue-600 dark:text-blue-400"
           >
             {{ link.name }}
-          </RouterLink>
+          </NavLink>
         </template>
       </nav>
 
@@ -124,9 +127,14 @@ const primaryBtnClass =
     <template v-else>
       <nav class="flex items-center">
         <template v-for="link in links" :key="link.name">
-          <RouterLink v-if="!link.children" :to="link.path" :class="navLinkClass">
+          <NavLink
+            v-if="!link.children"
+            :to="link.path"
+            :guide-type="link.guideType"
+            :class="navLinkClass"
+          >
             {{ link.name }}
-          </RouterLink>
+          </NavLink>
         </template>
       </nav>
       <div class="flex items-center gap-2 ml-2 pl-4 border-l border-gray-300 dark:border-zinc-700">

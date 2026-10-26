@@ -78,7 +78,7 @@ describe('useSyncPreferenceOnboarding', () => {
     const { modules } = mountComposable()
 
     const finance = modules.find((m) => m.code === SystemModuleCode.FINANCE)
-    expect(finance?.label).toBe('財務記帳模組')
+    expect(finance?.label).toBe('記帳理財模組')
     expect(finance?.hasModulePermission.value).toBe(false)
   })
 
