@@ -1,6 +1,6 @@
 # williamkai-vue-frontend — Agent Rules
 
-Single source of truth for AI coding agents (Cursor, Claude Code, Codex CLI, Copilot CLI, …) working in this repo.
+Single source of truth for AI coding agents (Claude Code, Codex CLI, Copilot CLI, …) working in this repo.
 Agent-facing rules stay in English to save tokens. User-facing responses and durable reports still follow the Traditional Chinese output rules below.
 
 ## Response Language
@@ -15,7 +15,6 @@ Agent-facing rules stay in English to save tokens. User-facing responses and dur
 | ---------------------------------- | --------------------------------------------------------------------- | ----------------------------------------------------------- |
 | Codex and other `AGENTS.md` agents | `AGENTS.md`, `.agents/skills/`                                        | Read this file directly; load project skills on demand.     |
 | Claude Code                        | `CLAUDE.md`, `.claude/commands/`                                      | Imports this file; commands only activate shared workflows. |
-| Cursor                             | `AGENTS.md`, `.agents/skills/`, `.cursor/rules/`, `.cursor/commands/` | Shared skills plus activation metadata and thin commands.   |
 | GitHub Copilot                     | `.github/copilot-instructions.md`, `.agents/skills/`                  | Thin repository adapter plus shared project skills.         |
 
 Never duplicate shared rules in an adapter. Update `AGENTS.md` or the canonical playbook once.
@@ -25,7 +24,7 @@ Never duplicate shared rules in an adapter. Update `AGENTS.md` or the canonical 
 | Topic                                                                                                                                                  | Location                                                                                               |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
 | Directory responsibilities, `core/` and `config/` file tables, Base component list, auth flow, change-impact table                                     | `README.md`                                                                                            |
-| Vite auto-import config                                                                                                                                | `vite.config.ts` header comment + `README.md` → "Vite Auto-Imports"                                    |
+| Vite auto-import config                                                                                                                                | `vite.config.ts` header comment + `README.md` → "Vite 自動匯入"                                    |
 | Domain language / ubiquitous language                                                                                                                  | `CONTEXT.md`                                                                                           |
 | Offline module scope, UI behavior, conflicts, and Finance Local-Only — read before offline/local-storage/sync changes | `docs/offline-sync-status.md` |
 | Local Mirror decisions, storage responsibilities, BMR calculation, and dependent pushes — read before changing mirror/pull-sync design | `docs/local-mirror-sync-design.md` |
@@ -188,22 +187,21 @@ export const xItemAPI = {
 - **All exported composable functions must have explicit return types.** Preferred pattern: declare an interface and annotate the function signature:
 
 ```typescript
+// composables/useXList.ts
+import type { Ref } from 'vue'
+
 export interface UseXListReturn {
   list: Ref<XItem[]>
   total: Ref<number>
   isLoading: Ref<boolean>
+  queryParams: XQueryParams
   fetchData: () => Promise<void>
-  handleDelete: (id: number) => Promise<void>
+  handleSearch: () => void
+  changePage: (page: number) => void
+  handleDelete: (id: number) => Promise<boolean>
 }
 
 export function useXList(): UseXListReturn {
-  // …
-}
-```
-
-```typescript
-// composables/useXList.ts
-export function useXList() {
   const { list, total, queryParams, fetchData, handleSearch, changePage, handleDelete, isLoading } =
     useBaseList<XItem, XQueryParams>(xItemAPI, {
       page: 1, per_page: 12, keyword: '', sort_by: 'updated_at', order: 'desc',
@@ -233,7 +231,7 @@ meta: {
 
 ### Before Modifying
 
-Before modifying `AutoImport.dirs`, `Components.dirs`, `router/index.ts` children order, `SystemModuleCode`, or module navigation: check `README.md` → "Change Impact".
+Before modifying `AutoImport.dirs`, `Components.dirs`, `router/index.ts` children order, `SystemModuleCode`, or module navigation: check `README.md` → "變更影響對照表".
 
 ## Vue Conventions (applies to all `.vue` files)
 
@@ -265,7 +263,7 @@ const emit = defineEmits<{
 - UI: Element Plus components, `ElMessage`, `ElMessageBox`
 - Feature composables scanned from `src/composables/` and `src/features/**/composables/`
 
-See `README.md` → "Vite Auto-Imports" for the full list and exceptions.
+See `README.md` → "Vite 自動匯入" for the full list and exceptions.
 
 ### Component Tags
 
@@ -388,26 +386,6 @@ onUnmounted(() => {
 
 If a third-party library (Vditor, map SDK, chart lib…) requires an async callback that calls the API layer, extract it into a composable. Never call `api.*` or `ElMessage` directly inside a component's `<script setup>`.
 
-```typescript
-// ✅ Correct: composable owns API call and feedback
-export function useNoteUpload() {
-  const uploadImage = async (file: File) => {
-    try {
-      const res = await fileAPI.upload(file, 'note')
-      if (res.result && res.data) {
-        ElMessage.success('Upload successful')
-        return { markdown: `![${file.name}](${res.data.url})\n`, error: null }
-      }
-      ElMessage.error(res.message || 'Upload failed')
-      return { markdown: null, error: res.message || 'Upload failed' }
-    } catch {
-      ElMessage.error('Unexpected upload error')
-      return { markdown: null, error: 'Unexpected upload error' }
-    }
-  }
-  return { uploadImage }
-}
-
-// ✅ Component: use composable, no api/ElMessage imports
-const { uploadImage } = useNoteUpload()
-```
+The composable owns the API call and feedback. For the current upload implementation, see
+[`useNoteUpload.ts`](src/features/note/composables/useNoteUpload.ts): it shows the success message
+and returns errors for Vditor to display inline, avoiding duplicate error messages.

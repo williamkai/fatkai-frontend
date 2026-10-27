@@ -3,11 +3,6 @@ import { defineConfigWithVueTs, vueTsConfigs } from '@vue/eslint-config-typescri
 import pluginVue from 'eslint-plugin-vue'
 import skipFormatting from 'eslint-config-prettier/flat'
 
-// To allow more languages other than `ts` in `.vue` files, uncomment the following lines:
-// import { configureVueProject } from '@vue/eslint-config-typescript'
-// configureVueProject({ scriptLangs: ['ts', 'tsx'] })
-// More info at https://github.com/vuejs/eslint-config-typescript/#advanced-setup
-
 export default defineConfigWithVueTs(
   {
     name: 'app/files-to-lint',
@@ -27,7 +22,7 @@ export default defineConfigWithVueTs(
 
   skipFormatting,
 
-  // 漸進加嚴：僅 warn，避免一次阻擋既有程式；後續可改為 error 並修復
+  // 禁用 any（error）；v-html 與 console 規則維持 warn
   {
     name: 'app/gradual-warnings',
     rules: {

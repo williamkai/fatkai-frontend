@@ -3,10 +3,7 @@
  * 案例 B（手打自訂動作尚未推送）呼叫 `resolveExerciseServerId` 解析 server id，不需要另外
  * 掛載一個 composable 實例。實作已收斂進 catalogStack.ts（見該檔案開頭說明）。
  */
-import type { CatalogPushOutcome } from '@/offline/mirror/createCatalogOfflineStack'
 import { exerciseCatalogStack } from './catalogStack'
-
-export type ExercisePushOutcome = CatalogPushOutcome
 
 export const pushExerciseDraft = exerciseCatalogStack.pushDraft
 

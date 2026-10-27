@@ -8,7 +8,7 @@
 - `src/features/workout-log/composables/useWorkoutSession.ts`
 - `src/features/workout-log/composables/useRestTimer.ts`
 - `src/features/workout-log/offline/types.ts`、`pushQueue.ts`
-- `src/features/workout-log/offline/dashboardCompute.ts`（僅開頭註解）
+- `src/features/analytics/offline/workoutDashboardCompute.ts`（僅開頭註解與匯入）
 - `src/features/exercise-library/offline/catalogStack.ts`（引用）
 
 ## 概觀
@@ -133,7 +133,7 @@ flowchart TB
 
 - `useWorkoutLog` 提供週（預設）／月／自訂區間檢視；以台北時區的「今天」為錨點（`todayTpeYmd`），`navigateDate(±1)` 前後移動，`calculateRange` 算出區間。
 - 本機優先模式讀 `workout_session_mirror` 並在前端過濾關鍵字與區間；線上模式用 `fetchWorkoutLogs` 依區間抓列表，**超過上限會提示並標記 `isRangeIncomplete`**。自訂區間的列表另有前端分頁（每頁 20 筆）。
-- `dashboardCompute.ts` 逐規則 port 後端 `get_workout_dashboard.py`，供本機模式算出與 API 同形狀的健身儀表板與篩選中繼資料；它放在 `workout-log` 而不是 `analytics`，理由與後端把這個 use case 放在 fitness 自己的 `use_cases/` 相同：只需要 workout-log 自己的資料。
+- `src/features/analytics/offline/workoutDashboardCompute.ts` 逐規則 port 後端 `get_workout_dashboard.py`，由 `analytics` 負責本機健身儀表板與篩選中繼資料的計算，讀取 `workout-log` 與 `exercise-library` 的鏡像，輸出與 API 同形狀的結果。
 - 切到本機模式時 `loading` 一律 `false`。
 
 ## 觀察

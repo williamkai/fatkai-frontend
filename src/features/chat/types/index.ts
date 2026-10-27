@@ -66,10 +66,6 @@ export interface ChatMessageRead {
   updated_at: string
 }
 
-export interface ChatMessageCreate {
-  content: string
-}
-
 export interface ChatMessageUpdate {
   content: string
 }

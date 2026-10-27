@@ -294,11 +294,10 @@ MainLayout 負責一般功能路由；AdminLayout 負責後台路由；onboardin
 | 指令                              | 用途                                                            |
 | --------------------------------- | --------------------------------------------------------------- |
 | `npm run dev`                     | 帶 HMR 的開發伺服器，port 3000                                  |
-| `npm run type-check`              | `vue-tsc --build`，與正式環境的型別檢查一致                     |
+| `npm run type-check`              | `vue-tsc --build`，與 `build` 使用相同的型別檢查                |
 | `npm test`                        | Vitest watch 模式                                               |
 | `npm run test:run`                | 跑一次全部 Vitest 測試                                          |
 | `npm run test:coverage`           | 跑全部測試並套用 `src/` 完整 V8 coverage 門檻                   |
-| `npm exec -- vue-tsc --noEmit`    | 快速、不落地檔案的型別掃描                                      |
 | `npm run lint`                    | ESLint 並自動修正                                               |
 | `npm exec -- eslint .`            | 不落地檔案的 ESLint 檢查                                        |
 | `npm run format`                  | 對 `src/` 跑 Prettier                                           |
@@ -333,16 +332,7 @@ npm run type-check   # 欄位不一致會在這裡直接報錯
 
 ## 部署前檢查
 
-```sh
-npm ci
-export VITE_API_BASE_URL=https://api.example.com
-npm run test:coverage
-npm run type-check
-npm exec -- eslint .
-npm run build
-```
-
-最低限度門檻：`npm ci && npm run test:coverage && VITE_API_BASE_URL=... npm run build`。正式環境的 API 變數沒設定時，build 會直接快速失敗。
+發布前檢查依 [發布 SOP](docs/agent-playbooks/release.md) 的 quality gate 執行；檢查順序與全新 clone 的自動匯入型別產生步驟，以該文件為準。正式環境的 `VITE_API_BASE_URL` 沒設定時，build 會直接快速失敗。
 
 ## 變更影響對照表
 
