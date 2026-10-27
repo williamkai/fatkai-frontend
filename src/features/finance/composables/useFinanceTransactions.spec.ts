@@ -885,9 +885,7 @@ describe('useFinanceTransactions 的本機 CRUD 與鏡像轉帳', () => {
       categoryClientUuid: 'cat-1',
       note: '',
     })
-    await expect(
-      state.updateTransaction(id, { merchant: '', description: '' }),
-    ).resolves.toBe(true)
+    await expect(state.updateTransaction(id, { merchant: '', description: '' })).resolves.toBe(true)
     expect(await offlineDb.financeTransactionMirror.get(created.clientUuid)).toMatchObject({
       categoryClientUuid: 'cat-1',
       merchant: '',
