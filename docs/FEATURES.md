@@ -36,7 +36,7 @@ App 名稱是 **Kai Studio**：個人化的飲食、體態、健身、記帳、�
 
 可在「帳戶設定 → 偏好設定」主動開啟通知。Web Push 可在分頁未開啟時透過 Service Worker 顯示系統通知，點選後回到對應聊天室；安裝 PWA 不代表網頁會持續在背景執行。iOS 需先加入主畫面。登出流程會先處理這台裝置的推播訂閱。
 
-全域未讀徽章與最後訊息預覽仍暫緩，重啟條件見 [改善清單](code-review/optimization-backlog.md)。
+全域未讀徽章與最後訊息預覽仍暫緩，重啟條件見 [已知設計取捨](decisions/known-design-decisions.md) §52。
 
 ## 二、權限機制怎麼運作
 
