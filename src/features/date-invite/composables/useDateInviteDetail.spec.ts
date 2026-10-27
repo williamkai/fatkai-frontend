@@ -1,6 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent } from 'vue'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
   CreateGuestData,
   FinalizeData,
@@ -12,11 +12,13 @@ import { useDateInviteDetail, type UseDateInviteDetailReturn } from './useDateIn
 
 const mocks = vi.hoisted(() => ({
   addGuest: vi.fn(),
+  addLocation: vi.fn(),
   confirmAndDelete: vi.fn(),
   error: vi.fn(),
   finalize: vi.fn(),
   getById: vi.fn(),
   removeGuest: vi.fn(),
+  removeLocation: vi.fn(),
   showComposableApiErrorToast: vi.fn(),
   success: vi.fn(),
   update: vi.fn(),
@@ -26,9 +28,11 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../api', () => ({
   dateInviteAPI: {
     addGuest: mocks.addGuest,
+    addLocation: mocks.addLocation,
     finalize: mocks.finalize,
     getById: mocks.getById,
     removeGuest: mocks.removeGuest,
+    removeLocation: mocks.removeLocation,
     update: mocks.update,
     updateLocations: mocks.updateLocations,
   },
@@ -433,10 +437,16 @@ describe('useDateInviteDetail', () => {
 
   describe('copyGuestLink', () => {
     const writeText = vi.fn()
+    const originalClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
 
     beforeEach(() => {
       writeText.mockReset()
       Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
+    })
+
+    afterEach(() => {
+      if (originalClipboard) Object.defineProperty(navigator, 'clipboard', originalClipboard)
+      else Reflect.deleteProperty(navigator, 'clipboard')
     })
 
     it('複製完整訪客連結（#tk=）並提示已複製', async () => {
@@ -461,6 +471,94 @@ describe('useDateInviteDetail', () => {
       await state.copyGuestLink('abc-token')
 
       expect(mocks.error).toHaveBeenCalledWith('複製失敗，請手動複製')
+      unmount()
+    })
+  })
+
+  describe('候選地點增刪', () => {
+    const payload = { location_id: 3, custom_message: '先訂位', sort_order: 1 }
+
+    it('新增成功使用回應更新邀請，不重抓資料；請求中阻擋重複新增', async () => {
+      const updated = createInvite({ title: '已新增地點' })
+      let finish: (value: { result: boolean; data: Invite }) => void = () => undefined
+      mocks.addLocation.mockReturnValueOnce(
+        new Promise((resolve) => {
+          finish = resolve
+        }),
+      )
+      const { state, unmount } = mountDetail()
+      await flushPromises()
+
+      const pending = state.addInviteLocation(payload)
+      expect(state.isSaving.value).toBe(true)
+      expect(await state.addInviteLocation(payload)).toBe(false)
+      expect(mocks.addLocation).toHaveBeenCalledExactlyOnceWith(7, payload)
+      finish({ result: true, data: updated })
+      expect(await pending).toBe(true)
+      expect(state.invite.value).toEqual(updated)
+      expect(state.isSaving.value).toBe(false)
+      expect(mocks.getById).toHaveBeenCalledTimes(1)
+      expect(mocks.success).toHaveBeenCalledExactlyOnceWith('已新增候選地點')
+      unmount()
+    })
+
+    it.each(['地點重複', undefined])(
+      '新增遭拒時顯示 %s 或備援訊息，保留原資料',
+      async (message) => {
+        mocks.addLocation.mockResolvedValueOnce({ result: false, message })
+        const { state, unmount } = mountDetail()
+        await flushPromises()
+        expect(await state.addInviteLocation(payload)).toBe(false)
+        expect(state.invite.value).toEqual(createInvite())
+        expect(state.isSaving.value).toBe(false)
+        expect(mocks.error).toHaveBeenCalledExactlyOnceWith(message ?? '新增候選地點失敗')
+        expect(mocks.success).not.toHaveBeenCalled()
+        unmount()
+      },
+    )
+
+    it('新增例外交由共用錯誤回饋處理並解除 saving，後續可重試', async () => {
+      const error = new Error('offline')
+      mocks.addLocation.mockRejectedValueOnce(error)
+      const { state, unmount } = mountDetail()
+      await flushPromises()
+      expect(await state.addInviteLocation(payload)).toBe(false)
+      expect(state.isSaving.value).toBe(false)
+      expect(mocks.showComposableApiErrorToast).toHaveBeenCalledExactlyOnceWith(
+        error,
+        '新增候選地點失敗',
+      )
+      expect(mocks.error).not.toHaveBeenCalled()
+      mocks.addLocation.mockResolvedValueOnce({ result: true, data: createInvite() })
+      expect(await state.addInviteLocation(payload)).toBe(true)
+      unmount()
+    })
+
+    it('移除確認成功後使用回應更新邀請；遭拒時保留原資料並顯示原因', async () => {
+      mocks.confirmAndDelete.mockImplementation(
+        async (run: () => Promise<boolean>): Promise<boolean> => run(),
+      )
+      const updated = createInvite({ title: '移除後的邀請' })
+      mocks.removeLocation.mockResolvedValueOnce({ result: true, data: updated })
+      const { state, unmount } = mountDetail()
+      await flushPromises()
+      expect(await state.removeInviteLocation(12)).toBe(true)
+      expect(mocks.removeLocation).toHaveBeenCalledWith(7, 12)
+      expect(mocks.confirmAndDelete).toHaveBeenCalledWith(
+        expect.any(Function),
+        expect.objectContaining({
+          message: '確定要移除這個候選地點嗎？已有訪客選擇此地點時會移除失敗。',
+          successMessage: '已移除',
+        }),
+      )
+      expect(state.invite.value).toEqual(updated)
+      for (const message of ['已有訪客選擇', undefined]) {
+        mocks.removeLocation.mockResolvedValueOnce({ result: false, message })
+        expect(await state.removeInviteLocation(12)).toBe(false)
+        expect(state.invite.value).toEqual(updated)
+        expect(mocks.error).toHaveBeenLastCalledWith(message ?? '移除失敗')
+      }
+      expect(mocks.getById).toHaveBeenCalledTimes(1)
       unmount()
     })
   })

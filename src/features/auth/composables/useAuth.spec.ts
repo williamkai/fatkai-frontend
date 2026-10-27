@@ -434,4 +434,56 @@ describe('useAuth', () => {
     expect(auth.isLoading.value).toBe(false)
     warning.mockRestore()
   })
+
+  it('推播未清除且確認對話框發生例外時保留 session，交由單一錯誤回饋處理', async () => {
+    const error = new Error('dialog unavailable')
+    mocks.disablePush.mockResolvedValueOnce(false)
+    mocks.confirm.mockRejectedValueOnce(error)
+    const auth = useAuth()
+    await auth.logout()
+    expect(mocks.logout).not.toHaveBeenCalled()
+    expect(mocks.storeLogout).not.toHaveBeenCalled()
+    expect(mocks.showComposableApiErrorToast).toHaveBeenCalledExactlyOnceWith(
+      error,
+      '登出尚未完成，請稍後再試',
+    )
+    expect(auth.isLoading.value).toBe(false)
+  })
+
+  it('Google 授權網址格式無效時阻擋導航，沒有保存 OAuth state', async () => {
+    mocks.googleLogin.mockResolvedValueOnce({
+      result: true,
+      data: { authorization_url: '://invalid', state: 'state' },
+    })
+    const auth = useAuth()
+    const href = window.location.href
+    await auth.googleLogin()
+    expect(window.location.href).toBe(href)
+    expect(sessionStorage.getItem('google_oauth_state')).toBeNull()
+    expect(mocks.error).toHaveBeenCalledExactlyOnceWith('Google 登入失敗：驗證位址異常')
+    expect(auth.isLoading.value).toBe(false)
+  })
+
+  it('Google 授權請求例外時回饋錯誤並解除 loading', async () => {
+    const error = new Error('provider offline')
+    mocks.googleLogin.mockRejectedValueOnce(error)
+    const auth = useAuth()
+    await auth.googleLogin()
+    expect(mocks.showComposableApiErrorToast).toHaveBeenCalledExactlyOnceWith(
+      error,
+      'Google 登入失敗',
+    )
+    expect(sessionStorage.getItem('google_oauth_state')).toBeNull()
+    expect(auth.isLoading.value).toBe(false)
+  })
+
+  it('Google callback 成功回傳使用者資料、傳遞 code/state 並解除 loading', async () => {
+    const payload = createTokenPayload()
+    mocks.googleCallback.mockResolvedValueOnce({ result: true, data: payload })
+    const auth = useAuth()
+    expect(await auth.googleCallback('code', 'state')).toEqual(payload)
+    expect(mocks.googleCallback).toHaveBeenCalledExactlyOnceWith({ code: 'code', state: 'state' })
+    expect(mocks.success).toHaveBeenCalledExactlyOnceWith('登入成功')
+    expect(auth.isLoading.value).toBe(false)
+  })
 })

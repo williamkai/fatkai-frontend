@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { createOptions } from '../test/fixtures'
 import ImageTransformUploadForm from './ImageTransformUploadForm.vue'
@@ -38,6 +38,7 @@ function mountForm(props: Partial<Props> = {}) {
         ElCollapse: { template: '<div><slot /></div>' },
         ElCollapseItem: { template: '<div><slot /></div>' },
         ElSlider: {
+          name: 'ElSlider',
           props: ['modelValue', 'ariaLabel'],
           emits: ['update:modelValue'],
           template:
@@ -60,6 +61,7 @@ const submitButton = (wrapper: ReturnType<typeof mountForm>) =>
   wrapper.findAll('button').find((button) => button.text() === '開始轉換')
 
 describe('ImageTransformUploadForm', () => {
+  afterEach(() => vi.restoreAllMocks())
   it('未選圖時顯示選圖區，送出按鈕停用', () => {
     const wrapper = mountForm()
     expect(wrapper.find('button[aria-label="選擇圖片"]').exists()).toBe(true)
@@ -147,5 +149,59 @@ describe('ImageTransformUploadForm', () => {
 
     expect(wrapper.get('.alert').text()).toContain('最多 3 張')
     expect(submitButton(wrapper)?.attributes('disabled')).toBeDefined()
+  })
+
+  it('點擊選圖開啟 input，選取同一個檔案兩次皆可送出，取消選檔不 emit', async () => {
+    const wrapper = mountForm()
+    const input = wrapper.get<HTMLInputElement>('input[type="file"]')
+    const click = vi.spyOn(input.element, 'click').mockImplementation(() => undefined)
+    await wrapper.get('button[aria-label="選擇圖片"]').trigger('click')
+    expect(click).toHaveBeenCalledTimes(1)
+    const file = new File(['x'], 'a.png', { type: 'image/png' })
+    Object.defineProperty(input.element, 'files', { configurable: true, value: [file] })
+    await input.trigger('change')
+    expect(input.element.value).toBe('')
+    await input.trigger('change')
+    expect(wrapper.emitted('select')).toEqual([[file], [file]])
+    Object.defineProperty(input.element, 'files', { configurable: true, value: [] })
+    await input.trigger('change')
+    expect(wrapper.emitted('select')).toHaveLength(2)
+    wrapper.unmount()
+  })
+
+  it('拖曳會更新高亮，離開或空檔案 drop 清除高亮；送出中不接收 drop', async () => {
+    const wrapper = mountForm()
+    const dropzone = wrapper.get('button[aria-label="選擇圖片"]')
+    await dropzone.trigger('dragover')
+    expect(dropzone.classes()).toContain('border-indigo-400')
+    await dropzone.trigger('dragleave')
+    expect(dropzone.classes()).toContain('border-gray-200')
+    await dropzone.trigger('dragover')
+    await dropzone.trigger('drop', { dataTransfer: { files: [] } })
+    expect(dropzone.classes()).toContain('border-gray-200')
+    expect(wrapper.emitted('select')).toBeUndefined()
+    await wrapper.setProps({ isSubmitting: true })
+    await dropzone.trigger('drop', { dataTransfer: { files: [new File(['x'], 'a.png')] } })
+    expect(wrapper.emitted('select')).toBeUndefined()
+    expect(submitButton(wrapper)?.attributes('disabled')).toBeDefined()
+    wrapper.unmount()
+  })
+
+  it('滑桿陣列取第一值，空陣列不更新；seed 數字保留且可恢復預設', async () => {
+    const wrapper = mountForm()
+    const slider = wrapper.findAllComponents({ name: 'ElSlider' })[0]
+    expect(slider).toBeDefined()
+    slider!.vm.$emit('update:modelValue', [0.8])
+    expect(wrapper.emitted('update:params')).toEqual([[{ ...baseProps.params, strength: 0.8 }]])
+    slider!.vm.$emit('update:modelValue', [])
+    expect(wrapper.emitted('update:params')).toHaveLength(1)
+    await wrapper.get('input.seed').setValue('42')
+    expect(wrapper.emitted('update:params')?.[1]).toEqual([{ ...baseProps.params, seed: 42 }])
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text() === '恢復風格預設')!
+      .trigger('click')
+    expect(wrapper.emitted('reset-params')).toEqual([[]])
+    wrapper.unmount()
   })
 })

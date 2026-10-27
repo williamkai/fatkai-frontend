@@ -15,6 +15,7 @@ describe('loadTurnstileScript', () => {
   })
 
   afterEach(() => {
+    vi.unstubAllGlobals()
     document.querySelector(SCRIPT_SELECTOR)?.remove()
     delete window.turnstile
   })
@@ -83,5 +84,46 @@ describe('loadTurnstileScript', () => {
 
     replacement?.dispatchEvent(new Event('load'))
     await expect(pending).resolves.toBeUndefined()
+  })
+
+  it('沿用既有 loading script 等待 load，並行呼叫不插入第二份', async () => {
+    const script = document.createElement('script')
+    script.src = SCRIPT_SRC
+    script.setAttribute('data-turnstile-load-state', 'loading')
+    document.head.appendChild(script)
+    const { loadTurnstileScript } = await importLoader()
+    const first = loadTurnstileScript()
+    expect(loadTurnstileScript()).toBe(first)
+    expect(document.querySelectorAll(SCRIPT_SELECTOR)).toHaveLength(1)
+    script.dispatchEvent(new Event('load'))
+    await expect(first).resolves.toBeUndefined()
+    expect(script.isConnected).toBe(true)
+  })
+
+  it('既有 loading script 失敗時也會移除與重置 Promise，讓下一次可重試', async () => {
+    const script = document.createElement('script')
+    script.src = SCRIPT_SRC
+    script.setAttribute('data-turnstile-load-state', 'loading')
+    document.head.appendChild(script)
+    const { loadTurnstileScript } = await importLoader()
+    const pending = loadTurnstileScript()
+    const rejection = expect(pending).rejects.toThrow('Turnstile 腳本載入失敗')
+    script.dispatchEvent(new Event('error'))
+    await rejection
+    expect(script.isConnected).toBe(false)
+    const retry = loadTurnstileScript()
+    expect(retry).not.toBe(pending)
+    const replacement = document.querySelector(SCRIPT_SELECTOR)
+    expect(replacement).not.toBeNull()
+    expect(replacement).not.toBe(script)
+    replacement?.dispatchEvent(new Event('load'))
+    await expect(retry).resolves.toBeUndefined()
+  })
+
+  it('非瀏覽器環境直接完成，不建立 script', async () => {
+    const { loadTurnstileScript } = await importLoader()
+    vi.stubGlobal('window', undefined)
+    await expect(loadTurnstileScript()).resolves.toBeUndefined()
+    expect(document.querySelector(SCRIPT_SELECTOR)).toBeNull()
   })
 })

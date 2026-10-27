@@ -17,6 +17,8 @@ const toc: TocNode[] = [
 const BaseTocListStub = defineComponent({
   props: {
     processedToc: { type: Array, required: true },
+    collapsedNodes: { type: Set, required: true },
+    isVisible: { type: Function, required: true },
   },
   emits: ['jump', 'toggle'],
   template:
@@ -51,6 +53,7 @@ function mountSidebar(showEditActions = true): VueWrapper {
 }
 
 describe('NoteDetailSidebar', () => {
+  const originalScrollHeight = Object.getOwnPropertyDescriptor(document.body, 'scrollHeight')
   beforeEach(() => {
     vi.useFakeTimers()
     vi.stubGlobal('scrollTo', vi.fn())
@@ -63,6 +66,9 @@ describe('NoteDetailSidebar', () => {
   afterEach(() => {
     vi.useRealTimers()
     vi.unstubAllGlobals()
+    if (originalScrollHeight)
+      Object.defineProperty(document.body, 'scrollHeight', originalScrollHeight)
+    else Reflect.deleteProperty(document.body, 'scrollHeight')
   })
 
   it('所有 icon actions 使用 button type 與可理解名稱', () => {
@@ -136,6 +142,50 @@ describe('NoteDetailSidebar', () => {
     expect(wrapper.emitted('jump')).toHaveLength(1)
     expect(wrapper.find('button[aria-label="開啟筆記目錄"]').exists()).toBe(true)
     expect(wrapper.find('button[aria-label="關閉筆記目錄"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('桌面與手機編輯／刪除各自送出事件，手機返回與章節跳轉送出正確資料', async () => {
+    const wrapper = mountSidebar()
+    for (const button of wrapper.findAll('button[aria-label="編輯筆記"]'))
+      await button.trigger('click')
+    for (const button of wrapper.findAll('button[aria-label="刪除筆記"]'))
+      await button.trigger('click')
+    expect(wrapper.emitted('edit')).toEqual([[], []])
+    expect(wrapper.emitted('delete')).toEqual([[], []])
+    await wrapper.get('button[aria-label="返回上一頁"]').trigger('click')
+    expect(wrapper.emitted('goback')).toEqual([[]])
+    await wrapper.get('button[aria-label="開啟筆記目錄"]').trigger('click')
+    await wrapper.findAllComponents(BaseTocListStub)[1]!.get('.toc-jump').trigger('click')
+    expect(wrapper.emitted('jump')).toEqual([[toc[0]]])
+    expect(wrapper.get('button[aria-label="開啟筆記目錄"]').attributes('aria-expanded')).toBe(
+      'false',
+    )
+    wrapper.unmount()
+  })
+
+  it('收合與展開同步到桌面及手機目錄，個別章節 toggle 也會更新可見狀態', async () => {
+    const wrapper = mountSidebar()
+    await wrapper.setProps({ toc: [toc[0]!, { level: 2, text: '子節' }] })
+    const lists = wrapper.findAllComponents(BaseTocListStub)
+    await wrapper.findAll('button[aria-label="全部收合"]')[1]!.trigger('click')
+    for (const list of lists) {
+      expect(list.props('collapsedNodes')).toEqual(new Set([0]))
+      const isVisible = list.props('isVisible') as (id: number) => boolean
+      expect(isVisible(1)).toBe(false)
+    }
+    expect(wrapper.findAll('button[aria-label="全部展開"]')).toHaveLength(2)
+    await wrapper.findAll('button[aria-label="全部展開"]')[0]!.trigger('click')
+    expect(lists[0]!.props('collapsedNodes')).toEqual(new Set())
+    lists[0]!.vm.$emit('toggle', 0)
+    await wrapper.vm.$nextTick()
+    expect(lists[1]!.props('collapsedNodes')).toEqual(new Set([0]))
+    lists[1]!.vm.$emit('toggle', 0)
+    await wrapper.vm.$nextTick()
+    expect(lists[0]!.props('collapsedNodes')).toEqual(new Set())
+    await wrapper.setProps({ toc: [] })
+    expect(wrapper.find('button[aria-label="全部收合"]').exists()).toBe(false)
+    expect(wrapper.find('button[aria-label="全部展開"]').exists()).toBe(false)
     wrapper.unmount()
   })
 })

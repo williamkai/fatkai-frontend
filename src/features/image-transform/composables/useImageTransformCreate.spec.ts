@@ -1,6 +1,6 @@
-import { flushPromises, mount } from '@vue/test-utils'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { defineComponent } from 'vue'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppError } from '@/core/http/errors'
 import { createJob, createOptions, createStyleOption } from '../test/fixtures'
 import type { ImageTransformPreset } from '../utils/jobPreset'
@@ -8,6 +8,8 @@ import {
   useImageTransformCreate,
   type UseImageTransformCreateReturn,
 } from './useImageTransformCreate'
+
+enableAutoUnmount(afterEach)
 
 const mocks = vi.hoisted(() => ({
   create: vi.fn(),
@@ -46,11 +48,20 @@ async function mountCreate(
 }
 
 describe('useImageTransformCreate', () => {
+  const originalCreateUrl = Object.getOwnPropertyDescriptor(URL, 'createObjectURL')
+  const originalRevokeUrl = Object.getOwnPropertyDescriptor(URL, 'revokeObjectURL')
   beforeEach(() => {
     vi.clearAllMocks()
     URL.createObjectURL = vi.fn(() => 'blob:preview')
     URL.revokeObjectURL = vi.fn()
     mocks.getOptions.mockResolvedValue({ result: true, data: createOptions() })
+  })
+
+  afterEach(() => {
+    if (originalCreateUrl) Object.defineProperty(URL, 'createObjectURL', originalCreateUrl)
+    else Reflect.deleteProperty(URL, 'createObjectURL')
+    if (originalRevokeUrl) Object.defineProperty(URL, 'revokeObjectURL', originalRevokeUrl)
+    else Reflect.deleteProperty(URL, 'revokeObjectURL')
   })
 
   it('載入選項後預設選第一個風格並套用其預設參數', async () => {
@@ -198,5 +209,69 @@ describe('useImageTransformCreate', () => {
     await flushPromises()
 
     expect(mocks.getOptions).toHaveBeenCalledTimes(2)
+  })
+
+  it.each(['風格不可用', undefined])(
+    '選項遭拒顯示 %s 或備援錯誤，重新載入成功後恢復',
+    async (message) => {
+      mocks.getOptions.mockResolvedValueOnce({ result: false, message })
+      const state = await mountCreate()
+      expect(state.isOptionsError.value).toBe(true)
+      expect(state.isOptionsLoading.value).toBe(false)
+      expect(mocks.error).toHaveBeenCalledExactlyOnceWith(message ?? '載入轉換風格失敗')
+      expect(state.styles.value).toEqual([])
+      await state.fetchOptions()
+      expect(state.isOptionsError.value).toBe(false)
+      expect(state.styleId.value).toBe(1)
+    },
+  )
+
+  it('圖片讀取失敗不呼叫上傳，保留選檔以供重試並解除提交狀態', async () => {
+    const state = await mountCreate()
+    const file = new File(['x'], 'a.png', { type: 'image/png' })
+    Object.defineProperty(file, 'arrayBuffer', {
+      value: vi.fn().mockRejectedValue(new Error('URI expired')),
+    })
+    state.selectFile(file)
+    expect(await state.submit()).toBeNull()
+    expect(state.selectedFile.value).toBe(file)
+    expect(state.previewUrl.value).toBe('blob:preview')
+    expect(state.isSubmitting.value).toBe(false)
+    expect(mocks.create).not.toHaveBeenCalled()
+    expect(mocks.error).toHaveBeenCalledExactlyOnceWith('讀取圖片失敗，請重新選擇圖片')
+    expect(mocks.showComposableApiErrorToast).not.toHaveBeenCalled()
+  })
+
+  it('只上傳修改過的參數，等待期間阻擋重複提交；業務失敗保留檔案且可重試', async () => {
+    const state = await mountCreate()
+    state.selectFile(new File(['x'], 'a.png', { type: 'image/png' }))
+    state.params.value = { strength: 0.7, steps: 30, guidance_scale: 9, seed: 7 }
+    let resolve: (value: { result: boolean; message?: string }) => void = () => undefined
+    mocks.create.mockReturnValueOnce(
+      new Promise((resolvePromise) => {
+        resolve = resolvePromise
+      }),
+    )
+    const pending = state.submit()
+    expect(state.isSubmitting.value).toBe(true)
+    expect(await state.submit()).toBeNull()
+    await flushPromises()
+    expect(mocks.create).toHaveBeenCalledExactlyOnceWith({
+      file: expect.any(File),
+      style_id: 1,
+      strength: 0.7,
+      steps: 30,
+      guidance_scale: 9,
+      seed: 7,
+    })
+    resolve({ result: false })
+    expect(await pending).toBeNull()
+    expect(state.isSubmitting.value).toBe(false)
+    expect(state.selectedFile.value?.name).toBe('a.png')
+    expect(mocks.error).toHaveBeenCalledExactlyOnceWith('上傳失敗')
+    mocks.create.mockResolvedValueOnce({ result: true, data: createJob() })
+    expect(await state.submit()).toEqual(createJob())
+    expect(state.selectedFile.value).toBeNull()
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:preview')
   })
 })
