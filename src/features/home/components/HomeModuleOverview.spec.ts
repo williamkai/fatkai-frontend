@@ -6,7 +6,7 @@ import { ref } from 'vue'
 import { SystemModuleCode } from '@/core/types'
 import { createPublicNoteRead } from '@/features/note/test/fixtures'
 import type { NotePublicRead } from '@/features/note/types'
-import { GUIDE_MODULES } from '../data/guideModules'
+import { GUIDE_EXTRA_ENTRIES, GUIDE_MODULES } from '../data/guideModules'
 import HomeModuleOverview from './HomeModuleOverview.vue'
 
 const mocks = vi.hoisted(() => ({
@@ -67,7 +67,7 @@ describe('HomeModuleOverview', () => {
     expect(wrapper.text()).toContain('建立自己的資料')
     expect(wrapper.text()).toContain('其他工具')
     const cards = wrapper.findAll('a[aria-label$="：前往指南"]')
-    expect(cards).toHaveLength(GUIDE_MODULES.length)
+    expect(cards).toHaveLength(GUIDE_MODULES.length + GUIDE_EXTRA_ENTRIES.length)
     GUIDE_MODULES.forEach(({ guideLink, summary }) => {
       expect(wrapper.text()).toContain(summary)
       const expectedHref = router.resolve(guideLink ?? { name: 'Guide' }).href
@@ -113,7 +113,7 @@ describe('HomeModuleOverview', () => {
     const { wrapper } = await mountOverview()
 
     expect(wrapper.findAll('a[aria-label$="：前往指南"]')).toHaveLength(
-      Object.values(SystemModuleCode).length,
+      Object.values(SystemModuleCode).length + GUIDE_EXTRA_ENTRIES.length,
     )
     expect(wrapper.text()).toContain('這個模組的導覽介紹還在撰寫中。')
   })
@@ -187,5 +187,16 @@ describe('HomeModuleOverview', () => {
     await flushPromises()
     expect(card.attributes('aria-busy')).toBe('false')
     expect(card.text()).toContain('前往指南 →')
+  })
+
+  it('非模組主題「安裝成 App」依主題查導覽文章，有文章就跳轉', async () => {
+    mocks.loadGuideNotes.mockResolvedValue([createPublicNoteRead({ id: 90 })])
+    const { wrapper, router } = await mountOverview()
+
+    await cardLink(wrapper, '安裝成 App').trigger('click')
+    await flushPromises()
+
+    expect(mocks.loadGuideNotes).toHaveBeenCalledWith('APP_INSTALL', expect.anything())
+    expect(router.currentRoute.value.fullPath).toBe('/articles/90')
   })
 })

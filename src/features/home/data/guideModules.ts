@@ -1,5 +1,6 @@
 import type { BaseTocItem } from '@/composables/useAppToc'
 import { SystemModuleCode } from '@/core/types'
+import type { NoteGuideTopic } from '@/features/note/types'
 
 /** 指南內模組分組（對應導覽「紀錄／資料庫／其他」概念） */
 export type GuideModuleCategory = 'records' | 'libraries' | 'other'
@@ -139,6 +140,26 @@ export const GUIDE_MODULES: readonly GuideModuleEntry[] = (() => {
     }
   })
 })()
+
+/** 不屬於任何系統模組的導覽主題卡片（導覽文章以 guide:<type> 標籤發布；沒有寫死備援頁） */
+export interface GuideExtraEntry {
+  type: NoteGuideTopic
+  /** 公開目錄下的圖示路徑 */
+  icon: string
+  title: string
+  summary: string
+  category: GuideModuleCategory
+}
+
+export const GUIDE_EXTRA_ENTRIES: readonly GuideExtraEntry[] = [
+  {
+    type: 'APP_INSTALL',
+    icon: '/pwa-64x64.png',
+    title: '安裝成 App',
+    summary: '把網站安裝到手機或電腦桌面，像 App 一樣開啟，也能在離線時瀏覽已載入的內容。',
+    category: 'other',
+  },
+]
 
 /** 側欄「其他指南」：跨頁切換（不參與捲動索引，與本頁目錄分開） */
 export const guideHubLinks: readonly { text: string; path: string }[] = [

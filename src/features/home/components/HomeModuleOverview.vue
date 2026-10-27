@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import GuideLink from './GuideLink.vue'
 import { MODULE_NAME_MAP } from '@/config/modules'
-import type { SystemModuleCode } from '@/core/types'
+import type { NoteGuideType } from '@/features/note/types'
 import type { RouteLocationRaw } from 'vue-router'
 import {
+  GUIDE_EXTRA_ENTRIES,
   GUIDE_MODULES,
   GUIDE_MODULE_CATEGORY_LABEL,
   GUIDE_MODULE_ICONS,
@@ -25,25 +26,34 @@ const moduleSections = computed(() =>
   CATEGORY_ORDER.map((cat) => ({
     category: cat,
     title: GUIDE_MODULE_CATEGORY_LABEL[cat],
-    items: GUIDE_MODULES.filter((m) => m.category === cat).map((m) => ({
-      code: m.code,
-      icon: GUIDE_MODULE_ICONS[m.code],
-      title: MODULE_NAME_MAP[m.code],
-      summary: m.summary,
-      guideLink: m.guideLink,
-    })),
+    items: [
+      ...GUIDE_MODULES.filter((m) => m.category === cat).map((m) => ({
+        type: m.code as NoteGuideType,
+        icon: GUIDE_MODULE_ICONS[m.code],
+        title: MODULE_NAME_MAP[m.code],
+        summary: m.summary,
+        guideLink: m.guideLink,
+      })),
+      ...GUIDE_EXTRA_ENTRIES.filter((e) => e.category === cat).map((e) => ({
+        type: e.type as NoteGuideType,
+        icon: e.icon,
+        title: e.title,
+        summary: e.summary,
+        guideLink: undefined,
+      })),
+    ],
   })),
 )
 
 /** 左鍵點擊才查導覽文章再轉跳；帶修飾鍵（新分頁等）時交給瀏覽器，走 href 備援（有寫死指南頁就是該頁，否則是總指南） */
 const handleCardClick = (
   event: MouseEvent,
-  code: SystemModuleCode,
+  type: NoteGuideType,
   fallback: RouteLocationRaw | null,
 ): void => {
   if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
   event.preventDefault()
-  void navigateToGuide(code, fallback)
+  void navigateToGuide(type, fallback)
 }
 </script>
 
@@ -93,15 +103,15 @@ const handleCardClick = (
         </div>
 
         <ul class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
-          <li v-for="row in block.items" :key="row.code">
+          <li v-for="row in block.items" :key="row.type">
             <RouterLink v-slot="{ href }" :to="row.guideLink ?? { name: 'Guide' }" custom>
               <a
                 :href="href"
                 :aria-label="`${row.title}：前往指南`"
-                :aria-busy="pendingType === row.code"
-                :class="{ 'opacity-70 cursor-progress': pendingType === row.code }"
+                :aria-busy="pendingType === row.type"
+                :class="{ 'opacity-70 cursor-progress': pendingType === row.type }"
                 class="group h-full flex flex-col p-6 gap-3 bg-white dark:bg-zinc-900/80 rounded-3xl border border-gray-100 dark:border-zinc-800 shadow-sm hover:shadow-xl hover:-translate-y-1 hover:border-indigo-200 dark:hover:border-indigo-900 transition-all duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500"
-                @click="handleCardClick($event, row.code, row.guideLink ?? null)"
+                @click="handleCardClick($event, row.type, row.guideLink ?? null)"
               >
                 <div class="flex items-start gap-4">
                   <img
@@ -130,7 +140,7 @@ const handleCardClick = (
                   <span
                     class="text-xs sm:text-sm font-semibold text-gray-500 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors"
                   >
-                    {{ pendingType === row.code ? '查詢導覽中…' : '前往指南 →' }}
+                    {{ pendingType === row.type ? '查詢導覽中…' : '前往指南 →' }}
                   </span>
                 </div>
               </a>
