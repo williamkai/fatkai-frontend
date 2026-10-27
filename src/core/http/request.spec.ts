@@ -409,7 +409,9 @@ describe('core HTTP request', () => {
 
     const [lateResult] = await Promise.race([
       lateSettled,
-      new Promise<never>((_, reject) => setTimeout(() => reject(new Error('late request hung')), 500)),
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error('late request hung')), 500),
+      ),
     ])
     expect(lateResult.status).toBe('rejected')
     await firstSettled

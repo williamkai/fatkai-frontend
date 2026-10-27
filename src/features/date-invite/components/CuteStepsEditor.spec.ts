@@ -170,7 +170,9 @@ describe('CuteStepsEditor', () => {
     })
     await step.get('[data-value="message"]').trigger('click')
     expect(step.find('[placeholder^="補充問題"]').exists()).toBe(false)
-    const latest = wrapper.emitted('update:modelValue')?.slice(-1)[0]?.[0] as DateInviteCuteStyleExtra
+    const latest = wrapper
+      .emitted('update:modelValue')
+      ?.slice(-1)[0]?.[0] as DateInviteCuteStyleExtra
     expect(latest.steps.find((item) => item.step === 1)?.note_prompt).toBeUndefined()
     wrapper.unmount()
   })

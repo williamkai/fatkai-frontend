@@ -148,7 +148,12 @@ interface ModuleSyncOutcome {
   unreachable: boolean
 }
 
-const SKIPPED_OUTCOME: ModuleSyncOutcome = { executed: false, undelivered: 0, failed: false, unreachable: false }
+const SKIPPED_OUTCOME: ModuleSyncOutcome = {
+  executed: false,
+  undelivered: 0,
+  failed: false,
+  unreachable: false,
+}
 
 async function syncModuleIfNeeded(item: SyncStatusItem): Promise<ModuleSyncOutcome> {
   const entry = moduleSyncRegistry[item.module]
