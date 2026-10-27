@@ -3,7 +3,7 @@ import 'fake-indexeddb/auto'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { defineComponent, h, reactive, ref } from 'vue'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { offlineDb } from '@/offline/storage/db'
 import { AppError } from '@/core/http/errors'
 import { localIdFromClientUuid } from '@/offline/storage/localId'
@@ -11,13 +11,20 @@ import { SystemModuleCode } from '@/core/types'
 import { useAuthStore } from '@/stores/auth'
 import { useSyncSettingsStore } from '@/stores/syncSettings'
 import type { FinanceAccountMirrorRecord, FinanceTransactionMirrorRecord } from '../offline/types'
-import type { TransactionItem } from '../types'
+import type { CreateTransactionData, TransactionItem } from '../types'
 import {
   createFinanceAccount,
   createFinanceTransaction,
   createTransactionPayload,
 } from '../test/fixtures'
 import { useFinanceTransactions, type UseFinanceTransactionsReturn } from './useFinanceTransactions'
+
+afterEach(async () => {
+  vi.restoreAllMocks()
+  await offlineDb.financeTransactionMirror.clear()
+  await offlineDb.financeAccountMirror.clear()
+  await offlineDb.financeCategoryMirror.clear()
+})
 
 const mocks = vi.hoisted(() => ({
   confirm: vi.fn(),
@@ -28,6 +35,7 @@ const mocks = vi.hoisted(() => ({
   fetchData: vi.fn(),
   getById: vi.fn(),
   reactivate: vi.fn(),
+  syncAccountFromServer: vi.fn().mockResolvedValue(undefined),
   showComposableApiErrorToast: vi.fn(),
   success: vi.fn(),
   update: vi.fn(),
@@ -69,6 +77,11 @@ vi.mock('@/core/ui/appErrorFeedback', () => ({
   showComposableApiErrorToast: mocks.showComposableApiErrorToast,
 }))
 
+vi.mock('../offline/pullSync', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../offline/pullSync')>()),
+  syncFromServer: mocks.syncAccountFromServer,
+}))
+
 vi.mock('element-plus', () => ({
   ElMessage: {
     error: mocks.error,
@@ -103,6 +116,7 @@ function mountFinanceTransactions(
     fetchData: mocks.fetchData,
     handleSearch: vi.fn(),
     isLoading: ref(false),
+    loadError: ref(false),
     list: ref(transactions),
     queryParams: reactive({ page: 1, per_page: 20 }),
     total: ref(transactions.length),
@@ -765,6 +779,455 @@ describe('useFinanceTransactions（Local-Only 模式）', () => {
 
     expect((await offlineDb.financeAccountMirror.get('acc-1'))?.isClosed).toBe(true)
     expect(mocks.error).toHaveBeenCalledWith('已有名稱為「日常帳戶」的帳戶')
+    unmount()
+  })
+})
+
+describe('useFinanceTransactions 的本機 CRUD 與鏡像轉帳', () => {
+  beforeEach(async () => {
+    vi.clearAllMocks()
+    setActivePinia(createPinia())
+    mocks.shouldUseLocalMirror.value = false
+    useAuthStore().loginSuccess({
+      user: {
+        id: 1,
+        user_uuid: 'u-1',
+        username: 'demo',
+        role_name: 'user',
+        nickname: null,
+        gender: 'M',
+        active_modules: [SystemModuleCode.FINANCE],
+      },
+    } as never)
+    useSyncSettingsStore().setSyncEnabled(SystemModuleCode.FINANCE, false)
+    await offlineDb.financeAccountMirror.bulkPut([
+      accountMirrorRow(),
+      accountMirrorRow({ clientUuid: 'acc-2', serverId: 8, currentBalance: 200 }),
+    ])
+    await offlineDb.financeCategoryMirror.put({
+      clientUuid: 'cat-1',
+      serverId: 3,
+      name: '餐飲',
+      categoryType: 'expense',
+      icon: null,
+      color: null,
+      isSystem: false,
+      syncStatus: 'synced',
+      sortOrder: 0,
+      parentServerId: null,
+      parentClientUuid: null,
+      createdAt: '2026-01-01T00:00:00Z',
+      updatedAt: '2026-01-01T00:00:00Z',
+    })
+    mocks.confirmAndDelete.mockImplementation(
+      async (
+        run: () => Promise<boolean | void>,
+        options: { onError?: (error: unknown) => void },
+      ): Promise<boolean> => {
+        try {
+          return (await run()) !== false
+        } catch (error: unknown) {
+          options.onError?.(error)
+          return false
+        }
+      },
+    )
+  })
+
+  function localPayload(overrides: Partial<CreateTransactionData> = {}): CreateTransactionData {
+    return {
+      account_id: localIdFromClientUuid('acc-1'),
+      category_id: localIdFromClientUuid('cat-1'),
+      transaction_type: 'expense',
+      amount: '0.01',
+      transaction_at: '2026-07-25T04:00:00Z',
+      ...overrides,
+    }
+  }
+
+  it('本機支出新增、更新與刪除會持久化並正確回滾帳戶餘額', async () => {
+    const { state, unmount } = mountFinanceTransactions([], true)
+    await expect(state.createTransaction(localPayload())).resolves.toBe(true)
+    const created = (await offlineDb.financeTransactionMirror.toArray())[0]
+    if (!created) throw new Error('Expected a persisted transaction')
+    expect(created).toMatchObject({
+      amount: 0.01,
+      merchant: null,
+      description: null,
+      note: null,
+      syncStatus: 'pending_create',
+    })
+    expect((await offlineDb.financeAccountMirror.get('acc-1'))?.currentBalance).toBe(999.99)
+    const id = localIdFromClientUuid(created.clientUuid)
+    await expect(
+      state.updateTransaction(id, {
+        amount: '20.25',
+        transaction_at: '2026-07-26T04:00:00Z',
+        merchant: '早餐店',
+        description: '早餐',
+        note: '現金',
+        category_id: localIdFromClientUuid('cat-1'),
+      }),
+    ).resolves.toBe(true)
+    expect(await offlineDb.financeTransactionMirror.get(created.clientUuid)).toMatchObject({
+      amount: 20.25,
+      transactionAt: '2026-07-26T04:00:00Z',
+      merchant: '早餐店',
+      description: '早餐',
+      note: '現金',
+      categoryClientUuid: 'cat-1',
+    })
+    expect((await offlineDb.financeAccountMirror.get('acc-1'))?.currentBalance).toBe(979.75)
+    await expect(state.updateTransaction(id, { note: '' })).resolves.toBe(true)
+    expect(await offlineDb.financeTransactionMirror.get(created.clientUuid)).toMatchObject({
+      amount: 20.25,
+      merchant: '早餐店',
+      categoryClientUuid: 'cat-1',
+      note: '',
+    })
+    await expect(
+      state.updateTransaction(id, { merchant: '', description: '' }),
+    ).resolves.toBe(true)
+    expect(await offlineDb.financeTransactionMirror.get(created.clientUuid)).toMatchObject({
+      categoryClientUuid: 'cat-1',
+      merchant: '',
+      description: '',
+    })
+    await state.handleDelete(id)
+    expect(await offlineDb.financeTransactionMirror.get(created.clientUuid)).toBeUndefined()
+    expect((await offlineDb.financeAccountMirror.get('acc-1'))?.currentBalance).toBe(1000)
+    expect(mocks.create).not.toHaveBeenCalled()
+    expect(mocks.update).not.toHaveBeenCalled()
+    unmount()
+  })
+
+  it('本機轉帳同時改變兩帳戶餘額；缺帳戶與同帳戶轉帳不會寫入', async () => {
+    const { state, unmount } = mountFinanceTransactions()
+    await expect(state.createTransaction(localPayload({ account_id: -999 }))).resolves.toBe(false)
+    expect(mocks.error).toHaveBeenLastCalledWith('找不到該帳戶')
+    await expect(
+      state.createTransaction(
+        localPayload({
+          transaction_type: 'transfer',
+          category_id: null,
+          transfer_account_id: localIdFromClientUuid('acc-1'),
+        }),
+      ),
+    ).resolves.toBe(false)
+    expect(mocks.error).toHaveBeenLastCalledWith('轉帳來源與目標帳戶不可相同')
+    await expect(
+      state.createTransaction(
+        localPayload({
+          transaction_type: 'transfer',
+          category_id: null,
+          transfer_account_id: localIdFromClientUuid('acc-2'),
+          amount: '100',
+          merchant: '轉帳',
+          description: '儲蓄',
+          note: '跨帳戶',
+        }),
+      ),
+    ).resolves.toBe(true)
+    expect((await offlineDb.financeAccountMirror.get('acc-1'))?.currentBalance).toBe(900)
+    expect((await offlineDb.financeAccountMirror.get('acc-2'))?.currentBalance).toBe(300)
+    expect((await offlineDb.financeTransactionMirror.toArray())[0]).toMatchObject({
+      transferAccountClientUuid: 'acc-2',
+      merchant: '轉帳',
+      description: '儲蓄',
+      note: '跨帳戶',
+    })
+    unmount()
+  })
+
+  it('不存在的交易不修改資料、不開啟刪除確認', async () => {
+    const { state, unmount } = mountFinanceTransactions()
+    await expect(state.updateTransaction(-999, { amount: '20' })).resolves.toBe(false)
+    await state.handleDelete(-999)
+    expect(mocks.error).toHaveBeenCalledWith('找不到該交易記錄')
+    expect(mocks.confirmAndDelete).not.toHaveBeenCalled()
+    unmount()
+  })
+
+  it('本機分類不符的更新會保留原交易與餘額，刪除儲存失敗由確認流程回饋', async () => {
+    await offlineDb.financeTransactionMirror.put(transactionMirrorRow())
+    await offlineDb.financeCategoryMirror.update('cat-1', { categoryType: 'income' })
+    const { state, unmount } = mountFinanceTransactions()
+    const id = localIdFromClientUuid('tx-1')
+    await expect(
+      state.updateTransaction(id, { category_id: localIdFromClientUuid('cat-1') }),
+    ).resolves.toBe(false)
+    expect(mocks.error).toHaveBeenLastCalledWith('分類類型與交易類型不符，請重新選擇分類')
+    expect((await offlineDb.financeTransactionMirror.get('tx-1'))?.categoryClientUuid).toBeNull()
+    vi.spyOn(offlineDb.financeTransactionMirror, 'update').mockRejectedValueOnce(
+      new Error('disk full'),
+    )
+    await state.handleDelete(id)
+    expect(mocks.error).toHaveBeenLastCalledWith('disk full')
+    expect((await offlineDb.financeAccountMirror.get('acc-1'))?.currentBalance).toBe(1000)
+    unmount()
+  })
+
+  it('鏡像的帳戶、分類、類型篩選與分頁影響畫面與總數', async () => {
+    mocks.shouldUseLocalMirror.value = true
+    useSyncSettingsStore().setSyncEnabled(SystemModuleCode.FINANCE, true)
+    await offlineDb.financeTransactionMirror.bulkPut([
+      transactionMirrorRow({ clientUuid: 'tx-a', categoryClientUuid: 'cat-1' }),
+      transactionMirrorRow({
+        clientUuid: 'tx-b',
+        categoryClientUuid: 'cat-1',
+        transactionAt: '2026-07-26T04:00:00Z',
+      }),
+      transactionMirrorRow({
+        clientUuid: 'tx-c',
+        accountClientUuid: 'acc-2',
+        transactionType: 'income',
+      }),
+    ])
+    const { state, unmount } = mountFinanceTransactions()
+    await waitUntil(() => state.total.value === 3)
+    state.queryParams.account_id = localIdFromClientUuid('acc-1')
+    state.queryParams.category_id = localIdFromClientUuid('cat-1')
+    state.queryParams.transaction_type = 'expense'
+    state.queryParams.per_page = 1
+    expect(state.total.value).toBe(2)
+    expect(state.list.value[0]?.client_uuid).toBe('tx-b')
+    state.changePage(2)
+    expect(state.list.value[0]?.client_uuid).toBe('tx-a')
+    state.handleSearch()
+    expect(state.queryParams.page).toBe(1)
+    expect(state.loadError.value).toBe(false)
+    expect(state.isLoading.value).toBe(false)
+    unmount()
+  })
+
+  it('鏡像轉帳新增、更新與刪除皆使用伺服器 ID 並刷新兩邊帳戶餘額', async () => {
+    mocks.shouldUseLocalMirror.value = true
+    useSyncSettingsStore().setSyncEnabled(SystemModuleCode.FINANCE, true)
+    const transaction = createFinanceTransaction({
+      id: 5,
+      client_uuid: 'tx-1',
+      account_id: 7,
+      category_id: 3,
+      transaction_type: 'transfer',
+      transfer_account_id: 8,
+      transfer_account: { id: 8, name: '轉入', account_type: 'bank', currency: 'TWD' },
+    })
+    mocks.create.mockResolvedValueOnce({ result: true, data: transaction })
+    mocks.update.mockResolvedValueOnce({ result: true, data: { ...transaction, amount: 200 } })
+    mocks.delete.mockResolvedValueOnce({ result: true })
+    mocks.getById.mockImplementation(async (id: number) => ({
+      result: true,
+      data: createFinanceAccount({
+        id,
+        client_uuid: id === 7 ? 'acc-1' : 'acc-2',
+        current_balance: id === 7 ? 800 : 400,
+      }),
+    }))
+    const { state, unmount } = mountFinanceTransactions()
+    await expect(
+      state.createTransaction(
+        localPayload({
+          transaction_type: 'transfer',
+          transfer_account_id: localIdFromClientUuid('acc-2'),
+        }),
+      ),
+    ).resolves.toBe(true)
+    expect(mocks.create).toHaveBeenCalledWith(
+      expect.objectContaining({ account_id: 7, category_id: 3, transfer_account_id: 8 }),
+    )
+    await expect(
+      state.updateTransaction(localIdFromClientUuid('tx-1'), {
+        amount: '200',
+        category_id: localIdFromClientUuid('cat-1'),
+      }),
+    ).resolves.toBe(true)
+    expect(mocks.update).toHaveBeenCalledWith(5, { amount: '200', category_id: 3 })
+    await state.handleDelete(localIdFromClientUuid('tx-1'))
+    expect(mocks.delete).toHaveBeenCalledWith(5)
+    expect(await offlineDb.financeTransactionMirror.get('tx-1')).toBeUndefined()
+    expect(mocks.getById.mock.calls.map((call: number[]) => call[0])).toEqual([7, 8, 7, 8, 7, 8])
+    unmount()
+  })
+
+  it('鏡像參照尚未同步時阻止新增與更新，空分類可直接傳給 API', async () => {
+    mocks.shouldUseLocalMirror.value = true
+    useSyncSettingsStore().setSyncEnabled(SystemModuleCode.FINANCE, true)
+    await offlineDb.financeTransactionMirror.put(transactionMirrorRow())
+    const { state, unmount } = mountFinanceTransactions()
+    await expect(state.createTransaction(localPayload({ account_id: -999 }))).resolves.toBe(false)
+    await offlineDb.financeCategoryMirror.update('cat-1', { serverId: null })
+    await expect(state.createTransaction(localPayload())).resolves.toBe(false)
+    await expect(
+      state.updateTransaction(localIdFromClientUuid('tx-1'), {
+        category_id: localIdFromClientUuid('cat-1'),
+      }),
+    ).resolves.toBe(false)
+    await expect(
+      state.createTransaction(localPayload({ category_id: null, transfer_account_id: -999 })),
+    ).resolves.toBe(false)
+    expect(mocks.create).not.toHaveBeenCalled()
+    expect(mocks.update).not.toHaveBeenCalled()
+    unmount()
+  })
+
+  it('線上新增例外與空回應、刪除失敗各保留正確錯誤回饋', async () => {
+    useSyncSettingsStore().setSyncEnabled(SystemModuleCode.FINANCE, true)
+    const error = new Error('network')
+    mocks.create.mockRejectedValueOnce(error).mockResolvedValueOnce({ result: true, data: null })
+    mocks.update.mockResolvedValueOnce({ result: true, data: null })
+    mocks.delete.mockResolvedValueOnce({ result: false })
+    const { state, unmount } = mountFinanceTransactions()
+    await expect(state.createTransaction(createTransactionPayload())).resolves.toBe(false)
+    expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(error, '交易新增失敗')
+    await expect(state.createTransaction(createTransactionPayload())).resolves.toBe(false)
+    await expect(state.updateTransaction(9, {})).resolves.toBe(false)
+    await state.handleDelete(9)
+    expect(mocks.error.mock.calls.map((call: unknown[]) => call[0])).toEqual([
+      '交易新增失敗',
+      '交易更新失敗',
+      '刪除失敗',
+    ])
+    expect(mocks.success).not.toHaveBeenCalled()
+    unmount()
+  })
+
+  it.each(['close', new Error('dialog failed')])(
+    '封存帳戶確認未成功（%s）不執行重新啟用',
+    async (reason: string | Error) => {
+      useSyncSettingsStore().setSyncEnabled(SystemModuleCode.FINANCE, true)
+      mocks.update.mockRejectedValueOnce(createArchivedAccountError())
+      mocks.confirm.mockRejectedValueOnce(reason)
+      const { state, unmount } = mountFinanceTransactions()
+      await expect(state.updateTransaction(9, { amount: '20' })).resolves.toBe(false)
+      expect(mocks.reactivate).not.toHaveBeenCalled()
+      if (reason instanceof Error)
+        expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(
+          reason,
+          '確認視窗發生非預期錯誤',
+        )
+      else expect(mocks.showComposableApiErrorToast).not.toHaveBeenCalled()
+      unmount()
+    },
+  )
+
+  it('重新啟用多個帳戶全部失敗時提示使用者確認交易資訊', async () => {
+    useSyncSettingsStore().setSyncEnabled(SystemModuleCode.FINANCE, true)
+    mocks.update.mockRejectedValueOnce(createArchivedAccountError())
+    mocks.confirm.mockResolvedValueOnce(undefined)
+    mocks.reactivate
+      .mockRejectedValueOnce(new Error('network'))
+      .mockResolvedValueOnce({ result: false })
+    const { state, unmount } = mountFinanceTransactions([
+      createFinanceTransaction({
+        transfer_account_id: 2,
+        transfer_account: { id: 2, name: '轉入帳戶', account_type: 'bank', currency: 'TWD' },
+      }),
+    ])
+    await expect(state.updateTransaction(9, { amount: '20' })).resolves.toBe(false)
+    expect(mocks.reactivate.mock.calls).toEqual([[1], [2]])
+    expect(mocks.error).toHaveBeenCalledWith('找不到需要重新啟用的帳戶，請確認交易資訊')
+    expect(mocks.success).not.toHaveBeenCalled()
+    unmount()
+  })
+  it('本機儲存的非 Error 失敗也有新增、更新與刪除 fallback', async () => {
+    const { state, unmount } = mountFinanceTransactions()
+    vi.spyOn(offlineDb.financeTransactionMirror, 'put').mockRejectedValueOnce('disk full')
+    await expect(state.createTransaction(localPayload())).resolves.toBe(false)
+    expect(mocks.error).toHaveBeenLastCalledWith('交易新增失敗')
+    await offlineDb.financeTransactionMirror.put(transactionMirrorRow())
+    vi.spyOn(offlineDb.financeTransactionMirror, 'put').mockRejectedValueOnce('disk full')
+    await expect(
+      state.updateTransaction(localIdFromClientUuid('tx-1'), { note: '未存入' }),
+    ).resolves.toBe(false)
+    expect(mocks.error).toHaveBeenLastCalledWith('交易更新失敗')
+    vi.spyOn(offlineDb.financeTransactionMirror, 'update').mockRejectedValueOnce('disk full')
+    await state.handleDelete(localIdFromClientUuid('tx-1'))
+    expect(mocks.error).toHaveBeenLastCalledWith('刪除失敗')
+    unmount()
+  })
+
+  it.each(['帳戶查詢失敗', ''])(
+    '交易已成功但餘額 API result=false（%s）會排程修復且保留成功結果',
+    async (message: string) => {
+      mocks.shouldUseLocalMirror.value = true
+      useSyncSettingsStore().setSyncEnabled(SystemModuleCode.FINANCE, true)
+      const errorLog = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+      mocks.create.mockResolvedValueOnce({
+        result: true,
+        data: createFinanceTransaction({ account_id: 7, category_id: null, category: null }),
+      })
+      mocks.getById.mockResolvedValueOnce({ result: false, message })
+      mocks.syncAccountFromServer.mockRejectedValueOnce(new Error('repair offline'))
+      const { state, unmount } = mountFinanceTransactions()
+      await expect(state.createTransaction(localPayload())).resolves.toBe(true)
+      expect(mocks.warning).toHaveBeenCalledWith('交易已儲存，但帳戶餘額尚未更新，稍後同步後會修正')
+      expect(mocks.syncAccountFromServer).toHaveBeenCalledTimes(1)
+      expect(errorLog).toHaveBeenCalledWith(
+        expect.stringContaining('帳戶餘額刷新失敗'),
+        expect.any(Error),
+      )
+      unmount()
+    },
+  )
+
+  it('鏡像的分類 ID 無法解析時不送出，餘額查詢可以補回遺失的帳戶快照', async () => {
+    mocks.shouldUseLocalMirror.value = true
+    useSyncSettingsStore().setSyncEnabled(SystemModuleCode.FINANCE, true)
+    const { state, unmount } = mountFinanceTransactions()
+    await expect(state.createTransaction(localPayload({ category_id: -999 }))).resolves.toBe(false)
+    expect(mocks.error).toHaveBeenLastCalledWith('找不到該分類或尚未完成同步，請稍後再試')
+    mocks.create.mockImplementationOnce(async () => {
+      await offlineDb.financeAccountMirror.delete('acc-1')
+      return {
+        result: true,
+        data: createFinanceTransaction({ account_id: 7, category_id: null, category: null }),
+      }
+    })
+    mocks.getById.mockResolvedValueOnce({
+      result: true,
+      data: createFinanceAccount({ id: 7, client_uuid: 'acc-1', current_balance: 880 }),
+    })
+    await expect(state.createTransaction(localPayload({ category_id: null }))).resolves.toBe(true)
+    expect(await offlineDb.financeAccountMirror.get('acc-1')).toMatchObject({
+      currentBalance: 880,
+      syncStatus: 'synced',
+    })
+    unmount()
+  })
+
+  it('切回線上後補抓清單並恢復線上分頁與 loading 狀態', async () => {
+    const { state, unmount } = mountFinanceTransactions([], true)
+    await waitUntil(() => !state.isLoading.value)
+    useSyncSettingsStore().setSyncEnabled(SystemModuleCode.FINANCE, true)
+    await flushPromises()
+    expect(mocks.fetchData).toHaveBeenCalledTimes(1)
+    const base = mocks.useBaseList.mock.results.slice(-1)[0]?.value as {
+      handleSearch: () => void
+      changePage: (page: number) => void
+    }
+    state.handleSearch()
+    state.changePage(3)
+    expect(base.handleSearch).toHaveBeenCalledTimes(1)
+    expect(base.changePage).toHaveBeenCalledWith(3)
+    expect(state.list.value).toEqual([])
+    expect(state.isLoading.value).toBe(false)
+    expect(state.loadError.value).toBe(false)
+    unmount()
+  })
+
+  it('線上封存衝突找不到畫面交易時，更新與刪除都回到一般錯誤 owner', async () => {
+    useSyncSettingsStore().setSyncEnabled(SystemModuleCode.FINANCE, true)
+    const error = createArchivedAccountError()
+    mocks.update.mockRejectedValueOnce(error)
+    mocks.delete.mockRejectedValueOnce(error)
+    const { state, unmount } = mountFinanceTransactions([])
+    await expect(state.updateTransaction(9, { amount: '20' })).resolves.toBe(false)
+    await state.handleDelete(9)
+    expect(mocks.showComposableApiErrorToast.mock.calls).toEqual([
+      [error, '交易更新失敗'],
+      [error, '刪除失敗'],
+    ])
+    expect(mocks.confirm).not.toHaveBeenCalled()
     unmount()
   })
 })

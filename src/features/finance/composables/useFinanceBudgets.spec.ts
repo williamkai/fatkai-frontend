@@ -3,7 +3,7 @@ import 'fake-indexeddb/auto'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { defineComponent, h, reactive, ref, type Ref } from 'vue'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { offlineDb } from '@/offline/storage/db'
 import { localIdFromClientUuid } from '@/offline/storage/localId'
 import { SystemModuleCode } from '@/core/types'
@@ -13,6 +13,13 @@ import type { FinanceBudgetMirrorRecord, FinanceCategoryMirrorRecord } from '../
 import type { BudgetItem, BudgetSummaryRead } from '../types'
 import { createBudgetPayload, createBudgetSummary, createFinanceBudget } from '../test/fixtures'
 import { useFinanceBudgets, type UseFinanceBudgetsReturn } from './useFinanceBudgets'
+
+afterEach(async () => {
+  vi.restoreAllMocks()
+  await offlineDb.financeBudgetMirror.clear()
+  await offlineDb.financeCategoryMirror.clear()
+  await offlineDb.financeTransactionMirror.clear()
+})
 
 const mocks = vi.hoisted(() => ({
   confirmAndDelete: vi.fn(),
@@ -138,6 +145,7 @@ function mountBudgets(fetchListOnMount = false): MountedBudgets {
   mocks.useBaseList.mockReturnValue({
     fetchData: mocks.fetchData,
     isLoading: ref(false),
+    loadError: ref(false),
     list,
     queryParams: reactive({ page: 1, per_page: 100 }),
   })
@@ -491,6 +499,217 @@ describe('useFinanceBudgets（已同步 + 本地優先讀取偏好開啟，例�
 
     expect(mocks.update).not.toHaveBeenCalled()
     expect(mocks.delete).not.toHaveBeenCalled()
+    unmount()
+  })
+})
+
+describe('useFinanceBudgets 的本機 CRUD 與預算邊界', () => {
+  beforeEach(async () => {
+    vi.clearAllMocks()
+    setActivePinia(createPinia())
+    mocks.shouldUseLocalMirror.value = false
+    useAuthStore().loginSuccess({
+      user: {
+        id: 1,
+        user_uuid: 'u-1',
+        username: 'demo',
+        role_name: 'user',
+        nickname: null,
+        gender: 'M',
+        active_modules: [SystemModuleCode.FINANCE],
+      },
+    } as never)
+    useSyncSettingsStore().setSyncEnabled(SystemModuleCode.FINANCE, false)
+    await offlineDb.financeCategoryMirror.put(categoryMirrorRow({ isSystem: true }))
+    mocks.confirmAndDelete.mockImplementation(
+      async (run: () => Promise<boolean | void>): Promise<boolean> => (await run()) !== false,
+    )
+  })
+
+  it('本機預設月預算無總上限，更新可保留、設定與清除總上限及明細', async () => {
+    const { state, unmount } = mountBudgets(true)
+    await expect(state.createBudget({ name: '月預算' })).resolves.toBe(true)
+    const row = (await offlineDb.financeBudgetMirror.toArray())[0]
+    if (!row) throw new Error('Expected a persisted budget')
+    expect(row).toMatchObject({
+      periodType: 'monthly',
+      billingStartDay: 1,
+      totalLimitAmount: null,
+      isActive: true,
+      items: [],
+      syncStatus: 'pending_create',
+    })
+    const id = localIdFromClientUuid(row.clientUuid)
+    await expect(
+      state.updateBudget(id, {
+        name: '日常',
+        billing_start_day: 31,
+        total_limit_amount: '1000.25',
+        items: [{ category_id: localIdFromClientUuid('cat-1'), limit_amount: '0.01' }],
+      }),
+    ).resolves.toBe(true)
+    expect(await offlineDb.financeBudgetMirror.get(row.clientUuid)).toMatchObject({
+      name: '日常',
+      billingStartDay: 31,
+      totalLimitAmount: 1000.25,
+      items: [{ categoryClientUuid: 'cat-1', limitAmount: 0.01 }],
+    })
+    await expect(state.updateBudget(id, { name: '只改名' })).resolves.toBe(true)
+    expect((await offlineDb.financeBudgetMirror.get(row.clientUuid))?.totalLimitAmount).toBe(
+      1000.25,
+    )
+    await expect(
+      state.updateBudget(id, { total_limit_amount: null, items: [], is_active: false }),
+    ).resolves.toBe(true)
+    await waitUntil(() => state.list.value[0]?.is_active === false)
+    expect(state.list.value[0]).toMatchObject({ total_limit_amount: null, items: [] })
+    expect(state.summaries.value).toEqual([])
+    expect(state.isLoading.value).toBe(false)
+    expect(state.isSummaryLoading.value).toBe(false)
+    expect(state.loadError.value).toBe(false)
+    await state.fetchSummaries()
+    await state.handleDelete(id)
+    await waitUntil(() => state.list.value.length === 0)
+    expect(await offlineDb.financeBudgetMirror.get(row.clientUuid)).toBeUndefined()
+    expect(mocks.create).not.toHaveBeenCalled()
+    expect(mocks.update).not.toHaveBeenCalled()
+    expect(mocks.listActiveSummaries).not.toHaveBeenCalled()
+    unmount()
+  })
+
+  it('本機建立指定週期與額度，遺失分類明細不顯示於列表或摘要', async () => {
+    const { state, unmount } = mountBudgets()
+    await expect(
+      state.createBudget({
+        name: '年預算',
+        period_type: 'yearly',
+        billing_start_day: 15,
+        total_limit_amount: '10000',
+        is_active: false,
+        items: [{ category_id: localIdFromClientUuid('cat-1'), limit_amount: '3000' }],
+      }),
+    ).resolves.toBe(true)
+    const row = (await offlineDb.financeBudgetMirror.toArray())[0]
+    if (!row) throw new Error('Expected a persisted budget')
+    expect(row).toMatchObject({
+      periodType: 'yearly',
+      billingStartDay: 15,
+      totalLimitAmount: 10000,
+      isActive: false,
+      items: [{ categoryClientUuid: 'cat-1', limitAmount: 3000 }],
+    })
+    await offlineDb.financeBudgetMirror.update(row.clientUuid, {
+      isActive: true,
+      items: [{ categoryClientUuid: 'missing', limitAmount: 100 }],
+    })
+    await waitUntil(() => state.summaries.value.length === 1)
+    expect(state.list.value[0]?.items).toEqual([])
+    expect(state.summaries.value[0]?.items).toEqual([])
+    unmount()
+  })
+
+  it('本機遺失分類或預算不寫入，儲存失敗提供新增與更新 fallback', async () => {
+    await offlineDb.financeBudgetMirror.put(budgetMirrorRow())
+    const { state, unmount } = mountBudgets()
+    await expect(
+      state.createBudget({ name: '錯誤分類', items: [{ category_id: -999, limit_amount: '100' }] }),
+    ).resolves.toBe(false)
+    expect(mocks.error).toHaveBeenLastCalledWith('找不到分類 ID -999')
+    await expect(state.updateBudget(-999, {})).resolves.toBe(false)
+    expect(mocks.error).toHaveBeenLastCalledWith('找不到該預算')
+    await state.handleDelete(-999)
+    expect(mocks.confirmAndDelete).not.toHaveBeenCalled()
+    await expect(
+      state.updateBudget(localIdFromClientUuid('b-1'), {
+        items: [{ category_id: -999, limit_amount: '100' }],
+      }),
+    ).resolves.toBe(false)
+    expect(mocks.error).toHaveBeenLastCalledWith('找不到分類 ID -999')
+    vi.spyOn(offlineDb.financeBudgetMirror, 'put')
+      .mockRejectedValueOnce('disk full')
+      .mockRejectedValueOnce('disk full')
+    await expect(state.createBudget({ name: '未存入' })).resolves.toBe(false)
+    expect(mocks.error).toHaveBeenLastCalledWith('預算新增失敗')
+    await expect(
+      state.updateBudget(localIdFromClientUuid('b-1'), { name: '未存入' }),
+    ).resolves.toBe(false)
+    expect(mocks.error).toHaveBeenLastCalledWith('預算更新失敗')
+    expect((await offlineDb.financeBudgetMirror.get('b-1'))?.name).toBe('同步後預算')
+    unmount()
+  })
+
+  it('本機刪除已同步預算會標記 pending_delete 並從畫面隱藏', async () => {
+    await offlineDb.financeBudgetMirror.put(budgetMirrorRow())
+    const { state, unmount } = mountBudgets()
+    await waitUntil(() => state.list.value.length === 1)
+    await state.handleDelete(localIdFromClientUuid('b-1'))
+    expect((await offlineDb.financeBudgetMirror.get('b-1'))?.syncStatus).toBe('pending_delete')
+    await waitUntil(() => state.list.value.length === 0)
+    unmount()
+  })
+
+  it('鏡像更新明細遇未同步分類時不呼叫 API', async () => {
+    mocks.shouldUseLocalMirror.value = true
+    useSyncSettingsStore().setSyncEnabled(SystemModuleCode.FINANCE, true)
+    await offlineDb.financeBudgetMirror.put(budgetMirrorRow())
+    await offlineDb.financeCategoryMirror.update('cat-1', { serverId: null })
+    const { state, unmount } = mountBudgets()
+    await expect(
+      state.updateBudget(localIdFromClientUuid('b-1'), {
+        items: [{ category_id: localIdFromClientUuid('cat-1'), limit_amount: '100' }],
+      }),
+    ).resolves.toBe(false)
+    expect(mocks.error).toHaveBeenCalledWith('預算的分類尚未完成同步，請稍後再試')
+    expect(mocks.update).not.toHaveBeenCalled()
+    unmount()
+  })
+
+  it('鏡像新增未提供明細仍送出原 payload', async () => {
+    mocks.shouldUseLocalMirror.value = true
+    useSyncSettingsStore().setSyncEnabled(SystemModuleCode.FINANCE, true)
+    mocks.create.mockResolvedValueOnce({
+      result: true,
+      data: createFinanceBudget({ client_uuid: 'b-new', items: [] }),
+    })
+    const { state, unmount } = mountBudgets()
+    await expect(state.createBudget({ name: '總額預算' })).resolves.toBe(true)
+    expect(mocks.create).toHaveBeenCalledWith({ name: '總額預算', items: undefined })
+    expect((await offlineDb.financeBudgetMirror.get('b-new'))?.items).toEqual([])
+    unmount()
+  })
+
+  it('線上新增、更新與刪除缺少錯誤文案時使用操作 fallback', async () => {
+    useSyncSettingsStore().setSyncEnabled(SystemModuleCode.FINANCE, true)
+    mocks.create.mockResolvedValueOnce({ result: true, data: null })
+    mocks.update.mockResolvedValueOnce({ result: true, data: null })
+    mocks.delete.mockResolvedValueOnce({ result: false })
+    const { state, unmount } = mountBudgets()
+    await expect(state.createBudget(createBudgetPayload())).resolves.toBe(false)
+    await expect(state.updateBudget(5, {})).resolves.toBe(false)
+    await state.handleDelete(5)
+    expect(mocks.error.mock.calls.map((call: unknown[]) => call[0])).toEqual([
+      '預算新增失敗',
+      '預算更新失敗',
+      '刪除失敗',
+    ])
+    const error = new Error('network')
+    mocks.update.mockRejectedValueOnce(error)
+    await expect(state.updateBudget(5, { name: '更新' })).resolves.toBe(false)
+    expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(error, '預算更新失敗')
+    expect(mocks.success).not.toHaveBeenCalled()
+    unmount()
+  })
+
+  it('本機切回線上後補抓清單，後續手動查詢也使用線上來源', async () => {
+    const { state, unmount } = mountBudgets(true)
+    await waitUntil(() => !state.isLoading.value)
+    mocks.fetchData.mockClear()
+    useSyncSettingsStore().setSyncEnabled(SystemModuleCode.FINANCE, true)
+    await flushPromises()
+    expect(mocks.fetchData).toHaveBeenCalledTimes(1)
+    await state.fetchData()
+    expect(mocks.fetchData).toHaveBeenCalledTimes(2)
+    expect(state.list.value[0]?.name).toBe(createFinanceBudget().name)
     unmount()
   })
 })

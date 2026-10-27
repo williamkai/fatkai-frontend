@@ -1,9 +1,16 @@
 import 'fake-indexeddb/auto'
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AppError } from '@/core/http/errors'
 import { offlineDb } from '@/offline/storage/db'
+import type {
+  FinanceAccountMirrorRecord,
+  FinanceBudgetMirrorRecord,
+  FinanceCategoryMirrorRecord,
+  FinanceGoalMirrorRecord,
+  FinanceTransactionMirrorRecord,
+} from './types'
 import {
   closeAccount,
   createAccount,
@@ -2640,5 +2647,369 @@ describe('finance pushQueue: 批次推送逐筆隔離（單筆未預期錯誤不
 
     expect(result.networkDown).toBe(true)
     warn.mockRestore()
+  })
+})
+
+describe('finance pushQueue: 更新、刪除與關聯遺失的邊界', () => {
+  beforeEach(async () => {
+    vi.resetAllMocks()
+    await offlineDb.financeAccountMirror.clear()
+    await offlineDb.financeCategoryMirror.clear()
+    await offlineDb.financeBudgetMirror.clear()
+    await offlineDb.financeGoalMirror.clear()
+    await offlineDb.financeTransactionMirror.clear()
+  })
+
+  afterEach(async () => {
+    vi.restoreAllMocks()
+    await offlineDb.financeAccountMirror.clear()
+    await offlineDb.financeCategoryMirror.clear()
+    await offlineDb.financeBudgetMirror.clear()
+    await offlineDb.financeGoalMirror.clear()
+    await offlineDb.financeTransactionMirror.clear()
+  })
+
+  async function createQueueDrafts(): Promise<{
+    account: FinanceAccountMirrorRecord
+    category: FinanceCategoryMirrorRecord
+    budget: FinanceBudgetMirrorRecord
+    goal: FinanceGoalMirrorRecord
+    transaction: FinanceTransactionMirrorRecord
+  }> {
+    const account = await createAccount({
+      name: '日常',
+      accountType: 'bank',
+      accountNature: 'asset',
+      currency: 'TWD',
+      initialBalance: 1000,
+      note: null,
+      creditCardSettings: null,
+    })
+    await offlineDb.financeAccountMirror.update(account.clientUuid, {
+      serverId: 7,
+      syncStatus: 'synced',
+    })
+    const category = await createCategory({
+      name: '餐飲',
+      categoryType: 'expense',
+      icon: null,
+      color: null,
+      sortOrder: 0,
+      parentServerId: null,
+      parentClientUuid: null,
+    })
+    await offlineDb.financeCategoryMirror.update(category.clientUuid, {
+      serverId: 3,
+      syncStatus: 'synced',
+    })
+    const budget = await createBudget({
+      name: '日常預算',
+      periodType: 'monthly',
+      billingStartDay: 1,
+      totalLimitAmount: 1000,
+      isActive: true,
+      items: [{ categoryClientUuid: category.clientUuid, limitAmount: 500 }],
+    })
+    const goal = await createGoal({
+      name: '儲蓄',
+      targetAmount: 5000,
+      linkedAccountClientUuid: account.clientUuid,
+      targetDate: '2027-01-01',
+      note: '存款',
+    })
+    const transaction = await createTransaction({
+      accountClientUuid: account.clientUuid,
+      categoryClientUuid: category.clientUuid,
+      transactionType: 'expense',
+      amount: 20,
+      transactionAt: '2026-10-01T00:00:00Z',
+      merchant: '早餐',
+      description: '餐費',
+      note: '現金',
+      transferAccountClientUuid: null,
+    })
+    return {
+      account: { ...account, serverId: 7, syncStatus: 'synced' },
+      category: { ...category, serverId: 3, syncStatus: 'synced' },
+      budget,
+      goal,
+      transaction,
+    }
+  }
+
+  it('分類、預算、目標與交易更新成功：傳送完整更新內容並標記 synced', async () => {
+    const drafts = await createQueueDrafts()
+    const category = { ...drafts.category, syncStatus: 'pending_update' as const, color: '#123456' }
+    const budget = { ...drafts.budget, serverId: 4, syncStatus: 'pending_update' as const }
+    const goal = { ...drafts.goal, serverId: 5, syncStatus: 'pending_update' as const }
+    const transaction = {
+      ...drafts.transaction,
+      serverId: 6,
+      syncStatus: 'pending_update' as const,
+    }
+    await offlineDb.financeCategoryMirror.put(category)
+    await offlineDb.financeBudgetMirror.put(budget)
+    await offlineDb.financeGoalMirror.put(goal)
+    await offlineDb.financeTransactionMirror.put(transaction)
+    mocks.categoryUpdate.mockResolvedValueOnce({ result: true, data: { id: 3, ...RESPONSE_BASE } })
+    mocks.budgetUpdate.mockResolvedValueOnce({ result: true, data: { id: 4 } })
+    mocks.goalUpdate.mockResolvedValueOnce({ result: true, data: { id: 5 } })
+    mocks.transactionUpdate.mockResolvedValueOnce({ result: true, data: { id: 6 } })
+    await expect(pushCategoryDraft(category)).resolves.toBe('ok')
+    await expect(pushBudgetDraft(budget)).resolves.toBe('ok')
+    await expect(pushGoalDraft(goal)).resolves.toBe('ok')
+    await expect(pushTransactionDraft(transaction)).resolves.toBe('ok')
+    expect(mocks.categoryUpdate).toHaveBeenCalledWith(3, {
+      name: '餐飲',
+      icon: undefined,
+      color: '#123456',
+      sort_order: 0,
+    })
+    expect(mocks.budgetUpdate).toHaveBeenCalledWith(
+      4,
+      expect.objectContaining({
+        total_limit_amount: '1000',
+        items: [{ category_id: 3, limit_amount: '500' }],
+      }),
+    )
+    expect(mocks.goalUpdate).toHaveBeenCalledWith(
+      5,
+      expect.objectContaining({
+        target_amount: '5000',
+        linked_account_id: 7,
+        target_date: '2027-01-01',
+        note: '存款',
+        status: 'active',
+      }),
+    )
+    expect(mocks.transactionUpdate).toHaveBeenCalledWith(6, {
+      amount: '20',
+      transaction_at: '2026-10-01T00:00:00Z',
+      merchant: '早餐',
+      description: '餐費',
+      note: '現金',
+      category_id: 3,
+    })
+    expect((await offlineDb.financeCategoryMirror.get(category.clientUuid))?.syncStatus).toBe(
+      'synced',
+    )
+    expect((await offlineDb.financeBudgetMirror.get(budget.clientUuid))?.syncStatus).toBe('synced')
+    expect((await offlineDb.financeGoalMirror.get(goal.clientUuid))?.syncStatus).toBe('synced')
+    expect((await offlineDb.financeTransactionMirror.get(transaction.clientUuid))?.syncStatus).toBe(
+      'synced',
+    )
+  })
+
+  it('更新缺少伺服器 ID 時 skip，不錯送新增或更新 API', async () => {
+    const { category, budget, goal, transaction } = await createQueueDrafts()
+    await expect(
+      pushCategoryDraft({ ...category, serverId: null, syncStatus: 'pending_update' }),
+    ).resolves.toBe('skip')
+    await expect(
+      pushBudgetDraft({ ...budget, serverId: null, syncStatus: 'pending_update' }),
+    ).resolves.toBe('skip')
+    await expect(
+      pushGoalDraft({ ...goal, serverId: null, syncStatus: 'pending_update' }),
+    ).resolves.toBe('skip')
+    await expect(
+      pushTransactionDraft({ ...transaction, serverId: null, syncStatus: 'pending_update' }),
+    ).resolves.toBe('skip')
+    expect(mocks.categoryUpdate).not.toHaveBeenCalled()
+    expect(mocks.budgetUpdate).not.toHaveBeenCalled()
+    expect(mocks.goalUpdate).not.toHaveBeenCalled()
+    expect(mocks.transactionUpdate).not.toHaveBeenCalled()
+  })
+
+  it('更新回應無資料時保留 pending，不誤標為同步成功', async () => {
+    const drafts = await createQueueDrafts()
+    const account = { ...drafts.account, syncStatus: 'pending_update' as const }
+    const category = { ...drafts.category, syncStatus: 'pending_update' as const }
+    const budget = {
+      ...drafts.budget,
+      serverId: 4,
+      syncStatus: 'pending_update' as const,
+      totalLimitAmount: null,
+    }
+    const goal = { ...drafts.goal, serverId: 5, syncStatus: 'pending_update' as const }
+    const transaction = {
+      ...drafts.transaction,
+      serverId: 6,
+      syncStatus: 'pending_update' as const,
+    }
+    await offlineDb.financeAccountMirror.put(account)
+    await offlineDb.financeCategoryMirror.put(category)
+    await offlineDb.financeBudgetMirror.put(budget)
+    await offlineDb.financeGoalMirror.put(goal)
+    await offlineDb.financeTransactionMirror.put(transaction)
+    for (const mock of [
+      mocks.accountUpdate,
+      mocks.categoryUpdate,
+      mocks.budgetUpdate,
+      mocks.goalUpdate,
+      mocks.transactionUpdate,
+    ])
+      mock.mockResolvedValueOnce({ result: true, data: null })
+    await expect(pushAccountDraft(account)).resolves.toBe('skip')
+    await expect(pushCategoryDraft(category)).resolves.toBe('skip')
+    await expect(pushBudgetDraft(budget)).resolves.toBe('skip')
+    await expect(pushGoalDraft(goal)).resolves.toBe('skip')
+    await expect(pushTransactionDraft(transaction)).resolves.toBe('skip')
+    expect((await offlineDb.financeGoalMirror.get(goal.clientUuid))?.syncStatus).toBe(
+      'pending_update',
+    )
+    expect((await offlineDb.financeBudgetMirror.get(budget.clientUuid))?.syncStatus).toBe(
+      'pending_update',
+    )
+    expect(mocks.budgetUpdate).toHaveBeenCalledWith(
+      4,
+      expect.objectContaining({ total_limit_amount: null }),
+    )
+  })
+
+  it('本機已標記刪除但從未同步的紀錄直接移除，不呼叫刪除 API', async () => {
+    const { category, budget, goal, transaction } = await createQueueDrafts()
+    await expect(
+      pushCategoryDraft({ ...category, serverId: null, syncStatus: 'pending_delete' }),
+    ).resolves.toBe('ok')
+    await expect(
+      pushBudgetDraft({ ...budget, serverId: null, syncStatus: 'pending_delete' }),
+    ).resolves.toBe('ok')
+    await expect(
+      pushGoalDraft({ ...goal, serverId: null, syncStatus: 'pending_delete' }),
+    ).resolves.toBe('ok')
+    await expect(
+      pushTransactionDraft({ ...transaction, serverId: null, syncStatus: 'pending_delete' }),
+    ).resolves.toBe('ok')
+    expect(await offlineDb.financeCategoryMirror.get(category.clientUuid)).toBeUndefined()
+    expect(await offlineDb.financeBudgetMirror.get(budget.clientUuid)).toBeUndefined()
+    expect(await offlineDb.financeGoalMirror.get(goal.clientUuid)).toBeUndefined()
+    expect(await offlineDb.financeTransactionMirror.get(transaction.clientUuid)).toBeUndefined()
+    expect(mocks.categoryDelete).not.toHaveBeenCalled()
+    expect(mocks.budgetDelete).not.toHaveBeenCalled()
+    expect(mocks.goalDelete).not.toHaveBeenCalled()
+    expect(mocks.transactionDelete).not.toHaveBeenCalled()
+  })
+
+  it('已同步紀錄誤入佇列一律 skip，不產生 API mutation', async () => {
+    const { category, budget, goal, transaction } = await createQueueDrafts()
+    await expect(pushCategoryDraft({ ...category, syncStatus: 'synced' })).resolves.toBe('skip')
+    await expect(pushBudgetDraft({ ...budget, syncStatus: 'synced' })).resolves.toBe('skip')
+    await expect(pushGoalDraft({ ...goal, syncStatus: 'synced' })).resolves.toBe('skip')
+    await expect(pushTransactionDraft({ ...transaction, syncStatus: 'synced' })).resolves.toBe(
+      'skip',
+    )
+    for (const mock of [
+      mocks.categoryCreate,
+      mocks.budgetCreate,
+      mocks.goalCreate,
+      mocks.transactionCreate,
+    ])
+      expect(mock).not.toHaveBeenCalled()
+  })
+
+  it('更新時關聯分類或帳戶不存在，整筆留待重試且不送出部分 payload', async () => {
+    const { budget, goal, transaction } = await createQueueDrafts()
+    await expect(
+      pushBudgetDraft({
+        ...budget,
+        serverId: 4,
+        syncStatus: 'pending_update',
+        items: [{ categoryClientUuid: 'missing', limitAmount: 1 }],
+      }),
+    ).resolves.toBe('skip')
+    await expect(
+      pushGoalDraft({
+        ...goal,
+        serverId: 5,
+        syncStatus: 'pending_update',
+        linkedAccountClientUuid: 'missing',
+      }),
+    ).resolves.toBe('skip')
+    await expect(
+      pushTransactionDraft({
+        ...transaction,
+        serverId: 6,
+        syncStatus: 'pending_update',
+        categoryClientUuid: 'missing',
+      }),
+    ).resolves.toBe('skip')
+    await expect(
+      pushTransactionDraft({ ...transaction, categoryClientUuid: 'missing' }),
+    ).resolves.toBe('skip')
+    await expect(
+      pushTransactionDraft({ ...transaction, transferAccountClientUuid: 'missing' }),
+    ).resolves.toBe('skip')
+    expect(mocks.budgetUpdate).not.toHaveBeenCalled()
+    expect(mocks.goalUpdate).not.toHaveBeenCalled()
+    expect(mocks.transactionUpdate).not.toHaveBeenCalled()
+    expect(mocks.transactionCreate).not.toHaveBeenCalled()
+  })
+
+  it('帳戶重新啟用遇 404 標 blocked，非衝突例外原樣拋出', async () => {
+    const { account } = await createQueueDrafts()
+    const draft = {
+      ...account,
+      syncStatus: 'pending_update' as const,
+      pendingClosedAction: 'reactivate' as const,
+    }
+    await offlineDb.financeAccountMirror.put(draft)
+    mocks.accountReactivate.mockRejectedValueOnce(notFoundError('still closed'))
+    await expect(pushAccountDraft(draft)).resolves.toBe('skip')
+    expect((await offlineDb.financeAccountMirror.get(account.clientUuid))?.syncStatus).toBe(
+      'blocked',
+    )
+    const error = new Error('unexpected')
+    mocks.accountReactivate.mockRejectedValueOnce(error)
+    await expect(pushAccountDraft(draft)).rejects.toBe(error)
+    expect(mocks.accountUpdate).not.toHaveBeenCalled()
+  })
+
+  it('帳戶封存前更新遇 404 仍送封存；其他錯誤中止該筆', async () => {
+    const { account } = await createQueueDrafts()
+    const draft = {
+      ...account,
+      syncStatus: 'pending_update' as const,
+      pendingClosedAction: 'close' as const,
+    }
+    await offlineDb.financeAccountMirror.put(draft)
+    mocks.accountUpdate.mockRejectedValueOnce(notFoundError('closed elsewhere'))
+    await expect(pushAccountDraft(draft)).resolves.toBe('ok')
+    expect(
+      (await offlineDb.financeAccountMirror.get(account.clientUuid))?.pendingClosedAction,
+    ).toBe('close')
+    const error = new Error('unexpected')
+    mocks.accountUpdate.mockRejectedValueOnce(error)
+    await expect(pushAccountDraft(draft)).rejects.toBe(error)
+  })
+
+  it('同名分類合併需父層相同，清單讀取失敗保留 blocked 供使用者處理', async () => {
+    const { category } = await createQueueDrafts()
+    const draft = { ...category, serverId: null, syncStatus: 'pending_create' as const }
+    await offlineDb.financeCategoryMirror.put(draft)
+    mocks.categoryCreate.mockRejectedValue(conflictError())
+    mocks.categoryList.mockRejectedValueOnce(new Error('list unavailable'))
+    await expect(pushCategoryDraft(draft)).resolves.toBe('skip')
+    expect((await offlineDb.financeCategoryMirror.get(category.clientUuid))?.syncStatus).toBe(
+      'blocked',
+    )
+    mocks.categoryList.mockResolvedValueOnce({
+      result: true,
+      data: {
+        items: [
+          {
+            id: 88,
+            name: category.name,
+            category_type: category.categoryType,
+            is_system: false,
+            ...RESPONSE_BASE,
+          },
+        ],
+      },
+    })
+    await expect(pushCategoryDraft(draft)).resolves.toBe('ok')
+    expect(await offlineDb.financeCategoryMirror.get(category.clientUuid)).toMatchObject({
+      serverId: 88,
+      syncStatus: 'synced',
+    })
   })
 })

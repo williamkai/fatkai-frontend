@@ -3,7 +3,7 @@ import 'fake-indexeddb/auto'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { defineComponent, h, reactive, ref } from 'vue'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { offlineDb } from '@/offline/storage/db'
 import { localIdFromClientUuid } from '@/offline/storage/localId'
 import { SystemModuleCode } from '@/core/types'
@@ -13,6 +13,12 @@ import type { FinanceAccountMirrorRecord } from '../offline/types'
 import type { AccountItem } from '../types'
 import { createAccountPayload, createFinanceAccount } from '../test/fixtures'
 import { useFinanceAccounts, type UseFinanceAccountsReturn } from './useFinanceAccounts'
+
+afterEach(async () => {
+  vi.restoreAllMocks()
+  await offlineDb.financeAccountMirror.clear()
+  await offlineDb.financeGoalMirror.clear()
+})
 
 async function waitUntil(predicate: () => boolean, timeoutMs = 2000): Promise<void> {
   const start = Date.now()
@@ -50,6 +56,7 @@ const mocks = vi.hoisted(() => ({
   fetchData: vi.fn(),
   getById: vi.fn(),
   partition: vi.fn(),
+  reactivate: vi.fn(),
   showComposableApiErrorToast: vi.fn(),
   success: vi.fn(),
   update: vi.fn(),
@@ -78,6 +85,7 @@ vi.mock('../api', () => ({
     getById: mocks.getById,
     list: vi.fn(),
     partition: mocks.partition,
+    reactivate: mocks.reactivate,
     update: mocks.update,
   },
 }))
@@ -111,6 +119,7 @@ function mountFinanceAccounts(
   mocks.useBaseList.mockReturnValue({
     fetchData: mocks.fetchData,
     isLoading: ref(false),
+    loadError: ref(false),
     list: ref(accounts),
     queryParams: reactive({ page: 1, per_page: 100 }),
   })
@@ -748,6 +757,262 @@ describe('useFinanceAccounts（Local-Only 模式）', () => {
     expect(await offlineDb.financeAccountMirror.get('c-1')).toMatchObject({ isClosed: false })
     expect(await offlineDb.financeGoalMirror.get('g-1')).toBeDefined()
     vi.restoreAllMocks()
+    unmount()
+  })
+})
+
+describe('useFinanceAccounts 的信用卡、本機更新與重新啟用', () => {
+  beforeEach(async () => {
+    vi.clearAllMocks()
+    setActivePinia(createPinia())
+    mocks.shouldUseLocalMirror.value = false
+    useAuthStore().loginSuccess({
+      user: {
+        id: 1,
+        user_uuid: 'u-1',
+        username: 'demo',
+        role_name: 'user',
+        nickname: null,
+        gender: 'M',
+        active_modules: [SystemModuleCode.FINANCE],
+      },
+    } as never)
+    useSyncSettingsStore().setSyncEnabled(SystemModuleCode.FINANCE, false)
+  })
+
+  it('本機新增預設零餘額，拒絕重名並明確拒絕子帳分割', async () => {
+    const { state, unmount } = mountFinanceAccounts()
+    await expect(state.createAccount({ name: '零錢', account_type: 'cash' })).resolves.toBe(true)
+    const row = (await offlineDb.financeAccountMirror.toArray())[0]
+    expect(row).toMatchObject({
+      initialBalance: 0,
+      currentBalance: 0,
+      currency: 'TWD',
+      accountNature: 'asset',
+      note: null,
+      creditCardSettings: null,
+    })
+    await expect(state.createAccount({ name: '零錢', account_type: 'cash' })).resolves.toBe(false)
+    expect(mocks.error).toHaveBeenCalledWith('已有名稱為「零錢」的帳戶')
+    await expect(
+      state.createChildAccountWithTransfer({ parent: createFinanceAccount(), name: '子帳' }),
+    ).resolves.toBe(false)
+    expect(mocks.warning).toHaveBeenCalledWith('本機模式尚不支援子帳戶分割，請先於設定頁開啟同步')
+    expect(await offlineDb.financeAccountMirror.count()).toBe(1)
+    expect(mocks.create).not.toHaveBeenCalled()
+    expect(mocks.partition).not.toHaveBeenCalled()
+    unmount()
+  })
+
+  it.each([null, '', '50000.25'])(
+    '本機信用卡信用額度 %s 正規化後顯示，更新可保留或清除設定',
+    async (creditLimit: string | null) => {
+      const { state, unmount } = mountFinanceAccounts([], true)
+      await expect(
+        state.createAccount({
+          name: '信用卡',
+          account_type: 'credit_card',
+          account_nature: 'liability',
+          currency: 'USD',
+          note: '卡片',
+          credit_card_settings: { credit_limit: creditLimit, billing_day: 10, payment_due_day: 25 },
+        }),
+      ).resolves.toBe(true)
+      const row = (await offlineDb.financeAccountMirror.toArray())[0]
+      if (!row) throw new Error('Expected a persisted account')
+      const limit = creditLimit ? 50000.25 : null
+      expect(row).toMatchObject({
+        creditCardSettings: { creditLimit: limit, billingDay: 10, paymentDueDay: 25 },
+        accountNature: 'liability',
+        currency: 'USD',
+        note: '卡片',
+      })
+      const id = localIdFromClientUuid(row.clientUuid)
+      await waitUntil(() => state.list.value.length === 1)
+      expect(state.list.value[0]?.credit_card_settings).toMatchObject({
+        credit_limit: limit,
+        billing_day: 10,
+        payment_due_day: 25,
+        default_payment_account_id: null,
+      })
+      await expect(state.updateAccount(id, { name: '改名', note: '' })).resolves.toBe(true)
+      expect(await offlineDb.financeAccountMirror.get(row.clientUuid)).toMatchObject({
+        name: '改名',
+        note: '',
+        creditCardSettings: { creditLimit: limit },
+      })
+      await expect(
+        state.updateAccount(id, { credit_card_settings: { credit_limit: '0' } }),
+      ).resolves.toBe(true)
+      expect(
+        (await offlineDb.financeAccountMirror.get(row.clientUuid))?.creditCardSettings,
+      ).toEqual({ creditLimit: 0, billingDay: null, paymentDueDay: null })
+      await expect(state.updateAccount(id, { credit_card_settings: null })).resolves.toBe(true)
+      expect(
+        (await offlineDb.financeAccountMirror.get(row.clientUuid))?.creditCardSettings,
+      ).toBeNull()
+      expect(state.isLoading.value).toBe(false)
+      expect(state.loadError.value).toBe(false)
+      unmount()
+    },
+  )
+
+  it('信用額度非法時不新增、不覆寫現有設定', async () => {
+    await offlineDb.financeAccountMirror.put(
+      accountMirrorRow({
+        creditCardSettings: { creditLimit: 1000, billingDay: 1, paymentDueDay: 15 },
+      }),
+    )
+    const { state, unmount } = mountFinanceAccounts()
+    await expect(
+      state.createAccount({
+        name: '新卡',
+        account_type: 'credit_card',
+        credit_card_settings: { credit_limit: '1,000' },
+      }),
+    ).resolves.toBe(false)
+    await expect(
+      state.updateAccount(localIdFromClientUuid('c-1'), {
+        credit_card_settings: { credit_limit: '0.001' },
+      }),
+    ).resolves.toBe(false)
+    expect((await offlineDb.financeAccountMirror.get('c-1'))?.creditCardSettings?.creditLimit).toBe(
+      1000,
+    )
+    expect(await offlineDb.financeAccountMirror.count()).toBe(1)
+    expect(mocks.error).toHaveBeenCalledTimes(2)
+    expect(mocks.success).not.toHaveBeenCalled()
+    unmount()
+  })
+
+  it('本機找不到帳戶時更新、封存與重新啟用均回傳 false', async () => {
+    const { state, unmount } = mountFinanceAccounts()
+    await expect(state.updateAccount(-999, { name: '不存在' })).resolves.toBe(false)
+    await expect(state.closeAccount(-999)).resolves.toBe(false)
+    await expect(state.reactivateAccount(-999)).resolves.toBe(false)
+    expect(mocks.error.mock.calls).toEqual([['找不到該帳戶'], ['找不到該帳戶'], ['找不到該帳戶']])
+    expect(mocks.success).not.toHaveBeenCalled()
+    unmount()
+  })
+
+  it('本機重新啟用封存帳戶；同名衝突與非 Error 儲存失敗有錯誤回饋', async () => {
+    await offlineDb.financeAccountMirror.put(accountMirrorRow({ isClosed: true }))
+    const { state, unmount } = mountFinanceAccounts([], true)
+    const id = localIdFromClientUuid('c-1')
+    await expect(state.reactivateAccount(id)).resolves.toBe(true)
+    await waitUntil(() => state.list.value.length === 1)
+    expect(mocks.success).toHaveBeenCalledWith('帳戶已重新啟用（本機儲存，未同步）')
+    await offlineDb.financeAccountMirror.update('c-1', { isClosed: true })
+    await offlineDb.financeAccountMirror.put(accountMirrorRow({ clientUuid: 'c-2' }))
+    await expect(state.reactivateAccount(id)).resolves.toBe(false)
+    expect(mocks.error).toHaveBeenLastCalledWith('已有名稱為「同步後帳戶」的帳戶')
+    await offlineDb.financeAccountMirror.delete('c-2')
+    vi.spyOn(offlineDb.financeAccountMirror, 'update').mockRejectedValueOnce('storage failed')
+    await expect(state.reactivateAccount(id)).resolves.toBe(false)
+    expect(mocks.error).toHaveBeenLastCalledWith('帳戶重新啟用失敗')
+    expect((await offlineDb.financeAccountMirror.get('c-1'))?.isClosed).toBe(true)
+    unmount()
+  })
+
+  it.each([false, true])(
+    '重新啟用線上帳戶（鏡像=%s）成功使用正確 ID，失敗不刷新',
+    async (mirror: boolean) => {
+      mocks.shouldUseLocalMirror.value = mirror
+      useSyncSettingsStore().setSyncEnabled(SystemModuleCode.FINANCE, true)
+      await offlineDb.financeAccountMirror.put(accountMirrorRow({ isClosed: true }))
+      const { state, unmount } = mountFinanceAccounts()
+      const id = mirror ? localIdFromClientUuid('c-1') : 9
+      mocks.reactivate.mockResolvedValueOnce({
+        result: true,
+        data: createFinanceAccount({ id: 9, client_uuid: 'c-1', name: '重新啟用' }),
+      })
+      await expect(state.reactivateAccount(id)).resolves.toBe(true)
+      expect(mocks.reactivate).toHaveBeenCalledWith(9)
+      if (mirror)
+        expect(await offlineDb.financeAccountMirror.get('c-1')).toMatchObject({
+          isClosed: false,
+          name: '重新啟用',
+        })
+      else expect(mocks.fetchData).toHaveBeenCalledTimes(1)
+      mocks.fetchData.mockClear()
+      mocks.reactivate
+        .mockResolvedValueOnce({ result: false, message: '不可重啟' })
+        .mockResolvedValueOnce({ result: false })
+      await expect(state.reactivateAccount(id)).resolves.toBe(false)
+      expect(mocks.error).toHaveBeenLastCalledWith('不可重啟')
+      await expect(state.reactivateAccount(id)).resolves.toBe(false)
+      expect(mocks.error).toHaveBeenLastCalledWith('帳戶重新啟用失敗')
+      const error = new Error('network')
+      mocks.reactivate.mockRejectedValueOnce(error)
+      await expect(state.reactivateAccount(id)).resolves.toBe(false)
+      expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(error, '帳戶重新啟用失敗')
+      expect(mocks.fetchData).not.toHaveBeenCalled()
+      unmount()
+    },
+  )
+
+  it('鏡像帳戶找不到或未同步時封存、重啟不呼叫 API', async () => {
+    mocks.shouldUseLocalMirror.value = true
+    useSyncSettingsStore().setSyncEnabled(SystemModuleCode.FINANCE, true)
+    await offlineDb.financeAccountMirror.put(accountMirrorRow({ serverId: null }))
+    const { state, unmount } = mountFinanceAccounts()
+    await expect(state.closeAccount(localIdFromClientUuid('c-1'))).resolves.toBe(false)
+    await expect(state.reactivateAccount(-999)).resolves.toBe(false)
+    expect(mocks.close).not.toHaveBeenCalled()
+    expect(mocks.reactivate).not.toHaveBeenCalled()
+    unmount()
+  })
+
+  it('分割成功但父帳餘額讀取失敗不誤報建立失敗', async () => {
+    mocks.shouldUseLocalMirror.value = true
+    useSyncSettingsStore().setSyncEnabled(SystemModuleCode.FINANCE, true)
+    await offlineDb.financeAccountMirror.put(accountMirrorRow())
+    mocks.partition.mockResolvedValueOnce({ result: true })
+    const error = new Error('balance refresh failed')
+    mocks.getById.mockRejectedValueOnce(error)
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const { state, unmount } = mountFinanceAccounts()
+    await expect(
+      state.createChildAccountWithTransfer({
+        parent: createFinanceAccount({ id: localIdFromClientUuid('c-1') }),
+        name: '子帳',
+      }),
+    ).resolves.toBe(true)
+    expect(mocks.success).toHaveBeenCalledWith('子帳建立成功')
+    expect(warning).toHaveBeenCalledWith(expect.stringContaining('父帳餘額失敗'), error)
+    expect(mocks.showComposableApiErrorToast).not.toHaveBeenCalled()
+    unmount()
+  })
+
+  it('線上新增、更新、分割與封存的空文案失敗使用各自 fallback', async () => {
+    useSyncSettingsStore().setSyncEnabled(SystemModuleCode.FINANCE, true)
+    const { state, unmount } = mountFinanceAccounts()
+    mocks.create.mockResolvedValueOnce({ result: true, data: null })
+    mocks.update.mockResolvedValueOnce({ result: true, data: null })
+    mocks.partition.mockResolvedValueOnce({ result: false })
+    mocks.close.mockResolvedValueOnce({ result: false })
+    await expect(state.createAccount(createAccountPayload())).resolves.toBe(false)
+    await expect(state.updateAccount(9, {})).resolves.toBe(false)
+    await expect(
+      state.createChildAccountWithTransfer({ parent: createFinanceAccount(), name: '子帳' }),
+    ).resolves.toBe(false)
+    await expect(state.closeAccount(9)).resolves.toBe(false)
+    expect(mocks.error.mock.calls.map((call: unknown[]) => call[0])).toEqual([
+      '帳戶新增失敗',
+      '帳戶更新失敗',
+      '子帳分割失敗',
+      '結束封存失敗',
+    ])
+    const error = new Error('network')
+    mocks.partition.mockRejectedValueOnce(error)
+    mocks.close.mockRejectedValueOnce(error)
+    await state.createChildAccountWithTransfer({ parent: createFinanceAccount(), name: '子帳' })
+    await state.closeAccount(9)
+    expect(mocks.showComposableApiErrorToast.mock.calls).toEqual([
+      [error, '子帳分割失敗'],
+      [error, '結束封存失敗'],
+    ])
+    expect(mocks.success).not.toHaveBeenCalled()
     unmount()
   })
 })
