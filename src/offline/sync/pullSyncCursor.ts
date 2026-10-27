@@ -194,7 +194,8 @@ export function createPagedPullSync<TItem extends { id: number; updated_at: stri
       config.onProgress?.({ loaded, total })
 
       if (items.length < perPage) break
-      const last = items[items.length - 1]!
+      const last = items[items.length - 1]
+      if (!last) throw new SyncIncompleteError(config.metaKey)
       requestSince = last.updated_at
       afterId = last.id
     }

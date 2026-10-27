@@ -267,10 +267,11 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
   }
 
   const loadOlderMessages = async (): Promise<void> => {
-    if (!hasMoreHistory.value || isLoadingOlder.value || messages.value.length === 0) return
+    const oldest = messages.value[0]
+    if (!hasMoreHistory.value || isLoadingOlder.value || !oldest) return
     isLoadingOlder.value = true
     try {
-      const oldestId = messages.value[0]!.id
+      const oldestId = oldest.id
       const res = await chatMessageAPI.list(roomId, {
         before_id: oldestId,
         limit: CHAT_MESSAGE_PAGE_SIZE,

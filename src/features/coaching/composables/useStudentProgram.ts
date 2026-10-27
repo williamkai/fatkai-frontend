@@ -15,10 +15,13 @@ import {
 
 export const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const
 
+type ProgramDays = Record<(typeof WEEKDAYS)[number], EditableContent> &
+  Record<number, EditableContent>
+
 export interface UseStudentProgramReturn {
   program: Ref<ProgramRead | null>
   /** 每個星期（ISO，週一=1）的編輯內容；空內容代表休息 */
-  days: Ref<Record<number, EditableContent>>
+  days: Ref<ProgramDays>
   isLoading: Ref<boolean>
   isSaving: Ref<boolean>
   loadFailed: Ref<boolean>
@@ -29,18 +32,26 @@ export interface UseStudentProgramReturn {
   removeProgram: () => Promise<boolean>
 }
 
-function emptyDays(): Record<number, EditableContent> {
-  return Object.fromEntries(WEEKDAYS.map((weekday) => [weekday, emptyEditableContent()]))
+function emptyDays(): ProgramDays {
+  return {
+    1: emptyEditableContent(),
+    2: emptyEditableContent(),
+    3: emptyEditableContent(),
+    4: emptyEditableContent(),
+    5: emptyEditableContent(),
+    6: emptyEditableContent(),
+    7: emptyEditableContent(),
+  }
 }
 
-function daysFromProgram(program: ProgramRead | null): Record<number, EditableContent> {
+function daysFromProgram(program: ProgramRead | null): ProgramDays {
   const days = emptyDays()
   for (const day of program?.days ?? []) days[day.weekday] = toEditableContent(day)
   return days
 }
 
-function snapshotOf(days: Record<number, EditableContent>): string {
-  return JSON.stringify(WEEKDAYS.map((weekday) => toContentInput(days[weekday]!)))
+function snapshotOf(days: ProgramDays): string {
+  return JSON.stringify(WEEKDAYS.map((weekday) => toContentInput(days[weekday])))
 }
 
 /**
@@ -49,7 +60,7 @@ function snapshotOf(days: Record<number, EditableContent>): string {
  */
 export function useStudentProgram(relationshipId: number): UseStudentProgramReturn {
   const program = ref<ProgramRead | null>(null)
-  const days = ref<Record<number, EditableContent>>(emptyDays())
+  const days = ref<ProgramDays>(emptyDays())
   const isLoading = ref(false)
   const isSaving = ref(false)
   const loadFailed = ref(false)
@@ -88,13 +99,13 @@ export function useStudentProgram(relationshipId: number): UseStudentProgramRetu
   }
 
   const validate = (): boolean => {
-    if (WEEKDAYS.some((weekday) => hasUnavailableExercise(days.value[weekday]!))) {
+    if (WEEKDAYS.some((weekday) => hasUnavailableExercise(days.value[weekday]))) {
       ElMessage.warning('有動作已無法使用，請先移除再儲存')
       return false
     }
     if (
       program.value === null &&
-      WEEKDAYS.every((weekday) => isEmptyContent(days.value[weekday]!))
+      WEEKDAYS.every((weekday) => isEmptyContent(days.value[weekday]))
     ) {
       ElMessage.warning('請至少為一天安排內容')
       return false
@@ -103,8 +114,8 @@ export function useStudentProgram(relationshipId: number): UseStudentProgramRetu
   }
 
   const buildDays = (includeRestDays: boolean): ProgramDayInput[] =>
-    WEEKDAYS.filter((weekday) => includeRestDays || !isEmptyContent(days.value[weekday]!)).map(
-      (weekday) => ({ weekday, content: toContentInput(days.value[weekday]!) }),
+    WEEKDAYS.filter((weekday) => includeRestDays || !isEmptyContent(days.value[weekday])).map(
+      (weekday) => ({ weekday, content: toContentInput(days.value[weekday]) }),
     )
 
   const save = async (): Promise<boolean> => {

@@ -165,15 +165,28 @@ function groupToPartsProgress(rows: FlatSetRow[]): AnalyticsPartProgressSummary[
 
   for (const row of rows) {
     const partKey = row.exercisePart ?? UNCLASSIFIED_PART
-    if (!partMap.has(partKey)) partMap.set(partKey, new Map())
-    const exerciseMap = partMap.get(partKey)!
-    if (!exerciseMap.has(row.exerciseId)) exerciseMap.set(row.exerciseId, new Map())
-    const dateMap = exerciseMap.get(row.exerciseId)!
-    if (!dateMap.has(row.recordDate)) dateMap.set(row.recordDate, [])
-    dateMap.get(row.recordDate)!.push(row)
+    let exerciseMap = partMap.get(partKey)
+    if (!exerciseMap) {
+      exerciseMap = new Map()
+      partMap.set(partKey, exerciseMap)
+    }
+    let dateMap = exerciseMap.get(row.exerciseId)
+    if (!dateMap) {
+      dateMap = new Map()
+      exerciseMap.set(row.exerciseId, dateMap)
+    }
+    let dayRows = dateMap.get(row.recordDate)
+    if (!dayRows) {
+      dayRows = []
+      dateMap.set(row.recordDate, dayRows)
+    }
+    dayRows.push(row)
 
-    if (!exerciseNames.has(partKey)) exerciseNames.set(partKey, new Map())
-    const nameMap = exerciseNames.get(partKey)!
+    let nameMap = exerciseNames.get(partKey)
+    if (!nameMap) {
+      nameMap = new Map()
+      exerciseNames.set(partKey, nameMap)
+    }
     if (!nameMap.has(row.exerciseId)) nameMap.set(row.exerciseId, row.exerciseName)
   }
 

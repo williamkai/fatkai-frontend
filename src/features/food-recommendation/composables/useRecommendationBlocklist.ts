@@ -81,9 +81,10 @@ export function useRecommendationBlocklist(): UseRecommendationBlocklistReturn {
     try {
       return await confirmAndDelete(
         async () => {
+          const [foodId] = foodIds
           const response =
-            foodIds.length === 1
-              ? await recommendationBlocklistAPI.remove(foodIds[0]!)
+            foodIds.length === 1 && foodId !== undefined
+              ? await recommendationBlocklistAPI.remove(foodId)
               : await recommendationBlocklistAPI.removeMany(foodIds)
           return response.result
         },

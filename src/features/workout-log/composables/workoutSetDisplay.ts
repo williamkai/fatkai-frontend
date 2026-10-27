@@ -26,16 +26,17 @@ export function groupSetsByExercise(sets: WorkoutSetItem[]): WorkoutExerciseGrou
 
   const groups = new Map<number, WorkoutExerciseGroup>()
   for (const set of sorted) {
-    if (!groups.has(set.exercise_id)) {
-      groups.set(set.exercise_id, {
+    let group = groups.get(set.exercise_id)
+    if (!group) {
+      group = {
         exerciseId: set.exercise_id,
         name: set.exercise_name ?? '未知動作',
         part: set.exercise_part,
         imageUrl: set.exercise_image_url ?? null,
         sets: [],
-      })
+      }
+      groups.set(set.exercise_id, group)
     }
-    const group = groups.get(set.exercise_id)!
     if (!group.imageUrl && set.exercise_image_url) group.imageUrl = set.exercise_image_url
     group.sets.push(set)
   }

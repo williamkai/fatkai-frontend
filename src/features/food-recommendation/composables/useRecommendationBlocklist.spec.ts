@@ -110,6 +110,17 @@ describe('useRecommendationBlocklist', () => {
     expect(mocks.list).toHaveBeenCalledTimes(2)
   })
 
+  it.each([0, -5])('只勾選一筆 id=%i 時仍走單筆 API', async (foodId: number) => {
+    mocks.list.mockResolvedValue(page([item(foodId)]))
+    mocks.remove.mockResolvedValue({ result: true, data: true })
+    const api = await setup()
+    api.toggleSelected(foodId)
+
+    expect(await api.removeSelected()).toBe(true)
+    expect(mocks.remove).toHaveBeenCalledWith(foodId)
+    expect(mocks.removeMany).not.toHaveBeenCalled()
+  })
+
   it('批次移出一次送出所有勾選，不逐筆呼叫', async () => {
     mocks.list.mockResolvedValue(page([item(1), item(2), item(3)]))
     mocks.removeMany.mockResolvedValue({ result: true, data: { affected_count: 3 } })

@@ -104,7 +104,43 @@ describe('BudgetFormDialog', () => {
     expect(categorySelects.length).toBe(FINANCE_BUDGET_ITEMS_MAX)
   })
 
-  it('父分類與其子分類不可同時出現在預算', async () => {
+  it('未選分類與零 id 的列略過，負數本機分類 id 仍正常送出', async () => {
+    const wrapper = mountDialog()
+    budgetModel(wrapper).name = '本機預算'
+    const add = wrapper.findAll('button').find((button) => button.text().includes('新增分類'))
+    if (!add) throw new Error('Missing add budget category button')
+    for (let i = 0; i < 4; i += 1) await add.trigger('click')
+
+    const selects = wrapper
+      .findAllComponents(ElSelectStub)
+      .filter((select) => select.props('placeholder') === '選擇支出分類')
+    const inputs = wrapper
+      .findAllComponents(ElInputStub)
+      .filter((input) => input.props('placeholder') === '金額上限')
+    for (const [index, categoryId] of [null, 0, -3, -4].entries()) {
+      selects[index]?.vm.$emit('update:modelValue', categoryId)
+      inputs[index]?.vm.$emit('update:modelValue', '100')
+    }
+    await nextTick()
+    await wrapper.get('[data-test="confirm"]').trigger('click')
+
+    expect(wrapper.emitted('validation-error')).toBeUndefined()
+    expect(wrapper.emitted('submit')?.[0]).toEqual([
+      expect.objectContaining({
+        items: [
+          { category_id: -3, limit_amount: '100' },
+          { category_id: -4, limit_amount: '100' },
+        ],
+      }),
+    ])
+  })
+
+  it.each([
+    [3, 4],
+    [4, 3],
+    [3, 3],
+    [-3, -3],
+  ])('分類 %i 與 %i 重複或有父子關係時拒絕送出', async (firstId: number, secondId: number) => {
     const wrapper = mountDialog()
     budgetModel(wrapper).name = '重疊預算'
     const add = wrapper.findAll('button').find((button) => button.text().includes('新增分類'))
@@ -114,8 +150,8 @@ describe('BudgetFormDialog', () => {
     const selects = wrapper
       .findAllComponents(ElSelectStub)
       .filter((select) => select.props('placeholder') === '選擇支出分類')
-    selects[0]?.vm.$emit('update:modelValue', 3)
-    selects[1]?.vm.$emit('update:modelValue', 4)
+    selects[0]?.vm.$emit('update:modelValue', firstId)
+    selects[1]?.vm.$emit('update:modelValue', secondId)
     const inputs = wrapper
       .findAllComponents(ElInputStub)
       .filter((input) => input.props('placeholder') === '金額上限')

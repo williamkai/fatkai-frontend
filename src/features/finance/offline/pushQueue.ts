@@ -210,7 +210,7 @@ export async function pushPendingAccountClosures(): Promise<FinancePushBatch> {
   let undelivered = 0
   for (const draft of pending) {
     try {
-      await financeAccountAPI.close(draft.serverId!, {})
+      await financeAccountAPI.close(draft.serverId, {})
     } catch (error) {
       if (isServerUnreachable(error)) return { networkDown: true, undelivered }
       // 只把資料／業務或權限錯誤標成 blocked；401、429、500 等系統錯誤留待重試並中止佇列。
@@ -227,7 +227,7 @@ export async function pushPendingAccountClosures(): Promise<FinancePushBatch> {
       }
       if (!(error instanceof AppError && error.status === 404)) throw error
     }
-    await markSyncedIfUnchanged(draft, draft.serverId!)
+    await markSyncedIfUnchanged(draft, draft.serverId)
   }
   return { networkDown: false, undelivered }
 }

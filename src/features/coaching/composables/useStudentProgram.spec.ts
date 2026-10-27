@@ -92,6 +92,21 @@ describe('useStudentProgram', () => {
     unmount()
   })
 
+  it('七天各有獨立的編輯內容，修改週一不影響其他休息日且會標記未儲存', async () => {
+    mocks.get.mockRejectedValue(notFound())
+    const { state, unmount } = mountProgram()
+    await flushPromises()
+
+    expect(Object.keys(state.days.value)).toEqual(['1', '2', '3', '4', '5', '6', '7'])
+    expect(state.isDirty.value).toBe(false)
+    state.days.value[1].title = '推日'
+    expect(state.isDirty.value).toBe(true)
+    for (const weekday of [2, 3, 4, 5, 6, 7]) {
+      expect(state.days.value[weekday]).toEqual({ title: '', note: '', exercises: [] })
+    }
+    unmount()
+  })
+
   it('尚未建立且全為休息時不送出', async () => {
     mocks.get.mockRejectedValue(notFound())
     const { state, unmount } = mountProgram()

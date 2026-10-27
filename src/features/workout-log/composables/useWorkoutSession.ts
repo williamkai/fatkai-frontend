@@ -16,7 +16,12 @@ import {
 import { useExerciseCatalogSync } from '@/features/exercise-library/composables/useExerciseCatalogSync'
 import type { WorkoutDraft } from '@/features/workout-log/types'
 import type { ExerciseItem } from '@/features/exercise-library/types'
-import type { CreateWorkoutLogData, SessionExerciseItem, WorkoutLogItem } from '../types'
+import type {
+  CreateWorkoutLogData,
+  CreateWorkoutSetData,
+  SessionExerciseItem,
+  WorkoutLogItem,
+} from '../types'
 import { normalizeRpe } from '../utils/normalizeRpe'
 import { buildCoachRestNoteLines } from '../utils/coachRestNote'
 
@@ -375,7 +380,7 @@ export function useWorkoutSession(): UseWorkoutSessionReturn {
       }
     }
 
-    const allSets: CreateWorkoutLogData['sets'] = []
+    const allSets: (CreateWorkoutSetData & { weight: number })[] = []
     activeExercises.value.forEach((ex) => {
       ex.sets.forEach((s) => {
         allSets.push({
@@ -398,7 +403,7 @@ export function useWorkoutSession(): UseWorkoutSessionReturn {
       ElMessage.warning(`每組次數須為 1～${WORKOUT_REPS_MAX} 的整數`)
       return null
     }
-    if (allSets.some((s) => !Number.isFinite(s.weight) || s.weight! < 0)) {
+    if (allSets.some((s) => !Number.isFinite(s.weight) || s.weight < 0)) {
       ElMessage.warning('每組重量須為大於或等於 0 的數字')
       return null
     }

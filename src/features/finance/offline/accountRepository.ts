@@ -86,10 +86,12 @@ export async function markCreatedPendingClose(clientUuid: string, serverId: numb
 }
 
 /** 待送出 /close 的帳戶（已有伺服器 id、沒被標成 blocked） */
-export async function listPendingClosures(): Promise<FinanceAccountMirrorRecord[]> {
+export async function listPendingClosures(): Promise<
+  (FinanceAccountMirrorRecord & { serverId: number })[]
+> {
   const pending = await listPending()
   return pending.filter(
-    (record) =>
+    (record): record is FinanceAccountMirrorRecord & { serverId: number } =>
       record.pendingClosedAction === 'close' &&
       record.serverId != null &&
       record.syncStatus !== 'blocked',

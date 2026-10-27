@@ -59,6 +59,42 @@ describe('computeWorkoutDashboard', () => {
     expect(record?.total_sets).toBe(2)
   })
 
+  it('交錯部位、動作與日期時維持首次出現順序、首筆名稱，並累加同日組數', () => {
+    const dashboard = computeWorkoutDashboard(
+      [
+        session({
+          sets: [
+            set({ exerciseServerId: 3, exerciseName: '深蹲' }),
+            set({ exerciseServerId: 4, exerciseName: '划船', exercisePart: '背' }),
+            set({ exerciseServerId: 5, exerciseName: '硬舉' }),
+            set({ exerciseServerId: 3, exerciseName: '後來的名稱' }),
+          ],
+        }),
+        session({
+          clientUuid: 'session-earlier',
+          serverId: 2,
+          startTime: '2026-07-20T04:00:00Z',
+          sets: [set({ exerciseServerId: 3, exerciseName: '更早日期的名稱' })],
+        }),
+      ],
+      params(),
+    )
+
+    expect(dashboard.parts_progress.map((part) => part.part_name)).toEqual(['腿', '背'])
+    const legs = dashboard.parts_progress[0]
+    expect(legs?.exercises.map((exercise) => [exercise.exercise_id, exercise.exercise_name])).toEqual([
+      [3, '深蹲'],
+      [5, '硬舉'],
+    ])
+    expect(
+      legs?.exercises[0]?.daily_records.map((record) => [record.record_date, record.total_sets]),
+    ).toEqual([
+      ['2026-07-20', 1],
+      ['2026-07-25', 2],
+    ])
+    expect(dashboard.parts_progress[1]?.exercises[0]?.exercise_name).toBe('划船')
+  })
+
   it('TPE 曆日分組：UTC 16:00 算台北隔天，不是 UTC 當天', () => {
     const dashboard = computeWorkoutDashboard(
       [session({ startTime: '2026-07-25T16:00:00Z' })],
