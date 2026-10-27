@@ -217,4 +217,93 @@ describe('useAdminFoodImport', () => {
 
     expect(mocks.importFood).not.toHaveBeenCalled()
   })
+
+  it.each([
+    null,
+    1,
+    '"text"',
+    { vendor_code: 'family_mart', items: [null] },
+    { vendor_code: 'family_mart', items: [[]] },
+  ])('拒絕非物件檔案或陣列／null 項目：%j', async (body: unknown) => {
+    const state = useAdminFoodImport()
+    await state.loadFile(jsonFile(body))
+    expect(state.loadedFile.value).toBeNull()
+    expect(state.canApply.value).toBe(false)
+    expect(mocks.warning).toHaveBeenCalledExactlyOnceWith(
+      expect.stringMatching(/JSON 物件|items\[0\]/),
+    )
+  })
+
+  it('未選檔試跑不發 API；移除會同時清除檔案、結果與正式匯入資格', async () => {
+    const state = useAdminFoodImport()
+    await state.runDryRun()
+    expect(mocks.importFood).not.toHaveBeenCalled()
+    mocks.importFood.mockResolvedValueOnce({ result: true, data: result() })
+    await state.loadFile(jsonFile(validBody))
+    await state.runDryRun()
+    expect(state.canApply.value).toBe(true)
+    state.clearFile()
+    expect(state.loadedFile.value).toBeNull()
+    expect(state.result.value).toBeNull()
+    expect(state.canApply.value).toBe(false)
+  })
+
+  it.each([true, false])(
+    'dry_run=%s 執行中阻止重複試跑與正式匯入，完成後解除 loading',
+    async (dryRun: boolean) => {
+      const state = useAdminFoodImport()
+      await state.loadFile(jsonFile(validBody))
+      mocks.importFood.mockResolvedValueOnce({ result: true, data: result() })
+      await state.runDryRun()
+      mocks.importFood.mockClear()
+      let resolveImport!: (response: { result: boolean; data: FoodImportResult }) => void
+      mocks.importFood.mockReturnValueOnce(
+        new Promise<{ result: boolean; data: FoodImportResult }>((resolve) => {
+          resolveImport = resolve
+        }),
+      )
+      const pending = dryRun ? state.runDryRun() : state.apply()
+      expect(state.isRunning.value).toBe(true)
+      await state.runDryRun()
+      await state.apply()
+      expect(mocks.importFood).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ dry_run: dryRun }),
+      )
+      resolveImport({ result: true, data: result({ dry_run: dryRun }) })
+      await pending
+      expect(state.isRunning.value).toBe(false)
+      expect(state.result.value?.dry_run).toBe(dryRun)
+    },
+  )
+
+  it.each([
+    [{ result: false, message: '權限不足' }, '權限不足'],
+    [{ result: false }, '匯入失敗'],
+    [{ result: true, data: null }, '匯入失敗'],
+  ])('語意失敗或缺少結果只顯示一次錯誤，不取得匯入資格：%j', async (response, message) => {
+    mocks.importFood.mockResolvedValueOnce(response)
+    const state = useAdminFoodImport()
+    await state.loadFile(jsonFile(validBody))
+    await state.runDryRun()
+    expect(mocks.error).toHaveBeenCalledExactlyOnceWith(message)
+    expect(state.result.value).toBeNull()
+    expect(state.canApply.value).toBe(false)
+    expect(state.isRunning.value).toBe(false)
+    expect(mocks.success).not.toHaveBeenCalled()
+  })
+
+  it('試跑例外交給共用回饋，解除執行狀態且可重試', async () => {
+    const error = new Error('forbidden')
+    mocks.importFood
+      .mockRejectedValueOnce(error)
+      .mockResolvedValueOnce({ result: true, data: result() })
+    const state = useAdminFoodImport()
+    await state.loadFile(jsonFile(validBody))
+    await state.runDryRun()
+    expect(mocks.showComposableApiErrorToast).toHaveBeenCalledExactlyOnceWith(error, '試跑失敗')
+    expect(state.isRunning.value).toBe(false)
+    expect(mocks.error).not.toHaveBeenCalled()
+    await state.runDryRun()
+    expect(state.canApply.value).toBe(true)
+  })
 })
