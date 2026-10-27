@@ -76,7 +76,7 @@ Spec 與來源檔放在同一目錄，命名為 `<source>.spec.ts`。Fixtures �
 | Turnstile singleton failure reset／DOM cleanup／retry                                                                                                                                             | `src/features/auth/composables/loadTurnstileScript.spec.ts`                                   |
 | `useBaseList` loading、搜尋、錯誤與 stale response                                                                                                                                                | `src/composables/useBaseList.spec.ts`                                                         |
 | Food Library composable、元件與 View 主要互動                                                                                                                                                     | `src/features/food-library/**/*.spec.ts`                                                      |
-| Food Recommendation API、條件與範圍、stale response、Selection 確認與失敗保留、Preference、Blocklist | `src/features/food-recommendation/**/*.spec.ts` |
+| Food Recommendation API、條件與範圍、stale response、Selection 確認與失敗保留、Preference、Blocklist，以及推薦面板與篩選元件 | `src/features/food-recommendation/**/*.spec.ts` |
 | Finance account hierarchy utility                                                                                                                                                                 | `src/features/finance/utils/accountHierarchy.spec.ts`                                         |
 | Admin 全部 API／composable／components／views：User／Role／Module、File／Food／Exercise 圖片操作、權限審核、destructive CRUD、stale response、duplicate submit 與 accessible actions              | `src/features/admin/**/*.spec.ts`                                                             |
 | Finance API／composable／page flow／utility：CRUD、階層與日期篩選、summary/report latest-wins、privacy、封存／刪除與 mutation 防重入                                                         | `src/features/finance/{api,composables,utils}/*.spec.ts`                                      |
@@ -101,7 +101,7 @@ Spec 與來源檔放在同一目錄，命名為 `<source>.spec.ts`。Fixtures �
 | Home 模組目錄／CTA 權限、訪客與會員入口、domain notice、TOC/hash 捲動、主頁與指南文章                                                                                                    | `src/features/home/**/*.spec.ts`                                                              |
 | Onboarding Profile 五步 validation／preset／session sync／late response、Body 初值 mutation，以及三個 View 的欄位、導覽、loading 與 accessible names                                              | `src/features/onboarding/**/*.spec.ts`                                                        |
 | 應用程式入口的 Pinia persistence、auth handlers、持久 session 同步、失敗保留快取、router/mount 時序與繁中頂層 provider                                                                            | `src/main.spec.ts`、`src/App.spec.ts`                                                         |
-| Coaching 邀請、課表與匯入邏輯；首頁、學員頁與部分面板互動 | `src/features/coaching/**/*.spec.ts`，尚缺面向見 [健身指導](planning/fitness-coaching.md) |
+| Coaching 邀請、課表與匯入邏輯；首頁、學員頁、加入頁，以及學員覆寫、課表編輯／挑選、訓練紀錄等面板互動 | `src/features/coaching/**/*.spec.ts`，尚缺面向見 [健身指導](planning/fitness-coaching.md) |
 | Chat 房間、訊息、WebSocket 生命週期與 UI | `src/features/chat/**/*.spec.ts` |
 | Web Push 訂閱、取消與設定 UI | `src/features/notification/**/*.spec.ts` |
 | Date Invite 管理、訪客回覆、地點與表單 | `src/features/date-invite/**/*.spec.ts` |
