@@ -1,12 +1,26 @@
-import { flushPromises, mount } from '@vue/test-utils'
-import { defineComponent, h } from 'vue'
+import { enableAutoUnmount, flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { defineComponent, h, type PropType } from 'vue'
+import {
+  ElInput,
+  ElInputNumber,
+  ElOption,
+  ElRadioButton,
+  ElRadioGroup,
+  ElSelect,
+} from 'element-plus'
 import Schema, { type Rules } from 'async-validator'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FoodItem } from '../types'
 import { createFood } from '../test/fixtures'
 import FoodFormDialog from './FoodFormDialog.vue'
 
-const mocks = vi.hoisted(() => ({ warning: vi.fn() }))
+const mocks = vi.hoisted(() => ({ warning: vi.fn(), valid: true }))
+
+enableAutoUnmount(afterEach)
+beforeEach(() => {
+  mocks.warning.mockClear()
+  mocks.valid = true
+})
 
 vi.mock('element-plus', async (importOriginal) => ({
   ...(await importOriginal<typeof import('element-plus')>()),
@@ -32,7 +46,7 @@ const ElFormStub = defineComponent({
   props: { model: { type: Object, required: true }, rules: { type: Object, required: true } },
   setup(_, { expose, slots }) {
     expose({
-      validate: (callback: (valid: boolean) => void) => callback(true),
+      validate: (callback: (valid: boolean) => void) => callback(mocks.valid),
     })
     return () => h('form', slots.default?.())
   },
@@ -316,4 +330,271 @@ describe('FoodFormDialog：輸入契約', () => {
       wrapper.unmount()
     },
   )
+})
+
+describe('FoodFormDialog：欄位互動與生命週期', () => {
+  const FormItemSlotStub = defineComponent({
+    name: 'ElFormItem',
+    props: { label: String },
+    setup(_, { slots }) {
+      return () => h('div', slots.default?.())
+    },
+  })
+  const ImagePickStub = defineComponent({
+    name: 'BaseImagePickField',
+    props: {
+      modelValue: { type: Object as PropType<File | null>, default: null },
+      disabled: Boolean,
+    },
+    emits: ['select', 'update:modelValue'],
+    setup() {
+      return () => h('div')
+    },
+  })
+
+  function mountInteractive(
+    editData: FoodItem | null = null,
+  ): ReturnType<typeof mount<typeof FoodFormDialog>> {
+    return mount(FoodFormDialog, {
+      props: {
+        modelValue: true,
+        editData,
+        canAttachImage: true,
+        vendors: [
+          {
+            id: 1,
+            code: 'family',
+            name: '全家',
+            channel: 'convenience_store',
+            channel_label: '超商',
+            sort_order: 1,
+            is_active: true,
+          },
+        ],
+        categories: [{ id: 3, code: 'drink', name: '飲料', sort_order: 1, is_active: true }],
+        allergenOptions: [
+          { value: 'milk', label: '牛奶' },
+          { value: 'egg', label: '蛋' },
+        ],
+      },
+      global: {
+        components: { ElInput, ElInputNumber, ElSelect, ElOption, ElRadioGroup, ElRadioButton },
+        stubs: {
+          BaseFormDialog: BaseFormDialogStub,
+          BaseImagePickField: ImagePickStub,
+          ElForm: ElFormStub,
+          ElFormItem: FormItemSlotStub,
+          ElIcon: true,
+        },
+      },
+    })
+  }
+
+  function item(
+    wrapper: ReturnType<typeof mountInteractive>,
+    label: string,
+  ): VueWrapper<InstanceType<typeof FormItemSlotStub>> {
+    const field = wrapper
+      .findAllComponents(FormItemSlotStub)
+      .find((node) => node.props('label') === label)
+    if (!field) throw new Error(`Missing field: ${label}`)
+    return field
+  }
+
+  async function submit(wrapper: ReturnType<typeof mountInteractive>): Promise<void> {
+    wrapper.getComponent(BaseFormDialogStub).vm.$emit('confirm')
+    await flushPromises()
+  }
+
+  it('基本、份量與進階營養欄位更新後，以完整資料與過敏原送出', async () => {
+    const wrapper = mountInteractive()
+    for (const [label, value] of [
+      ['食物名稱', '豆漿'],
+      ['品牌 (選填)', '測試品牌'],
+      ['描述 (選填)', '無糖'],
+      ['單位', 'ml'],
+    ]) {
+      item(wrapper, label!).getComponent(ElInput).vm.$emit('update:modelValue', value)
+    }
+    for (const [label, value] of [
+      ['數量', 250],
+      ['包裝含份數', 2],
+      ['熱量 (Calories)', 120],
+      ['蛋白質 (P)', 10],
+      ['脂肪 (F)', 4],
+      ['碳水 (C)', 11],
+      ['糖 (Sugar)', 2],
+      ['膳食纖維 (Fiber)', 3],
+      ['鈉 (Sodium - mg)', 50],
+      ['咖啡因 (mg / 每份)', 5],
+      ['飽和脂肪', 1],
+      ['反式脂肪', 0],
+    ] as const) {
+      item(wrapper, label).getComponent(ElInputNumber).vm.$emit('update:modelValue', value)
+    }
+    item(wrapper, '廠商 (選填，可多選)').getComponent(ElSelect).vm.$emit('update:modelValue', [1])
+    item(wrapper, '分類 (選填)').getComponent(ElSelect).vm.$emit('update:modelValue', 3)
+    await wrapper.get('button[aria-controls]').trigger('click')
+    item(wrapper, '過敏原').getComponent(ElRadioGroup).vm.$emit('update:modelValue', 'listed')
+    await flushPromises()
+    const allergenSelect = item(wrapper, '過敏原').getComponent(ElSelect)
+    expect(
+      allergenSelect.findAllComponents(ElOption).map((option) => option.props('label')),
+    ).toEqual(['牛奶', '蛋'])
+    allergenSelect.vm.$emit('update:modelValue', ['milk', 'egg'])
+    await submit(wrapper)
+
+    expect(wrapper.emitted('submit')).toEqual([
+      [
+        {
+          name: '豆漿',
+          brand: '測試品牌',
+          description: '無糖',
+          serving_amount: 250,
+          serving_unit: 'ml',
+          total_servings: 2,
+          calories: 120,
+          protein: 10,
+          fat: 4,
+          carbohydrates: 11,
+          sugar: 2,
+          fiber: 3,
+          sodium: 50,
+          caffeine: 5,
+          saturated_fat: 1,
+          trans_fat: 0,
+          vendor_ids: [1],
+          category_id: 3,
+          allergens: ['milk', 'egg'],
+        },
+        null,
+      ],
+    ])
+  })
+
+  it('編輯保留已停用的廠商和分類選項，使用者能取消，已啟用項目不重複', async () => {
+    const wrapper = mountInteractive(
+      createFood({
+        vendors: [
+          { id: 1, name: '全家' },
+          { id: 9, name: '舊廠商' },
+        ],
+        category_id: 8,
+        category_name: '舊分類',
+      }),
+    )
+    const vendor = item(wrapper, '廠商 (選填，可多選)').getComponent(ElSelect)
+    const category = item(wrapper, '分類 (選填)').getComponent(ElSelect)
+    expect(vendor.props('modelValue')).toEqual([1, 9])
+    expect(vendor.props('multipleLimit')).toBe(10)
+    expect(vendor.findAllComponents(ElOption).map((option) => option.props('label'))).toEqual([
+      '全家',
+      '舊廠商（已停用）',
+    ])
+    expect(category.findAllComponents(ElOption).map((option) => option.props('label'))).toEqual([
+      '飲料',
+      '舊分類（已停用）',
+    ])
+    vendor.vm.$emit('update:modelValue', [1])
+    category.vm.$emit('update:modelValue', null)
+    await submit(wrapper)
+    expect(wrapper.emitted('submit')?.[0]?.[0]).toMatchObject({
+      vendor_ids: [1],
+      category_id: null,
+    })
+
+    await wrapper.setProps({ editData: createFood({ category_id: 3, category_name: '飲料' }) })
+    expect(category.findAllComponents(ElOption).map((option) => option.props('label'))).toEqual([
+      '飲料',
+    ])
+    await wrapper.setProps({ editData: createFood({ category_id: 8, category_name: null }) })
+    expect(category.findAllComponents(ElOption).map((option) => option.props('label'))).toEqual([
+      '飲料',
+      '（已停用）',
+    ])
+  })
+
+  it('新增關閉後清空表單、圖片及進階狀態；送出的快照不受後續輸入影響', async () => {
+    const wrapper = mountInteractive()
+    const file = new File(['x'], 'food.png', { type: 'image/png' })
+    item(wrapper, '食物名稱').getComponent(ElInput).vm.$emit('update:modelValue', '豆漿')
+    wrapper.getComponent(ImagePickStub).vm.$emit('select', file)
+    item(wrapper, '廠商 (選填，可多選)').getComponent(ElSelect).vm.$emit('update:modelValue', [1])
+    await wrapper.get('button[aria-controls]').trigger('click')
+    await submit(wrapper)
+    const snapshot = wrapper.emitted('submit')?.[0]
+    expect(snapshot?.[1]).toBe(file)
+    wrapper.getComponent(BaseFormDialogStub).vm.$emit('update:modelValue', false)
+    wrapper.getComponent(BaseFormDialogStub).vm.$emit('close')
+    await flushPromises()
+
+    expect(wrapper.emitted('update:modelValue')).toEqual([[false]])
+    expect(item(wrapper, '食物名稱').getComponent(ElInput).props('modelValue')).toBe('')
+    expect(wrapper.getComponent(ImagePickStub).props('modelValue')).toBeNull()
+    expect(wrapper.get('button[aria-controls]').attributes('aria-expanded')).toBe('false')
+    await submit(wrapper)
+    expect(wrapper.emitted('submit')?.[1]).toEqual([
+      expect.objectContaining({
+        name: '',
+        serving_amount: 1,
+        serving_unit: '份',
+        total_servings: 1,
+        calories: 0,
+        protein: 0,
+        fat: 0,
+        carbohydrates: 0,
+        vendor_ids: [],
+        category_id: null,
+        allergens: null,
+      }),
+      null,
+    ])
+    expect(snapshot?.[0]).toMatchObject({ name: '豆漿', vendor_ids: [1] })
+  })
+
+  it('編輯關閉保留內容；切回新增時重設資料與過敏原', async () => {
+    const wrapper = mountInteractive(createFood({ name: '鮭魚', allergens: ['milk'], sodium: 10 }))
+    wrapper.getComponent(BaseFormDialogStub).vm.$emit('close')
+    await flushPromises()
+    expect(item(wrapper, '食物名稱').getComponent(ElInput).props('modelValue')).toBe('鮭魚')
+
+    await wrapper.setProps({ editData: null })
+    expect(item(wrapper, '食物名稱').getComponent(ElInput).props('modelValue')).toBe('')
+    expect(item(wrapper, '過敏原').getComponent(ElRadioGroup).props('modelValue')).toBe('unknown')
+    expect(wrapper.findComponent(ImagePickStub).exists()).toBe(true)
+    await submit(wrapper)
+    expect(wrapper.emitted('submit')?.[0]?.[0]).toMatchObject({ allergens: null, sodium: null })
+  })
+
+  it('圖片清除與權限撤回後送 null；錯誤格式保留先前合法圖片且只有一次警告', async () => {
+    const wrapper = mountInteractive()
+    const file = new File(['x'], 'food.png', { type: 'image/png' })
+    wrapper.getComponent(ImagePickStub).vm.$emit('select', file)
+    wrapper
+      .getComponent(ImagePickStub)
+      .vm.$emit('select', new File(['x'], 'bad.bmp', { type: 'image/bmp' }))
+    await submit(wrapper)
+    expect(mocks.warning).toHaveBeenCalledTimes(1)
+    expect(wrapper.emitted('submit')?.[0]?.[1]).toBe(file)
+    wrapper.getComponent(ImagePickStub).vm.$emit('update:modelValue', null)
+    await submit(wrapper)
+    expect(wrapper.emitted('submit')?.[1]?.[1]).toBeNull()
+    wrapper.getComponent(ImagePickStub).vm.$emit('select', file)
+    await wrapper.setProps({ canAttachImage: false })
+    await submit(wrapper)
+    expect(wrapper.findComponent(ImagePickStub).exists()).toBe(false)
+    expect(wrapper.emitted('submit')?.[2]?.[1]).toBeNull()
+  })
+
+  it('驗證不通過不 emit；修正後才允許送出', async () => {
+    const wrapper = mountInteractive()
+    mocks.valid = false
+    await submit(wrapper)
+    expect(wrapper.emitted('submit')).toBeUndefined()
+    mocks.valid = true
+    item(wrapper, '食物名稱').getComponent(ElInput).vm.$emit('update:modelValue', '合法食物')
+    await submit(wrapper)
+    expect(wrapper.emitted('submit')).toHaveLength(1)
+    expect(wrapper.emitted('submit')?.[0]?.[0]).toMatchObject({ name: '合法食物' })
+  })
 })

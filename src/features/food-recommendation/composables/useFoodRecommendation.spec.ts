@@ -1,15 +1,21 @@
-import { flushPromises, mount } from '@vue/test-utils'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, nextTick, reactive, ref } from 'vue'
+import { defineComponent, nextTick, reactive, ref, type Ref } from 'vue'
 import { AppError } from '@/core/http/errors'
+import type { ApiResponse } from '@/core/types'
+import { createDietDashboard } from '@/features/diet-log/test/fixtures'
+import type { DailyDietDashboard } from '@/features/diet-log/types'
 import {
   DEFAULT_RECOMMENDATION_REQUEST,
   RATE_LIMIT_COOLDOWN_SECONDS,
   SLOW_SEARCH_HINT_MS,
 } from '../constants'
 import type { FoodRecommendationPreferences } from '@/features/user/types'
+import type { FoodRecommendationResult } from '../types'
 import { makeCard, makeResult } from '../test/fixtures'
-import { useFoodRecommendation } from './useFoodRecommendation'
+import { useFoodRecommendation, type UseFoodRecommendationReturn } from './useFoodRecommendation'
+
+enableAutoUnmount(afterEach)
 
 const mocks = vi.hoisted(() => ({
   recommend: vi.fn(),
@@ -276,6 +282,101 @@ describe('useFoodRecommendation', () => {
     })
   })
 
+  describe('reactive dashboard 與同步條件版本', () => {
+    function mountReactive(): {
+      dashboard: Ref<DailyDietDashboard | null>
+      rec: UseFoodRecommendationReturn
+    } {
+      const dashboard = ref<DailyDietDashboard | null>(createDietDashboard())
+      let rec: UseFoodRecommendationReturn | null = null
+      mount(
+        defineComponent({
+          setup() {
+            rec = useFoodRecommendation({
+              dashboard,
+              mealType: ref('lunch' as const),
+              recordDate: ref('2026-07-25'),
+              createBatchLog: mocks.createBatchLog,
+              onSaved: mocks.onSaved,
+            })
+            return () => null
+          },
+        }),
+      )
+      if (!rec) throw new Error('Recommendation composable was not created')
+      return { dashboard, rec }
+    }
+
+    it('dashboard 巢狀剩餘量更新時只預填未手改項目；切換模式後恢復自動預填', async () => {
+      const { dashboard, rec } = mountReactive()
+      await flushPromises()
+      rec.setRangeBound('calories', 'min', 555)
+      const comparison = dashboard.value!.nutrition_target_comparison!
+      comparison.calories.remaining = 900
+      comparison.protein.remaining = 30
+      comparison.fat.remaining = 0
+      await nextTick()
+
+      expect(rec.rangeInputs.value.calories).toEqual({ mode: 'target', min: 555, max: 1680 })
+      expect(rec.rangeInputs.value.protein).toEqual({ mode: 'target', min: 25, max: 50 })
+      expect(rec.rangeInputs.value.fat).toEqual({ mode: 'cap', min: null, max: 0 })
+      expect(rec.depletedNutrients.value.fat).toBe(true)
+      rec.setRangeMode('calories', 'cap')
+      expect(rec.rangeInputs.value.calories).toEqual({ mode: 'cap', min: null, max: 900 })
+      comparison.calories.remaining = 800
+      await nextTick()
+      expect(rec.rangeInputs.value.calories.max).toBe(800)
+
+      dashboard.value = null
+      await nextTick()
+      expect(rec.rangeInputs.value.calories).toEqual({ mode: 'cap', min: null, max: null })
+      expect(rec.depletedNutrients.value.fat).toBe(false)
+    })
+
+    it('直接改動巢狀篩選會同步清空歷史，立刻搜尋的新結果仍可保存', async () => {
+      const { rec } = mountReactive()
+      await flushPromises()
+      mocks.recommend.mockResolvedValueOnce({ result: true, data: makeResult({ seed: 1 }) })
+      await rec.search()
+      expect(rec.canShuffle.value).toBe(true)
+      rec.filterSelection.value.excludeAllergens.push('milk')
+      expect(rec.canShuffle.value).toBe(false)
+      expect(rec.historyPosition.value).toEqual({ current: 0, total: 0 })
+
+      mocks.recommend.mockResolvedValueOnce({ result: true, data: makeResult({ seed: 2 }) })
+      await rec.search()
+      expect(mocks.recommend.mock.lastCall?.[0].filters).toEqual({ exclude_allergens: ['milk'] })
+      expect(rec.result.value?.seed).toBe(2)
+      expect(rec.historyPosition.value).toEqual({ current: 1, total: 1 })
+    })
+
+    it('請求期間直接更改範圍的巢狀值，丟棄舊回應但仍允許用新條件重試', async () => {
+      const { rec } = mountReactive()
+      await flushPromises()
+      let resolve: (response: ApiResponse<FoodRecommendationResult>) => void = () => undefined
+      mocks.recommend.mockReturnValueOnce(
+        new Promise<ApiResponse<FoodRecommendationResult>>((done) => {
+          resolve = done
+        }),
+      )
+      const pending = rec.search()
+      rec.rangeInputs.value.calories.min = 100
+      resolve({ result: true, data: makeResult({ seed: 1 }) })
+      await pending
+      expect(rec.result.value).toBeNull()
+      expect(rec.isLoading.value).toBe(false)
+      expect(rec.historyPosition.value).toEqual({ current: 0, total: 0 })
+
+      mocks.recommend.mockResolvedValueOnce({ result: true, data: makeResult({ seed: 2 }) })
+      await rec.search()
+      expect(mocks.recommend.mock.lastCall?.[0].nutrient_ranges.calories).toEqual({
+        min: 100,
+        max: 1680,
+      })
+      expect(rec.result.value?.seed).toBe(2)
+    })
+  })
+
   describe('搭配方式', () => {
     const fullCategories = [
       'main_meal',
@@ -311,6 +412,13 @@ describe('useFoodRecommendation', () => {
       toggleTemplate('staple_side_beverage', true)
       expect(selectedTemplateKeys.value).toHaveLength(3)
       expect(isTemplateLimitReached.value).toBe(true)
+
+      toggleTemplate('single', true)
+      expect(selectedTemplateKeys.value).toEqual([
+        'single',
+        'staple_beverage',
+        'staple_side_beverage',
+      ])
 
       toggleTemplate('single', false)
       expect(isTemplateLimitReached.value).toBe(false)
