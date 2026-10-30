@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { formatDateLocal, toTpeCalendarDateYmd } from '@/core/utils/date'
-import { TIME_PERIOD_OPTIONS } from '../constants'
+import { MAX_SELECTED_TIME_SLOTS, TIME_PERIOD_OPTIONS } from '../constants'
 import type { DateInviteTimePeriod, TimeSlot } from '../types'
 
 const props = defineProps<{
@@ -25,7 +25,12 @@ function disabledDate(date: Date): boolean {
 }
 
 function handleDatesChange(dates: string[] | null): void {
-  const next = dates ?? []
+  let next = dates ?? []
+  // 後端 selected_time_slots 最多 10 筆；超過就留住前面已選的並提示，避免送出時才被 422 拒絕
+  if (next.length > MAX_SELECTED_TIME_SLOTS) {
+    next = next.slice(0, MAX_SELECTED_TIME_SLOTS)
+    ElMessage.warning(`最多只能選 ${MAX_SELECTED_TIME_SLOTS} 個日期`)
+  }
   const updated: TimeSlot[] = next.map((date) => {
     const existing = props.modelValue.find((slot) => slot.date === date)
     return existing ?? { date, period: 'full_day' }

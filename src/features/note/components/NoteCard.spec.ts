@@ -78,6 +78,19 @@ describe('NoteCard', () => {
     expect(link.attributes('aria-label')).toBe('查看筆記：鍵盤筆記')
   })
 
+  it('更新日期以台北曆日顯示（UTC 16:00 已是台北隔天）', () => {
+    const wrapper = mount(NoteCard, {
+      props: {
+        note: createNoteListRead({ updated_at: '2026-07-25T16:30:00Z' }),
+        to: { name: 'NoteDetail', params: { id: 1 } },
+        showDelete: false,
+      },
+      global: { stubs: { RouterLink: RouterLinkStub, BaseCard: BaseCardStub } },
+    })
+
+    expect(wrapper.text()).toContain('2026-07-26')
+  })
+
   it('刪除按鈕不在連結內（連結內含互動元素不合法），與連結同層', () => {
     const wrapper = mountCard()
 

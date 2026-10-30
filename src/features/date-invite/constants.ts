@@ -6,6 +6,9 @@ import type {
   DateInviteTimePeriod,
 } from './types'
 
+/** 後端 `selected_time_slots` 的 max_length */
+export const MAX_SELECTED_TIME_SLOTS = 10
+
 export const DATE_INVITE_STATUS_LABEL: Record<DateInviteStatus, string> = {
   open: '收集回覆中',
   finalized: '已定案',

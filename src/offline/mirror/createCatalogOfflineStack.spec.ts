@@ -655,6 +655,28 @@ describe('createCatalogOfflineStack', () => {
       expect(mocks.create).toHaveBeenCalledTimes(1)
     })
 
+    it('pushAllPending 把 conflict 計入 undelivered，仍繼續推送其餘草稿', async () => {
+      const stack = buildStack()
+      const first = await stack.createOfflineRecord({ ...INPUT, name: 'A' })
+      const second = await stack.createOfflineRecord({ ...INPUT, name: 'B' })
+      mocks.create.mockImplementation((payload: { name: string }) =>
+        payload.name === 'A'
+          ? Promise.reject(
+              new AppError({ message: '衝突', code: 'CONFLICT', status: 409, handled: true }),
+            )
+          : Promise.resolve({
+              result: true,
+              data: { id: 9, is_public: true, parent_id: null, updated_at: '2026-03-05T00:00:00Z' },
+            }),
+      )
+
+      const result = await stack.pushAllPending()
+
+      expect(result).toEqual({ networkDown: false, undelivered: 1 })
+      expect((await offlineDb.foodCatalogMirror.get(first.clientUuid))?.syncStatus).toBe('conflict')
+      expect((await offlineDb.foodCatalogMirror.get(second.clientUuid))?.syncStatus).toBe('synced')
+    })
+
     it('pushAllPending 遇到斷線就整批中止，其餘留給下次重試', async () => {
       const stack = buildStack()
       const first = await stack.createOfflineRecord({ ...INPUT, name: 'A' })
@@ -663,8 +685,9 @@ describe('createCatalogOfflineStack', () => {
         new AppError({ message: '斷線', code: 'NETWORK', status: 0, handled: true }),
       )
 
-      await stack.pushAllPending()
+      const result = await stack.pushAllPending()
 
+      expect(result.networkDown).toBe(true)
       expect(mocks.create).toHaveBeenCalledTimes(1)
       expect((await offlineDb.foodCatalogMirror.get(first.clientUuid))?.syncStatus).toBe(
         'pending_create',

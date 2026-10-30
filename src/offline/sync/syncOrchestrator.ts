@@ -21,6 +21,13 @@ import { syncStatusAPI, type SyncStatusItem } from '@/offline/sync/syncStatusApi
 import { isPwaStandaloneNow } from '@/core/device/useIsPwaStandalone'
 import { isServerUnreachable } from '@/core/http/errors'
 
+/** 各模組批次 push 的統一結果契約：networkDown＝曾連不上伺服器而中止；undelivered＝本輪結束仍未
+ *  送達（skip／blocked／conflict／單筆錯誤維持 pending）的草稿筆數，orchestrator 據此避免誤報同步完成。 */
+export interface PushBatchResult {
+  networkDown: boolean
+  undelivered: number
+}
+
 export interface ModuleSyncSub {
   /** 本機 sync_meta 游標鍵 */
   metaKey: string
@@ -258,10 +265,26 @@ export function checkAndSyncAllModules(
   return queuedRerun
 }
 
+/** 非 PWA 分頁沒有模組要同步，但推薦等線上功能仍可能把全域 availability 標成不可用；恢復計時器與
+ *  online 事件都只會走到這裡，所以不可用時用輕量 checkpoint API 探測：打得通就標回可用，連不上則維持
+ *  不可用（計時器會再試）。可用時不打任何請求，也不跑模組同步。 */
+async function probeNonPwaAvailability(): Promise<CheckAndSyncResult> {
+  const availabilityStore = useServerAvailabilityStore()
+  if (availabilityStore.isServerAvailable) return skippedResult()
+  try {
+    await syncStatusAPI.getStatus()
+  } catch (error) {
+    if (!isServerUnreachable(error)) throw error
+    return { status: 'unreachable', undelivered: 0, failedModules: [] }
+  }
+  availabilityStore.markServerAvailable()
+  return skippedResult()
+}
+
 async function runCheckAndSyncAllModules(): Promise<CheckAndSyncResult> {
   const authStore = useAuthStore()
   if (!authStore.isLoggedIn) return skippedResult()
-  if (!isPwaStandaloneNow() && !hasPwaIndependentModule()) return skippedResult()
+  if (!isPwaStandaloneNow() && !hasPwaIndependentModule()) return probeNonPwaAvailability()
 
   let res: Awaited<ReturnType<typeof syncStatusAPI.getStatus>>
   try {

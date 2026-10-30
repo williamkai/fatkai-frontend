@@ -322,6 +322,8 @@ class RequestHttp {
       code: error.response?.data?.code || 'UNKNOWN',
       status: error.response?.status || 0,
       handled,
+      // 後端錯誤回應可能附帶 data（例如匯入預檢失敗的逐筆報告），保留給呼叫端顯示
+      data: error.response?.data?.data,
     })
   }
 

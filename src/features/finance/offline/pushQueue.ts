@@ -271,7 +271,7 @@ export async function pushCategoryDraft(
       if (draft.serverId == null) return 'skip'
       const res = await financeCategoryAPI.update(draft.serverId, {
         name: draft.name,
-        icon: draft.icon ?? undefined,
+        icon: draft.icon,
         color: draft.color === null ? null : (draft.color ?? undefined),
         sort_order: draft.sortOrder,
       })

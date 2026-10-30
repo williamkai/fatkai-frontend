@@ -1192,6 +1192,10 @@ describe('etaDurationWeeks／displayEtaWeeks／etaDate', () => {
     expect(etaDate('2026-07-01', 1.01)).toBe(addDaysToYmdTest('2026-07-01', 8)) // 7.07 天 ceil 為 8
     expect(etaDate('2026-07-01', null)).toBeNull()
   })
+
+  it('etaDate 先去浮點雜訊再進位：29/7 週 ×7 浮點為 29.000000000000004，仍應是剛好 29 天', () => {
+    expect(etaDate('2026-07-01', 29 / 7)).toBe(addDaysToYmdTest('2026-07-01', 29))
+  })
 })
 
 describe('buildEta', () => {
@@ -1248,6 +1252,16 @@ describe('buildRates', () => {
     const [rateWeight, rateEnergy] = buildRates(weight, -2)
     expect(rateWeight).toBe(-1)
     expect(rateEnergy).toBe(-1)
+  })
+
+  it('速率去浮點雜訊：0.1kg／1 天 ×7 浮點為 0.7000000000000001，應為 0.7', () => {
+    const weight = {
+      ...summarizeWeightFixture(),
+      measured_change_kg: 0.1,
+      measured_span_days: 1,
+      full_span_days: 1,
+    }
+    expect(buildRates(weight, 0.1)).toEqual([0.7, 0.7])
   })
 })
 

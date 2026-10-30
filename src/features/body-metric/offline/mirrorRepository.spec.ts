@@ -102,6 +102,25 @@ describe('mirrorRepository', () => {
     expect(updated?.calorieOffset).toBe(0)
   })
 
+  it('updateDraft 以該列自己的 calorieOffset 快照重算 targetCalories，不用目前 profile 的 offset', async () => {
+    await upsertFromServer(serverRow({ clientUuid: 'c-1', goalType: 'maintain', calorieOffset: 0 }))
+
+    const updated = await updateDraft('c-1', INPUT, PROFILE) // PROFILE.calorieOffset = -500
+
+    expect(updated?.calorieOffset).toBe(0)
+    expect(updated?.targetCalories).toBe(Math.round(updated?.tdee ?? 0))
+  })
+
+  it('updateDraft 列上沒有 calorieOffset 快照時退回目前 profile', async () => {
+    await upsertFromServer(serverRow({ clientUuid: 'c-2', goalType: null, calorieOffset: null }))
+
+    const updated = await updateDraft('c-2', INPUT, PROFILE)
+
+    expect(updated?.targetCalories).toBe(
+      Math.max(Math.round((updated?.tdee ?? 0) - 500), updated?.bmr ?? 0),
+    )
+  })
+
   it('deleteDraft 對從未同步的草稿直接刪除', async () => {
     const draft = await createDraft(INPUT, PROFILE)
 

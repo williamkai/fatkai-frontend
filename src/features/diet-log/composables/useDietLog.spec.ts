@@ -1061,7 +1061,7 @@ describe('useDietLog（本機優先分支：shouldUseLocalMirror = true）', () 
     unmount()
   })
 
-  it('updateLog 依 serverId 索引或 clientUuid 主鍵查食物並重算營養', async () => {
+  it('updateLog 即使食物鏡像仍在，也以既有快照比例縮放而非用食物目前營養素重算（對齊後端）', async () => {
     const serverFood = foodMirrorRow({
       clientUuid: 'food-server',
       serverId: 7,
@@ -1082,12 +1082,16 @@ describe('useDietLog（本機優先分支：shouldUseLocalMirror = true）', () 
         serverId: 10,
         foodServerId: 7,
         foodClientUuid: null,
+        loggedCalories: 150,
+        loggedProtein: 15,
       }),
       mirrorRow({
         clientUuid: 'log-local-food',
         serverId: 11,
         foodServerId: null,
         foodClientUuid: 'food-local',
+        loggedCalories: 150,
+        loggedProtein: 15,
       }),
     ])
     const { state, unmount } = mountDietLog()
@@ -1098,18 +1102,37 @@ describe('useDietLog（本機優先分支：shouldUseLocalMirror = true）', () 
     await state.updateLog(10, { serving_count: 2 })
     await state.updateLog(11, { serving_count: 3 })
 
-    expect(mocks.listOfflineByServerIds).toHaveBeenCalledWith([7])
-    expect(mocks.getFoodByClientUuid).toHaveBeenCalledWith('food-local')
-    expect(mocks.listOffline).not.toHaveBeenCalled()
+    // 食物目前是 200／100 kcal，但紀錄快照是 150 kcal：結果必須是快照 ×2、×3
     expect(mocks.updateOffline).toHaveBeenNthCalledWith(
       1,
       'log-server-food',
-      expect.objectContaining({ servingCount: 2, loggedCalories: 400, loggedProtein: 40 }),
+      expect.objectContaining({ servingCount: 2, loggedCalories: 300, loggedProtein: 30 }),
     )
     expect(mocks.updateOffline).toHaveBeenNthCalledWith(
       2,
       'log-local-food',
-      expect.objectContaining({ servingCount: 3, loggedCalories: 300, loggedProtein: 30 }),
+      expect.objectContaining({ servingCount: 3, loggedCalories: 450, loggedProtein: 45 }),
+    )
+    unmount()
+  })
+
+  it('updateLog 舊份數為 0 無法縮放快照時，退回以食物目前營養素計算', async () => {
+    mocks.listOfflineByServerIds.mockResolvedValue([
+      foodMirrorRow({ serverId: 3, calories: 200, protein: 20 }),
+    ])
+    await offlineDb.dietLogMirror.put(
+      mirrorRow({ clientUuid: 'log-zero', serverId: 12, servingCount: 0 }),
+    )
+    const { state, unmount } = mountDietLog()
+    await waitUntil(
+      () => state.dashboard.value !== null && state.dashboard.value.meal_groups.length > 0,
+    )
+
+    await state.updateLog(12, { serving_count: 2 })
+
+    expect(mocks.updateOffline).toHaveBeenCalledWith(
+      'log-zero',
+      expect.objectContaining({ servingCount: 2, loggedCalories: 400, loggedProtein: 40 }),
     )
     unmount()
   })

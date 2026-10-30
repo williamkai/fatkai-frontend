@@ -19,7 +19,8 @@ const routes: RouteRecordRaw[] = [
     meta: {
       title: '新增推薦黑名單',
       requiresAuth: true,
-      requiredModule: SystemModuleCode.FOOD_RECOMMENDATION,
+      // 搜尋食物走 FOOD_LIB 守衛的 /food-items，缺模組時在路由層擋下而不是進頁後搜尋才 403
+      requiredModulesAll: [SystemModuleCode.FOOD_RECOMMENDATION, SystemModuleCode.FOOD_LIB],
     },
   },
 ]

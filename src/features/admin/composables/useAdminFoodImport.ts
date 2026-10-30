@@ -6,7 +6,7 @@
  */
 import type { ComputedRef, Ref } from 'vue'
 
-import { isServerUnreachable } from '@/core/http/errors'
+import { AppError, isServerUnreachable } from '@/core/http/errors'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 
 import { adminFoodImportAPI } from '../api'
@@ -35,6 +35,17 @@ export interface UseAdminFoodImportReturn {
   clearFile: () => void
   runDryRun: () => Promise<void>
   apply: () => Promise<void>
+}
+
+/** 失敗的 400 回應會在 `data` 帶完整 FoodImportResult；辨認出來才採用，避免誤吃其他錯誤的 data */
+function extractFailureReport(error: unknown): FoodImportResult | null {
+  if (!(error instanceof AppError) || typeof error.data !== 'object' || error.data === null) {
+    return null
+  }
+  const data = error.data as Partial<FoodImportResult>
+  return typeof data.failed === 'number' && Array.isArray(data.items)
+    ? (data as FoodImportResult)
+    : null
 }
 
 function parseImportFile(text: string): Omit<LoadedImportFile, 'fileName'> | string {
@@ -146,6 +157,12 @@ export function useAdminFoodImport(): UseAdminFoodImportReturn {
         ElMessage.success('匯入完成')
       }
     } catch (error: unknown) {
+      // 後端失敗時把逐筆報告放在錯誤 data，顯示出來讓 Admin 知道哪幾筆有問題
+      const report = extractFailureReport(error)
+      if (report) {
+        result.value = report
+        dryRunPassedKey.value = null
+      }
       // 逾時或斷線時伺服器可能已提交，不能宣稱「整批未寫入」
       const applyFailure = isServerUnreachable(error)
         ? '連線逾時或中斷，匯入結果未確定，請重新試跑確認'

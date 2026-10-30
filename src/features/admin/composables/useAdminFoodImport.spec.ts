@@ -180,6 +180,25 @@ describe('useAdminFoodImport', () => {
     expect(state.result.value?.dry_run).toBe(true)
   })
 
+  it('失敗的 400 回應帶完整報告時顯示在結果區，並讓試跑失效', async () => {
+    const report = result({ failed: 1 })
+    const error = new AppError({
+      message: '匯入失敗',
+      code: 'VALIDATION_ERROR',
+      status: 400,
+      handled: false,
+      data: report,
+    })
+    mocks.importFood.mockRejectedValueOnce(error)
+    const state = useAdminFoodImport()
+    await state.loadFile(jsonFile(validBody))
+
+    await state.runDryRun()
+
+    expect(state.result.value).toEqual(report)
+    expect(state.canApply.value).toBe(false)
+  })
+
   it('正式匯入逾時或斷線時不宣稱「整批未寫入」，因為伺服器可能已提交', async () => {
     const error = new AppError({ message: 'timeout', code: 'UNKNOWN', status: 0, handled: false })
     mocks.importFood

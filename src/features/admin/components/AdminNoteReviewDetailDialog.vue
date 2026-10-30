@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { toTpeCalendarDateYmd } from '@/core/utils/date'
 import type { AdminNoteReviewDetail } from '../types'
 
 defineProps<{
@@ -29,7 +30,7 @@ const emit = defineEmits<{
           >申請者：{{ detail.author_nickname || '未設定暱稱' }}（user_id:
           {{ detail.user_id }}）</span
         >
-        <span>建立：{{ detail.created_at.split('T')[0] }}</span>
+        <span>建立：{{ toTpeCalendarDateYmd(detail.created_at) }}</span>
       </div>
 
       <div v-if="detail.tags?.length" class="flex flex-wrap gap-1">

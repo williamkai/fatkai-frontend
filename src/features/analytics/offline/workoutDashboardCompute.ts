@@ -6,7 +6,7 @@
  */
 import { localIdFromClientUuid } from '@/offline/storage/localId'
 import { toTpeCalendarDateYmd } from '@/core/utils/date'
-import { roundHalfUp } from '@/core/utils/numeric'
+import { cleanFloat, roundHalfUp } from '@/core/utils/numeric'
 import type { ExerciseCatalogMirrorRecord } from '@/features/exercise-library/offline/types'
 import type {
   AnalyticsDailyExerciseRecord,
@@ -135,7 +135,10 @@ function buildDailyRecord(recordDate: string, rows: FlatSetRow[]): AnalyticsDail
     sorted.reduce((sum, row) => sum + row.weight * row.reps, 0),
     2,
   )
-  const avgWeight = roundHalfUp(sorted.reduce((sum, row) => sum + row.weight, 0) / sorted.length, 2)
+  const avgWeight = roundHalfUp(
+    cleanFloat(sorted.reduce((sum, row) => sum + row.weight, 0) / sorted.length),
+    2,
+  )
 
   const sets: AnalyticsWorkoutSetDetail[] = sorted.map((row) => ({
     set_id: row.setId,
