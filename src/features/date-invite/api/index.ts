@@ -14,6 +14,7 @@ import type {
   InviteLocationInput,
   InviteQueryParams,
   Location,
+  UpdateFinalizedLocationData,
   UpdateInviteData,
   UpdateInviteLocationsData,
   UpdateLocationData,
@@ -25,7 +26,12 @@ export const dateLocationAPI = {
   create: (data: CreateLocationData) => request.post<Location>('/v1/date-invites/locations/', data),
   update: (id: number, data: UpdateLocationData) =>
     request.patch<Location>(`/v1/date-invites/locations/${id}`, data),
-  delete: (id: number) => request.delete<boolean>(`/v1/date-invites/locations/${id}`),
+  delete: (id: number) =>
+    request.delete<boolean>(`/v1/date-invites/locations/${id}`, {
+      // 409 交由地點清單顯示引用邀請，避免全域先跳出通用錯誤訊息。
+      validateStatus: (status: number): boolean =>
+        (status >= 200 && status < 300) || status === 409,
+    }),
 }
 
 export const dateInviteAPI = {
@@ -52,6 +58,9 @@ export const dateInviteAPI = {
     request.post<Invite>(`/v1/date-invites/${inviteId}/locations`, data),
   removeLocation: (inviteId: number, inviteLocationId: number) =>
     request.delete<Invite>(`/v1/date-invites/${inviteId}/locations/${inviteLocationId}`),
+  // 僅 status=finalized 可呼叫：修正定案快照的圖片（外部連結失效時用），不動地點庫；回傳快照地點
+  updateFinalizedLocation: (inviteId: number, data: UpdateFinalizedLocationData) =>
+    request.patch<Location>(`/v1/date-invites/${inviteId}/finalized-location`, data),
 }
 
 // 訪客端：免登入，token 放在 X-Guest-Token header（不進 URL path，避免落入 access log）

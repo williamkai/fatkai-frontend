@@ -63,13 +63,16 @@ type QueuedRetry = {
   config: InternalAxiosRequestConfig & { _retry?: boolean }
 }
 
-/** 帳密登入／註冊等 AUTH_FAILED 為預期業務錯誤，不應清 session */
+/** 帳密登入／註冊、訪客端點（Host 帳號停用回 401）等 AUTH_FAILED 為預期業務錯誤，不應清 session */
 const AUTH_FAILED_SKIP_SESSION_RESET_SUFFIXES = [
   '/v1/auth/login',
   '/v1/users/register',
   '/v1/auth/complete-registration',
   '/v1/auth/resend-verification',
   '/v1/auth/google/callback',
+  '/v1/date-invites/guest/view',
+  '/v1/date-invites/guest/response',
+  '/v1/date-invites/guest/rsvp',
 ] as const
 
 function requestPath(config: InternalAxiosRequestConfig): string {

@@ -16,6 +16,7 @@ export interface UseDateInviteGuestViewReturn {
   isLoading: Ref<boolean>
   isSubmitting: Ref<boolean>
   notFound: Ref<boolean>
+  unavailableReason: Ref<'host_disabled' | 'maintenance' | null>
   /** 連結有效但載入失敗（暫時性錯誤）：頁面顯示重試入口，與「連結無效」分開 */
   loadFailed: Ref<boolean>
   fetchView: () => Promise<void>
@@ -30,7 +31,28 @@ export function useDateInviteGuestView(token: string | null): UseDateInviteGuest
   const isLoading = ref(false)
   const isSubmitting = ref(false)
   const notFound = ref(false)
+  const unavailableReason = ref<'host_disabled' | 'maintenance' | null>(null)
   const loadFailed = ref(false)
+
+  // 三個訪客入口共用存取限制：改用整頁狀態，避免保留已無法操作的邀請內容或重複提示。
+  const handleGuestAccessError = (error: unknown): boolean => {
+    if (!(error instanceof AppError)) return false
+    if (error.status === 404 && error.code === 'RES_NOT_FOUND') {
+      notFound.value = true
+      unavailableReason.value = null
+    } else if (error.status === 401 && error.code === 'AUTH_FAILED') {
+      notFound.value = false
+      unavailableReason.value = 'host_disabled'
+    } else if (error.status === 503 && error.code === 'MODULE_UNAVAILABLE') {
+      notFound.value = false
+      unavailableReason.value = 'maintenance'
+    } else {
+      return false
+    }
+    viewData.value = null
+    loadFailed.value = false
+    return true
+  }
 
   const fetchView = async (): Promise<void> => {
     if (token === null) {
@@ -39,15 +61,14 @@ export function useDateInviteGuestView(token: string | null): UseDateInviteGuest
     }
     isLoading.value = true
     notFound.value = false
+    unavailableReason.value = null
     loadFailed.value = false
     try {
       const res = await dateInviteGuestAPI.getView(token)
       if (res.result) viewData.value = res.data
       else loadFailed.value = true
     } catch (error) {
-      if (error instanceof AppError && error.code === 'RES_NOT_FOUND') {
-        notFound.value = true
-      } else {
+      if (!handleGuestAccessError(error)) {
         loadFailed.value = true
         showComposableApiErrorToast(error, '載入邀請內容失敗')
       }
@@ -69,7 +90,7 @@ export function useDateInviteGuestView(token: string | null): UseDateInviteGuest
       ElMessage.success('已送出')
       return true
     } catch (error) {
-      showComposableApiErrorToast(error, '送出失敗')
+      if (!handleGuestAccessError(error)) showComposableApiErrorToast(error, '送出失敗')
       return false
     } finally {
       isSubmitting.value = false
@@ -102,7 +123,7 @@ export function useDateInviteGuestView(token: string | null): UseDateInviteGuest
       ElMessage.success(data.attending ? '已確認出席' : '已取消出席')
       return true
     } catch (error) {
-      showComposableApiErrorToast(error, '送出失敗')
+      if (!handleGuestAccessError(error)) showComposableApiErrorToast(error, '送出失敗')
       return false
     } finally {
       isSubmitting.value = false
@@ -116,6 +137,7 @@ export function useDateInviteGuestView(token: string | null): UseDateInviteGuest
     isLoading,
     isSubmitting,
     notFound,
+    unavailableReason,
     loadFailed,
     fetchView,
     submitResponse,

@@ -51,9 +51,20 @@ describe('dateLocationAPI', () => {
     expect(mocks.patch).toHaveBeenCalledWith('/v1/date-invites/locations/3', payload)
   })
 
-  it('delete 呼叫指定地點 endpoint', () => {
+  it('delete 呼叫指定地點 endpoint，僅讓 409 交由 composable 處理', () => {
     dateLocationAPI.delete(3)
-    expect(mocks.delete).toHaveBeenCalledWith('/v1/date-invites/locations/3')
+    expect(mocks.delete).toHaveBeenCalledWith('/v1/date-invites/locations/3', {
+      validateStatus: expect.any(Function),
+    })
+    const config = mocks.delete.mock.calls[0]?.[1] as {
+      validateStatus: (status: number) => boolean
+    }
+    expect(config.validateStatus(200)).toBe(true)
+    expect(config.validateStatus(204)).toBe(true)
+    expect(config.validateStatus(409)).toBe(true)
+    for (const status of [300, 400, 401, 403, 404, 422, 500]) {
+      expect(config.validateStatus(status)).toBe(false)
+    }
   })
 })
 

@@ -685,6 +685,8 @@ export interface paths {
          *     列出每位使用者對各模組**目前**的授權狀態（PENDING／ACTIVE／REJECTED／REVOKED），支援多維度過濾與分頁，
          *     供管理員審核申請與管理權限。
          *
+         *     狀態意義：`pending` 待審核、`active` 已授權、`rejected` 申請遭拒、`revoked` 已授權後撤銷。
+         *
          *     ## 注意
          *     - 每位使用者對每個模組只有一筆資料；grant／revoke 會原地覆寫狀態，**不保留歷史變更**。
          *     - 不記錄操作者，**不可作為稽核紀錄**使用。
@@ -718,6 +720,10 @@ export interface paths {
          *
          *     處理過程中若某個使用者的 id 已不存在會靜默略過；若某個使用者處理失敗（例如處理當下被刪除），
          *     不會讓整批操作失敗，會計入回應的 `failed_count`，其餘使用者照常處理。
+         *
+         *     與單筆 grant 相同：`pending`／`rejected`／`revoked` 都可開通為 `active`，清除舊審核備註，
+         *     並計入 `granted_count`；已為 `active` 計入 `already_active_count`，不變動 permission epoch。
+         *     本次新開通者會遞增 permission epoch，需 refresh 或重新登入。
          */
         post: operations["grant_module_bulk_v1_admin_modules_grant_bulk_post"];
         delete?: never;
@@ -737,6 +743,9 @@ export interface paths {
          * [Admin] 查詢特定使用者的模組權限
          * @description ## 功能說明
          *     列出指定 `user_id` 的所有模組申請與授權紀錄。
+         *
+         *     狀態：`pending` 待審核、`active` 已授權、`rejected` 申請遭拒、`revoked` 已授權後撤銷。
+         *     `rejected` 與 `revoked` 均可由使用者重新申請，送出後回到 `pending`。
          */
         get: operations["get_user_modules_v1_admin_modules_users__user_id__modules_get"];
         put?: never;
@@ -760,6 +769,8 @@ export interface paths {
          * [Admin] 開通使用者模組權限
          * @description ## 功能說明
          *     管理員手動為使用者開通特定模組的存取權限。
+         *     尚無紀錄或目前為 `pending`／`rejected`／`revoked` 時，設為 `active` 並清除舊審核備註，
+         *     遞增 permission epoch，使用者需 refresh 或重新登入。已為 `active` 則不變動。
          */
         post: operations["grant_user_module_v1_admin_modules_users__user_id__modules_grant_post"];
         delete?: never;
@@ -778,9 +789,17 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * [Admin] 撤銷/停用使用者權限
+         * [Admin] 拒絕模組申請或撤銷使用者權限
          * @description ## 功能說明
-         *     管理員手動撤銷或封鎖使用者對特定模組的使用權。
+         *     共用此 endpoint，依操作當下的狀態決定結果：
+         *     - `pending` → `rejected`：拒絕尚未核准的申請，`admin_note` 設為「管理員拒絕申請」。
+         *       因未持有該模組的 active_modules claim，不遞增 permission epoch，現有 token 保持有效。
+         *     - `active` → `revoked`：撤銷已授予的權限，`admin_note` 設為「管理員手動撤銷」。
+         *       遞增 permission epoch，舊 access token 立即失效，需 refresh 或重新登入。
+         *     - 已為 `rejected` 或 `revoked`：保持原狀態與備註，不遞增 permission epoch。
+         *
+         *     回應仍為 `UserModuleAccessRead`，`status` 可能為 `rejected` 或 `revoked`。
+         *     兩者都允許使用者重新申請，送出後回到 `pending` 並清空審核備註；此操作不代表永久封鎖。
          */
         post: operations["revoke_user_module_v1_admin_modules_users__user_id__modules_revoke_post"];
         delete?: never;
@@ -2329,6 +2348,8 @@ export interface paths {
          *     ## 限制
          *     - 任務尚未定案時不可呼叫，需改用 `POST /guest/response` 提交偏好。
          *     - 定案日期 (`finalized_date`) 已過（活動已結束）時不可再變更。
+         *     - 已定案任務不以 `expires_at` 限制讀取，但 token 僅有效至定案日期後第 30 天（含當天）。
+         *     - 超過第 30 天，view／response／RSVP 統一回 404 `RES_NOT_FOUND`。
          */
         post: operations["submit_guest_rsvp_v1_date_invites_guest_rsvp_post"];
         delete?: never;
@@ -2360,10 +2381,17 @@ export interface paths {
          *     - **`withdrawn`**：訪客已表示不參加／已撤回。
          *     - **`finalized_rsvp`**：任務已定案 (`finalized`)，活動尚未開始，等待此訪客確認出席。
          *     - **`finalized_confirmed`**：任務已定案，此訪客已確認出席。
-         *     - **`trip_recap`**：任務已定案，且定案日期已過（活動已結束）。
+         *     - **`trip_recap`**：任務已定案，且定案日期已過、尚未超過定案後 30 天。
+         *
+         *     已定案任務的 Guest token 有效至 `finalized_date + 30`（台北日曆日，含當天）；
+         *     第 31 天起 view／response／RSVP 全部回 404 `RES_NOT_FOUND`，訊息「邀請連結無效」，不回傳邀請內容。
+         *     Host 端不受此期限影響。
          *
          *     ## 權限
-         *     免登入；訪客 token 放在 `X-Guest-Token` header（不進 URL，避免寫入存取日誌），無效或不存在時視為找不到資源（404）。
+         *     免登入；訪客 token 放在 `X-Guest-Token` header（不進 URL，避免寫入存取日誌）。
+         *     無效、已刪除或超過定案後 30 天時視為找不到資源（404）。
+         *     Host 停用回 401 `AUTH_FAILED`；DATE_INVITE 維護中回 503 `MODULE_UNAVAILABLE`；
+         *     無法確認 Redis 狀態時回 503 `SYS_REDIS_UNAVAILABLE`，三個 Guest 入口皆適用。
          */
         get: operations["get_guest_view_v1_date_invites_guest_view_get"];
         put?: never;
@@ -2425,8 +2453,9 @@ export interface paths {
          *     軟刪除地點庫項目（設定 `deleted_at`，不會從資料庫實際移除）。
          *
          *     ## 注意事項
-         *     刪除前不會檢查是否仍被既有約會邀請任務引用為候選地點；
-         *     已引用該地點的任務（`DateInviteLocation` 關聯）仍會保留原有紀錄。
+         *     若仍是同一 Host 未刪除且 `status=open` 任務的候選地點，回 409 `RES_CONFLICT`。
+         *     錯誤 `data.invites` 列出引用任務的 `id` 與 `title`，請先移除候選地點或刪除任務。
+         *     已定案任務不阻擋刪除，其 `location_snapshot` 與歷史關聯保留。
          */
         delete: operations["delete_location_v1_date_invites_locations__location_id__delete"];
         options?: never;
@@ -2513,6 +2542,38 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/v1/date-invites/{invite_id}/finalized-location": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * 修正已定案地點的圖片
+         * @description 僅 Host 可修正已定案任務的 `location_snapshot` 圖片，不修改個人地點庫。
+         *     請求只接受 `image_url` 與 `image_file_id`，其他欄位一律回 422。
+         *     兩欄皆可省略；省略保留舊值，`null` 清除該欄。
+         *     `image_url` 只接受含 host 的 http/https 網址（最多 2048 字元）；
+         *     指定非 null 的 `image_file_id` 時，會將該檔案的 URL 同步寫入快照的 `image_url`，供 Guest 顯示；
+         *     兩欄同時有值時以檔案 URL 為準。改用外部網址時應一併送 `image_file_id=null`。
+         *     `image_file_id` 須是自己的檔案或可引用的素材庫資產，否則回 404。
+         *
+         *     任務不存在、不屬於本人、已刪除或尚未定案，一律回 404 `RES_NOT_FOUND`。
+         *     舊任務若 `location_snapshot` 為 NULL，會先以目前 Location 建立快照，再套用圖片更新。
+         *     名稱、地址、備註、地圖連結及其他非圖片欄位維持原快照值。
+         *     成功回傳 `ResponseSchema[LocationRead]`，內容為更新後的完整地點快照；
+         *     Guest 下一次讀取的 `finalized_location.image_url` 會使用新快照。
+         */
+        patch: operations["update_finalized_location_v1_date_invites__invite_id__finalized_location_patch"];
         trace?: never;
     };
     "/v1/date-invites/{invite_id}/guests": {
@@ -8221,6 +8282,22 @@ export interface components {
             location_id: number;
         };
         /**
+         * FinalizedLocationUpdate
+         * @description [更新請求] 僅修正定案地點快照的圖片；其餘欄位不可修改。
+         */
+        FinalizedLocationUpdate: {
+            /**
+             * Image File Id
+             * @description 已上傳圖片的檔案資源ID
+             */
+            image_file_id?: number | null;
+            /**
+             * Image Url
+             * @description 外部圖片網址
+             */
+            image_url?: string | null;
+        };
+        /**
          * FinanceAccountNature
          * @description 帳戶資產性質 (對應 finance_accounts.account_nature)
          * @enum {string}
@@ -11756,11 +11833,11 @@ export interface components {
         };
         /**
          * ModuleAccessInput
-         * @description 管理員開通或撤銷使用者的模組
+         * @description 管理員開通模組、拒絕申請或撤銷授權
          */
         ModuleAccessInput: {
             /**
-             * @description 要開通或撤銷的模組代碼
+             * @description 要開通、拒絕申請或撤銷授權的模組代碼
              * @example FOOD_LIB
              */
             module_code: components["schemas"]["ModuleCode"];
@@ -18624,7 +18701,7 @@ export interface components {
              * @description 模組名稱
              */
             module_name: string;
-            /** @description 授權狀態 (pending, active, rejected, revoked) */
+            /** @description pending：待審核；active：已授權；rejected：申請遭拒；revoked：已授權後撤銷 */
             status: components["schemas"]["ModuleAccessStatus"];
             /**
              * Updated At
@@ -18658,7 +18735,7 @@ export interface components {
              * @description 模組名稱
              */
             module_name: string;
-            /** @description 狀態 (pending, active, rejected, revoked) */
+            /** @description pending：待審核；active：已授權；rejected：申請遭拒；revoked：已授權後撤銷 */
             status: components["schemas"]["ModuleAccessStatus"];
         };
         /**
@@ -30319,7 +30396,6 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description 訪客專屬 token（由 Host 分享連結的 `#tk=` 取得） */
                 "X-Guest-Token": string;
             };
             path?: never;
@@ -30342,6 +30418,15 @@ export interface operations {
             };
             /** @description 違反業務規則 */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description Host 帳號已被停用 */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -30410,7 +30495,7 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            /** @description DATE_INVITE 模組維護中，或無法確認 Redis 狀態 */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -30425,7 +30510,6 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description 訪客專屬 token（由 Host 分享連結的 `#tk=` 取得） */
                 "X-Guest-Token": string;
             };
             path?: never;
@@ -30455,6 +30539,15 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
+            /** @description Host 帳號已被停用 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
             /** @description 邀請連結無效 */
             404: {
                 headers: {
@@ -30516,7 +30609,7 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            /** @description DATE_INVITE 模組維護中，或無法確認 Redis 狀態 */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -30531,7 +30624,6 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description 訪客專屬 token（由 Host 分享連結的 `#tk=` 取得） */
                 "X-Guest-Token": string;
             };
             path?: never;
@@ -30548,6 +30640,15 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_GuestViewRead_"];
                 };
             };
+            /** @description Host 帳號已被停用 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
             /** @description 邀請連結無效 */
             404: {
                 headers: {
@@ -30609,7 +30710,7 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            /** @description DATE_INVITE 模組維護中，或無法確認 Redis 狀態 */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -30873,6 +30974,22 @@ export interface operations {
                      * @example {
                      *       "code": "RES_NOT_FOUND",
                      *       "message": "資源不存在",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 地點仍被尚未定案的邀請使用；data.invites 列出 id 與 title */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RES_CONFLICT",
+                     *       "message": "資源衝突",
                      *       "result": false
                      *     }
                      */
@@ -31413,6 +31530,118 @@ export interface operations {
                      *     }
                      */
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資源不存在或不屬於本人 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RES_NOT_FOUND",
+                     *       "message": "資源不存在",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    update_finalized_location_v1_date_invites__invite_id__finalized_location_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invite_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FinalizedLocationUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_LocationRead_"];
                 };
             };
             /** @description 憑證已過期或無效 (認證失敗) */

@@ -23,6 +23,7 @@ const mocks = vi.hoisted(() => ({
   success: vi.fn(),
   update: vi.fn(),
   updateLocations: vi.fn(),
+  updateFinalizedLocation: vi.fn(),
 }))
 
 vi.mock('../api', () => ({
@@ -35,6 +36,7 @@ vi.mock('../api', () => ({
     removeLocation: mocks.removeLocation,
     update: mocks.update,
     updateLocations: mocks.updateLocations,
+    updateFinalizedLocation: mocks.updateFinalizedLocation,
   },
 }))
 
@@ -286,6 +288,54 @@ describe('useDateInviteDetail', () => {
 
       expect(ok).toBe(false)
       expect(mocks.updateLocations).not.toHaveBeenCalled()
+      unmount()
+    })
+  })
+
+  describe('updateFinalizedLocationImage', () => {
+    it('成功：呼叫 API、提示並重新載入邀請', async () => {
+      mocks.updateFinalizedLocation.mockResolvedValue({ result: true, data: {} })
+      const { state, unmount } = mountDetail()
+      await flushPromises()
+
+      const ok = await state.updateFinalizedLocationImage({
+        image_url: 'https://example.com/n.jpg',
+      })
+
+      expect(ok).toBe(true)
+      expect(mocks.updateFinalizedLocation).toHaveBeenCalledWith(7, {
+        image_url: 'https://example.com/n.jpg',
+      })
+      expect(mocks.success).toHaveBeenCalledWith('圖片已更新')
+      expect(mocks.getById).toHaveBeenCalledTimes(2)
+      unmount()
+    })
+
+    it('失敗（result:false）：提示錯誤，不重新載入', async () => {
+      mocks.updateFinalizedLocation.mockResolvedValue({ result: false, message: '尚未定案' })
+      const { state, unmount } = mountDetail()
+      await flushPromises()
+
+      const ok = await state.updateFinalizedLocationImage({ image_url: null })
+
+      expect(ok).toBe(false)
+      expect(mocks.error).toHaveBeenCalledWith('尚未定案')
+      expect(mocks.getById).toHaveBeenCalledTimes(1)
+      unmount()
+    })
+
+    it('拋出例外：回傳 false 並交給錯誤提示', async () => {
+      mocks.updateFinalizedLocation.mockRejectedValue(new Error('network down'))
+      const { state, unmount } = mountDetail()
+      await flushPromises()
+
+      const ok = await state.updateFinalizedLocationImage({ image_url: null })
+
+      expect(ok).toBe(false)
+      expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(
+        expect.any(Error),
+        '更新圖片失敗',
+      )
       unmount()
     })
   })
