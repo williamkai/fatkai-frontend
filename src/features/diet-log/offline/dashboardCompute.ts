@@ -55,16 +55,19 @@ export function recordToDietLogItem(record: DietLogMirrorRecord): DietLogItem {
 }
 
 /** 篩出鏡像裡台北曆日等於 targetDate 的紀錄，比對後端 `get_logs_by_date` 的 TPE 曆日分組。
- *  待同步刪除的紀錄使用者已經刪掉，不顯示也不計入加總（同 finance 的做法）。 */
+ *  待同步刪除的紀錄使用者已經刪掉，不顯示也不計入加總（同 finance 的做法）。
+ *  依 record_at 升冪排序（Dexie toArray 是主鍵 UUID 順序），回傳新陣列，不改輸入。 */
 export function selectDayRecords(
   records: DietLogMirrorRecord[],
   targetDate: string,
 ): DietLogMirrorRecord[] {
-  return records.filter(
-    (record) =>
-      record.syncStatus !== 'pending_delete' &&
-      toTpeCalendarDateYmd(record.recordAt) === targetDate,
-  )
+  return records
+    .filter(
+      (record) =>
+        record.syncStatus !== 'pending_delete' &&
+        toTpeCalendarDateYmd(record.recordAt) === targetDate,
+    )
+    .sort((a, b) => Date.parse(a.recordAt) - Date.parse(b.recordAt)) // 同後端 order_by(record_at)；sort 穩定
 }
 
 /** `get_daily_dashboard.py:83-108` */

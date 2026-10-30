@@ -18,10 +18,6 @@ export interface TokenPayload {
 /** 與後端 Token 同形；換證回傳含重新查 DB 後的 user */
 export type RefreshPayload = TokenPayload
 
-export interface RefreshTokenInput {
-  refresh_token?: string
-}
-
 export interface LoginData {
   username: string
   password: string

@@ -34,7 +34,8 @@ export function usePublicNoteList(options?: UsePublicNoteListOptions): UsePublic
       page: 1,
       per_page: 12,
       keyword: '',
-      tag: options?.tag,
+      // 與 handleTagFilter 同一套正規化：網址帶入的空字串或空白不可原樣送出（後端 tag min_length=1）
+      tag: options?.tag?.trim() || undefined,
     },
   )
 

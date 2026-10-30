@@ -58,6 +58,7 @@ function createEditorState(): UseNoteTagShortcutsEditorReturn {
   return {
     editableTags,
     isSaving: ref(false),
+    loadFailed: ref(false),
     ensureLoaded: vi.fn(async (): Promise<void> => undefined),
     loadEditableFromState: vi.fn(),
     addEditableTag: vi.fn((tags: string[], raw: string): string[] | null => {
@@ -108,6 +109,16 @@ describe('UserNoteTagShortcutsForm', () => {
     expect(wrapper.text()).toContain('尚未開通有偏好設定可用的模組')
     expect(wrapper.findComponent(DraggableStub).exists()).toBe(false)
     expect(state.ensureLoaded).toHaveBeenCalledTimes(1)
+  })
+
+  it('偏好載入失敗時顯示提示並停用儲存鈕', async () => {
+    const state = createEditorState()
+    state.loadFailed.value = true
+    const wrapper = mountForm(state)
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('偏好設定載入失敗')
+    expect(findButtonByText(wrapper, '儲存快篩').attributes('disabled')).toBeDefined()
   })
 
   it('掛載時載入偏好，並支援新增與移除；順序調整交給拖曳（vuedraggable v-model）', async () => {

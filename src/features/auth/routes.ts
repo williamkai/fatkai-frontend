@@ -39,7 +39,8 @@ const routes: RouteRecordRaw[] = [
         name: 'CompleteRegistration',
         component: () => import('./views/CompleteRegistrationView.vue'),
         // 不加 requiresGuest：只依信中的 token，已登入（例如另一個帳號）的人點連結也要能完成註冊
-        meta: { title: '驗證信箱並設定密碼' },
+        // skipGenderGate：已登入但尚未填性別者點連結時，不可被導去 onboarding 而遺失 URL 上的 token
+        meta: { title: '驗證信箱並設定密碼', skipGenderGate: true },
       },
     ],
   },

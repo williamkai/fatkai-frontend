@@ -684,6 +684,55 @@ describe('useWorkoutLog', () => {
     expect(state.isSessionManagerOpen.value).toBe(true)
     unmount()
   })
+
+  it('PWA 線上模式（mirrorRecords 未訂閱為空）：updateLog 連不上伺服器降級時直接讀 Dexie，不報找不到', async () => {
+    await offlineDb.workoutSessionMirror.clear()
+    await offlineDb.workoutSessionMirror.put(mirrorRow({ serverId: 10, syncStatus: 'synced' }))
+    mocks.update.mockRejectedValueOnce(
+      new AppError({ message: '無法連線到伺服器', code: 'UNKNOWN', status: 0, handled: true }),
+    )
+    const { state, unmount } = mountWorkoutLog()
+    await flushPromises()
+
+    const ok = await state.updateLog(10, { title: '腿部訓練（修改）' })
+
+    expect(ok).toBe(true)
+    expect(mocks.error).not.toHaveBeenCalledWith('找不到該訓練紀錄')
+    expect(mocks.updateOffline).toHaveBeenCalledWith(
+      'session-1',
+      expect.objectContaining({ title: '腿部訓練（修改）' }),
+    )
+    unmount()
+  })
+
+  it('PWA 線上模式（mirrorRecords 未訂閱為空）：deleteLog 連不上伺服器降級時直接讀 Dexie 排入待同步刪除', async () => {
+    await offlineDb.workoutSessionMirror.clear()
+    await offlineDb.workoutSessionMirror.put(mirrorRow({ serverId: 10, syncStatus: 'synced' }))
+    mocks.confirmAndDelete.mockImplementation(
+      async (
+        run: () => Promise<boolean | void>,
+        options: { onError?: (err: unknown) => void | Promise<void> },
+      ): Promise<boolean> => {
+        try {
+          return (await run()) !== false
+        } catch (err) {
+          await options.onError?.(err)
+          return false
+        }
+      },
+    )
+    mocks.delete.mockRejectedValueOnce(
+      new AppError({ message: '無法連線到伺服器', code: 'UNKNOWN', status: 0, handled: true }),
+    )
+    const { state, unmount } = mountWorkoutLog()
+    await flushPromises()
+
+    await state.deleteLog(10)
+
+    expect(mocks.deleteOffline).toHaveBeenCalledWith('session-1')
+    expect(mocks.showComposableApiErrorToast).not.toHaveBeenCalled()
+    unmount()
+  })
 })
 
 /**

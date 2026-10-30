@@ -85,6 +85,14 @@ describe('GoalCard', () => {
     mocks.amountHidden = false
   })
 
+  it('小數金額保留兩位內小數，不把差額四捨五入成 $0', () => {
+    const wrapper = mountCard(createFinanceGoal({ current_amount: 999.6, target_amount: 1000 }))
+
+    expect(wrapper.text()).toContain('$999.6')
+    expect(wrapper.text()).toContain('$1,000')
+    expect(wrapper.text()).toContain('$0.4')
+  })
+
   it('顯示進行中目標金額、剩餘、日期與綁定帳戶', async () => {
     const goal = createFinanceGoal({ note: '日本行' })
     const wrapper = mountCard(goal)

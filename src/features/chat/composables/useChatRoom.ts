@@ -212,7 +212,9 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
   // 成員改暱稱後，已載入的訊息仍帶舊 display_name（訊息列只在載入當下 JOIN 成員表）；
   // 成員清單重抓後以最新暱稱回填，只動清單裡找得到的成員（沒展開到的頁面維持原樣）
   const syncMessageDisplayNames = (): void => {
-    const nameByUserId = new Map(members.value.map((member) => [member.user_id, member.display_name]))
+    const nameByUserId = new Map(
+      members.value.map((member) => [member.user_id, member.display_name]),
+    )
     for (const message of messages.value) {
       if (!nameByUserId.has(message.user_id)) continue
       const latest = nameByUserId.get(message.user_id) ?? null
@@ -403,6 +405,11 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
     }
     if (parsed.event === 'message_ack') {
       settlePendingSend((parsed.data as { client_id: string }).client_id)
+      return
+    }
+    // 前後端部署不同步時可能收到不認識的事件，忽略即可，不能當成 error 跳出空白警告
+    if (parsed.event !== 'error') {
+      console.warn('[useChatRoom] 忽略未知的即時事件', parsed.event)
       return
     }
     // error 事件只提示、不中斷連線（例如發言太快、尚未設定暱稱）；帶 client_id 代表是某次送出被拒絕，

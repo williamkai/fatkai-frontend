@@ -9,6 +9,8 @@ import { useUserPreferences } from './useUserPreferences'
 export interface UseNoteTagShortcutsEditorReturn {
   editableTags: Ref<string[]>
   isSaving: Ref<boolean>
+  /** 偏好載入失敗：停用儲存，避免以空偏好覆蓋既有設定 */
+  loadFailed: Ref<boolean>
   ensureLoaded: () => Promise<void>
   loadEditableFromState: () => void
   addEditableTag: (tags: string[], raw: string) => string[] | null
@@ -16,7 +18,7 @@ export interface UseNoteTagShortcutsEditorReturn {
 }
 
 export function useNoteTagShortcutsEditor(): UseNoteTagShortcutsEditorReturn {
-  const { ensureLoaded } = useUserPreferences()
+  const { ensureLoaded, loadFailed } = useUserPreferences()
   const isSaving = ref(false)
   const editableTags = ref<string[]>([])
 
@@ -33,7 +35,7 @@ export function useNoteTagShortcutsEditor(): UseNoteTagShortcutsEditorReturn {
     })
 
   const saveNoteTagShortcuts = async (tags: string[]): Promise<boolean> => {
-    if (isSaving.value) return false
+    if (isSaving.value || loadFailed.value) return false
     const normalized = normalizeNoteTagShortcuts(tags)
     isSaving.value = true
     try {
@@ -59,6 +61,7 @@ export function useNoteTagShortcutsEditor(): UseNoteTagShortcutsEditorReturn {
   return {
     editableTags,
     isSaving,
+    loadFailed,
     ensureLoaded,
     loadEditableFromState,
     addEditableTag,

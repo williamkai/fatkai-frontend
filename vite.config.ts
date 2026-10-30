@@ -122,6 +122,8 @@ export default defineConfig(({ command, mode }) => {
         },
         workbox: {
           navigateFallback: 'index.html',
+          // 實體靜態檔不應被 SPA fallback 蓋成 index.html（已安裝 PWA 直接開網址時）
+          navigateFallbackDenylist: [/^\/robots\.txt$/, /^\/sitemap\.xml$/],
           // Vditor 的進階 Markdown runtime 資源約 23 MB，改在功能使用時從同源載入。
           globIgnores: ['vditor/**/*'],
           // Web Push 的 push／notificationclick 處理邏輯；純 classic script，dev 模式（module SW）

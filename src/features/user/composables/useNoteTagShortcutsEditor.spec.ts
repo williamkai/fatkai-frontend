@@ -11,6 +11,7 @@ import { useNoteTagShortcutsEditor } from './useNoteTagShortcutsEditor'
 const mocks = vi.hoisted(() => ({
   applyUserDetailToAuthStore: vi.fn(),
   ensureLoaded: vi.fn(),
+  loadFailed: { value: false },
   error: vi.fn(),
   refreshTokenIfSessionDriftedOnUserDetail: vi.fn(),
   showComposableApiErrorToast: vi.fn(),
@@ -34,6 +35,7 @@ vi.mock('./useUserPreferences', () => ({
   useUserPreferences: () => ({
     dietSearchKeywords: { value: [] },
     noteTagShortcuts: { value: [] },
+    loadFailed: mocks.loadFailed,
     ensureLoaded: mocks.ensureLoaded,
     isLoading: { value: false },
   }),
@@ -99,6 +101,7 @@ describe('useNoteTagShortcutsEditor', () => {
     vi.clearAllMocks()
     localStorage.clear()
     clearPreferencesSession()
+    mocks.loadFailed.value = false
     mocks.updateMe.mockResolvedValue({
       result: true,
       data: createUserDetail(['旅行', '健身']),
@@ -123,6 +126,14 @@ describe('useNoteTagShortcutsEditor', () => {
     await editor.ensureLoaded()
 
     expect(mocks.ensureLoaded).toHaveBeenCalledTimes(1)
+  })
+
+  it('偏好載入失敗時拒絕儲存，不呼叫 updateMe 以免覆蓋伺服器上的快篩', async () => {
+    mocks.loadFailed.value = true
+    const editor = useNoteTagShortcutsEditor()
+
+    await expect(editor.saveNoteTagShortcuts(['旅行'])).resolves.toBe(false)
+    expect(mocks.updateMe).not.toHaveBeenCalled()
   })
 
   it('新增標籤會 trim，空白則直接忽略', () => {

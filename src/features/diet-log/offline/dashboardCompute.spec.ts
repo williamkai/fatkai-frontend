@@ -90,6 +90,22 @@ describe('selectDayRecords', () => {
   })
 })
 
+describe('selectDayRecords（排序）', () => {
+  it('同日紀錄依 recordAt 升冪排序，且不改動輸入陣列', () => {
+    const records = [
+      mirrorRow({ clientUuid: 'z', recordAt: '2026-07-25T10:00:00Z' }),
+      mirrorRow({ clientUuid: 'a', recordAt: '2026-07-25T02:00:00Z' }),
+      mirrorRow({ clientUuid: 'm', recordAt: '2026-07-25T05:00:00Z' }),
+    ]
+    expect(selectDayRecords(records, '2026-07-25').map((r) => r.clientUuid)).toEqual([
+      'a',
+      'm',
+      'z',
+    ])
+    expect(records.map((r) => r.clientUuid)).toEqual(['z', 'a', 'm'])
+  })
+})
+
 describe('selectDayRecords（待同步刪除）', () => {
   it('排除待同步刪除的紀錄，不顯示也不計入加總', () => {
     const records = [

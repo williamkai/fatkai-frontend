@@ -17,6 +17,10 @@ describe('auth routes', () => {
     expect(verify?.meta?.requiresGuest).toBeUndefined()
   })
 
+  it('信箱驗證連結略過性別守衛，避免 token 在 onboarding 導向中遺失', () => {
+    expect(findRoute('CompleteRegistration')?.meta?.skipGenderGate).toBe(true)
+  })
+
   it('登入與註冊維持只給未登入者', () => {
     expect(findRoute('Login')?.meta?.requiresGuest).toBe(true)
   })

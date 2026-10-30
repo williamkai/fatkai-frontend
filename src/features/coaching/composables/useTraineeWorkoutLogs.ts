@@ -93,8 +93,10 @@ export function useTraineeWorkoutLogs(relationshipId: number): UseTraineeWorkout
         return response.data
       },
     })
+    // result 為 null 只代表過期（換區間或元件卸載）；換區間的回應會被 useBaseList 丟棄，
+    // 卸載時回 true 才不會讓 useBaseList 跳出無人要看的「載入失敗」
     return {
-      result: result !== null,
+      result: true,
       data: {
         items: result?.items ?? [],
         total: result?.total ?? 0,

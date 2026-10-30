@@ -140,9 +140,9 @@ describe('accountRepository', () => {
     const pending = await listPendingClosures()
 
     expect(pending.map((record) => record.clientUuid).sort()).toEqual(['ready', 'zero'])
-    expect(pending.map((record) => record.serverId).sort((a: number, b: number): number => a - b)).toEqual([
-      0, 9,
-    ])
+    expect(
+      pending.map((record) => record.serverId).sort((a: number, b: number): number => a - b),
+    ).toEqual([0, 9])
   })
 
   describe('setBalance', () => {

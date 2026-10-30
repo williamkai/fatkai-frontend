@@ -95,6 +95,8 @@ export function useGoogleCallbackFlow(): UseGoogleCallbackFlowReturn {
       }
       if (!guard.alive()) return
       authStore.loginSuccess(data)
+      // 成功提示放在換帳號確認之後，避免先「登入成功」又接「已取消登入」
+      ElMessage.success('登入成功')
       redirectAfterAuthLogin(data.user, true)
     } else {
       isError.value = true

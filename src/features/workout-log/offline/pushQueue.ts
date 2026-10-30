@@ -169,11 +169,19 @@ export async function pushWorkoutLogDraft(
       if (draft.syncStatus !== 'pending_delete') await setDraftStatus(draft.clientUuid, 'blocked')
       return 'skip'
     }
-    if (error instanceof AppError && error.status === 404 && draft.syncStatus === 'pending_delete') {
+    if (
+      error instanceof AppError &&
+      error.status === 404 &&
+      draft.syncStatus === 'pending_delete'
+    ) {
       await removeRecord(draft.clientUuid)
       return 'ok'
     }
-    if (error instanceof AppError && error.status === 404 && draft.syncStatus === 'pending_update') {
+    if (
+      error instanceof AppError &&
+      error.status === 404 &&
+      draft.syncStatus === 'pending_update'
+    ) {
       // 後端 update_session 對已刪除的「動作」也回 404，不能單憑 404 判斷場次被刪：先查場次是否還在
       return resolveUpdateNotFound(draft)
     }

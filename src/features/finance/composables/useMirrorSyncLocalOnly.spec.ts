@@ -249,6 +249,19 @@ describe('useMirrorSyncLocalOnly（Finance 五個 useXxxSync.ts 共用工廠）'
     unmount()
   })
 
+  it('retryBlocked()：從 pending_delete 被擋下的草稿還原成 pending_delete，不轉成更新', async () => {
+    mocks.listPending.mockResolvedValue([
+      fakeRecord({ clientUuid: 'r-1', serverId: 9, blockedFrom: 'pending_delete' }),
+    ])
+    const { state, unmount } = mountSync(ref(false))
+    await flushPromises()
+
+    await state.retryBlocked('r-1')
+
+    expect(mocks.setStatus).toHaveBeenCalledWith('r-1', 'pending_delete')
+    unmount()
+  })
+
   it('retryBlocked()：找不到對應 clientUuid 時安靜結束，不呼叫 setStatus', async () => {
     mocks.listPending.mockResolvedValue([])
     const { state, unmount } = mountSync(ref(false))

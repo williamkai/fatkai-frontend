@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   createNote: vi.fn(),
   getNote: vi.fn(),
   push: vi.fn(),
+  replace: vi.fn(),
   route: {
     params: {} as Record<string, unknown>,
   },
@@ -32,6 +33,7 @@ vi.mock('vue-router', () => ({
   useRouter: () => ({
     back: mocks.back,
     push: mocks.push,
+    replace: mocks.replace,
   }),
 }))
 
@@ -83,6 +85,7 @@ describe('useNoteEditFlow', () => {
     vi.clearAllMocks()
     mocks.confirm.mockResolvedValue('confirm')
     mocks.route.params = reactive({})
+    window.history.replaceState({ back: '/note' }, '')
     const useNoteState: UseNoteReturn = {
       createNote: mocks.createNote,
       deleteNote: vi.fn(),
@@ -245,6 +248,22 @@ describe('useNoteEditFlow', () => {
     await flushPromises()
 
     expect(mocks.back).toHaveBeenCalledTimes(1)
+    unmount()
+  })
+
+  it('沒有上一頁（直接開網址）時，載入失敗與返回都改導向筆記列表', async () => {
+    window.history.replaceState({}, '')
+    mocks.route.params = reactive({ id: '9' })
+    mocks.getNote.mockResolvedValueOnce(null)
+    const { state, unmount } = mountNoteEditFlow()
+    await flushPromises()
+
+    expect(mocks.back).not.toHaveBeenCalled()
+    expect(mocks.replace).toHaveBeenCalledWith({ name: 'NoteList' })
+
+    state.goBack()
+    expect(mocks.back).not.toHaveBeenCalled()
+    expect(mocks.replace).toHaveBeenCalledTimes(2)
     unmount()
   })
 
