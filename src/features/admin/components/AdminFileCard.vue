@@ -38,7 +38,9 @@ const statusTagType = computed(() => {
 
 const displayName = computed(() => props.file.filename ?? `（無原始檔名）#${props.file.id}`)
 
-const uploadedDate = computed(() => props.file.created_at ? toTpeCalendarDateYmd(props.file.created_at) : '')
+const uploadedDate = computed(() =>
+  props.file.created_at ? toTpeCalendarDateYmd(props.file.created_at) : '',
+)
 </script>
 
 <template>

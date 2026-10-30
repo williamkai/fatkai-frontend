@@ -335,10 +335,7 @@ describe('finance pushQueue: pushCategoryDraft 父分類解析', () => {
 
     await pushCategoryDraft(updated)
 
-    expect(mocks.categoryUpdate).toHaveBeenCalledWith(
-      201,
-      expect.objectContaining({ icon: null }),
-    )
+    expect(mocks.categoryUpdate).toHaveBeenCalledWith(201, expect.objectContaining({ icon: null }))
   })
 
   it('pending_delete 遇到 422：保留刪除意圖並回傳 skip', async () => {

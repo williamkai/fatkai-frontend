@@ -205,7 +205,12 @@ async function syncModuleIfNeeded(item: SyncStatusItem): Promise<ModuleSyncOutco
       if (await pullSubIfNeeded(item, sub)) pullFailed = true
     }
     await refreshReferenceIfAny(entry)
-    return { executed: true, undelivered, failed: undelivered > 0 || pullFailed, unreachable: false }
+    return {
+      executed: true,
+      undelivered,
+      failed: undelivered > 0 || pullFailed,
+      unreachable: false,
+    }
   } catch (error) {
     // pull 階段伺服器連不上：降級 availability，讓 recovery timer 啟動（殘留路徑）
     const unreachable = isServerUnreachable(error)
