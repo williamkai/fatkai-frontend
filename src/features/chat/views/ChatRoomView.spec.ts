@@ -454,6 +454,25 @@ describe('ChatRoomView', () => {
     )
   })
 
+  it('重連中保持聊天主畫面掛載（輸入框不被卸載以保留草稿），只顯示重連提示並停用輸入', async () => {
+    const state = createRoomState({
+      messages: ref([createMessage({ id: 1 })]),
+    })
+    mocks.useChatRoom.mockReturnValue(state)
+    const wrapper = mountView()
+    const inputBefore = wrapper.findComponent({ name: 'ChatMessageInput' }).vm
+
+    state.connectionState.value = 'reconnecting'
+    await nextTick()
+
+    expect(wrapper.findComponent({ name: 'ChatMessageInput' }).vm).toBe(inputBefore)
+    expect(wrapper.find('[data-test="message-1"]').exists()).toBe(true)
+    expect(wrapper.text()).toContain('正在重新連線')
+    expect((wrapper.find('[data-test="send-message"]').element as HTMLButtonElement).disabled).toBe(
+      true,
+    )
+  })
+
   it('forwards ChatMessageInput send events to sendMessage', async () => {
     const wrapper = mountView()
 

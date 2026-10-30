@@ -69,6 +69,8 @@ export interface CatalogOfflineConfig<
     is_public: boolean
     parent_id: number | null
     updated_at: string
+    /** 伺服器端這個資源目前登記的冪等鍵；重用既有 Fork 時可能與送出的鍵不同（後端 M-001 修好後會相同） */
+    client_uuid?: string
   },
   S extends string,
 > {
@@ -190,6 +192,8 @@ export function createCatalogOfflineStack<
     is_public: boolean
     parent_id: number | null
     updated_at: string
+    /** 伺服器端這個資源目前登記的冪等鍵；重用既有 Fork 時可能與送出的鍵不同（後端 M-001 修好後會相同） */
+    client_uuid?: string
   },
   S extends string,
 >(
@@ -248,6 +252,8 @@ export function createCatalogOfflineStack<
     }
     const record = {
       ...draft,
+      // 以伺服器登記的鍵為本機主鍵：伺服器重用了既有 Fork 並回傳另一個鍵時，下一次 pull 才不會多出同一 serverId 的第二列
+      clientUuid: res.data.client_uuid ?? draft.clientUuid,
       serverId: res.data.id,
       isPublic: res.data.is_public,
       parentId: res.data.parent_id,
@@ -331,7 +337,22 @@ export function createCatalogOfflineStack<
         supersededStatus: () => config.statuses.pendingCreate,
       },
     )
+    if (written === 'applied' && res.data.client_uuid && res.data.client_uuid !== draft.clientUuid) {
+      await rekeyToServerUuid(draft.clientUuid, res.data.client_uuid)
+    }
     return written === 'superseded' ? 'superseded' : 'ok'
+  }
+
+  /** 伺服器回傳的鍵與草稿鍵不同（重用既有 Fork）：本機只保留一列，以伺服器的鍵為準；
+   *  已有伺服器鍵的列（例如 pull 先到）以它為準並丟掉草稿列，否則把草稿列改成伺服器的鍵。 */
+  const rekeyToServerUuid = async (draftUuid: string, serverUuid: string): Promise<void> => {
+    await config.table.db.transaction('rw', config.table, async () => {
+      const draftRow = await config.table.get(draftUuid)
+      if (!draftRow) return
+      const serverRow = await config.table.get(serverUuid)
+      await config.table.delete(draftUuid)
+      if (!serverRow) await config.table.put({ ...draftRow, clientUuid: serverUuid } as TRecord)
+    })
   }
 
   const attemptPushDraft = async (draft: TRecord): Promise<CatalogPushOutcome> => {
@@ -365,6 +386,12 @@ export function createCatalogOfflineStack<
         return 'skip'
       }
       if (error instanceof AppError && error.status === 409) {
+        await tableHelpers.setStatus(draft.clientUuid, config.statuses.conflict)
+        return 'skip'
+      }
+      // 400／422 是這筆草稿自身的資料錯誤（如數值超出後端範圍），重試必定失敗：
+      // 標成衝突留在本機，不要讓整批共用目錄的 push 卡在這一筆
+      if (error instanceof AppError && (error.status === 400 || error.status === 422)) {
         await tableHelpers.setStatus(draft.clientUuid, config.statuses.conflict)
         return 'skip'
       }

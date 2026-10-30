@@ -518,7 +518,7 @@ describe('useFoodRecommendation', () => {
     })
   })
   describe('確認記錄', () => {
-    it('把 Selection 以 1 包＝1 份寫進指定餐別與日期，成功後清空並通知刷新', async () => {
+    it('把 Selection 以「包數 × 每包份數」換算成份數，寫進指定餐別與日期，成功後清空並通知刷新', async () => {
       const { selection, addBundleToSelection, setQuantity, commitSelection } =
         useFoodRecommendation(makeOptions())
       addBundleToSelection([makeCard(1), makeCard(2)])
@@ -529,8 +529,9 @@ describe('useFoodRecommendation', () => {
       expect(ok).toBe(true)
       const sent = mocks.createBatchLog.mock.calls[0]?.[0].items
       expect(sent).toHaveLength(2)
-      expect(sent[0]).toMatchObject({ food_item_id: 1, serving_count: 1, meal_type: 'lunch' })
-      expect(sent[1]).toMatchObject({ food_item_id: 2, serving_count: 1.5, meal_type: 'lunch' })
+      // makeCard 的每包份數為 2：1 包記 2 份、1.5 包記 3 份
+      expect(sent[0]).toMatchObject({ food_item_id: 1, serving_count: 2, meal_type: 'lunch' })
+      expect(sent[1]).toMatchObject({ food_item_id: 2, serving_count: 3, meal_type: 'lunch' })
       expect(selection.value).toEqual([])
       expect(mocks.onSaved).toHaveBeenCalled()
     })

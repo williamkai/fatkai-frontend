@@ -9,6 +9,7 @@ import {
   setSelectionQuantity,
   summarizeSelection,
   toggleInSelection,
+  toServingCount,
 } from './selection'
 
 type Ranges = BuiltNutrientRanges['ranges']
@@ -184,6 +185,18 @@ describe('clampQuantity', () => {
     [Number.NaN, 0.5],
   ])('%s → %s', (input, expected) => {
     expect(clampQuantity(input)).toBe(expected)
+  })
+})
+
+describe('toServingCount', () => {
+  it('份數＝包數 × 每包份數，與小計使用的整包營養素一致', () => {
+    expect(toServingCount(makeCard(1, { total_servings: 2 }), 1)).toBe(2)
+    expect(toServingCount(makeCard(1, { total_servings: 2.5 }), 1.5)).toBe(3.75)
+  })
+
+  it('每包 1 份時與包數相同，結果進位到 2 位小數', () => {
+    expect(toServingCount(makeCard(1, { total_servings: 1 }), 2)).toBe(2)
+    expect(toServingCount(makeCard(1, { total_servings: 1.33 }), 0.5)).toBe(0.67)
   })
 })
 

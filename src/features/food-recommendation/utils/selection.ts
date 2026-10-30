@@ -67,6 +67,14 @@ export function setSelectionQuantity(
   )
 }
 
+/**
+ * 確認記錄時的攝取份數：Selection 的 quantity 是「包數」，Diet Log 的 serving_count 是「份數」，
+ * 一包有 total_servings 份；小計用整包營養素 × 包數，記錄量必須同樣換算才會與畫面合計一致。
+ */
+export function toServingCount(card: RecommendationFoodCard, quantity: number): number {
+  return multiplyRoundHalfUp(quantity, card.total_servings, PLACES)
+}
+
 function scale(amounts: NutrientAmounts, quantity: number): NutrientAmounts {
   return {
     calories: multiplyRoundHalfUp(amounts.calories, quantity, PLACES),

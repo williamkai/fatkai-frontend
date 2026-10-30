@@ -106,17 +106,20 @@ function warnIfMissingRegistration(module: SystemModuleCode): void {
 }
 
 /** 單一子項目的 pull。非連線類失敗只記錄、不往外拋，避免排在前面的子項目（例如 Finance 的 Goal）
- *  卡住後讓排在後面的子項目（Transaction）整輪都拉不到；伺服器連不上則往外拋，後面的必然也會失敗。 */
-async function pullSubIfNeeded(item: SyncStatusItem, sub: ModuleSyncSub): Promise<void> {
+ *  卡住後讓排在後面的子項目（Transaction）整輪都拉不到；伺服器連不上則往外拋，後面的必然也會失敗。
+ *  回傳 true 代表這個子項目 pull 失敗（已記錄），呼叫端要把模組列入失敗，不能回報同步完成。 */
+async function pullSubIfNeeded(item: SyncStatusItem, sub: ModuleSyncSub): Promise<boolean> {
   try {
-    if (await needsFullResync(sub)) return
+    if (await needsFullResync(sub)) return false
     const latestUpdatedAt = resolveLatestUpdatedAt(item, sub)
     if (await needsSyncSub(sub.metaKey, latestUpdatedAt)) {
       await sub.syncFromServer()
     }
+    return false
   } catch (error) {
     if (isServerUnreachable(error)) throw error
     console.warn(`[syncOrchestrator] 子項目 ${sub.metaKey} 同步失敗，繼續處理其餘子項目`, error)
+    return true
   }
 }
 
@@ -190,11 +193,12 @@ async function syncModuleIfNeeded(item: SyncStatusItem): Promise<ModuleSyncOutco
       // 背景同步不打擾使用者；未送達的草稿保留在本機待同步／blocked 狀態，下次手動同步或重試時再提示
       console.warn(`[syncOrchestrator] ${item.module} 有 ${undelivered} 筆異動未能送達伺服器`)
     }
+    let pullFailed = false
     for (const sub of entry.subs) {
-      await pullSubIfNeeded(item, sub)
+      if (await pullSubIfNeeded(item, sub)) pullFailed = true
     }
     await refreshReferenceIfAny(entry)
-    return { executed: true, undelivered, failed: undelivered > 0, unreachable: false }
+    return { executed: true, undelivered, failed: undelivered > 0 || pullFailed, unreachable: false }
   } catch (error) {
     // pull 階段伺服器連不上：降級 availability，讓 recovery timer 啟動（殘留路徑）
     const unreachable = isServerUnreachable(error)

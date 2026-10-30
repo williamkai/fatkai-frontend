@@ -70,6 +70,7 @@ import {
   setSelectionQuantity,
   summarizeSelection,
   toggleInSelection,
+  toServingCount,
 } from '../utils/selection'
 import { resolveTemplatePresets } from '../utils/templates'
 
@@ -153,7 +154,7 @@ export interface UseFoodRecommendationReturn {
   addBundleToSelection: (cards: readonly RecommendationFoodCard[]) => void
   removeSelected: (foodId: number) => void
   setQuantity: (foodId: number, quantity: number) => void
-  /** 把 Selection 寫進飲食紀錄（1 包＝1 份）；成功回 true 並清空 Selection，回饋由 createBatchLog 負責 */
+  /** 把 Selection 寫進飲食紀錄（份數＝包數 × 每包份數 total_servings）；成功回 true 並清空 Selection，回饋由 createBatchLog 負責 */
   commitSelection: () => Promise<boolean>
   isCommitting: Ref<boolean>
 }
@@ -418,7 +419,7 @@ export function useFoodRecommendation(
         clientUuids.set(card.food_id, clientUuid)
         return {
           food_item_id: card.food_id,
-          serving_count: quantity,
+          serving_count: toServingCount(card, quantity),
           meal_type: options.mealType.value,
           record_at: recordAt,
           client_uuid: clientUuid,

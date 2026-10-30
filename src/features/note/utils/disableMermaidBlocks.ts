@@ -22,7 +22,10 @@ export function disableMermaidBlocks(html: string): string {
   return disableBlocks(html, ['mermaid'])
 }
 
-/** Mermaid 不執行點擊腳本，PlantUML 不將原文傳到第三方；兩者改顯示程式碼。 */
+/**
+ * Mermaid 不執行點擊腳本，PlantUML 不將原文傳到第三方，ECharts 的 option 會經 vditor 的
+ * looseJsonParse（`Function(...)`）執行任意 JS；三者改顯示程式碼。
+ */
 export function disableExternalDiagramBlocks(html: string): string {
-  return disableBlocks(html, ['mermaid', 'plantuml'])
+  return disableBlocks(html, ['mermaid', 'plantuml', 'echarts'])
 }

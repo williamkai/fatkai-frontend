@@ -103,6 +103,15 @@ export async function pushDietLogDraft(draft: DietLogMirrorRecord): Promise<Diet
       await removeRecord(draft.clientUuid)
       return 'ok'
     }
+    if (
+      error instanceof AppError &&
+      error.status === 404 &&
+      draft.syncStatus === 'pending_create'
+    ) {
+      // 引用的食物已在其他裝置刪除：重試不會成功，標成 blocked 讓使用者改選食物，不再每輪都拋錯
+      await setDraftStatus(draft.clientUuid, 'blocked')
+      return 'skip'
+    }
     if (isServerUnreachable(error)) return 'network-down'
     if (error instanceof AppError && (error.status === 400 || error.status === 422)) {
       // 草稿資料錯誤只跳過這筆；刪除意圖保留 pending_delete，避免 retryBlocked 將它改成更新。

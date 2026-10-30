@@ -28,6 +28,10 @@ export const workoutLogAPI = {
     })
   },
 
+  getById: (id: number) => {
+    return request.get<WorkoutLogItem>(`/v1/workout-logs/${id}`)
+  },
+
   update: (id: number, data: UpdateWorkoutLogData) => {
     return request.patch<WorkoutLogItem>(`/v1/workout-logs/${id}`, data)
   },

@@ -333,6 +333,29 @@ describe('useWorkoutSession', () => {
     unmount()
   })
 
+  it('live 模式內容不變的重試沿用同一個 end_time，內容改變或重設場次才重新取時間', () => {
+    vi.useFakeTimers()
+    try {
+      vi.setSystemTime(new Date('2026-07-25T10:00:00Z'))
+      const { state, unmount } = mountWorkoutSession()
+      state.liveStartTime.value = new Date('2026-07-25T09:00:00Z')
+      state.addExercise(createExercise())
+
+      const first = state.preparePayload()
+      vi.setSystemTime(new Date('2026-07-25T10:00:30Z'))
+      const retry = state.preparePayload()
+
+      expect(first?.end_time).toBe('2026-07-25T10:00:00.000Z')
+      expect(retry?.end_time).toBe(first?.end_time)
+
+      state.title.value = '改過的標題'
+      expect(state.preparePayload()?.end_time).toBe('2026-07-25T10:00:30.000Z')
+      unmount()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('手動跨午夜 Session 產生正確 UTC payload 並移除內部 temp id', () => {
     const { state, unmount } = mountWorkoutSession()
     state.mode.value = 'manual'

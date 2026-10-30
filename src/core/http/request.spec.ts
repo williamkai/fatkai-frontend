@@ -272,6 +272,45 @@ describe('core HTTP request', () => {
     })
   })
 
+  describe('refreshSession 協調入口', () => {
+    const LAST_REFRESH_KEY = 'william-last-token-refresh-at'
+
+    it('並行呼叫共用同一次換證，成功後記錄時間並回傳新憑證', async () => {
+      mocks.authTransport.post.mockResolvedValueOnce(
+        createAxiosResponse<ApiResponse<RefreshPayload>>({ data: refreshPayload, result: true }),
+      )
+
+      const [a, b] = await Promise.all([request.refreshSession(), request.refreshSession()])
+
+      expect(mocks.authTransport.post).toHaveBeenCalledTimes(1)
+      expect(a).toEqual(refreshPayload)
+      expect(b).toEqual(refreshPayload)
+      expect(localStorage.getItem(LAST_REFRESH_KEY)).not.toBeNull()
+    })
+
+    it('別的分頁剛換證成功時不呼叫 /refresh 並回傳 null', async () => {
+      localStorage.setItem(LAST_REFRESH_KEY, String(Date.now()))
+
+      await expect(request.refreshSession()).resolves.toBeNull()
+
+      expect(mocks.authTransport.post).not.toHaveBeenCalled()
+    })
+
+    it('換證失敗直接拋出且不觸發登出，之後可再次換證', async () => {
+      const onAuthFail = vi.fn<() => void>()
+      request.setAuthHandlers({ onAuthFail, onRefreshSuccess: vi.fn() })
+      mocks.authTransport.post.mockRejectedValueOnce(new Error('boom'))
+
+      await expect(request.refreshSession()).rejects.toThrow('boom')
+      expect(onAuthFail).not.toHaveBeenCalled()
+
+      mocks.authTransport.post.mockResolvedValueOnce(
+        createAxiosResponse<ApiResponse<RefreshPayload>>({ data: refreshPayload, result: true }),
+      )
+      await expect(request.refreshSession()).resolves.toEqual(refreshPayload)
+    })
+  })
+
   it('並行過期請求只換證一次，更新 user 後清除舊 Authorization 並重試全部請求', async () => {
     const refreshResponse = createDeferred<AxiosResponse<ApiResponse<RefreshPayload>>>()
     const retryResponse = createAxiosResponse<ApiResponse>({

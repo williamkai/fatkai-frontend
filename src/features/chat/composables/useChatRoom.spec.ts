@@ -680,6 +680,53 @@ describe('useChatRoom', () => {
     expect(mocks.getById).toHaveBeenCalledWith(1)
   })
 
+  it('已連線後被 1008 關閉且探測換證成功：自動補連一次', async () => {
+    const { state, unmount } = mountChatRoom()
+    await flushPromises()
+    const socket = MockWebSocket.instances[0]!
+    socket.triggerOpen()
+    const before = MockWebSocket.instances.length
+
+    socket.triggerClose(1008)
+    await flushPromises()
+
+    expect(MockWebSocket.instances).toHaveLength(before + 1)
+    expect(state.connectionState.value).toBe('reconnecting')
+    unmount()
+  })
+
+  it('補連後仍被 1008 關閉：不再重複補連，維持 closed', async () => {
+    const { state, unmount } = mountChatRoom()
+    await flushPromises()
+    const socket = MockWebSocket.instances[0]!
+    socket.triggerOpen()
+    socket.triggerClose(1008)
+    await flushPromises()
+    const afterFirstRetry = MockWebSocket.instances.length
+
+    MockWebSocket.instances[afterFirstRetry - 1]!.triggerClose(1008)
+    await flushPromises()
+
+    expect(MockWebSocket.instances).toHaveLength(afterFirstRetry)
+    expect(state.connectionState.value).toBe('closed')
+    unmount()
+  })
+
+  it('已連線後被 1008 關閉但探測失敗（登入已失效）：不補連', async () => {
+    const { unmount } = mountChatRoom()
+    await flushPromises()
+    const socket = MockWebSocket.instances[0]!
+    socket.triggerOpen()
+    mocks.getById.mockRejectedValueOnce(new Error('401'))
+    const before = MockWebSocket.instances.length
+
+    socket.triggerClose(1008)
+    await flushPromises()
+
+    expect(MockWebSocket.instances).toHaveLength(before)
+    unmount()
+  })
+
   it('連線階段（connecting）的 1008 不探測登入狀態', async () => {
     mountChatRoom()
     await flushPromises()

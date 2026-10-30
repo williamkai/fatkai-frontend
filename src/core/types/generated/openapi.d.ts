@@ -9843,7 +9843,23 @@ export interface components {
             custom_message: string | null;
             /** Id */
             id: number;
-            location: components["schemas"]["LocationRead"];
+            location: components["schemas"]["GuestLocationRead"];
+        };
+        /**
+         * GuestLocationRead
+         * @description [回傳格式] 訪客端看到的地點；刻意不含 Host 私人的 note 與內部的 image_file_id
+         */
+        GuestLocationRead: {
+            /** Address */
+            address: string | null;
+            /** Id */
+            id: number;
+            /** Image Url */
+            image_url: string | null;
+            /** Map Url */
+            map_url: string | null;
+            /** Name */
+            name: string;
         };
         /**
          * GuestRead
@@ -9933,7 +9949,7 @@ export interface components {
             available_start_at: string | null;
             /** Finalized Date */
             finalized_date: string | null;
-            finalized_location: components["schemas"]["LocationRead"] | null;
+            finalized_location: components["schemas"]["GuestLocationRead"] | null;
             finalized_period: components["schemas"]["DateInviteTimePeriod"] | null;
             /** Locations */
             locations: components["schemas"]["GuestInviteLocationRead"][];
@@ -33246,7 +33262,7 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description 資源不存在 */
+            /** @description 資源不存在（他人的私人動作與不存在同回 404） */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -33340,7 +33356,7 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description 資源不存在 */
+            /** @description 資源不存在（他人的私人動作與不存在同回 404） */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -33438,7 +33454,7 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description 資源不存在 */
+            /** @description 資源不存在（他人的私人動作與不存在同回 404） */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -38740,7 +38756,7 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description 權限不足 (模組權限或私有資源限制) */
+            /** @description 權限不足 (模組權限) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -38749,7 +38765,7 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description 資源不存在 */
+            /** @description 資源不存在（他人的私人食物與不存在同回 404） */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -38843,7 +38859,7 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description 資源不存在 */
+            /** @description 資源不存在（他人的私人食物與不存在同回 404） */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -38941,7 +38957,7 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description 權限不足 (模組權限或 Private FoodItem 非 owner) */
+            /** @description 權限不足 (模組權限) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -38950,7 +38966,7 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description 資源不存在 */
+            /** @description 資源不存在（他人的私人食物與不存在同回 404） */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -43415,16 +43431,23 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description 動作權限不足 */
+            /** @description 權限不足 (禁止存取) */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description 資源不存在 */
+            /** @description 資源不存在（他人的私人動作與不存在同回 404） */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -44031,12 +44054,19 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description 動作權限不足 */
+            /** @description 權限不足 (禁止存取) */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };

@@ -47,6 +47,9 @@ const mocks = vi.hoisted(() => ({
   budgetCreate: vi.fn(),
   budgetUpdate: vi.fn(),
   budgetDelete: vi.fn().mockResolvedValue({ result: true, data: true }),
+  budgetGetById: vi.fn(),
+  goalGetById: vi.fn(),
+  transactionGetById: vi.fn(),
   categoryCreate: vi.fn(),
   categoryList: vi.fn(),
   categoryUpdate: vi.fn(),
@@ -69,6 +72,7 @@ vi.mock('../api', () => ({
     create: mocks.budgetCreate,
     update: mocks.budgetUpdate,
     delete: mocks.budgetDelete,
+    getById: mocks.budgetGetById,
   },
   financeCategoryAPI: {
     listAll: mocks.categoryList,
@@ -76,11 +80,17 @@ vi.mock('../api', () => ({
     update: mocks.categoryUpdate,
     delete: mocks.categoryDelete,
   },
-  financeGoalAPI: { create: mocks.goalCreate, update: mocks.goalUpdate, delete: mocks.goalDelete },
+  financeGoalAPI: {
+    create: mocks.goalCreate,
+    update: mocks.goalUpdate,
+    delete: mocks.goalDelete,
+    getById: mocks.goalGetById,
+  },
   financeTransactionAPI: {
     create: mocks.transactionCreate,
     update: mocks.transactionUpdate,
     delete: mocks.transactionDelete,
+    getById: mocks.transactionGetById,
   },
 }))
 
@@ -1049,6 +1059,7 @@ describe('finance pushQueue: pushBudgetDraft', () => {
     const updated = await offlineDb.financeBudgetMirror.get(draft.clientUuid)
     if (!updated) throw new Error('setup failed')
     mocks.budgetUpdate.mockRejectedValueOnce(notFoundError('找不到預算'))
+    mocks.budgetGetById.mockRejectedValueOnce(notFoundError('找不到預算'))
 
     const outcome = await pushBudgetDraft(updated)
 
@@ -1436,6 +1447,7 @@ describe('finance pushQueue: pushGoalDraft', () => {
     const updated = await offlineDb.financeGoalMirror.get(draft.clientUuid)
     if (!updated) throw new Error('setup failed')
     mocks.goalUpdate.mockRejectedValueOnce(notFoundError('找不到目標'))
+    mocks.goalGetById.mockRejectedValueOnce(notFoundError('找不到目標'))
 
     const outcome = await pushGoalDraft(updated)
 
@@ -3011,5 +3023,157 @@ describe('finance pushQueue: 更新、刪除與關聯遺失的邊界', () => {
       serverId: 88,
       syncStatus: 'synced',
     })
+  })
+})
+
+describe('finance pushQueue: pending_update／pending_delete 遇 404 的處理（B-03／X-003）', () => {
+  beforeEach(async () => {
+    vi.resetAllMocks()
+    await offlineDb.financeAccountMirror.clear()
+    await offlineDb.financeBudgetMirror.clear()
+    await offlineDb.financeGoalMirror.clear()
+    await offlineDb.financeTransactionMirror.clear()
+  })
+
+  afterEach(async () => {
+    await offlineDb.financeAccountMirror.clear()
+    await offlineDb.financeBudgetMirror.clear()
+    await offlineDb.financeGoalMirror.clear()
+    await offlineDb.financeTransactionMirror.clear()
+  })
+
+  async function seedAccount(): Promise<FinanceAccountMirrorRecord> {
+    const account = await createAccount({
+      name: 'A',
+      accountType: 'bank',
+      accountNature: 'asset',
+      currency: 'TWD',
+      initialBalance: 1000,
+      note: null,
+      creditCardSettings: null,
+    })
+    await offlineDb.financeAccountMirror.update(account.clientUuid, {
+      serverId: 1,
+      syncStatus: 'synced',
+    })
+    return account
+  }
+
+  async function seedBudget(syncStatus: 'pending_update' | 'pending_delete') {
+    const draft = await createBudget({
+      name: '本月預算',
+      periodType: 'monthly',
+      billingStartDay: 1,
+      totalLimitAmount: 10000,
+      isActive: true,
+      items: [],
+    })
+    await offlineDb.financeBudgetMirror.update(draft.clientUuid, { serverId: 5, syncStatus })
+    const row = await offlineDb.financeBudgetMirror.get(draft.clientUuid)
+    if (!row) throw new Error('setup failed')
+    return row
+  }
+
+  async function seedGoal(syncStatus: 'pending_update' | 'pending_delete') {
+    const account = await seedAccount()
+    const draft = await createGoal({
+      name: '出國基金',
+      targetAmount: 50000,
+      linkedAccountClientUuid: account.clientUuid,
+      targetDate: null,
+      note: null,
+    })
+    await offlineDb.financeGoalMirror.update(draft.clientUuid, { serverId: 8, syncStatus })
+    const row = await offlineDb.financeGoalMirror.get(draft.clientUuid)
+    if (!row) throw new Error('setup failed')
+    return row
+  }
+
+  async function seedTransaction(syncStatus: 'pending_update' | 'pending_delete') {
+    const account = await seedAccount()
+    const draft = await createTransaction({
+      accountClientUuid: account.clientUuid,
+      transferAccountClientUuid: null,
+      categoryClientUuid: null,
+      transactionType: 'income',
+      amount: 100,
+      transactionAt: '2026-01-01T00:00:00Z',
+      merchant: null,
+      description: null,
+      note: null,
+    })
+    await offlineDb.financeTransactionMirror.update(draft.clientUuid, { serverId: 9, syncStatus })
+    const row = await offlineDb.financeTransactionMirror.get(draft.clientUuid)
+    if (!row) throw new Error('setup failed')
+    return row
+  }
+
+  it('預算 pending_update 404 但預算仍存在：標 blocked 保留編輯並 skip', async () => {
+    const row = await seedBudget('pending_update')
+    mocks.budgetUpdate.mockRejectedValueOnce(notFoundError('找不到分類'))
+    mocks.budgetGetById.mockResolvedValueOnce({ result: true, data: { id: 5 } })
+
+    expect(await pushBudgetDraft(row)).toBe('skip')
+    expect(mocks.budgetGetById).toHaveBeenCalledWith(5)
+    expect((await offlineDb.financeBudgetMirror.get(row.clientUuid))?.syncStatus).toBe('blocked')
+  })
+
+  it('目標 pending_update 404 但目標仍存在：標 blocked 保留編輯並 skip', async () => {
+    const row = await seedGoal('pending_update')
+    mocks.goalUpdate.mockRejectedValueOnce(notFoundError('找不到帳戶'))
+    mocks.goalGetById.mockResolvedValueOnce({ result: true, data: { id: 8 } })
+
+    expect(await pushGoalDraft(row)).toBe('skip')
+    expect((await offlineDb.financeGoalMirror.get(row.clientUuid))?.syncStatus).toBe('blocked')
+  })
+
+  it('交易 pending_update 404 但交易仍存在（引用分類已刪）：標 blocked 保留編輯並 skip', async () => {
+    const row = await seedTransaction('pending_update')
+    mocks.transactionUpdate.mockRejectedValueOnce(notFoundError('找不到分類'))
+    mocks.transactionGetById.mockResolvedValueOnce({ result: true, data: { id: 9 } })
+
+    expect(await pushTransactionDraft(row)).toBe('skip')
+    expect((await offlineDb.financeTransactionMirror.get(row.clientUuid))?.syncStatus).toBe(
+      'blocked',
+    )
+  })
+
+  it('交易 pending_update 404 且交易本身也不存在：移除本機紀錄', async () => {
+    const row = await seedTransaction('pending_update')
+    mocks.transactionUpdate.mockRejectedValueOnce(notFoundError('找不到交易'))
+    mocks.transactionGetById.mockRejectedValueOnce(notFoundError('找不到交易'))
+
+    expect(await pushTransactionDraft(row)).toBe('ok')
+    expect(await offlineDb.financeTransactionMirror.get(row.clientUuid)).toBeUndefined()
+  })
+
+  it('pending_update 404 後確認請求斷線：回 network-down 並保留草稿', async () => {
+    const row = await seedTransaction('pending_update')
+    mocks.transactionUpdate.mockRejectedValueOnce(notFoundError('找不到分類'))
+    mocks.transactionGetById.mockRejectedValueOnce(networkDownError())
+
+    expect(await pushTransactionDraft(row)).toBe('network-down')
+    expect((await offlineDb.financeTransactionMirror.get(row.clientUuid))?.syncStatus).toBe(
+      'pending_update',
+    )
+  })
+
+  it('pending_delete 404：不查 GET，直接移除（刪除意圖已達成）', async () => {
+    const budget = await seedBudget('pending_delete')
+    mocks.budgetDelete.mockRejectedValueOnce(notFoundError('找不到預算'))
+    expect(await pushBudgetDraft(budget)).toBe('ok')
+
+    const goal = await seedGoal('pending_delete')
+    mocks.goalDelete.mockRejectedValueOnce(notFoundError('找不到目標'))
+    expect(await pushGoalDraft(goal)).toBe('ok')
+
+    const tx = await seedTransaction('pending_delete')
+    mocks.transactionDelete.mockRejectedValueOnce(notFoundError('找不到交易'))
+    expect(await pushTransactionDraft(tx)).toBe('ok')
+
+    expect(mocks.budgetGetById).not.toHaveBeenCalled()
+    expect(mocks.goalGetById).not.toHaveBeenCalled()
+    expect(mocks.transactionGetById).not.toHaveBeenCalled()
+    expect(await offlineDb.financeBudgetMirror.get(budget.clientUuid)).toBeUndefined()
   })
 })
