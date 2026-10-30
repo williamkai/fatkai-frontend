@@ -362,6 +362,17 @@ describe('useFinanceBudgets（已同步 + 本地優先讀取偏好開啟，例�
     unmount()
   })
 
+  it('分類表為空時 liveQuery 不寫入，改由訂閱前種子分類，不出現本機讀取失敗', async () => {
+    await offlineDb.financeBudgetMirror.put(budgetMirrorRow({ clientUuid: 'b-1' }))
+    const { state, unmount } = mountBudgets(true)
+
+    await waitUntil(() => state.list.value.length === 1)
+
+    expect(await offlineDb.financeCategoryMirror.count()).toBeGreaterThan(0)
+    expect(mocks.error).not.toHaveBeenCalled()
+    unmount()
+  })
+
   it('分類改名會刷新多個預算摘要，且同一輪只讀一次分類清單', async () => {
     await offlineDb.financeCategoryMirror.put(categoryMirrorRow({ isSystem: true }))
     await offlineDb.financeBudgetMirror.bulkPut([
@@ -379,7 +390,7 @@ describe('useFinanceBudgets（已同步 + 本地優先讀取偏好開啟，例�
     await offlineDb.financeCategoryMirror.update('cat-1', { name: '日常飲食' })
     await waitUntil(() => state.summaries.value[0]?.items[0]?.category.name === '日常飲食')
 
-    expect(categoriesRead).toHaveBeenCalledTimes(4)
+    expect(categoriesRead).toHaveBeenCalledTimes(3)
     unmount()
   })
 

@@ -341,6 +341,27 @@ describe('VditorEditor', () => {
       wrapper.unmount()
     })
 
+    it('重試後舊實例晚到的 after 不影響新實例（計時器與 ready 狀態）', async () => {
+      const wrapper = mountEditor()
+      await nextTick()
+      await vi.advanceTimersByTimeAsync(20_000)
+      expect(wrapper.text()).toContain('編輯器載入失敗')
+
+      await wrapper.get('[data-test="vditor-retry"]').trigger('click')
+      await nextTick()
+      expect(mocks.pendingAfters).toHaveLength(2)
+
+      // 舊實例的資源這時才載完：不得清掉新實例的逾時計時器
+      mocks.pendingAfters[0]?.()
+      expect(vi.getTimerCount()).toBe(1)
+
+      // 新實例仍未 ready，逾時後照常顯示失敗
+      await vi.advanceTimersByTimeAsync(20_000)
+      expect(wrapper.text()).toContain('編輯器載入失敗')
+
+      wrapper.unmount()
+    })
+
     it('在逾時前 ready 就不顯示失敗；卸載會清除計時器', async () => {
       const wrapper = mountEditor()
       await nextTick()

@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppError, isServerUnreachable } from '@/core/http/errors'
 import { SystemModuleCode } from '@/core/types'
 import { useAuthStore } from '@/stores/auth'
+import { useServerAvailabilityStore } from '@/stores/serverAvailability'
 import { useSyncSettingsStore } from '@/stores/syncSettings'
 import type {
   FoodCatalogMirrorRecord,
@@ -34,6 +35,12 @@ const mocks = vi.hoisted(() => ({
   create: vi.fn(),
   update: vi.fn(),
   sync: vi.fn(),
+}))
+
+const toastMock = vi.hoisted(() => vi.fn())
+
+vi.mock('@/core/ui/appErrorFeedback', () => ({
+  showComposableApiErrorToast: toastMock,
 }))
 
 let isOnlineRef: Ref<boolean> = ref(true)
@@ -772,6 +779,11 @@ describe('createCatalogOfflineStack', () => {
       unmount()
     })
 
+    // 測試沒有登入使用者，hasModule 預設為 false 會讓 syncNow 提早返回；需要實際走同步流程的案例先放行
+    const grantModule = (): void => {
+      vi.spyOn(useAuthStore(), 'hasModule').mockReturnValue(true)
+    }
+
     it('syncNow 遇到非斷線的 pull 錯誤仍會 resolve（不拋出）', async () => {
       const stack = buildStack()
       mocks.sync.mockRejectedValue(
@@ -782,6 +794,60 @@ describe('createCatalogOfflineStack', () => {
 
       await expect(state.syncNow()).resolves.toBeUndefined()
       expect(state.isSyncing.value).toBe(false)
+      unmount()
+    })
+
+    it('syncNow 的 pull 遇到 503：標記伺服器不可用且不跳 toast', async () => {
+      const stack = buildStack()
+      mocks.sync.mockRejectedValue(
+        new AppError({ message: '服務不可用', code: 'UNKNOWN', status: 503, handled: false }),
+      )
+      const { state, unmount } = mountSync(stack)
+      await flushPromises()
+      grantModule()
+      toastMock.mockClear()
+
+      await expect(state.syncNow()).resolves.toBeUndefined()
+
+      expect(useServerAvailabilityStore().isServerAvailable).toBe(false)
+      expect(toastMock).not.toHaveBeenCalled()
+      unmount()
+    })
+
+    it('syncNow 的 push 連不上（503）：標記不可用並略過 pull', async () => {
+      const stack = buildStack()
+      await stack.createOfflineRecord({ ...INPUT, name: '待推送' })
+      mocks.create.mockRejectedValue(
+        new AppError({ message: '服務不可用', code: 'UNKNOWN', status: 503, handled: false }),
+      )
+      const { state, unmount } = mountSync(stack)
+      await flushPromises()
+      grantModule()
+      mocks.sync.mockClear()
+
+      await expect(state.syncNow()).resolves.toBeUndefined()
+
+      expect(useServerAvailabilityStore().isServerAvailable).toBe(false)
+      expect(mocks.sync).not.toHaveBeenCalled()
+      unmount()
+    })
+
+    it('syncNow 的 push 丟出未預期錯誤：不往外拋，仍繼續 pull', async () => {
+      const stack = buildStack()
+      await stack.createOfflineRecord({ ...INPUT, name: '待推送' })
+      mocks.sync.mockResolvedValue({ result: true, data: { items: [], total: 0 } })
+      mocks.create.mockRejectedValue(
+        new AppError({ message: '伺服器錯誤', code: 'UNKNOWN', status: 500, handled: true }),
+      )
+      const { state, unmount } = mountSync(stack)
+      await flushPromises()
+      grantModule()
+      mocks.sync.mockClear()
+
+      await expect(state.syncNow()).resolves.toBeUndefined()
+
+      expect(mocks.sync).toHaveBeenCalled()
+      expect(useServerAvailabilityStore().isServerAvailable).toBe(true)
       unmount()
     })
 

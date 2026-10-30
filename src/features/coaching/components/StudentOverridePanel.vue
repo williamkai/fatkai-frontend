@@ -191,6 +191,7 @@ const handleSave = async (): Promise<void> => {
           round
           data-test="override-save"
           :loading="isSaving"
+          :disabled="isLoadingDetail"
           @click="handleSave"
         >
           儲存

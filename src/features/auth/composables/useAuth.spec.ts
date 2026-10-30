@@ -148,7 +148,7 @@ describe('useAuth', () => {
     await expect(pending).resolves.toEqual(payload)
 
     expect(auth.isLoading.value).toBe(false)
-    expect(mocks.success).toHaveBeenCalledWith('登入成功')
+    expect(mocks.success).not.toHaveBeenCalled()
     expect(mocks.showComposableApiErrorToast).not.toHaveBeenCalled()
   })
 
@@ -483,7 +483,7 @@ describe('useAuth', () => {
     const auth = useAuth()
     expect(await auth.googleCallback('code', 'state')).toEqual(payload)
     expect(mocks.googleCallback).toHaveBeenCalledExactlyOnceWith({ code: 'code', state: 'state' })
-    expect(mocks.success).toHaveBeenCalledExactlyOnceWith('登入成功')
+    expect(mocks.success).not.toHaveBeenCalled()
     expect(auth.isLoading.value).toBe(false)
   })
 })

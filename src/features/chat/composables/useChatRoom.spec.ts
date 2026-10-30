@@ -752,6 +752,21 @@ describe('useChatRoom', () => {
     unmount()
   })
 
+  it('收到未知事件時忽略，不跳警告也不中斷連線', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const { state, unmount } = mountChatRoom()
+    await flushPromises()
+    const socket = MockWebSocket.instances[0]!
+    socket.triggerOpen()
+
+    socket.triggerMessage({ event: 'future_event', data: {} } as never)
+
+    expect(mocks.warning).not.toHaveBeenCalled()
+    expect(state.connectionState.value).toBe('open')
+    warnSpy.mockRestore()
+    unmount()
+  })
+
   it('收到無法解析的訊息只記警告，不會拋出例外', async () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     const { unmount } = mountChatRoom()
@@ -1236,7 +1251,10 @@ describe('useChatRoom', () => {
     await flushPromises()
     const socket = MockWebSocket.instances[0]!
     socket.triggerOpen()
-    socket.triggerMessage({ event: 'message_created', data: createMessage({ id: 7, content: '舊' }) })
+    socket.triggerMessage({
+      event: 'message_created',
+      data: createMessage({ id: 7, content: '舊' }),
+    })
     mocks.updateMessage.mockResolvedValueOnce({
       result: true,
       data: createMessage({ id: 7, content: '新' }),
@@ -1254,7 +1272,10 @@ describe('useChatRoom', () => {
     await flushPromises()
     const socket = MockWebSocket.instances[0]!
     socket.triggerOpen()
-    socket.triggerMessage({ event: 'message_created', data: createMessage({ id: 8, content: 'x' }) })
+    socket.triggerMessage({
+      event: 'message_created',
+      data: createMessage({ id: 8, content: 'x' }),
+    })
 
     await state.deleteMessage(8)
 
@@ -1279,9 +1300,7 @@ describe('useChatRoom', () => {
       event: 'message_created',
       data: createMessage({ id: 4, user_id: 5, display_name: '沒展開的人' }),
     })
-    mocks.listMembers.mockResolvedValue(
-      memberPage([{ ...makeMember(2), display_name: '新暱稱' }]),
-    )
+    mocks.listMembers.mockResolvedValue(memberPage([{ ...makeMember(2), display_name: '新暱稱' }]))
 
     socket.triggerMessage({ event: 'member_list_changed' })
     await flushPromises()

@@ -17,6 +17,7 @@ import {
 import {
   getByClientUuid as getLocalCategory,
   getByLocalId as getLocalCategoryByLocalId,
+  ensureSeeded as ensureLocalCategoriesSeeded,
   listCategories as listLocalCategories,
 } from '../offline/categoryRepository'
 import { toBudgetMirrorRecord } from '../offline/pullSync'
@@ -226,10 +227,13 @@ export function useFinanceBudgets(options?: UseFinanceBudgetsOptions): UseFinanc
 
   useLocalMirrorLiveQuery({
     enabled: accessMode.shouldReadLocalMirror,
+    // liveQuery 的 querier 只能讀不能寫（Dexie 會丟 ReadOnlyError），所以種子分類放在訂閱前，
+    // 種子寫入完成後表格變動會讓 liveQuery 自動重發
+    onSubscribe: () => void ensureLocalCategoriesSeeded(),
     query: async () => {
       const budgets = await offlineDb.financeBudgetMirror.toArray()
       const transactions = await offlineDb.financeTransactionMirror.toArray()
-      const categories = await listLocalCategories()
+      const categories = await offlineDb.financeCategoryMirror.toArray()
       // 已同步過的紀錄刪除時只標記 pending_delete（見 budgetRepository.ts::deleteBudget、
       // transactionRepository.ts::deleteTransaction），真正的刪除要等推送成功才發生；畫面清單與
       // 花費統計都要排除掉，不然「刪除」看起來成功了但預算/花費金額還是把它算進去。

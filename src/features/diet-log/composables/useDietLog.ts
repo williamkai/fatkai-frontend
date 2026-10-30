@@ -166,6 +166,10 @@ export function useDietLog(): UseDietLogReturn {
       if (!result.ok) return
       if (result.value.result) {
         apiDashboard.value = result.value.data
+      } else {
+        // 業務失敗（2xx＋result:false）：清空，避免日期已切換、內容仍是前一天；與 catch 分支一致
+        apiDashboard.value = null
+        ElMessage.error(result.value.message || '載入資料失敗，請稍後再試')
       }
       apiLoading.value = false
     } catch (error) {
@@ -191,10 +195,13 @@ export function useDietLog(): UseDietLogReturn {
   }
 
   /** 本機合成負數 id 反查回 clientUuid，供 update/delete 使用 */
-  async function resolveLogClientUuid(id: number): Promise<string | null> {
+  async function resolveLogClientUuid(
+    id: number,
+    records: DietLogMirrorRecord[] = mirrorRecords.value,
+  ): Promise<string | null> {
     return (
-      mirrorRecords.value.find((r) => (r.serverId ?? localIdFromClientUuid(r.clientUuid)) === id)
-        ?.clientUuid ?? null
+      records.find((r) => (r.serverId ?? localIdFromClientUuid(r.clientUuid)) === id)?.clientUuid ??
+      null
     )
   }
 
@@ -312,10 +319,10 @@ export function useDietLog(): UseDietLogReturn {
 
     /** 離線分支與「線上直送失敗時降級」共用：改寫本機鏡像那一列（已同步過的話會轉成 pending_update）。 */
     const updateLocalDraft = async (): Promise<boolean> => {
-      const clientUuid = await resolveLogClientUuid(id)
-      const existing = clientUuid
-        ? mirrorRecords.value.find((r) => r.clientUuid === clientUuid)
-        : undefined
+      // 直接讀 Dexie：PWA 線上模式 liveQuery 未訂閱、mirrorRecords 為空，降級時不能靠它查找
+      const records = await offlineDb.dietLogMirror.toArray()
+      const clientUuid = await resolveLogClientUuid(id, records)
+      const existing = clientUuid ? records.find((r) => r.clientUuid === clientUuid) : undefined
       if (!clientUuid || !existing) {
         ElMessage.error('找不到該筆紀錄')
         return false
@@ -426,7 +433,10 @@ export function useDietLog(): UseDietLogReturn {
         onError: async (err) => {
           if (isPwaStandalone.value && isServerUnreachable(err)) {
             serverAvailabilityStore.markServerUnavailable()
-            const clientUuid = await resolveLogClientUuid(id)
+            const clientUuid = await resolveLogClientUuid(
+              id,
+              await offlineDb.dietLogMirror.toArray(),
+            )
             if (clientUuid) {
               await dietSync.deleteOffline(clientUuid)
               ElMessage.warning('目前連不上伺服器，已排入待同步刪除')

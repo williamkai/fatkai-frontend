@@ -48,7 +48,6 @@ export function useAuth(): UseAuthReturn {
         ElMessage.error(res.message || '登入失敗')
         return null
       }
-      ElMessage.success('登入成功')
       return res.data
     } catch (error) {
       showComposableApiErrorToast(error, '登入失敗')
@@ -203,7 +202,6 @@ export function useAuth(): UseAuthReturn {
         ElMessage.error(res.message || 'Google 登入驗證失敗')
         return null
       }
-      ElMessage.success('登入成功')
       return res.data
     } catch (error) {
       showComposableApiErrorToast(error, 'Google 登入驗證失敗')

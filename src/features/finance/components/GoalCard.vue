@@ -2,7 +2,11 @@
 import { roundProgressPercent } from '../utils/progressPercent'
 
 import type { GoalItem, GoalStatus } from '../types'
-import { formatFinanceCurrency, subtractFinanceAmounts } from '../utils/formatFinanceAmount'
+import {
+  FINANCE_AMOUNT_WITH_CENTS,
+  formatFinanceCurrency,
+  subtractFinanceAmounts,
+} from '../utils/formatFinanceAmount'
 
 const props = defineProps<{
   goal: GoalItem
@@ -26,10 +30,14 @@ const progressColor = computed(() => {
 })
 
 const formattedCurrent = computed(() =>
-  maskAmount(formatFinanceCurrency('$', Number(props.goal.current_amount))),
+  maskAmount(
+    formatFinanceCurrency('$', Number(props.goal.current_amount), FINANCE_AMOUNT_WITH_CENTS),
+  ),
 )
 const formattedTarget = computed(() =>
-  maskAmount(formatFinanceCurrency('$', Number(props.goal.target_amount))),
+  maskAmount(
+    formatFinanceCurrency('$', Number(props.goal.target_amount), FINANCE_AMOUNT_WITH_CENTS),
+  ),
 )
 const remaining = computed(() =>
   Math.max(
@@ -37,7 +45,9 @@ const remaining = computed(() =>
     subtractFinanceAmounts(Number(props.goal.target_amount), Number(props.goal.current_amount)),
   ),
 )
-const formattedRemaining = computed(() => maskAmount(formatFinanceCurrency('$', remaining.value)))
+const formattedRemaining = computed(() =>
+  maskAmount(formatFinanceCurrency('$', remaining.value, FINANCE_AMOUNT_WITH_CENTS)),
+)
 
 const targetDateLabel = computed(() => {
   if (!props.goal.target_date) return null

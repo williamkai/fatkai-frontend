@@ -637,6 +637,71 @@ describe('useDietLog', () => {
     expect(mocks.success).not.toHaveBeenCalled()
     unmount()
   })
+
+  it('Dashboard 回 result=false（業務失敗）時清空前一天資料並提示，不殘留舊內容', async () => {
+    mocks.getDashboard
+      .mockResolvedValueOnce({ result: true, data: createDashboard('2026-07-25') })
+      .mockResolvedValueOnce({ result: false, message: '查無資料', data: null })
+    const { state, unmount } = mountDietLog()
+    await flushPromises()
+    expect(state.dashboard.value?.target_date).toBe('2026-07-25')
+
+    state.selectedDate.value = '2026-07-26'
+    await flushPromises()
+
+    expect(state.dashboard.value).toBeNull()
+    expect(state.loading.value).toBe(false)
+    expect(mocks.error).toHaveBeenCalledWith('查無資料')
+    unmount()
+  })
+
+  it('PWA 線上模式（mirrorRecords 未訂閱為空）：update 因連不上伺服器降級時直接讀 Dexie，不報找不到', async () => {
+    await offlineDb.dietLogMirror.clear()
+    await offlineDb.dietLogMirror.put(mirrorRow({ clientUuid: 'c-20', serverId: 20 }))
+    mocks.update.mockRejectedValueOnce(
+      new AppError({ message: '無法連線到伺服器', code: 'UNKNOWN', status: 0, handled: true }),
+    )
+    const { state, unmount } = mountDietLog()
+    await flushPromises()
+
+    await state.updateLog(20, { serving_count: 3 })
+
+    expect(mocks.error).not.toHaveBeenCalledWith('找不到該筆紀錄')
+    expect(mocks.updateOffline).toHaveBeenCalledWith(
+      'c-20',
+      expect.objectContaining({ servingCount: 3 }),
+    )
+    unmount()
+  })
+
+  it('PWA 線上模式（mirrorRecords 未訂閱為空）：delete 因連不上伺服器降級時直接讀 Dexie 排入待同步刪除', async () => {
+    await offlineDb.dietLogMirror.clear()
+    await offlineDb.dietLogMirror.put(mirrorRow({ clientUuid: 'c-21', serverId: 21 }))
+    mocks.confirmAndDelete.mockImplementation(
+      async (
+        run: () => Promise<boolean | void>,
+        options: { onError?: (err: unknown) => void | Promise<void> },
+      ): Promise<boolean> => {
+        try {
+          return (await run()) !== false
+        } catch (err) {
+          await options.onError?.(err)
+          return false
+        }
+      },
+    )
+    mocks.delete.mockRejectedValueOnce(
+      new AppError({ message: '無法連線到伺服器', code: 'UNKNOWN', status: 0, handled: true }),
+    )
+    const { state, unmount } = mountDietLog()
+    await flushPromises()
+
+    await state.deleteLog(21)
+
+    expect(mocks.deleteOffline).toHaveBeenCalledWith('c-21')
+    expect(mocks.showComposableApiErrorToast).not.toHaveBeenCalled()
+    unmount()
+  })
 })
 
 /**

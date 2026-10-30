@@ -12,10 +12,15 @@ const mocks = vi.hoisted(() => ({
   loginSuccess: vi.fn(),
   redirectAfterAuthLogin: vi.fn(),
   replace: vi.fn(),
+  success: vi.fn(),
   route: {
     query: {} as Record<string, string | undefined>,
   },
   useAuth: vi.fn(),
+}))
+
+vi.mock('element-plus', () => ({
+  ElMessage: { success: mocks.success },
 }))
 
 vi.mock('./useAuth', () => ({
@@ -125,6 +130,7 @@ describe('useGoogleCallbackFlow', () => {
       mocks.confirmLocalDataWipe,
     )
     expect(mocks.redirectAfterAuthLogin).toHaveBeenCalledWith(payload.user, true)
+    expect(mocks.success).toHaveBeenCalledExactlyOnceWith('登入成功')
     expect(state.isError.value).toBe(false)
     expect(mocks.replace).not.toHaveBeenCalled()
     unmount()
@@ -211,6 +217,7 @@ describe('useGoogleCallbackFlow', () => {
     expect(state.isError.value).toBe(true)
     expect(state.statusMessage.value).toContain('無法準備本機資料')
     expect(mocks.loginSuccess).not.toHaveBeenCalled()
+    expect(mocks.success).not.toHaveBeenCalled()
     expect(mocks.redirectAfterAuthLogin).not.toHaveBeenCalled()
     await vi.advanceTimersByTimeAsync(2000)
     expect(mocks.replace).toHaveBeenCalledWith('/login')
@@ -229,6 +236,7 @@ describe('useGoogleCallbackFlow', () => {
 
     expect(mocks.abortLoginAfterCancelledAccountSwitch).toHaveBeenCalledOnce()
     expect(mocks.loginSuccess).not.toHaveBeenCalled()
+    expect(mocks.success).not.toHaveBeenCalled()
     expect(mocks.redirectAfterAuthLogin).not.toHaveBeenCalled()
     expect(state.isError.value).toBe(true)
     expect(state.statusMessage.value).toContain('已取消登入')

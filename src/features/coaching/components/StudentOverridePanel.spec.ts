@@ -110,6 +110,21 @@ describe('StudentOverridePanel', () => {
     expect(mocks.delete).toHaveBeenCalledWith(summary)
   })
 
+  it('載入既有安排詳情期間儲存鈕停用，避免把上一筆的內容存到錯誤的 id', async () => {
+    mocks.edit.mockResolvedValue(true)
+    state.list.value = [summary]
+    state.total.value = 1
+    const wrapper = mountPanel()
+    state.isLoadingDetail.value = true
+    wrapper.getComponent(stubs.BaseCardActions).vm.$emit('edit')
+    await wrapper.vm.$nextTick()
+    const save = wrapper.get('[data-test="override-save"]')
+    expect(save.attributes('disabled')).toBeDefined()
+    state.isLoadingDetail.value = false
+    await wrapper.vm.$nextTick()
+    expect(wrapper.get('[data-test="override-save"]').attributes('disabled')).toBeUndefined()
+  })
+
   it('新增呼叫初始化，日期禁選昨日；可修改日期與內容，取消會關閉', async () => {
     const wrapper = mountPanel()
     await wrapper.get('[data-test="override-create"]').trigger('click')

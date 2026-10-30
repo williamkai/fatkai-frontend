@@ -24,6 +24,7 @@ import { findByLocalId } from '@/offline/storage/localId'
 import { resolveServerIdByClientUuid } from '@/offline/sync/resolveServerIdByClientUuid'
 import { useIsPwaStandalone } from '@/core/device/useIsPwaStandalone'
 import { useOnlineStatus } from '@/core/device/useOnlineStatus'
+import { useServerAvailabilityStore } from '@/stores/serverAvailability'
 
 export interface CatalogMirrorRecord<S extends string> {
   clientUuid: string
@@ -338,7 +339,11 @@ export function createCatalogOfflineStack<
         supersededStatus: () => config.statuses.pendingCreate,
       },
     )
-    if (written === 'applied' && res.data.client_uuid && res.data.client_uuid !== draft.clientUuid) {
+    if (
+      written === 'applied' &&
+      res.data.client_uuid &&
+      res.data.client_uuid !== draft.clientUuid
+    ) {
       await rekeyToServerUuid(draft.clientUuid, res.data.client_uuid)
     }
     return written === 'superseded' ? 'superseded' : 'ok'
@@ -369,7 +374,7 @@ export function createCatalogOfflineStack<
       // 使用者一直在改：先放著，下一輪背景同步再補送（本機內容已保留，不會遺失）
       return 'ok'
     } catch (error) {
-      if (error instanceof AppError && error.status === 0) return 'network-down'
+      if (isServerUnreachable(error)) return 'network-down'
       if (error instanceof AppError && error.status === 403) {
         await tableHelpers.setStatus(draft.clientUuid, config.statuses.blocked)
         return 'skip'
@@ -514,6 +519,7 @@ export function createCatalogOfflineStack<
 
     const authStore = useAuthStore()
     const syncSettingsStore = useSyncSettingsStore()
+    const serverAvailabilityStore = useServerAvailabilityStore()
     const isSyncEnabled = computed(() => syncSettingsStore.isSyncEnabled(config.module))
     // 僅已安裝 PWA 才需要本機目錄快取，非 PWA 分頁一律視為已同步、不執行 pull（避免把伺服器資料
     // 寫進非 PWA 分頁的 Dexie，違反「本地儲存僅限 PWA」原則）。
@@ -529,12 +535,22 @@ export function createCatalogOfflineStack<
 
       isSyncing.value = true
       try {
-        await pushAllPending()
+        // 與 useMirrorSyncPwaGated.syncNow 同一套語意：連不上伺服器就標記不可用並略過注定失敗的 pull
+        let networkDown = false
         try {
-          await syncFromServer()
+          networkDown = (await pushAllPending()).networkDown
         } catch (error) {
-          if (!(error instanceof AppError) || error.status !== 0) {
-            showComposableApiErrorToast(error, config.syncErrorMessage)
+          if (isServerUnreachable(error)) networkDown = true
+          else showComposableApiErrorToast(error, config.syncErrorMessage)
+        }
+        if (networkDown) {
+          serverAvailabilityStore.markServerUnavailable()
+        } else {
+          try {
+            await syncFromServer()
+          } catch (error) {
+            if (isServerUnreachable(error)) serverAvailabilityStore.markServerUnavailable()
+            else showComposableApiErrorToast(error, config.syncErrorMessage)
           }
         }
       } finally {

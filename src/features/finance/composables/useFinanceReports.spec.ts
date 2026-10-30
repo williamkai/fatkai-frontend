@@ -336,6 +336,22 @@ describe('useFinanceReports', () => {
       unmount()
     })
 
+    it('金額總計以 HALF_UP 進位（1.005 → 1.01，不受二進位浮點影響）', async () => {
+      mocks.listLocalTransactions.mockResolvedValue([
+        createLocalTransaction({
+          clientUuid: 'tx-half-up',
+          categoryClientUuid: 'cat-food',
+          amount: 1.005,
+        }),
+      ])
+
+      const { state, unmount } = mountReports()
+      await flushPromises()
+
+      expect(state.monthlyReport.value?.total_expense).toBe(1.01)
+      unmount()
+    })
+
     it('趨勢報表把 6 月支出算進去，不打 API', async () => {
       const { state, unmount } = mountReports()
       await flushPromises()

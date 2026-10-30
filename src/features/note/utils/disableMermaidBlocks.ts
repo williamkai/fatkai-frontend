@@ -23,9 +23,23 @@ export function disableMermaidBlocks(html: string): string {
 }
 
 /**
- * Mermaid 不執行點擊腳本，PlantUML 不將原文傳到第三方，ECharts 的 option 會經 vditor 的
- * looseJsonParse（`Function(...)`）執行任意 JS；三者改顯示程式碼。
+ * 預覽中停用的圖表語言。Mermaid 不執行點擊腳本，PlantUML 不將原文傳到第三方，ECharts 的
+ * option 會經 vditor 的 looseJsonParse（`Function(...)`）執行任意 JS；graphviz 的錯誤訊息
+ * 以 innerHTML 插入，flowchart／markmap／mindmap／abc／smiles 同樣由 vditor 無條件渲染。
+ * 專案內沒有使用這些語法，一律改顯示程式碼，避免公開筆記夾帶可執行內容。
  */
+const DISABLED_DIAGRAM_LANGUAGES = [
+  'mermaid',
+  'plantuml',
+  'echarts',
+  'graphviz',
+  'flowchart',
+  'markmap',
+  'mindmap',
+  'abc',
+  'smiles',
+]
+
 export function disableExternalDiagramBlocks(html: string): string {
-  return disableBlocks(html, ['mermaid', 'plantuml', 'echarts'])
+  return disableBlocks(html, DISABLED_DIAGRAM_LANGUAGES)
 }
