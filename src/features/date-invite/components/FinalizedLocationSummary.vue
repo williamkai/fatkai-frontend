@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import type { Location } from '../types'
+import type { GuestLocation } from '../types'
 import { safeHttpUrl } from '../utils/safeHttpUrl'
 
 defineProps<{
-  location: Location | null
+  location: GuestLocation | null
 }>()
 </script>
 
