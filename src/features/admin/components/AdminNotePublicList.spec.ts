@@ -77,6 +77,14 @@ describe('AdminNotePublicList', () => {
     expect(wrapper.text()).toContain('#筆記')
   })
 
+  it('更新日期以台北曆日顯示（UTC 16:00 已是台北隔天）', () => {
+    const note = setState(createAdminNoteListItem({ updated_at: '2026-07-25T16:30:00Z' }))
+    const wrapper = mountView(note)
+
+    expect(wrapper.text()).toContain('2026-07-26')
+    expect(wrapper.text()).not.toContain('2026-07-25')
+  })
+
   it('搜尋轉送 composable', async () => {
     setState()
     const wrapper = mountView()

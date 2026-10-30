@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { toTpeCalendarDateYmd } from '@/core/utils/date'
 import { useAdminNotePublic } from '../composables/useAdminNotePublic'
 
 const {
@@ -76,7 +77,7 @@ const {
 
         <el-table-column label="更新時間" width="120">
           <template #default="{ row }">
-            <span class="text-xs text-gray-500">{{ row.updated_at?.split('T')[0] }}</span>
+            <span class="text-xs text-gray-500">{{ row.updated_at ? toTpeCalendarDateYmd(row.updated_at) : '' }}</span>
           </template>
         </el-table-column>
 

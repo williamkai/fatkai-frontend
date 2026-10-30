@@ -311,6 +311,36 @@ describe('finance pushQueue: pushCategoryDraft 父分類解析', () => {
     )
   })
 
+  it('pending_update 圖示被清除（null）時送 icon: null，後端才會真的清掉舊圖示', async () => {
+    const draft = await createCategory({
+      name: '外食',
+      categoryType: 'expense',
+      icon: '🍜',
+      color: null,
+      sortOrder: 1,
+      parentServerId: null,
+      parentClientUuid: null,
+    })
+    await offlineDb.financeCategoryMirror.update(draft.clientUuid, {
+      serverId: 201,
+      syncStatus: 'pending_update',
+      icon: null,
+    })
+    const updated = await offlineDb.financeCategoryMirror.get(draft.clientUuid)
+    if (!updated) throw new Error('setup failed')
+    mocks.categoryUpdate.mockResolvedValue({
+      result: true,
+      data: { id: 201, ...RESPONSE_BASE, icon: null },
+    })
+
+    await pushCategoryDraft(updated)
+
+    expect(mocks.categoryUpdate).toHaveBeenCalledWith(
+      201,
+      expect.objectContaining({ icon: null }),
+    )
+  })
+
   it('pending_delete 遇到 422：保留刪除意圖並回傳 skip', async () => {
     const draft = await createCategory({
       name: '外食',
@@ -2773,7 +2803,7 @@ describe('finance pushQueue: 更新、刪除與關聯遺失的邊界', () => {
     await expect(pushTransactionDraft(transaction)).resolves.toBe('ok')
     expect(mocks.categoryUpdate).toHaveBeenCalledWith(3, {
       name: '餐飲',
-      icon: undefined,
+      icon: null,
       color: '#123456',
       sort_order: 0,
     })

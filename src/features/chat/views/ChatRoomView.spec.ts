@@ -1,5 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils'
-import { defineComponent, h, nextTick, ref } from 'vue'
+import { computed, defineComponent, h, nextTick, ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ChatConnectionState } from '../composables/useChatRoom'
 import { ElButtonStub, ElInputStub } from '../test/componentStubs'
@@ -73,6 +73,7 @@ function createMessage(overrides: Partial<ChatMessageRead> = {}): ChatMessageRea
 
 interface RoomState {
   canDeleteMessage: ReturnType<typeof vi.fn>
+  canManageRoom: ReturnType<typeof ref<boolean>>
   canEditMessage: ReturnType<typeof vi.fn>
   connectionState: ReturnType<typeof ref<ChatConnectionState>>
   deleteMessage: typeof mocks.deleteMessage
@@ -107,8 +108,11 @@ interface RoomState {
 }
 
 function createRoomState(overrides: Partial<RoomState> = {}): RoomState {
+  const room = overrides.room ?? ref(createRoom())
   return {
     canDeleteMessage: vi.fn(() => false),
+    // 預設比照房主（room.is_owner）；Admin 情境由個別測試覆寫
+    canManageRoom: computed(() => Boolean(room.value?.is_owner)) as RoomState['canManageRoom'],
     canEditMessage: vi.fn(() => false),
     connectionState: ref<ChatConnectionState>('open'),
     deleteMessage: mocks.deleteMessage,
@@ -133,7 +137,7 @@ function createRoomState(overrides: Partial<RoomState> = {}): RoomState {
     members: ref([]),
     messages: ref([createMessage()]),
     newMessageTick: ref(0),
-    room: ref(createRoom()),
+    room,
     sendMessage: mocks.sendMessage,
     setDisplayName: mocks.setDisplayName,
     startConnecting: mocks.startConnecting,
@@ -510,6 +514,18 @@ describe('ChatRoomView', () => {
 
     expect(mocks.updateRoom).toHaveBeenCalledWith({ name: '改名' })
     expect(wrapper.find('[data-test="edit-room-dialog"]').exists()).toBe(false)
+  })
+
+  it('given user can manage room (admin, not owner) will show the edit-room button', () => {
+    mocks.useChatRoom.mockReturnValue(
+      createRoomState({
+        room: ref(createRoom({ is_owner: false })),
+        canManageRoom: ref(true),
+      }),
+    )
+    const wrapper = mountView()
+
+    expect(wrapper.findAll('button').some((b) => b.text() === '編輯房間')).toBe(true)
   })
 
   it('given room.is_owner is false will hide the edit-room button and dialog', () => {

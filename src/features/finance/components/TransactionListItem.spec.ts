@@ -113,4 +113,26 @@ describe('TransactionListItem', () => {
     expect(wrapper.text()).not.toContain('$120')
     expect(wrapper.text()).not.toContain('-$120')
   })
+
+  it('local_sync_state 為 blocked：顯示「同步受阻」與重試鈕，點擊 emit retry-sync 帶 client_uuid', async () => {
+    const wrapper = mountItem(
+      createFinanceTransaction({ client_uuid: 'tx-uuid', local_sync_state: 'blocked' }),
+    )
+
+    const retry = wrapper.findAll('[data-test="retry-sync"]')
+    expect(retry.length).toBeGreaterThan(0)
+    await retry[0]!.trigger('click')
+
+    expect(wrapper.emitted('retry-sync')?.[0]).toEqual(['tx-uuid'])
+  })
+
+  it('local_sync_state 為 pending：不顯示重試鈕；已同步則兩者都沒有', () => {
+    const pending = mountItem(createFinanceTransaction({ local_sync_state: 'pending' }))
+    expect(pending.find('[data-test="retry-sync"]').exists()).toBe(false)
+    expect(pending.find('el-tag-stub[type="info"]').exists()).toBe(true)
+
+    const synced = mountItem(createFinanceTransaction())
+    expect(synced.find('[data-test="retry-sync"]').exists()).toBe(false)
+    expect(synced.find('el-tag-stub[type="info"]').exists()).toBe(false)
+  })
 })

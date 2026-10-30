@@ -1195,6 +1195,102 @@ describe('useChatRoom', () => {
     unmount()
   })
 
+  it('Admin 進非公開房間免密碼：不進 password_required，直接連線（對齊後端 is_privileged）', async () => {
+    useAuthStore().loginSuccess({
+      user: {
+        id: 9,
+        user_uuid: 'u-9',
+        username: 'admin',
+        role_name: 'admin',
+        nickname: null,
+        gender: 'M',
+        active_modules: [],
+      },
+    } as never)
+    mocks.getById.mockResolvedValue({ result: true, data: createRoom({ is_public: false }) })
+    const { state, unmount } = mountChatRoom()
+    await flushPromises()
+
+    expect(state.canManageRoom.value).toBe(true)
+    expect(state.connectionState.value).not.toBe('password_required')
+    expect(MockWebSocket.instances).toHaveLength(1)
+    unmount()
+  })
+
+  it('房主 canManageRoom 為 true，一般成員為 false', async () => {
+    mocks.getById.mockResolvedValue({ result: true, data: createRoom({ is_owner: false }) })
+    const normal = mountChatRoom()
+    await flushPromises()
+    expect(normal.state.canManageRoom.value).toBe(false)
+    normal.unmount()
+
+    mocks.getById.mockResolvedValue({ result: true, data: createRoom({ is_owner: true }) })
+    const owner = mountChatRoom()
+    await flushPromises()
+    expect(owner.state.canManageRoom.value).toBe(true)
+    owner.unmount()
+  })
+
+  it('updateMessage 成功後直接套用 PATCH 回傳的訊息（不等 WS 回音）', async () => {
+    const { state, unmount } = mountChatRoom()
+    await flushPromises()
+    const socket = MockWebSocket.instances[0]!
+    socket.triggerOpen()
+    socket.triggerMessage({ event: 'message_created', data: createMessage({ id: 7, content: '舊' }) })
+    mocks.updateMessage.mockResolvedValueOnce({
+      result: true,
+      data: createMessage({ id: 7, content: '新' }),
+    })
+
+    await state.updateMessage(7, '新')
+
+    expect(state.messages.value.find((m) => m.id === 7)?.content).toBe('新')
+    unmount()
+  })
+
+  it('deleteMessage 成功後本機直接標記為已刪除（不等 WS 回音）', async () => {
+    mocks.deleteMessage.mockResolvedValue({ result: true, data: true })
+    const { state, unmount } = mountChatRoom()
+    await flushPromises()
+    const socket = MockWebSocket.instances[0]!
+    socket.triggerOpen()
+    socket.triggerMessage({ event: 'message_created', data: createMessage({ id: 8, content: 'x' }) })
+
+    await state.deleteMessage(8)
+
+    const target = state.messages.value.find((m) => m.id === 8)
+    expect(target?.is_deleted).toBe(true)
+    expect(target?.content).toBeNull()
+    unmount()
+  })
+
+  it('成員改暱稱後 member_list_changed：已載入訊息的 display_name 同步更新', async () => {
+    const { state, unmount } = mountChatRoom()
+    await flushPromises()
+    const socket = MockWebSocket.instances[0]!
+    socket.triggerOpen()
+    socket.triggerMessage({ event: 'joined' })
+    await flushPromises()
+    socket.triggerMessage({
+      event: 'message_created',
+      data: createMessage({ id: 3, user_id: 2, display_name: '舊暱稱' }),
+    })
+    socket.triggerMessage({
+      event: 'message_created',
+      data: createMessage({ id: 4, user_id: 5, display_name: '沒展開的人' }),
+    })
+    mocks.listMembers.mockResolvedValue(
+      memberPage([{ ...makeMember(2), display_name: '新暱稱' }]),
+    )
+
+    socket.triggerMessage({ event: 'member_list_changed' })
+    await flushPromises()
+
+    expect(state.messages.value.find((m) => m.id === 3)?.display_name).toBe('新暱稱')
+    expect(state.messages.value.find((m) => m.id === 4)?.display_name).toBe('沒展開的人')
+    unmount()
+  })
+
   it('非公開房間且帶密碼：password query string 會附加在 WebSocket URL 上', async () => {
     mocks.getById.mockResolvedValue({ result: true, data: createRoom({ is_public: false }) })
     mocks.consumePendingRoomPassword.mockReturnValue('secret')

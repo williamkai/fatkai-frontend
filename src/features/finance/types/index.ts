@@ -185,7 +185,8 @@ export interface CreateCategoryData {
 
 export interface UpdateCategoryData {
   name?: string
-  icon?: string
+  /** `null` 清除圖示（後端 PATCH 支援）；省略代表不變 */
+  icon?: string | null
   color?: string | null
   sort_order?: number
 }
@@ -220,6 +221,8 @@ export interface TransactionItem {
   created_at: string
   /** 供 Pull sync 判斷「有沒有更新」的游標欄位 */
   updated_at: string
+  /** 僅讀本機鏡像時帶入：`pending` 待同步、`blocked` 被伺服器擋下需手動重試；已同步或線上資料不帶 */
+  local_sync_state?: 'pending' | 'blocked'
 }
 
 /** `GET /v1/finance/transactions/sync` 專用：多帶 deleted_at，非 null 代表這筆已被刪除。 */

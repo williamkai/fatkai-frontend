@@ -9,6 +9,7 @@ const {
   handleSearch,
   changePage,
   handleDelete,
+  retrySync,
   accounts,
   accountFilterOptions,
   incomeCategories,
@@ -134,7 +135,12 @@ const {
 
           <ul class="divide-y divide-gray-100 dark:divide-zinc-700">
             <li v-for="tx in list" :key="tx.id">
-              <TransactionListItem :transaction="tx" @edit="openEdit" @delete="handleDelete" />
+              <TransactionListItem
+                :transaction="tx"
+                @edit="openEdit"
+                @delete="handleDelete"
+                @retry-sync="retrySync"
+              />
             </li>
           </ul>
         </div>

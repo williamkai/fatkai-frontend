@@ -2,6 +2,7 @@
  * 純函式版的 push queue 邏輯（不依賴 Vue reactivity），供 `useDietLogSync` 使用，
  * 也供 `syncOrchestrator.ts` 在 App 啟動／斷線恢復時呼叫，不需要另外掛載一個 composable 實例。
  */
+import type { PushBatchResult } from '@/offline/sync/syncOrchestrator'
 import { AppError, isServerUnreachable } from '@/core/http/errors'
 import { resolveFoodServerId } from '@/features/food-library/offline/pushQueue'
 import { dietLogAPI } from '../api'
@@ -129,20 +130,24 @@ export async function pushDietLogDraft(draft: DietLogMirrorRecord): Promise<Diet
 }
 
 /** 依序推送所有待送出的草稿；遇到斷線就整批中止，其餘留給下次同步重試。回傳是否曾遇到斷線，
- *  供呼叫端判斷要不要跳過緊接著注定失敗的 pull。 */
-export async function pushAllPendingDietLogs(): Promise<{ networkDown: boolean }> {
+ *  供呼叫端判斷要不要跳過緊接著注定失敗的 pull，以及未送達（skip／blocked／conflict）的筆數。 */
+export async function pushAllPendingDietLogs(): Promise<PushBatchResult> {
   const pending = await listPending()
+  let undelivered = 0
   let firstError: unknown
   for (const draft of pending) {
     try {
       const outcome = await pushDietLogDraft(draft)
-      if (outcome === 'network-down') return { networkDown: true }
+      if (outcome === 'network-down') return { networkDown: true, undelivered }
+      // skip＝blocked／conflict／無法解析引用而本輪未送達，回報給 orchestrator 避免誤報「同步完成」
+      if (outcome === 'skip') undelivered += 1
     } catch (error) {
       // 單筆未預期錯誤（409／確定性 5xx 等）不可擋住後面的草稿；該筆維持 pending，
       // 本輪結束後再丟出第一個錯誤，讓呼叫端照舊記錄。
       firstError ??= error
+      undelivered += 1
     }
   }
   if (firstError !== undefined) throw firstError
-  return { networkDown: false }
+  return { networkDown: false, undelivered }
 }

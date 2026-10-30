@@ -20,6 +20,8 @@ import type { BodyMetricMirrorRecord, BodyMetricSyncStatus, OfflineBodyMetricInp
 function computeBmrFields(
   input: OfflineBodyMetricInput,
   profile: ProfileSnapshotRecord | null,
+  /** 該列自己的 calorieOffset 快照；非 null 時優先於目前 profile（後端更新時沿用列上的快照） */
+  planCalorieOffset: number | null = null,
 ): Pick<BodyMetricMirrorRecord, 'bmr' | 'tdee' | 'targetCalories'> {
   const { bmr, tdee, targetCalories } = calculateOfflineBmr({
     weight: input.weight,
@@ -28,7 +30,7 @@ function computeBmrFields(
     recordDate: input.recordDate,
     gender: profile?.gender ?? null,
     birthday: profile?.birthday ?? null,
-    calorieOffset: profile?.calorieOffset ?? null,
+    calorieOffset: planCalorieOffset ?? profile?.calorieOffset ?? null,
   })
   return { bmr, tdee, targetCalories }
 }
@@ -74,7 +76,8 @@ export async function updateDraft(
     activityLevel: input.activityLevel,
     syncStatus: existing.serverId == null ? 'pending_create' : 'pending_update',
     localRevision: nextRevision(existing),
-    ...computeBmrFields(input, profile),
+    // 比照後端 body_metric_service：更新時沿用該列的 goalType／calorieOffset 快照，只有列上沒有才退回目前 profile
+    ...computeBmrFields(input, profile, existing.calorieOffset),
   }
   await offlineDb.bodyMetricMirror.put(updated)
   return updated

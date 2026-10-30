@@ -276,7 +276,7 @@ describe('diet-log pushQueue', () => {
 
       const result = await pushAllPendingDietLogs()
 
-      expect(result).toEqual({ networkDown: false })
+      expect(result).toEqual({ networkDown: false, undelivered: 0 })
       expect(mocks.create).toHaveBeenCalledTimes(2)
       expect((await offlineDb.dietLogMirror.get(first.clientUuid))?.syncStatus).toBe('synced')
       expect((await offlineDb.dietLogMirror.get(second.clientUuid))?.syncStatus).toBe('synced')
@@ -291,7 +291,7 @@ describe('diet-log pushQueue', () => {
 
       const result = await pushAllPendingDietLogs()
 
-      expect(result).toEqual({ networkDown: true })
+      expect(result).toEqual({ networkDown: true, undelivered: 0 })
       expect(mocks.create).toHaveBeenCalledTimes(1)
     })
 
@@ -314,7 +314,7 @@ describe('diet-log pushQueue', () => {
 
       const result = await pushAllPendingDietLogs()
 
-      expect(result).toEqual({ networkDown: false })
+      expect(result).toEqual({ networkDown: false, undelivered: 1 })
       expect(mocks.create).toHaveBeenCalledTimes(2)
       expect((await offlineDb.dietLogMirror.get(rejected.clientUuid))?.syncStatus).toBe('blocked')
       expect((await offlineDb.dietLogMirror.get(valid.clientUuid))?.syncStatus).toBe('synced')
@@ -347,7 +347,7 @@ describe('diet-log pushQueue', () => {
     it('沒有待送出草稿時不呼叫任何 API', async () => {
       const result = await pushAllPendingDietLogs()
 
-      expect(result).toEqual({ networkDown: false })
+      expect(result).toEqual({ networkDown: false, undelivered: 0 })
       expect(mocks.create).not.toHaveBeenCalled()
     })
   })

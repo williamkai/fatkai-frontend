@@ -310,7 +310,7 @@ describe('workout-log pushQueue', () => {
 
       const result = await pushAllPendingWorkoutLogs()
 
-      expect(result).toEqual({ networkDown: false })
+      expect(result).toEqual({ networkDown: false, undelivered: 0 })
       expect(mocks.create).toHaveBeenCalledTimes(2)
       expect((await offlineDb.workoutSessionMirror.get(first.clientUuid))?.syncStatus).toBe(
         'synced',
@@ -329,7 +329,7 @@ describe('workout-log pushQueue', () => {
 
       const result = await pushAllPendingWorkoutLogs()
 
-      expect(result).toEqual({ networkDown: true })
+      expect(result).toEqual({ networkDown: true, undelivered: 0 })
       expect(mocks.create).toHaveBeenCalledTimes(1)
     })
 
@@ -356,7 +356,7 @@ describe('workout-log pushQueue', () => {
 
         const result = await pushAllPendingWorkoutLogs()
 
-        expect(result).toEqual({ networkDown: false })
+        expect(result).toEqual({ networkDown: false, undelivered: 1 })
         expect(mocks.create).toHaveBeenCalledTimes(2)
         expect((await offlineDb.workoutSessionMirror.get(rejected.clientUuid))?.syncStatus).toBe(
           'blocked',
@@ -457,7 +457,7 @@ describe('workout-log pushQueue', () => {
 
       const result = await pushAllPendingWorkoutLogs()
 
-      expect(result).toEqual({ networkDown: false })
+      expect(result).toEqual({ networkDown: false, undelivered: 1 })
       expect((await offlineDb.workoutSessionMirror.get(rejected.clientUuid))?.syncStatus).toBe(
         'blocked',
       )
@@ -469,7 +469,7 @@ describe('workout-log pushQueue', () => {
     it('沒有待送出草稿時不呼叫任何 API', async () => {
       const result = await pushAllPendingWorkoutLogs()
 
-      expect(result).toEqual({ networkDown: false })
+      expect(result).toEqual({ networkDown: false, undelivered: 0 })
       expect(mocks.create).not.toHaveBeenCalled()
     })
   })

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { toTpeCalendarDateYmd } from '@/core/utils/date'
 import type { UserModuleAccessItem } from '../types'
 
 const {
@@ -97,7 +98,7 @@ const revokeTitle = (status: UserModuleAccessItem['status']): string =>
 
       <el-table-column label="申請時間" width="120">
         <template #default="{ row }">
-          <span class="text-xs text-gray-500">{{ row.created_at?.split('T')[0] }}</span>
+          <span class="text-xs text-gray-500">{{ row.created_at ? toTpeCalendarDateYmd(row.created_at) : '' }}</span>
         </template>
       </el-table-column>
 

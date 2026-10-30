@@ -11,6 +11,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'edit', item: TransactionItem): void
   (e: 'delete', id: number): void
+  (e: 'retry-sync', clientUuid: string): void
 }>()
 
 const { maskAmount } = useFinancePrivacy()
@@ -100,6 +101,22 @@ const onSummaryKeydown = (event: KeyboardEvent): void => {
               {{ transaction.category.icon ? `${transaction.category.icon} ` : ''
               }}{{ transaction.category.name }}
             </el-tag>
+            <el-tag
+              v-if="transaction.local_sync_state === 'pending'"
+              size="small"
+              type="info"
+              class="!text-xs shrink-0"
+            >
+              待同步
+            </el-tag>
+            <el-tag
+              v-else-if="transaction.local_sync_state === 'blocked'"
+              size="small"
+              type="danger"
+              class="!text-xs shrink-0"
+            >
+              同步受阻
+            </el-tag>
           </div>
         </div>
 
@@ -156,6 +173,16 @@ const onSummaryKeydown = (event: KeyboardEvent): void => {
             <span class="text-gray-400 dark:text-zinc-500 shrink-0">幣別</span>
             <span class="text-gray-700 dark:text-zinc-200">{{ transaction.account.currency }}</span>
           </div>
+
+          <button
+            v-if="transaction.local_sync_state === 'blocked'"
+            type="button"
+            data-test="retry-sync"
+            class="text-xs text-red-500 underline"
+            @click="emit('retry-sync', transaction.client_uuid)"
+          >
+            重試同步
+          </button>
         </div>
 
         <div class="shrink-0 flex flex-col justify-center" @click.stop>
@@ -194,6 +221,22 @@ const onSummaryKeydown = (event: KeyboardEvent): void => {
             {{ transaction.category.icon ? `${transaction.category.icon} ` : ''
             }}{{ transaction.category.name }}
           </el-tag>
+          <el-tag
+            v-if="transaction.local_sync_state === 'pending'"
+            size="small"
+            type="info"
+            class="!text-xs shrink-0"
+          >
+            待同步
+          </el-tag>
+          <el-tag
+            v-else-if="transaction.local_sync_state === 'blocked'"
+            size="small"
+            type="danger"
+            class="!text-xs shrink-0"
+          >
+            同步受阻
+          </el-tag>
         </div>
         <div class="flex items-center gap-2 mt-0.5">
           <span class="text-xs text-gray-400 dark:text-zinc-500">{{
@@ -218,6 +261,15 @@ const onSummaryKeydown = (event: KeyboardEvent): void => {
         </div>
       </div>
 
+      <button
+        v-if="transaction.local_sync_state === 'blocked'"
+        type="button"
+        data-test="retry-sync"
+        class="text-xs text-red-500 underline"
+        @click="emit('retry-sync', transaction.client_uuid)"
+      >
+        重試同步
+      </button>
       <BaseListActions
         class="shrink-0"
         @edit="emit('edit', transaction)"

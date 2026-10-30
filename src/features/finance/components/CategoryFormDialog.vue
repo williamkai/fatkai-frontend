@@ -96,7 +96,8 @@ const handleSubmit = async () => {
     if (isEditMode.value && props.editItem) {
       const data: UpdateCategoryData = {
         name: formData.name.trim(),
-        icon: formData.icon || undefined,
+        // 清空輸入框要送 null 才能清掉舊圖示；undefined 會被後端視為不變
+        icon: formData.icon || null,
         color: formData.color || null,
         sort_order: formData.sort_order,
       }

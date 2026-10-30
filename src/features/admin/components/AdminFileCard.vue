@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { toTpeCalendarDateYmd } from '@/core/utils/date'
 import { resolveApiUrl } from '@/core/utils/url'
 
 import type { AdminFileItem, FilePurpose } from '../types'
@@ -37,7 +38,7 @@ const statusTagType = computed(() => {
 
 const displayName = computed(() => props.file.filename ?? `（無原始檔名）#${props.file.id}`)
 
-const uploadedDate = computed(() => props.file.created_at?.split('T')[0] ?? '')
+const uploadedDate = computed(() => props.file.created_at ? toTpeCalendarDateYmd(props.file.created_at) : '')
 </script>
 
 <template>

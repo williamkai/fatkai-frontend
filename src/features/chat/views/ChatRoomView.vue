@@ -45,6 +45,7 @@ const {
   isOwnMessage,
   canEditMessage,
   canDeleteMessage,
+  canManageRoom,
 } = useChatRoom(roomId)
 
 const passwordDialogVisible = ref(false)
@@ -153,7 +154,7 @@ const handleScroll = async (): Promise<void> => {
             {{ room.online_count }} 人在線 · 累計 {{ room.member_count }} 位成員
           </p>
         </div>
-        <el-button v-if="room.is_owner" size="small" @click="editRoomDialogVisible = true">
+        <el-button v-if="canManageRoom" size="small" @click="editRoomDialogVisible = true">
           編輯房間
         </el-button>
       </div>
@@ -209,7 +210,7 @@ const handleScroll = async (): Promise<void> => {
           :total="membersTotal"
           :has-more="hasMoreMembers"
           :is-loading-more="isLoadingMoreMembers"
-          :is-owner="room.is_owner"
+          :is-owner="canManageRoom"
           :online-user-ids="room.online_user_ids"
           @kick="kickMember"
           @unban="unbanMember"
@@ -306,7 +307,7 @@ const handleScroll = async (): Promise<void> => {
 
       <ChatRoomPasswordDialog v-model="passwordDialogVisible" @submit="submitPassword" />
       <EditRoomDialog
-        v-if="room.is_owner"
+        v-if="canManageRoom"
         v-model="editRoomDialogVisible"
         :current-name="room.name"
         :is-public="room.is_public"

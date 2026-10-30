@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { toTpeCalendarDateYmd } from '@/core/utils/date'
 import type { RouteLocationRaw } from 'vue-router'
 import { NOTE_VISIBILITY_STATE_META } from '../constants/noteVisibility'
 import type { NoteListRead, NotePublicListRead } from '../types'
@@ -77,7 +78,7 @@ const displayTags = computed<string[]>(() =>
               <span v-if="displayTags.length > 2" class="text-[10px] text-gray-400"> ... </span>
             </div>
             <span class="text-[10px] text-gray-400 shrink-0">
-              {{ note.updated_at.split('T')[0] }}
+              {{ toTpeCalendarDateYmd(note.updated_at) }}
             </span>
           </div>
         </div>

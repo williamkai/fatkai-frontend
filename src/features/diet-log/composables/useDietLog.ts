@@ -323,23 +323,24 @@ export function useDietLog(): UseDietLogReturn {
       const nextServingCount = data.serving_count ?? existing.servingCount
       let nutrients: ReturnType<typeof calculateOfflineDietNutrients> | undefined
       if (nextServingCount !== existing.servingCount) {
-        const food = await resolveFoodForRecord(existing)
-        if (food) {
-          nutrients = calculateOfflineDietNutrients(food, nextServingCount)
-        } else {
-          // 找不到食物列（食物已被刪除，food_item_id 為 null）：依份數比例縮放既有快照
-          nutrients =
-            scaleOfflineDietNutrients(
-              {
-                loggedCalories: existing.loggedCalories,
-                loggedProtein: existing.loggedProtein,
-                loggedFat: existing.loggedFat,
-                loggedCarbs: existing.loggedCarbs,
-                loggedSodium: existing.loggedSodium,
-              },
-              existing.servingCount,
-              nextServingCount,
-            ) ?? undefined
+        // 比照後端 diet_log_service.update：一律以既有營養快照依新舊份數比例縮放，
+        // 不用食物目前的營養素重算（食物之後被改過也不影響這筆紀錄）。
+        nutrients =
+          scaleOfflineDietNutrients(
+            {
+              loggedCalories: existing.loggedCalories,
+              loggedProtein: existing.loggedProtein,
+              loggedFat: existing.loggedFat,
+              loggedCarbs: existing.loggedCarbs,
+              loggedSodium: existing.loggedSodium,
+            },
+            existing.servingCount,
+            nextServingCount,
+          ) ?? undefined
+        if (!nutrients) {
+          // 舊份數不是正數、無法推算比例（沒有可用快照）：退回以食物目前的營養素計算
+          const food = await resolveFoodForRecord(existing)
+          if (food) nutrients = calculateOfflineDietNutrients(food, nextServingCount)
         }
       }
       await dietSync.updateOffline(clientUuid, {

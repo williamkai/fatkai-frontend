@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   createState: vi.fn(),
   handleDateChange: vi.fn(),
   handleDelete: vi.fn(),
+  retrySync: vi.fn(),
   handleSearch: vi.fn(),
   openCreate: vi.fn(),
   openEdit: vi.fn(),
@@ -80,6 +81,7 @@ const TransactionListItemStub = defineComponent({
   emits: {
     delete: (id: number): boolean => id > 0,
     edit: (item: object): boolean => Boolean(item),
+    'retry-sync': (clientUuid: string): boolean => Boolean(clientUuid),
   },
   setup(props, { emit }) {
     const transaction = props.transaction as ReturnType<typeof createFinanceTransaction>
@@ -87,6 +89,10 @@ const TransactionListItemStub = defineComponent({
       h('article', [
         transaction.merchant,
         h('button', { 'data-test': 'edit-transaction', onClick: () => emit('edit', transaction) }),
+        h('button', {
+          'data-test': 'retry-transaction',
+          onClick: () => emit('retry-sync', transaction.client_uuid),
+        }),
         h('button', {
           'data-test': 'delete-transaction',
           onClick: () => emit('delete', transaction.id),
@@ -125,6 +131,7 @@ function setState(hasData: boolean): void {
     expenseCategories: computed(() => [expense]),
     handleDateChange: mocks.handleDateChange,
     handleDelete: mocks.handleDelete,
+    retrySync: mocks.retrySync,
     handleSearch: mocks.handleSearch,
     handleSubmit: vi.fn(),
     incomeCategories: computed(() => [income]),
@@ -220,6 +227,8 @@ describe('FinanceTransactionView', () => {
     await wrapper.get('[data-test="pagination"]').trigger('click')
     expect(mocks.openEdit).toHaveBeenCalledWith(expect.objectContaining({ id: 9 }))
     expect(mocks.handleDelete).toHaveBeenCalledWith(9)
+    await wrapper.get('[data-test="retry-transaction"]').trigger('click')
+    expect(mocks.retrySync).toHaveBeenCalledWith('fixture-transaction-uuid-1')
     expect(mocks.changePage).toHaveBeenCalledWith(2)
   })
 })

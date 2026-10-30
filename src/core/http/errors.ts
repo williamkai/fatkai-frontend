@@ -23,12 +23,21 @@ export class AppError extends Error {
   status: number
   /** 是否已被全域處理（不需要 composable 再跳訊息） */
   handled: boolean
+  /** 後端錯誤回應附帶的 `data`（例如匯入預檢失敗的逐筆報告）；沒有就是 undefined */
+  data?: unknown
 
-  constructor(opts: { message: string; code: ApiErrorCode; status: number; handled: boolean }) {
+  constructor(opts: {
+    message: string
+    code: ApiErrorCode
+    status: number
+    handled: boolean
+    data?: unknown
+  }) {
     super(opts.message)
     this.code = opts.code
     this.status = opts.status
     this.handled = opts.handled
+    this.data = opts.data
   }
 }
 

@@ -68,7 +68,18 @@ export async function mirrorTransactionToItem(
       : null,
     created_at: '',
     updated_at: '',
+    ...localSyncState(record),
   }
+}
+
+function localSyncState(
+  record: FinanceTransactionMirrorRecord,
+): Pick<TransactionItem, 'local_sync_state'> {
+  if (record.syncStatus === 'blocked') return { local_sync_state: 'blocked' }
+  if (record.syncStatus === 'pending_create' || record.syncStatus === 'pending_update') {
+    return { local_sync_state: 'pending' }
+  }
+  return {}
 }
 
 /** 列表已讀入關聯表時共用同一份快照，不再逐筆查詢 IndexedDB。 */

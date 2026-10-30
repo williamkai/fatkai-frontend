@@ -19,6 +19,7 @@ import type { ApiResponse, PaginatedData, SystemModuleCode } from '@/core/types'
 import { nextRevision } from '@/offline/mirror/mirrorRevision'
 import { createMirrorTableHelpers } from '@/offline/mirror/createMirrorTableHelpers'
 import { createPagedPullSync, type ApplyItemOutcome } from '@/offline/sync/pullSyncCursor'
+import type { PushBatchResult } from '@/offline/sync/syncOrchestrator'
 import { findByLocalId } from '@/offline/storage/localId'
 import { resolveServerIdByClientUuid } from '@/offline/sync/resolveServerIdByClientUuid'
 import { useIsPwaStandalone } from '@/core/device/useIsPwaStandalone'
@@ -162,7 +163,7 @@ export interface CatalogOfflineStack<TRecord extends { syncStatus: string }, TIn
   /** 線上直送前確保數字 id 是真正的伺服器 id：正數直接沿用；負數反查目錄列，沒有 serverId 就
    *  先推送一次（同 resolveServerId，多一步由數字 id 反查 clientUuid）。 */
   resolveOnlineNumericId: (numericId: number) => Promise<number | null>
-  pushAllPending: () => Promise<void>
+  pushAllPending: () => Promise<PushBatchResult>
   syncModuleKey: string
   syncFromServer: () => Promise<void>
   /** 目前這輪 pull 的進度（loaded／total）；沒在同步或只有一頁時為 null，供首次大量同步顯示進度 */
@@ -434,12 +435,24 @@ export function createCatalogOfflineStack<
     return resolveServerIdByClientUuid(clientUuid, getByClientUuid, pushDraftOrThrowIfUnreachable)
   }
 
-  const pushAllPending = async (): Promise<void> => {
+  /** 回傳統一的批次結果；skip（blocked／conflict）計入 undelivered，不擋後面的草稿與 pull。
+   *  單筆未預期錯誤同樣隔離，迴圈結束後才 rethrow 第一個（與各模組 push 同一套語意）。 */
+  const pushAllPending = async (): Promise<PushBatchResult> => {
     const pending = await tableHelpers.listPending()
+    let undelivered = 0
+    let firstError: unknown
     for (const draft of pending) {
-      const outcome = await pushDraft(draft)
-      if (outcome === 'network-down') break
+      try {
+        const outcome = await pushDraft(draft)
+        if (outcome === 'network-down') return { networkDown: true, undelivered }
+        if (outcome === 'skip') undelivered += 1
+      } catch (error) {
+        firstError ??= error
+        undelivered += 1
+      }
     }
+    if (firstError !== undefined) throw firstError
+    return { networkDown: false, undelivered }
   }
 
   const resolveByNumericId = async (numericId: number): Promise<TRecord | null> => {
