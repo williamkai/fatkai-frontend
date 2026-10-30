@@ -152,9 +152,10 @@ export async function pushAccountDraft(
       await setStatus(draft.clientUuid, 'blocked')
       return 'skip'
     }
+    // 409：帳戶名稱與其他未封存帳戶重複（reactivate 的 409 已在上方吞掉），需使用者改名，標成 blocked
     if (
       error instanceof AppError &&
-      (error.status === 400 || error.status === 403 || error.status === 422)
+      (error.status === 400 || error.status === 403 || error.status === 409 || error.status === 422)
     ) {
       await setStatus(draft.clientUuid, 'blocked')
       return 'skip'

@@ -718,6 +718,29 @@ describe('finance pushQueue: pushAccountDraft', () => {
     expect(stored?.syncStatus).toBe('blocked')
   })
 
+  it('409 帳戶名稱與其他未封存帳戶重複：標成 blocked 並回傳 skip', async () => {
+    const draft = await createAccount({
+      name: '日常帳戶',
+      accountType: 'bank',
+      accountNature: 'asset',
+      currency: 'TWD',
+      initialBalance: 0,
+      note: null,
+      creditCardSettings: null,
+    })
+    mocks.accountCreate.mockRejectedValueOnce(
+      new AppError({
+        code: 'RES_CONFLICT',
+        handled: true,
+        message: '已有名稱為「日常帳戶」的帳戶',
+        status: 409,
+      }),
+    )
+
+    expect(await pushAccountDraft(draft)).toBe('skip')
+    expect((await offlineDb.financeAccountMirror.get(draft.clientUuid))?.syncStatus).toBe('blocked')
+  })
+
   it.each([400, 422] as const)('%i 草稿資料錯誤：標成 blocked 並回傳 skip', async (status) => {
     const draft = await createAccount({
       name: '日常帳戶',

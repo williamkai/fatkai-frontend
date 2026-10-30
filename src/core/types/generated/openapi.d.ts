@@ -3261,8 +3261,8 @@ export interface paths {
          *     未提供的欄位維持原值，欄位明確傳 `null` 才清除該欄位。
          *
          *     ## 重名
-         *     同一使用者下，未封存帳戶名稱不可重複。預檢發現同名回 `400`；
-         *     並行請求同時建立同名帳戶、由資料庫唯一約束攔下時回 `409`（`client_uuid` 相同的重送則冪等回傳既有帳戶）。
+         *     同一使用者下，未封存帳戶名稱不可重複。預檢發現同名，或並行請求同時建立同名帳戶、由資料庫唯一約束攔下，皆回 `409`
+         *     （`client_uuid` 相同的重送則冪等回傳既有帳戶）。
          */
         post: operations["create_account_v1_finance_accounts__post"];
         delete?: never;
@@ -3342,7 +3342,7 @@ export interface paths {
          *     ## 限制
          *     - `account_type` / `account_nature` / `currency` / `initial_balance` 建立後不可修改。
          *     - 如需調整 `current_balance`，請建立一筆 `adjustment_add` 或 `adjustment_sub` 類型交易。
-         *     - 改名時與其他未封存帳戶同名：預檢回 `400`，並行競態由唯一約束攔下則回 `409`。
+         *     - 改名時與其他未封存帳戶同名：預檢與並行競態（唯一約束攔下）皆回 `409`。
          */
         patch: operations["update_account_v1_finance_accounts__account_id__patch"];
         trace?: never;
