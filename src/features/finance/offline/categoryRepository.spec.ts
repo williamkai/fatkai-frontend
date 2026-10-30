@@ -209,6 +209,18 @@ describe('ensureSeeded', () => {
     expect(records).toHaveLength(DEFAULT_CATEGORIES.length)
   })
 
+  it('併發呼叫只種一次，不會產生重複的系統分類', async () => {
+    mocks.listDefaults.mockResolvedValue({
+      result: true,
+      data: [{ id: 1, name: '餐飲', category_type: 'expense', icon: '🍜', color: '#FF7043' }],
+    })
+
+    await Promise.all([ensureSeeded(), ensureSeeded(), listCategories()])
+
+    expect(await offlineDb.financeCategoryMirror.count()).toBe(1)
+    expect(mocks.listDefaults).toHaveBeenCalledTimes(1)
+  })
+
   it('已經有真正系統分類時不重新種子，不呼叫 listDefaults', async () => {
     mocks.listDefaults.mockResolvedValue({
       result: true,

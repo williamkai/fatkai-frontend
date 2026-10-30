@@ -138,7 +138,19 @@ async function upgradeFallbackSeed(realCategories: FinanceCategoryMirrorRecord[]
   await offlineDb.financeCategoryMirror.bulkPut(realCategories)
 }
 
-export async function ensureSeeded(): Promise<void> {
+/** 串行化進行中的種子流程：併發呼叫（composable／pullSync／listCategories）若都看到空表，
+ *  會各自以不同 clientUuid 寫入一組系統分類而重複。 */
+let seedingPromise: Promise<void> | null = null
+
+export function ensureSeeded(): Promise<void> {
+  if (seedingPromise) return seedingPromise
+  seedingPromise = seedOnce().finally(() => {
+    seedingPromise = null
+  })
+  return seedingPromise
+}
+
+async function seedOnce(): Promise<void> {
   const existing = await offlineDb.financeCategoryMirror.toArray()
 
   if (existing.length === 0) {

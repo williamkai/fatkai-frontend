@@ -180,15 +180,11 @@ const handleScroll = async (): Promise<void> => {
 
       <!-- 尚在建立連線／初次進場前：避免任何未涵蓋到的中繼狀態直接落到下面的聊天主畫面 -->
       <div
-        v-else-if="connectionState !== 'open'"
+        v-else-if="connectionState !== 'open' && connectionState !== 'reconnecting'"
         class="bg-white dark:bg-zinc-900 rounded-xl border border-gray-100 dark:border-zinc-800 p-6 text-center space-y-3"
       >
         <template v-if="connectionState === 'connecting' || connectionState === 'idle'">
           <BaseLoading active />
-        </template>
-        <template v-else-if="connectionState === 'reconnecting'">
-          <BaseLoading active />
-          <p class="text-sm text-gray-500 dark:text-gray-400">連線中斷，正在重新連線…</p>
         </template>
         <template v-else>
           <p class="text-sm text-gray-500 dark:text-gray-400">
@@ -198,8 +194,15 @@ const handleScroll = async (): Promise<void> => {
         </template>
       </div>
 
-      <!-- 聊天主畫面：僅在真正連線成功時顯示 -->
+      <!-- 聊天主畫面：連線成功或重連中顯示；重連時保持掛載，輸入框草稿與未確認訊息才不會遺失 -->
       <template v-else>
+        <div
+          v-if="connectionState === 'reconnecting'"
+          class="mb-3 rounded-lg bg-amber-50 px-4 py-2 text-center text-sm text-amber-700 dark:bg-amber-900/20 dark:text-amber-300"
+          role="status"
+        >
+          連線中斷，正在重新連線…
+        </div>
         <ChatRoomMemberPanel
           :members="members"
           :is-loading="isLoadingMembers"

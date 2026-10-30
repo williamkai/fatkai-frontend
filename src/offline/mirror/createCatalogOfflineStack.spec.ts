@@ -458,6 +458,17 @@ describe('createCatalogOfflineStack', () => {
       expect(await stack.pushDraft(networkDraft)).toBe('network-down')
     })
 
+    it('regression：422 資料錯誤標記 conflict 並回傳 skip，不擋後面的草稿', async () => {
+      const stack = buildStack()
+      const bad = await stack.createOfflineRecord(INPUT)
+      mocks.create.mockRejectedValueOnce(
+        new AppError({ message: '數值超出範圍', code: 'VALIDATION', status: 422, handled: true }),
+      )
+
+      expect(await stack.pushDraft(bad)).toBe('skip')
+      expect((await offlineDb.foodCatalogMirror.get(bad.clientUuid))?.syncStatus).toBe('conflict')
+    })
+
     it('regression：同一筆 clientUuid 併發呼叫 pushDraft 只會真的打一次 API', async () => {
       const stack = buildStack()
       const draft = await stack.createOfflineRecord(INPUT)

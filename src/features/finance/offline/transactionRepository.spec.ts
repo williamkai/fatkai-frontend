@@ -29,6 +29,32 @@ describe('transactionRepository', () => {
     await offlineDb.financeTransactionMirror.clear()
   })
 
+  it('更新金額：負債帳戶欠款已還清時，只檢查合併後的最終欠款（不因中間回滾誤拒）', async () => {
+    const card = await seedAccount({
+      accountType: 'credit_card',
+      accountNature: 'liability',
+      initialBalance: 0,
+      creditCardSettings: { creditLimit: 10000, billingDay: 1, paymentDueDay: 15 },
+    })
+    const base = {
+      accountClientUuid: card.clientUuid,
+      categoryClientUuid: null,
+      transactionAt: '2026-01-01T00:00:00Z',
+      merchant: null,
+      description: null,
+      note: null,
+      transferAccountClientUuid: null,
+    }
+    const expense = await createTransaction({ ...base, transactionType: 'expense', amount: 100 })
+    await createTransaction({ ...base, transactionType: 'income', amount: 100 })
+    expect((await getAccount(card.clientUuid))?.currentBalance).toBe(0)
+
+    await updateTransaction(expense.clientUuid, { ...expense, amount: 120 })
+
+    // 欠款 0 → 還清後再多刷 20：最終欠 20
+    expect((await getAccount(card.clientUuid))?.currentBalance).toBe(20)
+  })
+
   it('income：資產帳戶餘額增加', async () => {
     const account = await seedAccount()
     await createTransaction({

@@ -4,7 +4,7 @@
  */
 import { writeProfileSnapshot } from '@/offline/storage/profileSnapshotCache'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
-import { authAPI } from '@/features/auth/api'
+import request from '@/core/http/request'
 import type { UserInfo } from '@/features/auth/types'
 
 import type { UserDetail } from '../types'
@@ -35,12 +35,17 @@ export async function refreshTokenIfSessionDriftedOnUserDetail(detail: UserDetai
   if (!snapshot) return
   if (!sessionPermissionDiffers(snapshot, detail)) return
   try {
-    const res = await authAPI.refresh()
-    if (!res.result || !res.data?.user) {
-      ElMessage.warning(res.message || '權限已更新，請重新登入以同步憑證')
-      return
+    // 走與攔截器相同的跨分頁鎖與 in-tab 去重；refresh JTI 只能用一次，直接打 API 會讓輸家被當成 session 失效而登出
+    const refreshed = await request.refreshSession()
+    if (refreshed?.user) {
+      authStore.refreshSuccess(refreshed.user)
+    } else {
+      // 別處剛換證成功（Cookie 已更新），本地快照仍要同步到伺服器的角色／模組
+      authStore.mergeSessionUser({
+        role_name: detail.role_name,
+        ...(detail.active_modules !== undefined && { active_modules: detail.active_modules }),
+      })
     }
-    authStore.refreshSuccess(res.data.user)
   } catch (error) {
     showComposableApiErrorToast(error, '權限已更新，請重新登入以同步憑證', { variant: 'warning' })
   }

@@ -206,7 +206,9 @@ export const applyServerItem = tableHelpers.applyServerItem
  *  伺服器，否則下次 pull-sync 會把伺服器上還在的目標拉回本機。 */
 export async function deleteGoalsLinkedToAccount(accountClientUuid: string): Promise<void> {
   const goals = await listGoals()
-  const linked = goals.filter((goal) => goal.linkedAccountClientUuid === accountClientUuid)
+  const linked = goals.filter(
+    (goal) => goal.linkedAccountClientUuid === accountClientUuid && goal.status !== 'archived',
+  )
   await Promise.all(linked.map((goal) => deleteGoal(goal.clientUuid)))
 }
 

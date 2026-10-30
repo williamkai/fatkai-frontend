@@ -100,6 +100,7 @@ class RequestHttp {
   private readonly authTransport: AxiosInstance
   private readonly baseURL: string
   private isRefreshing = false
+  private manualRefreshPromise: Promise<RefreshResponse | null> | null = null
   private forcingReLoginPromise: Promise<void> | null = null
   private requestsQueue: QueuedRetry[] = []
   private authHandlers: AuthHandlers | null = null
@@ -176,6 +177,22 @@ class RequestHttp {
     }
     markTokenRefreshed()
     return newData
+  }
+
+  /**
+   * 供攔截器以外的呼叫端（例如權限變更後主動換證）使用的協調入口：同樣走跨分頁鎖與「剛換過就跳過」，
+   * 並共用同一個進行中的 Promise。回傳 null 代表別的分頁／攔截器剛換證成功，Cookie 已是新的。
+   * 失敗時直接拋出，不觸發登出，由呼叫端決定如何提示。
+   */
+  public refreshSession(): Promise<RefreshResponse | null> {
+    if (!this.manualRefreshPromise) {
+      this.manualRefreshPromise = runWithCrossTabRefreshLock(() =>
+        this.refreshUnlessAnotherTabJustDid(undefined),
+      ).finally(() => {
+        this.manualRefreshPromise = null
+      })
+    }
+    return this.manualRefreshPromise
   }
 
   private async handleResponseError(error: AxiosError<ApiResponse>): Promise<AxiosResponse> {

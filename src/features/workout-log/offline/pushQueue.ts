@@ -91,6 +91,24 @@ async function deleteOrphanedCreate(serverId: number): Promise<void> {
   }
 }
 
+/** pending_update 收到 404：場次真的不在 → 移除本機；場次還在（是引用的動作被刪）→ 保留編輯並標成 blocked */
+async function resolveUpdateNotFound(
+  draft: WorkoutSessionMirrorRecord,
+): Promise<WorkoutLogPushOutcome> {
+  try {
+    await workoutLogAPI.getById(draft.serverId as number)
+  } catch (error) {
+    if (error instanceof AppError && error.status === 404) {
+      await removeRecord(draft.clientUuid)
+      return 'ok'
+    }
+    if (isServerUnreachable(error)) return 'network-down'
+    throw error
+  }
+  await setDraftStatus(draft.clientUuid, 'blocked')
+  return 'skip'
+}
+
 export async function pushWorkoutLogDraft(
   draft: WorkoutSessionMirrorRecord,
 ): Promise<WorkoutLogPushOutcome> {
@@ -150,13 +168,13 @@ export async function pushWorkoutLogDraft(
       if (draft.syncStatus !== 'pending_delete') await setDraftStatus(draft.clientUuid, 'blocked')
       return 'skip'
     }
-    if (
-      error instanceof AppError &&
-      error.status === 404 &&
-      (draft.syncStatus === 'pending_update' || draft.syncStatus === 'pending_delete')
-    ) {
+    if (error instanceof AppError && error.status === 404 && draft.syncStatus === 'pending_delete') {
       await removeRecord(draft.clientUuid)
       return 'ok'
+    }
+    if (error instanceof AppError && error.status === 404 && draft.syncStatus === 'pending_update') {
+      // 後端 update_session 對已刪除的「動作」也回 404，不能單憑 404 判斷場次被刪：先查場次是否還在
+      return resolveUpdateNotFound(draft)
     }
     if (isServerUnreachable(error)) return 'network-down'
     if (

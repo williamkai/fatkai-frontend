@@ -42,6 +42,12 @@ describe('workoutLogAPI', () => {
     expect(mocks.patch).toHaveBeenCalledWith('/v1/workout-logs/9', updatePayload)
   })
 
+  it('getById 使用正確 endpoint', () => {
+    workoutLogAPI.getById(9)
+
+    expect(mocks.get).toHaveBeenCalledWith('/v1/workout-logs/9')
+  })
+
   it('list 傳送 range、keyword 與分頁條件', () => {
     const params = {
       start_date: '2026-07-01',

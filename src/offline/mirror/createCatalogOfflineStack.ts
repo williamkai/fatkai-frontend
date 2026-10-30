@@ -368,6 +368,12 @@ export function createCatalogOfflineStack<
         await tableHelpers.setStatus(draft.clientUuid, config.statuses.conflict)
         return 'skip'
       }
+      // 400／422 是這筆草稿自身的資料錯誤（如數值超出後端範圍），重試必定失敗：
+      // 標成衝突留在本機，不要讓整批共用目錄的 push 卡在這一筆
+      if (error instanceof AppError && (error.status === 400 || error.status === 422)) {
+        await tableHelpers.setStatus(draft.clientUuid, config.statuses.conflict)
+        return 'skip'
+      }
       throw error
     }
   }
