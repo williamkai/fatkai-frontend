@@ -44,9 +44,9 @@ Spec 與來源檔放在同一目錄，命名為 `<source>.spec.ts`。Fixtures �
 
 | Statements | Branches | Functions | Lines |
 | ---------: | -------: | --------: | ----: |
-|        86% |      79% |       78% |   88% |
+|        91% |      85% |       85% |   92% |
 
-目前數字是 2026-10-23 由維護者決定的一次性重設：因舊門檻（88/81/79/90）長期未達標，改以實測值（statements 86.76%、branches 79.19%、functions 78.86%、lines 88.11%）無條件捨去設定，先確保覆蓋率不再下降。此後只能調高、不得再往下調；補測試後再逐步調高。
+目前數字是 2026-10-23 由維護者決定的一次性重設：因舊門檻（88/81/79/90）長期未達標，改以實測值（statements 86.76%、branches 79.19%、functions 78.86%、lines 88.11%）無條件捨去設定，先確保覆蓋率不再下降。此後只能調高、不得再往下調；補測試後再逐步調高。2026-10-30 依實測（statements 93.21%、branches 87.6%、functions 87.56%、lines 94.46%）調高為上表數字，保留約 1.5–2 點餘裕。
 
 門檻以 `vitest.config.ts` 為準，最新數字由當次 `npm run test:coverage` 的 `coverage/` 報告取得。提高門檻前先確認實際覆蓋率；歷次測試數字與發版 gate 結果由 Git 歷史查閱。
 
@@ -76,7 +76,7 @@ Spec 與來源檔放在同一目錄，命名為 `<source>.spec.ts`。Fixtures �
 | Turnstile singleton failure reset／DOM cleanup／retry                                                                                                                                             | `src/features/auth/composables/loadTurnstileScript.spec.ts`                                   |
 | `useBaseList` loading、搜尋、錯誤與 stale response                                                                                                                                                | `src/composables/useBaseList.spec.ts`                                                         |
 | Food Library composable、元件與 View 主要互動                                                                                                                                                     | `src/features/food-library/**/*.spec.ts`                                                      |
-| Food Recommendation API、條件與範圍、stale response、Selection 確認與失敗保留、Preference、Blocklist | `src/features/food-recommendation/**/*.spec.ts` |
+| Food Recommendation API、條件與範圍、stale response、Selection 確認與失敗保留、Preference、Blocklist，以及推薦面板與篩選元件 | `src/features/food-recommendation/**/*.spec.ts` |
 | Finance account hierarchy utility                                                                                                                                                                 | `src/features/finance/utils/accountHierarchy.spec.ts`                                         |
 | Admin 全部 API／composable／components／views：User／Role／Module、File／Food／Exercise 圖片操作、權限審核、destructive CRUD、stale response、duplicate submit 與 accessible actions              | `src/features/admin/**/*.spec.ts`                                                             |
 | Finance API／composable／page flow／utility：CRUD、階層與日期篩選、summary/report latest-wins、privacy、封存／刪除與 mutation 防重入                                                         | `src/features/finance/{api,composables,utils}/*.spec.ts`                                      |
@@ -101,7 +101,7 @@ Spec 與來源檔放在同一目錄，命名為 `<source>.spec.ts`。Fixtures �
 | Home 模組目錄／CTA 權限、訪客與會員入口、domain notice、TOC/hash 捲動、主頁與指南文章                                                                                                    | `src/features/home/**/*.spec.ts`                                                              |
 | Onboarding Profile 五步 validation／preset／session sync／late response、Body 初值 mutation，以及三個 View 的欄位、導覽、loading 與 accessible names                                              | `src/features/onboarding/**/*.spec.ts`                                                        |
 | 應用程式入口的 Pinia persistence、auth handlers、持久 session 同步、失敗保留快取、router/mount 時序與繁中頂層 provider                                                                            | `src/main.spec.ts`、`src/App.spec.ts`                                                         |
-| Coaching 邀請、課表與匯入邏輯；首頁、學員頁與部分面板互動 | `src/features/coaching/**/*.spec.ts`，尚缺面向見 [健身指導](planning/fitness-coaching.md) |
+| Coaching 邀請、課表與匯入邏輯；首頁、學員頁、加入頁，以及學員覆寫、課表編輯／挑選、訓練紀錄等面板互動 | `src/features/coaching/**/*.spec.ts`，尚缺面向見 [健身指導](planning/fitness-coaching.md) |
 | Chat 房間、訊息、WebSocket 生命週期與 UI | `src/features/chat/**/*.spec.ts` |
 | Web Push 訂閱、取消與設定 UI | `src/features/notification/**/*.spec.ts` |
 | Date Invite 管理、訪客回覆、地點與表單 | `src/features/date-invite/**/*.spec.ts` |

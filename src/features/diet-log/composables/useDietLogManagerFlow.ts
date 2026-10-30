@@ -183,7 +183,8 @@ export function useDietLogManagerFlow(
           clearBasket()
         } else {
           for (let index = basket.value.length - 1; index >= 0; index -= 1) {
-            if (submitted.includes(basket.value[index]!)) removeFromBasket(index)
+            const item = basket.value[index]
+            if (item && submitted.includes(item)) removeFromBasket(index)
           }
         }
       }

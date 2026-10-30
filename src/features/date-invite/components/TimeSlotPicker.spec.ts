@@ -1,8 +1,14 @@
 import { mount } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ElDatePickerStub, ElRadioButtonStub, ElRadioGroupStub } from '../test/componentStubs'
 import type { TimeSlot } from '../types'
 import TimeSlotPicker from './TimeSlotPicker.vue'
+
+const mocks = vi.hoisted(() => ({ warning: vi.fn() }))
+
+vi.mock('element-plus', () => ({
+  ElMessage: { warning: mocks.warning, error: vi.fn() },
+}))
 
 const stubs = {
   ElDatePicker: ElDatePickerStub,
@@ -22,6 +28,28 @@ function mountPicker(modelValue: TimeSlot[]): ReturnType<typeof mount> {
 }
 
 describe('TimeSlotPicker', () => {
+  beforeEach(() => {
+    mocks.warning.mockClear()
+  })
+
+  it('已選 10 個日期再多選一個時維持 10 筆並提示上限', async () => {
+    const full: TimeSlot[] = Array.from({ length: 10 }, (_, i) => ({
+      date: `2026-10-${String(i + 1).padStart(2, '0')}`,
+      period: 'full_day' as const,
+    }))
+    const wrapper = mountPicker(full)
+
+    // stub 點擊會送出 ['2026-10-10', '2026-10-11']；改用元件事件模擬 11 個日期
+    wrapper
+      .findComponent(ElDatePickerStub)
+      .vm.$emit('update:modelValue', [...full.map((s) => s.date), '2026-10-11'])
+
+    const emitted = wrapper.emitted('update:modelValue')?.[0]?.[0] as TimeSlot[]
+    expect(emitted).toHaveLength(10)
+    expect(emitted.map((s) => s.date)).not.toContain('2026-10-11')
+    expect(mocks.warning).toHaveBeenCalledWith('最多只能選 10 個日期')
+  })
+
   it('沒有已選日期時不顯示時段選擇區塊', () => {
     const wrapper = mountPicker([])
     expect(wrapper.find('[data-test="radio-group"]').exists()).toBe(false)

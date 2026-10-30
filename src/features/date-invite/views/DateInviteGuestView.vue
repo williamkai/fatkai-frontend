@@ -24,6 +24,7 @@ const {
   isLoading,
   isSubmitting,
   notFound,
+  unavailableReason,
   loadFailed,
   fetchView,
   submitResponse,
@@ -150,8 +151,24 @@ async function handleDecline(): Promise<void> {
 
     <BaseEmptyState
       v-if="notFound"
-      title="邀請連結無效"
-      description="這個連結可能已經被撤銷，請跟邀請你的人確認"
+      title="邀請連結無效或已過期"
+      description="這個連結可能已被撤銷，或因活動結束超過 30 天而過期，請跟邀請你的人確認"
+    />
+
+    <BaseEmptyState
+      v-else-if="unavailableReason === 'host_disabled'"
+      title="這份邀請暫時無法使用"
+      description="主辦人帳號已停用，請跟邀請你的人確認"
+      action-label="重新載入"
+      @action="fetchView"
+    />
+
+    <BaseEmptyState
+      v-else-if="unavailableReason === 'maintenance'"
+      title="功能維護中"
+      description="邀請功能暫時無法使用，請稍後再試"
+      action-label="重新載入"
+      @action="fetchView"
     />
 
     <BaseEmptyState

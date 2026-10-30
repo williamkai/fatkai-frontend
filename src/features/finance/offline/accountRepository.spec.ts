@@ -8,6 +8,7 @@ import {
   createAccount,
   getByClientUuid,
   listAccounts,
+  listPendingClosures,
   nameExists,
   reactivateAccount,
   setBalance,
@@ -112,6 +113,36 @@ describe('accountRepository', () => {
       await expect(closeAccount('missing')).resolves.toBeUndefined()
       await expect(reactivateAccount('missing')).resolves.toBeUndefined()
     })
+  })
+
+  it('待封存清單只包含有 serverId 且未 blocked 的封存動作，保留零 id 的判斷語意', async () => {
+    const account = await createAccount(INPUT)
+    await offlineDb.financeAccountMirror.bulkPut([
+      {
+        ...account,
+        clientUuid: 'ready',
+        serverId: 9,
+        syncStatus: 'pending_update',
+        pendingClosedAction: 'close',
+      },
+      { ...account, clientUuid: 'zero', serverId: 0, pendingClosedAction: 'close' },
+      { ...account, clientUuid: 'unsynced', pendingClosedAction: 'close' },
+      {
+        ...account,
+        clientUuid: 'blocked',
+        serverId: 10,
+        syncStatus: 'blocked',
+        pendingClosedAction: 'close',
+      },
+      { ...account, clientUuid: 'reactivate', serverId: 11, pendingClosedAction: 'reactivate' },
+    ])
+
+    const pending = await listPendingClosures()
+
+    expect(pending.map((record) => record.clientUuid).sort()).toEqual(['ready', 'zero'])
+    expect(
+      pending.map((record) => record.serverId).sort((a: number, b: number): number => a - b),
+    ).toEqual([0, 9])
   })
 
   describe('setBalance', () => {

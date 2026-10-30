@@ -14,7 +14,7 @@
  * 這兩檔已加入 .gitignore（不追蹤，避免本機每次 regenerate 都造成 git 變更雜訊），首次 clone 請先 npm run dev 或 build 產生。
  *
  * 維護：若調整 AutoImport.dirs、Components.dirs 或 resolvers，請同步更新 README.md（含「變更對照表」）
- * 與 `.cursor/rules/general-instructions.mdc`「參考索引」；並執行 npx vue-tsc --noEmit 確認型別無迴歸。
+ * 與 `AGENTS.md`「參考索引」；並執行 npm run type-check 確認型別無迴歸。
  *
  * PWA：vite-plugin-pwa 於 production build 產生 manifest 與 Service Worker（快取前端靜態資源）。
  *
@@ -69,7 +69,7 @@ export default defineConfig(({ command, mode }) => {
         resolvers: [ElementPlusResolver()],
         dts: 'src/auto-imports.d.ts',
         eslintrc: {
-          enabled: true,
+          enabled: false,
         },
       }),
       Icons({
@@ -122,6 +122,8 @@ export default defineConfig(({ command, mode }) => {
         },
         workbox: {
           navigateFallback: 'index.html',
+          // 實體靜態檔不應被 SPA fallback 蓋成 index.html（已安裝 PWA 直接開網址時）
+          navigateFallbackDenylist: [/^\/robots\.txt$/, /^\/sitemap\.xml$/],
           // Vditor 的進階 Markdown runtime 資源約 23 MB，改在功能使用時從同源載入。
           globIgnores: ['vditor/**/*'],
           // Web Push 的 push／notificationclick 處理邏輯；純 classic script，dev 模式（module SW）

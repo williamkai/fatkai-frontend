@@ -9,6 +9,7 @@ const canEdit = computed(() => authStore.hasModule(SystemModuleCode.NOTE))
 const {
   editableTags,
   isSaving,
+  loadFailed,
   ensureLoaded,
   loadEditableFromState,
   addEditableTag,
@@ -97,10 +98,14 @@ const handleSave = async (): Promise<void> => {
       </button>
     </div>
 
+    <p v-if="loadFailed" class="text-xs text-red-500 text-center mb-3">
+      偏好設定載入失敗，暫時無法儲存；請重新整理後再試
+    </p>
+
     <div class="flex justify-center">
       <button
         type="button"
-        :disabled="isSaving"
+        :disabled="isSaving || loadFailed"
         class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl transition-all disabled:opacity-50"
         @click="handleSave"
       >

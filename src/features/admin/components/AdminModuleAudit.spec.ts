@@ -125,4 +125,48 @@ describe('AdminModuleAudit', () => {
     expect(active.find('button[aria-label^="核准"]').exists()).toBe(false)
     expect(active.find('button[aria-label="撤銷 member 的 記帳理財"]').exists()).toBe(true)
   })
+
+  it.each([
+    ['pending', '待審核', 'warning'],
+    ['active', '已開通', 'success'],
+    ['rejected', '申請遭拒', 'danger'],
+    ['revoked', '已撤銷', 'info'],
+  ] as const)('%s 顯示獨立狀態文案與標籤顏色', (status, label, type) => {
+    currentRow = createModuleAccess({ status, admin_note: '管理員拒絕申請' })
+    const wrapper = mountAudit()
+
+    const tag = wrapper.get('[effect="light"]')
+    expect(tag.text()).toBe(label)
+    expect(tag.attributes('type')).toBe(type)
+    wrapper.unmount()
+  })
+
+  it.each([
+    ['rejected', '申請遭拒'],
+    ['revoked', '已撤銷'],
+  ] as const)('%s 篩選選項將真實狀態轉送 composable', (status, label) => {
+    const wrapper = mountAudit()
+
+    expect(wrapper.get(`[value="${status}"]`).text()).toBe(label)
+    wrapper.getComponent(ElRadioGroupStub).vm.$emit('update:modelValue', status)
+
+    expect(mocks.changeLogStatus).toHaveBeenCalledWith(status)
+    wrapper.unmount()
+  })
+
+  it.each([
+    ['rejected', '重新核准'],
+    ['revoked', '重新開通'],
+  ] as const)('%s 可重新授權且不提供再次撤銷', async (status, title) => {
+    currentRow = createModuleAccess({ status })
+    const wrapper = mountAudit()
+
+    await wrapper.get(`button[aria-label="${title} member 的 記帳理財"]`).trigger('click')
+
+    expect(mocks.grantModule).toHaveBeenCalledWith(7, 'FINANCE')
+    expect(wrapper.find('button[aria-label^="拒絕"]').exists()).toBe(false)
+    expect(wrapper.find('button[aria-label^="撤銷"]').exists()).toBe(false)
+    expect(mocks.revokeModule).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
 })

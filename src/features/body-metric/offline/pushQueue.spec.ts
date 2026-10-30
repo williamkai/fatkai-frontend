@@ -276,7 +276,7 @@ describe('body-metric pushQueue', () => {
 
       const result = await pushAllPendingBodyMetric()
 
-      expect(result).toEqual({ networkDown: false })
+      expect(result).toEqual({ networkDown: false, undelivered: 0 })
       expect(mocks.create).toHaveBeenCalledTimes(2)
       expect((await offlineDb.bodyMetricMirror.get(first.clientUuid))?.syncStatus).toBe('synced')
       expect((await offlineDb.bodyMetricMirror.get(second.clientUuid))?.syncStatus).toBe('synced')
@@ -291,8 +291,33 @@ describe('body-metric pushQueue', () => {
 
       const result = await pushAllPendingBodyMetric()
 
-      expect(result).toEqual({ networkDown: true })
+      expect(result).toEqual({ networkDown: true, undelivered: 0 })
       expect(mocks.create).toHaveBeenCalledTimes(1)
+    })
+
+    it('409 衝突的草稿計入 undelivered，仍繼續推送其他草稿', async () => {
+      const conflicted = await createDraft({ ...INPUT, recordDate: '2026-07-27' }, null)
+      const valid = await createDraft({ ...INPUT, recordDate: '2026-07-28' }, null)
+      mocks.create.mockImplementation((payload: CreateBodyMetricData) =>
+        payload.record_date === conflicted.recordDate
+          ? Promise.reject(
+              new AppError({
+                message: '已有相同項目',
+                code: 'RES_CONFLICT',
+                status: 409,
+                handled: true,
+              }),
+            )
+          : Promise.resolve({ result: true, data: { ...SERVER_RESPONSE, id: 2 } }),
+      )
+
+      const result = await pushAllPendingBodyMetric()
+
+      expect(result).toEqual({ networkDown: false, undelivered: 1 })
+      expect((await offlineDb.bodyMetricMirror.get(conflicted.clientUuid))?.syncStatus).toBe(
+        'conflict',
+      )
+      expect((await offlineDb.bodyMetricMirror.get(valid.clientUuid))?.syncStatus).toBe('synced')
     })
 
     it.each([400, 422] as const)('%i 草稿標成 blocked 後仍繼續推送其他草稿', async (status) => {
@@ -314,7 +339,7 @@ describe('body-metric pushQueue', () => {
 
       const result = await pushAllPendingBodyMetric()
 
-      expect(result).toEqual({ networkDown: false })
+      expect(result).toEqual({ networkDown: false, undelivered: 1 })
       expect(mocks.create).toHaveBeenCalledTimes(2)
       expect((await offlineDb.bodyMetricMirror.get(rejected.clientUuid))?.syncStatus).toBe(
         'blocked',
@@ -349,7 +374,7 @@ describe('body-metric pushQueue', () => {
     it('沒有待送出草稿時不呼叫任何 API', async () => {
       const result = await pushAllPendingBodyMetric()
 
-      expect(result).toEqual({ networkDown: false })
+      expect(result).toEqual({ networkDown: false, undelivered: 0 })
       expect(mocks.create).not.toHaveBeenCalled()
     })
   })

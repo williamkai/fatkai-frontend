@@ -12,6 +12,8 @@ const DonutChartStub = defineComponent({
     labels: { type: Array, required: true },
     series: { type: Array, required: true },
     valueFormatter: { type: Function, default: undefined },
+    centerFormatter: { type: Function, default: undefined },
+    colors: { type: Array, default: () => [] },
   },
   setup(props) {
     return () =>
@@ -99,5 +101,49 @@ describe('DietLogChart', () => {
     expect(toggle.attributes('aria-expanded')).toBe('true')
     await toggle.trigger('click')
     expect(toggle.attributes('aria-expanded')).toBe('false')
+  })
+
+  it('圖表中央格式化器顯示攝取與分布總熱量，沒有 macro_ratio 時為零', async () => {
+    const wrapper = mountChart(createDietDashboard())
+    const centers = (): string[] =>
+      wrapper.findAllComponents(DonutChartStub).map((chart) => {
+        const format = chart.props('centerFormatter') as () => string
+        return format()
+      })
+    expect(centers()).toEqual(['600 kcal', '180 kcal', '600 kcal'])
+    expect(wrapper.findAllComponents(DonutChartStub)[0]!.props('centerLabel')).toBe('目標 2000')
+    await wrapper.setProps({ dashboard: createDietDashboard({ macro_ratio: undefined }) })
+    expect(centers()).toEqual(['600 kcal', '180 kcal', '0 kcal'])
+    expect(wrapper.findAllComponents(DonutChartStub)[2]!.props('series')).toEqual([0, 0, 0])
+  })
+
+  it('捲動更新目前圖表，前後按鈕在首尾循環，寬度零時維持原頁', async () => {
+    const wrapper = mountChart(createDietDashboard())
+    const container = wrapper.get<HTMLElement>('#diet-log-charts')
+    const scrollTo = vi.fn()
+    Object.defineProperty(container.element, 'clientWidth', { configurable: true, value: 320 })
+    Object.defineProperty(container.element, 'scrollTo', { configurable: true, value: scrollTo })
+    await wrapper.get('button[aria-label="上一張營養圖表"]').trigger('click')
+    expect(scrollTo).toHaveBeenLastCalledWith({ left: 640, behavior: 'smooth' })
+    container.element.scrollLeft = 640
+    await container.trigger('scroll')
+    expect(wrapper.get('button[aria-label="顯示第 3 張營養圖表"]').attributes('aria-current')).toBe(
+      'true',
+    )
+    await wrapper.get('button[aria-label="下一張營養圖表"]').trigger('click')
+    expect(scrollTo).toHaveBeenLastCalledWith({ left: 0, behavior: 'smooth' })
+
+    Object.defineProperty(container.element, 'clientWidth', { configurable: true, value: 0 })
+    container.element.scrollLeft = 0
+    await container.trigger('scroll')
+    expect(wrapper.get('button[aria-label="顯示第 3 張營養圖表"]').attributes('aria-current')).toBe(
+      'true',
+    )
+
+    await wrapper.get('button[aria-controls="diet-log-charts"]').trigger('click')
+    expect(container.element.parentElement?.style.display).toBe('none')
+    await wrapper.get('button[aria-controls="diet-log-charts"]').trigger('click')
+    expect(container.element.parentElement?.style.display).toBe('')
+    wrapper.unmount()
   })
 })

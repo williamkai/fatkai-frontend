@@ -171,6 +171,16 @@ describe('diet-log pushQueue', () => {
       expect(await pushDietLogDraft(draft)).toBe('network-down')
     })
 
+    it('regression：pending_create 遇 404（食物已被刪除）標成 blocked 並回傳 skip，不再拋錯', async () => {
+      mocks.create.mockRejectedValueOnce(
+        new AppError({ message: 'not found', code: 'RES_NOT_FOUND', status: 404, handled: true }),
+      )
+      const draft = await createDraft(INPUT)
+
+      expect(await pushDietLogDraft(draft)).toBe('skip')
+      expect((await offlineDb.dietLogMirror.get(draft.clientUuid))?.syncStatus).toBe('blocked')
+    })
+
     it('403 權限不足：標記 blocked 並回傳 skip', async () => {
       mocks.create.mockRejectedValueOnce(
         new AppError({
@@ -266,7 +276,7 @@ describe('diet-log pushQueue', () => {
 
       const result = await pushAllPendingDietLogs()
 
-      expect(result).toEqual({ networkDown: false })
+      expect(result).toEqual({ networkDown: false, undelivered: 0 })
       expect(mocks.create).toHaveBeenCalledTimes(2)
       expect((await offlineDb.dietLogMirror.get(first.clientUuid))?.syncStatus).toBe('synced')
       expect((await offlineDb.dietLogMirror.get(second.clientUuid))?.syncStatus).toBe('synced')
@@ -281,7 +291,7 @@ describe('diet-log pushQueue', () => {
 
       const result = await pushAllPendingDietLogs()
 
-      expect(result).toEqual({ networkDown: true })
+      expect(result).toEqual({ networkDown: true, undelivered: 0 })
       expect(mocks.create).toHaveBeenCalledTimes(1)
     })
 
@@ -304,7 +314,7 @@ describe('diet-log pushQueue', () => {
 
       const result = await pushAllPendingDietLogs()
 
-      expect(result).toEqual({ networkDown: false })
+      expect(result).toEqual({ networkDown: false, undelivered: 1 })
       expect(mocks.create).toHaveBeenCalledTimes(2)
       expect((await offlineDb.dietLogMirror.get(rejected.clientUuid))?.syncStatus).toBe('blocked')
       expect((await offlineDb.dietLogMirror.get(valid.clientUuid))?.syncStatus).toBe('synced')
@@ -337,7 +347,7 @@ describe('diet-log pushQueue', () => {
     it('沒有待送出草稿時不呼叫任何 API', async () => {
       const result = await pushAllPendingDietLogs()
 
-      expect(result).toEqual({ networkDown: false })
+      expect(result).toEqual({ networkDown: false, undelivered: 0 })
       expect(mocks.create).not.toHaveBeenCalled()
     })
   })

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fileAPI } from './index'
+import { FILE_UPLOAD_TIMEOUT_MS, fileAPI } from './index'
 
 const mocks = vi.hoisted(() => ({
   post: vi.fn(),
@@ -16,7 +16,7 @@ describe('fileAPI.upload', () => {
     vi.clearAllMocks()
   })
 
-  it('以 multipart FormData 傳送原始 File，並停用全域十秒 timeout', () => {
+  it('以 multipart FormData 傳送原始 File，並改用 5 分鐘上傳 timeout', () => {
     const file = new File(['image-bytes'], 'photo.png', { type: 'image/png' })
 
     fileAPI.upload(file)
@@ -27,7 +27,7 @@ describe('fileAPI.upload', () => {
     expect(body).toBeInstanceOf(FormData)
     expect((body as FormData).get('file')).toBe(file)
     expect(config).toEqual({
-      timeout: 0,
+      timeout: FILE_UPLOAD_TIMEOUT_MS,
       headers: {
         'Content-Type': 'multipart/form-data',
       },

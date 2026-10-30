@@ -24,7 +24,7 @@
 | 統計分析（本機計算）                                       | 🟢 完成                               | `analytics/offline/insightsCompute.ts` 等，逐函式對照後端 use case，本地優先裝置不必打 API                                                            |
 | 體重趨勢（本機計算）                                       | 🟢 完成                               | `analytics/offline/weightTrendCompute.ts`，逐函式對照後端 `weight_trend.py`／`get_weight_trend.py`；只依賴體態鏡像，本地優先裝置不打 API              |
 | 離線韌性（斷線降級、恢復後補同步）                         | 🟢 完成，**僅限 PWA standalone 裝置** | 全模組統一由 `syncOrchestrator.ts` + `useAppBootstrapSync.ts` 觸發；一般瀏覽器分頁斷線時直接讓 API 呼叫失敗顯示錯誤，不降級寫本地，見「三、架構總覽」 |
-| 「網路正常但伺服器掛了」的降級（跟純粹斷線是兩種不同情境） | 🟢 完成，**僅限 PWA standalone 裝置** | `stores/serverAvailability.ts` 全站共用訊號，體態/飲食/健身三個模組的建立/更新/刪除一致處理，見「三、架構總覽」與「五、伺服器不可用降級」             |
+| 「網路正常但伺服器掛了」的降級（跟純粹斷線是兩種不同情境） | 🟢 完成，**僅限 PWA standalone 裝置** | `stores/serverAvailability.ts` 全站共用訊號，體態/飲食/健身三個模組的建立/更新/刪除一致處理，見「三、架構總覽」的「伺服器不可用降級」             |
 | 效能（本機資料不重打 API）                                 | 🟢 完成                               | `shouldReadLocalMirror` 為真時，畫面一律讀 Dexie 本地鏡像，不打 API                                                                                   |
 | 統一設定介面                                               | 🟢 完成                               | `SyncSettingsForm.vue` 涵蓋全部模組，記帳理財為三態控制                                                                                               |
 | 線上限定模組（筆記、聊天室、約會邀請、圖片轉換、教練指導）           | ⚪ 刻意不做                           | 不註冊 `offline/registerSync.ts`、不進 `SyncSettingsForm.vue`；教練指導的現況與待辦見 `planning/fitness-coaching.md`                                                       |
@@ -99,7 +99,7 @@
 
 ### 4.6 統計分析（本機計算）
 
-`analytics/offline/insightsCompute.ts` 逐函式對照後端 `app/use_cases/insights/get_energy_balance_insights.py`（LOCF 快照、兩段式錨定推估體重、TDEE 校正信心分級、goal_progress／verdict 規則）；`diet-log/offline` 另有 `analyticsCompute`／`dashboardCompute` 對齊後端飲食分析與日報表。`useAnalyticsInsights`／`useAnalyticsWorkout`／`useAnalyticsDiet` 已接上本機分流，相關模組皆可讀本地時直接算，不呼叫線上 API。
+`analytics/offline/insightsCompute.ts` 逐函式對照後端 `app/use_cases/insights/get_energy_balance_insights.py`（LOCF 快照、兩段式錨定推估體重、TDEE 校正信心分級、goal_progress／verdict 規則）；飲食分析與健身儀表板的本機計算分別由 `src/features/analytics/offline/dietAnalyticsCompute.ts`、`src/features/analytics/offline/workoutDashboardCompute.ts` 負責，飲食日報表則仍在 `src/features/diet-log/offline/dashboardCompute.ts`。`useAnalyticsInsights`／`useAnalyticsWorkout`／`useAnalyticsDiet` 已接上本機分流，相關模組皆可讀本地時直接算，不呼叫線上 API。
 
 ### 4.6.1 體重趨勢（本機計算）
 

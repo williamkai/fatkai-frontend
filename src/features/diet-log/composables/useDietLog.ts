@@ -166,6 +166,10 @@ export function useDietLog(): UseDietLogReturn {
       if (!result.ok) return
       if (result.value.result) {
         apiDashboard.value = result.value.data
+      } else {
+        // 業務失敗（2xx＋result:false）：清空，避免日期已切換、內容仍是前一天；與 catch 分支一致
+        apiDashboard.value = null
+        ElMessage.error(result.value.message || '載入資料失敗，請稍後再試')
       }
       apiLoading.value = false
     } catch (error) {
@@ -191,10 +195,13 @@ export function useDietLog(): UseDietLogReturn {
   }
 
   /** 本機合成負數 id 反查回 clientUuid，供 update/delete 使用 */
-  async function resolveLogClientUuid(id: number): Promise<string | null> {
+  async function resolveLogClientUuid(
+    id: number,
+    records: DietLogMirrorRecord[] = mirrorRecords.value,
+  ): Promise<string | null> {
     return (
-      mirrorRecords.value.find((r) => (r.serverId ?? localIdFromClientUuid(r.clientUuid)) === id)
-        ?.clientUuid ?? null
+      records.find((r) => (r.serverId ?? localIdFromClientUuid(r.clientUuid)) === id)?.clientUuid ??
+      null
     )
   }
 
@@ -312,10 +319,10 @@ export function useDietLog(): UseDietLogReturn {
 
     /** 離線分支與「線上直送失敗時降級」共用：改寫本機鏡像那一列（已同步過的話會轉成 pending_update）。 */
     const updateLocalDraft = async (): Promise<boolean> => {
-      const clientUuid = await resolveLogClientUuid(id)
-      const existing = clientUuid
-        ? mirrorRecords.value.find((r) => r.clientUuid === clientUuid)
-        : undefined
+      // 直接讀 Dexie：PWA 線上模式 liveQuery 未訂閱、mirrorRecords 為空，降級時不能靠它查找
+      const records = await offlineDb.dietLogMirror.toArray()
+      const clientUuid = await resolveLogClientUuid(id, records)
+      const existing = clientUuid ? records.find((r) => r.clientUuid === clientUuid) : undefined
       if (!clientUuid || !existing) {
         ElMessage.error('找不到該筆紀錄')
         return false
@@ -323,23 +330,24 @@ export function useDietLog(): UseDietLogReturn {
       const nextServingCount = data.serving_count ?? existing.servingCount
       let nutrients: ReturnType<typeof calculateOfflineDietNutrients> | undefined
       if (nextServingCount !== existing.servingCount) {
-        const food = await resolveFoodForRecord(existing)
-        if (food) {
-          nutrients = calculateOfflineDietNutrients(food, nextServingCount)
-        } else {
-          // 找不到食物列（食物已被刪除，food_item_id 為 null）：依份數比例縮放既有快照
-          nutrients =
-            scaleOfflineDietNutrients(
-              {
-                loggedCalories: existing.loggedCalories,
-                loggedProtein: existing.loggedProtein,
-                loggedFat: existing.loggedFat,
-                loggedCarbs: existing.loggedCarbs,
-                loggedSodium: existing.loggedSodium,
-              },
-              existing.servingCount,
-              nextServingCount,
-            ) ?? undefined
+        // 比照後端 diet_log_service.update：一律以既有營養快照依新舊份數比例縮放，
+        // 不用食物目前的營養素重算（食物之後被改過也不影響這筆紀錄）。
+        nutrients =
+          scaleOfflineDietNutrients(
+            {
+              loggedCalories: existing.loggedCalories,
+              loggedProtein: existing.loggedProtein,
+              loggedFat: existing.loggedFat,
+              loggedCarbs: existing.loggedCarbs,
+              loggedSodium: existing.loggedSodium,
+            },
+            existing.servingCount,
+            nextServingCount,
+          ) ?? undefined
+        if (!nutrients) {
+          // 舊份數不是正數、無法推算比例（沒有可用快照）：退回以食物目前的營養素計算
+          const food = await resolveFoodForRecord(existing)
+          if (food) nutrients = calculateOfflineDietNutrients(food, nextServingCount)
         }
       }
       await dietSync.updateOffline(clientUuid, {
@@ -425,7 +433,10 @@ export function useDietLog(): UseDietLogReturn {
         onError: async (err) => {
           if (isPwaStandalone.value && isServerUnreachable(err)) {
             serverAvailabilityStore.markServerUnavailable()
-            const clientUuid = await resolveLogClientUuid(id)
+            const clientUuid = await resolveLogClientUuid(
+              id,
+              await offlineDb.dietLogMirror.toArray(),
+            )
             if (clientUuid) {
               await dietSync.deleteOffline(clientUuid)
               ElMessage.warning('目前連不上伺服器，已排入待同步刪除')

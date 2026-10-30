@@ -5,9 +5,10 @@ import { useTraineeWorkoutLogs, type UseTraineeWorkoutLogsReturn } from './useTr
 import type { ApiResponse, PaginatedData } from '@/core/types'
 import type { TraineeWorkoutSession } from '../types'
 
-const mocks = vi.hoisted(() => ({ list: vi.fn() }))
+const mocks = vi.hoisted(() => ({ list: vi.fn(), error: vi.fn() }))
 
 vi.mock('../api', () => ({ traineeWorkoutLogAPI: { list: mocks.list } }))
+vi.mock('element-plus', () => ({ ElMessage: { error: mocks.error } }))
 vi.mock('@/core/ui/appErrorFeedback', () => ({ showComposableApiErrorToast: vi.fn() }))
 
 function mountLogs(relationshipId: number): {
@@ -242,5 +243,29 @@ describe('useTraineeWorkoutLogs', () => {
     expect(state.total.value).toBe(0)
     expect(state.isLoading.value).toBe(false)
     unmount()
+  })
+
+  it('月檢視載入途中卸載元件，不跳出「載入失敗」假錯誤', async () => {
+    let resolveOld:
+      | ((response: ApiResponse<PaginatedData<TraineeWorkoutSession>>) => void)
+      | undefined
+    mocks.list.mockReturnValueOnce(
+      new Promise<ApiResponse<PaginatedData<TraineeWorkoutSession>>>((resolve) => {
+        resolveOld = resolve
+      }),
+    )
+    const { state, unmount } = mountLogs(8)
+    await flushPromises()
+    expect(state.isLoading.value).toBe(true)
+
+    unmount()
+    if (!resolveOld) throw new Error('請求尚未建立')
+    resolveOld({
+      result: true,
+      data: { items: [], total: 100, page: 1, per_page: 100, total_pages: 2 },
+    })
+    await flushPromises()
+
+    expect(mocks.error).not.toHaveBeenCalled()
   })
 })

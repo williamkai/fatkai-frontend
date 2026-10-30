@@ -141,6 +141,8 @@ export function createFinanceBudget(overrides: Partial<BudgetItem> = {}): Budget
 
 export function createBudgetSummary(overrides: Partial<BudgetSummaryRead> = {}): BudgetSummaryRead {
   const budget = createFinanceBudget()
+  const item = budget.items[0]
+  if (!item) throw new Error('Default budget fixture must contain a category item')
   return {
     budget,
     period_start: '2026-07-01',
@@ -152,7 +154,7 @@ export function createBudgetSummary(overrides: Partial<BudgetSummaryRead> = {}):
     items: [
       {
         category_id: 3,
-        category: budget.items[0]!.category,
+        category: item.category,
         limit_amount: 8000,
         spent_amount: 3000,
         remaining_amount: 5000,

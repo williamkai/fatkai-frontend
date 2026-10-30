@@ -72,6 +72,21 @@ describe('createPagedPullSync', () => {
     expect(meta?.lastSyncedAt).toBe(updatedAtOf(199))
   })
 
+  it('需要繼續分頁卻沒有最後一筆資料時仍拒絕同步，不保存游標或完成標記', async () => {
+    fetchPage.mockResolvedValueOnce(page([]))
+    const { syncFromServer } = createPagedPullSync<Item>({
+      metaKey: META_KEY,
+      perPage: 0,
+      fetchPage,
+      applyItem,
+    })
+
+    await expect(syncFromServer()).rejects.toBeInstanceOf(SyncIncompleteError)
+    expect(await offlineDb.syncMeta.get(META_KEY)).toBeUndefined()
+    expect(await hasCompletedRepair(META_KEY)).toBe(false)
+    expect(fetchPage).toHaveBeenCalledTimes(1)
+  })
+
   it('第一頁帶已存游標且不帶 after_id；第二頁起改用上一頁最後一筆的 (updated_at, id) keyset 並固定 page=1', async () => {
     await offlineDb.syncMeta.put({ module: META_KEY, lastSyncedAt: '2026-07-01T00:00:00Z' })
     fetchPage

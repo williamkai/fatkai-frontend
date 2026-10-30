@@ -114,4 +114,31 @@ describe('CompleteRegistrationView（驗證信連結頁設定密碼）', () => {
     expect(wrapper.find('a[data-to="/resend-verification"]').exists()).toBe(false)
     expect(wrapper.find('a[data-to="/login"]').exists()).toBe(true)
   })
+
+  it('密碼與確認欄位寫回 flow；確認驗證以最新密碼比對，送出傳入實際表單', async () => {
+    const state = createState()
+    const wrapper = mountView(state)
+    await wrapper.get('#complete-password').setValue('Secret123')
+    await wrapper.get('#complete-confirm-password').setValue('Secret123')
+    expect(state.form).toEqual({ password: 'Secret123', confirmPassword: 'Secret123' })
+    const form = wrapper.getComponent(ElFormStub)
+    const rules = form.props('rules') as {
+      confirmPassword: {
+        validator: (rule: unknown, value: string, callback: (error?: Error) => void) => void
+      }[]
+    }
+    const callback = vi.fn<(error?: Error) => void>()
+    rules.confirmPassword[0]!.validator({}, 'Secret123', callback)
+    expect(callback).toHaveBeenLastCalledWith()
+    await wrapper.get('#complete-password').setValue('Changed123')
+    rules.confirmPassword[0]!.validator({}, 'Secret123', callback)
+    expect(callback).toHaveBeenLastCalledWith(
+      expect.objectContaining({ message: '兩次輸入的密碼不一致！' }),
+    )
+    await wrapper.get('form').trigger('submit')
+    expect(mocks.submit).toHaveBeenCalledWith(
+      expect.objectContaining({ validate: expect.any(Function) }),
+    )
+    wrapper.unmount()
+  })
 })

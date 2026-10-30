@@ -1,3 +1,4 @@
+import { roundHalfUp } from '@/core/utils/numeric'
 import { todayTpeYmd, toTpeCalendarDateYmd } from '@/core/utils/date'
 import { localIdFromClientUuid } from '@/offline/storage/localId'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
@@ -18,12 +19,6 @@ export interface UseFinanceReportsReturn {
   trendMonths: Ref<number>
   fetchMonthly: () => Promise<void>
   fetchTrend: () => Promise<void>
-}
-
-/** 對齊後端 `decimal_round`：四捨五入到指定小數位，避免加總浮點誤差外洩到畫面。 */
-function roundTo(value: number, decimals: number): number {
-  const factor = 10 ** decimals
-  return Math.round(value * factor) / factor
 }
 
 /** 以整數分計算百分比，再用整數除法實作後端 Decimal 的 HALF_UP。 */
@@ -60,7 +55,7 @@ function buildBreakdown(
         category_name: category ? category.name : '未分類',
         category_icon: category ? category.icon : null,
         category_color: category ? category.color : null,
-        amount: roundTo(amount, 2),
+        amount: roundHalfUp(amount, 2),
         percentage: total > 0 ? roundPercentageHalfUp(amount, total) : 0,
       }
     },
@@ -96,9 +91,9 @@ async function buildLocalMonthlyReport(year: number, month: number): Promise<Mon
   return {
     year,
     month,
-    total_income: roundTo(totalIncome, 2),
-    total_expense: roundTo(totalExpense, 2),
-    balance: roundTo(totalIncome - totalExpense, 2),
+    total_income: roundHalfUp(totalIncome, 2),
+    total_expense: roundHalfUp(totalExpense, 2),
+    balance: roundHalfUp(totalIncome - totalExpense, 2),
     income_breakdown: buildBreakdown(incomeRows, totalIncome, categoryByUuid),
     expense_breakdown: buildBreakdown(expenseRows, totalExpense, categoryByUuid),
   }
@@ -146,9 +141,9 @@ async function buildLocalTrendReport(monthsCount: number): Promise<TrendReport> 
     items.push({
       year: yr,
       month: mo,
-      income: roundTo(entry.income, 2),
-      expense: roundTo(entry.expense, 2),
-      balance: roundTo(entry.income - entry.expense, 2),
+      income: roundHalfUp(entry.income, 2),
+      expense: roundHalfUp(entry.expense, 2),
+      balance: roundHalfUp(entry.income - entry.expense, 2),
     })
     mo += 1
     if (mo > 12) {

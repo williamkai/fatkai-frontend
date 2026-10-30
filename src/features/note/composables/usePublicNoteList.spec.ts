@@ -19,12 +19,12 @@ interface MountedPublicNoteList {
   unmount: () => void
 }
 
-function mountPublicNoteList(): MountedPublicNoteList {
+function mountPublicNoteList(options?: { tag?: string }): MountedPublicNoteList {
   let captured: UsePublicNoteListReturn | null = null
   const wrapper = mount(
     defineComponent({
       setup() {
-        captured = usePublicNoteList()
+        captured = usePublicNoteList(options)
         return () => h('div')
       },
     }),
@@ -40,6 +40,27 @@ describe('usePublicNoteList', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.publicList.mockResolvedValue(createPublicNoteListResponse([]))
+  })
+
+  it.each([
+    ['空字串', ''],
+    ['全空白', '   '],
+  ])('初始 tag 為%s時不帶 tag 參數', async (_label, tag) => {
+    const { state, unmount } = mountPublicNoteList({ tag })
+    await flushPromises()
+
+    expect(state.queryParams.tag).toBeUndefined()
+    expect(mocks.publicList.mock.calls[0]?.[0]).not.toHaveProperty('tag', expect.anything())
+    unmount()
+  })
+
+  it('初始 tag 會 trim 後送出', async () => {
+    const { state, unmount } = mountPublicNoteList({ tag: '  讀書 ' })
+    await flushPromises()
+
+    expect(state.queryParams.tag).toBe('讀書')
+    expect(mocks.publicList).toHaveBeenCalledWith(expect.objectContaining({ tag: '讀書' }))
+    unmount()
   })
 
   it('掛載後使用公開 endpoint 與預設分頁條件載入', async () => {

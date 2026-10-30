@@ -15,6 +15,7 @@ import { buildBookableAccountOptions, type AccountSelectOption } from '../utils/
 import { useFinanceAccounts } from './useFinanceAccounts'
 import { useFinanceCategories } from './useFinanceCategories'
 import { useFinanceTransactions } from './useFinanceTransactions'
+import { useFinanceTransactionSync } from './useFinanceTransactionSync'
 
 export interface TransactionTypeFilterOption {
   label: string
@@ -31,6 +32,8 @@ export interface UseFinanceTransactionPageFlowReturn {
   handleSearch: () => void
   changePage: (page: number) => void
   handleDelete: (id: number) => Promise<void>
+  /** 對 blocked 的本機草稿重新排入同步（沿用 retryBlocked，刪除意圖不受影響） */
+  retrySync: (clientUuid: string) => Promise<void>
   accounts: Ref<AccountItem[]>
   accountFilterOptions: ComputedRef<AccountSelectOption[]>
   incomeCategories: ComputedRef<CategoryItem[]>
@@ -69,6 +72,13 @@ export function useFinanceTransactionPageFlow(): UseFinanceTransactionPageFlowRe
   })
   const accountFilterOptions = computed(() => buildBookableAccountOptions(accounts.value))
   const { incomeCategories, expenseCategories } = useFinanceCategories({ fetchListOnMount: true })
+
+  const transactionSync = useFinanceTransactionSync()
+  const retrySync = async (clientUuid: string): Promise<void> => {
+    // drafts 只在掛載與同步後更新；草稿可能是之後才變成 blocked，重試前先刷新才找得到
+    await transactionSync.refreshDrafts()
+    await transactionSync.retryBlocked(clientUuid)
+  }
 
   const showDialog = ref(false)
   const editingItem = ref<TransactionItem | null>(null)
@@ -183,6 +193,7 @@ export function useFinanceTransactionPageFlow(): UseFinanceTransactionPageFlowRe
     handleSearch,
     changePage,
     handleDelete,
+    retrySync,
     accounts,
     accountFilterOptions,
     incomeCategories,

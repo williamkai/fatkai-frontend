@@ -16,7 +16,12 @@ import {
 import { useExerciseCatalogSync } from '@/features/exercise-library/composables/useExerciseCatalogSync'
 import type { WorkoutDraft } from '@/features/workout-log/types'
 import type { ExerciseItem } from '@/features/exercise-library/types'
-import type { CreateWorkoutLogData, SessionExerciseItem, WorkoutLogItem } from '../types'
+import type {
+  CreateWorkoutLogData,
+  CreateWorkoutSetData,
+  SessionExerciseItem,
+  WorkoutLogItem,
+} from '../types'
 import { normalizeRpe } from '../utils/normalizeRpe'
 import { buildCoachRestNoteLines } from '../utils/coachRestNote'
 
@@ -318,6 +323,7 @@ export function useWorkoutSession(): UseWorkoutSessionReturn {
     liveStartTime.value = null
     mode.value = 'live'
     originalTimes = null
+    liveEndMemo = null
   }
 
   const preparePayload = (): CreateWorkoutLogData | null => {
@@ -375,7 +381,7 @@ export function useWorkoutSession(): UseWorkoutSessionReturn {
       }
     }
 
-    const allSets: CreateWorkoutLogData['sets'] = []
+    const allSets: (CreateWorkoutSetData & { weight: number })[] = []
     activeExercises.value.forEach((ex) => {
       ex.sets.forEach((s) => {
         allSets.push({
@@ -398,7 +404,7 @@ export function useWorkoutSession(): UseWorkoutSessionReturn {
       ElMessage.warning(`每組次數須為 1～${WORKOUT_REPS_MAX} 的整數`)
       return null
     }
-    if (allSets.some((s) => !Number.isFinite(s.weight) || s.weight! < 0)) {
+    if (allSets.some((s) => !Number.isFinite(s.weight) || s.weight < 0)) {
       ElMessage.warning('每組重量須為大於或等於 0 的數字')
       return null
     }
@@ -407,13 +413,23 @@ export function useWorkoutSession(): UseWorkoutSessionReturn {
       return null
     }
 
-    return {
+    const payload: CreateWorkoutLogData = {
       title: title.value,
       note: note.value,
       start_time: finalStartStr,
       end_time: finalEndStr,
       sets: allSets,
     }
+    return mode.value === 'live' ? withStableLiveEnd(payload) : payload
+  }
+
+  // live 場次的 end_time 取按下送出的當下；內容沒變的重試必須沿用同一個值，
+  // 否則 payload 變了就會換新 client_uuid，首次請求其實已成功時後端不會去重而多出一筆場次。
+  let liveEndMemo: { key: string; endTime: string | null } | null = null
+  const withStableLiveEnd = (payload: CreateWorkoutLogData): CreateWorkoutLogData => {
+    const key = JSON.stringify({ ...payload, end_time: null })
+    if (liveEndMemo?.key !== key) liveEndMemo = { key, endTime: payload.end_time ?? null }
+    return { ...payload, end_time: liveEndMemo.endTime }
   }
   onBeforeUnmount(() => {
     stopTimer()

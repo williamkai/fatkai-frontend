@@ -128,8 +128,9 @@ const transferTargetOptions = computed<AccountSelectOption[]>(() => {
 watch(
   () => bookableAccounts.value,
   (accounts) => {
-    if (!isEditMode.value && accounts.length === 1 && formData.account_id === 0) {
-      formData.account_id = accounts[0]!.id
+    const account = accounts[0]
+    if (!isEditMode.value && accounts.length === 1 && account && formData.account_id === 0) {
+      formData.account_id = account.id
     }
   },
   { immediate: true },
@@ -246,8 +247,10 @@ const hasOptionalFields = (item: {
 
 const resetForm = () => {
   Object.assign(formData, defaultForm())
-  if (bookableAccounts.value.length === 1) {
-    formData.account_id = bookableAccounts.value[0]!.id
+  const accounts = bookableAccounts.value
+  const account = accounts[0]
+  if (accounts.length === 1 && account) {
+    formData.account_id = account.id
   }
   showOptional.value = false
 }

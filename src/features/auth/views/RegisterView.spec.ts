@@ -102,4 +102,21 @@ describe('RegisterView', () => {
     expect(button.text()).toBe('處理中...')
     expect(button.attributes('disabled')).toBeDefined()
   })
+
+  it('帳號、信箱與驗證 token 更新註冊 flow，送出接收已掛載的表單', async () => {
+    const state = createRegistrationState()
+    const wrapper = mountView(state)
+    await wrapper.get('#register-username').setValue('kai')
+    await wrapper.get('#register-email').setValue('kai@example.com')
+    wrapper.getComponent({ name: 'TurnstileField' }).vm.$emit('update:modelValue', 'verified')
+    expect(state.registerForm).toEqual({ username: 'kai', email: 'kai@example.com' })
+    expect(state.turnstileToken.value).toBe('verified')
+    await wrapper.get('form').trigger('submit')
+    expect(mocks.submitRegister).toHaveBeenCalledWith(
+      expect.objectContaining({ validate: expect.any(Function) }),
+      expect.any(Function),
+    )
+    expect(mocks.turnstileReset).toHaveBeenCalledOnce()
+    wrapper.unmount()
+  })
 })

@@ -96,6 +96,8 @@ const isLoadFailed = ref(false)
 /** Vditor 靜態資源（CDN）載入逾時：after 一直沒觸發時顯示失敗與重試 */
 const VDITOR_READY_TIMEOUT_MS = 20_000
 let readyTimer: ReturnType<typeof setTimeout> | null = null
+/** 每次 initVditor 遞增；retryInit 後舊實例晚到的 after 靠它辨識自己已過期，不能動到新實例 */
+let initGeneration = 0
 
 const clearReadyTimer = (): void => {
   if (readyTimer) clearTimeout(readyTimer)
@@ -184,6 +186,7 @@ const handleImageUpload = async (files: File[]): Promise<string | null> => {
 const initVditor = (): void => {
   if (!isMounted.value || !vditorRef.value) return
 
+  const generation = (initGeneration += 1)
   isLoadFailed.value = false
   clearReadyTimer()
   readyTimer = setTimeout(() => {
@@ -223,6 +226,8 @@ const initVditor = (): void => {
     },
     theme: themeStore.isDark ? 'dark' : 'classic',
     after: () => {
+      // 已被 retryInit 取代的舊實例：不可清掉新實例的逾時計時器，也不可把新實例標成 ready
+      if (generation !== initGeneration) return
       clearReadyTimer()
       // 初始化完成前元件就已卸載：此時才能安全 destroy（半初始化狀態 destroy 會殘留）
       if (!isMounted.value) {

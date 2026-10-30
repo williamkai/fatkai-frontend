@@ -107,7 +107,14 @@ export function useMirrorSyncLocalOnly<T extends MirrorSyncRecord, S extends str
     if (!draft) return
     // S 在這裡是泛型參數，TS 無法從字面量推導它一定包含這兩個 union member；每個呼叫端的具體
     // SyncStatus 型別實際上都包含 pending_create/pending_update（跟改動前各檔案手刻的邏輯相同）。
-    const nextStatus = (draft.serverId == null ? 'pending_create' : 'pending_update') as S
+    // 從 pending_delete 被擋成 blocked 的草稿要還原成 pending_delete 重送刪除，不能轉成更新（known-design §31）
+    const nextStatus = (
+      draft.blockedFrom === 'pending_delete'
+        ? 'pending_delete'
+        : draft.serverId == null
+          ? 'pending_create'
+          : 'pending_update'
+    ) as S
     await config.setStatus(clientUuid, nextStatus)
     await refreshDrafts()
     await syncNow()

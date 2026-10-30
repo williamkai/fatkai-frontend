@@ -71,14 +71,17 @@ const vendorOptions = computed(() => {
 })
 const categoryOptions = computed(() => {
   const edit = props.editData
-  const missing =
-    edit?.category_id != null && !props.categories.some((item) => item.id === edit.category_id)
-  return missing
-    ? [
-        ...props.categories,
-        { id: edit.category_id!, name: `${edit.category_name ?? ''}（已停用）` },
-      ]
-    : props.categories
+  if (
+    !edit ||
+    edit.category_id == null ||
+    props.categories.some((item) => item.id === edit.category_id)
+  ) {
+    return props.categories
+  }
+  return [
+    ...props.categories,
+    { id: edit.category_id, name: `${edit.category_name ?? ''}（已停用）` },
+  ]
 })
 
 const formData = reactive<CreateFoodData>({

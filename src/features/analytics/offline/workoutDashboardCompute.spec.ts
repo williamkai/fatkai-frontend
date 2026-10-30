@@ -59,6 +59,44 @@ describe('computeWorkoutDashboard', () => {
     expect(record?.total_sets).toBe(2)
   })
 
+  it('交錯部位、動作與日期時維持首次出現順序、首筆名稱，並累加同日組數', () => {
+    const dashboard = computeWorkoutDashboard(
+      [
+        session({
+          sets: [
+            set({ exerciseServerId: 3, exerciseName: '深蹲' }),
+            set({ exerciseServerId: 4, exerciseName: '划船', exercisePart: '背' }),
+            set({ exerciseServerId: 5, exerciseName: '硬舉' }),
+            set({ exerciseServerId: 3, exerciseName: '後來的名稱' }),
+          ],
+        }),
+        session({
+          clientUuid: 'session-earlier',
+          serverId: 2,
+          startTime: '2026-07-20T04:00:00Z',
+          sets: [set({ exerciseServerId: 3, exerciseName: '更早日期的名稱' })],
+        }),
+      ],
+      params(),
+    )
+
+    expect(dashboard.parts_progress.map((part) => part.part_name)).toEqual(['腿', '背'])
+    const legs = dashboard.parts_progress[0]
+    expect(
+      legs?.exercises.map((exercise) => [exercise.exercise_id, exercise.exercise_name]),
+    ).toEqual([
+      [3, '深蹲'],
+      [5, '硬舉'],
+    ])
+    expect(
+      legs?.exercises[0]?.daily_records.map((record) => [record.record_date, record.total_sets]),
+    ).toEqual([
+      ['2026-07-20', 1],
+      ['2026-07-25', 2],
+    ])
+    expect(dashboard.parts_progress[1]?.exercises[0]?.exercise_name).toBe('划船')
+  })
+
   it('TPE 曆日分組：UTC 16:00 算台北隔天，不是 UTC 當天', () => {
     const dashboard = computeWorkoutDashboard(
       [session({ startTime: '2026-07-25T16:00:00Z' })],
@@ -313,5 +351,101 @@ describe('buildWorkoutFilterMetadata', () => {
     const metadata = buildWorkoutFilterMetadata(records, [], '2026-07-01', '2026-07-31')
 
     expect(metadata.session_titles).toEqual([])
+  })
+})
+
+describe('以現行動作目錄覆寫 Session 快照的名稱與部位', () => {
+  function liveExercise(
+    overrides: Partial<ExerciseCatalogMirrorRecord> = {},
+  ): ExerciseCatalogMirrorRecord {
+    return {
+      clientUuid: 'ex-1',
+      serverId: 3,
+      name: '深蹲',
+      part: '腿',
+      exerciseType: null,
+      description: null,
+      isPublic: true,
+      creatorId: null,
+      parentId: null,
+      imageUrl: null,
+      syncStatus: 'synced',
+      updatedAt: '2026-01-01T00:00:00Z',
+      ...overrides,
+    }
+  }
+
+  it('動作改名後儀表板與篩選選項都用目錄的新名稱', () => {
+    const records = [session()]
+    const catalog = [liveExercise({ name: '槓鈴深蹲' })]
+
+    const dashboard = computeWorkoutDashboard(records, params(), catalog)
+    const metadata = buildWorkoutFilterMetadata(records, catalog, '2026-07-01', '2026-07-31')
+
+    expect(dashboard.parts_progress[0]?.exercises[0]?.exercise_name).toBe('槓鈴深蹲')
+    expect(metadata.exercises[0]?.name).toBe('槓鈴深蹲')
+  })
+
+  it('部位變更後改歸新部位，部位篩選也以新部位為準', () => {
+    const records = [session()]
+    const catalog = [liveExercise({ part: '臀' })]
+
+    const dashboard = computeWorkoutDashboard(records, params(), catalog)
+    const byOldPart = computeWorkoutDashboard(records, params({ exercise_parts: ['腿'] }), catalog)
+    const byNewPart = computeWorkoutDashboard(records, params({ exercise_parts: ['臀'] }), catalog)
+    const metadata = buildWorkoutFilterMetadata(records, catalog, '2026-07-01', '2026-07-31')
+
+    expect(dashboard.parts_progress.map((p) => p.part_name)).toEqual(['臀'])
+    expect(byOldPart.parts_progress).toEqual([])
+    expect(byNewPart.parts_progress).toHaveLength(1)
+    expect(metadata.exercise_parts).toEqual(['臀'])
+    expect(metadata.exercises[0]?.part).toBe('臀')
+  })
+
+  it('目錄的部位為 null 時歸入「其他」，不退回 Session 快照部位', () => {
+    const dashboard = computeWorkoutDashboard([session()], params(), [liveExercise({ part: null })])
+
+    expect(dashboard.parts_progress.map((p) => p.part_name)).toEqual(['其他'])
+  })
+
+  it('目錄找不到該動作時退回 Session 快照', () => {
+    const records = [session({ sets: [set({ exerciseServerId: 999, exerciseName: '舊名稱' })] })]
+
+    const dashboard = computeWorkoutDashboard(records, params(), [liveExercise()])
+
+    expect(dashboard.parts_progress[0]?.part_name).toBe('腿')
+    expect(dashboard.parts_progress[0]?.exercises[0]?.exercise_name).toBe('舊名稱')
+  })
+
+  it('離線自訂動作（clientUuid）也以目錄為準，exercise_id 維持原本的雜湊 id', () => {
+    const records = [
+      session({
+        sets: [
+          set({
+            exerciseServerId: null,
+            exerciseClientUuid: 'ex-custom',
+            exerciseName: '舊自訂',
+            exercisePart: '腿',
+          }),
+        ],
+      }),
+    ]
+    const catalog = [
+      liveExercise({ clientUuid: 'ex-custom', serverId: null, name: '新自訂', part: '背' }),
+    ]
+
+    const exercise = computeWorkoutDashboard(records, params(), catalog).parts_progress[0]
+      ?.exercises[0]
+
+    expect(exercise?.exercise_name).toBe('新自訂')
+    expect(exercise?.exercise_id).toBe(localIdFromClientUuid('ex-custom'))
+  })
+
+  it('名稱與部位一致時結果與未提供目錄相同', () => {
+    const records = [session()]
+
+    expect(computeWorkoutDashboard(records, params(), [liveExercise()])).toEqual(
+      computeWorkoutDashboard(records, params()),
+    )
   })
 })

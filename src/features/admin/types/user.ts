@@ -2,8 +2,6 @@ import { ModuleAccessStatus } from '@/core/types'
 
 export interface UserProfileSimple {
   nickname: string | null
-  purpose: string | null
-  gender: string | null
   avatar_url: string | null
 }
 

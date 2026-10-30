@@ -81,6 +81,23 @@ describe('useImageTransformList', () => {
     unmount()
   })
 
+  it('其中一筆輪詢失敗時，已完成的其他筆仍要套用到列表', async () => {
+    mocks.list.mockResolvedValue(listResponse([createJob({ id: 3 }), createJob({ id: 2 })]))
+    mocks.getById.mockImplementation((id: number) =>
+      id === 3
+        ? Promise.reject(new Error('503'))
+        : Promise.resolve({ result: true, data: createJob({ id, status: 'succeeded' }) }),
+    )
+    const { state, unmount } = mountList()
+    await flushPromises()
+
+    await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS)
+
+    expect(state.list.value.find((item) => item.id === 2)?.status).toBe('succeeded')
+    expect(state.list.value.find((item) => item.id === 3)?.status).toBe('pending')
+    unmount()
+  })
+
   it('第 1 頁 pending 達上限時標記', async () => {
     mocks.list.mockResolvedValue(
       listResponse([createJob({ id: 3 }), createJob({ id: 2 }), createJob({ id: 1 })]),

@@ -194,7 +194,13 @@ export function useBodyMetricPage(): UseBodyMetricPageReturn {
       await applyOnlineResponse(mirrorTable, mutation, toMirrorRecord(item))
       return
     }
+    await refreshAfterOnlineWrite()
+  }
+
+  /** 非鏡像模式沒有 liveQuery：列表與頂部「最新一筆」摘要是兩份獨立資料，寫入後都要重抓。 */
+  const refreshAfterOnlineWrite = async (): Promise<void> => {
     await historyCtx.fetchBodyMetrics()
+    await fetchLatestForSelectedDate()
   }
 
   const isDialogVisible = ref(false)
@@ -336,7 +342,7 @@ export function useBodyMetricPage(): UseBodyMetricPageReturn {
       if (shouldUseLocalMirror.value) {
         await removeRecord(entry.clientUuid)
       } else {
-        await historyCtx.fetchBodyMetrics()
+        await refreshAfterOnlineWrite()
       }
       return
     }

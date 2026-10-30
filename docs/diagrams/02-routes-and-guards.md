@@ -4,7 +4,7 @@
 
 ## 1. 路由樹
 
-`router/index.ts` 組出的結構。每個 feature 的 `routes.ts` 展開進對應 Layout 底下。
+`router/index.ts` 的部分路由結構，各 feature 的 `routes.ts` 展開進對應 Layout 底下；目前圖與存取條件表尚未涵蓋 `coaching`、`food-recommendation` 的路由。
 
 ```mermaid
 flowchart LR

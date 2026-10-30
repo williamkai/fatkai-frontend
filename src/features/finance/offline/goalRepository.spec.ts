@@ -185,6 +185,17 @@ describe('deleteGoalsLinkedToAccount', () => {
     expect(await getByClientUuid(goalOnB.clientUuid)).toEqual(goalOnB)
   })
 
+  it('已封存的歷史目標不被連動刪除（比照後端只軟刪 active／completed）', async () => {
+    const active = await createGoal(goalInput({ linkedAccountClientUuid: ACCOUNT_A }))
+    const archived = await createGoal(goalInput({ linkedAccountClientUuid: ACCOUNT_A }))
+    await offlineDb.financeGoalMirror.update(archived.clientUuid, { status: 'archived' })
+
+    await deleteGoalsLinkedToAccount(ACCOUNT_A)
+
+    expect(await getByClientUuid(active.clientUuid)).toBeUndefined()
+    expect((await getByClientUuid(archived.clientUuid))?.status).toBe('archived')
+  })
+
   it('列表為空時安靜結束，不丟例外', async () => {
     await expect(deleteGoalsLinkedToAccount(ACCOUNT_A)).resolves.toBeUndefined()
   })

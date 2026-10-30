@@ -29,7 +29,7 @@ const DEFAULT_GUIDE_MODULE_SUMMARY = '這個模組的導覽介紹還在撰寫中
 
 /**
  * 首頁／指南卡片用圖示（與 MODULE_NAME_MAP 分開，僅供視覺區隔）。
- * FINANCE 暫沿用 FILES 圖示，待補專屬圖示。GUIDE_MODULES 由 SystemModuleCode 自動產生
+ * GUIDE_MODULES 由 SystemModuleCode 自動產生
  * （含 CHAT；CHAT 只用於「建立聊天室」這個動作而非進頁門檻，導覽說明由後端導覽文章提供）。
  */
 export const GUIDE_MODULE_ICONS: Record<SystemModuleCode, string> = {

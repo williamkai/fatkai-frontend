@@ -133,7 +133,7 @@ describe('CategoryFormDialog', () => {
     expect(wrapper.emitted('submit')?.[0]).toEqual([
       {
         name: '早午餐',
-        icon: undefined,
+        icon: null,
         color: null,
         sort_order: editItem.sort_order,
       },

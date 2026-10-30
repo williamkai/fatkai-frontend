@@ -39,4 +39,27 @@ describe('disableMermaidBlocks', () => {
     )
     expect(container.querySelector('object')).toBeNull()
   })
+
+  it('停用 ECharts 的渲染 class 並保留原文，避免 option 被當成 JS 執行', () => {
+    const result = disableExternalDiagramBlocks(
+      '<pre><code class="language-echarts">{ a: (()=&gt;1)() }</code></pre>',
+    )
+    const container = document.createElement('div')
+    container.innerHTML = result
+    expect(container.querySelector('.language-echarts')).toBeNull()
+    expect(container.querySelector('.language-echarts-disabled')?.textContent).toContain('=>1')
+  })
+
+  it.each(['graphviz', 'flowchart', 'markmap', 'mindmap', 'abc', 'smiles'])(
+    '停用 %s 的渲染 class 並保留原文',
+    (language) => {
+      const result = disableExternalDiagramBlocks(
+        `<pre><code class="language-${language}">source</code></pre>`,
+      )
+      const container = document.createElement('div')
+      container.innerHTML = result
+      expect(container.querySelector(`.language-${language}`)).toBeNull()
+      expect(container.querySelector(`.language-${language}-disabled`)?.textContent).toBe('source')
+    },
+  )
 })

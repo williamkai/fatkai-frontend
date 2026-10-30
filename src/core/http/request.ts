@@ -63,13 +63,16 @@ type QueuedRetry = {
   config: InternalAxiosRequestConfig & { _retry?: boolean }
 }
 
-/** 帳密登入／註冊等 AUTH_FAILED 為預期業務錯誤，不應清 session */
+/** 帳密登入／註冊、訪客端點（Host 帳號停用回 401）等 AUTH_FAILED 為預期業務錯誤，不應清 session */
 const AUTH_FAILED_SKIP_SESSION_RESET_SUFFIXES = [
   '/v1/auth/login',
   '/v1/users/register',
   '/v1/auth/complete-registration',
   '/v1/auth/resend-verification',
   '/v1/auth/google/callback',
+  '/v1/date-invites/guest/view',
+  '/v1/date-invites/guest/response',
+  '/v1/date-invites/guest/rsvp',
 ] as const
 
 function requestPath(config: InternalAxiosRequestConfig): string {
@@ -100,6 +103,7 @@ class RequestHttp {
   private readonly authTransport: AxiosInstance
   private readonly baseURL: string
   private isRefreshing = false
+  private manualRefreshPromise: Promise<RefreshResponse | null> | null = null
   private forcingReLoginPromise: Promise<void> | null = null
   private requestsQueue: QueuedRetry[] = []
   private authHandlers: AuthHandlers | null = null
@@ -176,6 +180,22 @@ class RequestHttp {
     }
     markTokenRefreshed()
     return newData
+  }
+
+  /**
+   * 供攔截器以外的呼叫端（例如權限變更後主動換證）使用的協調入口：同樣走跨分頁鎖與「剛換過就跳過」，
+   * 並共用同一個進行中的 Promise。回傳 null 代表別的分頁／攔截器剛換證成功，Cookie 已是新的。
+   * 失敗時直接拋出，不觸發登出，由呼叫端決定如何提示。
+   */
+  public refreshSession(): Promise<RefreshResponse | null> {
+    if (!this.manualRefreshPromise) {
+      this.manualRefreshPromise = runWithCrossTabRefreshLock(() =>
+        this.refreshUnlessAnotherTabJustDid(undefined),
+      ).finally(() => {
+        this.manualRefreshPromise = null
+      })
+    }
+    return this.manualRefreshPromise
   }
 
   private async handleResponseError(error: AxiosError<ApiResponse>): Promise<AxiosResponse> {
@@ -305,6 +325,8 @@ class RequestHttp {
       code: error.response?.data?.code || 'UNKNOWN',
       status: error.response?.status || 0,
       handled,
+      // 後端錯誤回應可能附帶 data（例如匯入預檢失敗的逐筆報告），保留給呼叫端顯示
+      data: error.response?.data?.data,
     })
   }
 

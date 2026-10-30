@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { toTpeCalendarDateYmd } from '@/core/utils/date'
 import type { UserModuleAccessItem } from '../types'
 
 const {
@@ -25,6 +26,16 @@ const grantTitle = (status: UserModuleAccessItem['status']): string => {
 
 const revokeTitle = (status: UserModuleAccessItem['status']): string =>
   status === 'pending' ? '拒絕' : '撤銷'
+
+const statusPresentation: Record<
+  UserModuleAccessItem['status'],
+  { label: string; type: 'warning' | 'success' | 'danger' | 'info' }
+> = {
+  pending: { label: '待審核', type: 'warning' },
+  active: { label: '已開通', type: 'success' },
+  rejected: { label: '申請遭拒', type: 'danger' },
+  revoked: { label: '已撤銷', type: 'info' },
+}
 </script>
 
 <template>
@@ -41,7 +52,7 @@ const revokeTitle = (status: UserModuleAccessItem['status']): string =>
         <el-radio-button value="">全部</el-radio-button>
         <el-radio-button value="pending">待審核</el-radio-button>
         <el-radio-button value="active">已開通</el-radio-button>
-        <el-radio-button value="rejected">已拒絕</el-radio-button>
+        <el-radio-button value="rejected">申請遭拒</el-radio-button>
         <el-radio-button value="revoked">已撤銷</el-radio-button>
       </el-radio-group>
     </div>
@@ -69,35 +80,21 @@ const revokeTitle = (status: UserModuleAccessItem['status']): string =>
       <el-table-column label="狀態" width="100" align="center">
         <template #default="{ row }">
           <el-tag
-            :type="
-              row.status === 'active'
-                ? 'success'
-                : row.status === 'pending'
-                  ? 'warning'
-                  : row.status === 'revoked'
-                    ? 'danger'
-                    : 'info'
-            "
+            :type="statusPresentation[row.status as UserModuleAccessItem['status']].type"
             size="small"
             effect="light"
             round
           >
-            {{
-              row.status === 'active'
-                ? '已開通'
-                : row.status === 'pending'
-                  ? '待審核'
-                  : row.status === 'revoked'
-                    ? '已撤銷'
-                    : '已拒絕'
-            }}
+            {{ statusPresentation[row.status as UserModuleAccessItem['status']].label }}
           </el-tag>
         </template>
       </el-table-column>
 
       <el-table-column label="申請時間" width="120">
         <template #default="{ row }">
-          <span class="text-xs text-gray-500">{{ row.created_at?.split('T')[0] }}</span>
+          <span class="text-xs text-gray-500">{{
+            row.created_at ? toTpeCalendarDateYmd(row.created_at) : ''
+          }}</span>
         </template>
       </el-table-column>
 

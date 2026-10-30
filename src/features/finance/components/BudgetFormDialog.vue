@@ -122,9 +122,9 @@ const categoryOptionLabel = (cat: CategoryItem): string => {
 }
 
 const hasOverlappingBudgetCategories = (categoryIds: number[]): boolean => {
-  for (let i = 0; i < categoryIds.length; i++) {
-    for (let j = i + 1; j < categoryIds.length; j++) {
-      if (categoriesOverlap(categoryIds[i]!, categoryIds[j]!)) return true
+  for (const [i, categoryId] of categoryIds.entries()) {
+    for (const otherCategoryId of categoryIds.slice(i + 1)) {
+      if (categoriesOverlap(categoryId, otherCategoryId)) return true
     }
   }
   return false
@@ -200,9 +200,11 @@ const handleSubmit = async () => {
     }
 
     const validItems: BudgetItemCreate[] = itemRows.value
-      .filter((r) => r.category_id && r.limit_amount)
+      .filter((r): r is BudgetItemRow & { category_id: number } =>
+        Boolean(r.category_id && r.limit_amount),
+      )
       .map((r) => ({
-        category_id: r.category_id!,
+        category_id: r.category_id,
         limit_amount: String(r.limit_amount).trim(),
       }))
 

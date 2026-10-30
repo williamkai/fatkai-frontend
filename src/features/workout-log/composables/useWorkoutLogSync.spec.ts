@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   create: vi.fn(),
   update: vi.fn(),
   delete: vi.fn(),
+  getById: vi.fn(),
   error: vi.fn(),
   showComposableApiErrorToast: vi.fn(),
   syncFromServer: vi.fn(),
@@ -34,6 +35,7 @@ vi.mock('../api', () => ({
     create: mocks.create,
     update: mocks.update,
     delete: mocks.delete,
+    getById: mocks.getById,
     list: vi.fn(),
     sync: vi.fn(),
   },
@@ -376,9 +378,14 @@ describe('useWorkoutLogSync', () => {
       syncStatus: 'pending_update',
     })
     await state.refreshDrafts()
-    mocks.update.mockRejectedValueOnce(
-      new AppError({ message: 'not found', code: 'RES_NOT_FOUND', status: 404, handled: true }),
-    )
+    const notFound = new AppError({
+      message: 'not found',
+      code: 'RES_NOT_FOUND',
+      status: 404,
+      handled: true,
+    })
+    mocks.update.mockRejectedValueOnce(notFound)
+    mocks.getById.mockRejectedValueOnce(notFound)
 
     await state.syncNow()
 

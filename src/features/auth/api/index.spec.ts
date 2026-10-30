@@ -37,14 +37,10 @@ describe('authAPI', () => {
     expect(mocks.post).toHaveBeenCalledWith('/v1/auth/login', payload)
   })
 
-  it('refresh 預設使用空 Cookie payload，也保留明確輸入契約', () => {
+  it('refresh 只送空 body（refresh token 由 HttpOnly Cookie 帶）', () => {
     authAPI.refresh()
-    authAPI.refresh({ refresh_token: 'legacy-token' })
 
-    expect(mocks.post).toHaveBeenNthCalledWith(1, '/v1/auth/refresh', {})
-    expect(mocks.post).toHaveBeenNthCalledWith(2, '/v1/auth/refresh', {
-      refresh_token: 'legacy-token',
-    })
+    expect(mocks.post).toHaveBeenCalledWith('/v1/auth/refresh', {})
   })
 
   it('register 只傳送帳號、信箱與人機驗證資料（不含密碼）', () => {

@@ -9,6 +9,7 @@ import type {
   FinalizeData,
   Invite,
   InviteLocationInput,
+  UpdateFinalizedLocationData,
   UpdateInviteData,
   UpdateInviteLocationsData,
 } from '../types'
@@ -29,6 +30,8 @@ export interface UseDateInviteDetailReturn {
   addInviteLocation: (data: InviteLocationInput) => Promise<boolean>
   removeInviteLocation: (inviteLocationId: number) => Promise<boolean>
   finalizeInvite: (data: FinalizeData) => Promise<boolean>
+  /** 定案後修正快照圖片；成功後重新載入邀請讓畫面取到新快照 */
+  updateFinalizedLocationImage: (data: UpdateFinalizedLocationData) => Promise<boolean>
   /** 定案表單送出：欄位未選齊時在這裡提示並回傳 false（回饋歸 composable，View 只傳表單狀態） */
   submitFinalize: (form: FinalizeFormState) => Promise<boolean>
   copyGuestLink: (token: string) => Promise<void>
@@ -154,6 +157,28 @@ export function useDateInviteDetail(inviteId: number): UseDateInviteDetailReturn
     }
   }
 
+  const updateFinalizedLocationImage = async (
+    data: UpdateFinalizedLocationData,
+  ): Promise<boolean> => {
+    if (isSaving.value) return false
+    isSaving.value = true
+    try {
+      const res = await dateInviteAPI.updateFinalizedLocation(inviteId, data)
+      if (!res.result) {
+        ElMessage.error(res.message || '更新圖片失敗')
+        return false
+      }
+      ElMessage.success('圖片已更新')
+      await fetchInvite()
+      return true
+    } catch (error) {
+      showComposableApiErrorToast(error, '更新圖片失敗')
+      return false
+    } finally {
+      isSaving.value = false
+    }
+  }
+
   const addInviteLocation = async (data: InviteLocationInput): Promise<boolean> => {
     if (isSaving.value) return false
     isSaving.value = true
@@ -249,6 +274,7 @@ export function useDateInviteDetail(inviteId: number): UseDateInviteDetailReturn
     addInviteLocation,
     removeInviteLocation,
     finalizeInvite,
+    updateFinalizedLocationImage,
     submitFinalize,
     copyGuestLink,
   }

@@ -1,5 +1,5 @@
 import { mount, type VueWrapper } from '@vue/test-utils'
-import { defineComponent, h, ref } from 'vue'
+import { defineComponent, h, nextTick, ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ElButtonStub, ElInputStub, ElRadioGroupStub, ElRadioStub } from '../test/componentStubs'
 import { createGuestLocationOption, createGuestViewData, createLocation } from '../test/fixtures'
@@ -128,6 +128,7 @@ function createState(
     isLoading: ref(false),
     isSubmitting: ref(false),
     notFound: ref(false),
+    unavailableReason: ref(null),
     loadFailed: ref(false),
     fetchView: vi.fn(async (): Promise<void> => undefined),
     submitResponse: vi.fn(async (): Promise<boolean> => true),
@@ -151,8 +152,40 @@ describe('DateInviteGuestView', () => {
     const state = createState({ notFound: ref(true) })
     const wrapper = mountView(state)
 
-    expect(wrapper.get('[data-test="empty"]').text()).toContain('邀請連結無效')
+    expect(wrapper.get('[data-test="empty"]').text()).toContain('邀請連結無效或已過期')
+    expect(wrapper.text()).toContain('活動結束超過 30 天')
   })
+
+  it.each([
+    { reason: 'host_disabled', text: '這份邀請暫時無法使用', detail: '主辦人帳號已停用' },
+    { reason: 'maintenance', text: '功能維護中', detail: '請稍後再試' },
+  ] as const)('$reason 顯示專屬狀態並提供重新載入', async ({ reason, text, detail }) => {
+    const state = createState({ unavailableReason: ref(reason) })
+    const wrapper = mountView(state)
+
+    expect(wrapper.get('[data-test="empty"]').text()).toContain(text)
+    expect(wrapper.text()).toContain(detail)
+    expect(wrapper.text()).not.toContain('邀請連結無效')
+    await wrapper.get('[data-test="empty-action"]').trigger('click')
+    expect(state.fetchView).toHaveBeenCalledTimes(1)
+  })
+
+  it.each(['host_disabled', 'maintenance', 'not_found'] as const)(
+    '操作後變成 %s 時隱藏原本的邀請與表單',
+    async (reason) => {
+      const state = createState({ viewData: ref(createGuestViewData({ title: '原本的邀請' })) })
+      const wrapper = mountView(state)
+      expect(wrapper.find('[data-test="time-slot-picker"]').exists()).toBe(true)
+
+      if (reason === 'not_found') state.notFound.value = true
+      else state.unavailableReason.value = reason
+      await nextTick()
+
+      expect(wrapper.find('[data-test="empty"]').exists()).toBe(true)
+      expect(wrapper.find('[data-test="time-slot-picker"]').exists()).toBe(false)
+      expect(wrapper.text()).not.toContain('原本的邀請')
+    },
+  )
 
   it('連結有效但載入失敗時顯示錯誤狀態並可重試，不是空白頁', async () => {
     const state = createState({ loadFailed: ref(true) })

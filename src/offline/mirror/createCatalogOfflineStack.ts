@@ -19,10 +19,12 @@ import type { ApiResponse, PaginatedData, SystemModuleCode } from '@/core/types'
 import { nextRevision } from '@/offline/mirror/mirrorRevision'
 import { createMirrorTableHelpers } from '@/offline/mirror/createMirrorTableHelpers'
 import { createPagedPullSync, type ApplyItemOutcome } from '@/offline/sync/pullSyncCursor'
+import type { PushBatchResult } from '@/offline/sync/syncOrchestrator'
 import { findByLocalId } from '@/offline/storage/localId'
 import { resolveServerIdByClientUuid } from '@/offline/sync/resolveServerIdByClientUuid'
 import { useIsPwaStandalone } from '@/core/device/useIsPwaStandalone'
 import { useOnlineStatus } from '@/core/device/useOnlineStatus'
+import { useServerAvailabilityStore } from '@/stores/serverAvailability'
 
 export interface CatalogMirrorRecord<S extends string> {
   clientUuid: string
@@ -69,6 +71,8 @@ export interface CatalogOfflineConfig<
     is_public: boolean
     parent_id: number | null
     updated_at: string
+    /** 伺服器端這個資源目前登記的冪等鍵；重用既有 Fork 時可能與送出的鍵不同（後端 M-001 修好後會相同） */
+    client_uuid?: string
   },
   S extends string,
 > {
@@ -160,7 +164,7 @@ export interface CatalogOfflineStack<TRecord extends { syncStatus: string }, TIn
   /** 線上直送前確保數字 id 是真正的伺服器 id：正數直接沿用；負數反查目錄列，沒有 serverId 就
    *  先推送一次（同 resolveServerId，多一步由數字 id 反查 clientUuid）。 */
   resolveOnlineNumericId: (numericId: number) => Promise<number | null>
-  pushAllPending: () => Promise<void>
+  pushAllPending: () => Promise<PushBatchResult>
   syncModuleKey: string
   syncFromServer: () => Promise<void>
   /** 目前這輪 pull 的進度（loaded／total）；沒在同步或只有一頁時為 null，供首次大量同步顯示進度 */
@@ -190,6 +194,8 @@ export function createCatalogOfflineStack<
     is_public: boolean
     parent_id: number | null
     updated_at: string
+    /** 伺服器端這個資源目前登記的冪等鍵；重用既有 Fork 時可能與送出的鍵不同（後端 M-001 修好後會相同） */
+    client_uuid?: string
   },
   S extends string,
 >(
@@ -248,6 +254,8 @@ export function createCatalogOfflineStack<
     }
     const record = {
       ...draft,
+      // 以伺服器登記的鍵為本機主鍵：伺服器重用了既有 Fork 並回傳另一個鍵時，下一次 pull 才不會多出同一 serverId 的第二列
+      clientUuid: res.data.client_uuid ?? draft.clientUuid,
       serverId: res.data.id,
       isPublic: res.data.is_public,
       parentId: res.data.parent_id,
@@ -331,7 +339,26 @@ export function createCatalogOfflineStack<
         supersededStatus: () => config.statuses.pendingCreate,
       },
     )
+    if (
+      written === 'applied' &&
+      res.data.client_uuid &&
+      res.data.client_uuid !== draft.clientUuid
+    ) {
+      await rekeyToServerUuid(draft.clientUuid, res.data.client_uuid)
+    }
     return written === 'superseded' ? 'superseded' : 'ok'
+  }
+
+  /** 伺服器回傳的鍵與草稿鍵不同（重用既有 Fork）：本機只保留一列，以伺服器的鍵為準；
+   *  已有伺服器鍵的列（例如 pull 先到）以它為準並丟掉草稿列，否則把草稿列改成伺服器的鍵。 */
+  const rekeyToServerUuid = async (draftUuid: string, serverUuid: string): Promise<void> => {
+    await config.table.db.transaction('rw', config.table, async () => {
+      const draftRow = await config.table.get(draftUuid)
+      if (!draftRow) return
+      const serverRow = await config.table.get(serverUuid)
+      await config.table.delete(draftUuid)
+      if (!serverRow) await config.table.put({ ...draftRow, clientUuid: serverUuid } as TRecord)
+    })
   }
 
   const attemptPushDraft = async (draft: TRecord): Promise<CatalogPushOutcome> => {
@@ -347,7 +374,7 @@ export function createCatalogOfflineStack<
       // 使用者一直在改：先放著，下一輪背景同步再補送（本機內容已保留，不會遺失）
       return 'ok'
     } catch (error) {
-      if (error instanceof AppError && error.status === 0) return 'network-down'
+      if (isServerUnreachable(error)) return 'network-down'
       if (error instanceof AppError && error.status === 403) {
         await tableHelpers.setStatus(draft.clientUuid, config.statuses.blocked)
         return 'skip'
@@ -365,6 +392,12 @@ export function createCatalogOfflineStack<
         return 'skip'
       }
       if (error instanceof AppError && error.status === 409) {
+        await tableHelpers.setStatus(draft.clientUuid, config.statuses.conflict)
+        return 'skip'
+      }
+      // 400／422 是這筆草稿自身的資料錯誤（如數值超出後端範圍），重試必定失敗：
+      // 標成衝突留在本機，不要讓整批共用目錄的 push 卡在這一筆
+      if (error instanceof AppError && (error.status === 400 || error.status === 422)) {
         await tableHelpers.setStatus(draft.clientUuid, config.statuses.conflict)
         return 'skip'
       }
@@ -407,12 +440,24 @@ export function createCatalogOfflineStack<
     return resolveServerIdByClientUuid(clientUuid, getByClientUuid, pushDraftOrThrowIfUnreachable)
   }
 
-  const pushAllPending = async (): Promise<void> => {
+  /** 回傳統一的批次結果；skip（blocked／conflict）計入 undelivered，不擋後面的草稿與 pull。
+   *  單筆未預期錯誤同樣隔離，迴圈結束後才 rethrow 第一個（與各模組 push 同一套語意）。 */
+  const pushAllPending = async (): Promise<PushBatchResult> => {
     const pending = await tableHelpers.listPending()
+    let undelivered = 0
+    let firstError: unknown
     for (const draft of pending) {
-      const outcome = await pushDraft(draft)
-      if (outcome === 'network-down') break
+      try {
+        const outcome = await pushDraft(draft)
+        if (outcome === 'network-down') return { networkDown: true, undelivered }
+        if (outcome === 'skip') undelivered += 1
+      } catch (error) {
+        firstError ??= error
+        undelivered += 1
+      }
     }
+    if (firstError !== undefined) throw firstError
+    return { networkDown: false, undelivered }
   }
 
   const resolveByNumericId = async (numericId: number): Promise<TRecord | null> => {
@@ -474,6 +519,7 @@ export function createCatalogOfflineStack<
 
     const authStore = useAuthStore()
     const syncSettingsStore = useSyncSettingsStore()
+    const serverAvailabilityStore = useServerAvailabilityStore()
     const isSyncEnabled = computed(() => syncSettingsStore.isSyncEnabled(config.module))
     // 僅已安裝 PWA 才需要本機目錄快取，非 PWA 分頁一律視為已同步、不執行 pull（避免把伺服器資料
     // 寫進非 PWA 分頁的 Dexie，違反「本地儲存僅限 PWA」原則）。
@@ -489,12 +535,22 @@ export function createCatalogOfflineStack<
 
       isSyncing.value = true
       try {
-        await pushAllPending()
+        // 與 useMirrorSyncPwaGated.syncNow 同一套語意：連不上伺服器就標記不可用並略過注定失敗的 pull
+        let networkDown = false
         try {
-          await syncFromServer()
+          networkDown = (await pushAllPending()).networkDown
         } catch (error) {
-          if (!(error instanceof AppError) || error.status !== 0) {
-            showComposableApiErrorToast(error, config.syncErrorMessage)
+          if (isServerUnreachable(error)) networkDown = true
+          else showComposableApiErrorToast(error, config.syncErrorMessage)
+        }
+        if (networkDown) {
+          serverAvailabilityStore.markServerUnavailable()
+        } else {
+          try {
+            await syncFromServer()
+          } catch (error) {
+            if (isServerUnreachable(error)) serverAvailabilityStore.markServerUnavailable()
+            else showComposableApiErrorToast(error, config.syncErrorMessage)
           }
         }
       } finally {

@@ -88,6 +88,12 @@ export interface UpdateLocationData {
   map_url?: string | null
 }
 
+/** 定案後只能修正快照圖片；其餘欄位凍結（後端 extra=forbid） */
+export interface UpdateFinalizedLocationData {
+  image_url?: string | null
+  image_file_id?: number | null
+}
+
 // ── 約會邀請任務（Owner 端）──────────────────────────────
 
 export interface InviteLocationInput {
@@ -211,9 +217,12 @@ export type GuestView =
   | 'expired'
   | 'trip_recap'
 
+/** 訪客端看到的地點：後端刻意不回 Host 私人的 note 與內部的 image_file_id（GuestLocationRead） */
+export type GuestLocation = Pick<Location, 'id' | 'name' | 'address' | 'image_url' | 'map_url'>
+
 export interface GuestInviteLocation {
   id: number
-  location: Location
+  location: GuestLocation
   custom_message: string | null
 }
 
@@ -228,7 +237,7 @@ export interface GuestViewData {
   selected_location_id: number | null
   selected_time_slots: TimeSlot[]
   message: string | null
-  finalized_location: Location | null
+  finalized_location: GuestLocation | null
   finalized_date: string | null
   finalized_period: DateInviteTimePeriod | null
 }

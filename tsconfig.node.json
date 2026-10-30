@@ -4,9 +4,6 @@
     "vite.config.*",
     "scripts/*.ts",
     "vitest.config.*",
-    "cypress.config.*",
-    "nightwatch.conf.*",
-    "playwright.config.*",
     "eslint.config.*"
   ],
   "compilerOptions": {

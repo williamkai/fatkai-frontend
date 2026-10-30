@@ -458,9 +458,7 @@ export function useFinanceTransactions(
       }
       const categoryClientUuid =
         data.category_id !== undefined
-          ? data.category_id != null
-            ? await resolveCategoryClientUuid(data.category_id)
-            : null
+          ? await resolveCategoryClientUuid(data.category_id)
           : existing.categoryClientUuid
       try {
         await updateLocalTransaction(existing.clientUuid, {

@@ -7,7 +7,7 @@
 | 面向 | 決定與理由 |
 | --- | --- |
 | 雲端同步模組 | 伺服器是權威，裝置保留最終一致的 Local Mirror。既有 REST API 與個人資料情境適合此模式；採 CRDT 或讓裝置成為唯一權威會需要另一套合併架構。 |
-| 本機限定模式 | Finance 已支援 Local-Only，資料只留在裝置；取得模組權限且使用者開啟同步後，才回填至伺服器。匯出／匯入備份仍是 [改善清單](code-review/optimization-backlog.md) 的 S10-B。 |
+| 本機限定模式 | Finance 已支援 Local-Only，資料只留在裝置；取得模組權限且使用者開啟同步後，才回填至伺服器。匯出／匯入備份尚未實作，規劃見 [local-only-backup](planning/local-only-backup.md)。 |
 | 裝置範圍 | 背景同步與離線寫入限 PWA standalone。一般瀏覽器分頁走 API，避免讓暫時分頁持有一份使用者未預期的個人資料副本。 |
 | 讀取與寫入分流 | `shouldReadLocalMirror` 決定讀取來源；`shouldUseOnlinePath` 決定寫入路徑，兩者分開。裝置讀取偏好有 `auto`／`local`／`cloud` 手動設定；它不會取消背景同步與離線寫入的 PWA 限制。 |
 | 保存範圍 | 保留完整歷史，成功同步後仍留在鏡像；只有待送佇列或已瀏覽區間的快取無法支援完整離線瀏覽。暫無自動淘汰與時間窗，資料量形成實際問題時再評估。 |

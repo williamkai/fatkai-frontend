@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { offlineDb } from '@/offline/storage/db'
 import type { ApiResponse } from '@/core/types'
 import { SystemModuleCode } from '@/core/types'
@@ -324,6 +324,186 @@ describe('useAnalyticsWorkout', () => {
     expect(state.isLoading.value).toBe(false)
     unmount()
   })
+
+  it('尚無 dashboard 與無效選取不產生摘要列或圖表，模式仍有正確軸標題', () => {
+    mocks.hasModule.mockReturnValue(false)
+    const { state, unmount } = mountAnalyticsWorkout()
+
+    expect(state.summary.value).toEqual({ totalParts: 0, totalExercises: 0, totalRecords: 0 })
+    expect(state.tableRows.value).toEqual([])
+    expect(state.exerciseTrendGroups.value).toEqual([])
+    expect(state.summaryPartGroups.value).toEqual([])
+    expect(state.hasDashboardData.value).toBe(false)
+    expect(state.activeSummaryExerciseItem.value).toBeNull()
+    expect(state.activeSummaryTrendChart.value).toBeNull()
+    expect(state.trendYAxisTitle.value).toBe('重量 / 容量')
+
+    state.selectedSummaryKey.value = '不存在::999'
+    expect(state.activeSummaryExerciseItem.value).toBeNull()
+    state.trendMetricMode.value = 'weight'
+    expect(state.trendYAxisTitle.value).toBe('重量 (kg)')
+    unmount()
+  })
+
+  it('重新查詢保留有效選取，移除動作後回到首項，空群組與空結果清除選取', async () => {
+    mocks.hasModule.mockReturnValue(false)
+    const dashboard = createWorkoutDashboard()
+    const part = dashboard.parts_progress[0]!
+    part.exercises.push({ ...part.exercises[0]!, exercise_id: 8, exercise_name: '上斜臥推' })
+    mocks.getWorkoutDashboard.mockResolvedValueOnce(createApiResponse(dashboard))
+    const { state, unmount } = mountAnalyticsWorkout()
+    await state.fetchDashboard()
+    await flushPromises()
+
+    expect(state.selectedSummaryKey.value).toBe('胸::7')
+    expect(state.activeSummaryTrendChart.value).toEqual(state.exerciseTrendCharts.value[0])
+    state.trendMetricMode.value = 'weight'
+    expect(state.activeSummaryTrendChart.value?.series).toEqual([
+      { name: '最大重量 (kg)', data: [80] },
+    ])
+
+    state.selectedSummaryKey.value = '胸::8'
+    mocks.getWorkoutDashboard.mockResolvedValueOnce(createApiResponse({ ...dashboard }))
+    await state.fetchDashboard()
+    await flushPromises()
+    expect(state.selectedSummaryKey.value).toBe('胸::8')
+    expect(state.activeSummaryExerciseItem.value?.exercise.exerciseName).toBe('上斜臥推')
+
+    state.selectedSummaryKey.value = '胸::999'
+    expect(state.activeSummaryExerciseItem.value).toBeNull()
+    mocks.getWorkoutDashboard.mockResolvedValueOnce(createApiResponse(createWorkoutDashboard()))
+    await state.fetchDashboard()
+    await flushPromises()
+    expect(state.selectedSummaryKey.value).toBe('胸::7')
+
+    mocks.getWorkoutDashboard.mockResolvedValueOnce(
+      createApiResponse(
+        createWorkoutDashboard({ parts_progress: [{ part_name: '背', exercises: [] }] }),
+      ),
+    )
+    await state.fetchDashboard()
+    await flushPromises()
+    expect(state.selectedSummaryKey.value).toBe('')
+    expect(state.activeSummaryExerciseItem.value).toBeNull()
+
+    mocks.getWorkoutDashboard.mockResolvedValueOnce(
+      createApiResponse(createWorkoutDashboard({ parts_progress: [] })),
+    )
+    await state.fetchDashboard()
+    await flushPromises()
+    expect(state.selectedSummaryKey.value).toBe('')
+    expect(state.hasDashboardData.value).toBe(false)
+    unmount()
+  })
+
+  it('同日組數依開始時間、場次、組序與 ID 穩定排序，非有限容量在趨勢圖保留缺值', async () => {
+    mocks.hasModule.mockReturnValue(false)
+    const dashboard = createWorkoutDashboard()
+    const record = dashboard.parts_progress[0]!.exercises[0]!.daily_records[0]!
+    record.total_volume = Number.POSITIVE_INFINITY
+    record.sets = [
+      createWorkoutSet({ set_id: 5, session_start_time: '2026-07-01T11:00:00Z' }),
+      createWorkoutSet({ set_id: 4, session_id: 2 }),
+      createWorkoutSet({ set_id: 3, set_order: 2 }),
+      createWorkoutSet({ set_id: 2 }),
+      createWorkoutSet({ set_id: 1 }),
+    ]
+    mocks.getWorkoutDashboard.mockResolvedValueOnce(createApiResponse(dashboard))
+    const { state, unmount } = mountAnalyticsWorkout()
+    await state.fetchDashboard()
+
+    expect(
+      state.summaryPartGroups.value[0]?.exercises[0]?.dailyRecords[0]?.sets.map(
+        (set) => set.set_id,
+      ),
+    ).toEqual([1, 2, 3, 4, 5])
+    expect(record.sets.map((set) => set.set_id)).toEqual([5, 4, 3, 2, 1])
+    expect(state.exerciseTrendCharts.value[0]?.series[1]?.data).toEqual([null])
+    expect(state.tableRows.value[0]).toMatchObject({
+      partName: '胸',
+      exerciseName: '臥推',
+      recordDate: '2026-07-01',
+      maxWeight: 80,
+    })
+    unmount()
+  })
+
+  it('重設清空所有篩選與門檻，並依預設日期重新載入 metadata 與 dashboard', async () => {
+    mocks.hasModule.mockReturnValue(false)
+    const { state, unmount } = mountAnalyticsWorkout()
+    const initialFilters = { ...state.filters.value }
+    state.updateFilters({
+      startDate: '2026-07-01',
+      endDate: '2026-07-31',
+      sessionTitles: ['腿部訓練'],
+      exerciseParts: ['腿'],
+      exerciseIds: [7],
+    })
+    state.updateMinWeightThreshold(7, 60)
+
+    await state.resetFilters()
+
+    expect(state.filters.value).toEqual(initialFilters)
+    expect(state.minWeightThresholds.value).toEqual({})
+    expect(mocks.getWorkoutFiltersMetadata).toHaveBeenCalledWith({
+      start_date: initialFilters.startDate,
+      end_date: initialFilters.endDate,
+    })
+    expect(mocks.getWorkoutDashboard).toHaveBeenCalledWith({
+      start_date: initialFilters.startDate,
+      end_date: initialFilters.endDate,
+      session_titles: undefined,
+      exercise_parts: undefined,
+      exercise_ids: undefined,
+      min_weight_thresholds: undefined,
+    })
+    expect(state.dashboard.value).toEqual(createWorkoutDashboard())
+    unmount()
+  })
+
+  it('缺值與非正數門檻不送往 API', async () => {
+    mocks.hasModule.mockReturnValue(false)
+    const { state, unmount } = mountAnalyticsWorkout()
+    state.updateFilters({ exerciseIds: [7, 8, 9] })
+    state.applyMinWeightThresholds({ 7: null, 8: -5 })
+    await state.fetchDashboard()
+
+    expect(mocks.getWorkoutDashboard).toHaveBeenCalledWith(
+      expect.objectContaining({
+        exercise_ids: [7, 8, 9],
+        min_weight_thresholds: undefined,
+      }),
+    )
+    unmount()
+  })
+
+  it('成功狀態卻缺 data 時清除舊資料，使用預設錯誤，重試後恢復', async () => {
+    mocks.hasModule.mockReturnValue(false)
+    const { state, unmount } = mountAnalyticsWorkout()
+    await state.applyFilters()
+    mocks.getWorkoutFiltersMetadata.mockResolvedValueOnce({ result: true, data: null })
+    mocks.getWorkoutDashboard.mockResolvedValueOnce({ result: true, data: null })
+
+    await state.applyFilters()
+
+    expect(state.metadata.value).toBeNull()
+    expect(state.dashboard.value).toBeNull()
+    expect(state.hasError.value).toBe(true)
+    expect(mocks.showComposableApiErrorToast).toHaveBeenCalledTimes(2)
+    expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(
+      expect.objectContaining({ message: '載入篩選資料失敗' }),
+      '載入篩選資料失敗，請稍後再試',
+    )
+    expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(
+      expect.objectContaining({ message: '載入健身分析資料失敗' }),
+      '載入健身分析資料失敗，請稍後再試',
+    )
+
+    await state.applyFilters()
+    expect(state.hasError.value).toBe(false)
+    expect(state.dashboard.value).toEqual(createWorkoutDashboard())
+    unmount()
+  })
 })
 
 describe('useAnalyticsWorkout（本機優先分支：shouldUseLocalMirror = true）', () => {
@@ -333,6 +513,12 @@ describe('useAnalyticsWorkout（本機優先分支：shouldUseLocalMirror = true
     await offlineDb.exerciseCatalogMirror.clear()
     mocks.shouldUseLocalMirror.value = true
     mocks.hasModule.mockReturnValue(true)
+  })
+
+  afterEach(async () => {
+    await offlineDb.workoutSessionMirror.clear()
+    await offlineDb.exerciseCatalogMirror.clear()
+    mocks.shouldUseLocalMirror.value = false
   })
 
   it('掛載時讀本地鏡像計算 metadata／dashboard，不呼叫線上 API', async () => {

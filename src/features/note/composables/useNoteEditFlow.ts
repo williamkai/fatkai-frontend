@@ -97,10 +97,19 @@ export function useNoteEditFlow(): UseNoteEditFlowReturn {
   onMounted(() => window.addEventListener('beforeunload', preventUnsavedUnload))
   onUnmounted(() => window.removeEventListener('beforeunload', preventUnsavedUnload))
 
+  /** 直接開網址或重新整理時沒有上一頁，router.back() 無作用會停在空白頁，改回筆記列表 */
+  const leaveEditor = (): void => {
+    if (window.history.state?.back) {
+      router.back()
+      return
+    }
+    void router.replace({ name: 'NoteList' })
+  }
+
   const loadInitialData = async (): Promise<void> => {
     if (!hasEditRouteParam) return
     if (noteId === null) {
-      router.back()
+      leaveEditor()
       return
     }
     const result = await loadGuard.run(() => getNote(noteId))
@@ -115,7 +124,7 @@ export function useNoteEditFlow(): UseNoteEditFlowReturn {
       savedSnapshot.value = JSON.stringify(form)
       isReady.value = true
     } else {
-      router.back()
+      leaveEditor()
     }
   }
 
@@ -185,7 +194,7 @@ export function useNoteEditFlow(): UseNoteEditFlowReturn {
 
   const goBack = (): void => {
     if (isSaving.value || isUploadPending.value) return
-    router.back()
+    leaveEditor()
   }
 
   const setUploadPending = (isPending: boolean): void => {

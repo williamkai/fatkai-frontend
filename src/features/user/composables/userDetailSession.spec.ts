@@ -18,9 +18,9 @@ const mocks = vi.hoisted(() => ({
   writeProfileSnapshot: vi.fn(),
 }))
 
-vi.mock('@/features/auth/api', () => ({
-  authAPI: {
-    refresh: mocks.refresh,
+vi.mock('@/core/http/request', () => ({
+  default: {
+    refreshSession: mocks.refresh,
   },
 }))
 
@@ -121,13 +121,10 @@ describe('userDetailSession', () => {
       active_modules: detail.active_modules ?? [],
     })
     mocks.refresh.mockResolvedValue({
-      result: true,
-      data: {
-        access_token: 'cookie-access-value',
-        refresh_token: 'cookie-refresh-value',
-        token_type: 'bearer',
-        user: refreshedUser,
-      },
+      access_token: 'cookie-access-value',
+      refresh_token: 'cookie-refresh-value',
+      token_type: 'bearer',
+      user: refreshedUser,
     })
 
     await refreshTokenIfSessionDriftedOnUserDetail(detail)
@@ -159,21 +156,18 @@ describe('userDetailSession', () => {
     )
   })
 
-  it('refresh result=false 不以殘留 data 覆寫 session，並提示重新登入', async () => {
-    mocks.refresh.mockResolvedValueOnce({
-      result: false,
-      message: 'Cookie 已過期',
-      data: {
-        user: createUserInfo({ role_name: 'admin' }),
-      },
-    })
+  it('別處剛換證（refreshSession 回 null）時不再換證，但仍同步本地角色與模組快照', async () => {
+    mocks.refresh.mockResolvedValueOnce(null)
 
     await refreshTokenIfSessionDriftedOnUserDetail(
-      createUserDetail({ active_modules: ['FINANCE'] }),
+      createUserDetail({ role_name: 'admin', active_modules: ['FINANCE'] }),
     )
 
     expect(mocks.authStore.refreshSuccess).not.toHaveBeenCalled()
-    expect(mocks.warning).toHaveBeenCalledWith('Cookie 已過期')
+    expect(mocks.authStore.mergeSessionUser).toHaveBeenCalledWith({
+      role_name: 'admin',
+      active_modules: ['FINANCE'],
+    })
   })
 
   it('套用 UserDetail 時正規化空白 gender，且省略的 Module 不覆蓋既有值', () => {

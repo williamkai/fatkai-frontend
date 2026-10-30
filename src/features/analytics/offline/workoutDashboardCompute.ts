@@ -6,7 +6,7 @@
  */
 import { localIdFromClientUuid } from '@/offline/storage/localId'
 import { toTpeCalendarDateYmd } from '@/core/utils/date'
-import { roundHalfUp } from '@/core/utils/numeric'
+import { cleanFloat, roundHalfUp } from '@/core/utils/numeric'
 import type { ExerciseCatalogMirrorRecord } from '@/features/exercise-library/offline/types'
 import type {
   AnalyticsDailyExerciseRecord,
@@ -43,6 +43,34 @@ function resolveExerciseId(set: WorkoutSessionMirrorRecord['sets'][number]): num
   return 0
 }
 
+/** 動作目錄索引：Session 的 set 以 serverId（案例 A）或 clientUuid（案例 B）指向動作 */
+interface ExerciseCatalogIndex {
+  byServerId: Map<number, ExerciseCatalogMirrorRecord>
+  byClientUuid: Map<string, ExerciseCatalogMirrorRecord>
+}
+
+function buildCatalogIndex(catalog: ExerciseCatalogMirrorRecord[]): ExerciseCatalogIndex {
+  const byServerId = new Map<number, ExerciseCatalogMirrorRecord>()
+  const byClientUuid = new Map<string, ExerciseCatalogMirrorRecord>()
+  for (const record of catalog) {
+    if (record.serverId != null) byServerId.set(record.serverId, record)
+    byClientUuid.set(record.clientUuid, record)
+  }
+  return { byServerId, byClientUuid }
+}
+
+/** 比照後端儀表板 JOIN 現行 Exercise：目錄有就用目錄的名稱／部位，沒有才退回 Session 快照 */
+function resolveExerciseDisplay(
+  set: WorkoutSessionMirrorRecord['sets'][number],
+  index: ExerciseCatalogIndex,
+): { name: string | null; part: string | null } {
+  const live =
+    (set.exerciseServerId != null ? index.byServerId.get(set.exerciseServerId) : undefined) ??
+    (set.exerciseClientUuid ? index.byClientUuid.get(set.exerciseClientUuid) : undefined)
+  if (live) return { name: live.name, part: live.part }
+  return { name: set.exerciseName, part: set.exercisePart }
+}
+
 function inDateRange(recordDate: string, startDate: string, endDate: string): boolean {
   return recordDate >= startDate && recordDate <= endDate
 }
@@ -62,8 +90,10 @@ function flattenSets(
   records: WorkoutSessionMirrorRecord[],
   startDate: string,
   endDate: string,
+  catalog: ExerciseCatalogMirrorRecord[],
   sessionTitles?: string[],
 ): FlatSetRow[] {
+  const catalogIndex = buildCatalogIndex(catalog)
   const rows: FlatSetRow[] = []
   for (const record of records) {
     // 待同步刪除的場次使用者已經刪掉，不列入
@@ -74,11 +104,12 @@ function flattenSets(
 
     const sessionId = record.serverId ?? localIdFromClientUuid(record.clientUuid)
     record.sets.forEach((set, index) => {
+      const display = resolveExerciseDisplay(set, catalogIndex)
       rows.push({
         recordDate,
         exerciseId: resolveExerciseId(set),
-        exerciseName: set.exerciseName ?? '未知動作',
-        exercisePart: set.exercisePart,
+        exerciseName: display.name ?? '未知動作',
+        exercisePart: display.part,
         sessionId,
         sessionStartTime: record.startTime,
         setId: sessionId * 1000 + index,
@@ -135,7 +166,10 @@ function buildDailyRecord(recordDate: string, rows: FlatSetRow[]): AnalyticsDail
     sorted.reduce((sum, row) => sum + row.weight * row.reps, 0),
     2,
   )
-  const avgWeight = roundHalfUp(sorted.reduce((sum, row) => sum + row.weight, 0) / sorted.length, 2)
+  const avgWeight = roundHalfUp(
+    cleanFloat(sorted.reduce((sum, row) => sum + row.weight, 0) / sorted.length),
+    2,
+  )
 
   const sets: AnalyticsWorkoutSetDetail[] = sorted.map((row) => ({
     set_id: row.setId,
@@ -165,15 +199,28 @@ function groupToPartsProgress(rows: FlatSetRow[]): AnalyticsPartProgressSummary[
 
   for (const row of rows) {
     const partKey = row.exercisePart ?? UNCLASSIFIED_PART
-    if (!partMap.has(partKey)) partMap.set(partKey, new Map())
-    const exerciseMap = partMap.get(partKey)!
-    if (!exerciseMap.has(row.exerciseId)) exerciseMap.set(row.exerciseId, new Map())
-    const dateMap = exerciseMap.get(row.exerciseId)!
-    if (!dateMap.has(row.recordDate)) dateMap.set(row.recordDate, [])
-    dateMap.get(row.recordDate)!.push(row)
+    let exerciseMap = partMap.get(partKey)
+    if (!exerciseMap) {
+      exerciseMap = new Map()
+      partMap.set(partKey, exerciseMap)
+    }
+    let dateMap = exerciseMap.get(row.exerciseId)
+    if (!dateMap) {
+      dateMap = new Map()
+      exerciseMap.set(row.exerciseId, dateMap)
+    }
+    let dayRows = dateMap.get(row.recordDate)
+    if (!dayRows) {
+      dayRows = []
+      dateMap.set(row.recordDate, dayRows)
+    }
+    dayRows.push(row)
 
-    if (!exerciseNames.has(partKey)) exerciseNames.set(partKey, new Map())
-    const nameMap = exerciseNames.get(partKey)!
+    let nameMap = exerciseNames.get(partKey)
+    if (!nameMap) {
+      nameMap = new Map()
+      exerciseNames.set(partKey, nameMap)
+    }
     if (!nameMap.has(row.exerciseId)) nameMap.set(row.exerciseId, row.exerciseName)
   }
 
@@ -199,8 +246,15 @@ function groupToPartsProgress(rows: FlatSetRow[]): AnalyticsPartProgressSummary[
 export function computeWorkoutDashboard(
   records: WorkoutSessionMirrorRecord[],
   params: AnalyticsWorkoutAggregationParams,
+  catalog: ExerciseCatalogMirrorRecord[] = [],
 ): AnalyticsWorkoutDashboardResponse {
-  const flat = flattenSets(records, params.start_date, params.end_date, params.session_titles)
+  const flat = flattenSets(
+    records,
+    params.start_date,
+    params.end_date,
+    catalog,
+    params.session_titles,
+  )
   const filtered = applyMinWeightThresholds(
     applyExerciseFilters(flat, params.exercise_parts, params.exercise_ids),
     params.min_weight_thresholds,
@@ -245,7 +299,7 @@ export function buildWorkoutFilterMetadata(
     }
   }
 
-  const rows = flattenSets(inRangeRecords, startDate, endDate)
+  const rows = flattenSets(inRangeRecords, startDate, endDate, catalog)
   const exerciseParts: string[] = []
   const seenParts = new Set<string>()
   const exercises: AnalyticsExerciseOption[] = []

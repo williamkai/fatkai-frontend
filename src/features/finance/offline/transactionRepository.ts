@@ -11,7 +11,7 @@ import {
 import { nextRevision } from '@/offline/mirror/mirrorRevision'
 
 import { getByClientUuid as getAccount, setBalance } from './accountRepository'
-import { applyCashflowDelta, applyStoredDelta } from './financeBalance'
+import { applyStoredDelta } from './financeBalance'
 import type {
   FinanceAccountMirrorRecord,
   FinanceTransactionMirrorRecord,
@@ -62,42 +62,60 @@ async function requireAccount(
   return account
 }
 
-/** 依交易類型套用（或用負的 multiplier 回滾）帳戶餘額異動，逐條對照後端 _apply_balance */
-async function applyBalance(input: OfflineTransactionInput, multiplier: 1 | -1): Promise<void> {
-  const amount = input.amount * multiplier
-  const account = await requireAccount(input.accountClientUuid, '')
+/** 現金流方向：資產帳戶原方向套用；負債帳戶方向相反（同 financeBalance.applyCashflowDelta） */
+function cashflowEffect(account: FinanceAccountMirrorRecord, delta: number): number {
+  return account.accountNature === 'asset' ? delta : -delta
+}
 
-  switch (input.transactionType) {
-    case 'income': {
-      const next = applyCashflowDelta(account.currentBalance, account.accountNature, amount)
-      await setBalance(account.clientUuid, next)
-      return
-    }
-    case 'expense': {
-      const next = applyCashflowDelta(account.currentBalance, account.accountNature, -amount)
-      await setBalance(account.clientUuid, next)
-      return
-    }
-    case 'transfer': {
-      if (!input.transferAccountClientUuid) throw new Error('transfer 類型必須指定轉入帳戶')
-      const toAccount = await requireAccount(input.transferAccountClientUuid, '轉入')
-      const fromNext = applyCashflowDelta(account.currentBalance, account.accountNature, -amount)
-      const toNext = applyCashflowDelta(toAccount.currentBalance, toAccount.accountNature, amount)
-      await setBalance(account.clientUuid, fromNext)
-      await setBalance(toAccount.clientUuid, toNext)
-      return
-    }
-    case 'adjustment_add': {
-      const next = applyStoredDelta(account.currentBalance, account.accountNature, amount)
-      await setBalance(account.clientUuid, next)
-      return
-    }
-    case 'adjustment_sub': {
-      const next = applyStoredDelta(account.currentBalance, account.accountNature, -amount)
-      await setBalance(account.clientUuid, next)
-      return
+/**
+ * 依交易類型套用（或用負的 multiplier 回滾）帳戶餘額異動，逐條對照後端 _apply_balance。
+ * 先把所有 changes 依帳戶合併成淨差額，最後每個帳戶只檢查並寫入一次最終餘額——
+ * 更新金額時「回滾舊的＋套用新的」不能各自檢查負債不可低於零（比照後端只檢查合併後的最終欠款）。
+ */
+async function applyBalances(
+  changes: ReadonlyArray<readonly [OfflineTransactionInput, 1 | -1]>,
+): Promise<void> {
+  const deltas = new Map<string, { account: FinanceAccountMirrorRecord; delta: number }>()
+  const add = (account: FinanceAccountMirrorRecord, delta: number): void => {
+    const entry = deltas.get(account.clientUuid)
+    if (entry) entry.delta += delta
+    else deltas.set(account.clientUuid, { account, delta })
+  }
+
+  for (const [input, multiplier] of changes) {
+    const amount = input.amount * multiplier
+    const account = await requireAccount(input.accountClientUuid, '')
+    switch (input.transactionType) {
+      case 'income':
+        add(account, cashflowEffect(account, amount))
+        break
+      case 'expense':
+        add(account, cashflowEffect(account, -amount))
+        break
+      case 'transfer': {
+        if (!input.transferAccountClientUuid) throw new Error('transfer 類型必須指定轉入帳戶')
+        const toAccount = await requireAccount(input.transferAccountClientUuid, '轉入')
+        add(account, cashflowEffect(account, -amount))
+        add(toAccount, cashflowEffect(toAccount, amount))
+        break
+      }
+      case 'adjustment_add':
+        add(account, amount)
+        break
+      case 'adjustment_sub':
+        add(account, -amount)
+        break
     }
   }
+
+  for (const { account, delta } of deltas.values()) {
+    const next = applyStoredDelta(account.currentBalance, account.accountNature, delta)
+    await setBalance(account.clientUuid, next)
+  }
+}
+
+function applyBalance(input: OfflineTransactionInput, multiplier: 1 | -1): Promise<void> {
+  return applyBalances([[input, multiplier]])
 }
 
 /** 已經有 serverId（同步過）的欄位更新才標記 pending_update；還沒同步過就維持 pending_create，
@@ -180,8 +198,10 @@ export async function updateTransaction(
 
     // 帳戶／類型不可變，只有金額真的變動時才需要回滾重套餘額（比照後端 update_transaction 的做法）
     if (patch.amount !== existing.amount) {
-      await applyBalance(existing, -1)
-      await applyBalance({ ...existing, amount: patch.amount }, 1)
+      await applyBalances([
+        [existing, -1],
+        [{ ...existing, amount: patch.amount }, 1],
+      ])
     }
 
     const updated: FinanceTransactionMirrorRecord = {

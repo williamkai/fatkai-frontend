@@ -50,16 +50,6 @@ export interface DietLogSyncParams {
   per_page?: number
 }
 
-export interface DailySummary {
-  target_date: string
-  total_calories: number
-  total_protein: number
-  total_fat: number
-  total_carbohydrates: number
-  total_sodium: number
-  record_count: number
-}
-
 /** 籃內項目尚未指定餐別，送出批次時才統一套用 activeMealType */
 export interface BasketItem extends Omit<CreateDietLogData, 'meal_type'> {
   name: string

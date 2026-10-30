@@ -384,7 +384,10 @@ export function useAnalyticsWorkout(): UseAnalyticsWorkoutReturn {
           if (shouldUseLocalMirror.value) {
             return {
               kind: 'local' as const,
-              records: await offlineDb.workoutSessionMirror.toArray(),
+              records: await Promise.all([
+                offlineDb.workoutSessionMirror.toArray(),
+                offlineDb.exerciseCatalogMirror.toArray(),
+              ]),
             }
           }
           return { kind: 'api' as const, response: await analyticsAPI.getWorkoutDashboard(payload) }
@@ -396,7 +399,8 @@ export function useAnalyticsWorkout(): UseAnalyticsWorkoutReturn {
       if (!result.ok) return
 
       if (result.value.kind === 'local') {
-        dashboard.value = computeWorkoutDashboard(result.value.records, payload)
+        const [records, catalog] = result.value.records
+        dashboard.value = computeWorkoutDashboard(records, payload, catalog)
         return
       }
       const response = result.value.response

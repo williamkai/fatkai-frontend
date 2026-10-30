@@ -152,9 +152,10 @@ export async function pushAccountDraft(
       await setStatus(draft.clientUuid, 'blocked')
       return 'skip'
     }
+    // 409：帳戶名稱與其他未封存帳戶重複（reactivate 的 409 已在上方吞掉），需使用者改名，標成 blocked
     if (
       error instanceof AppError &&
-      (error.status === 400 || error.status === 403 || error.status === 422)
+      (error.status === 400 || error.status === 403 || error.status === 409 || error.status === 422)
     ) {
       await setStatus(draft.clientUuid, 'blocked')
       return 'skip'
@@ -210,7 +211,7 @@ export async function pushPendingAccountClosures(): Promise<FinancePushBatch> {
   let undelivered = 0
   for (const draft of pending) {
     try {
-      await financeAccountAPI.close(draft.serverId!, {})
+      await financeAccountAPI.close(draft.serverId, {})
     } catch (error) {
       if (isServerUnreachable(error)) return { networkDown: true, undelivered }
       // 只把資料／業務或權限錯誤標成 blocked；401、429、500 等系統錯誤留待重試並中止佇列。
@@ -227,7 +228,7 @@ export async function pushPendingAccountClosures(): Promise<FinancePushBatch> {
       }
       if (!(error instanceof AppError && error.status === 404)) throw error
     }
-    await markSyncedIfUnchanged(draft, draft.serverId!)
+    await markSyncedIfUnchanged(draft, draft.serverId)
   }
   return { networkDown: false, undelivered }
 }
@@ -271,7 +272,7 @@ export async function pushCategoryDraft(
       if (draft.serverId == null) return 'skip'
       const res = await financeCategoryAPI.update(draft.serverId, {
         name: draft.name,
-        icon: draft.icon ?? undefined,
+        icon: draft.icon,
         color: draft.color === null ? null : (draft.color ?? undefined),
         sort_order: draft.sortOrder,
       })
@@ -402,6 +403,31 @@ export async function pushPendingCategoryDeletions(): Promise<FinancePushBatch> 
 export const resolveCategoryServerId = (clientUuid: string): Promise<number | null> =>
   resolveServerIdByClientUuid(clientUuid, getCategoryByClientUuid, pushCategoryDraft)
 
+/**
+ * pending_update/pending_delete 遇 404 的處理。後端 update 的 404 也可能是「引用的分類／帳戶不存在」，
+ * 不一定代表資源本身被刪：pending_delete 的 404 意圖已達成直接移除；pending_update 先用 GET-by-id
+ * 確認資源是否還在——不在才移除，還在就標 blocked 保留本機編輯，讓使用者重選引用。
+ */
+async function resolveWriteNotFound(
+  draft: { clientUuid: string; serverId: number | null; syncStatus: string },
+  fetchExisting: (serverId: number) => Promise<{ result?: boolean }>,
+  removeRecord: (clientUuid: string) => Promise<unknown>,
+  markBlocked: (clientUuid: string) => Promise<unknown>,
+): Promise<'ok' | 'skip' | 'network-down'> {
+  if (draft.syncStatus === 'pending_update' && draft.serverId != null) {
+    try {
+      await fetchExisting(draft.serverId)
+      await markBlocked(draft.clientUuid)
+      return 'skip'
+    } catch (probeError) {
+      if (isServerUnreachable(probeError)) return 'network-down'
+      if (!(probeError instanceof AppError && probeError.status === 404)) throw probeError
+    }
+  }
+  await removeRecord(draft.clientUuid)
+  return 'ok'
+}
+
 export type BudgetPushOutcome = 'ok' | 'skip' | 'network-down'
 
 /** items 逐筆解析 categoryClientUuid → 真正的伺服器 category_id；任何一筆解析失敗就整包放棄
@@ -476,8 +502,13 @@ export async function pushBudgetDraft(
       (draft.syncStatus === 'pending_update' || draft.syncStatus === 'pending_delete')
     ) {
       // pending_update/pending_delete 打到已被其他裝置刪除的預算：視為成功，不當錯誤處理
-      await removeBudgetRecord(draft.clientUuid)
-      return 'ok'
+      // （pending_update 的 404 可能是引用的分類／帳戶不存在，需先確認本體是否還在）
+      return resolveWriteNotFound(
+        draft,
+        (id) => financeBudgetAPI.getById(id),
+        removeBudgetRecord,
+        (uuid) => setBudgetStatus(uuid, 'blocked'),
+      )
     }
     if (isServerUnreachable(error)) return 'network-down'
     // 草稿資料錯誤只跳過這筆；刪除意圖保留 pending_delete，避免 retryBlocked 將它改成更新。
@@ -575,8 +606,13 @@ export async function pushGoalDraft(draft: FinanceGoalMirrorRecord): Promise<Goa
       (draft.syncStatus === 'pending_update' || draft.syncStatus === 'pending_delete')
     ) {
       // pending_update/pending_delete 打到已被其他裝置刪除的目標：視為成功，不當錯誤處理
-      await removeGoalRecord(draft.clientUuid)
-      return 'ok'
+      // （pending_update 的 404 可能是引用的分類／帳戶不存在，需先確認本體是否還在）
+      return resolveWriteNotFound(
+        draft,
+        (id) => financeGoalAPI.getById(id),
+        removeGoalRecord,
+        (uuid) => setGoalStatus(uuid, 'blocked'),
+      )
     }
     if (isServerUnreachable(error)) return 'network-down'
     // 草稿資料錯誤只跳過這筆；刪除意圖保留 pending_delete，避免 retryBlocked 將它改成更新。
@@ -690,8 +726,13 @@ export async function pushTransactionDraft(
       (draft.syncStatus === 'pending_update' || draft.syncStatus === 'pending_delete')
     ) {
       // pending_update/pending_delete 打到已被其他裝置刪除的交易：視為成功，不當錯誤處理
-      await removeTransactionRecord(draft.clientUuid)
-      return 'ok'
+      // （pending_update 的 404 可能是引用的分類／帳戶不存在，需先確認本體是否還在）
+      return resolveWriteNotFound(
+        draft,
+        (id) => financeTransactionAPI.getById(id),
+        removeTransactionRecord,
+        (uuid) => setTransactionStatus(uuid, 'blocked'),
+      )
     }
     if (isServerUnreachable(error)) return 'network-down'
     // 草稿資料錯誤只跳過這筆；刪除意圖保留 pending_delete，避免 retryBlocked 將它改成更新。

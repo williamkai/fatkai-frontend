@@ -323,17 +323,44 @@ describe('useAdminModule', () => {
   })
 
   it.each([
-    ['pending', '確定要拒絕此申請嗎？', '已拒絕申請'],
-    ['active', '確定要撤銷此模組權限嗎？', '已撤銷權限'],
-  ] as const)('%s 狀態使用正確確認文案與成功訊息', async (status, message, success) => {
+    ['pending', 'rejected', '確定要拒絕此申請嗎？', '已拒絕申請'],
+    ['active', 'revoked', '確定要撤銷此模組權限嗎？', '已撤銷權限'],
+    ['pending', 'revoked', '確定要拒絕此申請嗎？', '已撤銷權限'],
+    ['active', 'rejected', '確定要撤銷此模組權限嗎？', '已拒絕申請'],
+  ] as const)(
+    '%s 操作收到 %s 時依後端結果顯示成功訊息',
+    async (status, resultStatus, message, success) => {
+      mocks.revokeModule.mockResolvedValue({
+        data: createAccessLog({ status: resultStatus }),
+        result: true,
+      })
+      mocks.listAccessLogs.mockResolvedValue(
+        createLogResponse([createAccessLog({ status: resultStatus })]),
+      )
+      const { state, unmount } = mountAdminModule()
+
+      await state.revokeModule(7, 'FINANCE', status)
+
+      expect(mocks.confirm).toHaveBeenCalledWith(message, '確認操作')
+      expect(mocks.revokeModule).toHaveBeenCalledWith(7, 'FINANCE')
+      expect(mocks.success).toHaveBeenCalledWith(success)
+      expect(mocks.listAccessLogs).toHaveBeenCalledTimes(1)
+      expect(state.accessLogs.value[0]?.status).toBe(resultStatus)
+      unmount()
+    },
+  )
+
+  it.each(['rejected', 'revoked'] as const)('%s 篩選送出實際狀態並重設頁碼', async (status) => {
+    const log = createAccessLog({ status })
+    mocks.listAccessLogs.mockResolvedValue(createLogResponse([log]))
     const { state, unmount } = mountAdminModule()
+    state.logParams.page = 3
 
-    await state.revokeModule(7, 'FINANCE', status)
+    state.changeLogStatus(status)
+    await flushPromises()
 
-    expect(mocks.confirm).toHaveBeenCalledWith(message, '確認操作')
-    expect(mocks.revokeModule).toHaveBeenCalledWith(7, 'FINANCE')
-    expect(mocks.success).toHaveBeenCalledWith(success)
-    expect(mocks.listAccessLogs).toHaveBeenCalledTimes(1)
+    expect(mocks.listAccessLogs).toHaveBeenCalledWith({ page: 1, per_page: 10, status })
+    expect(state.accessLogs.value).toEqual([log])
     unmount()
   })
 

@@ -105,4 +105,21 @@ describe('LoginView', () => {
     expect(findButtonByText(wrapper, '驗證中...').attributes('disabled')).toBeDefined()
     expect(findButtonByText(wrapper, '使用 Google 登入').attributes('disabled')).toBeDefined()
   })
+
+  it('輸入帳密與 Turnstile token 更新 flow 狀態，送出使用已掛載表單並可重設驗證', async () => {
+    const state = createLoginState()
+    const wrapper = mountView(state)
+    await wrapper.get('#login-username').setValue('kai')
+    await wrapper.get('#login-password').setValue('Secret123')
+    wrapper.getComponent({ name: 'TurnstileField' }).vm.$emit('update:modelValue', 'verified')
+    expect(state.loginForm).toEqual({ username: 'kai', password: 'Secret123' })
+    expect(state.turnstileToken.value).toBe('verified')
+    await wrapper.get('form').trigger('submit')
+    expect(mocks.submitLogin).toHaveBeenCalledWith(
+      expect.objectContaining({ validate: expect.any(Function) }),
+      expect.any(Function),
+    )
+    expect(mocks.turnstileReset).toHaveBeenCalledOnce()
+    wrapper.unmount()
+  })
 })

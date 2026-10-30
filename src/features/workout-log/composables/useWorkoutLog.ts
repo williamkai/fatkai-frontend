@@ -348,9 +348,13 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
   }
 
   /** 以穩定 clientUuid 優先定位；背景同步取得 serverId 後，舊合成 id 仍是同一列的別名。 */
-  async function resolveSessionClientUuid(id: number, clientUuid?: string): Promise<string | null> {
+  async function resolveSessionClientUuid(
+    id: number,
+    clientUuid?: string,
+    records: WorkoutSessionMirrorRecord[] = mirrorRecords.value,
+  ): Promise<string | null> {
     return (
-      mirrorRecords.value.find((record) =>
+      records.find((record) =>
         clientUuid
           ? record.clientUuid === clientUuid
           : record.serverId === id || localIdFromClientUuid(record.clientUuid) === id,
@@ -429,10 +433,10 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
     data: UpdateWorkoutLogData,
     identity?: string,
   ): Promise<boolean> => {
-    const clientUuid = await resolveSessionClientUuid(id, identity)
-    const existing = clientUuid
-      ? mirrorRecords.value.find((r) => r.clientUuid === clientUuid)
-      : undefined
+    // 直接讀 Dexie：PWA 線上模式 liveQuery 未訂閱、mirrorRecords 為空，降級時不能靠它查找
+    const records = await offlineDb.workoutSessionMirror.toArray()
+    const clientUuid = await resolveSessionClientUuid(id, identity, records)
+    const existing = clientUuid ? records.find((r) => r.clientUuid === clientUuid) : undefined
     if (!clientUuid || !existing) {
       ElMessage.error('找不到該訓練紀錄')
       return false
@@ -557,7 +561,11 @@ export function useWorkoutLog(): UseWorkoutLogReturn {
         onError: async (err) => {
           if (isPwaStandalone.value && isServerUnreachable(err)) {
             serverAvailabilityStore.markServerUnavailable()
-            const clientUuid = await resolveSessionClientUuid(id, identity)
+            const clientUuid = await resolveSessionClientUuid(
+              id,
+              identity,
+              await offlineDb.workoutSessionMirror.toArray(),
+            )
             if (clientUuid) {
               await workoutSync.deleteOffline(clientUuid)
               ElMessage.warning('目前連不上伺服器，已排入待同步刪除')

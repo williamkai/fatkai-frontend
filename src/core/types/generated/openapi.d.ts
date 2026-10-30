@@ -282,7 +282,10 @@ export interface paths {
          *     | `purpose` | 效果 |
          *     |---|---|
          *     | `library` | 收編為素材庫資產，之後不再被孤兒清除 |
-         *     | `attachment` | 退回一般附件；若未被任何內容引用，滿 grace period 後會被孤兒清除 |
+         *     | `attachment` | 退回一般附件；若未被任何內容引用即成為孤兒（見下方 grace period 說明） |
+         *
+         *     grace period 以檔案建立時間（`created_at`）計算，不是退回的時間：建立已超過 24 小時的檔案退回 `attachment` 後，
+         *     下一次清除孤兒時就會被刪除。
          *
          *     ## 使用情境
          *     - 早期上傳、想長期保留但沒綁定任何內容的檔案，改為 `library` 避免被批次清掉
@@ -685,6 +688,8 @@ export interface paths {
          *     列出每位使用者對各模組**目前**的授權狀態（PENDING／ACTIVE／REJECTED／REVOKED），支援多維度過濾與分頁，
          *     供管理員審核申請與管理權限。
          *
+         *     狀態意義：`pending` 待審核、`active` 已授權、`rejected` 申請遭拒、`revoked` 已授權後撤銷。
+         *
          *     ## 注意
          *     - 每位使用者對每個模組只有一筆資料；grant／revoke 會原地覆寫狀態，**不保留歷史變更**。
          *     - 不記錄操作者，**不可作為稽核紀錄**使用。
@@ -716,8 +721,12 @@ export interface paths {
          *     這是**一次性補發**給現有使用者的動作，不會影響之後新註冊使用者的預設模組（預設模組由後端
          *     `DEFAULT_ACTIVE_MODULES` 設定決定）。
          *
-         *     處理過程中若某個使用者的 id 已不存在會靜默略過；若某個使用者處理失敗（例如處理當下被刪除），
-         *     不會讓整批操作失敗，會計入回應的 `failed_count`，其餘使用者照常處理。
+         *     `user_ids` 會先去重，`total_user_count` 為去重後的請求數。請求的 id 若不存在，或某個使用者處理失敗
+         *     （例如處理當下被刪除），都不會讓整批操作失敗，而是計入回應的 `failed_count`，其餘使用者照常處理。
+         *
+         *     與單筆 grant 相同：`pending`／`rejected`／`revoked` 都可開通為 `active`，清除舊審核備註，
+         *     並計入 `granted_count`；已為 `active` 計入 `already_active_count`，不變動 permission epoch。
+         *     本次新開通者會遞增 permission epoch，需 refresh 或重新登入。
          */
         post: operations["grant_module_bulk_v1_admin_modules_grant_bulk_post"];
         delete?: never;
@@ -737,6 +746,9 @@ export interface paths {
          * [Admin] 查詢特定使用者的模組權限
          * @description ## 功能說明
          *     列出指定 `user_id` 的所有模組申請與授權紀錄。
+         *
+         *     狀態：`pending` 待審核、`active` 已授權、`rejected` 申請遭拒、`revoked` 已授權後撤銷。
+         *     `rejected` 與 `revoked` 均可由使用者重新申請，送出後回到 `pending`。
          */
         get: operations["get_user_modules_v1_admin_modules_users__user_id__modules_get"];
         put?: never;
@@ -760,6 +772,8 @@ export interface paths {
          * [Admin] 開通使用者模組權限
          * @description ## 功能說明
          *     管理員手動為使用者開通特定模組的存取權限。
+         *     尚無紀錄或目前為 `pending`／`rejected`／`revoked` 時，設為 `active` 並清除舊審核備註，
+         *     遞增 permission epoch，使用者需 refresh 或重新登入。已為 `active` 則不變動。
          */
         post: operations["grant_user_module_v1_admin_modules_users__user_id__modules_grant_post"];
         delete?: never;
@@ -778,9 +792,17 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * [Admin] 撤銷/停用使用者權限
+         * [Admin] 拒絕模組申請或撤銷使用者權限
          * @description ## 功能說明
-         *     管理員手動撤銷或封鎖使用者對特定模組的使用權。
+         *     共用此 endpoint，依操作當下的狀態決定結果：
+         *     - `pending` → `rejected`：拒絕尚未核准的申請，`admin_note` 設為「管理員拒絕申請」。
+         *       因未持有該模組的 active_modules claim，不遞增 permission epoch，現有 token 保持有效。
+         *     - `active` → `revoked`：撤銷已授予的權限，`admin_note` 設為「管理員手動撤銷」。
+         *       遞增 permission epoch，舊 access token 立即失效，需 refresh 或重新登入。
+         *     - 已為 `rejected` 或 `revoked`：保持原狀態與備註，不遞增 permission epoch。
+         *
+         *     回應仍為 `UserModuleAccessRead`，`status` 可能為 `rejected` 或 `revoked`。
+         *     兩者都允許使用者重新申請，送出後回到 `pending` 並清空審核備註；此操作不代表永久封鎖。
          */
         post: operations["revoke_user_module_v1_admin_modules_users__user_id__modules_revoke_post"];
         delete?: never;
@@ -1306,7 +1328,7 @@ export interface paths {
          * 取得最新身體數據紀錄
          * @description ## 功能說明
          *     根據指定日期（`as_of_date`），取得該日期（含）之前的最新一筆身體數據紀錄。
-         *     若未指定日期，系統預設採用今日。
+         *     若未指定日期，系統預設採用今日（以台北時區的曆日計算，不是 UTC 日期）；`as_of_date` 同樣是台北曆日。
          *
          *     - **用途**：適用於取得使用者當前的 TDEE、BMR 快照，或在未測量體重的日子沿用前次數據（LOCF 原則）。
          */
@@ -1335,6 +1357,11 @@ export interface paths {
          *
          *     - `since` 省略：代表裝置尚無本地鏡像，回傳全部歷史（含已刪除）作為初始化。
          *     - 裝置應分頁呼叫直到某一頁筆數小於 `per_page`，代表已追上最新狀態。
+         *     - 第二頁起建議改帶上一頁最後一筆的 `updated_at`（作為 `since`）與 `id`（作為 `after_id`），
+         *       改用 keyset 分頁並忽略 `page`；`after_id` 必須與 `since` 一起送出。
+         *     - 晚提交的交易可能寫入比游標更小的 `updated_at`，伺服器維持嚴格的 `updated_at > since`。
+         *       客戶端每一輪拉取應從 `since = 已存游標 − 60 秒` 開始（第一頁不帶 `after_id`），以 `id` 冪等 upsert，
+         *       且游標只往前推。
          */
         get: operations["sync_logs_v1_body_metrics_sync_get"];
         put?: never;
@@ -2324,6 +2351,8 @@ export interface paths {
          *     ## 限制
          *     - 任務尚未定案時不可呼叫，需改用 `POST /guest/response` 提交偏好。
          *     - 定案日期 (`finalized_date`) 已過（活動已結束）時不可再變更。
+         *     - 已定案任務不以 `expires_at` 限制讀取，但 token 僅有效至定案日期後第 30 天（含當天）。
+         *     - 超過第 30 天，view／response／RSVP 統一回 404 `RES_NOT_FOUND`。
          */
         post: operations["submit_guest_rsvp_v1_date_invites_guest_rsvp_post"];
         delete?: never;
@@ -2355,10 +2384,17 @@ export interface paths {
          *     - **`withdrawn`**：訪客已表示不參加／已撤回。
          *     - **`finalized_rsvp`**：任務已定案 (`finalized`)，活動尚未開始，等待此訪客確認出席。
          *     - **`finalized_confirmed`**：任務已定案，此訪客已確認出席。
-         *     - **`trip_recap`**：任務已定案，且定案日期已過（活動已結束）。
+         *     - **`trip_recap`**：任務已定案，且定案日期已過、尚未超過定案後 30 天。
+         *
+         *     已定案任務的 Guest token 有效至 `finalized_date + 30`（台北日曆日，含當天）；
+         *     第 31 天起 view／response／RSVP 全部回 404 `RES_NOT_FOUND`，訊息「邀請連結無效」，不回傳邀請內容。
+         *     Host 端不受此期限影響。
          *
          *     ## 權限
-         *     免登入；訪客 token 放在 `X-Guest-Token` header（不進 URL，避免寫入存取日誌），無效或不存在時視為找不到資源（404）。
+         *     免登入；訪客 token 放在 `X-Guest-Token` header（不進 URL，避免寫入存取日誌）。
+         *     無效、已刪除或超過定案後 30 天時視為找不到資源（404）。
+         *     Host 停用回 401 `AUTH_FAILED`；DATE_INVITE 維護中回 503 `MODULE_UNAVAILABLE`；
+         *     無法確認 Redis 狀態時回 503 `SYS_REDIS_UNAVAILABLE`，三個 Guest 入口皆適用。
          */
         get: operations["get_guest_view_v1_date_invites_guest_view_get"];
         put?: never;
@@ -2393,7 +2429,8 @@ export interface paths {
          *
          *     ## 欄位說明
          *     - **`image_url`** / **`image_file_id`**：二選一填寫；同時有值時以 `image_file_id`（本站已上傳檔案）為準。
-         *     - **`map_url`**：外部地圖連結（如 Google Maps 分享網址），僅原樣儲存供前端點開新分頁，不驗證網址格式、不呼叫地圖 API。
+         *     - **`map_url`**：外部地圖連結（如 Google Maps 分享網址），僅接受 http(s) 網址（其他協定回 422），
+         *       原樣儲存供前端點開新分頁，不呼叫地圖 API。
          *     - `image_file_id` 只能指向自己上傳的檔案或管理員的素材庫資產；
          *       檔案不存在（例如已被管理員清除）或屬於其他使用者時一律回 404。
          */
@@ -2420,8 +2457,9 @@ export interface paths {
          *     軟刪除地點庫項目（設定 `deleted_at`，不會從資料庫實際移除）。
          *
          *     ## 注意事項
-         *     刪除前不會檢查是否仍被既有約會邀請任務引用為候選地點；
-         *     已引用該地點的任務（`DateInviteLocation` 關聯）仍會保留原有紀錄。
+         *     若仍是同一 Host 未刪除且 `status=open` 任務的候選地點，回 409 `RES_CONFLICT`。
+         *     錯誤 `data.invites` 列出引用任務的 `id` 與 `title`，請先移除候選地點或刪除任務。
+         *     已定案任務不阻擋刪除，其 `location_snapshot` 與歷史關聯保留。
          */
         delete: operations["delete_location_v1_date_invites_locations__location_id__delete"];
         options?: never;
@@ -2498,6 +2536,7 @@ export interface paths {
          *     ## 定案規則
          *     - `location_id` 須為此任務候選地點清單裡的項目 (`date_invite_locations.id`)，否則回傳 404。
          *     - `finalized_date` 須落在任務的可赴約時間區間 (`available_start_at` ～ `available_end_at`) 內，否則回傳 400。
+         *     - `finalized_date` 不可早於台北時區（Asia/Taipei）的今天，否則回傳 400。
          *
          *     ## 自動確認出席
          *     定案時，凡回覆狀態為 `responded` 且其選擇的地點與時段皆與本次定案結果一致的受邀者，
@@ -2508,6 +2547,38 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/v1/date-invites/{invite_id}/finalized-location": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * 修正已定案地點的圖片
+         * @description 僅 Host 可修正已定案任務的 `location_snapshot` 圖片，不修改個人地點庫。
+         *     請求只接受 `image_url` 與 `image_file_id`，其他欄位一律回 422。
+         *     兩欄皆可省略；省略保留舊值，`null` 清除該欄。
+         *     `image_url` 只接受含 host 的 http/https 網址（最多 2048 字元）；
+         *     指定非 null 的 `image_file_id` 時，會將該檔案的 URL 同步寫入快照的 `image_url`，供 Guest 顯示；
+         *     兩欄同時有值時以檔案 URL 為準。改用外部網址時應一併送 `image_file_id=null`。
+         *     `image_file_id` 須是自己的檔案或可引用的素材庫資產，否則回 404。
+         *
+         *     任務不存在、不屬於本人、已刪除或尚未定案，一律回 404 `RES_NOT_FOUND`。
+         *     舊任務若 `location_snapshot` 為 NULL，會先以目前 Location 建立快照，再套用圖片更新。
+         *     名稱、地址、備註、地圖連結及其他非圖片欄位維持原快照值。
+         *     成功回傳 `ResponseSchema[LocationRead]`，內容為更新後的完整地點快照；
+         *     Guest 下一次讀取的 `finalized_location.image_url` 會使用新快照。
+         */
+        patch: operations["update_finalized_location_v1_date_invites__invite_id__finalized_location_patch"];
         trace?: never;
     };
     "/v1/date-invites/{invite_id}/guests": {
@@ -2556,6 +2627,9 @@ export interface paths {
          *
          *     ## 權限
          *     `invite_id` 與 `guest_id` 皆須屬於同一筆任務，否則回傳 404。
+         *
+         *     ## 定案後限制
+         *     任務定案（`finalized`）後，已回覆（`responded`）或已確認（`confirmed`）的受邀者不可移除，回傳 400。
          */
         delete: operations["remove_guest_v1_date_invites__invite_id__guests__guest_id__delete"];
         options?: never;
@@ -2751,6 +2825,7 @@ export interface paths {
          * @description ## 功能說明
          *     一次新增多筆紀錄 (例如：整餐一起送出)。
          *     邏輯與單筆新增相同，若其中任何一筆食物 ID 不存在，整批操作會失敗 (404)。
+         *     任何一筆的營養素總量超出可儲存範圍 (400) 或 `client_uuid` 被他人占用 (409)，整批同樣失敗、不寫入。
          *
          *     ## 限制
          *     - `items` 最少 1 筆、最多 100 筆（與 list API `per_page` max 對齊）。
@@ -3184,6 +3259,10 @@ export interface paths {
          *
          *     修改帳戶時：`credit_card_settings` 傳 `null` 清除整組設定；傳物件則只更新有提供的欄位，
          *     未提供的欄位維持原值，欄位明確傳 `null` 才清除該欄位。
+         *
+         *     ## 重名
+         *     同一使用者下，未封存帳戶名稱不可重複。預檢發現同名，或並行請求同時建立同名帳戶、由資料庫唯一約束攔下，皆回 `409`
+         *     （`client_uuid` 相同的重送則冪等回傳既有帳戶）。
          */
         post: operations["create_account_v1_finance_accounts__post"];
         delete?: never;
@@ -3263,6 +3342,7 @@ export interface paths {
          *     ## 限制
          *     - `account_type` / `account_nature` / `currency` / `initial_balance` 建立後不可修改。
          *     - 如需調整 `current_balance`，請建立一筆 `adjustment_add` 或 `adjustment_sub` 類型交易。
+         *     - 改名時與其他未封存帳戶同名：預檢與並行競態（唯一約束攔下）皆回 `409`。
          */
         patch: operations["update_account_v1_finance_accounts__account_id__patch"];
         trace?: never;
@@ -3377,6 +3457,8 @@ export interface paths {
          * @description ## 功能說明
          *     建立新預算，同時設定各分類的預算上限 (`items`)。
          *
+         *     `items` 內的分類只能綁定**支出分類**（`expense`）；綁定收入分類回 `400`。
+         *
          *     ## 週期類型
          *     - `monthly`：`billing_start_day` 為每月起算日（1~31）
          *     - `yearly`：`billing_start_day` 為起算月份（1~12）
@@ -3460,6 +3542,7 @@ export interface paths {
         /**
          * 修改預算
          * @description 修改預算名稱、起算日、總上限或啟用狀態。本 API 無個別 item 端點。
+         *     `items` 內的分類同樣只能是**支出分類**，否則回 `400`。
          *
          *     | 欄位 | 省略 | `null` | 其他 |
          *     |---|---|---|---|
@@ -4989,7 +5072,8 @@ export interface paths {
          *     ## 回應語意
          *     - `latest_updated_at` 為 `None`：代表這個使用者在伺服器端該模組尚無任何資料（含已刪除），
          *       裝置端本地鏡像理應也是空的，可視為不需要同步。
-         *     - 只回傳 `active_modules` 內的模組；未開通的模組不會出現在 `modules` 陣列中。
+         *     - 一般使用者只回傳 `active_modules` 內的模組；未開通的模組不會出現在 `modules` 陣列中。
+         *     - Admin 可繞過模組開通，一律回傳全部支援同步的模組（上列六個），與其實際可呼叫的 `/sync` 端點一致。
          *     - `sub_items`：只有 `FINANCE` 會有值（底下帳戶／分類／預算／目標／交易 5 張獨立資料表各自的
          *       檢查點，`key` 分別是 `account`／`category`／`budget`／`goal`／`transaction`）；其餘模組固定是
          *       `None`，前端直接用 `latest_updated_at` 判斷即可，不用理會 `sub_items`。
@@ -5081,7 +5165,8 @@ export interface paths {
         /**
          * [個人] 申請開通模組
          * @description ## 功能說明
-         *     對指定的模組代碼 (例如: `diet`, `fitness`) 提出使用申請。
+         *     對指定的模組代碼 (例如: `DIET_LOG`, `WORKOUT_LOG`) 提出使用申請。
+         *     代碼為大寫，與 `GET /users/modules` 回傳的 `code` 相同。
          */
         post: operations["apply_module_v1_users_modules__module_code__apply_post"];
         delete?: never;
@@ -5160,6 +5245,8 @@ export interface paths {
          *     ## 限制
          *     - `sets` 最多 100 組（與 list API `per_page` max 對齊）；空陣列允許。
          *     - `sets`陣列順序是唯一排序來源；write schema不接受`set_order`，response才回傳後端產生的1..N。
+         *     - 同一請求內各組 `client_uuid` 不可重複（422）。
+         *     - 組數 `client_uuid` 與其他場次、其他使用者或已刪除紀錄衝突時回 `409`，整筆請求回滾。
          *     - POST與所有PATCH共用`workout_write` rate limit（預設總計30次／60秒／IP）。
          */
         post: operations["create_session_v1_workout_logs__post"];
@@ -5286,8 +5373,8 @@ export interface paths {
          *
          *     ## 關聯刪除
          *     系統會另外以應用層邏輯，將該場次底下的所有訓練組數（Sets）一併標記刪除（非資料庫 cascade），
-         *     無需前端逐一刪除。該場次與其 Sets 仍會透過 `/sync` 端點以 `deleted_at` 非 null 的形式回傳給裝置，
-         *     供本地鏡像同步刪除狀態。
+         *     無需前端逐一刪除。該場次仍會透過 `/sync` 端點以 `deleted_at` 非 null 的形式回傳給裝置，供本地鏡像同步刪除狀態；
+         *     Sets 本身在回傳格式中沒有獨立的 `deleted_at` 欄位，裝置收到場次已刪除時，須連同底下的 Sets 一併從本地鏡像移除。
          */
         delete: operations["delete_session_v1_workout_logs__session_id__delete"];
         options?: never;
@@ -5312,6 +5399,8 @@ export interface paths {
          *     ## 限制
          *     - 若提供 `sets`，最多 100 組（與 list API `per_page` max 對齊）。
          *     - `sets`陣列順序是唯一排序來源；write schema不接受`set_order`。
+         *     - 同一請求內各組 `client_uuid` 不可重複（422）；沿用本場次原有組數的 `client_uuid` 可正常替換。
+         *     - 組數 `client_uuid` 與其他場次、其他使用者或已刪除紀錄衝突時回 `409`，整筆請求回滾（舊組數保留）。
          *     - POST與所有PATCH共用`workout_write` rate limit（預設總計30次／60秒／IP）；更換`session_id`不會重置budget。
          */
         patch: operations["update_session_v1_workout_logs__session_id__patch"];
@@ -7334,6 +7423,18 @@ export interface components {
             total_sodium: number;
         };
         /**
+         * DateInviteGuestStatus
+         * @description 約會邀請受邀者狀態 (對應 date_invite_guests.status)
+         * @enum {string}
+         */
+        DateInviteGuestStatus: "pending" | "responded" | "confirmed" | "withdrawn";
+        /**
+         * DateInviteStatus
+         * @description 約會邀請任務狀態 (對應 date_invites.status)
+         * @enum {string}
+         */
+        DateInviteStatus: "open" | "finalized";
+        /**
          * DateInviteStyle
          * @description 約會邀請任務風格 (對應 date_invites.style)：決定訪客端表單頁面的呈現方式與流程。
          *
@@ -8194,6 +8295,22 @@ export interface components {
             location_id: number;
         };
         /**
+         * FinalizedLocationUpdate
+         * @description [更新請求] 僅修正定案地點快照的圖片；其餘欄位不可修改。
+         */
+        FinalizedLocationUpdate: {
+            /**
+             * Image File Id
+             * @description 已上傳圖片的檔案資源ID
+             */
+            image_file_id?: number | null;
+            /**
+             * Image Url
+             * @description 外部圖片網址
+             */
+            image_url?: string | null;
+        };
+        /**
          * FinanceAccountNature
          * @description 帳戶資產性質 (對應 finance_accounts.account_nature)
          * @enum {string}
@@ -8568,7 +8685,7 @@ export interface components {
             category_code: string;
             /**
              * External Image Url
-             * @description 廠商託管的圖片網址（僅限 https）
+             * @description 廠商託管的圖片網址（僅限含主機名稱的 https 絕對網址，原樣儲存）
              */
             external_image_url?: string | null;
             /**
@@ -8710,7 +8827,7 @@ export interface components {
             items: components["schemas"]["FoodImportItem"][];
             /**
              * On Existing
-             * @description 身分已存在時：skip=略過；update=僅更新來源擁有的欄位（名稱、品牌、描述除非指定 update_brand）
+             * @description 身分已存在時：skip=略過；update=僅更新來源擁有的欄位；名稱與品牌只在 update_brand 生效時才改，描述一律不覆蓋，製造商只在新建時寫入
              * @default skip
              * @enum {string}
              */
@@ -9660,11 +9777,8 @@ export interface components {
              * @description 達成百分比（0.0 ~ 100.0，超額時上限 100.0）
              */
             readonly progress_percentage: number;
-            /**
-             * Status
-             * @description 目標狀態 (active/completed/archived)
-             */
-            status: string;
+            /** @description 目標狀態 (active/completed/archived) */
+            status: components["schemas"]["FinanceGoalStatus"];
             /**
              * Target Amount
              * @description 目標金額
@@ -9736,11 +9850,8 @@ export interface components {
              * @description 達成百分比（0.0 ~ 100.0，超額時上限 100.0）
              */
             readonly progress_percentage: number;
-            /**
-             * Status
-             * @description 目標狀態 (active/completed/archived)
-             */
-            status: string;
+            /** @description 目標狀態 (active/completed/archived) */
+            status: components["schemas"]["FinanceGoalStatus"];
             /**
              * Target Amount
              * @description 目標金額
@@ -9843,7 +9954,23 @@ export interface components {
             custom_message: string | null;
             /** Id */
             id: number;
-            location: components["schemas"]["LocationRead"];
+            location: components["schemas"]["GuestLocationRead"];
+        };
+        /**
+         * GuestLocationRead
+         * @description [回傳格式] 訪客端看到的地點；刻意不含 Host 私人的 note 與內部的 image_file_id
+         */
+        GuestLocationRead: {
+            /** Address */
+            address: string | null;
+            /** Id */
+            id: number;
+            /** Image Url */
+            image_url: string | null;
+            /** Map Url */
+            map_url: string | null;
+            /** Name */
+            name: string;
         };
         /**
          * GuestRead
@@ -9860,8 +9987,7 @@ export interface components {
             /** Id */
             id: number;
             response: components["schemas"]["GuestResponseRead"] | null;
-            /** Status */
-            status: string;
+            status: components["schemas"]["DateInviteGuestStatus"];
             /** Token */
             token: string;
         };
@@ -9933,7 +10059,7 @@ export interface components {
             available_start_at: string | null;
             /** Finalized Date */
             finalized_date: string | null;
-            finalized_location: components["schemas"]["LocationRead"] | null;
+            finalized_location: components["schemas"]["GuestLocationRead"] | null;
             finalized_period: components["schemas"]["DateInviteTimePeriod"] | null;
             /** Locations */
             locations: components["schemas"]["GuestInviteLocationRead"][];
@@ -10799,8 +10925,7 @@ export interface components {
             finalized_period: components["schemas"]["DateInviteTimePeriod"] | null;
             /** Id */
             id: number;
-            /** Status */
-            status: string;
+            status: components["schemas"]["DateInviteStatus"];
             style: components["schemas"]["DateInviteStyle"];
             /** Title */
             title: string;
@@ -10904,8 +11029,7 @@ export interface components {
             id: number;
             /** Locations */
             locations: components["schemas"]["InviteLocationRead"][];
-            /** Status */
-            status: string;
+            status: components["schemas"]["DateInviteStatus"];
             style: components["schemas"]["DateInviteStyle"];
             /** Style Extra */
             style_extra: {
@@ -11700,7 +11824,7 @@ export interface components {
             already_active_count: number;
             /**
              * Failed Count
-             * @description 處理失敗的使用者數（例如處理過程中被刪除）
+             * @description 處理失敗的使用者數：請求的 id 不存在，或處理過程中失敗（例如被刪除）
              */
             failed_count: number;
             /**
@@ -11710,17 +11834,17 @@ export interface components {
             granted_count: number;
             /**
              * Total User Count
-             * @description 這次處理的使用者總數
+             * @description 請求的使用者總數（user_ids 去重後的數量）
              */
             total_user_count: number;
         };
         /**
          * ModuleAccessInput
-         * @description 管理員開通或撤銷使用者的模組
+         * @description 管理員開通模組、拒絕申請或撤銷授權
          */
         ModuleAccessInput: {
             /**
-             * @description 要開通或撤銷的模組代碼
+             * @description 要開通、拒絕申請或撤銷授權的模組代碼
              * @example FOOD_LIB
              */
             module_code: components["schemas"]["ModuleCode"];
@@ -18528,19 +18652,32 @@ export interface components {
         UserInfo: {
             /**
              * Active Modules
-             * @default []
+             * @description 目前已開通的模組代碼
              */
             active_modules: string[];
-            /** Gender */
-            gender: string | null;
-            /** Id */
+            /** @description 性別 (M/F/O) */
+            gender: components["schemas"]["Gender"] | null;
+            /**
+             * Id
+             * @description 使用者 ID
+             */
             id: number;
-            /** Nickname */
+            /**
+             * Nickname
+             * @description 暱稱
+             */
             nickname: string | null;
+            /** @description 角色代碼 */
             role_name: components["schemas"]["RoleName"];
-            /** User Uuid */
+            /**
+             * User Uuid
+             * @description 使用者公開唯一識別碼 (UUID)
+             */
             user_uuid: string;
-            /** Username */
+            /**
+             * Username
+             * @description 使用者帳號
+             */
             username: string | null;
         };
         /**
@@ -18584,7 +18721,7 @@ export interface components {
              * @description 模組名稱
              */
             module_name: string;
-            /** @description 授權狀態 (pending, active, rejected, revoked) */
+            /** @description pending：待審核；active：已授權；rejected：申請遭拒；revoked：已授權後撤銷 */
             status: components["schemas"]["ModuleAccessStatus"];
             /**
              * Updated At
@@ -18618,7 +18755,7 @@ export interface components {
              * @description 模組名稱
              */
             module_name: string;
-            /** @description 狀態 (pending, active, rejected, revoked) */
+            /** @description pending：待審核；active：已授權；rejected：申請遭拒；revoked：已授權後撤銷 */
             status: components["schemas"]["ModuleAccessStatus"];
         };
         /**
@@ -18776,7 +18913,7 @@ export interface components {
              */
             fat_ratio?: number;
             /**
-             * @description 性別 (M, F, O
+             * @description 性別 (M, F, O)
              * @example M
              * @example F
              * @example O
@@ -20425,12 +20562,19 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            /** @description 檔案儲存服務暫時無法使用 */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "code": "SYS_FILE_STORAGE_UNAVAILABLE",
+                     *       "message": "檔案儲存服務暫時無法使用，請稍後再試",
+                     *       "result": false
+                     *     }
+                     */
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
@@ -20465,7 +20609,7 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description 需要Admin權限，或檔案仍在使用中 */
+            /** @description 需要Admin權限；或檔案仍在使用中（本應是狀態衝突，但沿用 403 回報，前端以訊息區分） */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -26494,6 +26638,15 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
+            /** @description 狀態衝突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
             /** @description 資料格式錯誤 (Validation Error) */
             422: {
                 headers: {
@@ -27881,12 +28034,19 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            /** @description 教練模組維護中 */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "code": "SYS_UNAVAILABLE",
+                     *       "message": "服務暫時無法使用，請稍後再試",
+                     *       "result": false
+                     *     }
+                     */
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
@@ -27989,12 +28149,19 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            /** @description 教練模組維護中 */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "code": "SYS_UNAVAILABLE",
+                     *       "message": "服務暫時無法使用，請稍後再試",
+                     *       "result": false
+                     *     }
+                     */
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
@@ -28133,12 +28300,19 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            /** @description 教練模組維護中 */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "code": "SYS_UNAVAILABLE",
+                     *       "message": "服務暫時無法使用，請稍後再試",
+                     *       "result": false
+                     *     }
+                     */
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
@@ -28512,12 +28686,19 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            /** @description 教練模組維護中 */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "code": "SYS_UNAVAILABLE",
+                     *       "message": "服務暫時無法使用，請稍後再試",
+                     *       "result": false
+                     *     }
+                     */
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
@@ -28656,12 +28837,19 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            /** @description 教練模組維護中 */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "code": "SYS_UNAVAILABLE",
+                     *       "message": "服務暫時無法使用，請稍後再試",
+                     *       "result": false
+                     *     }
+                     */
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
@@ -28764,12 +28952,19 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            /** @description 教練模組維護中 */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "code": "SYS_UNAVAILABLE",
+                     *       "message": "服務暫時無法使用，請稍後再試",
+                     *       "result": false
+                     *     }
+                     */
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
@@ -28856,22 +29051,6 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description 內容版本衝突（expected_version 不符）或日期重複 */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "RES_CONFLICT",
-                     *       "message": "資源衝突",
-                     *       "result": false
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ResponseSchema_Any_"];
-                };
-            };
             /** @description 資料格式錯誤 (Validation Error) */
             422: {
                 headers: {
@@ -28908,12 +29087,19 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            /** @description 教練模組維護中 */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "code": "SYS_UNAVAILABLE",
+                     *       "message": "服務暫時無法使用，請稍後再試",
+                     *       "result": false
+                     *     }
+                     */
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
@@ -29016,12 +29202,19 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            /** @description 教練模組維護中 */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "code": "SYS_UNAVAILABLE",
+                     *       "message": "服務暫時無法使用，請稍後再試",
+                     *       "result": false
+                     *     }
+                     */
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
@@ -29160,12 +29353,19 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            /** @description 教練模組維護中 */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "code": "SYS_UNAVAILABLE",
+                     *       "message": "服務暫時無法使用，請稍後再試",
+                     *       "result": false
+                     *     }
+                     */
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
@@ -29274,12 +29474,19 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            /** @description 教練模組維護中 */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "code": "SYS_UNAVAILABLE",
+                     *       "message": "服務暫時無法使用，請稍後再試",
+                     *       "result": false
+                     *     }
+                     */
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
@@ -29383,12 +29590,19 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            /** @description 教練模組維護中 */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "code": "SYS_UNAVAILABLE",
+                     *       "message": "服務暫時無法使用，請稍後再試",
+                     *       "result": false
+                     *     }
+                     */
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
@@ -29477,12 +29691,19 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            /** @description 教練模組維護中 */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "code": "SYS_UNAVAILABLE",
+                     *       "message": "服務暫時無法使用，請稍後再試",
+                     *       "result": false
+                     *     }
+                     */
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
@@ -29551,38 +29772,6 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description 資源不存在或不屬於本人 */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "RES_NOT_FOUND",
-                     *       "message": "資源不存在",
-                     *       "result": false
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ResponseSchema_Any_"];
-                };
-            };
-            /** @description 內容版本衝突（expected_version 不符）或日期重複 */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "RES_CONFLICT",
-                     *       "message": "資源衝突",
-                     *       "result": false
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ResponseSchema_Any_"];
-                };
-            };
             /** @description 資料格式錯誤 (Validation Error) */
             422: {
                 headers: {
@@ -29619,12 +29808,19 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            /** @description 教練模組維護中 */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "code": "SYS_UNAVAILABLE",
+                     *       "message": "服務暫時無法使用，請稍後再試",
+                     *       "result": false
+                     *     }
+                     */
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
@@ -29727,12 +29923,19 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            /** @description 教練模組維護中 */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "code": "SYS_UNAVAILABLE",
+                     *       "message": "服務暫時無法使用，請稍後再試",
+                     *       "result": false
+                     *     }
+                     */
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
@@ -29835,12 +30038,19 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            /** @description 教練模組維護中 */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "code": "SYS_UNAVAILABLE",
+                     *       "message": "服務暫時無法使用，請稍後再試",
+                     *       "result": false
+                     *     }
+                     */
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
@@ -29979,12 +30189,19 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            /** @description 教練模組維護中 */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "code": "SYS_UNAVAILABLE",
+                     *       "message": "服務暫時無法使用，請稍後再試",
+                     *       "result": false
+                     *     }
+                     */
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
@@ -30199,7 +30416,6 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description 訪客專屬 token（由 Host 分享連結的 `#tk=` 取得） */
                 "X-Guest-Token": string;
             };
             path?: never;
@@ -30222,6 +30438,15 @@ export interface operations {
             };
             /** @description 違反業務規則 */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description Host 帳號已被停用 */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -30290,7 +30515,7 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            /** @description DATE_INVITE 模組維護中，或無法確認 Redis 狀態 */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -30305,7 +30530,6 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description 訪客專屬 token（由 Host 分享連結的 `#tk=` 取得） */
                 "X-Guest-Token": string;
             };
             path?: never;
@@ -30335,6 +30559,15 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
+            /** @description Host 帳號已被停用 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
             /** @description 邀請連結無效 */
             404: {
                 headers: {
@@ -30396,7 +30629,7 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            /** @description DATE_INVITE 模組維護中，或無法確認 Redis 狀態 */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -30411,7 +30644,6 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description 訪客專屬 token（由 Host 分享連結的 `#tk=` 取得） */
                 "X-Guest-Token": string;
             };
             path?: never;
@@ -30428,6 +30660,15 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_GuestViewRead_"];
                 };
             };
+            /** @description Host 帳號已被停用 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
             /** @description 邀請連結無效 */
             404: {
                 headers: {
@@ -30489,7 +30730,7 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            /** @description DATE_INVITE 模組維護中，或無法確認 Redis 狀態 */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -30753,6 +30994,22 @@ export interface operations {
                      * @example {
                      *       "code": "RES_NOT_FOUND",
                      *       "message": "資源不存在",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 地點仍被尚未定案的邀請使用；data.invites 列出 id 與 title */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RES_CONFLICT",
+                     *       "message": "資源衝突",
                      *       "result": false
                      *     }
                      */
@@ -31383,6 +31640,118 @@ export interface operations {
             };
         };
     };
+    update_finalized_location_v1_date_invites__invite_id__finalized_location_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invite_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FinalizedLocationUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_LocationRead_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資源不存在或不屬於本人 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RES_NOT_FOUND",
+                     *       "message": "資源不存在",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
     add_guest_v1_date_invites__invite_id__guests_post: {
         parameters: {
             query?: never;
@@ -31514,6 +31883,22 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ResponseSchema_bool_"];
+                };
+            };
+            /** @description 違反業務規則 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "BIZ_RULE_VIOLATION",
+                     *       "message": "違反業務規則",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
             /** @description 憑證已過期或無效 (認證失敗) */
@@ -32103,6 +32488,22 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_DietLogRead_"];
                 };
             };
+            /** @description 攝取份數使營養素總量超出可儲存範圍 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "BIZ_RULE_VIOLATION",
+                     *       "message": "違反業務規則",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
             /** @description 憑證已過期或無效 (認證失敗) */
             401: {
                 headers: {
@@ -32138,6 +32539,22 @@ export interface operations {
                      * @example {
                      *       "code": "RES_NOT_FOUND",
                      *       "message": "資源不存在",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description `client_uuid` 已被其他使用者占用，請重新產生 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RES_CONFLICT",
+                     *       "message": "資源衝突",
                      *       "result": false
                      *     }
                      */
@@ -32306,6 +32723,22 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_list_DietLogRead__"];
                 };
             };
+            /** @description 攝取份數使營養素總量超出可儲存範圍 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "BIZ_RULE_VIOLATION",
+                     *       "message": "違反業務規則",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
             /** @description 憑證已過期或無效 (認證失敗) */
             401: {
                 headers: {
@@ -32341,6 +32774,22 @@ export interface operations {
                      * @example {
                      *       "code": "RES_NOT_FOUND",
                      *       "message": "資源不存在",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description `client_uuid` 已被其他使用者占用，請重新產生 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RES_CONFLICT",
+                     *       "message": "資源衝突",
                      *       "result": false
                      *     }
                      */
@@ -33246,7 +33695,7 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description 資源不存在 */
+            /** @description 資源不存在（他人的私人動作與不存在同回 404） */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -33340,7 +33789,7 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description 資源不存在 */
+            /** @description 資源不存在（他人的私人動作與不存在同回 404） */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -33438,7 +33887,7 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description 資源不存在 */
+            /** @description 資源不存在（他人的私人動作與不存在同回 404） */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -33794,12 +34243,19 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            /** @description 檔案儲存服務暫時無法使用，或 FILES 模組維護中 */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "code": "SYS_FILE_STORAGE_UNAVAILABLE",
+                     *       "message": "檔案儲存服務暫時無法使用，請稍後再試",
+                     *       "result": false
+                     *     }
+                     */
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
@@ -38740,7 +39196,7 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description 權限不足 (模組權限或私有資源限制) */
+            /** @description 權限不足 (模組權限) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -38749,7 +39205,7 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description 資源不存在 */
+            /** @description 資源不存在（他人的私人食物與不存在同回 404） */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -38843,7 +39299,7 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description 資源不存在 */
+            /** @description 資源不存在（他人的私人食物與不存在同回 404） */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -38941,7 +39397,7 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description 權限不足 (模組權限或 Private FoodItem 非 owner) */
+            /** @description 權限不足 (模組權限) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -38950,7 +39406,7 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description 資源不存在 */
+            /** @description 資源不存在（他人的私人食物與不存在同回 404） */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -43200,15 +43656,6 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description 系統設定錯誤 */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ResponseSchema_Any_"];
-                };
-            };
             /** @description 註冊失敗 (資料重複) */
             409: {
                 headers: {
@@ -43415,16 +43862,23 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description 動作權限不足 */
+            /** @description 權限不足 (禁止存取) */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description 資源不存在 */
+            /** @description 資源不存在（他人的私人動作與不存在同回 404） */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -43433,7 +43887,7 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description client_uuid 已被其他使用者使用 */
+            /** @description 場次或組數的 client_uuid 已被其他場次／使用者使用（含已刪除紀錄） */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -44031,8 +44485,24 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description 動作權限不足 */
+            /** @description 權限不足 (禁止存取) */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資源不存在 */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -44040,8 +44510,8 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description 資源不存在 */
-            404: {
+            /** @description 組數的 client_uuid 已被其他場次／使用者使用（含已刪除紀錄） */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -158,6 +158,25 @@ describe('CuteStepsEditor', () => {
     })
   })
 
+  it('地點步驟的補充問題會隨編輯送出，切換成其他動作後隱藏且移除 note_prompt', async () => {
+    const wrapper = mountEditor()
+    const step = wrapper.findAll('.space-y-3 > div')[1]!
+    await step.get('input[placeholder^="補充問題"]').setValue(' 想去哪裡？ ')
+    const emitted = wrapper.emitted('update:modelValue')
+    const updated = emitted?.[emitted.length - 1]?.[0] as DateInviteCuteStyleExtra
+    expect(updated.steps.find((item) => item.step === 1)).toMatchObject({
+      action: 'select_location',
+      note_prompt: '想去哪裡？',
+    })
+    await step.get('[data-value="message"]').trigger('click')
+    expect(step.find('[placeholder^="補充問題"]').exists()).toBe(false)
+    const latest = wrapper
+      .emitted('update:modelValue')
+      ?.slice(-1)[0]?.[0] as DateInviteCuteStyleExtra
+    expect(latest.steps.find((item) => item.step === 1)?.note_prompt).toBeUndefined()
+    wrapper.unmount()
+  })
+
   it('編輯結束語文字會透過 update:modelValue 送出', async () => {
     const wrapper = mountEditor()
 

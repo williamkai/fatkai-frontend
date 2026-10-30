@@ -11,6 +11,7 @@ import type { SyncStatusResponse } from '@/offline/sync/syncStatusApi'
 const mocks = vi.hoisted(() => ({
   getStatus: vi.fn(),
   isLoggedIn: true,
+  isServerAvailable: true,
   isPwaStandalone: true,
   isSyncEnabled: vi.fn((module: SystemModuleCode) => module !== undefined),
   syncBodyMetric: vi.fn(),
@@ -59,7 +60,9 @@ vi.mock('@/stores/syncSettings', () => ({
 }))
 vi.mock('@/stores/serverAvailability', () => ({
   useServerAvailabilityStore: () => ({
-    isServerAvailable: true,
+    get isServerAvailable() {
+      return mocks.isServerAvailable
+    },
     markServerAvailable: mocks.markServerAvailable,
     markServerUnavailable: mocks.markServerUnavailable,
   }),
@@ -232,6 +235,7 @@ describe('checkAndSyncAllModules', () => {
   beforeEach(async () => {
     vi.clearAllMocks()
     mocks.isLoggedIn = true
+    mocks.isServerAvailable = true
     mocks.isPwaStandalone = true
     mocks.isSyncEnabled.mockReturnValue(true)
     mocks.hasModule.mockReturnValue(true)
@@ -493,6 +497,43 @@ describe('checkAndSyncAllModules', () => {
     expect(mocks.ensureFinanceCategoryLinksRepaired).not.toHaveBeenCalled()
   })
 
+  describe('非 PWA 分頁的 availability 恢復（C-01）', () => {
+    beforeEach(() => {
+      mocks.isPwaStandalone = false
+    })
+
+    it('伺服器已被標成不可用且探測成功：標回可用，仍不跑任何模組同步', async () => {
+      mocks.isServerAvailable = false
+      mocks.getStatus.mockResolvedValue(statusResponse())
+
+      const result = await checkAndSyncAllModules()
+
+      expect(mocks.getStatus).toHaveBeenCalledTimes(1)
+      expect(mocks.markServerAvailable).toHaveBeenCalledTimes(1)
+      expect(mocks.pushDietLog).not.toHaveBeenCalled()
+      expect(result.status).toBe('skipped')
+    })
+
+    it('探測仍連不上伺服器：維持不可用並回報 unreachable', async () => {
+      mocks.isServerAvailable = false
+      mocks.getStatus.mockRejectedValue(
+        new AppError({ message: '連不上', code: 'UNKNOWN', status: 0, handled: true }),
+      )
+
+      const result = await checkAndSyncAllModules()
+
+      expect(mocks.markServerAvailable).not.toHaveBeenCalled()
+      expect(result.status).toBe('unreachable')
+    })
+
+    it('伺服器可用時不打任何探測請求', async () => {
+      await checkAndSyncAllModules()
+
+      expect(mocks.getStatus).not.toHaveBeenCalled()
+      expect(mocks.markServerAvailable).not.toHaveBeenCalled()
+    })
+  })
+
   it('使用者關閉該模組同步開關時不呼叫，即使伺服器端有更新', async () => {
     mocks.isSyncEnabled.mockImplementation(
       (module: SystemModuleCode) => module !== SystemModuleCode.EXERCISE_LIB,
@@ -671,11 +712,13 @@ describe('checkAndSyncAllModules', () => {
       }),
     )
 
-    await checkAndSyncAllModules()
+    const result = await checkAndSyncAllModules()
 
     expect(mocks.syncFinanceGoal).toHaveBeenCalledTimes(1)
     expect(mocks.syncFinanceTransaction).toHaveBeenCalledTimes(1)
     expect(mocks.markServerUnavailable).not.toHaveBeenCalled()
+    // 子項目 pull 失敗不可回報成「同步完成」：模組要列入失敗，UI 才不會顯示成功
+    expect(result.failedModules).toEqual([SystemModuleCode.FINANCE])
     warn.mockRestore()
   })
 
@@ -790,6 +833,24 @@ describe('checkAndSyncAllModules', () => {
   })
 
   describe('結果物件', () => {
+    it('C-05：push 回報 conflict／blocked 造成的 undelivered 不擋其他模組 pull，且列入 failedModules', async () => {
+      mocks.pushDietLog.mockResolvedValue({ networkDown: false, undelivered: 2 })
+      mocks.getStatus.mockResolvedValue(
+        statusResponse({
+          modules: [
+            { module: SystemModuleCode.DIET_LOG, latest_updated_at: null },
+            { module: SystemModuleCode.BODY_METRIC, latest_updated_at: '2026-07-01T00:00:00Z' },
+          ],
+        }),
+      )
+
+      const result = await checkAndSyncAllModules()
+
+      expect(result.undelivered).toBe(2)
+      expect(result.failedModules).toContain(SystemModuleCode.DIET_LOG)
+      expect(mocks.syncBodyMetric).toHaveBeenCalledTimes(1)
+    })
+
     const dietOnly = (): ReturnType<typeof statusResponse> =>
       statusResponse({
         modules: [{ module: SystemModuleCode.DIET_LOG, latest_updated_at: '2026-07-30T00:00:00Z' }],

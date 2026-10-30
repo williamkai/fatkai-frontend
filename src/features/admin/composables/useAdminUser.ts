@@ -169,14 +169,15 @@ export function useAdminUser(): UseAdminUserReturn {
   }
 
   const submitAndClose = async (): Promise<void> => {
-    if (!editForm.value) return
-    const targetUser = userList.value.find((u) => u.id === editForm.value!.id)
+    const form = editForm.value
+    if (!form) return
+    const targetUser = userList.value.find((u) => u.id === form.id)
     if (!targetUser) return
     if (isSelfUser(targetUser)) return
 
     const isSuccess = await updateUserStatus(targetUser, {
-      role_id: editForm.value.role_id,
-      is_active: editForm.value.is_active,
+      role_id: form.role_id,
+      is_active: form.is_active,
     })
     if (isSuccess) {
       showDialog.value = false

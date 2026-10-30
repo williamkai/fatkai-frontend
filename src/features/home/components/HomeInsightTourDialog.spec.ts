@@ -1,12 +1,14 @@
-import { mount, RouterLinkStub } from '@vue/test-utils'
+import { enableAutoUnmount, mount, RouterLinkStub } from '@vue/test-utils'
 import { defineComponent, h, ref } from 'vue'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createPublicNoteRead } from '@/features/note/test/fixtures'
 import type { NotePublicRead } from '@/features/note/types'
 
 import type { DataInsight } from '../data/insightTours'
 import HomeInsightTourDialog from './HomeInsightTourDialog.vue'
+
+enableAutoUnmount(afterEach)
 
 const guideMocks = vi.hoisted(() => ({
   loadGuideNotes: vi.fn(),
@@ -182,5 +184,97 @@ describe('HomeInsightTourDialog', () => {
 
     expect(wrapper.text()).toContain('讀取指南中…')
     expect(wrapper.findComponent(RouterLinkStub).exists()).toBe(false)
+  })
+
+  it('左右滑達 40px 切換步驟，短滑、缺少座標與未開始的手勢不切換', async () => {
+    const wrapper = mountDialog(insight())
+    const surface = wrapper.get('.sm\\:block')
+    await surface.trigger('touchend', { changedTouches: [{ clientX: 0 }] })
+    expect(wrapper.text()).toContain('1 / 2')
+    await surface.trigger('touchstart', { touches: [] })
+    await surface.trigger('touchend', { changedTouches: [{ clientX: 0 }] })
+    await surface.trigger('touchstart', { touches: [{ clientX: 100 }] })
+    await surface.trigger('touchend', { changedTouches: [] })
+    expect(wrapper.text()).toContain('1 / 2')
+    await surface.trigger('touchstart', { touches: [{ clientX: 100 }] })
+    await surface.trigger('touchend', { changedTouches: [{ clientX: 61 }] })
+    expect(wrapper.text()).toContain('1 / 2')
+    await surface.trigger('touchstart', { touches: [{ clientX: 100 }] })
+    await surface.trigger('touchend', { changedTouches: [{ clientX: 60 }] })
+    expect(wrapper.text()).toContain('2 / 2')
+    await surface.trigger('touchstart', { touches: [{ clientX: 10 }] })
+    await surface.trigger('touchend', { changedTouches: [{ clientX: 50 }] })
+    expect(wrapper.text()).toContain('1 / 2')
+  })
+
+  it('鍵盤與按鈕不超出首尾，步驟頁籤可跳頁', async () => {
+    const wrapper = mountDialog(insight())
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }))
+    await wrapper.vm.$nextTick()
+    expect(wrapper.text()).toContain('1 / 2')
+    await wrapper.get('button[role="tab"][aria-label="第 2 步：第二步"]').trigger('click')
+    expect(wrapper.get('button[aria-label="第 2 步：第二步"]').attributes('aria-selected')).toBe(
+      'true',
+    )
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }))
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
+    await wrapper.vm.$nextTick()
+    expect(wrapper.text()).toContain('2 / 2')
+    await wrapper.findAll('button[aria-label="上一步"]')[0]!.trigger('click')
+    expect(wrapper.text()).toContain('1 / 2')
+  })
+
+  it('關閉時忽略按鍵，重新開啟回到第一步並清除舊指南與預覽狀態', async () => {
+    const wrapper = mountDialog(insight())
+    wrapper.getComponent(ImageStub).vm.$emit('show')
+    guideNotes.value = [createPublicNoteRead({ id: 31 })]
+    await wrapper.setProps({ visible: false })
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }))
+    await wrapper.vm.$nextTick()
+    await wrapper.setProps({ visible: true })
+    expect(wrapper.text()).toContain('1 / 2')
+    expect(guideNotes.value).toEqual([])
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }))
+    await wrapper.vm.$nextTick()
+    expect(wrapper.text()).toContain('2 / 2')
+    await wrapper.setProps({ visible: false })
+    await wrapper.setProps({ visible: true })
+    expect(wrapper.text()).toContain('1 / 2')
+  })
+
+  it('沒有 insight 或沒有步驟不顯示內容，卸載後移除鍵盤監聽器', async () => {
+    const remove = vi.spyOn(window, 'removeEventListener')
+    try {
+      const wrapper = mountDialog(insight())
+      await wrapper.setProps({ insight: null })
+      expect(wrapper.find('[role="tablist"]').exists()).toBe(false)
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }))
+      await wrapper.setProps({ insight: { ...insight(), steps: [] } })
+      expect(wrapper.find('[aria-live="polite"]').exists()).toBe(false)
+      wrapper.unmount()
+      expect(remove).toHaveBeenCalledWith('keydown', expect.any(Function))
+    } finally {
+      remove.mockRestore()
+    }
+  })
+
+  it('開啟時預載下一張截圖，Dialog 關閉會向父層送出 visible=false', async () => {
+    const src = vi.spyOn(HTMLImageElement.prototype, 'src', 'set')
+    try {
+      const wrapper = mountDialog({
+        ...insight(),
+        steps: [
+          { image: '/a.webp', title: '第一步', description: 'A' },
+          { image: '/b.webp', title: '第二步', description: 'B' },
+        ],
+      })
+      await wrapper.setProps({ visible: false })
+      await wrapper.setProps({ visible: true })
+      expect(src).toHaveBeenCalledWith('/b.webp')
+      wrapper.getComponent(DialogStub).vm.$emit('update:modelValue', false)
+      expect(wrapper.emitted('update:visible')).toEqual([[false]])
+    } finally {
+      src.mockRestore()
+    }
   })
 })

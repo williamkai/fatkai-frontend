@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   create: vi.fn(),
   update: vi.fn(),
   delete: vi.fn(),
+  getById: vi.fn(),
   resolveExerciseServerId: vi.fn(),
 }))
 
@@ -21,6 +22,7 @@ vi.mock('../api', () => ({
     create: mocks.create,
     update: mocks.update,
     delete: mocks.delete,
+    getById: mocks.getById,
   },
 }))
 
@@ -308,7 +310,7 @@ describe('workout-log pushQueue', () => {
 
       const result = await pushAllPendingWorkoutLogs()
 
-      expect(result).toEqual({ networkDown: false })
+      expect(result).toEqual({ networkDown: false, undelivered: 0 })
       expect(mocks.create).toHaveBeenCalledTimes(2)
       expect((await offlineDb.workoutSessionMirror.get(first.clientUuid))?.syncStatus).toBe(
         'synced',
@@ -327,7 +329,7 @@ describe('workout-log pushQueue', () => {
 
       const result = await pushAllPendingWorkoutLogs()
 
-      expect(result).toEqual({ networkDown: true })
+      expect(result).toEqual({ networkDown: true, undelivered: 0 })
       expect(mocks.create).toHaveBeenCalledTimes(1)
     })
 
@@ -354,7 +356,7 @@ describe('workout-log pushQueue', () => {
 
         const result = await pushAllPendingWorkoutLogs()
 
-        expect(result).toEqual({ networkDown: false })
+        expect(result).toEqual({ networkDown: false, undelivered: 1 })
         expect(mocks.create).toHaveBeenCalledTimes(2)
         expect((await offlineDb.workoutSessionMirror.get(rejected.clientUuid))?.syncStatus).toBe(
           'blocked',
@@ -391,6 +393,52 @@ describe('workout-log pushQueue', () => {
       )
     })
 
+    describe('pending_update 遇 404', () => {
+      const notFound = () =>
+        new AppError({ message: 'not found', code: 'RES_NOT_FOUND', status: 404, handled: true })
+
+      async function pendingUpdateRow(): Promise<WorkoutSessionMirrorRecord> {
+        const draft = await createDraft(INPUT)
+        await offlineDb.workoutSessionMirror.update(draft.clientUuid, {
+          serverId: 9,
+          syncStatus: 'pending_update',
+        })
+        mocks.update.mockRejectedValueOnce(notFound())
+        return (await offlineDb.workoutSessionMirror.get(draft.clientUuid))!
+      }
+
+      it('場次已不存在（getById 404）：移除本機紀錄並回傳 ok', async () => {
+        const row = await pendingUpdateRow()
+        mocks.getById.mockRejectedValueOnce(notFound())
+
+        expect(await pushWorkoutLogDraft(row)).toBe('ok')
+        expect(mocks.getById).toHaveBeenCalledWith(9)
+        expect(await offlineDb.workoutSessionMirror.get(row.clientUuid)).toBeUndefined()
+      })
+
+      it('regression：場次仍在（引用的動作被刪）保留本機編輯並標成 blocked', async () => {
+        const row = await pendingUpdateRow()
+        mocks.getById.mockResolvedValueOnce({ result: true, data: SERVER_RESPONSE })
+
+        expect(await pushWorkoutLogDraft(row)).toBe('skip')
+        expect((await offlineDb.workoutSessionMirror.get(row.clientUuid))?.syncStatus).toBe(
+          'blocked',
+        )
+      })
+
+      it('確認場次時斷線：回傳 network-down 並保留草稿狀態', async () => {
+        const row = await pendingUpdateRow()
+        mocks.getById.mockRejectedValueOnce(
+          new AppError({ message: '斷線', code: 'UNKNOWN', status: 0, handled: true }),
+        )
+
+        expect(await pushWorkoutLogDraft(row)).toBe('network-down')
+        expect((await offlineDb.workoutSessionMirror.get(row.clientUuid))?.syncStatus).toBe(
+          'pending_update',
+        )
+      })
+    })
+
     it('pending_create 遇 404（動作已被刪除）標成 blocked，不擋後面的草稿', async () => {
       const rejected = await createDraft({ ...INPUT, title: '引用已刪動作' })
       const valid = await createDraft({ ...INPUT, title: '正常場次' })
@@ -409,7 +457,7 @@ describe('workout-log pushQueue', () => {
 
       const result = await pushAllPendingWorkoutLogs()
 
-      expect(result).toEqual({ networkDown: false })
+      expect(result).toEqual({ networkDown: false, undelivered: 1 })
       expect((await offlineDb.workoutSessionMirror.get(rejected.clientUuid))?.syncStatus).toBe(
         'blocked',
       )
@@ -421,7 +469,7 @@ describe('workout-log pushQueue', () => {
     it('沒有待送出草稿時不呼叫任何 API', async () => {
       const result = await pushAllPendingWorkoutLogs()
 
-      expect(result).toEqual({ networkDown: false })
+      expect(result).toEqual({ networkDown: false, undelivered: 0 })
       expect(mocks.create).not.toHaveBeenCalled()
     })
   })

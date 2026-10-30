@@ -68,4 +68,18 @@ describe('交易鏡像批次映射', () => {
     expect(calls.account).not.toHaveBeenCalled()
     expect(calls.category).not.toHaveBeenCalled()
   })
+
+  it.each([
+    ['pending_create', 'pending'],
+    ['pending_update', 'pending'],
+    ['blocked', 'blocked'],
+    ['synced', undefined],
+  ] as const)('syncStatus %s 對應 local_sync_state %s', async (syncStatus, expected) => {
+    const [item] = await mirrorTransactionsToItems(
+      [{ ...transaction, syncStatus }],
+      [account],
+      [category],
+    )
+    expect(item?.local_sync_state).toBe(expected)
+  })
 })

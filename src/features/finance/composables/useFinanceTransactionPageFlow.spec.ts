@@ -24,6 +24,8 @@ const mocks = vi.hoisted(() => ({
   useFinanceAccounts: vi.fn(),
   useFinanceCategories: vi.fn(),
   useFinanceTransactions: vi.fn(),
+  refreshDrafts: vi.fn(),
+  retryBlocked: vi.fn(),
 }))
 
 vi.mock('@/core/ui/appErrorFeedback', () => ({
@@ -36,6 +38,13 @@ vi.mock('./useFinanceAccounts', () => ({
 
 vi.mock('./useFinanceCategories', () => ({
   useFinanceCategories: mocks.useFinanceCategories,
+}))
+
+vi.mock('./useFinanceTransactionSync', () => ({
+  useFinanceTransactionSync: () => ({
+    refreshDrafts: mocks.refreshDrafts,
+    retryBlocked: mocks.retryBlocked,
+  }),
 }))
 
 vi.mock('./useFinanceTransactions', () => ({
@@ -98,6 +107,19 @@ describe('useFinanceTransactionPageFlow', () => {
     mocks.refetchAccounts.mockResolvedValue(undefined)
     mocks.handleDelete.mockResolvedValue(undefined)
     mocks.updateTransaction.mockResolvedValue(true)
+    mocks.refreshDrafts.mockResolvedValue(undefined)
+    mocks.retryBlocked.mockResolvedValue(undefined)
+  })
+
+  it('retrySync：先刷新草稿再對該筆呼叫 retryBlocked', async () => {
+    const state = createFlow()
+
+    await state.retrySync('tx-uuid')
+
+    expect(mocks.retryBlocked).toHaveBeenCalledWith('tx-uuid')
+    expect(mocks.refreshDrafts.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.retryBlocked.mock.invocationCallOrder[0]!,
+    )
   })
 
   it('新增交易期間忽略重複操作，成功後刷新並關閉 Dialog', async () => {

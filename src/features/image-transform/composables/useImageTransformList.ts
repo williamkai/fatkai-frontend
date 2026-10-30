@@ -56,16 +56,23 @@ export function useImageTransformList(): UseImageTransformListReturn {
   const refreshPendingItems = async (): Promise<boolean> => {
     const ids = pendingIds()
     if (ids.length === 0) return false
-    try {
-      const results = await Promise.all(ids.map((id) => imageTransformAPI.getById(id)))
-      const updated = new Map<number, ImageTransformRead>()
-      for (const res of results) {
-        if (res.result) updated.set(res.data.id, res.data)
+    // allSettled：其中一筆查詢失敗時，已完成的其他筆仍要套用，不能整批丟棄
+    const settled = await Promise.allSettled(ids.map((id) => imageTransformAPI.getById(id)))
+    const updated = new Map<number, ImageTransformRead>()
+    let failure: { reason: unknown } | null = null
+    for (const outcome of settled) {
+      if (outcome.status === 'rejected') {
+        failure ??= { reason: outcome.reason }
+      } else if (outcome.value.result) {
+        updated.set(outcome.value.data.id, outcome.value.data)
       }
-      // 以 id 對回目前的列表：輪詢期間若換頁，舊頁的結果自然對不上而被忽略
-      list.value = list.value.map((item) => updated.get(item.id) ?? item)
-    } catch (error) {
-      showComposableApiErrorToast(error, '更新轉換狀態失敗', { silentCodes: ['RES_NOT_FOUND'] })
+    }
+    // 以 id 對回目前的列表：輪詢期間若換頁，舊頁的結果自然對不上而被忽略
+    list.value = list.value.map((item) => updated.get(item.id) ?? item)
+    if (failure) {
+      showComposableApiErrorToast(failure.reason, '更新轉換狀態失敗', {
+        silentCodes: ['RES_NOT_FOUND'],
+      })
       return false
     }
     return pendingIds().length > 0

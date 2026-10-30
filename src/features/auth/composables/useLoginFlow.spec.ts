@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
     query: {} as Record<string, string | undefined>,
   },
   useAuth: vi.fn(),
+  success: vi.fn(),
   warning: vi.fn(),
   errorToast: vi.fn(),
 }))
@@ -56,6 +57,7 @@ vi.mock('vue-router', () => ({
 
 vi.mock('element-plus', () => ({
   ElMessage: {
+    success: mocks.success,
     warning: mocks.warning,
   },
 }))
@@ -159,6 +161,7 @@ describe('useLoginFlow', () => {
       mocks.confirmLocalDataWipe,
     )
     expect(mocks.redirectAfterAuthLogin).toHaveBeenCalledWith(payload.user)
+    expect(mocks.success).toHaveBeenCalledExactlyOnceWith('登入成功')
     expect(resetTurnstile).not.toHaveBeenCalled()
     unmount()
   })
@@ -267,6 +270,7 @@ describe('useLoginFlow', () => {
     const reset = vi.fn()
     await expect(state.submitLogin(createForm(), reset)).resolves.toBeUndefined()
     expect(mocks.loginSuccess).not.toHaveBeenCalled()
+    expect(mocks.success).not.toHaveBeenCalled()
     expect(mocks.errorToast).toHaveBeenCalledWith(failure, '無法準備本機資料，請稍後重新登入')
     expect(state.loginForm.password).toBe('')
     expect(state.turnstileToken.value).toBe('')
@@ -290,6 +294,7 @@ describe('useLoginFlow', () => {
 
     expect(mocks.abortLoginAfterCancelledAccountSwitch).toHaveBeenCalledOnce()
     expect(mocks.loginSuccess).not.toHaveBeenCalled()
+    expect(mocks.success).not.toHaveBeenCalled()
     expect(mocks.redirectAfterAuthLogin).not.toHaveBeenCalled()
     expect(state.loginForm.password).toBe('')
     expect(state.turnstileToken.value).toBe('')

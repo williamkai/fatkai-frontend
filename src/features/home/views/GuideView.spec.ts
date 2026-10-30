@@ -140,4 +140,45 @@ describe('GuideView', () => {
     })
     expect(wrapper.get('#guide-mobile-menu').attributes('aria-label')).toBe('指南目錄')
   })
+
+  it('桌面與行動版上下捲動、回首頁與全部收合操作各自委派，收合狀態改變操作名稱', async () => {
+    const wrapper = mount(GuideView, {
+      global: {
+        stubs: {
+          BaseTocList: BaseTocListStub,
+          ElIcon: { template: '<i><slot /></i>' },
+          IEpFold: true,
+          IEpExpand: true,
+          GuideHubPanel: true,
+          RouterView: RouterViewStub,
+          Transition: true,
+        },
+      },
+    })
+    expect(wrapper.findAll('i-ep-fold-stub')).toHaveLength(2)
+    for (const label of ['回到指南頂部', '移至指南底部', '回首頁', '收合全部指南目錄']) {
+      for (const button of wrapper.findAll(`button[aria-label="${label}"]`))
+        await button.trigger('click')
+    }
+    expect(mocks.scrollToTop).toHaveBeenCalledTimes(2)
+    expect(mocks.scrollToBottom).toHaveBeenCalledTimes(2)
+    expect(mocks.goHome).toHaveBeenCalledTimes(2)
+    expect(mocks.toggleAllCollapse).toHaveBeenCalledTimes(2)
+    collapsedNodes.value = new Set([0])
+    await wrapper.vm.$nextTick()
+    expect(wrapper.findAll('button[aria-label="展開全部指南目錄"]')).toHaveLength(2)
+    expect(wrapper.findAll('i-ep-expand-stub')).toHaveLength(2)
+    expect(wrapper.find('i-ep-fold-stub').exists()).toBe(false)
+    const lists = wrapper.findAllComponents(BaseTocListStub)
+    lists[0]!.vm.$emit('toggle', 0)
+    lists[1]!.vm.$emit('jump', toc.value[0])
+    expect(mocks.toggleCollapse).toHaveBeenCalledWith(0)
+    expect(mocks.handleJump).toHaveBeenCalledWith(toc.value[0])
+    const fab = wrapper.get('button[aria-controls="guide-mobile-menu"]')
+    await fab.trigger('click')
+    expect(wrapper.get<HTMLElement>('#guide-mobile-menu').element.style.display).toBe('')
+    await fab.trigger('click')
+    expect(wrapper.get<HTMLElement>('#guide-mobile-menu').element.style.display).toBe('none')
+    wrapper.unmount()
+  })
 })

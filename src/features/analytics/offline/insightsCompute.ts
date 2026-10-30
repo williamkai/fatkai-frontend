@@ -419,9 +419,7 @@ export function buildDailyPoints(
 
 /**
  * 對齊 `_build_meta`：組裝區間說明與資料品質旗標。
- * `diet_coverage_ratio` 後端用 Python 內建 `round(x, 4)`（banker's rounding），跟其他欄位一律
- * 用的 `decimal_round`（HALF_UP）不一致；這裡統一用 `roundHalfUp`，只有比例剛好卡在第 4 位小數
- * 整數 .5 邊界時才會跟後端答案差 1 個最小單位，機率極低，不特別做第二種捨入模式。
+ * `diet_coverage_ratio` 後端同其他欄位一律用 `decimal_round`（HALF_UP），這裡用 `roundHalfUp` 對齊。
  */
 export function buildMeta(
   params: { start_date: string; end_date: string },
@@ -791,7 +789,7 @@ export function displayEtaWeeks(etaDurationWeeksValue: number | null): number | 
 /** 對齊 `_eta_date`：以精確 duration 向上取第一個可達標曆日（ROUND_CEILING → Math.ceil） */
 export function etaDate(effectiveEnd: string, etaDurationWeeksValue: number | null): string | null {
   if (etaDurationWeeksValue === null) return null
-  const calendarDays = Math.ceil(etaDurationWeeksValue * 7)
+  const calendarDays = Math.ceil(clean(etaDurationWeeksValue * 7))
   return addDaysToYmd(effectiveEnd, calendarDays)
 }
 
@@ -855,10 +853,10 @@ export function buildRates(
 ): [number | null, number | null] {
   const rateWeight =
     weight.measured_span_days > 0
-      ? weight.measured_change_kg / (weight.measured_span_days / 7)
+      ? clean(weight.measured_change_kg / (weight.measured_span_days / 7))
       : null
   const rateEnergy =
-    weight.full_span_days > 0 ? projectedChangeKg / (weight.full_span_days / 7) : null
+    weight.full_span_days > 0 ? clean(projectedChangeKg / (weight.full_span_days / 7)) : null
   return [rateWeight, rateEnergy]
 }
 

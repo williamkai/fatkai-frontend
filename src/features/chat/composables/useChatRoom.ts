@@ -92,6 +92,8 @@ export interface UseChatRoomReturn {
   isOwnMessage: (message: ChatMessageRead) => boolean
   canEditMessage: (message: ChatMessageRead) => boolean
   canDeleteMessage: (message: ChatMessageRead) => boolean
+  /** 房主或 Admin：可編輯房間、踢人／解封（後端兩者權限相同） */
+  canManageRoom: ComputedRef<boolean>
 }
 
 export function useChatRoom(roomId: number): UseChatRoomReturn {
@@ -161,10 +163,26 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
     }
   }
 
-  const probeSession = (): void => {
-    chatRoomAPI.getById(roomId).catch((error: unknown) => {
+  const probeSession = async (): Promise<boolean> => {
+    try {
+      const res = await chatRoomAPI.getById(roomId)
+      return res.result
+    } catch (error) {
       console.warn('[useChatRoom] 探測登入狀態失敗', error)
-    })
+      return false
+    }
+  }
+
+  // WS 握手只認 access Cookie，Cookie 自然過期就被 1008 拒絕；探測用的 REST 請求會順便換證，
+  // 換證成功後得補連一次，否則聊天室會一直停在 closed。每次成功連線後才允許再補連。
+  let hasRetriedAfterSessionProbe = false
+  const sessionProbeGuard = useAsyncGuard()
+  const reconnectAfterSessionProbe = async (): Promise<void> => {
+    const probed = await sessionProbeGuard.run(probeSession)
+    if (!probed.ok || !probed.value) return
+    if (hasRetriedAfterSessionProbe || socket || connectionState.value !== 'closed') return
+    hasRetriedAfterSessionProbe = true
+    connect(lastPassword, true)
   }
 
   const fetchLatestMessages = async (): Promise<void> => {
@@ -188,6 +206,19 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
       showComposableApiErrorToast(error, '載入歷史訊息失敗')
     } finally {
       isLoadingMessages.value = false
+    }
+  }
+
+  // 成員改暱稱後，已載入的訊息仍帶舊 display_name（訊息列只在載入當下 JOIN 成員表）；
+  // 成員清單重抓後以最新暱稱回填，只動清單裡找得到的成員（沒展開到的頁面維持原樣）
+  const syncMessageDisplayNames = (): void => {
+    const nameByUserId = new Map(
+      members.value.map((member) => [member.user_id, member.display_name]),
+    )
+    for (const message of messages.value) {
+      if (!nameByUserId.has(message.user_id)) continue
+      const latest = nameByUserId.get(message.user_id) ?? null
+      if (message.display_name !== latest) message.display_name = latest
     }
   }
 
@@ -223,6 +254,7 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
         membersTotal.value = result.value.total
         memberTotalPages.value = result.value.totalPages
         loadedMemberPages.value = Math.max(1, result.value.loaded)
+        syncMessageDisplayNames()
       }
     } catch (error) {
       // useAsyncGuard 只會把最新且仍掛載的請求錯誤重新拋出；過期請求不再回報。
@@ -267,10 +299,11 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
   }
 
   const loadOlderMessages = async (): Promise<void> => {
-    if (!hasMoreHistory.value || isLoadingOlder.value || messages.value.length === 0) return
+    const oldest = messages.value[0]
+    if (!hasMoreHistory.value || isLoadingOlder.value || !oldest) return
     isLoadingOlder.value = true
     try {
-      const oldestId = messages.value[0]!.id
+      const oldestId = oldest.id
       const res = await chatMessageAPI.list(roomId, {
         before_id: oldestId,
         limit: CHAT_MESSAGE_PAGE_SIZE,
@@ -292,8 +325,8 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
     newMessageTick.value += 1
   }
 
-  // 編輯／刪除都走 REST，自己的操作也會透過既有 WS 頻道廣播回來，交給這兩個 handler 統一套用，
-  // 不在 updateMessage／deleteMessage 成功後另外手動改 messages，避免跟 WS 收到的版本打架
+  // 編輯／刪除都走 REST，自己的操作也會透過既有 WS 頻道廣播回來；兩個 handler 對同一份內容是冪等的，
+  // updateMessage／deleteMessage 成功後直接套用 REST 結果，WS 回音再套一次也不會打架
   const handleMessageUpdated = (message: ChatMessageRead): void => {
     const index = messages.value.findIndex((item) => item.id === message.id)
     if (index === -1) return // 不在目前已載入範圍（例如尚未載入的更舊訊息），忽略
@@ -372,6 +405,11 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
     }
     if (parsed.event === 'message_ack') {
       settlePendingSend((parsed.data as { client_id: string }).client_id)
+      return
+    }
+    // 前後端部署不同步時可能收到不認識的事件，忽略即可，不能當成 error 跳出空白警告
+    if (parsed.event !== 'error') {
+      console.warn('[useChatRoom] 忽略未知的即時事件', parsed.event)
       return
     }
     // error 事件只提示、不中斷連線（例如發言太快、尚未設定暱稱）；帶 client_id 代表是某次送出被拒絕，
@@ -455,6 +493,7 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
 
     socket.onopen = () => {
       hasEverOpened = true
+      hasRetriedAfterSessionProbe = false
       connectionState.value = 'open'
       // 歷史訊息／成員清單改成收到 joined 事件才拉，見檔案開頭說明；onopen 只負責畫面狀態切換。
     }
@@ -484,7 +523,7 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
         ElMessage.error('無法連線到此聊天室')
         // 已連線後被 1008 關閉，可能是閒置重驗時 token 已被撤銷（登出／權限變更）；
         // 打一次需登入的 API，讓 request 攔截器在登入失效時導回登入頁
-        if (!wasConnecting) probeSession()
+        if (!wasConnecting) void reconnectAfterSessionProbe()
       } else if (event.code === 1013) {
         connectionState.value = 'closed'
         ElMessage.warning('連線人數已滿或操作過於頻繁，請稍後再試')
@@ -523,6 +562,8 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
     socket = null
   }
 
+  const canManageRoom = computed(() => Boolean(room.value?.is_owner) || authStore.isAdmin)
+
   const startConnecting = async (password?: string): Promise<void> => {
     const result = await startConnectingGuard.run(() => fetchRoom())
     if (!result.ok) return
@@ -532,7 +573,8 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
       connectionState.value = 'banned'
       return
     }
-    if (!room.value.is_public && !password) {
+    // 房主與 Admin 後端免密碼（authorize_and_join 的 is_privileged），不彈密碼對話框
+    if (!room.value.is_public && !password && !canManageRoom.value) {
       connectionState.value = 'password_required'
       return
     }
@@ -569,6 +611,8 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
         ElMessage.error(res.message || '修改失敗')
         return false
       }
+      // 直接套用 PATCH 回傳的最新版本，不只靠 WS 回音（WS 斷線時畫面才不會停在舊內容）
+      handleMessageUpdated(res.data)
       ElMessage.success('修改成功')
       return true
     } catch (error) {
@@ -587,6 +631,15 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
           ElMessage.error(res.message || '刪除失敗')
           return false
         }
+        // 後端只回 true，沒有訊息本體；比照 message_deleted 事件的內容（軟刪除）直接套到本機，
+        // 不依賴 WS 回音（WS 之後送達同樣的 patch 是冪等的）
+        handleMessageDeleted({
+          id: messageId,
+          room_id: roomId,
+          content: null,
+          is_deleted: true,
+          updated_at: new Date().toISOString(),
+        })
         return true
       },
       {
@@ -715,7 +768,7 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
   const isOwnMessage = (message: ChatMessageRead): boolean => message.user_id === authStore.user?.id
 
   // 房主／admin 可代刪不當發言（不限時間），對齊後端 is_privileged 判斷
-  const isPrivilegedMember = (): boolean => Boolean(room.value?.is_owner) || authStore.isAdmin
+  const isPrivilegedMember = (): boolean => canManageRoom.value
 
   const canEditMessage = (message: ChatMessageRead): boolean => {
     if (message.is_deleted || !isOwnMessage(message)) return false
@@ -771,5 +824,6 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
     isOwnMessage,
     canEditMessage,
     canDeleteMessage,
+    canManageRoom,
   }
 }

@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppError, isServerUnreachable } from '@/core/http/errors'
 import { SystemModuleCode } from '@/core/types'
 import { useAuthStore } from '@/stores/auth'
+import { useServerAvailabilityStore } from '@/stores/serverAvailability'
 import { useSyncSettingsStore } from '@/stores/syncSettings'
 import type {
   FoodCatalogMirrorRecord,
@@ -34,6 +35,12 @@ const mocks = vi.hoisted(() => ({
   create: vi.fn(),
   update: vi.fn(),
   sync: vi.fn(),
+}))
+
+const toastMock = vi.hoisted(() => vi.fn())
+
+vi.mock('@/core/ui/appErrorFeedback', () => ({
+  showComposableApiErrorToast: toastMock,
 }))
 
 let isOnlineRef: Ref<boolean> = ref(true)
@@ -197,6 +204,28 @@ describe('createCatalogOfflineStack', () => {
   })
 
   describe('createOnlineFirst', () => {
+    it('成功但伺服器回傳不同的 client_uuid：本機主鍵採伺服器登記的鍵', async () => {
+      const stack = buildStack()
+      const serverUuid = 'aaaaaaaa-0000-4000-8000-000000000003'
+      mocks.create.mockResolvedValue({
+        result: true,
+        data: {
+          id: 42,
+          is_public: false,
+          parent_id: 7,
+          updated_at: '2026-03-02T00:00:00Z',
+          client_uuid: serverUuid,
+        },
+      })
+
+      const result = await stack.createOnlineFirst(INPUT)
+
+      expect(result.status).toBe('synced')
+      if (result.status !== 'synced') return
+      expect(result.record.clientUuid).toBe(serverUuid)
+      expect(await offlineDb.foodCatalogMirror.where('serverId').equals(42).count()).toBe(1)
+    })
+
     it('成功：payload 帶 client_uuid，直接寫成 synced 列並帶入伺服器回傳欄位', async () => {
       const stack = buildStack()
       mocks.create.mockResolvedValue({
@@ -269,6 +298,58 @@ describe('createCatalogOfflineStack', () => {
   })
 
   describe('push queue', () => {
+    it('pushDraft 成功但伺服器回傳不同的 client_uuid（重用既有 Fork）：本機只留一列，以伺服器的鍵為準', async () => {
+      const stack = buildStack()
+      const draft = await stack.createOfflineRecord(INPUT)
+      const serverUuid = 'aaaaaaaa-0000-4000-8000-000000000001'
+      mocks.create.mockResolvedValue({
+        result: true,
+        data: {
+          id: 42,
+          is_public: false,
+          parent_id: 7,
+          updated_at: '2026-03-02T00:00:00Z',
+          client_uuid: serverUuid,
+        },
+      })
+
+      expect(await stack.pushDraft(draft)).toBe('ok')
+
+      expect(await offlineDb.foodCatalogMirror.get(draft.clientUuid)).toBeUndefined()
+      expect(await offlineDb.foodCatalogMirror.get(serverUuid)).toMatchObject({
+        serverId: 42,
+        syncStatus: 'synced',
+      })
+      expect(await offlineDb.foodCatalogMirror.where('serverId').equals(42).count()).toBe(1)
+    })
+
+    it('pushDraft 時伺服器的鍵已因 pull 先存在：丟掉草稿列，不留同一 serverId 的兩列', async () => {
+      const stack = buildStack()
+      const draft = await stack.createOfflineRecord(INPUT)
+      const serverUuid = 'aaaaaaaa-0000-4000-8000-000000000002'
+      await offlineDb.foodCatalogMirror.put({
+        ...draft,
+        clientUuid: serverUuid,
+        serverId: 42,
+        syncStatus: 'synced',
+      })
+      mocks.create.mockResolvedValue({
+        result: true,
+        data: {
+          id: 42,
+          is_public: false,
+          parent_id: 7,
+          updated_at: '2026-03-02T00:00:00Z',
+          client_uuid: serverUuid,
+        },
+      })
+
+      expect(await stack.pushDraft(draft)).toBe('ok')
+
+      expect(await offlineDb.foodCatalogMirror.get(draft.clientUuid)).toBeUndefined()
+      expect(await offlineDb.foodCatalogMirror.where('serverId').equals(42).count()).toBe(1)
+    })
+
     it('pushDraft 成功後標記 synced 並帶入伺服器回傳欄位', async () => {
       const stack = buildStack()
       const draft = await stack.createOfflineRecord(INPUT)
@@ -458,6 +539,17 @@ describe('createCatalogOfflineStack', () => {
       expect(await stack.pushDraft(networkDraft)).toBe('network-down')
     })
 
+    it('regression：422 資料錯誤標記 conflict 並回傳 skip，不擋後面的草稿', async () => {
+      const stack = buildStack()
+      const bad = await stack.createOfflineRecord(INPUT)
+      mocks.create.mockRejectedValueOnce(
+        new AppError({ message: '數值超出範圍', code: 'VALIDATION', status: 422, handled: true }),
+      )
+
+      expect(await stack.pushDraft(bad)).toBe('skip')
+      expect((await offlineDb.foodCatalogMirror.get(bad.clientUuid))?.syncStatus).toBe('conflict')
+    })
+
     it('regression：同一筆 clientUuid 併發呼叫 pushDraft 只會真的打一次 API', async () => {
       const stack = buildStack()
       const draft = await stack.createOfflineRecord(INPUT)
@@ -570,6 +662,28 @@ describe('createCatalogOfflineStack', () => {
       expect(mocks.create).toHaveBeenCalledTimes(1)
     })
 
+    it('pushAllPending 把 conflict 計入 undelivered，仍繼續推送其餘草稿', async () => {
+      const stack = buildStack()
+      const first = await stack.createOfflineRecord({ ...INPUT, name: 'A' })
+      const second = await stack.createOfflineRecord({ ...INPUT, name: 'B' })
+      mocks.create.mockImplementation((payload: { name: string }) =>
+        payload.name === 'A'
+          ? Promise.reject(
+              new AppError({ message: '衝突', code: 'CONFLICT', status: 409, handled: true }),
+            )
+          : Promise.resolve({
+              result: true,
+              data: { id: 9, is_public: true, parent_id: null, updated_at: '2026-03-05T00:00:00Z' },
+            }),
+      )
+
+      const result = await stack.pushAllPending()
+
+      expect(result).toEqual({ networkDown: false, undelivered: 1 })
+      expect((await offlineDb.foodCatalogMirror.get(first.clientUuid))?.syncStatus).toBe('conflict')
+      expect((await offlineDb.foodCatalogMirror.get(second.clientUuid))?.syncStatus).toBe('synced')
+    })
+
     it('pushAllPending 遇到斷線就整批中止，其餘留給下次重試', async () => {
       const stack = buildStack()
       const first = await stack.createOfflineRecord({ ...INPUT, name: 'A' })
@@ -578,8 +692,9 @@ describe('createCatalogOfflineStack', () => {
         new AppError({ message: '斷線', code: 'NETWORK', status: 0, handled: true }),
       )
 
-      await stack.pushAllPending()
+      const result = await stack.pushAllPending()
 
+      expect(result.networkDown).toBe(true)
       expect(mocks.create).toHaveBeenCalledTimes(1)
       expect((await offlineDb.foodCatalogMirror.get(first.clientUuid))?.syncStatus).toBe(
         'pending_create',
@@ -664,6 +779,11 @@ describe('createCatalogOfflineStack', () => {
       unmount()
     })
 
+    // 測試沒有登入使用者，hasModule 預設為 false 會讓 syncNow 提早返回；需要實際走同步流程的案例先放行
+    const grantModule = (): void => {
+      vi.spyOn(useAuthStore(), 'hasModule').mockReturnValue(true)
+    }
+
     it('syncNow 遇到非斷線的 pull 錯誤仍會 resolve（不拋出）', async () => {
       const stack = buildStack()
       mocks.sync.mockRejectedValue(
@@ -674,6 +794,60 @@ describe('createCatalogOfflineStack', () => {
 
       await expect(state.syncNow()).resolves.toBeUndefined()
       expect(state.isSyncing.value).toBe(false)
+      unmount()
+    })
+
+    it('syncNow 的 pull 遇到 503：標記伺服器不可用且不跳 toast', async () => {
+      const stack = buildStack()
+      mocks.sync.mockRejectedValue(
+        new AppError({ message: '服務不可用', code: 'UNKNOWN', status: 503, handled: false }),
+      )
+      const { state, unmount } = mountSync(stack)
+      await flushPromises()
+      grantModule()
+      toastMock.mockClear()
+
+      await expect(state.syncNow()).resolves.toBeUndefined()
+
+      expect(useServerAvailabilityStore().isServerAvailable).toBe(false)
+      expect(toastMock).not.toHaveBeenCalled()
+      unmount()
+    })
+
+    it('syncNow 的 push 連不上（503）：標記不可用並略過 pull', async () => {
+      const stack = buildStack()
+      await stack.createOfflineRecord({ ...INPUT, name: '待推送' })
+      mocks.create.mockRejectedValue(
+        new AppError({ message: '服務不可用', code: 'UNKNOWN', status: 503, handled: false }),
+      )
+      const { state, unmount } = mountSync(stack)
+      await flushPromises()
+      grantModule()
+      mocks.sync.mockClear()
+
+      await expect(state.syncNow()).resolves.toBeUndefined()
+
+      expect(useServerAvailabilityStore().isServerAvailable).toBe(false)
+      expect(mocks.sync).not.toHaveBeenCalled()
+      unmount()
+    })
+
+    it('syncNow 的 push 丟出未預期錯誤：不往外拋，仍繼續 pull', async () => {
+      const stack = buildStack()
+      await stack.createOfflineRecord({ ...INPUT, name: '待推送' })
+      mocks.sync.mockResolvedValue({ result: true, data: { items: [], total: 0 } })
+      mocks.create.mockRejectedValue(
+        new AppError({ message: '伺服器錯誤', code: 'UNKNOWN', status: 500, handled: true }),
+      )
+      const { state, unmount } = mountSync(stack)
+      await flushPromises()
+      grantModule()
+      mocks.sync.mockClear()
+
+      await expect(state.syncNow()).resolves.toBeUndefined()
+
+      expect(mocks.sync).toHaveBeenCalled()
+      expect(useServerAvailabilityStore().isServerAvailable).toBe(true)
       unmount()
     })
 

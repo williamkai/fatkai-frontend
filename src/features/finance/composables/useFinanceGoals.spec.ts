@@ -3,7 +3,7 @@ import 'fake-indexeddb/auto'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { defineComponent, h, reactive, ref } from 'vue'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { offlineDb } from '@/offline/storage/db'
 import { localIdFromClientUuid } from '@/offline/storage/localId'
 import { SystemModuleCode } from '@/core/types'
@@ -13,6 +13,12 @@ import type { FinanceAccountMirrorRecord, FinanceGoalMirrorRecord } from '../off
 import type { GoalItem } from '../types'
 import { createFinanceGoal, createGoalPayload } from '../test/fixtures'
 import { useFinanceGoals, type UseFinanceGoalsReturn } from './useFinanceGoals'
+
+afterEach(async () => {
+  vi.restoreAllMocks()
+  await offlineDb.financeGoalMirror.clear()
+  await offlineDb.financeAccountMirror.clear()
+})
 
 const mocks = vi.hoisted(() => ({
   confirmAndDelete: vi.fn(),
@@ -87,6 +93,7 @@ function mountGoals(fetchListOnMount = false): {
   mocks.useBaseList.mockReturnValue({
     fetchData: mocks.fetchData,
     isLoading: ref(false),
+    loadError: ref(false),
     list: ref([createFinanceGoal()]),
     queryParams: reactive({ status: 'active', page: 1, per_page: 100 }),
   })
@@ -415,6 +422,243 @@ describe('useFinanceGoals（已同步 + 本地優先讀取偏好開啟，例如 
 
     expect(mocks.update).not.toHaveBeenCalled()
     expect(mocks.delete).not.toHaveBeenCalled()
+    unmount()
+  })
+})
+
+describe('useFinanceGoals 的本機 CRUD 與模式邊界', () => {
+  beforeEach(async () => {
+    vi.clearAllMocks()
+    setActivePinia(createPinia())
+    mocks.shouldUseLocalMirror.value = false
+    useAuthStore().loginSuccess({
+      user: {
+        id: 1,
+        user_uuid: 'u-1',
+        username: 'demo',
+        role_name: 'user',
+        nickname: null,
+        gender: 'M',
+        active_modules: [SystemModuleCode.FINANCE],
+      },
+    } as never)
+    useSyncSettingsStore().setSyncEnabled(SystemModuleCode.FINANCE, false)
+    await offlineDb.financeAccountMirror.put(accountMirrorRow())
+    mocks.confirmAndDelete.mockImplementation(
+      async (run: () => Promise<boolean | void>): Promise<boolean> => (await run()) !== false,
+    )
+  })
+
+  it('本機新增、更新、封存、刪除後持久資料與可見清單一致，且不呼叫 API', async () => {
+    const { state, unmount } = mountGoals(true)
+    const accountId = localIdFromClientUuid('acc-1')
+    await expect(
+      state.createGoal({
+        name: '零錢目標',
+        target_amount: '0.01',
+        linked_account_id: accountId,
+        target_date: '2026-12-31',
+        note: '初始備註',
+      }),
+    ).resolves.toBe(true)
+    const created = (await offlineDb.financeGoalMirror.toArray())[0]
+    if (!created) throw new Error('Expected a persisted goal')
+    const id = localIdFromClientUuid(created.clientUuid)
+    expect(created).toMatchObject({
+      targetAmount: 0.01,
+      status: 'active',
+      syncStatus: 'pending_create',
+    })
+    await waitUntil(() => state.goalsForBinding.value.length === 1)
+    expect(state.goalsForBinding.value[0]).toMatchObject({
+      current_amount: 1000,
+      status: 'completed',
+    })
+    state.queryParams.status = undefined
+    expect(state.list.value).toHaveLength(1)
+    expect(state.loadError.value).toBe(false)
+    expect(state.isLoading.value).toBe(false)
+
+    await expect(
+      state.updateGoal(id, {
+        name: '大目標',
+        target_amount: '2000',
+        target_date: null,
+        note: '',
+      }),
+    ).resolves.toBe(true)
+    expect(await offlineDb.financeGoalMirror.get(created.clientUuid)).toMatchObject({
+      name: '大目標',
+      targetAmount: 2000,
+      targetDate: null,
+      note: '',
+    })
+    await expect(state.updateGoal(id, { name: '只改名字' })).resolves.toBe(true)
+    expect((await offlineDb.financeGoalMirror.get(created.clientUuid))?.targetAmount).toBe(2000)
+    await expect(state.archiveGoal(id)).resolves.toBe(true)
+    await waitUntil(() => state.list.value[0]?.status === 'archived')
+    await state.handleDelete(id)
+    await waitUntil(() => state.goalsForBinding.value.length === 0)
+    expect(await offlineDb.financeGoalMirror.get(created.clientUuid)).toBeUndefined()
+    expect(mocks.success).toHaveBeenCalledWith('目標已結束並封存（本機儲存，未同步）')
+    expect(mocks.create).not.toHaveBeenCalled()
+    expect(mocks.update).not.toHaveBeenCalled()
+    expect(mocks.delete).not.toHaveBeenCalled()
+    unmount()
+  })
+
+  it('本機建立時拒絕不存在、封存、負債與已被占用的帳戶', async () => {
+    const { state, unmount } = mountGoals()
+    const payload = { ...createGoalPayload(), linked_account_id: localIdFromClientUuid('acc-1') }
+    await expect(state.createGoal({ ...payload, linked_account_id: -999 })).resolves.toBe(false)
+    expect(mocks.error).toHaveBeenLastCalledWith('找不到該帳戶')
+    await offlineDb.financeAccountMirror.update('acc-1', { isClosed: true })
+    await expect(state.createGoal(payload)).resolves.toBe(false)
+    expect(mocks.error).toHaveBeenLastCalledWith('已封存的帳戶不可綁定財務目標')
+    await offlineDb.financeAccountMirror.update('acc-1', {
+      isClosed: false,
+      accountNature: 'liability',
+    })
+    await expect(state.createGoal(payload)).resolves.toBe(false)
+    expect(mocks.error).toHaveBeenLastCalledWith('負債型帳戶（信用卡/貸款）不可綁定財務目標')
+    await offlineDb.financeAccountMirror.update('acc-1', { accountNature: 'asset' })
+    await offlineDb.financeGoalMirror.put(goalMirrorRow())
+    await expect(state.createGoal(payload)).resolves.toBe(false)
+    expect(mocks.error).toHaveBeenLastCalledWith('此帳戶已有未封存的財務目標，請先封存後再操作')
+    expect(await offlineDb.financeGoalMirror.count()).toBe(1)
+    unmount()
+  })
+
+  it('換綁帳戶後重新推導進度，封存後重新啟用仍檢查帳戶可綁定性', async () => {
+    await offlineDb.financeGoalMirror.put(goalMirrorRow({ status: 'archived' }))
+    await offlineDb.financeAccountMirror.put(
+      accountMirrorRow({ clientUuid: 'acc-2', currentBalance: 50000 }),
+    )
+    const { state, unmount } = mountGoals()
+    const id = localIdFromClientUuid('g-1')
+    await expect(state.updateGoal(id, { linked_account_id: -999 })).resolves.toBe(false)
+    expect(mocks.error).toHaveBeenLastCalledWith('找不到該帳戶')
+    await expect(
+      state.updateGoal(id, { linked_account_id: localIdFromClientUuid('acc-2'), status: 'active' }),
+    ).resolves.toBe(true)
+    await waitUntil(() => state.goalsForBinding.value[0]?.status === 'completed')
+    expect(state.goalsForBinding.value[0]?.linked_account_id).toBe(localIdFromClientUuid('acc-2'))
+    await state.archiveGoal(id)
+    await offlineDb.financeAccountMirror.update('acc-2', { isClosed: true })
+    await expect(state.updateGoal(id, { status: 'active' })).resolves.toBe(false)
+    expect((await offlineDb.financeGoalMirror.get('g-1'))?.status).toBe('archived')
+    unmount()
+  })
+
+  it('遺失目標回傳失敗；遺失連結帳戶的目標不顯示也無法更新', async () => {
+    await offlineDb.financeGoalMirror.put(goalMirrorRow({ linkedAccountClientUuid: 'missing' }))
+    const { state, unmount } = mountGoals()
+    await expect(state.updateGoal(-999, { name: '不存在' })).resolves.toBe(false)
+    await expect(state.archiveGoal(-999)).resolves.toBe(false)
+    await state.handleDelete(-999)
+    expect(mocks.confirmAndDelete).not.toHaveBeenCalled()
+    await expect(state.updateGoal(localIdFromClientUuid('g-1'), { name: '缺帳戶' })).resolves.toBe(
+      false,
+    )
+    expect(mocks.error).toHaveBeenLastCalledWith('找不到該帳戶')
+    await waitUntil(() => !state.isLoading.value)
+    expect(state.goalsForBinding.value).toEqual([])
+    unmount()
+  })
+
+  it('本機儲存非 Error 失敗也提供操作專屬回饋', async () => {
+    await offlineDb.financeGoalMirror.put(goalMirrorRow())
+    const { state, unmount } = mountGoals()
+    vi.spyOn(offlineDb.financeGoalMirror, 'put').mockRejectedValueOnce('storage failed')
+    await expect(state.updateGoal(localIdFromClientUuid('g-1'), { name: '未存入' })).resolves.toBe(
+      false,
+    )
+    expect(mocks.error).toHaveBeenLastCalledWith('目標更新失敗')
+    await offlineDb.financeGoalMirror.clear()
+    vi.spyOn(offlineDb.financeGoalMirror, 'put').mockRejectedValueOnce('storage failed')
+    await expect(
+      state.createGoal({
+        ...createGoalPayload(),
+        linked_account_id: localIdFromClientUuid('acc-1'),
+      }),
+    ).resolves.toBe(false)
+    expect(mocks.error).toHaveBeenLastCalledWith('目標新增失敗')
+    unmount()
+  })
+
+  it('鏡像模式換綁、封存使用伺服器 ID，未同步帳戶與目標不發送 API', async () => {
+    mocks.shouldUseLocalMirror.value = true
+    useSyncSettingsStore().setSyncEnabled(SystemModuleCode.FINANCE, true)
+    await offlineDb.financeGoalMirror.put(goalMirrorRow())
+    const archived = createFinanceGoal({
+      id: 5,
+      client_uuid: 'g-1',
+      linked_account_id: 7,
+      status: 'archived',
+    })
+    mocks.update.mockResolvedValue({ result: true, data: archived })
+    const { state, unmount } = mountGoals()
+    const id = localIdFromClientUuid('g-1')
+    await expect(
+      state.updateGoal(id, { linked_account_id: localIdFromClientUuid('acc-1') }),
+    ).resolves.toBe(true)
+    expect(mocks.update).toHaveBeenCalledWith(5, { linked_account_id: 7 })
+    await expect(state.archiveGoal(id)).resolves.toBe(true)
+    expect(await offlineDb.financeGoalMirror.get('g-1')).toMatchObject({
+      status: 'archived',
+      syncStatus: 'synced',
+    })
+    mocks.update.mockClear()
+    await offlineDb.financeAccountMirror.update('acc-1', { serverId: null })
+    await expect(
+      state.createGoal({
+        ...createGoalPayload(),
+        linked_account_id: localIdFromClientUuid('acc-1'),
+      }),
+    ).resolves.toBe(false)
+    await expect(
+      state.updateGoal(id, { linked_account_id: localIdFromClientUuid('acc-1') }),
+    ).resolves.toBe(false)
+    await expect(state.updateGoal(id, { linked_account_id: -999 })).resolves.toBe(false)
+    await expect(state.archiveGoal(-999)).resolves.toBe(false)
+    expect(mocks.update).not.toHaveBeenCalled()
+    expect(mocks.create).not.toHaveBeenCalled()
+    unmount()
+  })
+
+  it('線上例外、空錯誤文案與綁定載入失敗各由正確 owner 回饋', async () => {
+    useSyncSettingsStore().setSyncEnabled(SystemModuleCode.FINANCE, true)
+    const { state, unmount } = mountGoals()
+    const error = new Error('offline')
+    mocks.create.mockRejectedValueOnce(error)
+    mocks.update.mockRejectedValueOnce(error)
+    mocks.list.mockRejectedValueOnce(error)
+    await expect(state.createGoal(createGoalPayload())).resolves.toBe(false)
+    await expect(state.updateGoal(5, { name: '更新' })).resolves.toBe(false)
+    await state.fetchGoalsForBinding()
+    expect(mocks.showComposableApiErrorToast.mock.calls).toEqual([
+      [error, '目標新增失敗'],
+      [error, '目標更新失敗'],
+      [error, '目標綁定資料載入失敗'],
+    ])
+    mocks.create.mockResolvedValueOnce({ result: false })
+    mocks.update.mockResolvedValue({ result: false })
+    mocks.delete.mockResolvedValueOnce({ result: false })
+    await state.createGoal(createGoalPayload())
+    await state.updateGoal(5, {})
+    await state.archiveGoal(5)
+    await state.handleDelete(5)
+    expect(mocks.error.mock.calls.map((call: unknown[]) => call[0])).toEqual([
+      '目標新增失敗',
+      '目標更新失敗',
+      '封存目標失敗',
+      '刪除失敗',
+    ])
+    const options = mocks.confirmAndDelete.mock.calls[0]?.[1] as {
+      onError: (error: unknown) => void
+    }
+    options.onError(error)
+    expect(mocks.showComposableApiErrorToast).toHaveBeenLastCalledWith(error, '刪除失敗')
     unmount()
   })
 })
