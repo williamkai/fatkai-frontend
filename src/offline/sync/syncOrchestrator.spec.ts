@@ -671,11 +671,13 @@ describe('checkAndSyncAllModules', () => {
       }),
     )
 
-    await checkAndSyncAllModules()
+    const result = await checkAndSyncAllModules()
 
     expect(mocks.syncFinanceGoal).toHaveBeenCalledTimes(1)
     expect(mocks.syncFinanceTransaction).toHaveBeenCalledTimes(1)
     expect(mocks.markServerUnavailable).not.toHaveBeenCalled()
+    // 子項目 pull 失敗不可回報成「同步完成」：模組要列入失敗，UI 才不會顯示成功
+    expect(result.failedModules).toEqual([SystemModuleCode.FINANCE])
     warn.mockRestore()
   })
 

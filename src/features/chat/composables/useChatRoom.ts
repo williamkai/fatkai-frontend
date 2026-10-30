@@ -161,10 +161,26 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
     }
   }
 
-  const probeSession = (): void => {
-    chatRoomAPI.getById(roomId).catch((error: unknown) => {
+  const probeSession = async (): Promise<boolean> => {
+    try {
+      const res = await chatRoomAPI.getById(roomId)
+      return res.result
+    } catch (error) {
       console.warn('[useChatRoom] 探測登入狀態失敗', error)
-    })
+      return false
+    }
+  }
+
+  // WS 握手只認 access Cookie，Cookie 自然過期就被 1008 拒絕；探測用的 REST 請求會順便換證，
+  // 換證成功後得補連一次，否則聊天室會一直停在 closed。每次成功連線後才允許再補連。
+  let hasRetriedAfterSessionProbe = false
+  const sessionProbeGuard = useAsyncGuard()
+  const reconnectAfterSessionProbe = async (): Promise<void> => {
+    const probed = await sessionProbeGuard.run(probeSession)
+    if (!probed.ok || !probed.value) return
+    if (hasRetriedAfterSessionProbe || socket || connectionState.value !== 'closed') return
+    hasRetriedAfterSessionProbe = true
+    connect(lastPassword, true)
   }
 
   const fetchLatestMessages = async (): Promise<void> => {
@@ -456,6 +472,7 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
 
     socket.onopen = () => {
       hasEverOpened = true
+      hasRetriedAfterSessionProbe = false
       connectionState.value = 'open'
       // 歷史訊息／成員清單改成收到 joined 事件才拉，見檔案開頭說明；onopen 只負責畫面狀態切換。
     }
@@ -485,7 +502,7 @@ export function useChatRoom(roomId: number): UseChatRoomReturn {
         ElMessage.error('無法連線到此聊天室')
         // 已連線後被 1008 關閉，可能是閒置重驗時 token 已被撤銷（登出／權限變更）；
         // 打一次需登入的 API，讓 request 攔截器在登入失效時導回登入頁
-        if (!wasConnecting) probeSession()
+        if (!wasConnecting) void reconnectAfterSessionProbe()
       } else if (event.code === 1013) {
         connectionState.value = 'closed'
         ElMessage.warning('連線人數已滿或操作過於頻繁，請稍後再試')

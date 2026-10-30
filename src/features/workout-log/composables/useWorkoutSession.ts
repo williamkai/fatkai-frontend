@@ -323,6 +323,7 @@ export function useWorkoutSession(): UseWorkoutSessionReturn {
     liveStartTime.value = null
     mode.value = 'live'
     originalTimes = null
+    liveEndMemo = null
   }
 
   const preparePayload = (): CreateWorkoutLogData | null => {
@@ -412,13 +413,23 @@ export function useWorkoutSession(): UseWorkoutSessionReturn {
       return null
     }
 
-    return {
+    const payload: CreateWorkoutLogData = {
       title: title.value,
       note: note.value,
       start_time: finalStartStr,
       end_time: finalEndStr,
       sets: allSets,
     }
+    return mode.value === 'live' ? withStableLiveEnd(payload) : payload
+  }
+
+  // live 場次的 end_time 取按下送出的當下；內容沒變的重試必須沿用同一個值，
+  // 否則 payload 變了就會換新 client_uuid，首次請求其實已成功時後端不會去重而多出一筆場次。
+  let liveEndMemo: { key: string; endTime: string | null } | null = null
+  const withStableLiveEnd = (payload: CreateWorkoutLogData): CreateWorkoutLogData => {
+    const key = JSON.stringify({ ...payload, end_time: null })
+    if (liveEndMemo?.key !== key) liveEndMemo = { key, endTime: payload.end_time ?? null }
+    return { ...payload, end_time: liveEndMemo.endTime }
   }
   onBeforeUnmount(() => {
     stopTimer()

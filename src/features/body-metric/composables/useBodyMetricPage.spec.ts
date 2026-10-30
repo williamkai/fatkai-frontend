@@ -726,4 +726,37 @@ describe('useBodyMetricPage（cloud 模式：shouldUseLocalMirror = false，一�
     expect(ctx.fetchLatestBodyMetric).toHaveBeenCalledTimes(1)
     unmount()
   })
+
+  it('新增成功後同時重抓列表與最新一筆摘要，摘要不停在寫入前的值', async () => {
+    const ctx = createOnlineCtx()
+    mocks.createMetric.mockResolvedValue(bodyMetricItem())
+    const { state, unmount } = mountCloudPage(ctx)
+    await flushPromises()
+    vi.mocked(ctx.fetchBodyMetrics).mockClear()
+    vi.mocked(ctx.fetchLatestBodyMetric).mockClear()
+
+    await state.handleSubmit({ record_date: '2026-07-25', weight: 69 })
+
+    expect(ctx.fetchBodyMetrics).toHaveBeenCalledTimes(1)
+    expect(ctx.fetchLatestBodyMetric).toHaveBeenCalledTimes(1)
+    unmount()
+  })
+
+  it('刪除成功後同時重抓列表與最新一筆摘要', async () => {
+    const ctx = createOnlineCtx()
+    mocks.deleteMetric.mockResolvedValue(true)
+    const { state, unmount } = mountCloudPage(ctx)
+    await flushPromises()
+    vi.mocked(ctx.fetchBodyMetrics).mockClear()
+    vi.mocked(ctx.fetchLatestBodyMetric).mockClear()
+
+    await state.handleDelete({
+      clientUuid: 'api-1',
+      item: bodyMetricItem(),
+    } as Parameters<typeof state.handleDelete>[0])
+
+    expect(ctx.fetchBodyMetrics).toHaveBeenCalledTimes(1)
+    expect(ctx.fetchLatestBodyMetric).toHaveBeenCalledTimes(1)
+    unmount()
+  })
 })
