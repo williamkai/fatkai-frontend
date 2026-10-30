@@ -282,7 +282,10 @@ export interface paths {
          *     | `purpose` | 效果 |
          *     |---|---|
          *     | `library` | 收編為素材庫資產，之後不再被孤兒清除 |
-         *     | `attachment` | 退回一般附件；若未被任何內容引用，滿 grace period 後會被孤兒清除 |
+         *     | `attachment` | 退回一般附件；若未被任何內容引用即成為孤兒（見下方 grace period 說明） |
+         *
+         *     grace period 以檔案建立時間（`created_at`）計算，不是退回的時間：建立已超過 24 小時的檔案退回 `attachment` 後，
+         *     下一次清除孤兒時就會被刪除。
          *
          *     ## 使用情境
          *     - 早期上傳、想長期保留但沒綁定任何內容的檔案，改為 `library` 避免被批次清掉
@@ -718,8 +721,8 @@ export interface paths {
          *     這是**一次性補發**給現有使用者的動作，不會影響之後新註冊使用者的預設模組（預設模組由後端
          *     `DEFAULT_ACTIVE_MODULES` 設定決定）。
          *
-         *     處理過程中若某個使用者的 id 已不存在會靜默略過；若某個使用者處理失敗（例如處理當下被刪除），
-         *     不會讓整批操作失敗，會計入回應的 `failed_count`，其餘使用者照常處理。
+         *     `user_ids` 會先去重，`total_user_count` 為去重後的請求數。請求的 id 若不存在，或某個使用者處理失敗
+         *     （例如處理當下被刪除），都不會讓整批操作失敗，而是計入回應的 `failed_count`，其餘使用者照常處理。
          *
          *     與單筆 grant 相同：`pending`／`rejected`／`revoked` 都可開通為 `active`，清除舊審核備註，
          *     並計入 `granted_count`；已為 `active` 計入 `already_active_count`，不變動 permission epoch。
@@ -2426,7 +2429,8 @@ export interface paths {
          *
          *     ## 欄位說明
          *     - **`image_url`** / **`image_file_id`**：二選一填寫；同時有值時以 `image_file_id`（本站已上傳檔案）為準。
-         *     - **`map_url`**：外部地圖連結（如 Google Maps 分享網址），僅原樣儲存供前端點開新分頁，不驗證網址格式、不呼叫地圖 API。
+         *     - **`map_url`**：外部地圖連結（如 Google Maps 分享網址），僅接受 http(s) 網址（其他協定回 422），
+         *       原樣儲存供前端點開新分頁，不呼叫地圖 API。
          *     - `image_file_id` 只能指向自己上傳的檔案或管理員的素材庫資產；
          *       檔案不存在（例如已被管理員清除）或屬於其他使用者時一律回 404。
          */
@@ -2532,6 +2536,7 @@ export interface paths {
          *     ## 定案規則
          *     - `location_id` 須為此任務候選地點清單裡的項目 (`date_invite_locations.id`)，否則回傳 404。
          *     - `finalized_date` 須落在任務的可赴約時間區間 (`available_start_at` ～ `available_end_at`) 內，否則回傳 400。
+         *     - `finalized_date` 不可早於台北時區（Asia/Taipei）的今天，否則回傳 400。
          *
          *     ## 自動確認出席
          *     定案時，凡回覆狀態為 `responded` 且其選擇的地點與時段皆與本次定案結果一致的受邀者，
@@ -2622,6 +2627,9 @@ export interface paths {
          *
          *     ## 權限
          *     `invite_id` 與 `guest_id` 皆須屬於同一筆任務，否則回傳 404。
+         *
+         *     ## 定案後限制
+         *     任務定案（`finalized`）後，已回覆（`responded`）或已確認（`confirmed`）的受邀者不可移除，回傳 400。
          */
         delete: operations["remove_guest_v1_date_invites__invite_id__guests__guest_id__delete"];
         options?: never;
@@ -5064,7 +5072,8 @@ export interface paths {
          *     ## 回應語意
          *     - `latest_updated_at` 為 `None`：代表這個使用者在伺服器端該模組尚無任何資料（含已刪除），
          *       裝置端本地鏡像理應也是空的，可視為不需要同步。
-         *     - 只回傳 `active_modules` 內的模組；未開通的模組不會出現在 `modules` 陣列中。
+         *     - 一般使用者只回傳 `active_modules` 內的模組；未開通的模組不會出現在 `modules` 陣列中。
+         *     - Admin 可繞過模組開通，一律回傳全部支援同步的模組（上列六個），與其實際可呼叫的 `/sync` 端點一致。
          *     - `sub_items`：只有 `FINANCE` 會有值（底下帳戶／分類／預算／目標／交易 5 張獨立資料表各自的
          *       檢查點，`key` 分別是 `account`／`category`／`budget`／`goal`／`transaction`）；其餘模組固定是
          *       `None`，前端直接用 `latest_updated_at` 判斷即可，不用理會 `sub_items`。
@@ -5236,6 +5245,8 @@ export interface paths {
          *     ## 限制
          *     - `sets` 最多 100 組（與 list API `per_page` max 對齊）；空陣列允許。
          *     - `sets`陣列順序是唯一排序來源；write schema不接受`set_order`，response才回傳後端產生的1..N。
+         *     - 同一請求內各組 `client_uuid` 不可重複（422）。
+         *     - 組數 `client_uuid` 與其他場次、其他使用者或已刪除紀錄衝突時回 `409`，整筆請求回滾。
          *     - POST與所有PATCH共用`workout_write` rate limit（預設總計30次／60秒／IP）。
          */
         post: operations["create_session_v1_workout_logs__post"];
@@ -5388,6 +5399,8 @@ export interface paths {
          *     ## 限制
          *     - 若提供 `sets`，最多 100 組（與 list API `per_page` max 對齊）。
          *     - `sets`陣列順序是唯一排序來源；write schema不接受`set_order`。
+         *     - 同一請求內各組 `client_uuid` 不可重複（422）；沿用本場次原有組數的 `client_uuid` 可正常替換。
+         *     - 組數 `client_uuid` 與其他場次、其他使用者或已刪除紀錄衝突時回 `409`，整筆請求回滾（舊組數保留）。
          *     - POST與所有PATCH共用`workout_write` rate limit（預設總計30次／60秒／IP）；更換`session_id`不會重置budget。
          */
         patch: operations["update_session_v1_workout_logs__session_id__patch"];
@@ -8672,7 +8685,7 @@ export interface components {
             category_code: string;
             /**
              * External Image Url
-             * @description 廠商託管的圖片網址（僅限 https）
+             * @description 廠商託管的圖片網址（僅限含主機名稱的 https 絕對網址，原樣儲存）
              */
             external_image_url?: string | null;
             /**
@@ -8814,7 +8827,7 @@ export interface components {
             items: components["schemas"]["FoodImportItem"][];
             /**
              * On Existing
-             * @description 身分已存在時：skip=略過；update=僅更新來源擁有的欄位（名稱、品牌、描述除非指定 update_brand）
+             * @description 身分已存在時：skip=略過；update=僅更新來源擁有的欄位；名稱與品牌只在 update_brand 生效時才改，描述一律不覆蓋，製造商只在新建時寫入
              * @default skip
              * @enum {string}
              */
@@ -9764,11 +9777,8 @@ export interface components {
              * @description 達成百分比（0.0 ~ 100.0，超額時上限 100.0）
              */
             readonly progress_percentage: number;
-            /**
-             * Status
-             * @description 目標狀態 (active/completed/archived)
-             */
-            status: string;
+            /** @description 目標狀態 (active/completed/archived) */
+            status: components["schemas"]["FinanceGoalStatus"];
             /**
              * Target Amount
              * @description 目標金額
@@ -9840,11 +9850,8 @@ export interface components {
              * @description 達成百分比（0.0 ~ 100.0，超額時上限 100.0）
              */
             readonly progress_percentage: number;
-            /**
-             * Status
-             * @description 目標狀態 (active/completed/archived)
-             */
-            status: string;
+            /** @description 目標狀態 (active/completed/archived) */
+            status: components["schemas"]["FinanceGoalStatus"];
             /**
              * Target Amount
              * @description 目標金額
@@ -11817,7 +11824,7 @@ export interface components {
             already_active_count: number;
             /**
              * Failed Count
-             * @description 處理失敗的使用者數（例如處理過程中被刪除）
+             * @description 處理失敗的使用者數：請求的 id 不存在，或處理過程中失敗（例如被刪除）
              */
             failed_count: number;
             /**
@@ -11827,7 +11834,7 @@ export interface components {
             granted_count: number;
             /**
              * Total User Count
-             * @description 這次處理的使用者總數
+             * @description 請求的使用者總數（user_ids 去重後的數量）
              */
             total_user_count: number;
         };
@@ -18645,19 +18652,32 @@ export interface components {
         UserInfo: {
             /**
              * Active Modules
-             * @default []
+             * @description 目前已開通的模組代碼
              */
             active_modules: string[];
-            /** Gender */
-            gender: string | null;
-            /** Id */
+            /** @description 性別 (M/F/O) */
+            gender: components["schemas"]["Gender"] | null;
+            /**
+             * Id
+             * @description 使用者 ID
+             */
             id: number;
-            /** Nickname */
+            /**
+             * Nickname
+             * @description 暱稱
+             */
             nickname: string | null;
+            /** @description 角色代碼 */
             role_name: components["schemas"]["RoleName"];
-            /** User Uuid */
+            /**
+             * User Uuid
+             * @description 使用者公開唯一識別碼 (UUID)
+             */
             user_uuid: string;
-            /** Username */
+            /**
+             * Username
+             * @description 使用者帳號
+             */
             username: string | null;
         };
         /**
@@ -18893,7 +18913,7 @@ export interface components {
              */
             fat_ratio?: number;
             /**
-             * @description 性別 (M, F, O
+             * @description 性別 (M, F, O)
              * @example M
              * @example F
              * @example O
@@ -31865,6 +31885,22 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_bool_"];
                 };
             };
+            /** @description 違反業務規則 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "BIZ_RULE_VIOLATION",
+                     *       "message": "違反業務規則",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
             /** @description 憑證已過期或無效 (認證失敗) */
             401: {
                 headers: {
@@ -43851,7 +43887,7 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description client_uuid 已被其他使用者使用 */
+            /** @description 場次或組數的 client_uuid 已被其他場次／使用者使用（含已刪除紀錄） */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -44467,6 +44503,15 @@ export interface operations {
             };
             /** @description 資源不存在 */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 組數的 client_uuid 已被其他場次／使用者使用（含已刪除紀錄） */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
