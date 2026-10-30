@@ -197,6 +197,28 @@ describe('createCatalogOfflineStack', () => {
   })
 
   describe('createOnlineFirst', () => {
+    it('成功但伺服器回傳不同的 client_uuid：本機主鍵採伺服器登記的鍵', async () => {
+      const stack = buildStack()
+      const serverUuid = 'aaaaaaaa-0000-4000-8000-000000000003'
+      mocks.create.mockResolvedValue({
+        result: true,
+        data: {
+          id: 42,
+          is_public: false,
+          parent_id: 7,
+          updated_at: '2026-03-02T00:00:00Z',
+          client_uuid: serverUuid,
+        },
+      })
+
+      const result = await stack.createOnlineFirst(INPUT)
+
+      expect(result.status).toBe('synced')
+      if (result.status !== 'synced') return
+      expect(result.record.clientUuid).toBe(serverUuid)
+      expect(await offlineDb.foodCatalogMirror.where('serverId').equals(42).count()).toBe(1)
+    })
+
     it('成功：payload 帶 client_uuid，直接寫成 synced 列並帶入伺服器回傳欄位', async () => {
       const stack = buildStack()
       mocks.create.mockResolvedValue({
@@ -269,6 +291,58 @@ describe('createCatalogOfflineStack', () => {
   })
 
   describe('push queue', () => {
+    it('pushDraft 成功但伺服器回傳不同的 client_uuid（重用既有 Fork）：本機只留一列，以伺服器的鍵為準', async () => {
+      const stack = buildStack()
+      const draft = await stack.createOfflineRecord(INPUT)
+      const serverUuid = 'aaaaaaaa-0000-4000-8000-000000000001'
+      mocks.create.mockResolvedValue({
+        result: true,
+        data: {
+          id: 42,
+          is_public: false,
+          parent_id: 7,
+          updated_at: '2026-03-02T00:00:00Z',
+          client_uuid: serverUuid,
+        },
+      })
+
+      expect(await stack.pushDraft(draft)).toBe('ok')
+
+      expect(await offlineDb.foodCatalogMirror.get(draft.clientUuid)).toBeUndefined()
+      expect(await offlineDb.foodCatalogMirror.get(serverUuid)).toMatchObject({
+        serverId: 42,
+        syncStatus: 'synced',
+      })
+      expect(await offlineDb.foodCatalogMirror.where('serverId').equals(42).count()).toBe(1)
+    })
+
+    it('pushDraft 時伺服器的鍵已因 pull 先存在：丟掉草稿列，不留同一 serverId 的兩列', async () => {
+      const stack = buildStack()
+      const draft = await stack.createOfflineRecord(INPUT)
+      const serverUuid = 'aaaaaaaa-0000-4000-8000-000000000002'
+      await offlineDb.foodCatalogMirror.put({
+        ...draft,
+        clientUuid: serverUuid,
+        serverId: 42,
+        syncStatus: 'synced',
+      })
+      mocks.create.mockResolvedValue({
+        result: true,
+        data: {
+          id: 42,
+          is_public: false,
+          parent_id: 7,
+          updated_at: '2026-03-02T00:00:00Z',
+          client_uuid: serverUuid,
+        },
+      })
+
+      expect(await stack.pushDraft(draft)).toBe('ok')
+
+      expect(await offlineDb.foodCatalogMirror.get(draft.clientUuid)).toBeUndefined()
+      expect(await offlineDb.foodCatalogMirror.where('serverId').equals(42).count()).toBe(1)
+    })
+
     it('pushDraft 成功後標記 synced 並帶入伺服器回傳欄位', async () => {
       const stack = buildStack()
       const draft = await stack.createOfflineRecord(INPUT)
