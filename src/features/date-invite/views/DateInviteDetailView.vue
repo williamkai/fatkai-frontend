@@ -2,6 +2,7 @@
 import { formatDateLocal, toTpeCalendarDateYmd, todayTpeYmd } from '@/core/utils/date'
 import GuestStatusTag from '../components/GuestStatusTag.vue'
 import DateInviteEditDialog from '../components/DateInviteEditDialog.vue'
+import FinalizedLocationImageDialog from '../components/FinalizedLocationImageDialog.vue'
 import InviteLocationsCard from '../components/InviteLocationsCard.vue'
 import {
   DATE_INVITE_STATUS_LABEL,
@@ -11,7 +12,12 @@ import {
 } from '../constants'
 import { useDateInviteDetail } from '../composables/useDateInviteDetail'
 import { useDateInviteEditor } from '../composables/useDateInviteEditor'
-import type { DateInviteTimePeriod, Guest, UpdateInviteData } from '../types'
+import type {
+  DateInviteTimePeriod,
+  Guest,
+  UpdateFinalizedLocationData,
+  UpdateInviteData,
+} from '../types'
 import { canRemoveGuest } from '../utils/guestRules'
 
 const route = useRoute()
@@ -35,15 +41,24 @@ const {
   addInviteLocation,
   removeInviteLocation,
   submitFinalize,
+  updateFinalizedLocationImage,
   copyGuestLink,
 } = useDateInviteDetail(inviteId)
 // 候選地點的「新增」用同一支地點庫清單（跟建立任務時的下拉選項共用邏輯）
 const { locationOptions } = useDateInviteEditor()
 const editDialogVisible = ref(false)
+const imageDialogVisible = ref(false)
+const finalizedLocation = computed(
+  () => invite.value?.locations.find((item) => item.is_finalized)?.location ?? null,
+)
 
 async function handleUpdateInvite(data: UpdateInviteData): Promise<void> {
   const updated = await updateInvite(data)
   if (updated) editDialogVisible.value = false
+}
+
+async function handleUpdateFinalizedImage(data: UpdateFinalizedLocationData): Promise<void> {
+  if (await updateFinalizedLocationImage(data)) imageDialogVisible.value = false
 }
 
 function guestLabel(guest: Guest): string {
@@ -158,8 +173,27 @@ async function handleFinalize(): Promise<void> {
         <p v-if="invite.status === 'finalized'" class="text-sm font-bold text-green-600 mt-2">
           已定案：{{ invite.finalized_date }}
           {{ invite.finalized_period ? TIME_PERIOD_LABEL[invite.finalized_period] : '' }}
-          @ {{ invite.locations.find((l) => l.is_finalized)?.location.name ?? '未選擇' }}
+          @ {{ finalizedLocation?.name ?? '未選擇' }}
         </p>
+        <!-- 圖片連結失效時修正定案快照；不動地點庫，只影響這份邀請與訪客頁 -->
+        <div v-if="invite.status === 'finalized' && finalizedLocation" class="mt-3">
+          <img
+            v-if="finalizedLocation.image_url"
+            :src="finalizedLocation.image_url"
+            alt=""
+            referrerpolicy="no-referrer"
+            class="h-14 w-14 rounded-lg object-cover border border-gray-200 dark:border-zinc-700 mb-2"
+          />
+          <el-button
+            data-test="edit-finalized-image"
+            size="small"
+            type="primary"
+            plain
+            @click="imageDialogVisible = true"
+          >
+            修改定案地點圖片
+          </el-button>
+        </div>
       </BaseCard>
 
       <InviteLocationsCard
@@ -270,6 +304,14 @@ async function handleFinalize(): Promise<void> {
           <el-button type="primary" :loading="isSaving" @click="handleFinalize">送出定案</el-button>
         </el-form>
       </BaseCard>
+
+      <FinalizedLocationImageDialog
+        v-if="invite.status === 'finalized'"
+        v-model="imageDialogVisible"
+        :location="finalizedLocation"
+        :loading="isSaving"
+        @submit="handleUpdateFinalizedImage"
+      />
 
       <DateInviteEditDialog
         v-if="invite.status === 'open'"

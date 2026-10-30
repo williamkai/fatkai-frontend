@@ -709,6 +709,9 @@ describe('core HTTP request', () => {
     '/prefix/v1/auth/complete-registration',
     '/v1/auth/resend-verification',
     '/v1/auth/google/callback',
+    '/v1/date-invites/guest/view',
+    '/v1/date-invites/guest/response',
+    '/v1/date-invites/guest/rsvp',
   ])('預期的認證業務端點回 AUTH_FAILED 時不清除既有 session：%s', async (url) => {
     const onRefreshSuccess = vi.fn<(data: RefreshPayload) => void>()
     const onAuthFail = vi.fn<() => void>()

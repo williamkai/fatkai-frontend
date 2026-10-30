@@ -41,9 +41,9 @@ const dependencyHint = (code: string): string | undefined => {
             >審核中</el-tag
           >
           <el-tag v-else-if="mod.current_status === 'rejected'" type="danger" effect="light" round
-            >已拒絕</el-tag
+            >申請遭拒</el-tag
           >
-          <el-tag v-else-if="mod.current_status === 'revoked'" type="danger" effect="light" round
+          <el-tag v-else-if="mod.current_status === 'revoked'" type="info" effect="light" round
             >已撤銷</el-tag
           >
           <el-tag v-else type="info" effect="light" round>未開通</el-tag>

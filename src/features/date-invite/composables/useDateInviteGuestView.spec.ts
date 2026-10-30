@@ -75,6 +75,65 @@ describe('useDateInviteGuestView', () => {
     mocks.getView.mockResolvedValue({ result: true, data: createGuestViewData() })
   })
 
+  describe.each([
+    { code: 'RES_NOT_FOUND', status: 404, reason: null, notFound: true },
+    { code: 'AUTH_FAILED', status: 401, reason: 'host_disabled', notFound: false },
+    { code: 'MODULE_UNAVAILABLE', status: 503, reason: 'maintenance', notFound: false },
+  ] as const)('訪客存取錯誤 $status $code', ({ code, status, reason, notFound }) => {
+    it.each([false, true])('初次載入顯示對應狀態，不重複提示（handled=%s）', async (handled) => {
+      mocks.getView.mockRejectedValueOnce(new AppError({ message: code, code, status, handled }))
+      const { state, unmount } = mountGuestView()
+      await flushPromises()
+
+      expect(state.notFound.value).toBe(notFound)
+      expect(state.unavailableReason.value).toBe(reason)
+      expect(state.viewData.value).toBeNull()
+      expect(state.loadFailed.value).toBe(false)
+      expect(state.isLoading.value).toBe(false)
+      expect(mocks.showComposableApiErrorToast).not.toHaveBeenCalled()
+      expect(mocks.error).not.toHaveBeenCalled()
+      unmount()
+    })
+
+    describe.each(['submitResponse', 'submitRsvp'] as const)('%s', (action) => {
+      it.each([false, true])('操作時清除舊邀請並顯示對應狀態（handled=%s）', async (handled) => {
+        const { state, unmount } = mountGuestView()
+        await flushPromises()
+        expect(state.viewData.value).not.toBeNull()
+        const apiMock = action === 'submitResponse' ? mocks.submitResponse : mocks.rsvp
+        apiMock.mockRejectedValueOnce(new AppError({ message: code, code, status, handled }))
+
+        expect(await state[action]({ attending: false })).toBe(false)
+
+        expect(state.notFound.value).toBe(notFound)
+        expect(state.unavailableReason.value).toBe(reason)
+        expect(state.viewData.value).toBeNull()
+        expect(state.loadFailed.value).toBe(false)
+        expect(state.isSubmitting.value).toBe(false)
+        expect(mocks.showComposableApiErrorToast).not.toHaveBeenCalled()
+        expect(mocks.error).not.toHaveBeenCalled()
+        expect(mocks.success).not.toHaveBeenCalled()
+        unmount()
+      })
+    })
+
+    it('重新載入成功後清除存取錯誤狀態並恢復邀請內容', async () => {
+      mocks.getView.mockRejectedValueOnce(
+        new AppError({ message: code, code, status, handled: false }),
+      )
+      const { state, unmount } = mountGuestView()
+      await flushPromises()
+
+      await state.fetchView()
+
+      expect(state.notFound.value).toBe(false)
+      expect(state.unavailableReason.value).toBeNull()
+      expect(state.loadFailed.value).toBe(false)
+      expect(state.viewData.value).toEqual(createGuestViewData())
+      unmount()
+    })
+  })
+
   describe('submitAttend（欄位驗證回饋歸 composable，不在 View）', () => {
     it('未選地點或沒有時段：提示錯誤，不呼叫 API，回傳 false', async () => {
       const { state, unmount } = mountGuestView('token-abc')

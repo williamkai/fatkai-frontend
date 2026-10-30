@@ -106,6 +106,7 @@ describe('UserModuleSquare', () => {
     expect(wrapper.text()).toContain('需另開通體態紀錄')
     expect(wrapper.text()).toContain('申請審核中')
     expect(wrapper.text()).toContain('已擁有此權限')
+    expect(wrapper.text()).toContain('申請遭拒')
     expect(wrapper.text()).toContain('重新申請')
 
     await findButtonByText(wrapper, '立即申請').trigger('click')

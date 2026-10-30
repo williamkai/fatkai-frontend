@@ -88,6 +88,12 @@ export interface UpdateLocationData {
   map_url?: string | null
 }
 
+/** 定案後只能修正快照圖片；其餘欄位凍結（後端 extra=forbid） */
+export interface UpdateFinalizedLocationData {
+  image_url?: string | null
+  image_file_id?: number | null
+}
+
 // ── 約會邀請任務（Owner 端）──────────────────────────────
 
 export interface InviteLocationInput {

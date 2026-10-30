@@ -211,7 +211,7 @@ export function useAdminModule(options?: UseAdminModuleOptions): UseAdminModuleR
         ElMessage.error(response.message || '操作失敗')
         return
       }
-      ElMessage.success(isReject ? '已拒絕申請' : '已撤銷權限')
+      ElMessage.success(response.data.status === 'rejected' ? '已拒絕申請' : '已撤銷權限')
       await fetchAccessLogs()
     } catch (error) {
       showComposableApiErrorToast(error, '操作失敗')
