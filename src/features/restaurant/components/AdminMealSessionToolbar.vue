@@ -78,6 +78,7 @@ const onOrderChange = (value: 'asc' | 'desc'): void => {
     <el-select
       :model-value="status ?? ''"
       aria-label="依狀態篩選"
+      placeholder="全部狀態"
       class="!w-32"
       @change="onStatusChange"
     >
@@ -92,6 +93,7 @@ const onOrderChange = (value: 'asc' | 'desc'): void => {
     <el-select
       :model-value="mealType ?? ''"
       aria-label="依餐別篩選"
+      placeholder="全部餐別"
       class="!w-32"
       @change="onMealTypeChange"
     >
