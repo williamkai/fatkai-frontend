@@ -1,18 +1,18 @@
 name: CI
 
-# PR 與 dev／main 的 push 自動跑品質閘門。
+# 只在 PR 進 main 與 push main 時跑品質閘門（私有倉庫 Actions 額度有限，日常 push dev 不觸發）。
 # 注意：推 main 會由 Cloudflare Pages 立即部署，此 CI 無法攔截該次部署；
-# 閘門的作用是讓 PR 進 dev 時就擋下紅燈，使 dev 壓縮合併進 main 的內容已通過檢查。
+# 閘門的作用是讓 PR 進 main 時擋下紅燈；推 main 前仍須先在本機跑完品質閘門。
 on:
   pull_request:
-    branches: [dev, main]
+    branches: [main]
   push:
-    branches: [dev, main]
+    branches: [main]
 
 permissions:
   contents: read
 
-# 同一個 PR 有新 push 時取消舊的執行；push 到 dev／main 則一律跑完
+# 同一個 PR 有新 push 時取消舊的執行；push 到 main 則一律跑完
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
