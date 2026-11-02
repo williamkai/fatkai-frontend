@@ -46,7 +46,8 @@ const handleSubmit = async (form: MenuItemFormValue): Promise<void> => {
       showDialog.value = false
       return
     }
-    if (await updateItem(original.id, patch)) showDialog.value = false
+    // not_found：菜色已在別處刪除（已提示並重讀），編輯畫面已無意義，一併關閉
+    if ((await updateItem(original.id, patch)) !== 'failed') showDialog.value = false
     return
   }
   if (await createItem(toMenuItemCreate(form))) showDialog.value = false

@@ -11,6 +11,9 @@ import { adminMenuItemAPI } from '../api'
 import { MENU_ITEM_PAGE_SIZE } from '../constants/menuItemInput'
 import type { MenuItem, MenuItemCreate, MenuItemQueryParams, MenuItemUpdate } from '../types'
 
+/** 修改結果：not_found 代表菜色已在別處刪除（已提示並重讀），呼叫端應關閉編輯畫面 */
+export type MenuItemWriteResult = 'ok' | 'not_found' | 'failed'
+
 export interface UseAdminMenuItemsReturn {
   isLoading: Ref<boolean>
   loadError: Ref<boolean>
@@ -22,7 +25,7 @@ export interface UseAdminMenuItemsReturn {
   handleSearch: () => void
   changePage: (page: number) => void
   createItem: (data: MenuItemCreate) => Promise<boolean>
-  updateItem: (id: number, data: MenuItemUpdate) => Promise<boolean>
+  updateItem: (id: number, data: MenuItemUpdate) => Promise<MenuItemWriteResult>
   toggleActive: (item: MenuItem, value: boolean) => Promise<boolean>
   deleteItem: (item: MenuItem) => Promise<boolean>
 }
@@ -79,38 +82,38 @@ export function useAdminMenuItems(): UseAdminMenuItemsReturn {
     run: () => Promise<{ result: boolean; message?: string }>,
     successMessage: string,
     failMessage: string,
-  ): Promise<boolean> => {
-    if (isSubmitting.value) return false
+  ): Promise<MenuItemWriteResult> => {
+    if (isSubmitting.value) return 'failed'
     isSubmitting.value = true
     try {
       const response = await run()
       if (!response.result) {
         ElMessage.error(response.message || failMessage)
-        return false
+        return 'failed'
       }
       ElMessage.success(successMessage)
       void fetchData()
-      return true
+      return 'ok'
     } catch (error: unknown) {
       handleWriteError(error, failMessage)
-      return false
+      return isNotFound(error) ? 'not_found' : 'failed'
     } finally {
       isSubmitting.value = false
     }
   }
 
-  const createItem = (data: MenuItemCreate): Promise<boolean> =>
-    submit(() => adminMenuItemAPI.create(data), '菜色已新增', '新增菜色失敗')
+  const createItem = async (data: MenuItemCreate): Promise<boolean> =>
+    (await submit(() => adminMenuItemAPI.create(data), '菜色已新增', '新增菜色失敗')) === 'ok'
 
-  const updateItem = (id: number, data: MenuItemUpdate): Promise<boolean> =>
+  const updateItem = (id: number, data: MenuItemUpdate): Promise<MenuItemWriteResult> =>
     submit(() => adminMenuItemAPI.update(id, data), '菜色已更新', '更新菜色失敗')
 
-  const toggleActive = (item: MenuItem, value: boolean): Promise<boolean> =>
-    submit(
+  const toggleActive = async (item: MenuItem, value: boolean): Promise<boolean> =>
+    (await submit(
       () => adminMenuItemAPI.update(item.id, { is_active: value }),
       value ? `「${item.name}」已啟用` : `「${item.name}」已停用`,
       '切換啟用狀態失敗',
-    )
+    )) === 'ok'
 
   const deleteItem = (item: MenuItem): Promise<boolean> =>
     handleDelete(item.id, `確定要刪除「${item.name}」嗎？刪除後名稱可再使用。`, (error) =>

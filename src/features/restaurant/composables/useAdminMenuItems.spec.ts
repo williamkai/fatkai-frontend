@@ -154,6 +154,16 @@ describe('useAdminMenuItems', () => {
     expect(mocks.list).toHaveBeenCalledTimes(1)
   })
 
+  it('修改成功回 ok；409 等其他錯誤回 failed', async () => {
+    const api = await setup()
+    mocks.update.mockResolvedValueOnce({ result: true, data: item })
+    await expect(api.updateItem(7, { price: 130 })).resolves.toBe('ok')
+    mocks.update.mockRejectedValueOnce(
+      new AppError({ message: '已有同名菜色', code: 'RES_CONFLICT', status: 409, handled: true }),
+    )
+    await expect(api.updateItem(7, { name: '排骨便當' })).resolves.toBe('failed')
+  })
+
   it('列表切換停用只送 is_active（F10）', async () => {
     const api = await setup()
     mocks.update.mockResolvedValue({ result: true, data: { ...item, is_active: false } })
@@ -183,7 +193,7 @@ describe('useAdminMenuItems', () => {
     const api = await setup()
     const error = notFound()
     mocks.update.mockRejectedValue(error)
-    await expect(api.updateItem(7, { price: 130 })).resolves.toBe(false)
+    await expect(api.updateItem(7, { price: 130 })).resolves.toBe('not_found')
     await flushPromises()
     expect(mocks.showComposableApiErrorToast).toHaveBeenCalledWith(error, '更新菜色失敗')
     expect(mocks.list).toHaveBeenCalledTimes(2)
