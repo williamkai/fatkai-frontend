@@ -994,6 +994,61 @@ export interface paths {
         patch: operations["take_down_note_v1_admin_notes__note_id__takedown_patch"];
         trace?: never;
     };
+    "/v1/admin/restaurant/menu-items/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * [Admin] 查詢菜色
+         * @description 分頁列出 Menu Item（含停用，不含已刪除）。`keyword` 比對名稱且不分大小寫，空字串視同未帶；
+         *     `sort_by` 同值時依 `id` 以相同方向排序。
+         */
+        get: operations["list_menu_items_v1_admin_restaurant_menu_items__get"];
+        put?: never;
+        /**
+         * [Admin] 建立菜色
+         * @description 建立 Menu Item。價格為整數元；營養素為每份數值，超過欄位小數位時四捨五入
+         *     （熱量 1 位、蛋白質／脂肪／碳水 2 位、鈉整數）。名稱不分大小寫不可與未刪除者重複。
+         */
+        post: operations["create_menu_item_v1_admin_restaurant_menu_items__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/restaurant/menu-items/{menu_item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * [Admin] 取得單一菜色
+         * @description 取得單一 Menu Item；已刪除的回 404。
+         */
+        get: operations["get_menu_item_v1_admin_restaurant_menu_items__menu_item_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * [Admin] 刪除菜色
+         * @description 軟刪除 Menu Item；刪除後列表與單筆查詢都看不到，名稱可再使用。
+         */
+        delete: operations["delete_menu_item_v1_admin_restaurant_menu_items__menu_item_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * [Admin] 更新菜色
+         * @description 部分修改 Menu Item，只送要改的欄位；只有 `description` 可設為 `null`（清空），其他欄位送 `null` 回 422。
+         *     修改價格或營養素不影響既有 Order（結帳時快照）。停用後不可再加入訂購餐次，已加入者不受影響。
+         */
+        patch: operations["update_menu_item_v1_admin_restaurant_menu_items__menu_item_id__patch"];
+        trace?: never;
+    };
     "/v1/admin/roles/": {
         parameters: {
             query?: never;
@@ -11765,6 +11820,178 @@ export interface components {
          * @enum {string}
          */
         MealType: "breakfast" | "lunch" | "dinner" | "snack";
+        /**
+         * MenuItemCreate
+         * @description [Admin 建立請求] 新增 Menu Item；營養素皆為每份數值。
+         */
+        MenuItemCreate: {
+            /**
+             * Calories
+             * @description 每份熱量 (kcal，1 位小數，超過時四捨五入)
+             */
+            calories: number | string;
+            /**
+             * Carbohydrates
+             * @description 每份碳水 (g，2 位小數，超過時四捨五入)
+             */
+            carbohydrates: number | string;
+            /**
+             * Description
+             * @description 菜色說明
+             */
+            description?: string | null;
+            /**
+             * Fat
+             * @description 每份脂肪 (g，2 位小數，超過時四捨五入)
+             */
+            fat: number | string;
+            /**
+             * Is Active
+             * @description 是否啟用；停用後不可再加入訂購餐次，已加入者不受影響
+             * @default true
+             */
+            is_active: boolean;
+            /**
+             * Name
+             * @description 菜色名稱；不分大小寫不可與未刪除者重複
+             */
+            name: string;
+            /**
+             * Price
+             * @description 每份價格 (整數元)
+             * @example 120
+             */
+            price: number;
+            /**
+             * Protein
+             * @description 每份蛋白質 (g，2 位小數，超過時四捨五入)
+             */
+            protein: number | string;
+            /**
+             * Sodium
+             * @description 每份鈉 (mg，整數，超過時四捨五入)
+             */
+            sodium: number | string;
+        };
+        /**
+         * MenuItemRead
+         * @description [回傳格式] Menu Item（後臺）
+         */
+        MenuItemRead: {
+            /**
+             * Calories
+             * @description 每份熱量 (kcal)
+             */
+            calories: number;
+            /**
+             * Carbohydrates
+             * @description 每份碳水 (g)
+             */
+            carbohydrates: number;
+            /**
+             * Created At
+             * Format: date-time
+             * @description 建立時間 (UTC)
+             */
+            created_at: string;
+            /**
+             * Description
+             * @description 菜色說明
+             */
+            description: string | null;
+            /**
+             * Fat
+             * @description 每份脂肪 (g)
+             */
+            fat: number;
+            /**
+             * Id
+             * @description Menu Item ID
+             */
+            id: number;
+            /**
+             * Is Active
+             * @description 是否啟用
+             */
+            is_active: boolean;
+            /**
+             * Name
+             * @description 菜色名稱
+             */
+            name: string;
+            /**
+             * Price
+             * @description 每份價格 (整數元)
+             */
+            price: number;
+            /**
+             * Protein
+             * @description 每份蛋白質 (g)
+             */
+            protein: number;
+            /**
+             * Sodium
+             * @description 每份鈉 (mg)
+             */
+            sodium: number;
+            /**
+             * Updated At
+             * Format: date-time
+             * @description 最後更新時間 (UTC)
+             */
+            updated_at: string;
+        };
+        /**
+         * MenuItemUpdate
+         * @description [Admin 更新請求] 部分修改 Menu Item；只有 description 可設為 null（清空）。
+         */
+        MenuItemUpdate: {
+            /**
+             * Calories
+             * @description 每份熱量 (kcal)
+             */
+            calories?: number | string;
+            /**
+             * Carbohydrates
+             * @description 每份碳水 (g)
+             */
+            carbohydrates?: number | string;
+            /**
+             * Description
+             * @description 菜色說明；null 表示清空
+             */
+            description?: string | null;
+            /**
+             * Fat
+             * @description 每份脂肪 (g)
+             */
+            fat?: number | string;
+            /**
+             * Is Active
+             * @description 是否啟用；停用後不可再加入訂購餐次，已加入者不受影響
+             */
+            is_active?: boolean;
+            /**
+             * Name
+             * @description 菜色名稱；不分大小寫不可與未刪除者重複
+             */
+            name?: string;
+            /**
+             * Price
+             * @description 每份價格 (整數元)
+             */
+            price?: number;
+            /**
+             * Protein
+             * @description 每份蛋白質 (g)
+             */
+            protein?: number | string;
+            /**
+             * Sodium
+             * @description 每份鈉 (mg)
+             */
+            sodium?: number | string;
+        };
         /** @enum {string} */
         ModelBase: "sd15" | "sdxl" | "unknown";
         /** ModelEntry */
@@ -13545,6 +13772,38 @@ export interface components {
              */
             total_pages: number;
         };
+        /** PageData[MenuItemRead] */
+        PageData_MenuItemRead_: {
+            /**
+             * Items
+             * @description 該頁的資料列表
+             */
+            items: components["schemas"]["MenuItemRead"][];
+            /**
+             * Page
+             * @description 當前頁碼
+             * @example 1
+             */
+            page: number;
+            /**
+             * Per Page
+             * @description 每頁顯示筆數
+             * @example 20
+             */
+            per_page: number;
+            /**
+             * Total
+             * @description 符合條件的總筆數
+             * @example 100
+             */
+            total: number;
+            /**
+             * Total Pages
+             * @description 總頁數
+             * @example 5
+             */
+            total_pages: number;
+        };
         /** PageData[NoteAdminReviewListRead] */
         PageData_NoteAdminReviewListRead_: {
             /**
@@ -14699,6 +14958,32 @@ export interface components {
             code: string;
             /** @description 實際資料內容 (可能是物件、列表或 Null) */
             data?: components["schemas"]["PageData_LocationRead_"] | null;
+            /**
+             * Message
+             * @description 對開發者友善的除錯訊息
+             * @default Success
+             * @example Success
+             * @example 找不到資源
+             */
+            message: string;
+            /**
+             * Result
+             * @description 執行結果狀態
+             * @default true
+             * @example true
+             */
+            result: boolean;
+        };
+        /** PageResponseSchema[MenuItemRead] */
+        PageResponseSchema_MenuItemRead_: {
+            /**
+             * Code
+             * @description 業務狀態碼 (例如: USER_NOT_FOUND)
+             * @default SUCCESS
+             */
+            code: string;
+            /** @description 實際資料內容 (可能是物件、列表或 Null) */
+            data?: components["schemas"]["PageData_MenuItemRead_"] | null;
             /**
              * Message
              * @description 對開發者友善的除錯訊息
@@ -16679,6 +16964,32 @@ export interface components {
             code: string;
             /** @description 實際資料內容 (可能是物件、列表或 Null) */
             data?: components["schemas"]["LocationRead"] | null;
+            /**
+             * Message
+             * @description 對開發者友善的除錯訊息
+             * @default Success
+             * @example Success
+             * @example 找不到資源
+             */
+            message: string;
+            /**
+             * Result
+             * @description 執行結果狀態
+             * @default true
+             * @example true
+             */
+            result: boolean;
+        };
+        /** ResponseSchema[MenuItemRead] */
+        ResponseSchema_MenuItemRead_: {
+            /**
+             * Code
+             * @description 業務狀態碼 (例如: USER_NOT_FOUND)
+             * @default SUCCESS
+             */
+            code: string;
+            /** @description 實際資料內容 (可能是物件、列表或 Null) */
+            data?: components["schemas"]["MenuItemRead"] | null;
             /**
              * Message
              * @description 對開發者友善的除錯訊息
@@ -23947,6 +24258,522 @@ export interface operations {
             };
             /** @description 資源不存在 */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    list_menu_items_v1_admin_restaurant_menu_items__get: {
+        parameters: {
+            query?: {
+                keyword?: string | null;
+                is_active?: boolean | null;
+                page?: number;
+                per_page?: number;
+                sort_by?: "updated_at" | "name" | "price";
+                order?: "asc" | "desc";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageResponseSchema_MenuItemRead_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    create_menu_item_v1_admin_restaurant_menu_items__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MenuItemCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_MenuItemRead_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 名稱重複 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    get_menu_item_v1_admin_restaurant_menu_items__menu_item_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                menu_item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_MenuItemRead_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 找不到菜色 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    delete_menu_item_v1_admin_restaurant_menu_items__menu_item_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                menu_item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_bool_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 找不到菜色 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    update_menu_item_v1_admin_restaurant_menu_items__menu_item_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                menu_item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MenuItemUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_MenuItemRead_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 找不到菜色 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 名稱重複 */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

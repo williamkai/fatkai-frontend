@@ -17,6 +17,7 @@ import imageTransformRoutes from '@/features/image-transform/routes'
 import lifeCalculatorRoutes from '@/features/life-calculator/routes'
 import noteRoutes from '@/features/note/routes'
 import onboardingRoutes from '@/features/onboarding/routes'
+import { restaurantAdminRoutes } from '@/features/restaurant/routes'
 import userRoutes from '@/features/user/routes'
 import workoutLogRoutes from '@/features/workout-log/routes'
 import { SystemModuleCode } from '@/core/types'
@@ -40,6 +41,7 @@ const featureRoutes: Record<string, RouteRecordRaw[]> = {
   lifeCalculator: lifeCalculatorRoutes,
   note: noteRoutes,
   onboarding: onboardingRoutes,
+  restaurantAdmin: restaurantAdminRoutes,
   user: userRoutes,
   workoutLog: workoutLogRoutes,
 }

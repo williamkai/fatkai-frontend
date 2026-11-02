@@ -163,6 +163,15 @@ describe('application router integration', () => {
     expect(mocks.warning).not.toHaveBeenCalled()
   })
 
+  it('一般使用者進入餐廳菜單後臺時被角色守衛導回首頁（restaurant F2）', async () => {
+    setLoggedIn(UserRole.USER)
+
+    await router.push('/admin/restaurant/menu-items')
+
+    expect(router.currentRoute.value.path).toBe('/')
+    expect(mocks.error).toHaveBeenCalledWith('權限不足')
+  })
+
   it('一般使用者進入 Admin 時顯示角色錯誤並導回首頁', async () => {
     setLoggedIn(UserRole.USER)
 
