@@ -71,3 +71,11 @@ export interface MealSessionFormValue {
 export type MealSessionItemRead = Schemas['MealSessionItemRead']
 export type MealSessionItemCreate = Schemas['MealSessionItemCreate']
 export type MealSessionItemUpdate = Schemas['MealSessionItemUpdate']
+
+export type RestaurantSettingsRead = Schemas['RestaurantSettingsRead']
+export type RestaurantSettingsUpdate = Schemas['RestaurantSettingsUpdate']
+
+export type RestaurantSettingsField = Exclude<keyof RestaurantSettingsRead, 'updated_at'>
+
+/** 表單狀態：el-input-number 清空時會給 null／undefined，存檔前由 utils 檢查 */
+export type RestaurantSettingsFormValue = Record<RestaurantSettingsField, number | undefined>

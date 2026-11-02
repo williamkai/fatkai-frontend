@@ -69,6 +69,11 @@ describe('各 feature routes.ts 結構不變式', () => {
       beforeEnter: expect.any(Function),
     })
   })
+  it('餐廳設定註冊為獨立後臺頁面（K1）', () => {
+    expect(
+      restaurantAdminRoutes.find((route) => route.name === 'admin-restaurant-settings'),
+    ).toMatchObject({ path: 'restaurant/settings', meta: { title: '餐廳設定' } })
+  })
   it('路由名稱全域唯一，避免 router.push({ name }) 導到錯的頁面', () => {
     const names = entries.map(({ route }) => route.name).filter((name) => name !== undefined)
     expect(names.length).toBeGreaterThan(0)

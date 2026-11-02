@@ -26,4 +26,10 @@ export const restaurantAdminRoutes: RouteRecordRaw[] = [
         ? { name: 'admin-restaurant-sessions', replace: true }
         : true,
   },
+  {
+    path: 'restaurant/settings',
+    name: 'admin-restaurant-settings',
+    component: () => import('./views/AdminRestaurantSettingsView.vue'),
+    meta: { title: '餐廳設定' },
+  },
 ]

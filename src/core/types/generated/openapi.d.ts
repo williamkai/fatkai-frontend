@@ -1250,6 +1250,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/restaurant/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * [Admin] 查詢餐廳設定
+         * @description 讀取購物車保留時長、付款緩衝與每人上限；整間餐廳只有一組設定。
+         */
+        get: operations["get_restaurant_settings_v1_admin_restaurant_settings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * [Admin] 更新餐廳設定
+         * @description 部分修改餐廳設定，只改有帶的欄位，與現有值相同不算修改。修改只影響之後建立的購物車；已存在的購物車維持建立時算好的到期時間。
+         */
+        patch: operations["update_restaurant_settings_v1_admin_restaurant_settings_patch"];
+        trace?: never;
+    };
     "/v1/admin/roles/": {
         parameters: {
             query?: never;
@@ -17939,6 +17963,32 @@ export interface components {
              */
             result: boolean;
         };
+        /** ResponseSchema[RestaurantSettingsRead] */
+        ResponseSchema_RestaurantSettingsRead_: {
+            /**
+             * Code
+             * @description 業務狀態碼 (例如: USER_NOT_FOUND)
+             * @default SUCCESS
+             */
+            code: string;
+            /** @description 實際資料內容 (可能是物件、列表或 Null) */
+            data?: components["schemas"]["RestaurantSettingsRead"] | null;
+            /**
+             * Message
+             * @description 對開發者友善的除錯訊息
+             * @default Success
+             * @example Success
+             * @example 找不到資源
+             */
+            message: string;
+            /**
+             * Result
+             * @description 執行結果狀態
+             * @default true
+             * @example true
+             */
+            result: boolean;
+        };
         /** ResponseSchema[SyncStatusResponse] */
         ResponseSchema_SyncStatusResponse_: {
             /**
@@ -18823,6 +18873,64 @@ export interface components {
              * @example true
              */
             result: boolean;
+        };
+        /**
+         * RestaurantSettingsRead
+         * @description [回傳格式] 餐廳設定（後臺）
+         */
+        RestaurantSettingsRead: {
+            /**
+             * Cart Hold Minutes
+             * @description 購物車保留時長 (分鐘，5～60)；第一份餐點加入起算，整台車共用
+             */
+            cart_hold_minutes: number;
+            /**
+             * Max Active Carts Per User
+             * @description 每人同時有效的購物車數 (1～10)
+             */
+            max_active_carts_per_user: number;
+            /**
+             * Max Cart Quantity Per User
+             * @description 每人所有有效購物車的份數合計上限 (1～99)
+             */
+            max_cart_quantity_per_user: number;
+            /**
+             * Payment Grace Minutes
+             * @description 付款緩衝 (分鐘，1～15)；按「去付款」後延長的保留時間
+             */
+            payment_grace_minutes: number;
+            /**
+             * Updated At
+             * Format: date-time
+             * @description 最後更新時間 (UTC)
+             */
+            updated_at: string;
+        };
+        /**
+         * RestaurantSettingsUpdate
+         * @description [Admin 更新請求] 部分修改餐廳設定；欄位皆可省略、不可為 null，只影響之後建立的購物車。
+         */
+        RestaurantSettingsUpdate: {
+            /**
+             * Cart Hold Minutes
+             * @description 購物車保留時長 (分鐘，5～60)；第一份餐點加入起算，整台車共用
+             */
+            cart_hold_minutes?: number;
+            /**
+             * Max Active Carts Per User
+             * @description 每人同時有效的購物車數 (1～10)
+             */
+            max_active_carts_per_user?: number;
+            /**
+             * Max Cart Quantity Per User
+             * @description 每人所有有效購物車的份數合計上限 (1～99)
+             */
+            max_cart_quantity_per_user?: number;
+            /**
+             * Payment Grace Minutes
+             * @description 付款緩衝 (分鐘，1～15)；按「去付款」後延長的保留時間
+             */
+            payment_grace_minutes?: number;
         };
         /**
          * RoleName
@@ -26818,6 +26926,163 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    get_restaurant_settings_v1_admin_restaurant_settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_RestaurantSettingsRead_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    update_restaurant_settings_v1_admin_restaurant_settings_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestaurantSettingsUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_RestaurantSettingsRead_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };

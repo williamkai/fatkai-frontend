@@ -15,6 +15,8 @@ import type {
   MenuItemFileUpload,
   MenuItemQueryParams,
   MenuItemUpdate,
+  RestaurantSettingsRead,
+  RestaurantSettingsUpdate,
 } from '../types'
 
 const BASE = '/v1/admin/restaurant/menu-items'
@@ -75,4 +77,15 @@ export const adminMealSessionItemAPI = {
     request.patch<MealSessionItemRead>(`${SESSIONS_BASE}/${sessionId}/items/${itemId}`, data),
   remove: (sessionId: number, itemId: number): Promise<ApiResponse<boolean>> =>
     request.delete<boolean>(`${SESSIONS_BASE}/${sessionId}/items/${itemId}`),
+}
+
+/** 單一資源，路徑結尾不加斜線（fatkai-api#20 第 6 節） */
+const SETTINGS_PATH = '/v1/admin/restaurant/settings'
+
+export const adminRestaurantSettingsAPI = {
+  get: (): Promise<ApiResponse<RestaurantSettingsRead>> =>
+    request.get<RestaurantSettingsRead>(SETTINGS_PATH),
+  /** 只帶要改的欄位；與現有值相同時後端不更新 updated_at */
+  update: (data: RestaurantSettingsUpdate): Promise<ApiResponse<RestaurantSettingsRead>> =>
+    request.patch<RestaurantSettingsRead>(SETTINGS_PATH, data),
 }

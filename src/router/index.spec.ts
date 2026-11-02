@@ -79,6 +79,9 @@ vi.mock('@/features/restaurant/views/AdminMealSessionView.vue', () => ({
 vi.mock('@/features/restaurant/views/AdminMealSessionItemsView.vue', () => ({
   default: { template: '<main>餐次菜色</main>' },
 }))
+vi.mock('@/features/restaurant/views/AdminRestaurantSettingsView.vue', () => ({
+  default: { template: '<main>餐廳設定</main>' },
+}))
 vi.mock('@/features/onboarding/views/OnboardingIntroView.vue', () => ({
   default: { template: '<main>Onboarding</main>' },
 }))
@@ -173,7 +176,8 @@ describe('application router integration', () => {
     '/admin/restaurant/menu-items',
     '/admin/restaurant/sessions',
     '/admin/restaurant/sessions/18',
-  ])('一般使用者進入 %s 時被角色守衛導回首頁（restaurant F2、H2、J18）', async (path) => {
+    '/admin/restaurant/settings',
+  ])('一般使用者進入 %s 時被角色守衛導回首頁（restaurant F2、H2、J18、K11）', async (path) => {
     setLoggedIn(UserRole.USER)
 
     await router.push(path)
@@ -189,6 +193,17 @@ describe('application router integration', () => {
     expect(router.currentRoute.value.params.id).toBe('18')
     expect(router.currentRoute.value.meta).toMatchObject({
       title: '餐次菜色',
+      requiresAuth: true,
+      allowedRoles: [UserRole.ADMIN],
+    })
+  })
+
+  it('管理員可進入餐廳設定頁並繼承角色限制（K1）', async () => {
+    setLoggedIn(UserRole.ADMIN)
+    await router.push('/admin/restaurant/settings')
+    expect(router.currentRoute.value.name).toBe('admin-restaurant-settings')
+    expect(router.currentRoute.value.meta).toMatchObject({
+      title: '餐廳設定',
       requiresAuth: true,
       allowedRoles: [UserRole.ADMIN],
     })

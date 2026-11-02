@@ -27,6 +27,7 @@ const ADMIN_NAV_ITEMS: readonly { to: string; icon: string; label: string }[] = 
   { to: '/admin/exercises', icon: '🏋️‍♂️', label: '動作庫管理' },
   { to: '/admin/restaurant/menu-items', icon: '🍱', label: '餐廳菜單' },
   { to: '/admin/restaurant/sessions', icon: '🗓️', label: '訂購餐次' },
+  { to: '/admin/restaurant/settings', icon: '⚙️', label: '餐廳設定' },
   { to: '/admin/image-transform', icon: '🎨', label: '圖片轉換風格' },
   { to: '/admin/test-email', icon: '📮', label: '測試信件' },
 ]
