@@ -66,7 +66,7 @@ const ADMIN_NAV_ITEMS: readonly { to: string; icon: string; label: string }[] = 
 
       <nav
         aria-label="後台導覽"
-        class="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain p-4"
+        class="admin-nav-scroll min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain p-4"
       >
         <p class="px-3 py-2 text-[10px] font-bold text-zinc-500 uppercase tracking-widest">
           主要功能
@@ -141,3 +141,29 @@ const ADMIN_NAV_ITEMS: readonly { to: string; icon: string; label: string }[] = 
     </main>
   </div>
 </template>
+
+<style scoped>
+/* 深色側欄用細捲軸；平常幾乎隱形，滑過側欄才顯示，仍保留「還能往下捲」的提示 */
+.admin-nav-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+.admin-nav-scroll:hover,
+.admin-nav-scroll:focus-within {
+  scrollbar-color: rgb(113 113 122 / 0.6) transparent;
+}
+.admin-nav-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.admin-nav-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.admin-nav-scroll::-webkit-scrollbar-thumb {
+  border-radius: 9999px;
+  background-color: transparent;
+}
+.admin-nav-scroll:hover::-webkit-scrollbar-thumb,
+.admin-nav-scroll:focus-within::-webkit-scrollbar-thumb {
+  background-color: rgb(113 113 122 / 0.6);
+}
+</style>
