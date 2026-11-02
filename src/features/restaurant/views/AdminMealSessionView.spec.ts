@@ -18,8 +18,10 @@ const mocks = vi.hoisted(() => ({
   success: vi.fn(),
   error: vi.fn(),
   confirm: vi.fn(),
+  push: vi.fn(),
 }))
 vi.mock('../api', () => ({ adminMealSessionAPI: mocks }))
+vi.mock('vue-router', () => ({ useRouter: () => ({ push: mocks.push }) }))
 vi.mock('element-plus', () => ({
   ElMessage: { success: mocks.success, error: mocks.error },
   ElMessageBox: { confirm: mocks.confirm },
@@ -105,7 +107,7 @@ describe('AdminMealSessionView', () => {
     expect(wrapper.get('[data-column="收單截止"]').text()).toBe('2026-11-03 10:30')
     expect(wrapper.get('[data-column="取餐區間"]').text()).toBe('11:30～13:30')
     expect(wrapper.findComponent({ name: 'BasePagination' }).exists()).toBe(true)
-    expect(wrapper.get('[data-column="操作"]').text()).toBe('編輯發布刪除')
+    expect(wrapper.get('[data-column="操作"]').text()).toBe('菜色編輯發布刪除')
   })
 
   it('無資料顯示空狀態；載入失敗提供重試', async () => {
@@ -156,7 +158,7 @@ describe('AdminMealSessionView', () => {
       .trigger('click')
     await flushPromises()
     expect(wrapper.get('[data-column="狀態"]').text()).toBe('接單中')
-    expect(wrapper.get('[data-column="操作"]').text()).toBe('編輯收單取消')
+    expect(wrapper.get('[data-column="操作"]').text()).toBe('菜色編輯收單取消')
     mocks.close.mockResolvedValueOnce({ result: true, data: closed })
     mocks.list.mockResolvedValue(mealSessionPage([closed]))
     await wrapper
@@ -164,7 +166,7 @@ describe('AdminMealSessionView', () => {
       .find((button) => button.text() === '收單')!
       .trigger('click')
     await flushPromises()
-    expect(wrapper.get('[data-column="操作"]').text()).toBe('編輯重新開放取消')
+    expect(wrapper.get('[data-column="操作"]').text()).toBe('菜色編輯重新開放取消')
     mocks.list.mockResolvedValue(mealSessionPage([published]))
     await wrapper
       .findAll('button')
@@ -175,7 +177,7 @@ describe('AdminMealSessionView', () => {
     expect(mocks.close).toHaveBeenCalledExactlyOnceWith(18)
   })
 
-  it('截止已過的發布／重開停用並顯示提示；已取消灰色且無按鈕（H11、H14、H15）', async () => {
+  it('截止已過的發布／重開停用並顯示提示；已取消灰色且只保留菜色（H11、H14、H15、J1）', async () => {
     const past = '2026-11-01T02:30:00Z'
     mocks.list.mockResolvedValueOnce(
       mealSessionPage([
@@ -189,11 +191,17 @@ describe('AdminMealSessionView', () => {
     await flushPromises()
     expect(wrapper.get('[data-column="狀態"] [data-row="18"]').text()).toBe('草稿・已過截止')
     expect(wrapper.get('[data-column="狀態"] [data-row="20"]').text()).toBe('已截止')
-    expect(wrapper.get('[data-column="操作"] [data-row="20"]').text()).toBe('編輯取消')
+    expect(wrapper.get('[data-column="操作"] [data-row="20"]').text()).toBe('菜色編輯取消')
     const disabled = wrapper.findAll('[data-tooltip="請先延後收單截止"] button')
     expect(disabled).toHaveLength(2)
     expect(disabled.every((button) => button.attributes('disabled') !== undefined)).toBe(true)
-    expect(wrapper.get('[data-column="操作"] [data-row="21"]').findAll('button')).toHaveLength(0)
+    const cancelledActions = wrapper.get('[data-column="操作"] [data-row="21"]')
+    expect(cancelledActions.text()).toBe('菜色')
+    await cancelledActions.get('button').trigger('click')
+    expect(mocks.push).toHaveBeenCalledExactlyOnceWith({
+      name: 'admin-restaurant-session-items',
+      params: { id: 21 },
+    })
     expect(wrapper.get('[data-column="供餐日"] [data-row="21"] span').classes()).toContain(
       'text-gray-400',
     )

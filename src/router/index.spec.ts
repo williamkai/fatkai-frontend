@@ -73,6 +73,12 @@ vi.mock('@/features/food-library/views/FoodLibraryView.vue', () => ({
 vi.mock('@/features/admin/views/AdminUserView.vue', () => ({
   default: { template: '<main>Admin Users</main>' },
 }))
+vi.mock('@/features/restaurant/views/AdminMealSessionView.vue', () => ({
+  default: { template: '<main>訂購餐次</main>' },
+}))
+vi.mock('@/features/restaurant/views/AdminMealSessionItemsView.vue', () => ({
+  default: { template: '<main>餐次菜色</main>' },
+}))
 vi.mock('@/features/onboarding/views/OnboardingIntroView.vue', () => ({
   default: { template: '<main>Onboarding</main>' },
 }))
@@ -163,15 +169,37 @@ describe('application router integration', () => {
     expect(mocks.warning).not.toHaveBeenCalled()
   })
 
-  it.each(['/admin/restaurant/menu-items', '/admin/restaurant/sessions'])(
-    '一般使用者進入 %s 時被角色守衛導回首頁（restaurant F2、H2）',
-    async (path) => {
-      setLoggedIn(UserRole.USER)
+  it.each([
+    '/admin/restaurant/menu-items',
+    '/admin/restaurant/sessions',
+    '/admin/restaurant/sessions/18',
+  ])('一般使用者進入 %s 時被角色守衛導回首頁（restaurant F2、H2、J18）', async (path) => {
+    setLoggedIn(UserRole.USER)
 
-      await router.push(path)
+    await router.push(path)
 
-      expect(router.currentRoute.value.path).toBe('/')
-      expect(mocks.error).toHaveBeenCalledWith('權限不足')
+    expect(router.currentRoute.value.path).toBe('/')
+    expect(mocks.error).toHaveBeenCalledWith('權限不足')
+  })
+
+  it('管理員可直接進入餐次菜色頁並繼承角色限制（J1）', async () => {
+    setLoggedIn(UserRole.ADMIN)
+    await router.push('/admin/restaurant/sessions/18')
+    expect(router.currentRoute.value.name).toBe('admin-restaurant-session-items')
+    expect(router.currentRoute.value.params.id).toBe('18')
+    expect(router.currentRoute.value.meta).toMatchObject({
+      title: '餐次菜色',
+      requiresAuth: true,
+      allowedRoles: [UserRole.ADMIN],
+    })
+  })
+
+  it.each(['0', '-1', 'abc', '1.5', '9007199254740992'])(
+    '無效餐次 id %s 返回餐次列表',
+    async (id) => {
+      setLoggedIn(UserRole.ADMIN)
+      await router.push(`/admin/restaurant/sessions/${id}`)
+      expect(router.currentRoute.value.name).toBe('admin-restaurant-sessions')
     },
   )
 

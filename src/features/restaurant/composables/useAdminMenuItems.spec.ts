@@ -203,6 +203,21 @@ describe('useAdminMenuItems', () => {
     expect(mocks.success).toHaveBeenCalledWith('「雞腿便當」已停用')
   })
 
+  it('仍有訂購餐次使用的菜色：確認刪除後只顯示一則 409 並保留該列（J15）', async () => {
+    const api = await setup()
+    const message = '仍有訂購餐次使用此菜色，無法刪除；請改為停用'
+    mocks.remove.mockRejectedValueOnce(
+      new AppError({ status: 409, code: 'RES_CONFLICT', message, handled: true }),
+    )
+    mocks.error(message)
+    expect(await api.deleteItem(item)).toBe(false)
+    expect(mocks.confirm).toHaveBeenCalledTimes(1)
+    expect(mocks.remove).toHaveBeenCalledExactlyOnceWith(7)
+    expect(mocks.error).toHaveBeenCalledExactlyOnceWith(message)
+    expect(mocks.success).not.toHaveBeenCalled()
+    expect(api.menuItems.value).toEqual([item])
+  })
+
   it('刪除：確認後呼叫 DELETE、提示一次並重讀（F11）', async () => {
     const api = await setup()
     mocks.remove.mockResolvedValue({ result: true, data: true })

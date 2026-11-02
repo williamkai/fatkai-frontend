@@ -4,6 +4,9 @@ import type { ApiResponse, PaginatedData } from '@/core/types'
 
 import type {
   MealSessionCreate,
+  MealSessionItemCreate,
+  MealSessionItemRead,
+  MealSessionItemUpdate,
   MealSessionQueryParams,
   MealSessionRead,
   MealSessionUpdate,
@@ -54,4 +57,22 @@ export const adminMealSessionAPI = {
     request.post<MealSessionRead>(`${SESSIONS_BASE}/${id}/close`),
   cancel: (id: number): Promise<ApiResponse<MealSessionRead>> =>
     request.post<MealSessionRead>(`${SESSIONS_BASE}/${id}/cancel`),
+}
+
+export const adminMealSessionItemAPI = {
+  list: (sessionId: number): Promise<ApiResponse<MealSessionItemRead[]>> =>
+    request.get<MealSessionItemRead[]>(`${SESSIONS_BASE}/${sessionId}/items/`),
+  add: (
+    sessionId: number,
+    data: MealSessionItemCreate,
+  ): Promise<ApiResponse<MealSessionItemRead>> =>
+    request.post<MealSessionItemRead>(`${SESSIONS_BASE}/${sessionId}/items/`, data),
+  update: (
+    sessionId: number,
+    itemId: number,
+    data: MealSessionItemUpdate,
+  ): Promise<ApiResponse<MealSessionItemRead>> =>
+    request.patch<MealSessionItemRead>(`${SESSIONS_BASE}/${sessionId}/items/${itemId}`, data),
+  remove: (sessionId: number, itemId: number): Promise<ApiResponse<boolean>> =>
+    request.delete<boolean>(`${SESSIONS_BASE}/${sessionId}/items/${itemId}`),
 }

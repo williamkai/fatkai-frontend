@@ -27,6 +27,7 @@ const {
   openEdit,
   handleSubmit,
 } = useAdminMealSessionPage()
+const router = useRouter()
 
 const weekday = (ymd: string): string =>
   new Intl.DateTimeFormat('zh-TW', { weekday: 'short', timeZone: 'Asia/Taipei' }).format(
@@ -112,8 +113,15 @@ const weekday = (ymd: string): string =>
             }}</span></template
           >
         </el-table-column>
-        <el-table-column label="操作" min-width="265" align="right">
+        <el-table-column label="操作" min-width="325" align="right">
           <template #default="{ row }">
+            <el-button
+              size="small"
+              @click="
+                router.push({ name: 'admin-restaurant-session-items', params: { id: row.id } })
+              "
+              >菜色</el-button
+            >
             <el-button
               v-if="row.actions.edit"
               size="small"

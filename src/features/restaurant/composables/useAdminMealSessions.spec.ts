@@ -68,6 +68,18 @@ afterEach(() => {
 })
 
 describe('useAdminMealSessions', () => {
+  it('列表發布沒有開放菜色的餐次：只有一則後端訊息並重讀（J10）', async () => {
+    const api = await setup()
+    const message = '至少要有一道開放新增的菜色才能發布'
+    mocks.publish.mockRejectedValueOnce(
+      new AppError({ status: 409, handled: true, code: 'RES_CONFLICT', message }),
+    )
+    mocks.error(message)
+    expect(await api.publishSession(mealSession)).toBe('failed')
+    expect(mocks.error).toHaveBeenCalledExactlyOnceWith(message)
+    expect(mocks.list).toHaveBeenCalledTimes(2)
+    expect(api.sessions.value[0]?.status).toBe('draft')
+  })
   it('移除空日期與全部篩選；保留有效值', () => {
     expect(
       toMealSessionListParams({

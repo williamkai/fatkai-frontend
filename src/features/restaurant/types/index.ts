@@ -67,3 +67,7 @@ export interface MealSessionFormValue {
   pickup_start_time: string
   pickup_end_time: string
 }
+
+export type MealSessionItemRead = Schemas['MealSessionItemRead']
+export type MealSessionItemCreate = Schemas['MealSessionItemCreate']
+export type MealSessionItemUpdate = Schemas['MealSessionItemUpdate']
