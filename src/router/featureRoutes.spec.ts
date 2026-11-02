@@ -55,6 +55,11 @@ const entries = Object.entries(featureRoutes).flatMap(([feature, routes]) =>
 )
 
 describe('各 feature routes.ts 結構不變式', () => {
+  it('訂購餐次註冊於後臺餐廳路由（H1）', () => {
+    expect(
+      restaurantAdminRoutes.find((route) => route.name === 'admin-restaurant-sessions'),
+    ).toMatchObject({ path: 'restaurant/sessions', meta: { title: '訂購餐次' } })
+  })
   it('路由名稱全域唯一，避免 router.push({ name }) 導到錯的頁面', () => {
     const names = entries.map(({ route }) => route.name).filter((name) => name !== undefined)
     expect(names.length).toBeGreaterThan(0)

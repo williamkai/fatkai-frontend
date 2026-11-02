@@ -37,3 +37,33 @@ export interface MenuItemFormValue {
   sodium: number
   is_active: boolean
 }
+
+export type MealType = Schemas['MealType']
+export type MealSessionStatus = Schemas['MealSessionStatus']
+export type MealSessionCreate = Schemas['MealSessionCreate']
+export type MealSessionUpdate = Schemas['MealSessionUpdate']
+export type MealSessionRead = Schemas['MealSessionRead']
+
+type MealSessionListQuery = NonNullable<
+  operations['list_meal_sessions_v1_admin_restaurant_sessions__get']['parameters']['query']
+>
+
+/** 日期篩選以 undefined 表示「不限」，其餘沿用產生的查詢參數型別 */
+export interface MealSessionQueryParams {
+  page?: number
+  per_page?: number
+  start_date?: string
+  end_date?: string
+  status?: MealSessionListQuery['status']
+  meal_type?: MealSessionListQuery['meal_type']
+  order?: MealSessionListQuery['order']
+}
+
+export interface MealSessionFormValue {
+  service_date: string
+  meal_type: MealType
+  cutoff_date: string
+  cutoff_time: string
+  pickup_start_time: string
+  pickup_end_time: string
+}

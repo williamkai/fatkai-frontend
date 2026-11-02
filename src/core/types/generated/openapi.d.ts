@@ -1076,6 +1076,131 @@ export interface paths {
         patch: operations["patch_menu_item_image_v1_admin_restaurant_menu_items__menu_item_id__image_patch"];
         trace?: never;
     };
+    "/v1/admin/restaurant/sessions/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * [Admin] 查詢訂購餐次
+         * @description 分頁列出訂購餐次（含已取消，不含已刪除）。`start_date`、`end_date` 依供餐日篩選且包含邊界，
+         *     可再依 `status`、`meal_type` 篩選。供餐日、取餐開始、`id` 都依 `order` 同方向排序，預設遞減。
+         *     日期範圍為 2000-01-01～2100-12-31；結束日不可早於開始日。
+         *     `is_accepting_orders` 於讀取時計算：已發布且現在早於餐次收單截止。
+         */
+        get: operations["list_meal_sessions_v1_admin_restaurant_sessions__get"];
+        put?: never;
+        /**
+         * [Admin] 建立訂購餐次
+         * @description 新增一個供餐日與餐別的訂購餐次，一律為草稿，不能指定狀態。
+         *     三個時間必須含時區；收單截止須晚於現在且不晚於取餐開始，取餐結束須晚於開始，
+         *     取餐開始與結束須在供餐日當天（台北時間），不支援跨午夜。收單截止可在供餐日前。
+         *     同日同餐別只允許一筆未刪除且未取消的訂購餐次；已刪除或已取消者不占位。
+         */
+        post: operations["create_meal_session_v1_admin_restaurant_sessions__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/restaurant/sessions/{meal_session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * [Admin] 取得單一訂購餐次
+         * @description 取得未刪除的訂購餐次，包含已取消者。時間一律回傳 UTC（Z 結尾）；
+         *     截止已過仍維持原狀態，但 `is_accepting_orders` 為 false。
+         */
+        get: operations["get_meal_session_v1_admin_restaurant_sessions__meal_session_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * [Admin] 刪除訂購餐次草稿
+         * @description 只允許軟刪除草稿；已發布過者請改為取消。成功回傳 true，之後列表與單筆查詢看不到，供餐日與餐別可再使用。
+         */
+        delete: operations["delete_meal_session_v1_admin_restaurant_sessions__meal_session_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * [Admin] 更新訂購餐次
+         * @description 部分修改，所有欄位可省略但不可為 null；以既有值合併送入欄位後檢查時間規則。
+         *     草稿可修改全部欄位；已發布、已收單只能改三個時間；已取消者不能修改。
+         *     與既有值相同的欄位不算修改。只有收單截止確實變動時才要求晚於現在，
+         *     所以截止已過仍可調整取餐時間。變更供餐日或餐別時須符合占位限制。
+         */
+        patch: operations["update_meal_session_v1_admin_restaurant_sessions__meal_session_id__patch"];
+        trace?: never;
+    };
+    "/v1/admin/restaurant/sessions/{meal_session_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * [Admin] 取消訂購餐次
+         * @description 無 request body。只有已發布或已收單者可取消為 cancelled，之後不能修改。
+         *     取消後仍可查詢，但不占同日同餐別，可建立新的草稿。草稿請直接刪除。
+         */
+        post: operations["cancel_meal_session_v1_admin_restaurant_sessions__meal_session_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/restaurant/sessions/{meal_session_id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * [Admin] 提前收單
+         * @description 無 request body。只有已發布且現在早於餐次收單截止者可收單，轉成 closed 並停止接單。
+         *     截止後本來就已停止接單，拒絕再改為 closed，避免影響截止前付款但回呼晚到的 Order。
+         */
+        post: operations["close_meal_session_v1_admin_restaurant_sessions__meal_session_id__close_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/restaurant/sessions/{meal_session_id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * [Admin] 發布或重新開放訂購餐次
+         * @description 無 request body。草稿或已收單者可發布為 published，但現在必須早於餐次收單截止。
+         *     已收單者透過相同動作重新開放；截止已過時須先延後收單截止。
+         */
+        post: operations["publish_meal_session_v1_admin_restaurant_sessions__meal_session_id__publish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/roles/": {
         parameters: {
             query?: never;
@@ -11846,6 +11971,134 @@ export interface components {
             total_calories: number;
         };
         /**
+         * MealSessionCreate
+         * @description [Admin 建立請求] 新增訂購餐次；一律從草稿開始，不能指定狀態。
+         */
+        MealSessionCreate: {
+            /** @description 餐別 (breakfast=早餐, lunch=午餐, dinner=晚餐, snack=點心) */
+            meal_type: components["schemas"]["MealType"];
+            /**
+             * Order Cutoff At
+             * Format: date-time
+             * @description 餐次收單截止 (最晚付款完成時間)；須含時區，不晚於取餐開始，有變動時須晚於現在
+             */
+            order_cutoff_at: string;
+            /**
+             * Pickup End At
+             * Format: date-time
+             * @description 可取餐區間結束；須含時區，晚於取餐開始，台北時間須在供餐日當天
+             */
+            pickup_end_at: string;
+            /**
+             * Pickup Start At
+             * Format: date-time
+             * @description 可取餐區間開始；須含時區，台北時間須在供餐日當天
+             */
+            pickup_start_at: string;
+            /**
+             * Service Date
+             * Format: date
+             * @description 供餐日 (台北曆日，格式 YYYY-MM-DD)
+             */
+            service_date: string;
+        };
+        /**
+         * MealSessionRead
+         * @description [回傳格式] 訂購餐次（後臺）
+         */
+        MealSessionRead: {
+            /**
+             * Created At
+             * Format: date-time
+             * @description 建立時間 (UTC)
+             */
+            created_at: string;
+            /**
+             * Id
+             * @description 訂購餐次 ID
+             */
+            id: number;
+            /**
+             * Is Accepting Orders
+             * @description 接單中：status 為 published 且現在早於收單截止 (讀取當下推導)
+             */
+            is_accepting_orders: boolean;
+            /** @description 餐別 (breakfast=早餐, lunch=午餐, dinner=晚餐, snack=點心) */
+            meal_type: components["schemas"]["MealType"];
+            /**
+             * Order Cutoff At
+             * Format: date-time
+             * @description 餐次收單截止 (UTC)
+             */
+            order_cutoff_at: string;
+            /**
+             * Pickup End At
+             * Format: date-time
+             * @description 可取餐區間結束 (UTC)
+             */
+            pickup_end_at: string;
+            /**
+             * Pickup Start At
+             * Format: date-time
+             * @description 可取餐區間開始 (UTC)
+             */
+            pickup_start_at: string;
+            /**
+             * Service Date
+             * Format: date
+             * @description 供餐日 (台北曆日)
+             */
+            service_date: string;
+            /** @description 狀態 (draft=草稿, published=已發布, closed=已收單, cancelled=已取消) */
+            status: components["schemas"]["MealSessionStatus"];
+            /**
+             * Updated At
+             * Format: date-time
+             * @description 最後更新時間 (UTC)
+             */
+            updated_at: string;
+        };
+        /**
+         * MealSessionStatus
+         * @description 訂購餐次狀態 (對應 restaurant_meal_sessions.status)；「接單中」不存狀態，讀取時以收單截止推導。
+         *
+         *     轉換規則見 issue #18 第 3 節：draft → published ⇄ closed，published／closed → cancelled。
+         * @enum {string}
+         */
+        MealSessionStatus: "draft" | "published" | "closed" | "cancelled";
+        /**
+         * MealSessionUpdate
+         * @description [Admin 更新請求] 部分修改訂購餐次；欄位皆不可為 null。發布後只能改三個時間，已取消的不能修改。
+         */
+        MealSessionUpdate: {
+            /** @description 餐別 (breakfast=早餐, lunch=午餐, dinner=晚餐, snack=點心)；只有草稿能改 */
+            meal_type?: components["schemas"]["MealType"];
+            /**
+             * Order Cutoff At
+             * Format: date-time
+             * @description 餐次收單截止 (最晚付款完成時間)；須含時區，不晚於取餐開始，有變動時須晚於現在
+             */
+            order_cutoff_at?: string;
+            /**
+             * Pickup End At
+             * Format: date-time
+             * @description 可取餐區間結束；須含時區，晚於取餐開始，台北時間須在供餐日當天
+             */
+            pickup_end_at?: string;
+            /**
+             * Pickup Start At
+             * Format: date-time
+             * @description 可取餐區間開始；須含時區，台北時間須在供餐日當天
+             */
+            pickup_start_at?: string;
+            /**
+             * Service Date
+             * Format: date
+             * @description 供餐日 (台北曆日)；只有草稿能改
+             */
+            service_date?: string;
+        };
+        /**
          * MealType
          * @description 餐別 (對應 diet_logs.meal_type)
          *     前後端統一用字串，DB 存字串，不需要任何轉換層。
@@ -13812,6 +14065,38 @@ export interface components {
              */
             total_pages: number;
         };
+        /** PageData[MealSessionRead] */
+        PageData_MealSessionRead_: {
+            /**
+             * Items
+             * @description 該頁的資料列表
+             */
+            items: components["schemas"]["MealSessionRead"][];
+            /**
+             * Page
+             * @description 當前頁碼
+             * @example 1
+             */
+            page: number;
+            /**
+             * Per Page
+             * @description 每頁顯示筆數
+             * @example 20
+             */
+            per_page: number;
+            /**
+             * Total
+             * @description 符合條件的總筆數
+             * @example 100
+             */
+            total: number;
+            /**
+             * Total Pages
+             * @description 總頁數
+             * @example 5
+             */
+            total_pages: number;
+        };
         /** PageData[MenuItemRead] */
         PageData_MenuItemRead_: {
             /**
@@ -14998,6 +15283,32 @@ export interface components {
             code: string;
             /** @description 實際資料內容 (可能是物件、列表或 Null) */
             data?: components["schemas"]["PageData_LocationRead_"] | null;
+            /**
+             * Message
+             * @description 對開發者友善的除錯訊息
+             * @default Success
+             * @example Success
+             * @example 找不到資源
+             */
+            message: string;
+            /**
+             * Result
+             * @description 執行結果狀態
+             * @default true
+             * @example true
+             */
+            result: boolean;
+        };
+        /** PageResponseSchema[MealSessionRead] */
+        PageResponseSchema_MealSessionRead_: {
+            /**
+             * Code
+             * @description 業務狀態碼 (例如: USER_NOT_FOUND)
+             * @default SUCCESS
+             */
+            code: string;
+            /** @description 實際資料內容 (可能是物件、列表或 Null) */
+            data?: components["schemas"]["PageData_MealSessionRead_"] | null;
             /**
              * Message
              * @description 對開發者友善的除錯訊息
@@ -17004,6 +17315,32 @@ export interface components {
             code: string;
             /** @description 實際資料內容 (可能是物件、列表或 Null) */
             data?: components["schemas"]["LocationRead"] | null;
+            /**
+             * Message
+             * @description 對開發者友善的除錯訊息
+             * @default Success
+             * @example Success
+             * @example 找不到資源
+             */
+            message: string;
+            /**
+             * Result
+             * @description 執行結果狀態
+             * @default true
+             * @example true
+             */
+            result: boolean;
+        };
+        /** ResponseSchema[MealSessionRead] */
+        ResponseSchema_MealSessionRead_: {
+            /**
+             * Code
+             * @description 業務狀態碼 (例如: USER_NOT_FOUND)
+             * @default SUCCESS
+             */
+            code: string;
+            /** @description 實際資料內容 (可能是物件、列表或 Null) */
+            data?: components["schemas"]["MealSessionRead"] | null;
             /**
              * Message
              * @description 對開發者友善的除錯訊息
@@ -24984,6 +25321,880 @@ export interface operations {
                      *       "result": false
                      *     }
                      */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    list_meal_sessions_v1_admin_restaurant_sessions__get: {
+        parameters: {
+            query?: {
+                start_date?: string | null;
+                end_date?: string | null;
+                status?: components["schemas"]["MealSessionStatus"] | null;
+                meal_type?: components["schemas"]["MealType"] | null;
+                page?: number;
+                per_page?: number;
+                order?: "asc" | "desc";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageResponseSchema_MealSessionRead_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    create_meal_session_v1_admin_restaurant_sessions__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MealSessionCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_MealSessionRead_"];
+                };
+            };
+            /** @description 時間不符合規則 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 同日同餐別已占位 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    get_meal_session_v1_admin_restaurant_sessions__meal_session_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meal_session_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_MealSessionRead_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 找不到訂購餐次 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    delete_meal_session_v1_admin_restaurant_sessions__meal_session_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meal_session_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_bool_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 找不到訂購餐次 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 狀態不允許刪除 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    update_meal_session_v1_admin_restaurant_sessions__meal_session_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meal_session_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MealSessionUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_MealSessionRead_"];
+                };
+            };
+            /** @description 時間不符合規則 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 找不到訂購餐次 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 狀態不允許修改或同日同餐別已占位 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    cancel_meal_session_v1_admin_restaurant_sessions__meal_session_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meal_session_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_MealSessionRead_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 找不到訂購餐次 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 狀態不允許取消 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    close_meal_session_v1_admin_restaurant_sessions__meal_session_id__close_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meal_session_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_MealSessionRead_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 找不到訂購餐次 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 狀態或截止時間不允許收單 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    publish_meal_session_v1_admin_restaurant_sessions__meal_session_id__publish_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meal_session_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_MealSessionRead_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 找不到訂購餐次 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 狀態或截止時間不允許發布 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };

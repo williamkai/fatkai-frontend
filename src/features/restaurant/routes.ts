@@ -8,4 +8,10 @@ export const restaurantAdminRoutes: RouteRecordRaw[] = [
     component: () => import('./views/AdminMenuItemView.vue'),
     meta: { title: '餐廳菜單' },
   },
+  {
+    path: 'restaurant/sessions',
+    name: 'admin-restaurant-sessions',
+    component: () => import('./views/AdminMealSessionView.vue'),
+    meta: { title: '訂購餐次' },
+  },
 ]

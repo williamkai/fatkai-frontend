@@ -3,6 +3,10 @@ import request from '@/core/http/request'
 import type { ApiResponse, PaginatedData } from '@/core/types'
 
 import type {
+  MealSessionCreate,
+  MealSessionQueryParams,
+  MealSessionRead,
+  MealSessionUpdate,
   MenuItem,
   MenuItemCreate,
   MenuItemFileUpload,
@@ -29,4 +33,25 @@ export const adminMenuItemAPI = {
   },
   /** 軟刪除；餐次備料量 slice 起，仍被餐次使用時回 409 */
   delete: (id: number) => request.delete<boolean>(`${BASE}/${id}`),
+}
+
+const SESSIONS_BASE = '/v1/admin/restaurant/sessions'
+
+export const adminMealSessionAPI = {
+  list: (params: MealSessionQueryParams): Promise<ApiResponse<PaginatedData<MealSessionRead>>> =>
+    request.get<PaginatedData<MealSessionRead>>(`${SESSIONS_BASE}/`, { params }),
+  getById: (id: number): Promise<ApiResponse<MealSessionRead>> =>
+    request.get<MealSessionRead>(`${SESSIONS_BASE}/${id}`),
+  create: (data: MealSessionCreate): Promise<ApiResponse<MealSessionRead>> =>
+    request.post<MealSessionRead>(`${SESSIONS_BASE}/`, data),
+  update: (id: number, data: MealSessionUpdate): Promise<ApiResponse<MealSessionRead>> =>
+    request.patch<MealSessionRead>(`${SESSIONS_BASE}/${id}`, data),
+  delete: (id: number): Promise<ApiResponse<boolean>> =>
+    request.delete<boolean>(`${SESSIONS_BASE}/${id}`),
+  publish: (id: number): Promise<ApiResponse<MealSessionRead>> =>
+    request.post<MealSessionRead>(`${SESSIONS_BASE}/${id}/publish`),
+  close: (id: number): Promise<ApiResponse<MealSessionRead>> =>
+    request.post<MealSessionRead>(`${SESSIONS_BASE}/${id}/close`),
+  cancel: (id: number): Promise<ApiResponse<MealSessionRead>> =>
+    request.post<MealSessionRead>(`${SESSIONS_BASE}/${id}/cancel`),
 }
