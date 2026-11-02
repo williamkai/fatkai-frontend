@@ -140,6 +140,8 @@ const weekday = (ymd: string): string =>
         <el-table-column label="份數" min-width="180">
           <template #default="{ row }">
             <span v-if="isReadOnly">{{ row.capacity }}</span>
+            <!-- 只綁 change：它涵蓋打字後失焦／Enter，以及＋／－按鈕（按鈕改值時輸入框不會失焦）。
+                 不要再綁 blur 或 Enter，否則同一次改值會送兩次，第二次會被擋下並把份數改回舊值。 -->
             <el-input-number
               v-else
               v-model="capacityDrafts[row.id]"
@@ -149,8 +151,7 @@ const weekday = (ymd: string): string =>
               :precision="0"
               :disabled="isSubmitting || isLoading || loadError"
               :aria-label="`${row.menu_item.name} 的備料份數`"
-              @blur="updateCapacity(row)"
-              @keydown.enter.prevent="updateCapacity(row)"
+              @change="updateCapacity(row)"
             />
           </template>
         </el-table-column>

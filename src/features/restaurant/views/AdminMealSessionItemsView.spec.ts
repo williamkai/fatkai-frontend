@@ -82,9 +82,9 @@ function mountView(): ReturnType<typeof mount> {
         ElInputNumber: {
           name: 'ElInputNumber',
           props: ['modelValue', 'min', 'max', 'step', 'precision', 'disabled'],
-          emits: ['update:modelValue', 'blur'],
+          emits: ['update:modelValue', 'change', 'blur'],
           template:
-            '<input type="number" :value="modelValue" :min="min" :disabled="disabled" @input="$emit(\'update:modelValue\', Number($event.target.value))" @blur="$emit(\'blur\')" />',
+            '<input type="number" :value="modelValue" :min="min" :disabled="disabled" @input="$emit(\'update:modelValue\', Number($event.target.value))" @change="$emit(\'change\', Number($event.target.value))" @blur="$emit(\'blur\')" />',
         },
         ElSwitch: {
           props: ['modelValue', 'disabled'],
@@ -145,22 +145,30 @@ describe('AdminMealSessionItemsView', () => {
     expect(mocks.success).toHaveBeenCalledTimes(1)
   })
 
-  it('失焦與 Enter 提交份數；未變更不送請求（J6）', async () => {
+  it('份數在輸入框提交值時送出（失焦、Enter、＋／－）；未變更不送請求（J6）', async () => {
     const wrapper = mountView()
     await flushPromises()
     const input = wrapper.get('input[type="number"]')
+    await input.trigger('change')
     await input.trigger('blur')
     expect(mocks.update).not.toHaveBeenCalled()
+    // 打字後失焦或按 Enter：瀏覽器先發原生 change，之後的 blur／Enter 不可再送一次。
     mocks.update.mockResolvedValueOnce({ result: true, data: { ...mealSessionItem, capacity: 40 } })
     await input.setValue(40)
+    await input.trigger('blur')
     await input.trigger('keydown', { key: 'Enter' })
     await flushPromises()
     expect(mocks.update).toHaveBeenCalledExactlyOnceWith(18, 31, { capacity: 40 })
-    mocks.update.mockResolvedValueOnce({ result: true, data: { ...mealSessionItem, capacity: 50 } })
-    await input.setValue(50)
-    await input.trigger('blur')
+    // ＋／－ 按鈕：輸入框沒有取得焦點，el-input-number 只發 update:modelValue 與 change。
+    mocks.update.mockResolvedValueOnce({ result: true, data: { ...mealSessionItem, capacity: 41 } })
+    const inputNumber = wrapper.getComponent({ name: 'ElInputNumber' })
+    inputNumber.vm.$emit('update:modelValue', 41)
+    inputNumber.vm.$emit('change', 41, 40)
     await flushPromises()
-    expect(mocks.update).toHaveBeenLastCalledWith(18, 31, { capacity: 50 })
+    expect(mocks.update).toHaveBeenCalledTimes(2)
+    expect(mocks.update).toHaveBeenLastCalledWith(18, 31, { capacity: 41 })
+    expect(inputNumber.props('modelValue')).toBe(41)
+    expect(mocks.success).toHaveBeenCalledTimes(2)
   })
 
   it('停止新增顯示標籤，恢復後可發布為接單中（J7、J9、J11）', async () => {
