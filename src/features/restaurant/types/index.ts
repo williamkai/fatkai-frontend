@@ -6,6 +6,7 @@ type Schemas = components['schemas']
 export type MenuItem = Schemas['MenuItemRead']
 export type MenuItemCreate = Schemas['MenuItemCreate']
 export type MenuItemUpdate = Schemas['MenuItemUpdate']
+export type MenuItemFileUpload = Schemas['FileUploadResponse']
 
 type MenuItemListQuery = NonNullable<
   operations['list_menu_items_v1_admin_restaurant_menu_items__get']['parameters']['query']

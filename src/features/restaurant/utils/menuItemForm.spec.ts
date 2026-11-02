@@ -7,6 +7,7 @@ const item: MenuItem = {
   id: 7,
   name: '雞腿便當',
   description: '附三樣配菜',
+  image_url: null,
   price: 120,
   calories: 750.5,
   protein: 35.25,

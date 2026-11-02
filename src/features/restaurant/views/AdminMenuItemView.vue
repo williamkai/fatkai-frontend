@@ -1,57 +1,31 @@
 <script setup lang="ts">
 import { formatUtcIsoToTpeDateTime } from '@/core/utils/date'
+import { resolveApiUrl } from '@/core/utils/url'
 
-import { useAdminMenuItems } from '../composables/useAdminMenuItems'
+import AdminMenuItemImageUploadButton from '../components/AdminMenuItemImageUploadButton.vue'
+import { useAdminMenuItemPage } from '../composables/useAdminMenuItemPage'
 import { MENU_ITEM_PAGE_SIZE } from '../constants/menuItemInput'
-import type { MenuItem, MenuItemFormValue } from '../types'
-import { menuItemToForm, toMenuItemCreate, toMenuItemUpdate } from '../utils/menuItemForm'
 
 const {
   isLoading,
   loadError,
   isSubmitting,
+  isUploading,
   menuItems,
   total,
   queryParams,
   fetchData,
   handleSearch,
   changePage,
-  createItem,
-  updateItem,
+  uploadImage,
   toggleActive,
   deleteItem,
-} = useAdminMenuItems()
-
-const showDialog = ref(false)
-const editingItem = ref<MenuItem | null>(null)
-const editData = computed<MenuItemFormValue | null>(() =>
-  editingItem.value ? menuItemToForm(editingItem.value) : null,
-)
-
-const openCreate = (): void => {
-  editingItem.value = null
-  showDialog.value = true
-}
-
-const openEdit = (item: MenuItem): void => {
-  editingItem.value = item
-  showDialog.value = true
-}
-
-const handleSubmit = async (form: MenuItemFormValue): Promise<void> => {
-  const original = editingItem.value
-  if (original) {
-    const patch = toMenuItemUpdate(original, form)
-    if (Object.keys(patch).length === 0) {
-      showDialog.value = false
-      return
-    }
-    // not_found：菜色已在別處刪除（已提示並重讀），編輯畫面已無意義，一併關閉
-    if ((await updateItem(original.id, patch)) !== 'failed') showDialog.value = false
-    return
-  }
-  if (await createItem(toMenuItemCreate(form))) showDialog.value = false
-}
+  showDialog,
+  editData,
+  openCreate,
+  openEdit,
+  handleSubmit,
+} = useAdminMenuItemPage()
 
 const formatNumber = (value: number, digits: number): string => value.toFixed(digits)
 </script>
@@ -84,9 +58,33 @@ const formatNumber = (value: number, digits: number): string => value.toFixed(di
     <div
       class="relative min-h-60 overflow-hidden rounded-2xl border border-gray-100 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900"
     >
-      <BaseLoading :active="isLoading || isSubmitting" text="處理中..." theme="orange" />
+      <BaseLoading
+        :active="isLoading || isSubmitting || isUploading"
+        :text="isUploading ? '上傳菜色圖片中...' : '處理中...'"
+        theme="orange"
+      />
 
       <el-table v-if="menuItems.length > 0" :data="menuItems" row-key="id" style="width: 100%">
+        <el-table-column label="圖片" width="90" align="center">
+          <template #default="{ row }">
+            <el-image
+              v-if="row.image_url"
+              :src="resolveApiUrl(row.image_url)"
+              :preview-src-list="[resolveApiUrl(row.image_url)]"
+              :alt="`${row.name} 的代表圖片`"
+              preview-teleported
+              fit="cover"
+              class="h-11 w-11 rounded-xl"
+            />
+            <div
+              v-else
+              class="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-gray-100 text-lg dark:bg-zinc-800"
+              aria-hidden="true"
+            >
+              🍱
+            </div>
+          </template>
+        </el-table-column>
         <el-table-column label="名稱" min-width="160">
           <template #default="{ row }">
             <div class="font-medium">{{ row.name }}</div>
@@ -126,8 +124,13 @@ const formatNumber = (value: number, digits: number): string => value.toFixed(di
         <el-table-column label="更新時間" width="150">
           <template #default="{ row }">{{ formatUtcIsoToTpeDateTime(row.updated_at) }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="140" align="right">
+        <el-table-column label="操作" width="240" align="right">
           <template #default="{ row }">
+            <AdminMenuItemImageUploadButton
+              :has-image="!!row.image_url"
+              :name="row.name"
+              @select="(file: File) => uploadImage(row.id, file)"
+            />
             <el-button size="small" @click="openEdit(row)">編輯</el-button>
             <el-button size="small" type="danger" plain @click="deleteItem(row)">刪除</el-button>
           </template>
@@ -154,7 +157,7 @@ const formatNumber = (value: number, digits: number): string => value.toFixed(di
     <AdminMenuItemFormDialog
       v-model="showDialog"
       :edit-data="editData"
-      :loading="isSubmitting"
+      :loading="isSubmitting || isUploading"
       @submit="handleSubmit"
     />
   </div>

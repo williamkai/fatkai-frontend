@@ -1,9 +1,11 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h, ref, type PropType } from 'vue'
 import Schema, { type Rules, type ValidateError } from 'async-validator'
-import { afterEach, describe, expect, it } from 'vitest'
-import { ElInput, ElInputNumber, ElSwitch } from 'element-plus'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ElInput, ElInputNumber, ElMessage, ElSwitch } from 'element-plus'
+import { MAX_IMAGE_SIZE_BYTES } from '@/core/utils/imageUpload'
 import type { MenuItemFormValue } from '../types'
+import { emptyMenuItemForm } from '../utils/menuItemForm'
 import AdminMenuItemFormDialog from './AdminMenuItemFormDialog.vue'
 
 const DialogStub = defineComponent({
@@ -60,6 +62,18 @@ const FormStub = defineComponent({
   },
 })
 
+const ImagePickStub = defineComponent({
+  name: 'BaseImagePickField',
+  props: {
+    modelValue: { type: Object as PropType<File | null>, default: null },
+    disabled: Boolean,
+  },
+  emits: ['select', 'update:modelValue'],
+  setup() {
+    return () => h('div')
+  },
+})
+
 function mountDialog(editData: MenuItemFormValue | null = null): ReturnType<typeof mount> {
   return mount(AdminMenuItemFormDialog, {
     props: { modelValue: true, editData },
@@ -69,6 +83,7 @@ function mountDialog(editData: MenuItemFormValue | null = null): ReturnType<type
         BaseFormDialog: DialogStub,
         ElForm: FormStub,
         ElFormItem: { template: '<label><slot /></label>' },
+        BaseImagePickField: ImagePickStub,
       },
     },
   })
@@ -87,13 +102,15 @@ const valid: MenuItemFormValue = {
 }
 
 enableAutoUnmount(afterEach)
+beforeEach(() => vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({ close: vi.fn() })))
+afterEach(() => vi.restoreAllMocks())
 
 describe('AdminMenuItemFormDialog', () => {
   it('合法內容送出時 emit submit（F5）', async () => {
     const wrapper = mountDialog(valid)
     await wrapper.find('[data-test="confirm"]').trigger('click')
     await flushPromises()
-    expect(wrapper.emitted('submit')?.[0]).toEqual([valid])
+    expect(wrapper.emitted('submit')?.[0]).toEqual([valid, null])
   })
 
   it.each([
@@ -119,7 +136,7 @@ describe('AdminMenuItemFormDialog', () => {
     await flushPromises()
     await wrapper.find('[data-test="confirm"]').trigger('click')
     await flushPromises()
-    expect(wrapper.emitted('submit')?.[0]).toEqual([{ ...valid, ...expected }])
+    expect(wrapper.emitted('submit')?.[0]).toEqual([{ ...valid, ...expected }, null])
   })
 
   it('新增模式標題與按鈕文字', () => {
@@ -135,5 +152,88 @@ describe('AdminMenuItemFormDialog', () => {
       .map((input) => input.props('precision'))
     // 價格、熱量、蛋白質、脂肪、碳水、鈉
     expect(precisions).toEqual([0, 1, 2, 2, 2, 0])
+  })
+
+  it('只有新增模式顯示選圖欄，合法圖片隨表單一起送出（G8）', async () => {
+    const wrapper = mountDialog()
+    const picker = wrapper.getComponent(ImagePickStub)
+    const file = new File(['image'], 'menu.png', { type: 'image/png' })
+    picker.vm.$emit('select', file)
+    await wrapper.get('input').setValue('雞腿便當')
+    await wrapper.find('[data-test="confirm"]').trigger('click')
+    await flushPromises()
+
+    expect(picker.props('modelValue')).toBe(file)
+    expect(wrapper.emitted('submit')?.[0]).toEqual([
+      { ...emptyMenuItemForm(), name: '雞腿便當' },
+      file,
+    ])
+    expect(ElMessage.warning).not.toHaveBeenCalled()
+    expect(mountDialog(valid).findComponent(ImagePickStub).exists()).toBe(false)
+  })
+
+  it.each([
+    ['非圖片', () => new File(['text'], 'menu.txt', { type: 'text/plain' })],
+    [
+      '超過 10 MB',
+      () => new File([new Uint8Array(MAX_IMAGE_SIZE_BYTES + 1)], 'menu.png', { type: 'image/png' }),
+    ],
+  ])('%s：只提示一次，保留原本選取的圖（G4）', async (_label, makeFile) => {
+    const wrapper = mountDialog()
+    const picker = wrapper.getComponent(ImagePickStub)
+    const original = new File(['image'], 'old.png', { type: 'image/png' })
+    picker.vm.$emit('select', original)
+    picker.vm.$emit('select', makeFile())
+    await flushPromises()
+
+    expect(ElMessage.warning).toHaveBeenCalledTimes(1)
+    expect(picker.props('modelValue')).toBe(original)
+    expect(wrapper.emitted('submit')).toBeUndefined()
+  })
+
+  it('關閉後重新開啟會清空圖片，未選圖送出 null（G10）', async () => {
+    const wrapper = mountDialog()
+    wrapper
+      .getComponent(ImagePickStub)
+      .vm.$emit('select', new File(['image'], 'menu.png', { type: 'image/png' }))
+    await wrapper.setProps({ modelValue: false })
+    await wrapper.setProps({ modelValue: true })
+
+    expect(wrapper.getComponent(ImagePickStub).props('modelValue')).toBeNull()
+    await wrapper.get('input').setValue('雞腿便當')
+    await wrapper.find('[data-test="confirm"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.emitted('submit')?.[0]?.[1]).toBeNull()
+  })
+
+  it('移除待附圖片後送出 null（G10）', async () => {
+    const wrapper = mountDialog()
+    const picker = wrapper.getComponent(ImagePickStub)
+    picker.vm.$emit('select', new File(['image'], 'menu.png', { type: 'image/png' }))
+    picker.vm.$emit('update:modelValue', null)
+    await wrapper.get('input').setValue('雞腿便當')
+    await wrapper.find('[data-test="confirm"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.emitted('submit')?.[0]?.[1]).toBeNull()
+  })
+
+  it('切換為編輯不顯示選圖，也不夾帶新增時選取的檔案', async () => {
+    const wrapper = mountDialog()
+    wrapper
+      .getComponent(ImagePickStub)
+      .vm.$emit('select', new File(['image'], 'menu.png', { type: 'image/png' }))
+    await wrapper.setProps({ editData: valid })
+    expect(wrapper.findComponent(ImagePickStub).exists()).toBe(false)
+    await wrapper.find('[data-test="confirm"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.emitted('submit')?.[0]).toEqual([valid, null])
+  })
+
+  it('送出中停用選圖與確認，防止重複送出', async () => {
+    const wrapper = mountDialog()
+    await wrapper.setProps({ loading: true })
+    expect(wrapper.getComponent(ImagePickStub).props('disabled')).toBe(true)
+    await wrapper.find('[data-test="confirm"]').trigger('click')
+    expect(wrapper.emitted('submit')).toBeUndefined()
   })
 })

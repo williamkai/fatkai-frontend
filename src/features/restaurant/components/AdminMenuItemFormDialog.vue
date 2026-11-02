@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import type { FormInstance, FormItemRule, FormRules } from 'element-plus'
 
+import { validateImageUpload } from '@/core/utils/imageUpload'
+
 import { MENU_ITEM_INPUT } from '../constants/menuItemInput'
 import type { MenuItemFormValue } from '../types'
 import { emptyMenuItemForm } from '../utils/menuItemForm'
@@ -17,16 +19,28 @@ const props = withDefaults(
 
 const emit = defineEmits<{
   (e: 'update:modelValue', val: boolean): void
-  (e: 'submit', data: MenuItemFormValue): void
+  (e: 'submit', data: MenuItemFormValue, imageFile: File | null): void
 }>()
 
 const isEdit = computed<boolean>(() => props.editData !== null)
 const formRef = ref<FormInstance>()
 const form = reactive<MenuItemFormValue>(emptyMenuItemForm())
+const imageFile = ref<File | null>(null)
+
+/** 表單層級的同步驗證；無效檔案不取代原先選取的圖片。 */
+const handleImageSelect = (file: File): void => {
+  const validationError = validateImageUpload(file)
+  if (validationError) {
+    ElMessage.warning(validationError)
+    return
+  }
+  imageFile.value = file
+}
 
 watch(
   () => [props.modelValue, props.editData] as const,
   ([open]) => {
+    imageFile.value = null
     if (open) Object.assign(form, props.editData ?? emptyMenuItemForm())
   },
   { immediate: true },
@@ -88,7 +102,7 @@ const nutritionFields = [
 const handleSubmit = async (): Promise<void> => {
   if (props.loading || !formRef.value) return
   await formRef.value.validate((valid) => {
-    if (valid) emit('submit', { ...form })
+    if (valid) emit('submit', { ...form }, isEdit.value ? null : imageFile.value)
   })
 }
 </script>
@@ -111,6 +125,9 @@ const handleSubmit = async (): Promise<void> => {
           show-word-limit
           placeholder="例如：雞腿便當"
         />
+      </el-form-item>
+      <el-form-item v-if="!isEdit" label="代表圖片（選填）">
+        <BaseImagePickField v-model="imageFile" :disabled="loading" @select="handleImageSelect" />
       </el-form-item>
       <el-form-item label="說明" prop="description">
         <el-input

@@ -153,7 +153,7 @@ export interface paths {
          *     `PageResponseSchema`：`data.items` 為當頁檔案；`data.total` 依篩選條件為對應總筆數。
          *
          *     ## 欄位說明
-         *     - `is_bound = true`：被筆記附件表、食物、運動項目、約會地點圖片或圖片轉換 Job（來源／結果圖）引用
+         *     - `is_bound = true`：被筆記附件表、食物、運動項目、約會地點圖片、圖片轉換 Job（來源／結果圖）或餐廳菜色引用
          *     - `is_bound = false`：未被任何內容引用
          *     - `purpose = library`：素材庫永久資產，即使 `is_bound = false` 也不會被孤兒清除
          *     - `purpose = attachment`：一般附件，未被引用即為孤兒
@@ -183,7 +183,7 @@ export interface paths {
          *     Admin 一次刪除系統內所有 User 中，建立時間已**嚴格超過 24 小時**的未使用孤兒圖片（磁碟 + 資料庫）。
          *
          *     孤兒定義：`purpose = attachment` 且未被 `note_file_attachments`、食物 `image_file_id`、運動 `image_file_id`、
-         *     約會地點 `image_file_id`、圖片轉換 Job（來源／結果圖）任一引用。
+         *     約會地點 `image_file_id`、圖片轉換 Job（來源／結果圖）、餐廳菜色 `image_file_id` 任一引用（包含已軟刪除的菜色）。
          *
          *     `purpose = library` 的素材庫資產本來就不綁定任何內容，一律排除在清除範圍外。
          *
@@ -1047,6 +1047,33 @@ export interface paths {
          *     修改價格或營養素不影響既有 Order（結帳時快照）。停用後不可再加入訂購餐次，已加入者不受影響。
          */
         patch: operations["update_menu_item_v1_admin_restaurant_menu_items__menu_item_id__patch"];
+        trace?: never;
+    };
+    "/v1/admin/restaurant/menu-items/{menu_item_id}/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * [Admin] 設定菜色代表圖片
+         * @description 以 multipart/form-data 的必填 `file` 上傳 Menu Item 代表圖片。支援 JPG／PNG／GIF／WebP，單檔最大 10 MB，
+         *     依檔案內容判斷格式；內容須與宣告的格式一致。超過 50 MB 的請求會被 nginx 以 413 擋下（非 JSON）。
+         *
+         *     首次上傳建立新的檔案記錄；替換時保留 FileResource ID、產生新網址，成功後才刪除舊檔。
+         *     兩者都更新菜色的 `updated_at`，預設排序下會移至列表最前面；同一道菜的上傳依序處理。
+         *     停用中的菜色可上傳，已刪除的回 404。上傳失敗保留原圖且不留下新檔案。
+         *     不提供移除圖片、素材庫選圖或外部網址；圖片不屬於 Order Item 快照，替換不影響既有訂單。
+         *     已軟刪除的菜色圖片仍算使用中，不列為孤兒，也不能單獨刪除。
+         */
+        patch: operations["patch_menu_item_image_v1_admin_restaurant_menu_items__menu_item_id__image_patch"];
         trace?: never;
     };
     "/v1/admin/roles/": {
@@ -6272,6 +6299,14 @@ export interface components {
              */
             file: string;
         };
+        /** Body_patch_menu_item_image_v1_admin_restaurant_menu_items__menu_item_id__image_patch */
+        Body_patch_menu_item_image_v1_admin_restaurant_menu_items__menu_item_id__image_patch: {
+            /**
+             * File
+             * @description 要上傳的圖片檔案（最大 10 MB）
+             */
+            file: string;
+        };
         /** Body_upload_image_v1_files_upload_post */
         Body_upload_image_v1_files_upload_post: {
             /**
@@ -8298,7 +8333,7 @@ export interface components {
             id: number;
             /**
              * Is Bound
-             * @description 是否被 note 附件表、food、exercise、約會地點圖片或圖片轉換 Job（來源／結果）引用（非孤兒）
+             * @description 是否被 note 附件表、food、exercise、約會地點圖片、圖片轉換 Job（來源／結果）或餐廳菜色引用（非孤兒）
              */
             is_bound: boolean;
             /** @description 用途：attachment=一般附件、library=素材庫永久資產 */
@@ -11909,6 +11944,11 @@ export interface components {
              * @description Menu Item ID
              */
             id: number;
+            /**
+             * Image Url
+             * @description 代表圖片公開網址 (相對路徑)；沒有圖片時為 null
+             */
+            image_url: string | null;
             /**
              * Is Active
              * @description 是否啟用
@@ -24823,6 +24863,127 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    patch_menu_item_image_v1_admin_restaurant_menu_items__menu_item_id__image_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                menu_item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_patch_menu_item_image_v1_admin_restaurant_menu_items__menu_item_id__image_patch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_FileUploadResponse_"];
+                };
+            };
+            /** @description 圖片或檔案名稱不符合規則 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 找不到菜色 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 檔案儲存服務暫時無法使用 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "SYS_FILE_STORAGE_UNAVAILABLE",
+                     *       "message": "檔案儲存服務暫時無法使用，請稍後再試",
+                     *       "result": false
+                     *     }
+                     */
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
