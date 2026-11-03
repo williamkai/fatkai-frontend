@@ -159,54 +159,6 @@ user's backend preferences.
 
 Avoid: last-used settings (nothing is remembered automatically).
 
-### Restaurant Ordering
-
-Mirrors the backend `fatkai-api` `CONTEXT.md` section "Restaurant Ordering" (canonical; reuse these
-names and do not invent synonyms). First version only: the logged-in User orders and pays for
-themselves, pickup only.
-
-**Menu Item**
-
-餐廳自己定義並販售的一道餐點；每份價格（整數元）與營養素（熱量、蛋白質、脂肪、碳水、鈉）由餐廳自行核算保存，不由 Food Item 換算。停用只擋之後加入訂購餐次。
-
-Avoid: Food Item、食材組成。
-
-**訂購餐次**
-
-餐廳在指定日期提供的一餐（如某日午餐）；顧客依此選菜單、看可用份數，也是自動 Diet Log 餐別的來源。
-
-Avoid: Delivery Slot、精確取餐時間。
-
-**餐次備料量**
-
-某訂購餐次某道菜的可售份數；午餐與晚餐分開計量。可用量 = 備料量 − 已售 − 有效 Reservation。
-
-**餐次收單截止／可取餐區間**
-
-收單截止是該餐次最晚付款完成時間；可取餐區間是公布給顧客的自取時間範圍。兩者不同。
-
-**Reservation**
-
-加入購物車成功即暫時占住份數，移除或到期時釋放；不代表已付款。整台購物車共用一個倒數，增刪不重設。
-
-Avoid: 已售份數。
-
-**Order／Payment／Refund**
-
-Order 是同一日期、同一訂購餐次的一次結帳；Payment 是一次金流付款嘗試，一張 Order 可有多筆，只有一筆使 Order 成立；Refund 對應一筆 Payment，第一版只有整單全額。
-
-Avoid: Transaction（那是 Finance 的資金異動）、購物車（指 Order 時）。
-
-**Fulfillment Status**
-
-已付款 Order 的出餐進度 `preparing → ready → completed`，與付款／退款狀態分開。
-
-**無法供餐取消**
-
-餐廳因意外無法供應已付款餐點時，單方面取消受影響的 Order 並全額退款。
-
-Avoid: 顧客取消。
-
 ### Offline & Local Storage
 
 **Cloud-Synced Module**

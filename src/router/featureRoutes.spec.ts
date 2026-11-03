@@ -17,7 +17,6 @@ import imageTransformRoutes from '@/features/image-transform/routes'
 import lifeCalculatorRoutes from '@/features/life-calculator/routes'
 import noteRoutes from '@/features/note/routes'
 import onboardingRoutes from '@/features/onboarding/routes'
-import { restaurantAdminRoutes } from '@/features/restaurant/routes'
 import userRoutes from '@/features/user/routes'
 import workoutLogRoutes from '@/features/workout-log/routes'
 import { SystemModuleCode } from '@/core/types'
@@ -41,7 +40,6 @@ const featureRoutes: Record<string, RouteRecordRaw[]> = {
   lifeCalculator: lifeCalculatorRoutes,
   note: noteRoutes,
   onboarding: onboardingRoutes,
-  restaurantAdmin: restaurantAdminRoutes,
   user: userRoutes,
   workoutLog: workoutLogRoutes,
 }
@@ -55,25 +53,6 @@ const entries = Object.entries(featureRoutes).flatMap(([feature, routes]) =>
 )
 
 describe('各 feature routes.ts 結構不變式', () => {
-  it('訂購餐次註冊於後臺餐廳路由（H1）', () => {
-    expect(
-      restaurantAdminRoutes.find((route) => route.name === 'admin-restaurant-sessions'),
-    ).toMatchObject({ path: 'restaurant/sessions', meta: { title: '訂購餐次' } })
-  })
-  it('餐次菜色註冊為獨立後臺頁面（J1）', () => {
-    expect(
-      restaurantAdminRoutes.find((route) => route.name === 'admin-restaurant-session-items'),
-    ).toMatchObject({
-      path: 'restaurant/sessions/:id',
-      meta: { title: '餐次菜色' },
-      beforeEnter: expect.any(Function),
-    })
-  })
-  it('餐廳設定註冊為獨立後臺頁面（K1）', () => {
-    expect(
-      restaurantAdminRoutes.find((route) => route.name === 'admin-restaurant-settings'),
-    ).toMatchObject({ path: 'restaurant/settings', meta: { title: '餐廳設定' } })
-  })
   it('路由名稱全域唯一，避免 router.push({ name }) 導到錯的頁面', () => {
     const names = entries.map(({ route }) => route.name).filter((name) => name !== undefined)
     expect(names.length).toBeGreaterThan(0)

@@ -33,7 +33,6 @@ import noteRoutes from '@/features/note/routes'
 import userprofileRoutes from '@/features/user/routes'
 import workoutLogRoutes from '@/features/workout-log/routes'
 import financeRoutes from '@/features/finance/routes'
-import { restaurantAdminRoutes, restaurantRoutes } from '@/features/restaurant/routes'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -78,7 +77,6 @@ const router = createRouter({
         ...lifeCalculatorRoutes,
         ...dateInviteRoutes,
         ...imageTransformRoutes,
-        ...restaurantRoutes,
       ],
     },
     {
@@ -89,7 +87,7 @@ const router = createRouter({
         requiresAuth: true,
         allowedRoles: [UserRole.ADMIN],
       },
-      children: [...adminRoutes, ...restaurantAdminRoutes],
+      children: [...adminRoutes],
     },
     ...loginRoutes,
     ...onboardingRoutes,

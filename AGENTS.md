@@ -33,7 +33,6 @@ Never duplicate shared rules in an adapter. Update `AGENTS.md` or the canonical 
 | Code review SOP                                                                                                                                        | `docs/agent-playbooks/review-process.md`                                                               |
 | Deep code review skill                                                                                                                                 | `.agents/skills/deep-code-review/SKILL.md`                                                             |
 | Multi-agent orchestration via Herdr | `.agents/skills/herdr-orchestrator/SKILL.md` |
-| Cross-repo spec-driven development with the backend brain (canonical copy lives in the backend repo) | `../fatkai-api/docs/agent-playbooks/cross-repo-sdd.md` |
 | Task modes (`/feature`, `/api`, `/debug`, `/doc`, `/deep-review`)                                                                                      | `docs/agent-playbooks/task-modes.md`                                                                   |
 | Pre-merge check                                                                                                                                        | `npm run type-check` (`vue-tsc --build`, same as production build)                                     |
 

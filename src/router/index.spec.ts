@@ -73,24 +73,6 @@ vi.mock('@/features/food-library/views/FoodLibraryView.vue', () => ({
 vi.mock('@/features/admin/views/AdminUserView.vue', () => ({
   default: { template: '<main>Admin Users</main>' },
 }))
-vi.mock('@/features/restaurant/views/AdminMealSessionView.vue', () => ({
-  default: { template: '<main>訂購餐次</main>' },
-}))
-vi.mock('@/features/restaurant/views/AdminMealSessionItemsView.vue', () => ({
-  default: { template: '<main>餐次菜色</main>' },
-}))
-vi.mock('@/features/restaurant/views/AdminRestaurantSettingsView.vue', () => ({
-  default: { template: '<main>餐廳設定</main>' },
-}))
-vi.mock('@/features/restaurant/views/RestaurantSessionListView.vue', () => ({
-  default: { template: '<main>餐廳點餐</main>' },
-}))
-vi.mock('@/features/restaurant/views/RestaurantSessionMenuView.vue', () => ({
-  default: { template: '<main>餐次菜單</main>' },
-}))
-vi.mock('@/features/restaurant/views/RestaurantCartsView.vue', () => ({
-  default: { template: '<main>我的購物車</main>' },
-}))
 vi.mock('@/features/onboarding/views/OnboardingIntroView.vue', () => ({
   default: { template: '<main>Onboarding</main>' },
 }))
@@ -160,36 +142,6 @@ describe('application router integration', () => {
     expect(router.currentRoute.value.meta.title).toBe('登入頁面')
   })
 
-  it.each(['/restaurant', '/restaurant/sessions/1', '/restaurant/carts'])(
-    '訪客進入 %s 時導向登入並提示（L2）',
-    async (path) => {
-      await router.push(path)
-      expect(router.currentRoute.value.path).toBe('/login')
-      expect(mocks.warning).toHaveBeenCalledExactlyOnceWith('請先登入')
-    },
-  )
-
-  it.each([
-    ['/restaurant', 'restaurant-sessions'],
-    ['/restaurant/sessions/1', 'restaurant-session-menu'],
-    ['/restaurant/carts', 'restaurant-carts'],
-  ])('沒有模組的一般帳號可以進入 %s（L1）', async (path, name) => {
-    setLoggedIn()
-    await router.push(path)
-    expect(router.currentRoute.value.name).toBe(name)
-    expect(mocks.alert).not.toHaveBeenCalled()
-    expect(mocks.error).not.toHaveBeenCalled()
-  })
-
-  it.each(['abc', '0', '-1', '2147483648', '1.5'])(
-    '顧客菜單無效 ID %s 導回列表（L10）',
-    async (id) => {
-      setLoggedIn()
-      await router.push(`/restaurant/sessions/${id}`)
-      expect(router.currentRoute.value.name).toBe('restaurant-sessions')
-    },
-  )
-
   it('登入使用者進入 guest route 時無提示導回首頁', async () => {
     setLoggedIn()
 
@@ -210,52 +162,6 @@ describe('application router integration', () => {
     expect(router.currentRoute.value.meta.title).toBe('歡迎使用')
     expect(mocks.warning).not.toHaveBeenCalled()
   })
-
-  it.each([
-    '/admin/restaurant/menu-items',
-    '/admin/restaurant/sessions',
-    '/admin/restaurant/sessions/18',
-    '/admin/restaurant/settings',
-  ])('一般使用者進入 %s 時被角色守衛導回首頁（restaurant F2、H2、J18、K11）', async (path) => {
-    setLoggedIn(UserRole.USER)
-
-    await router.push(path)
-
-    expect(router.currentRoute.value.path).toBe('/')
-    expect(mocks.error).toHaveBeenCalledWith('權限不足')
-  })
-
-  it('管理員可直接進入餐次菜色頁並繼承角色限制（J1）', async () => {
-    setLoggedIn(UserRole.ADMIN)
-    await router.push('/admin/restaurant/sessions/18')
-    expect(router.currentRoute.value.name).toBe('admin-restaurant-session-items')
-    expect(router.currentRoute.value.params.id).toBe('18')
-    expect(router.currentRoute.value.meta).toMatchObject({
-      title: '餐次菜色',
-      requiresAuth: true,
-      allowedRoles: [UserRole.ADMIN],
-    })
-  })
-
-  it('管理員可進入餐廳設定頁並繼承角色限制（K1）', async () => {
-    setLoggedIn(UserRole.ADMIN)
-    await router.push('/admin/restaurant/settings')
-    expect(router.currentRoute.value.name).toBe('admin-restaurant-settings')
-    expect(router.currentRoute.value.meta).toMatchObject({
-      title: '餐廳設定',
-      requiresAuth: true,
-      allowedRoles: [UserRole.ADMIN],
-    })
-  })
-
-  it.each(['0', '-1', 'abc', '1.5', '9007199254740992'])(
-    '無效餐次 id %s 返回餐次列表',
-    async (id) => {
-      setLoggedIn(UserRole.ADMIN)
-      await router.push(`/admin/restaurant/sessions/${id}`)
-      expect(router.currentRoute.value.name).toBe('admin-restaurant-sessions')
-    },
-  )
 
   it('一般使用者進入 Admin 時顯示角色錯誤並導回首頁', async () => {
     setLoggedIn(UserRole.USER)
