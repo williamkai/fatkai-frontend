@@ -88,6 +88,9 @@ vi.mock('@/features/restaurant/views/RestaurantSessionListView.vue', () => ({
 vi.mock('@/features/restaurant/views/RestaurantSessionMenuView.vue', () => ({
   default: { template: '<main>餐次菜單</main>' },
 }))
+vi.mock('@/features/restaurant/views/RestaurantCartsView.vue', () => ({
+  default: { template: '<main>我的購物車</main>' },
+}))
 vi.mock('@/features/onboarding/views/OnboardingIntroView.vue', () => ({
   default: { template: '<main>Onboarding</main>' },
 }))
@@ -157,7 +160,7 @@ describe('application router integration', () => {
     expect(router.currentRoute.value.meta.title).toBe('登入頁面')
   })
 
-  it.each(['/restaurant', '/restaurant/sessions/1'])(
+  it.each(['/restaurant', '/restaurant/sessions/1', '/restaurant/carts'])(
     '訪客進入 %s 時導向登入並提示（L2）',
     async (path) => {
       await router.push(path)
@@ -169,6 +172,7 @@ describe('application router integration', () => {
   it.each([
     ['/restaurant', 'restaurant-sessions'],
     ['/restaurant/sessions/1', 'restaurant-session-menu'],
+    ['/restaurant/carts', 'restaurant-carts'],
   ])('沒有模組的一般帳號可以進入 %s（L1）', async (path, name) => {
     setLoggedIn()
     await router.push(path)

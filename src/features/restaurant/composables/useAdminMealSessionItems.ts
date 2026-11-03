@@ -295,11 +295,15 @@ export function useAdminMealSessionItems(): UseAdminMealSessionItemsReturn {
       '訂購餐次已取消',
       '取消訂購餐次失敗',
       () =>
-        ElMessageBox.confirm('取消後不能再修改，同一天同一餐可以另建新的。', '取消訂購餐次', {
-          type: 'warning',
-          confirmButtonText: '確定取消',
-          cancelButtonText: '返回',
-        }),
+        ElMessageBox.confirm(
+          '取消後不能再修改，同一天同一餐可以另建新的。顧客在這一餐的購物車會一併結束。',
+          '取消訂購餐次',
+          {
+            type: 'warning',
+            confirmButtonText: '確定取消',
+            cancelButtonText: '返回',
+          },
+        ),
     )
   }
 

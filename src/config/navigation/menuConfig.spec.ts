@@ -21,10 +21,14 @@ describe('menuItemRegistry', () => {
     const mobile = build(bottomTabGroups)
     expect(desktop.find((group) => group.name === '餐廳')?.children).toMatchObject([
       { name: '餐廳點餐', path: '/restaurant' },
+      { name: '我的購物車', path: '/restaurant/carts' },
     ])
     expect(mobile).toHaveLength(4)
     expect(mobile.find((group) => group.name === '更多')?.children).toEqual(
-      expect.arrayContaining([expect.objectContaining({ name: '餐廳點餐', path: '/restaurant' })]),
+      expect.arrayContaining([
+        expect.objectContaining({ name: '餐廳點餐', path: '/restaurant' }),
+        expect.objectContaining({ name: '我的購物車', path: '/restaurant/carts' }),
+      ]),
     )
   })
 })

@@ -140,7 +140,7 @@ describe('AdminMealSessionItemsView', () => {
     expect(wrapper.get('[data-column="名稱"]').text()).toBe('香煎雞腿')
     expect(wrapper.get('[data-column="價格"]').text()).toBe('120 元')
     expect(wrapper.getComponent({ name: 'ElInputNumber' }).props('modelValue')).toBe(30)
-    expect(wrapper.get('[data-column="已售"]').text()).toBe('已售 0 份')
+    expect(wrapper.get('[data-column="已售／保留"]').text()).toBe('已售 0／保留 0 份')
     expect(wrapper.get('[role="switch"]').attributes('aria-checked')).toBe('true')
     expect(mocks.success).toHaveBeenCalledTimes(1)
   })
@@ -252,7 +252,7 @@ describe('AdminMealSessionItemsView', () => {
   })
 
   it('已售份數限制下限，已售不可移除；未售移除前確認（J8）', async () => {
-    const sold = { ...mealSessionItem, sold_qty: 5 }
+    const sold = { ...mealSessionItem, sold_qty: 2, reserved_qty: 3 }
     mocks.list.mockResolvedValueOnce({ result: true, data: [sold, { ...mealSessionItem, id: 32 }] })
     const wrapper = mountView()
     await flushPromises()
@@ -262,9 +262,11 @@ describe('AdminMealSessionItemsView', () => {
       precision: 0,
       step: 1,
     })
-    expect(wrapper.get('[data-column="已售"] [data-row="31"]').text()).toBe('已售 5 份')
+    expect(wrapper.get('[data-column="已售／保留"] [data-row="31"]').text()).toBe(
+      '已售 2／保留 3 份',
+    )
     expect(wrapper.get('[data-column="操作"] [data-row="31"]').text()).toBe(
-      '已有人購買，請改為停止新增',
+      '已有人購買或保留，請改為停止新增',
     )
     expect(wrapper.get('[data-column="操作"] [data-row="31"]').find('button').exists()).toBe(false)
     mocks.remove.mockResolvedValueOnce({ result: true, data: true })

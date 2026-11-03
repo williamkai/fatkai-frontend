@@ -5,6 +5,12 @@ import { parseMealSessionId } from './utils/mealSessionItems'
 
 export const restaurantRoutes: RouteRecordRaw[] = [
   {
+    path: 'restaurant/carts',
+    name: 'restaurant-carts',
+    component: () => import('./views/RestaurantCartsView.vue'),
+    meta: { title: '我的購物車', requiresAuth: true },
+  },
+  {
     path: 'restaurant',
     name: 'restaurant-sessions',
     component: () => import('./views/RestaurantSessionListView.vue'),

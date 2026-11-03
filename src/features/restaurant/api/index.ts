@@ -3,6 +3,8 @@ import request from '@/core/http/request'
 import type { ApiResponse, PaginatedData } from '@/core/types'
 
 import type {
+  CartItemQuantityUpdate,
+  CartRead,
   CustomerMealSessionMenuRead,
   CustomerMealSessionQueryParams,
   CustomerMealSessionRead,
@@ -18,6 +20,7 @@ import type {
   MenuItemFileUpload,
   MenuItemQueryParams,
   MenuItemUpdate,
+  MyCartsRead,
   RestaurantSettingsRead,
   RestaurantSettingsUpdate,
 } from '../types'
@@ -103,4 +106,22 @@ export const restaurantSessionAPI = {
     request.get<PaginatedData<CustomerMealSessionRead>>(`${CUSTOMER_SESSIONS_BASE}/`, { params }),
   getMenu: (id: number): Promise<ApiResponse<CustomerMealSessionMenuRead>> =>
     request.get<CustomerMealSessionMenuRead>(`${CUSTOMER_SESSIONS_BASE}/${id}`),
+}
+
+/** 購物車一律以登入者查詢，路徑沒有購物車 id；購物車結束或沒有購物車時 data 為 null（fatkai-api#22 第 6 節） */
+export const restaurantCartAPI = {
+  /** 設成這個數量（0 = 移除），不是加上 */
+  setItemQuantity: (
+    sessionId: number,
+    mealSessionItemId: number,
+    data: CartItemQuantityUpdate,
+  ): Promise<ApiResponse<CartRead | null>> =>
+    request.put<CartRead | null>(
+      `${CUSTOMER_SESSIONS_BASE}/${sessionId}/cart/items/${mealSessionItemId}`,
+      data,
+    ),
+  getSessionCart: (sessionId: number): Promise<ApiResponse<CartRead | null>> =>
+    request.get<CartRead | null>(`${CUSTOMER_SESSIONS_BASE}/${sessionId}/cart`),
+  listMine: (): Promise<ApiResponse<MyCartsRead>> =>
+    request.get<MyCartsRead>('/v1/restaurant/carts'),
 }

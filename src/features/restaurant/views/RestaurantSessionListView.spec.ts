@@ -2,12 +2,22 @@ import { mount, RouterLinkStub } from '@vue/test-utils'
 import { reactive, ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { customerDinner, customerSession } from '../test/customerMenuFixtures'
+import { oneCart } from '../test/cartFixtures'
 import type { UseRestaurantSessionsReturn } from '../composables/useRestaurantSessions'
 import RestaurantSessionListView from './RestaurantSessionListView.vue'
 
-const mocks = vi.hoisted(() => ({ useSessions: vi.fn(), fetchData: vi.fn(), changePage: vi.fn() }))
+const mocks = vi.hoisted(() => ({
+  useSessions: vi.fn(),
+  useCarts: vi.fn(),
+  fetchData: vi.fn(),
+  changePage: vi.fn(),
+}))
 vi.mock('../composables/useRestaurantSessions', () => ({
   useRestaurantSessions: mocks.useSessions,
+}))
+vi.mock('../composables/useMyCarts', () => ({ useMyCarts: mocks.useCarts }))
+vi.mock('../composables/useNowTicker', () => ({
+  useNowTicker: () => ({ now: ref(Date.parse('2026-11-04T02:00:00Z')) }),
 }))
 
 function createState(): UseRestaurantSessionsReturn {
@@ -47,9 +57,16 @@ beforeEach(() => {
   vi.clearAllMocks()
   data = createState()
   mocks.useSessions.mockReturnValue(data)
+  mocks.useCarts.mockReturnValue({ data: ref(null), loadError: ref(false) })
 })
 
 describe('RestaurantSessionListView', () => {
+  it('只在有購物車的餐次顯示標示（M16）', () => {
+    mocks.useCarts.mockReturnValue({ data: ref(oneCart), loadError: ref(false) })
+    const links = mountView().findAllComponents(RouterLinkStub)
+    expect(links[0]!.text()).toContain('購物車 2 份．剩 20:00')
+    expect(links[1]!.text()).not.toContain('購物車')
+  })
   it('依後端順序顯示餐次並連至各自菜單（L3、L5）', () => {
     const wrapper = mountView()
     const links = wrapper.findAllComponents(RouterLinkStub)

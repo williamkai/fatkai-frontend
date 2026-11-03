@@ -215,7 +215,7 @@ describe('useAdminMealSessions', () => {
     mocks.list.mockResolvedValue(mealSessionPage([{ ...mealSession, status: 'cancelled' }]))
     await api.cancelSession({ ...mealSession, status: 'closed' })
     expect(mocks.confirm).toHaveBeenCalledWith(
-      '取消後不能再修改，同一天同一餐可以另建新的。',
+      '取消後不能再修改，同一天同一餐可以另建新的。顧客在這一餐的購物車會一併結束。',
       '取消訂購餐次',
       expect.any(Object),
     )

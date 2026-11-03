@@ -63,6 +63,33 @@ describe('useRestaurantSessionMenu', () => {
     expect(api.loadError.value).toBe(false)
   })
 
+  it('背景重讀保留舊畫面，404 則切換到不存在狀態（M17）', async () => {
+    const api = await setup()
+    let reject!: (reason: unknown) => void
+    mocks.getMenu.mockReturnValueOnce(
+      new Promise((_resolve, fail) => {
+        reject = fail
+      }),
+    )
+    const pending = api.reload()
+    expect(api.menu.value).toEqual(customerMenu)
+    expect(api.isLoading.value).toBe(false)
+    reject(failure(404))
+    await pending
+    expect(api.menu.value).toBeNull()
+    expect(api.notFound.value).toBe(true)
+    expect(mocks.error).not.toHaveBeenCalled()
+  })
+
+  it('背景重讀發生一般錯誤仍保留菜單並只提示一次', async () => {
+    const api = await setup()
+    mocks.getMenu.mockRejectedValueOnce(failure(500))
+    await api.reload()
+    expect(api.menu.value).toEqual(customerMenu)
+    expect(api.loadError.value).toBe(false)
+    expect(mocks.error).toHaveBeenCalledOnce()
+  })
+
   it('404 只顯示頁面狀態，不補提示；重試可恢復（L9）', async () => {
     mocks.getMenu.mockRejectedValueOnce(failure(404))
     const api = await setup()

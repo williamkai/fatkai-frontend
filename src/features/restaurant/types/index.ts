@@ -89,3 +89,9 @@ export interface CustomerMealSessionQueryParams {
   page?: number
   per_page?: number
 }
+
+export type CartItemQuantityUpdate = Schemas['CartItemQuantityUpdate']
+export type CartNutritionTotal = Schemas['CartNutritionTotal']
+export type CartItemRead = Schemas['CartItemRead']
+export type CartRead = Schemas['CartRead']
+export type MyCartsRead = Schemas['MyCartsRead']

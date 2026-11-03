@@ -155,8 +155,10 @@ const weekday = (ymd: string): string =>
             />
           </template>
         </el-table-column>
-        <el-table-column label="已售" width="100">
-          <template #default="{ row }">已售 {{ row.sold_qty }} 份</template>
+        <el-table-column label="已售／保留" width="150">
+          <template #default="{ row }"
+            >已售 {{ row.sold_qty }}／保留 {{ row.reserved_qty }} 份</template
+          >
         </el-table-column>
         <el-table-column label="開放新增" min-width="120" align="center">
           <template #default="{ row }">
@@ -182,7 +184,7 @@ const weekday = (ymd: string): string =>
               @click="removeItem(row)"
               >移除</el-button
             >
-            <span v-else class="text-sm text-gray-500">已有人購買，請改為停止新增</span>
+            <span v-else class="text-sm text-gray-500">已有人購買或保留，請改為停止新增</span>
           </template>
         </el-table-column>
       </el-table>

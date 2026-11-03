@@ -32,11 +32,14 @@ describe('餐次備料量規則', () => {
     expect(addedMenuItemIds([])).toEqual(new Set())
   })
 
-  it('份數下限為 max(1, sold_qty)，只有已售 0 可移除', () => {
+  it('份數下限為 max(1, 已售＋有效保留)，已售與保留都為 0 才能移除', () => {
     expect(capacityMin(mealSessionItem)).toBe(1)
     expect(capacityMin({ ...mealSessionItem, sold_qty: 5 })).toBe(5)
+    expect(capacityMin({ ...mealSessionItem, reserved_qty: 3 })).toBe(3)
+    expect(capacityMin({ ...mealSessionItem, sold_qty: 2, reserved_qty: 3 })).toBe(5)
     expect(canRemove(mealSessionItem)).toBe(true)
     expect(canRemove({ ...mealSessionItem, sold_qty: 1 })).toBe(false)
+    expect(canRemove({ ...mealSessionItem, reserved_qty: 1 })).toBe(false)
   })
 
   it.each(['draft', 'closed'] as const)(

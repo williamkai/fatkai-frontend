@@ -144,11 +144,15 @@ export function useAdminMealSessions(): UseAdminMealSessionsReturn {
     if (isSubmitting.value) return 'failed'
     isSubmitting.value = true
     try {
-      await ElMessageBox.confirm('取消後不能再修改，同一天同一餐可以另建新的。', '取消訂購餐次', {
-        type: 'warning',
-        confirmButtonText: '確定取消',
-        cancelButtonText: '返回',
-      })
+      await ElMessageBox.confirm(
+        '取消後不能再修改，同一天同一餐可以另建新的。顧客在這一餐的購物車會一併結束。',
+        '取消訂購餐次',
+        {
+          type: 'warning',
+          confirmButtonText: '確定取消',
+          cancelButtonText: '返回',
+        },
+      )
     } catch (error: unknown) {
       if (error !== 'cancel' && error !== 'close') handleWriteError(error, '取消訂購餐次失敗')
       return 'failed'

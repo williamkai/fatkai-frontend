@@ -12,6 +12,7 @@ export interface UseRestaurantSessionMenuReturn {
   notFound: Ref<boolean>
   loadError: Ref<boolean>
   fetchData: () => Promise<void>
+  reload: () => Promise<void>
 }
 
 const LOAD_ERROR = '讀取餐次菜單失敗'
@@ -35,10 +36,10 @@ export function useRestaurantSessionMenu(): UseRestaurantSessionMenuReturn {
   let loadGeneration = 0
   let disposed = false
 
-  const fetchData = async (): Promise<void> => {
+  const load = async (preserve: boolean): Promise<void> => {
     const generation = ++loadGeneration
     const id = parseResourceRouteId(route.params.id)
-    menu.value = null
+    if (!preserve) menu.value = null
     notFound.value = false
     loadError.value = false
     if (id === null) {
@@ -46,26 +47,31 @@ export function useRestaurantSessionMenu(): UseRestaurantSessionMenuReturn {
       await router.replace({ name: 'restaurant-sessions', replace: true })
       return
     }
-    isLoading.value = true
+    isLoading.value = !preserve || menu.value === null
     try {
       const response = await restaurantSessionAPI.getMenu(id)
       if (disposed || generation !== loadGeneration) return
       if (response.result) menu.value = response.data
       else {
-        loadError.value = true
+        loadError.value = menu.value === null
         ElMessage.error(response.message || LOAD_ERROR)
       }
     } catch (error: unknown) {
       if (disposed || generation !== loadGeneration) return
-      if (error instanceof AppError && error.status === 404) notFound.value = true
-      else {
-        loadError.value = true
+      if (error instanceof AppError && error.status === 404) {
+        menu.value = null
+        notFound.value = true
+      } else {
+        loadError.value = menu.value === null
         reportApiError(error)
       }
     } finally {
       if (!disposed && generation === loadGeneration) isLoading.value = false
     }
   }
+
+  const fetchData = (): Promise<void> => load(false)
+  const reload = (): Promise<void> => load(true)
 
   onMounted(() => {
     void fetchData()
@@ -83,5 +89,5 @@ export function useRestaurantSessionMenu(): UseRestaurantSessionMenuReturn {
     loadGeneration += 1
   })
 
-  return { menu, isLoading, notFound, loadError, fetchData }
+  return { menu, isLoading, notFound, loadError, fetchData, reload }
 }

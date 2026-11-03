@@ -54,6 +54,7 @@ describe('useSiteFeatureMenu', () => {
     const { groups } = useHomeHubSections(useSiteFeatureMenu())
     expect(groups.value.find((group) => group.name === '餐廳')?.children).toMatchObject([
       { name: '餐廳點餐', path: '/restaurant' },
+      { name: '我的購物車', path: '/restaurant/carts' },
     ])
   })
 
@@ -68,7 +69,10 @@ describe('useSiteFeatureMenu', () => {
     })
     expect(findGroup(links, '理財')).toBeUndefined()
     expect(findGroup(links, '餐廳')).toMatchObject({
-      children: [{ name: '餐廳點餐', path: '/restaurant' }],
+      children: [
+        { name: '餐廳點餐', path: '/restaurant' },
+        { name: '我的購物車', path: '/restaurant/carts' },
+      ],
     })
   })
 

@@ -5,9 +5,12 @@ import { getMealSessionActions, type MealSessionActions } from './mealSessionAct
 export const hasOpenItem = (items: MealSessionItemRead[]): boolean =>
   items.some((item) => item.is_open_for_new && !item.menu_item.is_deleted)
 
-export const capacityMin = (item: MealSessionItemRead): number => Math.max(1, item.sold_qty)
+/** 份數下限與移除條件看「已售＋有效保留」（fatkai-api#22 規則 9） */
+export const capacityMin = (item: MealSessionItemRead): number =>
+  Math.max(1, item.sold_qty + item.reserved_qty)
 
-export const canRemove = (item: MealSessionItemRead): boolean => item.sold_qty === 0
+export const canRemove = (item: MealSessionItemRead): boolean =>
+  item.sold_qty === 0 && item.reserved_qty === 0
 
 export const isAtLimit = (items: MealSessionItemRead[]): boolean => items.length >= 50
 

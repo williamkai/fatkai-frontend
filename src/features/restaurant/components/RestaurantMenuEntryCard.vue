@@ -3,7 +3,27 @@ import { resolveApiUrl } from '@/core/utils/url'
 import type { CustomerMenuEntryRead } from '../types'
 import { customerMenuEntryStatus } from '../utils/customerMenu'
 
-defineProps<{ entry: CustomerMenuEntryRead }>()
+const props = defineProps<{
+  entry: CustomerMenuEntryRead
+  quantity: number
+  maxQuantity: number
+  blockReason: string | null
+  disabled: boolean
+  resetKey?: number
+}>()
+const emit = defineEmits<{ (e: 'update:quantity', quantity: number): void }>()
+const status = computed<string>(() => customerMenuEntryStatus(props.entry))
+/** 狀態列已說明的原因（已停止供應、未選時的已售完）不在控制下方重複 */
+const hint = computed<string | null>(() => {
+  const reason = props.blockReason
+  if (!reason || reason === status.value) return null
+  if (props.quantity === 0 && status.value === '已售完' && reason === '可用量已全部選完')
+    return null
+  return reason
+})
+function updateQuantity(value: number | undefined): void {
+  if (value !== undefined) emit('update:quantity', value)
+}
 </script>
 
 <template>
@@ -64,8 +84,29 @@ defineProps<{ entry: CustomerMenuEntryRead }>()
         <span>鈉 {{ entry.sodium }} mg</span>
       </div>
       <p class="font-semibold text-orange-700 dark:text-orange-300">
-        {{ customerMenuEntryStatus(entry) }}
+        {{ status }}
+        <span v-if="quantity > 0">．已選 {{ quantity }} 份</span>
       </p>
+      <el-button
+        v-if="quantity === 0"
+        type="primary"
+        :disabled="disabled || maxQuantity <= 0 || !!blockReason"
+        @click="emit('update:quantity', 1)"
+        >加入</el-button
+      >
+      <el-input-number
+        v-else
+        :key="`${quantity}:${disabled}:${resetKey}`"
+        :model-value="quantity"
+        :min="0"
+        :max="maxQuantity"
+        :step="1"
+        :precision="0"
+        :disabled="disabled"
+        aria-label="選擇份數"
+        @change="updateQuantity"
+      />
+      <p v-if="hint" class="text-sm text-gray-600 dark:text-gray-300">{{ hint }}</p>
     </div>
   </article>
 </template>

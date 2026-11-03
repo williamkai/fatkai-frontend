@@ -1151,7 +1151,7 @@ export interface paths {
         /**
          * [Admin] 取消訂購餐次
          * @description 無 request body。只有已發布或已收單者可取消為 cancelled，之後不能修改。
-         *     取消後仍可查詢，但不占同日同餐別，可建立新的草稿。草稿請直接刪除。
+         *     取消後仍可查詢，但不占同日同餐別，可建立新的草稿。該餐次的購物車會一併結束。草稿請直接刪除。
          */
         post: operations["cancel_meal_session_v1_admin_restaurant_sessions__meal_session_id__cancel_post"];
         delete?: never;
@@ -1190,7 +1190,7 @@ export interface paths {
         };
         /**
          * [Admin] 查詢餐次菜色
-         * @description 依加入順序列出訂購餐次的菜色，包含停用或已刪除的 Menu Item；最多 50 道，不分頁。
+         * @description 依加入順序列出訂購餐次的菜色與有效保留量，包含停用或已刪除的 Menu Item；最多 50 道，不分頁。
          */
         get: operations["list_meal_session_items_v1_admin_restaurant_sessions__meal_session_id__items__get"];
         put?: never;
@@ -1217,14 +1217,14 @@ export interface paths {
         post?: never;
         /**
          * [Admin] 移除餐次菜色
-         * @description 移除沒有已售份數的菜色；移除後可重新加入。
+         * @description 移除沒有已售份數與有效保留的菜色，過期或已結束購物車的舊明細一併刪除；移除後可重新加入。
          */
         delete: operations["remove_meal_session_item_v1_admin_restaurant_sessions__meal_session_id__items__meal_session_item_id__delete"];
         options?: never;
         head?: never;
         /**
          * [Admin] 更新餐次備料量
-         * @description 修改份數或開放新增狀態；減少份數時不能低於已售份數，相同值不算修改。
+         * @description 修改份數或開放新增狀態；減少份數時不能低於已售與有效保留份數合計，相同值不算修改。
          */
         patch: operations["update_meal_session_item_v1_admin_restaurant_sessions__meal_session_id__items__meal_session_item_id__patch"];
         trace?: never;
@@ -5332,6 +5332,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/restaurant/carts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 列出我的購物車
+         * @description 依供餐日、取餐開始與餐次 ID 排序，回傳本人所有有效購物車、使用量及目前的每人上限。
+         */
+        get: operations["list_my_carts_v1_restaurant_carts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/restaurant/sessions/": {
         parameters: {
             query?: never;
@@ -5370,6 +5390,48 @@ export interface paths {
          */
         get: operations["get_meal_session_menu_v1_restaurant_sessions__meal_session_id__get"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/restaurant/sessions/{meal_session_id}/cart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 取得本餐次的購物車
+         * @description 回傳本人在此訂購餐次的有效購物車；沒有或已到期時回傳 null，不會修改過期購物車。
+         */
+        get: operations["get_cart_v1_restaurant_sessions__meal_session_id__cart_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/restaurant/sessions/{meal_session_id}/cart/items/{meal_session_item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 設定購物車菜色份數
+         * @description 設定本人購物車中一道菜的份數，0 表示移除。只有增加時檢查接單狀態、停止新增、每人上限與可用量；
+         *     減少及維持原數量不受這些限制。第一份建立購物車並開始保留，修改不重設到期時間；移除最後一份會結束購物車。
+         *     購物車結束或沒有購物車時回傳 null。只需登入，不需要任何模組。
+         */
+        put: operations["set_cart_item_v1_restaurant_sessions__meal_session_id__cart_items__meal_session_item_id__put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -6952,6 +7014,156 @@ export interface components {
              * @description target／max_only 用：可高於剩餘量的百分比（%，0～100，1 位小數）；max＝剩餘量×(1+值/100)
              */
             upper_tolerance_pct: number | null;
+        };
+        /**
+         * CartItemQuantityUpdate
+         * @description [顧客請求] 設定一道菜在購物車中的份數；是「設成這個數字」，0 表示移除。
+         */
+        CartItemQuantityUpdate: {
+            /**
+             * Quantity
+             * @description 份數 (0～99)；0 表示移除。增加時受可用量、每人份數合計與購物車台數上限限制
+             * @example 2
+             */
+            quantity: number;
+        };
+        /**
+         * CartItemRead
+         * @description [回傳格式] 購物車中的一道菜；價格與營養素是 Menu Item 目前的值，結帳時才快照。
+         */
+        CartItemRead: {
+            /**
+             * Calories
+             * @description 每份熱量 (kcal，1 位小數)
+             */
+            calories: number;
+            /**
+             * Carbohydrates
+             * @description 每份碳水 (g，2 位小數)
+             */
+            carbohydrates: number;
+            /**
+             * Fat
+             * @description 每份脂肪 (g，2 位小數)
+             */
+            fat: number;
+            /**
+             * Image Url
+             * @description 代表圖片公開網址 (相對路徑)；沒有圖片時為 null
+             */
+            image_url: string | null;
+            /**
+             * Is Open For New
+             * @description 是否開放新增；false 為已停止供應，只能減少
+             */
+            is_open_for_new: boolean;
+            /**
+             * Meal Session Item Id
+             * @description 餐次備料量 ID；設定份數的路徑使用這個 id
+             */
+            meal_session_item_id: number;
+            /**
+             * Menu Item Id
+             * @description Menu Item ID
+             */
+            menu_item_id: number;
+            /**
+             * Name
+             * @description 菜色名稱
+             */
+            name: string;
+            /**
+             * Price
+             * @description 每份價格 (整數元)
+             */
+            price: number;
+            /**
+             * Protein
+             * @description 每份蛋白質 (g，2 位小數)
+             */
+            protein: number;
+            /**
+             * Quantity
+             * @description 份數
+             */
+            quantity: number;
+            /**
+             * Sodium
+             * @description 每份鈉 (mg，整數)
+             */
+            sodium: number;
+            /**
+             * Subtotal
+             * @description 小計 = price × quantity (整數元)
+             */
+            subtotal: number;
+        };
+        /**
+         * CartNutritionTotal
+         * @description [回傳格式] 購物車營養加總 = Σ 每份營養素 × 份數；精度與 Menu Item 欄位相同。
+         */
+        CartNutritionTotal: {
+            /**
+             * Calories
+             * @description 熱量合計 (kcal，1 位小數)
+             */
+            calories: number;
+            /**
+             * Carbohydrates
+             * @description 碳水合計 (g，2 位小數)
+             */
+            carbohydrates: number;
+            /**
+             * Fat
+             * @description 脂肪合計 (g，2 位小數)
+             */
+            fat: number;
+            /**
+             * Protein
+             * @description 蛋白質合計 (g，2 位小數)
+             */
+            protein: number;
+            /**
+             * Sodium
+             * @description 鈉合計 (mg，整數)
+             */
+            sodium: number;
+        };
+        /**
+         * CartRead
+         * @description [回傳格式] 本人在一個訂購餐次的有效購物車（顧客端）。
+         */
+        CartRead: {
+            /**
+             * Expires At
+             * Format: date-time
+             * @description 保留到期時間 (UTC)；倒數以此為準，增刪修改不重設
+             */
+            expires_at: string;
+            /**
+             * Id
+             * @description 購物車 ID
+             */
+            id: number;
+            /**
+             * Items
+             * @description 購物車明細，依菜單順序 (餐次備料量 id 遞增)
+             */
+            items: components["schemas"]["CartItemRead"][];
+            /** @description 所屬訂購餐次 */
+            meal_session: components["schemas"]["CustomerMealSessionRead"];
+            /** @description 營養加總 */
+            nutrition_total: components["schemas"]["CartNutritionTotal"];
+            /**
+             * Total Amount
+             * @description 金額合計 (整數元)
+             */
+            total_amount: number;
+            /**
+             * Total Quantity
+             * @description 份數合計
+             */
+            total_quantity: number;
         };
         /**
          * CategoryBreakdownItem
@@ -12288,7 +12500,7 @@ export interface components {
         MealSessionItemCreate: {
             /**
              * Capacity
-             * @description 餐次備料量 (可售份數，1～9,999)；減少時不得低於已售份數
+             * @description 餐次備料量 (可售份數，1～9,999)；減少時不得低於已售與有效保留份數的合計
              * @example 30
              */
             capacity: number;
@@ -12332,6 +12544,11 @@ export interface components {
             /** @description Menu Item 摘要 */
             menu_item: components["schemas"]["MenuItemBriefRead"];
             /**
+             * Reserved Qty
+             * @description 有效保留量 (有效購物車中的份數合計)；份數下限為 max(1, sold_qty + reserved_qty)
+             */
+            reserved_qty: number;
+            /**
              * Sold Qty
              * @description 已售份數 (付款成功時累加)
              */
@@ -12350,7 +12567,7 @@ export interface components {
         MealSessionItemUpdate: {
             /**
              * Capacity
-             * @description 餐次備料量 (可售份數，1～9,999)；減少時不得低於已售份數
+             * @description 餐次備料量 (可售份數，1～9,999)；減少時不得低於已售與有效保留份數的合計
              */
             capacity?: number;
             /**
@@ -12855,6 +13072,37 @@ export interface components {
              * @description 年份
              */
             year: number;
+        };
+        /**
+         * MyCartsRead
+         * @description [回傳格式] 本人所有有效購物車與每人上限用量（issue #22 待決問題 2）。
+         */
+        MyCartsRead: {
+            /**
+             * Active Cart Count
+             * @description 有效購物車台數
+             */
+            active_cart_count: number;
+            /**
+             * Carts
+             * @description 有效購物車，依供餐日、取餐開始、訂購餐次 id 排序；最多 10 台，不分頁
+             */
+            carts: components["schemas"]["CartRead"][];
+            /**
+             * Max Active Carts
+             * @description 每人同時有效的購物車台數上限 (餐廳設定)
+             */
+            max_active_carts: number;
+            /**
+             * Max Total Quantity
+             * @description 每人所有有效購物車的份數合計上限 (餐廳設定)
+             */
+            max_total_quantity: number;
+            /**
+             * Total Quantity
+             * @description 所有有效購物車的份數合計
+             */
+            total_quantity: number;
         };
         /** MyTrainingDayRead */
         MyTrainingDayRead: {
@@ -17964,6 +18212,32 @@ export interface components {
              */
             result: boolean;
         };
+        /** ResponseSchema[MyCartsRead] */
+        ResponseSchema_MyCartsRead_: {
+            /**
+             * Code
+             * @description 業務狀態碼 (例如: USER_NOT_FOUND)
+             * @default SUCCESS
+             */
+            code: string;
+            /** @description 實際資料內容 (可能是物件、列表或 Null) */
+            data?: components["schemas"]["MyCartsRead"] | null;
+            /**
+             * Message
+             * @description 對開發者友善的除錯訊息
+             * @default Success
+             * @example Success
+             * @example 找不到資源
+             */
+            message: string;
+            /**
+             * Result
+             * @description 執行結果狀態
+             * @default true
+             * @example true
+             */
+            result: boolean;
+        };
         /** ResponseSchema[MyTrainingRead] */
         ResponseSchema_MyTrainingRead_: {
             /**
@@ -18419,6 +18693,32 @@ export interface components {
             code: string;
             /** @description 實際資料內容 (可能是物件、列表或 Null) */
             data?: components["schemas"]["TrendReport"] | null;
+            /**
+             * Message
+             * @description 對開發者友善的除錯訊息
+             * @default Success
+             * @example Success
+             * @example 找不到資源
+             */
+            message: string;
+            /**
+             * Result
+             * @description 執行結果狀態
+             * @default true
+             * @example true
+             */
+            result: boolean;
+        };
+        /** ResponseSchema[Union[CartRead, NoneType]] */
+        ResponseSchema_Union_CartRead__NoneType__: {
+            /**
+             * Code
+             * @description 業務狀態碼 (例如: USER_NOT_FOUND)
+             * @default SUCCESS
+             */
+            code: string;
+            /** @description 實際資料內容 (可能是物件、列表或 Null) */
+            data?: components["schemas"]["CartRead"] | null;
             /**
              * Message
              * @description 對開發者友善的除錯訊息
@@ -26985,7 +27285,7 @@ export interface operations {
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
-            /** @description 餐次狀態或已售份數不允許移除 */
+            /** @description 餐次狀態、已售份數或有效保留不允許移除 */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -46734,6 +47034,80 @@ export interface operations {
             };
         };
     };
+    list_my_carts_v1_restaurant_carts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_MyCartsRead_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
     list_meal_sessions_v1_restaurant_sessions__get: {
         parameters: {
             query?: {
@@ -46842,6 +47216,190 @@ export interface operations {
             };
             /** @description 草稿、已取消、已刪除或不存在的訂購餐次 */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    get_cart_v1_restaurant_sessions__meal_session_id__cart_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meal_session_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Union_CartRead__NoneType__"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 餐次未開放 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    set_cart_item_v1_restaurant_sessions__meal_session_id__cart_items__meal_session_item_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meal_session_id: number;
+                meal_session_item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CartItemQuantityUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Union_CartRead__NoneType__"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 餐次未開放或菜色不在此餐次 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 接單狀態、每人上限或可用量不允許增加 */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

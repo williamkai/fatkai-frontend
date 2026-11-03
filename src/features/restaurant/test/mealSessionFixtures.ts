@@ -52,6 +52,7 @@ export const mealSessionItem: MealSessionItemRead = {
   meal_session_id: mealSession.id,
   capacity: 30,
   sold_qty: 0,
+  reserved_qty: 0,
   is_open_for_new: true,
   created_at: mealSession.created_at,
   updated_at: mealSession.updated_at,
