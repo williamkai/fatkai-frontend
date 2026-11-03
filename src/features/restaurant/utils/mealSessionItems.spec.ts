@@ -16,6 +16,15 @@ describe('餐次備料量規則', () => {
     expect(hasOpenItem([])).toBe(false)
     expect(hasOpenItem([{ ...mealSessionItem, is_open_for_new: false }])).toBe(false)
     expect(hasOpenItem([mealSessionItem])).toBe(true)
+    const deletedOpenItem = {
+      ...mealSessionItem,
+      menu_item: { ...mealSessionItem.menu_item, is_deleted: true },
+    }
+    expect(hasOpenItem([deletedOpenItem])).toBe(false)
+    expect(hasOpenItem([deletedOpenItem, { ...mealSessionItem, is_open_for_new: false }])).toBe(
+      false,
+    )
+    expect(hasOpenItem([deletedOpenItem, mealSessionItem])).toBe(true)
     expect(isAtLimit(Array.from({ length: 49 }, () => mealSessionItem))).toBe(false)
     expect(isAtLimit(Array.from({ length: 50 }, () => mealSessionItem))).toBe(true)
     expect(isAtLimit(Array.from({ length: 51 }, () => mealSessionItem))).toBe(true)

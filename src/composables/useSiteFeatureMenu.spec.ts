@@ -3,6 +3,7 @@ import { SystemModuleCode } from '@/core/types'
 import type { MenuItem } from '@/config/navigation/types'
 import { useSiteFeatureMenu } from './useSiteFeatureMenu'
 import { createMenuTestRouter } from '@/router/test/menuTestRouter'
+import { useHomeHubSections } from '@/features/home/composables/useHomeHubSections'
 
 const menuTestRouter = createMenuTestRouter()
 
@@ -45,6 +46,15 @@ describe('useSiteFeatureMenu', () => {
     const links = useSiteFeatureMenu().value
 
     expect(links.map((link) => link.path)).toEqual(['/', '/articles', '/guide', '/about'])
+    expect(links.map((link) => link.path)).not.toContain('/restaurant')
+  })
+
+  it('沒有模組的一般帳號可在功能中心看到餐廳入口（L1）', () => {
+    mocks.isLoggedIn = true
+    const { groups } = useHomeHubSections(useSiteFeatureMenu())
+    expect(groups.value.find((group) => group.name === '餐廳')?.children).toMatchObject([
+      { name: '餐廳點餐', path: '/restaurant' },
+    ])
   })
 
   it('登入後隱藏沒有任何可用子項目的群組（一般瀏覽器分頁沒有理財權限就不顯示理財入口）', () => {
@@ -52,11 +62,14 @@ describe('useSiteFeatureMenu', () => {
     const links = useSiteFeatureMenu().value
 
     // 「公開文章」不需模組權限，併入筆記群組後即使沒開通 NOTE 模組也會顯示。
-    expect(links.map((link) => link.name)).toEqual(['更多', '筆記/文章'])
+    expect(links.map((link) => link.name)).toEqual(['更多', '筆記/文章', '餐廳'])
     expect(findGroup(links, '筆記/文章')).toMatchObject({
       children: [{ name: '公開文章', path: '/articles' }],
     })
     expect(findGroup(links, '理財')).toBeUndefined()
+    expect(findGroup(links, '餐廳')).toMatchObject({
+      children: [{ name: '餐廳點餐', path: '/restaurant' }],
+    })
   })
 
   it('PWA standalone 裝置即使沒有理財權限，理財入口一律顯示（Local-Only 模式）', () => {

@@ -3,6 +3,9 @@ import request from '@/core/http/request'
 import type { ApiResponse, PaginatedData } from '@/core/types'
 
 import type {
+  CustomerMealSessionMenuRead,
+  CustomerMealSessionQueryParams,
+  CustomerMealSessionRead,
   MealSessionCreate,
   MealSessionItemCreate,
   MealSessionItemRead,
@@ -88,4 +91,16 @@ export const adminRestaurantSettingsAPI = {
   /** 只帶要改的欄位；與現有值相同時後端不更新 updated_at */
   update: (data: RestaurantSettingsUpdate): Promise<ApiResponse<RestaurantSettingsRead>> =>
     request.patch<RestaurantSettingsRead>(SETTINGS_PATH, data),
+}
+
+/** 顧客端：只要登入、不需模組；列表結尾有斜線、單筆沒有（fatkai-api#21 第 6 節） */
+const CUSTOMER_SESSIONS_BASE = '/v1/restaurant/sessions'
+
+export const restaurantSessionAPI = {
+  list: (
+    params: CustomerMealSessionQueryParams,
+  ): Promise<ApiResponse<PaginatedData<CustomerMealSessionRead>>> =>
+    request.get<PaginatedData<CustomerMealSessionRead>>(`${CUSTOMER_SESSIONS_BASE}/`, { params }),
+  getMenu: (id: number): Promise<ApiResponse<CustomerMealSessionMenuRead>> =>
+    request.get<CustomerMealSessionMenuRead>(`${CUSTOMER_SESSIONS_BASE}/${id}`),
 }

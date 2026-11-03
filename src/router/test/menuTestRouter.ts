@@ -18,6 +18,7 @@ import homeRoutes from '@/features/home/routes'
 import imageTransformRoutes from '@/features/image-transform/routes'
 import lifeCalculatorRoutes from '@/features/life-calculator/routes'
 import noteRoutes from '@/features/note/routes'
+import { restaurantRoutes } from '@/features/restaurant/routes'
 import workoutLogRoutes from '@/features/workout-log/routes'
 
 export function createMenuTestRouter(): Router {
@@ -43,6 +44,7 @@ export function createMenuTestRouter(): Router {
           ...lifeCalculatorRoutes,
           ...dateInviteRoutes,
           ...imageTransformRoutes,
+          ...restaurantRoutes,
         ],
       },
     ],

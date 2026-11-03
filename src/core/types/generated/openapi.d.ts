@@ -1240,7 +1240,8 @@ export interface paths {
         put?: never;
         /**
          * [Admin] 發布或重新開放訂購餐次
-         * @description 無 request body。草稿或已收單者可發布為 published：現在必須早於餐次收單截止，且至少要有一道開放新增的菜色。
+         * @description 無 request body。草稿或已收單者可發布為 published：現在必須早於餐次收單截止，
+         *     且至少要有一道開放新增的菜色（Menu Item 已刪除者不算）。
          *     已收單者透過相同動作重新開放；截止已過時須先延後收單截止。
          */
         post: operations["publish_meal_session_v1_admin_restaurant_sessions__meal_session_id__publish_post"];
@@ -5331,6 +5332,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/restaurant/sessions/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 查詢接單中的訂購餐次
+         * @description 分頁列出接單中的訂購餐次：已發布且現在早於餐次收單截止。草稿、已收單、已取消、已刪除與已過截止的都不列出。
+         *     依供餐日、取餐開始時間、`id` 遞增排序（最近的一餐在最前面），不提供篩選。只需登入，不需要任何模組。
+         *     時間一律回傳 UTC（Z 結尾）。
+         */
+        get: operations["list_meal_sessions_v1_restaurant_sessions__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/restaurant/sessions/{meal_session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 取得訂購餐次的菜單
+         * @description 回傳餐次資訊與菜色列表；已發布與已收單的餐次都讀得到，截止已過或已收單時 `is_accepting_orders` 為 false。
+         *     菜色依加入餐次的順序排列：已刪除的 Menu Item 不列出；停用的照常列出、照常販售；
+         *     `is_open_for_new` 為 false 表示已停止供應，不能加入。`available_qty` 為備料量扣除已售與有效保留，最低為 0。
+         *     價格與每份營養素是 Menu Item 目前的值，結帳時才快照。
+         */
+        get: operations["get_meal_session_menu_v1_restaurant_sessions__meal_session_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/sync/status": {
         parameters: {
             query?: never;
@@ -7609,6 +7655,166 @@ export interface components {
              * @description 每月繳款截止日
              */
             payment_due_day: number | null;
+        };
+        /**
+         * CustomerMealSessionMenuRead
+         * @description [回傳格式] 訂購餐次的菜單（顧客端）；菜色依加入餐次的順序排列，已刪除的 Menu Item 不列出。
+         */
+        CustomerMealSessionMenuRead: {
+            /**
+             * Id
+             * @description 訂購餐次 ID
+             */
+            id: number;
+            /**
+             * Is Accepting Orders
+             * @description 接單中：已發布且現在早於收單截止 (讀取當下推導)；列表中一律為 true
+             */
+            is_accepting_orders: boolean;
+            /**
+             * Items
+             * @description 菜色列表 (每個餐次最多 50 道，不分頁)
+             */
+            items: components["schemas"]["CustomerMenuEntryRead"][];
+            /** @description 餐別 (breakfast=早餐, lunch=午餐, dinner=晚餐, snack=點心) */
+            meal_type: components["schemas"]["MealType"];
+            /**
+             * Order Cutoff At
+             * Format: date-time
+             * @description 餐次收單截止 (UTC)
+             */
+            order_cutoff_at: string;
+            /**
+             * Pickup End At
+             * Format: date-time
+             * @description 可取餐區間結束 (UTC)
+             */
+            pickup_end_at: string;
+            /**
+             * Pickup Start At
+             * Format: date-time
+             * @description 可取餐區間開始 (UTC)
+             */
+            pickup_start_at: string;
+            /**
+             * Service Date
+             * Format: date
+             * @description 供餐日 (台北曆日)
+             */
+            service_date: string;
+        };
+        /**
+         * CustomerMealSessionRead
+         * @description [回傳格式] 訂購餐次（顧客端）；不含狀態與建立／更新時間這些營運資訊。
+         */
+        CustomerMealSessionRead: {
+            /**
+             * Id
+             * @description 訂購餐次 ID
+             */
+            id: number;
+            /**
+             * Is Accepting Orders
+             * @description 接單中：已發布且現在早於收單截止 (讀取當下推導)；列表中一律為 true
+             */
+            is_accepting_orders: boolean;
+            /** @description 餐別 (breakfast=早餐, lunch=午餐, dinner=晚餐, snack=點心) */
+            meal_type: components["schemas"]["MealType"];
+            /**
+             * Order Cutoff At
+             * Format: date-time
+             * @description 餐次收單截止 (UTC)
+             */
+            order_cutoff_at: string;
+            /**
+             * Pickup End At
+             * Format: date-time
+             * @description 可取餐區間結束 (UTC)
+             */
+            pickup_end_at: string;
+            /**
+             * Pickup Start At
+             * Format: date-time
+             * @description 可取餐區間開始 (UTC)
+             */
+            pickup_start_at: string;
+            /**
+             * Service Date
+             * Format: date
+             * @description 供餐日 (台北曆日)
+             */
+            service_date: string;
+        };
+        /**
+         * CustomerMenuEntryRead
+         * @description [回傳格式] 菜單中的一道菜；價格與營養素是 Menu Item 目前的值，結帳時才快照。
+         */
+        CustomerMenuEntryRead: {
+            /**
+             * Available Qty
+             * @description 可用量 (備料量扣除已售與有效保留，最低為 0)
+             */
+            available_qty: number;
+            /**
+             * Calories
+             * @description 每份熱量 (kcal，1 位小數)
+             */
+            calories: number;
+            /**
+             * Carbohydrates
+             * @description 每份碳水 (g，2 位小數)
+             */
+            carbohydrates: number;
+            /**
+             * Description
+             * @description 菜色說明
+             */
+            description: string | null;
+            /**
+             * Fat
+             * @description 每份脂肪 (g，2 位小數)
+             */
+            fat: number;
+            /**
+             * Id
+             * @description 餐次備料量 ID；加入購物車時使用
+             */
+            id: number;
+            /**
+             * Image Url
+             * @description 代表圖片公開網址 (相對路徑)；沒有圖片時為 null
+             */
+            image_url: string | null;
+            /**
+             * Is Open For New
+             * @description 是否開放新增；false 為已停止供應，不能加入
+             */
+            is_open_for_new: boolean;
+            /**
+             * Menu Item Id
+             * @description Menu Item ID
+             */
+            menu_item_id: number;
+            /**
+             * Name
+             * @description 菜色名稱
+             */
+            name: string;
+            /**
+             * Price
+             * @description 每份價格 (整數元)
+             */
+            price: number;
+            /**
+             * Protein
+             * @description 每份蛋白質 (g，2 位小數)
+             */
+            protein: number;
+            /**
+             * Sodium
+             * @description 每份鈉 (mg，整數)
+             */
+            sodium: number;
         };
         /**
          * DailyDietDashboard
@@ -13708,6 +13914,38 @@ export interface components {
              */
             total_pages: number;
         };
+        /** PageData[CustomerMealSessionRead] */
+        PageData_CustomerMealSessionRead_: {
+            /**
+             * Items
+             * @description 該頁的資料列表
+             */
+            items: components["schemas"]["CustomerMealSessionRead"][];
+            /**
+             * Page
+             * @description 當前頁碼
+             * @example 1
+             */
+            page: number;
+            /**
+             * Per Page
+             * @description 每頁顯示筆數
+             * @example 20
+             */
+            per_page: number;
+            /**
+             * Total
+             * @description 符合條件的總筆數
+             * @example 100
+             */
+            total: number;
+            /**
+             * Total Pages
+             * @description 總頁數
+             * @example 5
+             */
+            total_pages: number;
+        };
         /** PageData[DailySummary] */
         PageData_DailySummary_: {
             /**
@@ -15028,6 +15266,32 @@ export interface components {
             code: string;
             /** @description 實際資料內容 (可能是物件、列表或 Null) */
             data?: components["schemas"]["PageData_CommentThreadRead_"] | null;
+            /**
+             * Message
+             * @description 對開發者友善的除錯訊息
+             * @default Success
+             * @example Success
+             * @example 找不到資源
+             */
+            message: string;
+            /**
+             * Result
+             * @description 執行結果狀態
+             * @default true
+             * @example true
+             */
+            result: boolean;
+        };
+        /** PageResponseSchema[CustomerMealSessionRead] */
+        PageResponseSchema_CustomerMealSessionRead_: {
+            /**
+             * Code
+             * @description 業務狀態碼 (例如: USER_NOT_FOUND)
+             * @default SUCCESS
+             */
+            code: string;
+            /** @description 實際資料內容 (可能是物件、列表或 Null) */
+            data?: components["schemas"]["PageData_CustomerMealSessionRead_"] | null;
             /**
              * Message
              * @description 對開發者友善的除錯訊息
@@ -16644,6 +16908,32 @@ export interface components {
             code: string;
             /** @description 實際資料內容 (可能是物件、列表或 Null) */
             data?: components["schemas"]["CommentRead"] | null;
+            /**
+             * Message
+             * @description 對開發者友善的除錯訊息
+             * @default Success
+             * @example Success
+             * @example 找不到資源
+             */
+            message: string;
+            /**
+             * Result
+             * @description 執行結果狀態
+             * @default true
+             * @example true
+             */
+            result: boolean;
+        };
+        /** ResponseSchema[CustomerMealSessionMenuRead] */
+        ResponseSchema_CustomerMealSessionMenuRead_: {
+            /**
+             * Code
+             * @description 業務狀態碼 (例如: USER_NOT_FOUND)
+             * @default SUCCESS
+             */
+            code: string;
+            /** @description 實際資料內容 (可能是物件、列表或 Null) */
+            data?: components["schemas"]["CustomerMealSessionMenuRead"] | null;
             /**
              * Message
              * @description 對開發者友善的除錯訊息
@@ -46421,6 +46711,168 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    list_meal_sessions_v1_restaurant_sessions__get: {
+        parameters: {
+            query?: {
+                page?: number;
+                per_page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageResponseSchema_CustomerMealSessionRead_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    get_meal_session_menu_v1_restaurant_sessions__meal_session_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meal_session_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_CustomerMealSessionMenuRead_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 草稿、已取消、已刪除或不存在的訂購餐次 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };

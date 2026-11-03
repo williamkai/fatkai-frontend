@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createMenuTestRouter } from '@/router/test/menuTestRouter'
-import { menuItemRegistry } from './menuConfig'
+import type { MenuGroupItem } from './types'
+import { bottomTabGroups, buildMenuGroups, desktopNavGroups, menuItemRegistry } from './menuConfig'
 
 describe('menuItemRegistry', () => {
   const router = createMenuTestRouter()
@@ -12,4 +13,18 @@ describe('menuItemRegistry', () => {
       expect(router.resolve(path).matched.length).toBeGreaterThan(0)
     },
   )
+
+  it('桌面與手機更多抽屜都提供餐廳入口，且不增加底部分頁（L1）', () => {
+    const build = (groups: typeof desktopNavGroups): MenuGroupItem[] =>
+      buildMenuGroups(groups, { canAccess: () => true })
+    const desktop = build(desktopNavGroups)
+    const mobile = build(bottomTabGroups)
+    expect(desktop.find((group) => group.name === '餐廳')?.children).toMatchObject([
+      { name: '餐廳點餐', path: '/restaurant' },
+    ])
+    expect(mobile).toHaveLength(4)
+    expect(mobile.find((group) => group.name === '更多')?.children).toEqual(
+      expect.arrayContaining([expect.objectContaining({ name: '餐廳點餐', path: '/restaurant' })]),
+    )
+  })
 })

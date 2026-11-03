@@ -1,8 +1,9 @@
 import type { MealSessionItemRead, MealSessionRead } from '../types'
 import { getMealSessionActions, type MealSessionActions } from './mealSessionActions'
 
+/** 發布檢查：已刪除的 Menu Item 不算開放新增（fatkai-api#21 規則 8） */
 export const hasOpenItem = (items: MealSessionItemRead[]): boolean =>
-  items.some((item) => item.is_open_for_new)
+  items.some((item) => item.is_open_for_new && !item.menu_item.is_deleted)
 
 export const capacityMin = (item: MealSessionItemRead): number => Math.max(1, item.sold_qty)
 

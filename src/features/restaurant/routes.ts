@@ -1,6 +1,26 @@
 import type { RouteRecordRaw } from 'vue-router'
 
+import { parseResourceRouteId } from '@/core/utils/routeId'
 import { parseMealSessionId } from './utils/mealSessionItems'
+
+export const restaurantRoutes: RouteRecordRaw[] = [
+  {
+    path: 'restaurant',
+    name: 'restaurant-sessions',
+    component: () => import('./views/RestaurantSessionListView.vue'),
+    meta: { title: '餐廳點餐', requiresAuth: true },
+  },
+  {
+    path: 'restaurant/sessions/:id',
+    name: 'restaurant-session-menu',
+    component: () => import('./views/RestaurantSessionMenuView.vue'),
+    meta: { title: '餐次菜單', requiresAuth: true },
+    beforeEnter: (to) =>
+      parseResourceRouteId(to.params.id) === null
+        ? { name: 'restaurant-sessions', replace: true }
+        : true,
+  },
+]
 
 /** 掛在 AdminLayout（/admin）之下；角色守衛由父路由 `allowedRoles: [ADMIN]` 統一套用 */
 export const restaurantAdminRoutes: RouteRecordRaw[] = [

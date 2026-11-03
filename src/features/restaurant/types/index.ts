@@ -79,3 +79,13 @@ export type RestaurantSettingsField = Exclude<keyof RestaurantSettingsRead, 'upd
 
 /** 表單狀態：el-input-number 清空時會給 null／undefined，存檔前由 utils 檢查 */
 export type RestaurantSettingsFormValue = Record<RestaurantSettingsField, number | undefined>
+
+export type CustomerMealSessionRead = Schemas['CustomerMealSessionRead']
+export type CustomerMealSessionMenuRead = Schemas['CustomerMealSessionMenuRead']
+export type CustomerMenuEntryRead = Schemas['CustomerMenuEntryRead']
+
+/** 顧客端餐次列表查詢：只有分頁（fatkai-api#21 第 6 節） */
+export interface CustomerMealSessionQueryParams {
+  page?: number
+  per_page?: number
+}

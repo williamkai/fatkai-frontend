@@ -82,6 +82,12 @@ vi.mock('@/features/restaurant/views/AdminMealSessionItemsView.vue', () => ({
 vi.mock('@/features/restaurant/views/AdminRestaurantSettingsView.vue', () => ({
   default: { template: '<main>餐廳設定</main>' },
 }))
+vi.mock('@/features/restaurant/views/RestaurantSessionListView.vue', () => ({
+  default: { template: '<main>餐廳點餐</main>' },
+}))
+vi.mock('@/features/restaurant/views/RestaurantSessionMenuView.vue', () => ({
+  default: { template: '<main>餐次菜單</main>' },
+}))
 vi.mock('@/features/onboarding/views/OnboardingIntroView.vue', () => ({
   default: { template: '<main>Onboarding</main>' },
 }))
@@ -150,6 +156,35 @@ describe('application router integration', () => {
     expect(mocks.warning).toHaveBeenCalledWith('請先登入')
     expect(router.currentRoute.value.meta.title).toBe('登入頁面')
   })
+
+  it.each(['/restaurant', '/restaurant/sessions/1'])(
+    '訪客進入 %s 時導向登入並提示（L2）',
+    async (path) => {
+      await router.push(path)
+      expect(router.currentRoute.value.path).toBe('/login')
+      expect(mocks.warning).toHaveBeenCalledExactlyOnceWith('請先登入')
+    },
+  )
+
+  it.each([
+    ['/restaurant', 'restaurant-sessions'],
+    ['/restaurant/sessions/1', 'restaurant-session-menu'],
+  ])('沒有模組的一般帳號可以進入 %s（L1）', async (path, name) => {
+    setLoggedIn()
+    await router.push(path)
+    expect(router.currentRoute.value.name).toBe(name)
+    expect(mocks.alert).not.toHaveBeenCalled()
+    expect(mocks.error).not.toHaveBeenCalled()
+  })
+
+  it.each(['abc', '0', '-1', '2147483648', '1.5'])(
+    '顧客菜單無效 ID %s 導回列表（L10）',
+    async (id) => {
+      setLoggedIn()
+      await router.push(`/restaurant/sessions/${id}`)
+      expect(router.currentRoute.value.name).toBe('restaurant-sessions')
+    },
+  )
 
   it('登入使用者進入 guest route 時無提示導回首頁', async () => {
     setLoggedIn()
