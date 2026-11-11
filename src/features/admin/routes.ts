@@ -44,6 +44,12 @@ const routes: RouteRecordRaw[] = [
     meta: { title: '食物匯入' },
   },
   {
+    path: 'shop',
+    name: 'admin-shop',
+    component: () => import('./views/AdminShopView.vue'),
+    meta: { title: '商品管理' },
+  },
+  {
     path: 'exercises',
     name: 'admin-exercises',
     component: () => import('./views/AdminExerciseView.vue'),
