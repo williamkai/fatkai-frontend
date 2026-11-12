@@ -5,8 +5,10 @@ import { SystemModuleCode } from '@/core/types'
 import BottomTabBar from './BottomTabBar.vue'
 import BottomNavSheet from './BottomNavSheet.vue'
 import { createMenuTestRouter } from '@/router/test/menuTestRouter'
+import shopRoutes from '@/features/shop/routes'
 
 const menuTestRouter = createMenuTestRouter()
+menuTestRouter.addRoute({ path: '/:pathMatch(.*)*', redirect: '/' })
 
 enableAutoUnmount(afterEach)
 
@@ -91,6 +93,9 @@ function clickButtonWithText(text: string): void {
 
 describe('BottomTabBar', () => {
   beforeEach(() => {
+    shopRoutes.forEach((route): void => {
+      menuTestRouter.addRoute({ ...route, path: `/${route.path}` })
+    })
     mocks.isLoggedIn = false
     mocks.user = null
     mocks.isAdmin = false
@@ -100,12 +105,46 @@ describe('BottomTabBar', () => {
     mocks.route.path = '/'
   })
 
-  it('訪客看到首頁／使用指南／關於／公開文章／登入五個 tab', () => {
+  it('訪客保留五個 tab，關於與 Shop 可從更多抽屜到達', async (): Promise<void> => {
     const wrapper = mountBar()
     const hrefs = wrapper.findAll('a').map((link) => link.attributes('href'))
 
-    expect(hrefs).toEqual(['/', '/guide', '/about', '/articles', '/login'])
+    expect(hrefs).toEqual(['/', '/guide', '/articles', '/login'])
+    expect(wrapper.get('nav').element.children.length).toBe(5)
+    expect(wrapper.get('nav').text()).not.toContain('商品目錄')
+
+    clickButtonWithText('更多')
+    await nextTick()
+    expect(document.body.querySelector('a[href="/about"]')?.textContent).toBe('關於')
+    expect(document.body.querySelector('a[href="/shop"]')?.textContent).toBe('商品目錄')
+    expect(document.body.querySelector('img[src="/images/shop/supermarket.png"]')).not.toBeNull()
+    expect(document.body.textContent).not.toContain('登出')
   })
+
+  it('登入後 Shop 在既有更多抽屜內，不新增底部 tab', async (): Promise<void> => {
+    mocks.isLoggedIn = true
+    mocks.user = { username: 'kai' }
+    const wrapper = mountBar()
+    expect(wrapper.get('nav').text()).not.toContain('購物')
+    clickButtonWithText('更多')
+    await nextTick()
+    expect(document.body.querySelector('a[href="/shop"]')?.textContent).toBe('商品目錄')
+  })
+
+  it.each([false, true])(
+    'Shop 路由停用時，手機入口隱藏（isLoggedIn=%s）',
+    async (isLoggedIn): Promise<void> => {
+      menuTestRouter.removeRoute('ShopProductList')
+      menuTestRouter.removeRoute('ShopProductDetail')
+      mocks.isLoggedIn = isLoggedIn
+      mocks.user = isLoggedIn ? { username: 'kai' } : null
+      mountBar()
+      clickButtonWithText('更多')
+      await nextTick()
+      expect(document.body.querySelector('a[href="/shop"]')).toBeNull()
+      expect(document.body.querySelector('a[href="/about"]')).not.toBeNull()
+    },
+  )
 
   it('登入且開通對應模組後顯示紀錄／資料庫／筆記 tab，點紀錄能開啟對應清單', async () => {
     mocks.isLoggedIn = true

@@ -4,6 +4,7 @@
  */
 import { createRouter, createWebHistory } from 'vue-router'
 
+import { isShopEnabled } from '@/config/featureFlags'
 import { defaultMessageBoxAlertOptions } from '@/core/ui/messageBoxDefaults'
 import { isStaleChunkLoadError } from '@/core/utils/staleChunkLoad'
 import { evaluateRouteAccess, mergeRouteMetaFromMatched } from './navigationGuard'
@@ -30,6 +31,7 @@ import imageTransformRoutes from '@/features/image-transform/routes'
 import lifeCalculatorRoutes from '@/features/life-calculator/routes'
 import onboardingRoutes from '@/features/onboarding/routes'
 import noteRoutes from '@/features/note/routes'
+import shopRoutes from '@/features/shop/routes'
 import userprofileRoutes from '@/features/user/routes'
 import workoutLogRoutes from '@/features/workout-log/routes'
 import financeRoutes from '@/features/finance/routes'
@@ -77,6 +79,7 @@ const router = createRouter({
         ...lifeCalculatorRoutes,
         ...dateInviteRoutes,
         ...imageTransformRoutes,
+        ...(isShopEnabled() ? shopRoutes : []),
       ],
     },
     {

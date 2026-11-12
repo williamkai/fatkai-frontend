@@ -13,8 +13,9 @@ import {
   menuItemRegistry,
 } from '@/config/navigation/menuConfig'
 import { useMenuGroups } from '@/composables/useMenuGroups'
+import { useSiteFeatureMenu } from '@/composables/useSiteFeatureMenu'
+import type { MenuGroupItem, MenuLeafItem } from '@/config/navigation/types'
 import { useAuth } from '@/features/auth/composables/useAuth'
-import type { NoteGuideType } from '@/features/note/types'
 import type { BottomNavSheetAction } from './BottomNavSheet.vue'
 
 const route = useRoute()
@@ -27,26 +28,30 @@ const HUB_ICON = '/images/guide/guide.png'
 const HOME_ICON = '/images/nav/house.png'
 const LOGIN_ICON = '/images/nav/caveman.png'
 
-/** 未登入的 tab：首頁 + registry 的公開項目 */
-const GUEST_TABS: readonly {
-  label: string
-  to: string
-  icon: string
-  guideType?: NoteGuideType
-}[] = [
-  { label: '首頁', to: '/', icon: HOME_ICON },
-  ...[menuItemRegistry.guide, menuItemRegistry.about, menuItemRegistry.publicArticles].map(
-    (item) => ({
-      label: item.name,
-      to: item.path,
-      icon: item.icon,
-      guideType: 'guideType' in item ? item.guideType : undefined,
-    }),
-  ),
+/** 訪客維持五個 tab：首頁／使用指南／公開文章／更多／登入，其餘公開項目放入「更多」。 */
+const GUEST_TAB_PATHS: readonly string[] = [
+  '/',
+  menuItemRegistry.guide.path,
+  menuItemRegistry.publicArticles.path,
 ]
+const siteLinks = useSiteFeatureMenu()
+const guestTabs = computed<MenuLeafItem[]>(() =>
+  GUEST_TAB_PATHS.flatMap((path: string): MenuLeafItem[] => {
+    const item = siteLinks.value.find((link) => link.path === path)
+    return item && !item.children ? [item] : []
+  }),
+)
 
 // 沒有可見項目的群組已由 useMenuGroups 拿掉，對應的 tab 也就不顯示
 const menuGroups = useMenuGroups(bottomTabGroups)
+const visibleGroups = computed<MenuGroupItem[]>(() => {
+  if (authStore.isLoggedIn) return menuGroups.value
+
+  const children = siteLinks.value.filter(
+    (item): item is MenuLeafItem => !item.children && !GUEST_TAB_PATHS.includes(item.path),
+  )
+  return children.length > 0 ? [{ name: '更多', icon: FALLBACK_NAV_ICON, children }] : []
+})
 
 const accountActions = computed<BottomNavSheetAction[]>(() => {
   if (!authStore.user) return []
@@ -61,7 +66,7 @@ const accountActions = computed<BottomNavSheetAction[]>(() => {
 // --- 抽屜控制邏輯 ---
 const openGroupName = ref<string | null>(null)
 const openGroup = computed(
-  () => menuGroups.value.find((group) => group.name === openGroupName.value) ?? null,
+  () => visibleGroups.value.find((group) => group.name === openGroupName.value) ?? null,
 )
 
 const closeSheet = (): void => {
@@ -98,46 +103,57 @@ const tabClass = (active: boolean): string =>
         <img :src="HUB_ICON" alt="" class="h-5 w-5 object-contain" width="20" height="20" />
         <span>功能中心</span>
       </RouterLink>
-
-      <button
-        v-for="group in menuGroups"
-        :key="group.name"
-        type="button"
-        :class="tabClass(openGroupName === group.name)"
-        :aria-expanded="openGroupName === group.name"
-        aria-controls="bottom-nav-sheet"
-        @click="toggleSheet(group.name)"
-      >
-        <img
-          :src="group.icon ?? FALLBACK_NAV_ICON"
-          alt=""
-          class="h-5 w-5 object-contain"
-          width="20"
-          height="20"
-        />
-        <span>{{ group.name }}</span>
-      </button>
     </template>
 
     <!-- 未登入 -->
     <template v-else>
       <NavLink
-        v-for="tab in GUEST_TABS"
-        :key="tab.to"
-        :to="tab.to"
+        v-for="tab in guestTabs"
+        :key="tab.path"
+        :to="tab.path"
         :guide-type="tab.guideType"
-        :class="tabClass(route.path === tab.to)"
+        :class="tabClass(route.path === tab.path)"
         @click="closeSheet"
       >
-        <img :src="tab.icon" alt="" class="h-5 w-5 object-contain" width="20" height="20" />
-        <span>{{ tab.label }}</span>
+        <img
+          :src="tab.path === '/' ? HOME_ICON : (tab.icon ?? FALLBACK_NAV_ICON)"
+          alt=""
+          class="h-5 w-5 object-contain"
+          width="20"
+          height="20"
+        />
+        <span>{{ tab.name }}</span>
       </NavLink>
-
-      <RouterLink to="/login" :class="tabClass(true)" @click="closeSheet">
-        <img :src="LOGIN_ICON" alt="" class="h-5 w-5 object-contain" width="20" height="20" />
-        <span>登入</span>
-      </RouterLink>
     </template>
+
+    <button
+      v-for="group in visibleGroups"
+      :key="group.name"
+      type="button"
+      :class="tabClass(openGroupName === group.name)"
+      :aria-expanded="openGroupName === group.name"
+      aria-controls="bottom-nav-sheet"
+      @click="toggleSheet(group.name)"
+    >
+      <img
+        :src="group.icon ?? FALLBACK_NAV_ICON"
+        alt=""
+        class="h-5 w-5 object-contain"
+        width="20"
+        height="20"
+      />
+      <span>{{ group.name }}</span>
+    </button>
+
+    <RouterLink
+      v-if="!authStore.isLoggedIn"
+      to="/login"
+      :class="tabClass(true)"
+      @click="closeSheet"
+    >
+      <img :src="LOGIN_ICON" alt="" class="h-5 w-5 object-contain" width="20" height="20" />
+      <span>登入</span>
+    </RouterLink>
   </nav>
 
   <!-- 抽屜：內容依目前打開的群組決定 -->

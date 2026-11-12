@@ -326,6 +326,7 @@ npm run type-check   # 欄位不一致會在這裡直接報錯
 | ------------------------- | ------------------------------------------------------------------------------------------------------- |
 | `VITE_API_BASE_URL`       | 本機開發時可選的 fallback（`http://localhost:8000`）；正式建置時為必填，同源 proxy 情境請明確設成空字串 |
 | `VITE_TURNSTILE_SITE_KEY` | Cloudflare Turnstile site key                                                                           |
+| `VITE_SHOP_ENABLED`       | `'true'` 啟用 Shop、`'false'` 停用；未設定時開發環境啟用、正式建置停用（隱藏入口且不註冊公開 Shop 路由） |
 | `VITE_APP_VERSION`        | 從 `package.json` 注入；不要手動設定                                                                    |
 
 型別定義在 `src/vite-env.d.ts`。

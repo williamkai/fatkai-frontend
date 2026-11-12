@@ -5,23 +5,26 @@ import { useIsPwaStandalone } from '@/core/device/useIsPwaStandalone'
 import type { SystemModuleCode } from '@/core/types'
 import { hasRequiredModules, mergeRouteMetaFromMatched } from '@/router/navigationGuard'
 
-/**
- * 依使用者模組權限過濾導覽分群。項目可見性直接讀該 path 的 route meta，
- * 與路由守衛共用 hasRequiredModules，避免選單看得到、點進去卻被擋。
- */
-export function useMenuGroups(groupDefs: MenuGroupDef[]): ComputedRef<MenuGroupItem[]> {
+/** 選單共用的路由檢查：未註冊功能落入無名稱的 catch-all 時，不顯示入口。 */
+export function useMenuAccess(): (path: string) => boolean {
   const router = useRouter()
   const authStore = useAuthStore()
   const { isPwaStandalone } = useIsPwaStandalone()
 
-  return computed<MenuGroupItem[]>(() => {
+  return (path: string): boolean => {
+    const route = router.resolve(path)
+    if (route.name == null) return false
+
     const auth = {
       hasModule: (code: SystemModuleCode) => authStore.hasModule(code),
       isPwaStandalone: isPwaStandalone.value,
     }
-    return buildMenuGroups(groupDefs, {
-      canAccess: (path) =>
-        hasRequiredModules(mergeRouteMetaFromMatched(router.resolve(path)), auth),
-    })
-  })
+    return hasRequiredModules(mergeRouteMetaFromMatched(route), auth)
+  }
+}
+
+/** 依已註冊路由與模組權限過濾導覽分群，與路由守衛共用 hasRequiredModules。 */
+export function useMenuGroups(groupDefs: MenuGroupDef[]): ComputedRef<MenuGroupItem[]> {
+  const canAccess = useMenuAccess()
+  return computed<MenuGroupItem[]>(() => buildMenuGroups(groupDefs, { canAccess }))
 }

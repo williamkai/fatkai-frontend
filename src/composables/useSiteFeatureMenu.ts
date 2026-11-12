@@ -1,12 +1,13 @@
 import type { ComputedRef } from 'vue'
 import { desktopNavGroups, menuItemRegistry, toMenuLeaf } from '@/config/navigation/menuConfig'
-import { useMenuGroups } from './useMenuGroups'
+import { useMenuAccess, useMenuGroups } from './useMenuGroups'
 import type { MenuItem, MenuLeafItem } from '@/config/navigation/types'
 
-/** 訪客選單：固定內容，不需依狀態重算 */
+/** 訪客選單候選項目；可見性仍由共用路由檢查決定。 */
 const GUEST_LINKS: MenuLeafItem[] = [
   { name: '首頁', path: '/' },
   toMenuLeaf(menuItemRegistry.publicArticles),
+  toMenuLeaf(menuItemRegistry.shop),
   toMenuLeaf(menuItemRegistry.guide),
   toMenuLeaf(menuItemRegistry.about),
 ]
@@ -19,10 +20,11 @@ const GUEST_LINKS: MenuLeafItem[] = [
 export function useSiteFeatureMenu(): ComputedRef<MenuItem[]> {
   const authStore = useAuthStore()
   const desktopGroups = useMenuGroups(desktopNavGroups)
+  const canAccess = useMenuAccess()
 
   return computed<MenuItem[]>(() => {
     if (!authStore.isLoggedIn) {
-      return GUEST_LINKS
+      return GUEST_LINKS.filter((item: MenuLeafItem): boolean => canAccess(item.path))
     }
 
     // 桌面導覽列的各分群（紀錄／資料庫／筆記…）已能直接前往各功能，不再額外放一個連到

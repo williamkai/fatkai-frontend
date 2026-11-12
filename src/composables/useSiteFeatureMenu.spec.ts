@@ -3,8 +3,12 @@ import { SystemModuleCode } from '@/core/types'
 import type { MenuItem } from '@/config/navigation/types'
 import { useSiteFeatureMenu } from './useSiteFeatureMenu'
 import { createMenuTestRouter } from '@/router/test/menuTestRouter'
+import shopRoutes from '@/features/shop/routes'
 
 const menuTestRouter = createMenuTestRouter()
+shopRoutes.forEach((route): void => {
+  menuTestRouter.addRoute({ ...route, path: `/${route.path}` })
+})
 
 const mocks = vi.hoisted(() => ({
   isLoggedIn: false,
@@ -44,7 +48,7 @@ describe('useSiteFeatureMenu', () => {
   it('訪客只取得公開導覽連結', () => {
     const links = useSiteFeatureMenu().value
 
-    expect(links.map((link) => link.path)).toEqual(['/', '/articles', '/guide', '/about'])
+    expect(links.map((link) => link.path)).toEqual(['/', '/articles', '/shop', '/guide', '/about'])
   })
 
   it('登入後隱藏沒有任何可用子項目的群組（一般瀏覽器分頁沒有理財權限就不顯示理財入口）', () => {
@@ -52,7 +56,7 @@ describe('useSiteFeatureMenu', () => {
     const links = useSiteFeatureMenu().value
 
     // 「公開文章」不需模組權限，併入筆記群組後即使沒開通 NOTE 模組也會顯示。
-    expect(links.map((link) => link.name)).toEqual(['更多', '筆記/文章'])
+    expect(links.map((link) => link.name)).toEqual(['更多', '筆記/文章', '購物'])
     expect(findGroup(links, '筆記/文章')).toMatchObject({
       children: [{ name: '公開文章', path: '/articles' }],
     })
