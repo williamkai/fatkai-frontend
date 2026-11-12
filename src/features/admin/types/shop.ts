@@ -1,3 +1,10 @@
+import type {
+  OrderDetailRead,
+  OrderFulfilmentStatus,
+  OrderListRead,
+  OrderStatus,
+} from '@/features/shop/types'
+
 /** Shop 商品分類（Admin 清單含已停用項目） */
 export interface AdminProductCategory {
   id: number
@@ -24,6 +31,37 @@ export interface ProductCategoryFormValue {
   sort_order: number
   is_active: boolean
 }
+
+export type AdminShippingKind = 'home_delivery' | 'store_pickup'
+export type AdminStoreBrand = 'seven_eleven' | 'family_mart' | 'hi_life' | 'ok_mart'
+
+/** 貨運方式（Admin 清單含停用、不含已刪除項目） */
+export interface AdminShippingMethod {
+  id: number
+  name: string
+  kind: AdminShippingKind
+  store_brand: AdminStoreBrand | null
+  fee: number
+  /** 新台幣整數元；null 表示不提供滿額免運 */
+  free_shipping_threshold: number | null
+  sort_order: number
+  is_active: boolean
+}
+
+export interface AdminShippingMethodCreate {
+  name: string
+  kind: AdminShippingKind
+  store_brand?: AdminStoreBrand | null
+  fee: number
+  free_shipping_threshold?: number | null
+  sort_order?: number
+  is_active?: boolean
+}
+
+/** PATCH 僅品牌與免運門檻接受 null；清除時必須明確傳送 null */
+export type AdminShippingMethodUpdate = Partial<AdminShippingMethodCreate>
+
+export type ShippingMethodFormValue = Omit<AdminShippingMethod, 'id'>
 
 export interface AdminProductVariant {
   id: number
@@ -103,4 +141,24 @@ export interface ProductFormValue {
   is_listed: boolean
   variants: ProductVariantFormRow[]
   images: ProductImageFormItem[]
+}
+export interface AdminShopOrderListItem extends OrderListRead {
+  user_id: number
+}
+
+export interface AdminShopOrderDetail extends OrderDetailRead {
+  user_id: number
+}
+
+export interface AdminShopOrderQueryParams {
+  page: number
+  per_page: number
+  status?: OrderStatus
+  fulfilment_status?: OrderFulfilmentStatus
+  /** 不解析訂單編號；後端接受 1–32 字元大寫英數前綴。 */
+  order_number?: string
+}
+
+export interface AdminShopOrderShipData {
+  tracking_number: string
 }

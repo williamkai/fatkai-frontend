@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, mount, RouterLinkStub } from '@vue/test-utils'
 import type { Router } from 'vue-router'
-import { bottomTabGroups } from '@/config/navigation/menuConfig'
+import { bottomTabGroups, desktopNavGroups } from '@/config/navigation/menuConfig'
 import { useMenuGroups } from '@/composables/useMenuGroups'
 import { useSiteFeatureMenu } from '@/composables/useSiteFeatureMenu'
 import { useHomeHubSections } from '@/features/home/composables/useHomeHubSections'
@@ -61,10 +61,12 @@ describe('Shop 開關與全站導覽整合', (): void => {
       expect(router.hasRoute('ShopProductList')).toBe(enabled)
       expect(router.hasRoute('ShopProductDetail')).toBe(enabled)
       expect(router.hasRoute('ShopCart')).toBe(enabled)
+      expect(router.hasRoute('ShopOrderList')).toBe(enabled)
       for (const [path, name] of [
         ['/shop', 'ShopProductList'],
         ['/shop/products/5', 'ShopProductDetail'],
         ['/shop/cart', 'ShopCart'],
+        ['/shop/orders', 'ShopOrderList'],
       ] as const) {
         const route = router.resolve(path)
         if (enabled) {
@@ -85,6 +87,15 @@ describe('Shop 開關與全站導覽整合', (): void => {
       expect(shoppingGroup?.children?.some((item) => item.path === '/shop/cart') ?? false).toBe(
         enabled,
       )
+      expect(shoppingGroup?.children?.map((item) => item.path) ?? []).toEqual(
+        enabled ? ['/shop', '/shop/cart', '/shop/orders'] : [],
+      )
+      if (enabled) {
+        expect(shoppingGroup?.children?.[2]).toMatchObject({
+          name: '我的訂單',
+          icon: '/images/shop/checklist.png',
+        })
+      }
 
       const hub = mount(HomeHub, {
         global: { stubs: { RouterLink: RouterLinkStub, GuideLink: true } },
@@ -101,6 +112,11 @@ describe('Shop 開關與全站導覽整合', (): void => {
       }
 
       const mobileGroups = useMenuGroups(bottomTabGroups).value
+      const mobileShopPaths = mobileGroups
+        .find((group) => group.name === '更多')
+        ?.children.filter((item) => item.path?.startsWith('/shop'))
+        .map((item) => item.path)
+      expect(mobileShopPaths).toEqual(enabled ? ['/shop', '/shop/cart', '/shop/orders'] : [])
       expect(
         mobileGroups
           .find((group) => group.name === '更多')
@@ -113,6 +129,14 @@ describe('Shop 開關與全站導覽整合', (): void => {
       ).toBe(enabled)
 
       mocks.isLoggedIn = false
+      for (const defs of [desktopNavGroups, bottomTabGroups]) {
+        const guestPaths = useMenuGroups(defs).value.flatMap((group) =>
+          group.children.map((item) => item.path),
+        )
+        expect(guestPaths).not.toContain('/shop/orders')
+        expect(guestPaths.includes('/shop')).toBe(enabled)
+        expect(guestPaths.includes('/shop/cart')).toBe(enabled)
+      }
       const guestLinks = useSiteFeatureMenu()
       expect(guestLinks.value.some((item) => item.path === '/shop')).toBe(enabled)
       expect(guestLinks.value.some((item) => item.path === '/shop/cart')).toBe(false)

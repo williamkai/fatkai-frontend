@@ -39,17 +39,12 @@ const { rows, subtotal, isLoading, loadError, refresh, setQuantity, remove, clea
           ><span>{{ isLoading || loadError ? '待更新' : formatShopPrice(subtotal) }}</span>
         </p>
         <p class="text-xs text-gray-500 dark:text-gray-400">已下架的商品不計入小計。</p>
-        <button
-          type="button"
-          disabled
-          aria-describedby="shop-checkout-note"
-          class="w-full cursor-not-allowed rounded-lg bg-gray-200 px-4 py-3 font-semibold text-gray-500 dark:bg-zinc-700 dark:text-gray-400"
+        <RouterLink
+          to="/shop/checkout"
+          class="block w-full rounded-lg bg-indigo-600 px-4 py-3 text-center font-semibold text-white"
         >
           去結帳
-        </button>
-        <p id="shop-checkout-note" class="text-center text-sm text-gray-500 dark:text-gray-400">
-          結帳功能即將開放
-        </p>
+        </RouterLink>
         <button
           type="button"
           class="w-full py-2 text-sm text-red-600 hover:underline dark:text-red-400"

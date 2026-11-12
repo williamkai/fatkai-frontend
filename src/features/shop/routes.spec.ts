@@ -19,7 +19,7 @@ describe('公開 Shop routes', (): void => {
 
   it('存取與新手引導設定和公開文章一致，不新增登入或模組限制', (): void => {
     const publicNoteMeta = homeRoutes.find((route) => route.name === 'PublicNoteList')!.meta!
-    for (const route of shopRoutes) {
+    for (const route of shopRoutes.filter((route) => !route.meta?.requiresAuth)) {
       for (const key of [
         'requiresAuth',
         'requiresGuest',
@@ -32,6 +32,19 @@ describe('公開 Shop routes', (): void => {
       ]) {
         expect(route.meta?.[key]).toEqual(publicNoteMeta[key])
       }
+    }
+  })
+
+  it('結帳、我的訂單與訂單詳情要求登入，但不限制模組', (): void => {
+    for (const [path, name, title] of [
+      ['/shop/checkout', 'ShopCheckout', '結帳'],
+      ['/shop/orders', 'ShopOrderList', '我的訂單'],
+      ['/shop/orders/SH202611122345ABCD', 'ShopOrderDetail', '訂單詳情'],
+    ]) {
+      const route = router.resolve(path!)
+      expect(route.name).toBe(name)
+      expect(route.meta).toMatchObject({ title, requiresAuth: true })
+      expect(route.meta.requiredModule).toBeUndefined()
     }
   })
 })

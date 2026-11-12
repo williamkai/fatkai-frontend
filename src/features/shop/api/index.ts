@@ -8,6 +8,8 @@ import type {
   ProductVariantCartRead,
 } from '../types'
 
+export * from './checkout'
+
 export const shopCategoryAPI = {
   list: (): Promise<ApiResponse<ProductCategoryRead[]>> =>
     request.get<ProductCategoryRead[]>('/v1/shop/categories/'),

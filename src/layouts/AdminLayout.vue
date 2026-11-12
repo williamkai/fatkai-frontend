@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isShopEnabled } from '@/config/featureFlags'
 /**
  * 後台管理版面：側欄導覽、登出；僅供 `allowedRoles: admin` 等路由使用。
  */
@@ -25,7 +26,12 @@ const ADMIN_NAV_ITEMS: readonly { to: string; icon: string; label: string }[] = 
   { to: '/admin/food-catalog', icon: '🏪', label: '食物廠商與分類' },
   { to: '/admin/food-import', icon: '📥', label: '食物匯入' },
   { to: '/admin/exercises', icon: '🏋️‍♂️', label: '動作庫管理' },
-  { to: '/admin/shop', icon: '🛍️', label: '商品管理' },
+  ...(isShopEnabled()
+    ? [
+        { to: '/admin/shop', icon: '🛍️', label: '商品管理' },
+        { to: '/admin/shop-orders', icon: '🧾', label: '訂單管理' },
+      ]
+    : []),
   { to: '/admin/image-transform', icon: '🎨', label: '圖片轉換風格' },
   { to: '/admin/test-email', icon: '📮', label: '測試信件' },
 ]

@@ -3,18 +3,26 @@ import { defineComponent, h, reactive, ref, shallowRef, type ShallowRef } from '
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { UseAdminShopCategoryReturn } from '../composables/useAdminShopCategory'
 import type { UseAdminShopProductReturn } from '../composables/useAdminShopProduct'
+import type { UseAdminShopShippingMethodReturn } from '../composables/useAdminShopShippingMethod'
 import { ElButtonStub, SlotStub } from '../test/componentStubs'
 import type {
   AdminProduct,
   AdminProductCategory,
   AdminProductCreate,
   ProductCategoryFormValue,
+  AdminShippingMethod,
+  ShippingMethodFormValue,
 } from '../types'
 import AdminShopView from './AdminShopView.vue'
 
 const mocks = vi.hoisted(() => ({
   categoryState: vi.fn<() => UseAdminShopCategoryReturn>(),
   productState: vi.fn<() => UseAdminShopProductReturn>(),
+  shippingState: vi.fn<() => UseAdminShopShippingMethodReturn>(),
+  fetchShippingMethods: vi.fn(),
+  createShippingMethod: vi.fn(),
+  updateShippingMethod: vi.fn(),
+  deleteShippingMethod: vi.fn(),
   fetchCategories: vi.fn(),
   createCategory: vi.fn(),
   updateCategory: vi.fn(),
@@ -34,12 +42,34 @@ vi.mock('../composables/useAdminShopCategory', () => ({
 vi.mock('../composables/useAdminShopProduct', () => ({
   useAdminShopProduct: mocks.productState,
 }))
+vi.mock('../composables/useAdminShopShippingMethod', () => ({
+  useAdminShopShippingMethod: mocks.shippingState,
+}))
 vi.mock('../composables/useAdminShopImageUpload', () => ({
   useAdminShopImageUpload: () => ({ isUploading: ref(true), uploadImages: mocks.uploadImages }),
 }))
 
 const category: AdminProductCategory = { id: 2, name: '冷凍食品', sort_order: 2, is_active: false }
 const categoryValue: ProductCategoryFormValue = { name: '五金材料', sort_order: 3, is_active: true }
+const shippingMethod: AdminShippingMethod = {
+  id: 8,
+  name: '冷凍宅配',
+  kind: 'home_delivery',
+  store_brand: null,
+  fee: 150,
+  free_shipping_threshold: 1200,
+  sort_order: 2,
+  is_active: true,
+}
+const shippingValue: ShippingMethodFormValue = {
+  name: '超商取貨',
+  kind: 'store_pickup',
+  store_brand: 'family_mart',
+  fee: 60,
+  free_shipping_threshold: null,
+  sort_order: 3,
+  is_active: false,
+}
 const product: AdminProduct = {
   id: 5,
   category_id: 2,
@@ -64,8 +94,9 @@ const productPayload: AdminProductCreate = {
   image_file_ids: [],
 }
 
-let pendingRow: AdminProduct | AdminProductCategory = product
-let currentRow: ShallowRef<AdminProduct | AdminProductCategory> = shallowRef(product)
+type ShopRow = AdminProduct | AdminProductCategory | AdminShippingMethod
+let pendingRow: ShopRow = product
+let currentRow: ShallowRef<ShopRow> = shallowRef(product)
 
 /** 依目前分頁提供對應的列：商品分頁給商品列，切到分類分頁後改給分類列 */
 const RowColumnStub = defineComponent({
@@ -78,6 +109,7 @@ const RowColumnStub = defineComponent({
 interface States {
   category: UseAdminShopCategoryReturn
   product: UseAdminShopProductReturn
+  shipping: UseAdminShopShippingMethodReturn
 }
 
 function setStates(): States {
@@ -107,12 +139,23 @@ function setStates(): States {
   }
   mocks.categoryState.mockReturnValue(categoryState)
   mocks.productState.mockReturnValue(productState)
-  return { category: categoryState, product: productState }
+  const shippingState: UseAdminShopShippingMethodReturn = {
+    isLoading: ref(false),
+    loadError: ref(false),
+    isSubmitting: ref(false),
+    shippingMethods: ref([shippingMethod]),
+    fetchShippingMethods: mocks.fetchShippingMethods,
+    createShippingMethod: mocks.createShippingMethod,
+    updateShippingMethod: mocks.updateShippingMethod,
+    deleteShippingMethod: mocks.deleteShippingMethod,
+  }
+  mocks.shippingState.mockReturnValue(shippingState)
+  return { category: categoryState, product: productState, shipping: shippingState }
 }
 
 /** 表格欄位替身只能帶一列：分類分頁的測試以 startTab 先切好分頁，避免商品欄位拿到分類列 */
-function mountView(row: AdminProduct | AdminProductCategory = product): ReturnType<typeof mount> {
-  const rowRef = shallowRef<AdminProduct | AdminProductCategory>(product)
+function mountView(row: ShopRow = product): ReturnType<typeof mount> {
+  const rowRef = shallowRef<ShopRow>(product)
   pendingRow = row
   currentRow = rowRef
   if ('variants' in row) rowRef.value = row
@@ -126,7 +169,8 @@ function mountView(row: AdminProduct | AdminProductCategory = product): ReturnTy
         BasePagination: true,
         AdminShopCategoryFormDialog: true,
         AdminShopProductFormDialog: true,
-        ElRadioGroup: true,
+        AdminShopShippingMethodFormDialog: true,
+        ElRadioGroup: { name: 'ElRadioGroup', template: '<div><slot /></div>' },
         ElRadioButton: true,
         ElSelect: true,
         ElOption: true,
@@ -145,6 +189,14 @@ function productDialog(wrapper: ReturnType<typeof mount>): Omit<VueWrapper, 'exi
 function categoryDialog(wrapper: ReturnType<typeof mount>): Omit<VueWrapper, 'exists'> {
   return wrapper.getComponent({ name: 'AdminShopCategoryFormDialog' })
 }
+function shippingDialog(wrapper: ReturnType<typeof mount>): Omit<VueWrapper, 'exists'> {
+  return wrapper.getComponent({ name: 'AdminShopShippingMethodFormDialog' })
+}
+async function switchToShippingTab(wrapper: ReturnType<typeof mount>): Promise<void> {
+  currentRow.value = pendingRow
+  wrapper.getComponent({ name: 'ElRadioGroup' }).vm.$emit('update:modelValue', 'shipping')
+  await flushPromises()
+}
 async function switchToCategoryTab(wrapper: ReturnType<typeof mount>): Promise<void> {
   currentRow.value = pendingRow
   wrapper.getComponent({ name: 'ElRadioGroup' }).vm.$emit('update:modelValue', 'category')
@@ -160,6 +212,8 @@ describe('AdminShopView', () => {
     mocks.updateCategory.mockResolvedValue(true)
     mocks.createProduct.mockResolvedValue(true)
     mocks.updateProduct.mockResolvedValue(true)
+    mocks.createShippingMethod.mockResolvedValue(true)
+    mocks.updateShippingMethod.mockResolvedValue(true)
   })
 
   it('預設顯示商品分頁：封面、價格範圍與分頁；掛載時讀取分類供篩選與表單使用', () => {
@@ -332,5 +386,122 @@ describe('AdminShopView', () => {
     expect(mocks.deleteCategory).toHaveBeenCalledWith(category)
     await wrapper.get('button').trigger('click')
     expect(categoryDialog(wrapper).vm.$attrs['edit-data']).toBeNull()
+  })
+
+  it('貨運方式第三分頁顯示 NT$ 整數、種類、品牌與免運門檻，不分頁', async () => {
+    setStates()
+    const wrapper = mountView(shippingMethod)
+    expect(
+      wrapper.findAllComponents({ name: 'ElRadioButton' }).map((tab) => tab.attributes('label')),
+    ).toEqual(['商品', '分類', '貨運方式'])
+    await switchToShippingTab(wrapper)
+    expect(wrapper.get('button').text()).toBe('新增貨運方式')
+    expect(wrapper.text()).toContain('宅配')
+    expect(wrapper.text()).toContain('NT$ 150')
+    expect(wrapper.text()).toContain('滿 NT$ 1,200 免運')
+    expect(wrapper.text()).toContain('—')
+    expect(wrapper.findComponent({ name: 'BasePagination' }).exists()).toBe(false)
+  })
+
+  it.each([
+    ['seven_eleven', '7-ELEVEN'],
+    ['family_mart', '全家'],
+    ['hi_life', '萊爾富'],
+    ['ok_mart', 'OK'],
+  ] as const)('貨運列表顯示超商品牌 %s 與無免運門檻', async (brand, label) => {
+    setStates()
+    const wrapper = mountView({
+      ...shippingMethod,
+      kind: 'store_pickup',
+      store_brand: brand,
+      free_shipping_threshold: null,
+    })
+    await switchToShippingTab(wrapper)
+    expect(wrapper.text()).toContain('超商取貨')
+    expect(wrapper.text()).toContain(label)
+    expect(wrapper.text()).toContain('—')
+    expect(wrapper.text()).not.toContain('免運')
+  })
+
+  it('貨運免運門檻 0 顯示滿 NT$ 0 免運', async () => {
+    setStates()
+    const wrapper = mountView({ ...shippingMethod, fee: 0, free_shipping_threshold: 0 })
+    await switchToShippingTab(wrapper)
+    expect(wrapper.text()).toContain('滿 NT$ 0 免運')
+  })
+
+  it('貨運清單區分載入、錯誤與空狀態並可重試，寫入時顯示遮罩', async () => {
+    const states = setStates()
+    states.shipping.shippingMethods.value = []
+    states.shipping.isLoading.value = true
+    const wrapper = mountView(shippingMethod)
+    await switchToShippingTab(wrapper)
+    expect(wrapper.getComponent({ name: 'BaseLoading' }).attributes('active')).toBe('true')
+    expect(wrapper.findComponent({ name: 'BaseEmptyState' }).exists()).toBe(false)
+    states.shipping.isLoading.value = false
+    states.shipping.loadError.value = true
+    await flushPromises()
+    expect(wrapper.findComponent({ name: 'BaseEmptyState' }).exists()).toBe(false)
+    wrapper.getComponent({ name: 'BaseLoadError' }).vm.$emit('retry')
+    expect(mocks.fetchShippingMethods).toHaveBeenCalledOnce()
+    states.shipping.loadError.value = false
+    await flushPromises()
+    expect(wrapper.getComponent({ name: 'BaseEmptyState' }).attributes('title')).toBe(
+      '還沒有貨運方式',
+    )
+    states.shipping.isSubmitting.value = true
+    await flushPromises()
+    expect(wrapper.getComponent({ name: 'BaseLoading' }).attributes('active')).toBe('true')
+    expect(shippingDialog(wrapper).attributes('loading')).toBe('true')
+  })
+
+  it('新增貨運方式失敗保留表單，成功才關閉', async () => {
+    setStates()
+    const wrapper = mountView(shippingMethod)
+    await switchToShippingTab(wrapper)
+    await wrapper.get('button').trigger('click')
+    expect(shippingDialog(wrapper).attributes('modelvalue')).toBe('true')
+    expect(shippingDialog(wrapper).vm.$attrs['edit-data']).toBeNull()
+    mocks.createShippingMethod.mockResolvedValueOnce(false)
+    shippingDialog(wrapper).vm.$emit('submit', shippingValue)
+    await flushPromises()
+    expect(mocks.createShippingMethod).toHaveBeenCalledWith(shippingValue)
+    expect(shippingDialog(wrapper).attributes('modelvalue')).toBe('true')
+    shippingDialog(wrapper).vm.$emit('submit', shippingValue)
+    await flushPromises()
+    expect(shippingDialog(wrapper).attributes('modelvalue')).toBe('false')
+  })
+
+  it('編輯貨運方式帶入該列，PATCH 清除免運門檻、切換啟用、刪除與重開新增', async () => {
+    setStates()
+    const wrapper = mountView(shippingMethod)
+    await switchToShippingTab(wrapper)
+    await wrapper.findAll('button')[1]!.trigger('click')
+    expect(shippingDialog(wrapper).vm.$attrs['edit-data']).toEqual({
+      name: shippingMethod.name,
+      kind: 'home_delivery',
+      store_brand: null,
+      fee: 150,
+      free_shipping_threshold: 1200,
+      sort_order: 2,
+      is_active: true,
+    })
+    mocks.updateShippingMethod.mockResolvedValueOnce(false)
+    shippingDialog(wrapper).vm.$emit('submit', shippingValue)
+    await flushPromises()
+    expect(shippingDialog(wrapper).attributes('modelvalue')).toBe('true')
+    shippingDialog(wrapper).vm.$emit('submit', shippingValue)
+    await flushPromises()
+    expect(mocks.updateShippingMethod).toHaveBeenCalledWith(8, shippingValue)
+    expect(shippingDialog(wrapper).attributes('modelvalue')).toBe('false')
+    const toggle = wrapper.getComponent({ name: 'ElSwitch' })
+    expect(toggle.attributes('aria-label')).toBe('切換貨運方式 冷凍宅配 的啟用狀態')
+    toggle.vm.$emit('change', false)
+    await flushPromises()
+    expect(mocks.updateShippingMethod).toHaveBeenLastCalledWith(8, { is_active: false })
+    await wrapper.findAll('button')[2]!.trigger('click')
+    expect(mocks.deleteShippingMethod).toHaveBeenCalledWith(shippingMethod)
+    await wrapper.get('button').trigger('click')
+    expect(shippingDialog(wrapper).vm.$attrs['edit-data']).toBeNull()
   })
 })

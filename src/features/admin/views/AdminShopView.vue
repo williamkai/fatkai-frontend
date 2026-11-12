@@ -4,11 +4,15 @@ import { resolveApiUrl } from '@/core/utils/url'
 import { useAdminShopCategory } from '../composables/useAdminShopCategory'
 import { useAdminShopImageUpload } from '../composables/useAdminShopImageUpload'
 import { useAdminShopProduct } from '../composables/useAdminShopProduct'
+import { useAdminShopShippingMethod } from '../composables/useAdminShopShippingMethod'
 import type {
   AdminProduct,
   AdminProductCategory,
   AdminProductCreate,
   ProductCategoryFormValue,
+  AdminShippingMethod,
+  AdminStoreBrand,
+  ShippingMethodFormValue,
 } from '../types'
 
 const {
@@ -39,7 +43,21 @@ const {
 
 const { isUploading, uploadImages } = useAdminShopImageUpload()
 
-const activeTab = ref<'product' | 'category'>('product')
+const {
+  isLoading: isShippingLoading,
+  loadError: shippingLoadError,
+  isSubmitting: isShippingSubmitting,
+  shippingMethods,
+  fetchShippingMethods,
+  createShippingMethod,
+  updateShippingMethod,
+  deleteShippingMethod,
+} = useAdminShopShippingMethod()
+
+const activeTab = ref<'product' | 'category' | 'shipping'>('product')
+const createLabel = computed<string>(
+  () => ({ product: '商品', category: '分類', shipping: '貨運方式' })[activeTab.value],
+)
 
 // ── 商品 ──
 const showProductDialog = ref(false)
@@ -111,9 +129,43 @@ const handleCategorySubmit = async (data: ProductCategoryFormValue): Promise<voi
 const toggleCategoryActive = (category: AdminProductCategory, value: boolean): Promise<boolean> =>
   updateCategory(category.id, { is_active: value })
 
+// ── 貨運方式 ──
+const showShippingDialog = ref(false)
+const editingShippingMethod = ref<AdminShippingMethod | null>(null)
+const shippingEditData = computed<ShippingMethodFormValue | null>(() => {
+  if (!editingShippingMethod.value) return null
+  const { name, kind, store_brand, fee, free_shipping_threshold, sort_order, is_active } =
+    editingShippingMethod.value
+  return { name, kind, store_brand, fee, free_shipping_threshold, sort_order, is_active }
+})
+const openCreateShippingMethod = (): void => {
+  editingShippingMethod.value = null
+  showShippingDialog.value = true
+}
+const openEditShippingMethod = (method: AdminShippingMethod): void => {
+  editingShippingMethod.value = method
+  showShippingDialog.value = true
+}
+const handleShippingSubmit = async (data: ShippingMethodFormValue): Promise<void> => {
+  const ok = editingShippingMethod.value
+    ? await updateShippingMethod(editingShippingMethod.value.id, data)
+    : await createShippingMethod(data)
+  if (ok) showShippingDialog.value = false
+}
+const toggleShippingActive = (method: AdminShippingMethod, value: boolean): Promise<boolean> =>
+  updateShippingMethod(method.id, { is_active: value })
+const storeBrandLabels: Record<AdminStoreBrand, string> = {
+  seven_eleven: '7-ELEVEN',
+  family_mart: '全家',
+  hi_life: '萊爾富',
+  ok_mart: 'OK',
+}
+const moneyLabel = (value: number): string => `NT$ ${value.toLocaleString('en-US')}`
+
 const openCreate = (): void => {
   if (activeTab.value === 'product') openCreateProduct()
-  else openCreateCategory()
+  else if (activeTab.value === 'category') openCreateCategory()
+  else openCreateShippingMethod()
 }
 
 onMounted(() => {
@@ -125,7 +177,7 @@ onMounted(() => {
   <div class="space-y-6">
     <BasePageHeader
       title="商品管理"
-      subtitle="維護 Shop 的商品、規格與分類"
+      subtitle="維護 Shop 的商品、規格、分類與貨運方式"
       icon="🛍️"
       theme="indigo"
       layout="center"
@@ -135,10 +187,9 @@ onMounted(() => {
       <el-radio-group v-model="activeTab">
         <el-radio-button label="商品" value="product" />
         <el-radio-button label="分類" value="category" />
+        <el-radio-button label="貨運方式" value="shipping" />
       </el-radio-group>
-      <el-button type="primary" @click="openCreate">
-        新增{{ activeTab === 'product' ? '商品' : '分類' }}
-      </el-button>
+      <el-button type="primary" @click="openCreate"> 新增{{ createLabel }} </el-button>
     </div>
 
     <template v-if="activeTab === 'product'">
@@ -240,7 +291,7 @@ onMounted(() => {
     </template>
 
     <div
-      v-else
+      v-else-if="activeTab === 'category'"
       class="relative min-h-60 overflow-hidden rounded-2xl border border-gray-100 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900"
     >
       <BaseLoading
@@ -280,6 +331,67 @@ onMounted(() => {
       />
     </div>
 
+    <div
+      v-else
+      class="relative min-h-60 overflow-hidden rounded-2xl border border-gray-100 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900"
+    >
+      <BaseLoading
+        :active="isShippingLoading || isShippingSubmitting"
+        text="處理中..."
+        theme="indigo"
+      />
+      <el-table :data="shippingMethods" row-key="id" style="width: 100%">
+        <el-table-column label="名稱" prop="name" min-width="150" />
+        <el-table-column label="種類" min-width="100">
+          <template #default="{ row }">{{
+            row.kind === 'home_delivery' ? '宅配' : '超商取貨'
+          }}</template>
+        </el-table-column>
+        <el-table-column label="超商品牌" min-width="110">
+          <template #default="{ row }: { row: AdminShippingMethod }">{{
+            row.store_brand ? storeBrandLabels[row.store_brand] : '—'
+          }}</template>
+        </el-table-column>
+        <el-table-column label="運費" min-width="120">
+          <template #default="{ row }">{{ moneyLabel(row.fee) }}</template>
+        </el-table-column>
+        <el-table-column label="免運門檻" min-width="180">
+          <template #default="{ row }">{{
+            row.free_shipping_threshold === null
+              ? '—'
+              : `滿 ${moneyLabel(row.free_shipping_threshold)} 免運`
+          }}</template>
+        </el-table-column>
+        <el-table-column label="排序" prop="sort_order" width="80" />
+        <el-table-column label="啟用" width="90" align="center">
+          <template #default="{ row }">
+            <el-switch
+              :model-value="row.is_active"
+              :disabled="isShippingSubmitting"
+              :aria-label="`切換貨運方式 ${row.name} 的啟用狀態`"
+              @change="
+                (value: string | number | boolean) => toggleShippingActive(row, value === true)
+              "
+            />
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="140" align="right">
+          <template #default="{ row }">
+            <el-button size="small" @click="openEditShippingMethod(row)">編輯</el-button>
+            <el-button size="small" type="danger" plain @click="deleteShippingMethod(row)"
+              >刪除</el-button
+            >
+          </template>
+        </el-table-column>
+      </el-table>
+      <BaseLoadError v-if="!isShippingLoading && shippingLoadError" @retry="fetchShippingMethods" />
+      <BaseEmptyState
+        v-else-if="!isShippingLoading && shippingMethods.length === 0"
+        title="還沒有貨運方式"
+        description="可以按右上角新增"
+      />
+    </div>
+
     <AdminShopProductFormDialog
       v-model="showProductDialog"
       :product="editingProduct"
@@ -295,6 +407,12 @@ onMounted(() => {
       :edit-data="categoryEditData"
       :loading="isCategorySubmitting"
       @submit="handleCategorySubmit"
+    />
+    <AdminShopShippingMethodFormDialog
+      v-model="showShippingDialog"
+      :edit-data="shippingEditData"
+      :loading="isShippingSubmitting"
+      @submit="handleShippingSubmit"
     />
   </div>
 </template>

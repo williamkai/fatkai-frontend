@@ -7,6 +7,10 @@ import { createRouter, createWebHistory } from 'vue-router'
 import { isShopEnabled } from '@/config/featureFlags'
 import { defaultMessageBoxAlertOptions } from '@/core/ui/messageBoxDefaults'
 import { isStaleChunkLoadError } from '@/core/utils/staleChunkLoad'
+import {
+  clearPendingShopCheckout,
+  rememberPendingShopCheckout,
+} from '@/core/utils/pendingShopCheckout'
 import { evaluateRouteAccess, mergeRouteMetaFromMatched } from './navigationGuard'
 import { isPwaStandaloneNow } from '@/core/device/useIsPwaStandalone'
 import { useLocalMirrorPreferenceStore } from '@/stores/localMirrorPreference'
@@ -52,6 +56,8 @@ declare module 'vue-router' {
     /** 搭配 requiredModule：沒有模組權限時，PWA standalone 裝置仍放行走 Local-Only 模式
      *  （目前僅 Finance 使用，見 features/finance/routes.ts） */
     allowPwaLocalOnlyFallback?: boolean
+    /** 訪客的導覽選單不顯示此項目（例如「我的訂單」）；未標記的登入限定頁仍會顯示並在點擊時提示登入 */
+    hideFromGuestMenu?: boolean
   }
 }
 
@@ -118,6 +124,13 @@ router.beforeEach((to) => {
   })
 
   if (decision.kind === 'redirect') {
+    if (
+      to.name === 'ShopCheckout' &&
+      (decision.path === '/login' || decision.path.startsWith('/welcome-profile/'))
+    ) {
+      // Preserve checkout intent through both profile and PWA sync-preference onboarding.
+      rememberPendingShopCheckout()
+    }
     if (decision.notify === 'login') {
       ElMessage.warning('請先登入')
     } else if (decision.notify === 'role') {
@@ -131,6 +144,8 @@ router.beforeEach((to) => {
     // 回傳轉向路徑 (Vue Router 4 會自動導向)
     return decision.path
   }
+
+  if (to.name === 'ShopCheckout') clearPendingShopCheckout()
 
   // 2. 通過驗證時回傳 true（或不回傳），完全不需要呼叫 next()
   return true

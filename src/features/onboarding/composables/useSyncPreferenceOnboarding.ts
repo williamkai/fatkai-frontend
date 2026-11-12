@@ -4,6 +4,7 @@ import { MODULE_NAME_MAP } from '@/config/modules'
 import { useModuleSyncMode } from '@/offline/mode/useModuleSyncMode'
 import { checkAndSyncAllModules } from '@/offline/sync/syncOrchestrator'
 import { SystemModuleCode } from '@/core/types'
+import { consumePendingShopCheckout, SHOP_CHECKOUT_PATH } from '@/core/utils/pendingShopCheckout'
 import { useLocalMirrorPreferenceStore } from '@/stores/localMirrorPreference'
 
 /** 只問這 4 個有本地優先讀寫機制的模組；食物庫／動作庫沒有使用者同步開關，永遠背景同步（公開 Wiki 目錄快取），不獨立詢問 */
@@ -73,7 +74,8 @@ export function useSyncPreferenceOnboarding(): UseSyncPreferenceOnboardingReturn
       // 背景會自動重試；也可到「個人設定 → 同步」手動同步
       ElMessage.warning('初次同步沒有成功，稍後會自動重試，也可到個人設定手動同步')
     })
-    void router.push({ name: 'home' })
+    // 被登入守衛從結帳頁擋下的人，完成同步偏好後回到結帳；其餘維持回首頁
+    void router.push(consumePendingShopCheckout() ? { path: SHOP_CHECKOUT_PATH } : { name: 'home' })
   }
 
   return { modules, finish }

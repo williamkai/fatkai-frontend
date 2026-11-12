@@ -10,7 +10,10 @@ interface AdminUser {
 const mocks = vi.hoisted(() => ({
   user: { username: 'kai' } as AdminUser | null,
   logout: vi.fn(),
+  shopEnabled: true,
 }))
+
+vi.mock('@/config/featureFlags', () => ({ isShopEnabled: () => mocks.shopEnabled }))
 
 vi.mock('@/stores/auth', () => ({
   useAuthStore: () => ({
@@ -61,6 +64,19 @@ describe('AdminLayout', () => {
   beforeEach(() => {
     mocks.user = { username: 'kai' }
     mocks.logout.mockReset()
+    mocks.shopEnabled = true
+  })
+
+  it('Shop 開啟時訂單管理緊接商品管理，關閉時兩者均不顯示', () => {
+    const wrapper = mountLayout()
+    const paths = wrapper.findAll('nav a').map((link) => link.attributes('href'))
+    expect(paths[paths.indexOf('/admin/shop') + 1]).toBe('/admin/shop-orders')
+    expect(wrapper.get('a[href="/admin/shop-orders"]').text()).toContain('訂單管理')
+    mocks.shopEnabled = false
+    const disabled = mountLayout()
+    expect(disabled.find('a[href="/admin/shop"]').exists()).toBe(false)
+    expect(disabled.find('a[href="/admin/shop-orders"]').exists()).toBe(false)
+    expect(disabled.find('a[href="/admin/users"]').exists()).toBe(true)
   })
 
   it('顯示管理員身分、完整後台導覽與子頁內容', () => {

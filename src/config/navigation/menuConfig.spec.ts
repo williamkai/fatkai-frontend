@@ -17,7 +17,7 @@ describe('menuItemRegistry', () => {
     },
   )
 
-  it('商品目錄與購物車放在理財旁的購物群組與手機更多群組，不新增底部 tab', (): void => {
+  it('商品目錄、購物車與我的訂單依序放在購物及手機更多群組，不新增底部 tab', (): void => {
     const context = { canAccess: (): boolean => true }
     const desktop = buildMenuGroups(desktopNavGroups, context)
     const mobile = buildMenuGroups(bottomTabGroups, context)
@@ -25,12 +25,16 @@ describe('menuItemRegistry', () => {
     expect(desktop.find((group) => group.name === '購物')?.children).toEqual([
       menuItemRegistry.shop,
       menuItemRegistry.shopCart,
+      menuItemRegistry.shopOrders,
     ])
     expect(desktop[desktop.length - 2]?.name).toBe('理財')
     expect(desktop[desktop.length - 1]?.name).toBe('購物')
     const mobileMore = mobile.find((group) => group.name === '更多')?.children
     expect(mobileMore).toContainEqual(menuItemRegistry.shop)
     expect(mobileMore).toContainEqual(menuItemRegistry.shopCart)
+    expect(
+      mobileMore?.filter((item) => item.path.startsWith('/shop')).map((item) => item.path),
+    ).toEqual(['/shop', '/shop/cart', '/shop/orders'])
     expect(mobile.map((group) => group.name)).toEqual(['紀錄', '資料庫', '筆記/文章', '更多'])
   })
 })

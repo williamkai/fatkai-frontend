@@ -115,6 +115,11 @@ export const menuItemRegistry = {
     path: '/shop/cart',
     icon: '/images/shop/shopping-cart.png',
   },
+  shopOrders: {
+    name: '我的訂單',
+    path: '/shop/orders',
+    icon: '/images/shop/checklist.png',
+  },
   imageTransform: {
     name: '圖片轉換',
     path: '/image-transforms',
@@ -152,7 +157,7 @@ export const desktopNavGroups: MenuGroupDef[] = [
   { name: '資料庫', itemKeys: ['foodLibrary', 'exerciseLibrary', 'recommendationBlocklist'] },
   { name: '筆記/文章', itemKeys: ['myNote', 'publicArticles'] },
   { name: '理財', itemKeys: ['finance'] },
-  { name: '購物', itemKeys: ['shop', 'shopCart'] },
+  { name: '購物', itemKeys: ['shop', 'shopCart', 'shopOrders'] },
 ]
 
 /** 手機底部導覽抽屜分群（BottomTabBar.vue 消費）：跟桌面版分法不同，統計分析/更多/理財合併成一個抽屜。 */
@@ -179,6 +184,7 @@ export const bottomTabGroups: MenuGroupDef[] = [
       'finance',
       'shop',
       'shopCart',
+      'shopOrders',
       'chat',
       'lifeCalculator',
       'dateInvite',

@@ -4,7 +4,166 @@ import type {
   ProductPublicListRead,
   ProductPublicRead,
   ProductVariantCartRead,
+  CheckoutPreviewRead,
+  OrderDetailRead,
+  OrderListRead,
+  SelectedStoreRead,
+  ShippingAddressRead,
+  ShippingMethodPublicRead,
+  StoreMapSessionRead,
 } from '../types'
+
+export function createShippingMethod(
+  overrides: Partial<ShippingMethodPublicRead> = {},
+): ShippingMethodPublicRead {
+  return {
+    id: 1,
+    name: '宅配',
+    kind: 'home_delivery',
+    store_brand: null,
+    fee: 60,
+    free_shipping_threshold: 2000,
+    ...overrides,
+  }
+}
+
+export function createSelectedStore(overrides: Partial<SelectedStoreRead> = {}): SelectedStoreRead {
+  return {
+    store_brand: 'seven_eleven',
+    store_id: '123456',
+    store_name: '台北門市',
+    store_address: '台北市中正區測試路 1 號',
+    ...overrides,
+  }
+}
+
+export function createShippingAddress(
+  overrides: Partial<ShippingAddressRead> = {},
+): ShippingAddressRead {
+  return {
+    id: 2,
+    kind: 'home_delivery',
+    recipient_name: '王小明',
+    recipient_phone: '0912345678',
+    postal_code: '100',
+    city: '台北市',
+    district: '中正區',
+    address_line: '測試路 1 號',
+    store_brand: null,
+    store_id: null,
+    store_name: null,
+    store_address: null,
+    is_default: true,
+    ...overrides,
+  }
+}
+
+export function createCheckoutPreview(
+  overrides: Partial<CheckoutPreviewRead> = {},
+): CheckoutPreviewRead {
+  return {
+    lines: [
+      {
+        product_id: 5,
+        product_name: '棒球帽',
+        variant_id: 10,
+        variant_name: '藍色',
+        unit_price: 1390,
+        quantity: 1,
+        line_total: 1390,
+        cover_image_url: null,
+      },
+    ],
+    subtotal: 1390,
+    shipping_fee: 60,
+    total: 1450,
+    ...overrides,
+  }
+}
+
+export function createOrder(overrides: Partial<OrderDetailRead> = {}): OrderDetailRead {
+  return {
+    order_number: 'SH202611122345ABCD',
+    status: 'pending_payment',
+    fulfilment_status: 'unfulfilled',
+    subtotal: 1390,
+    shipping_fee: 60,
+    total: 1450,
+    created_at: '2026-11-12T02:00:00Z',
+    payment_deadline: '2026-11-13T02:00:00Z',
+    buyer_note: null,
+    shipping_method_name: '宅配',
+    shipping_kind: 'home_delivery',
+    recipient_name: '王小明',
+    recipient_phone: '0912345678',
+    postal_code: '100',
+    city: '台北市',
+    district: '中正區',
+    address_line: '測試路 1 號',
+    store_brand: null,
+    store_id: null,
+    store_name: null,
+    store_address: null,
+    tracking_number: null,
+    shipped_at: null,
+    lines: [
+      {
+        id: 1,
+        variant_id: 10,
+        product_name: '棒球帽',
+        variant_name: '藍色',
+        unit_price: 1390,
+        quantity: 1,
+        line_total: 1390,
+      },
+    ],
+    ...overrides,
+  }
+}
+
+export function createStoreMapSession(): StoreMapSessionRead {
+  return {
+    token: '23456789abcdefghABCD',
+    action_url: 'https://logistics-stage.ecpay.com.tw/Express/map',
+    fields: {
+      MerchantID: '2000933',
+      MerchantTradeNo: '23456789abcdefghABCD',
+      LogisticsType: 'CVS',
+      LogisticsSubType: 'UNIMARTC2C',
+      IsCollection: 'N',
+      ServerReplyURL: 'https://api.example.com/v1/shop/store-map/callback',
+      ExtraData: '23456789abcdefghABCD',
+    },
+  }
+}
+
+export function createOrderListItem(overrides: Partial<OrderListRead> = {}): OrderListRead {
+  return {
+    order_number: 'SH202611122345ABCD',
+    status: 'pending_payment',
+    fulfilment_status: 'unfulfilled',
+    total: 1450,
+    created_at: '2026-11-12T02:00:00Z',
+    payment_deadline: '2026-11-13T02:00:00Z',
+    item_count: 1,
+    summary: '棒球帽',
+    ...overrides,
+  }
+}
+
+export function createOrderPage(
+  items: OrderListRead[] = [],
+  overrides: Partial<PaginatedData<OrderListRead>> = {},
+): ApiResponse<PaginatedData<OrderListRead>> {
+  return createResponse({
+    items,
+    total: items.length,
+    page: 1,
+    per_page: 20,
+    total_pages: 1,
+    ...overrides,
+  })
+}
 
 export function createCategory(overrides: Partial<ProductCategoryRead> = {}): ProductCategoryRead {
   return { id: 3, name: '配件', sort_order: 0, is_active: true, ...overrides }

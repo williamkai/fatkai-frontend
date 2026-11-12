@@ -17,6 +17,24 @@ const routes: RouteRecordRaw[] = [
     meta: { title: '購物車' },
   },
   {
+    path: 'shop/checkout',
+    name: 'ShopCheckout',
+    component: () => import('./views/ShopCheckoutView.vue'),
+    meta: { title: '結帳', requiresAuth: true },
+  },
+  {
+    path: 'shop/orders',
+    name: 'ShopOrderList',
+    component: () => import('./views/ShopOrderListView.vue'),
+    meta: { title: '我的訂單', requiresAuth: true, hideFromGuestMenu: true },
+  },
+  {
+    path: 'shop/orders/:orderNumber',
+    name: 'ShopOrderDetail',
+    component: () => import('./views/ShopOrderDetailView.vue'),
+    meta: { title: '訂單詳情', requiresAuth: true },
+  },
+  {
     path: 'shop/products/:id',
     name: 'ShopProductDetail',
     component: () => import('./views/ShopProductDetailView.vue'),

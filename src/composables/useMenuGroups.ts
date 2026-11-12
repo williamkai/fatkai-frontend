@@ -14,12 +14,14 @@ export function useMenuAccess(): (path: string) => boolean {
   return (path: string): boolean => {
     const route = router.resolve(path)
     if (route.name == null) return false
+    const meta = mergeRouteMetaFromMatched(route)
+    if (meta.hideFromGuestMenu && !authStore.isLoggedIn) return false
 
     const auth = {
       hasModule: (code: SystemModuleCode) => authStore.hasModule(code),
       isPwaStandalone: isPwaStandalone.value,
     }
-    return hasRequiredModules(mergeRouteMetaFromMatched(route), auth)
+    return hasRequiredModules(meta, auth)
   }
 }
 

@@ -7,6 +7,7 @@ import {
 import { ActivityLevel } from '@/features/body-metric/types'
 import { showComposableApiErrorToast } from '@/core/ui/appErrorFeedback'
 import { todayTpeYmd } from '@/core/utils/date'
+import { consumePendingShopCheckout, SHOP_CHECKOUT_PATH } from '@/core/utils/pendingShopCheckout'
 import { SystemModuleCode } from '@/core/types'
 import { bodyMetricAPI } from '@/features/body-metric/api'
 import { createDraft } from '@/features/body-metric/offline/mirrorRepository'
@@ -430,6 +431,12 @@ export interface UseOnboardingBodyStepReturn {
 
 export function useOnboardingBodyStep(): UseOnboardingBodyStepReturn {
   const router = useRouter()
+  const goAfterOnboarding = async (): Promise<void> => {
+    // 被登入守衛從結帳頁擋下、又先經過新手引導的人，完成後回到結帳；其餘維持回首頁
+    await router.push(
+      consumePendingShopCheckout() ? { path: SHOP_CHECKOUT_PATH } : { name: 'home' },
+    )
+  }
   const isSubmitting = ref(false)
   const guard = useAsyncGuard()
   const authStore = useAuthStore()
@@ -491,7 +498,7 @@ export function useOnboardingBodyStep(): UseOnboardingBodyStepReturn {
         const saved = await guard.run(saveLocalDraft)
         if (!saved.ok) return
         ElMessage.success('體態資料已先存在本機')
-        await router.push({ name: 'home' })
+        await goAfterOnboarding()
         return
       }
 
@@ -501,7 +508,7 @@ export function useOnboardingBodyStep(): UseOnboardingBodyStepReturn {
 
       if (res.result) {
         ElMessage.success('體態資料已建立')
-        await router.push({ name: 'home' })
+        await goAfterOnboarding()
       } else {
         ElMessage.error(res.message || '建立體態資料失敗')
       }

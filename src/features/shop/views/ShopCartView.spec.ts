@@ -37,7 +37,7 @@ function mountPage(): ReturnType<typeof mount> {
 }
 
 describe('ShopCartView', (): void => {
-  it('載入現價，數量更新行小計與總計，結帳停用並附原因，清空需確認', async (): Promise<void> => {
+  it('載入現價，數量更新行小計與總計，結帳入口導向受保護路由，清空需確認', async (): Promise<void> => {
     const cart = useShopCartStore()
     cart.add(10, 2)
     const wrapper = mountPage()
@@ -45,9 +45,10 @@ describe('ShopCartView', (): void => {
     expect(mocks.variants).toHaveBeenCalledExactlyOnceWith([10])
     expect(wrapper.get('h1').text()).toBe('購物車')
     expect(wrapper.text()).toContain('小計 NT$ 2,780')
-    const checkout = wrapper.findAll('button').find((button) => button.text() === '去結帳')!
-    expect(checkout.attributes('disabled')).toBeDefined()
-    expect(wrapper.get('#shop-checkout-note').text()).toBe('結帳功能即將開放')
+    const checkout = wrapper
+      .findAllComponents(RouterLinkStub)
+      .find((link) => link.text() === '去結帳')!
+    expect(checkout.props('to')).toBe('/shop/checkout')
     wrapper.getComponent(ElInputNumber).vm.$emit('update:modelValue', 3)
     await flushPromises()
     expect(wrapper.text()).toContain('小計 NT$ 4,170')
