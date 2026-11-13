@@ -12,6 +12,7 @@ import { useSyncSettingsStore } from '@/stores/syncSettings'
 import type { FinanceBudgetMirrorRecord, FinanceCategoryMirrorRecord } from '../offline/types'
 import type { BudgetItem, BudgetSummaryRead } from '../types'
 import { createBudgetPayload, createBudgetSummary, createFinanceBudget } from '../test/fixtures'
+import { ensureSeeded } from '../offline/categoryRepository'
 import { useFinanceBudgets, type UseFinanceBudgetsReturn } from './useFinanceBudgets'
 
 afterEach(async () => {
@@ -380,6 +381,9 @@ describe('useFinanceBudgets（已同步 + 本地優先讀取偏好開啟，例�
       budgetMirrorRow({ clientUuid: 'b-2' }),
       budgetMirrorRow({ clientUuid: 'b-3' }),
     ])
+    // 種子檢查以模組層級的 promise 串行化；先等前一個測試留下的流程結束，
+    // 否則這次掛載會沿用它而少讀一次分類表，讀取次數就跟著執行時機變動。
+    await ensureSeeded()
     const categoriesRead = vi.spyOn(offlineDb.financeCategoryMirror, 'toArray')
     const { state, unmount } = mountBudgets(true)
 
