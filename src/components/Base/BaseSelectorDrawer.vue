@@ -26,22 +26,20 @@ const close = (): void => emit('update:visible', false)
     size="85%"
     :with-header="false"
     append-to-body
-    class="w-full! md:w-125! left-auto! right-0! rounded-tl-3xl! rounded-l-2xl! no-header-drawer bg-gray-50! dark:bg-zinc-950!"
+    class="w-full! md:w-125! left-auto! right-0! rounded-tl-3xl! rounded-l-2xl! no-header-drawer bg-(--bg-muted)!"
   >
-    <div class="flex flex-col h-full bg-gray-50 text-gray-800 dark:bg-zinc-950 dark:text-zinc-100">
-      <div
-        class="flex-none bg-white dark:bg-zinc-900 border-b border-gray-100 dark:border-zinc-800 z-20"
-      >
+    <div class="flex flex-col h-full bg-(--bg-muted) text-(--text-primary)">
+      <div class="flex-none bg-(--bg-overlay) border-b border-(--border-overlay) z-20">
         <div class="flex items-center justify-between px-4 h-14">
           <button
             type="button"
             :aria-label="closeLabel"
             @click="close"
-            class="p-2 -ml-2 rounded-full hover:bg-gray-100 dark:hover:bg-zinc-800 transition-colors"
+            class="p-2 -ml-2 rounded-full hover:bg-(--bg-hover) transition-colors"
           >
-            <el-icon class="text-xl text-gray-500"><i-ep-close /></el-icon>
+            <el-icon class="text-xl text-(--text-secondary)"><i-ep-close /></el-icon>
           </button>
-          <h2 class="font-bold text-lg dark:text-white flex items-center gap-2">
+          <h2 class="font-bold text-lg flex items-center gap-2">
             <slot name="title" />
           </h2>
           <div class="w-8"></div>

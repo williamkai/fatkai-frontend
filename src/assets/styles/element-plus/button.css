@@ -2,20 +2,20 @@
    Element Plus：Button（全域暗黑模式）
    ============================================= */
 .dark .el-button {
-  background-color: var(--ui-zinc-800) !important;
-  border-color: var(--ui-zinc-700) !important;
-  color: var(--ui-zinc-100) !important;
+  background-color: var(--bg-input) !important;
+  border-color: var(--border-overlay) !important;
+  color: var(--text-primary) !important;
 }
 .dark .el-button:hover {
-  background-color: var(--ui-zinc-700) !important;
-  border-color: var(--ui-zinc-600) !important;
+  background-color: var(--bg-active) !important;
+  border-color: var(--border-hover) !important;
 }
 .dark .el-button.is-text {
   background-color: transparent !important;
   border-color: transparent !important;
 }
 .dark .el-button.is-text:hover {
-  background-color: rgba(63, 63, 70, 0.5) !important;
+  background-color: var(--bg-hover) !important;
 }
 /* 帶顏色的 button（danger / primary 等）不覆蓋 */
 .dark .el-button--primary {
@@ -35,4 +35,11 @@
 .dark .el-button--danger:hover {
   background-color: #f87171 !important;
   border-color: #f87171 !important;
+}
+
+.dark .el-button.is-disabled,
+.dark .el-button.is-disabled:hover {
+  background-color: var(--el-button-disabled-bg-color) !important;
+  border-color: var(--el-button-disabled-border-color) !important;
+  color: var(--text-disabled) !important;
 }

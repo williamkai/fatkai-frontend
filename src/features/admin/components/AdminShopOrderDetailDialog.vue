@@ -34,6 +34,7 @@ const emit = defineEmits<{
     :model-value="modelValue"
     title="訂單明細"
     width="min(92vw, 860px)"
+    class="app-custom-dialog"
     align-center
     destroy-on-close
     :show-close="!submitting"

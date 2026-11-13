@@ -21,17 +21,18 @@ const emit = defineEmits<{
     :model-value="visible"
     title="選擇商品規格"
     width="min(28rem, 94vw)"
+    class="app-custom-dialog"
     :close-on-click-modal="false"
     @update:model-value="emit('update:visible', $event)"
   >
     <div v-if="product" class="space-y-5">
-      <p class="font-bold text-gray-900 dark:text-gray-100">{{ product.name }}</p>
+      <p class="font-bold text-(--text-primary)">{{ product.name }}</p>
       <fieldset class="space-y-2">
         <legend class="mb-2 font-semibold">商品規格</legend>
         <label
           v-for="variant in product.variants"
           :key="variant.id"
-          class="flex cursor-pointer items-center gap-3 rounded-lg border border-gray-200 p-3 dark:border-zinc-700"
+          class="flex cursor-pointer items-center gap-3 rounded-lg border border-(--border-overlay) p-3"
         >
           <input
             type="radio"
@@ -60,7 +61,7 @@ const emit = defineEmits<{
     <template #footer>
       <button
         type="button"
-        class="rounded-lg border border-gray-300 px-4 py-2 dark:border-zinc-600"
+        class="rounded-lg border border-(--border-overlay) px-4 py-2 text-(--text-primary) hover:bg-(--bg-hover)"
         @click="emit('update:visible', false)"
       >
         取消

@@ -72,6 +72,7 @@ function submit(): void {
     :model-value="modelValue"
     :title="address ? '編輯收件資料' : '新增收件資料'"
     width="min(92vw, 32rem)"
+    class="app-custom-dialog"
     :close-on-click-modal="!saving"
     :close-on-press-escape="!saving"
     :show-close="!saving"
@@ -81,7 +82,7 @@ function submit(): void {
       <p v-if="notice" role="alert" class="text-sm text-red-600 dark:text-red-400">{{ notice }}</p>
       <div
         v-if="store"
-        class="space-y-1 rounded-lg bg-gray-100 p-3 dark:bg-zinc-800"
+        class="space-y-1 rounded-lg bg-(--bg-hover) p-3 text-(--text-primary)"
         aria-label="已選門市"
       >
         <p class="font-semibold">
@@ -89,7 +90,7 @@ function submit(): void {
         </p>
         <p>{{ store.store_address }}</p>
         <p class="text-xs">門市代號：{{ store.store_id }}</p>
-        <p v-if="address" class="text-xs text-gray-500 dark:text-gray-400">
+        <p v-if="address" class="text-xs text-(--text-secondary)">
           如需更換門市，請關閉後重新選擇門市。
         </p>
       </div>
@@ -103,7 +104,7 @@ function submit(): void {
             maxlength="100"
             pattern=".*\S.*"
             autocomplete="name"
-            class="mt-1 w-full rounded-lg border border-gray-300 bg-transparent px-3 py-2 dark:border-zinc-600"
+            class="mt-1 w-full rounded-lg border border-(--border-overlay) bg-(--bg-input) px-3 py-2 text-(--text-primary) placeholder:text-(--text-hint)"
         /></label>
         <label class="block"
           >手機號碼<input
@@ -116,7 +117,7 @@ function submit(): void {
             pattern="09[0-9]{8}"
             autocomplete="tel"
             placeholder="09xxxxxxxx"
-            class="mt-1 w-full rounded-lg border border-gray-300 bg-transparent px-3 py-2 dark:border-zinc-600"
+            class="mt-1 w-full rounded-lg border border-(--border-overlay) bg-(--bg-input) px-3 py-2 text-(--text-primary) placeholder:text-(--text-hint)"
         /></label>
         <template v-if="kind === 'home_delivery'">
           <label class="block"
@@ -130,7 +131,7 @@ function submit(): void {
               pattern="[0-9]{3,6}"
               inputmode="numeric"
               autocomplete="postal-code"
-              class="mt-1 w-full rounded-lg border border-gray-300 bg-transparent px-3 py-2 dark:border-zinc-600"
+              class="mt-1 w-full rounded-lg border border-(--border-overlay) bg-(--bg-input) px-3 py-2 text-(--text-primary) placeholder:text-(--text-hint)"
           /></label>
           <label class="block"
             >縣市<input
@@ -141,7 +142,7 @@ function submit(): void {
               maxlength="50"
               pattern=".*\S.*"
               autocomplete="address-level1"
-              class="mt-1 w-full rounded-lg border border-gray-300 bg-transparent px-3 py-2 dark:border-zinc-600"
+              class="mt-1 w-full rounded-lg border border-(--border-overlay) bg-(--bg-input) px-3 py-2 text-(--text-primary) placeholder:text-(--text-hint)"
           /></label>
           <label class="block"
             >鄉鎮市區<input
@@ -152,7 +153,7 @@ function submit(): void {
               maxlength="50"
               pattern=".*\S.*"
               autocomplete="address-level2"
-              class="mt-1 w-full rounded-lg border border-gray-300 bg-transparent px-3 py-2 dark:border-zinc-600"
+              class="mt-1 w-full rounded-lg border border-(--border-overlay) bg-(--bg-input) px-3 py-2 text-(--text-primary) placeholder:text-(--text-hint)"
           /></label>
           <label class="block"
             >詳細地址<input
@@ -163,7 +164,7 @@ function submit(): void {
               maxlength="255"
               pattern=".*\S.*"
               autocomplete="street-address"
-              class="mt-1 w-full rounded-lg border border-gray-300 bg-transparent px-3 py-2 dark:border-zinc-600"
+              class="mt-1 w-full rounded-lg border border-(--border-overlay) bg-(--bg-input) px-3 py-2 text-(--text-primary) placeholder:text-(--text-hint)"
           /></label>
           <label class="flex items-center gap-2"
             ><input v-model="fields.is_default" type="checkbox" />設為預設</label

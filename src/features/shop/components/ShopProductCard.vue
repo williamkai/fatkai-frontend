@@ -11,13 +11,13 @@ const emit = defineEmits<{ (e: 'add', product: ProductPublicListRead): void }>()
 
 <template>
   <article
-    class="h-full overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-zinc-700 dark:bg-zinc-900"
+    class="h-full overflow-hidden rounded-xl border border-(--border-overlay) bg-(--bg-overlay)"
     :class="mode === 'list' ? 'flex items-center gap-3 p-3 sm:gap-5' : 'flex flex-col'"
   >
     <RouterLink
       :to="{ name: 'ShopProductDetail', params: { id: product.id } }"
       :aria-label="`查看商品：${product.name}`"
-      class="block shrink-0 overflow-hidden bg-gray-50 focus-visible:outline-2 focus-visible:outline-indigo-500 dark:bg-zinc-800"
+      class="block shrink-0 overflow-hidden bg-(--bg-input-muted) focus-visible:outline-2 focus-visible:outline-indigo-500"
       :class="mode === 'list' ? 'h-20 w-20 rounded-lg sm:h-24 sm:w-24' : 'aspect-square'"
     >
       <img
@@ -29,19 +29,19 @@ const emit = defineEmits<{ (e: 'add', product: ProductPublicListRead): void }>()
       />
       <div
         v-else
-        class="flex h-full items-center justify-center p-2 text-center text-xs text-gray-500 dark:text-gray-400"
+        class="flex h-full items-center justify-center p-2 text-center text-xs text-(--text-secondary)"
       >
         暫無商品圖片
       </div>
     </RouterLink>
     <div :class="mode === 'list' ? 'min-w-0 flex-1 space-y-1' : 'flex flex-1 flex-col gap-2 p-3'">
-      <p class="text-xs text-gray-500 dark:text-gray-400">
+      <p class="text-xs text-(--text-secondary)">
         {{ product.category_name
         }}<span v-if="mode === 'list' || product.variants.length > 1">
           · {{ product.variants.length }} 種規格</span
         >
       </p>
-      <h2 class="line-clamp-2 break-words font-bold text-gray-900 dark:text-gray-100">
+      <h2 class="line-clamp-2 break-words font-bold text-(--text-primary)">
         <RouterLink
           :to="{ name: 'ShopProductDetail', params: { id: product.id } }"
           class="hover:text-indigo-600 focus-visible:outline-2 focus-visible:outline-indigo-500 dark:hover:text-indigo-400"
@@ -50,7 +50,7 @@ const emit = defineEmits<{ (e: 'add', product: ProductPublicListRead): void }>()
       </h2>
       <p
         v-if="mode === 'list'"
-        class="line-clamp-2 break-words text-xs text-gray-500 sm:text-sm dark:text-gray-400"
+        class="line-clamp-2 break-words text-xs text-(--text-secondary) sm:text-sm"
       >
         {{ product.description }}
       </p>

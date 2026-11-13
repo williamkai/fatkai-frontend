@@ -2,7 +2,8 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h, ref, type PropType } from 'vue'
 import Schema, { type Rules, type ValidateError } from 'async-validator'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ElFormItem, ElInput, ElOption, ElSelect, ElSwitch } from 'element-plus'
+import { ElButton, ElDialog, ElFormItem, ElInput, ElOption, ElSelect, ElSwitch } from 'element-plus'
+import BaseFormDialog from '@/components/Base/BaseFormDialog.vue'
 import type {
   AdminProduct,
   AdminProductCategory,
@@ -118,13 +119,25 @@ const uploadImages = vi.fn()
 
 function mountDialog(
   props: Partial<InstanceType<typeof AdminShopProductFormDialog>['$props']> = {},
+  realDialog: boolean = false,
 ): ReturnType<typeof mount> {
   return mount(AdminShopProductFormDialog, {
+    attachTo: realDialog ? document.body : undefined,
     props: { modelValue: true, categories, uploadImages, ...props },
     global: {
-      components: { ElFormItem, ElInput, ElOption, ElSelect, ElSwitch },
+      components: {
+        BaseFormDialog,
+        ElButton,
+        ElDialog,
+        ElFormItem,
+        ElInput,
+        ElOption,
+        ElSelect,
+        ElSwitch,
+      },
       stubs: {
-        BaseFormDialog: DialogStub,
+        BaseFormDialog: realDialog ? false : DialogStub,
+        ...(realDialog ? { teleport: false, transition: false } : {}),
         ElForm: FormStub,
         ElFormItem: { template: '<label><slot /></label>' },
         AdminShopVariantEditor: VariantEditorStub,
@@ -280,5 +293,44 @@ describe('AdminShopProductFormDialog', () => {
     await wrapper.setProps({ modelValue: true, product: null })
     expect(wrapper.get<HTMLInputElement>(NAME_INPUT).element.value).toBe('')
     expect(wrapper.getComponent(DialogStub).props('dirty')).toBe(false)
+  })
+
+  it.each([null, product])(
+    '新增／編輯成功由父層關閉時，真實 Dialog 不再詢問放棄變更（案例 %#）',
+    async (savedProduct: AdminProduct | null): Promise<void> => {
+      const wrapper = mountDialog({ product: savedProduct }, true)
+      await flushPromises()
+      await vi.waitFor(() => expect(wrapper.find(NAME_INPUT).exists()).toBe(true))
+      await wrapper.get(NAME_INPUT).setValue('棒球帽')
+      wrapper.getComponent(ElSelect).vm.$emit('update:modelValue', 3)
+      await setVariants(wrapper, [row({})])
+      const submitButton = wrapper
+        .findAll('button')
+        .find((button) => button.text() === (savedProduct ? '儲存變更' : '確認新增'))!
+      await submitButton.trigger('click')
+      await flushPromises()
+      expect(wrapper.emitted('submit')).toHaveLength(1)
+
+      // 對應 AdminShopView 在 createProduct 回傳成功後將 v-model 設為 false。
+      await wrapper.setProps({ modelValue: false })
+      await vi.waitFor(() =>
+        expect(wrapper.getComponent(ElDialog).emitted('closed')).toHaveLength(1),
+      )
+      expect(wrapper.emitted('discard-request')).toBeUndefined()
+    },
+  )
+
+  it('未儲存內容確認放棄後關閉，真實 Dialog 不重複詢問第二次', async (): Promise<void> => {
+    const wrapper = mountDialog({ product }, true)
+    await vi.waitFor(() => expect(wrapper.find(NAME_INPUT).exists()).toBe(true))
+    await wrapper.get(NAME_INPUT).setValue('未儲存的名稱')
+    const cancelButton = wrapper.findAll('button').find((button) => button.text() === '取消')!
+    await cancelButton.trigger('click')
+    expect(wrapper.emitted('discard-request')).toHaveLength(1)
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+
+    await wrapper.setProps({ modelValue: false })
+    await vi.waitFor(() => expect(wrapper.getComponent(ElDialog).emitted('closed')).toHaveLength(1))
+    expect(wrapper.emitted('discard-request')).toHaveLength(1)
   })
 })

@@ -138,6 +138,8 @@ const handleSubmit = async (): Promise<void> => {
 }
 
 const handleVisibleChange = (visible: boolean): void => {
+  // ElDialog also reports false after a parent-driven close has finished.
+  if (visible === props.modelValue) return
   if (!visible && isDirty.value) {
     emit('discard-request')
     return

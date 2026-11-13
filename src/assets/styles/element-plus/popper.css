@@ -3,17 +3,13 @@
    Popper 的 z-index 交由 --el-index-popper 控制，不在此硬寫，避免 Tooltip 蓋過 MessageBox。
    ============================================= */
 .dark .el-popper {
-  --el-bg-color-overlay: var(--ui-zinc-900) !important;
-  --el-border-color-light: var(--ui-zinc-700) !important;
-  --el-text-color-primary: var(--ui-zinc-100) !important;
-  --el-text-color-regular: var(--ui-zinc-300) !important;
   background-color: var(--el-bg-color-overlay) !important;
   border: 1px solid var(--el-border-color-light) !important;
 }
 
 .dark .el-popper .el-popper__arrow::before {
-  background-color: var(--ui-zinc-900) !important;
-  border: 1px solid var(--ui-zinc-700) !important;
+  background-color: var(--bg-overlay) !important;
+  border: 1px solid var(--border-overlay) !important;
   border-top-color: transparent !important;
   border-left-color: transparent !important;
 }
@@ -26,14 +22,14 @@
 
 .dark .el-date-picker__header-label,
 .dark .el-date-table th {
-  color: var(--ui-zinc-400) !important;
+  color: var(--text-secondary) !important;
 }
 .dark .el-picker-panel__footer {
   background-color: transparent !important;
-  border-top-color: var(--ui-zinc-700) !important;
+  border-top-color: var(--border-overlay) !important;
 }
 .dark .el-date-table td .el-date-table-cell__text {
-  color: var(--ui-zinc-300) !important;
+  color: var(--text-primary) !important;
 }
 .dark .el-date-table td.available:hover {
   color: var(--ui-indigo-400) !important;
@@ -48,43 +44,43 @@
 }
 .dark .el-date-table td.next-month .el-date-table-cell__text,
 .dark .el-date-table td.prev-month .el-date-table-cell__text {
-  color: var(--ui-zinc-600) !important;
+  color: var(--text-hint) !important;
 }
 
 /* Time Panel（配合 el-date-picker type="datetime"） */
 .dark .el-time-panel {
-  background-color: var(--ui-zinc-900) !important;
-  border-color: var(--ui-zinc-700) !important;
-  color: var(--ui-zinc-100) !important;
+  background-color: var(--bg-overlay) !important;
+  border-color: var(--border-overlay) !important;
+  color: var(--text-primary) !important;
 }
 .dark .el-time-spinner__item {
-  color: var(--ui-zinc-300) !important;
+  color: var(--text-primary) !important;
 }
 .dark .el-time-spinner__item:hover:not(.disabled) {
-  background-color: var(--ui-zinc-800) !important;
+  background-color: var(--bg-hover) !important;
 }
 .dark .el-time-spinner__item.active:not(.disabled) {
-  color: var(--ui-zinc-100) !important;
+  color: var(--text-primary) !important;
   font-weight: bold;
 }
 .dark .el-time-panel__btn {
-  color: var(--ui-zinc-400) !important;
+  color: var(--text-secondary) !important;
 }
 .dark .el-time-panel__btn.confirm {
   color: var(--ui-indigo-400) !important;
 }
 .dark .el-time-panel__footer {
-  border-top-color: var(--ui-zinc-700) !important;
-  background-color: var(--ui-zinc-900) !important;
+  border-top-color: var(--border-overlay) !important;
+  background-color: var(--bg-overlay) !important;
 }
 
 /* Select 下拉 */
 .dark .el-select-dropdown__item {
-  color: var(--ui-zinc-300) !important;
+  color: var(--text-primary) !important;
 }
 .dark .el-select-dropdown__item.is-hovering,
 .dark .el-select-dropdown__item:hover {
-  background-color: var(--ui-zinc-800) !important;
+  background-color: var(--bg-hover) !important;
 }
 .dark .el-select-dropdown__item.is-selected {
   color: var(--ui-indigo-400) !important;

@@ -42,11 +42,11 @@ const {
     title="購物車"
     direction="rtl"
     size="100%"
-    class="max-w-full bg-gray-50! lg:max-w-120 dark:bg-zinc-950!"
+    class="max-w-full bg-(--bg-muted)! lg:max-w-120"
     destroy-on-close
   >
-    <div class="space-y-4 text-gray-900 dark:text-gray-100" :aria-busy="isLoading">
-      <p v-if="isLoading" role="status" class="text-sm text-gray-500 dark:text-gray-400">
+    <div class="space-y-4 text-(--text-primary)" :aria-busy="isLoading">
+      <p v-if="isLoading" role="status" class="text-sm text-(--text-secondary)">
         正在更新商品價格...
       </p>
       <BaseLoadError v-else-if="loadError" message="購物車暫時無法更新，請重試" @retry="refresh" />
@@ -56,7 +56,7 @@ const {
           <span>商品小計</span
           ><span>{{ isLoading || loadError ? '待更新' : formatShopPrice(subtotal) }}</span>
         </p>
-        <p class="text-xs text-gray-500 dark:text-gray-400">已下架的商品不計入小計。</p>
+        <p class="text-xs text-(--text-secondary)">已下架的商品不計入小計。</p>
         <RouterLink
           to="/shop/cart"
           class="block rounded-xl bg-indigo-600 px-4 py-3 text-center font-semibold text-white"

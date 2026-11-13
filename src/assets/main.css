@@ -12,9 +12,11 @@
    `.el-overlay.is-message-box { z-index: ... }` 完全失效（position: static 的元素，z-index
    一律被瀏覽器忽略），才會出現「連線失敗」對話框被頁面內容蓋住、遮罩背景也不會變暗的問題。 */
 @import 'element-plus/theme-chalk/el-overlay.css';
+@import 'element-plus/theme-chalk/dark/css-vars.css';
 
 /* 設計 Token 與基礎 */
 @import './styles/tokens.css';
+@import './styles/element-plus/theme.css';
 @import './styles/base.css';
 
 /* App 自訂 class（須在 element-plus/ 之前，見 app/forms.css 的 summary-date-picker 說明） */

@@ -73,7 +73,7 @@ const handleClose = (): void => {
 
     <template #footer>
       <div class="grid grid-cols-3 items-center w-full">
-        <div class="text-xs text-gray-400 justify-self-start">
+        <div class="text-xs text-(--text-secondary) justify-self-start">
           <slot name="footer" />
         </div>
 

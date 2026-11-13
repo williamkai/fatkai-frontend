@@ -231,6 +231,7 @@ function handleMediaTypeChange(value: FileMediaType | 'all'): void {
       v-model="isPreviewVisible"
       :title="previewFile?.filename ?? '檔案預覽'"
       width="min(90vw, 800px)"
+      class="app-custom-dialog"
       align-center
     >
       <div v-if="previewFile" class="space-y-3">
