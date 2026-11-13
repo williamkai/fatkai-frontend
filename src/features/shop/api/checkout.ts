@@ -7,6 +7,7 @@ import type {
   OrderDetailRead,
   OrderListQuery,
   OrderListRead,
+  PaymentStartRead,
   SelectedStoreRead,
   ShippingAddressCreate,
   ShippingAddressQuery,
@@ -54,4 +55,6 @@ export const shopOrderAPI = {
     request.get<OrderDetailRead>(`/v1/shop/orders/${encodeURIComponent(orderNumber)}`),
   cancel: (orderNumber: string): Promise<ApiResponse<OrderDetailRead>> =>
     request.post<OrderDetailRead>(`/v1/shop/orders/${encodeURIComponent(orderNumber)}/cancel`),
+  startPayment: (orderNumber: string): Promise<ApiResponse<PaymentStartRead>> =>
+    request.post<PaymentStartRead>(`/v1/shop/orders/${encodeURIComponent(orderNumber)}/payments`),
 }

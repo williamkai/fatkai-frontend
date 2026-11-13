@@ -6,6 +6,7 @@ import type {
   ProductVariantCartRead,
   CheckoutPreviewRead,
   OrderDetailRead,
+  PaymentStartRead,
   OrderListRead,
   SelectedStoreRead,
   ShippingAddressRead,
@@ -91,6 +92,8 @@ export function createOrder(overrides: Partial<OrderDetailRead> = {}): OrderDeta
     total: 1450,
     created_at: '2026-11-12T02:00:00Z',
     payment_deadline: '2026-11-13T02:00:00Z',
+    can_start_payment: true,
+    latest_payment_status: null,
     buyer_note: null,
     shipping_method_name: '宅配',
     shipping_kind: 'home_delivery',
@@ -133,6 +136,26 @@ export function createStoreMapSession(): StoreMapSessionRead {
       IsCollection: 'N',
       ServerReplyURL: 'https://api.example.com/v1/shop/store-map/callback',
       ExtraData: '23456789abcdefghABCD',
+    },
+  }
+}
+
+export function createPayment(): PaymentStartRead {
+  return {
+    action_url: 'https://payment-stage.ecpay.com.tw/Cashier/AioCheckOut/V5',
+    fields: {
+      MerchantID: '2000132',
+      MerchantTradeNo: 'SH202611122345ABCD01',
+      MerchantTradeDate: '2026/11/12 10:00:00',
+      PaymentType: 'aio',
+      TotalAmount: 1450,
+      TradeDesc: ' 訂單 & + % 說明 ',
+      ItemName: '訂單 SH202611122345ABCD',
+      ReturnURL: 'https://api.example.com/v1/shop/payments/notify',
+      OrderResultURL: 'https://api.example.com/v1/shop/payments/result',
+      ChoosePayment: 'Credit',
+      EncryptType: 1,
+      CheckMacValue: 'A'.repeat(64),
     },
   }
 }

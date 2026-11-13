@@ -3,6 +3,7 @@ import type {
   OrderFulfilmentStatus,
   OrderListRead,
   OrderStatus,
+  PaymentStatus,
 } from '@/features/shop/types'
 
 /** Shop 商品分類（Admin 清單含已停用項目） */
@@ -148,6 +149,17 @@ export interface AdminShopOrderListItem extends OrderListRead {
 
 export interface AdminShopOrderDetail extends OrderDetailRead {
   user_id: number
+  payments: OrderPaymentRead[]
+}
+
+export interface OrderPaymentRead {
+  merchant_trade_no: string
+  provider_trade_no: string | null
+  amount: number
+  status: PaymentStatus
+  needs_refund: boolean
+  paid_at: string | null
+  created_at: string
 }
 
 export interface AdminShopOrderQueryParams {

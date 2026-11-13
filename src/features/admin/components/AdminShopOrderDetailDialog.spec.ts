@@ -13,7 +13,7 @@ const DialogStub = defineComponent({
     return () => (props.modelValue ? h('div', [slots.default?.(), slots.footer?.()]) : null)
   },
 })
-const order: AdminShopOrderDetail = { ...createOrder(), user_id: 77 }
+const order: AdminShopOrderDetail = { ...createOrder(), user_id: 77, payments: [] }
 function mountDialog(detail: AdminShopOrderDetail = order): ReturnType<typeof mount> {
   return mount(AdminShopOrderDetailDialog, {
     props: {
@@ -37,6 +37,47 @@ function mountDialog(detail: AdminShopOrderDetail = order): ReturnType<typeof mo
 }
 
 describe('AdminShopOrderDetailDialog', (): void => {
+  it('付款紀錄保留順序、顯示各狀態、金額、台北付款時間與退款數量', (): void => {
+    const wrapper = mountDialog({
+      ...order,
+      payments: (['pending', 'succeeded', 'failed', 'superseded'] as const).map(
+        (status, index) => ({
+          merchant_trade_no: `TRADE${index}`,
+          provider_trade_no: index === 1 ? 'ECPAY123' : null,
+          amount: 1450,
+          status,
+          needs_refund: index === 1 || index === 2,
+          paid_at: index === 1 ? '2026-11-12T02:00:00Z' : null,
+          created_at: '2026-11-12T02:00:00Z',
+        }),
+      ),
+    })
+    const section = wrapper.get('[aria-label="付款紀錄"]')
+    expect(section.get('[role="alert"]').text()).toBe('此訂單有 2 筆需人工退款的付款')
+    const rows = section.findAll('tbody tr')
+    expect(rows.map((row) => row.findAll('td')[0]!.text())).toEqual([
+      'TRADE0',
+      'TRADE1',
+      'TRADE2',
+      'TRADE3',
+    ])
+    for (const [index, status] of ['待付款', '成功', '失敗', '已取代'].entries())
+      expect(rows[index]!.findAll('td')[3]!.text()).toContain(status)
+    expect(rows[1]!.text()).toContain('ECPAY123')
+    expect(rows[1]!.text()).toContain('NT$ 1,450')
+    expect(rows[1]!.text()).toContain('2026-11-12 10:00')
+    expect(rows[0]!.findAll('td')[1]!.text()).toBe('—')
+    expect(rows[0]!.findAll('td')[4]!.text()).toBe('—')
+    expect(section.findAll('[type="danger"]')).toHaveLength(2)
+    expect(section.find('button').exists()).toBe(false)
+  })
+
+  it('付款紀錄為空顯示空狀態，不顯示退款警示', (): void => {
+    const section = mountDialog().get('[aria-label="付款紀錄"]')
+    expect(section.text()).toContain('尚無付款紀錄')
+    expect(section.find('table').exists()).toBe(false)
+    expect(section.find('[role="alert"]').exists()).toBe(false)
+  })
   it('顯示顧客明細全部資訊與 user_id、台北時間，買家備註只呈現純文字', (): void => {
     const wrapper = mountDialog({ ...order, buyer_note: '<img src=x onerror=alert(1)>\n請電聯' })
     const text = wrapper.text()

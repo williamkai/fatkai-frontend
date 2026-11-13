@@ -1,4 +1,11 @@
-import type { OrderFulfilmentStatus, OrderStatus, StoreBrand } from '../types'
+import type { OrderFulfilmentStatus, OrderStatus, PaymentStatus, StoreBrand } from '../types'
+
+export const shopPaymentStatusLabels: Record<PaymentStatus, string> = {
+  pending: '待付款',
+  succeeded: '成功',
+  failed: '失敗',
+  superseded: '已取代',
+}
 
 export const shopOrderStatusLabels: Record<OrderStatus, string> = {
   pending_payment: '待付款',

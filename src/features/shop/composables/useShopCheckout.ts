@@ -221,7 +221,11 @@ export function useShopCheckout(): UseShopCheckoutReturn {
       cart.clear()
       draftStorage.clear()
       if (!active) return
-      await router.replace({ name: 'ShopOrderDetail', params: { orderNumber: order.order_number } })
+      await router.replace({
+        name: 'ShopOrderDetail',
+        params: { orderNumber: order.order_number },
+        query: { pay: '1' },
+      })
     } catch (error: unknown) {
       if (!active) return
       if (completed.value) {

@@ -23,6 +23,8 @@ export function shopErrorMessage(error: unknown, fallback: string): string {
   if (error.status === 429 || error.code === 'RATE_LIMIT_EXCEEDED')
     return '操作過於頻繁，請稍候再試。'
   if (error.code === 'SHOP_ADDRESS_LIMIT') return '收件資料已達 20 筆上限，請先刪除一筆再新增。'
+  if (error.code === 'SHOP_PAYMENT_WINDOW_CLOSED') return '已超過可付款時間，請重新下單。'
+  if (error.code === 'SHOP_PAYMENT_ATTEMPTS_EXHAUSTED') return '付款次數已達上限，請重新下單。'
   return fallback
 }
 

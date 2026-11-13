@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { formatUtcIsoToTpeDateTime } from '@/core/utils/date'
 import { formatShopPrice } from '@/features/shop/utils/formatShopPrice'
-import { shopStoreBrandLabels } from '@/features/shop/utils/shopOrderLabels'
-import type { AdminShopOrderDetail } from '../types'
+import {
+  shopPaymentStatusLabels,
+  shopStoreBrandLabels,
+} from '@/features/shop/utils/shopOrderLabels'
+import type { AdminShopOrderDetail, OrderPaymentRead } from '../types'
 import AdminShopOrderTags from './AdminShopOrderTags.vue'
 
-defineProps<{
+const props = defineProps<{
   modelValue: boolean
   detail: AdminShopOrderDetail | null
   loading: boolean
@@ -13,6 +16,11 @@ defineProps<{
   submitting: boolean
   notice: string
 }>()
+const refundCount = computed(
+  (): number =>
+    props.detail?.payments.filter((payment: OrderPaymentRead): boolean => payment.needs_refund)
+      .length ?? 0,
+)
 const emit = defineEmits<{
   (e: 'close'): void
   (e: 'retry'): void
@@ -95,6 +103,47 @@ const emit = defineEmits<{
               <dd>{{ formatShopPrice(detail.total) }}</dd>
             </div>
           </dl>
+        </section>
+        <section class="space-y-3" aria-label="付款紀錄">
+          <h3 class="font-bold">付款紀錄</h3>
+          <p v-if="refundCount > 0" role="alert" class="text-red-600 dark:text-red-400">
+            此訂單有 {{ refundCount }} 筆需人工退款的付款
+          </p>
+          <p v-if="detail.payments.length === 0">尚無付款紀錄</p>
+          <div v-else class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+              <caption class="sr-only">
+                付款紀錄
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col" class="p-2">我方交易編號</th>
+                  <th scope="col" class="p-2">綠界交易編號</th>
+                  <th scope="col" class="p-2">金額</th>
+                  <th scope="col" class="p-2">狀態</th>
+                  <th scope="col" class="p-2">付款時間</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr
+                  v-for="payment in detail.payments"
+                  :key="payment.merchant_trade_no"
+                  class="border-t border-gray-200 dark:border-zinc-700"
+                >
+                  <td class="p-2">{{ payment.merchant_trade_no }}</td>
+                  <td class="p-2">{{ payment.provider_trade_no ?? '—' }}</td>
+                  <td class="whitespace-nowrap p-2">{{ formatShopPrice(payment.amount) }}</td>
+                  <td class="p-2">
+                    {{ shopPaymentStatusLabels[payment.status] }}
+                    <el-tag v-if="payment.needs_refund" type="danger">需退款</el-tag>
+                  </td>
+                  <td class="whitespace-nowrap p-2">
+                    {{ payment.paid_at ? formatUtcIsoToTpeDateTime(payment.paid_at) : '—' }}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </section>
         <section class="space-y-2">
           <h3 class="font-bold">收件資料</h3>

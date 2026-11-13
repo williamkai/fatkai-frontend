@@ -29,7 +29,7 @@ vi.mock('element-plus', () => ({
 }))
 
 const row = { ...createOrderListItem({ status: 'paid' }), user_id: 7 }
-const order: AdminShopOrderDetail = { ...createOrder({ status: 'paid' }), user_id: 7 }
+const order: AdminShopOrderDetail = { ...createOrder({ status: 'paid' }), user_id: 7, payments: [] }
 const shipped: AdminShopOrderDetail = {
   ...order,
   fulfilment_status: 'shipped',

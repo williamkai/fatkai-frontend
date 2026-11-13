@@ -9,6 +9,7 @@ import {
 import {
   createOrderListItem,
   createOrderPage,
+  createPayment,
   createResponse,
   createShippingAddress,
 } from '../test/fixtures'
@@ -20,6 +21,12 @@ beforeEach((): void => {
 })
 
 describe('Shop 結帳 HTTP 契約', (): void => {
+  it('發起付款編碼訂單編號且保留完整已簽章回應', async (): Promise<void> => {
+    const response = createResponse(createPayment())
+    mocks.post.mockResolvedValueOnce(response)
+    expect(await shopOrderAPI.startPayment('SH/a?b')).toBe(response)
+    expect(mocks.post).toHaveBeenCalledExactlyOnceWith('/v1/shop/orders/SH%2Fa%3Fb/payments')
+  })
   it('訂單清單傳遞分頁及狀態，保留後端順序與分頁回應', async (): Promise<void> => {
     const response = createOrderPage([createOrderListItem()], { total: 21, total_pages: 2 })
     mocks.get.mockResolvedValueOnce(response)

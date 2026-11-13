@@ -90,6 +90,28 @@ export interface OrderCreate {
 
 export type OrderStatus = 'pending_payment' | 'paid' | 'cancelled' | 'expired'
 export type OrderFulfilmentStatus = 'unfulfilled' | 'shipped' | 'completed'
+export type PaymentStatus = 'pending' | 'succeeded' | 'failed' | 'superseded'
+
+/** Hand-written mirror of the signed ECPay fields; preserve every value as returned. */
+export interface PaymentFormFields {
+  MerchantID: string
+  MerchantTradeNo: string
+  MerchantTradeDate: string
+  PaymentType: 'aio'
+  TotalAmount: number
+  TradeDesc: string
+  ItemName: string
+  ReturnURL: string
+  OrderResultURL: string
+  ChoosePayment: 'Credit'
+  EncryptType: 1
+  CheckMacValue: string
+}
+
+export interface PaymentStartRead {
+  action_url: string
+  fields: PaymentFormFields
+}
 
 export interface OrderListQuery {
   page: number
@@ -127,6 +149,8 @@ export interface OrderDetailRead {
   total: number
   created_at: string
   payment_deadline: string
+  can_start_payment: boolean
+  latest_payment_status: PaymentStatus | null
   buyer_note: string | null
   shipping_method_name: string
   shipping_kind: ShippingKind

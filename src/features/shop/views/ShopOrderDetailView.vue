@@ -2,6 +2,7 @@
 import BaseLoadError from '@/components/Base/BaseLoadError.vue'
 import { formatUtcIsoToTpeDateTime } from '@/core/utils/date'
 import { useShopOrderDetail } from '../composables/useShopOrderDetail'
+import ShopPaymentForm from '../components/ShopPaymentForm.vue'
 import { formatShopPrice } from '../utils/formatShopPrice'
 import {
   shopFulfilmentLabels,
@@ -9,12 +10,26 @@ import {
   shopStoreBrandLabels,
 } from '../utils/shopOrderLabels'
 
-const { order, isLoading, isCancelling, isNotFound, loadError, notice, reload, cancel } =
-  useShopOrderDetail()
+const {
+  order,
+  isLoading,
+  isCancelling,
+  isStartingPayment,
+  isConfirming,
+  paymentForm,
+  isNotFound,
+  loadError,
+  notice,
+  reload,
+  cancel,
+  startPayment,
+  paymentFormError,
+} = useShopOrderDetail()
 </script>
 
 <template>
   <div class="mx-auto max-w-4xl space-y-6 pb-10 text-gray-900 dark:text-gray-100">
+    <ShopPaymentForm :payment="paymentForm" @error="paymentFormError" />
     <header class="flex items-center justify-between gap-4">
       <h1 class="text-2xl font-bold">訂單詳情</h1>
       <RouterLink to="/shop/orders" class="font-semibold text-indigo-600 dark:text-indigo-400"
@@ -50,23 +65,55 @@ const { order, isLoading, isCancelling, isNotFound, loadError, notice, reload, c
           >
         </div>
         <p>建立時間：{{ formatUtcIsoToTpeDateTime(order.created_at) }}</p>
-        <template v-if="order.status === 'pending_payment'"
-          ><p>付款期限：{{ formatUtcIsoToTpeDateTime(order.payment_deadline) }}</p>
+        <template v-if="order.status === 'pending_payment'">
+          <p>付款期限：{{ formatUtcIsoToTpeDateTime(order.payment_deadline) }}</p>
           <p
-            role="note"
-            class="rounded-lg bg-amber-50 p-3 text-amber-900 dark:bg-amber-950 dark:text-amber-200"
+            v-if="isConfirming"
+            role="status"
+            class="flex items-center gap-2 rounded-lg bg-indigo-50 p-3 text-indigo-900 dark:bg-indigo-950 dark:text-indigo-200"
           >
-            線上付款尚未開放
+            <span
+              class="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent"
+              aria-hidden="true"
+            ></span
+            >付款結果確認中…
           </p>
-          <button
-            type="button"
-            :disabled="isCancelling"
-            class="rounded-lg border border-red-500 px-4 py-2 text-red-600 disabled:opacity-50 dark:text-red-400"
-            @click="cancel"
-          >
-            {{ isCancelling ? '取消中...' : '取消訂單' }}
-          </button></template
-        >
+          <template v-else>
+            <p
+              v-if="!order.can_start_payment"
+              role="note"
+              class="rounded-lg bg-amber-50 p-3 text-amber-900 dark:bg-amber-950 dark:text-amber-200"
+            >
+              已超過可付款時間，請重新下單
+            </p>
+            <p
+              v-if="order.can_start_payment && order.latest_payment_status === 'failed'"
+              role="note"
+              class="rounded-lg bg-amber-50 p-3 text-amber-900 dark:bg-amber-950 dark:text-amber-200"
+            >
+              上次付款未成功，請重新付款
+            </p>
+            <div class="flex flex-wrap gap-3">
+              <button
+                v-if="order.can_start_payment"
+                type="button"
+                :disabled="isStartingPayment || isCancelling"
+                class="rounded-lg bg-indigo-600 px-4 py-2 text-white disabled:opacity-50 dark:bg-indigo-500"
+                @click="startPayment"
+              >
+                {{ isStartingPayment ? '正在前往付款...' : '前往付款' }}
+              </button>
+              <button
+                type="button"
+                :disabled="isCancelling || isStartingPayment"
+                class="rounded-lg border border-red-500 px-4 py-2 text-red-600 disabled:opacity-50 dark:text-red-400"
+                @click="cancel"
+              >
+                {{ isCancelling ? '取消中...' : '取消訂單' }}
+              </button>
+            </div>
+          </template>
+        </template>
       </section>
       <section
         class="space-y-4 rounded-xl bg-white p-5 dark:bg-zinc-900"

@@ -128,7 +128,7 @@ describe('useShopCheckout', (): void => {
     })
     expect(cart.items).toEqual([])
     expect(sessionStorage.getItem(SHOP_CHECKOUT_DRAFT_KEY)).toBeNull()
-    expect(router.currentRoute.value.fullPath).toBe('/shop/orders/SH202611122345ABCD')
+    expect(router.currentRoute.value.fullPath).toBe('/shop/orders/SH202611122345ABCD?pay=1')
     expect(state.isEmpty.value).toBe(false)
     expect(state.canSubmit.value).toBe(false)
   })
