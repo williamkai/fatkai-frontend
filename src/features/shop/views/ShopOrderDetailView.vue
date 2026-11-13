@@ -20,6 +20,7 @@ const {
   isNotFound,
   loadError,
   notice,
+  isPaymentSucceeded,
   reload,
   cancel,
   startPayment,
@@ -36,6 +37,13 @@ const {
         >返回我的訂單</RouterLink
       >
     </header>
+    <p
+      v-if="isPaymentSucceeded"
+      role="status"
+      class="rounded-lg bg-green-50 p-4 text-green-900 dark:bg-green-950 dark:text-green-200"
+    >
+      付款成功
+    </p>
     <p
       v-if="notice"
       role="alert"

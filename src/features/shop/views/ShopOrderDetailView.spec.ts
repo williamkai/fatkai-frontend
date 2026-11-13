@@ -25,6 +25,7 @@ function createState(): UseShopOrderDetailReturn {
     isNotFound: ref(false),
     loadError: ref(false),
     notice: ref(''),
+    isPaymentSucceeded: ref(false),
     reload: vi.fn(),
     cancel: vi.fn(),
     startPayment: vi.fn(),
@@ -85,6 +86,15 @@ describe('ShopOrderDetailView', (): void => {
       wrapper.findAll('button').every((button) => button.attributes('disabled') !== undefined),
     ).toBe(true)
     expect(wrapper.text()).toContain(busy === 'isStartingPayment' ? '正在前往付款...' : '取消中...')
+  })
+  it('付款成功以狀態提示顯示，不使用警告提示', async (): Promise<void> => {
+    const state = createState()
+    const wrapper = mountPage(state)
+    expect(wrapper.text()).not.toContain('付款成功')
+    state.isPaymentSucceeded.value = true
+    await wrapper.vm.$nextTick()
+    expect(wrapper.get('[role="status"]').text()).toBe('付款成功')
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
   })
   it('付款表單接收回應並將提交錯誤交回 composable', (): void => {
     const state = createState()

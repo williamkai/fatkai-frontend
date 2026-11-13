@@ -18,6 +18,7 @@ export interface UseShopOrderDetailReturn {
   isNotFound: Ref<boolean>
   loadError: Ref<boolean>
   notice: Ref<string>
+  isPaymentSucceeded: Ref<boolean>
   reload: () => Promise<void>
   cancel: () => Promise<void>
   startPayment: () => Promise<void>
@@ -36,6 +37,7 @@ export function useShopOrderDetail(): UseShopOrderDetailReturn {
   const isNotFound = ref(false)
   const loadError = ref(false)
   const notice = ref('')
+  const isPaymentSucceeded = ref(false)
   let version = 0
   let active = true
   let pollTimer: ReturnType<typeof setTimeout> | null = null
@@ -51,6 +53,7 @@ export function useShopOrderDetail(): UseShopOrderDetailReturn {
     isStartingPayment.value = false
     isCancelling.value = false
     notice.value = ''
+    isPaymentSucceeded.value = false
     order.value = null
     isNotFound.value = false
     loadError.value = false
@@ -150,7 +153,7 @@ export function useShopOrderDetail(): UseShopOrderDetailReturn {
         order.value.latest_payment_status === 'failed'
       ) {
         stopConfirming()
-        if (order.value?.status === 'paid') notice.value = '付款成功'
+        if (order.value?.status === 'paid') isPaymentSucceeded.value = true
       } else if (attempts >= PAYMENT_POLL_MAX_ATTEMPTS) {
         stopConfirming()
         notice.value = '付款結果尚未確認，請稍後重新整理本頁'
@@ -188,7 +191,7 @@ export function useShopOrderDetail(): UseShopOrderDetailReturn {
     await loadOrder(request)
     if (!isCurrent(request) || !order.value) return
     if (returned) {
-      if (order.value.status === 'paid') notice.value = '付款成功'
+      if (order.value.status === 'paid') isPaymentSucceeded.value = true
       else if (
         order.value.status === 'pending_payment' &&
         order.value.latest_payment_status !== 'failed'
@@ -271,6 +274,7 @@ export function useShopOrderDetail(): UseShopOrderDetailReturn {
     isNotFound,
     loadError,
     notice,
+    isPaymentSucceeded,
     reload,
     cancel,
     startPayment,
