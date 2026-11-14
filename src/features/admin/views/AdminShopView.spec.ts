@@ -216,13 +216,12 @@ describe('AdminShopView', () => {
     mocks.updateShippingMethod.mockResolvedValue(true)
   })
 
-  it('預設顯示商品分頁：封面、價格範圍與分頁；掛載時讀取分類供篩選與表單使用', () => {
+  it('預設顯示商品分頁：封面、價格範圍與分頁；分類供篩選與表單使用', () => {
     setStates()
     const wrapper = mountView()
-    expect(mocks.fetchCategories).toHaveBeenCalledOnce()
     expect(wrapper.get('button').text()).toBe('新增商品')
     expect(wrapper.get('img').attributes('src')).toContain('/v1/files/public/a.png')
-    expect(wrapper.text()).toContain('$180 – $200')
+    expect(wrapper.text()).toContain('NT$ 180 – NT$ 200')
     expect(wrapper.getComponent({ name: 'BasePagination' }).attributes()).toMatchObject({
       total: '1',
       'page-size': '10',
@@ -237,7 +236,7 @@ describe('AdminShopView', () => {
     const states = setStates()
     const single = { ...product, images: [], variants: [product.variants[0]!] }
     states.product.products.value = [single]
-    expect(mountView(single).text()).toContain('$180')
+    expect(mountView(single).text()).toContain('NT$ 180')
     const empty = { ...product, images: [], variants: [] }
     states.product.products.value = [empty]
     const wrapper = mountView(empty)

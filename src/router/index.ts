@@ -109,6 +109,15 @@ const router = createRouter({
   ],
 })
 
+const KEEPS_CHECKOUT_INTENT_PREFIXES = [
+  '/login',
+  '/register',
+  '/resend-verification',
+  '/verify',
+  '/auth/',
+  '/welcome-profile',
+]
+
 // 1. 移除第三個參數 next
 router.beforeEach((to) => {
   const authStore = useAuthStore()
@@ -145,7 +154,9 @@ router.beforeEach((to) => {
     return decision.path
   }
 
-  if (to.name === 'ShopCheckout') clearPendingShopCheckout()
+  // 登入、註冊與新手引導途中保留結帳意圖；走到其他頁面代表已放棄，清除旗標避免之後登入被帶去結帳。
+  if (!KEEPS_CHECKOUT_INTENT_PREFIXES.some((prefix) => to.path.startsWith(prefix)))
+    clearPendingShopCheckout()
 
   // 2. 通過驗證時回傳 true（或不回傳），完全不需要呼叫 next()
   return true

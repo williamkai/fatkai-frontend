@@ -1,4 +1,6 @@
+import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { defineComponent } from 'vue'
 
 import { useAdminShopCategory } from './useAdminShopCategory'
 import type { AdminProductCategory } from '../types'
@@ -45,6 +47,22 @@ describe('useAdminShopCategory', () => {
     mocks.create.mockResolvedValue({ result: true, data: category })
     mocks.update.mockResolvedValue({ result: true, data: category })
     mocks.delete.mockResolvedValue({ result: true })
+  })
+
+  it('掛載時自動讀取分類', async () => {
+    let state!: ReturnType<typeof useAdminShopCategory>
+    const wrapper = mount(
+      defineComponent({
+        setup() {
+          state = useAdminShopCategory()
+          return () => null
+        },
+      }),
+    )
+    await flushPromises()
+    expect(mocks.list).toHaveBeenCalledOnce()
+    expect(state.categories.value).toEqual([category])
+    wrapper.unmount()
   })
 
   it('載入中顯示 loading，完成後寫入分類清單', async () => {

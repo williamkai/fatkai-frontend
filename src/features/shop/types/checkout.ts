@@ -175,12 +175,6 @@ export interface UnpurchasableVariant {
   variant_name: string | null
 }
 
-export interface CheckoutAmounts {
-  subtotal: number
-  shipping_fee: number
-  total: number
-}
-
 export interface ShopCheckoutDraft {
   shippingMethodId: number | null
   buyerNote: string

@@ -185,6 +185,15 @@ describe('application router integration', () => {
     expect(hasPendingShopCheckout()).toBe(false)
   })
 
+  it('訪客被擋到登入頁後改逛其他頁面即清除旗標，註冊流程中則保留', async (): Promise<void> => {
+    await router.push('/shop/checkout')
+    expect(hasPendingShopCheckout()).toBe(true)
+    await router.push('/register')
+    expect(hasPendingShopCheckout()).toBe(true)
+    await router.push('/shop')
+    expect(hasPendingShopCheckout()).toBe(false)
+  })
+
   it('結帳被基本資料 gate 攔下時保留旗標', async (): Promise<void> => {
     setLoggedIn(UserRole.USER, null)
     await router.push('/shop/checkout')

@@ -19,7 +19,6 @@ const {
   isLoading: isCategoryLoading,
   isSubmitting: isCategorySubmitting,
   categories,
-  fetchCategories,
   createCategory,
   updateCategory,
   deleteCategory,
@@ -92,7 +91,7 @@ const priceLabel = (product: AdminProduct): string => {
   if (prices.length === 0) return '—'
   const min = Math.min(...prices)
   const max = Math.max(...prices)
-  return min === max ? `$${min}` : `$${min} – $${max}`
+  return min === max ? moneyLabel(min) : `${moneyLabel(min)} – ${moneyLabel(max)}`
 }
 
 // ── 分類 ──
@@ -167,10 +166,6 @@ const openCreate = (): void => {
   else if (activeTab.value === 'category') openCreateCategory()
   else openCreateShippingMethod()
 }
-
-onMounted(() => {
-  void fetchCategories()
-})
 </script>
 
 <template>

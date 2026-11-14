@@ -83,6 +83,10 @@ export function useAdminShopCategory(): UseAdminShopCategoryReturn {
       },
     )
 
+  onMounted(() => {
+    void fetchCategories()
+  })
+
   return {
     isLoading,
     isSubmitting,

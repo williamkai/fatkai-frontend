@@ -144,8 +144,20 @@ describe('useShopCheckout', (): void => {
         data: { subtotal: 1500, shipping_fee: 60, total: 1560 },
       }),
     )
+    const line = { ...createCheckoutPreview().lines[0]!, unit_price: 1500, line_total: 1500 }
+    mocks.preview.mockResolvedValueOnce(
+      createResponse(
+        createCheckoutPreview({ lines: [line], subtotal: 1500, shipping_fee: 60, total: 1560 }),
+      ),
+    )
     await state.submit()
-    expect(state.preview.value).toMatchObject({ subtotal: 1500, shipping_fee: 60, total: 1560 })
+    // 重新取得整份預覽：明細單價與合計一起更新，不會只換合計
+    expect(state.preview.value).toMatchObject({
+      lines: [{ unit_price: 1500, line_total: 1500 }],
+      subtotal: 1500,
+      shipping_fee: 60,
+      total: 1560,
+    })
     expect(state.notice.value).toContain('再次送出')
     expect(mocks.create).toHaveBeenCalledOnce()
     expect(useShopCartStore().items).toHaveLength(1)

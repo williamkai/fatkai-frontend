@@ -1,6 +1,6 @@
 import { AppError } from '@/core/http/errors'
 import type { ApiResponse } from '@/core/types'
-import type { CheckoutAmounts, UnpurchasableVariant } from '../types'
+import type { UnpurchasableVariant } from '../types'
 
 export function unwrapShopResponse<T>(response: ApiResponse<T>): T {
   if (!response.result)
@@ -41,13 +41,4 @@ export function readUnpurchasableVariants(data: unknown): UnpurchasableVariant[]
       (value.product_name === null || typeof value.product_name === 'string') &&
       (value.variant_name === null || typeof value.variant_name === 'string'),
   )
-}
-
-export function readCheckoutAmounts(data: unknown): CheckoutAmounts | null {
-  if (!isRecord(data)) return null
-  for (const key of ['subtotal', 'shipping_fee', 'total']) {
-    const amount = data[key]
-    if (typeof amount !== 'number' || !Number.isSafeInteger(amount) || amount < 0) return null
-  }
-  return data as unknown as CheckoutAmounts
 }

@@ -12,7 +12,6 @@ import type {
 } from '../types'
 import {
   isShopNotFound,
-  readCheckoutAmounts,
   readUnpurchasableVariants,
   shopErrorMessage,
   unwrapShopResponse,
@@ -146,9 +145,10 @@ export function useShopCheckout(): UseShopCheckoutReturn {
       preview.value = null
       notice.value = '部分商品已無法購買，請返回購物車調整。'
     } else if (error instanceof AppError && error.code === 'SHOP_TOTAL_MISMATCH') {
-      const amounts = readCheckoutAmounts(error.data)
-      preview.value = amounts && preview.value ? { ...preview.value, ...amounts } : null
-      notice.value = '訂單金額已變更，請確認最新金額後再次送出訂單。'
+      // 重新取得整份預覽，讓各行單價與合計一致；只併入新合計會留下舊的明細。
+      await refreshPreview()
+      if (active && !previewError.value)
+        notice.value = '訂單金額已變更，請確認最新金額後再次送出訂單。'
     } else if (
       isShopNotFound(error) ||
       (error instanceof AppError && error.code === 'SHOP_SHIPPING_MISMATCH')
