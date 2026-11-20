@@ -3,25 +3,12 @@
 .coaching-dialog,
 .coaching-editor,
 .coaching-panel {
-  --coaching-surface: #ffffff;
-  --coaching-muted: #f9fafb;
-  --coaching-border: #e5e7eb;
-  --coaching-text: #111827;
-  --coaching-secondary: #6b7280;
-  --el-mask-color: rgb(249 250 251 / 85%);
+  --coaching-surface: var(--bg-overlay);
+  --coaching-muted: var(--bg-muted);
+  --coaching-border: var(--border-overlay);
+  --coaching-text: var(--text-primary);
+  --coaching-secondary: var(--text-secondary);
   color: var(--coaching-text);
-}
-
-.dark .coaching-drawer,
-.dark .coaching-dialog,
-.dark .coaching-editor,
-.dark .coaching-panel {
-  --coaching-surface: var(--ui-zinc-900);
-  --coaching-muted: #09090b;
-  --coaching-border: var(--ui-zinc-700);
-  --coaching-text: var(--ui-zinc-100);
-  --coaching-secondary: var(--ui-zinc-400);
-  --el-mask-color: rgb(9 9 11 / 85%);
 }
 
 .coaching-drawer.el-drawer {

@@ -22,25 +22,19 @@
   border-radius: 1rem !important;
   overflow: hidden;
   max-width: 95vw !important;
-  background-color: white !important;
-}
-
-.dark .app-custom-dialog {
-  background-color: var(--ui-zinc-900) !important;
-  border: 1px solid var(--ui-zinc-700);
+  background-color: var(--bg-overlay) !important;
+  color: var(--text-primary);
+  border: 1px solid var(--border-overlay);
 }
 
 .app-custom-dialog .el-dialog__title {
   font-size: 1.25rem;
   font-weight: 900;
-  color: #111827;
-}
-.dark .app-custom-dialog .el-dialog__title {
-  color: #f3f4f6;
+  color: var(--text-primary);
 }
 
 .app-custom-dialog .el-dialog__headerbtn .el-dialog__close {
-  color: #9ca3af;
+  color: var(--text-secondary);
   transition: color 0.2s;
 }
 .app-custom-dialog .el-dialog__headerbtn .el-dialog__close:hover {

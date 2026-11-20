@@ -1,6 +1,10 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { SystemModuleCode, UserRole } from '@/core/types'
+import {
+  hasPendingShopCheckout,
+  rememberPendingShopCheckout,
+} from '@/core/utils/pendingShopCheckout'
 
 const mocks = vi.hoisted(() => {
   const activeModules = new Set<SystemModuleCode>()
@@ -16,6 +20,8 @@ const mocks = vi.hoisted(() => {
     authStore,
     error: vi.fn(),
     warning: vi.fn(),
+    isPwaStandalone: false,
+    hasCompletedSyncPreferenceOnboarding: true,
   }
 })
 
@@ -42,11 +48,13 @@ vi.mock('@/stores/auth', () => ({
 }))
 
 vi.mock('@/stores/localMirrorPreference', () => ({
-  useLocalMirrorPreferenceStore: () => ({ hasCompletedSyncPreferenceOnboarding: true }),
+  useLocalMirrorPreferenceStore: () => ({
+    hasCompletedSyncPreferenceOnboarding: mocks.hasCompletedSyncPreferenceOnboarding,
+  }),
 }))
 
 vi.mock('@/core/device/useIsPwaStandalone', () => ({
-  isPwaStandaloneNow: () => false,
+  isPwaStandaloneNow: () => mocks.isPwaStandalone,
 }))
 
 vi.mock('@/layouts/MainLayout.vue', () => ({
@@ -76,6 +84,12 @@ vi.mock('@/features/admin/views/AdminUserView.vue', () => ({
 vi.mock('@/features/onboarding/views/OnboardingIntroView.vue', () => ({
   default: { template: '<main>Onboarding</main>' },
 }))
+vi.mock('@/features/onboarding/views/OnboardingSyncPreferenceView.vue', () => ({
+  default: { template: '<main>Sync preference</main>' },
+}))
+vi.mock('@/features/shop/views/ShopCheckoutView.vue', () => ({
+  default: { template: '<main>Checkout</main>' },
+}))
 
 import router, { isStaleChunkLoadError } from './index'
 
@@ -102,6 +116,9 @@ function setLoggedIn(
 describe('application router integration', () => {
   beforeEach(async () => {
     setLoggedOut()
+    sessionStorage.clear()
+    mocks.isPwaStandalone = false
+    mocks.hasCompletedSyncPreferenceOnboarding = true
     vi.clearAllMocks()
     await router.replace('/')
   })
@@ -140,6 +157,61 @@ describe('application router integration', () => {
     expect(router.currentRoute.value.path).toBe('/login')
     expect(mocks.warning).toHaveBeenCalledWith('請先登入')
     expect(router.currentRoute.value.meta.title).toBe('登入頁面')
+    expect(hasPendingShopCheckout()).toBe(false)
+  })
+
+  it.each(['/shop/checkout', '/shop/checkout?source=cart'])(
+    '訪客進入 %s 才記錄待結帳',
+    async (path): Promise<void> => {
+      await router.push(path)
+      expect(router.currentRoute.value.path).toBe('/login')
+      expect(hasPendingShopCheckout()).toBe(true)
+    },
+  )
+
+  it.each(['/shop/orders', '/shop/orders/opaque', '/food-library', '/user/profile'])(
+    '其他受保護路由 %s 不記錄結帳',
+    async (path): Promise<void> => {
+      await router.push(path)
+      expect(hasPendingShopCheckout()).toBe(false)
+    },
+  )
+
+  it('已登入進入結帳即清除旗標，後續登入不會被舊旗標影響', async (): Promise<void> => {
+    rememberPendingShopCheckout()
+    setLoggedIn()
+    await router.push('/shop/checkout')
+    expect(router.currentRoute.value.name).toBe('ShopCheckout')
+    expect(hasPendingShopCheckout()).toBe(false)
+  })
+
+  it('訪客被擋到登入頁後改逛其他頁面即清除旗標，註冊流程中則保留', async (): Promise<void> => {
+    await router.push('/shop/checkout')
+    expect(hasPendingShopCheckout()).toBe(true)
+    await router.push('/register')
+    expect(hasPendingShopCheckout()).toBe(true)
+    await router.push('/shop')
+    expect(hasPendingShopCheckout()).toBe(false)
+  })
+
+  it('結帳被基本資料 gate 攔下時保留旗標', async (): Promise<void> => {
+    setLoggedIn(UserRole.USER, null)
+    await router.push('/shop/checkout')
+    expect(router.currentRoute.value.name).toBe('OnboardingIntro')
+    expect(hasPendingShopCheckout()).toBe(true)
+  })
+
+  it('結帳被 PWA 同步偏好 gate 攔下時重記旗標，完成後允許進入並清除', async (): Promise<void> => {
+    setLoggedIn()
+    mocks.isPwaStandalone = true
+    mocks.hasCompletedSyncPreferenceOnboarding = false
+    await router.push('/shop/checkout')
+    expect(router.currentRoute.value.name).toBe('OnboardingSyncPreference')
+    expect(hasPendingShopCheckout()).toBe(true)
+    mocks.hasCompletedSyncPreferenceOnboarding = true
+    await router.push('/shop/checkout')
+    expect(router.currentRoute.value.name).toBe('ShopCheckout')
+    expect(hasPendingShopCheckout()).toBe(false)
   })
 
   it('登入使用者進入 guest route 時無提示導回首頁', async () => {

@@ -20,6 +20,8 @@ interface ImportMetaEnv {
   readonly VITE_APP_VERSION: string
   /** Cloudflare Turnstile 公開 Site Key（與後端 TURNSTILE_SECRET_KEY 成對） */
   readonly VITE_TURNSTILE_SITE_KEY: string
+  /** Shop 開關：true／false；未設定時僅開發環境啟用。 */
+  readonly VITE_SHOP_ENABLED?: string
 }
 
 interface ImportMeta {

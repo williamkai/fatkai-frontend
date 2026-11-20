@@ -845,6 +845,71 @@ describe('useFinanceTransactions 的本機 CRUD 與鏡像轉帳', () => {
     }
   }
 
+  it('本機篩選父分類時包含子分類的交易，篩選子分類只含自己', async () => {
+    await offlineDb.financeCategoryMirror.put({
+      clientUuid: 'cat-child',
+      serverId: null,
+      name: '早餐',
+      categoryType: 'expense',
+      icon: null,
+      color: null,
+      isSystem: false,
+      syncStatus: 'synced',
+      sortOrder: 0,
+      parentServerId: null,
+      parentClientUuid: 'cat-1',
+      createdAt: '2026-01-01T00:00:00Z',
+      updatedAt: '2026-01-01T00:00:00Z',
+    })
+    const { state, unmount } = mountFinanceTransactions([], true)
+    await state.createTransaction(localPayload())
+    await state.createTransaction(
+      localPayload({
+        category_id: localIdFromClientUuid('cat-child'),
+        transaction_at: '2026-07-26T04:00:00Z',
+      }),
+    )
+    await vi.waitFor(() => expect(state.total.value).toBe(2))
+
+    state.queryParams.category_id = localIdFromClientUuid('cat-1')
+    await vi.waitFor(() => expect(state.total.value).toBe(2))
+    state.queryParams.category_id = localIdFromClientUuid('cat-child')
+    await vi.waitFor(() => expect(state.total.value).toBe(1))
+    unmount()
+  })
+
+  it('include_child_categories=false 時，本機篩選父分類只含掛在父分類本身的交易', async () => {
+    await offlineDb.financeCategoryMirror.put({
+      clientUuid: 'cat-child',
+      serverId: null,
+      name: '早餐',
+      categoryType: 'expense',
+      icon: null,
+      color: null,
+      isSystem: false,
+      syncStatus: 'synced',
+      sortOrder: 0,
+      parentServerId: null,
+      parentClientUuid: 'cat-1',
+      createdAt: '2026-01-01T00:00:00Z',
+      updatedAt: '2026-01-01T00:00:00Z',
+    })
+    const { state, unmount } = mountFinanceTransactions([], true)
+    await state.createTransaction(localPayload())
+    await state.createTransaction(
+      localPayload({
+        category_id: localIdFromClientUuid('cat-child'),
+        transaction_at: '2026-07-26T04:00:00Z',
+      }),
+    )
+    await vi.waitFor(() => expect(state.total.value).toBe(2))
+
+    state.queryParams.category_id = localIdFromClientUuid('cat-1')
+    state.queryParams.include_child_categories = false
+    await vi.waitFor(() => expect(state.total.value).toBe(1))
+    unmount()
+  })
+
   it('本機支出新增、更新與刪除會持久化並正確回滾帳戶餘額', async () => {
     const { state, unmount } = mountFinanceTransactions([], true)
     await expect(state.createTransaction(localPayload())).resolves.toBe(true)

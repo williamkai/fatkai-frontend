@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { UserInfo } from '../types'
+import {
+  hasPendingShopCheckout,
+  rememberPendingShopCheckout,
+} from '@/core/utils/pendingShopCheckout'
 import { redirectAfterAuthLogin } from './redirectAfterAuthLogin'
 
 const mocks = vi.hoisted(() => ({
@@ -51,6 +55,30 @@ describe('redirectAfterAuthLogin', () => {
     redirectAfterAuthLogin(createUser('male'))
 
     expect(mocks.push).toHaveBeenCalledWith({ name: 'home' })
+  })
+
+  it.each([false, true])('待結帳登入後返回結帳並清除旗標（replace=%s）', (replace): void => {
+    rememberPendingShopCheckout()
+    redirectAfterAuthLogin(createUser('male'), replace)
+    expect(replace ? mocks.replace : mocks.push).toHaveBeenCalledWith({ path: '/shop/checkout' })
+    expect(hasPendingShopCheckout()).toBe(false)
+    redirectAfterAuthLogin(createUser('male'), replace)
+    expect(replace ? mocks.replace : mocks.push).toHaveBeenLastCalledWith({ name: 'home' })
+  })
+
+  it.each([null, '', '   '])('性別缺漏（%s）保留待結帳旗標，先完成 onboarding', (gender): void => {
+    rememberPendingShopCheckout()
+    redirectAfterAuthLogin(createUser(gender))
+    expect(mocks.push).toHaveBeenCalledWith({ name: 'OnboardingIntro' })
+    expect(hasPendingShopCheckout()).toBe(true)
+  })
+
+  it('教練邀請優先於待結帳，結帳旗標尚不消費', (): void => {
+    sessionStorage.setItem('coaching:join-token', 'token')
+    rememberPendingShopCheckout()
+    redirectAfterAuthLogin(createUser('male'))
+    expect(mocks.push).toHaveBeenCalledWith({ path: '/coaching/join' })
+    expect(hasPendingShopCheckout()).toBe(true)
   })
 
   it.each([null, '', '   '])('性別缺漏（%s）時導向 onboarding', (gender) => {

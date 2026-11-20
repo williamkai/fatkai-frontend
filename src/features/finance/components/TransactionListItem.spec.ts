@@ -83,6 +83,45 @@ describe('TransactionListItem', () => {
     expect(summary.attributes('aria-expanded')).toBe('true')
   })
 
+  it('寬螢幕單列也能 click／Enter 展開明細，與窄視窗共用同一個展開狀態', async () => {
+    const wrapper = mountItem(createFinanceTransaction({ description: '午餐', note: '同事聚餐' }))
+    const [mobileRow, desktopRow] = wrapper.findAll('[role="button"]')
+    if (!mobileRow || !desktopRow) throw new Error('Expected mobile and desktop rows')
+    const panel = (): ReturnType<typeof wrapper.get> =>
+      wrapper.get(`#${desktopRow.attributes('aria-controls')}`)
+
+    expect(desktopRow.attributes('aria-expanded')).toBe('false')
+    expect(panel().attributes('style')).toContain('display: none')
+
+    await desktopRow.trigger('click')
+    expect(desktopRow.attributes('aria-expanded')).toBe('true')
+    expect(mobileRow.attributes('aria-expanded')).toBe('true')
+    expect(panel().attributes('style') ?? '').not.toContain('display: none')
+    expect(panel().text()).toContain('同事聚餐')
+
+    await desktopRow.trigger('keydown', { key: 'Enter' })
+    expect(desktopRow.attributes('aria-expanded')).toBe('false')
+  })
+
+  it('寬螢幕單列的編輯／刪除不會順帶觸發展開', async () => {
+    const wrapper = mountItem()
+    const desktopRow = wrapper.findAll('[role="button"]')[1]
+    // 單列內的操作按鈕是 DOM 中最後一組（窄視窗的在展開面板裡，單列的在列內）
+    const inlineEdit = desktopRow?.find('[data-test="edit"]')
+    await inlineEdit?.trigger('click')
+
+    expect(wrapper.emitted('edit')).toHaveLength(1)
+    expect(desktopRow?.attributes('aria-expanded')).toBe('false')
+  })
+
+  it('readonly 時不顯示編輯／刪除', () => {
+    const wrapper = mount(TransactionListItem, {
+      props: { transaction: createFinanceTransaction(), readonly: true },
+      global: { stubs: { BaseListActions: BaseListActionsStub, ElIcon: true, ElTag: true } },
+    })
+    expect(wrapper.find('[data-test="edit"]').exists()).toBe(false)
+  })
+
   it('顯示轉帳去向並轉送 edit/delete', async () => {
     const transaction = createFinanceTransaction({
       transaction_type: 'transfer',

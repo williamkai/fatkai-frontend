@@ -20,12 +20,13 @@ const emit = defineEmits<{
     :model-value="modelValue"
     :title="detail?.title ?? '筆記全文'"
     width="min(92vw, 860px)"
+    class="app-custom-dialog"
     align-center
     destroy-on-close
     @update:model-value="emit('update:modelValue', $event)"
   >
     <div v-if="detail" class="space-y-4">
-      <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-400">
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-(--text-secondary)">
         <span
           >申請者：{{ detail.author_nickname || '未設定暱稱' }}（user_id:
           {{ detail.user_id }}）</span
@@ -37,7 +38,7 @@ const emit = defineEmits<{
         <span
           v-for="tag in detail.tags"
           :key="tag"
-          class="text-[10px] bg-gray-100 dark:bg-zinc-800 text-gray-500 px-2 py-0.5 rounded-md font-bold"
+          class="text-[10px] bg-(--bg-hover) text-(--text-secondary) px-2 py-0.5 rounded-md font-bold"
         >
           #{{ tag.trim() }}
         </span>
@@ -48,7 +49,9 @@ const emit = defineEmits<{
       </div>
 
       <div v-if="detail.images.length > 0">
-        <p class="mb-2 text-xs font-bold text-gray-500">附件圖片（{{ detail.images.length }}）</p>
+        <p class="mb-2 text-xs font-bold text-(--text-secondary)">
+          附件圖片（{{ detail.images.length }}）
+        </p>
         <ul class="grid grid-cols-3 sm:grid-cols-5 gap-2">
           <li v-for="image in detail.images" :key="image.url">
             <a :href="image.url" target="_blank" rel="noopener noreferrer">
@@ -56,7 +59,7 @@ const emit = defineEmits<{
                 :src="image.url"
                 :alt="image.filename ?? '附件圖片'"
                 loading="lazy"
-                class="aspect-square w-full rounded-lg object-cover bg-gray-100 dark:bg-zinc-800"
+                class="aspect-square w-full rounded-lg object-cover bg-(--bg-input-muted)"
               />
             </a>
           </li>

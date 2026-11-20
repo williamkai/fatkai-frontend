@@ -7,6 +7,7 @@ import {
   CHART_STATUS_COLORS,
 } from '@/components/Base/chartTheme'
 import { formatFinanceCurrency } from '../utils/formatFinanceAmount'
+import type { CategoryTransactionFilter } from '../types'
 
 const {
   monthlyReport,
@@ -18,6 +19,28 @@ const {
   trendMonths,
 } = useFinanceReports()
 const { amountHidden, maskAmount } = useFinancePrivacy()
+
+/** 明細抽屜：該分類在目前報表月份（台北曆日）內的收入或支出 */
+const detailFilter = ref<CategoryTransactionFilter | null>(null)
+const isDetailOpen = ref(false)
+function viewDetails(
+  categoryId: number,
+  categoryName: string,
+  transactionType: 'income' | 'expense',
+): void {
+  const year = selectedYear.value
+  const month = selectedMonth.value
+  const lastDay = new Date(year, month, 0).getDate() // 純日曆運算，不涉及裝置時區
+  const ym = `${year}-${String(month).padStart(2, '0')}`
+  detailFilter.value = {
+    categoryId,
+    categoryName,
+    transactionType,
+    startDate: `${ym}-01`,
+    endDate: `${ym}-${String(lastDay).padStart(2, '0')}`,
+  }
+  isDetailOpen.value = true
+}
 
 // 圖表 options／formatter 只在 options 物件換新時才會重繪；formatter 內呼叫 maskAmount 不會被
 // Vue 追蹤，切換金額遮罩時必須明確讀取 amountHidden，讓下列 computed 重新產生
@@ -208,6 +231,15 @@ const balanceColor = computed(() => {
                     <span class="text-xs text-gray-400 dark:text-zinc-500 w-8 text-right">
                       {{ item.percentage.toFixed(1) }}%
                     </span>
+                    <button
+                      v-if="item.category_id != null"
+                      type="button"
+                      class="text-xs text-green-600 dark:text-green-400 hover:underline shrink-0"
+                      :aria-label="`查看${item.category_name}明細`"
+                      @click="viewDetails(item.category_id, item.category_name, 'expense')"
+                    >
+                      明細
+                    </button>
                   </li>
                 </ul>
               </div>
@@ -256,6 +288,15 @@ const balanceColor = computed(() => {
                     <span class="text-xs text-gray-400 dark:text-zinc-500 w-8 text-right">
                       {{ item.percentage.toFixed(1) }}%
                     </span>
+                    <button
+                      v-if="item.category_id != null"
+                      type="button"
+                      class="text-xs text-green-600 dark:text-green-400 hover:underline shrink-0"
+                      :aria-label="`查看${item.category_name}明細`"
+                      @click="viewDetails(item.category_id, item.category_name, 'income')"
+                    >
+                      明細
+                    </button>
                   </li>
                 </ul>
               </div>
@@ -325,5 +366,7 @@ const balanceColor = computed(() => {
         </div>
       </BaseCard>
     </section>
+
+    <CategoryTransactionDrawer v-model:visible="isDetailOpen" :filter="detailFilter" />
   </div>
 </template>

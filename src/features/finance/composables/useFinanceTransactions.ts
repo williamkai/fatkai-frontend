@@ -34,8 +34,13 @@ import {
   updateTransaction as updateLocalTransaction,
   upsertFromServer as upsertTransactionFromServer,
 } from '../offline/transactionRepository'
+import { expandCategoryLocalIds } from '../offline/categoryTree'
 import { mirrorTransactionsToItems } from '../offline/transactionMapper'
-import type { FinanceAccountMirrorRecord, FinanceTransactionMirrorRecord } from '../offline/types'
+import type {
+  FinanceAccountMirrorRecord,
+  FinanceCategoryMirrorRecord,
+  FinanceTransactionMirrorRecord,
+} from '../offline/types'
 import type {
   AccountItem,
   CreateTransactionData,
@@ -220,6 +225,7 @@ export function useFinanceTransactions(
   // 每筆交易都要解析帳戶／分類，訂閱時用同一個 liveQuery 一併查詢三張表，任一張表有異動都會
   // 重新觸發；轉換過程是非同步，用 gen 計數器避免非同步結果依序落地時互相覆蓋。
   const mirrorRawList = ref<TransactionItem[]>([])
+  const mirrorCategoryRecords = ref<FinanceCategoryMirrorRecord[]>([])
   const isMirrorReady = ref(false)
   const mirrorGuard = useAsyncGuard()
 
@@ -238,6 +244,7 @@ export function useFinanceTransactions(
       }
     },
     next: (records) => {
+      mirrorCategoryRecords.value = records.categories
       void mirrorGuard
         .run(async () => {
           return mirrorTransactionsToItems(
@@ -259,6 +266,15 @@ export function useFinanceTransactions(
     },
   })
 
+  // 選父分類時一併納入子分類的交易，與後端 GET /finance/transactions 一致
+  const mirrorCategoryScope = computed(() =>
+    localQueryParams.category_id == null
+      ? null
+      : localQueryParams.include_child_categories === false
+        ? new Set([localQueryParams.category_id])
+        : expandCategoryLocalIds(localQueryParams.category_id, mirrorCategoryRecords.value),
+  )
+
   const mirrorFiltered = computed(() =>
     mirrorRawList.value
       .filter(
@@ -267,7 +283,8 @@ export function useFinanceTransactions(
       )
       .filter(
         (item) =>
-          localQueryParams.category_id == null || item.category_id === localQueryParams.category_id,
+          mirrorCategoryScope.value == null ||
+          (item.category_id != null && mirrorCategoryScope.value.has(item.category_id)),
       )
       .filter(
         (item) =>

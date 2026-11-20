@@ -6,6 +6,8 @@ import { formatFinanceCurrency } from '../utils/formatFinanceAmount'
 
 const props = defineProps<{
   transaction: TransactionItem
+  /** 唯讀（例如報表明細抽屜）：不顯示編輯／刪除 */
+  readonly?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -17,6 +19,7 @@ const emit = defineEmits<{
 const { maskAmount } = useFinancePrivacy()
 
 const isExpanded = ref(false)
+const detailId = `tx-detail-${props.transaction.client_uuid}`
 
 const typeInfo = computed(() => TRANSACTION_TYPE_DISPLAY_MAP[props.transaction.transaction_type])
 
@@ -135,69 +138,17 @@ const onSummaryKeydown = (event: KeyboardEvent): void => {
           <i-ep-arrow-down />
         </el-icon>
       </div>
-
-      <div
-        v-show="isExpanded"
-        class="flex gap-3 px-4 pb-3 pt-1 pl-[4.25rem] bg-gray-50 dark:bg-zinc-700/30"
-        @click.stop
-      >
-        <div class="flex-1 min-w-0 space-y-1.5 text-xs">
-          <div class="flex items-start gap-2">
-            <span class="text-gray-400 dark:text-zinc-500 shrink-0">帳戶</span>
-            <span class="text-gray-700 dark:text-zinc-200">
-              {{ transaction.account.name }}
-              <template v-if="transaction.transfer_account">
-                → {{ transaction.transfer_account.name }}
-              </template>
-            </span>
-          </div>
-
-          <div v-if="transaction.description" class="flex items-start gap-2">
-            <span class="text-gray-400 dark:text-zinc-500 shrink-0">說明</span>
-            <span class="text-gray-700 dark:text-zinc-200">{{ transaction.description }}</span>
-          </div>
-
-          <div v-if="transaction.note" class="flex items-start gap-2">
-            <span class="text-gray-400 dark:text-zinc-500 shrink-0">備註</span>
-            <span class="text-gray-700 dark:text-zinc-200">{{ transaction.note }}</span>
-          </div>
-
-          <div class="flex items-start gap-2">
-            <span class="text-gray-400 dark:text-zinc-500 shrink-0">時間</span>
-            <span class="text-gray-700 dark:text-zinc-200 tabular-nums">{{
-              formattedDateTime
-            }}</span>
-          </div>
-
-          <div class="flex items-start gap-2">
-            <span class="text-gray-400 dark:text-zinc-500 shrink-0">幣別</span>
-            <span class="text-gray-700 dark:text-zinc-200">{{ transaction.account.currency }}</span>
-          </div>
-
-          <button
-            v-if="transaction.local_sync_state === 'blocked'"
-            type="button"
-            data-test="retry-sync"
-            class="text-xs text-red-500 underline"
-            @click="emit('retry-sync', transaction.client_uuid)"
-          >
-            重試同步
-          </button>
-        </div>
-
-        <div class="shrink-0 flex flex-col justify-center" @click.stop>
-          <BaseListActions
-            class="!flex-col !justify-center gap-1 !opacity-100"
-            @edit="emit('edit', transaction)"
-            @delete="emit('delete', transaction.id)"
-          />
-        </div>
-      </div>
     </div>
 
     <!-- 桌面：完整單列 -->
     <div
-      class="hidden md:flex items-center gap-4 px-4 py-3 hover:bg-gray-50 dark:hover:bg-zinc-700/40 transition-colors duration-150"
+      role="button"
+      tabindex="0"
+      :aria-expanded="isExpanded"
+      :aria-controls="detailId"
+      class="hidden md:flex items-center gap-4 px-4 py-3 cursor-pointer hover:bg-gray-50 dark:hover:bg-zinc-700/40 transition-colors duration-150"
+      @click="toggleExpanded"
+      @keydown="onSummaryKeydown"
     >
       <div
         class="w-10 h-10 rounded-xl flex items-center justify-center text-sm font-bold shrink-0"
@@ -264,17 +215,86 @@ const onSummaryKeydown = (event: KeyboardEvent): void => {
       <button
         v-if="transaction.local_sync_state === 'blocked'"
         type="button"
-        data-test="retry-sync"
         class="text-xs text-red-500 underline"
-        @click="emit('retry-sync', transaction.client_uuid)"
+        @click.stop="emit('retry-sync', transaction.client_uuid)"
       >
         重試同步
       </button>
-      <BaseListActions
-        class="shrink-0"
-        @edit="emit('edit', transaction)"
-        @delete="emit('delete', transaction.id)"
-      />
+      <div v-if="!readonly" class="shrink-0" @click.stop @keydown.stop>
+        <BaseListActions
+          @edit="emit('edit', transaction)"
+          @delete="emit('delete', transaction.id)"
+        />
+      </div>
+
+      <el-icon
+        class="shrink-0 text-gray-300 dark:text-zinc-600 transition-transform duration-200"
+        :class="{ 'rotate-180': isExpanded }"
+        :size="14"
+      >
+        <i-ep-arrow-down />
+      </el-icon>
+    </div>
+
+    <div
+      v-show="isExpanded"
+      :id="detailId"
+      class="flex gap-3 px-4 pb-3 pt-1 pl-[4.25rem] bg-gray-50 dark:bg-zinc-700/30"
+      @click.stop
+    >
+      <!-- 窄視窗單欄；寬螢幕改多欄，一次攤開更多資訊 -->
+      <div
+        class="flex-1 min-w-0 space-y-1.5 text-xs md:space-y-0 md:grid md:grid-cols-2 md:gap-x-8 md:gap-y-2 lg:grid-cols-3"
+      >
+        <div class="flex items-start gap-2">
+          <span class="text-gray-400 dark:text-zinc-500 shrink-0">帳戶</span>
+          <span class="text-gray-700 dark:text-zinc-200">
+            {{ transaction.account.name }}
+            <template v-if="transaction.transfer_account">
+              → {{ transaction.transfer_account.name }}
+            </template>
+          </span>
+        </div>
+
+        <div v-if="transaction.description" class="flex items-start gap-2">
+          <span class="text-gray-400 dark:text-zinc-500 shrink-0">說明</span>
+          <span class="text-gray-700 dark:text-zinc-200">{{ transaction.description }}</span>
+        </div>
+
+        <div v-if="transaction.note" class="flex items-start gap-2">
+          <span class="text-gray-400 dark:text-zinc-500 shrink-0">備註</span>
+          <span class="text-gray-700 dark:text-zinc-200">{{ transaction.note }}</span>
+        </div>
+
+        <div class="flex items-start gap-2">
+          <span class="text-gray-400 dark:text-zinc-500 shrink-0">時間</span>
+          <span class="text-gray-700 dark:text-zinc-200 tabular-nums">{{ formattedDateTime }}</span>
+        </div>
+
+        <div class="flex items-start gap-2">
+          <span class="text-gray-400 dark:text-zinc-500 shrink-0">幣別</span>
+          <span class="text-gray-700 dark:text-zinc-200">{{ transaction.account.currency }}</span>
+        </div>
+
+        <button
+          v-if="transaction.local_sync_state === 'blocked'"
+          type="button"
+          data-test="retry-sync"
+          class="text-xs text-red-500 underline md:col-span-full md:justify-self-start"
+          @click="emit('retry-sync', transaction.client_uuid)"
+        >
+          重試同步
+        </button>
+      </div>
+
+      <!-- 寬螢幕的編輯／刪除已在上方單列，這裡只給窄視窗 -->
+      <div v-if="!readonly" class="shrink-0 flex flex-col justify-center md:hidden" @click.stop>
+        <BaseListActions
+          class="!flex-col !justify-center gap-1 !opacity-100"
+          @edit="emit('edit', transaction)"
+          @delete="emit('delete', transaction.id)"
+        />
+      </div>
     </div>
   </div>
 </template>

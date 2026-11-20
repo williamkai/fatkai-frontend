@@ -129,6 +129,17 @@ features/<name>/
 
 `analytics` 是刻意記錄下來的例外：只有一條路由跟一個 `AnalyticsView`，元件依 `workout/`、`diet/`、`insights/`、`weight-trend/`、`shared/` 分組。新功能請從 `docs/templates/feature/` 開始，該目錄在 `src/features/` 之外，Vite 才不會去掃描範本裡的符號。
 
+## 明暗主題
+
+`useThemeStore` 統一切換 `<html>` 的 `light`／`dark` class。色值集中在 `src/assets/styles/tokens.css`；`styles/element-plus/theme.css` 將語意變數對應到 Element Plus，原生 Dialog／Drawer／表單也會跟著切換。套件的深色基底先載入，再套用本站變數。
+
+- 頁面／卡片用 `--bg-page`／`--bg-card`；對話框與浮層用 `--bg-overlay`；次層背景用 `--bg-muted`／`--bg-input-muted`。
+- 一般文字用 `--text-primary`，說明文字用 `--text-secondary`，placeholder 用 `--text-hint`；邊框用 `--border-color`／`--border-overlay`，停用文字用 `--text-disabled`。
+- Vue 可直接用 Tailwind 語意 class，例如 `bg-(--bg-overlay) text-(--text-primary) border-(--border-overlay)`；CSS 使用 `var(...)`。新增一般中性色請沿用這些設定，避免每個元件另寫一套亮暗色。
+- 表單使用 `BaseFormDialog`；直接使用 `ElDialog` 的唯讀／自訂視窗套 `app-custom-dialog` 共用外觀。品牌、狀態與圖表色保留用途差異。
+
+變更共用主題後，需在亮暗模式、桌機與手機寬度檢查 Dialog 內文、Drawer 標題、原生與 Element Plus 輸入框、focus／hover／disabled、Teleport 下拉選單；jsdom 行為測試不會驗證實際 CSS 對比。
+
 ## 核心基礎設施
 
 `src/core/` 只放基礎設施：
@@ -326,6 +337,7 @@ npm run type-check   # 欄位不一致會在這裡直接報錯
 | ------------------------- | ------------------------------------------------------------------------------------------------------- |
 | `VITE_API_BASE_URL`       | 本機開發時可選的 fallback（`http://localhost:8000`）；正式建置時為必填，同源 proxy 情境請明確設成空字串 |
 | `VITE_TURNSTILE_SITE_KEY` | Cloudflare Turnstile site key                                                                           |
+| `VITE_SHOP_ENABLED`       | `'true'` 啟用 Shop、`'false'` 停用；未設定時開發環境啟用、正式建置停用（隱藏入口且不註冊公開 Shop 路由） |
 | `VITE_APP_VERSION`        | 從 `package.json` 注入；不要手動設定                                                                    |
 
 型別定義在 `src/vite-env.d.ts`。

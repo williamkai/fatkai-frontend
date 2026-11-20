@@ -1,4 +1,6 @@
 import type { RouteRecordRaw } from 'vue-router'
+import { isShopEnabled } from '@/config/featureFlags'
+import { UserRole } from '@/core/types'
 
 const routes: RouteRecordRaw[] = [
   {
@@ -43,6 +45,22 @@ const routes: RouteRecordRaw[] = [
     component: () => import('./views/AdminFoodImportView.vue'),
     meta: { title: '食物匯入' },
   },
+  ...(isShopEnabled()
+    ? [
+        {
+          path: 'shop',
+          name: 'admin-shop',
+          component: () => import('./views/AdminShopView.vue'),
+          meta: { title: '商品管理' },
+        },
+        {
+          path: 'shop-orders',
+          name: 'admin-shop-orders',
+          component: () => import('./views/AdminShopOrdersView.vue'),
+          meta: { title: '訂單管理', requiresAuth: true, allowedRoles: [UserRole.ADMIN] },
+        },
+      ]
+    : []),
   {
     path: 'exercises',
     name: 'admin-exercises',

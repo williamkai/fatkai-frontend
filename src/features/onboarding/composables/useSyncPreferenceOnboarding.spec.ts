@@ -1,6 +1,10 @@
 import { mount } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  hasPendingShopCheckout,
+  rememberPendingShopCheckout,
+} from '@/core/utils/pendingShopCheckout'
 
 import { SystemModuleCode } from '@/core/types'
 import {
@@ -53,6 +57,9 @@ function mountComposable(): UseSyncPreferenceOnboardingReturn {
 }
 
 describe('useSyncPreferenceOnboarding', () => {
+  afterEach((): void => {
+    sessionStorage.clear()
+  })
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.checkAndSyncAllModules.mockResolvedValue(undefined)
@@ -89,6 +96,14 @@ describe('useSyncPreferenceOnboarding', () => {
 
     expect(mocks.completeSyncPreferenceOnboarding).toHaveBeenCalledTimes(1)
     expect(mocks.push).toHaveBeenCalledWith({ name: 'home' })
+  })
+
+  it('同步偏好完成後返回待結帳並消費旗標', (): void => {
+    rememberPendingShopCheckout()
+    mountComposable().finish()
+    expect(mocks.completeSyncPreferenceOnboarding).toHaveBeenCalledOnce()
+    expect(mocks.push).toHaveBeenCalledWith({ path: '/shop/checkout' })
+    expect(hasPendingShopCheckout()).toBe(false)
   })
 
   it('切換開關只改畫面上的草稿值，不會立刻寫回 store（避免使用者還沒按完成就先觸發同步）', () => {

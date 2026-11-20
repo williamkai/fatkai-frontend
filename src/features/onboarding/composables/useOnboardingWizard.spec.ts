@@ -1,6 +1,10 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { computed, defineComponent, h, nextTick } from 'vue'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  hasPendingShopCheckout,
+  rememberPendingShopCheckout,
+} from '@/core/utils/pendingShopCheckout'
 import { ActivityLevel } from '@/features/body-metric/types'
 import type { UserDetail } from '@/features/user/types'
 import {
@@ -443,6 +447,9 @@ function makeBodyFormValid(state: UseOnboardingBodyStepReturn): void {
 }
 
 describe('useOnboardingBodyStep', () => {
+  afterEach((): void => {
+    sessionStorage.clear()
+  })
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.push.mockResolvedValue(undefined)
@@ -467,6 +474,32 @@ describe('useOnboardingBodyStep', () => {
     )
     expect(mocks.success).toHaveBeenCalledWith('體態資料已先存在本機')
     expect(mocks.push).toHaveBeenCalledWith({ name: 'home' })
+    unmount()
+  })
+
+  it.each([false, true])(
+    '完成體態設定後返回待結帳並消費旗標（Local-Only=%s）',
+    async (localOnly): Promise<void> => {
+      rememberPendingShopCheckout()
+      mocks.isLocalOnly.value = localOnly
+      if (!localOnly) mocks.bodyCreate.mockResolvedValueOnce({ result: true })
+      const { state, unmount } = mountBodyStep()
+      makeBodyFormValid(state)
+      await state.submitBodyAndGoHome()
+      expect(mocks.push).toHaveBeenCalledWith({ path: '/shop/checkout' })
+      expect(hasPendingShopCheckout()).toBe(false)
+      unmount()
+    },
+  )
+
+  it('體態設定失敗保留結帳旗標供重試', async (): Promise<void> => {
+    rememberPendingShopCheckout()
+    mocks.bodyCreate.mockResolvedValueOnce({ result: false, message: 'failed' })
+    const { state, unmount } = mountBodyStep()
+    makeBodyFormValid(state)
+    await state.submitBodyAndGoHome()
+    expect(mocks.push).not.toHaveBeenCalled()
+    expect(hasPendingShopCheckout()).toBe(true)
     unmount()
   })
 

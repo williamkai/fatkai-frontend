@@ -1,5 +1,6 @@
 import router from '@/router'
 import { COACHING_JOIN_PATH, hasPendingJoinToken } from '@/core/utils/joinToken'
+import { consumePendingShopCheckout, SHOP_CHECKOUT_PATH } from '@/core/utils/pendingShopCheckout'
 import type { UserInfo } from '../types'
 
 /** 登入／OAuth 成功後依是否已填性別導向首頁或新手上路（勿在 await 後呼叫 useRouter） */
@@ -9,7 +10,9 @@ export function redirectAfterAuthLogin(user: UserInfo, replace: boolean = false)
   const target = hasPendingJoinToken()
     ? { path: COACHING_JOIN_PATH }
     : hasGender
-      ? { name: 'home' }
+      ? consumePendingShopCheckout()
+        ? { path: SHOP_CHECKOUT_PATH }
+        : { name: 'home' }
       : { name: 'OnboardingIntro' }
   const navigation = replace ? router.replace(target) : router.push(target)
   navigation.catch((error: unknown) => {

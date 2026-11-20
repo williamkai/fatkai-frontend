@@ -4,8 +4,13 @@
  */
 import { createRouter, createWebHistory } from 'vue-router'
 
+import { isShopEnabled } from '@/config/featureFlags'
 import { defaultMessageBoxAlertOptions } from '@/core/ui/messageBoxDefaults'
 import { isStaleChunkLoadError } from '@/core/utils/staleChunkLoad'
+import {
+  clearPendingShopCheckout,
+  rememberPendingShopCheckout,
+} from '@/core/utils/pendingShopCheckout'
 import { evaluateRouteAccess, mergeRouteMetaFromMatched } from './navigationGuard'
 import { isPwaStandaloneNow } from '@/core/device/useIsPwaStandalone'
 import { useLocalMirrorPreferenceStore } from '@/stores/localMirrorPreference'
@@ -30,6 +35,7 @@ import imageTransformRoutes from '@/features/image-transform/routes'
 import lifeCalculatorRoutes from '@/features/life-calculator/routes'
 import onboardingRoutes from '@/features/onboarding/routes'
 import noteRoutes from '@/features/note/routes'
+import shopRoutes from '@/features/shop/routes'
 import userprofileRoutes from '@/features/user/routes'
 import workoutLogRoutes from '@/features/workout-log/routes'
 import financeRoutes from '@/features/finance/routes'
@@ -50,6 +56,8 @@ declare module 'vue-router' {
     /** 搭配 requiredModule：沒有模組權限時，PWA standalone 裝置仍放行走 Local-Only 模式
      *  （目前僅 Finance 使用，見 features/finance/routes.ts） */
     allowPwaLocalOnlyFallback?: boolean
+    /** 訪客的導覽選單不顯示此項目（例如「我的訂單」）；未標記的登入限定頁仍會顯示並在點擊時提示登入 */
+    hideFromGuestMenu?: boolean
   }
 }
 
@@ -77,6 +85,7 @@ const router = createRouter({
         ...lifeCalculatorRoutes,
         ...dateInviteRoutes,
         ...imageTransformRoutes,
+        ...(isShopEnabled() ? shopRoutes : []),
       ],
     },
     {
@@ -100,6 +109,15 @@ const router = createRouter({
   ],
 })
 
+const KEEPS_CHECKOUT_INTENT_PREFIXES = [
+  '/login',
+  '/register',
+  '/resend-verification',
+  '/verify',
+  '/auth/',
+  '/welcome-profile',
+]
+
 // 1. 移除第三個參數 next
 router.beforeEach((to) => {
   const authStore = useAuthStore()
@@ -115,6 +133,13 @@ router.beforeEach((to) => {
   })
 
   if (decision.kind === 'redirect') {
+    if (
+      to.name === 'ShopCheckout' &&
+      (decision.path === '/login' || decision.path.startsWith('/welcome-profile/'))
+    ) {
+      // Preserve checkout intent through both profile and PWA sync-preference onboarding.
+      rememberPendingShopCheckout()
+    }
     if (decision.notify === 'login') {
       ElMessage.warning('請先登入')
     } else if (decision.notify === 'role') {
@@ -128,6 +153,10 @@ router.beforeEach((to) => {
     // 回傳轉向路徑 (Vue Router 4 會自動導向)
     return decision.path
   }
+
+  // 登入、註冊與新手引導途中保留結帳意圖；走到其他頁面代表已放棄，清除旗標避免之後登入被帶去結帳。
+  if (!KEEPS_CHECKOUT_INTENT_PREFIXES.some((prefix) => to.path.startsWith(prefix)))
+    clearPendingShopCheckout()
 
   // 2. 通過驗證時回傳 true（或不回傳），完全不需要呼叫 next()
   return true
