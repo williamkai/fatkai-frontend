@@ -14,6 +14,7 @@ const {
   accountFilterOptions,
   incomeCategories,
   expenseCategories,
+  categoryFilterGroups,
   showDialog,
   editingItem,
   isSubmitting,
@@ -25,6 +26,7 @@ const {
   selectedEndDate,
   handleDateChange,
   resetFilters,
+  handleTypeChange,
 } = useFinanceTransactionPageFlow()
 </script>
 
@@ -64,7 +66,7 @@ const {
             placeholder="全部類型"
             clearable
             class="w-full!"
-            @change="handleSearch"
+            @change="handleTypeChange"
           >
             <el-option
               v-for="opt in transactionTypeFilterOptions"
@@ -73,6 +75,36 @@ const {
               :value="opt.value"
             />
           </el-select>
+        </div>
+
+        <!-- 收支分類篩選：選父分類會包含其子分類的交易 -->
+        <div class="col-span-2 flex flex-col gap-1">
+          <label class="text-xs font-medium text-gray-500 dark:text-zinc-400">收支分類</label>
+          <el-select
+            v-model="queryParams.category_id"
+            aria-label="篩選收支分類"
+            placeholder="全部分類"
+            clearable
+            filterable
+            class="w-full!"
+            @change="handleSearch"
+          >
+            <el-option-group
+              v-for="group in categoryFilterGroups"
+              :key="group.categoryType"
+              :label="group.label"
+            >
+              <el-option
+                v-for="opt in group.options"
+                :key="opt.value"
+                :label="opt.label"
+                :value="opt.value"
+              />
+            </el-option-group>
+          </el-select>
+          <p class="text-xs text-gray-400 dark:text-zinc-500">
+            選擇父分類時，也會顯示其子分類的交易
+          </p>
         </div>
       </div>
 

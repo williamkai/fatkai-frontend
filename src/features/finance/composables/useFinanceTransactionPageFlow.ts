@@ -12,6 +12,7 @@ import type {
 } from '../types'
 import { showUnexpectedErrorToast } from '@/core/ui/appErrorFeedback'
 import { buildBookableAccountOptions, type AccountSelectOption } from '../utils/accountHierarchy'
+import { buildCategoryFilterGroups, type CategoryFilterGroup } from '../utils/categoryFilterOptions'
 import { useFinanceAccounts } from './useFinanceAccounts'
 import { useFinanceCategories } from './useFinanceCategories'
 import { useFinanceTransactions } from './useFinanceTransactions'
@@ -38,6 +39,8 @@ export interface UseFinanceTransactionPageFlowReturn {
   accountFilterOptions: ComputedRef<AccountSelectOption[]>
   incomeCategories: ComputedRef<CategoryItem[]>
   expenseCategories: ComputedRef<CategoryItem[]>
+  /** 篩選用分類選項（依目前選的交易類型過濾；父分類包含其子分類的交易） */
+  categoryFilterGroups: ComputedRef<CategoryFilterGroup[]>
   showDialog: Ref<boolean>
   editingItem: Ref<TransactionItem | null>
   isSubmitting: Ref<boolean>
@@ -50,6 +53,8 @@ export interface UseFinanceTransactionPageFlowReturn {
   /** 收 BaseDateRangePicker 夾齊後的完整區間，立即套用查詢 */
   handleDateChange: (range: YmdDateRange) => void
   resetFilters: () => void
+  /** 類型篩選變更：已選分類與新類型不符時一併清除，再重新查詢 */
+  handleTypeChange: () => void
 }
 
 export function useFinanceTransactionPageFlow(): UseFinanceTransactionPageFlowReturn {
@@ -72,6 +77,12 @@ export function useFinanceTransactionPageFlow(): UseFinanceTransactionPageFlowRe
   })
   const accountFilterOptions = computed(() => buildBookableAccountOptions(accounts.value))
   const { incomeCategories, expenseCategories } = useFinanceCategories({ fetchListOnMount: true })
+  const categoryFilterGroups = computed(() =>
+    buildCategoryFilterGroups(
+      [...expenseCategories.value, ...incomeCategories.value],
+      queryParams.transaction_type,
+    ),
+  )
 
   const transactionSync = useFinanceTransactionSync()
   const retrySync = async (clientUuid: string): Promise<void> => {
@@ -173,8 +184,21 @@ export function useFinanceTransactionPageFlow(): UseFinanceTransactionPageFlowRe
     applyDateFilter()
   }
 
+  const handleTypeChange = (): void => {
+    if (
+      queryParams.category_id != null &&
+      !categoryFilterGroups.value.some((group) =>
+        group.options.some((option) => option.value === queryParams.category_id),
+      )
+    ) {
+      queryParams.category_id = undefined
+    }
+    handleSearch()
+  }
+
   const resetFilters = (): void => {
     queryParams.account_id = undefined
+    queryParams.category_id = undefined
     queryParams.transaction_type = undefined
     selectedStartDate.value = ''
     selectedEndDate.value = ''
@@ -198,6 +222,7 @@ export function useFinanceTransactionPageFlow(): UseFinanceTransactionPageFlowRe
     accountFilterOptions,
     incomeCategories,
     expenseCategories,
+    categoryFilterGroups,
     showDialog,
     editingItem,
     isSubmitting,
@@ -209,5 +234,6 @@ export function useFinanceTransactionPageFlow(): UseFinanceTransactionPageFlowRe
     selectedEndDate,
     handleDateChange,
     resetFilters,
+    handleTypeChange,
   }
 }

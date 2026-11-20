@@ -52,6 +52,15 @@ const BaseDonutChartStub = defineComponent({
   },
 })
 
+const CategoryTransactionDrawerStub = defineComponent({
+  name: 'CategoryTransactionDrawer',
+  props: {
+    visible: { type: Boolean, required: true },
+    filter: { type: Object, default: null },
+  },
+  setup: () => () => h('div'),
+})
+
 const BaseChartStub = defineComponent({
   name: 'BaseChart',
   props: {
@@ -120,6 +129,7 @@ function mountView(): ReturnType<typeof mount> {
         BaseChart: BaseChartStub,
         BaseDonutChart: BaseDonutChartStub,
         BaseLoading: true,
+        CategoryTransactionDrawer: CategoryTransactionDrawerStub,
         ElOption: ElOptionStub,
         ElSelect: ElSelectStub,
       },
@@ -146,6 +156,49 @@ describe('FinanceReportView', () => {
     expect(wrapper.get('[data-test="trend-chart"]').attributes('data-series-count')).toBe('3')
     expect(wrapper.find('[aria-label="月報年份"]').exists()).toBe(true)
     expect(wrapper.find('[aria-label="月報月份"]').exists()).toBe(true)
+  })
+
+  it('點分類「明細」開啟抽屜並帶著分類、類型與該月起訖日', async () => {
+    setState(true)
+    const wrapper = mountView()
+    const drawer = (): { visible: boolean; filter: unknown } =>
+      wrapper.getComponent({ name: 'CategoryTransactionDrawer' }).props() as never
+    expect(drawer().visible).toBe(false)
+
+    await wrapper.get('[aria-label="查看餐飲明細"]').trigger('click')
+    expect(drawer().visible).toBe(true)
+    expect(drawer().filter).toEqual({
+      categoryId: 3,
+      categoryName: '餐飲',
+      transactionType: 'expense',
+      startDate: '2026-07-01',
+      endDate: '2026-07-31',
+    })
+
+    await wrapper.get('[aria-label="查看薪資明細"]').trigger('click')
+    expect(drawer().filter).toMatchObject({ categoryId: 4, transactionType: 'income' })
+  })
+
+  it('未分類（category_id 為 null）的列不提供明細按鈕', () => {
+    setState(true)
+    const state = mocks.createState() as {
+      monthlyReport: { value: { expense_breakdown: unknown[] } }
+    }
+    state.monthlyReport.value.expense_breakdown = [
+      {
+        amount: 100,
+        category_color: null,
+        category_icon: null,
+        category_id: null,
+        category_name: '未分類',
+        percentage: 100,
+      },
+    ]
+    mocks.createState.mockReturnValue(state)
+    const wrapper = mountView()
+
+    expect(wrapper.text()).toContain('未分類')
+    expect(wrapper.find('[aria-label="查看未分類明細"]').exists()).toBe(false)
   })
 
   it('privacy mask 同時保護摘要、明細與圓餅圖 formatter', () => {

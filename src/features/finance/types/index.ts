@@ -264,9 +264,20 @@ export interface UpdateTransactionData {
   category_id?: number
 }
 
+/** 報表「明細」抽屜的查詢條件：一個分類在某區間內的收入或支出 */
+export interface CategoryTransactionFilter {
+  categoryId: number
+  categoryName: string
+  transactionType: 'income' | 'expense'
+  startDate: string
+  endDate: string
+}
+
 export interface TransactionQueryParams {
   account_id?: number
   category_id?: number
+  /** category_id 為父分類時是否包含子分類的交易（後端預設 true）；報表明細傳 false 以對上報表單列金額 */
+  include_child_categories?: boolean
   transaction_type?: TransactionType
   start_date?: string
   end_date?: string
