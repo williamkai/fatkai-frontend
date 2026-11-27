@@ -8,6 +8,7 @@ describe('isIconImageUrlString', () => {
     'data:image/png;base64,abc',
     '/images/icon.svg',
     'relative/icon.WEBP',
+    'relative/photo.avif',
   ])('辨識圖片字串：%s', (value) => {
     expect(isIconImageUrlString(value)).toBe(true)
   })

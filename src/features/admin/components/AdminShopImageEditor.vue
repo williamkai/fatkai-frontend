@@ -98,7 +98,7 @@ const removeImage = (fileId: number): void => {
     <input
       ref="fileInputRef"
       type="file"
-      accept="image/jpeg,image/png,image/gif,image/webp"
+      accept="image/jpeg,image/png,image/gif,image/webp,image/avif"
       multiple
       class="hidden"
       @change="handleFiles"
@@ -108,7 +108,7 @@ const removeImage = (fileId: number): void => {
         {{ uploading ? '上傳中' : '加入圖片' }}
       </el-button>
       <p class="text-xs text-gray-400">
-        最多 {{ maxCount }} 張，拖曳調整順序，第一張為封面；JPG／PNG／GIF／WebP，單張最大 10 MB
+        最多 {{ maxCount }} 張，拖曳調整順序，第一張為封面；JPG／PNG／GIF／WebP／AVIF，單張最大 10 MB
       </p>
     </div>
   </div>

@@ -223,7 +223,7 @@ export interface paths {
          *     ## 支援格式與大小
          *     | 類型 | 格式 | 上限 |
          *     |---|---|---|
-         *     | 圖片 | JPG / PNG / GIF / WebP | 10 MB |
+         *     | 圖片 | JPG / PNG / GIF / WebP / AVIF | 10 MB |
          *     | 影片 | MP4 / WebM | 200 MB |
          *
          *     型別一律以檔頭 magic bytes 判定，不信任 client 宣告的檔名與 Content-Type。
@@ -1063,6 +1063,245 @@ export interface paths {
          *     - explicit `null` 欄位（如 `is_default: null`）→ 422。
          */
         patch: operations["update_role_v1_admin_roles__role_id__patch"];
+        trace?: never;
+    };
+    "/v1/admin/shop/categories/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * [Admin] 查詢商品分類
+         * @description 回傳全部商品分類（含已停用），受限靜態集合，不分頁。
+         */
+        get: operations["list_product_categories_v1_admin_shop_categories__get"];
+        put?: never;
+        /**
+         * [Admin] 建立商品分類
+         * @description 建立商品分類。`name`（不分大小寫）不可重複。
+         */
+        post: operations["create_product_category_v1_admin_shop_categories__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/shop/categories/{category_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * [Admin] 刪除商品分類
+         * @description 刪除分類。仍有商品（含已刪除的商品）指向它時拒絕，請改為停用。
+         */
+        delete: operations["delete_product_category_v1_admin_shop_categories__category_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * [Admin] 更新商品分類
+         * @description 更新名稱、排序或啟用狀態。停用後前台不顯示該分類與其商品，也不可再被商品選用。
+         */
+        patch: operations["update_product_category_v1_admin_shop_categories__category_id__patch"];
+        trace?: never;
+    };
+    "/v1/admin/shop/orders/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * [Admin] Order 列表
+         * @description 分頁與排序同前台，另可依 fulfilment_status、order_number（精確值或前綴）篩選，回傳 buyer user_id。所有逾期 pending_payment 以批次更新保存為 expired，再計數與篩選。
+         */
+        get: operations["list_orders_v1_admin_shop_orders__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/shop/orders/{order_number}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * [Admin] Order 詳細資料
+         * @description 同前台完整副本資料與 can_start_payment、latest_payment_status，另含 user_id；讀取會保存 lazy expiry。payments 依建立時間由舊到新，包含 merchant_trade_no、provider_trade_no、amount、status、needs_refund、paid_at、created_at；不公開 provider_payload。
+         */
+        get: operations["get_order_v1_admin_shop_orders__order_number__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/shop/orders/{order_number}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * [Admin] 完成履約
+         * @description 僅 shipped 可改為 completed。不提供 Admin 取消或標記 paid 的功能。
+         */
+        post: operations["complete_order_v1_admin_shop_orders__order_number__complete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/shop/orders/{order_number}/ship": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * [Admin] 出貨
+         * @description 僅 paid 且 unfulfilled 可出貨；保存 tracking_number、shipped_at，fulfilment_status 改為 shipped。
+         */
+        post: operations["ship_order_v1_admin_shop_orders__order_number__ship_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/shop/products/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * [Admin] 查詢商品列表
+         * @description 分頁回傳未刪除的商品（含未上架），新建立的在前；可依 `category_id`、`is_listed` 篩選。
+         *     每筆含全部未刪除的規格與圖片。
+         */
+        get: operations["list_products_v1_admin_shop_products__get"];
+        put?: never;
+        /**
+         * [Admin] 建立商品
+         * @description 建立商品，連同規格與圖片一次送出，整個建立為一個原子操作。
+         *
+         *     - `variants` 至少一筆；在清單中的位置即顯示順序。價格為新台幣整數元，至少 1 元。
+         *     - `image_file_ids` 為既有檔案的 ID（先用檔案上傳 API 取得），順序即顯示順序，第一張為封面。
+         *       只能選用自己上傳的圖片或素材庫圖片。
+         *     - 新商品預設未上架；`category_id` 須為啟用中的分類。
+         */
+        post: operations["create_product_v1_admin_shop_products__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/shop/products/{product_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * [Admin] 查詢單一商品
+         * @description 回傳商品完整資料，含全部未刪除的規格（含未上架）與圖片。
+         */
+        get: operations["get_product_v1_admin_shop_products__product_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * [Admin] 刪除商品
+         * @description 軟刪除商品：之後不再出現於任何清單，也不可復原；既有訂單不受影響。
+         *     暫時不販售請改用下架（`is_listed = false`）。
+         */
+        delete: operations["delete_product_v1_admin_shop_products__product_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * [Admin] 更新商品
+         * @description 更新商品；所有欄位皆選填，整個更新為一個原子操作。
+         *
+         *     - 有送 `variants` 時以送來的清單為準：帶 `id` 者更新、不帶 `id` 者新增、未出現的既有規格會被刪除。
+         *     - 有送 `image_file_ids` 時整批取代既有圖片；空陣列代表移除全部。商品原有的圖片可原樣保留。
+         *     - 未送的欄位不變。
+         */
+        patch: operations["update_product_v1_admin_shop_products__product_id__patch"];
+        trace?: never;
+    };
+    "/v1/admin/shop/shipping-methods/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * [Admin] Shipping Method 列表
+         * @description 包含停用但未刪除的 Shipping Method，依 sort_order、id 遞增；受限靜態集合，不分頁。
+         */
+        get: operations["list_shipping_methods_v1_admin_shop_shipping_methods__get"];
+        put?: never;
+        /**
+         * [Admin] 建立 Shipping Method
+         * @description 宅配不可指定品牌，超商取貨必須指定品牌。金額為新台幣非負整數元；免運門檻 null 表示不免運。
+         */
+        post: operations["create_shipping_method_v1_admin_shop_shipping_methods__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/shop/shipping-methods/{method_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * [Admin] 刪除 Shipping Method
+         * @description 軟刪除，不影響既有 Order 的配送副本。
+         */
+        delete: operations["delete_shipping_method_v1_admin_shop_shipping_methods__method_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * [Admin] 更新 Shipping Method
+         * @description 欄位可省略；free_shipping_threshold 可送 null 清除。改配送種類時須同時維持品牌一致性。
+         */
+        patch: operations["update_shipping_method_v1_admin_shop_shipping_methods__method_id__patch"];
         trace?: never;
     };
     "/v1/admin/users/": {
@@ -3176,7 +3415,7 @@ export interface paths {
         /**
          * 上傳圖片檔案
          * @description ## 功能說明
-         *     上傳圖片並將其保存至伺服器。支援 JPG, PNG, GIF, WEBP 格式。
+         *     上傳圖片並將其保存至伺服器。支援 JPG, PNG, GIF, WEBP, AVIF 格式（AVIF 含動圖）。
          *     成功上傳後，將回傳一組對外的公開 `url`。
          *
          *     ## 💡 使用情境
@@ -4385,7 +4624,7 @@ export interface paths {
          *     ## 參數限制
          *     - `style_id`：`GET /image-transforms/options` 回傳的啟用中風格；不存在或已停用回 404。
          *     - 可調整參數的範圍見 `GET /image-transforms/options` 的 `limits`，超出範圍回 422。
-         *     - 原圖支援 JPG／PNG／GIF／WebP，最大 50 MB；一般 `/files/upload` 上限仍為 10 MB。
+         *     - 原圖支援 JPG／PNG／GIF／WebP／AVIF，最大 50 MB；一般 `/files/upload` 上限仍為 10 MB。
          *     - 每位使用者同時最多 3 筆 `pending` 的 Job。
          *
          *     ## 模組權限
@@ -5043,6 +5282,376 @@ export interface paths {
          *     僅回傳記帳（finance）相關 enum 選項，等同 `GET /options/` 回應中的 `finance` 區塊。
          */
         get: operations["get_finance_options_v1_options_finance_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/shop/categories/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 商品分類列表（免登入）
+         * @description 回傳啟用中的商品分類，依顯示排序；受限靜態集合，不分頁。
+         */
+        get: operations["list_product_categories_v1_shop_categories__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/shop/checkout/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 預覽 Checkout 金額
+         * @description 需登入但不需 Module；完全不寫入。1–50 個不重複的 Product Variant，每項數量 1–99。與公開 Cart 相同的可購買規則；任一失效或未知規格整包失敗，data.variants 列出 ID 與已知名稱。未指定 Shipping Method 時 shipping_fee、total 為 null；達免運門檻即免運。金額為整數元，上限 2147483647。
+         */
+        post: operations["preview_checkout_v1_shop_checkout_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/shop/orders/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 查詢自己的 Order
+         * @description 需登入、不需 Module。依 created_at、id 由新到舊；page 預設 1、per_page 預設 20（最多 100），可依 status 篩選。批次保存到期的 pending_payment 為 expired 後再計數與篩選；item_count 是數量總和，summary 是第一筆商品名稱副本。
+         */
+        get: operations["list_orders_v1_shop_orders__get"];
+        put?: never;
+        /**
+         * 建立 Order
+         * @description 需登入但不需 Module；先驗證全部規格、啟用中的 Shipping Method、自己的 Shipping Address 及種類／品牌一致性，再比較 expected_total。金額不符回 409 與最新 subtotal、shipping_fee、total。一次交易建立 Order 與 Order Line，保存名稱、價格與配送資料副本，付款期限為建立後 24 小時。每 User 預設每分鐘 5 次，跨 IP 共用。此端點不建立 Payment，也不標記付款成功。
+         */
+        post: operations["create_order_v1_shop_orders__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/shop/orders/{order_number}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 取得自己的 Order 詳細資料
+         * @description 以對外 order_number 查詢自己的 Order；他人與不存在相同 404。配送與明細皆為副本，到期會保存為 expired。can_start_payment 表示尚為 pending_payment、距期限超過 30 分鐘且 Payment 少於 99 筆；latest_payment_status 為最新 Payment 的狀態，尚未付款嘗試時為 null。列表不含這兩個欄位。
+         */
+        get: operations["get_order_v1_shop_orders__order_number__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/shop/orders/{order_number}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 取消自己的未付款 Order
+         * @description 僅尚未到期的 pending_payment 可取消。已到期則先保存 expired，再回 409；狀態不符的 data 含 status、fulfilment_status。成功回傳詳情含 can_start_payment（false）與 latest_payment_status；不變更既有 Payment。
+         */
+        post: operations["cancel_order_v1_shop_orders__order_number__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/shop/orders/{order_number}/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 發起 Order 的 Payment
+         * @description 需登入、不需 Module；只可為自己的 Order 發起 Payment，他人與不存在皆回 404。Order 須為 pending_payment、距付款期限超過 30 分鐘，且既有 Payment 少於 99 筆；每次建立新的 pending Payment，先前的 pending Payment 改為 superseded。到期時先保存 expired，再回 409；狀態不符的 data 含 status、fulfilment_status。回傳 action_url 與十二個已簽章 fields，瀏覽器應以表單 POST 前往綠界付款頁。每位 User 預設每 60 秒最多發起 10 次；本端點不將 Order 標為 paid。
+         */
+        post: operations["start_payment_v1_shop_orders__order_number__payments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/shop/payments/notify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 接收 ECPay Payment 通知（免登入）
+         * @description 接收 application/x-www-form-urlencoded，所有原始欄位（含未知欄位及空值）皆參與驗簽。最多 50 個欄位，名稱最多 50 字元、值最多 500 字元。簽章、商店或交易編號不符回 400。以 Order → Payment 順序鎖定，套用 lazy expiry；已付款一律保存，無法套用時標記 needs_refund。已處理或無須變更皆回 text/plain 的 1|OK；正式環境忽略模擬付款。與瀏覽器導回共用 IP 限流，預設每 60 秒 300 次。
+         */
+        post: operations["payment_notify_v1_shop_payments_notify_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/shop/payments/result": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * ECPay 付款後瀏覽器導回（免登入）
+         * @description 只讀取 MerchantTradeNo，不驗證付款、不查詢或修改資料。符合 Shop 交易編號格式時以 303 導回 /shop/orders/{order_number}?payment=returned，缺少或格式不符則導回 /shop/orders；其他欄位忽略。
+         */
+        post: operations["payment_result_v1_shop_payments_result_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/shop/products/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 商品列表（免登入）
+         * @description 分頁回傳前台可見的商品，新建立的在前；可依 `category_id` 篩選。
+         *
+         *     可見條件：已上架、未刪除、所屬分類啟用中，且至少有一筆上架中的規格。
+         *
+         *     - **`cover_image_url`**：第一張圖片；沒有圖片時為 `null`。
+         *     - **`min_price`**：上架中規格的最低價格。
+         *     - **`has_multiple_prices`**：上架中規格的價格不只一種時為 `true`，前台可顯示「起」。
+         *     - **`category_name`**、**`description`**：分類名稱與完整純文字商品描述。
+         *     - **`variants`**：上架且未刪除的規格，欄位與順序皆與商品頁相同，可直接選擇規格加入 Cart。
+         */
+        get: operations["list_products_v1_shop_products__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/shop/products/variants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cart 規格批次查詢（免登入）
+         * @description 透過重複的 `variant_ids` 查詢參數送出 1 至 100 筆正整數規格 ID，
+         *     例如 `?variant_ids=1&variant_ids=2`。此端點只讀取目前資料，不建立或儲存 Cart。
+         *
+         *     輸入集合有界，最多回傳 100 筆，因此不分頁；重複 ID 只回傳一筆，依規格 ID 升冪排列。
+         *     不存在或已實體刪除的 ID 略過；全部不存在時回傳空陣列，不對整批回 404。
+         *     既存但下架、軟刪除或分類停用的規格仍回傳目前名稱、價格、商品名稱與封面，供 Cart 顯示失效項目。
+         *
+         *     - **`is_purchasable`**：商品與規格皆未刪除且已上架，且商品分類啟用中時為 `true`。
+         *     - **`cover_image_url`**：商品第一張圖片的網址；無圖片時為 `null`。
+         *     - 此回應只供顯示；結帳仍須重算價格與驗證可購買狀態。
+         *     - `SHOP_ENABLED` 關閉時回 404。
+         */
+        get: operations["lookup_variants_v1_shop_products_variants_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/shop/products/{product_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 商品頁（免登入）
+         * @description 回傳前台可見商品的完整資料，`variants` 只含上架中的規格。不可見或不存在的商品一律回 404。
+         */
+        get: operations["get_product_v1_shop_products__product_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/shop/shipping-addresses/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 查詢自己的 Shipping Address
+         * @description 只回傳自己的未刪除資料，支援 kind、store_brand 篩選；預設優先，再依 created_at、id 由新到舊。每 User 最多 20 筆，不分頁。
+         */
+        get: operations["list_shipping_addresses_v1_shop_shipping_addresses__get"];
+        put?: never;
+        /**
+         * 建立 Shipping Address
+         * @description 宅配須完整地址且無門市欄位；取貨須完整門市且無宅配欄位。電話須 09 開頭十碼；各種類第一筆自動預設。
+         */
+        post: operations["create_shipping_address_v1_shop_shipping_addresses__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/shop/shipping-addresses/{address_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * 刪除自己的 Shipping Address
+         * @description 軟刪除；其他 User 的 ID 與不存在的 ID 都回傳相同 404。刪除預設後不自動指定另一筆。
+         */
+        delete: operations["delete_shipping_address_v1_shop_shipping_addresses__address_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * 更新自己的 Shipping Address
+         * @description kind 不可修改。is_default=true 在同一交易清除自己同種類的原預設。合併既有資料後仍須符合配送種類欄位規則。
+         */
+        patch: operations["update_shipping_address_v1_shop_shipping_addresses__address_id__patch"];
+        trace?: never;
+    };
+    "/v1/shop/shipping-methods/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Shipping Method 列表（免登入）
+         * @description 回傳啟用且未刪除的 Shipping Method，依 sort_order、id 遞增；Admin 維護的受限靜態集合，不分頁。
+         */
+        get: operations["list_shipping_methods_v1_shop_shipping_methods__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/shop/store-map/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * ECPay 門市選擇回傳（免登入）
+         * @description 跨站表單 POST，不需要 Cookie 或 CheckMacValue。只接受已知 session 與相符商店、交易編號、子類型，且僅寫入一次。303 回前端 /shop/checkout，帶 store_map_token；欄位不合格、session 無效或重送則帶 store_map_error=invalid_session。這不是付款或物流證明。
+         */
+        post: operations["store_map_callback_v1_shop_store_map_callback_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/shop/store-map/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 建立 ECPay 門市地圖 session
+         * @description session 綁定登入 User、15 分鐘到期。瀏覽器將 fields 以表單 POST 至 action_url，請勿用 iframe；不建立物流訂單。OK 無官方門市地圖。
+         */
+        post: operations["create_store_map_session_v1_shop_store_map_sessions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/shop/store-map/sessions/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 領取已選門市
+         * @description 僅建立 session 的 User 可領取一次。尚未選擇、過期、不存在、其他 User 或已領取皆為相同 404；失敗不消耗他人的 session。
+         */
+        get: operations["fetch_store_map_selection_v1_shop_store_map_sessions__token__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6143,7 +6752,7 @@ export interface components {
         Body_create_image_transform_v1_image_transforms_post: {
             /**
              * File
-             * @description 要轉換的原圖（JPG／PNG／GIF／WebP）
+             * @description 要轉換的原圖（JPG／PNG／GIF／WebP／AVIF）
              */
             file: string;
             /**
@@ -6176,7 +6785,7 @@ export interface components {
         Body_create_trial_v1_admin_image_transform_trials_post: {
             /**
              * File
-             * @description 要轉換的原圖（JPG／PNG／GIF／WebP）
+             * @description 要轉換的原圖（JPG／PNG／GIF／WebP／AVIF）
              */
             file: string;
             /**
@@ -7123,6 +7732,63 @@ export interface components {
              */
             password?: string;
         };
+        /** CheckoutCreate */
+        CheckoutCreate: {
+            /** Buyer Note */
+            buyer_note?: string | null;
+            /** Expected Total */
+            expected_total: number;
+            /** Items */
+            items: components["schemas"]["CheckoutItem"][];
+            /** Shipping Address Id */
+            shipping_address_id: number;
+            /** Shipping Method Id */
+            shipping_method_id: number;
+        };
+        /** CheckoutItem */
+        CheckoutItem: {
+            /** Quantity */
+            quantity: number;
+            /** Variant Id */
+            variant_id: number;
+        };
+        /** CheckoutLineRead */
+        CheckoutLineRead: {
+            /** Cover Image Url */
+            cover_image_url: string | null;
+            /** Line Total */
+            line_total: number;
+            /** Product Id */
+            product_id: number;
+            /** Product Name */
+            product_name: string;
+            /** Quantity */
+            quantity: number;
+            /** Unit Price */
+            unit_price: number;
+            /** Variant Id */
+            variant_id: number;
+            /** Variant Name */
+            variant_name: string;
+        };
+        /** CheckoutPreviewCreate */
+        CheckoutPreviewCreate: {
+            /** Items */
+            items: components["schemas"]["CheckoutItem"][];
+            /** Shipping Method Id */
+            shipping_method_id?: number | null;
+        };
+        /** CheckoutPreviewRead */
+        CheckoutPreviewRead: {
+            /** Lines */
+            lines: components["schemas"]["CheckoutLineRead"][];
+            /** Shipping Fee */
+            shipping_fee: number | null;
+            /** Subtotal */
+            subtotal: number;
+            /** Total */
+            total: number | null;
+        };
         /**
          * CommentCreate
          * @description [建立請求] 新增留言（頂層留言或回覆）
@@ -7252,6 +7918,12 @@ export interface components {
          * @enum {string}
          */
         ConsumedSource: "recorded" | "imputed";
+        /**
+         * ConvenienceStoreBrand
+         * @description 超商取貨品牌；門市代碼須搭配品牌識別。
+         * @enum {string}
+         */
+        ConvenienceStoreBrand: "seven_eleven" | "family_mart" | "hi_life" | "ok_mart";
         /**
          * CounterpartRead
          * @description 關係或邀請中的對方最少公開身分。
@@ -10086,6 +10758,11 @@ export interface components {
          * @enum {string}
          */
         GuideTopic: "OVERVIEW" | "WEIGHT_ENERGY_ANALYSIS" | "WORKOUT_PROGRESS" | "SPENDING_ANALYSIS" | "APP_INSTALL";
+        /** HTTPValidationError */
+        HTTPValidationError: {
+            /** Detail */
+            detail?: components["schemas"]["ValidationError"][];
+        };
         /** ImageTransformLimits */
         ImageTransformLimits: {
             guidance_scale: components["schemas"]["NumberRange"];
@@ -11587,6 +12264,8 @@ export interface components {
              */
             username: string;
         };
+        /** @enum {string} */
+        LogisticsSubType: "UNIMARTC2C" | "FAMIC2C" | "HILIFEC2C" | "UNIMART" | "FAMI" | "HILIFE";
         /** LoraSpec */
         "LoraSpec-Input": {
             /**
@@ -12529,6 +13208,223 @@ export interface components {
             /** @description 蛋白質狀態 */
             protein: components["schemas"]["MacroDetail"];
         };
+        /** OrderAdminDetailRead */
+        OrderAdminDetailRead: {
+            /** Address Line */
+            address_line: string | null;
+            /** Buyer Note */
+            buyer_note: string | null;
+            /** Can Start Payment */
+            can_start_payment: boolean;
+            /** City */
+            city: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** District */
+            district: string | null;
+            fulfilment_status: components["schemas"]["OrderFulfilmentStatus"];
+            latest_payment_status: components["schemas"]["PaymentStatus"] | null;
+            /** Lines */
+            lines: components["schemas"]["OrderLineRead"][];
+            /** Order Number */
+            order_number: string;
+            /**
+             * Payment Deadline
+             * Format: date-time
+             */
+            payment_deadline: string;
+            /** Payments */
+            payments: components["schemas"]["OrderPaymentRead"][];
+            /** Postal Code */
+            postal_code: string | null;
+            /** Recipient Name */
+            recipient_name: string;
+            /** Recipient Phone */
+            recipient_phone: string;
+            /** Shipped At */
+            shipped_at: string | null;
+            /** Shipping Fee */
+            shipping_fee: number;
+            shipping_kind: components["schemas"]["ShippingKind"];
+            /** Shipping Method Name */
+            shipping_method_name: string;
+            status: components["schemas"]["OrderStatus"];
+            /** Store Address */
+            store_address: string | null;
+            store_brand: components["schemas"]["ConvenienceStoreBrand"] | null;
+            /** Store Id */
+            store_id: string | null;
+            /** Store Name */
+            store_name: string | null;
+            /** Subtotal */
+            subtotal: number;
+            /** Total */
+            total: number;
+            /** Tracking Number */
+            tracking_number: string | null;
+            /** User Id */
+            user_id: number;
+        };
+        /** OrderAdminListRead */
+        OrderAdminListRead: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            fulfilment_status: components["schemas"]["OrderFulfilmentStatus"];
+            /** Item Count */
+            item_count: number;
+            /** Order Number */
+            order_number: string;
+            /**
+             * Payment Deadline
+             * Format: date-time
+             */
+            payment_deadline: string;
+            status: components["schemas"]["OrderStatus"];
+            /** Summary */
+            summary: string;
+            /** Total */
+            total: number;
+            /** User Id */
+            user_id: number;
+        };
+        /** OrderDetailRead */
+        OrderDetailRead: {
+            /** Address Line */
+            address_line: string | null;
+            /** Buyer Note */
+            buyer_note: string | null;
+            /** Can Start Payment */
+            can_start_payment: boolean;
+            /** City */
+            city: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** District */
+            district: string | null;
+            fulfilment_status: components["schemas"]["OrderFulfilmentStatus"];
+            latest_payment_status: components["schemas"]["PaymentStatus"] | null;
+            /** Lines */
+            lines: components["schemas"]["OrderLineRead"][];
+            /** Order Number */
+            order_number: string;
+            /**
+             * Payment Deadline
+             * Format: date-time
+             */
+            payment_deadline: string;
+            /** Postal Code */
+            postal_code: string | null;
+            /** Recipient Name */
+            recipient_name: string;
+            /** Recipient Phone */
+            recipient_phone: string;
+            /** Shipped At */
+            shipped_at: string | null;
+            /** Shipping Fee */
+            shipping_fee: number;
+            shipping_kind: components["schemas"]["ShippingKind"];
+            /** Shipping Method Name */
+            shipping_method_name: string;
+            status: components["schemas"]["OrderStatus"];
+            /** Store Address */
+            store_address: string | null;
+            store_brand: components["schemas"]["ConvenienceStoreBrand"] | null;
+            /** Store Id */
+            store_id: string | null;
+            /** Store Name */
+            store_name: string | null;
+            /** Subtotal */
+            subtotal: number;
+            /** Total */
+            total: number;
+            /** Tracking Number */
+            tracking_number: string | null;
+        };
+        /**
+         * OrderFulfilmentStatus
+         * @description Order 的履約狀態。
+         * @enum {string}
+         */
+        OrderFulfilmentStatus: "unfulfilled" | "shipped" | "completed";
+        /** OrderLineRead */
+        OrderLineRead: {
+            /** Id */
+            id: number;
+            /** Line Total */
+            line_total: number;
+            /** Product Name */
+            product_name: string;
+            /** Quantity */
+            quantity: number;
+            /** Unit Price */
+            unit_price: number;
+            /** Variant Id */
+            variant_id: number;
+            /** Variant Name */
+            variant_name: string;
+        };
+        /** OrderListRead */
+        OrderListRead: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            fulfilment_status: components["schemas"]["OrderFulfilmentStatus"];
+            /** Item Count */
+            item_count: number;
+            /** Order Number */
+            order_number: string;
+            /**
+             * Payment Deadline
+             * Format: date-time
+             */
+            payment_deadline: string;
+            status: components["schemas"]["OrderStatus"];
+            /** Summary */
+            summary: string;
+            /** Total */
+            total: number;
+        };
+        /** OrderPaymentRead */
+        OrderPaymentRead: {
+            /** Amount */
+            amount: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Merchant Trade No */
+            merchant_trade_no: string;
+            /** Needs Refund */
+            needs_refund: boolean;
+            /** Paid At */
+            paid_at: string | null;
+            /** Provider Trade No */
+            provider_trade_no: string | null;
+            status: components["schemas"]["PaymentStatus"];
+        };
+        /** OrderShipCreate */
+        OrderShipCreate: {
+            /** Tracking Number */
+            tracking_number: string;
+        };
+        /**
+         * OrderStatus
+         * @description Order 的付款狀態，與履約狀態分開（ADR-0016）。
+         * @enum {string}
+         */
+        OrderStatus: "pending_payment" | "paid" | "cancelled" | "expired";
         /**
          * OverrideCreate
          * @description 建立特別安排：日期須為今天以後；內容三擇一（直接帶、模板、計畫某星期）。內容的 note 即說明備註。
@@ -13641,6 +14537,70 @@ export interface components {
              */
             total_pages: number;
         };
+        /** PageData[OrderAdminListRead] */
+        PageData_OrderAdminListRead_: {
+            /**
+             * Items
+             * @description 該頁的資料列表
+             */
+            items: components["schemas"]["OrderAdminListRead"][];
+            /**
+             * Page
+             * @description 當前頁碼
+             * @example 1
+             */
+            page: number;
+            /**
+             * Per Page
+             * @description 每頁顯示筆數
+             * @example 20
+             */
+            per_page: number;
+            /**
+             * Total
+             * @description 符合條件的總筆數
+             * @example 100
+             */
+            total: number;
+            /**
+             * Total Pages
+             * @description 總頁數
+             * @example 5
+             */
+            total_pages: number;
+        };
+        /** PageData[OrderListRead] */
+        PageData_OrderListRead_: {
+            /**
+             * Items
+             * @description 該頁的資料列表
+             */
+            items: components["schemas"]["OrderListRead"][];
+            /**
+             * Page
+             * @description 當前頁碼
+             * @example 1
+             */
+            page: number;
+            /**
+             * Per Page
+             * @description 每頁顯示筆數
+             * @example 20
+             */
+            per_page: number;
+            /**
+             * Total
+             * @description 符合條件的總筆數
+             * @example 100
+             */
+            total: number;
+            /**
+             * Total Pages
+             * @description 總頁數
+             * @example 5
+             */
+            total_pages: number;
+        };
         /** PageData[OverrideSummaryRead] */
         PageData_OverrideSummaryRead_: {
             /**
@@ -13648,6 +14608,70 @@ export interface components {
              * @description 該頁的資料列表
              */
             items: components["schemas"]["OverrideSummaryRead"][];
+            /**
+             * Page
+             * @description 當前頁碼
+             * @example 1
+             */
+            page: number;
+            /**
+             * Per Page
+             * @description 每頁顯示筆數
+             * @example 20
+             */
+            per_page: number;
+            /**
+             * Total
+             * @description 符合條件的總筆數
+             * @example 100
+             */
+            total: number;
+            /**
+             * Total Pages
+             * @description 總頁數
+             * @example 5
+             */
+            total_pages: number;
+        };
+        /** PageData[ProductAdminRead] */
+        PageData_ProductAdminRead_: {
+            /**
+             * Items
+             * @description 該頁的資料列表
+             */
+            items: components["schemas"]["ProductAdminRead"][];
+            /**
+             * Page
+             * @description 當前頁碼
+             * @example 1
+             */
+            page: number;
+            /**
+             * Per Page
+             * @description 每頁顯示筆數
+             * @example 20
+             */
+            per_page: number;
+            /**
+             * Total
+             * @description 符合條件的總筆數
+             * @example 100
+             */
+            total: number;
+            /**
+             * Total Pages
+             * @description 總頁數
+             * @example 5
+             */
+            total_pages: number;
+        };
+        /** PageData[ProductPublicListRead] */
+        PageData_ProductPublicListRead_: {
+            /**
+             * Items
+             * @description 該頁的資料列表
+             */
+            items: components["schemas"]["ProductPublicListRead"][];
             /**
              * Page
              * @description 當前頁碼
@@ -14819,6 +15843,58 @@ export interface components {
              */
             result: boolean;
         };
+        /** PageResponseSchema[ProductAdminRead] */
+        PageResponseSchema_ProductAdminRead_: {
+            /**
+             * Code
+             * @description 業務狀態碼 (例如: USER_NOT_FOUND)
+             * @default SUCCESS
+             */
+            code: string;
+            /** @description 實際資料內容 (可能是物件、列表或 Null) */
+            data?: components["schemas"]["PageData_ProductAdminRead_"] | null;
+            /**
+             * Message
+             * @description 對開發者友善的除錯訊息
+             * @default Success
+             * @example Success
+             * @example 找不到資源
+             */
+            message: string;
+            /**
+             * Result
+             * @description 執行結果狀態
+             * @default true
+             * @example true
+             */
+            result: boolean;
+        };
+        /** PageResponseSchema[ProductPublicListRead] */
+        PageResponseSchema_ProductPublicListRead_: {
+            /**
+             * Code
+             * @description 業務狀態碼 (例如: USER_NOT_FOUND)
+             * @default SUCCESS
+             */
+            code: string;
+            /** @description 實際資料內容 (可能是物件、列表或 Null) */
+            data?: components["schemas"]["PageData_ProductPublicListRead_"] | null;
+            /**
+             * Message
+             * @description 對開發者友善的除錯訊息
+             * @default Success
+             * @example Success
+             * @example 找不到資源
+             */
+            message: string;
+            /**
+             * Result
+             * @description 執行結果狀態
+             * @default true
+             * @example true
+             */
+            result: boolean;
+        };
         /** PageResponseSchema[RelationshipSummaryRead] */
         PageResponseSchema_RelationshipSummaryRead_: {
             /**
@@ -15068,6 +16144,489 @@ export interface components {
              * @description 部位名稱 (若無則為 null 或 '其他')
              */
             part_name: string | null;
+        };
+        /**
+         * PaymentFormFields
+         * @description 綠界 AioCheckOut 的十二個表單欄位。
+         */
+        PaymentFormFields: {
+            /** Checkmacvalue */
+            CheckMacValue: string;
+            /**
+             * Choosepayment
+             * @default Credit
+             * @constant
+             */
+            ChoosePayment: "Credit";
+            /**
+             * Encrypttype
+             * @default 1
+             * @constant
+             */
+            EncryptType: 1;
+            /** Itemname */
+            ItemName: string;
+            /** Merchantid */
+            MerchantID: string;
+            /** Merchanttradedate */
+            MerchantTradeDate: string;
+            /** Merchanttradeno */
+            MerchantTradeNo: string;
+            /** Orderresulturl */
+            OrderResultURL: string;
+            /**
+             * Paymenttype
+             * @default aio
+             * @constant
+             */
+            PaymentType: "aio";
+            /** Returnurl */
+            ReturnURL: string;
+            /** Totalamount */
+            TotalAmount: number;
+            /** Tradedesc */
+            TradeDesc: string;
+        };
+        /**
+         * PaymentNotifyForm
+         * @description 所有欄位皆保留原值；未知欄位與空值也參與驗簽。
+         */
+        PaymentNotifyForm: {
+            [key: string]: string;
+        };
+        /** PaymentResultForm */
+        PaymentResultForm: {
+            /** Merchanttradeno */
+            MerchantTradeNo?: string | null;
+        };
+        /** PaymentStartRead */
+        PaymentStartRead: {
+            /** Action Url */
+            action_url: string;
+            fields: components["schemas"]["PaymentFormFields"];
+        };
+        /**
+         * PaymentStatus
+         * @description Payment 的付款嘗試狀態 (ADR-0016)。
+         * @enum {string}
+         */
+        PaymentStatus: "pending" | "succeeded" | "failed" | "superseded";
+        /**
+         * ProductAdminRead
+         * @description [Admin 回傳格式] 商品完整資料，含全部未刪除的規格與圖片
+         */
+        ProductAdminRead: {
+            /**
+             * Category Id
+             * @description 商品分類 ID
+             */
+            category_id: number;
+            /**
+             * Category Name
+             * @description 商品分類名稱
+             */
+            category_name: string;
+            /**
+             * Created At
+             * Format: date-time
+             * @description 建立時間
+             */
+            created_at: string;
+            /**
+             * Description
+             * @description 商品描述
+             */
+            description: string;
+            /**
+             * Id
+             * @description 商品 ID
+             */
+            id: number;
+            /**
+             * Images
+             * @description 圖片清單
+             */
+            images: components["schemas"]["ProductImageRead"][];
+            /**
+             * Is Listed
+             * @description 是否上架
+             */
+            is_listed: boolean;
+            /**
+             * Name
+             * @description 商品名稱
+             */
+            name: string;
+            /**
+             * Updated At
+             * Format: date-time
+             * @description 最後更新時間
+             */
+            updated_at: string;
+            /**
+             * Variants
+             * @description 規格清單（含未上架）
+             */
+            variants: components["schemas"]["ProductVariantRead"][];
+        };
+        /**
+         * ProductCategoryCreate
+         * @description [Admin 建立請求] 新增商品分類
+         */
+        ProductCategoryCreate: {
+            /**
+             * Is Active
+             * @description 是否啟用
+             * @default true
+             */
+            is_active: boolean;
+            /**
+             * Name
+             * @description 分類名稱
+             * @example 冷凍食品
+             */
+            name: string;
+            /**
+             * Sort Order
+             * @description 顯示排序（小到大）
+             * @default 0
+             */
+            sort_order: number;
+        };
+        /**
+         * ProductCategoryRead
+         * @description [回傳格式] 商品分類
+         */
+        ProductCategoryRead: {
+            /**
+             * Id
+             * @description 分類 ID
+             */
+            id: number;
+            /**
+             * Is Active
+             * @description 是否啟用
+             */
+            is_active: boolean;
+            /**
+             * Name
+             * @description 分類名稱
+             */
+            name: string;
+            /**
+             * Sort Order
+             * @description 顯示排序
+             */
+            sort_order: number;
+        };
+        /**
+         * ProductCategoryUpdate
+         * @description [Admin 更新請求] 修改商品分類（全選填）
+         */
+        ProductCategoryUpdate: {
+            /**
+             * Is Active
+             * @description 是否啟用；停用後前台不顯示該分類與其商品，也不可再被商品選用
+             */
+            is_active?: boolean;
+            /**
+             * Name
+             * @description 分類名稱
+             */
+            name?: string;
+            /**
+             * Sort Order
+             * @description 顯示排序（小到大）
+             */
+            sort_order?: number;
+        };
+        /**
+         * ProductCreate
+         * @description [Admin 建立請求] 新增商品，連同規格與圖片一次送出
+         */
+        ProductCreate: {
+            /**
+             * Category Id
+             * @description 商品分類 ID（須為啟用中的分類）
+             */
+            category_id: number;
+            /**
+             * Description
+             * @description 商品描述（純文字）
+             * @default
+             */
+            description: string;
+            /**
+             * Image File Ids
+             * @description 圖片的檔案 ID，順序即顯示順序，第一張為封面
+             */
+            image_file_ids?: number[];
+            /**
+             * Is Listed
+             * @description 是否上架
+             * @default false
+             */
+            is_listed: boolean;
+            /**
+             * Name
+             * @description 商品名稱
+             * @example 棒球帽
+             */
+            name: string;
+            /**
+             * Variants
+             * @description 規格清單（至少一筆），順序即顯示順序
+             */
+            variants: components["schemas"]["ProductVariantWrite"][];
+        };
+        /**
+         * ProductImageRead
+         * @description [回傳格式] 商品圖片
+         */
+        ProductImageRead: {
+            /**
+             * File Id
+             * @description 檔案 ID
+             */
+            file_id: number;
+            /**
+             * Sort Order
+             * @description 顯示排序（最小者為封面）
+             */
+            sort_order: number;
+            /**
+             * Url
+             * @description 圖片公開網址
+             */
+            url: string;
+        };
+        /**
+         * ProductPublicListRead
+         * @description [公開回傳格式] 商品列表項目
+         */
+        ProductPublicListRead: {
+            /**
+             * Category Id
+             * @description 商品分類 ID
+             */
+            category_id: number;
+            /**
+             * Category Name
+             * @description 商品分類名稱
+             */
+            category_name: string;
+            /**
+             * Cover Image Url
+             * @description 封面圖片網址；沒有圖片時為 null
+             */
+            cover_image_url: string | null;
+            /**
+             * Description
+             * @description 商品描述（純文字）
+             */
+            description: string;
+            /**
+             * Has Multiple Prices
+             * @description 上架中規格是否有不同價格（前台可顯示「起」）
+             */
+            has_multiple_prices: boolean;
+            /**
+             * Id
+             * @description 商品 ID
+             */
+            id: number;
+            /**
+             * Min Price
+             * @description 上架中規格的最低價格（新台幣整數元）
+             */
+            min_price: number;
+            /**
+             * Name
+             * @description 商品名稱
+             */
+            name: string;
+            /**
+             * Variants
+             * @description 上架且未刪除的規格清單，依顯示順序排列
+             */
+            variants: components["schemas"]["ProductVariantRead"][];
+        };
+        /**
+         * ProductPublicRead
+         * @description [公開回傳格式] 商品頁，只含上架中的規格
+         */
+        ProductPublicRead: {
+            /**
+             * Category Id
+             * @description 商品分類 ID
+             */
+            category_id: number;
+            /**
+             * Category Name
+             * @description 商品分類名稱
+             */
+            category_name: string;
+            /**
+             * Description
+             * @description 商品描述
+             */
+            description: string;
+            /**
+             * Id
+             * @description 商品 ID
+             */
+            id: number;
+            /**
+             * Images
+             * @description 圖片清單
+             */
+            images: components["schemas"]["ProductImageRead"][];
+            /**
+             * Name
+             * @description 商品名稱
+             */
+            name: string;
+            /**
+             * Variants
+             * @description 上架中的規格清單
+             */
+            variants: components["schemas"]["ProductVariantRead"][];
+        };
+        /**
+         * ProductUpdate
+         * @description [Admin 更新請求] 修改商品（全選填）；有送 variants／image_file_ids 時以送來的清單為準整批同步
+         */
+        ProductUpdate: {
+            /**
+             * Category Id
+             * @description 商品分類 ID
+             */
+            category_id?: number;
+            /**
+             * Description
+             * @description 商品描述（純文字）
+             */
+            description?: string;
+            /**
+             * Image File Ids
+             * @description 完整圖片清單（檔案 ID），整批取代既有圖片；空陣列代表移除全部
+             */
+            image_file_ids?: number[];
+            /**
+             * Is Listed
+             * @description 是否上架
+             */
+            is_listed?: boolean;
+            /**
+             * Name
+             * @description 商品名稱
+             */
+            name?: string;
+            /**
+             * Variants
+             * @description 完整規格清單：帶 id 者更新、不帶 id 者新增、未出現的既有規格會被刪除
+             */
+            variants?: components["schemas"]["ProductVariantWrite"][];
+        };
+        /**
+         * ProductVariantCartRead
+         * @description [公開回傳格式] Cart 的規格現況；已無法購買的既存規格仍可供顯示
+         */
+        ProductVariantCartRead: {
+            /**
+             * Cover Image Url
+             * @description 封面圖片網址；沒有圖片時為 null
+             */
+            cover_image_url: string | null;
+            /**
+             * Id
+             * @description 規格 ID
+             */
+            id: number;
+            /**
+             * Is Purchasable
+             * @description 商品與規格皆未刪除且已上架，且商品分類啟用中時為 true
+             */
+            is_purchasable: boolean;
+            /**
+             * Name
+             * @description 規格目前的名稱
+             */
+            name: string;
+            /**
+             * Price
+             * @description 目前價格（新台幣整數元）
+             */
+            price: number;
+            /**
+             * Product Id
+             * @description 商品 ID
+             */
+            product_id: number;
+            /**
+             * Product Name
+             * @description 商品目前的名稱
+             */
+            product_name: string;
+        };
+        /**
+         * ProductVariantRead
+         * @description [回傳格式] 商品規格
+         */
+        ProductVariantRead: {
+            /**
+             * Id
+             * @description 規格 ID
+             */
+            id: number;
+            /**
+             * Is Listed
+             * @description 是否上架
+             */
+            is_listed: boolean;
+            /**
+             * Name
+             * @description 規格名稱
+             */
+            name: string;
+            /**
+             * Price
+             * @description 價格（新台幣整數元）
+             */
+            price: number;
+            /**
+             * Sort Order
+             * @description 顯示排序
+             */
+            sort_order: number;
+        };
+        /**
+         * ProductVariantWrite
+         * @description [Admin 寫入] 商品規格；在清單中的位置即顯示順序
+         */
+        ProductVariantWrite: {
+            /**
+             * Id
+             * @description 既有規格 ID；省略代表新增（建立商品時不可帶）
+             */
+            id?: number | null;
+            /**
+             * Is Listed
+             * @description 是否上架
+             * @default true
+             */
+            is_listed: boolean;
+            /**
+             * Name
+             * @description 規格名稱
+             * @example 藍色
+             */
+            name: string;
+            /**
+             * Price
+             * @description 價格（新台幣整數元）
+             */
+            price: number;
         };
         /**
          * ProgramDayInput
@@ -15795,6 +17354,32 @@ export interface components {
             code: string;
             /** @description 實際資料內容 (可能是物件、列表或 Null) */
             data?: components["schemas"]["ChatRoomListItemRead"] | null;
+            /**
+             * Message
+             * @description 對開發者友善的除錯訊息
+             * @default Success
+             * @example Success
+             * @example 找不到資源
+             */
+            message: string;
+            /**
+             * Result
+             * @description 執行結果狀態
+             * @default true
+             * @example true
+             */
+            result: boolean;
+        };
+        /** ResponseSchema[CheckoutPreviewRead] */
+        ResponseSchema_CheckoutPreviewRead_: {
+            /**
+             * Code
+             * @description 業務狀態碼 (例如: USER_NOT_FOUND)
+             * @default SUCCESS
+             */
+            code: string;
+            /** @description 實際資料內容 (可能是物件、列表或 Null) */
+            data?: components["schemas"]["CheckoutPreviewRead"] | null;
             /**
              * Message
              * @description 對開發者友善的除錯訊息
@@ -16906,6 +18491,58 @@ export interface components {
              */
             result: boolean;
         };
+        /** ResponseSchema[OrderAdminDetailRead] */
+        ResponseSchema_OrderAdminDetailRead_: {
+            /**
+             * Code
+             * @description 業務狀態碼 (例如: USER_NOT_FOUND)
+             * @default SUCCESS
+             */
+            code: string;
+            /** @description 實際資料內容 (可能是物件、列表或 Null) */
+            data?: components["schemas"]["OrderAdminDetailRead"] | null;
+            /**
+             * Message
+             * @description 對開發者友善的除錯訊息
+             * @default Success
+             * @example Success
+             * @example 找不到資源
+             */
+            message: string;
+            /**
+             * Result
+             * @description 執行結果狀態
+             * @default true
+             * @example true
+             */
+            result: boolean;
+        };
+        /** ResponseSchema[OrderDetailRead] */
+        ResponseSchema_OrderDetailRead_: {
+            /**
+             * Code
+             * @description 業務狀態碼 (例如: USER_NOT_FOUND)
+             * @default SUCCESS
+             */
+            code: string;
+            /** @description 實際資料內容 (可能是物件、列表或 Null) */
+            data?: components["schemas"]["OrderDetailRead"] | null;
+            /**
+             * Message
+             * @description 對開發者友善的除錯訊息
+             * @default Success
+             * @example Success
+             * @example 找不到資源
+             */
+            message: string;
+            /**
+             * Result
+             * @description 執行結果狀態
+             * @default true
+             * @example true
+             */
+            result: boolean;
+        };
         /** ResponseSchema[OverrideRead] */
         ResponseSchema_OverrideRead_: {
             /**
@@ -16916,6 +18553,162 @@ export interface components {
             code: string;
             /** @description 實際資料內容 (可能是物件、列表或 Null) */
             data?: components["schemas"]["OverrideRead"] | null;
+            /**
+             * Message
+             * @description 對開發者友善的除錯訊息
+             * @default Success
+             * @example Success
+             * @example 找不到資源
+             */
+            message: string;
+            /**
+             * Result
+             * @description 執行結果狀態
+             * @default true
+             * @example true
+             */
+            result: boolean;
+        };
+        /** ResponseSchema[PageData[OrderAdminListRead]] */
+        ResponseSchema_PageData_OrderAdminListRead__: {
+            /**
+             * Code
+             * @description 業務狀態碼 (例如: USER_NOT_FOUND)
+             * @default SUCCESS
+             */
+            code: string;
+            /** @description 實際資料內容 (可能是物件、列表或 Null) */
+            data?: components["schemas"]["PageData_OrderAdminListRead_"] | null;
+            /**
+             * Message
+             * @description 對開發者友善的除錯訊息
+             * @default Success
+             * @example Success
+             * @example 找不到資源
+             */
+            message: string;
+            /**
+             * Result
+             * @description 執行結果狀態
+             * @default true
+             * @example true
+             */
+            result: boolean;
+        };
+        /** ResponseSchema[PageData[OrderListRead]] */
+        ResponseSchema_PageData_OrderListRead__: {
+            /**
+             * Code
+             * @description 業務狀態碼 (例如: USER_NOT_FOUND)
+             * @default SUCCESS
+             */
+            code: string;
+            /** @description 實際資料內容 (可能是物件、列表或 Null) */
+            data?: components["schemas"]["PageData_OrderListRead_"] | null;
+            /**
+             * Message
+             * @description 對開發者友善的除錯訊息
+             * @default Success
+             * @example Success
+             * @example 找不到資源
+             */
+            message: string;
+            /**
+             * Result
+             * @description 執行結果狀態
+             * @default true
+             * @example true
+             */
+            result: boolean;
+        };
+        /** ResponseSchema[PaymentStartRead] */
+        ResponseSchema_PaymentStartRead_: {
+            /**
+             * Code
+             * @description 業務狀態碼 (例如: USER_NOT_FOUND)
+             * @default SUCCESS
+             */
+            code: string;
+            /** @description 實際資料內容 (可能是物件、列表或 Null) */
+            data?: components["schemas"]["PaymentStartRead"] | null;
+            /**
+             * Message
+             * @description 對開發者友善的除錯訊息
+             * @default Success
+             * @example Success
+             * @example 找不到資源
+             */
+            message: string;
+            /**
+             * Result
+             * @description 執行結果狀態
+             * @default true
+             * @example true
+             */
+            result: boolean;
+        };
+        /** ResponseSchema[ProductAdminRead] */
+        ResponseSchema_ProductAdminRead_: {
+            /**
+             * Code
+             * @description 業務狀態碼 (例如: USER_NOT_FOUND)
+             * @default SUCCESS
+             */
+            code: string;
+            /** @description 實際資料內容 (可能是物件、列表或 Null) */
+            data?: components["schemas"]["ProductAdminRead"] | null;
+            /**
+             * Message
+             * @description 對開發者友善的除錯訊息
+             * @default Success
+             * @example Success
+             * @example 找不到資源
+             */
+            message: string;
+            /**
+             * Result
+             * @description 執行結果狀態
+             * @default true
+             * @example true
+             */
+            result: boolean;
+        };
+        /** ResponseSchema[ProductCategoryRead] */
+        ResponseSchema_ProductCategoryRead_: {
+            /**
+             * Code
+             * @description 業務狀態碼 (例如: USER_NOT_FOUND)
+             * @default SUCCESS
+             */
+            code: string;
+            /** @description 實際資料內容 (可能是物件、列表或 Null) */
+            data?: components["schemas"]["ProductCategoryRead"] | null;
+            /**
+             * Message
+             * @description 對開發者友善的除錯訊息
+             * @default Success
+             * @example Success
+             * @example 找不到資源
+             */
+            message: string;
+            /**
+             * Result
+             * @description 執行結果狀態
+             * @default true
+             * @example true
+             */
+            result: boolean;
+        };
+        /** ResponseSchema[ProductPublicRead] */
+        ResponseSchema_ProductPublicRead_: {
+            /**
+             * Code
+             * @description 業務狀態碼 (例如: USER_NOT_FOUND)
+             * @default SUCCESS
+             */
+            code: string;
+            /** @description 實際資料內容 (可能是物件、列表或 Null) */
+            data?: components["schemas"]["ProductPublicRead"] | null;
             /**
              * Message
              * @description 對開發者友善的除錯訊息
@@ -17046,6 +18839,110 @@ export interface components {
             code: string;
             /** @description 實際資料內容 (可能是物件、列表或 Null) */
             data?: components["schemas"]["RelationshipRead"] | null;
+            /**
+             * Message
+             * @description 對開發者友善的除錯訊息
+             * @default Success
+             * @example Success
+             * @example 找不到資源
+             */
+            message: string;
+            /**
+             * Result
+             * @description 執行結果狀態
+             * @default true
+             * @example true
+             */
+            result: boolean;
+        };
+        /** ResponseSchema[SelectedStoreRead] */
+        ResponseSchema_SelectedStoreRead_: {
+            /**
+             * Code
+             * @description 業務狀態碼 (例如: USER_NOT_FOUND)
+             * @default SUCCESS
+             */
+            code: string;
+            /** @description 實際資料內容 (可能是物件、列表或 Null) */
+            data?: components["schemas"]["SelectedStoreRead"] | null;
+            /**
+             * Message
+             * @description 對開發者友善的除錯訊息
+             * @default Success
+             * @example Success
+             * @example 找不到資源
+             */
+            message: string;
+            /**
+             * Result
+             * @description 執行結果狀態
+             * @default true
+             * @example true
+             */
+            result: boolean;
+        };
+        /** ResponseSchema[ShippingAddressRead] */
+        ResponseSchema_ShippingAddressRead_: {
+            /**
+             * Code
+             * @description 業務狀態碼 (例如: USER_NOT_FOUND)
+             * @default SUCCESS
+             */
+            code: string;
+            /** @description 實際資料內容 (可能是物件、列表或 Null) */
+            data?: components["schemas"]["ShippingAddressRead"] | null;
+            /**
+             * Message
+             * @description 對開發者友善的除錯訊息
+             * @default Success
+             * @example Success
+             * @example 找不到資源
+             */
+            message: string;
+            /**
+             * Result
+             * @description 執行結果狀態
+             * @default true
+             * @example true
+             */
+            result: boolean;
+        };
+        /** ResponseSchema[ShippingMethodRead] */
+        ResponseSchema_ShippingMethodRead_: {
+            /**
+             * Code
+             * @description 業務狀態碼 (例如: USER_NOT_FOUND)
+             * @default SUCCESS
+             */
+            code: string;
+            /** @description 實際資料內容 (可能是物件、列表或 Null) */
+            data?: components["schemas"]["ShippingMethodRead"] | null;
+            /**
+             * Message
+             * @description 對開發者友善的除錯訊息
+             * @default Success
+             * @example Success
+             * @example 找不到資源
+             */
+            message: string;
+            /**
+             * Result
+             * @description 執行結果狀態
+             * @default true
+             * @example true
+             */
+            result: boolean;
+        };
+        /** ResponseSchema[StoreMapSessionRead] */
+        ResponseSchema_StoreMapSessionRead_: {
+            /**
+             * Code
+             * @description 業務狀態碼 (例如: USER_NOT_FOUND)
+             * @default SUCCESS
+             */
+            code: string;
+            /** @description 實際資料內容 (可能是物件、列表或 Null) */
+            data?: components["schemas"]["StoreMapSessionRead"] | null;
             /**
              * Message
              * @description 對開發者友善的除錯訊息
@@ -17802,6 +19699,151 @@ export interface components {
              */
             result: boolean;
         };
+        /** ResponseSchema[list[ProductCategoryRead]] */
+        ResponseSchema_list_ProductCategoryRead__: {
+            /**
+             * Code
+             * @description 業務狀態碼 (例如: USER_NOT_FOUND)
+             * @default SUCCESS
+             */
+            code: string;
+            /**
+             * Data
+             * @description 實際資料內容 (可能是物件、列表或 Null)
+             */
+            data?: components["schemas"]["ProductCategoryRead"][] | null;
+            /**
+             * Message
+             * @description 對開發者友善的除錯訊息
+             * @default Success
+             * @example Success
+             * @example 找不到資源
+             */
+            message: string;
+            /**
+             * Result
+             * @description 執行結果狀態
+             * @default true
+             * @example true
+             */
+            result: boolean;
+        };
+        /** ResponseSchema[list[ProductVariantCartRead]] */
+        ResponseSchema_list_ProductVariantCartRead__: {
+            /**
+             * Code
+             * @description 業務狀態碼 (例如: USER_NOT_FOUND)
+             * @default SUCCESS
+             */
+            code: string;
+            /**
+             * Data
+             * @description 實際資料內容 (可能是物件、列表或 Null)
+             */
+            data?: components["schemas"]["ProductVariantCartRead"][] | null;
+            /**
+             * Message
+             * @description 對開發者友善的除錯訊息
+             * @default Success
+             * @example Success
+             * @example 找不到資源
+             */
+            message: string;
+            /**
+             * Result
+             * @description 執行結果狀態
+             * @default true
+             * @example true
+             */
+            result: boolean;
+        };
+        /** ResponseSchema[list[ShippingAddressRead]] */
+        ResponseSchema_list_ShippingAddressRead__: {
+            /**
+             * Code
+             * @description 業務狀態碼 (例如: USER_NOT_FOUND)
+             * @default SUCCESS
+             */
+            code: string;
+            /**
+             * Data
+             * @description 實際資料內容 (可能是物件、列表或 Null)
+             */
+            data?: components["schemas"]["ShippingAddressRead"][] | null;
+            /**
+             * Message
+             * @description 對開發者友善的除錯訊息
+             * @default Success
+             * @example Success
+             * @example 找不到資源
+             */
+            message: string;
+            /**
+             * Result
+             * @description 執行結果狀態
+             * @default true
+             * @example true
+             */
+            result: boolean;
+        };
+        /** ResponseSchema[list[ShippingMethodPublicRead]] */
+        ResponseSchema_list_ShippingMethodPublicRead__: {
+            /**
+             * Code
+             * @description 業務狀態碼 (例如: USER_NOT_FOUND)
+             * @default SUCCESS
+             */
+            code: string;
+            /**
+             * Data
+             * @description 實際資料內容 (可能是物件、列表或 Null)
+             */
+            data?: components["schemas"]["ShippingMethodPublicRead"][] | null;
+            /**
+             * Message
+             * @description 對開發者友善的除錯訊息
+             * @default Success
+             * @example Success
+             * @example 找不到資源
+             */
+            message: string;
+            /**
+             * Result
+             * @description 執行結果狀態
+             * @default true
+             * @example true
+             */
+            result: boolean;
+        };
+        /** ResponseSchema[list[ShippingMethodRead]] */
+        ResponseSchema_list_ShippingMethodRead__: {
+            /**
+             * Code
+             * @description 業務狀態碼 (例如: USER_NOT_FOUND)
+             * @default SUCCESS
+             */
+            code: string;
+            /**
+             * Data
+             * @description 實際資料內容 (可能是物件、列表或 Null)
+             */
+            data?: components["schemas"]["ShippingMethodRead"][] | null;
+            /**
+             * Message
+             * @description 對開發者友善的除錯訊息
+             * @default Success
+             * @example Success
+             * @example 找不到資源
+             */
+            message: string;
+            /**
+             * Result
+             * @description 執行結果狀態
+             * @default true
+             * @example true
+             */
+            result: boolean;
+        };
         /** ResponseSchema[list[SystemModuleRead]] */
         ResponseSchema_list_SystemModuleRead__: {
             /**
@@ -17932,6 +19974,230 @@ export interface components {
          * @enum {string}
          */
         SearchScope: "all" | "mine" | "smart" | "public" | "unused_public";
+        /** SelectedStoreRead */
+        SelectedStoreRead: {
+            /** Store Address */
+            store_address: string;
+            store_brand: components["schemas"]["ConvenienceStoreBrand"];
+            /** Store Id */
+            store_id: string;
+            /** Store Name */
+            store_name: string;
+        };
+        /** ShippingAddressCreate */
+        ShippingAddressCreate: {
+            /** Address Line */
+            address_line?: string | null;
+            /** City */
+            city?: string | null;
+            /** District */
+            district?: string | null;
+            /**
+             * Is Default
+             * @default false
+             */
+            is_default: boolean;
+            kind: components["schemas"]["ShippingKind"];
+            /** Postal Code */
+            postal_code?: string | null;
+            /** Recipient Name */
+            recipient_name: string;
+            /** Recipient Phone */
+            recipient_phone: string;
+            /** Store Address */
+            store_address?: string | null;
+            store_brand?: components["schemas"]["ConvenienceStoreBrand"] | null;
+            /** Store Id */
+            store_id?: string | null;
+            /** Store Name */
+            store_name?: string | null;
+        };
+        /** ShippingAddressRead */
+        ShippingAddressRead: {
+            /** Address Line */
+            address_line: string | null;
+            /** City */
+            city: string | null;
+            /** District */
+            district: string | null;
+            /** Id */
+            id: number;
+            /** Is Default */
+            is_default: boolean;
+            kind: components["schemas"]["ShippingKind"];
+            /** Postal Code */
+            postal_code: string | null;
+            /** Recipient Name */
+            recipient_name: string;
+            /** Recipient Phone */
+            recipient_phone: string;
+            /** Store Address */
+            store_address: string | null;
+            store_brand: components["schemas"]["ConvenienceStoreBrand"] | null;
+            /** Store Id */
+            store_id: string | null;
+            /** Store Name */
+            store_name: string | null;
+        };
+        /** ShippingAddressUpdate */
+        ShippingAddressUpdate: {
+            /** Address Line */
+            address_line?: string | null;
+            /** City */
+            city?: string | null;
+            /** District */
+            district?: string | null;
+            /** Is Default */
+            is_default?: boolean;
+            /** Postal Code */
+            postal_code?: string | null;
+            /** Recipient Name */
+            recipient_name?: string;
+            /** Recipient Phone */
+            recipient_phone?: string;
+            /** Store Address */
+            store_address?: string | null;
+            store_brand?: components["schemas"]["ConvenienceStoreBrand"] | null;
+            /** Store Id */
+            store_id?: string | null;
+            /** Store Name */
+            store_name?: string | null;
+        };
+        /**
+         * ShippingKind
+         * @description Shipping Method 與 Shipping Address 的配送種類。
+         * @enum {string}
+         */
+        ShippingKind: "home_delivery" | "store_pickup";
+        /** ShippingMethodCreate */
+        ShippingMethodCreate: {
+            /** Fee */
+            fee: number;
+            /** Free Shipping Threshold */
+            free_shipping_threshold?: number | null;
+            /**
+             * Is Active
+             * @default true
+             */
+            is_active: boolean;
+            kind: components["schemas"]["ShippingKind"];
+            /** Name */
+            name: string;
+            /**
+             * Sort Order
+             * @default 0
+             */
+            sort_order: number;
+            store_brand?: components["schemas"]["ConvenienceStoreBrand"] | null;
+        };
+        /** ShippingMethodPublicRead */
+        ShippingMethodPublicRead: {
+            /** Fee */
+            fee: number;
+            /** Free Shipping Threshold */
+            free_shipping_threshold: number | null;
+            /** Id */
+            id: number;
+            kind: components["schemas"]["ShippingKind"];
+            /** Name */
+            name: string;
+            store_brand: components["schemas"]["ConvenienceStoreBrand"] | null;
+        };
+        /** ShippingMethodRead */
+        ShippingMethodRead: {
+            /** Fee */
+            fee: number;
+            /** Free Shipping Threshold */
+            free_shipping_threshold: number | null;
+            /** Id */
+            id: number;
+            /** Is Active */
+            is_active: boolean;
+            kind: components["schemas"]["ShippingKind"];
+            /** Name */
+            name: string;
+            /** Sort Order */
+            sort_order: number;
+            store_brand: components["schemas"]["ConvenienceStoreBrand"] | null;
+        };
+        /** ShippingMethodUpdate */
+        ShippingMethodUpdate: {
+            /** Fee */
+            fee?: number;
+            /** Free Shipping Threshold */
+            free_shipping_threshold?: number | null;
+            /** Is Active */
+            is_active?: boolean;
+            kind?: components["schemas"]["ShippingKind"];
+            /** Name */
+            name?: string;
+            /** Sort Order */
+            sort_order?: number;
+            store_brand?: components["schemas"]["ConvenienceStoreBrand"] | null;
+        };
+        /**
+         * StoreMapCallbackForm
+         * @description ECPay 跨站表單的原始欄位，只限制長度。
+         *
+         *     收到的人是正在看瀏覽器的 User，欄位不合格時要導回前端而不是顯示 JSON 錯誤，
+         *     因此嚴格驗證交給 Service 以 StoreMapCallback 進行。
+         */
+        StoreMapCallbackForm: {
+            /** Cvsaddress */
+            CVSAddress?: string | null;
+            /** Cvsoutside */
+            CVSOutSide?: string | null;
+            /** Cvsstoreid */
+            CVSStoreID?: string | null;
+            /** Cvsstorename */
+            CVSStoreName?: string | null;
+            /** Cvstelephone */
+            CVSTelephone?: string | null;
+            /** Extradata */
+            ExtraData?: string | null;
+            /** Logisticssubtype */
+            LogisticsSubType?: string | null;
+            /** Merchantid */
+            MerchantID?: string | null;
+            /** Merchanttradeno */
+            MerchantTradeNo?: string | null;
+        };
+        /** StoreMapCreate */
+        StoreMapCreate: {
+            store_brand: components["schemas"]["ConvenienceStoreBrand"];
+        };
+        /** StoreMapFormFields */
+        StoreMapFormFields: {
+            /** Extradata */
+            ExtraData: string;
+            /**
+             * Iscollection
+             * @default N
+             * @constant
+             */
+            IsCollection: "N";
+            LogisticsSubType: components["schemas"]["LogisticsSubType"];
+            /**
+             * Logisticstype
+             * @default CVS
+             * @constant
+             */
+            LogisticsType: "CVS";
+            /** Merchantid */
+            MerchantID: string;
+            /** Merchanttradeno */
+            MerchantTradeNo: string;
+            /** Serverreplyurl */
+            ServerReplyURL: string;
+        };
+        /** StoreMapSessionRead */
+        StoreMapSessionRead: {
+            /** Action Url */
+            action_url: string;
+            fields: components["schemas"]["StoreMapFormFields"];
+            /** Token */
+            token: string;
+        };
         /** StyleDefaults */
         StyleDefaults: {
             /**
@@ -19121,6 +21387,19 @@ export interface components {
              * @example 2
              */
             role_id?: number;
+        };
+        /** ValidationError */
+        ValidationError: {
+            /** Context */
+            ctx?: Record<string, never>;
+            /** Input */
+            input?: unknown;
+            /** Location */
+            loc: (string | number)[];
+            /** Message */
+            msg: string;
+            /** Error Type */
+            type: string;
         };
         /**
          * VendorChannel
@@ -24350,6 +26629,1834 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    list_product_categories_v1_admin_shop_categories__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_list_ProductCategoryRead__"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    create_product_category_v1_admin_shop_categories__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductCategoryCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_ProductCategoryRead_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 名稱重複 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    delete_product_category_v1_admin_shop_categories__category_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                category_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_bool_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 找不到分類，或此環境未提供 Shop */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 仍被商品使用 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    update_product_category_v1_admin_shop_categories__category_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                category_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductCategoryUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_ProductCategoryRead_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 找不到分類，或此環境未提供 Shop */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 名稱重複 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    list_orders_v1_admin_shop_orders__get: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["OrderStatus"] | null;
+                fulfilment_status?: components["schemas"]["OrderFulfilmentStatus"] | null;
+                order_number?: string | null;
+                page?: number;
+                per_page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_PageData_OrderAdminListRead__"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RES_NOT_FOUND",
+                     *       "message": "資源不存在",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    get_order_v1_admin_shop_orders__order_number__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_number: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_OrderAdminDetailRead_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RES_NOT_FOUND",
+                     *       "message": "資源不存在",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    complete_order_v1_admin_shop_orders__order_number__complete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_number: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_OrderAdminDetailRead_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RES_NOT_FOUND",
+                     *       "message": "資源不存在",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 訂單目前狀態不允許此操作 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "SHOP_ORDER_STATE_CONFLICT",
+                     *       "message": "訂單目前狀態不允許此操作",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    ship_order_v1_admin_shop_orders__order_number__ship_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_number: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderShipCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_OrderAdminDetailRead_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RES_NOT_FOUND",
+                     *       "message": "資源不存在",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 訂單目前狀態不允許此操作 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "SHOP_ORDER_STATE_CONFLICT",
+                     *       "message": "訂單目前狀態不允許此操作",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    list_products_v1_admin_shop_products__get: {
+        parameters: {
+            query?: {
+                category_id?: number | null;
+                is_listed?: boolean | null;
+                page?: number;
+                per_page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageResponseSchema_ProductAdminRead_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    create_product_v1_admin_shop_products__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_ProductAdminRead_"];
+                };
+            };
+            /** @description 分類不可選用，或選用的檔案不是圖片 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 找不到商品、規格或圖片檔案，或此環境未提供 Shop */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 規格名稱重複 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    get_product_v1_admin_shop_products__product_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                product_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_ProductAdminRead_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 找不到商品、規格或圖片檔案，或此環境未提供 Shop */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    delete_product_v1_admin_shop_products__product_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                product_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_bool_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 找不到商品、規格或圖片檔案，或此環境未提供 Shop */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    update_product_v1_admin_shop_products__product_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                product_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_ProductAdminRead_"];
+                };
+            };
+            /** @description 分類不可選用，或選用的檔案不是圖片 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 找不到商品、規格或圖片檔案，或此環境未提供 Shop */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 規格名稱重複 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    list_shipping_methods_v1_admin_shop_shipping_methods__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_list_ShippingMethodRead__"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RES_NOT_FOUND",
+                     *       "message": "資源不存在",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    create_shipping_method_v1_admin_shop_shipping_methods__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShippingMethodCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_ShippingMethodRead_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RES_NOT_FOUND",
+                     *       "message": "資源不存在",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    delete_shipping_method_v1_admin_shop_shipping_methods__method_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                method_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_bool_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RES_NOT_FOUND",
+                     *       "message": "資源不存在",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    update_shipping_method_v1_admin_shop_shipping_methods__method_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                method_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShippingMethodUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_ShippingMethodRead_"];
+                };
+            };
+            /** @description 貨運種類與填寫的欄位不一致 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "SHOP_SHIPPING_FIELDS_INVALID",
+                     *       "message": "貨運種類與填寫的欄位不一致",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 權限不足 (禁止存取) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AUTH_ACCESS_DENIED",
+                     *       "message": "權限不足",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RES_NOT_FOUND",
+                     *       "message": "資源不存在",
+                     *       "result": false
+                     *     }
+                     */
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };
@@ -38047,6 +42154,7 @@ export interface operations {
             query?: {
                 account_id?: number | null;
                 category_id?: number | null;
+                include_child_categories?: boolean;
                 transaction_type?: components["schemas"]["FinanceTransactionType"] | null;
                 start_date?: string | null;
                 end_date?: string | null;
@@ -43307,6 +47415,2004 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    list_product_categories_v1_shop_categories__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_list_ProductCategoryRead__"];
+                };
+            };
+            /** @description Shop 公開讀取次數超過限制 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RATE_LIMIT_EXCEEDED",
+                     *       "message": "請求過於頻繁，請稍後再試",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    preview_checkout_v1_shop_checkout_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckoutPreviewCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_CheckoutPreviewRead_"];
+                };
+            };
+            /** @description 訂單金額超過上限 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "SHOP_ORDER_AMOUNT_LIMIT",
+                     *       "message": "訂單金額超過上限",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RES_NOT_FOUND",
+                     *       "message": "資源不存在",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 部分商品規格已無法購買 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    list_orders_v1_shop_orders__get: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["OrderStatus"] | null;
+                page?: number;
+                per_page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_PageData_OrderListRead__"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RES_NOT_FOUND",
+                     *       "message": "資源不存在",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    create_order_v1_shop_orders__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckoutCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_OrderDetailRead_"];
+                };
+            };
+            /** @description 收件資料與貨運方式的種類或超商品牌不符 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "SHOP_SHIPPING_MISMATCH",
+                     *       "message": "收件資料與貨運方式的種類或超商品牌不符",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RES_NOT_FOUND",
+                     *       "message": "資源不存在",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 部分商品規格已無法購買 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 請求過於頻繁，請稍後再試 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RATE_LIMIT_EXCEEDED",
+                     *       "message": "請求過於頻繁，請稍後再試",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 無法產生訂單編號，請重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "SHOP_ORDER_NUMBER_UNAVAILABLE",
+                     *       "message": "無法產生訂單編號，請重試",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    get_order_v1_shop_orders__order_number__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_number: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_OrderDetailRead_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RES_NOT_FOUND",
+                     *       "message": "資源不存在",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    cancel_order_v1_shop_orders__order_number__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_number: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_OrderDetailRead_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RES_NOT_FOUND",
+                     *       "message": "資源不存在",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 訂單目前狀態不允許此操作 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "SHOP_ORDER_STATE_CONFLICT",
+                     *       "message": "訂單目前狀態不允許此操作",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    start_payment_v1_shop_orders__order_number__payments_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_number: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_PaymentStartRead_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RES_NOT_FOUND",
+                     *       "message": "資源不存在",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 訂單目前狀態不允許此操作 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description Shop 公開讀取次數超過限制 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RATE_LIMIT_EXCEEDED",
+                     *       "message": "請求過於頻繁，請稍後再試",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 服務暫時無法使用，請稍後再試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    payment_notify_v1_shop_payments_notify_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/x-www-form-urlencoded": components["schemas"]["PaymentNotifyForm"];
+            };
+        };
+        responses: {
+            /** @description 已處理通知 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /** @example 1|OK */
+                    "text/plain": string;
+                };
+            };
+            /** @description 付款通知驗證失敗 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "SHOP_PAYMENT_NOTIFICATION_INVALID",
+                     *       "message": "付款通知驗證失敗",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": unknown;
+                    "text/plain": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Shop 公開讀取次數超過限制 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RATE_LIMIT_EXCEEDED",
+                     *       "message": "請求過於頻繁，請稍後再試",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": unknown;
+                    "text/plain": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "text/plain": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 服務狀態暫時無法確認，請稍後再試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "SYS_REDIS_UNAVAILABLE",
+                     *       "message": "服務狀態暫時無法確認，請稍後再試",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": unknown;
+                    "text/plain": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    payment_result_v1_shop_payments_result_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/x-www-form-urlencoded": components["schemas"]["PaymentResultForm"];
+            };
+        };
+        responses: {
+            /** @description 導回前端 Order 頁 */
+            303: {
+                headers: {
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description Shop 公開讀取次數超過限制 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RATE_LIMIT_EXCEEDED",
+                     *       "message": "請求過於頻繁，請稍後再試",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 服務狀態暫時無法確認，請稍後再試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "SYS_REDIS_UNAVAILABLE",
+                     *       "message": "服務狀態暫時無法確認，請稍後再試",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    list_products_v1_shop_products__get: {
+        parameters: {
+            query?: {
+                category_id?: number | null;
+                page?: number;
+                per_page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageResponseSchema_ProductPublicListRead_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description Shop 公開讀取次數超過限制 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RATE_LIMIT_EXCEEDED",
+                     *       "message": "請求過於頻繁，請稍後再試",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    lookup_variants_v1_shop_products_variants_get: {
+        parameters: {
+            query: {
+                /** @description 規格 ID 清單，1 至 100 筆；使用重複的 variant_ids 查詢參數 */
+                variant_ids: number[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_list_ProductVariantCartRead__"];
+                };
+            };
+            /** @description 此環境未提供 Shop */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RES_NOT_FOUND",
+                     *       "message": "資源不存在",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description Shop 公開讀取次數超過限制 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RATE_LIMIT_EXCEEDED",
+                     *       "message": "請求過於頻繁，請稍後再試",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    get_product_v1_shop_products__product_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                product_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_ProductPublicRead_"];
+                };
+            };
+            /** @description 找不到商品 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description Shop 公開讀取次數超過限制 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RATE_LIMIT_EXCEEDED",
+                     *       "message": "請求過於頻繁，請稍後再試",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    list_shipping_addresses_v1_shop_shipping_addresses__get: {
+        parameters: {
+            query?: {
+                kind?: components["schemas"]["ShippingKind"] | null;
+                store_brand?: components["schemas"]["ConvenienceStoreBrand"] | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_list_ShippingAddressRead__"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RES_NOT_FOUND",
+                     *       "message": "資源不存在",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    create_shipping_address_v1_shop_shipping_addresses__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShippingAddressCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_ShippingAddressRead_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RES_NOT_FOUND",
+                     *       "message": "資源不存在",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 收件資料最多可保存 20 筆 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "SHOP_ADDRESS_LIMIT",
+                     *       "message": "收件資料最多可保存 20 筆",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    delete_shipping_address_v1_shop_shipping_addresses__address_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                address_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_bool_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RES_NOT_FOUND",
+                     *       "message": "資源不存在",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    update_shipping_address_v1_shop_shipping_addresses__address_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                address_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShippingAddressUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_ShippingAddressRead_"];
+                };
+            };
+            /** @description 貨運種類與填寫的欄位不一致 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "SHOP_SHIPPING_FIELDS_INVALID",
+                     *       "message": "貨運種類與填寫的欄位不一致",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RES_NOT_FOUND",
+                     *       "message": "資源不存在",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    list_shipping_methods_v1_shop_shipping_methods__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_list_ShippingMethodPublicRead__"];
+                };
+            };
+            /** @description 此環境未提供 Shop */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RES_NOT_FOUND",
+                     *       "message": "資源不存在",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description Shop 公開讀取次數超過限制 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RATE_LIMIT_EXCEEDED",
+                     *       "message": "請求過於頻繁，請稍後再試",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 依賴服務暫時無法使用（Redis、外部驗證服務等），請稍後重試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    store_map_callback_v1_shop_store_map_callback_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/x-www-form-urlencoded": components["schemas"]["StoreMapCallbackForm"];
+            };
+        };
+        responses: {
+            /** @description 回前端 checkout */
+            303: {
+                headers: {
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 資源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RES_NOT_FOUND",
+                     *       "message": "資源不存在",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description Shop 公開讀取次數超過限制 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RATE_LIMIT_EXCEEDED",
+                     *       "message": "請求過於頻繁，請稍後再試",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 服務狀態暫時無法確認，請稍後再試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "SYS_REDIS_UNAVAILABLE",
+                     *       "message": "服務狀態暫時無法確認，請稍後再試",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    create_store_map_session_v1_shop_store_map_sessions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StoreMapCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_StoreMapSessionRead_"];
+                };
+            };
+            /** @description 此超商品牌不支援門市地圖 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "SHOP_STORE_MAP_UNSUPPORTED",
+                     *       "message": "此超商品牌不支援門市地圖",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RES_NOT_FOUND",
+                     *       "message": "資源不存在",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description Shop 公開讀取次數超過限制 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RATE_LIMIT_EXCEEDED",
+                     *       "message": "請求過於頻繁，請稍後再試",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 服務暫時無法使用，請稍後再試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+        };
+    };
+    fetch_store_map_selection_v1_shop_store_map_sessions__token__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_SelectedStoreRead_"];
+                };
+            };
+            /** @description 憑證已過期或無效 (認證失敗) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 找不到可領取的門市選擇 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "SHOP_STORE_MAP_NOT_FOUND",
+                     *       "message": "找不到可領取的門市選擇",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 資料格式錯誤 (Validation Error) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "data": [
+                     *         {
+                     *           "input": {},
+                     *           "loc": [
+                     *             "body",
+                     *             "name"
+                     *           ],
+                     *           "msg": "Field required",
+                     *           "type": "missing"
+                     *         }
+                     *       ],
+                     *       "message": "參數驗證失敗: name: Field required",
+                     *       "result": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 伺服器內部錯誤（資料庫操作失敗或未預期錯誤） */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchema_Any_"];
+                };
+            };
+            /** @description 服務狀態暫時無法確認，請稍後再試 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "SYS_REDIS_UNAVAILABLE",
+                     *       "message": "服務狀態暫時無法確認，請稍後再試",
+                     *       "result": false
+                     *     }
+                     */
                     "application/json": components["schemas"]["ResponseSchema_Any_"];
                 };
             };

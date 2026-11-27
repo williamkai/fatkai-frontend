@@ -119,7 +119,7 @@ function handleMediaTypeChange(value: FileMediaType | 'all'): void {
           <input
             ref="fileInput"
             type="file"
-            accept="image/jpeg,image/png,image/gif,image/webp,video/mp4,video/webm"
+            accept="image/jpeg,image/png,image/gif,image/webp,image/avif,video/mp4,video/webm"
             class="hidden"
             @change="handleFileSelected"
           />

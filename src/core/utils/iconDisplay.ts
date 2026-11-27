@@ -5,5 +5,5 @@
 export function isIconImageUrlString(value: string | undefined): boolean {
   const s = value?.trim() ?? ''
   if (!s) return false
-  return /^(https?:\/\/|data:image\/|\/)/.test(s) || /\.(png|jpg|jpeg|gif|svg|webp)$/i.test(s)
+  return /^(https?:\/\/|data:image\/|\/)/.test(s) || /\.(png|jpg|jpeg|gif|svg|webp|avif)$/i.test(s)
 }

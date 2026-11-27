@@ -100,7 +100,7 @@ function onDrop(event: DragEvent): void {
     <input
       ref="fileInputRef"
       type="file"
-      accept="image/jpeg,image/png,image/gif,image/webp"
+      accept="image/jpeg,image/png,image/gif,image/webp,image/avif"
       class="sr-only"
       @change="onFileChange"
     />
@@ -152,7 +152,7 @@ function onDrop(event: DragEvent): void {
       >
         <el-icon :size="28"><i-ep-upload /></el-icon>
         <span>點擊或拖曳圖片到這裡</span>
-        <span class="text-xs">JPG／PNG／GIF／WebP，最大 50 MB</span>
+        <span class="text-xs">JPG／PNG／GIF／WebP／AVIF，最大 50 MB</span>
       </button>
     </section>
 

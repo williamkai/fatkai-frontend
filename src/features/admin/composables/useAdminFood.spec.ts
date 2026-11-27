@@ -161,7 +161,7 @@ describe('useAdminFood', () => {
     await expect(
       state.uploadImage(5, new File(['a'], 'food.txt', { type: 'text/plain' })),
     ).resolves.toBeNull()
-    expect(mocks.warning).toHaveBeenCalledWith('僅支援 JPEG、PNG、GIF、WebP 圖片')
+    expect(mocks.warning).toHaveBeenCalledWith('僅支援 JPG／PNG／GIF／WebP／AVIF 圖片')
     expect(mocks.upload).not.toHaveBeenCalled()
 
     const oversized = new File([new Uint8Array(11 * 1024 * 1024)], 'big.png', {

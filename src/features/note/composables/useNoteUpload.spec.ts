@@ -59,7 +59,7 @@ describe('useNoteUpload', () => {
     },
     {
       file: createImageFile('document.svg', 'image/svg+xml'),
-      error: '僅支援 JPEG、PNG、GIF、WebP 圖片',
+      error: '僅支援 JPG／PNG／GIF／WebP／AVIF 圖片',
     },
   ])('檔案驗證失敗時不送出上傳：$error', async ({ file, error }) => {
     const upload = useNoteUpload()
