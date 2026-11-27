@@ -165,7 +165,7 @@ export function useImageTransformCreate(
   }
 
   const selectFile = (file: File): void => {
-    // 先擋掉格式／大小明顯不合規的檔案（對齊後端 50 MB（原圖專用上限）與 JPG/PNG/GIF/WebP），實際內容仍由後端判定
+    // 先擋掉格式／大小明顯不合規的檔案（對齊後端 50 MB（原圖專用上限）與 JPG/PNG/GIF/WebP/AVIF），實際內容仍由後端判定
     const validationError = validateImageUpload(file, MAX_IMAGE_TRANSFORM_SOURCE_BYTES)
     if (validationError) {
       ElMessage.warning(validationError)

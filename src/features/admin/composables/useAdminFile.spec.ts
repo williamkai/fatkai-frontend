@@ -223,7 +223,7 @@ describe('useAdminFile', () => {
     mocks.fetchData.mockClear()
 
     await state.uploadFile(new File(['x'], 'a.txt', { type: 'text/plain' }))
-    expect(mocks.warning).toHaveBeenCalledWith('僅支援 JPEG、PNG、GIF、WebP 圖片與 MP4、WebM 影片')
+    expect(mocks.warning).toHaveBeenCalledWith('僅支援圖片：JPG/PNG/GIF/WebP/AVIF；影片：MP4/WebM')
     expect(mocks.upload).not.toHaveBeenCalled()
 
     mocks.upload.mockResolvedValue({ data: createAdminFile(), result: true })

@@ -211,7 +211,7 @@ const initVditor = (): void => {
       emit('update:modelValue', val)
     },
     upload: {
-      accept: 'image/jpeg, image/png, image/gif, image/webp',
+      accept: 'image/jpeg, image/png, image/gif, image/webp, image/avif',
       multiple: false,
       handler: handleImageUpload as (
         files: File[],

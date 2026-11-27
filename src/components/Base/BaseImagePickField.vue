@@ -9,7 +9,7 @@ const props = withDefaults(
     disabled?: boolean
     hint?: string
   }>(),
-  { disabled: false, hint: 'JPG／PNG／GIF／WebP，最大 10 MB' },
+  { disabled: false, hint: 'JPG／PNG／GIF／WebP／AVIF，最大 10 MB' },
 )
 
 const emit = defineEmits<{
@@ -55,7 +55,7 @@ function onFileChange(event: Event): void {
     <input
       ref="fileInputRef"
       type="file"
-      accept="image/jpeg,image/png,image/gif,image/webp"
+      accept="image/jpeg,image/png,image/gif,image/webp,image/avif"
       class="sr-only"
       tabindex="-1"
       aria-hidden="true"
