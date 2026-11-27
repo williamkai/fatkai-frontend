@@ -36,6 +36,7 @@
 @import './styles/element-plus/button.css';
 @import './styles/element-plus/tag.css';
 @import './styles/element-plus/pagination.css';
+@import './styles/element-plus/image-viewer.css';
 
 /* 第三方套件 */
 @import './styles/vendors/apexcharts.css';
