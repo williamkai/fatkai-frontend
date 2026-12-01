@@ -19,7 +19,7 @@
 - **完整的自動化測試**：約 5,200 個 Vitest 測試，statement 覆蓋率約 93%，CI 會強制檢查覆蓋率門檻。
 - **明暗主題**：色彩集中在 design tokens，Element Plus 與原生元件同步切換。
 
-原始碼在 `src/` 下。工程規範見 [`AGENTS.md`](AGENTS.md)，網域用語見 [`CONTEXT.md`](CONTEXT.md)，白話版功能總覽（繁體中文）見 [`docs/FEATURES.md`](docs/FEATURES.md)，個人學習筆記在 `docs/learning/` 下。
+原始碼在 `src/` 下。工程規範見 [`AGENTS.md`](AGENTS.md)，網域用語見 [`CONTEXT.md`](CONTEXT.md)，白話版功能總覽（繁體中文）見 [`docs/FEATURES.md`](docs/FEATURES.md)。
 
 ## 環境需求與快速開始
 
@@ -144,7 +144,7 @@ features/<name>/
 └── routes.ts              # 由 router/index.ts 匯入
 ```
 
-`analytics` 是刻意記錄下來的例外：只有一條路由跟一個 `AnalyticsView`，元件依 `workout/`、`diet/`、`insights/`、`weight-trend/`、`shared/` 分組。新功能請從 `docs/templates/feature/` 開始，該目錄在 `src/features/` 之外，Vite 才不會去掃描範本裡的符號。
+`analytics` 是刻意記錄下來的例外：只有一條路由跟一個 `AnalyticsView`，元件依 `workout/`、`diet/`、`insights/`、`weight-trend/`、`shared/` 分組。
 
 ## 明暗主題
 

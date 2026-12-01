@@ -43,7 +43,6 @@ Never duplicate shared rules in an adapter. Update `AGENTS.md` or the canonical 
 | Required reading | root `README.md`, `CONTEXT.md`, this file, source code | architecture, terminology, current rules                                                        |
 | Reference        | `docs/code-review/current.md`                          | unresolved findings and continuation point; cleared once fixed, no historical reports kept      |
 | Reference        | `docs/decisions/known-design-decisions.md`             | intentional designs, deferred items, easy-to-misjudge exceptions                                |
-| Reference        | `docs/learning/`                                       | personal learning notes, may be outdated; code changes follow this file instead                 |
 
 Every finding must cite a `file:line` the agent actually read.
 

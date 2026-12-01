@@ -92,7 +92,7 @@ flowchart TB
 
 ## 3. feature 內部結構
 
-每個 feature 都長成這樣（`docs/templates/feature/` 為範本）。
+每個 feature 都長成這樣。
 
 ```mermaid
 flowchart LR
@@ -164,6 +164,5 @@ sequenceDiagram
 
 ## 待確認
 
-- `docs/templates/feature/` 只確認有 `api`、`components`、`composables`、`routes.ts`、`types`、`views`，內容未讀；第 3 節的 feature 結構依 `AGENTS.md` 與 `README.md` 描述繪製。
 - 各 feature 的 `offline/` 內檔名（`mirrorRepository`、`pullSync`、`pushQueue`、`registerSync`）來自 `README.md` 與 `syncOrchestrator.ts` 註解，未逐個 feature 核對。
 - `features/analytics/offline/` 存在，但 `README.md` 的離線模組清單沒有 analytics，兩者關係未讀。
