@@ -1,6 +1,23 @@
-# williamkai-vue-frontend
+# Fatkai Frontend
 
-個人健康、體態、飲食、財務、筆記管理用的 Vue 3 SPA。技術棧為 Vue 3、Vite、TypeScript、Element Plus、Pinia、Tailwind CSS v4，並採用 HttpOnly Cookie 驗證機制。
+個人健康、財務與生活管理平台 **Kai Studio** 的前端，以 Vue 3 + TypeScript 打造的 PWA：可以安裝到手機、離線記錄，恢復連線後自動同步。個人獨立開發，目前已經上線，也是我自己在用的工具。
+
+- 線上網站：<https://fatkai.idv.tw>
+- 後端 repo：[fatkai-backend](https://github.com/williamkai/fatkai-backend)（FastAPI + PostgreSQL + Redis）
+
+| 首頁 | 體重趨勢分析 | 訓練成長分析 |
+| --- | --- | --- |
+| ![登入後首頁](public/images/guide/insights/overview/06-home-logged-in.png) | ![體重趨勢與熱量推估](public/images/guide/insights/weight-energy-analysis/05-analytics-weight.png) | ![訓練重量與容量趨勢](public/images/guide/insights/workout-progress/03-analytics-growth.png) |
+
+## 專案亮點
+
+- **離線優先的 PWA**：體態、飲食、健身與食物／動作資料庫可在裝置上保留 IndexedDB（Dexie）副本，優先讀寫本機；寫入以 `client_uuid` 保證冪等，恢復連線後先推送、再依游標拉取。記帳另有完全存在本機的 Local-Only 模式。
+- **清楚的分層與 Feature 邊界**：View → composable → feature api → core/http，依功能切成獨立的 feature，並用自寫腳本檢查 feature 之間沒有循環依賴。
+- **與後端契約同步的型別**：由後端 OpenAPI 規格產生 TypeScript 型別，後端欄位一變動，型別檢查就會直接報錯。
+- **安全的 Cookie 驗證**：前端從不接觸 JWT 字串；token 過期時只送出一個 refresh 請求，其餘請求排隊等待後自動重試。
+- **權限導向的路由守衛**：route meta 宣告角色與模組需求，守衛決策寫成純函式，導覽選單也共用同一套判斷。
+- **完整的自動化測試**：約 5,200 個 Vitest 測試，statement 覆蓋率約 93%，CI 會強制檢查覆蓋率門檻。
+- **明暗主題**：色彩集中在 design tokens，Element Plus 與原生元件同步切換。
 
 原始碼在 `src/` 下。工程規範見 [`AGENTS.md`](AGENTS.md)，網域用語見 [`CONTEXT.md`](CONTEXT.md)，白話版功能總覽（繁體中文）見 [`docs/FEATURES.md`](docs/FEATURES.md)，個人學習筆記在 `docs/learning/` 下。
 
@@ -342,9 +359,11 @@ npm run type-check   # 欄位不一致會在這裡直接報錯
 
 型別定義在 `src/vite-env.d.ts`。
 
-## 部署前檢查
+## 部署與 CI
 
-發布前檢查依 [發布 SOP](docs/agent-playbooks/release.md) 的 quality gate 執行；檢查順序與全新 clone 的自動匯入型別產生步驟，以該文件為準。正式環境的 `VITE_API_BASE_URL` 沒設定時，build 會直接快速失敗。
+- 正式站部署在 Cloudflare Pages，`main` 前進時自動建置並發布。
+- GitHub Actions CI 會執行 `npm run build`（含型別檢查）、`npx eslint .`、`npm run lint:cycles` 與 `npm run test:coverage`。
+- 正式環境的 `VITE_API_BASE_URL` 沒設定時，build 會直接快速失敗。
 
 ## 變更影響對照表
 
@@ -369,3 +388,7 @@ npm run type-check   # 欄位不一致會在這裡直接報錯
 ## IDE
 
 建議使用 VS Code 搭配 Vue (Official) / Volar，並停用 Vetur。Chromium 或 Firefox 建議安裝 Vue.js devtools。
+
+## License
+
+[MIT](LICENSE)
